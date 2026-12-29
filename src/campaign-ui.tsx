@@ -19,7 +19,7 @@ import { sameHex } from './hex.ts';
 import { cardOf, lookAt, questsOf, questText, roundsOf, stepOf } from './quests.ts';
 import { canGraft, type Improvement } from './improvements.ts';
 import { scoreText } from './teams.ts';
-import { Badge, Button, Card, CardList, cx, Detail, Hint, HoldButton, ListHeading, Panel, playerColor, SwitchButton, SwitchRow, useKeysTakeFocus } from './ui-kit.tsx';
+import { Badge, Picture, Button, Card, CardList, cx, Detail, Hint, HoldButton, ListHeading, Panel, playerColor, SwitchButton, SwitchRow, useKeysTakeFocus } from './ui-kit.tsx';
 import type { Campaign, FleetShip } from './campaign.ts';
 import type { Game } from './main.ts';
 import type { CampaignStart, GauntletUpgrade, KeyCode, ShipConfig } from './types.ts';
@@ -32,10 +32,8 @@ type GameProps = { g: Game };
 type MapProps = GameProps & { c: Campaign };
 
 /** A ship's picture, or room for it until it is drawn. */
-const ShipPicture = ({ g, s, className }: GameProps & { s: ShipConfig; className: string }) => {
-  const url = g.portraits.ship(s)?.url;
-  return url ? <img src={url} alt="" draggable={false} className={cx('flex-none object-contain', className)} /> : <span className={cx('flex-none', className)} />;
-};
+const ShipPicture = ({ g, s, className }: GameProps & { s: ShipConfig; className: string }) =>
+  <Picture url={g.portraits.ship(s)?.url} className={cx('flex-none', className)} />;
 
 // ---------------------------------------------------------------- menu
 

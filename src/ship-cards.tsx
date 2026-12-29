@@ -6,7 +6,7 @@ import { cardRows } from './abilities/index.ts';
 import { shipCard } from './campaign-words.ts';
 import { pickedCardRoom, pickedCardSide, pickedCardTop, placeShipTip, placeTipLeft, ROOM_FOR_CARDS } from './ui-layout.ts';
 import { short } from './util.ts';
-import { Badge, cx, SheetBox } from './ui-kit.tsx';
+import { Badge, cx, Picture, SheetBox } from './ui-kit.tsx';
 import type { Game } from './main.ts';
 import type { Ability, ShipConfig } from './types.ts';
 
@@ -28,6 +28,18 @@ function fitSheet(el: HTMLElement): void {
   for (const [brief, bare] of [[false, false], [false, true], [true, false], [true, true]]) {
     for (const [name, on] of [['brief', brief], ['bare', bare]] as const) if (on) el.dataset[name] = ''; else delete el.dataset[name];
     if (el.scrollHeight <= el.clientHeight) return;
+  }
+}
+
+/** A sheet of the pause screen does without its picture where the picture makes it taller and the screen has to scroll. */
+export function fitPauseSheets(screen: HTMLElement): void {
+  const sheets = [...screen.querySelectorAll<HTMLElement>('.pause-ship')];
+  for (const sheet of sheets) delete sheet.dataset.bare;
+  for (const sheet of sheets) {
+    if (screen.scrollHeight <= screen.clientHeight) return;
+    const tall = sheet.offsetHeight;
+    sheet.dataset.bare = '';
+    if (sheet.offsetHeight >= tall) delete sheet.dataset.bare;
   }
 }
 
@@ -137,7 +149,11 @@ export function ShipCards({ g }: GameProps) {
     card.removeAttribute('style');
     delete card.dataset.brief;
     delete card.dataset.bare;
-    if (!map) { put(placeShipTip(boxes())); return; }
+    if (!map) {
+      if (card.scrollHeight > card.clientHeight) card.dataset.bare = '';
+      put(placeShipTip(boxes()));
+      return;
+    }
     const { width, maxHeight } = placeTipLeft(boxes());
     put({ width, maxHeight });
     fitSheet(card);
@@ -216,19 +232,27 @@ function AbilitySheet({ slot, ab }: { slot: string; ab: Ability | undefined }) {
   );
 }
 
-/** The ship seen from above, in the corner of its sheet, or the room for it until it is drawn (src/portraits.ts). */
-function ShipPicture({ g, s }: GameProps & { s: ShipConfig }) {
-  const url = g.portraits.ship(s)?.url;
+/** How long a card shows a ship before its picture is asked for, in ms: none is drawn for those that a list passes on its way. */
+const REST_MS = 150;
+
+/** The ship seen from above, in the corner of its sheet. */
+function SheetPicture({ g, s }: GameProps & { s: ShipConfig }) {
+  const url = g.portraits.drawnShip(s)?.url;
+  useEffect(() => {
+    if (url) return;
+    const due = setTimeout(() => g.portraits.ship(s), REST_MS);
+    return () => clearTimeout(due);
+  }, [s.id, g.config.ships, url]);
   // (A narrow card has no room beside the name, so there it stands over it. One too tall goes without: fitSheet.)
   const size = 'float-right ml-2 size-[72px] in-data-brief:size-12 @max-[240px]:float-none @max-[240px]:mx-auto @max-[240px]:ml-auto @max-[240px]:block @max-[240px]:size-14 in-data-bare:[display:none]!';
-  return url ? <img src={url} alt="" draggable={false} className={cx('portrait object-contain', size)} /> : <span className={cx('portrait', size)} />;
+  return <Picture url={url} className={cx('portrait', size)} />;
 }
 
 /** The full stat sheet of a ship. */
 export function ShipSheet({ g, s }: GameProps & { s: ShipConfig }) {
   return (
     <>
-      {!onPhone() && <ShipPicture g={g} s={s} />}
+      {!onPhone() && <SheetPicture g={g} s={s} />}
       <h3 className="m-0 flex items-center justify-between gap-2 text-md @max-[170px]:gap-1 @max-[170px]:text-sm @max-[170px]:tracking-tight"><span className="min-w-0 wrap-anywhere">{s.name}</span> <Badge className="flex-none font-semibold">{s.score}</Badge></h3>
       <p className="mt-0.5 opacity-60 in-data-brief:[display:none]">{[s.role, s.inspiration].filter(Boolean).join(' · ')}</p>
       {s.description && <p className="about mt-1.5 opacity-85 in-data-brief:[display:none]">{s.description}</p>}

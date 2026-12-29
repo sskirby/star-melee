@@ -59,7 +59,7 @@ export function HowToPlay({ g, wait }: { g: Game; wait?: ReactNode }) {
     g.render();
   };
   return (
-    <SidePage g={g} id="how-to-play" title="How to play" closeId="btn-how-close" wait={wait}
+    <SidePage g={g} id="how-to-play" title="How to play" closeId="btn-how-close" wait={wait} steady
               beside={
                 <div id="how-tabs" role="group" aria-label="Part of How to play" className="flex w-56 shrink-0 [--pc:var(--color-gold)] phone:w-44">
                   {(Object.keys(TABS) as Game['howTab'][]).map((tab) => <SwitchButton key={tab} data-tab={tab} pressed={g.howTab === tab} onClick={() => show(tab)}>{TABS[tab]}</SwitchButton>)}
@@ -102,13 +102,13 @@ function Modes({ g }: { g: Game }) {
   return (
     <Grid>
       <Topic title="Melee" className="min-[560px]:col-span-2">
-        <p>Two to four ships fight at once. <b>Sides</b> sets who is with whom: free for all, two teams, or all together against a mission (PvE). When a ship is lost, its owner's or team's next one comes in through a gate. The last with ships left wins.</p>
+        <p>Up to four fight at once, as <b>Sides</b> says: free for all, two teams, or together against a mission (PvE). When a ship is lost, the next comes in through a gate. The last with ships left wins; a mission has its own goal.</p>
         <p>Two teams can fight for something else instead:</p>
-        <ul className="m-0 pl-4">{GOAL_KINDS.filter((kind) => kind !== 'last').map((kind) => <li key={kind}>{goalIntro(missions, { kind, attackers: 0 })}</li>)}</ul>
+        <ul className="m-0 pl-4">{GOAL_KINDS.filter((kind) => kind !== 'last').map((kind) => <li key={kind}>{goalIntro(missions, { kind, attackers: g.seating.goal.attackers })}</li>)}</ul>
       </Topic>
       <Topic title="Scores and budgets" className="min-[560px]:col-span-2 min-[900px]:order-1 min-[900px]:col-span-1">
         <p>The number on a ship is its <b>balance score</b>: the stronger the ship, the higher.</p>
-        <p>In a melee your ships are drawn by chance, with scores that add up to no more than your <b>budget</b> ({teams.defaultBudget} to start with, <b>+</b> and <b>−</b> change it). <b>Keep</b> the ships you like, and <b>New</b> redraws the rest. A smaller budget makes a fair handicap.</p>
+        <p>In a melee your ships are drawn by chance, with scores that add up to no more than your <b>budget</b>: {teams.defaultBudget} a player to start with, in two teams for each player of the larger one. <b>+</b> and <b>−</b> change it. <b>Keep</b> the ships you like, and <b>New</b> redraws the rest. A smaller one is a handicap.</p>
       </Topic>
       <Topic title="Gauntlet" className="min-[560px]:col-span-2">
         <p>{gauntletHelp(gauntlet.fights.length)}</p>

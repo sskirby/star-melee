@@ -1,5 +1,6 @@
 // The duel picker: the picked ships' stat cards, and sorting and filtering the lists.
-import { test, expect, middle, mouseNoticed, openGame, tickUntil, waitForGame } from './fixtures.ts';
+import { test, expect, middle, mouseNoticed, noReflections, openGame, tickUntil, waitForGame } from './fixtures.ts';
+import { plainPictures } from './fakes/painter.ts';
 import type { Page } from '@playwright/test';
 import type { NetLink } from '../src/net.ts';
 
@@ -108,17 +109,30 @@ test('a narrow card has its stats in one column, and leaves out the words in a w
 });
 
 test('a ship\'s card shows a picture of it, unless the card is already too tall without one', async ({ page }) => {
+  await plainPictures(page);
+  await noReflections(page);
   await page.setViewportSize(WIDE);
   await openGame(page);
-  await choose(page, 'ravager_hulk', 'hex_bloom');
-  await page.evaluate(() => window.kirbyMelee.setRendering(true));
-  // (Pictures are drawn one at a time, a frame each.)
+  await page.evaluate(() => {
+    const k = window.kirbyMelee, ship = k.portraits.ship.bind(k.portraits);
+    Object.assign(window, { asked: new Set<string>() });
+    k.portraits.ship = (cfg) => { (window as unknown as { asked: Set<string> }).asked.add(cfg.id); return ship(cfg); };
+    // A list that passes over ships on its way asks for no picture of them.
+    for (const id of ['talon_interceptor', 'iron_swarm', 'dawnstar_battleship']) k.choose(0, id);
+    k.choose(1, 'dawnstar_battleship');
+    k.setRendering(true);
+  });
   const drawn = card(page, 0).locator('img.portrait');
   await tickUntil(page, () => drawn.isVisible());
-  await expect(drawn).toBeVisible();
-  // At the narrowest, the longest card keeps to its numbers and does without the picture.
+  expect(await page.evaluate(() => [...(window as unknown as { asked: Set<string> }).asked])).toEqual(['dawnstar_battleship']);
+  // A pause sheet has it too, and at the narrowest, where it would make the screen scroll, does without it.
+  await page.evaluate(() => { const k = window.kirbyMelee; k.startMatch({ seed: 1 }); k.tick(1 / 60); });
+  await page.keyboard.press('Escape');
+  const sheet = page.locator('.pause-ship.p0 img.portrait');
+  await tickUntil(page, () => sheet.isVisible());
   await page.setViewportSize({ width: 1024, height: 650 });
-  await expect(drawn).toBeHidden();
+  await expect(sheet).toBeHidden();
+  expect(await page.locator('#pause').evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
 });
 
 test('each list has its own order, which the keys follow and the browser remembers', async ({ page }) => {

@@ -257,6 +257,12 @@ for (const [what, id, slot, label, value] of [
   test(`a card says ${what}`, () => assert.equal(cardRows(byId(id)[slot]!).find(([l]) => l === label)?.[1], value));
 }
 
+test("a tweaked ship's card writes corrosion without a tail of decimals, and one shard as one", () => {
+  const bolt = byId('hex_bloom').primary!, said = (patch: object) => cardRows({ ...bolt, ...patch } as Ability).map(([, v]) => v);
+  assert.ok(said({ corrode: { damage: 0.1, ticks: 3, interval: 1 } }).includes('0.3 dmg over 3s'));
+  assert.ok(said({ burst: { count: 1, damage: 2, speed: 100, lifetime: 1 } }).includes('1 shard, 2 dmg each'));
+});
+
 test('a card shows the damage of a shot that explodes as its blast, not the damage it never does', () => {
   const shell = ships.find((s) => s.id === 'chrome_raider')!.primary!, bolt = ships.find((s) => s.id === 'talon_interceptor')!.primary!;
   const labels = (ab: Ability) => cardRows(ab).map(([label]) => label);

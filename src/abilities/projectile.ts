@@ -135,7 +135,7 @@ export const projectile = defineAbility<ProjectileAbility>({
     sides: { doc: 'Fire the volley in each of these directions, in degrees off the nose: [90, -90] are broadsides, [180] fires backwards.', card: (s) => [['Fires', sidesWords(s)]] },
     burst: {
       doc: 'Breaks into shards at the end of its life (or on release, with burstOnRelease): { count, damage, speed, lifetime }.',
-      card: (b) => [['Bursts into', `${b.count} shards, ${b.damage} dmg each`]],
+      card: (b) => [['Bursts into', `${b.count} ${b.count === 1 ? 'shard' : 'shards'}, ${b.damage} dmg each`]],
     },
     well: {
       doc: 'Opens a gravity well where it stops (or on release, with burstOnRelease): { strength, radius, duration (s), softening, coreRadius }. In its middle is a black hole of coreRadius, which ships, shots, beams, rocks and drones hit as they do the central body (none if left out: everything flies through).',
@@ -152,7 +152,7 @@ export const projectile = defineAbility<ProjectileAbility>({
     },
     corrode: {
       doc: 'Keeps eating the hull after a hit: { damage, ticks, interval (s) }.',
-      card: (c) => [['Then corrodes', `${c.ticks * c.damage} dmg over ${short(c.ticks * c.interval)}s`]],
+      card: (c) => [['Then corrodes', `${short(c.ticks * c.damage)} dmg over ${short(c.ticks * c.interval)}s`]],
     },
     explode: {
       doc: 'Blows up on contact, or at the end of its life: { radius, damage, push, hurtsOwner, proximity, chain: { radiusPerSize } }. With proximity, also when an enemy ship, drone or platform comes this close, but with hurtsOwner not while its owner is in the blast. With chain, every rock, drone, ship and solid shot (with mass and gravity, `shootable`, `returns` or an ordinary bomb) that the blast destroys blows up in turn with the same blast, a rock\'s being its size times radiusPerSize if that is bigger. One shot hurts each ship once, however many of them reach it.',

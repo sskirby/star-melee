@@ -67,6 +67,9 @@ const UP_WITHIN_MS = 1000;
 /** Someone who leaves the page this soon after the game started, in milliseconds, wasn't driven away by a page that hung. */
 const LEFT_WITHIN_MS = 5000;
 
+/** The screens with ships' pictures on them: stat cards, and the campaign's map and lists. */
+const CARD_SCREENS: readonly Overlay[] = ['menu', 'pause', 'gauntlet', 'campaign', 'over'];
+
 /** The match flow (match-flow.ts) with a page: what draws and sounds it, the keys, and the loop that plays it. */
 export class Game extends MatchFlow {
   /** Each player's colour: of the fight on screen or its result if it is a melee, else of the menu. */
@@ -938,7 +941,7 @@ export class Game extends MatchFlow {
     // What is left over of a step says how far between the last two to draw. (Online, waiting for keys can leave more.)
     const world = this.shown, ahead = world !== this.world ? this.online!.ahead! : null;
     if (passed && this.world) this.stepShare = ahead ? ahead.share : rampUp(this.acc, this.world.dt);
-    if (this.rendering && (this.overlay === 'menu' || this.overlay === 'pause' || this.overlay === 'campaign')) this.portraits.work(); // (the pictures that these screens asked for)
+    if (this.rendering && CARD_SCREENS.includes(this.overlay)) this.portraits.work(); // (the pictures that these screens asked for)
     const drawing = this.rendering && this.overlay !== 'campaign'; // (which hides the arena)
     const due = drawing ? this.pictureDue(real, passed, settling, ahead?.drift) : null;
     if (!drawing) this.fps.frames++;

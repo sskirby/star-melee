@@ -118,9 +118,17 @@ test('the modes tab says what each goal of two teams is', async () => {
 
 test('the modes tab explains the balance score, the budget and keeping ships', async () => {
   const p = await modes();
-  p.assertSays('how-to-play', 'balance score', 'budget', `${p.game.config.teams.defaultBudget} to start with`, 'Keep', 'New');
+  p.assertSays('how-to-play', 'balance score', 'budget', `${p.game.config.teams.defaultBudget} a player to start with`, 'larger one', 'Keep', 'New');
 });
 
 test('the modes tab says what the campaign is about, on a computer too', async () => {
   (await modes()).assertSays('how-to-play', 'Campaign', 'Lead an ark ship');
+});
+
+test('the modes tab names the team that attacks, after they are swapped', async () => {
+  const p = await modes();
+  p.game.seating.setSides('teams');
+  p.game.seating.setGoal({ attackers: 1 });
+  p.game.render();
+  p.assertSays('how-to-play', 'Blue team brings 5 transports through');
 });
