@@ -4,7 +4,7 @@
   "inspiration": "Iain M. Banks' Culture (general contact unit)",
   "role": "Knife-missile escort",
   "description": "Courteous to a fault. Knife missiles circle it like bees, and its effector turns your weapons on you.",
-  "score": 23,
+  "score": 24,
   "crew": 20,
   "crewMax": 20,
   "energy": {
@@ -53,9 +53,9 @@
   "secondary": {
     "name": "Effector",
     "type": "area",
-    "energyCost": 10,
+    "energyCost": 6,
     "color": "#b890ff",
-    "radius": 240,
+    "radius": 320,
     "push": 0,
     "destroysEnergyProjectiles": false,
     "subvert": true

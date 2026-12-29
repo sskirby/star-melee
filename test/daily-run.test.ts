@@ -13,7 +13,7 @@ import { playRun } from '../src/gauntlet-replay.ts';
 import { asSentRun, type SentRun, type ShownRun } from '../src/sent-run.ts';
 
 const DAY = 20811, HOUR = 60 * 60_000;
-const RUN: DayRun = { day: DAY, seed: 10, ship: 'nova_ascendant', opponents: ['iron_swarm', 'chrome_raider', 'grid_lightjet', 'mire_leech', 'kharr_raptor', 'variable_kestrel', 'concord_explorer', 'red_marlin'] };
+const RUN: DayRun = { day: DAY, seed: 11, ship: 'nova_ascendant', opponents: ['iron_swarm', 'chrome_raider', 'grid_lightjet', 'mire_leech', 'kharr_raptor', 'variable_kestrel', 'concord_explorer', 'red_marlin'] };
 const SHOWN: ShownRun = { id: 3, name: 'Ann', ship: RUN.ship, points: 300, won: 2, of: 8, upgrades: ['gyros'], repairs: 1, at: 5, balance: 3 };
 
 let asked: { url: string; body?: SentRun }[] = [];

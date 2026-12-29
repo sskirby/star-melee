@@ -64,6 +64,8 @@ const shotAt = (gap: number, extra: Partial<Projectile> = {}): Setup => ({ w, s,
   talon.useAbility(talon.ships[0], 'primary');
   w.projectiles.push({ ...talon.projectiles[0], id: w.nextId++, owner: t, x: s.x, y: s.y + s.r + gap, vx: 0, vy: -400, ...extra });
 };
+/** A Nova Ascendant whose bomb is slow enough for gravity, and for how everybody drifts, to matter. */
+const SLOW_NOVA = withAbility('nova_ascendant', 'secondary', { speed: 220 });
 /** What makes a shot a bomb with a wide blast. */
 const NOVA: Partial<Projectile> = { explode: { radius: 240, damage: 9, push: 0 } };
 /** A bomb that a Ragnarok Ark beamed in, drifting level with us this far above our hull, with this long left on its fuse. (Its gun is out of energy.) */
@@ -126,7 +128,7 @@ const rows: Row[] = [
   { ship: 'nova_ascendant', slot: 'secondary', type: 'projectile', decision: 'does not throw a nova that would catch itself', press: enemyAt(420), leave: enemyAt(300) },
   { ship: 'nova_ascendant', slot: 'secondary', type: 'projectile', decision: 'does not throw a nova at an enemy rushing in, which it would meet close by', press: enemyAt(420), leave: both(enemyAt(420), comingAtUs(150)) },
   { ship: 'nova_ascendant', slot: 'secondary', type: 'projectile', decision: 'throws a nova that will pass near enough to trip on the enemy, not one that will pass wide', press: enemyAt(420, 18), leave: enemyAt(420, 35) },
-  { ship: 'nova_ascendant', slot: 'secondary', type: 'projectile', decision: 'does not throw a nova that will pass the enemy while its trigger still waits for us to get clear', press: enemyAt(350, 24), leave: both(enemyAt(350, 24), drifting(210)) },
+  { ship: SLOW_NOVA, slot: 'secondary', type: 'projectile', decision: 'does not throw a nova that will pass the enemy while its trigger still waits for us to get clear', press: enemyAt(350, 24), leave: both(enemyAt(350, 24), drifting(210)) },
   { ship: withAbility('nova_ascendant', 'secondary', { explode: { radius: 240, damage: 9, push: 300, hurtsOwner: true } }), slot: 'secondary', type: 'projectile', decision: 'aims a nova with no trigger to touch', press: enemyAt(420, 3), leave: enemyAt(420, 18) },
   { ship: 'nova_ascendant', slot: 'secondary', type: 'projectile', decision: 'does not throw a nova with a rock in the way close by', press: both(enemyAt(420), rockAt(200, 90)), leave: both(enemyAt(420), rockAt(200)) },
   { ship: 'nova_ascendant', slot: 'secondary', type: 'projectile', decision: 'does not throw a nova into an enemy shot', press: both(enemyAt(420), shotAt(100)), leave: both(enemyAt(420), shotAhead(300)) },
@@ -203,9 +205,9 @@ const rows: Row[] = [
   { ship: 'grid_lightjet', slot: 'secondary', type: 'channel', decision: 'lays a light wall in front of a pursuer', press: enemyAt(400, 180), leave: enemyAt(400) },
   { ship: 'zealot_lantern', slot: 'secondary', type: 'channel', decision: 'burns an enemy in its sights', press: enemyAt(300), leave: enemyAt(300, 40) },
   { ship: { ...byId('concord_explorer'), secondary: byId('zealot_lantern').secondary }, slot: 'primary', type: 'channel', decision: 'lets go of a held beam for one that burns more', press: enemyAt(480), leave: enemyAt(300) },
-  { ship: 'stasis_warden', slot: 'secondary', type: 'channel', decision: 'webs an enemy in range', press: enemyAt(400), leave: enemyAt(500) },
+  { ship: 'stasis_warden', slot: 'secondary', type: 'channel', decision: 'webs an enemy in range', press: enemyAt(550), leave: enemyAt(650) },
   { ship: withAbility('stasis_warden', 'secondary', { range: 200 }), slot: 'secondary', type: 'channel', decision: 'webs an enemy in the range of a shorter web', press: enemyAt(180), leave: enemyAt(220) },
-  { ship: 'stasis_warden', slot: 'secondary', type: 'channel', decision: 'webs only an enemy that faces away, whose aim the web would not steady', press: enemyAt(400), leave: both(enemyAt(400), facingUs) },
+  { ship: 'stasis_warden', slot: 'secondary', type: 'channel', decision: 'webs only an enemy that faces away, whose aim the web would not steady', press: both(enemyAt(400), enemyFacing(125)), leave: both(enemyAt(400), enemyFacing(145)) },
   { ship: 'zealot_lantern', slot: 'secondary', type: 'channel', decision: 'does not start its beam on the last of its battery', press: both(enemyAt(300), energy(5)), leave: both(enemyAt(300), energy(4)) },
   { ship: 'zealot_lantern', slot: 'secondary', type: 'channel', decision: 'holds its beam until the battery is dry', press: both(enemyAt(300), burning, energy(1)), leave: both(enemyAt(300), energy(1)) },
   { ship: { ...byId('dominion_wedge'), ai: { preferredRange: 50 } }, slot: 'secondary', type: 'channel', decision: 'does not try to pull in a cloaked ship it can see, which the beam cannot grip', press: enemyAt(200), leave: both(enemyAt(200), cloaked) },
@@ -322,9 +324,10 @@ const rows: Row[] = [
   { ship: 'golden_improbability', slot: 'secondary', type: 'improbability', decision: 'tries its luck against a shot about to hit', press: both(energy(20), shotAt(80)), leave: both(energy(20), shotAt(400)) },
 
   // Fields around the ship
-  { ship: 'hex_bloom', slot: 'secondary', type: 'area', decision: 'shuts down an enemy inside the field', press: enemyAt(250), leave: enemyAt(400) },
-  { ship: 'polite_disagreement', slot: 'secondary', type: 'area', decision: 'turns shots around once there are two worth it', press: both(energy(10), shotAt(80), shotAt(120)), leave: both(energy(10), shotAt(80)) },
-  { ship: 'polite_disagreement', slot: 'secondary', type: 'area', decision: 'turns a single shot around with energy to spare', press: shotAt(80), leave: both(shotAt(80), energy(15)) },
+  { ship: 'hex_bloom', slot: 'secondary', type: 'area', decision: 'shuts down an enemy inside the field', press: enemyAt(300), leave: enemyAt(500) },
+  { ship: 'hex_bloom', slot: 'secondary', type: 'area', decision: 'shuts an enemy down without keeping energy for a missile', press: both(enemyAt(250), energy(5)), leave: both(enemyAt(250), energy(4)) },
+  { ship: 'hex_bloom', slot: 'secondary', type: 'area', decision: 'shuts an enemy down again only once the last time has ended', press: enemyAt(250), leave: both(enemyAt(250), ({ t }) => { t.status.shutdown = 0.1; }) },
+  { ship: 'polite_disagreement', slot: 'secondary', type: 'area', decision: 'turns a single shot around as soon as it has the energy', press: both(energy(6), shotAt(80)), leave: both(energy(5), shotAt(80)) },
   { ship: 'concord_explorer', slot: 'secondary', type: 'area', decision: 'pushes away a close enemy', press: enemyAt(120), leave: enemyAt(300) },
   { ship: withAbility('concord_explorer', 'secondary', { subvert: true }), slot: 'secondary', type: 'area', decision: 'pushes away a close enemy with a pulse that turns shots around too', press: enemyAt(120), leave: enemyAt(300) },
   { ship: 'polite_disagreement', slot: 'secondary', type: 'area', decision: 'does not try to push with one that only turns shots', press: shotAt(80), leave: enemyAt(120) },
@@ -365,7 +368,7 @@ const rows: Row[] = [
   { ship: 'golden_improbability', slot: 'secondary', type: 'improbability', decision: 'does not try its luck against a shot that its shield will stop', press: both(energy(20), shotAt(80)), leave: both(energy(20), shotAt(80), shield(1)) },
   { ship: 'wraithsong_corsair', slot: 'secondary', type: 'buff', decision: 'raises no holo-field behind a shield', press: both(beamBears(180), shield(0.1)), leave: both(beamBears(180), shield(1)) },
   { ship: 'concord_explorer', slot: 'secondary', type: 'area', decision: 'clears away shots only when they can hurt it', press: both(shotAt(80), shotAt(120)), leave: both(shotAt(80), shotAt(120), shield(1)) },
-  { ship: 'polite_disagreement', slot: 'secondary', type: 'area', decision: 'turns shots around behind a shield too', press: both(energy(10), shield(1), shotAt(80), shotAt(120)), leave: both(energy(10), shield(1), shotAt(80)) },
+  { ship: 'polite_disagreement', slot: 'secondary', type: 'area', decision: 'turns shots around behind a shield too', press: both(shield(1), shotAt(80)), leave: both(shield(1), shotAt(400)) },
   { ship: 'starwing_brawler', slot: 'primary', type: 'projectile', decision: 'fires at an enemy that flees its shot until the shield is gone', press: both(enemyAt(400), enemyDrifting(200), enemyShield(0.6)), leave: both(enemyAt(400), enemyDrifting(-300), enemyShield(0.6)) },
   { ship: 'zealot_lantern', slot: 'primary', type: 'projectile', decision: 'counts how long a homing shot takes to speed up', press: both(enemyAt(700), enemyShield(1.7)), leave: both(enemyAt(700), enemyShield(2.2)) },
   { ship: 'zealot_lantern', slot: 'primary', type: 'projectile', decision: 'counts its own speed only up to the top speed of a homing shot', press: both(enemyAt(700), drifting(240), enemyShield(1.55)), leave: both(enemyAt(700), drifting(240), enemyShield(1.75)) },
@@ -711,7 +714,7 @@ test('the forecast of where a nova goes off agrees with the simulation, whatever
 test('the forecast of where a nova goes off has decoys fall, but not other drones, which fly', () => {
   // Near the central body the nova drops as it goes: a drone that hangs beside its path stays clear of it, one that falls along is hit.
   const held = (type: DroneType) => {
-    const at = scene(byId('nova_ascendant')), { w, s, t } = at;
+    const at = scene(SLOW_NOVA), { w, s, t } = at;
     s.y = 300;
     both(enemyAt(420), droneAt(250, type))(at);
     Object.assign(w.drones[0], { x: s.x + 250, y: s.y - 5, vx: 0, vy: 0, r: 15 });
@@ -944,8 +947,8 @@ test('the computer pilot webs or pulls in the enemy itself, wherever its decoy i
     enemyAt(shipAt)(at);
     return think(at).secondary;
   };
-  assert.equal(holds('stasis_warden', 500, 400), true, 'in range, its decoy not');
-  assert.equal(holds('stasis_warden', 300, 500), false, 'out of range, its decoy not');
+  assert.equal(holds('stasis_warden', 700, 550), true, 'in range, its decoy not');
+  assert.equal(holds('stasis_warden', 300, 650), false, 'out of range, its decoy not');
   assert.equal(holds('dominion_wedge', 300, 600), true, 'far enough to pull in, its decoy not');
   assert.equal(holds('dominion_wedge', 500, 1200), false, 'out of range, its decoy not');
 });
@@ -1116,7 +1119,7 @@ test('every forecast of where a ship falls counts the harder pull on a fall in t
   /** What the pilot of a Nova Ascendant `s` says against a Dominion Wedge `t`, with a fall pulled as gravity does and 4 times as hard. */
   const asked = (s: object, t: object, ask: (pilot: AIPilot, enemy: Ship, bomb: ProjectileAbility) => boolean) => [1, 4].map((fallMultiplier) => {
     const rules = { ...still, centralBody: { ...still.centralBody, slingshot: { ...still.centralBody.slingshot!, fallMultiplier } } };
-    const w = new World(rules, [byId('nova_ascendant'), byId('dominion_wedge')], { seed: 2 }), [me, enemy] = w.ships;
+    const w = new World(rules, [SLOW_NOVA, byId('dominion_wedge')], { seed: 2 }), [me, enemy] = w.ships;
     Object.assign(me, s); Object.assign(enemy, t);
     return ask(new AIPilot(w, me), enemy, ability(me.cfg, 'secondary', 'projectile'));
   });

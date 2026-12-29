@@ -8,9 +8,7 @@ import type { Situation } from './situation.ts';
 import { threatsWithin } from './threats.ts';
 import type { AIPilot } from '../ai.ts';
 
-/** Turn a single shot around only with this share of the battery full; two are always worth it. */
-const EFFECTOR_SPARE_ENERGY = 0.6;
-/** Set off an area that clears the space around us when at least this many threats are inside the area. */
+/** Set off an area that clears the space around us when at least this many threats are inside the area. (One that turns shots around is worth it for a single one.) */
 const AREA_THREATS = 2;
 /** It throws the knives that circle it at an enemy out of their reach once it has this many... */
 const KNIVES_TO_THROW = 5;
@@ -36,11 +34,11 @@ export const area: AbilityRules<AreaAbility> = {
 function wantArea(pilot: AIPilot, ab: AreaAbility, sit: Situation): boolean {
   const s = pilot.ship;
   const { enemy, distance } = sit;
-  if (ab.status) return !!enemy && distance < ab.radius * AREA_STATUS_REACH + enemy.r;
+  if (ab.status) return !!enemy && enemy.status[ab.status.kind] <= 0 && distance < ab.radius * AREA_STATUS_REACH + enemy.r;
   if (ab.throwsKnives && enemy && s.energy >= s.cfg.energy.max * KNIFE_ENERGY && wantKnives(pilot, enemy)) return true;
   // Turning shots around is worth it behind a shield too; clearing them away isn't.
   const threats = threatsWithin(pilot, ab.radius, !ab.subvert);
-  if (threats >= AREA_THREATS || (ab.subvert && threats >= 1 && s.energy >= s.cfg.energy.max * EFFECTOR_SPARE_ENERGY)) return true;
+  if (threats >= (ab.subvert ? 1 : AREA_THREATS)) return true;
   return (!ab.subvert || ab.push > 0) && !!enemy && !pilot.isTransport(enemy) && distance < ab.radius * AREA_PUSH_REACH + enemy.r;
 }
 
