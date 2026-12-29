@@ -132,8 +132,12 @@ test('the modes tab explains the balance score, the budget and keeping ships', a
   p.assertSays('how-to-play', 'balance score', 'budget', `${p.game.config.teams.defaultBudget} a player to start with`, 'larger one', 'Keep', 'New');
 });
 
-test('the modes tab says what the campaign is about, on a computer too', async () => {
-  (await modes()).assertSays('how-to-play', 'Campaign', 'Lead an ark ship');
+test('the modes tab says how a campaign is won and lost', async () => {
+  (await modes()).assertSays('how-to-play', 'Campaign', 'Winning', 'Destroy the Dominion', 'alarm', 'Battles', 'the campaign goes on', 'only if the flagship, once it hunts you, beats your last ship or finds you with none');
+});
+
+test('the modes tab says what lasts from one battle of a campaign to the next', async () => {
+  (await modes()).assertSays('how-to-play', 'Your fleet', 'Crew lost in battle stays lost', 'A destroyed ship is lost');
 });
 
 test('the modes tab names the team that attacks, after they are swapped', async () => {
