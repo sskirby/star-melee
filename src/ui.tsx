@@ -595,7 +595,7 @@ function rematchNote(g: Game): string {
   return o.themInPicker ? `${o.opponent} is back in the picker.` : '';
 }
 
-const stoppedTitle = (g: Game): string => (g.online?.mayCarryOn ? 'The run waits' : 'Match ended');
+const stoppedTitle = (g: Game): string => (g.online?.gauntlet.mayCarryOn ? 'The run waits' : 'Match ended');
 
 /** Over an online fight that stopped halfway because the other side is gone. */
 const Stopped = ({ g }: GameProps) => (

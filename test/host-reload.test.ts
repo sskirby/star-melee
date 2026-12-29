@@ -296,8 +296,8 @@ test('a gauntlet whose host reloads in the picker is a gauntlet again', async ()
 test('a host whose partner does not come back after the reload can carry on with a wingman', async () => {
   const { r } = await reloaded(await playing('gauntlet'));
   r.pass(60);
-  assert.equal(r.host.online!.mayCarryOn, true);
-  r.host.online!.carryOn();
+  assert.equal(r.host.online!.gauntlet.mayCarryOn, true);
+  r.host.online!.gauntlet.carryOn();
   const { time } = r.host.world!;
   for (let i = 0; i < 120; i++) r.host.tick(1 / 60);
   assert.ok(r.host.world!.time > time + 1);
@@ -305,7 +305,7 @@ test('a host whose partner does not come back after the reload can carry on with
 
 test('a partner whose host\'s page has closed goes on looking at the fight, and may fly on alone', async () => {
   const { guest } = await reloaded(await playing('gauntlet'));
-  assert.deepEqual([guest.state, guest.joining, guest.online!.mayCarryOn], ['stopped', 'TEST', true]);
+  assert.deepEqual([guest.state, guest.joining, guest.online!.gauntlet.mayCarryOn], ['stopped', 'TEST', true]);
 });
 
 // ---------------------------------------------------------------- a melee

@@ -346,7 +346,7 @@ export abstract class MatchFlow {
     return c && 'human' in c ? c.human : i;
   }
 
-  /** The players that people fly, here or elsewhere: not the computer's, nor a target to practise on. One who is gone from an online gauntlet counts, though the computer flies on for them (OnlineSession.wingman). */
+  /** The players that people fly, here or elsewhere: not the computer's, nor a target to practise on. One who is gone from an online gauntlet counts, though the computer flies on for them (OnlineGauntlet.wingman). */
   people(): number[] {
     // (Online the computers' ships take their keys as people's do, from the host.)
     const pilots = this.online?.start?.pilots;
@@ -960,7 +960,7 @@ export abstract class MatchFlow {
       const mine = this.online && this.picks[this.online.me]; // (a spectator has none)
       if (mine?.ready) { mine.ready = false; this.online!.sendPick(); }
       const settledOn = this.choosing && mine ? this.coop.run?.picked[this.online!.me] : null;
-      if (settledOn != null) this.online!.choose(settledOn); // (takes it back)
+      if (settledOn != null) this.online!.gauntlet.choose(settledOn); // (takes it back)
     }
     this.render();
   }
@@ -1177,7 +1177,7 @@ export abstract class MatchFlow {
           if (this.startsIn > 0) { this.acc = 0; break; }
         }
         // After an online duel ends the ships just drift; nobody steers them any more.
-        const inputs = this.online?.alone && this.state === 'playing' ? this.online.inputsAlone() : this.online && this.state !== 'menu' ? [] : this.controllers.map((c, i) => ('ai' in c ? c.ai.update() : 'human' in c ? this.humanInput(c.human, undefined, i) : {}));
+        const inputs = this.online?.gauntlet.alone && this.state === 'playing' ? this.online.gauntlet.inputsAlone() : this.online && this.state !== 'menu' ? [] : this.controllers.map((c, i) => ('ai' in c ? c.ai.update() : 'human' in c ? this.humanInput(c.human, undefined, i) : {}));
         if (this.state === 'playing') this.recording?.addInputs(inputs);
         if (!world.over) this.current?.played(inputs as Input[]);
         world.step(inputs);
@@ -1204,7 +1204,7 @@ export abstract class MatchFlow {
 
   togglePause() {
     this.pauseChoice = 0;
-    if (this.online && !this.online.alone) {
+    if (this.online && !this.online.gauntlet.alone) {
       if (this.online.watching) return; // spectators can't pause
       // Both players stop on the same tick: the request goes out with this player's input (see Lockstep).
       const lock = this.online.lock;
