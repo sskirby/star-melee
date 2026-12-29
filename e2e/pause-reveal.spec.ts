@@ -69,7 +69,7 @@ test('pausing leaves both ships clear of the dimming, under the pause menu\'s bu
   }));
   const quit = (await page.locator('#btn-quit').boundingBox())!;
   // The Quit button is over a ship.
-  expect(spots.some((s) => s.x + s.r > quit.x && s.x - s.r < quit.x + quit.width && s.y + s.r > quit.y && s.y - s.r < quit.y + quit.height)).toBe(true);
+  expect(spots.slice(0, 2).some((s) => s.x + s.r > quit.x && s.x - s.r < quit.x + quit.width && s.y + s.r > quit.y && s.y - s.r < quit.y + quit.height)).toBe(true);
 
   const width = 640;
   const inside = (x: number, y: number) => spots.some((s) => Math.hypot(x - s.x, y - s.y) < s.r * 0.9);
