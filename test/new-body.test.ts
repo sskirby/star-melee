@@ -258,25 +258,37 @@ test('a platform that is up is not there yet while a ship is in its place', () =
   assert.equal(there(), true);
 });
 
-/** A platform is up, but a rock lies where it is. */
-function besideRock() {
-  const w = rising(), [p] = w.platforms;
+/** A platform or a mine is up, but a rock overlaps its edge. The rock is whole, or still `growing` in. */
+function rockInPlace(kind: 'platform' | 'mine', { growing = false } = {}) {
+  const w = rising(), thing = things(w).find((e) => e.kind === kind)!, r = 30;
   run(w, 2.8);
-  const rock = w.spawnAsteroid({ x: p.x, y: p.y, vx: 0, vy: 0, r: 30 });
-  for (let t = 0; t < 1; t += w.dt) { Object.assign(rock, { x: p.x, y: p.y, vx: 0, vy: 0 }); w.step(); }
-  return { w, p, rock };
+  const rock = w.spawnAsteroid({ x: 0, y: 0, vx: 0, vy: 0, r });
+  for (let t = 0; t < 1; t += w.dt) {
+    w.arena.placeFrom(rock, thing, radians(0), thing.r + r - 5);
+    Object.assign(rock, { vx: 0, vy: 0, presence: growing ? 0.5 : undefined });
+    w.step();
+  }
+  return { w, thing, rock };
 }
 
-test('a platform that is up is not there yet while a rock is in its place', () => {
-  const { w, p } = besideRock();
-  assert.ok(!structures(w).includes(p));
-});
+for (const kind of ['platform', 'mine'] as const) {
+  test(`a ${kind} that is up is not there yet while a rock is in its place`, () => {
+    const { w, thing } = rockInPlace(kind);
+    assert.ok(thing.alive);
+    assert.ok(!structures(w).includes(thing));
+  });
 
-test('it is there once the rock has gone', () => {
-  const { w, p, rock } = besideRock();
-  rock.x = p.x + 400;
-  w.step();
-  assert.ok(structures(w).includes(p));
+  test(`a ${kind} is there once the rock has gone`, () => {
+    const { w, thing, rock } = rockInPlace(kind);
+    w.arena.placeFrom(rock, thing, radians(0), 400);
+    w.step();
+    assert.ok(structures(w).includes(thing));
+  });
+}
+
+test('a platform waits for a rock that is still growing in, too', () => {
+  const { w, thing } = rockInPlace('platform', { growing: true });
+  assert.ok(!structures(w).includes(thing));
 });
 
 test('a mine that is up does nothing while a ship is so near that it would go off', () => {
