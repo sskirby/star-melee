@@ -145,8 +145,10 @@ export function loadSettings(): Partial<Settings> {
   try { saved = JSON.parse(read(SETTINGS_KEY) ?? 'null'); } catch { saved = null; }
   const shake = read(SHAKE_KEY), out: Partial<Settings> = shake === 'on' || shake === 'off' ? { cameraShake: shake === 'on' } : {};
   saved = { jokes: saved?.roasts, ...saved }; // (they were called roasts until December 2026)
-  for (const key of ['cameraShake', 'frameRate', 'shipGauges', 'shipMarks', 'gravityRings', 'wayOut', 'jokes', 'highlights'] as const) if (typeof saved[key] === 'boolean') out[key] = saved[key];
+  for (const key of ['cameraShake', 'frameRate', 'shipGauges', 'gravityRings', 'wayOut', 'jokes', 'highlights'] as const) if (typeof saved[key] === 'boolean') out[key] = saved[key];
   if (['auto', 'high', 'low', 'battery'].includes(saved.detail)) out.detail = saved.detail;
+  if (typeof saved.shipMarks === 'boolean') out.shipMarks = saved.shipMarks ? 'on' : 'off'; // (as it was until the end of December 2026)
+  else if (['auto', 'on', 'off'].includes(saved.shipMarks)) out.shipMarks = saved.shipMarks;
   if (isLetters(saved.letters)) out.letters = saved.letters;
   const own = checkKeys(saved.customKeys);
   if (own) out.customKeys = own;

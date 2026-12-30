@@ -968,6 +968,7 @@ export class Game extends MatchFlow {
     if (!passed) this.renderer.shake = 0;
     this.renderer.revealCloaked = this.state === 'paused' ? this.playersShips() : NO_SHIPS;
     this.renderer.wingman = this.online?.gauntlet.wingman ?? null;
+    this.renderer.severalFly = this.severalFly;
     this.renderer.steered = this.state === 'playing' || this.state === 'paused' ? this.renderer.ownSeats : NOBODY;
     this.renderer.waited = this.replayed || this.state === 'menu' ? 0 : this.waited; // (neither a replay nor the demo has a countdown)
     // What is left over of a step says how far between the last two to draw. (Online, waiting for keys can leave more.)

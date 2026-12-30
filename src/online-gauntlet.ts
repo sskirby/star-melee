@@ -162,6 +162,7 @@ export class OnlineGauntlet {
   setCovered(on: boolean): void {
     this.covered = on;
     this.session.nameFlyers();
+    this.game.countPeople();
   }
 
   /** Host: what the guest had settled on, or the computer for them, is open again. */

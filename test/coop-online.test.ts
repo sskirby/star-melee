@@ -512,6 +512,54 @@ test('a computer wingman with next to no crew left has repairs', async () => {
   assert.equal(r.host.coop.run!.runs[1].repairs, 1);
 });
 
+test('one person with a computer wingman is one person, so on Auto the ships have no markers', async () => {
+  const r = await wingmanNextFight();
+  assert.deepEqual([r.host, r.watchers[0]].map((g) => g.severalFly), [false, false]);
+});
+
+/** A run whose host sees it in the real game, drawn. */
+async function drawnRun() {
+  const p = await openGame({ tweaks: inLine() }), r = fighting(await meet(p.game, await browser()));
+  p.game.setRendering(true);
+  return { p, r };
+}
+/** How many ships have a marker: under them, and in the HUD's boxes. */
+function markers(p: BareGame): [ships: number, boxes: number] {
+  const { game } = p;
+  game.tick(1 / 60);
+  return [game.world!.ships.filter((s) => game.renderer.shipView(s.id)?.mark.mesh.visible).length, [...p.html('id="hud"').matchAll(/<svg class="mark /g)].length];
+}
+
+test('every ship has a marker while two fly a run', async () => {
+  const { p } = await drawnRun();
+  assert.deepEqual(markers(p), [4, 4]);
+});
+
+/** ...whose guest was lost, and the host carried on with a computer wingman. */
+async function drawnWithWingman() {
+  const { p, r } = await drawnRun();
+  r.hostLink.drop();
+  p.game.online!.gauntlet.carryOn();
+  return p;
+}
+
+test('the markers go in the middle of a fight as the computer takes over for a lost partner', async () => {
+  assert.deepEqual(markers(await drawnWithWingman()), [0, 0]);
+});
+
+test('there are still no markers on the result of a run that was ended with a computer wingman', async () => {
+  const p = await drawnWithWingman(), { game } = p;
+  finish(game, 0, 0, 9, 9);
+  for (let i = 0; game.state === 'playing' && i < 60; i++) game.tick(1 / 60);
+  assert.equal(game.state, 'over');
+  assert.deepEqual(markers(p), [0, 0]);
+});
+
+test('two people fly again once the guest is back from the computer', async () => {
+  const { r } = await returned();
+  assert.equal(r.host.severalFly, true);
+});
+
 test('a guest who returns takes their ship back from the computer, with the match paused', async () => {
   const { r } = await returned(), session = r.host.online!;
   assert.deepEqual([session.gauntlet.covered, session.lock!.paused, ...names(r)], [false, true, '', '']);

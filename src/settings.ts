@@ -8,6 +8,10 @@ import type { KeyLayout, Letters, OwnKeys } from './key-layouts.ts';
 export type Detail = 'auto' | 'high' | 'low' | 'battery';
 export const DETAILS: readonly Detail[] = ['auto', 'high', 'low', 'battery'];
 
+/** When ships carry their markers. 'auto': only in a fight that two or more people fly in, who may want to call a ship out to each other. */
+export type ShipMarks = 'auto' | 'on' | 'off';
+export const SHIP_MARKS_SHOWN: readonly ShipMarks[] = ['auto', 'on', 'off'];
+
 export interface Settings {
   /** Explosions shake the camera. */
   cameraShake: boolean;
@@ -18,7 +22,7 @@ export interface Settings {
   /** Crew and energy as arcs around each ship. */
   shipGauges: boolean;
   /** A symbol on each ship and in its player's box, to call it out by (src/ship-marks.ts). */
-  shipMarks: boolean;
+  shipMarks: ShipMarks;
   /** Faint rings around the central body that hint at its pull. */
   gravityRings: boolean;
   /** The arrow that shows a ship too deep in the central body's pull the way out. */
@@ -51,7 +55,7 @@ function asked(): Partial<Settings> {
 let address = asked();
 
 const worked = (): Settings => ({
-  detail: 'auto', frameRate: false, shipGauges: true, shipMarks: true, gravityRings: true, wayOut: true, jokes: true, highlights: true, keyLayout: 'any', customKeys: null, letters: 'auto',
+  detail: 'auto', frameRate: false, shipGauges: true, shipMarks: 'auto', gravityRings: true, wayOut: true, jokes: true, highlights: true, keyLayout: 'any', customKeys: null, letters: 'auto',
   ...picked, ...address,
   /** Unless the player says so, not for one whose system asks for less motion, which can change at any time. */
   get cameraShake() { return picked.cameraShake ?? !lessMotion?.matches; },
@@ -84,6 +88,12 @@ export function rereadSettings(): void {
   address = asked();
   now = worked();
 }
+
+/** Do ships carry their markers? `severalFly`: whether two or more people fly in the fight. */
+export const marksShown = (severalFly: boolean): boolean => {
+  const { shipMarks } = settings();
+  return shipMarks === 'auto' ? severalFly : shipMarks === 'on';
+};
 
 /** Draw fewer frames a second, and fewer pixels, for a battery's sake? */
 export const savingBattery = (): boolean => settings().detail === 'battery';
