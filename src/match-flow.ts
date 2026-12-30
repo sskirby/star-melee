@@ -152,7 +152,7 @@ export abstract class MatchFlow {
   private lastFight: 'duel' | 'melee' = 'duel';
   /** Who sits down for a melee, on which side and with what. */
   readonly seating = new MeleeSeating(this);
-  /** Only touch has been used on this phone or tablet, and its one aiming stick flies one ship: at most one player is human. A key press shows that there is a keyboard. */
+  /** Only touch has been used on this phone or tablet, and its one aiming stick flies one ship: only player 1 can be human. A key press shows that there is a keyboard. */
   touchOnly = false;
   /** The hazards and the special rule (picked on the menu, remembered in this browser; online, both players share them). */
   arena: ArenaChoice = loadArena().arena;
@@ -408,11 +408,15 @@ export abstract class MatchFlow {
     this.oneHumanByTouch();
   }
 
-  /** Two people were remembered where only one can fly: the computer takes player 2, and the gauntlet is for one. */
+  /** A person was remembered as player 2 where only player 1 can be one: alone they change places with the computer, of two the computer takes player 2, and the gauntlet is for one. */
   protected oneHumanByTouch(): void {
     if (!this.touchOnly) return;
     this.coop.together = false;
-    if (this.pair.every((p) => p.human)) this.pair[1].human = false;
+    if (this.pair[1].human) {
+      if (!this.pair[0].human && this.mode !== 'gauntlet' /* (which flies player 1's ship) */) this.pair.reverse();
+      this.pair[0].human = true;
+      this.pair[1].human = false;
+    }
     if (!this.online && this.seating.crowd[1]) this.seating.crowd[1].human = false;
   }
 
@@ -513,8 +517,12 @@ export abstract class MatchFlow {
     this.pickChanged(this.picks[i]);
   }
 
+  /** Whether a person can fly for player i of a duel here: by touch alone only for player 1. */
+  mayBeHuman(i: number): boolean { return i === 0 || !this.touchOnly; }
+
   /** Human or Computer was clicked. */
   setHuman(i: number, human: boolean): void {
+    if (human && !this.mayBeHuman(i)) return;
     if (human === this.picks[i].human && !(this.practising && i === 1)) return;
     this.setPilots(i, human ? 'human' : 'computer');
     this.pickChanged(this.picks[i]);
@@ -527,12 +535,11 @@ export abstract class MatchFlow {
     this.pickChanged(this.picks[1]);
   }
 
-  /** Let this fly player i's ship. Only a person practises, so a target makes one of player 1, and goes once the computer flies for them. By touch alone, one person at most: the computer takes over from the other. */
+  /** Let this fly player i's ship. Only a person practises, so a target makes one of player 1, and goes once the computer flies for them. */
   private setPilots(i: number, pilot: 'human' | 'computer' | 'target'): void {
     const [one, two] = this.picks, pick = this.picks[i];
     pick.human = pilot === 'human';
     pick.target = pilot === 'target';
-    if (pick.human && this.touchOnly) this.picks[1 - i].human = false;
     if (pick.target) one.human = true;
     else if (!one.human) two.target = false;
   }
