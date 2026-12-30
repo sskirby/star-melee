@@ -412,8 +412,11 @@ export abstract class MatchFlow {
   protected oneHumanByTouch(): void {
     if (!this.touchOnly) return;
     this.coop.together = false;
-    if (this.pair[1].human && !this.pair[0].human) this.pair.reverse();
-    this.pair[1].human = false;
+    if (this.pair[1].human) {
+      if (!this.pair[0].human && this.mode !== 'gauntlet' /* (which flies player 1's ship) */) this.pair.reverse();
+      this.pair[0].human = true;
+      this.pair[1].human = false;
+    }
     if (!this.online && this.seating.crowd[1]) this.seating.crowd[1].human = false;
   }
 

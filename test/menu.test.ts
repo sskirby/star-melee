@@ -436,6 +436,13 @@ test('a human remembered as player 2 alone is player 1 on a touch screen, with t
   assert.deepEqual(game.picks.map(({ ship, human, skill }) => [ship, human, skill]), [['talon_interceptor', true, 'normal'], ['red_marlin', false, 'easy']]);
 });
 
+test('a human remembered as player 2 of a duel does not change the ship picked for the gauntlet on a touch screen', async () => {
+  const saved = { [PICKS]: JSON.stringify({ mode: 'gauntlet', players: [{ ship: 'red_marlin', human: false }, { ship: 'talon_interceptor', human: true }] }) };
+  const p = await openGame({ touch: true, saved });
+  assert.equal(p.game.pair[0].ship, 'red_marlin');
+  assert.deepEqual(p.game.pair.map((pick) => pick.human), [true, false]);
+});
+
 test('two humans remembered from a keyboard are one on a touch screen', async () => {
   assert.deepEqual(pilots(await touchVisit()), ['human', 'computer']);
 });
