@@ -35,7 +35,6 @@ interface Flown {
   number: number;
   /** Looks at it, once a second, that found a person flying it, less those that found the computer. */
   byPeople: number;
-  picked: FightShipRow['how_ship_was_picked'];
   upgrades: readonly string[];
   skill: 'easy' | 'normal' | 'hard';
   crewAtStart: number;
@@ -88,7 +87,7 @@ class FightUsage {
       if (ship.onCall || (world.endless && 'target' in c)) return; // (nobody is there yet, or it is the target to practise on)
       const skill = 'ai' in c ? c.ai.skill : game.fightCrowd?.[seat]?.skill ?? 'normal'; // (online the host's computer has no controller of its own)
       const number = [...this.flown.values()].filter((f) => f.seat === seat).length;
-      this.flown.set(ship.id, { ship, seat, number, byPeople: flies.has(seat) ? 1 : -1, picked: number && world.endless ? 'chosen' : mode.howPicked(seat), upgrades: mode.upgradesOf(seat, ship.cfg.id), skill, crewAtStart: ship.crew, since: world.time, until: world.time, lostTo: null, uses: { primary: 0, secondary: 0 }, holding: null });
+      this.flown.set(ship.id, { ship, seat, number, byPeople: flies.has(seat) ? 1 : -1, upgrades: mode.upgradesOf(seat, ship.cfg.id), skill, crewAtStart: ship.crew, since: world.time, until: world.time, lostTo: null, uses: { primary: 0, secondary: 0 }, holding: null });
     });
   }
 
@@ -134,12 +133,11 @@ class FightUsage {
     if (this.ended) return this.ended;
     const { world, number, about, tweaked } = this, { crew } = resultOf(world);
     const result = (side: number) => (world.winner === null ? 'unfinished' : wardLost(world) ? (side === world.ward!.side ? 'lost' : 'won') : world.winner === -1 ? 'draw' : world.winner === side ? 'won' : 'lost');
-    const ships = [...this.flown.values()].map(({ ship, seat, number, byPeople, picked, upgrades, skill, crewAtStart, since, until, lostTo, uses }): FightShipRow => {
+    const ships = [...this.flown.values()].map(({ ship, seat, number, byPeople, upgrades, skill, crewAtStart, since, until, lostTo, uses }): FightShipRow => {
       const ship_id = shipIdOf(ship);
       return {
         seat_number: seat, ship_number_in_seat: number, team_number: ship.side, ship_id,
         ship_score: ship_id === 'custom' || ship_id === 'flagship' ? null : Math.round(ship.cfg.score),
-        how_ship_was_picked: picked,
         pilot_kind: byPeople > 0 ? 'human' : `computer-${skill}`, fight_result: result(ship.side),
         crew_percent_at_start: percent(crewAtStart, ship.cfg.crew), crew_percent_at_end: lostTo ? 0 : percent(world.ships[seat] === ship ? crew[seat] : ship.crew, ship.cfg.crew),
         seconds_alive: Math.round(until - since), destroyed_by: lostTo ?? 'nothing',

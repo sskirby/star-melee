@@ -22,7 +22,7 @@ const MATCH: MatchRow = {
   changed_settings_json: { cameraShake: 0.5, jokes: false }, tweaked_field_names_json: ['ships/talon_interceptor.primary.damage'], other_changed_options_json: { custom: { asteroids: 'many' } },
 };
 const SHIP: FightShipRow = {
-  seat_number: 0, ship_number_in_seat: 0, team_number: 0, ship_id: 'talon_interceptor', ship_score: 20, how_ship_was_picked: 'chosen', pilot_kind: 'human', fight_result: 'won', crew_percent_at_start: 100,
+  seat_number: 0, ship_number_in_seat: 0, team_number: 0, ship_id: 'talon_interceptor', ship_score: 20, pilot_kind: 'human', fight_result: 'won', crew_percent_at_start: 100,
   crew_percent_at_end: 40, seconds_alive: 65, destroyed_by: 'nothing', primary_ability_uses: 31, special_ability_uses: 4, upgrade_ids_json: ['gyros'],
 };
 const FIGHT = { fight_number_in_match: 1, gauntlet_stop_kind: 'not-applicable', mission_id: 'not-applicable', central_body_kind: 'planet', seconds_fought: 65 } as const;

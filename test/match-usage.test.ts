@@ -142,15 +142,6 @@ test('a fight names what its arena is round', async () => {
   assert.equal(quit(o).fights[0].central_body_kind, 'star');
 });
 
-test('a ship that Random gave is not one that was chosen', async () => {
-  const { p, sent } = await opened();
-  p.game.choose(0, EXPLORER);
-  p.game.choose(1, 'random');
-  p.game.startMatch();
-  p.destroy(1);
-  assert.deepEqual(each(sent[0].fights[0].ships, 'how_ship_was_picked'), ['chosen', 'random']);
-});
-
 test('the uses of both abilities are counted, by ship', async () => {
   const { p, sent } = await opened(), { game } = p;
   game.choose(0, TALON);
@@ -380,11 +371,6 @@ test('a free-for-all has a seat for each player, on a team of its own', async ()
   assert.equal(new Set(each(ships, 'team_number')).size, seats);
 });
 
-test('the ships of a melee are drawn, not chosen', async () => {
-  const m = quit(await melee('free'));
-  assert.deepEqual([...new Set(each(m.fights[0].ships, 'how_ship_was_picked'))], ['drawn']);
-});
-
 test('the ship that a player gets after a loss is their second', async () => {
   const o = await melee('free'), { p } = o;
   p.tickUntil(() => p.game.startsIn <= 0, 200);
@@ -483,25 +469,24 @@ test('of a match with very many fights, the service gets the first hundred', asy
   assert.equal(sent[0].fights.length, 100);
 });
 
-test('in a gauntlet for two, each has the ship that they chose, and the enemies are drawn', async () => {
+test('a gauntlet for two has both players and their enemies in a fight', async () => {
   const o = await opened(), { game } = o.p;
   game.setMode('gauntlet');
   game.coop.setTogether(true);
   game.choose(0, EXPLORER);
-  game.choose(1, 'random');
   game.startMatch();
   const [{ gauntlet_stop_kind, ships }] = quit(o).fights;
   assert.equal(gauntlet_stop_kind, 'ship');
-  assert.deepEqual(each(ships, 'how_ship_was_picked'), ['chosen', 'random', 'drawn', 'drawn']);
+  assert.equal(ships[0].ship_id, EXPLORER);
+  assert.deepEqual(each(ships, 'team_number'), [0, 0, 1, 1]);
 });
 
-test('the ships of a campaign were given, with the improvements they have', async () => {
+test('the ships of a campaign have their improvements', async () => {
   const { p, c } = await campaign(), sent = sentBy(p), [first] = c.state.fleet;
   c.state.improved = { [first.id]: ['reactor'] };
   fightTheFlagship(p, c);
   p.game.quitMatch();
   const { ships } = sent[0].fights[0];
-  assert.deepEqual([...new Set(each(ships, 'how_ship_was_picked'))], ['given']);
   assert.deepEqual(ships.find((s) => s.team_number === 0 && s.ship_id === first.id)!.upgrade_ids_json, ['reactor']);
 });
 

@@ -4,10 +4,9 @@
 
 import type { HeldAction, MatchFlow, PlayerPick } from '../match-flow.ts';
 import type { World } from '../sim.ts';
-import { RANDOM_SHIP } from '../picks.ts';
 import type { DuelResult } from '../teams.ts';
 import type { Input, PlayerKeys, ShipConfig } from '../types.ts';
-import type { FightRow, FightShipRow } from '../usage-rows.ts';
+import type { FightRow } from '../usage-rows.ts';
 
 /** The ways to play. (On the menu some share a tab: src/modes.ts.) Its screens go by this: src/mode-screens.ts. */
 export type ModeId = 'duel' | 'practice' | 'melee' | 'gauntlet' | 'coop' | 'campaign';
@@ -97,13 +96,7 @@ export abstract class GameMode {
   /** Everyone's keys for a step of its fight. */
   played(_inputs: readonly Input[]): void {}
 
-  /** How the ship in seat i of the fight that is on came to be there, for the usage service (src/match-usage.ts): its player chose it, or Random, it was drawn for them, or the mode says. */
-  howPicked(_seat: number): FightShipRow['how_ship_was_picked'] { return 'drawn'; }
-
-  /** ...the same, for a ship picked in a column of the menu, as the first two of a fight are. */
-  protected pickedInColumn(i: number): FightShipRow['how_ship_was_picked'] { return i > 1 ? 'drawn' : this.game.picks[i].ship === RANDOM_SHIP ? 'random' : 'chosen'; }
-
-  /** ...the upgrades that it has (ids)... */
+  /** The upgrades that the ship in seat i of the fight that is on has (ids), for the usage service (src/match-usage.ts)... */
   upgradesOf(_seat: number, _ship: string): readonly string[] { return []; }
 
   /** ...and what the fight is about, if it is a stop of the gauntlet or a mission. */

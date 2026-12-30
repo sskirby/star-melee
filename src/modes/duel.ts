@@ -30,8 +30,6 @@ export class DuelMode extends GameMode {
     return game.picks.flatMap((p, i) => (p.ship !== RANDOM_SHIP || !online || online.me === 0 ? [game.ship(game.upcoming(i))] : []));
   }
 
-  override howPicked(seat: number) { return this.pickedInColumn(seat); }
-
   override startInfo(): Record<string, string> { return { ships: this.game.picks.map((p) => reportedShip(p.ship)).join(' vs ') }; }
 }
 

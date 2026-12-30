@@ -89,7 +89,6 @@ export const FIGHT_SHIP = {
   team_number: whole(1000),
   ship_id: word,
   ship_score: orNull(whole(1_000_000)),
-  how_ship_was_picked: oneOf('chosen', 'random', 'drawn', 'given'),
   pilot_kind: oneOf('human', 'computer-easy', 'computer-normal', 'computer-hard'),
   fight_result: oneOf('won', 'lost', 'draw', 'unfinished'),
   crew_percent_at_start: whole(100_000),

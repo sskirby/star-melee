@@ -94,7 +94,6 @@ export class CoopMode extends RunMode {
   }
 
   people(): number { return 2; }
-  override howPicked(seat: number) { return this.pickedInColumn(seat); }
   override upgradesOf(seat: number): string[] { return this.run!.runs[seat]?.fitted.map((u) => u.id) ?? []; }
   override fightInfo() { return stopInfo(this.run!.stop); }
 
