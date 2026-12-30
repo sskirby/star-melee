@@ -64,13 +64,14 @@ export default defineConfig({
     outDir: 'dist',
     sourcemap: true,
     chunkSizeWarningLimit: 2000, // the game is ~1000 kB minified, three.js ~600
-    // three.js, React (with Sentry, which is small), CodeMirror and the config files get a file each, which keeps its name, and so its place in players' browsers, when a release
+    // three.js, React, Sentry, CodeMirror and the config files get a file each, which keeps its name, and so its place in players' browsers, when a release
     // changes only the game. (three.js's gets a new one when the game uses more or less of it: it holds only what is used.
-    // PeerJS, loaded later, has a file of its own as it is, which shares nothing with the game's. Sentry must not be alone in one: ad blockers
-    // stop files that they know by its name, and the game would not start.)
+    // PeerJS, loaded later, has a file of its own as it is, which shares nothing with the game's. Sentry's is not named after it: ad blockers
+    // stop files by such names, and the game would not start.)
     rolldownOptions: { input: ['index.html', 'arena.html'], output: { codeSplitting: { groups: [
       { name: 'three', test: /[\\/]node_modules[\\/]three[\\/]/ },
-      { name: 'react', test: /[\\/]node_modules[\\/](react|react-dom|scheduler|@sentry)[\\/]/ },
+      { name: 'react', test: /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
+      { name: 'support', test: /[\\/]node_modules[\\/](@sentry|web-vitals)[\\/]/ },
       { name: 'config', test: /[\\/]config[\\/].*\.json$/ },
       // (Loaded only with the config editor.)
       { name: 'codemirror', test: /[\\/]node_modules[\\/](@codemirror|@lezer|@marijn|crelt|style-mod|w3c-keyname)[\\/]/ },

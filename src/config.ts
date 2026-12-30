@@ -119,8 +119,8 @@ function uselessKeys({ players, pause, mute, mode, replay, ark, settings, retrea
   const usedBy = new Map<string, string>();
   return keys.flatMap(([use, key]) => {
     if (key === undefined) return [];
-    const problem = (message: string) => [{ where: `config/controls.json: ${use}`, message, harmless: true }];
-    if (!isKeyName(key)) return problem(`is "${key}", which is not the name of a key${suggestKey(key)}`);
+    const problem = (message: string, typed?: string) => [{ where: `config/controls.json: ${use}`, message, harmless: true, ...(typed && { typed }) }];
+    if (!isKeyName(key)) return problem(`is "${key}", which is not the name of a key${suggestKey(key)}`, `"${key}"`);
     const other = usedBy.get(key);
     if (other !== undefined && (use === 'ark' || use === 'retreat')) return []; // (it goes without one, and says so in the fight: whoever has given its key to something else may not even know it)
     if (other !== undefined) return problem(`is "${key}", the same key as ${other}`);

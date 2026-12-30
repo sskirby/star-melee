@@ -10,7 +10,7 @@ import { loadConfig } from './config.ts';
 import { DownloadError, downloadJson } from './download.ts';
 import { readShipped } from './shipped-config.ts';
 import { $ } from './element.ts';
-import { NoWebGLError } from './render.ts';
+import { NoWebGLError } from './gpu-reports.ts';
 import { MarkIcon } from './ship-mark-ui.tsx';
 import type { SavedFight, SavedFights } from './saved-fight.ts';
 import * as sentry from './sentry.ts';

@@ -1,14 +1,20 @@
 // Each part of the game that can break while the rest goes on, broken on purpose: what of it reaches Sentry, and with what
-// to mend it by. A new part that can fail this way gets a test here. What the page says before the game runs: test/page-start.test.ts.
+// to mend it by. A new part that can fail this way gets a test here. What the page says before the game runs:
+// test/page-start.test.ts. That the pictures, the drawing and the other pages are really watched: e2e/telemetry.spec.ts.
 import { clearReports, device, errors, logs, options, trail } from './fakes/reports.ts'; // (first: see there)
 import { beforeEach, test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame } from './bare-game.ts';
 import { PROTOCOL_VERSION } from '../src/protocol.ts';
-import { GpuWatch, reportShaders } from '../src/gpu-reports.ts';
+import { reportShaders } from '../src/gpu-reports.ts';
 import { reportSurvived, setOwnShips, tellOfGame } from '../src/telemetry.ts';
 import type { TextureJob } from '../src/texgen.ts';
 import type * as THREE from 'three';
+
+test('an error from before there is a game is sent as it is', () => {
+  const event = { tags: { where: 'config' } }; // (first, as no game has been opened yet)
+  assert.deepEqual(options.beforeSend(event), event);
+});
 
 beforeEach(clearReports);
 const quiet = (t: TestContext) => t.mock.method(console, 'error', () => {});
@@ -33,6 +39,39 @@ test('an error in a fight says what was played, by whom, and how far in', async 
   assert.ok(Math.abs(Number(now.fight_seconds) - 2) < 0.1, String(now.fight_seconds));
 });
 
+test('an error in a fight says how the page was drawing it', async () => {
+  const { game } = await openGame();
+  game.startMatch({ seed: 1 });
+  Object.assign(globalThis, { requestAnimationFrame() {} }); // (each frame is run by hand)
+  const { played } = game;
+  for (const at of [1000, 1040]) game.frame(at);
+  const { game: now } = said().contexts;
+  assert.deepEqual([now.last_frame_ms, now.frames_played], [40, played + 2]);
+});
+
+test('an error after a ship was destroyed says which', async () => {
+  const p = await openGame(), [a, b] = p.game.config.ships.map((s) => s.id);
+  setOwnShips([a, b]);
+  p.game.startMatch({ ships: [a, b], humans: [true, false], seed: 1 });
+  p.destroy(1);
+  assert.equal(said().contexts.game.in_fight, `${a}, ${b} (destroyed)`);
+});
+
+test('the fight between computers behind the menu is not taken for the player\'s', async () => {
+  await openGame();
+  const { game: now } = said().contexts;
+  assert.ok('in_background' in now && !('in_fight' in now) && !('fight_seconds' in now), JSON.stringify(now));
+});
+
+test('an error in a gauntlet says which fight it was', async () => {
+  const { game } = await openGame();
+  game.setMode('gauntlet');
+  game.startMatch({ seed: 1 });
+  const { game: now } = said().contexts;
+  for (const [name, value] of Object.entries(game.gauntlet.reportInfo())) assert.equal(now[name], value, name);
+  assert.ok(Object.keys(game.gauntlet.reportInfo()).length);
+});
+
 test('an error on the menu says which screen was up', async () => {
   const { game } = await openGame();
   game.toggleSettings();
@@ -54,72 +93,101 @@ test('the trail to an error has the start of the match, the pauses and its end',
   assert.deepEqual(trail, ['match/duel/vs-ai', 'paused', 'resumed', 'match quit']);
 });
 
+test('a match that begins while another is played ends that one on the trail', async () => {
+  const { game } = await openGame();
+  game.startMatch({ seed: 1 });
+  game.trackMatch();
+  assert.deepEqual(trail, ['match/duel/vs-ai', 'match quit', 'match/duel/vs-ai']);
+});
+
+test('the trail says when the player changes how finely to draw', async () => {
+  const { game } = await openGame();
+  game.changeSetting('detail', 'low');
+  assert.ok(trail.includes('draw quality changed'), trail.join());
+});
+
 test('a picture that can\'t be made is one error a visit, with its cause', (t) => {
-  quiet(t);
+  const { mock } = quiet(t);
   const cause = new Error('out of memory');
   for (let i = 0; i < 3; i++) reportSurvived('Could not make the test texture', cause, 'picture-failed');
   assert.deepEqual(errors.map((e) => [e.err.message, e.err.cause, e.fingerprint]), [['Could not make the test texture', cause, ['picture-failed']]]);
+  assert.equal(errors[0].tags.survived, 'yes');
+  assert.equal(mock.callCount(), 3, 'times on the console');
 });
 
-/** A renderer whose driver says this of a shader. Returns what three.js calls as one fails. */
-function failingShader(says: string, lost = false): () => void {
+/** A renderer whose driver says this of the fragment shader called `name`, on its second line of code. Returns what three.js calls as one fails. */
+function failingShader(says: string, { name = 'glow', lost = false } = {}): () => void {
   const renderer = reportShaders({ debug: {} } as THREE.WebGLRenderer);
-  const gl = { isContextLost: () => lost, getShaderInfoLog: () => says, getProgramInfoLog: () => '', getParameter: () => 'Test GPU', RENDERER: 1 };
-  return () => renderer.debug.onShaderError!(gl as never, {} as never, {} as never, {} as never);
+  const gl = {
+    isContextLost: () => lost, RENDERER: 1, COMPILE_STATUS: 2, getParameter: (what: number) => (what === 1 ? 'WebKit WebGL' : 'Test GPU 3000'), getExtension: () => ({ UNMASKED_RENDERER_WEBGL: 3 }),
+    getShaderParameter: (shader: string) => shader === 'vertex', getShaderInfoLog: (shader: string) => (shader === 'vertex' ? 'words of the vertex shader' : says),
+    getShaderSource: () => `#define SHADER_TYPE ShaderMaterial\n  gl_FragColor = nonsense;\n#define SHADER_NAME ${name}`, getProgramInfoLog: () => '',
+  };
+  return () => renderer.debug.onShaderError!(gl as never, {} as never, 'vertex' as never, 'fragment' as never);
 }
 
-test('a shader that does not compile is one error a visit, with the driver\'s words and the graphics card', (t) => {
-  quiet(t);
-  const fails = failingShader('ERROR: 0:12: no such thing');
+test('a shader that does not compile is one error a visit: which it is, what the driver says and of what code', (t) => {
+  const { mock } = quiet(t), fails = failingShader('ERROR: 0:2: no such thing');
   fails(); fails();
-  assert.equal(errors.length, 1);
-  assert.ok(errors[0].err.message.includes('ERROR: 0:12: no such thing'));
-  assert.equal(errors[0].tags.gpu, 'Test GPU');
+  assert.deepEqual(errors.map((e) => e.err.message), ['A shader does not compile. ShaderMaterial glow: ERROR: 0:2: no such thing\nLine 2: gl_FragColor = nonsense;']);
+  assert.equal(errors[0].tags.gpu, 'Test GPU 3000');
+  assert.equal(mock.callCount(), 2, 'times on the console');
+});
+
+test('at most three broken shaders are reported in a visit', (t) => {
+  quiet(t);
+  for (const name of ['a', 'b', 'c', 'd']) failingShader('ERROR: 0:2: no', { name })();
+  assert.equal(errors.length, 2); // (and the one above)
 });
 
 test('shaders that fail as the graphics card is gone are no error', () => {
-  failingShader('lost', true)();
+  failingShader('lost', { lost: true })();
   assert.deepEqual(errors, []);
 });
 
-/** A page that the graphics card has dropped. */
-function dropped(t: TestContext, { hidden = false } = {}) {
+/** A game that the graphics card has dropped, on a page that nobody looks at if `hidden`. */
+async function dropped(t: TestContext, { hidden = false } = {}) {
+  const { game, page } = await openGame();
   t.mock.timers.enable({ apis: ['setTimeout'] });
-  const canvas = new EventTarget(), page = { hidden }, before = Object.getOwnPropertyDescriptor(globalThis, 'document');
-  Object.defineProperty(globalThis, 'document', { configurable: true, value: page });
-  t.after(() => { if (before) Object.defineProperty(globalThis, 'document', before); else Reflect.deleteProperty(globalThis, 'document'); });
-  const watch = new GpuWatch(canvas as HTMLCanvasElement);
-  canvas.dispatchEvent(new Event('webglcontextlost'));
-  return { canvas, page, watch };
+  clearReports();
+  const { canvas, gl } = game.renderer as unknown as { canvas: { send(type: string): void }; gl: { getContext(): object } };
+  const show = (seen: boolean) => { Object.assign(page.document, { hidden: !seen }); page.document.send('visibilitychange'); };
+  show(!hidden);
+  gl.getContext = () => ({ isContextLost: () => true });
+  canvas.send('webglcontextlost');
+  return { game, canvas, show };
 }
 
-test('a graphics card that drops the page is logged, and no error if the picture comes back', (t) => {
-  const { canvas } = dropped(t);
-  assert.deepEqual(logs.map((l) => l.line), ['The graphics card dropped the page']);
-  canvas.dispatchEvent(new Event('webglcontextrestored'));
+test('a graphics card that drops the page is logged, and no error if the picture comes back', async (t) => {
+  const { canvas } = await dropped(t);
+  assert.deepEqual(logs.map((l) => [l.line, l.attributes.hidden]), [['The graphics card dropped the page', 'no']]);
+  canvas.send('webglcontextrestored');
   t.mock.timers.tick(60_000);
   assert.deepEqual(errors, []);
+  assert.deepEqual(trail, ['graphics card dropped the page', 'graphics card is back']);
 });
 
-test('a picture that does not come back is an error', (t) => {
-  dropped(t);
+test('a picture that does not come back is an error', async (t) => {
+  await dropped(t);
   t.mock.timers.tick(10_000);
   assert.deepEqual(errors.map((e) => e.fingerprint), [['picture-lost']]);
 });
 
-test('a hidden page has until it is seen again to get its picture back', (t) => {
-  const { page } = dropped(t, { hidden: true });
+test('a picture that is gone as the rules change, which makes another renderer, is still waited for, once', async (t) => {
+  const { game } = await dropped(t);
+  game.rulesChanged();
   t.mock.timers.tick(10_000);
-  assert.deepEqual(errors, []);
-  page.hidden = false;
-  t.mock.timers.tick(10_000);
-  assert.equal(errors.length, 1);
+  assert.deepEqual(errors.map((e) => e.fingerprint), [['picture-lost']]);
 });
 
-test('a renderer that is no longer used waits for no picture', (t) => {
-  dropped(t).watch.stop();
-  t.mock.timers.tick(10_000);
+test('a hidden page has 10 seconds from when it is seen again to get its picture back', async (t) => {
+  const { show } = await dropped(t, { hidden: true });
+  t.mock.timers.tick(19_900);
+  show(true);
+  t.mock.timers.tick(9_900);
   assert.deepEqual(errors, []);
+  t.mock.timers.tick(100);
+  assert.equal(errors.length, 1);
 });
 
 /** The texture jobs of a page whose workers are of this kind. */
@@ -136,11 +204,22 @@ test('workers that do not start are logged once, and the page makes the pictures
   const { runJob } = await jobsWith(t, 'no-start', class {
     onerror?: (e: object) => void;
     terminate(): void {}
-    postMessage(): void { this.onerror!({ message: 'no such file', preventDefault() {} }); }
+    postMessage(): void { this.onerror!({ preventDefault() {} }); }
   });
   await runJob(JOB);
   await runJob(JOB);
-  assert.deepEqual(logs.map((l) => [l.line, l.attributes.cause]), [['The texture workers do not run, so pictures take longer', 'no such file']]);
+  assert.deepEqual(logs.map((l) => [l.line, l.attributes.cause]), [['The texture workers do not run, so pictures take longer', 'the file did not load']]);
+});
+
+test('workers whose code fails are an error that says where', async (t) => {
+  const { runJob } = await jobsWith(t, 'code-fails', class {
+    onerror?: (e: object) => void;
+    terminate(): void {}
+    postMessage(): void { this.onerror!({ message: 'Uncaught TypeError: no', filename: 'https://live.example/worker.js', lineno: 3, colno: 7, preventDefault() {} }); }
+  });
+  await runJob(JOB);
+  assert.deepEqual([errors[0].err.message, logs], ['Uncaught TypeError: no', []]);
+  assert.ok(errors[0].err.stack!.includes('worker.js:3:7'));
 });
 
 test('a browser that allows no workers is logged too', async (t) => {
@@ -150,9 +229,14 @@ test('a browser that allows no workers is logged too', async (t) => {
 });
 
 test('a picture that fails in a worker says where in the worker\'s code', async (t) => {
+  const worker = { postMessage: (m: object) => { answer = m; } } as { onmessage?(e: object): void; postMessage(m: object): void };
+  let answer: object = {};
+  Object.assign(globalThis, { self: worker });
+  t.after(() => Reflect.deleteProperty(globalThis, 'self'));
+  await import('../src/texture-worker.ts');
   const { runJob } = await jobsWith(t, 'job-fails', class {
     onmessage?: (e: object) => void;
-    postMessage({ id }: { id: number }): void { this.onmessage!({ data: { id, error: 'bad seed', stack: 'Error: bad seed\n    at paint (texgen.ts:1:1)' } }); }
+    postMessage(data: object): void { worker.onmessage!({ data }); this.onmessage!({ data: answer }); }
   });
-  await assert.rejects(runJob(JOB), (err: Error) => err.message === 'bad seed' && err.stack!.includes('at paint'));
+  await assert.rejects(runJob({ kind: 'no such kind' } as never), (err: Error) => err.stack!.includes('texgen.ts'));
 });

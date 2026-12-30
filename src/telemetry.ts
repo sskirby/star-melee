@@ -77,6 +77,7 @@ export function startTelemetry(library: SentryLibrary): void {
   startErrorReporting(library);
 }
 
+/** Only the errors, for the pages in tools/, which nobody visits to play. */
 export function startErrorReporting(library: SentryLibrary): void {
   if (!on || !SENTRY_DSN) return;
   try {
@@ -145,10 +146,11 @@ export function withoutInviteCode(url: string): string {
   return url.replace(/([?&])(?:join=[^&#\s]*&?)+/g, '$1').replace(/[?&](#|$)/, '$1');
 }
 
-/** Any text with the names of players' own ships taken out, and invite codes: of an address, or of PeerJS's name for a room (net.json roomPrefix + CODE), which its errors quote. */
+/** Any text with the names of players' own ships taken out (also of the hull gallery's address: ?only=), and invite codes: of an address, or of PeerJS's name for a room (net.json roomPrefix + CODE), which its errors quote. */
 function withoutPrivate(text: string): string {
   return (text.includes('join=') ? withoutInviteCode(text) : text).replace(/\b(star|kirby)-melee-[A-Z0-9]+\b/g, '$1-melee-(room)')
-    .replace(/\bconfig\/ships\/([\w-]+)\.json/g, (path, id: string) => (id === 'index' ? path : `config/ships/${reportedShip(id)}.json`));
+    .replace(/\bconfig\/ships\/([\w-]+)\.json/g, (path, id: string) => (id === 'index' ? path : `config/ships/${reportedShip(id)}.json`))
+    .replace(/([?&]only=)[^&#\s]*/g, '$1');
 }
 
 /** A Sentry event, span or breadcrumb with invite codes and the names of players' own ships taken out of all the text in it (page address, navigation, requests, console messages). */

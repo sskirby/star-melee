@@ -8,11 +8,11 @@ import { TweakStore, tweakedReadJson } from './tweaks.ts';
 import { adoptSettings } from './settings.ts';
 import { clearStarting, markStarting, neverStarted } from './starting.ts';
 import { takeRoomToReopen } from './choices.ts';
-import { NoWebGLError } from './render.ts';
+import { NoWebGLError } from './gpu-reports.ts';
 import { normalizeCode } from './net.ts';
 import { forgetInvite, invitedTo } from './online-lobby.ts';
 import * as sentry from './sentry.ts';
-import { asReported, describeDevice, reportError, reportPlayerProblem, setOwnShips, startTelemetry } from './telemetry.ts';
+import { asReported, reportError, reportPlayerProblem, setOwnShips, startTelemetry } from './telemetry.ts';
 import { stopZoom } from './screen.ts';
 import { renderFatal } from './ui.tsx';
 import { Game } from './main.ts';
@@ -32,7 +32,6 @@ async function boot() {
   const tweaksOff = new URLSearchParams(location.search).has('notweaks');
   const saved = store.load(); // once: it says what an update of the tweaks had to drop (store.warnings) only the first time
   adoptSettings(store.settings);
-  describeDevice(); // (these may say how finely to draw)
   const tweaks = tweaksOff ? {} : saved;
   const tweaked = Object.keys(tweaks).length;
   if (tweaked && neverStarted()) {

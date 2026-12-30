@@ -16,13 +16,13 @@ class HTMLLinkElement extends Element {}
 /** A page that has just opened. `fails`: something on it goes wrong. `sent`: what it reported, as the header and the content of each. */
 function opened(at = LIVE, { webdriver = false } = {}) {
   const sent: [{ type: string }, Record<string, any>][] = [], timers: (() => void)[] = [];
-  let hears!: (e: object) => void;
+  const hears: Record<string, (e?: object) => void> = {};
   const location = new URL(at);
   const page: Record<string, unknown> = {
     location, URL, URLSearchParams, crypto, HTMLScriptElement, HTMLLinkElement, REPORT_TO: TO,
     navigator: { webdriver, userAgent: 'Old Browser 9' },
     setTimeout: (job: () => void) => timers.push(job),
-    addEventListener: (_: string, on: typeof hears) => { hears = on; },
+    addEventListener: (type: string, on: (e?: object) => void) => { hears[type] = on; },
     fetch: (_: string, { body }: { body: string }) => { sent.push(body.split('\n').slice(1).map((l) => JSON.parse(l)) as never); return Promise.resolve(); },
   };
   page.window = page;
@@ -30,12 +30,17 @@ function opened(at = LIVE, { webdriver = false } = {}) {
   page.window = vm.runInContext('globalThis', page);
   vm.runInContext(SCRIPT, page);
   const SyntaxErrorThere = vm.runInContext('SyntaxError', page) as typeof SyntaxError;
-  const fails = (e: object) => { hears?.(e); for (const job of timers.splice(0)) job(); };
+  const wait = () => { for (const job of timers.splice(0)) job(); };
+  const fails = (e: object) => { hears.error?.(e); };
   return {
-    page, sent, fails,
+    page, sent, fails, wait,
+    leaves: () => hears.pagehide(),
+    rejects: (reason: Error) => hears.unhandledrejection({ reason }),
     throws: (error: Error, filename = GAME) => fails({ target: page.window, error, message: `Uncaught ${error.message}`, filename, lineno: 3, colno: 7 }),
-    cantRead: () => fails({ target: page.window, error: new SyntaxErrorThere('Unexpected token'), message: 'SyntaxError: Unexpected token', filename: GAME, lineno: 1, colno: 1 }),
-    script: () => fails({ target: new HTMLScriptElement({ type: 'module', src: GAME }) }),
+    /** `stack`: where the code was, if any of it ran. */
+    syntaxError: (words = 'Unexpected token', stack = '') => fails({ target: page.window, error: Object.assign(new SyntaxErrorThere(words), { stack: `SyntaxError: ${words}\n${stack}` }), message: `SyntaxError: ${words}`, filename: GAME, lineno: 1, colno: 1 }),
+    noScript: () => fails({ target: new HTMLScriptElement({ type: 'module', src: GAME }) }),
+    noLink: (rel: string, file: string) => fails({ target: new HTMLLinkElement({ rel, href: `${LIVE}assets/${file}` }) }),
   };
 }
 
@@ -50,23 +55,80 @@ test('code that begins and then fails is an error, with where, the release and t
 
 test('a browser that can\'t read the code is logged, and no error', () => {
   const p = opened();
-  p.cantRead();
+  p.syntaxError();
   const [[{ type }, { items: [log] }]] = p.sent;
   assert.deepEqual([type, log.body, log.attributes.user_agent.value], ['log', 'This browser can\'t read the game\'s code', 'Old Browser 9']);
 });
 
+test('code that runs and then throws a SyntaxError, as JSON.parse does, is an error', () => {
+  const p = opened();
+  p.syntaxError('Unexpected end of JSON input', `    at JSON.parse (<anonymous>)\n    at ${GAME}:3:7`);
+  assert.equal(p.sent[0][0].type, 'event');
+});
+
+for (const words of ['The requested module \'./a.js\' does not provide an export named \'b\'', 'Importing binding name \'b\' is not found.']) {
+  test(`a release whose files don't fit together is an error (${words})`, () => {
+    const p = opened();
+    p.syntaxError(words);
+    assert.equal(p.sent[0][0].type, 'event');
+  });
+}
+
+test('what fails before the game reports, without anybody waiting for it, is an error', () => {
+  const p = opened();
+  p.rejects(Object.assign(new Error('no zoom'), { stack: `Error: no zoom\n    at boot (${GAME}:12:34)` }));
+  const [{ value, stacktrace: { frames: [frame] } }] = p.sent[0][1].exception.values;
+  assert.deepEqual([value, frame.filename, frame.lineno, frame.colno], ['no zoom', GAME, 12, 34]);
+});
+
+/** The names in the only line that it logged of files. */
+const missing = (p: ReturnType<typeof opened>) => p.sent.map(([, l]) => [l.items[0].body, l.items[0].attributes.files.value]);
+
 test('a file that does not download is logged by its name', () => {
   const p = opened();
-  p.fails({ target: new HTMLLinkElement({ rel: 'modulepreload', href: `${LIVE}assets/three-2.js?x` }) });
+  p.noLink('modulepreload', 'three-2.js?x');
   assert.equal(p.sent.length, 0); // (the game may load it yet)
-  p.script();
-  assert.deepEqual(p.sent.map(([{ type }, l]) => [type, l.items[0].body, l.items[0].attributes.files.value]), [['log', 'A file of the game did not download', 'three-2.js']]);
+  p.noScript();
+  p.wait();
+  assert.deepEqual(missing(p), [['A file of the game did not download', 'three-2.js']]);
+});
+
+test('that name may come after the script has failed for want of it', () => {
+  const p = opened();
+  p.noScript();
+  p.noLink('modulepreload', 'three-2.js');
+  p.wait();
+  assert.deepEqual(missing(p), [['A file of the game did not download', 'three-2.js']]);
 });
 
 test('a script whose own file does not download is logged by its name', () => {
   const p = opened();
-  p.script();
-  assert.equal(p.sent[0][1].items[0].attributes.files.value, 'index-1.js');
+  p.noScript();
+  p.wait();
+  assert.equal(missing(p)[0][1], 'index-1.js');
+});
+
+test('a player who leaves at once has it logged all the same, once', () => {
+  const p = opened();
+  p.noScript();
+  p.leaves();
+  p.wait();
+  assert.equal(p.sent.length, 1);
+});
+
+test('missing styles are logged, also if the game has started', () => {
+  const p = opened();
+  p.page.gameReports = true;
+  p.noLink('stylesheet', 'element-1.css');
+  assert.deepEqual(missing(p), [['A file of the game did not download', 'element-1.css']]);
+});
+
+test('Sentry is told to work out no address of the player\'s', () => {
+  const p = opened(), q = opened();
+  p.throws(new Error('one'));
+  q.syntaxError();
+  assert.equal(p.sent[0][1].sdk.settings.infer_ip, 'never');
+  assert.equal(q.sent[0][1].ingest_settings.infer_ip, 'never');
 });
 
 test('one page start is reported once', () => {
@@ -83,11 +145,14 @@ test('once the game reports its errors, the page does not', () => {
   assert.deepEqual(p.sent, []);
 });
 
-test('an error of a browser extension is not the game\'s', () => {
-  const p = opened();
-  p.throws(new Error('theirs'), 'chrome-extension://abc/inject.js');
-  assert.deepEqual(p.sent, []);
-});
+for (const [whose, file] of [['a browser extension', 'chrome-extension://abc/inject.js'], ['a script put into the page', `${LIVE}?join=QWXYZ`], ['a script of no name', '']]) {
+  test(`an error of ${whose} is not the game's`, () => {
+    const p = opened(`${LIVE}?join=QWXYZ`);
+    p.throws(new Error('theirs'), file);
+    p.rejects(Object.assign(new Error('theirs'), { stack: `Error: theirs\n    at ${file}:1:2` }));
+    assert.deepEqual(p.sent, []);
+  });
+}
 
 test('the pages in tools/ use the game\'s files too', () => {
   const p = opened(`${LIVE}tools/ship-gallery.html`);
@@ -97,7 +162,8 @@ test('the pages in tools/ use the game\'s files too', () => {
 
 test('an invite\'s room code stays out of the report', () => {
   const p = opened(`${LIVE}?join=QWXYZ`);
-  p.throws(new Error('one'));
+  p.throws(Object.assign(new Error(`failed at ${LIVE}?join=QWXYZ`), { stack: `Error\n    at ${GAME}:1:2\n    at ${LIVE}?join=QWXYZ:5:6` }));
+  assert.equal(p.sent.length, 1);
   assert.ok(!JSON.stringify(p.sent).includes('QWXYZ'));
 });
 

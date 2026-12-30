@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { loadConfig } from '../src/config.ts';
 import { ABILITY_DEFAULTS } from '../src/config-defaults.ts';
-import { checkFile, fillIn, checkValue, ConfigError, describeProblems, kindOf, type Problem, type Schema } from '../src/schema.ts';
+import { checkFile, fillIn, checkValue, ConfigError, describeProblems, withoutTyped, kindOf, type Problem, type Schema } from '../src/schema.ts';
 import { asReported } from '../src/telemetry.ts';
 import { World } from '../src/sim.ts';
 import { AIPilot } from '../src/ai.ts';
@@ -30,6 +30,18 @@ function harmless(files: TweakFiles): string {
   let found: Problem[] = [];
   loadConfig(tweakedReadJson(fsRead, files), (problems) => { found = problems; });
   return describeProblems(found);
+}
+
+for (const [what, files, told] of [
+  ['a setting the game doesn\'t know', { 'config/teams.json': { typedName: 1 } }, 'config/teams.json: (name) is not a setting the game knows'],
+  ['one of those further in', { 'config/game.json': { arena: { typedName: 1 } } }, 'config/game.json: arena.(name) is not a setting the game knows'],
+  ['a key that does not exist', { 'config/controls.json': { pause: 'typedKey' } }, 'config/controls.json: pause is (typed text), which is not the name of a key'],
+] as const) {
+  test(`reports of ${what} leave out what was typed`, () => {
+    let found: Problem[] = [];
+    loadConfig(tweakedReadJson(fsRead, files as never), (problems) => { found = problems; });
+    assert.equal(describeProblems(found.map(withoutTyped)), told);
+  });
 }
 
 /** `text` says each of these parts, in this order. */

@@ -10,7 +10,7 @@
   if (asked.has('notelemetry') || !(asked.has('telemetry') || (live && !navigator.webdriver))) return;
   var environment = !live ? 'dev' : navigator.webdriver ? 'live-check' : 'production';
   var folder = new URL(location.pathname.indexOf('/tools/') < 0 ? '.' : '..', location.href).href, page = location.origin + location.pathname; // (without the invite code)
-  var missing = [], told = false;
+  var missing = [], told = false, tellMissing = null;
 
   /** `item` as Sentry takes it in an envelope: its header and what it holds. */
   function send(header, item) {
@@ -25,31 +25,56 @@
     for (var more in about) all[more] = about[more];
     for (var key in all) attributes[key] = { value: all[key], type: 'string' };
     send({ type: 'log', item_count: 1, content_type: 'application/vnd.sentry.items.log+json' }, {
+      version: 2, ingest_settings: { infer_ip: 'never', infer_user_agent: 'never' }, // (as Sentry's library does: no IP addresses)
       items: [{ timestamp: Date.now() / 1000, trace_id: id(), level: 'warn', severity_number: 13, body: line, attributes: attributes }],
     });
   }
-  function error(e) {
-    var err = e.error, frame = { filename: e.filename, function: '?', lineno: e.lineno, colno: e.colno, in_app: true };
+  function error(err, message, frame) {
     send({ type: 'event' }, {
       event_id: id(), timestamp: Date.now() / 1000, platform: 'javascript', level: 'error', release: to.release, environment: environment,
+      sdk: { name: 'page-start', version: '1', settings: { infer_ip: 'never' } },
       tags: { where: 'page start' }, request: { url: page, headers: { 'User-Agent': navigator.userAgent } },
-      exception: { values: [{ type: (err && err.name) || 'Error', value: String((err && err.message) || e.message), stacktrace: { frames: [frame] }, mechanism: { type: 'onerror', handled: false } }] },
-      extra: { stack: String((err && err.stack) || '') },
+      exception: { values: [{ type: (err && err.name) || 'Error', value: withoutCode(message), stacktrace: { frames: [frame] }, mechanism: { type: 'onerror', handled: false } }] },
+      extra: { stack: withoutCode(stackOf(err)) },
     });
   }
+  function stackOf(err) { return String((err && err.stack) || ''); }
+  function withoutCode(text) { return String(text).replace(/([?&]join=)[^&#\s:)]*/g, '$1'); }
   function nameOf(url) { return String(url).split('?')[0].split('/').pop(); }
+  /** Where in the game's own files this text (an address, a stack) points to, or nothing: scripts that a browser, its extensions or an app put into the page are not ours. */
+  function placeIn(text) {
+    var at = new RegExp(folder.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^\\s?:()]+\\.(?:js|tsx?))[^\\s:()]*(?::(\\d+):(\\d+))?').exec(text);
+    return at && { filename: folder + at[1], function: '?', lineno: Number(at[2]) || undefined, colno: Number(at[3]) || undefined, in_app: true };
+  }
 
   addEventListener('error', function (e) {
-    if (window.gameReports || told) return;
     var from = e.target;
+    // (Without its styles the game starts, but nobody can play it.)
+    if (from instanceof HTMLLinkElement && from.rel === 'stylesheet') log('A file of the game did not download', { files: nameOf(from.href) });
+    if (window.gameReports) return;
     if (from instanceof HTMLLinkElement && from.rel === 'modulepreload') missing.push(nameOf(from.href));
-    else if (from instanceof HTMLScriptElement && from.type === 'module') {
+    if (told) return;
+    if (from instanceof HTMLScriptElement && from.type === 'module') {
       told = true;
       // (The script only says that something it needs is missing. The links to those files, which may fail after it, say what.)
-      setTimeout(function () { log('A file of the game did not download', { files: missing.join(' ') || nameOf(from.src) }); }, 1000);
-    } else if (from === window && e.filename.indexOf(folder) === 0) { // (not a browser extension's)
-      if (e.error instanceof SyntaxError) log('This browser can\'t read the game\'s code', { file: nameOf(e.filename), why: e.message });
-      else error(e);
+      tellMissing = function () { tellMissing = null; log('A file of the game did not download', { files: missing.join(' ') || nameOf(from.src) }); };
+      setTimeout(function () { if (tellMissing) tellMissing(); }, 1000);
+    } else if (from === window && placeIn(e.filename)) {
+      var err = e.error, frame = placeIn(e.filename);
+      // Of code that a browser can't read, the error has no place in its stack. (One that runs may throw a SyntaxError too, as JSON.parse does, and
+      // a file that lacks what another wants of it is a broken release.)
+      if (err instanceof SyntaxError && !placeIn(stackOf(err)) && !/provide an export|binding name/.test(err.message)) {
+        log('This browser can\'t read the game\'s code', { file: nameOf(e.filename), why: e.message });
+      } else {
+        frame.lineno = e.lineno;
+        frame.colno = e.colno;
+        error(err, (err && err.message) || e.message, frame);
+      }
     }
   }, true);
+  addEventListener('unhandledrejection', function (e) {
+    var frame = !window.gameReports && !told && placeIn(stackOf(e.reason));
+    if (frame) error(e.reason, e.reason.message, frame);
+  });
+  addEventListener('pagehide', function () { if (tellMissing) tellMissing(); });
 })(REPORT_TO);

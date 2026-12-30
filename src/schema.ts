@@ -97,7 +97,7 @@ export function withoutTyped(p: Problem): Problem {
   }
   if (p.named !== undefined) {
     const at = where.indexOf(': '); // past the file's path, which has dots of its own
-    where = where.slice(0, at) + where.slice(at).replace(`.${p.named}`, () => '.(name)');
+    where = where.slice(0, at) + [`.${p.named}`, `: ${p.named}`].reduce((all, name) => all.replace(name, () => `${name.slice(0, -p.named!.length)}(name)`), where.slice(at));
   }
   return { ...p, where, message };
 }
@@ -207,7 +207,11 @@ export function checkValue(value: unknown, root: Schema, file: string): Problem[
           visit(x, s.additionalProperties, inside(key));
           named = undefined;
         }
-        else if (s.additionalProperties === false && found.harmless < MOST_FOUND) add(`is not a setting the game knows${suggest(key, Object.keys(known))}`, true, inside(key));
+        else if (s.additionalProperties === false && found.harmless < MOST_FOUND) {
+          named = short(key);
+          add(`is not a setting the game knows${suggest(key, Object.keys(known))}`, true, inside(key));
+          named = undefined;
+        }
       }
     }
   };

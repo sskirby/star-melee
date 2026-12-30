@@ -475,14 +475,16 @@ export class Game extends MatchFlow {
 
   /** What goes on, for the reports of errors. */
   private now(): GameNow {
-    const { online, world, matchStats } = this;
+    const { online, world, matchStats } = this, fight = this.state === 'playing' || this.state === 'paused' || this.state === 'over';
     return {
       tags: { mode: this.mode, state: this.state, screen: this.sidePage ?? this.overlay ?? 'none', online: online ? online.role : 'no', tweaked: this.fightTweaked },
       details: {
         ...matchStats?.info,
+        ...(matchStats && this.current?.reportInfo()),
         frames_played: this.played,
         last_frame_ms: Math.round(this.frameMs * 10) / 10,
-        ...(world && { fight_seconds: Math.round(world.time * 100) / 100, in_fight: world.ships.map((s) => `${reportedShip(s.cfg.id)}${s.alive ? '' : ' (destroyed)'}`).join(', ') }),
+        // (On the menu and the campaign's map, computers fight in the background.)
+        ...(world && { [fight ? 'fight_seconds' : 'background_seconds']: Math.round(world.time * 100) / 100, [fight ? 'in_fight' : 'in_background']: world.ships.map((s) => `${reportedShip(s.cfg.id)}${s.alive ? '' : ' (destroyed)'}`).join(', ') }),
         ...(this.rewatch.replay && { watching: 'a replay' }),
         ...(online && { paused: online.lock?.paused ? 'yes' : 'no', other_release: online.mixed ? String((online.mixed as Partial<Release>).id).slice(0, 40) : 'the same' }),
       },
@@ -491,7 +493,7 @@ export class Game extends MatchFlow {
 
   /** A match starts (here or online): count it, and start measuring how smoothly it draws. */
   trackMatch(): void {
-    if (this.matchStats) reportMatch(this.matchStats, 'quit');
+    this.endTracking('quit');
     const mode = this.current!, humans = mode.people();
     const who = this.practice.on ? 'practice' : this.online ? (this.online.watching ? 'watching' : 'online') : ['ai-vs-ai', 'vs-ai', 'two-players'][humans];
     const quality = this.drawnAs();

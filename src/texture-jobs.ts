@@ -4,7 +4,7 @@
 // on the main thread instead: slower, same pixels.
 
 import { runHere, type JobReply, type JobRequest, type JobResult, type TextureJob } from './texgen.ts';
-import { reportPlayerProblem } from './telemetry.ts';
+import { reportError, reportPlayerProblem } from './telemetry.ts';
 import { clamp } from './util.ts';
 
 export type { TextureJob, JobResult };
@@ -20,12 +20,13 @@ let nextId = 1;
 let turn = 0;
 const pending = new Map<number, Pending>();
 
-/** Use no workers from now on. */
-function giveUp(why: unknown): void {
+/** Use no workers from now on: this browser can't, or their file didn't come. If it is their code that `failed`, that is an error. */
+function giveUp(why: unknown, failed?: Error): void {
   if (broken) return;
   broken = true;
   console.warn('Texture workers do not run; making textures on the main thread instead.', why);
-  reportPlayerProblem(new Error('The texture workers do not run, so pictures take longer', { cause: why }), {});
+  if (failed) reportError(failed, { where: 'texture worker' });
+  else reportPlayerProblem(new Error('The texture workers do not run, so pictures take longer', { cause: why }), {});
 }
 
 function startWorkers(): Worker[] {
@@ -41,7 +42,9 @@ function startWorkers(): Worker[] {
     // A worker that fails to load: stop using workers, and do what was sent to them here.
     w.onerror = (e) => {
       e.preventDefault();
-      giveUp(e.message || 'the file did not load');
+      const { message, filename, lineno, colno } = e; // (none of these if the file didn't come)
+      const runs = message && !message.includes('SyntaxError'); // (or else the browser can't read it)
+      giveUp(message || 'the file did not load', runs ? Object.assign(new Error(message), { stack: `Error: ${message}\n    at worker (${filename}:${lineno}:${colno})` }) : undefined);
       for (const w of workers ?? []) w.terminate();
       workers = null;
       const stuck = [...pending.values()];

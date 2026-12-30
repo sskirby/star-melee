@@ -1,5 +1,5 @@
 // The build's own settings (vite.config.ts).
-import { test, type TestContext } from 'node:test';
+import { after, test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -112,18 +112,30 @@ test('what the page loads at the start leaves out the config editor, with the no
   assert.deepEqual(early.filter((id) => NOT_NEEDED_AT_ONCE.test(id)), []);
 });
 
-test('the hull gallery and the sound board are built where the game is', async (t) => {
+const PAGES = ['index.html', 'arena.html', 'tools/ship-gallery.html', 'tools/sound-board.html'];
+/** The whole site, in a folder of its own. */
+const site = once(async () => {
   const folder = mkdtempSync(path.join(tmpdir(), 'vite-build-'));
-  t.after(() => rmSync(folder, { recursive: true }));
+  after(() => rmSync(folder, { recursive: true }));
   await build({ configFile: FILE, logLevel: 'silent', build: { outDir: folder, sourcemap: false } });
-  for (const page of ['index.html', 'tools/ship-gallery.html', 'tools/sound-board.html']) assert.ok(existsSync(path.join(folder, page)), page);
-  // (Built together with them, as a build takes seconds.) Each page can report what stops it from starting.
-  for (const page of ['index.html', 'arena.html', 'tools/ship-gallery.html', 'tools/sound-board.html']) {
-    const html = readFileSync(path.join(folder, page), 'utf8'), at = html.indexOf('sentry_key=');
-    assert.ok(at > 0 && at < html.indexOf('type="module"') && !html.includes('REPORT_TO'), page);
-  }
-  // And each knows the build that it is in, without which none of its code runs.
-  const code = readdirSync(path.join(folder, 'tools/assets')).filter((f) => f.endsWith('.js')).map((f) => readFileSync(path.join(folder, 'tools/assets', f), 'utf8')).join('\n');
+  return folder;
+});
+
+test('the hull gallery and the sound board are built where the game is', async () => {
+  const folder = await site();
+  assert.deepEqual(PAGES.filter((page) => !existsSync(path.join(folder, page))), []);
+});
+
+for (const page of PAGES) {
+  test(`${page} can report what stops it from starting, before it loads anything`, async () => {
+    const html = readFileSync(path.join(await site(), page), 'utf8'), at = html.indexOf('sentry_key=');
+    assert.ok(at > 0 && at < html.indexOf('type="module"') && !html.includes('REPORT_TO'));
+  });
+}
+
+test('the hull gallery and the sound board know the build that they are in, without which none of their code runs', async () => {
+  const folder = path.join(await site(), 'tools/assets');
+  const code = readdirSync(folder).filter((f) => f.endsWith('.js')).map((f) => readFileSync(path.join(folder, f), 'utf8')).join('\n');
   assert.deepEqual(code.match(/__(RELEASE|BUILT|RULES|BALANCE)__/g), null);
 });
 

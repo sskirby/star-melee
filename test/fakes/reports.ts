@@ -2,6 +2,7 @@
 // this turns reporting on, so import it before anything of the game: src/telemetry.ts, loaded below, reads the address
 // only then.
 // It takes the place of Sentry's library too.
+import * as self from './reports.ts';
 
 /** The events counted, by name, oldest first. */
 export const counted: string[] = [];
@@ -45,4 +46,4 @@ export const metrics = { count: measured, distribution: measured };
 export const startInactiveSpan = () => ({ end(): void {} });
 
 const { startErrorReporting } = await import('../../src/telemetry.ts');
-startErrorReporting(await import('./reports.ts') as never);
+startErrorReporting(self as never);

@@ -1,11 +1,11 @@
 // What the game counts and reports as it is played (src/telemetry.ts): matches, how each duel ended, how a match went
 // and whether it was tweaked. Of the Play online dialog: test/online-dialog.test.ts. That it really reaches GoatCounter
 // and Sentry, and what is kept out of it: e2e/telemetry.spec.ts.
-import { clearReports, counted, device, logs, sent } from './fakes/reports.ts'; // (first: see there)
+import { clearReports, counted, device, logs, options, sent, trail } from './fakes/reports.ts'; // (first: see there)
 import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame } from './bare-game.ts';
-import { room } from './room.ts';
+import { browser, meet, room } from './room.ts';
 import { readJson } from './helpers.ts';
 import { setOwnShips } from '../src/telemetry.ts';
 import { goalOf } from '../src/sim/tug.ts';
@@ -356,4 +356,34 @@ test('nor is it once the tweak is gone, though it is still remembered', async ()
   const p = await openGame({ saved: { 'kirbyMelee.arena': '{"hazards":"normal","rule":"my secret"}' } });
   assert.equal(p.game.arena.rule, 'my secret');
   assert.deepEqual(arenaReported(p), { counted: [], hazards: 'normal', rule: 'none' });
+});
+
+/** This browser, as a guest in a duel under way, and what an error now would say of the game. */
+async function dueling() {
+  const { game } = await openGame(), r = await meet(await browser(), game);
+  r.ready();
+  r.run(10);
+  return { r, says: () => options.beforeSend({}) };
+}
+
+test('an error online says the player\'s part, and that both play the same release', async () => {
+  const { tags, contexts } = (await dueling()).says();
+  assert.deepEqual([tags.online, contexts.game.other_release], ['join', 'the same']);
+});
+
+test('a pause of the other player\'s is on the trail, and in what an error says', async () => {
+  const { r, says } = await dueling();
+  assert.equal(says().contexts.game.paused, 'no');
+  r.host.togglePause();
+  r.run(30);
+  assert.equal(says().contexts.game.paused, 'yes');
+  assert.ok(trail.includes('paused'), trail.join());
+});
+
+test('an error during a replay says so', async () => {
+  const p = await openGame(), { game } = p;
+  game.startMatch({ humans: [true, false], seed: 1 });
+  p.destroy(1);
+  game.rewatch.watch();
+  assert.equal(options.beforeSend({}).contexts.game.watching, 'a replay');
 });
