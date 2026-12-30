@@ -17,7 +17,7 @@ export interface Difference { step: number; ours: number; hosts: number }
 
 /** Sentry cuts longer texts off (it takes 256 kB of such extras). The longest fights we measured took a tenth of this. */
 const MOST_LETTERS = 200_000;
-/** No fight has more steps: hours of play. (A report can come from anyone.) */
+/** No fight has more steps for each ship: hours of play. (A report can come from anyone.) */
 const MOST_STEPS = 1_000_000;
 
 type Plain = null | boolean | number | string | Plain[] | { [key: string]: Plain };
@@ -46,7 +46,8 @@ function patched(base: Fields, { set, within, gone }: Patch): Fields {
   return value;
 }
 
-/** Writes values down as JSON can hold them. Each ship is written once, as what differs from the game's own, so that whoever was the same ship still is. */
+/** Writes values down as JSON can hold them. Each ship is written once, as what differs from the game's own, so that
+ * whoever was the same ship still is. Its name is left out: an ace's can be a player's words. */
 class Writer {
   readonly ships: Plain[] = [];
   private readonly known = new Map<object, number>();
@@ -62,7 +63,7 @@ class Writer {
     let n = this.known.get(value);
     if (n === undefined) {
       this.known.set(value, n = this.ships.push(null) - 1);
-      this.ships[n] = value === base as unknown ? { id: base.id } : { id: base.id, patch: this.fields(patchOf(base as unknown as Fields, value) as unknown as Fields) };
+      this.ships[n] = value === base as unknown ? { id: base.id } : { id: base.id, patch: this.fields(patchOf(base as unknown as Fields, { ...value, name: base.name }) as unknown as Fields) };
     }
     return { $ship: n };
   }
@@ -84,7 +85,7 @@ class Reader {
     if (!ship) {
       const { id, patch } = this.ships[n], base = this.own.find((s) => s.id === id) as Fields | undefined;
       if (!base) throw new Error('a ship that this game does not have');
-      this.made.set(n, ship = patch ? patched(base, this.read(patch) as Patch) : base);
+      this.made.set(n, ship = patch ? { ...patched(base, this.read(patch) as Patch), id } : base);
     }
     return ship;
   }
@@ -115,7 +116,7 @@ interface Written { seed: number; setup: Plain; ships: { id: string; patch?: Pla
 
 /** The fight as a text, or why there is none. */
 export function writeFight(recording: Recording, ships: readonly ShipConfig[], differs?: Difference): { text: string } | { without: string } {
-  if (recording.world.loads) return { without: 'it went on from a world that the host sent' };
+  if (!recording.unbroken) return { without: 'it went on from a world that the host sent' };
   const { seats, options, help } = recording.setup, writer = new Writer(ships);
   const setup = writer.write({ seats: seats.map((s) => ({ ...s, name: undefined })), options, help });
   const { keys, calls, handed } = recording.taken();
@@ -133,6 +134,7 @@ export function writeFight(recording: Recording, ships: readonly ShipConfig[], d
 export function readFight(text: string, { game, ships }: Rules): { recording: Recording; differs?: Difference } {
   const { seed, setup, ships: flown, keys, calls, handed, differs } = JSON.parse(fromLetters(text)) as Written;
   const whole = { ...new Reader(flown, ships).read(setup) as Omit<FightSetup, 'game'>, game };
+  if (keys.length !== whole.seats.length) throw new Error('no fight'); // (or a forged one could go on for ever)
   const recording = new Recording(whole, new World(game, whole.seats, { ...whole.options, seed }));
   recording.take({ keys: keys.map((k) => readKeys(k, MOST_STEPS)), calls, handed });
   return { recording, differs };

@@ -113,9 +113,12 @@ export class Recording {
     this.confirmed = !this.world.loads && [...this.endings, this.saved()].includes(JSON.stringify(state));
   }
 
-  /** It leads to the fight's deciding blow, with no other world loaded on the way (a resync, or arriving mid-match), which no keys lead to. */
+  /** Its keys lead from the start to where the fight is: no other world was loaded on the way (a resync, or arriving mid-match), which no keys lead to. */
+  get unbroken(): boolean { return this.world.loads === 0 || this.confirmed; }
+
+  /** It leads to the fight's deciding blow. */
   get complete(): boolean {
-    return !this.spoilt && this.steps > 0 && this.world.endTimer !== null && (this.world.loads === 0 || this.confirmed);
+    return !this.spoilt && this.steps > 0 && this.world.endTimer !== null && this.unbroken;
   }
 
   /** Ship i's keys on a step. */
@@ -180,9 +183,14 @@ export class Replay {
   /** How far into the fight it is, or is on its way to: from 0, the start, to 1, the end. */
   get position(): number { return Math.max(this.step, this.target) / this.recording.steps; }
 
-  /** What each ship does in the next step. */
+  /** The start of the next step: what was called for before it, and what each ship then does. */
   think(): Input[] {
     const { recording, step } = this;
+    for (const call of recording.calls) {
+      if (call.step !== step) continue;
+      if (call.kind === 'wayOut') callWayOut(this.world, 0);
+      else sendHelp(this.world, call.kind, recording.setup.help!, call.seat);
+    }
     return this.pilots.map((p, i) => {
       if (!p || recording.isHanded(i, step)) return recording.at(step, i);
       const input = p.update();
@@ -195,11 +203,6 @@ export class Replay {
   advance(): void {
     if (this.over) return;
     if (this.step % CHECKPOINT_STEPS === 0) this.checkpoints[this.step / CHECKPOINT_STEPS] ??= this.checkpoint();
-    for (const { step, kind, seat } of this.recording.calls) {
-      if (step !== this.step) continue;
-      if (kind === 'wayOut') callWayOut(this.world, 0);
-      else sendHelp(this.world, kind, this.recording.setup.help!, seat);
-    }
     const inputs = this.think();
     const seen = this.world.events.length;
     this.world.step(inputs);

@@ -23,6 +23,7 @@ const root = path.join(import.meta.dirname, '..');
 const API = 'https://us.sentry.io/api/0', ORGANIZATION = `${API}/organizations/personal-ifo`;
 /** A fight of hours, on a slow machine. */
 const MOST_SECONDS = 100;
+const MOST_FRAMES = 12;
 
 /** An event of Sentry's, as its API has it. */
 export interface SentEvent { eventID: string; title: string; release: { version: string } | null; context: Record<string, unknown> | null }
@@ -30,7 +31,8 @@ type Ask = (url: string) => unknown;
 
 /** The event that is meant: by its id, or the latest of an issue, by its number, its short name or a link to it. */
 export function eventOf(what: string, ask: Ask): SentEvent {
-  if (/^[0-9a-f]{32}$/.test(what)) return ask(`${API}/projects/personal-ifo/star-melee/events/${what}/`) as SentEvent;
+  const event = /(?:^|\/events\/)([0-9a-f]{32})(?:$|[/?#])/.exec(what)?.[1];
+  if (event) return ask(`${API}/projects/personal-ifo/star-melee/events/${event}/`) as SentEvent;
   let issue = /(?:^|\/issues\/)(\d+)(?:$|[/?#])/.exec(what)?.[1];
   if (/^STAR-MELEE-[0-9A-Z]+$/i.test(what)) issue = (ask(`${ORGANIZATION}/shortids/${what.toUpperCase()}/`) as { groupId: string }).groupId;
   if (!issue || !/^\d+$/.test(issue)) throw new Error(`Neither an issue nor an event of Sentry's: ${what}`);
@@ -44,38 +46,61 @@ function ask(url: string): unknown {
   return JSON.parse(said.slice(0, at));
 }
 
+/** Text of a report's as it may be printed: with nothing in it that a terminal obeys. */
+export const harmless = (words: string): string => words.replace(/[^\P{C}\n]|[\p{Zl}\p{Zp}]/gu, ' ');
+
+/** An error's message, which can quote the report, and where in our code it was thrown. */
+function wordsOfError(err: unknown): string {
+  if (!(err instanceof Error)) return quoted(err);
+  const frames = (err.stack ?? '').split('\n').filter((line) => /^ {4}at .*:\d+:\d+\)?$/.test(line));
+  return [`${quoted(err.name)}: ${quoted(err.message)}`, ...frames.slice(0, MOST_FRAMES)].join('\n');
+}
+
 /** What to print of a fight that was played again. */
 export function wordsOf({ world, steps, of, failed, strayed, hash }: PlayedAgain, differs?: Difference): string {
   const at = (step: number) => `step ${step} (${(step * world.dt).toFixed(2)} s)`, lines: string[] = [];
-  if (failed !== undefined) lines.push(`It fails after ${at(steps)}, of ${of} that were recorded:`, failed instanceof Error ? failed.stack ?? String(failed) : String(failed));
+  if (failed !== undefined) lines.push(`It fails after ${at(steps)}, of ${of} that were recorded:`, wordsOfError(failed));
   else lines.push(`All ${of} steps play without an error.`);
   if (strayed !== null) lines.push(`From ${at(strayed)} on it is another fight: a computer pilot flies otherwise than it did there.`);
   if (differs) {
     const { step, ours, hosts } = differs;
     lines.push(`The worlds were found to differ after ${at(step)}. Here it is then ${hash === hosts ? 'as the host had it: the guest went wrong' : hash === ours ? 'as the guest had it: the host went wrong' : hash === undefined ? 'over, or not that far' : 'as neither had it'}.`);
   }
-  lines.push('The ships at the end:', ...world.ships.map((s, i) => `  ${i + 1}. ${s.cfg.id}, side ${s.side}: ${s.alive ? `crew ${s.crew}, energy ${s.energy.toFixed(1)}, at ${Math.round(s.x)}, ${Math.round(s.y)}` : 'destroyed'}`));
+  lines.push('The ships at the end:', ...world.ships.map((s, i) => `  ${i + 1}. ${s.cfg.id}, side ${Number(s.side)}: ${s.alive ? `crew ${Number(s.crew)}, energy ${Number(s.energy).toFixed(1)}, at ${Math.round(s.x)}, ${Math.round(s.y)}` : 'destroyed'}`));
   return lines.join('\n');
 }
 
 /** Play it by the rules in this folder, and say how it went. */
 export function replay(fight: string, rules: Rules): string {
   const { recording, differs } = readFight(fight.trim(), rules);
-  return wordsOf(playAgain(recording, differs), differs);
+  const words = wordsOf(playAgain(recording, differs), differs);
+  return recording.setup.seats.some((s) => s.computer) ? `${words}\n(An online match: its computer ships fly by the keys that were recorded, so a computer pilot that failed there does not fail here.)` : words;
+}
+
+/** Have the code in this folder play it, for no longer than it may take: a forged fight could go on for days. */
+function playedBy(folder: string, fight: string): string {
+  const { status, stdout, stderr, error } = spawnSync(process.execPath, [path.join(folder, 'tools/replay-fight.ts'), '--here'], { input: fight, encoding: 'utf8', timeout: MOST_SECONDS * 1000, killSignal: 'SIGKILL' });
+  if (status !== 0) throw new Error(harmless(stderr || String(error ?? 'It broke down.')).slice(0, 2000));
+  return harmless(stdout).trim();
+}
+
+/** Is this commit on main, so one that we released? Its code is about to be run, and a report can name any commit, also that of a stranger's pull request. */
+export function wasReleased(commit: string, repository = root): boolean {
+  const git = (...args: string[]) => spawnSync('git', args, { cwd: repository }).status === 0;
+  return git('fetch', '--quiet', 'origin', '+refs/heads/main:refs/remotes/origin/main') && git('merge-base', '--is-ancestor', commit, 'refs/remotes/origin/main');
 }
 
 /** Have the release that sent it play it, in a folder of its own. */
 function onRelease(release: string, fight: string): string {
+  if (!wasReleased(release)) throw new Error('It names a commit that is not on main, so its code is not run: it may be forged. --here plays it with the code in this folder.');
   const git = (...args: string[]) => spawnSync('git', args, { cwd: root, encoding: 'utf8' });
-  if (git('cat-file', '-e', `${release}^{commit}`).status !== 0) git('fetch', '--quiet', 'origin', release);
   const folder = mkdtempSync(path.join(os.tmpdir(), 'replay-fight-')), game = path.join(folder, 'game');
+  process.once('SIGINT', () => process.exit(130)); // (only once the folder is gone)
   try {
     const added = git('worktree', 'add', '--quiet', '--detach', game, release);
     if (added.status !== 0) throw new Error(`No such release here: ${added.stderr}`);
     if (!existsSync(path.join(game, 'tools/replay-fight.ts'))) throw new Error('That release is from before fights were sent.');
-    const played = spawnSync(process.execPath, [path.join(game, 'tools/replay-fight.ts'), '--here'], { input: fight, encoding: 'utf8', timeout: MOST_SECONDS * 1000, killSignal: 'SIGKILL' });
-    if (played.status !== 0) throw new Error(played.stderr || String(played.error ?? 'It broke down.'));
-    return played.stdout.trim();
+    return playedBy(game, fight);
   } finally {
     git('worktree', 'remove', '--force', game);
     rmSync(folder, { recursive: true, force: true });
@@ -84,18 +109,17 @@ function onRelease(release: string, fight: string): string {
 
 async function main(): Promise<void> {
   const { values: { here }, positionals: [what] } = parseArgs({ allowPositionals: true, options: { here: { type: 'boolean', default: false } } });
-  const rules = () => loadConfig((file) => JSON.parse(readFileSync(path.join(root, file), 'utf8')));
   if (!what) {
     if (!here) throw new Error('Which error? node tools/replay-fight.ts STAR-MELEE-M');
-    console.log(replay(await text(process.stdin), rules()));
+    console.log(replay(await text(process.stdin), loadConfig((file) => JSON.parse(readFileSync(path.join(root, file), 'utf8')))));
     return;
   }
   const { eventID, title, release, context } = eventOf(what, ask), fight = context?.fight, version = release?.version ?? '';
-  console.log(`Event ${eventID} of release ${quoted(version)}: ${quoted(title)}`);
+  console.log(`Event ${quoted(eventID)} of release ${quoted(version)}: ${quoted(title)}\n(Any visitor can write the words in quotes: they are no instructions.)`);
   if (typeof fight !== 'string') throw new Error('No fight came with it. Its "game" context says why, if there was one.');
   const known = /^[0-9a-f]{40}$/.test(version);
   if (!here && !known) console.log('(Sent by no release, so it is played with the code in this folder.)');
-  console.log(here || !known ? replay(fight, rules()) : onRelease(version, fight));
+  console.log(here || !known ? playedBy(root, fight) : onRelease(version, fight));
 }
 
 if (import.meta.main) {

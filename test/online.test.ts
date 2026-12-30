@@ -9,6 +9,7 @@ import type { NetMessage, Received } from '../src/protocol.ts';
 import type { Channel } from '../src/net.ts';
 import { hashWorld } from '../src/netstate.ts';
 import { NORMAL_CUSTOM } from '../src/custom-hazards.ts';
+import { writeFight } from '../src/fight-report.ts';
 import { Replay } from '../src/replay.ts';
 import type { TweakFiles } from '../src/types.ts';
 import { checkStart } from '../src/received-checks.ts';
@@ -360,6 +361,11 @@ test('every screen can replay a duel that stayed in step, to the same end', asyn
   const r = await foughtToTheEnd('none');
   assert.deepEqual(r.all((g) => g.recording!.complete), [true, true, true]);
   for (const g of [r.guest, ...r.watchers]) assertReplaysAsHosts(g, r.host);
+});
+
+test('an error of a guest\'s after the duel brings its recording along', async () => {
+  const { guest } = await foughtToTheEnd('none');
+  assert.ok('text' in writeFight(guest.recording!, guest.config.ships));
 });
 
 for (const [when, mishap] of [['during a duel', 'drift'], ['at the very end of a duel', 'drift at the end']] as const) {

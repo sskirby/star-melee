@@ -135,6 +135,29 @@ test('names of players stay out of the recording', async () => {
   assert.ok(recording.setup.seats.every((s) => s.name === undefined));
 });
 
+test('the name of a campaign\'s ace stays out too, as a player may have made it up', async () => {
+  const { game } = await openGame();
+  game.newWorld([{ ship: { ...game.config.ships[0], name: 'Typed Name' }, human: true, reserves: [{ ...game.config.ships[1], name: 'Typed Name', crew: 3 }] }, { ship: game.config.ships[1] }], 1);
+  const { setup } = readFight(sent().fight!, game.config).recording;
+  assert.ok(!JSON.stringify(setup.seats).includes('Typed Name'));
+});
+
+test('a call that a computer pilot fails over is made again before it thinks', async () => {
+  const { p } = await inPlanetBattle();
+  p.tick(200);
+  p.game.campaign.retreat(); // (and no step after it)
+  const { recording } = readFight(sent().fight!, p.game.config), again = playAgain(recording);
+  assert.equal(recording.calls[0].step, recording.steps);
+  assert.deepEqual([again.world.leaving, again.world.gates], [0, p.game.world!.gates]);
+});
+
+test('a fight with keys for more ships than it has is none', async () => {
+  const p = await openGame();
+  p.game.startMatch({ seed: 1 });
+  Object.assign(p.game.recording!, { taken: () => ({ keys: [[1], [1], [1]], calls: [], handed: [] }) });
+  assert.throws(() => readFight(sent().fight!, p.game.config), /no fight/);
+});
+
 test('the recording is only letters that no filter of Sentry takes for a card\'s number or a password', async () => {
   await FIGHTS['a mission']();
   assert.match(sent().fight!, /^[a-p]+$/);
@@ -190,6 +213,20 @@ test('worlds that differ time and again are reported once a match', async () => 
   assert.equal(errors.length, 1);
 });
 
+test('worlds that differ in two fights of one gauntlet are one report', async () => {
+  const r = await drifted(), { online } = r.guest;
+  online!.beginLockstep(); // as the run's next fight does
+  online!.lock!.onDiffer!({ step: 60, ours: 1, hosts: 2 });
+  assert.equal(errors.length, 1);
+});
+
+test('worlds that differed in the last fight say nothing of the next', async () => {
+  const { guest } = await drifted();
+  assert.ok(guest.online!.differsIn(guest.recording));
+  guest.startDemo();
+  assert.equal(options.beforeSend({}).contexts.game.differs_after_steps, undefined);
+});
+
 test('worlds that stay the same are not reported', async () => {
   const r = await room();
   r.ready();
@@ -207,8 +244,8 @@ test('a guest knows after how many steps the worlds differed, and what the host 
   guest.world!.ships[0].x += 1e-6;
   r.runUntil(() => !!again, 'they differ');
   assert.ok(at > 0);
-  assert.equal(again!.hash, guest.online!.differs!.hosts, 'played again, the fight goes as it did for the host');
-  assert.notEqual(again!.hash, guest.online!.differs!.ours);
+  assert.equal(again!.hash, guest.online!.differsIn(guest.recording)!.hosts, 'played again, the fight goes as it did for the host');
+  assert.notEqual(again!.hash, guest.online!.differsIn(guest.recording)!.ours);
   assert.ok(host.world);
 });
 
