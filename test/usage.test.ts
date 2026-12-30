@@ -1,4 +1,5 @@
 // The service that keeps how the game is played (usage/worker.ts), and what it takes (src/usage-rows.ts).
+import './chance.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../usage/worker.ts';
