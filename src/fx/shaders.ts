@@ -192,7 +192,7 @@ vec2 hexBall(vec3 n) {
   w = asin(min(w * (0.8944272 - 0.466 * w.x * w.y * w.z), 1.0)) / EDGE;
   w *= CUTS / (w.x + w.y + w.z);
   // The three middles round the point, and how near it is to each (together 1).
-  vec3 low = floor(w), near = w - low;
+  vec3 low = floor(w + 1e-4), near = w - low; // (so that a hair under a whole number counts as whole)
   if (near.x + near.y + near.z < 0.5) { near.x = 1.0; low.x -= 1.0; } // (right on one: it is all of its own)
   float up = 1.0;
   if (near.x + near.y + near.z > 1.5) { near = 1.0 - near; low += 1.0; up = -1.0; }
