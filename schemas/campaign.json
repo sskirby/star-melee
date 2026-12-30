@@ -354,11 +354,8 @@
     "$ref": "#/definitions/CampaignImprovement"
    }
   },
-  "refits": {
-   "type": "array",
-   "items": {
-    "$ref": "#/definitions/CampaignRefit"
-   }
+  "arkMods": {
+   "$ref": "#/definitions/ArkMods"
   },
   "platforms": {
    "$ref": "#/definitions/PlatformConfig"
@@ -614,7 +611,7 @@
   "terrain",
   "blueprints",
   "improvements",
-  "refits",
+  "arkMods",
   "platforms",
   "mines",
   "ambushes",
@@ -668,7 +665,7 @@
     "ace": {
      "type": "boolean"
     },
-    "refits": {
+    "mods": {
      "type": "array",
      "items": {
       "type": "string"
@@ -727,7 +724,7 @@
    "type": "string",
    "enum": [
     "bays",
-    "parts",
+    "mods",
     "wins",
     "aces",
     "quests",
@@ -970,7 +967,90 @@
     "^_": {}
    }
   },
-  "CampaignRefit": {
+  "ArkMods": {
+   "type": "object",
+   "properties": {
+    "slots": {
+     "type": "object",
+     "properties": {
+      "start": {
+       "$ref": "#/definitions/Count"
+      },
+      "most": {
+       "$ref": "#/definitions/Count"
+      }
+     },
+     "required": [
+      "start",
+      "most"
+     ],
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    },
+    "choices": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 6
+    },
+    "instead": {
+     "$ref": "#/definitions/Count"
+    },
+    "refund": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1
+    },
+    "list": {
+     "type": "array",
+     "items": {
+      "$ref": "#/definitions/ArkMod"
+     }
+    },
+    "pairs": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "needs": {
+        "type": "object",
+        "additionalProperties": {
+         "$ref": "#/definitions/Count"
+        },
+        "patternProperties": {
+         "^_": {}
+        }
+       },
+       "text": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "needs",
+       "text"
+      ],
+      "additionalProperties": false,
+      "patternProperties": {
+       "^_": {}
+      }
+     }
+    }
+   },
+   "required": [
+    "slots",
+    "choices",
+    "instead",
+    "refund",
+    "list",
+    "pairs"
+   ],
+   "additionalProperties": false,
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "ArkMod": {
    "type": "object",
    "properties": {
     "id": {
@@ -984,21 +1064,42 @@
      "type": "string",
      "pattern": "^[Mm][MmLlHhVvCcSsQqTtAaZz0-9 ,.\\-]*$"
     },
+    "levels": {
+     "type": "array",
+     "items": {
+      "$ref": "#/definitions/ArkModLevel"
+     },
+     "minItems": 1,
+     "maxItems": 9
+    },
+    "offWith": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    }
+   },
+   "required": [
+    "id",
+    "name",
+    "icon",
+    "levels"
+   ],
+   "additionalProperties": false,
+   "description": "Something that is built into a slot of the ark and makes it better. (Not to be confused with a mod of the game: the player's tweaks.)",
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "ArkModLevel": {
+   "type": "object",
+   "properties": {
     "description": {
      "type": "string"
     },
     "metal": {
-     "$ref": "#/definitions/NonNegative"
-    },
-    "rare": {
-     "type": "boolean"
-    },
-    "after": {
-     "type": "array",
-     "items": {
-      "type": "string"
-     },
-     "minItems": 1
+     "$ref": "#/definitions/NonNegative",
+     "description": "What it takes to raise the mod to this level."
     },
     "adds": {
      "type": "object",
@@ -1023,9 +1124,6 @@
       },
       "wing": {
        "$ref": "#/definitions/Count"
-      },
-      "calls": {
-       "$ref": "#/definitions/Count"
       }
      },
      "additionalProperties": false,
@@ -1033,45 +1131,156 @@
       "^_": {}
      }
     },
+    "atOnce": {
+     "type": "boolean"
+    },
+    "guardSeconds": {
+     "$ref": "#/definitions/Positive",
+     "maximum": 60
+    },
     "help": {
-     "type": "string",
-     "enum": [
-      "crate",
-      "volley",
-      "reserve"
-     ]
+     "type": "object",
+     "properties": {
+      "kind": {
+       "type": "string",
+       "enum": [
+        "crate",
+        "volley",
+        "reserve"
+       ]
+      },
+      "calls": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 20
+      },
+      "damage": {
+       "$ref": "#/definitions/Positive"
+      },
+      "forLosses": {
+       "type": "boolean"
+      },
+      "energy": {
+       "type": "boolean"
+      }
+     },
+     "required": [
+      "kind",
+      "calls"
+     ],
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    },
+    "lone": {
+     "type": "object",
+     "properties": {
+      "multiply": {
+       "$ref": "#/definitions/UpgradeStats"
+      },
+      "perksTwice": {
+       "type": "boolean"
+      }
+     },
+     "required": [
+      "multiply"
+     ],
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    },
+    "shipMetal": {
+     "$ref": "#/definitions/Positive"
+    },
+    "movesOn": {
+     "type": "boolean"
+    },
+    "fewerProbed": {
+     "$ref": "#/definitions/Count"
+    },
+    "unseen": {
+     "$ref": "#/definitions/Count"
     },
     "alarm": {
      "type": "number",
      "minimum": 0,
      "maximum": 1
     },
-    "unseen": {
-     "$ref": "#/definitions/Count"
+    "surprise": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "maximum": 1
     },
     "soonerAces": {
      "$ref": "#/definitions/Count"
+    },
+    "pods": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1
     },
     "saves": {
      "type": "number",
      "minimum": 0,
      "maximum": 1
     },
-    "pods": {
+    "recruits": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1
+    },
+    "scrap": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1
+    },
+    "tows": {
      "type": "number",
      "minimum": 0,
      "maximum": 1
     }
    },
    "required": [
-    "id",
-    "name",
-    "icon",
-    "description",
-    "metal"
+    "description"
    ],
    "additionalProperties": false,
-   "description": "Something that makes the ark better, for good.",
+   "description": "What a mod of the ark does at one level: all of it, not only what it does more than the level before.",
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "UpgradeStats": {
+   "type": "object",
+   "properties": {
+    "crew": {
+     "$ref": "#/definitions/Positive"
+    },
+    "energy": {
+     "$ref": "#/definitions/Positive"
+    },
+    "regen": {
+     "$ref": "#/definitions/Positive"
+    },
+    "thrust": {
+     "$ref": "#/definitions/Positive"
+    },
+    "maxSpeed": {
+     "$ref": "#/definitions/Positive"
+    },
+    "turnRate": {
+     "$ref": "#/definitions/Positive"
+    },
+    "abilityCost": {
+     "$ref": "#/definitions/Positive"
+    },
+    "primaryCost": {
+     "$ref": "#/definitions/Positive"
+    }
+   },
+   "additionalProperties": false,
+   "description": "What an upgrade of the gauntlet multiplies: a ship's stats, and what its abilities cost.",
    "patternProperties": {
     "^_": {}
    }
@@ -1859,10 +2068,7 @@
     "rareImprovements": {
      "$ref": "#/definitions/Count"
     },
-    "refits": {
-     "$ref": "#/definitions/Count"
-    },
-    "plans": {
+    "mods": {
      "$ref": "#/definitions/Count"
     },
     "metal": {
@@ -2270,40 +2476,6 @@
     "^_": {}
    }
   },
-  "UpgradeStats": {
-   "type": "object",
-   "properties": {
-    "crew": {
-     "$ref": "#/definitions/Positive"
-    },
-    "energy": {
-     "$ref": "#/definitions/Positive"
-    },
-    "regen": {
-     "$ref": "#/definitions/Positive"
-    },
-    "thrust": {
-     "$ref": "#/definitions/Positive"
-    },
-    "maxSpeed": {
-     "$ref": "#/definitions/Positive"
-    },
-    "turnRate": {
-     "$ref": "#/definitions/Positive"
-    },
-    "abilityCost": {
-     "$ref": "#/definitions/Positive"
-    },
-    "primaryCost": {
-     "$ref": "#/definitions/Positive"
-    }
-   },
-   "additionalProperties": false,
-   "description": "What an upgrade of the gauntlet multiplies: a ship's stats, and what its abilities cost.",
-   "patternProperties": {
-    "^_": {}
-   }
-  },
   "CampaignPlace": {
    "type": "object",
    "properties": {
@@ -2481,7 +2653,7 @@
      "enum": [
       "ace",
       "blueprint",
-      "part",
+      "mod",
       "scrap"
      ]
     },
@@ -2714,10 +2886,7 @@
     "rareImprovements": {
      "$ref": "#/definitions/Count"
     },
-    "refits": {
-     "$ref": "#/definitions/Count"
-    },
-    "plans": {
+    "mods": {
      "$ref": "#/definitions/Count"
     },
     "metal": {
@@ -2745,10 +2914,7 @@
     "rareImprovements": {
      "$ref": "#/definitions/Count"
     },
-    "refits": {
-     "$ref": "#/definitions/Count"
-    },
-    "plans": {
+    "mods": {
      "$ref": "#/definitions/Count"
     },
     "metal": {
@@ -2869,8 +3035,8 @@
       "blueprint": {
        "type": "boolean"
       },
-      "refit": {
-       "type": "boolean"
+      "mods": {
+       "$ref": "#/definitions/Count"
       },
       "metal": {
        "$ref": "#/definitions/Count"

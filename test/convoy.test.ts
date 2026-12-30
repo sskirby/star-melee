@@ -21,6 +21,7 @@ import { damageShip, together } from '../src/sim/damage.ts';
 import { structures } from '../src/sim/platforms.ts';
 import { goOff, spawnProjectile } from '../src/sim/projectiles.ts';
 import type { ShipConfig } from '../src/types.ts';
+import { setOut } from './campaign-game.ts';
 import { byId, calm, run, weightless, withAbility, seated } from './arena.ts';
 import { openGame } from './bare-game.ts';
 import { flyBattle } from './campaign-player.ts';
@@ -616,7 +617,7 @@ test('computer crews stop some of the transports of a convoy', () => {
 async function convoyFight() {
   const p = await openGame();
   p.game.setMode('campaign');
-  p.game.campaign.startNew(2);
+  setOut(p.game, 2);
   const c = p.game.campaign.run!, at = c.state.places.find((x) => x.kind === 'convoy')!;
   c.state.ark = { row: at.row, col: at.col };
   at.guards = [[A.id]];

@@ -8,8 +8,9 @@ import { factionCard, factionsOf, type FactionState, helped, holdsHome, knownFac
 import { hexDistance, sameHex, type Hex } from '../src/hex.ts';
 import { advance, both, cardOf, fail, questsOf, takeOn } from '../src/quests.ts';
 import { linesOver } from '../src/campaign-map.ts';
+import { setOut } from './campaign-game.ts';
 import { openGame } from './bare-game.ts';
-import { readJson, wellEquipped } from './helpers.ts';
+import { equip, readJson, wellEquipped } from './helpers.ts';
 import { upgraded } from '../src/upgrades.ts';
 import type { CampaignFaction } from '../src/types.ts';
 import { clamp } from '../src/util.ts';
@@ -116,6 +117,13 @@ test('the ship that is chosen first joins the fleet with a full crew, and more c
   assert.deepEqual(c.state.fleet.slice(n), [{ id: 'kharr_raptor', crew: c.builtOf('kharr_raptor').crew }]);
   assert.ok(known(c, 'kharr_raptor') && !known(c, 'variable_kestrel'));
   assert.equal(shipPick(c), null);
+});
+
+test('the ship that joins an ark with a cradle has crew for its larger bunks', () => {
+  const { c } = choosing();
+  equip(c, { cradle: 2 });
+  pickShip(c, 'kharr_raptor');
+  assert.equal(c.shortOf(c.state.fleet.at(-1)!), 0);
 });
 
 test('a battle lost earns nothing', () => {
@@ -438,7 +446,7 @@ test('larger ships whose blueprints were improved for more crew still have a ful
 async function trusted() {
   const p = await openGame(), { game } = p;
   game.setMode('campaign');
-  game.campaign.startNew(7);
+  setOut(game);
   const c = game.campaign.run!, [f] = factionsOf(c);
   c.uncover(f.home);
   f.trust = steps.great;

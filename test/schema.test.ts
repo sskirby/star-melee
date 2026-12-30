@@ -97,7 +97,7 @@ test('the checker knows every keyword the schemas use', () => {
 const shipped = load({});
 
 test('a whole section of game.json that a tweak removes is put back as shipped', () => {
-  for (const key of ['physics', 'arena', 'centralBody', 'asteroids', 'variety', 'hazardMultipliers', 'collisions', 'roasts', 'combat', 'match', 'ai', 'render']) {
+  for (const key of ['physics', 'arena', 'centralBody', 'asteroids', 'variety', 'hazardMultipliers', 'collisions', 'jokes', 'combat', 'match', 'ai', 'render']) {
     assert.deepEqual(load({ [GAME]: { [key]: null } }).game, shipped.game, key);
   }
 });
@@ -447,8 +447,8 @@ for (const [what, tweak, says] of [
   const { places } = shipped.campaign, world = places.findIndex((p) => p.lastBattle?.rebels);
   says('rebels\' scores the wrong way round', { places: places.map((p, i) => (i === world ? { ...p, lastBattle: { rebels: { ...p.lastBattle!.rebels!, score: [20, 14] } } } : p)) }, `places[${world}].lastBattle.rebels.score[0] (20) must not be more than places[${world}].lastBattle.rebels.score[1] (14)`);
   const [, wing] = shipped.campaign.starts;
-  says('a second start of the same id, with a refit that there is not and an ace without a ship', { starts: [wing, { ...wing, ships: [], ace: true, refits: ['nothing'] }] },
-    `starts[1].id is "${wing.id}", which another start has, so this one is left out`, 'starts[1].refits[0] is "nothing", which is not the id of one of the refits', 'starts[1].ace needs a ship in ships');
+  says('a second start of the same id, with a mod that there is not and an ace without a ship', { starts: [wing, { ...wing, ships: [], ace: true, mods: ['nothing'] }] },
+    `starts[1].id is "${wing.id}", which another start has, so this one is left out`, 'starts[1].mods[0] is "nothing", which is not the id of one of arkMods.list', 'starts[1].ace needs a ship in ships');
   says('a start called "first", with a ship that is not in the list', { starts: [{ ...wing, id: 'first', ships: ['raft'] }] }, 'starts[0].id is "first", which another start has, so this one is left out', 'starts[0].ships[0] is "raft", which is not a ship in the ship list');
   says('a start with a faction that there is not', { starts: [{ ...wing, patron: 'nobody' }] }, 'starts[0].patron is "nobody", which is not the id of one of factions.list, so this start is left out');
   says('nothing about the faction of a start in a campaign without factions', { starts: [{ ...wing, patron: 'alliance' }], factions: { ...campaign.factions, list: [] } });
@@ -475,9 +475,10 @@ for (const [what, tweak, says] of [
   says('two places that stand in for the same one', { places: [a, b, raiders, wrecks, wreck, { ...wreck, id: 'another' }] }, 'places[5].insteadOf does nothing, as another place has it already');
   says('an option for what a last ark left, at a place without one', { places: [{ ...a, options: [{ ...option, left: 'ace' }] }, b, raiders] }, 'places[0].options[0].left does nothing at a place without insteadOf, so the option is never there');
   says('a gate with one end', { places: oneGate }, 'places have 1 with `gate`, and a gate has two ends');
-  const [part] = campaign.refits;
-  says('a refit twice', { starts: [], refits: [part, part] }, `refits[1].id is the same as refits[0].id, which is then the only one of them`);
-  says('a refit after one that there is not', { starts: [], refits: [{ ...part, after: ['garage'] }] }, 'refits[0].after[0] is "garage", which is not the id of one of the refits');
+  const [bays, cradle] = campaign.arkMods.list, only = (list: object[], pairs: object[] = []) => ({ starts: [], arkMods: { list, pairs } });
+  says('an ark\'s mod twice', only([bays, bays]), 'arkMods.list[1].id is the same as arkMods.list[0].id, which is then the only one of them');
+  says('a mod switched off by one that there is not', only([bays, { ...cradle, offWith: ['bays', 'garage'] }]), 'arkMods.list[1].offWith[1] is "garage", which is not the id of one of arkMods.list');
+  says('a mod that is good with one that there is not', only([bays], [{ needs: { bays: 1, garage: 1 }, text: 'both' }]), 'arkMods.pairs[0].needs is "garage", which is not the id of one of arkMods.list');
   says('two enemy wings being likelier than three', { enemyWing: { two: 0.9, three: 0.5 } }, 'enemyWing.two (0.9) must not be more than enemyWing.three (0.5)');
   const [own] = campaign.improvements;
   says('nothing about blueprints of upgrades', { blueprints: { upgrades: ['engine', 'mass'] } });
@@ -639,7 +640,7 @@ test('whatever the checks let through can be fought with', () => {
     const id: string = any(index.ships), file = i % 3 ? `config/ships/${id}.json` : GAME;
     const changed = fsRead(file);
     // (Looks don't change a fight.)
-    const path = any([...pathsIn(changed)].filter(([top]) => !['render', 'roasts', 'model'].includes(String(top))));
+    const path = any([...pathsIn(changed)].filter(([top]) => !['render', 'jokes', 'model'].includes(String(top))));
     const parent = path.slice(0, -1).reduce((v, k) => v[k], changed), key = path.at(-1)!;
     const value = typeof parent[key] === 'number' ? any([undefined, 0, 1e-6, 5, -parent[key], 500, 1e6]) : undefined;
     if (value !== undefined) parent[key] = value;

@@ -45,7 +45,7 @@
  "editor.spec.ts › every name in the hull gallery is on screen, above the note, at 667x311": 4,
  "layout.spec.ts › on computers › the menu, with keys that have long names": 4,
  "online.spec.ts › a guest sent a broken ending, or a world that only breaks once it is drawn, leaves too": 4,
- "menu.spec.ts › switching between modes moves neither the tabs, nor the players' boxes, nor the buttons under them": 4,
+ "menu.spec.ts › switching between modes moves neither the tabs, nor Play online, nor the players' boxes, nor the buttons under them": 4,
  "layout.spec.ts › on computers › between the fights of a gauntlet, and after it": 4,
  "draw-cost.spec.ts › the nebulas are one sheet, which fills the view in a window of any shape wherever the camera drifts": 4,
  "replay.spec.ts › a paused replay holds the picture still, its sounds are the fight's without the end of the match, and no shake is carried over": 4,

@@ -14,8 +14,13 @@ declare global {
     doubleClickRule?: boolean;
     /** What a helper has to do to the game before its first frame (noReflections). */
     onGame?: (game: Window['kirbyMelee']) => void;
+    /** Start this new campaign, and leave the ark's first mod: the map is up, with nothing in front of it. */
+    setOut(seed: number): void;
   }
 }
+
+/** The mods of an ark with three launch bays that can be called for anything. */
+export const WELL_EQUIPPED = [{ id: 'bays', level: 2 }, ...['crates', 'guns', 'scramble'].map((id) => ({ id, level: 1 }))];
 
 export const TWEAKS_KEY = 'kirby-melee.tweaks';
 
@@ -53,6 +58,12 @@ export async function openGame(page: Page, { tweaks, site = '/', query = '', ref
   // menu demo (sky and planet textures, ship models) would cost seconds on software GL.
   // Kept for reloads, like every init script.
   await page.addInitScript(() => {
+    window.setOut = (seed) => {
+      const { campaign } = window.kirbyMelee;
+      campaign.startNew(seed);
+      campaign.onFleet((c) => { delete c.state.modOffers; });
+      campaign.showList(null);
+    };
     let game: Window['kirbyMelee'] | undefined;
     Object.defineProperty(window, 'kirbyMelee', {
       configurable: true,

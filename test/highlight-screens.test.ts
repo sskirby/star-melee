@@ -14,7 +14,7 @@ async function over(lost: 'crash' | 'shot' = 'crash', set: (p: BareGame) => void
   Object.assign(rules.match, { startOrbiting: false });
   Object.assign(rules.centralBody, { damagePerSpeed: 10 });
   Object.assign(rules.asteroids, { count: [0, 0] });
-  rules.roasts.topSpeedFraction = 0.1;
+  rules.jokes.topSpeedFraction = 0.1;
   set(p);
   game.startMatch({ ships: ['bastion_carrier', 'talon_interceptor'], humans: [true, true], seed: 1 });
   if (lost === 'shot') { p.tick(60); p.strike(1); }
@@ -182,7 +182,7 @@ test('who has switched them off can still watch them', async () => {
 });
 
 test('without jokes, the highlights are only named', async () => {
-  const p = await over('crash', ({ game }) => game.changeSetting('roasts', false)), [joke] = jokes(p);
+  const p = await over('crash', ({ game }) => game.changeSetting('jokes', false)), [joke] = jokes(p);
   p.tickUntil(() => !!p.game.rewatch.toldMoment, 600);
   p.assertSays('highlights', 'Crash');
   p.assertNeverSays('highlights', joke);
@@ -191,7 +191,7 @@ test('without jokes, the highlights are only named', async () => {
 test('a player who switches the jokes off meanwhile no longer hears or sees this one', async () => {
   const p = await watching(), [joke] = jokes(p);
   p.tickUntil(() => !!p.game.rewatch.toldMoment, 300);
-  p.game.changeSetting('roasts', false);
+  p.game.changeSetting('jokes', false);
   p.assertNeverSays('announcer', joke);
   p.assertNeverSays('highlights', joke);
 });

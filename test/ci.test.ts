@@ -259,15 +259,15 @@ test('a deploy that is run again finds the site it uploaded, not the first try\'
 /** An import of one of our own files that is there when the code runs. */
 const OWN_IMPORT = /^import (?!type )[^;]*?from '(\.[^']+)'/gm;
 
-test('the leaderboard is deployed again when any file of its service changes', () => {
+for (const [service, files] of [['leaderboard', 40], ['usage', 3]] as const) test(`the ${service} service is deployed again when any file of it changes`, () => {
   const seen = new Set<string>(), visit = (file: string) => {
     if (seen.has(file)) return;
     seen.add(file);
     if (file.endsWith('.ts')) for (const [, from] of read(file).matchAll(OWN_IMPORT)) visit(new URL(from, new URL(file, root)).href.slice(root.href.length));
   };
-  visit('leaderboard/worker.ts');
-  assert.ok(seen.size > 40);
-  const listed = [...read('.github/workflows/leaderboard-deploy.yml').matchAll(/^      - ([\w./*-]+)/gm)].map((m) => m[1]);
+  visit(`${service}/worker.ts`);
+  assert.ok(seen.size > files);
+  const listed = [...read(`.github/workflows/${service}-deploy.yml`).matchAll(/^      - ([\w./*-]+)/gm)].map((m) => m[1]);
   assert.deepEqual([...seen].filter((f) => !listed.some((l) => (l.endsWith('/**') ? f.startsWith(l.slice(0, -2)) : f === l))), []);
 });
 
@@ -303,10 +303,10 @@ test('leaderboard runs are played on a checkout of main with all its history', (
 test('no leaderboard run is played when none were fetched', () => assert.match(leaderboardCheck().replay, /if: needs\.fetch\.outputs\.runs != '0'/));
 
 test('nothing happens to the leaderboard before the account is set up', () => {
-  for (const job of [leaderboardCheck().fetch, code('leaderboard-remove.yml'), code('leaderboard-deploy.yml')]) assert.match(job, ONCE_SET_UP);
+  for (const job of [leaderboardCheck().fetch, code('leaderboard-remove.yml'), code('leaderboard-deploy.yml'), code('usage-deploy.yml')]) assert.match(job, ONCE_SET_UP);
 });
 
-for (const file of ['leaderboard-check.yml', 'leaderboard-remove.yml', 'leaderboard-deploy.yml']) {
+for (const file of ['leaderboard-check.yml', 'leaderboard-remove.yml', 'leaderboard-deploy.yml', 'usage-deploy.yml']) {
   test(`${file}: what a person or a stranger typed goes in through the environment, not into a command`, () => {
     for (const [line] of code(file).matchAll(/run: .*/g)) assert.doesNotMatch(line, /\$\{\{/);
   });

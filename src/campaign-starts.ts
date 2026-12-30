@@ -4,6 +4,7 @@
 //
 // Pure TypeScript but for StartsStore, so the tests run it in Node.
 
+import { earnedOf } from './ark-mods.ts';
 import { factionsOf, stepsWon } from './factions.ts';
 import type { Campaign } from './campaign.ts';
 import { keep } from './storage.ts';
@@ -41,13 +42,13 @@ export const NO_RECORD: StartsRecord = { unlocked: [], wins: {}, best: {} };
 /** The hardest that they have won on from this start (id), if they have. */
 export const hardestWin = ({ wins }: StartsRecord, id: string): Skill | undefined => SKILLS.findLast((skill) => wins[id]?.[skill] !== undefined);
 
-const bought = (c: Campaign) => c.refits.filter(({ id }) => !startOf(c.rules, c.state.start).refits?.includes(id) && !c.state.given?.includes(id));
+/** What the player has made of the ark's mods. (What it set off with, or was given, is no work of theirs.) */
+const earned = (c: Campaign) => earnedOf(c, startOf(c.rules, c.state.start).mods);
 
 /** How far a campaign has come, for each kind of thing that can unlock a start. (`starts` is about all campaigns, and `trust` about each faction.) */
 const FEATS: Record<Exclude<CampaignFeat, 'starts' | 'trust'>, (c: Campaign) => number> = {
-  // (What the ark set off with, or was given, is no work of the player's.)
-  bays: (c) => bought(c).reduce((n, r) => n + (r.adds?.wing ?? 0), c.rules.wing),
-  parts: (c) => bought(c).length,
+  bays: (c) => c.rules.wing + earned(c).wing,
+  mods: (c) => earned(c).levels,
   wins: (c) => Math.max(0, ...c.allShips.map((s) => (s.wins ?? 0) - (s.winsElsewhere ?? 0))),
   aces: (c) => c.allShips.filter((s) => s.name).length + (c.state.waiting?.length ?? 0),
   quests: (c) => c.state.questsDone ?? 0,

@@ -2,14 +2,15 @@
 import { after, test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import worker, { type Health } from '../leaderboard/worker.ts';
 import * as exported from '../leaderboard/worker.ts';
 import { senderOf } from '../leaderboard/sender.ts';
 import { nameToShow } from '../src/rude-names.ts';
-import { check, prepare, readVerdicts, releaseProblem, remove, reportRuns, save, take, type Checked, type Query } from '../tools/leaderboard.ts';
+import { check, readVerdicts, releaseProblem, remove, reportRuns, save, take, type Checked } from '../tools/leaderboard.ts';
+import type { Query } from '../tools/cloudflare.ts';
 import { leaderboardDatabase } from './fakes/d1.ts';
 import { dayAt } from '../src/day.ts';
 import { goodRun } from './gauntlet-player.ts';
@@ -863,32 +864,6 @@ test('the verdicts of the job that replays runs are not taken on trust', () => {
   assert.deepEqual(readVerdicts(JSON.stringify(good)), good);
   for (const bad of [{ problem: 'x' }, { id: 1, played: { points: 5 } }, { ...passes(1), id: 'x' }, { id: 1, played: { season: 1, points: 1, won: 1, of: 8, repairs: 0, upgrades: [5] }, balance: 1 }, { ...passes(1), balance: 'x' }, { ...passes(1), balance: undefined }]) {
     assert.throws(() => readVerdicts(JSON.stringify([bad])));
-  }
-});
-
-test('the first deploy claims an address and makes the database, and the next ones leave both as they are', async (t) => {
-  const file = path.join(mkdtempSync(path.join(os.tmpdir(), 'kirby-wrangler-')), 'wrangler.json'), asked: string[] = [];
-  let error = { code: 10001, message: 'busy' };
-  after(() => rmSync(path.dirname(file), { recursive: true, force: true }));
-  copyFileSync(new URL('../leaderboard/wrangler.json', import.meta.url), file);
-  let subdomain = '', databases = [{ uuid: 'other', name: 'star-melee-leaderboard-2' }];
-  t.mock.method(globalThis, 'fetch', async (url: string, { method, body }: RequestInit) => {
-    const at = url.split('/accounts/acc')[1], sent = body ? JSON.parse(body as string) : null;
-    if (method !== 'GET') asked.push(`${method} ${at}`);
-    if (at === '/workers/subdomain' && method === 'GET' && !subdomain) return Response.json({ success: false, errors: [error] }, { status: 500 });
-    if (at === '/workers/subdomain' && method === 'PUT') subdomain = sent.subdomain;
-    if (at === '/d1/database') databases = [...databases, { uuid: 'ours', name: sent.name }];
-    return Response.json({ success: true, errors: [], result: at === '/workers/subdomain' ? { subdomain } : method === 'POST' ? databases.at(-1) : databases });
-  });
-  Object.assign(process.env, { CLOUDFLARE_API_TOKEN: 'token', CLOUDFLARE_ACCOUNT_ID: 'acc' });
-  t.after(() => { delete process.env.CLOUDFLARE_API_TOKEN; delete process.env.CLOUDFLARE_ACCOUNT_ID; });
-  await assert.rejects(prepare(file), /busy/, 'which says nothing about the address');
-  assert.deepEqual(asked, []);
-  error = { code: 10007, message: 'no subdomain' };
-  for (const round of ['first', 'second']) {
-    await prepare(file);
-    assert.deepEqual(asked, ['PUT /workers/subdomain', 'POST /d1/database'], round);
-    assert.equal(JSON.parse(readFileSync(file, 'utf8')).d1_databases[0].database_id, 'ours');
   }
 });
 

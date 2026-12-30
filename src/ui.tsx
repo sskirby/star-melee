@@ -162,7 +162,7 @@ export function App({ g }: GameProps) {
   // By touch a message goes at a tap on it, as it may lie over buttons (one with a button of its own only at its ✕, as a tap may miss that button).
   // Not in a fight, where thumbs come down anywhere.
   const closes = g.touchUi && (ov !== null || g.onlinePaused);
-  const paused = ov === 'pause' || g.onlinePaused, gear = g.maySidePage;
+  const paused = ov === 'pause' || g.onlinePaused, gear = g.maySidePage, onMap = ov === 'campaign' && !g.sidePage;
   useReturnFocus(g);
   return (
     <>
@@ -194,11 +194,11 @@ export function App({ g }: GameProps) {
             {g.toastAction && <Button id="btn-toast-action" className="shrink-0" onClick={g.toastAction.run}>{g.toastAction.label}</Button>}
             {closes && <Button id="btn-toast-close" aria-label="Close" className="shrink-0 px-2 py-0.5" onClick={() => g.closeToast()}>✕</Button>}
           </Float>)}
-        {/* (A phone has no room for them beside the arena's panels.) */}
-        <div data-keep-clear className={cx('absolute right-3 bottom-3 z-5 flex items-end gap-1.5', g.pickingArena && 'phone:[display:none]')}>
+        {/* (A phone has no room for them beside the arena's panels. On the campaign's map "End turn" has the corner: they are on the menu.) */}
+        {!onMap && <div data-keep-clear className={cx('absolute right-3 bottom-3 z-5 flex items-end gap-1.5', g.pickingArena && 'phone:[display:none]')}>
           {gear && <SettingsGear g={g} />}
           {g.sound.status !== 'off' && <SoundToggle g={g} short={gear} />}
-        </div>
+        </div>}
         <ShipCards g={g} />
         {flying && <TouchControls key={touchP} g={g} p={touchP} />}
         {/* (Computers alone in a fight here: whoever watches has no other way out by touch.) */}
@@ -335,7 +335,7 @@ function screenNews(g: Game): string {
   if (g.overlay === 'pause' || g.onlinePaused) return `Paused. ${whoIsLost(g) ? '' /* waitNews says so */ : pauseNote(g)}`;
   if (g.overlay === 'stopped') return `${stoppedTitle(g)}. ${partedNote(g)}`;
   if (g.overlay === 'tweaks' && !g.editor) return LOADING_EDITOR;
-  if (g.overlay === 'highlights') return g.rewatch.toldMoment ? `${HIGHLIGHT_NAMES[g.rewatch.toldMoment.kind]}. ${settings().roasts ? g.rewatch.toldMoment.line : ''}` : 'Highlights of the fight.';
+  if (g.overlay === 'highlights') return g.rewatch.toldMoment ? `${HIGHLIGHT_NAMES[g.rewatch.toldMoment.kind]}. ${settings().jokes ? g.rewatch.toldMoment.line : ''}` : 'Highlights of the fight.';
   if (g.overlay === 'online') return g.lobby.code ? `Your room code: ${g.lobby.code}` : '';
   if (isBetween(g)) return matchScreens(g).betweenNews?.(g) ?? '';
   return g.overlay === 'over' ? headline(matchScreens(g).result(g)) : '';
@@ -392,7 +392,11 @@ function Menu({ g }: GameProps) {
       {/* On a phone the name, the tabs and the full-screen button share one row, beside the How to play button. */}
       <div className="contents phone:flex phone:w-full phone:shrink-0 phone:items-center phone:justify-center phone:gap-3 phone:max-[850px]:gap-2 phone:px-13 phone:max-[660px]:[&_button]:text-xs">
         <Logo />
-        <ModeTabs g={g} />
+        {/* Any mode but the campaign can be played online, so the way there stands beside the tabs. They share one place: on a phone the tabs take what the button leaves. */}
+        <div className="relative flex items-center gap-3 phone:min-w-0 phone:gap-2">
+          <ModeTabs g={g} />
+          <PlayOnlineButton g={g} />
+        </div>
         <FullScreenButton g={g} className="absolute top-3 right-3 phone:top-1.5 phone:right-2 phone:h-9 phone:w-9" />
       </div>
       {/* Fixed heights here and for what is under it, whatever the mode, so the menu doesn't jump when the mode or budget changes. In a window too short for it all, only what scrolls in there gives way: the ship lists, and the campaign's box. */}
@@ -405,7 +409,6 @@ function Menu({ g }: GameProps) {
         <div className="flex items-center gap-3 phone:col-start-2">
           {!g.spectating && <Button id="btn-fight" big className={cx(BAR_BUTTON, 'max-[481px]:px-4 aria-disabled:opacity-50')} aria-disabled={notYet?.(g) || undefined} onClick={() => g.startMatch()}><SteadyLabel g={g} widest={offlineOnline(g, 'Continue', 'Not ready')}>{offlineOnline(g, go?.(g) ?? 'Fight!', g.online && g.picks[g.online.me]?.ready ? 'Not ready' : 'Ready!')}</SteadyLabel></Button>}
           <TakeSeat g={g} className={BAR_BUTTON} />
-          {!g.online && <Button id="btn-online" className="phone:py-2" onClick={() => g.lobby.open()}>Play online</Button>}
         </div>
         <div className="contents phone:col-start-1 phone:row-start-1 phone:block phone:text-2xs phone:leading-tight">
           <ArenaLink g={g} className={g.homeHint ? 'phone:[display:none]' : 'phone:block'} />
@@ -425,7 +428,16 @@ function Menu({ g }: GameProps) {
     </Overlay>);
 }
 
-/** What the big button says, and its key, with the room of the `widest` it can say (but on a phone), so that the buttons beside it stay where they are. */
+/** Hosting or joining a game online. As high as the mode tabs, which it stands beside. */
+const PlayOnlineButton = ({ g }: GameProps) => (g.online ? null : (
+  <Button id="btn-online" className="flex h-10.5 short:h-9 shrink-0 items-center gap-2 border-accent-edge bg-accent px-4 py-0 font-semibold whitespace-nowrap phone:h-8.5 phone:gap-1.5 phone:px-2.5 phone:text-sm" onClick={() => g.lobby.open()}>
+    <svg className="size-5 fill-none stroke-current stroke-2 phone:size-4" viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c5 5.5 5 12.5 0 18M12 3c-5 5.5-5 12.5 0 18" />
+    </svg>
+    Play online
+  </Button>));
+
+/** What the big button says, and its key, with the room of the `widest` it can say (but on a phone), so that it keeps its size. */
 const SteadyLabel = ({ g, widest, children }: GameProps & { widest: string; children: ReactNode }) => (
   <span data-widest={g.touchUi ? widest : `${widest} (Enter)`} className={cx('inline-grid justify-items-center whitespace-nowrap after:invisible after:h-0 after:overflow-hidden after:content-[attr(data-widest)] phone:after:[display:none]', !g.touchUi && 'after:text-lg' /* (between the size of the words and that of the key) */)}>
     <span>{children} <Shortcut g={g}>Enter</Shortcut></span>
@@ -652,7 +664,7 @@ function Highlights({ g }: GameProps) {
         <div className="min-w-0 flex-1">
           <p className="m-0 text-sm font-bold tracking-wide text-gold uppercase phone:text-xs">{told ? HIGHLIGHT_NAMES[told.kind] : 'Highlights'} <span className="font-normal opacity-75">{reel.at + 1} of {reel.clips.length}</span></p>
           {/* (Room for two lines, so that the box stays the size it is as they come.) */}
-          <p className="lines m-0 min-h-12 text-md/6 italic phone:min-h-10 phone:text-sm/5">{settings().roasts && told?.line}</p>
+          <p className="lines m-0 min-h-12 text-md/6 italic phone:min-h-10 phone:text-sm/5">{settings().jokes && told?.line}</p>
         </div>
         <Button id="btn-skip-highlights" className="shrink-0" onClick={() => g.rewatch.skip()}>Skip <Shortcut g={g}>Enter</Shortcut></Button>
       </div>

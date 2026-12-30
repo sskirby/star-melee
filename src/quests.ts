@@ -7,6 +7,7 @@
 // (src/types.ts), what begins and ends it here, and its button in `questActions` (src/campaign-words.ts).
 
 import { hexDistance, sameHex, type Hex } from './hex.ts';
+import { hasModsToOffer } from './ark-mods.ts';
 import { helped, ownerOf } from './factions.ts';
 import { isSolid } from './terrain.ts';
 import { makeRng, shuffled } from './util.ts';
@@ -125,10 +126,10 @@ const hasTerrain = (c: Campaign, { steps }: CampaignQuest): boolean => steps.eve
   return !!nearest && (i > 0 || (n >= go.distance[0] && n <= go.distance[1]));
 });
 
-/** Is there still a rare part to win, a ship to learn, or a blueprint with room for a rare improvement, if that is what a quest gives? */
+/** Is there still a mod to win, a ship to learn, or a blueprint with room for a rare improvement, if that is what a quest gives? */
 const hasPrize = (c: Campaign, card: CampaignQuest): boolean => {
   const given = gifts(card);
-  return (!given.some((g) => g.refits) || c.hasPartsToFind) && (!given.some((g) => g.blueprints) || c.newShips().length > 0) && (!given.some((g) => g.rareImprovements) || c.hasRoomToImprove);
+  return (!given.some((g) => g.mods) || hasModsToOffer(c)) && (!given.some((g) => g.blueprints) || c.newShips().length > 0) && (!given.some((g) => g.rareImprovements) || c.hasRoomToImprove);
 };
 
 /** Could this quest be taken on now, as far as what it is about goes? */
@@ -256,7 +257,7 @@ export function advance(c: Campaign, q: QuestState, gives?: CampaignGift): Outco
   c.state.questsDone = (c.state.questsDone ?? 0) + 1;
   const gift = gives ?? cardOf(c, q.id).gives ?? {}, target = q.target && c.placeAt(q.target), weakens = target && canWeaken(c, target) && gift.weakens;
   if (weakens) target.weak = weakens;
-  if (gift.ship && q.ship) c.state.fleet.push({ id: q.ship, crew: borrowed(c, q).aboard! });
+  if (gift.ship && q.ship) c.state.fleet.push({ id: q.ship, crew: q.crew === undefined ? c.bunksOf(q.ship) : borrowed(c, q).aboard! });
   const came = c.give(gift, gift.blueprint && q.ship ? [q.ship] : [], gift.blueprint ? 1 : 0);
   return both({
     ...came, quests: [{ id: q.id, how: 'done' }, ...came.quests ?? []],
@@ -408,7 +409,7 @@ export const nothing = (): Outcome => ({ metal: 0, crew: 0, blueprints: [], lost
 /** Two things that came of one step, as one. */
 export function both(a: Outcome | null, b: Outcome | null): Outcome | null {
   if (!a || !b) return a ?? b;
-  const lists = ['scanned', 'joined', 'quests', 'aces', 'gone', 'gotOut', 'boarded', 'fitted', 'plans', 'trust', 'toPick'] as const;
+  const lists = ['scanned', 'joined', 'quests', 'aces', 'gone', 'gotOut', 'boarded', 'trust', 'toPick'] as const;
   return {
     ...a, ...b, metal: a.metal + b.metal, crew: a.crew + b.crew, blueprints: [...a.blueprints, ...b.blueprints], lost: [...a.lost, ...b.lost],
     ...Object.fromEntries(lists.flatMap((k) => (a[k] || b[k] ? [[k, [...a[k] ?? [], ...b[k] ?? []]]] : []))),

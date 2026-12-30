@@ -9,6 +9,13 @@ import { wellEquipped } from './helpers.ts';
 
 export const KEPT = 'kirbyMelee.campaign';
 
+/** Start this new campaign, and leave the ark's first mod: the map is up, with nothing in front of it. */
+export function setOut(game: BareGame['game'], seed = 7): void {
+  game.campaign.startNew(seed);
+  game.campaign.onFleet((c) => { delete c.state.modOffers; }); // (what the map says stays)
+  game.campaign.showList(null);
+}
+
 /** New campaigns as they are kept, once each has been dealt out: by how many rare places its map has room for. */
 const dealt = new Map<number | undefined, string>();
 /**
@@ -24,7 +31,7 @@ export async function campaign(options?: Parameters<typeof openGame>[0], rare?: 
   if (rare !== undefined) p.game.config.campaign.map.rare = rare; // (as a tweak would, but reading a tweaked config takes too long to do for every test)
   p.game.setMode('campaign');
   if (kept) p.game.startMatch();
-  else p.game.campaign.startNew(7);
+  else setOut(p.game);
   dealt.set(rare, kept ?? localStorage.getItem(KEPT)!);
   return { p, c: wellEquipped(p.game.campaign.run!) };
 }

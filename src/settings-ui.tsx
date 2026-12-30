@@ -64,7 +64,7 @@ const Wrench = () => (
 /** What the gear is called: it says, too, that tweaks are played with. */
 const gearName = (g: Game): string => (tweaksOf(g) ? 'Settings, tweaks are on' : 'Settings');
 
-/** Beside the speaker on every screen but a fight. It closes the page too. With a wrench, in gold, while the game is tweaked. */
+/** Beside the speaker on every screen but a fight and the campaign's map. It closes the page too. With a wrench, in gold, while the game is tweaked. */
 export const SettingsGear = ({ g }: GameProps) => (
   <Button id="btn-settings" aria-label={gearName(g)} title={g.settingsKey && !g.touchUi ? `${gearName(g)} (${keyLabel(g.settingsKey)})` : gearName(g)} aria-pressed={g.sidePage === 'settings'} className={cx('flex items-center bg-space/65 px-2.5 py-[5px]', g.sidePage === 'settings' && 'border-gold text-gold')} onClick={() => g.toggleSettings()}>
     <span className={cx('relative', tweaksOf(g) && 'text-gold')}><GearIcon className="size-5" />{tweaksOf(g) && <Wrench />}</span>
@@ -143,7 +143,7 @@ export function SettingsPage({ g, wait }: GameProps & { wait?: ReactNode }) {
             <OnOff g={g} of="shipMarks" label="Ship markers" hint="A symbol to call a ship by" />
             <OnOff g={g} of="gravityRings" label="Rings showing gravity" />
             <OnOff g={g} of="wayOut" label="Arrow out of deep gravity" />
-            <OnOff g={g} of="roasts" label="Jokes" />
+            <OnOff g={g} of="jokes" label="Jokes" />
             <OnOff g={g} of="highlights" label="Highlights afterwards" />
           </div>
         </Section>

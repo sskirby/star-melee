@@ -164,7 +164,7 @@ test('the options of a mode have the focus of whoever opens them from the keyboa
   await page.locator('#btn-arena').focus();
   await press('Tab');
   await expect(page.locator('#mode-options')).toHaveCount(0);
-  expect(await page.evaluate(() => !!document.activeElement!.closest('#players')), 'on what comes next').toBe(true);
+  await expect(page.locator('#btn-online'), 'on what comes next').toBeFocused();
 });
 
 for (const [what, focus, after] of [

@@ -12,6 +12,7 @@ async function backOnTheMenu(): Promise<BareGame> {
   const p = await openGame();
   p.game.setMode('campaign');
   p.press('Enter');
+  p.press('Escape'); // (which leaves the ark's first mod for later)
   p.press('Escape');
   return p;
 }
@@ -30,6 +31,16 @@ test('Enter on the menu sets off on the map', async () => {
   p.press('Enter');
   assert.deepEqual([p.game.overlay, p.game.state], ['campaign', 'between']);
   p.assertSays('campaign', 'Turn 1');
+});
+
+test('a new campaign opens with the ark\'s first mod to pick, which Esc leaves for later', async () => {
+  const p = await openGame();
+  p.game.setMode('campaign');
+  p.press('Enter');
+  p.assertSays('map-panel', 'The ark\'s mods', '0 of 3 slots in use', 'Pick one, for nothing', 'None of these, for 10 metal', 'Empty slot');
+  p.press('Escape');
+  assert.deepEqual([p.game.overlay, p.game.campaign.list], ['campaign', null]);
+  assert.ok(p.buttons('map-panel').includes('Pick a mod for the ark'));
 });
 
 test('Esc on the map goes to the menu', async () => {

@@ -52,7 +52,7 @@ export function damage(world: World, t: Target, amount: number, x?: number, y?: 
 }
 
 /**
- * `crash`: set when the damage is from flying into something, so a fatal crash can be roasted.
+ * `crash`: set when the damage is from flying into something, so a fatal crash can get a joke.
  * `by`: the weapon, so the hit sounds like it.
  * `past`: it gets round any shield on one side of the hull, as a blast does, or is done by boarders who are inside.
  * `from`: whose doing it is, for the record (World.record); null: nobody's.

@@ -15,7 +15,7 @@ pressed, and came to the points it shows.
 | The days of the daily run | `src/day.ts`, and in the game `src/daily.ts` |
 | The ships and fights it is drawn from | `leaderboard/roster.ts` |
 | Playing a run again | `src/gauntlet-replay.ts`, started by `tools/replay-run.ts` |
-| What GitHub's jobs do with the database and the replays | `tools/leaderboard.ts` |
+| What GitHub's jobs do with the database and the replays | `tools/leaderboard.ts`, which reaches the database with `tools/cloudflare.ts` |
 | The words that no name may have | `src/rude-names.ts` |
 | Having Claude judge the names | `tools/leaderboard-names.ts`, with the prompt from `evals/judge.ts` |
 | Which balance version a release has | `tools/balance.ts` |
@@ -186,7 +186,7 @@ that changes the service deploys it.
 After 60 days without a commit, GitHub disables the check altogether, so the service can't start it either. The Actions
 page has a button to enable it again, and the runs that were waiting are then checked.
 
-The free plan allows 100,000 requests a day, and 100,000 rows written and 5 million read. A full list is up to 200 rows, the best 100 of all and
+The free plan allows the account 100,000 requests a day, and 100,000 rows written and 5 million read. Of the rows written the usage service takes up to half (`usage/README.md`). A full list is up to 200 rows, the best 100 of all and
 the best 100 on the newest balance version, so
 the service gives the same answer out again for a minute. A day's list reads all runs of that day, for each name's best. Beyond the limits it answers with errors until midnight UTC,
 and nothing is charged.

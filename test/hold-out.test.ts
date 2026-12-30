@@ -16,6 +16,7 @@ import { damageShip } from '../src/sim/damage.ts';
 import { resultOf } from '../src/teams.ts';
 import { battleTheme } from '../src/terrain.ts';
 import type { CampaignGuards } from '../src/types.ts';
+import { setOut } from './campaign-game.ts';
 import { byId, calm, run, weightless, seated } from './arena.ts';
 import { openGame, type BareGame } from './bare-game.ts';
 import { worldOf } from './campaign-player.ts';
@@ -356,7 +357,7 @@ const struckOut = (p: BareGame) => [...p.html('id="over"').matchAll(/lost line-t
 test('the clock counts down over the fight, and the result strikes out only the ships that were beaten', async () => {
   const p = await openGame();
   p.game.setMode('campaign');
-  p.game.campaign.startNew(2);
+  setOut(p.game, 2);
   const c = wellEquipped(p.game.campaign.run!), at = c.state.places.find((x) => x.kind === 'station')!;
   c.state.ark = { row: at.row, col: at.col };
   Object.assign(at, { visited: true, guards: [[A.id, B.id]] });
@@ -382,7 +383,7 @@ test('the clock counts down over the fight, and the result strikes out only the 
 async function shower(theirs: number) {
   const p = await openGame();
   p.game.setMode('campaign');
-  p.game.campaign.startNew(2);
+  setOut(p.game, 2);
   const { state } = wellEquipped(p.game.campaign.run!), card = campaign.quests.list.find((q) => q.id === 'shower-season')!;
   state.quests = [{ id: card.id, step: card.steps.findIndex((s) => s.fight), at: { ...state.ark }, until: 99, guards: Array(theirs).fill(A.id) }];
   p.game.campaign.onMap((c) => c.fightFor(c.state.quests![0]));

@@ -253,17 +253,18 @@ function contradictions({ game, net, teams, gauntlet, campaign, missions, ships 
     if (t.drifts && isSolid(t)) problems.push({ where: `config/campaign.json: terrain[${i}].drifts`, message: 'does nothing with blocks or leads: only what the ark can be in drifts', harmless: true });
   });
   if (gates && gates !== 2) problems.push({ where: 'config/campaign.json: places', message: `have ${gates} with \`gate\`, and a gate has two ends`, harmless: true });
-  const refits = campaign.refits.map((r) => r.id);
-  problems.push(...refits.flatMap((id, i): Problem[] => (refits.indexOf(id) < i
-    ? [{ where: `config/campaign.json: refits[${i}].id`, message: `is the same as refits[${refits.indexOf(id)}].id, which is then the only one of them`, harmless: true }] : [])));
-  campaign.refits.forEach(({ after = [] }, i) => after.forEach((id, k) => {
-    if (!refits.includes(id)) problems.push({ where: `config/campaign.json: refits[${i}].after[${k}]`, message: `is "${id}", which is not the id of one of the refits`, harmless: true });
-  }));
+  const { list: mods, pairs: goodPairs } = campaign.arkMods, modIds = mods.map((m) => m.id);
+  const isMod = (id: string, field: string) => { if (!modIds.includes(id)) problems.push({ where: `config/campaign.json: ${field}`, message: `is "${id}", which is not the id of one of arkMods.list`, harmless: true }); };
+  modIds.forEach((id, i) => {
+    if (modIds.indexOf(id) < i) problems.push({ where: `config/campaign.json: arkMods.list[${i}].id`, message: `is the same as arkMods.list[${modIds.indexOf(id)}].id, which is then the only one of them`, harmless: true });
+  });
+  mods.forEach(({ offWith = [] }, i) => offWith.forEach((id, k) => isMod(id, `arkMods.list[${i}].offWith[${k}]`)));
+  goodPairs.forEach(({ needs }, i) => Object.keys(needs).forEach((id) => isMod(id, `arkMods.pairs[${i}].needs`)));
   const startIds = startsOf({ ...campaign, starts: [] }).concat(campaign.starts).map((s) => s.id);
-  campaign.starts.forEach(({ id, refits: has = [], ships: fleet, ace, patron, unlock }, i) => {
+  campaign.starts.forEach(({ id, mods: has = [], ships: fleet, ace, patron, unlock }, i) => {
     const say = (field: string, message: string) => problems.push({ where: `config/campaign.json: starts[${i}].${field}`, message, harmless: true });
     if (startIds.indexOf(id) <= i) say('id', `is "${id}", which another start has, so this one is left out`);
-    has.forEach((part, k) => { if (!refits.includes(part)) say(`refits[${k}]`, `is "${part}", which is not the id of one of the refits`); });
+    has.forEach((mod, k) => isMod(mod, `starts[${i}].mods[${k}]`));
     if (ace && !fleet.length) say('ace', 'needs a ship in ships');
     if (patron !== undefined && campaign.factions.list.length && !campaign.factions.list.some((f) => f.id === patron)) say('patron', `is "${patron}", which is not the id of one of factions.list, so this start is left out`);
     if (unlock?.by === 'trust' && patron === undefined) say('unlock.by', 'is "trust", which needs a patron to say whose');

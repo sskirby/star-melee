@@ -51,7 +51,7 @@ import { readShipped } from './shipped-config.ts';
  * What takes holding a button (HoldButton) or its key, as it can't be undone: build a ship (its id) in a campaign, leave a gauntlet run or a campaign's map, leave an online fight by the status line (`hangUp`, apart from 'leave' as both buttons may be on a screen), give up on a silent opponent, as the host of a match that stands still, delete this browser's runs from the leaderboard, give up a campaign for a new one, end a
  * campaign's turn while the ark could still do something, or drop all config tweaks.
  */
-export type HeldAction = 'leave' | 'hangUp' | 'stopWaiting' | 'deleteRuns' | 'newCampaign' | 'endTurn' | 'retreat' | 'resetTweaks' | `build ${string}`;
+export type HeldAction = 'leave' | 'hangUp' | 'stopWaiting' | 'deleteRuns' | 'newCampaign' | 'endTurn' | 'retreat' | 'resetTweaks' | `build ${string}` | `take out ${string}`;
 
 /** 'stopped': an online fight that stands still for good, as the other side has gone. */
 export type GameState = 'menu' | 'playing' | 'paused' | 'between' | 'over' | 'stopped';

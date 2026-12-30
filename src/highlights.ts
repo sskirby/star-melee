@@ -1,4 +1,4 @@
-// The moments of a fight worth seeing again: crashes with their roasts, kills from afar, ships that took each other out, one that destroyed
+// The moments of a fight worth seeing again: crashes with their jokes, kills from afar, ships that took each other out, one that destroyed
 // several, one that never got to hit back, a narrow win and the blow that decided it. A Recording (src/replay.ts) has a FightLog
 // that notes who hit whom and each lost ship as the fight goes, and `highlightsOf` picks from that once it is over.
 // Rewatch (src/rewatch.ts) plays them before the result. The numbers and lines: "highlights" in config/game.json. No DOM in here.
@@ -6,7 +6,7 @@
 import type { HitRecord, HurtBy, Ship } from './entities.ts';
 import type { World } from './sim.ts';
 import { shipsToCome } from './sim/gates.ts';
-import { bareName, filled, isRoasted, lossOf, pickLine, roast, type Loss } from './roast.ts';
+import { bareName, earnsJoke, filled, joke, lossOf, pickLine, type Loss } from './joke.ts';
 import { resultOf } from './teams.ts';
 import type { GameConfig, HighlightsConfig } from './types.ts';
 
@@ -107,10 +107,10 @@ function ending({ losses, steps, world }: FightStory, { closeCrewShare }: Highli
 }
 
 /** What to play again of a fight that is over, in the order it happened. Nothing if there is only the last blow. */
-export function highlightsOf(story: FightStory, { roasts, highlights: cfg }: GameConfig): Highlight[] {
+export function highlightsOf(story: FightStory, { jokes, highlights: cfg }: GameConfig): Highlight[] {
   const { losses, steps, world } = story, inSteps = (seconds: number) => Math.round(seconds / world.dt);
   const all = [
-    ...losses.filter((l) => isRoasted(l, roasts)).map((l) => tale('crash', l)),
+    ...losses.filter((l) => earnsJoke(l, jokes)).map((l) => tale('crash', l)),
     ...losses.filter((l) => l.killer && l.killer.distance >= cfg.snipeDistance).map((l) => tale('snipe', l, { ship: beside(l.ship, l.killer!.ship), killer: l.killer!.ship, distance: Math.round(l.killer!.distance) })),
     ...trades(losses, inSteps(cfg.tradeSeconds)),
     ...streaks(losses, cfg.streak),
@@ -126,7 +126,7 @@ export function highlightsOf(story: FightStory, { roasts, highlights: cfg }: Gam
   for (const { kind, loss, from, words } of best.toSorted((a, b) => a.loss.step - b.loss.step)) {
     const before = told.get(kind) ?? 0; // (so that no line comes twice, while there are others)
     told.set(kind, before + 1);
-    const line = kind === 'crash' ? roast(loss, roasts, world.seed, before) : filled(pickLine(cfg.lines[kind], before, world.seed) ?? '', words);
+    const line = kind === 'crash' ? joke(loss, jokes, world.seed, before) : filled(pickLine(cfg.lines[kind], before, world.seed) ?? '', words);
     const moment = { kind, at: loss.step, seat: loss.seat, line: line ?? '' }, start = Math.max(0, from - inSteps(cfg.secondsBefore)), end = Math.min(steps, loss.step + inSteps(cfg.secondsAfter));
     const last = clips.at(-1);
     // Two that overlap are played as one.

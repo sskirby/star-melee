@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { Mesh } from 'three';
 import type { Object3D } from 'three';
+import { setOut } from './campaign-game.ts';
 import { openGame } from './bare-game.ts';
 import { byId } from './arena.ts';
 import { wellEquipped } from './helpers.ts';
@@ -48,7 +49,7 @@ export function shared<T>(make: () => Promise<T>): () => Promise<T> {
 /** The battle of the flagship, in a new campaign with a well-equipped fleet, flown by the player or by the crew. `escorts`: how many come along. */
 export function attackFlagship(k: Game, crewFlies = false, escorts?: number): void {
   k.setMode('campaign');
-  k.campaign.startNew(7);
+  setOut(k);
   wellEquipped(k.campaign.run!);
   k.campaign.run!.state.ark = { ...k.campaign.run!.state.flagship };
   if (escorts !== undefined) k.campaign.run!.state.escorts.length = escorts;

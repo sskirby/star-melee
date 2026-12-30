@@ -16,6 +16,7 @@ import { holdText } from '../src/campaign-words.ts';
 import type { Ship } from '../src/entities.ts';
 import type { GameConfig } from '../src/types.ts';
 import { FULL_TURN, normAngle, radians } from '../src/angles.ts';
+import { setOut } from './campaign-game.ts';
 import { byId, calm, run, weightless } from './arena.ts';
 import { openGame } from './bare-game.ts';
 import { readJson, wellEquipped } from './helpers.ts';
@@ -450,7 +451,7 @@ test('the ark falls back, the ships keep their crew, and who guards the place st
 async function flown(crewFlies = false, tweak: object = {}) {
   const p = await openGame({ tweaks: { 'config/campaign.json': tweak } });
   p.game.setMode('campaign');
-  p.game.campaign.startNew(7);
+  setOut(p.game);
   const c = wellEquipped(p.game.campaign.run!), y = c.state.places.find((x) => x.kind === 'mine')!;
   c.state.terrain = []; // (no ambush)
   c.state.ark = { row: y.row, col: y.col };

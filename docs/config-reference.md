@@ -466,7 +466,7 @@ The rules of the fight and how the arena looks. Units: distance in arena units, 
 | `variety.centralBodyTypes[].densityMultiplier` | Multiplies the mass (and so the density) at the same size: a denser body pulls harder without being bigger (default 1). The computer pilot keeps further from it too. |
 | `variety.centralBodyTypes[].look` | Which texture generator draws a planet: terran, water, ice, magma or gas (default: the type's name). |
 | `variety.centralBodyTypes[].weight` | How often this type comes up, against the others' weights (default 1). |
-| `variety.centralBodyTypes[].names` | Names to pick from, for the roasts ({body}) (default: the type's name). |
+| `variety.centralBodyTypes[].names` | Names to pick from, for the jokes ({body}) (default: the type's name). |
 | `variety.centralBodyTypes[].palettes` | Colour sets, one picked per match: [low, mid, high, accent] for a planet, and for a gas giant three more: [great spot, warm belts, cool belts] (default: a red spot, and belts of high and low), [deep, mid, bright, sunspot] for a star, and a black hole's accretion disc [hot, warm, cool, photon ring] (default: greys). |
 | `variety.centralBodyTypes[].atmosphereColors` | Glow colours (#hex): the one at the same position as the picked palette is used (wrapping round; default white). |
 | `variety.centralBodyTypes[].cloudColor` | Cloud colour (#hex, default white). |
@@ -525,11 +525,11 @@ The rules of the fight and how the arena looks. Units: distance in arena units, 
 | `collisions.damagePerSpeed` | Ship against ship: crew lost = closing speed (how fast the two come together, along the line between their centres) x this, at least 1. |
 | `collisions.minDamageSpeed` | Nothing is hurt when the closing speed is under this. |
 | `collisions.asteroidDamagePerImpulse` | Ship against asteroid: crew lost (and rock hit points lost) = closing speed x reduced mass x this, where reduced mass = shipMass x rockMass / (shipMass + rockMass), so light ships and small rocks hurt less. Rounded, so a knock worth under half a crew does nothing. |
-| `roasts` | A joke told in the highlights of a fight about a ship that flew itself to death into the central body, a singularity or an asteroid. One line is picked at random per crashed ship; {ship}, {body} and {speed} are filled in. |
-| `roasts.topSpeedFraction` | Only a crash at this share of the ship's own top speed (maxSpeed) or faster gets a roast, counting only the speed straight into what it hit: 0.5 = half. |
-| `roasts.centralBody` | Lines for crashing into the central body, or into a singularity: {body} is then "the singularity". |
-| `roasts.asteroid` | Lines for crashing into an asteroid. |
-| `highlights` | The best moments of a fight, played again before its result: crashes that get a roast, kills from far away, ships that took each other out, one that destroyed several enemies, one that never got to hit back, a narrow win, and the last blow. |
+| `jokes` | A joke told in the highlights of a fight about a ship that flew itself to death into the central body, a singularity or an asteroid. One line is picked at random per crashed ship; {ship}, {body} and {speed} are filled in. |
+| `jokes.topSpeedFraction` | Only a crash at this share of the ship's own top speed (maxSpeed) or faster gets a joke, counting only the speed straight into what it hit: 0.5 = half. |
+| `jokes.centralBody` | Lines for crashing into the central body, or into a singularity: {body} is then "the singularity". |
+| `jokes.asteroid` | Lines for crashing into an asteroid. |
+| `highlights` | The best moments of a fight, played again before its result: crashes that get a joke, kills from far away, ships that took each other out, one that destroyed several enemies, one that never got to hit back, a narrow win, and the last blow. |
 | `highlights.most` | How many moments are played at most. 0 = none, for everyone. |
 | `highlights.secondsBefore` | How many seconds before a ship is lost each one starts. |
 | `highlights.secondsAfter` | How many seconds after it each one ends. Its line is up for that long. |
@@ -540,7 +540,7 @@ The rules of the fight and how the arena looks. Units: distance in arena units, 
 | `highlights.mismatch` | When a loss is one-sided: the ship took much from its enemies and gave next to nothing back. |
 | `highlights.mismatch.takenShare` | How much of its full crew the ship has to have lost to enemies at least: 0.8 = 80%. |
 | `highlights.mismatch.dealtShare` | How much of that it may have cost its enemies at most: 0.1 = 10%. |
-| `highlights.lines` | What is said of each kind of moment. One line is picked at random. (Crashes have those of `roasts`.) |
+| `highlights.lines` | What is said of each kind of moment. One line is picked at random. (Crashes have those of `jokes`.) |
 | `highlights.lines.trade` | Lines for two ships that took each other out: {ship} and {other}. |
 | `highlights.lines.streak` | Lines for a ship that destroyed several enemies: {ship} and {count}. |
 | `highlights.lines.close` | Lines for a narrow win: {ship} won with {crew} crew left. |
@@ -859,14 +859,14 @@ The campaign: an ark ship explores a map of hexes turn by turn, takes places fro
 | `starts[].crew` | People aboard the ark, as start.crew. |
 | `starts[].ships` | The ships of the fleet, as start.ships. |
 | `starts[].ace` | The first of these ships has an ace pilot, who has a perk to choose. Not so if left out. |
-| `starts[].refits` | What the ark has from the start that makes it better: the `id` of each (refits[]), rare ones too. |
+| `starts[].mods` | The mods that the ark has from the start, at their first level: the `id` of each (arkMods.list[]). |
 | `starts[].alarm` | How high the alarm is at the start. 0 if left out. |
 | `starts[].patron` | The faction (`id` of one of factions.list) that is behind the ark. It is always in the galaxy, its homeworld is on the map from the first turn, and its first step of trust is done, without a ship to choose. The others take more trust for each step (factions.wary). Nobody if left out. Without this faction, or without homeworlds, the start is left out. |
 | `starts[].unlock` | What the player has to do first. Open to everybody if left out. |
-| `starts[].unlock.by` | What is counted: launch "bays", "parts" of the ark that it didn't set off with, "wins" of one ship, "aces" at the same time, "quests" that were finished, or "worlds" of the Dominion that are free, or steps of "trust" of the start's own `patron`, each in one campaign, won or lost. Or "starts": from how many different ones a campaign was won. |
+| `starts[].unlock.by` | What is counted: launch "bays", levels of the ark's "mods" that it didn't set off with, "wins" of one ship, "aces" at the same time, "quests" that were finished, or "worlds" of the Dominion that are free, or steps of "trust" of the start's own `patron`, each in one campaign, won or lost. Or "starts": from how many different ones a campaign was won. |
 | `starts[].unlock.count` | How many it takes. |
 | `starts[].unlock.text` | What the player reads about that, such as "Finish a quest". |
-| `wing` | How many of your ships fight at the same time, before the ark has more launch bays (refits[].adds.wing). The others wait in reserve. With two players there are always at least two, and never more than three. |
+| `wing` | How many of your ships fight at the same time, before the ark has more launch bays (arkMods.list[].levels[].adds.wing). The others wait in reserve. With two players there are always at least two, and never more than three. |
 | `enemyWing` | How many ships the enemies have in a battle at a time: one near the left edge of the map, and more further to the right. The flagship always has three. |
 | `enemyWing.two` | How far across the map (0 is the left edge, 1 the right) they begin to have two. |
 | `enemyWing.three` | How far across the map they begin to have three. |
@@ -939,29 +939,57 @@ The campaign: an ark ship explores a map of hexes turn by turn, takes places fro
 | `improvements[].build.metal` | The metal. |
 | `improvements[].build.crew` | The crew. The ship still flies with all of its own, or with as large a part as the ark has people for. |
 | `improvements[].room` | How much of a blueprint's room it takes: other improvements take 1. |
-| `refits` | What makes the ark itself better. The player buys them with metal, each once. Rare ones have to be found. |
-| `refits[].id` | A name for the game to tell it by: every one needs its own. |
-| `refits[].name` | What it is called. |
-| `refits[].icon` | Its picture, as improvements[].icon. |
-| `refits[].description` | What the player reads about it. |
-| `refits[].metal` | The metal it costs. |
-| `refits[].rare` | It isn't for sale until the ark has found the plans of it, or it is found whole (places[].options[].gives). |
-| `refits[].after` | It is only for sale once the ark has one of these others (their `id`). |
-| `refits[].adds` | What the ark has more of from then on, as in `ark` and `probes`. |
-| `refits[].adds.moves` | Hexes that it goes in a turn. |
-| `refits[].adds.sight` | Hexes around it that it uncovers. |
-| `refits[].adds.signals` | Hexes from which it notices that something is there. |
-| `refits[].adds.docks` | Docks. |
-| `refits[].adds.probes` | Probes that it carries. |
-| `refits[].adds.metal` | Metal that comes in every turn. |
-| `refits[].adds.wing` | Ships that fight at the same time (wing), up to three. |
-| `refits[].adds.calls` | Times that you can call the ark in a battle, on top of the first. |
-| `refits[].help` | What the ark can do in a battle from then on, when you call it (help): "crate", "volley" or "reserve", the next ship of the reserve early. |
-| `refits[].alarm` | Multiplies how much the alarm rises by itself every turn. |
-| `refits[].unseen` | The Dominion's ships see the ark from this many hexes less, but always from beside it (patrols.sight). |
-| `refits[].soonerAces` | How many wins less a ship needs to be an ace, but always one. |
-| `refits[].saves` | The part of the crew lost in a battle that comes back to the ark (0.5 is half). |
-| `refits[].pods` | How likely an ace whose ship is lost is to get home (0.5 is every other time). They keep their name, wins and perks, and take over a ship without an ace. |
+| `arkMods` | The mods of the ark. Each takes one of its slots and has a few levels. Nobody sells them one by one: now and then the player picks one of a few, for the first time as the campaign begins, and metal raises their levels. |
+| `arkMods.slots` | How many mods the ark has room for. |
+| `arkMods.slots.start` | At first. There is one more for each Dominion world that is free (a place with `weakens` or `lastBattle`). |
+| `arkMods.slots.most` | With all of those worlds. |
+| `arkMods.choices` | How many there are to pick from. |
+| `arkMods.instead` | The metal for whoever takes none of them. |
+| `arkMods.refund` | The part of what a mod's levels cost that comes back when it is taken out (0.5 is half), also for levels that were a pick. |
+| `arkMods.list` | All the mods. |
+| `arkMods.list[].id` | A name for the game to tell it by: every one needs its own. |
+| `arkMods.list[].name` | What it is called. |
+| `arkMods.list[].icon` | Its picture, as improvements[].icon. |
+| `arkMods.list[].levels` | What it does at each level, the first one first. A level says all that the mod does then: nothing is added to what the one before it did. |
+| `arkMods.list[].offWith` | It does nothing while the ark has one of these others (their `id`). |
+| `arkMods.list[].levels[].description` | What the player reads about it. |
+| `arkMods.list[].levels[].metal` | The metal it costs to raise the mod to this level. The first one costs nothing, whatever this says. |
+| `arkMods.list[].levels[].adds` | What the ark has more of, as in `ark` and `probes`. |
+| `arkMods.list[].levels[].adds.moves` | Hexes that it goes in a turn. |
+| `arkMods.list[].levels[].adds.sight` | Hexes around it that it uncovers. |
+| `arkMods.list[].levels[].adds.signals` | Hexes from which it notices that something is there. |
+| `arkMods.list[].levels[].adds.docks` | Docks. |
+| `arkMods.list[].levels[].adds.probes` | Probes that it carries. |
+| `arkMods.list[].levels[].adds.metal` | Metal that comes in every turn. |
+| `arkMods.list[].levels[].adds.wing` | Ships that fight at the same time (wing), up to three. |
+| `arkMods.list[].levels[].atOnce` | A ship of the fleet that is lost has the next one in its place at once: its gate opens without the usual wait (game.json match.gate.waitSeconds). |
+| `arkMods.list[].levels[].guardSeconds` | For how many seconds nothing hurts a ship of the fleet that has come through a gate, in place of game.json match.gate.guardSeconds. |
+| `arkMods.list[].levels[].help` | What the ark can do in a battle when you call it (help). |
+| `arkMods.list[].levels[].help.kind` | "crate", "volley" or "reserve", the next ship of the reserve early. |
+| `arkMods.list[].levels[].help.calls` | How often in a battle. |
+| `arkMods.list[].levels[].help.damage` | Multiplies the damage of a volley (help.volley.damage). |
+| `arkMods.list[].levels[].help.forLosses` | The ark fires a volley by itself for each ship of the fleet that is lost, on top of those that you call for. |
+| `arkMods.list[].levels[].help.energy` | A crate fills the energy of all your ships in the battle, too. |
+| `arkMods.list[].levels[].lone` | What it does for the ships of the fleet. It is meant for one that fights alone: `offWith` has the mods that put others beside it. |
+| `arkMods.list[].levels[].lone.multiply` | Multiplies these stats of theirs, as in gauntlet.json upgrades[].multiply. |
+| `arkMods.list[].levels[].lone.multiply.*` | Multiplies this stat. |
+| `arkMods.list[].levels[].lone.perksTwice` | The perks of aces count twice. |
+| `arkMods.list[].levels[].shipMetal` | Multiplies the metal that building a ship takes. |
+| `arkMods.list[].levels[].movesOn` | The ark can still move in a turn in which it has done something at a place. |
+| `arkMods.list[].levels[].fewerProbed` | How many ships fewer the enemies have in a battle at a time, but always one, on a hex that a probe has crossed. |
+| `arkMods.list[].levels[].unseen` | The Dominion's ships see the ark from this many hexes less, but always from beside it (patrols.sight). |
+| `arkMods.list[].levels[].alarm` | Multiplies how much the alarm rises by itself every turn. |
+| `arkMods.list[].levels[].surprise` | How much of their crew the first ships of a place that the ark attacks start with (0.5 is half), as long as the Dominion doesn't know where it is. |
+| `arkMods.list[].levels[].soonerAces` | How many wins less a ship needs to be an ace, but always one. |
+| `arkMods.list[].levels[].pods` | How likely an ace whose ship is lost is to get home (0.5 is every other time). They keep their name, wins and perks, and take over a ship without an ace. |
+| `arkMods.list[].levels[].saves` | The part of the crew lost in a battle that comes back to the ark (0.5 is half). |
+| `arkMods.list[].levels[].recruits` | The part of a full crew of every ship that is beaten that joins the ark (0.2 is a fifth). |
+| `arkMods.list[].levels[].scrap` | The part of the metal it takes to build a ship that comes back when it is lost (0.5 is half). |
+| `arkMods.list[].levels[].tows` | How likely a battle that is won is to bring home one of the ships that were beaten, with half a crew, if a dock is free (0.25 is one in four). |
+| `arkMods.pairs` | Mods that go well together, for the player to read. |
+| `arkMods.pairs[].needs` | Which ones (their `id`), and from which level. |
+| `arkMods.pairs[].needs.*` | The level that the mod with this id has to have. |
+| `arkMods.pairs[].text` | Why. |
 | `platforms` | Armed platforms that circle a world and fight for the guards of the Dominion (places[].options[].guards.platforms). They aim for a while, along a line that all can see, and then fire a heavy beam. A battle is won without beating them. |
 | `platforms.radius` | How big one is. |
 | `platforms.hp` | How much damage it takes. |
@@ -990,7 +1018,7 @@ The campaign: an ark ship explores a map of hexes turn by turn, takes places fro
 | `ambushes.after` | After how many seconds they come. |
 | `ambushes.warning` | How many of those their gates are open for everyone to see before that. |
 | `ambushes.away` | How far from the ark's first ship the gates are, at least. |
-| `help` | What the ark can do for your ships when you call it in a battle, once it has the parts for that (refits[].help). |
+| `help` | What the ark can do for your ships when you call it in a battle, once it has the mods for that (arkMods.list[].levels[].help). |
 | `help.crate` | A crate that appears by your ship. Whoever touches it first has it. |
 | `help.crate.name` | What it is called. |
 | `help.crate.crewShare` | How much crew it gives, as a share of a full crew. |
@@ -1089,7 +1117,7 @@ The campaign: an ark ship explores a map of hexes turn by turn, takes places fro
 | `quests.list[].steps[].choose[].gives` | What it brings, as `gives` of a quest. |
 | `quests.list[].steps[].choose[].gives.*` | See `gives` of a quest. |
 | `quests.list[].gives` | What it brings after the last step, if that isn't `choose`. |
-| `quests.list[].gives.*` | `metal`, `crew`, `blueprints` of ships that can't be built yet and `improvements`, `refits` and `plans`, as many as it says; with `ship` the ship that the quest is about joins the fleet; with `blueprint` that ship can be built, or another if it already can; `weakens` is how much of their crew the guards of the nearest place that can be held have in their next battle (0.5 is half); `alarm` is how much the alarm rises. |
+| `quests.list[].gives.*` | `metal`, `crew`, `blueprints` of ships that can't be built yet and `improvements` and picks of `mods` for the ark, as many as it says; with `ship` the ship that the quest is about joins the fleet; with `blueprint` that ship can be built, or another if it already can; `weakens` is how much of their crew the guards of the nearest place that can be held have in their next battle (0.5 is half); `alarm` is how much the alarm rises. |
 | `quests.list[].failed` | What the player reads if the time is up or the battle is lost. |
 | `dominion` | The ships the Dominion flies. |
 | `sizes` | Middle and great ships are stronger in the campaign than anywhere else, whoever flies them, and dearer to build. Which those are, `factions.list[].ships` says, and for the Dominion's own the lists here. All others are small, and as they always are. |
@@ -1236,11 +1264,10 @@ The campaign: an ark ship explores a map of hexes turn by turn, takes places fro
 | `places[].options[].gives.metal` | Metal. |
 | `places[].options[].gives.crew` | People who come aboard the ark. |
 | `places[].options[].gives.blueprints` | Blueprints of ships that can't be built yet. Guards that were beaten give away their own first. (Scans of them come on top.) |
-| `places[].options[].gives.refits` | Rare improvements of the ark (refits[].rare), fitted at once and for nothing. |
-| `places[].options[].gives.plans` | Plans of rare improvements of the ark, which it can then buy. |
+| `places[].options[].gives.mods` | How often the player may pick one of a few mods for the ark (arkMods). |
 | `places[].options[].gives.improvements` | Improvements for a blueprint. For each the player picks one of a few, and the blueprint that gets it. |
 | `places[].options[].gives.rareImprovements` | The same, but signatures of ships that the ark can build, as far as there are any left to get, and then rare ones (blueprints.rare). |
-| `places[].options[].left` | Something of the last ark's, in a place with `insteadOf`: "ace" is its best ace, with their first perk, "blueprint" the best ship that it could build and this one can't, and "part" the dearest rare part that this one hasn't. The option isn't there if there is none. "scrap" is there only if none of the others is, and brings what it `gives`. |
+| `places[].options[].left` | Something of the last ark's, in a place with `insteadOf`: "ace" is its best ace, with their first perk, "blueprint" the best ship that it could build and this one can't, and "mod" a pick of one of its mods, those of the highest level first, that this one hasn't. The option isn't there if there is none. "scrap" is there only if none of the others is, and brings what it `gives`. |
 | `places[].options[].uncovers` | Everything within this many hexes of the place is uncovered. |
 | `places[].options[].calms` | The alarm falls by this much, but not below 0. It doesn't bring the flagship back home. |
 | `places[].options[].tells` | So many of the nearest places that the player hasn't seen are uncovered. |
@@ -1264,7 +1291,7 @@ The campaign: an ark ship explores a map of hexes turn by turn, takes places fro
 | `places[].options[].market.shop.goods[].takes` | The price. |
 | `places[].options[].market.shop.goods[].takes.*` | So much `metal` or `crew`. |
 | `places[].options[].market.shop.goods[].gives` | What it is. |
-| `places[].options[].market.shop.goods[].gives.*` | `metal`, `crew` and `probes`, as many as it says; with `blueprint` that of a ship that can't be built yet, and with `refit` a rare part of the ark, fitted. |
+| `places[].options[].market.shop.goods[].gives.*` | `metal`, `crew`, `probes` and picks of `mods` for the ark, as many as it says, and with `blueprint` that of a ship that can't be built yet. |
 | `places[].options[].market.deals` | What may be the deal of a turn. Each turn has one of them. |
 | `places[].options[].market.deals[].takes` | What the ark gives. |
 | `places[].options[].market.deals[].takes.*` | So much `metal` or `crew`. |

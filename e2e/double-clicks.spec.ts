@@ -8,7 +8,7 @@ import { mapSize, placeOf } from '../src/campaign-map.ts';
 const setOff = (page: Page, ark: { row: number; col: number }) => page.evaluate((ark) => {
   const g = window.kirbyMelee;
   g.setMode('campaign');
-  g.campaign.startNew(7);
+  window.setOut(7);
   g.campaign.onMap(({ state, rules }) => { Object.assign(state, { terrain: [], places: [], noticed: [], ark, from: ark, seen: Array.from({ length: rules.map.width * rules.map.height }, (_, i) => i) }); });
 }, ark);
 const map = async (page: Page) => ({ box: (await page.locator('#map').boundingBox())!, rules: await page.evaluate(() => window.kirbyMelee.campaign.run!.rules.map) });
@@ -26,12 +26,14 @@ test('the second click of a double one is only for what was there at the first',
     expect(await page.evaluate(() => window.kirbyMelee.campaign.run!.state.ark)).toMatchObject(to);
   });
 
-  await test.step('"Move here", where "End turn" comes up: the turn goes on', async () => {
-    await page.evaluate(() => { const { state, ark } = window.kirbyMelee.campaign.run!; state.moved = ark.moves - 1; }); // (so that a press of "End turn" is enough after it)
-    const turn = () => page.evaluate(() => window.kirbyMelee.campaign.run!.state.turn), now = await turn();
-    await page.evaluate(() => window.kirbyMelee.campaign.pointAt({ row: 4, col: 8 }));
-    await page.locator('#map-move').dblclick();
-    expect(await page.evaluate(() => window.kirbyMelee.campaign.run!.state.ark)).toMatchObject({ row: 4, col: 8 });
-    expect(await turn()).toBe(now);
+  await test.step('"End turn", which is then for the next turn: one turn ends', async () => {
+    await page.evaluate(() => { // (Stars all around, so that a click is enough in the next turn too.)
+      const g = window.kirbyMelee, near = [[3, 6], [3, 7], [3, 8], [4, 6], [4, 8], [5, 6], [5, 7], [5, 8]];
+      g.campaign.onMap(({ state }) => { state.terrain = [{ kind: 'star', hexes: near.map(([row, col]) => ({ row, col })) }]; });
+    });
+    const turn = () => page.evaluate(() => window.kirbyMelee.campaign.run!.state.turn), now = await turn(), end = page.locator('#map-end');
+    await end.dblclick();
+    expect(await turn()).toBe(now + 1);
+    await expect(end, 'a click would be enough again').toHaveText('End turn (Enter)');
   });
 });
