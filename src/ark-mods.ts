@@ -4,7 +4,7 @@
 // (On the screen and here a mod is this. What players change in the game itself are tweaks: src/tweaks.ts.)
 
 import { both, nothing } from './quests.ts';
-import { shuffled } from './util.ts';
+import { makeRng, shuffled } from './util.ts';
 import type { Campaign, CampaignState, Outcome } from './campaign.ts';
 import type { ArkMod, ArkModLevel, CampaignConfig } from './types.ts';
 
@@ -16,6 +16,8 @@ export interface ModAboard { mod: ArkMod; level: number; does: ArkModLevel }
 
 /** Sets the draw of what there is to pick from apart from the campaign's others. */
 const MOD_SEED = 0x4ef1;
+/** The same for whether this campaign has a rare one. */
+const RARE_SEED = 0x2a2e;
 
 /** Every mod there is. (Of those with the same id, only the first.) */
 const allMods = ({ arkMods: { list } }: CampaignConfig): ArkMod[] => list.filter(({ id }, i) => list.findIndex((m) => m.id === id) === i);
@@ -47,20 +49,24 @@ export const freeSlots = (c: Campaign): number => Math.max(0, slotsOf(c) - modsA
 const openMods = (c: Campaign): ArkMod[] => allMods(c.rules).filter((m) => levelOf(c, m.id) < m.levels.length && !isForOnePlayer(c, m));
 /** Of these mods (ids), the first few that the ark hasn't got, to pick one of. */
 export const newMods = (c: Campaign, ids: readonly string[]): ArkMod[] => ids.flatMap((id) => openMods(c).find((m) => m.id === id && !levelOf(c, id)) ?? []).slice(0, c.rules.arkMods.choices);
-/** Is the ark far enough for a rare mod to be among those to pick from? */
-const isFarEnough = ({ rules: { arkMods: { rare }, map: { width } }, state: { ark } }: Campaign): boolean => rare.chance > 0 && ark.col / (width - 1) >= rare.from;
+/** Is there a rare mod among those to pick from now? Only in some campaigns, and there once: the first time that the ark is far enough. */
+function isRareDue(c: Campaign): boolean {
+  const { rules: { arkMods: { rare }, map: { width } }, state: { seed, ark, rareOffered } } = c;
+  return !rareOffered && ark.col / (width - 1) >= rare.from && makeRng(seed + RARE_SEED)() < rare.chance;
+}
 export const hasModsToOffer = (c: Campaign): boolean => openMods(c).some((m) => !m.rare);
 
 /** Does a mod make a difference in every battle? */
 const isForBattles = ({ levels: [{ adds, help, lone, phoenix }] }: ArkMod): boolean => !!adds?.wing || !!help || !!lone || !!phoenix;
 
-/** Let the player pick one of a few, so many times. As long as the ark has none that is for battles, one of them is, also for two players. Far enough on the way, one may be rare. Returns whether there is anything to pick. */
+/** Let the player pick one of a few, so many times. As long as the ark has none that is for battles, one of them is, also for two players. Once in some campaigns, one is rare. Returns whether there is anything to pick. */
 export function offerMods(c: Campaign, count = 1): boolean {
   const { state, rules: { arkMods: { choices } } } = c, rng = c.rngFor(MOD_SEED + (state.modDraws ?? 0));
   state.modDraws = (state.modDraws ?? 0) + 1;
   for (let i = 0; i < count && hasModsToOffer(c); i++) {
     const all = shuffled(openMods(c), rng), open = all.filter((m) => !m.rare), first = modsAboard(c).some((m) => isForBattles(m.mod) && !isForOnePlayer(c, m.mod)) ? undefined : open.find((m) => isForBattles(m) && !m.levels[0].lone);
-    const rare = isFarEnough(c) && rng() < c.rules.arkMods.rare.chance ? all.filter((m) => m.rare).slice(0, 1) : [];
+    const rare = isRareDue(c) ? all.filter((m) => m.rare).slice(0, 1) : [];
+    if (rare.length) state.rareOffered = true;
     const drawn = [...first ? [first] : [], ...rare, ...open.filter((m) => m !== first)];
     // (One more than there is to pick from, in case one of them is of no use by then.)
     (state.modOffers ??= []).push([...shuffled(drawn.slice(0, choices), rng), ...drawn.slice(choices, choices + 1)].map((m) => m.id));

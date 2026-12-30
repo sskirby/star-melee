@@ -101,6 +101,8 @@ export interface CampaignState {
   modOffers?: string[][];
   /** How many times there was something drawn for `modOffers`, so that each draw is another. */
   modDraws?: number;
+  /** The rare mod that this campaign had for the ark was on offer. */
+  rareOffered?: boolean;
   /** It began with one ship in battle and without the ark's help, which are bought. A campaign from before that has been given them all (`parseCampaign`). */
   grows?: boolean;
   /** The crews of its ships are as large as their size makes them in the campaign (`sizes`). Missing in one from before that. */
@@ -1360,6 +1362,6 @@ function fits(s: CampaignState, rules: CampaignConfig, ships: readonly ShipConfi
     && [s.trail, s.spotted, s.home, s.hunt?.goal].every((h) => !h || onMap(h)) && (s.hunt === undefined || !!s.hunt.goal) && [null, 'won', 'lost'].includes(s.over)
     && questsFit(quests, rules.quests.list, { count, amount, onMap, shipIds }) && (s.called ?? []).every((id) => typeof id === 'string') /* (the card of one may be gone since) */ && shipIds(s.wrecked ?? []) && factionsFit(s.factions ?? [], rules, { count, onMap })
     && terrainFits(s.terrain ?? [], rules.terrain) && (s.charted ?? []).every(count) && (s.swung === undefined || count(s.swung)) && (!s.slowed || (count(s.slowed.moves) && count(s.slowed.until))) && (s.probes === undefined || (count(s.probes.left) && count(s.probes.next) && count(s.probes.extra ?? 0) && (s.probes.extra ?? 0) <= s.probes.left))
-    && (s.tookBack === undefined || count(s.tookBack)) && (s.jumped === undefined || count(s.jumped))
+    && [undefined, true].includes(s.rareOffered) && (s.tookBack === undefined || count(s.tookBack)) && (s.jumped === undefined || count(s.jumped))
     && (s.battle === null || fought(s.battle));
 }

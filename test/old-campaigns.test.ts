@@ -108,7 +108,7 @@ for (const [release, states] of saves) {
 type Optional = { [K in keyof CampaignState as object extends Pick<CampaignState, K> ? K : never]-?: CampaignState[K] };
 /** An example of each: this doesn't type-check until a new field has one too. */
 const EVERYTHING: Optional = {
-  swung: 1, busy: true, mods: [{ id: 'bays', level: 2 }], modOffers: [['guns', 'docks']], modDraws: 3, probed: [5], grows: true, sized: true, pilots: 2, waiting: [{ name: 'Ann', wins: 3, winsElsewhere: 1 }], fallen: { name: 'Bob', wins: 4 },
+  swung: 1, busy: true, mods: [{ id: 'bays', level: 2 }], modOffers: [['guns', 'docks']], modDraws: 3, rareOffered: true, probed: [5], grows: true, sized: true, pilots: 2, waiting: [{ name: 'Ann', wins: 3, winsElsewhere: 1 }], fallen: { name: 'Bob', wins: 4 },
   lastArk: { blueprints: [ships[0].id], mods: ['bays'] }, slowed: { moves: 1, until: 99 }, stuck: true, terrain: [], charted: [5], probes: { left: 1, next: 3, extra: 1 },
   scans: { [ships.at(-1)!.id]: 1 }, improved: {}, offers: [upgrades.slice(0, 2).map((u) => u.id)], quests: [], called: ['gone'], factions: [], wrecked: [ships[0].id], hunt: { goal: { row: 1, col: 1 } }, home: { row: 1, col: 2 },
   rebels: [ships[0].id], start: rules.starts[0].id, questsDone: 2, difficulty: 'easy', shipsLost: 4, acesLost: ['Cyd'], given: ['bay-2'], tweaked: true, odd: true, trail: { row: 2, col: 2 }, spotted: { row: 2, col: 3 }, tookBack: 3, jumped: 4,

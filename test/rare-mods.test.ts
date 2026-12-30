@@ -13,7 +13,7 @@ import type { ArkMod, CampaignPlace } from '../src/types.ts';
 const loaded = loadConfig(readJson), { ships, gauntlet: { upgrades } } = loaded, shipped = campaignRules(loaded), { arkMods } = shipped;
 const modOf = (id: string): ArkMod => arkMods.list.find((m) => m.id === id)!;
 const isRare = (id: string) => !!modOf(id).rare;
-const SEEDS = Array.from({ length: 60 }, (_, i) => i);
+const SEEDS = Array.from({ length: 60 }, (_, i) => i), MANY = Array.from({ length: 300 }, (_, i) => i);
 const GUARD = 'iron_swarm';
 
 const spot: CampaignPlace = {
@@ -40,33 +40,55 @@ function lost(c = at({ time: 1 })): Campaign {
 
 // ---------------------------------------------------------------- when they turn up
 
-/** What is offered to an ark so far across the map, 0 to 1. */
-function offeredAt(share: number, seed: number): string[] {
+/** The offers that an ark so far across the map gets, 0 to 1, one after the other. */
+function offersAt(share: number, seed: number, count = 1): string[][] {
   const c = at({ bays: 1 }, {}, seed);
   c.state.ark.col = Math.round(share * (c.rules.map.width - 1));
-  offerMods(c);
-  return modChoices(c).map((m) => m.id);
+  return Array.from({ length: count }, () => { delete c.state.modOffers; offerMods(c); return modChoices(c).map((m) => m.id); });
 }
+/** The rare mods that are offered in the campaign with this seed, of many offers. */
+const raresIn = (seed: number) => offersAt(1, seed, 6).flat().filter(isRare);
 
 test('there are six rare mods', () => {
   assert.deepEqual(arkMods.list.filter((m) => m.rare).map((m) => m.name), ['Phoenix core', 'Turncoat codes', 'Hive mind', 'Time core', 'Wormhole drive', 'Graft lab']);
 });
 
 test('no rare mod turns up on the left half of the map', () => {
-  for (const seed of SEEDS) assert.deepEqual(offeredAt(0.4, seed).filter(isRare), []);
+  for (const seed of SEEDS) assert.deepEqual(offersAt(0.4, seed, 6).flat().filter(isRare), []);
 });
 
-test('about half of the offers on the right half of the map have a rare mod', () => {
-  const n = SEEDS.filter((seed) => offeredAt(0.6, seed).some(isRare)).length;
-  assert.ok(n > SEEDS.length * 0.3 && n < SEEDS.length * 0.7, `${n} of ${SEEDS.length}`);
+test('about half of all campaigns have a rare mod', () => {
+  const n = MANY.filter((seed) => raresIn(seed).length).length;
+  assert.ok(n > MANY.length * 0.4 && n < MANY.length * 0.6, `${n} of ${MANY.length}`);
 });
 
-test('there is never more than one rare mod to pick from at once', () => {
-  for (const seed of SEEDS) assert.ok(offeredAt(1, seed).filter(isRare).length <= 1);
+test('no campaign has two', () => {
+  for (const seed of MANY) assert.ok(raresIn(seed).length <= 1, `seed ${seed}`);
+});
+
+test('it is there the first time that the ark finds a mod on the right half', () => {
+  const having = SEEDS.filter((seed) => raresIn(seed).length);
+  assert.ok(having.length);
+  for (const seed of having) assert.ok(offersAt(0.6, seed)[0].some(isRare), `seed ${seed}`);
+});
+
+test('whether a campaign has one is settled as it starts, whatever the turn', () => {
+  const has = (seed: number, turn: number) => { const c = at({ bays: 1 }, {}, seed); Object.assign(c.state, { turn }); c.state.ark.col = c.rules.map.width - 1; offerMods(c); return !!c.state.rareOffered; };
+  for (const seed of SEEDS) assert.equal(has(seed, 9), has(seed, 40), `seed ${seed}`);
+});
+
+test('a campaign that is loaded again doesn\'t offer it a second time', () => {
+  const c = at({}, {}, SEEDS.find((seed) => raresIn(seed).length)!);
+  c.state.ark.col = c.rules.map.width - 1;
+  offerMods(c);
+  const again = reload(c);
+  delete again.state.modOffers;
+  for (let i = 0; i < 6; i++) offerMods(again);
+  assert.ok(!again.state.modOffers!.flat().some(isRare));
 });
 
 test('every rare mod turns up', () => {
-  assert.equal(new Set(SEEDS.flatMap((seed) => offeredAt(1, seed)).filter(isRare)).size, 6);
+  assert.equal(new Set(MANY.flatMap(raresIn)).size, 6);
 });
 
 test('an ark that could only get rare mods is offered none on the left half of the map', () => {

@@ -264,6 +264,13 @@ test('the player may pick one of three mods of the wreck\'s that the ark hasn\'t
   assert.deepEqual(modChoices(c).map((m) => m.id), ['school', 'guns', 'docks']);
 });
 
+test('a rare mod can\'t be got out of the wreck', () => {
+  const c = atWreck({ ...RICH, mods: ['phoenix', 'salvage'] });
+  delete c.state.modOffers;
+  saved(c, MOD);
+  assert.deepEqual(modChoices(c).map((m) => m.id), ['salvage']);
+});
+
 test('what is left of an ark from before there were mods is as many as its parts come to', () => {
   const { state } = begin(RICH), old = { ...state, lastArk: { ...state.lastArk, mods: undefined, refits: ['smelter', 'plating', 'jammer'] } };
   assert.deepEqual(parseCampaign(JSON.stringify(old), rules, ships, upgrades)!.state.lastArk!.mods, ['salvage', 'stealth']);
