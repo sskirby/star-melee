@@ -20,6 +20,7 @@ import { planetTextures, type PlanetTextures } from '../textures.ts';
 import { workersRun } from '../texture-jobs.ts';
 import type { Theme } from '../theme.ts';
 import { makeRng } from '../util.ts';
+import { reportSurvived } from '../telemetry.ts';
 
 /** Which way the sun is: as in src/render.ts, but lower, so more of the night side shows. */
 const SUN = new THREE.Vector3(-1, 1.15, 1.05).normalize();
@@ -238,7 +239,7 @@ export class PlanetLook {
       side: THREE.BackSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     })));
 
-    this.paint(p, lowPower ? FACE_SIZE.low : FACE_SIZE.high).catch((err) => console.error('Could not make the planet textures', err));
+    this.paint(p, lowPower ? FACE_SIZE.low : FACE_SIZE.high).catch((err) => reportSurvived('Could not make the planet textures', err, 'picture-failed'));
   }
 
   /** Have the pictures made: a quick sketch, all of it asked for before the sky, then the full ones. */

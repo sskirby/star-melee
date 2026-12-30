@@ -83,43 +83,17 @@ test('on the live site, a test browser\'s reports are filed apart from the playe
   expect(bodies.join('\n')).not.toContain('"production"');
 });
 
-// Sentry's library arrives after the menu (so the first paint doesn't wait
-// for it). Errors in between must still reach Sentry, once each.
-test.describe('errors before error reporting has loaded', () => {
-  test.use({ allowedErrors: /test (error|rejection)$/ });
-
-  test('are kept and sent once it has, and later errors are sent once too', async ({ page }) => {
-    const bodies: string[] = [];
-    await page.route('https://*.sentry.io/**', (route) => {
-      bodies.push(route.request().postData() ?? '');
-      return route.fulfill({ status: 200, body: '{}' });
-    });
-    // Hold back Sentry's library until we say so.
-    let release!: () => void;
-    const released = new Promise<void>((r) => { release = r; });
-    let held = false;
-    await page.route(/\/assets\/sentry-[\w-]+\.js$/, async (route) => { held = true; await released; await route.continue(); });
-
-    await openGame(page, { query: '?telemetry' });
-    await page.evaluate(() => {
-      setTimeout(() => { throw new Error('early test error'); });
-      void Promise.reject(new Error('early test rejection'));
-      return new Promise((done) => setTimeout(done)); // both have been thrown
-    });
-    await expect.poll(() => held, 'the library is asked for, and held back').toBe(true);
-    expect(await page.evaluate(() => '__SENTRY__' in window), 'Sentry is still held back').toBe(false);
-    expect(bodies.join()).not.toContain('early');
-
-    release();
-    await page.waitForFunction(() => '__SENTRY__' in window);
-    await page.evaluate(() => setTimeout(() => { throw new Error('late test error'); }));
-    const sent = (text: string) => errorsSent(bodies).filter((m) => m === text).length;
-    await expect.poll(() => [sent('early test error'), sent('early test rejection'), sent('late test error')], { timeout: 15000 }).toEqual([1, 1, 1]);
-    // No second copy follows: it would be there by the time another error is.
-    await page.evaluate(() => setTimeout(() => { throw new Error('last test error'); }));
-    await expect.poll(() => sent('last test error'), { timeout: 15000 }).toBe(1);
-    expect([sent('early test error'), sent('early test rejection'), sent('late test error')]).toEqual([1, 1, 1]);
+test('a file of the game that does not download is logged by the page itself, by name', async ({ page }) => {
+  const bodies: string[] = [];
+  await page.route('https://*.sentry.io/**', (route) => {
+    bodies.push(route.request().postData() ?? '');
+    return route.fulfill({ status: 200, body: '{}' });
   });
+  await page.route(/\/assets\/three-[\w-]+\.js$/, (route) => route.fulfill({ status: 404, body: '' }));
+  await openGame(page, { query: '?telemetry', wait: false });
+  await expect.poll(() => logsSent(bodies).map((l) => l.body), { timeout: 15000 }).toEqual(['A file of the game did not download']);
+  expect(logsSent(bodies)[0].attributes.files.value).toMatch(/three-[\w-]+\.js/);
+  expect(errorsSent(bodies)).toEqual([]);
 });
 
 test('a browser without WebGL, which the player can mend, is logged and is no error', async ({ page }) => {
@@ -150,7 +124,7 @@ test('a browser without WebGL, which the player can mend, is logged and is no er
 test.describe('an error while the game starts, after the config has loaded', () => {
   test.use({ allowedErrors: /startup test error$/ });
 
-  test('loads error reporting and is sent, though the menu never comes up', async ({ page }) => {
+  test('is sent, though the menu never comes up', async ({ page }) => {
     const bodies: string[] = [];
     await page.route('https://*.sentry.io/**', (route) => {
       bodies.push(route.request().postData() ?? '');

@@ -57,7 +57,7 @@ import { tweakedReadJson, checkTweakFiles, countFightFiles, tweaksMissions } fro
 import { CONFIG_VERSION, migrateTweaks } from './migrations.ts';
 import { JoinError, GOODBYE_MS, type Channel } from './net.ts';
 import { Lockstep, MAX_DELAY_TICKS, delayTicksFor, inputDelayFor } from './lockstep.ts';
-import { asReported, countEvent, reportError, reportOutOfTurn, reportOverLimit } from './telemetry.ts';
+import { asReported, countEvent, leaveTrail, reportError, reportOutOfTurn, reportOverLimit } from './telemetry.ts';
 import { PROTOCOL_VERSION, isInt, isNum, type MatchMode, type NetMessage, type Received, type StartInfo, SPECTATOR, isPlayer } from './protocol.ts';
 import { otherRelease, type Release } from './release.ts';
 import { isSkill } from './skill.ts';
@@ -1812,6 +1812,7 @@ export class OnlineSession {
     this.wentAway = [...this.away];
     const { lock } = this, { recording } = g;
     lock.onPause = () => {
+      leaveTrail(lock.paused ? 'paused' : 'resumed');
       if (!lock.paused) { this.wentAway = [...this.away]; this.resumed = false; g.sidePage = null; } // (a guest may have it open already as their own pause arrives)
       g.pauseChoice = 0; g.holdSound(); g.render();
     };

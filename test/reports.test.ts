@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { openGame } from './bare-game.ts';
 import { room } from './room.ts';
 import { readJson } from './helpers.ts';
-import { loadErrorReporting, setOwnShips } from '../src/telemetry.ts';
+import { setOwnShips } from '../src/telemetry.ts';
 import { goalOf } from '../src/sim/tug.ts';
 import type { GoalKind } from '../src/goals.ts';
 import type { MatchFlow } from '../src/match-flow.ts';
@@ -18,7 +18,6 @@ import type { NetMessage, StartInfo } from '../src/protocol.ts';
 // As src/boot.ts does.
 const { ships: SHIPPED } = readJson('config/ships/index.json') as { ships: string[] };
 setOwnShips(SHIPPED);
-await loadErrorReporting();
 beforeEach(clearReports);
 
 test('each match started is counted, and each finished duel reported: ships, crew at start and end, winner', async () => {

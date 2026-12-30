@@ -7,7 +7,7 @@
 // main.ts, called through one of the abstract methods if it can't wait for the next frame.
 
 import { AIPilot } from './ai.ts';
-import { reportError } from './telemetry.ts';
+import { leaveTrail, reportError } from './telemetry.ts';
 import { loadArena, loadLocalChoices, loadName, saveArena, saveLocalChoices, saveName, type LocalChoices, type PlayerChoice, type RoomToReopen } from './choices.ts';
 import { resultCue, type ResultCue } from './fight-cues.ts';
 import { battleTheme, hazardsWith, type BattleSetting } from './terrain.ts';
@@ -923,12 +923,14 @@ export abstract class MatchFlow {
     }
     if (this.state === 'playing') {
       this.state = 'paused';
+      leaveTrail('paused');
       this.holdSound();
       this.setOverlay('pause');
     }
     else if (this.state === 'paused') {
       this.countIn(); // (the fingers have left the keys)
       this.state = 'playing';
+      leaveTrail('resumed');
       this.holdSound();
       this.setOverlay(null);
     }

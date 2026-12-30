@@ -4,6 +4,7 @@
 // on the main thread instead: slower, same pixels.
 
 import { runHere, type JobReply, type JobRequest, type JobResult, type TextureJob } from './texgen.ts';
+import { reportPlayerProblem } from './telemetry.ts';
 import { clamp } from './util.ts';
 
 export type { TextureJob, JobResult };
@@ -19,6 +20,14 @@ let nextId = 1;
 let turn = 0;
 const pending = new Map<number, Pending>();
 
+/** Use no workers from now on. */
+function giveUp(why: unknown): void {
+  if (broken) return;
+  broken = true;
+  console.warn('Texture workers do not run; making textures on the main thread instead.', why);
+  reportPlayerProblem(new Error('The texture workers do not run, so pictures take longer', { cause: why }), {});
+}
+
 function startWorkers(): Worker[] {
   return Array.from({ length: POOL_SIZE }, () => {
     const w = new Worker(new URL('./texture-worker.ts', import.meta.url), { type: 'module' });
@@ -26,14 +35,13 @@ function startWorkers(): Worker[] {
       const p = pending.get(e.data.id);
       if (!p) return;
       pending.delete(e.data.id);
-      if ('error' in e.data) p.reject(new Error(e.data.error));
+      if ('error' in e.data) p.reject(Object.assign(new Error(e.data.error), e.data.stack && { stack: e.data.stack }));
       else p.resolve(e.data.result);
     };
     // A worker that fails to load: stop using workers, and do what was sent to them here.
     w.onerror = (e) => {
       e.preventDefault();
-      console.warn('Texture worker failed; making textures on the main thread instead.', e.message);
-      broken = true;
+      giveUp(e.message || 'the file did not load');
       for (const w of workers ?? []) w.terminate();
       workers = null;
       const stuck = [...pending.values()];
@@ -62,7 +70,7 @@ function startJob<J extends TextureJob>(job: J): Promise<JobResult<J>> {
   return new Promise((resolve, reject) => {
     const p: Pending = { job, resolve: resolve as Pending['resolve'], reject };
     if (!broken) {
-      try { workers ??= startWorkers(); } catch { broken = true; }
+      try { workers ??= startWorkers(); } catch (err) { giveUp(err); }
     }
     if (broken || !workers) { setTimeout(() => settleHere(p)); return; }
     const id = nextId++;

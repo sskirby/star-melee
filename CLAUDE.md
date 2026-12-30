@@ -302,4 +302,8 @@ The owner relies on these reports to see how the game does, so report whatever g
   dropped connection, a browser without WebGL. Tell the player what to do, too. Kinds of online failure are sorted in
   `PLAYERS_TO_MEND` (`src/net.ts`).
 - Not sure which? Report an error. Report a thing once, not every frame, and never what players typed or a room code.
+- **What the game survives** (a picture that can't be made) is an error too, once a visit: `reportSurvived`. A new part that can break while the rest
+  goes on gets a test in `test/broken-parts.test.ts`, which breaks it and looks at the report.
+- **Every error says what the game was doing**: `Game.now` (`src/main.ts`), with what led up to it: `leaveTrail`. Give both whatever would help to mend an error in something new.
+- **Before the game's code runs**, the page reports by itself: `src/page-start.js`, in plain old JavaScript.
 - **Saving in the browser** goes through `keep` (`src/storage.ts`), never `setItem`: it reports what the browser refuses.

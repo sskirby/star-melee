@@ -14,6 +14,6 @@ scope.onmessage = (e) => {
     const result = runHere(job);
     scope.postMessage({ id, result }, resultBuffers(result));
   } catch (err) {
-    scope.postMessage({ id, error: String((err as Error)?.message ?? err) }, []);
+    scope.postMessage({ id, error: String((err as Error)?.message ?? err), stack: (err as Error)?.stack }, []);
   }
 };

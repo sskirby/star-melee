@@ -19,6 +19,7 @@ import { ParticlePool, type Particle } from './particle-pool.ts';
 import { lerp, rampUp, rampDown, wave } from './curves.ts';
 import { Emission } from './emission.ts';
 import type { Ground } from './fx/ground.ts';
+import { reportSurvived } from './telemetry.ts';
 
 /** render.explosion in config/game.json. */
 export interface ExplosionConfig {
@@ -112,7 +113,7 @@ export function preparePuffs(gl: THREE.WebGLRenderer): void {
       t.image.data = px;
       t.needsUpdate = true;
       gl.initTexture(t);
-    }, (err) => console.error('Could not make an explosion picture', err));
+    }, (err) => reportSurvived('Could not make an explosion picture', err, 'picture-failed'));
   });
 }
 

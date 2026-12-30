@@ -52,6 +52,7 @@ import type { Ship, SimEvent, World } from './sim.ts';
 import type { BeamLine, HitBy, Point } from './entities.ts';
 import type { CameraConfig, Color, GameConfig, PowerUpKind, QualityConfig } from './types.ts';
 import { clamp01, rampUp } from './curves.ts';
+import { GpuWatch, reportShaders } from './gpu-reports.ts';
 import { ShaderGate } from './shader-gate.ts';
 
 /** The browser can't draw 3D graphics, whatever the config says. */
@@ -63,7 +64,7 @@ function openGpu(canvas: HTMLCanvasElement): THREE.WebGLRenderer {
     // No antialiasing on the canvas itself: everything reaches it through the
     // composer's last pass, one flat picture with no edges to smooth (the
     // arena's edges are smoothed in the composer's buffer: quality.multisample).
-    return new THREE.WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: false });
+    return reportShaders(new THREE.WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: false }));
   } catch (cause) {
     throw new NoWebGLError('This browser can\'t show 3D graphics (WebGL 2), which the game needs. Turn on hardware acceleration in the browser\'s settings and restart it, or try another browser.', { cause });
   }
@@ -194,6 +195,7 @@ export class Renderer {
   /** Short-lived meshes (beams, flashes). */
   effects: Effect[] = [];
   onContextRestored: () => void;
+  private readonly gpuWatch: GpuWatch;
   geo: { bolt: THREE.SphereGeometry; beam: THREE.BoxGeometry; flash: THREE.SphereGeometry; ring: THREE.RingGeometry };
   matCache = new Map<string, THREE.MeshBasicMaterial | THREE.MeshStandardMaterial>();
   onResize: () => void;
@@ -290,6 +292,7 @@ export class Renderer {
       forgetKept();
     };
     canvas.addEventListener('webglcontextrestored', this.onContextRestored);
+    this.gpuWatch = new GpuWatch(canvas);
   }
 
   /**
@@ -302,6 +305,7 @@ export class Renderer {
     window.removeEventListener('resize', this.onResize);
     this.densityChange?.removeEventListener('change', this.onResize);
     this.canvas.removeEventListener('webglcontextrestored', this.onContextRestored);
+    this.gpuWatch.stop();
     this.shipYard.stop();
     this.reset();
     this.explosions.dispose();

@@ -22,6 +22,7 @@ import type { Color, ModelConfig, ShipConfig } from './types.ts';
 import type { Ship } from './sim.ts';
 import { lerp } from './curves.ts';
 import { FULL_TURN } from './angles.ts';
+import { reportSurvived } from './telemetry.ts';
 
 /** A point in model space. */
 export type XYZ = [number, number, number];
@@ -101,7 +102,7 @@ function plating(kind: PlatingKind): Plating {
     finish: placeholder(PLATING_SIZE, [255, 240, 204], THREE.NoColorSpace),
   };
   platingTextures[kind] = t;
-  runJob({ kind: 'plating', plating: kind }).then((px) => { fill(t.map, px.map); fill(t.normal, px.normal); fill(t.finish, px.finish); }, (err) => console.error(`Could not make the ${kind} plating texture`, err));
+  runJob({ kind: 'plating', plating: kind }).then((px) => { fill(t.map, px.map); fill(t.normal, px.normal); fill(t.finish, px.finish); }, (err) => reportSurvived(`Could not make the ${kind} plating texture`, err, 'picture-failed'));
   return t;
 }
 
@@ -113,7 +114,7 @@ function skin(kind: SkinKind): Skin {
   if (done) return done;
   const t = { map: placeholder(SKIN_SIZE, [217, 217, 217], THREE.SRGBColorSpace), normal: placeholder(SKIN_SIZE, FLAT_NORMAL, THREE.NoColorSpace) };
   skinTextures[kind] = t;
-  runJob({ kind: 'skin', skin: kind }).then((px) => { fill(t.normal, px.normal); fill(t.map, px.map); }, (err) => console.error(`Could not make the ${kind} texture`, err));
+  runJob({ kind: 'skin', skin: kind }).then((px) => { fill(t.normal, px.normal); fill(t.map, px.map); }, (err) => reportSurvived(`Could not make the ${kind} texture`, err, 'picture-failed'));
   return t;
 }
 

@@ -13,7 +13,8 @@ import { $ } from './element.ts';
 import { NoWebGLError } from './render.ts';
 import { MarkIcon } from './ship-mark-ui.tsx';
 import type { SavedFight, SavedFights } from './saved-fight.ts';
-import { countEvent, loadErrorReporting, reportError, reportPlayerProblem, startTelemetry } from './telemetry.ts';
+import * as sentry from './sentry.ts';
+import { countEvent, reportError, reportPlayerProblem, startTelemetry } from './telemetry.ts';
 import type { Config } from './types.ts';
 import { Button, cx, makerColor, playerColor, Slider, SmallLogo } from './ui-kit.tsx';
 import { clock } from './util.ts';
@@ -202,7 +203,7 @@ function showFrame({ replay }: ArenaPlayer, stage: HTMLElement, inOrder: boolean
 }
 
 async function boot(): Promise<void> {
-  startTelemetry();
+  startTelemetry(sentry);
   const root = createRoot($('#arena'));
   const fail = (err: unknown) => {
     const theirs = err instanceof NoWebGLError || err instanceof DownloadError;
@@ -215,7 +216,6 @@ async function boot(): Promise<void> {
     if (!fights.length) throw new Error('There are none.');
     root.render(<Page config={config} fights={fights} fail={fail} />);
   } catch (err) { fail(err); }
-  void loadErrorReporting();
 }
 
 /** The fights can't be shown, but the ratings can. */

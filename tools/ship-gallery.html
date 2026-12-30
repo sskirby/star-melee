@@ -29,6 +29,8 @@
   <div id="note"></div>
   <script type="module">
     import * as THREE from 'three';
+    import * as sentry from '../src/sentry.ts';
+    import { startTelemetry } from '../src/telemetry.ts';
     import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
     import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
     import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -45,6 +47,7 @@
     import { pageConfig } from '../src/page-config.ts';
     import { freeTree } from '../src/dispose.ts';
 
+    startTelemetry(sentry);
     const params = new URLSearchParams(location.search);
     const top = params.get('view') === 'top' || params.has('planets');
     const spin = Number(params.get('spin') ?? 0.4);

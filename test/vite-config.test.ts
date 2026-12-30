@@ -1,7 +1,7 @@
 // The build's own settings (vite.config.ts).
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -82,7 +82,7 @@ async function downloadedAgain(line: string) {
 // (What the game and the pilot arena's page both use is in a file of its own, which Vite names after one of its modules.)
 const OURS = ['arena', 'editor', 'element', 'index'];
 /** A module of the config editor, or of a library other than those that the page needs at once. */
-const NOT_NEEDED_AT_ONCE = /\/src\/(editor|config-edits|config-text|config-docs|config-fields)\b|\/node_modules\/(?!three|react|scheduler)/;
+const NOT_NEEDED_AT_ONCE = /\/src\/(editor|config-edits|config-text|config-docs|config-fields)\b|\/node_modules\/(?!three|react|scheduler|@sentry|web-vitals)/;
 
 test('a release that changes only the game leaves players the libraries they have', async () => {
   assert.deepEqual(await downloadedAgain(`console.debug('an edited line');`), OURS);
@@ -117,6 +117,18 @@ test('the hull gallery and the sound board are built where the game is', async (
   t.after(() => rmSync(folder, { recursive: true }));
   await build({ configFile: FILE, logLevel: 'silent', build: { outDir: folder, sourcemap: false } });
   for (const page of ['index.html', 'tools/ship-gallery.html', 'tools/sound-board.html']) assert.ok(existsSync(path.join(folder, page)), page);
+  // (Built together with them, as a build takes seconds.) Each page can report what stops it from starting.
+  for (const page of ['index.html', 'arena.html', 'tools/ship-gallery.html', 'tools/sound-board.html']) {
+    const html = readFileSync(path.join(folder, page), 'utf8'), at = html.indexOf('sentry_key=');
+    assert.ok(at > 0 && at < html.indexOf('type="module"') && !html.includes('REPORT_TO'), page);
+  }
+  // And each knows the build that it is in, without which none of its code runs.
+  const code = readdirSync(path.join(folder, 'tools/assets')).filter((f) => f.endsWith('.js')).map((f) => readFileSync(path.join(folder, 'tools/assets', f), 'utf8')).join('\n');
+  assert.deepEqual(code.match(/__(RELEASE|BUILT|RULES|BALANCE)__/g), null);
+});
+
+test('no file that the game needs has a name that ad blockers stop', async () => {
+  assert.deepEqual((await asItIs()).map((f) => f.fileName).filter((f) => /sentry|telemetry|analytics|track/i.test(f)), []);
 });
 
 const inRepository = (file: string) => readFileSync(fileURLToPath(new URL(`../${file}`, import.meta.url)), 'utf8');
