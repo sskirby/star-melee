@@ -162,7 +162,7 @@ export function App({ g }: GameProps) {
   // By touch a message goes at a tap on it, as it may lie over buttons (one with a button of its own only at its ✕, as a tap may miss that button).
   // Not in a fight, where thumbs come down anywhere.
   const closes = g.touchUi && (ov !== null || g.onlinePaused);
-  const paused = ov === 'pause' || g.onlinePaused, gear = g.maySidePage;
+  const paused = ov === 'pause' || g.onlinePaused, gear = g.maySidePage, onMap = ov === 'campaign' && !g.sidePage;
   useReturnFocus(g);
   return (
     <>
@@ -194,11 +194,11 @@ export function App({ g }: GameProps) {
             {g.toastAction && <Button id="btn-toast-action" className="shrink-0" onClick={g.toastAction.run}>{g.toastAction.label}</Button>}
             {closes && <Button id="btn-toast-close" aria-label="Close" className="shrink-0 px-2 py-0.5" onClick={() => g.closeToast()}>✕</Button>}
           </Float>)}
-        {/* (A phone has no room for them beside the arena's panels.) */}
-        <div data-keep-clear className={cx('absolute right-3 bottom-3 z-5 flex items-end gap-1.5', g.pickingArena && 'phone:[display:none]')}>
+        {/* (A phone has no room for them beside the arena's panels. On the campaign's map "End turn" has the corner: they are on the menu.) */}
+        {!onMap && <div data-keep-clear className={cx('absolute right-3 bottom-3 z-5 flex items-end gap-1.5', g.pickingArena && 'phone:[display:none]')}>
           {gear && <SettingsGear g={g} />}
           {g.sound.status !== 'off' && <SoundToggle g={g} short={gear} />}
-        </div>
+        </div>}
         <ShipCards g={g} />
         {flying && <TouchControls key={touchP} g={g} p={touchP} />}
         {/* (Computers alone in a fight here: whoever watches has no other way out by touch.) */}
