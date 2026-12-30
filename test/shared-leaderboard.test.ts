@@ -684,3 +684,29 @@ test('an answer that makes no sense is reported once, also after the service cou
   await lookedUpThrice();
   assert.equal(errors.length, 1);
 });
+
+/** A leaderboard whose list has been asked for twice, and that got this both times. */
+async function listAskedTwice(said: typeof answer) {
+  clearReports();
+  const board = new Leaderboard(() => {});
+  answer = said;
+  await board.load();
+  await board.load();
+  return board;
+}
+
+test('a list that the service can\'t give is reported once, with its status', async () => {
+  const board = await listAskedTwice({ status: 500, body: { error: 'broken' } });
+  assert.deepEqual(errors.map(({ err, tags }) => [err.message, tags.why]), [['The leaderboard can\'t be loaded', 'Error: No list of runs, but status 500']]);
+  assert.ok(board.down);
+});
+
+test('a list that can\'t be read is reported', async () => {
+  await listAskedTwice({ body: 'oops' });
+  assert.deepEqual(errors.map(({ err }) => err.message), ['The leaderboard can\'t be loaded']);
+});
+
+test('a list that can\'t be reached is logged once, as the player can mend it', async () => {
+  await listAskedTwice(new Error('offline'));
+  assert.deepEqual([errors.length, logs.map((l) => l.line)], [0, ['The leaderboard could not be reached']]);
+});

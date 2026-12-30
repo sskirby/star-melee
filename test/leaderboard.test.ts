@@ -5,7 +5,8 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import worker, { type Health } from '../leaderboard/worker.ts';
+import worker, { type Env, type Health } from '../leaderboard/worker.ts';
+import { report } from '../leaderboard/report.ts';
 import * as exported from '../leaderboard/worker.ts';
 import { senderOf } from '../leaderboard/sender.ts';
 import { nameToShow } from '../src/rude-names.ts';
@@ -1008,4 +1009,63 @@ test('the run that the check tries itself on is good', (t) => {
   }
   const [verdict] = check(from, [{ ...good, id: 1, sentAt: 0 }], { main });
   assert.ok('played' in verdict && verdict.played.points === good.points, JSON.stringify(verdict));
+});
+
+/** A service whose database is down, by which Sentry has heard of it (`events`). */
+function down(t: TestContext) {
+  const events: { message: string; release?: string; extra: object; exception: { values: { type: string; value: string; stacktrace: { frames: { function: string; filename: string }[] } }[] } }[] = [], work: Promise<unknown>[] = [];
+  const said = t.mock.method(console, 'error', () => {});
+  t.mock.method(globalThis, 'fetch', async (_: string, init: RequestInit) => { events.push(JSON.parse((init.body as string).split('\n')[2])); return new Response('{}'); });
+  const always = { limit: async () => ({ success: true }) };
+  const env: Env = { DB: { prepare(): never { throw new TypeError('the database is down'); } }, SENDING: always, DELETING: always, VERSION: { id: 'abc', timestamp: '2026-12-30T00:00:00Z' } };
+  const ask = async (at: string, init?: RequestInit) => {
+    const res = await worker.fetch(new Request(`https://scores.test${at}`, init), env, { waitUntil: (w) => { work.push(w); } });
+    await Promise.all(work);
+    return res;
+  };
+  return { ask, events, said };
+}
+
+test('a request that the service breaks down over is still answered so that the game can read it', async (t) => {
+  const res = await down(t).ask('/runs?season=1');
+  assert.deepEqual([res.status, res.headers.get('access-control-allow-origin'), await res.json()], [500, '*', { error: 'broken' }]);
+});
+
+test('the owner hears which request the service broke down over, and where in its code', async (t) => {
+  const { ask, events } = down(t);
+  await ask('/runs/daily');
+  const [{ message, exception: { values: [{ type, value, stacktrace: { frames } }] } }] = events;
+  assert.deepEqual([message, type, value], ['The leaderboard could not answer GET /runs/daily', 'TypeError', 'The leaderboard could not answer GET /runs/daily: the database is down']);
+  assert.ok(frames.at(-1)!.filename.endsWith('leaderboard.test.ts'), 'the innermost last');
+  assert.ok(frames.some((f) => f.filename.endsWith('worker.ts')));
+});
+
+test('a report names the version of the service that sent it', async (t) => {
+  const { ask, events } = down(t);
+  await ask('/runs?season=1');
+  assert.deepEqual([events[0].release, events[0].extra], ['leaderboard@abc', { deployed_at: '2026-12-30T00:00:00Z' }]);
+});
+
+test('a database that is down is reported once, not for every visitor, and always in the service\'s own log', async (t) => {
+  const { ask, events, said } = down(t);
+  for (let i = 0; i < 5; i++) await ask('/runs?season=1');
+  assert.deepEqual([events.length, said.mock.callCount()], [1, 5]);
+});
+
+test('it is reported again after ten minutes', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1e12 });
+  const { ask, events } = down(t);
+  await ask('/runs?season=1');
+  t.mock.timers.tick(10 * 60_000);
+  await ask('/runs?season=1');
+  assert.equal(events.length, 2);
+});
+
+test('a job\'s report has the commit it ran on as its release', async (t) => {
+  const events: { release?: string }[] = [], before = process.env.GITHUB_SHA;
+  t.mock.method(globalThis, 'fetch', async (_: string, init: RequestInit) => { events.push(JSON.parse((init.body as string).split('\n')[2])); return new Response('{}'); });
+  process.env.GITHUB_SHA = 'f00';
+  t.after(() => { if (before === undefined) delete process.env.GITHUB_SHA; else process.env.GITHUB_SHA = before; });
+  await report('check-failed', 'no');
+  assert.equal(events[0].release, 'f00');
 });

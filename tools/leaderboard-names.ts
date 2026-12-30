@@ -71,6 +71,18 @@ const NAMELESS = /^(?:Token exchange failed|Failed to reach token|Connection to 
 export const reasonOf = (problem: string): string =>
   (NAMELESS.test(problem) ? problem : [/^\d{3}\b/.exec(problem)?.[0], /, type: (\w+_error)\)/.exec(problem)?.[1] ?? 'another error'].filter(Boolean).join(' '));
 
+/** What a reason of reasonOf is about, by how it begins. */
+const CODES: readonly [begins: string, code: string][] = [
+  ['Token exchange failed', 'sign-in-refused'], ['Failed to reach token', 'sign-in-unreachable'], ['Connection to', 'claude-unreachable'],
+  ['Request to', 'claude-too-slow'], ['stopped by', 'answer-stopped'], ['the answer has', 'answer-unreadable'],
+  ['401', 'key-refused'], ['403', 'not-allowed'], ['429', 'over-the-limit'], ['529', 'claude-overloaded'],
+];
+/** A reason as a short code with its status, for Sentry: that blanks out whatever speaks of tokens, such as a sign-in that fails. */
+export function codeOf(reason: string): string {
+  const status = /\b[1-5]\d\d\b/.exec(reason)?.[0], code = CODES.find(([begins]) => reason.startsWith(begins))?.[1] ?? 'something-else';
+  return status ? `${code} ${status}` : code;
+}
+
 /** Ask Claude about the names that are left. Those that got no verdict wait an hour, and the owner hears of it. */
 export async function judgeNames(query: Query, client: Client, verdicts: Checked[], now = Date.now()): Promise<{ judged: number; rude: number; unanswered: number }> {
   const names = (await unjudged(query, now, verdicts)).slice(0, AT_ONCE);
@@ -88,18 +100,18 @@ export async function judgeNames(query: Query, client: Client, verdicts: Checked
   problems.delete(REFUSED);
   const unanswered = names.filter((name) => !said.has(name) && !unspeakable.includes(name));
   if (unanswered.length) {
-    // (In the job's log too: Sentry blanks out whatever speaks of tokens, such as a sign-in that fails.)
+    // (In full only in the job's log: codeOf.)
     const why = [...new Set([...problems.keys()].map(reasonOf))];
     for (const problem of why) console.error(problem);
     await query('UPDATE runs SET name_retry_at = ? WHERE judged = 0 AND COALESCE(wanted, name) IN (SELECT value FROM json_each(?))', now + RETRY_MS, JSON.stringify(unanswered));
-    await report('names-not-judged', `Claude gave no verdict on ${unanswered.length} of ${names.length} leaderboard names`, { problems: why, job: thisJob() });
+    await report('names-not-judged', `Claude gave no verdict on ${unanswered.length} of ${names.length} leaderboard names`, { extra: { problems: why.map(codeOf), job: thisJob() } });
   }
   return { judged: names.length - unanswered.length, rude, unanswered: unanswered.length };
 }
 
 /** A step before this one went wrong. The names that are left wait an hour, or the service would start a check for them every five minutes. */
 export async function postpone(query: Query, verdicts: Checked[], now = Date.now()): Promise<void> {
-  await report('names-not-judged', 'The leaderboard\'s check could not get to judging names', { job: thisJob() });
+  await report('names-not-judged', 'The leaderboard\'s check could not get to judging names', { extra: { job: thisJob() } });
   await query(`UPDATE runs SET name_retry_at = ?2 WHERE ${UNJUDGED}`, passing(verdicts), now + RETRY_MS);
 }
 

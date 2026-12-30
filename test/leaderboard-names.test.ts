@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import Anthropic from '@anthropic-ai/sdk';
 import worker from '../leaderboard/worker.ts';
 import { passing, save, unjudged, type Checked } from '../tools/leaderboard.ts';
-import { JUDGE, judgeNames, postpone, reasonOf, settleKnown } from '../tools/leaderboard-names.ts';
+import { codeOf, JUDGE, judgeNames, postpone, reasonOf, settleKnown } from '../tools/leaderboard-names.ts';
 import { askAll } from '../evals/ask.ts';
 import type { Client } from '../evals/judge.ts';
 import { SEASON, type SentRun, type ShownRun } from '../src/sent-run.ts';
@@ -183,6 +183,28 @@ for (const [what, answer, told] of [
     const client = new Anthropic({ apiKey: 'x', maxRetries: 0, fetch: async () => answer() });
     const { problems } = await askAll(client, JUDGE, ['Ann']);
     assert.match([...problems.keys()].map(reasonOf).join(), told);
+  });
+}
+
+test('Sentry gets a code for why Claude does not answer', async (t) => {
+  const l = leaderboard(t);
+  t.mock.method(console, 'error', () => {});
+  l.judge.down = true;
+  await l.send(1, 'bad name');
+  await l.check([1]);
+  assert.deepEqual(JSON.parse(l.reports[0].split('\n')[2]).extra.problems, ['claude-overloaded 529']);
+});
+
+for (const [reason, code] of [
+  ['Token exchange failed with status 401: {"error":"invalid_grant"} Ensure your token matches.', 'sign-in-refused 401'],
+  ['Failed to reach token endpoint', 'sign-in-unreachable'],
+  ['Request to https://api.example timed out', 'claude-too-slow'],
+  ['401 authentication_error', 'key-refused 401'],
+  ['another error', 'something-else'],
+]) {
+  test(`"${reason.slice(0, 30)}" is ${code} to Sentry, which it leaves alone`, () => {
+    assert.equal(codeOf(reason), code);
+    assert.doesNotMatch(code, /token|auth|secret|passw|credential/i);
   });
 }
 
