@@ -149,10 +149,14 @@ test('Tab reaches the menu\'s buttons, and Enter and Space press the one it is o
   await page.keyboard.press('Shift+Tab');
   await press(page, 'Space');
   expect(await mode()).toBe('duel');
+  await tabTo(page, 'btn-settings');
+  await press(page, 'Enter');
   await tabTo(page, 'btn-tweaks');
   await press(page, 'Enter');
   await expect(page.locator('#tweaks')).toBeVisible();
   expect(await state(page)).toBe('menu');
+  await press(page, 'Escape');
+  await expect(page.locator('#settings')).toBeVisible();
   await press(page, 'Escape');
   await expect(page.locator('#menu')).toBeVisible();
   await tabTo(page, 'btn-fight');

@@ -37,8 +37,8 @@ async function opening() {
 
 test('until the editor has come, the page says so, to screen readers too, with a way out', async () => {
   const { p } = await opening();
-  p.assertSays('tweaks-loading', 'Loading the config editor');
-  p.assertSays('announcer', 'Loading the config editor');
+  p.assertSays('tweaks-loading', 'Loading the tweaks editor');
+  p.assertSays('announcer', 'Loading the tweaks editor');
   assert.equal(p.buttons('tweaks-loading').length, 1);
 });
 
@@ -77,7 +77,7 @@ test('an editor that never comes is told on the menu, with a Reload button, and 
   game.openEditor();
   await asked[0].fail(OFFLINE);
   assert.equal(game.overlay, 'menu');
-  p.assertSays('toast', 'Could not load the config editor. ', 'Reload');
+  p.assertSays('toast', 'Could not load the tweaks editor. ', 'Reload');
   assert.deepEqual([errors.length, logs.map((l) => l.line)], [0, ['The config editor did not load']]);
 });
 
@@ -87,7 +87,7 @@ test('an editor that comes with a bug is reported as an error, and the player is
   const { p, game, asked } = await opening();
   await asked[0].fail(BUG);
   assert.equal(game.overlay, 'menu');
-  p.assertSays('toast', 'Something went wrong in the config editor');
+  p.assertSays('toast', 'Something went wrong in the tweaks editor');
   p.assertNeverSays('toast', 'connection', 'Reload');
   assert.deepEqual([errors.map((e) => e.err), logs.length], [[BUG], 0]);
 });

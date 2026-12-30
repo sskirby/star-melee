@@ -1,6 +1,6 @@
-// The Tweak config editor on its page: the text box, its marks, buttons and keys, one trip through each thing it does, and
+// The config editor on its page: the text box, its marks, buttons and keys, one trip through each thing it does, and
 // what the page says when the game can't start. What is drafted, checked and saved is tested in test/config-edits.test.ts.
-import { test, expect, hold, noPixels, openGame, waitForGame, editorText, setEditorText, savedTweaks, TWEAKS_KEY } from './fixtures.ts';
+import { test, expect, hold, noPixels, openGame, waitForGame, editorText, setEditorText, savedTweaks, TWEAKS_KEY, toEditor } from './fixtures.ts';
 import { readFile } from 'node:fs/promises';
 import { loadConfig } from '../src/config.ts';
 import { CONFIG_VERSION } from '../src/migrations.ts';
@@ -16,7 +16,7 @@ const SHIPS = loadConfig(readShipped).ships;
 test.setTimeout(150_000);
 
 async function openEditor(page: Page, path?: string) {
-  await page.click('#btn-tweaks');
+  await toEditor(page);
   await expect(page.locator('#tweaks')).toBeVisible();
   if (path) await selectFile(page, path);
 }
@@ -33,15 +33,14 @@ async function saveAndReload(page: Page) {
   await waitForGame(page);
 }
 
-test('the first time, the editor is fetched: Close goes back to the menu meanwhile', async ({ page }) => {
+test('the first time, the editor is fetched: Close goes back to the settings meanwhile', async ({ page }) => {
   let come = () => {};
   const held = new Promise<void>((resolve) => { come = resolve; });
   await page.route('**/assets/editor-*.js', async (route) => { await held; await route.continue(); });
   await openGame(page);
-  await page.click('#btn-tweaks');
-  await expect(page.locator('#tweaks-loading')).toContainText('Loading the config editor');
+  await toEditor(page);
+  await expect(page.locator('#tweaks-loading')).toContainText('Loading the tweaks editor');
   await page.click('#tweaks-loading button');
-  await expect(page.locator('#menu')).toBeVisible();
   await page.click('#btn-tweaks');
   come();
   await expect(page.locator('#tweaks .path')).toHaveText('config/game.json');
@@ -60,7 +59,7 @@ test('a saved edit changes the game, survives a reload and is highlighted', asyn
   await saveAndReload(page);
   expect((await shipCfg(page, 'talon_interceptor'))?.crew).toBe(77);
   expect(await savedTweaks(page)).toEqual({ [TALON]: { crew: 77 } });
-  await expect(page.locator('#tweaks-note')).toHaveText(/Playing with your config tweaks \(1 file\)/);
+  await expect(page.locator('#btn-settings')).toHaveAccessibleName('Settings, tweaks are on');
 
   // Saved: yellow, with a count on the file and the default on hover.
   await openEditor(page, TALON);
@@ -183,7 +182,7 @@ test('export, then import into a fresh browser', async ({ page, browser }) => {
   const ctx = await browser.newContext();
   const other = await ctx.newPage();
   await openGame(other);
-  await other.click('#btn-tweaks');
+  await toEditor(other);
   await Promise.all([
     other.waitForEvent('load'),
     other.setInputFiles('#tweaks .import-file', { name: 'tweaks.json', mimeType: 'application/json', buffer: Buffer.from(exported) }),
@@ -203,7 +202,7 @@ test('a tweak that breaks startup offers a way out', async ({ page }) => {
   await Promise.all([page.waitForEvent('load'), page.click('#btn-fatal-notweaks')]);
   await waitForGame(page);
   expect(page.url()).toContain('notweaks');
-  await expect(page.locator('#tweaks-note')).toHaveText(/off for this visit/);
+  await expect(page.locator('#btn-settings')).toHaveAccessibleName('Settings');
 
   await page.goto('/');
   await expect(page.locator('#fatal')).toBeVisible();
@@ -461,7 +460,7 @@ test('the search opens from anywhere in the editor, fits a short window, and lea
   await expect(page.locator('#tweaks .cm-content')).toHaveCSS('tab-size', '2');
   for (const from of ['the list of files', 'beside everything', 'the editor as it opens']) {
     if (from === 'beside everything') await page.locator('#tweaks header .sub').click();
-    if (from === 'the editor as it opens') { await page.click('#tweaks .btn-close'); await page.click('#btn-tweaks, #btn-tweaks-saved'); }
+    if (from === 'the editor as it opens') { await page.click('#tweaks .btn-close'); await page.click('#btn-tweaks'); }
     await page.keyboard.press('ControlOrMeta+f');
     await expect(page.locator('#tweaks .cm-search'), from).toBeVisible();
     if (from !== 'the editor as it opens') { await page.keyboard.press('Escape'); await expect(page.locator('#tweaks .cm-search')).toHaveCount(0); }
@@ -513,14 +512,14 @@ test('typing in the editor does not drive the menu, and Esc closes it', async ({
   expect(await page.evaluate(() => window.kirbyMelee.picks[0].ship)).toBe(before);
   await page.locator('#tweaks .cm-content').press('Escape');
   await expect(page.locator('#tweaks')).toBeHidden();
-  await expect(page.locator('#menu')).toBeVisible();
+  await expect(page.locator('#settings')).toBeVisible();
 });
 
 const XSS = '<img src=x onerror="window.__pwned=1">';
 
 test('an imported file with script in it is refused, and text is shown as text', async ({ page }) => {
   await openGame(page);
-  await page.click('#btn-tweaks');
+  await toEditor(page);
   const bad = { format: 'kirby-melee-tweaks', version: 1, configVersion: 1, files: { [TALON]: { score: XSS } } };
   await page.setInputFiles('#tweaks .import-file', { name: 'evil.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(bad)) });
   await expect(page.locator('#tweaks .status')).toHaveText(/score must be a number/);

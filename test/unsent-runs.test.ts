@@ -749,6 +749,17 @@ test('leaving the settings, where the name is, sends a run that waited for one',
   assert.deepEqual(asked, [[mine.seed, 'Ann']]);
 });
 
+test('leaving the settings for the config editor sends a run that waited for a name', async () => {
+  const { p: { game }, mine } = await nameless();
+  answer = taken;
+  game.showMenu();
+  game.openSidePage('settings');
+  game.setMyName('Ann');
+  game.openEditor();
+  await pass(3);
+  assert.deepEqual(asked, [[mine.seed, 'Ann']]);
+});
+
 test('held runs go as the next run starts, or with a run that is sent, and not just because the page opens', async () => {
   const { p, mine } = await nameless();
   answer = taken;

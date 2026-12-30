@@ -40,7 +40,7 @@ checked against, so the type is the check. Never edit a schema by hand.
 
 ## Changing the config format
 
-Players save config tweaks in their browser (Tweak config on the menu), stored
+Players save config tweaks in their browser (the tweaks editor, opened from the settings), stored
 as patches against the files in `config/`. If you rename, move or remove a
 config field or file, add a step to the end of `MIGRATIONS` in
 `src/migrations.ts` (helpers: `rename`, `move`, `transform`, `drop`,

@@ -1,6 +1,6 @@
 // What really reaches GoatCounter and Sentry (src/telemetry.ts): off in tests unless ?telemetry turns it on.
 // What the game reports, and when, is in test/reports.test.ts.
-import { test, expect, openGame } from './fixtures.ts';
+import { test, expect, openGame, toEditor } from './fixtures.ts';
 import { errorsSent, logsSent, sendNow } from './sentry-reports.ts';
 import { readFile } from 'node:fs/promises';
 
@@ -57,7 +57,7 @@ test.describe('a player with a ship of their own', () => {
     expect([fps.attributes.tweaked.value, fps.attributes.ships.value]).toEqual(['yes', 'custom vs talon_interceptor']);
     // Nor does an error send them along with what led up to it: clicks and requests in the config editor.
     await page.evaluate(() => window.kirbyMelee.showMenu());
-    await page.click('#btn-tweaks');
+    await toEditor(page);
     await page.locator('#tweaks .files button[title^="config/ships/my_secret_ship.json"]').click();
     await page.locator('#tweaks .cm-content').click();
     await page.keyboard.type(' ');
