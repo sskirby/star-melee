@@ -12,6 +12,7 @@ import { starters } from '../src/sides.ts';
 import { battleTheme } from '../src/terrain.ts';
 import { GateView } from '../src/views/gate.ts';
 import type { ViewHost } from '../src/views/view.ts';
+import { setOut } from './campaign-game.ts';
 import { byId, calm, run, weightless, seated } from './arena.ts';
 import { openGame } from './bare-game.ts';
 import { readJson } from './helpers.ts';
@@ -164,7 +165,7 @@ test('a place can do without the ambush of its nebula, and other battles in one 
 test('in the real game the gates open on both sides of the player\'s ships', async () => {
   const p = await openGame(), { game: g } = p;
   g.setMode('campaign');
-  g.campaign.startNew(7);
+  setOut(g);
   const c = g.campaign.run!, y = c.state.places.find((x) => x.kind === 'derelict')!, option = c.kindOf(y).options.findIndex((o) => o.guards);
   Object.assign(y, c.freeHexes.find((h) => c.enemyLaunches(h) === 2)!); // (they come one by one near where the ark starts)
   c.state.ark = { row: y.row, col: y.col };

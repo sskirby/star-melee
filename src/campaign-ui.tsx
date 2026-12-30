@@ -4,11 +4,12 @@
 
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ComponentProps, ReactNode } from 'react';
-import { canHelp, hasHelp, HELP_KINDS, nextInReserve, type HelpKind } from './ark-help.ts';
+import { callsOf, canHelp, hasHelp, HELP_KINDS, nextInReserve, type HelpKind } from './ark-help.ts';
 import { clickOf, isAgain, type Click } from './double-clicks.ts';
 import { keyLabel } from './key-letters.ts';
 import { hexAt, MapPainter, placeOf, type MapSize } from './campaign-map.ts';
-import { difficultyText, fewestTurnsText, recapFacts, actionsAt, alarmSteps, alarmText, atOnceText, battleResult, END_TURN, enteredText, goodsText, hasWorkLeft, HEADED, hexInfo, inSentence, mayEndTurn, nextShipText, ODD, oddText, SIGNAL, signalText, outcomeText, partText, pickText, progressText, startText, PROBE_TEXT, probeWayText, scansText, shipsLeft, trialResult, trustText, turnsText, whyNot, type MapAction, placesWithFact, type HexInfo, lotText, marketNews, marketText, newGoodsText } from './campaign-words.ts';
+import { difficultyText, fewestTurnsText, recapFacts, actionsAt, alarmSteps, alarmText, atOnceText, battleResult, END_TURN, enteredText, goodsText, hasWorkLeft, HEADED, hexInfo, inSentence, mayEndTurn, nextShipText, ODD, oddText, ONE_PLAYER, SIGNAL, signalText, outcomeText, modHints, modsNews, modText, slotsText, pickText, progressText, startText, PROBE_TEXT, probeWayText, scansText, shipsLeft, trialResult, trustText, turnsText, whyNot, type MapAction, placesWithFact, type HexInfo, lotText, marketNews, marketText, newGoodsText } from './campaign-words.ts';
+import { canPickMod, canRaise, freeSlots, isForOnePlayer, levelOf, modChoices, type ModAboard, modsAboard, pairsOf, raisingCost, refundOf, switchedOffBy, workingOf } from './ark-mods.ts';
 import { hardestWin, isOpen, startsOf } from './campaign-starts.ts';
 import { SKILL_NAMES, SKILLS } from './skill.ts';
 import { buy, canBuy, canPay, isOfUse, marketOf, onTheTable, swapGoods, swapPlans, type Lot } from './market.ts';
@@ -23,7 +24,7 @@ import { scoreText } from './teams.ts';
 import { Badge, Picture, Button, Card, CardList, cx, Detail, Hint, HoldButton, ListHeading, Panel, playerColor, SwitchButton, SwitchRow, useKeysTakeFocus } from './ui-kit.tsx';
 import type { Campaign, FleetShip } from './campaign.ts';
 import type { Game } from './main.ts';
-import type { CampaignStart, GauntletUpgrade, KeyCode, ShipConfig } from './types.ts';
+import type { ArkMod, CampaignStart, GauntletUpgrade, KeyCode, ShipConfig } from './types.ts';
 import { Fleets } from './melee-ui.tsx';
 import { CAMPAIGN_INTRO } from './how-to-play.tsx';
 import { wardLost } from './sim/ward.ts';
@@ -126,7 +127,7 @@ function campaignNews(g: Game): string {
   const pick = g.campaign.list === 'pick' && shipPick(c);
   if (pick) return [news(g), `${pick.faction.name}: choose a ship. ${pickText(pick)}`, ...pick.ships.map((s) => `${s.name}.`)].filter(Boolean).join(' ');
   if (g.campaign.list === 'ships') return `Build ships. ${buildText(g, c)}`;
-  if (g.campaign.list === 'ark') return [g.campaign.improvedNow, news(g), arkText(c), ...c.knownRefits.filter((one) => !c.refits.includes(one)).map((one) => `${one.name}, ${one.metal} metal: ${partText(c, one)}.`)].filter(Boolean).join(' ');
+  if (g.campaign.list === 'ark') return [g.campaign.improvedNow, news(g), modsNews(c)].filter(Boolean).join(' ');
   if (g.campaign.list === 'market' && marketOf(c)) return [news(g), marketNews(c)].filter(Boolean).join(' ');
   if (g.campaign.list === 'rival' && shipTrade(c)) return `${tradeText(c)} Your ships: ${listed(c.state.fleet.map((f) => c.builtAs(f).name))}.`;
   if (g.campaign.improving !== null) return [g.campaign.improvedNow, news(g), 'Improve a blueprint.', ...c.choices.map((one) => `${one.name}${one.signature ? `, only for the ${g.shipById(one.signature.ship)!.name}` : one.graft ? `, a graft from the ${one.graft.from.name}` : ''}: ${one.description}.`)].filter(Boolean).join(' ');
@@ -309,12 +310,13 @@ function HexPanel({ g, c }: MapProps) {
       {why && <Hint className="text-sm phone:text-2xs">{why}</Hint>}
       {c.newAce && <Button id="map-ace" className="self-start border-gold! text-gold" onClick={() => g.campaign.showList('ace')}>Choose a perk for {c.newAce.ship.name}</Button>}
       {pick && <Button id="map-pick" className="self-start border-gold! text-gold" onClick={() => g.campaign.showList('pick')}>Choose a ship from {inSentence(pick.faction.name)}</Button>}
+      {modChoices(c).length > 0 && !c.state.battle && <Button id="map-mod" className="self-start border-gold! text-gold" onClick={() => g.campaign.showList('ark')}>Pick a mod for the ark</Button>}
       {c.choices.length > 0 && !c.state.battle && <Button id="map-improve" className="self-start border-gold! text-gold" onClick={() => g.campaign.showImprovements('')}>Choose an improvement</Button>}
       <div className="flex flex-wrap gap-2 phone:gap-1.5">
         {actions.map((a, i) => <ActionButton key={a.id} g={g} a={a} main={!i} hotkey={i ? undefined : 'Space'} />)}
         {c.canProbe && <Button id="map-aim" title="A probe flies straight and uncovers every hex it crosses" onClick={() => g.campaign.aimProbe(true)}>Send a probe <small>({c.probes.left} left)</small></Button>}
         {!c.state.battle && <Button id="map-build" onClick={() => g.campaign.showList('ships')}>Build ships</Button>}
-        {!c.state.battle && c.rules.refits.length > 0 && <Button id="map-ark" onClick={() => g.campaign.showList('ark')}>Improve the ark</Button>}
+        {!c.state.battle && c.rules.arkMods.list.length > 0 && <Button id="map-ark" onClick={() => g.campaign.showList('ark')}>Improve the ark</Button>}
       </div>
       {said && <p id="map-news" className="m-0 text-gold">{said}</p>}
       <QuestList g={g} c={c} />
@@ -514,25 +516,73 @@ function BuildList({ g, c }: MapProps) {
     </>);
 }
 
-const arkText = (c: Campaign) => `Each works at once, and for good. You have ${goodsText({ metal: c.state.metal }) || 'no metal'}.${c.hasRareParts ? ' Rare parts are out there to be found.' : ''}`;
+const Pips = ({ level, of }: { level: number; of: number }) => <span title={`Level ${level} of ${of}`} className="text-xs tracking-widest text-gold"><span className="sr-only">Level {level} of {of}</span><span aria-hidden="true">{Array.from({ length: of }, (_, i) => (i < level ? '●' : '○')).join('')}</span></span>;
 
-/** What makes the ark itself better, and what each takes. */
+/** The mods that the player may pick one of. */
+function ModChoices({ g, c, choices }: MapProps & { choices: ArkMod[] }) {
+  const full = freeSlots(c) < 1;
+  return (
+    <section id="mod-choices" className="flex flex-col gap-1.5">
+      <ListHeading>Pick one, for nothing</ListHeading>
+      <CardList className="m-0 flex-none list-none overflow-visible p-0">
+        {choices.map((mod) => {
+          const level = levelOf(c, mod.id), { good, bad } = modHints(c, mod), may = canPickMod(c, mod.id);
+          return (
+            <li key={mod.id}>
+              <Button type="button" id={`mod-pick-${mod.id}`} data-for={`${mod.id} ${c.state.modOffers?.length}`} aria-disabled={!may} onClick={() => g.campaign.pickMod(mod.id)} className="flex w-full items-start gap-2.5 rounded-md border border-line bg-field px-2.5 py-2 text-left hover:border-card-hover aria-disabled:border-dashed phone:py-1">
+                <Icon d={mod.icon} className="size-6 flex-none text-gold phone:size-5" />
+                <span className="min-w-0"><b className="block">{mod.name}{level > 0 && <span className="font-normal text-gold"> up to level {level + 1}</span>}</b><Detail>{modText(c, mod, level + 1)}</Detail>
+                  {good.map((text) => <Detail key={text} className="text-crew opacity-100!">{text}</Detail>)}
+                  {bad.map((text) => <Detail key={text} className="text-error opacity-100!">{text}</Detail>)}
+                </span>
+              </Button>
+            </li>);
+        })}
+      </CardList>
+      {full && choices.some((m) => !levelOf(c, m.id)) && <Hint className="text-sm phone:text-2xs">No slot is free. Take a mod out first, if you want a new one.</Hint>}
+      <Button id="mod-skip" data-for={`offer ${c.state.modOffers?.length}`} className="self-start" onClick={() => g.campaign.skipMods()}>None of these, for {c.rules.arkMods.instead} metal</Button>
+    </section>);
+}
+
+/** A mod in its slot: what it does, what it would do a level up, and what that takes. */
+function ModCard({ g, c, one: { mod, level } }: MapProps & { one: ModAboard }) {
+  const cost = raisingCost(c, mod.id), off = switchedOffBy(c, mod), back = refundOf(c, mod.id);
+  return (
+    <Card className="px-2.5! py-1.5!">
+      <div className="flex items-center gap-2.5"><Icon d={mod.icon} className={cx('size-6 flex-none phone:size-5', off.length || isForOnePlayer(c, mod) ? 'opacity-45' : 'text-gold')} /><b className="min-w-0 flex-1">{mod.name}</b><Pips level={level} of={mod.levels.length} /></div>
+      <Detail>{modText(c, mod, level)}</Detail>
+      {off.length > 0 && <Detail className="text-error opacity-100!">Switched off by {listed(off.map((m) => m.name))}.</Detail>}
+      {isForOnePlayer(c, mod) && <Detail className="text-error opacity-100!">{ONE_PLAYER}</Detail>}
+      {cost !== null && <Detail className="mt-1"><b>Level {level + 1}:</b> {modText(c, mod, level + 1)}</Detail>}
+      <div className="mt-1.5 flex items-center justify-between gap-2">
+        {/* (Still a button once it is as high as it goes, or the keyboard would lose its place.) */}
+        <Button id={`mod-raise-${mod.id}`} data-for={`level ${level}`} aria-disabled={!canRaise(c, mod.id)} className="px-2.5 py-1 whitespace-nowrap aria-disabled:opacity-45" aria-label={cost === null ? `${mod.name} is at its highest level` : `Raise ${mod.name} to level ${level + 1}, for ${cost} metal`} onClick={() => g.campaign.raiseMod(mod.id)}>{cost === null ? 'Highest level' : `Raise: ${cost} metal`}</Button>
+        <HoldButton g={g} action={`take out ${mod.id}`} id={`mod-out-${mod.id}`} className={SMALL} title={back ? `${back} metal comes back` : 'Nothing comes back'} aria-label={`Take out ${mod.name} (hold)${back ? `, ${back} metal comes back` : ''}`}>Take out{back > 0 && ` (+${back})`}</HoldButton>
+      </div>
+    </Card>);
+}
+
+/** The ark's slots: what there is to pick for them, what is in them, and what goes well together. */
 function ArkList({ g, c }: MapProps) {
+  const choices = modChoices(c), aboard = modsAboard(c), pairs = pairsOf(c), said = [g.campaign.improvedNow, news(g)].filter(Boolean).join(' ');
   return (
     <>
-      <div className="flex items-center justify-between gap-2"><h2 className="m-0 text-xl phone:text-md">Improve the ark</h2><Button id="map-ark-done" onClick={() => g.campaign.showList(null)}>Done</Button></div>
-      <p className="m-0 text-sm opacity-75 phone:text-2xs">{arkText(c)}</p>
-      {unlockedText(g) && <p className="m-0 text-sm text-gold phone:text-2xs">{unlockedText(g)}</p>}
-      <CardList className="m-0 flex-none list-none overflow-visible p-0">
-        {c.knownRefits.map((one) => (
-          <Card key={one.id} className="flex items-center gap-2.5 px-2.5! py-1.5!">
-            <Icon d={one.icon} className="size-6 flex-none text-gold phone:size-5" />
-            <div className="min-w-0 flex-1"><div className="font-semibold">{one.name}{one.rare && <> <Badge>Rare</Badge></>}</div><Detail>{partText(c, one)}</Detail></div>
-            {/* (Still a button once it is bought, or the keyboard would lose its place.) */}
-            {c.refits.includes(one) ? <Button id={`refit-${one.id}`} aria-disabled="true" aria-label={`${one.name}, aboard`} className="border-transparent! bg-transparent! px-1 py-1 text-sm text-crew! phone:text-2xs">Aboard</Button>
-              : <Button id={`refit-${one.id}`} disabled={!c.canRefit(one.id)} className="px-2.5 py-1 whitespace-nowrap disabled:opacity-45" aria-label={`${one.name}, for ${one.metal} metal`} onClick={() => g.campaign.buyPart(one.id)}>{one.metal} metal</Button>}
-          </Card>))}
-      </CardList>
+      <div className="flex items-center justify-between gap-2"><h2 className="m-0 text-xl phone:text-md">The ark's mods</h2><Button id="map-ark-done" onClick={() => g.campaign.showList(null)}>{choices.length ? 'Later' : 'Done'}</Button></div>
+      <p className="m-0 text-sm opacity-75 phone:text-2xs">{slotsText(c)}</p>
+      {said && <p id="mods-said" className="m-0 text-sm text-gold phone:text-2xs">{said}</p>}
+      {choices.length > 0 && <ModChoices g={g} c={c} choices={choices} />}
+      <section id="mods" className="flex flex-col gap-1.5">
+        <ListHeading>Aboard</ListHeading>
+        <CardList className="m-0 flex-none list-none overflow-visible p-0">
+          {aboard.map((one) => <ModCard key={one.mod.id} g={g} c={c} one={one} />)}
+          {Array.from({ length: freeSlots(c) }, (_, i) => <li key={i} className="rounded-md border border-dashed border-edge px-2.5 py-2 text-sm opacity-60 phone:py-1 phone:text-2xs">Empty slot</li>)}
+        </CardList>
+      </section>
+      {pairs.length > 0 && (
+        <section id="mod-pairs" className="flex flex-col gap-1">
+          <ListHeading>Good together</ListHeading>
+          {pairs.map(({ mods, text }) => <Detail key={text}><b className="text-crew">{listed(mods.map((m) => m.name))}:</b> {text}.</Detail>)}
+        </section>)}
     </>);
 }
 
@@ -546,10 +596,10 @@ function MarketPanel({ g, c }: MapProps) {
   const { place, rules: { swaps }, stalls: { deal, shop, next, table } } = marketOf(c)!, open = onTheTable(c), said = news(g), mine = c.state.blueprints.flatMap((id) => g.shipById(id) ?? []).sort((a, b) => a.score - b.score);
   const trade = (can: boolean, what: (x: Campaign) => unknown) => { if (can) g.campaign.onMap(what); };
   const row = (lot: Lot, id: string) => {
-    const { name, detail } = lotText(c, lot), { blueprint, refit } = lot.gives, ship = blueprint && g.shipById(blueprint), part = c.rules.refits.find((r) => r.id === refit), deals = id === 'deal', price = goodsText(lot.takes) || 'Free', gone = lot.sold ? 'Sold' : isOfUse(c, lot) ? '' : HAVE_IT;
+    const { name, detail } = lotText(c, lot), { blueprint } = lot.gives, ship = blueprint && g.shipById(blueprint), deals = id === 'deal', price = goodsText(lot.takes) || 'Free', gone = lot.sold ? 'Sold' : isOfUse(c, lot) ? '' : HAVE_IT;
     return (
       <Card key={id} data-tip-ship={blueprint} className={cx('flex items-center gap-2 px-2! py-1!', deals && 'border-gold!')}>
-        {ship ? <ShipPicture g={g} s={ship} className="size-11 flex-none phone:size-8" /> : part && <Icon d={part.icon} className="size-6 flex-none text-gold phone:size-5" />}
+        {ship && <ShipPicture g={g} s={ship} className="size-11 flex-none phone:size-8" />}
         <div className="min-w-0 flex-1"><div className="font-semibold">{name}</div>{(detail || deals) && <Detail>{deals ? `${detail && `${detail}, `}for ${price}` : detail}</Detail>}</div>
         <span data-no-tip><Button id={`market-${id}`} aria-disabled={!canBuy(c, lot)} className="px-2.5 py-1 aria-disabled:opacity-45" aria-label={gone ? `${name}: ${gone}` : `${name}, for ${price}`} onClick={() => trade(canBuy(c, lot), (x) => buy(x, lot))}>{gone || (deals ? 'Take it' : price)}</Button></span>
       </Card>);
@@ -614,7 +664,10 @@ function TradePanel({ g, c }: MapProps) {
     </>);
 }
 
-const aceText = (c: Campaign, ship: FleetShip) => `${ship.perk ? `${ship.name} has won ${ship.wins} battles. Pick another perk for it.` : `${ship.name} is an ace. Pick a perk that is all its own.`} ${c.refits.some((r) => r.pods) ? 'If the ship is lost, it may get home in its pod.' : 'It is lost with the ship, so bring it home.'}`;
+const aceText = (c: Campaign, ship: FleetShip) => {
+  const pods = Math.max(0, ...workingOf(c).map((m) => m.pods ?? 0));
+  return `${ship.perk ? `${ship.name} has won ${ship.wins} battles. Pick another perk for it.` : `${ship.name} is an ace. Pick a perk that is all its own.`} ${pods >= 1 ? 'If the ship is lost, it gets home in its pod.' : pods ? 'If the ship is lost, it may get home in its pod.' : 'It is lost with the ship, so bring it home.'}`;
+};
 
 /** A ship has won enough battles: which perk does it get? */
 function AcePanel({ g, c }: MapProps) {
@@ -780,7 +833,7 @@ export function ArkBar({ g }: GameProps) {
   const letter = (code: string | undefined) => !g.touchUi && code && <small> ({keyLabel(code)})</small>;
   // (By touch there is no room for the name of the ship in reserve, and on a phone for no more than two words about it.)
   const reserve = next ? 'Reserve' : <>{world.leaving !== null ? 'Reserve stays' : 'No reserve'}<span className="phone:[display:none]">{world.leaving !== null ? ' home' : ' left'}</span></>;
-  const helpButton = (kind: HelpKind) => names && help && hasHelp(help, kind) && <Button key={kind} data-keep-clear id={`btn-help-${kind}`} className={cx(look, 'phone:max-w-full phone:truncate')} aria-label={g.touchUi ? names[kind] : undefined} disabled={!canHelp(world, kind)} onClick={() => g.campaign.callArk(kind)}>{kind === 'reserve' && g.touchUi ? reserve : names[kind]}{letter(g.campaign.helpKey(HELP_KINDS.indexOf(kind)))}</Button>;
+  const helpButton = (kind: HelpKind) => names && help && g.campaign.left && hasHelp(help, kind) && <Button key={kind} data-keep-clear id={`btn-help-${kind}`} className={cx(look, 'phone:max-w-full phone:truncate')} aria-label={g.touchUi ? names[kind] : undefined} disabled={!hasHelp(g.campaign.left, kind) || !canHelp(world, kind)} onClick={() => g.campaign.callArk(kind)}>{kind === 'reserve' && g.touchUi ? reserve : names[kind]}{callsOf(g.campaign.left, kind) > 1 && ` ×${callsOf(g.campaign.left, kind)}`}{letter(g.campaign.helpKey(HELP_KINDS.indexOf(kind)))}</Button>;
   // On a phone they are at the top edge, on both sides of the pause button, clear of the ships' boxes (`besideArk` in hud-ui.tsx keeps those narrow enough): one under the other where there is no room for two. Elsewhere all in a row.
   const beside = (column: string) => g.touchUi ? cx('contents phone:row-start-1 phone:flex phone:max-w-[max(116px,50vw-220px)] phone:flex-wrap phone:gap-1.5', column) : 'contents';
   const left = beside('phone:col-start-1 phone:justify-end');

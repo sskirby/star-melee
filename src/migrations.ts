@@ -23,6 +23,7 @@
 // Field paths are dotted ('energy.max'); '' is the whole file. File paths may use
 // one '*' ('config/ships/*.json'). Steps that find nothing to change do nothing.
 
+import { fromParts } from './ark-mods.ts';
 import { diffPatch } from './merge-patch.ts';
 import type { Json, TweakFiles } from './types.ts';
 import type { Settings } from './settings.ts';
@@ -606,6 +607,14 @@ export const MIGRATIONS: Migration[] = [
     note: 'the jokes about ships that flew themselves to death are called jokes, not roasts',
     run: (m) => m.rename('config/game.json', 'roasts', 'jokes'),
   },
+  {
+    note: 'the campaign\'s ark has slots for mods that have levels (arkMods), in place of parts to buy (refits)',
+    run: (m) => {
+      const file = 'config/campaign.json';
+      m.drop(file, 'refits', 'the ark has slots for mods in place of parts, in arkMods');
+      if (m.files[file]) m.files[file] = withArkMods(m.files[file]);
+    },
+  },
 ];
 
 const CAMPAIGN = 'config/campaign.json';
@@ -1022,6 +1031,31 @@ const LAST_ARK: { [key: string]: Json } = {
   ],
   alarm: 0,
 };
+
+/** For migration 54: what the shipyards and the wreck of the last ark said when the ark had parts, and what they say since. */
+const YARD_WORDS = [
+  ['Copy the plans of a rare part and be gone, or beat the guards and have one fitted.', 'Take a mod for the ark and be gone, or beat the guards and take what is in the stores too.'],
+  ['Copy the plans', 'Take a mod'], ['Take out the rare part', 'Take out one of its mods'],
+];
+/** For the same: what the market asked for a part of the ark, and what it asks for a mod. A price of the player's own stays. */
+const MOD_PRICES: { was: Json; now: Json }[] = [{ was: { metal: 60 }, now: { metal: 40 } }, { was: { metal: 40, crew: 10 }, now: { metal: 25, crew: 10 } }];
+const same = (a: Json, b: Json): boolean => JSON.stringify(a) === JSON.stringify(b);
+const DOMINION_WORLDS = ['barracks', 'reactor', 'shipyard-world', 'shield-world', 'rebel-world'];
+/** The same tweak with picks of a mod wherever it had a part of the ark, or the plans of one: in what places, quests and markets give, and in the starts. A Dominion world has one to pick, too. */
+function withArkMods(v: Json, inside = ''): Json {
+  if (Array.isArray(v)) return v.map((one) => withArkMods(one, inside));
+  if (!isObj(v)) return typeof v === 'string' && ['name', 'description'].includes(inside) ? YARD_WORDS.reduce((text, [was, now]) => (inside === 'description' || text === was ? text.replace(was, now) : text), v) : v;
+  const { refits, refit, plans, ...rest } = v, out: { [key: string]: Json } = Object.fromEntries(Object.entries(rest).map(([k, one]) => [k, withArkMods(one, k)]));
+  const count = (n: Json | undefined) => (typeof n === 'number' ? n : n === true ? 1 : 0), picks = count(refits) + count(refit) + count(plans);
+  if (['gives', 'all'].includes(inside) && picks) out.mods = picks;
+  if (isObj(out.gives) && isObj(v.gives) && v.gives.refit) out.takes = MOD_PRICES.find(({ was }) => same(was, v.takes))?.now ?? out.takes;
+  if (inside === 'options' && v.name === 'Take the yard' && same(v.gives, { refits: 1 })) out.gives = { mods: 1, metal: 25 };
+  if (inside === 'starts' && Array.isArray(refits)) out.mods = fromParts(refits.filter((id) => typeof id === 'string')).map((m) => m.id);
+  if (inside === 'options' && out.left === 'part') out.left = 'mod';
+  if (inside === 'unlock' && out.by === 'parts') out.by = 'mods';
+  if (inside === 'places' && DOMINION_WORLDS.includes(String(out.id)) && Array.isArray(out.options)) out.options = out.options.map((o) => (isObj(o) && o.holds === true && isObj(o.gives) && o.gives.mods === undefined ? { ...o, gives: { ...o.gives, mods: 1 } } : o));
+  return out;
+}
 
 /** For migration 45: what was said of the rebels' world, and what is since. */
 const REBELS_BEFORE = 'This world never gave in. Free it, and three rebel ships fight on your side against the flagship.', REBELS_NOW = 'This world never gave in. Free it, and two rebel ships fight on your side against the flagship, one after the other.';

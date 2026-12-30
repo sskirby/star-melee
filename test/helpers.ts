@@ -21,9 +21,15 @@ export function ability<T extends AbilityType>(cfg: ShipConfig, slot: Slot, type
   return ab as Extract<Ability, { type: T }>;
 }
 
+/** The ark has these mods, at these levels, and no others. */
+export function equip(c: Campaign, mods: Record<string, number>): Campaign {
+  c.state.mods = Object.entries(mods).map(([id, level]) => ({ id, level }));
+  return c;
+}
+
 /** A campaign whose ark has every launch bay and can be called for anything, against enemies who have three ships in battle wherever it is. */
 export function wellEquipped(c: Campaign): Campaign {
-  c.state.refits = [...c.state.refits ?? [], ...c.rules.refits.filter((r) => r.help || r.adds?.wing).map((r) => r.id)];
+  equip(c, { bays: 2, crates: 1, guns: 1, scramble: 1 });
   return Object.assign(c, { rules: { ...c.rules, enemyWing: { two: 0, three: 0 } } });
 }
 

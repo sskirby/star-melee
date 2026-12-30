@@ -1,6 +1,7 @@
 // The precursor vault on the campaign's map (src/vault.ts): the rules on a small map, and the panel and result in the real game.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { setOut } from './campaign-game.ts';
 import { openGame, type BareGame } from './bare-game.ts';
 import { Campaign, campaignRules, type CampaignRules, type Outcome, parseCampaign } from '../src/campaign.ts';
 import { foeName } from '../src/campaign-battle.ts';
@@ -263,7 +264,7 @@ test('a trial that makes no sense is a battle like any other', () => {
 async function atVault() {
   const p = await openGame(), { game } = p;
   game.setMode('campaign');
-  game.campaign.startNew(7);
+  setOut(game);
   const c = game.campaign.run!, at = c.state.places.find((x) => !c.kindOf(x).moves && !c.kindOf(x).options.some((o) => o.quest))!; // (any place will do, as not every map has a vault)
   Object.assign(at, { kind: 'vault', name: 'Quiet Vault', guards: [['psion_arbiter']], visited: true });
   c.state.ark = { row: at.row, col: at.col };

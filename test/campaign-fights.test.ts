@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { openGame, type BareGame } from './bare-game.ts';
 import type { Campaign } from '../src/campaign.ts';
 import { NOBODY } from '../src/sim/common.ts';
-import { arkAt, assertStarts, campaign, holdEnter, inPlanetBattle, lose, mapAfterTheWin, planetWon } from './campaign-game.ts';
+import { arkAt, assertStarts, campaign, holdEnter, inPlanetBattle, lose, mapAfterTheWin, planetWon, setOut } from './campaign-game.ts';
 
 /** Send the ark at the flagship, and return the world of that battle. */
 function fightTheFlagship(p: BareGame, c: Campaign, crewFlies = false) {
@@ -108,7 +108,7 @@ async function countdownOf(t: TestContext, countdown: number): Promise<BareGame>
   t.after(() => { Reflect.deleteProperty(globalThis, 'requestAnimationFrame'); });
   const p = await openGame({ tweaks: { 'config/campaign.json': { countdown } }, countdown: true });
   p.game.setMode('campaign');
-  p.game.campaign.startNew(7);
+  setOut(p.game);
   fightTheFlagship(p, p.game.campaign.run!);
   return p;
 }

@@ -6,7 +6,7 @@ import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame } from './bare-game.ts';
 import { room } from './room.ts';
-import { readJson } from './helpers.ts';
+import { equip, readJson } from './helpers.ts';
 import { loadErrorReporting, setOwnShips } from '../src/telemetry.ts';
 import { goalOf } from '../src/sim/tug.ts';
 import type { GoalKind } from '../src/goals.ts';
@@ -63,8 +63,8 @@ test('with a tweak to the campaign the start is not counted, as a player may hav
 test('a start is counted when it is unlocked, once', async () => {
   const { game: { campaign } } = await openGame();
   campaign.startNew(7);
-  campaign.run!.state.metal = 200;
-  for (const bay of ['bay-2', 'bay-3', 'crates']) campaign.onMap((c) => c.refit(bay));
+  equip(campaign.run!, { bays: 1, guns: 1 }).state.metal = 200;
+  for (const mod of ['bays', 'guns']) campaign.raiseMod(mod);
   assert.deepEqual(counted.filter((x) => x.startsWith('campaign/unlocked/')), ['campaign/unlocked/wing-leaders']);
 });
 

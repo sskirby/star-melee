@@ -2,6 +2,7 @@
 // none in reserve: one that the crew flies (src/modes/campaign.ts), in the real game (test/bare-game.ts).
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
+import { setOut } from './campaign-game.ts';
 import { openGame, type BareGame } from './bare-game.ts';
 import { AIPilot } from '../src/ai.ts';
 import { Replay } from '../src/replay.ts';
@@ -10,7 +11,7 @@ import { guardsNow, walkAway } from '../src/quests.ts';
 import { normAngle, radians, turned } from '../src/angles.ts';
 import type { Campaign } from '../src/campaign.ts';
 import type { World } from '../src/sim.ts';
-import { wellEquipped } from './helpers.ts';
+import { equip, wellEquipped } from './helpers.ts';
 
 const SHIPS = ['starwing_brawler', 'chrome_raider', 'iron_swarm', 'kharr_raptor'];
 
@@ -22,7 +23,7 @@ async function onMap({ fleet = 3, who = 'two' as 'one' | 'two' | 'crew', countdo
   const p = await openGame({ countdown, saved: dealt ? { 'kirbyMelee.campaign': dealt } : {} });
   p.game.setMode('campaign');
   if (dealt) p.game.startMatch();
-  else p.game.campaign.startNew(7);
+  else setOut(p.game);
   dealt ??= localStorage.getItem('kirbyMelee.campaign')!;
   const c = wellEquipped(p.game.campaign.run!);
   c.state.fleet = SHIPS.slice(0, fleet).map((id) => ({ id, crew: c.builtOf(id).crew }));
@@ -175,9 +176,9 @@ test('a player with one ship flies alone, whoever else would', async () => {
 const ourShips = (p: BareGame) => p.game.world!.ships.filter((s) => !s.side).length;
 
 for (const [who, ours, what] of [['two', 2, 'each of two players has a ship'], ['one', 1, 'a player alone has one ship'], ['crew', 1, 'the crew has one ship']] as const) {
-  test(`with one launch bay ${what}`, async () => {
+  test(`without launch bays ${what}`, async () => {
     const { p, c } = await onMap({ who });
-    c.state.refits = [];
+    equip(c, {});
     p.game.render();
     assert.equal((p.text('fleet').match(/Reserve/g) ?? []).length, 3 - ours);
     c.state.ark = { ...c.state.flagship };
@@ -186,10 +187,10 @@ for (const [who, ours, what] of [['two', 2, 'each of two players has a ship'], [
   });
 }
 
-/** Two were in a battle, with one launch bay, and the page has been loaded again and the campaign gone on with. */
+/** Two were in a battle, without launch bays, and the page has been loaded again and the campaign gone on with. */
 async function loadedAgain() {
   const { p, c } = await onMap({ who: 'two' });
-  c.state.refits = [];
+  equip(c, {});
   c.state.ark = { ...c.state.flagship };
   p.game.campaign.onMap((x) => x.attackFlagship());
   assert.equal(ourShips(p), 2);

@@ -128,7 +128,7 @@ function share(c: Campaign, f: FactionState, ship: ShipConfig, joins: boolean): 
   const isNew = !c.state.blueprints.includes(ship.id);
   f.step = nextStep(c, f)!.nth + 1;
   if (isNew) c.learnFrom(ship.id);
-  if (joins) c.state.fleet.push({ id: ship.id, crew: c.builtOf(ship.id).crew });
+  if (joins) c.state.fleet.push({ id: ship.id, crew: c.bunksOf(ship.id) });
   return { ...nothing(), blueprints: isNew ? [ship.id] : [], ...(joins ? { joined: [ship.id] } : {}) };
 }
 

@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { alarmNews, alarmSteps, alarmText, END_TURN, hexInfo } from '../src/campaign-words.ts';
 import type { Campaign } from '../src/campaign.ts';
-import { arkAt, campaign, KEPT, lose } from './campaign-game.ts';
+import { arkAt, campaign, KEPT, lose, setOut } from './campaign-game.ts';
 
 /** The alarm's line in the panel of the first place of a kind. Undefined if there is none. */
 function alarmAt(c: Campaign, kind: string, visited: boolean): string | undefined {
@@ -141,7 +141,7 @@ test('raiders are announced again while the flagship hunts the ark', async () =>
 
 test('a new campaign doesn\'t begin with the news of the alarm in the one before', async () => {
   const { p } = await wrecksSearched(0);
-  p.game.campaign.startNew(8);
+  setOut(p.game, 8);
   assert.equal(p.game.campaign.alarmedNow, '');
 });
 

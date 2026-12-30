@@ -19,6 +19,7 @@ import { destroyAsteroid } from '../src/sim/damage.ts';
 import { battleTheme } from '../src/terrain.ts';
 import type { WardView } from '../src/views/ward.ts';
 import type { Asteroid } from '../src/entities.ts';
+import { setOut } from './campaign-game.ts';
 import { openGame } from './bare-game.ts';
 import { loadConfig } from '../src/config.ts';
 import { byId, calm, config } from './arena.ts';
@@ -504,7 +505,7 @@ test('at a place, or if it can be won before the time is up, `ward` does nothing
 async function inGame() {
   const p = await openGame(), { game: g } = p;
   g.setMode('campaign');
-  g.campaign.startNew(3);
+  setOut(g, 3);
   const c = g.campaign.run!;
   Object.assign(c.state, atIt(campaignRules(g.config)).state);
   wellEquipped(c);

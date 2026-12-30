@@ -9,6 +9,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
+import { fromParts } from '../src/ark-mods.ts';
 import { Campaign, campaignRules, parseCampaign, type CampaignState } from '../src/campaign.ts';
 import { type CampaignBattle, howItWent } from '../src/campaign-battle.ts';
 import { loadConfig } from '../src/config.ts';
@@ -34,7 +35,7 @@ function withSomethingNew(all: readonly CampaignState[], known = new Set<string>
 
 /** Has a computer play three campaigns, and returns how they stood at every turn and battle. It wins all battles, some with the loss of a ship. */
 function playSome(): CampaignState[] {
-  const all: CampaignState[] = [], [first] = rules.starts, other = rules.starts.at(-1)!, lost = { ace: { name: 'Ann' }, blueprints: [ships[0].id], refits: [] };
+  const all: CampaignState[] = [], [first] = rules.starts, other = rules.starts.at(-1)!, lost = { ace: { name: 'Ann' }, blueprints: [ships[0].id], mods: ['bays'] };
   for (const [seed, start, pilots, bold] of [[1, first, undefined, 5], [2, other, 2, 5], [3, first, undefined, Infinity]] as const) {
     const c = Campaign.start(rules, ships, seed, upgrades, start, lost, bold === Infinity ? 'hard' : 'normal'), keep = () => { all.push(structuredClone(c.state)); };
     if (pilots) c.state.pilots = pilots;
@@ -95,10 +96,10 @@ for (const [release, states] of saves) {
 type Optional = { [K in keyof CampaignState as object extends Pick<CampaignState, K> ? K : never]-?: CampaignState[K] };
 /** An example of each: this doesn't type-check until a new field has one too. */
 const EVERYTHING: Optional = {
-  swung: 1, busy: true, refits: [rules.refits[0].id], grows: true, sized: true, pilots: 2, waiting: [{ name: 'Ann', wins: 3, winsElsewhere: 1 }], fallen: { name: 'Bob', wins: 4 },
-  lastArk: { blueprints: [ships[0].id], refits: [] }, plans: [rules.refits.find((r) => r.rare)!.id], slowed: { moves: 1, until: 99 }, stuck: true, terrain: [], charted: [5], probes: { left: 1, next: 3, extra: 1 },
+  swung: 1, busy: true, mods: [{ id: 'bays', level: 2 }], modOffers: [['guns', 'docks']], modDraws: 3, probed: [5], grows: true, sized: true, pilots: 2, waiting: [{ name: 'Ann', wins: 3, winsElsewhere: 1 }], fallen: { name: 'Bob', wins: 4 },
+  lastArk: { blueprints: [ships[0].id], mods: ['bays'] }, slowed: { moves: 1, until: 99 }, stuck: true, terrain: [], charted: [5], probes: { left: 1, next: 3, extra: 1 },
   scans: { [ships.at(-1)!.id]: 1 }, improved: {}, offers: [upgrades.slice(0, 2).map((u) => u.id)], quests: [], called: ['gone'], factions: [], wrecked: [ships[0].id], hunt: { goal: { row: 1, col: 1 } }, home: { row: 1, col: 2 },
-  rebels: [ships[0].id], start: rules.starts[0].id, questsDone: 2, difficulty: 'easy', shipsLost: 4, acesLost: ['Cyd'], given: [rules.refits[0].id], tweaked: true, odd: true, trail: { row: 2, col: 2 }, spotted: { row: 2, col: 3 },
+  rebels: [ships[0].id], start: rules.starts[0].id, questsDone: 2, difficulty: 'easy', shipsLost: 4, acesLost: ['Cyd'], given: ['bay-2'], tweaked: true, odd: true, trail: { row: 2, col: 2 }, spotted: { row: 2, col: 3 },
 };
 const PLAIN = Campaign.start(rules, ships, 1, upgrades).state;
 
@@ -125,7 +126,19 @@ function lostOf(saved: CampaignState): string[] {
   }
   // Scans that are enough by now have become a blueprint.
   for (const [id, n] of Object.entries(was.scans ?? {})) if (n >= rules.blueprints.scans && now.blueprints.includes(id)) delete was.scans![id];
+  asMods(was);
   return (Object.keys(was) as (keyof CampaignState)[]).filter((key) => !holds(now[key], was[key]));
+}
+
+/** Before the ark had mods it had parts, plans of others, and a market that sold them: these are mods and picks now. */
+function asMods(was: CampaignState): void {
+  const { refits, plans } = was as { refits?: string[]; plans?: string[] };
+  if (refits) was.mods = fromParts(refits);
+  if (plans?.length) was.modOffers = [fromParts(plans).map((m) => m.id)];
+  if (was.lastArk && 'refits' in was.lastArk) { was.lastArk.mods = fromParts(was.lastArk.refits as string[]).map((m) => m.id); delete was.lastArk.refits; }
+  for (const lot of was.places.flatMap(({ market }) => (market ? [...market.shop, market.deal] : []))) if (lot && 'refit' in lot.gives) { delete lot.gives.refit; lot.gives.mods = 1; }
+  delete (was as { refits?: string[] }).refits;
+  delete (was as { plans?: string[] }).plans;
 }
 
 /** Is all of `saved` still in `now`? There may be more. */

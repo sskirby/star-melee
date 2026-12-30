@@ -8,7 +8,7 @@ import { mapSize, placeOf } from '../src/campaign-map.ts';
 const setOff = (page: Page, ark: { row: number; col: number }) => page.evaluate((ark) => {
   const g = window.kirbyMelee;
   g.setMode('campaign');
-  g.campaign.startNew(7);
+  window.setOut(7);
   g.campaign.onMap(({ state, rules }) => { Object.assign(state, { terrain: [], places: [], noticed: [], ark, from: ark, seen: Array.from({ length: rules.map.width * rules.map.height }, (_, i) => i) }); });
 }, ark);
 const map = async (page: Page) => ({ box: (await page.locator('#map').boundingBox())!, rules: await page.evaluate(() => window.kirbyMelee.campaign.run!.rules.map) });

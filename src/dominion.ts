@@ -4,6 +4,7 @@
 
 import { hexDistance, sameHex, type Hex } from './hex.ts';
 import { guardsFor, type Campaign, type Outcome, type Place } from './campaign.ts';
+import { workingOf } from './ark-mods.ts';
 import { foeName } from './campaign-battle.ts';
 import { lostHome } from './factions.ts';
 import { both, cardOf, fail, loseTo, nothing, questsOf, sendChasers } from './quests.ts';
@@ -154,7 +155,7 @@ function sendRaiders(c: Campaign): void {
 /** Say where each patrol goes next: on to its goal, where the ark was seen if they hunt it, or somewhere else once it is there. */
 export function aim(c: Campaign): void {
   const { state, rules: { patrols } } = c, { huntFrom } = patrols, { ark } = state, wanted = questsOf(c).some((q) => cardOf(c, q.id).hunted);
-  const sight = Math.max(Math.min(1, patrols.sight), c.refits.reduce((n, r) => n - (r.unseen ?? 0), patrols.sight));
+  const sight = Math.max(Math.min(1, patrols.sight), workingOf(c).reduce((n, m) => n - (m.unseen ?? 0), patrols.sight));
   // (Seen by those who look for it now, or gone from where they looked.)
   const hunters = c.patrols.filter((p) => !c.kindOf(p).peaceful && !p.after), eyes: Hex[] = [...hunters, ...(state.hunt ? [state.flagship] : [])];
   if (!c.hidden && (wanted || eyes.some((h) => hexDistance(h, ark) <= sight))) c.spot();

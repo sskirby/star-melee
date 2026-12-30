@@ -3,11 +3,11 @@
   "ark": { "ship": "ragnarok_ark", "moves": 2, "sight": 2, "signals": 5, "docks": 6, "eachTurn": { "metal": 2, "crew": 4 } },
   "start": { "name": "Refugees", "description": "Three small ships that got away. Nobody expects much of you.", "metal": 25, "crew": 60, "ships": ["iron_swarm", "chrome_raider", "starwing_brawler"] },
   "starts": [
-    { "id": "wing-leaders", "name": "Wing leaders", "description": "Two fighters that go into battle side by side from the first day. They hit hard, and don't last long.", "metal": 0, "crew": 50, "ships": ["talon_interceptor", "red_marlin"], "refits": ["bay-2"], "unlock": { "by": "bays", "count": 3, "text": "Buy the third launch bay" } },
-    { "id": "survey-ship", "name": "Survey ship", "description": "The ark sees further and goes further than any other. Its fleet has some catching up to do.", "metal": 0, "crew": 50, "ships": ["variable_kestrel", "iron_swarm"], "refits": ["drive", "sensors", "probe"], "unlock": { "by": "quests", "count": 1, "text": "Finish a quest" } },
+    { "id": "wing-leaders", "name": "Wing leaders", "description": "Two fighters that go into battle side by side from the first day. They hit hard, and don't last long.", "metal": 0, "crew": 50, "ships": ["talon_interceptor", "red_marlin"], "mods": ["bays"], "unlock": { "by": "bays", "count": 3, "text": "Have three launch bays" } },
+    { "id": "survey-ship", "name": "Survey ship", "description": "The ark sees further and goes further than any other. Its fleet has some catching up to do.", "metal": 0, "crew": 50, "ships": ["variable_kestrel", "iron_swarm"], "mods": ["drive", "sensors"], "unlock": { "by": "quests", "count": 1, "text": "Finish a quest" } },
     { "id": "last-of-the-line", "name": "Last of the line", "description": "One great ship, and nobody to fly beside it. Lose it early, and there is no metal for another.", "metal": 0, "crew": 40, "ships": ["dawnstar_battleship"], "unlock": { "by": "wins", "count": 5, "text": "Win five battles with one ship" } },
-    { "id": "scrapyard", "name": "Scrapyard", "description": "One ship, held together by hope, and a smelter that makes metal out of anything. Poor now, rich later.", "metal": 25, "crew": 50, "ships": ["scrap_krusha"], "refits": ["smelter"], "unlock": { "by": "parts", "count": 10, "text": "Fit ten parts to the ark" } },
-    { "id": "flight-academy", "name": "Flight academy", "description": "An ace leads the way, and teaches: your other pilots become aces sooner.", "metal": 20, "crew": 60, "ships": ["starwing_brawler", "iron_swarm"], "ace": true, "refits": ["school"], "unlock": { "by": "aces", "count": 3, "text": "Have three aces at once" } },
+    { "id": "scrapyard", "name": "Scrapyard", "description": "One ship, held together by hope, and a yard that makes metal out of anything. Poor now, rich later.", "metal": 25, "crew": 50, "ships": ["scrap_krusha"], "mods": ["salvage"], "unlock": { "by": "mods", "count": 8, "text": "Reach eight levels of mods in one campaign" } },
+    { "id": "flight-academy", "name": "Flight academy", "description": "An ace leads the way, and teaches: your other pilots become aces sooner.", "metal": 20, "crew": 60, "ships": ["starwing_brawler", "iron_swarm"], "ace": true, "mods": ["school"], "unlock": { "by": "aces", "count": 3, "text": "Have three aces at once" } },
     { "id": "deserters", "name": "Deserters", "description": "Good ships that used to be the Dominion's. It wants them back, and is on the alert already.", "metal": 30, "crew": 60, "ships": ["dominion_wedge", "veiled_crescent", "iron_swarm"], "alarm": 4, "unlock": { "by": "worlds", "count": 2, "text": "Free two Dominion worlds in one campaign" } },
     { "id": "one-small-ship", "name": "One small ship", "description": "No fleet, hardly any metal, and a galaxy to free. For those who think the others are too easy.", "metal": 10, "crew": 30, "ships": ["iron_swarm"], "unlock": { "by": "starts", "count": 3, "text": "Win from three different starts" } },
     { "id": "with-alliance", "name": "The Old Alliance", "description": "Solid ships with honest guns, an old promise to keep, and few people left to keep it.", "metal": 0, "crew": 30, "ships": ["starwing_brawler", "torch_corvette", "formic_breaker"], "patron": "alliance", "unlock": { "by": "trust", "count": 3, "text": "Win their full trust" } },
@@ -97,24 +97,83 @@
     { "id": "automation", "name": "Automation", "icon": "M4 7h16v12H4zM6.500 10v3h3.500v-3zM14 10v3h3.500v-3zM8 15.500v1.500h8v-1.500zM11 2h2v4h-2zM1 11h2v5H1zM21 11h2v5h-2z", "description": "Takes a third less crew to build, and flies with as many", "build": { "metal": 1, "crew": 0.67 }, "room": 1 },
     { "id": "mass", "name": "Mass production", "icon": "M2 3h9v8H2zM13 3h9v8h-9zM2 13h9v8H2zM16.500 13h2v3h3v2h-3v3h-2v-3h-3v-2h3z", "description": "A quarter less metal to build, but takes the room of two improvements", "build": { "metal": 0.75, "crew": 1 }, "room": 2 }
   ],
-  "refits": [
-    { "id": "bay-2", "name": "Second launch bay", "icon": "M7 4l5 15-5-3.500-5 3.500zM17 4l5 15-5-3.500-5 3.500z", "description": "Two ships of the fleet fight at the same time", "metal": 30, "adds": { "wing": 1 } },
-    { "id": "bay-3", "name": "Third launch bay", "icon": "M12 1l4 11-4-2.500-4 2.500zM5.500 10l4 12-4-2.500-4 2.500zM18.500 10l4 12-4-2.500-4 2.500z", "description": "Three ships of the fleet fight at the same time", "metal": 40, "after": ["bay-2"], "adds": { "wing": 1 } },
-    { "id": "crates", "name": "Repair crates", "icon": "M3 3h18v2.500H3zM3 18.500h18V21H3zM3 5.500h2.500v13H3zM18.500 5.500H21v13h-2.500zM10.750 8h2.500v8h-2.500zM8 10.750h8v2.500H8z", "description": "Call the ark in a battle, and it sends a crate that brings back half a crew", "metal": 10, "help": "crate" },
-    { "id": "guns", "name": "Main guns", "icon": "M2 4h11l6 2-6 2H2zM6 11h11l6 2-6 2H6zM2 18h11l6 2-6 2H2z", "description": "Call the ark in a battle, and it fires a volley right across the arena", "metal": 10, "help": "volley" },
-    { "id": "scramble", "name": "Scramble", "icon": "M12 1a11 11 0 1 0 0 22 11 11 0 0 0 0-22zM12 3.500a8.500 8.500 0 1 1 0 17 8.500 8.500 0 0 1 0-17zM12 6l4.500 11-4.500-2.500-4.500 2.500z", "description": "Call the ark in a battle, and the next ship of the reserve comes in early", "metal": 10, "help": "reserve" },
-    { "id": "standby", "name": "Battle stations", "icon": "M3 4h18v12h-9l-5 5v-5H3zM7 8.500h10v-1.500H7zM7 12.500h7V11H7z", "description": "The ark can be called twice in a battle, not once", "metal": 20, "after": ["crates", "guns", "scramble"], "adds": { "calls": 1 } },
-    { "id": "sensors", "name": "Longer sensors", "icon": "M12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM6.2 4.8 7.700 6.300A8 8 0 0 0 7.700 17.700L6.200 19.200A10.200 10.200 0 0 1 6.200 4.800zM17.800 4.800A10.200 10.200 0 0 1 17.800 19.200L16.300 17.700A8 8 0 0 0 16.300 6.300z", "description": "The ark uncovers one hex further around it", "metal": 12, "adds": { "sight": 1, "signals": 1 } },
-    { "id": "probe", "name": "Another probe", "icon": "M23 12 16 8v2.500H9v3h7V16zM1 8h5v2H1zM3 11h4v2H3zM1 14h5v2H1z", "description": "The ark carries one probe more", "metal": 8, "adds": { "probes": 1 } },
-    { "id": "docks", "name": "Bigger docks", "icon": "M2 3h3v15h14V3h3v18H2zM12 3l4 6v6H8V9z", "description": "Room for two more ships in the fleet", "metal": 15, "adds": { "docks": 2 } },
-    { "id": "drive", "name": "Faster drive", "icon": "M2 5l8 7-8 7v-4l4-3-4-3zM8 5l8 7-8 7v-4l4-3-4-3zM14 5l8 7-8 7v-4l4-3-4-3z", "description": "The ark goes one hex further each turn", "metal": 20, "adds": { "moves": 1 } },
-    { "id": "sickbay", "name": "Sick bay", "icon": "M9 2h6v7h7v6h-7v7H9v-7H2V9h7z", "description": "Half of the crew lost in a battle is saved, and comes back to the ark", "metal": 35, "saves": 0.5 },
-    { "id": "pods", "name": "Escape pods", "icon": "M12 1.500c3 2 4.500 5 4.500 9.500v5h-9v-5c0-4.500 1.500-7.500 4.500-9.500zM12 7a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM8 17.500h2.500V22H8zM13.500 17.500H16V22h-2.500z", "description": "An ace whose ship is lost has an even chance to get home, and takes over another", "metal": 20, "pods": 0.5 },
-    { "id": "smelter", "name": "Smelter", "icon": "M5 2h14l-2 9H7zM10 11h4v4h-4zM3 15h18v2.500H3zM5 19h14v3H5z", "description": "Three more metal every turn", "metal": 30, "rare": true, "adds": { "metal": 3 } },
-    { "id": "jammer", "name": "Signal jammer", "icon": "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM2.500 1 1 2.500 21.500 23 23 21.500zM6 4.500A10 10 0 0 0 6 19.500L7.500 18A8 8 0 0 1 7.500 6zM18 4.500 16.500 6A8 8 0 0 1 16.500 18L18 19.500A10 10 0 0 0 18 4.500z", "description": "The alarm rises half as fast by itself", "metal": 25, "rare": true, "alarm": 0.5 },
-    { "id": "school", "name": "Flight school", "icon": "M12 1l3.200 6.600 7.300 1-5.300 5 1.300 7.200L12 17.400 5.500 20.800l1.300-7.200-5.300-5 7.300-1z", "description": "A ship needs one win less to be an ace", "metal": 20, "rare": true, "soonerAces": 1 },
-    { "id": "plating", "name": "Stealth plating", "icon": "M12 3C6 3 2 8 1 12c1 4 5 9 11 9s10-5 11-9c-1-4-5-9-11-9zM12 6c4 0 7 3 8 6-1 3-4 6-8 6s-7-3-8-6c1-3 4-6 8-6zM11 7h2v10h-2z", "description": "The Dominion sees the ark only from right beside it", "metal": 25, "rare": true, "unseen": 2 }
-  ],
+  "arkMods": {
+    "slots": { "start": 3, "most": 5 }, "choices": 3, "instead": 10, "refund": 0.5,
+    "list": [
+      { "id": "bays", "name": "Launch bays", "icon": "M7 4l5 15-5-3.500-5 3.500zM17 4l5 15-5-3.500-5 3.500z", "levels": [
+        { "description": "Two ships of the fleet fight at the same time", "adds": { "wing": 1 } },
+        { "description": "Three ships of the fleet fight at the same time", "metal": 60, "adds": { "wing": 2 } },
+        { "description": "Three ships of the fleet fight at the same time, and the next comes in as soon as one is lost", "metal": 70, "adds": { "wing": 2 }, "atOnce": true }
+      ] },
+      { "id": "cradle", "name": "Champion's cradle", "icon": "M2 6l5 4 5-7 5 7 5-4-2 12H4zM4 20h16v2H4z", "offWith": ["bays", "scramble"], "levels": [
+        { "description": "Your ships have 15% more crew and energy, as long as they fight one at a time", "lone": { "multiply": { "crew": 1.15, "energy": 1.15, "regen": 1.15 } } },
+        { "description": "Your ships have a quarter more crew and energy, as long as they fight one at a time", "metal": 30, "lone": { "multiply": { "crew": 1.25, "energy": 1.25, "regen": 1.25 } } },
+        { "description": "Your ships have a quarter more crew and energy, and the perks of your aces count twice, as long as they fight one at a time", "metal": 40, "lone": { "multiply": { "crew": 1.25, "energy": 1.25, "regen": 1.25 }, "perksTwice": true } }
+      ] },
+      { "id": "docks", "name": "Dry dock", "icon": "M2 3h3v15h14V3h3v18H2zM12 3l4 6v6H8V9z", "levels": [
+        { "description": "Room for two more ships in the fleet", "adds": { "docks": 2 } },
+        { "description": "Room for four more ships in the fleet", "metal": 20, "adds": { "docks": 4 } },
+        { "description": "Room for four more, and ships cost a quarter less metal", "metal": 25, "adds": { "docks": 4 }, "shipMetal": 0.75 }
+      ] },
+      { "id": "guns", "name": "Main guns", "icon": "M2 4h11l6 2-6 2H2zM6 11h11l6 2-6 2H6zM2 18h11l6 2-6 2H2z", "levels": [
+        { "description": "Call the ark once in a battle, and it fires a volley right across the arena", "help": { "kind": "volley", "calls": 1 } },
+        { "description": "Two volleys in a battle, and they hit half again as hard", "metal": 45, "help": { "kind": "volley", "calls": 2, "damage": 1.5 } },
+        { "description": "Two volleys in a battle that hit half again as hard, and one more by itself for each ship that you lose", "metal": 55, "help": { "kind": "volley", "calls": 2, "damage": 1.5, "forLosses": true } }
+      ] },
+      { "id": "crates", "name": "Repair crates", "icon": "M3 3h18v2.500H3zM3 18.500h18V21H3zM3 5.500h2.500v13H3zM18.500 5.500H21v13h-2.500zM10.750 8h2.500v8h-2.500zM8 10.750h8v2.500H8z", "levels": [
+        { "description": "Call the ark once in a battle, and it sends a crate that brings back half a crew", "help": { "kind": "crate", "calls": 1 } },
+        { "description": "Two crates in a battle", "metal": 45, "help": { "kind": "crate", "calls": 2 } },
+        { "description": "Two crates in a battle, and each also fills the energy of all your ships", "metal": 55, "help": { "kind": "crate", "calls": 2, "energy": true } }
+      ] },
+      { "id": "scramble", "name": "Scramble", "icon": "M12 1a11 11 0 1 0 0 22 11 11 0 0 0 0-22zM12 3.500a8.500 8.500 0 1 1 0 17 8.500 8.500 0 0 1 0-17zM12 6l4.500 11-4.500-2.500-4.500 2.500z", "levels": [
+        { "description": "Call the ark once in a battle, and the next ship of the reserve comes in early", "help": { "kind": "reserve", "calls": 1 } },
+        { "description": "Two ships of the reserve in a battle", "metal": 45, "help": { "kind": "reserve", "calls": 2 } },
+        { "description": "Two ships of the reserve in a battle, and nothing hurts a ship in its first 5 seconds out of a gate", "metal": 55, "help": { "kind": "reserve", "calls": 2 }, "guardSeconds": 5 }
+      ] },
+      { "id": "drive", "name": "Faster drive", "icon": "M2 5l8 7-8 7v-4l4-3-4-3zM8 5l8 7-8 7v-4l4-3-4-3zM14 5l8 7-8 7v-4l4-3-4-3z", "levels": [
+        { "description": "The ark goes one hex further each turn", "adds": { "moves": 1 } },
+        { "description": "The ark goes two hexes further each turn", "metal": 30, "adds": { "moves": 2 } },
+        { "description": "The ark goes two hexes further each turn, and can still move after it has done something", "metal": 35, "adds": { "moves": 2 }, "movesOn": true }
+      ] },
+      { "id": "sensors", "name": "Sensors", "icon": "M12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM6.2 4.8 7.700 6.300A8 8 0 0 0 7.700 17.700L6.200 19.200A10.200 10.200 0 0 1 6.200 4.800zM17.800 4.800A10.200 10.200 0 0 1 17.800 19.200L16.300 17.700A8 8 0 0 0 16.300 6.300z", "levels": [
+        { "description": "The ark sees one hex further, and carries one probe more", "adds": { "sight": 1, "signals": 1, "probes": 1 } },
+        { "description": "The ark sees two hexes further, and carries two probes more", "metal": 18, "adds": { "sight": 2, "signals": 2, "probes": 2 } },
+        { "description": "The ark sees two hexes further, carries two probes more, and where a probe has been, one enemy fewer fights at a time", "metal": 30, "adds": { "sight": 2, "signals": 2, "probes": 2 }, "fewerProbed": 1 }
+      ] },
+      { "id": "stealth", "name": "Stealth plating", "icon": "M12 3C6 3 2 8 1 12c1 4 5 9 11 9s10-5 11-9c-1-4-5-9-11-9zM12 6c4 0 7 3 8 6-1 3-4 6-8 6s-7-3-8-6c1-3 4-6 8-6zM11 7h2v10h-2z", "levels": [
+        { "description": "The Dominion sees the ark only from right beside it", "unseen": 2 },
+        { "description": "The Dominion sees the ark only from right beside it, and the alarm rises half as fast by itself", "metal": 25, "unseen": 2, "alarm": 0.5 },
+        { "description": "The Dominion sees the ark only from right beside it, the alarm rises half as fast by itself, and while they don't know where you are, the first ships you attack have half their crew", "metal": 35, "unseen": 2, "alarm": 0.5, "surprise": 0.5 }
+      ] },
+      { "id": "school", "name": "Flight school", "icon": "M12 1l3.200 6.600 7.300 1-5.300 5 1.300 7.200L12 17.400 5.500 20.800l1.300-7.200-5.300-5 7.300-1z", "levels": [
+        { "description": "A ship needs one win less to be an ace", "soonerAces": 1 },
+        { "description": "A ship needs one win less to be an ace, and an ace whose ship is lost has an even chance to get home", "metal": 20, "soonerAces": 1, "pods": 0.5 },
+        { "description": "A ship needs one win less to be an ace, and an ace whose ship is lost always gets home", "metal": 35, "soonerAces": 1, "pods": 1 }
+      ] },
+      { "id": "sickbay", "name": "Sick bay", "icon": "M9 2h6v7h7v6h-7v7H9v-7H2V9h7z", "levels": [
+        { "description": "Half of the crew lost in a battle is saved, and comes back to the ark", "saves": 0.5 },
+        { "description": "Three quarters of the crew lost in a battle comes back to the ark", "metal": 25, "saves": 0.75 },
+        { "description": "Three quarters of the crew lost in a battle comes back to the ark, and a fifth of the crew of every ship you beat joins you", "metal": 30, "saves": 0.75, "recruits": 0.2 }
+      ] },
+      { "id": "salvage", "name": "Salvage yard", "icon": "M5 2h14l-2 9H7zM10 11h4v4h-4zM3 15h18v2.500H3zM5 19h14v3H5z", "levels": [
+        { "description": "Three more metal every turn", "adds": { "metal": 3 } },
+        { "description": "Three more metal every turn, and half the metal of every ship you lose comes back", "metal": 25, "adds": { "metal": 3 }, "scrap": 0.5 },
+        { "description": "Three more metal every turn, half the metal of every ship you lose comes back, and one win in four brings home a ship that you beat, if a dock is free", "metal": 35, "adds": { "metal": 3 }, "scrap": 0.5, "tows": 0.25 }
+      ] }
+    ],
+    "pairs": [
+      { "needs": { "bays": 1, "scramble": 1 }, "text": "a call puts one more ship in the fight than your bays allow" },
+      { "needs": { "bays": 1, "docks": 1 }, "text": "more ships at once, and more behind them when they fall" },
+      { "needs": { "bays": 1, "sensors": 3 }, "text": "where a probe has been, your wing meets one enemy fewer" },
+      { "needs": { "docks": 1, "salvage": 2 }, "text": "a big fleet, and each ship lost pays for part of the next" },
+      { "needs": { "cradle": 1, "school": 1 }, "text": "one pilot flies every fight, so that ship soon has all its perks" },
+      { "needs": { "cradle": 1, "crates": 1 }, "text": "a crate brings back half a crew, and this crew is bigger" },
+      { "needs": { "stealth": 1, "drive": 1 }, "text": "slip past patrols, and reach what they guard" },
+      { "needs": { "stealth": 3, "guns": 1 }, "text": "ships caught with half a crew rarely survive a volley" },
+      { "needs": { "guns": 1, "scramble": 1 }, "text": "a fresh ship comes in behind a volley" },
+      { "needs": { "sickbay": 1, "salvage": 2 }, "text": "crew and metal come back from every ship you lose" }
+    ]
+  },
   "platforms": {
     "radius": 44, "hp": 26, "height": 330, "orbitSpeed": 6, "turnRate": 90, "aimTurnRate": 14,
     "aimSeconds": 1, "restSeconds": 4, "range": 900, "damage": 4, "width": 14, "color": "#ff6a3c"
@@ -247,7 +306,7 @@
             "rounds": [{ "score": [21, 22], "skill": "easy" }, { "score": [23, 24], "skill": "easy" }]
           } }
         ],
-        "gives": { "refits": 1, "metal": 30 },
+        "gives": { "mods": 1, "metal": 30 },
         "failed": "You are out. The crowd is already looking at the next ship."
       },
       {
@@ -354,35 +413,35 @@
       "id": "barracks", "look": "planet", "names": ["Garrison", "Bulwark", "Redoubt"], "count": 1, "where": [0.4, 0.8],
       "fromAfar": "A world that the Dominion holds. What its people could do for you, you will learn there.",
       "description": "A barracks world of the Dominion. Free it, and the flagship has a fifth less crew.",
-      "options": [{ "name": "Free the planet", "guards": { "ships": [2, 3], "score": [14, 24], "skill": "normal", "hazards": "low", "platforms": 2 }, "gives": { "crew": 15 }, "holds": true }],
+      "options": [{ "name": "Free the planet", "guards": { "ships": [2, 3], "score": [14, 24], "skill": "normal", "hazards": "low", "platforms": 2 }, "gives": { "crew": 15, "mods": 1 }, "holds": true }],
       "eachTurn": { "metal": 2, "crew": 3 }, "alarm": 2, "weakens": { "crew": 0.8 }
     },
     {
       "id": "reactor", "look": "planet", "planet": "magma", "names": ["Pyros", "Cinder", "Furnace"], "count": 1, "where": [0.4, 0.8],
       "fromAfar": "A world that the Dominion holds. What its people could do for you, you will learn there.",
       "description": "A reactor world of the Dominion. Free it, and the flagship has less energy, which comes back more slowly.",
-      "options": [{ "name": "Free the planet", "guards": { "ships": [2, 3], "score": [14, 24], "skill": "normal", "hazards": "normal", "platforms": 2 }, "gives": { "crew": 15 }, "holds": true }],
+      "options": [{ "name": "Free the planet", "guards": { "ships": [2, 3], "score": [14, 24], "skill": "normal", "hazards": "normal", "platforms": 2 }, "gives": { "crew": 15, "mods": 1 }, "holds": true }],
       "eachTurn": { "metal": 2, "crew": 3 }, "alarm": 2, "weakens": { "energy": 0.8, "regen": 0.7 }
     },
     {
       "id": "shipyard-world", "look": "planet", "planet": "terran", "names": ["Forge", "Drydock", "Anvil"], "count": 1, "where": [0.4, 0.8],
       "fromAfar": "A world that the Dominion holds. What its people could do for you, you will learn there.",
       "description": "A shipyard world of the Dominion. Free it, and two of the flagship's escorts never leave their docks.",
-      "options": [{ "name": "Free the planet", "guards": { "ships": [2, 3], "score": [14, 24], "skill": "normal", "hazards": "normal", "platforms": 2 }, "gives": { "crew": 15 }, "holds": true }],
+      "options": [{ "name": "Free the planet", "guards": { "ships": [2, 3], "score": [14, 24], "skill": "normal", "hazards": "normal", "platforms": 2 }, "gives": { "crew": 15, "mods": 1 }, "holds": true }],
       "eachTurn": { "metal": 2, "crew": 3 }, "alarm": 2, "lastBattle": { "fewerEscorts": 2 }
     },
     {
       "id": "shield-world", "look": "planet", "planet": "ice", "names": ["Aegis", "Glasswall", "Palisade"], "count": 1, "where": [0.4, 0.8],
       "fromAfar": "A world that the Dominion holds. What its people could do for you, you will learn there.",
       "description": "The flagship's shield is made here. Free this world, and once the shield is down it stays down.",
-      "options": [{ "name": "Free the planet", "guards": { "ships": [2, 3], "score": [14, 24], "skill": "normal", "hazards": "normal", "platforms": 2 }, "gives": { "crew": 15 }, "holds": true }],
+      "options": [{ "name": "Free the planet", "guards": { "ships": [2, 3], "score": [14, 24], "skill": "normal", "hazards": "normal", "platforms": 2 }, "gives": { "crew": 15, "mods": 1 }, "holds": true }],
       "eachTurn": { "metal": 2, "crew": 3 }, "alarm": 2, "lastBattle": { "noShield": true }
     },
     {
       "id": "rebel-world", "look": "planet", "planet": "water", "names": ["Ember", "Defiance", "Last Stand"], "count": 1, "where": [0.4, 0.8],
       "fromAfar": "A world that the Dominion holds. What its people could do for you, you will learn there.",
       "description": "This world never gave in. Free it, and two rebel ships fight on your side against the flagship, one after the other.",
-      "options": [{ "name": "Free the planet", "guards": { "ships": [2, 3], "score": [14, 24], "skill": "normal", "hazards": "normal", "platforms": 2 }, "gives": { "crew": 15 }, "holds": true }],
+      "options": [{ "name": "Free the planet", "guards": { "ships": [2, 3], "score": [14, 24], "skill": "normal", "hazards": "normal", "platforms": 2 }, "gives": { "crew": 15, "mods": 1 }, "holds": true }],
       "eachTurn": { "metal": 2, "crew": 3 }, "alarm": 2, "lastBattle": { "rebels": { "score": [14, 22], "skill": "normal", "crew": 0.5 } }
     },
     {
@@ -423,7 +482,7 @@
       "options": [
         { "name": "Wake the ace", "guards": { "ships": [1, 2], "score": [15, 22], "from": ["scrap_krusha", "ravager_hulk", "chrome_raider", "torch_corvette"], "skill": "normal", "hazards": "low" }, "left": "ace" },
         { "name": "Save the plans", "guards": { "same": true, "ships": [1, 2], "score": [15, 22], "skill": "normal", "hazards": "low" }, "left": "blueprint" },
-        { "name": "Take out the rare part", "guards": { "same": true, "ships": [1, 2], "score": [15, 22], "skill": "normal", "hazards": "low" }, "left": "part" },
+        { "name": "Take out one of its mods", "guards": { "same": true, "ships": [1, 2], "score": [15, 22], "skill": "normal", "hazards": "low" }, "left": "mod" },
         { "name": "Strip it for metal", "guards": { "same": true, "ships": [1, 2], "score": [15, 22], "skill": "normal", "hazards": "low" }, "left": "scrap", "gives": { "metal": 30 } }
       ],
       "alarm": 0
@@ -438,10 +497,10 @@
     {
       "id": "shipyard", "look": "shipyard", "names": ["Old Anchor Yard", "The Slipway", "Tarrow Docks"], "count": 2, "where": [0.25, 0.85],
       "fromAfar": "An old shipyard, from before the Dominion. Its ships are parked all around it.",
-      "description": "They built arks like yours here once. Copy the plans of a rare part and be gone, or beat the guards and have one fitted. Crates drift out of its stores all the time.",
+      "description": "They built arks like yours here once. Take a mod for the ark and be gone, or beat the guards and take what is in the stores too. Crates drift out of its stores all the time.",
       "options": [
-        { "name": "Copy the plans", "gives": { "plans": 1 } },
-        { "name": "Take the yard", "guards": { "ships": [2, 3], "score": [14, 22], "skill": "normal", "hazards": "normal", "setting": { "powerUps": 2 } }, "gives": { "refits": 1 } }
+        { "name": "Take a mod", "gives": { "mods": 1 } },
+        { "name": "Take the yard", "guards": { "ships": [2, 3], "score": [14, 22], "skill": "normal", "hazards": "normal", "setting": { "powerUps": 2 } }, "gives": { "mods": 1, "metal": 25 } }
       ],
       "alarm": 1
     },
@@ -539,7 +598,7 @@
               "goods": [
                 { "takes": { "metal": 35 }, "gives": { "blueprint": true } },
                 { "takes": { "metal": 35 }, "gives": { "blueprint": true } },
-                { "takes": { "metal": 60 }, "gives": { "refit": true } },
+                { "takes": { "metal": 40 }, "gives": { "mods": 1 } },
                 { "takes": { "metal": 25 }, "gives": { "crew": 20 } },
                 { "takes": { "metal": 10 }, "gives": { "probes": 1 } }
               ]
@@ -547,7 +606,7 @@
             "deals": [
               { "takes": { "metal": 20, "crew": 15 }, "gives": { "blueprint": true } },
               { "takes": { "crew": 45 }, "gives": { "blueprint": true } },
-              { "takes": { "metal": 40, "crew": 10 }, "gives": { "refit": true } },
+              { "takes": { "metal": 25, "crew": 10 }, "gives": { "mods": 1 } },
               { "takes": { "metal": 10 }, "gives": { "crew": 15 } },
               { "takes": { "metal": 30 }, "gives": { "crew": 15 } },
               { "takes": { "crew": 20 }, "gives": { "metal": 25 } },

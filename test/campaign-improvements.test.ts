@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame } from './bare-game.ts';
-import { arkAt, campaign, leechBeaten, onScreen } from './campaign-game.ts';
+import { arkAt, campaign, leechBeaten, onScreen, setOut } from './campaign-game.ts';
 
 test('an improvement to choose opens with the map', async () => {
   const { p } = await leechBeaten();
@@ -214,7 +214,7 @@ test('the card of a ship shows its signature', async () => {
 test('why a great ship can\'t have a graft is told by the battery that it has in the campaign', async () => {
   const p = await openGame({ tweaks: { 'config/ships/nova_ascendant.json': { secondary: { energyCost: 46 } } } }); // (a Dawnstar's holds 40, and 52 in the campaign)
   p.game.setMode('campaign');
-  p.game.campaign.startNew(3);
+  setOut(p.game, 3);
   const c = p.game.campaign.run!;
   c.state.blueprints.push('dawnstar_battleship');
   c.state.improved = { dawnstar_battleship: ['signature:dawnstar_battleship'] };
