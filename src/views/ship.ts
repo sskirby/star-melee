@@ -25,7 +25,7 @@ import { speedOf } from '../motion.ts';
 import { Emission } from '../emission.ts';
 import { freeTree } from '../dispose.ts';
 import { DIAMONDS } from '../sides.ts';
-import { settings } from '../settings.ts';
+import { marksShown, settings } from '../settings.ts';
 import type { Ship, World } from '../sim.ts';
 import { HullLimpets } from './limpets.ts';
 import { hot, STATUS_COLORS, type EntityView, type GlowMesh, type ViewHost } from './view.ts';
@@ -300,7 +300,7 @@ export class ShipView implements EntityView<Ship> {
     this.boost.update(e.boost && e.boost.t / e.boost.duration, e.boost?.what.color ?? '#ffffff', cloaked ? ringOpacity / BOOST_GLOW : others ? OTHERS_DIMMED : 1, e.angle);
     // A cloaked ship has none, since it would give the ship away more than its ring does. Unlike the rings, others' marks
     // are not dimmed while a ship is pointed out: they are for calling those out.
-    this.mark.mesh.visible = this.host.marks && settings().shipMarks && !cloaked;
+    this.mark.mesh.visible = this.host.marks && marksShown(this.host.severalFly) && !cloaked;
     // (Outside a power-up's ring while there is one.)
     this.mark.update(e.angle, e.boost ? Math.max(this.reach, this.boostReach) : this.reach, m.root.scale.x, this.host.pixel);
     this.ram?.update(world.time, speedOf(e), cloaked ? ringOpacity : null);

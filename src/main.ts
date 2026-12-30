@@ -444,6 +444,7 @@ export class Game extends MatchFlow {
     const { renderer } = this, here = this.playersHere(), next = this.campaign.takeOvers.flatMap((t) => (t.until === null ? [t.seat] : [])), own = renderer.ownSeats = this.sound.ownSeats = new Set([...here, ...next]);
     renderer.followed = this.rewatch.seat ?? (here.length === 1 ? next[0] ?? here[0] : null);
     renderer.people = new Set([...this.people().filter((i) => i !== this.online?.gauntlet.wingman), ...next]); // (for good: a replay may come once the session with a wingman is over)
+    renderer.severalFly = this.severalFly;
     renderer.pointedOut = (this.campaign.run || this.melee.mission) && own.size ? own : null; // (a battle has up to six ships: with a bright ring on each, none stands out)
   }
 

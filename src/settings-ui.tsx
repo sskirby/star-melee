@@ -7,7 +7,7 @@ import { KEY_LAYOUTS } from './key-layouts.ts';
 import { keyLabel } from './key-letters.ts';
 import { PlayerNameBox } from './player-name-box.tsx';
 import { isRude } from './rude-names.ts';
-import { DETAILS, savingBattery, settings, type Detail, type Settings } from './settings.ts';
+import { DETAILS, savingBattery, settings, SHIP_MARKS_SHOWN, type Detail, type Settings, type ShipMarks } from './settings.ts';
 import { SidePage } from './side-page.tsx';
 import { Button, cx, Section, Slider, SwitchButton } from './ui-kit.tsx';
 
@@ -97,6 +97,8 @@ export const FrameRate = ({ className }: { className: string }) => settings().fr
 
 const DETAIL_NAMES: Readonly<Record<Detail, string>> = { auto: 'Auto', high: 'High', low: 'Low', battery: 'Save battery' };
 
+const MARKS_NAMES: Readonly<Record<ShipMarks, string>> = { auto: 'Auto', on: 'On', off: 'Off' };
+
 /**
  * The way to the tweaks editor, which alone changes them: they are no settings (CLAUDE.md, "Where new code goes"). Only over the menu, as the editor would end a fight.
  * A phone has no room for the editor: it is only there for who has tweaks already, as their way back out.
@@ -140,7 +142,9 @@ export function SettingsPage({ g, wait }: GameProps & { wait?: ReactNode }) {
         <Section title="In a fight" className={cx(LOW, 'min-[640px]:col-span-2')}>
           <div className="grid grid-cols-1 gap-x-9 min-[640px]:grid-cols-2 phone:min-[800px]:grid-cols-3 phone:gap-x-4 phone:text-sm/4">
             <OnOff g={g} of="shipGauges" label="Crew and energy around ships" />
-            <OnOff g={g} of="shipMarks" label="Ship markers" hint="A symbol to call a ship by" />
+            <Row label="Ship markers" hint={settings().shipMarks === 'auto' ? 'With other people' : 'To call a ship by'}>
+              {SHIP_MARKS_SHOWN.map((when) => <SwitchButton key={when} pressed={settings().shipMarks === when} onClick={() => g.changeSetting('shipMarks', when)}>{MARKS_NAMES[when]}</SwitchButton>)}
+            </Row>
             <OnOff g={g} of="gravityRings" label="Rings showing gravity" />
             <OnOff g={g} of="wayOut" label="Arrow out of deep gravity" />
             <OnOff g={g} of="jokes" label="Jokes" />

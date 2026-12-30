@@ -551,6 +551,12 @@ test('a lone player\'s camera goes on to the new ship', async (t) => {
   assert.equal(renderer.followed, 2);
 });
 
+test('a lone player is still one person while waiting for a new ship, so no ship gets a marker', async (t) => {
+  const { p, renderer, world } = await watchingNext(t);
+  assert.deepEqual([p.game.severalFly, renderer.severalFly], [false, false]);
+  assert.ok(world.ships.every((s) => !renderer.shipView(s.id)?.mark.mesh.visible));
+});
+
 test('the camera stays with the new ship if the drawing detail changes while the player waits for it', async (t) => {
   const { p, renderer } = await watchingNext(t);
   p.game.changeSetting('detail', 'low');
