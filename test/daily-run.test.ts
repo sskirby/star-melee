@@ -31,8 +31,8 @@ beforeEach(() => {
     if (init?.method === 'POST') return new Response('{"taken":true}');
     const said = days(day === null ? undefined : Number(day));
     if (said instanceof Error) throw said;
-    if (said === 400) return new Response('{"error":"day"}', { status: 400 });
-    return new Response(JSON.stringify(said));
+    if (typeof said === 'number') return new Response('{"error":"day"}', { status: said });
+    return new Response(typeof said === 'string' ? said : JSON.stringify(said));
   };
 });
 afterEach(() => { globalThis.fetch = fetch; });
@@ -282,6 +282,16 @@ test('while the service is down as a day ends, an open menu asks less and less o
   p.assertNeverSays('gauntlet', 'Today,');
   p.assertSays('players', 'can\'t be reached right now. Try again');
   assert.deepEqual([errors.map((e) => e.err.message), logs.length], [['The daily run can\'t be loaded'], 0], 'and the owner hears of it once');
+});
+
+test('a day that the service breaks down over is reported with its status', async () => {
+  await openWhile(500);
+  assert.deepEqual(errors.map(({ err, tags }) => [err.message, tags.why]), [['The daily run can\'t be loaded', 'Error: Status 500']]);
+});
+
+test('a day that can\'t be read is reported, without what is in it', async () => {
+  await openWhile('{"runs":[{"id":1,"name":Ann Smith"}]}');
+  assert.deepEqual(errors.map(({ err, tags }) => [tags.why, String(err.cause)]), [['Error: No JSON', 'Error: No JSON']]);
 });
 
 test('a lost connection to the service is no error of ours', async () => {

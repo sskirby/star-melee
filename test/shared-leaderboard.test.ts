@@ -684,3 +684,50 @@ test('an answer that makes no sense is reported once, also after the service cou
   await lookedUpThrice();
   assert.equal(errors.length, 1);
 });
+
+/** A leaderboard whose list has been asked for twice, and that got this both times. */
+async function listAskedTwice(said: typeof answer) {
+  clearReports();
+  const board = new Leaderboard(() => {});
+  answer = said;
+  await board.load();
+  await board.load();
+  return board;
+}
+
+test('a list that the service can\'t give is reported once, with its status', async () => {
+  const board = await listAskedTwice({ status: 500, body: { error: 'broken' } });
+  assert.deepEqual(errors.map(({ err, tags }) => [err.message, tags.why]), [['The leaderboard can\'t be loaded', 'Error: Status 500']]);
+  assert.ok(board.down);
+});
+
+test('a list that can\'t be read is reported, without what is in it', async () => {
+  await listAskedTwice({ body: '{"runs":[{"id":1,"name":Ann Smith"}]}' });
+  assert.deepEqual(errors.map(({ err, tags }) => [err.message, tags.why, String(err.cause)]), [['The leaderboard can\'t be loaded', 'Error: No JSON', 'Error: No JSON']]);
+});
+
+test('a list that is cut off on its way is logged, as the player can mend it', async () => {
+  globalThis.fetch = async () => new Response(new ReadableStream({ start(c) { c.error(new Error('lost')); } }));
+  clearReports();
+  await new Leaderboard(() => {}).load();
+  assert.deepEqual([errors.length, logs.length], [0, 1]);
+});
+
+test('a lookup whose answer can\'t be read is reported, without what is in it', async () => {
+  clearReports();
+  answer = { body: '{"runs":[{"id":1,"name":Ann Smith"}]}' };
+  await new Leaderboard(() => {}).listNow();
+  assert.deepEqual(errors.map(({ err, tags }) => [tags.why, String(err.cause)]), [['Error: No JSON', 'Error: No JSON']]);
+});
+
+test('a place that the service can\'t look up is reported with its status', async () => {
+  clearReports();
+  answer = { status: 500, body: { error: 'broken' } };
+  await new Leaderboard(() => {}).listNow();
+  assert.deepEqual(errors.map(({ tags }) => tags.why), ['Error: Status 500']);
+});
+
+test('a list that can\'t be reached is logged once, as the player can mend it', async () => {
+  await listAskedTwice(new Error('offline'));
+  assert.deepEqual([errors.length, logs.map((l) => l.line)], [0, ['The leaderboard could not be reached']]);
+});

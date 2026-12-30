@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import Anthropic from '@anthropic-ai/sdk';
 import worker from '../leaderboard/worker.ts';
 import { passing, save, unjudged, type Checked } from '../tools/leaderboard.ts';
-import { JUDGE, judgeNames, postpone, reasonOf, settleKnown } from '../tools/leaderboard-names.ts';
+import { codeOf, JUDGE, judgeNames, postpone, reasonOf, settleKnown } from '../tools/leaderboard-names.ts';
 import { askAll } from '../evals/ask.ts';
 import type { Client } from '../evals/judge.ts';
 import { SEASON, type SentRun, type ShownRun } from '../src/sent-run.ts';
@@ -19,13 +19,14 @@ const cameTo = (points: number) => (id: number): Checked => ({ id, played: { sea
 const passes = cameTo(RUN.points);
 const STAND_IN = /^Pilot [1-9]\d{3}$/;
 
-/** Claude, who finds the names with "bad" in them rude, won't talk about those with "unspeakable", and gives no answer while it is `down`. */
+/** Claude, who finds the names with "bad" in them rude, won't talk about those with "unspeakable", and gives no answer while it is `down`, or `fails`. */
 function claude() {
-  const asked: string[] = [], models: string[] = [], it = { asked, models, down: false };
+  const asked: string[] = [], models: string[] = [], it: { asked: string[]; models: string[]; down: boolean; fails?: () => Error } = { asked, models, down: false };
   const client: Client = { messages: { create: async ({ model, messages }) => {
     const name = JSON.parse((messages[0].content as string).replace(/^[^"]*/, '')) as string;
     models.push(model);
     asked.push(name);
+    if (it.fails) throw it.fails();
     if (it.down) throw new Error(`529 Not now, ${name} (path: /v1/messages, type: overloaded_error)`);
     return { stop_reason: name.includes('unspeakable') ? 'refusal' : 'end_turn', usage: { input_tokens: 1, output_tokens: 1 }, content: [{ type: 'text', text: JSON.stringify({ why: '', rude: name.toLowerCase().includes('bad') }) }] } as unknown as Awaited<ReturnType<Client['messages']['create']>>;
   } } };
@@ -185,6 +186,44 @@ for (const [what, answer, told] of [
     assert.match([...problems.keys()].map(reasonOf).join(), told);
   });
 }
+
+test('Sentry gets a code for why Claude does not answer', async (t) => {
+  const l = leaderboard(t);
+  t.mock.method(console, 'error', () => {});
+  l.judge.down = true;
+  await l.send(1, 'bad name');
+  await l.check([1]);
+  assert.deepEqual(JSON.parse(l.reports[0].split('\n')[2]).extra.problems, ['claude-overloaded 529']);
+});
+
+for (const [reason, code] of [
+  ['Token exchange failed with status 401: {"error":"invalid_grant"} Ensure your token matches.', 'sign-in-refused 401'],
+  ['Failed to reach token endpoint', 'sign-in-unreachable'],
+  ['Request to https://api.example timed out', 'claude-too-slow'],
+  ['401 authentication_error', 'key-refused 401'],
+  ['Connection to https://api.example failed: reset', 'claude-unreachable'],
+  ['stopped by max_tokens', 'answer-stopped'],
+  ['the answer has no verdict', 'answer-unreadable'],
+  ['authentication_error', 'key-refused'],
+  ['403 permission_error', 'not-allowed 403'],
+  ['429 rate_limit_error', 'over-the-limit 429'],
+  ['400 invalid_request_error', 'invalid_request_error 400'],
+  ['another error', 'another error'],
+]) {
+  test(`"${reason.slice(0, 30)}" is ${code} to Sentry`, () => assert.equal(codeOf(reason), code));
+  test(`Sentry leaves ${code} alone`, () => assert.doesNotMatch(codeOf(reason), /token|auth|secret|passw|credential/i));
+}
+
+test('names that fail for the same reason are one code', async (t) => {
+  const l = leaderboard(t);
+  t.mock.method(console, 'error', () => {});
+  let request = 0;
+  l.judge.fails = () => new Error(`Token exchange failed with status 401 (request-id ${request++})`);
+  await l.send(1, 'one name');
+  await l.send(2, 'other name');
+  await l.check([1, 2]);
+  assert.deepEqual(JSON.parse(l.reports[0].split('\n')[2]).extra.problems, ['sign-in-refused 401']);
+});
 
 test('an error that nobody has seen before is not repeated, as it may hold a name', () => assert.equal(reasonOf('no such thing as Ann'), 'another error'));
 

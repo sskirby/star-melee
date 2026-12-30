@@ -46,6 +46,12 @@ const REFUSALS: readonly Refusal[] = ['too-often', 'not-a-run', 'name', 'sent-be
 
 const whole = (n: unknown): n is number => Number.isSafeInteger(n) && (n as number) >= 0;
 
+/** What an answer of the service's says. Throws in our own words if that is nothing: the browser's quote what is around a fault, which can be a player's name. */
+export function saidIn({ ok, status }: Response, text: string): unknown {
+  if (!ok) throw new Error(`Status ${status}`);
+  try { return JSON.parse(text); } catch { throw new Error('No JSON'); }
+}
+
 /** The runs in the service's answer that this copy of the game can show (a newer service may say things differently). Throws if it holds no list. */
 export function shownRuns(answer: unknown): ShownRun[] {
   const runs = (answer as { runs?: unknown } | null)?.runs;
@@ -152,13 +158,18 @@ export class Leaderboard {
     }
     await null; // the screen that asks is still being drawn
     this.changed();
-    let down = false;
+    let down = false, answered = false;
     try {
       const res = await fetch(`${LEADERBOARD_URL}?season=${season}`, { cache, signal: AbortSignal.timeout(GIVE_UP_MS) });
-      const runs = shownRuns(await res.json());
+      const text = await res.text();
+      answered = true;
+      const runs = shownRuns(saidIn(res, text));
       await this.findMine(); // (before the list is seen)
       this.show(season, runs);
-    } catch { down = true; }
+    } catch (cause) {
+      down = true;
+      this.report('The leaderboard can\'t be loaded', 'The leaderboard could not be reached', cause, answered);
+    }
     if (this.coming === mine) { // (or else the player went on to another season)
       this.coming = null;
       if (this.season === season) this.down = down;
@@ -199,8 +210,16 @@ export class Leaderboard {
   /** What went wrong with giving a run another name has been read. */
   forgetRenaming(): void { if (this.renaming?.how !== 'renaming') this.renaming = null; }
 
-  /** What was said to have gone wrong with looking a place up, each once. */
-  private readonly reported = new Set<boolean>();
+  /** What was said to have gone wrong with loading a list. */
+  private readonly reported = new Set<string>();
+  /** Say so, each once: `broken` if there was an answer, which is ours to mend, or else `unreached`. */
+  private report(broken: string, unreached: string, cause: unknown, answered: boolean): void {
+    const message = answered ? broken : unreached;
+    if (this.reported.has(message)) return;
+    this.reported.add(message);
+    if (answered) reportError(new Error(message, { cause }), { why: String(cause) });
+    else reportPlayerProblem(new Error(message, { cause }), {});
+  }
 
   /** The list of this season (`day`: of that day) as it is now, or null if it can't be had. It is for telling a finished run's place: the lists on the menu are left alone. */
   async listNow(day?: number): Promise<ShownRun[] | null> {
@@ -209,12 +228,9 @@ export class Leaderboard {
       const res = await fetch(day === undefined ? `${LEADERBOARD_URL}?season=${SEASON}` : `${LEADERBOARD_URL}/daily?day=${day}`, { signal: AbortSignal.timeout(GIVE_UP_MS) });
       const text = await res.text();
       answered = true;
-      return shownRuns(JSON.parse(text));
+      return shownRuns(saidIn(res, text));
     } catch (cause) {
-      if (this.reported.has(answered)) return null;
-      this.reported.add(answered);
-      if (answered) reportError(new Error('A finished run\'s place can\'t be looked up', { cause }), { why: String(cause) });
-      else reportPlayerProblem(new Error('The leaderboard could not be reached to look up a run\'s place', { cause }), {});
+      this.report('A finished run\'s place can\'t be looked up', 'The leaderboard could not be reached to look up a run\'s place', cause, answered);
       return null;
     }
   }

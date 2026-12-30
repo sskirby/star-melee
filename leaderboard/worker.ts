@@ -20,7 +20,7 @@ import { isKeyLog } from '../src/run-keys.ts';
 import { makeRng } from '../src/util.ts';
 import { jsonOf } from './body.ts';
 import { ERASE } from './erase.ts';
-import { report } from './report.ts';
+import { report, type About } from './report.ts';
 import { FIGHTS, SHIPS } from './roster.ts';
 import { senderOf } from './sender.ts';
 
@@ -41,6 +41,8 @@ export interface Env {
   DELETING: Env['SENDING'];
   /** A token of GitHub's that may start the repository's workflows. Without one, runs wait for GitHub's own timer, which can be hours late. */
   GITHUB_TOKEN?: string;
+  /** Which version of this service runs, and since when (Cloudflare fills it in). */
+  VERSION?: { id: string; timestamp: string };
 }
 /** What Cloudflare lets a Worker do besides answering: work on after the answer has gone. */
 interface Context { waitUntil(work: Promise<unknown>): void }
@@ -190,6 +192,9 @@ async function healthOf(env: Env): Promise<Health> {
   return { runs: null, cleanUp: null, ...Object.fromEntries(results.map(({ part, at, said }) => [part, { at, ...JSON.parse(said) }])) };
 }
 
+/** What a report says of the version of this service that sent it. */
+const running = ({ VERSION }: Pick<Env, 'VERSION'>): About => (VERSION ? { release: `leaderboard@${VERSION.id}`, extra: { deployed_at: VERSION.timestamp } } : {});
+
 /** The workflow that checks runs. */
 const CHECK = 'https://api.github.com/repos/sskirby/star-melee/actions/workflows/leaderboard-check.yml';
 
@@ -198,7 +203,7 @@ const CHECK = 'https://api.github.com/repos/sskirby/star-melee/actions/workflows
  * it is `time` to try again, or each run sent would start another while something is wrong. (If two ask at the same moment, GitHub
  * still runs one at a time: `concurrency` in the workflow.)
  */
-async function startCheck({ GITHUB_TOKEN }: Env, time: boolean): Promise<void> {
+async function startCheck({ GITHUB_TOKEN, VERSION }: Env, time: boolean): Promise<void> {
   if (!GITHUB_TOKEN) return;
   // (GitHub answers nobody who doesn't say who they are.)
   const headers = { authorization: `Bearer ${GITHUB_TOKEN}`, accept: 'application/vnd.github+json', 'user-agent': 'star-melee-leaderboard' };
@@ -210,7 +215,7 @@ async function startCheck({ GITHUB_TOKEN }: Env, time: boolean): Promise<void> {
   const res = await fetch(`${CHECK}/dispatches`, { method: 'POST', headers, body: JSON.stringify({ ref: 'main' }) });
   if (res.ok) return;
   console.error(`GitHub did not start the check: ${res.status}`); // (in the Worker's log; the timer below asks again)
-  if (time) await report('check-not-started', `GitHub does not start the leaderboard's check: ${res.status}`);
+  if (time) await report('check-not-started', `GitHub does not start the leaderboard's check: ${res.status}`, running({ VERSION }));
 }
 
 /** How many runs wait, how many of them may be checked now, and the first of those that no check has taken yet. */
@@ -291,21 +296,37 @@ async function erase(request: Request, env: Env): Promise<Response> {
   return answer(200, { deleted: results.map((r) => r.id) });
 }
 
+/** Requests that break down are reported this far apart by each copy of the Worker, or a database that is down would send a report for every visitor. */
+const REPORT_MS = 10 * 60_000;
+const reported = new Map<Database | undefined, number>(); // (a faulty deploy can leave the database out)
+
+async function answerTo(request: Request, env: Env, context: Context): Promise<Response> {
+  const url = new URL(request.url);
+  if (url.pathname === '/runs/delete') return request.method === 'POST' ? erase(request, env) : answer(405, { error: 'method' });
+  if (url.pathname === '/runs/rename') return request.method === 'POST' ? rename(request, env, context) : answer(405, { error: 'method' });
+  if (url.pathname === '/runs/daily') return request.method === 'GET' ? daily(env, url.searchParams.get('day')) : answer(405, { error: 'method' });
+  if (url.pathname === '/runs/health') return request.method === 'GET' ? answer(200, await healthOf(env)) : answer(405, { error: 'method' });
+  if (url.pathname !== '/runs') return answer(404, { error: 'not-found' });
+  if (request.method === 'GET') {
+    const season = Number(url.searchParams.get('season'));
+    return Number.isInteger(season) && season > 0 && season <= SEASON ? list(env, season) : answer(400, { error: 'season' });
+  }
+  // The game sends its run as plain text: a browser asks for leave first (OPTIONS) before it sends JSON to another site.
+  if (request.method === 'POST') return take(request, env, context);
+  return answer(405, { error: 'method' });
+}
+
 export default {
   async fetch(request: Request, env: Env, context: Context): Promise<Response> {
-    const url = new URL(request.url);
-    if (url.pathname === '/runs/delete') return request.method === 'POST' ? erase(request, env) : answer(405, { error: 'method' });
-    if (url.pathname === '/runs/rename') return request.method === 'POST' ? rename(request, env, context) : answer(405, { error: 'method' });
-    if (url.pathname === '/runs/daily') return request.method === 'GET' ? daily(env, url.searchParams.get('day')) : answer(405, { error: 'method' });
-    if (url.pathname === '/runs/health') return request.method === 'GET' ? answer(200, await healthOf(env)) : answer(405, { error: 'method' });
-    if (url.pathname !== '/runs') return answer(404, { error: 'not-found' });
-    if (request.method === 'GET') {
-      const season = Number(url.searchParams.get('season'));
-      return Number.isInteger(season) && season > 0 && season <= SEASON ? list(env, season) : answer(400, { error: 'season' });
+    try { return await answerTo(request, env, context); } catch (cause) {
+      const what = `${request.method} ${new URL(request.url).pathname}`; // (one of the addresses above: any other is turned away before it can fail)
+      console.error(`could not answer ${what}:`, cause);
+      if (Date.now() - (reported.get(env.DB) ?? -Infinity) >= REPORT_MS) {
+        reported.set(env.DB, Date.now());
+        context.waitUntil(report('request-failed', `The leaderboard could not answer ${what}`, { ...running(env), cause }));
+      }
+      return answer(500, { error: 'broken' });
     }
-    // The game sends its run as plain text: a browser asks for leave first (OPTIONS) before it sends JSON to another site.
-    if (request.method === 'POST') return take(request, env, context);
-    return answer(405, { error: 'method' });
   },
   /**
    * Every five minutes (wrangler.json): runs still waiting, or names not judged yet, had their check fail to start, or came too late for the last one.
@@ -318,7 +339,7 @@ export default {
     const attempt = async (what: string, work: () => Promise<unknown>) => {
       try { await work(); } catch (e) {
         console.error(`could not ${what}:`, e);
-        if (onTheHour) await report('timer-failed', `The leaderboard's timer could not ${what}`, { problem: String(e) });
+        if (onTheHour) await report('timer-failed', `The leaderboard's timer could not ${what}`, { ...running(env), cause: e });
       }
     };
     await attempt('start the check', async () => { if ((await waiting(env, scheduledTime)).ready || await unjudged(env, scheduledTime)) await startCheck(env, onTheHour); });

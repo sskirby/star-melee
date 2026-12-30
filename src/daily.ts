@@ -2,7 +2,7 @@
 // service draws the runs and says which day it is (leaderboard/worker.ts), so a player's clock may be wrong.
 
 import { firstKept, type DayRun } from './day.ts';
-import { LEADERBOARD_URL, shownRuns } from './leaderboard.ts';
+import { LEADERBOARD_URL, saidIn, shownRuns } from './leaderboard.ts';
 import type { ShownRun } from './sent-run.ts';
 import { reportError, reportPlayerProblem } from './telemetry.ts';
 
@@ -101,7 +101,7 @@ export class Daily {
         await this.loadToday();
         return;
       }
-      const { today, left, run, runs } = readDay(JSON.parse(text));
+      const { today, left, run, runs } = readDay(saidIn(res, text));
       await this.prepare(today);
       this.days.set(mine.day ?? today, { run, runs });
       // (An answer about another day may be older than the one that said when today ends.)

@@ -16,12 +16,26 @@ export type Trouble =
   /** GitHub doesn't start the check. */
   | 'check-not-started'
   /** The service's timer can't do its work: starting the check, deleting old runs, or counting them. */
-  | 'timer-failed';
+  | 'timer-failed'
+  /** The service broke down over a request, which was answered with a bare 500. */
+  | 'request-failed';
+
+/** The words and the place of an error, as Sentry has them: its `frames` begin with the outermost. */
+export function exceptionOf(message: string, cause: unknown): object {
+  const { name = 'Error', stack = '' } = cause instanceof Error ? cause : {};
+  const frames = [...stack.matchAll(/^\s+at (?:async )?(?:(.+?) \()?(.+?):(\d+):(\d+)\)?$/gm)]
+    .map(([, fn, filename, lineno, colno]) => ({ function: fn ?? '?', filename, lineno: Number(lineno), colno: Number(colno), in_app: !filename.startsWith('node:') })).reverse();
+  const said = cause instanceof Error ? cause.message : String(cause);
+  return { values: [{ type: name, value: `${message}: ${said}`, ...(frames.length && { stacktrace: { frames } }) }] };
+}
+
+/** What a report can say of its trouble. `cause`: the error behind it, for its stack. `release`: what runs: the commit of a job on GitHub, or the version of the service. */
+export interface About { extra?: Record<string, unknown>; cause?: unknown; release?: string }
 
 /** Send a report. Never throws: a report that fails must not stop what it is about. */
-export async function report(trouble: Trouble, message: string, extra: Record<string, unknown> = {}): Promise<void> {
+export async function report(trouble: Trouble, message: string, { extra = {}, cause, release = globalThis.process?.env.GITHUB_SHA }: About = {}): Promise<void> {
   const { origin, username, pathname } = new URL(SENTRY_DSN);
-  const event = { level: 'error', environment: 'leaderboard', platform: 'other', message, fingerprint: ['leaderboard', trouble], tags: { trouble }, extra };
+  const event = { level: 'error', environment: 'leaderboard', platform: cause === undefined ? 'other' : 'javascript', message, release, fingerprint: ['leaderboard', trouble], tags: { trouble }, extra, ...(cause !== undefined && { exception: exceptionOf(message, cause) }) };
   try {
     const res = await fetch(`${origin}/api${pathname}/envelope/?sentry_version=7&sentry_key=${username}`, {
       method: 'POST',
