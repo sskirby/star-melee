@@ -6,7 +6,7 @@ import { hasTurnable } from '../src/ark-help.ts';
 import { NO_RECORD, StartsStore } from '../src/campaign-starts.ts';
 import { sameHex } from '../src/hex.ts';
 import { openGame, type BareGame } from './bare-game.ts';
-import { campaign, haveMoved, inPlanetBattle, lose, arkAt } from './campaign-game.ts';
+import { campaign, haveMoved, KEPT, inPlanetBattle, lose, arkAt } from './campaign-game.ts';
 import { equip } from './helpers.ts';
 
 /** The battle for a planet is on, for an ark with these mods. */
@@ -123,6 +123,14 @@ test('the ark can\'t be called for its codes once only the flagship is left', as
   assert.ok(!p.game.campaign.mayAskArk);
 });
 
+test('there is no retreat while only the one that came over is there', async () => {
+  const { p } = await cameOver({ codes: 1, phoenix: 1 });
+  assert.ok(p.game.campaign.mayRetreat);
+  p.strike(0);
+  p.tick(2);
+  assert.ok(!p.game.campaign.mayRetreat);
+});
+
 /** With a phoenix core, the first of the player's two ships was lost, and is on its way back. */
 async function onItsWay() {
   const { p, c } = await campaign(), planet = arkAt(p, c, 'planet');
@@ -139,7 +147,9 @@ async function onItsWay() {
 
 test('a ship on its way back is among those still to come', async () => {
   const p = await onItsWay();
-  assert.ok(p.all('data-left')[0].includes('data-left="2"'), p.all('data-left')[0]);
+  const [dots] = p.all('data-left');
+  assert.ok(dots.includes('data-left="2"'), dots);
+  assert.equal(dots.match(/ bg-\(--pc\)/g)?.length, 2, dots);
 });
 
 /** The ships that the result lists as lost. */
@@ -180,6 +190,13 @@ test('a campaign that was lost with its battle can be taken back from the menu, 
   p.assertSays('campaign-panel', 'A new campaign', 'The ark was lost, but its time core still works.', 'Take back the lost battle');
   p.game.campaign.takeBack();
   assert.deepEqual([p.game.state, p.game.campaign.run!.state.battle], ['playing', 'flagship']);
+});
+
+test('a lost campaign is not taken back from the menu over one that began in another tab', async () => {
+  const p = await reloaded(await arkLost()), lost = p.page.localStorage.getItem(KEPT)!;
+  p.page.localStorage.setItem(KEPT, JSON.stringify({ ...JSON.parse(lost), over: null, before: undefined, turn: 30 }));
+  p.game.campaign.takeBack();
+  assert.deepEqual([p.game.state, p.game.campaign.kept!.state.turn], ['menu', 30]);
 });
 
 test('what is kept after a battle was taken back is the battle that is on', async () => {

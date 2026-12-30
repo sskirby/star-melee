@@ -63,7 +63,8 @@ function Starts({ g }: GameProps) {
     shown.current = from.id;
   }, [from.id]);
   return (<>
-    <p className="m-0 phone:text-xs">Every campaign has a new map, takes an hour or so, and is saved after every step. {all.some((s) => !isOpen(record, s)) && 'What you do in it unlocks other ways to set off.'}</p>
+    {/* (On a phone there is no room for both this and the way back into the last one.) */}
+    <p className={cx('m-0 phone:text-xs', g.campaign.kept?.canTakeBack && 'phone:[display:none]')}>Every campaign has a new map, takes an hour or so, and is saved after every step. {all.some((s) => !isOpen(record, s)) && 'What you do in it unlocks other ways to set off.'}</p>
     <ul id="campaign-starts" aria-label="How to set off" className="m-0 grid list-none grid-cols-4 gap-2 p-0 narrow:grid-cols-2 phone:gap-1.5">{all.filter((s) => !s.patron).map((s) => <StartCard key={s.id} g={g} s={s} />)}</ul>
     {backed.length > 0 && <>
       <ListHeading>With a faction behind you</ListHeading>
@@ -102,7 +103,7 @@ function StartCard({ g, s }: GameProps & { s: CampaignStart }) {
 }
 
 /** The way back into the battle that was just lost, for an ark that can take it back. */
-const TakeBack = ({ g }: GameProps) => <Button id="btn-take-back" onClick={() => g.campaign.takeBack()}>{TAKE_BACK.label}</Button>;
+const TakeBack = ({ g, className }: GameProps & { className?: string }) => <Button id="btn-take-back" className={className} onClick={() => g.campaign.takeBack()}>{TAKE_BACK.label}</Button>;
 
 /** In place of the players' columns: the campaign to go on with, or what a new one is like, and the way back into one that was lost with its last battle. */
 function CampaignPanel({ g }: GameProps) {
@@ -117,7 +118,7 @@ function CampaignPanel({ g }: GameProps) {
             {c.state.fleet.map((f, i) => { const s = g.shipById(f.id)!; return <li key={i} data-tip-ship={s.id} data-tip-own={i} title={f.name ? `${f.name}, ${s.name}` : s.name} className="cursor-help rounded-md border border-line bg-field p-1"><ShipPicture g={g} s={s} className="block size-14 phone:size-9" /></li>; })}
           </ul>
           <GiveUp g={g} />
-        </>) : g.campaign.unfit ? <><p className="m-0">{UNFIT}</p><GiveUp g={g} /></> : (<>{c?.canTakeBack && <p className="m-0 flex flex-wrap items-center gap-x-4 gap-y-1">The ark was lost, but its time core still works. <TakeBack g={g} /></p>}<Starts g={g} /></>)}
+        </>) : g.campaign.unfit ? <><p className="m-0">{UNFIT}</p><GiveUp g={g} /></> : (<>{c?.canTakeBack && <p className="m-0 flex flex-wrap items-center gap-x-4 gap-y-1 phone:text-xs">The ark was lost, but its time core still works. <TakeBack g={g} className="phone:px-2.5 phone:py-1 phone:text-xs" /></p>}<Starts g={g} /></>)}
     </Panel>);
 }
 

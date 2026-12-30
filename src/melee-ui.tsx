@@ -167,13 +167,14 @@ const flown = (g: Game, i: number): number => lastFlown((g.world?.ships ?? []).f
 
 /** A dot for each ship that player i has besides the one in the fight, or their team besides those: full while it is still to come. More than there is room for are a number. */
 export function ShipsLeft({ g, i }: PlayerProps) {
-  const { world } = g, fleet = world?.fleets[i] ?? [], after = 1 + flown(g, i), left = fleet.length - after + (world?.ships.some((s) => s.returns && world.fleets[s.player] === fleet) ? 1 : 0);
+  const { world } = g, fleet = world?.fleets[i] ?? [], after = 1 + flown(g, i), back = world?.ships.some((s) => s.returns && world.fleets[s.player] === fleet) ? 1 : 0 /* (one that flies a second time) */, left = fleet.length - after + back;
   const started = world?.teamed ? Math.max(1, world.sides.filter((s, j) => s === world.sides[i] && !world.late[j]).length) : 1; // (partners share the dots: those after the ships they started in, but not in the seats that were empty then)
-  if (fleet.length <= started || (g.melee.mission && world!.holdOut && world!.sides[i] !== OURS) /* more than ever come */) return null;
+  const most = fleet.length - started + back;
+  if (most <= 0 || (g.melee.mission && world!.holdOut && world!.sides[i] !== OURS) /* more than ever come */) return null;
   return (
     <span className="ships-left flex flex-none gap-1" data-left={left} role="img" aria-label={`${left} more ship${left === 1 ? '' : 's'}`}>
-      {fleet.length - started > DOTS ? <span className="flex items-center gap-1 text-2xs leading-none font-bold text-(--pc)"><i className={cx('size-2 rounded-full border border-(--pc)', left ? 'bg-(--pc)' : 'opacity-60')} />{left}</span>
-      : fleet.slice(started).map((_, k) => <i key={k} className={cx('size-2 rounded-full border border-(--pc)', k < left ? 'bg-(--pc)' : 'opacity-60')} />)}
+      {most > DOTS ? <span className="flex items-center gap-1 text-2xs leading-none font-bold text-(--pc)"><i className={cx('size-2 rounded-full border border-(--pc)', left ? 'bg-(--pc)' : 'opacity-60')} />{left}</span>
+      : Array.from({ length: most }, (_, k) => <i key={k} className={cx('size-2 rounded-full border border-(--pc)', k < left ? 'bg-(--pc)' : 'opacity-60')} />)}
     </span>);
 }
 

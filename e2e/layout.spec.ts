@@ -420,6 +420,9 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
     await look(page, 'the improvements');
     await page.evaluate(() => { const g = window.kirbyMelee, { fleet } = g.campaign.run!.state; g.campaign.showImprovements(null); while (fleet.length < 24) fleet.push({ ...fleet[0] }); g.showMenu(); });
     await look(page, 'the menu with a large fleet', { fits: 'but on phones' });
+    await page.evaluate(() => { const g = window.kirbyMelee, { state } = g.campaign.kept!; Object.assign(state, { over: 'lost', tookBack: undefined, before: structuredClone(state) }); g.render(); });
+    await expect(page.locator('#btn-take-back')).toBeVisible();
+    await look(page, 'the menu after a lost battle that can be taken back', { fits: 'but on phones' });
     // Battles: against the flagship (three a side), and a duel, with the longest names there are.
     for (const duel of [false, true]) {
       await page.evaluate(({ duel, mods }) => {
@@ -469,7 +472,7 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
     });
     await page.evaluate(() => {
       const g = window.kirbyMelee, { state } = g.campaign.run!;
-      Object.assign(state, { battle: null, fleet: [], before: structuredClone(state) });
+      Object.assign(state, { battle: null, fleet: [], before: structuredClone(state), mods: [{ id: 'time', level: 1 }] });
       g.showResult();
     });
     await expect(page.locator('#btn-take-back')).toBeVisible();
