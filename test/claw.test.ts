@@ -397,6 +397,15 @@ test('a claw that is lost lets go of what it carries', () => {
   assert.ok(rock.vx > 100, 'it flies on');
 });
 
+test('a claw that a light wall destroys lets go of its rock', () => {
+  const { w, s, t, claw } = thrown();
+  const rock = rockAhead(w, s, 150);
+  assert.ok(until(w, () => !!rock.held));
+  w.walls.push({ id: w.nextId++, kind: 'wall', owner: t, x: claw.x, y: claw.y, dx: 1, dy: 0, t: 9, duration: 9, damage: 5, color: '#fff', alive: true });
+  run(w, 0.05);
+  assert.deepEqual([claw.alive, rock.held], [false, undefined]);
+});
+
 test('a claw turns back at the central body', () => {
   const { w, s } = duel('scrap_krusha', 'red_marlin', { rules: weightless });
   Object.assign(s, { x: -(w.centralBody.r + 200), y: 0 });

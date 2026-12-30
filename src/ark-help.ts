@@ -8,7 +8,7 @@ import { lastFlown, partnersOf, shipAfter, shipsToCome, waitOf } from './sim/gat
 import { turnCoat, turncoatSeat } from './sim/turncoat.ts';
 import { cos, sin } from './trig.ts';
 import type { World } from './sim.ts';
-import type { Point, Ship, Transport } from './entities.ts';
+import type { EveryField, PowerUp, Point, Ship, Transport } from './entities.ts';
 import type { CampaignHelp, ShipConfig } from './types.ts';
 
 /** What the ark can do, in the order of its keys. */
@@ -125,7 +125,8 @@ function sendCrate(world: World, s: Ship, { name, crewShare, color, seconds }: C
   // It keeps up with the ship, unless that is on its way into the central body: then it circles that, as others do.
   const falls = arena.distanceToSegment(centralBody, { x, y }, s.vx * CRATE_FALL, s.vy * CRATE_FALL) < centralBody.r + radius + CRATE_ROOM;
   const { vx, vy } = falls ? orbitVelocity(world, { x, y }) : s;
-  world.add(world.powerUps, { id: world.nextId++, kind: 'powerUp', sent: true, what, x, y, vx, vy, r: radius, presence: 0, t: seconds, duration: seconds, alive: true });
+  const crate: EveryField<PowerUp> = { id: world.nextId++, kind: 'powerUp', what, x, y, vx, vy, r: radius, presence: 0, t: seconds, duration: seconds, alive: true, held: undefined, sent: true };
+  world.add(world.powerUps, crate);
   world.emit({ type: 'powerUp', phase: 'arriving', x, y, color });
 }
 

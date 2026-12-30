@@ -156,7 +156,7 @@ function closest(places: number[], size: number): number[] {
 /** A difference made the short way round. (Nearly always it is that already, and then there is nothing to divide or round.) */
 function short(d: number, size: number): number {
   const half = size / 2;
-  return d < half && d > -half ? d : d - size * Math.round(d / size);
+  return d < half && d > -half ? d + 0 /* (-0 becomes 0, as it does in the sum) */ : d - size * Math.round(d / size);
 }
 
 /** Wrap a coordinate into [-size/2, size/2). */

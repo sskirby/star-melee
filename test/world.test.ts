@@ -3,7 +3,6 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { inspect } from 'node:util';
 import { MAX_BODIES, World } from '../src/sim.ts';
 import { AIPilot } from '../src/ai.ts';
 import { rollTheme } from '../src/theme.ts';
@@ -16,6 +15,7 @@ import type { Drone, Projectile, Ship } from '../src/sim.ts';
 import type { Input, ShipConfig, Slot } from '../src/types.ts';
 import { normAngle, radians } from '../src/angles.ts';
 import { speedOf, courseOf } from '../src/motion.ts';
+import { loadWorld, saveWorld } from '../src/netstate.ts';
 
 test('every ship config loads with both abilities', () => {
   assert.ok(ships.length >= 2);
@@ -784,19 +784,42 @@ test('a world without a limit, as in every offline fight, takes whatever its con
   assert.ok(w.bodies() > MAX_BODIES);
 });
 
-// Things of one kind that differ in which fields they have, or in what order they got them, make every step much slower (EveryField, src/entities.ts).
-test('all ships, rocks, shots and drones of a fight have the same fields in the same order, whatever happens to them', () => {
-  const fields = new Map<string, Set<string>>();
-  for (let i = 0; i < ships.length; i++) { // (one test for all, as the fights take a few seconds)
-    const w = new World(game, [ships[i], ships[(i + 1) % ships.length]], { seed: i + 1 });
-    const pilots = w.ships.map((s) => new AIPilot(w, s));
-    for (let n = 0; n < 15 / w.dt; n++) {
-      w.step(pilots.map((p) => p.update()));
-      for (const e of [...w.ships, ...w.asteroids, ...w.projectiles, ...w.drones]) {
-        if (!fields.has(e.kind)) fields.set(e.kind, new Set());
-        fields.get(e.kind)!.add(Object.keys(e).join());
-      }
-    }
-  }
-  assert.deepEqual([...fields].map(([kind, sorts]) => [kind, sorts.size]).sort(), [['asteroid', 1], ['drone', 1], ['projectile', 1], ['ship', 1]], inspect(fields));
+/** Every order of fields that the ships, rocks, shots and so on of these worlds have, by kind of thing. */
+function fieldOrders(all: Iterable<World>): Record<string, string[]> {
+  const orders: Record<string, Set<string>> = {};
+  for (const w of all) for (const e of [...w.ships, ...w.asteroids, ...w.projectiles, ...w.drones, ...w.mines, ...w.platforms, ...w.powerUps]) (orders[e.kind] ??= new Set()).add(Object.keys(e).join());
+  return Object.fromEntries(Object.entries(orders).map(([kind, found]) => [kind, [...found]]));
+}
+/** A fight between computer pilots, after each of its steps. */
+function* fought(i: number, seconds: number) {
+  const w = new World(game, [ships[i], ships[(i + 1) % ships.length]], { seed: i + 1 });
+  const pilots = w.ships.map((s) => new AIPilot(w, s));
+  for (let n = 0; n < seconds / w.dt; n++) { w.step(pilots.map((p) => p.update())); yield w; }
+}
+
+// Things of one kind that differ in which fields they have, or in their order, make every step much slower (EveryField, src/entities.ts).
+test('all things of a kind have the same fields in the same order, whatever happens in a fight', () => {
+  const orders = fieldOrders((function* () { for (let i = 0; i < ships.length; i++) yield* fought(i, 15); })()); // (one test for all ships, as this takes a few seconds)
+  for (const kind of ['ship', 'asteroid', 'projectile', 'drone']) assert.ok(orders[kind], `no ${kind}`);
+  for (const [kind, found] of Object.entries(orders)) assert.equal(found.length, 1, `${kind}: ${found.join('\n')}`);
+});
+
+test('ships, rocks and shots keep all their fields when a saved world is loaded over their own', () => {
+  let w!: World;
+  for (w of fought(0, 5));
+  const { ship, asteroid, projectile } = fieldOrders([w]);
+  assert.ok(ship && asteroid && projectile);
+  loadWorld(w, saveWorld(w));
+  const after = fieldOrders([w]);
+  assert.deepEqual([after.ship, after.asteroid, after.projectile], [ship, asteroid, projectile]);
+});
+
+test('a shot that a loaded world has where this one had a ship keeps nothing of the ship', () => {
+  const { w, s } = duel('red_marlin', 'dominion_wedge'), state = saveWorld(w);
+  w.useAbility(s, 'primary');
+  const [shot] = saveWorld(w).projectiles;
+  state.projectiles = [{ ...shot, id: s.id }];
+  state.ships[0].id = w.nextId + 1;
+  loadWorld(w, state);
+  assert.ok(!('side' in w.projectiles[0]), Object.keys(w.projectiles[0]).join());
 });

@@ -41,18 +41,18 @@ const short = (d: number, size: number) => d - size * Math.round(d / size);
 const exactly = (size: number) => fc.oneof(
   fc.double({ min: -2 * size, max: 2 * size, noNaN: true }),
   num(-2 * size, 2 * size),
-  fc.constantFrom(-size, -size / 2, -Number.MIN_VALUE, 0, size / 2 - 2 ** -42, size / 2, size),
+  fc.constantFrom(-size, -size / 2, -Number.MIN_VALUE, -0, 0, size / 2 - 2 ** -42, size / 2, size),
 );
 const exactPoint = fc.record({ x: exactly(W), y: exactly(H) });
 
 test('arena: wrapping a position gives exactly what the full sum gives', () => check(exactPoint, (p) => {
   const e = { x: 0, y: 0 };
   arena.place(e, p.x, p.y);
-  assert.ok(e.x === wrapped(p.x, W) && e.y === wrapped(p.y, H), `${e.x},${e.y}, not ${wrapped(p.x, W)},${wrapped(p.y, H)}`);
+  assert.deepEqual([e.x, e.y], [wrapped(p.x, W), wrapped(p.y, H)]);
 }, { runs: 5000 }));
 
 test('arena: the short way gives exactly what the full sum gives', () => check(exactPoint, (d) => {
-  assert.ok(arena.shortX(d.x) === short(d.x, W) && arena.shortY(d.y) === short(d.y, H), `${arena.shortX(d.x)},${arena.shortY(d.y)}`);
+  assert.deepEqual([arena.shortX(d.x), arena.shortY(d.y)], [short(d.x, W), short(d.y, H)]); // (0 and -0 differ here, as they do to a bearing)
 }, { runs: 5000 }));
 
 test('arena: two things touch exactly when they are nearer than their sizes, also right at the edge of it', () => {

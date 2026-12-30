@@ -563,6 +563,25 @@ test('a rock growing in or shrinking away is drawn smaller, so nothing touches i
   assert.ok(w.solidAsteroids().includes(rock));
 });
 
+test('a shot flies through a rock that is still growing in', () => {
+  const w = rockWorld(), [s] = w.ships, rock = w.spawnAsteroid({ ...AT, r: 30 });
+  rock.presence = 0.5;
+  w.useAbility(s, 'primary');
+  const [shot] = w.projectiles;
+  Object.assign(shot, { x: AT.x, y: AT.y, vx: AT.vx, vy: AT.vy });
+  w.step([]);
+  assert.deepEqual([shot.alive, rock.hp], [true, rock.maxHp]);
+});
+
+test('a ramming ship does not hurt a rock that it does not touch, even where a knock at any speed hurts', () => {
+  const w = new World({ ...calm, collisions: { ...calm.collisions, minDamageSpeed: 0 } }, [byId('basilica_dreadnought'), byId('talon_interceptor')], { seed: 1 });
+  w.useAbility(w.ships[0], 'secondary');
+  assert.ok(w.ships[0].buff);
+  const rock = w.spawnAsteroid({ ...AT, r: 30 });
+  w.step([]);
+  assert.equal(rock.hp, rock.maxHp);
+});
+
 test('a shower\'s rock does not leave near a ship that the view of everyone is still on its way to', () => {
   const leaves = (n: number, x: number) => {
     const w = new World({ ...game, asteroids: { ...game.asteroids, layout: 'shower', count: [1, 1], splitMinRadius: 999 } }, ships.slice(0, n), { seed: 5 });
