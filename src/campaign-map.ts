@@ -4,8 +4,8 @@
 // Its pictures of ships, planets and rocks: src/portraits.ts. Its sky: src/skygen.ts.
 // src/campaign-ui.tsx puts it on the page.
 
-import { makeRng, clamp } from './util.ts';
-import { approach } from './curves.ts';
+import { makeRng, clamp, type Rng } from './util.ts';
+import { approach, lerp } from './curves.ts';
 import { FULL_TURN, QUARTER_TURN, angleOf, turned, type Radians } from './angles.ts';
 import { hexCentre, hexDistance, hexesOf, sameHex, WAY_COUNT, type Hex } from './hex.ts';
 import { factOf, guardsOf } from './campaign-words.ts';
@@ -17,8 +17,8 @@ import { runBands } from './texture-jobs.ts';
 import { skyPalettes } from './views/sky.ts';
 import type { Campaign, Place } from './campaign.ts';
 import { type Mover, movesOf, wayOf, wayShown } from './dominion.ts';
-import { bolt, cloudAt, type CloudLook } from './cloud-looks.ts';
 import { hasPlaceModel } from './place-models.ts';
+import { CLOUD_REACH, cloudOver, lightning, type CloudLook } from './map-clouds.ts';
 import type { Portraits } from './portraits.ts';
 import type { Terrain } from './terrain.ts';
 import type { CampaignTerrain, Color, GameConfig, ShipConfig } from './types.ts';
@@ -56,8 +56,12 @@ const DIMMED = 'rgba(4,7,15,0.25)', CLOUD = 'rgba(3,5,12,0.9)';
 const OURS = '#5fd68a', DANGER = '#ff9a80', REACH = '#7fbeff', INK = '#dfe6f3';
 /** The signals that are tracked down, for quest cards that have more than one at once. */
 const SIGNALS = [{ line: '#8fe9ff', fill: 'rgba(110,225,255,0.24)' }, { line: '#e3a6ff', fill: 'rgba(205,120,255,0.24)' }] as const;
-/** The clouds of terrain. */
-const CLOUDS = { nebula: ['rgba(255,95,170,0.5)', 'rgba(70,190,220,0.42)', 'rgba(170,90,230,0.48)'], storm: ['rgba(90,60,200,0.42)', 'rgba(60,80,170,0.4)', 'rgba(150,120,255,0.25)'] } as const;
+/** The clouds of terrain, and how many CSS pixels a dot of them is across: they are soft. */
+const CLOUDS: Partial<Record<CampaignTerrain['look'], CloudLook>> = { nebula: 'nebula', storm: 'cyclone', belt: 'dust' }, CLOUD_GRAIN = 1.5;
+/** How many rocks lie in a hex of a belt, and the least and most they are across, in hexes: many small ones, and few large. */
+const ROCKS_IN_HEX = 24, ROCK = { least: 0.07, most: 0.33 };
+/** The part of a storm's hexes that lightning strikes in, and how a bolt is drawn, from its glow to its core: how wide, in hexes. */
+const STRUCK = 0.7, BOLT = [{ wide: 0.16, color: 'rgba(120,90,255,0.22)' }, { wide: 0.065, color: 'rgba(170,150,255,0.6)' }, { wide: 0.024, color: '#ffffff' }] as const;
 const LOOK = (): string => (window as unknown as { LOOK?: string }).LOOK ?? '';
 const PLATES: Record<string, string> = { mine: '#ffb84a', wrecks: '#ffb84a', derelict: '#ffb84a', lastArk: '#ffb84a', convoy: '#ffb84a', station: '#7fe0a0', shipyard: '#7fe0a0', refugees: '#7fe0a0', market: '#7fe0a0', call: '#7fe0a0', rival: '#7fe0a0', gate: '#ff7a6b', relay: '#ff7a6b', listeningPost: '#ff7a6b', vault: '#6ff5dc', nest: '#b8ff4a' };
 const GLYPHS: Record<string, string> = {
@@ -100,6 +104,12 @@ function spotOf({ x, y }: { x: number; y: number }, { hex, width, top, across, d
   return { x: width / 2 + (x + Math.sqrt(3) / 2 + MARGIN - across / 2) * scale * hex, y: top + down * scale * deep * FAR * TILT * hex, hex: scale * hex, flat: scale * TILT };
 }
 
+/** spotOf the other way round: which spot of the flat map is drawn here. */
+function flatSpot(x: number, y: number, { hex, width, top, across, deep }: MapSize): { x: number; y: number } {
+  const far = (y - top) / (deep * FAR * TILT * hex), down = far / (FAR + (1 - FAR) * far), scale = FAR / (1 - (1 - FAR) * down);
+  return { x: (x - width / 2) / (scale * hex) + across / 2 - Math.sqrt(3) / 2 - MARGIN, y: down * deep - 1 - MARGIN };
+}
+
 /** The hex at a spot on the map, or null outside it. `places`: those whose fact is written over them, which stands out over the hexes behind. */
 export function hexAt(map: { width: number; height: number }, size: MapSize, x: number, y: number, places: readonly Hex[] = []): Hex | null {
   const over = places.find((p) => {
@@ -107,9 +117,7 @@ export function hexAt(map: { width: number; height: number }, size: MapSize, x: 
     return up > FACT.from && up < FACT.to && Math.abs(x - at.x) < FACT.beside * at.hex;
   });
   if (over) return { row: over.row, col: over.col };
-  // spotOf the other way round
-  const { hex, width, top, across, deep } = size, far = (y - top) / (deep * FAR * TILT * hex), down = far / (FAR + (1 - FAR) * far), scale = FAR / (1 - (1 - FAR) * down);
-  const flat = { x: (x - width / 2) / (scale * hex) + across / 2 - Math.sqrt(3) / 2 - MARGIN, y: down * deep - 1 - MARGIN };
+  const flat = flatSpot(x, y, size);
   let best: Hex | null = null, least = 1;
   for (const h of hexesOf(map)) {
     const at = hexCentre(h), d = Math.hypot(at.x - flat.x, at.y - flat.y);
@@ -124,6 +132,9 @@ export function headingTo(from: { x: number; y: number }, to: { x: number; y: nu
   return x || y ? turned(angleOf(x, y), QUARTER_TURN) : null;
 }
 
+/** A cloud as it is painted, and where on the map. */
+interface CloudPicture { canvas: HTMLCanvasElement; x: number; y: number; width: number; height: number }
+
 export class MapPainter {
   private readonly canvas: HTMLCanvasElement;
   private size: MapSize = mapSize({ width: 1, height: 1 }, { width: 1, height: 1 });
@@ -133,6 +144,8 @@ export class MapPainter {
   private ark: { x: number; y: number; turn: Radians } = { x: 0, y: 0, turn: QUARTER_TURN };
   /** Where it is going, or is. */
   private goal = { x: 0, y: 0 };
+  /** The clouds on the map now, by what decides how they look. */
+  private clouds = new Map<string, CloudPicture>();
   private sky: HTMLCanvasElement | null = null;
   private skySeed: number | null = null;
   private frame = 0;
@@ -146,6 +159,7 @@ export class MapPainter {
   /** Fit the map into this much room, which it is larger than if its hexes would be smaller than `least`. Returns its size. */
   fit(room: { width: number; height: number }, map: { width: number; height: number }, least?: number): MapSize {
     this.size = mapSize(map, room, least);
+    this.clouds.clear();
     const ratio = Math.min(window.devicePixelRatio || 1, 2), { width, height } = this.size;
     Object.assign(this.canvas, { width: width * ratio, height: height * ratio });
     Object.assign(this.canvas.style, { width: `${width}px`, height: `${height}px` });
@@ -319,47 +333,34 @@ export class MapPainter {
     return c.terrain.flatMap((t, i) => t.hexes.map((h, k) => ({ h, kind: c.terrainOf(t), t, own: c.state.seed % 1000 + i * 131 + k * 17 }))).filter(({ h, kind }) => looks.includes(kind.look) && c.isSeen(h)).sort((a, b) => a.h.row - b.h.row);
   }
 
-  /** Nebulas and storms: soft cloud that runs over the edges of their hexes. */
-  private readonly cloudPictures = new Map<string, { canvas: HTMLCanvasElement; x: number; y: number; w: number; h: number }>();
+  /** Storms, nebulas and the dust of belts: each is painted once for the hexes of it that the player can see. */
   private paintClouds(g: CanvasRenderingContext2D): void {
-    const style = LOOK(), { campaign: c } = this.view!;
-    if (style) {
-      for (const [i, t] of c.terrain.entries()) {
-        const kind = c.terrainOf(t), hexes = t.hexes.filter((h) => c.isSeen(h)).map(hexCentre);
-        const look: CloudLook | null = kind.look === 'nebula' ? 'nebula' : kind.look === 'belt' ? 'dust' : kind.look === 'storm' ? (style.includes('2') ? 'cyclone' : style.includes('3') ? 'plasma' : 'thunderhead') : null;
-        if (!look || !hexes.length) continue;
-        const key = `${i} ${look} ${JSON.stringify(hexes)} ${this.size.width} ${this.size.height}`;
-        let pic = this.cloudPictures.get(key);
-        if (!pic) {
-          const spots = hexes.map((h) => spotOf(h, this.size)), pad = this.size.hex * 1.6, x0 = Math.min(...spots.map((s) => s.x)) - pad, y0 = Math.min(...spots.map((s) => s.y)) - pad;
-          const w = Math.max(...spots.map((s) => s.x)) + pad - x0, h = Math.max(...spots.map((s) => s.y)) + pad - y0, canvas = document.createElement('canvas');
-          canvas.width = Math.ceil(w); canvas.height = Math.ceil(h);
-          const q = canvas.getContext('2d')!, image = q.createImageData(canvas.width, canvas.height), at = cloudAt(look, hexes, c.state.seed + i * 13);
-          const { hex, width, top, across, deep } = this.size;
-          for (let py = 0; py < canvas.height; py++) {
-            const far = (y0 + py - top) / (deep * FAR * TILT * hex), down = far / (FAR + (1 - FAR) * far), scale = FAR / (1 - (1 - FAR) * down), y = down * deep - 1 - MARGIN;
-            for (let px = 0; px < canvas.width; px++) {
-              const x = (x0 + px - width / 2) / (scale * hex) + across / 2 - Math.sqrt(3) / 2 - MARGIN, [r, gg, b, a] = at(x, y);
-              image.data.set([r, gg, b, a * 255], (py * canvas.width + px) * 4);
-            }
-          }
-          q.putImageData(image, 0, 0);
-          this.cloudPictures.set(key, pic = { canvas, x: x0, y: y0, w: canvas.width, h: canvas.height });
-        }
-        g.drawImage(pic.canvas, pic.x, pic.y, pic.w, pic.h);
-      }
-      return;
+    const { campaign: c } = this.view!, now = new Map<string, CloudPicture>();
+    for (const [i, t] of c.terrain.entries()) {
+      const look = CLOUDS[c.terrainOf(t).look], seen = t.hexes.filter((h) => c.isSeen(h));
+      if (!look || !seen.length) continue;
+      const key = JSON.stringify([look, i, t.hexes, seen]), cloud = this.clouds.get(key) ?? this.cloudPicture(look, t.hexes, seen, c.state.seed % 1000 + i * 131);
+      now.set(key, cloud);
+      g.drawImage(cloud.canvas, cloud.x, cloud.y, cloud.width, cloud.height);
     }
-    g.save();
-    for (const { h, kind, own } of this.terrainInSight('nebula', 'storm')) {
-      const rng = makeRng(own), centre = hexCentre(h), colors = CLOUDS[kind.look as keyof typeof CLOUDS];
-      g.globalCompositeOperation = 'lighter';
-      for (let k = 0; k < 6; k++) {
-        const a = rng() * FULL_TURN, out = 0.2 + rng() * 0.5, spot = spotOf({ x: centre.x + Math.cos(a) * out, y: centre.y + Math.sin(a) * out }, this.size);
-        onMap(g, spot, () => glow(g, spot.hex * rng.range(0.7, 1.25), colors[k % colors.length]));
-      }
+    this.clouds = now;
+  }
+
+  private cloudPicture(look: CloudLook, hexes: readonly Hex[], seen: readonly Hex[], seed: number): CloudPicture {
+    const spots = seen.map((h) => placeOf(h, this.size)), pad = this.size.hex * CLOUD_REACH, canvas = document.createElement('canvas'), g = canvas.getContext('2d');
+    const x = Math.min(...spots.map((s) => s.x)) - pad, y = Math.min(...spots.map((s) => s.y)) - pad;
+    const width = Math.max(...spots.map((s) => s.x)) + pad - x, height = Math.max(...spots.map((s) => s.y)) + pad - y;
+    canvas.width = Math.ceil(width / CLOUD_GRAIN);
+    canvas.height = Math.ceil(height / CLOUD_GRAIN);
+    const picture = { canvas, x, y, width: canvas.width * CLOUD_GRAIN, height: canvas.height * CLOUD_GRAIN };
+    if (!g) return picture;
+    const image = g.createImageData(canvas.width, canvas.height), at = cloudOver(look, hexes.map(hexCentre), seen.map(hexCentre), seed);
+    for (let row = 0; row < canvas.height; row++) for (let col = 0; col < canvas.width; col++) {
+      const spot = flatSpot(x + (col + 0.5) * CLOUD_GRAIN, y + (row + 0.5) * CLOUD_GRAIN, this.size), [red, green, blue, cover] = at(spot.x, spot.y);
+      image.data.set([red, green, blue, cover * 255], (row * canvas.width + col) * 4);
     }
-    g.restore();
+    g.putImageData(image, 0, 0);
+    return picture;
   }
 
   /** Stars, black holes, rocks, and the lightning of storms. */
@@ -376,49 +377,36 @@ export class MapPainter {
         g.restore();
         const [one, two] = t.hexes;
         if (kind.leads && c.isCharted(h) && sameHex(h, one)) this.dotted(g, one, two);
-      } else if (kind.look === 'belt' && LOOK()) {
-        for (const k of Array.from({ length: 24 }, (_, k) => k)) {
-          const dx = rng.range(-0.95, 0.95), dy = rng.range(-0.85, 0.85), size = 0.07 + 0.26 * rng() ** 3;
-          g.globalAlpha = 0.65 + 0.35 * rng();
+      } else if (kind.look === 'belt') {
+        for (let k = 0; k < ROCKS_IN_HEX; k++) {
+          const dx = rng.range(-0.95, 0.95), dy = rng.range(-0.85, 0.85), size = lerp(ROCK.least, ROCK.most, rng() ** 3);
+          g.globalAlpha = rng.range(0.65, 1);
           picture(g, portraits.rock(own % 40 + k % 5), x + dx * s, spot.y + dy * s, size * s, own + k);
         }
         g.globalAlpha = 1;
-      } else if (kind.look === 'belt') {
-        for (let k = 0; k < 7; k++) {
-          const dx = rng.range(-0.75, 0.75), dy = rng.range(-0.6, 0.6), size = rng.range(0.16, 0.42);
-          picture(g, portraits.rock(own % 40 + k % 3), x + dx * s, y + s * HOVER + dy * s, size * s, own + k);
-        }
-      } else if (LOOK()) {
-        if (LOOK().includes('3')) continue;
-        const cyclone = LOOK().includes('2'), a = rng() * FULL_TURN, long = cyclone ? 0.55 : 0.75;
-        if (rng() < 0.3) continue;
-        const from: [number, number] = [x + Math.cos(a) * s * long, spot.y + Math.sin(a) * s * long * 0.7], to: [number, number] = [2 * x - from[0] + rng.range(-0.2, 0.2) * s, 2 * spot.y - from[1]];
-        g.save();
-        g.globalCompositeOperation = 'lighter';
-        g.save(); g.translate(...from); glow(g, s * 0.75, 'rgba(150,130,255,0.6)'); g.restore();
-        g.lineJoin = g.lineCap = 'round';
-        for (const { pts, strength } of bolt(rng, from, to)) for (const [w, color] of [[0.16, 'rgba(120,90,255,0.22)'], [0.065, 'rgba(170,150,255,0.6)'], [0.024, '#ffffff']] as const) {
-          g.beginPath(); for (const p of pts) g.lineTo(...p);
-          g.strokeStyle = color; g.lineWidth = s * w * (0.35 + 0.65 * strength); g.globalAlpha = 0.35 + 0.65 * strength; g.stroke();
-        }
-        g.restore();
-      } else {
-        g.save();
-        g.strokeStyle = '#d9c8ff';
-        g.shadowColor = '#a57bff';
-        g.shadowBlur = s * 0.25;
-        for (let k = 0; k < 2; k++) {
-          let bx = x + rng.range(-0.55, 0.55) * s, by = spot.y - rng.range(0.35, 0.6) * s;
-          g.lineWidth = s * (k ? 0.03 : 0.05);
-          g.globalAlpha = k ? 0.5 : 0.85;
-          g.beginPath();
-          g.moveTo(bx, by);
-          for (let n = 0; n < 4; n++) { bx += rng.range(-0.18, 0.18) * s; by += rng.range(0.12, 0.26) * s; g.lineTo(bx, by); }
-          g.stroke();
-        }
-        g.restore();
-      }
+      } else if (rng() < STRUCK) this.paintLightning(g, spot, rng);
     }
+  }
+
+  /** A bolt across a hex of a storm, with a glow where it starts. */
+  private paintLightning(g: CanvasRenderingContext2D, { x, y, hex: s }: Spot, rng: Rng): void {
+    const a = rng() * FULL_TURN, dx = Math.cos(a) * s * 0.55, dy = Math.sin(a) * s * 0.4, from = { x: x + dx, y: y + dy };
+    g.save();
+    g.globalCompositeOperation = 'lighter';
+    g.save();
+    g.translate(from.x, from.y);
+    glow(g, s * 0.75, 'rgba(150,130,255,0.6)');
+    g.restore();
+    g.lineJoin = g.lineCap = 'round';
+    for (const { points, strength } of lightning(rng, from, { x: x - dx, y: y - dy })) for (const { wide, color } of BOLT) {
+      g.beginPath();
+      for (const p of points) g.lineTo(p.x, p.y);
+      g.strokeStyle = color;
+      g.lineWidth = s * wide * lerp(0.35, 1, strength);
+      g.globalAlpha = lerp(0.35, 1, strength);
+      g.stroke();
+    }
+    g.restore();
   }
 
   /** A line of dots from one hex to another, straight across the map. */
