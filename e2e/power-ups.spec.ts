@@ -7,7 +7,7 @@ test('a power-up out of view is pointed to, and one at work on a ship is named w
   const place = (x: number) => page.evaluate((x) => {
     const k = window.kirbyMelee, w = k.world!;
     w.ships.forEach((s, i) => Object.assign(s, { x: x + i * 300, y: 700, vx: 0, vy: 0 }));
-    Object.assign(w.powerUps[0], { x: 0, y: 700, vx: 0, vy: 0, presence: undefined });
+    Object.assign(w.powerUps[0], { x: 0, y: 700, vx: 0, vy: 0, presence: 1 });
     k.renderer.updateCamera(w, 0, true);
     k.tick(1 / 60);
   }, x);

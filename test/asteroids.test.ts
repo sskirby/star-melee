@@ -374,7 +374,7 @@ function wrappedInSight() {
 
 test('a shower rock that wraps in sight of a ship keeps flying, whole', () => {
   const { w, a } = wrappedInSight();
-  assert.ok(a.lapped && !a.leaving && a.presence === undefined);
+  assert.ok(a.lapped && !a.leaving && a.presence === 1);
   assert.equal(w.solidAsteroids().length, 1);
 });
 
@@ -459,7 +459,7 @@ for (const layout of ['belt', 'shower'] as const) {
 
   test(`a rock that comes back in a ${layout} grows in, clear of the others`, () => {
     const { w, back } = respawned();
-    assert.ok((back.presence ?? 1) < 0.1, 'popped up at full size');
+    assert.ok(back.presence < 0.1, 'popped up at full size');
     for (const a of w.asteroids) if (a !== back && a.alive) assert.ok(!w.arena.touching(back, a), 'came back on top of another rock');
   });
 }
@@ -498,7 +498,7 @@ test('the new rocks of a meteor shower come in out of sight', () => {
 });
 
 test('a new shower rock grows in rather than popping up', () => {
-  for (const { rock } of showerArrivals().arrivals) assert.ok((rock.presence ?? 1) < 0.1);
+  for (const { rock } of showerArrivals().arrivals) assert.ok(rock.presence < 0.1);
 });
 
 test('a meteor shower comes in at the upwind edges', () => {
@@ -522,9 +522,9 @@ test('a shower rock that wrapped and went out of sight shrinks away rather than 
   let leaving: Asteroid | undefined;
   for (let i = 0; i < 10 / w.dt && !(leaving = w.asteroids.find((a) => a.leaving)); i++) stepWatched(w);
   assert.ok(leaving, 'a rock on its way out');
-  const before = leaving.presence!;
+  const before = leaving.presence;
   stepWatched(w);
-  assert.ok(!leaving.alive || leaving.presence! < before);
+  assert.ok(!leaving.alive || leaving.presence < before);
 });
 
 test('an asteroid hurts by the force of the knock: light ships and small rocks less', () => {
@@ -559,7 +559,7 @@ test('a rock growing in or shrinking away is drawn smaller, so nothing touches i
   assert.equal(rock.hp, hp);
   assert.ok(Math.abs(s.vx - 300) < 1, 'and keeps going');
   // Once whole it is solid again.
-  while (rock.presence !== undefined) w.step([]);
+  while (rock.presence < 1) w.step([]);
   assert.ok(w.solidAsteroids().includes(rock));
 });
 
@@ -606,7 +606,7 @@ function stormy(storm: StormConfig | undefined, { asteroids = {}, seed = 3 }: { 
     for (let i = 0; i < seconds / w.dt; i++) {
       for (const s of w.ships) s.crew = s.cfg.crew;
       w.step([]);
-      for (const a of w.asteroids) if (a.presence !== undefined && !a.leaving && !had.has(a.id) && !seen.has(a.id)) seen.set(a.id, { ...a });
+      for (const a of w.asteroids) if (a.presence < 1 && !a.leaving && !had.has(a.id) && !seen.has(a.id)) seen.set(a.id, { ...a });
     }
     return [...seen.values()];
   };

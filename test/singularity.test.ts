@@ -106,7 +106,7 @@ test('rocks, drones and power-ups that touch it are destroyed, and a rock leaves
   w.useAbility(t, 'secondary');
   Object.assign(w.drones[0], { x: well.x, y: well.y + CORE + 5, vx: 0, vy: 0 });
   const p = spawnPowerUp(w)!;
-  Object.assign(p, { x: well.x, y: well.y - CORE - 5, vx: 0, vy: 0, presence: undefined });
+  Object.assign(p, { x: well.x, y: well.y - CORE - 5, vx: 0, vy: 0, presence: 1 });
   run(w, 0.3);
   assert.deepEqual([w.asteroids.length, w.drones.length, p.alive], [0, 0, false]);
 });

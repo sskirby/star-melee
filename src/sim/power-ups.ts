@@ -15,6 +15,7 @@ import type { PowerUpKind } from '../types.ts';
 import type { EveryField, PowerUp, Point, Ship } from '../entities.ts';
 import { pullPerDistance } from '../motion.ts';
 import { hypot } from '../trig.ts';
+import { isWhole } from './common.ts';
 
 /** Places round the orbit to choose from: the one nearest to being as far from one ship as from the other is taken. */
 const PLACES = 32;
@@ -32,9 +33,10 @@ export function updatePowerUps(world: World): void {
     if (!p.alive || p.held) continue; // a claw has brought it home, or is about to (src/sim/claw.ts)
     easePull(world, p);
     world.integrate(p, true);
-    if (p.presence === undefined) drawIn(world, p);
-    if (p.presence !== undefined) {
-      p.presence = arrived(p.presence, dt, cfg.arrivalSeconds);
+    const whole = isWhole(p);
+    if (whole) drawIn(world, p);
+    if (!whole) {
+      p.presence = cfg.arrivalSeconds > 0 ? Math.min(1, p.presence + dt / cfg.arrivalSeconds) : 1;
     } else {
       const taker = whoTakes(world, p);
       if (taker) { take(world, p, taker); continue; }
@@ -96,12 +98,6 @@ export function orbitVelocity(world: World, at: Point): { vx: number; vy: number
   const dx = arena.dx(centralBody, at), dy = arena.dy(centralBody, at), d = hypot(dx, dy);
   const v = d > 0 ? Math.sqrt(world.GM / d) * world.game.powerUps.orbitSpeedMultiplier : 0;
   return d > 0 ? { vx: (-dy / d) * v, vy: (dx / d) * v } : { vx: 0, vy: 0 };
-}
-
-/** How much of an arriving power-up is there a step later: undefined once it all is. */
-function arrived(presence: number, dt: number, seconds: number): number | undefined {
-  const now = seconds > 0 ? presence + dt / seconds : 1;
-  return now >= 1 ? undefined : now;
 }
 
 /** A power-up starts to arrive: `what` it is, or one rolled by weight. Null if the config has none to give. */

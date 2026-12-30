@@ -37,7 +37,7 @@ const THINGS: { [L in ListName]: (Entity | Other) & { kind: World[L][number]['ki
   walls: { kind: 'wall', weight: 1 / 10, numbers: ({ walls }) => [walls.length, ...walls.flatMap((w) => [w.x, w.y, w.t])] },
   // A match has its hazard from start to end, or as long as its central body is the same, whose numbers follow: so not how many there are.
   hazards: { kind: 'hazard', numbers: (w) => [...w.hazards.flatMap((z) => [HAZARD_PHASES.indexOf(z.phase), z.t, z.angle, z.front, z.caught.length]), ...bodyNumbers(w)] },
-  powerUps: { kind: 'powerUp', numbers: (w) => [w.powerUpTimer, ...w.powerUps.flatMap((p) => [p.id, p.x, p.y, p.presence ?? 1, p.t])] },
+  powerUps: { kind: 'powerUp', numbers: (w) => [w.powerUpTimer, ...w.powerUps.flatMap((p) => [p.id, p.x, p.y, p.presence, p.t])] },
   gates: { kind: 'gate', numbers: ({ gates }) => gates.flatMap((g) => [g.id, g.x, g.y, g.t]) },
   platforms: { kind: 'platform', numbers: ({ platforms }) => platforms.flatMap((p) => [p.id, p.x, p.y, p.angle, p.hp, p.aim, p.rest]) },
   convoys: { kind: 'convoy', numbers: ({ convoys }) => convoys.flatMap((c) => [c.sent, c.caught, c.away, c.t]) },
@@ -51,7 +51,7 @@ const THINGS: { [L in ListName]: (Entity | Other) & { kind: World[L][number]['ki
 /** The central body's, in a match where it changes. */
 function bodyNumbers(w: World): number[] {
   if (!w.bodyChanges) return [];
-  return [w.bodiesSoFar, w.bendingSince ?? -1, w.bodyChange?.since ?? Infinity, w.centralBody.r, w.GM, ...[...w.mines, ...w.platforms].map((e) => e.presence ?? 1)];
+  return [w.bodiesSoFar, w.bendingSince ?? -1, w.bodyChange?.since ?? Infinity, w.centralBody.r, w.GM, ...[...w.mines, ...w.platforms].map((e) => e.presence)];
 }
 
 export const LISTS = Object.keys(THINGS) as ListName[];

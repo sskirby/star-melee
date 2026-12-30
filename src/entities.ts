@@ -41,11 +41,11 @@ export interface Asteroid extends Body {
   /** Hanging on to a claw (src/sim/claw.ts). */
   held?: Hold;
   /**
-   * How much of a rock is there, 0 to 1 (missing = all of it): a new rock grows
+   * How much of a rock is there, 0 to 1: a new rock grows
    * in, and a shower rock shrinks away once it has wrapped and is out of sight.
    * Nothing hits or bumps a rock until it's whole (World.solidAsteroids).
    */
-  presence?: number;
+  presence: number;
   /** On its way from a belt to a shower or back, until it moves as the new one does (src/sim/bend.ts). */
   bending?: boolean;
   /** Sent at a ship to protect (src/sim/ward.ts), so not one of the arena's own. */
@@ -73,8 +73,8 @@ export interface Platform extends Body {
   rest: number;
   /** How far from the middle of the central body its orbit is. */
   out: number;
-  /** How far it is on its way up from a new central body, or down into the one that goes (src/sim/launch.ts), from 0 to 1. It does nothing then, and nothing touches it. */
-  presence?: number;
+  /** How far it is on its way up from a new central body, or down into the one that goes (src/sim/launch.ts), from 0 to 1. Below 1 it does nothing, and nothing touches it. */
+  presence: number;
   /** It is on its way down: out of its orbit, or back the way it came as it hadn't got there yet. */
   leaving?: 'dive' | 'back';
 }
@@ -91,7 +91,7 @@ export interface Mine extends Body {
   /** Seconds until it blows up, once it is set off. 0 until then. */
   fuse: number;
   /** As for a platform. */
-  presence?: number;
+  presence: number;
   leaving?: 'dive' | 'back';
 }
 
@@ -495,8 +495,8 @@ export interface PowerUp extends Moving {
   /** Its settings: one of game.json powerUps.kinds. */
   what: PowerUpKind;
   r: number;
-  /** How much of it is there while it arrives, 0 to 1 (missing = all of it). Nobody can take it until it is whole. */
-  presence?: number;
+  /** How much of it is there, 0 to 1. Nobody can take it until it is whole. */
+  presence: number;
   /** Seconds until it goes, once it is whole, and how many that was to begin with. */
   t: number;
   duration: number;

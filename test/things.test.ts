@@ -60,9 +60,9 @@ test('the fingerprint of a world is the same as in the releases with this PROTOC
   assert.equal(hashWorld(oneOfEverything() as World), 2301509202);
 });
 
-test('so is that of a world where what may be missing is', () => {
+test('so is that of a world where what may be missing is, and everything is whole', () => {
   const w = oneOfEverything() as World;
-  for (const thing of [...w.powerUps, ...w.platforms, ...w.mines]) delete thing.presence;
+  for (const thing of [...w.powerUps, ...w.platforms, ...w.mines]) thing.presence = 1;
   Object.assign(w, { bendingSince: null, bodyChange: null, hulks: [{ ...w.hulks[0], by: null }] });
   assert.equal(hashWorld(w), 1469354645);
 });

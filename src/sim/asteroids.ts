@@ -15,6 +15,7 @@ import { unseen } from '../framing.ts';
 import { willHit } from './ward.ts';
 import { cos, hypot, sin } from '../trig.ts';
 import { speedOf } from '../motion.ts';
+import { isWhole } from './common.ts';
 
 /** Keep a new rock at least this far from a ship's hull. */
 const SHIP_CLEARANCE = 160;
@@ -165,11 +166,9 @@ export function moveAsteroids(world: World): void {
       arriving++;
     }
     if (a.leaving) {
-      a.presence = (a.presence ?? 1) - fade;
+      a.presence -= fade;
       if (a.presence <= 0) a.alive = false;
-    } else if (a.presence !== undefined) {
-      a.presence = a.presence + fade >= 1 ? undefined : a.presence + fade;
-    }
+    } else if (!isWhole(a)) a.presence = Math.min(1, a.presence + fade);
   }
   // Each rock that passed through makes way for a new one upwind, at once
   // (unless fragments already make up the number).

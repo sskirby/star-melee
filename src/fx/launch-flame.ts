@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { clamp01 } from '../curves.ts';
 import { Emission } from '../emission.ts';
 import { speedOf } from '../motion.ts';
+import { isWhole } from '../sim/common.ts';
 import { hot, type ViewHost } from '../views/view.ts';
 import type { Mine, Platform } from '../entities.ts';
 
@@ -15,10 +16,10 @@ const RATE = 130, SPREAD = 9, LASTS = 1.3;
 const ENGINE_OFF = 0.88;
 /** How big the flame is, as a share of the thing's own size. */
 const FLAME = 0.45;
-/** How far up its ring begins to show, and how much of it does until the thing is armed: it may have to wait for a ship to go. */
+/** How far up its ring begins to show, and how much of it does until the thing is armed. */
 const RING_FROM = 0.85, UNARMED = 0.35;
 
-export const ringShows = ({ presence }: Mine | Platform): number => (presence === undefined ? 1 : UNARMED * clamp01((presence - RING_FROM) / (1 - RING_FROM)));
+export const ringShows = ({ presence }: Mine | Platform): number => (isWhole({ presence }) ? 1 : UNARMED * clamp01((presence - RING_FROM) / (1 - RING_FROM)));
 
 export class LaunchFlame {
   /** Goes with what it pushes, and is as small as that. */
@@ -33,7 +34,7 @@ export class LaunchFlame {
   }
 
   update(e: Mine | Platform, frameDt: number): void {
-    const speed = speedOf(e), lit = e.presence !== undefined && !e.leaving && e.presence < ENGINE_OFF && speed > 0;
+    const speed = speedOf(e), lit = !e.leaving && e.presence < ENGINE_OFF && speed > 0;
     this.obj.visible = lit;
     if (!lit) return;
     const x = -e.vx / speed * e.r, y = -e.vy / speed * e.r, count = this.sparks.due(RATE, frameDt), size = this.obj.parent!.scale.x;

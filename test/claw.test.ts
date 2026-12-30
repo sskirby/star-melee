@@ -262,7 +262,7 @@ test('a claw brings home a power-up, which is then the ship\'s', () => {
   const { w, s, claw } = thrown();
   const crew = weightless.powerUps.kinds.find((k) => k.crewShare)!;
   const p = spawnPowerUp(w, crew)!;
-  Object.assign(p, { presence: undefined, x: s.x + 300, y: s.y, vx: 0, vy: 0 });
+  Object.assign(p, { presence: 1, x: s.x + 300, y: s.y, vx: 0, vy: 0 });
   s.crew = 10;
   let hits = 0, whirled = false;
   w.onEvent = (e) => { if (e.type === 'impact') hits++; };
@@ -276,7 +276,7 @@ test('a claw brings home a power-up, which is then the ship\'s', () => {
 test('a power-up on the chain is nobody else\'s, does not run out, and is given once', () => {
   const d = thrown('zealot_lantern'), { w, s, claw } = d;
   const p = spawnPowerUp(w, weightless.powerUps.kinds.find((k) => k.crewShare)!)!;
-  Object.assign(p, { presence: undefined, x: s.x + 200, y: s.y, vx: 0, vy: 0, t: 0.6 });
+  Object.assign(p, { presence: 1, x: s.x + 200, y: s.y, vx: 0, vy: 0, t: 0.6 });
   s.crew = 20;
   const taken: number[] = [];
   w.onEvent = (e) => { if (e.type === 'powerUp' && e.phase === 'taken') taken.push(e.id); };
@@ -290,7 +290,7 @@ test('a power-up on the chain is nobody else\'s, does not run out, and is given 
 test('a power-up on a claw that is lost circles on, and does not fly off as fast as the claw', () => {
   const { w, s, claw } = thrown('red_marlin', still);
   const p = spawnPowerUp(w, weightless.powerUps.kinds.find((k) => k.crewShare)!)!;
-  Object.assign(p, { presence: undefined, x: s.x + 200, y: s.y, vx: 0, vy: 0 });
+  Object.assign(p, { presence: 1, x: s.x + 200, y: s.y, vx: 0, vy: 0 });
   assert.ok(until(w, () => !!p.held));
   w.damageShip(s, 999);
   w.step([{}]); w.step([{}]);
@@ -303,7 +303,7 @@ test('a power-up on a claw that is lost circles on, and does not fly off as fast
 function mineAsItArrives(crew: number, mineFirst: boolean, kind: 'crewShare' | 'shieldSeconds') {
   const { w, s, t, claw } = thrown('mine_layer');
   const what = weightless.powerUps.kinds.find((k) => k[kind])!, p = spawnPowerUp(w, what)!;
-  Object.assign(p, { presence: undefined, x: s.x + 300, y: s.y, vx: 0, vy: 0 });
+  Object.assign(p, { presence: 1, x: s.x + 300, y: s.y, vx: 0, vy: 0 });
   assert.ok(until(w, () => !!p.held));
   s.crew = crew;
   const { radius } = ability(s.cfg, 'secondary', 'projectile').tether!.spin!;
@@ -333,7 +333,7 @@ for (const [crew, left] of [[4, 0], [20, 14]]) {
 test('no pilot goes after a power-up that hangs on a claw', () => {
   const { w, s, t, claw } = thrown();
   const p = spawnPowerUp(w, weightless.powerUps.kinds.find((k) => k.seconds)!)!;
-  Object.assign(p, { presence: undefined, x: claw.x + 60, y: claw.y, vx: 0, vy: 0 });
+  Object.assign(p, { presence: 1, x: claw.x + 60, y: claw.y, vx: 0, vy: 0 });
   Object.assign(t, { x: s.x + 200, y: s.y + 150 });
   const fetching = () => new AIPilot(w, t).powerUpToFetch();
   assert.ok(fetching(), 'loose, it is worth having');
@@ -345,7 +345,7 @@ test('a claw with a rock and a power-up gives its ship the power-up at once, and
   const { w, s, claw } = thrown(), rock = rockAhead(w, s, 300);
   assert.ok(until(w, () => !!rock.held));
   const p = spawnPowerUp(w, weightless.powerUps.kinds.find((k) => k.crewShare)!)!;
-  Object.assign(p, { presence: undefined, x: s.x + 180, y: s.y, vx: 0, vy: 0 });
+  Object.assign(p, { presence: 1, x: s.x + 180, y: s.y, vx: 0, vy: 0 });
   assert.ok(until(w, () => !!p.held));
   assert.ok(until(w, () => !!claw.whirl));
   assert.deepEqual([p.alive, rock.held?.by], [false, claw.id]);
@@ -579,7 +579,7 @@ test('a saved world keeps the claw, its ship and its cargo', () => {
   const rock = rockAhead(w, s, 250);
   const p = spawnPowerUp(w, weightless.powerUps.kinds.find((k) => k.crewShare)!)!;
   assert.ok(until(w, () => !!rock.held));
-  Object.assign(p, { presence: undefined, x: d.claw.x, y: d.claw.y });
+  Object.assign(p, { presence: 1, x: d.claw.x, y: d.claw.y });
   w.collide();
   hook(d);
   assert.ok(rock.held && p.held);

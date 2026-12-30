@@ -11,7 +11,7 @@ import { Ray } from '../ray.ts';
 import { cos, sin } from '../trig.ts';
 import { shootAlong } from './beams.ts';
 import { placeInOrbit } from './launch.ts';
-import { clearLength, isCloaked, NOBODY } from './common.ts';
+import { clearLength, isCloaked, isWhole, NOBODY } from './common.ts';
 import type { World } from '../sim.ts';
 import type { EveryField, Mine, Part, Platform, Transport } from '../entities.ts';
 import type { PlatformConfig } from '../types.ts';
@@ -32,7 +32,7 @@ export function placePlatforms(world: World, { side, count, spec }: PlatformGuar
   const drawn = draw() * FULL_TURN, first = world.time > 0 ? drawn /* (they have yet to rise, and the rocks move on meanwhile) */ : clearOfRocks(world, drawn, count, spec);
   for (let i = 0; i < count; i++) {
     const orbit = radians(first + (i * FULL_TURN) / count);
-    const p: EveryField<Platform> = { id: world.nextId++, kind: 'platform', side, spec, orbit, out: world.theme.centralBody.radius + spec.height, angle: orbit, x: 0, y: 0, vx: 0, vy: 0, r: spec.radius, mass: 0, alive: true, hp: spec.hp, maxHp: spec.hp, aim: 0, rest: (spec.restSeconds * (i + 1)) / count, presence: undefined, leaving: undefined };
+    const p: EveryField<Platform> = { id: world.nextId++, kind: 'platform', side, spec, orbit, out: world.theme.centralBody.radius + spec.height, angle: orbit, x: 0, y: 0, vx: 0, vy: 0, r: spec.radius, mass: 0, alive: true, hp: spec.hp, maxHp: spec.hp, aim: 0, rest: (spec.restSeconds * (i + 1)) / count, presence: 1, leaving: undefined };
     placeInOrbit(world, p);
     world.add(world.platforms, p);
   }
@@ -85,7 +85,7 @@ export function updatePlatforms(world: World): void {
     if (!p.alive) continue;
     p.orbit = turned(p.orbit, turnIn(p.spec.orbitSpeed, dt));
     placeInOrbit(world, p);
-    if (p.presence !== undefined) { p.aim = 0; faceWay(p, dt); continue; }
+    if (!isWhole(p)) { p.aim = 0; faceWay(p, dt); continue; }
     const foe = world.enemyOf(p);
     // (Nobody gives the word to fire any more, or there is nobody to fire at.)
     if (!isManned(world, p) || !foe || isCloaked(foe)) { p.aim = 0; continue; }
@@ -105,7 +105,7 @@ export function updatePlatforms(world: World): void {
 }
 
 /** Those that are all there: not rising or falling (src/sim/new-body.ts). */
-const whole = <T extends Platform | Mine>(world: World, list: T[]): T[] => (world.bodiesSoFar > 1 ? list.filter((e) => e.presence === undefined) : list);
+const whole = <T extends Platform | Mine>(world: World, list: T[]): T[] => (world.bodiesSoFar > 1 ? list.filter(isWhole) : list);
 
 /** All that has armour and a way of its own, which nothing moves it off: platforms, the transports of a convoy (src/sim/convoy.ts) and the parts of a flagship (src/sim/flagship.ts). */
 export const solidStructures = (world: World): (Platform | Transport | Part)[] => (world.transports.length || world.parts.length ? [...whole(world, world.platforms), ...world.transports, ...world.parts] : whole(world, world.platforms));

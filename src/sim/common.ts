@@ -85,8 +85,11 @@ export const isNew = (world: World, e: { id: number }) => !!world.turns && e.id 
 /** Whether a shot flies free: nothing touches a claw that holds on to a ship. */
 export const isLoose = (p: Projectile): boolean => p.alive && !p.grip;
 
+/** Is something all there, and not on its way in or out? Nothing touches it until then. */
+export const isWhole = ({ presence }: { presence: number }): boolean => presence >= 1;
+
 /** Can a rock be hit and bumped into: alive, and not still growing in or shrinking away (those are drawn smaller, so they can't be touched until they're whole)? */
-export const isSolidRock = (a: Asteroid): boolean => a.alive && a.presence === undefined;
+export const isSolidRock = (a: Asteroid): boolean => a.alive && isWhole(a);
 
 /** The things of a list that are still there: the list itself while all of them are, which is so in nearly every step. */
 export const living = <T extends { alive: boolean }>(list: T[]): T[] => (list.every((e) => e.alive) ? list : list.filter((e) => e.alive));

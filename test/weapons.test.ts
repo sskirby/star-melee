@@ -1237,7 +1237,7 @@ test('point-defense lasers don\'t fire at an asteroid that nothing can hit yet, 
   assert.equal(fire(), 0);
   w.arena.place(s, body.x - body.r - s.r - 10, body.y);
   w.arena.place(rock, body.x + body.r + 13, body.y);
-  delete rock.presence;
+  rock.presence = 1;
   const rocks = () => w.autoTargets(s, { ...ability(s.cfg, 'primary', 'beam'), range: 1000 }).filter((t) => t.kind === 'asteroid');
   assert.deepEqual(rocks(), []);
   // One that shows past its edge, but whose middle, where the laser goes, does not.

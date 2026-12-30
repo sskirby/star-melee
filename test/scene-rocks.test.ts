@@ -258,9 +258,9 @@ test('a rock is drawn at its presence: growing in and shrinking away', async () 
   k.tick(1 / 60);
   rock.presence = 0.25;
   k.tick(1 / 1000);
-  assert.ok((rock.presence ?? 1) < 0.5);
+  assert.ok(rock.presence < 0.5);
   const health = Math.max(0, rock.hp / (rock.maxHp ?? rock.hp)), view = rockOf(k, rock.id);
-  near(view.obj.scale.x / view.stretch.x, rock.r * (0.85 + 0.15 * health) * (rock.presence ?? 1), 5e-7);
+  near(view.obj.scale.x / view.stretch.x, rock.r * (0.85 + 0.15 * health) * rock.presence, 5e-7);
 });
 
 const bigRocks = (w: NonNullable<Game['world']>) => w.asteroids.filter((a) => a.r >= w.game.asteroids.splitMinRadius);
@@ -288,7 +288,7 @@ test('a rock breaks into pieces of its own kind and colour, with loose chunks th
     w.damageAsteroid(rock, rock.hp);
     const chunks = r.rockChunks.pool.live;
     k.tick(1 / 60);
-    const pieces = w.asteroids.filter((a) => !before.has(a.id) && a.presence === undefined).map((a) => rockOf(k, a.id));
+    const pieces = w.asteroids.filter((a) => !before.has(a.id) && a.presence === 1).map((a) => rockOf(k, a.id));
     assert.deepEqual(pieces.map((p) => p.kind === kind && p.color.equals(color)), [true, true]);
     assert.ok(r.rockChunks.pool.live > chunks && r.rockChunks.batch!.visible);
   }
@@ -451,7 +451,7 @@ test('a klaw shuts its jaws on a power-up', async () => {
   Object.assign(s, { x: 300, y: 900, vx: 0, vy: 0, angle: 0 });
   Object.assign(t, { x: -1500, y: -900 });
   const p = spawnPowerUp(w)!;
-  Object.assign(p, { presence: undefined, x: s.x + 450, y: s.y, vx: 0, vy: 0 });
+  Object.assign(p, { presence: 1, x: s.x + 450, y: s.y, vx: 0, vy: 0 });
   use(w, s, 'secondary');
   while (!p.held) k.tick(1 / 60);
   play(k, 12);

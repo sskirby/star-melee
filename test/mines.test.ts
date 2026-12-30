@@ -175,7 +175,7 @@ test('a rock that is still growing in sets none off, and one that has just broke
   rock.presence = 0.5;
   updateMines(w);
   assert.deepEqual([a.alive, b.alive], [true, true], 'growing in');
-  rock.presence = undefined;
+  rock.presence = 1;
   updateMines(w);
   assert.deepEqual([a.alive, b.alive, b.fuse], [false, true, spec.fuseSeconds - w.dt], 'the second only by the blast');
 });

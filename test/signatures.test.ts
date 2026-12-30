@@ -1194,7 +1194,7 @@ test('the computer fires no Seeker pods at a cloaked ship, or for a rock ahead o
   assert.equal(fires(rock), false);
   const mine = ({ w, s, t }: ReturnType<typeof duel>) => {
     t.y = s.y + 1500; t.cloak = 5; s.vx = 200;
-    w.mines.push({ id: w.nextId++, kind: 'mine', side: t.side, x: s.x + 450, y: s.y, vx: 0, vy: 0, r: 12, mass: 1, alive: true, hp: 1, orbit: s.angle, out: 0, fuse: 0, spec: shipped.campaign.mines });
+    w.mines.push({ id: w.nextId++, kind: 'mine', side: t.side, x: s.x + 450, y: s.y, vx: 0, vy: 0, r: 12, mass: 1, alive: true, hp: 1, orbit: s.angle, out: 0, fuse: 0, presence: 1, spec: shipped.campaign.mines });
   };
   assert.equal(fires(mine), false);
 });

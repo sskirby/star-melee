@@ -5,6 +5,7 @@
 import { fromDegrees, times, toRadians, turned } from '../angles.ts';
 import { clamp01, lerp } from '../curves.ts';
 import { cos, sin } from '../trig.ts';
+import { isWhole } from './common.ts';
 import type { World } from '../sim.ts';
 import type { Mine, Platform } from '../entities.ts';
 
@@ -19,12 +20,12 @@ const height = (p: number): number => p * p * (6 - 8 * p + 3 * p * p);
 const wayRound = (p: number): number => p * p * p * (4 - 3 * p);
 
 /** How big one is drawn, as a share of its size: it is full grown just as it gets to its orbit. */
-export const grown = ({ presence: p = 1 }: Mine | Platform): number => SMALL * clamp01(p / EMERGES) + (1 - SMALL) * wayRound(p);
+export const grown = ({ presence: p }: Mine | Platform): number => SMALL * clamp01(p / EMERGES) + (1 - SMALL) * wayRound(p);
 
 /** Put a mine or a platform where it is on its orbit, or on its way up to it or down from it. */
 export function placeInOrbit(world: World, e: Mine | Platform): void {
   const { arena, centralBody: body } = world, { presence } = e;
-  if (presence === undefined) {
+  if (isWhole(e)) {
     const speed = toRadians(e.spec.orbitSpeed) * e.out;
     arena.place(e, body.x + cos(e.orbit) * e.out, body.y + sin(e.orbit) * e.out);
     e.vx = -sin(e.orbit) * speed;

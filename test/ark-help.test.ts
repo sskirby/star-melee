@@ -542,7 +542,7 @@ test('a crate doesn\'t keep the arena\'s own power-ups away, and pilots find it 
   assert.equal(new AIPilot(w, s).powerUpToFetch(), null);
   s.crew = 1;
   sendHelp(w, 'crate', help);
-  delete w.powerUps[1].presence;
+  w.powerUps[1].presence = 1;
   assert.ok(new AIPilot(w, s).powerUpToFetch());
 });
 
