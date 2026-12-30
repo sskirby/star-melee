@@ -14,7 +14,7 @@ import { hashWorld, loadWorld, saveWorld } from '../src/netstate.ts';
 import { World } from '../src/sim.ts';
 import { trackedTarget } from '../src/sim/beams.ts';
 import { damage } from '../src/sim/damage.ts';
-import { hullReach, isPartGuarded, PART_NAMES, touchesHull, type PartName } from '../src/sim/flagship.ts';
+import { hullReach, isPartGuarded, moveParts, PART_NAMES, touchesHull, type PartName } from '../src/sim/flagship.ts';
 import { latchTo, updateDrone } from '../src/sim/drones.ts';
 import { statMultiplier } from '../src/sim/ships.ts';
 import { byId, hold, run, weightless, seated } from './arena.ts';
@@ -651,6 +651,65 @@ test('a rock that hits a drone on one of its parts destroys the drone', () => {
   w.spawnAsteroid({ x: nose.x, y: nose.y + nose.r + 28, vx: 0, vy: -400, r: 30 });
   w.collide();
   assert.equal(d.alive, false);
+});
+
+test('a boarder that lets go beside the central body comes off clear of the whole hull', () => {
+  const { w, s, b, part } = facing({ mine: ships.find((cfg) => cfg.id === 'ravager_hulk') }), { centralBody: body } = w;
+  w.useAbility(s, 'secondary');
+  w.drones.length = 1;
+  const [d] = w.drones;
+  Object.assign(b, { x: body.x + 280, y: body.y });
+  moveParts(w);
+  w.arena.placeFrom(d, part('port'), fromDegrees(180), part('port').r);
+  latchTo(w, d, b);
+  Object.assign(d, { attached: b, drain: 0, life: 9 });
+  updateDrone(w, d);
+  assert.ok(!d.attached && !touchesHull(w, d, b));
+});
+
+/** A drone of this kind sits on the tip of the flagship's nose, and the nose is shot off. `holdsOn`: is it still on the hull? `rock`: a rock hits the hangar, which is behind the nose. */
+function noseShotOff(kind: 'leech' | 'boarder' | 'limpet') {
+  const { w, s, b, part } = facing({ mine: byId({ leech: 'shard_lattice', boarder: 'ravager_hulk', limpet: 'mire_leech' }[kind]) }), nose = part('nose');
+  still(w, 0.1);
+  s.energy = 99;
+  w.useAbility(s, 'secondary');
+  w.drones.length = 1;
+  const [d] = w.drones;
+  assert.equal(d.type, kind);
+  Object.assign(d, { x: nose.x + nose.r, y: nose.y });
+  w.collide();
+  s.x = nose.x + 900; // (out of the rock's way)
+  damage(w, nose, nose.hp, nose.x, nose.y);
+  still(w, w.dt);
+  assert.equal(nose.alive, false);
+  const holdsOn = () => !!b.limpets || (d.alive && d.attached === b);
+  const rock = () => {
+    const hangar = part('hangar');
+    w.asteroids = [];
+    w.spawnAsteroid({ x: hangar.x + hangar.r + 28, y: hangar.y, vx: -400, vy: 0, r: 30 });
+    w.collide();
+  };
+  return { holdsOn, rock };
+}
+for (const kind of ['leech', 'boarder', 'limpet'] as const) {
+  test(`a ${kind} on a part that is shot off stays on what is left of the hull, where a rock can hit it`, () => {
+    const { holdsOn, rock } = noseShotOff(kind);
+    assert.ok(holdsOn());
+    rock();
+    assert.ok(!holdsOn());
+  });
+}
+
+test('a limpet on another part stays where it is when a part is shot off', () => {
+  const { w, s, b, part } = facing({ mine: byId('mire_leech') }), port = part('port');
+  still(w, 0.1);
+  w.useAbility(s, 'secondary');
+  Object.assign(w.drones[0], { x: port.x, y: port.y + port.r });
+  w.collide();
+  const before = structuredClone(b.limpets);
+  assert.equal(before?.length, 1);
+  damage(w, part('nose'), part('nose').hp, 0, 0);
+  assert.deepEqual(b.limpets, before);
 });
 
 // ---------------------------------------------------------------- the worlds that weaken it
