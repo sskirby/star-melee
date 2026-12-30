@@ -443,6 +443,11 @@ test('a human remembered as player 2 of a duel does not change the ship picked f
   assert.deepEqual(p.game.pair.map((pick) => pick.human), [true, false]);
 });
 
+test('two computers remembered are still two on a touch screen', async () => {
+  const saved = { [PICKS]: JSON.stringify({ mode: 'duel', players: [{ human: false }, { human: false }] }) };
+  assert.deepEqual(pilots(await openGame({ touch: true, saved })), ['computer', 'computer']);
+});
+
 test('two humans remembered from a keyboard are one on a touch screen', async () => {
   assert.deepEqual(pilots(await touchVisit()), ['human', 'computer']);
 });
