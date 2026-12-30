@@ -417,7 +417,7 @@ test('a use without a key is still without at the next visit', async () => {
 test('keys that another tab saves come along with the next change here, all of them', async () => {
   const p = await keysPage(), { game } = p;
   saveSettings({ keyLayout: 'numpad' });
-  game.changeSetting('roasts', false);
+  game.changeSetting('jokes', false);
   assert.deepEqual([settings().keyLayout, keys(p).players[1].primary], ['numpad', 'Numpad1']);
   saveSettings({ keyLayout: 'any', customKeys: { pause: 'KeyP' } });
   game.pickKeyLayout('custom');

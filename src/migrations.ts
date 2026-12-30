@@ -65,7 +65,7 @@ export const MIGRATIONS: Migration[] = [
   {
     note: 'roasts.minSpeed (an absolute speed) is replaced by roasts.topSpeedFraction (a share of each ship\'s top speed)',
     run: (m) => {
-      m.drop('config/game.json', 'roasts.minSpeed', 'roasts now go by a share of each ship\'s top speed: set roasts.topSpeedFraction instead');
+      m.drop('config/game.json', 'roasts.minSpeed', 'the jokes about crashes now go by a share of each ship\'s top speed: set jokes.topSpeedFraction instead');
     },
   },
   {
@@ -271,7 +271,7 @@ export const MIGRATIONS: Migration[] = [
       m.toSetting(game, 'render.showShipGauges', 'shipGauges');
       m.toSetting(game, 'render.showGravityRings', 'gravityRings');
       m.toSetting(game, 'render.showWayOut', 'wayOut');
-      m.toSetting(game, 'roasts.enabled', 'roasts');
+      m.toSetting(game, 'roasts.enabled', 'jokes');
     },
   },
   {
@@ -601,6 +601,10 @@ export const MIGRATIONS: Migration[] = [
         }
       }
     },
+  },
+  {
+    note: 'the jokes about ships that flew themselves to death are called jokes, not roasts',
+    run: (m) => m.rename('config/game.json', 'roasts', 'jokes'),
   },
 ];
 

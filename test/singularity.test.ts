@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ability } from './helpers.ts';
-import { byId, duel, run, weightless, withAbility, roasts } from './arena.ts';
+import { byId, duel, run, weightless, withAbility, jokes } from './arena.ts';
 import { AIPilot } from '../src/ai.ts';
 import { bombsUs, willTrip } from '../src/ai/projectile.ts';
 import { untilBlast } from '../src/ai/threats.ts';
@@ -168,16 +168,16 @@ test('a drone on its way home flies round it', () => {
   assert.equal(w.events.some((e) => e.type === 'dock' && e.id === t.id), true);
 });
 
-test('a fast fatal crash into one is roasted, by a name of its own', () => {
+test('a fast fatal crash into one gets a joke, by a name of its own', () => {
   const { w, s, well } = scene();
   s.crew = 1;
   s.vx = s.cfg.maxSpeed * 0.9;
   Object.assign(s, { x: well.x - 80 });
   run(w, 0.5);
   assert.equal(s.crashedInto?.what, 'singularity');
-  assert.deepEqual(roasts(w, { ...w.game.roasts, centralBody: ['{body} 1, {ship} 0.'] }), [`The singularity 1, ${s.cfg.name} 0.`]);
-  assert.deepEqual(roasts(w, { ...w.game.roasts, centralBody: ['{ship} met {body}. {body} won.'] }), [`${s.cfg.name} met the singularity. The singularity won.`]);
-  assert.deepEqual(roasts(w, { ...w.game.roasts, centralBody: [''] }), [''], 'an empty line of a mod\'s');
+  assert.deepEqual(jokes(w, { ...w.game.jokes, centralBody: ['{body} 1, {ship} 0.'] }), [`The singularity 1, ${s.cfg.name} 0.`]);
+  assert.deepEqual(jokes(w, { ...w.game.jokes, centralBody: ['{ship} met {body}. {body} won.'] }), [`${s.cfg.name} met the singularity. The singularity won.`]);
+  assert.deepEqual(jokes(w, { ...w.game.jokes, centralBody: [''] }), [''], 'an empty line of a mod\'s');
 });
 
 test('the computer pilot steers clear of one in its way, and of no other', () => {

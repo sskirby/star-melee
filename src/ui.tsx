@@ -335,7 +335,7 @@ function screenNews(g: Game): string {
   if (g.overlay === 'pause' || g.onlinePaused) return `Paused. ${whoIsLost(g) ? '' /* waitNews says so */ : pauseNote(g)}`;
   if (g.overlay === 'stopped') return `${stoppedTitle(g)}. ${partedNote(g)}`;
   if (g.overlay === 'tweaks' && !g.editor) return LOADING_EDITOR;
-  if (g.overlay === 'highlights') return g.rewatch.toldMoment ? `${HIGHLIGHT_NAMES[g.rewatch.toldMoment.kind]}. ${settings().roasts ? g.rewatch.toldMoment.line : ''}` : 'Highlights of the fight.';
+  if (g.overlay === 'highlights') return g.rewatch.toldMoment ? `${HIGHLIGHT_NAMES[g.rewatch.toldMoment.kind]}. ${settings().jokes ? g.rewatch.toldMoment.line : ''}` : 'Highlights of the fight.';
   if (g.overlay === 'online') return g.lobby.code ? `Your room code: ${g.lobby.code}` : '';
   if (isBetween(g)) return matchScreens(g).betweenNews?.(g) ?? '';
   return g.overlay === 'over' ? headline(matchScreens(g).result(g)) : '';
@@ -664,7 +664,7 @@ function Highlights({ g }: GameProps) {
         <div className="min-w-0 flex-1">
           <p className="m-0 text-sm font-bold tracking-wide text-gold uppercase phone:text-xs">{told ? HIGHLIGHT_NAMES[told.kind] : 'Highlights'} <span className="font-normal opacity-75">{reel.at + 1} of {reel.clips.length}</span></p>
           {/* (Room for two lines, so that the box stays the size it is as they come.) */}
-          <p className="lines m-0 min-h-12 text-md/6 italic phone:min-h-10 phone:text-sm/5">{settings().roasts && told?.line}</p>
+          <p className="lines m-0 min-h-12 text-md/6 italic phone:min-h-10 phone:text-sm/5">{settings().jokes && told?.line}</p>
         </div>
         <Button id="btn-skip-highlights" className="shrink-0" onClick={() => g.rewatch.skip()}>Skip <Shortcut g={g}>Enter</Shortcut></Button>
       </div>
