@@ -1826,7 +1826,7 @@ export class OnlineSession {
       g.pauseChoice = 0; g.holdSound(); g.render();
     };
     lock.onTick = (t, ...keys) => {
-      if (!lock.still) recording?.add(keys);
+      if (!lock.still) { recording?.add(keys); g.usage?.step(); }
       if (this.me !== 0 || !this.watcherCount) return;
       if (!this.feed.length) this.feedStart = t;
       this.feed.push(...keys);

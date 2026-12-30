@@ -110,3 +110,9 @@ export async function leechBeaten() {
 
 /** Whether the element with this id is in the campaign's screen. */
 export const onScreen = (p: BareGame, id: string) => p.html('id="campaign"').includes(`id="${id}"`);
+/** Send the ark at the flagship, and return the world of that battle. */
+export function fightTheFlagship(p: BareGame, c: Campaign, crewFlies = false) {
+  c.state.ark = { ...c.state.flagship };
+  p.game.campaign.onMap((x) => x.attackFlagship(), crewFlies);
+  return p.game.world!;
+}

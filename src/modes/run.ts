@@ -6,8 +6,12 @@ import type { RunRecord } from '../gauntlet.ts';
 import type { StopFight } from '../gauntlet-fights.ts';
 import type { HeldAction, PlayerPick } from '../match-flow.ts';
 import { countEvent } from '../telemetry.ts';
+import type { Stop } from '../gauntlet-map.ts';
 import type { GauntletMission } from '../types.ts';
 import { GameMode } from './mode.ts';
+
+/** What a fight at this stop is about, for the usage service. */
+export const stopInfo = ({ kind, mission }: Stop) => ({ ...(kind !== 'dock' && { gauntlet_stop_kind: kind }), ...(mission && { mission_id: mission.id }) });
 
 export abstract class RunMode extends GameMode {
   override readonly inParts = true;

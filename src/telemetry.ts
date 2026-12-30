@@ -19,6 +19,7 @@
 //
 // Every error says what the game was doing (tellOfGame) and what led up to it (leaveTrail).
 
+import { newId } from './util.ts';
 import { BALANCE, RELEASE } from './release.ts';
 import { PROTOCOL_VERSION } from './protocol.ts';
 import { RANDOM_SHIP } from './picks.ts';
@@ -57,6 +58,8 @@ export function setOwnShips(ids: readonly string[]): void { ownShips = new Set(i
 export const reportedShip = (id: string): string => (id === RANDOM_SHIP || ownShips.has(id) ? id : 'custom');
 
 const on = typeof location !== 'undefined' && telemetryOn();
+/** Does this page report? */
+export const reports = on;
 
 /** The parts of Sentry's library that are used. */
 export type SentryLibrary = typeof import('./sentry.ts');
@@ -67,8 +70,8 @@ declare global {
   interface Window { gameReports?: boolean }
 }
 
-/** Tells the reports of one visit from those of others, and leads from an error to the logs of the same visit. It is never saved. */
-const visit = [...crypto.getRandomValues(new Uint8Array(8))].map((n) => n.toString(16).padStart(2, '0')).join('');
+/** Tells the reports of one visit from those of others, and leads from an error to the logs of the same visit and to its matches in the usage service's database (visit_id). It is never saved. */
+export const visit = newId();
 
 /** Start reporting: count the page view, and have Sentry take all errors from now on. (The page brings the library, so that the tests in Node load none.) */
 export function startTelemetry(library: SentryLibrary): void {

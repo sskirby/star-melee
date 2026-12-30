@@ -1,0 +1,118 @@
+// What a page sends to the usage service, and when (src/usage-sender.ts). What it tells of a match: test/match-usage.test.ts.
+import './chance.ts';
+import { clearReports, errors } from './fakes/reports.ts'; // (first: see there)
+import { afterEach, beforeEach, mock, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { wrongInUsage, type SentUsage } from '../src/usage-rows.ts';
+import type { SentMatch } from '../src/match-usage.ts';
+
+const kept = new Map<string, string>();
+Object.assign(globalThis, {
+  localStorage: { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => { kept.set(k, v); }, removeItem: (k: string) => { kept.delete(k); } },
+  document: { referrer: 'https://news.example.com/item?id=secret' },
+  innerWidth: 1280, innerHeight: 720.5,
+});
+const { deviceOf, roughly, sendUsage, sendVisit } = await import('../src/usage-sender.ts');
+
+/** What the service was sent, and what it answers. */
+let sent: { url: string; usage: SentUsage; keepalive: boolean }[], answer: () => Promise<Response>;
+beforeEach(() => {
+  sent = [];
+  answer = async () => Response.json({ kept: true }, { status: 202 });
+  kept.clear();
+  clearReports();
+  mock.method(globalThis, 'fetch', (url: string, { body, keepalive }: { body: string; keepalive: boolean }) => { sent.push({ url, usage: JSON.parse(body), keepalive }); return answer(); });
+});
+afterEach(() => mock.restoreAll());
+
+/** A match in which nothing special was set. */
+const MATCH: SentMatch = {
+  match_id: '0123456789abcdef', shared_online_match_id: null, browser_role: 'local', mode: 'melee', melee_sides: 'duel', team_goal: 'not-applicable', difficulty: 'not-applicable',
+  human_count: 1, computer_count: 1, hazard_level: 'normal', special_rule: 'none', has_changing_central_body: false, was_finished: true, seconds_played: 30,
+  changed_settings_json: {}, tweaked_field_names_json: [], other_changed_options_json: {}, fights: [],
+};
+/** Once the answer has been read. */
+const answered = () => new Promise((done) => { setImmediate(done); });
+
+test('opening the page sends a visit without a match, which the service would take', () => {
+  sendVisit('game');
+  assert.deepEqual(sent.map((s) => [s.usage.visit.page_name, s.usage.match, wrongInUsage(s.usage)]), [['game', null, []]]);
+});
+
+test('a match is sent with its visit, which the service would take', () => {
+  sendVisit('game');
+  sendUsage(MATCH);
+  assert.deepEqual(sent[1].usage.visit, sent[0].usage.visit);
+  assert.deepEqual([sent[1].usage.match, wrongInUsage(sent[1].usage)], [MATCH, []]);
+});
+
+test('any copy but the live site sends a trial, which is not kept', () => {
+  sendVisit('game');
+  assert.equal(sent[0].usage.is_trial, true);
+});
+
+test('of the page that the player came from, only the site is told', () => {
+  sendVisit('game');
+  assert.equal(sent[0].usage.visit.referring_site, 'news.example.com');
+});
+
+test('matches are counted on this browser, for the next visit', () => {
+  sendVisit('game');
+  sendUsage(MATCH);
+  sendVisit('game');
+  assert.deepEqual([sent[0], sent[2]].map((s) => s.usage.visit.matches_played_before), ['0', '1-4']);
+});
+
+test('a match goes out also while the page closes', () => {
+  sendVisit('game');
+  sendUsage(MATCH);
+  assert.equal(sent[1].keepalive, true);
+});
+
+test('what is too long for a closing page is sent as any other', () => {
+  sendVisit('game');
+  sendUsage({ ...MATCH, tweaked_field_names_json: Array(7000).fill('game.gravity') });
+  assert.equal(sent[1].keepalive, false);
+});
+
+test('a service that refuses what we sent is an error of ours, with what was wrong', async () => {
+  answer = async () => Response.json({ error: 'wrong', wrong: ['visit.browser'] }, { status: 400 });
+  sendVisit('game');
+  await answered();
+  assert.deepEqual(errors.map((e) => e.err.message), ['The usage service did not take what we sent: 400 visit.browser']);
+});
+
+for (const status of [429, 503]) {
+  test(`a service that has had enough for now (${status}) is no error`, async () => {
+    answer = async () => Response.json({}, { status });
+    sendVisit('game');
+    await answered();
+    assert.deepEqual(errors, []);
+  });
+}
+
+test('a service that cannot be reached is no error', async () => {
+  answer = () => Promise.reject(new TypeError('Failed to fetch'));
+  sendVisit('game');
+  await answered();
+  assert.deepEqual(errors, []);
+});
+
+for (const [matches, words] of [[0, '0'], [1, '1-4'], [4, '1-4'], [5, '5-19'], [20, '20-99'], [100, '100+'], [NaN, 'unknown']] as const) {
+  test(`${matches} matches are told as ${words}`, () => assert.equal(roughly(matches), words));
+}
+
+const DEVICES: [string, string, boolean, string, string][] = [
+  ['Chrome on Windows', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36', false, 'chrome', 'windows'],
+  ['Edge', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36 Edg/143.0.0.0', false, 'edge', 'windows'],
+  ['Safari on a Mac', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15', false, 'safari', 'macos'],
+  ['Safari on an iPad, which says it is a Mac', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15', true, 'safari', 'ipados'],
+  ['Safari on an iPhone', 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1', true, 'safari', 'ios'],
+  ['Chrome on an iPhone', 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/143.0.0.0 Mobile/15E148 Safari/604.1', true, 'chrome', 'ios'],
+  ['Samsung\'s on Android', 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/29.0 Chrome/136.0.0.0 Mobile Safari/537.36', true, 'samsung', 'android'],
+  ['Firefox on Linux', 'Mozilla/5.0 (X11; Linux x86_64; rv:146.0) Gecko/20100101 Firefox/146.0', false, 'firefox', 'linux'],
+  ['something else', 'curl/8.0', false, 'other', 'other'],
+];
+for (const [name, agent, touch, browser, operating_system] of DEVICES) {
+  test(`${name} is told apart`, () => assert.deepEqual(deviceOf(agent, touch), { browser, operating_system }));
+}

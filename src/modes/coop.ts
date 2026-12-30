@@ -8,7 +8,7 @@ import { placesInTeam } from '../sides.ts';
 import type { DuelResult } from '../teams.ts';
 import { countEvent } from '../telemetry.ts';
 import type { PlayerKeys, ShipConfig } from '../types.ts';
-import { RunMode } from './run.ts';
+import { RunMode, stopInfo } from './run.ts';
 import { newSeed } from '../chance.ts';
 
 export class CoopMode extends RunMode {
@@ -94,6 +94,9 @@ export class CoopMode extends RunMode {
   }
 
   people(): number { return 2; }
+  override howPicked(seat: number) { return seat < 2 ? this.pickedInColumn(seat) : 'drawn'; }
+  override upgradesOf(seat: number): string[] { return this.run!.runs[seat]?.upgrades.map((u) => u.id) ?? []; }
+  override fightInfo() { return stopInfo(this.run!.stop); }
 
   save(run: CoopRun): void {
     if (run.won && this.keepsRuns && !this.game.spectating) this.bestRuns = saveCoopRun(coopRecord(run, this.startedAt), this.bestRuns);

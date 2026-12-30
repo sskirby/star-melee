@@ -13,7 +13,7 @@ import { asSentRun, MAX_RUN_STEPS, type SentRun, type ShownRun } from '../sent-r
 import type { DuelResult } from '../teams.ts';
 import { countEvent } from '../telemetry.ts';
 import type { Config, Input, PlayerKeys, ShipConfig } from '../types.ts';
-import { RunMode } from './run.ts';
+import { RunMode, stopInfo } from './run.ts';
 import { newSeed } from '../chance.ts';
 
 /** After a run was renamed, the lists are loaded again this often, and at most so many times: the check takes a minute or two. */
@@ -191,6 +191,10 @@ export class GauntletMode extends RunMode {
   }
 
   winners(): number[] { return [this.run!.cleared ? 0 : 1]; }
+
+  override howPicked(seat: number) { return seat ? 'drawn' : this.runOf ? 'given' : this.pickedInColumn(0); }
+  override upgradesOf(seat: number): string[] { return seat ? [] : this.run!.upgrades.map((u) => u.id); }
+  override fightInfo() { return stopInfo(this.run!.stop); }
 
   /** What sets a fight of it apart from a duel between the same ships. (Upgrades of a player's own go unnamed.) */
   reportInfo(): Record<string, string> {

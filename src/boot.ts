@@ -13,6 +13,7 @@ import { normalizeCode } from './net.ts';
 import { forgetInvite, invitedTo } from './online-lobby.ts';
 import * as sentry from './sentry.ts';
 import { asReported, reportError, reportPlayerProblem, setOwnShips, startTelemetry, warnOnlyHere } from './telemetry.ts';
+import { sendVisit } from './usage-sender.ts';
 import { stopZoom } from './screen.ts';
 import { renderFatal } from './ui.tsx';
 import { Game } from './main.ts';
@@ -27,6 +28,7 @@ async function boot() {
   stopZoom();
   setOwnShips(SHIPPED_SHIPS);
   startTelemetry(sentry);
+  sendVisit('game');
   // Saved config tweaks apply on top of the game's own files. ?notweaks skips them for one visit.
   const store = new TweakStore();
   const tweaksOff = new URLSearchParams(location.search).has('notweaks');

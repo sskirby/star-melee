@@ -3,16 +3,9 @@
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, type BareGame } from './bare-game.ts';
-import type { Campaign } from '../src/campaign.ts';
 import { NOBODY } from '../src/sim/common.ts';
-import { arkAt, assertStarts, campaign, holdEnter, inPlanetBattle, lose, mapAfterTheWin, planetWon, setOut } from './campaign-game.ts';
+import { arkAt, assertStarts, campaign, fightTheFlagship, holdEnter, inPlanetBattle, lose, mapAfterTheWin, planetWon, setOut } from './campaign-game.ts';
 
-/** Send the ark at the flagship, and return the world of that battle. */
-function fightTheFlagship(p: BareGame, c: Campaign, crewFlies = false) {
-  c.state.ark = { ...c.state.flagship };
-  p.game.campaign.onMap((x) => x.attackFlagship(), crewFlies);
-  return p.game.world!;
-}
 for (const what of ['platforms', 'mines'] as const) {
   test(`a battle round a planet has no ${what} but the campaign's own`, async () => {
     const { p, c } = await campaign(), { defensePlatforms, minefield } = p.game.config.game.centralBody;

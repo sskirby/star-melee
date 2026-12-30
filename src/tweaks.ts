@@ -112,6 +112,25 @@ export function tweaksCampaign(files: TweakFiles = {}): boolean {
   return !!files['config/campaign.json'] || (isObj(missions) && ['convoys', 'tugs', 'wards'].some((field) => field in missions));
 }
 
+/** The tweaks that count for one player alone, whatever the online host's are. */
+export const ownFiles = (files: TweakFiles = {}): TweakFiles =>
+  Object.fromEntries(Object.entries(files).filter(([path]) => /^config\/(sound|net|controls)\.json$/.test(path)));
+
+/**
+ * The names of the fields that these change, for the reports, such as `game.physics.gravity`. A name that the game doesn't
+ * have is the player's own, and is left out for "new": that of a ship or a sound they added.
+ */
+export function tweakedFields(files: TweakFiles = {}, readJson: ReadJson): string[] {
+  const under = (patch: Json, base: Json, name: string): string[] => (!isObj(patch) || !isObj(base) ? [name]
+    : Object.entries(patch).flatMap(([key, inside]) => (Object.hasOwn(base, key) ? under(inside, base[key], `${name}.${key}`) : [`${name}.new`])));
+  const names = Object.entries(files).flatMap(([path, patch]) => {
+    let base: Json;
+    try { base = readJson(path); } catch { return ['ships/new']; }
+    return under(patch, base, path.replace(/^config\//, '').replace(/\.json$/, ''));
+  });
+  return [...new Set(names)];
+}
+
 export const MAX_TWEAKS_BYTES = 512 * 1024;
 /** Each file is checked on its own: more than this is no real mod, only a long wait. */
 const MAX_TWEAKED_FILES = 400;

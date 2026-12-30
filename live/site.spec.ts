@@ -101,6 +101,13 @@ test('GoatCounter takes the page view', async ({ page }) => {
   await expect.poll(() => counted).toEqual([200]);
 });
 
+test('the usage service takes what the game tells of a visit', async ({ page }) => {
+  const answers: number[] = [];
+  page.on('response', (r) => { if (r.url().includes('//star-melee-usage.')) answers.push(r.status()); });
+  await open(page, '?telemetry'); // (a trial, as a test drives the browser: checked, but not kept)
+  await expect.poll(() => answers).toEqual([202]);
+});
+
 test('Sentry takes error and speed reports', async ({ page }) => {
   /** Sentry's answers to what holds an error, and to what holds the page load's timings. */
   const errors: number[] = [], speeds: number[] = [];

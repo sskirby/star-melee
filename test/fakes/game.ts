@@ -2,6 +2,7 @@
 // (MatchFlow, src/match-flow.ts) without a page. Nothing is drawn or heard, nobody types, and what a player would
 // be told is kept for the test to look at. The real Game's own side of online play (its keys, screens and config
 // editor) is tested in test/online-screens.test.ts and test/online-tweaks.test.ts, against one of these.
+import type { FromPage, SentMatch } from '../../src/match-usage.ts';
 import { MatchFlow, type Leaving, type PlayerPick, type TweakInfo } from '../../src/match-flow.ts';
 import type { BrokerState, Channel, NetLink } from '../../src/net.ts';
 import type { SimEvent } from '../../src/entities.ts';
@@ -47,6 +48,8 @@ export class FakeGame extends MatchFlow {
   notices: string[] = [];
   /** How many matches it has counted. */
   tracked = 0;
+  /** What it told the usage service, of each match. */
+  usages: SentMatch[] = [];
   /** The world as each match ended, when its result came up. */
   endings: { winner: number | null; crew: number[] }[] = [];
 
@@ -60,7 +63,9 @@ export class FakeGame extends MatchFlow {
   happened(_ev: SimEvent, _world: World): void {}
   duelOver(): void {}
   trackMatch(): void { this.tracked++; }
-  endTracking(): void {}
+  endTracking(how: 'finished' | 'quit'): void { this.endUsage(how === 'finished'); }
+  usageFromPage(): FromPage { return { changed_settings_json: {}, tweaked_field_names_json: [] }; }
+  sendUsage(match: SentMatch): void { this.usages.push(match); }
   playResult(): void {}
   shipBuilt(): void {}
   holdSound(): void {}

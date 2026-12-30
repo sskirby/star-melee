@@ -545,6 +545,8 @@ export class CampaignMode extends GameMode {
   }
 
   people(): number { return this.game.playersHere().length; }
+  override howPicked(): 'given' { return 'given'; }
+  override upgradesOf(seat: number, ship: string): readonly string[] { return this.game.world!.sides[seat] ? [] : this.run!.state.improved?.[ship] ?? []; }
 
   fightOver(): void {
     const campaign = this.run!, [first, theirs] = campaign.state.fleet;

@@ -3,7 +3,9 @@
 // starts nothing, so the unit tests can run it in Node too (test/bare-game.ts).
 
 import { loadConfig } from './config.ts';
-import { countFightFiles, tweakedReadJson } from './tweaks.ts';
+import { countFightFiles, ownFiles, tweakedFields, tweakedReadJson } from './tweaks.ts';
+import { sendUsage } from './usage-sender.ts';
+import type { FromPage, SentMatch } from './match-usage.ts';
 import { isCustom, SURPRISE } from './arena-choice.ts';
 import { isAgainstComputer } from './modes.ts';
 import type { ConfigEditor, ConfigEditorOptions } from './editor.ts';
@@ -12,7 +14,7 @@ import { firstVisit, homeHintClosed, saveHomeHintClosed, saveRoomToReopen, takeR
 import { Renderer, type Gpu } from './render.ts';
 import { DrawPace } from './draw-pace.ts';
 import type { Drift } from './foresight.ts';
-import { lowDetail, savingBattery, setSetting, settings, type Settings } from './settings.ts';
+import { changedSettings, lowDetail, savingBattery, setSetting, settings, type Settings } from './settings.ts';
 import { Miniature, type MiniatureHazard } from './miniature.ts';
 import { HOLD_SECONDS, Keyboard, refuseSwipesBack, watchLookAway, watchTouch } from './input.ts';
 import { needsHomeScreen, ScreenLight, watchFullScreen } from './screen.ts';
@@ -34,13 +36,13 @@ import { Rewatch } from './rewatch.ts';
 import { Updates } from './updates.ts';
 import { writeFight } from './fight-report.ts';
 import { mountUi, netInfoText } from './ui.tsx';
-import { MatchFlow, percent, type HeldAction, type Overlay, type TweakInfo } from './match-flow.ts';
+import { MatchFlow, type HeldAction, type Overlay, type TweakInfo } from './match-flow.ts';
 import { COOP_SIDES } from './coop.ts';
 import type { GameMode } from './modes/mode.ts';
 import { Portraits } from './portraits.ts';
 import { rampUp } from './curves.ts';
 import type { Spot } from './framing.ts';
-import { notDownloaded } from './util.ts';
+import { notDownloaded, percent } from './util.ts';
 import { $ } from './element.ts';
 import { HudUpdates } from './hud.ts';
 import type { Ui } from './ui.tsx';
@@ -180,6 +182,7 @@ export class Game extends MatchFlow {
     this.sound.onChange = () => this.render();
     window.addEventListener('pagehide', (e) => {
       if (this.played < 2 && performance.now() - this.last < LEFT_WITHIN_MS) this.isUp(); // (from the second frame on, `frame` knows better)
+      this.endUsage(false);
       this.pageClosing(e.persisted);
     });
     window.addEventListener('pageshow', (e) => { if (e.persisted) takeRoomToReopen(); }); // Back to this page: that was no reload
@@ -544,7 +547,18 @@ export class Game extends MatchFlow {
   endTracking(how: 'finished' | 'quit'): void {
     if (this.matchStats) { reportMatch(this.matchStats, how); leaveTrail(`match ${how}`); }
     this.matchStats = null;
+    this.endUsage(how === 'finished');
   }
+
+  usageFromPage(): FromPage {
+    const { volume, muted } = this.sound, files = this.online?.me ? ownFiles(this.tweaks.files) : this.tweaks.files;
+    return {
+      changed_settings_json: { ...changedSettings(), ...(volume !== 1 && { volume: Math.round(volume * 100) / 100 }), ...(muted && { muted }) },
+      tweaked_field_names_json: tweakedFields(files, this.readJson),
+    };
+  }
+
+  sendUsage(match: SentMatch): void { sendUsage(match); }
 
   /**
    * Which player the touch controls fly: online your own ship (either set of

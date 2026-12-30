@@ -6,6 +6,8 @@ how each ship really does. It says nothing about who played: no name, no address
 | Part | Where |
 |---|---|
 | What is sent, and what each column may hold | `src/usage-rows.ts` |
+| What the game tells of a match: its options, its fights, and how each ship did | `src/match-usage.ts` |
+| What it tells of the visit, and sending both | `src/usage-sender.ts` |
 | The service that takes it, a Cloudflare Worker | `usage/worker.ts` |
 | Its database, Cloudflare's D1, with what each column means | `usage/migrations/` |
 | Deploying it | `.github/workflows/usage-deploy.yml`, with the account and the wrangler of the leaderboard (`leaderboard/README.md`, Setting it up) |
