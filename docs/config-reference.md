@@ -466,7 +466,7 @@ The rules of the fight and how the arena looks. Units: distance in arena units, 
 | `variety.centralBodyTypes[].densityMultiplier` | Multiplies the mass (and so the density) at the same size: a denser body pulls harder without being bigger (default 1). The computer pilot keeps further from it too. |
 | `variety.centralBodyTypes[].look` | Which texture generator draws a planet: terran, water, ice, magma or gas (default: the type's name). |
 | `variety.centralBodyTypes[].weight` | How often this type comes up, against the others' weights (default 1). |
-| `variety.centralBodyTypes[].names` | Names to pick from, for the roasts ({body}) (default: the type's name). |
+| `variety.centralBodyTypes[].names` | Names to pick from, for the jokes ({body}) (default: the type's name). |
 | `variety.centralBodyTypes[].palettes` | Colour sets, one picked per match: [low, mid, high, accent] for a planet, and for a gas giant three more: [great spot, warm belts, cool belts] (default: a red spot, and belts of high and low), [deep, mid, bright, sunspot] for a star, and a black hole's accretion disc [hot, warm, cool, photon ring] (default: greys). |
 | `variety.centralBodyTypes[].atmosphereColors` | Glow colours (#hex): the one at the same position as the picked palette is used (wrapping round; default white). |
 | `variety.centralBodyTypes[].cloudColor` | Cloud colour (#hex, default white). |
@@ -525,11 +525,11 @@ The rules of the fight and how the arena looks. Units: distance in arena units, 
 | `collisions.damagePerSpeed` | Ship against ship: crew lost = closing speed (how fast the two come together, along the line between their centres) x this, at least 1. |
 | `collisions.minDamageSpeed` | Nothing is hurt when the closing speed is under this. |
 | `collisions.asteroidDamagePerImpulse` | Ship against asteroid: crew lost (and rock hit points lost) = closing speed x reduced mass x this, where reduced mass = shipMass x rockMass / (shipMass + rockMass), so light ships and small rocks hurt less. Rounded, so a knock worth under half a crew does nothing. |
-| `roasts` | A joke told in the highlights of a fight about a ship that flew itself to death into the central body, a singularity or an asteroid. One line is picked at random per crashed ship; {ship}, {body} and {speed} are filled in. |
-| `roasts.topSpeedFraction` | Only a crash at this share of the ship's own top speed (maxSpeed) or faster gets a roast, counting only the speed straight into what it hit: 0.5 = half. |
-| `roasts.centralBody` | Lines for crashing into the central body, or into a singularity: {body} is then "the singularity". |
-| `roasts.asteroid` | Lines for crashing into an asteroid. |
-| `highlights` | The best moments of a fight, played again before its result: crashes that get a roast, kills from far away, ships that took each other out, one that destroyed several enemies, one that never got to hit back, a narrow win, and the last blow. |
+| `jokes` | A joke told in the highlights of a fight about a ship that flew itself to death into the central body, a singularity or an asteroid. One line is picked at random per crashed ship; {ship}, {body} and {speed} are filled in. |
+| `jokes.topSpeedFraction` | Only a crash at this share of the ship's own top speed (maxSpeed) or faster gets a joke, counting only the speed straight into what it hit: 0.5 = half. |
+| `jokes.centralBody` | Lines for crashing into the central body, or into a singularity: {body} is then "the singularity". |
+| `jokes.asteroid` | Lines for crashing into an asteroid. |
+| `highlights` | The best moments of a fight, played again before its result: crashes that get a joke, kills from far away, ships that took each other out, one that destroyed several enemies, one that never got to hit back, a narrow win, and the last blow. |
 | `highlights.most` | How many moments are played at most. 0 = none, for everyone. |
 | `highlights.secondsBefore` | How many seconds before a ship is lost each one starts. |
 | `highlights.secondsAfter` | How many seconds after it each one ends. Its line is up for that long. |
@@ -540,7 +540,7 @@ The rules of the fight and how the arena looks. Units: distance in arena units, 
 | `highlights.mismatch` | When a loss is one-sided: the ship took much from its enemies and gave next to nothing back. |
 | `highlights.mismatch.takenShare` | How much of its full crew the ship has to have lost to enemies at least: 0.8 = 80%. |
 | `highlights.mismatch.dealtShare` | How much of that it may have cost its enemies at most: 0.1 = 10%. |
-| `highlights.lines` | What is said of each kind of moment. One line is picked at random. (Crashes have those of `roasts`.) |
+| `highlights.lines` | What is said of each kind of moment. One line is picked at random. (Crashes have those of `jokes`.) |
 | `highlights.lines.trade` | Lines for two ships that took each other out: {ship} and {other}. |
 | `highlights.lines.streak` | Lines for a ship that destroyed several enemies: {ship} and {count}. |
 | `highlights.lines.close` | Lines for a narrow win: {ship} won with {crew} crew left. |

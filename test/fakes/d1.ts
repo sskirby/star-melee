@@ -1,23 +1,45 @@
-// Cloudflare's D1 database for the unit tests: SQLite, which it is too, with the leaderboard's own tables.
+// Cloudflare's D1 database for the unit tests: SQLite, which it is too, with the tables of one of our services.
 import { readdirSync, readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import type { Database } from '../../leaderboard/worker.ts';
-import type { Query } from '../../tools/leaderboard.ts';
+import type { Database as UsageDatabase, Statement as UsageStatement } from '../../usage/worker.ts';
+import type { Query } from '../../tools/cloudflare.ts';
 
-const MIGRATIONS = new URL('../../leaderboard/migrations/', import.meta.url);
+/** What is done to a database before a migration. */
+interface Earlier { before?: string; sql?: string }
 
-/** An empty database, as the Worker has it (`db`) and as GitHub's jobs do (`query`). `earlier`: what is done to it before a migration. */
-export function leaderboardDatabase(earlier: { before?: string; sql?: string } = {}): { db: Database; query: Query } {
-  const sqlite = new DatabaseSync(':memory:');
-  for (const file of readdirSync(MIGRATIONS).sort()) {
+/** An empty database of the service in this folder, and as GitHub's jobs ask it (`query`). */
+function tables(folder: string, earlier: Earlier = {}): { sqlite: DatabaseSync; query: Query } {
+  const sqlite = new DatabaseSync(':memory:'), migrations = new URL(`../../${folder}/migrations/`, import.meta.url);
+  for (const file of readdirSync(migrations).sort()) {
     if (file === earlier.before) sqlite.exec(earlier.sql!);
-    sqlite.exec(readFileSync(new URL(file, MIGRATIONS), 'utf8'));
+    sqlite.exec(readFileSync(new URL(file, migrations), 'utf8'));
   }
-  const query: Query = async (sql, ...params) => sqlite.prepare(sql).all(...params) as Awaited<ReturnType<Query>>;
+  return { sqlite, query: async (sql, ...params) => sqlite.prepare(sql).all(...params) as Awaited<ReturnType<Query>> };
+}
+
+/** An empty leaderboard, as the Worker has it (`db`) and as GitHub's jobs do (`query`). */
+export function leaderboardDatabase(earlier?: Earlier): { db: Database; query: Query } {
+  const { sqlite, query } = tables('leaderboard', earlier);
   const statement = (sql: string, values: (string | number | null)[]): ReturnType<Database['prepare']> => ({
     bind: (...bound) => statement(sql, bound),
     first: async <T>() => (sqlite.prepare(sql).get(...values) ?? null) as T | null,
     all: async <T>() => ({ results: sqlite.prepare(sql).all(...values) as T[] }),
   });
   return { db: { prepare: (sql) => statement(sql, []) }, query };
+}
+
+/** The same for the usage service. */
+export function usageDatabase(): { db: UsageDatabase; query: Query } {
+  const { sqlite, query } = tables('usage');
+  interface Bound extends UsageStatement { sql: string; values: (string | number)[] }
+  const statement = (sql: string, values: (string | number)[]): Bound => ({ sql, values, bind: (...bound) => statement(sql, bound) });
+  const batch = async (statements: UsageStatement[]) => {
+    sqlite.exec('BEGIN');
+    try {
+      for (const { sql, values } of statements as Bound[]) sqlite.prepare(sql).run(...values);
+      sqlite.exec('COMMIT');
+    } catch (e) { sqlite.exec('ROLLBACK'); throw e; }
+  };
+  return { db: { prepare: (sql) => statement(sql, []), batch }, query };
 }

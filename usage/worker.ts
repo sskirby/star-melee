@@ -1,0 +1,86 @@
+// The service that keeps how the game is played, a Cloudflare Worker with a D1 database (README.md says how it all fits together).
+//
+//   POST /usage   a visit, with the match that has just ended if there is one (SentUsage, src/usage-rows.ts)
+//
+// Cloudflare refuses a Worker that exports anything but its default (types are fine).
+
+import { jsonOf } from '../leaderboard/body.ts';
+import { senderOf } from '../leaderboard/sender.ts';
+import { FIGHT, FIGHT_SHIP, MATCH, MAX_USAGE_LENGTH, VISIT, wrongInUsage, type SentUsage } from '../src/usage-rows.ts';
+
+/** The parts of Cloudflare's D1 that this uses. */
+export interface Database {
+  prepare(sql: string): Statement;
+  /** Does all of them, or none if one fails. */
+  batch(statements: Statement[]): Promise<unknown>;
+}
+export interface Statement { bind(...values: (string | number)[]): Statement }
+export interface Env {
+  DB: Database;
+  /** Counts what each address sent in the last minute (wrangler.json). */
+  SENDING: { limit(by: { key: string }): Promise<{ success: boolean }> };
+}
+
+/** What the database refuses a message with that would take it over its rows for the day (usage/migrations). */
+const FULL = 'leaves_the_leaderboard_its_share';
+const DAY_MS = 24 * 60 * 60_000;
+
+const answer = (status: number, body: unknown) => new Response(JSON.stringify(body), {
+  status,
+  headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*', 'cache-control': 'no-store' },
+});
+
+/** Add rows to a table, but for those it has already: a browser that got no answer may send them again. (One value however many rows, as D1 takes 100 at most.) */
+function insert(db: Database, table: string, columns: readonly string[], rows: readonly object[]): Statement {
+  const values = columns.map((c) => `value ->> '${c}'`), known = rows.map((r) => Object.fromEntries(columns.map((c) => [c, (r as Record<string, unknown>)[c]])));
+  return db.prepare(`INSERT INTO ${table} (${columns.join(', ')}) SELECT ${values.join(', ')} FROM json_each(?) WHERE true ON CONFLICT DO NOTHING`).bind(JSON.stringify(known));
+}
+
+/** What to do to the database to keep a message that came at `now` from `country`. */
+function keeping(db: Database, { visit, match, seconds_since_opened }: SentUsage, now: number, country: string): Statement[] {
+  const { visit_id } = visit, opened_at = now - seconds_since_opened * 1000;
+  const kept = [insert(db, 'visits', [...Object.keys(VISIT), 'opened_at', 'country'], [{ ...visit, opened_at, country }])];
+  if (!match) return kept;
+  const { match_id } = match, fights = match.fights.map((f) => ({ ...f, match_id, fight_id: `${match_id}/${f.fight_number_in_match}` }));
+  const ships = fights.flatMap(({ fight_id, ships }) => ships.map((s) => ({ ...s, fight_id })));
+  return [...kept,
+    insert(db, 'matches', [...Object.keys(MATCH), 'visit_id', 'ended_at'], [{ ...match, visit_id, ended_at: now }]),
+    insert(db, 'fights', [...Object.keys(FIGHT), 'fight_id', 'match_id'], fights),
+    insert(db, 'fight_ships', [...Object.keys(FIGHT_SHIP), 'fight_id'], ships)];
+}
+
+/** How many rows a message takes in the database, with the count of them. */
+const rowsOf = ({ match }: SentUsage): number => 2 + (match ? 1 + match.fights.length + match.fights.flatMap((f) => f.ships).length : 0);
+
+/** The country that Cloudflare says a request comes from, by its two letters. (XX and T1 are its words for not knowing.) */
+function countryOf(request: Request): string {
+  const country = request.headers.get('cf-ipcountry') ?? '';
+  return /^[A-Z]{2}$/.test(country) && country !== 'XX' ? country : 'unknown';
+}
+
+async function take(request: Request, env: Env): Promise<Response> {
+  // (Cloudflare sets this header. The address is only counted, never kept.)
+  const { success } = await env.SENDING.limit({ key: senderOf(request.headers.get('cf-connecting-ip') ?? '') });
+  if (!success) return answer(429, { error: 'too-often' });
+  const sent = await jsonOf(request, MAX_USAGE_LENGTH), wrong = wrongInUsage(sent);
+  if (wrong.length) return answer(400, { error: 'wrong', wrong: wrong.slice(0, 10) });
+  const usage = sent as SentUsage;
+  if (usage.is_trial) return answer(202, { kept: false });
+  const now = Date.now(), counted = env.DB.prepare('INSERT INTO rows_written_by_day (day, row_count) VALUES (?, ?) ON CONFLICT (day) DO UPDATE SET row_count = row_count + excluded.row_count')
+    .bind(Math.floor(now / DAY_MS), rowsOf(usage));
+  try { await env.DB.batch([counted, ...keeping(env.DB, usage, now, countryOf(request))]); } catch (e) {
+    if (String(e).includes(FULL)) return answer(503, { error: 'full-today' });
+    throw e;
+  }
+  return answer(202, { kept: true });
+}
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    if (new URL(request.url).pathname !== '/usage') return answer(404, { error: 'not-found' });
+    // The game sends plain text: a browser asks for leave first (OPTIONS) before it sends JSON to another site.
+    if (request.method !== 'POST') return answer(405, { error: 'method' });
+    // (An answer that the game may read, so that it can report it.)
+    return take(request, env).catch((e) => { console.error('could not keep it:', e); return answer(500, { error: 'broken' }); });
+  },
+};

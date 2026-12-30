@@ -509,7 +509,7 @@
     "minDamageSpeed": 90,
     "asteroidDamagePerImpulse": 0.00046
   },
-  "roasts": {
+  "jokes": {
     "topSpeedFraction": 0.5,
     "centralBody": [
       "{ship} tried to land on {body} at {speed} km/s. {body} said no.",

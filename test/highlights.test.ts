@@ -22,7 +22,7 @@ const LINES: HighlightsConfig['lines'] = {
 };
 const rules = (changes: Partial<HighlightsConfig> = {}): GameConfig => ({
   ...config,
-  roasts: { topSpeedFraction: 0.5, centralBody: ['{ship} hit {body}'], asteroid: ['{ship} hit a rock'] },
+  jokes: { topSpeedFraction: 0.5, centralBody: ['{ship} hit {body}'], asteroid: ['{ship} hit a rock'] },
   highlights: { most: 5, secondsBefore: 2, secondsAfter: 2, tradeSeconds: 1, streak: 3, closeCrewShare: 0.15, snipeDistance: 800, mismatch: { takenShare: 0.8, dealtShare: 0.1 }, lines: LINES, ...changes },
 });
 
@@ -64,13 +64,13 @@ test('the last blow alone is no highlight', () => {
   assert.deepEqual(kinds(won(0.6, { before: [loss('A', 1, 10)] })), []);
 });
 
-test('a ship that flew itself to death is a highlight, with its roast', () => {
+test('a ship that flew itself to death is a highlight, with its joke', () => {
   const story = fight(crash('A', 0, 10));
   assert.deepEqual(kinds(story), ['crash']);
   assert.deepEqual(lines(story), ['A hit Terra']);
 });
 
-test('a roast names the body that the ship hit, even if that turns into another at once', () => {
+test('a joke names the body that the ship hit, even if that turns into another at once', () => {
   const quick = { ...config, asteroids: { ...config.asteroids, count: [0, 0] as [number, number] }, centralBody: { ...config.centralBody, change: { ...config.centralBody.change, delaySeconds: 0 as NonNegative } } };
   const ship = byId('talon_interceptor'), w = new World(quick, seated([ship, ship], { reserves: [[ship], [ship]] }), { seed: 1, bodyChanges: true }), log = new FightLog(w), { name } = w.theme.centralBody, [s] = w.ships;
   Object.assign(s, { crew: 1, x: w.centralBody.x - w.centralBody.r - s.r - 2, y: w.centralBody.y, vx: s.cfg.maxSpeed, vy: 0 });
@@ -236,7 +236,7 @@ test('a mod can do without any', () => {
 
 test('no crash is told with the line of another while there are others', () => {
   const four = [10, 20, 30, 40].map((at) => crash('A', 0, at)), centralBody = ['one', 'two', 'three', 'four'];
-  assert.deepEqual(lines(fight(...four), { ...rules(), roasts: { ...rules().roasts, centralBody } }).toSorted(), centralBody.toSorted());
+  assert.deepEqual(lines(fight(...four), { ...rules(), jokes: { ...rules().jokes, centralBody } }).toSorted(), centralBody.toSorted());
 });
 
 /** What is said of a one-sided loss in this line. */

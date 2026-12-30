@@ -84,7 +84,7 @@ test('the checker knows every keyword the schemas use', () => {
 const shipped = load({});
 
 test('a whole section of game.json that a tweak removes is put back as shipped', () => {
-  for (const key of ['physics', 'arena', 'centralBody', 'asteroids', 'variety', 'hazardMultipliers', 'collisions', 'roasts', 'combat', 'match', 'ai', 'render']) {
+  for (const key of ['physics', 'arena', 'centralBody', 'asteroids', 'variety', 'hazardMultipliers', 'collisions', 'jokes', 'combat', 'match', 'ai', 'render']) {
     assert.deepEqual(load({ [GAME]: { [key]: null } }).game, shipped.game, key);
   }
 });
@@ -627,7 +627,7 @@ test('whatever the checks let through can be fought with', () => {
     const id: string = any(index.ships), file = i % 3 ? `config/ships/${id}.json` : GAME;
     const changed = fsRead(file);
     // (Looks don't change a fight.)
-    const path = any([...pathsIn(changed)].filter(([top]) => !['render', 'roasts', 'model'].includes(String(top))));
+    const path = any([...pathsIn(changed)].filter(([top]) => !['render', 'jokes', 'model'].includes(String(top))));
     const parent = path.slice(0, -1).reduce((v, k) => v[k], changed), key = path.at(-1)!;
     const value = typeof parent[key] === 'number' ? any([undefined, 0, 1e-6, 5, -parent[key], 500, 1e6]) : undefined;
     if (value !== undefined) parent[key] = value;

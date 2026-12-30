@@ -18,6 +18,7 @@ import { drawOpponents } from '../src/opponents.ts';
 import { nameToShow } from '../src/rude-names.ts';
 import { isKeyLog } from '../src/run-keys.ts';
 import { makeRng } from '../src/util.ts';
+import { jsonOf } from './body.ts';
 import { ERASE } from './erase.ts';
 import { report } from './report.ts';
 import { FIGHTS, SHIPS } from './roster.ts';
@@ -116,24 +117,6 @@ async function daily(env: Env, asked: string | null): Promise<Response> {
   ).bind(day).all<ShownRow & { place?: number }>()).results.map(({ place, ...r }) => asShown(r))) : [];
   const left = endOf(today) - now;
   return answer(200, { today, left, run, runs }, `public, max-age=${Math.min(60, Math.floor(left / 1000))}`);
-}
-
-/** The body as text, or null if it is longer than any run. (Its length may be missing or a lie, so it is counted on the way.) */
-async function bodyOf(request: Request): Promise<string | null> {
-  const decoder = new TextDecoder();
-  let text = '', size = 0;
-  if (!request.body) return text;
-  for await (const chunk of request.body as unknown as AsyncIterable<Uint8Array>) {
-    size += chunk.length;
-    if (size > MAX_BODY) return null;
-    text += decoder.decode(chunk, { stream: true });
-  }
-  return text;
-}
-
-/** What was sent, or null if that is too long or no JSON. */
-async function jsonOf(request: Request): Promise<unknown> {
-  try { return JSON.parse(await bodyOf(request) ?? 'null'); } catch { return null; }
 }
 
 const HOUR_MS = 60 * 60_000, DAY_MS = 24 * HOUR_MS;
@@ -243,7 +226,7 @@ async function take(request: Request, env: Env, context: Context): Promise<Respo
   // (Cloudflare sets this header. The address is only counted, never kept.)
   const { success } = await env.SENDING.limit(senderIn(request));
   if (!success) return refuse(429, 'too-often');
-  const sent = await jsonOf(request);
+  const sent = await jsonOf(request, MAX_BODY);
   const run = asSentRun(sent);
   if (!run) return refuse(400, 'not-a-run');
   const { name: typed, secret } = sent as { name?: unknown; secret?: unknown }, name = nameToShow(typed);
@@ -281,7 +264,7 @@ async function take(request: Request, env: Env, context: Context): Promise<Respo
  */
 async function rename(request: Request, env: Env, context: Context): Promise<Response> {
   if (!(await env.DELETING.limit(senderIn(request))).success) return refuse(429, 'too-often');
-  const { secret, name: typed, sameDay = [] } = (await jsonOf(request) ?? {}) as { secret?: unknown; name?: unknown; sameDay?: unknown }, name = nameToShow(typed);
+  const { secret, name: typed, sameDay = [] } = (await jsonOf(request, MAX_BODY) ?? {}) as { secret?: unknown; name?: unknown; sameDay?: unknown }, name = nameToShow(typed);
   if (!isSecret(secret) || !Array.isArray(sameDay) || sameDay.length > MAX_DELETED || !sameDay.every(isSecret)) return answer(400, { error: 'secret' });
   if (!name) return refuse(400, 'name');
   const hash = await hashOf(secret);
@@ -300,7 +283,7 @@ async function rename(request: Request, env: Env, context: Context): Promise<Res
 /** Erase the runs that were sent with these secrets, whatever came of them. Those that no run has don't matter. */
 async function erase(request: Request, env: Env): Promise<Response> {
   if (!(await env.DELETING.limit(senderIn(request))).success) return refuse(429, 'too-often');
-  const secrets = ((await jsonOf(request)) as { secrets?: unknown } | null)?.secrets;
+  const secrets = ((await jsonOf(request, MAX_BODY)) as { secrets?: unknown } | null)?.secrets;
   if (!Array.isArray(secrets) || secrets.length > MAX_DELETED || !secrets.every(isSecret)) return answer(400, { error: 'secrets' });
   const { results } = await env.DB.prepare(`UPDATE runs SET status = 'deleted', ${ERASE} WHERE secret_hash IN (SELECT value FROM json_each(?)) RETURNING id`)
     .bind(JSON.stringify(await Promise.all(secrets.map(hashOf)))).all<{ id: number }>();

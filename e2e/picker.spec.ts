@@ -71,7 +71,7 @@ test('every ship\'s card fits beside the columns, over nothing else, and all sta
           tops.add(c.top);
           if (innerWidth >= 1280 && ('brief' in el.dataset || 'bare' in el.dataset)) wrong.push(`${s.id} ${i}: without its picture or its words`);
           if (c.left < 0 || c.top < 0 || c.right > innerWidth || c.bottom > innerHeight || el.scrollHeight > el.clientHeight || el.scrollWidth > el.clientWidth) wrong.push(`${s.id} ${i}: cut short`);
-          for (const sel of ['[data-player="0"]', '[data-player="1"]', '#mode-tabs', '#btn-fight', '#btn-how', '#arena-link', '#btn-settings', '#sound-toggle']) {
+          for (const sel of ['[data-player="0"]', '[data-player="1"]', '#mode-tabs', '#btn-online', '#btn-fight', '#btn-how', '#arena-link', '#btn-settings', '#sound-toggle']) {
             const b = box(sel);
             if (c.left < b.right && c.right > b.left && c.top < b.bottom && c.bottom > b.top) wrong.push(`${s.id} ${i}: over ${sel}`);
           }

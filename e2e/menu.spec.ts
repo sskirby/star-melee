@@ -34,14 +34,14 @@ test('nothing moves as the page loads', async ({ page }) => {
   expect(await page.evaluate(() => (window as Window & { shifts?: string[] }).shifts)).toEqual([]);
 });
 
-test('switching between modes moves neither the tabs, nor the players\' boxes, nor the buttons under them', async ({ page }) => {
+test('switching between modes moves neither the tabs, nor Play online, nor the players\' boxes, nor the buttons under them', async ({ page }) => {
   await noPixels(page);
   await openGame(page);
   const places = () => page.evaluate(() => {
     const at = (sel: string) => { const r = document.querySelector(sel)!.getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y), bottom: Math.round(r.bottom) }; };
     const players = at('#players'), menu = document.querySelector('#menu')!;
     const tabs = at('#mode-tabs');
-    return { tabs, players: [players.y, players.bottom] /* (some modes have more of them, side by side) */, fight: at('#btn-fight'), last: at('#menu-bar > div > :last-child'), scrolls: menu.scrollHeight - menu.clientHeight };
+    return { tabs, online: document.querySelector('#btn-online') && at('#btn-online'), players: [players.y, players.bottom] /* (some modes have more of them, side by side) */, fight: at('#btn-fight'), last: at('#menu-bar > div > :last-child'), scrolls: menu.scrollHeight - menu.clientHeight };
   });
   /** How far the words themselves, not the room they are given, reach over the boxes. */
   const spill = () => page.evaluate(() => {
