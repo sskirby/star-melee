@@ -158,8 +158,8 @@ a time, like the computer pilot), so it can't turn a ship faster, and online
 play and replays are unchanged; what it adds is exact aim, to make up for a
 small screen and thumbs covering it. Holding an ability button repeats it like
 holding its key. The stick flies the first human player (online: your ship),
-so one phone is one player: choosing Human for one player makes the other a
-computer. Two people can share a tablet that has a keyboard: press any key on it, and both
+so one phone is one player: player 2 of a duel is the computer or a target.
+Two people can share a tablet that has a keyboard: press any key on it, and both
 can be human.
 
 Play with the phone held sideways. Phones sold since 2022 are supported, down to the size of an iPhone SE.

@@ -382,12 +382,14 @@ test('on a touch screen the menu starts with one human', async () => {
 });
 
 /** What can be picked to fly for player i, in their column. */
-const pilotButtons = (p: BareGame, i: number) => p.buttons('players').filter((name) => ['Human', 'Computer', 'Target'].includes(name)).slice(i ? 2 : 0, i ? undefined : 2);
+const pilotButtons = (p: BareGame, i: number) => [...p.html(`data-player="${i}"`).matchAll(/<button[^>]*>(Human|Computer|Target)</g)].map((m) => m[1]);
+
+test('on a touch screen player 1 is a human or the computer', async () => {
+  assert.deepEqual(pilotButtons(await touchMenu(), 0), ['Human', 'Computer']);
+});
 
 test('on a touch screen player 2 is the computer or a target, never a human', async () => {
-  const p = await touchMenu();
-  assert.deepEqual(pilotButtons(p, 0), ['Human', 'Computer']);
-  assert.deepEqual(pilotButtons(p, 1), ['Computer', 'Target']);
+  assert.deepEqual(pilotButtons(await touchMenu(), 1), ['Computer', 'Target']);
 });
 
 test('on a touch screen asking for a human as player 2 changes nothing', async () => {
@@ -428,9 +430,10 @@ async function backFromOnline() {
   return p;
 }
 
-test('a human remembered as player 2 alone is player 1 on a touch screen', async () => {
-  const saved = { [PICKS]: JSON.stringify({ mode: 'duel', players: [{ human: false }, { human: true }] }) };
-  assert.deepEqual(pilots(await openGame({ touch: true, saved })), ['human', 'computer']);
+test('a human remembered as player 2 alone is player 1 on a touch screen, with their own ship, against the same computer', async () => {
+  const saved = { [PICKS]: JSON.stringify({ mode: 'duel', players: [{ ship: 'red_marlin', human: false, skill: 'easy' }, { ship: 'talon_interceptor', human: true }] }) };
+  const { game } = await openGame({ touch: true, saved });
+  assert.deepEqual(game.picks.map(({ ship, human, skill }) => [ship, human, skill]), [['talon_interceptor', true, 'normal'], ['red_marlin', false, 'easy']]);
 });
 
 test('two humans remembered from a keyboard are one on a touch screen', async () => {

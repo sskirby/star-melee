@@ -408,11 +408,12 @@ export abstract class MatchFlow {
     this.oneHumanByTouch();
   }
 
-  /** A person was remembered as player 2 where only player 1 can be one: they are player 1 now, against the computer, and the gauntlet is for one. */
+  /** A person was remembered as player 2 where only player 1 can be one: alone they change places with the computer, of two the computer takes player 2, and the gauntlet is for one. */
   protected oneHumanByTouch(): void {
     if (!this.touchOnly) return;
     this.coop.together = false;
-    if (this.pair[1].human) { this.pair[0].human = true; this.pair[1].human = false; }
+    if (this.pair[1].human && !this.pair[0].human) this.pair.reverse();
+    this.pair[1].human = false;
     if (!this.online && this.seating.crowd[1]) this.seating.crowd[1].human = false;
   }
 
