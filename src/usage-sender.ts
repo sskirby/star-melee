@@ -5,7 +5,7 @@
 import type { SentMatch } from './match-usage.ts';
 import { BALANCE, RELEASE } from './release.ts';
 import { browserStorage, keep } from './storage.ts';
-import { reports, reportError, visit, whoReports } from './telemetry.ts';
+import { reports, reportError, sendAnyway, visit, whoReports } from './telemetry.ts';
 import type { SentUsage, VisitRow } from './usage-rows.ts';
 
 /** Where the service is: its name in usage/wrangler.json, at the account's address. */
@@ -74,8 +74,8 @@ export function sendUsage(match: SentMatch): void {
 
 function send(match: SentUsage['match']): void {
   const usage: SentUsage = { is_trial: whoReports() !== 'production', seconds_since_opened: Math.round(performance.now() / 1000), visit: row!, match }, body = JSON.stringify(usage);
-  // (`keepalive`: also when the page is closing. A browser refuses that for more than 64 kB.)
-  fetch(USAGE_URL, { method: 'POST', body, keepalive: body.length < MOST_LEFT_BEHIND }).then(async (res) => {
+  // (`keepalive`: also when the page is closing. A browser refuses that for more than 64 kB, with whatever else is on its way.)
+  sendAnyway(fetch)(USAGE_URL, { method: 'POST', body, keepalive: body.length < MOST_LEFT_BEHIND }).then(async (res) => {
     if (res.ok || res.status === 429 || res.status === 503) return; // (too much was sent, by this address or by all today)
     const { wrong = [] } = await res.json().catch(() => ({})) as { wrong?: string[] };
     reportError(new Error(`The usage service did not take what we sent: ${res.status} ${wrong.join(', ')}`), {}, 'usage-refused');

@@ -1,6 +1,6 @@
 // What a page sends to the usage service, and when (src/usage-sender.ts). What it tells of a match: test/match-usage.test.ts.
 import './chance.ts';
-import { clearReports, errors } from './fakes/reports.ts'; // (first: see there)
+import { clearReports, device, errors } from './fakes/reports.ts'; // (first: see there)
 import { afterEach, beforeEach, mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { wrongInUsage, type SentUsage } from '../src/usage-rows.ts';
@@ -45,6 +45,18 @@ test('a match is sent with its visit, which the service would take', () => {
   sendUsage(MATCH);
   assert.deepEqual(sent[1].usage.visit, sent[0].usage.visit);
   assert.deepEqual([sent[1].usage.match, wrongInUsage(sent[1].usage)], [MATCH, []]);
+});
+
+test('a visit goes by the number that is on its errors', () => {
+  sendVisit('game');
+  assert.equal(sent[0].usage.visit.visit_id, device.tags.visit);
+});
+
+test('what the browser does not send along with a closing page, as too much is on its way, is sent without that', async () => {
+  answer = async () => { if (sent.at(-1)!.keepalive) throw new TypeError('Failed to fetch'); return Response.json({ kept: true }, { status: 202 }); };
+  sendVisit('game');
+  await answered();
+  assert.deepEqual(sent.map((s) => s.keepalive), [true, false]);
 });
 
 test('any copy but the live site sends a trial, which is not kept', () => {
