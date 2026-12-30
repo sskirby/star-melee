@@ -50,6 +50,9 @@ test('the four arrows that name keys are drawn in one font', async ({ page, cont
   const { root } = await cdp.send('DOM.getDocument'), { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector: '#arrows' });
   const { fonts } = await cdp.send('CSS.getPlatformFontsForNode', { nodeId });
   expect(fonts.map((font) => font.glyphCount)).toEqual([4]);
+  // On the fonts of these tests any unknown name gives one font too, so see that it is the one of styles.css.
+  const loaded = await page.evaluate(() => [...document.fonts].filter((font) => font.family.replaceAll('"', '') === 'Arrows').map((font) => font.status));
+  expect(loaded).toEqual(['loaded']);
 });
 
 test('the ships\' cards are fitted again when the font arrives after the menu', async ({ page }) => {
