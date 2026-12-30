@@ -1,4 +1,4 @@
-// The page of how the game is played (tools/usage.html), for the owner. It asks the usage service for its totals once, and what is
+// The page of how the game is played (tools/usage.html), for the owner, who opens it with a key. It asks the usage service for its totals once, and what is
 // picked at the top only changes how they are added up (src/usage-figures.ts).
 
 import { useState, type ReactNode } from 'react';
@@ -6,6 +6,7 @@ import { createRoot } from 'react-dom/client';
 import { unpacked, type PackedTotals, type Totals } from '../usage/totals.ts';
 import { loadConfig } from './config.ts';
 import { readShipped } from './shipped-config.ts';
+import { browserStorage, forget, keep } from './storage.ts';
 import { EVERYTHING, figuresOf, headline, versionsIn, type OptionVerdict, type Picked, type ShipFigures } from './usage-figures.ts';
 import { USAGE_SERVICE } from './usage-rows.ts';
 
@@ -44,7 +45,7 @@ function Ship({ ship, name }: { ship: ShipFigures; name: string }) {
     </div>);
 }
 
-export function UsagePage({ totals, nameOf }: { totals: Totals; nameOf: (ship: string) => string }) {
+export function UsagePage({ totals, nameOf, onSignOut }: { totals: Totals; nameOf: (ship: string) => string; onSignOut: () => void }) {
   const [picked, setPicked] = useState<Picked>(EVERYTHING), [all, setAll] = useState(false);
   const pick = (part: Partial<Picked>) => setPicked({ ...picked, ...part });
   const f = figuresOf(totals, picked), busiest = Math.max(1, ...f.days.map((d) => d.visits)), sure = f.ships.filter((s) => s.verdict !== 'not sure yet').length;
@@ -87,17 +88,41 @@ export function UsagePage({ totals, nameOf }: { totals: Totals; nameOf: (ship: s
       <section id="specials"><h2>Specials that people leave unused</h2><p className="dim">Share of a ship's fights in which its special was never used, for ships with 30 fights or more. Over half is too many.{!f.specials.length && ' There are none yet.'}</p>
         <Bars rows={f.specials.slice(0, 8).map((s) => ({ label: nameOf(s.id), value: s.unused }))} most={100} unit="%" /></section>
     </div>
+    <button type="button" onClick={onSignOut}>Forget the key in this browser</button>
   </>);
 }
 
-/** Get the totals, and show them in this element. */
+/** Where this browser keeps the key that opens the totals. */
+const KEY = 'kirbyMelee.usageKey';
+/** What is said when the service gives no totals, by its answer. */
+const REFUSED: Record<number, string> = { 401: 'That is not the key.', 429: 'Too many tries. Wait a minute.', 503: 'The service has no key yet (usage/README.md says how to set it).' };
+
+function SignIn({ says, onKey }: { says: string; onKey: (key: string) => void }) {
+  const [key, setKey] = useState('');
+  return (
+    <form className="sign-in" onSubmit={(e) => { e.preventDefault(); if (key.trim()) onKey(key.trim()); }}>
+      <h1>How Star Melee is played</h1>
+      <label>Key<input type="password" autoComplete="current-password" autoFocus value={key} onChange={(e) => setKey(e.target.value)} /></label>
+      {says && <p role="alert">{says}</p>}
+      <button type="submit">Open</button>
+    </form>);
+}
+
+/** Get the totals and show them in this element, or ask for the key first. This browser remembers one that fits. */
 export async function showUsage(main: HTMLElement): Promise<void> {
-  const root = createRoot(main), { ships } = loadConfig(readShipped);
-  try {
-    const res = await fetch(`${USAGE_SERVICE}/totals`);
-    if (!res.ok) throw new Error(`the service answered ${res.status}`);
-    root.render(<UsagePage totals={unpacked(await res.json() as PackedTotals)} nameOf={(id) => ships.find((s) => s.id === id)?.name ?? id} />);
-  } catch (e) {
-    root.render(<><h1>The numbers could not be loaded</h1><p role="alert">{(e as Error).message}. Reload the page to try again.</p></>);
-  }
+  const root = createRoot(main), { ships } = loadConfig(readShipped), nameOf = (id: string) => ships.find((s) => s.id === id)?.name ?? id;
+  const ask = (says = '') => root.render(<SignIn key={says} says={says} onKey={(key) => void open(key)} />);
+  const open = async (key: string) => {
+    root.render(<p>Loading...</p>);
+    try {
+      const res = await fetch(`${USAGE_SERVICE}/totals`, { headers: { authorization: `Bearer ${key}` } });
+      if (res.status === 401) forget(KEY);
+      if (!res.ok) { ask(REFUSED[res.status] ?? `The service answered ${res.status}. Try again later.`); return; }
+      const totals = unpacked(await res.json() as PackedTotals);
+      keep(KEY, key);
+      root.render(<UsagePage totals={totals} nameOf={nameOf} onSignOut={() => { forget(KEY); ask(); }} />);
+    } catch { ask('The numbers could not be loaded. Check your connection.'); }
+  };
+  const known = browserStorage()?.getItem(KEY);
+  if (known) await open(known); else ask();
 }

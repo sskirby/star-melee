@@ -28,18 +28,21 @@ export const played = (match: object = {}): SentUsage => ({
   match: { ...MATCH, ...match, fights: [{ ...FIGHT, ships: [SHIP, { ...SHIP, seat_number: 1, team_number: 1, ship_id: 'custom', ship_score: null, fight_result: 'lost', destroyed_by: 'talon_interceptor' }] }] },
 });
 
-/** The service with an empty database. `limit`: how many messages it takes from each address. `rowsRead`: what the database says that each statement read. `reports`: what Sentry has heard from it. */
-export function service({ limit = Infinity, rowsRead = 0 } = {}) {
+/** The key that opens the totals. */
+export const KEY = 'open-sesame';
+
+/** The service with an empty database. `limit`: how many messages it takes from each address. `rowsRead`: what the database says that each statement read. `key`: what opens the totals. `reports`: what Sentry has heard from it. */
+export function service({ limit = Infinity, rowsRead = 0, key = KEY as string | undefined } = {}) {
   const { db, query } = usageDatabase({ rowsRead }), asked = new Map<string, number>(), work: Promise<unknown>[] = [];
   const reports: { message: string; environment: string; release: string; fingerprint: string[]; exception?: { values: { value: string }[] } }[] = [];
   mock.method(console, 'error', () => {}); // (it logs there, too)
   mock.method(globalThis, 'fetch', async (_: string, { body }: RequestInit) => { reports.push(JSON.parse((body as string).split('\n')[2])); return new Response('{}'); });
   const SENDING = { limit: async ({ key }: { key: string }) => { asked.set(key, (asked.get(key) ?? 0) + 1); return { success: asked.get(key)! <= limit }; } };
   const ask = async (at: string, init?: RequestInit) => {
-    const res = await worker.fetch(new Request(`https://usage.test${at}`, init), { DB: db, SENDING, VERSION: { id: 'abc', timestamp: '2026-12-31T00:00:00Z' } }, { waitUntil: (w) => { work.push(w); } });
+    const res = await worker.fetch(new Request(`https://usage.test${at}`, init), { DB: db, SENDING, PAGE_KEY: key, VERSION: { id: 'abc', timestamp: '2026-12-31T00:00:00Z' } }, { waitUntil: (w) => { work.push(w); } });
     await Promise.all(work);
     assert.equal(res.headers.get('access-control-allow-origin'), '*', 'the game may read every answer');
-    return { status: res.status, body: await res.json() as { error?: string; wrong?: string[]; kept?: boolean } };
+    return { status: res.status, body: (res.status === 204 ? null : await res.json()) as { error?: string; wrong?: string[]; kept?: boolean } };
   };
   const send = (body: unknown, headers: Record<string, string> = {}) =>
     ask('/usage', { method: 'POST', body: typeof body === 'string' ? body : JSON.stringify(body), headers: { 'cf-connecting-ip': '1.2.3.4', 'cf-ipcountry': 'CA', ...headers } });

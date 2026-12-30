@@ -7,7 +7,7 @@ import { USUAL_ARENA } from '../src/arena-choice.ts';
 import { LAST_TEAM } from '../src/goals.ts';
 import type { FightShipRow, SentUsage } from '../src/usage-rows.ts';
 import { newId } from '../src/util.ts';
-import { FIGHT, MATCH, opened, service, SHIP } from './fakes/usage-service.ts';
+import { FIGHT, KEY, MATCH, opened, service, SHIP } from './fakes/usage-service.ts';
 
 const HOUR = 60 * 60_000, DAY = 24 * HOUR, NOW = Date.UTC(2026, 11, 30, 12);
 /** A visit of its own with one match, of one fight between these ships (two people's, if nothing is said). */
@@ -23,7 +23,7 @@ async function totalsOf(...sent: SentUsage[]): Promise<Totals> {
   return totals(s);
 }
 async function totals(s: ReturnType<typeof service>): Promise<Totals> {
-  const { status, body } = await s.ask('/totals');
+  const { status, body } = await s.ask('/totals', { headers: { authorization: `Bearer ${KEY}` } });
   assert.equal(status, 200);
   return unpacked(body as unknown as PackedTotals);
 }
@@ -183,4 +183,24 @@ test('totals that take many rows to count are kept for longer, so that a day rea
   assert.equal((await totals(s)).counted_at, NOW);
   t.mock.timers.tick(HOUR);
   assert.equal((await totals(s)).counted_at, NOW + 9 * HOUR);
+});
+
+for (const [what, headers] of [['no key', {}], ['another key', { authorization: 'Bearer open-sesam' }], ['the key alone', { authorization: KEY }]] as const) test(`whoever comes with ${what} gets no totals`, async () => {
+  assert.deepEqual(await service().ask('/totals', { headers }), { status: 401, body: { error: 'key' } });
+});
+
+test('until a key is set, nobody gets the totals', async () => {
+  for (const authorization of ['', 'Bearer ', 'Bearer undefined']) assert.equal((await service({ key: '' }).ask('/totals', { headers: { authorization } })).status, 503, authorization);
+});
+
+test('one address may try only so many keys a minute', async () => {
+  const s = service({ limit: 1 }), tried = () => s.ask('/totals', { headers: { authorization: 'Bearer x', 'cf-connecting-ip': '1.2.3.4' } });
+  await tried();
+  assert.equal((await tried()).status, 429);
+});
+
+test('a browser may send the key from the page, but nothing more to where matches go', async () => {
+  const s = service();
+  assert.equal((await s.ask('/totals', { method: 'OPTIONS' })).status, 204);
+  assert.equal((await s.ask('/usage', { method: 'OPTIONS' })).status, 405);
 });

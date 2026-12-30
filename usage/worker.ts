@@ -1,7 +1,7 @@
 // The service that keeps how the game is played, a Cloudflare Worker with a D1 database (README.md says how it all fits together).
 //
 //   POST /usage   a visit, with the match that has just ended if there is one, and what happened in online games (SentUsage, src/usage-rows.ts)
-//   GET  /totals  what it all comes to (PackedTotals, usage/totals.ts), for the usage page
+//   GET  /totals  what it all comes to (PackedTotals, usage/totals.ts), for whoever has the page's key (authorization: Bearer <key>)
 //
 // Cloudflare refuses a Worker that exports anything but its default (types are fine).
 
@@ -23,6 +23,8 @@ export interface Env {
   /** Counts what each address sent in the last minute (wrangler.json). */
   SENDING: { limit(by: { key: string }): Promise<{ success: boolean }> };
   VERSION?: Version;
+  /** The key that opens the totals. Without one nobody gets them. */
+  PAGE_KEY?: string;
 }
 /** What Cloudflare lets a Worker do besides answering: work on after the answer has gone. */
 interface Context { waitUntil(work: Promise<unknown>): void }
@@ -83,17 +85,33 @@ async function take(request: Request, env: Env, context: Context): Promise<Respo
   return answer(202, { kept: true });
 }
 
+const digestOf = async (text: string) => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))).join();
+
+async function giveTotals(request: Request, { DB, PAGE_KEY, VERSION }: Env, context: Context): Promise<Response> {
+  if (!PAGE_KEY) {
+    context.waitUntil(reportNowAndThen(DB, 'request-failed', 'The usage service was deployed without the key to its totals', running('usage', VERSION)));
+    return answer(503, { error: 'no-key-set' });
+  }
+  // (Digests are compared, so that how long it takes says nothing about the key.)
+  if (await digestOf(request.headers.get('authorization') ?? '') !== await digestOf(`Bearer ${PAGE_KEY}`)) return answer(401, { error: 'key' });
+  return answer(200, await totalsJson(DB, Date.now()));
+}
+
+/** What a browser hears that asks, before the page's request, whether it may send the key along. */
+const mayAsk = () => new Response(null, { status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization', 'access-control-max-age': '86400' } });
+
 /** The addresses there are, with what each is asked by, and what it is that fails when it breaks down. */
 const ROUTES: Record<string, { method: string; work: string; does(request: Request, env: Env, context: Context): Promise<Response> }> = {
   // (The game sends plain text: a browser asks for leave first (OPTIONS) before it sends JSON to another site.)
   '/usage': { method: 'POST', work: 'keep what a page sent', does: take },
-  '/totals': { method: 'GET', work: 'give its totals', does: async (_, env) => answer(200, await totalsJson(env.DB, Date.now())) },
+  '/totals': { method: 'GET', work: 'give its totals', does: giveTotals },
 };
 
 export default {
   async fetch(request: Request, env: Env, context: Context): Promise<Response> {
     const { pathname } = new URL(request.url), route = Object.hasOwn(ROUTES, pathname) ? ROUTES[pathname] : null;
     if (!route) return answer(404, { error: 'not-found' });
+    if (request.method === 'OPTIONS' && route.does === giveTotals) return mayAsk();
     if (request.method !== route.method) return answer(405, { error: 'method' });
     try {
       // (Cloudflare sets this header. The address is only counted, never kept.)

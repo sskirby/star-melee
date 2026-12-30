@@ -71,9 +71,13 @@ In a melee the host tells of each player who goes. Each step is sent as it happe
 
 ## The page
 
-Anyone with its address can open it, though nothing links to it. It gets totals only, never a row of one visit or match. They leave out bots and visits to the pilot arena.
+It asks for a key, once in each browser, and without the key the service gives nothing out. It gets totals only, never a row of one visit or match. They leave out bots and visits to the pilot arena.
 Scores are judged by fights between two people with ships of the game, without tweaks or a special rule.
 Anyone can send the service made-up matches, so look twice at an odd jump.
+
+The key is the secret `USAGE_PAGE_KEY` of the GitHub repository (Settings, Secrets and variables, Actions): a long random one, as from a password manager.
+The deploy hands it on to the service, so run the workflow "Deploy the usage service" after setting or changing it. Whoever reads the totals without the page sends it along:
+`GET /totals` with the header `authorization: Bearer <key>`.
 
 A new option gets a line in `OPTIONS` (`usage/totals.ts`) and a name in `src/usage-figures.ts`; a new setting only the name.
 

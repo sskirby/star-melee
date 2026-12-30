@@ -1,5 +1,6 @@
 // The page of how the game is played (tools/usage.html). Its numbers: test/usage-figures.test.ts, and what the service counts: test/usage-totals.test.ts.
 import type { PackedTotals, Totals } from '../usage/totals.ts';
+import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 
 const SLICE = { age: 0, balance_version: 61, is_new: 0, has_touch_screen: 0 } as const, TOUCH = { ...SLICE, has_touch_screen: 1 } as const;
@@ -14,9 +15,22 @@ const totals: Totals = {
 /** As the service sends them. */
 const sent = Object.fromEntries(Object.entries(totals).map(([name, rows]) => [name, typeof rows === 'number' ? rows : { columns: Object.keys(rows[0] ?? {}), rows: rows.map((r: object) => Object.values(r)) }])) as PackedTotals;
 
-test('the usage page shows the totals, and those of what is picked', async ({ page }) => {
-  await page.route('https://star-melee-usage.sskirby-melee.workers.dev/totals', (route) => route.fulfill({ json: sent, headers: { 'access-control-allow-origin': '*' } }));
+/** The page, where the service gives its totals to whoever has the key. */
+async function openPage(page: Page): Promise<void> {
+  await page.route('https://star-melee-usage.sskirby-melee.workers.dev/totals', (route) => {
+    const fits = route.request().headers().authorization === 'Bearer open-sesame', headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization' };
+    return route.fulfill(route.request().method() === 'OPTIONS' ? { status: 204, headers } : { status: fits ? 200 : 401, json: fits ? sent : { error: 'key' }, headers });
+  });
   await page.goto('tools/usage.html');
+}
+async function signIn(page: Page, key = 'open-sesame'): Promise<void> {
+  await page.getByLabel('Key').fill(key);
+  await page.getByRole('button', { name: 'Open' }).click();
+}
+
+test('the usage page shows the totals, and those of what is picked', async ({ page }) => {
+  await openPage(page);
+  await signIn(page);
   await expect(page.locator('.kpis')).toContainText('234visits');
   await expect(page.locator('#ships .row').first()).toContainText('Iron Swarm');
   await page.getByRole('button', { name: 'Show all 13 ships' }).click();
@@ -25,8 +39,19 @@ test('the usage page shows the totals, and those of what is picked', async ({ pa
   await expect(page.locator('.kpis')).toContainText('34visits');
 });
 
-test('the usage page says so when the numbers do not come', async ({ page }) => {
-  await page.route('https://star-melee-usage.sskirby-melee.workers.dev/totals', (route) => route.fulfill({ status: 503, body: '{}', headers: { 'access-control-allow-origin': '*' } }));
-  await page.goto('tools/usage.html');
-  await expect(page.getByRole('alert')).toContainText('503');
+test('the usage page asks again after a wrong key', async ({ page }) => {
+  await openPage(page);
+  await signIn(page, 'sesame');
+  await expect(page.getByRole('alert')).toHaveText('That is not the key.');
+  await expect(page.getByLabel('Key')).toBeVisible();
+});
+
+test('a browser remembers the key of the usage page until it is told to forget it', async ({ page }) => {
+  await openPage(page);
+  await signIn(page);
+  await expect(page.locator('.kpis')).toBeVisible();
+  await page.reload();
+  await page.getByRole('button', { name: 'Forget the key' }).click();
+  await page.reload();
+  await expect(page.getByLabel('Key')).toBeVisible();
 });

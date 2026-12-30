@@ -2,6 +2,7 @@
 import './chance.ts';
 import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import * as exported from '../usage/worker.ts';
 import { matchesAtLeast, MAX_USAGE_LENGTH, wrongInUsage, type OnlineStepRow } from '../src/usage-rows.ts';
 import { GOAL_KINDS } from '../src/goals.ts';

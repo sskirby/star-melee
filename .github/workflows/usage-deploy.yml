@@ -48,3 +48,18 @@ jobs:
         run: npx wrangler deploy --config ../usage/wrangler.json
         working-directory: leaderboard
         env: *cloudflare
+      - name: Give it the key that opens the usage page, if there is one
+        run: |
+          if [ -z "$PAGE_KEY" ]; then
+            echo "No USAGE_PAGE_KEY: nobody can open the usage page"
+            has=$(npx wrangler secret list --config ../usage/wrangler.json)
+            case "$has" in *'"PAGE_KEY"'*) npx wrangler secret delete PAGE_KEY --config ../usage/wrangler.json;; esac
+            exit
+          fi
+          printf %s "$PAGE_KEY" | npx wrangler secret put PAGE_KEY --config ../usage/wrangler.json
+        working-directory: leaderboard
+        env: # (GitHub can't add to *cloudflare)
+          PAGE_KEY: ${{ secrets.USAGE_PAGE_KEY }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: 'false'
