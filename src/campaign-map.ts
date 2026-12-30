@@ -1,7 +1,7 @@
 // Paints the campaign's map: the galaxy under a grid of hexes that lies tilted, its far side smaller, dark cloud over what is unexplored, and every place the
 // player knows of with its name and the fact that matters written on it. It draws on a canvas of its own with the plain
-// 2D context, and only when something changed. The drawings of its places: src/campaign-pictures.ts.
-// Its pictures of ships, planets and rocks: src/portraits.ts. Its sky: src/skygen.ts.
+// 2D context, and only when something changed. Its pictures of places, ships, planets and rocks: src/portraits.ts,
+// and how they are put on a canvas: src/campaign-pictures.ts. Its clouds: src/map-clouds.ts. Its sky: src/skygen.ts.
 // src/campaign-ui.tsx puts it on the page.
 
 import { makeRng, clamp, type Rng } from './util.ts';
@@ -9,7 +9,7 @@ import { approach, lerp } from './curves.ts';
 import { FULL_TURN, QUARTER_TURN, angleOf, turned, type Radians } from './angles.ts';
 import { hexCentre, hexDistance, hexesOf, sameHex, WAY_COUNT, type Hex } from './hex.ts';
 import { factOf, guardsOf } from './campaign-words.ts';
-import { beacon, brokenArk, convoy, eggs, gate, glow, GOODS, listeningPost, market, picture, refugees, relay, shipyard, station, vault } from './campaign-pictures.ts';
+import { brokenShip, glow, GOODS, picture } from './campaign-pictures.ts';
 import { cardOf, couldBe, hasSpot, questsOf, type QuestState } from './quests.ts';
 import { factionCard, factionsOf, type FactionState, ownerOf, SIZES } from './factions.ts';
 import { EMPTY_SPACE, NEBULA_KINDS, SKY_H, SKY_W, type SkySpec } from './skygen.ts';
@@ -45,6 +45,8 @@ const MARGIN = 0.35, HEADROOM = 0.35;
 const FAR = 0.78, TILT = 0.92;
 /** How far above its hex a thing hovers, in hexes, which its shadow shows. */
 const HOVER = 0.16;
+/** How large the model of a place is drawn, in hexes. */
+const PLACE_SIZE = 1.62;
 /** How far above and beside the middle of a hex the fact over its place reaches, and from where up, in hexes. */
 const FACT = { from: 0.45, to: 0.95, beside: 0.6 };
 /** How fast fog goes and the ark flies, as the rate of `approach`. */
@@ -62,14 +64,6 @@ const CLOUDS: Partial<Record<CampaignTerrain['look'], CloudLook>> = { nebula: 'n
 const ROCKS_IN_HEX = 24, ROCK = { least: 0.07, most: 0.33 };
 /** The part of a storm's hexes that lightning strikes in, and how a bolt is drawn, from its glow to its core: how wide, in hexes. */
 const STRUCK = 0.7, BOLT = [{ wide: 0.16, color: 'rgba(120,90,255,0.22)' }, { wide: 0.065, color: 'rgba(170,150,255,0.6)' }, { wide: 0.024, color: '#ffffff' }] as const;
-const LOOK = (): string => (window as unknown as { LOOK?: string }).LOOK ?? '';
-const PLATES: Record<string, string> = { mine: '#ffb84a', wrecks: '#ffb84a', derelict: '#ffb84a', lastArk: '#ffb84a', convoy: '#ffb84a', station: '#7fe0a0', shipyard: '#7fe0a0', refugees: '#7fe0a0', market: '#7fe0a0', call: '#7fe0a0', rival: '#7fe0a0', gate: '#ff7a6b', relay: '#ff7a6b', listeningPost: '#ff7a6b', vault: '#6ff5dc', nest: '#b8ff4a' };
-const GLYPHS: Record<string, string> = {
-  mine: 'M4 20L15 9M8 5c5-2 10 0 13 7M13 11l-3-3', station: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6M12 3v6M12 15v6M3 12h6M15 12h6', shipyard: 'M14 6a5 5 0 0 0-6 6l-5 5 4 4 5-5a5 5 0 0 0 6-6l-3 3-4-4z',
-  gate: 'M12 2c-5 0-7 5-7 10s2 10 7 10 7-5 7-10-2-10-7-10M12 6c-3 0-3 3-3 6s0 6 3 6 3-3 3-6 0-6-3-6', relay: 'M12 10v11M8 21h8M12 7v.1M8 11a5 5 0 0 1 0-8M16 11a5 5 0 0 0 0-8M5 14A9 9 0 0 1 5 1M19 14a9 9 0 0 0 0-13', listeningPost: 'M4 6a10 10 0 0 0 14 14zM11 13l6-7M17 5v.1M9 19l-2 3',
-  refugees: 'M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6M2 20c0-8 12-8 12 0M16 11a3 3 0 1 0-1-6M17 14c3 0 5 2 5 6', market: 'M3 9l2-5h14l2 5M3 9c0 4 6 4 6 0 0 4 6 4 6 0 0 4 6 4 6 0M5 13v8h14v-8', vault: 'M12 2l9 9-9 11-9-11zM3 11h18M12 2l-4 9 4 11 4-11z', convoy: 'M2 7h12v10H2zM14 11h5l3 3v3h-8M6 20v.1M18 20v.1',
-  call: 'M12 3v11M12 19v.5M4 4a12 12 0 0 0 0 14M20 4a12 12 0 0 1 0 14', wrecks: 'M4 20l7-7M13 11l7-8-9 4zM4 9l4 2M15 20l-2-4M20 13l-3 1', nest: 'M12 3c-4 0-7 7-7 11a7 7 0 0 0 14 0c0-4-3-11-7-11M9 12l3 2 3-2', lastArk: 'M12 2l3 6-3 3 3 3-3 8-4-7V8z', derelict: 'M12 2l7 18-7-4-7 4z',
-};
 const TONES = { ours: OURS, danger: DANGER, goods: GOODS } as const;
 
 export interface MapSize {
@@ -514,38 +508,15 @@ export class MapPainter {
     if (place.held) onMap(g, spot, () => { g.beginPath(); g.arc(0, 0, s * 0.74, 0, FULL_TURN); g.strokeStyle = OURS; g.lineWidth = 2; g.stroke(); });
     shadow(g, spot, 0.5);
     if (here) g.globalAlpha = 0.55; // the ark is over it
-    const style = LOOK(), tone = PLATES[kind.look] ?? (kind.look === 'planet' ? '#7fbeff' : null);
-    if (style.includes('C') && tone) onMap(g, spot, () => {
-      g.beginPath(); g.arc(0, s * 0.07, s * 0.78, 0, FULL_TURN); g.fillStyle = 'rgba(4,7,15,0.9)'; g.fill();
-      g.beginPath(); g.arc(0, 0, s * 0.78, 0, FULL_TURN); const f = g.createRadialGradient(0, 0, s * 0.1, 0, 0, s * 0.78); f.addColorStop(0, '#2a3550'); f.addColorStop(1, '#111827'); g.fillStyle = f; g.fill();
-      g.strokeStyle = tone; g.lineWidth = s * 0.055; g.stroke();
-      g.globalAlpha = 0.35; g.beginPath(); g.arc(0, 0, s * 0.66, 0, FULL_TURN); g.lineWidth = s * 0.02; g.stroke(); g.globalAlpha = 1;
-    });
-    if (style.includes('B') && GLYPHS[kind.look]) {
-      const r = s * 0.52; g.save(); g.translate(x, y);
-      g.beginPath(); g.arc(0, 0, r, 0, FULL_TURN); g.fillStyle = '#0d1424'; g.fill(); g.strokeStyle = tone!; g.lineWidth = s * 0.06; g.stroke();
-      g.scale(r * 1.25 / 24, r * 1.25 / 24); g.translate(-12, -12); g.strokeStyle = g.fillStyle = tone!; g.lineWidth = 2.1; g.lineCap = g.lineJoin = 'round';
-      g.stroke(new Path2D(GLYPHS[kind.look])); g.restore();
-    } else if (/[AC]/.test(style) && kind.look === 'wrecks') for (const [k, dx, dy, big] of [[0, -0.22, 0.12, 1.05], [1, 0.36, -0.22, 0.85]] as const) brokenArk(g, ship(c.rules.dominion[(own + k) % Math.max(1, c.rules.dominion.length)]), x + dx * s, y + dy * s, s * big);
-    else if (/[AC]/.test(style) && hasPlaceModel(kind.look)) picture(g, portraits.place(kind.look, kind.look === 'mine' || kind.look === 'listeningPost' ? own % 4 : 0), x, y - s * 0.04, s * 1.62);
+    if (hasPlaceModel(kind.look)) picture(g, portraits.place(kind.look, own), x, y - s * 0.04, s * PLACE_SIZE);
     else if (kind.look === 'planet') picture(g, portraits.planet(game, own, kind.planet), x, y, s * 1.35);
-    else if (kind.look === 'mine') for (const [k, dx, dy, big] of [[0, -0.3, -0.05, 0.72], [1, 0.32, 0.14, 0.6], [2, 0.1, -0.42, 0.42]] as const) picture(g, portraits.rock(own + k), x + dx * s, y + dy * s, big * s, own + k);
-    else if (kind.look === 'station') station(g, x, y, s * 0.62);
-    else if (kind.look === 'shipyard') shipyard(g, x, y, s * 0.72);
-    else if (kind.look === 'gate') gate(g, x, y, s * 0.72);
-    else if (kind.look === 'convoy') convoy(g, x, y, s * 0.8);
-    else if (kind.look === 'listeningPost') listeningPost(g, x, y, s * 0.68);
-    else if (kind.look === 'relay') relay(g, x, y, s * 0.72);
-    else if (kind.look === 'refugees') refugees(g, x, y, s * 0.74);
     else if (kind.look === 'rival') { g.save(); g.translate(x, y); glow(g, s * 0.8, 'rgba(255,215,106,0.35)'); g.restore(); guardsOf(c, place).slice(0, 1).forEach((id) => picture(g, ship(id), x, y - s * 0.06, s * 1.15, -QUARTER_TURN * 0.4)); }
-    else if (kind.look === 'vault') vault(g, x, y, s * 0.72);
-    else if (kind.look === 'lastArk') brokenArk(g, ship(c.rules.ark.ship), x, y, s * 1.45);
-    else if (kind.look === 'market') market(g, x, y, s * 0.72);
-    else if (kind.look === 'nest') { eggs(g, x, y, s * 0.8); guardsOf(c, place).slice(0, 1).forEach((id) => picture(g, ship(id), x, y - s * 0.12, s * 1.15, -QUARTER_TURN * 0.6)); }
-    else if (kind.look === 'call') beacon(g, x, y, s * 0.6);
+    else if (kind.look === 'lastArk') brokenShip(g, ship(c.rules.ark.ship), x, y, s * 1.45);
     else if (kind.look === 'derelict') { g.globalAlpha *= 0.6; picture(g, ship(wreck), x, y, s * 1.2, own); }
-    else if (kind.look === 'wrecks') for (const [k, dx, dy] of [[0, -0.32, -0.12], [1, 0.3, 0.2], [2, 0.12, -0.36]] as const) { g.globalAlpha = here ? 0.35 : 0.6; picture(g, ship(c.rules.dominion[(own + k) % Math.max(1, c.rules.dominion.length)]), x + dx * s, y + dy * s, s * 0.62, own + k * 2); }
+    else if (kind.look === 'wrecks') for (const [k, dx, dy, big] of [[0, -0.22, 0.12, 1.05], [1, 0.36, -0.22, 0.85]] as const) brokenShip(g, ship(c.rules.dominion[(own + k) % Math.max(1, c.rules.dominion.length)]), x + dx * s, y + dy * s, s * big);
     else guardsOf(c, place).slice(0, 2).forEach((id, k) => picture(g, ship(id), x + (k ? 0.34 : -0.26) * s, y + (k ? 0.18 : -0.12) * s, s * (k ? 0.75 : 0.95), -QUARTER_TURN));
+    // (The beast lies in the middle of its nest.)
+    if (kind.look === 'nest') guardsOf(c, place).slice(0, 1).forEach((id) => picture(g, ship(id), x, y - s * 0.1, s * 1.25, -QUARTER_TURN * 0.6));
     g.globalAlpha = 1;
     const owner = factionsOf(c).find((f) => sameHex(f.home, place) && kind.homeworld);
     if (owner) this.paintHome(g, owner, spot);

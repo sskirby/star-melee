@@ -16,7 +16,7 @@ export type CloudColor = [number, number, number, number];
 /** From the darkest cloud to the brightest, or for a nebula from one of its gases to the next. */
 const COLORS: Record<CloudLook, readonly Rgb[]> = {
   cyclone: [[18, 14, 52], [66, 52, 150], [134, 122, 232], [214, 214, 255]],
-  nebula: [[88, 24, 120], [225, 70, 160], [235, 120, 190], [90, 190, 220], [160, 235, 240]],
+  nebula: [[150, 60, 190], [225, 70, 160], [235, 120, 190], [90, 190, 220], [160, 235, 240]],
   dust: [[60, 48, 40], [110, 90, 72], [160, 136, 110], [200, 180, 150]],
 };
 /** How far the cloud of one hex reaches from its middle, in hexes: over the edge, so that neighbours run together. */

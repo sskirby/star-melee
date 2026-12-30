@@ -1,0 +1,34 @@
+// The models of the places on the campaign's map (src/place-models.ts). How they look: /verify.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import './chance.ts';
+import { fakeCanvas } from './fakes/canvas.ts';
+import { freeTree } from '../src/dispose.ts';
+import { hasPlaceModel, placeModel } from '../src/place-models.ts';
+import { loadConfig } from '../src/config.ts';
+import { readJson } from './helpers.ts';
+import type { PlaceLook } from '../src/types.ts';
+
+fakeCanvas();
+
+/** Places that are shown as planets or as ships, whole or broken, which have models of their own. */
+const OTHERWISE: PlaceLook[] = ['planet', 'patrol', 'rival', 'derelict', 'wrecks', 'lastArk'];
+/** The most draw calls that a model may cost, once its parts are joined by their material. */
+const MOST_MESHES = 45;
+
+const looks = [...new Set(loadConfig(readJson).campaign.places.map((p) => p.look))];
+
+for (const look of looks.filter((l) => !OTHERWISE.includes(l))) {
+  test(`the ${look} on the campaign's map has a model, of few meshes`, () => {
+    assert.ok(hasPlaceModel(look));
+    const model = placeModel(look, 0), size = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3());
+    let meshes = 0;
+    model.traverse((o) => { if (o instanceof THREE.Mesh) meshes++; });
+    assert.ok(size.x > 1 && size.y > 1 && size.x < 4 && size.y < 4, `it measures ${size.x} by ${size.y}`);
+    assert.ok(meshes > 1 && meshes <= MOST_MESHES, `${meshes} meshes`);
+    freeTree(model);
+  });
+}
+
+for (const look of OTHERWISE) test(`the ${look} on the campaign's map is drawn without a model of its own`, () => assert.equal(hasPlaceModel(look), false));

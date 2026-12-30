@@ -1,6 +1,7 @@
 // The clouds and the lightning on the campaign's map (src/map-clouds.ts). How they look: e2e/campaign.spec.ts and /verify.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import './chance.ts';
 import { CLOUD_REACH, cloudOver, lightning, type CloudLook, type MapSpot } from '../src/map-clouds.ts';
 import { hexCentre, hexesOf } from '../src/hex.ts';
 import { makeRng } from '../src/util.ts';
