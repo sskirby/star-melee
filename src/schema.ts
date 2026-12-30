@@ -94,7 +94,7 @@ export function withoutTyped(p: Problem): Problem {
   if (p.typed !== undefined) {
     const at = message.lastIndexOf(p.typed); // the value comes last, after words that it could match
     message = `${message.slice(0, at)}(typed text)${message.slice(at + p.typed.length)}`;
-  }
+  } else message = message.replace(/^(is |\()".*"(?=[,)])/s, '$1(typed text)'); // an id or a name (src/config.ts)
   if (p.named !== undefined) {
     const at = where.indexOf(': '); // past the file's path, which has dots of its own
     const path = `.${where.slice(at + 2)}`, i = Math.max(...['.', '['].map((after) => `${path}.`.indexOf(`.${p.named}${after}`)));

@@ -37,6 +37,8 @@ for (const [what, files, told] of [
   ['one of those further in', { 'config/game.json': { arena: { typedName: 1 } } }, 'config/game.json: arena.(name) is not a setting the game knows'],
   ['one whose name begins as another does', { 'config/game.json': { arena: { a: 1 } } }, 'config/game.json: arena.(name) is not a setting the game knows'],
   ['a key that does not exist', { 'config/controls.json': { pause: 'typedKey' } }, 'config/controls.json: pause is (typed text), which is not the name of a key'],
+  ['an id that there is not', { 'config/campaign.json': { raids: { by: 'typed", id' } } }, 'config/campaign.json: raids.by is (typed text), which is not a place with moves and guards, so no raiders come'],
+  ['a name', { 'config/gauntlet.json': { upgrades: [{ id: 'nothing', name: 'typed ("name")', icon: 'M0 0', description: '', limit: 1 }] } }, 'config/gauntlet.json: upgrades[0] ((typed text)) does nothing, so it is never offered: it needs multiply or fit'],
 ] as const) {
   test(`reports of ${what} leave out what was typed`, () => {
     let found: Problem[] = [];
