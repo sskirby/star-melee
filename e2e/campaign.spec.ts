@@ -179,7 +179,7 @@ test('a campaign by mouse: set off, move over the map, build a ship, fly a battl
   // Letting go of it once it has done its work is no click, if by then a click would be enough.
   for (const [press, letGo] of [[() => page.mouse.down(), () => page.mouse.up()], [() => page.keyboard.down('Space'), () => page.keyboard.up('Space')]]) {
     const was = await turn();
-    await end2.hover(); // (it moves with what is said above it)
+    await end2.hover();
     await end2.focus();
     await press();
     await tick(page, 70);

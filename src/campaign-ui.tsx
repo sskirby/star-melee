@@ -267,7 +267,7 @@ function EndTurn({ g, c }: MapProps) {
   return (
     <div className="flex flex-none border-t border-line px-4 py-3 phone:px-3 phone:py-2">
       {/* (`disabled` too, so that it doesn't keep the focus, and with it the Space that is for the map.) */}
-      <HoldButton g={g} action="endTurn" hotkey="Enter" atOnce={off || work ? undefined : () => g.campaign.onMap(END_TURN.run)} id="map-end" disabled={off} aria-disabled={off || undefined}
+      <HoldButton g={g} action="endTurn" hotkey="Enter" atOnce={off || work ? undefined : () => g.campaign.onMap(END_TURN.run)} id="map-end" data-for={c.state.turn} disabled={off} aria-disabled={off || undefined}
                   className={cx('flex-1 py-2 text-md disabled:opacity-45 phone:py-1.5', main && 'border-accent-edge bg-accent')} title={!off && work ? 'The ark can still move or do something here this turn' : undefined}>{END_TURN.label}</HoldButton>
     </div>);
 }

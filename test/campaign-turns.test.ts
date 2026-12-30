@@ -285,6 +285,7 @@ test('while a battle waits there is no turn to end, held or not', async () => {
 for (const [what, open] of [
   ['the ships to build are listed', (g) => g.campaign.showList('ships')],
   ['the parts for the ark are listed', (g) => g.campaign.showList('ark')],
+  ['the improvements are open', (g) => g.campaign.showImprovements('')],
   ['a probe is aimed', (g) => g.campaign.aimProbe(true)],
 ] as [string, (g: BareGame['game']) => void][]) {
   test(`while ${what} "End turn" is there, but can't be pressed`, async () => {
@@ -293,6 +294,22 @@ for (const [what, open] of [
     assertNoTurnToEnd(p);
   });
 }
+
+/** Is "End turn" lit up as the thing to do? */
+const isLit = (p: BareGame) => p.html('id="map-end"').includes('bg-accent');
+const WORK_LEFT = 'title="The ark can still move or do something here this turn"';
+
+test('"End turn" is lit up once there is nothing left to do', async () => {
+  const { p, c } = await campaign();
+  c.state.places = [];
+  haveMoved(p, c);
+  assert.ok(isLit(p));
+});
+
+test('"End turn" is not lit up while the ark can still move, and says that it can', async () => {
+  const { p } = await campaign();
+  assert.deepEqual([isLit(p), p.html('id="map-end"').includes(WORK_LEFT)], [false, true]);
+});
 
 test('"End turn" can be pressed again once a list is closed', async () => {
   const { p } = await campaign();
@@ -312,7 +329,7 @@ test('the menu, reached from the map, has the gear and the sound button', async 
   assert.deepEqual([p.shows('menu'), p.shows('btn-settings'), p.shows('sound-toggle')], [true, true, true]);
 });
 
-test('F10 opens the settings over the map all the same', async () => {
+test('F10 opens and closes the settings over the map all the same', async () => {
   const { p } = await campaign();
   p.press('F10');
   assert.deepEqual([p.shows('settings'), p.shows('btn-settings')], [true, true]);
