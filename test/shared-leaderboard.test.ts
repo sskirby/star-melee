@@ -571,6 +571,19 @@ test('the result says where the run would stand this season', async () => {
   p.assertSays('over', 'That would be 2nd this season.', `Ann · ${p.game.shipById(RUN.ship)!.name}`, '300', `This run · ${p.game.shipById(p.game.gauntlet.toSend!.ship)!.name}`);
 });
 
+test('a season\'s list has every run of a player, so a better one of their own hides no place', async () => {
+  const p = await placed([{ ...RUN, name: 'Sean' }]);
+  p.game.setMyName('Sean');
+  p.game.render();
+  p.assertSays('over', 'That would be 2nd this season.');
+});
+
+test('a screen reader is told which of the runs around the place is the player\'s', async () => {
+  const p = await placed(), marked = p.all('aria-current="true"').map(words);
+  assert.ok(marked.some((row) => row.includes('This run')), marked.join());
+  assert.ok(!marked.some((row) => row.includes('Ann')), marked.join());
+});
+
 test('a screen reader hears the place', async () => {
   const p = await placed();
   p.assertSays('announcer', 'That would be 2nd this season.');
