@@ -1898,3 +1898,16 @@ test('the panel with the special rules closes when the host leaves and this play
   r.settle();
   assert.deepEqual([game.online, game.mode, p.shows('arena')], [null, 'gauntlet', false]);
 });
+
+for (const online of [false, true]) test(`muted ${online ? 'online, where the bar of a replay is above the speaker, it always says so' : 'beside a replay, the speaker goes without the word where there is no room'}`, async () => {
+  const { p } = online ? await dueling(hosting) : { p: await openGame() }, { game } = p;
+  if (!online) game.startMatch({ seed: 1 });
+  destroy(game, 1);
+  p.tickUntil(() => game.state === 'over', 400);
+  game.rewatch.watch();
+  p.tickUntil(() => p.shows('replay'), 600);
+  game.sound.muteKey();
+  game.render();
+  assert.equal(p.text('sound-toggle'), 'Muted');
+  assert.equal(p.html('id="sound-toggle"').includes('max-[1279px]:sr-only'), !online);
+});

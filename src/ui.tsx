@@ -803,7 +803,8 @@ function SoundToggle({ g, short }: GameProps & { short: boolean }) {
   // it, stays until the press is over, or a click on either lands on whatever is behind where it was.
   const [pressed, setPressed] = useState(false);
   const shown = pressed && st === 'on' ? 'locked' : st;
-  const label = shown === 'muted' ? `Muted${muteKey}` : shown === 'locked' ? (g.touchUi ? 'Tap for sound' : 'Press any key for sound') : '';
+  // (Beside a replay and the highlights without its key, whose name can be long: the title has it.)
+  const label = shown === 'muted' ? `Muted${g.replayed ? '' : muteKey}` : shown === 'locked' ? (g.touchUi ? 'Tap for sound' : 'Press any key for sound') : '';
   const press = ({ pointerId, target }: PointerEvent) => {
     if (g.sound.status !== 'locked' || !box.current!.parentElement!.contains(target as Node)) return;
     setPressed(true);
@@ -853,7 +854,7 @@ function SoundToggle({ g, short }: GameProps & { short: boolean }) {
             : <path className={st === 'locked' ? 'opacity-35' : ''} d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" />}
         </svg>
         {/* (The smallest phones and windows have no room for the words beside the gear.) */}
-        <span className={cx(g.online && g.touchUi && shown === 'locked' && 'max-[760px]:sr-only' /* nor beside the online status line */, short && (shown === 'muted' && g.overlay === 'replay' ? 'max-[1279px]:sr-only' /* or the gear is over the replay's Back */ : shown === 'locked' && !g.touchUi ? 'max-[900px]:sr-only' /* or, online, the gear is over Leave */ : 'max-[620px]:sr-only'))}>{label}</span>
+        <span className={cx(g.online && g.touchUi && shown === 'locked' && 'max-[760px]:sr-only' /* nor beside the online status line */, short && (shown === 'muted' && g.overlay === 'replay' && !g.online /* (there the bar is above these) */ ? 'max-[1279px]:sr-only' /* or the gear is over the replay's Back */ : shown === 'locked' && !g.touchUi ? 'max-[900px]:sr-only' /* or, online, the gear is over Leave */ : 'max-[620px]:sr-only'))}>{label}</span>
       </Button>
       {/* The gap below it is padding, so the mouse can cross to it without leaving. */}
       {/* (Enter presses nothing on a slider, so on the pause screen it is the menu's: to go on, not to quit.) */}

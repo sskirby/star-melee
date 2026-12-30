@@ -656,7 +656,7 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
     });
     await expect(page.locator('#btn-skip-highlights')).toBeVisible();
     await look(page, 'the highlights');
-    await page.evaluate(() => { const g = window.kirbyMelee; g.sound.muteKey(); g.render(); });
+    await page.evaluate(() => { const g = window.kirbyMelee; g.config.controls.mute = 'MediaTrackPrevious'; /* (the longest name) */ g.sound.toggleMute(); g.render(); });
     await look(page, 'the highlights, with the sound off');
     await page.locator('#btn-skip-highlights').click();
     await expect(page.locator('#btn-highlights')).toBeVisible();
@@ -677,7 +677,7 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
     });
     await expect(page.locator('#btn-replay-back')).toBeVisible();
     await look(page, 'a replay');
-    await page.evaluate(() => { const g = window.kirbyMelee; g.sound.toggleMute(); g.render(); });
+    await page.evaluate(() => { const g = window.kirbyMelee; g.config.controls.mute = 'MediaTrackPrevious'; /* (the longest name) */ g.sound.toggleMute(); g.render(); });
     await look(page, 'a replay, muted');
     await page.evaluate(() => { const g = window.kirbyMelee; g.sound.toggleMute(); g.render(); });
     await page.evaluate(() => window.kirbyMelee.showMenu());
