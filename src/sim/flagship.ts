@@ -15,7 +15,6 @@ import { shootAlong } from './beams.ts';
 import { bounce } from './collisions.ts';
 import { clearLength, isCloaked } from './common.ts';
 import { damageShip, isGuarded } from './damage.ts';
-import { regrip } from './drones.ts';
 import { lastFlown } from './gates.ts';
 import { spawnProjectile } from './projectiles.ts';
 import { summon } from './abilities.ts';
@@ -244,7 +243,6 @@ export function damagePart(world: World, p: Part, amount: number, from: Ship | n
   if (p.hp > 0) return;
   p.alive = false;
   s.flagship!.lost.push(p.name);
-  regrip(world, s);
   world.turns?.wrecks.add(p);
   world.emit({ type: 'explosion', x: p.x, y: p.y, size: p.r * 4, color: s.cfg.model.engine, what: 'ship' });
   damageShip(world, s, s.cfg.flagship!.crewPerPart, p.x, p.y, null, undefined, false, from);

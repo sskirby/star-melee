@@ -132,8 +132,13 @@ function placeOnHull(world: World, s: Ship, ownX: number, ownY: number): Point {
 /** Where a limpet on this hull is in the arena. */
 export const limpetPlace = (world: World, s: Ship, l: Limpet): Point & { r: number } => ({ ...placeOnHull(world, s, l.x, l.y), r: l.r });
 
-/** What sat on a part of this flagship that has just been shot off, and touches nothing of what is left, holds on to the edge of whatever is nearest to it there. */
-export function regrip(world: World, s: Ship): void {
+/** At the end of a step: what sat on the parts that flagships have lost in it holds on to what is left of them. (Once all are gone, so that it doesn't matter which went first.) */
+export function regrip(world: World): void {
+  for (const s of world.ships) if (s.alive && world.parts.some((p) => !p.alive && p.owner === s)) regripOn(world, s);
+}
+
+/** Whatever touches nothing of this flagship's hull holds on to the edge of the part, or the middle, that is nearest to it. */
+function regripOn(world: World, s: Ship): void {
   const { arena } = world;
   const moved = (x: number, y: number, r: number): [number, number] | null => {
     const at = { ...placeOnHull(world, s, x, y), r };

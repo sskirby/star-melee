@@ -14,8 +14,9 @@ import { hashWorld, loadWorld, saveWorld } from '../src/netstate.ts';
 import { World } from '../src/sim.ts';
 import { trackedTarget } from '../src/sim/beams.ts';
 import { damage } from '../src/sim/damage.ts';
-import { hullReach, isPartGuarded, moveParts, PART_NAMES, touchesHull, type PartName } from '../src/sim/flagship.ts';
-import { latchTo, updateDrone } from '../src/sim/drones.ts';
+import { hullReach, isPartGuarded, middleUnder, moveParts, PARTS, PART_NAMES, touchesHull, type PartName } from '../src/sim/flagship.ts';
+import { latchTo, limpetPlace, updateDrone } from '../src/sim/drones.ts';
+import { cos, sin } from '../src/trig.ts';
 import { statMultiplier } from '../src/sim/ships.ts';
 import { byId, hold, run, weightless, seated } from './arena.ts';
 import { worldOf } from './campaign-player.ts';
@@ -667,49 +668,92 @@ test('a boarder that lets go beside the central body comes off clear of the whol
   assert.ok(!d.attached && !touchesHull(w, d, b));
 });
 
-/** A drone of this kind sits on the tip of the flagship's nose, and the nose is shot off. `holdsOn`: is it still on the hull? `rock`: a rock hits the hangar, which is behind the nose. */
-function noseShotOff(kind: 'leech' | 'boarder' | 'limpet') {
-  const { w, s, b, part } = facing({ mine: byId({ leech: 'shard_lattice', boarder: 'ravager_hulk', limpet: 'mire_leech' }[kind]) }), nose = part('nose');
+/** Those that latch on, and who launches them. */
+const LAUNCHERS = { leech: 'shard_lattice', boarder: 'ravager_hulk', limpet: 'mire_leech' };
+/** A drone of this kind latches on to the flagship, which points this way, where it touches it at `x`, `y` in the flagship's own frame. */
+function latchedAt(kind: keyof typeof LAUNCHERS, x: number, y: number, angle = 0) {
+  const all = facing({ mine: byId(LAUNCHERS[kind]) }), { w, s, b, part } = all;
+  b.angle = radians(angle);
   still(w, 0.1);
   s.energy = 99;
   w.useAbility(s, 'secondary');
   w.drones.length = 1;
-  const [d] = w.drones;
-  assert.equal(d.type, kind);
-  Object.assign(d, { x: nose.x + nose.r, y: nose.y });
+  const [d] = w.drones, on = (px: number, py: number) => ({ x: b.x + px * cos(b.angle) - py * sin(b.angle), y: b.y + px * sin(b.angle) + py * cos(b.angle) });
+  Object.assign(d, on(x, y));
   w.collide();
-  s.x = nose.x + 900; // (out of the rock's way)
-  damage(w, nose, nose.hp, nose.x, nose.y);
-  still(w, w.dt);
-  assert.equal(nose.alive, false);
   const holdsOn = () => !!b.limpets || (d.alive && d.attached === b);
-  const rock = () => {
-    const hangar = part('hangar');
-    w.asteroids = [];
-    w.spawnAsteroid({ x: hangar.x + hangar.r + 28, y: hangar.y, vx: -400, vy: 0, r: 30 });
-    w.collide();
+  assert.ok(holdsOn());
+  /** Where it holds on now. */
+  const place = () => (b.limpets ? limpetPlace(w, b, b.limpets[0]) : { ...on(d.offX!, d.offY!), r: d.r });
+  /** These parts are shot off, in one step. */
+  const lose = (...names: PartName[]) => {
+    for (const name of names) damage(w, part(name), 1000, part(name).x, part(name).y);
+    still(w, w.dt);
+    assert.deepEqual(b.flagship!.lost, names);
   };
-  return { holdsOn, rock };
+  return { ...all, d, holdsOn, place, lose };
 }
+const noseTip = (PARTS.nose.x + PARTS.nose.r) * fit.size;
+
 for (const kind of ['leech', 'boarder', 'limpet'] as const) {
-  test(`a ${kind} on a part that is shot off stays on what is left of the hull, where a rock can hit it`, () => {
-    const { holdsOn, rock } = noseShotOff(kind);
-    assert.ok(holdsOn());
-    rock();
+  test(`a ${kind} on a part that is shot off stays on what is left of the hull`, () => {
+    const { w, b, holdsOn, place, lose } = latchedAt(kind, noseTip, 0);
+    lose('nose');
+    assert.ok(holdsOn() && touchesHull(w, place(), b));
+  });
+  test(`a rock can hit a ${kind} whose part was shot off`, () => {
+    const { w, s, part, holdsOn, lose } = latchedAt(kind, noseTip, 0), hangar = part('hangar');
+    lose('nose');
+    still(w, w.dt);
+    s.x = hangar.x + 900; // (out of the rock's way)
+    w.asteroids = [];
+    w.spawnAsteroid({ x: hangar.x + hangar.r + 10, y: hangar.y, vx: -400, vy: 0, r: 12 });
+    w.collide();
     assert.ok(!holdsOn());
   });
 }
 
-test('a limpet on another part stays where it is when a part is shot off', () => {
-  const { w, s, b, part } = facing({ mine: byId('mire_leech') }), port = part('port');
-  still(w, 0.1);
-  w.useAbility(s, 'secondary');
-  Object.assign(w.drones[0], { x: port.x, y: port.y + port.r });
-  w.collide();
-  const before = structuredClone(b.limpets);
-  assert.equal(before?.length, 1);
-  damage(w, part('nose'), part('nose').hp, 0, 0);
-  assert.deepEqual(b.limpets, before);
+for (const name of PART_NAMES) test(`a limpet on the ${name} moves no further than to the nearest edge of what is left as that is shot off`, () => {
+  const { x, y, r } = PARTS[name], { size } = fit;
+  for (let way = 0; way < 360; way += 30) {
+    const { w, b, place, lose } = latchedAt('limpet', (x + r * cos(fromDegrees(way))) * size, (y + r * sin(fromDegrees(way))) * size, 2), was = place();
+    lose(name);
+    const left = [b, ...w.parts], gap = Math.min(...left.map((p) => w.arena.distance(was, p) - p.r)), moved = w.arena.distance(was, place());
+    assert.ok(touchesHull(w, place(), b), `from ${way} degrees`);
+    assert.ok(moved <= Math.max(0, gap) + 0.25 * b.r, `from ${way} degrees: ${moved}, ${gap} from the edge`); // (it sits a little way in from there)
+  }
+});
+
+test('where a limpet goes doesn\'t depend on which of two parts is shot off first', () => {
+  const after = (...lost: PartName[]) => { const { b, lose } = latchedAt('limpet', -114, 118); lose(...lost); const [{ x, y }] = b.limpets!; return { x, y }; };
+  assert.deepEqual(after('engines', 'port'), after('port', 'engines'));
+});
+
+for (const kind of ['leech', 'limpet'] as const) test(`a ${kind} on another part stays where it is when a part is shot off`, () => {
+  const { b, d, lose } = latchedAt(kind, PARTS.port.x * fit.size, (PARTS.port.y + PARTS.port.r) * fit.size + 5), at = () => (b.limpets ? [b.limpets[0].x, b.limpets[0].y] : [d.offX, d.offY]), was = at();
+  lose('nose');
+  assert.deepEqual(at(), was);
+});
+
+test('a boarder lets go on the side of the flagship that it was on', () => {
+  const { w, b, d, part } = latchedAt('boarder', PARTS.port.x * fit.size, (PARTS.port.y + PARTS.port.r) * fit.size);
+  Object.assign(d, { drain: 0 });
+  updateDrone(w, d);
+  assert.ok(!d.attached && w.arena.distance(d, part('port')) < w.arena.distance(d, b));
+});
+
+/** In shares of the flagship's size: what a limpet at `at` sits on, with `lost` shot off. */
+const UNDER: { what: string; at: [number, number]; lost?: PartName[]; on: PartName | 'middle' }[] = [
+  { what: 'the middle', at: [0.05, 0.33], on: 'middle' },
+  { what: 'the edge of a part', at: [0.82, 0.24], on: 'nose' },
+  { what: 'two parts, nearer to the middle of the hangar', at: [0.63, 0], on: 'hangar' },
+  { what: 'two parts, nearer to the middle of the nose', at: [0.68, 0], on: 'nose' },
+  { what: 'two parts, one of them lost', at: [0.63, 0], lost: ['hangar'], on: 'nose' },
+];
+for (const { what, at: [x, y], lost = [], on } of UNDER) test(`what sits on ${what} is on the ${on}`, () => {
+  const { b } = facing(), { size } = fit, spot = on === 'middle' ? { x: 0, y: 0 } : PARTS[on];
+  b.flagship!.lost = lost;
+  assert.deepEqual(middleUnder(b, { x: x * size, y: y * size, r: 8 }), { x: spot.x * size, y: spot.y * size });
 });
 
 // ---------------------------------------------------------------- the worlds that weaken it

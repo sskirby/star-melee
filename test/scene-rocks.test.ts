@@ -182,12 +182,12 @@ async function flagshipFight() {
 
 for (const name of PART_NAMES) test(`a limpet on the flagship's ${name} is drawn on it`, async () => {
   const { k, LIMPET, boss } = await flagshipFight(), part = k.world!.parts.find((p) => p.name === name)!, { size } = boss.cfg.flagship!, { x, y, r } = PARTS[name];
-  const out = Math.sign(x) * r * 0.9; // (away from the middle of the ship)
-  boss.limpets = [limpetOn(1, (x + out) * size, y * size)];
+  const out = 1 + (r * 0.9) / Math.hypot(x, y); // (on its side away from the middle of the ship)
+  boss.limpets = [limpetOn(1, x * out * size, y * out * size)];
   k.renderer.render(k.world!, 0);
   const [on] = k.renderer.shipView(boss.id)!.model.body.getObjectsByProperty('name', LIMPET), at = on.getWorldPosition(new Vector3());
   const off = k.world!.arena.distance(at, part);
-  assert.ok(off < part.r, `${off} from the middle of a part of ${part.r}`);
+  assert.ok(off < part.r * 0.8, `${off} from the middle of a part of ${part.r}`);
 });
 
 test('a limpet sits on top of the flagship\'s wide decks, not under them', async () => {
