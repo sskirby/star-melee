@@ -381,7 +381,7 @@ test('quests go on while the flagship hunts the ark, and new ones can be taken o
 test('every quest pays more than a battle does, however it ends, as it takes several turns', () => {
   const { shop, swaps } = shipped.places.find((p) => p.id === 'market')!.options[0].market!;
   // Everything in metal: at the smugglers' prices, with an improvement at what a patrol pays (it takes a battle to save the scientists) and a rare one at two. A ship is worth its cost.
-  const price = (what: 'blueprint' | 'mods') => shop.goods.find((lot) => lot.gives[what])!.takes.metal!, sold = swaps.find((s) => s.takes.crew)!, perCrew = sold.gives.metal! / sold.takes.crew!;
+  const sold = swaps.find((s) => s.takes.crew)!, perCrew = sold.gives.metal! / sold.takes.crew!, price = (what: 'blueprint' | 'mods') => { const { metal = 0, crew = 0 } = shop.goods.find((lot) => lot.gives[what])!.takes; return metal + crew * perCrew; };
   const patrol = shipped.places.find((p) => p.id === 'patrol')!.options[0].gives!.metal!, battle = patrol + price('blueprint') / shipped.blueprints.scans; // (and a scan)
   const worthOf: Record<string, number> = { metal: 1, crew: perCrew, blueprints: price('blueprint'), blueprint: price('blueprint'), mods: price('mods'), improvements: patrol, rareImprovements: 2 * patrol, weakens: 0, alarm: 0 };
   for (const { id, ship, score: [least, most] = [0, Infinity], steps, gives } of shipped.quests.list) {

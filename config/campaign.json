@@ -102,13 +102,13 @@
     "list": [
       { "id": "bays", "name": "Launch bays", "icon": "M7 4l5 15-5-3.500-5 3.500zM17 4l5 15-5-3.500-5 3.500z", "levels": [
         { "description": "Two ships of the fleet fight at the same time", "adds": { "wing": 1 } },
-        { "description": "Three ships of the fleet fight at the same time", "metal": 40, "adds": { "wing": 2 } },
-        { "description": "Three fight, and the next ship comes in as soon as one is lost", "metal": 45, "adds": { "wing": 2 }, "atOnce": true }
+        { "description": "Three ships of the fleet fight at the same time", "metal": 50, "adds": { "wing": 2 } },
+        { "description": "Three fight, and the next ship comes in as soon as one is lost", "metal": 55, "adds": { "wing": 2 }, "atOnce": true }
       ] },
       { "id": "cradle", "name": "Champion's cradle", "icon": "M2 6l5 4 5-7 5 7 5-4-2 12H4zM4 20h16v2H4z", "offWith": ["bays", "scramble"], "levels": [
         { "description": "Your ships have 15% more crew and energy, as long as they fight one at a time", "lone": { "multiply": { "crew": 1.15, "energy": 1.15, "regen": 1.15 } } },
-        { "description": "Your ships have 20% more crew and energy, as long as they fight one at a time", "metal": 30, "lone": { "multiply": { "crew": 1.2, "energy": 1.2, "regen": 1.2 } } },
-        { "description": "The same, and the perks of your aces count twice", "metal": 40, "lone": { "multiply": { "crew": 1.2, "energy": 1.2, "regen": 1.2 }, "perksTwice": true } }
+        { "description": "Your ships have a quarter more crew and energy, as long as they fight one at a time", "metal": 30, "lone": { "multiply": { "crew": 1.25, "energy": 1.25, "regen": 1.25 } } },
+        { "description": "The same, and the perks of your aces count twice", "metal": 40, "lone": { "multiply": { "crew": 1.25, "energy": 1.25, "regen": 1.25 }, "perksTwice": true } }
       ] },
       { "id": "docks", "name": "Dry dock", "icon": "M2 3h3v15h14V3h3v18H2zM12 3l4 6v6H8V9z", "levels": [
         { "description": "Room for two more ships in the fleet", "adds": { "docks": 2 } },
@@ -117,18 +117,18 @@
       ] },
       { "id": "guns", "name": "Main guns", "icon": "M2 4h11l6 2-6 2H2zM6 11h11l6 2-6 2H6zM2 18h11l6 2-6 2H2z", "levels": [
         { "description": "Call the ark once in a battle, and it fires a volley right across the arena", "help": { "kind": "volley", "calls": 1 } },
-        { "description": "Two volleys in a battle, and they hit twice as hard", "metal": 20, "help": { "kind": "volley", "calls": 2, "damage": 2 } },
-        { "description": "The same, and one more for each ship that you lose, by itself", "metal": 35, "help": { "kind": "volley", "calls": 2, "damage": 2, "forLosses": true } }
+        { "description": "Two volleys in a battle, and they hit twice as hard", "metal": 30, "help": { "kind": "volley", "calls": 2, "damage": 2 } },
+        { "description": "The same, and one more for each ship that you lose, by itself", "metal": 40, "help": { "kind": "volley", "calls": 2, "damage": 2, "forLosses": true } }
       ] },
       { "id": "crates", "name": "Repair crates", "icon": "M3 3h18v2.500H3zM3 18.500h18V21H3zM3 5.500h2.500v13H3zM18.500 5.500H21v13h-2.500zM10.750 8h2.500v8h-2.500zM8 10.750h8v2.500H8z", "levels": [
         { "description": "Call the ark once in a battle, and it sends a crate that brings back half a crew", "help": { "kind": "crate", "calls": 1 } },
-        { "description": "Two crates in a battle", "metal": 20, "help": { "kind": "crate", "calls": 2 } },
-        { "description": "The same, and each call fills the energy of all your ships", "metal": 35, "help": { "kind": "crate", "calls": 2, "energy": true } }
+        { "description": "Two crates in a battle", "metal": 30, "help": { "kind": "crate", "calls": 2 } },
+        { "description": "The same, and each call fills the energy of all your ships", "metal": 40, "help": { "kind": "crate", "calls": 2, "energy": true } }
       ] },
       { "id": "scramble", "name": "Scramble", "icon": "M12 1a11 11 0 1 0 0 22 11 11 0 0 0 0-22zM12 3.500a8.500 8.500 0 1 1 0 17 8.500 8.500 0 0 1 0-17zM12 6l4.500 11-4.500-2.500-4.500 2.500z", "levels": [
         { "description": "Call the ark once in a battle, and the next ship of the reserve comes in early", "help": { "kind": "reserve", "calls": 1 } },
-        { "description": "Two ships of the reserve in a battle", "metal": 20, "help": { "kind": "reserve", "calls": 2 } },
-        { "description": "The same, and nothing hurts a ship in its first 5 seconds out of a gate", "metal": 30, "help": { "kind": "reserve", "calls": 2 }, "guardSeconds": 5 }
+        { "description": "Two ships of the reserve in a battle", "metal": 30, "help": { "kind": "reserve", "calls": 2 } },
+        { "description": "The same, and nothing hurts a ship in its first 5 seconds out of a gate", "metal": 45, "help": { "kind": "reserve", "calls": 2 }, "guardSeconds": 5 }
       ] },
       { "id": "drive", "name": "Faster drive", "icon": "M2 5l8 7-8 7v-4l4-3-4-3zM8 5l8 7-8 7v-4l4-3-4-3zM14 5l8 7-8 7v-4l4-3-4-3z", "levels": [
         { "description": "The ark goes one hex further each turn", "adds": { "moves": 1 } },
@@ -598,7 +598,7 @@
               "goods": [
                 { "takes": { "metal": 35 }, "gives": { "blueprint": true } },
                 { "takes": { "metal": 35 }, "gives": { "blueprint": true } },
-                { "takes": { "metal": 30 }, "gives": { "mods": 1 } },
+                { "takes": { "metal": 40 }, "gives": { "mods": 1 } },
                 { "takes": { "metal": 25 }, "gives": { "crew": 20 } },
                 { "takes": { "metal": 10 }, "gives": { "probes": 1 } }
               ]
@@ -606,7 +606,7 @@
             "deals": [
               { "takes": { "metal": 20, "crew": 15 }, "gives": { "blueprint": true } },
               { "takes": { "crew": 45 }, "gives": { "blueprint": true } },
-              { "takes": { "metal": 15, "crew": 10 }, "gives": { "mods": 1 } },
+              { "takes": { "metal": 25, "crew": 10 }, "gives": { "mods": 1 } },
               { "takes": { "metal": 10 }, "gives": { "crew": 15 } },
               { "takes": { "metal": 30 }, "gives": { "crew": 15 } },
               { "takes": { "crew": 20 }, "gives": { "metal": 25 } },

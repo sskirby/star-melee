@@ -1029,19 +1029,23 @@ const LAST_ARK: { [key: string]: Json } = {
 };
 
 /** For migration 53: what the shipyards and the wreck of the last ark said when the ark had parts, and what they say since. */
-const YARD_WORDS: Record<string, string> = {
-  'They built arks like yours here once. Copy the plans of a rare part and be gone, or beat the guards and have one fitted. Crates drift out of its stores all the time.':
-    'They built arks like yours here once. Take a mod for the ark and be gone, or beat the guards and take what is in the stores too. Crates drift out of its stores all the time.',
-  'Copy the plans': 'Take a mod', 'Take out the rare part': 'Take out one of its mods',
-};
+const YARD_WORDS = [
+  ['Copy the plans of a rare part and be gone, or beat the guards and have one fitted.', 'Take a mod for the ark and be gone, or beat the guards and take what is in the stores too.'],
+  ['Copy the plans', 'Take a mod'], ['Take out the rare part', 'Take out one of its mods'],
+];
+/** For the same: what the market asked for a part of the ark, and what it asks for a mod. A price of the player's own stays. */
+const MOD_PRICES: { was: Json; now: Json }[] = [{ was: { metal: 60 }, now: { metal: 40 } }, { was: { metal: 40, crew: 10 }, now: { metal: 25, crew: 10 } }];
+const same = (a: Json, b: Json): boolean => JSON.stringify(a) === JSON.stringify(b);
 const DOMINION_WORLDS = ['barracks', 'reactor', 'shipyard-world', 'shield-world', 'rebel-world'];
 /** The same tweak with picks of a mod wherever it had a part of the ark, or the plans of one: in what places, quests and markets give, and in the starts. A Dominion world has one to pick, too. */
 function withArkMods(v: Json, inside = ''): Json {
   if (Array.isArray(v)) return v.map((one) => withArkMods(one, inside));
-  if (!isObj(v)) return typeof v === 'string' && ['name', 'description'].includes(inside) && Object.hasOwn(YARD_WORDS, v) ? YARD_WORDS[v] : v;
+  if (!isObj(v)) return typeof v === 'string' && ['name', 'description'].includes(inside) ? YARD_WORDS.reduce((text, [was, now]) => (inside === 'description' || text === was ? text.replace(was, now) : text), v) : v;
   const { refits, refit, plans, ...rest } = v, out: { [key: string]: Json } = Object.fromEntries(Object.entries(rest).map(([k, one]) => [k, withArkMods(one, k)]));
   const count = (n: Json | undefined) => (typeof n === 'number' ? n : n === true ? 1 : 0), picks = count(refits) + count(refit) + count(plans);
   if (inside === 'gives' && picks) out.mods = picks;
+  if (isObj(out.gives) && isObj(v.gives) && v.gives.refit) out.takes = MOD_PRICES.find(({ was }) => same(was, v.takes))?.now ?? out.takes;
+  if (inside === 'options' && v.name === 'Take the yard' && same(v.gives, { refits: 1 })) out.gives = { mods: 1, metal: 25 };
   if (inside === 'starts' && Array.isArray(refits)) out.mods = fromParts(refits.filter((id) => typeof id === 'string')).map((m) => m.id);
   if (inside === 'options' && out.left === 'part') out.left = 'mod';
   if (inside === 'unlock' && out.by === 'parts') out.by = 'mods';

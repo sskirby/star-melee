@@ -200,7 +200,7 @@ test('a probe that is bought is the ark\'s', () => {
 
 test('each thing in the shop is paid for, and bought crew come aboard', () => {
   const { c } = boughtAll();
-  assert.deepEqual(has(c), [500 - 35 - 30 - 10 - 25, 520]);
+  assert.deepEqual(has(c), [500 - 35 - 40 - 10 - 25, 520]);
 });
 
 test('a campaign that has been shopping is kept', () => {

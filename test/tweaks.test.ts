@@ -1054,7 +1054,7 @@ test('migration 38: a tweaked list of quests gets the shower that turns into a s
     ['of another number', paying(() => ({ crew: 7 }))],
     ['in quests that are not as the game has them', [{ id: 'egg' }, { id: 'constructor', gives: { ship: true } }, 'egg']],
   ] as [string, Json[]][]) {
-    test(`migration 39: a pay of the player's own ${what} stays`, () => assert.deepEqual(migrated(own), own));
+    test(`migration 39: a pay of the player's own ${what} stays`, () => assert.deepEqual(migrated(own), JSON.parse(JSON.stringify(own).replaceAll('"refits"', '"mods"')) /* (since migration 53) */));
   }
 }
 
@@ -1124,13 +1124,14 @@ test('migration 53: a start with parts has the mods that they come to', () => {
 
 test('migration 53: a tweaked list of the places as they were is that of today', () => {
   const { places } = loadConfig(fsRead).campaign, old = JSON.parse(JSON.stringify(places)) as { id: string; description: string; options: { name: string; holds?: boolean; left?: string; gives?: Record<string, number>; market?: { shop: { goods: Lot[] }; deals: Lot[] } }[] }[];
-  type Lot = { gives: Record<string, unknown> };
+  type Lot = { takes: Record<string, number>; gives: Record<string, unknown> };
   for (const p of old) for (const o of p.options) {
     if (o.left === 'mod') Object.assign(o, { left: 'part', name: 'Take out the rare part' });
     if (p.id === 'shipyard') Object.assign(p, { description: p.description.replace('Take a mod for the ark and be gone, or beat the guards and take what is in the stores too', 'Copy the plans of a rare part and be gone, or beat the guards and have one fitted') });
     if (o.name === 'Take a mod') Object.assign(o, { name: 'Copy the plans', gives: { plans: 1 } });
     else if (o.gives?.mods) { delete o.gives.mods; if (!o.holds) o.gives.refits = 1; }
-    for (const lot of o.market ? [...o.market.shop.goods, ...o.market.deals] : []) if (lot.gives.mods) { delete lot.gives.mods; lot.gives.refit = true; }
+    if (o.name === 'Take the yard') delete o.gives!.metal;
+    for (const lot of o.market ? [...o.market.shop.goods, ...o.market.deals] : []) if (lot.gives.mods) Object.assign(lot, { takes: lot.takes.crew ? { metal: 40, crew: 10 } : { metal: 60 }, gives: { refit: true } });
   }
   assert.notDeepEqual(old, places);
   assert.deepEqual((withMods({ places: old as unknown as Json }).files[RULES] as { places: unknown }).places, places);

@@ -276,8 +276,8 @@ test('a campaign by mouse: set off, move over the map, build a ship, fly a battl
   await page.setViewportSize(size);
   await page.evaluate(() => { const g = window.kirbyMelee; Object.assign(g.world!, { holdOut: undefined }); g.render(); });
   await page.getByRole('button', { name: /^Send in / }).click();
-  await expect(page.locator('#btn-ark')).toHaveCount(0);
-  expect(await page.evaluate(() => [window.kirbyMelee.campaign.help, document.activeElement === document.body])).toEqual(['used', true]);
+  await expect(page.getByRole('button', { name: /^Send in / })).toHaveCount(0);
+  expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
   await page.evaluate(() => {
     const w = window.kirbyMelee.world!;
     w.ships.forEach((s, i) => { if (w.sides[i]) w.damageShip(s, 999); else s.invuln = 99; });
