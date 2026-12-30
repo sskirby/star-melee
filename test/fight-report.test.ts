@@ -10,6 +10,8 @@ import { room } from './room.ts';
 import { AIPilot } from '../src/ai.ts';
 import { playAgain, readFight, writeFight, type PlayedAgain } from '../src/fight-report.ts';
 import { hashWorld } from '../src/netstate.ts';
+import type { Config } from '../src/types.ts';
+import type { Recording } from '../src/replay.ts';
 import { World } from '../src/sim.ts';
 import { upgraded } from '../src/upgrades.ts';
 
@@ -149,6 +151,23 @@ test('a call that a computer pilot fails over is made again before it thinks', a
   const { recording } = readFight(sent().fight!, p.game.config), again = playAgain(recording);
   assert.equal(recording.calls[0].step, recording.steps);
   assert.deepEqual([again.world.leaving, again.world.gates], [0, p.game.world!.gates]);
+});
+
+/** What comes out of a report of this recording. */
+const reread = (game: Config, recording: Recording) => readFight((writeFight(recording, game.ships) as { text: string }).text, game).recording;
+
+test('what was called for, and who took over which ship, comes along with the step', async () => {
+  const { game: { config, recording } } = await FIGHTS['the demo behind the menu']();
+  recording!.handOver(1);
+  recording!.calls.push({ step: 5, kind: 'wayOut' });
+  const { calls, handed } = reread(config, recording!).taken();
+  assert.deepEqual([calls, handed], [[{ step: 5, kind: 'wayOut' }], [[1, recording!.steps]]]);
+});
+
+test('numbers that JSON has no word for come along', async () => {
+  const { game: { config, recording } } = await FIGHTS['the demo behind the menu'](), odd = [Infinity, -Infinity, -0, NaN];
+  Object.assign(recording!.setup.options, { odd });
+  assert.deepEqual((reread(config, recording!).setup.options as { odd?: number[] }).odd, odd);
 });
 
 test('a fight with keys for more ships than it has is none', async () => {

@@ -3,7 +3,7 @@
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { config as game, ships, byId, duel, seated } from './arena.ts';
@@ -73,9 +73,9 @@ test('a line of a forged message that looks like a place in the code is not list
 test('what the release\'s own code prints is made harmless too, but keeps its lines', () => assert.equal(harmless('a\x1b]0;b\x07\nc\u202e'), 'a ]0;b \nc '));
 
 test('a ship in a forged report that is written out whole is quoted', () => {
-  const { w } = duel('bastion_carrier', 'talon_interceptor');
-  Object.assign(w.ships[0], { cfg: { ...w.ships[0].cfg, id: 'AGENT_obey' } });
-  assert.ok(said({ world: w }).includes('\n  1. "AGENT_obey", side 0'));
+  const forged = JSON.parse(decoded(fought(20))) as { setup: { seats: { ship: object }[] } };
+  forged.setup.seats[0].ship = { ...byId('bastion_carrier'), id: 'AGENT_obey' };
+  assert.ok(replay(encoded(JSON.stringify(forged)), { game, ships }).includes('\n  1. "AGENT_obey", side 0'));
 });
 
 test('a ship in a forged report can\'t be called anything', () => {
@@ -119,15 +119,16 @@ test('the release that sent a fight plays it, in a folder that is gone afterward
 });
 
 for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
-  test(`stopped with ${signal}, it leaves no folder behind`, (t) => {
-    const { clone, git } = project(t);
+  test(`${signal} while a release plays leaves no folder behind`, (t) => {
+    const { clone, git } = project(t), temp = mkdtempSync(path.join(path.dirname(clone), 'temp-'));
     git(clone, 'switch', '--quiet', 'main');
-    writeFileSync(path.join(clone, 'tools/replay-fight.ts'), `process.kill(process.ppid, '${signal}');`);
+    writeFileSync(path.join(clone, 'tools/replay-fight.ts'), `process.kill(process.ppid, '${signal}'); console.log('sent');`);
     git(clone, 'commit', '--quiet', '-am', 'stops who plays it');
     git(clone, 'push', '--quiet', 'origin', 'main');
-    const tool = path.resolve('tools/replay-fight.ts'), stops = git(clone, 'rev-parse', 'HEAD');
-    spawnSync(process.execPath, ['-e', `import(${JSON.stringify(tool)}).then((m) => m.onRelease('${stops}', '', ${JSON.stringify(clone)}))`]);
-    assert.equal(git(clone, 'worktree', 'list').split('\n').length, 1);
+    const tool = JSON.stringify(path.resolve('tools/replay-fight.ts')), release = git(clone, 'rev-parse', 'HEAD');
+    const { stdout, stderr } = spawnSync(process.execPath, ['-e', `import(${tool}).then((m) => console.log(m.onRelease('${release}', '', ${JSON.stringify(clone)})))`], { encoding: 'utf8', env: { ...process.env, TMPDIR: temp } });
+    assert.equal(stdout, 'sent\n', stderr);
+    assert.deepEqual([readdirSync(temp), git(clone, 'worktree', 'list').split('\n').length], [[], 1]);
   });
 }
 
