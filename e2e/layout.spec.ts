@@ -3,7 +3,7 @@
 // test of its part of the game here, with as much on it as there can be: that takes a tenth of a second, a test of its own several seconds.
 //
 // A test here is a walk through many screens, as opening the page is what takes the time. A failure names the screen and the size.
-import { editorText, expect, noPixels, openGame, setEditorText, test, WELL_EQUIPPED } from './fixtures.ts';
+import { editorText, expect, noPixels, openGame, setEditorText, test, WELL_EQUIPPED, toEditor } from './fixtures.ts';
 import type { Page } from '@playwright/test';
 import type { NetLink } from '../src/net.ts';
 import type { Received, StartInfo } from '../src/protocol.ts';
@@ -75,7 +75,7 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
   };
 
   test('the menu', async ({ page }) => {
-    await open(page, { tweaks: { 'config/game.json': { arena: { width: 4700 } } } }); // (the note about tweaks takes a line too)
+    await open(page, { tweaks: { 'config/game.json': { arena: { width: 4700 } } } }); // (the gear has its wrench)
     for (const online of [false, true]) {
       if (online) await goOnline(page);
       const where = online ? ', online' : '';
@@ -178,7 +178,7 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
   });
 
   test('the pages beside the menu', async ({ page }) => {
-    await open(page);
+    await open(page, { tweaks: { 'config/game.json': { arena: { width: 4700 } } } }); // (for the settings to say so, and to have their box for them on phones)
     await page.evaluate(() => window.kirbyMelee.pickKeyLayout('numpad')); // (the keys with the longest names)
     for (const online of [false, true]) {
       if (online) await goOnline(page);
@@ -668,7 +668,7 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
     await expect(page.locator('#btn-replay-back')).toBeVisible();
     await look(page, 'a replay');
     await page.evaluate(() => window.kirbyMelee.showMenu());
-    await page.locator('#btn-tweaks:visible, #btn-tweaks-saved:visible').first().click();
+    await toEditor(page);
     await expect(page.locator('#tweaks .cm-content')).toBeVisible();
     await look(page, 'the config editor');
     await page.locator('#tweaks .files button[title^="config/ships/golden_improbability.json"]').click();

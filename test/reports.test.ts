@@ -219,15 +219,14 @@ test('a battle under tweaked campaign rules is reported as tweaked, a duel besid
 const nobody = (): Channel => ({ send() {}, close() {}, onMessage() {}, onClose() {} });
 
 test('online, the config in use says whether a fight is tweaked, whatever its player has saved', async () => {
-  const own = { 'config/game.json': { combat: { repeatsPerSecond: 5 } } }, p = await openGame({ tweaks: own }), { game } = p;
+  const own = { 'config/game.json': { combat: { repeatsPerSecond: 5 } } }, { game } = await openGame({ tweaks: own });
   game.connectOnline(nobody(), 1, 'TEST');
-  for (const [files, tweaked, note] of [
-    [own, 'yes', 'Playing with the host\'s config tweaks for this game.'],
-    [{ 'config/controls.json': { mute: 'KeyN' } }, 'no', 'Playing with the host\'s config (no tweaks).'],
+  for (const [files, tweaked] of [
+    [own, 'yes'],
+    [{ 'config/controls.json': { mute: 'KeyN' } }, 'no'],
   ] as const) {
     game.online!.playWith(structuredClone(game.config), 'hash', files, false);
     assert.equal(game.fightTweaked, tweaked);
-    assert.equal(p.text('tweaks-note'), note);
   }
   game.leaveOnline({ quiet: true });
   assert.equal(game.fightTweaked, 'yes');

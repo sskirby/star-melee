@@ -207,3 +207,9 @@ export const test = base.extend<{ allowedErrors: RegExp | null }>({
     expect(errors, 'uncaught errors in the page').toEqual([]);
   },
 });
+
+/** From the menu to the config editor, by way of the settings. */
+export async function toEditor(page: Page): Promise<void> {
+  await page.click('#btn-settings');
+  await page.click('#btn-tweaks');
+}

@@ -29,16 +29,53 @@ const GearIcon = ({ className }: { className: string }) => (
     <path d="M12 2.6v2.8M12 18.6v2.8M2.6 12h2.8M18.6 12h2.8M5.4 5.4l1.9 1.9M16.7 16.7l1.9 1.9M18.6 5.4l-1.9 1.9M7.3 16.7l-1.9 1.9" />
   </svg>);
 
-/** Beside the speaker on every screen but a fight. It closes the page too. */
-export const SettingsGear = ({ g }: GameProps) => (
-  <Button id="btn-settings" aria-label="Settings" title={g.settingsKey && !g.touchUi ? `Settings (${keyLabel(g.settingsKey)})` : 'Settings'} aria-pressed={g.sidePage === 'settings'} className={cx('flex items-center bg-space/65 px-2.5 py-[5px]', g.sidePage === 'settings' && 'border-gold text-gold')} onClick={() => g.toggleSettings()}><GearIcon className="size-5" /></Button>);
+/** A guest plays with these files of their own, whatever the host has (OnlineSession.playWith). */
+const KEPT_BY_GUESTS = ['config/sound.json', 'config/net.json'];
 
-/** Low enough on a phone for all of it to fit. */
-const LOW = 'phone:py-1 phone:[&>h2]:mb-0 phone:[&>h2]:text-sm';
+/** Online only the host has the editor, as the host's tweaks are everyone's. */
+const mayEdit = ({ online }: Game): boolean => !online || online.me === 0;
+
+/** Whose tweaks are in use, if any are. (No one's own are after ?notweaks.) */
+const tweaksOf = (g: Game): 'host' | 'own' | null => {
+  const { online, tweaks } = g;
+  if (online?.hostTweaks) return 'host';
+  if (tweaks.tweaksOff || !tweaks.tweaked) return null;
+  return !playsAsHost(g) || Object.keys(tweaks.files ?? {}).some((file) => KEPT_BY_GUESTS.includes(file)) ? 'own' : null;
+};
+
+/** A guest whose ships and rules differ from the host's plays with the host's. */
+const playsAsHost = ({ online, config, ownConfig }: Game): boolean => !!online && online.me !== 0 && config.game !== ownConfig.game;
+
+/** What the Settings say of the tweaks there are, '' if there are none. */
+function tweaksNote(g: Game): string {
+  const { tweaked, tweaksOff, saved } = g.tweaks;
+  if (g.online?.hostTweaks) return 'You are playing with the host\'s tweaks.';
+  if (!saved && !tweaked) return '';
+  if (playsAsHost(g)) return 'The ships and rules are the host\'s, not your own.';
+  return tweaksOff ? 'Yours are off for this visit.' : `${tweaked} file${tweaked === 1 ? '' : 's'} changed.`;
+}
+
+/** Over the gear's lower right, while tweaks are played with. */
+const Wrench = () => (
+  <svg className="wrench absolute -right-1.5 -bottom-1.5 size-4 fill-gold stroke-space stroke-[2.5] [paint-order:stroke]" viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M22 6.5a6 6 0 0 1-8 5.6L6 20.2a2.6 2.6 0 0 1-3.7-3.7l8.1-8A6 6 0 0 1 18 1l-3.5 3.5 1 3.5 3.5 1L22 5.5z" />
+  </svg>);
+
+/** What the gear is called: it says, too, that tweaks are played with. */
+const gearName = (g: Game): string => (tweaksOf(g) ? 'Settings, tweaks are on' : 'Settings');
+
+/** Beside the speaker on every screen but a fight. It closes the page too. With a wrench, in gold, while the game is tweaked. */
+export const SettingsGear = ({ g }: GameProps) => (
+  <Button id="btn-settings" aria-label={gearName(g)} title={g.settingsKey && !g.touchUi ? `${gearName(g)} (${keyLabel(g.settingsKey)})` : gearName(g)} aria-pressed={g.sidePage === 'settings'} className={cx('flex items-center bg-space/65 px-2.5 py-[5px]', g.sidePage === 'settings' && 'border-gold text-gold')} onClick={() => g.toggleSettings()}>
+    <span className={cx('relative', tweaksOf(g) && 'text-gold')}><GearIcon className="size-5" />{tweaksOf(g) && <Wrench />}</span>
+  </Button>);
+
+/** Low enough for all of it to fit in the lowest window of a computer, and all but the tweaks on a phone. */
+const LOW = 'low:py-1 low:[&>h2]:mb-0 phone:[&>h2]:text-sm';
 
 /** One setting: its name, a word on it, and what sets it, which goes below where there is no room beside. */
 const Row = ({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) => (
-  <div role="group" aria-label={label} className="flex min-h-10 flex-wrap items-center gap-x-4 phone:min-h-8 phone:gap-x-2">
+  <div role="group" aria-label={label} className="flex min-h-10 low:min-h-9 flex-wrap items-center gap-x-4 phone:min-h-8 phone:gap-x-2">
     <div className="min-w-20 flex-1">
       <div className="text-sm font-semibold">{label}</div>
       {hint && <div className="text-xs opacity-65 phone:text-2xs">{hint}</div>}
@@ -59,6 +96,21 @@ export const FrameRate = ({ className }: { className: string }) => settings().fr
   && <div id="fps" data-keep-clear className={cx('pointer-events-none font-mono text-md font-bold text-gold [text-shadow:0_0_4px_var(--color-black)]', className)}></div>;
 
 const DETAIL_NAMES: Readonly<Record<Detail, string>> = { auto: 'Auto', high: 'High', low: 'Low', battery: 'Save battery' };
+
+/**
+ * The way to the tweaks editor, which alone changes them: they are no settings (CLAUDE.md, "Where new code goes"). Only over the menu, as the editor would end a fight.
+ * A phone has no room for the editor: it is only there for who has tweaks already, as their way back out.
+ */
+function Tweaks({ g }: GameProps) {
+  const note = tweaksNote(g), may = mayEdit(g);
+  if (g.overlay !== 'menu' || (!note && !may)) return null;
+  return (
+    <Section title="Tweaks" className={cx(LOW, 'w-[900px] max-w-[96vw] shrink-0', !note && 'phone:[display:none]')}>
+      <Row label={may ? 'Change the ships and the rules' : 'Ships and rules'} hint={<>{note && <span id="tweaks-note" className="text-gold">{note}</span>}{may && ' Online, everyone plays with the host\'s.'}</>}>
+        {may && <Button id="btn-tweaks" onClick={() => g.openEditor()}>Open the tweaks editor</Button>}
+      </Row>
+    </Section>);
+}
 
 export function SettingsPage({ g, wait }: GameProps & { wait?: ReactNode }) {
   // Whether the camera shakes follows the system's own setting until the player says otherwise.
@@ -96,6 +148,7 @@ export function SettingsPage({ g, wait }: GameProps & { wait?: ReactNode }) {
           </div>
         </Section>
       </div>
-      <p className="m-0 shrink-0 text-xs opacity-65">Saved in this browser. Online, every player has their own.</p>
+      <p className="m-0 shrink-0 text-xs opacity-65">Saved in this browser. Online, every player has their own.{g.overlay !== 'menu' && tweaksOf(g) && <span id="tweaks-on" className="text-gold"> {tweaksOf(g) === 'host' ? 'The host\'s tweaks are on.' : mayEdit(g) ? 'Your tweaks are on: change them from the main menu.' : 'Your tweaks are on.'}</span>}</p>
+      <Tweaks g={g} />
     </SidePage>);
 }

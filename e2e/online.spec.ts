@@ -3,7 +3,7 @@
 // much faster in test/online-screens.test.ts, the host's tweaks in test/online-tweaks.test.ts, and the rules behind
 // it all in test/online*.test.ts: put a test here only if it needs the page.
 // The two browsers talk through a relay in the test instead of WebRTC, so no broker is needed.
-import { test, expect, hold, openGame, noPixels, resize, editorText, setEditorText } from './fixtures.ts';
+import { test, expect, hold, openGame, noPixels, resize, editorText, setEditorText, toEditor } from './fixtures.ts';
 import type { Browser, Page } from '@playwright/test';
 import type { NetLink } from '../src/net.ts';
 import type { TweakFiles } from '../src/types.ts';
@@ -419,7 +419,7 @@ test('the online status bar covers nothing on the match\'s screens', async ({ br
   const host = await player(browser);
   const guest = await player(browser, { 'config/game.json': { arena: { width: 3000 } } });
   await connect(host, guest);
-  await expect(guest.page.locator('#tweaks-note')).toHaveText(/host's config/, CONFIG_SWITCH); // one more line in the menu
+  await guest.page.waitForFunction(() => window.kirbyMelee.config.game !== window.kirbyMelee.ownConfig.game, null, CONFIG_SWITCH);
   // A phone's pause, between-fights and result screens, on the guest's page alone.
   await guest.page.setViewportSize({ width: 844, height: 390 });
   await host.page.evaluate(() => window.kirbyMelee.setMode('gauntlet'));
@@ -714,7 +714,7 @@ test('what the host saves in the config editor is on both screens', async ({ bro
   await connect(host, guest);
   await run(host, guest, 2);
   const h = host.page, text = h.locator('#tweaks .cm-content'), scroller = h.locator('#tweaks .cm-scroller');
-  await h.click('#btn-tweaks');
+  await toEditor(h);
   await h.locator(`#tweaks .files button[title^="${TALON}"]`).click();
   await expect(text).toContainText('"crew"');
   await setEditorText(h, (await editorText(h)).replace(/"crew": \d+/, '"crew": 30'));

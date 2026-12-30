@@ -2,7 +2,7 @@
 
 <!-- Generated from src/ship-fields.ts, src/abilities/ and src/config-fields/ by `mise run docs`. Edit those, not this file. -->
 
-What every field in `config/` does. The in-game config editor (Tweak config) shows these notes for the field under the cursor.
+What every field in `config/` does. The in-game tweaks editor (opened from the settings) shows these notes for the field under the cursor.
 In a field's name, `[]` stands for any item of a list and `*` for any key.
 
 - [Ship fields](#ship-fields) and [abilities](#abilities): `config/ships/<id>.json`
@@ -658,7 +658,7 @@ The keyboard keys a player has until they pick others on the Settings page's Key
 | `players[].right` | Turn right (clockwise). In the menu: pick the next ship (in a melee, draw a new team, or raise your budget when you are on it). |
 | `players[].primary` | Use the ship's first ability. In the menu, in a melee: keep a ship when a new team is drawn, or let go of it (not with Enter, which starts the match). |
 | `players[].secondary` | Use the ship's second (special) ability. In the menu: switch the player between human and computer, or in the gauntlet between today's run and picking a ship. |
-| `pause` | Pause and resume the match (online, for both players); after a match, back to the menu. Between two fights of a gauntlet or a campaign, holding it for a second leaves (online: the game). Also closes the config editor and the online dialog. Key codes are KeyboardEvent.code values, like "KeyW", "ArrowUp" or "Period" (https://developer.mozilla.org/docs/Web/API/UI_Events/Keyboard_event_code_values). |
+| `pause` | Pause and resume the match (online, for both players); after a match, back to the menu. Between two fights of a gauntlet or a campaign, holding it for a second leaves (online: the game). Also closes the tweaks editor and the online dialog. Key codes are KeyboardEvent.code values, like "KeyW", "ArrowUp" or "Period" (https://developer.mozilla.org/docs/Web/API/UI_Events/Keyboard_event_code_values). |
 | `mute` | Turn sound off and on. Key codes are KeyboardEvent.code values, like "KeyW", "ArrowUp" or "Period" (https://developer.mozilla.org/docs/Web/API/UI_Events/Keyboard_event_code_values). |
 | `mode` | In the menu: go on to the next way to play. Key codes are KeyboardEvent.code values, like "KeyW", "ArrowUp" or "Period" (https://developer.mozilla.org/docs/Web/API/UI_Events/Keyboard_event_code_values). |
 | `replay` | On the result screen: watch the end of the fight again. Key codes are KeyboardEvent.code values, like "KeyW", "ArrowUp" or "Period" (https://developer.mozilla.org/docs/Web/API/UI_Events/Keyboard_event_code_values). |

@@ -395,7 +395,8 @@ test('the renderer for the host\'s tweaks keeps the GPU context: no slow shader 
 
 test('a guest is told that these are the host\'s tweaks, and keeps their own saved', async () => {
   const { p, game, mine } = await guestOfTweakedHost();
-  p.assertSays('tweaks-note', 'host\'s config tweaks');
+  game.openSidePage('settings');
+  p.assertSays('tweaks-note', 'You are playing with the host\'s tweaks.');
   assert.deepEqual(game.tweaks.files, mine);
 });
 
