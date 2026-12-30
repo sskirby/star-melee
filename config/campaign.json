@@ -393,7 +393,7 @@
       "eachTurn": { "metal": 2, "crew": 4 }, "alarm": 2
     },
     {
-      "id": "mine", "look": "mine", "names": ["Cinder Belt", "Iron Shoal", "The Grindstone", "Rust Reef"], "count": 3, "where": [0.1, 0.8],
+      "id": "mine", "look": "mine", "names": ["Cinder Pit", "Iron Shoal", "The Grindstone", "Rust Reef"], "count": 3, "where": [0.1, 0.8],
       "fromAfar": "A mine among dense rocks, and somebody is guarding it.",
       "description": "A mine among dense rocks.",
       "options": [{ "name": "Take the mine", "guards": { "ships": [1, 2], "score": [14, 20], "skill": "easy", "hazards": "high" }, "gives": { "metal": 10 }, "holds": true }],

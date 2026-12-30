@@ -16,10 +16,10 @@ async function resizeTo(page: Page, width: number, height: number): Promise<void
 
 /**
  * Start a duel between two computer pilots and draw its first frame. If that isn't `seen`, all is made ready for
- * it but the picture (nor do hulls mirror anything later), which saves most of its time.
+ * it but the picture, which saves most of its time. Nor do hulls mirror anything later then, unless it has `reflections`.
  */
-async function startFight(page: Page, { seen = true } = {}): Promise<void> {
-  if (!seen) await noReflections(page);
+async function startFight(page: Page, { seen = true, reflections = seen }: { seen?: boolean; reflections?: boolean } = {}): Promise<void> {
+  if (!reflections) await noReflections(page);
   await openGame(page);
   await page.evaluate((seen) => {
     const k = window.kirbyMelee, { composer } = k.renderer, compose = composer.render;
@@ -307,8 +307,10 @@ test('the canvas has no antialiasing of its own, and the slingshot ring is one s
 });
 
 test('after a real reset of the GPU the sky and the ships are as bright as before', async ({ page }) => {
+  // All is built twice over, before and after the reset: 11 to 23 s on CI, and five times that on the slowest machine it has given us.
+  test.setTimeout(150_000);
   await plainPictures(page);
-  await startFight(page);
+  await startFight(page, { seen: false, reflections: true });
   await skyReady(page);
   /** How bright the middle of a ship is, and the picture with nothing in it but what it is cleared to. */
   const look = () => page.evaluate(() => {
