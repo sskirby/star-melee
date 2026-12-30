@@ -91,7 +91,7 @@ maths and colours written out by hand that have a name in the code, and with
 tries the unit tests that use random cases on many new ones. `mise run tla`
 model-checks the online protocol (see `tla/README.md`). GitHub Actions runs the
 type check, `lint`, unit tests and browser tests on every PR, and the models when something
-they are checked with changed. It deploys `main` to GitHub Pages, and then plays the
+they are checked with changed. It deploys `main` to GitHub Pages, sends Sentry the source maps, and then plays the
 live site (`live/`).
 
 The code is TypeScript. Nothing compiles it to JavaScript files: Node runs the

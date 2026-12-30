@@ -36,6 +36,7 @@ jobs:
         with:
           name: github-pages-${{ github.run_attempt }} # a name of its own, or a re-run finds two uploads and refuses both
           path: dist
+          retention-days: 7 # for source-maps.yml, if that has to run again
       - id: deployment
         continue-on-error: true
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
