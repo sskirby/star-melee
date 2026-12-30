@@ -22,7 +22,7 @@ const orNull = <T>(check: Check<T>): Check<T | null> => (v): v is T | null => v 
 export type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
 /** The most characters in a column of JSON. The game has to cut what is longer. */
 export const MAX_JSON = 8000;
-/** The most lists and objects in each other. (SQLite refuses JSON with 1,000.) */
+/** The most lists and objects in each other. (SQLite refuses JSON with more than 1,000.) */
 const MAX_DEPTH = 5;
 /** A field's name with where it is, such as ships/talon_interceptor.primary.damage or game.variety.centralBodyTypes[0].weight. */
 const isPath = (v: string) => /^[\w./[\]-]{0,120}$/.test(v);
@@ -122,8 +122,11 @@ export const MAX_USAGE_LENGTH = 200_000;
 /** The columns that are missing in what should be a row, or hold what they may not. */
 const wrongIn = (name: string, columns: Columns, row: unknown): string[] =>
   Object.entries(columns).filter(([column, check]) => !check((row as Record<string, unknown> | null | undefined)?.[column])).map(([column]) => `${name}.${column}`);
-/** Are two of these rows the same one to the database, by these columns? */
-const twice = (rows: readonly unknown[], ...key: string[]) => new Set(rows.map((r) => key.map((k) => (r as Record<string, unknown> | null)?.[k]).join())).size < rows.length;
+/** Are two of these rows the same one to the database, by these columns? (Those that are no numbers are wrong anyway.) */
+function twice(rows: readonly unknown[], ...key: string[]): boolean {
+  const keys = rows.map((r) => key.map((k) => (r as Record<string, unknown> | null)?.[k])).filter((k) => k.every((v) => typeof v === 'number'));
+  return new Set(keys.map((k) => k.join())).size < keys.length;
+}
 const isList = (v: unknown, most: number): v is unknown[] => Array.isArray(v) && v.length <= most;
 
 /** What is wrong with a message that came from anywhere, by column. It is a SentUsage if nothing is. */

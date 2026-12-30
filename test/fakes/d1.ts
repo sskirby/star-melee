@@ -33,10 +33,7 @@ export function leaderboardDatabase(earlier?: Earlier): { db: Database; query: Q
 export function usageDatabase(): { db: UsageDatabase; query: Query } {
   const { sqlite, query } = tables('usage');
   interface Bound extends UsageStatement { sql: string; values: (string | number)[] }
-  const statement = (sql: string, values: (string | number)[]): Bound => ({
-    sql, values, bind: (...bound) => statement(sql, bound),
-    first: async <T>() => (sqlite.prepare(sql).get(...values) ?? null) as T | null,
-  });
+  const statement = (sql: string, values: (string | number)[]): Bound => ({ sql, values, bind: (...bound) => statement(sql, bound) });
   const batch = async (statements: UsageStatement[]) => {
     sqlite.exec('BEGIN');
     try {

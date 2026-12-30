@@ -14,21 +14,15 @@ export interface Database {
   /** Does all of them, or none if one fails. */
   batch(statements: Statement[]): Promise<unknown>;
 }
-export interface Statement {
-  bind(...values: (string | number)[]): Statement;
-  first<T>(): Promise<T | null>;
-}
+export interface Statement { bind(...values: (string | number)[]): Statement }
 export interface Env {
   DB: Database;
   /** Counts what each address sent in the last minute (wrangler.json). */
   SENDING: { limit(by: { key: string }): Promise<{ success: boolean }> };
 }
 
-/**
- * The most rows a day. The free plan allows 100,000 for the whole account, and refuses everything beyond, so the leaderboard,
- * which is on the same account, has the other half.
- */
-const ROWS_A_DAY = 50_000;
+/** What the database refuses a message with that would take it over its rows for the day (usage/migrations). */
+const FULL = 'leaves_the_leaderboard_its_share';
 const DAY_MS = 24 * 60 * 60_000;
 
 const answer = (status: number, body: unknown) => new Response(JSON.stringify(body), {
@@ -72,11 +66,12 @@ async function take(request: Request, env: Env): Promise<Response> {
   if (wrong.length) return answer(400, { error: 'wrong', wrong: wrong.slice(0, 10) });
   const usage = sent as SentUsage;
   if (usage.is_trial) return answer(202, { kept: false });
-  const now = Date.now(), day = Math.floor(now / DAY_MS), rows = rowsOf(usage);
-  const before = await env.DB.prepare('SELECT row_count FROM rows_written_by_day WHERE day = ?').bind(day).first<{ row_count: number }>();
-  if ((before?.row_count ?? 0) + rows > ROWS_A_DAY) return answer(503, { error: 'full-today' });
-  const counted = env.DB.prepare('INSERT INTO rows_written_by_day (day, row_count) VALUES (?, ?) ON CONFLICT (day) DO UPDATE SET row_count = row_count + excluded.row_count').bind(day, rows);
-  await env.DB.batch([...keeping(env.DB, usage, now, countryOf(request)), counted]);
+  const now = Date.now(), counted = env.DB.prepare('INSERT INTO rows_written_by_day (day, row_count) VALUES (?, ?) ON CONFLICT (day) DO UPDATE SET row_count = row_count + excluded.row_count')
+    .bind(Math.floor(now / DAY_MS), rowsOf(usage));
+  try { await env.DB.batch([counted, ...keeping(env.DB, usage, now, countryOf(request))]); } catch (e) {
+    if (String(e).includes(FULL)) return answer(503, { error: 'full-today' });
+    throw e;
+  }
   return answer(202, { kept: true });
 }
 

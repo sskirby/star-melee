@@ -113,8 +113,8 @@ test('a field that no column is for is left out', async () => {
 test('the service takes no more rows a day than leave the leaderboard its share', async (t) => {
   t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 11, 30) });
   const s = service(), send = (n: number) => s.send({ ...gauntlet(1, 398), match: { ...gauntlet(1, 398).match!, match_id: uuid(n) } });
-  for (let n = 0; n < 124; n++) assert.equal((await send(n)).status, 202);
-  assert.deepEqual(await send(124), { status: 503, body: { error: 'full-today' } });
+  const answers = await Promise.all(Array.from({ length: 125 }, (_, n) => send(n))); // (at once, so that none can go by an old count)
+  assert.deepEqual(answers.map((a) => a.status), [...Array(124).fill(202), 503]);
   t.mock.timers.tick(24 * 60 * 60_000);
   assert.equal((await send(124)).status, 202);
 });
@@ -161,6 +161,7 @@ const WRONG: [string, unknown, string][] = [
   ['a sentence for the match that both players share', played({ shared_online_match_id: 'hello you' }), 'match.shared_online_match_id'],
   ['a sentence for a mission', inFight({ mission_id: 'hello you' }), 'fight.mission_id'],
   ['two fights of the same number', { ...opened(), match: { ...MATCH, fights: [{ ...FIGHT, ships: [] }, { ...FIGHT, ships: [] }] } }, 'fight.fight_number_in_match'],
+  ['a list for the number of a fight', inFight({ fight_number_in_match: JSON.parse(nested(50_000)) }), 'fight.fight_number_in_match'],
   ['two ships in the same place', inFight({ ships: [SHIP, { ...SHIP, ship_id: 'pyre' }] }), 'ship.ship_number_in_seat'],
   ['a match that is no object', { ...opened(), match: 5 }, 'match.mode'],
   ['a match without its fights', { ...opened(), match: MATCH }, 'match.fights'],

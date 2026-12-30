@@ -1,4 +1,4 @@
--- How the game is played (README.md). Rows are only ever added. Times are in ms since 1970.
+-- How the game is played (README.md). Rows are only ever added, but for the last table's. Times are in ms since 1970.
 -- (WITHOUT ROWID: a table and its key are one, so that a row counts once towards the rows that Cloudflare lets us write a day.)
 
 CREATE TABLE visits (
@@ -74,8 +74,9 @@ CREATE TABLE fight_ships (
   PRIMARY KEY (fight_id, seat_number, ship_number_in_seat)
 ) WITHOUT ROWID;
 
--- How much was written on each day, counted from 1970: the only rows that change. The service stops in time (ROWS_A_DAY).
+-- How much was written on each day, counted from 1970: the only rows that change.
+-- Cloudflare allows the whole account 100,000 a day and refuses everything beyond, so the leaderboard, on the same account, has the other half.
 CREATE TABLE rows_written_by_day (
   day                       INTEGER NOT NULL PRIMARY KEY,
-  row_count                 INTEGER NOT NULL
+  row_count                 INTEGER NOT NULL CONSTRAINT leaves_the_leaderboard_its_share CHECK (row_count <= 50000)
 );
