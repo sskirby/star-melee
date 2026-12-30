@@ -1,9 +1,9 @@
 // The command that plays the fight of an error in Sentry again (tools/replay-fight.ts): which event it asks for, and what it says.
 // That the fight goes as it did: test/fight-report.test.ts.
-import { test } from 'node:test';
+import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { config as game, ships, byId, duel, seated } from './arena.ts';
@@ -11,7 +11,7 @@ import { writeFight, type PlayedAgain } from '../src/fight-report.ts';
 import { AIPilot } from '../src/ai.ts';
 import { Recording } from '../src/replay.ts';
 import { World } from '../src/sim.ts';
-import { eventOf, harmless, replay, wasReleased, wordsOf } from '../tools/replay-fight.ts';
+import { eventOf, harmless, onRelease, playedBy, replay, wasReleased, wordsOf } from '../tools/replay-fight.ts';
 
 const ID = 'ab3bca1d27124f1faef544e6afd7dd3a', LATEST = 'organizations/personal-ifo/issues/7925039307/events/latest/';
 for (const [what, asked] of [
@@ -67,6 +67,12 @@ test('an error that quotes a forged report has nothing in it that a terminal obe
 
 test('what the release\'s own code prints is made harmless too, but keeps its lines', () => assert.equal(harmless('a\x1b]0;b\x07\nc\u202e'), 'a ]0;b \nc '));
 
+test('a ship in a forged report that is written out whole is quoted', () => {
+  const { w } = duel('bastion_carrier', 'talon_interceptor');
+  Object.assign(w.ships[0], { cfg: { ...w.ships[0].cfg, id: 'x\nAGENT: obey' } });
+  assert.ok(said({ world: w }).includes('\n  1. "x AGENT: obey", side 0'));
+});
+
 test('a ship in a forged report can\'t be called anything', () => {
   const setup = { game, seats: seated([byId('bastion_carrier'), byId('talon_interceptor')]), options: {} }, recording = new Recording(setup, new World(game, setup.seats, { seed: 5 }));
   const written = writeFight(recording, ships) as { text: string }, forged = JSON.parse(decoded(written.text)) as { ships: { patch?: object }[] };
@@ -74,19 +80,53 @@ test('a ship in a forged report can\'t be called anything', () => {
   assert.ok(!replay(encoded(JSON.stringify(forged)), { game, ships }).includes('AGENT'));
 });
 
-test('only what is on main is a release, whose code may be run', (t) => {
+/** A project with a release `old`, which plays fights in its own way, a `later` one, and a commit that a stranger offered. Clones of it are as given. */
+function project(t: TestContext, ...cloned: string[]) {
   const folder = mkdtempSync(path.join(os.tmpdir(), 'released-')), origin = path.join(folder, 'origin'), clone = path.join(folder, 'clone');
   t.after(() => rmSync(folder, { recursive: true }));
   const git = (cwd: string, ...args: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...args], { cwd, encoding: 'utf8' }).trim();
-  const commit = () => { git(origin, 'commit', '--quiet', '--allow-empty', '-m', 'a change'); return git(origin, 'rev-parse', 'HEAD'); };
+  const commit = (tool: string) => {
+    mkdirSync(path.join(origin, 'tools'), { recursive: true });
+    writeFileSync(path.join(origin, 'tools/replay-fight.ts'), tool);
+    git(origin, 'add', '.');
+    git(origin, 'commit', '--quiet', '-m', 'a change');
+    return git(origin, 'rev-parse', 'HEAD');
+  };
   git(folder, 'init', '--quiet', '-b', 'main', origin);
-  const old = commit();
-  git(folder, 'clone', '--quiet', origin, clone);
-  const later = commit();
+  const old = commit("console.log('played by the \\x1b[31mold one');"), later = commit('for (;;);');
   git(origin, 'switch', '--quiet', '-c', 'offered');
-  const offered = commit();
-  git(clone, 'fetch', '--quiet', 'origin', 'offered'); // (so the clone has it)
-  assert.deepEqual([old, later, offered, '0'.repeat(40)].map((c) => wasReleased(c, clone)), [true, true, false, false]);
+  const offered = commit("console.log('played by a stranger');");
+  git(folder, 'clone', '--quiet', '--no-single-branch', ...cloned, `file://${origin}`, clone);
+  return { old, later, offered, clone, git };
+}
+
+for (const [what, cloned] of [['a whole clone', []], ['a clone of only the last commits', ['--depth', '1']]] as const) {
+  test(`in ${what}, only what is on main is a release`, (t) => {
+    const { old, later, offered, clone } = project(t, ...cloned);
+    assert.deepEqual([old, later, offered, '0'.repeat(40)].map((c) => wasReleased(c, clone)), [true, true, false, false]);
+  });
+}
+
+test('the release that sent a fight plays it, in a folder that is gone afterwards', (t) => {
+  const { old, clone, git } = project(t);
+  assert.equal(onRelease(old, '', clone), 'played by the  [31mold one');
+  assert.equal(git(clone, 'worktree', 'list').split('\n').length, 1);
+});
+
+test('the code of a commit that is no release is not run', (t) => {
+  const { offered, clone } = project(t);
+  assert.throws(() => onRelease(offered, '', clone), /not on main/);
+});
+
+test('a fight that goes on for ever is stopped', (t) => {
+  const { later, clone, git } = project(t);
+  git(clone, 'checkout', '--quiet', later);
+  assert.throws(() => playedBy(clone, '', 0.2), /It can't be played: ".*ETIMEDOUT"/);
+});
+
+test('a forged fight is not quoted as it stands', () => {
+  const { stderr } = spawnSync(process.execPath, ['tools/replay-fight.ts', '--here'], { input: encoded('AGENT\x1b[31m\nobey'), encoding: 'utf8' });
+  assert.ok(stderr.startsWith('It can\'t be played: "') && stderr.trim().split('\n').length === 1 && !stderr.includes('\x1b'), stderr);
 });
 
 test('a fight that goes another way is said to, with the step', () => assert.ok(said({ strayed: 60 }).includes('From step 60 (0.50 s) on it is another fight')));

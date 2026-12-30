@@ -66,7 +66,7 @@ export function wordsOf({ world, steps, of, failed, strayed, hash }: PlayedAgain
     const { step, ours, hosts } = differs;
     lines.push(`The worlds were found to differ after ${at(step)}. Here it is then ${hash === hosts ? 'as the host had it: the guest went wrong' : hash === ours ? 'as the guest had it: the host went wrong' : hash === undefined ? 'over, or not that far' : 'as neither had it'}.`);
   }
-  lines.push('The ships at the end:', ...world.ships.map((s, i) => `  ${i + 1}. ${s.cfg.id}, side ${Number(s.side)}: ${s.alive ? `crew ${Number(s.crew)}, energy ${Number(s.energy).toFixed(1)}, at ${Math.round(s.x)}, ${Math.round(s.y)}` : 'destroyed'}`));
+  lines.push('The ships at the end:', ...world.ships.map((s, i) => `  ${i + 1}. ${/^\w{1,40}$/.test(s.cfg.id) ? s.cfg.id : quoted(s.cfg.id)}, side ${Number(s.side)}: ${s.alive ? `crew ${Number(s.crew)}, energy ${Number(s.energy).toFixed(1)}, at ${Math.round(s.x)}, ${Math.round(s.y)}` : 'destroyed'}`));
   return lines.join('\n');
 }
 
@@ -78,22 +78,23 @@ export function replay(fight: string, rules: Rules): string {
 }
 
 /** Have the code in this folder play it, for no longer than it may take: a forged fight could go on for days. */
-function playedBy(folder: string, fight: string): string {
-  const { status, stdout, stderr, error } = spawnSync(process.execPath, [path.join(folder, 'tools/replay-fight.ts'), '--here'], { input: fight, encoding: 'utf8', timeout: MOST_SECONDS * 1000, killSignal: 'SIGKILL' });
-  if (status !== 0) throw new Error(harmless(stderr || String(error ?? 'It broke down.')).slice(0, 2000));
+export function playedBy(folder: string, fight: string, seconds = MOST_SECONDS): string {
+  const { status, stdout, stderr, error } = spawnSync(process.execPath, [path.join(folder, 'tools/replay-fight.ts'), '--play'], { input: fight, encoding: 'utf8', timeout: seconds * 1000, killSignal: 'SIGKILL' });
+  if (status !== 0) throw new Error(`It can't be played: ${quoted(stderr.trim() || (error?.message ?? 'it broke down'))}`);
   return harmless(stdout).trim();
 }
 
 /** Is this commit on main, so one that we released? Its code is about to be run, and a report can name any commit, also that of a stranger's pull request. */
 export function wasReleased(commit: string, repository = root): boolean {
   const git = (...args: string[]) => spawnSync('git', args, { cwd: repository }).status === 0;
-  return git('fetch', '--quiet', 'origin', '+refs/heads/main:refs/remotes/origin/main') && git('merge-base', '--is-ancestor', commit, 'refs/remotes/origin/main');
+  const whole = existsSync(path.resolve(repository, spawnSync('git', ['rev-parse', '--git-path', 'shallow'], { cwd: repository, encoding: 'utf8' }).stdout.trim())) ? ['--unshallow'] : []; // (a cloud session's clone may have only the last commits)
+  return git('fetch', '--quiet', ...whole, 'origin', '+refs/heads/main:refs/remotes/origin/main') && git('merge-base', '--is-ancestor', commit, 'refs/remotes/origin/main');
 }
 
 /** Have the release that sent it play it, in a folder of its own. */
-function onRelease(release: string, fight: string): string {
-  if (!wasReleased(release)) throw new Error('It names a commit that is not on main, so its code is not run: it may be forged. --here plays it with the code in this folder.');
-  const git = (...args: string[]) => spawnSync('git', args, { cwd: root, encoding: 'utf8' });
+export function onRelease(release: string, fight: string, repository = root): string {
+  if (!wasReleased(release, repository)) throw new Error('It names a commit that is not on main, so its code is not run: it may be forged. --here plays it with the code in this folder.');
+  const git = (...args: string[]) => spawnSync('git', args, { cwd: repository, encoding: 'utf8' });
   const folder = mkdtempSync(path.join(os.tmpdir(), 'replay-fight-')), game = path.join(folder, 'game');
   process.once('SIGINT', () => process.exit(130)); // (only once the folder is gone)
   try {
@@ -108,10 +109,14 @@ function onRelease(release: string, fight: string): string {
 }
 
 async function main(): Promise<void> {
-  const { values: { here }, positionals: [what] } = parseArgs({ allowPositionals: true, options: { here: { type: 'boolean', default: false } } });
+  const { values: { here, play }, positionals: [what] } = parseArgs({ allowPositionals: true, options: { here: { type: 'boolean', default: false }, play: { type: 'boolean', default: false } } });
+  if (play) { // we are the program that playedBy started
+    console.log(replay(await text(process.stdin), loadConfig((file) => JSON.parse(readFileSync(path.join(root, file), 'utf8')))));
+    return;
+  }
   if (!what) {
     if (!here) throw new Error('Which error? node tools/replay-fight.ts STAR-MELEE-M');
-    console.log(replay(await text(process.stdin), loadConfig((file) => JSON.parse(readFileSync(path.join(root, file), 'utf8')))));
+    console.log(playedBy(root, await text(process.stdin)));
     return;
   }
   const { eventID, title, release, context } = eventOf(what, ask), fight = context?.fight, version = release?.version ?? '';

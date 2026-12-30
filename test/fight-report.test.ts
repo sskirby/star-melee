@@ -223,8 +223,8 @@ test('worlds that differ in two fights of one gauntlet are one report', async ()
 test('worlds that differed in the last fight say nothing of the next', async () => {
   const { guest } = await drifted();
   assert.ok(guest.online!.differsIn(guest.recording));
-  guest.startDemo();
-  assert.equal(options.beforeSend({}).contexts.game.differs_after_steps, undefined);
+  guest.newWorld([{ ship: guest.config.ships[0], human: true }, { ship: guest.config.ships[1] }], 1);
+  assert.equal(guest.online!.differsIn(guest.recording), undefined);
 });
 
 test('worlds that stay the same are not reported', async () => {
