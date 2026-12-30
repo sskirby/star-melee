@@ -8,7 +8,7 @@ on:
     branches: [main]
     paths:
       - leaderboard/**
-      - tools/leaderboard.ts
+      - tools/cloudflare.ts
       - src/sent-run.ts
       - src/day.ts
       - src/opponents.ts
@@ -40,7 +40,7 @@ jobs:
       - run: npm ci
         working-directory: leaderboard
       - name: Find or make the database
-        run: node tools/leaderboard.ts prepare
+        run: node tools/cloudflare.ts prepare leaderboard
         env: &cloudflare
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}

@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 // Runs the shared gauntlet leaderboard from GitHub's jobs (leaderboard/README.md):
 //
-//   node tools/leaderboard.ts prepare                    make what the account lacks (the database, a web address), and tell wrangler which database it is
 //   node tools/leaderboard.ts fetch <runs.json>          take runs to check now, and write them to a file
 //                                                        and say how many there are, and how many names on the list Claude is to judge
 //   node tools/leaderboard.ts replay <runs.json> <verdicts.json>   play each again, with the release it was played on
@@ -23,12 +22,12 @@ import type { PlayedRun } from '../src/gauntlet-replay.ts';
 import type { DayRun } from '../src/day.ts';
 import { ERASE } from '../leaderboard/erase.ts';
 import { balanceOf } from './balance.ts';
+import { connectTo, type Query } from './cloudflare.ts';
 import { report } from '../leaderboard/report.ts';
 import type { Verdict } from './replay-run.ts';
 
 /** What Cloudflare calls both the service and its database. */
 const NAME = 'star-melee-leaderboard';
-const WRANGLER_CONFIG = new URL('../leaderboard/wrangler.json', import.meta.url);
 /** The most runs fetched in one go. */
 const AT_ONCE = 200;
 /** After this long no more are played: the rest wait for the next job. */
@@ -55,48 +54,7 @@ export type Checked = { id: number } & ({ played: PlayedRun; balance: number | n
 
 // ---------------------------------------------------------------- the database
 
-type Row = Record<string, string | number | null>;
-/** Asks the database something. */
-export type Query = (sql: string, ...params: (string | number | null)[]) => Promise<Row[]>;
-
-/** The account's part of the service's web address (<service>.<this>.workers.dev), if it has none yet. */
-const SUBDOMAIN = 'kirby-melee-game';
-
-async function cloudflare<T>(method: 'GET' | 'POST' | 'PUT', at: string, body?: unknown): Promise<T> {
-  const { CLOUDFLARE_API_TOKEN: token, CLOUDFLARE_ACCOUNT_ID: account } = process.env;
-  if (!token || !account) throw new Error('CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID must be set');
-  const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}${at}`, {
-    method, body: body === undefined ? undefined : JSON.stringify(body), headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, signal: AbortSignal.timeout(30_000),
-  });
-  const said = await res.json().catch(() => null) as { success: boolean; errors: { code: number; message: string }[]; result: T } | null;
-  if (!said?.success) throw Object.assign(new Error(`Cloudflare: ${said?.errors.map((e) => e.message).join('; ') || res.status}`), { codes: said?.errors.map((e) => e.code) ?? [] });
-  return said.result;
-}
-
-const databaseId = async (): Promise<string | undefined> =>
-  (await cloudflare<{ uuid: string; name: string }[]>('GET', `/d1/database?name=${NAME}`)).find((d) => d.name === NAME)?.uuid;
-
-export async function connect(): Promise<Query> {
-  const id = await databaseId();
-  if (!id) throw new Error('there is no database yet: deploy the leaderboard first');
-  return async (sql, ...params) => (await cloudflare<{ results: Row[] }[]>('POST', `/d1/database/${id}/query`, { sql, params }))[0].results;
-}
-
-/** Cloudflare's error for an account without an address. */
-const NO_ADDRESS = 10007;
-
-/** (Exported for the tests, which give it a file of their own.) */
-export async function prepare(wranglerConfig: URL | string = WRANGLER_CONFIG): Promise<void> {
-  const address = await cloudflare<{ subdomain?: string } | null>('GET', '/workers/subdomain').catch((e: Error & { codes?: number[] }) => {
-    if (e.codes?.includes(NO_ADDRESS)) return null;
-    throw e;
-  });
-  if (!address?.subdomain) await cloudflare('PUT', '/workers/subdomain', { subdomain: SUBDOMAIN });
-  const id = await databaseId() ?? (await cloudflare<{ uuid: string }>('POST', '/d1/database', { name: NAME })).uuid;
-  const config = JSON.parse(readFileSync(wranglerConfig, 'utf8'));
-  config.d1_databases[0].database_id = id;
-  writeFileSync(wranglerConfig, JSON.stringify(config, null, 2));
-}
+export const connect = (): Promise<Query> => connectTo(NAME);
 
 /**
  * Take runs to check now, and note that they are taken. Those that were taken already are of a check that died, and one of
@@ -266,7 +224,6 @@ export function check(repo: string, runs: Waiting[], { main, first, good = JSON.
 // ---------------------------------------------------------------- the commands
 
 async function main([command, ...files]: string[]): Promise<void> {
-  if (command === 'prepare') { await prepare(); return; }
   if (command === 'fetch') {
     const query = await connect(), runs = await take(query, Date.now());
     // (The runs are taken now, so they are handed on whatever goes wrong here. The service's timer comes back for the names.)
@@ -297,7 +254,7 @@ async function main([command, ...files]: string[]): Promise<void> {
     console.log(`${removed} removed`);
     return;
   }
-  throw new Error('prepare, fetch, replay, save, failed or remove? (see the top of this file)');
+  throw new Error('fetch, replay, save, failed or remove? (see the top of this file)');
 }
 
 if (import.meta.main) await main(process.argv.slice(2));
