@@ -11,8 +11,8 @@
 //
 // The build stamps the commit it was made from (GITHUB_SHA in CI, see
 // release.ts) as Sentry's release, so an error names the version it came
-// from. Source maps ship with the site, which Sentry reads to show the
-// TypeScript lines in a stack trace.
+// from. Sentry gets that version's source maps after the deploy
+// (.github/workflows/source-maps.yml), to show the TypeScript lines in a stack trace.
 //
 // Sentry's library comes with the game, so that no error is thrown before it is there. What goes wrong before
 // any of the game's code runs is reported by src/page-start.js.

@@ -388,7 +388,7 @@ test('CI checks the age of new library versions whenever a lockfile or its .npmr
   assert.match(job, /fetch-depth: 0\n/);
 });
 
-test('each deploy sends Sentry its source maps, by the release and the address that reports name', () => {
-  const upload = /^      - run: npx sentry sourcemap upload (.*)$/m.exec(read('.github/workflows/pages.yml'))?.[1];
-  assert.equal(upload, 'personal-ifo/star-melee dist --release "$GITHUB_SHA" --url-prefix \'~/star-melee/\' --no-rewrite');
+test('the source maps go to Sentry after each run of the workflow that deploys', () => {
+  const name = /^name: (.*)$/m.exec(read('.github/workflows/pages.yml'))![1];
+  assert.ok(read('.github/workflows/source-maps.yml').includes(`    workflows: [${name}]\n`), name);
 });

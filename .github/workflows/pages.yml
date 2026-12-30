@@ -24,8 +24,6 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url || steps.again.outputs.page_url }}
-    outputs:
-      artifact: github-pages-${{ github.run_attempt }} # (a re-run of only what comes after it takes this one)
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -38,6 +36,7 @@ jobs:
         with:
           name: github-pages-${{ github.run_attempt }} # a name of its own, or a re-run finds two uploads and refuses both
           path: dist
+          retention-days: 7 # for source-maps.yml, if that has to run again
       - id: deployment
         continue-on-error: true
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
@@ -51,31 +50,6 @@ jobs:
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
         with:
           artifact_name: github-pages-${{ github.run_attempt }}
-
-  # Without the source maps of its release, a report shows only minified code. Sentry could fetch them from the site, but the next deploy takes them away,
-  # and a page opened before it plays on. A job of its own, so that players get the game even if Sentry takes no files.
-  # Needs the secret SENTRY_AUTH_TOKEN: an organization token of Sentry's.
-  source-maps:
-    needs: deploy
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      actions: read # the site as it was deployed
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: jdx/mise-action@c37c93293d6b742fc901e1406b8f764f6fb19dac # v2.4.4: Node version from mise.toml
-        with: { version: 2026.12.11 }
-      - run: npm ci
-      - run: gh run download "$GITHUB_RUN_ID" --name "$ARTIFACT" --dir site && mkdir dist && tar -xf site/artifact.tar -C dist
-        env:
-          GH_TOKEN: ${{ github.token }}
-          ARTIFACT: ${{ needs.deploy.outputs.artifact }}
-      # By release and address, so that the files stay as they were deployed (--no-rewrite).
-      - run: npx sentry sourcemap upload personal-ifo/star-melee dist --release "$GITHUB_SHA" --url-prefix '~/star-melee/' --no-rewrite
-        env:
-          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
-          SENTRY_CLI_NO_TELEMETRY: 1
 
   # The site players get now, played and its reports to Sentry and GoatCounter checked.
   live:
