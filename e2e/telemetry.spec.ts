@@ -109,7 +109,7 @@ test.describe('parts that break', () => {
   for (const file of ['', 'arena.html', 'tools/ship-gallery.html?only=talon_interceptor', 'tools/sound-board.html']) {
     test(`an error and a rejection that nobody catches are sent once each (${file || 'the game'})`, async ({ page }) => {
       const bodies = await listen(page);
-      await noPixels(page); // (these pages run on their own clock, and would draw all through the test)
+      await noPixels(page); // (all but the sound board run on their own clock, and would draw all through the test)
       await page.goto(`/${file}${file.includes('?') ? '&' : '?'}telemetry`);
       await page.waitForFunction(() => window.gameReports);
       await page.evaluate(() => { void Promise.reject(new Error('test rejection')); });
