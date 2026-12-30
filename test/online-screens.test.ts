@@ -1909,5 +1909,5 @@ for (const online of [false, true]) test(`muted ${online ? 'online, where the ba
   game.sound.muteKey();
   game.render();
   assert.equal(p.text('sound-toggle'), 'Muted');
-  assert.equal(p.html('id="sound-toggle"').includes('max-[1279px]:sr-only'), !online);
+  assert.equal(p.html('id="sound-toggle"').includes('min-[800px]:max-[1279px]:sr-only'), !online);
 });
