@@ -137,6 +137,8 @@ export abstract class MatchFlow {
   state: GameState = 'menu';
   world: World | null = null;
   controllers: Controller[] = [];
+  /** Whether two or more people fly in this fight, here or online. It is kept for the result and the replay, when the online session may be over. */
+  severalFly = false;
   /** Seconds that have passed but are not played yet: less than a step. */
   acc = 0;
   /** The two columns of the menu. */
@@ -321,8 +323,8 @@ export abstract class MatchFlow {
     return this.controllers.flatMap((c, i) => ('human' in c && !(this.coop.run && i > 1 /* (online its computers' keys come from the host) */) && (!pilots || !!pilots[i]?.human) ? [i] : []));
   }
 
-  /** Whether two or more people fly in this fight, here or online. One who is gone, for whom the computer flies on, doesn't count (OnlineGauntlet.wingman). */
-  get severalFly(): boolean { return this.people().filter((i) => i !== this.online?.gauntlet.wingman).length > 1; }
+  /** Counts again who flies in this fight (`severalFly`): as it starts, and when the computer takes over from someone who is gone, or gives the ship back (OnlineGauntlet.wingman). */
+  countPeople(): void { this.severalFly = this.people().filter((i) => i !== this.online?.gauntlet.wingman).length > 1; }
 
   /** An online match paused by either player. */
   get onlinePaused(): boolean { return !!this.online?.paused && this.state === 'playing'; }
@@ -723,6 +725,7 @@ export abstract class MatchFlow {
       else this.happened(ev, w);
     };
     this.controllers = world.ships.map((s, i): Controller => (seats[i].human ? { human: i } : practice ? { target: true } : { ai: new AIPilot(world, s, seats[i].skill) }));
+    this.countPeople();
     this.acc = 0;
     this.fightReady(world);
   }

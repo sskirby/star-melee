@@ -116,6 +116,14 @@ test('a fight whose keys run out before it is decided says so', async ({ page })
   await expect(page.locator('#outcome')).toHaveText('The recording ends here');
 });
 
+test('the pilots\' names have no ship markers by default, as no people fly', async ({ page }) => {
+  await serve(page, await fly([one.id, two.id]));
+  await noPixels(page);
+  await page.goto('/arena.html?quality=low');
+  await expect(page.locator('.side1')).toContainText(two.name);
+  await expect(page.locator('svg.mark')).toHaveCount(0);
+});
+
 test('on an upright phone the names and buttons don\'t cover the arena', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await serve(page, await fly([one.id, two.id]));
@@ -123,7 +131,6 @@ test('on an upright phone the names and buttons don\'t cover the arena', async (
   await page.goto('/arena.html');
   const box = async (sel: string) => (await page.locator(sel).boundingBox())!;
   await expect(page.locator('.side1')).toBeVisible();
-  await expect(page.locator('svg.mark')).toHaveCount(0); // (as no people fly, and nobody has the markers on)
   const [arena, names, buttons] = await Promise.all(['#stage canvas', '.side1', '#play'].map(box));
   expect(names.y + names.height).toBeLessThanOrEqual(arena.y + 1);
   expect(buttons.y).toBeGreaterThanOrEqual(arena.y + arena.height - 1);
