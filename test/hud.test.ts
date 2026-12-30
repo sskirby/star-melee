@@ -13,6 +13,13 @@ test('a ship out of view is called by its player\'s name, or You, or its number'
   assert.deepEqual([0, 1, 2].map((i) => k.hud.pointerName(i)), ['You', 'Bo', 'P3']);
 });
 
+test('on the practice range a target out of view is called what its box says', async () => {
+  const { game } = await openGame();
+  game.setTarget();
+  game.startMatch({ seed: 2 });
+  assert.deepEqual([0, 1].map((i) => game.hud.pointerName(i)), ['You', 'Target']);
+});
+
 /** A ship that transforms with its primary ability, which has no name (a tweak can do that). */
 function transforming(hull?: string) {
   const { s } = duel('variable_kestrel', 'talon_interceptor');

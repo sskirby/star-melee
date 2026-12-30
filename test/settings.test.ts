@@ -364,6 +364,17 @@ test('the frame rate shows over a fight and beside its switch, and not over a me
   assert.equal(p.shows('fps'), false, 'pause');
 });
 
+test('over a replay the frame rate shows once: not also over the settings, which have their own', async () => {
+  const p = await openGame({ query: '?fps' });
+  p.game.startMatch({ seed: 1 });
+  p.destroy(1);
+  p.game.rewatch.watch();
+  p.tickUntil(() => p.shows('replay'), 600);
+  assert.equal(p.all('id="fps"').length, 1, 'replay');
+  p.game.openSidePage('settings');
+  assert.equal(p.all('id="fps"').length, 1, 'settings');
+});
+
 for (const [screen, there, gear] of [
   ['the menu', () => {}, true],
   ['the online dialog', (p: BareGame) => p.game.lobby.open(), true],
