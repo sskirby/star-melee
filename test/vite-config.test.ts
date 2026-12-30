@@ -114,11 +114,11 @@ test('what the page loads at the start leaves out the config editor, with the no
 
 const PAGES = ['index.html', 'arena.html', 'tools/ship-gallery.html', 'tools/sound-board.html'];
 /** The whole site, in a folder of its own. */
+const siteFolder = mkdtempSync(path.join(tmpdir(), 'vite-build-'));
+after(() => rmSync(siteFolder, { recursive: true }));
 const site = once(async () => {
-  const folder = mkdtempSync(path.join(tmpdir(), 'vite-build-'));
-  after(() => rmSync(folder, { recursive: true }));
-  await build({ configFile: FILE, logLevel: 'silent', build: { outDir: folder, sourcemap: false } });
-  return folder;
+  await build({ configFile: FILE, logLevel: 'silent', build: { outDir: siteFolder, sourcemap: false } });
+  return siteFolder;
 });
 
 test('the hull gallery and the sound board are built where the game is', async () => {
