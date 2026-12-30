@@ -7,6 +7,7 @@ import type { Object3D, ShaderMaterial } from 'three';
 import { openGame } from './bare-game.ts';
 import { byId } from './arena.ts';
 import { ability } from './helpers.ts';
+import { PARTS, PART_NAMES } from '../src/sim/flagship.ts';
 import { spawnPowerUp } from '../src/sim/power-ups.ts';
 import { radians } from '../src/angles.ts';
 import type { Game } from '../src/main.ts';
@@ -169,14 +170,29 @@ test('a limpet stays put until it turns out to have landed elsewhere', async () 
   assert.ok(where().getWorldPosition(new Vector3()).distanceTo(seat) > t.r / 2);
 });
 
-test('a limpet sits on top of the flagship\'s wide decks, not under them', async () => {
+/** The last battle has begun, and is drawn. */
+async function flagshipFight() {
   const { game: k } = await openGame(), { LIMPET } = await import('../src/props.ts');
   attackFlagship(k, true);
   k.startsIn = 0;
   k.setRendering(true);
   play(k, 2);
-  const boss = k.world!.ships.find((s) => s.flagship)!;
-  boss.limpets = [limpetOn(1, -boss.r, 0)]; // from right behind it
+  return { k, LIMPET, boss: k.world!.ships.find((s) => s.flagship)! };
+}
+
+for (const name of PART_NAMES) test(`a limpet on the flagship's ${name} is drawn on it`, async () => {
+  const { k, LIMPET, boss } = await flagshipFight(), part = k.world!.parts.find((p) => p.name === name)!, { size } = boss.cfg.flagship!, { x, y, r } = PARTS[name];
+  const out = 1 + (r * 0.9) / Math.hypot(x, y); // (on its side away from the middle of the ship)
+  boss.limpets = [limpetOn(1, x * out * size, y * out * size)];
+  k.renderer.render(k.world!, 0);
+  const [on] = k.renderer.shipView(boss.id)!.model.body.getObjectsByProperty('name', LIMPET), at = on.getWorldPosition(new Vector3());
+  const off = k.world!.arena.distance(at, part);
+  assert.ok(off < part.r * 0.8, `${off} from the middle of a part of ${part.r}`);
+});
+
+test('a limpet sits on top of the flagship\'s wide decks, not under them', async () => {
+  const { k, LIMPET, boss } = await flagshipFight();
+  boss.limpets = [limpetOn(1, -boss.r * 0.8, 0)]; // from behind, on its middle
   k.renderer.render(k.world!, 0);
   const { body, shield } = k.renderer.shipView(boss.id)!.model, [on] = body.getObjectsByProperty('name', LIMPET);
   body.updateWorldMatrix(true, true);

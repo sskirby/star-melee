@@ -3,11 +3,12 @@
 
 import * as THREE from 'three';
 import { animateParts, buildDrone, EXHAUST } from '../props.ts';
+import { middleUnder } from '../sim/flagship.ts';
 import type { Limpet, Ship } from '../sim.ts';
 import type { ShipModel } from '../models.ts';
 import type { ViewHost } from './view.ts';
 
-/** How far out from the middle it makes for, as a share of how far out it hit: hulls aren't round, and their tips are thin. */
+/** How far out from the middle (of the ship, or of the part of a flagship that it is on) it makes for, as a share of how far out it hit: hulls aren't round, and their tips are thin. */
 const INWARD = 0.4;
 /** How near two may sit, as a share of their size: limpets that come from one side would sit in a heap. */
 const ELBOW_ROOM = 1.5;
@@ -61,7 +62,8 @@ export class HullLimpets {
     const { obj, anim } = buildDrone('limpet', this.host.colors[l.player] ?? '#ffffff', { color: l.hull });
     obj.getObjectByName(EXHAUST)?.removeFromParent();
     obj.traverse((o) => { o.userData.fxSkip = true; }); // (a flash of the hull leaves it out)
-    const { on, seat } = this.seatFor(l.x * size * INWARD, l.y * size * INWARD, r);
+    const from = middleUnder(ship, l), inward = (at: number, middle: number) => (middle + (at - middle) * INWARD) * size;
+    const { on, seat } = this.seatFor(inward(l.x, from.x), inward(l.y, from.y), r);
     obj.scale.setScalar(r);
     obj.position.copy(seat).setZ(seat.z - r * SUNK);
     body.add(obj);

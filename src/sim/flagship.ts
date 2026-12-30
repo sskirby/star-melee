@@ -10,7 +10,7 @@ import { degrees, normAngle, times, toRadians, turned, turnIn, within, type Radi
 import { drain } from '../curves.ts';
 import { aimAgainstDrift } from '../motion.ts';
 import { Ray } from '../ray.ts';
-import { cos, sin } from '../trig.ts';
+import { cos, hypot, sin } from '../trig.ts';
 import { shootAlong } from './beams.ts';
 import { bounce } from './collisions.ts';
 import { clearLength, isCloaked } from './common.ts';
@@ -63,6 +63,18 @@ export function escortsLeft(world: World, s: Ship): number {
 /** The parts that a flagship still has. */
 export const partsOf = (world: World, s: Ship): Part[] => world.parts.filter((p) => p.alive && p.owner === s);
 const has = (s: Ship, name: PartName): boolean => !s.flagship!.lost.includes(name);
+
+/** The middle of what something here on a ship's hull sits on, all in the ship's own frame: of the part of a flagship that it touches, or else of the ship. */
+export function middleUnder(s: Ship, { x, y, r }: Point & { r: number }): Point {
+  let under: Point = { x: 0, y: 0 }, nearest = Infinity;
+  if (!s.flagship) return under;
+  const { size } = s.cfg.flagship!;
+  for (const name of PART_NAMES) {
+    const part = PARTS[name], px = part.x * size, py = part.y * size, pr = part.r * size, d = hypot(x - px, y - py);
+    if (has(s, name) && d < pr + r && d / pr < nearest) { nearest = d / pr; under = { x: px, y: py }; }
+  }
+  return under;
+}
 
 /** Give a new flagship its parts. */
 export function fitFlagship(world: World, s: Ship): void {

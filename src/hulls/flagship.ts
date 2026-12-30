@@ -41,6 +41,7 @@ export const flagship: HullBuilder = (m, k) => {
   const parts = {} as Record<PartName, THREE.Group>, wounds = {} as Record<PartName, THREE.Group>;
   for (const name of PART_NAMES) {
     parts[name] = k.moving(new THREE.Group());
+    parts[name].userData.steady = true; // (it is only hidden, never moved: limpets sit on it)
     wounds[name] = k.moving(new THREE.Group());
     wounds[name].visible = false;
     g.add(parts[name], wounds[name]);

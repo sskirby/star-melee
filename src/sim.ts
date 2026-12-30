@@ -18,7 +18,7 @@ import { collide } from './sim/collisions.ts';
 import { damage, damageShip, damageAsteroid, together } from './sim/damage.ts';
 import { followSight, framed, newSight, type Sight } from './framing.ts';
 import { boulderRadius, moveAsteroids, placeAsteroid, startClearOfBelt, updateAsteroidSupply } from './sim/asteroids.ts';
-import { lureOf, quarryOf, updateDrone, leechesDrain } from './sim/drones.ts';
+import { lureOf, quarryOf, updateDrone, leechesDrain, regrip } from './sim/drones.ts';
 import { endParts, isBehindEscorts, moveParts, updateFlagships } from './sim/flagship.ts';
 import { placeMines, placePlanetMines, updateMines, type Minefield } from './sim/mines.ts';
 import { placeDefenses, placePlatforms, structures, updatePlatforms, type PlatformGuard } from './sim/platforms.ts';
@@ -511,6 +511,7 @@ export class World {
 
     collide(this);
     moveParts(this);
+    regrip(this);
     endParts(this);
 
     this.projectiles = this.projectiles.filter((p) => p.alive);
