@@ -376,6 +376,20 @@ test('the rocks of a belt stay in their orbits, whatever the new body weighs', (
   }
 });
 
+test('the rocks of a shower gain no speed as the pull grows', () => {
+  const rules: GameConfig = { ...BELT, asteroids: { ...BELT.asteroids, layout: 'shower' } };
+  let heavier = 0;
+  for (let seed = 1; seed < 80; seed++) {
+    const w = afterLoss({ rules, seed }), { from, to } = w.bodyChange!, [rock] = w.asteroids;
+    if (to.mass < from.mass * 2) continue;
+    heavier++;
+    w.asteroids = [Object.assign(rock, w.arena.pointFrom(w.centralBody, radians(0), 1100), { vx: 0, vy: 60 })];
+    run(w, WHOLE);
+    assert.ok(speedOf(rock) < 70, `seed ${seed}: 60 became ${speedOf(rock)}`);
+  }
+  assert.ok(heavier > 5);
+});
+
 test('its rocks fly on if the new body has no pull', () => {
   const types = BELT.variety.centralBodyTypes, star = types.find((t) => t.kind === 'star')!, hollow = { ...types.find((t) => t.kind === 'blackHole')!, densityMultiplier: 0 as NonNegative };
   const w = fromTo('star', 'blackHole', { ...BELT, variety: { ...BELT.variety, centralBodyTypes: [star, hollow] } });
