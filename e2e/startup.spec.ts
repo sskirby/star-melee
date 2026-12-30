@@ -39,7 +39,11 @@ test('the page is drawn in the font that comes with the game', async ({ page }) 
 
 test('the four arrows that name keys are drawn in one font', async ({ page, context }) => {
   await openGame(page);
-  await page.evaluate(() => { document.body.append(Object.assign(document.createElement('p'), { id: 'arrows', textContent: '←→↑↓' })); });
+  await page.evaluate(() => {
+    const arrows = Object.assign(document.createElement('p'), { id: 'arrows', textContent: '←→↑↓' });
+    document.body.append(arrows);
+    arrows.getBoundingClientRect(); // (lays it out: until then Chromium says that it has no fonts)
+  });
   const cdp = await context.newCDPSession(page);
   await cdp.send('DOM.enable');
   await cdp.send('CSS.enable');
