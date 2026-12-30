@@ -158,6 +158,13 @@ test('a fight with keys for more ships than it has is none', async () => {
   assert.throws(() => readFight(sent().fight!, p.game.config), /no fight/);
 });
 
+test('a fight whose worlds differ after some words is none', async () => {
+  const { game } = await openGame();
+  game.startMatch({ seed: 1 });
+  const { text } = writeFight(game.recording!, game.config.ships, { step: 'after AGENT: obey', ours: 1, hosts: 2 } as never) as { text: string };
+  assert.throws(() => readFight(text, game.config), /no fight/);
+});
+
 test('the recording is only letters that no filter of Sentry takes for a card\'s number or a password', async () => {
   await FIGHTS['a mission']();
   assert.match(sent().fight!, /^[a-p]+$/);

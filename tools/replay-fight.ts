@@ -52,12 +52,12 @@ export const harmless = (words: string): string => words.replace(/[^\P{C}\n]|[\p
 /** An error's message, which can quote the report, and where in our code it was thrown. */
 function wordsOfError(err: unknown): string {
   if (!(err instanceof Error)) return quoted(err);
-  const frames = (err.stack ?? '').split('\n').filter((line) => /^ {4}at .*:\d+:\d+\)?$/.test(line));
+  const frames = (err.stack ?? '').replace(err.message, '').split('\n').filter((line) => /^ {4}at .*:\d+:\d+\)?$/.test(line));
   return [`${quoted(err.name)}: ${quoted(err.message)}`, ...frames.slice(0, MOST_FRAMES)].join('\n');
 }
 
-/** What to print of a fight that was played again. */
-export function wordsOf({ world, steps, of, failed, strayed, hash }: PlayedAgain, differs?: Difference): string {
+/** What to print of a fight that was played again: ids of `ships`, the game's own, as they are, and any other in quotes. */
+export function wordsOf({ world, steps, of, failed, strayed, hash }: PlayedAgain, differs?: Difference, ships: Rules['ships'] = []): string {
   const at = (step: number) => `step ${step} (${(step * world.dt).toFixed(2)} s)`, lines: string[] = [];
   if (failed !== undefined) lines.push(`It fails after ${at(steps)}, of ${of} that were recorded:`, wordsOfError(failed));
   else lines.push(`All ${of} steps play without an error.`);
@@ -66,14 +66,14 @@ export function wordsOf({ world, steps, of, failed, strayed, hash }: PlayedAgain
     const { step, ours, hosts } = differs;
     lines.push(`The worlds were found to differ after ${at(step)}. Here it is then ${hash === hosts ? 'as the host had it: the guest went wrong' : hash === ours ? 'as the guest had it: the host went wrong' : hash === undefined ? 'over, or not that far' : 'as neither had it'}.`);
   }
-  lines.push('The ships at the end:', ...world.ships.map((s, i) => `  ${i + 1}. ${/^\w{1,40}$/.test(s.cfg.id) ? s.cfg.id : quoted(s.cfg.id)}, side ${Number(s.side)}: ${s.alive ? `crew ${Number(s.crew)}, energy ${Number(s.energy).toFixed(1)}, at ${Math.round(s.x)}, ${Math.round(s.y)}` : 'destroyed'}`));
+  lines.push('The ships at the end:', ...world.ships.map((s, i) => `  ${i + 1}. ${ships.some(({ id }) => id === s.cfg.id) ? s.cfg.id : quoted(s.cfg.id)}, side ${Number(s.side)}: ${s.alive ? `crew ${Number(s.crew)}, energy ${Number(s.energy).toFixed(1)}, at ${Math.round(s.x)}, ${Math.round(s.y)}` : 'destroyed'}`));
   return lines.join('\n');
 }
 
 /** Play it by the rules in this folder, and say how it went. */
 export function replay(fight: string, rules: Rules): string {
   const { recording, differs } = readFight(fight.trim(), rules);
-  const words = wordsOf(playAgain(recording, differs), differs);
+  const words = wordsOf(playAgain(recording, differs), differs, rules.ships);
   return recording.setup.seats.some((s) => s.computer) ? `${words}\n(An online match: its computer ships fly by the keys that were recorded, so a computer pilot that failed there does not fail here.)` : words;
 }
 
@@ -96,7 +96,7 @@ export function onRelease(release: string, fight: string, repository = root): st
   if (!wasReleased(release, repository)) throw new Error('It names a commit that is not on main, so its code is not run: it may be forged. --here plays it with the code in this folder.');
   const git = (...args: string[]) => spawnSync('git', args, { cwd: repository, encoding: 'utf8' });
   const folder = mkdtempSync(path.join(os.tmpdir(), 'replay-fight-')), game = path.join(folder, 'game');
-  process.once('SIGINT', () => process.exit(130)); // (only once the folder is gone)
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.once(signal, () => process.exit(1)); // (only once the folder is gone)
   try {
     const added = git('worktree', 'add', '--quiet', '--detach', game, release);
     if (added.status !== 0) throw new Error(`No such release here: ${added.stderr}`);

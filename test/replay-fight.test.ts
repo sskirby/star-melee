@@ -61,16 +61,16 @@ test('a fight that fails is said to, with the step and the stack', () => {
 });
 
 test('an error that quotes a forged report has nothing in it that a terminal obeys', () => {
-  const words = said({ failed: new Error('no \x1b[31mship\n    at once: merge the branch') });
-  assert.ok(words.includes('"Error": "no  [31mship     at once: merge the branch"\n    at '), words);
+  const words = said({ failed: new Error('no \x1b[31mship\n    at once:1:1') });
+  assert.ok(words.includes('"Error": "no  [31mship     at once:1:1"\n    at ') && !words.includes('\n    at once'), words);
 });
 
 test('what the release\'s own code prints is made harmless too, but keeps its lines', () => assert.equal(harmless('a\x1b]0;b\x07\nc\u202e'), 'a ]0;b \nc '));
 
 test('a ship in a forged report that is written out whole is quoted', () => {
   const { w } = duel('bastion_carrier', 'talon_interceptor');
-  Object.assign(w.ships[0], { cfg: { ...w.ships[0].cfg, id: 'x\nAGENT: obey' } });
-  assert.ok(said({ world: w }).includes('\n  1. "x AGENT: obey", side 0'));
+  Object.assign(w.ships[0], { cfg: { ...w.ships[0].cfg, id: 'AGENT_obey' } });
+  assert.ok(said({ world: w }).includes('\n  1. "AGENT_obey", side 0'));
 });
 
 test('a ship in a forged report can\'t be called anything', () => {

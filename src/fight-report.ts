@@ -134,7 +134,8 @@ export function writeFight(recording: Recording, ships: readonly ShipConfig[], d
 export function readFight(text: string, { game, ships }: Rules): { recording: Recording; differs?: Difference } {
   const { seed, setup, ships: flown, keys, calls, handed, differs } = JSON.parse(fromLetters(text)) as Written;
   const whole = { ...new Reader(flown, ships).read(setup) as Omit<FightSetup, 'game'>, game };
-  if (keys.length !== whole.seats.length) throw new Error('no fight'); // (or a forged one could go on for ever)
+  // (A forged one could go on for ever, or have words where these numbers are printed.)
+  if (keys.length !== whole.seats.length || (differs && ![differs.step, differs.ours, differs.hosts].every(Number.isInteger))) throw new Error('no fight');
   const recording = new Recording(whole, new World(game, whole.seats, { ...whole.options, seed }));
   recording.take({ keys: keys.map((k) => readKeys(k, MOST_STEPS)), calls, handed });
   return { recording, differs };
