@@ -246,9 +246,10 @@ const CHANGED = [['Off'], ['High'], ['On'], ['Off'], ['Off'], ['Off'], ['Off'], 
 /** The settings, after every one of them was changed. */
 async function allChanged() {
   const p = await settingsOverMenu(), { game } = p;
-  for (const key of ['cameraShake', 'shipGauges', 'shipMarks', 'gravityRings', 'wayOut', 'jokes', 'highlights'] as const) game.changeSetting(key, false);
+  for (const key of ['cameraShake', 'shipGauges', 'gravityRings', 'wayOut', 'jokes', 'highlights'] as const) game.changeSetting(key, false);
   game.changeSetting('frameRate', true);
   game.changeSetting('detail', 'high');
+  game.changeSetting('shipMarks', 'off');
   return p;
 }
 /** The settings at the next visit after that, on a phone. */
@@ -261,9 +262,17 @@ async function nextVisit() {
 
 test('the switches start out as the defaults are', async () => {
   const p = await settingsOverMenu();
-  assert.deepEqual(switches(p), [['On'], ['Auto'], ['Off'], ['On'], ['On'], ['On'], ['On'], ['On'], ['On']]);
+  assert.deepEqual(switches(p), [['On'], ['Auto'], ['Off'], ['On'], ['Auto'], ['On'], ['On'], ['On'], ['On']]);
   assert.equal(p.shows('fps'), false);
 });
+
+for (const [saved, now] of [[true, 'On'], [false, 'Off'], ['on', 'On'], ['off', 'Off'], ['auto', 'Auto'], ['junk', 'Auto']] as const) {
+  test(`ship markers saved as ${JSON.stringify(saved)} are ${now}`, async () => {
+    const p = await openGame({ saved: { 'kirbyMelee.settings': JSON.stringify({ shipMarks: saved }) } });
+    p.game.openSidePage('settings');
+    assert.deepEqual(pressed(p, 'Ship markers'), [now]);
+  });
+}
 
 test('a switch shows what is set', async () => {
   const p = await allChanged();

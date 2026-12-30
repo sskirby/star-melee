@@ -7,6 +7,7 @@ import { openGame, words, type BareGame } from './bare-game.ts';
 import { fighting, near, play } from './scene-game.ts';
 import { markPath, SHIP_MARKS, shipMark } from '../src/ship-marks.ts';
 import { radians } from '../src/angles.ts';
+import { duelUnderway } from './online-room.ts';
 import { missionFight, missionRules } from '../src/missions.ts';
 
 /** A duel with its scene drawn, and each ship's mark as it is after a frame. */
@@ -119,37 +120,80 @@ test('the pause screen leaves the marks clear, along with their ships', async ()
   assert.ok(mark.y > ship.y + ship.r, 'below it on the screen');
 });
 
-test('the marks are there only if the player wants them', async () => {
-  const { k, marks } = await duelling();
-  const seen = () => marks().map((m) => m.mesh.visible);
-  assert.deepEqual(seen(), [true, true]);
-  k.changeSetting('shipMarks', false);
-  assert.deepEqual(seen(), [false, false]);
-});
+/** Who flies the two ships of a duel, and when the marks are there. */
+const WHO = [['two people', [true, true], true], ['one person and the computer', [true, false], false], ['two computers', [false, false], false]] as const;
+const TWO_MARKS = [shipMark(0).name, shipMark(1).name];
 
 /** The marks that the HUD's boxes name, in order. */
 const boxed = (p: BareGame) => [...p.html('id="hud"').matchAll(/aria-label="([^"]*)"><path/g)].map((m) => words(m[1]));
-
-test('each HUD box shows the mark of its player\'s ship', async () => {
+/** The marks under the ships, in order. */
+function under({ game }: BareGame): string[] {
+  game.tick(1 / 60);
+  return game.world!.ships.map((s) => game.renderer.shipView(s.id)!.mark).filter((m) => m.mesh.visible).map((m) => m.mark.name);
+}
+/** Where a duel between these shows marks: under the ships, and in the HUD's boxes. */
+async function inADuel(humans: readonly [boolean, boolean], shown?: 'auto' | 'on' | 'off') {
   const p = await openGame();
-  p.game.startMatch({ seed: 1 });
-  assert.deepEqual(boxed(p), [shipMark(0).name, shipMark(1).name]);
+  if (shown) p.game.changeSetting('shipMarks', shown);
+  p.game.startMatch({ seed: 1, ships: ['red_marlin', 'bastion_carrier'], humans: [...humans] });
+  p.game.setRendering(true);
+  return { ships: under(p), boxes: boxed(p) };
+}
+
+for (const [who, humans, marked] of WHO) {
+  const marks = marked ? TWO_MARKS : [];
+  test(`unless the player says otherwise, a duel of ${who} has ${marked ? 'marks' : 'none'}`, async () => {
+    assert.deepEqual(await inADuel(humans), { ships: marks, boxes: marks });
+  });
+
+  test(`a duel of ${who} has marks for a player who has them on`, async () => {
+    assert.deepEqual(await inADuel(humans, 'on'), { ships: TWO_MARKS, boxes: TWO_MARKS });
+  });
+
+  test(`a duel of ${who} has none for a player who has them off`, async () => {
+    assert.deepEqual(await inADuel(humans, 'off'), { ships: [], boxes: [] });
+  });
+}
+
+test('marks come and go in a fight as the setting changes', async () => {
+  const p = await openGame();
+  p.game.startMatch({ seed: 1, ships: ['red_marlin', 'bastion_carrier'], humans: [true, false] });
+  p.game.setRendering(true);
+  assert.deepEqual(under(p), []);
+  p.game.changeSetting('shipMarks', 'on');
+  assert.deepEqual([under(p), boxed(p)], [TWO_MARKS, TWO_MARKS]);
+  p.game.changeSetting('shipMarks', 'auto');
+  assert.deepEqual([under(p), boxed(p)], [[], []]);
 });
 
-test('the HUD boxes show no mark for a player who has them off', async () => {
-  const p = await openGame();
-  p.game.changeSetting('shipMarks', false);
-  p.game.startMatch({ seed: 1 });
-  assert.deepEqual(boxed(p), []);
+test('a box is wider by its mark, and only while it has one', async () => {
+  const p = await openGame(), width = () => [274, 260].filter((w) => p.html('id="hud"').includes(`w-[${w}px]`));
+  p.game.startMatch({ seed: 1, ships: ['red_marlin', 'bastion_carrier'], humans: [true, false] });
+  assert.deepEqual(width(), [260]);
+  p.game.changeSetting('shipMarks', 'on');
+  assert.deepEqual(width(), [274]);
 });
 
-test('each box of a melee shows the mark of its own player', async () => {
+/** A melee of two people, or one, with two computers, all in the HUD's boxes. */
+async function melee(second: 'player 2' | 'computer') {
   const p = await openGame(), { game } = p;
   game.setMode('melee');
-  game.seating.addSeat('computer');
-  game.seating.addSeat('computer');
+  for (const who of [second, 'computer', 'computer'] as const) game.seating.addSeat(who);
   game.startMatch({ seed: 1 });
   assert.ok(game.world!.ships.length > 2);
-  assert.equal(boxed(p).length, game.world!.ships.length, 'one mark a box');
-  for (const { player } of game.world!.ships) assert.ok(p.all(`class="p${player} `)[0].includes(`aria-label="${shipMark(player).name}"`), `box ${player}`);
+  return p;
+}
+
+test('each box of a melee of two people and computers shows the mark of its own player', async () => {
+  const p = await melee('player 2'), { ships } = p.game.world!;
+  assert.equal(boxed(p).length, ships.length, 'one mark a box');
+  for (const { player } of ships) assert.ok(p.all(`class="p${player} `)[0].includes(`aria-label="${shipMark(player).name}"`), `box ${player}`);
+});
+
+test('a melee of one person against computers has no marks', async () => {
+  assert.deepEqual(boxed(await melee('computer')), []);
+});
+
+test('an online duel is one of two people, for both of them', async () => {
+  assert.deepEqual((await duelUnderway()).all((g) => g.severalFly), [true, true]);
 });

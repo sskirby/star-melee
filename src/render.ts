@@ -130,6 +130,8 @@ export class Renderer {
   followed: number | null = null;
   /** The players that people fly (see ViewHost). */
   people: ReadonlySet<number> = new Set();
+  /** Whether two or more people fly in the fight (see ViewHost). */
+  severalFly = false;
   /** The one of them who is gone, if any (see ViewHost). */
   wingman: number | null = null;
   /** The players whose ships are pointed out among the others, if any (see ViewHost). */

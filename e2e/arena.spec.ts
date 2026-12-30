@@ -25,6 +25,7 @@ test('a fight plays at once, other pilots can be picked, and it can be stopped a
   const fights = await fly([one.id, two.id], [two.id, one.id], [three.id, one.id], [hard.id, one.id]);
   await serve(page, fights);
   await noPixels(page);
+  await page.addInitScript(() => localStorage.setItem('kirbyMelee.settings', JSON.stringify({ shipMarks: 'on' }))); // (else only fights between people have marks)
   // It waits for whoever wants no motion (which the tests' browser says), and starts by itself for others.
   await page.goto('/arena.html?quality=low');
   await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
@@ -113,6 +114,14 @@ test('a fight whose keys run out before it is decided says so', async ({ page })
   await page.goto('/arena.html?quality=low');
   await page.getByRole('slider').press('End');
   await expect(page.locator('#outcome')).toHaveText('The recording ends here');
+});
+
+test('the pilots\' names have no ship markers by default, as no people fly', async ({ page }) => {
+  await serve(page, await fly([one.id, two.id]));
+  await noPixels(page);
+  await page.goto('/arena.html?quality=low');
+  await expect(page.locator('.side1')).toContainText(two.name);
+  await expect(page.locator('svg.mark')).toHaveCount(0);
 });
 
 test('on an upright phone the names and buttons don\'t cover the arena', async ({ page }) => {
