@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Input } from '../src/types.ts';
-import { browser, room } from './room.ts';
+import { browser, room, wait } from './room.ts';
 
 /** A duel between two browsers that has begun. */
 async function online({ watched = false } = {}) {
@@ -146,6 +146,15 @@ test('a guest who flies on alone tells the seconds before that once', async () =
   guest.showMenu();
   const [before, alone] = guest.usages.map((m) => m.seconds_played);
   assert.ok(before >= 5 && alone <= 3, `${before} and ${alone}`);
+});
+
+test('a guest who flies on past a host who went quiet tells the whole fight', async () => {
+  const r = await gauntlet(), { guest } = r;
+  r.guestLink.loses = r.hostLink.loses = () => true;
+  for (let i = 0; i < 3000 && !guest.online!.gauntlet.mayCarryOn; i++) { wait(1000 / 60); guest.advance(1 / 60); }
+  guest.online!.gauntlet.carryOn();
+  guest.showMenu();
+  assert.ok(guest.usages[0].seconds_played >= 5, `${guest.usages[0].seconds_played}`);
 });
 
 test('the ship of a computer wingman is not a person\'s in the fights that it flies', async () => {
