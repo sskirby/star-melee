@@ -1,7 +1,7 @@
 // Bodies bumping into each other, and shots hitting things.
 
 import { inverseMass, kick, moveApart, speedAlong } from '../motion.ts';
-import { isExposed, isLoose, LATCHING } from './common.ts';
+import { isExposed, isLoose, isSolidRock, LATCHING } from './common.ts';
 import { clawsCatch } from './claw.ts';
 import { shootDown, goOff, endShot, afflict, stopShot, ricochet, push, spendOnShot, isArmedMine, setOffMine } from './projectiles.ts';
 import { clampOn, dropLimpets, killDrone, latchTo } from './drones.ts';
@@ -73,7 +73,7 @@ export function collide(world: World): void {
   platformsBump(world, ships, rocks);
   glowsBurn(world); // (before what it stops gets to the hull)
   dronesLatchOn(world, ships);
-  together(world, () => {
+  if (world.projectiles.length || world.walls.length) together(world, () => {
     clawsCatch(world, ships);
     shotsHitShots(world);
     for (const p of world.projectiles) if (isLoose(p) && !p.tether) shotHits(world, p, ships, solid);
@@ -149,13 +149,12 @@ function shipsBump(world: World, ships: Ship[]): void {
 }
 
 /**
- * A rock against a hull: `body` is the ship `s` itself, or a part of that flagship. A knock at `minDamageSpeed` or more
+ * A rock touches a hull: `body` is the ship `s` itself, or a part of that flagship. A knock at `minDamageSpeed` or more
  * (however light the rock) destroys the drones on the hull that it touches, limpets too, but none elsewhere on it. Says how fast they closed, as
  * `bounce` does, and whether a drone took the blow, which the ship then doesn't feel.
  */
 function rockHitsHull(world: World, s: Ship, body: Body, a: Asteroid): { speed: number; taken: boolean } {
   const { arena } = world, { minDamageSpeed, restitution } = world.game.collisions;
-  if (!arena.touching(body, a)) return { speed: 0, taken: false };
   const apart = arena.distance(body, a) || 1, closing = speedAlong(body, a, arena.dx(body, a) / apart, arena.dy(body, a) / apart);
   let taken = false;
   if (closing >= minDamageSpeed) { // (before the bounce moves them apart)
@@ -177,7 +176,7 @@ function rocksBump(world: World, ships: Ship[], rocks: Asteroid[]): void {
   for (const s of ships) {
     if (!s.alive) continue;
     for (const a of rocks) {
-      if (!a.alive) continue;
+      if (!a.alive || !world.arena.touching(s, a)) continue;
       const { speed: sp, taken } = rockHitsHull(world, s, s, a);
       if (sp > 0) world.emit({ type: 'bump', x: s.x, y: s.y, speed: sp });
       if (s.flagship) { damageAsteroid(world, a, collisionDamage(world, sp)); continue; } // (too big to feel it)
@@ -187,11 +186,20 @@ function rocksBump(world: World, ships: Ship[], rocks: Asteroid[]): void {
       else if (dmg) { if (!taken) damageShip(world, s, dmg, s.x, s.y, { what: 'asteroid', speed: sp }); damageAsteroid(world, a, dmg); }
     }
   }
+  rocksBumpRocks(world, rocks);
+}
+
+/** Every rock against every other: over a hundred pairs a step, of which hardly any touch. (A small function of its own, which the JavaScript engine makes far faster than a part of a large one.) */
+function rocksBumpRocks(world: World, rocks: Asteroid[]): void {
+  const { arena } = world;
   for (let i = 0; i < rocks.length; i++) {
+    const a = rocks[i];
     for (let j = i + 1; j < rocks.length; j++) {
-      if (!rocks[i].alive || !rocks[j].alive) continue;
-      const sp = bounce(world, rocks[i], rocks[j], world.game.collisions.restitution);
-      if (sp > 0) world.emit({ type: 'bump', x: rocks[i].x, y: rocks[i].y, speed: sp, rocks: true });
+      const b = rocks[j];
+      const reach = a.r + b.r;
+      if (Math.abs(arena.shortX(b.x - a.x)) >= reach || Math.abs(arena.shortY(b.y - a.y)) >= reach || !a.alive || !b.alive) continue;
+      const sp = bounce(world, a, b, world.game.collisions.restitution);
+      if (sp > 0) world.emit({ type: 'bump', x: a.x, y: a.y, speed: sp, rocks: true });
     }
   }
 }
@@ -202,7 +210,7 @@ function platformsBump(world: World, ships: Ship[], rocks: Asteroid[]): void {
     const by = p.kind === 'part' ? p.owner : null;
     for (const a of rocks) {
       if (!a.alive) continue;
-      if (by) rockHitsHull(world, by, p, a); else bounce(world, a, p, world.game.collisions.restitution);
+      if (by) { if (world.arena.touching(p, a)) rockHitsHull(world, by, p, a); } else bounce(world, a, p, world.game.collisions.restitution);
     }
     for (const s of ships) {
       if (!s.alive || !p.alive || s === by) continue;
@@ -225,12 +233,14 @@ function platformsBump(world: World, ships: Ship[], rocks: Asteroid[]): void {
 
 /** Drones bounce off asteroids, platforms, transports and an enemy flagship's parts, but for a swarmer that has found an enemy's transport, and those that latch on to a hull. */
 function dronesBump(world: World, rocks: Asteroid[]): void {
+  if (!world.drones.length) return;
+  const inTheWay = [...rocks, ...solidStructures(world)];
   for (const d of world.drones) {
     if (!isExposed(d)) continue;
     // (A swarmer goes off on a transport, as on a ship.)
     const at = d.type === 'swarmer' && !d.returning && world.transports.find((t) => t.alive && t.side !== d.owner.side && world.arena.touching(d, t));
     if (at) { killDrone(world, d, true); damage(world, at, d.ab.damage, d.x, d.y, d.owner); continue; }
-    for (const a of [...rocks, ...solidStructures(world)]) if (a.alive && !(a.kind === 'part' && (a.side === d.owner.side || LATCHING.has(d.type)))) bounce(world, d, a, world.game.collisions.restitution);
+    for (const a of inTheWay) if (a.alive && !(a.kind === 'part' && (a.side === d.owner.side || LATCHING.has(d.type)))) bounce(world, d, a, world.game.collisions.restitution);
   }
 }
 
@@ -270,6 +280,7 @@ function metInStep(world: World, a: Projectile, b: Projectile, slack: number): b
 /** Shots against shots: flak, and those that can be shot down (missiles, mines, the Teardrop's needles), which uses up the shot that did it. */
 function shotsHitShots(world: World): void {
   const shots = world.projectiles;
+  if (!shots.some((p) => p.destroysProjectiles || p.shootable || p.stoppedByShots)) return;
   for (let i = 0; i < shots.length; i++) {
     const a = shots[i];
     if (!isLoose(a) || a.tether) continue; // (a claw destroys them all: clawsCatch)
@@ -349,8 +360,10 @@ function shotHits(world: World, p: Projectile, ships: Ship[], solid: SolidBody[]
     break;
   }
   if (!p.alive) return;
-  for (const a of world.solidAsteroids()) {
-    if (!a.alive || p.hits?.has(a.id) || a.held?.side === p.owner.side) continue; // (nobody shoots what their own claw holds)
+  const rocks = world.asteroids, many = rocks.length; // (not the pieces that it breaks off them)
+  for (let i = 0; i < many; i++) {
+    const a = rocks[i];
+    if (!isSolidRock(a) || p.hits?.has(a.id) || a.held?.side === p.owner.side) continue; // (nobody shoots what their own claw holds)
     if (world.arena.touching(p, a)) {
       if ((p.explode || p.flak) && !banks(p, a) && !p.piercesRocks) { goOff(world, p); break; }
       if (!p.piercesRocks && (banks(p, a) || p.bounces > 0 || p.returns)) { damageAsteroid(world, a, p.damage); ricochet(world, p, a); break; }

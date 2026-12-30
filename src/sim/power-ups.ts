@@ -12,7 +12,7 @@
 import { FULL_TURN, radians } from '../angles.ts';
 import type { World } from '../sim.ts';
 import type { PowerUpKind } from '../types.ts';
-import type { PowerUp, Point, Ship } from '../entities.ts';
+import type { EveryField, PowerUp, Point, Ship } from '../entities.ts';
 import { pullPerDistance } from '../motion.ts';
 import { hypot } from '../trig.ts';
 
@@ -110,10 +110,10 @@ export function spawnPowerUp(world: World, what: PowerUpKind | null = rollKind(w
   const cfg = world.game.powerUps, body = world.centralBody;
   const distance = body.r * world.rng.range(cfg.orbitRadii[0], cfg.orbitRadii[1]);
   const { x, y } = fairSpot(world, distance);
-  const p: PowerUp = {
+  const p: EveryField<PowerUp> = {
     id: world.nextId++, kind: 'powerUp', what,
     x, y, ...orbitVelocity(world, { x, y }), r: cfg.radius,
-    presence: 0, t: cfg.lifetime, duration: cfg.lifetime, alive: true,
+    presence: 0, t: cfg.lifetime, duration: cfg.lifetime, alive: true, held: undefined, sent: undefined,
   };
   world.add(world.powerUps, p);
   world.emit({ type: 'powerUp', phase: 'arriving', x, y, color: what.color });

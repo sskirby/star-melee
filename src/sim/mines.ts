@@ -11,7 +11,7 @@ import { afterTurns, isExposed, NOBODY } from './common.ts';
 import { damage, damageAsteroid } from './damage.ts';
 import { placeInOrbit } from './launch.ts';
 import type { World } from '../sim.ts';
-import type { Mine } from '../entities.ts';
+import type { EveryField, Mine } from '../entities.ts';
 import type { MineConfig } from '../types.ts';
 
 /** How many mines there are. */
@@ -27,7 +27,7 @@ export function placeMines(world: World, { count, spec }: Minefield, rng: () => 
   const first = rng() * FULL_TURN;
   for (let i = 0; i < count; i++) {
     const orbit = radians(first + ((i + (rng() * 2 - 1) * UNEVEN) * FULL_TURN) / count), out = world.theme.centralBody.radius + spec.height + rng() * spec.width;
-    const m: Mine = { id: world.nextId++, kind: 'mine', side: NOBODY, spec, orbit, out, x: 0, y: 0, vx: 0, vy: 0, r: spec.radius, mass: 0, alive: true, hp: spec.hp, fuse: 0 };
+    const m: EveryField<Mine> = { id: world.nextId++, kind: 'mine', side: NOBODY, spec, orbit, out, x: 0, y: 0, vx: 0, vy: 0, r: spec.radius, mass: 0, alive: true, hp: spec.hp, fuse: 0, presence: undefined, leaving: undefined };
     placeInOrbit(world, m);
     if (world.ships.some((s) => world.arena.distance(m, s) < spec.trigger + s.r + START_CLEARANCE)) continue;
     if (world.asteroids.some((a) => world.arena.touching(m, a))) continue; // (it would go off at once)

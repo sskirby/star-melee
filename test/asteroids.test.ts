@@ -47,6 +47,17 @@ test('a shot rock breaks into smaller ones beside where it was', () => {
   }
 });
 
+test('a shot that goes through rocks leaves the pieces of the one it breaks alone in that step', () => {
+  const w = rockWorld(), [s] = w.ships;
+  const big = w.spawnAsteroid({ ...AT, r: game.asteroids.splitMinRadius });
+  w.useAbility(s, 'primary');
+  const [shot] = w.projectiles;
+  Object.assign(shot, { x: AT.x, y: AT.y, r: big.r * 4, vx: AT.vx, vy: AT.vy, pierces: true, hits: new Set(), damage: 99 });
+  w.step([]);
+  assert.deepEqual([...shot.hits!], [big.id]);
+  assert.equal(w.asteroids.length, PIECES);
+});
+
 test('the pieces of a shot rock carry on with its speed', () => {
   const { w } = shotApart(), mean = (k: 'vx' | 'vy') => w.asteroids.reduce((n, a) => n + a[k], 0) / w.asteroids.length;
   assert.ok(Math.abs(mean('vx') - AT.vx) < 30 && Math.abs(mean('vy') - AT.vy) < 30, `${mean('vx')}, ${mean('vy')}`);
@@ -550,6 +561,25 @@ test('a rock growing in or shrinking away is drawn smaller, so nothing touches i
   // Once whole it is solid again.
   while (rock.presence !== undefined) w.step([]);
   assert.ok(w.solidAsteroids().includes(rock));
+});
+
+test('a shot flies through a rock that is still growing in', () => {
+  const w = rockWorld(), [s] = w.ships, rock = w.spawnAsteroid({ ...AT, r: 30 });
+  rock.presence = 0.5;
+  w.useAbility(s, 'primary');
+  const [shot] = w.projectiles;
+  Object.assign(shot, { x: AT.x, y: AT.y, vx: AT.vx, vy: AT.vy });
+  w.step([]);
+  assert.deepEqual([shot.alive, rock.hp], [true, rock.maxHp]);
+});
+
+test('a ramming ship does not hurt a rock that it does not touch, even where a knock at any speed hurts', () => {
+  const w = new World({ ...calm, collisions: { ...calm.collisions, minDamageSpeed: 0 } }, [byId('basilica_dreadnought'), byId('talon_interceptor')], { seed: 1 });
+  w.useAbility(w.ships[0], 'secondary');
+  assert.ok(w.ships[0].buff);
+  const rock = w.spawnAsteroid({ ...AT, r: 30 });
+  w.step([]);
+  assert.equal(rock.hp, rock.maxHp);
 });
 
 test('a shower\'s rock does not leave near a ship that the view of everyone is still on its way to', () => {

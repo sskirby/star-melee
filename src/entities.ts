@@ -27,6 +27,13 @@ export interface CentralBody extends Moving { kind: 'centralBody'; r: number; ma
 /** What nothing moves or gets through: the central body, and the black hole in the middle of a singularity's well (World.solidBodies). */
 export type SolidBody = CentralBody | Well;
 
+/**
+ * A new thing with every one of its fields named, also those it doesn't have yet (`held: undefined`), so that all things of a kind have
+ * the same fields in the same order for as long as they live. The JavaScript engine then knows where each field is, and doesn't have to
+ * look it up. For the same reason, clear a field with `= undefined`, not `delete`.
+ */
+export type EveryField<T> = { [K in keyof Required<T>]: T[K] };
+
 export interface Asteroid extends Body {
   kind: 'asteroid';
   hp: number;

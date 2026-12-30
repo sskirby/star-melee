@@ -8,6 +8,7 @@ import { Arena } from '../src/arena.ts';
 import { Ray } from '../src/ray.ts';
 import { QUARTER_TURN, normAngle, radians, turned } from '../src/angles.ts';
 import { limitSpeed, speedOf, turnToward } from '../src/motion.ts';
+import { hypot } from '../src/trig.ts';
 
 const W = 4800, H = 2700; // (different, so that mixing them up shows)
 const arena = new Arena(W, H);
@@ -33,6 +34,35 @@ test('arena: the way between two points is the shortest of all the ways round, a
   near(arena.distance(b, a), d, 'distance back');
   near(arena.distance(arena.pointFrom(a, arena.bearing(a, b), d), b), 0, 'miss');
 }, { runs: 2000 }));
+
+// The quick ways through the sums must give the same to the last bit, or fights go differently. Any double at all, and the edges themselves.
+const wrapped = (c: number, size: number) => ((((c + size / 2) % size) + size) % size) - size / 2;
+const short = (d: number, size: number) => d - size * Math.round(d / size);
+const exactly = (size: number) => fc.oneof(
+  fc.double({ min: -2 * size, max: 2 * size, noNaN: true }),
+  num(-2 * size, 2 * size),
+  fc.constantFrom(-size, -size / 2, -Number.MIN_VALUE, -0, 0, size / 2 - 2 ** -42, size / 2, size),
+);
+const exactPoint = fc.record({ x: exactly(W), y: exactly(H) });
+
+test('arena: wrapping a position gives exactly what the full sum gives', () => check(exactPoint, (p) => {
+  const e = { x: 0, y: 0 };
+  arena.place(e, p.x, p.y);
+  assert.deepEqual([e.x, e.y], [wrapped(p.x, W), wrapped(p.y, H)]);
+}, { runs: 5000 }));
+
+test('arena: the short way gives exactly what the full sum gives', () => check(exactPoint, (d) => {
+  assert.deepEqual([arena.shortX(d.x), arena.shortY(d.y)], [short(d.x, W), short(d.y, H)]); // (0 and -0 differ here, as they do to a bearing)
+}, { runs: 5000 }));
+
+test('arena: two things touch exactly when they are nearer than their sizes, also right at the edge of it', () => {
+  const pair = fc.record({ a: inside, r: num(1, 120), s: num(1, 120), slack: num(-20, 20), angle: fc.oneof(num(-4, 4), fc.constantFrom(0, Math.PI / 2)), off: fc.oneof(fc.constant(0), num(-1, 1), fc.double({ min: -1e-12, max: 1e-12, noNaN: true }), num(-150, 150)) });
+  return check(pair, ({ a, r, s, slack, angle, off }) => {
+    const b = arena.pointFrom(a, radians(angle), r + s + slack + off);
+    const near = hypot(short(b.x - a.x, W), short(b.y - a.y, H)) < r + s + slack;
+    assert.equal(arena.touching({ ...a, r }, { ...b, r: s }, slack), near);
+  }, { runs: 5000 });
+});
 
 test('ray: it enters a circle where walking along it first touches', () => {
   const shot = fc.record({ from: inside, angle: num(-4, 4), along: num(-200, 1100), aside: num(-150, 150), radius: num(1, 120), length: num(1, 900) });

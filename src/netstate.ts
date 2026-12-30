@@ -118,7 +118,9 @@ export function loadWorld(world: World, state: WorldState): void {
   for (const raw of [...ENTITY_LISTS.flatMap((k) => state[k]), ...state.orphans] as Fields[]) {
     // Reuse the existing object when there is one, so outside references (AI, renderer) stay valid.
     const obj: Fields = known.get(raw.id) ?? {};
-    for (const k of Object.keys(obj)) delete obj[k];
+    // Its old fields stay, with nothing in them (EveryField, src/entities.ts says why), but not those of another kind of thing that had this id.
+    const same = obj.kind === raw.kind;
+    for (const k of Object.keys(obj)) { if (same) obj[k] = undefined; else delete obj[k]; }
     byId.set(raw.id, obj);
     shells.push([obj, raw]);
   }

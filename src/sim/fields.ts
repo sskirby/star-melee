@@ -103,6 +103,7 @@ export function openWayBack(world: World, s: Ship, at: Point, ab: TeleportAbilit
 /** What share of its speed a body moves at: less than 1 for a ship, shot or drone in an enemy's tear. Two tears in one place slow it no more than the slower. */
 export function paceOf(world: World, e: Moving & { kind?: string }): number {
   let pace = 1;
+  if (!world.zones.length) return pace;
   if (e.kind !== 'ship' && e.kind !== 'projectile' && e.kind !== 'drone') return pace;
   const side = e.kind === 'ship' ? (e as Ship).side : (e as Projectile | Drone).owner?.side;
   if (side === undefined) return pace; // a forecast's stand-in

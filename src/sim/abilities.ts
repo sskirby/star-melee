@@ -20,7 +20,7 @@ import { TRANSFORMING_HULL } from '../hulls/names.ts';
 import { cos, exp, hypot, sin } from '../trig.ts';
 import type { World } from '../sim.ts';
 import type { Ability, AreaAbility, BeamAbility, BlinkAbility, ChannelAbility, Color, ImprobabilityAbility, ProjectileAbility, RewindAbility, Slot, SummonAbility, TeleportAbility } from '../types.ts';
-import type { Asteroid, Body, Drone, Point, Projectile, Ship, Target, Zone } from '../entities.ts';
+import type { Asteroid, Body, Drone, EveryField, Point, Projectile, Ship, Target, Zone } from '../entities.ts';
 import { rampUp } from '../curves.ts';
 
 /**
@@ -656,12 +656,13 @@ export function summon(world: World, s: Ship, ab: SummonAbility): void {
     // From its sides if it has any, one after another (with more drones than sides, next to each other). If not, from beside its nose, straight ahead.
     const way = sides ? turned(s.angle, toRadians(sides[(out + i) % sides.length])) : s.angle;
     const a = radians(way + orbitWay * (sides ? Math.floor(i / sides.length) * 0.4 : 0.6 + i * 0.2));
-    const d: Drone = {
+    const d: EveryField<Drone> = {
       id: world.nextId++, kind: 'drone', type: ab.drone, owner: s, ab, orbitWay,
       ...world.arena.pointFrom(s, a, s.r + 12),
       vx: 0, vy: 0, angle: way, r: ab.droneRadius ?? 7, mass: 2,
       crew: ab.droneCrew, life: ab.droneLifetime ?? 30, fireCd: 0.5 + i * 0.2, acc: 0,
       drain: 0, attached: null, alive: true, color: ab.color, returning: false,
+      launcher: undefined, offX: undefined, offY: undefined, captives: undefined,
     };
     setCourse(d, way, ab.speed); // (from a standstill it would set off to the right of the arena, whichever way that is)
     if (ab.crewFromShip) s.crew -= ab.droneCrew;

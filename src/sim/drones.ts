@@ -160,7 +160,7 @@ export function dropLimpets(world: World, s: Ship, caught: (b: Point & { r: numb
     world.emit({ type: 'explosion', x: at.x, y: at.y, size: LOST_LIMPET_SIZE, color: l.hull, debris: true, what: 'drone' });
     return false;
   });
-  if (left.length) s.limpets = left; else delete s.limpets;
+  if (left.length) s.limpets = left; else s.limpets = undefined;
   return left.length < on;
 }
 

@@ -11,7 +11,7 @@ import { kick, limitSpeed, pullPerDistance } from './motion.ts';
 import { rollTheme, type Theme } from './theme.ts';
 import { withHazardLevel, type Hazards } from './hazard-level.ts';
 import { abilityOfType } from './abilities/index.ts';
-import { EMPTY_INPUT, TRAIL_STEP, isExposed, isNew, type BeamSpec } from './sim/common.ts';
+import { EMPTY_INPUT, TRAIL_STEP, isExposed, isNew, isSolidRock, living, type BeamSpec } from './sim/common.ts';
 import { useAbility } from './sim/abilities.ts';
 import { fireBeam, autoTargets } from './sim/beams.ts';
 import { collide } from './sim/collisions.ts';
@@ -41,7 +41,7 @@ import { takeTurns, updateTether } from './sim/ships.ts';
 import { moveClaws } from './sim/claw.ts';
 import { hypot } from './trig.ts';
 import type { BeamAbility, CameraConfig, FittedShip, GameConfig, Input, ShipConfig, Slot, WayOutConfig } from './types.ts';
-import type { HitRecord, HurtBy, Asteroid, Drone, Gate, Hazard, Mine, Moving, CentralBody, Convoy, Hulk, Part, Platform, Point, PowerUp, Projectile, Ship, SimEvent, SolidBody, Target, Transport, Turns, Wall, Ward, Well, Zone } from './entities.ts';
+import type { EveryField, HitRecord, HurtBy, Asteroid, Drone, Gate, Hazard, Mine, Moving, CentralBody, Convoy, Hulk, Part, Platform, Point, PowerUp, Projectile, Ship, SimEvent, SolidBody, Target, Transport, Turns, Wall, Ward, Well, Zone } from './entities.ts';
 import { clamp01 } from './curves.ts';
 import { bodiesIn } from './things.ts';
 
@@ -304,7 +304,7 @@ export class World {
     const start = starts[place % starts.length];
     // Moved just inside or outside the belt if it would start in it.
     const at = startClearOfBelt(this, start, biggestHull);
-    const ship: Ship = {
+    const ship: EveryField<Ship> = {
       id: this.nextId++, kind: 'ship', player, nth: 0, side, cfg,
       x: at.x, y: at.y, vx: 0, vy: 0,
       angle: toRadians(start.angle ?? degrees(0)),
@@ -326,8 +326,10 @@ export class World {
       prev: EMPTY_INPUT,
       heldShot: { primary: false, secondary: false },
       centralBodyHitCooldown: 0, crashedInto: null, lostFor: 0, thrusting: false, alive: true, muzzleIndex: 0,
+      gear: cfg.gear ? { mine: 0, fire: 0, shots: 0 } : undefined,
+      towing: undefined, flagship: undefined, limpets: undefined, modeAb: undefined, sideShield: undefined, recalled: undefined, burnCooldown: undefined,
+      heldOver: undefined, onCall: undefined, left: undefined, turned: undefined, returns: undefined,
     };
-    if (cfg.gear) ship.gear = { mine: 0, fire: 0, shots: 0 };
     const rewind = abilityOfType(cfg, 'rewind');
     if (rewind) { ship.trail = []; ship.trailMax = Math.ceil(rewind.seconds / TRAIL_STEP) + 1; }
     this.setOff(ship);
@@ -356,26 +358,21 @@ export class World {
     const r = at?.r ?? (when === 'later' ? boulderRadius(this) : null) ?? this.rng.range(a.minRadius, a.maxRadius);
     const { x, y, vx, vy } = at ?? placeAsteroid(this, r, when);
     const hp = Math.max(1, Math.ceil(r * a.hpPerRadius * a.healthMultiplier));
-    const ast: Asteroid = {
+    const ast: EveryField<Asteroid> = {
       id: this.nextId++, kind: 'asteroid',
       x, y, vx, vy, r,
       mass: a.density * r * r,
       hp,
       maxHp: hp,
       alive: true,
+      held: undefined, presence: undefined, bending: undefined, sent: undefined, lapped: undefined, leaving: undefined,
     };
     this.add(this.asteroids, ast);
     return ast;
   }
 
-  /**
-   * The asteroids that can be hit and bumped into: alive, and not still
-   * growing in or shrinking away (those are drawn smaller, so they can't be
-   * touched until they're whole).
-   */
-  solidAsteroids(): Asteroid[] {
-    return this.asteroids.filter((a) => a.alive && a.presence === undefined);
-  }
+  /** The asteroids that can be hit and bumped into. */
+  solidAsteroids(): Asteroid[] { return this.asteroids.filter(isSolidRock); }
 
   /** What everything crashes into and nothing goes through: the central body, and the black holes that singularity charges open. */
   solidBodies(): SolidBody[] {
@@ -489,17 +486,18 @@ export class World {
       w.t -= this.dt;
       if (w.t <= 0) { w.alive = false; this.emit({ type: 'collapse', x: w.x, y: w.y, color: w.color }); }
     }
-    this.wells = this.wells.filter((w) => w.alive);
-    together(this, () => updateZones(this));
+    this.wells = living(this.wells);
+    if (this.zones.length) together(this, () => updateZones(this));
     updateHazards(this);
     for (const wl of this.walls) { wl.t -= this.dt; if (wl.t <= 0) wl.alive = false; }
 
     takeTurns(this, inputs);
     if (this.ships.some((s) => s.cfg.flagship)) together(this, () => updateFlagships(this));
-    together(this, () => { for (const p of this.projectiles) if (p.alive) updateProjectile(this, p); });
-    together(this, () => { for (const d of this.drones) if (d.alive) updateDrone(this, d); leechesDrain(this); });
-    together(this, () => updatePlatforms(this));
-    together(this, () => updateMines(this));
+    // (What there is none of has no round of its own: that would only be work.)
+    if (this.projectiles.length) together(this, () => { for (const p of this.projectiles) if (p.alive) updateProjectile(this, p); });
+    if (this.drones.length) together(this, () => { for (const d of this.drones) if (d.alive) updateDrone(this, d); leechesDrain(this); });
+    if (this.platforms.length) together(this, () => updatePlatforms(this));
+    if (this.mines.length) together(this, () => updateMines(this));
     updateConvoys(this);
     followSight(this.sight, this.arena, framed(this), this.camera, this.dt);
     moveAsteroids(this);
@@ -514,14 +512,14 @@ export class World {
     regrip(this);
     endParts(this);
 
-    this.projectiles = this.projectiles.filter((p) => p.alive);
-    this.drones = this.drones.filter((d) => d.alive);
-    this.platforms = this.platforms.filter((p) => p.alive);
-    this.mines = this.mines.filter((m) => m.alive);
-    this.transports = this.transports.filter((t) => t.alive);
-    this.parts = this.parts.filter((p) => p.alive);
-    this.asteroids = this.asteroids.filter((a) => a.alive);
-    this.walls = this.walls.filter((w) => w.alive);
+    this.projectiles = living(this.projectiles);
+    this.drones = living(this.drones);
+    this.platforms = living(this.platforms);
+    this.mines = living(this.mines);
+    this.transports = living(this.transports);
+    this.parts = living(this.parts);
+    this.asteroids = living(this.asteroids);
+    this.walls = living(this.walls);
     updateAsteroidSupply(this);
     updateBodyChange(this);
     updateBend(this);

@@ -83,6 +83,17 @@ test('the ship that towed a wreck in turns as fast as ever again', () => {
   assert.equal(a.towing, undefined);
 });
 
+test('the ship that tows a wreck through its gate turns as fast as ever again', () => {
+  const w = fight(TUG), [a] = w.ships, [wreck] = w.hulks, gate = goalOf(w, 0)!;
+  w.arena.place(a, wreck.x - 80, wreck.y);
+  run(w, 0.02);
+  assert.ok(a.towing);
+  w.arena.place(wreck, gate.x, gate.y);
+  w.arena.place(a, gate.x - 80, gate.y);
+  run(w, 0.02);
+  assert.deepEqual([w.towed, a.towing], [[0], undefined]);
+});
+
 for (const [who, both, winner] of [['a team', false, 1], ['both teams', true, -1]] as const) test(`${who} without ships can't win by a wreck that comes in at that very moment: the winner is ${winner}`, () => {
   const w = fight(TUG);
   towIn(w, 0);

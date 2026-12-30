@@ -13,7 +13,7 @@ import { shootAlong } from './beams.ts';
 import { placeInOrbit } from './launch.ts';
 import { clearLength, isCloaked, NOBODY } from './common.ts';
 import type { World } from '../sim.ts';
-import type { Mine, Part, Platform, Transport } from '../entities.ts';
+import type { EveryField, Mine, Part, Platform, Transport } from '../entities.ts';
 import type { PlatformConfig } from '../types.ts';
 
 /** Platforms for one side of a fight. */
@@ -32,7 +32,7 @@ export function placePlatforms(world: World, { side, count, spec }: PlatformGuar
   const drawn = draw() * FULL_TURN, first = world.time > 0 ? drawn /* (they have yet to rise, and the rocks move on meanwhile) */ : clearOfRocks(world, drawn, count, spec);
   for (let i = 0; i < count; i++) {
     const orbit = radians(first + (i * FULL_TURN) / count);
-    const p: Platform = { id: world.nextId++, kind: 'platform', side, spec, orbit, out: world.theme.centralBody.radius + spec.height, angle: orbit, x: 0, y: 0, vx: 0, vy: 0, r: spec.radius, mass: 0, alive: true, hp: spec.hp, maxHp: spec.hp, aim: 0, rest: (spec.restSeconds * (i + 1)) / count };
+    const p: EveryField<Platform> = { id: world.nextId++, kind: 'platform', side, spec, orbit, out: world.theme.centralBody.radius + spec.height, angle: orbit, x: 0, y: 0, vx: 0, vy: 0, r: spec.radius, mass: 0, alive: true, hp: spec.hp, maxHp: spec.hp, aim: 0, rest: (spec.restSeconds * (i + 1)) / count, presence: undefined, leaving: undefined };
     placeInOrbit(world, p);
     world.add(world.platforms, p);
   }

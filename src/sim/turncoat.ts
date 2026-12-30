@@ -30,7 +30,7 @@ export function turnCoat(world: World, s: Ship, seat: number): void {
   for (const c of everyCargo(world)) if (c.held && world.projectiles.some((p) => p.id === c.held!.by && p.owner === s)) c.held.side = world.sides[seat];
   for (const p of world.projectiles) if (p.grip === s || (p.grip && p.owner === s)) p.grip = null;
   for (const h of world.hulks) if (h.by === id) h.by = null;
-  delete s.towing;
+  s.towing = undefined;
   // (With another id it is drawn afresh, in its new colours, and its new pilot knows it for another ship.)
   Object.assign(s, { player: seat, side: world.sides[seat], id: world.nextId++ });
   world.ships[was] = gone;
