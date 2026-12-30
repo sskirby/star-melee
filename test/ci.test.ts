@@ -387,3 +387,8 @@ test('CI checks the age of new library versions whenever a lockfile or its .npmr
   assert.deepEqual([...job.matchAll(/BEFORE: (.*)/g)].map((m) => m[1]), [before, before, before]);
   assert.match(job, /fetch-depth: 0\n/);
 });
+
+test('each deploy sends Sentry its source maps, by the release and the address that reports name', () => {
+  const upload = /^      - run: npx sentry sourcemap upload (.*)$/m.exec(read('.github/workflows/pages.yml'))?.[1];
+  assert.equal(upload, 'personal-ifo/star-melee dist --release "$GITHUB_SHA" --url-prefix \'~/star-melee/\' --no-rewrite');
+});
