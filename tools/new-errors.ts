@@ -18,7 +18,7 @@ export function newOnes(issues: Issue[], now: number): Issue[] {
 }
 
 /** Words that a visitor can have written, made short and harmless to print: on one line, without characters that steer a terminal or turn the text round. */
-const quoted = (words: unknown): string => JSON.stringify(String(words).replace(/[\p{C}\p{Zl}\p{Zp}]/gu, ' ').slice(0, WORDS));
+export const quoted = (words: unknown): string => JSON.stringify(String(words).replace(/[\p{C}\p{Zl}\p{Zp}]/gu, ' ').slice(0, WORDS));
 
 /** What to print of Sentry's answer. */
 export function report(status: string, body: string, now: number): string {

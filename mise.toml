@@ -61,6 +61,10 @@ description = "Fly the fights that the pilot arena's page shows anew, or `check`
 depends = ["install"]
 run = "node tools/arena-fights.ts"
 
+[tasks.replay-fight]
+description = "Play the fight that came with an error in Sentry again, to see it fail (tools/replay-fight.ts)"
+run = "node tools/replay-fight.ts"
+
 [tasks.bench]
 description = "Time the simulation step over headless AI-vs-AI fights (and print a hash of how they ended)"
 run = "node tools/bench.ts"

@@ -89,6 +89,8 @@ import { MeleeRoom, checkSeats, type SavedSeat } from './melee.ts';
 import { checkFleets, type SideFleet } from './fleets.ts';
 import type { DuelResult } from './teams.ts';
 import { checkTally, forThese, NO_TALLY, packTally, unpackTally, type Tally } from './tally.ts';
+import type { Difference } from './fight-report.ts';
+import type { Recording } from './replay.ts';
 import type { Config, DelayTuning, Input, TweakFiles } from './types.ts';
 
 /** Host: what its page keeps over a reload of what is played in the room (OnlineSession.savedGame). */
@@ -176,6 +178,8 @@ export class OnlineSession {
   code: string;
   /** The running match's lockstep, if any. */
   lock: Lockstep | null = null;
+  /** Where our world was first no longer the host's, and in which fight, if it ever was: a bug. */
+  private differed: { fight: Recording | null; match: number; difference: Difference } | null = null;
   /** Round-trip time in ms, once measured. */
   rtt: number | null = null;
   /** The round trips measured lately (delayWindowSeconds), oldest first: the slowest but one sets the input delay. */
@@ -1811,6 +1815,11 @@ export class OnlineSession {
     }
     this.wentAway = [...this.away];
     const { lock } = this, { recording } = g;
+    lock.onDiffer = (difference) => {
+      if (this.differed?.match === this.matches) return; // (one report a match: what comes after may be of the same)
+      this.differed = { fight: recording, match: this.matches, difference };
+      reportError(new Error('The world of an online match is no longer the same as the host\'s'), { where: 'online world' }, 'worlds-differ');
+    };
     lock.onPause = () => {
       leaveTrail(lock.paused ? 'paused' : 'resumed');
       if (!lock.paused) { this.wentAway = [...this.away]; this.resumed = false; g.sidePage = null; } // (a guest may have it open already as their own pause arrives)
@@ -1835,6 +1844,9 @@ export class OnlineSession {
     g.beginPlaying();
     if (!back && isPlayer(this.me) && (!this.inMelee || this.me === 0) && this.away[this.me]) { this.lock.pauseNow(); this.flushFeed(); } // it began while we were looking elsewhere
   }
+
+  /** Where our world was first no longer the host's in this fight. */
+  differsIn(fight: Recording | null): Difference | undefined { return this.differed && this.differed.fight === fight ? this.differed.difference : undefined; }
 
   /** To the other player, if they are there to play with (one who is on their way back gets the whole match: sendGame). */
   tellOther(msg: NetMessage): void { if (!this.absence && !this.closed) this.link.send(msg); }
