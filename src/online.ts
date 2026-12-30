@@ -89,6 +89,7 @@ import { MeleeRoom, checkSeats, type SavedSeat } from './melee.ts';
 import { checkFleets, type SideFleet } from './fleets.ts';
 import type { DuelResult } from './teams.ts';
 import { checkTally, forThese, NO_TALLY, packTally, unpackTally, type Tally } from './tally.ts';
+import type { Difference } from './fight-report.ts';
 import type { Config, DelayTuning, Input, TweakFiles } from './types.ts';
 
 /** Host: what its page keeps over a reload of what is played in the room (OnlineSession.savedGame). */
@@ -176,6 +177,8 @@ export class OnlineSession {
   code: string;
   /** The running match's lockstep, if any. */
   lock: Lockstep | null = null;
+  /** Where our world was first no longer the host's in this match, if it ever was: a bug. */
+  differs?: Difference;
   /** Round-trip time in ms, once measured. */
   rtt: number | null = null;
   /** The round trips measured lately (delayWindowSeconds), oldest first: the slowest but one sets the input delay. */
@@ -1811,6 +1814,12 @@ export class OnlineSession {
     }
     this.wentAway = [...this.away];
     const { lock } = this, { recording } = g;
+    this.differs = undefined;
+    lock.onDiffer = (difference) => {
+      if (this.differs) return; // (one report a match: what comes after may be of the same)
+      this.differs = difference;
+      reportError(new Error('The world of an online match is no longer the same as the host\'s'), { where: 'online world' }, 'worlds-differ');
+    };
     lock.onPause = () => {
       leaveTrail(lock.paused ? 'paused' : 'resumed');
       if (!lock.paused) { this.wentAway = [...this.away]; this.resumed = false; g.sidePage = null; } // (a guest may have it open already as their own pause arrives)

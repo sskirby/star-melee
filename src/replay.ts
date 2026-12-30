@@ -4,7 +4,7 @@
 
 import { AIPilot, type PilotMemory } from './ai.ts';
 import { sendHelp, type ArkHelp, type HelpKind } from './ark-help.ts';
-import { packInput, unpackInput } from './packed-input.ts';
+import { CONTROL_BITS, packInput, unpackInput } from './packed-input.ts';
 import { loadWorld, saveWorld, type WorldState } from './netstate.ts';
 import { FightLog } from './highlights.ts';
 import { World, type WorldOptions } from './sim.ts';
@@ -24,6 +24,9 @@ export interface FightSetup {
 
 /** The host plays at most a frame's steps past the end of a fight before it says how it ended (OnlineSession.step). */
 const STEPS_PAST_END = 30;
+
+/** What a recording took down of a fight: each ship's packed keys, step after step, what was called for, and which ships a person took over, before which step. */
+export interface Taken { keys: Iterable<number>[]; calls: Recording['calls']; handed: [ship: number, step: number][] }
 
 /** The keys of a fight, taken down as it is played. */
 export class Recording {
@@ -89,6 +92,20 @@ export class Recording {
   /** Has a person taken over ship i by this step? */
   isHanded(i: number, step: number): boolean { return step >= (this.handed.get(i) ?? Infinity); }
 
+  /** All that was taken down, for a report (src/fight-report.ts). */
+  taken(): Taken {
+    const { length } = this.world.ships;
+    return { keys: Array.from({ length }, (_, i) => this.keys.filter((_, n) => n % length === i)), calls: this.calls, handed: [...this.handed] };
+  }
+
+  /** Have it hold what another took down of the same fight. */
+  take({ keys, calls, handed }: Taken): void {
+    const ships = keys.map((k) => [...k]);
+    for (let step = 0; step < ships[0].length; step++) for (const ship of ships) this.keys.push(ship[step]);
+    this.calls.push(...calls);
+    for (const [i, step] of handed) this.handed.set(i, step);
+  }
+
   private saved(): string { return JSON.stringify(saveWorld(this.world)); }
 
   /** Online, call before the host's ending replaces the world: if ours ended the same way, the recording still holds. */
@@ -102,7 +119,8 @@ export class Recording {
   }
 
   /** Ship i's keys on a step. */
-  at(step: number, i: number): Input { return unpackInput(this.keys[step * this.world.ships.length + i]); }
+  at(step: number, i: number): Input { return unpackInput(this.packedAt(step, i)); }
+  packedAt(step: number, i: number): number { return this.keys[step * this.world.ships.length + i]; }
 }
 
 /** How many steps apart a replay keeps the fight as it was, to go back to. A jump plays at most this many again, unseen. */
@@ -126,6 +144,8 @@ export class Replay {
   /** It has yet to `land` on the moment it was sent to, or starts at. */
   jumped = true;
   private step = 0;
+  /** The first step in which a computer pilot pressed something else than was recorded: from there on it is another fight. */
+  strayed: number | null = null;
   /** The step it is on its way to, unseen: where it starts, or the last jump. */
   private target: number;
   /** The whole rock that each piece of a broken one so far came from, by id: a view made in the middle of the fight can't know. */
@@ -160,6 +180,17 @@ export class Replay {
   /** How far into the fight it is, or is on its way to: from 0, the start, to 1, the end. */
   get position(): number { return Math.max(this.step, this.target) / this.recording.steps; }
 
+  /** What each ship does in the next step. */
+  think(): Input[] {
+    const { recording, step } = this;
+    return this.pilots.map((p, i) => {
+      if (!p || recording.isHanded(i, step)) return recording.at(step, i);
+      const input = p.update();
+      if (step < recording.steps && packInput(input) !== (recording.packedAt(step, i) & CONTROL_BITS)) this.strayed ??= step;
+      return input;
+    });
+  }
+
   /** Play the fight's next step. */
   advance(): void {
     if (this.over) return;
@@ -169,7 +200,7 @@ export class Replay {
       if (kind === 'wayOut') callWayOut(this.world, 0);
       else sendHelp(this.world, kind, this.recording.setup.help!, seat);
     }
-    const inputs = this.pilots.map((p, i) => (p && !this.recording.isHanded(i, this.step) ? p.update() : this.recording.at(this.step, i)));
+    const inputs = this.think();
     const seen = this.world.events.length;
     this.world.step(inputs);
     this.step++;

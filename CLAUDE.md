@@ -7,7 +7,7 @@ Node is pinned in `mise.toml` and managed with mise. Run Node tools through it
 if Node is missing, `mise install` fetches it. **In the cloud** there is no mise, and its network keeps it out: run
 `npm i --prefix /tmp/node node@<the version in mise.toml>`, put `/tmp/node/node_modules/node/bin` first in `PATH`, run `npm ci`, and then
 what a task runs in `mise.toml` (`node tools/test.ts` for `mise run test`). Tasks: `serve`, `build`,
-`preview`, `test`, `untested`, `explore`, `typecheck`, `lint`, `simulate`, `pilots`, `arena-fights`, `bench`, `e2e`, `live`, `stamp`, `pr`, `before-after`, `tla`, `record-replays`, `evals`, `docs` (the ones that need packages run `npm ci`
+`preview`, `test`, `untested`, `explore`, `typecheck`, `lint`, `simulate`, `pilots`, `arena-fights`, `bench`, `replay-fight`, `e2e`, `live`, `stamp`, `pr`, `before-after`, `tla`, `record-replays`, `evals`, `docs` (the ones that need packages run `npm ci`
 first when the lockfile changed).
 
 The game is built with Vite (`vite.config.ts`) into `dist/`, which GitHub
@@ -305,5 +305,8 @@ The owner relies on these reports to see how the game does, so report whatever g
 - **What the game survives** (a picture that can't be made) is an error too, once a visit: `reportSurvived`. A new part that can break while the rest
   goes on gets a test in `test/broken-parts.test.ts`, which breaks it and looks at the report.
 - **Every error says what the game was doing**: `Game.now` (`src/main.ts`), with what led up to it: `leaveTrail`. Give both whatever would help to mend an error in something new.
+- **An error in a fight brings its recording** (`src/fight-report.ts`): `mise run replay-fight <issue, link or event id>` plays it again to the step that failed, by the release that sent it,
+  or with `--here` by your code. Whatever else a fight comes to depend on besides `FightSetup` and what `Recording` takes down has to go in those, or it comes out otherwise.
+  Fights by tweaked rules, and those that went on from a world the host sent, come without.
 - **Before the game's code runs**, the page reports by itself: `src/page-start.js`, in plain old JavaScript.
 - **Saving in the browser** goes through `keep` (`src/storage.ts`), never `setItem`: it reports what the browser refuses.
