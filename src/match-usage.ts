@@ -38,6 +38,8 @@ interface Flown {
   upgrades: readonly string[];
   skill: 'easy' | 'normal' | 'hard';
   crewAtStart: number;
+  /** The side that it was on: a ship of the campaign can change sides, and is then told of once for each. */
+  side: number;
   since: number;
   /** When it was last there: until it was destroyed, left or was swapped for another, or the fight ended. */
   until: number;
@@ -78,16 +80,21 @@ class FightUsage {
     return new Set(this.game.people().filter((i) => i !== online?.gauntlet.wingman && !(online && mode === 'melee' && seating.crowd[i]?.lost)));
   }
 
+  /** Not while nobody is there yet, nor what is left of a ship that changed sides, nor the target to practise on. */
+  private isThere(ship: Ship): boolean {
+    return !ship.onCall && !ship.turned && !(this.world.endless && 'target' in this.game.controllers[ship.player]);
+  }
+
   /** Note the ships that have come, and whom people fly. */
   private look(): void {
     const { game, world } = this, flies = this.people(), mode = game.current!;
     world.ships.forEach((ship, seat) => {
       const c = game.controllers[seat], known = this.flown.get(ship.id);
       if (known) { if (ship.alive) known.byPeople += flies.has(seat) ? 1 : -1; return; }
-      if (ship.onCall || (world.endless && 'target' in c)) return; // (nobody is there yet, or it is the target to practise on)
+      if (!this.isThere(ship)) return;
       const skill = 'ai' in c ? c.ai.skill : game.fightCrowd?.[seat]?.skill ?? 'normal'; // (online the host's computer has no controller of its own)
       const number = [...this.flown.values()].filter((f) => f.seat === seat).length;
-      this.flown.set(ship.id, { ship, seat, number, byPeople: flies.has(seat) ? 1 : -1, upgrades: mode.upgradesOf(seat, ship.cfg.id), skill, crewAtStart: ship.crew, since: world.time, until: world.time, lostTo: null, uses: { primary: 0, secondary: 0 }, holding: null });
+      this.flown.set(ship.id, { ship, seat, number, byPeople: flies.has(seat) ? 1 : -1, upgrades: mode.upgradesOf(seat, ship.cfg.id), skill, crewAtStart: ship.crew, side: ship.side, since: world.time, until: world.time, lostTo: null, uses: { primary: 0, secondary: 0 }, holding: null });
     });
   }
 
@@ -96,7 +103,7 @@ class FightUsage {
     let due = this.world.time >= this.nextLook; // (for who flies them)
     for (const ship of this.world.ships) {
       const flown = this.flown.get(ship.id), { channel, cfg } = ship;
-      if (!flown) { due ||= !ship.onCall; continue; }
+      if (!flown) { due ||= this.isThere(ship); continue; }
       if (ship.alive && !ship.left) flown.until = this.world.time + this.world.dt; // (this step's)
       const holding = channel && (channel === cfg.primary ? 'primary' : 'secondary');
       if (holding && holding !== flown.holding) flown.uses[holding]++;
@@ -133,13 +140,14 @@ class FightUsage {
     if (this.ended) return this.ended;
     const { world, number, about, tweaked } = this, { crew } = resultOf(world);
     const result = (side: number) => (world.winner === null ? 'unfinished' : wardLost(world) ? (side === world.ward!.side ? 'lost' : 'won') : world.winner === -1 ? 'draw' : world.winner === side ? 'won' : 'lost');
-    const ships = [...this.flown.values()].map(({ ship, seat, number, byPeople, upgrades, skill, crewAtStart, since, until, lostTo, uses }): FightShipRow => {
+    const ships = [...this.flown].map(([id, { ship, seat, side, number, byPeople, upgrades, skill, crewAtStart, since, until, lostTo, uses }]): FightShipRow => {
       const ship_id = shipIdOf(ship);
+      const crewLeft = ship.id !== id ? this.flown.get(ship.id)?.crewAtStart ?? ship.crew : world.ships[seat] === ship ? crew[seat] : ship.crew; // (with another id it fights on for the other side)
       return {
-        seat_number: seat, ship_number_in_seat: number, team_number: ship.side, ship_id,
+        seat_number: seat, ship_number_in_seat: number, team_number: side, ship_id,
         ship_score: ship_id === 'custom' || ship_id === 'flagship' ? null : Math.round(ship.cfg.score),
-        pilot_kind: byPeople > 0 ? 'human' : `computer-${skill}`, fight_result: result(ship.side),
-        crew_percent_at_start: percent(crewAtStart, ship.cfg.crew), crew_percent_at_end: lostTo ? 0 : percent(world.ships[seat] === ship ? crew[seat] : ship.crew, ship.cfg.crew),
+        pilot_kind: byPeople > 0 ? 'human' : `computer-${skill}`, fight_result: result(side),
+        crew_percent_at_start: percent(crewAtStart, ship.cfg.crew), crew_percent_at_end: lostTo ? 0 : percent(crewLeft, ship.cfg.crew),
         seconds_alive: Math.round(until - since), destroyed_by: lostTo ?? 'nothing',
         primary_ability_uses: uses.primary, special_ability_uses: uses.secondary, upgrade_ids_json: tweaked ? upgrades.map(() => TWEAKED) : [...upgrades],
       };

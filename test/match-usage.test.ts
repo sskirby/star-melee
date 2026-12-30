@@ -4,9 +4,9 @@ import './chance.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, type BareGame } from './bare-game.ts';
-import { campaign, fightTheFlagship } from './campaign-game.ts';
+import { arkAt, campaign, fightTheFlagship } from './campaign-game.ts';
 import { loadConfig } from '../src/config.ts';
-import { readJson } from './helpers.ts';
+import { equip, readJson } from './helpers.ts';
 import { NORMAL_CUSTOM } from '../src/custom-hazards.ts';
 import { graftOf } from '../src/improvements.ts';
 import { wrongInUsage, type FightShipRow } from '../src/usage-rows.ts';
@@ -496,6 +496,51 @@ test('the Dominion\'s flagship has no score', async () => {
   p.game.quitMatch();
   assert.equal(sent[0].fights[0].ships.find((s) => s.ship_id === 'flagship')!.ship_score, null);
 });
+
+/** A battle with one enemy, which has half its crew left. Nobody was there to fly the player's ship for the first five seconds, and now the player does. */
+async function backAtTheKeys() {
+  const { p, c } = await campaign(), sent = sentBy(p), planet = arkAt(p, c, 'planet');
+  const theirs = shipped.ships.find((s) => !c.state.fleet.some((own) => own.id === s.id))!.id;
+  planet.guards[0] = [theirs];
+  c.state.improved = { [theirs]: ['reactor'] };
+  equip(c, { codes: 1 });
+  p.press('Space');
+  const { people } = p.game;
+  p.game.people = () => [];
+  const world = p.game.world!, enemy = world.ships.find((s) => s.side)!;
+  p.game.startsIn = 0;
+  for (const s of world.ships) s.invuln = 99;
+  p.tick(300);
+  p.game.people = people;
+  enemy.crew = enemy.cfg.crew / 2;
+  return { p, sent, enemy, theirs };
+}
+/** That enemy came over to the player's side, and the battle was quit when it had one left of its crew: what was sent, and its rows from before and after. */
+async function quitAfterTurncoat() {
+  const { p, sent, enemy, theirs } = await backAtTheKeys();
+  p.press('KeyE');
+  p.press('Digit4');
+  assert.equal(enemy.side, 0);
+  p.tick(60);
+  enemy.crew = 1;
+  p.game.quitMatch();
+  const { ships } = sent[0].fights[0];
+  return { match: sent[0], ships, both: ships.filter((s) => s.ship_id === theirs) };
+}
+
+test('a ship that changes sides is told of once for each side', async () => assert.deepEqual(each((await quitAfterTurncoat()).both, 'team_number'), [1, 0]));
+
+test('a ship that changes sides takes the crew along that it had then', async () => {
+  const { both: [before, after] } = await quitAfterTurncoat();
+  assert.deepEqual([before.crew_percent_at_start, before.crew_percent_at_end, after.crew_percent_at_start], [100, 50, 50]);
+  assert.ok(after.crew_percent_at_end < 50);
+});
+
+test('a ship that came over does not have the improvements of the player\'s own', async () => assert.deepEqual(each((await quitAfterTurncoat()).both, 'upgrade_ids_json'), [[], []]));
+
+test('who flew a ship for most of its time is told right after another changed sides too', async () => assert.equal((await quitAfterTurncoat()).ships[0].pilot_kind, 'computer-normal'));
+
+test('the service would take a battle in which a ship changed sides', async () => assert.deepEqual(wrong((await quitAfterTurncoat()).match), []));
 
 test('a battle of the campaign is a match, with the campaign\'s difficulty', async () => {
   const { p, c } = await campaign(), sent = sentBy(p);
