@@ -139,7 +139,9 @@ async function onItsWay() {
   equip(c, { phoenix: 1 });
   p.press('Space');
   p.game.startsIn = 0;
+  Object.assign(p.game.world!, { wayOut: undefined }); // (the button to retreat would have the screen drawn again as it goes)
   p.game.world!.ships.forEach((s) => { s.invuln = 99; });
+  p.tick(2);
   p.strike(0);
   p.tick(2);
   return p;
@@ -194,7 +196,7 @@ test('a campaign that was lost with its battle can be taken back from the menu, 
 
 test('a lost campaign is not taken back from the menu over one that began in another tab', async () => {
   const p = await reloaded(await arkLost()), lost = p.page.localStorage.getItem(KEPT)!;
-  p.page.localStorage.setItem(KEPT, JSON.stringify({ ...JSON.parse(lost), over: null, before: undefined, turn: 30 }));
+  p.page.localStorage.setItem(KEPT, JSON.stringify({ ...JSON.parse(lost), over: null, turn: 30 }));
   p.game.campaign.takeBack();
   assert.deepEqual([p.game.state, p.game.campaign.kept!.state.turn], ['menu', 30]);
 });

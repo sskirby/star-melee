@@ -348,9 +348,10 @@ export class CampaignMode extends GameMode {
 
   /** Go back to the battle that was just lost, from the map or its result, or from the menu if the campaign was lost with it, and fly it again. */
   takeBack(): void {
-    if (!this.run) this.read(); // (another may have begun in another tab)
-    const campaign = this.run ?? this.kept;
-    if (!campaign?.takeBack()) { this.game.render(); return; }
+    const { run } = this;
+    if (!run) this.read(); // (another may have begun in another tab)
+    const campaign = run ?? this.kept;
+    if (!campaign || (!run && !campaign.state.over) || !campaign.takeBack()) { this.game.render(); return; }
     countEvent('campaign/taken-back');
     this.keep(campaign);
     this.showMap(campaign);
