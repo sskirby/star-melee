@@ -66,12 +66,13 @@ export function PlayerColumn({ g, i, title, switches, person, list }: ColumnProp
         </div>
         {!o && (
           <>
-            {switches !== null && <div className="mb-1.5 flex narrow:[&>button]:px-1 max-[481px]:[&>button]:px-0! narrow:text-xs max-[481px]:text-2xs! phone:mb-0 phone:flex-1 phone:text-xs phone:[&>button]:px-2">
+            {switches !== null && <div className="mb-1.5 flex [&:has(#btn-online)>button]:px-1.5 narrow:[&>button]:px-1 max-[481px]:[&>button]:px-0! narrow:text-xs max-[481px]:text-2xs! phone:mb-0 phone:flex-1 phone:text-xs phone:[&>button]:px-2">
               {switches ?? (
                 <>
                   <SwitchButton pressed={pick.human} onClick={() => g.setHuman(i, true)}>Human</SwitchButton>
                   <SwitchButton pressed={!pick.human && !target} onClick={() => g.setHuman(i, false)}>Computer</SwitchButton>
                   {i === 1 && g.mode === 'duel' && <SwitchButton pressed={target} onClick={() => g.setTarget()}>Target</SwitchButton>}
+                  {i === 1 && g.mode === 'duel' && !g.online && new URLSearchParams(location.search).get('opt') === 'c' && <SwitchButton pressed={false} id="btn-online" onClick={() => g.lobby.open()} className="border-accent-edge bg-accent px-0!">Online</SwitchButton>}
                 </>)}
             </div>}
             {!g.touchUi && (
