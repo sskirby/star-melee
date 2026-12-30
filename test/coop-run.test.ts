@@ -318,9 +318,11 @@ test('a screen reader hears which of two picks comes first', async () => {
 });
 
 test('a screen reader hears the upgrades that each has', async () => {
-  const p = await secondFight(), [upgrade] = p.game.coop.run!.runs[0].upgrades;
+  const p = await choosing();
+  chooseBoth(p, 1, 1);
+  const [one, two] = p.game.coop.run!.runs.map((run) => run.upgrades[0].name);
   win(p, 9, 9);
-  p.assertSays('announcer', 'Player 1: ', `Upgrades: ${upgrade.name}. In all: `, 'Player 2: ');
+  p.assertSays('announcer', 'Player 1: ', `Upgrades: ${one}. In all: `, 'Player 2: ', `Upgrades: ${two}. In all: `);
 });
 
 test('a fire key still hammered from the fight picks nothing yet', async () => {

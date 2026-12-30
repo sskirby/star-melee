@@ -257,7 +257,7 @@ test('nobody is lost when an ace who waited takes over a ship, and is the best o
 
 test('a mod that is always ready has nothing said of that', () => {
   const c = at();
-  for (const mod of arkMods.list.filter(({ rare }) => !rare)) assert.equal(modNow(c, mod), '', mod.id);
+  for (const mod of arkMods.list.filter(({ levels: [{ takesBack, jumps, sharesPerk }] }) => !takesBack && !jumps && !sharesPerk)) assert.equal(modNow(c, mod), '', mod.id);
 });
 
 test('the list says which perk is shared', () => {
