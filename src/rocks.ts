@@ -8,6 +8,7 @@ import { ballNormals, pickRock, ROCK_BRIGHTEST, ROCK_H, ROCK_W, ROCKS, rockSpher
 import { markShared } from './dispose.ts';
 import { runJob } from './texture-jobs.ts';
 import type { SolidMesh } from './views/view.ts';
+import { reportSurvived } from './telemetry.ts';
 
 /** Asteroids at least this big (arena units) are drawn with the fine mesh; the rest with a quarter of the triangles. */
 const FINE_RADIUS = 20;
@@ -64,7 +65,7 @@ export function prepareRocks(gl?: THREE.WebGLRenderer): Rock[] {
         rock[layer].needsUpdate = true;
         gl?.initTexture(rock[layer]);
       }
-    }, (err) => console.error(`Could not make the ${spec.kind} rock`, err));
+    }, (err) => reportSurvived(`Could not make the ${spec.kind} rock`, err, 'picture-failed'));
     return rock;
   });
   return rocks;

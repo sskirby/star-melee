@@ -2,16 +2,17 @@
 // says what went wrong if it can't.
 
 import { loadConfig } from './config.ts';
-import { describeProblems, type Problem } from './schema.ts';
+import { describeProblems, withoutTyped, type Problem } from './schema.ts';
 import { readShipped, SHIPPED_SHIPS } from './shipped-config.ts';
 import { TweakStore, tweakedReadJson } from './tweaks.ts';
 import { adoptSettings } from './settings.ts';
 import { clearStarting, markStarting, neverStarted } from './starting.ts';
 import { takeRoomToReopen } from './choices.ts';
-import { NoWebGLError } from './render.ts';
+import { NoWebGLError } from './gpu-reports.ts';
 import { normalizeCode } from './net.ts';
 import { forgetInvite, invitedTo } from './online-lobby.ts';
-import { loadErrorReporting, reportError, reportPlayerProblem, setOwnShips, startTelemetry } from './telemetry.ts';
+import * as sentry from './sentry.ts';
+import { asReported, reportError, reportPlayerProblem, setOwnShips, startTelemetry, warnOnlyHere } from './telemetry.ts';
 import { stopZoom } from './screen.ts';
 import { renderFatal } from './ui.tsx';
 import { Game } from './main.ts';
@@ -24,7 +25,8 @@ declare global {
 
 async function boot() {
   stopZoom();
-  startTelemetry(); // visitor count now; error reporting once the menu is up (src/telemetry.ts)
+  setOwnShips(SHIPPED_SHIPS);
+  startTelemetry(sentry);
   // Saved config tweaks apply on top of the game's own files. ?notweaks skips them for one visit.
   const store = new TweakStore();
   const tweaksOff = new URLSearchParams(location.search).has('notweaks');
@@ -40,9 +42,11 @@ async function boot() {
   let game: Game, where = 'config';
   try {
     let problems: Problem[] = [];
-    setOwnShips(SHIPPED_SHIPS);
     const config = loadConfig(tweakedReadJson(readShipped, tweaks), (found) => { problems = found; });
-    if (problems.length) console.warn(`The config has mistakes the game can be played with:\n${describeProblems(problems)}`); // for whoever is editing the files
+    if (problems.length) { // for whoever is editing the files
+      const say = (all: Problem[]) => `The config has mistakes the game can be played with:\n${describeProblems(all)}`;
+      warnOnlyHere(say(problems), say(problems.map(withoutTyped)));
+    }
     where = 'start';
     if (tweaked) markStarting();
     game = new Game(config, { files: tweaks, tweaked, tweaksOff, saved: Object.keys(saved).length });
@@ -71,7 +75,6 @@ async function boot() {
   }
   void document.fonts.ready.then(() => game.render()); // (what is placed by the size of its words, if the font came after them)
   window.kirbyMelee = game; // handy for console tinkering and automated tests
-  void loadErrorReporting();
   // A shared link (?join=CODE) drops straight into that online game.
   const join = invitedTo();
   if (room && (!join || normalizeCode(join) === room.code)) { game.lobby.open(); void game.lobby.host(room); }
@@ -96,7 +99,7 @@ function untilHidden(): Promise<void> {
 
 /** `store`: the tweaks to offer a start without, if they may be to blame. `reload`: what the Reload button says. */
 function showFatal(err: unknown, store: TweakStore | null, { title = 'Could not start', reload = 'Reload' } = {}) {
-  console.error(err);
+  console.error(asReported(err)); // (Sentry keeps what the console says, to send with a report)
   clearStarting(); // the player gets a say now
   // A saved tweak broke the config: offer a way out without opening the console.
   // (An invite in the address stays: it is dropped as soon as it leads nowhere, see forgetInvite.)

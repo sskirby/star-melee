@@ -22,6 +22,7 @@ import { CLOUD_REACH, cloudOver, lightning, type CloudLook } from './map-clouds.
 import type { Portraits } from './portraits.ts';
 import type { Terrain } from './terrain.ts';
 import type { CampaignTerrain, Color, GameConfig, ShipConfig } from './types.ts';
+import { reportSurvived } from './telemetry.ts';
 
 /** What the map shows. */
 export interface MapView {
@@ -233,7 +234,7 @@ export class MapPainter {
       if (this.skySeed !== seed) return;
       this.sky = skyPicture(bands);
       if (this.view) this.paint();
-    }, (err) => console.error('Could not paint the campaign\'s sky', err));
+    }, (err) => reportSurvived('Could not paint the campaign\'s sky', err, 'picture-failed'));
   }
 
   // -------------------------------------------------------------- painting

@@ -3,7 +3,7 @@
 // touch; and what of all that is counted and reported (test/fakes/reports.ts). The test plays the matchmaking server and
 // whoever is at the other end, through the stand-in for PeerJS (test/fakes/peerjs.ts). The connection by itself is in
 // test/online-join.test.ts; what needs a browser (typing, focus, reloading) is in e2e/online-join.spec.ts.
-import { clearReports, counted, errors, logs, sentry } from './fakes/reports.ts'; // (first: see there)
+import { clearReports, counted, errors, logs } from './fakes/reports.ts'; // (first: see there)
 import { beforeEach, mock, test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Peer as PeerType } from 'peerjs';
@@ -100,10 +100,9 @@ function connected(p: BareGame, me: number, code = 'ABCDE') {
   return { link, says: (m: object) => { other.send(m as NetMessage); other.deliver(); } };
 }
 
-test('an online message that comes out of turn is logged, once, also before Sentry has loaded, with who got it and where their game stood', async () => {
+test('an online message that comes out of turn is logged, once, with who got it and where their game stood', async () => {
   const p = await openGame(), { says } = connected(p, 1);
   for (let i = 0; i < 3; i++) says({ type: 'duel', k: 0, crew: [3, 0] });
-  assert.equal(sentry.loaded, false); // (so this test comes first)
   await settle();
   assert.deepEqual(logs, [{ line: 'online message out of turn: duel', attributes: { message_type: 'duel', role: 'join', state: 'menu', mode: 'duel' } }]);
 });

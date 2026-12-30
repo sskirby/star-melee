@@ -29,6 +29,8 @@
   <div id="note"></div>
   <script type="module">
     import * as THREE from 'three';
+    import * as sentry from '../src/sentry.ts';
+    import { reportPlayerProblem, startErrorReporting } from '../src/telemetry.ts';
     import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
     import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
     import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -43,8 +45,10 @@
     import { toRadians } from '../src/angles.ts';
     import { HULLS } from '../src/hulls/index.ts';
     import { pageConfig } from '../src/page-config.ts';
+    import { openGpu } from '../src/gpu-reports.ts';
     import { freeTree } from '../src/dispose.ts';
 
+    startErrorReporting(sentry);
     const params = new URLSearchParams(location.search);
     const top = params.get('view') === 'top' || params.has('planets');
     const spin = Number(params.get('spin') ?? 0.4);
@@ -55,7 +59,12 @@
     const ships = named.length ? named : config.ships; // (an old address may name a ship that is gone)
     document.querySelector('#note').textContent = problem ?? (tweaked ? 'With your saved config tweaks.' : '');
 
-    const gl = new THREE.WebGLRenderer({ antialias: true });
+    let gl;
+    try { gl = openGpu({ antialias: true }); } catch (err) {
+      document.querySelector('#note').textContent = err.message;
+      reportPlayerProblem(err, { where: 'webgl' });
+      await new Promise(() => {}); // (there is nothing to show)
+    }
     gl.setPixelRatio(Math.min(devicePixelRatio, 2));
     gl.toneMapping = THREE.ACESFilmicToneMapping;
     gl.toneMappingExposure = 0.9;

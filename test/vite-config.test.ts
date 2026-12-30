@@ -1,7 +1,7 @@
 // The build's own settings (vite.config.ts).
-import { test, type TestContext } from 'node:test';
+import { after, test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -82,7 +82,7 @@ async function downloadedAgain(line: string) {
 // (What the game and the pilot arena's page both use is in a file of its own, which Vite names after one of its modules.)
 const OURS = ['arena', 'editor', 'element', 'index'];
 /** A module of the config editor, or of a library other than those that the page needs at once. */
-const NOT_NEEDED_AT_ONCE = /\/src\/(editor|config-edits|config-text|config-docs|config-fields)\b|\/node_modules\/(?!three|react|scheduler)/;
+const NOT_NEEDED_AT_ONCE = /\/src\/(editor|config-edits|config-text|config-docs|config-fields)\b|\/node_modules\/(?!three|react|scheduler|@sentry|web-vitals)/;
 
 test('a release that changes only the game leaves players the libraries they have', async () => {
   assert.deepEqual(await downloadedAgain(`console.debug('an edited line');`), OURS);
@@ -112,11 +112,35 @@ test('what the page loads at the start leaves out the config editor, with the no
   assert.deepEqual(early.filter((id) => NOT_NEEDED_AT_ONCE.test(id)), []);
 });
 
-test('the hull gallery and the sound board are built where the game is', async (t) => {
-  const folder = mkdtempSync(path.join(tmpdir(), 'vite-build-'));
-  t.after(() => rmSync(folder, { recursive: true }));
-  await build({ configFile: FILE, logLevel: 'silent', build: { outDir: folder, sourcemap: false } });
-  for (const page of ['index.html', 'tools/ship-gallery.html', 'tools/sound-board.html']) assert.ok(existsSync(path.join(folder, page)), page);
+const PAGES = ['index.html', 'arena.html', 'tools/ship-gallery.html', 'tools/sound-board.html'];
+/** The whole site, in a folder of its own. */
+const siteFolder = mkdtempSync(path.join(tmpdir(), 'vite-build-'));
+after(() => rmSync(siteFolder, { recursive: true }));
+const site = once(async () => {
+  await build({ configFile: FILE, logLevel: 'silent', build: { outDir: siteFolder, sourcemap: false } });
+  return siteFolder;
+});
+
+test('the hull gallery and the sound board are built where the game is', async () => {
+  const folder = await site();
+  assert.deepEqual(PAGES.filter((page) => !existsSync(path.join(folder, page))), []);
+});
+
+for (const page of PAGES) {
+  test(`${page} can report what stops it from starting, before it loads anything`, async () => {
+    const html = readFileSync(path.join(await site(), page), 'utf8'), at = html.indexOf('sentry_key=');
+    assert.ok(at > 0 && at < html.indexOf('type="module"') && !html.includes('REPORT_TO'));
+  });
+}
+
+test('the hull gallery and the sound board know the build that they are in, without which none of their code runs', async () => {
+  const folder = path.join(await site(), 'tools/assets');
+  const code = readdirSync(folder).filter((f) => f.endsWith('.js')).map((f) => readFileSync(path.join(folder, f), 'utf8')).join('\n');
+  assert.deepEqual(code.match(/__(RELEASE|BUILT|RULES|BALANCE)__/g), null);
+});
+
+test('no file that the game needs has a name that ad blockers stop', async () => {
+  assert.deepEqual((await asItIs()).map((f) => f.fileName).filter((f) => /sentry|telemetry|analytics|track/i.test(f)), []);
 });
 
 const inRepository = (file: string) => readFileSync(fileURLToPath(new URL(`../${file}`, import.meta.url)), 'utf8');

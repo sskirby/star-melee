@@ -27,7 +27,8 @@ import { statMultiplier } from './sim/ships.ts';
 import { times, turnIn } from './angles.ts';
 import { Sound } from './audio.ts';
 import { forgetInvite, OnlineLobby } from './online-lobby.ts';
-import { MatchStats, NetStats, countEvent, describeDevice, reportDuel, reportedShip, reportError, reportMatch, reportPlayerProblem } from './telemetry.ts';
+import type { Release } from './release.ts';
+import { MatchStats, NetStats, countEvent, describeDevice, leaveTrail, reportDuel, reportedShip, reportError, reportMatch, reportPlayerProblem, tellOfGame, type GameNow } from './telemetry.ts';
 import { resultOf } from './teams.ts';
 import { Rewatch } from './rewatch.ts';
 import { mountUi, netInfoText } from './ui.tsx';
@@ -103,6 +104,8 @@ export class Game extends MatchFlow {
   onStopped?: (err: unknown) => void;
   /** Called once the game runs well enough to be used. */
   onUp?: () => void;
+  /** How long the last frame took by the browser's clock, in milliseconds: below 0 if it began before the one before it was done. */
+  frameMs = 0;
   /** How many frames have been played to their end. */
   played = 0;
   /** Frames that failed since the last steady spell, and the seconds of good ones since the last of them. */
@@ -149,6 +152,7 @@ export class Game extends MatchFlow {
   /** `standIns`: for the unit tests, which have neither a GPU nor a page to draw on (test/bare-game.ts). */
   constructor(config: Config, tweaks: TweakInfo = {}, standIns?: { gpu: Gpu; ui: Ui; editor: (options: ConfigEditorOptions) => ConfigEditor }) {
     super(config, tweaks);
+    tellOfGame(() => this.now());
     this.renderer = new Renderer($('#view'), config.game, standIns?.gpu);
     this.shippedKeys = config.controls;
     this.config = { ...config, controls: controlsFor(settings(), config.controls) };
@@ -318,6 +322,7 @@ export class Game extends MatchFlow {
       this.renderer.rockPieces = rocks;
       if (world) this.dressArena(world);
       describeDevice();
+      leaveTrail('draw quality changed', { quality: this.drawnAs() });
     }
     if (this.drawnAs() !== drawnAs) this.matchStats?.changeQuality(this.drawnAs());
     this.render();
@@ -468,9 +473,27 @@ export class Game extends MatchFlow {
     return this.fightTweaked === 'yes' ? 'tweaked' : this.config.game.arenaRules.some((r) => r.id === rule) ? rule : 'none';
   }
 
+  /** What goes on, for the reports of errors. */
+  private now(): GameNow {
+    const { online, world, matchStats } = this, fight = world !== this.demo;
+    return {
+      tags: { mode: this.mode, state: this.state, screen: this.sidePage ?? this.overlay ?? 'none', online: online ? online.role : 'no', tweaked: this.fightTweaked },
+      details: {
+        ...matchStats?.info,
+        ...(fight && this.current?.reportInfo()),
+        frames_played: this.played,
+        last_frame_ms: Math.round(this.frameMs * 10) / 10,
+        // (On the menu computers fight in the background, and on the campaign's map until there has been a battle.)
+        ...(world && { [fight ? 'fight_seconds' : 'background_seconds']: Math.round(world.time * 100) / 100, [fight ? 'in_fight' : 'in_background']: world.ships.map((s) => `${reportedShip(s.cfg.id)}${s.alive ? '' : ' (destroyed)'}`).join(', ') }),
+        ...(this.rewatch.replay && { watching: 'a replay' }),
+        ...(online && { paused: online.lock?.paused ? 'yes' : 'no', other_release: online.mixed ? String((online.mixed as Partial<Release>).id).slice(0, 40) : 'the same' }),
+      },
+    };
+  }
+
   /** A match starts (here or online): count it, and start measuring how smoothly it draws. */
   trackMatch(): void {
-    if (this.matchStats) reportMatch(this.matchStats, 'quit');
+    this.endTracking('quit');
     const mode = this.current!, humans = mode.people();
     const who = this.practice.on ? 'practice' : this.online ? (this.online.watching ? 'watching' : 'online') : ['ai-vs-ai', 'vs-ai', 'two-players'][humans];
     const quality = this.drawnAs();
@@ -509,7 +532,7 @@ export class Game extends MatchFlow {
 
   /** The match being measured is over: send its numbers. */
   endTracking(how: 'finished' | 'quit'): void {
-    if (this.matchStats) reportMatch(this.matchStats, how);
+    if (this.matchStats) { reportMatch(this.matchStats, how); leaveTrail(`match ${how}`); }
     this.matchStats = null;
   }
 
@@ -690,6 +713,7 @@ export class Game extends MatchFlow {
     const now = Math.max(at, this.last);
     if (this.played && now - this.last < UP_WITHIN_MS) this.isUp();
     if (this.matchStats && this.fighting && this.startsIn <= 0) this.matchStats.frame(now - this.last);
+    this.frameMs = at - this.last;
     const passed = (now - this.last) / 1000, dt = Math.min(0.1, passed);
     if (this.online) this.online.pace.asleep += passed - dt;
     this.last = now;

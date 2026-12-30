@@ -13,6 +13,7 @@ import { galaxyTexture, skyTexture } from '../textures.ts';
 import type { Theme } from '../theme.ts';
 import type { GameConfig } from '../types.ts';
 import { makeRng, type Rng } from '../util.ts';
+import { reportSurvived } from '../telemetry.ts';
 
 /** The most stars, and galaxies of each kind, drawn whatever the config asks for: an online host's could freeze the page. */
 const MAX_STARS = 50_000, MAX_GALAXIES = 100;
@@ -156,7 +157,7 @@ export class SkyView {
       material.needsUpdate = true;
       mesh.visible = true;
       this.fadeIns.push({ material, opacity, t: 0 });
-    }, (err) => console.error('Could not make a sky texture', err));
+    }, (err) => reportSurvived('Could not make a sky texture', err, 'picture-failed'));
   }
 
   private starField(stars: Star[], rng: Rng, material = this.starMaterial): THREE.Points {

@@ -14,11 +14,13 @@
 // from. Source maps ship with the site, which Sentry reads to show the
 // TypeScript lines in a stack trace.
 //
-// Sentry's library is loaded after the menu is up, in its own file, so it
-// costs the first paint nothing; errors thrown before it arrives are kept and
-// sent once it has.
+// Sentry's library comes with the game, so that no error is thrown before it is there. What goes wrong before
+// any of the game's code runs is reported by src/page-start.js.
+//
+// Every error says what the game was doing (tellOfGame) and what led up to it (leaveTrail).
 
-import { RELEASE } from './release.ts';
+import { BALANCE, RELEASE } from './release.ts';
+import { PROTOCOL_VERSION } from './protocol.ts';
 import { RANDOM_SHIP } from './picks.ts';
 import { ConfigError } from './schema.ts';
 import { lowDetail } from './settings.ts';
@@ -56,74 +58,105 @@ export const reportedShip = (id: string): string => (id === RANDOM_SHIP || ownSh
 
 const on = typeof location !== 'undefined' && telemetryOn();
 
-type Sentry = typeof import('./sentry.ts');
-let sentry: Sentry | null = null;
-/** Errors thrown before Sentry loaded, sent once it has. */
-const early: { err: unknown; tags?: Record<string, string>; fingerprint?: string[] }[] = [];
+/** The parts of Sentry's library that are used. */
+export type SentryLibrary = typeof import('./sentry.ts');
+let sentry: SentryLibrary | null = null;
 
-// An error before Sentry has loaded is kept, and loads it at once: the game
-// may never reach the point where it would load it otherwise.
-function keepEarly(e: ErrorEvent) { keep(e.error ?? e.message); }
-function keepEarlyRejection(e: PromiseRejectionEvent) { keep(e.reason); }
-function keep(err: unknown, tags?: Record<string, string>, fingerprint?: string[]) { early.push({ err, tags, fingerprint }); void loadErrorReporting(); }
+declare global {
+  /** Whether the game reports its errors by now, and src/page-start.js no longer has to. */
+  interface Window { gameReports?: boolean }
+}
 
-/** Start reporting: count the page view now; Sentry loads when the menu is up (loadErrorReporting) or at the first error. */
-export function startTelemetry(): void {
+/** Tells the reports of one visit from those of others, and leads from an error to the logs of the same visit. It is never saved. */
+const visit = [...crypto.getRandomValues(new Uint8Array(8))].map((n) => n.toString(16).padStart(2, '0')).join('');
+
+/** Start reporting: count the page view, and have Sentry take all errors from now on. (The page brings the library, so that the tests in Node load none.) */
+export function startTelemetry(library: SentryLibrary): void {
   if (!on) return;
   pageView();
-  if (!SENTRY_DSN) return;
-  window.addEventListener('error', keepEarly);
-  window.addEventListener('unhandledrejection', keepEarlyRejection);
+  startErrorReporting(library);
+}
+
+/**
+ * Sentry sends most reports so that they arrive even if the page closes meanwhile (`keepalive`). Browsers refuse those while 64 kB of them
+ * are on their way, which Sentry's count of them misses at times, and the report was lost: it is then sent without.
+ */
+export function sendAnyway(send: typeof fetch): typeof fetch {
+  return (to, how) => send(to, how).catch((refusal: unknown) => { if (!how?.keepalive) throw refusal; return send(to, { ...how, keepalive: false }); });
+}
+
+/** Only the errors, for the pages in tools/, which nobody visits to play. */
+export function startErrorReporting(library: SentryLibrary): void {
+  if (!on || !SENTRY_DSN) return;
+  try {
+    const send = sendAnyway(globalThis.fetch?.bind(globalThis)); // (before Sentry puts its own in place, to watch the game's requests)
+    library.init({
+      dsn: SENTRY_DSN,
+      transport: (options) => library.makeFetchTransport(options, send),
+      release: RELEASE.id,
+      environment: whoReports(),
+      integrations: [library.browserTracingIntegration()],
+      tracesSampleRate: 1, // a small game: keep every page load and match
+      dataCollection: { userInfo: false }, // no IP addresses: reports say what broke, not who hit it
+      // Nor which game: an invite link's room code (?join=) stays out of reports.
+      // Nor what players call their own ships, which is in the addresses of the ships' files.
+      beforeSend: (event) => withoutPrivateNames(withGame(event)),
+      beforeSendLog: (log) => withoutPrivateNames(log),
+      beforeSendSpan: (span) => withoutPrivateNames(span), // page loads and matches: sent span by span, not as events
+      beforeBreadcrumb: (crumb) => (onlyHere ? null : withoutPrivateNames(crumb)),
+    });
+  } catch (err) {
+    console.warn('Error reporting did not start', err);
+    return;
+  }
+  sentry = library;
+  window.gameReports = true;
+  describeDevice();
 }
 
 /** The draw quality this device gets. */
 const deviceQuality = (): string => (lowDetail() ? 'low' : 'high');
 
-let loading: Promise<void> | null = null;
-
-/** Load Sentry (call once the menu is showing; an early error calls it sooner). Its own handlers take over from ours. */
-export function loadErrorReporting(): Promise<void> {
-  if (!on || !SENTRY_DSN) return Promise.resolve();
-  loading ??= loadSentry();
-  return loading;
-}
-
-async function loadSentry(): Promise<void> {
-  try {
-    const s = await import('./sentry.ts');
-    s.init({
-      dsn: SENTRY_DSN,
-      release: RELEASE.id,
-      environment: whoReports(),
-      integrations: [s.browserTracingIntegration()],
-      tracesSampleRate: 1, // a small game: keep every page load and match
-      dataCollection: { userInfo: false }, // no IP addresses: reports say what broke, not who hit it
-      // Nor which game: an invite link's room code (?join=) stays out of reports.
-      // Nor what players call their own ships, which is in the addresses of the ships' files.
-      beforeSend: (event) => withoutPrivateNames(event),
-      beforeSendLog: (log) => withoutPrivateNames(log),
-      beforeSendSpan: (span) => withoutPrivateNames(span), // page loads and matches: sent span by span, not as events
-      beforeBreadcrumb: (crumb) => withoutPrivateNames(crumb),
-    });
-    sentry = s;
-    describeDevice();
-  } catch (err) {
-    console.warn('Error reporting did not load', err);
-    return;
-  } finally {
-    window.removeEventListener('error', keepEarly);
-    window.removeEventListener('unhandledrejection', keepEarlyRejection);
-  }
-  for (const { err, ...rest } of early.splice(0)) sentry.captureException(err, rest);
-}
-
-/** Have every report say what it is played on. Again whenever that changes: the player can set how finely to draw. */
+/** Have every report say what it is played on, and by which version of the game. Again whenever that changes: the player can set how finely to draw. */
 export function describeDevice(): void {
   if (!sentry) return;
-  const device = { quality: deviceQuality(), touch: matchMedia('(pointer: coarse)').matches ? 'yes' : 'no' };
-  sentry.setTags(device);
+  const all = {
+    quality: deviceQuality(), touch: matchMedia('(pointer: coarse)').matches ? 'yes' : 'no',
+    balance: String(BALANCE ?? 'unknown'), protocol: String(PROTOCOL_VERSION), visit,
+  };
+  sentry.setTags(all);
   // (Logs get no tags, nor the browser that errors come with, as Sentry is told not to work it out for them.)
-  sentry.getGlobalScope().setAttributes({ ...device, user_agent: navigator.userAgent });
+  sentry.getGlobalScope().setAttributes({ ...all, user_agent: navigator.userAgent });
+}
+
+/** What the game is doing: `tags` to look errors up by, and `details` to read. Never what a player typed. */
+export interface GameNow { tags: Record<string, string>; details: Record<string, string | number> }
+let gameNow: (() => GameNow) | null = null;
+/** Have every error say what the game was doing as it was thrown. */
+export function tellOfGame(now: () => GameNow): void { gameNow = now; }
+
+interface TaggedEvent { tags?: Record<string, unknown>; contexts?: Record<string, Record<string, unknown> | undefined> }
+function withGame<T extends TaggedEvent>(event: T): T {
+  if (!gameNow) return event;
+  try {
+    const { tags, details } = gameNow();
+    return { ...event, tags: { ...tags, ...event.tags }, contexts: { ...event.contexts, game: details } };
+  } catch (err) { // the game may be broken by what is being reported
+    return { ...event, tags: { ...event.tags, game: 'unreadable' }, contexts: { ...event.contexts, game: { unreadable: String(err) } } };
+  }
+}
+
+/** Something happened that may explain an error after it: the errors of this visit come with the last of these, among the clicks and requests. */
+export function leaveTrail(what: string, about: Record<string, string | number> = {}): void {
+  sentry?.addBreadcrumb({ category: 'game', message: what, data: about });
+}
+
+let onlyHere = false;
+/** Warn whoever has the console open, with what they typed. Sentry sends what the console says along with an error, so the trail gets `reported` in its place. */
+export function warnOnlyHere(text: string, reported: string): void {
+  onlyHere = true;
+  try { console.warn(text); } finally { onlyHere = false; }
+  leaveTrail(reported);
 }
 
 /** An address with any invite code (?join=CODE) taken out. */
@@ -131,10 +164,11 @@ export function withoutInviteCode(url: string): string {
   return url.replace(/([?&])(?:join=[^&#\s]*&?)+/g, '$1').replace(/[?&](#|$)/, '$1');
 }
 
-/** Any text with the names of players' own ships taken out, and invite codes: of an address, or of PeerJS's name for a room (net.json roomPrefix + CODE), which its errors quote. */
+/** Any text with the names of players' own ships taken out (also of the hull gallery's address: ?only=), and invite codes: of an address, or of PeerJS's name for a room (net.json roomPrefix + CODE), which its errors quote. */
 function withoutPrivate(text: string): string {
   return (text.includes('join=') ? withoutInviteCode(text) : text).replace(/\b(star|kirby)-melee-[A-Z0-9]+\b/g, '$1-melee-(room)')
-    .replace(/\bconfig\/ships\/([\w-]+)\.json/g, (path, id: string) => (id === 'index' ? path : `config/ships/${reportedShip(id)}.json`));
+    .replace(/\bconfig\/ships\/([\w-]+)\.json/g, (path, id: string) => (id === 'index' ? path : `config/ships/${reportedShip(id)}.json`))
+    .replace(/([?&]only=)[^&#\s]*/g, '$1');
 }
 
 /** A Sentry event, span or breadcrumb with invite codes and the names of players' own ships taken out of all the text in it (page address, navigation, requests, console messages). */
@@ -160,10 +194,22 @@ export function asReported(err: unknown): unknown {
  * are the same problem to us, wherever in the code they arise. Without one, Sentry tells them apart by their stack.
  */
 export function reportError(err: unknown, context: Record<string, string> = {}, issue?: string): void {
-  const fingerprint = issue === undefined ? undefined : [issue];
-  if (!on) return;
-  if (sentry) sentry.captureException(asReported(err), { tags: context, fingerprint });
-  else if (SENTRY_DSN) keep(asReported(err), context, fingerprint);
+  sentry?.captureException(asReported(err), { tags: context, fingerprint: issue === undefined ? undefined : [issue] });
+}
+
+const survived = new Set<string>();
+/**
+ * Something that the game goes on without failed (`what`, such as a texture): written to the console, and reported as an error
+ * the first time in a visit, with the words and the stack of its cause. Those of one `issue` are one problem to us.
+ */
+export function reportSurvived(what: string, cause: unknown, issue: string): void {
+  console.error(what, cause);
+  if (survived.has(what)) return;
+  survived.add(what);
+  const said = String(cause), stack = (cause as Partial<Error> | null)?.stack ?? '', err = new Error(`${what}: ${said.replace(/^Error: /, '')}`);
+  const frames = stack.startsWith(said) ? stack.slice(said.length + 1) : stack; // (Chrome begins with the words)
+  if (frames) err.stack = `${err}\n${frames}`;
+  reportError(err, { survived: 'yes' }, issue); // (one error, not two with a `cause`: Sentry would take pictures that fail for the same cause for one)
 }
 
 /**
@@ -184,9 +230,9 @@ export function reportNotKept({ key, where, refusal, held, ours }: NotKept): voi
 }
 whenNotKept(reportNotKept);
 
-/** A warning in Sentry's logs. It may come before Sentry has loaded, and loads it. */
+/** A warning in Sentry's logs. */
 function logWarning(line: string, attributes: Record<string, string>): void {
-  void loadErrorReporting().then(() => sentry?.logger.warn(line, attributes));
+  sentry?.logger.warn(line, attributes);
 }
 
 /** Count a page view (GoatCounter). */
@@ -197,6 +243,7 @@ function pageView(): void {
 /** Count something that happened, by name: shows up as an event in GoatCounter ("match/duel", "match/online"...). */
 export function countEvent(name: string): void {
   if (!on) return;
+  leaveTrail(name);
   send({ p: name, t: name, e: 'true' });
 }
 

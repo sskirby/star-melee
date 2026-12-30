@@ -6,11 +6,9 @@ import assert from 'node:assert/strict';
 import { openGame } from './bare-game.ts';
 import { browser, meet } from './room.ts';
 import { fakeEditor } from './fakes/editor.ts';
-import { loadErrorReporting } from '../src/telemetry.ts';
 import { notDownloaded } from '../src/util.ts';
 import type { ConfigEditorOptions } from '../src/editor.ts';
 
-await loadErrorReporting();
 beforeEach(clearReports);
 
 /** What browsers say of a file that did not come. */

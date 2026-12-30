@@ -119,8 +119,8 @@ function uselessKeys({ players, pause, mute, mode, replay, ark, settings, retrea
   const usedBy = new Map<string, string>();
   return keys.flatMap(([use, key]) => {
     if (key === undefined) return [];
-    const problem = (message: string) => [{ where: `config/controls.json: ${use}`, message, harmless: true }];
-    if (!isKeyName(key)) return problem(`is "${key}", which is not the name of a key${suggestKey(key)}`);
+    const problem = (message: string, typed?: string) => [{ where: `config/controls.json: ${use}`, message, harmless: true, ...(typed && { typed }) }];
+    if (!isKeyName(key)) return problem(`is "${key}", which is not the name of a key${suggestKey(key)}`, `"${key}"`);
     const other = usedBy.get(key);
     if (other !== undefined && (use === 'ark' || use === 'retreat')) return []; // (it goes without one, and says so in the fight: whoever has given its key to something else may not even know it)
     if (other !== undefined) return problem(`is "${key}", the same key as ${other}`);
@@ -151,9 +151,9 @@ function wrongSignature(file: string, ship: ShipConfig): Problem[] {
   const other = SLOTS.find((slot) => change[slot] && change[slot].type !== ship[slot]?.type);
   if (other) return say(`is for an ability of the type "${change[other]!.type}", and the ship ${ship[other] ? `has a ${other} of the type "${ship[other].type}"` : `has no ${other}`}, so it goes without`);
   const { gear: _, ...abilities } = change; // (a ship's own file has none, so the check of one knows of none)
-  const changed = withChange(ship, abilities), fine = (s: ShipConfig) => new Set([...checkFile('ship', s, ship.id), ...tooManyShots([ship.id], [s])].map(problemText)), before = fine(ship);
+  const changed = withChange(ship, abilities), fine = (s: ShipConfig) => new Set([...checkFile('ship', s, 'ship'), ...tooManyShots([file], [s])].map(problemText)), before = fine(ship);
   const [wrong] = [...fine(changed)].filter((text) => !before.has(text));
-  return wrong ? say(`doesn't go with the ship's abilities, so it goes without: ${wrong}`) : [];
+  return wrong ? say(`doesn't go with the ship's abilities, so it goes without: ${wrong}`).map((p) => ({ ...p, typed: wrong })) : [];
 }
 
 function unknownHulls(files: string[], ships: ShipConfig[]): Problem[] {
@@ -196,7 +196,7 @@ function contradictions({ game, net, teams, gauntlet, campaign, missions, ships 
     problems.push({ where: `config/gauntlet.json: upgrades[${i}]`, message: `("${u.name.slice(0, 40)}") does nothing, so it is never offered: it needs multiply or fit`, harmless: true });
   });
   const known = [RAID, TUG, ...missions.list.map((m) => m.id)];
-  const unknown = (where: string, id: string) => { if (!known.includes(id)) problems.push({ where: `config/gauntlet.json: ${where}.id`, message: `("${id.slice(0, 40)}") is not a mission, so a plain fight comes in its place: one of ${known.join(', ')}`, harmless: true }); };
+  const unknown = (where: string, id: string) => { if (!known.includes(id)) problems.push({ where: `config/gauntlet.json: ${where}.id`, message: `("${id.slice(0, 40)}") is not a mission, so a plain fight comes in its place: one of ${known.join(', ')}`, typed: known.join(', '), harmless: true }); };
   gauntlet.missions.forEach(({ id }, i) => unknown(`missions[${i}]`, id));
   gauntlet.fights.forEach(({ stops, boss }, i) => {
     if (boss) unknown(`fights[${i}].boss`, boss.id);
