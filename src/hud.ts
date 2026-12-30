@@ -16,6 +16,9 @@ import type { Point, Ship } from './entities.ts';
 import type { ShipConfig, Slot } from './types.ts';
 import type { Game } from './main.ts';
 
+/** On the practice range, what the two sides are called. */
+export const practiceName = (g: Game, i: number): string => (g.practice.on ? ['You', 'Target'][i] : '');
+
 /** The seconds stand this far on from their arrow, in CSS pixels. */
 const BY_ARROW = 26;
 /** All on the screen that pointers keep clear of. */
@@ -171,7 +174,7 @@ export class HudUpdates {
   }
 
   /** What to call player i in the little room there is at the edge of the screen. */
-  pointerName(i: number): string { return i === this.g.you ? 'You' : this.g.fightNames[i] || `P${this.g.playerAt(i) + 1}`; }
+  pointerName(i: number): string { return practiceName(this.g, i) || (i === this.g.you ? 'You' : this.g.fightNames[i] || `P${this.g.playerAt(i) + 1}`); }
 
   /** Dim the HUD's label of each ability there isn't the energy for (AbilityLabel in hud-ui.tsx). */
   updateLabels() {

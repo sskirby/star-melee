@@ -11,7 +11,7 @@ import { energyPrice, SLOTS } from './abilities/index.ts';
 import { ShipsLeft, sidesOfHud } from './melee-ui.tsx';
 import { isGuest } from './seats.ts';
 import { SKILL_NAMES } from './skill.ts';
-import { abilityName } from './hud.ts';
+import { abilityName, practiceName } from './hud.ts';
 import { cx, playerColor } from './ui-kit.tsx';
 import type { Game } from './main.ts';
 import type { Color, PlayerKeys, ShipConfig, Slot } from './types.ts';
@@ -25,10 +25,6 @@ function keysFor(g: Game, i: number, action: keyof PlayerKeys): string[] {
   const codes = (g.online ? players : [players[g.playerAt(i)]]).map((k) => k[action]).filter((c): c is string => !!c);
   return [...new Set(codes)].map(keyLabel);
 }
-
-
-/** On the practice range, what the two sides are called. */
-export const practiceName = (g: Game, i: number): string => (g.practice.on ? ['You', 'Target'][i] : '');
 
 /** Who flies player i's ship, after its name: " (CPU)", or its skill if not normal (no longer than CPU: with a long name it must fit the panel), or online " (you)" / " (online)". */
 export function playerTag(g: Game, i: number) {

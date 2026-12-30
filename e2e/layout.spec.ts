@@ -677,6 +677,9 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
     });
     await expect(page.locator('#btn-replay-back')).toBeVisible();
     await look(page, 'a replay');
+    await page.evaluate(() => { const g = window.kirbyMelee; g.sound.toggleMute(); g.render(); });
+    await look(page, 'a replay, muted');
+    await page.evaluate(() => { const g = window.kirbyMelee; g.sound.toggleMute(); g.render(); });
     await page.evaluate(() => window.kirbyMelee.showMenu());
     await toEditor(page);
     await expect(page.locator('#tweaks .cm-content')).toBeVisible();
