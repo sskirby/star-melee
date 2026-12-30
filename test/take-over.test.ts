@@ -390,6 +390,15 @@ test('a player whose ship got away takes over nothing', async (t) => {
   assert.deepEqual(flown(), ['P1', 'P2', 'crew']);
 });
 
+test('of two players who lose their ships at once, only one takes over the last of the crew\'s', async (t) => {
+  t.after(danger(() => true));
+  const { p, world } = await battle();
+  lose(world, 0);
+  lose(world, 1);
+  p.tick(300);
+  assert.deepEqual(p.game.campaign.takeOvers.map((o) => o.seat), [2]);
+});
+
 test('nobody takes over a rebel\'s ship', async (t) => {
   t.after(danger(() => false));
   const { p, world, flown } = await battle();

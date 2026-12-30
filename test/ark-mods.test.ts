@@ -72,6 +72,13 @@ test('two players with a cradle, which does nothing for them, are still offered 
   }
 });
 
+test('no mod is in an offer twice', () => {
+  for (const seed of SEEDS) {
+    const [offer] = fresh(seed).state.modOffers!;
+    assert.equal(new Set(offer).size, offer.length, `seed ${seed}: ${offer}`);
+  }
+});
+
 test('there is one more mod in an offer than are shown, for when one is of no use any more', () => {
   assert.equal(fresh().state.modOffers![0].length, 4);
 });
