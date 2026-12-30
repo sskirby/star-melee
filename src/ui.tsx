@@ -437,7 +437,7 @@ const PlayOnlineButton = ({ g }: GameProps) => (g.online ? null : (
     Play online
   </Button>));
 
-/** What the big button says, and its key, with the room of the `widest` it can say (but on a phone), so that the buttons beside it stay where they are. */
+/** What the big button says, and its key, with the room of the `widest` it can say (but on a phone), so that it keeps its size. */
 const SteadyLabel = ({ g, widest, children }: GameProps & { widest: string; children: ReactNode }) => (
   <span data-widest={g.touchUi ? widest : `${widest} (Enter)`} className={cx('inline-grid justify-items-center whitespace-nowrap after:invisible after:h-0 after:overflow-hidden after:content-[attr(data-widest)] phone:after:[display:none]', !g.touchUi && 'after:text-lg' /* (between the size of the words and that of the key) */)}>
     <span>{children} <Shortcut g={g}>Enter</Shortcut></span>
