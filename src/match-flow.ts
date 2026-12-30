@@ -7,7 +7,7 @@
 // main.ts, called through one of the abstract methods if it can't wait for the next frame.
 
 import { AIPilot } from './ai.ts';
-import { reportError } from './telemetry.ts';
+import { leaveTrail, reportError } from './telemetry.ts';
 import { loadArena, loadLocalChoices, loadName, saveArena, saveLocalChoices, saveName, type LocalChoices, type PlayerChoice, type RoomToReopen } from './choices.ts';
 import { resultCue, type ResultCue } from './fight-cues.ts';
 import { battleTheme, hazardsWith, type BattleSetting } from './terrain.ts';
@@ -207,6 +207,8 @@ export abstract class MatchFlow {
   matchStats: MatchStats | null = null;
   /** What is being pressed in this world's fight, to watch it again. */
   recording: Recording | null = null;
+  /** The battle between computers behind the menu: the last one there was. */
+  demo: World | null = null;
   /** What made this world, to make another like it. */
   setup: FightSetup | null = null;
   /** The world the result screen is about, while a replay's is shown. */
@@ -729,8 +731,10 @@ export abstract class MatchFlow {
       this.newWorld([{ ship: this.ship(this.randomShip()) }, { ship: this.ship(this.randomShip()) }]);
     };
     // Online it leaves a game whose rules ask for too much, and that starts a demo of its own.
-    if (this.online) this.online.playable(start);
-    else start();
+    try {
+      if (this.online) this.online.playable(start);
+      else start();
+    } finally { this.demo = this.world; } // (also if it fails, which is reported)
   }
 
   /** Start a match from the menu picks, or from explicit ship ids (e.g. for replays: same seed, same fight). */
@@ -923,12 +927,14 @@ export abstract class MatchFlow {
     }
     if (this.state === 'playing') {
       this.state = 'paused';
+      leaveTrail('paused');
       this.holdSound();
       this.setOverlay('pause');
     }
     else if (this.state === 'paused') {
       this.countIn(); // (the fingers have left the keys)
       this.state = 'playing';
+      leaveTrail('resumed');
       this.holdSound();
       this.setOverlay(null);
     }

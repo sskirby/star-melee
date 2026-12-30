@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { loadConfig } from '../src/config.ts';
 import { ABILITY_DEFAULTS } from '../src/config-defaults.ts';
-import { checkFile, fillIn, checkValue, ConfigError, describeProblems, kindOf, type Problem, type Schema } from '../src/schema.ts';
+import { checkFile, fillIn, checkValue, ConfigError, describeProblems, withoutTyped, kindOf, type Problem, type Schema } from '../src/schema.ts';
 import { asReported } from '../src/telemetry.ts';
 import { World } from '../src/sim.ts';
 import { AIPilot } from '../src/ai.ts';
@@ -30,6 +30,23 @@ function harmless(files: TweakFiles): string {
   let found: Problem[] = [];
   loadConfig(tweakedReadJson(fsRead, files), (problems) => { found = problems; });
   return describeProblems(found);
+}
+
+for (const [what, files, told] of [
+  ['a setting the game doesn\'t know', { 'config/teams.json': { typedName: 1 } }, 'config/teams.json: (name) is not a setting the game knows'],
+  ['one of those further in', { 'config/game.json': { arena: { typedName: 1 } } }, 'config/game.json: arena.(name) is not a setting the game knows'],
+  ['one whose name begins as another does', { 'config/game.json': { arena: { a: 1 } } }, 'config/game.json: arena.(name) is not a setting the game knows'],
+  ['a key that does not exist', { 'config/controls.json': { pause: 'typedKey' } }, 'config/controls.json: pause is (typed text), which is not the name of a key'],
+  ['an id that there is not', { 'config/campaign.json': { raids: { by: 'typed", id' } } }, 'config/campaign.json: raids.by is (typed text), which is not a place with moves and guards, so no raiders come'],
+  ['a name', { 'config/gauntlet.json': { upgrades: [{ id: 'nothing', name: 'typed ("name")', icon: 'M0 0', description: '', limit: 1 }] } }, 'config/gauntlet.json: upgrades[0] ((typed text)) does nothing, so it is never offered: it needs multiply or fit'],
+  ['a setting within something with a name of its own', { 'config/sound.json': { sounds: { typedName: { typedField: 1 } } } }, 'config/sound.json: sounds.(name).(name) is not a setting the game knows'],
+  ['missions of the player\'s own', { 'config/missions.json': { list: [...fsRead('config/missions.json').list, { ...fsRead('config/missions.json').list[0], id: 'typedMission' }] }, 'config/gauntlet.json': { missions: [{ ...fsRead('config/gauntlet.json').missions[0], id: 'typo' }] } }, 'config/gauntlet.json: missions[0].id ((typed text)) is not a mission, so a plain fight comes in its place: one of (typed text)'],
+] as const) {
+  test(`reports of ${what} leave out what was typed`, () => {
+    let found: Problem[] = [];
+    loadConfig(tweakedReadJson(fsRead, files as never), (problems) => { found = problems; });
+    assert.equal(describeProblems(found.map(withoutTyped)), told);
+  });
 }
 
 /** `text` says each of these parts, in this order. */
@@ -511,6 +528,14 @@ function assertLeftOut(files: TweakFiles, ...says: string[]): void {
   assertPointsOut(files, ...says);
   assert.equal(talonsOwn(files), undefined);
 }
+
+test('reports of a signature that doesn\'t go with its ship leave out what was typed into it', () => {
+  const raider = fsRead('config/ships/chrome_raider.json');
+  raider.signature.change.primary.damage = 'typedDamage';
+  let found: Problem[] = [];
+  loadConfig(tweakedReadJson(fsRead, { 'config/ships/chrome_raider.json': raider }), (problems) => { found = problems; });
+  assert.equal(describeProblems(found.map(withoutTyped)), 'config/ships/chrome_raider.json: signature doesn\'t go with the ship\'s abilities, so it goes without: (typed text)');
+});
 
 test('a signature that goes with its ship stays', () => {
   assert.equal((talonsOwn(signed(TWINS)))!.name, 'Twins');

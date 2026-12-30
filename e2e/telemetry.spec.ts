@@ -3,6 +3,17 @@
 import { test, expect, openGame, toEditor } from './fixtures.ts';
 import { errorsSent, logsSent, sendNow } from './sentry-reports.ts';
 import { readFile } from 'node:fs/promises';
+import type { Page } from '@playwright/test';
+
+/** What the page sends to Sentry from now on. */
+async function listen(page: Page): Promise<string[]> {
+  const bodies: string[] = [];
+  await page.route('https://*.sentry.io/**', (route) => {
+    bodies.push(route.request().postData() ?? '');
+    return route.fulfill({ status: 200, body: '{}' });
+  });
+  return bodies;
+}
 
 test('counts the page view and each match started, only when reporting is on', async ({ page }) => {
   const hits: URL[] = [];
@@ -83,43 +94,67 @@ test('on the live site, a test browser\'s reports are filed apart from the playe
   expect(bodies.join('\n')).not.toContain('"production"');
 });
 
-// Sentry's library arrives after the menu (so the first paint doesn't wait
-// for it). Errors in between must still reach Sentry, once each.
-test.describe('errors before error reporting has loaded', () => {
-  test.use({ allowedErrors: /test (error|rejection)$/ });
+test('a file of the game that does not download is logged by the page itself, by name', async ({ page }) => {
+  const bodies = await listen(page);
+  await page.route(/\/assets\/three-[\w-]+\.js$/, (route) => route.fulfill({ status: 404, body: '' }));
+  await openGame(page, { query: '?telemetry', wait: false });
+  await expect.poll(() => logsSent(bodies).map((l) => l.body), { timeout: 15000 }).toEqual(['A file of the game did not download']);
+  expect(logsSent(bodies)[0].attributes.files.value).toMatch(/three-[\w-]+\.js/);
+  expect(errorsSent(bodies)).toEqual([]);
+});
 
-  test('are kept and sent once it has, and later errors are sent once too', async ({ page }) => {
-    const bodies: string[] = [];
-    await page.route('https://*.sentry.io/**', (route) => {
-      bodies.push(route.request().postData() ?? '');
-      return route.fulfill({ status: 200, body: '{}' });
+test.describe('parts that break', () => {
+  test.use({ allowedErrors: /test (error|rejection)|Could not|shader does not compile|WebGL|CONTEXT_LOST/ });
+
+  for (const file of ['', 'arena.html', 'tools/ship-gallery.html?only=talon_interceptor', 'tools/sound-board.html']) {
+    test(`an error and a rejection that nobody catches are sent once each (${file || 'the game'})`, async ({ page }) => {
+      const bodies = await listen(page);
+      await page.goto(`/${file}${file.includes('?') ? '&' : '?'}telemetry`);
+      await page.waitForFunction(() => window.gameReports);
+      await page.evaluate(() => { void Promise.reject(new Error('test rejection')); });
+      await expect.poll(() => errorsSent(bodies)).toEqual(['test rejection']);
+      await page.evaluate(() => { setTimeout(() => { throw new Error('test error'); }); });
+      await expect.poll(() => errorsSent(bodies)).toEqual(['test rejection', 'test error']);
+      // No second copy follows: it would be there by the time another error is.
+      await page.evaluate(() => { setTimeout(() => { throw new Error('last test error'); }); });
+      await expect.poll(() => errorsSent(bodies)).toEqual(['test rejection', 'test error', 'last test error']);
     });
-    // Hold back Sentry's library until we say so.
-    let release!: () => void;
-    const released = new Promise<void>((r) => { release = r; });
-    let held = false;
-    await page.route(/\/assets\/sentry-[\w-]+\.js$/, async (route) => { held = true; await released; await route.continue(); });
+  }
 
+  test('every kind of picture that can\'t be made is reported, by name', async ({ page }) => {
+    const bodies = await listen(page);
+    await page.route(/texture-worker/, (route) => route.fulfill({ contentType: 'text/javascript', body: 'onmessage = (e) => postMessage({ id: e.data.id, error: "no paint" });' }));
+    const unheardOf = (...kinds: string[]) => kinds.filter((kind) => !errorsSent(bodies).some((e) => e.startsWith('Could not') && e.endsWith(`${kind}: no paint`)));
     await openGame(page, { query: '?telemetry' });
-    await page.evaluate(() => {
-      setTimeout(() => { throw new Error('early test error'); });
-      void Promise.reject(new Error('early test rejection'));
-      return new Promise((done) => setTimeout(done)); // both have been thrown
-    });
-    await expect.poll(() => held, 'the library is asked for, and held back').toBe(true);
-    expect(await page.evaluate(() => '__SENTRY__' in window), 'Sentry is still held back').toBe(false);
-    expect(bodies.join()).not.toContain('early');
-
-    release();
-    await page.waitForFunction(() => '__SENTRY__' in window);
-    await page.evaluate(() => setTimeout(() => { throw new Error('late test error'); }));
-    const sent = (text: string) => errorsSent(bodies).filter((m) => m === text).length;
-    await expect.poll(() => [sent('early test error'), sent('early test rejection'), sent('late test error')], { timeout: 15000 }).toEqual([1, 1, 1]);
-    // No second copy follows: it would be there by the time another error is.
-    await page.evaluate(() => setTimeout(() => { throw new Error('last test error'); }));
-    await expect.poll(() => sent('last test error'), { timeout: 15000 }).toBe(1);
-    expect([sent('early test error'), sent('early test rejection'), sent('late test error')]).toEqual([1, 1, 1]);
+    await page.evaluate(() => { const k = window.kirbyMelee; k.startMatch({ seed: 1 }); k.tick(1 / 60); });
+    await expect.poll(() => unheardOf('a sky texture', 'the planet textures', ' rock', ' plating texture', ' texture', 'an explosion picture')).toEqual([]);
+    await page.evaluate(() => { const k = window.kirbyMelee; k.showMenu(); k.setMode('campaign'); k.campaign.startNew(7); });
+    await expect.poll(() => unheardOf('the campaign\'s sky')).toEqual([]);
   });
+
+  test('a broken shader is reported, and a graphics card that drops the page', async ({ page }) => {
+    const bodies = await listen(page);
+    await page.addInitScript(() => {
+      const { shaderSource } = WebGL2RenderingContext.prototype;
+      WebGL2RenderingContext.prototype.shaderSource = function (shader, code) { shaderSource.call(this, shader, code.includes('gl_FragColor') || code.includes('pc_fragColor') ? `${code}\nnonsense` : code); };
+    });
+    await openGame(page, { query: '?telemetry' });
+    await page.evaluate(() => { window.kirbyMelee.tick(1 / 60); });
+    await expect.poll(() => errorsSent(bodies).join(), { timeout: 15000 }).toContain('A shader does not compile');
+    await page.evaluate(() => (document.querySelector('#view') as HTMLCanvasElement).getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext());
+    await expect.poll(async () => { await sendNow(page); return logsSent(bodies).map((l) => l.body); }, { timeout: 15000 }).toContain('The graphics card dropped the page');
+  });
+});
+
+test('the hull gallery in a browser without WebGL says so, which is logged and no error', async ({ page }) => {
+  const bodies = await listen(page);
+  await page.addInitScript(() => { HTMLCanvasElement.prototype.getContext = () => null; });
+  await page.goto('/tools/ship-gallery.html?telemetry&only=my_secret_ship');
+  await expect(page.locator('#note')).toContainText('can\'t show 3D graphics');
+  await expect.poll(async () => { await sendNow(page); return logsSent(bodies).length; }, { timeout: 15000 }).toBe(1);
+  await expect.poll(async () => { await sendNow(page); return bodies.join(); }, { timeout: 15000 }).toContain('"pageload"'); // (which has the address)
+  expect(errorsSent(bodies)).toEqual([]);
+  expect(bodies.join('\n')).not.toContain('my_secret_ship'); // (which is in the address)
 });
 
 test('a browser without WebGL, which the player can mend, is logged and is no error', async ({ page }) => {
@@ -150,7 +185,7 @@ test('a browser without WebGL, which the player can mend, is logged and is no er
 test.describe('an error while the game starts, after the config has loaded', () => {
   test.use({ allowedErrors: /startup test error$/ });
 
-  test('loads error reporting and is sent, though the menu never comes up', async ({ page }) => {
+  test('is sent, though the menu never comes up', async ({ page }) => {
     const bodies: string[] = [];
     await page.route('https://*.sentry.io/**', (route) => {
       bodies.push(route.request().postData() ?? '');
@@ -185,29 +220,39 @@ test('opening an invite link sends its room code to neither GoatCounter nor Sent
   expect(sent.flatMap((s) => s.match(/.{0,80}QWXYZ/g) ?? [])).toEqual([]);
 });
 
-test('a config error is reported without the text that was typed, at the start and in online play', async ({ page }) => {
-  const bodies: string[] = [];
-  await page.route('https://*.sentry.io/**', (route) => {
-    bodies.push(route.request().postData() ?? '');
-    return route.fulfill({ status: 200, body: '{}' });
-  });
-  const reported = () => bodies.join('\n');
-  await openGame(page, { query: '?telemetry', tweaks: { 'config/ships/talon_interceptor.json': { crew: 'zq typed words' } }, wait: false });
-  await expect(page.getByText('zq typed words')).toBeVisible(); // the player is told
-  await expect.poll(reported, { timeout: 15000 }).toContain('crew must be a number, not (typed text)');
-  expect(reported()).toContain('"where":"config"');
-  expect(reported()).not.toContain('zq typed words');
+test.describe('what was typed into a config stays out of the reports', () => {
+  test.use({ allowedErrors: /test error after it/ });
 
-  // A guest refusing the host's tweaks: neither the report nor the trail of console messages before it says what was typed.
-  await openGame(page, { query: '?telemetry&notweaks' });
-  await page.waitForFunction(() => '__SENTRY__' in window);
-  bodies.length = 0;
-  await page.evaluate(() => {
-    const k = window.kirbyMelee;
-    k.setRendering(false);
-    k.connectOnline({ send() {}, close() {}, onMessage() {}, onClose() {} }, 1, 'ABCDE');
-    k.online!.receive({ type: 'tweaks', files: { 'config/ships/talon_interceptor.json': { crew: 'zq host words' } }, config: 'x' });
+  test('when it stops the game', async ({ page }) => {
+    const bodies = await listen(page), reported = () => bodies.join('\n');
+    await openGame(page, { query: '?telemetry', tweaks: { 'config/ships/talon_interceptor.json': { crew: 'zq typed words' } }, wait: false });
+    await expect(page.getByText('zq typed words')).toBeVisible(); // the player is told
+    await expect.poll(reported, { timeout: 15000 }).toContain('crew must be a number, not (typed text)');
+    expect(reported()).toContain('"where":"config"');
+    expect(reported()).not.toContain('zq typed words');
   });
-  await expect.poll(reported, { timeout: 15000 }).toContain('(typed text)');
-  expect(reported()).not.toContain('zq host words');
+
+  test('when the game can be played with it, as only the console says', async ({ page }) => {
+    const bodies = await listen(page), reported = () => bodies.join('\n');
+    await openGame(page, { query: '?telemetry', tweaks: { 'config/teams.json': { zqTypedName: 1 } } });
+    await page.evaluate(() => { reportError(new Error('test error after it')); }); // (which has what the console said on its trail)
+    await expect.poll(reported, { timeout: 15000 }).toContain('mistakes the game can be played with');
+    expect(reported()).not.toContain('zqTypedName');
+  });
+
+  // Neither the report nor the trail of console messages before it says what was typed.
+  test('when a guest refuses the host\'s', async ({ page }) => {
+    const bodies = await listen(page), reported = () => bodies.join('\n');
+    await openGame(page, { query: '?telemetry&notweaks' });
+    await page.waitForFunction(() => '__SENTRY__' in window);
+    bodies.length = 0;
+    await page.evaluate(() => {
+      const k = window.kirbyMelee;
+      k.setRendering(false);
+      k.connectOnline({ send() {}, close() {}, onMessage() {}, onClose() {} }, 1, 'ABCDE');
+      k.online!.receive({ type: 'tweaks', files: { 'config/ships/talon_interceptor.json': { crew: 'zq host words' } }, config: 'x' });
+    });
+    await expect.poll(reported, { timeout: 15000 }).toContain('(typed text)');
+    expect(reported()).not.toContain('zq host words');
+  });
 });

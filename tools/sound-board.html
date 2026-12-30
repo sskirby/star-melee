@@ -37,6 +37,8 @@
   </header>
   <main id="board"></main>
   <script type="module">
+    import * as sentry from '../src/sentry.ts';
+    import { startErrorReporting } from '../src/telemetry.ts';
     import { Sound } from '../src/audio.ts';
     import { pageConfig } from '../src/page-config.ts';
     import { readShipped } from '../src/shipped-config.ts';
@@ -44,6 +46,7 @@
     import { sameJson } from '../src/merge-patch.ts';
 
     const MAIN_URL = 'https://raw.githubusercontent.com/sskirby/star-melee/main/config/sound.json';
+    startErrorReporting(sentry);
     const board = document.getElementById('board');
     const status = document.getElementById('status');
     let ctx = null;

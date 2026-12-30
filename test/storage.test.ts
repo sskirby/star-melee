@@ -9,11 +9,10 @@ import { firstVisit } from '../src/choices.ts';
 import { HeldRuns } from '../src/held-runs.ts';
 import { CampaignStore } from '../src/saved-campaign.ts';
 import { keep, whenNotKept, type Where } from '../src/storage.ts';
-import { loadErrorReporting, reportNotKept } from '../src/telemetry.ts';
+import { reportNotKept } from '../src/telemetry.ts';
 import { TweakStore } from '../src/tweaks.ts';
 import type { Campaign } from '../src/campaign.ts';
 
-await loadErrorReporting();
 beforeEach(clearReports);
 afterEach(() => whenNotKept(reportNotKept)); // (the next test is another visit. The first has what the game itself set up.)
 
@@ -34,14 +33,6 @@ function full(t: TestContext, holds: Record<string, string> = {}, where?: Where)
 }
 
 const blocked = (t: TestContext) => storageIs(t, () => { throw new DOMException('Access is denied.', 'SecurityError'); });
-
-/** The telemetry of a page that has just opened, and so hasn't loaded Sentry. */
-async function anotherPage(t: TestContext): Promise<typeof import('../src/telemetry.ts')> {
-  const before = globalThis.location, copy: string = '../src/telemetry.ts?another-page';
-  Object.assign(globalThis, { location: new URL('http://localhost/?telemetry') }); // (it reads the address as it is loaded)
-  t.after(() => Object.assign(globalThis, { location: before }));
-  return import(copy);
-}
 
 test('a save that a full storage refuses is an error that says what was lost', (t) => {
   full(t);
@@ -75,15 +66,6 @@ test('all refusals are one issue in Sentry, whatever was being saved', (t) => {
   keep('kirbyMelee.name', 'Ann');
   keep('kirbyMelee.volume', '1');
   assert.deepEqual(errors.map((e) => e.fingerprint), [['storage-refused'], ['storage-refused']]);
-});
-
-test('a refusal before Sentry has loaded is sent once it has, as the same issue', async (t) => {
-  full(t);
-  const { loadErrorReporting: load } = await anotherPage(t);
-  keep('kirbyMelee.name', 'Ann');
-  assert.equal(errors.length, 0);
-  await load();
-  assert.deepEqual(errors.map((e) => [e.tags.key, e.fingerprint]), [['kirbyMelee.name', ['storage-refused']]]);
 });
 
 test('the error says which storage refused', (t) => {

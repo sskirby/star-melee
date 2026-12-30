@@ -1,13 +1,13 @@
 // What the game counts and reports as it is played (src/telemetry.ts): matches, how each duel ended, how a match went
 // and whether it was tweaked. Of the Play online dialog: test/online-dialog.test.ts. That it really reaches GoatCounter
 // and Sentry, and what is kept out of it: e2e/telemetry.spec.ts.
-import { clearReports, counted, device, logs, sent } from './fakes/reports.ts'; // (first: see there)
+import { clearReports, counted, device, logs, options, sent, trail } from './fakes/reports.ts'; // (first: see there)
 import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame } from './bare-game.ts';
-import { room } from './room.ts';
+import { browser, meet, room } from './room.ts';
 import { equip, readJson } from './helpers.ts';
-import { loadErrorReporting, setOwnShips } from '../src/telemetry.ts';
+import { sendAnyway, setOwnShips, warnOnlyHere } from '../src/telemetry.ts';
 import { goalOf } from '../src/sim/tug.ts';
 import type { GoalKind } from '../src/goals.ts';
 import type { MatchFlow } from '../src/match-flow.ts';
@@ -18,7 +18,6 @@ import type { NetMessage, StartInfo } from '../src/protocol.ts';
 // As src/boot.ts does.
 const { ships: SHIPPED } = readJson('config/ships/index.json') as { ships: string[] };
 setOwnShips(SHIPPED);
-await loadErrorReporting();
 beforeEach(clearReports);
 
 test('each match started is counted, and each finished duel reported: ships, crew at start and end, winner', async () => {
@@ -357,4 +356,66 @@ test('nor is it once the tweak is gone, though it is still remembered', async ()
   const p = await openGame({ saved: { 'kirbyMelee.arena': '{"hazards":"normal","rule":"my secret"}' } });
   assert.equal(p.game.arena.rule, 'my secret');
   assert.deepEqual(arenaReported(p), { counted: [], hazards: 'normal', rule: 'none' });
+});
+
+/** This browser, as a guest in a duel under way, and what an error now would say of the game. */
+async function dueling() {
+  const { game } = await openGame(), r = await meet(await browser(), game);
+  r.ready();
+  r.run(10);
+  return { r, says: () => options.beforeSend({}) };
+}
+
+test('an error online says the player\'s part, and that both play the same release', async () => {
+  const { tags, contexts } = (await dueling()).says();
+  assert.deepEqual([tags.online, contexts.game.other_release], ['join', 'the same']);
+});
+
+test('a pause of the other player\'s is on the trail, and in what an error says', async () => {
+  const { r, says } = await dueling();
+  assert.equal(says().contexts.game.paused, 'no');
+  r.host.togglePause();
+  r.run(30);
+  assert.equal(says().contexts.game.paused, 'yes');
+  assert.ok(trail.includes('paused'), trail.join());
+});
+
+test('an error during a replay says so', async () => {
+  const p = await openGame(), { game } = p;
+  game.startMatch({ humans: [true, false], seed: 1 });
+  p.destroy(1);
+  game.rewatch.watch();
+  assert.equal(options.beforeSend({}).contexts.game.watching, 'a replay');
+});
+
+/** What is asked of the browser to send one report, by whether it should outlive the page. `refuses`: which of those it refuses. */
+async function sending(keepalive: boolean, refuses: boolean[]): Promise<{ asked: (boolean | undefined)[]; arrived: boolean }> {
+  const asked: (boolean | undefined)[] = [];
+  const send = sendAnyway(async (_, how) => { asked.push(how?.keepalive); if (refuses.includes(!!how?.keepalive)) throw new TypeError('Failed to fetch'); return new Response(''); });
+  const arrived = await send('https://sentry.example', { body: 'report', keepalive }).then(() => true, () => false);
+  return { asked, arrived };
+}
+
+test('a report that the browser won\'t send past the page\'s end is sent all the same', async () => {
+  assert.deepEqual(await sending(true, [true]), { asked: [true, false], arrived: true });
+});
+
+test('Sentry sends its reports in that way', () => assert.equal(options.transport({}).toString(), sendAnyway(fetch).toString()));
+
+test('a report is sent once if the browser takes it', async () => {
+  assert.deepEqual(await sending(true, []), { asked: [true], arrived: true });
+});
+
+test('without a connection a report is not tried for ever', async () => {
+  assert.deepEqual(await sending(true, [true, false]), { asked: [true, false], arrived: false });
+});
+
+test('what was typed is said in full in the console, and on the trail of an error only without it', (t) => {
+  const crumbs: unknown[] = [];
+  const said = t.mock.method(console, 'warn', () => { crumbs.push(options.beforeBreadcrumb({ category: 'console' })); }); // (as Sentry does with every line)
+  warnOnlyHere('typed words', '(typed text)');
+  console.warn('another line');
+  assert.deepEqual(said.mock.calls[0].arguments, ['typed words']);
+  assert.deepEqual(crumbs, [null, { category: 'console' }]);
+  assert.equal(trail.at(-1), '(typed text)');
 });

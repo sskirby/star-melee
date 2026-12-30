@@ -52,22 +52,8 @@ import type { Ship, SimEvent, World } from './sim.ts';
 import type { BeamLine, HitBy, Point } from './entities.ts';
 import type { CameraConfig, Color, GameConfig, PowerUpKind, QualityConfig } from './types.ts';
 import { clamp01, rampUp } from './curves.ts';
+import { GpuWatch, openGpu } from './gpu-reports.ts';
 import { ShaderGate } from './shader-gate.ts';
-
-/** The browser can't draw 3D graphics, whatever the config says. */
-export class NoWebGLError extends Error {}
-
-/** A WebGL context on `canvas`. Throws a NoWebGLError if the browser has none to give. */
-function openGpu(canvas: HTMLCanvasElement): THREE.WebGLRenderer {
-  try {
-    // No antialiasing on the canvas itself: everything reaches it through the
-    // composer's last pass, one flat picture with no edges to smooth (the
-    // arena's edges are smoothed in the composer's buffer: quality.multisample).
-    return new THREE.WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: false });
-  } catch (cause) {
-    throw new NoWebGLError('This browser can\'t show 3D graphics (WebGL 2), which the game needs. Turn on hardware acceleration in the browser\'s settings and restart it, or try another browser.', { cause });
-  }
-}
 
 /** Light a scene as the arena is. (How much the environment map adds, too: the map itself is the renderer's.) */
 export function addLights(scene: THREE.Scene): void {
@@ -194,6 +180,7 @@ export class Renderer {
   /** Short-lived meshes (beams, flashes). */
   effects: Effect[] = [];
   onContextRestored: () => void;
+  private readonly gpuWatch: GpuWatch;
   geo: { bolt: THREE.SphereGeometry; beam: THREE.BoxGeometry; flash: THREE.SphereGeometry; ring: THREE.RingGeometry };
   matCache = new Map<string, THREE.MeshBasicMaterial | THREE.MeshStandardMaterial>();
   onResize: () => void;
@@ -227,7 +214,10 @@ export class Renderer {
     this.arena = new Arena(game.arena.width, game.arena.height);
     this.canvas = canvas;
 
-    this.gl = gpu?.gl ?? openGpu(canvas);
+    // No antialiasing on the canvas itself: everything reaches it through the
+    // composer's last pass, one flat picture with no edges to smooth (the
+    // arena's edges are smoothed in the composer's buffer: quality.multisample).
+    this.gl = gpu?.gl ?? openGpu({ canvas, antialias: false, preserveDrawingBuffer: false });
     keepShadersOf(this.gl);
     const draw = drawSettings(game);
     this.maxPixelRatio = draw.maxPixelRatio;
@@ -290,6 +280,7 @@ export class Renderer {
       forgetKept();
     };
     canvas.addEventListener('webglcontextrestored', this.onContextRestored);
+    this.gpuWatch = new GpuWatch(canvas, this.gl.getContext().isContextLost());
   }
 
   /**
@@ -302,6 +293,7 @@ export class Renderer {
     window.removeEventListener('resize', this.onResize);
     this.densityChange?.removeEventListener('change', this.onResize);
     this.canvas.removeEventListener('webglcontextrestored', this.onContextRestored);
+    this.gpuWatch.stop();
     this.shipYard.stop();
     this.reset();
     this.explosions.dispose();
