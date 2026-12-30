@@ -53,7 +53,7 @@ const decoded = (letters: string) => Buffer.from(letters.replace(/[a-p]/g, (c) =
 const encoded = (words: string) => Buffer.from(words).toString('hex').replace(/./g, (c) => String.fromCharCode(97 + parseInt(c, 16)));
 
 /** What is said of a duel that went like this. */
-const said = (went: Partial<PlayedAgain>, differs?: Parameters<typeof wordsOf>[1]) => wordsOf({ world: duel('bastion_carrier', 'talon_interceptor').w, steps: 120, of: 121, strayed: null, ...went }, differs);
+const said = (went: Partial<PlayedAgain>, differs?: Parameters<typeof wordsOf>[1]) => wordsOf({ world: duel('bastion_carrier', 'talon_interceptor').w, steps: 120, of: 121, strayed: null, ...went }, differs, ships);
 
 test('a fight that fails is said to, with the step and the stack', () => {
   const words = said({ failed: new TypeError('no such ship') });
@@ -61,8 +61,13 @@ test('a fight that fails is said to, with the step and the stack', () => {
 });
 
 test('an error that quotes a forged report has nothing in it that a terminal obeys', () => {
-  const words = said({ failed: new Error('no \x1b[31mship\n    at once:1:1') });
-  assert.ok(words.includes('"Error": "no  [31mship     at once:1:1"\n    at ') && !words.includes('\n    at once'), words);
+  const words = said({ failed: new Error('no \x1b[31mship') });
+  assert.ok(words.includes('"Error": "no  [31mship"\n    at '), words);
+});
+
+test('a line of a forged message that looks like a place in the code is not listed as one', () => {
+  const words = said({ failed: new Error('no ship\n    at once:1:1') });
+  assert.ok(words.includes('"Error": "no ship     at once:1:1"\n    at ') && !words.includes('\n    at once'), words);
 });
 
 test('what the release\'s own code prints is made harmless too, but keeps its lines', () => assert.equal(harmless('a\x1b]0;b\x07\nc\u202e'), 'a ]0;b \nc '));
@@ -112,6 +117,19 @@ test('the release that sent a fight plays it, in a folder that is gone afterward
   assert.equal(onRelease(old, '', clone), 'played by the  [31mold one');
   assert.equal(git(clone, 'worktree', 'list').split('\n').length, 1);
 });
+
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
+  test(`stopped with ${signal}, it leaves no folder behind`, (t) => {
+    const { clone, git } = project(t);
+    git(clone, 'switch', '--quiet', 'main');
+    writeFileSync(path.join(clone, 'tools/replay-fight.ts'), `process.kill(process.ppid, '${signal}');`);
+    git(clone, 'commit', '--quiet', '-am', 'stops who plays it');
+    git(clone, 'push', '--quiet', 'origin', 'main');
+    const tool = path.resolve('tools/replay-fight.ts'), stops = git(clone, 'rev-parse', 'HEAD');
+    spawnSync(process.execPath, ['-e', `import(${JSON.stringify(tool)}).then((m) => m.onRelease('${stops}', '', ${JSON.stringify(clone)}))`]);
+    assert.equal(git(clone, 'worktree', 'list').split('\n').length, 1);
+  });
+}
 
 test('the code of a commit that is no release is not run', (t) => {
   const { offered, clone } = project(t);
