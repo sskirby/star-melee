@@ -99,7 +99,7 @@ export async function hold(page: Page, button: Locator): Promise<void> {
 }
 
 /**
- * Before a page is opened that draws, in a test that never looks at a pixel (one that counts what is drawn, or leaves the page on its own clock): three.js
+ * Before a page is opened that draws, in a test that never looks at a pixel: three.js
  * does all its work (shapes and shaders sent, draw calls made and counted), but the draw calls stop there.
  * The software GPU works through them later, on the time of whichever test runs next. Clearing and copying
  * the frame's buffers stop too: left in, they held the next page up for 25 seconds on CI.
