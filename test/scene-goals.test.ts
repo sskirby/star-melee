@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Box3, Mesh } from 'three';
 import type { BufferGeometry, Object3D } from 'three';
+import { setOut } from './campaign-game.ts';
 import { openGame } from './bare-game.ts';
 import { seated } from './arena.ts';
 import { radians } from '../src/angles.ts';
@@ -258,7 +259,7 @@ test('a part of the flagship that is shot off is gone from its hull, with its fl
 test('the flagship has a picture of its own, not that of the ship it is made from', async () => {
   const { game: k } = await openGame();
   k.setMode('campaign');
-  k.campaign.startNew(7);
+  setOut(k);
   const wedge = k.shipById(k.campaign.run!.rules.flagship.ship)!, asked: string[] = [], get = (k.portraits as any).get;
   (k.portraits as any).get = (key: string) => { asked.push(key); return null; };
   k.portraits.ship(wedge); k.portraits.ship(k.campaign.run!.flagship);

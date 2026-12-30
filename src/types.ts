@@ -821,7 +821,7 @@ export interface CampaignGuards {
 }
 
 /** What something at a place brings. */
-export type PlaceGift = CampaignGoods & { blueprints?: Count; improvements?: Count; rareImprovements?: Count; refits?: Count; plans?: Count };
+export type PlaceGift = CampaignGoods & { blueprints?: Count; improvements?: Count; rareImprovements?: Count; mods?: Count };
 /** What stopping a whole convoy brings: ace pilots too. */
 export type ConvoyGift = PlaceGift & { aces?: Count };
 
@@ -850,7 +850,7 @@ export type PlaceGuards = CampaignGuards & {
 /** What there is for sale at a market, and what it costs. */
 export interface MarketLot {
   takes: CampaignGoods;
-  gives: CampaignGoods & { probes?: Count; blueprint?: boolean; refit?: boolean };
+  gives: CampaignGoods & { probes?: Count; blueprint?: boolean; mods?: Count };
 }
 
 /** The smugglers' market (src/market.ts). */
@@ -871,7 +871,7 @@ export interface CampaignOption {
   name: string;
   guards?: PlaceGuards;
   gives?: PlaceGift;
-  left?: 'ace' | 'blueprint' | 'part' | 'scrap';
+  left?: 'ace' | 'blueprint' | 'mod' | 'scrap';
   /** Hexes around the place. */
   uncovers?: Count;
   /** How much the alarm falls. */
@@ -1251,32 +1251,70 @@ export interface CampaignImprovement {
   room: number;
 }
 
-/** Something that makes the ark better, for good. */
-export interface CampaignRefit {
+/** What a mod of the ark does at one level: all of it, not only what it does more than the level before. */
+export interface ArkModLevel {
+  description: string;
+  /** What it takes to raise the mod to this level. */
+  metal?: NonNegative;
+  adds?: { moves?: Count; sight?: Count; signals?: Count; docks?: Count; probes?: Count; metal?: Count; wing?: Count };
+  atOnce?: boolean;
+  /** @maximum 60 */
+  guardSeconds?: Positive;
+  help?: {
+    kind: 'crate' | 'volley' | 'reserve';
+    /** @asType integer @minimum 1 @maximum 20 */
+    calls: number;
+    damage?: Positive;
+    forLosses?: boolean;
+    energy?: boolean;
+  };
+  lone?: { multiply: UpgradeStats; perksTwice?: boolean };
+  shipMetal?: Positive;
+  movesOn?: boolean;
+  fewerProbed?: Count;
+  unseen?: Count;
+  /** @minimum 0 @maximum 1 */
+  alarm?: number;
+  /** @exclusiveMinimum 0 @maximum 1 */
+  surprise?: number;
+  soonerAces?: Count;
+  /** @minimum 0 @maximum 1 */
+  pods?: number;
+  /** @minimum 0 @maximum 1 */
+  saves?: number;
+  /** @minimum 0 @maximum 1 */
+  recruits?: number;
+  /** @minimum 0 @maximum 1 */
+  scrap?: number;
+  /** @minimum 0 @maximum 1 */
+  tows?: number;
+}
+
+/** Something that is built into a slot of the ark and makes it better. (Not to be confused with a mod of the game: the player's tweaks.) */
+export interface ArkMod {
   /** @pattern ^[A-Za-z0-9_-]{1,64}$ */
   id: string;
   name: string;
   /** @pattern ^[Mm][MmLlHhVvCcSsQqTtAaZz0-9 ,.\-]*$ */
   icon: string;
-  description: string;
-  metal: NonNegative;
-  rare?: boolean;
-  /** @minItems 1 */
-  after?: string[];
-  adds?: { moves?: Count; sight?: Count; signals?: Count; docks?: Count; probes?: Count; metal?: Count; wing?: Count; calls?: Count };
-  help?: 'crate' | 'volley' | 'reserve';
+  /** @minItems 1 @maxItems 9 */
+  levels: ArkModLevel[];
+  offWith?: string[];
+}
+
+export interface ArkMods {
+  slots: { start: Count; most: Count };
+  /** @asType integer @minimum 1 @maximum 6 */
+  choices: number;
+  instead: Count;
   /** @minimum 0 @maximum 1 */
-  alarm?: number;
-  unseen?: Count;
-  soonerAces?: Count;
-  /** @minimum 0 @maximum 1 */
-  saves?: number;
-  /** @minimum 0 @maximum 1 */
-  pods?: number;
+  refund: number;
+  list: ArkMod[];
+  pairs: { needs: Record<string, Count>; text: string }[];
 }
 
 /** What a player can do in a campaign to unlock a start. */
-export type CampaignFeat = 'bays' | 'parts' | 'wins' | 'aces' | 'quests' | 'worlds' | 'trust' | 'starts';
+export type CampaignFeat = 'bays' | 'mods' | 'wins' | 'aces' | 'quests' | 'worlds' | 'trust' | 'starts';
 
 /** A way to set off on a campaign. */
 export interface CampaignStart {
@@ -1288,7 +1326,7 @@ export interface CampaignStart {
   crew: Count;
   ships: ShipId[];
   ace?: boolean;
-  refits?: string[];
+  mods?: string[];
   alarm?: NonNegative;
   patron?: string;
   unlock?: {
@@ -1411,7 +1449,7 @@ export interface CampaignConfig {
     rare: string[];
   };
   improvements: CampaignImprovement[];
-  refits: CampaignRefit[];
+  arkMods: ArkMods;
   platforms: PlatformConfig;
   mines: MineConfig;
   ambushes: AmbushConfig;

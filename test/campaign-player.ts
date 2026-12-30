@@ -1,7 +1,8 @@
 // A computer that plays the campaign (not a test file itself): it goes to the nearest place it knows of, takes it if it can,
 // and spends all it has on ships. For the tests, and to see how hard a campaign is.
 import { AIPilot } from '../src/ai.ts';
-import { crewCallsFor, sendHelp } from '../src/ark-help.ts';
+import { avengesNow, crewCallsFor, sendHelp, withoutCall } from '../src/ark-help.ts';
+import { modChoices, modsAboard, pickMod, raiseMod, skipMods } from '../src/ark-mods.ts';
 import type { Campaign } from '../src/campaign.ts';
 import { type CampaignBattle, howItWent } from '../src/campaign-battle.ts';
 import { hexDistance, hexesOf, sameHex, type Hex } from '../src/hex.ts';
@@ -21,10 +22,11 @@ export const worldOf = (game: GameConfig, { seats, teamFleets, seed, hazards, se
 /** Fly a battle with computers on both sides, and return the crew that is left, and how many of the first side came in. */
 export function flyBattle(game: GameConfig, battle: CampaignBattle): Battle {
   const world = worldOf(game, battle), pilots = world.ships.map((s, i) => new AIPilot(world, s, battle.seats[i].skill));
-  let { help } = battle, calls = help?.calls ?? 1;
+  let { help } = battle, avenged = 0;
   while (!world.over && world.time < MAX_SECONDS) {
     const kind = help && crewCallsFor(world, help);
-    if (kind && sendHelp(world, kind, help!) && !--calls) help = undefined;
+    if (kind && sendHelp(world, kind, help!)) help = withoutCall(help!, kind);
+    if (battle.help && avengesNow(world, battle.help, avenged) && sendHelp(world, 'volley', battle.help)) avenged++;
     world.step(pilots.map((p) => p.update()));
   }
   return howItWent(world);
@@ -46,10 +48,13 @@ function wayFrom(c: Campaign, goal: Hex): (h: Hex) => number {
   return ({ row, col }) => far.get(hexes[row * c.rules.map.width + col]) ?? Infinity;
 }
 
+/** The mods (ids) that it would have, the best first. */
+const LIKES = ['bays', 'crates', 'sickbay', 'docks', 'guns', 'scramble', 'salvage', 'drive', 'sensors', 'school', 'stealth', 'cradle'];
+
 /** Play one turn. `bold`: how many ships it wants before it goes for the flagship by itself. Once that hunts it, all docks full will do. */
 export function playTurn(c: Campaign, fly: Fly, bold = Infinity): void {
   const { state } = c, isReady = () => state.fleet.length >= (c.hunted ? Math.min(bold, c.ark.docks) : bold);
-  const refit = () => {
+  const spend = () => {
     // The first improvement that is any good to a ship: one it has in the fleet if there is one.
     while (c.choices.length) {
       const ids = [...state.fleet.map((s) => s.id), ...state.blueprints], pick = c.choices.flatMap(({ id }) => ids.flatMap((ship) => (c.canImprove(ship, id) ? [{ ship, id }] : [])))[0];
@@ -59,9 +64,12 @@ export function playTurn(c: Campaign, fly: Fly, bold = Infinity): void {
     // The strongest ship that a faction shares.
     for (let pick = shipPick(c); pick; pick = shipPick(c)) pickShip(c, pick.ships.reduce((a, b) => (b.score > a.score ? b : a)).id);
     c.fillAll();
-    // What makes the ark better: a launch bay once a ship waits for one, then the repair crates, a sick bay once it has a wing, and the rest only when there is no dock free for a ship.
-    for (const { id, adds, help } of c.rules.refits) if (adds?.wing ? state.fleet.length > c.launches : help === 'crate' && c.launches > 1) c.refit(id);
-    for (const { id, saves } of c.rules.refits) if (state.fleet.length >= (saves ? 3 : c.ark.docks)) c.refit(id);
+    // Of the mods to pick from, the one that it thinks most of. It raises those once there is no dock free for a ship, but a launch bay as soon as a ship waits for one.
+    while (modChoices(c).length) {
+      const picked = [...modChoices(c)].sort((a, b) => LIKES.indexOf(a.id) - LIKES.indexOf(b.id)).some((m) => pickMod(c, m.id));
+      if (!picked) skipMods(c);
+    }
+    for (const { mod: { id } } of modsAboard(c)) if (state.fleet.length >= (id === 'bays' ? c.launches + 1 : c.ark.docks)) raiseMod(c, id);
     for (;;) {
       const best = state.blueprints.filter((id) => c.canBuild(id) && state.crew >= c.costOf(id).crew).sort((a, b) => c.costOf(b).metal - c.costOf(a).metal)[0];
       if (!best) return;
@@ -69,7 +77,7 @@ export function playTurn(c: Campaign, fly: Fly, bold = Infinity): void {
     }
   };
   const fight = () => { if (c.battle) c.settle(...fly(c.battle)); };
-  refit();
+  spend();
   if (c.canAttackFlagship && isReady()) { c.attackFlagship(); fight(); return; }
   const crew = state.fleet.reduce((sum, s) => sum + s.crew, 0);
   const goals: Hex[] = isReady() ? [state.flagship] : state.places.filter((p) => !p.held && !c.kindOf(p).gate /* which bring nothing */ && c.isNoticed(p) && (crew > 25 || !p.guards[0].length));
@@ -85,7 +93,7 @@ export function playTurn(c: Campaign, fly: Fly, bold = Infinity): void {
   const [signal] = canHear(c);
   if (signal && !c.placeAt(state.ark)) takeReading(c, signal);
   if (c.options.length) { c.act(c.options.length - 1); fight(); }
-  refit();
+  spend();
   c.endTurn();
   fight(); // (if ships of the Dominion caught it)
 }

@@ -16,12 +16,13 @@ import { leftAt, nothingLeft } from './last-ark.ts';
 import { trialOf } from './vault.ts';
 import { listed } from './util.ts';
 import { difficultyOf, shipsLost, guardsOwner, MOST_LAUNCHES, surelyGuarded, type Campaign, type FleetShip, type Outcome, type Place, type Scanned } from './campaign.ts';
-import { caughtBy } from './campaign-battle.ts';
+import { isForOnePlayer, levelOf, modChoices, modsAboard, pairsOf, slotsOf, switchedOffBy } from './ark-mods.ts';
+import { caughtBy, surprise } from './campaign-battle.ts';
 import { type DominionNews, type Mover, raidersOf, turnsOf } from './dominion.ts';
 import { doneOf, startOf, type StartsRecord } from './campaign-starts.ts';
 import { SKILL_NAMES, type Skill } from './skill.ts';
 import type { Mode } from './modes.ts';
-import type { CampaignConfig, CampaignGift, CampaignOption, CampaignQuest, CampaignRefit, CampaignStart, ConvoyGift, ShipConfig } from './types.ts';
+import type { ArkMod, CampaignConfig, CampaignGift, CampaignOption, CampaignQuest, CampaignStart, ConvoyGift, ShipConfig } from './types.ts';
 
 const lowerFirst = (text: string): string => text.charAt(0).toLowerCase() + text.slice(1);
 export const turnsText = (n: number): string => `${n} turn${n === 1 ? '' : 's'}`;
@@ -34,19 +35,47 @@ const slowText = (moves: number, turns: number): string => `goes ${moves ? `only
 export const scansText = ({ has, needs }: Scanned): string => `${has} of ${needs}`;
 
 /** What something brings, in words: "20 metal and 1 blueprint". '' for nothing. */
-export const goodsText = ({ metal = 0, crew = 0, blueprints = 0, improvements = 0, rareImprovements = 0, refits = 0, plans = 0, aces = 0 }: CampaignGift & ConvoyGift): string =>
-  listed([metal && `${metal} metal`, crew && `${crew} crew`, blueprints && `${blueprints} blueprint${blueprints === 1 ? '' : 's'}`, improvements && `${improvements === 1 ? 'an improvement' : `${improvements} improvements`} of a blueprint`,
+export const goodsText = (goods: CampaignGift & ConvoyGift): string => listed(goodsIn(goods));
+/** The same, one by one. */
+const goodsIn = ({ metal = 0, crew = 0, blueprints = 0, improvements = 0, rareImprovements = 0, mods = 0, aces = 0 }: CampaignGift & ConvoyGift): string[] =>
+  [metal && `${metal} metal`, crew && `${crew} crew`, blueprints && `${blueprints} blueprint${blueprints === 1 ? '' : 's'}`, improvements && `${improvements === 1 ? 'an improvement' : `${improvements} improvements`} of a blueprint`,
     rareImprovements && `${rareImprovements === 1 ? 'a rare improvement' : `${rareImprovements} rare improvements`} of a blueprint`,
-    plans && `the plans of ${plans === 1 ? 'a rare part' : `${plans} rare parts`} for the ark`, refits && `${refits === 1 ? 'a rare part' : `${refits} rare parts`} for the ark, fitted for free`, aces && `${aces === 1 ? 'an ace pilot' : `${aces} ace pilots`}`].filter((s): s is string => !!s));
+    mods && `${mods === 1 ? 'a mod' : `${mods} mods`} for the ark`, aces && `${aces === 1 ? 'an ace pilot' : `${aces} ace pilots`}`].filter((s): s is string => !!s);
 
-/** What a part does for the ark. (A launch bay gives two players nothing at once, as they have a ship each without it.) */
-export const partText = (c: Campaign, one: CampaignRefit): string =>
-  (one.adds?.wing && !c.refits.includes(one) && c.ark.wing + one.adds.wing <= c.launches ? `${one.description}, which two players have already. The next bay needs this one` : one.description);
+/** What a mod does at a level, from 1 up. (Launch bays for two ships give two players nothing at once, as they have a ship each without them.) */
+export function modText(c: Campaign, { levels }: ArkMod, level: number): string {
+  const { description, adds } = levels[level - 1];
+  return `${description}${adds?.wing && c.pilots > 1 && c.rules.wing + adds.wing <= c.pilots ? ', which two players have already' : ''}.`;
+}
+/** Said of a mod that is for ships which fight one at a time, while there are two players. */
+export const ONE_PLAYER = 'Does nothing for two players, who fight side by side.';
+/** What picking this mod would do to those aboard, or they to it: what goes well together, and what switches something off. */
+export function modHints(c: Campaign, mod: ArkMod): { good: string[]; bad: string[] } {
+  const by = switchedOffBy(c, mod), off = levelOf(c, mod.id) ? [] : modsAboard(c).filter((m) => m.mod.offWith?.includes(mod.id)).map((m) => m.mod.name);
+  return {
+    good: pairsOf(c, mod.id).map(({ mods, text }) => `With ${listed(mods.filter((m) => m !== mod).map((m) => m.name))}: ${text}.`),
+    bad: [isForOnePlayer(c, mod) && ONE_PLAYER, by.length && `Does nothing as long as the ark has ${listed(by.map((m) => m.name))}.`, off.length && `Switches off ${listed(off)}.`].filter((s): s is string => !!s),
+  };
+}
+/** How many slots there are, and what opens another. */
+export function slotsText(c: Campaign): string {
+  const slots = slotsOf(c), used = modsAboard(c).length, { most } = c.rules.arkMods.slots;
+  const more = slots < most && c.state.places.some((p) => !p.held && c.weakens(p)) ? ' A Dominion world that you free opens another.' : '';
+  return `${used} of ${slots} slots in use.${more} You have ${goodsText({ metal: c.state.metal }) || 'no metal'}.`;
+}
+/** The ark's mods, for a screen reader. */
+export function modsNews(c: Campaign): string {
+  const choices = modChoices(c);
+  return [
+    slotsText(c), choices.length > 0 && `Pick one: ${choices.map((m) => [`${m.name}: ${modText(c, m, levelOf(c, m.id) + 1)}`, ...Object.values(modHints(c, m)).flat()].join(' ')).join(' ')}`,
+    ...modsAboard(c).map(({ mod, level }) => `Aboard: ${mod.name}, level ${level}. ${modText(c, mod, level)}`),
+  ].filter(Boolean).join(' ');
+}
 
 /** What a campaign begins with, for the player to pick from. */
-export function startText(rules: CampaignConfig, ships: readonly ShipConfig[], { ships: ids, metal, crew, refits = [], ace, alarm, patron }: CampaignStart): string {
-  const names = ids.flatMap((id) => ships.find((s) => s.id === id)?.name ?? []), parts = rules.refits.filter((r) => refits.includes(r.id)).map((r) => r.name.toLowerCase());
-  return [names.length && `${listed(names)}.`, `${metal || 'No'} metal, ${crew} crew.`, parts.length && `The ark has: ${listed(parts)}.`, ace && 'The first ship has an ace.', alarm && `The alarm starts at ${alarm} of ${rules.alarm.max}.`,
+export function startText(rules: CampaignConfig, ships: readonly ShipConfig[], { ships: ids, metal, crew, mods = [], ace, alarm, patron }: CampaignStart): string {
+  const names = ids.flatMap((id) => ships.find((s) => s.id === id)?.name ?? []), aboard = rules.arkMods.list.filter((m) => mods.includes(m.id)).map((m) => m.name.toLowerCase());
+  return [names.length && `${listed(names)}.`, `${metal || 'No'} metal, ${crew} crew.`, aboard.length && `The ark has: ${listed(aboard)}.`, ace && 'The first ship has an ace.', alarm && `The alarm starts at ${alarm} of ${rules.alarm.max}.`,
     patron && 'They trust you already.', patron && rules.factions.wary > 0 && 'Other factions will take longer.'].filter(Boolean).join(' ');
 }
 /** What a difficulty changes, next to the rules as they are. Empty if that is nothing. */
@@ -83,9 +112,9 @@ export function optionText(c: Campaign, place: Place, option: CampaignOption, i:
 
 /** What an option saves from the wreck of the last ark, if it is about that. */
 function leftText(c: Campaign, place: Place, i: number): string {
-  const { ace, ship, part } = leftAt(c, place, i) ?? {}, perk = ace && c.perks.find((p) => p.id === ace.perk);
+  const { ace, ship, mods } = leftAt(c, place, i) ?? {}, perk = ace && c.perks.find((p) => p.id === ace.perk);
   if (ace) return `${ace.name} is alive in there${perk ? `: ${lowerFirst(perk.description)}` : ''}`;
-  return ship ? `the blueprint of the ${ship.name}` : part ? `the ${lowerFirst(part.name)}: ${lowerFirst(part.description)}` : '';
+  return ship ? `the blueprint of the ${ship.name}` : mods ? listed(mods.map((m) => lowerFirst(m.name))).replace(' and ', ' or ') : '';
 }
 
 /** Does this option only tell of places, with none left to tell of? */
@@ -127,6 +156,7 @@ function platformFacts(c: Campaign, place: Place): [string, string][] {
 function battleFacts(c: Campaign, place: Place): [string, string][] {
   const { options } = c.kindOf(place), left = options.flatMap(({ guards }, i) => (guards && place.guards[i].length && surelyGuarded(options, i) ? [guards] : [])), crew = left.find((g) => g.multiply?.crew)?.multiply!.crew;
   return [
+    ...(options.some(({ guards }, i) => guards && place.guards[i].length && surelyGuarded(options, i) && surprise(c, place, i)) ? [['Unseen', 'They don\'t know that you are here. The first of them start short of crew.'] as [string, string]] : []),
     ...(options.some((_, i) => c.isDuel(place, i) && !guardedByCaptain(c, place, i) && !c.isTrial(place, i) && surelyGuarded(options, i)) ? [['A duel', 'Only the first ship of your fleet flies.'] as [string, string]] : []),
     ...(crew && !(captainOf(c, place) && c.isKnown(place)) ? [['Its crew', crew < 1 ? 'fewer than usual' : `${crew} times as many as usual`] as [string, string]] : []),
     ...trialFacts(c, place), ...convoyFacts(c, place), ...tugFacts(c, place), ...platformFacts(c, place),
@@ -396,11 +426,9 @@ function questActions(c: Campaign, q: QuestState): MapAction[] {
 }
 
 /** What something at the market is called, and what it is. */
-export function lotText(c: Campaign, { gives: { blueprint, refit, probes, ...goods } }: Lot): { name: string; detail: string } {
-  const part = refit && c.rules.refits.find((r) => r.id === refit);
-  const whole = [blueprint && { name: c.ships.find((s) => s.id === blueprint)!.name, detail: 'its blueprint' }, part && { name: part.name, detail: `a rare part: ${lowerFirst(part.description)}` }].filter((one) => !!one);
-  const all = listed([...whole.map((one) => one.name), goodsText(goods), probes ? probesText(probes) : ''].filter(Boolean));
-  return { name: all.charAt(0).toUpperCase() + all.slice(1), detail: whole.map((one) => one.detail).join(', ') };
+export function lotText(c: Campaign, { gives: { blueprint, probes, ...goods } }: Lot): { name: string; detail: string } {
+  const all = listed([...blueprint ? [c.ships.find((s) => s.id === blueprint)!.name] : [], ...goodsIn(goods), ...probes ? [probesText(probes)] : []]);
+  return { name: all.charAt(0).toUpperCase() + all.slice(1), detail: [blueprint && 'its blueprint', goods.mods && 'one of three, for you to pick'].filter(Boolean).join(', ') };
 }
 
 /** What the player reads over all there is to trade. */
@@ -490,7 +518,7 @@ export function outcomeText(came: Outcome | DominionNews, shipById: (id: string)
       came.came && outcomeText(came.came, shipById, questsAll),
     ].filter(Boolean).join(' ');
   }
-  const { metal, crew, blueprints, lost, scanned = [], offer, joined = [], weakened, quests = [], swung, blocked, through, probe, met, chasers = [], trust = [], toPick = [], saved, aces = [], gone = [], gotOut = [], boarded = [], fitted = [], plans = [], convoy, noShipFor, calmed, uncovered, slowed, probes, swapped, rival, told, trial, towedOff, found, wreckAhead } = came;
+  const { metal, crew, blueprints, lost, scanned = [], offer, joined = [], weakened, quests = [], swung, blocked, through, probe, met, chasers = [], trust = [], toPick = [], saved, aces = [], gone = [], gotOut = [], boarded = [], mods, recruits, scrap, convoy, noShipFor, calmed, uncovered, slowed, probes, swapped, rival, told, trial, towedOff, found, wreckAhead } = came;
   const names = (ids: string[]) => listed(ids.map((id) => shipById(id)?.name ?? id)), goods = goodsText({ metal, crew });
   return [
     wreckAhead && 'Your last ark is out there somewhere, broken. There may be something left in it to save.',
@@ -522,14 +550,15 @@ export function outcomeText(came: Outcome | DominionNews, shipById: (id: string)
     slowed && `The ark ${slowText(slowed.moves, slowed.turns)}.`,
     blueprints.length > 0 && `You can now build the ${names(blueprints)}.`,
     scanned.length > 0 && `Scans: ${listed(scanned.map((s) => `${shipById(s.id)?.name ?? s.id} ${scansText(s)}`))}.`,
-    ...fitted.map((one) => `The ark has a part that nobody builds any more. ${one.name}: ${one.description}.`),
-    ...plans.map((one) => `You can now build this into the ark. ${one.name}: ${one.description}.`),
+    mods && 'There is a mod to pick for the ark.',
     offer && 'There is an improvement to choose for one of your blueprints.',
     ...trust.map(({ name, by, now }) => `${name}: ${by > 0 ? '+' : '−'}${Math.abs(by)} trust, ${now} now.`),
     ...[...new Set(toPick)].map((name) => `${name} will share a ship with you: choose which.`),
     lost.length > 0 && `You lost the ${names(lost)}.`,
     gone.length > 0 && `${listed(gone)} won\'t come home.`,
     saved && `The sick bay saved ${saved} of the crew.`,
+    recruits && `${recruits} of the crew you beat joined you.`,
+    scrap && `The salvage yard got ${scrap} metal out of your lost ships.`,
     ...aces.map(({ id, name, wins }) => (wins ? `${name} has won ${wins} battles, and gets another perk.` : `The ${names([id])} is an ace now: ${name}.`)),
     found && `${found} was in the wreck, alive.${boarded.some((b) => b.name === found) ? '' : ' They wait for a ship without an ace.'}`,
     ...gotOut.filter((name) => !boarded.some((b) => b.name === name)).map((name) => `${name} got home in a pod.`),

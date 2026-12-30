@@ -3,9 +3,10 @@
 // browser until the next one begins, so nothing more than that is kept. The words are in src/campaign-words.ts.
 
 import { hexDistance, type Hex } from './hex.ts';
+import { newMods } from './ark-mods.ts';
 import { nothing } from './quests.ts';
 import type { Campaign, CampaignState, Outcome, Pilot, Place } from './campaign.ts';
-import type { CampaignConfig, CampaignPlace, CampaignRefit, ShipConfig } from './types.ts';
+import type { CampaignConfig, ArkMod, CampaignPlace, ShipConfig } from './types.ts';
 
 /** What was aboard an ark that was lost. */
 export interface LastArk {
@@ -13,12 +14,12 @@ export interface LastArk {
   ace?: Pilot;
   /** The ships (ids) that it could build, the best first. */
   blueprints: string[];
-  /** Its rare parts (ids), the dearest first. */
-  refits: string[];
+  /** Its mods (ids), those of the highest level first. (One from before there were mods had rare parts, `refits`, of which nothing is left.) */
+  mods?: string[];
 }
 
 /** What there is to save for an option: one of these. */
-export interface Left { ace?: Pilot; ship?: ShipConfig; part?: CampaignRefit }
+export interface Left { ace?: Pilot; ship?: ShipConfig; mods?: ArkMod[] }
 
 /** What the battle for it calls those who have found it. */
 export const SCAVENGERS = 'Scavengers';
@@ -33,7 +34,7 @@ export function wreckOf({ places }: CampaignConfig): CampaignPlace | undefined {
 export const betterAce = (a: Pilot | undefined, b: Pilot): Pilot => (a && (a.wins ?? 0) >= (b.wins ?? 0) ? a : b);
 
 /** What a campaign with this state leaves for the next one to find. Nothing, unless it was lost. (These rules may have come after it: whatever they don't have any more is left out.) */
-export function leftBy({ over, fallen, waiting, quests, blueprints, refits }: CampaignState, rules: CampaignConfig, ships: readonly ShipConfig[]): LastArk | undefined {
+export function leftBy({ over, fallen, waiting, quests, blueprints, mods = [] }: CampaignState, rules: CampaignConfig, ships: readonly ShipConfig[]): LastArk | undefined {
   if (over !== 'lost' || !wreckOf(rules)) return undefined;
   // (Also one whose ship is away for a quest: they never heard that the ark was gone.)
   const aces = [...fallen ? [fallen] : [], ...waiting ?? [], ...(quests ?? []).flatMap((q) => q.lent ?? q.entered ?? []).filter((s) => s.name)];
@@ -41,7 +42,7 @@ export function leftBy({ over, fallen, waiting, quests, blueprints, refits }: Ca
   return {
     ...(best ? { ace: { name: best.name, ...(best.perk ? { perk: best.perk } : {}) } } : {}),
     blueprints: ships.filter((s) => blueprints.includes(s.id)).sort((a, b) => b.score - a.score).map((s) => s.id),
-    refits: rules.refits.filter((r) => r.rare && refits?.includes(r.id)).sort((a, b) => b.metal - a.metal).map((r) => r.id),
+    ...(mods.length ? { mods: mods.toSorted((a, b) => b.level - a.level).map((m) => m.id) } : {}),
   };
 }
 
@@ -63,8 +64,8 @@ export function leftAt(c: Campaign, place: Place, option: number): Left | null {
   // (A tweak may have taken away a ship or a part since.)
   const first = <T>(ids: string[], of: (id: string) => T | undefined): T | undefined => ids.flatMap((id) => of(id) ?? [])[0];
   const ship = left === 'blueprint' && first(lastArk.blueprints, (id) => c.ships.find((s) => s.id === id && !blueprints.includes(id)));
-  const part = left === 'part' && first(lastArk.refits, (id) => c.rules.refits.find((r) => r.id === id && c.lacksPart(id)));
-  return left === 'ace' && lastArk.ace ? { ace: lastArk.ace } : ship ? { ship } : part ? { part } : null;
+  const mods = left === 'mod' ? newMods(c, lastArk.mods ?? []) : [];
+  return left === 'ace' && lastArk.ace ? { ace: lastArk.ace } : ship ? { ship } : mods.length ? { mods } : null;
 }
 
 /** Is this option about something of the last ark's that isn't there? (Its scrap is only for whoever finds nothing else in it.) */
@@ -74,9 +75,12 @@ export function nothingLeft(c: Campaign, place: Place, option: number): boolean 
 }
 
 /** Save it. An ace has the wins it takes to be one, and waits for a ship (`Campaign.board`). */
-export function save(c: Campaign, { ace, ship, part }: Left): Outcome {
+export function save(c: Campaign, { ace, ship, mods }: Left): Outcome {
   const { state } = c;
-  if (part) return c.fitPart(part.id);
+  if (mods) {
+    (state.modOffers ??= []).push(mods.map((m) => m.id));
+    return { ...nothing(), mods: true };
+  }
   if (ship) {
     c.learnFrom(ship.id);
     return { ...nothing(), blueprints: [ship.id] };
@@ -88,7 +92,7 @@ export function save(c: Campaign, { ace, ship, part }: Left): Outcome {
 }
 
 /** Is this anything like what could have been aboard? (It may name what a tweak has taken away since: that is left out.) */
-export function lastArkFits({ ace, blueprints, refits }: LastArk): boolean {
+export function lastArkFits({ ace, blueprints, mods = [] }: LastArk): boolean {
   const names = (list: unknown[]) => list.every((id) => typeof id === 'string');
-  return (ace === undefined || (typeof ace.name === 'string' && names([ace.perk ?? '']))) && names(blueprints) && names(refits);
+  return (ace === undefined || (typeof ace.name === 'string' && names([ace.perk ?? '']))) && names(blueprints) && names(mods);
 }

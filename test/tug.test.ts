@@ -17,6 +17,7 @@ import { goalOf, shareOfPush, towerOf } from '../src/sim/tug.ts';
 import { callWayOut, wayOutOf } from '../src/sim/way-out.ts';
 import type { Hulk, Ship } from '../src/entities.ts';
 import type { GameConfig, ShipConfig } from '../src/types.ts';
+import { setOut } from './campaign-game.ts';
 import { byId, calm, run, weightless } from './arena.ts';
 import { openGame } from './bare-game.ts';
 import { flyBattle, worldOf } from './campaign-player.ts';
@@ -615,7 +616,7 @@ test('in the game: the wreck is brought home, or it is gone from the map', async
   for (const side of [0, 1]) {
     const p = await openGame(), { game: g } = p;
     g.setMode('campaign');
-    g.campaign.startNew(3);
+    setOut(g, 3);
     const c = g.campaign.run!, y = c.state.places.find((p) => p.kind === 'tug')!;
     c.state.terrain = [];
     c.state.ark = { row: y.row, col: y.col };
@@ -635,7 +636,7 @@ test('in the game: the wreck is brought home, or it is gone from the map', async
 test('in the game: a ship that burns up is a tow job lost', async () => {
   const p = await openGame(), { game: g } = p;
   g.setMode('campaign');
-  g.campaign.startNew(3);
+  setOut(g, 3);
   const c = g.campaign.run!;
   c.state.terrain = [];
   c.state.factions = []; // (so that no trust brings blueprints of its own)

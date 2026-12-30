@@ -4,7 +4,7 @@
 import { HALF_TURN, normAngle, QUARTER_TURN, turned } from './angles.ts';
 import { spawnProjectile } from './sim/projectiles.ts';
 import { orbitVelocity } from './sim/power-ups.ts';
-import { partnersOf, shipAfter } from './sim/gates.ts';
+import { lastFlown, partnersOf, shipAfter, waitOf } from './sim/gates.ts';
 import { cos, sin } from './trig.ts';
 import type { World } from './sim.ts';
 import type { Point, Ship, Transport } from './entities.ts';
@@ -14,10 +14,21 @@ import type { CampaignHelp, ShipConfig } from './types.ts';
 export const HELP_KINDS = ['crate', 'volley', 'reserve'] as const;
 export type HelpKind = (typeof HELP_KINDS)[number];
 
-/** What the help in a battle is like: `kinds` are those the ark has the parts for (all, if left out), and `calls` how often it can be called (once, if left out). */
-export interface ArkHelp extends CampaignHelp { kinds?: HelpKind[]; calls?: number }
+/** What the help in a battle is like. */
+export interface ArkHelp extends CampaignHelp {
+  /** How often the ark can do each thing: not at all what is left out here, or each once if there is no list. */
+  calls?: Partial<Record<HelpKind, number>>;
+  /** It fires a volley by itself for each ship that is lost. */
+  avenges?: boolean;
+  /** A crate comes with energy for all of the ark's ships. */
+  energy?: boolean;
+}
+/** How often the ark can do this in a battle. */
+export const callsOf = ({ calls }: ArkHelp, kind: HelpKind): number => (calls ? calls[kind] ?? 0 : 1);
 /** Does the ark have what it takes for this? */
-export const hasHelp = ({ kinds }: ArkHelp, kind: HelpKind): boolean => !kinds || kinds.includes(kind);
+export const hasHelp = (help: ArkHelp, kind: HelpKind): boolean => callsOf(help, kind) > 0;
+/** The same help after this call. */
+export const withoutCall = (help: ArkHelp, kind: HelpKind): ArkHelp => ({ ...help, calls: Object.fromEntries(HELP_KINDS.map((one) => [one, callsOf(help, one) - (one === kind ? 1 : 0)])) });
 
 /** The side that the ark is on. */
 const ARKS = 0;
@@ -58,16 +69,27 @@ export function canHelp(world: World, kind: HelpKind, seat?: number): boolean {
 export function sendHelp(world: World, kind: HelpKind, help: ArkHelp, seat?: number): boolean {
   if (!hasHelp(help, kind) || !canHelp(world, kind, seat)) return false;
   const ship = helped(world, seat)!;
-  if (kind === 'crate') sendCrate(world, ship, help.crate);
+  if (kind === 'crate') {
+    sendCrate(world, ship, help.crate);
+    if (help.energy) for (const s of world.ships) if (s.alive && s.side === ARKS) s.energy = Math.max(s.energy, s.cfg.energy.max);
+  }
   else if (kind === 'volley') sendVolley(world, ship, help.volley);
   else {
-    const seat = spareSeat(world)!, { waitSeconds, openSeconds } = world.game.match.gate;
+    const seat = spareSeat(world)!, { openSeconds } = world.game.match.gate;
     // (Its gate opens at once, unless partners whose ships were lost are still waiting for theirs, which come before it.)
-    seat.lostFor = Math.min(Math.max(0, waitSeconds - openSeconds), ...partnersOf(world, seat).filter((s) => !s.alive && !s.onCall).map((s) => s.lostFor));
+    seat.lostFor = Math.min(Math.max(0, waitOf(world, seat) - openSeconds), ...partnersOf(world, seat).filter((s) => !s.alive && !s.onCall).map((s) => s.lostFor));
     seat.onCall = 'called';
   }
   return true;
 }
+
+/** How many of the ark's own ships have been lost in this battle so far. */
+export function shipsDown(world: World): number {
+  const own = partnersOf(world, world.ships.find((s) => s.side === ARKS)!);
+  return 1 + lastFlown(own) - own.filter((s) => !s.onCall && (s.alive || s.left)).length;
+}
+/** Should the ark fire by itself now, after this many volleys that it did fire for lost ships? It waits until there is a ship of its own to fire past. */
+export const avengesNow = (world: World, help: ArkHelp, fired: number): boolean => !!help.avenges && hasHelp(help, 'volley') && fired < shipsDown(world) && canHelp(world, 'volley');
 
 const CREW_ASKS: readonly HelpKind[] = ['crate', 'reserve', 'volley'];
 /** What a crew that flies by itself calls for now, once the ship in front has lost half its people: a crate if the ark has any, or else what it has, and one thing at a time. */

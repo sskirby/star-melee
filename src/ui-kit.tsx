@@ -318,4 +318,4 @@ export const Picture = ({ url, className }: { url: string | undefined; className
   url ? <img src={url} alt="" draggable={false} className={cx('object-contain', className)} /> : <span className={className} />;
 
 /** A small faded line of details. */
-export const Detail = ({ children }: Children) => <div className="text-xs opacity-70 phone:text-2xs">{children}</div>;
+export const Detail = ({ className, children }: Children & { className?: string }) => <div className={cx('text-xs opacity-70 phone:text-2xs', className)}>{children}</div>;

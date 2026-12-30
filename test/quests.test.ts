@@ -1,6 +1,7 @@
 // The campaign's quests (src/quests.ts): the shipped cards, on small maps, with the battles settled by hand.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { type FittedMod, modChoices } from '../src/ark-mods.ts';
 import { Campaign, campaignRules, parseCampaign, type Outcome } from '../src/campaign.ts';
 import { caughtBy, foeName } from '../src/campaign-battle.ts';
 import { wayOf } from '../src/dominion.ts';
@@ -12,6 +13,8 @@ import { outcomeText } from '../src/campaign-words.ts';
 import type { CampaignQuest } from '../src/types.ts';
 
 const loaded = loadConfig(readJson), { ships, gauntlet: { upgrades } } = loaded, shipped = campaignRules(loaded);
+/** An ark with every mod at its highest level. */
+const ALL_MODS: FittedMod[] = shipped.arkMods.list.map((m) => ({ id: m.id, level: m.levels.length }));
 const places = (...ids: string[]) => shipped.places.filter((p) => ids.includes(p.id)).map((p) => ({ ...p, count: 1 }));
 const start = (list: CampaignQuest[] = shipped.quests.list, seed = 1, kinds = ['call', 'barracks', 'mine']) =>
   Campaign.start({ ...shipped, terrain: shipped.terrain.map((one) => ({ ...one, count: 0 })), places: places(...kinds), quests: { ...shipped.quests, list } }, ships, seed, upgrades);
@@ -378,9 +381,9 @@ test('quests go on while the flagship hunts the ark, and new ones can be taken o
 test('every quest pays more than a battle does, however it ends, as it takes several turns', () => {
   const { shop, swaps } = shipped.places.find((p) => p.id === 'market')!.options[0].market!;
   // Everything in metal: at the smugglers' prices, with an improvement at what a patrol pays (it takes a battle to save the scientists) and a rare one at two. A ship is worth its cost.
-  const price = (what: 'blueprint' | 'refit') => shop.goods.find((lot) => lot.gives[what])!.takes.metal!, sold = swaps.find((s) => s.takes.crew)!, perCrew = sold.gives.metal! / sold.takes.crew!;
+  const price = (what: 'blueprint' | 'mods') => shop.goods.find((lot) => lot.gives[what])!.takes.metal!, sold = swaps.find((s) => s.takes.crew)!, perCrew = sold.gives.metal! / sold.takes.crew!;
   const patrol = shipped.places.find((p) => p.id === 'patrol')!.options[0].gives!.metal!, battle = patrol + price('blueprint') / shipped.blueprints.scans; // (and a scan)
-  const worthOf: Record<string, number> = { metal: 1, crew: perCrew, blueprints: price('blueprint'), blueprint: price('blueprint'), refits: price('refit'), improvements: patrol, rareImprovements: 2 * patrol, weakens: 0, alarm: 0 };
+  const worthOf: Record<string, number> = { metal: 1, crew: perCrew, blueprints: price('blueprint'), blueprint: price('blueprint'), mods: price('mods'), improvements: patrol, rareImprovements: 2 * patrol, weakens: 0, alarm: 0 };
   for (const { id, ship, score: [least, most] = [0, Infinity], steps, gives } of shipped.quests.list) {
     const about = ships.filter((s) => (ship === 'new' ? s.score >= least && s.score <= most : ship === 'lost' || s.id === ship)), campaign = Campaign.start(shipped, ships, 1), cheapest = Math.min(...about.map((s) => campaign.costOf(s.id)).map((cost) => cost.metal + cost.crew * perCrew));
     const endings = steps.flatMap((s) => s.choose?.map((e) => e.gives) ?? []), costs = steps.reduce((n, { give }) => n + (give ? give.metal + give.crew * perCrew : 0), 0);
@@ -812,10 +815,10 @@ test('tournament: each of the three rounds draws a foe of its own strength', () 
   assert.ok(foes.every((id, i) => { const { score } = shipById(ships, id); return score >= bands[i][0] && score <= bands[i][1]; }));
 });
 
-test('tournament: winning all three duels gives a rare part', () => {
+test('tournament: winning all three duels gives a mod for the ark', () => {
   const { c, came } = tournamentWon();
-  assert.deepEqual([came.quests, came.fitted?.length, came.won], [[{ id: 'tournament', how: 'done' }], 1, true]);
-  assert.ok(c.rules.refits.find((r) => r.name === came.fitted![0].name)!.rare);
+  assert.deepEqual([came.quests, came.mods, came.won], [[{ id: 'tournament', how: 'done' }], true, true]);
+  assert.equal(modChoices(c).length, 3);
 });
 
 test('tournament: then the ship is back with the fleet, with the crew it had left', () => {
@@ -824,7 +827,7 @@ test('tournament: then the ship is back with the fleet, with the crew it had lef
 });
 
 test('between two duels the player can walk away with the ship, but not from the first, nor from afar', () => {
-  const at = entered(), { c, q } = at, n = c.state.fleet.length;
+  const at = entered(), { c, q } = at, n = c.state.fleet.length, offers = c.state.modOffers?.length;
   assert.equal(walkAway(c, q), null, 'nobody has flown yet');
   round(at, 2);
   delete c.state.busy;
@@ -833,7 +836,7 @@ test('between two duels the player can walk away with the ship, but not from the
   assert.equal(walkAway(c, q), null);
   c.state.ark = ark;
   assert.deepEqual(walkAway(c, q)!.quests, [{ id: 'tournament', how: 'left', back: 'iron_swarm' }]);
-  assert.deepEqual([c.state.quests, c.state.fleet.length, c.state.fleet[0].crew, c.state.refits ?? [], c.state.busy], [[], n, 2, [], true], 'the first of the fleet again');
+  assert.deepEqual([c.state.quests, c.state.fleet.length, c.state.fleet[0].crew, c.state.modOffers?.length, c.state.busy], [[], n, 2, offers, true], 'the first of the fleet again');
 });
 
 test('a duel that is lost, or that neither ship survives, is the end of the tournament', () => {
@@ -901,7 +904,7 @@ test('nobody pays to enter without a ship, and a call whose prize is gone is for
   assert.equal(q.step, 1);
   const other = start(), call = callOf(other);
   call.quest = { id: 'tournament' };
-  Object.assign(other.state, { refits: shipped.refits.filter((r) => r.rare).map((r) => r.id), ark: { row: call.row, col: call.col - 1 }, moved: 0 });
+  Object.assign(other.state, { mods: ALL_MODS, ark: { row: call.row, col: call.col - 1 }, moved: 0 });
   other.move(call);
   assert.ok(call.quest!.id !== 'tournament');
 });
@@ -1169,16 +1172,16 @@ test('no other quest is drawn on a hidden signal', () => {
   }
 });
 
-test('a quest that ends where another does is paid once, though the first gives a rare part', () => {
+test('a quest that ends where another does is paid once, though the first gives a mod', () => {
   for (const steps of [[{ ...step, go: { distance: [2, 3] as [number, number] } }], [{ ...step, go: { distance: [2, 3] as [number, number] } }, { ...step, hold: 3 }]]) {
     const other: CampaignQuest = { ...shipped.quests.list[0], id: 'other', ship: undefined, steps, gives: { metal: 100 } };
-    const card: CampaignQuest = { ...other, id: 'own', steps: [{ ...step, go: { distance: [2, 3] } }], gives: { refits: 1 } }, c = start([card, other]);
+    const card: CampaignQuest = { ...other, id: 'own', steps: [{ ...step, go: { distance: [2, 3] } }], gives: { mods: 1 } }, c = start([card, other]);
     for (const { id } of [card, other]) takeOn(c, { id }, c.state.ark);
     const [one, two] = c.state.quests!;
     c.state.ark = { ...one.at };
     two.at = { ...one.at };
     const came = arrive(c)!;
-    assert.equal(came.fitted?.length, 1);
+    assert.ok(came.mods);
     assert.deepEqual([came.metal, came.quests!.filter((q) => q.id === 'other').length, c.state.quests!.length], steps.length > 1 ? [0, 0, 1] : [100, 1, 0]);
   }
 });
@@ -1224,14 +1227,13 @@ test('a kept tournament that could not be is refused, and nobody calls for one w
   }
   Object.assign(q, good);
   assert.ok(parse());
-  const comes = (refits: string[]) => {
+  const comes = (mods: FittedMod[]) => {
     const other = start([shipped.quests.list.find((one) => one.id === 'tournament')!]), call = callOf(other);
-    Object.assign(other.state, { refits, ark: { row: call.row, col: call.col - 1 }, moved: 0 });
+    Object.assign(other.state, { mods, ark: { row: call.row, col: call.col - 1 }, moved: 0 });
     other.move(call);
     return call.quest?.id;
   };
-  const rare = shipped.refits.filter((r) => r.rare).map((r) => r.id);
-  assert.deepEqual([comes(rare.slice(1)), comes(rare)], ['tournament', undefined]);
+  assert.deepEqual([comes(ALL_MODS.slice(1)), comes(ALL_MODS)], ['tournament', undefined]);
 });
 
 /** A quest of 2 turns that holds on for 4 first, and then asks for a choice. */

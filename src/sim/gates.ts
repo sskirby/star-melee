@@ -75,6 +75,12 @@ export function swapShip(world: World, seat: number, cfg: ShipConfig): void {
   world.ships[seat] = Object.assign(another(world, was, cfg), { x, y, vx, vy, angle });
 }
 
+/** How long after a ship is lost its player's next one comes in, in seconds. */
+export function waitOf(world: World, lost: Ship): number {
+  const { waitSeconds, openSeconds } = world.game.match.gate;
+  return world.seats[world.ships.indexOf(lost)].prompt ? Math.min(openSeconds, waitSeconds) : waitSeconds;
+}
+
 /** How big a gate for this ship is. */
 const gateSize = (cfg: ShipConfig): number => cfg.radius * SIZE;
 
@@ -83,7 +89,7 @@ export const stands = (g: Gate): boolean => !!(g.exit || g.goal);
 
 /** One step of the gates: open them for the ships that were lost, send the next ones through, and close them. */
 export function updateGates(world: World): void {
-  const { waitSeconds, openSeconds } = world.game.match.gate, over = world.held || world.endTimer !== null;
+  const { openSeconds } = world.game.match.gate, over = world.held || world.endTimer !== null;
   // (Once the fight is decided, or their side is leaving it, nobody comes through any more: a gate that was opening goes back to closed.)
   const inVain = (g: Gate) => over || (!stands(g) && world.sides[g.player] === world.leaving);
   for (const g of world.gates) g.t = stands(g) && !over ? Math.max(0, g.t - world.dt) : g.t + (inVain(g) && g.t > 0 ? world.dt : -world.dt);
@@ -104,7 +110,7 @@ export function updateGates(world: World): void {
   // (Last, as a new gate keeps away from where the ships are going. It takes a step at least, or its ship would never find it.)
   for (const s of world.ships) {
     if (s.alive || s.onCall === 'free' || over || shipsToCome(world, s) <= 0 || gateOf(world, s)) continue;
-    const ambush = isDue(world, s) && world.ambush?.side === s.side ? world.ambush : undefined, warning = ambush?.spec.warning ?? openSeconds;
+    const ambush = isDue(world, s) && world.ambush?.side === s.side ? world.ambush : undefined, warning = ambush?.spec.warning ?? openSeconds, waitSeconds = waitOf(world, s);
     if (s.lostFor < waitSeconds - warning) continue;
     open(world, s, Math.max(world.dt / 2, waitSeconds - s.lostFor), ambush);
   }
@@ -148,7 +154,7 @@ function nearestShip(world: World, at: Point): number {
 function nextShip(world: World, lost: Ship, gate: Gate): Ship {
   const s = another(world, lost, shipAfter(world, lost)!);
   world.arena.place(s, gate.x, gate.y);
-  s.arriving = world.game.match.gate.guardSeconds;
+  s.arriving = world.seats[world.ships.indexOf(lost)].guardSeconds ?? world.game.match.gate.guardSeconds;
   return s;
 }
 

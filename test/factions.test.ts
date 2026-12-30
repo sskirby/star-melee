@@ -8,6 +8,7 @@ import { factionCard, factionsOf, type FactionState, helped, holdsHome, knownFac
 import { hexDistance, sameHex, type Hex } from '../src/hex.ts';
 import { advance, both, cardOf, fail, questsOf, takeOn } from '../src/quests.ts';
 import { linesOver } from '../src/campaign-map.ts';
+import { setOut } from './campaign-game.ts';
 import { openGame } from './bare-game.ts';
 import { readJson, wellEquipped } from './helpers.ts';
 import { upgraded } from '../src/upgrades.ts';
@@ -438,7 +439,7 @@ test('larger ships whose blueprints were improved for more crew still have a ful
 async function trusted() {
   const p = await openGame(), { game } = p;
   game.setMode('campaign');
-  game.campaign.startNew(7);
+  setOut(game);
   const c = game.campaign.run!, [f] = factionsOf(c);
   c.uncover(f.home);
   f.trust = steps.great;

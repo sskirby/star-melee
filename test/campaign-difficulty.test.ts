@@ -9,7 +9,7 @@ import { loadConfig } from '../src/config.ts';
 import { SKILLS, type Skill } from '../src/skill.ts';
 import { openGame, type BareGame } from './bare-game.ts';
 import { counted } from './fakes/reports.ts';
-import { readJson } from './helpers.ts';
+import { equip, readJson } from './helpers.ts';
 
 const loaded = loadConfig(readJson), { ships, gauntlet: { upgrades } } = loaded, rules = campaignRules(loaded), RECORD = 'kirbyMelee.campaignStarts';
 const begin = (difficulty?: Skill, seed = 7) => Campaign.start(rules, ships, seed, upgrades, undefined, undefined, difficulty);
@@ -41,9 +41,9 @@ test('the flagship is flown worse on easy', () => {
 });
 
 /** How much the alarm rises in a turn. */
-function rise(difficulty: Skill, refits: string[] = []): number {
+function rise(difficulty: Skill, stealth = 0): number {
   const c = begin(difficulty);
-  c.state.refits = refits;
+  if (stealth) equip(c, { stealth });
   c.endTurn();
   return c.state.alarm;
 }
@@ -52,7 +52,7 @@ test('the alarm rises more slowly on easy, and faster on hard', () => {
   assert.ok(rise('normal') < rise('hard'), 'hard');
 });
 
-test('a signal jammer halves the alarm of an easy campaign too', () => assert.ok(Math.abs(rise('easy', ['jammer']) - rise('easy') / 2) < 0.002));
+test('stealth plating of level 2 halves the alarm of an easy campaign too', () => assert.ok(Math.abs(rise('easy', 2) - rise('easy') / 2) < 0.002));
 
 test('a map is the same on every difficulty', () => assert.deepEqual({ ...begin('hard').state, difficulty: undefined }, { ...begin().state, difficulty: undefined }));
 

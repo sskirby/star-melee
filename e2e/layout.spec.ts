@@ -3,7 +3,7 @@
 // test of its part of the game here, with as much on it as there can be: that takes a tenth of a second, a test of its own several seconds.
 //
 // A test here is a walk through many screens, as opening the page is what takes the time. A failure names the screen and the size.
-import { editorText, expect, noPixels, openGame, setEditorText, test } from './fixtures.ts';
+import { editorText, expect, noPixels, openGame, setEditorText, test, WELL_EQUIPPED } from './fixtures.ts';
 import type { Page } from '@playwright/test';
 import type { NetLink } from '../src/net.ts';
 import type { Received, StartInfo } from '../src/protocol.ts';
@@ -385,7 +385,7 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
     const heights = await page.evaluate(() => {
       const g = window.kirbyMelee;
       g.setMode('campaign');
-      g.campaign.startNew(7);
+      window.setOut(7);
       const { state } = g.campaign.run!;
       Object.assign(state, { metal: 999, crew: 999, turn: 40 });
       for (const p of state.places) p.held = true; // (which bring something every turn)
@@ -403,9 +403,9 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
     await look(page, 'how to set off', { fits: 'but on phones' });
     await page.evaluate(() => {
       const g = window.kirbyMelee;
-      g.campaign.startNew(7);
+      window.setOut(7);
       const { state } = g.campaign.run!;
-      Object.assign(state, { metal: 500, crew: 500, turn: 40, alarm: 19, blueprints: g.config.ships.map((s) => s.id), offers: [['engine', 'gyros', 'mass']], improved: Object.fromEntries(state.fleet.map((s) => [s.id, ['engine', 'gyros', 'focus']])) });
+      Object.assign(state, { metal: 500, crew: 500, turn: 40, alarm: 19, blueprints: g.config.ships.map((s) => s.id), mods: ['bays', 'cradle', 'stealth', 'sensors', 'sickbay'].map((id, i) => ({ id, level: 3 - i % 2 })), modOffers: [['scramble', 'crates', 'guns']], offers: [['engine', 'gyros', 'mass']], improved: Object.fromEntries(state.fleet.map((s) => [s.id, ['engine', 'gyros', 'focus']])) });
       while (state.fleet.length < 7) state.fleet.push({ ...state.fleet[0], id: 'dominion_wedge', crew: 32 });
       Object.assign(state.fleet[0], { name: 'Old Grudge', perk: 'reactor' });
       g.render();
@@ -422,11 +422,11 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
     await look(page, 'the menu with a large fleet', { fits: 'but on phones' });
     // Battles: against the flagship (three a side), and a duel, with the longest names there are.
     for (const duel of [false, true]) {
-      await page.evaluate((duel) => {
+      await page.evaluate(({ duel, mods }) => {
         const g = window.kirbyMelee;
-        g.campaign.startNew(7);
+        window.setOut(7);
         const { state } = g.campaign.run!, long = [...g.config.ships].sort((a, b) => b.name.length - a.name.length)[0];
-        Object.assign(state, { fleet: Array.from({ length: 4 }, () => ({ ...state.fleet[0], id: long.id })), ark: { ...state.flagship }, refits: ['bay-2', 'bay-3', 'crates', 'guns', 'scramble'] });
+        Object.assign(state, { fleet: Array.from({ length: 4 }, () => ({ ...state.fleet[0], id: long.id })), ark: { ...state.flagship }, mods });
         state.escorts.length = 2;
         g.campaign.onMap((x) => x.attackFlagship());
         if (duel) {
@@ -437,7 +437,7 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
         g.startsIn = 0;
         for (const s of g.world!.ships) s.invuln = 999;
         g.tick(1 / 60);
-      }, duel);
+      }, { duel, mods: WELL_EQUIPPED });
       await expect(page.locator('#ark-bar button').first()).toBeVisible();
       const what = `a battle, ${duel ? 'one' : 'three'} a side`;
       await look(page, what);

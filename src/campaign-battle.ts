@@ -25,10 +25,13 @@ import type { HazardLevel } from './hazard-level.ts';
 import type { Ship, World } from './sim.ts';
 import { skillAbove, type Skill } from './skill.ts';
 import type { ArkHelp } from './ark-help.ts';
-import type { CampaignGuards, FittedShip, WayOutConfig } from './types.ts';
+import { workingOf } from './ark-mods.ts';
+import type { ArkModLevel, CampaignGuards, FittedShip, WayOutConfig } from './types.ts';
 
 /** Sets the draw of who gets out of a ship that was lost apart from the campaign's others. */
 const POD_SEED = 0x90d5;
+/** The same for which beaten ship is towed home. */
+const TOW_SEED = 0x70ed;
 
 /** What a battle starts with: the player's side is 0, and player 0 flies the first ship. */
 export interface CampaignBattle {
@@ -86,11 +89,25 @@ export function foeName(c: Campaign): string | true {
   return quest ? stepOf(c, quest).fight!.foe || true : at && (at.place.after || captainFought(c, at) || c.isTrial(at.place, at.option)) ? at.place.name : at && c.kindOf(at.place).insteadOf !== undefined ? SCAVENGERS : true;
 }
 
-/** What the ark can do in a battle, if it has the parts for anything. */
+/** What the ark can do in a battle, if it has the mods for anything. */
 function helpOf(c: Campaign): ArkHelp | undefined {
-  const kinds = [...new Set(c.refits.flatMap((r) => r.help ?? []))];
-  return kinds.length ? { ...c.rules.help, kinds, calls: c.ark.calls } : undefined;
+  const all = workingOf(c).flatMap((m) => m.help ?? []), { volley } = c.rules.help, calls: ArkHelp['calls'] = {};
+  for (const { kind, calls: n } of all) calls[kind] = (calls[kind] ?? 0) + n;
+  const damage = all.reduce((n, h) => n * (h.kind === 'volley' ? h.damage ?? 1 : 1), volley.damage);
+  return all.length ? { ...c.rules.help, volley: { ...volley, damage }, calls, ...(all.some((h) => h.forLosses) ? { avenges: true } : {}), ...(all.some((h) => h.energy) ? { energy: true } : {}) } : undefined;
 }
+
+/** The part of their crew that the first ships of a place start with, as the ark comes upon them. Undefined if they know that it is about, or it has nothing for that. */
+export function surprise(c: Campaign, place: Place, option: number): number | undefined {
+  const share = Math.min(1, ...workingOf(c).map((m) => m.surprise ?? 1));
+  return share < 1 && !c.state.trail && !c.hunted && !c.kindOf(place).moves && duelOf(c, place) !== option && !c.isTrial(place, option) ? share : undefined;
+}
+
+/** How the ark's next ships come in: sooner, or safer. */
+const gatesOf = (mods: readonly ArkModLevel[]): Pick<Seat, 'prompt' | 'guardSeconds'> => {
+  const guards = mods.flatMap((m) => m.guardSeconds ?? []);
+  return { ...(mods.some((m) => m.atOnce) ? { prompt: true } : {}), ...(guards.length ? { guardSeconds: Math.max(...guards) } : {}) };
+};
 
 /** The battle that is on, as it starts: the same however often it is asked for, so a page that is loaded again can't change it. */
 export function battleOf(c: Campaign): CampaignBattle | null {
@@ -108,7 +125,8 @@ export function battleOf(c: Campaign): CampaignBattle | null {
     if (trial) mine = c.shipsOf(at.place.guards[at.option]);
     else if (duel) mine = mine.slice(0, 1);
     const captain = captainFought(c, at);
-    theirs = (captain ? [captain] : c.shipsOf(at.place.guards[at.option])).map((s): FittedShip => (multiply ? upgraded(s, multiply) : s)).map((s) => (weak ? { ...s, aboard: Math.ceil(s.crew * weak) } : s));
+    const caught = 'option' in (battle as object) ? surprise(c, at.place, at.option) : undefined, first = c.enemyLaunches(c.state.ark), shareOf = (i: number) => Math.min(weak ?? 1, (i < first && caught) || 1);
+    theirs = (captain ? [captain] : c.shipsOf(at.place.guards[at.option])).map((s): FittedShip => (multiply ? upgraded(s, multiply) : s)).map((s, i) => (shareOf(i) < 1 ? { ...s, aboard: Math.ceil(s.crew * shareOf(i)) } : s));
   } else theirs = [c.flagship, ...c.shipsOf(c.escorts)];
   const odd = oddityOf(c) ?? { multiply: undefined, setting: undefined };
   const lasts = holdOut && !convoy ? holdOut : null, protects = !!ward && !!lasts?.toTheEnd && !!fight;
@@ -122,9 +140,10 @@ export function battleOf(c: Campaign): CampaignBattle | null {
   const ambushed = waits && !convoy && !holdOut && !tug;
   const arrival = (place: number) => (lasts ? { arrives: lasts.first + lasts.every * place } : ambushed ? { arrives: ambushes.after } : {});
   const places = placesInTeam(sides), rebels = battle === 'flagship' ? c.shipsOf(c.rebels).map(changed) : [];
-  const seats: CampaignBattle['seats'] = teamSeats(teamFleets, sides).map((seat, i) => ({ ...seat, ...(seat.side ? { skill: skillAbove(skill, c.difficulty.enemySkill), ...arrival(places[i]) } : { skill: 'normal' }) }));
+  const gates = gatesOf(workingOf(c));
+  const seats: CampaignBattle['seats'] = teamSeats(teamFleets, sides).map((seat, i) => ({ ...seat, ...(seat.side ? {} : gates), ...(seat.side ? { skill: skillAbove(skill, c.difficulty.enemySkill), ...arrival(places[i]) } : { skill: 'normal' }) }));
   const help = fight?.fly || duel ? undefined : helpOf(c);
-  if (help?.kinds!.includes('reserve')) for (const ship of teamFleets[0].slice(c.launches, c.launches + help.calls!)) seats.push({ ship, side: 0, skill: 'normal', empty: true });
+  for (const ship of teamFleets[0].slice(c.launches, c.launches + (help?.calls!.reserve ?? 0))) seats.push({ ship, ...gates, side: 0, skill: 'normal', empty: true });
   const { crew: share = 1, skill: theirSkill = 'normal' } = c.changes.find((one) => one.rebels)?.rebels ?? {};
   const [rebel, ...reserves] = rebels.map((s) => ({ ...s, aboard: Math.ceil(s.crew * share) }));
   if (rebel) seats.push({ ship: rebel, reserves, side: 0, skill: theirSkill, joins: true }); // (one at a time, or they win it by themselves)
@@ -190,10 +209,12 @@ export function settled(c: Campaign, [ours, theirs]: readonly (readonly number[]
     const beaten = theirs[0] > 0 ? [] : at.place.guards[at.option], learnt = c.scan(beaten);
     return both({ ...nothing(), blueprints: learnt, ...c.scanned(beaten) }, settleTrial(c, at.place, ours[0] > 0, () => c.gain(at.place, at.option, beaten)))!;
   }
-  const { fallen } = state, convoy = at && c.kindOf(at.place).options[at.option].guards!.convoy, { lost, rescued, ...home } = comeHome(c, ours, flew, convoy ? held && stopped > 0 : held || theirs.every((n) => !(n > 0)));
+  const { fallen } = state, convoy = at && c.kindOf(at.place).options[at.option].guards!.convoy, won = convoy ? held && stopped > 0 : held || theirs.every((n) => !(n > 0)), { lost, rescued, ...home } = comeHome(c, ours, flew, won);
   const beaten = (at ? at.place.guards[at.option] : c.escorts).filter((_, i) => !(theirs[at ? i : i + 1] > 0));
+  // (The ship of a captain goes over to the player by itself, and once the flagship is gone it is all over.)
+  const spoils = at ? (captainFought(c, at) ? null : takeSpoils(c, beaten, won)) : theirs[0] > 0 ? takeSpoils(c, beaten, won) : null;
   /** Nothing is won, but for scans of the ships that were beaten. */
-  const none = (): Outcome => ({ metal: 0, crew: rescued, blueprints: c.scan(beaten), lost, ...home, ...c.scanned(beaten) });
+  const none = (): Outcome => both({ metal: 0, crew: rescued, blueprints: c.scan(beaten), lost, ...home, ...c.scanned(beaten) }, spoils)!;
   const left = <T>(ships: T[], crew: readonly number[]) => ships.filter((_, i) => crew[i] > 0);
   if (cause === 'flagship') {
     const [flagship, ...escorts] = theirs;
@@ -234,34 +255,46 @@ export function settled(c: Campaign, [ours, theirs]: readonly (readonly number[]
     state.acted = false;
   }
   const trust = (place.held && isHome(c, place)) /* (that has counted) */ || (convoy && !stopped) /* (which is nothing won) */ ? null : wonAt(c, place);
-  return both({ metal: 0, crew: rescued, blueprints: learnt, lost, ...home, ...c.scanned(beaten) }, both(both(gained, trust), retreat))!;
+  return both({ metal: 0, crew: rescued, blueprints: learnt, lost, ...home, ...c.scanned(beaten) }, both(both(both(gained, trust), retreat), spoils))!;
 }
 
 /**
  * The fleet after a battle, with this much crew left in its first ships, of which this many came in. Returns those lost (ids),
  * people who came aboard the ark, and what else there is to tell.
  */
-function comeHome(c: Campaign, crew: readonly number[], flew: number, won: boolean): Pick<Outcome, 'lost' | 'saved' | 'aces' | 'gone' | 'gotOut'> & { rescued: number } {
-  const { state } = c, flown = state.fleet.slice(0, crew.length), sunk = flown.filter((_, i) => !(crew[i] > 0)), lost = sunk.map((s) => s.id);
+function comeHome(c: Campaign, crew: readonly number[], flew: number, won: boolean): Pick<Outcome, 'lost' | 'saved' | 'scrap' | 'aces' | 'gone' | 'gotOut'> & { rescued: number } {
+  const { state } = c, mods = workingOf(c), flown = state.fleet.slice(0, crew.length), sunk = flown.filter((_, i) => !(crew[i] > 0)), lost = sunk.map((s) => s.id);
   // (Crew that a ship took from others and has no place for go to the ark.)
   const full = flown.map((s) => c.builtAs(s).crew), rescued = full.reduce((sum, most, i) => sum + Math.max(0, crew[i] - most), 0);
-  const dead = flown.reduce((sum, s, i) => sum + Math.max(0, s.crew - crew[i]), 0), saved = Math.floor(dead * Math.min(1, c.refits.reduce((sum, r) => sum + (r.saves ?? 0), 0)));
+  const dead = flown.reduce((sum, s, i) => sum + Math.max(0, s.crew - crew[i]), 0), saved = Math.floor(dead * Math.min(1, mods.reduce((sum, m) => sum + (m.saves ?? 0), 0)));
   const fought = flown.slice(0, flew).filter((s) => !sunk.includes(s));
   flown.forEach((s, i) => { s.crew = Math.min(full[i], crew[i]); });
   state.fleet = state.fleet.filter((s) => !sunk.includes(s));
+  const scrap = Math.floor(sunk.reduce((sum, s) => sum + c.costOf(s.id).metal, 0) * Math.min(1, mods.reduce((sum, m) => sum + (m.scrap ?? 0), 0)));
   state.crew += rescued + saved;
+  state.metal += scrap;
   if (lost.length) {
     state.shipsLost = shipsLost(state) + lost.length;
     (state.wrecked ??= []).push(...lost);
   }
   if (won) for (const s of fought) s.wins = (s.wins ?? 0) + 1;
-  const pods = c.refits.reduce((sum, r) => sum + (r.pods ?? 0), 0), out = sunk.filter((s) => s.name && c.rngFor(POD_SEED + state.battles * 7 + flown.indexOf(s))() < pods);
+  const pods = mods.reduce((sum, m) => sum + (m.pods ?? 0), 0), out = sunk.filter((s) => s.name && c.rngFor(POD_SEED + state.battles * 7 + flown.indexOf(s))() < pods);
   if (out.length) (state.waiting ??= []).push(...out.map(pilotOf));
   for (const s of sunk) if (s.name && !out.includes(s)) state.fallen = betterAce(state.fallen, pilotOf(s));
   const gone = sunk.flatMap((s) => (out.includes(s) ? [] : s.name ?? [])), gotOut = out.map((s) => s.name!);
   if (gone.length) (state.acesLost ??= []).push(...gone);
   const aces = c.honourAll(); // (whose names are not those of the ones just lost)
-  return { lost, rescued, ...(saved ? { saved } : {}), ...(aces.length ? { aces } : {}), ...(gone.length ? { gone } : {}), ...(gotOut.length ? { gotOut } : {}) };
+  return { lost, rescued, ...(saved ? { saved } : {}), ...(scrap ? { scrap } : {}), ...(aces.length ? { aces } : {}), ...(gone.length ? { gone } : {}), ...(gotOut.length ? { gotOut } : {}) };
+}
+
+/** What the ark's mods get out of the ships (ids) that were beaten: some of their crew, and now and then one of them after a win, if there is a dock for it. */
+function takeSpoils(c: Campaign, beaten: readonly string[], won: boolean): Outcome | null {
+  const { state } = c, mods = workingOf(c), chance = (of: 'recruits' | 'tows') => Math.min(1, mods.reduce((sum, m) => sum + (m[of] ?? 0), 0));
+  const recruits = beaten.reduce((sum, id) => sum + Math.floor(c.builtOf(id).crew * chance('recruits')), 0), rng = c.rngFor(TOW_SEED + state.battles * 7);
+  const towed = won && beaten.length && rng() < chance('tows') && state.fleet.length < c.ark.docks ? beaten[Math.floor(rng() * beaten.length)] : undefined;
+  state.crew += recruits;
+  if (towed) state.fleet.push({ id: towed, crew: Math.ceil(c.builtOf(towed).crew / 2) });
+  return recruits || towed ? { ...nothing(), ...(recruits ? { recruits } : {}), ...(towed ? { joined: [towed] } : {}) } : null;
 }
 
 /** The battle of a quest is over. It is won once all others are gone, if a ship that is borrowed for it, or that has more rounds to fly, is still there. Otherwise that was the quest. */
@@ -272,8 +305,8 @@ function settleQuest(c: Campaign, q: QuestState, ours: readonly number[], theirs
   if (borrowed && ours[0] > 0) q.crew = Math.min(c.builtOf(q.ship!).crew, ours[0]);
   const learnt = c.scan(beaten), won = (held || (!(holdOut ? holdOut.toTheEnd : tug?.falls) && beaten.length === theirs.length)) && (!(borrowed || rounds) || ours[0] > 0);
   const { lost, rescued, ...home } = borrowed ? { lost: [], rescued: 0 } : comeHome(c, ours, flew, won);
-  const came = won ? winQuest(c, q) : both({ ...nothing(), quests: [fail(c, q)] }, fallBack(c));
-  return both({ metal: 0, crew: rescued, blueprints: learnt, lost, ...home, ...(won ? { won } : {}), ...c.scanned(beaten) }, came)!;
+  const spoils = borrowed ? null : takeSpoils(c, beaten, won), came = won ? winQuest(c, q) : both({ ...nothing(), quests: [fail(c, q)] }, fallBack(c));
+  return both({ metal: 0, crew: rescued, blueprints: learnt, lost, ...home, ...(won ? { won } : {}), ...c.scanned(beaten) }, both(came, spoils))!;
 }
 
 /** The ark leaves for the free hex beside it that is furthest from these ships. */

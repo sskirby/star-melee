@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { BareGame } from './bare-game.ts';
 import type { Campaign } from '../src/campaign.ts';
+import { equip } from './helpers.ts';
 import { KEPT, arkAt, assertStarts, atTheLeech, campaign, leechBeaten, lose, mapAfterTheWin } from './campaign-game.ts';
 
 /** The ships to build are listed. */
@@ -250,65 +251,6 @@ test('Enter and Esc leave the map alone while the ships to build are listed', as
   assert.deepEqual([p.game.overlay, p.game.campaign.list], ['campaign', null]);
 });
 
-/** The list of what makes the ark better, with 20 metal aboard. */
-async function arkList() {
-  const { p, c } = await campaign();
-  c.state.metal = 20;
-  p.game.campaign.showList('ark');
-  return { p, c };
-}
-/** With the plans of a smelter found, the bigger docks are bought for 15. There is no metal left for the faster drive. */
-async function docksBought() {
-  const s = await arkList();
-  s.c.state.plans = ['smelter'];
-  s.p.game.campaign.buyPart('docks');
-  s.p.game.campaign.buyPart('drive');
-  return s;
-}
-
-test('a screen reader hears what each improvement of the ark costs and does', async () => {
-  const { p } = await arkList();
-  p.assertSays('announcer', 'Each works at once, and for good. You have 20 metal.', ' Bigger docks, 15 metal: Room for two more ships in the fleet.');
-});
-
-test('the list of what makes the ark better tells the metal there is, and where rare parts come from', async () => {
-  const { p } = await arkList();
-  assertStarts(p, 'map-panel', 'Improve the arkDone');
-  p.assertSays('map-panel', 'You have 20 metal. Rare parts are out there to be found.Second launch bay', 'Longer sensors');
-});
-
-test('a rare part is not listed before the ark has its plans', async () => {
-  const { p } = await arkList();
-  p.assertNeverSays('map-panel', 'Smelter');
-});
-
-test('buying says what the ark has now and what metal is left, to a screen reader too', async () => {
-  const { p } = await docksBought();
-  assertStarts(p, 'announcer', 'The ark has this now: Bigger docks. ');
-  p.assertSays('announcer', 'You have 5 metal');
-  p.assertNeverSays('announcer', 'Bigger docks, 15');
-});
-
-test('the list stays open after buying, with the part aboard and the rare part that has plans', async () => {
-  const { p } = await docksBought();
-  assert.equal(p.game.campaign.list, 'ark');
-  p.assertSays('map-panel', 'You have 5 metal', 'Bigger docksRoom for two more ships in the fleetAboard', 'Smelter Rare');
-});
-
-test('Enter ends no turn while the ark\'s list is open, and Esc closes it', async () => {
-  const { p, c } = await docksBought();
-  p.press('Enter');
-  assert.equal(c.state.turn, 1);
-  p.press('Escape');
-  assert.equal(p.game.campaign.list, null);
-});
-
-test('bigger docks show in the fleet', async () => {
-  const { p } = await docksBought();
-  p.press('Escape');
-  p.assertSays('fleet', '3 of 8 docks');
-});
-
 /** A battle has just been won that makes every ship of the fleet an ace. */
 async function acesMade() {
   const { p, c } = await campaign();
@@ -390,22 +332,8 @@ test('the card of an ace with a perk has its name, and no count towards a first 
   p.assertNeverSays('fleet', 'of 3 wins');
 });
 
-/** No place or quest is left that would bring a rare part. */
-async function noRareParts() {
-  const { p, c } = await campaign();
-  c.state.places = c.state.places.filter((x) => !['shipyard', 'market'].includes(c.kindOf(x).look));
-  c.state.called = ['tournament'];
-  return { p, c };
-}
-
-test('nothing is said of rare parts where none can be found', async () => {
-  const { p } = await noRareParts();
-  p.game.campaign.showList('ark');
-  p.assertNeverSays('map-panel', 'Rare parts');
-});
-
 test('a screen reader hears the list of ships to build', async () => {
-  const { p, c } = await noRareParts();
+  const { p, c } = await campaign();
   p.game.campaign.showList('ark');
   p.game.campaign.showList('ships');
   assertStarts(p, 'announcer', `Build ships. 3 of 6 docks are free. You have ${c.state.metal} metal`);
@@ -503,12 +431,15 @@ test('an ace with enough battles picks another perk', async () => {
   p.assertSays('map-panel', 'Plan B has won 10 battles. Pick another perk for it.');
 });
 
-test('a pod that may bring an ace home is spoken of once the ark has pods', async () => {
+test('a pod that may bring an ace home is spoken of once the ark has a flight school with pods', async () => {
   const { p, c } = await secondPerk();
   p.assertNeverSays('map-panel', 'get home in its pod');
-  c.state.refits = ['pods'];
+  equip(c, { school: 2 });
   p.game.render();
   p.assertSays('map-panel', 'If the ship is lost, it may get home in its pod.');
+  equip(c, { school: 3 });
+  p.game.render();
+  p.assertSays('map-panel', 'If the ship is lost, it gets home in its pod.');
 });
 
 /** Whether a button of the fleet is called this, for a screen reader. */

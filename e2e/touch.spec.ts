@@ -1,5 +1,5 @@
 // Touch controls (src/touch-ui.tsx): the aiming stick and ability buttons drive the player's ship.
-import { test, expect, doubleClicks, openGame, noPixels, waitForGame } from './fixtures.ts';
+import { test, expect, doubleClicks, openGame, noPixels, waitForGame, WELL_EQUIPPED } from './fixtures.ts';
 import type { CDPSession, Page } from '@playwright/test';
 import type { NetLink } from '../src/net.ts';
 
@@ -198,16 +198,16 @@ test('in a battle of the campaign the ark\'s buttons are at the top edge, beside
   await page.addInitScript(() => { Element.prototype.requestFullscreen = () => Promise.resolve(); }); // (a window that fills the screen can't be given another size)
   await openGame(page);
   /** A battle against the flagship (three ships a side), or a duel, with the longest names there are. */
-  const fight = (duel: boolean) => page.evaluate((duel) => {
+  const fight = (duel: boolean) => page.evaluate(({ duel, mods }) => {
     const g = window.kirbyMelee;
     if (g.state !== 'menu') g.quitMatch();
     g.setMode('campaign');
-    g.campaign.startNew(7);
+    window.setOut(7);
     const c = g.campaign.run!, id = g.config.ships.map((s) => s.id).sort((a, b) => g.config.ships.find((s) => s.id === b)!.name.length - g.config.ships.find((s) => s.id === a)!.name.length)[0];
     c.state.fleet = Array.from({ length: 4 }, () => ({ ...c.state.fleet[0], id }));
     c.state.ark = { ...c.state.flagship };
     c.state.escorts.length = 2;
-    c.state.refits = ['bay-2', 'bay-3', 'crates', 'guns', 'scramble'];
+    c.state.mods = mods;
     g.campaign.onMap((x) => x.attackFlagship());
     if (duel) {
       const { campaign: { help }, world } = g, long = g.config.ships.find((s) => s.id === id)!;
@@ -218,7 +218,7 @@ test('in a battle of the campaign the ark\'s buttons are at the top edge, beside
     for (const s of g.world!.ships) s.invuln = 999;
     g.tick(1 / 60);
     g.toast('A note from the menu that is still up as the battle begins', 60_000);
-  }, duel);
+  }, { duel, mods: WELL_EQUIPPED });
   /** The ark's buttons that lie over something or reach past the top row's two lines, and how many there are. */
   const checked = () => page.evaluate(() => {
     const box = (el: Element) => el.getBoundingClientRect(), buttons = [...document.querySelectorAll('#ark-bar button')], others = [...document.querySelectorAll('#hud [data-keep-clear], #touch-pause, #toast')];
