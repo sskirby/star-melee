@@ -36,7 +36,7 @@ function startWorkers(): Worker[] {
       const p = pending.get(e.data.id);
       if (!p) return;
       pending.delete(e.data.id);
-      if ('error' in e.data) p.reject(Object.assign(new Error(e.data.error), e.data.stack && { stack: e.data.stack }));
+      if ('error' in e.data) p.reject(Object.assign(new Error(e.data.error), e.data.name && { name: e.data.name }, e.data.stack && { stack: e.data.stack }));
       else p.resolve(e.data.result);
     };
     // A worker that fails to load: stop using workers, and do what was sent to them here.

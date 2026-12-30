@@ -84,7 +84,7 @@ type AnyResult = PlanetPixels | PlatingPixels | SkinPixels | RockPixels | Uint8C
 
 /** Messages to and from src/texture-worker.ts. */
 export interface JobRequest { id: number; job: TextureJob }
-export type JobReply = { id: number; result: AnyResult } | { id: number; error: string; stack?: string };
+export type JobReply = { id: number; result: AnyResult } | { id: number; error: string; name?: string; stack?: string };
 
 /** Make a texture's pixels (src/texture-worker.ts calls this; so does src/texture-jobs.ts without workers). */
 export function runHere(job: TextureJob): AnyResult {

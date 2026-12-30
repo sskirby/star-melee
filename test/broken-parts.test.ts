@@ -255,7 +255,7 @@ test('a browser that allows no workers is logged too', async (t) => {
   assert.equal(logs[0]?.attributes.cause, 'Error: not allowed');
 });
 
-test('a picture that fails in a worker says where in the worker\'s code', async (t) => {
+test('a picture that fails in a worker says of what kind it is, and where in the worker\'s code', async (t) => {
   const worker = { postMessage: (m: object) => { answer = m; } } as { onmessage?(e: object): void; postMessage(m: object): void };
   let answer: object = {};
   Object.assign(globalThis, { self: worker });
@@ -265,5 +265,5 @@ test('a picture that fails in a worker says where in the worker\'s code', async 
     onmessage?: (e: object) => void;
     postMessage(data: object): void { worker.onmessage!({ data }); this.onmessage!({ data: answer }); }
   });
-  await assert.rejects(runJob({ kind: 'no such kind' } as never), (err: Error) => err.stack!.includes('texgen.ts'));
+  await assert.rejects(runJob({ kind: 'no such kind' } as never), (err: Error) => err.name === 'TypeError' && err.stack!.includes('texgen.ts'));
 });

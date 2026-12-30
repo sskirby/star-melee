@@ -103,7 +103,7 @@ export function startErrorReporting(library: SentryLibrary): void {
       beforeSend: (event) => withoutPrivateNames(withGame(event)),
       beforeSendLog: (log) => withoutPrivateNames(log),
       beforeSendSpan: (span) => withoutPrivateNames(span), // page loads and matches: sent span by span, not as events
-      beforeBreadcrumb: (crumb) => withoutPrivateNames(crumb),
+      beforeBreadcrumb: (crumb) => (onlyHere ? null : withoutPrivateNames(crumb)),
     });
   } catch (err) {
     console.warn('Error reporting did not start', err);
@@ -149,6 +149,14 @@ function withGame<T extends TaggedEvent>(event: T): T {
 /** Something happened that may explain an error after it: the errors of this visit come with the last of these, among the clicks and requests. */
 export function leaveTrail(what: string, about: Record<string, string | number> = {}): void {
   sentry?.addBreadcrumb({ category: 'game', message: what, data: about });
+}
+
+let onlyHere = false;
+/** Warn whoever has the console open, with what they typed. Sentry sends what the console says along with an error, so the trail gets `reported` in its place. */
+export function warnOnlyHere(text: string, reported: string): void {
+  onlyHere = true;
+  try { console.warn(text); } finally { onlyHere = false; }
+  leaveTrail(reported);
 }
 
 /** An address with any invite code (?join=CODE) taken out. */

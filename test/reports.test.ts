@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { openGame } from './bare-game.ts';
 import { browser, meet, room } from './room.ts';
 import { readJson } from './helpers.ts';
-import { sendAnyway, setOwnShips } from '../src/telemetry.ts';
+import { sendAnyway, setOwnShips, warnOnlyHere } from '../src/telemetry.ts';
 import { goalOf } from '../src/sim/tug.ts';
 import type { GoalKind } from '../src/goals.ts';
 import type { MatchFlow } from '../src/match-flow.ts';
@@ -408,4 +408,14 @@ test('a report is sent once if the browser takes it', async () => {
 
 test('without a connection a report is not tried for ever', async () => {
   assert.deepEqual(await sending(true, [true, false]), { asked: [true, false], arrived: false });
+});
+
+test('what was typed is said in full in the console, and on the trail of an error only without it', (t) => {
+  const crumbs: unknown[] = [];
+  const said = t.mock.method(console, 'warn', () => { crumbs.push(options.beforeBreadcrumb({ category: 'console' })); }); // (as Sentry does with every line)
+  warnOnlyHere('typed words', '(typed text)');
+  console.warn('another line');
+  assert.deepEqual(said.mock.calls[0].arguments, ['typed words']);
+  assert.deepEqual(crumbs, [null, { category: 'console' }]);
+  assert.equal(trail.at(-1), '(typed text)');
 });

@@ -12,7 +12,7 @@ import { NoWebGLError } from './gpu-reports.ts';
 import { normalizeCode } from './net.ts';
 import { forgetInvite, invitedTo } from './online-lobby.ts';
 import * as sentry from './sentry.ts';
-import { asReported, reportError, reportPlayerProblem, setOwnShips, startTelemetry } from './telemetry.ts';
+import { asReported, reportError, reportPlayerProblem, setOwnShips, startTelemetry, warnOnlyHere } from './telemetry.ts';
 import { stopZoom } from './screen.ts';
 import { renderFatal } from './ui.tsx';
 import { Game } from './main.ts';
@@ -43,7 +43,10 @@ async function boot() {
   try {
     let problems: Problem[] = [];
     const config = loadConfig(tweakedReadJson(readShipped, tweaks), (found) => { problems = found; });
-    if (problems.length) console.warn(`The config has mistakes the game can be played with:\n${describeProblems(problems.map(withoutTyped))}`); // for whoever is editing the files (Sentry keeps what the console says, to send with a report)
+    if (problems.length) { // for whoever is editing the files
+      const say = (all: Problem[]) => `The config has mistakes the game can be played with:\n${describeProblems(all)}`;
+      warnOnlyHere(say(problems), say(problems.map(withoutTyped)));
+    }
     where = 'start';
     if (tweaked) markStarting();
     game = new Game(config, { files: tweaks, tweaked, tweaksOff, saved: Object.keys(saved).length });
@@ -96,7 +99,7 @@ function untilHidden(): Promise<void> {
 
 /** `store`: the tweaks to offer a start without, if they may be to blame. `reload`: what the Reload button says. */
 function showFatal(err: unknown, store: TweakStore | null, { title = 'Could not start', reload = 'Reload' } = {}) {
-  console.error(asReported(err)); // (as above)
+  console.error(asReported(err)); // (Sentry keeps what the console says, to send with a report)
   clearStarting(); // the player gets a say now
   // A saved tweak broke the config: offer a way out without opening the console.
   // (An invite in the address stays: it is dropped as soon as it leads nowhere, see forgetInvite.)

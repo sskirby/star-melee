@@ -15,7 +15,7 @@ export const sent: { name: string; value: number; attributes: Record<string, str
 /** What the game left on the trail that goes with an error, oldest first. */
 export const trail: string[] = [];
 /** How the game set Sentry's library up. */
-export let options: { transport(options: object): typeof fetch; beforeSend(event: object): { tags: Record<string, string>; contexts: Record<string, Record<string, string | number>> } };
+export let options: { transport(options: object): typeof fetch; beforeBreadcrumb(crumb: object): object | null; beforeSend(event: object): { tags: Record<string, string>; contexts: Record<string, Record<string, string | number>> } };
 /** Forget all that was reported. */
 export function clearReports(): void { for (const list of [counted, errors, logs, sent, trail]) list.length = 0; }
 
