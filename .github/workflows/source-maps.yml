@@ -16,7 +16,8 @@ permissions:
 
 jobs:
   send:
-    if: github.event.workflow_run.conclusion != 'cancelled'
+    # (Any workflow of that name starts this, also one in a fork's pull request.)
+    if: github.event.workflow_run.conclusion != 'cancelled' && github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
