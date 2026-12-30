@@ -185,7 +185,7 @@ test('a campaign by mouse: set off, move over the map, build a ship, fly a battl
   // Letting go of it once it has done its work is no click, if by then a click would be enough.
   for (const [press, letGo] of [[() => page.mouse.down(), () => page.mouse.up()], [() => page.keyboard.down('Space'), () => page.keyboard.up('Space')]]) {
     const was = await turn();
-    await end2.hover(); // (it moves with what is said above it)
+    await end2.hover();
     await end2.focus();
     await press();
     await tick(page, 70);
@@ -725,39 +725,27 @@ test('the map shows its ships and places, and fits beside its panel on a compute
   expect(await page.locator('#final-map').getAttribute('data-words')).toBeNull();
 });
 
-test('by keyboard in a long list of ships to build, the focused button is clear of the ones in the corner', async ({ page }) => {
+/** Where "End turn" is with this on the map's panel, over the map just begun. */
+async function endTurnSpots(page: Page): Promise<string[]> {
   await noPixels(page);
-  await page.setViewportSize({ width: 1280, height: 720 });
   await openGame(page);
-  await page.evaluate(() => {
-    const g = window.kirbyMelee;
-    g.setMode('campaign'); window.setOut(7);
-    Object.assign(g.campaign.run!.state, { blueprints: g.config.ships.map((s) => s.id), metal: 999, crew: 999 });
-    g.campaign.showList('ships');
-  });
-  const corner = (await page.locator('#btn-settings').boundingBox())!;
-  let scrolled = 0;
-  await page.locator('#map-build-done').focus();
-  for (let i = 0; i < 20; i++) {
-    await page.keyboard.press('Tab');
-    const { bottom, right, top } = await page.evaluate(() => { const { bottom, right } = document.activeElement!.getBoundingClientRect(); return { bottom, right, top: document.querySelector('#map-panel')!.scrollTop }; });
-    scrolled = Math.max(scrolled, top);
-    if (right > corner.x) expect(bottom).toBeLessThanOrEqual(corner.y);
-  }
-  expect(scrolled).toBeGreaterThan(0);
-});
+  await page.evaluate(() => { const g = window.kirbyMelee; g.setMode('campaign'); window.setOut(7); });
+  const at = async () => JSON.stringify(await page.locator('#map-end').boundingBox()), spots = [await at()];
+  const then = async (change: () => void) => { await page.evaluate(change); spots.push(await at()); };
+  await then(() => { const { campaign } = window.kirbyMelee, { row, col } = campaign.run!.state.ark; campaign.pointAt({ row, col: col + 1 }); });
+  await then(() => { const g = window.kirbyMelee, run = g.campaign.run!; run.state.moved = run.ark.moves; run.state.places = []; g.campaign.pointAt(run.state.ark); g.render(); }); // (nothing left to do)
+  await then(() => { const g = window.kirbyMelee, { fleet } = g.campaign.run!.state; while (fleet.length < 24) fleet.push({ ...fleet[0] }); g.render(); });
+  await then(() => { document.querySelector('#map-panel')!.scrollTop = 9999; });
+  await then(() => window.kirbyMelee.campaign.showList('ships'));
+  await then(() => { const { campaign } = window.kirbyMelee; campaign.showList(null); campaign.aimProbe(true); });
+  return spots;
+}
 
-test('on a computer the map\'s panel ends above the buttons in the corner', async ({ page }) => {
-  await noPixels(page);
-  await page.setViewportSize({ width: 1280, height: 720 });
-  await openGame(page);
-  await page.evaluate(() => { const k = window.kirbyMelee; k.setMode('campaign'); window.setOut(3); });
-  await expect(page.locator('#map-panel')).toBeVisible();
-  const [shows, buttons] = await page.evaluate(() => {
-    const panel = document.querySelector('#map-panel')!;
-    return [panel.getBoundingClientRect().top + panel.clientTop + panel.clientHeight, Math.min(...['#sound-toggle', '#btn-settings'].map((id) => document.querySelector(id)!.getBoundingClientRect().top))];
-  });
-  expect(shows).toBeLessThanOrEqual(buttons);
+test('"End turn" stays in one spot, whatever the map\'s panel shows', async ({ page }) => {
+  const spots = await endTurnSpots(page);
+  expect(spots).toEqual(spots.map(() => spots[0]));
+  const end = (await page.locator('#map-end').boundingBox())!, side = (await page.locator('#map-side').boundingBox())!;
+  expect(side.y + side.height - end.y - end.height, 'at the bottom').toBeLessThan(20);
 });
 
 test.describe('on a phone', () => {
@@ -783,11 +771,8 @@ test.describe('on a phone', () => {
     await expect(page.locator('#ship-tip')).toBeVisible();
   });
 
-  test('the map\'s panel keeps its full height, where there is none to spare', async ({ page }) => {
-    await noPixels(page);
-    await openGame(page);
-    await page.evaluate(() => { const k = window.kirbyMelee; k.setMode('campaign'); window.setOut(3); });
-    await expect(page.locator('#map-panel')).toBeVisible();
-    expect(await page.evaluate(() => { const panel = document.querySelector('#map-panel')!; return innerHeight - (panel.getBoundingClientRect().top + panel.clientTop + panel.clientHeight); })).toBeLessThan(2);
+  test('"End turn" stays in one spot there too', async ({ page }) => {
+    const spots = await endTurnSpots(page);
+    expect(spots).toEqual(spots.map(() => spots[0]));
   });
 });

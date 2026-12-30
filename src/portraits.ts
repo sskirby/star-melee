@@ -1,4 +1,4 @@
-// Small pictures of the game's own models (ships, rocks, planets) on nothing, for the campaign's map and lists and the
+// Small pictures of the game's own models (ships, rocks, planets, the places of a campaign) on nothing, for the campaign's map and lists and the
 // ships' stat cards. They are
 // drawn while the game runs, so a tweaked or modded ship looks like itself: one a frame at most, by the game's own GPU
 // context into a buffer of their own, and kept as canvases.
@@ -9,15 +9,20 @@ import { freeTree } from './dispose.ts';
 import { blackHoleView, CORONA, DISC, starView } from './fx/bodies.ts';
 import { PlanetLook } from './fx/planet.ts';
 import { buildShipModel } from './models.ts';
+import { placeModel, standsOnRock } from './place-models.ts';
 import { addLights, type Renderer } from './render.ts';
 import { ROCKS } from './rockgen.ts';
 import { buildRock } from './rocks.ts';
 import { jobsInFlight } from './texture-jobs.ts';
 import { rollTheme } from './theme.ts';
-import type { GameConfig, ShipConfig } from './types.ts';
+import type { GameConfig, PlaceLook, ShipConfig } from './types.ts';
 
 /** How many pixels a picture is across. */
 const SIZE = 192;
+/** The same for the places of the campaign's map, which are drawn larger there and have more to see. */
+const PLACE_PIXELS = 320;
+/** So many rocks of different shapes there are for places to stand on: each is another picture. */
+const ROCK_CHOICE = 4;
 /** How much of it the model fills. */
 const FILLS = 0.94;
 /** Flames are this long, for engines at rest. */
@@ -26,7 +31,7 @@ const FLAME = 0.35;
 export interface Portrait { canvas: HTMLCanvasElement; /** For an <img>. */ url: string }
 
 /** Something to picture, of any size, around the middle. */
-interface Model { obj: THREE.Object3D; /** What it measures from side to side. Worked out, if left out. */ across?: number; free: () => void }
+interface Model { obj: THREE.Object3D; /** What it measures from side to side. Worked out, if left out. */ across?: number; /** How many pixels its picture is across, if not SIZE. */ pixels?: number; free: () => void }
 
 /** (The flagship has the id of the ship it is made from.) */
 const shipKey = (cfg: ShipConfig): string => `ship ${cfg.id} ${cfg.model.type}`;
@@ -57,6 +62,9 @@ export class Portraits {
 
   /** A planet of this type (game.json variety.centralBodyTypes), or of any: which, and its looks, go by the number. */
   planet(game: GameConfig, seed: number, type?: string): Portrait | null { return this.get(`planet ${seed} ${type}`, () => planetModel(game, seed, type)); }
+
+  /** The model of a place on the campaign's map, for those that have one (hasPlaceModel). Which rock it stands on goes by the number. */
+  place(look: PlaceLook, seed: number): Portrait | null { const n = standsOnRock(look) ? seed % ROCK_CHOICE : 0; return this.get(`place ${look} ${n}`, () => placePicture(look, n)); }
 
   /** A star or a black hole with its disc: which of them, if there are several, and its looks go by the number. */
   body(game: GameConfig, seed: number, kind: 'star' | 'blackHole'): Portrait | null { return this.get(`${kind} ${seed}`, () => bodyModel(game, seed, kind)); }
@@ -94,26 +102,26 @@ export class Portraits {
     this.arrived();
   }
 
-  private draw({ obj, across }: Model): Portrait {
+  private draw({ obj, across, pixels = SIZE }: Model): Portrait {
     const { gl, scene: { environment } } = this.main();
     if (!this.scene) addLights(this.scene = new THREE.Scene());
     const { scene } = this, holder = new THREE.Group();
     scene.environment = environment;
-    const box = new THREE.Box3().setFromObject(obj), size = box.getSize(new THREE.Vector3()), middle = box.getCenter(new THREE.Vector3());
+    const box = new THREE.Box3().setFromObject(obj, true), size = box.getSize(new THREE.Vector3()), middle = box.getCenter(new THREE.Vector3());
     const reach = (across ?? Math.max(size.x, size.y)) / 2 / FILLS;
     if (across === undefined) obj.position.sub(middle);
     holder.add(obj);
     scene.add(holder);
     const camera = new THREE.OrthographicCamera(-reach, reach, reach, -reach, 1, reach * 20);
     camera.position.z = reach * 10;
-    const target = new THREE.WebGLRenderTarget(SIZE, SIZE, { samples: 4, colorSpace: THREE.SRGBColorSpace });
-    const pixels = new Uint8Array(SIZE * SIZE * 4), clear = gl.getClearColor(new THREE.Color()), alpha = gl.getClearAlpha(), before = gl.getRenderTarget();
+    const target = new THREE.WebGLRenderTarget(pixels, pixels, { samples: 4, colorSpace: THREE.SRGBColorSpace });
+    const drawn = new Uint8Array(pixels * pixels * 4), clear = gl.getClearColor(new THREE.Color()), alpha = gl.getClearAlpha(), before = gl.getRenderTarget();
     try {
       gl.setRenderTarget(target);
       gl.setClearColor('#000', 0);
       gl.clear();
       gl.render(scene, camera);
-      gl.readRenderTargetPixels(target, 0, 0, SIZE, SIZE, pixels);
+      gl.readRenderTargetPixels(target, 0, 0, pixels, pixels, drawn);
     } finally {
       gl.setRenderTarget(before);
       gl.setClearColor(clear, alpha);
@@ -121,8 +129,8 @@ export class Portraits {
       scene.remove(holder);
     }
     const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = SIZE;
-    canvas.getContext('2d')!.putImageData(new ImageData(asPicture(pixels, SIZE), SIZE), 0, 0);
+    canvas.width = canvas.height = pixels;
+    canvas.getContext('2d')!.putImageData(new ImageData(asPicture(drawn, pixels), pixels), 0, 0);
     return { canvas, url: canvas.toDataURL() };
   }
 }
@@ -147,6 +155,11 @@ function shipModel(cfg: ShipConfig): Model {
   root.rotation.z = QUARTER_TURN; // (its nose points right)
   obj.add(root);
   return { obj, free: () => { freeTree(root); freeTree(shield); } };
+}
+
+function placePicture(look: PlaceLook, rock: number): Model {
+  const obj = placeModel(look, rock);
+  return { obj, pixels: PLACE_PIXELS, free: () => freeTree(obj) };
 }
 
 function rockModel(i: number): Model {

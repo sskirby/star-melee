@@ -12,6 +12,7 @@ paths:
   - "src/miniature.ts"
   - "src/models.ts"
   - "src/particle-pool.ts"
+  - "src/place-models.ts"
   - "src/plating.ts"
   - "src/platform-model.ts"
   - "src/portraits.ts"

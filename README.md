@@ -123,7 +123,7 @@ The tab of the mode that is on opens its options: how many play (the gauntlet), 
 The menu remembers its settings between visits: the mode, the arena, the seats of a melee and what they may spend, and each player's ship, human, computer or target, skill, and how their ship list is sorted.
 **Target**, beside Human and Computer for player 2 in a duel, is for practising: it drifts and never shoots, and when it is destroyed
 another comes through a gate, as you do if you lose your own ship. N and B, or the buttons on the screen, change to the next ship of your list and the one before. Quit to menu on the pause screen (Esc) leaves.
-**Settings**, the gear beside the speaker in the corner or F10 (`settings` in `controls.json`), is there on every screen but a fight. It opens a page with what each player sets for themselves
+**Settings**, the gear beside the speaker in the corner or F10 (`settings` in `controls.json`), is there on every screen but a fight. (The campaign's map leaves the gear and the speaker to the menu; F10 works there too.) It opens a page with what each player sets for themselves
 and nobody else's game notices: your name, your keys, the volume, camera shake (off to start with if your system asks for reduced motion), how finely to draw (**Detail**: Auto is
 high on computers and low on phones and tablets, and Save battery is low with 30 pictures a second and fewer pixels, `render.batterySaver` in `game.json`), the frame rate in a fight, the arcs of crew and energy around ships, the rings showing gravity, the arrow out of deep gravity, and the jokes about crashes.
 They are remembered between visits. `?quality=low`, `?quality=high` and `?fps` in the address set the detail and the frame rate for one visit.
