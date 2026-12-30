@@ -1425,7 +1425,7 @@
    "properties": {
     "topSpeedFraction": {
      "type": "number",
-     "description": "Only a crash at least this share of the ship's own top speed (maxSpeed) gets a joke: 0.5 = half."
+     "description": "Only a crash at this share of the ship's own top speed (maxSpeed) or faster gets a joke, counting only the speed straight into what it hit: 0.5 = half."
     },
     "centralBody": {
      "type": "array",

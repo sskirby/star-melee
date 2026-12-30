@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { loadConfig } from '../src/config.ts';
 import { World } from '../src/sim.ts';
 import { readJson } from './helpers.ts';
+import { earnsJoke } from '../src/joke.ts';
 import { oneBody, jokes } from './arena.ts';
 
 const { game: config, ships } = loadConfig(readJson);
@@ -42,6 +43,11 @@ test('a slow crash, a survivor or a ship shot down gets no joke', () => {
   w.damageShip(w.ships[0], 999);
   assert.equal(w.ships[0].alive, false);
   assert.deepEqual(jokes(w, game.jokes), []);
+});
+
+test('a crash at exactly the share of the top speed that it takes gets a joke', () => {
+  const at = (speed: number) => earnsJoke({ ship: 'A', maxSpeed: 400, crash: { what: 'asteroid', speed }, body: 'the planet' }, { ...game.jokes, topSpeedFraction: 0.5 });
+  assert.deepEqual([at(199), at(200)], [false, true]);
 });
 
 test('jokes can be rewritten in config', () => {

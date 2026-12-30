@@ -23,7 +23,7 @@ export interface Settings {
   gravityRings: boolean;
   /** The arrow that shows a ship too deep in the central body's pull the way out. */
   wayOut: boolean;
-  /** A joke about a ship that flew itself to death. */
+  /** What is said of the moments in the highlights, such as a joke about a ship that flew itself to death. */
   jokes: boolean;
   /** The best moments of a fight, played again before its result. */
   highlights: boolean;

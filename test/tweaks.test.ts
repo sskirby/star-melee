@@ -320,7 +320,7 @@ test('migration 2: an absolute roasts.minSpeed is dropped, and the rest of the j
 test('migration 2: the player is told what to set in place of roasts.minSpeed', () => {
   const { warnings } = migrateRoasts();
   assert.equal(warnings.length, 1);
-  assertInOrder(warnings[0], 'roasts.minSpeed in config/game.json: ', 'topSpeedFraction');
+  assertInOrder(warnings[0], 'roasts.minSpeed in config/game.json: ', 'jokes.topSpeedFraction');
 });
 
 test('migration 2: a tweak of roasts.minSpeed alone leaves nothing', () => {

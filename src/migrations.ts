@@ -65,7 +65,7 @@ export const MIGRATIONS: Migration[] = [
   {
     note: 'roasts.minSpeed (an absolute speed) is replaced by roasts.topSpeedFraction (a share of each ship\'s top speed)',
     run: (m) => {
-      m.drop('config/game.json', 'roasts.minSpeed', 'roasts now go by a share of each ship\'s top speed: set roasts.topSpeedFraction instead');
+      m.drop('config/game.json', 'roasts.minSpeed', 'the jokes about crashes now go by a share of each ship\'s top speed: set jokes.topSpeedFraction instead');
     },
   },
   {

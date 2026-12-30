@@ -520,7 +520,7 @@ export interface QualityConfig {
 
 /** game.json "jokes": told in the highlights of a fight, about a ship that crashed itself to death (src/joke.ts). */
 export interface JokesConfig {
-  /** Only a crash at least this share of the ship's own top speed (maxSpeed) gets a joke: 0.5 = half. */
+  /** Only a crash at this share of the ship's own top speed (maxSpeed) or faster gets a joke, counting only the speed straight into what it hit: 0.5 = half. */
   topSpeedFraction: number;
   /** Lines for crashing into the central body (or a singularity) / an asteroid. {ship}, {body} and {speed} are filled in. */
   centralBody: string[];
