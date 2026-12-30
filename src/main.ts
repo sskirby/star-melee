@@ -483,7 +483,7 @@ export class Game extends MatchFlow {
         ...(fight && this.current?.reportInfo()),
         frames_played: this.played,
         last_frame_ms: Math.round(this.frameMs * 10) / 10,
-        // (On the menu and the campaign's map, computers fight in the background.)
+        // (On the menu computers fight in the background, and on the campaign's map until there has been a battle.)
         ...(world && { [fight ? 'fight_seconds' : 'background_seconds']: Math.round(world.time * 100) / 100, [fight ? 'in_fight' : 'in_background']: world.ships.map((s) => `${reportedShip(s.cfg.id)}${s.alive ? '' : ' (destroyed)'}`).join(', ') }),
         ...(this.rewatch.replay && { watching: 'a replay' }),
         ...(online && { paused: online.lock?.paused ? 'yes' : 'no', other_release: online.mixed ? String((online.mixed as Partial<Release>).id).slice(0, 40) : 'the same' }),

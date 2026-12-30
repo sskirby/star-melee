@@ -400,6 +400,8 @@ test('a report that the browser won\'t send past the page\'s end is sent all the
   assert.deepEqual(await sending(true, [true]), { asked: [true, false], arrived: true });
 });
 
+test('Sentry sends its reports in that way', () => assert.equal(options.transport({}).toString(), sendAnyway(fetch).toString()));
+
 test('a report is sent once if the browser takes it', async () => {
   assert.deepEqual(await sending(true, []), { asked: [true], arrived: true });
 });

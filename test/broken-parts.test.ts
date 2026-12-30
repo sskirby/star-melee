@@ -70,6 +70,14 @@ test('a fight that is over is still the player\'s, as in the result or between t
   assert.ok('in_fight' in said().contexts.game);
 });
 
+test('a battle behind the menu that can\'t be set up is not taken for the player\'s either', async () => {
+  const { game } = await openGame();
+  game.startMatch({ seed: 1 });
+  Object.assign(game, { fightReady() { throw new Error('broken'); } });
+  assert.throws(() => game.startDemo(), /broken/);
+  assert.ok('in_background' in said().contexts.game);
+});
+
 test('an error in a gauntlet says which fight it was', async () => {
   const { game } = await openGame();
   game.setMode('gauntlet');
@@ -141,6 +149,16 @@ test('a shader that does not compile is one error a visit: which it is, what the
   assert.equal(errors[0].tags.gpu, 'Test GPU 3000');
   assert.equal(mock.callCount(), 2, 'times on the console');
 });
+
+for (const [browser, stack] of [['Chrome', 'RangeError: too big\n    at paint (a.js:1:2)'], ['Safari', 'a.js:1:2\npaint@a.js:3:4']] as const) {
+  test(`what a picture failed of says its kind and where, as ${browser} has it`, (t) => {
+    quiet(t);
+    reportSurvived(`Could not make the ${browser} texture`, Object.assign(new RangeError('too big'), { stack }), 'picture-failed');
+    const { message, stack: told } = errors[0].err;
+    assert.equal(message, `Could not make the ${browser} texture: RangeError: too big`);
+    assert.equal(told, `Error: ${message}\n${stack.replace('RangeError: too big\n', '')}`);
+  });
+}
 
 test('at most three broken shaders are reported in a visit', async (t) => {
   quiet(t);

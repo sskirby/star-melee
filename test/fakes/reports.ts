@@ -15,7 +15,7 @@ export const sent: { name: string; value: number; attributes: Record<string, str
 /** What the game left on the trail that goes with an error, oldest first. */
 export const trail: string[] = [];
 /** How the game set Sentry's library up. */
-export let options: { beforeSend(event: object): { tags: Record<string, string>; contexts: Record<string, Record<string, string | number>> } };
+export let options: { transport(options: object): typeof fetch; beforeSend(event: object): { tags: Record<string, string>; contexts: Record<string, Record<string, string | number>> } };
 /** Forget all that was reported. */
 export function clearReports(): void { for (const list of [counted, errors, logs, sent, trail]) list.length = 0; }
 
@@ -37,7 +37,7 @@ export const addBreadcrumb = ({ message }: { message: string }): void => { trail
 export const device: { tags: Record<string, string>; attributes: Record<string, string> } = { tags: {}, attributes: {} };
 export const setTags = (tags: Record<string, string>): void => { Object.assign(device.tags, tags); };
 export const getGlobalScope = () => ({ setAttributes(a: Record<string, string>): void { Object.assign(device.attributes, a); } });
-export const makeFetchTransport = (): object => ({});
+export const makeFetchTransport = (_: object, send: typeof fetch): typeof fetch => send;
 export const browserTracingIntegration = (): object => ({});
 export function captureException(err: Error, { tags = {}, fingerprint }: { tags?: Record<string, string>; fingerprint?: string[] } = {}): void { errors.push({ err, tags, ...(fingerprint && { fingerprint }) }); }
 const log = (line: string, attributes: Record<string, string>): void => { logs.push({ line, attributes }); };

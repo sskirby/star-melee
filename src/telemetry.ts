@@ -198,8 +198,9 @@ export function reportSurvived(what: string, cause: unknown, issue: string): voi
   console.error(what, cause);
   if (survived.has(what)) return;
   survived.add(what);
-  const { message = String(cause), stack = '' } = (cause ?? {}) as Partial<Error>, err = new Error(`${what}: ${message}`), at = stack.search(/^\s*at |^.*@/m); // (Firefox and Safari have no "at")
-  if (at >= 0) err.stack = `Error: ${err.message}\n${stack.slice(at)}`;
+  const said = String(cause), stack = (cause as Partial<Error> | null)?.stack ?? '', err = new Error(`${what}: ${said.replace(/^Error: /, '')}`);
+  const frames = stack.startsWith(said) ? stack.slice(said.length + 1) : stack; // (Chrome begins with the words)
+  if (frames) err.stack = `${err}\n${frames}`;
   reportError(err, { survived: 'yes' }, issue); // (one error, not two with a `cause`: Sentry would take pictures that fail for the same cause for one)
 }
 

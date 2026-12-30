@@ -731,9 +731,10 @@ export abstract class MatchFlow {
       this.newWorld([{ ship: this.ship(this.randomShip()) }, { ship: this.ship(this.randomShip()) }]);
     };
     // Online it leaves a game whose rules ask for too much, and that starts a demo of its own.
-    if (this.online) this.online.playable(start);
-    else start();
-    this.demo = this.world;
+    try {
+      if (this.online) this.online.playable(start);
+      else start();
+    } finally { this.demo = this.world; } // (also if it fails, which is reported)
   }
 
   /** Start a match from the menu picks, or from explicit ship ids (e.g. for replays: same seed, same fight). */
