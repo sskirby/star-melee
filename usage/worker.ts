@@ -14,12 +14,22 @@ export interface Database {
   /** Does all of them, or none if one fails. */
   batch(statements: Statement[]): Promise<unknown>;
 }
-export interface Statement { bind(...values: string[]): Statement }
+export interface Statement {
+  bind(...values: (string | number)[]): Statement;
+  first<T>(): Promise<T | null>;
+}
 export interface Env {
   DB: Database;
   /** Counts what each address sent in the last minute (wrangler.json). */
   SENDING: { limit(by: { key: string }): Promise<{ success: boolean }> };
 }
+
+/**
+ * The most rows a day. The free plan allows 100,000 for the whole account, and refuses everything beyond, so the leaderboard,
+ * which is on the same account, has the other half.
+ */
+const ROWS_A_DAY = 50_000;
+const DAY_MS = 24 * 60 * 60_000;
 
 const answer = (status: number, body: unknown) => new Response(JSON.stringify(body), {
   status,
@@ -28,8 +38,8 @@ const answer = (status: number, body: unknown) => new Response(JSON.stringify(bo
 
 /** Add rows to a table, but for those it has already: a browser that got no answer may send them again. (One value however many rows, as D1 takes 100 at most.) */
 function insert(db: Database, table: string, columns: readonly string[], rows: readonly object[]): Statement {
-  const values = columns.map((c) => `value ->> '${c}'`);
-  return db.prepare(`INSERT INTO ${table} (${columns.join(', ')}) SELECT ${values.join(', ')} FROM json_each(?) WHERE true ON CONFLICT DO NOTHING`).bind(JSON.stringify(rows));
+  const values = columns.map((c) => `value ->> '${c}'`), known = rows.map((r) => Object.fromEntries(columns.map((c) => [c, (r as Record<string, unknown>)[c]])));
+  return db.prepare(`INSERT INTO ${table} (${columns.join(', ')}) SELECT ${values.join(', ')} FROM json_each(?) WHERE true ON CONFLICT DO NOTHING`).bind(JSON.stringify(known));
 }
 
 /** What to do to the database to keep a message that came at `now` from `country`. */
@@ -45,6 +55,9 @@ function keeping(db: Database, { visit, match, seconds_since_opened }: SentUsage
     insert(db, 'fight_ships', [...Object.keys(FIGHT_SHIP), 'fight_id'], ships)];
 }
 
+/** How many rows a message takes in the database, with the count of them. */
+const rowsOf = ({ match }: SentUsage): number => 2 + (match ? 1 + match.fights.length + match.fights.flatMap((f) => f.ships).length : 0);
+
 /** The country that Cloudflare says a request comes from, by its two letters. (XX and T1 are its words for not knowing.) */
 function countryOf(request: Request): string {
   const country = request.headers.get('cf-ipcountry') ?? '';
@@ -58,14 +71,21 @@ async function take(request: Request, env: Env): Promise<Response> {
   const sent = await jsonOf(request, MAX_USAGE_LENGTH), wrong = wrongInUsage(sent);
   if (wrong.length) return answer(400, { error: 'wrong', wrong: wrong.slice(0, 10) });
   const usage = sent as SentUsage;
-  if (!usage.is_trial) await env.DB.batch(keeping(env.DB, usage, Date.now(), countryOf(request)));
-  return answer(202, { kept: !usage.is_trial });
+  if (usage.is_trial) return answer(202, { kept: false });
+  const now = Date.now(), day = Math.floor(now / DAY_MS), rows = rowsOf(usage);
+  const before = await env.DB.prepare('SELECT row_count FROM rows_written_by_day WHERE day = ?').bind(day).first<{ row_count: number }>();
+  if ((before?.row_count ?? 0) + rows > ROWS_A_DAY) return answer(503, { error: 'full-today' });
+  const counted = env.DB.prepare('INSERT INTO rows_written_by_day (day, row_count) VALUES (?, ?) ON CONFLICT (day) DO UPDATE SET row_count = row_count + excluded.row_count').bind(day, rows);
+  await env.DB.batch([...keeping(env.DB, usage, now, countryOf(request)), counted]);
+  return answer(202, { kept: true });
 }
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     if (new URL(request.url).pathname !== '/usage') return answer(404, { error: 'not-found' });
     // The game sends plain text: a browser asks for leave first (OPTIONS) before it sends JSON to another site.
-    return request.method === 'POST' ? take(request, env) : answer(405, { error: 'method' });
+    if (request.method !== 'POST') return answer(405, { error: 'method' });
+    // (An answer that the game may read, so that it can report it.)
+    return take(request, env).catch((e) => { console.error('could not keep it:', e); return answer(500, { error: 'broken' }); });
   },
 };

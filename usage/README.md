@@ -19,7 +19,7 @@ how each ship really does. It says nothing about who played: no name, no address
 | `fights` | One fight of a match: a run of the gauntlet has up to eight, any other match one |
 | `fight_ships` | One ship in a fight, with who flew it and how it did |
 
-Rows are only added, never changed. Ids are made in the browser, so what is sent twice is kept once. The visit goes along with
+Rows are only added, never changed, but for `rows_written_by_day`, by which the service stops in time (Limits, below). Ids are made in the browser, so what is sent twice is kept once. The visit goes along with
 each of its matches, in case its own message was lost.
 
 A column that doesn't apply says `not-applicable`. It is NULL only where a word would give wrong answers: `ship_score` and `shared_online_match_id`.
@@ -33,8 +33,11 @@ the service must go on taking messages without the new column, with a value that
 
 ## Limits
 
-The free plan allows 100,000 rows written a day, 5 million read, and 500 MB. Beyond them the service answers with errors until midnight UTC, and nothing
-is charged. An address can send 20 messages a minute.
+An address can send 20 messages a minute. The free plan allows the whole account, so the leaderboard too, 100,000 rows written a day and 5 million read, and
+refuses everything beyond until midnight UTC. So this service takes 50,000 rows a day, and leaves the rest to the leaderboard. A match of two ships is 6.
+Nothing is ever charged.
+
+The database holds 500 MB. Once it is full, nothing more is kept until old rows are deleted by hand.
 
 ## Trying it locally
 

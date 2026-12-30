@@ -6,12 +6,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { prepare } from '../tools/cloudflare.ts';
 
-test('the first deploy claims an address and makes the database, and the next ones leave both as they are', async (t) => {
+for (const service of ['leaderboard', 'usage']) test(`the first deploy of the ${service} service claims an address and makes the database, and the next ones leave both as they are`, async (t) => {
   const file = path.join(mkdtempSync(path.join(os.tmpdir(), 'kirby-wrangler-')), 'wrangler.json'), asked: string[] = [];
   let error = { code: 10001, message: 'busy' };
   after(() => rmSync(path.dirname(file), { recursive: true, force: true }));
-  copyFileSync(new URL('../leaderboard/wrangler.json', import.meta.url), file);
-  let subdomain = '', databases = [{ uuid: 'other', name: 'star-melee-leaderboard-2' }];
+  copyFileSync(new URL(`../${service}/wrangler.json`, import.meta.url), file);
+  let subdomain = '', databases = ['star-melee-leaderboard', 'star-melee-usage', 'star-melee-leaderboard-2'].filter((name) => name !== `star-melee-${service}`).map((name) => ({ uuid: `that of ${name}`, name }));
   t.mock.method(globalThis, 'fetch', async (url: string, { method, body }: RequestInit) => {
     const at = url.split('/accounts/acc')[1], sent = body ? JSON.parse(body as string) : null;
     if (method !== 'GET') asked.push(`${method} ${at}`);

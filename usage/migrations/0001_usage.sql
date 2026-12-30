@@ -1,11 +1,12 @@
 -- How the game is played (README.md). Rows are only ever added. Times are in ms since 1970.
+-- (WITHOUT ROWID: a table and its key are one, so that a row counts once towards the rows that Cloudflare lets us write a day.)
 
 CREATE TABLE visits (
   visit_id                  TEXT NOT NULL PRIMARY KEY,
   opened_at                 INTEGER NOT NULL,
   page_name                 TEXT NOT NULL,     -- 'game', 'pilot-arena', 'hull-gallery' or 'sound-board'
   game_version              TEXT NOT NULL,
-  balance_version           INTEGER NOT NULL,
+  balance_version           INTEGER NOT NULL,  -- 0 if it isn't known
   matches_played_before     TEXT NOT NULL,     -- '0', '1-4', '5-19', '20-99', '100+' or 'unknown'
   country                   TEXT NOT NULL,     -- 'unknown' if it can't be told
   browser                   TEXT NOT NULL,
@@ -17,7 +18,7 @@ CREATE TABLE visits (
   pixel_density             REAL NOT NULL,
   has_touch_screen          BOOLEAN NOT NULL,
   referring_site            TEXT NOT NULL      -- 'none' if they came directly
-);
+) WITHOUT ROWID;
 
 -- An online match has a row from each player's browser, with the same shared_online_match_id.
 CREATE TABLE matches (
@@ -40,7 +41,7 @@ CREATE TABLE matches (
   changed_settings_json     TEXT NOT NULL,     -- '{}' if none
   tweaked_field_names_json  TEXT NOT NULL,     -- '[]' if none
   other_changed_options_json TEXT NOT NULL     -- '{}' if none
-);
+) WITHOUT ROWID;
 
 -- Online, only the host's browser sends fights, so that none counts twice.
 CREATE TABLE fights (
@@ -51,7 +52,7 @@ CREATE TABLE fights (
   mission_id                TEXT NOT NULL,     -- or 'not-applicable'
   central_body_kind         TEXT NOT NULL,     -- 'planet', 'star', 'blackHole' or 'none'
   seconds_fought            INTEGER NOT NULL
-);
+) WITHOUT ROWID;
 
 CREATE TABLE fight_ships (
   fight_id                  TEXT NOT NULL,
@@ -71,4 +72,10 @@ CREATE TABLE fight_ships (
   special_ability_uses      INTEGER NOT NULL,
   upgrade_ids_json          TEXT NOT NULL,     -- '[]' if none
   PRIMARY KEY (fight_id, seat_number, ship_number_in_seat)
+) WITHOUT ROWID;
+
+-- How much was written on each day, counted from 1970: the only rows that change. The service stops in time (ROWS_A_DAY).
+CREATE TABLE rows_written_by_day (
+  day                       INTEGER NOT NULL PRIMARY KEY,
+  row_count                 INTEGER NOT NULL
 );

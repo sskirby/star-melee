@@ -10,8 +10,9 @@ type Row<C extends Columns> = { [K in keyof C]: C[K] extends Check<infer T> ? T 
 
 /** One of these words. */
 const oneOf = <const W extends string>(...words: W[]): Check<W> => (v): v is W => words.includes(v as W);
-/** A name from the game or the browser. Any will do, so that a new ship or hazard needs no new service, but never a sentence that a player typed. */
-const word: Check<string> = (v): v is string => typeof v === 'string' && /^[A-Za-z0-9][\w. -]{0,59}$/.test(v);
+/** A name that the game gave something. Any will do, so that a new ship or hazard needs no new service. (The game has to leave out those that a player made up: this can't tell.) */
+const word: Check<string> = (v): v is string => typeof v === 'string' && /^[A-Za-z0-9][\w.-]{0,59}$/.test(v);
+const hostname: Check<string> = (v): v is string => typeof v === 'string' && /^[\w.-]{1,253}$/.test(v);
 const id: Check<string> = (v): v is string => typeof v === 'string' && /^[0-9a-f-]{36}$/.test(v);
 const bool: Check<boolean> = (v): v is boolean => typeof v === 'boolean';
 const whole = (most: number): Check<number> => (v): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= most;
@@ -19,12 +20,14 @@ const positive = (most: number): Check<number> => (v): v is number => typeof v =
 const orNull = <T>(check: Check<T>): Check<T | null> => (v): v is T | null => v === null || check(v);
 
 export type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
-/** The most characters in a column of JSON. */
-const MAX_JSON = 4000;
-/** A field's name with where it is, such as ships/talon_interceptor.primary.damage. */
-const isPath = (v: string) => /^[\w./ -]{0,120}$/.test(v);
-const plain = (v: unknown): boolean => (typeof v === 'string' ? isPath(v)
-  : typeof v === 'object' && v ? Object.entries(v).every(([k, inside]) => isPath(k) && plain(inside))
+/** The most characters in a column of JSON. The game has to cut what is longer. */
+export const MAX_JSON = 8000;
+/** The most lists and objects in each other. (SQLite refuses JSON with 1,000.) */
+const MAX_DEPTH = 5;
+/** A field's name with where it is, such as ships/talon_interceptor.primary.damage or game.variety.centralBodyTypes[0].weight. */
+const isPath = (v: string) => /^[\w./[\]-]{0,120}$/.test(v);
+const plain = (v: unknown, depth = MAX_DEPTH): boolean => (typeof v === 'string' ? isPath(v)
+  : typeof v === 'object' && v ? depth > 0 && Object.entries(v).every(([k, inside]) => isPath(k) && plain(inside, depth - 1))
     : v === null || typeof v === 'boolean' || typeof v === 'number');
 const small = (v: unknown) => plain(v) && JSON.stringify(v).length <= MAX_JSON;
 const object: Check<{ [key: string]: Json }> = (v): v is { [key: string]: Json } => typeof v === 'object' && v !== null && !Array.isArray(v) && small(v);
@@ -37,7 +40,7 @@ export const VISIT = {
   visit_id: id,
   page_name: oneOf('game', 'pilot-arena', 'hull-gallery', 'sound-board'),
   game_version: word,
-  balance_version: whole(1_000_000),
+  balance_version: whole(1_000_000), // (0 if it isn't known)
   matches_played_before: oneOf('0', '1-4', '5-19', '20-99', '100+', 'unknown'),
   browser: word,
   operating_system: word,
@@ -47,7 +50,7 @@ export const VISIT = {
   window_height: pixels,
   pixel_density: positive(100),
   has_touch_screen: bool,
-  referring_site: word,
+  referring_site: hostname,
 } satisfies Columns;
 
 export const MATCH = {
@@ -119,6 +122,8 @@ export const MAX_USAGE_LENGTH = 200_000;
 /** The columns that are missing in what should be a row, or hold what they may not. */
 const wrongIn = (name: string, columns: Columns, row: unknown): string[] =>
   Object.entries(columns).filter(([column, check]) => !check((row as Record<string, unknown> | null | undefined)?.[column])).map(([column]) => `${name}.${column}`);
+/** Are two of these rows the same one to the database, by these columns? */
+const twice = (rows: readonly unknown[], ...key: string[]) => new Set(rows.map((r) => key.map((k) => (r as Record<string, unknown> | null)?.[k]).join())).size < rows.length;
 const isList = (v: unknown, most: number): v is unknown[] => Array.isArray(v) && v.length <= most;
 
 /** What is wrong with a message that came from anywhere, by column. It is a SentUsage if nothing is. */
@@ -132,11 +137,13 @@ export function wrongInUsage(sent: unknown): string[] {
   const { fights } = (match ?? {}) as { fights?: unknown };
   wrong.push(...wrongIn('match', MATCH, match));
   if (!isList(fights, MAX_FIGHTS)) return [...wrong, 'match.fights'];
+  if (twice(fights, 'fight_number_in_match')) wrong.push('fight.fight_number_in_match');
   let ships = 0;
   for (const fight of fights) {
     wrong.push(...wrongIn('fight', FIGHT, fight));
     const own = (fight as { ships?: unknown } | null)?.ships;
     if (!isList(own, MAX_SHIPS) || (ships += own.length) > MAX_SHIPS) return [...wrong, 'fight.ships'];
+    if (twice(own, 'seat_number', 'ship_number_in_seat')) wrong.push('ship.ship_number_in_seat');
     for (const ship of own) wrong.push(...wrongIn('ship', FIGHT_SHIP, ship));
   }
   return [...new Set(wrong)];
