@@ -157,11 +157,13 @@ test('a call that a computer pilot fails over is made again before it thinks', a
 const reread = (game: Config, recording: Recording) => readFight((writeFight(recording, game.ships) as { text: string }).text, game).recording;
 
 test('what was called for, and who took over which ship, comes along with the step', async () => {
-  const { game: { config, recording } } = await FIGHTS['the demo behind the menu']();
+  const p = await FIGHTS['the demo behind the menu'](), { config, recording } = p.game, { steps } = recording!;
   recording!.handOver(1);
   recording!.calls.push({ step: 5, kind: 'wayOut' });
+  p.tick(10);
+  assert.ok(recording!.steps > steps, 'it goes on afterwards');
   const { calls, handed } = reread(config, recording!).taken();
-  assert.deepEqual([calls, handed], [[{ step: 5, kind: 'wayOut' }], [[1, recording!.steps]]]);
+  assert.deepEqual([calls, handed], [[{ step: 5, kind: 'wayOut' }], [[1, steps]]]);
 });
 
 test('numbers that JSON has no word for come along', async () => {
