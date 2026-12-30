@@ -1,0 +1,41 @@
+name: Send Sentry the source maps
+
+# Without the source maps of its release, an error report shows only minified code. Sentry could fetch them from the site,
+# but the next deploy takes them away, and a page opened before it plays on. So this sends those of each deploy, from the
+# very files that were deployed. It runs apart from the deploy, which must not fail or wait because of it.
+# Needs the secret SENTRY_AUTH_TOKEN, an organization token of Sentry's, and does nothing without.
+
+on:
+  workflow_run:
+    workflows: [Deploy to GitHub Pages]
+    types: [completed]
+
+permissions:
+  contents: read
+  actions: read # what the deploy uploaded
+
+jobs:
+  send:
+    # (Any workflow of that name starts this, also one in a fork's pull request.)
+    if: github.event.workflow_run.conclusion != 'cancelled' && github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: jdx/mise-action@c37c93293d6b742fc901e1406b8f764f6fb19dac # v2.4.4: Node version from mise.toml
+        with: { version: 2026.12.11 }
+      - run: npm ci
+      # (A deploy that was run again has an upload for each time.)
+      - run: |
+          gh run download ${{ github.event.workflow_run.id }} --pattern 'github-pages-*' --dir deployed
+          for site in deployed/*; do mkdir "$site/files" && tar -xf "$site/artifact.tar" -C "$site/files"; done
+        env:
+          GH_TOKEN: ${{ github.token }}
+      # By release and address, so that the files stay as they were deployed (--no-rewrite).
+      - run: |
+          if [ -z "$SENTRY_AUTH_TOKEN" ]; then echo '::warning::There is no secret SENTRY_AUTH_TOKEN, so Sentry got no source maps'; exit; fi
+          for site in deployed/*; do npx sentry sourcemap upload personal-ifo/star-melee "$site/files" --release "$RELEASE" --url-prefix '~/star-melee/' --no-rewrite; done
+        env:
+          RELEASE: ${{ github.event.workflow_run.head_sha }}
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_CLI_NO_TELEMETRY: 1

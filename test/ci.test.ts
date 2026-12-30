@@ -387,3 +387,8 @@ test('CI checks the age of new library versions whenever a lockfile or its .npmr
   assert.deepEqual([...job.matchAll(/BEFORE: (.*)/g)].map((m) => m[1]), [before, before, before]);
   assert.match(job, /fetch-depth: 0\n/);
 });
+
+test('the source maps go to Sentry after each run of the workflow that deploys', () => {
+  const name = /^name: (.*)$/m.exec(read('.github/workflows/pages.yml'))![1];
+  assert.ok(read('.github/workflows/source-maps.yml').includes(`    workflows: [${name}]\n`), name);
+});
