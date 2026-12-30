@@ -529,13 +529,12 @@ function assertLeftOut(files: TweakFiles, ...says: string[]): void {
   assert.equal(talonsOwn(files), undefined);
 }
 
-test('reports of a signature that doesn\'t go with a ship of the player\'s own name that ship only in the file\'s path', () => {
-  const raider = fsRead('config/ships/chrome_raider.json'), index = fsRead('config/ships/index.json');
-  raider.signature.change.primary.burst = { count: 100_000, seconds: 1 };
+test('reports of a signature that doesn\'t go with its ship leave out what was typed into it', () => {
+  const raider = fsRead('config/ships/chrome_raider.json');
+  raider.signature.change.primary.damage = 'typedDamage';
   let found: Problem[] = [];
-  loadConfig(tweakedReadJson(fsRead, { 'config/ships/typedShip.json': { ...raider, id: 'typedShip' }, 'config/ships/index.json': { ships: [...index.ships, 'typedShip'] } }), (problems) => { found = problems; });
-  assert.equal(found[0].where, 'config/ships/typedShip.json: signature'); // (telemetry.ts takes it out of paths)
-  assert.ok(!withoutTyped(found[0]).message.includes('typedShip'), found[0].message);
+  loadConfig(tweakedReadJson(fsRead, { 'config/ships/chrome_raider.json': raider }), (problems) => { found = problems; });
+  assert.equal(describeProblems(found.map(withoutTyped)), 'config/ships/chrome_raider.json: signature doesn\'t go with the ship\'s abilities, so it goes without: (typed text)');
 });
 
 test('a signature that goes with its ship stays', () => {

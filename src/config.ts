@@ -153,7 +153,7 @@ function wrongSignature(file: string, ship: ShipConfig): Problem[] {
   const { gear: _, ...abilities } = change; // (a ship's own file has none, so the check of one knows of none)
   const changed = withChange(ship, abilities), fine = (s: ShipConfig) => new Set([...checkFile('ship', s, 'ship'), ...tooManyShots([file], [s])].map(problemText)), before = fine(ship);
   const [wrong] = [...fine(changed)].filter((text) => !before.has(text));
-  return wrong ? say(`doesn't go with the ship's abilities, so it goes without: ${wrong}`) : [];
+  return wrong ? say(`doesn't go with the ship's abilities, so it goes without: ${wrong}`).map((p) => ({ ...p, typed: wrong })) : [];
 }
 
 function unknownHulls(files: string[], ships: ShipConfig[]): Problem[] {
