@@ -155,7 +155,7 @@ const OPENERS: Record<List, string> = { ships: 'map-build', ark: 'map-ark', ace:
  * it is sent, as Space may still be down.)
  */
 function usePanel(g: Game) {
-  const panel = useRef<HTMLElement>(null), list: List | null = g.campaign.list ?? (g.campaign.improving !== null ? 'improvements' : g.campaign.probing ? 'probe' : null), was = useRef(list), forProbe = useRef<number>(null);
+  const panel = useRef<HTMLDivElement>(null), list: List | null = g.campaign.list ?? (g.campaign.improving !== null ? 'improvements' : g.campaign.probing ? 'probe' : null), was = useRef(list), forProbe = useRef<number>(null);
   const had = panel.current?.contains(document.activeElement) ? document.activeElement : null; // (before this is drawn)
   const c = g.campaign.run, showing = c && `${list} ${g.campaign.cursor.row} ${g.campaign.cursor.col}`, ark = c?.state.ark;
   const shown = useRef({ showing, ark });
@@ -185,8 +185,11 @@ function CampaignScreen({ g }: GameProps) {
       <TopBar g={g} c={c} />
       <div className="flex min-h-0 flex-1 max-[720px]:flex-col phone:flex-row!">
         <GalaxyMap g={g} c={c} />
-        <aside ref={panel} id="map-panel" className="flex w-[340px] flex-none flex-col gap-3 overflow-y-auto border-line bg-panel shadow-[-1px_0_0_var(--color-line)] max-[720px]:shadow-none phone:shadow-none px-4 border-b-[52px] border-b-transparent pt-3 pb-3 phone:border-b-0 phone:pb-14 phone:scroll-pb-14 max-[720px]:h-1/2 max-[720px]:w-auto max-[720px]:border-t max-[720px]:border-l-0 phone:h-auto! phone:w-[270px]! phone:gap-2 phone:border-t-0! phone:border-l! phone:px-3 phone:pt-2 phone:text-xs">
-          {g.campaign.list === 'ships' ? <BuildList g={g} c={c} /> : g.campaign.list === 'ark' ? <ArkList g={g} c={c} /> : g.campaign.list === 'ace' && c.newAce ? <AcePanel g={g} c={c} /> : g.campaign.list === 'pick' && shipPick(c) ? <PickPanel g={g} c={c} /> : g.campaign.list === 'market' && marketOf(c) ? <MarketPanel g={g} c={c} /> : g.campaign.list === 'rival' && shipTrade(c) ? <TradePanel g={g} c={c} /> : g.campaign.improving !== null && c.choices.length > 0 ? <ImproveList g={g} c={c} /> : g.campaign.probing ? <ProbePanel g={g} c={c} /> : <HexPanel g={g} c={c} />}
+        <aside id="map-side" className="flex w-[340px] flex-none flex-col border-line bg-panel shadow-[-1px_0_0_var(--color-line)] max-[720px]:h-1/2 max-[720px]:w-auto max-[720px]:border-t max-[720px]:border-l-0 max-[720px]:shadow-none phone:h-auto! phone:w-[270px]! phone:border-t-0! phone:border-l! phone:shadow-none phone:text-xs">
+          <div ref={panel} id="map-panel" className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-3 phone:gap-2 phone:px-3 phone:py-2">
+            {g.campaign.list === 'ships' ? <BuildList g={g} c={c} /> : g.campaign.list === 'ark' ? <ArkList g={g} c={c} /> : g.campaign.list === 'ace' && c.newAce ? <AcePanel g={g} c={c} /> : g.campaign.list === 'pick' && shipPick(c) ? <PickPanel g={g} c={c} /> : g.campaign.list === 'market' && marketOf(c) ? <MarketPanel g={g} c={c} /> : g.campaign.list === 'rival' && shipTrade(c) ? <TradePanel g={g} c={c} /> : g.campaign.improving !== null && c.choices.length > 0 ? <ImproveList g={g} c={c} /> : g.campaign.probing ? <ProbePanel g={g} c={c} /> : <HexPanel g={g} c={c} />}
+          </div>
+          <EndTurn g={g} c={c} />
         </aside>
       </div>
     </div>);
@@ -257,12 +260,17 @@ function GalaxyMap({ g, c }: MapProps) {
 const ActionButton = ({ g, a, main, hotkey }: GameProps & { a: MapAction; main: boolean; hotkey?: 'Space' | 'Enter' }) => (
   <Button id={`map-${a.id}`} data-for={a.label} big={main} className={cx(main && 'px-4! text-md!')} onClick={() => g.campaign.doOnMap(a)}>{a.label}{hotkey && !g.touchUi && <small> ({hotkey})</small>}</Button>);
 
-const EndTurn = ({ g, c, main }: MapProps & { main: boolean }) => {
-  const work = hasWorkLeft(c), big = main && !work;
+/** Under the map's panel, where it stays however long that is, also while there is no turn to end: a battle waits, or a list is open. */
+function EndTurn({ g, c }: MapProps) {
+  const { list, improving, probing, cursor } = g.campaign, off = !mayEndTurn(c) || !!list || improving !== null || probing;
+  const work = hasWorkLeft(c), main = !off && !work && !actionsAt(c, cursor).length;
   return (
-    <HoldButton g={g} action="endTurn" hotkey="Enter" atOnce={work ? undefined : () => g.campaign.onMap(END_TURN.run)} id="map-end" big={big} className={cx(big && 'px-4! text-md!')}
-                title={work ? 'The ark can still move or do something here this turn' : undefined}>{END_TURN.label}</HoldButton>);
-};
+    <div className="flex flex-none border-t border-line px-4 py-3 phone:px-3 phone:py-2">
+      {/* (`disabled` too, so that it doesn't keep the focus, and with it the Space that is for the map.) */}
+      <HoldButton g={g} action="endTurn" hotkey="Enter" atOnce={off || work ? undefined : () => g.campaign.onMap(END_TURN.run)} id="map-end" data-for={c.state.turn} disabled={off} aria-disabled={off || undefined}
+                  className={cx('flex-1 py-2 text-md disabled:opacity-45 phone:py-1.5', main && 'border-accent-edge bg-accent')} title={!off && work ? 'The ark can still move or do something here this turn' : undefined}>{END_TURN.label}</HoldButton>
+    </div>);
+}
 
 /** The keys that move over the map: player 1's, or the arrows or player 2's for a direction where that is Space, which has other work here. */
 const mapKeys = ({ steering: [one, ...rest] }: Game): KeyCode[] =>
@@ -304,7 +312,6 @@ function HexPanel({ g, c }: MapProps) {
       {c.choices.length > 0 && !c.state.battle && <Button id="map-improve" className="self-start border-gold! text-gold" onClick={() => g.campaign.showImprovements('')}>Choose an improvement</Button>}
       <div className="flex flex-wrap gap-2 phone:gap-1.5">
         {actions.map((a, i) => <ActionButton key={a.id} g={g} a={a} main={!i} hotkey={i ? undefined : 'Space'} />)}
-        {mayEndTurn(c) && <EndTurn g={g} c={c} main={!actions.length} />}
         {c.canProbe && <Button id="map-aim" title="A probe flies straight and uncovers every hex it crosses" onClick={() => g.campaign.aimProbe(true)}>Send a probe <small>({c.probes.left} left)</small></Button>}
         {!c.state.battle && <Button id="map-build" onClick={() => g.campaign.showList('ships')}>Build ships</Button>}
         {!c.state.battle && c.rules.refits.length > 0 && <Button id="map-ark" onClick={() => g.campaign.showList('ark')}>Improve the ark</Button>}
