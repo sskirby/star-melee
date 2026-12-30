@@ -102,8 +102,8 @@
     "list": [
       { "id": "bays", "name": "Launch bays", "icon": "M7 4l5 15-5-3.500-5 3.500zM17 4l5 15-5-3.500-5 3.500z", "levels": [
         { "description": "Two ships of the fleet fight at the same time", "adds": { "wing": 1 } },
-        { "description": "Three ships of the fleet fight at the same time", "metal": 50, "adds": { "wing": 2 } },
-        { "description": "Three ships of the fleet fight at the same time, and the next comes in as soon as one is lost", "metal": 55, "adds": { "wing": 2 }, "atOnce": true }
+        { "description": "Three ships of the fleet fight at the same time", "metal": 60, "adds": { "wing": 2 } },
+        { "description": "Three ships of the fleet fight at the same time, and the next comes in as soon as one is lost", "metal": 70, "adds": { "wing": 2 }, "atOnce": true }
       ] },
       { "id": "cradle", "name": "Champion's cradle", "icon": "M2 6l5 4 5-7 5 7 5-4-2 12H4zM4 20h16v2H4z", "offWith": ["bays", "scramble"], "levels": [
         { "description": "Your ships have 15% more crew and energy, as long as they fight one at a time", "lone": { "multiply": { "crew": 1.15, "energy": 1.15, "regen": 1.15 } } },
@@ -117,18 +117,18 @@
       ] },
       { "id": "guns", "name": "Main guns", "icon": "M2 4h11l6 2-6 2H2zM6 11h11l6 2-6 2H6zM2 18h11l6 2-6 2H2z", "levels": [
         { "description": "Call the ark once in a battle, and it fires a volley right across the arena", "help": { "kind": "volley", "calls": 1 } },
-        { "description": "Two volleys in a battle, and they hit half again as hard", "metal": 30, "help": { "kind": "volley", "calls": 2, "damage": 1.5 } },
-        { "description": "Two volleys in a battle that hit half again as hard, and one more by itself for each ship that you lose", "metal": 40, "help": { "kind": "volley", "calls": 2, "damage": 1.5, "forLosses": true } }
+        { "description": "Two volleys in a battle, and they hit half again as hard", "metal": 45, "help": { "kind": "volley", "calls": 2, "damage": 1.5 } },
+        { "description": "Two volleys in a battle that hit half again as hard, and one more by itself for each ship that you lose", "metal": 55, "help": { "kind": "volley", "calls": 2, "damage": 1.5, "forLosses": true } }
       ] },
       { "id": "crates", "name": "Repair crates", "icon": "M3 3h18v2.500H3zM3 18.500h18V21H3zM3 5.500h2.500v13H3zM18.500 5.500H21v13h-2.500zM10.750 8h2.500v8h-2.500zM8 10.750h8v2.500H8z", "levels": [
         { "description": "Call the ark once in a battle, and it sends a crate that brings back half a crew", "help": { "kind": "crate", "calls": 1 } },
-        { "description": "Two crates in a battle", "metal": 30, "help": { "kind": "crate", "calls": 2 } },
-        { "description": "Two crates in a battle, and each also fills the energy of all your ships", "metal": 40, "help": { "kind": "crate", "calls": 2, "energy": true } }
+        { "description": "Two crates in a battle", "metal": 45, "help": { "kind": "crate", "calls": 2 } },
+        { "description": "Two crates in a battle, and each also fills the energy of all your ships", "metal": 55, "help": { "kind": "crate", "calls": 2, "energy": true } }
       ] },
       { "id": "scramble", "name": "Scramble", "icon": "M12 1a11 11 0 1 0 0 22 11 11 0 0 0 0-22zM12 3.500a8.500 8.500 0 1 1 0 17 8.500 8.500 0 0 1 0-17zM12 6l4.500 11-4.500-2.500-4.500 2.500z", "levels": [
         { "description": "Call the ark once in a battle, and the next ship of the reserve comes in early", "help": { "kind": "reserve", "calls": 1 } },
-        { "description": "Two ships of the reserve in a battle", "metal": 30, "help": { "kind": "reserve", "calls": 2 } },
-        { "description": "Two ships of the reserve in a battle, and nothing hurts a ship in its first 5 seconds out of a gate", "metal": 45, "help": { "kind": "reserve", "calls": 2 }, "guardSeconds": 5 }
+        { "description": "Two ships of the reserve in a battle", "metal": 45, "help": { "kind": "reserve", "calls": 2 } },
+        { "description": "Two ships of the reserve in a battle, and nothing hurts a ship in its first 5 seconds out of a gate", "metal": 55, "help": { "kind": "reserve", "calls": 2 }, "guardSeconds": 5 }
       ] },
       { "id": "drive", "name": "Faster drive", "icon": "M2 5l8 7-8 7v-4l4-3-4-3zM8 5l8 7-8 7v-4l4-3-4-3zM14 5l8 7-8 7v-4l4-3-4-3z", "levels": [
         { "description": "The ark goes one hex further each turn", "adds": { "moves": 1 } },
