@@ -193,6 +193,7 @@ vec2 hexBall(vec3 n) {
   w *= CUTS / (w.x + w.y + w.z);
   // The three middles round the point, and how near it is to each (together 1).
   vec3 low = floor(w), near = w - low;
+  if (near.x + near.y + near.z < 0.5) { near.x = 1.0; low.x -= 1.0; } // (right on one: it is all of its own)
   float up = 1.0;
   if (near.x + near.y + near.z > 1.5) { near = 1.0 - near; low += 1.0; up = -1.0; }
   float most = max(near.x, max(near.y, near.z)), least = min(near.x, min(near.y, near.z));
