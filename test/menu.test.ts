@@ -268,6 +268,14 @@ test('the team drawn on the next visit fits the budget', async () => {
   assert.ok(worth(next)[1] <= set.picks[1].budget);
 });
 
+for (const [mode, drawn] of [['duel', 'every fight, rematches too'], ['gauntlet', 'every run']] as const) {
+  test(`the Random card of a ${mode} says that a ship is drawn for ${drawn}`, async () => {
+    const p = await openGame();
+    p.game.setMode(mode);
+    p.assertSays('players', 'Random', `A different ship is drawn for ${drawn}`);
+  });
+}
+
 test('Random is remembered, but not a ship that is gone', async () => {
   const { p, start } = await changedMenu();
   const next = await nextVisit(p, JSON.stringify({ mode: 'duel', players: [{ ship: 'random' }, { ship: 'scrapped', human: false }] }));

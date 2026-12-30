@@ -77,6 +77,13 @@ test('with a time core a trial that was failed can be taken back', () => {
 /** The trial has been passed. */
 const passed = () => tried(3, 0);
 
+test('a trial that was passed can\'t be taken back', () => {
+  const c = equip(campaign(true), { time: 1 });
+  c.act(0);
+  c.settle([[3], [0]], 1);
+  assert.ok(!c.canTakeBack);
+});
+
 test('whoever passes picks one of three rare improvements', () => {
   const { c } = passed();
   assert.deepEqual([c.choices.length, c.choices.every((one) => one.signature || rare.includes(one.id))], [3, true]);

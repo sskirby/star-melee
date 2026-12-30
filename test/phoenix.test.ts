@@ -105,6 +105,13 @@ test('a ship that was still on its way back when the battle ended is not lost', 
   assert.deepEqual(crewLeft(w, 0), [HALF, C.crew, C.crew]);
 });
 
+test('while one is on its way back, the others count with the crew that they have', () => {
+  const w = battle([A, C, B], 2), wing = w.ships.findIndex((s, i) => i && !s.side);
+  w.ships[wing].crew = 1;
+  lose(w);
+  assert.deepEqual(crewLeft(w, 0), [HALF, 1, B.crew]);
+});
+
 test('a ship that came back counts once', () => {
   const w = back();
   assert.deepEqual([flewIn(w, 0), crewLeft(w, 0)], [1, [HALF, C.crew, C.crew]]);

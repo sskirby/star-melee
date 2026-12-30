@@ -510,6 +510,13 @@ test('an earlier run of the day that was better is said to stay', async () => {
   p.assertSays('over', 'Your run of 1,000,000 points stays 1st today.');
 });
 
+test('once the service has gone on to the next day, a run of the day before is not placed today', async () => {
+  const p = await againToday(1);
+  p.game.gauntlet.daily.today = DAY + 1;
+  p.game.render();
+  p.assertSays('over', 'That would be 1st that day.');
+});
+
 test('once the day has ended, its place is no longer called today\'s', async () => {
   const p = await againToday(1);
   p.game.gauntlet.daily.ends = Date.now() - 1;
