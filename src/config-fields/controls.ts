@@ -14,7 +14,7 @@ export const CONTROLS_DOCS: FileDocs = {
     'players[].right': 'Turn right (clockwise). In the menu: pick the next ship (in a melee, draw a new team, or raise your budget when you are on it).',
     'players[].primary': 'Use the ship\'s first ability. In the menu, in a melee: keep a ship when a new team is drawn, or let go of it (not with Enter, which starts the match).',
     'players[].secondary': 'Use the ship\'s second (special) ability. In the menu: switch the player between human and computer, or in the gauntlet between today\'s run and picking a ship.',
-    pause: `Pause and resume the match (online, for both players); after a match, back to the menu. Between two fights of a gauntlet or a campaign, holding it for a second leaves (online: the game). Also closes the config editor and the online dialog. ${KEY}`,
+    pause: `Pause and resume the match (online, for both players); after a match, back to the menu. Between two fights of a gauntlet or a campaign, holding it for a second leaves (online: the game). Also closes the tweaks editor and the online dialog. ${KEY}`,
     mute: `Turn sound off and on. ${KEY}`,
     mode: `In the menu: go on to the next way to play. ${KEY}`,
     replay: `On the result screen: watch the end of the fight again. ${KEY}`,

@@ -244,7 +244,7 @@ CarryOn ==
 (* The fight ended, and the computer settles on something for the guest (coverPick). *)
 CoverPick(p) == IF p = H /\ cover /\ ~LastDuel(H) THEN [pk EXCEPT ![H][2] = 1] ELSE pk
 
-(* Host: Tweak config, from the picker (or the result screen, by way of the picker). Its "ready" is
+(* Host: the config editor, from the picker (or the result screen, by way of the picker). Its "ready" is
    off while it edits (Game.openEditor), and maybeStart starts nothing meanwhile. *)
 OpenEditor ==
   /\ st[H] \in {"menu", "over"} /\ ~editing /\ opens < MaxTweaks

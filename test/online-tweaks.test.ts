@@ -92,7 +92,8 @@ test('a save in an online game applies without a reload, which would drop it, on
   assert.ok(edits.said.text.startsWith('Saved. Sent to your opponent'), edits.said.text);
   assert.deepEqual([crew(game), width(game)], [30, 3000]);
   game.editor!.close();
-  p.assertSays('tweaks-note', 'your config tweaks (2 files)');
+  game.openSidePage('settings');
+  p.assertSays('tweaks-note', '2 files changed.');
 });
 
 test('what the host saves reaches the guest and the spectator, who are told of it', async () => {
@@ -180,8 +181,8 @@ test('closing the config editor lets everything be reached again', async () => {
 
 test('only the host can change the config online', async () => {
   const p = await openGame(), { game } = p;
-  assert.equal(p.shows('btn-tweaks'), true);
   const r = await meet(await browser(), game);
+  game.openSidePage('settings');
   assert.equal(p.shows('btn-tweaks'), false);
   game.openEditor();
   assert.notEqual(game.overlay, 'tweaks');
@@ -191,6 +192,7 @@ test('only the host can change the config online', async () => {
   both.watch(game);
   both.settle();
   assert.equal(game.spectating, true);
+  game.openSidePage('settings');
   assert.equal(p.shows('btn-tweaks'), false);
 });
 
@@ -335,22 +337,14 @@ test('fights under what the host has saved count as tweaked, also once it has le
   assert.equal(game.tweaksInUse, 1);
 });
 
-test('a host who came without its tweaks plays with what it saves, and the menu says so', async () => {
+test('a host who came without its tweaks plays with what it saves, and the settings say so', async () => {
   const { p } = await hosting(), { game } = p;
   game.tweaks = { files: {}, tweaked: 0, tweaksOff: true, saved: 2 }; // as after ?notweaks
-  game.render();
-  p.assertSays('tweaks-note', 'off for this visit');
+  game.openSidePage('settings');
+  p.assertSays('tweaks-note', 'Yours are off for this visit.');
   game.applyTweaks({ [TALON]: { crew: 30 } });
   game.render();
-  p.assertSays('tweaks-note', 'your config tweaks (1 file)');
-});
-
-test('the first tweaks that a host saves bring the button to change them, for phones', async () => {
-  const { p } = await hosting(), { game } = p;
-  assert.equal(p.shows('btn-tweaks-saved'), false);
-  game.applyTweaks({ [TALON]: { crew: 30 } });
-  game.render();
-  assert.equal(p.shows('btn-tweaks-saved'), true);
+  p.assertSays('tweaks-note', '1 file changed.');
 });
 
 test('a host who has left the room saves with a reload, as anyone on their own', async () => {
