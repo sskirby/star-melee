@@ -33,11 +33,16 @@ export interface Seat {
   joins?: boolean;
   /** There is no ship here yet: one comes in when it is called (src/ark-help.ts). For a team that shares its ships. */
   empty?: boolean;
+  /** It is kept for a ship of the enemy that comes over in the middle of the fight (src/sim/turncoat.ts). Such a seat is `empty` too. */
+  turncoat?: boolean;
   /** The next ship here comes in as soon as one is lost: its gate opens at once (default: after a while, game.json match.gate.waitSeconds). */
   prompt?: boolean;
   /** For how many seconds nothing hurts a ship that comes in here through a gate (default: game.json match.gate.guardSeconds). */
   guardSeconds?: number;
 }
+
+/** Does whoever sits here only help its side, with ships that are none of that side's fleet? */
+export const isGuest = ({ joins, turncoat }: Seat): boolean => !!(joins || turncoat);
 
 /** Someone's seat, or just a ship: then there is nothing else to say of it. */
 export type Seated = Seat | FittedShip;

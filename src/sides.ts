@@ -2,6 +2,7 @@
 // 0 is the blue team, whose ships have round rings, and 1 the orange team, whose ships have diamonds.
 // When everyone fights for themselves, each player is a side of their own and has one of `playerColors`.
 
+import { isGuest } from './seats.ts';
 import type { GameConfig } from './types.ts';
 import type { World } from './sim.ts';
 
@@ -31,5 +32,5 @@ export function teamColors(render: GameConfig['render'], sides: readonly number[
 export const fightColors = (world: World): string[] => {
   const { render } = world.game;
   if (!world.teamed) return render.playerColors;
-  return teamColors(render, world.sides).map((color, i) => (world.seats[i].joins ? render.rebelColor : color));
+  return teamColors(render, world.sides).map((color, i) => (isGuest(world.seats[i]) ? render.rebelColor : color));
 };

@@ -66,6 +66,7 @@ export function tradeShip(c: Campaign, ship: FleetShip): Outcome | null {
   const { place, captain } = trade;
   state.fleet[at] = captain;
   state.acted = true;
+  c.allSettleIn(); // (the best ace may be another now)
   return both({ ...nothing(), rival: { name: place.name, how: 'joined', gave: ship.id }, joined: [captain.id] }, c.leave(place));
 }
 

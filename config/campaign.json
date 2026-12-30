@@ -98,7 +98,8 @@
     { "id": "mass", "name": "Mass production", "icon": "M2 3h9v8H2zM13 3h9v8h-9zM2 13h9v8H2zM16.500 13h2v3h3v2h-3v3h-2v-3h-3v-2h3z", "description": "A quarter less metal to build, but takes the room of two improvements", "build": { "metal": 0.75, "crew": 1 }, "room": 2 }
   ],
   "arkMods": {
-    "slots": { "start": 3, "most": 5 }, "choices": 3, "instead": 10, "refund": 0.5,
+    "slots": { "start": 3, "most": 5 }, "choices": 3, "instead": 10,
+    "rare": { "from": 0.5, "chance": 0.5 }, "refund": 0.5,
     "list": [
       { "id": "bays", "name": "Launch bays", "icon": "M7 4l5 15-5-3.500-5 3.500zM17 4l5 15-5-3.500-5 3.500z", "levels": [
         { "description": "Two ships of the fleet fight at the same time", "adds": { "wing": 1 } },
@@ -159,6 +160,24 @@
         { "description": "Three more metal every turn", "adds": { "metal": 3 } },
         { "description": "Three more metal every turn, and half the metal of every ship you lose comes back", "metal": 25, "adds": { "metal": 3 }, "scrap": 0.5 },
         { "description": "Three more metal every turn, half the metal of every ship you lose comes back, and one win in four brings home a ship that you beat, if a dock is free", "metal": 35, "adds": { "metal": 3 }, "scrap": 0.5, "tows": 0.25 }
+      ] },
+      { "id": "phoenix", "name": "Phoenix core", "rare": true, "icon": "M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-4 2-7 2 1 3 2 3 4 1-2 2-5 1-9zM4 21h16v1.500H4z", "levels": [
+        { "description": "The first ship that you lose in a battle comes back with half its crew", "phoenix": 0.5 }
+      ] },
+      { "id": "codes", "name": "Turncoat codes", "rare": true, "icon": "M3 7h12V3l7 6-7 6v-4H3zM21 17H9v-3l-7 5 7 5v-3h12z", "levels": [
+        { "description": "Call the ark once in a battle, and the nearest enemy ship fights for you until it is lost. The flagship doesn't listen", "help": { "kind": "turncoat", "calls": 1 } }
+      ] },
+      { "id": "hive", "name": "Hive mind", "rare": true, "icon": "M12 1l5 3v5l-5 3-5-3V4zM6 12l5 3v5l-5 3-5-3v-5zM18 12l5 3v5l-5 3-5-3v-5z", "levels": [
+        { "description": "The first perk of your best ace, the one with the most wins, counts for the whole fleet", "sharesPerk": true }
+      ] },
+      { "id": "time", "name": "Time core", "rare": true, "icon": "M12 1a11 11 0 1 0 0 22 11 11 0 0 0 0-22zM12 3.500a8.500 8.500 0 1 1 0 17 8.500 8.500 0 0 1 0-17zM11 6h2v5.500l4 2.500-1 1.700-5-3.200z", "levels": [
+        { "description": "Take back a battle that you lost, before the turn ends, and fly it again. It works once every 10 turns", "takesBack": 10 }
+      ] },
+      { "id": "wormhole", "name": "Wormhole drive", "rare": true, "icon": "M12 1a11 11 0 1 0 0 22 11 11 0 0 0 0-22zM12 3.500a8.500 8.500 0 1 1 0 17 8.500 8.500 0 0 1 0-17zM12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM12 9.500a2.500 2.500 0 1 1 0 5 2.500 2.500 0 0 1 0-5z", "levels": [
+        { "description": "The ark jumps to any hex that you have uncovered, once every 5 turns", "jumps": 5 }
+      ] },
+      { "id": "lab", "name": "Graft lab", "rare": true, "icon": "M8 1h8v2h-1.500v6l6 11c1 2 0 3-2 3h-13c-2 0-3-1-2-3l6-11V3H8zM11.500 3v7l-3 5.500h7l-3-5.500V3z", "levels": [
+        { "description": "Every blueprint has room for one improvement more", "adds": { "room": 1 } }
       ] }
     ],
     "pairs": [
@@ -171,7 +190,14 @@
       { "needs": { "stealth": 1, "drive": 1 }, "text": "slip past patrols, and reach what they guard" },
       { "needs": { "stealth": 3, "guns": 1 }, "text": "ships caught with half a crew rarely survive a volley" },
       { "needs": { "guns": 1, "scramble": 1 }, "text": "a fresh ship comes in behind a volley" },
-      { "needs": { "sickbay": 1, "salvage": 2 }, "text": "crew and metal come back from every ship you lose" }
+      { "needs": { "sickbay": 1, "salvage": 2 }, "text": "crew and metal come back from every ship you lose" },
+      { "needs": { "phoenix": 1, "cradle": 1 }, "text": "your one great ship may fall once in every battle" },
+      { "needs": { "codes": 1, "cradle": 1 }, "text": "your one great ship gets someone beside it, and stays as strong" },
+      { "needs": { "hive": 1, "school": 1 }, "text": "you have an ace sooner, and so a perk for all" },
+      { "needs": { "hive": 1, "bays": 1 }, "text": "every ship of the wing flies with the perk" },
+      { "needs": { "wormhole": 1, "sensors": 1 }, "text": "every hex that you uncover is one to jump to" },
+      { "needs": { "wormhole": 1, "stealth": 3 }, "text": "out of nowhere, at ships that don't know about you" },
+      { "needs": { "lab": 1, "docks": 1 }, "text": "more ships, and each kind can be better" }
     ]
   },
   "platforms": {

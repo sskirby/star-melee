@@ -47,6 +47,12 @@ export function modText(c: Campaign, { levels }: ArkMod, level: number): string 
   const { description, adds } = levels[level - 1];
   return `${description}${adds?.wing && c.pilots > 1 && c.rules.wing + adds.wing <= c.pilots ? ', which two players have already' : ''}.`;
 }
+/** How things stand with a mod of the ark's that isn't always ready, or whose use changes with the fleet. '' for any other. */
+export function modNow(c: Campaign, { levels: [{ takesBack, jumps, sharesPerk }] }: ArkMod): string {
+  const wait = takesBack ? c.takeBackWait : jumps ? c.jumpWait : false;
+  if (sharesPerk) return c.sharedPerk ? `Now: ${c.sharedPerk.name}.` : 'You have no ace with a perk yet.';
+  return wait === false ? '' : wait === null ? 'Ready.' : `Ready again in ${turnsText(wait)}.`;
+}
 /** Said of a mod that is for ships which fight one at a time, while there are two players. */
 export const ONE_PLAYER = 'Does nothing here, as two ships or more always fight side by side.';
 /** What picking this mod would do to those aboard, or they to it: what goes well together, and what switches something off. */
@@ -67,8 +73,8 @@ export function slotsText(c: Campaign): string {
 export function modsNews(c: Campaign): string {
   const choices = modChoices(c);
   return [
-    slotsText(c), choices.length > 0 && `Pick one: ${choices.map((m) => [`${m.name}: ${modText(c, m, levelOf(c, m.id) + 1)}`, ...Object.values(modHints(c, m)).flat()].join(' ')).join(' ')}`,
-    ...modsAboard(c).map(({ mod, level }) => `Aboard: ${mod.name}, level ${level}. ${modText(c, mod, level)}`),
+    slotsText(c), choices.length > 0 && `Pick one: ${choices.map((m) => [`${m.name}${m.rare ? ', rare' : ''}: ${modText(c, m, levelOf(c, m.id) + 1)}`, ...Object.values(modHints(c, m)).flat()].join(' ')).join(' ')}`,
+    ...modsAboard(c).map(({ mod, level }) => `Aboard: ${mod.name}, level ${level}. ${modText(c, mod, level)} ${modNow(c, mod)}`.trim()),
   ].filter(Boolean).join(' ');
 }
 
@@ -383,6 +389,9 @@ function knownOf(c: Campaign, at: Hex, shipById: (id: string) => ShipConfig | un
 /** A button of the map: `run` is what it does to the campaign (CampaignMode.onMap). */
 export interface MapAction { id: string; label: string; /** Leads to a battle, at once. */ fights?: boolean; /** Opens this list, and does nothing to the campaign (CampaignMode.doOnMap). */ opens?: 'market' | 'rival'; run: (c: Campaign) => unknown }
 
+/** The battle that was just lost is on again (CampaignMode.takeBack). */
+export const TAKE_BACK: MapAction = { id: 'take-back', label: 'Take back the lost battle', fights: true, run: (c) => c.takeBack() };
+
 /** What can be done about this hex now. The first is what Space does. `probing`: the player is picking a way for a probe. */
 export function actionsAt(c: Campaign, at: Hex, probing = false): MapAction[] {
   const { state } = c, here = sameHex(at, state.ark), attack: MapAction = { id: 'flagship', label: 'Attack the flagship', fights: true, run: (x) => x.attackFlagship() };
@@ -391,6 +400,7 @@ export function actionsAt(c: Campaign, at: Hex, probing = false): MapAction[] {
   if (probing) return here || !c.canProbe ? [] : [{ id: 'probe', label: 'Send it this way', run: (x) => x.sendProbe(x.probeTo(at)) }];
   const foes = c.knownFoesAt(at);
   if (c.canMove(at)) return [{ id: 'move', label: foes === 'flagship' ? attack.label : foes ? c.kindOf(foes).options.find((_, i) => foes.guards[i].length)!.name : 'Move here', fights: !!foes, run: (x) => x.move(at) }];
+  if (c.canJump(at)) return [{ id: 'jump', label: foes === 'flagship' ? 'Jump in and attack the flagship' : foes ? 'Jump in and fight' : 'Jump here', fights: !!foes, run: (x) => x.jump(at) }];
   if (!here) return [];
   return [
     ...questsHere(c).flatMap((q) => questActions(c, q)),
@@ -400,6 +410,7 @@ export function actionsAt(c: Campaign, at: Hex, probing = false): MapAction[] {
     ...(c.exit ? [{ id: 'through', label: c.exit.through === 'gate' ? 'Go through the gate' : 'Go back through', run: (x: Campaign) => x.goThrough() }] : []),
     // (After the way through, which it would close: it is the ark's work for the turn.)
     ...canHear(c).map((q): MapAction => ({ id: `read-${q.id}`, label: questsOf(c).filter((one) => one.signal).length > 1 ? `Take a reading: ${cardOf(c, q.id).name}` : 'Take a reading', run: (x) => takeReading(x, q) })),
+    ...(c.canTakeBack ? [TAKE_BACK] : []),
   ];
 }
 
@@ -473,7 +484,7 @@ export function whyNot(c: Campaign, at: Hex): string {
   if (hexDistance(state.ark, at) <= c.movesLeft) return 'There is no way there that short.';
   if (state.stuck) return 'The ark is among the rocks, and goes no further this turn.';
   const slow = c.slowed ? ` It is slowed down for this turn${c.slowed.turns > 1 ? ` and ${c.slowed.turns - 1} more` : ''}.` : '';
-  return `${c.movesLeft ? `Too far for this turn: the ark can go ${c.movesLeft} more hex${c.movesLeft === 1 ? '' : 'es'}.` : 'The ark can\'t go any further this turn.'}${slow}`;
+  return `${c.movesLeft ? `Too far for this turn: the ark can go ${c.movesLeft} more hex${c.movesLeft === 1 ? '' : 'es'}.` : 'The ark can\'t go any further this turn.'}${slow}${c.jumpWait && c.isSeen(at) ? ` It can jump again in ${turnsText(c.jumpWait)}.` : ''}`;
 }
 
 const afterArk = (chasers: readonly string[]): string[] => chasers.map((name) => `The ${name} is after the ark!`);
@@ -522,7 +533,7 @@ export function outcomeText(came: Outcome | DominionNews, shipById: (id: string)
   const names = (ids: string[]) => listed(ids.map((id) => shipById(id)?.name ?? id)), goods = goodsText({ metal, crew });
   return [
     wreckAhead && 'Your last ark is out there somewhere, broken. There may be something left in it to save.',
-    through && (through === 'gate' ? 'The ark came out of the other gate.' : 'The ark came out of another black hole.'),
+    through && { gate: 'The ark came out of the other gate.', hole: 'The ark came out of another black hole.', jump: 'The ark has jumped.' }[through],
     blocked && `Something was in the ark\'s way: ${blocked}.`,
     met && (met === true ? 'Ships of the Dominion are in the ark\'s way!' : `The ${met} is in the ark\'s way!`),
     swung && `The ark swings round the star: ${swung} more hex${swung === 1 ? '' : 'es'} this turn.`,

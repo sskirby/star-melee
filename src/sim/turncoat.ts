@@ -1,0 +1,37 @@
+// A ship that changes sides in the middle of a fight, for the ark's turncoat codes in the campaign (src/ark-help.ts). It goes on where it is, in
+// a seat that was kept for it (Seat.turncoat), under the pilot of that one. For those it leaves it is as good as lost: its old seat gets the next of their ships.
+
+import { endAll } from './damage.ts';
+import { dropFriends } from './drones.ts';
+import type { World } from '../sim.ts';
+import type { Ship } from '../entities.ts';
+
+/** The colour of the flash. */
+const COLOR = '#ffd27a';
+
+/** The seat for one that comes over to this side, while nobody has it. */
+export const turncoatSeat = (world: World, side: number): number => world.ships.findIndex((s) => s.side === side && s.onCall === 'free' && !!world.seats[s.player].turncoat);
+
+/** This ship fights for the other side from now on, whose `seat` it takes. */
+export function turnCoat(world: World, s: Ship, seat: number): void {
+  const { player: was, side: left, id, x, y, vx, vy, angle } = s;
+  // What the others see of it: a ship of theirs that is gone.
+  const gone = Object.assign(world.makeShip(s.cfg, was, undefined, left), { nth: s.nth, x, y, vx, vy, angle, crew: 0, energy: 0, alive: false, turned: true });
+  // It lets go of everything, and so does whoever had a hold on it.
+  endAll(s);
+  s.holdCharge = s.tether = null;
+  s.dots = [];
+  s.status = { invert: 0, scramble: 0, freeze: 0, shutdown: 0 };
+  for (const o of world.ships) {
+    if (o.tractorTarget === s) o.tractorTarget = o.channel = null;
+    if (o.tether?.target === s) o.tether = null;
+  }
+  for (const p of world.projectiles) if (p.grip === s || (p.grip && p.owner === s)) p.grip = null;
+  for (const h of world.hulks) if (h.by === id) h.by = null;
+  // (With another id it is drawn afresh, in its new colours, and its new pilot knows it for another ship.)
+  Object.assign(s, { player: seat, side: world.sides[seat], id: world.nextId++ });
+  world.ships[was] = gone;
+  world.ships[seat] = s;
+  dropFriends(world);
+  world.emit({ type: 'subvert', x, y, color: COLOR });
+}

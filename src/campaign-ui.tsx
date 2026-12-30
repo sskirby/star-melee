@@ -8,7 +8,7 @@ import { callsOf, canHelp, hasHelp, HELP_KINDS, nextInReserve, type HelpKind } f
 import { clickOf, isAgain, type Click } from './double-clicks.ts';
 import { keyLabel } from './key-letters.ts';
 import { hexAt, MapPainter, placeOf, type MapSize } from './campaign-map.ts';
-import { difficultyText, fewestTurnsText, recapFacts, actionsAt, alarmSteps, alarmText, atOnceText, battleResult, END_TURN, enteredText, goodsText, hasWorkLeft, HEADED, hexInfo, inSentence, mayEndTurn, nextShipText, ODD, oddText, ONE_PLAYER, SIGNAL, signalText, outcomeText, modHints, modsNews, modText, slotsText, pickText, progressText, startText, PROBE_TEXT, probeWayText, scansText, shipsLeft, trialResult, trustText, turnsText, whyNot, type MapAction, placesWithFact, type HexInfo, lotText, marketNews, marketText, newGoodsText } from './campaign-words.ts';
+import { difficultyText, fewestTurnsText, recapFacts, actionsAt, alarmSteps, alarmText, atOnceText, battleResult, END_TURN, enteredText, goodsText, hasWorkLeft, HEADED, hexInfo, inSentence, mayEndTurn, nextShipText, ODD, oddText, ONE_PLAYER, SIGNAL, signalText, TAKE_BACK, outcomeText, modHints, modNow, modsNews, modText, slotsText, pickText, progressText, startText, PROBE_TEXT, probeWayText, scansText, shipsLeft, trialResult, trustText, turnsText, whyNot, type MapAction, placesWithFact, type HexInfo, lotText, marketNews, marketText, newGoodsText } from './campaign-words.ts';
 import { canPickMod, canRaise, freeSlots, isForOnePlayer, levelOf, modChoices, type ModAboard, modsAboard, pairsOf, raisingCost, refundOf, switchedOffBy, workingOf } from './ark-mods.ts';
 import { hardestWin, isOpen, startsOf } from './campaign-starts.ts';
 import { SKILL_NAMES, SKILLS } from './skill.ts';
@@ -21,6 +21,7 @@ import { sameHex } from './hex.ts';
 import { cardOf, lookAt, questsOf, questText, roundsOf, stepOf } from './quests.ts';
 import { canGraft, type Improvement } from './improvements.ts';
 import { scoreText } from './teams.ts';
+import { isGuest } from './seats.ts';
 import { Badge, Picture, Button, Card, CardList, cx, Detail, Hint, HoldButton, ListHeading, Panel, playerColor, SwitchButton, SwitchRow, useKeysTakeFocus } from './ui-kit.tsx';
 import type { Campaign, FleetShip } from './campaign.ts';
 import type { Game } from './main.ts';
@@ -531,7 +532,7 @@ function ModChoices({ g, c, choices }: MapProps & { choices: ArkMod[] }) {
             <li key={mod.id}>
               <Button type="button" id={`mod-pick-${mod.id}`} data-for={`${mod.id} ${c.state.modOffers?.length}`} aria-disabled={!may} onClick={() => g.campaign.pickMod(mod.id)} className="flex w-full items-start gap-2.5 rounded-md border border-line bg-field px-2.5 py-2 text-left hover:border-card-hover aria-disabled:border-dashed phone:py-1">
                 <Icon d={mod.icon} className="size-6 flex-none text-gold phone:size-5" />
-                <span className="min-w-0"><b className="block">{mod.name}{level > 0 && <span className="font-normal text-gold"> up to level {level + 1}</span>}</b><Detail>{modText(c, mod, level + 1)}</Detail>
+                <span className="min-w-0"><b className="block">{mod.name}{mod.rare && <> <Badge>Rare</Badge></>}{level > 0 && <span className="font-normal text-gold"> up to level {level + 1}</span>}</b><Detail>{modText(c, mod, level + 1)}</Detail>
                   {good.map((text) => <Detail key={text} className="text-crew opacity-100!">{text}</Detail>)}
                   {bad.map((text) => <Detail key={text} className="text-error opacity-100!">{text}</Detail>)}
                 </span>
@@ -546,18 +547,19 @@ function ModChoices({ g, c, choices }: MapProps & { choices: ArkMod[] }) {
 
 /** A mod in its slot: what it does, what it would do a level up, and what that takes. */
 function ModCard({ g, c, one: { mod, level } }: MapProps & { one: ModAboard }) {
-  const cost = raisingCost(c, mod.id), off = switchedOffBy(c, mod), back = refundOf(c, mod.id);
+  const cost = raisingCost(c, mod.id), off = switchedOffBy(c, mod), back = refundOf(c, mod.id), now = off.length ? '' : modNow(c, mod);
   return (
     <Card className="px-2.5! py-1.5!">
-      <div className="flex items-center gap-2.5"><Icon d={mod.icon} className={cx('size-6 flex-none phone:size-5', off.length || isForOnePlayer(c, mod) ? 'opacity-45' : 'text-gold')} /><b className="min-w-0 flex-1">{mod.name}</b><Pips level={level} of={mod.levels.length} /></div>
+      <div className="flex items-center gap-2.5"><Icon d={mod.icon} className={cx('size-6 flex-none phone:size-5', off.length || isForOnePlayer(c, mod) ? 'opacity-45' : 'text-gold')} /><b className="min-w-0 flex-1">{mod.name}</b>{mod.rare ? <Badge>Rare</Badge> : <Pips level={level} of={mod.levels.length} />}</div>
       <Detail>{modText(c, mod, level)}</Detail>
+      {now && <Detail className="text-gold opacity-100!">{now}</Detail>}
       {off.length > 0 && <Detail className="text-error opacity-100!">Switched off by {listed(off.map((m) => m.name))}.</Detail>}
       {isForOnePlayer(c, mod) && <Detail className="text-error opacity-100!">{ONE_PLAYER}</Detail>}
       {cost !== null && <Detail className="mt-1"><b>Level {level + 1}:</b> {modText(c, mod, level + 1)}</Detail>}
       <div className="mt-1.5 flex items-center justify-between gap-2">
-        {/* (Still a button once it is as high as it goes, or the keyboard would lose its place.) */}
-        <Button id={`mod-raise-${mod.id}`} data-for={`level ${level}`} aria-disabled={!canRaise(c, mod.id)} className="px-2.5 py-1 whitespace-nowrap aria-disabled:opacity-45" aria-label={cost === null ? `${mod.name} is at its highest level` : `Raise ${mod.name} to level ${level + 1}, for ${cost} metal`} onClick={() => g.campaign.raiseMod(mod.id)}>{cost === null ? 'Highest level' : `Raise: ${cost} metal`}</Button>
-        <HoldButton g={g} action={`take out ${mod.id}`} id={`mod-out-${mod.id}`} className={SMALL} title={back ? `${back} metal comes back` : 'Nothing comes back'} aria-label={`Take out ${mod.name} (hold)${back ? `, ${back} metal comes back` : ''}`}>Take out{back > 0 && ` (+${back})`}</HoldButton>
+        {/* (Still a button once it is as high as it goes, or the keyboard would lose its place. One with a single level never was.) */}
+        {mod.levels.length > 1 && <Button id={`mod-raise-${mod.id}`} data-for={`level ${level}`} aria-disabled={!canRaise(c, mod.id)} className="px-2.5 py-1 whitespace-nowrap aria-disabled:opacity-45" aria-label={cost === null ? `${mod.name} is at its highest level` : `Raise ${mod.name} to level ${level + 1}, for ${cost} metal`} onClick={() => g.campaign.raiseMod(mod.id)}>{cost === null ? 'Highest level' : `Raise: ${cost} metal`}</Button>}
+        <HoldButton g={g} action={`take out ${mod.id}`} id={`mod-out-${mod.id}`} className={cx(SMALL, 'ml-auto')} title={back ? `${back} metal comes back` : 'Nothing comes back'} aria-label={`Take out ${mod.name} (hold)${back ? `, ${back} metal comes back` : ''}`}>Take out{back > 0 && ` (+${back})`}</HoldButton>
       </div>
     </Card>);
 }
@@ -784,7 +786,7 @@ function campaignResult(g: Game): Result | null {
   if (news && 'trial' in news) return { ...trialResult(news.trial === 'passed'), color: news.trial === 'passed' ? 'var(--color-crew)' : 'var(--color-muted)' };
   const went = quest || winner === 0 ? 'won' : winner || g.world?.ward ? 'lost' : 'drawn', good = (c.state.over ?? went) === 'won';
   // (Of our own, not of those who joined in. Only ships that flew into the way out have left: `held` sends off those of the others.)
-  const gotAway = went !== 'won' && !c.state.over && !g.world?.held && !!g.world?.ships.some((s, i) => s.side === 0 && s.left && !g.world!.seats[i].joins);
+  const gotAway = went !== 'won' && !c.state.over && !g.world?.held && !!g.world?.ships.some((s, i) => s.side === 0 && s.left && !isGuest(g.world!.seats[i]));
   return { ...battleResult(c, went, !!g.world?.held, !!g.world?.convoys.length, questLost, gotAway, g.world?.towedBy, g.world?.ward ? went === 'won' || (wardLost(g.world) ? false : null) : null), color: good ? 'var(--color-crew)' : gotAway ? 'var(--color-gold)' : 'var(--color-muted)' };
 }
 
@@ -816,8 +818,12 @@ function FinalMap({ g, c }: MapProps) {
   return <div ref={room} className="h-[220px] w-[400px] flex-none phone:h-[130px] phone:w-[230px]"><canvas ref={canvas} id="final-map" role="img" aria-label="The galaxy at the end" className="m-auto block" /></div>;
 }
 
-/** What the battle brought and cost. */
-const CampaignOver = ({ g }: GameProps) => <p id="battle-news" className="m-0 max-w-[90vw] text-center text-gold empty:hidden">{news(g)}</p>;
+/** What the battle brought and cost, and the way back into it for an ark that can take it back. */
+const CampaignOver = ({ g }: GameProps) => (
+  <>
+    <p id="battle-news" className="m-0 max-w-[90vw] text-center text-gold empty:hidden">{news(g)}</p>
+    {g.campaign.run?.canTakeBack && <Button id="btn-take-back" onClick={() => g.campaign.takeBack()}>{TAKE_BACK.label}</Button>}
+  </>);
 
 // ---------------------------------------------------------------- in a battle
 
@@ -829,7 +835,7 @@ export function ArkBar({ g }: GameProps) {
   const { world, campaign: { arkKey, retreatKey } } = g, help = g.campaign.mayAskArk ? g.setup?.help : undefined, open = !!help && g.campaign.help === 'asked', look = 'pointer-events-auto bg-space/60 px-3 py-1.5 phone:px-2.5 phone:text-sm';
   if (!world) return null;
   const next = nextInReserve(world);
-  const names: Record<HelpKind, string> | undefined = help && { crate: help.crate.name, volley: 'Volley', reserve: next ? `Send in ${next.name}` : world.leaving !== null ? 'Reserve stays home' : 'No reserve left' };
+  const names: Record<HelpKind, string> | undefined = help && { crate: help.crate.name, volley: 'Volley', turncoat: 'Turncoat', reserve: next ? `Send in ${next.name}` : world.leaving !== null ? 'Reserve stays home' : 'No reserve left' };
   const letter = (code: string | undefined) => !g.touchUi && code && <small> ({keyLabel(code)})</small>;
   // (By touch there is no room for the name of the ship in reserve, and on a phone for no more than two words about it.)
   const reserve = next ? 'Reserve' : <>{world.leaving !== null ? 'Reserve stays' : 'No reserve'}<span className="phone:[display:none]">{world.leaving !== null ? ' home' : ' left'}</span></>;
@@ -845,7 +851,7 @@ export function ArkBar({ g }: GameProps) {
          onMouseDown={(e) => e.preventDefault()}>
       <div className={left}>{open && <>{helpButton('crate')}{helpButton('volley')}</>}</div>
       <div className={beside('phone:col-start-3')}>
-        {open && helpButton('reserve')}
+        {open && helpButton('reserve')}{open && helpButton('turncoat')}
         {names && <Button id="btn-ark" data-keep-clear className={cx(look, g.touchUi && 'phone:order-first phone:min-w-23' /* (as wide open as shut, and in the same place: a double tap calls nothing) */)} aria-expanded={open} onClick={() => g.campaign.askArk()}>{open ? 'Not now' : 'Call the ark'}{letter(arkKey)}</Button>}
       </div>
       <div className={left}>{!open && g.campaign.mayRetreat && <HoldButton g={g} action="retreat" hotkey={retreatKey && keyLabel(retreatKey)} data-keep-clear id="btn-retreat" className={look}>Retreat</HoldButton>}</div>

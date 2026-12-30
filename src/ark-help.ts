@@ -1,17 +1,18 @@
-// The ark's help in a battle of the campaign, when it is called: a repair crate, a volley across the arena, or a ship of the
-// reserve that comes in early. A call is no key of a ship's, so a recording keeps it by itself (Recording.call, src/replay.ts).
+// The ark's help in a battle of the campaign, when it is called: a repair crate, a volley across the arena, a ship of the
+// reserve that comes in early, or codes that turn an enemy ship. A call is no key of a ship's, so a recording keeps it by itself (Recording.call, src/replay.ts).
 
 import { HALF_TURN, normAngle, QUARTER_TURN, turned } from './angles.ts';
 import { spawnProjectile } from './sim/projectiles.ts';
 import { orbitVelocity } from './sim/power-ups.ts';
 import { lastFlown, partnersOf, shipAfter, waitOf } from './sim/gates.ts';
+import { turnCoat, turncoatSeat } from './sim/turncoat.ts';
 import { cos, sin } from './trig.ts';
 import type { World } from './sim.ts';
 import type { Point, Ship, Transport } from './entities.ts';
 import type { CampaignHelp, ShipConfig } from './types.ts';
 
 /** What the ark can do, in the order of its keys. */
-export const HELP_KINDS = ['crate', 'volley', 'reserve'] as const;
+export const HELP_KINDS = ['crate', 'volley', 'reserve', 'turncoat'] as const;
 export type HelpKind = (typeof HELP_KINDS)[number];
 
 /** What the help in a battle is like. */
@@ -43,13 +44,20 @@ const CRATE_FALL = 5;
 /** The ship that help is for: the player's (`seat`, the first at the start of a battle), or while that is lost the next one of its side. */
 const helped = (world: World, seat = 0): Ship | undefined => [world.ships[seat], ...world.ships].find((s) => s.side === ARKS && s.alive);
 /** The seat that a ship called early takes, while nobody has it. */
-const spareSeat = (world: World): Ship | undefined => world.ships.find((s) => s.onCall === 'free');
+const spareSeat = (world: World): Ship | undefined => world.ships.find((s) => s.onCall === 'free' && !world.seats[s.player].turncoat);
 
 /** The enemy that a volley is for: the nearest that can be seen, a transport of a convoy too. */
 function target(world: World, s: Ship | undefined): Ship | Transport | undefined {
   const foe = s && world.enemyOf(s);
   if (!s) return undefined;
   return [...(foe && foe.cloak <= 0 ? [foe] : []), ...world.transports.filter((t) => t.side !== ARKS)].sort((a, b) => world.arena.distance(s, a) - world.arena.distance(s, b))[0];
+}
+
+/** The enemy ship that would come over to the ark's side now: the nearest to this one that can be seen, but never the flagship. */
+function turnable(world: World, s: Ship): Ship | undefined {
+  if (turncoatSeat(world, ARKS) < 0) return undefined;
+  const far = (o: Ship) => world.arena.distance(s, o);
+  return world.ships.filter((o) => o.alive && o.side !== ARKS && !o.flagship && o.cloak <= 0).sort((a, b) => far(a) - far(b))[0];
 }
 
 /** The ship that would come in early, if there is one left in reserve. */
@@ -62,6 +70,7 @@ export function nextInReserve(world: World): ShipConfig | undefined {
 export function canHelp(world: World, kind: HelpKind, seat?: number): boolean {
   const ship = helped(world, seat);
   if (world.endTimer !== null || !ship) return false;
+  if (kind === 'turncoat') return !!turnable(world, ship);
   return kind === 'reserve' ? !!nextInReserve(world) : kind === 'crate' || !!target(world, ship);
 }
 
@@ -73,6 +82,7 @@ export function sendHelp(world: World, kind: HelpKind, help: ArkHelp, seat?: num
     sendCrate(world, ship, help.crate);
     if (help.energy) for (const s of world.ships) if (s.alive && s.side === ARKS) s.energy = Math.max(s.energy, s.cfg.energy.max);
   }
+  else if (kind === 'turncoat') turnCoat(world, turnable(world, ship)!, turncoatSeat(world, ARKS));
   else if (kind === 'volley') sendVolley(world, ship, help.volley);
   else {
     const seat = spareSeat(world)!, { openSeconds } = world.game.match.gate;
@@ -86,13 +96,14 @@ export function sendHelp(world: World, kind: HelpKind, help: ArkHelp, seat?: num
 /** How many of the ark's own ships have been lost in this battle so far. */
 export function shipsDown(world: World): number {
   const own = partnersOf(world, world.ships.find((s) => s.side === ARKS)!);
-  return 1 + lastFlown(own) - own.filter((s) => !s.onCall && (s.alive || s.left)).length;
+  // (One that has come back was lost all the same.)
+  return 1 + lastFlown(own) - own.filter((s) => !s.onCall && (s.alive || s.left)).length + (world.risen && !own.some((s) => s.returns) ? 1 : 0);
 }
 /** Should the ark fire by itself now, after this many volleys that it did fire for lost ships? It waits until there is a ship of its own to fire past. */
 export const avengesNow = (world: World, help: ArkHelp, fired: number): boolean => !!help.avenges && hasHelp(help, 'volley') && fired < shipsDown(world) && canHelp(world, 'volley');
 
-const CREW_ASKS: readonly HelpKind[] = ['crate', 'reserve', 'volley'];
-/** What a crew that flies by itself calls for now, once the ship in front has lost half its people: a crate if the ark has any, or else what it has, and one thing at a time. */
+const CREW_ASKS: readonly HelpKind[] = ['turncoat', 'crate', 'reserve', 'volley'];
+/** What a crew that flies by itself calls for now, once the ship in front has lost half its people: the codes or a crate if the ark has any, or else what it has, and one thing at a time. */
 export function crewCallsFor(world: World, help: ArkHelp): HelpKind | null {
   const [ship] = world.ships;
   if (!ship.alive || ship.crew > ship.crewMax / 2) return null;

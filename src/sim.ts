@@ -30,6 +30,7 @@ import { updateBodyChange, type BodyChange } from './sim/new-body.ts';
 import type { AmbushPlan } from './sim/ambush.ts';
 import { placeTug, updateTug, type TugPlan } from './sim/tug.ts';
 import { convoyThrough, convoyWonBy, huntersOf, placeConvoy, updateConvoys, type ConvoyPlan } from './sim/convoy.ts';
+import type { PhoenixPlan } from './sim/phoenix.ts';
 import { placeWard, updateWards, wardLost, type WardPlan } from './sim/ward.ts';
 import { gotOut, isDecided, updateHoldOut, type HoldOut } from './sim/hold-out.ts';
 import { seatOf, type Seat, type Seated } from './seats.ts';
@@ -76,6 +77,8 @@ export interface WorldOptions {
   ward?: WardPlan;
   /** A side may leave the fight, through a gate like this (default: nobody can). */
   wayOut?: WayOutConfig;
+  /** The first ship that this side loses comes back (default: none does). For teams that share their ships. */
+  phoenix?: PhoenixPlan;
   /** Nobody runs out of ships: the last of each player's comes again and again, so the fight never ends (default: no). Such a world can't be saved (src/netstate.ts). */
   endless?: boolean;
   /** The central body changes into another whenever a ship is lost (default: no). See src/sim/new-body.ts. */
@@ -129,6 +132,9 @@ export class World {
   readonly wayOut?: WayOutConfig;
   readonly tug?: TugPlan;
   readonly ward?: WardPlan;
+  readonly phoenix?: PhoenixPlan;
+  /** Whether the one ship that comes back (`phoenix`) has been lost. */
+  risen = false;
   /** Whether each side is a team that shares its ships (WorldOptions.teamFleets), rather than each player bringing their own. */
   readonly teamed: boolean;
   /** Which side each player fights for. */
@@ -241,9 +247,11 @@ export class World {
     this.wayOut = opts.wayOut;
     this.tug = opts.tug;
     this.ward = opts.ward;
+    this.phoenix = opts.phoenix;
     this.sides = sides;
     this.placesInTeam = placesInTeam(sides);
-    this.fleets = seats.map(({ ship, joins, reserves = [] }, i) => (joins ? undefined : teamFleets?.[sides[i]]) ?? [ship, ...reserves]);
+    // (A ship that comes over keeps its place in the enemy's fleet, but its seat shares that with nobody: a list of its own.)
+    this.fleets = seats.map(({ ship, joins, turncoat, reserves = [] }, i) => (turncoat && teamFleets ? [...teamFleets.find((_, side) => side !== sides[i])!] : (joins ? undefined : teamFleets?.[sides[i]]) ?? [ship, ...reserves]));
     // Every ship clears the belt by the biggest hull's size, so all start on the same side of it.
     const biggestHull = Math.max(0, ...seats.map(({ ship }) => ship.radius));
     seats.forEach(({ ship: cfg, crew }, i) => {

@@ -1313,7 +1313,7 @@ test('nothing is said of scans once the campaign is over', () => {
     const c = there();
     Object.assign(c.state, { alarm: c.rules.alarm.max, ark: { ...c.state.flagship }, escorts: [LEECH, LEECH] });
     c.attackFlagship();
-    assert.deepEqual(c.settle([[0, 0], [flagship, 0, 0]]), { metal: 0, crew: 0, blueprints: [], lost: ['iron_swarm', 'chrome_raider'] });
+    assert.deepEqual(c.settle([[0, 0], [flagship, 0, 0]]), { metal: 0, crew: 0, blueprints: [], lost: ['iron_swarm', 'chrome_raider'], ...(flagship ? { lostBattle: true } : {}) });
     assert.ok(c.state.over);
   }
 });

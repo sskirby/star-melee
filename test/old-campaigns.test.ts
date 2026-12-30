@@ -33,7 +33,7 @@ function withSomethingNew(all: readonly CampaignState[], known = new Set<string>
   });
 }
 
-/** Has a computer play three campaigns, and returns how they stood at every turn and battle. It wins all battles, some with the loss of a ship. */
+/** Has a computer play three campaigns, and returns how they stood at every turn and battle. It wins all battles, some with the loss of a ship. (And one more: withRareMods.) */
 function playSome(): CampaignState[] {
   const all: CampaignState[] = [], [first] = rules.starts, other = rules.starts.at(-1)!, lost = { ace: { name: 'Ann' }, blueprints: [ships[0].id], mods: ['bays'] };
   for (const [seed, start, pilots, bold] of [[1, first, undefined, 5], [2, other, 2, 5], [3, first, undefined, Infinity]] as const) {
@@ -49,6 +49,18 @@ function playSome(): CampaignState[] {
       }, bold);
     }
   }
+  return [...all, ...withRareMods()];
+}
+/** A campaign whose ark has jumped to the flagship, and lost, and has taken that back. */
+function withRareMods(): CampaignState[] {
+  const c = Campaign.start(rules, ships, 4, upgrades), all: CampaignState[] = [], keep = () => { all.push(structuredClone(c.state)); }, { flagship } = c.state;
+  c.state.mods = [{ id: 'wormhole', level: 1 }, { id: 'time', level: 1 }];
+  c.state.seen.push(flagship.row * rules.map.width + flagship.col);
+  c.jump(flagship);
+  c.settle([c.state.fleet.map(() => 0), c.battle!.teamFleets[1].map((s) => s.crew)]);
+  keep();
+  c.takeBack();
+  keep();
   return all;
 }
 /** A battle that is broken off as soon as it begins, which takes no time. */
@@ -99,7 +111,8 @@ const EVERYTHING: Optional = {
   swung: 1, busy: true, mods: [{ id: 'bays', level: 2 }], modOffers: [['guns', 'docks']], modDraws: 3, probed: [5], grows: true, sized: true, pilots: 2, waiting: [{ name: 'Ann', wins: 3, winsElsewhere: 1 }], fallen: { name: 'Bob', wins: 4 },
   lastArk: { blueprints: [ships[0].id], mods: ['bays'] }, slowed: { moves: 1, until: 99 }, stuck: true, terrain: [], charted: [5], probes: { left: 1, next: 3, extra: 1 },
   scans: { [ships.at(-1)!.id]: 1 }, improved: {}, offers: [upgrades.slice(0, 2).map((u) => u.id)], quests: [], called: ['gone'], factions: [], wrecked: [ships[0].id], hunt: { goal: { row: 1, col: 1 } }, home: { row: 1, col: 2 },
-  rebels: [ships[0].id], start: rules.starts[0].id, questsDone: 2, difficulty: 'easy', shipsLost: 4, acesLost: ['Cyd'], given: ['bay-2'], tweaked: true, odd: true, trail: { row: 2, col: 2 }, spotted: { row: 2, col: 3 },
+  rebels: [ships[0].id], start: rules.starts[0].id, questsDone: 2, difficulty: 'easy', shipsLost: 4, acesLost: ['Cyd'], given: ['bay-2'], tweaked: true, odd: true, trail: { row: 2, col: 2 }, spotted: { row: 2, col: 3 }, tookBack: 3, jumped: 4,
+  get before() { return { ...PLAIN, battle: 'flagship' as const }; },
 };
 const PLAIN = Campaign.start(rules, ships, 1, upgrades).state;
 

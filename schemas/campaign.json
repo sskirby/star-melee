@@ -1002,6 +1002,29 @@
      "minimum": 0,
      "maximum": 1
     },
+    "rare": {
+     "type": "object",
+     "properties": {
+      "from": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 1
+      },
+      "chance": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 1
+      }
+     },
+     "required": [
+      "from",
+      "chance"
+     ],
+     "additionalProperties": false,
+     "patternProperties": {
+      "^_": {}
+     }
+    },
     "list": {
      "type": "array",
      "items": {
@@ -1042,6 +1065,7 @@
     "choices",
     "instead",
     "refund",
+    "rare",
     "list",
     "pairs"
    ],
@@ -1077,6 +1101,9 @@
      "items": {
       "type": "string"
      }
+    },
+    "rare": {
+     "type": "boolean"
     }
    },
    "required": [
@@ -1124,6 +1151,9 @@
       },
       "wing": {
        "$ref": "#/definitions/Count"
+      },
+      "room": {
+       "$ref": "#/definitions/Count"
       }
      },
      "additionalProperties": false,
@@ -1146,7 +1176,8 @@
        "enum": [
         "crate",
         "volley",
-        "reserve"
+        "reserve",
+        "turncoat"
        ]
       },
       "calls": {
@@ -1240,6 +1271,22 @@
      "type": "number",
      "minimum": 0,
      "maximum": 1
+    },
+    "phoenix": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "maximum": 1
+    },
+    "sharesPerk": {
+     "type": "boolean"
+    },
+    "takesBack": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "jumps": {
+     "type": "integer",
+     "minimum": 1
     }
    },
    "required": [
