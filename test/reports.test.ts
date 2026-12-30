@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { openGame } from './bare-game.ts';
 import { browser, meet, room } from './room.ts';
 import { readJson } from './helpers.ts';
-import { setOwnShips } from '../src/telemetry.ts';
+import { sendAnyway, setOwnShips } from '../src/telemetry.ts';
 import { goalOf } from '../src/sim/tug.ts';
 import type { GoalKind } from '../src/goals.ts';
 import type { MatchFlow } from '../src/match-flow.ts';
@@ -386,4 +386,24 @@ test('an error during a replay says so', async () => {
   p.destroy(1);
   game.rewatch.watch();
   assert.equal(options.beforeSend({}).contexts.game.watching, 'a replay');
+});
+
+/** What is asked of the browser to send one report, by whether it should outlive the page. `refuses`: which of those it refuses. */
+async function sending(keepalive: boolean, refuses: boolean[]): Promise<{ asked: (boolean | undefined)[]; arrived: boolean }> {
+  const asked: (boolean | undefined)[] = [];
+  const send = sendAnyway(async (_, how) => { asked.push(how?.keepalive); if (refuses.includes(!!how?.keepalive)) throw new TypeError('Failed to fetch'); return new Response(''); });
+  const arrived = await send('https://sentry.example', { body: 'report', keepalive }).then(() => true, () => false);
+  return { asked, arrived };
+}
+
+test('a report that the browser won\'t send past the page\'s end is sent all the same', async () => {
+  assert.deepEqual(await sending(true, [true]), { asked: [true, false], arrived: true });
+});
+
+test('a report is sent once if the browser takes it', async () => {
+  assert.deepEqual(await sending(true, []), { asked: [true], arrived: true });
+});
+
+test('without a connection a report is not tried for ever', async () => {
+  assert.deepEqual(await sending(true, [true, false]), { asked: [true, false], arrived: false });
 });

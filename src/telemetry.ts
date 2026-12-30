@@ -77,12 +77,22 @@ export function startTelemetry(library: SentryLibrary): void {
   startErrorReporting(library);
 }
 
+/**
+ * Sentry sends most reports so that they arrive even if the page closes meanwhile (`keepalive`). Browsers refuse those while 64 kB of them
+ * are on their way, which Sentry's count of them misses at times, and the report was lost: it is then sent without.
+ */
+export function sendAnyway(send: typeof fetch): typeof fetch {
+  return (to, how) => send(to, how).catch((refusal: unknown) => { if (!how?.keepalive) throw refusal; return send(to, { ...how, keepalive: false }); });
+}
+
 /** Only the errors, for the pages in tools/, which nobody visits to play. */
 export function startErrorReporting(library: SentryLibrary): void {
   if (!on || !SENTRY_DSN) return;
   try {
+    const send = sendAnyway(globalThis.fetch?.bind(globalThis)); // (before Sentry puts its own in place, to watch the game's requests)
     library.init({
       dsn: SENTRY_DSN,
+      transport: (options) => library.makeFetchTransport(options, send),
       release: RELEASE.id,
       environment: whoReports(),
       integrations: [library.browserTracingIntegration()],
