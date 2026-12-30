@@ -255,6 +255,11 @@ test('nobody is lost when an ace who waited takes over a ship, and is the best o
   assert.equal(everyone(), before);
 });
 
+test('a mod that is always ready has nothing said of that', () => {
+  const c = at();
+  for (const mod of arkMods.list.filter(({ rare }) => !rare)) assert.equal(modNow(c, mod), '', mod.id);
+});
+
 test('the list says which perk is shared', () => {
   assert.ok(modNow(hive(), modOf('hive')).startsWith('Now: '));
   assert.equal(modNow(at({ hive: 1 }), modOf('hive')), 'You have no ace with a perk yet.');
