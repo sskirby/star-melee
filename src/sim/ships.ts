@@ -51,6 +51,8 @@ function swapped({ status }: Ship, keys: Keys): Keys {
   return status.invert > 0 ? { ...keys, left: keys.right, right: keys.left } : keys;
 }
 
+const STATUSES = Object.keys({ invert: 0, scramble: 0, freeze: 0, shutdown: 0 } satisfies Ship['status']) as (keyof Ship['status'])[];
+
 /** The first part of a ship's turn: its timers, damage over time, steering, thrust and flight. */
 function moveShip(world: World, s: Ship, keys: Keys): void {
   const dt = world.dt;
@@ -78,7 +80,7 @@ function moveShip(world: World, s: Ship, keys: Keys): void {
   const buff = s.buff?.ab;
   s.wallHitCooldown = Math.max(0, s.wallHitCooldown - dt);
   if (s.burnCooldown) s.burnCooldown = Math.max(0, s.burnCooldown - dt);
-  for (const k of Object.keys(s.status) as (keyof Ship['status'])[]) s.status[k] = Math.max(0, s.status[k] - dt);
+  for (const k of STATUSES) s.status[k] = Math.max(0, s.status[k] - dt);
   updateDots(world, s);
   if (s.status.shutdown > 0) s.holdCharge = null; // a charge being built up drains away
   const input = obeyed(s, keys);

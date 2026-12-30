@@ -26,10 +26,10 @@ export class Arena {
   }
 
   /** How far it is from a to b along x, the short way round (negative when b is to the left). */
-  dx(a: Point, b: Point): number { return this.shortX(b.x - a.x); }
+  dx(a: Point, b: Point): number { return short(b.x - a.x, this.width); }
 
   /** How far it is from a to b along y, the short way round. */
-  dy(a: Point, b: Point): number { return this.shortY(b.y - a.y); }
+  dy(a: Point, b: Point): number { return short(b.y - a.y, this.height); }
 
   /** How far apart two points are, the short way round. */
   distance(a: Point, b: Point): number { return hypot(this.dx(a, b), this.dy(a, b)); }
@@ -41,7 +41,12 @@ export class Arena {
   bearing(a: Point, b: Point): Radians { return angleOf(this.dx(a, b), this.dy(a, b)); }
 
   /** Whether two round things overlap, or come within `slack` of it. */
-  touching(a: Round, b: Round, slack = 0): boolean { return this.distance(a, b) < a.r + b.r + slack; }
+  touching(a: Round, b: Round, slack = 0): boolean {
+    const reach = a.r + b.r + slack, dx = short(b.x - a.x, this.width);
+    if (dx >= reach || dx <= -reach) return false; // (most things are far apart: the rest of the sum can't bring them nearer)
+    const dy = short(b.y - a.y, this.height);
+    return dy < reach && dy > -reach && hypot(dx, dy) < reach;
+  }
 
   /** How far `p` is from the nearest point of the line from `start` to `start + (lx, ly)`. */
   distanceToSegment(p: Point, start: Point, lx: number, ly: number): number {
@@ -59,10 +64,10 @@ export class Arena {
   }
 
   /** A difference in x made the short way round: into [-width/2, width/2]. */
-  shortX(d: number): number { return d - this.width * Math.round(d / this.width); }
+  shortX(d: number): number { return short(d, this.width); }
 
   /** A difference in y made the short way round. */
-  shortY(d: number): number { return d - this.height * Math.round(d / this.height); }
+  shortY(d: number): number { return short(d, this.height); }
 
   /** The ways to several points, each made the way round that has all the points closest together. The first stays as it is. */
   closest(ways: readonly Point[]): Point[] {
@@ -148,8 +153,16 @@ function closest(places: number[], size: number): number[] {
   return places.map((p) => (p < start ? p + size : p) - back);
 }
 
+/** A difference made the short way round. (Nearly always it is that already, and then there is nothing to divide or round.) */
+function short(d: number, size: number): number {
+  const half = size / 2;
+  return d < half && d > -half ? d : d - size * Math.round(d / size);
+}
+
 /** Wrap a coordinate into [-size/2, size/2). */
 function wrap(c: number, size: number): number {
-  const half = size / 2;
-  return ((((c + half) % size) + size) % size) - half;
+  const half = size / 2, from = c + half, on = from + size;
+  // Nearly always it is inside already. (There and back by the size, as the full sum goes too, so that both round alike.)
+  if (from >= 0 && on < size + size) return on - size - half;
+  return (((from % size) + size) % size) - half;
 }

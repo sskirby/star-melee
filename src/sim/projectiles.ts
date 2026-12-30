@@ -17,7 +17,7 @@ import { cos, hypot, sin } from '../trig.ts';
 import { proximityOf, volleyGroups } from '../abilities/projectile.ts';
 import type { World } from '../sim.ts';
 import type { ProjectileAbility } from '../types.ts';
-import type { Blast, Body, ChainReaction, Projectile, Ship, SolidBody, Target, Turns, Zone } from '../entities.ts';
+import type { Blast, Body, ChainReaction, EveryField, Projectile, Ship, SolidBody, Target, Turns, Zone } from '../entities.ts';
 import { rampDown } from '../curves.ts';
 
 export function updateProjectile(world: World, p: Projectile): void {
@@ -162,7 +162,8 @@ const goesRound = ({ arena }: World, speed = 0, lifetime = 0): boolean => speed 
 
 export function spawnProjectile(world: World, owner: Ship, o: ShotLaunch): Projectile {
   const ab = o.ab, lifetime = o.lifetime ?? ab.lifetime;
-  const p: Projectile = {
+  const { bankShot } = owner.cfg.gear ?? {};
+  const p: EveryField<Projectile> = {
     id: world.nextId++, kind: 'projectile', owner, ability: o.ability ?? null,
     x: world.arena.wrapX(o.x), y: world.arena.wrapY(o.y),
     vx: cos(o.angle) * (o.speed ?? ab.speed ?? 0) + (o.vx ?? 0),
@@ -180,9 +181,9 @@ export function spawnProjectile(world: World, owner: Ship, o: ShotLaunch): Proje
     returns: ab.returns ?? null, returning: false, bounces: ab.bounces ?? 0,
     noFriendly: !!(o.noFriendly || ab.orbit || ab.returns || ab.salvo?.turn) || goesRound(world, ab.speed, lifetime),
     color: ab.color, look: ab.look ?? 'bolt', alive: true,
+    banks: bankShot && o.ability && canBank(o.ability) ? bankShot.bounces : undefined,
+    launcher: undefined, struckBy: undefined, missed: undefined, hitId: undefined, grip: undefined, whirl: undefined, spun: undefined,
   };
-  const { bankShot } = owner.cfg.gear ?? {};
-  if (bankShot && o.ability && canBank(o.ability)) p.banks = bankShot.bounces;
   world.add(world.projectiles, p);
   return p;
 }

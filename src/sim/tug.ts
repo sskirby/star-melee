@@ -103,7 +103,7 @@ function hook(world: World, h: Hulk): void {
 
 function letGo(world: World, h: Hulk): void {
   const s = world.ships.find((one) => one.id === h.by);
-  if (s) delete s.towing;
+  if (s) s.towing = undefined;
   world.emit({ type: 'snap', id: h.by!, x: h.x, y: h.y });
   h.by = null;
 }
@@ -111,7 +111,7 @@ function letGo(world: World, h: Hulk): void {
 /** It is through a gate, and whose that is has it. */
 function bringIn(world: World, h: Hulk, gate: Gate): void {
   const tower = towerOf(world, h);
-  if (tower) delete tower.towing;
+  if (tower) tower.towing = undefined;
   h.alive = false;
   const side = world.sides[gate.player];
   world.emit({ type: 'gate', player: gate.player, x: h.x, y: h.y });

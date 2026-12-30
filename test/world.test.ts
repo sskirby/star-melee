@@ -3,6 +3,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { inspect } from 'node:util';
 import { MAX_BODIES, World } from '../src/sim.ts';
 import { AIPilot } from '../src/ai.ts';
 import { rollTheme } from '../src/theme.ts';
@@ -781,4 +782,21 @@ test('a world without a limit, as in every offline fight, takes whatever its con
   const w = crowded({ count: 1500, spread: 360 });
   run(w, 0.2, [{ primary: true }]);
   assert.ok(w.bodies() > MAX_BODIES);
+});
+
+// Things of one kind that differ in which fields they have, or in what order they got them, make every step much slower (EveryField, src/entities.ts).
+test('all ships, rocks, shots and drones of a fight have the same fields in the same order, whatever happens to them', () => {
+  const fields = new Map<string, Set<string>>();
+  for (let i = 0; i < ships.length; i++) { // (one test for all, as the fights take a few seconds)
+    const w = new World(game, [ships[i], ships[(i + 1) % ships.length]], { seed: i + 1 });
+    const pilots = w.ships.map((s) => new AIPilot(w, s));
+    for (let n = 0; n < 15 / w.dt; n++) {
+      w.step(pilots.map((p) => p.update()));
+      for (const e of [...w.ships, ...w.asteroids, ...w.projectiles, ...w.drones]) {
+        if (!fields.has(e.kind)) fields.set(e.kind, new Set());
+        fields.get(e.kind)!.add(Object.keys(e).join());
+      }
+    }
+  }
+  assert.deepEqual([...fields].map(([kind, sorts]) => [kind, sorts.size]).sort(), [['asteroid', 1], ['drone', 1], ['projectile', 1], ['ship', 1]], inspect(fields));
 });

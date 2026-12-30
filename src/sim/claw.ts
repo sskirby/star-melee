@@ -74,6 +74,7 @@ function whirlOn(world: World, p: Projectile): void {
 
 /** Once everything has moved: put each claw that holds a ship on its hull, each that whirls on its circle, and the cargo where its claw is. */
 export function moveClaws(world: World): void {
+  if (!world.projectiles.some((p) => p.tether) && !everyCargo(world).some((c) => c.held)) return;
   const { arena, dt } = world, claws = new Map<number, Projectile>();
   for (const p of world.projectiles) {
     if (!p.alive || !p.tether) continue;
@@ -97,7 +98,7 @@ export function moveClaws(world: World): void {
   for (const c of cargo) {
     const p = claws.get(c.held!.by);
     if (!p) { // the claw is gone: a rock flies on as it was going, and a power-up circles again
-      delete c.held;
+      c.held = undefined;
       if (c.kind === 'powerUp') Object.assign(c, orbitVelocity(world, c));
       continue;
     }
@@ -129,6 +130,7 @@ function whirling(world: World, p: Projectile, at: Point): { vx: number; vy: num
 
 /** Everything the claws touch, before any shot hits anything: shots and drones they destroy, ships they hold, and all the rocks and power-ups in their way (the nearest claw's, if two touch it). */
 export function clawsCatch(world: World, ships: Ship[]): void {
+  if (!world.projectiles.some((p) => p.tether)) return;
   const { arena } = world;
   for (const p of world.projectiles) if (p.tether && isLoose(p)) smash(world, p);
   const claws = world.projectiles.filter((p) => p.tether && isLoose(p) && !p.whirl && !p.spun);
@@ -198,10 +200,10 @@ function bringIn(world: World, p: Projectile, c: Cargo): void {
   const s = p.owner;
   if (c.kind === 'powerUp') {
     // After whatever else hits the ship in this step, so that nothing hangs on which comes first. A ship that is lost by then gets nothing.
-    afterTurns(world, () => { if (c.alive && s.alive && s.crew > 0) { delete c.held; take(world, c, s); } }, 2);
+    afterTurns(world, () => { if (c.alive && s.alive && s.crew > 0) { c.held = undefined; take(world, c, s); } }, 2);
     return;
   }
-  delete c.held;
+  c.held = undefined;
   c.vx = s.vx; c.vy = s.vy; // it has stopped at the hull, so its splinters don't fly on through
   s.energy = Math.min(s.cfg.energy.max, s.energy + (p.tether!.crushEnergy ?? 0));
   destroyAsteroid(world, c, false);
@@ -223,7 +225,7 @@ export function letFly(world: World, s: Ship, ab: ProjectileAbility): boolean {
   const rocks = whirledRocks(world, s, ab);
   afterTurns(world, () => {
     const share = letGoShare(world, rocks);
-    for (const a of rocks) { delete a.held; a.vx *= share; a.vy *= share; }
+    for (const a of rocks) { a.held = undefined; a.vx *= share; a.vy *= share; }
   });
   return rocks.length > 0;
 }

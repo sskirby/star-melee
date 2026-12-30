@@ -47,6 +47,17 @@ test('a shot rock breaks into smaller ones beside where it was', () => {
   }
 });
 
+test('a shot that goes through rocks leaves the pieces of the one it breaks alone in that step', () => {
+  const w = rockWorld(), [s] = w.ships;
+  const big = w.spawnAsteroid({ ...AT, r: game.asteroids.splitMinRadius });
+  w.useAbility(s, 'primary');
+  const [shot] = w.projectiles;
+  Object.assign(shot, { x: AT.x, y: AT.y, r: big.r * 4, vx: AT.vx, vy: AT.vy, pierces: true, hits: new Set(), damage: 99 });
+  w.step([]);
+  assert.deepEqual([...shot.hits!], [big.id]);
+  assert.equal(w.asteroids.length, PIECES);
+});
+
 test('the pieces of a shot rock carry on with its speed', () => {
   const { w } = shotApart(), mean = (k: 'vx' | 'vy') => w.asteroids.reduce((n, a) => n + a[k], 0) / w.asteroids.length;
   assert.ok(Math.abs(mean('vx') - AT.vx) < 30 && Math.abs(mean('vy') - AT.vy) < 30, `${mean('vx')}, ${mean('vy')}`);
