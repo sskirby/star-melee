@@ -35,10 +35,14 @@ function studio(): { portraits: Portraits; shots: Shot[] } {
   };
   return { shots, portraits: new Portraits(() => ({ gl, scene: { environment: null }, prepare() {} }) as unknown as Renderer, () => {}) };
 }
+/** Have the picture of a place taken, once its surfaces are painted. */
+async function take(portraits: Portraits, look: PlaceLook): Promise<void> {
+  while (!portraits.place(look, 0)) { portraits.work(); if (jobsInFlight()) await new Promise(setImmediate); }
+}
 /** Take the picture of a place, and return what was drawn. */
 async function shoot(look: PlaceLook): Promise<Shot> {
   const { portraits, shots } = studio();
-  for (let i = 0; i < 2000 && !portraits.place(look, 0); i++) { portraits.work(); if (jobsInFlight()) await new Promise(setImmediate); }
+  await take(portraits, look);
   return shots[0];
 }
 
@@ -56,8 +60,8 @@ test('the model of a place is freed once its picture is taken', async () => {
   assert.equal(freed, meshes);
 });
 
-test('a convoy keeps its picture wherever it goes', () => {
+test('a convoy keeps its picture wherever it goes', async () => {
   const { portraits } = studio();
-  while (!portraits.place('convoy', 0)) portraits.work();
+  await take(portraits, 'convoy');
   for (const number of [1, 2, 3]) assert.equal(portraits.place('convoy', number), portraits.place('convoy', 0));
 });
