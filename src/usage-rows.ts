@@ -1,0 +1,143 @@
+// What the game sends about how it is played, and the service that keeps it (usage/worker.ts) takes: one visit, with the
+// match that has just ended if there is one, its fights, and the ships in them. Every row is a table's row with the same column
+// names, which usage/migrations explains. The service fills in the columns that aren't here: the ids that join the rows,
+// the times and the country. It has no page and imports nothing of the game's, so that the service can check rows with it.
+
+/** Whether a value may stand in a column. */
+type Check<T> = (v: unknown) => v is T;
+type Columns = Record<string, Check<unknown>>;
+type Row<C extends Columns> = { [K in keyof C]: C[K] extends Check<infer T> ? T : never };
+
+/** One of these words. */
+const oneOf = <const W extends string>(...words: W[]): Check<W> => (v): v is W => words.includes(v as W);
+/** A name from the game or the browser. Any will do, so that a new ship or hazard needs no new service, but never a sentence that a player typed. */
+const word: Check<string> = (v): v is string => typeof v === 'string' && /^[A-Za-z0-9][\w. -]{0,59}$/.test(v);
+const id: Check<string> = (v): v is string => typeof v === 'string' && /^[0-9a-f-]{36}$/.test(v);
+const bool: Check<boolean> = (v): v is boolean => typeof v === 'boolean';
+const whole = (most: number): Check<number> => (v): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= most;
+const positive = (most: number): Check<number> => (v): v is number => typeof v === 'number' && v > 0 && v <= most;
+const orNull = <T>(check: Check<T>): Check<T | null> => (v): v is T | null => v === null || check(v);
+
+export type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
+/** The most characters in a column of JSON. */
+const MAX_JSON = 4000;
+/** A field's name with where it is, such as ships/talon_interceptor.primary.damage. */
+const isPath = (v: string) => /^[\w./ -]{0,120}$/.test(v);
+const plain = (v: unknown): boolean => (typeof v === 'string' ? isPath(v)
+  : typeof v === 'object' && v ? Object.entries(v).every(([k, inside]) => isPath(k) && plain(inside))
+    : v === null || typeof v === 'boolean' || typeof v === 'number');
+const small = (v: unknown) => plain(v) && JSON.stringify(v).length <= MAX_JSON;
+const object: Check<{ [key: string]: Json }> = (v): v is { [key: string]: Json } => typeof v === 'object' && v !== null && !Array.isArray(v) && small(v);
+const names: Check<string[]> = (v): v is string[] => Array.isArray(v) && v.every((one) => typeof one === 'string') && small(v);
+
+const DAY_SECONDS = 24 * 60 * 60;
+const pixels = whole(100_000);
+
+export const VISIT = {
+  visit_id: id,
+  page_name: oneOf('game', 'pilot-arena', 'hull-gallery', 'sound-board'),
+  game_version: word,
+  balance_version: whole(1_000_000),
+  matches_played_before: oneOf('0', '1-4', '5-19', '20-99', '100+', 'unknown'),
+  browser: word,
+  operating_system: word,
+  screen_width: pixels,
+  screen_height: pixels,
+  window_width: pixels,
+  window_height: pixels,
+  pixel_density: positive(100),
+  has_touch_screen: bool,
+  referring_site: word,
+} satisfies Columns;
+
+export const MATCH = {
+  match_id: id,
+  shared_online_match_id: orNull(word),
+  browser_role: oneOf('local', 'host', 'guest', 'watching'),
+  mode: oneOf('melee', 'gauntlet', 'campaign', 'practice'),
+  melee_sides: oneOf('duel', 'free', 'teams', 'pve', 'not-applicable'),
+  team_goal: oneOf('last', 'tug', 'convoy', 'tow', 'not-applicable'),
+  difficulty: oneOf('easy', 'normal', 'hard', 'not-applicable'),
+  human_count: whole(100),
+  computer_count: whole(100),
+  hazard_level: word,
+  special_rule: word,
+  has_changing_central_body: bool,
+  was_finished: bool,
+  seconds_played: whole(DAY_SECONDS),
+  changed_settings_json: object,
+  tweaked_field_names_json: names,
+  other_changed_options_json: object,
+} satisfies Columns;
+
+export const FIGHT = {
+  fight_number_in_match: whole(1000),
+  gauntlet_stop_kind: oneOf('ship', 'ace', 'mission', 'boss', 'not-applicable'),
+  mission_id: word,
+  central_body_kind: oneOf('planet', 'star', 'blackHole', 'none'),
+  seconds_fought: whole(DAY_SECONDS),
+} satisfies Columns;
+
+export const FIGHT_SHIP = {
+  seat_number: whole(1000),
+  ship_number_in_seat: whole(1000),
+  team_number: whole(1000),
+  ship_id: word,
+  ship_score: orNull(whole(1_000_000)),
+  how_ship_was_picked: oneOf('chosen', 'random', 'drawn', 'given'),
+  pilot_kind: oneOf('human', 'computer-easy', 'computer-normal', 'computer-hard'),
+  fight_result: oneOf('won', 'lost', 'draw', 'unfinished'),
+  crew_percent_at_start: whole(100_000),
+  crew_percent_at_end: whole(100_000),
+  seconds_alive: whole(DAY_SECONDS),
+  destroyed_by: word,
+  primary_ability_uses: whole(1_000_000),
+  special_ability_uses: whole(1_000_000),
+  upgrade_ids_json: names,
+} satisfies Columns;
+
+export type VisitRow = Row<typeof VISIT>;
+export type MatchRow = Row<typeof MATCH>;
+export type FightRow = Row<typeof FIGHT>;
+export type FightShipRow = Row<typeof FIGHT_SHIP>;
+
+/** What one message says. */
+export interface SentUsage {
+  /** Checked as any other, but not kept: from a copy of the game that isn't the live site, or a browser that a test drives. */
+  is_trial: boolean;
+  seconds_since_opened: number;
+  visit: VisitRow;
+  /** Null when the page has just opened. */
+  match: (MatchRow & { fights: (FightRow & { ships: FightShipRow[] })[] }) | null;
+}
+
+/** The most that one match may have. */
+const MAX_FIGHTS = 100, MAX_SHIPS = 400;
+/** The most characters in a message. */
+export const MAX_USAGE_LENGTH = 200_000;
+
+/** The columns that are missing in what should be a row, or hold what they may not. */
+const wrongIn = (name: string, columns: Columns, row: unknown): string[] =>
+  Object.entries(columns).filter(([column, check]) => !check((row as Record<string, unknown> | null | undefined)?.[column])).map(([column]) => `${name}.${column}`);
+const isList = (v: unknown, most: number): v is unknown[] => Array.isArray(v) && v.length <= most;
+
+/** What is wrong with a message that came from anywhere, by column. It is a SentUsage if nothing is. */
+export function wrongInUsage(sent: unknown): string[] {
+  const { is_trial, seconds_since_opened, visit, match } = (sent ?? {}) as { [K in keyof SentUsage]?: unknown };
+  const wrong = [
+    ...wrongIn('message', { is_trial: bool, seconds_since_opened: whole(1000 * DAY_SECONDS) }, { is_trial, seconds_since_opened }),
+    ...wrongIn('visit', VISIT, visit),
+  ];
+  if (match === null) return wrong;
+  const { fights } = (match ?? {}) as { fights?: unknown };
+  wrong.push(...wrongIn('match', MATCH, match));
+  if (!isList(fights, MAX_FIGHTS)) return [...wrong, 'match.fights'];
+  let ships = 0;
+  for (const fight of fights) {
+    wrong.push(...wrongIn('fight', FIGHT, fight));
+    const own = (fight as { ships?: unknown } | null)?.ships;
+    if (!isList(own, MAX_SHIPS) || (ships += own.length) > MAX_SHIPS) return [...wrong, 'fight.ships'];
+    for (const ship of own) wrong.push(...wrongIn('ship', FIGHT_SHIP, ship));
+  }
+  return [...new Set(wrong)];
+}

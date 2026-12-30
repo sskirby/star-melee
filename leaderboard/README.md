@@ -15,7 +15,7 @@ pressed, and came to the points it shows.
 | The days of the daily run | `src/day.ts`, and in the game `src/daily.ts` |
 | The ships and fights it is drawn from | `leaderboard/roster.ts` |
 | Playing a run again | `src/gauntlet-replay.ts`, started by `tools/replay-run.ts` |
-| What GitHub's jobs do with the database and the replays | `tools/leaderboard.ts` |
+| What GitHub's jobs do with the database and the replays | `tools/leaderboard.ts`, which reaches the database with `tools/cloudflare.ts` |
 | The words that no name may have | `src/rude-names.ts` |
 | Having Claude judge the names | `tools/leaderboard-names.ts`, with the prompt from `evals/judge.ts` |
 | Which balance version a release has | `tools/balance.ts` |

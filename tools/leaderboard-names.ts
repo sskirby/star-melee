@@ -15,7 +15,8 @@ import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { askAll } from '../evals/ask.ts';
 import { REFUSED, type Client } from '../evals/judge.ts';
 import { report } from '../leaderboard/report.ts';
-import { connect, passing, readVerdicts, thisJob, unjudged, UNJUDGED, type Checked, type Query } from './leaderboard.ts';
+import { connect, passing, readVerdicts, thisJob, unjudged, UNJUDGED, type Checked } from './leaderboard.ts';
+import type { Query } from './cloudflare.ts';
 
 /** The owner's pick, of those that the evals compared (evals/README.md). */
 export const JUDGE = 'claude-sonnet-5-6';
