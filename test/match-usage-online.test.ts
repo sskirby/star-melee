@@ -109,3 +109,51 @@ test('whoever comes to watch late tells only what they saw', async () => {
   late.showMenu();
   assert.ok(late.usages[0].seconds_played <= 3, `${late.usages[0].seconds_played}`);
 });
+
+test('a melee ship that the computer flew for most of its time is the computer\'s', async () => {
+  const { r, theirs } = await melee();
+  theirs.drop();
+  r.run(3000);
+  r.host.showMenu();
+  assert.equal(r.host.usages[0].fights[0].ships.find((s) => s.seat_number === 2)!.pilot_kind, 'computer-normal');
+});
+
+test('a host who reloads while it still counts down does not tell of the fight again', async () => {
+  const r = await online(), again = await browser();
+  r.host.world!.time = 0; // (as in a countdown, whose ticks count)
+  assert.ok(r.reload(again));
+  again.showMenu();
+  assert.deepEqual(again.usages[0].fights, []);
+});
+
+/** A gauntlet for two, some seconds into its first fight. */
+async function gauntlet() {
+  const r = await room();
+  r.hostLink.token = r.guestLink.token = 'secret';
+  r.host.setMode('gauntlet');
+  r.settle();
+  r.ready();
+  r.run(600);
+  return r;
+}
+
+test('a guest who flies on alone tells the seconds before that once', async () => {
+  const r = await gauntlet(), { guest } = r;
+  r.guestLink.drop();
+  r.settle();
+  guest.online!.gauntlet.carryOn();
+  for (let i = 0; i < 120; i++) guest.advance(1 / 60);
+  guest.showMenu();
+  const [before, alone] = guest.usages.map((m) => m.seconds_played);
+  assert.ok(before >= 5 && alone <= 3, `${before} and ${alone}`);
+});
+
+test('the ship of a computer wingman is not a person\'s in the fights that it flies', async () => {
+  const r = await gauntlet(), { host } = r;
+  r.hostLink.drop();
+  r.settle();
+  host.online!.gauntlet.carryOn();
+  for (let i = 0; i < 3000 && host.state === 'playing'; i++) r.run(1);
+  host.showMenu();
+  assert.notEqual(host.usages[0].fights[0].ships[1].pilot_kind, 'human');
+});

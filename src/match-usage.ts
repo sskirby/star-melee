@@ -33,7 +33,8 @@ interface Flown {
   seat: number;
   /** How many its seat had before it. */
   number: number;
-  human: boolean;
+  /** Looks at it, once a second, that found a person flying it, less those that found the computer. */
+  byPeople: number;
   picked: FightShipRow['how_ship_was_picked'];
   upgrades: readonly string[];
   skill: 'easy' | 'normal' | 'hard';
@@ -58,8 +59,9 @@ class FightUsage {
   private readonly tweaked: boolean;
   private readonly flown = new Map<number, Flown>();
   private ended: SentMatch['fights'][number] | null = null;
-  /** When in the fight this page came to it. */
-  private from = 0;
+  /** When in the fight this page came to it, if that was after it began: then another page has told of it. */
+  private from: number | null = null;
+  private nextLook = 1;
 
   constructor(game: MatchFlow, number: number) {
     this.game = game;
@@ -82,38 +84,38 @@ class FightUsage {
     const { game, world } = this, flies = this.people(), mode = game.current!;
     world.ships.forEach((ship, seat) => {
       const c = game.controllers[seat], known = this.flown.get(ship.id);
-      if (known) { known.human ||= flies.has(seat); return; }
+      if (known) { if (ship.alive) known.byPeople += flies.has(seat) ? 1 : -1; return; }
       if (ship.onCall || (world.endless && 'target' in c)) return; // (nobody is there yet, or it is the target to practise on)
       const skill = 'ai' in c ? c.ai.skill : game.fightCrowd?.[seat]?.skill ?? 'normal'; // (online the host's computer has no controller of its own)
       const number = [...this.flown.values()].filter((f) => f.seat === seat).length;
-      this.flown.set(ship.id, { ship, seat, number, human: flies.has(seat), picked: number && world.endless ? 'chosen' : mode.howPicked(seat), upgrades: mode.upgradesOf(seat, ship.cfg.id), skill, crewAtStart: ship.crew, since: world.time, until: world.time, lostTo: null, uses: { primary: 0, secondary: 0 }, holding: null });
+      this.flown.set(ship.id, { ship, seat, number, byPeople: flies.has(seat) ? 1 : -1, picked: number && world.endless ? 'chosen' : mode.howPicked(seat), upgrades: mode.upgradesOf(seat, ship.cfg.id), skill, crewAtStart: ship.crew, since: world.time, until: world.time, lostTo: null, uses: { primary: 0, secondary: 0 }, holding: null });
     });
   }
 
   /** Before each step: note who has come, and count the abilities that are held on, once each time (no event tells of those). */
   step(): void {
-    let newcomers = false;
+    let due = this.world.time >= this.nextLook; // (for who flies them)
     for (const ship of this.world.ships) {
       const flown = this.flown.get(ship.id), { channel, cfg } = ship;
-      if (!flown) { newcomers ||= !ship.onCall; continue; }
+      if (!flown) { due ||= !ship.onCall; continue; }
       if (ship.alive && !ship.left) flown.until = this.world.time + this.world.dt; // (this step's)
       const holding = channel && (channel === cfg.primary ? 'primary' : 'secondary');
       if (holding && holding !== flown.holding) flown.uses[holding]++;
       flown.holding = holding;
     }
-    if (newcomers) this.look();
+    if (!due) return;
+    this.nextLook = this.world.time + 1;
+    this.look();
   }
 
   /** It is under way already, and has gone on from there in this page. */
   cameLate(): void { this.from = this.world.time; }
-  /** Another page has told of it. */
-  get wasTold(): boolean { return this.from > 0; }
+  get wasTold(): boolean { return this.from !== null; }
 
   happened(ev: SimEvent): void {
     if (this.ended) return; // (its ships drift on behind the result)
     if (ev.type === 'over') { this.end(); return; }
-    if (ev.type !== 'ability' && ev.type !== 'gate' && !(ev.type === 'explosion' && ev.what === 'ship')) return;
-    this.look();
+    if (ev.type !== 'ability' && !(ev.type === 'explosion' && ev.what === 'ship')) return;
     const flown = 'id' in ev && ev.id !== undefined && this.flown.get(ev.id);
     if (!flown) return;
     if (ev.type === 'ability') { if (!ev.goesOn) flown.uses[ev.slot]++; }
@@ -132,13 +134,13 @@ class FightUsage {
     if (this.ended) return this.ended;
     const { world, number, about, tweaked } = this, { crew } = resultOf(world);
     const result = (side: number) => (world.winner === null ? 'unfinished' : wardLost(world) ? (side === world.ward!.side ? 'lost' : 'won') : world.winner === -1 ? 'draw' : world.winner === side ? 'won' : 'lost');
-    const ships = [...this.flown.values()].map(({ ship, seat, number, human, picked, upgrades, skill, crewAtStart, since, until, lostTo, uses }): FightShipRow => {
+    const ships = [...this.flown.values()].map(({ ship, seat, number, byPeople, picked, upgrades, skill, crewAtStart, since, until, lostTo, uses }): FightShipRow => {
       const ship_id = shipIdOf(ship);
       return {
         seat_number: seat, ship_number_in_seat: number, team_number: ship.side, ship_id,
         ship_score: ship_id === 'custom' || ship_id === 'flagship' ? null : Math.round(ship.cfg.score),
         how_ship_was_picked: picked,
-        pilot_kind: human ? 'human' : `computer-${skill}`, fight_result: result(ship.side),
+        pilot_kind: byPeople > 0 ? 'human' : `computer-${skill}`, fight_result: result(ship.side),
         crew_percent_at_start: percent(crewAtStart, ship.cfg.crew), crew_percent_at_end: lostTo ? 0 : percent(world.ships[seat] === ship ? crew[seat] : ship.crew, ship.cfg.crew),
         seconds_alive: Math.round(until - since), destroyed_by: lostTo ?? 'nothing',
         primary_ability_uses: uses.primary, special_ability_uses: uses.secondary, upgrade_ids_json: tweaked ? upgrades.map(() => TWEAKED) : [...upgrades],
@@ -146,7 +148,7 @@ class FightUsage {
     });
     return this.ended = {
       fight_number_in_match: number + 1, ...about, ...(tweaked && about.mission_id !== NONE && { mission_id: TWEAKED }),
-      central_body_kind: world.theme.centralBody.kind, seconds_fought: Math.round(world.time - this.from), ships,
+      central_body_kind: world.theme.centralBody.kind, seconds_fought: Math.round(world.time - (this.from ?? 0)), ships,
     };
   }
 }

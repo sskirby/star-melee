@@ -157,6 +157,7 @@ export class OnlineGauntlet {
     if (g.state === 'between') { this.coverPick(); g.render(); return; }
     this.pilots = this.pilotsFor(g.world!, this.run!);
     g.beginPlaying();
+    g.usage!.cameLate(); // (what was flown before the host left has been told)
   }
 
   setCovered(on: boolean): void {

@@ -5,6 +5,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, type BareGame } from './bare-game.ts';
 import { campaign, fightTheFlagship } from './campaign-game.ts';
+import { loadConfig } from '../src/config.ts';
+import { readJson } from './helpers.ts';
 import { NORMAL_CUSTOM } from '../src/custom-hazards.ts';
 import { graftOf } from '../src/improvements.ts';
 import { wrongInUsage, type FightShipRow } from '../src/usage-rows.ts';
@@ -13,6 +15,7 @@ import type { SentMatch } from '../src/match-usage.ts';
 
 // ---------------------------------------------------------------- situations
 
+const shipped = loadConfig(readJson);
 type Options = Parameters<typeof openGame>[0];
 /** What this game says of each match from now on. */
 function sentBy(p: BareGame): SentMatch[] {
@@ -278,15 +281,15 @@ test('the special rule is sent', async () => {
   assert.equal(quit(o).special_rule, 'slippery');
 });
 
-test('a rule that a player made up is not sent by its name', async () => {
-  const o = await opened();
-  o.p.game.setArena({ rule: 'slippery' });
-  Object.defineProperty(o.p.game, 'fightTweaked', { get: () => 'yes' });
+test('in a tweaked game, the name of a special rule is not sent', async () => {
+  const { game: { arenaRules } } = shipped, own = { ...arenaRules[0], id: 'my_secret' };
+  const o = await opened({ tweaks: { 'config/game.json': { arenaRules: [...arenaRules, own] } as never } });
+  o.p.game.setArena({ rule: 'my_secret' });
   o.p.game.startMatch();
   assert.equal(quit(o).special_rule, 'tweaked');
 });
 
-test('nor is one whose tweak is gone', async () => {
+test('a saved choice of a rule whose tweak is gone counts as none', async () => {
   const o = await opened();
   o.p.game.arena.rule = 'my_secret';
   o.p.game.startMatch();
@@ -444,7 +447,7 @@ test('a gauntlet says what each stop is', async () => {
   assert.equal(sent[0].fights[0].gauntlet_stop_kind, stop.kind);
 });
 
-test('of several grafts, only the one that is on the ship is named, and the service would take it', async () => {
+test('of several grafts, only the one that is on the ship is named', async () => {
   const { p, sent } = await opened(), { game } = p;
   game.setMode('gauntlet');
   game.startMatch();
@@ -454,7 +457,30 @@ test('of several grafts, only the one that is on the ship is named, and the serv
   while (game.state === 'between') game.gauntlet.choose(0);
   game.quitMatch();
   const on = sent[0].fights[1].ships[0].upgrade_ids_json;
-  assert.deepEqual([on.includes('graft:iron_swarm'), on.includes('graft:chrome_raider'), wrong(sent[0])], [false, true, []]);
+  assert.deepEqual([on.includes('graft:iron_swarm'), on.includes('graft:chrome_raider')], [false, true]);
+});
+
+test('in a gauntlet for two as well, only the graft that is on the ship is named', async () => {
+  const o = await opened(), { game } = o.p;
+  game.setMode('gauntlet');
+  game.coop.setTogether(true);
+  game.startMatch();
+  const grafts = ['iron_swarm', 'chrome_raider'].map((id) => graftOf(game.ship(id))!);
+  game.coop.run!.runs[1].upgrades.push(...grafts);
+  assert.deepEqual(game.coop.upgradesOf(1), [grafts[1].id]);
+});
+
+test('the service would take a match with a graft', async () => {
+  const { p, sent } = await wonDuel(), [match] = sent;
+  match.fights[0].ships[0].upgrade_ids_json = [graftOf(p.game.ship('iron_swarm'))!.id];
+  assert.deepEqual(wrong(match), []);
+});
+
+test('of a match with very many fights, the service gets the first hundred', async () => {
+  const { p, sent } = await duel(), { game } = p;
+  for (let i = 0; i < 101; i++) { game.newWorld([EXPLORER, TALON].map((id) => ({ ship: game.ship(id) }))); game.usage!.nextFight(); }
+  game.quitMatch();
+  assert.equal(sent[0].fights.length, 100);
 });
 
 test('in a gauntlet for two, each has the ship that they chose, and the enemies are drawn', async () => {
