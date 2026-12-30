@@ -27,6 +27,7 @@ import type { World } from './sim.ts';
 import { TooSlowError } from './flood.ts';
 import { CONTROL_BITS, ALL_BITS, PAUSE_BIT, RESUME_BIT, packInput, pauseFlip, unpackInput } from './packed-input.ts';
 import { isInt, SPECTATOR, type NetMessage, type Received } from './protocol.ts';
+import type { Difference } from './fight-report.ts';
 import type { DelayTuning, Input } from './types.ts';
 
 /** Sends to the other side; the host, to one guest (`to`, a player) or to everybody. */
@@ -235,8 +236,10 @@ export class Lockstep {
    * answer stops it.
    */
   owesAck = false;
-  /** Guest: tick -> own fingerprint. */
-  myHashes = new Map<number, number>();
+  /** Guest: tick -> own fingerprint, and how many ticks the ships had flown. */
+  myHashes = new Map<number, { h: number; step: number }>();
+  /** Guest or spectator: our world was no longer the host's (before theirs is asked for). */
+  onDiffer?: (difference: Difference) => void;
   /** Guest: tick -> host fingerprint. */
   hostHashes = new Map<number, number>();
   awaitingSnapshot = false;
@@ -539,7 +542,7 @@ export class Lockstep {
     if (this.tick % this.hashEvery === 0 && !this.replaying) {
       const h = hashWorld(this.world);
       if (this.me === 0) this.send({ type: 'hash', t: this.tick, h });
-      else { this.myHashes.set(this.tick, h); this.compareHashes(this.tick); }
+      else { this.myHashes.set(this.tick, { h, step: this.flownTicks }); this.compareHashes(this.tick); }
     }
     for (const g of behind) this.onLeftBehind(g.player);
   }
@@ -701,11 +704,13 @@ export class Lockstep {
 
   compareHashes(t: number): void {
     if (!this.myHashes.has(t) || !this.hostHashes.has(t)) return;
-    const same = this.myHashes.get(t) === this.hostHashes.get(t);
+    const { h: ours, step } = this.myHashes.get(t)!, hosts = this.hostHashes.get(t)!;
     this.myHashes.delete(t); this.hostHashes.delete(t);
     for (const k of this.myHashes.keys()) if (k < t) this.myHashes.delete(k);
     for (const k of this.hostHashes.keys()) if (k < t) this.hostHashes.delete(k);
-    if (!same) this.askForSnapshot();
+    if (ours === hosts) return;
+    this.onDiffer?.({ step, ours, hosts });
+    this.askForSnapshot();
   }
 
   /** Guest or spectator: ask the host for its world (once, until it arrives). */

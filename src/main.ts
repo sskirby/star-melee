@@ -31,6 +31,7 @@ import type { Release } from './release.ts';
 import { MatchStats, NetStats, countEvent, describeDevice, leaveTrail, reportDuel, reportedShip, reportError, reportMatch, reportPlayerProblem, tellOfGame, type GameNow } from './telemetry.ts';
 import { resultOf } from './teams.ts';
 import { Rewatch } from './rewatch.ts';
+import { writeFight } from './fight-report.ts';
 import { mountUi, netInfoText } from './ui.tsx';
 import { MatchFlow, percent, type HeldAction, type Overlay, type TweakInfo } from './match-flow.ts';
 import { COOP_SIDES } from './coop.ts';
@@ -475,7 +476,7 @@ export class Game extends MatchFlow {
 
   /** What goes on, for the reports of errors. */
   private now(): GameNow {
-    const { online, world, matchStats } = this, fight = world !== this.demo;
+    const { online, world, matchStats } = this, fight = world !== this.demo, differs = online?.differsIn(this.recording);
     return {
       tags: { mode: this.mode, state: this.state, screen: this.sidePage ?? this.overlay ?? 'none', online: online ? online.role : 'no', tweaked: this.fightTweaked },
       details: {
@@ -487,7 +488,9 @@ export class Game extends MatchFlow {
         ...(world && { [fight ? 'fight_seconds' : 'background_seconds']: Math.round(world.time * 100) / 100, [fight ? 'in_fight' : 'in_background']: world.ships.map((s) => `${reportedShip(s.cfg.id)}${s.alive ? '' : ' (destroyed)'}`).join(', ') }),
         ...(this.rewatch.replay && { watching: 'a replay' }),
         ...(online && { paused: online.lock?.paused ? 'yes' : 'no', other_release: online.mixed ? String((online.mixed as Partial<Release>).id).slice(0, 40) : 'the same' }),
+        ...(differs && { differs_after_steps: differs.step, our_fingerprint: differs.ours, host_fingerprint: differs.hosts }),
       },
+      ...(this.recording && { fight: () => (this.fightTweaked === 'yes' ? { without: 'its rules are tweaked' } : writeFight(this.recording!, this.config.ships, differs)) }),
     };
   }
 

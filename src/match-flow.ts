@@ -904,7 +904,7 @@ export abstract class MatchFlow {
         }
         // After an online duel ends the ships just drift; nobody steers them any more.
         const inputs = this.online?.gauntlet.alone && this.state === 'playing' ? this.online.gauntlet.inputsAlone() : this.online && this.state !== 'menu' ? [] : this.controllers.map((c, i) => ('ai' in c ? c.ai.update() : 'human' in c ? this.humanInput(c.human, undefined, i) : {}));
-        if (this.state === 'playing') this.recording?.addInputs(inputs);
+        if (this.state !== 'over') this.recording?.addInputs(inputs); // (the menu's demo too: an error in it is reported with it)
         if (!world.over) this.current?.played(inputs as Input[]);
         world.step(inputs);
         this.acc -= world.dt;

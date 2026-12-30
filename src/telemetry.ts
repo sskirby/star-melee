@@ -130,17 +130,26 @@ export function describeDevice(): void {
 }
 
 /** What the game is doing: `tags` to look errors up by, and `details` to read. Never what a player typed. */
-export interface GameNow { tags: Record<string, string>; details: Record<string, string | number> }
+export interface GameNow { tags: Record<string, string>; details: Record<string, string | number>; /** The recording of the fight, or why there is none (src/fight-report.ts). */ fight?(): { text: string } | { without: string } }
 let gameNow: (() => GameNow) | null = null;
 /** Have every error say what the game was doing as it was thrown. */
 export function tellOfGame(now: () => GameNow): void { gameNow = now; }
 
-interface TaggedEvent { tags?: Record<string, unknown>; contexts?: Record<string, Record<string, unknown> | undefined> }
+function recordingOf(fight: NonNullable<GameNow['fight']>): ReturnType<typeof fight> {
+  try { return fight(); } catch (err) { return { without: String(err) }; } // (the rest is still worth having)
+}
+
+interface TaggedEvent { tags?: Record<string, unknown>; contexts?: Record<string, Record<string, unknown> | undefined>; extra?: Record<string, unknown> }
 function withGame<T extends TaggedEvent>(event: T): T {
   if (!gameNow) return event;
   try {
-    const { tags, details } = gameNow();
-    return { ...event, tags: { ...tags, ...event.tags }, contexts: { ...event.contexts, game: details } };
+    const { tags, details, fight } = gameNow(), sent = fight && recordingOf(fight);
+    return {
+      ...event,
+      tags: { ...tags, ...event.tags },
+      contexts: { ...event.contexts, game: { ...details, ...(sent && { recording: 'text' in sent ? 'sent: node tools/replay-fight.ts plays it' : `none: ${sent.without}` }) } },
+      ...(sent && 'text' in sent && { extra: { ...event.extra, fight: sent.text } }),
+    };
   } catch (err) { // the game may be broken by what is being reported
     return { ...event, tags: { ...event.tags, game: 'unreadable' }, contexts: { ...event.contexts, game: { unreadable: String(err) } } };
   }
