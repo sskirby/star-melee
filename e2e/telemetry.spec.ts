@@ -1,6 +1,6 @@
 // What really reaches GoatCounter and Sentry (src/telemetry.ts): off in tests unless ?telemetry turns it on.
 // What the game reports, and when, is in test/reports.test.ts.
-import { test, expect, openGame, toEditor } from './fixtures.ts';
+import { test, expect, noPixels, openGame, toEditor } from './fixtures.ts';
 import { errorsSent, logsSent, sendNow } from './sentry-reports.ts';
 import { readFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
@@ -109,6 +109,7 @@ test.describe('parts that break', () => {
   for (const file of ['', 'arena.html', 'tools/ship-gallery.html?only=talon_interceptor', 'tools/sound-board.html']) {
     test(`an error and a rejection that nobody catches are sent once each (${file || 'the game'})`, async ({ page }) => {
       const bodies = await listen(page);
+      await noPixels(page); // (these pages run on their own clock, and would draw all through the test)
       await page.goto(`/${file}${file.includes('?') ? '&' : '?'}telemetry`);
       await page.waitForFunction(() => window.gameReports);
       await page.evaluate(() => { void Promise.reject(new Error('test rejection')); });
