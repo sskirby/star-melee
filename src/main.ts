@@ -444,7 +444,6 @@ export class Game extends MatchFlow {
     const { renderer } = this, here = this.playersHere(), next = this.campaign.takeOvers.flatMap((t) => (t.until === null ? [t.seat] : [])), own = renderer.ownSeats = this.sound.ownSeats = new Set([...here, ...next]);
     renderer.followed = this.rewatch.seat ?? (here.length === 1 ? next[0] ?? here[0] : null);
     renderer.people = new Set([...this.people().filter((i) => i !== this.online?.gauntlet.wingman), ...next]); // (for good: a replay may come once the session with a wingman is over)
-    renderer.severalFly = this.severalFly;
     renderer.pointedOut = (this.campaign.run || this.melee.mission) && own.size ? own : null; // (a battle has up to six ships: with a bright ring on each, none stands out)
   }
 
@@ -969,6 +968,7 @@ export class Game extends MatchFlow {
     if (!passed) this.renderer.shake = 0;
     this.renderer.revealCloaked = this.state === 'paused' ? this.playersShips() : NO_SHIPS;
     this.renderer.wingman = this.online?.gauntlet.wingman ?? null;
+    this.renderer.severalFly = this.severalFly;
     this.renderer.steered = this.state === 'playing' || this.state === 'paused' ? this.renderer.ownSeats : NOBODY;
     this.renderer.waited = this.replayed || this.state === 'menu' ? 0 : this.waited; // (neither a replay nor the demo has a countdown)
     // What is left over of a step says how far between the last two to draw. (Online, waiting for keys can leave more.)

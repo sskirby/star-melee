@@ -142,7 +142,7 @@ export function SettingsPage({ g, wait }: GameProps & { wait?: ReactNode }) {
         <Section title="In a fight" className={cx(LOW, 'min-[640px]:col-span-2')}>
           <div className="grid grid-cols-1 gap-x-9 min-[640px]:grid-cols-2 phone:min-[800px]:grid-cols-3 phone:gap-x-4 phone:text-sm/4">
             <OnOff g={g} of="shipGauges" label="Crew and energy around ships" />
-            <Row label="Ship markers" hint={settings().shipMarks === 'auto' ? 'With other people' : 'To call a ship by'}>
+            <Row label="Ship markers" hint="Auto: with others">
               {SHIP_MARKS_SHOWN.map((when) => <SwitchButton key={when} pressed={settings().shipMarks === when} onClick={() => g.changeSetting('shipMarks', when)}>{MARKS_NAMES[when]}</SwitchButton>)}
             </Row>
             <OnOff g={g} of="gravityRings" label="Rings showing gravity" />

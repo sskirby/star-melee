@@ -512,6 +512,16 @@ test('a computer wingman with next to no crew left has repairs', async () => {
   assert.equal(r.host.coop.run!.runs[1].repairs, 1);
 });
 
+test('one person with a computer wingman is one person, so on Auto the ships have no markers', async () => {
+  const r = await wingmanNextFight();
+  assert.deepEqual([r.host, r.watchers[0]].map((g) => g.severalFly), [false, false]);
+});
+
+test('two people fly again once the guest is back from the computer', async () => {
+  const { r } = await returned();
+  assert.equal(r.host.severalFly, true);
+});
+
 test('a guest who returns takes their ship back from the computer, with the match paused', async () => {
   const { r } = await returned(), session = r.host.online!;
   assert.deepEqual([session.gauntlet.covered, session.lock!.paused, ...names(r)], [false, true, '', '']);

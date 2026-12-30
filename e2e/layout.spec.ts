@@ -44,7 +44,7 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
     await noPixels(page);
     await page.addInitScript(() => { Object.defineProperty(document, 'fullscreenEnabled', { value: true }); }); // (its button is there then)
     await page.addInitScript(() => { Element.prototype.requestFullscreen = async () => {}; }); // (a page that goes full screen has a size of its own)
-    await page.addInitScript(() => localStorage.setItem('kirbyMelee.settings', JSON.stringify({ frameRate: true })));
+    await page.addInitScript(() => localStorage.setItem('kirbyMelee.settings', JSON.stringify({ frameRate: true, shipMarks: 'on' }))); // (the boxes over a fight are wider with a marker)
     await openGame(page, options);
     await page.evaluate(() => window.kirbyMelee.setRendering(false));
   };

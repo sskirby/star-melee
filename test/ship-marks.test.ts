@@ -166,6 +166,14 @@ test('marks come and go in a fight as the setting changes', async () => {
   assert.deepEqual([under(p), boxed(p)], [[], []]);
 });
 
+test('a box is wider by its mark, and only while it has one', async () => {
+  const p = await openGame(), width = () => [274, 260].filter((w) => p.html('id="hud"').includes(`w-[${w}px]`));
+  p.game.startMatch({ seed: 1, ships: ['red_marlin', 'bastion_carrier'], humans: [true, false] });
+  assert.deepEqual(width(), [260]);
+  p.game.changeSetting('shipMarks', 'on');
+  assert.deepEqual(width(), [274]);
+});
+
 /** A melee of two people, or one, with two computers, all in the HUD's boxes. */
 async function melee(second: 'player 2' | 'computer') {
   const p = await openGame(), { game } = p;

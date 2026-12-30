@@ -321,8 +321,8 @@ export abstract class MatchFlow {
     return this.controllers.flatMap((c, i) => ('human' in c && !(this.coop.run && i > 1 /* (online its computers' keys come from the host) */) && (!pilots || !!pilots[i]?.human) ? [i] : []));
   }
 
-  /** Whether two or more people fly in this fight, here or online. */
-  get severalFly(): boolean { return this.people().length > 1; }
+  /** Whether two or more people fly in this fight, here or online. One who is gone, for whom the computer flies on, doesn't count (OnlineGauntlet.wingman). */
+  get severalFly(): boolean { return this.people().filter((i) => i !== this.online?.gauntlet.wingman).length > 1; }
 
   /** An online match paused by either player. */
   get onlinePaused(): boolean { return !!this.online?.paused && this.state === 'playing'; }
