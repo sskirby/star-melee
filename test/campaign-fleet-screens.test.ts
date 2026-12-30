@@ -431,16 +431,19 @@ test('an ace with enough battles picks another perk', async () => {
   p.assertSays('map-panel', 'Plan B has won 10 battles. Pick another perk for it.');
 });
 
-test('a pod that may bring an ace home is spoken of once the ark has a flight school with pods', async () => {
-  const { p, c } = await secondPerk();
-  p.assertNeverSays('map-panel', 'get home in its pod');
-  equip(c, { school: 2 });
-  p.game.render();
-  p.assertSays('map-panel', 'If the ship is lost, it may get home in its pod.');
-  equip(c, { school: 3 });
-  p.game.render();
-  p.assertSays('map-panel', 'If the ship is lost, it gets home in its pod.');
+test('without a flight school nothing is said of pods', async () => {
+  const { p } = await secondPerk();
+  p.assertNeverSays('map-panel', 'home in its pod');
 });
+
+for (const [school, says] of [[2, 'If the ship is lost, it may get home in its pod.'], [3, 'If the ship is lost, it gets home in its pod.']] as const) {
+  test(`with a flight school of level ${school} the ace's card says: ${says}`, async () => {
+    const { p, c } = await secondPerk();
+    equip(c, { school });
+    p.game.render();
+    p.assertSays('map-panel', says);
+  });
+}
 
 /** Whether a button of the fleet is called this, for a screen reader. */
 const isCalled = (p: BareGame, name: string): boolean => p.html('id="fleet"').includes(`aria-label="${name}"`);

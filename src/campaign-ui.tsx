@@ -533,7 +533,7 @@ function ModChoices({ g, c, choices }: MapProps & { choices: ArkMod[] }) {
         })}
       </CardList>
       {full && choices.some((m) => !levelOf(c, m.id)) && <Hint className="text-sm phone:text-2xs">No slot is free. Take a mod out first, if you want a new one.</Hint>}
-      <Button id="mod-skip" className="self-start" onClick={() => g.campaign.skipMods()}>None of these, for {c.rules.arkMods.instead} metal</Button>
+      <Button id="mod-skip" data-for={`offer ${c.state.modOffers?.length}`} className="self-start" onClick={() => g.campaign.skipMods()}>None of these, for {c.rules.arkMods.instead} metal</Button>
     </section>);
 }
 

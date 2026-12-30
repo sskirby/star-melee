@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { levelOf, modsAboard } from '../src/ark-mods.ts';
 import { equip } from './helpers.ts';
-import { arkAt, assertStarts, campaign } from './campaign-game.ts';
+import { KEPT, arkAt, assertStarts, campaign } from './campaign-game.ts';
 
 /** The ark's list is open, with these mods aboard, 100 metal, and these mods to pick from. */
 async function arkList(mods: Record<string, number>, offer?: string[]) {
@@ -116,4 +116,44 @@ test('a hold that is let go early takes no mod out', async () => {
   p.game.releaseButton('take out guns');
   p.tick(90);
   assert.equal(modsAboard(c).length, 2);
+});
+
+/** The ark has just come by a mod to pick at a shipyard. */
+async function atTheYard() {
+  const s = await arkList({ docks: 1 }), { p, c } = s;
+  p.game.campaign.showList(null);
+  arkAt(p, c, 'shipyard');
+  p.game.campaign.onMap((x) => x.act(0));
+  return s;
+}
+
+test('a place that gives a mod opens the ark\'s list', async () => {
+  const { p } = await atTheYard();
+  assert.equal(p.game.campaign.list, 'ark');
+});
+
+test('a pick that is put off stays put off while the player sees to the fleet', async () => {
+  const { p } = await atTheYard();
+  p.press('Escape');
+  p.game.campaign.onFleet((c) => c.fillAll());
+  assert.equal(p.game.campaign.list, null);
+});
+
+test('a campaign that goes on in a battle doesn\'t open the ark\'s list, though there is a mod to pick', async () => {
+  const { p, c } = await arkList({ docks: 1 }, ['guns', 'crates', 'drive']);
+  c.state.battle = 'flagship';
+  localStorage.setItem(KEPT, JSON.stringify(c.state)); // (as a page that was closed in it left it)
+  p.game.showMenu();
+  p.game.campaign.start();
+  assert.equal(p.game.campaign.list, null);
+});
+
+test('the button that leaves the mods is another one for each offer, so a double click leaves one', async () => {
+  const { p, c } = await arkList({ docks: 1 }, ['guns', 'crates', 'drive']);
+  c.state.modOffers!.push(['bays', 'scramble', 'sickbay']);
+  const button = () => p.html('id="map-panel"').match(/id="mod-skip" data-for="([^"]*)"/)![1];
+  p.game.render();
+  const first = button();
+  p.game.campaign.skipMods();
+  assert.notEqual(button(), first);
 });

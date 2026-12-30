@@ -356,7 +356,7 @@ test('something that brings more than one thing says so, and is for sale until t
   const c = trading({ deals: [{ takes: { metal: 5 }, gives: { blueprint: true, mods: 1, crew: 20 } }] }), deal = stalls(c).deal!, { blueprint } = deal.gives;
   const { name, detail } = lotText(c, deal), called = (id: string) => ships.find((s) => s.id === id)!.name;
   assert.equal(name, `${called(blueprint!)}, 20 crew and a mod for the ark`);
-  assert.equal(detail, 'its blueprint, one of three, for you to pick');
+  assert.equal(detail, 'its blueprint, one of a few, for you to pick');
   delete c.state.modOffers;
   c.learnFrom(blueprint!);
   assert.deepEqual(buy(c, deal)!.blueprints, []);

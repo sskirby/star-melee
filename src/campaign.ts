@@ -23,7 +23,7 @@ import { isTrial } from './vault.ts';
 import { FIRST_START, startOf } from './campaign-starts.ts';
 import { isSkill, type Skill } from './skill.ts';
 import { type LastArk, lastArkFits, leftAt, nothingLeft, putWreck, save } from './last-ark.ts';
-import { aboardOf, type FittedMod, fromParts, GIVEN_PARTS, modsFit, offerMods, withMods, workingOf } from './ark-mods.ts';
+import { aboardOf, type FittedMod, fromParts, GIVEN_PARTS, modsFit, partsFit, offerMods, withMods, workingOf } from './ark-mods.ts';
 import { placesToTell, type RivalNews } from './rival.ts';
 import { drawTerrain, drifted, isSolid, terrainFits, type Terrain } from './terrain.ts';
 import type { ArkModLevel, CampaignConfig, CampaignDifficulty, CampaignGift, CampaignGoods, CampaignGuards, CampaignOption, CampaignPlace, CampaignStart, CampaignTerrain, Config, ConvoyGift, FittedShip, GauntletUpgrade, ShipConfig } from './types.ts';
@@ -99,6 +99,8 @@ export interface CampaignState {
   mods?: FittedMod[];
   /** The mods (ids) that the player may pick from: one of each list. */
   modOffers?: string[][];
+  /** How many times there was something drawn for `modOffers`, so that each draw is another. */
+  modDraws?: number;
   /** It began with one ship in battle and without the ark's help, which are bought. A campaign from before that has been given them all (`parseCampaign`). */
   grows?: boolean;
   /** The crews of its ships are as large as their size makes them in the campaign (`sizes`). Missing in one from before that. */
@@ -309,7 +311,7 @@ export class Campaign {
   set pilots(n: number) {
     if (n === 2) this.state.pilots = 2; else delete this.state.pilots;
     // (Some of the ark's mods make ships larger for one player only. Who has no bunk any more goes to the ark.)
-    if (!this.state.battle) for (const ship of this.allShips) this.settleIn(ship);
+    for (const ship of this.allShips) this.settleIn(ship);
   }
 
   /** Go on with a campaign from its state. `upgrades`: the gauntlet's, which blueprints can get. */
@@ -513,7 +515,8 @@ export class Campaign {
 
   /** Begin the battle with the ships of the Dominion that are where the ark has come to. Returns whether there are any. */
   private meet(): boolean {
-    const foes = this.foesAt(this.state.ark);
+    const { state } = this, foes = this.foesAt(state.ark);
+    if (foes) state.acted = false; // (an ark that can still move after it has done something fights whoever it runs into)
     return foes === 'flagship' ? this.attackFlagship() : !!foes && this.act(fightOf(foes)) === 'battle';
   }
 
@@ -964,11 +967,14 @@ export class Campaign {
    * of them go. If the blueprint takes fewer than fly with it, they count for as many more, and if it takes more, those come first.
    */
   crewFor(id: string): { sent: number; aboard: number } {
-    const needs = this.costOf(id).crew, all = this.builtOf(id).crew, has = this.state.crew;
+    const needs = this.costOf(id).crew, all = this.bunksOf(id), has = this.state.crew;
     if (has >= needs) return { sent: needs, aboard: all };
     const flying = Math.max(0, has - Math.max(0, needs - all));
     return { sent: has, aboard: Math.max(flying, Math.floor((all * flying) / Math.min(needs, all))) };
   }
+
+  /** How many people fly in a new ship: there may be more in the ark's fleet than its blueprint says. */
+  bunksOf(id: string): number { return this.builtAs({ id, crew: 0 }).crew; }
 
   build(id: string): boolean {
     if (!this.canBuild(id)) return false;
@@ -1264,7 +1270,7 @@ function fits(s: CampaignState, rules: CampaignConfig, ships: readonly ShipConfi
   return s.version === 1 && s.width === width && [s.seed, s.turn, s.moved, s.battles].every(count) && [s.metal, s.crew, s.alarm].every(amount)
     && typeof s.acted === 'boolean' && [undefined, true].includes(s.busy) && [undefined, true].includes(s.grows) && [undefined, true].includes(s.sized) && [undefined, 2].includes(s.pilots) && ['string', 'undefined'].includes(typeof s.start) && (s.difficulty === undefined || isSkill(s.difficulty)) && count(s.shipsLost ?? 0) && (s.acesLost ?? []).every((name) => typeof name === 'string') && (s.questsDone === undefined || count(s.questsDone)) && (s.given ?? []).every((id) => typeof id === 'string') && [undefined, true].includes(s.tweaked) && (s.waiting ?? []).every((f) => !!f.name && aceFits(f)) && [undefined, true].includes(s.odd) && [s.ark, s.from, s.flagship].every(onMap)
     && shipIds(s.fleet.map((f) => f.id)) && s.fleet.every((f) => Number.isFinite(f.crew) && f.crew > 0)
-    && [...s.fleet, ...quests.flatMap((q) => q.lent ?? q.entered ?? [])].every(aceFits) && modsFit(s) && (s.probed ?? []).every(count)
+    && [...s.fleet, ...quests.flatMap((q) => q.lent ?? q.entered ?? [])].every(aceFits) && modsFit(s) && partsFit(s) && partsFit(s.lastArk) && (s.probed ?? []).every(count)
     && (s.fallen === undefined || (typeof s.fallen.name === 'string' && ['string', 'undefined'].includes(typeof s.fallen.perk) && (s.fallen.wins === undefined || count(s.fallen.wins)))) && (s.lastArk === undefined || lastArkFits(s.lastArk))
     && shipIds(s.blueprints) && shipIds(s.escorts) && shipIds(s.rebels ?? [])
     && shipIds(Object.keys(s.scans ?? {})) && Object.values(s.scans ?? {}).every(count)

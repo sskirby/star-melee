@@ -257,7 +257,7 @@ export function advance(c: Campaign, q: QuestState, gives?: CampaignGift): Outco
   c.state.questsDone = (c.state.questsDone ?? 0) + 1;
   const gift = gives ?? cardOf(c, q.id).gives ?? {}, target = q.target && c.placeAt(q.target), weakens = target && canWeaken(c, target) && gift.weakens;
   if (weakens) target.weak = weakens;
-  if (gift.ship && q.ship) c.state.fleet.push({ id: q.ship, crew: borrowed(c, q).aboard! });
+  if (gift.ship && q.ship) c.state.fleet.push({ id: q.ship, crew: q.crew === undefined ? c.bunksOf(q.ship) : borrowed(c, q).aboard! });
   const came = c.give(gift, gift.blueprint && q.ship ? [q.ship] : [], gift.blueprint ? 1 : 0);
   return both({
     ...came, quests: [{ id: q.id, how: 'done' }, ...came.quests ?? []],

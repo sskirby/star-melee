@@ -14,7 +14,7 @@ export interface LastArk {
   ace?: Pilot;
   /** The ships (ids) that it could build, the best first. */
   blueprints: string[];
-  /** Its mods (ids), those of the highest level first. (One from before there were mods had rare parts, `refits`, of which nothing is left.) */
+  /** Its mods (ids), those of the highest level first. (One from before there were mods had rare parts, `refits`, which are mods as it loads.) */
   mods?: string[];
 }
 

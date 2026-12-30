@@ -30,8 +30,8 @@ export const levelOf = (c: Campaign, id: string): number => modsAboard(c).find((
 
 /** The mods aboard that switch this one off, or would. */
 export const switchedOffBy = (c: Campaign, { offWith = [] }: ArkMod): ArkMod[] => modsAboard(c).flatMap(({ mod }) => (offWith.includes(mod.id) ? [mod] : []));
-/** Is this a mod for ships that fight one at a time, while two players fly side by side? */
-export const isForOnePlayer = (c: Campaign, { levels: [{ lone }] }: ArkMod): boolean => !!lone && c.pilots > 1;
+/** Is this a mod for ships that fight one at a time, while there are always two or more in a battle, as with two players? */
+export const isForOnePlayer = (c: Campaign, { levels: [{ lone }] }: ArkMod): boolean => !!lone && Math.max(c.rules.wing, c.pilots) > 1;
 /** What the mods aboard do, but for those that another one switches off, or a second player. */
 export const workingOf = (c: Campaign): ArkModLevel[] => modsAboard(c).filter(({ mod }) => !switchedOffBy(c, mod).length && !isForOnePlayer(c, mod)).map((m) => m.does);
 
@@ -54,9 +54,10 @@ const isForBattles = ({ levels: [{ adds, help, lone }] }: ArkMod): boolean => !!
 
 /** Let the player pick one of a few, so many times. As long as the ark has none that is for battles, one of them is, also for two players. Returns whether there is anything to pick. */
 export function offerMods(c: Campaign, count = 1): boolean {
-  const { state, rules: { arkMods: { choices } } } = c, rng = c.rngFor(MOD_SEED + (state.modOffers?.length ?? 0));
+  const { state, rules: { arkMods: { choices } } } = c, rng = c.rngFor(MOD_SEED + (state.modDraws ?? 0));
+  state.modDraws = (state.modDraws ?? 0) + 1;
   for (let i = 0; i < count && hasModsToOffer(c); i++) {
-    const open = shuffled(openMods(c), rng), first = modsAboard(c).some((m) => isForBattles(m.mod)) ? undefined : open.find((m) => isForBattles(m) && !m.levels[0].lone);
+    const open = shuffled(openMods(c), rng), first = modsAboard(c).some((m) => isForBattles(m.mod) && !isForOnePlayer(c, m.mod)) ? undefined : open.find((m) => isForBattles(m) && !m.levels[0].lone);
     const drawn = first ? [first, ...open.filter((m) => m !== first)] : open;
     // (One more than there is to pick from, in case one of them is of no use by then.)
     (state.modOffers ??= []).push([...shuffled(drawn.slice(0, choices), rng), ...drawn.slice(choices, choices + 1)].map((m) => m.id));
@@ -115,7 +116,7 @@ export function raiseMod(c: Campaign, id: string): boolean | Outcome {
   return c.remake(() => setLevel(c, id, levelOf(c, id) + 1)) ?? true;
 }
 
-/** The metal that comes back for a mod that is taken out: a part of what raising it takes. */
+/** The metal that comes back for a mod that is taken out: a part of what its levels cost, also of those that were a pick. */
 export function refundOf(c: Campaign, id: string): number {
   const { mod, level } = modsAboard(c).find((m) => m.mod.id === id) ?? {};
   return Math.floor((mod?.levels.slice(1, level) ?? []).reduce((sum, l) => sum + (l.metal ?? 0), 0) * c.rules.arkMods.refund);
@@ -149,10 +150,10 @@ export function earnedOf(c: Campaign, had: readonly string[] = []): { wing: numb
 
 // ---------------------------------------------------------------- campaigns from before there were mods
 
-/** The parts (ids) that an ark could have before there were slots, and what each comes to: a mod, and which level of it they make together. */
-const PARTS: Record<string, string> = {
-  'bay-2': 'bays', 'bay-3': 'bays', crates: 'crates', guns: 'guns', scramble: 'scramble', sensors: 'sensors', probe: 'sensors', docks: 'docks', drive: 'drive',
-  sickbay: 'sickbay', pods: 'school', school: 'school', smelter: 'salvage', plating: 'stealth', jammer: 'stealth',
+/** The parts (ids) that an ark could have before there were slots, and what each comes to: a mod, and the level of it that does what the part did. */
+const PARTS: Record<string, [mod: string, level: number]> = {
+  'bay-2': ['bays', 1], 'bay-3': ['bays', 2], crates: ['crates', 1], guns: ['guns', 1], scramble: ['scramble', 1], sensors: ['sensors', 1], probe: ['sensors', 1], docks: ['docks', 1], drive: ['drive', 1],
+  sickbay: ['sickbay', 1], school: ['school', 1], pods: ['school', 2], smelter: ['salvage', 1], plating: ['stealth', 1], jammer: ['stealth', 2],
 };
 /** This one let the ark be called twice. */
 const TWICE = 'standby', CALLED = ['crates', 'guns', 'scramble'];
@@ -161,9 +162,8 @@ export const GIVEN_PARTS = ['bay-2', 'bay-3', ...CALLED];
 
 /** The mods that an ark with these parts has now. */
 export function fromParts(kept: readonly string[] = []): FittedMod[] {
-  const parts = [...new Set(kept)], ids = [...new Set(parts.flatMap((p) => (Object.hasOwn(PARTS, p) ? [PARTS[p]] : [])))];
-  const level = (id: string) => (CALLED.includes(id) ? (parts.includes(TWICE) ? 2 : 1) : id === 'sensors' ? 1 : parts.filter((p) => PARTS[p] === id).length);
-  return ids.map((id) => ({ id, level: level(id) }));
+  const has = kept.flatMap((part) => (Object.hasOwn(PARTS, part) ? [PARTS[part]] : []));
+  return [...new Set(has.map(([id]) => id))].map((id) => ({ id, level: CALLED.includes(id) && kept.includes(TWICE) ? 2 : Math.max(...has.filter(([mod]) => mod === id).map(([, level]) => level)) }));
 }
 
 /** Give a campaign from before there were mods those that its parts come to, however many slots they take, and picks for the slots that are left. */
@@ -174,8 +174,11 @@ export function withMods(c: Campaign, { refits = [], plans = [] }: { refits?: st
   if (planned.length) (state.modOffers ??= []).push(planned);
 }
 
+/** Do the parts and plans that a state from before there were mods may have make sense? */
+export const partsFit = (from: object = {}): boolean => [(from as { refits?: unknown }).refits, (from as { plans?: unknown }).plans].every((ids) => ids === undefined || (Array.isArray(ids) && ids.every((id) => typeof id === 'string')));
+
 /** Does this make sense in a campaign's state? */
-export function modsFit({ mods = [], modOffers = [] }: Pick<CampaignState, 'mods' | 'modOffers'>): boolean {
+export function modsFit({ mods = [], modOffers = [], modDraws = 0 }: Pick<CampaignState, 'mods' | 'modOffers' | 'modDraws'>): boolean {
   return mods.every((m) => typeof m.id === 'string' && Number.isSafeInteger(m.level) && m.level > 0) && new Set(mods.map((m) => m.id)).size === mods.length
-    && modOffers.every((ids) => ids.length > 0 && ids.every((id) => typeof id === 'string'));
+    && modOffers.every((ids) => ids.length > 0 && ids.every((id) => typeof id === 'string')) && Number.isSafeInteger(modDraws) && modDraws >= 0;
 }

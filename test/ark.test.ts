@@ -644,20 +644,33 @@ test('a ship that never came in has not won: the next one of the fleet takes a w
   assert.deepEqual(c.state.fleet.map((s) => [s.wins, !!s.name]), [[3, true], [3, true], [2, false]]);
 });
 
-test('a flight school makes aces at once of those with enough wins, lent ones too, and all of them are told of', () => {
+/** A flight school has just come aboard for two ships with two wins each, and a third that is lent out. */
+function schooled() {
   const card = shipped.quests.list.find((q) => q.steps.some((s) => s.lend))!, c = guarded();
   c.state.fleet = [{ id: 'iron_swarm', crew: 8, wins: 2 }, { id: 'chrome_raider', crew: 9, wins: 2 }];
   c.state.quests = [{ id: card.id, step: card.steps.findIndex((s) => s.lend), at: { row: 0, col: 0 }, until: 20, lent: { id: 'starwing_brawler', crew: 9, wins: 2, back: 9 } }];
   c.state.modOffers = [['school']];
-  const came = pickMod(c, 'school') as Outcome, [a, b] = c.state.fleet, lent = questsOf(c)[0].lent!;
+  const came = pickMod(c, 'school') as Outcome, [a, b] = c.state.fleet;
+  return { c, came, a, b, lent: questsOf(c)[0].lent! };
+}
+
+test('a flight school makes aces at once of those with enough wins, lent ones too, and all of them are told of', () => {
+  const { came, a, b, lent } = schooled();
   assert.deepEqual(came.aces!.map((s) => s.name), [a.name, b.name, lent.name]);
   assert.ok(a.name && b.name && lent.name && new Set([a.name, b.name, lent.name]).size === 3);
-  assert.ok(reload(c), 'a lent ace is kept');
-  for (const over of [{ wins: -1 }, { perk: 'nothing' }]) {
+});
+
+test('a lent ace is kept', () => {
+  assert.ok(reload(schooled().c));
+});
+
+for (const over of [{ wins: -1 }, { perk: 'nothing' }]) {
+  test(`a lent ace with ${JSON.stringify(over)} is refused`, () => {
+    const { c, lent } = schooled();
     questsOf(c)[0].lent = { ...lent, ...over };
     assert.equal(reload(c), null);
-  }
-});
+  });
+}
 
 test('ships that have enough wins since a tweak asks for fewer are aces after the next battle', () => {
   const c = guarded();

@@ -1043,7 +1043,7 @@ function withArkMods(v: Json, inside = ''): Json {
   if (!isObj(v)) return typeof v === 'string' && ['name', 'description'].includes(inside) ? YARD_WORDS.reduce((text, [was, now]) => (inside === 'description' || text === was ? text.replace(was, now) : text), v) : v;
   const { refits, refit, plans, ...rest } = v, out: { [key: string]: Json } = Object.fromEntries(Object.entries(rest).map(([k, one]) => [k, withArkMods(one, k)]));
   const count = (n: Json | undefined) => (typeof n === 'number' ? n : n === true ? 1 : 0), picks = count(refits) + count(refit) + count(plans);
-  if (inside === 'gives' && picks) out.mods = picks;
+  if (['gives', 'all'].includes(inside) && picks) out.mods = picks;
   if (isObj(out.gives) && isObj(v.gives) && v.gives.refit) out.takes = MOD_PRICES.find(({ was }) => same(was, v.takes))?.now ?? out.takes;
   if (inside === 'options' && v.name === 'Take the yard' && same(v.gives, { refits: 1 })) out.gives = { mods: 1, metal: 25 };
   if (inside === 'starts' && Array.isArray(refits)) out.mods = fromParts(refits.filter((id) => typeof id === 'string')).map((m) => m.id);

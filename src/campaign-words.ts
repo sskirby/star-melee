@@ -48,7 +48,7 @@ export function modText(c: Campaign, { levels }: ArkMod, level: number): string 
   return `${description}${adds?.wing && c.pilots > 1 && c.rules.wing + adds.wing <= c.pilots ? ', which two players have already' : ''}.`;
 }
 /** Said of a mod that is for ships which fight one at a time, while there are two players. */
-export const ONE_PLAYER = 'Does nothing for two players, who fight side by side.';
+export const ONE_PLAYER = 'Does nothing here, as two ships or more always fight side by side.';
 /** What picking this mod would do to those aboard, or they to it: what goes well together, and what switches something off. */
 export function modHints(c: Campaign, mod: ArkMod): { good: string[]; bad: string[] } {
   const by = switchedOffBy(c, mod), off = levelOf(c, mod.id) ? [] : modsAboard(c).filter((m) => m.mod.offWith?.includes(mod.id)).map((m) => m.mod.name);
@@ -428,7 +428,7 @@ function questActions(c: Campaign, q: QuestState): MapAction[] {
 /** What something at the market is called, and what it is. */
 export function lotText(c: Campaign, { gives: { blueprint, probes, ...goods } }: Lot): { name: string; detail: string } {
   const all = listed([...blueprint ? [c.ships.find((s) => s.id === blueprint)!.name] : [], ...goodsIn(goods), ...probes ? [probesText(probes)] : []]);
-  return { name: all.charAt(0).toUpperCase() + all.slice(1), detail: [blueprint && 'its blueprint', goods.mods && 'one of three, for you to pick'].filter(Boolean).join(', ') };
+  return { name: all.charAt(0).toUpperCase() + all.slice(1), detail: [blueprint && 'its blueprint', goods.mods && 'one of a few, for you to pick'].filter(Boolean).join(', ') };
 }
 
 /** What the player reads over all there is to trade. */
@@ -466,7 +466,7 @@ export function whyNot(c: Campaign, at: Hex): string {
   if (quests.some((q) => stepOf(c, q).lend) && !mayLend(c)) return 'You can\'t lend your last ship. Build another first.';
   if (c.options.some((o) => o.quest) && c.here!.quest && here && handsFull(c)) return `You have ${c.rules.quests.carried} quests already, and that is as many as the ark can take on.`;
   if (state.battle || state.over || actionsAt(c, at).length) return '';
-  if (state.acted) return 'The ark has done its work for this turn.';
+  if (state.acted && !c.movesLeft) return 'The ark has done its work for this turn.';
   if (here) return '';
   if (c.isSeen(at) && c.terrainAt(at).some((t) => t.blocks)) return ''; // (which says so)
   if (!state.fleet.length && c.knownFoesAt(at)) return 'You have no ships to fight them with, and the ark can\'t get past them.';

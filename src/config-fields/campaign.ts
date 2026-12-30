@@ -120,7 +120,7 @@ export const CAMPAIGN_DOCS: FileDocs = {
     'arkMods.slots.most': 'With all of those worlds.',
     'arkMods.choices': 'How many there are to pick from.',
     'arkMods.instead': 'The metal for whoever takes none of them.',
-    'arkMods.refund': 'The part of the metal spent on a mod\'s levels that comes back when it is taken out (0.5 is half).',
+    'arkMods.refund': 'The part of what a mod\'s levels cost that comes back when it is taken out (0.5 is half), also for levels that were a pick.',
     'arkMods.list': 'All the mods.',
     'arkMods.list[].id': 'A name for the game to tell it by: every one needs its own.',
     'arkMods.list[].name': 'What it is called.',

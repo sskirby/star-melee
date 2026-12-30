@@ -299,18 +299,62 @@ test('a crew that flies has no button for it, and calls by itself', async () => 
   assert.deepEqual([world.powerUps.length, p.game.campaign.left!.calls!.crate], [1, 0]);
 });
 
-test('without any mod for it the ark can\'t be called, and otherwise only for what it has', async () => {
+test('without any mod for it the ark can\'t be called', async () => {
   const { p } = await flown({ mods: { bays: 1 } });
   assert.ok(!p.shows('btn-ark'));
   p.press('KeyE');
   assert.equal(p.game.campaign.help, null);
-  const some = await flown({ mods: { guns: 1 } });
-  some.p.press('KeyE');
-  assert.deepEqual(['btn-help-crate', 'btn-help-volley', 'btn-help-reserve'].map((id) => some.p.shows(id)), [false, true, false]);
-  some.p.press('Digit1');
-  assert.deepEqual([some.p.game.campaign.help, some.world.powerUps.length], ['asked', 0]);
-  some.p.press('Digit2');
-  assert.equal(some.p.game.campaign.help, 'used');
+});
+
+/** The player has called an ark that has only main guns. */
+async function gunsAsked() {
+  const s = await flown({ mods: { guns: 1 } });
+  s.p.press('KeyE');
+  return s;
+}
+
+test('an ark that is called offers only what it has', async () => {
+  const { p } = await gunsAsked();
+  assert.deepEqual(['btn-help-crate', 'btn-help-volley', 'btn-help-reserve'].map((id) => p.shows(id)), [false, true, false]);
+});
+
+test('the key of what the ark hasn\'t got sends nothing', async () => {
+  const { p, world } = await gunsAsked();
+  p.press('Digit1');
+  assert.deepEqual([p.game.campaign.help, world.powerUps.length], ['asked', 0]);
+});
+
+test('the key of what the ark has sends it', async () => {
+  const { p } = await gunsAsked();
+  p.press('Digit2');
+  assert.equal(p.game.campaign.help, 'used');
+});
+
+/** With the best main guns, a ship of the ark's has just been lost in the battle that is on. Returns how many volleys the ark then fires in the next seconds. */
+function volleysForALoss(p: BareGame): number {
+  const { recording } = p.game, call = recording!.call.bind(recording);
+  let volleys = 0;
+  recording!.call = (kind) => { const sent = call(kind); if (sent && kind === 'volley') volleys++; return sent; };
+  p.strike(0);
+  p.tick(300);
+  return volleys;
+}
+
+test('the best main guns fire once for a ship that is lost', async () => {
+  const { p } = await flown({ mods: { guns: 3 } });
+  assert.equal(volleysForALoss(p), 1);
+});
+
+test('the best main guns do so again once a battle is begun again', async () => {
+  const { p } = await flown({ mods: { guns: 3 } }), { campaign: mode } = p.game;
+  volleysForALoss(p);
+  p.game.showMenu();
+  mode.start();
+  mode.startBattle(false); // (which begins again)
+  p.game.startsIn = 0;
+  for (const s of p.game.world!.ships) s.invuln = 999;
+  p.tick();
+  assert.equal(volleysForALoss(p), 1);
 });
 
 test('with two mods it can be called for each', async () => {

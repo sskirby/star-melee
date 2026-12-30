@@ -2,19 +2,20 @@
 // with what, and what each of them does.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { canPickMod, canRaise, earnedOf, freeSlots, fromParts, levelOf, modChoices, modsAboard, pairsOf, pickMod, raiseMod, raisingCost, refundOf, skipMods, slotsOf, switchedOffBy, takeOutMod } from '../src/ark-mods.ts';
+import { canPickMod, canRaise, earnedOf, freeSlots, fromParts, levelOf, modChoices, modsAboard, offerMods, pairsOf, pickMod, raiseMod, raisingCost, refundOf, skipMods, slotsOf, switchedOffBy, takeOutMod } from '../src/ark-mods.ts';
 import { Campaign, campaignRules, type CampaignRules, type Outcome, parseCampaign } from '../src/campaign.ts';
-import { modHints, modsNews, modText, optionText, outcomeText, slotsText } from '../src/campaign-words.ts';
+import { hexInfo, modHints, modsNews, modText, ONE_PLAYER, optionText, outcomeText, slotsText, whyNot } from '../src/campaign-words.ts';
 import { loadConfig } from '../src/config.ts';
 import { worldOf } from './campaign-player.ts';
 import { equip, readJson, shipById } from './helpers.ts';
-import type { ArkMod, CampaignGift, CampaignPlace } from '../src/types.ts';
+import type { ArkMod, ArkModLevel, CampaignGift, CampaignPlace, FittedShip } from '../src/types.ts';
 
 const loaded = loadConfig(readJson), { ships, game, gauntlet: { upgrades } } = loaded, shipped = campaignRules(loaded), { arkMods } = shipped;
 const say = (came: unknown) => outcomeText(came as Outcome, (id) => shipById(ships, id), []);
 const modOf = (id: string): ArkMod => arkMods.list.find((m) => m.id === id)!;
-const FOR_BATTLES = ['bays', 'cradle', 'guns', 'crates', 'scramble'];
+const FOR_BATTLES = ['bays', 'guns', 'crates', 'scramble'];
 
+const patrolling = shipped.places.find((p) => p.id === 'patrol')!;
 const spot = (gives: CampaignGift & { mods?: number } = {}, guarded = false): CampaignPlace => ({
   id: 'spot', look: 'wrecks', names: ['Spot'], description: '', count: 1, where: [0, 1], alarm: 0,
   options: [{ name: 'Go', gives, ...(guarded ? { guards: { ships: [1, 1], score: [14, 14], skill: 'easy', hazards: 'low' } } : {}) }],
@@ -46,7 +47,7 @@ function fought(c: Campaign, ours: number[], theirs: number[]): Outcome {
   return c.settle([ours, theirs]) as Outcome;
 }
 const reload = (c: Campaign) => parseCampaign(JSON.stringify(c.state), c.rules, ships, upgrades);
-/** The state of every campaign's start, to see that something was kept as it was. */
+/** Fail unless this campaign is as it was after a reload. */
 const kept = (c: Campaign) => assert.deepEqual(reload(c)!.state, c.state);
 
 // ---------------------------------------------------------------- picking
@@ -58,8 +59,26 @@ test('a new campaign has three mods to pick from before its first turn', () => {
   assert.deepEqual([modChoices(fresh()).length, new Set(modChoices(fresh())).size, modsAboard(fresh())], [3, 3, []]);
 });
 
-test('as long as the ark has nothing for battles, one of the three is', () => {
+test('as long as the ark has nothing for battles, one of the three is, and not only the cradle', () => {
   for (const seed of SEEDS) assert.ok(modChoices(fresh(seed)).some((m) => FOR_BATTLES.includes(m.id)), `${seed}`);
+});
+
+test('two players with a cradle, which does nothing for them, are still offered a mod for battles', () => {
+  for (const seed of SEEDS) {
+    const c = equip(bare(undefined, undefined, seed), { cradle: 1 });
+    c.pilots = 2;
+    offerMods(c);
+    assert.ok(modChoices(c).some((m) => FOR_BATTLES.includes(m.id)), `${seed}`);
+  }
+});
+
+test('there is one more mod in an offer than are shown, for when one is of no use any more', () => {
+  assert.equal(fresh().state.modOffers![0].length, 4);
+});
+
+test('a second pick in the same turn is of other mods', () => {
+  const draws = SEEDS.map((seed) => { const c = bare(undefined, undefined, seed); offerMods(c); const [first] = c.state.modOffers!; skipMods(c); offerMods(c); return [first, c.state.modOffers![0]].map((ids) => ids.join()); });
+  assert.ok(draws.filter(([a, b]) => a === b).length < 3);
 });
 
 test('what is offered differs from one campaign to the next', () => {
@@ -198,7 +217,7 @@ test('a mod that isn\'t aboard can\'t be raised', () => {
   assert.equal(raiseMod(bare(), 'bays'), false);
 });
 
-test('a mod that is taken out leaves its slot, and brings back half the metal that raised it', () => {
+test('a mod that is taken out leaves its slot, and brings back half of what its levels cost', () => {
   const c = equip(bare(), { bays: 3, docks: 1 }), back = Math.floor((modOf('bays').levels[1].metal! + modOf('bays').levels[2].metal!) / 2);
   assert.equal(refundOf(c, 'bays'), back);
   assert.ok(takeOutMod(c, 'bays'));
@@ -269,6 +288,31 @@ test('only with the best drive does the ark still move after it has done somethi
   assert.deepEqual([moves(2), moves(3)], [0, shipped.ark.moves + 2]);
 });
 
+/** The best drive is aboard, the ark has done its work for the turn, and beside it are a patrol and the flagship. */
+function doneBesidePatrol() {
+  const c = equip(bare([spot(), { ...patrolling, count: 1 }]), { drive: 3 }), foes = c.state.places.find((p) => p.kind === 'patrol')!;
+  Object.assign(c.state, { ark: { row: 4, col: 4 }, acted: true, seen: c.hexes.map((_, i) => i), flagship: { row: 4, col: 3 } });
+  Object.assign(foes, { row: 4, col: 5, goal: undefined });
+  return { c, foes };
+}
+
+test('with the best drive an ark that has done something fights a patrol that it runs into', () => {
+  const { c, foes } = doneBesidePatrol();
+  c.move(foes);
+  assert.ok(c.battle);
+});
+
+test('with the best drive an ark that has done something fights the flagship that it runs into', () => {
+  const { c } = doneBesidePatrol();
+  c.move(c.state.flagship);
+  assert.equal(c.state.battle, 'flagship');
+});
+
+test('with the best drive the map says of a far hex that it is too far, not that the ark is done', () => {
+  const { c } = doneBesidePatrol();
+  assert.ok(!whyNot(c, { row: 4, col: 12 }).includes('done its work'), whyNot(c, { row: 4, col: 12 }));
+});
+
 test('sensors show more of the map at once', () => {
   const c = offered('sensors'), seen = c.state.seen.length;
   assert.ok(pickMod(c, 'sensors'));
@@ -288,6 +332,13 @@ test('without its sensors an ark has no more probes than it can carry', () => {
   for (let i = 0; i < shipped.probes.carried + 2; i++) c.sendProbe(way);
   assert.ok(takeOutMod(c, 'sensors'));
   assert.equal(c.probes.left, 0);
+});
+
+test('probes that were bought stay when the sensors go', () => {
+  const c = equip(bare(), { sensors: 2 });
+  c.state.probes = { left: 1, next: 9, extra: 1 }; // (all others were sent)
+  assert.ok(takeOutMod(c, 'sensors'));
+  assert.equal(c.probes.left, 1);
 });
 
 test('with the best sensors, one enemy fewer fights at a time where a probe has been', () => {
@@ -329,9 +380,9 @@ test('each mod for the ark\'s help has calls of its own', () => {
   assert.deepEqual(helpWith({ guns: 1, crates: 2, scramble: 1 }).help!.calls, { volley: 1, crate: 2, reserve: 1 });
 });
 
-test('main guns hit twice as hard from their second level on', () => {
+test('main guns hit half again as hard from their second level on', () => {
   const damage = (guns: number) => helpWith({ guns }).help!.volley.damage;
-  assert.deepEqual([damage(1), damage(2), damage(3)], [1, 2, 2].map((n) => n * shipped.help.volley.damage));
+  assert.deepEqual([damage(1), damage(2), damage(3)], [1, 1.5, 1.5].map((n) => n * shipped.help.volley.damage));
 });
 
 test('a seat is kept for each ship that a scramble may send', () => {
@@ -356,14 +407,39 @@ test('with the best launch bays the next ship comes in as soon as its gate is op
   assert.ok(Math.abs(comesIn({ bays: 3 }).after - openSeconds) < 0.1);
 });
 
+test('that is so for a ship that is called, too', () => {
+  const called = helpWith({ scramble: 3 }).seats.find((s) => s.empty && !s.side)!;
+  assert.equal(called.guardSeconds, 5);
+});
+
 test('with the best scramble nothing hurts a ship in its first five seconds', () => {
   assert.ok(comesIn({ scramble: 2 }).safe < 3);
   assert.ok(comesIn({ scramble: 3 }).safe > 4.9);
 });
 
-test('the champion\'s cradle makes every ship stronger, more so at its second level', () => {
-  const [plain, one, two] = [{}, { cradle: 1 }, { cradle: 2 }].map((mods) => { const c = guarded(mods as Record<string, number>); return c.builtAs(c.state.fleet[0]); });
-  assert.ok(plain.crew < one.crew && one.crew <= two.crew && plain.energy.regenPerSecond < one.energy.regenPerSecond && one.energy.regenPerSecond < two.energy.regenPerSecond);
+for (const [what, of] of [['crew', (s: FittedShip) => s.crew], ['energy', (s: FittedShip) => s.energy.max], ['energy back each second', (s: FittedShip) => s.energy.regenPerSecond]] as const) {
+  test(`the champion's cradle gives ships more ${what}, and more still at its second level`, () => {
+    const [plain, one, two] = [0, 1, 2].map((cradle) => { const c = guarded(cradle ? { cradle } : {}); return of(c.builtAs(c.state.fleet[0])); });
+    assert.ok(plain < one, `${plain} without, ${one} at level 1`);
+    assert.ok(one < two, `${one} at level 1, ${two} at level 2`);
+  });
+}
+
+test('a scramble switches off the champion\'s cradle', () => {
+  assert.deepEqual(switchedOffBy(equip(bare(), { cradle: 1, scramble: 1 }), modOf('cradle')).map((m) => m.id), ['scramble']);
+});
+
+test('a cradle does nothing where a tweak lets two ships fight from the start', () => {
+  const c = equip(bare(undefined, { wing: 2 }), { cradle: 1 }), [ship] = c.state.fleet;
+  assert.equal(c.builtAs(ship).crew, c.builtOf(ship.id).crew);
+});
+
+test('a ship that is built for an ark with a cradle has a full crew', () => {
+  const c = equip(bare(), { cradle: 2 });
+  assert.ok(c.build(c.state.blueprints[0]));
+  const ship = c.state.fleet.at(-1)!;
+  assert.ok(ship.crew > c.builtOf(ship.id).crew);
+  assert.equal(c.shortOf(ship), 0);
 });
 
 test('with the best cradle an ace\'s perk counts twice', () => {
@@ -375,7 +451,7 @@ test('with the best cradle an ace\'s perk counts twice', () => {
 test('for two players a cradle does nothing, and says so', () => {
   const c = guarded({ cradle: 1 });
   c.pilots = 2;
-  assert.deepEqual(modHints(c, modOf('cradle')).bad, ['Does nothing for two players, who fight side by side.']);
+  assert.deepEqual(modHints(c, modOf('cradle')).bad, [ONE_PLAYER]);
 });
 
 test('two players are offered no cradle, but another mod in its place', () => {
@@ -393,7 +469,24 @@ test('the crew of a cradle\'s extra bunks go to the ark when a second player joi
   assert.deepEqual([c.state.fleet.map((s) => s.crew), c.state.crew], [Array(4).fill(small), crew + 4 * extra]);
 });
 
-const patrolling = shipped.places.find((p) => p.id === 'patrol')!;
+test('a ship that is lent out has the crew for its new bunks when it is back, too', () => {
+  const c = guarded(), ship = c.state.fleet.pop()!, card = shipped.quests.list.find((q) => q.steps.some((x) => x.lend))!;
+  c.state.quests = [{ id: card.id, step: card.steps.findIndex((x) => x.lend), at: { row: 0, col: 0 }, until: 20, lent: { ...ship, back: 9 } }];
+  c.state.modOffers = [['cradle']];
+  pickMod(c, 'cradle');
+  assert.equal(c.shortOf(c.state.quests[0].lent!), 0);
+});
+
+test('nobody is lost when a second player joins while a battle waits', () => {
+  const c = guarded({ cradle: 2 }), people = () => c.state.crew + c.state.fleet.reduce((n, s) => n + s.crew, 0);
+  for (const s of c.state.fleet) s.crew = c.builtAs(s).crew;
+  const had = people();
+  c.act(0);
+  c.pilots = 2;
+  c.settle([c.battle!.teamFleets[0].map((s) => s.aboard!), [0, 0, 0]]);
+  assert.equal(people(), had);
+});
+
 for (const [stealth, col, seen] of [[0, 7, true], [1, 7, false], [1, 5, true]] as const) {
   test(`the Dominion's ships ${seen ? 'see' : 'don\'t see'} an ark with stealth plating of level ${stealth} from ${col - 4} hexes away`, () => {
     const c = equip(bare([{ ...patrolling, count: 1 }]), stealth ? { stealth } : {});
@@ -427,6 +520,38 @@ test('ships that know where the ark is are not surprised', () => {
   assert.deepEqual(guardsOf(c).aboard, [undefined, undefined, undefined]);
 });
 
+test('nobody is surprised once the flagship hunts the ark', () => {
+  const c = guarded({ stealth: 3 });
+  c.state.alarm = c.rules.alarm.max;
+  assert.deepEqual(guardsOf(c).aboard, [undefined, undefined, undefined]);
+});
+
+test('a patrol is not surprised, as it is on watch', () => {
+  const { c, foes } = doneBesidePatrol();
+  equip(c, { stealth: 3 });
+  Object.assign(c.state, { acted: false, trail: null });
+  c.move(foes);
+  assert.ok(c.battle!.teamFleets[1].every((s) => s.aboard === undefined));
+});
+
+for (const [what, id] of [['a rival captain', 'rival'], ['the other side of a trial', 'vault']] as const) {
+  test(`${what} is not surprised`, () => {
+    const place = shipped.places.find((p) => p.id === id)!, i = place.options.findIndex((o) => o.guards?.duel);
+    const [with2, with3] = [2, 3].map((stealth) => {
+      const c = equip(bare([{ ...place, count: 1, where: [0, 1] }]), { stealth });
+      assert.equal(c.act(i), 'battle');
+      return c.battle!.teamFleets[1].map((s) => s.aboard ?? s.crew);
+    });
+    assert.deepEqual(with3, with2);
+  });
+}
+
+test('the player reads that the guards of a place don\'t know about the ark', () => {
+  const facts = (stealth: number) => { const c = guarded({ stealth }); c.look(); return hexInfo(c, c.state.ark, (id) => shipById(ships, id)).facts!.flat().join(' '); };
+  assert.ok(!facts(2).includes('They don\'t know that you are here'));
+  assert.ok(facts(3).includes('They don\'t know that you are here'), facts(3));
+});
+
 test('without the best plating nobody is surprised', () => {
   assert.deepEqual(guardsOf(guarded({ stealth: 2 })).aboard, [undefined, undefined, undefined]);
 });
@@ -440,6 +565,21 @@ test('a sick bay brings back half of the crew lost in a battle', () => {
   const saved = Math.floor((each - 2) / 2);
   assert.deepEqual([came.saved, c.state.crew], [saved, crew + saved]);
   assert.ok(say(came).includes(`The sick bay saved ${saved} of the crew.`), say(came));
+});
+
+test('a better sick bay brings back three quarters', () => {
+  const c = guarded({ sickbay: 2 }), each = c.state.fleet[0].crew;
+  assert.equal(fought(c, [2], [0, 0, 0]).saved, Math.floor((each - 2) * 0.75));
+});
+
+test('the best repair crates come twice in a battle, and fill the energy', () => {
+  const { calls, energy } = helpWith({ crates: 3 }).help!;
+  assert.deepEqual([calls!.crate, energy], [2, true]);
+});
+
+test('the best salvage yard still brings back metal of a ship that is lost', () => {
+  const c = guarded({ salvage: 3 });
+  assert.equal(fought(c, [0], [1, 1, 1]).scrap, Math.floor(c.costOf('iron_swarm').metal / 2));
 });
 
 test('the best sick bay also takes on a fifth of the crew of each ship that is beaten', () => {
@@ -465,6 +605,11 @@ test('the best salvage yard tows home a beaten ship after about one win in four'
   const got = towed(true).filter((j) => j);
   assert.ok(got.length > 6 && got.length < 25, `${got.length} of 60`);
   assert.deepEqual(got[0], ['iron_swarm']);
+});
+
+test('a ship that is towed home has half a crew', () => {
+  const c = SEEDS.map((seed) => { const one = guarded({ salvage: 3, docks: 1 }); one.state.seed = seed; fought(one, [5], [0, 0, 0]); return one; }).find((one) => one.state.fleet.length > 4)!;
+  assert.equal(c.state.fleet.at(-1)!.crew, Math.ceil(c.builtOf('iron_swarm').crew / 2));
 });
 
 test('nothing is towed home from a battle that was lost', () => {
@@ -510,13 +655,25 @@ test('of two mods with one id only the first is one', () => {
   assert.deepEqual(modsAboard(c).map((m) => m.mod.name), [one.name]);
 });
 
-test('no mod does more than there is to do', () => {
-  const list = arkMods.list.map((m) => ({ ...m, levels: m.levels.map((l) => ({ ...l, ...(l.saves ? { saves: 5 } : {}), ...(l.soonerAces ? { soonerAces: 9 } : {}), ...(l.unseen ? { unseen: 9 } : {}) })) }));
-  const c = guarded({ sickbay: 1, school: 1 }), { crew } = c.state, had = c.state.fleet[0].crew;
-  Object.assign(c, { rules: { ...c.rules, arkMods: { ...arkMods, list } } });
-  assert.equal(c.winsForAce, 1);
-  fought(c, [had - 3], [0, 0, 0]);
-  assert.equal(c.state.crew, crew + 3, 'all of them, and no more');
+/** A guarded campaign with these mods, which a tweak has made much too good. */
+function tooGood(mods: Record<string, number>, does: Partial<ArkModLevel>): Campaign {
+  const c = guarded(mods);
+  Object.assign(c, { rules: { ...c.rules, arkMods: { ...arkMods, list: arkMods.list.map((m) => ({ ...m, levels: m.levels.map((l) => ({ ...l, ...does })) })) } } });
+  return c;
+}
+
+test('however good a flight school, an ace has won a battle', () => {
+  assert.equal(tooGood({ school: 1 }, { soonerAces: 9 }).winsForAce, 1);
+});
+
+test('however good a sick bay, it brings back no more than were lost', () => {
+  const c = tooGood({ sickbay: 1 }, { saves: 5 }), { crew } = c.state;
+  fought(c, [c.state.fleet[0].crew - 3], [0, 0, 0]);
+  assert.equal(c.state.crew, crew + 3);
+});
+
+test('what a mod does is said in full at every level', () => {
+  for (const { id, levels } of arkMods.list) for (const { description } of levels) assert.ok(!description.startsWith('The same'), `${id}: ${description}`);
 });
 
 test('however good its plating, the ark is seen from beside it', () => {
@@ -531,7 +688,7 @@ test('however good its plating, the ark is seen from beside it', () => {
 
 for (const [parts, mods] of [
   [['bay-2'], { bays: 1 }], [['bay-2', 'bay-3'], { bays: 2 }], [['crates', 'guns'], { crates: 1, guns: 1 }], [['crates', 'standby'], { crates: 2 }], [['standby'], {}],
-  [['sensors', 'probe'], { sensors: 1 }], [['jammer', 'plating'], { stealth: 2 }], [['pods', 'school'], { school: 2 }], [['smelter'], { salvage: 1 }], [['docks', 'docks', 'constructor'], { docks: 1 }],
+  [['sensors', 'probe'], { sensors: 1 }], [['jammer', 'plating'], { stealth: 2 }], [['pods', 'school'], { school: 2 }], [['smelter'], { salvage: 1 }], [['pods'], { school: 2 }], [['jammer'], { stealth: 2 }], [['plating'], { stealth: 1 }], [['docks', 'docks', 'constructor'], { docks: 1 }],
 ] as const) {
   test(`the parts ${parts.join(', ')} of an old campaign are now ${JSON.stringify(mods)}`, () => {
     assert.deepEqual(Object.fromEntries(fromParts(parts).map((m) => [m.id, m.level])), mods);
@@ -575,7 +732,7 @@ test('what an old campaign was given counts for nothing that is unlocked', () =>
   assert.deepEqual(earnedOf(old(['docks'], { grows: undefined })), { wing: 0, levels: 1 });
 });
 
-for (const wrong of [{ grows: 'x' }, { sized: 'x' }, { pilots: 3 }]) {
+for (const wrong of [{ grows: 'x' }, { sized: 'x' }, { pilots: 3 }, { refits: 5 }, { plans: {} }, { modDraws: 'x' }, { lastArk: { blueprints: [], refits: 5 } }]) {
   test(`a kept campaign with ${JSON.stringify(wrong)} is refused`, () => {
     assert.equal(reload({ ...bare(), state: { ...bare().state, ...wrong } } as unknown as Campaign), null);
   });

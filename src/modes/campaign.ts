@@ -244,13 +244,13 @@ export class CampaignMode extends GameMode {
     this.probing = false;
     game.hold = null; // what it was held for may be different now
     if (!campaign || !game.choosing) return;
-    const before = alarmOf(campaign), came = what(campaign);
+    const before = alarmOf(campaign), said = this.news, came = what(campaign);
     this.alarmedNow ||= alarmNews(campaign, before);
     if (campaign.state.ark !== at || campaign.state.battle) this.mapCursor = null; // on to where the ark is now, or who caught it
     const news = came && typeof came === 'object' ? came as Outcome | DominionNews : null;
     this.boardedNow = campaign.battle ? null : campaign.board(); // (the ends of a battle and a turn do that themselves)
     this.news = this.boardedNow ? both(news && 'caught' in news ? null : news, this.boardedNow) : news;
-    if (news && 'mods' in news && news.mods && !campaign.battle) { this.list = 'ark'; this.mapCursor = null; }
+    if (news && news !== said && 'mods' in news && news.mods && !campaign.battle) { this.list = 'ark'; this.mapCursor = null; }
     this.keep(campaign);
     if (campaign.battle && !(this.news && ('caught' in this.news || this.news.met)) /* the player sees first who has caught the ark, or whom it ran into */) this.startBattle(crewFlies);
     else if (campaign.state.over) this.overWithout(campaign);

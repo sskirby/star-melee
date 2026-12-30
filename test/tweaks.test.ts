@@ -1117,6 +1117,11 @@ test('migration 53: parts that a place, a quest or a market gives are now a mod 
   assert.deepEqual(warnings, []);
 });
 
+test('migration 53: parts for a whole convoy are now mods to pick', () => {
+  const { files } = withMods({ places: [{ id: 'own', options: [{ name: 'Stop them', guards: { convoy: { transports: 3, all: { refits: 1, plans: 1, aces: 1 } } } }] }] });
+  assert.deepEqual(files[RULES], { places: [{ id: 'own', options: [{ name: 'Stop them', guards: { convoy: { transports: 3, all: { mods: 2, aces: 1 } } } }] }] });
+});
+
 test('migration 53: a start with parts has the mods that they come to', () => {
   const { files } = withMods({ starts: [{ id: 'own', refits: ['bay-2', 'drive', 'sensors', 'probe'], unlock: { by: 'parts', count: 3, text: 'Three parts' } }] });
   assert.deepEqual(files[RULES], { starts: [{ id: 'own', mods: ['bays', 'drive', 'sensors'], unlock: { by: 'mods', count: 3, text: 'Three parts' } }] });

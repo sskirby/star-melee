@@ -293,7 +293,7 @@ function takeSpoils(c: Campaign, beaten: readonly string[], won: boolean): Outco
   const recruits = beaten.reduce((sum, id) => sum + Math.floor(c.builtOf(id).crew * chance('recruits')), 0), rng = c.rngFor(TOW_SEED + state.battles * 7);
   const towed = won && beaten.length && rng() < chance('tows') && state.fleet.length < c.ark.docks ? beaten[Math.floor(rng() * beaten.length)] : undefined;
   state.crew += recruits;
-  if (towed) state.fleet.push({ id: towed, crew: Math.ceil(c.builtOf(towed).crew / 2) });
+  if (towed) state.fleet.push({ id: towed, crew: Math.ceil(c.bunksOf(towed) / 2) });
   return recruits || towed ? { ...nothing(), ...(recruits ? { recruits } : {}), ...(towed ? { joined: [towed] } : {}) } : null;
 }
 

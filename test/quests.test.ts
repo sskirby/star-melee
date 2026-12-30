@@ -8,7 +8,7 @@ import { wayOf } from '../src/dominion.ts';
 import { hexDistance, hexesOf, sameHex } from '../src/hex.ts';
 import { loadConfig } from '../src/config.ts';
 import { arrive, both, canHear, choose, couldBe, giveFor, hasSpot, lend, lookAt, nothing, oddityOf, questsHere, stepOf, takeReading, walkAway, type Call, type QuestState, sendChasers, takeOn } from '../src/quests.ts';
-import { readJson, shipById } from './helpers.ts';
+import { equip, readJson, shipById } from './helpers.ts';
 import { outcomeText } from '../src/campaign-words.ts';
 import type { CampaignQuest } from '../src/types.ts';
 
@@ -135,6 +135,14 @@ test('a hex to go to is as far as the card says, free, and another than that of 
     }
     assert.ok(!sameHex(c.state.quests![0].at, c.state.quests![1].at));
   }
+});
+
+test('the best sick bay takes on crew of the ships beaten for a quest, too', () => {
+  const at = on('last-duel', { ship: 'kharr_raptor' });
+  equip(at.c, { sickbay: 3 });
+  go(at);
+  assert.ok(at.c.fightFor(at.q));
+  assert.ok((at.c.settle([[3], [0]]) as Outcome).recruits! > 0);
 });
 
 const duel = () => on('last-duel', { ship: 'kharr_raptor' });
