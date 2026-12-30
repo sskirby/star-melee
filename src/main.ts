@@ -6,7 +6,7 @@ import { loadConfig } from './config.ts';
 import { countFightFiles, ownFiles, tweakedFields, tweakedReadJson } from './tweaks.ts';
 import { sendUsage } from './usage-sender.ts';
 import type { FromPage, SentMatch } from './match-usage.ts';
-import { isCustom, SURPRISE } from './arena-choice.ts';
+import { isCustom } from './arena-choice.ts';
 import { isAgainstComputer } from './modes.ts';
 import type { ConfigEditor, ConfigEditorOptions } from './editor.ts';
 import { World } from './sim.ts';
@@ -182,7 +182,7 @@ export class Game extends MatchFlow {
     this.sound.onChange = () => this.render();
     window.addEventListener('pagehide', (e) => {
       if (this.played < 2 && performance.now() - this.last < LEFT_WITHIN_MS) this.isUp(); // (from the second frame on, `frame` knows better)
-      this.endUsage(false);
+      this.endUsage(false, { mayGoOn: e.persisted });
       this.pageClosing(e.persisted);
     });
     window.addEventListener('pageshow', (e) => { if (e.persisted) takeRoomToReopen(); }); // Back to this page: that was no reload
@@ -477,12 +477,6 @@ export class Game extends MatchFlow {
 
   /** How finely, for the reports. */
   private drawnAs(): string { return savingBattery() ? 'saving battery' : this.renderer.lowPower ? 'low' : 'high'; }
-
-  /** What the reports call a special rule. (Never by an id that a player made up, here or online, which may be there still once the tweak is gone.) */
-  private reportedRule(rule: string | null): string {
-    if (rule === null || rule === SURPRISE) return rule ?? 'none';
-    return this.fightTweaked === 'yes' ? 'tweaked' : this.config.game.arenaRules.some((r) => r.id === rule) ? rule : 'none';
-  }
 
   /** What goes on, for the reports of errors. */
   private now(): GameNow {

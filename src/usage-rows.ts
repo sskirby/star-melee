@@ -26,7 +26,7 @@ export const MAX_JSON = 8000;
 /** The most lists and objects in each other. (SQLite refuses JSON with more than 1,000.) */
 const MAX_DEPTH = 5;
 /** A field's name with where it is, such as ships/talon_interceptor.primary.damage or game.variety.centralBodyTypes[0].weight. */
-const isPath = (v: string) => /^[\w./[\]-]{0,120}$/.test(v);
+const isPath = (v: string) => /^[\w.:/[\]-]{0,120}$/.test(v);
 const plain = (v: unknown, depth = MAX_DEPTH): boolean => (typeof v === 'string' ? isPath(v)
   : typeof v === 'object' && v ? depth > 0 && Object.entries(v).every(([k, inside]) => isPath(k) && plain(inside, depth - 1))
     : v === null || typeof v === 'boolean' || typeof v === 'number');
@@ -39,7 +39,7 @@ const pixels = whole(100_000);
 
 export const VISIT = {
   visit_id: id,
-  page_name: oneOf('game', 'pilot-arena', 'hull-gallery', 'sound-board'),
+  page_name: oneOf('game', 'pilot-arena'),
   game_version: word,
   balance_version: whole(1_000_000), // (0 if it isn't known)
   matches_played_before: oneOf('0', '1-4', '5-19', '20-99', '100+', 'unknown'),
@@ -63,6 +63,7 @@ export const MATCH = {
   team_goal: oneOf('last', 'tug', 'convoy', 'tow', 'not-applicable'),
   difficulty: oneOf('easy', 'normal', 'hard', 'not-applicable'),
   human_count: whole(100),
+  /** Those in a seat beside the people, not the enemies that a mission, the gauntlet or the campaign brings: `pilot_kind` has every ship's. */
   computer_count: whole(100),
   hazard_level: word,
   special_rule: word,
@@ -116,7 +117,7 @@ export interface SentUsage {
 }
 
 /** The most that one match may have. */
-const MAX_FIGHTS = 100, MAX_SHIPS = 400;
+export const MAX_FIGHTS = 100, MAX_SHIPS = 400;
 /** The most characters in a message. */
 export const MAX_USAGE_LENGTH = 200_000;
 

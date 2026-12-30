@@ -104,6 +104,7 @@ test('GoatCounter takes the page view', async ({ page }) => {
 test('the usage service takes what the game tells of a visit', async ({ page }) => {
   const answers: number[] = [];
   page.on('response', (r) => { if (r.url().includes('//star-melee-usage.')) answers.push(r.status()); });
+  test.skip(!process.env.LIVE_RELEASE, 'the site may not send anything yet'); // (a PR's check)
   await open(page, '?telemetry'); // (a trial, as a test drives the browser: checked, but not kept)
   await expect.poll(() => answers).toEqual([202]);
 });

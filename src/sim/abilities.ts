@@ -127,7 +127,7 @@ export function continueSalvo(world: World, s: Ship, slot: Slot): void {
   while (burst.left > 0 && burst.t <= 0) {
     if (allOut(world, s, ab) || !hasTarget(world, s, ab)) { burst.left = 0; break; }
     fireProjectiles(world, s, ab, burst.mult, burst.size, ab.salvo!.count - burst.left, burst.lifetime);
-    world.emit({ type: 'ability', id: s.id, slot, ability: ab.type });
+    world.emit({ type: 'ability', id: s.id, slot, ability: ab.type, goesOn: true });
     burst.left--;
     burst.t += ab.salvo!.interval;
     s.cd[slot] = world.repeatInterval[slot]; // the next burst keeps its distance from this one's last round

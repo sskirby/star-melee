@@ -24,6 +24,9 @@ how each ship really does. It says nothing about who played: no name, no address
 Rows are only added, never changed, but for `rows_written_by_day`, by which the service stops in time (Limits, below). Ids are made in the browser, so what is sent twice is kept once. The visit goes along with
 each of its matches, in case its own message was lost.
 
+A page tells of a match once: when it ends, is left, or the page goes. An online host who reloads gives the match a second row, with the same `shared_online_match_id`,
+and the fight that was on is only in the first, as `unfinished`. When a host leaves a gauntlet for two and the guest flies on alone, nobody tells of those fights.
+
 A column that doesn't apply says `not-applicable`. It is NULL only where a word would give wrong answers: `ship_score` and `shared_online_match_id`.
 
 `is_trial` is for copies of the game other than the live site and for browsers that a test drives: such a message is checked, but not kept.

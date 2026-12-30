@@ -15,7 +15,10 @@ const PLAYED_KEY = 'kirbyMelee.matchesPlayed';
 /** The most that a browser sends for a page that has gone. */
 const MOST_LEFT_BEHIND = 60_000;
 
-const howMany = (): number => Number(browserStorage()?.getItem(PLAYED_KEY) ?? 0);
+const howMany = (): number => {
+  const storage = browserStorage();
+  return storage ? Number(storage.getItem(PLAYED_KEY) ?? 0) : NaN;
+};
 
 /** Matches played, no more exactly than it takes to tell newcomers from old hands. */
 export function roughly(matches: number): VisitRow['matches_played_before'] {
@@ -38,7 +41,9 @@ export function deviceOf(userAgent: string, touch: boolean): Pick<VisitRow, 'bro
 }
 
 function hostOf(address: string): string {
-  try { return new URL(address).hostname || 'none'; } catch { return 'none'; }
+  let host = '';
+  try { host = new URL(address).hostname; } catch { /* there is none */ }
+  return host.startsWith('[') ? 'other' : host || 'none'; // (a bare IPv6 address says nothing)
 }
 
 let row: VisitRow | null = null;
@@ -63,7 +68,7 @@ export function sendVisit(page: VisitRow['page_name']): void {
 /** A match has ended, or was left. (The visit goes along, in case its own message was lost.) */
 export function sendUsage(match: SentMatch): void {
   if (!reports || !row) return;
-  keep(PLAYED_KEY, String((howMany() || 0) + 1));
+  if (match.browser_role !== 'watching') keep(PLAYED_KEY, String((howMany() || 0) + 1));
   send(match);
 }
 

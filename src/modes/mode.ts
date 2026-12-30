@@ -100,8 +100,8 @@ export abstract class GameMode {
   /** How the ship in seat i of the fight that is on came to be there, for the usage service (src/match-usage.ts): its player chose it, or Random, it was drawn for them, or the mode says. */
   howPicked(_seat: number): FightShipRow['how_ship_was_picked'] { return 'drawn'; }
 
-  /** ...the same, for a player who picks a ship in a column of the menu. */
-  protected pickedInColumn(i: number): FightShipRow['how_ship_was_picked'] { return this.game.picks[i].ship === RANDOM_SHIP ? 'random' : 'chosen'; }
+  /** ...the same, for a ship picked in a column of the menu, as the first two of a fight are. */
+  protected pickedInColumn(i: number): FightShipRow['how_ship_was_picked'] { return i > 1 ? 'drawn' : this.game.picks[i].ship === RANDOM_SHIP ? 'random' : 'chosen'; }
 
   /** ...the upgrades that it has (ids)... */
   upgradesOf(_seat: number, _ship: string): readonly string[] { return []; }

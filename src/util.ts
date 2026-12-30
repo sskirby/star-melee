@@ -83,5 +83,5 @@ export function hashText(text: string): string {
 /** `n` out of `max`, as a whole percentage. */
 export const percent = (n: number, max: number): number => Math.round((100 * n) / max);
 
-/** A name for something that no other has, on any browser. (`crypto.randomUUID` is only there over https.) */
-export const newId = (): string => [...crypto.getRandomValues(new Uint8Array(8))].map((n) => n.toString(16).padStart(2, '0')).join('');
+/** A name for something that no other has, on any browser, or that nobody can guess (then of 16 bytes). (`crypto.randomUUID` is only there over https.) */
+export const newId = (bytes = 8): string => [...crypto.getRandomValues(new Uint8Array(bytes))].map((n) => n.toString(16).padStart(2, '0')).join('');

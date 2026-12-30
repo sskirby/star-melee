@@ -2,29 +2,37 @@
 // the rest of what is told: test/match-usage.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { room } from './room.ts';
+import type { Input } from '../src/types.ts';
+import { browser, room } from './room.ts';
 
 /** A duel between two browsers that has begun. */
-async function online() {
+async function online({ watched = false } = {}) {
   const r = await room();
+  r.hostLink.token = r.guestLink.token = 'secret';
+  if (watched) r.watch(await browser());
+  r.settle();
   r.ready();
   r.run(60);
   return r;
 }
 /** ...and that the guest has lost. */
-async function wonOnline() {
-  const r = await online();
+async function wonOnline(how?: { watched: boolean }) {
+  const r = await online(how);
   r.host.world!.ships[1].invuln = 0;
   r.all((g) => { const w = g.world!; w.damage(w.ships[1], 10_000); });
   r.run(400);
-  return [r.host.usages[0], r.guest.usages[0]];
+  return r.all((g) => g.usages[0]);
 }
 
 test('both players of an online match send it, by a name that they share', async () => {
   const [host, guest] = await wonOnline();
   assert.ok(host.shared_online_match_id);
   assert.equal(host.shared_online_match_id, guest.shared_online_match_id);
-  assert.deepEqual([host.browser_role, guest.browser_role], ['host', 'guest']);
+});
+
+test('each says what it was in the match, whoever watches too', async () => {
+  const [host, guest, watcher] = await wonOnline({ watched: true });
+  assert.deepEqual([host, guest, watcher].map((m) => m.browser_role), ['host', 'guest', 'watching']);
 });
 
 test('only the host of an online match sends its fights', async () => {
@@ -35,4 +43,69 @@ test('only the host of an online match sends its fights', async () => {
 test('both ships of an online duel are flown by people', async () => {
   const [host] = await wonOnline();
   assert.deepEqual([host.human_count, host.fights[0].ships.map((s) => s.pilot_kind)], [2, ['human', 'human']]);
+});
+
+test('an ability that is held on is counted online too', async () => {
+  const r = await online(), [mine] = r.host.world!.ships;
+  mine.cfg = { ...mine.cfg, primary: r.host.ship('concord_explorer').primary }; // (a Lance Beam)
+  for (const on of [true, false]) { r.host.online!.localInput = () => ({ primary: on }) as Input; r.run(30); }
+  r.host.showMenu();
+  assert.equal(r.host.usages[0].fights[0].ships[0].primary_ability_uses, 1);
+});
+
+test('after the host reloads, its page tells nothing more of the fight that was on', async () => {
+  const r = await online(), again = await browser();
+  r.run(240);
+  assert.ok(r.reload(again));
+  again.showMenu();
+  assert.deepEqual([again.usages[0].fights, again.usages[0].seconds_played], [[], 0]);
+});
+
+/** A melee of three that has begun. */
+async function melee() {
+  const r = await room(), third = await browser();
+  const theirs = r.watch(third, { token: 'third' });
+  theirs.token = 'third';
+  r.host.setMode('melee');
+  r.settle();
+  for (const g of r.all((g) => g)) g.online!.setReady();
+  r.settle();
+  r.run(120);
+  return { r, theirs };
+}
+
+test('the ship that the computer flies for a lost player is not counted as a person\'s from then on', async () => {
+  const { r, theirs: link } = await melee();
+  link.drop();
+  r.settle();
+  r.run(60);
+  const { world } = r.host;
+  world!.damageShip(Object.assign(world!.ships[2], { arriving: 0, shield: 0, invuln: 0 }), 999);
+  r.run(300);
+  r.host.showMenu();
+  const theirs = r.host.usages[0].fights[0].ships.filter((s) => s.seat_number === 2);
+  assert.deepEqual(theirs.map((s) => s.pilot_kind), ['human', 'computer-normal']);
+});
+
+test('a player whose tab was away for a while tells the seconds of the match once', async () => {
+  const { r } = await melee(), { host, guest } = r;
+  guest.hide();
+  r.settle();
+  r.run(300);
+  guest.hide(false);
+  r.settle();
+  r.run(120);
+  for (const g of [host, guest]) g.showMenu();
+  const [played, theirs] = [host, guest].map((g) => g.usages[0].seconds_played);
+  assert.ok(theirs > 0 && theirs <= played, `${theirs} of ${played}`);
+});
+
+test('whoever comes to watch late tells only what they saw', async () => {
+  const r = await online(), late = await browser();
+  r.run(600);
+  r.watch(late);
+  r.settle();
+  r.run(120);
+  late.showMenu();
+  assert.ok(late.usages[0].seconds_played <= 3, `${late.usages[0].seconds_played}`);
 });

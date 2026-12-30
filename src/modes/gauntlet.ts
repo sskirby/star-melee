@@ -193,7 +193,7 @@ export class GauntletMode extends RunMode {
   winners(): number[] { return [this.run!.cleared ? 0 : 1]; }
 
   override howPicked(seat: number) { return seat ? 'drawn' : this.runOf ? 'given' : this.pickedInColumn(0); }
-  override upgradesOf(seat: number): string[] { return seat ? [] : this.run!.upgrades.map((u) => u.id); }
+  override upgradesOf(seat: number): string[] { return seat ? [] : this.run!.fitted.map((u) => u.id); }
   override fightInfo() { return stopInfo(this.run!.stop); }
 
   /** What sets a fight of it apart from a duel between the same ships. (Upgrades of a player's own go unnamed.) */

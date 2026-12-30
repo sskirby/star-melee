@@ -1557,6 +1557,7 @@ export class OnlineSession {
         return;
       }
     }
+    if (n > 0) g.usage?.cameLate();
     this.lock!.startAt(n, msg.p === true, msg.by, msg.goes);
     this.ahead?.startAgain();
     if (msg.ended === true) g.startsIn = -Infinity;

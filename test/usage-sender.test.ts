@@ -9,7 +9,7 @@ import type { SentMatch } from '../src/match-usage.ts';
 const kept = new Map<string, string>();
 Object.assign(globalThis, {
   localStorage: { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => { kept.set(k, v); }, removeItem: (k: string) => { kept.delete(k); } },
-  document: { referrer: 'https://news.example.com/item?id=secret' },
+  document: {},
   innerWidth: 1280, innerHeight: 720.5,
 });
 const { deviceOf, roughly, sendUsage, sendVisit } = await import('../src/usage-sender.ts');
@@ -20,6 +20,7 @@ beforeEach(() => {
   sent = [];
   answer = async () => Response.json({ kept: true }, { status: 202 });
   kept.clear();
+  Object.assign(document, { referrer: 'https://news.example.com/item?id=secret' });
   clearReports();
   mock.method(globalThis, 'fetch', (url: string, { body, keepalive }: { body: string; keepalive: boolean }) => { sent.push({ url, usage: JSON.parse(body), keepalive }); return answer(); });
 });
@@ -51,9 +52,34 @@ test('any copy but the live site sends a trial, which is not kept', () => {
   assert.equal(sent[0].usage.is_trial, true);
 });
 
+test('the live site sends what is to be kept', (t) => {
+  t.mock.property(globalThis, 'location', new URL('https://sskirby.github.io/star-melee/') as never);
+  sendVisit('game');
+  assert.equal(sent[0].usage.is_trial, false);
+});
+
 test('of the page that the player came from, only the site is told', () => {
   sendVisit('game');
   assert.equal(sent[0].usage.visit.referring_site, 'news.example.com');
+});
+
+test('a page whose address is only numbers is no site', () => {
+  Object.assign(document, { referrer: 'http://[::1]:8000/' });
+  sendVisit('game');
+  assert.deepEqual([sent[0].usage.visit.referring_site, wrongInUsage(sent[0].usage)], ['other', []]);
+});
+
+test('a match that was only watched is not one that this browser played', () => {
+  sendVisit('game');
+  sendUsage({ ...MATCH, browser_role: 'watching' });
+  sendVisit('game');
+  assert.equal(sent[2].usage.visit.matches_played_before, '0');
+});
+
+test('a browser that blocks storage does not know how many it played', (t) => {
+  t.mock.getter(globalThis, 'localStorage', () => { throw new Error('blocked'); });
+  sendVisit('game');
+  assert.equal(sent[0].usage.visit.matches_played_before, 'unknown');
 });
 
 test('matches are counted on this browser, for the next visit', () => {

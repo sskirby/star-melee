@@ -550,3 +550,9 @@ test('keys of a player\'s own are told of, but not which', async () => {
   setSetting('keyLayout', 'custom');
   assert.deepEqual(changedSettings(), { keyLayout: 'custom' });
 });
+
+test('of the camera shake, only that a player set it themselves otherwise is told', async () => {
+  await openGame();
+  setSetting('cameraShake', false);
+  assert.deepEqual(changedSettings(), { cameraShake: false });
+});

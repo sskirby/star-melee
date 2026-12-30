@@ -13,8 +13,9 @@ import { isAgainstComputer } from './modes.ts';
 import type { World } from './sim.ts';
 import { reportedShip } from './telemetry.ts';
 import { resultOf } from './teams.ts';
-import { MAX_JSON, type FightRow, type FightShipRow, type Json, type MatchRow, type SentUsage } from './usage-rows.ts';
+import { MAX_FIGHTS, MAX_JSON, MAX_SHIPS, type FightRow, type FightShipRow, type Json, type MatchRow, type SentUsage } from './usage-rows.ts';
 import { percent } from './util.ts';
+import { wardLost } from './sim/ward.ts';
 
 export type SentMatch = NonNullable<SentUsage['match']>;
 /** What the page knows of a match: this browser's settings, and the names of the fields that its player has tweaked. */
@@ -38,7 +39,10 @@ interface Flown {
   skill: 'easy' | 'normal' | 'hard';
   crewAtStart: number;
   since: number;
-  lost: { at: number; by: string } | null;
+  /** When it was last there: until it was destroyed, left or was swapped for another, or the fight ended. */
+  until: number;
+  /** What destroyed it. */
+  lostTo: string | null;
   uses: Record<Slot, number>;
   /** The ability that it holds on, such as a tractor beam. */
   holding: Slot | null;
@@ -54,6 +58,8 @@ class FightUsage {
   private readonly tweaked: boolean;
   private readonly flown = new Map<number, Flown>();
   private ended: SentMatch['fights'][number] | null = null;
+  /** When in the fight this page came to it. */
+  private from = 0;
 
   constructor(game: MatchFlow, number: number) {
     this.game = game;
@@ -65,16 +71,22 @@ class FightUsage {
     this.look();
   }
 
+  /** The seats whose ships people fly, without those of whoever is gone, as the computer flies on for them. */
+  private people(): Set<number> {
+    const { online, mode, seating } = this.game;
+    return new Set(this.game.people().filter((i) => i !== online?.gauntlet.wingman && !(online && mode === 'melee' && seating.crowd[i]?.lost)));
+  }
+
   /** Note the ships that have come, and whom people fly. */
   private look(): void {
-    const { game, world } = this, people = game.people(), mode = game.current!;
+    const { game, world } = this, flies = this.people(), mode = game.current!;
     world.ships.forEach((ship, seat) => {
       const c = game.controllers[seat], known = this.flown.get(ship.id);
-      if (known) { known.human ||= people.includes(seat); return; }
+      if (known) { known.human ||= flies.has(seat); return; }
       if (ship.onCall || (world.endless && 'target' in c)) return; // (nobody is there yet, or it is the target to practise on)
       const skill = 'ai' in c ? c.ai.skill : game.fightCrowd?.[seat]?.skill ?? 'normal'; // (online the host's computer has no controller of its own)
       const number = [...this.flown.values()].filter((f) => f.seat === seat).length;
-      this.flown.set(ship.id, { ship, seat, number, human: people.includes(seat), picked: number && world.endless ? 'chosen' : mode.howPicked(seat), upgrades: mode.upgradesOf(seat, ship.cfg.id), skill, crewAtStart: ship.crew, since: world.time, lost: null, uses: { primary: 0, secondary: 0 }, holding: null });
+      this.flown.set(ship.id, { ship, seat, number, human: flies.has(seat), picked: number && world.endless ? 'chosen' : mode.howPicked(seat), upgrades: mode.upgradesOf(seat, ship.cfg.id), skill, crewAtStart: ship.crew, since: world.time, until: world.time, lostTo: null, uses: { primary: 0, secondary: 0 }, holding: null });
     });
   }
 
@@ -84,12 +96,18 @@ class FightUsage {
     for (const ship of this.world.ships) {
       const flown = this.flown.get(ship.id), { channel, cfg } = ship;
       if (!flown) { newcomers ||= !ship.onCall; continue; }
+      if (ship.alive && !ship.left) flown.until = this.world.time + this.world.dt; // (this step's)
       const holding = channel && (channel === cfg.primary ? 'primary' : 'secondary');
       if (holding && holding !== flown.holding) flown.uses[holding]++;
       flown.holding = holding;
     }
     if (newcomers) this.look();
   }
+
+  /** It is under way already, and has gone on from there in this page. */
+  cameLate(): void { this.from = this.world.time; }
+  /** Another page has told of it. */
+  get wasTold(): boolean { return this.from > 0; }
 
   happened(ev: SimEvent): void {
     if (this.ended) return; // (its ships drift on behind the result)
@@ -98,8 +116,8 @@ class FightUsage {
     this.look();
     const flown = 'id' in ev && ev.id !== undefined && this.flown.get(ev.id);
     if (!flown) return;
-    if (ev.type === 'ability') flown.uses[ev.slot]++;
-    else flown.lost ??= { at: this.world.time, by: this.killerOf(flown.ship) };
+    if (ev.type === 'ability') { if (!ev.goesOn) flown.uses[ev.slot]++; }
+    else flown.lostTo ??= this.killerOf(flown.ship);
   }
 
   /** What destroyed it: a ship's id, what it flew into, or something else, such as a mine or a flare. */
@@ -113,22 +131,22 @@ class FightUsage {
   end(): SentMatch['fights'][number] {
     if (this.ended) return this.ended;
     const { world, number, about, tweaked } = this, { crew } = resultOf(world);
-    const result = (side: number) => (world.winner === null ? 'unfinished' : world.winner === -1 ? 'draw' : world.winner === side ? 'won' : 'lost');
-    const ships = [...this.flown.values()].map(({ ship, seat, number, human, picked, upgrades, skill, crewAtStart, since, lost, uses }): FightShipRow => {
+    const result = (side: number) => (world.winner === null ? 'unfinished' : wardLost(world) ? (side === world.ward!.side ? 'lost' : 'won') : world.winner === -1 ? 'draw' : world.winner === side ? 'won' : 'lost');
+    const ships = [...this.flown.values()].map(({ ship, seat, number, human, picked, upgrades, skill, crewAtStart, since, until, lostTo, uses }): FightShipRow => {
       const ship_id = shipIdOf(ship);
       return {
         seat_number: seat, ship_number_in_seat: number, team_number: ship.side, ship_id,
         ship_score: ship_id === 'custom' || ship_id === 'flagship' ? null : Math.round(ship.cfg.score),
         how_ship_was_picked: picked,
         pilot_kind: human ? 'human' : `computer-${skill}`, fight_result: result(ship.side),
-        crew_percent_at_start: percent(crewAtStart, ship.cfg.crew), crew_percent_at_end: lost ? 0 : percent(world.ships[seat] === ship ? crew[seat] : ship.crew, ship.cfg.crew),
-        seconds_alive: Math.round((lost?.at ?? world.time) - since), destroyed_by: lost?.by ?? 'nothing',
+        crew_percent_at_start: percent(crewAtStart, ship.cfg.crew), crew_percent_at_end: lostTo ? 0 : percent(world.ships[seat] === ship ? crew[seat] : ship.crew, ship.cfg.crew),
+        seconds_alive: Math.round(until - since), destroyed_by: lostTo ?? 'nothing',
         primary_ability_uses: uses.primary, special_ability_uses: uses.secondary, upgrade_ids_json: tweaked ? upgrades.map(() => TWEAKED) : [...upgrades],
       };
     });
     return this.ended = {
       fight_number_in_match: number + 1, ...about, ...(tweaked && about.mission_id !== NONE && { mission_id: TWEAKED }),
-      central_body_kind: world.theme.centralBody.kind, seconds_fought: Math.round(world.time), ships,
+      central_body_kind: world.theme.centralBody.kind, seconds_fought: Math.round(world.time - this.from), ships,
     };
   }
 }
@@ -156,6 +174,8 @@ export class MatchUsage {
   private readonly game: MatchFlow;
   private readonly row: Omit<MatchRow, 'was_finished' | 'seconds_played'>;
   private readonly fights: FightUsage[] = [];
+  /** It has been sent. */
+  told = false;
 
   /** The first fight of the match is on in `game`. `id`: another for every match. */
   constructor(game: MatchFlow, id: string, fromPage: FromPage) {
@@ -173,7 +193,7 @@ export class MatchUsage {
       human_count: people,
       computer_count: !versus || practice.on ? 0 : (melee ? seating.crowd.length : 2) - people,
       hazard_level: !versus ? NONE : isCustom(arena.hazards) ? 'custom' : arena.hazards,
-      special_rule: !versus ? NONE : arena.rule === null ? 'none' : game.fightTweaked === 'yes' ? TWEAKED : arena.rule,
+      special_rule: !versus ? NONE : game.reportedRule(arena.rule),
       has_changing_central_body: !!arena.changing && game.mayChangeBody,
       ...fromPage,
       tweaked_field_names_json: fitting(fromPage.tweaked_field_names_json),
@@ -190,15 +210,27 @@ export class MatchUsage {
   /** Call before each step of the fight. */
   step(): void { this.fights.at(-1)!.step(); }
 
+  /** The fight that is on was under way when this page came to it: after a reload, or as the game shows it to somebody who was away or comes to watch. */
+  cameLate(): void { this.fights.at(-1)!.cameLate(); }
+
   /** Something happened in this world. */
   happened(ev: SimEvent, world: World): void {
     const fight = this.fights.at(-1)!;
     if (fight.world === world) fight.happened(ev);
   }
 
-  /** What to send of it, now that it is over, or left before its end. Online only the host sends the fights, so that none counts twice. */
+  /**
+   * What to send of it, now that it is over, or left before its end. Online only the host sends the fights, so that none counts twice,
+   * and after a reload not the one that the page before told of. Of a very long match, the service takes only the first fights and ships.
+   */
   end(finished: boolean): SentMatch {
-    const fights = this.fights.map((f) => f.end()), { browser_role } = this.row;
-    return { ...this.row, was_finished: finished, seconds_played: fights.reduce((sum, f) => sum + f.seconds_fought, 0), fights: browser_role === 'local' || browser_role === 'host' ? fights : [] };
+    const all = this.fights.map((f) => f.end()), { browser_role } = this.row, tells = browser_role === 'local' || browser_role === 'host';
+    let room = MAX_SHIPS;
+    const fights = all.filter((_, i) => tells && !this.fights[i].wasTold).slice(0, MAX_FIGHTS).map((f) => {
+      const ships = f.ships.slice(0, room);
+      room -= ships.length;
+      return { ...f, ships };
+    });
+    return { ...this.row, was_finished: finished, seconds_played: all.reduce((sum, f) => sum + f.seconds_fought, 0), fights };
   }
 }

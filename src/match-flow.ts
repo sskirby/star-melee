@@ -11,7 +11,7 @@ import { leaveTrail, reportError } from './telemetry.ts';
 import { loadArena, loadLocalChoices, loadName, saveArena, saveLocalChoices, saveName, type LocalChoices, type PlayerChoice, type RoomToReopen } from './choices.ts';
 import { resultCue, type ResultCue } from './fight-cues.ts';
 import { battleTheme, hazardsWith, type BattleSetting } from './terrain.ts';
-import { checkArena, isCustom, ownArena, ruleOf, sameArena, underRule, type ArenaChoice } from './arena-choice.ts';
+import { checkArena, isCustom, ownArena, ruleOf, sameArena, SURPRISE, underRule, type ArenaChoice } from './arena-choice.ts';
 import type { CustomHazards } from './custom-hazards.ts';
 import type { HazardLevel } from './hazard-level.ts';
 import { isAgainstComputer, isMode, isOnlineMode, tabOf, TABS, type Mode, type Tab } from './modes.ts';
@@ -819,11 +819,19 @@ export abstract class MatchFlow {
     this.keys.clearPressed();
   }
 
-  /** The match that was on, if one was, has ended or is left. */
-  endUsage(finished: boolean): void {
+  /** What the reports call a special rule. (Never by an id that a player made up, here or online, which may be there still once the tweak is gone.) */
+  reportedRule(rule: string | null): string {
+    if (rule === null || rule === SURPRISE) return rule ?? 'none';
+    return this.fightTweaked === 'yes' ? 'tweaked' : this.config.game.arenaRules.some((r) => r.id === rule) ? rule : 'none';
+  }
+
+  /** The match that was on, if one was, has ended or is left, so tell how it was played. `mayGoOn`: Back may bring this page back, but what follows then goes untold, as a match is told once. */
+  endUsage(finished: boolean, { mayGoOn = false } = {}): void {
     const { usage } = this;
-    this.usage = null;
-    if (usage) this.sendUsage(usage.end(finished));
+    if (!mayGoOn) this.usage = null;
+    if (!usage || usage.told) return;
+    usage.told = true;
+    this.sendUsage(usage.end(finished));
   }
 
   /** The countdown starts, if there is one. */

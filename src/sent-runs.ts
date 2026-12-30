@@ -2,6 +2,7 @@
 // (localStorage). There are no accounts: whoever has a run's secret can delete it. The service only has a hash of it
 // (leaderboard/worker.ts), and each run has a secret of its own, so none says that two runs are the same player's.
 
+import { newId } from './util.ts';
 import { parseList, SavedList } from './saved-list.ts';
 import { isSecret, type SentRun } from './sent-run.ts';
 
@@ -11,8 +12,6 @@ export interface SecretOfRun { ship: string; seed: number; secret: string; arriv
 export const parseSecrets = (text: string | null): SecretOfRun[] =>
   (parseList(text) as (Partial<SecretOfRun> | null)[]).flatMap((s) => (typeof s?.ship === 'string' && Number.isSafeInteger(s.seed) && isSecret(s.secret) ? [{ ship: s.ship, seed: s.seed!, secret: s.secret, ...(s.arrived === true && { arrived: true as const }), ...(Number.isSafeInteger(s.day) && { day: s.day }) }] : []));
 
-const newSecret = (): string => [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
-
 export class SentRuns extends SavedList<SecretOfRun> {
   constructor() { super('kirbyMelee.sentRuns', parseSecrets, (a, b) => a.secret === b.secret); }
 
@@ -20,7 +19,7 @@ export class SentRuns extends SavedList<SecretOfRun> {
   secretOf({ ship, seed, day }: SentRun): SecretOfRun {
     const known = this.read().find((s) => s.ship === ship && s.seed === seed);
     if (known) return known;
-    const made = { ship, seed, secret: newSecret(), ...(day !== undefined && { day }) };
+    const made = { ship, seed, secret: newId(16), ...(day !== undefined && { day }) };
     this.write([...this.all, made]);
     return made;
   }
