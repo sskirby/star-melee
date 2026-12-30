@@ -9,10 +9,8 @@ import { BALANCE, RELEASE } from './release.ts';
 import { browserStorage, keep } from './storage.ts';
 import { reports, reportError, sendAnyway, visit, whoReports } from './telemetry.ts';
 import type { NotedStep } from './online-log.ts';
-import { matchesAtLeast, MAX_ONLINE_STEPS, type SentUsage, type VisitRow } from './usage-rows.ts';
+import { matchesAtLeast, MAX_ONLINE_STEPS, USAGE_SERVICE, type SentUsage, type VisitRow } from './usage-rows.ts';
 
-/** Where the service is: its name in usage/wrangler.json, at the account's address. */
-const USAGE_URL = 'https://star-melee-usage.sskirby-melee.workers.dev/usage';
 /** How many matches this browser has played. */
 const PLAYED_KEY = 'kirbyMelee.matchesPlayed';
 /** The most that a browser sends for a page that has gone. */
@@ -86,7 +84,7 @@ function send(match: SentUsage['match']): void {
   // (performance.now() counts from when this page began to load, whatever the device's clock says.)
   const usage: SentUsage = { is_trial: whoReports() !== 'production', visit: { ...row!, seconds_since_opened: Math.round(performance.now() / 1000) }, match, ...(online_steps.length && { online_steps }) }, body = JSON.stringify(usage);
   // (`keepalive`: also when the page is closing. A browser refuses that for more than 64 kB, with whatever else is on its way.)
-  sendAnyway(fetch)(USAGE_URL, { method: 'POST', body, keepalive: body.length < MOST_LEFT_BEHIND }).then(async (res) => {
+  sendAnyway(fetch)(`${USAGE_SERVICE}/usage`, { method: 'POST', body, keepalive: body.length < MOST_LEFT_BEHIND }).then(async (res) => {
     if (res.ok) return;
     if (res.status === 429 || res.status >= 500) { keepSteps(); return; } // (this address sent too much, or the service has a trouble of its own, which it reports itself)
     const { wrong = [] } = await res.json().catch(() => ({})) as { wrong?: string[] };

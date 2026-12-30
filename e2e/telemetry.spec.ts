@@ -106,7 +106,7 @@ test('a file of the game that does not download is logged by the page itself, by
 test.describe('parts that break', () => {
   test.use({ allowedErrors: /test (error|rejection)|Could not|shader does not compile|WebGL|CONTEXT_LOST/ });
 
-  for (const file of ['', 'arena.html', 'tools/ship-gallery.html?only=talon_interceptor', 'tools/sound-board.html']) {
+  for (const file of ['', 'arena.html', 'tools/ship-gallery.html?only=talon_interceptor', 'tools/sound-board.html', 'tools/usage.html']) {
     test(`an error and a rejection that nobody catches are sent once each (${file || 'the game'})`, async ({ page }) => {
       const bodies = await listen(page);
       await noPixels(page); // (all but the sound board run on their own clock, and would draw all through the test)

@@ -1,0 +1,112 @@
+// What the usage page makes of the service's totals (src/usage-figures.ts).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { changedSettings, settings } from '../src/settings.ts';
+import { chanceRange, EVERYTHING, figuresOf, headline, SETTING_LABELS, versionsIn, type Picked } from '../src/usage-figures.ts';
+import type { Slice, Totals } from '../usage/totals.ts';
+
+const SLICE: Slice = { age: 0, balance_version: 61, is_new: 0, has_touch_screen: 0 };
+const NONE: Totals = { counted_at: Date.UTC(2026, 11, 30, 12), visits: [], days: [], modes: [], ships: [], specials: [], options: [], values: [] };
+const VISITS = { ...SLICE, visits: 10, played: 8, browser_matches: 20, started: 7, finished: 6, again: 4 };
+const figures = (totals: Partial<Totals>, picked: Partial<Picked> = {}) => figuresOf({ ...NONE, ...totals }, { ...EVERYTHING, ...picked });
+
+/** A ship of score 22.6, which predicts that it wins half its fights. */
+const SHIP = { ...SLICE, ship_id: 'a', fights: 100, won: 50, drawn: 0, scores: 2260, visits: 20 };
+const ship = (of: Partial<typeof SHIP>) => figures({ ships: [{ ...SHIP, ...of }] }).ships[0];
+
+const PICKS: [string, Partial<Picked>, number][] = [
+  ['everything', {}, 1111],
+  ['the last 30 days', { days: 30 }, 11],
+  ['one balance version', { balance: 60 }, 100],
+  ['new players', { players: 'new' }, 1000],
+  ['players who came back', { players: 'back' }, 111],
+  ['touch screens', { device: 'touch' }, 10],
+  ['computers', { device: 'computer' }, 1101],
+];
+for (const [what, picked, visits] of PICKS) test(`the visits of ${what} are added up`, () => {
+  const slices: [Partial<Slice>, number][] = [[{}, 1], [{ age: 1, has_touch_screen: 1 }, 10], [{ age: 2, balance_version: 60 }, 100], [{ age: 3, is_new: 1 }, 1000]];
+  assert.equal(figures({ visits: slices.map(([slice, n]) => ({ ...VISITS, ...slice, visits: n })) }, picked).visits, visits);
+});
+
+const VERDICTS: [string, Partial<typeof SHIP>, string][] = [
+  ['wins as often as its score predicts', {}, 'as its score says'],
+  ['wins 12 points more', { fights: 200, won: 124, scores: 4520 }, 'too strong'],
+  ['wins 12 points less', { fights: 200, won: 76, scores: 4520 }, 'too weak'],
+  ['wins 9 points more over very many fights', { fights: 10_000, won: 5900, scores: 226_000 }, 'as its score says'],
+  ['wins 80 of 99 fights', { fights: 99, won: 80 }, 'not sure yet'],
+  ['wins 80 of 100 fights in 19 visits', { won: 80, visits: 19 }, 'not sure yet'],
+];
+for (const [what, of, verdict] of VERDICTS) test(`a ship that ${what} is judged "${verdict}"`, () => assert.equal(ship(of).verdict, verdict));
+
+test('a draw counts as half a win', () => assert.equal(ship({ won: 40, drawn: 20 }).won, 50));
+
+test('a ship is held against the mean of the scores that it fought with', () => {
+  const { score, predicted } = ship({ scores: 1770 });
+  assert.deepEqual([score, Math.round(predicted)], [17.7, 25]);
+});
+
+test('the ships furthest from their scores come first', () => {
+  const ships = [['near', 55], ['far', 20], ['middle', 70]].map(([ship_id, won]) => ({ ...SHIP, ship_id: ship_id as string, won: won as number }));
+  assert.deepEqual(figures({ ships }).ships.map((s) => s.id), ['far', 'middle', 'near']);
+});
+
+test('chance could put 5 of 10 anywhere from 24% to 76%', () => assert.deepEqual(chanceRange(0.5, 10).map((v) => Math.round(100 * v)), [24, 76]));
+
+const hazards = (visits: number, changed: number, values: Record<string, number>) => figures({
+  options: [{ ...SLICE, option: 'hazards', visits, changed }], values: Object.entries(values).map(([value, matches]) => ({ ...SLICE, option: 'hazards', value, matches })),
+}).options.find((o) => o.id === 'hazards')!;
+
+test('an option that fewer than 2 in 100 visits change is hardly used', () => assert.equal(hazards(200, 3, { normal: 300, high: 3 }).verdict, 'hardly used'));
+test('an option that 2 in 100 visits change earns its place', () => assert.equal(hazards(200, 4, { normal: 300, high: 4 }).verdict, 'earns its place'));
+test('an option is not judged from fewer than 150 visits', () => {
+  const { verdict, says } = hazards(149, 0, { normal: 300 });
+  assert.deepEqual([verdict, says], ['not sure yet', 'Only 149 visits so far']);
+});
+test('what more than half of the matches are set to is suggested as the default', () => {
+  assert.equal(hazards(30, 20, { normal: 24, high: 26 }).says, 'Most matches have "high", so try that as the default');
+});
+test('two other values with more than half between them are no better default', () => assert.equal(hazards(30, 20, { normal: 20, high: 20, low: 20 }).verdict, 'not sure yet'));
+test('no default is suggested from fewer than 50 matches', () => assert.equal(hazards(30, 20, { normal: 9, high: 40 }).verdict, 'not sure yet'));
+
+test('a setting could be changed in every visit with a match', () => {
+  const jokes = figures({ visits: [VISITS], options: [{ ...SLICE, option: 'setting.jokes', visits: 2, changed: 2 }] }).options.find((o) => o.id === 'setting.jokes')!;
+  assert.deepEqual([jokes.visits, jokes.changed], [8, 25]);
+});
+
+test('a setting that most turn off is suggested as off', () => {
+  const values = [{ ...SLICE, option: 'setting.jokes', value: '0', matches: 40 }];
+  assert.equal(figures({ visits: [{ ...VISITS, browser_matches: 60 }], values }).options.find((o) => o.id === 'setting.jokes')!.says, 'Most matches have "off", so try that as the default');
+});
+
+test('every setting that the game tells of has a name on the page', () => {
+  assert.deepEqual(changedSettings(), {});
+  assert.deepEqual(Object.keys(settings()).filter((key) => key !== 'customKeys' && !Object.hasOwn(SETTING_LABELS, key)), []);
+});
+
+test('a day without a visit is there with none', () => {
+  const today = Math.floor(NONE.counted_at / (24 * 60 * 60_000)), { days } = figures({ days: [{ ...SLICE, day: today, visits: 3 }] });
+  assert.deepEqual([days.length, days[0], days[13]], [14, { day: today - 13, visits: 0 }, { day: today, visits: 3 }]);
+});
+
+test('hours are added up by mode, and by the sides of a melee', () => {
+  const mode = { ...SLICE, mode: 'melee', melee_sides: 'free', matches: 1, seconds: 3600 };
+  assert.deepEqual(figures({ modes: [mode, { ...mode, age: 1 }, { ...mode, mode: 'gauntlet', melee_sides: 'not-applicable', seconds: 9000 }] }).modes, [{ label: 'Gauntlet', hours: 2.5 }, { label: 'Free for all', hours: 2 }]);
+});
+
+test('a special is judged from 30 fights on, and ignored when over half go without it', () => {
+  const special = (ship_id: string, fights: number, unused: number) => ({ ...SLICE, ship_id, fights, unused });
+  assert.deepEqual(figures({ specials: [special('few', 29, 29), special('used', 30, 15), special('ignored', 30, 16)] }).specials.map((s) => [s.id, s.ignored]), [['ignored', true], ['used', false]]);
+});
+
+test('the balance versions to pick from are those known, the newest first', () => {
+  assert.deepEqual(versionsIn({ ...NONE, visits: [0, 60, 62, 60].map((balance_version) => ({ ...VISITS, balance_version })) }), [62, 60]);
+});
+
+const HEADLINES: [string, Partial<Totals>][] = [
+  ['No visits to show', {}],
+  ['Too few matches to judge anything yet', { visits: [VISITS] }],
+  ['Nothing stands out so far', { visits: [VISITS], ships: [SHIP] }],
+  ['1 ship is far from what the score predicts', { visits: [VISITS], ships: [{ ...SHIP, won: 90 }] }],
+  ['1 option is hardly used', { visits: [VISITS], options: [{ ...SLICE, option: 'hazards', visits: 200, changed: 0 }] }],
+];
+for (const [says, totals] of HEADLINES) test(`the page can begin with "${says}"`, () => assert.equal(headline(figures(totals)), says));

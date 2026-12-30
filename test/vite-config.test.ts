@@ -113,7 +113,7 @@ test('what the page loads at the start leaves out the config editor, with the no
   assert.deepEqual(early.filter((id) => NOT_NEEDED_AT_ONCE.test(id)), []);
 });
 
-const PAGES = ['index.html', 'arena.html', 'tools/ship-gallery.html', 'tools/sound-board.html'];
+const PAGES = ['index.html', 'arena.html', 'tools/ship-gallery.html', 'tools/sound-board.html', 'tools/usage.html'];
 /** The whole site, in a folder of its own. */
 const siteFolder = mkdtempSync(path.join(tmpdir(), 'vite-build-'));
 after(() => rmSync(siteFolder, { recursive: true }));

@@ -3,6 +3,9 @@
 // names, which usage/migrations explains. The service fills in the columns that aren't here: the ids that join the rows,
 // the times and the country. It has no page and imports nothing of the game's, so that the service can check rows with it.
 
+/** Where the service is: its name in usage/wrangler.json, at the account's address. */
+export const USAGE_SERVICE = 'https://star-melee-usage.sskirby-melee.workers.dev';
+
 /** Whether a value may stand in a column. */
 type Check<T> = (v: unknown) => v is T;
 type Columns = Record<string, Check<unknown>>;

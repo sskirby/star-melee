@@ -1,0 +1,103 @@
+// The page of how the game is played (tools/usage.html), for the owner. It asks the usage service for its totals once, and what is
+// picked at the top only changes how they are added up (src/usage-figures.ts).
+
+import { useState, type ReactNode } from 'react';
+import { createRoot } from 'react-dom/client';
+import { unpacked, type PackedTotals, type Totals } from '../usage/totals.ts';
+import { loadConfig } from './config.ts';
+import { readShipped } from './shipped-config.ts';
+import { EVERYTHING, figuresOf, headline, versionsIn, type OptionVerdict, type Picked, type ShipFigures } from './usage-figures.ts';
+import { USAGE_SERVICE } from './usage-rows.ts';
+
+/** How many ships show until all are asked for. */
+const FEW_SHIPS = 12;
+const DAY_MS = 24 * 60 * 60_000;
+const MARKS: Record<OptionVerdict, string> = { 'hardly used': 'bad', 'another default': 'bad', 'earns its place': 'ok', 'not sure yet': 'wait' };
+
+const round = (n: number) => String(Math.round(n));
+/** Hours, or a tenth of one where that says more. */
+const hours = (h: number) => (h < 10 ? h.toFixed(1) : round(h));
+const counted = (n: number, thing: string) => `${n} ${thing}${n === 1 ? '' : 's'}`;
+
+function Pick<T extends string | number>({ label, value, choices, onPick }: { label: string; value: T; choices: readonly (readonly [T, string])[]; onPick: (v: T) => void }) {
+  return (
+    <label>{label}:
+      <select value={String(value)} onChange={(e) => onPick(choices[e.target.selectedIndex][0])}>{choices.map(([v, name]) => <option key={String(v)} value={String(v)}>{name}</option>)}</select>
+    </label>);
+}
+
+const Kpi = ({ value, children }: { value: string; children: ReactNode }) => <div><strong>{value}</strong><span className="dim">{children}</span></div>;
+
+function Bars({ rows, most, unit = '' }: { rows: readonly { label: string; value: number; says?: string }[]; most?: number; unit?: string }) {
+  const full = (most ?? Math.max(...rows.map((r) => r.value))) || 1;
+  return rows.map(({ label, value, says }) => <div key={label} className="bar"><span>{label}</span><div><u style={{ width: `${(100 * value) / full}%` }} /></div><em>{says ?? round(value)}{unit}</em></div>);
+}
+
+function Ship({ ship, name }: { ship: ShipFigures; name: string }) {
+  const { won, low, high, predicted, fights, visits, score, verdict } = ship, far = verdict === 'too strong' || verdict === 'too weak';
+  const more = `${name} (score ${round(score)}): ${counted(fights, 'fight')} from ${counted(visits, 'visit')}. Chance alone could put its wins from ${round(low)}% to ${round(high)}%. ${far ? `It is ${verdict} for its score.` : verdict === 'not sure yet' ? 'Too few to be sure.' : 'That is as its score says.'}`;
+  return (
+    <div className="row" tabIndex={0} title={more} aria-label={`${more} Won ${round(won)}%, predicted ${round(predicted)}%.`}>
+      <span className={far ? 'far' : undefined}>{name}</span>
+      <div className="plot"><div className="whisk" style={{ left: `${low}%`, width: `${high - low}%` }} /><div className="tick" style={{ left: `${predicted}%` }} /><div className="dot" style={{ left: `${won}%` }} /></div>
+      <span><b>{round(won)}%</b>, predicted {round(predicted)}%</span>
+    </div>);
+}
+
+export function UsagePage({ totals, nameOf }: { totals: Totals; nameOf: (ship: string) => string }) {
+  const [picked, setPicked] = useState<Picked>(EVERYTHING), [all, setAll] = useState(false);
+  const pick = (part: Partial<Picked>) => setPicked({ ...picked, ...part });
+  const f = figuresOf(totals, picked), busiest = Math.max(1, ...f.days.map((d) => d.visits)), sure = f.ships.filter((s) => s.verdict !== 'not sure yet').length;
+  return (<>
+    <header>
+      <div><h1>{headline(f)}</h1>
+        <p className="dim">Counted at {new Date(totals.counted_at).toLocaleString('en', { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' })}. New numbers come about once an hour. Your own visits count like anyone's.</p></div>
+      <div className="filters">
+        <Pick label="Visits" value={picked.days} onPick={(days) => pick({ days })} choices={[[Infinity, 'from the start'], [90, 'last 90 days'], [30, 'last 30 days'], [7, 'last 7 days']]} />
+        <Pick label="Balance version" value={picked.balance} onPick={(balance) => pick({ balance })} choices={[['all', 'all'], ...versionsIn(totals).map((v) => [v, String(v)] as const)]} />
+        <Pick label="Players" value={picked.players} onPick={(players) => pick({ players })} choices={[['all', 'everyone'], ['new', 'never played before'], ['back', 'played before']]} />
+        <Pick label="Device" value={picked.device} onPick={(device) => pick({ device })} choices={[['all', 'all'], ['touch', 'with a touch screen'], ['computer', 'without a touch screen']]} />
+      </div>
+    </header>
+    <div className="kpis"><Kpi value={String(f.visits)}>visits</Kpi><Kpi value={String(f.matches)}>matches</Kpi><Kpi value={`${hours(f.hours)} h`}>of play</Kpi><Kpi value={String(f.fightsBetweenPeople)}>one-on-one fights between people</Kpi></div>
+
+    <section id="ships"><h2>Ships against their scores</h2>
+      <p className="dim">Fights between two people, by the game's own rules. Ships furthest from their score come first. {!f.ships.length ? 'There are none yet.' : !sure ? 'No ship has the 100 fights from 20 visits that it takes to be sure.' : `${sure} of ${f.ships.length} have the 100 fights from 20 visits that it takes to be sure. Those in yellow are far off.`}</p>
+      {!!f.ships.length && <>
+        <div className="key"><span><i style={{ width: 12, height: 12, borderRadius: '50%', background: 'var(--blue)' }} />Share of fights won</span><span><i style={{ width: 22, height: 2, background: '#35598c' }} />Where chance could put it (95%)</span><span><i style={{ width: 3, height: 16, borderRadius: 2, background: 'var(--gold)' }} />What its score predicts</span></div>
+        {f.ships.slice(0, all ? undefined : FEW_SHIPS).map((s) => <Ship key={s.id} ship={s} name={nameOf(s.id)} />)}
+        <div className="row axis" aria-hidden="true"><span /><div className="plot"><span style={{ left: 0 }}>0%</span><span style={{ left: '50%' }}>50%</span><span style={{ left: '100%' }}>100%</span></div><span /></div>
+      </>}
+      {f.ships.length > FEW_SHIPS && <button type="button" onClick={() => setAll(!all)}>{all ? `Show the ${FEW_SHIPS} furthest off` : `Show all ${f.ships.length} ships`}</button>}
+    </section>
+
+    <div className="two">
+      <section id="modes"><h2>Where the time goes</h2><p className="dim">Hours played, by mode. Each player's own time counts online.</p><Bars rows={f.modes.map((m) => ({ label: m.label, value: m.hours, says: hours(m.hours) }))} unit=" h" /></section>
+      <section id="days"><h2>Visits a day</h2><p className="dim">The last two weeks (days in UTC), whatever the visits picked above</p>
+        <div className="days">{f.days.map(({ day, visits }) => <div key={day}><b>{visits}</b><u style={{ height: (118 * visits) / busiest }} />{new Date(day * DAY_MS).getUTCDate()}</div>)}</div></section>
+    </div>
+
+    <section id="options"><h2>Which options carry their weight</h2>
+      <p className="dim">Of the visits that could use each option: how many changed it. Judged from 150 visits on, or 50 matches for another default.</p>
+      <table><thead><tr><th>Option</th><th className="n">Visits</th><th className="n">Changed it</th><th>What it suggests</th></tr></thead>
+        <tbody>{f.options.map((o) => <tr key={o.id}><td>{o.label}</td><td className="n" data-l="visits">{o.visits}</td><td className="n" data-l="changed it">{o.visits ? `${round(o.changed)}%` : '-'}</td><td className={MARKS[o.verdict]}>{o.says}</td></tr>)}</tbody></table></section>
+
+    <div className="two">
+      <section id="steps"><h2>How far visits get</h2><p className="dim">Without practice. Pick "never played before" to see new players.</p><Bars rows={f.steps.map((s) => ({ label: s.label, value: s.visits }))} /></section>
+      <section id="specials"><h2>Specials that people leave unused</h2><p className="dim">Share of a ship's fights in which its special was never used, for ships with 30 fights or more. Over half is too many.{!f.specials.length && ' There are none yet.'}</p>
+        <Bars rows={f.specials.slice(0, 8).map((s) => ({ label: nameOf(s.id), value: s.unused }))} most={100} unit="%" /></section>
+    </div>
+  </>);
+}
+
+/** Get the totals, and show them in this element. */
+export async function showUsage(main: HTMLElement): Promise<void> {
+  const root = createRoot(main), { ships } = loadConfig(readShipped);
+  try {
+    const res = await fetch(`${USAGE_SERVICE}/totals`);
+    if (!res.ok) throw new Error(`the service answered ${res.status}`);
+    root.render(<UsagePage totals={unpacked(await res.json() as PackedTotals)} nameOf={(id) => ships.find((s) => s.id === id)?.name ?? id} />);
+  } catch (e) {
+    root.render(<><h1>The numbers could not be loaded</h1><p role="alert">{(e as Error).message}. Reload the page to try again.</p></>);
+  }
+}

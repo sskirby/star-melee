@@ -2,67 +2,21 @@
 import './chance.ts';
 import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import worker from '../usage/worker.ts';
 import * as exported from '../usage/worker.ts';
-import { matchesAtLeast, MAX_USAGE_LENGTH, wrongInUsage, type FightShipRow, type MatchRow, type OnlineStepRow, type SentUsage, type VisitRow } from '../src/usage-rows.ts';
+import { matchesAtLeast, MAX_USAGE_LENGTH, wrongInUsage, type OnlineStepRow } from '../src/usage-rows.ts';
 import { GOAL_KINDS } from '../src/goals.ts';
 import { SKILLS } from '../src/skill.ts';
 import type { CentralBodyKind } from '../src/types.ts';
 import { newId } from '../src/util.ts';
+import worker from '../usage/worker.ts';
 import { usageDatabase } from './fakes/d1.ts';
-
-const VISIT: VisitRow = {
-  visit_id: newId(), page_name: 'game', game_version: 'a'.repeat(40), balance_version: 61, matches_played_before_at_least: 2, browser: 'mobile-safari', operating_system: 'iOS',
-  screen_width: 844, screen_height: 390, window_width: 756, window_height: 308, pixel_density: 2.625, has_touch_screen: true, referring_site: 'news.ycombinator.com',
-};
-const MATCH: MatchRow = {
-  match_id: newId(), shared_online_match_id: null, browser_role: 'local', mode: 'melee', melee_sides: 'duel', team_goal: 'not-applicable', difficulty: 'not-applicable', human_count: 1, computer_count: 1,
-  hazard_level: 'normal', special_rule: 'none', has_changing_central_body: false, was_finished: true, seconds_played: 70,
-  changed_settings_json: { cameraShake: 0.5, jokes: false }, tweaked_field_names_json: ['ships/talon_interceptor.primary.damage'], other_changed_options_json: { custom: { asteroids: 'many' } },
-};
-const SHIP: FightShipRow = {
-  seat_number: 0, ship_number_in_seat: 0, team_number: 0, ship_id: 'talon_interceptor', ship_score: 20, pilot_kind: 'human', fight_result: 'won', crew_percent_at_start: 100,
-  crew_percent_at_end: 40, seconds_alive: 65, destroyed_by: 'nothing', primary_ability_uses: 31, special_ability_uses: 4, upgrade_ids_json: ['gyros'],
-};
-const FIGHT = { fight_number_in_match: 1, gauntlet_stop_kind: 'not-applicable', mission_id: 'not-applicable', central_body_kind: 'planet', seconds_fought: 65 } as const;
-
-const opened = (visit: object = {}): SentUsage => ({ is_trial: false, visit: { ...VISIT, seconds_since_opened: 0, ...visit }, match: null });
-/** A match of one fight between a player's ship and the computer's. */
-const played = (match: object = {}): SentUsage => ({
-  ...opened({ seconds_since_opened: 90 }),
-  match: { ...MATCH, ...match, fights: [{ ...FIGHT, ships: [SHIP, { ...SHIP, seat_number: 1, team_number: 1, ship_id: 'custom', ship_score: null, fight_result: 'lost', destroyed_by: 'talon_interceptor' }] }] },
-});
+import { FIGHT, gauntlet, MATCH, opened, played, service, SHIP, VISIT } from './fakes/usage-service.ts';
 
 const STEP: OnlineStepRow = {
   step_number_in_visit: 0, shared_online_room_id: newId(), shared_online_match_id: null, browser_role: 'host', step_name: 'versions-differ', step_reason: 'own-copy-older',
   other_game_version: 'b'.repeat(40), seconds_ago: 5,
 };
 const online = (...steps: object[]) => ({ ...opened(), online_steps: steps.map((step, i) => ({ ...STEP, step_number_in_visit: i, ...step })) });
-
-/** The service with an empty database. `limit`: how many messages it takes from each address. `reports`: what Sentry has heard from it. */
-function service(limit = Infinity) {
-  const { db, query } = usageDatabase(), asked = new Map<string, number>(), work: Promise<unknown>[] = [];
-  const reports: { message: string; environment: string; release: string; fingerprint: string[]; exception?: { values: { value: string }[] } }[] = [];
-  mock.method(console, 'error', () => {}); // (it logs there, too)
-  mock.method(globalThis, 'fetch', async (_: string, { body }: RequestInit) => { reports.push(JSON.parse((body as string).split('\n')[2])); return new Response('{}'); });
-  const SENDING = { limit: async ({ key }: { key: string }) => { asked.set(key, (asked.get(key) ?? 0) + 1); return { success: asked.get(key)! <= limit }; } };
-  const ask = async (at: string, init?: RequestInit) => {
-    const res = await worker.fetch(new Request(`https://usage.test${at}`, init), { DB: db, SENDING, VERSION: { id: 'abc', timestamp: '2026-12-31T00:00:00Z' } }, { waitUntil: (w) => { work.push(w); } });
-    await Promise.all(work);
-    assert.equal(res.headers.get('access-control-allow-origin'), '*', 'the game may read every answer');
-    return { status: res.status, body: await res.json() as { error?: string; wrong?: string[]; kept?: boolean } };
-  };
-  const send = (body: unknown, headers: Record<string, string> = {}) =>
-    ask('/usage', { method: 'POST', body: typeof body === 'string' ? body : JSON.stringify(body), headers: { 'cf-connecting-ip': '1.2.3.4', 'cf-ipcountry': 'CA', ...headers } });
-  const rows = async () => Object.fromEntries(await Promise.all(['visits', 'matches', 'fights', 'fight_ships'].map(async (t) => [t, (await query(`SELECT COUNT(*) AS n FROM ${t}`))[0].n])));
-  return { db, query, ask, send, rows, reports };
-}
-
-/** A match of a gauntlet: this many fights of a few ships. */
-const gauntlet = (fights: number, ships = 2): SentUsage => ({ ...opened(), match: { ...MATCH, mode: 'gauntlet', fights: Array.from({ length: fights }, (_, i) => ({
-  ...FIGHT, fight_number_in_match: i + 1, ships: Array.from({ length: ships }, (_, seat) => ({ ...SHIP, seat_number: seat })),
-})) } });
 
 for (const sent of ['watching', 'spectator']) test(`the match of a spectator, sent as '${sent}', is kept as 'spectator'`, async () => {
   const s = service();
@@ -329,21 +283,23 @@ test('a message that is too long or no JSON is refused', async () => {
 });
 
 test('one address may send only so much a minute, and others still get through', async () => {
-  const s = service(1);
+  const s = service({ limit: 1 });
   await s.send(opened());
   assert.deepEqual(await s.send(opened()), { status: 429, body: { error: 'too-often' } });
   assert.equal((await s.send(opened(), { 'cf-connecting-ip': '5.6.7.8' })).status, 202);
 });
 
 test('all the addresses of one IPv6 connection count as one', async () => {
-  const s = service(1);
+  const s = service({ limit: 1 });
   await s.send(opened(), { 'cf-connecting-ip': '2001:db8:1:2::1' });
   assert.equal((await s.send(opened(), { 'cf-connecting-ip': '2001:db8:1:2::2' })).status, 429);
 });
 
-test('nothing can be read from the service, and it has no other address', async () => {
+test('what was sent cannot be read back, and the service has no other address', async () => {
   const s = service();
   assert.equal((await s.ask('/usage')).status, 405);
+  assert.equal((await s.ask('/totals', { method: 'POST' })).status, 405);
+  assert.equal((await s.ask('/constructor')).status, 404);
   assert.equal((await s.ask('/')).status, 404);
 });
 

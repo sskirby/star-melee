@@ -1,6 +1,7 @@
 // The service that keeps how the game is played, a Cloudflare Worker with a D1 database (README.md says how it all fits together).
 //
 //   POST /usage   a visit, with the match that has just ended if there is one, and what happened in online games (SentUsage, src/usage-rows.ts)
+//   GET  /totals  what it all comes to (PackedTotals, usage/totals.ts), for the usage page
 //
 // Cloudflare refuses a Worker that exports anything but its default (types are fine).
 
@@ -8,12 +9,13 @@ import { jsonOf } from '../leaderboard/body.ts';
 import { reportNowAndThen, running, type Version } from '../leaderboard/report.ts';
 import { senderOf } from '../leaderboard/sender.ts';
 import { FIGHT, FIGHT_SHIP, MATCH, MAX_USAGE_LENGTH, ONLINE_STEP, VISIT, wrongInUsage, type SentUsage } from '../src/usage-rows.ts';
+import { totalsJson } from './totals.ts';
 
 /** The parts of Cloudflare's D1 that this uses. */
 export interface Database {
   prepare(sql: string): Statement;
   /** Does all of them, or none if one fails. */
-  batch(statements: Statement[]): Promise<unknown>;
+  batch<Row>(statements: Statement[]): Promise<{ results: Row[]; meta: { rows_read: number } }[]>;
 }
 export interface Statement { bind(...values: (string | number)[]): Statement }
 export interface Env {
@@ -29,7 +31,7 @@ interface Context { waitUntil(work: Promise<unknown>): void }
 const FULL = 'leaves_the_leaderboard_its_share';
 const DAY_MS = 24 * 60 * 60_000;
 
-const answer = (status: number, body: unknown) => new Response(JSON.stringify(body), {
+const answer = (status: number, body: unknown) => new Response(typeof body === 'string' ? body : JSON.stringify(body), {
   status,
   headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*', 'cache-control': 'no-store' },
 });
@@ -67,9 +69,6 @@ function countryOf(request: Request): string {
 }
 
 async function take(request: Request, env: Env, context: Context): Promise<Response> {
-  // (Cloudflare sets this header. The address is only counted, never kept.)
-  const { success } = await env.SENDING.limit({ key: senderOf(request.headers.get('cf-connecting-ip') ?? '') });
-  if (!success) return answer(429, { error: 'too-often' });
   const sent = await jsonOf(request, MAX_USAGE_LENGTH), wrong = wrongInUsage(sent);
   if (wrong.length) return answer(400, { error: 'wrong', wrong: wrong.slice(0, 10) });
   const usage = sent as SentUsage;
@@ -84,14 +83,25 @@ async function take(request: Request, env: Env, context: Context): Promise<Respo
   return answer(202, { kept: true });
 }
 
+/** The addresses there are, with what each is asked by, and what it is that fails when it breaks down. */
+const ROUTES: Record<string, { method: string; work: string; does(request: Request, env: Env, context: Context): Promise<Response> }> = {
+  // (The game sends plain text: a browser asks for leave first (OPTIONS) before it sends JSON to another site.)
+  '/usage': { method: 'POST', work: 'keep what a page sent', does: take },
+  '/totals': { method: 'GET', work: 'give its totals', does: async (_, env) => answer(200, await totalsJson(env.DB, Date.now())) },
+};
+
 export default {
   async fetch(request: Request, env: Env, context: Context): Promise<Response> {
-    if (new URL(request.url).pathname !== '/usage') return answer(404, { error: 'not-found' });
-    // The game sends plain text: a browser asks for leave first (OPTIONS) before it sends JSON to another site.
-    if (request.method !== 'POST') return answer(405, { error: 'method' });
-    try { return await take(request, env, context); } catch (cause) {
-      console.error('could not keep it:', cause);
-      context.waitUntil(reportNowAndThen(env.DB, 'request-failed', 'The usage service could not keep what a page sent', { ...running('usage', env.VERSION), cause }));
+    const { pathname } = new URL(request.url), route = Object.hasOwn(ROUTES, pathname) ? ROUTES[pathname] : null;
+    if (!route) return answer(404, { error: 'not-found' });
+    if (request.method !== route.method) return answer(405, { error: 'method' });
+    try {
+      // (Cloudflare sets this header. The address is only counted, never kept.)
+      const { success } = await env.SENDING.limit({ key: senderOf(request.headers.get('cf-connecting-ip') ?? '') });
+      return success ? await route.does(request, env, context) : answer(429, { error: 'too-often' });
+    } catch (cause) {
+      console.error(`could not ${route.work}:`, cause);
+      context.waitUntil(reportNowAndThen(env.DB, 'request-failed', `The usage service could not ${route.work}`, { ...running('usage', env.VERSION), cause }));
       return answer(500, { error: 'broken' });
     }
   },
