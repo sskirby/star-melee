@@ -376,26 +376,25 @@ const pilots = ({ game }: BareGame) => [...game.picks.map((pick) => (pick.human 
 
 /** The menu on a phone or tablet. */
 const touchMenu = () => openGame({ touch: true });
-/** The same once player 2 has been made human. */
-async function secondHuman() {
-  const p = await touchMenu();
-  p.game.setHuman(1, true);
-  return p;
-}
 
 test('on a touch screen the menu starts with one human', async () => {
   assert.deepEqual(pilots(await touchMenu()), ['human', 'computer']);
 });
 
-test('on a touch screen player 2 becoming human hands player 1 to the computer, and that is remembered', async () => {
-  const p = await secondHuman();
-  assert.deepEqual(pilots(p), ['computer', 'human']);
-  assert.deepEqual(p.game.localChoices.players.map((c) => c?.human), [false, true]);
+/** What can be picked to fly for player i, in their column. */
+const pilotButtons = (p: BareGame, i: number) => [...p.html(`data-player="${i}"`).matchAll(/<button[^>]*>(Human|Computer|Target)</g)].map((m) => m[1]);
+
+test('on a touch screen player 1 is a human or the computer', async () => {
+  assert.deepEqual(pilotButtons(await touchMenu(), 0), ['Human', 'Computer']);
 });
 
-test('on a touch screen player 1 becoming human again hands player 2 to the computer', async () => {
-  const p = await secondHuman();
-  p.game.setHuman(0, true);
+test('on a touch screen player 2 is the computer or a target, never a human', async () => {
+  assert.deepEqual(pilotButtons(await touchMenu(), 1), ['Computer', 'Target']);
+});
+
+test('on a touch screen asking for a human as player 2 changes nothing', async () => {
+  const p = await touchMenu();
+  p.game.setHuman(1, true);
   assert.deepEqual(pilots(p), ['human', 'computer']);
 });
 
@@ -405,16 +404,9 @@ test('on a touch screen a target to practise on is no second human', async () =>
   assert.deepEqual(pilots(p), ['human', 'computer', 'target']);
 });
 
-test('on a touch screen a human takes over from the target, and player 1 goes to the computer', async () => {
-  const p = await touchMenu();
-  p.game.setTarget();
-  p.game.setHuman(1, true);
-  assert.deepEqual(pilots(p), ['computer', 'human']);
-});
-
 test('on a touch screen both players may be computers, to watch', async () => {
-  const p = await secondHuman();
-  p.game.setHuman(1, false);
+  const p = await touchMenu();
+  p.game.setHuman(0, false);
   assert.deepEqual(pilots(p), ['computer', 'computer']);
 });
 
@@ -423,6 +415,7 @@ test('a tablet with a keyboard has room for two from the first key press, even o
   p.press('KeyS');
   p.page.window.send('pointerdown', { pointerType: 'touch' });
   assert.ok(game.touchUi);
+  assert.deepEqual(pilotButtons(p, 1), ['Human', 'Computer', 'Target']);
   game.setHuman(1, true);
   assert.deepEqual(pilots(p), ['human', 'human']);
 });
@@ -436,6 +429,24 @@ async function backFromOnline() {
   p.game.leaveOnline();
   return p;
 }
+
+test('a human remembered as player 2 alone is player 1 on a touch screen, with their own ship, against the same computer', async () => {
+  const saved = { [PICKS]: JSON.stringify({ mode: 'duel', players: [{ ship: 'red_marlin', human: false, skill: 'easy' }, { ship: 'talon_interceptor', human: true }] }) };
+  const { game } = await openGame({ touch: true, saved });
+  assert.deepEqual(game.picks.map(({ ship, human, skill }) => [ship, human, skill]), [['talon_interceptor', true, 'normal'], ['red_marlin', false, 'easy']]);
+});
+
+test('a human remembered as player 2 of a duel does not change the ship picked for the gauntlet on a touch screen', async () => {
+  const saved = { [PICKS]: JSON.stringify({ mode: 'gauntlet', players: [{ ship: 'red_marlin', human: false }, { ship: 'talon_interceptor', human: true }] }) };
+  const p = await openGame({ touch: true, saved });
+  assert.equal(p.game.pair[0].ship, 'red_marlin');
+  assert.deepEqual(p.game.pair.map((pick) => pick.human), [true, false]);
+});
+
+test('two computers remembered are still two on a touch screen', async () => {
+  const saved = { [PICKS]: JSON.stringify({ mode: 'duel', players: [{ human: false }, { human: false }] }) };
+  assert.deepEqual(pilots(await openGame({ touch: true, saved })), ['computer', 'computer']);
+});
 
 test('two humans remembered from a keyboard are one on a touch screen', async () => {
   assert.deepEqual(pilots(await touchVisit()), ['human', 'computer']);
