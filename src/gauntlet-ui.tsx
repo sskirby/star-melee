@@ -28,7 +28,7 @@ import type { Game } from './main.ts';
 import type { CoopMode } from './modes/coop.ts';
 import type { GauntletMode } from './modes/gauntlet.ts';
 import { LeaveRun, runNote, Shortcut } from './between-ui.tsx';
-import { coopHelp, DAILY_HELP, gauntletHelp } from './how-to-play.tsx';
+import { coopHelp, DAILY_HELP, gauntletIntro } from './how-to-play.tsx';
 import type { ModeScreens, Result } from './mode-ui.ts';
 import { LIST_HEIGHT, pickNews, PlayerColumn, SHIP_TAP_HINT } from './picker-ui.tsx';
 import { ClearedCount, RecordLine } from './ship-record-ui.tsx';
@@ -817,7 +817,7 @@ export const RUN_SCREENS = {
 
 export const GAUNTLET_SCREENS: ModeScreens = {
   ...RUN_SCREENS,
-  intro: (g) => (g.gauntlet.today ? DAILY_HELP : gauntletHelp(g.config.gauntlet.fights.length)),
+  intro: (g) => (g.gauntlet.today ? DAILY_HELP : gauntletIntro(g.config.gauntlet.fights.length)),
   columns,
   menuNews: (g) => ({ 'player 0': g.gauntlet.today ? todaysNews(g) : pickNews(g, 0), 'row 0': '' }),
   notYet: (g) => g.gauntlet.today && !g.gauntlet.todaysShips,

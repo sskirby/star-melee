@@ -151,7 +151,7 @@ test('what is kept counts for the team it was said of', async () => {
 });
 
 /** How a gauntlet goes, as the game tells it. */
-const RULES = ['over a map of 8 ever harder stops', 'Crew carries over'];
+const RULES = ['a map of 8 ever harder stops', 'Crew carries over'];
 async function gauntletMenu() {
   const p = await openGame();
   p.game.setMode('gauntlet');
@@ -208,12 +208,24 @@ test('the sound button names its key', async () => {
   assert.match((await pausedFight()).html('id="sound-toggle"'), /title="[^"]*\(M\)"/);
 });
 
-test('a gauntlet of a single fight is not told as several', async () => {
+/** The gauntlet's menu, with a gauntlet of a single fight. */
+async function singleFight() {
   const { fights } = (await openGame()).game.config.gauntlet;
   const p = await openGame({ tweaks: { 'config/gauntlet.json': { fights: fights.slice(0, 1) } } });
   p.game.setMode('gauntlet');
-  assert.match(p.text('menu'), /One computer ship\. /);
-  assert.doesNotMatch(p.text('menu'), /computer ships/);
+  return p;
+}
+
+test('a gauntlet of a single fight is not told as several', async () => {
+  const p = await singleFight();
+  p.assertSays('menu', 'One computer ship. ');
+  p.assertNeverSays('menu', 'computer ships');
+});
+
+test('How to play doesn\'t tell a gauntlet of a single fight as several', async () => {
+  const p = await singleFight();
+  p.game.openSidePage('howToPlay');
+  p.assertSays('how-to-play', 'One computer ship. ');
 });
 
 /** The button that is pressed in the element with this id. */

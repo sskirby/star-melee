@@ -13,10 +13,13 @@ import { SidePage } from './side-page.tsx';
 import { cx, Key, playerColor, Section, SwitchButton } from './ui-kit.tsx';
 import type { Game } from './main.ts';
 
-/** How a run of the gauntlet goes (src/gauntlet.ts), over so many stops. */
-export const gauntletHelp = (fights: number): string =>
-  (fights === 1 ? 'One computer ship. ' : `Find your way over a map of ${fights} ever harder stops: ships, aces, missions, bosses and a dock. Crew carries over, and each win brings a repair, a lasting upgrade or the special of the ship you beat. `) +
-  'Stronger opponents, a weaker ship and more crew left earn more points.';
+const POINTS = 'Stronger opponents, a weaker ship and more crew left earn more points.';
+/** What the gauntlet (src/gauntlet.ts) is about, over so many stops, on the menu: two lines. */
+export const gauntletIntro = (fights: number): string =>
+  `${fights === 1 ? 'One computer ship.' : `Cross a map of ${fights} ever harder stops. Crew carries over, and each win makes you stronger.`} ${POINTS}`;
+/** How a run of it goes, at more length. */
+const gauntletHelp = (fights: number): string =>
+  (fights === 1 ? 'One computer ship. ' : `Find your way over a map of ${fights} ever harder stops: ships, aces, missions, bosses and a dock. Crew carries over, and each win brings a repair, a lasting upgrade or the special of the ship you beat. `) + POINTS;
 
 /** How it goes for two (src/coop.ts), over so many stops. */
 export const coopHelp = (fights: number): string =>

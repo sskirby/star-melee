@@ -604,7 +604,7 @@ for (const [hasTouch, sizes] of [[true, [[667, 311], [844, 390], [1024, 768]]], 
   test.describe(hasTouch ? 'on a phone or tablet' : 'on a computer', () => {
     test.use({ hasTouch, isMobile: hasTouch });
 
-    test('switching to the gauntlet and to today\'s run moves nothing in the menu, and nothing covers its text', async ({ page }) => {
+    test('switching to the gauntlet and to today\'s run moves nothing in the menu, and its words fit, with nothing over them', async ({ page }) => {
       await answerDaily(page);
       await openGame(page);
       const layout = () => page.evaluate(() => ['#menu h1', '#mode-tabs', '#players', '#players > :first-child', '#players > :last-child', '#menu-bar'].map((sel) => {
@@ -620,9 +620,13 @@ for (const [hasTouch, sizes] of [[true, [[667, 311], [844, 390], [1024, 768]]], 
         const moved = (await layout()).filter((box, i) => box.some((v, j) => typeof v === 'number' && Math.abs(v - (duel[i][j] as number)) > 8));
         expect(moved, `${width}x${height}`).toEqual([]);
         const picking = await layout();
+        /** How far the words over the columns reach out of their box. */
+        const spill = () => page.locator('#menu .intro').evaluate((el) => el.scrollHeight - el.clientHeight);
+        expect(await spill(), `the text for one fits at ${width}x${height}`).toBeLessThanOrEqual(0);
         await page.evaluate(() => window.kirbyMelee.gauntlet.setToday(true));
         await expect(page.locator('.who-comes')).toBeVisible();
         expect(await layout(), `today's run at ${width}x${height}`).toEqual(picking);
+        expect(await spill(), `the text of today's run fits at ${width}x${height}`).toBeLessThanOrEqual(0);
         expect(await page.locator('#players > *').evaluateAll((panels) => panels.filter((p) => p.scrollWidth > p.clientWidth + 1).map((p) => p.id || p.className)), `nothing is wider than its panel at ${width}x${height}`).toEqual([]);
         await page.evaluate(() => window.kirbyMelee.gauntlet.setToday(false));
         const covering = () => page.evaluate(() => {
@@ -649,8 +653,7 @@ for (const [hasTouch, sizes] of [[true, [[667, 311], [844, 390], [1024, 768]]], 
         await expect(page.locator('#players .player')).toHaveCount(2);
         const two = (await layout()).filter((box, i) => box.some((v, j) => typeof v === 'number' && Math.abs(v - (picking[i][j] as number)) > 2));
         expect(two, `for two at ${width}x${height}`).toEqual([]);
-        const box = await page.locator('#menu .intro').evaluate((el) => el.scrollHeight - el.clientHeight);
-        expect(box, `the text for two fits at ${width}x${height}`).toBeLessThanOrEqual(0);
+        expect(await spill(), `the text for two fits at ${width}x${height}`).toBeLessThanOrEqual(0);
         expect(await covering(), `for two at ${width}x${height}`).toEqual({ hit: [], cards: 2 });
         await page.locator('#players-switch button', { hasText: 'One' }).click();
         await page.locator('[data-mode="gauntlet"]').click();
