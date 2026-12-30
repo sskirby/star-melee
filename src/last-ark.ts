@@ -68,7 +68,7 @@ export function leftAt(c: Campaign, place: Place, option: number): Left | null {
   // (A tweak may have taken away a ship or a part since.)
   const first = <T>(ids: string[], of: (id: string) => T | undefined): T | undefined => ids.flatMap((id) => of(id) ?? [])[0];
   const ship = left === 'blueprint' && first(lastArk.blueprints, (id) => c.ships.find((s) => s.id === id && !blueprints.includes(id)));
-  const mods = left === 'mod' ? newMods(c, lastArk.mods ?? []).filter((m) => !m.rare) /* (or a campaign could have two) */ : [];
+  const mods = left === 'mod' ? newMods(c, lastArk.mods ?? []) : [];
   return left === 'ace' && lastArk.ace ? { ace: lastArk.ace } : ship ? { ship } : mods.length ? { mods } : null;
 }
 

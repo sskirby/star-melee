@@ -123,7 +123,7 @@ export const CAMPAIGN_DOCS: FileDocs = {
     'arkMods.refund': 'The part of what a mod\'s levels cost that comes back when it is taken out (0.5 is half), also for levels that were a pick.',
     'arkMods.rare': 'When there is a rare one (arkMods.list[].rare) among those to pick from: once at most in a campaign.',
     'arkMods.rare.from': 'Only once the ark is this far across the map: 0 is its left edge, 0.5 the middle and 1 its right edge.',
-    'arkMods.rare.chance': 'How many campaigns have one: 0.5 is half of them. In those it is there the first time that the ark finds a mod after coming so far.',
+    'arkMods.rare.chance': 'How many campaigns have one: 0.5 is half of them. In those it is there the first time that the ark finds a mod after coming so far, but for those in the wreck of the last one.',
     'arkMods.list': 'All the mods.',
     'arkMods.list[].id': 'A name for the game to tell it by: every one needs its own.',
     'arkMods.list[].name': 'What it is called.',

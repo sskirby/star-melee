@@ -77,6 +77,17 @@ test('whether a campaign has one is settled as it starts, whatever the turn', ()
   for (const seed of SEEDS) assert.equal(has(seed, 9), has(seed, 40), `seed ${seed}`);
 });
 
+test('a rare mod that there is no room for among those to pick from comes another time', () => {
+  const c = at({}, { arkMods: { ...arkMods, choices: 1 } }, SEEDS.find((seed) => raresIn(seed).length)!);
+  c.state.ark.col = c.rules.map.width - 1;
+  offerMods(c); // (an ark with no mod for battles is offered one of those first)
+  assert.ok(!modChoices(c)[0].rare);
+  equip(c, { bays: 1 });
+  delete c.state.modOffers;
+  offerMods(c);
+  assert.ok(modChoices(c)[0].rare);
+});
+
 test('a campaign that is loaded again doesn\'t offer it a second time', () => {
   const c = at({}, {}, SEEDS.find((seed) => raresIn(seed).length)!);
   c.state.ark.col = c.rules.map.width - 1;
@@ -495,6 +506,12 @@ test('the map says of a far hex when the ark can jump again', () => {
   const c = at({ wormhole: 1 });
   c.jump(away(c, 6));
   assert.ok(whyNot(c, away(c, 6)).endsWith('It can jump again in 5 turns.'), whyNot(c, away(c, 6)));
+});
+
+test('a campaign that says anything but yes to whether its rare mod was offered is not read', () => {
+  const { state } = at();
+  assert.equal(parseCampaign(JSON.stringify({ ...state, rareOffered: 'x' }), at().rules, ships, upgrades), null);
+  assert.ok(parseCampaign(JSON.stringify({ ...state, rareOffered: true }), at().rules, ships, upgrades));
 });
 
 test('when the ark last jumped and took a battle back is kept', () => {

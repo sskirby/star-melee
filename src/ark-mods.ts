@@ -47,8 +47,8 @@ export const freeSlots = (c: Campaign): number => Math.max(0, slotsOf(c) - modsA
 
 /** The mods that the ark could still do something with: it hasn't got them, or not at their highest level. */
 const openMods = (c: Campaign): ArkMod[] => allMods(c.rules).filter((m) => levelOf(c, m.id) < m.levels.length && !isForOnePlayer(c, m));
-/** Of these mods (ids), the first few that the ark hasn't got, to pick one of. */
-export const newMods = (c: Campaign, ids: readonly string[]): ArkMod[] => ids.flatMap((id) => openMods(c).find((m) => m.id === id && !levelOf(c, id)) ?? []).slice(0, c.rules.arkMods.choices);
+/** Of these mods (ids), the first few that the ark hasn't got, to pick one of. (No rare ones, or a campaign could have two.) */
+export const newMods = (c: Campaign, ids: readonly string[]): ArkMod[] => ids.flatMap((id) => openMods(c).find((m) => m.id === id && !m.rare && !levelOf(c, id)) ?? []).slice(0, c.rules.arkMods.choices);
 /** Is there a rare mod among those to pick from now? Only in some campaigns, and there once: the first time that the ark is far enough. */
 function isRareDue(c: Campaign): boolean {
   const { rules: { arkMods: { rare }, map: { width } }, state: { seed, ark, rareOffered } } = c;
@@ -65,7 +65,7 @@ export function offerMods(c: Campaign, count = 1): boolean {
   state.modDraws = (state.modDraws ?? 0) + 1;
   for (let i = 0; i < count && hasModsToOffer(c); i++) {
     const all = shuffled(openMods(c), rng), open = all.filter((m) => !m.rare), first = modsAboard(c).some((m) => isForBattles(m.mod) && !isForOnePlayer(c, m.mod)) ? undefined : open.find((m) => isForBattles(m) && !m.levels[0].lone);
-    const rare = isRareDue(c) ? all.filter((m) => m.rare).slice(0, 1) : [];
+    const rare = choices > (first ? 1 : 0) && isRareDue(c) ? all.filter((m) => m.rare).slice(0, 1) : [];
     if (rare.length) state.rareOffered = true;
     const drawn = [...first ? [first] : [], ...rare, ...open.filter((m) => m !== first)];
     // (One more than there is to pick from, in case one of them is of no use by then.)
