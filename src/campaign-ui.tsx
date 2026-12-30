@@ -101,7 +101,10 @@ function StartCard({ g, s }: GameProps & { s: CampaignStart }) {
     </li>);
 }
 
-/** In place of the players' columns: the campaign to go on with, or what a new one is like. */
+/** The way back into the battle that was just lost, for an ark that can take it back. */
+const TakeBack = ({ g }: GameProps) => <Button id="btn-take-back" onClick={() => g.campaign.takeBack()}>{TAKE_BACK.label}</Button>;
+
+/** In place of the players' columns: the campaign to go on with, or what a new one is like, and the way back into one that was lost with its last battle. */
 function CampaignPanel({ g }: GameProps) {
   const c = g.campaign.kept, on = c && !c.state.over;
   return (
@@ -114,7 +117,7 @@ function CampaignPanel({ g }: GameProps) {
             {c.state.fleet.map((f, i) => { const s = g.shipById(f.id)!; return <li key={i} data-tip-ship={s.id} data-tip-own={i} title={f.name ? `${f.name}, ${s.name}` : s.name} className="cursor-help rounded-md border border-line bg-field p-1"><ShipPicture g={g} s={s} className="block size-14 phone:size-9" /></li>; })}
           </ul>
           <GiveUp g={g} />
-        </>) : g.campaign.unfit ? <><p className="m-0">{UNFIT}</p><GiveUp g={g} /></> : (<Starts g={g} />)}
+        </>) : g.campaign.unfit ? <><p className="m-0">{UNFIT}</p><GiveUp g={g} /></> : (<>{c?.canTakeBack && <p className="m-0 flex flex-wrap items-center gap-x-4 gap-y-1">The ark was lost, but its time core still works. <TakeBack g={g} /></p>}<Starts g={g} /></>)}
     </Panel>);
 }
 
@@ -822,7 +825,7 @@ function FinalMap({ g, c }: MapProps) {
 const CampaignOver = ({ g }: GameProps) => (
   <>
     <p id="battle-news" className="m-0 max-w-[90vw] text-center text-gold empty:hidden">{news(g)}</p>
-    {g.campaign.run?.canTakeBack && <Button id="btn-take-back" onClick={() => g.campaign.takeBack()}>{TAKE_BACK.label}</Button>}
+    {g.campaign.run?.canTakeBack && <TakeBack g={g} />}
   </>);
 
 // ---------------------------------------------------------------- in a battle

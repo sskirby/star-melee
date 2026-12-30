@@ -531,8 +531,8 @@ export class World {
   /** The players who won: everyone of the side that did. None in a draw, or while the fight goes on. */
   winners(): number[] { return this.winner === null ? [] : this.ships.filter((s) => s.side === this.winner).map((s) => s.player); }
 
-  /** The sides that still have a ship, or one to come. */
-  sidesLeft(): number[] { return [...new Set(this.ships.filter((s) => s.alive || shipsToCome(this, s) > 0).map((s) => s.side))]; }
+  /** The sides that still have a ship of their own, or one to come. (One that came over doesn't fight on for a fleet that is gone.) */
+  sidesLeft(): number[] { return [...new Set(this.ships.filter((s) => (s.alive && !this.seats[s.player].turncoat) || shipsToCome(this, s) > 0).map((s) => s.side))]; }
 
   /** The side that has something else to do than beat the others: to last (`holdOut`), to stop a convoy, or to save a wreck that falls. */
   get tasked(): number | undefined { return this.tug?.falls ? this.tug.side : this.convoys[0] ? huntersOf(this, this.convoys[0]) : this.holdOut?.side; }

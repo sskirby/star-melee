@@ -16,4 +16,4 @@ export function markReturning(world: World): void {
 }
 
 /** The crew that a ship like this comes back with. */
-export const returningCrew = ({ crew, crewMax = crew }: FittedShip, { crewShare }: PhoenixPlan): number => Math.max(1, Math.ceil(crewMax * crewShare));
+export const returningCrew = ({ crew }: FittedShip, { crewShare }: PhoenixPlan): number => Math.max(1, Math.ceil(crew * crewShare));

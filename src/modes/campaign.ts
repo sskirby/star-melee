@@ -2,7 +2,7 @@
 // themselves, where the ark can be called, a way out opens, and a player takes over a ship of the crew's. How a campaign goes is
 // in src/campaign.ts, what the map says in src/campaign-words.ts, and its screens are in src/campaign-ui.tsx.
 
-import { type ArkHelp, avengesNow, canHelp, crewCallsFor, hasHelp, HELP_KINDS, nextInReserve, type HelpKind, withoutCall } from '../ark-help.ts';
+import { type ArkHelp, avengesNow, canHelp, crewCallsFor, hasHelp, hasTurnable, HELP_KINDS, nextInReserve, type HelpKind, withoutCall } from '../ark-help.ts';
 import { Campaign, campaignRules, type FleetShip, type Outcome } from '../campaign.ts';
 import { foeName, howItWent } from '../campaign-battle.ts';
 import type { DominionNews } from '../dominion.ts';
@@ -154,7 +154,8 @@ export class CampaignMode extends GameMode {
   private keep(campaign: Campaign): void {
     if (this.game.fightTweaked === 'yes') campaign.state.tweaked = true;
     this.store.save(campaign);
-    this.count(campaign);
+    // (What the player does after a lost battle may be taken back with it. It counts once it can't be.)
+    if (campaign.state.over || !campaign.canTakeBack) this.count(campaign);
   }
 
   /** Does what the player did in this campaign count for the starts? Not if it has or had tweaked rules or ships, which could make that as easy as you like. */
@@ -345,9 +346,9 @@ export class CampaignMode extends GameMode {
     else this.onMap(a.run);
   }
 
-  /** Go back to the battle that was just lost, from the map or its result, and fly it again. */
+  /** Go back to the battle that was just lost, from the map or its result, or from the menu if the campaign was lost with it, and fly it again. */
   takeBack(): void {
-    const { run: campaign } = this;
+    const campaign = this.run ?? this.kept;
     if (!campaign?.takeBack()) return;
     countEvent('campaign/taken-back');
     this.keep(campaign);
@@ -445,10 +446,10 @@ export class CampaignMode extends GameMode {
     game.beginPlaying();
   }
 
-  /** Is the ark there to be called, by a player who flies and still has a ship in the battle or to come? Not if all it could send is a ship of the reserve, and there is none. */
+  /** Is the ark there to be called, by a player who flies and still has a ship in the battle or to come? Not if all it could do is to send a ship of the reserve, or have an enemy come over, and there is none. */
   get mayAskArk(): boolean {
     return this.game.state === 'playing' && !this.crewFlies && !(this.game.startsIn > 0) && (this.help === 'ready' || this.help === 'asked') && this.game.world?.endTimer === null
-      && HELP_KINDS.some((kind) => hasHelp(this.left!, kind) && (kind !== 'reserve' || !!nextInReserve(this.game.world!)));
+      && HELP_KINDS.some((kind) => hasHelp(this.left!, kind) && (kind === 'reserve' ? !!nextInReserve(this.game.world!) : kind !== 'turncoat' || hasTurnable(this.game.world!)));
   }
 
   /** Call the ark in a battle that the player flies: show what it can do, or put that away again. The fight goes on. */

@@ -5,12 +5,12 @@ import { shipsDown } from '../src/ark-help.ts';
 import { crewLeft, flewIn } from '../src/campaign-battle.ts';
 import { hashWorld, loadWorld, saveWorld } from '../src/netstate.ts';
 import { teamSeats } from '../src/seats.ts';
-import { shipsToCome } from '../src/sim/gates.ts';
+import { shipAfter, shipsToCome } from '../src/sim/gates.ts';
 import { World } from '../src/sim.ts';
 import { byId, hold, run, weightless } from './arena.ts';
 
 const A = byId('iron_swarm'), B = byId('chrome_raider'), C = byId('talon_interceptor');
-const HALF = Math.ceil((A.crewMax ?? A.crew) / 2);
+const HALF = Math.ceil(A.crew / 2);
 
 /** Ships of a side with a phoenix core, `wing` of them at once, against two that nothing hurts. */
 function battle(ours = [A, C, C], wing = 1): World {
@@ -32,6 +32,12 @@ function back(ours?: typeof A[], wing?: number): World {
 test('the first ship that is lost comes back with half its crew', () => {
   const [s] = back().ships;
   assert.deepEqual([s.alive, s.cfg.id, s.nth, s.crew], [true, A.id, 0, HALF]);
+});
+
+test('a ship that has room for more than its crew comes back with half of that crew', () => {
+  const leech = byId('mire_leech');
+  assert.ok(leech.crewMax! > leech.crew);
+  assert.equal(back([leech]).ships[0].crew, leech.crew / 2);
 });
 
 test('it comes back even if there is no other ship left', () => {
@@ -64,6 +70,29 @@ test('a partner that is lost meanwhile gets the next ship of the fleet', () => {
   assert.deepEqual(w.ships.slice(0, 2).map((s) => s.nth), [0, 2]);
 });
 
+test('while it is on its way, a partner that is lost has the rest of the fleet to come', () => {
+  const w = battle([A, C, B], 2);
+  lose(w);
+  lose(w, 1);
+  assert.deepEqual([shipAfter(w, w.ships[1])?.id, shipsToCome(w, w.ships[1])], [B.id, 1]);
+});
+
+for (const guest of ['joins', 'turncoat'] as const) {
+  test(`a ship that is none of the fleet (${guest}) doesn't come back`, () => {
+    const w = battle([A, C, C], 2);
+    Object.assign(w.seats[0], { [guest]: true });
+    lose(w);
+    assert.ok(!w.ships[0].returns && !w.risen);
+  });
+}
+
+test('a ship that got away doesn\'t come back', () => {
+  const w = battle();
+  w.ships[0].left = true;
+  lose(w);
+  assert.ok(!w.ships[0].returns && !w.risen);
+});
+
 test('the enemy\'s ships don\'t come back', () => {
   const w = battle();
   lose(w, 1);
@@ -86,6 +115,12 @@ test('guns that avenge lost ships avenge it once, though it is back', () => {
   lose(w);
   assert.equal(shipsDown(w), 1);
   untilNext(w);
+  assert.equal(shipsDown(w), 1);
+});
+
+test('they avenge it once, also with a partner in the battle', () => {
+  const w = battle([A, C, B], 2);
+  lose(w);
   assert.equal(shipsDown(w), 1);
 });
 

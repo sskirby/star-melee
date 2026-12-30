@@ -516,10 +516,15 @@ export class Campaign {
     }
     state.moved += steps;
     if (!steps) return blocked!;
-    const known = this.knows(at), came = both(blocked, out ? this.comeOut(out, 'hole', at) : this.come(at, from));
-    if (!this.meet()) return came ?? true;
+    const known = this.knows(at);
+    return this.runInto(known, both(blocked, out ? this.comeOut(out, 'hole', at) : this.come(at, from))) ?? true;
+  }
+
+  /** The battle with whoever is where the ark has just come, if anyone is. `known`: the player knew. Returns what came of the way there, or true if there is only the battle to go on with. */
+  private runInto(known: boolean, came: Outcome | null): true | Outcome | null {
+    if (!this.meet()) return came;
     // (The battle takes the rest of the turn, so there is no swinging round a star.)
-    if (came?.swung) { delete state.swung; delete came.swung; }
+    if (came?.swung) { delete this.state.swung; delete came.swung; }
     // (The player sees first who they have run into, and what came of a quest.)
     return !known || came?.quests ? { ...(came ?? nothing()), met: foeName(this) } : true;
   }
@@ -558,18 +563,14 @@ export class Campaign {
   canJump(to: Hex): boolean {
     return this.free && this.jumpWait === null && (!this.state.acted || this.movesOn) && this.isSeen(to) && !sameHex(to, this.state.ark) && !this.terrainAt(to).some(isSolid) && !this.keepsOff(to);
   }
-  /** Jump there. Where ships of the Dominion are, a battle begins. Returns what came of it, or false if it couldn't. */
-  jump(to: Hex): Outcome | false {
-    const { state } = this;
+  /** Jump there. Where ships of the Dominion are, a battle begins. Returns whether it could, or what came of it, as `move` does. */
+  jump(to: Hex): boolean | Outcome {
+    const { state } = this, known = this.knows(to);
     if (!this.canJump(to)) return false;
     state.jumped = state.turn;
     state.busy = true; // (it isn't lying low)
     delete state.stuck;
-    const came = this.comeOut(to, 'jump', state.ark);
-    // (The battle takes the rest of the turn, as in `move`.)
-    if (!this.meet()) return came;
-    if (came.swung) { delete state.swung; delete came.swung; }
-    return { ...came, met: foeName(this) };
+    return this.runInto(known, this.comeOut(to, 'jump', state.ark))!;
   }
 
   private comeOut(out: Hex, through: 'hole' | 'gate' | 'jump', entered: Hex): Outcome {
@@ -884,15 +885,16 @@ export class Campaign {
     const every = Math.min(...workingOf(this).flatMap((m) => m.takesBack ?? [])), { turn, tookBack = -Infinity } = this.state, wait = tookBack + every - turn;
     return every === Infinity ? false : wait > 0 ? wait : null;
   }
-  /** Is there a battle to take back? The one that was just lost, also if the campaign was lost with it. */
-  get canTakeBack(): boolean { return !!this.state.before && !this.state.battle; }
-  /** Take it back: everything is as it was in that battle, which is on again, and goes another way. Returns whether it could. */
+  /** Is there a battle to take back? The one that was just lost, also if the campaign was lost with it, while the ark still has what it takes. */
+  get canTakeBack(): boolean { return !!this.state.before && !this.state.battle && this.takeBackWait === null; }
+  /** Take it back: everything but who flies is as it was in that battle, which is on again, and goes another way. Returns whether it could. */
   takeBack(): boolean {
-    const { state } = this, { before } = state;
+    const { state, pilots } = this, { before } = state;
     if (!this.canTakeBack) return false;
     for (const k of Object.keys(state)) delete (state as Partial<CampaignState>)[k as keyof CampaignState];
     // (One battle more, or the computers would fly this one just as before.)
     Object.assign(state, before, { battles: before!.battles + 1, tookBack: before!.turn });
+    this.pilots = pilots;
     return true;
   }
   /** Aces without a ship each take over one of the fleet that has no ace, those with the fewest wins first. (Crew for their bunks come from the ark, as for any ship that is short, and those without a bunk go there.) */
@@ -903,10 +905,8 @@ export class Campaign {
       Object.assign(ship, state.waiting!.shift());
       // (Those that were still to choose from were for another ship.)
       if (ship.perks) this.offerPerks(ship);
-      const over = Math.max(0, ship.crew - this.builtAs(ship).crew);
-      ship.crew -= over;
-      state.crew += over;
     }
+    if (free.length) this.allSettleIn();
     if (!state.waiting?.length) delete state.waiting;
     return free.length ? { ...nothing(), boarded: free.map(({ id, name }) => ({ id, name: name! })) } : null;
   }

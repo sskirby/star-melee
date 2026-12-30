@@ -69,10 +69,17 @@ test('every rare mod turns up', () => {
   assert.equal(new Set(SEEDS.flatMap((seed) => offeredAt(1, seed)).filter(isRare)).size, 6);
 });
 
-test('codes that a tweak lets the ark call twice have two seats', () => {
-  const list = arkMods.list.map((m) => (m.id === 'codes' ? { ...m, levels: [{ ...m.levels[0], help: { kind: 'turncoat' as const, calls: 2 } }] } : m)), c = at({ codes: 1 }, { arkMods: { ...arkMods, list } });
-  c.act(0);
-  assert.equal(c.battle!.seats.filter((s) => s.turncoat).length, 2);
+test('an ark that could only get rare mods is offered none on the left half of the map', () => {
+  const c = at({}, { arkMods: { ...arkMods, list: arkMods.list.filter((m) => m.rare) } });
+  c.state.ark.col = 0;
+  offerMods(c);
+  assert.equal(c.state.modOffers, undefined);
+});
+
+test('an ark with a phoenix core has a mod for battles, and isn\'t sure to be offered one', () => {
+  const forBattles = arkMods.list.filter(({ levels: [{ adds, help }] }) => adds?.wing || help).map((m) => m.id);
+  const offers = SEEDS.map((seed) => { const c = at({ phoenix: 1 }, {}, seed); c.state.ark.col = 0; offerMods(c); return modChoices(c).map((m) => m.id); });
+  assert.ok(offers.some((ids) => !ids.some((id) => forBattles.includes(id))));
 });
 
 test('a rare mod has one level', () => {
@@ -97,11 +104,34 @@ test('with a phoenix core the first ship that is lost comes back with half its c
   assert.deepEqual(c.battle!.phoenix, { side: 0, crewShare: 0.5 });
 });
 
-test('the turncoat codes can be called once in a battle, and have a seat of their own', () => {
+test('a duel has no phoenix', () => {
+  const duel = { ...spot, options: [{ ...spot.options[0], guards: { ...spot.options[0].guards!, duel: true } }] }, c = at({ phoenix: 1 }, { places: [duel] });
+  c.act(0);
+  assert.equal(c.battle!.phoenix, undefined);
+});
+
+test('the turncoat codes can be called once in a battle', () => {
   const c = at({ codes: 1 });
   c.act(0);
   assert.equal(c.battle!.help!.calls!.turncoat, 1);
+});
+
+test('one that comes over flies as well as before', () => {
+  const hard = { ...spot, options: [{ ...spot.options[0], guards: { ...spot.options[0].guards!, skill: 'hard' as const } }] }, c = at({ codes: 1 }, { places: [hard] });
+  c.act(0);
+  assert.equal(c.battle!.seats.find((s) => s.turncoat)!.skill, 'hard');
+});
+
+test('the codes have a seat of their own', () => {
+  const c = at({ codes: 1 });
+  c.act(0);
   assert.equal(c.battle!.seats.filter((s) => s.turncoat && s.empty && s.side === 0).length, 1);
+});
+
+test('codes that a tweak lets the ark call twice have two seats', () => {
+  const list = arkMods.list.map((m) => (m.id === 'codes' ? { ...m, levels: [{ ...m.levels[0], help: { kind: 'turncoat' as const, calls: 2 } }] } : m)), c = at({ codes: 1 }, { arkMods: { ...arkMods, list } });
+  c.act(0);
+  assert.equal(c.battle!.seats.filter((s) => s.turncoat).length, 2);
 });
 
 test('where there is no enemy but the flagship, the codes are no help', () => {
@@ -156,6 +186,40 @@ test('the order of the fleet doesn\'t change whose perk is shared, also between 
   const before = c.sharedPerk;
   c.state.fleet.reverse();
   assert.deepEqual([before?.id, c.sharedPerk?.id], ['gyros', 'gyros']);
+});
+
+test('of aces with as many wins, the one with the most perks shares its first', () => {
+  const c = hive(), [, second] = c.state.fleet;
+  Object.assign(second, { wins: 5, more: ['gyros'] });
+  assert.equal(c.sharedPerk!.id, 'reactor');
+});
+
+test('an ace who has yet to choose a perk doesn\'t keep another\'s from the fleet', () => {
+  const c = hive(), [ace] = c.state.fleet;
+  Object.assign(ace, { perk: undefined, perks: ['bunks'] });
+  assert.equal(c.sharedPerk!.id, 'reactor');
+});
+
+test('when the best ace gets more bunks, those of the whole fleet are filled', () => {
+  const c = at({ hive: 1 }), [ace, other] = c.state.fleet, before = other.crew;
+  for (const s of c.state.fleet) s.crew = c.builtAs(s).crew;
+  Object.assign(ace, { name: 'Ann', wins: 5, perks: ['bunks'] });
+  assert.ok(c.choosePerk('bunks'));
+  assert.ok(other.crew > before);
+  assert.equal(other.crew, c.builtAs(other).crew);
+});
+
+test('nobody is lost when an ace who waited takes over a ship, and is the best one now', () => {
+  const c = at({ hive: 1 }), [ann, bob] = c.state.fleet;
+  Object.assign(ann, { name: 'Ann', perk: 'bunks', wins: 5 });
+  Object.assign(bob, { name: 'Bob', perk: 'gyros', wins: 3 });
+  for (const s of c.state.fleet) s.crew = c.builtAs(s).crew;
+  const everyone = () => c.state.fleet.reduce((sum, s) => sum + s.crew, c.state.crew), before = everyone();
+  c.state.waiting = [{ name: 'Zed', perk: 'reactor', wins: 20 }];
+  c.board();
+  assert.equal(c.sharedPerk!.id, 'reactor');
+  assert.ok(c.state.fleet.every((s) => s.crew <= c.builtAs(s).crew));
+  assert.equal(everyone(), before);
 });
 
 test('the list says which perk is shared', () => {
@@ -220,6 +284,49 @@ test('it works once every ten turns', () => {
   assert.equal(modNow(c, modOf('time')), 'Ready again in 1 turn.');
   c.state.turn++;
   assert.equal(modNow(c, modOf('time')), 'Ready.');
+});
+
+test('a time core that was taken out takes nothing back', () => {
+  const c = lost();
+  takeOutMod(c, 'time');
+  assert.ok(!c.canTakeBack && !c.takeBack());
+});
+
+test('who flies stays as the player chose after the battle', () => {
+  const c = at({ time: 1 });
+  c.pilots = 2;
+  lost(c).pilots = 1;
+  c.takeBack();
+  assert.equal(c.pilots, 1);
+});
+
+test('a convoy that got away can be taken back', () => {
+  const convoy = shipped.places.find((p) => p.id === 'convoy')!, c = at({ time: 1 }, { places: [{ ...convoy, where: [0, 1] }] });
+  c.act(0);
+  c.settle([c.state.fleet.map((s) => s.crew), c.battle!.teamFleets[1].map(() => 5)], 1, true, 0);
+  assert.ok(c.canTakeBack);
+});
+
+test('a convoy of which a transport was stopped is not taken back', () => {
+  const convoy = shipped.places.find((p) => p.id === 'convoy')!, c = at({ time: 1 }, { places: [{ ...convoy, where: [0, 1] }] });
+  c.act(0);
+  c.settle([c.state.fleet.map((s) => s.crew), c.battle!.teamFleets[1].map(() => 5)], 1, true, 1);
+  assert.ok(!c.canTakeBack);
+});
+
+test('a lost battle of a quest can be taken back', () => {
+  const c = at({ time: 1 });
+  c.state.quests = [{ id: 'cold-start', step: 1, at: { ...c.state.ark }, until: 99, guards: [] }];
+  c.state.battle = { quest: 'cold-start' };
+  c.settle([[0, 0, 0, 0], []], 1);
+  assert.ok(c.canTakeBack);
+});
+
+test('a lost battle stays lost once the next one has begun', () => {
+  const c = lost();
+  c.begin('flagship');
+  c.settle([[9], c.battle!.teamFleets[1].map(() => 0)], 1);
+  assert.ok(!c.canTakeBack);
 });
 
 test('once the turn has ended, the battle stays lost', () => {
@@ -302,9 +409,53 @@ test('an ark that has done its work for the turn jumps no more', () => {
 
 test('an ark that jumps to the flagship meets it in battle', () => {
   const c = at({ wormhole: 1 });
-  const came = c.jump(c.state.flagship);
-  assert.ok(came && came.met);
+  assert.equal(c.jump(c.state.flagship), true);
   assert.equal(c.state.battle, 'flagship');
+});
+
+test('an ark that jumps is not lying low', () => {
+  const c = at({ wormhole: 1 });
+  c.jump(away(c, 6));
+  assert.ok(c.state.busy);
+});
+
+test('a jump gets the ark out of what holds it', () => {
+  const c = at({ wormhole: 1 });
+  c.state.stuck = true;
+  assert.equal(c.movesLeft, 0);
+  c.jump(away(c, 6));
+  assert.ok(c.movesLeft > 0);
+});
+
+/** The ark could jump, but for this terrain (`has` it) on the hex six away or beside that. */
+function withTerrain(has: 'leads' | 'swing', beside = false): { c: Campaign; to: Hex } {
+  const kind = shipped.terrain.find((t) => t[has])!, c = at({ wormhole: 1 }, { terrain: [kind] }), to = away(c, 6);
+  c.state.terrain = [{ kind: kind.id, hexes: [beside ? c.near(to)[0] : to] }];
+  return { c, to };
+}
+
+test('the ark doesn\'t jump into a black hole', () => {
+  const { c, to } = withTerrain('leads');
+  assert.ok(!c.canJump(to));
+});
+
+test('an ark that jumps to beside a star swings round it', () => {
+  const { c, to } = withTerrain('swing', true);
+  c.jump(to);
+  assert.ok(c.state.swung);
+});
+
+test('but not if it has a battle there', () => {
+  const { c, to } = withTerrain('swing', true);
+  Object.assign(c.state, { flagship: to, escorts: [] });
+  c.jump(to);
+  assert.deepEqual([c.state.battle, c.state.swung], ['flagship', undefined]);
+});
+
+test('an ark that can still move after its work can jump too', () => {
+  const c = at({ wormhole: 1, drive: 3 });
+  c.state.acted = true;
+  assert.ok(c.canJump(away(c, 6)));
 });
 
 test('the map offers to jump where the ark can\'t go by itself', () => {
@@ -330,6 +481,13 @@ test('when the ark last jumped and took a battle back is kept', () => {
   c.state.tookBack = 12;
   assert.deepEqual([reload(c).jumpWait, reload(c).takeBackWait], [5, 2]);
 });
+
+for (const when of ['jumped', 'tookBack'] as const) {
+  test(`a campaign whose ${when} is no turn is not read`, () => {
+    const { state, rules } = at();
+    assert.equal(parseCampaign(JSON.stringify({ ...state, [when]: 'x' }), rules, ships, upgrades), null);
+  });
+}
 
 // ---------------------------------------------------------------- graft lab
 

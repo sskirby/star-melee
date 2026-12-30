@@ -167,7 +167,7 @@ const flown = (g: Game, i: number): number => lastFlown((g.world?.ships ?? []).f
 
 /** A dot for each ship that player i has besides the one in the fight, or their team besides those: full while it is still to come. More than there is room for are a number. */
 export function ShipsLeft({ g, i }: PlayerProps) {
-  const { world } = g, fleet = world?.fleets[i] ?? [], after = 1 + flown(g, i), left = fleet.length - after;
+  const { world } = g, fleet = world?.fleets[i] ?? [], after = 1 + flown(g, i), left = fleet.length - after + (world?.ships.some((s) => s.returns && world.fleets[s.player] === fleet) ? 1 : 0);
   const started = world?.teamed ? Math.max(1, world.sides.filter((s, j) => s === world.sides[i] && !world.late[j]).length) : 1; // (partners share the dots: those after the ships they started in, but not in the seats that were empty then)
   if (fleet.length <= started || (g.melee.mission && world!.holdOut && world!.sides[i] !== OURS) /* more than ever come */) return null;
   return (
@@ -179,8 +179,8 @@ export function ShipsLeft({ g, i }: PlayerProps) {
 
 // ---------------------------------------------------------------- the result
 
-/** Which of the ships that player p has, alone or with partners, are gone: those that have flown, aren't in the fight and didn't fly off at its end. */
-const isLost = (g: Game, p: number, k: number): boolean => k <= flown(g, p) && !g.world!.ships.some((s) => (s.alive || s.left) && s.nth === k && g.world!.fleets[s.player] === g.world!.fleets[p]);
+/** Which of the ships that player p has, alone or with partners, are gone: those that have flown, aren't in the fight nor on their way back to it, and didn't fly off at its end. */
+const isLost = (g: Game, p: number, k: number): boolean => k <= flown(g, p) && !g.world!.ships.some((s) => (s.alive || s.left || s.returns) && s.nth === k && g.world!.fleets[s.player] === g.world!.fleets[p]);
 
 /** How a mission ended, and why. */
 function missionResult(g: Game, world: World, ships: number): Result {

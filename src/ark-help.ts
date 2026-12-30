@@ -4,7 +4,7 @@
 import { HALF_TURN, normAngle, QUARTER_TURN, turned } from './angles.ts';
 import { spawnProjectile } from './sim/projectiles.ts';
 import { orbitVelocity } from './sim/power-ups.ts';
-import { lastFlown, partnersOf, shipAfter, waitOf } from './sim/gates.ts';
+import { lastFlown, partnersOf, shipAfter, shipsToCome, waitOf } from './sim/gates.ts';
 import { turnCoat, turncoatSeat } from './sim/turncoat.ts';
 import { cos, sin } from './trig.ts';
 import type { World } from './sim.ts';
@@ -59,6 +59,9 @@ function turnable(world: World, s: Ship): Ship | undefined {
   const far = (o: Ship) => world.arena.distance(s, o);
   return world.ships.filter((o) => o.alive && o.side !== ARKS && !o.flagship && o.cloak <= 0).sort((a, b) => far(a) - far(b))[0];
 }
+
+/** Is there an enemy ship that the codes could work on, now or later in the battle? */
+export const hasTurnable = (world: World): boolean => turncoatSeat(world, ARKS) >= 0 && world.ships.some((s) => s.side !== ARKS && ((s.alive && !s.flagship) || shipsToCome(world, s) > 0));
 
 /** The ship that would come in early, if there is one left in reserve. */
 export function nextInReserve(world: World): ShipConfig | undefined {

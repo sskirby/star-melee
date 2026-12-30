@@ -458,7 +458,7 @@ export function marketNews(c: Campaign): string {
 
 export const END_TURN: MapAction = { id: 'end', label: 'End turn', run: (c) => c.endTurn() };
 export const mayEndTurn = (c: Campaign): boolean => !c.state.battle && !c.state.over;
-/** Could the ark still move this turn, or do something where it is, other than trade? Then ending the turn takes holding the button, so that nobody skips it by mistake. */
+/** Could the ark still move this turn, or do something where it is, other than trade? Then ending the turn takes holding the button, so that nobody skips it by mistake. (Not for a probe or a jump that is ready: it still is in the next turn.) */
 export const hasWorkLeft = (c: Campaign): boolean => mayEndTurn(c) && (c.reach.size > 0 || actionsAt(c, c.state.ark).some((a) => a.opens !== 'market'));
 
 /** The six ways of a probe, as `Campaign.probeWay` counts them. */

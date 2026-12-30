@@ -262,7 +262,7 @@ export function settled(c: Campaign, [ours, theirs]: readonly (readonly number[]
     state.acted = false;
   }
   const trust = (place.held && isHome(c, place)) /* (that has counted) */ || (convoy && !stopped) /* (which is nothing won) */ ? null : wonAt(c, place);
-  return both({ metal: 0, crew: rescued, blueprints: learnt, lost, ...home, ...c.scanned(beaten) }, both(both(both(gained, trust), retreat), spoils))!;
+  return both({ metal: 0, crew: rescued, blueprints: learnt, lost, ...home, ...(convoy && !stopped ? { lostBattle: true } : {}) /* (it got away) */, ...c.scanned(beaten) }, both(both(both(gained, trust), retreat), spoils))!;
 }
 
 /**
