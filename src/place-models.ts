@@ -2,8 +2,8 @@
 // src/portraits.ts takes their pictures. +Z is up, and the map sees them from the front (-Y) and above. About 2 across.
 
 import * as THREE from 'three';
-import { FULL_TURN } from './angles.ts';
-import { mergeHull } from './hull-merge.ts';
+import { FULL_TURN, QUARTER_TURN } from './angles.ts';
+import { markMoving, mergeHull } from './hull-merge.ts';
 import { dish, hatch, mast, row, steel } from './hulls/parts.ts';
 import { sculpt } from './hulls/shapes.ts';
 import { layPlating, toolkit, type Toolkit, type XYZ } from './models.ts';
@@ -11,7 +11,7 @@ import { buildRock } from './rocks.ts';
 import { ROCKS } from './rockgen.ts';
 import type { Color, PlaceLook } from './types.ts';
 
-const QUARTER = FULL_TURN / 4, SIDES = [1, -1];
+const SIDES = [1, -1];
 const PALE = '#b4bdca', GREY = '#7d8798', AMBER = '#ffb84a', WARM = '#ffe0a0', TEAL = '#6ff5dc', RED = '#ff5a46';
 
 /** Adds the model to `g`. `seed` picks the rock it stands on, if there is one. */
@@ -39,9 +39,9 @@ function tower(k: Toolkit, g: THREE.Object3D, [x, y, z]: XYZ, height: number, fo
     }
   }
 }
-/** An asteroid, stretched to `size`. */
+/** An asteroid, stretched to `size`. It stays a mesh of its own: its shape may still be on its way, and it is lit as stretched. */
 const rock = (g: THREE.Object3D, seed: number, size: XYZ, at: XYZ, color = '#a89a8c') => {
-  const r = buildRock(seed % ROCKS.length, color, 100);
+  const r = markMoving(buildRock(seed % ROCKS.length, color, 100));
   r.scale.set(...size);
   r.position.set(...at);
   g.add(r);
@@ -60,7 +60,7 @@ const BUILDERS: Partial<Record<PlaceLook, Builder>> = {
     tower(k, g, [-0.3, -0.3, 0.2], 1.05, 0.3, 0.09, yellow, 0.035);
     k.mesh(k.rbox(0.3, 0.3, 0.14, 0.03), metal, [-0.3, -0.3, 1.28], g);
     lamp(k, g, [-0.3, -0.3, 1.42], 0.05, RED);
-    k.mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.95, 10).rotateX(QUARTER), metal, [-0.3, -0.3, 0.72], g);
+    k.mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.95, 10).rotateX(QUARTER_TURN), metal, [-0.3, -0.3, 0.72], g);
     // The camp: a slab with huts, bins of ore, and an arm that reaches out for the freighter.
     k.mesh(k.rbox(0.72, 0.5, 0.12, 0.03), k.hull(GREY), [0.42, -0.1, 0.3], g);
     k.mesh(k.rbox(0.26, 0.24, 0.26, 0.03), k.hull(PALE), [0.28, 0, 0.48], g);
@@ -85,7 +85,7 @@ const BUILDERS: Partial<Record<PlaceLook, Builder>> = {
       const a = (FULL_TURN * i) / 8, s = new THREE.Group();
       s.rotation.z = a;
       g.add(s);
-      if (i % 2 === 0) k.mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.7, 10).rotateZ(QUARTER), metal, [0.5, 0, 0], s);
+      if (i % 2 === 0) k.mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.7, 10).rotateZ(QUARTER_TURN), metal, [0.5, 0, 0], s);
       k.mesh(k.rbox(0.3, 0.3, 0.24, 0.05), grey, [0.88, 0, 0.02], s);
       k.greebles(s, 4, [0.78, 0.98], [0.02, 0.12], 0.13, 0.08);
     }
@@ -137,8 +137,8 @@ const BUILDERS: Partial<Record<PlaceLook, Builder>> = {
     // The bow, in bands of plates with a bridge, turrets and hatches, and a ragged edge where the plating stops.
     const flat = 0.72, bow = k.lathe([[0.02, 0.36], [0.34, 0.35], [0.36, 0.33], [0.62, 0.27], [0.64, 0.25], [0.88, 0.14], [1.02, 0.05], [1.05, 0]], 36).scale(1, 1, flat);
     k.mesh(bow, plated, [0, 0, 0], ship);
-    for (const [x, r] of [[0.1, 0.365], [0.35, 0.35], [0.63, 0.27]]) k.mesh(new THREE.TorusGeometry(r, 0.014, 6, 40).rotateY(QUARTER).scale(1, 1, flat), metal, [x, 0, 0], ship);
-    for (let i = 0; i < 9; i++) { const a = (FULL_TURN * i) / 18, long = 0.08 + ((i * 7) % 5) * 0.035; k.mesh(k.rbox(long, 0.1, 0.02, 0.006), i % 3 ? plated : pale, [0.02 - long / 2, Math.cos(a) * 0.355, Math.sin(a) * 0.355 * flat], ship).rotation.x = a - QUARTER; }
+    for (const [x, r] of [[0.1, 0.365], [0.35, 0.35], [0.63, 0.27]]) k.mesh(new THREE.TorusGeometry(r, 0.014, 6, 40).rotateY(QUARTER_TURN).scale(1, 1, flat), metal, [x, 0, 0], ship);
+    for (let i = 0; i < 9; i++) { const a = (FULL_TURN * i) / 18, long = 0.08 + ((i * 7) % 5) * 0.035; k.mesh(k.rbox(long, 0.1, 0.02, 0.006), i % 3 ? plated : pale, [0.02 - long / 2, Math.cos(a) * 0.355, Math.sin(a) * 0.355 * flat], ship).rotation.x = a - QUARTER_TURN; }
     k.mesh(k.rbox(0.3, 0.2, 0.12, 0.03), pale, [0.26, 0, 0.29], ship);
     k.mesh(k.rbox(0.16, 0.14, 0.1, 0.03), pale, [0.24, 0, 0.38], ship);
     k.windows(ship, [0.18, -0.075, 0.39], [0.3, -0.075, 0.39], 4, 0.022, '#bfe6ff');
@@ -147,11 +147,11 @@ const BUILDERS: Partial<Record<PlaceLook, Builder>> = {
     k.greebles(ship, 9, [0.05, 0.5], [0.08, 0.2], 0.23, 0.05);
     for (const z of [0.02, 0.09]) k.windows(ship, [0.08, -0.36, z], [0.5, -0.31, z], 9, 0.02, WARM);
     // The stern: ribs, stringers, two decks and a reactor that already glows.
-    for (let i = 0; i < 9; i++) k.mesh(new THREE.TorusGeometry(0.35 - i * 0.008, i % 2 ? 0.014 : 0.022, 6, 32).rotateY(QUARTER).scale(1, 1, flat), orange, [-0.08 - i * 0.1, 0, 0], ship);
+    for (let i = 0; i < 9; i++) k.mesh(new THREE.TorusGeometry(0.35 - i * 0.008, i % 2 ? 0.014 : 0.022, 6, 32).rotateY(QUARTER_TURN).scale(1, 1, flat), orange, [-0.08 - i * 0.1, 0, 0], ship);
     for (let i = 0; i < 10; i++) { const a = (FULL_TURN * i) / 10; bar(k, ship, [-0.9, Math.cos(a) * 0.28, Math.sin(a) * 0.28 * flat], [0, Math.cos(a) * 0.35, Math.sin(a) * 0.35 * flat], 0.011, orange); }
     for (const z of [-0.1, 0.04]) k.mesh(new THREE.BoxGeometry(0.84, 0.5, 0.012), dark, [-0.46, 0, z], ship);
     k.mesh(k.lathe([[-0.18, 0], [-0.17, 0.1], [0.17, 0.1], [0.18, 0]], 20), metal, [-0.42, 0, 0.1], ship);
-    for (const x of [-0.52, -0.42, -0.32]) k.mesh(new THREE.TorusGeometry(0.102, 0.016, 6, 24).rotateY(QUARTER), k.glow('#5fd0ff', 1.5, 1), [x, 0, 0.1], ship);
+    for (const x of [-0.52, -0.42, -0.32]) k.mesh(new THREE.TorusGeometry(0.102, 0.016, 6, 24).rotateY(QUARTER_TURN), k.glow('#5fd0ff', 1.5, 1), [x, 0, 0.1], ship);
     for (const y of [-0.15, 0, 0.15]) k.nozzle(ship, -0.92, y, 0, 0.085);
     // The arches, with a rail for the crane along the tops of them.
     for (const x of [-1, 1]) {
@@ -170,13 +170,13 @@ const BUILDERS: Partial<Record<PlaceLook, Builder>> = {
   // A ring of heavy segments that stands up, with claws that hold the light in it.
   gate(k, g) {
     const pale = k.hull(PALE), dark = k.hull('#4b5669'), ring = new THREE.Group();
-    ring.rotation.set(QUARTER * 0.62, 0.5, 0);
+    ring.rotation.set(QUARTER_TURN * 0.62, 0.5, 0);
     g.add(ring);
     k.mesh(new THREE.TorusGeometry(0.86, 0.12, 12, 72), dark, [0, 0, 0], ring);
     for (let i = 0; i < 12; i++) {
       const s = new THREE.Group(); s.rotation.z = (FULL_TURN * i) / 12; ring.add(s);
       k.mesh(k.rbox(0.24, 0.3, 0.32, 0.04), i % 2 ? pale : dark, [0.88, 0, 0], s);
-      if (i % 2) { k.mesh(new THREE.ConeGeometry(0.06, 0.2, 6).rotateZ(QUARTER), pale, [0.7, 0, 0], s); k.mesh(new THREE.BoxGeometry(0.1, 0.12, 0.34), k.glow(RED, 1.4, 1), [0.9, 0, 0], s); }
+      if (i % 2) { k.mesh(new THREE.ConeGeometry(0.06, 0.2, 6).rotateZ(QUARTER_TURN), pale, [0.7, 0, 0], s); k.mesh(new THREE.BoxGeometry(0.1, 0.12, 0.34), k.glow(RED, 1.4, 1), [0.9, 0, 0], s); }
     }
     // The light in it: a disc that is white in the middle and dark blue at the rim, wound by its arms.
     const rim = new THREE.Color('#1238a8'), sky = new THREE.Color('#3f9bff'), white = new THREE.Color('#e6f7ff');
@@ -203,12 +203,12 @@ const BUILDERS: Partial<Record<PlaceLook, Builder>> = {
     tower(k, g, [0, 0, -0.05], 1.2, 0.26, 0.06, metal, 0.032, 5);
     for (const [turn, z, r] of [[-2.3, 0.3, 0.3], [-0.75, 0.62, 0.24], [2, 0.8, 0.2]]) { const d = new THREE.Group(); d.rotation.z = turn; d.position.z = z; g.add(d); dish(k, d, [0.24, 0, -r], r); }
     k.greebles(g, 10, [-0.42, 0.42], [0.24, 0.44], -0.24, 0.1);
-    for (const x of SIDES) { k.turret(g, [x * 0.44, -0.22, -0.26], 0.07, -QUARTER); mast(k, g, [x * 0.5, 0.2, -0.26], 0.4, 2); }
+    for (const x of SIDES) { k.turret(g, [x * 0.44, -0.22, -0.26], 0.07, -QUARTER_TURN); mast(k, g, [x * 0.5, 0.2, -0.26], 0.4, 2); }
     k.windows(g, [-0.14, -0.215, -0.14], [0.14, -0.215, -0.14], 4, 0.04, RED);
-    for (const z of [0.4, 0.8]) k.mesh(new THREE.TorusGeometry(0.26 - z * 0.12, 0.03, 6, 4), metal, [0, 0, z], g).rotation.z = QUARTER / 2;
-    k.mesh(new THREE.CylinderGeometry(0.015, 0.03, 0.3, 6).rotateX(QUARTER), metal, [0, 0, 1.28], g);
+    for (const z of [0.4, 0.8]) k.mesh(new THREE.TorusGeometry(0.26 - z * 0.12, 0.03, 6, 4), metal, [0, 0, z], g).rotation.z = QUARTER_TURN / 2;
+    k.mesh(new THREE.CylinderGeometry(0.015, 0.03, 0.3, 6).rotateX(QUARTER_TURN), metal, [0, 0, 1.28], g);
     lamp(k, g, [0, 0, 1.44], 0.085, RED, 2.2);
-    for (const [i, r] of [0.34, 0.54].entries()) for (const s of [0, 2]) k.mesh(new THREE.TorusGeometry(r, 0.024, 6, 20, 1.1), k.glow(RED, 1.5 - i * 0.5, 0.95 - i * 0.3), [0, 0, 1.44], g).rotation.set(QUARTER * 0.62, 0, 0), g.children.at(-1)!.rotateZ(s * QUARTER - 0.55);
+    for (const [i, r] of [0.34, 0.54].entries()) for (const s of [0, 2]) k.mesh(new THREE.TorusGeometry(r, 0.024, 6, 20, 1.1), k.glow(RED, 1.5 - i * 0.5, 0.95 - i * 0.3), [0, 0, 1.44], g).rotation.set(QUARTER_TURN * 0.62, 0, 0), g.children.at(-1)!.rotateZ(s * QUARTER_TURN - 0.55);
   },
 
   // A great dish on a rock, that listens, with a hut under it.
@@ -251,7 +251,7 @@ const BUILDERS: Partial<Record<PlaceLook, Builder>> = {
     }
     for (let i = 0; i < 16; i++) { const a = (FULL_TURN * (i + k.rng() * 0.6)) / 16, r = 0.47 + k.rng() * 0.08; k.mesh(k.rbox(0.07, 0.07, 0.06 + k.rng() * 0.07, 0.01), k.hull(['#a8553c', '#4f7f9c', '#c8963c', '#6f8a4c'][i % 4]), [Math.cos(a) * r, Math.sin(a) * r, 0.08], g).rotation.z = a; }
     bar(k, g, [0, 0, 0.5], [0, 0, 1.02], 0.03, metal);
-    k.mesh(new THREE.TorusGeometry(0.17, 0.035, 8, 24).rotateX(QUARTER * 0.62), k.glow('#ff5ad0', 1.7, 1), [0, 0, 1.12], g);
+    k.mesh(new THREE.TorusGeometry(0.17, 0.035, 8, 24).rotateX(QUARTER_TURN * 0.62), k.glow('#ff5ad0', 1.7, 1), [0, 0, 1.12], g);
     k.mesh(new THREE.OctahedronGeometry(0.08), k.glow('#ffe27a', 1.7, 1), [0, 0, 1.12], g);
     for (let line = 0; line < 6; line++) for (let i = 1; i < 6; i++) { const a = (FULL_TURN * line) / 6 + 0.35, t = i / 6; k.mesh(new THREE.SphereGeometry(0.034, 8, 6), k.glow(colors[(i + line) % 5], 1.7, 1), [Math.cos(a) * t * 0.95, Math.sin(a) * t * 0.95, 1 - t * 0.85 - Math.sin(t * Math.PI) * 0.16], g); }
   },
@@ -286,13 +286,13 @@ const BUILDERS: Partial<Record<PlaceLook, Builder>> = {
     // The needle: four blades of stone a little apart, with the light between them, and bands of gold.
     for (let i = 0; i < 4; i++) {
       const s = new THREE.Group(); s.rotation.z = (FULL_TURN * (i + 0.5)) / 4; g.add(s);
-      const blade = k.slab(k.outline([[0.17, -0.2], [0.33, -0.1], [0.38, 0.18], [0.27, 0.75], [0.12, 1.3], [0.12, 0.6]]), 0.17, 0.05, 1).rotateX(QUARTER);
+      const blade = k.slab(k.outline([[0.17, -0.2], [0.33, -0.1], [0.38, 0.18], [0.27, 0.75], [0.12, 1.3], [0.12, 0.6]]), 0.17, 0.05, 1).rotateX(QUARTER_TURN);
       k.mesh(blade, carved, [0, 0, 0], s);
-      k.mesh(k.slab(k.outline([[0.24, -0.02], [0.335, 0.18], [0.24, 0.66], [0.2, 0.62], [0.27, 0.18], [0.2, 0.02]]), 0.07, 0.012, 1).rotateX(QUARTER), gold, [0.07, 0, 0], s);
+      k.mesh(k.slab(k.outline([[0.24, -0.02], [0.335, 0.18], [0.24, 0.66], [0.2, 0.62], [0.27, 0.18], [0.2, 0.02]]), 0.07, 0.012, 1).rotateX(QUARTER_TURN), gold, [0.07, 0, 0], s);
       for (let n = 0; n < 6; n++) for (const side of SIDES) k.mesh(new THREE.BoxGeometry(0.05 + 0.03 * k.rng(), 0.012, 0.018), light, [0.25 - n * 0.006, side * 0.138, 0.05 + n * 0.09], s);
     }
-    k.mesh(new THREE.CylinderGeometry(0.07, 0.15, 1.7, 12).rotateX(QUARTER), k.glow('#d8fff6', 1.5, 1), [0, 0, 0.45], g);
-    k.mesh(new THREE.CylinderGeometry(0.1, 0.32, 1.1, 24, 1, true).rotateX(QUARTER), soft, [0, 0, 0.3], g);
+    k.mesh(new THREE.CylinderGeometry(0.07, 0.15, 1.7, 12).rotateX(QUARTER_TURN), k.glow('#d8fff6', 1.5, 1), [0, 0, 0.45], g);
+    k.mesh(new THREE.CylinderGeometry(0.1, 0.32, 1.1, 24, 1, true).rotateX(QUARTER_TURN), soft, [0, 0, 0.3], g);
     // Over it a crown that floats: a crystal in two hoops.
     k.mesh(new THREE.OctahedronGeometry(0.11), k.glow('#d8fff6', 1.4, 1), [0, 0, 1.42], g).scale.z = 1.5;
     for (const [r, tip, turn] of [[0.25, 0.4, 0.3], [0.19, -0.7, 1.4]]) k.mesh(new THREE.TorusGeometry(r, 0.016, 8, 40), gold, [0, 0, 1.42], g).rotation.set(tip, turn * 0.3, turn);
@@ -316,7 +316,7 @@ const BUILDERS: Partial<Record<PlaceLook, Builder>> = {
     for (const s of SIDES) k.mesh(k.rbox(0.3, 0.26, 0.05, 0.02), pale, [-0.5, s * 0.42, 0], boat);
     bar(k, g, [0.05, 0, 0.3], [0.05, 0, 0.92], 0.025, steel(k));
     lamp(k, g, [0.05, 0, 0.98], 0.1, AMBER, 2);
-    for (const [i, r] of [0.34, 0.56].entries()) for (const s of [0, 2]) { const m = k.mesh(new THREE.TorusGeometry(r, 0.026, 6, 20, 1.1), k.glow(AMBER, 1.5 - i * 0.4, 0.95 - i * 0.3), [0.05, 0, 0.98], g); m.rotation.x = QUARTER * 0.62; m.rotateZ(s * QUARTER - 0.55); }
+    for (const [i, r] of [0.34, 0.56].entries()) for (const s of [0, 2]) { const m = k.mesh(new THREE.TorusGeometry(r, 0.026, 6, 20, 1.1), k.glow(AMBER, 1.5 - i * 0.4, 0.95 - i * 0.3), [0.05, 0, 0.98], g); m.rotation.x = QUARTER_TURN * 0.62; m.rotateZ(s * QUARTER_TURN - 0.55); }
   },
 
   // The nest of a beast, which lies in the middle of it: eggs that glow, in a ring of ribs and slime.
@@ -360,6 +360,9 @@ const BUILDERS: Partial<Record<PlaceLook, Builder>> = {
 
 /** Is there a model of such a place? The rest are ships, wrecks and planets, which have models of their own. */
 export const hasPlaceModel = (look: PlaceLook): boolean => !!BUILDERS[look];
+
+/** Does such a place stand on a rock, so that `seed` makes a difference? */
+export const standsOnRock = (look: PlaceLook): boolean => look === 'mine' || look === 'listeningPost';
 
 /** How far (radians) some of them are turned to show a side. */
 const TURNED: Partial<Record<PlaceLook, number>> = { shipyard: 0.32 };

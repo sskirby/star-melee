@@ -9,7 +9,7 @@ import { freeTree } from './dispose.ts';
 import { blackHoleView, CORONA, DISC, starView } from './fx/bodies.ts';
 import { PlanetLook } from './fx/planet.ts';
 import { buildShipModel } from './models.ts';
-import { placeModel } from './place-models.ts';
+import { placeModel, standsOnRock } from './place-models.ts';
 import { addLights, type Renderer } from './render.ts';
 import { ROCKS } from './rockgen.ts';
 import { buildRock } from './rocks.ts';
@@ -64,7 +64,7 @@ export class Portraits {
   planet(game: GameConfig, seed: number, type?: string): Portrait | null { return this.get(`planet ${seed} ${type}`, () => planetModel(game, seed, type)); }
 
   /** The model of a place on the campaign's map, for those that have one (hasPlaceModel). Which rock it stands on goes by the number. */
-  place(look: PlaceLook, seed: number): Portrait | null { const n = seed % ROCK_CHOICE; return this.get(`place ${look} ${n}`, () => placePicture(look, n)); }
+  place(look: PlaceLook, seed: number): Portrait | null { const n = standsOnRock(look) ? seed % ROCK_CHOICE : 0; return this.get(`place ${look} ${n}`, () => placePicture(look, n)); }
 
   /** A star or a black hole with its disc: which of them, if there are several, and its looks go by the number. */
   body(game: GameConfig, seed: number, kind: 'star' | 'blackHole'): Portrait | null { return this.get(`${kind} ${seed}`, () => bodyModel(game, seed, kind)); }
@@ -107,7 +107,7 @@ export class Portraits {
     if (!this.scene) addLights(this.scene = new THREE.Scene());
     const { scene } = this, holder = new THREE.Group();
     scene.environment = environment;
-    const box = new THREE.Box3().setFromObject(obj), size = box.getSize(new THREE.Vector3()), middle = box.getCenter(new THREE.Vector3());
+    const box = new THREE.Box3().setFromObject(obj, true), size = box.getSize(new THREE.Vector3()), middle = box.getCenter(new THREE.Vector3());
     const reach = (across ?? Math.max(size.x, size.y)) / 2 / FILLS;
     if (across === undefined) obj.position.sub(middle);
     holder.add(obj);

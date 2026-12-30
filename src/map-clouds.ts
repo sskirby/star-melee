@@ -3,8 +3,8 @@
 
 import { angleOf } from './angles.ts';
 import { clamp, type Rng } from './util.ts';
-import { clamp01, lerp, rampDown, smooth } from './curves.ts';
-import { makeNoise } from './texgen.ts';
+import { clamp01, lerp, rampDown } from './curves.ts';
+import { makeNoise, smooth } from './texgen.ts';
 
 export type CloudLook = 'cyclone' | 'nebula' | 'dust';
 /** A spot on the map before it is tilted, in hexes (as `hexCentre` has them). */
@@ -28,9 +28,6 @@ const ARMS = 3, WINDING = 2.4;
 /** The eye of the storm and the bright wall round it, as shares of the spiral. */
 const EYE = { from: 0.05, to: 0.17, wall: 0.2, thick: 0.09 };
 
-/** 0 up to `from`, 1 from `to` on, and smooth between them. */
-const between = (from: number, to: number, x: number): number => smooth((x - from) / (to - from));
-
 /** The colour `at` this share of the way through the list. */
 function blend(colors: readonly Rgb[], at: number): Rgb {
   const x = clamp01(at) * (colors.length - 1), i = clamp(Math.floor(x), 0, colors.length - 2), [a, b] = [colors[i], colors[i + 1]];
@@ -53,8 +50,8 @@ export function cloudOver(look: CloudLook, hexes: readonly MapSpot[], inSight: r
       if (!there) return nothing;
       const turn = angleOf(x - eye.x, y - eye.y) + fbm(x * 1.2, y * 1.2, 2, 3) * 0.5 + Math.log(r + 0.09) * WINDING, arm = 0.5 + 0.5 * Math.cos(turn * ARMS);
       const body = (0.32 + 0.68 * arm) * (0.75 + 0.9 * fbm(Math.cos(turn) * 1.6 + r * 1.4, Math.sin(turn) * 1.6, r * 5, 4));
-      const wall = Math.exp(-(((r - EYE.wall) / EYE.thick) ** 2)), outside = between(EYE.from, EYE.to, r), rim = 1 - between(0.72 + 0.2 * arm, 1.06, r);
-      return [...blend(colors, (body * 0.85 + wall * 0.55) * outside), rim * between(0.02, 0.3, there) * clamp01(0.3 + body * 0.95 + wall) * lerp(0.75, 1, outside)];
+      const wall = Math.exp(-(((r - EYE.wall) / EYE.thick) ** 2)), outside = smooth(EYE.from, EYE.to, r), rim = 1 - smooth(0.72 + 0.2 * arm, 1.06, r);
+      return [...blend(colors, (body * 0.85 + wall * 0.55) * outside), rim * smooth(0.02, 0.3, there) * clamp01(0.3 + body * 0.95 + wall) * lerp(0.75, 1, outside)];
     };
   }
   const nebula = look === 'nebula', scale = nebula ? 0.8 : 0.95, curl = nebula ? 0.6 : 1.6;
@@ -65,7 +62,7 @@ export function cloudOver(look: CloudLook, hexes: readonly MapSpot[], inSight: r
     if (!there) return nothing;
     const thick = thickness(x, y), light = (thick - thickness(x - 0.07, y - 0.1)) * 2; // (from the upper left)
     const shade = nebula ? 0.42 + 1.3 * fbm(x * 0.8, y * 0.8, 12, 3) + light * 0.12 : 0.32 + (thick - 0.5) * 0.4 + light;
-    return [...blend(colors, shade), between(nebula ? 0.05 : 0.25, nebula ? 0.75 : 0.95, there * (0.5 + 0.95 * thick)) * (nebula ? 0.8 : 0.4)];
+    return [...blend(colors, shade), smooth(nebula ? 0.05 : 0.25, nebula ? 0.75 : 0.95, there * (0.5 + 0.95 * thick)) * (nebula ? 0.8 : 0.4)];
   };
 }
 

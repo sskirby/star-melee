@@ -5,7 +5,8 @@ import * as THREE from 'three';
 import './chance.ts';
 import { fakeCanvas } from './fakes/canvas.ts';
 import { freeTree } from '../src/dispose.ts';
-import { hasPlaceModel, placeModel } from '../src/place-models.ts';
+import { hasPlaceModel, placeModel, standsOnRock } from '../src/place-models.ts';
+import { buildRock } from '../src/rocks.ts';
 import { loadConfig } from '../src/config.ts';
 import { readJson } from './helpers.ts';
 import type { PlaceLook } from '../src/types.ts';
@@ -32,3 +33,14 @@ for (const look of looks.filter((l) => !OTHERWISE.includes(l))) {
 }
 
 for (const look of OTHERWISE) test(`the ${look} on the campaign's map is drawn without a model of its own`, () => assert.equal(hasPlaceModel(look), false));
+
+// (So the rock gets its shape, though that may come after the model is built, and is lit as it is stretched.)
+for (const look of looks.filter(hasPlaceModel)) {
+  test(`the ${look} ${standsOnRock(look) ? 'stands on a rock that the arena has too' : 'has no rock of its own'}`, () => {
+    const model = placeModel(look, 2), rock = buildRock(2, '#ffffff', 100);
+    let rocks = 0;
+    model.traverse((o) => { if (o instanceof THREE.Mesh && o.geometry === rock.geometry) rocks++; });
+    assert.equal(rocks, standsOnRock(look) ? 1 : 0);
+    freeTree(model);
+  });
+}
