@@ -314,6 +314,19 @@ test('a boarder let go between the central body and a singularity is put down cl
   assert.ok(w.events.some((e) => e.type === 'dock' && e.id === s.id));
 });
 
+test('a boarder let go between the central body and a singularity goes where there is room, though its ship is beyond the singularity', () => {
+  const { w, s, t } = duel('ravager_hulk', 'dominion_wedge', { rules: weightless });
+  Object.assign(t, { x: w.centralBody.r + t.r + 60, y: 0 });
+  Object.assign(s, { x: t.x + 700, y: 0 });
+  open(w, t, t.x + t.r + 20, 0).t = 99;
+  w.useAbility(s, 'secondary');
+  const d = w.drones.find((one) => one.type === 'boarder')!;
+  Object.assign(d, { attached: t, drain: 0, x: t.x + t.r, y: 0 });
+  latchTo(w, d, t);
+  w.step([]);
+  assert.ok(d.alive && w.clearOfBodies(d, d.r), `at ${d.x}, ${d.y}`);
+});
+
 test('a fighter on its way home round the central body doesn\'t dodge that into a singularity', () => {
   for (const [dx, dy] of [[-250, 30], [-300, 30], [-200, 40], [-150, 50], [25, 125], [-100, 100]]) {
     const { w, s, t } = duel('bastion_carrier', 'dominion_wedge', { rules: weightless });
