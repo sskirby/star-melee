@@ -17,13 +17,13 @@ export type Trouble =
   | 'check-not-started'
   /** The service's timer can't do its work: starting the check, deleting old runs, or counting them. */
   | 'timer-failed'
-  /** The service broke down over a request, which got no answer. */
+  /** The service broke down over a request, which was answered with a bare 500. */
   | 'request-failed';
 
 /** The words and the place of an error, as Sentry has them: its `frames` begin with the outermost. */
 export function exceptionOf(message: string, cause: unknown): object {
   const { name = 'Error', stack = '' } = cause instanceof Error ? cause : {};
-  const frames = [...stack.matchAll(/^\s+at (?:(?:async )?(.+?) \()?(.+?):(\d+):(\d+)\)?$/gm)]
+  const frames = [...stack.matchAll(/^\s+at (?:async )?(?:(.+?) \()?(.+?):(\d+):(\d+)\)?$/gm)]
     .map(([, fn, filename, lineno, colno]) => ({ function: fn ?? '?', filename, lineno: Number(lineno), colno: Number(colno), in_app: !filename.startsWith('node:') })).reverse();
   const said = cause instanceof Error ? cause.message : String(cause);
   return { values: [{ type: name, value: `${message}: ${said}`, ...(frames.length && { stacktrace: { frames } }) }] };

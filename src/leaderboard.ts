@@ -46,10 +46,16 @@ const REFUSALS: readonly Refusal[] = ['too-often', 'not-a-run', 'name', 'sent-be
 
 const whole = (n: unknown): n is number => Number.isSafeInteger(n) && (n as number) >= 0;
 
+/** What an answer of the service's says. Throws in our own words if that is nothing: the browser's quote what is around a fault, which can be a player's name. */
+export function saidIn({ ok, status }: Response, text: string): unknown {
+  if (!ok) throw new Error(`Status ${status}`);
+  try { return JSON.parse(text); } catch { throw new Error('No JSON'); }
+}
+
 /** The runs in the service's answer that this copy of the game can show (a newer service may say things differently). Throws if it holds no list. */
 export function shownRuns(answer: unknown): ShownRun[] {
   const runs = (answer as { runs?: unknown } | null)?.runs;
-  if (!Array.isArray(runs)) throw new Error(`No list of runs${typeof (answer as { status?: unknown } | null)?.status === 'number' ? `, but status ${(answer as { status: number }).status}` : ''}`);
+  if (!Array.isArray(runs)) throw new Error('No list of runs');
   return runs.filter((r: Partial<ShownRun> | null) => r && typeof r.name === 'string' && typeof r.ship === 'string'
     && [r.id, r.points, r.won, r.of, r.repairs].every(whole) && Array.isArray(r.upgrades) && r.upgrades.every((id) => typeof id === 'string'))
     .map((r) => ({ ...r, balance: whole(r.balance) ? r.balance : null })) as ShownRun[];
@@ -157,7 +163,7 @@ export class Leaderboard {
       const res = await fetch(`${LEADERBOARD_URL}?season=${season}`, { cache, signal: AbortSignal.timeout(GIVE_UP_MS) });
       const text = await res.text();
       answered = true;
-      const runs = shownRuns(res.ok ? JSON.parse(text) : { status: res.status });
+      const runs = shownRuns(saidIn(res, text));
       await this.findMine(); // (before the list is seen)
       this.show(season, runs);
     } catch (cause) {
@@ -222,7 +228,7 @@ export class Leaderboard {
       const res = await fetch(day === undefined ? `${LEADERBOARD_URL}?season=${SEASON}` : `${LEADERBOARD_URL}/daily?day=${day}`, { signal: AbortSignal.timeout(GIVE_UP_MS) });
       const text = await res.text();
       answered = true;
-      return shownRuns(JSON.parse(text));
+      return shownRuns(saidIn(res, text));
     } catch (cause) {
       this.report('A finished run\'s place can\'t be looked up', 'The leaderboard could not be reached to look up a run\'s place', cause, answered);
       return null;

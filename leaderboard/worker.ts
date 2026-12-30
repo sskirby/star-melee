@@ -298,7 +298,7 @@ async function erase(request: Request, env: Env): Promise<Response> {
 
 /** Requests that break down are reported this far apart by each copy of the Worker, or a database that is down would send a report for every visitor. */
 const REPORT_MS = 10 * 60_000;
-const reported = new WeakMap<Database, number>();
+const reported = new Map<Database | undefined, number>(); // (a faulty deploy can leave the database out)
 
 async function answerTo(request: Request, env: Env, context: Context): Promise<Response> {
   const url = new URL(request.url);

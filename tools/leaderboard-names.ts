@@ -75,11 +75,11 @@ export const reasonOf = (problem: string): string =>
 const CODES: readonly [begins: string, code: string][] = [
   ['Token exchange failed', 'sign-in-refused'], ['Failed to reach token', 'sign-in-unreachable'], ['Connection to', 'claude-unreachable'],
   ['Request to', 'claude-too-slow'], ['stopped by', 'answer-stopped'], ['the answer has', 'answer-unreadable'],
-  ['401', 'key-refused'], ['403', 'not-allowed'], ['429', 'over-the-limit'], ['529', 'claude-overloaded'],
+  ['401', 'key-refused'], ['authentication_error', 'key-refused'], ['403', 'not-allowed'], ['429', 'over-the-limit'], ['529', 'claude-overloaded'],
 ];
 /** A reason as a short code with its status, for Sentry: that blanks out whatever speaks of tokens, such as a sign-in that fails. */
 export function codeOf(reason: string): string {
-  const status = /\b[1-5]\d\d\b/.exec(reason)?.[0], code = CODES.find(([begins]) => reason.startsWith(begins))?.[1] ?? 'something-else';
+  const status = /\b[1-5]\d\d\b/.exec(reason)?.[0], code = CODES.find(([begins]) => reason.startsWith(begins))?.[1] ?? reason.replace(/^\d{3} /, ''); // (any other is Claude's own word for the kind of error)
   return status ? `${code} ${status}` : code;
 }
 
@@ -100,11 +100,11 @@ export async function judgeNames(query: Query, client: Client, verdicts: Checked
   problems.delete(REFUSED);
   const unanswered = names.filter((name) => !said.has(name) && !unspeakable.includes(name));
   if (unanswered.length) {
-    // (In full only in the job's log: codeOf.)
+    // (As it is only in the job's log: codeOf.)
     const why = [...new Set([...problems.keys()].map(reasonOf))];
     for (const problem of why) console.error(problem);
     await query('UPDATE runs SET name_retry_at = ? WHERE judged = 0 AND COALESCE(wanted, name) IN (SELECT value FROM json_each(?))', now + RETRY_MS, JSON.stringify(unanswered));
-    await report('names-not-judged', `Claude gave no verdict on ${unanswered.length} of ${names.length} leaderboard names`, { extra: { problems: why.map(codeOf), job: thisJob() } });
+    await report('names-not-judged', `Claude gave no verdict on ${unanswered.length} of ${names.length} leaderboard names`, { extra: { problems: [...new Set(why.map(codeOf))], job: thisJob() } });
   }
   return { judged: names.length - unanswered.length, rude, unanswered: unanswered.length };
 }

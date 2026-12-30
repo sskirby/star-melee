@@ -6,7 +6,7 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } f
 import os from 'node:os';
 import path from 'node:path';
 import worker, { type Env, type Health } from '../leaderboard/worker.ts';
-import { report } from '../leaderboard/report.ts';
+import { exceptionOf, report } from '../leaderboard/report.ts';
 import * as exported from '../leaderboard/worker.ts';
 import { senderOf } from '../leaderboard/sender.ts';
 import { nameToShow } from '../src/rude-names.ts';
@@ -1023,7 +1023,7 @@ function down(t: TestContext) {
     await Promise.all(work);
     return res;
   };
-  return { ask, events, said };
+  return { ask, env, events, said };
 }
 
 test('a request that the service breaks down over is still answered so that the game can read it', async (t) => {
@@ -1046,19 +1046,51 @@ test('a report names the version of the service that sent it', async (t) => {
   assert.deepEqual([events[0].release, events[0].extra], ['leaderboard@abc', { deployed_at: '2026-12-30T00:00:00Z' }]);
 });
 
-test('a database that is down is reported once, not for every visitor, and always in the service\'s own log', async (t) => {
-  const { ask, events, said } = down(t);
+test('every request that the service breaks down over is in its own log', async (t) => {
+  const { ask, said } = down(t);
   for (let i = 0; i < 5; i++) await ask('/runs?season=1');
-  assert.deepEqual([events.length, said.mock.callCount()], [1, 5]);
+  assert.equal(said.mock.callCount(), 5);
 });
 
-test('it is reported again after ten minutes', async (t) => {
-  t.mock.timers.enable({ apis: ['Date'], now: 1e12 });
-  const { ask, events } = down(t);
-  await ask('/runs?season=1');
-  t.mock.timers.tick(10 * 60_000);
-  await ask('/runs?season=1');
-  assert.equal(events.length, 2);
+for (const [minutes, reports] of [[9.9, 1], [10, 2]]) {
+  test(`a database that is still down after ${minutes} minutes has been reported ${reports === 1 ? 'once' : 'twice'}`, async (t) => {
+    t.mock.timers.enable({ apis: ['Date'], now: 1e12 });
+    const { ask, events } = down(t);
+    await ask('/runs?season=1');
+    t.mock.timers.tick(minutes * 60_000);
+    await ask('/runs?season=1');
+    assert.equal(events.length, reports);
+  });
+}
+
+test('an answer does not wait for Sentry to take the report', { timeout: 10_000 }, async (t) => {
+  const { env } = down(t);
+  t.mock.method(globalThis, 'fetch', () => new Promise(() => {}));
+  assert.equal((await worker.fetch(new Request('https://scores.test/runs?season=1'), env, { waitUntil: () => {} })).status, 500);
+});
+
+test('a service that was deployed without its database answers too', async (t) => {
+  const { ask, env } = down(t);
+  Object.assign(env, { DB: undefined });
+  assert.equal((await ask('/runs?season=1')).status, 500);
+});
+
+test('what the timer fails over is reported with where in the code, and the version', async (t) => {
+  const { env, events } = down(t);
+  await worker.scheduled({ scheduledTime: 0 }, env);
+  const [{ release, exception: { values: [{ type, stacktrace: { frames } }] } }] = events;
+  assert.deepEqual([type, release], ['TypeError', 'leaderboard@abc']);
+  assert.ok(frames.some((f) => f.filename.endsWith('worker.ts')));
+});
+
+test('a place in an async function without a name has its file\'s name alone', () => {
+  const cause = Object.assign(new Error('no'), { stack: 'Error: no\n    at async file:///worker.ts:3:9\n    at async node:internal/x:1:2' });
+  const { values: [{ stacktrace: { frames } }] } = exceptionOf('broken', cause) as { values: { stacktrace: { frames: { filename: string; in_app: boolean }[] } }[] };
+  assert.deepEqual(frames.map((f) => [f.filename, f.in_app]), [['node:internal/x', false], ['file:///worker.ts', true]]);
+});
+
+test('Cloudflare tells the service which version it is', () => {
+  assert.deepEqual(JSON.parse(readFileSync(new URL('../leaderboard/wrangler.json', import.meta.url), 'utf8')).version_metadata, { binding: 'VERSION' });
 });
 
 test('a job\'s report has the commit it ran on as its release', async (t) => {
