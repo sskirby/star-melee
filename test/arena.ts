@@ -1,12 +1,12 @@
 // A loaded config and small worlds to test the simulation in (not a test file itself).
 import { loadConfig } from '../src/config.ts';
-import { lossOf, roast } from '../src/roast.ts';
+import { joke, lossOf } from '../src/joke.ts';
 import { World } from '../src/sim.ts';
 import { readJson, shipById } from './helpers.ts';
 import type { Entity } from '../src/sim.ts';
 import type { Seat } from '../src/seats.ts';
 import type { Skill } from '../src/skill.ts';
-import type { Ability, FittedShip, GameConfig, Input, RoastsConfig, ShipConfig, Slot } from '../src/types.ts';
+import type { Ability, FittedShip, GameConfig, Input, JokesConfig, ShipConfig, Slot } from '../src/types.ts';
 import { radians } from '../src/angles.ts';
 
 export const { game: config, ships } = loadConfig(readJson);
@@ -72,4 +72,4 @@ export const hold = (w: World, seconds: number, input: Partial<Input>[], ...pinn
 export const withAbility = (id: string, slot: Slot, patch: object): ShipConfig => ({ ...byId(id), [slot]: { ...byId(id)[slot], ...patch } as Ability });
 
 /** The joke of each ship of this world that flew itself to death, in player order. */
-export const roasts = (w: World, cfg: RoastsConfig): string[] => w.ships.flatMap((s) => (s.alive ? [] : roast(lossOf(w, s), cfg, w.seed) ?? []));
+export const jokes = (w: World, cfg: JokesConfig): string[] => w.ships.flatMap((s) => (s.alive ? [] : joke(lossOf(w, s), cfg, w.seed) ?? []));

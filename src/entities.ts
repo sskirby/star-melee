@@ -277,7 +277,7 @@ export interface Ship extends Body {
   heldOver?: Record<Slot, boolean> | null;
   heldShot: Record<Slot, boolean>;
   centralBodyHitCooldown: number;
-  /** Set when a crash finished the ship off: what it hit and how fast (see src/roast.ts). */
+  /** Set when a crash finished the ship off: what it hit and how fast (see src/joke.ts). */
   crashedInto: { what: 'centralBody' | 'singularity' | 'asteroid'; speed: number; /** What the central body was called, which may be another a moment later. */ name?: string } | null;
   /** Seconds since it was lost. */
   lostFor: number;

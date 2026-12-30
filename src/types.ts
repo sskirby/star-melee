@@ -434,7 +434,7 @@ export interface GameConfig {
   /** The special rules to pick from for a fight (src/arena-choice.ts). */
   arenaRules: ArenaRule[];
   collisions: { restitution: NonNegative; damagePerSpeed: NonNegative; minDamageSpeed: NonNegative; asteroidDamagePerImpulse: NonNegative };
-  roasts: RoastsConfig;
+  jokes: JokesConfig;
   highlights: HighlightsConfig;
   combat: { ownShotsHurt: boolean; projectileArmTime: NonNegative; repeatsPerSecond: Positive; secondaryRepeatsPerSecond: Positive; heldRestartSeconds: NonNegative };
   match: {
@@ -518,9 +518,9 @@ export interface QualityConfig {
   multisample: boolean;
 }
 
-/** game.json "roasts": jokes, in the highlights of a fight, about a ship that crashed itself to death (src/roast.ts). */
-export interface RoastsConfig {
-  /** Only a crash at least this share of the ship's own top speed (maxSpeed) gets a roast: 0.5 = half. */
+/** game.json "jokes": told in the highlights of a fight, about a ship that crashed itself to death (src/joke.ts). */
+export interface JokesConfig {
+  /** Only a crash at least this share of the ship's own top speed (maxSpeed) gets a joke: 0.5 = half. */
   topSpeedFraction: number;
   /** Lines for crashing into the central body (or a singularity) / an asteroid. {ship}, {body} and {speed} are filled in. */
   centralBody: string[];

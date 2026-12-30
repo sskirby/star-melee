@@ -639,7 +639,7 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
       Object.assign(s, { shield: 0, invuln: 0 });
       w.damageShip(s, 999, s.x, s.y, { what: 'centralBody', speed: 999 });
       for (let i = 0; i < 900 && !g.rewatch.toldMoment; i++) g.tick(1 / 60);
-      const { lines } = g.config.game.highlights, long = [...Object.values(lines).flat(), ...g.config.game.roasts.centralBody].toSorted((a, b) => b.length - a.length)[0];
+      const { lines } = g.config.game.highlights, long = [...Object.values(lines).flat(), ...g.config.game.jokes.centralBody].toSorted((a, b) => b.length - a.length)[0];
       g.rewatch.highlight!.moments[0].line = long.replace('{ship}', longest.name).replace('{other}', longest.name).replace('{killer}', longest.name);
       g.parted = { reason: 'The other player left the game. The room is closed.' };
       g.render();

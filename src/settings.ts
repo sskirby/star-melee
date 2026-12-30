@@ -24,7 +24,7 @@ export interface Settings {
   /** The arrow that shows a ship too deep in the central body's pull the way out. */
   wayOut: boolean;
   /** A joke about a ship that flew itself to death. */
-  roasts: boolean;
+  jokes: boolean;
   /** The best moments of a fight, played again before its result. */
   highlights: boolean;
   /** Which set of keys is in use (src/key-layouts.ts). */
@@ -51,7 +51,7 @@ function asked(): Partial<Settings> {
 let address = asked();
 
 const worked = (): Settings => ({
-  detail: 'auto', frameRate: false, shipGauges: true, shipMarks: true, gravityRings: true, wayOut: true, roasts: true, highlights: true, keyLayout: 'any', customKeys: null, letters: 'auto',
+  detail: 'auto', frameRate: false, shipGauges: true, shipMarks: true, gravityRings: true, wayOut: true, jokes: true, highlights: true, keyLayout: 'any', customKeys: null, letters: 'auto',
   ...picked, ...address,
   /** Unless the player says so, not for one whose system asks for less motion, which can change at any time. */
   get cameraShake() { return picked.cameraShake ?? !lessMotion?.matches; },

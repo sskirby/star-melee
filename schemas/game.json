@@ -469,8 +469,8 @@
     "^_": {}
    }
   },
-  "roasts": {
-   "$ref": "#/definitions/RoastsConfig"
+  "jokes": {
+   "$ref": "#/definitions/JokesConfig"
   },
   "highlights": {
    "$ref": "#/definitions/HighlightsConfig"
@@ -853,7 +853,7 @@
   "customHazards",
   "arenaRules",
   "collisions",
-  "roasts",
+  "jokes",
   "highlights",
   "combat",
   "match",
@@ -1420,12 +1420,12 @@
     "^_": {}
    }
   },
-  "RoastsConfig": {
+  "JokesConfig": {
    "type": "object",
    "properties": {
     "topSpeedFraction": {
      "type": "number",
-     "description": "Only a crash at least this share of the ship's own top speed (maxSpeed) gets a roast: 0.5 = half."
+     "description": "Only a crash at least this share of the ship's own top speed (maxSpeed) gets a joke: 0.5 = half."
     },
     "centralBody": {
      "type": "array",
@@ -1447,7 +1447,7 @@
     "asteroid"
    ],
    "additionalProperties": false,
-   "description": "game.json \"roasts\": jokes, in the highlights of a fight, about a ship that crashed itself to death (src/roast.ts).",
+   "description": "game.json \"jokes\": told in the highlights of a fight, about a ship that crashed itself to death (src/joke.ts).",
    "patternProperties": {
     "^_": {}
    }

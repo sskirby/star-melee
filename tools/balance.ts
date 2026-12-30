@@ -23,7 +23,7 @@ const SINCE_MAP = ['src/gauntlet-map.ts', 'src/gauntlet-fights.ts', MISSIONS];
 const ALL = [...DECIDES, ...SINCE_SIGNATURES, ...SINCE_MAP];
 /** Settings that only change what is seen, heard or read, wherever they are in those config files, or that only count in a run for two, which is on no leaderboard. */
 const LOOKS = new Set([
-  '$schema', 'name', 'inspiration', 'role', 'description', 'icon', 'model', 'color', 'sound', 'shellScale', 'render', 'roasts', 'highlights', 'replaySeconds',
+  '$schema', 'name', 'inspiration', 'role', 'description', 'icon', 'model', 'color', 'sound', 'shellScale', 'render', 'roasts', 'jokes', 'highlights', 'replaySeconds',
   // A central body's (variety, in config/game.json).
   'names', 'palettes', 'nebulaPalettes', 'atmosphereColors', 'asteroidColors', 'cloudColor', 'clouds', 'land', 'iceCaps', 'glow', 'rings', 'rotationSpeed',
   // The gauntlet's, for two players.
