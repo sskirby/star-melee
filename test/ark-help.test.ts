@@ -1,5 +1,5 @@
 // What the ark does for its ships in a battle of the campaign, once (src/ark-help.ts): a repair crate, a volley, or a ship
-// of the reserve early, called with a key while the fight goes on.
+// of the reserve early (and a turned enemy: test/turncoat.test.ts), called with a key while the fight goes on.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { teamSeats, type Seat } from '../src/seats.ts';
@@ -164,7 +164,7 @@ test('a crew that flies by itself calls for a crate at half its people', () => {
 
 test('a replay has the ark\'s help in it at the same moment, also after a jump back', () => {
   for (const kind of HELP_KINDS) {
-    const options = { teamFleets: [[A, B, C, A], [B, B]] }, seats = teamSeats(options.teamFleets, [0, 0, 0, 1, 1, 0]).map((s, i) => ({ ...s, human: !i, empty: i === 5 }));
+    const options = { teamFleets: [[A, B, C, A], [B, B]] }, seats: Seat[] = [...teamSeats(options.teamFleets, [0, 0, 0, 1, 1, 0]).map((s, i) => ({ ...s, human: !i, empty: i === 5 })), { ship: B, side: 0, empty: true, turncoat: true }];
     const setup = { game: config, seats, options, help };
     const world = new World(config, seats, { ...options, seed: 7 }), recording = new Recording(setup, world);
     const pilots = world.ships.map((s, i) => (i ? new AIPilot(world, s) : null));

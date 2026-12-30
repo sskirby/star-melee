@@ -16,8 +16,8 @@ import type { GameConfig } from '../src/types.ts';
 const MAX_SECONDS = 300;
 
 /** The world a battle is flown in. */
-export const worldOf = (game: GameConfig, { seats, teamFleets, seed, hazards, setting, platforms, mines, convoy, ambush, tug, holdOut }: CampaignBattle): World =>
-  new World(game, seats, { teamFleets, seed, hazardLevel: hazards, platforms, mines, convoy, ambush, tug, holdOut, defenses: false, theme: battleTheme(game, hazards, seed, setting) });
+export const worldOf = (game: GameConfig, { seats, teamFleets, seed, hazards, setting, platforms, mines, convoy, ambush, tug, holdOut, phoenix }: CampaignBattle): World =>
+  new World(game, seats, { teamFleets, seed, hazardLevel: hazards, platforms, mines, convoy, ambush, tug, holdOut, phoenix, defenses: false, theme: battleTheme(game, hazards, seed, setting) });
 
 /** Fly a battle with computers on both sides, and return the crew that is left, and how many of the first side came in. */
 export function flyBattle(game: GameConfig, battle: CampaignBattle): Battle {
@@ -49,7 +49,7 @@ function wayFrom(c: Campaign, goal: Hex): (h: Hex) => number {
 }
 
 /** The mods (ids) that it would have, the best first. */
-const LIKES = ['bays', 'crates', 'sickbay', 'docks', 'guns', 'scramble', 'salvage', 'drive', 'sensors', 'school', 'stealth', 'cradle'];
+const LIKES = ['bays', 'crates', 'sickbay', 'docks', 'guns', 'scramble', 'salvage', 'drive', 'sensors', 'school', 'stealth', 'cradle', 'codes', 'phoenix', 'hive', 'time', 'wormhole', 'lab'];
 
 /** Play one turn. `bold`: how many ships it wants before it goes for the flagship by itself. Once that hunts it, all docks full will do. */
 export function playTurn(c: Campaign, fly: Fly, bold = Infinity): void {
@@ -76,7 +76,7 @@ export function playTurn(c: Campaign, fly: Fly, bold = Infinity): void {
       c.build(best);
     }
   };
-  const fight = () => { if (c.battle) c.settle(...fly(c.battle)); };
+  const fight = () => { while (c.battle) { c.settle(...fly(c.battle)); if (c.canTakeBack) c.takeBack(); } };
   spend();
   if (c.canAttackFlagship && isReady()) { c.attackFlagship(); fight(); return; }
   const crew = state.fleet.reduce((sum, s) => sum + s.crew, 0);
@@ -84,6 +84,7 @@ export function playTurn(c: Campaign, fly: Fly, bold = Infinity): void {
   goals.push(...questsOf(c).filter((q) => hasSpot(q) && (stepOf(c, q).go || crew > 25)).map((q) => q.at));
   goals.push(...questsOf(c).filter((q) => q.signal).map((q) => lookAt(c, q)));
   const goal = goals.sort((a, b) => hexDistance(state.ark, a) - hexDistance(state.ark, b))[0] ?? { row: state.ark.row, col: Math.min(c.rules.map.width - 1, state.ark.col + 2) };
+  if (hexDistance(state.ark, goal) > c.movesLeft && c.canJump(goal)) { c.jump(goal); fight(); }
   for (let far = wayFrom(c, goal), i = 0; i < 2; i++) { // (a second time, past a star)
     const step = hexesOf(c.rules.map).filter((h) => c.canMove(h)).sort((a, b) => far(a) - far(b))[0];
     if (step && far(step) < far(state.ark)) { c.move(step); fight(); } // (if it goes for ships of the Dominion, or runs into them)

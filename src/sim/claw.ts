@@ -32,7 +32,7 @@ const SETTLE = 200;
 /** How fast the claw, with what it holds, turns into line with its chain when the ship has moved aside. */
 const SWING = degrees(720);
 
-const everyCargo = (world: World): Cargo[] => [...world.asteroids, ...world.powerUps];
+export const everyCargo = (world: World): Cargo[] => [...world.asteroids, ...world.powerUps];
 const cargoOf = (world: World, p: Projectile): Cargo[] => everyCargo(world).filter((c) => c.alive && c.held?.by === p.id);
 
 /** One step of a claw that is on its way home, or holds on to a ship. (On its way out it flies like any other shot.) */

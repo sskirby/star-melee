@@ -288,6 +288,10 @@ export interface Ship extends Body {
   onCall?: 'free' | 'called';
   /** It is gone, but was not destroyed: it flew off (src/sim/hold-out.ts). */
   left?: boolean;
+  /** It is gone, but was not destroyed: it fights for the other side now, from another seat (src/sim/turncoat.ts). */
+  turned?: boolean;
+  /** It was lost, but comes back (src/sim/phoenix.ts), and hasn't yet. */
+  returns?: boolean;
   thrusting: boolean;
   muzzleIndex: number;
 }

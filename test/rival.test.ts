@@ -10,7 +10,7 @@ import { loadConfig } from '../src/config.ts';
 import { hexDistance } from '../src/hex.ts';
 import { captainOf, placesToTell, shipTrade, tradeShip } from '../src/rival.ts';
 import { tweakedReadJson } from '../src/tweaks.ts';
-import { readJson } from './helpers.ts';
+import { equip, readJson } from './helpers.ts';
 import type { CampaignPlace } from '../src/types.ts';
 
 const loaded = loadConfig(readJson), { ships, gauntlet: { upgrades } } = loaded, shipped = campaignRules(loaded);
@@ -157,6 +157,18 @@ test('a captain trades once, which is the ark\'s work of the turn', () => {
   assert.equal(c.state.acted, true);
 });
 
+test('with a hive mind, nobody is lost when the ace whose bunks the fleet had is traded away', () => {
+  const c = equip(met(2), { hive: 1 }), [ace, other] = c.state.fleet;
+  Object.assign(ace, { name: 'Ann', perk: 'bunks', wins: 50 });
+  for (const s of c.state.fleet) s.crew = c.builtAs(s).crew;
+  const { crew } = other, before = c.state.crew;
+  assert.notEqual(captainOf(c, rival(c))!.perk, 'bunks');
+  tradeShip(c, ace);
+  assert.ok(other.crew < crew);
+  assert.equal(other.crew, c.builtAs(other).crew);
+  assert.ok(c.state.crew >= before + crew - other.crew);
+});
+
 test('a trade brings the ship, not how to build it', () => {
   const c = met(), captain = captainOf(c, rival(c))!;
   tradeShip(c, c.state.fleet[1]);
@@ -182,6 +194,22 @@ test('after its work of the turn the ark can not trade, and has to wait', () => 
   assert.ok(hasWorkLeft(c));
   c.state.acted = true;
   assert.equal(shipTrade(c), null);
+});
+
+/** A duel with the captain, of an ark with a time core, was fought: `ours` and `theirs` have this much crew left. */
+function duelled(ours: number, theirs: number): Campaign {
+  const c = equip(met(), { time: 1 });
+  c.act(DUEL);
+  c.settle([[ours], [theirs]], 1);
+  return c;
+}
+
+test('with a time core a duel that was lost can be taken back', () => {
+  assert.ok(duelled(0, 9).canTakeBack);
+});
+
+test('one that was won can\'t', () => {
+  assert.ok(!duelled(9, 0).canTakeBack);
 });
 
 // ---------------------------------------------------------------- the duel

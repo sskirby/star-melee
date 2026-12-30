@@ -992,8 +992,8 @@ export class Game extends MatchFlow {
       this.sound.update(world, v && { x: v.x, width: v.h * (this.renderer.aspect ?? 16 / 9) }, this.world?.ships, this.rewatch.replay?.slow ? SLOW_MOTION : 1);
     }
     this.hud.update();
-    // Redraw the UI when something that changes on its own does: which ship each player has, the countdown to a fight, what is held (Esc, Enter or a button), the countdown for a silent opponent, the online status line. And once a pause's first picture is drawn, whose ships the pause screen leaves clear.
-    const live = [this.world?.ships.map((s) => s.id), this.rewatch.toldMoment?.at, this.campaign.mayRetreat, this.countdown, this.newRule?.id, this.onlinePaused, (this.state === 'paused' || this.onlinePaused) && this.pace.still, this.hold && this.holdProgress(this.hold.action), this.state === 'between' && this.online?.absence && this.online.givesUpIn, this.online && netInfoText(this.online), this.netWaiting() && [this.online!.givesUpIn, this.online!.longStalled]].join('|');
+    // Redraw the UI when something that changes on its own does: which ship each player has or has coming back, the countdown to a fight, what is held (Esc, Enter or a button), the countdown for a silent opponent, the online status line. And once a pause's first picture is drawn, whose ships the pause screen leaves clear.
+    const live = [this.world?.ships.map((s) => (s.returns ? 'back' : s.id)), this.rewatch.toldMoment?.at, this.campaign.mayRetreat, this.countdown, this.newRule?.id, this.onlinePaused, (this.state === 'paused' || this.onlinePaused) && this.pace.still, this.hold && this.holdProgress(this.hold.action), this.state === 'between' && this.online?.absence && this.online.givesUpIn, this.online && netInfoText(this.online), this.netWaiting() && [this.online!.givesUpIn, this.online!.longStalled]].join('|');
     if (live !== this.live) { this.live = live; this.render(); }
   }
 

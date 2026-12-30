@@ -82,7 +82,7 @@ test('a second pick in the same turn is of other mods', () => {
 });
 
 test('what is offered differs from one campaign to the next', () => {
-  assert.equal(new Set(SEEDS.flatMap((seed) => modChoices(fresh(seed)).map((m) => m.id))).size, arkMods.list.length);
+  assert.equal(new Set(SEEDS.flatMap((seed) => modChoices(fresh(seed)).map((m) => m.id))).size, arkMods.list.filter((m) => !m.rare).length);
 });
 
 test('a mod that is picked is aboard at its first level, for nothing', () => {

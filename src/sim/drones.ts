@@ -357,6 +357,14 @@ export function dock(world: World, d: Drone): void {
   world.emit({ type: 'dock', id: s.id, x: d.x, y: d.y, crew, color: d.color });
 }
 
+/** The drones that hold on to a ship of their own side, as it has just come over to them (src/sim/turncoat.ts), let go: boarders go home with their crew. */
+export function dropFriends(world: World): void {
+  for (const d of world.drones) {
+    if (!d.alive || !d.attached || d.attached.side !== d.owner.side) continue;
+    if (d.ab.crewFromShip) { goHome(world, d, d.attached); d.returning = true; } else killDrone(world, d, false);
+  }
+}
+
 /** `spent`: its time ran out before it got to do anything. */
 export function killDrone(world: World, d: Drone, violent: boolean, spent = false): void {
   d.alive = false;

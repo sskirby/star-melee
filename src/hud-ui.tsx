@@ -9,6 +9,7 @@ import { othersName } from './between-ui.tsx';
 import { RunLine } from './gauntlet-ui.tsx';
 import { energyPrice, SLOTS } from './abilities/index.ts';
 import { ShipsLeft, sidesOfHud } from './melee-ui.tsx';
+import { isGuest } from './seats.ts';
 import { SKILL_NAMES } from './skill.ts';
 import { abilityName } from './hud.ts';
 import { cx, playerColor } from './ui-kit.tsx';
@@ -76,7 +77,7 @@ function CrowdHud({ g, hidden, low, labelled }: GameProps & { hidden: boolean; l
   const { teamed } = g.world!, box = (i: number, onRight: boolean, nth: number) => {
     const ship = ships[i], small = !own.includes(i), first = !nth, name = othersName(g, i);
     return (
-      <HudPanel key={i} i={i} color={g.colors[i]} right={onRight} small={small} spare={!!g.world!.seats[i].joins || (onRight && nth > 2)}>
+      <HudPanel key={i} i={i} color={g.colors[i]} right={onRight} small={small} spare={isGuest(g.world!.seats[i]) || (onRight && nth > 2)}>
         <div className="flex items-baseline gap-x-1.5 phone:text-2xs">
           <span className={cx('min-w-0 flex-1 truncate', onRight && 'order-2')}><MarkIcon player={i} /><span className="font-bold text-(--pc)">{name || `P${g.playerAt(i) + 1}`}{small && playerTag(g, i)}</span> {name !== ship.cfg.name /* a monster goes by the name of its ship */ && <span className={cx('ship', small && 'text-2xs phone:[display:none]')}>{ship.cfg.name}</span>}{!small && <span className="phone:[display:none]">{playerTag(g, i)}</span>}</span>
           {(!teamed || first) && <ShipsLeft g={g} i={i} />}

@@ -2,11 +2,11 @@
 // themselves, where the ark can be called, a way out opens, and a player takes over a ship of the crew's. How a campaign goes is
 // in src/campaign.ts, what the map says in src/campaign-words.ts, and its screens are in src/campaign-ui.tsx.
 
-import { type ArkHelp, avengesNow, canHelp, crewCallsFor, hasHelp, HELP_KINDS, nextInReserve, type HelpKind, withoutCall } from '../ark-help.ts';
+import { type ArkHelp, avengesNow, canHelp, crewCallsFor, hasHelp, hasTurnable, HELP_KINDS, nextInReserve, type HelpKind, withoutCall } from '../ark-help.ts';
 import { Campaign, campaignRules, type FleetShip, type Outcome } from '../campaign.ts';
 import { foeName, howItWent } from '../campaign-battle.ts';
 import type { DominionNews } from '../dominion.ts';
-import { actionsAt, alarmNews, END_TURN, hasWorkLeft, mayEndTurn, type MapAction } from '../campaign-words.ts';
+import { actionsAt, alarmNews, END_TURN, hasWorkLeft, mayEndTurn, type MapAction, TAKE_BACK } from '../campaign-words.ts';
 import { FIRST_START, isOpen, NO_RECORD, startOf, startsOf, StartsStore, withCampaign, type StartsRecord } from '../campaign-starts.ts';
 import { pickShip, shipPick } from '../factions.ts';
 import { resultCue } from '../fight-cues.ts';
@@ -18,7 +18,7 @@ import { leftBy, type LastArk } from '../last-ark.ts';
 import { canPickMod, canRaise, levelOf, modChoices, pickMod, raiseMod, skipMods, takeOutMod } from '../ark-mods.ts';
 import { captainOf, tradeShip } from '../rival.ts';
 import { CampaignStore } from '../saved-campaign.ts';
-import type { Seat } from '../seats.ts';
+import { isGuest, type Seat } from '../seats.ts';
 import { placesInTeam } from '../sides.ts';
 import type { World } from '../sim.ts';
 import { shipsToCome } from '../sim/gates.ts';
@@ -154,7 +154,8 @@ export class CampaignMode extends GameMode {
   private keep(campaign: Campaign): void {
     if (this.game.fightTweaked === 'yes') campaign.state.tweaked = true;
     this.store.save(campaign);
-    this.count(campaign);
+    // (What the player does after a lost battle may be taken back with it. It counts once it can't be.)
+    if (campaign.state.over || !campaign.canTakeBack) this.count(campaign);
   }
 
   /** Does what the player did in this campaign count for the starts? Not if it has or had tweaked rules or ships, which could make that as easy as you like. */
@@ -341,7 +342,20 @@ export class CampaignMode extends GameMode {
   /** Do what a button of the map does. */
   doOnMap(a: MapAction): void {
     if (a.opens) this.showList(a.opens); // (which leaves what the map says as it is)
+    else if (a.id === TAKE_BACK.id) this.takeBack();
     else this.onMap(a.run);
+  }
+
+  /** Go back to the battle that was just lost, from the map or its result, or from the menu if the campaign was lost with it, and fly it again. */
+  takeBack(): void {
+    const { run } = this;
+    if (!run) this.read(); // (another may have begun in another tab)
+    const campaign = run ?? this.kept;
+    if (!campaign || (!run && !campaign.state.over) || !campaign.takeBack()) { this.game.render(); return; }
+    countEvent('campaign/taken-back');
+    this.keep(campaign);
+    this.showMap(campaign);
+    this.startBattle();
   }
 
   /** On the campaign's map: either player's keys move the cursor, Space does the first thing there is to do there, and Enter ends the turn: apart, so that nobody ends one by mistake. While the ark could still move, or do something where it is, Enter has to be held. */
@@ -423,7 +437,7 @@ export class CampaignMode extends GameMode {
     this.news = null;
     const { here } = campaign, name = foeName(campaign), foe = name === true ? 'Dominion' : name, alone = name !== true && seats.filter((s) => s.side).length === 1;
     this.foes = here && captainOf(campaign, here)?.name === name ? foe : `The ${foe}`; // (a captain goes by a name of their own)
-    const nameOf = ({ side, joins }: Seat, i: number) => (side ? (alone ? foe : `${foe} ${places[i] + 1}`) : joins ? 'Rebel' : isHuman(0, i) ? '' : `Wing ${places[i] + 1}`);
+    const nameOf = ({ side, joins, turncoat }: Seat, i: number) => (side ? (alone ? foe : `${foe} ${places[i] + 1}`) : joins ? 'Rebel' : turncoat ? 'Turncoat' : isHuman(0, i) ? '' : `Wing ${places[i] + 1}`);
     this.help = start.help ? 'ready' : null;
     this.left = start.help ?? null;
     this.avenged = 0;
@@ -434,10 +448,10 @@ export class CampaignMode extends GameMode {
     game.beginPlaying();
   }
 
-  /** Is the ark there to be called, by a player who flies and still has a ship in the battle or to come? Not if all it could send is a ship of the reserve, and there is none. */
+  /** Is the ark there to be called, by a player who flies and still has a ship in the battle or to come? Not if all it could do is to send a ship of the reserve, or have an enemy come over, and there is none. */
   get mayAskArk(): boolean {
     return this.game.state === 'playing' && !this.crewFlies && !(this.game.startsIn > 0) && (this.help === 'ready' || this.help === 'asked') && this.game.world?.endTimer === null
-      && HELP_KINDS.some((kind) => hasHelp(this.left!, kind) && (kind !== 'reserve' || !!nextInReserve(this.game.world!)));
+      && HELP_KINDS.some((kind) => hasHelp(this.left!, kind) && (kind === 'reserve' ? !!nextInReserve(this.game.world!) : kind !== 'turncoat' || hasTurnable(this.game.world!)));
   }
 
   /** Call the ark in a battle that the player flies: show what it can do, or put that away again. The fight goes on. */
@@ -496,7 +510,7 @@ export class CampaignMode extends GameMode {
 
   /** The ship that a player of this side would take over now: the one of the crew's with the most people. */
   private nextShip({ ships, seats }: World, side: number): number | undefined {
-    const crews = ships.flatMap((s, i) => (s.alive && s.side === side && 'ai' in this.game.controllers[i] && !seats[i].joins && !this.takeOvers.some((t) => t.seat === i) ? [i] : []));
+    const crews = ships.flatMap((s, i) => (s.alive && s.side === side && 'ai' in this.game.controllers[i] && !isGuest(seats[i]) && !this.takeOvers.some((t) => t.seat === i) ? [i] : []));
     return crews.sort((a, b) => ships[b].crew - ships[a].crew)[0];
   }
 
@@ -572,11 +586,12 @@ export class CampaignMode extends GameMode {
     const { ark, retreat, pause, mute, mode } = this.game.config.controls;
     return [ark, pause, mute, mode].includes(retreat) ? undefined : this.game.unlessFlown(retreat);
   }
-  /** The key for what the ark can do at this place in the list, while it is up: 1, 2 and 3, or the next three if one of those does something else. If there are no such three, whichever digits are free. */
+  /** The key for what the ark can do at this place in the list, while it is up: 1, 2 and 3, or the next three if one of those does something else. If there are no such three, whichever digits are free. The fourth thing has the next free one. */
   helpKey(i: number): string | undefined {
     const { ark, retreat, pause, mute, mode } = this.game.config.controls;
     const free = (key: string) => ![ark, retreat, pause, mute, mode].includes(key) && !!this.game.unlessFlown(key);
-    return (THREES.find((three) => three.every(free)) ?? THREES.flat().filter(free))[i];
+    const digits = THREES.flat().filter(free), three = THREES.find((one) => one.every(free)) ?? [];
+    return [...three, ...digits.filter((key) => !three.includes(key))][i];
   }
 
   fightKeys(): void {

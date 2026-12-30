@@ -1256,12 +1256,12 @@ export interface ArkModLevel {
   description: string;
   /** What it takes to raise the mod to this level. */
   metal?: NonNegative;
-  adds?: { moves?: Count; sight?: Count; signals?: Count; docks?: Count; probes?: Count; metal?: Count; wing?: Count };
+  adds?: { moves?: Count; sight?: Count; signals?: Count; docks?: Count; probes?: Count; metal?: Count; wing?: Count; room?: Count };
   atOnce?: boolean;
   /** @maximum 60 */
   guardSeconds?: Positive;
   help?: {
-    kind: 'crate' | 'volley' | 'reserve';
+    kind: 'crate' | 'volley' | 'reserve' | 'turncoat';
     /** @asType integer @minimum 1 @maximum 20 */
     calls: number;
     damage?: Positive;
@@ -1288,6 +1288,13 @@ export interface ArkModLevel {
   scrap?: number;
   /** @minimum 0 @maximum 1 */
   tows?: number;
+  /** @exclusiveMinimum 0 @maximum 1 */
+  phoenix?: number;
+  sharesPerk?: boolean;
+  /** @asType integer @minimum 1 */
+  takesBack?: number;
+  /** @asType integer @minimum 1 */
+  jumps?: number;
 }
 
 /** Something that is built into a slot of the ark and makes it better. (Not to be confused with a mod of the game: the player's tweaks.) */
@@ -1300,6 +1307,7 @@ export interface ArkMod {
   /** @minItems 1 @maxItems 9 */
   levels: ArkModLevel[];
   offWith?: string[];
+  rare?: boolean;
 }
 
 export interface ArkMods {
@@ -1309,6 +1317,12 @@ export interface ArkMods {
   instead: Count;
   /** @minimum 0 @maximum 1 */
   refund: number;
+  rare: {
+    /** @minimum 0 @maximum 1 */
+    from: number;
+    /** @minimum 0 @maximum 1 */
+    chance: number;
+  };
   list: ArkMod[];
   pairs: { needs: Record<string, Count>; text: string }[];
 }
