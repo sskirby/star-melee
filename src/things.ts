@@ -78,12 +78,12 @@ type FieldName = Exclude<keyof World, ListName | MethodName>;
 /** Every other field of a World: does a saved one have it, by its name? What changes during a match, and changes how it goes on, has to be true or be saved in another way. */
 const FIELDS: Record<FieldName, boolean> = {
   time: true, nextId: true, powerUpTimer: true, wardGone: true, bodyChange: true, bodiesSoFar: true, bendingSince: true, asteroidRespawnTimers: true,
-  sight: true, over: true, winner: true, endTimer: true, held: true, leaving: true, towedBy: true, towed: true,
+  sight: true, over: true, winner: true, endTimer: true, held: true, leaving: true, towedBy: true, towed: true, risen: true,
   // Saved in a way of their own (saveWorld).
   rng: false, theme: false, centralBody: false, GM: false,
   // The same from start to end.
   game: false, arena: false, dt: false, camera: false, repeatInterval: false, heldRestartSeconds: false, seed: false, maxBodies: false, seats: false, late: false,
-  holdOut: false, ambush: false, wayOut: false, tug: false, ward: false, teamed: false, sides: false, placesInTeam: false, endless: false, bodyChanges: false, tasked: false,
+  holdOut: false, ambush: false, wayOut: false, tug: false, ward: false, phoenix: false, teamed: false, sides: false, placesInTeam: false, endless: false, bodyChanges: false, tasked: false,
   // Changes only in the endless fights of the practice range, which are never saved (swapShip).
   fleets: false,
   // Only this browser's, or only within a step.

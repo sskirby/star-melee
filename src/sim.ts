@@ -18,7 +18,7 @@ import { collide } from './sim/collisions.ts';
 import { damage, damageShip, damageAsteroid, together } from './sim/damage.ts';
 import { followSight, framed, newSight, type Sight } from './framing.ts';
 import { boulderRadius, moveAsteroids, placeAsteroid, startClearOfBelt, updateAsteroidSupply } from './sim/asteroids.ts';
-import { lureOf, quarryOf, updateDrone, leechesDrain } from './sim/drones.ts';
+import { lureOf, quarryOf, updateDrone, leechesDrain, regrip } from './sim/drones.ts';
 import { endParts, isBehindEscorts, moveParts, updateFlagships } from './sim/flagship.ts';
 import { placeMines, placePlanetMines, updateMines, type Minefield } from './sim/mines.ts';
 import { placeDefenses, placePlatforms, structures, updatePlatforms, type PlatformGuard } from './sim/platforms.ts';
@@ -30,6 +30,7 @@ import { updateBodyChange, type BodyChange } from './sim/new-body.ts';
 import type { AmbushPlan } from './sim/ambush.ts';
 import { placeTug, updateTug, type TugPlan } from './sim/tug.ts';
 import { convoyThrough, convoyWonBy, huntersOf, placeConvoy, updateConvoys, type ConvoyPlan } from './sim/convoy.ts';
+import type { PhoenixPlan } from './sim/phoenix.ts';
 import { placeWard, updateWards, wardLost, type WardPlan } from './sim/ward.ts';
 import { gotOut, isDecided, updateHoldOut, type HoldOut } from './sim/hold-out.ts';
 import { seatOf, type Seat, type Seated } from './seats.ts';
@@ -76,6 +77,8 @@ export interface WorldOptions {
   ward?: WardPlan;
   /** A side may leave the fight, through a gate like this (default: nobody can). */
   wayOut?: WayOutConfig;
+  /** The first ship that this side loses comes back (default: none does). For teams that share their ships. */
+  phoenix?: PhoenixPlan;
   /** Nobody runs out of ships: the last of each player's comes again and again, so the fight never ends (default: no). Such a world can't be saved (src/netstate.ts). */
   endless?: boolean;
   /** The central body changes into another whenever a ship is lost (default: no). See src/sim/new-body.ts. */
@@ -129,6 +132,9 @@ export class World {
   readonly wayOut?: WayOutConfig;
   readonly tug?: TugPlan;
   readonly ward?: WardPlan;
+  readonly phoenix?: PhoenixPlan;
+  /** Whether the one ship that comes back (`phoenix`) has been lost. */
+  risen = false;
   /** Whether each side is a team that shares its ships (WorldOptions.teamFleets), rather than each player bringing their own. */
   readonly teamed: boolean;
   /** Which side each player fights for. */
@@ -241,9 +247,11 @@ export class World {
     this.wayOut = opts.wayOut;
     this.tug = opts.tug;
     this.ward = opts.ward;
+    this.phoenix = opts.phoenix;
     this.sides = sides;
     this.placesInTeam = placesInTeam(sides);
-    this.fleets = seats.map(({ ship, joins, reserves = [] }, i) => (joins ? undefined : teamFleets?.[sides[i]]) ?? [ship, ...reserves]);
+    // (A ship that comes over keeps its place in the enemy's fleet, but its seat shares that with nobody: a list of its own.)
+    this.fleets = seats.map(({ ship, joins, turncoat, reserves = [] }, i) => (turncoat && teamFleets ? [...teamFleets.find((_, side) => side !== sides[i])!] : (joins ? undefined : teamFleets?.[sides[i]]) ?? [ship, ...reserves]));
     // Every ship clears the belt by the biggest hull's size, so all start on the same side of it.
     const biggestHull = Math.max(0, ...seats.map(({ ship }) => ship.radius));
     seats.forEach(({ ship: cfg, crew }, i) => {
@@ -503,6 +511,7 @@ export class World {
 
     collide(this);
     moveParts(this);
+    regrip(this);
     endParts(this);
 
     this.projectiles = this.projectiles.filter((p) => p.alive);
@@ -523,8 +532,8 @@ export class World {
   /** The players who won: everyone of the side that did. None in a draw, or while the fight goes on. */
   winners(): number[] { return this.winner === null ? [] : this.ships.filter((s) => s.side === this.winner).map((s) => s.player); }
 
-  /** The sides that still have a ship, or one to come. */
-  sidesLeft(): number[] { return [...new Set(this.ships.filter((s) => s.alive || shipsToCome(this, s) > 0).map((s) => s.side))]; }
+  /** The sides that still have a ship of their own, or one to come. (One that came over doesn't fight on for a fleet that is gone.) */
+  sidesLeft(): number[] { return [...new Set(this.ships.filter((s) => (s.alive && !this.seats[s.player].turncoat) || shipsToCome(this, s) > 0).map((s) => s.side))]; }
 
   /** The side that has something else to do than beat the others: to last (`holdOut`), to stop a convoy, or to save a wreck that falls. */
   get tasked(): number | undefined { return this.tug?.falls ? this.tug.side : this.convoys[0] ? huntersOf(this, this.convoys[0]) : this.holdOut?.side; }

@@ -44,7 +44,7 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
     await noPixels(page);
     await page.addInitScript(() => { Object.defineProperty(document, 'fullscreenEnabled', { value: true }); }); // (its button is there then)
     await page.addInitScript(() => { Element.prototype.requestFullscreen = async () => {}; }); // (a page that goes full screen has a size of its own)
-    await page.addInitScript(() => localStorage.setItem('kirbyMelee.settings', JSON.stringify({ frameRate: true })));
+    await page.addInitScript(() => localStorage.setItem('kirbyMelee.settings', JSON.stringify({ frameRate: true, shipMarks: 'on' }))); // (the boxes over a fight are wider with a marker)
     await openGame(page, options);
     await page.evaluate(() => window.kirbyMelee.setRendering(false));
   };
@@ -405,7 +405,7 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
       const g = window.kirbyMelee;
       window.setOut(7);
       const { state } = g.campaign.run!;
-      Object.assign(state, { metal: 500, crew: 500, turn: 40, alarm: 19, blueprints: g.config.ships.map((s) => s.id), mods: ['bays', 'cradle', 'stealth', 'sensors', 'sickbay'].map((id, i) => ({ id, level: 3 - i % 2 })), modOffers: [['scramble', 'crates', 'guns']], offers: [['engine', 'gyros', 'mass']], improved: Object.fromEntries(state.fleet.map((s) => [s.id, ['engine', 'gyros', 'focus']])) });
+      Object.assign(state, { metal: 500, crew: 500, turn: 40, alarm: 19, blueprints: g.config.ships.map((s) => s.id), mods: [...['bays', 'cradle', 'stealth', 'sensors', 'sickbay'].map((id, i) => ({ id, level: 3 - i % 2 })), { id: 'time', level: 1 }, { id: 'hive', level: 1 }], tookBack: 39, modOffers: [['scramble', 'codes', 'crates']], offers: [['engine', 'gyros', 'mass']], improved: Object.fromEntries(state.fleet.map((s) => [s.id, ['engine', 'gyros', 'focus']])) });
       while (state.fleet.length < 7) state.fleet.push({ ...state.fleet[0], id: 'dominion_wedge', crew: 32 });
       Object.assign(state.fleet[0], { name: 'Old Grudge', perk: 'reactor' });
       g.render();
@@ -420,6 +420,9 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
     await look(page, 'the improvements');
     await page.evaluate(() => { const g = window.kirbyMelee, { fleet } = g.campaign.run!.state; g.campaign.showImprovements(null); while (fleet.length < 24) fleet.push({ ...fleet[0] }); g.showMenu(); });
     await look(page, 'the menu with a large fleet', { fits: 'but on phones' });
+    await page.evaluate(() => { const g = window.kirbyMelee, { state } = g.campaign.kept!; Object.assign(state, { over: 'lost', tookBack: undefined, before: structuredClone(state) }); g.render(); });
+    await expect(page.locator('#btn-take-back')).toBeVisible();
+    await look(page, 'the menu after a lost battle that can be taken back', { fits: 'but on phones' });
     // Battles: against the flagship (three a side), and a duel, with the longest names there are.
     for (const duel of [false, true]) {
       await page.evaluate(({ duel, mods }) => {
@@ -437,7 +440,7 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
         g.startsIn = 0;
         for (const s of g.world!.ships) s.invuln = 999;
         g.tick(1 / 60);
-      }, { duel, mods: WELL_EQUIPPED });
+      }, { duel, mods: [...WELL_EQUIPPED, { id: 'codes', level: 1 }] });
       await expect(page.locator('#ark-bar button').first()).toBeVisible();
       const what = `a battle, ${duel ? 'one' : 'three'} a side`;
       await look(page, what);
@@ -467,6 +470,13 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
       Object.assign(w, { convoys: [], leaving: null, tug: { side: 0, spec }, hulks: [{ id: 9004, kind: 'hulk', spec, x: 0, y: 1300, vx: 0, vy: 0, r: 46, mass: 60, alive: true, angle: 0, by: w.ships[1].id, length: 100 }] });
       g.render();
     });
+    await page.evaluate(() => {
+      const g = window.kirbyMelee, { state } = g.campaign.run!;
+      Object.assign(state, { battle: null, fleet: [], before: structuredClone(state), mods: [{ id: 'time', level: 1 }] });
+      g.showResult();
+    });
+    await expect(page.locator('#btn-take-back')).toBeVisible();
+    await look(page, 'a lost battle to take back');
     await page.evaluate(() => {
       const g = window.kirbyMelee, c = g.campaign.run!, { state } = c, long = [...g.config.ships].sort((a, b) => b.name.length - a.name.length)[0].id;
       Object.assign(state, { over: 'won', battle: null, turn: 100, battles: 100, difficulty: 'normal', questsDone: 10, shipsLost: 100, acesLost: Array(6).fill('Old Grudge') });
@@ -646,7 +656,7 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
     });
     await expect(page.locator('#btn-skip-highlights')).toBeVisible();
     await look(page, 'the highlights');
-    await page.evaluate(() => { const g = window.kirbyMelee; g.sound.muteKey(); g.render(); });
+    await page.evaluate(() => { const g = window.kirbyMelee; g.config.controls.mute = 'MediaTrackPrevious'; /* (the longest name) */ g.sound.toggleMute(); g.render(); });
     await look(page, 'the highlights, with the sound off');
     await page.locator('#btn-skip-highlights').click();
     await expect(page.locator('#btn-highlights')).toBeVisible();
@@ -667,6 +677,9 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
     });
     await expect(page.locator('#btn-replay-back')).toBeVisible();
     await look(page, 'a replay');
+    await page.evaluate(() => { const g = window.kirbyMelee; g.config.controls.mute = 'MediaTrackPrevious'; /* (the longest name) */ g.sound.toggleMute(); g.render(); });
+    await look(page, 'a replay, muted');
+    await page.evaluate(() => { const g = window.kirbyMelee; g.sound.toggleMute(); g.render(); });
     await page.evaluate(() => window.kirbyMelee.showMenu());
     await toEditor(page);
     await expect(page.locator('#tweaks .cm-content')).toBeVisible();

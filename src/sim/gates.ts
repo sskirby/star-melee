@@ -7,6 +7,7 @@
 
 import { FULL_TURN, normAngle, QUARTER_TURN, radians, turned } from '../angles.ts';
 import { flank, type AmbushPlan } from './ambush.ts';
+import { markReturning, returningCrew } from './phoenix.ts';
 import { structures } from './platforms.ts';
 import { updateWayOut } from './way-out.ts';
 import type { World } from '../sim.ts';
@@ -35,8 +36,9 @@ export const partnersOf = (world: World, s: Ship): Ship[] => world.ships.filter(
  */
 function placeAfter(world: World, s: Ship): number {
   if (!world.teamed) return s.nth + 1;
+  if (s.returns) return s.nth;
   const partners = partnersOf(world, s), flown = lastFlown(partners);
-  const first = (p: Ship) => !p.alive && p.onCall !== 'free' && (s.alive || s.onCall === 'free' || p.lostFor > s.lostFor || (p.lostFor === s.lostFor && p.player < s.player));
+  const first = (p: Ship) => !p.alive && !p.returns && p.onCall !== 'free' && (s.alive || s.onCall === 'free' || p.lostFor > s.lostFor || (p.lostFor === s.lostFor && p.player < s.player));
   const ahead = partners.filter(first), due = partners.filter((p) => isDue(world, p)), dueAhead = ahead.filter((p) => due.includes(p)).length, lostAhead = ahead.length - dueAhead;
   if (!due.length) return flown + 1 + ahead.length;
   // The seats of ships that were lost share what is left over.
@@ -52,7 +54,11 @@ const isDue = (world: World, s: Ship): boolean => s.onCall === 'called' && (worl
 export const lastFlown = (ships: readonly Pick<Ship, 'nth' | 'onCall'>[]): number => Math.max(-1, ...ships.filter((s) => !s.onCall).map((s) => s.nth));
 
 /** How many ships its player still has after this one: of a team's, those that no partner is waiting for already. None once they are leaving. */
-export const shipsToCome = (world: World, s: Ship): number => (s.side === world.leaving ? 0 : world.endless ? Infinity : Math.max(0, world.fleets[s.player].length - placeAfter(world, s)));
+export function shipsToCome(world: World, s: Ship): number {
+  if (s.side === world.leaving || world.seats[s.player].turncoat) return 0;
+  // (After one that comes back are those that would have come after it.)
+  return world.endless ? Infinity : (s.returns ? 1 : 0) + Math.max(0, world.fleets[s.player].length - placeAfter(world, s.returns ? { ...s, returns: false } : s));
+}
 
 /** The ship its player flies after this one, if any. */
 export function shipAfter(world: World, s: Ship): ShipConfig | undefined {
@@ -96,6 +102,7 @@ export function updateGates(world: World): void {
   world.gates = world.gates.filter((g) => g.t > -CLOSING_SECONDS && !(inVain(g) && g.t >= (g.open ?? openSeconds)));
   updateWayOut(world);
   const arrived: Ship[] = [];
+  markReturning(world);
   for (const s of world.ships) if (!s.alive) s.lostFor += world.dt; // (of all before any, as who has waited longest comes first)
   world.ships.forEach((s, seat) => {
     if (s.alive || over || shipsToCome(world, s) <= 0) return;
@@ -162,6 +169,7 @@ function nextShip(world: World, lost: Ship, gate: Gate): Ship {
 function another(world: World, was: Ship, cfg: ShipConfig): Ship {
   const s = world.makeShip(cfg, was.player, undefined, was.side);
   s.nth = placeAfter(world, was);
+  if (was.returns) s.crew = returningCrew(cfg, world.phoenix!);
   // Mines wait for ever, and would pile up where ships never run out.
   if (world.endless) for (const p of world.projectiles) if (p.owner === was && !p.lifetime) p.alive = false;
   s.heldOver = { primary: true, secondary: true }; // keys that are down already have not been pressed for this ship

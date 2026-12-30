@@ -99,7 +99,7 @@ function Page({ config, fights, fail }: { config: Config; fights: readonly Saved
         </div>
         {[0, 1].map((side) => (
           <div key={side} className={cx(`side${side}`, 'pointer-events-none border-line px-2 py-1.5 transition-opacity duration-500 max-sm:w-1/2 sm:absolute sm:top-2.5 sm:w-[42%] sm:max-w-64 sm:rounded-md sm:border sm:bg-space/70 [&.dead]:opacity-35', side ? 'right-2.5 border-r-3 border-r-(--pc) text-right sm:border-r-3' : 'left-2.5 border-l-3 border-l-(--pc) sm:border-l-3')} style={playerColor(colors[side])}>
-            <div className="truncate font-bold text-(--pc)"><MarkIcon player={seatOf(side)} />{pilot(pair[side]).name}</div>
+            <div className="truncate font-bold text-(--pc)"><MarkIcon player={seatOf(side)} severalFly={false} />{pilot(pair[side]).name}</div>
             <Bar kind="crew" right={side > 0} /><Bar kind="energy" right={side > 0} />
           </div>))}
         <div className="flex items-center gap-3 px-3 py-2.5 tabular-nums max-sm:order-2 max-sm:w-full sm:absolute sm:inset-x-0 sm:bottom-0 sm:bg-linear-to-t sm:from-black/80 sm:to-transparent sm:pt-6">

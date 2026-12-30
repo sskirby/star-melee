@@ -69,7 +69,7 @@ export function PlayerColumn({ g, i, title, switches, person, list }: ColumnProp
             {switches !== null && <div className="mb-1.5 flex narrow:[&>button]:px-1 max-[481px]:[&>button]:px-0! narrow:text-xs max-[481px]:text-2xs! phone:mb-0 phone:flex-1 phone:text-xs phone:[&>button]:px-2">
               {switches ?? (
                 <>
-                  <SwitchButton pressed={pick.human} onClick={() => g.setHuman(i, true)}>Human</SwitchButton>
+                  {g.mayBeHuman(i) && <SwitchButton pressed={pick.human} onClick={() => g.setHuman(i, true)}>Human</SwitchButton>}
                   <SwitchButton pressed={!pick.human && !target} onClick={() => g.setHuman(i, false)}>Computer</SwitchButton>
                   {i === 1 && g.mode === 'duel' && <SwitchButton pressed={target} onClick={() => g.setTarget()}>Target</SwitchButton>}
                 </>)}

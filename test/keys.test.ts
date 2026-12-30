@@ -424,6 +424,13 @@ test('keys that another tab saves come along with the next change here, all of t
   assert.equal(keys(p).pause, 'KeyP', 'not written over');
 });
 
+test('the letters printed on the keyboard are remembered', async () => {
+  const p = await keysPage();
+  p.game.changeSetting('letters', 'azerty');
+  await openGame({ saved: p.page.localStorage.all() });
+  assert.equal(settings().letters, 'azerty');
+});
+
 test('Settings leads to the keys, except on a phone without a keyboard', async () => {
   const leads = (p: BareGame) => { p.game.openSidePage('settings'); return p.buttons('settings').includes('Change keys'); };
   const laptop = await openGame();

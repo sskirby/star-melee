@@ -309,6 +309,22 @@ test('a screen reader hears how both are, what they can pick and who comes next'
     'Next: ', ' and ', ', Easy pilots, ');
 });
 
+test('a screen reader hears which of two picks comes first', async () => {
+  const p = await menuForTwo();
+  p.game.config.gauntlet.picks.ship = 2;
+  p.game.startMatch({ seed: 5 });
+  win(p, 9, 9);
+  p.assertSays('announcer', 'Player 1: ', 'Pick 1 of 2: ', 'Player 2: ', 'Pick 1 of 2: ');
+});
+
+test('a screen reader hears the upgrades that each has', async () => {
+  const p = await choosing();
+  chooseBoth(p, 1, 1);
+  const [one, two] = p.game.coop.run!.runs.map((run) => run.upgrades[0].name);
+  win(p, 9, 9);
+  p.assertSays('announcer', 'Player 1: ', `Upgrades: ${one}. In all: `, 'Player 2: ', `Upgrades: ${two}. In all: `);
+});
+
 test('a fire key still hammered from the fight picks nothing yet', async () => {
   const p = await firstFight();
   win(p, 9, 0);

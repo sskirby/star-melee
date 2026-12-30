@@ -20,14 +20,16 @@ const PAST_BODY = 120;
 /** The gate that this side leaves through, once it is called for. */
 export const wayOutOf = (world: Pick<World, 'gates' | 'sides'>, side: number): Gate | undefined => world.gates.find((g) => g.exit && world.sides[g.player] === side);
 
+/** The first ship of its own that this side has in the fight. (One that came over leaves nobody a way home.) */
+const firstOf = (world: World, side: number): Ship | undefined => world.ships.find((s) => s.alive && s.side === side && !world.seats[s.player].turncoat);
+
 /** Can this side call for a way out now? Once in a fight, while it has a ship there and nothing is decided. */
-export const canLeave = (world: World, side: number): boolean =>
-  !!world.wayOut && world.leaving === null && world.endTimer === null && world.ships.some((s) => s.alive && s.side === side);
+export const canLeave = (world: World, side: number): boolean => !!world.wayOut && world.leaving === null && world.endTimer === null && !!firstOf(world, side);
 
 /** This side calls for a way out. Returns whether it could. */
 export function callWayOut(world: World, side: number): boolean {
   if (!canLeave(world, side)) return false;
-  const first = world.ships.find((s) => s.alive && s.side === side)!, { radius, openSeconds } = world.wayOut!;
+  const first = firstOf(world, side)!, { radius, openSeconds } = world.wayOut!;
   world.leaving = side;
   world.add(world.gates, { id: world.nextId++, kind: 'gate', exit: true, player: first.player, ...placeFor(world, first, world.wayOut!), r: radius, t: openSeconds, open: openSeconds });
   return true;

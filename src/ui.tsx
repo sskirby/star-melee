@@ -21,7 +21,8 @@ import { isFunctionKey, isTextBox } from './input.ts';
 import { keyLabel } from './key-letters.ts';
 import { CarryOn, isLong, offlineOnline, othersName, PartedButtons, partedNote, Shortcut, stopWaiting, waitingForThem, waitReason, whoIsAway, whoIsLost } from './between-ui.tsx';
 import { PracticeBar } from './duel-ui.tsx';
-import { EdgePointers, Hud, playerTag, practiceName } from './hud-ui.tsx';
+import { EdgePointers, Hud, playerTag } from './hud-ui.tsx';
+import { practiceName } from './hud.ts';
 import { fitPauseSheets, ShipCards, ShipSheet } from './ship-cards.tsx';
 import { matchScreens, menuScreens } from './mode-screens.ts';
 import { ModeTabs, optionsUp, TAB_ON } from './mode-tabs.tsx';
@@ -203,7 +204,8 @@ export function App({ g }: GameProps) {
         {flying && <TouchControls key={touchP} g={g} p={touchP} />}
         {/* (Computers alone in a fight here: whoever watches has no other way out by touch.) */}
         {g.touchUi && g.state === 'playing' && !g.online && !flying && <PauseButton g={g} />}
-        {(ov ? g.replayed : !g.onlinePaused) && <FrameRate className={cx('fixed left-1/2 z-30 -translate-x-1/2', g.touchUi && !ov ? cx('bottom-28', g.online && g.clockText ? 'phone:bottom-27' /* over the clock, which is over the ping */ : 'phone:bottom-16') /* between the thumbs, as the top is full */ : g.world?.convoys[0]?.wins ? 'top-28' : 'top-19' /* under the clock, and how far a run is */)} />}
+        {/* (The settings have one of their own.) */}
+        {(ov ? g.replayed && !g.sidePage : !g.onlinePaused) && <FrameRate className={cx('fixed left-1/2 z-30 -translate-x-1/2', g.touchUi && !ov ? cx('bottom-28', g.online && g.clockText ? 'phone:bottom-27' /* over the clock, which is over the ping */ : 'phone:bottom-16') /* between the thumbs, as the top is full */ : g.world?.convoys[0]?.wins ? 'top-28' : 'top-19' /* under the clock, and how far a run is */)} />}
       </div>
       {g.editor?.resetPlace && createPortal(<HoldButton g={g} action="resetTweaks" className="btn-reset">Reset all tweaks</HoldButton>, g.editor.resetPlace)}
       {/* (It lies over the editor too, and has to stop a finger there.) */}
@@ -801,7 +803,8 @@ function SoundToggle({ g, short }: GameProps & { short: boolean }) {
   // it, stays until the press is over, or a click on either lands on whatever is behind where it was.
   const [pressed, setPressed] = useState(false);
   const shown = pressed && st === 'on' ? 'locked' : st;
-  const label = shown === 'muted' ? `Muted${muteKey}` : shown === 'locked' ? (g.touchUi ? 'Tap for sound' : 'Press any key for sound') : '';
+  // (Beside a replay and the highlights without its key, whose name can be long: the title has it.)
+  const label = shown === 'muted' ? `Muted${g.replayed ? '' : muteKey}` : shown === 'locked' ? (g.touchUi ? 'Tap for sound' : 'Press any key for sound') : '';
   const press = ({ pointerId, target }: PointerEvent) => {
     if (g.sound.status !== 'locked' || !box.current!.parentElement!.contains(target as Node)) return;
     setPressed(true);
@@ -851,7 +854,7 @@ function SoundToggle({ g, short }: GameProps & { short: boolean }) {
             : <path className={st === 'locked' ? 'opacity-35' : ''} d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" />}
         </svg>
         {/* (The smallest phones and windows have no room for the words beside the gear.) */}
-        <span className={cx(g.online && g.touchUi && shown === 'locked' && 'max-[760px]:sr-only' /* nor beside the online status line */, short && (shown === 'locked' && !g.touchUi ? 'max-[900px]:sr-only' /* or, online, the gear is over Leave */ : 'max-[620px]:sr-only'))}>{label}</span>
+        <span className={cx(g.online && g.touchUi && shown === 'locked' && 'max-[760px]:sr-only' /* nor beside the online status line */, short && (shown === 'muted' && g.overlay === 'replay' && !g.online /* (there the bar is above these) */ ? 'max-[620px]:sr-only min-[800px]:max-[1279px]:sr-only' /* or the gear is over the replay's Back, once its bar is beside them */ : shown === 'locked' && !g.touchUi ? 'max-[900px]:sr-only' /* or, online, the gear is over Leave */ : 'max-[620px]:sr-only'))}>{label}</span>
       </Button>
       {/* The gap below it is padding, so the mouse can cross to it without leaving. */}
       {/* (Enter presses nothing on a slider, so on the pause screen it is the menu's: to go on, not to quit.) */}

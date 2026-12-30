@@ -390,6 +390,15 @@ test('a player whose ship got away takes over nothing', async (t) => {
   assert.deepEqual(flown(), ['P1', 'P2', 'crew']);
 });
 
+test('of two players who lose their ships at once, only one takes over the last of the crew\'s', async (t) => {
+  t.after(danger(() => true));
+  const { p, world } = await battle();
+  lose(world, 0);
+  lose(world, 1);
+  p.tick(300);
+  assert.deepEqual(p.game.campaign.takeOvers.map((o) => o.seat), [2]);
+});
+
 test('nobody takes over a rebel\'s ship', async (t) => {
   t.after(danger(() => false));
   const { p, world, flown } = await battle();
@@ -549,6 +558,13 @@ async function watchingNext(t: TestContext) {
 test('a lone player\'s camera goes on to the new ship', async (t) => {
   const { renderer } = await watchingNext(t);
   assert.equal(renderer.followed, 2);
+});
+
+test('a lone player is still one person while waiting for a new ship, so no ship gets a marker', async (t) => {
+  const { p, renderer, world } = await watchingNext(t);
+  p.game.setRendering(true);
+  p.tick();
+  assert.deepEqual(world.ships.filter((s) => s.alive).map((s) => renderer.shipView(s.id)!.mark.mesh.visible), world.ships.filter((s) => s.alive).map(() => false));
 });
 
 test('the camera stays with the new ship if the drawing detail changes while the player waits for it', async (t) => {

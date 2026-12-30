@@ -9,7 +9,7 @@ import { actionsAt, factOf, goodsText, hexInfo, outcomeText } from '../src/campa
 import { loadConfig } from '../src/config.ts';
 import { tweakedReadJson } from '../src/tweaks.ts';
 import { sized } from '../src/factions.ts';
-import { readJson, unsigned } from './helpers.ts';
+import { equip, readJson, unsigned } from './helpers.ts';
 import type { CampaignPlace } from '../src/types.ts';
 
 const loaded = loadConfig(readJson), { ships, gauntlet: { upgrades } } = loaded, shipped = campaignRules(loaded);
@@ -67,8 +67,22 @@ test('a trial is still on after a reload', () => {
   assert.deepEqual(parseCampaign(JSON.stringify(c.state), c.rules, ships, upgrades)!.battle, c.battle);
 });
 
+test('with a time core a trial that was failed can be taken back', () => {
+  const c = equip(campaign(true), { time: 1 });
+  c.act(0);
+  c.settle([[0], [9]], 1);
+  assert.ok(c.canTakeBack);
+});
+
 /** The trial has been passed. */
 const passed = () => tried(3, 0);
+
+test('a trial that was passed can\'t be taken back', () => {
+  const c = equip(campaign(true), { time: 1 });
+  c.act(0);
+  c.settle([[3], [0]], 1);
+  assert.ok(!c.canTakeBack);
+});
 
 test('whoever passes picks one of three rare improvements', () => {
   const { c } = passed();

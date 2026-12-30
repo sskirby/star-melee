@@ -446,7 +446,7 @@ test('on a phone the fight\'s panels are small', async ({ page }) => {
 
   // A tablet has the room for the full panels.
   await page.setViewportSize({ width: 1024, height: 768 });
-  expect((await page.locator('#hud .p0').boundingBox())!.width).toBe(274);
+  expect((await page.locator('#hud .p0').boundingBox())!.width).toBe(260);
   await expect(page.locator('#hud .energy .label').first()).toBeVisible();
   // By touch the names are on the fire buttons; for a keyboard they are on the panel, but not on a phone's.
   await expect(page.locator('#hud .ability')).toHaveCount(0);
@@ -928,13 +928,12 @@ for (const [i, whose] of ['your card, beside its Keep button', 'a computer\'s ca
 test('on a phone with a keyboard the menu fits too, and picking by key keeps the card clear of the buttons', async ({ page }) => {
   await openGame(page);
   await page.setViewportSize({ width: 640, height: 360 });
-  // Until a key shows that there is a keyboard, only one of the two is human. (Clicks, as the first tap would go full screen.)
+  // Until a key shows that there is a keyboard, player 2 can't be human. (Clicks, as the first tap would go full screen.)
   const human = (i: number) => page.locator(`.player[data-player="${i}"]`).getByRole('button', { name: 'Human' });
-  await human(1).click();
-  await expect(human(1)).toHaveAttribute('aria-pressed', 'true');
-  await expect(human(0)).toHaveAttribute('aria-pressed', 'false');
+  await expect(human(0)).toHaveAttribute('aria-pressed', 'true');
+  await expect(human(1)).toHaveCount(0);
   await page.keyboard.press('KeyS');
-  await human(0).click();
+  await human(1).click();
   await expect(human(0)).toHaveAttribute('aria-pressed', 'true');
   await expect(human(1)).toHaveAttribute('aria-pressed', 'true');
   await tick(page);
