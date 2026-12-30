@@ -56,7 +56,7 @@ test('a second press of Enter ends no other turn, as the ark can move again', as
 test('Enter ends the turn once the ark has moved and there is nothing to do', async () => {
   const { p, c } = await campaign();
   haveMoved(p, c);
-  assert.equal(p.buttons('map-panel')[0], 'End turn (Enter)');
+  assert.equal(p.text('map-end'), 'End turn (Enter)');
   p.press('Enter');
   assert.equal(c.state.turn, 2);
   p.assertSays('campaign', 'Turn 2');
@@ -72,7 +72,7 @@ test('Space does not end a turn in which there is nothing to do', async () => {
 test('holding Enter ends the turn also when the ark could move to the cursor, and leaves it where it is', async () => {
   const { p, c } = await campaign(), ark = { ...c.state.ark };
   p.press('KeyD');
-  assert.deepEqual(p.buttons('map-panel').slice(0, 2), ['Move here (Space)', 'End turn (hold Enter)']);
+  assert.deepEqual([p.buttons('map-panel')[0], p.text('map-end')], ['Move here (Space)', 'End turn (hold Enter)']);
   holdEnter(p);
   assert.deepEqual([c.state.turn, c.state.ark], [2, ark]);
 });
@@ -267,13 +267,57 @@ test('End turn can be held soon after coming to the map', async () => {
   assert.ok(p.game.holdButton('endTurn'));
 });
 
+/** "End turn" is in its place, and greyed out. */
+function assertNoTurnToEnd(p: BareGame): void {
+  assert.equal(p.text('map-end'), 'End turn');
+  assert.ok(p.html('id="map-end"').includes('disabled=""'));
+}
+
 test('while a battle waits there is no turn to end, held or not', async () => {
   const { p, c } = await battleLeftWaiting();
   p.press('Enter');
   p.tick(60);
   assert.ok(p.game.choosing && c.state.battle);
-  assert.equal(p.all('id="map-end"').length, 0);
+  assertNoTurnToEnd(p);
   assert.equal(p.game.holdButton('endTurn'), false);
+});
+
+for (const [what, open] of [
+  ['the ships to build are listed', (g) => g.campaign.showList('ships')],
+  ['the parts for the ark are listed', (g) => g.campaign.showList('ark')],
+  ['a probe is aimed', (g) => g.campaign.aimProbe(true)],
+] as [string, (g: BareGame['game']) => void][]) {
+  test(`while ${what} "End turn" is there, but can't be pressed`, async () => {
+    const { p } = await campaign();
+    open(p.game);
+    assertNoTurnToEnd(p);
+  });
+}
+
+test('"End turn" can be pressed again once a list is closed', async () => {
+  const { p } = await campaign();
+  p.game.campaign.showList('ships');
+  p.game.campaign.showList(null);
+  assert.ok(!p.html('id="map-end"').includes('disabled=""'));
+});
+
+test('the map has neither the gear nor the sound button', async () => {
+  const { p } = await campaign();
+  assert.deepEqual([p.shows('map-end'), p.shows('btn-settings'), p.shows('sound-toggle')], [true, false, false]);
+});
+
+test('the menu, reached from the map, has the gear and the sound button', async () => {
+  const { p } = await campaign();
+  p.press('Escape');
+  assert.deepEqual([p.shows('menu'), p.shows('btn-settings'), p.shows('sound-toggle')], [true, true, true]);
+});
+
+test('F10 opens the settings over the map all the same', async () => {
+  const { p } = await campaign();
+  p.press('F10');
+  assert.deepEqual([p.shows('settings'), p.shows('btn-settings')], [true, true]);
+  p.press('F10');
+  assert.ok(p.shows('map-end'));
 });
 
 test('a way through a black hole is a move that is left to make', async () => {
