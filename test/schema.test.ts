@@ -39,6 +39,8 @@ for (const [what, files, told] of [
   ['a key that does not exist', { 'config/controls.json': { pause: 'typedKey' } }, 'config/controls.json: pause is (typed text), which is not the name of a key'],
   ['an id that there is not', { 'config/campaign.json': { raids: { by: 'typed", id' } } }, 'config/campaign.json: raids.by is (typed text), which is not a place with moves and guards, so no raiders come'],
   ['a name', { 'config/gauntlet.json': { upgrades: [{ id: 'nothing', name: 'typed ("name")', icon: 'M0 0', description: '', limit: 1 }] } }, 'config/gauntlet.json: upgrades[0] ((typed text)) does nothing, so it is never offered: it needs multiply or fit'],
+  ['a setting within something with a name of its own', { 'config/sound.json': { sounds: { typedName: { typedField: 1 } } } }, 'config/sound.json: sounds.(name).(name) is not a setting the game knows'],
+  ['missions of the player\'s own', { 'config/missions.json': { list: [...fsRead('config/missions.json').list, { ...fsRead('config/missions.json').list[0], id: 'typedMission' }] }, 'config/gauntlet.json': { missions: [{ ...fsRead('config/gauntlet.json').missions[0], id: 'typo' }] } }, 'config/gauntlet.json: missions[0].id ((typed text)) is not a mission, so a plain fight comes in its place: one of (typed text)'],
 ] as const) {
   test(`reports of ${what} leave out what was typed`, () => {
     let found: Problem[] = [];
@@ -526,6 +528,15 @@ function assertLeftOut(files: TweakFiles, ...says: string[]): void {
   assertPointsOut(files, ...says);
   assert.equal(talonsOwn(files), undefined);
 }
+
+test('reports of a signature that doesn\'t go with a ship of the player\'s own name that ship only in the file\'s path', () => {
+  const raider = fsRead('config/ships/chrome_raider.json'), index = fsRead('config/ships/index.json');
+  raider.signature.change.primary.burst = { count: 100_000, seconds: 1 };
+  let found: Problem[] = [];
+  loadConfig(tweakedReadJson(fsRead, { 'config/ships/typedShip.json': { ...raider, id: 'typedShip' }, 'config/ships/index.json': { ships: [...index.ships, 'typedShip'] } }), (problems) => { found = problems; });
+  assert.equal(found[0].where, 'config/ships/typedShip.json: signature'); // (telemetry.ts takes it out of paths)
+  assert.ok(!withoutTyped(found[0]).message.includes('typedShip'), found[0].message);
+});
 
 test('a signature that goes with its ship stays', () => {
   assert.equal((talonsOwn(signed(TWINS)))!.name, 'Twins');
