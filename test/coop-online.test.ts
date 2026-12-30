@@ -535,19 +535,21 @@ test('every ship has a marker while two fly a run', async () => {
   assert.deepEqual(markers(p), [4, 4]);
 });
 
-test('the markers go in the middle of a fight as the computer takes over for a lost partner', async () => {
+/** ...whose guest was lost, and the host carried on with a computer wingman. */
+async function drawnWithWingman() {
   const { p, r } = await drawnRun();
   r.hostLink.drop();
   p.game.online!.gauntlet.carryOn();
-  assert.deepEqual(markers(p), [0, 0]);
+  return p;
+}
+
+test('the markers go in the middle of a fight as the computer takes over for a lost partner', async () => {
+  assert.deepEqual(markers(await drawnWithWingman()), [0, 0]);
 });
 
 test('there are still no markers on the result of a run that was ended with a computer wingman', async () => {
-  const { p: { game }, p, r } = await drawnRun();
-  r.hostLink.drop();
-  game.online!.gauntlet.carryOn();
-  finish(game, 9, 9, 9, 9);
-  for (const s of game.world!.ships.slice(0, 2)) s.alive = false;
+  const p = await drawnWithWingman(), { game } = p;
+  finish(game, 0, 0, 9, 9);
   for (let i = 0; game.state === 'playing' && i < 60; i++) game.tick(1 / 60);
   assert.equal(game.state, 'over');
   assert.deepEqual(markers(p), [0, 0]);
