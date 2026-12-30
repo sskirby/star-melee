@@ -35,6 +35,7 @@ function harmless(files: TweakFiles): string {
 for (const [what, files, told] of [
   ['a setting the game doesn\'t know', { 'config/teams.json': { typedName: 1 } }, 'config/teams.json: (name) is not a setting the game knows'],
   ['one of those further in', { 'config/game.json': { arena: { typedName: 1 } } }, 'config/game.json: arena.(name) is not a setting the game knows'],
+  ['one whose name begins as another does', { 'config/game.json': { arena: { a: 1 } } }, 'config/game.json: arena.(name) is not a setting the game knows'],
   ['a key that does not exist', { 'config/controls.json': { pause: 'typedKey' } }, 'config/controls.json: pause is (typed text), which is not the name of a key'],
 ] as const) {
   test(`reports of ${what} leave out what was typed`, () => {

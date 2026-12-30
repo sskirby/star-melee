@@ -182,13 +182,15 @@ export function reportError(err: unknown, context: Record<string, string> = {}, 
 const survived = new Set<string>();
 /**
  * Something that the game goes on without failed (`what`, such as a texture): written to the console, and reported as an error
- * the first time in a visit. Those of one `issue` are one problem to us.
+ * the first time in a visit, with the words and the stack of its cause. Those of one `issue` are one problem to us.
  */
 export function reportSurvived(what: string, cause: unknown, issue: string): void {
   console.error(what, cause);
   if (survived.has(what)) return;
   survived.add(what);
-  reportError(new Error(what, { cause }), { survived: 'yes' }, issue);
+  const { message = String(cause), stack = '' } = (cause ?? {}) as Partial<Error>, err = new Error(`${what}: ${message}`), at = stack.search(/^\s*at |^.*@/m); // (Firefox and Safari have no "at")
+  if (at >= 0) err.stack = `Error: ${err.message}\n${stack.slice(at)}`;
+  reportError(err, { survived: 'yes' }, issue); // (one error, not two with a `cause`: Sentry would take pictures that fail for the same cause for one)
 }
 
 /**

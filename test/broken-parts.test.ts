@@ -63,6 +63,13 @@ test('the fight between computers behind the menu is not taken for the player\'s
   assert.ok('in_background' in now && !('in_fight' in now) && !('fight_seconds' in now), JSON.stringify(now));
 });
 
+test('a fight that is over is still the player\'s, as in the result or between two of a gauntlet', async () => {
+  const p = await openGame();
+  p.game.startMatch({ humans: [true, false], seed: 1 });
+  p.destroy(1);
+  assert.ok('in_fight' in said().contexts.game);
+});
+
 test('an error in a gauntlet says which fight it was', async () => {
   const { game } = await openGame();
   game.setMode('gauntlet');
@@ -110,14 +117,15 @@ test('a picture that can\'t be made is one error a visit, with its cause', (t) =
   const { mock } = quiet(t);
   const cause = new Error('out of memory');
   for (let i = 0; i < 3; i++) reportSurvived('Could not make the test texture', cause, 'picture-failed');
-  assert.deepEqual(errors.map((e) => [e.err.message, e.err.cause, e.fingerprint]), [['Could not make the test texture', cause, ['picture-failed']]]);
+  assert.deepEqual(errors.map((e) => [e.err.message, e.fingerprint]), [['Could not make the test texture: out of memory', ['picture-failed']]]);
+  assert.equal(errors[0].err.stack!.split('\n')[1], cause.stack!.split('\n')[1], 'where');
   assert.equal(errors[0].tags.survived, 'yes');
   assert.equal(mock.callCount(), 3, 'times on the console');
 });
 
 /** A renderer whose driver says this of the fragment shader called `name`, on its second line of code. Returns what three.js calls as one fails. */
-function failingShader(says: string, { name = 'glow', lost = false } = {}): () => void {
-  const renderer = reportShaders({ debug: {} } as THREE.WebGLRenderer);
+function failingShader(says: string, { name = 'glow', lost = false, report = reportShaders } = {}): () => void {
+  const renderer = report({ debug: {} } as THREE.WebGLRenderer);
   const gl = {
     isContextLost: () => lost, RENDERER: 1, COMPILE_STATUS: 2, getParameter: (what: number) => (what === 1 ? 'WebKit WebGL' : 'Test GPU 3000'), getExtension: () => ({ UNMASKED_RENDERER_WEBGL: 3 }),
     getShaderParameter: (shader: string) => shader === 'vertex', getShaderInfoLog: (shader: string) => (shader === 'vertex' ? 'words of the vertex shader' : says),
@@ -134,10 +142,11 @@ test('a shader that does not compile is one error a visit: which it is, what the
   assert.equal(mock.callCount(), 2, 'times on the console');
 });
 
-test('at most three broken shaders are reported in a visit', (t) => {
+test('at most three broken shaders are reported in a visit', async (t) => {
   quiet(t);
-  for (const name of ['a', 'b', 'c', 'd']) failingShader('ERROR: 0:2: no', { name })();
-  assert.equal(errors.length, 2); // (and the one above)
+  const another: string = '../src/gpu-reports.ts?another-visit', { reportShaders: report } = await import(another) as { reportShaders: typeof reportShaders };
+  for (const name of ['a', 'b', 'c', 'd']) failingShader('ERROR: 0:2: no', { name, report })();
+  assert.equal(errors.length, 3);
 });
 
 test('shaders that fail as the graphics card is gone are no error', () => {

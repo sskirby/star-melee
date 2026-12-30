@@ -475,12 +475,12 @@ export class Game extends MatchFlow {
 
   /** What goes on, for the reports of errors. */
   private now(): GameNow {
-    const { online, world, matchStats } = this, fight = this.state === 'playing' || this.state === 'paused' || this.state === 'over';
+    const { online, world, matchStats } = this, fight = world !== this.demo;
     return {
       tags: { mode: this.mode, state: this.state, screen: this.sidePage ?? this.overlay ?? 'none', online: online ? online.role : 'no', tweaked: this.fightTweaked },
       details: {
         ...matchStats?.info,
-        ...(matchStats && this.current?.reportInfo()),
+        ...(fight && this.current?.reportInfo()),
         frames_played: this.played,
         last_frame_ms: Math.round(this.frameMs * 10) / 10,
         // (On the menu and the campaign's map, computers fight in the background.)

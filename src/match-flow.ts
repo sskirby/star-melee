@@ -207,6 +207,8 @@ export abstract class MatchFlow {
   matchStats: MatchStats | null = null;
   /** What is being pressed in this world's fight, to watch it again. */
   recording: Recording | null = null;
+  /** The battle between computers behind the menu: the last one there was. */
+  demo: World | null = null;
   /** What made this world, to make another like it. */
   setup: FightSetup | null = null;
   /** The world the result screen is about, while a replay's is shown. */
@@ -731,6 +733,7 @@ export abstract class MatchFlow {
     // Online it leaves a game whose rules ask for too much, and that starts a demo of its own.
     if (this.online) this.online.playable(start);
     else start();
+    this.demo = this.world;
   }
 
   /** Start a match from the menu picks, or from explicit ship ids (e.g. for replays: same seed, same fight). */

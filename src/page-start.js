@@ -14,7 +14,6 @@
 
   /** `item` as Sentry takes it in an envelope: its header and what it holds. */
   function send(header, item) {
-    told = true;
     fetch(to.envelope, { method: 'POST', keepalive: true, body: [{}, header, item].map(function (part) { return JSON.stringify(part); }).join('\n') }).catch(function () {});
   }
   function id() {
@@ -30,6 +29,7 @@
     });
   }
   function error(err, message, frame) {
+    told = true;
     send({ type: 'event' }, {
       event_id: id(), timestamp: Date.now() / 1000, platform: 'javascript', level: 'error', release: to.release, environment: environment,
       sdk: { name: 'page-start', version: '1', settings: { infer_ip: 'never' } },
@@ -49,8 +49,8 @@
 
   addEventListener('error', function (e) {
     var from = e.target;
-    // (Without its styles the game starts, but nobody can play it.)
-    if (from instanceof HTMLLinkElement && from.rel === 'stylesheet') log('A file of the game did not download', { files: nameOf(from.href) });
+    // (Without its styles the game starts, but nobody can play it. Others may put styles into the page, too.)
+    if (from instanceof HTMLLinkElement && from.rel === 'stylesheet' && from.href.indexOf(folder) === 0) log('A file of the game did not download', { files: nameOf(from.href) });
     if (window.gameReports) return;
     if (from instanceof HTMLLinkElement && from.rel === 'modulepreload') missing.push(nameOf(from.href));
     if (told) return;
@@ -59,15 +59,16 @@
       // (The script only says that something it needs is missing. The links to those files, which may fail after it, say what.)
       tellMissing = function () { tellMissing = null; log('A file of the game did not download', { files: missing.join(' ') || nameOf(from.src) }); };
       setTimeout(function () { if (tellMissing) tellMissing(); }, 1000);
-    } else if (from === window && placeIn(e.filename)) {
-      var err = e.error, frame = placeIn(e.filename);
-      // Of code that a browser can't read, the error has no place in its stack. (One that runs may throw a SyntaxError too, as JSON.parse does, and
-      // a file that lacks what another wants of it is a broken release.)
-      if (err instanceof SyntaxError && !placeIn(stackOf(err)) && !/provide an export|binding name/.test(err.message)) {
+    } else if (from === window) {
+      // (The address may be the page's, as Chrome has it for what JSON.parse throws. Of code that a browser can't read, the error has no place in its stack.)
+      var err = e.error, ran = placeIn(stackOf(err)), frame = placeIn(e.filename) || ran;
+      if (!frame) return;
+      // (A file that lacks what another wants of it is a broken release.)
+      if (err instanceof SyntaxError && !ran && !/provide an export|binding name/.test(err.message)) {
+        told = true;
         log('This browser can\'t read the game\'s code', { file: nameOf(e.filename), why: e.message });
       } else {
-        frame.lineno = e.lineno;
-        frame.colno = e.colno;
+        if (frame !== ran) { frame.lineno = e.lineno; frame.colno = e.colno; }
         error(err, (err && err.message) || e.message, frame);
       }
     }

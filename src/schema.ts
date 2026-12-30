@@ -97,7 +97,8 @@ export function withoutTyped(p: Problem): Problem {
   }
   if (p.named !== undefined) {
     const at = where.indexOf(': '); // past the file's path, which has dots of its own
-    where = where.slice(0, at) + [`.${p.named}`, `: ${p.named}`].reduce((all, name) => all.replace(name, () => `${name.slice(0, -p.named!.length)}(name)`), where.slice(at));
+    const path = `.${where.slice(at + 2)}`, i = Math.max(...['.', '['].map((after) => `${path}.`.indexOf(`.${p.named}${after}`)));
+    if (i >= 0) where = `${where.slice(0, at + 2)}${`${path.slice(0, i + 1)}(name)${path.slice(i + 1 + p.named.length)}`.slice(1)}`;
   }
   return { ...p, where, message };
 }

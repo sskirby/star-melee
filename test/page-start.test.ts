@@ -38,7 +38,7 @@ function opened(at = LIVE, { webdriver = false } = {}) {
     rejects: (reason: Error) => hears.unhandledrejection({ reason }),
     throws: (error: Error, filename = GAME) => fails({ target: page.window, error, message: `Uncaught ${error.message}`, filename, lineno: 3, colno: 7 }),
     /** `stack`: where the code was, if any of it ran. */
-    syntaxError: (words = 'Unexpected token', stack = '') => fails({ target: page.window, error: Object.assign(new SyntaxErrorThere(words), { stack: `SyntaxError: ${words}\n${stack}` }), message: `SyntaxError: ${words}`, filename: GAME, lineno: 1, colno: 1 }),
+    syntaxError: (words = 'Unexpected token', stack = '', filename = GAME) => fails({ target: page.window, error: Object.assign(new SyntaxErrorThere(words), { stack: `SyntaxError: ${words}\n${stack}` }), message: `SyntaxError: ${words}`, filename, lineno: 1, colno: 1 }),
     noScript: () => fails({ target: new HTMLScriptElement({ type: 'module', src: GAME }) }),
     noLink: (rel: string, file: string) => fails({ target: new HTMLLinkElement({ rel, href: `${LIVE}assets/${file}` }) }),
   };
@@ -62,8 +62,9 @@ test('a browser that can\'t read the code is logged, and no error', () => {
 
 test('code that runs and then throws a SyntaxError, as JSON.parse does, is an error', () => {
   const p = opened();
-  p.syntaxError('Unexpected end of JSON input', `    at JSON.parse (<anonymous>)\n    at ${GAME}:3:7`);
+  p.syntaxError('Unexpected end of JSON input', `    at JSON.parse (<anonymous>)\n    at ${GAME}:3:7`, LIVE); // (Chrome gives the page's address)
   assert.equal(p.sent[0][0].type, 'event');
+  assert.equal(p.sent[0][1].exception.values[0].stacktrace.frames[0].lineno, 3);
 });
 
 for (const words of ['The requested module \'./a.js\' does not provide an export named \'b\'', 'Importing binding name \'b\' is not found.']) {
@@ -121,6 +122,19 @@ test('missing styles are logged, also if the game has started', () => {
   p.page.gameReports = true;
   p.noLink('stylesheet', 'element-1.css');
   assert.deepEqual(missing(p), [['A file of the game did not download', 'element-1.css']]);
+});
+
+test('missing styles do not keep what else goes wrong from being reported', () => {
+  const p = opened();
+  p.noLink('stylesheet', 'element-1.css');
+  p.throws(new Error('one'));
+  assert.deepEqual(p.sent.map(([{ type }]) => type), ['log', 'event']);
+});
+
+test('styles that others put into the page are not the game\'s', () => {
+  const p = opened();
+  p.fails({ target: new HTMLLinkElement({ rel: 'stylesheet', href: 'chrome-extension://abc/content.css' }) });
+  assert.deepEqual(p.sent, []);
 });
 
 test('Sentry is told to work out no address of the player\'s', () => {

@@ -124,7 +124,7 @@ test.describe('parts that break', () => {
   test('every kind of picture that can\'t be made is reported, by name', async ({ page }) => {
     const bodies = await listen(page);
     await page.route(/texture-worker/, (route) => route.fulfill({ contentType: 'text/javascript', body: 'onmessage = (e) => postMessage({ id: e.data.id, error: "no paint" });' }));
-    const unheardOf = (...kinds: string[]) => kinds.filter((kind) => !errorsSent(bodies).some((e) => e.startsWith('Could not') && e.endsWith(kind)));
+    const unheardOf = (...kinds: string[]) => kinds.filter((kind) => !errorsSent(bodies).some((e) => e.startsWith('Could not') && e.endsWith(`${kind}: no paint`)));
     await openGame(page, { query: '?telemetry' });
     await page.evaluate(() => { const k = window.kirbyMelee; k.startMatch({ seed: 1 }); k.tick(1 / 60); });
     await expect.poll(() => unheardOf('a sky texture', 'the planet textures', ' rock', ' plating texture', ' texture', 'an explosion picture')).toEqual([]);
@@ -152,6 +152,7 @@ test('the hull gallery in a browser without WebGL says so, which is logged and n
   await page.goto('/tools/ship-gallery.html?telemetry&only=my_secret_ship');
   await expect(page.locator('#note')).toContainText('can\'t show 3D graphics');
   await expect.poll(async () => { await sendNow(page); return logsSent(bodies).length; }, { timeout: 15000 }).toBe(1);
+  await expect.poll(async () => { await sendNow(page); return bodies.join(); }, { timeout: 15000 }).toContain('"pageload"'); // (which has the address)
   expect(errorsSent(bodies)).toEqual([]);
   expect(bodies.join('\n')).not.toContain('my_secret_ship'); // (which is in the address)
 });
