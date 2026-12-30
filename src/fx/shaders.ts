@@ -165,7 +165,44 @@ export function coverHull(model: ShipModel, mat: FxMaterial): THREE.Mesh[] {
   });
 }
 
-/** A shield sphere: a hex lattice seen from above, a bright rim and a sweeping pulse. */
+/**
+ * Hexes of one size all over a sphere: each corner of an icosahedron, and the points that cut each of its edges in five, is the
+ * middle of one (at the twelve corners a pentagon). They get narrower towards the rim from wherever they are looked at, as they
+ * would on a real ball.
+ */
+const HEX_BALL = /* glsl */ `
+const float GOLD = 1.6180340;
+/** How much of each corner it takes to get to q, for the face (0, 1, GOLD), (0, -1, GOLD), (GOLD, 0, 1). */
+vec3 acrossEdge(vec3 q) {
+  float c = q.x / GOLD, both = (q.z - c) / GOLD;
+  return vec3(both + q.y, both - q.y, 2.0 * c) * 0.5;
+}
+/** For a point n on a ball of radius 1. x: how far it is from the middle of its hex, 0 to 0.5 on its edge. y: a number from 0 to 1 of that hex's own. */
+vec2 hexBall(vec3 n) {
+  const float CUTS = 5.0, LONG = 1.9021130, EDGE = 1.1071487; // (how far out those corners are, and the angle between two)
+  vec3 way = vec3(n.x < 0.0 ? -1.0 : 1.0, n.y < 0.0 ? -1.0 : 1.0, n.z < 0.0 ? -1.0 : 1.0), q = n * way;
+  // The face in the middle of this eighth of the ball, or the one across one of its three edges.
+  mat3 corners = mat3(0.0, 1.0, GOLD, 1.0, GOLD, 0.0, GOLD, 0.0, 1.0);
+  vec3 w = (q.yxz + GOLD * GOLD * q.zyx - GOLD * q.xzy) / (1.0 + GOLD * GOLD * GOLD);
+  if (w.y < 0.0) { w = acrossEdge(q); corners = mat3(0.0, 1.0, GOLD, 0.0, -1.0, GOLD, GOLD, 0.0, 1.0); }
+  else if (w.x < 0.0) { w = acrossEdge(q.yzx); corners = mat3(GOLD, 0.0, 1.0, GOLD, 0.0, -1.0, 1.0, GOLD, 0.0); }
+  else if (w.z < 0.0) { w = acrossEdge(q.zxy); corners = mat3(1.0, GOLD, 0.0, -1.0, GOLD, 0.0, 0.0, 1.0, GOLD); }
+  // Even steps along the ball rather than along the flat face.
+  w = max(w * LONG, 0.0);
+  w = asin(min(w * (0.8944272 - 0.466 * w.x * w.y * w.z), 1.0)) / EDGE;
+  w *= CUTS / (w.x + w.y + w.z);
+  // The three middles round the point, and how near it is to each (together 1).
+  vec3 low = floor(w), near = w - low;
+  float up = 1.0;
+  if (near.x + near.y + near.z > 1.5) { near = 1.0 - near; low += 1.0; up = -1.0; }
+  float most = max(near.x, max(near.y, near.z)), least = min(near.x, min(near.y, near.z));
+  vec3 middle = low + up * (near.x == most ? vec3(1, 0, 0) : near.y == most ? vec3(0, 1, 0) : vec3(0, 0, 1));
+  vec3 at = floor((corners * middle) * way * 64.0 + 0.5);
+  return vec2((1.0 - most + (1.0 - most - least)) * 0.5, hash(vec2(at.x + 0.37 * at.z, at.y - 0.71 * at.z)));
+}
+`;
+
+/** A shield sphere: a hex lattice, a bright rim and a sweeping pulse. */
 export function shieldMaterial(color: Color): FxMaterial {
   return new THREE.ShaderMaterial({
     uniforms: uniforms(color, { uHit: { value: 0 } }),
@@ -181,22 +218,14 @@ export function shieldMaterial(color: Color): FxMaterial {
       uniform float uTime, uK, uAlpha, uHit; uniform vec3 uColor;
       varying vec3 vN, vV, vQ;
       ${NOISE}
-      // Distance from the centre of the hex cell p is in: 0 at the centre, 0.5 on its edge.
-      float hexDist(vec2 p) {
-        const vec2 s = vec2(1.0, 1.7320508);
-        vec4 c = floor(vec4(p, p - vec2(0.5, 1.0)) / s.xyxy) + 0.5;
-        vec4 h = vec4(p - c.xy * s, p - (c.zw + 0.5) * s);
-        vec2 g = dot(h.xy, h.xy) < dot(h.zw, h.zw) ? h.xy : h.zw;
-        vec2 a = abs(g);
-        return max(dot(a, s * 0.5), a.x);
-      }
+      ${HEX_BALL}
       void main() {
         float f = max(0.0, 1.0 - abs(dot(normalize(vN), normalize(vV))));
-        vec2 hp = vQ.xy * 3.2;
-        float line = smoothstep(0.43, 0.49, hexDist(hp));
+        vec2 hex = hexBall(normalize(vQ));
+        float line = smoothstep(0.43, 0.49, hex.x);
         float sweep = pow(0.5 + 0.5 * sin(length(vQ.xy) * 7.0 - uTime * 6.0), 8.0);
         // Now and then a cell lights up, like a glyph flaring on the barrier.
-        float cell = step(0.9, hash(floor(hp * 1.0 + floor(uTime * 5.0))));
+        float cell = step(0.9, hash(vec2(hex.y * 97.0, floor(uTime * 5.0))));
         float a = 0.025 + line * (0.12 + 0.55 * sweep) + 0.8 * pow(f, 3.0) + 0.05 * cell * (1.0 - line) + uHit * 0.5;
         gl_FragColor = vec4(uColor * a * uAlpha * (1.0 + uHit), 1.0);
       }`,
