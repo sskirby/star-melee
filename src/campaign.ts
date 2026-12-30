@@ -309,8 +309,10 @@ export class Campaign {
   /** How many players fly the battles to come: each has a ship in it from the start, whatever launch bays there are. */
   get pilots(): number { return this.state.pilots ?? 1; }
   set pilots(n: number) {
+    const full = this.allShips.filter((ship) => !this.shortOf(ship));
     if (n === 2) this.state.pilots = 2; else delete this.state.pilots;
-    // (Some of the ark's mods make ships larger for one player only. Who has no bunk any more goes to the ark.)
+    // (Some of the ark's mods make ships larger for one player only. Who has no bunk any more goes to the ark, and who is needed to fill a ship that was full comes from there.)
+    for (const ship of full) ship.crew += this.fromArk(this.shortOf(ship));
     for (const ship of this.allShips) this.settleIn(ship);
   }
 
@@ -516,8 +518,9 @@ export class Campaign {
   /** Begin the battle with the ships of the Dominion that are where the ark has come to. Returns whether there are any. */
   private meet(): boolean {
     const { state } = this, foes = this.foesAt(state.ark);
-    if (foes) state.acted = false; // (an ark that can still move after it has done something fights whoever it runs into)
-    return foes === 'flagship' ? this.attackFlagship() : !!foes && this.act(fightOf(foes)) === 'battle';
+    if (!foes || !state.fleet.length) return false;
+    state.acted = false; // (an ark that can still move after it has done something fights whoever it runs into)
+    return foes === 'flagship' ? this.attackFlagship() : this.act(fightOf(foes)) === 'battle';
   }
 
   /** The ark comes to a hex. Returns what came of that. */
@@ -558,7 +561,9 @@ export class Campaign {
     const { exit, state } = this;
     if (!exit) return null;
     state.moved++;
-    return this.comeOut(exit.to, exit.through, state.ark);
+    const came = this.comeOut(exit.to, exit.through, state.ark);
+    // (An ark that has done something can't attack who is there, but can still move, so they fight now.)
+    return state.acted && this.meet() ? { ...(came ?? nothing()), met: foeName(this) } : came;
   }
 
   /** Is it known where the black hole at this hex leads? */
@@ -988,13 +993,19 @@ export class Campaign {
   /** How many people a ship of the fleet has lost. */
   shortOf(ship: FleetShip): number { return Math.max(0, this.builtAs(ship).crew - ship.crew); }
 
+  /** Take so many people from the ark's own, or as many as there are. Returns how many. */
+  private fromArk(wanted: number): number {
+    const sent = clamp(wanted, 0, this.state.crew);
+    this.state.crew -= sent;
+    return sent;
+  }
+
   /** Send people from the ark to a ship that has lost some, as many as it needs or there are. Returns how many went. */
   fill(ship: FleetShip): number {
     const { state } = this;
     if (!this.free || !state.fleet.includes(ship)) return 0;
-    const sent = clamp(this.shortOf(ship), 0, state.crew);
+    const sent = this.fromArk(this.shortOf(ship));
     ship.crew += sent;
-    state.crew -= sent;
     return sent;
   }
 

@@ -145,6 +145,16 @@ test('the best sick bay takes on crew of the ships beaten for a quest, too', () 
   assert.ok((at.c.settle([[3], [0]]) as Outcome).recruits! > 0);
 });
 
+test('a captain who joins an ark with a cradle has crew for the larger bunks', () => {
+  const at = on('last-duel', { ship: 'kharr_raptor' }), { c } = at;
+  equip(c, { cradle: 2 });
+  go(at);
+  c.fightFor(at.q);
+  c.settle([[3], [0]]);
+  choose(c, c.state.quests![0], stepOf(c, c.state.quests![0]).choose!.findIndex((e) => e.gives.ship));
+  assert.deepEqual([c.state.fleet.at(-1)!.id, c.shortOf(c.state.fleet.at(-1)!)], ['kharr_raptor', 0]);
+});
+
 const duel = () => on('last-duel', { ship: 'kharr_raptor' });
 /** The ark is where the last duel is, and it has begun. */
 function duelling() {

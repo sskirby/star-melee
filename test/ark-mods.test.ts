@@ -290,8 +290,8 @@ test('only with the best drive does the ark still move after it has done somethi
 
 /** The best drive is aboard, the ark has done its work for the turn, and beside it are a patrol and the flagship. */
 function doneBesidePatrol() {
-  const c = equip(bare([spot(), { ...patrolling, count: 1 }]), { drive: 3 }), foes = c.state.places.find((p) => p.kind === 'patrol')!;
-  Object.assign(c.state, { ark: { row: 4, col: 4 }, acted: true, seen: c.hexes.map((_, i) => i), flagship: { row: 4, col: 3 } });
+  const c = equip(bare([spot(), { ...patrolling, count: 1 }], { terrain: shipped.terrain }), { drive: 3 }), foes = c.state.places.find((p) => p.kind === 'patrol')!;
+  Object.assign(c.state, { ark: { row: 4, col: 4 }, acted: true, terrain: [], seen: c.hexes.map((_, i) => i), flagship: { row: 4, col: 3 } });
   Object.assign(foes, { row: 4, col: 5, goal: undefined });
   return { c, foes };
 }
@@ -306,6 +306,13 @@ test('with the best drive an ark that has done something fights the flagship tha
   const { c } = doneBesidePatrol();
   c.move(c.state.flagship);
   assert.equal(c.state.battle, 'flagship');
+});
+
+test('with the best drive an ark that has done something fights whoever is on the other side of a black hole', () => {
+  const { c, foes } = doneBesidePatrol(), hole = { row: 4, col: 4 };
+  c.state.terrain = [{ kind: 'black-hole', hexes: [hole, { row: foes.row, col: foes.col }] }];
+  c.goThrough();
+  assert.ok(c.battle);
 });
 
 test('with the best drive the map says of a far hex that it is too far, not that the ark is done', () => {
@@ -477,13 +484,22 @@ test('a ship that is lent out has the crew for its new bunks when it is back, to
   assert.equal(c.shortOf(c.state.quests[0].lent!), 0);
 });
 
+test('a full ship is full again once the second player has left', () => {
+  const c = guarded({ cradle: 2 });
+  for (const s of c.state.fleet) s.crew = c.builtAs(s).crew;
+  const { crew } = c.state;
+  c.act(0);
+  for (const n of [2, 1]) c.pilots = n;
+  assert.deepEqual([c.state.fleet.map((s) => c.shortOf(s)), c.state.crew], [[0, 0, 0, 0], crew]);
+});
+
 test('nobody is lost when a second player joins while a battle waits', () => {
   const c = guarded({ cradle: 2 }), people = () => c.state.crew + c.state.fleet.reduce((n, s) => n + s.crew, 0);
   for (const s of c.state.fleet) s.crew = c.builtAs(s).crew;
   const had = people();
   c.act(0);
   c.pilots = 2;
-  c.settle([c.battle!.teamFleets[0].map((s) => s.aboard!), [0, 0, 0]]);
+  c.settle([c.battle!.teamFleets[0].map((s) => Math.min(s.aboard!, s.crew)), [0, 0, 0]]); // (nobody was hurt)
   assert.equal(people(), had);
 });
 
@@ -610,6 +626,11 @@ test('the best salvage yard tows home a beaten ship after about one win in four'
 test('a ship that is towed home has half a crew', () => {
   const c = SEEDS.map((seed) => { const one = guarded({ salvage: 3, docks: 1 }); one.state.seed = seed; fought(one, [5], [0, 0, 0]); return one; }).find((one) => one.state.fleet.length > 4)!;
   assert.equal(c.state.fleet.at(-1)!.crew, Math.ceil(c.builtOf('iron_swarm').crew / 2));
+});
+
+test('half a crew is more for a ship that is towed to an ark with a cradle', () => {
+  const c = SEEDS.map((seed) => { const one = guarded({ salvage: 3, docks: 1, cradle: 2 }); one.state.seed = seed; fought(one, [5], [0, 0, 0]); return one; }).find((one) => one.state.fleet.length > 4)!, ship = c.state.fleet.at(-1)!;
+  assert.equal(ship.crew, Math.ceil(c.builtAs(ship).crew / 2));
 });
 
 test('nothing is towed home from a battle that was lost', () => {
