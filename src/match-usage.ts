@@ -193,7 +193,7 @@ export class MatchUsage {
     this.row = {
       match_id: id,
       shared_online_match_id: online?.sharedMatchId ?? null,
-      browser_role: !online ? 'local' : online.watching ? 'watching' : online.me === 0 ? 'host' : 'guest',
+      browser_role: !online ? 'local' : online.watching ? 'spectator' : online.me === 0 ? 'host' : 'guest',
       mode: practice.on ? 'practice' : versus ? 'melee' : mode === 'campaign' ? 'campaign' : 'gauntlet',
       melee_sides: practice.on || !versus ? NONE : melee ? seating.sides : 'duel',
       team_goal: melee && seating.sides === 'teams' ? seating.goal.kind : NONE,

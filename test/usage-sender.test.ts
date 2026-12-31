@@ -86,7 +86,7 @@ test('a page whose address is only numbers is no site', () => {
 
 test('a match that was only watched is not one that this browser played', () => {
   sendVisit('game');
-  sendUsage({ ...MATCH, browser_role: 'watching' });
+  sendUsage({ ...MATCH, browser_role: 'spectator' });
   sendVisit('game');
   assert.equal(sent[2].usage.visit.matches_played_before_at_least, 0);
 });
