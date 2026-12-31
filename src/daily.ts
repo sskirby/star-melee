@@ -2,7 +2,7 @@
 // service draws the runs and says which day it is (leaderboard/worker.ts), so a player's clock may be wrong.
 
 import { firstKept, type DayRun } from './day.ts';
-import { LEADERBOARD_URL, saidIn, shownRuns } from './leaderboard.ts';
+import { LEADERBOARD_URL, saidIn, ServiceTrouble, shownRuns } from './leaderboard.ts';
 import type { ShownRun } from './sent-run.ts';
 import { reportError, reportPlayerProblem } from './telemetry.ts';
 
@@ -76,6 +76,7 @@ export class Daily {
 
   /** Say what went wrong, each kind of trouble once. */
   private report(cause: unknown, answered: boolean): void {
+    if (cause instanceof ServiceTrouble) return; // (it says so itself)
     const message = answered ? 'The daily run can\'t be loaded' : 'The daily run could not be reached';
     if (this.reported.has(message)) return;
     this.reported.add(message);

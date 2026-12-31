@@ -31,7 +31,7 @@ beforeEach(() => {
     asked.push([seed, name]);
     const said = await answer(seed, name);
     if (said instanceof Error) throw said;
-    return new Response(JSON.stringify(said));
+    return said instanceof Response ? said : new Response(JSON.stringify(said));
   };
 });
 afterEach(() => { globalThis.fetch = fetch; mock.timers.reset(); });
@@ -164,6 +164,21 @@ test('a run is still tried by itself after it failed three times', async () => {
 test('the owner hears once that runs can\'t be sent', async () => {
   await failedForLong();
   assert.deepEqual(errors.map(({ err, tags }) => [err.message, tags]), [['A run can\'t be sent to the leaderboard', { why: 'down' }]]);
+});
+
+for (const [why, body] of [['breaks down', '{"error":"broken"}'], ['is full', '{"error":"full"}'], ['is replaced by a page of Cloudflare\'s', '<html>Bad gateway']]) {
+  test(`while the service ${why}, a run waits, and the game reports nothing`, async () => {
+    answer = () => new Response(body, { status: 503 });
+    const p = await failedForLong();
+    assert.equal(inBrowser(p).length, 1);
+    assert.equal(errors.length, 0);
+  });
+}
+
+test('the owner hears of a run that is always sent too often', async () => {
+  answer = () => new Response('{"error":"too-often"}', { status: 429 });
+  await failedForLong();
+  assert.deepEqual(errors.map(({ tags }) => tags.why), ['too-often']);
 });
 
 test('after failing for long, the menu says that a run has not arrived', async () => {

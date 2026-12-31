@@ -111,12 +111,15 @@ The owner hears of it from Sentry (project `star-melee`, environment `leaderboar
 | GitHub doesn't start the check, for example because the token has run out. Looked at once an hour, while runs wait | |
 | The service's timer can't start the check, delete old runs or count them. Said once an hour | |
 | The service broke down over a request, such as one for the list. Said once in ten minutes by each copy of the service that Cloudflare runs, with the error's stack (in the bundle that `wrangler` made) | |
+| As many runs wait for their check as may, so the service takes no more. Said as often as the last | |
 
 To tell the runs' faults from its own, the check also replays `tools/good-run.json`, a run that is known to be good,
 whenever a run doesn't pass. If that one doesn't pass either, the check itself has failed.
 
 A report names what sent it as its release: the commit of the check, or the service's version at Cloudflare, with the time it was deployed.
 Why Claude gave no verdict is a short code there (`codeOf`, `tools/leaderboard-names.ts`), and as `reasonOf` puts it in the job's log.
+
+The game reports none of the service's 5xx answers, as the service does. So nobody hears of those that Cloudflare gives in its place, when it can't start at all.
 
 Sentry keeps each kind in one issue. Resolve it when it is dealt with, and it comes back when it happens again.
 

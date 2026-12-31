@@ -249,7 +249,10 @@ async function take(request: Request, env: Env, context: Context): Promise<Respo
     const before = await env.DB.prepare(
       `SELECT status IN ('unchecked', 'shown') AND seed = ?1 AND (name = ?3 OR refused = ?3) AND release = ?4 AND picks = ?5 AND keys = ?6 AND points = ?7 AND day IS ?9 AS same, secret_hash = ?8 AS theirs FROM runs WHERE (seed = ?1 AND ship = ?2) OR (day = ?9 AND fingerprint = ?10) ORDER BY seed = ?1 DESC`,
     ).bind(run.seed, run.ship, name, run.release, picks, run.keys, run.points, hash, day, fingerprint).first<{ same: number; theirs: number | null }>();
-    if (!before) return refuse(503, 'full');
+    if (!before) {
+      context.waitUntil(reportNowAndThen(env.DB, 'too-many-waiting', `The leaderboard takes no more runs: ${MAX_WAITING} wait for their check`, running('leaderboard', env.VERSION)));
+      return refuse(503, 'full');
+    }
     // The answer to the first time may have got lost, so the same run once more gets the same answer.
     const deletable = !!before.theirs;
     return before.same ? answer(202, { taken: true, deletable }) : answer(409, { error: 'sent-before' satisfies Refusal, deletable });

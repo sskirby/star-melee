@@ -190,7 +190,8 @@ for (const [why, answer, how, reports] of [
   ['the leaderboard refuses the name', { status: 400, body: { error: 'name' } }, 'name', 0],
   ['there were too many tries', { status: 429, body: { error: 'too-often' } }, 'too-often', 0],
   ['the leaderboard can\'t be reached', new TypeError('offline'), 'down', 0],
-  ['the service is broken', { status: 500, body: {} }, 'down', 1],
+  ['the service is broken, which it reports itself', { status: 500, body: {} }, 'down', 0],
+  ['the service refuses what the game sent', { status: 400, body: { error: 'secret' } }, 'down', 1],
 ] as const) {
   test(`a run stays as it is, and may be tried again: ${why}`, async () => {
     said = answer;
