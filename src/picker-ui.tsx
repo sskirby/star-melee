@@ -143,11 +143,11 @@ export function ReadyTag({ shown }: { shown: boolean }) {
 export const LIST_HEIGHT = 'min-h-0 flex-1';
 
 /**
- * How high the picker is: the same in every mode. `list` is what that leaves in a duel for a ship list, with the row over it (filter and sort).
+ * How high the picker is: the same in every mode, and online, where the ship lists have the room of the rows that are only there offline. `list` is what that leaves in a duel for a ship list, with the row over it (filter and sort).
  * In a short window it gives way down to a `list` of 176 px, so that the buttons under it stay on screen. In a window shorter still the menu scrolls (on a phone, the room of the columns).
  */
 export function pickerHeight(g: Game, list = '46vh'): string {
-  const rest = 61 + (g.online ? 0 : 39 /* Human / Computer */ + (g.touchUi ? 42 /* Skill */ : 56 /* a line about the keys, and Skill */));
+  const rest = 61 + 39 /* Human / Computer */ + (g.touchUi ? 42 /* Skill */ : 56 /* a line about the keys, and Skill */);
   return `calc(${list} + ${rest}px)`;
 }
 

@@ -68,6 +68,16 @@ test('switching between modes moves neither the tabs, nor Play online, nor the p
   }
 });
 
+for (const [width, height] of [[1280, 720], [1024, 650]] as const) test(`going online leaves the menu as high as it was, at ${width}x${height}`, async ({ page }) => {
+  await page.setViewportSize({ width, height });
+  await noPixels(page);
+  await openGame(page);
+  const heights = () => page.evaluate(() => ['#mode-tabs', '#players', '#btn-fight'].map((sel) => { const { top, bottom } = document.querySelector(sel)!.getBoundingClientRect(); return [Math.round(top), Math.round(bottom)]; }));
+  const offline = await heights();
+  await goOnline(page);
+  expect(await heights()).toEqual(offline);
+});
+
 test('the Sides switch of a melee stays under the mouse that presses it, in a wide font too', async ({ page }) => {
   await noPixels(page);
   await openGame(page);
