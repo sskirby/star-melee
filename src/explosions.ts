@@ -11,7 +11,7 @@ import { context2d } from './textures.ts';
 import { PUFF_SIZE, PUFFS } from './puffgen.ts';
 import { runJob } from './texture-jobs.ts';
 import { makeRng, type Rng } from './util.ts';
-import type { Color, Count, GameConfig, NonNegativeRange, Range } from './types.ts';
+import type { Color, GameConfig, Range, ExplosionConfig } from './types.ts';
 import { FULL_TURN } from './angles.ts';
 import { freeMaterial, freeTree, markShared } from './dispose.ts';
 import { partsOf } from './hull-merge.ts';
@@ -20,24 +20,6 @@ import { lerp, rampUp, rampDown, wave } from './curves.ts';
 import { Emission } from './emission.ts';
 import type { Ground } from './fx/ground.ts';
 import { reportSurvived } from './telemetry.ts';
-
-/** render.explosion in config/game.json. */
-export interface ExplosionConfig {
-  maxPieces: Count;
-  extraShards: Count;
-  debrisSpeed: Range;
-  debrisSpin: Range;
-  debrisLife: NonNegativeRange;
-  fireballPuffs: Count;
-  secondaryBlasts: Count;
-  /**
-   * @asType integer
-   * @minimum 0
-   * @maximum 10000
-   */
-  sparks: number;
-  smoke: boolean;
-}
 
 /** Emits glowing particles (the renderer's spark system): x, y, count, color, speed, life, vx, vy. */
 export type SpawnParticles = (x: number, y: number, count: number, color: Color, speed: number, life: number, vx?: number, vy?: number) => void;

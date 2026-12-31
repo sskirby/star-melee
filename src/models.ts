@@ -17,7 +17,7 @@ import { PLATING_SIZE, PLATING_KINDS, type PlatingKind } from './plating.ts';
 import { markLive, markMoving, mergeHull } from './hull-merge.ts';
 import { runJob } from './texture-jobs.ts';
 import { HULLS } from './hulls/index.ts';
-import { FALLBACK_HULL, isHullType } from './hulls/names.ts';
+import { FALLBACK_HULL, isHullType } from './hull-names.ts';
 import type { Color, ModelConfig, ShipConfig } from './types.ts';
 import type { Ship } from './sim.ts';
 import { lerp } from './curves.ts';

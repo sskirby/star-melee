@@ -10,12 +10,12 @@
 import { clamp, type Rng } from './util.ts';
 import { angleOf, degrees, fromDegrees, normAngle, QUARTER_TURN, radians, turned, times, toRadians, within, type Degrees, type Radians } from './angles.ts';
 import type { World, Ship, Point, PowerUp, Target } from './sim.ts';
-import type { Ability, AbilityType, GameConfig, Input, PowerUpKind, ProjectileAbility, SkillLevel, Slot } from './types.ts';
+import type { Ability, AbilityType, GameConfig, Input, PowerUpKind, ProjectileAbility, SkillLevel, Slot, Skill } from './types.ts';
 import type { Asteroid, FlagshipState, Moving, SolidBody, Transport, Ward } from './entities.ts';
 import { SLOTS } from './abilities/index.ts';
 import { goesAllRound } from './abilities/projectile.ts';
 import type { Seat } from './seats.ts';
-import { skillLevel, type Skill } from './skill.ts';
+import { skillLevel } from './skill.ts';
 import { aimAgainstDrift, courseOf, separationAfter, speedOf, speedToward, timeOfClosestApproach, timeToMeet } from './motion.ts';
 import { EMPTY_INPUT, isOwn } from './sim/common.ts';
 import { lightPasses } from './sim/beams.ts';

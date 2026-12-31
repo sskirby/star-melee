@@ -18,6 +18,7 @@ import { controlsOf, FIRE_BITS, pauseFlip, requestsOf, unpackInput } from './pac
 import type { World } from './sim.ts';
 import type { SimEvent } from './entities.ts';
 import type { Input } from './types.ts';
+import type { Drift } from './between-steps.ts';
 
 /** How much faster or slower than time the guess goes on, to stay with the keys we have scheduled. */
 const PACE = 0.1;
@@ -39,9 +40,6 @@ const GLIDE_FROM = 150;
 const GLIDE_LEAP = 300;
 /** The most ticks that ships drift on in one frame after a fight. */
 const COAST = 30;
-
-/** How far from its place a ship is drawn. */
-export interface Drift { x: number; y: number; angle: Radians }
 
 /** Something that happened, as shown: at which step of the fight, where, and in which guess it was last. */
 interface Shown { name: string; at: number; x?: number; y?: number; guess: number }

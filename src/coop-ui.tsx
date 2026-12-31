@@ -3,7 +3,6 @@
 
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { builtIn, clearedTitle, crewLine, FlyThere, Icon, nameTimes, theirColor, offerText, lostIn, NextStop, nextNews, Parts, pickText, RUN_SCREENS, Upgrades, useFreshPress, Ways, waysNews, Won, wonLine, wonTitle } from './gauntlet-ui.tsx';
-import { coopHelp } from './how-to-play.tsx';
 import { SKILL_NAMES } from './skill.ts';
 import { Button, cx, Hint, Key, Overlay, Panel, useKeysTakeFocus } from './ui-kit.tsx';
 import type { CoopRun } from './coop.ts';
@@ -14,6 +13,7 @@ import { stopText } from './gauntlet-map-ui.tsx';
 import type { ModeScreens, Result } from './mode-ui.ts';
 import { pointsParts } from './gauntlet-points.ts';
 import { pickedShips, PlayerColumn, playersNews, SHIP_TAP_HINT } from './picker-ui.tsx';
+import { coopHelp } from './gauntlet-words.ts';
 
 type GameProps = { g: Game };
 

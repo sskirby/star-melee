@@ -1,7 +1,7 @@
 // A duel, one ship against one, and the practice range, which is a duel against a target that only drifts.
 
 import { boundKeys } from '../key-names.ts';
-import { RANDOM_SHIP, stepPick } from '../picks.ts';
+import { stepPick } from '../picks.ts';
 import { playerIds } from '../seats.ts';
 import type { World } from '../sim.ts';
 import { shipAfter, swapShip } from '../sim/gates.ts';
@@ -9,6 +9,7 @@ import { shipUnder } from '../arena-choice.ts';
 import { reportedShip } from '../telemetry.ts';
 import type { ShipConfig } from '../types.ts';
 import { GameMode, type ModeId } from './mode.ts';
+import { RANDOM_SHIP } from '../reserved-ids.ts';
 
 export class DuelMode extends GameMode {
   readonly id: ModeId = 'duel';

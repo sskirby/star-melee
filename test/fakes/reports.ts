@@ -47,4 +47,5 @@ export const metrics = { count: measured, distribution: measured };
 export const startInactiveSpan = () => ({ end(): void {} });
 
 const { startErrorReporting } = await import('../../src/telemetry.ts');
-startErrorReporting(self as never);
+const { PROTOCOL_VERSION } = await import('../../src/protocol.ts');
+startErrorReporting(self as never, PROTOCOL_VERSION);

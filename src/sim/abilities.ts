@@ -16,7 +16,7 @@ import { damage, damageAsteroid } from './damage.ts';
 import { killDrone, quarryOf } from './drones.ts';
 import { openWayBack, tearOpen, wayBackOf } from './fields.ts';
 import { hullId } from './flagship.ts';
-import { TRANSFORMING_HULL } from '../hulls/names.ts';
+import { TRANSFORMING_HULL } from '../hull-names.ts';
 import { cos, exp, hypot, sin } from '../trig.ts';
 import type { World } from '../sim.ts';
 import type { Ability, AreaAbility, BeamAbility, BlinkAbility, ChannelAbility, Color, ImprobabilityAbility, ProjectileAbility, RewindAbility, Slot, SummonAbility, TeleportAbility } from '../types.ts';

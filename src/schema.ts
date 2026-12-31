@@ -4,8 +4,8 @@
 // has a type and a value the game can work with. Anything else is refused with an error
 // naming the field. (HTML is escaped as well; this is the first wall.)
 //
-// The schemas in schemas/ are made from the types in src/types.ts, src/abilities/,
-// src/audio.ts and src/synth.ts by `mise run docs` (tools/config-schemas.ts). This is a small checker for
+// The schemas in schemas/ are made from the types in src/types.ts, src/abilities/
+// and src/sound-recipe.ts by `mise run docs` (tools/config-schemas.ts). This is a small checker for
 // the part of JSON Schema they use, rather than a library, for errors a player can act on.
 
 import campaign from '../schemas/campaign.json' with { type: 'json' };

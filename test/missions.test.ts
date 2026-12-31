@@ -11,10 +11,11 @@ import { hashWorld } from '../src/netstate.ts';
 import { NORMAL_CUSTOM, type CustomHazards } from '../src/custom-hazards.ts';
 import { teamColors } from '../src/sides.ts';
 import { World } from '../src/sim.ts';
-import { SKILLS, type Skill } from '../src/skill.ts';
-import { battleTheme } from '../src/terrain.ts';
+import { SKILLS } from '../src/skill.ts';
 import { loadConfig } from '../src/config.ts';
 import { readJson } from './helpers.ts';
+import type { Skill } from '../src/types.ts';
+import { battleTheme } from '../src/battle-setting.ts';
 
 const { rematchCrowdNote } = await import('../src/melee-ui.tsx'); // (once bare-game.ts can read it)
 const loaded = loadConfig(readJson), { campaign, missions: { list }, ships, game: rules } = loaded, mine = missionRules(loaded), ours = ships.slice(0, 5);

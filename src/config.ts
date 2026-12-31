@@ -1,23 +1,17 @@
 // Loads and checks every JSON file under config/, with the player's tweaks if the reader puts them on top
 // (tweakedReadJson, src/tweaks.ts), and fills in what a ship leaves out.
 
-import { speaksOfShip } from './quests.ts';
-import { wreckOf } from './last-ark.ts';
-import { captainsOption } from './rival.ts';
-import { isTrial } from './vault.ts';
-import { startsOf } from './campaign-starts.ts';
 import { deepMerge } from './util.ts';
 import { ABILITY_DEFAULTS, BURST_DEFAULTS, SHIP_DEFAULTS } from './config-defaults.ts';
 import { checkFile, ConfigError, describeProblems, problemText, solidColors, suggest, withoutTyped, type ConfigFileKind, type Problem } from './schema.ts';
-import { FALLBACK_HULL, HULL_TYPES, isHullType } from './hulls/names.ts';
+import { FALLBACK_HULL, HULL_TYPES, isHullType } from './hull-names.ts';
 import { boundKeys, isKeyName, suggestKey } from './key-names.ts';
 import { ABILITY_TYPES, SLOTS } from './abilities/index.ts';
 import { shotsPerUse } from './abilities/projectile.ts';
-import { isSolid } from './terrain.ts';
-import { SURPRISE } from './arena-choice.ts';
 import { RAID, TUG } from './gauntlet-fights.ts';
-import { withChange } from './improvements.ts';
 import type { Ability, Config, Json, PowerUpKind, ReadJson, ShipConfig, ShipList } from './types.ts';
+import { SURPRISE } from './reserved-ids.ts';
+import { isSolid, wreckOf, captainsOption, isTrial, speaksOfShip, startsOf } from './campaign-rules.ts';
 
 /** A ship's JSON with every missing field filled in from the defaults. */
 export function normalizeShip(raw: unknown): ShipConfig {
@@ -151,7 +145,7 @@ function wrongSignature(file: string, ship: ShipConfig): Problem[] {
   const other = SLOTS.find((slot) => change[slot] && change[slot].type !== ship[slot]?.type);
   if (other) return say(`is for an ability of the type "${change[other]!.type}", and the ship ${ship[other] ? `has a ${other} of the type "${ship[other].type}"` : `has no ${other}`}, so it goes without`);
   const { gear: _, ...abilities } = change; // (a ship's own file has none, so the check of one knows of none)
-  const changed = withChange(ship, abilities), fine = (s: ShipConfig) => new Set([...checkFile('ship', s, 'ship'), ...tooManyShots([file], [s])].map(problemText)), before = fine(ship);
+  const changed = deepMerge(ship, abilities) /* (as withChange does: src/improvements.ts) */, fine = (s: ShipConfig) => new Set([...checkFile('ship', s, 'ship'), ...tooManyShots([file], [s])].map(problemText)), before = fine(ship);
   const [wrong] = [...fine(changed)].filter((text) => !before.has(text));
   return wrong ? say(`doesn't go with the ship's abilities, so it goes without: ${wrong}`).map((p) => ({ ...p, typed: wrong })) : [];
 }

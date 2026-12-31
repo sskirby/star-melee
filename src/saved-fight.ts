@@ -6,9 +6,8 @@ import { AIPilot } from './ai.ts';
 import { unpackInput } from './packed-input.ts';
 import { Recording } from './replay.ts';
 import type { Seat } from './seats.ts';
-import type { Skill } from './skill.ts';
 import { World } from './sim.ts';
-import type { GameConfig, ShipConfig } from './types.ts';
+import type { GameConfig, ShipConfig, Skill } from './types.ts';
 
 /** After this many seconds a fight that nobody has won is a draw. */
 export const LONGEST_FIGHT = 180;

@@ -14,10 +14,9 @@ import { releaseTag } from '../src/release.ts';
 import { radians, turned } from '../src/angles.ts';
 import { saveWorld } from '../src/netstate.ts';
 import { World } from '../src/sim.ts';
-import type { HazardLevel } from '../src/hazard-level.ts';
 import type { FakeGame } from './fakes/game.ts';
 import type { Game } from '../src/main.ts';
-import type { TweakFiles } from '../src/types.ts';
+import type { TweakFiles, HazardLevel } from '../src/types.ts';
 import { NORMAL_CUSTOM } from '../src/custom-hazards.ts';
 
 const TALON = 'config/ships/talon_interceptor.json';

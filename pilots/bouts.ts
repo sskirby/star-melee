@@ -10,8 +10,7 @@ import { packInput } from '../src/packed-input.ts';
 import { LONGEST_FIGHT, packKeys } from '../src/saved-fight.ts';
 import { GuestPilot, type Faults } from '../src/guest-pilot.ts';
 import type { Ship } from '../src/entities.ts';
-import type { CentralBodyKind, GameConfig, Input, ShipConfig, Slot } from '../src/types.ts';
-import type { Skill } from '../src/skill.ts';
+import type { CentralBodyKind, GameConfig, Input, ShipConfig, Slot, Skill } from '../src/types.ts';
 
 /** Somebody who flies: a guest pilot's code, or the game's own computer pilot. */
 export interface Entrant { name: string; code?: string; skill?: Skill; /** Never presses the key of this ability, whatever its pilot says: to see what the ability is worth to it. */ without?: Slot }

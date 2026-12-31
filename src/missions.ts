@@ -4,14 +4,14 @@
 // No DOM, so the tests and tools run it in Node.
 
 import { lookOf } from './sim/ward.ts';
-import { SKILLS, type Skill } from './skill.ts';
+import { SKILLS } from './skill.ts';
 import { teamSeats, type Seat } from './seats.ts';
 import { placesInTeam } from './sides.ts';
 import type { World, WorldOptions } from './sim.ts';
-import type { BattleSetting } from './terrain.ts';
-import type { Config, FittedShip, MissionConfig, MissionsConfig, PerPlayer, ShipConfig } from './types.ts';
+import type { Config, FittedShip, MissionConfig, MissionsConfig, PerPlayer, ShipConfig, Skill } from './types.ts';
 import { upgraded } from './upgrades.ts';
 import { makeRng, shuffled } from './util.ts';
+import type { BattleSetting } from './battle-setting.ts';
 
 /** Which mission, and how hard it is. */
 export interface MissionChoice { id: string; level: Skill }

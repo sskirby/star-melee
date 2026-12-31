@@ -52,6 +52,11 @@ export function browserStorage(where: Where = 'localStorage'): Storage | null {
   try { return globalThis[where] ?? null; } catch { return null; }
 }
 
+/** What is saved under this key, or null if there is nothing or the browser is set to block saved data. */
+export function readKept(key: string): string | null {
+  try { return localStorage.getItem(key); } catch { return null; }
+}
+
 /** Save this. False if the browser didn't: it blocks saved data, or its storage is full. */
 export function keep(key: string, value: string, where?: Where): boolean {
   try { keepIn(browserStorage(where), key, value, where); return true; } catch { return false; }

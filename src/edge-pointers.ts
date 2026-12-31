@@ -4,7 +4,7 @@
 // HudUpdates.updatePointers (src/hud.ts) does the measuring, and wayOut (src/framing.ts) says what is out of view, and which way.
 
 import type { Point } from './entities.ts';
-import type { Box } from './ui-layout.ts';
+import type { Box } from './element.ts';
 
 /** Kept between a pointer and the edge of the window, in CSS pixels: as much as the players' panels keep. */
 export const EDGE_GAP = 10;

@@ -1,7 +1,6 @@
 // Giving one use of a key another key, on the Keys page (src/keys-ui.tsx), and what the page calls the uses.
 
-import { isKeyName, PLAYER_KEYS } from './key-names.ts';
-import { GAME_KEYS, type GameKey } from './key-layouts.ts';
+import { isKeyName, PLAYER_KEYS, GAME_KEYS, type GameKey } from './key-names.ts';
 import { keyLabel } from './key-letters.ts';
 import type { ControlsConfig, KeyCode, PlayerKeys } from './types.ts';
 

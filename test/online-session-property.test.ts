@@ -10,10 +10,10 @@ import * as fc from 'fast-check';
 import { check, seldom } from './property.ts';
 import { Room, shipped, wait, type RoomLink } from './room.ts';
 import { FakeGame } from './fakes/game.ts';
-import { RANDOM_SHIP } from '../src/picks.ts';
 import type { Channel } from '../src/net.ts';
 import { MAX_DELAY_TICKS, type Lockstep } from '../src/lockstep.ts';
 import { isReceived, PROTOCOL_VERSION, type NetMessage, type Received, SPECTATOR } from '../src/protocol.ts';
+import { RANDOM_SHIP } from '../src/reserved-ids.ts';
 
 type Msg = { type: Received['type'] } & Record<string, unknown>;
 /** Whose messages, and who takes them: the host hears its spectators on connections of their own. */

@@ -64,7 +64,8 @@
     import * as sentry from '../src/sentry.ts';
     import { startErrorReporting } from '../src/telemetry.ts';
     import { showUsage } from '../src/usage-page.tsx';
-    startErrorReporting(sentry);
+    import { PROTOCOL_VERSION } from '../src/protocol.ts';
+    startErrorReporting(sentry, PROTOCOL_VERSION);
     showUsage(document.getElementById('usage'));
   </script>
 </body>

@@ -2,6 +2,7 @@
 paths:
   - "src/**/*.tsx"
   - "src/ui-layout.ts"
+  - "src/gauntlet-words.ts"
   - "src/mode-ui.ts"
   - "src/main.ts"
   - "src/hud.ts"

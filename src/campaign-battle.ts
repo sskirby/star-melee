@@ -22,13 +22,12 @@ import { captainsShip, duelOf, settleDuel } from './rival.ts';
 import { fightOf, shipsLost, guardsOwner, MOST_LAUNCHES, pilotOf, SEED_STEP, type Campaign, type Cause, type FleetShip, type Outcome, type Place } from './campaign.ts';
 import type { Minefield } from './sim/mines.ts';
 import type { PlatformGuard } from './sim/platforms.ts';
-import type { BattleSetting } from './terrain.ts';
-import type { HazardLevel } from './hazard-level.ts';
 import type { Ship, World } from './sim.ts';
-import { skillAbove, type Skill } from './skill.ts';
+import { skillAbove } from './skill.ts';
 import type { ArkHelp } from './ark-help.ts';
 import { workingOf } from './ark-mods.ts';
-import type { ArkModLevel, CampaignGuards, FittedShip, WayOutConfig } from './types.ts';
+import type { ArkModLevel, CampaignGuards, FittedShip, WayOutConfig, HazardLevel, Skill } from './types.ts';
+import type { BattleSetting } from './battle-setting.ts';
 
 /** Sets the draw of who gets out of a ship that was lost apart from the campaign's others. */
 const POD_SEED = 0x90d5;

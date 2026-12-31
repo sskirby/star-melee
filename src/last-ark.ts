@@ -7,6 +7,7 @@ import { newMods } from './ark-mods.ts';
 import { nothing } from './quests.ts';
 import type { Campaign, CampaignState, Outcome, Pilot, Place } from './campaign.ts';
 import type { CampaignConfig, ArkMod, CampaignPlace, ShipConfig } from './types.ts';
+import { wreckOf } from './campaign-rules.ts';
 
 /** What was aboard an ark that was lost. */
 export interface LastArk {
@@ -23,12 +24,6 @@ export interface Left { ace?: Pilot; ship?: ShipConfig; mods?: ArkMod[] }
 
 /** What the battle for it calls those who have found it. */
 export const SCAVENGERS = 'Scavengers';
-
-/** The kind of place that the wreck is, if it can come: in the place of one that every map has, and that no faction calls home. */
-export function wreckOf({ places }: CampaignConfig): CampaignPlace | undefined {
-  const wreck = places.find((p) => p.insteadOf !== undefined);
-  return wreck && places.some((p) => p.id === wreck.insteadOf && p.insteadOf === undefined && p.count > 0 && !p.rare && !p.homeworld) ? wreck : undefined;
-}
 
 /** The better of two aces: the one with more wins. */
 export const betterAce = (a: Pilot | undefined, b: Pilot): Pilot => (a && (a.wins ?? 0) >= (b.wins ?? 0) ? a : b);

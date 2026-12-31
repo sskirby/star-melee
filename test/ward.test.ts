@@ -16,7 +16,6 @@ import { hasFoes, questsOf } from '../src/quests.ts';
 import { markHue, markSpot, markSpots, type Sides } from '../src/rock-marks.ts';
 import { fromNow, incoming, lookOf, LOOK_AHEAD, wardLost } from '../src/sim/ward.ts';
 import { destroyAsteroid } from '../src/sim/damage.ts';
-import { battleTheme } from '../src/terrain.ts';
 import type { WardView } from '../src/views/ward.ts';
 import type { Asteroid } from '../src/entities.ts';
 import { setOut } from './campaign-game.ts';
@@ -25,6 +24,7 @@ import { loadConfig } from '../src/config.ts';
 import { byId, calm, config } from './arena.ts';
 import { readJson, wellEquipped } from './helpers.ts';
 import { rampUp } from '../src/curves.ts';
+import { battleTheme } from '../src/battle-setting.ts';
 
 const loaded = loadConfig(readJson), { ships } = loaded, campaign = campaignRules(loaded), spec = campaign.wards, A = byId('starwing_brawler');
 

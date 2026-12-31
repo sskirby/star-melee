@@ -11,10 +11,10 @@ import type { MeleeSides } from './melee-seating.ts';
 import type { GoalChoice } from './goals.ts';
 import type { MissionChoice } from './missions.ts';
 import type { WorldState } from './netstate.ts';
-import type { DelayTuning, TweakFiles } from './types.ts';
+import type { DelayTuning, TweakFiles, Skill } from './types.ts';
 import type { ArenaChoice } from './arena-choice.ts';
 import type { Release } from './release.ts';
-import type { Skill } from './skill.ts';
+import type { MatchMode } from './modes.ts';
 
 /**
  * Bumped whenever the messages below or the rules of a fight change, so old and new builds refuse to play each other.
@@ -175,9 +175,6 @@ export const isPlayer = (v: unknown): v is 0 | 1 => v === 0 || v === 1;
 
 /** In place of a player's number, for someone watching the match: they play neither ship. */
 export const SPECTATOR = -1;
-
-/** (Online a gauntlet is always the one for two: src/coop.ts.) */
-export type MatchMode = 'duel' | 'melee' | 'gauntlet';
 
 /** Lockstep, during a match (lockstep.ts). */
 export type LockstepMessage =
@@ -346,8 +343,3 @@ const TYPES = new Set<string>(Object.keys({
 export function isReceived(data: unknown): data is Received {
   return typeof data === 'object' && data !== null && !Array.isArray(data) && TYPES.has((data as { type?: unknown }).type as string);
 }
-
-/** A whole number. */
-export const isInt = (v: unknown): v is number => Number.isInteger(v);
-/** A finite number. */
-export const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);

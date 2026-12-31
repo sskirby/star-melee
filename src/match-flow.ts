@@ -10,10 +10,8 @@ import { AIPilot } from './ai.ts';
 import { leaveTrail, reportError } from './telemetry.ts';
 import { loadArena, loadLocalChoices, loadName, saveArena, saveLocalChoices, saveName, type LocalChoices, type PlayerChoice, type RoomToReopen } from './choices.ts';
 import { resultCue, type ResultCue } from './fight-cues.ts';
-import { battleTheme, hazardsWith, type BattleSetting } from './terrain.ts';
-import { checkArena, isCustom, ownArena, ruleOf, sameArena, SURPRISE, underRule, type ArenaChoice } from './arena-choice.ts';
+import { checkArena, isCustom, ownArena, ruleOf, sameArena, underRule, type ArenaChoice } from './arena-choice.ts';
 import type { CustomHazards } from './custom-hazards.ts';
-import type { HazardLevel } from './hazard-level.ts';
 import { isAgainstComputer, isMode, isOnlineMode, tabOf, TABS, type Mode, type Tab } from './modes.ts';
 import { CampaignMode } from './modes/campaign.ts';
 import { CoopMode } from './modes/coop.ts';
@@ -26,11 +24,11 @@ import { goalText } from './goals.ts';
 import type { GameMode } from './modes/mode.ts';
 import { OnlineSession } from './online.ts';
 import { DIALOG_GRACE_SECONDS, type OnlineLobby } from './online-lobby.ts';
-import { isFilter, isShipSort, listShips, RANDOM_SHIP, stepPick, type ShipSort } from './picks.ts';
+import { isFilter, isShipSort, listShips, stepPick, type ShipSort } from './picks.ts';
 import { RELEASE, type Release } from './release.ts';
 import { Recording, type FightSetup } from './replay.ts';
 import { MAX_BODIES, World, type WorldOptions } from './sim.ts';
-import { isSkill, type Skill } from './skill.ts';
+import { isSkill } from './skill.ts';
 import { forThese, NO_TALLY, withResult, type Tally } from './tally.ts';
 import type { Fleet } from './fleets.ts';
 import type { Seat } from './seats.ts';
@@ -46,9 +44,11 @@ import { boundKeys } from './key-names.ts';
 import type { BrokerState, Channel, NetLink } from './net.ts';
 import { cleanName, NO_NAMES } from './player-name.ts';
 import type { ArkHelp } from './ark-help.ts';
-import type { ArenaRule, Config, Input, PlayerKeys, ReadJson, ShipConfig, TweakFiles } from './types.ts';
+import type { ArenaRule, Config, Input, PlayerKeys, ReadJson, ShipConfig, TweakFiles, HazardLevel, Skill } from './types.ts';
 import { chance, newSeed } from './chance.ts';
 import { readShipped } from './shipped-config.ts';
+import { RANDOM_SHIP, SURPRISE } from './reserved-ids.ts';
+import { battleTheme, hazardsWith, type BattleSetting } from './battle-setting.ts';
 
 /**
  * What takes holding a button (HoldButton) or its key, as it can't be undone: build a ship (its id) in a campaign, leave a gauntlet run or a campaign's map, leave an online fight by the status line (`hangUp`, apart from 'leave' as both buttons may be on a screen), give up on a silent opponent, as the host of a match that stands still, delete this browser's runs from the leaderboard, give up a campaign for a new one, end a

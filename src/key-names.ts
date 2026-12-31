@@ -1,5 +1,6 @@
 // The names a key can have in config/controls.json: the KeyboardEvent.code values of the
-// UI Events standard (https://www.w3.org/TR/uievents-code/) and the older ones browsers still send.
+// UI Events standard (https://www.w3.org/TR/uievents-code/) and the older ones browsers still send. Also what
+// keys there are for the players and for the game, and the check of keys that somebody saved.
 
 import { suggest } from './schema.ts';
 import type { KeyCode, PlayerKeys } from './types.ts';
@@ -46,4 +47,30 @@ export function suggestKey(name: string): string {
   const near = names.find((k) => ['', 'key', 'digit', 'arrow'].some((kind) => k.toLowerCase() === kind + typed))
     ?? (typed.length > 2 ? names.find((k) => k.toLowerCase().startsWith(typed)) : undefined);
   return suggest(near ?? name, names);
+}
+
+/** The keys that are nobody's in particular. */
+export const GAME_KEYS = ['pause', 'mute', 'mode', 'replay', 'ark', 'retreat', 'settings'] as const;
+
+export type GameKey = (typeof GAME_KEYS)[number];
+
+/** A player's own keys. What it leaves out is as in config/controls.json; null is no key at all. */
+export type OwnKeys = { players?: PlayerKeys[] } & { [use in GameKey]?: KeyCode | null };
+
+const isKey = (v: unknown): v is KeyCode => typeof v === 'string' && isKeyName(v);
+
+/** One player's saved keys, or null if one is missing (but for `down`) or has no such name. */
+export function checkPlayer(saved: any): PlayerKeys | null {
+  const keys = PLAYER_KEYS.flatMap((use) => (isKey(saved?.[use]) ? [[use, saved[use]]] : []));
+  return keys.length === PLAYER_KEYS.length || (keys.length === PLAYER_KEYS.length - 1 && !isKey(saved?.down)) ? Object.fromEntries(keys) as PlayerKeys : null;
+}
+
+/** Saved keys, without what can't be used. Null if nothing is left. */
+export function checkKeys(saved: unknown): OwnKeys | null {
+  if (typeof saved !== 'object' || saved === null) return null;
+  const from = saved as Record<string, unknown>, out: OwnKeys = {};
+  for (const use of GAME_KEYS) { const key = from[use]; if (key === null || isKey(key)) out[use] = key; }
+  const players = Array.isArray(from.players) ? from.players.map(checkPlayer) : [];
+  if (players.length >= 2 && players.every((p) => p !== null)) out.players = players;
+  return Object.keys(out).length ? out : null;
 }

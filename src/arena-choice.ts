@@ -8,6 +8,7 @@ import { upgraded } from './upgrades.ts';
 import { makeRng } from './util.ts';
 import type { Seat } from './seats.ts';
 import type { ArenaRule, FittedShip, ShipConfig } from './types.ts';
+import { SURPRISE } from './reserved-ids.ts';
 
 export interface ArenaChoice {
   hazards: Hazards;
@@ -16,9 +17,6 @@ export interface ArenaChoice {
   /** The central body changes into another whenever a ship is lost, in a melee that the last one flying wins (src/sim/new-body.ts). Left out if it doesn't. */
   changing?: boolean;
 }
-
-/** In place of a rule's id: one of them is drawn for every fight. */
-export const SURPRISE = 'surprise';
 
 export const USUAL_ARENA: Readonly<ArenaChoice> = { hazards: 'normal', rule: null };
 

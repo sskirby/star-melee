@@ -18,6 +18,7 @@ import { stopZoom } from './screen.ts';
 import { renderFatal } from './ui.tsx';
 import { Game } from './main.ts';
 import { $ } from './element.ts';
+import { PROTOCOL_VERSION } from './protocol.ts';
 
 declare global {
   /** The running game, for console tinkering, the browser tests and the reel recorder. Set once boot() has started the game. */
@@ -27,7 +28,7 @@ declare global {
 async function boot() {
   stopZoom();
   setOwnShips(SHIPPED_SHIPS);
-  startTelemetry(sentry);
+  startTelemetry(sentry, PROTOCOL_VERSION);
   sendVisit('game');
   // Saved config tweaks apply on top of the game's own files. ?notweaks skips them for one visit.
   const store = new TweakStore();

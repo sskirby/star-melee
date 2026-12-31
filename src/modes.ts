@@ -1,5 +1,4 @@
 // The ways to play, as the menu lists them.
-import type { MatchMode } from './protocol.ts';
 
 /** A campaign (src/campaign.ts) is for one player, and never online. A gauntlet is for one (src/gauntlet.ts), or for two at one keyboard or online (src/coop.ts). */
 export type Mode = MatchMode | 'campaign';
@@ -18,3 +17,6 @@ export const isAgainstComputer = (mode: Mode): boolean => mode === 'gauntlet' ||
 
 /** Can be played online. */
 export const isOnlineMode = (mode: Mode): mode is MatchMode => mode !== 'campaign';
+
+/** (Online a gauntlet is always the one for two: src/coop.ts.) */
+export type MatchMode = 'duel' | 'melee' | 'gauntlet';

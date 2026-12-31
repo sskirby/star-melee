@@ -20,9 +20,9 @@ import { isForOnePlayer, levelOf, modChoices, modsAboard, pairsOf, slotsOf, swit
 import { caughtBy, surprise } from './campaign-battle.ts';
 import { type DominionNews, type Mover, raidersOf, turnsOf } from './dominion.ts';
 import { doneOf, startOf, type StartsRecord } from './campaign-starts.ts';
-import { SKILL_NAMES, type Skill } from './skill.ts';
+import { SKILL_NAMES } from './skill.ts';
 import type { Mode } from './modes.ts';
-import type { ArkMod, CampaignConfig, CampaignGift, CampaignOption, CampaignQuest, CampaignStart, ConvoyGift, ShipConfig } from './types.ts';
+import type { ArkMod, CampaignConfig, CampaignGift, CampaignOption, CampaignQuest, CampaignStart, ConvoyGift, ShipConfig, Skill } from './types.ts';
 
 const lowerFirst = (text: string): string => text.charAt(0).toLowerCase() + text.slice(1);
 export const turnsText = (n: number): string => `${n} turn${n === 1 ? '' : 's'}`;
@@ -683,3 +683,6 @@ export function shipCard({ mode, config: { ships, campaign: rules }, campaign: {
   const ship = one ? ark.builtAs(one) : ark.builtOf(id);
   return { ship, top: [size, one?.name ? plain.name : '', ...(one ? ark.perksOf(one) : []).map((p) => p.name), ...ark.improvementsOf(id).map((i) => i.name)].filter(Boolean) };
 }
+
+/** What the campaign is about, on the menu, where it has the room of the other modes' words: two lines. */
+export const CAMPAIGN_INTRO = 'Lead an ark ship through a galaxy that the Dominion holds, turn by turn. Build a fleet from the ships you beat, and destroy the flagship before it comes for you. How to play tells you more.';

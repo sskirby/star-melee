@@ -13,11 +13,11 @@ import { isAimedAt, placePlatforms } from '../src/sim/platforms.ts';
 import { trackedTarget } from '../src/sim/beams.ts';
 import { goOff } from '../src/sim/projectiles.ts';
 import { damage, together } from '../src/sim/damage.ts';
-import { battleTheme } from '../src/terrain.ts';
 import { byId, hold, run, weightless, seated } from './arena.ts';
 import { worldOf } from './campaign-player.ts';
 import { ability, readJson } from './helpers.ts';
 import type { BeamAbility, ChannelAbility, PlatformConfig, ShipConfig } from '../src/types.ts';
+import { battleTheme } from '../src/battle-setting.ts';
 
 const loaded = loadConfig(readJson), { game, ships, gauntlet: { upgrades } } = loaded, campaign = campaignRules(loaded);
 const shipped = campaign.platforms;

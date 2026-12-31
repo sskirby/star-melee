@@ -18,8 +18,7 @@ import { prepareRocks, type Rock } from './rocks.ts';
 import { jobsInFlight } from './texture-jobs.ts';
 import { forgetKept, freeMaterial, freeTree, keepShadersOf, markShared } from './dispose.ts';
 import { Explosions, preparePuffs } from './explosions.ts';
-import { BetweenSteps } from './between-steps.ts';
-import type { Drift } from './foresight.ts';
+import { BetweenSteps, type Drift } from './between-steps.ts';
 import { ParticlePool, type Particle } from './particle-pool.ts';
 import { AbilityFx } from './fx/auras.ts';
 import { BendRing } from './fx/bend-ring.ts';
@@ -44,7 +43,6 @@ import { Arena } from './arena.ts';
 import { abilityOfType } from './abilities/index.ts';
 import { markSpots, type MarkSpot, type Sides } from './rock-marks.ts';
 import { WardView } from './views/ward.ts';
-import type { Box } from './ui-layout.ts';
 import { MARK_REACH } from './fx/ship-mark.ts';
 import { follow, followWorld, heldBy, isCrowd, maxViewHeight, OwnView, screenSpots, wayOut, type Spot, type View } from './framing.ts';
 import { FULL_TURN, fromDegrees } from './angles.ts';
@@ -57,6 +55,7 @@ import { clamp01, rampUp } from './curves.ts';
 import { GpuWatch, openGpu } from './gpu-reports.ts';
 import { ShaderGate } from './shader-gate.ts';
 import { zoomed } from './screen.ts';
+import type { Box } from './element.ts';
 
 /** Light a scene as the arena is. (How much the environment map adds, too: the map itself is the renderer's.) */
 export function addLights(scene: THREE.Scene): void {

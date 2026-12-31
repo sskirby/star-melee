@@ -5,7 +5,7 @@ import { setOut } from './campaign-game.ts';
 import { type BareGame, openGame } from './bare-game.ts';
 import { raiseMod } from '../src/ark-mods.ts';
 import { Campaign, campaignRules, parseCampaign } from '../src/campaign.ts';
-import { FIRST_START, isOpen, NO_RECORD, parseRecord, startOf, startsOf, withCampaign, type StartsRecord } from '../src/campaign-starts.ts';
+import { isOpen, NO_RECORD, parseRecord, startOf, withCampaign, type StartsRecord } from '../src/campaign-starts.ts';
 import { progressText, startText } from '../src/campaign-words.ts';
 import { loadConfig } from '../src/config.ts';
 import { factionsOf, knownFactions, nextStep, patronOf, shipPick } from '../src/factions.ts';
@@ -13,6 +13,7 @@ import { advance } from '../src/quests.ts';
 import { captainOf } from '../src/rival.ts';
 import type { CampaignFeat, CampaignStart } from '../src/types.ts';
 import { equip, readJson } from './helpers.ts';
+import { FIRST_START, startsOf } from '../src/campaign-rules.ts';
 
 const loaded = loadConfig(readJson), { ships, gauntlet: { upgrades } } = loaded, rules = campaignRules(loaded);
 const RECORD = 'starMelee.campaignStarts';

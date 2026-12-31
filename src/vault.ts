@@ -4,17 +4,6 @@
 
 import { both, nothing } from './quests.ts';
 import type { Campaign, Outcome, Place } from './campaign.ts';
-import type { CampaignPlace } from './types.ts';
-
-/**
- * Is this option of a kind of place a trial? It takes `lends` with `duel` and one ship that is sure to be there, with nothing that
- * makes one side stronger, and at a place that is gone afterwards. Otherwise `lends` does nothing.
- */
-export function isTrial({ options, moves }: Pick<CampaignPlace, 'options' | 'moves'>, i: number): boolean {
-  const { guards: g, holds } = options[i];
-  return !!g?.lends && !!g.duel && !moves && !holds && g.ships.every((n) => n === 1) && (g.chance ?? 1) >= 1 && !g.same && !g.joins && !g.convoy && !g.tug && !g.holdOut
-    && !g.multiply && !g.platforms && !g.ambush;
-}
 
 /** The option of a place that is a trial now. -1 if none is. */
 export const trialOf = (c: Campaign, place: Place): number => c.kindOf(place).options.findIndex((_, i) => c.isTrial(place, i));

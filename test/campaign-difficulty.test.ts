@@ -3,13 +3,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Campaign, campaignRules } from '../src/campaign.ts';
-import { FIRST_START, hardestWin, isOpen, NO_RECORD, parseRecord, startsOf, StartsStore, withCampaign, type StartsRecord } from '../src/campaign-starts.ts';
+import { hardestWin, isOpen, NO_RECORD, parseRecord, StartsStore, withCampaign, type StartsRecord } from '../src/campaign-starts.ts';
 import { difficultyText, fewestTurnsText } from '../src/campaign-words.ts';
 import { loadConfig } from '../src/config.ts';
-import { SKILLS, type Skill } from '../src/skill.ts';
+import { SKILLS } from '../src/skill.ts';
 import { openGame, type BareGame } from './bare-game.ts';
 import { counted } from './fakes/reports.ts';
 import { equip, readJson } from './helpers.ts';
+import type { Skill } from '../src/types.ts';
+import { FIRST_START, startsOf } from '../src/campaign-rules.ts';
 
 const loaded = loadConfig(readJson), { ships, gauntlet: { upgrades } } = loaded, rules = campaignRules(loaded), RECORD = 'starMelee.campaignStarts';
 const begin = (difficulty?: Skill, seed = 7) => Campaign.start(rules, ships, seed, upgrades, undefined, undefined, difficulty);

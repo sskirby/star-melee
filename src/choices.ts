@@ -2,7 +2,7 @@
 // mode, the seats of a melee and what they may spend, and each player's ship, how their ship list is sorted, whether a person or the computer flies it or it is a target, and how well the computer does. Read and written
 // here; the MatchFlow (match-flow.ts) and the Game (main.ts) say when, and check them against the config. Nothing of
 // that is remembered from the menu of an online game, and neither is an arena the other player picks there.
-// Also the player's name, the best runs of the gauntlet and of the last days' daily runs, what each ship has come to in it, what is set on the Settings page, whether this browser has been here before, whether an iPhone player has closed the hint about the home screen, the online seat this browser last had,
+// Also the player's name, the best runs of the gauntlet and of the last days' daily runs, what each ship has come to in it, whether this browser has been here before, whether an iPhone player has closed the hint about the home screen, the online seat this browser last had,
 // and the room that a host whose page reloads opens again, with the fight that was on in it.
 //
 // localStorage may be blocked or hold anything (private mode, an older version of the game), so
@@ -21,19 +21,14 @@ import { checkGoal, type GoalChoice } from './goals.ts';
 import { isMode, type Mode } from './modes.ts';
 import { cleanName } from './player-name.ts';
 import { parseList } from './saved-list.ts';
-import { isOurs, keep } from './storage.ts';
+import { isOurs, keep, readKept } from './storage.ts';
 import type { PlayerPick } from './match-flow.ts';
-import type { Settings } from './settings.ts';
-import { checkKeys, isKeyLayout, isLetters } from './key-layouts.ts';
 import { newId } from './util.ts';
 
 const ARENA_KEY = 'starMelee.arena';
 /** Where the hazard level was kept, before there was more to pick for the arena. */
 const HAZARD_KEY = 'starMelee.hazards';
 const LOCAL_KEY = 'starMelee.picks';
-const SETTINGS_KEY = 'starMelee.settings';
-/** Where the camera shake was kept (on / off) before there was a Settings page. */
-const SHAKE_KEY = 'starMelee.cameraShake';
 const VISITED_KEY = 'starMelee.visited';
 const NAME_KEY = 'starMelee.name';
 const RUNS_KEY = 'starMelee.gauntlet';
@@ -70,26 +65,22 @@ export interface LocalChoices {
 /** What is remembered of one seat of a melee. */
 export type SeatChoice = Pick<PlayerPick, 'human' | 'skill' | 'budget' | 'side'>;
 
-function read(key: string): string | null {
-  try { return localStorage.getItem(key); } catch { return null; }
-}
-
 /** The arena this browser last picked (the usual one the first time), and the hazards it last picked one by one, which are kept while a level is picked. */
 export function loadArena(): { arena: ArenaChoice; custom: CustomHazards } {
   let saved: any;
-  try { saved = JSON.parse(read(ARENA_KEY) ?? 'null'); } catch { saved = null; }
-  return { arena: checkArena(saved) ?? checkArena({ hazards: read(HAZARD_KEY) }) ?? { ...USUAL_ARENA }, custom: checkCustom(saved?.custom) ?? { ...NORMAL_CUSTOM } };
+  try { saved = JSON.parse(readKept(ARENA_KEY) ?? 'null'); } catch { saved = null; }
+  return { arena: checkArena(saved) ?? checkArena({ hazards: readKept(HAZARD_KEY) }) ?? { ...USUAL_ARENA }, custom: checkCustom(saved?.custom) ?? { ...NORMAL_CUSTOM } };
 }
 
 export function saveArena(arena: ArenaChoice, custom: CustomHazards): void { keep(ARENA_KEY, JSON.stringify({ ...arena, custom })); }
 
 /** The name this browser's player gave themselves, or '' if none. */
-export const loadName = (): string => cleanName(read(NAME_KEY));
+export const loadName = (): string => cleanName(readKept(NAME_KEY));
 
 export function saveName(name: string): void { keep(NAME_KEY, name); }
 
 /** The best runs of the gauntlet played in this browser, best first. */
-export const loadBestRuns = (): RunRecord[] => parseRuns(read(RUNS_KEY));
+export const loadBestRuns = (): RunRecord[] => parseRuns(readKept(RUNS_KEY));
 
 /** The list as it is once this run is in it, which is saved. (Read afresh: another tab may have played too.) `known`: the list as the page has it, for when nothing can be read. */
 export function saveBestRun(run: RunRecord, known: readonly RunRecord[]): RunRecord[] {
@@ -99,7 +90,7 @@ export function saveBestRun(run: RunRecord, known: readonly RunRecord[]): RunRec
 }
 
 /** What each ship has come to in the gauntlet, in this browser. The runs still in the lists count too: they may be from before the records were kept. */
-export const loadShipRecords = (): ShipRecords => withRuns(parseShipRecords(read(SHIP_RECORDS_KEY)), [...loadBestRuns(), ...loadDayRuns().flatMap((d) => d.runs)]);
+export const loadShipRecords = (): ShipRecords => withRuns(parseShipRecords(readKept(SHIP_RECORDS_KEY)), [...loadBestRuns(), ...loadDayRuns().flatMap((d) => d.runs)]);
 
 /** The same once this run is counted, which is saved. `known`: as in saveBestRun. */
 export function saveShipRecord(run: RunRecord, known: ShipRecords): ShipRecords {
@@ -109,7 +100,7 @@ export function saveShipRecord(run: RunRecord, known: ShipRecords): ShipRecords 
 }
 
 /** The best runs for two played in this browser, best first. */
-export const loadCoopRuns = (): CoopRecord[] => parseCoopRuns(read(COOP_RUNS_KEY));
+export const loadCoopRuns = (): CoopRecord[] => parseCoopRuns(readKept(COOP_RUNS_KEY));
 
 /** The same once this run is in it, which is saved. `known`: as in saveBestRun. */
 export function saveCoopRun(run: CoopRecord, known: readonly CoopRecord[]): CoopRecord[] {
@@ -127,7 +118,7 @@ export function parseDayRuns(text: string | null): DayRuns[] {
 }
 
 /** The best runs of the last days played in this browser, the newest day first. */
-export const loadDayRuns = (): DayRuns[] => parseDayRuns(read(DAY_RUNS_KEY));
+export const loadDayRuns = (): DayRuns[] => parseDayRuns(readKept(DAY_RUNS_KEY));
 
 /** The same once this run is among its day's, which is saved. `known`: as in saveBestRun. */
 export function saveDayRun(day: number, run: RunRecord, known: readonly DayRuns[]): DayRuns[] {
@@ -140,32 +131,8 @@ export function saveDayRun(day: number, run: RunRecord, known: readonly DayRuns[
 }
 const withAll = (runs: readonly RunRecord[], last?: RunRecord): RunRecord[] => [...runs, ...(last ? [last] : [])].reduce<RunRecord[]>(withRun, []);
 
-/** What the player has set on the Settings page. */
-export function loadSettings(): Partial<Settings> {
-  let saved: any;
-  try { saved = JSON.parse(read(SETTINGS_KEY) ?? 'null'); } catch { saved = null; }
-  const shake = read(SHAKE_KEY), out: Partial<Settings> = shake === 'on' || shake === 'off' ? { cameraShake: shake === 'on' } : {};
-  saved = { jokes: saved?.roasts, ...saved }; // (they were called roasts until December 2026)
-  for (const key of ['cameraShake', 'frameRate', 'shipGauges', 'gravityRings', 'wayOut', 'jokes', 'highlights'] as const) if (typeof saved[key] === 'boolean') out[key] = saved[key];
-  if (['auto', 'high', 'low', 'battery'].includes(saved.detail)) out.detail = saved.detail;
-  if (typeof saved.shipMarks === 'boolean') out.shipMarks = saved.shipMarks ? 'on' : 'off'; // (as it was until the end of December 2026)
-  else if (['auto', 'on', 'off'].includes(saved.shipMarks)) out.shipMarks = saved.shipMarks;
-  if (isLetters(saved.letters)) out.letters = saved.letters;
-  const own = checkKeys(saved.customKeys);
-  if (own) out.customKeys = own;
-  if (isKeyLayout(saved.keyLayout) && (own || saved.keyLayout !== 'custom')) out.keyLayout = saved.keyLayout;
-  return out;
-}
-
-/** False if the browser keeps nothing for us. */
-export function saveSettings(set: Partial<Settings>): boolean {
-  const saved = JSON.stringify(set);
-  keep(SETTINGS_KEY, saved);
-  return read(SETTINGS_KEY) === saved;
-}
-
 /** Has this browser's player closed the "Add to Home Screen" hint? */
-export const homeHintClosed = (): boolean => read(HOME_HINT_KEY) === 'closed';
+export const homeHintClosed = (): boolean => readKept(HOME_HINT_KEY) === 'closed';
 
 export function saveHomeHintClosed(): void { keep(HOME_HINT_KEY, 'closed'); }
 
@@ -178,7 +145,7 @@ export function firstVisit(): boolean {
 }
 
 /** The local choices as this browser last had them; whatever is missing or makes no sense is left out. */
-export const loadLocalChoices = (): LocalChoices => parseLocalChoices(read(LOCAL_KEY));
+export const loadLocalChoices = (): LocalChoices => parseLocalChoices(readKept(LOCAL_KEY));
 
 export function saveLocalChoices(choices: LocalChoices): void { keep(LOCAL_KEY, JSON.stringify(choices)); }
 

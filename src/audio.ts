@@ -6,28 +6,11 @@ import type { Hazard, HitBy } from './entities.ts';
 import type { Ability, Slot, SoundConfig } from './types.ts';
 import type { Arena } from './arena.ts';
 import { clamp01, rampUp } from './curves.ts';
-import { keep } from './storage.ts';
+import { keep, readKept } from './storage.ts';
 import { ShipWatch, type ResultCue } from './fight-cues.ts';
-import { recipeLength, Synth, type Amount, type MasterSettings, type PlayedSound, type Recipe, type SoundContext, type Vary } from './synth.ts';
+import { recipeLength, Synth, type PlayedSound, type SoundContext } from './synth.ts';
 import { clamp } from './util.ts';
-
-/** config/sound.json. */
-export interface SoundSettings {
-  enabled: boolean;
-  masterVolume: Amount;
-  menuVolume: Amount;
-  stereoWidth: Amount;
-  /** Event name -> sound name (false or missing = silent). */
-  events: Record<string, string | false>;
-  sounds: Record<string, Recipe>;
-  bumpMaxVolumeSpeed: Amount;
-  /** Per-play randomness for every one-shot that doesn't set its own. */
-  vary: Vary | false;
-  /** A shot doing this much damage hits at full volume; a 0-damage one at hitMinVolume. */
-  hitMaxVolumeDamage: Amount;
-  hitMinVolume: Amount;
-  master: MasterSettings;
-}
+import type { Recipe, SoundSettings } from './sound-recipe.ts';
 
 /** Something that is heard until it is over: what builds up to something, or jets that fire. Its event's name, where it is, and the seconds left. */
 interface Lasting { key: string; event: string; x: number; left: number }
@@ -563,16 +546,11 @@ function audioContextClass(): typeof AudioContext | undefined {
   return window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
 }
 
-function readMuted(): boolean {
-  try { return typeof localStorage !== 'undefined' && localStorage.getItem(MUTE_STORAGE_KEY) === '1'; } catch { return false; }
-}
+const readMuted = (): boolean => readKept(MUTE_STORAGE_KEY) === '1';
 
 function readVolume(): number {
-  try {
-    const saved = typeof localStorage === 'undefined' ? null : localStorage.getItem(VOLUME_STORAGE_KEY);
-    const v = saved ? Number(saved) : NaN;
-    return Number.isFinite(v) ? clamp01(v) : 1;
-  } catch { return 1; }
+  const saved = readKept(VOLUME_STORAGE_KEY), v = saved ? Number(saved) : NaN;
+  return Number.isFinite(v) ? clamp01(v) : 1;
 }
 
 /** How much to scale the sound for a slider at `volume` (0 to 1). Squared, as ears hear it: halfway sounds about half as loud. */

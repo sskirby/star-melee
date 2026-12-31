@@ -11,7 +11,6 @@ import { normAngle, times, turned, type Radians } from './angles.ts';
 import { lerp } from './curves.ts';
 import { thingsIn } from './things.ts';
 import type { World } from './sim.ts';
-import type { Drift } from './foresight.ts';
 
 /** How far something can be pushed or carried in one step on top of its own speed, in arena units. What goes further has jumped (a blink), and is drawn where it is now. */
 const PUSH = 15;
@@ -153,3 +152,6 @@ export class BetweenSteps {
     }
   }
 }
+
+/** How far from its place a ship is drawn. */
+export interface Drift { x: number; y: number; angle: Radians }

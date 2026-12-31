@@ -54,7 +54,7 @@ adding to that file or writing a helper of your own.
   How it looks (its part of the menu, the screen between two fights, the result and its buttons): `ModeScreens` (`src/mode-ui.ts`), in its own `src/*-ui.tsx`.
 - **New way to play:** those two files, a `ModeId` (`src/modes/mode.ts`), the object in `MatchFlow` and its line in `picked`, and its line in `src/mode-screens.ts`. A tab of
   its own on the menu also takes a `Mode`, with its place in `MODES` and `TABS` and, if it is never online, in `isOnlineMode` (`src/modes.ts`). Online, also a `MatchMode`
-  (`src/protocol.ts`) and what `beginMatch` (`src/online.ts`) does for it.
+  (`src/modes.ts`) and what `beginMatch` (`src/online.ts`) does for it.
 - **Something new for players to choose or change** is one of three things. What everyone in an online match must have the same is never a setting:
   - **A setting** is one player's own preference (camera shake, volume, keys, name). It is set directly on the Settings page or its Keys page, never in the tweaks editor, and online everyone has their own.
     A new one goes in `src/settings.ts`. (What only sorts or filters a list stays beside that list.)

@@ -14,13 +14,13 @@ import type { Lockstep } from './lockstep.ts';
 import type { MatchFlow } from './match-flow.ts';
 import type { Channel } from './net.ts';
 import type { OnlineSession } from './online.ts';
-import { isInt, isPlayer, type NetMessage, type Received, type StartInfo } from './protocol.ts';
+import { isPlayer, type NetMessage, type Received, type StartInfo } from './protocol.ts';
 import { limitsOf, takesOffers } from './received-checks.ts';
 import type { World } from './sim.ts';
 import { countEvent } from './telemetry.ts';
 import { checkDuelResult, resultOf, type DuelResult } from './teams.ts';
 import type { Input } from './types.ts';
-import { makeRng } from './util.ts';
+import { makeRng, isInt } from './util.ts';
 
 /** What the ship of a player who is gone is called while the computer flies it. */
 const WINGMAN = 'Computer wingman';

@@ -1,13 +1,13 @@
 // What lies between the places of the campaign's map: stars, black holes, nebulas and the like (config/campaign.json,
-// `terrain`). Here is where it lies, how it drifts, and the arena of a battle in it. What it does to the ark is
+// `terrain`). Here is where it lies and how it drifts. The arena of a battle in it: src/battle-setting.ts. What it does to the ark is
 // in the rules of a turn (src/campaign.ts), and what to the Dominion's ships where they go (src/dominion.ts), by the fields
 // of `CampaignTerrain` (src/types.ts): to add a kind that does what others do already, the config is enough.
 
-import { hazardMultiplier, MOST_ASTEROIDS, withHazardLevel, type Hazards } from './hazard-level.ts';
 import { hexDistance, hexesOf, hexToward, sameHex, WAY_COUNT, type Hex } from './hex.ts';
-import { rollTheme, type Theme } from './theme.ts';
 import { makeRng, shuffled, type Rng } from './util.ts';
-import type { CampaignConfig, CampaignTerrain, GameConfig, StormConfig } from './types.ts';
+import type { CampaignConfig, CampaignTerrain } from './types.ts';
+import { isSolid } from './campaign-rules.ts';
+export { battleTheme, hazardsWith, type BattleSetting } from './battle-setting.ts'; // (for src/gauntlet-fights.ts, as any change to that file makes a new balance version: tools/balance.ts)
 
 /** One star, one pair of black holes, one nebula... on the map. */
 export interface Terrain {
@@ -23,9 +23,6 @@ export interface Terrain {
 const TERRAIN_SEED = 0x7e2a;
 /** How many hexes the ark's start is kept clear of it. */
 const CLEAR = 2;
-
-/** Nobody can stay in such a hex: it is a body, or leads away. */
-export const isSolid = (kind: CampaignTerrain): boolean => !!kind.blocks || !!kind.leads;
 
 /** Lay the config's terrain around what is on the map already. */
 export function drawTerrain({ terrain, map }: CampaignConfig, taken: readonly Hex[], ark: Hex, flagship: Hex, seed: number): Terrain[] {
@@ -76,22 +73,6 @@ export function drifted(t: Terrain, kind: CampaignTerrain, { width, height }: { 
   // (By an even number of rows, or every second one would be half a hex off.)
   const choices = Math.floor((height - 1 - high - (top & 1)) / 2) + 1, down = choices > 0 ? 2 * Math.floor(rng() * choices) + (top & 1) - top : 0;
   return { ...t, hexes: moved.map(({ row, col }) => ({ row: row + down, col: col + over })) };
-}
-
-/** What the terrain around a battle makes of its arena. */
-export type BattleSetting = Pick<NonNullable<CampaignTerrain['battle']>, 'body' | 'asteroids'> & { /** The rocks fly in from outside, all one way. */ shower?: boolean; /** Power-ups come this many times as often. */ powerUps?: number; /** The rocks come as a shower that gets worse and worse. */ storm?: StormConfig };
-
-/** Hazards picked one by one, without what goes against the battle: a storm has rocks of its own, and it is round the body it needs. */
-export const hazardsWith = (hazards: Hazards, { body, storm }: BattleSetting = {}): Hazards =>
-  (typeof hazards === 'object' ? { ...hazards, ...(body && { centre: body }), ...(storm && { asteroids: 'normal' }) } : hazards);
-
-/** The arena of a battle in terrain: the same as anywhere (rollTheme), but around a star or a black hole, or with more asteroids or power-ups. Undefined if there is nothing special about it. */
-export function battleTheme(game: GameConfig, hazards: Hazards, seed: number, { body, asteroids = 1, shower, powerUps = 1, storm }: BattleSetting = {}): Theme | undefined {
-  if (!body && asteroids === 1 && !shower && powerUps === 1 && !storm) return undefined;
-  const { variety, asteroids: rocks, ...rest } = withHazardLevel(game, hazards), kinds = variety.centralBodyTypes.filter((t) => !body || (t.kind ?? 'planet') === body);
-  const count = rocks.count.map((n) => Math.min(MOST_ASTEROIDS, Math.round(n * asteroids))) as typeof rocks.count;
-  const theme = rollTheme({ ...rest, variety: { ...variety, centralBodyTypes: kinds.length ? kinds : variety.centralBodyTypes }, asteroids: { ...rocks, count, ...(shower || storm ? { layout: 'shower' as const } : {}) } }, seed);
-  return { ...theme, ...(powerUps === 1 ? {} : { powerUps }), ...(storm ? { storm: { ...storm, asteroids: Math.max(1, storm.asteroids / asteroids / hazardMultiplier(game, hazards)) } } : {}) };
 }
 
 /** Is this terrain that these rules could have laid? May throw if it is nothing like it. */

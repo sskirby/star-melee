@@ -1,6 +1,6 @@
 // Every hull style, by the name a ship's `model.type` uses. Each is built in its own
 // file here (see kit.ts for the contract and shared helpers). To add one: write
-// src/hulls/<type>.ts, add it below and in names.ts, and use <type> in a ship file. Preview it at
+// src/hulls/<type>.ts, add it below and in src/hull-names.ts, and use <type> in a ship file. Preview it at
 // /tools/ship-gallery.html?only=<ship id>.
 
 import { cruiser } from './cruiser.ts';
@@ -41,7 +41,7 @@ import { andromeda } from './andromeda.ts';
 import { lightjet } from './lightjet.ts';
 import { flagship } from './flagship.ts';
 import type { HullBuilder } from './kit.ts';
-import type { HullType } from './names.ts';
+import type { HullType } from '../hull-names.ts';
 
 export const HULLS: Record<HullType, HullBuilder> = {
   cruiser, carrier, crescent, crystal, alien, saucer, organic, raptor, fighter, swarm, dart, raider, cathedral, scrapper, wraith, scythe, kraken, covenant, corvette, heighliner, frigate, warden, paradox, battleship, valkyrie, asgard, improbable, thargoid, culture, protoss, reaver, marlin, droplet, monitor, andromeda, lightjet, flagship,

@@ -9,8 +9,7 @@ import { damage } from '../src/sim/damage.ts';
 import { World } from '../src/sim.ts';
 import { byId, config, hold, oneBody, run, weightless } from './arena.ts';
 import { ability } from './helpers.ts';
-import type { Skill } from '../src/skill.ts';
-import type { DefensePlatformConfig, GameConfig } from '../src/types.ts';
+import type { DefensePlatformConfig, GameConfig, Skill } from '../src/types.ts';
 
 const shipped = config.centralBody.defensePlatforms!;
 const pair = [byId('iron_swarm'), byId('chrome_raider')];

@@ -5,9 +5,7 @@
 // Only a list on screen is sorted, never `config.ships`: online play, replays and mods go by that order.
 
 import type { ShipConfig } from './types.ts';
-
-/** Used in place of a ship id: a different ship is drawn at the start of every fight. */
-export const RANDOM_SHIP = 'random';
+import { RANDOM_SHIP } from './reserved-ids.ts';
 
 /** What a ship list can be sorted by. */
 export const SHIP_SORTS = ['score', 'name'] as const;

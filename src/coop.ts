@@ -10,9 +10,7 @@ import { stopFight, type StopFight } from './gauntlet-fights.ts';
 import { drawAces, drawMap, type GauntletMap, type Stop } from './gauntlet-map.ts';
 import { drawOpponents } from './opponents.ts';
 import { makeRng, hashText } from './util.ts';
-import type { HazardLevel } from './hazard-level.ts';
-import type { Skill } from './skill.ts';
-import type { GauntletConfig, ShipConfig } from './types.ts';
+import type { GauntletConfig, ShipConfig, HazardLevel, Skill } from './types.ts';
 
 /** Which side each ship is on (src/sides.ts) in a fight of two against two: the players', then the computer's. */
 export const COOP_SIDES: readonly number[] = [0, 0, 1, 1];

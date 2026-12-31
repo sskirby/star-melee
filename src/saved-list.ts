@@ -1,7 +1,7 @@
 // A list kept in this browser (localStorage), such as the runs waiting to be sent (src/unsent-runs.ts). Other tabs may
 // change it too, so it is read afresh before every change.
 
-import { forget, keep } from './storage.ts';
+import { forget, keep, readKept } from './storage.ts';
 
 export class SavedList<T> {
   /** The list as this page last knew it. */
@@ -25,8 +25,7 @@ export class SavedList<T> {
 
   /** The list as it is now, with what other tabs did to it. */
   read(): readonly T[] {
-    let stored: T[] = [];
-    try { stored = this.parse(localStorage.getItem(this.key)); } catch { /* blocked */ }
+    const stored = this.parse(readKept(this.key));
     return this.all = [...stored.filter((s) => !this.loose.some((l) => this.same(l, s))), ...this.loose];
   }
 

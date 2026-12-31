@@ -3,7 +3,7 @@
 
 import authored from '../pilots/arena/pilots.json' with { type: 'json' };
 import rated from '../pilots/arena/results.json' with { type: 'json' };
-import type { Skill } from './skill.ts';
+import type { Skill } from './types.ts';
 
 export interface ArenaPilot {
   /** For a model, its file in pilots/arena/ without the ".js". */

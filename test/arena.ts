@@ -5,8 +5,7 @@ import { World } from '../src/sim.ts';
 import { readJson, shipById } from './helpers.ts';
 import type { Entity } from '../src/sim.ts';
 import type { Seat } from '../src/seats.ts';
-import type { Skill } from '../src/skill.ts';
-import type { Ability, FittedShip, GameConfig, Input, JokesConfig, ShipConfig, Slot } from '../src/types.ts';
+import type { Ability, FittedShip, GameConfig, Input, JokesConfig, ShipConfig, Slot, Skill } from '../src/types.ts';
 import { radians } from '../src/angles.ts';
 
 export const { game: config, ships } = loadConfig(readJson);

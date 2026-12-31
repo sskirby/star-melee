@@ -1,5 +1,5 @@
 // The name of every hull style, which a ship's `model.type` picks from. Apart from the hulls
-// themselves (index.ts), so that checking a config doesn't load three.js.
+// themselves (src/hulls/index.ts), so that checking a config doesn't load three.js.
 
 export const HULL_TYPES = [
   'cruiser', 'carrier', 'crescent', 'crystal', 'alien', 'saucer', 'organic', 'raptor', 'fighter', 'swarm',

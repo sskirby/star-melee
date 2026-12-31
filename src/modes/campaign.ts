@@ -7,7 +7,7 @@ import { Campaign, campaignRules, type FleetShip, type Outcome } from '../campai
 import { foeName, howItWent } from '../campaign-battle.ts';
 import type { DominionNews } from '../dominion.ts';
 import { actionsAt, alarmNews, END_TURN, hasWorkLeft, mayEndTurn, type MapAction, TAKE_BACK } from '../campaign-words.ts';
-import { FIRST_START, isOpen, NO_RECORD, startOf, startsOf, StartsStore, withCampaign, type StartsRecord } from '../campaign-starts.ts';
+import { isOpen, NO_RECORD, startOf, StartsStore, withCampaign, type StartsRecord } from '../campaign-starts.ts';
 import { pickShip, shipPick } from '../factions.ts';
 import { resultCue } from '../fight-cues.ts';
 import { sameHex, type Hex } from '../hex.ts';
@@ -23,12 +23,12 @@ import { placesInTeam } from '../sides.ts';
 import type { World } from '../sim.ts';
 import { shipsToCome } from '../sim/gates.ts';
 import { canLeave } from '../sim/way-out.ts';
-import type { Skill } from '../skill.ts';
 import { countEvent } from '../telemetry.ts';
-import type { CampaignStart, ShipConfig } from '../types.ts';
+import type { CampaignStart, ShipConfig, Skill } from '../types.ts';
 import { clamp } from '../util.ts';
 import { GameMode } from './mode.ts';
 import { newSeed } from '../chance.ts';
+import { FIRST_START, startsOf } from '../campaign-rules.ts';
 
 /** How long after a player's ship was lost they are given one of the crew's, in seconds: long enough to see it blow up. */
 const TAKE_OVER_SECONDS = 1.5;

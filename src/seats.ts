@@ -4,8 +4,7 @@
 // No DOM, so the tests and tools run it in Node.
 
 import { starters } from './sides.ts';
-import type { Skill } from './skill.ts';
-import type { FittedShip } from './types.ts';
+import type { FittedShip, Skill } from './types.ts';
 
 export interface Seat {
   /** The ship that starts here: the first of several, with `reserves` or a team's fleet (WorldOptions.teamFleets). */

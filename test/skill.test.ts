@@ -5,12 +5,11 @@ import { AIPilot } from '../src/ai.ts';
 import { World } from '../src/sim.ts';
 import { separationAfter, timeOfClosestApproach, timeToMeet } from '../src/motion.ts';
 import { hashWorld } from '../src/netstate.ts';
-import type { Skill } from '../src/skill.ts';
 import { byId, config, still, weightless, withAbility, seated } from './arena.ts';
 import { ability } from './helpers.ts';
 import { radians } from '../src/angles.ts';
 import { fireProjectiles } from '../src/sim/projectiles.ts';
-import type { GameConfig, ShipConfig, SkillLevel, Slot } from '../src/types.ts';
+import type { GameConfig, ShipConfig, SkillLevel, Slot, Skill } from '../src/types.ts';
 
 /** `still` with one level changed. */
 const rules = (easy: Partial<SkillLevel>): GameConfig => {

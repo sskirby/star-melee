@@ -3,8 +3,8 @@
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { fakeAudio, FakeNode, play, playLoop, sketch, ways, type FakeParam } from './fakes/audio.ts';
+import type { Recipe } from '../src/sound-recipe.ts';
 import './chance.ts';
-import type { Recipe } from '../src/synth.ts';
 
 /** Whatever is drawn by chance comes out the same: 0 the least, 0.5 the middle, 1 the most. */
 const always = (t: TestContext, value: number) => t.mock.method(Math, 'random', () => value);

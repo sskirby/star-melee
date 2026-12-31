@@ -3,7 +3,7 @@
 
 import { campaignRules, parseCampaign, type Campaign, type CampaignState } from './campaign.ts';
 import { type LastArk, lastArkFits, leftBy } from './last-ark.ts';
-import { keep } from './storage.ts';
+import { keep, readKept } from './storage.ts';
 import type { Config } from './types.ts';
 
 const KEY = 'starMelee.campaign';
@@ -24,8 +24,7 @@ export class CampaignStore {
 
   load(config: Pick<Config, 'campaign' | 'missions' | 'ships' | 'gauntlet'>): KeptCampaign {
     const { ships, gauntlet } = config, rules = campaignRules(config);
-    let text = this.unsaved;
-    try { text ??= localStorage.getItem(KEY); } catch { /* blocked */ }
+    const text = this.unsaved ?? readKept(KEY);
     const campaign = parseCampaign(text, rules, ships, gauntlet.upgrades);
     return { campaign, unfit: !campaign && underWay(text), ...remains(text, rules, ships) };
   }

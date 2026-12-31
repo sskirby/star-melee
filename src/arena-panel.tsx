@@ -4,11 +4,12 @@
 
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { FULL_TURN } from './angles.ts';
-import { isCustom, SURPRISE } from './arena-choice.ts';
+import { isCustom } from './arena-choice.ts';
 import { counts, CUSTOM_CHOICES, CUSTOM_KEYS, type CustomHazards, type CustomKey } from './custom-hazards.ts';
 import { HAZARD_LEVELS } from './hazard-level.ts';
 import { Button, cx, Overlay, SwitchButton, SwitchRow } from './ui-kit.tsx';
 import type { Game } from './main.ts';
+import { SURPRISE } from './reserved-ids.ts';
 
 type GameProps = { g: Game };
 
