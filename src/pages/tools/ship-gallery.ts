@@ -14,7 +14,7 @@ import { buildRock } from '../../render/models/rocks.ts';
 import { buildDrone, buildProjectile, animateParts, DRONE_TYPES } from '../../render/models/props.ts';
 import { PlanetLook } from '../../render/fx/planet.ts';
 import { rollTheme } from '../../sim/theme.ts';
-import { times, toRadians } from '../../maths/angles.ts';
+import { fromDegrees, times, toRadians } from '../../maths/angles.ts';
 import { clamp } from '../../maths/util.ts';
 import { $ } from '../../browser/element.ts';
 import type { ShipConfig } from '../../config/types.ts';
@@ -148,7 +148,7 @@ function resize() {
   for (const [i, m] of models.entries()) m.holder.position.set(((i % cols) - (cols - 1) / 2) * CELL, ((rows - 1) / 2 - Math.floor(i / cols)) * ROW, 0);
   let needH = Math.max(rows * ROW, (cols * CELL) / camera.aspect);
   const place = () => {
-    const dist = needH / 2 / Math.tan((camera.fov * Math.PI) / 360);
+    const dist = needH / 2 / Math.tan(fromDegrees(camera.fov) / 2);
     if (top) camera.position.set(0, 0, dist); else camera.position.set(0, -dist * 0.55, dist * 0.85);
     camera.lookAt(0, 0, 0);
     camera.updateProjectionMatrix();

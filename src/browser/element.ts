@@ -1,9 +1,9 @@
-// The elements that index.html always has, and boxes on screen.
+// The elements that a page always has, and boxes on screen.
 
-/** The one element matching `sel`; the page always has it (index.html). */
+/** The one element matching `sel`; the page always has it (index.html, and those of tools/). */
 export function $<T extends HTMLElement = HTMLElement>(sel: string): T {
   const el = document.querySelector<T>(sel);
-  if (!el) throw new Error(`index.html has no ${sel}`);
+  if (!el) throw new Error(`the page has no ${sel}`);
   return el;
 }
 
