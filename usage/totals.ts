@@ -48,7 +48,7 @@ export interface Totals {
   /** Online games: rooms, and tries to join one that never came to it. By the slice of whoever told of it first. `trouble`: the last there was in the game, or null. */
   online: (Slice & { outcome: OnlineOutcome; trouble: OnlineTrouble | null; games: number })[];
 }
-/** `played-on`: the last trouble was got over. `nobody-came`: a room was opened, and nobody tried to join as far as we know. */
+/** `played-on`: the last trouble was got over. `nobody-came`: a room was opened, and nobody got in. */
 export type OnlineOutcome = 'went-well' | 'played-on' | 'went-wrong' | 'nobody-came';
 export type OnlineTrouble = 'versions' | 'lost' | 'connecting' | 'stuck' | 'broke-down';
 
