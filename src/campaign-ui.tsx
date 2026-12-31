@@ -8,7 +8,7 @@ import { callsOf, canHelp, hasHelp, HELP_KINDS, nextInReserve, type HelpKind } f
 import { clickOf, isAgain, type Click } from './double-clicks.ts';
 import { keyLabel } from './key-letters.ts';
 import { hexAt, MapPainter, placeOf, type MapSize } from './campaign-map.ts';
-import { difficultyText, fewestTurnsText, recapFacts, actionsAt, alarmSteps, alarmText, atOnceText, battleResult, END_TURN, enteredText, goodsText, hasWorkLeft, HEADED, hexInfo, inSentence, mayEndTurn, nextShipText, ODD, oddText, ONE_PLAYER, SIGNAL, signalText, TAKE_BACK, outcomeText, modHints, modNow, modsNews, modText, slotsText, pickText, progressText, startText, PROBE_TEXT, probeWayText, scansText, shipsLeft, trialResult, trustText, turnsText, whyNot, type MapAction, placesWithFact, type HexInfo, lotText, marketNews, marketText, newGoodsText } from './campaign-words.ts';
+import { difficultyText, fewestTurnsText, recapFacts, actionsAt, alarmSteps, alarmText, atOnceText, battleResult, END_TURN, enteredText, goodsText, hasWorkLeft, HEADED, hexInfo, inSentence, mayEndTurn, nextShipText, ODD, oddText, ONE_PLAYER, SIGNAL, signalText, TAKE_BACK, outcomeText, modHints, modNow, modsNews, modText, slotsText, pickText, progressText, startText, PROBE_TEXT, probeWayText, scansText, shipsLeft, trialResult, trustText, turnsText, whyNot, type MapAction, placesWithFact, type HexInfo, lotText, marketNews, marketText, newGoodsText, picksText } from './campaign-words.ts';
 import { canPickMod, canRaise, freeSlots, isForOnePlayer, levelOf, modChoices, type ModAboard, modsAboard, pairsOf, raisingCost, refundOf, switchedOffBy, workingOf } from './ark-mods.ts';
 import { hardestWin, isOpen, startsOf } from './campaign-starts.ts';
 import { SKILL_NAMES, SKILLS } from './skill.ts';
@@ -164,8 +164,9 @@ function usePanel(g: Game) {
   const panel = useRef<HTMLDivElement>(null), list: List | null = g.campaign.list ?? (g.campaign.improving !== null ? 'improvements' : g.campaign.probing ? 'probe' : null), was = useRef(list), forProbe = useRef<number>(null);
   const had = panel.current?.contains(document.activeElement) ? document.activeElement : null; // (before this is drawn)
   const c = g.campaign.run, showing = c && `${list} ${g.campaign.cursor.row} ${g.campaign.cursor.col}`, ark = c?.state.ark;
+  const picks = c && picksText(c);
   const shown = useRef({ showing, ark });
-  useLayoutEffect(() => { panel.current?.scrollTo(0, 0); }, [showing, c?.state.modOffers?.length, c?.state.offers?.length, c?.newAce?.ship.name /* (something else to pick from) */]); // (before the focus moves, which scrolls to where it goes)
+  useLayoutEffect(() => { panel.current?.scrollTo(0, 0); }, [showing, picks]); // (before the focus moves, which scrolls to where it goes)
   useLayoutEffect(() => {
     const closed = list ? null : was.current;
     was.current = list;

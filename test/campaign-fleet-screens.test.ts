@@ -4,6 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { BareGame } from './bare-game.ts';
 import type { Campaign } from '../src/campaign.ts';
+import { factionsOf, shipPick } from '../src/factions.ts';
+import { picksText } from '../src/campaign-words.ts';
 import { equip } from './helpers.ts';
 import { KEPT, arkAt, assertStarts, atTheLeech, campaign, leechBeaten, lose, mapAfterTheWin } from './campaign-game.ts';
 
@@ -473,4 +475,20 @@ test('two ships of one kind are told apart by their docks on the buttons that gi
   const { p, kind } = await twoOfAKind();
   p.game.campaign.setWhoFlies('two');
   assert.ok(isCalled(p, `Player 1 flies the ${kind} in dock 2`));
+});
+
+/** What a player may pick two of in a row: how it comes about, and the first pick. */
+const TWICE: Record<string, [(c: Campaign) => void, (p: BareGame, c: Campaign) => void]> = {
+  'a mod': [(c) => { c.state.modOffers = [['bays', 'stealth', 'crates'], ['sensors', 'sickbay', 'guns']]; }, (p) => p.game.campaign.pickMod('crates')],
+  'an improvement': [(c) => { c.state.offers = [['bunks', 'armor', 'mass'], ['engine']]; }, (_p, c) => c.improve(c.state.fleet[0].id, 'armor')],
+  'a perk for the same ace': [(c) => { c.state.fleet[0].wins = Math.max(...c.rules.aces.ranks); c.honourAll(); }, (p, c) => p.game.campaign.choosePerk(c.newAce!.perks[0].id)],
+  'a ship of a faction': [(c) => { factionsOf(c)[0].trust = 99; }, (p, c) => p.game.campaign.pickShip(shipPick(c)!.ships[0].id)],
+};
+for (const [what, [offer, pick]] of Object.entries(TWICE)) test(`after ${what}, the map knows that there is something else to pick`, async () => {
+  const { p, c } = await campaign();
+  offer(c);
+  const before = picksText(c);
+  pick(p, c);
+  assert.notEqual(picksText(c), before);
+  assert.notEqual(picksText(c), ',,,', 'something is left to pick');
 });

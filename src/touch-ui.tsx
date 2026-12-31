@@ -5,7 +5,6 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
-import { refuseSwipe } from './input.ts';
 import { dragStick, pressStick, readStick, STICK } from './touch.ts';
 import type { Point, Stick, StickPosition } from './touch.ts';
 import { buttonName } from './hud.ts';
@@ -97,8 +96,7 @@ function AimStick({ thrust, hold, used }: { thrust: boolean; hold: (change: Part
             <Ring at={pos.centre} r={STICK.thrustRadius} className="border border-dashed border-(--pc)/50" />
             <Ring at={pos.thumb} r={22} className={cx('knob border-2 border-(--pc)', thrust ? 'thrusting bg-(--pc)/60' : 'bg-space/60')} />
           </>
-        : <div id="touch-rest" ref={(el) => { el?.addEventListener('touchstart', refuseSwipe, { passive: false }); }} /* (itself, as it is gone from the page before the touch that lands on it is told of) */
-               className="absolute bottom-6 left-[max(24px,env(safe-area-inset-left))] flex flex-col items-center gap-1 opacity-60 data-over-ship:opacity-0">
+        : <div id="touch-rest" className="absolute bottom-6 left-[max(24px,env(safe-area-inset-left))] flex flex-col items-center gap-1 opacity-60 data-over-ship:opacity-0">
             <div className="rounded-full border-2 border-dashed border-(--pc)/60" style={{ width: STICK.ringRadius * 2, height: STICK.ringRadius * 2 }} />
             <span className="text-2xs">Drag to aim · farther to thrust</span>
           </div>}

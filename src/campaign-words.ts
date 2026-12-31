@@ -11,7 +11,7 @@ import { hexDistance, sameHex, type Hex } from './hex.ts';
 import { canHear, choose, cardOf, couldBe, giveFor, handsFull, hasFoes, hasSpot, lacksShip, lend, mayFight, mayGive, mayLend, oddityOf, questsHere, questsOf, questText, roundsOf, stepOf, takeReading, tellsMore, toLend, walkAway, withNames, type QuestState } from './quests.ts';
 import { isOfUse, marketOf, onTheTable, type Lot } from './market.ts';
 import { captainOf, duelOf, placesToTell, type RivalNews, shipTrade } from './rival.ts';
-import { factionCard, type FactionState, factionsOf, hasReached, holdsHome, nextStep, ownerOf, type ShipPick, sized, SIZES, sizeText, stepsWon } from './factions.ts';
+import { factionCard, type FactionState, factionsOf, hasReached, holdsHome, nextStep, ownerOf, shipPick, type ShipPick, sized, SIZES, sizeText, stepsWon } from './factions.ts';
 import { leftAt, nothingLeft } from './last-ark.ts';
 import { trialOf } from './vault.ts';
 import { listed } from './util.ts';
@@ -30,6 +30,9 @@ const shipsText = (n: number): string => `${n} ship${n === 1 ? '' : 's'}`;
 const hexesText = (n: number): string => `${n} hex${n === 1 ? '' : 'es'}`;
 const probesText = (n: number): string => `${n} more probe${n === 1 ? '' : 's'}`;
 const slowText = (moves: number, turns: number): string => `goes ${moves ? `only ${hexesText(moves)} a turn` : 'nowhere'} for ${turnsText(turns)}`;
+
+/** All that there is to pick from now (a mod, an improvement, an ace's perk, a faction's ship), only to see if there is something else than before. */
+export const picksText = (c: Campaign): string => String([c.state.modOffers?.[0], c.state.offers?.[0], c.newAce?.perks.map((p) => p.id), shipPick(c)?.ships.map((s) => s.id)]);
 
 /** "1 of 2" scans. */
 export const scansText = ({ has, needs }: Scanned): string => `${has} of ${needs}`;

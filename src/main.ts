@@ -169,7 +169,7 @@ export class Game extends MatchFlow {
     this.oneHumanByTouch();
     watchFullScreen(() => this.render());
     watchLookAway(() => this.lookedAway());
-    refuseSwipesBack(() => this.state !== 'menu' && !(this.state === 'between' && this.current === this.campaign)); // (between its battles a campaign is saved)
+    refuseSwipesBack(() => this.leavingLoses);
     this.sound = new Sound(config.sound);
     this.lobby = new OnlineLobby(this);
     this.ui = standIns?.ui ?? mountUi($('#ui'), this);
@@ -187,6 +187,9 @@ export class Game extends MatchFlow {
     this.gauntlet.leaderboard.resume();
     this.render();
   }
+
+  /** Would leaving the page lose a match, a run or a place in an online room? (Between its battles a campaign is saved.) */
+  get leavingLoses(): boolean { return !!this.online || (this.state !== 'menu' && !(this.state === 'between' && this.current === this.campaign)); }
 
   /** Redraw the menus, overlays and HUD frame from the game's state (see ui.tsx). */
   render() {

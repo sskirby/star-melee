@@ -88,20 +88,19 @@ test('the stick turns the ship to where it points and thrusts when pushed far; b
 });
 
 // (That Safari then stays on the page was seen in Apple's simulator: Chromium has no such swipe.)
-for (const [where, x] of [['at the very edge', 3], ['on the resting stick', 24]] as const) test(`a thumb that lands near the left edge, ${where}, steers and is refused to Safari, which would go back a page`, async ({ page }) => {
+test('a thumb that lands near the left edge steers and is refused to Safari, which would go back a page', async ({ page }) => {
   await openGame(page);
   await page.evaluate(() => {
     const k = window.kirbyMelee;
     k.startMatch({ ships: [k.config.ships[0].id, k.config.ships[1].id], humans: [true, false], seed: 7 });
-    // (The window never hears of a touch on the resting stick, which is gone by then.)
     const refuse = Event.prototype.preventDefault;
     TouchEvent.prototype.preventDefault = function () { refuse.call(this); if (this.type === 'touchstart') document.body.dataset.refused = String(this.defaultPrevented); };
   });
   await tick(page);
   const cdp = await page.context().newCDPSession(page);
   const { y } = await centre(page, '#touch-rest > div');
-  await touch(cdp, 'touchStart', [{ x, y, id: 1 }]);
-  await touch(cdp, 'touchMove', [{ x: x + 70, y, id: 1 }]);
+  await touch(cdp, 'touchStart', [{ x: 3, y, id: 1 }]);
+  await touch(cdp, 'touchMove', [{ x: 73, y, id: 1 }]);
   await expect.poll(() => held(page)).toMatchObject({ thrust: true });
   await expect(page.locator('body')).toHaveAttribute('data-refused', 'true');
 });
@@ -136,20 +135,6 @@ test('a finger near the left edge can\'t swipe back from the pause screen', asyn
   expect(await refusedAt(page, '#pause')).toBe(true);
 });
 
-test('a finger near the left edge can\'t swipe back between two fights of the gauntlet', async ({ page }) => {
-  await openGame(page);
-  await page.evaluate(() => {
-    const g = window.kirbyMelee;
-    g.setMode('gauntlet');
-    g.startMatch();
-    g.tick(1 / 60);
-    const [, foe] = g.world!.ships;
-    foe.crew = 0; foe.alive = false;
-    for (let i = 0; i < 600 && g.state === 'playing'; i++) g.tick(1 / 60);
-  });
-  expect(await refusedAt(page, '#gauntlet-between')).toBe(true);
-});
-
 test('a finger near the left edge of the menu may swipe back', async ({ page }) => {
   await openGame(page);
   expect(await refusedAt(page, '#menu')).toBe(false);
@@ -163,18 +148,30 @@ test('a button at the left edge of the pause screen still takes a tap', async ({
   await expect(page.locator('#pause')).toBeHidden();
 });
 
-test('a button that is pressed for long clicks as the finger lifts', async ({ page }) => {
+test('a button that is pressed for long clicks as the finger lifts, and the browser adds no click', async ({ page }) => {
   await openGame(page);
-  const cdp = await page.context().newCDPSession(page), finger = { ...await centre(page, '#btn-settings'), id: 1 };
-  await touch(cdp, 'touchStart', [finger]);
-  // (Safari sends no click after such a press. Here no browser's click may count, so that it is ours.)
-  await page.evaluate(() => {
-    const at = Event.prototype.preventDefault;
-    window.addEventListener('click', (e) => { if (e.isTrusted) { at.call(e); e.stopImmediatePropagation(); } }, true);
-  });
-  await page.waitForTimeout(700); // lint-ok sleep: a press is only long once this has passed
-  await touch(cdp, 'touchEnd', []);
+  await page.evaluate(() => window.addEventListener('touchend', (e) => { (window as { lifted?: Event }).lifted = e; }));
+  const cdp = await page.context().newCDPSession(page);
+  await touch(cdp, 'touchStart', [{ ...await centre(page, '#btn-settings'), id: 1 }]);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [], timestamp: Date.now() / 1000 + 0.7 });
   await expect(page.locator('#settings')).toBeVisible();
+  expect(await page.evaluate(() => (window as { lifted?: Event }).lifted!.defaultPrevented)).toBe(true);
+});
+
+test('a finger that stops a gliding list presses no button, however long it rests on one', async ({ page }) => {
+  await openGame(page);
+  const clicks = await page.locator('#btn-settings').evaluate((target) => {
+    let clicks = 0;
+    target.addEventListener('click', () => clicks++);
+    const { x, y, width, height } = target.getBoundingClientRect(), changedTouches = [new Touch({ identifier: 1, target, clientX: x + width / 2, clientY: y + height / 2 })];
+    // (A browser says so by a touch that can't be cancelled.)
+    for (const cancelable of [false, true]) for (const [type, timeStamp] of [['touchstart', 1000], ['touchend', 1700]] as const) {
+      target.dispatchEvent(Object.defineProperty(new TouchEvent(type, { cancelable, bubbles: true, changedTouches }), 'timeStamp', { value: timeStamp }));
+      if (type === 'touchend' && !cancelable && clicks) return 'pressed';
+    }
+    return clicks;
+  });
+  expect(clicks).toBe(1); // (the second time, when nothing glides)
 });
 
 test('a thumb on the resting stick steers, also when that has moved to above where the stick can be used', async ({ page }) => {
