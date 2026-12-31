@@ -150,8 +150,11 @@ export class CampaignMode extends GameMode {
     this.game.render();
   }
 
-  /** The player has picked how to set off next. Only this page knows it until they do. */
-  get pickedAhead(): boolean { return this.pickedStart !== null || this.pickedDifficulty !== null; }
+  /** The player has picked something that only this page knows: another way to set off next time, or that the ark's crew flies the battles. */
+  get holdsUnsaved(): boolean {
+    const { start = FIRST_START, difficulty = 'normal' } = this.kept?.state ?? {};
+    return this.crewFlies || (this.pickedStart ?? start) !== start || this.difficulty !== difficulty;
+  }
 
   /** Keep the campaign as it is now, and what the player has unlocked by it. */
   private keep(campaign: Campaign): void {

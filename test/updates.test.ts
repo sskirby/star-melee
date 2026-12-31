@@ -84,6 +84,20 @@ test('moving the mouse on the way back to the tab does not put the reload off', 
   assert.equal(reloads(), 1);
 });
 
+test('somebody who came back and only moves the mouse from then on is there', async (t) => {
+  const { p, site, wait, reloads } = await opened(t, OURS);
+  p.hide();
+  await wait(LEFT_ALONE_MS);
+  p.hide(false);
+  await wait(5000);
+  p.page.window.send('pointermove');
+  site.page = releaseTag(NEWER);
+  await wait(LEFT_ALONE_MS - 1);
+  p.page.window.send('pointermove');
+  await wait(1);
+  assert.equal(reloads(), 0);
+});
+
 test('somebody who comes back while it asks is left in peace', async (t) => {
   const { p, site, wait, reloads } = await opened(t);
   site.onAsked = () => { p.page.window.send('pointerdown'); };
@@ -105,6 +119,7 @@ const BUSY: Record<string, (p: BareGame) => void> = {
   'with unsaved edits in the closed tweaks editor': (p) => { p.game.openEditor(); p.game.editor!.edits.edit('{}'); p.game.closeEditor(); p.game.openSidePage(null); },
   'with a start picked for the next campaign': (p) => p.game.campaign.pickStart('any'),
   'with a difficulty picked for the next campaign': (p) => p.game.campaign.pickDifficulty('hard'),
+  'while the ark\'s crew is to fly the battles': (p) => { p.game.campaign.crewFlies = true; },
   'before the game is up': (p) => { p.game.onUp = () => {}; },
   'out of sight': (p) => p.hide(),
   'in full screen': (p) => { Object.assign(p.page.document, { fullscreenElement: {} }); },
@@ -137,6 +152,14 @@ const beganCampaign = ({ game }: BareGame) => { game.setMode('campaign'); game.c
 test('a campaign that is saved does not stop it', async (t) => {
   const { p, wait, reloads } = await opened(t);
   beganCampaign(p);
+  await wait(LEFT_ALONE_MS);
+  assert.equal(reloads(), 1);
+});
+
+test('a campaign given up on the usual difficulty does not stop it', async (t) => {
+  const { p, wait, reloads } = await opened(t);
+  beganCampaign(p);
+  p.game.campaign.held('newCampaign');
   await wait(LEFT_ALONE_MS);
   assert.equal(reloads(), 1);
 });
@@ -200,6 +223,14 @@ test('it asks again soon if the connection was not back yet', async (t) => {
   site.onAsked = () => {};
   await wait(10_000);
   assert.equal(reloads(), 1);
+});
+
+test('without a connection it soon asks no more often than usual', async (t) => {
+  const { site, wait } = await opened(t);
+  NO_ANSWER['there is no connection'](site);
+  await wait(LEFT_ALONE_MS);
+  for (let i = 0; i < 20; i++) await wait(10_000);
+  assert.equal(site.asked, 3);
 });
 
 test('a tab that comes back into view asks again at once', async (t) => {

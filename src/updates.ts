@@ -13,8 +13,10 @@ import type { Game } from './main.ts';
 
 /** How long nobody has touched the game before it may reload, and how long until it asks again, in milliseconds. */
 export const LEFT_ALONE_MS = 10 * 60_000;
-/** ...or, if the site could not be reached, as when a phone wakes before its connection is back. */
-const TRY_AGAIN_MS = 10_000;
+/** ...or, if the site could not be reached, as when a phone wakes before its connection is back, and how often in a row it is tried like that. */
+const TRY_AGAIN_MS = 10_000, MOST_TRIES = 3;
+/** How long moving the mouse doesn't count, once the tab is back in view. */
+const COMING_BACK_MS = 5000;
 /** The release that this tab last reloaded for, in the tab's own storage. */
 const TRIED_KEY = 'kirbyMelee.updatedTo';
 
@@ -23,6 +25,10 @@ export class Updates {
   private touchedAt = Date.now();
   /** When it may ask next. */
   private asksAt = 0;
+  /** How often in a row the site could not be reached. */
+  private failed = 0;
+  /** When the tab last came into view, or left it. */
+  private backAt = 0;
   /** This page has had its first frame. */
   private begun = false;
 
@@ -31,8 +37,11 @@ export class Updates {
     const touched = () => { this.touchedAt = Date.now(); };
     for (const type of ['pointerdown', 'keydown', 'wheel']) window.addEventListener(type, touched, { capture: true, passive: true });
     // (Whoever comes back moves the mouse first: that alone doesn't put the reload off.)
-    window.addEventListener('pointermove', () => { if (!this.leftAlone) touched(); }, { capture: true, passive: true });
-    document.addEventListener('visibilitychange', () => { this.asksAt = 0; });
+    window.addEventListener('pointermove', () => { if (Date.now() - this.backAt >= COMING_BACK_MS) touched(); }, { capture: true, passive: true });
+    document.addEventListener('visibilitychange', () => {
+      this.backAt = Date.now();
+      this.asksAt = this.failed = 0;
+    });
   }
 
   private get tried(): string | null { return browserStorage('sessionStorage')?.getItem(TRIED_KEY) ?? null; }
@@ -42,7 +51,7 @@ export class Updates {
   /** Is all that the player has here saved, but for what is named at the top? */
   private get losesNothing(): boolean {
     const { game } = this, { tweaksOff, saved } = game.tweaks;
-    return allKept() && !game.leavingLoses && !game.editor?.edits.drafts.size && !game.campaign.pickedAhead
+    return allKept() && !game.leavingLoses && !game.editor?.edits.drafts.size && !game.campaign.holdsUnsaved
       && !(tweaksOff && saved); // (what is picked then isn't saved: MatchFlow.rememberChoices)
   }
 
@@ -76,7 +85,11 @@ export class Updates {
       const answer = await fetch(location.href, { cache: 'no-cache' }); // (what a reload would get, not the browser's own copy)
       if (!answer.ok) return;
       page = await answer.text();
-    } catch { this.asksAt = Date.now() + TRY_AGAIN_MS; return; }
+      this.failed = 0;
+    } catch {
+      if (++this.failed < MOST_TRIES) this.asksAt = Date.now() + TRY_AGAIN_MS;
+      return;
+    }
     const there = releaseIn(page);
     // GitHub's servers may hand out the old page for a while after a new one: never go back to an older release, nor reload twice for the same.
     if (!there || !otherRelease(ours, there) || there.at <= ours.at || there.id === this.tried) return;
