@@ -180,6 +180,25 @@ export function watchLookAway(onAway: () => void): void {
   window.matchMedia('(orientation: portrait) and (pointer: coarse)').addEventListener('change', (e) => { if (e.matches) onAway(); });
 }
 
+/**
+ * Android's Back (a swipe in from either edge of the screen, or its button), which otherwise leaves the page or puts the app away.
+ * While it is `answer`ed, `onBack` is called instead. Android gives a page that nobody has touched since only one Back, so answer it only where it does something.
+ * (A computer's Esc counts as Back too: the game has that from the keyboard, so don't answer there.)
+ */
+export class BackGesture {
+  private readonly onBack: () => void;
+  private watcher: CloseWatcher | null = null;
+
+  constructor(onBack: () => void) { this.onBack = onBack; }
+
+  answer(on: boolean): void {
+    if (on === !!this.watcher || !('CloseWatcher' in window)) return;
+    if (!on) { this.watcher?.destroy(); this.watcher = null; return; }
+    this.watcher = new CloseWatcher();
+    this.watcher.addEventListener('close', () => { this.watcher = null; this.onBack(); }); // (it is good for one)
+  }
+}
+
 /** How long Esc, Enter or a button is held where a tap is not enough (HoldButton in src/ui-kit.tsx). */
 export const HOLD_SECONDS = 1;
 
