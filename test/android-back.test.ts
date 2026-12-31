@@ -3,7 +3,7 @@ import './chance.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { pressBack } from './fakes/page.ts';
-import { openGame } from './bare-game.ts';
+import { openGame, type BareGame } from './bare-game.ts';
 
 /** A duel under way, played by touch. */
 async function touchDuel() {
@@ -13,25 +13,42 @@ async function touchDuel() {
   return p;
 }
 
-test('Back in a fight pauses it, and the game stays', async () => {
+/** The same, paused by Back. */
+async function pausedByBack() {
   const p = await touchDuel();
+  back(p);
+  return p;
+}
+/** Back is swiped, and the game stays. */
+function back(p: BareGame): void {
   assert.ok(pressBack());
+  p.tick();
+}
+
+test('Back in a fight pauses it', async () => {
+  const p = await pausedByBack();
   assert.deepEqual([p.game.state, p.shows('pause')], ['paused', true]);
 });
 
-test('Back on the pause screen leaves the game', async () => {
-  const p = await touchDuel();
-  p.game.togglePause();
-  assert.equal(pressBack(), false);
+test('Back on the pause screen goes on with the fight', async () => {
+  const p = await pausedByBack();
+  back(p);
+  assert.deepEqual([p.game.state, p.shows('pause')], ['playing', false]);
 });
 
 test('Back pauses again after the fight goes on', async () => {
-  const p = await touchDuel();
-  pressBack();
-  p.game.resume();
+  const p = await pausedByBack();
+  back(p);
   p.tick(60);
-  assert.ok(pressBack());
+  back(p);
   assert.equal(p.game.state, 'paused');
+});
+
+test('Back in the settings opened from a pause goes back to the pause', async () => {
+  const p = await pausedByBack();
+  p.game.openSidePage('settings');
+  back(p);
+  assert.deepEqual([p.game.sidePage, p.game.state], [null, 'paused']);
 });
 
 test('Back on the menu leaves the game', async () => {

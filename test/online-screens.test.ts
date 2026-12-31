@@ -1936,12 +1936,14 @@ for (const [seat, sit] of SEATS) test(`Android's Back pauses the duel for both, 
   assert.deepEqual([p.game.onlinePaused, them.onlinePaused], [true, true]);
 });
 
-test('Android\'s Back opens the box to leave from while the match stands still, and leaves the game once that is open', async () => {
+test('Android\'s Back opens the box to leave from while the match stands still, and closes it again', async () => {
   const { p } = await waitingAsGuest();
   byTouch(p);
-  assert.ok(pressBack());
-  assert.equal(p.game.waitMenu, true);
-  assert.equal(pressBack(), false);
+  for (const open of [true, false]) {
+    assert.ok(pressBack());
+    p.tick();
+    assert.equal(p.game.waitMenu, open);
+  }
 });
 
 test('Android\'s Back leaves the game for a spectator', async () => {

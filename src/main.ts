@@ -150,7 +150,7 @@ export class Game extends MatchFlow {
   homeHint = needsHomeScreen() && !homeHintClosed();
   /** Keeps the screen lit for a host who waits and for spectators, who touch nothing. (Players do.) */
   screenLight = new ScreenLight();
-  private readonly back = new BackGesture(() => { this.pauseOrWait(); });
+  private readonly back = new BackGesture(() => { this.keys.tap('Escape'); });
   /** The frame rate, for whoever has that on: frames drawn in the last half second, per second. */
   fps = { frames: 0, since: 0, text: '' };
   /** Which frames the arena is drawn in. */
@@ -206,7 +206,7 @@ export class Game extends MatchFlow {
     this.ui.render();
     this.orderShips();
     this.screenLight.keepOn(this.spectating || (this.lobby.role === 'host' && !!this.lobby.pending));
-    this.back.answer(this.touchUi && this.fighting && !this.waitMenu && !this.spectating);
+    this.back.answer(this.touchUi && (this.state === 'playing' || this.state === 'paused') && !this.spectating);
   }
 
   /** Have the ships that come next built ahead: the next match's while a menu is up, so that it starts without a wait. */
