@@ -27,6 +27,7 @@ beforeEach(() => {
   days = (day = DAY) => ({ today: DAY, left: HOUR, run: day === DAY ? RUN : { ...RUN, day, ship: 'red_marlin' }, runs: day === DAY ? [SHOWN] : [] });
   globalThis.fetch = async (at, init) => {
     const url = new URL(String(at)), day = url.searchParams.get('day');
+    if (url.origin === location.origin) return new Response(''); // (the game's own page, for a newer release: src/updates.ts)
     asked.push({ url: `${url.pathname}${url.search}`, ...(init?.body && { body: JSON.parse(String(init.body)) }) });
     if (init?.method === 'POST') return new Response('{"taken":true}');
     const said = days(day === null ? undefined : Number(day));

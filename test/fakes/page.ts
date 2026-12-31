@@ -5,15 +5,16 @@ import { pictureless } from './canvas.ts';
 
 /** Passes events on to its listeners. What a listener throws comes out of `send`, so that the test fails. */
 class Target {
-  private readonly listeners = new Map<string, Set<(e: unknown) => void>>();
-  addEventListener(type: string, listener: (e: unknown) => void): void {
-    if (!this.listeners.has(type)) this.listeners.set(type, new Set());
-    this.listeners.get(type)!.add(listener);
+  private readonly listeners = new Map<string, Map<(e: unknown) => void, boolean>>();
+  addEventListener(type: string, listener: (e: unknown) => void, options?: { capture?: boolean } | boolean): void {
+    if (!this.listeners.has(type)) this.listeners.set(type, new Map());
+    this.listeners.get(type)!.set(listener, typeof options === 'object' ? !!options.capture : !!options);
   }
   removeEventListener(type: string, listener: (e: unknown) => void): void { this.listeners.get(type)?.delete(listener); }
+  /** `event.kept`: something on the page kept it to itself (stopPropagation), as a text box does with keys: only who listens with `capture` hears of it. */
   send<E extends object>(type: string, event?: E): E & { defaultPrevented: boolean } {
     const e = { type, target: this, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, stopped: false, stopImmediatePropagation() { this.stopped = true; }, ...event! };
-    for (const listener of [...this.listeners.get(type) ?? []]) if (!e.stopped) listener(e);
+    for (const [listener, capture] of [...this.listeners.get(type) ?? []]) if (!e.stopped && (capture || !('kept' in e))) listener(e);
     return e;
   }
 }

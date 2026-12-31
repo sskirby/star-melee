@@ -32,6 +32,18 @@ const pageStart = (): Plugin => ({
   },
 });
 
+/** What this build is called, and when it was made: src/release.ts. */
+const RELEASE = { id: process.env.GITHUB_SHA ?? 'dev', at: Date.now() };
+
+/** Has the game's page (and the pilot arena's) say which release it is. */
+const releaseName = (): Plugin => ({
+  name: 'release-name',
+  async transformIndexHtml(html) {
+    const { releaseTag } = await load<typeof import('./src/release.ts')>('release.ts');
+    return html.replace('</title>', (end) => `${end}\n  ${releaseTag(RELEASE)}`);
+  },
+});
+
 /**
  * The hull gallery and the sound board, which the config editor links to: built after the game, on their own, into
  * tools/ with their own files. In one build they would share code with it, which splits the game's files into more.
@@ -83,7 +95,7 @@ export default defineConfig({
   },
   // The commit this build is made from, and when: which release a page runs (src/release.ts).
   // (Only a release counts its balance version, for the leaderboard: that takes seconds of git, which every start of a server would wait for.)
-  define: { __RELEASE__: JSON.stringify(process.env.GITHUB_SHA ?? 'dev'), __BUILT__: String(Date.now()), __RULES__: JSON.stringify(await releaseRules()), __BALANCE__: JSON.stringify(process.env.GITHUB_SHA ? balanceOf(root) : null) },
+  define: { __RELEASE__: JSON.stringify(RELEASE.id), __BUILT__: String(RELEASE.at), __RULES__: JSON.stringify(await releaseRules()), __BALANCE__: JSON.stringify(process.env.GITHUB_SHA ? balanceOf(root) : null) },
   // Tailwind writes the CSS for the utility classes the UI uses (styles.css imports it).
-  plugins: [tailwindcss(), pageStart(), sidePages()],
+  plugins: [tailwindcss(), pageStart(), releaseName(), sidePages()],
 });
