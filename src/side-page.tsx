@@ -1,9 +1,9 @@
 // A page to read or set something on, in place of the screen it was opened from: How to play, Settings and its Keys.
 // Game.sidePage says which is up. Its title, the way back, and what the keys do there are here.
 
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 import type { Game } from './main.ts';
-import { BAR_BUTTON, Button, cx, Overlay, Title } from './ui-kit.tsx';
+import { BAR_BUTTON, Button, cx, EDGE_TO_EDGE, Overlay, Title, useTooHigh } from './ui-kit.tsx';
 
 /** `steady`: the page keeps the title and the way back where they are, however much is between them. `wait`: over a pause online, why the match stands still, in place of the title and always in view. `closeId`: the id of the button back. `beside`: what stands in the title's row, such as tabs. */
 export function SidePage({ g, id, title, closeId, wait, beside, steady, children }: { g: Game; id: string; title: string; closeId: string; wait?: ReactNode; beside?: ReactNode; steady?: boolean; children: ReactNode }) {
@@ -22,18 +22,15 @@ export function SidePage({ g, id, title, closeId, wait, beside, steady, children
     return () => window.removeEventListener('keydown', onKey);
   }, [id]);
   // Only in a window that scrolls does the button need something behind it.
-  const [scrolls, setScrolls] = useState(false);
-  const measure = () => { const el = back.current?.closest(`#${id}`); if (el) setScrolls(el.scrollHeight > el.clientHeight); };
-  useLayoutEffect(measure);
-  useEffect(() => { window.addEventListener('resize', measure); return () => window.removeEventListener('resize', measure); }, []);
+  const scrolls = useTooHigh(() => back.current?.closest(`#${id}`));
   return (
-    <Overlay id={id} dim="dark" bar={!!g.online} dense top={steady}>
+    <Overlay id={id} dim="dark" bar={!!g.online} dense top={steady} toEdges>
       {steady && <Room className="-mb-3.5" />}
-      <div className={cx('relative', !!wait && 'sticky top-0 z-1 min-h-28 w-full shrink-0 bg-veil/90')}><div className="flex flex-wrap items-center justify-center gap-x-8 gap-y-2 phone:gap-x-4"><div className={cx(!!wait && 'invisible')}><Title>{title}</Title></div>{!wait && beside}</div>{wait}</div>
+      <div className={cx(!!wait && cx('sticky top-0 z-1 bg-veil/90', EDGE_TO_EDGE))}><div className={cx('relative', !!wait && 'min-h-28')}><div className="flex flex-wrap items-center justify-center gap-x-8 gap-y-2 phone:gap-x-4"><div className={cx(!!wait && 'invisible')}><Title>{title}</Title></div>{!wait && beside}</div>{wait}</div></div>
       {!!wait && beside /* (under the note, which would lie over it) */}
       {children}
       {/* Always in view, however far a small window has to scroll. It reaches down over the overlay's own padding, so that no text shows under it. */}
-      <div className={cx('sticky z-1 flex w-full shrink-0 justify-center', steady && 'mt-auto', g.online ? '-bottom-14 -mb-14 pb-14' : '-bottom-3 -mb-3 pb-3 phone:-bottom-1.5 phone:-mb-1.5 phone:pb-1.5', scrolls && 'bg-veil/90')}>
+      <div className={cx('sticky z-1 flex justify-center', EDGE_TO_EDGE, steady && 'mt-auto', g.online ? '-bottom-14 -mb-14 pb-14' : '-bottom-3 -mb-3 pb-3 phone:-bottom-1.5 phone:-mb-1.5 phone:pb-1.5', scrolls && 'bg-veil/90')}>
         <Button id={closeId} big ref={back} className={BAR_BUTTON} onClick={() => g.leaveSidePage()}>{g.sidePage === 'keys' ? 'Back to the settings' : g.overlay === 'menu' ? 'Back to the menu' : 'Back'} {!g.touchUi && <small>(Esc)</small>}</Button>
       </div>
       {steady && <Room className="-mt-3.5" />}

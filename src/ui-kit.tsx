@@ -5,7 +5,7 @@
 // Components that set a player's colour take it as `color` and pass it down as
 // the CSS variable --pc, which classes like `text-(--pc)` read.
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ComponentProps, CSSProperties, PointerEvent as ReactPointerEvent, ReactNode, Ref, TouchEvent as ReactTouchEvent } from 'react';
 import { keyLabel } from './key-letters.ts';
 import type { Color } from './types.ts';
@@ -33,18 +33,36 @@ export const makerColor = ({ maker = '' }: { maker?: string }): string => MAKERS
  * `bar`: a status bar (a Float) is at the bottom of the screen, so what the overlay holds ends above it.
  * `tight`: in a low window, less room is left between things.
  * `dense`: on a phone, less room is left between things and around them, and scrolling to something keeps it clear of a bar of buttons at the bottom.
+ * `toEdges`: on a phone with a notch it scrolls over all of the glass, so that a bar in it (`EDGE_TO_EDGE`) can reach the edges. What else it holds still keeps clear of them.
  */
-export function Overlay({ id, dim = 'light', clear, bar, dense, tight, top, children }: Children & { id: string; top?: boolean; dim?: 'light' | 'dark'; clear?: readonly Spot[]; bar?: boolean; dense?: boolean; tight?: boolean }) {
+export function Overlay({ id, dim = 'light', clear, bar, dense, tight, top, toEdges, children }: Children & { id: string; top?: boolean; toEdges?: boolean; dim?: 'light' | 'dark'; clear?: readonly Spot[]; bar?: boolean; dense?: boolean; tight?: boolean }) {
   const veil = dim === 'dark' ? 'bg-veil/55' : 'bg-veil/45';
   return (
     <>
       {/* The dimming, behind what the overlay holds; `clear` cuts holes in it (and only in it). Beside that and not in it: Safari cuts off what is in something that
           scrolls, so on a phone with a notch it would end where the buttons may. */}
       <div className={cx('veil fixed inset-0 backdrop-blur-[1px]', veil)} style={clear?.length ? holes(clear) : undefined} />
-      <div id={id} className={cx('isolate absolute inset-0 flex flex-col items-center gap-3.5 overflow-y-auto pt-3', top ? 'justify-start' : 'justify-center-safe', bar ? 'pb-14' : 'pb-3', tight && 'low:gap-2', dense && cx('phone:gap-1.5 phone:pt-1.5', bar ? 'phone:scroll-pb-26' : 'phone:scroll-pb-14 phone:pb-1.5'))}>
+      <div id={id} className={cx('isolate absolute inset-y-0 flex flex-col items-center gap-3.5 overflow-y-auto pt-3', toEdges ? 'right-[calc(-1*env(safe-area-inset-right))] left-[calc(-1*env(safe-area-inset-left))] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]' : 'inset-x-0', top ? 'justify-start' : 'justify-center-safe', bar ? 'pb-14' : 'pb-3', tight && 'low:gap-2', dense && cx('phone:gap-1.5 phone:pt-1.5', bar ? 'phone:scroll-pb-26' : 'phone:scroll-pb-14 phone:pb-1.5'))}>
         {children}
       </div>
     </>);
+}
+
+/** For a bar across an Overlay that goes `toEdges`: on a phone with a notch it reaches the edges of the glass, and what it holds doesn't. */
+export const EDGE_TO_EDGE = 'shrink-0 self-stretch mr-[calc(-1*env(safe-area-inset-right))] ml-[calc(-1*env(safe-area-inset-left))] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]';
+
+/** Whether what is in an element is higher than the element, so that it has to scroll: measured after every drawing, and as the window changes. */
+export function useTooHigh(find: () => Element | null | undefined): boolean {
+  const [tooHigh, setTooHigh] = useState(false);
+  const measure = () => { const el = find(); if (el) setTooHigh(el.scrollHeight > el.clientHeight); };
+  const latest = useRef(measure);
+  useLayoutEffect(() => { latest.current = measure; measure(); });
+  useEffect(() => {
+    const onResize = () => latest.current();
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+  return tooHigh;
 }
 
 /** How far a hole in an overlay fades from clear to solid, in pixels. */
