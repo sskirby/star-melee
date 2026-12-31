@@ -18,7 +18,7 @@
     import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
     import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
     import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-    import { buildShipModel } from '../src/models.ts';
+    import { buildShipModel } from '../src/render/models/models.ts';
 
     const SHIP = 'talon_interceptor';
     const size = Number(new URLSearchParams(location.search).get('size') ?? 512);
@@ -45,7 +45,7 @@
     scene.background = new THREE.CanvasTexture(back);
     scene.background.colorSpace = THREE.SRGBColorSpace;
 
-    // Same lights as the game (src/render.ts).
+    // Same lights as the game (src/render/render.ts).
     scene.add(new THREE.HemisphereLight('#9fb4ff', '#1a1020', 0.45));
     const sun = new THREE.DirectionalLight('#fff1dc', 1.7);
     sun.position.set(-1, 1.2, 2);

@@ -4,8 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, type BareGame } from './bare-game.ts';
 import { browser, meet, room, type Room } from './room.ts';
-import { packTally } from '../src/tally.ts';
-import type { World } from '../src/sim.ts';
+import { packTally } from '../src/match/tally.ts';
+import type { World } from '../src/sim/sim.ts';
 import type { FakeGame } from './fakes/game.ts';
 
 /** These players lose the ship they fly, which is the last of their team. */

@@ -2,14 +2,14 @@
 // In the real game (test/campaign-game.ts). Its rules: test/campaign.test.ts. Drawing, layout and clicks: e2e/campaign.spec.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { battleResult, outcomeText } from '../src/campaign-words.ts';
-import { hexDistance, sameHex } from '../src/hex.ts';
-import { takeOn, couldBe, lookAt, nothing, oddityOf, stepOf, walkAway } from '../src/quests.ts';
-import type { Campaign, Outcome } from '../src/campaign.ts';
-import { caughtBy } from '../src/campaign-battle.ts';
+import { battleResult, outcomeText } from '../src/campaign/campaign-words.ts';
+import { hexDistance, sameHex } from '../src/maths/hex.ts';
+import { takeOn, couldBe, lookAt, nothing, oddityOf, stepOf, walkAway } from '../src/campaign/quests.ts';
+import type { Campaign, Outcome } from '../src/campaign/campaign.ts';
+import { caughtBy } from '../src/campaign/campaign-battle.ts';
 import { arkAt, assertStarts, campaign, haveMoved, lose, onScreen } from './campaign-game.ts';
 
-const { keptCampaignNews } = await import('../src/campaign-ui.tsx'); // (which only bare-game.ts makes Node able to read)
+const { keptCampaignNews } = await import('../src/campaign/ui/campaign-ui.tsx'); // (which only bare-game.ts makes Node able to read)
 
 /** At a call for this quest, which the ark has not answered. `emptyAround`: with no terrain, which would be told too. */
 async function atCall(quest: { id: string; ship?: string; target?: { row: number; col: number } }, { emptyAround = false } = {}) {

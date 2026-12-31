@@ -1,4 +1,4 @@
-// Asteroid looks in the real renderer (src/views/asteroid.ts).
+// Asteroid looks in the real renderer (src/render/views/asteroid.ts).
 import { test, expect, openGame, noPixels } from './fixtures.ts';
 import { plainPictures } from './fakes/painter.ts';
 

@@ -10,11 +10,11 @@ import type { Peer as PeerType } from 'peerjs';
 import { openGame, type BareGame } from './bare-game.ts';
 import { connection, wait, type RoomLink } from './room.ts';
 import { FakeConn, FakePeer } from './fakes/peerjs.ts';
-import { takeRoomToReopen, type RoomToReopen } from '../src/choices.ts';
-import { GOODBYE_MS, NO_GAME, NetLink } from '../src/net.ts';
-import { PROTOCOL_VERSION, type NetMessage, type StartInfo, SPECTATOR } from '../src/protocol.ts';
-import type { Game } from '../src/main.ts';
-import { newId } from '../src/util.ts';
+import { takeRoomToReopen, type RoomToReopen } from '../src/match/choices.ts';
+import { GOODBYE_MS, NO_GAME, NetLink } from '../src/online/net.ts';
+import { PROTOCOL_VERSION, type NetMessage, type StartInfo, SPECTATOR } from '../src/online/protocol.ts';
+import type { Game } from '../src/app/main.ts';
+import { newId } from '../src/maths/util.ts';
 
 NetLink.prototype.load = async function (this: NetLink) { this.onStage('library'); return FakePeer as unknown as typeof PeerType; };
 let draws = 0;

@@ -6,9 +6,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build, loadConfigFromFile, type Rolldown } from 'vite';
-import { rulesHash } from '../src/gauntlet.ts';
-import { loadConfig } from '../src/config.ts';
-import { releaseIn } from '../src/release.ts';
+import { rulesHash } from '../src/gauntlet/gauntlet.ts';
+import { loadConfig } from '../src/config/config.ts';
+import { releaseIn } from '../src/browser/release.ts';
 import { balanceOf } from '../tools/balance.ts';
 import { readJson } from './helpers.ts';
 
@@ -64,7 +64,7 @@ test('a release knows its rules', async () => {
 
 /** The scripts of a build, which writes nothing. `line`: added to the game's code. */
 async function scripts(line = ''): Promise<Rolldown.OutputChunk[]> {
-  const edit = { name: 'edit', transform: (code: string, id: string) => (id.endsWith('/src/boot.ts') ? `${code}\n${line}` : undefined) };
+  const edit = { name: 'edit', transform: (code: string, id: string) => (id.endsWith('/src/pages/index.ts') ? `${code}\n${line}` : undefined) };
   const { output } = (await build({ configFile: FILE, logLevel: 'silent', build: { write: false, sourcemap: false }, plugins: line ? [edit] : [] })) as Rolldown.RolldownOutput;
   const chunks = output.filter((f) => f.type === 'chunk');
   assert.equal(chunks.some((f) => f.code.includes('an edited line')), !!line, 'the edit is in the build');
@@ -109,7 +109,7 @@ test('what the page loads at the start leaves out the config editor, with the no
   const first = new Set([files.find((f) => f.isEntry && f.name === 'index')!.fileName]);
   for (const name of first) for (const more of files.find((f) => f.fileName === name)!.imports) first.add(more);
   const early = files.filter((f) => first.has(f.fileName)).flatMap(madeOf);
-  assert.ok(early.some((id) => id.endsWith('/src/main.ts')));
+  assert.ok(early.some((id) => id.endsWith('/src/app/main.ts')));
   assert.deepEqual(early.filter((id) => NOT_NEEDED_AT_ONCE.test(id)), []);
 });
 
@@ -162,4 +162,9 @@ for (const page of ['index.html', 'arena.html']) {
 
 test('the font\'s licence goes with the built site, as it asks', () => {
   assert.equal(inRepository('public/inter-license.txt'), inRepository('node_modules/@fontsource-variable/inter/LICENSE'));
+});
+
+test('no link on the pages goes above the folder that the game is in, which is not the site\'s own', () => {
+  const src = new URL('../src/', import.meta.url), files = readdirSync(src, { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.tsx') && !f.startsWith('pages/tools/'));
+  assert.deepEqual(files.filter((f) => /href=.?["'`]\.\.\//.test(readFileSync(new URL(f, src), 'utf8'))), []);
 });

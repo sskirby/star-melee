@@ -1,18 +1,18 @@
-// What is built into a ship that changes how it plays, by the gauntlet's upgrades (Gear in src/types.ts, set in
+// What is built into a ship that changes how it plays, by the gauntlet's upgrades (Gear in src/config/types.ts, set in
 // config/gauntlet.json) or a ship's signature (SignatureGear, set in the ship's own file): a gun that swings, bank shots, mines, burning exhaust, a ram and a maw.
 
-import { angleOf, FULL_TURN, HALF_TURN, normAngle, radians, times, toRadians, turned, within, type Degrees, type Radians } from '../angles.ts';
-import { setCourse, speedOf, timeToMeet } from '../motion.ts';
-import { cos, sin } from '../trig.ts';
-import { clamp } from '../util.ts';
+import { angleOf, FULL_TURN, HALF_TURN, normAngle, radians, times, toRadians, turned, within, type Degrees, type Radians } from '../maths/angles.ts';
+import { setCourse, speedOf, timeToMeet } from './motion.ts';
+import { cos, sin } from '../maths/trig.ts';
+import { clamp } from '../maths/util.ts';
 import { isCloaked, type ShotLaunch } from './common.ts';
 import { destroyAsteroid } from './damage.ts';
 import { lureOf } from './drones.ts';
 import { paceOf } from './fields.ts';
 import { spawnProjectile } from './projectiles.ts';
-import type { World } from '../sim.ts';
-import type { Ability, Gear } from '../types.ts';
-import type { Asteroid, Body, Point, Projectile, Ship, SolidBody } from '../entities.ts';
+import type { World } from './sim.ts';
+import type { Ability, Gear } from '../config/types.ts';
+import type { Asteroid, Body, Point, Projectile, Ship, SolidBody } from './entities.ts';
 
 const MINE_COLOR = '#ffb347';
 const MINE_RADIUS = 9;

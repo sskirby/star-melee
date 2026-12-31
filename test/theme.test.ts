@@ -1,11 +1,11 @@
-// What each match rolls from its seed: the central body and its look, and the asteroid field (src/theme.ts).
+// What each match rolls from its seed: the central body and its look, and the asteroid field (src/sim/theme.ts).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { World } from '../src/sim.ts';
-import { rollTheme, samePower } from '../src/theme.ts';
+import { World } from '../src/sim/sim.ts';
+import { rollTheme, samePower } from '../src/sim/theme.ts';
 import { config, ships, game } from './arena.ts';
-import type { CentralBodyType } from '../src/types.ts';
+import type { CentralBodyType } from '../src/config/types.ts';
 
 const { centralBodyRadiusMultiplier, massExponent, centralBodyTypes } = config.variety ?? {};
 /** What the first 200 seeds roll. */

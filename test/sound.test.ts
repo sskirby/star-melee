@@ -1,14 +1,14 @@
-// Picking sounds for events (src/audio.ts). What the synth makes of a recipe: test/synth.test.ts.
+// Picking sounds for events (src/sound/audio.ts). What the synth makes of a recipe: test/synth.test.ts.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Sound } from '../src/audio.ts';
-import { recipeLength } from '../src/synth.ts';
+import { Sound } from '../src/sound/audio.ts';
+import { recipeLength } from '../src/sound/synth.ts';
 import { fakeSound, soundConfig } from './fakes/synth.ts';
 import { byId, calm, config, duel, oneBody, run, weightless, withAbility, seated } from './arena.ts';
-import { World } from '../src/sim.ts';
+import { World } from '../src/sim/sim.ts';
 import { callWayOut } from '../src/sim/way-out.ts';
-import type { BeamAbility, Input, TeleportAbility } from '../src/types.ts';
+import type { BeamAbility, Input, TeleportAbility } from '../src/config/types.ts';
 
 for (const [what, event, shot, sound] of [
   ['a hit by nothing in particular', 'hit', undefined, 'thud'],

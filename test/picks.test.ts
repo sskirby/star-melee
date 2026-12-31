@@ -1,11 +1,11 @@
-// What a duel list shows, and how the keys move through it (src/picks.ts).
+// What a duel list shows, and how the keys move through it (src/match/picks.ts).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { listShips, SHIP_SORTS, stepPick } from '../src/picks.ts';
-import type { ShipConfig } from '../src/types.ts';
-import { loadConfig } from '../src/config.ts';
+import { listShips, SHIP_SORTS, stepPick } from '../src/match/picks.ts';
+import type { ShipConfig } from '../src/config/types.ts';
+import { loadConfig } from '../src/config/config.ts';
 import { readJson } from './helpers.ts';
-import { RANDOM_SHIP } from '../src/reserved-ids.ts';
+import { RANDOM_SHIP } from '../src/config/reserved-ids.ts';
 
 const ship = (id: string, name: string, role: string, score: number, special = 'Cloak') =>
   ({ id, name, role, score, primary: { name: 'Beam Lance' }, secondary: { name: special } }) as ShipConfig;

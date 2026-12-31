@@ -1,12 +1,12 @@
-// What is painted on the campaign's map (MapPainter in src/campaign-map.ts), on a canvas that only notes which pictures and lines it is given.
+// What is painted on the campaign's map (MapPainter in src/campaign/ui/campaign-map.ts), on a canvas that only notes which pictures and lines it is given.
 // Where its hexes are: test/campaign-map.test.ts. How it looks: e2e/campaign.spec.ts and /verify.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MapPainter, placeOf, type MapSize } from '../src/campaign-map.ts';
-import { hexesOf, sameHex, type Hex } from '../src/hex.ts';
-import type { Campaign } from '../src/campaign.ts';
-import type { Portraits } from '../src/portraits.ts';
-import type { CampaignTerrain, PlaceLook, ShipConfig } from '../src/types.ts';
+import { MapPainter, placeOf, type MapSize } from '../src/campaign/ui/campaign-map.ts';
+import { hexesOf, sameHex, type Hex } from '../src/maths/hex.ts';
+import type { Campaign } from '../src/campaign/campaign.ts';
+import type { Portraits } from '../src/render/models/portraits.ts';
+import type { CampaignTerrain, PlaceLook, ShipConfig } from '../src/config/types.ts';
 import { campaign } from './campaign-game.ts';
 
 /** A picture on the map: of what, where its middle is and how opaque. */

@@ -1,16 +1,16 @@
-// The precursor vault on the campaign's map (src/vault.ts): the rules on a small map, and the panel and result in the real game.
+// The precursor vault on the campaign's map (src/campaign/vault.ts): the rules on a small map, and the panel and result in the real game.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { setOut } from './campaign-game.ts';
 import { openGame, type BareGame } from './bare-game.ts';
-import { Campaign, campaignRules, type CampaignRules, type Outcome, parseCampaign } from '../src/campaign.ts';
-import { foeName } from '../src/campaign-battle.ts';
-import { actionsAt, factOf, goodsText, hexInfo, outcomeText } from '../src/campaign-words.ts';
-import { loadConfig } from '../src/config.ts';
-import { tweakedReadJson } from '../src/tweaks.ts';
-import { sized } from '../src/factions.ts';
+import { Campaign, campaignRules, type CampaignRules, type Outcome, parseCampaign } from '../src/campaign/campaign.ts';
+import { foeName } from '../src/campaign/campaign-battle.ts';
+import { actionsAt, factOf, goodsText, hexInfo, outcomeText } from '../src/campaign/campaign-words.ts';
+import { loadConfig } from '../src/config/config.ts';
+import { tweakedReadJson } from '../src/config/tweaks.ts';
+import { sized } from '../src/campaign/factions.ts';
 import { equip, readJson, unsigned } from './helpers.ts';
-import type { CampaignPlace } from '../src/types.ts';
+import type { CampaignPlace } from '../src/config/types.ts';
 
 const loaded = loadConfig(readJson), { ships, gauntlet: { upgrades } } = loaded, shipped = campaignRules(loaded);
 const shipById = (id: string) => ships.find((s) => s.id === id);

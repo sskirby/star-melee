@@ -1,9 +1,9 @@
-// What the player is told of the alarm: what raises it, how far it is, and what comes of it (src/campaign-words.ts), on the map of the real game
+// What the player is told of the alarm: what raises it, how far it is, and what comes of it (src/campaign/campaign-words.ts), on the map of the real game
 // (test/campaign-game.ts). How it rises, and what the Dominion does: test/campaign-turns.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { alarmNews, alarmSteps, alarmText, END_TURN, hexInfo } from '../src/campaign-words.ts';
-import type { Campaign } from '../src/campaign.ts';
+import { alarmNews, alarmSteps, alarmText, END_TURN, hexInfo } from '../src/campaign/campaign-words.ts';
+import type { Campaign } from '../src/campaign/campaign.ts';
 import { arkAt, campaign, KEPT, lose, setOut } from './campaign-game.ts';
 
 /** The alarm's line in the panel of the first place of a kind. Undefined if there is none. */

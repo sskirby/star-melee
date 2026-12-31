@@ -1,8 +1,8 @@
-// The keys of a gauntlet run as text (src/run-keys.ts), and what may be sent as a run (src/sent-run.ts).
+// The keys of a gauntlet run as text (src/replay/run-keys.ts), and what may be sent as a run (src/leaderboard/sent-run.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isKeyLog, KeyLog, readKeys } from '../src/run-keys.ts';
-import { asSentRun, MAX_KEYS_LENGTH, type SentRun } from '../src/sent-run.ts';
+import { isKeyLog, KeyLog, readKeys } from '../src/replay/run-keys.ts';
+import { asSentRun, MAX_KEYS_LENGTH, type SentRun } from '../src/leaderboard/sent-run.ts';
 
 function textOf(keys: Iterable<number>): string {
   const log = new KeyLog();

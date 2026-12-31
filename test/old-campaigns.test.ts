@@ -1,7 +1,7 @@
 // Campaigns that were saved by the releases before this one still load, with all that is in them, and go on. Those in test/golden/campaigns/
 // are real: a computer played each on the release that its name tells.
 //
-// They are what players have in their browsers, so never change one to make a test pass: have `parseCampaign` (src/campaign.ts) read it.
+// They are what players have in their browsers, so never change one to make a test pass: have `parseCampaign` (src/campaign/campaign.ts) read it.
 // When a campaign saves something new, keep some that have it: have `playSome` do what brings it about, commit (the file is named after the last
 // commit), and run RECORD_CAMPAIGN=1 node --test test/old-campaigns.test.ts
 // An optional field also needs an example in `EVERYTHING` below: without one this doesn't type-check.
@@ -9,12 +9,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
-import { Campaign, campaignRules, parseCampaign, type CampaignState } from '../src/campaign.ts';
-import { type CampaignBattle, howItWent } from '../src/campaign-battle.ts';
-import { loadConfig } from '../src/config.ts';
+import { Campaign, campaignRules, parseCampaign, type CampaignState } from '../src/campaign/campaign.ts';
+import { type CampaignBattle, howItWent } from '../src/campaign/campaign-battle.ts';
+import { loadConfig } from '../src/config/config.ts';
 import { playTurn, worldOf } from './campaign-player.ts';
 import { readJson } from './helpers.ts';
-import { fromParts } from '../src/old-ark-parts.ts';
+import { fromParts } from '../src/config/old-ark-parts.ts';
 
 const FOLDER = new URL('golden/campaigns/', import.meta.url);
 const loaded = loadConfig(readJson), { game, ships, gauntlet: { upgrades } } = loaded, rules = campaignRules(loaded);

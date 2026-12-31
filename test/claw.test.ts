@@ -3,16 +3,16 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { duel, run, still, weightless, withAbility, seated } from './arena.ts';
 import { ability } from './helpers.ts';
-import { courseOf, speedOf } from '../src/motion.ts';
-import { degrees, FULL_TURN, normAngle, radians, toRadians } from '../src/angles.ts';
+import { courseOf, speedOf } from '../src/sim/motion.ts';
+import { degrees, FULL_TURN, normAngle, radians, toRadians } from '../src/maths/angles.ts';
 import { burstFlak, spawnProjectile } from '../src/sim/projectiles.ts';
-import { loadWorld, saveWorld, hashWorld } from '../src/netstate.ts';
+import { loadWorld, saveWorld, hashWorld } from '../src/sim/netstate.ts';
 import { clawsCatch } from '../src/sim/claw.ts';
 import { orbitVelocity, spawnPowerUp } from '../src/sim/power-ups.ts';
 import { isPowered } from '../src/sim/abilities.ts';
-import { AIPilot } from '../src/ai.ts';
+import { AIPilot } from '../src/ai/ai.ts';
 import { byId } from './arena.ts';
-import { World, type Ship } from '../src/sim.ts';
+import { World, type Ship } from '../src/sim/sim.ts';
 
 /** A Krusha with nobody in front of it, and its claw just thrown. */
 function thrown(enemy = 'red_marlin', rules = weightless) {

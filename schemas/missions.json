@@ -195,7 +195,7 @@
     "holdOut",
     "storm"
    ],
-   "description": "What a mission in the melee is about (src/missions.ts)."
+   "description": "What a mission in the melee is about (src/fight-setup/missions.ts)."
   },
   "NonNegativeRange": {
    "type": "array",

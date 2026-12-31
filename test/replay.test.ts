@@ -1,12 +1,12 @@
-// What a recording of a fight holds, and which part of it a replay shows (src/replay.ts).
+// What a recording of a fight holds, and which part of it a replay shows (src/replay/replay.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { config, still, byId, seated } from './arena.ts';
-import { AIPilot } from '../src/ai.ts';
-import { hashWorld, loadWorld, saveWorld, type WorldState } from '../src/netstate.ts';
-import { Recording, Replay } from '../src/replay.ts';
-import { World } from '../src/sim.ts';
-import type { Seat } from '../src/seats.ts';
+import { AIPilot } from '../src/ai/ai.ts';
+import { hashWorld, loadWorld, saveWorld, type WorldState } from '../src/sim/netstate.ts';
+import { Recording, Replay } from '../src/replay/replay.ts';
+import { World } from '../src/sim/sim.ts';
+import type { Seat } from '../src/sim/seats.ts';
 
 /** A fight in which player 1 thrusts for `seconds` and then player 2's ship is lost. */
 function fight(seconds: number) {

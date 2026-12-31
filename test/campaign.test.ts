@@ -1,19 +1,19 @@
-// The rules of the campaign (src/campaign.ts), on small maps made for each test, and the shipped one played by a computer.
+// The rules of the campaign (src/campaign/campaign.ts), on small maps made for each test, and the shipped one played by a computer.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Campaign, campaignRules, type CampaignRules, parseCampaign, redrawsOf, type CampaignState, type Outcome, type Place } from '../src/campaign.ts';
-import { caughtBy, crewLeft } from '../src/campaign-battle.ts';
-import { type DominionNews, raidersOf, turnsOf, wayOf } from '../src/dominion.ts';
-import { hexDistance, hexesOf, sameHex, type Hex } from '../src/hex.ts';
-import { loadConfig } from '../src/config.ts';
-import { World } from '../src/sim.ts';
+import { Campaign, campaignRules, type CampaignRules, parseCampaign, redrawsOf, type CampaignState, type Outcome, type Place } from '../src/campaign/campaign.ts';
+import { caughtBy, crewLeft } from '../src/campaign/campaign-battle.ts';
+import { type DominionNews, raidersOf, turnsOf, wayOf } from '../src/campaign/dominion.ts';
+import { hexDistance, hexesOf, sameHex, type Hex } from '../src/maths/hex.ts';
+import { loadConfig } from '../src/config/config.ts';
+import { World } from '../src/sim/sim.ts';
 import { damageShip } from '../src/sim/damage.ts';
 import { calm, run, seated } from './arena.ts';
-import { improved, takes } from '../src/improvements.ts';
+import { improved, takes } from '../src/fight-setup/improvements.ts';
 import { flyBattle, playTurn, worldOf } from './campaign-player.ts';
 import { readJson, shipById, unsigned, wellEquipped } from './helpers.ts';
-import { optionText, outcomeText } from '../src/campaign-words.ts';
-import type { CampaignGuards, CampaignPlace, PlaceGuards, ShipSignature } from '../src/types.ts';
+import { optionText, outcomeText } from '../src/campaign/campaign-words.ts';
+import type { CampaignGuards, CampaignPlace, PlaceGuards, ShipSignature } from '../src/config/types.ts';
 
 const loaded = loadConfig(readJson), { game, ships: shippedShips, gauntlet: { upgrades } } = loaded, shipped = campaignRules(loaded);
 /** What two ships have for a signature in these tests: a plain number each, which is easy to tell. */

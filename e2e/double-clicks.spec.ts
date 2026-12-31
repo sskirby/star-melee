@@ -1,8 +1,8 @@
-// That the page goes by the rule about double clicks (src/double-clicks.ts), which is the same for every button: the rule itself is
+// That the page goes by the rule about double clicks (src/browser/double-clicks.ts), which is the same for every button: the rule itself is
 // tested in test/double-clicks.test.ts. A new button or screen needs no test here, least of all one for what is easily undone.
 import type { Page } from '@playwright/test';
 import { doubleClicks, expect, noPixels, openGame, test } from './fixtures.ts';
-import { mapSize, placeOf } from '../src/campaign-map.ts';
+import { mapSize, placeOf } from '../src/campaign/ui/campaign-map.ts';
 
 /** A campaign on a map without a place in it, that is all known, with the ark at `ark`. */
 const setOff = (page: Page, ark: { row: number; col: number }) => page.evaluate((ark) => {

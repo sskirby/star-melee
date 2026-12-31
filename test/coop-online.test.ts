@@ -1,20 +1,20 @@
-// The gauntlet for two played together online (src/online-gauntlet.ts): whole runs on every side at once, what becomes of one when
+// The gauntlet for two played together online (src/online/online-gauntlet.ts): whole runs on every side at once, what becomes of one when
 // either player is lost or leaves, and the screens and keys of each. (Its rules: test/coop.test.ts. At one keyboard: test/coop-run.test.ts.)
 import { afterEach, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { clearReports, counted } from './fakes/reports.ts'; // (first: see there)
 import { openGame, words, type BareGame } from './bare-game.ts';
 import { browser, meet, room, shipped, wait, Room } from './room.ts';
-import { withCoopRun, type CoopRecord } from '../src/coop.ts';
-import type { NetLink } from '../src/net.ts';
-import { packInput } from '../src/packed-input.ts';
-import { OnlineLobby } from '../src/online-lobby.ts';
+import { withCoopRun, type CoopRecord } from '../src/gauntlet/coop.ts';
+import type { NetLink } from '../src/online/net.ts';
+import { packInput } from '../src/replay/packed-input.ts';
+import { OnlineLobby } from '../src/online/online-lobby.ts';
 import { newPage } from './fakes/page.ts';
 import type { FakeGame } from './fakes/game.ts';
-import { PROTOCOL_VERSION, type NetMessage, type Received } from '../src/protocol.ts';
-import type { MatchFlow } from '../src/match-flow.ts';
+import { PROTOCOL_VERSION, type NetMessage, type Received } from '../src/online/protocol.ts';
+import type { MatchFlow } from '../src/match/match-flow.ts';
 import { inALine, shipById } from './helpers.ts';
-import type { TweakFiles } from '../src/types.ts';
+import type { TweakFiles } from '../src/config/types.ts';
 
 const CONCORD = 'concord_explorer', TALON = 'talon_interceptor';
 beforeEach(() => { newPage(); }); // or the best runs of the test before would be there
@@ -1818,7 +1818,7 @@ test('whoever carries on alone gets the countdown that the host had set, and so 
   assert.equal(guest.countdown, '2', 'not its own');
 });
 
-/** Which matches this browser told the usage service of (src/online-log.ts). */
+/** Which matches this browser told the usage service of (src/online/online-log.ts). */
 const matchesTold = (g: FakeGame) => g.steps.map((s) => s.step_name).filter((s) => s.startsWith('match-'));
 
 test('a spectator tells the usage service of a run once, not of each fight', async () => {

@@ -1,12 +1,12 @@
-// The rules of a gauntlet for two (src/coop.ts). (In the game: test/coop-run.test.ts.)
+// The rules of a gauntlet for two (src/gauntlet/coop.ts). (In the game: test/coop-run.test.ts.)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CoopRun, coopRecord, parseCoopRuns, withCoopRun, type CoopRecord } from '../src/coop.ts';
-import { BEST_RUNS, GauntletRun } from '../src/gauntlet.ts';
-import { parseLocalChoices } from '../src/choices.ts';
-import { loadConfig } from '../src/config.ts';
+import { CoopRun, coopRecord, parseCoopRuns, withCoopRun, type CoopRecord } from '../src/gauntlet/coop.ts';
+import { BEST_RUNS, GauntletRun } from '../src/gauntlet/gauntlet.ts';
+import { parseLocalChoices } from '../src/match/choices.ts';
+import { loadConfig } from '../src/config/config.ts';
 import { inALine, readJson, shipById } from './helpers.ts';
-import type { GauntletConfig } from '../src/types.ts';
+import type { GauntletConfig } from '../src/config/types.ts';
 
 const config = inALine(loadConfig(readJson)), { ships, gauntlet } = config;
 const talon = shipById(ships, 'talon_interceptor'), concord = shipById(ships, 'concord_explorer');

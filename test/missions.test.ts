@@ -1,23 +1,23 @@
-// The missions of a melee with PvE picked (src/missions.ts): what a fight of each has in it, the menu that offers them, how they end
+// The missions of a melee with PvE picked (src/fight-setup/missions.ts): what a fight of each has in it, the menu that offers them, how they end
 // and are remembered, and the same online.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, words, type BareGame } from './bare-game.ts';
 import { room, shipped, browser, type Room } from './room.ts';
-import { parseLocalChoices } from '../src/choices.ts';
-import { checkMission, isDone, missionFight, missionOf, missionRules, OURS, THEIRS, type MissionChoice } from '../src/missions.ts';
-import type { MatchFlow } from '../src/match-flow.ts';
-import { hashWorld } from '../src/netstate.ts';
-import { NORMAL_CUSTOM, type CustomHazards } from '../src/custom-hazards.ts';
-import { teamColors } from '../src/sides.ts';
-import { World } from '../src/sim.ts';
-import { SKILLS } from '../src/skill.ts';
-import { loadConfig } from '../src/config.ts';
+import { parseLocalChoices } from '../src/match/choices.ts';
+import { checkMission, isDone, missionFight, missionOf, missionRules, OURS, THEIRS, type MissionChoice } from '../src/fight-setup/missions.ts';
+import type { MatchFlow } from '../src/match/match-flow.ts';
+import { hashWorld } from '../src/sim/netstate.ts';
+import { NORMAL_CUSTOM, type CustomHazards } from '../src/sim/custom-hazards.ts';
+import { teamColors } from '../src/sim/sides.ts';
+import { World } from '../src/sim/sim.ts';
+import { SKILLS } from '../src/config/skill.ts';
+import { loadConfig } from '../src/config/config.ts';
 import { readJson } from './helpers.ts';
-import type { Skill } from '../src/types.ts';
-import { battleTheme } from '../src/battle-setting.ts';
+import type { Skill } from '../src/config/types.ts';
+import { battleTheme } from '../src/fight-setup/battle-setting.ts';
 
-const { rematchCrowdNote } = await import('../src/melee-ui.tsx'); // (once bare-game.ts can read it)
+const { rematchCrowdNote } = await import('../src/melee/ui/melee-ui.tsx'); // (once bare-game.ts can read it)
 const loaded = loadConfig(readJson), { campaign, missions: { list }, ships, game: rules } = loaded, mine = missionRules(loaded), ours = ships.slice(0, 5);
 const fight = (id: string, { players = 1, level = 'normal' as Skill, seed = 3 } = {}) => missionFight(mine, ships, { id, level }, ours, players, seed);
 const theirs = (f: ReturnType<typeof fight>) => f.seats.filter((s) => s.side === THEIRS);

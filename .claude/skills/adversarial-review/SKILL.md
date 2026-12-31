@@ -25,7 +25,7 @@ Agents are the largest cost of a PR, so use these and no more:
 | The change | Reviewers |
 |---|---|
 | Docs, tests only, or a small fix: one cause, a few lines of code | One: Sonnet, with your briefing |
-| Everything else, and **anything** that touches online play or how fights go (`src/net*.ts`, `src/online*.ts`, `src/protocol.ts`, `src/lockstep.ts`, `src/packed-input.ts`, `src/pacing.ts`, `src/held-seat.ts`, `src/received-checks.ts`, `src/message-parts.ts`, `src/flood.ts`, `src/foresight.ts`, `src/melee.ts`, `src/sim*`, `src/abilities/`, `src/ai.ts`, `src/ai/`, ship stats) | Two: Sonnet and Opus |
+| Everything else, and **anything** that touches online play or how fights go (`src/online/`, `src/replay/packed-input.ts`, `src/sim/`, `src/config/abilities/`, `src/ai/`, ship stats) | Two: Sonnet and Opus |
 
 - If you can't tell which row a change is in, take the second.
 - Challengers (step 3) are Sonnet: one for up to 5 findings, two for up to 10, three for more.
@@ -140,7 +140,7 @@ gh api 'repos/{owner}/{repo}/pulls/<number>/reviews' --input /tmp/review-<number
   "event": "COMMENT",
   "body": "Adversarial review: 7 findings, 4 survived. Dropped: ...",
   "comments": [
-    { "path": "src/ai.ts", "line": 374, "side": "RIGHT", "body": "**The computer pilot steers its ram late.** ..." }
+    { "path": "src/ai/ai.ts", "line": 374, "side": "RIGHT", "body": "**The computer pilot steers its ram late.** ..." }
   ]
 }
 ```

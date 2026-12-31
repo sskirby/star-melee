@@ -1,13 +1,13 @@
 // Cues for a refused ability, a shield running out, low crew, a hit and the end of a duel
-// (src/fight-cues.ts, src/fx/hit-flash.ts and the 'refused' event).
+// (src/sim/fight-cues.ts, src/render/fx/hit-flash.ts and the 'refused' event).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { resultCue, ShipWatch } from '../src/fight-cues.ts';
-import { HitGlow } from '../src/fx/hit-flash.ts';
+import { resultCue, ShipWatch } from '../src/sim/fight-cues.ts';
+import { HitGlow } from '../src/render/fx/hit-flash.ts';
 import { isPowered } from '../src/sim/abilities.ts';
 import { duel, run, weightless } from './arena.ts';
-import type { Input, Slot } from '../src/types.ts';
+import type { Input, Slot } from '../src/config/types.ts';
 
 /** A duel whose refused presses are noted down. */
 function refusals(id: string) {

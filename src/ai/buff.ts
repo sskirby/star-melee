@@ -1,15 +1,15 @@
 // When the computer pilot starts a buff: a ram, an evasive field, a dead stop or a boost.
 
-import { fromDegrees } from '../angles.ts';
-import type { Ship } from '../sim.ts';
-import type { BuffAbility } from '../types.ts';
+import { fromDegrees } from '../maths/angles.ts';
+import type { Ship } from '../sim/sim.ts';
+import type { BuffAbility } from '../config/types.ts';
 import { shipsToCome } from '../sim/gates.ts';
 import { isGuarded } from '../sim/damage.ts';
 import type { AbilityRules } from './rule.ts';
 import type { Situation } from './situation.ts';
 import { guardLeft } from './weapons.ts';
 import { beamOnMe, incoming } from './threats.ts';
-import type { AIPilot } from '../ai.ts';
+import type { AIPilot } from './ai.ts';
 
 /** Start an evasive buff when a shot is this many seconds from hitting: sooner than a shield (SHIELD_WARNING), since one may still get through it. */
 const EVADE_WARNING = 0.4;

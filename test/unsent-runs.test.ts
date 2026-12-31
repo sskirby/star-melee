@@ -1,13 +1,13 @@
 // Runs that were sent to the shared leaderboard and didn't arrive: kept in the browser, and tried again by
-// themselves (src/unsent-runs.ts, src/leaderboard.ts), until there is a button for it (src/gauntlet-ui.tsx).
+// themselves (src/leaderboard/unsent-runs.ts, src/leaderboard/leaderboard.ts), until there is a button for it (src/gauntlet/ui/gauntlet-ui.tsx).
 import { clearReports, counted, errors } from './fakes/reports.ts'; // (first: see there)
 import { afterEach, beforeEach, mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, type BareGame } from './bare-game.ts';
 import { openReleased } from './gauntlet-player.ts';
-import { MAX_HELD } from '../src/held-runs.ts';
-import { parseUnsent } from '../src/unsent-runs.ts';
-import type { SentRun } from '../src/sent-run.ts';
+import { MAX_HELD } from '../src/leaderboard/held-runs.ts';
+import { parseUnsent } from '../src/leaderboard/unsent-runs.ts';
+import type { SentRun } from '../src/leaderboard/sent-run.ts';
 
 const KEY = 'starMelee.unsentRuns';
 const run = (seed: number, release = 'a'.repeat(40)): SentRun => ({ release, ship: 'talon_interceptor', seed, picks: [0], keys: 'AAAA', points: 9 });

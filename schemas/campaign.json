@@ -881,7 +881,7 @@
     "where"
    ],
    "additionalProperties": false,
-   "description": "What lies between the places of the campaign's map (src/terrain.ts).",
+   "description": "What lies between the places of the campaign's map (src/campaign/terrain.ts).",
    "patternProperties": {
     "^_": {}
    }
@@ -1565,7 +1565,7 @@
     "volley"
    ],
    "additionalProperties": false,
-   "description": "What the ark can do for its ships in a battle, once (src/ark-help.ts).",
+   "description": "What the ark can do for its ships in a battle, once (src/fight-setup/ark-help.ts).",
    "patternProperties": {
     "^_": {}
    }
@@ -1879,7 +1879,7 @@
     "text"
    ],
    "additionalProperties": false,
-   "description": "One step of a quest: exactly one of `go`, `track`, `give`, `fight`, `lend`, `hold` and `choose` (src/quests.ts).",
+   "description": "One step of a quest: exactly one of `go`, `track`, `give`, `fight`, `lend`, `hold` and `choose` (src/campaign/quests.ts).",
    "patternProperties": {
     "^_": {}
    }
@@ -2177,7 +2177,7 @@
     "dominion"
    ],
    "additionalProperties": false,
-   "description": "How much more than usual the ships of a size are worth in the campaign (src/factions.ts, `sized`).",
+   "description": "How much more than usual the ships of a size are worth in the campaign (src/campaign/factions.ts, `sized`).",
    "patternProperties": {
     "^_": {}
    }
@@ -2247,7 +2247,7 @@
     "ships"
    ],
    "additionalProperties": false,
-   "description": "Those who hold a part of the campaign's galaxy, and what they fly (src/factions.ts).",
+   "description": "Those who hold a part of the campaign's galaxy, and what they fly (src/campaign/factions.ts).",
    "patternProperties": {
     "^_": {}
    }
@@ -3045,7 +3045,7 @@
     "deals"
    ],
    "additionalProperties": false,
-   "description": "The smugglers' market (src/market.ts).",
+   "description": "The smugglers' market (src/campaign/market.ts).",
    "patternProperties": {
     "^_": {}
    }

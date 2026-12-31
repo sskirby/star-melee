@@ -1,4 +1,4 @@
-// What the real Renderer (src/render.ts) has in its scene, and how it moves: convoys, wrecks, gates that lead out of a fight and the flagship.
+// What the real Renderer (src/render/render.ts) has in its scene, and how it moves: convoys, wrecks, gates that lead out of a fight and the flagship.
 // Nothing is drawn (test/scene-game.ts), so how it looks, and that the shaders compile, is checked in e2e/.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -7,12 +7,12 @@ import type { BufferGeometry, Object3D } from 'three';
 import { setOut } from './campaign-game.ts';
 import { openGame } from './bare-game.ts';
 import { seated } from './arena.ts';
-import { radians } from '../src/angles.ts';
+import { radians } from '../src/maths/angles.ts';
 import { damage } from '../src/sim/damage.ts';
 import { callWayOut, wayOutOf } from '../src/sim/way-out.ts';
-import { framed } from '../src/framing.ts';
-import type { GateView } from '../src/views/gate.ts';
-import type { HulkView } from '../src/views/hulk.ts';
+import { framed } from '../src/sim/framing.ts';
+import type { GateView } from '../src/render/views/gate.ts';
+import type { HulkView } from '../src/render/views/hulk.ts';
 import { damageTransport } from '../src/sim/convoy.ts';
 import { attackFlagship, near, play, shared } from './scene-game.ts';
 

@@ -2,8 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, type BareGame } from './bare-game.ts';
-import { adoptSettings, changedSettings, setSetting, settings } from '../src/settings.ts';
-import type { ControlsConfig, TweakFiles } from '../src/types.ts';
+import { adoptSettings, changedSettings, setSetting, settings } from '../src/settings/settings.ts';
+import type { ControlsConfig, TweakFiles } from '../src/config/types.ts';
 
 /** The buttons of a setting that are pressed. */
 const pressed = (p: BareGame, label: string): string[] => [...p.html(`aria-label="${label}"`).matchAll(/<button[^>]*aria-pressed="true"[^>]*>(.*?)<\/button>/g)].map(([, word]) => word);

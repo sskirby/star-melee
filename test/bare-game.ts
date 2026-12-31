@@ -1,37 +1,37 @@
-// The real game under plain Node (not a test file itself): Game (src/main.ts) with its rules, its keys and
+// The real game under plain Node (not a test file itself): Game (src/app/main.ts) with its rules, its keys and
 // the words on its menus and screens, but no page. That is many times faster than a browser, or than a
 // library that imitates one.
 //
 // - Keys go to the game as from a keyboard: `press`, `down`, `up`.
-// - A button's job is a call of the game's own method, as in its onClick (src/ui.tsx).
+// - A button's job is a call of the game's own method, as in its onClick (src/ui/ui.tsx).
 // - `text`, `title`, `facts` and `html` read the screen as the game last drew it: a change that it forgets to draw
 //   (Game.render) isn't there. Words that the styles hide are. React's effects don't run.
 //
 // - `game.renderer` keeps the real scene, with its ships, shots and effects, for the tests that turn it on
 //   (`game.setRendering(true)`): test/scene*.test.ts. Its painted pictures never arrive.
 //
-// The HUD's numbers aren't there: the game writes those to the page itself (src/hud.ts). They,
+// The HUD's numbers aren't there: the game writes those to the page itself (src/ui/hud.ts). They,
 // what a button is connected to, focus, layout, styles, sound and touch need a browser: e2e/.
 import { registerHooks } from 'node:module';
 import { readdir, readFile } from 'node:fs/promises';
 import { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { transformWithOxc } from 'vite';
-import { loadConfig } from '../src/config.ts';
+import { loadConfig } from '../src/config/config.ts';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { tweakedReadJson } from '../src/tweaks.ts';
+import { tweakedReadJson } from '../src/config/tweaks.ts';
 import { fakeGpu } from './fakes/gpu.ts';
 import { fakeEditor } from './fakes/editor.ts';
 import { newPage, type Page } from './fakes/page.ts';
 import { readJson } from './helpers.ts';
 import { htmlOf } from './react.ts';
-import type { Game as RealGame } from '../src/main.ts';
-import type { TweakFiles } from '../src/types.ts';
+import type { Game as RealGame } from '../src/app/main.ts';
+import type { TweakFiles } from '../src/config/types.ts';
 
 // Node runs .ts by stripping the types, but doesn't read the JSX of .tsx files.
 const SRC = new URL('../src/', import.meta.url);
 const compiled = new Map<string, string>();
-for (const name of (await readdir(SRC)).filter((f) => f.endsWith('.tsx'))) {
+for (const name of (await readdir(SRC, { recursive: true })).filter((f) => f.endsWith('.tsx'))) {
   const url = new URL(name, SRC);
   compiled.set(url.href, (await transformWithOxc(await readFile(url, 'utf8'), name, { jsx: { runtime: 'automatic', development: false } })).code);
 }
@@ -43,9 +43,9 @@ registerHooks({
 });
 
 newPage(); // (some of the game's files look at the page as they load)
-const { Game } = await import('../src/main.ts');
-const { App } = await import('../src/ui.tsx');
-const { rereadSettings } = await import('../src/settings.ts');
+const { Game } = await import('../src/app/main.ts');
+const { App } = await import('../src/ui/ui.tsx');
+const { rereadSettings } = await import('../src/settings/settings.ts');
 
 const shipped = loadConfig(readJson);
 

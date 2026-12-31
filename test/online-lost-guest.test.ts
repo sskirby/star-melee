@@ -2,10 +2,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { room, browser, sleepThrough, wait, Room } from './room.ts';
-import { PROTOCOL_VERSION, type Received } from '../src/protocol.ts';
-import type { Release } from '../src/release.ts';
-import { Replay } from '../src/replay.ts';
-import type { TweakFiles } from '../src/types.ts';
+import { PROTOCOL_VERSION, type Received } from '../src/online/protocol.ts';
+import type { Release } from '../src/browser/release.ts';
+import { Replay } from '../src/replay/replay.ts';
+import type { TweakFiles } from '../src/config/types.ts';
 import { TWO, assertStarts, backAgain, crews, duelUnderway, endWithoutLastKeys, finish, hostSaves, inStep, standsStill, states, waitsForGuest, width, withToken } from './online-room.ts';
 
 /** What everyone shows of the fight. */

@@ -1,14 +1,14 @@
-// The marks that ships carry (src/ship-marks.ts): under them in the arena, and beside their players' names in the HUD.
+// The marks that ships carry (src/render/ship-marks.ts): under them in the arena, and beside their players' names in the HUD.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { RingGeometry } from 'three';
-import { MARK_SIZE } from '../src/fx/ship-mark.ts';
+import { MARK_SIZE } from '../src/render/fx/ship-mark.ts';
 import { openGame, words, type BareGame } from './bare-game.ts';
 import { fighting, near, play } from './scene-game.ts';
-import { markPath, SHIP_MARKS, shipMark } from '../src/ship-marks.ts';
-import { radians } from '../src/angles.ts';
+import { markPath, SHIP_MARKS, shipMark } from '../src/render/ship-marks.ts';
+import { radians } from '../src/maths/angles.ts';
 import { duelUnderway } from './online-room.ts';
-import { missionFight, missionRules } from '../src/missions.ts';
+import { missionFight, missionRules } from '../src/fight-setup/missions.ts';
 
 /** A duel with its scene drawn, and each ship's mark as it is after a frame. */
 async function duelling() {

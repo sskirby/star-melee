@@ -1,15 +1,15 @@
-// The computer pilot's skill levels (src/skill.ts, src/ai.ts). That normal changes no fight: test/replays.test.ts.
+// The computer pilot's skill levels (src/config/skill.ts, src/ai/ai.ts). That normal changes no fight: test/replays.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { AIPilot } from '../src/ai.ts';
-import { World } from '../src/sim.ts';
-import { separationAfter, timeOfClosestApproach, timeToMeet } from '../src/motion.ts';
-import { hashWorld } from '../src/netstate.ts';
+import { AIPilot } from '../src/ai/ai.ts';
+import { World } from '../src/sim/sim.ts';
+import { separationAfter, timeOfClosestApproach, timeToMeet } from '../src/sim/motion.ts';
+import { hashWorld } from '../src/sim/netstate.ts';
 import { byId, config, still, weightless, withAbility, seated } from './arena.ts';
 import { ability } from './helpers.ts';
-import { radians } from '../src/angles.ts';
+import { radians } from '../src/maths/angles.ts';
 import { fireProjectiles } from '../src/sim/projectiles.ts';
-import type { GameConfig, ShipConfig, SkillLevel, Slot, Skill } from '../src/types.ts';
+import type { GameConfig, ShipConfig, SkillLevel, Slot, Skill } from '../src/config/types.ts';
 
 /** `still` with one level changed. */
 const rules = (easy: Partial<SkillLevel>): GameConfig => {

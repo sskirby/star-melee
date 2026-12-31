@@ -1,12 +1,12 @@
 import { seated } from './arena.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { loadConfig } from '../src/config.ts';
-import { World } from '../src/sim.ts';
-import { drawTeam, redrawTeam, resultOf, teamScore, checkTeam, checkDuelResult, teamFits } from '../src/teams.ts';
-import { makeRng } from '../src/util.ts';
+import { loadConfig } from '../src/config/config.ts';
+import { World } from '../src/sim/sim.ts';
+import { drawTeam, redrawTeam, resultOf, teamScore, checkTeam, checkDuelResult, teamFits } from '../src/fight-setup/teams.ts';
+import { makeRng } from '../src/maths/util.ts';
 import { cpuTime, readJson, shipById } from './helpers.ts';
-import type { Slot } from '../src/types.ts';
+import type { Slot } from '../src/config/types.ts';
 
 const { game, ships, teams: rules } = loadConfig(readJson);
 const byId = (id: string) => shipById(ships, id);

@@ -1,14 +1,14 @@
 // The host's page reloads in an online room: the next one opens the room again, with the match that was on in it, and the others
-// join it again (OnlineSession.savedGame, restore and hostGone in src/online.ts). Rooms as in test/online.test.ts. What the
+// join it again (OnlineSession.savedGame, restore and hostGone in src/online/online.ts). Rooms as in test/online.test.ts. What the
 // pages keep, and how they try to get back in, is in test/online-dialog.test.ts.
 import { beforeEach, mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { browser, room, type Room } from './room.ts';
-import { hashWorld, saveWorld } from '../src/netstate.ts';
-import { PROTOCOL_VERSION, SPECTATOR } from '../src/protocol.ts';
+import { hashWorld, saveWorld } from '../src/sim/netstate.ts';
+import { PROTOCOL_VERSION, SPECTATOR } from '../src/online/protocol.ts';
 import { newPage } from './fakes/page.ts';
 import type { FakeGame } from './fakes/game.ts';
-import type { TweakFiles } from '../src/types.ts';
+import type { TweakFiles } from '../src/config/types.ts';
 
 beforeEach(() => { newPage(); }); // or the best runs of the test before would be there
 

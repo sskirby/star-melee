@@ -1,8 +1,8 @@
-// Sparks, exhaust and the like, given off by time passed (src/emission.ts).
+// Sparks, exhaust and the like, given off by time passed (src/render/emission.ts).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Emission } from '../src/emission.ts';
+import { Emission } from '../src/render/emission.ts';
 
 /** How many come out over `seconds` drawn at `fps`. */
 function over(seconds: number, fps: number, rate: number): number {

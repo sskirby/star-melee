@@ -8,7 +8,7 @@ import { realpathSync } from 'node:fs';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { Slot } from '../../src/types.ts';
+import type { Slot } from '../../src/config/types.ts';
 import { loadRoster } from '../../tools/fights.ts';
 import { COMPUTERS, type Bout, type Entrant, type Result } from '../bouts.ts';
 import { flyAll, type Limits } from '../pool.ts';
@@ -447,7 +447,7 @@ type Order = { calls: Parameters<Workbench['answer']>[0] } | { choose: true };
 
 /**
  * How a bench is started: with none of our keys. Node lets it start no programs and see no files but the game's and those of the run.
- * That is a second wall behind the pilots' sandbox (src/guest-pilot.ts), and not a tight one: who breaks out of that can start a thread without it.
+ * That is a second wall behind the pilots' sandbox (src/ai/guest-pilot.ts), and not a tight one: who breaks out of that can start a thread without it.
  */
 export function apart(folder: string): { env: NodeJS.ProcessEnv; execArgv: string[] } {
   const own = realpathSync(folder), ours = [new URL('../../', import.meta.url), new URL('../../node_modules/', import.meta.url)].map((u) => realpathSync(u));

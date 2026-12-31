@@ -5,15 +5,15 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, words, type BareGame } from './bare-game.ts';
 import { browser, meet, room, type Room } from './room.ts';
-import { SPECTATOR } from '../src/protocol.ts';
-import { parseLocalChoices } from '../src/choices.ts';
-import { hashWorld } from '../src/netstate.ts';
+import { SPECTATOR } from '../src/online/protocol.ts';
+import { parseLocalChoices } from '../src/match/choices.ts';
+import { hashWorld } from '../src/sim/netstate.ts';
 import type { Mesh, MeshBasicMaterial, ShaderMaterial } from 'three';
 import { Color } from 'three';
 import type { FakeGame } from './fakes/game.ts';
-import type { NetMessage, Received } from '../src/protocol.ts';
-import { checkStart } from '../src/received-checks.ts';
-import type { MatchFlow } from '../src/match-flow.ts';
+import type { NetMessage, Received } from '../src/online/protocol.ts';
+import { checkStart } from '../src/online/received-checks.ts';
+import type { MatchFlow } from '../src/match/match-flow.ts';
 
 /** The menu on a melee of two teams. */
 async function teams(options?: Parameters<typeof openGame>[0]) {

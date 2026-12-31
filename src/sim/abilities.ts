@@ -1,11 +1,11 @@
 // Using abilities: what pressing, holding and releasing a key does for each
-// ability type. What the abilities are and their settings: src/abilities/.
+// ability type. What the abilities are and their settings: src/config/abilities/.
 
-import { degrees, HALF_TURN, normAngle, radians, toRadians, turned, type Radians } from '../angles.ts';
-import { courseOf, kick, setCourse, speedOf } from '../motion.ts';
-import { Ray } from '../ray.ts';
-import { abilityOfType } from '../abilities/index.ts';
-import { endsOnRelease } from '../abilities/projectile.ts';
+import { degrees, HALF_TURN, normAngle, radians, toRadians, turned, type Radians } from '../maths/angles.ts';
+import { courseOf, kick, setCourse, speedOf } from './motion.ts';
+import { Ray } from './ray.ts';
+import { abilityOfType } from '../config/abilities/index.ts';
+import { endsOnRelease } from '../config/abilities/projectile.ts';
 import { letFly, whirledRocks } from './claw.ts';
 import { TRAIL_STEP, afterTurns, withAttacks, isCloaked, isExposed, isLoose, isOwn, type JumpSpec } from './common.ts';
 import { shotLifetime, statMultiplier, applyStatus, decloak, justPressed } from './ships.ts';
@@ -16,12 +16,12 @@ import { damage, damageAsteroid } from './damage.ts';
 import { killDrone, quarryOf } from './drones.ts';
 import { openWayBack, tearOpen, wayBackOf } from './fields.ts';
 import { hullId } from './flagship.ts';
-import { TRANSFORMING_HULL } from '../hull-names.ts';
-import { cos, exp, hypot, sin } from '../trig.ts';
-import type { World } from '../sim.ts';
-import type { Ability, AreaAbility, BeamAbility, BlinkAbility, ChannelAbility, Color, ImprobabilityAbility, ProjectileAbility, RewindAbility, Slot, SummonAbility, TeleportAbility } from '../types.ts';
-import type { Asteroid, Body, Drone, EveryField, Point, Projectile, Ship, Target, Zone } from '../entities.ts';
-import { rampUp } from '../curves.ts';
+import { TRANSFORMING_HULL } from '../config/hull-names.ts';
+import { cos, exp, hypot, sin } from '../maths/trig.ts';
+import type { World } from './sim.ts';
+import type { Ability, AreaAbility, BeamAbility, BlinkAbility, ChannelAbility, Color, ImprobabilityAbility, ProjectileAbility, RewindAbility, Slot, SummonAbility, TeleportAbility } from '../config/types.ts';
+import type { Asteroid, Body, Drone, EveryField, Point, Projectile, Ship, Target, Zone } from './entities.ts';
+import { rampUp } from '../maths/curves.ts';
 
 /**
  * A shot charged while the key is held (holdCharge {maxTime, drainPerSecond, maxMultiplier}):

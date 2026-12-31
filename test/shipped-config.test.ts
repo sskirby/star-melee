@@ -1,9 +1,9 @@
-// The config files that are bundled with the game (src/shipped-config.ts).
+// The config files that are bundled with the game (src/config/shipped-config.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
-import { loadConfig } from '../src/config.ts';
-import { readShipped, SHIPPED_SHIPS } from '../src/shipped-config.ts';
+import { loadConfig } from '../src/config/config.ts';
+import { readShipped, SHIPPED_SHIPS } from '../src/config/shipped-config.ts';
 import { readJson } from './helpers.ts';
 
 for (const file of readdirSync('config', { recursive: true, encoding: 'utf8' }).filter((name) => name.endsWith('.json'))) {

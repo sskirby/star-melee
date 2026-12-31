@@ -2,13 +2,13 @@
 // what hurts them, and what they leave alone.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { AIPilot } from '../src/ai.ts';
-import { degrees, radians, fromDegrees } from '../src/angles.ts';
-import { Campaign, campaignRules } from '../src/campaign.ts';
-import { hexInfo } from '../src/campaign-words.ts';
-import { loadConfig } from '../src/config.ts';
-import { hashWorld, loadWorld, saveWorld } from '../src/netstate.ts';
-import { World } from '../src/sim.ts';
+import { AIPilot } from '../src/ai/ai.ts';
+import { degrees, radians, fromDegrees } from '../src/maths/angles.ts';
+import { Campaign, campaignRules } from '../src/campaign/campaign.ts';
+import { hexInfo } from '../src/campaign/campaign-words.ts';
+import { loadConfig } from '../src/config/config.ts';
+import { hashWorld, loadWorld, saveWorld } from '../src/sim/netstate.ts';
+import { World } from '../src/sim/sim.ts';
 import { isAimedAt, placePlatforms } from '../src/sim/platforms.ts';
 import { trackedTarget } from '../src/sim/beams.ts';
 import { goOff } from '../src/sim/projectiles.ts';
@@ -16,8 +16,8 @@ import { damage, together } from '../src/sim/damage.ts';
 import { byId, hold, run, weightless, seated } from './arena.ts';
 import { worldOf } from './campaign-player.ts';
 import { ability, readJson } from './helpers.ts';
-import type { BeamAbility, ChannelAbility, PlatformConfig, ShipConfig } from '../src/types.ts';
-import { battleTheme } from '../src/battle-setting.ts';
+import type { BeamAbility, ChannelAbility, PlatformConfig, ShipConfig } from '../src/config/types.ts';
+import { battleTheme } from '../src/fight-setup/battle-setting.ts';
 
 const loaded = loadConfig(readJson), { game, ships, gauntlet: { upgrades } } = loaded, campaign = campaignRules(loaded);
 const shipped = campaign.platforms;

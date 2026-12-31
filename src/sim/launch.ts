@@ -2,12 +2,12 @@
 // launched like rockets. They leave the ground straight up, lean over more and more, and slip into their orbit going
 // along it. Those of a body that goes come out of theirs the same way, and dive into it nose first.
 
-import { fromDegrees, times, toRadians, turned } from '../angles.ts';
-import { clamp01, lerp } from '../curves.ts';
-import { cos, sin } from '../trig.ts';
+import { fromDegrees, times, toRadians, turned } from '../maths/angles.ts';
+import { clamp01, lerp } from '../maths/curves.ts';
+import { cos, sin } from '../maths/trig.ts';
 import { isWhole } from './common.ts';
-import type { World } from '../sim.ts';
-import type { Mine, Platform } from '../entities.ts';
+import type { World } from './sim.ts';
+import type { Mine, Platform } from './entities.ts';
 
 /** How far round the body one goes on its way up. */
 const SWING = fromDegrees(70);

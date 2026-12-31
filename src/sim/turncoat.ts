@@ -1,11 +1,11 @@
-// A ship that changes sides in the middle of a fight, for the ark's turncoat codes in the campaign (src/ark-help.ts). It goes on where it is, in
+// A ship that changes sides in the middle of a fight, for the ark's turncoat codes in the campaign (src/fight-setup/ark-help.ts). It goes on where it is, in
 // a seat that was kept for it (Seat.turncoat), under the pilot of that one. For those it leaves it is as good as lost: its old seat gets the next of their ships.
 
 import { everyCargo } from './claw.ts';
 import { endAll } from './damage.ts';
 import { dropFriends } from './drones.ts';
-import type { World } from '../sim.ts';
-import type { Ship } from '../entities.ts';
+import type { World } from './sim.ts';
+import type { Ship } from './entities.ts';
 
 /** The colour of the flash. */
 const COLOR = '#ffd27a';

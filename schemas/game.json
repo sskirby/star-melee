@@ -370,7 +370,7 @@
     "high"
    ],
    "additionalProperties": false,
-   "description": "The hazard levels picked on the menu (low, normal, high): each one's multiplier on the arena's hazards (see src/hazard-level.ts).",
+   "description": "The hazard levels picked on the menu (low, normal, high): each one's multiplier on the arena's hazards (see src/sim/hazard-level.ts).",
    "patternProperties": {
     "^_": {}
    }
@@ -430,7 +430,7 @@
     "powerUpMultiplier"
    ],
    "additionalProperties": false,
-   "description": "What the words for each hazard picked on its own come to (src/custom-hazards.ts).",
+   "description": "What the words for each hazard picked on its own come to (src/sim/custom-hazards.ts).",
    "patternProperties": {
     "^_": {}
    }
@@ -440,7 +440,7 @@
    "items": {
     "$ref": "#/definitions/ArenaRule"
    },
-   "description": "The special rules to pick from for a fight (src/arena-choice.ts)."
+   "description": "The special rules to pick from for a fight (src/melee/arena-choice.ts)."
   },
   "collisions": {
    "type": "object",
@@ -1447,7 +1447,7 @@
     "asteroid"
    ],
    "additionalProperties": false,
-   "description": "game.json \"jokes\": told in the highlights of a fight, about a ship that crashed itself to death (src/joke.ts).",
+   "description": "game.json \"jokes\": told in the highlights of a fight, about a ship that crashed itself to death (src/replay/joke.ts).",
    "patternProperties": {
     "^_": {}
    }
@@ -1562,7 +1562,7 @@
     "lines"
    ],
    "additionalProperties": false,
-   "description": "game.json \"highlights\": the moments of a fight played again before its result (src/highlights.ts).",
+   "description": "game.json \"highlights\": the moments of a fight played again before its result (src/replay/highlights.ts).",
    "patternProperties": {
     "^_": {}
    }
@@ -1614,7 +1614,7 @@
     "leadsExactly"
    ],
    "additionalProperties": false,
-   "description": "What a skill level does to the computer pilot (see src/skill.ts).",
+   "description": "What a skill level does to the computer pilot (see src/config/skill.ts).",
    "patternProperties": {
     "^_": {}
    }

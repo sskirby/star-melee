@@ -1,12 +1,12 @@
-// What a page sends to the usage service, and when (src/usage-sender.ts). What it tells of a match: test/match-usage.test.ts.
+// What a page sends to the usage service, and when (src/app/usage-sender.ts). What it tells of a match: test/match-usage.test.ts.
 import './chance.ts';
 import { clearReports, device, errors } from './fakes/reports.ts'; // (first: see there)
 import { afterEach, beforeEach, mock, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MAX_ONLINE_STEPS, wrongInUsage, type SentUsage } from '../src/usage-rows.ts';
-import type { NotedStep } from '../src/online-log.ts';
-import { newId } from '../src/util.ts';
-import type { SentMatch } from '../src/match-usage.ts';
+import { MAX_ONLINE_STEPS, wrongInUsage, type SentUsage } from '../src/telemetry/usage-rows.ts';
+import type { NotedStep } from '../src/online/online-log.ts';
+import { newId } from '../src/maths/util.ts';
+import type { SentMatch } from '../src/match/match-usage.ts';
 
 const kept = new Map<string, string>();
 Object.assign(globalThis, {
@@ -14,7 +14,7 @@ Object.assign(globalThis, {
   document: {},
   innerWidth: 1280, innerHeight: 720.5,
 });
-const { deviceOf, sendOnlineStep, sendUsage, sendVisit } = await import('../src/usage-sender.ts');
+const { deviceOf, sendOnlineStep, sendUsage, sendVisit } = await import('../src/app/usage-sender.ts');
 
 /** What the service was sent, and what it answers. */
 let sent: { url: string; usage: SentUsage; keepalive: boolean }[], answer: () => Promise<Response>;

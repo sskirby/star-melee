@@ -3,9 +3,9 @@ import { clearReports, counted } from './fakes/reports.ts'; // (first: see there
 import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, words, type BareGame } from './bare-game.ts';
-import type { ControlsConfig } from '../src/types.ts';
+import type { ControlsConfig } from '../src/config/types.ts';
 import { readJson } from './helpers.ts';
-import { RANDOM_SHIP } from '../src/reserved-ids.ts';
+import { RANDOM_SHIP } from '../src/config/reserved-ids.ts';
 
 beforeEach(clearReports);
 

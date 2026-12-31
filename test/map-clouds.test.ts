@@ -1,11 +1,11 @@
-// The clouds and the lightning on the campaign's map (src/map-clouds.ts). How they look: e2e/campaign.spec.ts and /verify.
+// The clouds and the lightning on the campaign's map (src/campaign/ui/map-clouds.ts). How they look: e2e/campaign.spec.ts and /verify.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import './chance.ts';
-import { CLOUD_REACH, cloudOver, lightning, type CloudLook, type MapSpot } from '../src/map-clouds.ts';
-import { hexCentre, hexesOf } from '../src/hex.ts';
-import { makeRng } from '../src/util.ts';
-import { FULL_TURN } from '../src/angles.ts';
+import { CLOUD_REACH, cloudOver, lightning, type CloudLook, type MapSpot } from '../src/campaign/ui/map-clouds.ts';
+import { hexCentre, hexesOf } from '../src/maths/hex.ts';
+import { makeRng } from '../src/maths/util.ts';
+import { FULL_TURN } from '../src/maths/angles.ts';
 
 const LOOKS: CloudLook[] = ['cyclone', 'nebula', 'dust'];
 /** A hex with the six around it. */

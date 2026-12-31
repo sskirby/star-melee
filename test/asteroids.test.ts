@@ -2,18 +2,18 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { World } from '../src/sim.ts';
-import { AIPilot } from '../src/ai.ts';
-import { speedOf, courseOf } from '../src/motion.ts';
-import type { GameConfig, StormConfig, HazardLevel } from '../src/types.ts';
-import { BELT_EDGE_MARGIN, beltReachAt, largestBeltRadius, rollTheme, smallestBeltRadius } from '../src/theme.ts';
+import { World } from '../src/sim/sim.ts';
+import { AIPilot } from '../src/ai/ai.ts';
+import { speedOf, courseOf } from '../src/sim/motion.ts';
+import type { GameConfig, StormConfig, HazardLevel } from '../src/config/types.ts';
+import { BELT_EDGE_MARGIN, beltReachAt, largestBeltRadius, rollTheme, smallestBeltRadius } from '../src/sim/theme.ts';
 import { beltReach } from '../src/sim/asteroids.ts';
-import { newSight, outOfSight } from '../src/framing.ts';
+import { newSight, outOfSight } from '../src/sim/framing.ts';
 import { config, ships, game, calm, weightless, byId, run } from './arena.ts';
-import type { Asteroid } from '../src/sim.ts';
-import { normAngle, toRadians, type Radians } from '../src/angles.ts';
+import type { Asteroid } from '../src/sim/sim.ts';
+import { normAngle, toRadians, type Radians } from '../src/maths/angles.ts';
 import { playerCameras } from './cameras.ts';
-import { battleTheme } from '../src/battle-setting.ts';
+import { battleTheme } from '../src/fight-setup/battle-setting.ts';
 
 test('with respawn off, asteroids can be shot to nothing and do not come back', () => {
   const w = new World({ ...game, asteroids: { ...game.asteroids, count: [1, 1] as [number, number], respawn: false } }, [ships[0], ships[1]], { seed: 4 });

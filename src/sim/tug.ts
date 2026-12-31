@@ -7,15 +7,15 @@
 // as soon as one is through.
 // In such a job so many that burn up may win it for the others (`burns`), and then beating the others wins as well.
 
-import { degrees, FULL_TURN, normAngle, radians, times, turned, turnIn, within } from '../angles.ts';
-import { cos, sin } from '../trig.ts';
-import { kick } from '../motion.ts';
+import { degrees, FULL_TURN, normAngle, radians, times, turned, turnIn, within } from '../maths/angles.ts';
+import { cos, sin } from '../maths/trig.ts';
+import { kick } from './motion.ts';
 import { bounce } from './collisions.ts';
 import { flyOff } from './hold-out.ts';
 import { tighten } from './ships.ts';
-import type { World } from '../sim.ts';
-import type { Gate, Hulk, Ship } from '../entities.ts';
-import type { TugConfig } from '../types.ts';
+import type { World } from './sim.ts';
+import type { Gate, Hulk, Ship } from './entities.ts';
+import type { TugConfig } from '../config/types.ts';
 
 /**
  * `side`: whose job it is, if the wreck `falls`. `wins`: how many wrecks a side has to bring in (default: one). `burns`: in a job for two

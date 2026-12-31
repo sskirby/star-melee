@@ -5,7 +5,7 @@
 // with some left out and some drawn twice, many times over, and seeing how far the ratings move. That finds nothing if a pilot won
 // or lost every fight, or if there was one arena, so the other is worked out from how much the fights can tell at all.
 
-import { makeRng } from '../src/util.ts';
+import { makeRng } from '../src/maths/util.ts';
 import type { Result } from './bouts.ts';
 
 /** Each pair is counted as having drawn this many fights besides, or a pilot that never lost would have no highest rating. */

@@ -11,7 +11,7 @@ import { bringIn, Conflict, nextVersion } from '../tools/bring-in-main.ts';
 import { LOST_AFTER_SECONDS, Place, sorted, ticketFor, ticketText } from '../tools/merge-queue.ts';
 import type { Ask, Ticket } from '../tools/merge-queue.ts';
 import { carried, hasStamp, stampedBefore, withStamp } from '../tools/stamp.ts';
-import { PROTOCOL_VERSION } from '../src/protocol.ts';
+import { PROTOCOL_VERSION } from '../src/online/protocol.ts';
 import { runPr } from './fakes/gh.ts';
 
 // ---- Taking turns ----
@@ -207,7 +207,7 @@ for (const [what, ours, theirs, result] of [
   ['the PR lowered it: left to somebody', version(2), version(4, '4: theirs'), undefined],
 ] as const) test(`the versions of online play, ${what}`, () => assert.equal(nextVersion(V3, ours, theirs), result));
 
-const PROTOCOL = readFileSync(new URL('../src/protocol.ts', import.meta.url), 'utf8');
+const PROTOCOL = readFileSync(new URL('../src/online/protocol.ts', import.meta.url), 'utf8');
 
 test('the list of versions has a line for each, in order, up to the one of today', () => {
   const listed = [...PROTOCOL.matchAll(/^\/\/ (\d+): /gm)].map((m) => Number(m[1]));
@@ -222,7 +222,7 @@ test('a new version can be added to the list as it is in the game', () => {
 });
 
 type Files = Record<string, string>;
-const VERSIONS = 'src/protocol.ts', FIGHTS = 'test/golden/replays.json';
+const VERSIONS = 'src/online/protocol.ts', FIGHTS = 'test/golden/replays.json';
 const BASE: Files = { [VERSIONS]: `// Messages\n\n\n${version(3)}\n\n\nexport type A = 1;\n`, [FIGHTS]: '{\n "a": 1,\n "b": 1\n}\n', 'a.txt': 'one\ntwo\n' };
 
 const gitIn = (folder: string) => {
@@ -525,7 +525,7 @@ export default (args) => {
     if (url === 'pulls/7' && method === 'PATCH') { s.body = fields.body; return {}; }
     if (url === 'pulls/7') return { number: 7, title: 'Flak', state: 'open', draft: false, merged: false, mergeable_state: 'clean', body: s.body, author_association: us, head: { sha: head, ref: 'flak', repo: { full_name: 'sskirby/any-name' } }, base: { ref: 'main', repo: { full_name: 'sskirby/any-name' } }, ...pull };
     if (url.startsWith('pulls/7/reviews')) return [{ body: 'Adversarial review: fine', author_association: us }];
-    if (url.startsWith('pulls/7/files')) return [{ filename: 'src/ai.ts' }];
+    if (url.startsWith('pulls/7/files')) return [{ filename: 'src/ai/ai.ts' }];
     if (url === 'pulls/7/merge') { s.merged = fields.sha; s.title = fields.commit_title; return { sha: 'b'.repeat(40) }; }
     if (url.startsWith('compare/')) { const from = url.slice(8, 48), files = git('diff', '--name-only', from + '...main').split('\\n').filter(Boolean); return { ahead_by: Number(git('rev-list', '--count', from + '..main')), files: files.map((filename) => ({ filename })) }; }
     if (url.includes('/check-runs')) return { check_runs: [check(1, 'unit', head === first ? 'success' : ${JSON.stringify(ci)}), check(2, 'CI passed', head === first ? 'success' : ${JSON.stringify(ci)})] };

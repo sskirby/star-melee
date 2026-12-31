@@ -5,18 +5,18 @@ pressed, and came to the points it shows.
 
 | Part | Where |
 |---|---|
-| The run as it is sent | `src/sent-run.ts`, with its keys from `src/run-keys.ts` |
-| The game's side: loading the list, sending a run, and the service's address | `src/leaderboard.ts` |
-| The runs that were sent and haven't arrived | `src/unsent-runs.ts` |
-| The runs finished with no name, which wait for one | `src/held-runs.ts` |
-| The secrets with which a browser can delete the runs it sent | `src/sent-runs.ts` |
+| The run as it is sent | `src/leaderboard/sent-run.ts`, with its keys from `src/replay/run-keys.ts` |
+| The game's side: loading the list, sending a run, and the service's address | `src/leaderboard/leaderboard.ts` |
+| The runs that were sent and haven't arrived | `src/leaderboard/unsent-runs.ts` |
+| The runs finished with no name, which wait for one | `src/leaderboard/held-runs.ts` |
+| The secrets with which a browser can delete the runs it sent | `src/leaderboard/sent-runs.ts` |
 | The service that takes runs and gives out the list, a Cloudflare Worker | `services/leaderboard/worker.ts` |
 | Its database, Cloudflare's D1 | `services/leaderboard/migrations/` |
-| The days of the daily run | `src/day.ts`, and in the game `src/daily.ts` |
+| The days of the daily run | `src/leaderboard/day.ts`, and in the game `src/leaderboard/daily.ts` |
 | The ships and fights it is drawn from | `services/leaderboard/roster.ts` |
-| Playing a run again | `src/gauntlet-replay.ts`, started by `tools/replay-run.ts` |
+| Playing a run again | `src/leaderboard/gauntlet-replay.ts`, started by `tools/replay-run.ts` |
 | What GitHub's jobs do with the database and the replays | `tools/leaderboard.ts`, which reaches the database with `tools/cloudflare.ts` |
-| The words that no name may have | `src/rude-names.ts` |
+| The words that no name may have | `src/leaderboard/rude-names.ts` |
 | Having Claude judge the names | `tools/leaderboard-names.ts`, with the prompt from `evals/judge.ts` |
 | Which balance version a release has | `tools/balance.ts` |
 | The jobs | `.github/workflows/leaderboard-*.yml` |
@@ -28,7 +28,7 @@ pressed, and came to the points it shows.
    type one and press the button. A run finished with no name is kept for a week, and goes once one is given on the gauntlet's menu, or as the next run starts. The service stores it as `unchecked` if it could be a run, its name
    is fit to show and it wasn't sent before. The same run under the same name gets the same answer again, as the
    first may have got lost, but is stored once. The game keeps the run in the browser until the service has answered,
-   and tries again by itself, on later visits too (`src/unsent-runs.ts`). After three failed tries it shows a button
+   and tries again by itself, on later visits too (`src/leaderboard/unsent-runs.ts`). After three failed tries it shows a button
    that sends every such run again.
 2. If no other new run was waiting, it starts the job `leaderboard-check.yml`, which takes up to 200 of the unchecked
    runs. Every five minutes the service starts it again if any still wait and no check is under way, but only on the
@@ -55,7 +55,7 @@ A replay can't tell who pressed the keys, or how fast the game ran while they di
 
 ## Rude names
 
-1. The service refuses a name that has one of the most blatant words in it (`src/rude-names.ts`), and the game says so while it is typed.
+1. The service refuses a name that has one of the most blatant words in it (`src/leaderboard/rude-names.ts`), and the game says so while it is typed.
 2. Before the check puts a run on the list, it asks Claude whether the name is rude. Claude gets the name and nothing else. A
    name that was judged before isn't asked about again. `evals/README.md` says how well this works, and what it costs.
 3. A run whose name is rude is listed as "Pilot" and a number. On the list, its player sees a mark beside it, with a note that says why.
@@ -95,7 +95,7 @@ on the list of all runs. As everyone has the same seed, a daily run's `seed` is 
 
 Each run on the list shows the balance version it was flown on. Runs on older versions than the game's are dimmed, and
 can be left out. The version is counted from the history of `main`: one more for each commit that changed the recorded
-fights (whole gauntlet runs among them), the code of runs and upgrades (`src/gauntlet.ts`, `src/upgrades.ts`, `src/improvements.ts`) and of the map (`src/gauntlet-map.ts`, `src/gauntlet-fights.ts`), or a setting of the ships, the game, the gauntlet, its missions or the signatures that is more than looks. So nobody has to
+fights (whole gauntlet runs among them), the code of runs and upgrades (`src/gauntlet/gauntlet.ts`, `src/fight-setup/upgrades.ts`, `src/fight-setup/improvements.ts`) and of the map (`src/gauntlet/gauntlet-map.ts`, `src/gauntlet/gauntlet-fights.ts`), or a setting of the ships, the game, the gauntlet, its missions or the signatures that is more than looks. So nobody has to
 raise it. The site's build and the job that checks runs both count it, which takes a clone with the whole history.
 
 ## When something is wrong
@@ -145,7 +145,7 @@ Runs that were deleted or taken off since count only in `stored`. Those that the
 
 ## A new list
 
-Raise `SEASON` in `src/sent-run.ts` when a change to the balance or the points makes new runs unfair to compare with
+Raise `SEASON` in `src/leaderboard/sent-run.ts` when a change to the balance or the points makes new runs unfair to compare with
 old ones, and say what changed in `SEASON_NEWS` beside it: players read that for as long as the new list is empty. Runs played on that
 release or a later one go on the new list. The best runs of the old lists stay in the database, and players go back to them with the
 arrows above the list (`/runs?season=1`).

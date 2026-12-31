@@ -1,15 +1,15 @@
 // A browser in an online game, for the unit tests: the real rules of the menu, matches and online play
-// (MatchFlow, src/match-flow.ts) without a page. Nothing is drawn or heard, nobody types, and what a player would
+// (MatchFlow, src/match/match-flow.ts) without a page. Nothing is drawn or heard, nobody types, and what a player would
 // be told is kept for the test to look at. The real Game's own side of online play (its keys, screens and config
 // editor) is tested in test/online-screens.test.ts and test/online-tweaks.test.ts, against one of these.
-import type { FromPage, SentMatch } from '../../src/match-usage.ts';
-import type { NotedStep } from '../../src/online-log.ts';
-import { MatchFlow, type Leaving, type PlayerPick, type TweakInfo } from '../../src/match-flow.ts';
-import type { BrokerState, Channel, NetLink } from '../../src/net.ts';
-import type { SimEvent } from '../../src/entities.ts';
-import type { World } from '../../src/sim.ts';
-import type { Release } from '../../src/release.ts';
-import type { Config, Input } from '../../src/types.ts';
+import type { FromPage, SentMatch } from '../../src/match/match-usage.ts';
+import type { NotedStep } from '../../src/online/online-log.ts';
+import { MatchFlow, type Leaving, type PlayerPick, type TweakInfo } from '../../src/match/match-flow.ts';
+import type { BrokerState, Channel, NetLink } from '../../src/online/net.ts';
+import type { SimEvent } from '../../src/sim/entities.ts';
+import type { World } from '../../src/sim/sim.ts';
+import type { Release } from '../../src/browser/release.ts';
+import type { Config, Input } from '../../src/config/types.ts';
 
 const NO_KEYS: Input = { thrust: false, left: false, right: false, primary: false, secondary: false };
 

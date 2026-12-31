@@ -1,4 +1,4 @@
-// A stand-in for the browser's page, for the real Game (src/main.ts) under plain Node: somewhere to send
+// A stand-in for the browser's page, for the real Game (src/app/main.ts) under plain Node: somewhere to send
 // key presses and other events, and a memory (localStorage, sessionStorage). It has no elements: what the menus and
 // screens say is read from React itself (test/bare-game.ts).
 import { pictureless } from './canvas.ts';

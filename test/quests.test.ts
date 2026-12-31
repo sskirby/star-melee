@@ -1,16 +1,16 @@
-// The campaign's quests (src/quests.ts): the shipped cards, on small maps, with the battles settled by hand.
+// The campaign's quests (src/campaign/quests.ts): the shipped cards, on small maps, with the battles settled by hand.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { type FittedMod, modChoices } from '../src/ark-mods.ts';
-import { Campaign, campaignRules, parseCampaign, type Outcome } from '../src/campaign.ts';
-import { caughtBy, foeName } from '../src/campaign-battle.ts';
-import { wayOf } from '../src/dominion.ts';
-import { hexDistance, hexesOf, sameHex } from '../src/hex.ts';
-import { loadConfig } from '../src/config.ts';
-import { arrive, both, canHear, choose, couldBe, giveFor, hasSpot, lend, lookAt, nothing, oddityOf, questsHere, stepOf, takeReading, walkAway, type Call, type QuestState, sendChasers, takeOn } from '../src/quests.ts';
+import { type FittedMod, modChoices } from '../src/campaign/ark-mods.ts';
+import { Campaign, campaignRules, parseCampaign, type Outcome } from '../src/campaign/campaign.ts';
+import { caughtBy, foeName } from '../src/campaign/campaign-battle.ts';
+import { wayOf } from '../src/campaign/dominion.ts';
+import { hexDistance, hexesOf, sameHex } from '../src/maths/hex.ts';
+import { loadConfig } from '../src/config/config.ts';
+import { arrive, both, canHear, choose, couldBe, giveFor, hasSpot, lend, lookAt, nothing, oddityOf, questsHere, stepOf, takeReading, walkAway, type Call, type QuestState, sendChasers, takeOn } from '../src/campaign/quests.ts';
 import { equip, readJson, shipById } from './helpers.ts';
-import { outcomeText } from '../src/campaign-words.ts';
-import type { CampaignQuest } from '../src/types.ts';
+import { outcomeText } from '../src/campaign/campaign-words.ts';
+import type { CampaignQuest } from '../src/config/types.ts';
 
 const loaded = loadConfig(readJson), { ships, gauntlet: { upgrades } } = loaded, shipped = campaignRules(loaded);
 /** An ark with every mod at its highest level. */

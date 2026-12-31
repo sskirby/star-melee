@@ -9,12 +9,12 @@
 // singularity throws it about like everything else.
 // Shots and rocks pass through it, but for a claw on a chain, which brings it to its ship (claw.ts).
 
-import { FULL_TURN, radians } from '../angles.ts';
-import type { World } from '../sim.ts';
-import type { PowerUpKind } from '../types.ts';
-import type { EveryField, PowerUp, Point, Ship } from '../entities.ts';
-import { pullPerDistance } from '../motion.ts';
-import { hypot } from '../trig.ts';
+import { FULL_TURN, radians } from '../maths/angles.ts';
+import type { World } from './sim.ts';
+import type { PowerUpKind } from '../config/types.ts';
+import type { EveryField, PowerUp, Point, Ship } from './entities.ts';
+import { pullPerDistance } from './motion.ts';
+import { hypot } from '../maths/trig.ts';
 import { isWhole } from './common.ts';
 
 /** Places round the orbit to choose from: the one nearest to being as far from one ship as from the other is taken. */

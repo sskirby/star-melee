@@ -2,11 +2,11 @@
 // for all to see, and the first ships of that side come through (Seat.arrives says when). Those after them come
 // in anywhere, as in other fights (src/sim/gates.ts, which opens the gates).
 
-import { HALF_TURN, radians, toRadians, turned } from '../angles.ts';
-import type { World } from '../sim.ts';
-import type { Point, Ship } from '../entities.ts';
-import type { AmbushConfig } from '../types.ts';
-import type { Rng } from '../util.ts';
+import { HALF_TURN, radians, toRadians, turned } from '../maths/angles.ts';
+import type { World } from './sim.ts';
+import type { Point, Ship } from './entities.ts';
+import type { AmbushConfig } from '../config/types.ts';
+import type { Rng } from '../maths/util.ts';
 
 /** The side that lies in wait. */
 export interface AmbushPlan { side: number; spec: AmbushConfig }

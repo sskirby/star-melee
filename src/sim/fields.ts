@@ -4,11 +4,11 @@ import { shootDown } from './projectiles.ts';
 import { damage, damageShip, damageAsteroid, FIRE, FLAK } from './damage.ts';
 import { isExposed, isLoose } from './common.ts';
 import { structures } from './platforms.ts';
-import type { World } from '../sim.ts';
+import type { World } from './sim.ts';
 import { hullId, oncePerHull } from './flagship.ts';
-import type { TearConfig } from '../abilities/maneuver.ts';
-import type { TeleportAbility } from '../abilities/teleport.ts';
-import type { Drone, Moving, Point, Projectile, Ship, Target, Wall, Zone } from '../entities.ts';
+import type { TearConfig } from '../config/abilities/maneuver.ts';
+import type { TeleportAbility } from '../config/abilities/teleport.ts';
+import type { Drone, Moving, Point, Projectile, Ship, Target, Wall, Zone } from './entities.ts';
 
 export function updateZones(world: World): void {
   for (const z of world.zones) {

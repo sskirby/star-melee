@@ -1,4 +1,4 @@
-// What the HUD shows of what changes every frame (src/hud.ts): which way its arrows point, its colours and its bars.
+// What the HUD shows of what changes every frame (src/ui/hud.ts): which way its arrows point, its colours and its bars.
 // Where the pointers go: e2e/power-ups.spec.ts. By touch: e2e/touch.spec.ts.
 import { test, expect, noPixels, openGame } from './fixtures.ts';
 import type { Page } from '@playwright/test';
@@ -98,7 +98,7 @@ test('the energy bar shows what the player has used, before the host has said so
   const filled = await page.evaluate(() => {
     const k = window.starMelee, w = k.world!, [s, ...rest] = w.ships;
     s.energy = 9;
-    // (As a guest's screen does, which plays ahead of the host: src/foresight.ts.)
+    // (As a guest's screen does, which plays ahead of the host: src/online/foresight.ts.)
     Object.defineProperty(k, 'shown', { configurable: true, value: Object.create(w, { ships: { value: [Object.create(s, { energy: { value: 4 } }), ...rest] } }) });
     k.hud.update();
     return parseFloat(document.querySelector<HTMLElement>('#hud .p0 .energy .fill')!.style.width) / 100 * s.cfg.energy.max;

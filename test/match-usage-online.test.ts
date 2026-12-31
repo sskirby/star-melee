@@ -1,8 +1,8 @@
-// What the browsers of an online match tell the usage service (src/match-usage.ts), each of its own part. Rooms as in test/online.test.ts;
+// What the browsers of an online match tell the usage service (src/match/match-usage.ts), each of its own part. Rooms as in test/online.test.ts;
 // the rest of what is told: test/match-usage.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { Input } from '../src/types.ts';
+import type { Input } from '../src/config/types.ts';
 import { browser, room, wait } from './room.ts';
 
 /** A duel between two browsers that has begun. */

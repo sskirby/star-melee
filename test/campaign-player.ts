@@ -1,16 +1,16 @@
 // A computer that plays the campaign (not a test file itself): it goes to the nearest place it knows of, takes it if it can,
 // and spends all it has on ships. For the tests, and to see how hard a campaign is.
-import { AIPilot } from '../src/ai.ts';
-import { avengesNow, crewCallsFor, sendHelp, withoutCall } from '../src/ark-help.ts';
-import { modChoices, modsAboard, pickMod, raiseMod, skipMods } from '../src/ark-mods.ts';
-import type { Campaign } from '../src/campaign.ts';
-import { type CampaignBattle, howItWent } from '../src/campaign-battle.ts';
-import { hexDistance, hexesOf, sameHex, type Hex } from '../src/hex.ts';
-import { canHear, choose, giveFor, hasSpot, lend, lookAt, questsHere, questsOf, stepOf, takeReading } from '../src/quests.ts';
-import { pickShip, shipPick } from '../src/factions.ts';
-import { World } from '../src/sim.ts';
-import type { GameConfig } from '../src/types.ts';
-import { battleTheme } from '../src/battle-setting.ts';
+import { AIPilot } from '../src/ai/ai.ts';
+import { avengesNow, crewCallsFor, sendHelp, withoutCall } from '../src/fight-setup/ark-help.ts';
+import { modChoices, modsAboard, pickMod, raiseMod, skipMods } from '../src/campaign/ark-mods.ts';
+import type { Campaign } from '../src/campaign/campaign.ts';
+import { type CampaignBattle, howItWent } from '../src/campaign/campaign-battle.ts';
+import { hexDistance, hexesOf, sameHex, type Hex } from '../src/maths/hex.ts';
+import { canHear, choose, giveFor, hasSpot, lend, lookAt, questsHere, questsOf, stepOf, takeReading } from '../src/campaign/quests.ts';
+import { pickShip, shipPick } from '../src/campaign/factions.ts';
+import { World } from '../src/sim/sim.ts';
+import type { GameConfig } from '../src/config/types.ts';
+import { battleTheme } from '../src/fight-setup/battle-setting.ts';
 
 /** A battle nobody has won by now is stopped as it stands. */
 const MAX_SECONDS = 300;

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { room, browser, Room } from './room.ts';
 import type { FakeGame } from './fakes/game.ts';
-import type { Received } from '../src/protocol.ts';
+import type { Received } from '../src/online/protocol.ts';
 import { backAgain, duelUnderway, finish, states, withToken } from './online-room.ts';
 
 test('the running score is the same on every screen: also for whoever came late, or was lost and is back', async () => {

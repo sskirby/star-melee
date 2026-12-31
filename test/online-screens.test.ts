@@ -8,16 +8,16 @@ import { words, openGame, type BareGame } from './bare-game.ts';
 import { pressBack } from './fakes/page.ts';
 import { browser, meet, Room, wait, type RoomLink } from './room.ts';
 import { readJson, seatHeld } from './helpers.ts';
-import type { Channel, NetLink } from '../src/net.ts';
-import { SPECTATOR } from '../src/protocol.ts';
-import { releaseTag } from '../src/release.ts';
-import { radians, turned } from '../src/angles.ts';
-import { saveWorld } from '../src/netstate.ts';
-import { World } from '../src/sim.ts';
+import type { Channel, NetLink } from '../src/online/net.ts';
+import { SPECTATOR } from '../src/online/protocol.ts';
+import { releaseTag } from '../src/browser/release.ts';
+import { radians, turned } from '../src/maths/angles.ts';
+import { saveWorld } from '../src/sim/netstate.ts';
+import { World } from '../src/sim/sim.ts';
 import type { FakeGame } from './fakes/game.ts';
-import type { Game } from '../src/main.ts';
-import type { TweakFiles, HazardLevel } from '../src/types.ts';
-import { NORMAL_CUSTOM } from '../src/custom-hazards.ts';
+import type { Game } from '../src/app/main.ts';
+import type { TweakFiles, HazardLevel } from '../src/config/types.ts';
+import { NORMAL_CUSTOM } from '../src/sim/custom-hazards.ts';
 
 const TALON = 'config/ships/talon_interceptor.json';
 
@@ -1579,7 +1579,7 @@ test('after a resync the guest draws the host\'s things as what they are, whatev
   const w = k.world!, s = w.ships[1];
   k.setRendering(true);
   const rocks = [0, 1, 2].map((i) => w.spawnAsteroid({ x: s.x + 300 + i * 100, y: s.y, vx: 0, vy: 0, r: 40 }).id);
-  w.loads++; // (so that what it shows of the match, src/foresight.ts, has them too)
+  w.loads++; // (so that what it shows of the match, src/online/foresight.ts, has them too)
   k.tick(1 / 60);
   const before = new Map(views);
   assert.ok(rocks.every((id) => before.has(id)));

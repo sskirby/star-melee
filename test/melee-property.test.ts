@@ -1,19 +1,19 @@
-// Melees (src/melee.ts) as properties: whatever players do in the room, and in whatever order their messages arrive, everyone ends up
+// Melees (src/online/melee.ts) as properties: whatever players do in the room, and in whatever order their messages arrive, everyone ends up
 // with the same seats, teams and match; and whatever a broken page sends, nothing throws. One case at a time: test/melee.test.ts.
-import { MELEE_SIDES } from '../src/melee-seating.ts';
+import { MELEE_SIDES } from '../src/melee/melee-seating.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as fc from 'fast-check';
 import { check } from './property.ts';
 import { Room, shipped, wait, type RoomLink } from './room.ts';
 import { FakeGame } from './fakes/game.ts';
-import { SPECTATOR } from '../src/protocol.ts';
-import { hashWorld } from '../src/netstate.ts';
-import { teamFits } from '../src/teams.ts';
-import { sideSizes } from '../src/fleets.ts';
-import { GOAL_KINDS } from '../src/goals.ts';
-import { SKILLS } from '../src/skill.ts';
-import type { NetMessage } from '../src/protocol.ts';
+import { SPECTATOR } from '../src/online/protocol.ts';
+import { hashWorld } from '../src/sim/netstate.ts';
+import { teamFits } from '../src/fight-setup/teams.ts';
+import { sideSizes } from '../src/melee/fleets.ts';
+import { GOAL_KINDS } from '../src/melee/goals.ts';
+import { SKILLS } from '../src/config/skill.ts';
+import type { NetMessage } from '../src/online/protocol.ts';
 
 /** (Fewer ships: each case makes new games.) */
 const config = { ...shipped, ships: shipped.ships.toSorted((a, b) => a.score - b.score).slice(0, 12) };

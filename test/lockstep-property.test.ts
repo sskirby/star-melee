@@ -1,4 +1,4 @@
-// The online lockstep (Lockstep in src/lockstep.ts) over a bad network, as one property: whatever is
+// The online lockstep (Lockstep in src/online/lockstep.ts) over a bad network, as one property: whatever is
 // lost, late or out of order, whoever stalls, pauses, changes delay or drifts, all players (two to four) end in
 // the same fight. The TLA+ models (tla/) check the design in every order of events, for matches of
 // a few ticks; this runs the code itself, resends and real worlds included, on a sample of longer ones. (Not long enough for
@@ -8,12 +8,12 @@ import assert from 'node:assert/strict';
 import * as fc from 'fast-check';
 import { check, seldom } from './property.ts';
 import { calm, ships } from './arena.ts';
-import { World } from '../src/sim.ts';
-import { Lockstep } from '../src/lockstep.ts';
-import { unpackInput } from '../src/packed-input.ts';
-import { hashWorld, loadWorld, saveWorld } from '../src/netstate.ts';
-import { isReceived, type NetMessage } from '../src/protocol.ts';
-import { clamp } from '../src/util.ts';
+import { World } from '../src/sim/sim.ts';
+import { Lockstep } from '../src/online/lockstep.ts';
+import { unpackInput } from '../src/replay/packed-input.ts';
+import { hashWorld, loadWorld, saveWorld } from '../src/sim/netstate.ts';
+import { isReceived, type NetMessage } from '../src/online/protocol.ts';
+import { clamp } from '../src/maths/util.ts';
 
 /** One frame on one side, and what the network does with the keys it sends. */
 interface Frame {

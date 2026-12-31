@@ -1,4 +1,4 @@
-// What the real Renderer (src/render.ts) has in its scene, and how it moves: the platforms that shoot, and mines.
+// What the real Renderer (src/render/render.ts) has in its scene, and how it moves: the platforms that shoot, and mines.
 // Nothing is drawn (test/scene-game.ts), so how it looks, and that the shaders compile, is checked in e2e/.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -6,11 +6,11 @@ import { Mesh, MeshBasicMaterial } from 'three';
 import type { BufferGeometry, Object3D, RingGeometry } from 'three';
 import { openGame } from './bare-game.ts';
 import { seated } from './arena.ts';
-import { radians } from '../src/angles.ts';
-import { BEAM_HEIGHT } from '../src/fx/beams.ts';
+import { radians } from '../src/maths/angles.ts';
+import { BEAM_HEIGHT } from '../src/render/fx/beams.ts';
 import { NOBODY } from '../src/sim/common.ts';
-import type { Mine, Platform } from '../src/entities.ts';
-import type { PlatformConfig } from '../src/types.ts';
+import type { Mine, Platform } from '../src/sim/entities.ts';
+import type { PlatformConfig } from '../src/config/types.ts';
 import { near, play, fighting, layMines, use } from './scene-game.ts';
 
 test('a ring shows how far a platform shoots that is nobody\'s, and there is none round one of a side', async () => {
@@ -41,7 +41,7 @@ async function besidePlatforms() {
 const petals = (model: Object3D) => model.children.filter((o) => o.type === 'Group').map((o) => Math.abs(o.rotation.z));
 
 test('a beam with an absurd reach has an aiming line of no more than 400 dashes', async () => {
-  const { AimingLine } = await import('../src/fx/aiming-line.ts');
+  const { AimingLine } = await import('../src/render/fx/aiming-line.ts');
   const [dashes] = new AimingLine('#ffffff', 1e6).obj.children as Mesh<BufferGeometry>[];
   assert.equal(dashes.geometry.index!.count / 6, 400);
 });
@@ -99,14 +99,14 @@ test('a platform that is shot down leaves the shapes to the others', async () =>
 });
 
 test('a mine with another trigger needs another view, as its ring is as wide', async () => {
-  const { builtFrom } = await import('../src/views/index.ts'), spec = (await openGame()).game.config.campaign.mines;
+  const { builtFrom } = await import('../src/render/views/index.ts'), spec = (await openGame()).game.config.campaign.mines;
   const mine = (trigger: number) => builtFrom({ kind: 'mine', r: spec.radius, spec: { ...spec, trigger } } as Mine);
   assert.notEqual(mine(200), mine(70));
 });
 
 for (const [what, change] of [['range', { range: 300 }], ['color', { color: '#00ff00' }]] as const) {
   test(`a platform with another ${what} needs another view`, async () => {
-    const { builtFrom } = await import('../src/views/index.ts'), { platforms: [p] } = await besidePlatforms();
+    const { builtFrom } = await import('../src/render/views/index.ts'), { platforms: [p] } = await besidePlatforms();
     assert.notEqual(builtFrom({ ...p, spec: { ...p.spec, ...change } }), builtFrom(p));
   });
 }

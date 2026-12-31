@@ -1,9 +1,9 @@
-// A frame of the game that throws (Game.frame and goesOn in src/main.ts): one does no harm, too many stop the game.
+// A frame of the game that throws (Game.frame and goesOn in src/app/main.ts): one does no harm, too many stop the game.
 // What the page shows when the game has stopped is in e2e/startup.spec.ts.
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, type BareGame } from './bare-game.ts';
-import type { Channel } from '../src/net.ts';
+import type { Channel } from '../src/online/net.ts';
 
 /** What was reported to the browser as an uncaught error. */
 let reports: string[] = [];

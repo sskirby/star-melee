@@ -2,9 +2,9 @@
 // What they do: test/rare-mods.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { hasTurnable } from '../src/ark-help.ts';
-import { NO_RECORD, StartsStore } from '../src/campaign-starts.ts';
-import { sameHex } from '../src/hex.ts';
+import { hasTurnable } from '../src/fight-setup/ark-help.ts';
+import { NO_RECORD, StartsStore } from '../src/campaign/campaign-starts.ts';
+import { sameHex } from '../src/maths/hex.ts';
 import { openGame, type BareGame } from './bare-game.ts';
 import { campaign, haveMoved, KEPT, inPlanetBattle, lose, arkAt } from './campaign-game.ts';
 import { equip } from './helpers.ts';

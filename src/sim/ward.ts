@@ -4,18 +4,18 @@
 // and if it is destroyed before that the battle is lost. `incoming` forecasts which rocks will hit it, and along which path:
 // what the screen marks, and what the computer pilots go for.
 
-import { FULL_TURN, radians, turned } from '../angles.ts';
-import { lerp, rampUp } from '../curves.ts';
-import { speedOf } from '../motion.ts';
-import { unseen } from '../framing.ts';
-import { MOST_ASTEROIDS } from '../hazard-level.ts';
-import { cos, sin } from '../trig.ts';
+import { FULL_TURN, radians, turned } from '../maths/angles.ts';
+import { lerp, rampUp } from '../maths/curves.ts';
+import { speedOf } from './motion.ts';
+import { unseen } from './framing.ts';
+import { MOST_ASTEROIDS } from './hazard-level.ts';
+import { cos, sin } from '../maths/trig.ts';
 import { destroyAsteroid } from './damage.ts';
 import { SIZE } from './gates.ts';
 import { secondsToHold } from './hold-out.ts';
-import type { World } from '../sim.ts';
-import type { Asteroid, Moving, Point, Ward } from '../entities.ts';
-import type { ShipConfig, WardConfig } from '../types.ts';
+import type { World } from './sim.ts';
+import type { Asteroid, Moving, Point, Ward } from './entities.ts';
+import type { ShipConfig, WardConfig } from '../config/types.ts';
 
 /** `look`: the ship that it is. */
 export interface WardPlan { side: number; spec: WardConfig; look: Ward['look'] }

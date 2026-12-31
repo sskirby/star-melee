@@ -1,11 +1,11 @@
-// Which frames get a new picture of the arena (src/draw-pace.ts): in a pause, and for a player who saves battery.
+// Which frames get a new picture of the arena (src/render/draw-pace.ts): in a pause, and for a player who saves battery.
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
-import { DrawPace, type Moment } from '../src/draw-pace.ts';
+import { DrawPace, type Moment } from '../src/render/draw-pace.ts';
 import * as THREE from 'three';
 import { openGame, type BareGame } from './bare-game.ts';
 import { browser, meet } from './room.ts';
-import { ShaderGate } from '../src/shader-gate.ts';
+import { ShaderGate } from '../src/render/shader-gate.ts';
 
 const NO_KEYS = { thrust: false, left: false, right: false, primary: false, secondary: false };
 

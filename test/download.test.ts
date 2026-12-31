@@ -1,8 +1,8 @@
-// Downloading a file that is served beside the page (src/download.ts).
+// Downloading a file that is served beside the page (src/browser/download.ts).
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import './chance.ts';
-import { DownloadError, downloadJson } from '../src/download.ts';
+import { DownloadError, downloadJson } from '../src/browser/download.ts';
 
 /** Stands in for the network: answers each request with the next of `answers` (then the last again). */
 function network(t: TestContext, answers: (() => Response)[]): { asked: number } {

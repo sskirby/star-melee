@@ -1,9 +1,9 @@
 // When the computer pilot fires a beam, or charges and holds one.
 
-import { degrees, toRadians } from '../angles.ts';
-import type { Ship, Target } from '../sim.ts';
-import type { BeamAbility } from '../types.ts';
-import { beamReach } from '../beam-shape.ts';
+import { degrees, toRadians } from '../maths/angles.ts';
+import type { Ship, Target } from '../sim/sim.ts';
+import type { BeamAbility } from '../config/types.ts';
+import { beamReach } from '../sim/beam-shape.ts';
 import { isExposed, isLoose } from '../sim/common.ts';
 import { arcGap, arcsOnTo, behindBody, lightPasses, stopsOnBody } from '../sim/beams.ts';
 import { isNeutral } from '../sim/platforms.ts';
@@ -11,7 +11,7 @@ import type { AbilityRules } from './rule.ts';
 import type { Situation } from './situation.ts';
 import { CHARGE_START_RANGES, CHARGE_START_AIM, guardLeft, abilityRange } from './weapons.ts';
 import { incoming } from './threats.ts';
-import type { AIPilot } from '../ai.ts';
+import type { AIPilot } from './ai.ts';
 
 /** Beams that shoot down every shot in range at once wait until one is this many seconds from hitting, so that they catch more of them. */
 const EVERY_SHOT_WARNING = 0.3;

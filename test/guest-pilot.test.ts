@@ -1,12 +1,12 @@
-// Pilots that others wrote (src/guest-pilot.ts): what they see, what they can do to their ship, and what they can't do to us.
+// Pilots that others wrote (src/ai/guest-pilot.ts): what they see, what they can do to their ship, and what they can't do to us.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { byId, config, oneBody, still } from './arena.ts';
-import { GuestPilot, STEPS_PER_DECISION } from '../src/guest-pilot.ts';
-import { matchInfo, pilotView } from '../src/pilot-view.ts';
-import { World } from '../src/sim.ts';
-import { normAngle, radians, turnIn } from '../src/angles.ts';
+import { GuestPilot, STEPS_PER_DECISION } from '../src/ai/guest-pilot.ts';
+import { matchInfo, pilotView } from '../src/ai/pilot-view.ts';
+import { World } from '../src/sim/sim.ts';
+import { normAngle, radians, turnIn } from '../src/maths/angles.ts';
 
 const duelOf = (ship = 'talon_interceptor') => new World(still, [byId(ship), byId(ship)], { seed: 7 });
 const board = (code: string, world = duelOf()) => GuestPilot.board(world, 0, code, { seconds: 180 });

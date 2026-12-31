@@ -1,7 +1,7 @@
-// The seat kept for a lost guest (src/held-seat.ts) by itself. What becomes of the match: test/online-lost-guest.test.ts.
+// The seat kept for a lost guest (src/online/held-seat.ts) by itself. What becomes of the match: test/online-lost-guest.test.ts.
 import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { HeldSeat } from '../src/held-seat.ts';
+import { HeldSeat } from '../src/online/held-seat.ts';
 
 mock.method(performance, 'now', () => 1000); // (time stands still)
 const SHUT = 'Ann lost the connection, and nobody can join with your room code any more.';

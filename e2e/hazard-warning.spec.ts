@@ -1,9 +1,9 @@
-// What a star's flare and a black hole's jets look like (src/views/hazard.ts).
+// What a star's flare and a black hole's jets look like (src/render/views/hazard.ts).
 // While they build: a slow pulse however long the match has run, and a marked
 // area that fills outward until the hazard lets go. And the jets touch the hole.
 import { test, expect, openGame, noReflections } from './fixtures.ts';
 import type { Page } from '@playwright/test';
-import type { CentralBodyKind } from '../src/types.ts';
+import type { CentralBodyKind } from '../src/config/types.ts';
 
 // Tiny: software GL pays per pixel, and a slow spec slows the ones beside it on CI.
 test.use({ viewport: { width: 320, height: 200 } });

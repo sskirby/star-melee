@@ -35,11 +35,11 @@ test('the record goes below the stamps', () => {
 });
 
 test('the totals of a run are found at the end of what it printed', () => {
-  assert.deepEqual(runIn(`Breaking src/ai.ts\n${recordLine(RUN)}\n`), RUN);
+  assert.deepEqual(runIn(`Breaking src/ai/ai.ts\n${recordLine(RUN)}\n`), RUN);
 });
 
 test('a run without a list is recorded with the reason it gave', () => {
-  assert.equal(runIn('Breaking src/ai.ts\nNo test to run: name some with --tests\n'), 'No test to run: name some with --tests');
+  assert.equal(runIn('Breaking src/ai/ai.ts\nNo test to run: name some with --tests\n'), 'No test to run: name some with --tests');
 });
 
 const said = (...records: Record[]) => sumOf(records.map((record, i) => ({ number: 101 + i, record }))).split('\n');

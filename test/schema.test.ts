@@ -1,19 +1,19 @@
-// What the game accepts as config (src/schema.ts, schemas/): enough to be played with, and nothing
+// What the game accepts as config (src/config/schema.ts, schemas/): enough to be played with, and nothing
 // that smuggles HTML in from outside (imported tweaks, an online host's tweaks).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
-import { loadConfig } from '../src/config.ts';
-import { ABILITY_DEFAULTS } from '../src/config-defaults.ts';
-import { checkFile, fillIn, checkValue, ConfigError, describeProblems, withoutTyped, kindOf, type Problem, type Schema } from '../src/schema.ts';
-import { asReported } from '../src/telemetry.ts';
-import { World } from '../src/sim.ts';
-import { AIPilot } from '../src/ai.ts';
-import { makeRng } from '../src/util.ts';
+import { loadConfig } from '../src/config/config.ts';
+import { ABILITY_DEFAULTS } from '../src/config/config-defaults.ts';
+import { checkFile, fillIn, checkValue, ConfigError, describeProblems, withoutTyped, kindOf, type Problem, type Schema } from '../src/config/schema.ts';
+import { asReported } from '../src/telemetry/telemetry.ts';
+import { World } from '../src/sim/sim.ts';
+import { AIPilot } from '../src/ai/ai.ts';
+import { makeRng } from '../src/maths/util.ts';
 import { configSchemas } from '../tools/config-schemas.ts';
-import { tweakedReadJson, parseTweaks, exportTweaks, checkTweakFiles } from '../src/tweaks.ts';
+import { tweakedReadJson, parseTweaks, exportTweaks, checkTweakFiles } from '../src/config/tweaks.ts';
 import { cpuTime, shipById } from './helpers.ts';
-import type { Config, Json, TweakFiles } from '../src/types.ts';
+import type { Config, Json, TweakFiles } from '../src/config/types.ts';
 
 const fsRead = (path: string) => {
   let text: string;
@@ -754,7 +754,7 @@ test('free text stays allowed (it is escaped when shown)', () => {
 
 for (const [what, check, says] of [
   ['a file outside config/', () => checkTweakFiles({ 'config/../index.html': {} }), /Unexpected file/],
-  ['a file of the code', () => checkTweakFiles({ 'src/main.ts': {} }), /Unexpected file/],
+  ['a file of the code', () => checkTweakFiles({ 'src/app/main.ts': {} }), /Unexpected file/],
   ['a number for a file', () => checkTweakFiles({ 'config/game.json': 5 }), /must be an object/],
   ['a list for the files', () => checkTweakFiles([]), /must be an object/],
   ['more than a browser should keep', () => checkTweakFiles({ 'config/game.json': { pad: 'x'.repeat(600 * 1024) } }), /too big/],

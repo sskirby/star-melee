@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Star Melee ship gallery</title>
   <!-- Every ship model side by side, lit like the game, for working on hulls.
-       Part of the site, linked from the config editor, and shows the player's saved tweaks (src/page-config.ts).
+       Part of the site, linked from the config editor, and shows the player's saved tweaks (src/pages/shared/page-config.ts).
        ?view=top looks straight down like the game; ?spin=0 stops the turntable;
        ?only=dominion_wedge,iron_swarm shows just those ships, bigger;
        ?props shows asteroids, drones and projectiles instead (&worn: the asteroids shot nearly to pieces);
@@ -29,25 +29,25 @@
   <div id="note"></div>
   <script type="module">
     import * as THREE from 'three';
-    import * as sentry from '../src/sentry.ts';
-    import { reportPlayerProblem, startErrorReporting } from '../src/telemetry.ts';
+    import * as sentry from '../src/telemetry/sentry.ts';
+    import { reportPlayerProblem, startErrorReporting } from '../src/telemetry/telemetry.ts';
     import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
     import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
     import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
     import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
     import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-    import { buildShipModel } from '../src/models.ts';
-    import { ROCKS } from '../src/rockgen.ts';
-    import { buildRock } from '../src/rocks.ts';
-    import { buildDrone, buildProjectile, animateParts, DRONE_TYPES } from '../src/props.ts';
-    import { PlanetLook } from '../src/fx/planet.ts';
-    import { rollTheme } from '../src/theme.ts';
-    import { toRadians } from '../src/angles.ts';
-    import { HULLS } from '../src/hulls/index.ts';
-    import { pageConfig } from '../src/page-config.ts';
-    import { openGpu } from '../src/gpu-reports.ts';
-    import { freeTree } from '../src/dispose.ts';
-    import { PROTOCOL_VERSION } from '../src/protocol.ts';
+    import { buildShipModel } from '../src/render/models/models.ts';
+    import { ROCKS } from '../src/render/textures/rockgen.ts';
+    import { buildRock } from '../src/render/models/rocks.ts';
+    import { buildDrone, buildProjectile, animateParts, DRONE_TYPES } from '../src/render/models/props.ts';
+    import { PlanetLook } from '../src/render/fx/planet.ts';
+    import { rollTheme } from '../src/sim/theme.ts';
+    import { toRadians } from '../src/maths/angles.ts';
+    import { HULLS } from '../src/render/models/hulls/index.ts';
+    import { pageConfig } from '../src/pages/shared/page-config.ts';
+    import { openGpu } from '../src/telemetry/gpu-reports.ts';
+    import { freeTree } from '../src/render/dispose.ts';
+    import { PROTOCOL_VERSION } from '../src/online/protocol.ts';
 
     startErrorReporting(sentry, PROTOCOL_VERSION);
     const params = new URLSearchParams(location.search);
@@ -71,7 +71,7 @@
     gl.toneMappingExposure = 0.9;
     document.body.appendChild(gl.domElement);
 
-    // Same lights as the game (src/render.ts).
+    // Same lights as the game (src/render/render.ts).
     const scene = new THREE.Scene();
     scene.background = new THREE.Color('#020309');
     scene.add(new THREE.HemisphereLight('#9fb4ff', '#1a1020', 0.45));

@@ -1,4 +1,4 @@
-// What the real Renderer (src/render.ts) has in its scene, and how it moves: rocks, a claw's catch, decoys, limpets and power-ups.
+// What the real Renderer (src/render/render.ts) has in its scene, and how it moves: rocks, a claw's catch, decoys, limpets and power-ups.
 // Nothing is drawn (test/scene-game.ts), so how it looks, and that the shaders compile, is checked in e2e/.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -11,13 +11,13 @@ import { PARTS, PART_NAMES } from '../src/sim/flagship.ts';
 import { summon } from '../src/sim/abilities.ts';
 import { dropLimpets, killDrone } from '../src/sim/drones.ts';
 import { spawnPowerUp } from '../src/sim/power-ups.ts';
-import { radians } from '../src/angles.ts';
-import type { Game } from '../src/main.ts';
-import type { AsteroidView } from '../src/views/asteroid.ts';
-import type { PowerUpView } from '../src/views/power-up.ts';
-import type { SolidMesh } from '../src/views/view.ts';
-import type { ShipModel } from '../src/models.ts';
-import type { Limpet, Ship } from '../src/entities.ts';
+import { radians } from '../src/maths/angles.ts';
+import type { Game } from '../src/app/main.ts';
+import type { AsteroidView } from '../src/render/views/asteroid.ts';
+import type { PowerUpView } from '../src/render/views/power-up.ts';
+import type { SolidMesh } from '../src/render/views/view.ts';
+import type { ShipModel } from '../src/render/models/models.ts';
+import type { Limpet, Ship } from '../src/sim/entities.ts';
 import { NO_KEYS, attackFlagship, fight, fighting, near, parts, play, shared, use } from './scene-game.ts';
 
 const rockOf = (k: Game, id: number) => k.renderer.views.get(id) as AsteroidView;
@@ -70,7 +70,7 @@ const limpetOn = (id: number, x: number, y: number, r = 8): Limpet => ({ id, doe
 
 /** Three limpets hold a ship, all of which came at it from one side. */
 async function latched() {
-  const { w, r } = await fighting(['mire_leech', 'kharr_raptor'], 5), { LIMPET, EXHAUST } = await import('../src/props.ts'), [s, t] = w.ships;
+  const { w, r } = await fighting(['mire_leech', 'kharr_raptor'], 5), { LIMPET, EXHAUST } = await import('../src/render/models/props.ts'), [s, t] = w.ships;
   w.asteroids.length = 0;
   for (let i = 0; i < 3; i++) {
     use(w, s, 'secondary');
@@ -116,7 +116,7 @@ test('limpets are hidden by the cloak of their ship, and gone from its hull once
 
 /** One limpet holds a small ship. `hull`: the space that the ship's solid parts take up. */
 const oneLimpet = shared(async () => {
-  const { w, r } = await fighting(['mire_leech', 'kharr_raptor'], 5), { LIMPET } = await import('../src/props.ts'), [, t] = w.ships;
+  const { w, r } = await fighting(['mire_leech', 'kharr_raptor'], 5), { LIMPET } = await import('../src/render/models/props.ts'), [, t] = w.ships;
   r.render(w, 0);
   const { model } = r.shipView(t.id)!, hull = new Box3();
   model.root.updateWorldMatrix(true, true);
@@ -145,7 +145,7 @@ test('a limpet costs little to draw', async () => {
 });
 
 test('a limpet on the nose of a ship sits near its tip', async () => {
-  const { w, r } = await fighting(['mire_leech', 'golden_improbability'], 5), { LIMPET } = await import('../src/props.ts'), [, t] = w.ships;
+  const { w, r } = await fighting(['mire_leech', 'golden_improbability'], 5), { LIMPET } = await import('../src/render/models/props.ts'), [, t] = w.ships;
   t.limpets = [limpetOn(1, t.r * 0.8, 0)];
   r.render(w, 0);
   const [on] = r.shipView(t.id)!.model.body.getObjectsByProperty('name', LIMPET), { x, y } = on.getWorldPosition(new Vector3()), out = Math.hypot(x - t.x, y - t.y);
@@ -160,7 +160,7 @@ test('a limpet keeps its seat from one frame to the next', async () => {
 
 /** A limpet that sits on a part of the hull which can move and be shot away. */
 async function onAPart() {
-  const { w, r } = await fighting(['mire_leech', 'variable_kestrel'], 5), { LIMPET } = await import('../src/props.ts'), [, t] = w.ships;
+  const { w, r } = await fighting(['mire_leech', 'variable_kestrel'], 5), { LIMPET } = await import('../src/render/models/props.ts'), [, t] = w.ships;
   t.limpets = [limpetOn(1, t.r, t.r * 0.5)];
   r.render(w, 0);
   const { model } = r.shipView(t.id)!, where = () => model.body.getObjectsByProperty('name', LIMPET)[0], part = where().parent!.parent!; // (it is on its seat, which is on the part)
@@ -190,7 +190,7 @@ test('a limpet stays put until it turns out to have landed elsewhere', async () 
 
 /** The last battle has begun, and is drawn. */
 async function flagshipFight() {
-  const { game: k } = await openGame(), { LIMPET } = await import('../src/props.ts');
+  const { game: k } = await openGame(), { LIMPET } = await import('../src/render/models/props.ts');
   attackFlagship(k, true);
   k.startsIn = 0;
   k.setRendering(true);
@@ -293,7 +293,7 @@ test('a leech that is spent goes out where it was drawn', async () => {
 });
 
 test('a limpet that is knocked off a hull bursts where it was drawn', async () => {
-  const { w, r } = await fighting(['mire_leech', 'dawnstar_battleship'], 5), { LIMPET } = await import('../src/props.ts'), [, t] = w.ships, bursts: number[][] = [];
+  const { w, r } = await fighting(['mire_leech', 'dawnstar_battleship'], 5), { LIMPET } = await import('../src/render/models/props.ts'), [, t] = w.ships, bursts: number[][] = [];
   t.limpets = [limpetOn(1000, 0, t.r * 0.8)];
   r.render(w, 0);
   const was = r.shipView(t.id)!.model.body.getObjectsByProperty('name', LIMPET)[0].getWorldPosition(new Vector3());
@@ -306,7 +306,7 @@ test('a limpet that is knocked off a hull bursts where it was drawn', async () =
 });
 
 test('a limpet keeps clear of a bigger leech that was there first', async () => {
-  const { w, r, t, d, at } = await latchedDrone('shard_lattice', 'iron_swarm', 0, 10), { LIMPET } = await import('../src/props.ts');
+  const { w, r, t, d, at } = await latchedDrone('shard_lattice', 'iron_swarm', 0, 10), { LIMPET } = await import('../src/render/models/props.ts');
   t.limpets = [limpetOn(1000, d.offX!, d.offY!, 3)];
   r.render(w, 0);
   const limpet = r.shipView(t.id)!.model.body.getObjectsByProperty('name', LIMPET)[0].getWorldPosition(new Vector3()), apart = Math.hypot(limpet.x - at.x, limpet.y - at.y);
@@ -337,7 +337,7 @@ test('a leech that has let go leaves nothing on the hull', async () => {
 });
 
 for (const id of ['shard_lattice', 'paradox_box', 'golden_improbability']) test(`a limpet stays put on a ${id}, whose crystals or rings circle it`, async () => {
-  const { LIMPET } = await import('../src/props.ts'), { w, r } = await fighting(['mire_leech', id], 5), [, t] = w.ships;
+  const { LIMPET } = await import('../src/render/models/props.ts'), { w, r } = await fighting(['mire_leech', id], 5), [, t] = w.ships;
   t.limpets = [0, 1, 2, 3].map((n) => limpetOn(n, t.r * Math.cos(n * 1.6), t.r * Math.sin(n * 1.6)));
   const places = () => { r.render(w, 0); return r.shipView(t.id)!.model.body.getObjectsByProperty('name', LIMPET).map((o) => o.getWorldPosition(new Vector3())); }, before = places();
   assert.equal(before.length, 4);
@@ -363,7 +363,7 @@ async function boosted() {
   s.boost = { what: w.game.powerUps.kinds.find((x) => x.shieldSeconds)!, t: 5, duration: 5 };
   s.shield = 5;
   draw(1);
-  /** How strongly the shield's bubble is drawn (src/fx/auras.ts). */
+  /** How strongly the shield's bubble is drawn (src/render/fx/auras.ts). */
   const bubble = () => {
     let alpha = 0;
     model.root.traverse((o) => { const u = (o as Mesh<never, ShaderMaterial>).material?.uniforms; if (o.visible && u?.uHit) alpha = u.uAlpha.value; });

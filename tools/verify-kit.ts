@@ -27,10 +27,10 @@ import { build, preview } from 'vite';
 import { FONTS_ENV } from './fonts.ts';
 import { openGame } from '../e2e/fixtures.ts';
 import { playAsAPlayer } from '../live/as-a-player.ts';
-import type { TweakFiles } from '../src/types.ts';
-import type { Game } from '../src/main.ts';
-import type { SkyView } from '../src/views/sky.ts';
-import { fromDegrees } from '../src/angles.ts';
+import type { TweakFiles } from '../src/config/types.ts';
+import type { Game } from '../src/app/main.ts';
+import type { SkyView } from '../src/render/views/sky.ts';
+import { fromDegrees } from '../src/maths/angles.ts';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 /** Frames a second, drawn and filmed. */

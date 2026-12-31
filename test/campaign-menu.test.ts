@@ -3,8 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, type BareGame } from './bare-game.ts';
-import type { NetLink } from '../src/net.ts';
-import { forThese, NO_TALLY, withResult } from '../src/tally.ts';
+import type { NetLink } from '../src/online/net.ts';
+import { forThese, NO_TALLY, withResult } from '../src/match/tally.ts';
 import { KEPT, arkAt, assertStarts, campaign, lose, play } from './campaign-game.ts';
 
 /** A campaign that was set off on from the menu, and left for the menu again. */

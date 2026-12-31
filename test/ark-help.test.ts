@@ -1,25 +1,25 @@
-// What the ark does for its ships in a battle of the campaign, once (src/ark-help.ts): a repair crate, a volley, or a ship
+// What the ark does for its ships in a battle of the campaign, once (src/fight-setup/ark-help.ts): a repair crate, a volley, or a ship
 // of the reserve early (and a turned enemy: test/turncoat.test.ts), called with a key while the fight goes on.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { teamSeats, type Seat } from '../src/seats.ts';
-import { AIPilot } from '../src/ai.ts';
-import { degrees, toRadians } from '../src/angles.ts';
-import { canHelp, crewCallsFor, HELP_KINDS, nextInReserve, sendHelp, type HelpKind } from '../src/ark-help.ts';
-import { Campaign, campaignRules } from '../src/campaign.ts';
-import { crewLeft, flewIn } from '../src/campaign-battle.ts';
-import { hashWorld } from '../src/netstate.ts';
-import { Recording, Replay } from '../src/replay.ts';
-import { World } from '../src/sim.ts';
-import { loadConfig } from '../src/config.ts';
-import { framed } from '../src/framing.ts';
-import { controlsFor } from '../src/key-layouts.ts';
+import { teamSeats, type Seat } from '../src/sim/seats.ts';
+import { AIPilot } from '../src/ai/ai.ts';
+import { degrees, toRadians } from '../src/maths/angles.ts';
+import { canHelp, crewCallsFor, HELP_KINDS, nextInReserve, sendHelp, type HelpKind } from '../src/fight-setup/ark-help.ts';
+import { Campaign, campaignRules } from '../src/campaign/campaign.ts';
+import { crewLeft, flewIn } from '../src/campaign/campaign-battle.ts';
+import { hashWorld } from '../src/sim/netstate.ts';
+import { Recording, Replay } from '../src/replay/replay.ts';
+import { World } from '../src/sim/sim.ts';
+import { loadConfig } from '../src/config/config.ts';
+import { framed } from '../src/sim/framing.ts';
+import { controlsFor } from '../src/settings/key-layouts.ts';
 import { setOut } from './campaign-game.ts';
 import { byId, calm, config, hold, run, weightless } from './arena.ts';
 import { openWell, spawnProjectile } from '../src/sim/projectiles.ts';
 import { openGame, type BareGame } from './bare-game.ts';
 import { ability, equip, readJson, wellEquipped } from './helpers.ts';
-import type { ControlsConfig, PlayerKeys } from '../src/types.ts';
+import type { ControlsConfig, PlayerKeys } from '../src/config/types.ts';
 
 const loaded = loadConfig(readJson), { ships } = loaded, campaign = campaignRules(loaded), { help } = campaign;
 const A = byId('iron_swarm'), B = byId('chrome_raider'), C = byId('talon_interceptor');

@@ -1,7 +1,7 @@
 ------------------------------- MODULE Match -------------------------------
 (***************************************************************************)
 (* How an online match ends, and how the next one starts: the session      *)
-(* around the lockstep, in src/online.ts and src/online-gauntlet.ts. Run   *)
+(* around the lockstep, in src/online/online.ts and src/online/online-gauntlet.ts. Run   *)
 (* it with `mise run tla`.                                                 *)
 (*                                                                         *)
 (* Host H and guest G talk over two FIFO queues. Each browser runs its own *)

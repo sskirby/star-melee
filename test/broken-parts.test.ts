@@ -5,10 +5,10 @@ import { clearReports, device, errors, logs, options, trail } from './fakes/repo
 import { beforeEach, test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame } from './bare-game.ts';
-import { PROTOCOL_VERSION } from '../src/protocol.ts';
-import { reportShaders } from '../src/gpu-reports.ts';
-import { reportSurvived, setOwnShips, tellOfGame } from '../src/telemetry.ts';
-import type { TextureJob } from '../src/texgen.ts';
+import { PROTOCOL_VERSION } from '../src/online/protocol.ts';
+import { reportShaders } from '../src/telemetry/gpu-reports.ts';
+import { reportSurvived, setOwnShips, tellOfGame } from '../src/telemetry/telemetry.ts';
+import type { TextureJob } from '../src/render/textures/texgen.ts';
 import type * as THREE from 'three';
 
 test('an error from before there is a game is sent as it is', () => {
@@ -165,7 +165,7 @@ for (const [browser, stack] of [['Chrome', 'RangeError: too big\n    at paint (a
 
 test('at most three broken shaders are reported in a visit', async (t) => {
   quiet(t);
-  const another: string = '../src/gpu-reports.ts?another-visit', { reportShaders: report } = await import(another) as { reportShaders: typeof reportShaders };
+  const another: string = '../src/telemetry/gpu-reports.ts?another-visit', { reportShaders: report } = await import(another) as { reportShaders: typeof reportShaders };
   for (const name of ['a', 'b', 'c', 'd']) failingShader('ERROR: 0:2: no', { name, report })();
   assert.equal(errors.length, 3);
 });
@@ -221,11 +221,11 @@ test('a hidden page has 10 seconds from when it is seen again to get its picture
 });
 
 /** The texture jobs of a page whose workers are of this kind. */
-async function jobsWith(t: TestContext, name: string, Worker: unknown): Promise<typeof import('../src/texture-jobs.ts')> {
+async function jobsWith(t: TestContext, name: string, Worker: unknown): Promise<typeof import('../src/render/textures/texture-jobs.ts')> {
   t.mock.method(console, 'warn', () => {});
   Object.assign(globalThis, { Worker });
   t.after(() => Reflect.deleteProperty(globalThis, 'Worker'));
-  const copy: string = `../src/texture-jobs.ts?${name}`;
+  const copy: string = `../src/render/textures/texture-jobs.ts?${name}`;
   return import(copy);
 }
 const JOB: TextureJob = { kind: 'planet', spec: { look: 'gas', clouds: 0 }, seed: 1, face: 0, size: 4 } as never;
@@ -263,7 +263,7 @@ test('a picture that fails in a worker says of what kind it is, and where in the
   let answer: object = {};
   Object.assign(globalThis, { self: worker });
   t.after(() => Reflect.deleteProperty(globalThis, 'self'));
-  await import('../src/texture-worker.ts');
+  await import('../src/render/textures/texture-worker.ts');
   const { runJob } = await jobsWith(t, 'job-fails', class {
     onmessage?: (e: object) => void;
     postMessage(data: object): void { worker.onmessage!({ data }); this.onmessage!({ data: answer }); }

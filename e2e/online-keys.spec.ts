@@ -5,8 +5,8 @@
 import { test, expect, openGame } from './fixtures.ts';
 import { fakePeerJsScript } from './fakes/peerjs.ts';
 import type { Peer as PeerType } from 'peerjs';
-import type { NetLink } from '../src/net.ts';
-import type { NetMessage } from '../src/protocol.ts';
+import type { NetLink } from '../src/online/net.ts';
+import type { NetMessage } from '../src/online/protocol.ts';
 
 declare global {
   interface Window {

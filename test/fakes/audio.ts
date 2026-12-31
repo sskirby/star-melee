@@ -1,8 +1,8 @@
-// A stand-in for the browser's audio, for tests of what the synthesizer (src/synth.ts) makes of a recipe: it plays nothing, but notes
+// A stand-in for the browser's audio, for tests of what the synthesizer (src/sound/synth.ts) makes of a recipe: it plays nothing, but notes
 // each node that is made, what its settings are given and when, and what it is connected to. It refuses what a browser does.
 
-import { Synth, type SoundContext } from '../../src/synth.ts';
-import type { MasterSettings, Recipe, Vary } from '../../src/sound-recipe.ts';
+import { Synth, type SoundContext } from '../../src/sound/synth.ts';
+import type { MasterSettings, Recipe, Vary } from '../../src/config/sound-recipe.ts';
 
 /** What a setting is told: to be a value at once, or to get there in a straight line or a curve by a time. */
 type Told = [how: 'at' | 'line' | 'curve', value: number, time: number];

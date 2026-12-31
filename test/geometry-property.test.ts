@@ -4,11 +4,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as fc from 'fast-check';
 import { check } from './property.ts';
-import { Arena } from '../src/arena.ts';
-import { Ray } from '../src/ray.ts';
-import { QUARTER_TURN, normAngle, radians, turned } from '../src/angles.ts';
-import { limitSpeed, speedOf, turnToward } from '../src/motion.ts';
-import { hypot } from '../src/trig.ts';
+import { Arena } from '../src/sim/arena.ts';
+import { Ray } from '../src/sim/ray.ts';
+import { QUARTER_TURN, normAngle, radians, turned } from '../src/maths/angles.ts';
+import { limitSpeed, speedOf, turnToward } from '../src/sim/motion.ts';
+import { hypot } from '../src/maths/trig.ts';
 
 const W = 4800, H = 2700; // (different, so that mixing them up shows)
 const arena = new Arena(W, H);

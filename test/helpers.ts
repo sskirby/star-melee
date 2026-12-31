@@ -1,11 +1,11 @@
 // Shared bits for the unit tests (not a test file itself: `node --test` runs test/*.test.ts).
 import './chance.ts';
 export { readJson } from './read-json.ts';
-import { HeldSeat } from '../src/held-seat.ts';
-import { makeRng } from '../src/util.ts';
-import type { Campaign } from '../src/campaign.ts';
-import type { TweakStorage } from '../src/tweaks.ts';
-import type { Ability, AbilityType, Config, Input, ShipConfig, Slot } from '../src/types.ts';
+import { HeldSeat } from '../src/online/held-seat.ts';
+import { makeRng } from '../src/maths/util.ts';
+import type { Campaign } from '../src/campaign/campaign.ts';
+import type { TweakStorage } from '../src/config/tweaks.ts';
+import type { Ability, AbilityType, Config, Input, ShipConfig, Slot } from '../src/config/types.ts';
 
 /** A ship config by id; throws if there is none, so a renamed ship fails loudly. */
 export function shipById(ships: readonly ShipConfig[], id: string): ShipConfig {

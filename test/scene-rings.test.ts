@@ -1,11 +1,11 @@
-// What the real Renderer (src/render.ts) has in its scene, and how it moves: the rings and numbers
+// What the real Renderer (src/render/render.ts) has in its scene, and how it moves: the rings and numbers
 // that show the player's own ship, at the start and in a battle of the campaign.
 // Nothing is drawn (test/scene-game.ts), so how it looks, and that the shaders compile, is checked in e2e/.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { RingGeometry } from 'three';
 import { openGame } from './bare-game.ts';
-import type { Game } from '../src/main.ts';
+import type { Game } from '../src/app/main.ts';
 import { attackFlagship, near, play, shared } from './scene-game.ts';
 
 /** Each ship's start ring after `seconds` of a fresh duel: whether it shows, how far through it is, and the plain ring it ends on. */

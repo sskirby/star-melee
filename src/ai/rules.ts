@@ -1,7 +1,7 @@
 // The computer pilot's rules for every type of ability. A new type of ability needs a file here (see rule.ts for what goes in
 // one) and its name below, or this doesn't type-check.
 
-import type { Ability, AbilityType } from '../types.ts';
+import type { Ability, AbilityType } from '../config/types.ts';
 import type { AbilityRules } from './rule.ts';
 import { projectile } from './projectile.ts';
 import { beam } from './beam.ts';

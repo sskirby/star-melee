@@ -1,6 +1,6 @@
 // Hurting things: crew loss, shields and evasion, asteroids breaking up (where new ones come from is in asteroids.ts).
 
-import { FULL_TURN, QUARTER_TURN, normAngle, radians, times, toRadians, turned, within } from '../angles.ts';
+import { FULL_TURN, QUARTER_TURN, normAngle, radians, times, toRadians, turned, within } from '../maths/angles.ts';
 import { spreadChains } from './projectiles.ts';
 import { decloak } from './ships.ts';
 import { killDrone } from './drones.ts';
@@ -8,11 +8,11 @@ import { damagePlatform } from './platforms.ts';
 import { convoyWonBy, damageTransport } from './convoy.ts';
 import { damagePart, isPartGuarded } from './flagship.ts';
 import { damageMine } from './mines.ts';
-import { cos, sin } from '../trig.ts';
+import { cos, sin } from '../maths/trig.ts';
 import { endBursts } from './abilities.ts';
 import { shipLost } from './new-body.ts';
-import type { World } from '../sim.ts';
-import type { Asteroid, HitBy, HurtBy, Projectile, Ship, Target, Turns } from '../entities.ts';
+import type { World } from './sim.ts';
+import type { Asteroid, HitBy, HurtBy, Projectile, Ship, Target, Turns } from './entities.ts';
 
 /** A shot, as the sound tells hits apart. */
 export const shotBy = (p: Projectile): HitBy => ({ look: p.look, kinetic: p.mass > 0 });

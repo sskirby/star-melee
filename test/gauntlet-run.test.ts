@@ -4,8 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, words, type BareGame } from './bare-game.ts';
 import { inALine, readJson } from './helpers.ts';
-import { graftOf } from '../src/improvements.ts';
-import type { NetLink } from '../src/net.ts';
+import { graftOf } from '../src/fight-setup/improvements.ts';
+import type { NetLink } from '../src/online/net.ts';
 
 const TALON = 'talon_interceptor';
 

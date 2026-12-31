@@ -1,4 +1,4 @@
-// Watching the last fight again from the result screen (src/replay.ts).
+// Watching the last fight again from the result screen (src/replay/replay.ts).
 import { test, expect, openGame } from './fixtures.ts';
 import type { Page } from '@playwright/test';
 

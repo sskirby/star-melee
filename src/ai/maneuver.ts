@@ -1,12 +1,12 @@
 // When the computer pilot flips its ship round, or reverses its course.
 
-import { fromDegrees } from '../angles.ts';
-import type { ManeuverAbility } from '../types.ts';
-import { speedToward } from '../motion.ts';
-import type { TearConfig } from '../abilities/maneuver.ts';
+import { fromDegrees } from '../maths/angles.ts';
+import type { ManeuverAbility } from '../config/types.ts';
+import { speedToward } from '../sim/motion.ts';
+import type { TearConfig } from '../config/abilities/maneuver.ts';
 import type { AbilityRules } from './rule.ts';
 import type { Situation } from './situation.ts';
-import type { AIPilot } from '../ai.ts';
+import type { AIPilot } from './ai.ts';
 
 /** Reverse course (a flip that keeps the nose) when closing faster than this share of top speed... */
 const REVERSE_SPEED = 0.6;

@@ -5,16 +5,16 @@
 // both sides, then settle. Time stands still but for pass(). Every room closes when its test ends.
 import { afterEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
-import { loadConfig } from '../src/config.ts';
-import { tweakedReadJson } from '../src/tweaks.ts';
-import { GOODBYE_MS, type BrokerState, type Channel } from '../src/net.ts';
-import { SPECTATOR } from '../src/protocol.ts';
+import { loadConfig } from '../src/config/config.ts';
+import { tweakedReadJson } from '../src/config/tweaks.ts';
+import { GOODBYE_MS, type BrokerState, type Channel } from '../src/online/net.ts';
+import { SPECTATOR } from '../src/online/protocol.ts';
 import { FakeGame } from './fakes/game.ts';
 import { readJson } from './helpers.ts';
-import type { NetMessage, Received } from '../src/protocol.ts';
-import type { RoomToReopen } from '../src/choices.ts';
-import type { MatchFlow } from '../src/match-flow.ts';
-import type { TweakFiles } from '../src/types.ts';
+import type { NetMessage, Received } from '../src/online/protocol.ts';
+import type { RoomToReopen } from '../src/match/choices.ts';
+import type { MatchFlow } from '../src/match/match-flow.ts';
+import type { TweakFiles } from '../src/config/types.ts';
 
 let now = 1;
 performance.now = () => now; // (not mock.method, which would remember every call)

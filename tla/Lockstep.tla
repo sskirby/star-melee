@@ -1,7 +1,7 @@
 ------------------------------ MODULE Lockstep ------------------------------
 (***************************************************************************)
-(* The online lockstep in src/lockstep.ts (class Lockstep), with the host's*)
-(* spectator feed from src/online.ts, as a TLA+ model for the TLC model    *)
+(* The online lockstep in src/online/lockstep.ts (class Lockstep), with the host's*)
+(* spectator feed from src/online/online.ts, as a TLA+ model for the TLC model    *)
 (* checker. Run it with `mise run tla`.                                    *)
 (*                                                                         *)
 (* Three browsers: the host H (player 1, the authority, who sets the       *)

@@ -3,18 +3,18 @@
 // gun on the nearest enemy, draw an aiming line for a while, and then fire a heavy beam down it. Shooting them down
 // stops that, but doesn't win a fight: only ships count. Nobody flies them, and nothing pushes them off their way.
 
-import { FULL_TURN, degrees, fromDegrees, normAngle, radians, times, turned, turnIn, within } from '../angles.ts';
-import { drain } from '../curves.ts';
-import { courseOf } from '../motion.ts';
-import { makeRng } from '../util.ts';
-import { Ray } from '../ray.ts';
-import { cos, sin } from '../trig.ts';
+import { FULL_TURN, degrees, fromDegrees, normAngle, radians, times, turned, turnIn, within } from '../maths/angles.ts';
+import { drain } from '../maths/curves.ts';
+import { courseOf } from './motion.ts';
+import { makeRng } from '../maths/util.ts';
+import { Ray } from './ray.ts';
+import { cos, sin } from '../maths/trig.ts';
 import { shootAlong } from './beams.ts';
 import { placeInOrbit } from './launch.ts';
 import { clearLength, isCloaked, isWhole, NOBODY } from './common.ts';
-import type { World } from '../sim.ts';
-import type { EveryField, Mine, Part, Platform, Transport } from '../entities.ts';
-import type { PlatformConfig } from '../types.ts';
+import type { World } from './sim.ts';
+import type { EveryField, Mine, Part, Platform, Transport } from './entities.ts';
+import type { PlatformConfig } from '../config/types.ts';
 
 /** Platforms for one side of a fight. */
 export interface PlatformGuard { side: number; count: number; spec: PlatformConfig }

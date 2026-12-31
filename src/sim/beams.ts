@@ -1,8 +1,8 @@
 // Hit-scan beams: what a beam hits along its line, chain arcs, and auto-aim.
 
 import { afterTurns, clearLength, isCloaked, isExposed, isLoose, isNew, isSolidBody, type BeamSpec, type BeamTarget, type Gunner } from './common.ts';
-import { abilitiesOfType } from '../abilities/index.ts';
-import { beamReach } from '../beam-shape.ts';
+import { abilitiesOfType } from '../config/abilities/index.ts';
+import { beamReach } from './beam-shape.ts';
 import { applyStatus } from './ships.ts';
 import { shootDown } from './projectiles.ts';
 import { hullId, isShieldedHull } from './flagship.ts';
@@ -10,13 +10,13 @@ import { killDrone } from './drones.ts';
 import { evades, damage, damageAsteroid, isGuarded, isSoaked, together, BEAM } from './damage.ts';
 import { bankCourse, hardnessOf } from './gear.ts';
 import { structures } from './platforms.ts';
-import { angleOf, angularRadius, normAngle, radians, times, toRadians, turned, type Radians } from '../angles.ts';
-import { clamp } from '../util.ts';
-import { Ray } from '../ray.ts';
-import { cos, hypot, sin } from '../trig.ts';
-import type { World } from '../sim.ts';
-import type { BeamAbility, ChannelAbility } from '../types.ts';
-import type { Asteroid, BeamLine, Drone, Point, Projectile, Ship, SolidBody, Target } from '../entities.ts';
+import { angleOf, angularRadius, normAngle, radians, times, toRadians, turned, type Radians } from '../maths/angles.ts';
+import { clamp } from '../maths/util.ts';
+import { Ray } from './ray.ts';
+import { cos, hypot, sin } from '../maths/trig.ts';
+import type { World } from './sim.ts';
+import type { BeamAbility, ChannelAbility } from '../config/types.ts';
+import type { Asteroid, BeamLine, Drone, Point, Projectile, Ship, SolidBody, Target } from './entities.ts';
 
 type OnBounce = (angle: Radians, length: number, on: number | null) => void;
 type OnStop = (on: number | null) => void;

@@ -2,8 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, words, type BareGame } from './bare-game.ts';
-import { parseLocalChoices } from '../src/choices.ts';
-import type { NetLink } from '../src/net.ts';
+import { parseLocalChoices } from '../src/match/choices.ts';
+import type { NetLink } from '../src/online/net.ts';
 
 /** The game with the menu on a melee. */
 async function melee(options?: Parameters<typeof openGame>[0]) {

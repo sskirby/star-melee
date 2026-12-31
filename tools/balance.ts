@@ -10,17 +10,22 @@ const FIRST = 'e6b0ffb7e9a17036329b9ae9a452809a595f2a4a';
 const CAMPAIGN = 'config/campaign.json', MISSIONS = 'config/missions.json';
 /**
  * What decides a gauntlet's fights and points. The recorded fights, whole gauntlet runs among them, change with the code. They
- * can't have every upgrade on every ship, so src/gauntlet.ts counts whatever is changed in it: better a version too many than one too few.
+ * can't have every upgrade on every ship, so src/gauntlet/gauntlet.ts counts whatever is changed in it: better a version too many than one too few.
  *
  * Careful with this and LOOKS: history is counted again each time, but the runs on the leaderboard keep the version they
  * were given. Only add a setting to LOOKS that no commit since FIRST has changed.
  */
-const DECIDES = ['test/golden/replays.json', 'src/gauntlet.ts', 'src/upgrades.ts', 'config/gauntlet.json', 'config/game.json', 'config/ships'];
+const DECIDES = ['test/golden/replays.json', 'src/gauntlet/gauntlet.ts', 'src/fight-setup/upgrades.ts', 'config/gauntlet.json', 'config/game.json', 'config/ships'];
 /** What decides them too since a win can offer a ship's signature or a graft. Changes from before that count for nothing. */
-const SINCE_SIGNATURES = ['src/improvements.ts', CAMPAIGN];
+const SINCE_SIGNATURES = ['src/fight-setup/improvements.ts', CAMPAIGN];
 /** ...and since a run goes over a map, with missions and bosses on it. */
-const SINCE_MAP = ['src/gauntlet-map.ts', 'src/gauntlet-fights.ts', MISSIONS];
-const ALL = [...DECIDES, ...SINCE_SIGNATURES, ...SINCE_MAP];
+const SINCE_MAP = ['src/gauntlet/gauntlet-map.ts', 'src/gauntlet/gauntlet-fights.ts', MISSIONS];
+/** Where the code of these was until src/ was grouped into directories. */
+const BEFORE: Record<string, string> = {
+  'src/gauntlet/gauntlet.ts': 'src/gauntlet.ts', 'src/fight-setup/upgrades.ts': 'src/upgrades.ts', 'src/fight-setup/improvements.ts': 'src/improvements.ts',
+  'src/gauntlet/gauntlet-map.ts': 'src/gauntlet-map.ts', 'src/gauntlet/gauntlet-fights.ts': 'src/gauntlet-fights.ts',
+};
+const ALL = [...DECIDES, ...SINCE_SIGNATURES, ...SINCE_MAP].flatMap((file) => (BEFORE[file] ? [file, BEFORE[file]] : [file]));
 /** Settings that only change what is seen, heard or read, wherever they are in those config files, or that only count in a run for two, which is on no leaderboard. */
 const LOOKS = new Set([
   '$schema', 'name', 'inspiration', 'role', 'description', 'icon', 'model', 'color', 'sound', 'shellScale', 'render', 'jokes', 'highlights', 'replaySeconds',
@@ -54,14 +59,31 @@ export function balanceOf(repo: string, commit = 'HEAD', first = FIRST): number 
   const lines = (...args: string[]): string[] => git(...args).split('\n').filter(Boolean);
   /** Did the gauntlet have this setting yet? */
   const had = (c: string, setting: 'signature' | 'missions'): boolean => lines('ls-tree', '--name-only', c, 'config/gauntlet.json').length > 0 && setting in (JSON.parse(git('show', `${c}:config/gauntlet.json`)) as object);
-  const changedBy = (c: string): boolean => lines('diff', '--name-status', '--no-renames', `${c}^1`, c, '--', ...ALL).some((line) => {
-    const [how, file] = line.split('\t');
-    if (SINCE_SIGNATURES.includes(file) && !had(`${c}^1`, 'signature')) return false;
-    if (SINCE_MAP.includes(file) && !had(`${c}^1`, 'missions')) return false;
-    if (how !== 'M' || !file.startsWith('config/')) return true;
-    const map = file === CAMPAIGN && had(`${c}^1`, 'missions');
-    return rules(file, git('show', `${c}^1:${file}`), map) !== rules(file, git('show', `${c}:${file}`), map);
-  });
+  /** The lines that this commit brought to files of the game's code, but for those that only came along with a file that moved. */
+  const broughtBy = (c: string): Set<string> => new Set(lines('diff', '--no-color', '--no-ext-diff', '-M', '-l10000', '-U0', `${c}^1`, c, '--', 'src').filter((line) => line.startsWith('+')).map((line) => line.slice(1)));
+  /**
+   * Did this commit only move the file: is its code as it was, and did the commit bring each line that it lost to another file?
+   * (Imports and comments don't count, as moving a file always changes the paths in them.)
+   */
+  const sameCode = (c: string, from: string, to: string): boolean => {
+    const code = (at: string) => lines('show', at).filter((line) => !/^\s*(import |\/\/|$)/.test(line));
+    const was = code(`${c}^1:${from}`), is = code(`${c}:${to}`), kept = new Set(is);
+    const lost = was.filter((line) => !kept.has(line)), brought = lost.length ? broughtBy(c) : new Set();
+    return was.filter((line) => kept.has(line)).join('\n') === is.join('\n') && lost.every((line) => brought.has(line));
+  };
+  const changedBy = (c: string): boolean => {
+    const changes = lines('diff', '--name-status', '--no-renames', `${c}^1`, c, '--', ...ALL).map((line) => line.split('\t'));
+    const gone = new Set(changes.filter(([how]) => how === 'D').map(([, file]) => file));
+    const moved = changes.filter(([how, file]) => how === 'A' && gone.has(BEFORE[file]) && sameCode(c, BEFORE[file], file)).flatMap(([, file]) => [file, BEFORE[file]]);
+    return changes.some(([how, file]) => {
+      if (moved.includes(file)) return false;
+      if ([...SINCE_SIGNATURES, ...SINCE_SIGNATURES.map((f) => BEFORE[f])].includes(file) && !had(`${c}^1`, 'signature')) return false;
+      if ([...SINCE_MAP, ...SINCE_MAP.map((f) => BEFORE[f])].includes(file) && !had(`${c}^1`, 'missions')) return false;
+      if (how !== 'M' || !file.startsWith('config/')) return true;
+      const map = file === CAMPAIGN && had(`${c}^1`, 'missions');
+      return rules(file, git('show', `${c}^1:${file}`), map) !== rules(file, git('show', `${c}:${file}`), map);
+    });
+  };
   try {
     if (git('rev-parse', '--is-shallow-repository').trim() !== 'false') return null;
     // (The commit that brought this file recorded more fights, which counts as the first change: it makes no version 2.)

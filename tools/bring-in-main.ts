@@ -1,7 +1,7 @@
 // Rebases a pull request's branch onto main when its turn to be merged has come (tools/pr.ts, tools/merge-queue.ts),
 // and settles the two conflicts that parallel work keeps causing, neither of which needs any thought:
 //
-// - Both raised PROTOCOL_VERSION (src/protocol.ts), often to the same number, which git takes for agreement. Main's
+// - Both raised PROTOCOL_VERSION (src/online/protocol.ts), often to the same number, which git takes for agreement. Main's
 //   stays, and the PR gets the numbers after it.
 // - Both changed the recorded fights (test/golden/replays.json). They are recorded again, with both changes.
 //
@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 
-const PROTOCOL = 'src/protocol.ts', REPLAYS = 'test/golden/replays.json';
+const PROTOCOL = 'src/online/protocol.ts', REPLAYS = 'test/golden/replays.json';
 const NUMBER = /^export const PROTOCOL_VERSION = (\d+);/m;
 /** The number, with the list above it of what each version is for: a line `// 55: ...` for each. */
 const VERSIONS = /^((?:\/\/ \d+: .*\n)+)export const PROTOCOL_VERSION = (\d+);$/m;

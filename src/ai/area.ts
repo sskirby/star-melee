@@ -1,12 +1,12 @@
 // When the computer pilot sets off a field around its ship.
 
-import type { Projectile, Ship } from '../sim.ts';
-import type { AreaAbility } from '../types.ts';
+import type { Projectile, Ship } from '../sim/sim.ts';
+import type { AreaAbility } from '../config/types.ts';
 import { isGuarded } from '../sim/damage.ts';
 import type { AbilityRules } from './rule.ts';
 import type { Situation } from './situation.ts';
 import { threatsWithin } from './threats.ts';
-import type { AIPilot } from '../ai.ts';
+import type { AIPilot } from './ai.ts';
 
 /** Set off an area that clears the space around us when at least this many threats are inside the area. (One that turns shots around is worth it for a single one, unless knives circle us that it may throw away.) */
 const AREA_THREATS = 2;

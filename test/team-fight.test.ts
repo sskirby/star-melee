@@ -1,14 +1,14 @@
 // A melee between two teams, each with one fleet that its players take turns to fly: where they start, who flies the next ship,
-// and who has won (src/sides.ts, src/sim/gates.ts). Who is a friend: test/sides.test.ts. The menu around it: test/team-melee.test.ts.
+// and who has won (src/sim/sides.ts, src/sim/gates.ts). Who is a friend: test/sides.test.ts. The menu around it: test/team-melee.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { teamSeats } from '../src/seats.ts';
-import { World, type WorldOptions } from '../src/sim.ts';
-import { AIPilot } from '../src/ai.ts';
-import { hashWorld, loadWorld, saveWorld, type WorldState } from '../src/netstate.ts';
+import { teamSeats } from '../src/sim/seats.ts';
+import { World, type WorldOptions } from '../src/sim/sim.ts';
+import { AIPilot } from '../src/ai/ai.ts';
+import { hashWorld, loadWorld, saveWorld, type WorldState } from '../src/sim/netstate.ts';
 import { shipAfter, shipsToCome } from '../src/sim/gates.ts';
-import { fightColors, TEAMS } from '../src/sides.ts';
-import type { GameConfig, ShipConfig } from '../src/types.ts';
+import { fightColors, TEAMS } from '../src/sim/sides.ts';
+import type { GameConfig, ShipConfig } from '../src/config/types.ts';
 import { byId, config, run, weightless } from './arena.ts';
 
 const { waitSeconds } = config.match.gate;

@@ -1,7 +1,7 @@
-// A stand-in for the config editor (src/editor.ts) without its page, for the real Game under plain Node: the
+// A stand-in for the config editor (src/editor/editor.ts) without its page, for the real Game under plain Node: the
 // real ConfigEdits does the work, and a test calls that as the buttons do.
-import { ConfigEdits } from '../../src/config-edits.ts';
-import type { ConfigEditor, ConfigEditorOptions } from '../../src/editor.ts';
+import { ConfigEdits } from '../../src/editor/config-edits.ts';
+import type { ConfigEditor, ConfigEditorOptions } from '../../src/editor/editor.ts';
 
 class FakeEditor {
   /** How often it has loaded the page afresh. */

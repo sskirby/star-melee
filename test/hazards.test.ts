@@ -1,18 +1,18 @@
 // Stars' solar flares and black holes' ion jets (src/sim/hazards.ts), and what the hazard level does to
-// them and the other hazards (src/hazard-level.ts).
+// them and the other hazards (src/sim/hazard-level.ts).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { World, type Drone, type Projectile, type Ship, type SimEvent } from '../src/sim.ts';
-import { degrees, radians, fromDegrees } from '../src/angles.ts';
-import { hashWorld, loadWorld, saveWorld } from '../src/netstate.ts';
+import { World, type Drone, type Projectile, type Ship, type SimEvent } from '../src/sim/sim.ts';
+import { degrees, radians, fromDegrees } from '../src/maths/angles.ts';
+import { hashWorld, loadWorld, saveWorld } from '../src/sim/netstate.ts';
 import { inHazardPath } from '../src/sim/hazards.ts';
 import { spawnProjectile } from '../src/sim/projectiles.ts';
-import { AIPilot } from '../src/ai.ts';
+import { AIPilot } from '../src/ai/ai.ts';
 import { byId, calm, config, oneBody, ships } from './arena.ts';
 import { ability } from './helpers.ts';
-import { rollTheme } from '../src/theme.ts';
-import { HAZARD_LEVELS, hazardMultiplier, withHazardLevel } from '../src/hazard-level.ts';
-import type { CentralBodyKind, GameConfig, Slot } from '../src/types.ts';
+import { rollTheme } from '../src/sim/theme.ts';
+import { HAZARD_LEVELS, hazardMultiplier, withHazardLevel } from '../src/sim/hazard-level.ts';
+import type { CentralBodyKind, GameConfig, Slot } from '../src/config/types.ts';
 
 /** A `kind` of central body (the shipped type of that name; terran for a planet), no gravity, no asteroids, ships at rest: only the hazard moves them. */
 const weightless = (kind: CentralBodyKind): GameConfig => ({

@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { loadConfig } from '../src/config.ts';
-import { World } from '../src/sim.ts';
+import { loadConfig } from '../src/config/config.ts';
+import { World } from '../src/sim/sim.ts';
 import { readJson } from './helpers.ts';
-import { earnsJoke } from '../src/joke.ts';
+import { earnsJoke } from '../src/replay/joke.ts';
 import { oneBody, jokes } from './arena.ts';
 
 const { game: config, ships } = loadConfig(readJson);

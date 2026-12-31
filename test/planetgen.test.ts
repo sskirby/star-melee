@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { faceDirection, PLANET_FACES, planetPixels, type PlanetPixels, type PlanetSpec } from '../src/planetgen.ts';
-import { rollTheme } from '../src/theme.ts';
-import { loadConfig } from '../src/config.ts';
+import { faceDirection, PLANET_FACES, planetPixels, type PlanetPixels, type PlanetSpec } from '../src/render/textures/planetgen.ts';
+import { rollTheme } from '../src/sim/theme.ts';
+import { loadConfig } from '../src/config/config.ts';
 import { readJson } from './helpers.ts';
 
 const SIZE = 48;
@@ -125,7 +125,7 @@ test('polar ice starts where iceCaps says, and at 1 there is none', () => {
 });
 
 test('no planet shader squares with pow, which is undefined below 0 and black on some GPUs', async () => {
-  const source = await readFile(new URL('../src/fx/planet.ts', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../src/render/fx/planet.ts', import.meta.url), 'utf8');
   assert.doesNotMatch(source, /pow\([^;]*, 2\.0\)/);
 });
 

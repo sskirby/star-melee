@@ -1,15 +1,15 @@
 // Plays a practice fight again from the keys that were pressed, so that its author can look into it: second by second as a
 // table, or all that its pilot saw at one moment. No pilot's code runs here.
 
-import { AIPilot } from '../../src/ai.ts';
-import type { Ship, SimEvent } from '../../src/entities.ts';
-import { STEPS_PER_DECISION } from '../../src/guest-pilot.ts';
-import { unpackInput } from '../../src/packed-input.ts';
-import { speedOf } from '../../src/motion.ts';
-import { pilotView } from '../../src/pilot-view.ts';
-import { unpackKeys } from '../../src/saved-fight.ts';
-import { World } from '../../src/sim.ts';
-import type { Input } from '../../src/types.ts';
+import { AIPilot } from '../../src/ai/ai.ts';
+import type { Ship, SimEvent } from '../../src/sim/entities.ts';
+import { STEPS_PER_DECISION } from '../../src/ai/guest-pilot.ts';
+import { unpackInput } from '../../src/replay/packed-input.ts';
+import { speedOf } from '../../src/sim/motion.ts';
+import { pilotView } from '../../src/ai/pilot-view.ts';
+import { unpackKeys } from '../../src/replay/saved-fight.ts';
+import { World } from '../../src/sim/sim.ts';
+import type { Input } from '../../src/config/types.ts';
 import type { loadRoster } from '../../tools/fights.ts';
 import { MAX_SECONDS, type Entrant, type Result } from '../bouts.ts';
 

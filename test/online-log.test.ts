@@ -1,15 +1,15 @@
-// What the browsers in an online room tell the usage service of how it goes (src/online-log.ts), and that a game that is stuck is reported.
+// What the browsers in an online room tell the usage service of how it goes (src/online/online-log.ts), and that a game that is stuck is reported.
 // How it is sent: test/usage-sender.test.ts. That the service keeps it: test/usage.test.ts.
 import './chance.ts';
 import { clearReports, counted, errors } from './fakes/reports.ts'; // (first: see there)
 import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { SPECTATOR, type NetMessage } from '../src/protocol.ts';
-import { MOST_STEPS_AN_HOUR, OnlineLog, roleOf, type NotedStep } from '../src/online-log.ts';
-import { ONLINE_STEP } from '../src/usage-rows.ts';
+import { SPECTATOR, type NetMessage } from '../src/online/protocol.ts';
+import { MOST_STEPS_AN_HOUR, OnlineLog, roleOf, type NotedStep } from '../src/online/online-log.ts';
+import { ONLINE_STEP } from '../src/telemetry/usage-rows.ts';
 import type { FakeGame } from './fakes/game.ts';
 import { browser, meet, Room, room, wait, type RoomLink } from './room.ts';
-import { newId } from '../src/util.ts';
+import { newId } from '../src/maths/util.ts';
 
 beforeEach(clearReports);
 

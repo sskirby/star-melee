@@ -3,8 +3,8 @@ import './chance.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { paintPlain } from '../e2e/fakes/painter.ts';
-import { runHere, type TextureJob } from '../src/texgen.ts';
-import { ROCKS } from '../src/rockgen.ts';
+import { runHere, type TextureJob } from '../src/render/textures/texgen.ts';
+import { ROCKS } from '../src/render/textures/rockgen.ts';
 
 /** The kind and length of each list of numbers in what a job made. */
 const shape = (made: ReturnType<typeof runHere>) => {

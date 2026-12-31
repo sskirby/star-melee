@@ -1,8 +1,8 @@
-// Touch controls (src/touch-ui.tsx): the aiming stick and ability buttons drive the player's ship.
+// Touch controls (src/ui/touch-ui.tsx): the aiming stick and ability buttons drive the player's ship.
 import { test, expect, doubleClicks, openGame, noPixels, waitForGame, WELL_EQUIPPED, toEditor } from './fixtures.ts';
 import type { CDPSession, Locator, Page } from '@playwright/test';
-import type { NetLink } from '../src/net.ts';
-import type { Game } from '../src/main.ts';
+import type { NetLink } from '../src/online/net.ts';
+import type { Game } from '../src/app/main.ts';
 
 // A phone held sideways.
 test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });

@@ -1,6 +1,6 @@
 // When the computer pilot raises a shield.
 
-import type { ShieldAbility } from '../types.ts';
+import type { ShieldAbility } from '../config/types.ts';
 import type { AbilityRules } from './rule.ts';
 import { SHIELD_WARNING, beamOnMe, incoming } from './threats.ts';
 

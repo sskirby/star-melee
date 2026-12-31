@@ -1,17 +1,17 @@
 // When the computer pilot teleports, folds in behind an enemy, or takes the way back from a jump.
 
-import { clamp } from '../util.ts';
-import { fromDegrees, normAngle, turned, times, toRadians, within, type Radians } from '../angles.ts';
-import type { Ship } from '../sim.ts';
-import type { Ability, TeleportAbility } from '../types.ts';
-import { separationAfter, timeOfClosestApproach } from '../motion.ts';
+import { clamp } from '../maths/util.ts';
+import { fromDegrees, normAngle, turned, times, toRadians, within, type Radians } from '../maths/angles.ts';
+import type { Ship } from '../sim/sim.ts';
+import type { Ability, TeleportAbility } from '../config/types.ts';
+import { separationAfter, timeOfClosestApproach } from '../sim/motion.ts';
 import { foldSpot } from '../sim/abilities.ts';
 import { wayBackOf } from '../sim/fields.ts';
 import { statMultiplier } from '../sim/ships.ts';
 import type { AbilityRules } from './rule.ts';
 import type { Situation } from './situation.ts';
 import { isWeapon, shotCost } from './weapons.ts';
-import type { AIPilot } from '../ai.ts';
+import type { AIPilot } from './ai.ts';
 
 /** Don't fold in behind an enemy until this long after the start, to give a person time to look up before the first hit. */
 const FOLD_HOLD_BACK = 3;

@@ -8,15 +8,15 @@ import { ships, still, weightless, byId, duel, run, hold, withAbility, seated } 
 import { damageShip } from '../src/sim/damage.ts';
 import { subvertShot } from '../src/sim/abilities.ts';
 import { applyStatus } from '../src/sim/ships.ts';
-import { World } from '../src/sim.ts';
-import type { Ship, SimEvent } from '../src/sim.ts';
-import type { Asteroid } from '../src/entities.ts';
-import { hashWorld, loadWorld, saveWorld } from '../src/netstate.ts';
-import type { Ability, Input, ProjectileAbility, ShipConfig, Slot } from '../src/types.ts';
-import { courseOf, speedOf } from '../src/motion.ts';
-import { goesAllRound } from '../src/abilities/projectile.ts';
+import { World } from '../src/sim/sim.ts';
+import type { Ship, SimEvent } from '../src/sim/sim.ts';
+import type { Asteroid } from '../src/sim/entities.ts';
+import { hashWorld, loadWorld, saveWorld } from '../src/sim/netstate.ts';
+import type { Ability, Input, ProjectileAbility, ShipConfig, Slot } from '../src/config/types.ts';
+import { courseOf, speedOf } from '../src/sim/motion.ts';
+import { goesAllRound } from '../src/config/abilities/projectile.ts';
 import { shootDown, spawnProjectile } from '../src/sim/projectiles.ts';
-import { degrees, normAngle, radians, toDegrees, toRadians, fromDegrees } from '../src/angles.ts';
+import { degrees, normAngle, radians, toDegrees, toRadians, fromDegrees } from '../src/maths/angles.ts';
 
 /** A Veiled Crescent, weightless, with an enemy 250 ahead, holding its key down for as long as `holds` says. */
 const lance = (options: Parameters<typeof duel>[2] = {}) => {

@@ -4,11 +4,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame } from './bare-game.ts';
-import { factOf, guardsOf, optionText, outcomeText, placesWithFact } from '../src/campaign-words.ts';
-import { hexesOf, sameHex } from '../src/hex.ts';
-import type { CampaignOption } from '../src/types.ts';
-import type { Place } from '../src/campaign.ts';
-import { turnsOf } from '../src/dominion.ts';
+import { factOf, guardsOf, optionText, outcomeText, placesWithFact } from '../src/campaign/campaign-words.ts';
+import { hexesOf, sameHex } from '../src/maths/hex.ts';
+import type { CampaignOption } from '../src/config/types.ts';
+import type { Place } from '../src/campaign/campaign.ts';
+import { turnsOf } from '../src/campaign/dominion.ts';
 import { KEPT, arkAt, assertStarts, campaign, lose } from './campaign-game.ts';
 
 /** The panel asks which way the probe goes. */

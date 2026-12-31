@@ -1,15 +1,15 @@
-// The models of the places on the campaign's map (src/place-models.ts). How they look: /verify.
+// The models of the places on the campaign's map (src/render/models/place-models.ts). How they look: /verify.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import './chance.ts';
 import { fakeCanvas } from './fakes/canvas.ts';
-import { freeTree } from '../src/dispose.ts';
-import { hasPlaceModel, placeModel, standsOnRock } from '../src/place-models.ts';
-import { buildRock } from '../src/rocks.ts';
-import { loadConfig } from '../src/config.ts';
+import { freeTree } from '../src/render/dispose.ts';
+import { hasPlaceModel, placeModel, standsOnRock } from '../src/render/models/place-models.ts';
+import { buildRock } from '../src/render/models/rocks.ts';
+import { loadConfig } from '../src/config/config.ts';
 import { readJson } from './helpers.ts';
-import type { PlaceLook } from '../src/types.ts';
+import type { PlaceLook } from '../src/config/types.ts';
 
 fakeCanvas();
 

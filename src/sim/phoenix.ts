@@ -1,9 +1,9 @@
 // The first ship of a side that is lost in a fight comes back (WorldOptions.phoenix): through a gate like any that comes next, before
 // the others of its fleet, with a part of its crew. It is the ark's phoenix core that does it, in the campaign.
 
-import { isGuest } from '../seats.ts';
-import type { World } from '../sim.ts';
-import type { FittedShip } from '../types.ts';
+import { isGuest } from './seats.ts';
+import type { World } from './sim.ts';
+import type { FittedShip } from '../config/types.ts';
 
 /** Whose first lost ship comes back, and with how much of a full crew: 0.5 is half. */
 export interface PhoenixPlan { side: number; crewShare: number }

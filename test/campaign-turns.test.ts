@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, type BareGame } from './bare-game.ts';
-import { hexDistance, hexesOf } from '../src/hex.ts';
+import { hexDistance, hexesOf } from '../src/maths/hex.ts';
 import { arkAt, assertStarts, campaign, haveMoved, holdEnter } from './campaign-game.ts';
 
 test('the keys and the arrows move over the map', async () => {

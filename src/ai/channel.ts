@@ -1,13 +1,13 @@
 // When the computer pilot holds a channelled ability: a light wall, a burn, a web or a tractor.
 
-import { fromDegrees, normAngle, turned, within } from '../angles.ts';
-import { speedToward } from '../motion.ts';
-import type { ChannelAbility } from '../types.ts';
+import { fromDegrees, normAngle, turned, within } from '../maths/angles.ts';
+import { speedToward } from '../sim/motion.ts';
+import type { ChannelAbility } from '../config/types.ts';
 import { stopsOnBody, trackedTarget } from '../sim/beams.ts';
 import type { AbilityRules } from './rule.ts';
 import type { Situation } from './situation.ts';
 import { guardLeft } from './weapons.ts';
-import type { AIPilot } from '../ai.ts';
+import type { AIPilot } from './ai.ts';
 
 /** Start holding an ability (web, tractor, held beam, light wall) with more energy than this, and then hold on until the battery is dry, or as said below. */
 const HOLD_START_ENERGY = 4;

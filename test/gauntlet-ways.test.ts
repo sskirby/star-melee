@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, words, type BareGame } from './bare-game.ts';
-import type { StopKind } from '../src/types.ts';
+import type { StopKind } from '../src/config/types.ts';
 import { clearReports, counted } from './fakes/reports.ts';
 
 const TALON = 'talon_interceptor', CONCORD = 'concord_explorer';

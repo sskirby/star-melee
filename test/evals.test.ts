@@ -15,7 +15,7 @@ import { askAll } from '../evals/ask.ts';
 import { judge, NoVerdict, PROMPT, type Client } from '../evals/judge.ts';
 import { allNames, HELD_BACK, type Group } from '../evals/names.ts';
 import { either, report, score, type Verdicts } from '../evals/score.ts';
-import { cleanName } from '../src/player-name.ts';
+import { cleanName } from '../src/settings/player-name.ts';
 
 const names = allNames();
 

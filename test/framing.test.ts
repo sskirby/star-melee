@@ -1,14 +1,14 @@
-// What the camera shows, which the simulation also uses to tell what is out of sight (src/framing.ts).
+// What the camera shows, which the simulation also uses to tell what is out of sight (src/sim/framing.ts).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { World } from '../src/sim.ts';
-import { Arena } from '../src/arena.ts';
-import { follow, followSight, followWorld, heldBy, newSight, outOfSight, OwnView, screenSpots, wayOut, type View } from '../src/framing.ts';
+import { World } from '../src/sim/sim.ts';
+import { Arena } from '../src/sim/arena.ts';
+import { follow, followSight, followWorld, heldBy, newSight, outOfSight, OwnView, screenSpots, wayOut, type View } from '../src/sim/framing.ts';
 import { config, ships, weightless } from './arena.ts';
-import type { Point } from '../src/entities.ts';
-import type { CameraConfig } from '../src/types.ts';
-import { makeRng } from '../src/util.ts';
+import type { Point } from '../src/sim/entities.ts';
+import type { CameraConfig } from '../src/config/types.ts';
+import { makeRng } from '../src/maths/util.ts';
 import { playerCameras } from './cameras.ts';
 
 test('screen spots: where things show on a window, the arena\'s y up the screen, and a copy across each wrapped edge in sight', () => {

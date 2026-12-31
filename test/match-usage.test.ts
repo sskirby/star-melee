@@ -1,4 +1,4 @@
-// What the usage service is told of a match (src/match-usage.ts), from the real game in Node.
+// What the usage service is told of a match (src/match/match-usage.ts), from the real game in Node.
 // Online: test/match-usage-online.test.ts. How it is sent: test/usage-sender.test.ts. What the service does with it: test/usage.test.ts.
 import { options as sentry } from './fakes/reports.ts'; // (first: see there)
 import './chance.ts';
@@ -6,13 +6,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, type BareGame } from './bare-game.ts';
 import { arkAt, campaign, fightTheFlagship, planetWon } from './campaign-game.ts';
-import { loadConfig } from '../src/config.ts';
+import { loadConfig } from '../src/config/config.ts';
 import { equip, readJson } from './helpers.ts';
-import { NORMAL_CUSTOM } from '../src/custom-hazards.ts';
-import { graftOf } from '../src/improvements.ts';
-import { wrongInUsage, type FightShipRow } from '../src/usage-rows.ts';
-import { setOwnShips } from '../src/telemetry.ts';
-import type { SentMatch } from '../src/match-usage.ts';
+import { NORMAL_CUSTOM } from '../src/sim/custom-hazards.ts';
+import { graftOf } from '../src/fight-setup/improvements.ts';
+import { wrongInUsage, type FightShipRow } from '../src/telemetry/usage-rows.ts';
+import { setOwnShips } from '../src/telemetry/telemetry.ts';
+import type { SentMatch } from '../src/match/match-usage.ts';
 
 // ---------------------------------------------------------------- situations
 
@@ -375,7 +375,7 @@ test('the volume and a muted sound are sent as settings', async () => {
 });
 
 test('a setting that is not as it comes is sent, and others are not', async (t) => {
-  const { setSetting } = await import('../src/settings.ts');
+  const { setSetting } = await import('../src/settings/settings.ts');
   const { p, sent } = await duel();
   t.after(() => setSetting('jokes', true));
   setSetting('jokes', false);

@@ -1,15 +1,15 @@
-// The pictures of the places on the campaign's map (src/portraits.ts), taken by a GPU that draws nothing but notes what it is given. When pictures are drawn, and kept: test/portraits.test.ts.
+// The pictures of the places on the campaign's map (src/render/models/portraits.ts), taken by a GPU that draws nothing but notes what it is given. When pictures are drawn, and kept: test/portraits.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import './chance.ts';
 import { fakeCanvas } from './fakes/canvas.ts';
-import { Portraits } from '../src/portraits.ts';
-import { jobsInFlight } from '../src/texture-jobs.ts';
-import { ROCKS } from '../src/rockgen.ts';
-import { buildRock } from '../src/rocks.ts';
-import type { Renderer } from '../src/render.ts';
-import type { PlaceLook } from '../src/types.ts';
+import { Portraits } from '../src/render/models/portraits.ts';
+import { jobsInFlight } from '../src/render/textures/texture-jobs.ts';
+import { ROCKS } from '../src/render/textures/rockgen.ts';
+import { buildRock } from '../src/render/models/rocks.ts';
+import type { Renderer } from '../src/render/render.ts';
+import type { PlaceLook } from '../src/config/types.ts';
 
 fakeCanvas();
 const canvas = document.createElement;

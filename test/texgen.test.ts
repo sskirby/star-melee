@@ -2,9 +2,9 @@ import './chance.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Color, SRGBColorSpace } from 'three';
-import { EMPTY_SPACE, facing, galaxyPixels, GALAXY_TYPES, NEBULA_KINDS, plan, skyPixels, texture, TEXTURE_WARP, towards } from '../src/skygen.ts';
-import { makeRng } from '../src/util.ts';
-import { skyPalettes } from '../src/views/sky.ts';
+import { EMPTY_SPACE, facing, galaxyPixels, GALAXY_TYPES, NEBULA_KINDS, plan, skyPixels, texture, TEXTURE_WARP, towards } from '../src/render/textures/skygen.ts';
+import { makeRng } from '../src/maths/util.ts';
+import { skyPalettes } from '../src/render/views/sky.ts';
 
 for (const kind of NEBULA_KINDS) {
   const H = 135, spec = { kind, palettes: [['#1a0b3a', '#c04f9e', '#ff9a8b'], ['#06213a', '#b8f3e0']], seed: 5 };
@@ -146,8 +146,8 @@ for (const type of GALAXY_TYPES) {
 }
 
 test('surface textures are full, opaque and the same every time', async () => {
-  const { skinPixels, SKIN_SIZE, SKIN_KINDS } = await import('../src/surfacegen.ts');
-  const { platingPixels, PLATING_SIZE, PLATING_KINDS } = await import('../src/plating.ts');
+  const { skinPixels, SKIN_SIZE, SKIN_KINDS } = await import('../src/render/textures/surfacegen.ts');
+  const { platingPixels, PLATING_SIZE, PLATING_KINDS } = await import('../src/render/textures/plating.ts');
   const check = (name: string, size: number, make: () => object) => {
     const again = make() as Record<string, Uint8ClampedArray>;
     for (const [layer, px] of Object.entries(make()) as [string, Uint8ClampedArray][]) {
@@ -161,7 +161,7 @@ test('surface textures are full, opaque and the same every time', async () => {
 });
 
 test('a puff of smoke is thick in the middle and gone before its picture’s edge', async () => {
-  const { puffPixels, PUFF_SIZE: N, PUFFS } = await import('../src/puffgen.ts');
+  const { puffPixels, PUFF_SIZE: N, PUFFS } = await import('../src/render/textures/puffgen.ts');
   for (let which = 0; which < PUFFS; which++) {
     const px = puffPixels(which), alpha = (x: number, y: number) => px[(y * N + x) * 4 + 3];
     assert.equal(px.length, N * N * 4);

@@ -3,7 +3,7 @@ CREATE TABLE runs (
   -- unchecked, then shown (its replay came to the same points), failed (see problem) or removed (by the owner)
   status TEXT NOT NULL DEFAULT 'unchecked',
   name TEXT NOT NULL,
-  -- As sent (SentRun, src/sent-run.ts). The points are the replay's once it is checked, and it comes to no others.
+  -- As sent (SentRun, src/leaderboard/sent-run.ts). The points are the replay's once it is checked, and it comes to no others.
   release TEXT NOT NULL,
   ship TEXT NOT NULL,
   seed INTEGER NOT NULL,

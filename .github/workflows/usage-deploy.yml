@@ -10,8 +10,8 @@ on:
       - services/usage/**
       - services/shared/**
       - services/package-lock.json # the wrangler that deploys it
-      - src/usage-rows.ts
-      - src/sentry-dsn.ts
+      - src/telemetry/usage-rows.ts
+      - src/telemetry/sentry-dsn.ts
       - tools/cloudflare.ts
       - .github/workflows/usage-deploy.yml
   workflow_dispatch:

@@ -1,4 +1,4 @@
-// What really reaches GoatCounter and Sentry (src/telemetry.ts): off in tests unless ?telemetry turns it on.
+// What really reaches GoatCounter and Sentry (src/telemetry/telemetry.ts): off in tests unless ?telemetry turns it on.
 // What the game reports, and when, is in test/reports.test.ts.
 import { test, expect, noPixels, openGame, toEditor } from './fixtures.ts';
 import { errorsSent, logsSent, sendNow } from './sentry-reports.ts';

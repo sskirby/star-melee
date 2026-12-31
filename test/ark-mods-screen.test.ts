@@ -1,7 +1,7 @@
 // The ark's list in the real game (test/campaign-game.ts): picking a mod, raising one and taking one out. The rules: test/ark-mods.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { levelOf, modsAboard, raisingCost, refundOf } from '../src/ark-mods.ts';
+import { levelOf, modsAboard, raisingCost, refundOf } from '../src/campaign/ark-mods.ts';
 import { equip } from './helpers.ts';
 import { KEPT, arkAt, assertStarts, campaign } from './campaign-game.ts';
 

@@ -1,29 +1,17 @@
 ---
 paths:
   - "config/**"
-  - "src/abilities/**"
+  - "src/config/abilities/**"
+  - "src/config/sound-recipe.ts"
+  - "src/config/campaign-rules.ts"
   - "src/sim/**"
-  - "src/sim.ts"
-  - "src/ai.ts"
   - "src/ai/**"
-  - "src/audio.ts"
-  - "src/synth.ts"
-  - "src/sound-recipe.ts"
-  - "src/campaign*"
-  - "src/dominion.ts"
-  - "src/factions.ts"
-  - "src/fight-cues.ts"
-  - "src/gauntlet.ts"
-  - "src/goals.ts"
-  - "src/improvements.ts"
-  - "src/last-ark.ts"
-  - "src/market.ts"
-  - "src/missions.ts"
-  - "src/modes/campaign.ts"
-  - "src/quests.ts"
-  - "src/rival.ts"
-  - "src/upgrades.ts"
-  - "src/vault.ts"
+  - "src/sound/**"
+  - "src/fight-setup/**"
+  - "src/campaign/**"
+  - "src/gauntlet/**"
+  - "src/melee/**"
+  - "src/match/modes/**"
 ---
 
 # How the game should play and sound
@@ -43,8 +31,8 @@ The owner's standing choices. Something new keeps to them; if it can't, ask firs
 
 - A signature changes how its ship plays, and never makes the ship's special pointless.
 - What a place on the map gives stays hidden until it is visited. A quest pays more than a single encounter.
-- A goal that two sides contest, each with a fleet of its own (tug of war, convoy), belongs in the two-team melee (`src/goals.ts`), not among the
-  missions against the computer (`src/missions.ts`).
+- A goal that two sides contest, each with a fleet of its own (tug of war, convoy), belongs in the two-team melee (`src/melee/goals.ts`), not among the
+  missions against the computer (`src/fight-setup/missions.ts`).
 
 ## Sound
 

@@ -2,8 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { room, browser, Room } from './room.ts';
-import { PROTOCOL_VERSION, type Received } from '../src/protocol.ts';
-import type { Release } from '../src/release.ts';
+import { PROTOCOL_VERSION, type Received } from '../src/online/protocol.ts';
+import type { Release } from '../src/browser/release.ts';
 import { TWO, assertSays, assertStarts } from './online-room.ts';
 
 /** Host and guest meet afresh, one of them with this release. */

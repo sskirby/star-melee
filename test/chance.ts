@@ -1,4 +1,4 @@
-// Chance in the tests (not a test file itself): what the game draws (src/chance.ts: teams, ships, seeds; and Math.random) comes out the same in
+// Chance in the tests (not a test file itself): what the game draws (src/maths/chance.ts: teams, ships, seeds; and Math.random) comes out the same in
 // every run, so that no test fails by luck. Each test starts from the same place, whichever ran before it. test/helpers.ts brings this
 // along for the unit tests, and `openGame` and the `page` of e2e/fixtures.ts do the same in the browser.
 //
@@ -7,8 +7,8 @@
 // It names the seed of a file with a failure, which CHANCE_SEED=<seed> then tries again. (e2e too: it prints the seed as it starts.)
 import { afterEach, beforeEach } from 'node:test';
 import { chanceSeed } from './chance-seed.ts';
-import { chance } from '../src/chance.ts';
-import { makeRng } from '../src/util.ts';
+import { chance } from '../src/maths/chance.ts';
+import { makeRng } from '../src/maths/util.ts';
 
 const { seed, random } = chanceSeed();
 export const startOver = (): void => { Math.random = makeRng(seed); chance.state = seed; };

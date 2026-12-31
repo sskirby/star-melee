@@ -2,7 +2,7 @@
 import { test, expect, middle, mouseNoticed, noPixels, openGame, tickUntil, waitForGame } from './fixtures.ts';
 import { plainPictures } from './fakes/painter.ts';
 import type { Page } from '@playwright/test';
-import type { NetLink } from '../src/net.ts';
+import type { NetLink } from '../src/online/net.ts';
 
 const WIDE = { width: 1366, height: 650 }, NARROW = { width: 940, height: 720 };
 

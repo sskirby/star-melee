@@ -5,11 +5,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ability } from './helpers.ts';
 import { byId, duel, run, hold, weightless } from './arena.ts';
-import type { Ship, SimEvent } from '../src/sim.ts';
-import type { Ability, Input, ShipConfig } from '../src/types.ts';
-import { AIPilot } from '../src/ai.ts';
-import { ABILITIES } from '../src/abilities/index.ts';
-import { radians } from '../src/angles.ts';
+import type { Ship, SimEvent } from '../src/sim/sim.ts';
+import type { Ability, Input, ShipConfig } from '../src/config/types.ts';
+import { AIPilot } from '../src/ai/ai.ts';
+import { ABILITIES } from '../src/config/abilities/index.ts';
+import { radians } from '../src/maths/angles.ts';
 import { fireProjectiles, shootDown } from '../src/sim/projectiles.ts';
 
 test('a singularity opens a gravity well that pulls ships in', () => {

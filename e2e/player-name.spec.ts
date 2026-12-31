@@ -1,8 +1,8 @@
 // The box for the player's name. (What counts as a name, and where it is shown: test/player-name.test.ts.)
 import { test, expect, openGame, noPixels } from './fixtures.ts';
 import type { Page } from '@playwright/test';
-import type { NetLink } from '../src/net.ts';
-import type { Received, StartInfo } from '../src/protocol.ts';
+import type { NetLink } from '../src/online/net.ts';
+import type { Received, StartInfo } from '../src/online/protocol.ts';
 
 /** Online as the host, with someone who says only their name. */
 const goOnline = (page: Page, name: string) => page.evaluate((name) => {

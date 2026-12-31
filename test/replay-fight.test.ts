@@ -7,10 +7,10 @@ import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node
 import os from 'node:os';
 import path from 'node:path';
 import { config as game, ships, byId, duel, seated } from './arena.ts';
-import { writeFight, type PlayedAgain } from '../src/fight-report.ts';
-import { AIPilot } from '../src/ai.ts';
-import { Recording } from '../src/replay.ts';
-import { World } from '../src/sim.ts';
+import { writeFight, type PlayedAgain } from '../src/replay/fight-report.ts';
+import { AIPilot } from '../src/ai/ai.ts';
+import { Recording } from '../src/replay/replay.ts';
+import { World } from '../src/sim/sim.ts';
 import { eventOf, harmless, onRelease, playedBy, replay, wasReleased, wordsOf } from '../tools/replay-fight.ts';
 
 const ID = 'ab3bca1d27124f1faef544e6afd7dd3a', LATEST = 'organizations/personal-ifo/issues/7925039307/events/latest/';

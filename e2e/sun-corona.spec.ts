@@ -10,7 +10,7 @@ test('a sun\'s glow cannot black out the screen where it fades to nothing', asyn
   await page.addInitScript(() => {
     const send = WebGL2RenderingContext.prototype.shaderSource;
     WebGL2RenderingContext.prototype.shaderSource = function (shader, source) {
-      const own = 'void shaded()', [head, main] = source.split(own), falls = 'pow(1.0 - out_,'; // (its own code: src/fx/reveal.ts)
+      const own = 'void shaded()', [head, main] = source.split(own), falls = 'pow(1.0 - out_,'; // (its own code: src/render/fx/reveal.ts)
       if (!main?.includes(falls)) { send.call(this, shader, source); return; }
       document.documentElement.dataset.strictCorona = 'yes';
       send.call(this, shader, `${head}

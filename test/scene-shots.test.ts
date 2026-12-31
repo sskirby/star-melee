@@ -1,14 +1,14 @@
-// What the real Renderer (src/render.ts) has in its scene, and how it moves: beams, shots, what they carry and where they end.
+// What the real Renderer (src/render/render.ts) has in its scene, and how it moves: beams, shots, what they carry and where they end.
 // Nothing is drawn (test/scene-game.ts), so how it looks, and that the shaders compile, is checked in e2e/.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Color, Mesh, MeshBasicMaterial, NormalBlending, Raycaster, Vector3 } from 'three';
 import type { Object3D } from 'three';
 import { openGame } from './bare-game.ts';
-import { radians } from '../src/angles.ts';
-import type { Prop } from '../src/props.ts';
-import type { AsteroidView } from '../src/views/asteroid.ts';
-import type { Drone, Projectile, Ship } from '../src/entities.ts';
+import { radians } from '../src/maths/angles.ts';
+import type { Prop } from '../src/render/models/props.ts';
+import type { AsteroidView } from '../src/render/views/asteroid.ts';
+import type { Drone, Projectile, Ship } from '../src/sim/entities.ts';
 import { NO_KEYS, fight, fighting, layMines, near, parts, play, shared, use } from './scene-game.ts';
 
 test('a beam moves with the ship that fired it', async () => {
@@ -232,7 +232,7 @@ for (const [ship, slot] of [['bastion_carrier', 'secondary'], ['ravager_hulk', '
 }
 
 test('every light of a drone, and the exhaust of every shot that has one, takes its player\'s colour, whatever is behind it', async () => {
-  const { buildDrone, buildProjectile, DRONE_TYPES } = await import('../src/props.ts'); // not at the top: it needs the page that bare-game.ts stands in for
+  const { buildDrone, buildProjectile, DRONE_TYPES } = await import('../src/render/models/props.ts'); // not at the top: it needs the page that bare-game.ts stands in for
   const lights = (build: (owner: string) => Prop) => {
     const of = (owner: string) => parts(build(owner).obj, (m) => m.material as MeshBasicMaterial);
     const other = of('#00ff00'), owned = of('#ff0000').filter((m, i) => !m.color.equals(other[i].color));

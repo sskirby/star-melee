@@ -1,8 +1,8 @@
 // Players' cameras following a fight, for the tests of what is in sight (not a test file itself).
-import { World } from '../src/sim.ts';
-import { followWorld, outOfSight } from '../src/framing.ts';
-import type { Asteroid, Ship } from '../src/sim.ts';
-import type { Point } from '../src/entities.ts';
+import { World } from '../src/sim/sim.ts';
+import { followWorld, outOfSight } from '../src/sim/framing.ts';
+import type { Asteroid, Ship } from '../src/sim/sim.ts';
+import type { Point } from '../src/sim/entities.ts';
 
 /**
  * Players' cameras on windows of every shape the game is played in, following

@@ -2,10 +2,10 @@
 // What mines do, and where the campaign has them: test/mines.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { withHazardLevel } from '../src/hazard-level.ts';
-import { World } from '../src/sim.ts';
+import { withHazardLevel } from '../src/sim/hazard-level.ts';
+import { World } from '../src/sim/sim.ts';
 import { byId, calm, config, oneBody } from './arena.ts';
-import type { GameConfig, MinefieldConfig, Positive } from '../src/types.ts';
+import type { GameConfig, MinefieldConfig, Positive } from '../src/config/types.ts';
 
 const shipped = config.centralBody.minefield!;
 const pair = [byId('iron_swarm'), byId('chrome_raider')];

@@ -3,8 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import './fakes/reports.ts'; // (first: see there)
 import { openGame } from './bare-game.ts';
-import { sendVisit } from '../src/usage-sender.ts';
-import type { SentUsage } from '../src/usage-rows.ts';
+import { sendVisit } from '../src/app/usage-sender.ts';
+import type { SentUsage } from '../src/telemetry/usage-rows.ts';
 
 test('a match that ends in the game goes to the service, after the visit', async (t) => {
   const p = await openGame(), sent: SentUsage[] = [];

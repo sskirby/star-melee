@@ -1,8 +1,8 @@
-// Where a finished gauntlet run would stand on the shared list (src/standing.ts).
+// Where a finished gauntlet run would stand on the shared list (src/leaderboard/standing.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ordinal, standingOf, type Standing } from '../src/standing.ts';
-import type { ShownRun } from '../src/sent-run.ts';
+import { ordinal, standingOf, type Standing } from '../src/leaderboard/standing.ts';
+import type { ShownRun } from '../src/leaderboard/sent-run.ts';
 
 const entry = (points: number, name = `P${points}`, ship = 'talon_interceptor'): ShownRun => ({ id: points, name, ship, points, won: 3, of: 8, upgrades: [], repairs: 0, at: 0, balance: null });
 const run = { ship: 'red_marlin', points: 500, won: 4 };

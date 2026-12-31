@@ -1,14 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { diffPatch, mergePatch } from '../src/merge-patch.ts';
-import { checkTweakFiles, findNull, tweakedReadJson, TweakStore, TWEAKS_KEY, exportTweaks, parseTweaks, countFightFiles, applyTweak, ownFiles, tweakedFields, tweakFor } from '../src/tweaks.ts';
-import { loadConfig } from '../src/config.ts';
-import { MIGRATIONS, CONFIG_VERSION, SIGNATURES, migrateTweaks } from '../src/migrations.ts';
-import type { Migration } from '../src/migrations.ts';
-import { describeProblems } from '../src/schema.ts';
-import type { CampaignPlace, GameConfig, Json, TweakFiles } from '../src/types.ts';
-import { rollTheme } from '../src/theme.ts';
+import { diffPatch, mergePatch } from '../src/config/merge-patch.ts';
+import { checkTweakFiles, findNull, tweakedReadJson, TweakStore, TWEAKS_KEY, exportTweaks, parseTweaks, countFightFiles, applyTweak, ownFiles, tweakedFields, tweakFor } from '../src/config/tweaks.ts';
+import { loadConfig } from '../src/config/config.ts';
+import { MIGRATIONS, CONFIG_VERSION, SIGNATURES, migrateTweaks } from '../src/config/migrations.ts';
+import type { Migration } from '../src/config/migrations.ts';
+import { describeProblems } from '../src/config/schema.ts';
+import type { CampaignPlace, GameConfig, Json, TweakFiles } from '../src/config/types.ts';
+import { rollTheme } from '../src/sim/theme.ts';
 import { ability, memoryStorage } from './helpers.ts';
 
 const fsRead = (path: string) => {

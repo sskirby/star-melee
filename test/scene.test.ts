@@ -1,4 +1,4 @@
-// What the real Renderer (src/render.ts) has in its scene, and how it moves: the looks of abilities and of ships, their gauges and fires, the central bodies,
+// What the real Renderer (src/render/render.ts) has in its scene, and how it moves: the looks of abilities and of ships, their gauges and fires, the central bodies,
 // the arrows out of a gravity well, what is built ahead or kept by a new renderer, and what is pointed to out of view. The rest of it: test/scene-*.test.ts.
 // Nothing is drawn (test/scene-game.ts), so how it looks, and that the shaders compile, is checked in e2e/.
 import { test } from 'node:test';
@@ -8,16 +8,16 @@ import type { RingGeometry, ShaderMaterial } from 'three';
 import { openGame } from './bare-game.ts';
 import { duel, seated } from './arena.ts';
 import { shipById } from './helpers.ts';
-import { fromDegrees, toRadians } from '../src/angles.ts';
-import type { Game } from '../src/main.ts';
-import { withUpgrade } from '../src/upgrades.ts';
-import { withChange } from '../src/improvements.ts';
-import type { PropView } from '../src/views/props.ts';
+import { fromDegrees, toRadians } from '../src/maths/angles.ts';
+import type { Game } from '../src/app/main.ts';
+import { withUpgrade } from '../src/fight-setup/upgrades.ts';
+import type { PropView } from '../src/render/views/props.ts';
 import { TEAR_CLOSES } from '../src/sim/fields.ts';
-import { FireView, FoldView, TearView } from '../src/views/fields.ts';
-import type { PowerUp } from '../src/entities.ts';
-import type { PowerUpKind, TweakFiles } from '../src/types.ts';
+import { FireView, FoldView, TearView } from '../src/render/views/fields.ts';
+import type { PowerUp } from '../src/sim/entities.ts';
+import type { PowerUpKind, TweakFiles } from '../src/config/types.ts';
 import { NO_KEYS, fight, fighting, near, play, shared, use } from './scene-game.ts';
+import { withChange } from '../src/config/config.ts';
 
 /** Ability name -> what should show on or around the ship shortly after it fires (a layer of its aura, or a passing effect). */
 const LOOKS: Record<string, string> = {
@@ -148,7 +148,7 @@ test('the scene is still worked out after a change of rules, which makes another
   assert.ok(k.renderer.shipView(k.world!.ships[0].id));
 });
 
-/** The arrows out of the well (src/fx/way-out.ts) of two ships at rest just above the central body that point straight out, the second flown by the computer. */
+/** The arrows out of the well (src/render/fx/way-out.ts) of two ships at rest just above the central body that point straight out, the second flown by the computer. */
 async function sinking(tweaks?: TweakFiles) {
   const { game: k } = await openGame({ tweaks });
   k.startMatch({ ships: ['dominion_wedge', 'dominion_wedge'], humans: [true, false], seed: 5 });
@@ -598,7 +598,7 @@ test('a next ship comes out in place of the lost one, with the player\'s arrow a
 
 for (const kind of ['comet', 'constructor']) {
   test(`a ${kind}, which this game doesn't know, in another browser's world is refused by name`, async () => {
-    const { makeView } = await import('../src/views/index.ts');
+    const { makeView } = await import('../src/render/views/index.ts');
     assert.throws(() => makeView({} as never, { kind, id: 1 } as never), { message: `nothing draws a ${kind}` });
   });
 }
@@ -621,7 +621,7 @@ const OTHER: Record<string, unknown> = { color: '#222222', look: 'storm', type: 
 for (const [kind, of] of Object.entries(BUILT_FROM)) {
   for (const field of Object.keys(of)) {
     test(`a ${kind} with another ${field} needs another view`, async () => {
-      const { builtFrom } = await import('../src/views/index.ts'), thing = { ...of, kind };
+      const { builtFrom } = await import('../src/render/views/index.ts'), thing = { ...of, kind };
       const other = kind === 'ward' && field === 'look' ? { id: 'two' } : OTHER[field] ?? 2;
       assert.notEqual(builtFrom({ ...thing, [field]: other } as never), builtFrom(thing as never));
     });
@@ -629,7 +629,7 @@ for (const [kind, of] of Object.entries(BUILT_FROM)) {
 }
 
 test('a view of a ship or a gate fits no other player\'s, nor their next ship', async () => {
-  const { builtFrom } = await import('../src/views/index.ts'); // (at the top, it would be loaded before there is a page, and paint pictures after all)
+  const { builtFrom } = await import('../src/render/views/index.ts'); // (at the top, it would be loaded before there is a page, and paint pictures after all)
   const w = duel('talon_interceptor', 'talon_interceptor').w, [s, t] = w.ships;
   assert.notEqual(builtFrom(s), builtFrom(t));
   assert.notEqual(builtFrom(s), builtFrom({ ...s, nth: 1 }));

@@ -6,8 +6,8 @@ import { setOut } from './campaign-game.ts';
 import { openGame } from './bare-game.ts';
 import { byId } from './arena.ts';
 import { wellEquipped } from './helpers.ts';
-import type { Game } from '../src/main.ts';
-import type { Ship } from '../src/entities.ts';
+import type { Game } from '../src/app/main.ts';
+import type { Ship } from '../src/sim/entities.ts';
 
 export const NO_KEYS = { thrust: false, left: false, right: false, primary: false, secondary: false };
 

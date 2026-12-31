@@ -1,17 +1,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { loadConfig } from '../src/config.ts';
-import { MAX_BODIES, World } from '../src/sim.ts';
-import { KeyTiming, Lockstep, inputDelayFor } from '../src/lockstep.ts';
-import { packInput, unpackInput } from '../src/packed-input.ts';
-import { SPECTATOR } from '../src/protocol.ts';
-import { saveWorld, loadWorld, hashWorld } from '../src/netstate.ts';
+import { loadConfig } from '../src/config/config.ts';
+import { MAX_BODIES, World } from '../src/sim/sim.ts';
+import { KeyTiming, Lockstep, inputDelayFor } from '../src/online/lockstep.ts';
+import { packInput, unpackInput } from '../src/replay/packed-input.ts';
+import { SPECTATOR } from '../src/online/protocol.ts';
+import { saveWorld, loadWorld, hashWorld } from '../src/sim/netstate.ts';
 import { readJson, randomInputs } from './helpers.ts';
-import { makeRng } from '../src/util.ts';
-import { headingOff, steerToward } from '../src/touch.ts';
-import { normAngle, turnIn } from '../src/angles.ts';
-import type { NetMessage } from '../src/protocol.ts';
-import type { Input } from '../src/types.ts';
+import { makeRng } from '../src/maths/util.ts';
+import { headingOff, steerToward } from '../src/settings/touch.ts';
+import { normAngle, turnIn } from '../src/maths/angles.ts';
+import type { NetMessage } from '../src/online/protocol.ts';
+import type { Input } from '../src/config/types.ts';
 
 const { game, ships } = loadConfig(readJson);
 

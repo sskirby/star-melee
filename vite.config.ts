@@ -15,31 +15,31 @@ const load = <T>(file: string) => import(pathToFileURL(path.join(root, 'src', fi
 /** The rulesHash of config/, for a release: no other copy can send a run to the leaderboard. */
 async function releaseRules(): Promise<string> {
   if (!process.env.GITHUB_SHA) return '';
-  const { loadConfig } = await load<typeof import('./src/config.ts')>('config.ts');
-  const { rulesHash } = await load<typeof import('./src/gauntlet.ts')>('gauntlet.ts');
+  const { loadConfig } = await load<typeof import('./src/config/config.ts')>('config/config.ts');
+  const { rulesHash } = await load<typeof import('./src/gauntlet/gauntlet.ts')>('gauntlet/gauntlet.ts');
   return rulesHash(loadConfig((file) => JSON.parse(readFileSync(path.join(root, file), 'utf8'))));
 }
 
-/** Puts src/page-start.js into each page, before anything that the page loads can fail. */
+/** Puts src/pages/shared/page-start.js into each page, before anything that the page loads can fail. */
 const pageStart = (): Plugin => ({
   name: 'page-start',
   async transformIndexHtml(html) {
-    const { SENTRY_DSN } = await load<typeof import('./src/sentry-dsn.ts')>('sentry-dsn.ts');
+    const { SENTRY_DSN } = await load<typeof import('./src/telemetry/sentry-dsn.ts')>('telemetry/sentry-dsn.ts');
     const { origin, username, pathname } = new URL(SENTRY_DSN);
     const to = { envelope: `${origin}/api${pathname}/envelope/?sentry_version=7&sentry_key=${username}`, release: process.env.GITHUB_SHA ?? 'dev', liveHost: 'sskirby.github.io' };
-    const script = readFileSync(path.join(root, 'src/page-start.js'), 'utf8').replace(/^\s*(\/\/|\/\*\*).*\n/gm, '').replace('REPORT_TO', () => JSON.stringify(to)); // (without the comments)
+    const script = readFileSync(path.join(root, 'src/pages/shared/page-start.js'), 'utf8').replace(/^\s*(\/\/|\/\*\*).*\n/gm, '').replace('REPORT_TO', () => JSON.stringify(to)); // (without the comments)
     return html.replace('<meta charset="utf-8">', (charset) => `${charset}\n  <script>\n${script}  </script>`);
   },
 });
 
-/** What this build is called, and when it was made: src/release.ts. */
+/** What this build is called, and when it was made: src/browser/release.ts. */
 const RELEASE = { id: process.env.GITHUB_SHA ?? 'dev', at: Date.now() };
 
 /** Has the game's page (and the pilot arena's) say which release it is. */
 const releaseName = (): Plugin => ({
   name: 'release-name',
   async transformIndexHtml(html) {
-    const { releaseTag } = await load<typeof import('./src/release.ts')>('release.ts');
+    const { releaseTag } = await load<typeof import('./src/browser/release.ts')>('browser/release.ts');
     return html.replace('</title>', (end) => `${end}\n  ${releaseTag(RELEASE)}`);
   },
 });
@@ -93,7 +93,7 @@ export default defineConfig({
     // A reload shows what is on disk, also in the pages of tools/, which fetch config/.
     headers: { 'Cache-Control': 'no-store' },
   },
-  // The commit this build is made from, and when: which release a page runs (src/release.ts).
+  // The commit this build is made from, and when: which release a page runs (src/browser/release.ts).
   // (Only a release counts its balance version, for the leaderboard: that takes seconds of git, which every start of a server would wait for.)
   define: { __RELEASE__: JSON.stringify(RELEASE.id), __BUILT__: String(RELEASE.at), __RULES__: JSON.stringify(await releaseRules()), __BALANCE__: JSON.stringify(process.env.GITHUB_SHA ? balanceOf(root) : null) },
   // Tailwind writes the CSS for the utility classes the UI uses (styles.css imports it).

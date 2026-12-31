@@ -1,4 +1,4 @@
-// Ship models are built while the menu is up, so that a match starts without a wait (src/ship-yard.ts).
+// Ship models are built while the menu is up, so that a match starts without a wait (src/render/models/ship-yard.ts).
 import { test, expect, openGame, noPixels } from './fixtures.ts';
 import type { Page } from '@playwright/test';
 

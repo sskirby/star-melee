@@ -1,16 +1,16 @@
 // How many ships fight at a time in the campaign, and the aces of its fleet: names and perks for ships that win. (The ark's mods: ark-mods.test.ts.)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Campaign, campaignRules, type CampaignRules, parseCampaign, type FleetShip, type Outcome, type Place } from '../src/campaign.ts';
-import { pickMod } from '../src/ark-mods.ts';
-import { flewIn } from '../src/campaign-battle.ts';
-import { actionsAt, atOnceText, hexInfo, optionText, outcomeText } from '../src/campaign-words.ts';
-import { loadConfig } from '../src/config.ts';
-import { lend, nextTurn, questsOf } from '../src/quests.ts';
+import { Campaign, campaignRules, type CampaignRules, parseCampaign, type FleetShip, type Outcome, type Place } from '../src/campaign/campaign.ts';
+import { pickMod } from '../src/campaign/ark-mods.ts';
+import { flewIn } from '../src/campaign/campaign-battle.ts';
+import { actionsAt, atOnceText, hexInfo, optionText, outcomeText } from '../src/campaign/campaign-words.ts';
+import { loadConfig } from '../src/config/config.ts';
+import { lend, nextTurn, questsOf } from '../src/campaign/quests.ts';
 import { worldOf } from './campaign-player.ts';
 import { equip, readJson, shipById } from './helpers.ts';
-import { hexesOf, type Hex } from '../src/hex.ts';
-import type { CampaignGift, CampaignPlace } from '../src/types.ts';
+import { hexesOf, type Hex } from '../src/maths/hex.ts';
+import type { CampaignGift, CampaignPlace } from '../src/config/types.ts';
 
 const loaded = loadConfig(readJson), { ships, game, gauntlet: { upgrades } } = loaded, shipped = campaignRules(loaded);
 const say = (came: unknown) => outcomeText(came as Outcome, (id) => shipById(ships, id), []);

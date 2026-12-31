@@ -1,14 +1,14 @@
-// Messages too big for PeerJS go in parts (src/message-parts.ts): a saved world gets through
+// Messages too big for PeerJS go in parts (src/online/message-parts.ts): a saved world gets through
 // whole, on every kind of connection, and nothing the other side sends as parts can hurt.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MAX_JOINED_CHARS, PART_CHARS, PartJoiner, inParts } from '../src/message-parts.ts';
-import { NetLink, PeerChannel } from '../src/net.ts';
-import { Lockstep } from '../src/lockstep.ts';
-import { hashWorld, saveWorld } from '../src/netstate.ts';
-import { World } from '../src/sim.ts';
+import { MAX_JOINED_CHARS, PART_CHARS, PartJoiner, inParts } from '../src/online/message-parts.ts';
+import { NetLink, PeerChannel } from '../src/online/net.ts';
+import { Lockstep } from '../src/online/lockstep.ts';
+import { hashWorld, saveWorld } from '../src/sim/netstate.ts';
+import { World } from '../src/sim/sim.ts';
 import type { DataConnection, Peer as PeerType } from 'peerjs';
-import type { NetMessage } from '../src/protocol.ts';
+import type { NetMessage } from '../src/online/protocol.ts';
 import { readJson, randomInputs } from './helpers.ts';
 import { config, byId } from './arena.ts';
 import { FakeConn, FakePeer } from './fakes/peerjs.ts';

@@ -1,11 +1,11 @@
-// A gauntlet run played in the real game and played again from what is sent of it (src/gauntlet-replay.ts).
+// A gauntlet run played in the real game and played again from what is sent of it (src/leaderboard/gauntlet-replay.ts).
 import { afterEach, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { flyRun, goodRun, openReleased } from './gauntlet-player.ts';
-import { GauntletRun, rulesHash } from '../src/gauntlet.ts';
-import { playRun } from '../src/gauntlet-replay.ts';
-import { KeyLog, readKeys } from '../src/run-keys.ts';
-import { MAX_KEYS_LENGTH, SEASON, type SentRun } from '../src/sent-run.ts';
+import { GauntletRun, rulesHash } from '../src/gauntlet/gauntlet.ts';
+import { playRun } from '../src/leaderboard/gauntlet-replay.ts';
+import { KeyLog, readKeys } from '../src/replay/run-keys.ts';
+import { MAX_KEYS_LENGTH, SEASON, type SentRun } from '../src/leaderboard/sent-run.ts';
 
 // (A finished run looks its place up on the leaderboard, which these tests don't have.)
 const { fetch } = globalThis;

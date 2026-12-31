@@ -4,8 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { openGame, words, type BareGame } from './bare-game.ts';
-import { ARENA_PILOTS } from '../src/arena-results.ts';
-import type { NetLink } from '../src/net.ts';
+import { ARENA_PILOTS } from '../src/ai/arena-results.ts';
+import type { NetLink } from '../src/online/net.ts';
 
 /** Play online with someone who never says a word: enough to see this side's screens. */
 const goOnline = (p: BareGame) => p.game.connectOnline({ send() {}, close() {} } as unknown as NetLink, 0, 'TEST');

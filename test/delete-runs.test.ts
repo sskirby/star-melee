@@ -1,14 +1,14 @@
-// Deleting the runs that were sent to the shared leaderboard from this browser (src/sent-runs.ts, src/leaderboard.ts,
-// src/gauntlet-ui.tsx). What the service does then: test/leaderboard.test.ts. Holding the button: e2e/gauntlet.spec.ts.
+// Deleting the runs that were sent to the shared leaderboard from this browser (src/leaderboard/sent-runs.ts, src/leaderboard/leaderboard.ts,
+// src/gauntlet/ui/gauntlet-ui.tsx). What the service does then: test/leaderboard.test.ts. Holding the button: e2e/gauntlet.spec.ts.
 import { clearReports, counted, errors, logs } from './fakes/reports.ts'; // (first: see there)
 import { afterEach, beforeEach, mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, words, type BareGame } from './bare-game.ts';
 import { htmlOf } from './react.ts';
-import { parseSecrets } from '../src/sent-runs.ts';
-import type { SentRun } from '../src/sent-run.ts';
+import { parseSecrets } from '../src/leaderboard/sent-runs.ts';
+import type { SentRun } from '../src/leaderboard/sent-run.ts';
 
-const { DeleteRuns } = await import('../src/gauntlet-ui.tsx'); // (which only bare-game.ts makes Node able to read)
+const { DeleteRuns } = await import('../src/gauntlet/ui/gauntlet-ui.tsx'); // (which only bare-game.ts makes Node able to read)
 
 const KEY = 'starMelee.sentRuns';
 const run = (seed: number): SentRun => ({ release: 'a'.repeat(40), ship: 'talon_interceptor', seed, picks: [0], keys: 'AAAA', points: 9 });

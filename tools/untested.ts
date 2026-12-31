@@ -63,7 +63,7 @@ const wasTried = (m: Mutant) => m.status !== 'Ignored' && m.status !== 'CompileE
 /** What to break and by which tests: the changed files of src/ (or those of them that are asked for, and how many are then `leftAlone`), the tests that the branch changed (`own`), the
  *  others that are about these files (`about`), and the files that no test is about (`alone`). `filesOf`: which files a test is about. `all` has the text of each test file. */
 export function planned(changed: ReadonlyMap<string, Ranges>, all: ReadonlyMap<string, string>, asked: string[] = []) {
-  const can = [...changed].filter(([file, ranges]) => /^src\/(?!config-fields\/).*\.tsx?$/.test(file) && ranges.length); // (config-fields/ is all words)
+  const can = [...changed].filter(([file, ranges]) => /^src\/(?!config\/config-fields\/).*\.tsx?$/.test(file) && ranges.length); // (config-fields/ is all words)
   const wanted = asked.map((path) => relative(ROOT, resolve(ROOT, path)).split(sep).join('/')), isIn = (file: string, path: string) => file === path || file.startsWith(`${path}/`);
   const none = asked.filter((_, i) => !can.some(([file]) => isIn(file, wanted[i])));
   if (none.length) throw new Unable(`Nothing in src/ that can be broken has changed in ${none.join(', ')}`);

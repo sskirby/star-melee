@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { clearReports, counted } from './fakes/reports.ts'; // (first: see there)
 import { openGame, words, type BareGame } from './bare-game.ts';
 import { inALine } from './helpers.ts';
-import type { NetLink } from '../src/net.ts';
+import type { NetLink } from '../src/online/net.ts';
 
 const CONCORD = 'concord_explorer', TALON = 'talon_interceptor';
 

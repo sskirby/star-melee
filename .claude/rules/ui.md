@@ -1,39 +1,36 @@
 ---
 paths:
-  - "src/**/*.tsx"
-  - "src/ui-layout.ts"
-  - "src/gauntlet-words.ts"
-  - "src/mode-ui.ts"
-  - "src/main.ts"
-  - "src/hud.ts"
-  - "src/rewatch.ts"
-  - "src/boot.ts"
-  - "src/editor.ts"
-  - "src/config-text.ts"
-  - "src/config-edits.ts"
-  - "src/touch.ts"
   - "styles.css"
   - "*.html"
+  - "src/**/*.tsx"
+  - "src/**/ui/**"
+  - "src/ui/**"
+  - "src/pages/**"
+  - "src/editor/**"
+  - "src/app/main.ts"
+  - "src/app/rewatch.ts"
+  - "src/settings/touch.ts"
+  - "src/gauntlet/gauntlet-words.ts"
 ---
 
 # UI code
 
-Menus and overlays are React components in `src/ui.tsx`, the HUD's frame in `src/hud-ui.tsx`, the menu's columns in `src/picker-ui.tsx`, the ships' stat sheets in `src/ship-cards.tsx`, and what one mode has of its own in its `*-ui.tsx`. `src/boot.ts` starts the page. `Game`
-in `src/main.ts` (with `MatchFlow`, which it extends) owns the state and calls `this.render()` after changing
+Menus and overlays are React components in `src/ui/ui.tsx`, the HUD's frame in `src/ui/hud-ui.tsx`, the menu's columns in `src/ui/kit/picker-ui.tsx`, the ships' stat sheets in `src/ui/ship-cards.tsx`, and what one mode has of its own in its `*-ui.tsx`. `src/pages/index.ts` starts the page. `Game`
+in `src/app/main.ts` (with `MatchFlow`, which it extends) owns the state and calls `this.render()` after changing
 anything visible; the UI reads `game` and calls its methods. Don't write to the
-DOM from `main.ts`, except the tab's title. What changes every frame, `src/hud.ts` writes there: the
+DOM from `main.ts`, except the tab's title. What changes every frame, `src/ui/hud.ts` writes there: the
 HUD bars, the dimming of its ability labels and the touch controls, the pointers at the edges. The config editor (`editor.ts`) is still plain DOM, around a CodeMirror text box
 (`config-text.ts`); what it drafts, checks and saves is in `config-edits.ts`, which needs no page. The page fetches it all when the
 editor is first opened: import nothing of it at the start.
 
 They are styled with Tailwind utility classes in the markup (Tailwind 4 through
 its Vite plugin). Shared pieces (`Overlay`, `Title`, `Button`, `Panel`, `Card`,
-`Badge`...) live in `src/ui-kit.tsx` and own their classes: use them, and add
+`Badge`...) live in `src/ui/kit/ui-kit.tsx` and own their classes: use them, and add
 one there when a look repeats, rather than copying class lists between screens. The colours, font sizes and base element styles are in
 `styles.css` (`@theme`, `@layer base`): use those names (`text-gold`,
 `border-line`, `bg-panel/85`...) rather than new hex values; `mise run lint` finds those in class names. Plain class names
 next to the utilities (`ship-card`, `sel`, `lost`, `p0`...) are hooks for the
-tests and `src/hud.ts`; keep them. The config editor keeps ordinary CSS in
+tests and `src/ui/hud.ts`; keep them. The config editor keeps ordinary CSS in
 `styles.css`, since it builds its DOM from HTML strings.
 
 On an iPhone with a notch, held sideways, the page reaches the edges of the glass, and `#ui` leaves out the strip at each side that the phone wants kept clear. So give

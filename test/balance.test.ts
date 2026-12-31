@@ -34,12 +34,12 @@ test('the balance version goes up with each commit that changes the fights or th
   assert.equal(version(), 1);
   const shown = commit({ [FIGHTS]: '2' });
   assert.equal(version(), 1, 'the first change is the one that brought the version');
-  assert.equal(adds({ 'src/ui.tsx': 'x' }), 0);
+  assert.equal(adds({ 'src/ui/ui.tsx': 'x' }), 0);
   assert.equal(adds({ [SHIP]: { ...ship, primary: { damage: 2, color: '#fff' } }, [FIGHTS]: '3' }), 1, 'one commit, one version');
   const later = git('rev-parse', 'HEAD');
   assert.equal(adds({ [GAME]: { ...game, arena: { width: 6 } } }), 1);
   assert.equal(adds({ 'config/gauntlet.json': { choices: 4 } }), 1);
-  assert.equal(adds({ 'src/gauntlet.ts': 'x' }), 1);
+  assert.equal(adds({ 'src/gauntlet/gauntlet.ts': 'x' }), 1);
   assert.equal(adds({ 'config/ships/b.json': ship }), 1, 'a new ship');
   git('mv', 'config/ships/b.json', 'config/ships/c.json');
   assert.equal(adds({}), 1, 'another id');
@@ -68,11 +68,12 @@ test('a signature counts once a gauntlet can offer it, and the rest of the campa
   const campaign = (damage: number, rest = 1) => ({ 'config/campaign.json': { signatures: [{ ship: 'a', name: `A${rest}`, change: { damage } }], places: rest } });
   assert.equal(adds(campaign(1)), 0);
   assert.equal(adds(campaign(2)), 0, 'no gauntlet has it yet');
-  assert.equal(adds({ 'src/improvements.ts': 'x' }), 0);
+  assert.equal(adds({ 'src/fight-setup/improvements.ts': 'x' }), 0);
+  assert.equal(adds({ 'src/improvements.ts': 'x' }), 0, 'where it was before src/ had directories');
   assert.equal(adds({ 'config/gauntlet.json': { choices: 4, signature: 0.3 } }), 1);
   assert.equal(adds(campaign(3)), 1);
   assert.equal(adds(campaign(3, 2)), 0, 'its name, and the galaxy\'s places');
-  assert.equal(adds({ 'src/improvements.ts': 'y' }), 1);
+  assert.equal(adds({ 'src/fight-setup/improvements.ts': 'y' }), 1);
 });
 
 // (One test, as above.)
@@ -80,14 +81,38 @@ test('a mission counts once a gauntlet has a map, and so do the flagship and the
   const missions = (seconds: number, name = 'A', tow = 1) => ({ 'config/missions.json': { list: [{ id: 'storm', name, text: name, foe: name, seconds }], goals: { tow } } });
   const campaign = (hp: number, places = 1) => ({ 'config/campaign.json': { flagship: { hp }, places } });
   commit({ ...missions(1), ...campaign(1) });
-  assert.equal(adds({ ...missions(2), ...campaign(2), 'src/gauntlet-map.ts': 'x' }), 0, 'no gauntlet has them yet');
+  assert.equal(adds({ ...missions(2), ...campaign(2), 'src/gauntlet/gauntlet-map.ts': 'x', 'src/gauntlet-map.ts': 'x' }), 0, 'no gauntlet has them yet');
   assert.equal(adds({ 'config/gauntlet.json': { choices: 4, signature: 0.3, missions: [] } }), 1);
   assert.equal(adds(missions(3)), 1);
   assert.equal(adds(missions(3, 'B')), 0, 'its name and words');
   assert.equal(adds(missions(3, 'B', 2)), 0, 'the goals of a melee');
   assert.equal(adds(campaign(3)), 1);
   assert.equal(adds(campaign(3, 2)), 0, 'the galaxy\'s places');
-  assert.equal(adds({ 'src/gauntlet-map.ts': 'y' }), 1);
+  assert.equal(adds({ 'src/gauntlet/gauntlet-map.ts': 'y' }), 1);
+});
+
+/** The files of code that count, at their places before src/ had directories, and now. */
+const MOVED = [['src/gauntlet.ts', 'src/gauntlet/gauntlet.ts'], ['src/gauntlet-map.ts', 'src/gauntlet/gauntlet-map.ts'], ['src/gauntlet-fights.ts', 'src/gauntlet/gauntlet-fights.ts'],
+  ['src/upgrades.ts', 'src/fight-setup/upgrades.ts'], ['src/improvements.ts', 'src/fight-setup/improvements.ts']];
+/** Moves them all in one commit, from holding `was` to holding `is`, with `more` files changed, and gives what that adds. */
+function addedByMove(was: string, is: string, more: Record<string, string> = {}): number {
+  git('rm', '-qr', '--ignore-unmatch', ...MOVED.flat());
+  commit(Object.fromEntries(MOVED.map(([old]) => [old, was])));
+  const before = version()!;
+  git('rm', '-q', ...MOVED.map(([old]) => old));
+  commit({ ...Object.fromEntries(MOVED.map(([, now]) => [now, is])), ...more });
+  return version()! - before;
+}
+const CODE = "// See src/a.ts.\nimport { a } from './a.ts';\nconst rule = 1;\nconst id = 2;\n", ELSEWHERE = "// See src/b/a.ts.\nimport { a } from '../b/a.ts';\nconst rule = 1;\nconst id = 2;\n";
+
+// (One test, as above.)
+test('code that moves to a directory is a change of the balance only if a rule in it changes too', () => {
+  assert.equal(addedByMove(CODE, ELSEWHERE), 0, 'only its imports and comments change');
+  assert.equal(addedByMove(CODE, ELSEWHERE.replace('rule = 1', 'rule = 3')), 1, 'another rule');
+  assert.equal(addedByMove(CODE, `${ELSEWHERE}const more = 4;\n`), 1, 'one more');
+  const without = ELSEWHERE.replace('const id = 2;\n', '');
+  assert.equal(addedByMove(CODE, without, { 'src/ids.ts': 'const id = 2;\n' }), 0, 'a line that goes to another file');
+  assert.equal(addedByMove(CODE, without), 1, 'one that is gone, though that file has the same');
 });
 
 test('a branch merged with all its commits is one change', () => {
@@ -125,7 +150,7 @@ test('a git that doesn\'t get to answer gives no verdict, rather than no version
 
 test('a copy of the game knows the version it was built with', async () => {
   Object.assign(globalThis, { __BALANCE__: 7 });
-  const built = await import(`../src/release.ts?${'built'}`) as typeof import('../src/release.ts');
+  const built = await import(`../src/browser/release.ts?${'built'}`) as typeof import('../src/browser/release.ts');
   delete (globalThis as { __BALANCE__?: number }).__BALANCE__;
   assert.equal(built.BALANCE, 7);
 });

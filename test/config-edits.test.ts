@@ -1,13 +1,13 @@
-// The config editor's work (src/config-edits.ts), without its page: what is drafted, checked, saved and said.
+// The config editor's work (src/editor/config-edits.ts), without its page: what is drafted, checked, saved and said.
 // Its text box, buttons, keys and marks are tested in e2e/editor.spec.ts.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
-import { ConfigEdits, SHIP_LIST, type ListedFile } from '../src/config-edits.ts';
-import { loadConfig } from '../src/config.ts';
-import { CONFIG_VERSION } from '../src/migrations.ts';
-import { TWEAKS_KEY, TweakStore, exportTweaks, tweakedReadJson } from '../src/tweaks.ts';
-import type { Config, Json, TweakFiles } from '../src/types.ts';
+import { ConfigEdits, SHIP_LIST, type ListedFile } from '../src/editor/config-edits.ts';
+import { loadConfig } from '../src/config/config.ts';
+import { CONFIG_VERSION } from '../src/config/migrations.ts';
+import { TWEAKS_KEY, TweakStore, exportTweaks, tweakedReadJson } from '../src/config/tweaks.ts';
+import type { Config, Json, TweakFiles } from '../src/config/types.ts';
 import { readJson, memoryStorage } from './helpers.ts';
 
 const TALON = 'config/ships/talon_interceptor.json', TEAMS = 'config/teams.json';

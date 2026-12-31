@@ -9,7 +9,7 @@ import { passing, save, unjudged, type Checked } from '../tools/leaderboard.ts';
 import { codeOf, JUDGE, judgeNames, postpone, reasonOf, settleKnown } from '../tools/leaderboard-names.ts';
 import { askAll } from '../evals/ask.ts';
 import type { Client } from '../evals/judge.ts';
-import { SEASON, type SentRun, type ShownRun } from '../src/sent-run.ts';
+import { SEASON, type SentRun, type ShownRun } from '../src/leaderboard/sent-run.ts';
 import { leaderboardDatabase } from './fakes/d1.ts';
 
 const RUN: SentRun = { release: 'a'.repeat(40), ship: 'talon_interceptor', seed: 1, picks: [0], keys: 'AAAA', points: 120 };

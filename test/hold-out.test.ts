@@ -2,25 +2,25 @@
 // and what the campaign makes of it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { teamSeats } from '../src/seats.ts';
-import { Campaign, campaignRules, type CampaignRules } from '../src/campaign.ts';
-import { crewLeft, flewIn } from '../src/campaign-battle.ts';
-import { battleResult, holdText, optionText } from '../src/campaign-words.ts';
-import { loadConfig } from '../src/config.ts';
-import { hashWorld } from '../src/netstate.ts';
-import { Recording, Replay } from '../src/replay.ts';
-import { starters } from '../src/sides.ts';
-import { World } from '../src/sim.ts';
+import { teamSeats } from '../src/sim/seats.ts';
+import { Campaign, campaignRules, type CampaignRules } from '../src/campaign/campaign.ts';
+import { crewLeft, flewIn } from '../src/campaign/campaign-battle.ts';
+import { battleResult, holdText, optionText } from '../src/campaign/campaign-words.ts';
+import { loadConfig } from '../src/config/config.ts';
+import { hashWorld } from '../src/sim/netstate.ts';
+import { Recording, Replay } from '../src/replay/replay.ts';
+import { starters } from '../src/sim/sides.ts';
+import { World } from '../src/sim/sim.ts';
 import type { HoldOut } from '../src/sim/hold-out.ts';
 import { damageShip } from '../src/sim/damage.ts';
-import { resultOf } from '../src/teams.ts';
-import type { CampaignGuards } from '../src/types.ts';
+import { resultOf } from '../src/fight-setup/teams.ts';
+import type { CampaignGuards } from '../src/config/types.ts';
 import { setOut } from './campaign-game.ts';
 import { byId, calm, run, weightless, seated } from './arena.ts';
 import { openGame, type BareGame } from './bare-game.ts';
 import { worldOf } from './campaign-player.ts';
 import { readJson, wellEquipped } from './helpers.ts';
-import { battleTheme } from '../src/battle-setting.ts';
+import { battleTheme } from '../src/fight-setup/battle-setting.ts';
 
 const loaded = loadConfig(readJson), { ships, game } = loaded, campaign = campaignRules(loaded);
 const A = byId('iron_swarm'), B = byId('chrome_raider'), C = byId('talon_interceptor');

@@ -1,10 +1,10 @@
 // Each ship's step: timers, energy, status effects, steering and thrust, the
 // abilities it is using, and grapple lines.
 
-import { degrees, normAngle, times, toRadians, turned, turnIn } from '../angles.ts';
-import { inverseMass, kick, limitSpeed, moveApart, pullPerDistance, speedAlong, speedOf, speedToward } from '../motion.ts';
-import { SLOTS } from '../abilities/index.ts';
-import { endsOnRelease } from '../abilities/projectile.ts';
+import { degrees, normAngle, times, toRadians, turned, turnIn } from '../maths/angles.ts';
+import { inverseMass, kick, limitSpeed, moveApart, pullPerDistance, speedAlong, speedOf, speedToward } from './motion.ts';
+import { SLOTS } from '../config/abilities/index.ts';
+import { endsOnRelease } from '../config/abilities/projectile.ts';
 import { EMPTY_INPUT, TRAIL_STEP, afterTurns } from './common.ts';
 import { continueSalvo, endBursts, chargeBeam, chargeShot, useAbility, release, channel, isSwitchedOn, jump, jumpBack } from './abilities.ts';
 import { updateGear } from './gear.ts';
@@ -12,11 +12,11 @@ import { fireBeam } from './beams.ts';
 import { flagshipMultiplier } from './flagship.ts';
 import { paceOf } from './fields.ts';
 import { damageShip, isGuarded, settle } from './damage.ts';
-import type { World } from '../sim.ts';
-import type { Ability, Color, Input, ProjectileAbility, Slot, StatMultipliers, StatusConfig, TetherConfig } from '../types.ts';
-import type { Body, Moving, Ship, Target, Turns } from '../entities.ts';
-import { rampUp } from '../curves.ts';
-import { cos, hypot, sin } from '../trig.ts';
+import type { World } from './sim.ts';
+import type { Ability, Color, Input, ProjectileAbility, Slot, StatMultipliers, StatusConfig, TetherConfig } from '../config/types.ts';
+import type { Body, Moving, Ship, Target, Turns } from './entities.ts';
+import { rampUp } from '../maths/curves.ts';
+import { cos, hypot, sin } from '../maths/trig.ts';
 
 type Keys = Readonly<Partial<Input>>;
 

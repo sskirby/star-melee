@@ -1,18 +1,18 @@
-// The rules of an online game around its matches (OnlineSession in src/online.ts): the picker, starting, ending and rematches, and spectators.
+// The rules of an online game around its matches (OnlineSession in src/online/online.ts): the picker, starting, ending and rematches, and spectators.
 // Two or more sessions talk to each other in one process (test/room.ts). The rest of them: test/online-*.test.ts.
 // How a match ends is also modelled in tla/Match.tla. What shows on the screen is in test/online-screens.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { room, browser, shipped, Room } from './room.ts';
 import type { FakeGame } from './fakes/game.ts';
-import type { NetMessage, Received } from '../src/protocol.ts';
-import type { Channel } from '../src/net.ts';
-import { hashWorld } from '../src/netstate.ts';
-import { NORMAL_CUSTOM } from '../src/custom-hazards.ts';
-import { writeFight } from '../src/fight-report.ts';
-import { Replay } from '../src/replay.ts';
-import type { TweakFiles } from '../src/types.ts';
-import { checkStart } from '../src/received-checks.ts';
+import type { NetMessage, Received } from '../src/online/protocol.ts';
+import type { Channel } from '../src/online/net.ts';
+import { hashWorld } from '../src/sim/netstate.ts';
+import { NORMAL_CUSTOM } from '../src/sim/custom-hazards.ts';
+import { writeFight } from '../src/replay/fight-report.ts';
+import { Replay } from '../src/replay/replay.ts';
+import type { TweakFiles } from '../src/config/types.ts';
+import { checkStart } from '../src/online/received-checks.ts';
 import { TALON, assertStarts, checksOff, crews, destroy, duelUnderway, endWithoutLastKeys, finish, inStep, pickOf, readies, shipIds, states } from './online-room.ts';
 
 test('a spectator who heard the host\'s hello before its own session began still gets the view (as when its welcome was lost and came again)', async () => {

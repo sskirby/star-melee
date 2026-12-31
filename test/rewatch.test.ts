@@ -1,4 +1,4 @@
-// The replay of the fight that is over, as a player steers it: its timeline, its keys, and what it does behind the settings (src/rewatch.ts).
+// The replay of the fight that is over, as a player steers it: its timeline, its keys, and what it does behind the settings (src/app/rewatch.ts).
 // The timeline under a real pointer: e2e/replay.spec.ts. What is drawn after a jump: test/replay-picture.test.ts. The highlights: test/highlight-screens.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

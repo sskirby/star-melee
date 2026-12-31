@@ -7,7 +7,7 @@
   <meta name="robots" content="noindex">
   <link rel="icon" href="../icon.svg?v=3" type="image/svg+xml">
   <!-- How the game is played: how the ships do against their scores, which options get used, and who plays. The numbers are
-       the usage service's totals (services/usage/README.md), worked out in src/usage-figures.ts and shown by src/usage-page.tsx. -->
+       the usage service's totals (services/usage/README.md), worked out in src/pages/shared/usage-figures.ts and shown by src/pages/tools/usage.tsx. -->
   <style>
     :root{color-scheme:dark;--bg:#070b16;--panel:#0d1424;--line:#263050;--ink:#dfe6f3;--dim:#9aa8c4;--blue:#5fa8ff;--gold:#ffd166;--track:#19233b}
     *{box-sizing:border-box;min-width:0}
@@ -61,10 +61,10 @@
   <main id="usage"><p>Loading...</p></main>
   <script type="module">
     import '@fontsource-variable/inter/wght.css';
-    import * as sentry from '../src/sentry.ts';
-    import { startErrorReporting } from '../src/telemetry.ts';
-    import { showUsage } from '../src/usage-page.tsx';
-    import { PROTOCOL_VERSION } from '../src/protocol.ts';
+    import * as sentry from '../src/telemetry/sentry.ts';
+    import { startErrorReporting } from '../src/telemetry/telemetry.ts';
+    import { showUsage } from '../src/pages/tools/usage.tsx';
+    import { PROTOCOL_VERSION } from '../src/online/protocol.ts';
     startErrorReporting(sentry, PROTOCOL_VERSION);
     showUsage(document.getElementById('usage'));
   </script>

@@ -1,16 +1,16 @@
-// The little fights on the How to play screen (src/miniature.ts): what happens in them, and when they are drawn. That
+// The little fights on the How to play screen (src/render/miniature.ts): what happens in them, and when they are drawn. That
 // they show on the page: e2e/how-to-play.spec.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { loadConfig } from '../src/config.ts';
-import type { HazardScene as Scene } from '../src/miniature.ts';
-import type { Config } from '../src/types.ts';
+import { loadConfig } from '../src/config/config.ts';
+import type { HazardScene as Scene } from '../src/render/miniature.ts';
+import type { Config } from '../src/config/types.ts';
 import { openGame } from './bare-game.ts';
 import { readJson } from './helpers.ts';
-import { degrees } from '../src/angles.ts';
-import type { ShipView } from '../src/views/ship.ts';
+import { degrees } from '../src/maths/angles.ts';
+import type { ShipView } from '../src/render/views/ship.ts';
 
-const { HazardScene, hasHazard, MINIATURE } = await import('../src/miniature.ts'); // (once bare-game.ts has made a page: some of what it needs looks for one as it loads)
+const { HazardScene, hasHazard, MINIATURE } = await import('../src/render/miniature.ts'); // (once bare-game.ts has made a page: some of what it needs looks for one as it loads)
 
 const config = loadConfig(readJson);
 const DT = 1 / 60;

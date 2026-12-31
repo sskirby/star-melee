@@ -114,7 +114,7 @@ const FINE = [
 ];
 for (const source of FINE) test(`nothing is wrong with ${source}`, () => assert.deepEqual(broken(source), []));
 
-test('the files with the helpers may write the maths out', () => assert.deepEqual(broken('f(Math.PI * 2)', 'src/angles.ts'), []));
+test('the files with the helpers may write the maths out', () => assert.deepEqual(broken('f(Math.PI * 2)', 'src/maths/angles.ts'), []));
 
 // ---- Colours ----
 
@@ -205,19 +205,19 @@ test('a fault says its line and column', () => {
 });
 
 test('--fix adds the import after the others, by its path from the file', () => {
-  assert.equal(fixed('src/hulls/x.ts', "import { a } from './a.ts';\n\nf(2 * PI);\n", COLORS), "import { a } from './a.ts';\nimport { FULL_TURN } from '../angles.ts';\n\nf(FULL_TURN);\n");
+  assert.equal(fixed('src/render/models/hulls/x.ts', "import { a } from './a.ts';\n\nf(2 * PI);\n", COLORS), "import { a } from './a.ts';\nimport { FULL_TURN } from '../../../maths/angles.ts';\n\nf(FULL_TURN);\n");
 });
 
 test('--fix adds to an import of the same file', () => {
-  assert.equal(fixed('src/x.ts', "import { radians } from './angles.ts';\nf(2 * PI);\n", COLORS), "import { radians, FULL_TURN } from './angles.ts';\nf(FULL_TURN);\n");
+  assert.equal(fixed('src/maths/x.ts', "import { radians } from './angles.ts';\nf(2 * PI);\n", COLORS), "import { radians, FULL_TURN } from './angles.ts';\nf(FULL_TURN);\n");
 });
 
 test('--fix imports a helper once', () => {
-  assert.equal(fixed('test/x.ts', "import './a.ts';\nf(2 * PI, PI * 2);\n", COLORS), "import './a.ts';\nimport { FULL_TURN } from '../src/angles.ts';\nf(FULL_TURN, FULL_TURN);\n");
+  assert.equal(fixed('test/x.ts', "import './a.ts';\nf(2 * PI, PI * 2);\n", COLORS), "import './a.ts';\nimport { FULL_TURN } from '../src/maths/angles.ts';\nf(FULL_TURN, FULL_TURN);\n");
 });
 
 test('--fix keeps the import out of a comment that goes on over more lines', () => {
-  assert.equal(fixed('src/x.ts', "import './a.ts'; /* so\nlong */\nf(2 * PI);\n", COLORS), "import './a.ts';\nimport { FULL_TURN } from './angles.ts'; /* so\nlong */\nf(FULL_TURN);\n");
+  assert.equal(fixed('src/maths/x.ts', "import './a.ts'; /* so\nlong */\nf(2 * PI);\n", COLORS), "import './a.ts';\nimport { FULL_TURN } from './angles.ts'; /* so\nlong */\nf(FULL_TURN);\n");
 });
 
 /** Files where the helper can't simply be imported. */
@@ -226,11 +226,11 @@ const NO_IMPORT = {
   'that imports something else by that name': "import { TURN as FULL_TURN } from './b.ts';\nf(2 * PI);\n",
   'that imports only its type': "import type { FULL_TURN } from './angles.ts';\nf(2 * PI);\n",
 };
-for (const [which, source] of Object.entries(NO_IMPORT)) test(`--fix leaves a file ${which} as it is`, () => assert.equal(fixed('src/x.ts', source, COLORS), source));
+for (const [which, source] of Object.entries(NO_IMPORT)) test(`--fix leaves a file ${which} as it is`, () => assert.equal(fixed('src/maths/x.ts', source, COLORS), source));
 
 test('--fix does not add a value to an import of types', () => {
   const source = "import type { Radians } from './angles.ts';\nf(2 * PI);\n";
-  assert.equal(fixed('src/x.ts', source, COLORS), "import type { Radians } from './angles.ts';\nimport { FULL_TURN } from './angles.ts';\nf(FULL_TURN);\n");
+  assert.equal(fixed('src/maths/x.ts', source, COLORS), "import type { Radians } from './angles.ts';\nimport { FULL_TURN } from './angles.ts';\nf(FULL_TURN);\n");
 });
 
 test('--fix rewrites one inside another', () => assert.equal(rewritten('Math.min(1, Math.hypot(s.vx, s.vy) / 9)'), 'rampUp(speedOf(s), 9)'));
@@ -239,7 +239,7 @@ test('--fix rewrites one inside another', () => assert.equal(rewritten('Math.min
 
 test('all the code is read, and the pages', () => {
   const files = filesToLint();
-  for (const file of ['src/sim.ts', 'src/hulls/kit.ts', 'src/ui.tsx', 'test/lint.test.ts', 'e2e/fixtures.ts', 'live/site.spec.ts', 'tools/lint.ts', 'index.html']) assert.ok(files.includes(file), file);
+  for (const file of ['src/sim/sim.ts', 'src/render/models/hulls/kit.ts', 'src/ui/ui.tsx', 'test/lint.test.ts', 'e2e/fixtures.ts', 'live/site.spec.ts', 'tools/lint.ts', 'index.html']) assert.ok(files.includes(file), file);
 });
 
 /** What the command says and its exit code, in a folder with these files, and what they hold afterwards. */

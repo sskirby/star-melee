@@ -6,13 +6,13 @@ goes on when the host reloads.
 
 | Part | Where |
 |---|---|
-| What is sent, and what each column may hold | `src/usage-rows.ts` |
-| What the game tells of a match: its options, its fights, and how each ship did | `src/match-usage.ts` |
-| What happened in its online games, step by step | `src/online-log.ts` |
-| What it tells of the visit, and sending it all | `src/usage-sender.ts` |
+| What is sent, and what each column may hold | `src/telemetry/usage-rows.ts` |
+| What the game tells of a match: its options, its fights, and how each ship did | `src/match/match-usage.ts` |
+| What happened in its online games, step by step | `src/online/online-log.ts` |
+| What it tells of the visit, and sending it all | `src/app/usage-sender.ts` |
 | The service that takes it, a Cloudflare Worker | `services/usage/worker.ts` |
 | The totals that it counts for the page | `services/usage/totals.ts` |
-| The page, at https://sskirby.github.io/star-melee/tools/usage.html | `tools/usage.html`, `src/usage-page.tsx`, and `src/usage-figures.ts` for the numbers and when one is enough to act on |
+| The page, at https://sskirby.github.io/star-melee/tools/usage.html | `tools/usage.html`, `src/pages/tools/usage.tsx`, and `src/pages/shared/usage-figures.ts` for the numbers and when one is enough to act on |
 | Its database, Cloudflare's D1, with what each column means | `services/usage/migrations/` |
 | Deploying it | `.github/workflows/usage-deploy.yml`, once the account is set up (`services/README.md`) |
 
@@ -53,7 +53,7 @@ ORDER BY max(happened_at) OVER (PARTITION BY visit_id ORDER BY step_number_in_vi
 |---|---|---|
 | `room-opened` | The host has a room code to share | `new`, `after-reload`, `after-reload-new-code` |
 | `joined` | Connected to the other side | `new`, `came-back` |
-| `connecting-failed` | Hosting or joining didn't work, or pressing Join to get back in | The step it was at (`JoinStage`, `src/net.ts`), and what went wrong |
+| `connecting-failed` | Hosting or joining didn't work, or pressing Join to get back in | The step it was at (`JoinStage`, `src/online/net.ts`), and what went wrong |
 | `connecting-given-up` | The player gave up hosting or joining before anyone was connected | The step it was at, `waiting` (a host whose room was open), or `page-closed`, which may be a reload |
 | `knock-failed` | Host: someone tried to join, but the connection never opened | What went wrong |
 | `versions-differ` | The two have different copies of the game, so one has to reload. `other_game_version` is the other's | `own-copy-older`, `own-copy-newer`, `unclear` |
@@ -83,16 +83,16 @@ The key is the secret `USAGE_PAGE_KEY` of the GitHub repository (Settings, Secre
 The deploy hands it on to the service, so run the workflow "Deploy the usage service" after setting or changing it. Whoever reads the totals without the page sends it along:
 `GET /totals` with the header `authorization: Bearer <key>`.
 
-A new option gets a line in `OPTIONS` (`services/usage/totals.ts`) and a name in `src/usage-figures.ts`; a new setting only the name.
+A new option gets a line in `OPTIONS` (`services/usage/totals.ts`) and a name in `src/pages/shared/usage-figures.ts`; a new setting only the name.
 
 ## Another column
 
-Add it to `src/usage-rows.ts` and in a new file in `services/usage/migrations/`, with a default for the rows there are. A page may stay open for days, so
+Add it to `src/telemetry/usage-rows.ts` and in a new file in `services/usage/migrations/`, with a default for the rows there are. A page may stay open for days, so
 the service must go on taking messages without the new column, with a value that says it isn't known.
 
 ## Another word in a column
 
-Many columns take only the words that `src/usage-rows.ts` lists (`oneOf`). The service refuses a whole match for one word that it doesn't know, and a page that
+Many columns take only the words that `src/telemetry/usage-rows.ts` lists (`oneOf`). The service refuses a whole match for one word that it doesn't know, and a page that
 is open keeps the words of its own release until it is loaded again. So the service has to know every word that any open page may send:
 
 - **A new word** is listed in a PR of its own, which is live before the one by which the game sends it: the two deploy apart, in no fixed order.

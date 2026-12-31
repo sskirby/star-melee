@@ -5,12 +5,12 @@ import assert from 'node:assert/strict';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { openGame, type BareGame } from './bare-game.ts';
 import { flyRun, openReleased } from './gauntlet-player.ts';
-import { loadDayRuns, parseDayRuns, parseLocalChoices, saveDayRun } from '../src/choices.ts';
-import { DAYS_KEPT, dayName, type DayRun } from '../src/day.ts';
-import { readDay } from '../src/daily.ts';
-import { GauntletRun } from '../src/gauntlet.ts';
-import { playRun } from '../src/gauntlet-replay.ts';
-import { asSentRun, type SentRun, type ShownRun } from '../src/sent-run.ts';
+import { loadDayRuns, parseDayRuns, parseLocalChoices, saveDayRun } from '../src/match/choices.ts';
+import { DAYS_KEPT, dayName, type DayRun } from '../src/leaderboard/day.ts';
+import { readDay } from '../src/leaderboard/daily.ts';
+import { GauntletRun } from '../src/gauntlet/gauntlet.ts';
+import { playRun } from '../src/leaderboard/gauntlet-replay.ts';
+import { asSentRun, type SentRun, type ShownRun } from '../src/leaderboard/sent-run.ts';
 
 const DAY = 20811, HOUR = 60 * 60_000;
 /** What everyone flies today. (Its seed has to bring the player of test/gauntlet-player.ts more than two wins.) */
@@ -27,7 +27,7 @@ beforeEach(() => {
   days = (day = DAY) => ({ today: DAY, left: HOUR, run: day === DAY ? RUN : { ...RUN, day, ship: 'red_marlin' }, runs: day === DAY ? [SHOWN] : [] });
   globalThis.fetch = async (at, init) => {
     const url = new URL(String(at)), day = url.searchParams.get('day');
-    if (url.origin === location.origin) return new Response(''); // (the game's own page, for a newer release: src/updates.ts)
+    if (url.origin === location.origin) return new Response(''); // (the game's own page, for a newer release: src/app/updates.ts)
     asked.push({ url: `${url.pathname}${url.search}`, ...(init?.body && { body: JSON.parse(String(init.body)) }) });
     if (init?.method === 'POST') return new Response('{"taken":true}');
     const said = days(day === null ? undefined : Number(day));

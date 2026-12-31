@@ -2,7 +2,7 @@
 // the test (a function the test exposes on the page, window.__relay) to the other page's
 // deliver(). No WebRTC and no matchmaking server.
 import type { Page } from '@playwright/test';
-import type { NetMessage } from '../../src/protocol.ts';
+import type { NetMessage } from '../../src/online/protocol.ts';
 
 /** The stand-in for a NetLink: messages go through the test (window.__relay) to the other page's deliver(). */
 export interface FakeLink {

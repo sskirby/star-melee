@@ -1,11 +1,11 @@
-// What online play has to know of every kind of thing in a fight (src/things.ts). That none is forgotten is for the type check.
+// What online play has to know of every kind of thing in a fight (src/sim/things.ts). That none is forgotten is for the type check.
 import './chance.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { duel } from './arena.ts';
-import { hashWorld, loadWorld, saveWorld } from '../src/netstate.ts';
-import type { World } from '../src/sim.ts';
-import { bodiesIn, LISTS } from '../src/things.ts';
+import { hashWorld, loadWorld, saveWorld } from '../src/sim/netstate.ts';
+import type { World } from '../src/sim/sim.ts';
+import { bodiesIn, LISTS } from '../src/sim/things.ts';
 
 const fight = () => duel('talon_interceptor', 'hive_kraken').w;
 
@@ -55,7 +55,7 @@ function oneOfEverything(): Partial<Record<keyof World, unknown>> {
   };
 }
 
-// Players on two releases with the same PROTOCOL_VERSION compare these, so any change of it needs a new version (src/protocol.ts).
+// Players on two releases with the same PROTOCOL_VERSION compare these, so any change of it needs a new version (src/online/protocol.ts).
 test('the fingerprint of a world is the same as in the releases with this PROTOCOL_VERSION', () => {
   assert.equal(hashWorld(oneOfEverything() as World), 2301509202);
 });

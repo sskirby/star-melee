@@ -1,6 +1,6 @@
 // Bodies bumping into each other, and shots hitting things.
 
-import { inverseMass, kick, moveApart, speedAlong } from '../motion.ts';
+import { inverseMass, kick, moveApart, speedAlong } from './motion.ts';
 import { isExposed, isLoose, isSolidRock, LATCHING } from './common.ts';
 import { clawsCatch } from './claw.ts';
 import { shootDown, goOff, endShot, afflict, stopShot, ricochet, push, spendOnShot, isArmedMine, setOffMine } from './projectiles.ts';
@@ -11,11 +11,11 @@ import { evades, damage, isSoaked, damageShip, damageAsteroid, destroyAsteroid, 
 import { banks, builtInRam, eatRocks } from './gear.ts';
 import { flagshipRam, hullId, isInHull, partsOffBody, pushOut, spendFlagshipRam, touchesHull } from './flagship.ts';
 import { solidStructures, structures } from './platforms.ts';
-import { abilitiesOfType } from '../abilities/index.ts';
-import { hypot } from '../trig.ts';
+import { abilitiesOfType } from '../config/abilities/index.ts';
+import { hypot } from '../maths/trig.ts';
 import { isChanging } from './new-body.ts';
-import type { World } from '../sim.ts';
-import type { Asteroid, Body, Point, Projectile, Ship, SolidBody } from '../entities.ts';
+import type { World } from './sim.ts';
+import type { Asteroid, Body, Point, Projectile, Ship, SolidBody } from './entities.ts';
 
 /** Bounce two bodies apart; returns the closing speed along the normal (0 if not touching). */
 export function bounce(world: World, a: Body, b: Body | SolidBody, restitution: number): number {

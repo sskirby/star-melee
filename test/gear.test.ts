@@ -3,18 +3,18 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { byId, duel, hold, run, ships, weightless, withAbility } from './arena.ts';
 import { ability, readJson } from './helpers.ts';
-import { loadConfig } from '../src/config.ts';
-import { withUpgrade } from '../src/upgrades.ts';
-import { fromDegrees, normAngle, radians, toDegrees, FULL_TURN } from '../src/angles.ts';
-import { courseOf, speedOf } from '../src/motion.ts';
-import { hashWorld, loadWorld, saveWorld } from '../src/netstate.ts';
-import { World, type Drone } from '../src/sim.ts';
+import { loadConfig } from '../src/config/config.ts';
+import { withUpgrade } from '../src/fight-setup/upgrades.ts';
+import { fromDegrees, normAngle, radians, toDegrees, FULL_TURN } from '../src/maths/angles.ts';
+import { courseOf, speedOf } from '../src/sim/motion.ts';
+import { hashWorld, loadWorld, saveWorld } from '../src/sim/netstate.ts';
+import { World, type Drone } from '../src/sim/sim.ts';
 import { collide } from '../src/sim/collisions.ts';
 import { scorch } from '../src/sim/fields.ts';
 import { bankCourse, layMine } from '../src/sim/gear.ts';
 import { ricochet, spawnProjectile } from '../src/sim/projectiles.ts';
-import type { Asteroid, Projectile, SimEvent } from '../src/entities.ts';
-import type { Ability, FittedShip, Gear, ShipConfig } from '../src/types.ts';
+import type { Asteroid, Projectile, SimEvent } from '../src/sim/entities.ts';
+import type { Ability, FittedShip, Gear, ShipConfig } from '../src/config/types.ts';
 
 const { gauntlet } = loadConfig(readJson);
 /** The ship with these of the shipped upgrades. */

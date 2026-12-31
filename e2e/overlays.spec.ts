@@ -1,7 +1,7 @@
-// The menu and the overlays (drawn by src/ui.tsx) follow the game's state and drive it with clicks.
+// The menu and the overlays (drawn by src/ui/ui.tsx) follow the game's state and drive it with clicks.
 import { test, expect, noPixels, openGame, resize } from './fixtures.ts';
 import type { Locator, Page } from '@playwright/test';
-import type { NetLink } from '../src/net.ts';
+import type { NetLink } from '../src/online/net.ts';
 
 test.use({ viewport: { width: 1400, height: 900 } });
 

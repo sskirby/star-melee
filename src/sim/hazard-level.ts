@@ -1,0 +1,78 @@
+// How busy the arena is: the hazard level picked on the menu (low, normal or
+// high) scales the config for one match. Each level is a multiplier from
+// game.json `hazardMultipliers`; the multiplier makes stars and black holes come
+// up more often (their weight), lets the central body grow bigger (the top of
+// its size range, by the square root of the multiplier, since gravity grows
+// with the cube of the size),
+// makes flares and jets come more often (m times as many a minute: their calm
+// spell shrinks to fit), gives more planets a defense platform or a minefield, and makes more
+// asteroids (their count) come back sooner (their respawn delay). A player can
+// also pick each hazard on its own: src/sim/custom-hazards.ts.
+//
+// Pure data: no three.js, so the headless simulator can use it too.
+
+import { withCustomHazards, type CustomHazards } from './custom-hazards.ts';
+import { reachIn } from './hazards.ts';
+import type { GameConfig, Range, HazardLevel } from '../config/types.ts';
+
+/** A level, or each hazard picked on its own. */
+export type Hazards = HazardLevel | CustomHazards;
+
+/** The levels, as the menu lists them. */
+export const HAZARD_LEVELS: readonly HazardLevel[] = ['low', 'normal', 'high'];
+
+/** What a multiplier of 0 counts as, for next to no hazards: they are divided by it. */
+const LEAST_MULTIPLIER = 0.01;
+
+export const isHazardLevel = (v: unknown): v is HazardLevel => (HAZARD_LEVELS as readonly unknown[]).includes(v);
+
+/** However big the multiplier, no more asteroids than the config itself may ask for (Count, src/config/types.ts): more is too many to move in time. */
+export const MOST_ASTEROIDS = 500;
+/** The same for a planet's defense platforms (`perPlanet`, src/config/types.ts). */
+export const MOST_PLATFORMS = 20;
+
+/** The multiplier a level stands for in this config. (Hazards picked one by one have none.) */
+export function hazardMultiplier(game: GameConfig, level: Hazards): number {
+  if (typeof level === 'object') return 1;
+  return game.hazardMultipliers[level] || LEAST_MULTIPLIER;
+}
+
+/**
+ * `game` with its hazards scaled for `level`, or as they were picked one by one. At a multiplier of 1 (normal)
+ * it is `game` itself, untouched, so a normal match is exactly what the config says.
+ */
+export function withHazardLevel(game: GameConfig, level: Hazards): GameConfig {
+  if (typeof level === 'object') return withCustomHazards(game, level);
+  const m = hazardMultiplier(game, level);
+  if (m === 1) return game;
+  const g = structuredClone(game);
+  const v = g.variety;
+  // Only the kinds that have a hazard: planets keep their weight.
+  for (const t of v.centralBodyTypes) if (t.kind === 'star' || t.kind === 'blackHole') t.weight = (t.weight ?? 1) * m;
+  // Only how far the range reaches past 1x, and by the square root: a 2x size
+  // would be 8x the pull, and even 1.5x is more than the slowest ships can climb out of.
+  const [lo, hi] = v.centralBodyRadiusMultiplier;
+  if (hi > 1) v.centralBodyRadiusMultiplier = [lo, Math.max(lo, 1 + (hi - 1) * Math.sqrt(m))];
+  sooner(g, m);
+  const cb = g.centralBody;
+  if (cb.defensePlatforms) cb.defensePlatforms.perPlanet = Math.min(MOST_PLATFORMS, cb.defensePlatforms.perPlanet * m);
+  if (cb.minefield) cb.minefield.share = Math.min(1, cb.minefield.share * m);
+  const a = g.asteroids;
+  a.count = [Math.min(MOST_ASTEROIDS, Math.round(a.count[0] * m)), Math.min(MOST_ASTEROIDS, Math.round(a.count[1] * m))];
+  a.respawnDelay /= m;
+  return g;
+}
+
+/** Make this config's flares and jets come `m` times as often. */
+export function sooner(g: GameConfig, m: number): void {
+  // A whole cycle (calm, warning, then the flare or the jets) takes 1/m as long, so they
+  // come m times as often; only the calm spell can give, and it can't go below nothing.
+  const { centralBody: cb } = g, quicker = (interval: Range, rest: number): Range =>
+    [Math.max(0, (interval[0] + rest) / m - rest), Math.max(0, (interval[1] + rest) / m - rest)];
+  // A flare lasts as long as its front takes to roll from the surface to its reach (a body of the configured size).
+  if (cb.solarFlares) {
+    const f = cb.solarFlares;
+    f.interval = quicker(f.interval, f.warning + (reachIn(g.arena, f.reach) - cb.radius) / f.speed);
+  }
+  if (cb.ionJets) cb.ionJets.interval = quicker(cb.ionJets.interval, cb.ionJets.warning + cb.ionJets.duration);
+}

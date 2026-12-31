@@ -1,10 +1,10 @@
-// The config that the hull gallery and the sound board show (src/page-config.ts).
+// The config that the hull gallery and the sound board show (src/pages/shared/page-config.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import './chance.ts';
-import { pageConfig } from '../src/page-config.ts';
-import { exportTweaks, TweakStore } from '../src/tweaks.ts';
-import type { TweakFiles } from '../src/types.ts';
+import { pageConfig } from '../src/pages/shared/page-config.ts';
+import { exportTweaks, TweakStore } from '../src/config/tweaks.ts';
+import type { TweakFiles } from '../src/config/types.ts';
 
 const TALON = 'config/ships/talon_interceptor.json';
 

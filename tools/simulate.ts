@@ -17,7 +17,7 @@ import { availableParallelism } from 'node:os';
 import { parseArgs } from 'node:util';
 import { Worker } from 'node:worker_threads';
 import { fitScores, loadRoster, recordOf, type Fight, type ShipRecord } from './fights.ts';
-import { ROSTER_LINE, scoreAt } from '../src/score-line.ts';
+import { ROSTER_LINE, scoreAt } from '../src/pages/shared/score-line.ts';
 import type { Batch, Orders } from './fight-worker.ts';
 
 /** Fights handed to a thread at a time. */
@@ -125,5 +125,5 @@ died, by flying into the central body, a singularity or an asteroid, or in the f
 die the fight is a draw. "special unused" is the % of its fights in which it never used
 its special.`);
 if (line) {
-  console.log(`"fits" is the score that goes with the win rate: ${line.base.toFixed(1)} + ${line.perWin.toFixed(1)} x win rate, ${wholeRoster ? 'fitted to this run' : 'as when the scores were last set (ROSTER_LINE in src/score-line.ts)'}.`);
+  console.log(`"fits" is the score that goes with the win rate: ${line.base.toFixed(1)} + ${line.perWin.toFixed(1)} x win rate, ${wholeRoster ? 'fitted to this run' : 'as when the scores were last set (ROSTER_LINE in src/pages/shared/score-line.ts)'}.`);
 }

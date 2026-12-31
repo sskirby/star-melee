@@ -2,16 +2,16 @@
 // computer pilot goes for them.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { World, type SimEvent } from '../src/sim.ts';
-import { AIPilot } from '../src/ai.ts';
+import { World, type SimEvent } from '../src/sim/sim.ts';
+import { AIPilot } from '../src/ai/ai.ts';
 import { ability } from './helpers.ts';
-import { normAngle, radians, FULL_TURN } from '../src/angles.ts';
-import { hashWorld, loadWorld, saveWorld } from '../src/netstate.ts';
+import { normAngle, radians, FULL_TURN } from '../src/maths/angles.ts';
+import { hashWorld, loadWorld, saveWorld } from '../src/sim/netstate.ts';
 import { spawnPowerUp } from '../src/sim/power-ups.ts';
 import { burst } from '../src/sim/projectiles.ts';
 import { byId, calm, config, duel, game, oneBody, run, still, weightless } from './arena.ts';
-import type { BuffAbility, GameConfig, PowerUpKind } from '../src/types.ts';
-import { speedOf } from '../src/motion.ts';
+import type { BuffAbility, GameConfig, PowerUpKind } from '../src/config/types.ts';
+import { speedOf } from '../src/sim/motion.ts';
 
 /** `rules` with power-ups on. */
 const withPowerUps = (rules: GameConfig, patch: Partial<GameConfig['powerUps']> = {}): GameConfig => ({ ...rules, powerUps: { ...config.powerUps, ...patch } });

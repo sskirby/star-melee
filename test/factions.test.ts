@@ -1,19 +1,19 @@
-// The factions of the campaign's galaxy (src/factions.ts): whose space is whose, what earns trust, and the ships they share.
+// The factions of the campaign's galaxy (src/campaign/factions.ts): whose space is whose, what earns trust, and the ships they share.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Campaign, campaignRules, type CampaignRules, parseCampaign, type Outcome } from '../src/campaign.ts';
-import { hexInfo, nextShipText, outcomeText, shipCard } from '../src/campaign-words.ts';
-import { loadConfig } from '../src/config.ts';
-import { factionCard, factionsOf, type FactionState, helped, holdsHome, knownFactions, localShips, lostHome, ownerOf, pickShip, shipPick, sized, sizeOf, SIZES, sizeText } from '../src/factions.ts';
-import { hexDistance, sameHex, type Hex } from '../src/hex.ts';
-import { advance, both, cardOf, fail, questsOf, takeOn } from '../src/quests.ts';
-import { linesOver } from '../src/campaign-map.ts';
+import { Campaign, campaignRules, type CampaignRules, parseCampaign, type Outcome } from '../src/campaign/campaign.ts';
+import { hexInfo, nextShipText, outcomeText, shipCard } from '../src/campaign/campaign-words.ts';
+import { loadConfig } from '../src/config/config.ts';
+import { factionCard, factionsOf, type FactionState, helped, holdsHome, knownFactions, localShips, lostHome, ownerOf, pickShip, shipPick, sized, sizeOf, SIZES, sizeText } from '../src/campaign/factions.ts';
+import { hexDistance, sameHex, type Hex } from '../src/maths/hex.ts';
+import { advance, both, cardOf, fail, questsOf, takeOn } from '../src/campaign/quests.ts';
+import { linesOver } from '../src/campaign/ui/campaign-map.ts';
 import { setOut } from './campaign-game.ts';
 import { openGame } from './bare-game.ts';
 import { equip, readJson, wellEquipped } from './helpers.ts';
-import { upgraded } from '../src/upgrades.ts';
-import type { CampaignFaction } from '../src/types.ts';
-import { clamp } from '../src/util.ts';
+import { upgraded } from '../src/fight-setup/upgrades.ts';
+import type { CampaignFaction } from '../src/config/types.ts';
+import { clamp } from '../src/maths/util.ts';
 
 const loaded = loadConfig(readJson), { ships, gauntlet: { upgrades } } = loaded, shipped = campaignRules(loaded);
 const { trust, steps, reach, apart, list } = shipped.factions;

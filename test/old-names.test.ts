@@ -1,9 +1,9 @@
-// What players saved while the game was called Kirby Melee is still theirs (takeOldNames, src/storage.ts).
+// What players saved while the game was called Kirby Melee is still theirs (takeOldNames, src/browser/storage.ts).
 import './chance.ts';
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
-import { forget, keep, takeOldNames, whenNotKept } from '../src/storage.ts';
-import { exportTweaks, parseTweaks } from '../src/tweaks.ts';
+import { forget, keep, takeOldNames, whenNotKept } from '../src/browser/storage.ts';
+import { exportTweaks, parseTweaks } from '../src/config/tweaks.ts';
 
 /** A browser's storage that holds this, with room for so many characters. */
 function storage(holds: Record<string, string>, room = Infinity): Storage {

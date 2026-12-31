@@ -1,6 +1,6 @@
 // The totals of how the game is played, as the service (services/usage/worker.ts) counts them and the usage page (tools/usage.html) gets them: never a
 // row of one visit or match. They come in slices, by what can be picked on the page. A visit is in one slice only, with
-// all its matches, so the page adds up the slices it wants (src/usage-figures.ts), and one count does for every choice.
+// all its matches, so the page adds up the slices it wants (src/pages/shared/usage-figures.ts), and one count does for every choice.
 //
 // Bots are left out, and so are visits to the pilot arena. Anyone can send made-up matches, so names and values are cut to a length that the kept totals have room for.
 

@@ -1,7 +1,7 @@
 // The tabs of the menu: what the one that is on says is picked, and the options that it opens. (A press on them, and where they are: e2e/menu.spec.ts.)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { NetLink } from '../src/net.ts';
+import type { NetLink } from '../src/online/net.ts';
 import { openGame, words, type BareGame } from './bare-game.ts';
 
 /** What the tab that is on says: its name, and under it what is picked. */

@@ -1,10 +1,10 @@
 // Small pieces shared by the simulation's systems (src/sim/*.ts).
 
-import type { Radians } from '../angles.ts';
-import type { Ability, BeamAbility, DroneType, Input, ProjectileAbility, TeleportAbility } from '../types.ts';
-import type { World } from '../sim.ts';
-import type { Ray } from '../ray.ts';
-import type { Asteroid, Drone, Mine, Part, Platform, Projectile, Ship, ShotSpec, SolidBody, Transport } from '../entities.ts';
+import type { Radians } from '../maths/angles.ts';
+import type { Ability, BeamAbility, DroneType, Input, ProjectileAbility, TeleportAbility } from '../config/types.ts';
+import type { World } from './sim.ts';
+import type { Ray } from './ray.ts';
+import type { Asteroid, Drone, Mine, Part, Platform, Projectile, Ship, ShotSpec, SolidBody, Transport } from './entities.ts';
 
 export const EMPTY_INPUT: Readonly<Input> = Object.freeze({ thrust: false, left: false, right: false, primary: false, secondary: false });
 /** The side of what belongs to no player (a mine, a neutral platform), so it is everybody's enemy. */

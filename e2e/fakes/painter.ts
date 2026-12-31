@@ -1,8 +1,8 @@
-// A stand-in for the workers that paint the game's pictures (src/texture-worker.ts): it answers at once, with plain
+// A stand-in for the workers that paint the game's pictures (src/render/textures/texture-worker.ts): it answers at once, with plain
 // pictures of the right size. Painting the real ones takes a CI machine several seconds for each sky and planet. For tests
 // that need the pictures to be there, not what is in them. The real workers: planets.spec.ts.
 import type { Page } from '@playwright/test';
-import type { JobReply, JobRequest, TextureJob, runHere } from '../../src/texgen.ts';
+import type { JobReply, JobRequest, TextureJob, runHere } from '../../src/render/textures/texgen.ts';
 
 /** What a job makes, all in one colour. (This goes to the page as text, so it can use nothing from outside. test/fake-painter.test.ts compares its sizes with the real ones.) */
 export function paintPlain(job: TextureJob): ReturnType<typeof runHere> {

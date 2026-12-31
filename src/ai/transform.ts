@@ -1,6 +1,6 @@
 // When the computer pilot changes its ship's mode.
 
-import type { TransformAbility } from '../types.ts';
+import type { TransformAbility } from '../config/types.ts';
 import type { AbilityRules } from './rule.ts';
 import { shotCost, dogfightDistance } from './weapons.ts';
 

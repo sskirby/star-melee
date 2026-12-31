@@ -14,12 +14,12 @@ mise run pilots one.js --logs                 # and what the pilot logged in its
 
 | Part | Where |
 |---|---|
-| The sandbox, and flying a ship with what is in it | `src/guest-pilot.ts` |
-| What a pilot is told | `src/pilot-view.ts` |
+| The sandbox, and flying a ship with what is in it | `src/ai/guest-pilot.ts` |
+| What a pilot is told | `src/ai/pilot-view.ts` |
 | Who fights whom in which ships, and one fight | `pilots/bouts.ts` |
 | Many fights at once, and stopping a pilot that hangs | `pilots/pool.ts`, `pilots/bout-worker.ts` |
 | The ratings | `pilots/ratings.ts` |
-| The arena's page: who took part, the ratings, and playing the fights | `pilots/arena/`, `arena.html`, `src/arena-page.tsx` |
+| The arena's page: who took part, the ratings, and playing the fights | `pilots/arena/`, `arena.html`, `src/pages/arena.tsx` |
 | The fights that the page shows, and flying them anew | `public/arena-fights.json`, `tools/arena-fights.ts` |
 | AI models that write pilots | [`pilots/authors/`](authors/README.md) |
 | AI models that build pilots with tools, and their grades | [`pilots/workshop/`](workshop/README.md) |

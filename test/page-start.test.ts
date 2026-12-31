@@ -1,11 +1,11 @@
-// What the page reports by itself while none of the game's code runs (src/page-start.js), in an imitation of a page.
+// What the page reports by itself while none of the game's code runs (src/pages/shared/page-start.js), in an imitation of a page.
 // That it is in the built pages: test/vite-config.test.ts. In a browser: e2e/telemetry.spec.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
-const SCRIPT = readFileSync(new URL('../src/page-start.js', import.meta.url), 'utf8');
+const SCRIPT = readFileSync(new URL('../src/pages/shared/page-start.js', import.meta.url), 'utf8');
 const TO = { envelope: 'https://sentry.example/envelope', release: 'abc123', liveHost: 'live.example' };
 const LIVE = 'https://live.example/star-melee/', GAME = `${LIVE}assets/index-1.js`;
 
