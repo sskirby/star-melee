@@ -70,7 +70,7 @@ export const VISIT = {
 export const MATCH = {
   match_id: isId,
   shared_online_match_id: orNull(word),
-  /** 'watching' is the old word for 'spectator', and kept as that (usage/worker.ts). The game still sends it, until a service that knows both is live. */
+  /** 'watching' is the old word for 'spectator', and kept as that (usage/worker.ts). The last release to send it is e19971a, of 31 December 2026 (UTC). */
   browser_role: oneOf('local', 'host', 'guest', 'spectator', 'watching'),
   mode: oneOf('melee', 'gauntlet', 'campaign', 'practice'),
   melee_sides: oneOf('duel', 'free', 'teams', 'pve', 'not-applicable'),

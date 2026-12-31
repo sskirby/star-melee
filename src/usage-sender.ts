@@ -65,7 +65,7 @@ export function sendVisit(page: VisitRow['page_name']): void {
 /** A match has ended, or was left. (The visit goes along, in case its own message was lost.) */
 export function sendUsage(match: SentMatch): void {
   if (!reports || !row) return;
-  if (match.browser_role !== 'watching') keep(PLAYED_KEY, String((howMany() || 0) + 1));
+  if (match.browser_role !== 'spectator') keep(PLAYED_KEY, String((howMany() || 0) + 1));
   send(match);
 }
 

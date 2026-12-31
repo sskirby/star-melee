@@ -32,7 +32,7 @@ test('both players of an online match send it, by a name that they share', async
 
 test('each says what it was in the match, whoever watches too', async () => {
   const [host, guest, watcher] = await wonOnline({ watched: true });
-  assert.deepEqual([host, guest, watcher].map((m) => m.browser_role), ['host', 'guest', 'watching']);
+  assert.deepEqual([host, guest, watcher].map((m) => m.browser_role), ['host', 'guest', 'spectator']);
 });
 
 test('only the host of an online match sends its fights', async () => {
