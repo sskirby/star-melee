@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Color, Mesh, MeshBasicMaterial, NormalBlending, Raycaster, Vector3 } from 'three';
-import type { Object3D, ShaderMaterial } from 'three';
+import type { Object3D } from 'three';
 import { openGame } from './bare-game.ts';
 import { radians } from '../src/angles.ts';
 import type { Prop } from '../src/props.ts';
@@ -122,16 +122,16 @@ test('a flak shell bursts into a cloud that is there while it hangs, and goes wh
   k.tick(1 / 60);
   const clouds = [...w.zones];
   assert.equal(clouds.length, 6, 'the whole ring burst');
-  for (const z of clouds) {
-    const parts = (r.views.get(z.id) as unknown as { obj: Object3D }).obj.children as Mesh<never, ShaderMaterial>[];
+  const { smoke, flash } = r.clouds;
+  assert.deepEqual([smoke.live, flash.live], [6, 6], 'smoke and fire');
+  clouds.forEach((z, i) => {
     assert.equal(z.look, 'flak');
-    assert.deepEqual(parts.map((p) => p.material.type), ['ShaderMaterial', 'ShaderMaterial'], 'smoke and fire');
     const age = z.duration - z.t - (1 - k.stepShare) * w.dt; // (as drawn, between the last two steps)
-    for (const p of parts) near(p.material.uniforms.time.value, age, 1e-5, 'posed by its own age, not the match clock');
-    assert.ok(Math.min(...parts.map((p) => p.renderOrder)) < r.particles.renderOrder, 'the smoke goes down before the sparks, so it never dims them');
-  }
+    for (const { mesh } of [smoke, flash]) near(mesh!.geometry.attributes.moment.getX(i), age, 1e-5, 'posed by its own age, not the match clock');
+  });
+  assert.ok(smoke.mesh!.renderOrder < r.particles.renderOrder, 'the smoke goes down before the sparks, so it never dims them');
   play(k, Math.ceil((clouds[0].duration + 0.3) * 60));
-  assert.deepEqual([w.zones.length, clouds.filter((z) => r.views.has(z.id)).length], [0, 0]);
+  assert.deepEqual([w.zones.length, clouds.filter((z) => r.views.has(z.id)).length, smoke.live, flash.live], [0, 0, 0, 0]);
 });
 
 /** A Bastion Carrier has just fired its ring of flak shells, with this look in place of their own if given. */

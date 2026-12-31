@@ -25,6 +25,7 @@ import { AbilityFx } from './fx/auras.ts';
 import { BendRing } from './fx/bend-ring.ts';
 import { Pulses } from './fx/fields.ts';
 import { RockChunks } from './fx/rock-chunks.ts';
+import { Clouds } from './fx/clouds.ts';
 import { Ground } from './fx/ground.ts';
 import { instantBeam, type FxHost } from './fx/beams.ts';
 import { hullAlong } from './fx/hull-line.ts';
@@ -167,6 +168,8 @@ export class Renderer {
   abilityFx!: AbilityFx;
   pulses: Pulses;
   rockChunks: RockChunks;
+  /** Flak bursts and burning exhaust. */
+  clouds: Clouds;
   /** Ship models built ahead of the match that needs them. */
   shipYard = new ShipYard();
   /** Where everything in the world drawn last was before its last step. */
@@ -264,6 +267,7 @@ export class Renderer {
     this.explosions = new Explosions(this.root, game, (...args) => this.spawnParticles(...args), this.ground);
     this.pulses = new Pulses(this.root);
     this.rockChunks = new RockChunks(this.root, this.ground);
+    this.clouds = new Clouds(this.root);
     this.shaders = new ShaderGate(this.gl);
 
     this.geo = {
@@ -803,12 +807,14 @@ export class Renderer {
     this.meet(world);
     if (world.loads !== this.loadsSeen) { this.loadsSeen = world.loads; this.refitViews(world); }
     const live = new Set<number>();
+    this.clouds.begin();
     for (const e of thingsIn(world)) {
       live.add(e.id);
       const view = this.viewOf(e);
       view.obj.position.set(e.x, e.y, 0);
       view.update(e, world, frameDt);
     }
+    this.clouds.end();
     this.rockPieces.clear();
     for (const [id, view] of this.views) {
       if (!live.has(id)) this.dropView(id, view);
@@ -873,6 +879,7 @@ export class Renderer {
   reset(): void {
     for (const [id, view] of this.views) this.dropView(id, view);
     this.abilityFx.clear();
+    this.clouds.clear();
     this.clearEffects();
   }
 

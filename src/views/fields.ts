@@ -2,7 +2,7 @@
 // flak clouds, burning exhaust, tears in spacetime, the ways back from a fold and light walls. Their shaders and shapes are in src/fx.
 
 import * as THREE from 'three';
-import { wellView, stormView, flakView, fireView, tearView, foldView, type FieldView } from '../fx/fields.ts';
+import { wellView, stormView, tearView, foldView, type FieldView } from '../fx/fields.ts';
 import { WallSegment } from '../fx/beams.ts';
 import { FULL_TURN } from '../angles.ts';
 import { Emission } from '../emission.ts';
@@ -63,36 +63,27 @@ export class StormView implements EntityView<Zone> {
   dispose(): void { this.field.dispose(); }
 }
 
-export class FlakView implements EntityView<Zone> {
-  obj: THREE.Object3D;
-  field: FieldView;
+/** A cloud that is drawn in a batch with all the others of its kind (src/fx/clouds.ts), so it has no meshes of its own. */
+class CloudView {
+  obj = new THREE.Object3D();
+  host: ViewHost;
+  color: THREE.Color;
 
   constructor(host: ViewHost, e: Zone) {
-    this.field = flakView(e.color, e.radius, e.id);
-    this.obj = this.field.obj;
-    host.root.add(this.obj);
+    this.host = host;
+    this.color = new THREE.Color(e.color);
   }
 
-  /** Posed by the cloud's own age, not the match clock (see flakView). */
-  update(e: Zone): void { this.field.update(e.duration - e.t, lifeSpent(e)); }
+  dispose(): void {}
+}
 
-  dispose(): void { this.field.dispose(); }
+export class FlakView extends CloudView implements EntityView<Zone> {
+  update(e: Zone): void { this.host.clouds.flak(e.x, e.y, e.radius, this.color, e.id, e.duration - e.t, lifeSpent(e)); }
 }
 
 /** A bit of the burning trail behind a ship with a hot exhaust. */
-export class FireView implements EntityView<Zone> {
-  obj: THREE.Object3D;
-  field: FieldView;
-
-  constructor(host: ViewHost, e: Zone) {
-    this.field = fireView(e.color, e.radius, e.id);
-    this.obj = this.field.obj;
-    host.root.add(this.obj);
-  }
-
-  update(e: Zone): void { this.field.update(e.duration - e.t, lifeSpent(e)); }
-
-  dispose(): void { this.field.dispose(); }
+export class FireView extends CloudView implements EntityView<Zone> {
+  update(e: Zone): void { this.host.clouds.fire(e.x, e.y, e.radius, this.color, e.id, e.duration - e.t, lifeSpent(e)); }
 }
 
 /** A tear in spacetime, where a maneuver left one. */

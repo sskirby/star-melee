@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import type { AbilityFx } from '../fx/auras.ts';
 import type { FxHost } from '../fx/beams.ts';
+import type { Clouds } from '../fx/clouds.ts';
 import type { ShipModel } from '../models.ts';
 import type { HullSeats } from './hull-seats.ts';
 import type { RockKind } from '../rockgen.ts';
@@ -48,6 +49,8 @@ export interface ViewHost {
   theme: Theme;
   /** Asteroid id -> the look it has from its parent, for the pieces of rocks broken since the last frame. */
   rockPieces: ReadonlyMap<number, RockLook>;
+  /** Flak bursts and burning exhaust, each kind drawn as one batch. */
+  clouds: Clouds;
   /** Shapes shared by everything simple enough not to need its own. */
   geo: { bolt: THREE.BufferGeometry; flash: THREE.BufferGeometry };
   /** The renderer's own random numbers (never the simulation's). */

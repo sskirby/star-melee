@@ -1,5 +1,5 @@
 // Everything a fight can put on the screen goes through the real three.js on a real GL, so that its shaders compile,
-// and a flak cloud's shapes are freed (of the rest: gpu-memory.spec.ts). What is in the scene, and how it moves, is in test/scene*.test.ts.
+// and flak clouds share their shapes (of the rest: gpu-memory.spec.ts). What is in the scene, and how it moves, is in test/scene*.test.ts.
 import { test, expect, openGame, noPixels } from './fixtures.ts';
 import { plainPictures } from './fakes/painter.ts';
 
@@ -103,7 +103,7 @@ test('every ability, status, hazard, power-up and gate is drawn without an error
   expect(errors).toEqual([]);
 });
 
-test('the shapes of a flak cloud are freed when it goes', async ({ page }) => {
+test('another volley of flak needs no shape of its own', async ({ page }) => {
   await noPixels(page);
   await openGame(page);
   const [during, after] = await page.evaluate(() => {
@@ -130,7 +130,7 @@ test('the shapes of a flak cloud are freed when it goes', async ({ page }) => {
     const [, before] = volley(); // (whatever is built once is there by now)
     return volley().map((n) => n - before);
   });
-  expect(during).toBeGreaterThan(0);
+  expect(during).toBe(0);
   expect(after).toBe(0);
 });
 

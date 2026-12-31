@@ -417,14 +417,29 @@ test('a hot exhaust is drawn as fire, which goes out', async () => {
   k.tick(1 / 60);
   const [z] = w.zones, view = k.renderer.views.get(z.id)!;
   assert.ok(view instanceof FireView);
-  const { fade } = (view.obj as Mesh<never, ShaderMaterial>).material.uniforms, lit = fade.value;
+  const fade = () => k.renderer.clouds.flames.mesh!.geometry.attributes.moment.getY(0), lit = fade();
   assert.ok(lit > 0.5);
   z.t = z.duration * 0.1;
   k.tick(1 / 60);
-  assert.ok(fade.value < lit / 2);
+  assert.ok(fade() < lit / 2);
   z.t = 0;
   play(k, 3);
   assert.ok(!k.renderer.views.has(z.id));
+});
+
+test('flak bursts are drawn where they hang, and gone in a new fight', async () => {
+  const { game: k } = await openGame(), { ships } = k.config, bastion = shipById(ships, 'bastion_carrier'), start = () => k.newWorld(seated([bastion, ships[0]], { humans: [true, true] }), 2);
+  start();
+  k.setRendering(true);
+  const w = k.world!, { smoke, flash } = k.renderer.clouds;
+  for (let i = 0; i < 300 && !w.zones.length; i++) w.step([{ primary: true }]);
+  k.tick(1 / 60);
+  const [z] = w.zones, { place } = smoke.mesh!.geometry.attributes;
+  assert.ok(Math.hypot(place.getX(0) - z.x, place.getY(0) - z.y) < 5);
+  assert.deepEqual([smoke.live, flash.live], [w.zones.length, w.zones.length]);
+  start();
+  k.tick(1 / 60);
+  assert.deepEqual([smoke.mesh!.visible, flash.mesh!.visible], [false, false]);
 });
 
 test('a tear in spacetime is drawn where a pivot left it, rips open and closes', async () => {
