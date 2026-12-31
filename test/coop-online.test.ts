@@ -12,13 +12,13 @@ import { OnlineLobby } from '../src/online/online-lobby.ts';
 import { newPage } from './fakes/page.ts';
 import type { FakeGame } from './fakes/game.ts';
 import { PROTOCOL_VERSION, type NetMessage, type Received } from '../src/online/protocol.ts';
-import type { MatchFlow } from '../src/match/match-flow.ts';
+import type { OnlineGame } from '../src/online/online-game.ts';
 import { inALine, shipById } from './helpers.ts';
 import type { TweakFiles } from '../src/config/types.ts';
 
 const CONCORD = 'concord_explorer', TALON = 'talon_interceptor';
 beforeEach(() => { newPage(); }); // or the best runs of the test before would be there
-type AnyRoom = Room<MatchFlow & { tick(dt: number): void }, MatchFlow & { tick(dt: number): void }>;
+type AnyRoom = Room<OnlineGame & { tick(dt: number): void }, OnlineGame & { tick(dt: number): void }>;
 
 // Runs here are a plain line of fights, unless it is tried what comes of a choice of ways: in the config of every browser ("shipped" is theirs), and in tweaks.
 inALine(shipped);
@@ -45,7 +45,7 @@ function fighting<R extends AnyRoom>(r: R): R {
 const run = async (tweaks?: TweakFiles) => fighting(await room({ host: tweaks && inLine(tweaks) }));
 
 /** Whoever says how the fight on this screen ends has it end with this much crew left on each player's ship. */
-function finish(g: MatchFlow, ...crew: number[]): void {
+function finish(g: OnlineGame, ...crew: number[]): void {
   const { ships } = g.world!;
   for (const [i, s] of ships.entries()) if (crew[i]) Object.assign(s, { crew: crew[i], invuln: 99 }); else s.alive = false;
   g.world!.endTimer = 0.5 * g.world!.dt;
@@ -59,14 +59,14 @@ const runs = (r: AnyRoom) => r.all(({ coop: { run: c } }) => c && [c.won, c.poin
 const same = (all: unknown[], what: string) => { for (const one of all) assert.deepEqual(one, all[0], what); };
 /** Everyone has the same run, and the same fight: a pause stops it on the same tick for all. */
 function inStep(r: AnyRoom): void {
-  const { lock } = r.host.online!;
-  lock!.request = 'pause';
-  r.runUntil(() => r.all((g) => g.online!.lock!.paused).every(Boolean), 'all are paused');
+  const { hostTicks } = r.host.online!;
+  hostTicks!.request = 'pause';
+  r.runUntil(() => r.all((g) => g.online!.hostTicks!.paused).every(Boolean), 'all are paused');
   same(runs(r), 'run');
   same(r.all((g) => g.world!.ships.map((s) => [s.cfg.id, s.x, s.y, s.angle, s.crew, s.energy])), 'ships');
-  assert.deepEqual(r.all((g) => g.online!.lock!.resyncs), r.all(() => 0));
-  lock!.request = 'resume';
-  r.runUntil(() => !r.all((g) => g.online!.lock!.paused).some(Boolean), 'all go on');
+  assert.deepEqual(r.all((g) => g.online!.hostTicks!.resyncs), r.all(() => 0));
+  hostTicks!.request = 'resume';
+  r.runUntil(() => !r.all((g) => g.online!.hostTicks!.paused).some(Boolean), 'all go on');
 }
 /** Both settle on their first offer. */
 function chooseBoth(r: AnyRoom): void {
@@ -85,7 +85,7 @@ async function backAgain(r: Room): Promise<FakeGame> {
 const odd = (r: AnyRoom) => r.all((g) => [...g.online!.odd]);
 const assertSays = (text: string, part: string) => assert.ok(text.includes(part), `"${part}" is not in: ${text}`);
 
-const enemies = (g: MatchFlow) => g.world!.ships.slice(2).map((s) => [s.x, s.y, s.angle]);
+const enemies = (g: OnlineGame) => g.world!.ships.slice(2).map((s) => [s.x, s.y, s.angle]);
 
 /** A run in its first fight, with someone watching. */
 async function watchedRun(): Promise<Room> {
@@ -127,7 +127,7 @@ test('the computers of a run online fly, by the host\'s keys', async () => {
   const r = await watchedRun(), before = enemies(r.host);
   r.run(240);
   assert.notDeepEqual(enemies(r.guest), before);
-  assert.ok(r.host.online!.lock!.inputs.slice(2).some((keys) => [...keys.values()].some(Boolean)));
+  assert.ok(r.host.online!.hostTicks!.inputs.slice(2).some((keys) => [...keys.values()].some(Boolean)));
 });
 
 test('a fight won online takes every screen to the choices', async () => {
@@ -319,17 +319,17 @@ for (const [what, drifted] of [['can be replayed by both', false], ['can\'t be r
 test('the next fight of a run starts with the input delay the last one needed', async () => {
   const r = await run(), lag = 0.05;
   r.play(16, 60, lag);
-  const settled = r.guest.online!.lock!.delayTicks;
+  const settled = r.guest.online!.hostTicks!.delayTicks;
   for (let fight = 1; fight < 3; fight++) {
-    const was = r.guest.online!.lock;
+    const was = r.guest.online!.hostTicks;
     finish(r.host, 9, 9);
     r.play(2, 60, lag);
     assert.deepEqual([r.host.state, r.guest.state], ['between', 'between']);
     for (const [i, g] of [r.host, r.guest].entries()) g.coop.choose(i, 0);
     r.play(0.5, 60, lag);
-    assert.notEqual(r.guest.online!.lock, was);
+    assert.notEqual(r.guest.online!.hostTicks, was);
     let longest = 0;
-    r.play(2, 60, lag, () => { longest = Math.max(longest, r.guest.online!.lock!.delayTicks); });
+    r.play(2, 60, lag, () => { longest = Math.max(longest, r.guest.online!.hostTicks!.delayTicks); });
     assert.ok(longest <= settled + 4, `${settled} ticks, then up to ${longest}`);
   }
 });
@@ -408,17 +408,17 @@ test('the fight after a return counts as any other: a pause in it is nobody\'s r
   assert.deepEqual(r.all((g) => g.online!.resumed), [false, false, false], 'there is nothing to resume between fights');
   back.coop.choose(1, 0);
   r.settle();
-  r.host.online!.lock!.request = 'pause';
-  r.runUntil(() => r.all((g) => g.online!.lock!.paused).every(Boolean), 'all paused');
+  r.host.online!.hostTicks!.request = 'pause';
+  r.runUntil(() => r.all((g) => g.online!.hostTicks!.paused).every(Boolean), 'all paused');
   assert.deepEqual(r.all((g) => g.online!.resumed), [false, false, false]);
 });
 
 test('a fight of a run stands still while its lost guest is away', async () => {
   const r = await secondFight();
   r.hostLink.drop();
-  const { tick } = r.host.online!.lock!;
+  const { tick } = r.host.online!.hostTicks!;
   r.run(60);
-  assert.equal(r.host.online!.lock!.tick, tick);
+  assert.equal(r.host.online!.hostTicks!.tick, tick);
 });
 
 test('a guest back in the middle of a fight of a run finds it paused, and it goes on in step', async () => {
@@ -426,8 +426,8 @@ test('a guest back in the middle of a fight of a run finds it paused, and it goe
   r.hostLink.drop();
   r.run(60);
   const back = await backAgain(r);
-  assert.equal(r.host.online!.lock!.paused, true);
-  back.online!.lock!.request = 'resume';
+  assert.equal(r.host.online!.hostTicks!.paused, true);
+  back.online!.hostTicks!.request = 'resume';
   r.run(60);
   inStep(r);
   assert.deepEqual(odd(r), [[], [], []]);
@@ -482,10 +482,10 @@ test('a host is offered a computer wingman once its guest is lost, not before', 
 });
 
 test('the fight goes on with the computer flying the lost guest\'s ship, and nobody waited for', async () => {
-  const r = await carriedOn(), session = r.host.online!, { tick } = session.lock!;
+  const r = await carriedOn(), session = r.host.online!, { tick } = session.hostTicks!;
   r.run(120);
-  assert.ok(session.lock!.tick > tick + 200);
-  assert.ok([...session.lock!.inputs[1].values()].some(Boolean));
+  assert.ok(session.hostTicks!.tick > tick + 200);
+  assert.ok([...session.hostTicks!.inputs[1].values()].some(Boolean));
   assert.deepEqual([session.gauntlet.mayCarryOn, session.mayStopWaiting, r.host.netWaiting()], [false, false, false]);
 });
 
@@ -562,13 +562,13 @@ test('two people fly again once the guest is back from the computer', async () =
 
 test('a guest who returns takes their ship back from the computer, with the match paused', async () => {
   const { r } = await returned(), session = r.host.online!;
-  assert.deepEqual([session.gauntlet.covered, session.lock!.paused, ...names(r)], [false, true, '', '']);
+  assert.deepEqual([session.gauntlet.covered, session.hostTicks!.paused, ...names(r)], [false, true, '', '']);
 });
 
 /** ...and resumed, turning left, for a second. */
 async function flyingAgain() {
   const match = await returned(), { r, back } = match;
-  back.online!.lock!.request = 'resume';
+  back.online!.hostTicks!.request = 'resume';
   back.held = { ...back.held, left: true };
   r.run(60);
   return match;
@@ -584,9 +584,9 @@ async function backAfterSecondLoss() {
 }
 
 test('a returned guest\'s own keys fly their ship again', async () => {
-  const { r } = await flyingAgain(), { lock } = r.host.online!;
+  const { r } = await flyingAgain(), { hostTicks } = r.host.online!;
   inStep(r);
-  assert.equal(lock!.inputs[1].get(lock!.tick - 1), 2);
+  assert.equal(hostTicks!.inputs[1].get(hostTicks!.tick - 1), 2);
 });
 
 test('a guest lost once more can be flown for again', async () => {
@@ -615,9 +615,9 @@ test('a guest who is lost again on their way back leaves the computer flying', a
   r.rejoin(await browser());
   assert.equal(session.absence, 'back');
   r.hostLink.drop();
-  const { tick } = session.lock!;
+  const { tick } = session.hostTicks!;
   r.host.tick(1 / 60);
-  assert.deepEqual([session.absence, session.gauntlet.covered, session.lock!.tick > tick], ['gone', true, true]);
+  assert.deepEqual([session.absence, session.gauntlet.covered, session.hostTicks!.tick > tick], ['gone', true, true]);
   await backAgain(r);
   assert.equal(session.gauntlet.covered, false);
 });
@@ -698,9 +698,9 @@ test('the host can carry on when nobody can join with the room code any more, or
   q.guestLink.loses = () => true;
   for (let i = 0; !q.host.online!.gauntlet.mayCarryOn; i++) { assert.ok(i < 600); q.host.tick(1 / 60); q.settle(); }
   q.host.online!.gauntlet.carryOn();
-  const { tick } = q.host.online!.lock!;
+  const { tick } = q.host.online!.hostTicks!;
   q.host.tick(0.1);
-  assert.deepEqual([q.host.online!.absence, q.host.online!.lock!.tick > tick], ['gone', true]);
+  assert.deepEqual([q.host.online!.absence, q.host.online!.hostTicks!.tick > tick], ['gone', true]);
 });
 
 const HOST_GONE = {
@@ -1341,7 +1341,7 @@ test('the start rings close in on the two players\' ships, not on the computers\
 
 const ringed = (game: BareGame['game']) => game.world!.ships.map((s) => !!game.renderer.shipView(s.id)!.highlight?.mesh.visible);
 /** Win this fight and begin the next. */
-function nextFight(host: MatchFlow, play: (frames: number) => void, pick: () => void) {
+function nextFight(host: OnlineGame, play: (frames: number) => void, pick: () => void) {
   const until = (state: string) => { for (let i = 0; i < 400 && host.state !== state; i++) play(1); assert.equal(host.state, state); };
   finish(host, 9, 9);
   until('between');
@@ -1382,7 +1382,7 @@ test('a spectator sees no start ring on the computer wingman, and sees it again 
   host.online!.gauntlet.carryOn();
   nextFight(host, (n) => r.run(n), () => host.coop.choose(0, 0));
   assert.deepEqual([game.state, game.fightNames[1], ringed(game)], ['playing', 'Computer wingman', [true, false, false, false]]);
-  (await backAgain(r)).online!.lock!.request = 'resume';
+  (await backAgain(r)).online!.hostTicks!.request = 'resume';
   r.settle();
   nextFight(host, (n) => r.run(n), () => { host.coop.choose(0, 0); r.guest.coop.choose(1, 0); });
   assert.deepEqual([game.state, ringed(game)], ['playing', [true, true, false, false]]);

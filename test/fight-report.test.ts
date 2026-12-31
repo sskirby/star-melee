@@ -225,7 +225,7 @@ async function drifted() {
   r.ready();
   r.run(90);
   r.guest.world!.ships[0].x += 1e-6;
-  r.runUntil(() => r.guest.online!.lock!.resyncs > 0, 'the guest has the host\'s world');
+  r.runUntil(() => r.guest.online!.hostTicks!.resyncs > 0, 'the guest has the host\'s world');
   return r;
 }
 
@@ -237,14 +237,14 @@ test('worlds of an online match that differ are an error of the guest\'s', async
 test('worlds that differ time and again are reported once a match', async () => {
   const r = await drifted();
   r.guest.world!.ships[0].x += 1e-6;
-  r.runUntil(() => r.guest.online!.lock!.resyncs > 1, 'the guest has the host\'s world again');
+  r.runUntil(() => r.guest.online!.hostTicks!.resyncs > 1, 'the guest has the host\'s world again');
   assert.equal(errors.length, 1);
 });
 
 test('worlds that differ in two fights of one gauntlet are one report', async () => {
   const r = await drifted(), { online } = r.guest;
-  online!.beginLockstep(); // as the run's next fight does
-  online!.lock!.onDiffer!({ step: 60, ours: 1, hosts: 2 });
+  online!.beginHostTicks(); // as the run's next fight does
+  online!.hostTicks!.onDiffer!({ step: 60, ours: 1, hosts: 2 });
   assert.equal(errors.length, 1);
 });
 
@@ -264,10 +264,10 @@ test('worlds that stay the same are not reported', async () => {
 
 test('a guest knows after how many steps the worlds differed, and what the host had then', async () => {
   const r = await duelUnderway(), { host, guest } = r;
-  r.all((g) => { g.online!.lock!.hashEvery = 60; });
+  r.all((g) => { g.online!.hostTicks!.hashEvery = 60; });
   let at = 0;
-  const { lock } = guest.online!, told = lock!.onDiffer!;
-  lock!.onDiffer = (d) => { at = d.step; const fight = writeFight(guest.recording!, guest.config.ships, d); assert.ok('text' in fight); again = playedAgain({ game: guest } as never, fight.text); told(d); };
+  const { hostTicks } = guest.online!, told = hostTicks!.onDiffer!;
+  hostTicks!.onDiffer = (d) => { at = d.step; const fight = writeFight(guest.recording!, guest.config.ships, d); assert.ok('text' in fight); again = playedAgain({ game: guest } as never, fight.text); told(d); };
   let again: PlayedAgain | undefined;
   guest.world!.ships[0].x += 1e-6;
   r.runUntil(() => !!again, 'they differ');

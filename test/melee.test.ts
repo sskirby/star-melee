@@ -1,6 +1,6 @@
 // Melees: online matches of two to four players at once. Who has which seat (src/online/melee.ts), what everyone sees of the picker,
 // and matches, in which the computer flies for whoever is lost until they are back. Rooms as in test/online.test.ts;
-// the keys on their way, and who is waited for, are in test/lockstep-company.test.ts.
+// the keys on their way, and who is waited for, are in test/host-ticks-company.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { room, browser, meet, sleepThrough, wait, type Room, type RoomLink } from './room.ts';
@@ -33,10 +33,10 @@ const ready = (r: Room, who: FakeGame[] = r.all((g) => g)) => { for (const g of 
 /** Everyone in the match has the same world at the same tick, give or take what is on its way. */
 function together(r: Room, who: FakeGame[] = r.all((g) => g)) {
   r.settle();
-  const at = Math.min(...who.map((g) => g.online!.lock!.tick));
-  assert.ok(at > r.host.online!.lock!.tick - 40, `${at} of ${r.host.online!.lock!.tick}`);
-  for (const g of who) { assert.equal(g.state, 'playing'); assert.equal(g.online!.lock!.resyncs, 0); }
-  assert.equal(new Set(who.filter((g) => g.online!.lock!.tick === at).map((g) => hashWorld(g.world!))).size, 1);
+  const at = Math.min(...who.map((g) => g.online!.hostTicks!.tick));
+  assert.ok(at > r.host.online!.hostTicks!.tick - 40, `${at} of ${r.host.online!.hostTicks!.tick}`);
+  for (const g of who) { assert.equal(g.state, 'playing'); assert.equal(g.online!.hostTicks!.resyncs, 0); }
+  assert.equal(new Set(who.filter((g) => g.online!.hostTicks!.tick === at).map((g) => hashWorld(g.world!))).size, 1);
 }
 
 test('in a melee the first four have a seat, and the fifth watches', async () => {
@@ -123,15 +123,15 @@ test('a changing centre is the same for everyone in an online melee', async () =
   r.run(30);
   // (The third player's ship is lost on the same step in everyone's copy of the fight.)
   for (const g of r.all((g) => g)) {
-    const { world } = g.online!.lock!, step = world.step.bind(world);
+    const { world } = g.online!.hostTicks!, step = world.step.bind(world);
     world.step = (inputs) => { step(inputs); if (Math.round(world.time / world.dt) === 100) world.damageShip(world.ships[2], 9999); };
   }
   r.run(90);
-  assert.deepEqual(r.all((g) => !!g.online!.lock!.world.bodyChange), [true, true, true]);
+  assert.deepEqual(r.all((g) => !!g.online!.hostTicks!.world.bodyChange), [true, true, true]);
   r.run(150);
   together(r);
-  assert.equal(new Set(r.all((g) => g.online!.lock!.world.theme.centralBody.name)).size, 1);
-  assert.equal(r.host.online!.lock!.world.bodiesSoFar, 2);
+  assert.equal(new Set(r.all((g) => g.online!.hostTicks!.world.theme.centralBody.name)).size, 1);
+  assert.equal(r.host.online!.hostTicks!.world.bodiesSoFar, 2);
 });
 
 const modes = (r: Room) => r.all((g) => g.mode);
@@ -393,7 +393,7 @@ test('taking away the last computer that kept others waiting starts nothing by i
   r.host.online!.setReady();
   assert.equal(r.host.state, 'playing'); // alone with a computer, in an open room
   r.host.tick(0.5);
-  assert.ok(r.host.online!.lock!.tick > 10);
+  assert.ok(r.host.online!.hostTicks!.tick > 10);
 });
 
 /** A match of four a second in, where the third has just lost the connection. */
@@ -538,9 +538,9 @@ test('a melee does not wait for ever for a player who never says a word', async 
   const tick = third.tick;
   third.tick = () => {};
   r.run(300);
-  assert.equal(r.host.online!.lock!.tick, 0);
+  assert.equal(r.host.online!.hostTicks!.tick, 0);
   r.run(400);
-  assert.ok(r.host.online!.lock!.tick > 0);
+  assert.ok(r.host.online!.hostTicks!.tick > 0);
   // ...and has them back once they do.
   third.tick = tick;
   wait(3000);
@@ -816,11 +816,11 @@ test('whoever joined first watches a melee with no seat left like anyone else, a
   // Their copy drifts: they get the world as it is.
   const { world } = r.guest;
   world!.ships[0].x += 5;
-  r.guest.online!.lock!.askForSnapshot();
+  r.guest.online!.hostTicks!.askForSnapshot();
   const was = new Map<number, number>();
-  for (let i = 0; i < 60; i++) { r.run(1); was.set(r.host.online!.lock!.tick, hashWorld(r.host.world!)); }
-  assert.equal(r.guest.online!.lock!.resyncs, 1);
-  assert.equal(hashWorld(world!), was.get(r.guest.online!.lock!.tick));
+  for (let i = 0; i < 60; i++) { r.run(1); was.set(r.host.online!.hostTicks!.tick, hashWorld(r.host.world!)); }
+  assert.equal(r.guest.online!.hostTicks!.resyncs, 1);
+  assert.equal(hashWorld(world!), was.get(r.guest.online!.hostTicks!.tick));
 });
 
 test('everyone is told how many watch when a melee is picked, when it ends, and back in a duel', async () => {
@@ -845,10 +845,10 @@ test('a melee goes on without the only guest whose page still answers but plays 
   r.run(60);
   r.guest.tick = () => {};
   r.run(600);
-  const stood = r.host.online!.lock!.tick;
+  const stood = r.host.online!.hostTicks!.tick;
   r.run(600);
   assert.ok(r.host.seating.crowd[1].lost);
-  assert.ok(r.host.online!.lock!.tick > stood + 100, 'the computer flies for them');
+  assert.ok(r.host.online!.hostTicks!.tick > stood + 100, 'the computer flies for them');
   r.guest.tick = tick;
   wait(3000);
   r.run(60);

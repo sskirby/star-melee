@@ -1,5 +1,5 @@
 // The messages two browsers send each other in online play (see net.ts for the
-// connection, lockstep.ts for the match itself, online.ts for the session around it). Long ones
+// connection, host-ticks.ts for the match itself, online.ts for the session around it). Long ones
 // travel in parts, which net.ts joins again before anyone here sees them
 // (message-parts.ts).
 //
@@ -176,8 +176,8 @@ export const isPlayer = (v: unknown): v is 0 | 1 => v === 0 || v === 1;
 /** In place of a player's number, for someone watching the match: they play neither ship. */
 export const SPECTATOR = -1;
 
-/** Lockstep, during a match (lockstep.ts). */
-export type LockstepMessage =
+/** HostTicks, during a match (host-ticks.ts). */
+export type HostTicksMessage =
   /** Guest: its packed inputs `b` for ticks t, t+1... of the duel with seed `w`; `at` is the tick it is at, `ack` the first it lacks the host's word on. */
   | { type: 'in'; w: number; t: number; b: number[]; at: number; ack: number }
   /** Host: what it played: every player's packed inputs for ticks t, t+1..., tick by tick [p1, p2, p1, p2...]; `ack` is the first tick it lacks this guest's keys for, and `came` the tick it was about to play when the latest of them came. */
@@ -186,7 +186,7 @@ export type LockstepMessage =
   | { type: 'hash'; t: number; h: number }
   /** Guest: our worlds differ, send me yours. */
   | { type: 'resync' }
-  /** Host: the world at tick n, whether the match is paused, who paused or resumed it last (Lockstep.pausedBy), and from which tick on it moves (Lockstep.goesAt). */
+  /** Host: the world at tick n, whether the match is paused, who paused or resumed it last (HostTicks.pausedBy), and from which tick on it moves (HostTicks.goesAt). */
   | { type: 'snap'; n: number; s: WorldState; p: boolean; by: number; goes: number }
   /** Host to spectators: every player's packed inputs for ticks t, t+1..., tick by tick [p1, p2, p1, p2...]. */
   | { type: 'feed'; t: number; b: number[] };
@@ -291,7 +291,7 @@ export type SessionMessage =
    * at tick `n` (left out at tick 0, when it is freshly built from the seed);
    * `p`, `by` and `goes` as in 'snap'. `ended`: that fight is over, for someone who came after it: its result ('duel' or 'over') is next.
    * In a melee every player gets it, as it starts, and again when they have lost touch with it and are back: `you` is their seat.
-   * Also to a guest who was lost and is back: both players go on from tick `n` (Lockstep.startAt), `round` is how many matches had begun, for its picks.
+   * Also to a guest who was lost and is back: both players go on from tick `n` (HostTicks.startAt), `round` is how many matches had begun, for its picks.
    * `taken`: in a gauntlet, what both players took before the fight it is at, each time there was something to pick.
    * `tally` is the running score before this match (packTally), which whoever comes late has not counted, nor any but the host in a melee.
    */
@@ -324,7 +324,7 @@ export interface StartInfo {
   at?: number;
 }
 
-export type NetMessage = LockstepMessage | SessionMessage;
+export type NetMessage = HostTicksMessage | SessionMessage;
 
 /** A message as it arrives: a known type, every other field unchecked. */
 export type Received = NetMessage extends infer M ? M extends NetMessage

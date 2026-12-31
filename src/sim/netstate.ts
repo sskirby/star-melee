@@ -1,7 +1,7 @@
 // Save, restore and fingerprint a World, for online play.
 //
 // Both players run the same simulation from the same seed and the same inputs
-// (lockstep). These helpers let the two sides check that they still agree
+// (src/online/host-ticks.ts). These helpers let the two sides check that they still agree
 // (hashWorld) and, if they ever drift apart, copy the host's world over the
 // guest's (saveWorld / loadWorld). Pure JavaScript, so tests run it in Node.
 //

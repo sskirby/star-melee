@@ -2,7 +2,8 @@
 // of its own. Each has a file here, and MatchFlow (src/match/match-flow.ts) one of each, for as long as the page is open: `current` is
 // the one that is on. Like MatchFlow they never touch the page. What a mode looks like is in its own *-ui.tsx (src/ui/kit/mode-ui.ts).
 
-import type { HeldAction, MatchFlow, PlayerPick } from '../match-flow.ts';
+import type { HeldAction, MatchFlow } from '../match-flow.ts';
+import type { PlayerPick } from '../../melee/player-pick.ts';
 import type { World } from '../../sim/sim.ts';
 import type { DuelResult } from '../../fight-setup/teams.ts';
 import type { Input, PlayerKeys, ShipConfig } from '../../config/types.ts';

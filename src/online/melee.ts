@@ -8,7 +8,7 @@
 // another mode, or for other sides, another mission or another goal ('ask-mode'). In a melee of teams, whose ships the host draws, a player asks it for others, or for
 // the other side ('ask-fleet'). Only the host changes the arena, what teams may cost, and the computers' seats.
 //
-// A match waits for nobody. The computer flies for a player who is lost, looks elsewhere or falls too far behind (Lockstep.leave),
+// A match waits for nobody. The computer flies for a player who is lost, looks elsewhere or falls too far behind (HostTicks.leave),
 // until they are back: then they get the match as it stands, and go on. Who joins again with the token they had their seat with is the same
 // player. Whoever is still gone when the match ends has lost their seat.
 
@@ -19,13 +19,13 @@ import { cleanName } from '../settings/player-name.ts';
 import { otherRelease, type Release } from '../browser/release.ts';
 import { sideSizes } from '../melee/fleets.ts';
 import { teamFits } from '../fight-setup/teams.ts';
-import type { PlayerPick } from '../match/match-flow.ts';
+import type { PlayerPick } from '../melee/player-pick.ts';
 import { MELEE_SEATS, MELEE_SIDES } from '../melee/melee-seating.ts';
 import { checkGoal } from '../melee/goals.ts';
 import { checkMission } from '../fight-setup/missions.ts';
 import { seatNames } from '../sim/seats.ts';
 import type { Channel } from './net.ts';
-import type { Lockstep } from './lockstep.ts';
+import type { HostTicks } from './host-ticks.ts';
 import type { OnlineSession } from './online.ts';
 import { checkPick } from './received-checks.ts';
 import type { NetMessage, PilotInfo, Received } from './protocol.ts';
@@ -260,9 +260,9 @@ export class MeleeRoom {
     const i = this.seatOf(ch), pick = this.crowd[i], { session } = this;
     switch (msg.type) {
       case 'in': {
-        const { lock } = session, ship = this.flyers.indexOf(ch);
-        if (ship < 0 || !lock) return true;
-        if (!lock.isGone(ship)) lock.receive(msg, ship);
+        const { hostTicks } = session, ship = this.flyers.indexOf(ch);
+        if (ship < 0 || !hostTicks) return true;
+        if (!hostTicks.isGone(ship)) hostTicks.receive(msg, ship);
         // Their page plays again after all, though the match has long gone on without them.
         else if (this.playing && !pick.away && performance.now() - this.seats[i].leftAt > GIVE_BACK_MS) this.giveBack(i);
         return true;
@@ -270,10 +270,10 @@ export class MeleeRoom {
       case 'resync':
         if (!this.flyers.includes(ch)) {
           if (ch !== session.link) return false; // (a spectator's)
-          if (session.lock && this.playing) session.sendWorld(ch);
+          if (session.hostTicks && this.playing) session.sendWorld(ch);
           return true;
         }
-        session.lock?.receive(msg, this.flyers.indexOf(ch));
+        session.hostTicks?.receive(msg, this.flyers.indexOf(ch));
         return true;
       case 'pick': if (pick) this.picked(i, msg); return true;
       case 'name':
@@ -358,14 +358,14 @@ export class MeleeRoom {
   /** Who flies each ship of the next match. */
   get pilotInfo(): PilotInfo[] { return this.crowd.map(({ name = '', human, skill }) => ({ name, human, skill })); }
 
-  /** A match begins with this lockstep: tell everyone. */
-  begin(lock: Lockstep): void {
-    this.pilots = lock.world.ships.map(() => null);
+  /** A match begins, whose ticks these are: tell everyone. */
+  begin(hostTicks: HostTicks): void {
+    this.pilots = hostTicks.world.ships.map(() => null);
     this.flyers = this.seats.map((s) => s.ch);
-    this.rng = makeRng(lock.seed); // (of its own: the world's is the same on every screen, where no computer flies)
-    lock.autopilot = (p) => this.pilotOf(p, lock).update();
-    lock.onLeftBehind = (p) => this.flyFor(p);
-    this.crowd.forEach((p, i) => { if (i && (!this.seats[i].ch || p.away)) this.flyFor(i, lock); });
+    this.rng = makeRng(hostTicks.seed); // (of its own: the world's is the same on every screen, where no computer flies)
+    hostTicks.autopilot = (p) => this.pilotOf(p, hostTicks).update();
+    hostTicks.onLeftBehind = (p) => this.flyFor(p);
+    this.crowd.forEach((p, i) => { if (i && (!this.seats[i].ch || p.away)) this.flyFor(i, hostTicks); });
     for (const ch of this.everyone()) ch.send(this.session.matchMessage(false, ch));
     this.crowd.forEach((p, i) => { if (p.lost) this.send({ type: 'away', who: i, away: true }); });
   }
@@ -377,15 +377,15 @@ export class MeleeRoom {
     ch.send({ type: 'away', who: 0, away: !!this.crowd[0].away });
   }
 
-  private pilotOf(p: number, lock: Lockstep): AIPilot {
-    const { human, skill } = this.crowd[p] ?? { human: false, skill: lock.world.seats[p].skill }; // (or an enemy of a mission)
-    return this.pilots[p] ??= Object.assign(new AIPilot(lock.world, lock.world.ships[p], human ? 'normal' : skill), { rng: this.rng });
+  private pilotOf(p: number, hostTicks: HostTicks): AIPilot {
+    const { human, skill } = this.crowd[p] ?? { human: false, skill: hostTicks.world.seats[p].skill }; // (or an enemy of a mission)
+    return this.pilots[p] ??= Object.assign(new AIPilot(hostTicks.world, hostTicks.world.ships[p], human ? 'normal' : skill), { rng: this.rng });
   }
 
   /** The computer flies this player's ship from now on. */
-  private flyFor(i: number, lock = this.session.lock): void {
-    if (!lock) return;
-    if (!lock.isGone(i)) lock.leave(i);
+  private flyFor(i: number, hostTicks = this.session.hostTicks): void {
+    if (!hostTicks) return;
+    if (!hostTicks.isGone(i)) hostTicks.leave(i);
     this.pilots[i] = null; // (one from before would go on where it left off)
     this.seats[i].leftAt = performance.now();
     if (!this.crowd[i].human) return;
@@ -399,10 +399,10 @@ export class MeleeRoom {
 
   /** A player is back in the match, on their channel: they get it as it stands. */
   private giveBack(i: number): void {
-    const { lock } = this.session, { ch } = this.seats[i];
-    if (!lock || !ch || !this.crowd[i].lost) return;
+    const { hostTicks } = this.session, { ch } = this.seats[i];
+    if (!hostTicks || !ch || !this.crowd[i].lost) return;
     this.session.flushFeed();
-    lock.rejoin(i);
+    hostTicks.rejoin(i);
     this.crowd[i].lost = false;
     this.send({ type: 'away', who: i, away: false });
     this.sendMatch(ch);
@@ -411,8 +411,8 @@ export class MeleeRoom {
 
   /** The match has stood still for this many seconds: go on without those who say nothing. */
   waited(seconds: number): void {
-    const { lock } = this.session;
-    if (lock && seconds > START_PATIENCE) for (const p of lock.unheard) this.flyFor(p);
+    const { hostTicks } = this.session;
+    if (hostTicks && seconds > START_PATIENCE) for (const p of hostTicks.unheard) this.flyFor(p);
   }
 
   /** The match is over: whoever has not come back is out, and whoever came meanwhile gets a seat. */

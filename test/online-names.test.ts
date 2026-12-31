@@ -19,7 +19,7 @@ test('the running score is the same on every screen: also for whoever came late,
   r.settle();
   const back = await backAgain(r);
   assert.deepEqual(score(), Array(4).fill([1, 0, 0]));
-  back.online!.lock!.request = 'resume';
+  back.online!.hostTicks!.request = 'resume';
   r.run(30);
   finish(r);
   assert.deepEqual(score(), Array(4).fill([2, 0, 0]));

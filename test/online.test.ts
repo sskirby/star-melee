@@ -199,7 +199,7 @@ test('every screen compares fingerprints as often as the host\'s settings say, w
   r.run(30);
   r.watch(await browser());
   r.settle();
-  assert.deepEqual(r.all((g) => g.online!.lock!.hashEvery), [60, 60, 60]);
+  assert.deepEqual(r.all((g) => g.online!.hostTicks!.hashEvery), [60, 60, 60]);
   // Only a whole number of ticks is taken from the host...
   const o = r.guest.online!;
   assert.deepEqual([0, -5, 1.5, 'x', null, 60].filter((hashEvery) => checkStart(o.game, { ...o.start!, type: 'start', hashEvery })), [60]);
@@ -220,9 +220,9 @@ test('a start that comes during a match is ignored, and the match goes on', asyn
   r.hostLink.loses = (m) => { if (m.type === 'start') start = m; return false; };
   r.ready();
   r.run(30);
-  const session = r.guest.online!, { lock } = session;
+  const session = r.guest.online!, { hostTicks } = session;
   session.receive({ ...start, seed: 7 } as Received);
-  assert.deepEqual([session.lock, [...session.odd]], [lock, ['start']]);
+  assert.deepEqual([session.hostTicks, [...session.odd]], [hostTicks, ['start']]);
   r.run(150);
   inStep(r);
 });
@@ -271,28 +271,28 @@ test('a match sent to a spectator without the world it has reached is not begun'
   const { s, ...match } = r.host.online!.matchMessage(true) as Extract<NetMessage, { type: 'match' }>;
   assert.ok(s && match.n > 0);
   late.receive(match);
-  assert.deepEqual([late.lock, r.watchers[0].state], [null, 'menu']);
+  assert.deepEqual([late.hostTicks, r.watchers[0].state], [null, 'menu']);
   r.settle(); // the host's own
   r.run(60);
   assert.equal(r.watchers[0].state, 'playing');
-  assert.ok(late.lock!.tick > match.n);
+  assert.ok(late.hostTicks!.tick > match.n);
 });
 
 test('someone who arrives while the match is paused is told who paused it', async () => {
   const r = await room();
   r.ready();
   r.run(30);
-  r.guest.online!.lock!.request = 'pause';
+  r.guest.online!.hostTicks!.request = 'pause';
   r.run(20);
   r.watch(await browser());
   r.settle();
-  const lock = r.watchers[0].online!.lock!;
-  assert.deepEqual([lock.paused, lock.pausedBy], [true, 1]);
+  const hostTicks = r.watchers[0].online!.hostTicks!;
+  assert.deepEqual([hostTicks.paused, hostTicks.pausedBy], [true, 1]);
   // The host's answer to a spectator whose copy drifted says who paused too.
-  lock.pausedBy = 0;
-  lock.askForSnapshot();
+  hostTicks.pausedBy = 0;
+  hostTicks.askForSnapshot();
   r.settle();
-  assert.deepEqual([lock.awaitingSnapshot, lock.paused, lock.pausedBy], [false, true, 1]);
+  assert.deepEqual([hostTicks.awaitingSnapshot, hostTicks.paused, hostTicks.pausedBy], [false, true, 1]);
 });
 
 // ---------------------------------------------------------------- how a match ends, and what comes after
@@ -332,9 +332,9 @@ async function foughtToTheEnd(mishap: 'none' | 'drift' | 'drift at the end'): Pr
   r.ready();
   r.host.held = { ...r.host.held, thrust: true, left: true };
   r.run(60);
-  r.host.online!.lock!.request = 'pause'; // paused steps are no part of the fight
+  r.host.online!.hostTicks!.request = 'pause'; // paused steps are no part of the fight
   r.run(40);
-  r.host.online!.lock!.request = 'resume';
+  r.host.online!.hostTicks!.request = 'resume';
   r.run(40);
   if (mishap === 'drift at the end') checksOff(r);
   if (mishap !== 'none') r.guest.world!.ships[0].x += 1e-6;
@@ -463,7 +463,7 @@ test('a "ready" the guest sent before the match began does not start the rematch
 test('the result of a gauntlet\'s fight means nothing in a duel, numbered or not', async () => {
   const r = await duelUnderway();
   for (const k of [0, undefined]) r.guest.online!.receive({ type: 'duel', k, crew: [3, 0] });
-  assert.deepEqual([r.guest.state, r.guest.online!.lock !== null, r.guest.online!.results], ['playing', true, []]);
+  assert.deepEqual([r.guest.state, r.guest.online!.hostTicks !== null, r.guest.online!.results], ['playing', true, []]);
 });
 
 test('someone who comes to watch once a duel is over sees how it ended', async () => {
@@ -514,7 +514,7 @@ test('hazards picked one by one and a special rule are both players\', and go fo
   assert.deepEqual(r.all(({ world }) => [world!.platforms.length, world!.ships.map((s) => s.cfg.thrust / shipped.ships.find((o) => o.id === s.cfg.id)!.thrust)]), Array(2).fill([2, [2, 2]]));
   assert.equal(r.host.fightRule?.id, 'slippery');
   r.run(300);
-  assert.deepEqual(r.all((g) => g.online!.lock!.resyncs), [0, 0], 'the two fights drifted apart'); // (they are compared every second)
+  assert.deepEqual(r.all((g) => g.online!.hostTicks!.resyncs), [0, 0], 'the two fights drifted apart'); // (they are compared every second)
 });
 
 test('a "ready" given for other custom hazards does not count', async () => {
@@ -554,4 +554,10 @@ test('the panel with the special rules closes when the other player picks a mode
   host.setMode('gauntlet');
   r.settle();
   assert.deepEqual([guest.mode, guest.sidePage], ['gauntlet', null]);
+});
+
+test('what can\'t send a message is no connection', async () => {
+  const game = await browser();
+  // @ts-expect-error the type check knows
+  assert.throws(() => { game.connectOnline({}, 0, 'ABCDE'); }, TypeError);
 });

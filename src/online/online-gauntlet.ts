@@ -10,8 +10,8 @@
 
 import { AIPilot } from '../ai/ai.ts';
 import { CoopRun } from '../gauntlet/coop.ts';
-import type { Lockstep } from './lockstep.ts';
-import type { MatchFlow } from '../match/match-flow.ts';
+import type { HostTicks } from './host-ticks.ts';
+import type { OnlineGame } from './online-game.ts';
 import type { Channel } from './net.ts';
 import type { OnlineSession } from './online.ts';
 import { isPlayer, type NetMessage, type Received, type StartInfo } from './protocol.ts';
@@ -45,7 +45,7 @@ export class OnlineGauntlet {
 
   constructor(session: OnlineSession) { this.session = session; }
 
-  private get game(): MatchFlow { return this.session.game; }
+  private get game(): OnlineGame { return this.session.game; }
   private get run(): CoopRun | null { return this.game.coop.run; }
 
   /** A gauntlet is under way on this screen, or stands still where the other player went. */
@@ -87,7 +87,7 @@ export class OnlineGauntlet {
     this.takenBefore = this.taken.length;
     const g = this.game, run = this.run!;
     g.coop.newFight(run, this.flyers);
-    if (!this.alone) { this.session.beginLockstep(back); return; }
+    if (!this.alone) { this.session.beginHostTicks(back); return; }
     this.pilots = this.pilotsFor(g.world!, run);
     g.beginPlaying();
   }
@@ -98,11 +98,11 @@ export class OnlineGauntlet {
     return world.ships.map((s, i) => Object.assign(new AIPilot(world, s, seats[i].skill), { rng }));
   }
 
-  /** Host: have the computers fly what no player does, as the match's lockstep asks. */
-  flyComputers(lock: Lockstep, run: CoopRun): void {
-    this.pilots = this.pilotsFor(lock.world, run);
-    lock.autopilot = (p) => this.pilots[p].update();
-    if (this.covered) lock.leave(1);
+  /** Host: have the computers fly what no player does, when its HostTicks ask. */
+  flyComputers(hostTicks: HostTicks, run: CoopRun): void {
+    this.pilots = this.pilotsFor(hostTicks.world, run);
+    hostTicks.autopilot = (p) => this.pilots[p].update();
+    if (this.covered) hostTicks.leave(1);
   }
 
   /** Host: this fight is over, on our screen. The others are told how it ended (the guest's world could be a hair off). */
@@ -121,7 +121,7 @@ export class OnlineGauntlet {
 
   /** This player won't wait for the other, but plays on with the computer in their place. */
   carryOn(): void {
-    const g = this.game, { lock } = this.session;
+    const g = this.game, { hostTicks } = this.session;
     if (!this.mayCarryOn) return;
     countEvent('online/wingman');
     if (this.session.me !== 0 || this.session.closed) { this.flyAlone(); return; }
@@ -130,10 +130,10 @@ export class OnlineGauntlet {
     this.setCovered(true);
     this.session.broadcast({ type: 'absent', absent: false, covered: true });
     this.session.pace.goOn();
-    if (lock) {
-      lock.leave(1);
-      if (lock.countdown) lock.pauseFor(0); // (so that it counts down first, for those who watch too)
-      if (lock.paused) lock.request = 'resume';
+    if (hostTicks) {
+      hostTicks.leave(1);
+      if (hostTicks.countdown) hostTicks.pauseFor(0); // (so that it counts down first, for those who watch too)
+      if (hostTicks.paused) hostTicks.request = 'resume';
     }
     g.waitMenu = false;
     this.coverPick();
@@ -231,7 +231,7 @@ export class OnlineGauntlet {
     this.taken.push(picks);
     this.game.coop.save(run); // with what was picked, in case the run is left before the next win
     if (!run.choosing) { this.beginFight(); return; }
-    if (this.session.me === 0) this.session.broadcast({ type: 'fight', k, picks }); // (as a fight begins, the spectators get the whole match: beginLockstep)
+    if (this.session.me === 0) this.session.broadcast({ type: 'fight', k, picks }); // (as a fight begins, the spectators get the whole match: beginHostTicks)
     this.game.coop.choice.fill(0);
     this.game.render();
     this.coverPick();

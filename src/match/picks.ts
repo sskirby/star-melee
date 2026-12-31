@@ -5,12 +5,8 @@
 // Only a list on screen is sorted, never `config.ships`: online play, replays and mods go by that order.
 
 import type { ShipConfig } from '../config/types.ts';
+import type { ShipSort } from '../melee/ship-sort.ts';
 import { RANDOM_SHIP } from '../config/reserved-ids.ts';
-
-/** What a ship list can be sorted by. */
-export const SHIP_SORTS = ['score', 'name'] as const;
-export type ShipSort = (typeof SHIP_SORTS)[number];
-export const isShipSort = (v: unknown): v is ShipSort => SHIP_SORTS.includes(v as ShipSort);
 
 const byName = (a: ShipConfig, b: ShipConfig) => a.name.localeCompare(b.name);
 const ORDER: Record<ShipSort, (a: ShipConfig, b: ShipConfig) => number> = {

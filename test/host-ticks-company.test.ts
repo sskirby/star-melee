@@ -1,8 +1,8 @@
-// The online lockstep (Lockstep in src/online/lockstep.ts) with more than two players: the host among several guests.
+// The host's ticks (src/online/host-ticks.ts) with more than two players: the host among several guests.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Foresight } from '../src/online/foresight.ts';
-import { Lockstep } from '../src/online/lockstep.ts';
+import { HostTicks } from '../src/online/host-ticks.ts';
 import { packInput } from '../src/replay/packed-input.ts';
 import { SPECTATOR } from '../src/online/protocol.ts';
 import { hashWorld, loadWorld, saveWorld } from '../src/sim/netstate.ts';
@@ -25,7 +25,7 @@ function company(players: number, way: (guest: number) => number = () => 2) {
   const held = mail.map(() => keys());
   /** Players whose page stands still: they neither play nor say a word. */
   const still = new Set<number>();
-  const sides = mail.map((_, me) => new Lockstep({ world: fight(players), me, delayTicks: 8, hashEvery: 60, send: (m, to) => {
+  const sides = mail.map((_, me) => new HostTicks({ world: fight(players), me, delayTicks: 8, hashEvery: 60, send: (m, to) => {
     for (const p of me ? [0] : to ? [to] : mail.keys()) if (p !== me) { mail[p].push({ at: frame + way(me || p), from: me, m: wire(m) }); if (!me) sent[p].push(m.type); }
   } }));
   const play = (seconds: number) => {
@@ -45,7 +45,7 @@ function company(players: number, way: (guest: number) => number = () => 2) {
   return { host: sides[0], sides, held, still, play, played, sent, mail };
 }
 /** Whether a guest's fight has gone as the host's, up to where the guest is. */
-function sameAsHost(host: Lockstep, guest: Lockstep) {
+function sameAsHost(host: HostTicks, guest: HostTicks) {
   const behind = guest.tick;
   while (guest.tick < host.tick) { // (all it lacks is on the way)
     host.guests[guest.me - 1].owesAck = true;
@@ -152,7 +152,7 @@ function heardFromAgain() {
 /** ...and joined again, with the world as it was by then, and played for two seconds. `from`: the host's tick as it joined. */
 function joinedAgain() {
   const match = heardFromAgain(), { host, sides, still, play, mail } = match;
-  const back = sides[2] = new Lockstep({ world: fight(3), me: 2, delayTicks: 8, hashEvery: 60, send: sides[2].send });
+  const back = sides[2] = new HostTicks({ world: fight(3), me: 2, delayTicks: 8, hashEvery: 60, send: sides[2].send });
   mail[2].length = 0;
   loadWorld(back.world, wire(saveWorld(host.world)));
   back.startAt(host.tick, host.paused, host.pausedBy, host.goesAt);
@@ -215,7 +215,7 @@ test('a guest whose fight has gone another way gets the host\'s world, and nobod
 test('a spectator is fed the keys of all four', () => {
   const { host, held, play } = company(4);
   held[3] = keys({ thrust: true });
-  const watcher = new Lockstep({ world: fight(4), me: SPECTATOR, delayTicks: 8, hashEvery: 60, send: () => assert.fail('it asked for something') });
+  const watcher = new HostTicks({ world: fight(4), me: SPECTATOR, delayTicks: 8, hashEvery: 60, send: () => assert.fail('it asked for something') });
   watcher.startAt(0, false, -1, 0);
   host.onTick = (t, ...b) => watcher.receive({ type: 'feed', t, b });
   play(1);
@@ -252,7 +252,7 @@ test('what a guest sees ahead of the host\'s word goes by the keys of all the ot
 /** The host of `players`, with guests who say what the test has them say: by default, each frame, that they are with it and hold these keys. */
 function hosting(players: number) {
   const sent: { m: NetMessage; to?: number }[] = [], played: number[][] = [], ticks: number[] = [];
-  const h = new Lockstep({ world: fight(players), me: 0, delayTicks: 4, hashEvery: 1e6, send: (m, to) => { sent.push({ m, to }); } });
+  const h = new HostTicks({ world: fight(players), me: 0, delayTicks: 4, hashEvery: 1e6, send: (m, to) => { sent.push({ m, to }); } });
   h.onTick = (t, ...all) => { ticks.push(t); played.push(all); };
   const hear = (from: number, b: number[], at = h.tick) => h.receive({ type: 'in', w: h.seed, t: h.guests[from - 1].theirsTo, b, at, ack: h.tick }, from);
   /** A guest's keys, all the same, for every tick up to the one the host plays next. */
@@ -262,7 +262,7 @@ function hosting(players: number) {
   return { h, sent, played, ticks, hear, upToNow, play };
 }
 
-for (const [how, pause] of [['pauseNow', (h: Lockstep) => h.pauseNow()], ['pauseFor', (h: Lockstep) => h.pauseFor(2)]] as const) {
+for (const [how, pause] of [['pauseNow', (h: HostTicks) => h.pauseNow()], ['pauseFor', (h: HostTicks) => h.pauseFor(2)]] as const) {
   test(`the match can be paused (${how}) at the moment a guest is left behind, and no tick is played twice`, () => {
     const { h, ticks, play } = hosting(3);
     h.onLeftBehind = () => pause(h);

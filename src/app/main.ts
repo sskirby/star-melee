@@ -5,7 +5,10 @@
 import { loadConfig } from '../config/config.ts';
 import { countFightFiles, ownFiles, tweakedFields, tweakedReadJson } from '../config/tweaks.ts';
 import { sendOnlineStep, sendUsage } from './usage-sender.ts';
-import type { NotedStep } from '../online/online-log.ts';
+import { OnlineLog, type NotedStep } from '../online/online-log.ts';
+import { OnlineSession } from '../online/online.ts';
+import type { Channel } from '../online/net.ts';
+import { netInfoText } from '../online/net-info.ts';
 import type { FromPage, SentMatch } from '../match/match-usage.ts';
 import { isCustom } from '../melee/arena-choice.ts';
 import { isAgainstComputer } from '../config/modes.ts';
@@ -34,7 +37,6 @@ import { MatchStats, NetStats, countEvent, describeDevice, leaveTrail, reportedS
 import { Rewatch } from './rewatch.ts';
 import { Updates } from './updates.ts';
 import { writeFight } from '../replay/fight-report.ts';
-import { mountUi, netInfoText } from '../ui/ui.tsx';
 import { MatchFlow, type HeldAction, type Overlay, type TweakInfo } from '../match/match-flow.ts';
 import { COOP_SIDES } from '../gauntlet/coop.ts';
 import type { GameMode } from '../match/modes/mode.ts';
@@ -43,8 +45,7 @@ import { rampUp } from '../maths/curves.ts';
 import type { Spot } from '../sim/framing.ts';
 import { notDownloaded } from '../maths/util.ts';
 import { $ } from '../browser/element.ts';
-import { HudUpdates } from '../ui/hud.ts';
-import type { Ui } from '../ui/ui.tsx';
+import type { Hud, Screens, Ui } from './screens.ts';
 import type { SimEvent } from '../sim/entities.ts';
 import type { ResultCue } from '../sim/fight-cues.ts';
 import type { Color, Config, ControlsConfig, Input, KeyCode, PlayerKeys, ShipConfig, TweakFiles } from '../config/types.ts';
@@ -93,6 +94,9 @@ export class Game extends MatchFlow {
   newHere = firstVisit();
   /** The host / join dialog. */
   lobby: OnlineLobby;
+  online: OnlineSession | null = null;
+  /** What this browser tells of its online games. */
+  readonly onlineLog = new OnlineLog((step) => this.sendOnlineStep(step));
   /** The page's own title, while the tab says something else (notify). */
   ownTitle: string | null = null;
   ui: Ui;
@@ -101,7 +105,7 @@ export class Game extends MatchFlow {
   /** Loads a newer release of the game, once this tab was left on the menu. */
   readonly updates = new Updates(this);
   /** What changes on the HUD every frame. */
-  readonly hud = new HudUpdates(this);
+  readonly hud: Hud;
   /** The config editor, once it has been opened: most players never do, so its code is a file of its own. */
   editor: ConfigEditor | undefined;
   /** Fetches that file. */
@@ -157,7 +161,7 @@ export class Game extends MatchFlow {
   private pace = new DrawPace();
 
   /** `standIns`: for the unit tests, which have neither a GPU nor a page to draw on (test/bare-game.ts). */
-  constructor(config: Config, tweaks: TweakInfo = {}, standIns?: { gpu: Gpu; ui: Ui; editor: (options: ConfigEditorOptions) => ConfigEditor }) {
+  constructor(config: Config, screens: Screens, tweaks: TweakInfo = {}, standIns?: { gpu: Gpu; editor: (options: ConfigEditorOptions) => ConfigEditor }) {
     super(config, tweaks);
     tellOfGame(() => this.now());
     this.renderer = new Renderer($('#view'), config.game, standIns?.gpu);
@@ -181,7 +185,8 @@ export class Game extends MatchFlow {
     refuseSwipesBack(() => this.leavingLoses);
     this.sound = new Sound(config.sound);
     this.lobby = new OnlineLobby(this);
-    this.ui = standIns?.ui ?? mountUi($('#ui'), this);
+    this.hud = screens.hud(this);
+    this.ui = screens.menus(this);
     this.editor = standIns?.editor(this.editorOptions());
     this.sound.onChange = () => this.render();
     window.addEventListener('pagehide', (e) => {
@@ -496,7 +501,7 @@ export class Game extends MatchFlow {
         // (On the menu computers fight in the background, and on the campaign's map until there has been a battle.)
         ...(world && { [fight ? 'fight_seconds' : 'background_seconds']: Math.round(world.time * 100) / 100, [fight ? 'in_fight' : 'in_background']: world.ships.map((s) => `${reportedShip(s.cfg.id)}${s.alive ? '' : ' (destroyed)'}`).join(', ') }),
         ...(this.rewatch.replay && { watching: 'a replay' }),
-        ...(online && { paused: online.lock?.paused ? 'yes' : 'no', other_release: online.mixed ? String((online.mixed as Partial<Release>).id).slice(0, 40) : 'the same' }),
+        ...(online && { paused: online.hostTicks?.paused ? 'yes' : 'no', other_release: online.mixed ? String((online.mixed as Partial<Release>).id).slice(0, 40) : 'the same' }),
         ...(differs && { differs_after_steps: differs.step, our_fingerprint: differs.ours, host_fingerprint: differs.hosts }),
       },
       ...(this.recording && { fight: () => (this.fightTweaked === 'yes' ? { without: 'its rules are tweaked' } : writeFight(this.recording!, this.config.ships, differs)) }),
@@ -542,7 +547,9 @@ export class Game extends MatchFlow {
   }
 
   sendUsage(match: SentMatch): void { sendUsage(match); }
+  /** Tells the usage service a step of what happened in an online game. */
   sendOnlineStep(step: NotedStep): void { sendOnlineStep(step); }
+  newRoom(link: Channel, me: number, code: string): OnlineSession { return new OnlineSession(this, link, me, code); }
 
   /**
    * Which player the touch controls fly: online your own ship (either set of

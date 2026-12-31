@@ -318,13 +318,13 @@ const HIGH_DELAY_MS = 100;
 /** A wait this long is the other player away (their tab hidden: it stops playing), not lag. */
 const AWAY_MS = 3000;
 
-/** What a Lockstep counts. */
+/** What a HostTicks counts. */
 type FoughtDuel = { me: number; flownTicks: number; resyncs: number; lateTicks: number };
 
 /**
  * How one online match held up for a player: time spent waiting for the other
  * player (the game stalls), the round trips measured, and the input
- * delay they set (src/online/lockstep.ts, Lockstep.retune). Paused time is left out, as in
+ * delay they set (src/online/host-ticks.ts, HostTicks.retune). Paused time is left out, as in
  * MatchStats. Each duel begins with a short wait for the other side's first words.
  */
 export class NetStats {
@@ -365,7 +365,7 @@ export class NetStats {
   /**
    * One frame of play that took `ms` and played `played` ms of the match: `waited` if it
    * stopped short for want of a word from the other player (all of the frame or part of it).
-   * `delayMs` is this player's input delay. `duel` is the running duel's Lockstep, for what it counts.
+   * `delayMs` is this player's input delay. `duel` is the running duel's HostTicks, for what it counts.
    */
   frame(ms: number, played: number, waited: boolean, delayMs: number, duel: FoughtDuel): void {
     if (duel !== this.duel) {

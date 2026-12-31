@@ -7,7 +7,7 @@ nothing goes wrong in any of them. Unit tests try one order each; this tries
 all of them.
 
 Both cover messages that take any time to arrive (each direction keeps its
-order, as PeerJS's reliable data channels do; in `Lockstep` the guest's keys and the host's word
+order, as PeerJS's reliable data channels do; in `HostTicks` the guest's keys and the host's word
 on what it played have a channel of their own, which loses some and is made up for by
 sending again, so they arrive at any moment beside the others), browsers running at their own
 pace, and a guest's world drifting from the host's (floating-point maths can
@@ -15,9 +15,9 @@ round differently in another browser). Neither models the game itself: a world
 is either the host's or "drifted". Both begin once the browsers are connected:
 joining (the joiner's `ask` and the host's answer, `welcome` or `full`) is left out.
 
-## `Lockstep.tla`: playing a match
+## `HostTicks.tla`: playing a match
 
-`Lockstep` in `src/online/lockstep.ts`, and the host's spectator feed in `src/online/online.ts`.
+`HostTicks` in `src/online/host-ticks.ts`, and the host's spectator feed in `src/online/online.ts`.
 Three browsers (host, guest, one spectator), covering:
 
 - a hidden tab that stops playing but keeps receiving,
@@ -31,7 +31,7 @@ Three browsers (host, guest, one spectator), covering:
   host's world over,
 - a spectator joining mid-match,
 - a guest whose page or connection is lost at any moment, and who comes back: the host
-  pauses and starts its lockstep afresh from there, and the guest's starts from the world it is sent
+  pauses and starts its ticks afresh from there, and the guest's starts from the world it is sent
   (a host whose page reloads does the same, with the world that it kept),
 - a guest among others (up to four can play): the host never waits for it, leaves it behind where it would otherwise
   have to, and takes it back in without a pause. The others aren't modelled, as the host deals with each guest apart.
@@ -56,7 +56,7 @@ late for a resync to fix, or a guest that lacks the host's last ticks), leaving
 the result screen, and the host changing its config tweaks in the editor between matches, and either player changing the hazard level in the
 picker, and a guest who is lost in the middle of a match and comes back to it with
 none of what it knew, or a host whose page reloads there, and comes back with the match but nothing it knew of the guest. The same goes for the fights of a gauntlet for two, between which each player settles on something, or
-takes it back, and the host says when both have, once for each thing there is to pick (upgrades, and the way on); the host may have the computer fly on for a guest who is gone. The lockstep is abstracted to "a copy can only play on while the other
+takes it back, and the host says when both have, once for each thing there is to pick (upgrades, and the way on); the host may have the computer fly on for a guest who is gone. How the ticks are played is abstracted to "a copy can only play on while the other
 side does". Switching between a duel and a gauntlet works just as
 the hazard level does, so the level stands for both, and for all else that is picked about the arena, which goes in one message with it. It leaves out spectators,
 leaving (so a guest who never comes back, but from a gauntlet that the computer flies to its end) and pausing, and melees (`src/online/melee.ts`), in which the host alone says who has which seat and what
@@ -81,11 +81,11 @@ Each `<Module>.<name>.cfg` is one model of `<Module>.tla` to check: its sizes
 and the properties above. `node tools/tla.ts Match` checks the models of one
 module, `node tools/tla.ts Match.Duel` just one.
 
-- `Lockstep.Players.cfg`: the two players, with keys in time and late, pauses, and a guest that drifts.
-- `Lockstep.Spectator.cfg`: a spectator who joins at any moment, falls behind and drifts.
-- `Lockstep.Resync.cfg`: a guest that drifts, with the shortest input history: it can play on past the snapshot it asked for.
-- `Lockstep.Rejoin.cfg`: a guest that is lost and comes back, with a pause and a spectator watching.
-- `Lockstep.Company.cfg`: a guest among others, whom the host plays on with: it falls behind, is left behind or lost, and comes back.
+- `HostTicks.Players.cfg`: the two players, with keys in time and late, pauses, and a guest that drifts.
+- `HostTicks.Spectator.cfg`: a spectator who joins at any moment, falls behind and drifts.
+- `HostTicks.Resync.cfg`: a guest that drifts, with the shortest input history: it can play on past the snapshot it asked for.
+- `HostTicks.Rejoin.cfg`: a guest that is lost and comes back, with a pause and a spectator watching.
+- `HostTicks.Company.cfg`: a guest among others, whom the host plays on with: it falls behind, is left behind or lost, and comes back.
 - `Match.Duel.cfg`: duel matches and rematches, with the host changing its tweaks once.
 - `Match.Levels.cfg`: duel matches and a rematch, with both players changing the hazard level twice in all.
 - `Match.Rejoin.cfg`: duel matches and a rematch, with a guest that is lost and comes back, or a host whose page reloads, twice in all, and a change of the hazard level.

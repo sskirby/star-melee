@@ -2,7 +2,7 @@
 // takes what was sent, as unknown as it came (src/online/protocol.ts), and says at its top what comes of what makes no sense in this game.
 // What isn't only sent but also kept or picked is checked where it is defined: src/fight-setup/teams.ts, src/melee/goals.ts, src/match/tally.ts...
 
-import { MAX_DELAY_TICKS } from './lockstep.ts';
+import { MAX_DELAY_TICKS } from './host-ticks.ts';
 import type { FleetView, PickView, PilotInfo, Received, StartInfo } from './protocol.ts';
 import { isSkill } from '../config/skill.ts';
 import { checkArena } from '../melee/arena-choice.ts';
@@ -13,7 +13,8 @@ import { cleanName } from '../settings/player-name.ts';
 import type { CoopRun } from '../gauntlet/coop.ts';
 import { checkGoal } from '../melee/goals.ts';
 import { checkMission, OURS } from '../fight-setup/missions.ts';
-import type { MatchFlow, PlayerPick } from '../match/match-flow.ts';
+import type { OnlineGame } from './online-game.ts';
+import type { PlayerPick } from '../melee/player-pick.ts';
 import { MELEE_SEATS } from '../melee/melee-seating.ts';
 import type { SideFleet } from '../melee/fleets.ts';
 import type { DelayTuning, NetConfig } from '../config/types.ts';
@@ -30,7 +31,7 @@ export interface SentPick { ship?: unknown; budget?: unknown; team?: unknown }
 export type SentView = { [K in keyof PickView]?: unknown };
 
 /** The ships of so many teams, as the host shows them, or null if they make no sense here. */
-export function checkFleetView(g: MatchFlow, sent: unknown, teams: number): SideFleet[] | null {
+export function checkFleetView(g: OnlineGame, sent: unknown, teams: number): SideFleet[] | null {
   if (!Array.isArray(sent) || sent.length !== teams) return null;
   const fleets = sent.map((f: { [K in keyof FleetView]?: unknown } | null): SideFleet | null => {
     const team = checkTeam(f?.team, (id) => !!g.shipById(id)), { budget, kept } = f ?? {};
@@ -41,7 +42,7 @@ export function checkFleetView(g: MatchFlow, sent: unknown, teams: number): Side
 }
 
 /** A pick as another browser sent it, as far as it makes sense here: a ship or budget that doesn't is left as in `pick`, and such a team is null. */
-export function checkPick(g: MatchFlow, sent: SentPick, pick: PlayerPick): { ship: string; budget: number; team: string[] | null } {
+export function checkPick(g: OnlineGame, sent: SentPick, pick: PlayerPick): { ship: string; budget: number; team: string[] | null } {
   const isShip = (id: string) => !!g.shipById(id);
   return {
     ship: typeof sent.ship === 'string' && (sent.ship === RANDOM_SHIP || isShip(sent.ship)) ? sent.ship : pick.ship,
@@ -51,7 +52,7 @@ export function checkPick(g: MatchFlow, sent: SentPick, pick: PlayerPick): { shi
 }
 
 /** Guest: the host's start message, checked; null to ignore it. */
-export function checkStart(g: MatchFlow, msg: Extract<Received, { type: 'start' }>): StartInfo | null {
+export function checkStart(g: OnlineGame, msg: Extract<Received, { type: 'start' }>): StartInfo | null {
   const isShip = (id: string) => !!g.shipById(id);
   const melee = msg.mode === 'melee', most = melee ? MELEE_SEATS : 2;
   const ships = checkTeam(msg.ships, isShip, most);

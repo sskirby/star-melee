@@ -147,8 +147,8 @@ test('someone who arrives in the middle of it gets the host\'s latest tweaks too
   r.settleTo(() => late.state === 'playing', 'they see the match');
   r.run(150); // over two fingerprint checks
   assert.deepEqual(late.world!.ships.map((s) => s.cfg.crew), [30, 30]);
-  assert.ok(late.online!.lock!.tick > game.online!.lock!.tick - 30);
-  assert.deepEqual([r.guest, watcher, late].map((g) => g.online!.lock!.resyncs), [0, 0, 0]);
+  assert.ok(late.online!.hostTicks!.tick > game.online!.hostTicks!.tick - 30);
+  assert.deepEqual([r.guest, watcher, late].map((g) => g.online!.hostTicks!.resyncs), [0, 0, 0]);
   p.assertSays('net-info', '2 watching');
 });
 

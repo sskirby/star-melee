@@ -521,7 +521,7 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
   const startOnline = (page: Page, mode: 'duel' | 'gauntlet') => page.evaluate((mode) => {
     const g = window.starMelee, long = [...g.config.ships].sort((a, b) => b.name.length - a.name.length)[0].id;
     g.online!.beginMatch({ seed: 1, mode, ships: [long, long], teams: null, arena: { hazards: 'normal', rule: null }, delayTicks: 3, tune: g.config.net, hashEvery: 60, countdown: 0 } as StartInfo);
-    g.online!.lock!.resyncs = 3;
+    g.online!.hostTicks!.resyncs = 3;
     g.tick(1 / 60);
   }, mode);
 
@@ -552,7 +552,7 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
           await page.evaluate(() => { const g = window.starMelee; g.fightRule = g.config.game.arenaRules.find((r) => r.id === 'slippery')!; g.render(); });
           await look(page, `${who}${mode} with a special rule, waiting`);
           await page.evaluate(() => { const g = window.starMelee; g.fightRule = null; g.render(); });
-          await page.evaluate(() => { const g = window.starMelee; Object.assign(g.online!.lock!, { paused: true, pausedBy: 1 }); g.setOverlay('pause'); });
+          await page.evaluate(() => { const g = window.starMelee; Object.assign(g.online!.hostTicks!, { paused: true, pausedBy: 1 }); g.setOverlay('pause'); });
           if (me) {
             await page.evaluate(() => { const g = window.starMelee; Object.assign(g.online!, { absent: true }); g.render(); });
             await expect(page.locator('#net-wait')).toContainText('lost connection');
@@ -565,7 +565,7 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
           }
           await page.evaluate(() => { const g = window.starMelee; g.online!.pace.stalled = g.online!.pace.waitShown = 0; g.render(); });
           await look(page, `${who}${mode}, paused`);
-          await page.evaluate(() => { const g = window.starMelee; g.online!.lock!.paused = false; g.setOverlay(null); });
+          await page.evaluate(() => { const g = window.starMelee; g.online!.hostTicks!.paused = false; g.setOverlay(null); });
         } else {
           await page.evaluate(() => window.starMelee.coop.fightOver({ crew: [5, 0, 0, 0] } as never));
           await expect(page.locator('#gauntlet-between')).toBeVisible();

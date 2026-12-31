@@ -22,26 +22,24 @@ import { MeleeSeating, type MeleeSides } from '../melee/melee-seating.ts';
 import { holdText } from '../campaign/campaign-words.ts';
 import { goalText } from '../melee/goals.ts';
 import type { GameMode } from './modes/mode.ts';
-import { OnlineSession } from '../online/online.ts';
-import { DIALOG_GRACE_SECONDS, type OnlineLobby } from '../online/online-lobby.ts';
-import { isFilter, isShipSort, listShips, stepPick, type ShipSort } from './picks.ts';
+import { DIALOG_GRACE_SECONDS, type BrokerState, type Link, type Lobby, type OnlineRoom } from './online-room.ts';
+import type { PlayerPick } from '../melee/player-pick.ts';
+import { isFilter, listShips, stepPick } from './picks.ts';
+import { isShipSort } from '../melee/ship-sort.ts';
 import { RELEASE, type Release } from '../browser/release.ts';
 import { Recording, type FightSetup } from '../replay/replay.ts';
 import { MAX_BODIES, World, type WorldOptions } from '../sim/sim.ts';
 import { isSkill } from '../config/skill.ts';
 import { forThese, NO_TALLY, withResult, type Tally } from './tally.ts';
-import type { Fleet } from '../melee/fleets.ts';
 import type { Seat } from '../sim/seats.ts';
 import { resultOf } from '../fight-setup/teams.ts';
 import type { MatchStats } from '../telemetry/telemetry.ts';
 import { newId } from '../maths/util.ts';
-import { OnlineLog, type NotedStep } from '../online/online-log.ts';
 import { MatchUsage, type FromPage, type SentMatch } from './match-usage.ts';
 import { countFightFiles, tweaksCampaign, tweaksMissions } from '../config/tweaks.ts';
 import type { SimEvent } from '../sim/entities.ts';
 import type { Keyboard } from '../settings/input.ts';
 import { boundKeys } from '../config/key-names.ts';
-import type { BrokerState, Channel, NetLink } from '../online/net.ts';
 import { cleanName, NO_NAMES } from '../settings/player-name.ts';
 import type { ArkHelp } from '../fight-setup/ark-help.ts';
 import type { ArenaRule, Config, Input, PlayerKeys, ReadJson, ShipConfig, TweakFiles, HazardLevel, Skill } from '../config/types.ts';
@@ -59,32 +57,6 @@ export type HeldAction = 'leave' | 'hangUp' | 'stopWaiting' | 'deleteRuns' | 'ne
 /** 'stopped': an online fight that stands still for good, as the other side has gone. */
 export type GameState = 'menu' | 'playing' | 'paused' | 'between' | 'over' | 'stopped';
 export type Overlay = 'menu' | 'pause' | 'over' | 'replay' | 'highlights' | 'gauntlet' | 'campaign' | 'online' | 'tweaks' | 'stopped' | null;
-
-/** One player's column of the menu. */
-export interface PlayerPick extends Fleet {
-  ship: string;          // a ship id, or RANDOM_SHIP
-  human: boolean;
-  /** Player 2 is a target to practise on in a duel (MatchFlow.practising): it only drifts. Then `human` is false, and player 1 is a person. */
-  target?: boolean;
-  skill: Skill;          // how well the computer flies, when it does
-  /** The budget this player chose at this keyboard; without one theirs is the usual one, however that is tweaked. `budget` is this within the limits. Never sent online. */
-  chosen?: number;
-  /** Melees between two teams: which one this player is in (src/sim/sides.ts). They fly its ships then (MeleeSeating.fleets), not those of `team`. */
-  side?: number;
-  /** ...and which one that was before everyone was on one team with a mission, for when there are two again. Never sent online. */
-  sideBefore?: number;
-  /** Melees: the row of the column that this player's keys are on: 0 the budget, 1 the first ship, ... (teamRow). Never sent online. */
-  row?: number;
-  /** Melees: what they call themselves, whether their page is out of sight, and whether they were lost in the middle of the match, so that the computer flies for them. */
-  name?: string;
-  away?: boolean;
-  lost?: boolean;
-  /** Online: this player waits for the match to start. (A local one starts at once, for everyone.) */
-  ready?: boolean;
-  /** How this column's ship list is sorted, and what was typed to filter it. Only this browser's view of it: never sent online. */
-  sort: ShipSort;
-  filter: string;
-}
 
 /** Saved config tweaks in use this visit. */
 export interface TweakInfo { files?: TweakFiles; tweaked?: number; tweaksOff?: boolean; saved?: number }
@@ -182,7 +154,7 @@ export abstract class MatchFlow {
   /** Which part of How to play is up: what every fight needs, or what each way to play adds. */
   howTab: 'basics' | 'modes' = 'basics';
   /** The connection to the other browser, while playing online. */
-  online: OnlineSession | null = null;
+  abstract online: OnlineRoom | null;
   /** Seconds for which Esc still does nothing in the online dialog, after it came up unasked (keepRoom), nor any key for `parted`. The dialog takes no focus then either. */
   dialogGrace = 0;
   /** Online, the other side is gone (`reason`) but the fight, or its result, stays on screen until the player moves on. */
@@ -230,7 +202,9 @@ export abstract class MatchFlow {
   // ---------------------------------------------------------------- what the page does (main.ts; never called while the constructor runs)
 
   /** The host / join dialog. */
-  abstract readonly lobby: Pick<OnlineLobby, 'open' | 'seated' | 'comeBack' | 'comeBackBehind' | 'cancel' | 'reopen' | 'askReload' | 'waitForHost' | 'waitForReload' | 'watched'>;
+  abstract readonly lobby: Lobby;
+  /** A session of online play over this connection, for `online`. `me` as in connectOnline. */
+  abstract newRoom(link: Link, me: number, code: string): OnlineRoom;
   /** The keys held down, and those pressed since the last frame. */
   abstract readonly keys: Pick<Keyboard, 'player' | 'consume' | 'consumeRepeating' | 'consumeEnter' | 'consumeForScreen' | 'clearPressed'>;
   /** The keys that move the highlight on a screen that has one. */
@@ -270,10 +244,6 @@ export abstract class MatchFlow {
   abstract usageFromPage(): FromPage;
   /** A match has ended, or was left: tell the usage service how it was played. */
   abstract sendUsage(match: SentMatch): void;
-  /** ...and of what happened in an online game. */
-  abstract sendOnlineStep(step: NotedStep): void;
-  /** What this browser tells of its online games. */
-  readonly onlineLog = new OnlineLog((step) => this.sendOnlineStep(step));
   /** How the match that is on is being played, from its first fight on. */
   usage: MatchUsage | null = null;
   /** The last fight that was begun in this mode (`enter`), and the id of its match. */
@@ -655,7 +625,7 @@ export abstract class MatchFlow {
     this.enter(null);
     // Online, only this player goes back to the picker: the other may be ready already, and still is.
     this.picks.forEach((p, i) => { if (!this.online || i === this.online.me) p.ready = false; });
-    if (this.online) this.online.lock = this.online.ahead = null;
+    if (this.online) this.online.hostTicks = this.online.ahead = null;
     this.setOverlay('menu');
     this.startDemo();
     this.online?.sendPick(); // last: it tells spectators which screen the host is on
@@ -907,11 +877,11 @@ export abstract class MatchFlow {
 
   /** `dt` seconds go by: play the match on, or whatever else is on screen. */
   advance(dt: number): void {
-    const lock = this.online?.lock;
+    const hostTicks = this.online?.hostTicks;
     // The match is over here, but the guest may have lost our word on the last ticks and still be
     // playing towards the end: keep sending it until it says it has it.
-    if (lock && this.state === 'over') lock.flush();
-    if (lock && this.state === 'playing') this.online!.step(lock, dt);
+    if (hostTicks && this.state === 'over') hostTicks.flush();
+    if (hostTicks && this.state === 'playing') this.online!.step(hostTicks, dt);
     else this.playWorld(dt);
   }
 
@@ -963,10 +933,10 @@ export abstract class MatchFlow {
     this.pauseChoice = 0;
     if (this.online && !this.online.gauntlet.alone) {
       if (this.online.watching) return; // spectators can't pause
-      // Both players stop on the same tick: the request goes out with this player's input (see Lockstep).
-      const lock = this.online.lock;
+      // Both players stop on the same tick: the request goes out with this player's input (see HostTicks).
+      const hostTicks = this.online.hostTicks;
       if (this.online.awaited || (this.onlinePaused && this.online.theirAway)) return; // not until they are back
-      if (lock && this.state === 'playing') lock.request = this.onlinePaused ? 'resume' : 'pause';
+      if (hostTicks && this.state === 'playing') hostTicks.request = this.onlinePaused ? 'resume' : 'pause';
       return;
     }
     if (this.state === 'playing') {
@@ -1012,7 +982,7 @@ export abstract class MatchFlow {
   // ---------------------------------------------------------------- online (see online.ts)
 
   /** Both browsers are connected (OnlineLobby, or a test's fake link): start the session. `me` is 0 host, 1 guest, or SPECTATOR. */
-  connectOnline(link: Channel, me: number, code: string): void {
+  connectOnline(link: Link, me: number, code: string): void {
     // (A host whose last guest left has a session waiting for this one, with the spectators.)
     const isNew = !this.online?.waiting || this.online.link !== link, melee = me === 0 && (isNew ? this.mode === 'melee' : this.online!.meleeNext), coop = this.coop.isPicked;
     if (isNew) this.newSession(link, me, code);
@@ -1030,12 +1000,12 @@ export abstract class MatchFlow {
     if (melee && this.online === session) this.setMode('melee'); // the host's mode is everyone's
   }
 
-  private newSession(link: Channel, me: number, code: string): void {
+  private newSession(link: Link, me: number, code: string): void {
     // (The seats of this keyboard are back on leaving, as the menu's own mode is: leaveOnline.)
     this.seating.goOnline(me);
     if (this.mode === 'melee') this.mode = 'duel';
     const { hostTweaks } = this.online ?? {}; // (a guest back in the same room still plays with them, and is not sent them again)
-    this.online = new OnlineSession(this, link, me, code);
+    this.online = this.newRoom(link, me, code);
     if (me !== 0) this.online.hostTweaks = hostTweaks;
   }
 
@@ -1043,7 +1013,7 @@ export abstract class MatchFlow {
    * Host, after a reload: this room is open again. True if we are back in the match that was on in it. Else (there was none, or
    * it can't go on) the room waits for a guest, as when one has left.
    */
-  reopenOnline(link: Channel, { code, token, game }: RoomToReopen): boolean {
+  reopenOnline(link: Link, { code, token, game }: RoomToReopen): boolean {
     const picked = this.mode === 'gauntlet' && !this.coop.isPicked ? 'duel' : this.mode; // (a run for one stays here)
     this.newSession(link, 0, code);
     try {
@@ -1066,12 +1036,12 @@ export abstract class MatchFlow {
    * Host: the other player has gone (`reason`). `room` is the session for the next one, who can join with the
    * same code. Wait for them in the online dialog, or `stay` with the fight or result on screen until the host moves on.
    */
-  keepRoom(room: OnlineSession, reason: string, broker: BrokerState, stay: boolean): void {
+  keepRoom(room: OnlineRoom, reason: string, broker: BrokerState, stay: boolean): void {
     this.online = room;
     this.notify(null);
     this.showArena(loadArena().arena); // as on leaving
     for (const p of this.picks) p.ready = false;
-    this.lobby.reopen(room.link as NetLink, room.code, reason, broker);
+    this.lobby.reopen(room.link, room.code, reason, broker);
     if (stay) {
       this.stayBehind(reason);
       room.syncView();

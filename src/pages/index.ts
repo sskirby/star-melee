@@ -15,7 +15,8 @@ import * as sentry from '../telemetry/sentry.ts';
 import { asReported, reportError, reportPlayerProblem, setOwnShips, startTelemetry, warnOnlyHere } from '../telemetry/telemetry.ts';
 import { sendVisit } from '../app/usage-sender.ts';
 import { stopZoom } from '../browser/screen.ts';
-import { renderFatal } from '../ui/ui.tsx';
+import { HudUpdates } from '../ui/hud.ts';
+import { mountUi, renderFatal } from '../ui/ui.tsx';
 import { Game } from '../app/main.ts';
 import { $ } from '../browser/element.ts';
 import { PROTOCOL_VERSION } from '../online/protocol.ts';
@@ -52,7 +53,7 @@ async function boot() {
     }
     where = 'start';
     if (tweaked) markStarting();
-    game = new Game(config, { files: tweaks, tweaked, tweaksOff, saved: Object.keys(saved).length });
+    game = new Game(config, { menus: (g) => mountUi($('#ui'), g), hud: (g) => new HudUpdates(g) }, { files: tweaks, tweaked, tweaksOff, saved: Object.keys(saved).length });
     // Saved tweaks that had to be updated for a new config format, and lost something on the way.
     const notes = [...store.warnings];
     // The game can be played with these, but the player may be wondering why a tweak does nothing.

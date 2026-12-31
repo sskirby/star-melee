@@ -4,7 +4,7 @@
 //
 // The host's clock sets the time (`me` 0). A guest (1 and up) or spectator (below 0) plays what the host has told it of.
 
-import { KeyTiming } from './lockstep.ts';
+import { KeyTiming } from './host-ticks.ts';
 import { clamp } from '../maths/util.ts';
 
 /** With no tick to play for this long, a match is stalled, rather than playing each only just in time (dropOwed). */
@@ -32,7 +32,7 @@ const MOST_HURRY = 0.1;
 /** ...once it has had them for this many seconds, so that a network's now and then bad second is still allowed for. */
 const SPARE_SECONDS = 5;
 
-/** The match's own clock (MatchFlow): the seconds it has yet to play. */
+/** The match's own clock (OnlineGame): the seconds it has yet to play. */
 export interface Clock { acc: number }
 
 export class Pacing {

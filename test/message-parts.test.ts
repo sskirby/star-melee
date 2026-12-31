@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { MAX_JOINED_CHARS, PART_CHARS, PartJoiner, inParts } from '../src/online/message-parts.ts';
 import { NetLink, PeerChannel } from '../src/online/net.ts';
-import { Lockstep } from '../src/online/lockstep.ts';
+import { HostTicks } from '../src/online/host-ticks.ts';
 import { hashWorld, saveWorld } from '../src/sim/netstate.ts';
 import { World } from '../src/sim/sim.ts';
 import type { DataConnection, Peer as PeerType } from 'peerjs';
@@ -123,14 +123,14 @@ async function drifted() {
   const heard = { parts: 0 };
   guest.onPart = () => heard.parts++;
   const [h, g] = [host, guest].map((link, me) => {
-    const lock = new Lockstep({ world: paradoxMirror(), me, delayTicks: 12, hashEvery: 60, send: (m) => link.send(m) });
-    link.onMessage = (m) => { lock.receive(m); };
-    return lock;
+    const hostTicks = new HostTicks({ world: paradoxMirror(), me, delayTicks: 12, hashEvery: 60, send: (m) => link.send(m) });
+    link.onMessage = (m) => { hostTicks.receive(m); };
+    return hostTicks;
   });
   const inputs = [randomInputs(1), randomInputs(2)];
   const run = (frames: number) => {
     for (let f = 0; f < frames; f++) {
-      [h, g].forEach((lock, i) => { for (let k = 0; k < 2; k++) lock.advance(inputs[i]()); lock.flush(); });
+      [h, g].forEach((hostTicks, i) => { for (let k = 0; k < 2; k++) hostTicks.advance(inputs[i]()); hostTicks.flush(); });
       deliver();
     }
   };

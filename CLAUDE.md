@@ -43,7 +43,9 @@ adding to that file or writing a helper of your own.
 
 ### The directories of `src/`
 
-In layers: a file only imports from its own directory and from those above it in this list. (`match-flow.ts`, `main.ts` and `melee-seating.ts` still import a few from below.)
+In layers, listed here from the lowest to the highest: a file only imports from its own directory and from lower ones, which come before it in this list.
+`mise run lint` refuses the rest. What a lower directory needs of a higher one it is given: `Game` hands the menu's `MatchFlow` an `OnlineRoom` (`src/match/online-room.ts`), and is itself handed its screens (`src/app/screens.ts`).
+Where two directories need the same thing, it goes in one lower than both.
 
 | Directory | Holds |
 |---|---|
@@ -66,7 +68,7 @@ In layers: a file only imports from its own directory and from those above it in
 | `ui/` | The menu, the HUD and the screens that all modes share. What such screens are made of: `ui/kit/` |
 | `pages/` | Where each page starts, laid out like the addresses (`arena.html`: `pages/arena.tsx`), and what only these pages use (`shared/`) |
 
-The screens of a mode (`campaign/ui/`...) are above `ui/kit/` and below `ui/`.
+The screens of a mode (`campaign/ui/`...) come between `ui/kit/` and `ui/`.
 
 ### Where new code goes
 
@@ -109,7 +111,7 @@ The screens of a mode (`campaign/ui/`...) are above `ui/kit/` and below `ui/`.
   for the rules. What a player sees and presses, in `test/online-screens.test.ts`: the real `Game` in a room with
   stand-ins. What only one mode does online: `src/online/melee.ts` and
   `src/online/online-gauntlet.ts`, in `test/melee.test.ts` and `test/coop-online.test.ts`. The Play online dialog (`src/online/online-lobby.ts`), and what is counted and reported (`test/fakes/reports.ts`), in `test/online-dialog.test.ts`.
-  How both screens play the same match (`src/online/lockstep.ts`), in `test/lockstep.test.ts` and `test/lockstep-*.test.ts`. What another browser sent is checked in `src/online/received-checks.ts`.
+  How both screens play the same match (`src/online/host-ticks.ts`), in `test/host-ticks.test.ts` and `test/host-ticks-*.test.ts`. What another browser sent is checked in `src/online/received-checks.ts`.
   How fast a match plays when the network or a page lags: `src/online/pacing.ts`, in `test/pacing.test.ts`.
   The host's config editor, in `test/online-tweaks.test.ts`. Only what needs the page (layout, sound,
   touch, drawing) goes in `e2e/online.spec.ts`.
@@ -165,7 +167,7 @@ emulator (jsdom, happy-dom): it is several times slower than testing without a p
 CI runs these on every PR, except where noted. In a new checkout, run `mise run install` first.
 
 - `mise run typecheck`
-- `mise run lint`: maths and colours written out by hand, and tests that wait for time to pass (`tools/lint.ts`).
+- `mise run lint`: maths and colours written out by hand, tests that wait for time to pass, and imports from a higher layer of `src/` (`tools/lint.ts`).
 - `mise run test`: unit tests (`test/*.test.ts`).
 - `mise run untested`: not on CI. Breaks what your branch changed in `src/` in small ways, and lists what the tests about those files don't notice (`tools/untested.ts`). The review runs it too, and
   records on the PR how much it found: `mise exec -- node tools/untested-record.ts sum` adds that up.
@@ -223,7 +225,7 @@ their failures and totals. Keep new tools that way. If you don't know how much a
   to change, ask the owner.
 - **What a campaign keeps** changes (`src/campaign/campaign.ts`, `src/campaign/saved-campaign.ts`): one saved by an older release must still load, also in the middle
   of a battle. `test/old-campaigns.test.ts` does that with real ones. The comment at its top says how to add one that has what is new. Never change the old ones.
-- **Online messages** are sent, received or acted on differently (`src/online/net.ts`, `src/online/lockstep.ts`, `src/replay/packed-input.ts`,
+- **Online messages** are sent, received or acted on differently (`src/online/net.ts`, `src/online/host-ticks.ts`, `src/replay/packed-input.ts`,
   `src/online/online.ts`, `src/online/online-gauntlet.ts`, `src/online/held-seat.ts`, `src/online/received-checks.ts`, `src/match/match-flow.ts`, `src/melee/melee-seating.ts`): if `tla/README.md` says a model covers them, change the model
   to match and run it.
 - **Messages, world snapshots or the simulation's rules** change: raise

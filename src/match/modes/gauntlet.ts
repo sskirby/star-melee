@@ -6,7 +6,7 @@ import { Daily } from '../../leaderboard/daily.ts';
 import { firstKept, type DayRun } from '../../leaderboard/day.ts';
 import { GauntletRun, rulesHash, type RunRecord } from '../../gauntlet/gauntlet.ts';
 import { Leaderboard } from '../../leaderboard/leaderboard.ts';
-import type { PlayerPick } from '../match-flow.ts';
+import type { PlayerPick } from '../../melee/player-pick.ts';
 import { packInput } from '../../replay/packed-input.ts';
 import { KeyLog } from '../../replay/run-keys.ts';
 import { asSentRun, MAX_RUN_STEPS, type SentRun, type ShownRun } from '../../leaderboard/sent-run.ts';

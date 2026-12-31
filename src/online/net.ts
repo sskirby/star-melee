@@ -8,13 +8,14 @@
 // Keys travel on a channel of their own that never resends and keeps no order: a lost packet on a
 // reliable channel holds up every later one until it is sent again, which stalls the game. NetLink itself
 // only knows the messages of joining a room (`ask`, `welcome`, `full`) and which ones are keys. What all of them say: src/online/protocol.ts.
-// How the match is kept the same on both sides: src/online/lockstep.ts.
+// How the match is kept the same on both sides: src/online/host-ticks.ts.
 
 import type { DataConnection, Peer as PeerType, PeerError } from 'peerjs';
 import { PartJoiner, inParts } from './message-parts.ts';
 import { isReceived, type NetMessage, type Received } from './protocol.ts';
 import type { RoomToReopen } from '../match/choices.ts';
 import type { NetConfig } from '../config/types.ts';
+import type { BrokerState } from '../match/online-room.ts';
 
 /** For src/gauntlet/gauntlet.ts and src/gauntlet/gauntlet-map.ts, where a change of an import would count as a new balance version (tools/balance.ts). */
 
@@ -199,9 +200,6 @@ export function joinError(stage: JoinStage, err: unknown): JoinError {
   }
 }
 
-/** How the host's link to the matchmaking server is doing: down ('lost'), back, or not coming back so the room code is dead ('gone'). */
-export type BrokerState = 'lost' | 'back' | 'gone';
-
 /** How long a connection stays open after our last words, or they would never arrive. */
 export const GOODBYE_MS = 200;
 
@@ -219,7 +217,7 @@ export const KEYS_BUFFER_LIMIT = 4096;
  * The channel for the guest's keys ('in' messages) and the ticks the host has played ('ticks'), opened on the same connection as
  * PeerJS's own, so it works whenever that does. Set up the same way on both ends
  * (negotiated, on a stream PeerJS never takes: it opens one channel, on stream 0 or 1),
- * so there is nothing more to agree. It never resends and keeps no order (Lockstep.flush
+ * so there is nothing more to agree. It never resends and keeps no order (HostTicks.flush
  * repeats what may have been lost).
  */
 const KEYS_CHANNEL: RTCDataChannelInit = { negotiated: true, id: 16, ordered: false, maxRetransmits: 0 };

@@ -230,8 +230,8 @@ test('online games that go over a limit, in what they ask of the page or in time
   const match = () => {
     game.connectOnline(nobody(), 1, 'TEST');
     game.online!.beginMatch({ seed: 1, mode: 'duel', ships, teams: null, arena: { hazards: 'normal', rule: null }, delayTicks: 6, hashEvery: 60, countdown: 0, tune: { adaptiveDelay: false, minInputDelayMs: 50, maxInputDelayMs: 300, delayMarginMs: 30, delayWindowSeconds: 10 } } satisfies StartInfo);
-    game.online!.lock!.takeTick(0, 0); // as the host played it
-    game.online!.lock!.takeTick(0, 0);
+    game.online!.hostTicks!.takeTick(0, 0); // as the host played it
+    game.online!.hostTicks!.takeTick(0, 0);
   };
   // Too much in the world. Without tweaks, and then with.
   match();
@@ -242,11 +242,11 @@ test('online games that go over a limit, in what they ask of the page or in time
   match();
   game.tweaksInUse = 1;
   p.tick();
-  const { world } = game, lock = game.online!.lock!;
+  const { world } = game, hostTicks = game.online!.hostTicks!;
   const s = { ships: world!.ships.map(({ id, player, nth, side }) => ({ id, player, nth, side })), projectiles: [], drones: [], asteroids: [], wells: [], zones: [], walls: [], hazards: [], powerUps: [], gates: [], platforms: [], mines: [], convoys: [], transports: [], hulks: [], wards: [], parts: [], asteroidRespawnTimers: [], orphans: [], leaving: null, towedBy: null, towed: [], winner: null };
   world!.step = () => {}; // (its ships are empty, and it is the catching up that counts here)
-  lock.resyncLeft = -1e9;
-  lock.awaitingSnapshot = true;
+  hostTicks.resyncLeft = -1e9;
+  hostTicks.awaitingSnapshot = true;
   game.online!.receive({ type: 'snap', n: 0, s, p: false } as unknown as NetMessage);
   assert.equal(game.online, null);
   const over = sent.filter((m) => m.name === 'match.online.over_limit').map((m) => m.attributes);
@@ -369,6 +369,13 @@ test('a pause of the other player\'s is on the trail, and in what an error says'
   r.run(30);
   assert.equal(says().contexts.game.paused, 'yes');
   assert.ok(trail.includes('paused'), trail.join());
+});
+
+test('an error in an online room, before any match, still says what the game was doing', async () => {
+  const { game } = await openGame();
+  game.connectOnline(nobody(), 1, 'TEST');
+  const { tags, contexts } = options.beforeSend({});
+  assert.deepEqual([tags.online, contexts.game.paused], ['join', 'no']);
 });
 
 test('an error during a replay says so', async () => {

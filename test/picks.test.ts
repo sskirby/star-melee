@@ -1,7 +1,8 @@
 // What a duel list shows, and how the keys move through it (src/match/picks.ts).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { listShips, SHIP_SORTS, stepPick } from '../src/match/picks.ts';
+import { listShips, stepPick } from '../src/match/picks.ts';
+import { SHIP_SORTS } from '../src/melee/ship-sort.ts';
 import type { ShipConfig } from '../src/config/types.ts';
 import { loadConfig } from '../src/config/config.ts';
 import { readJson } from './helpers.ts';

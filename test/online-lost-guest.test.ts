@@ -9,7 +9,7 @@ import type { TweakFiles } from '../src/config/types.ts';
 import { TWO, assertStarts, backAgain, crews, duelUnderway, endWithoutLastKeys, finish, hostSaves, inStep, standsStill, states, waitsForGuest, width, withToken } from './online-room.ts';
 
 /** What everyone shows of the fight. */
-const worlds = (r: Room) => r.all((g) => [g.online!.lock!.tick, g.world!.time, crews(g), g.world!.ships.map((s) => [s.x, s.y, s.energy])]);
+const worlds = (r: Room) => r.all((g) => [g.online!.hostTicks!.tick, g.world!.time, crews(g), g.world!.ships.map((s) => [s.x, s.y, s.energy])]);
 
 /** A match in which the guest's ship is down to 3 crew, and whose guest's page then closed. */
 async function pageClosed(): Promise<Room> {
@@ -29,7 +29,7 @@ async function reloaded() {
 /** ...and has resumed it, thrusting, for four seconds. */
 async function goingOn() {
   const match = await reloaded(), { r, back } = match;
-  back.online!.lock!.request = 'resume';
+  back.online!.hostTicks!.request = 'resume';
   back.held = { ...back.held, thrust: true };
   r.run(240);
   return match;
@@ -72,7 +72,7 @@ test('a guest back from a page of its own gets the match where it stood', async 
 test('a match that a guest came back to is paused on every screen', async () => {
   const { r, time } = await reloaded();
   r.run(30);
-  assert.ok(r.all((g) => g.online!.lock!.paused).every(Boolean));
+  assert.ok(r.all((g) => g.online!.hostTicks!.paused).every(Boolean));
   assert.equal(r.host.world!.time, time);
 });
 
@@ -85,9 +85,9 @@ test('a guest who came back resumes the fight, which goes on in step', async () 
 
 test('after a guest\'s return every screen shows the same fight', async () => {
   const { r, back } = await goingOn();
-  r.host.online!.lock!.request = 'pause';
+  r.host.online!.hostTicks!.request = 'pause';
   back.held = { ...back.held, thrust: false };
-  r.runUntil(() => r.all((g) => g.online!.lock!.paused).every(Boolean), 'all paused');
+  r.runUntil(() => r.all((g) => g.online!.hostTicks!.paused).every(Boolean), 'all paused');
   r.run(30);
   const [a, b, c] = worlds(r).map((w) => JSON.stringify(w.slice(1)));
   assert.deepEqual([b, c], [a, a]);
@@ -114,7 +114,7 @@ test('a guest whose own config differs gets back into the match under the host\'
   r.settleTo(() => r.host.online!.absence === null, 'the guest has the match');
   r.settle();
   assert.deepEqual([guest.state, guest.config.game.arena.width, guest.arena.hazards], ['playing', 3000, 'normal']);
-  guest.online!.lock!.request = 'resume';
+  guest.online!.hostTicks!.request = 'resume';
   r.run(120);
   inStep(r);
 });
@@ -130,7 +130,7 @@ async function playedOutWithNewer(files: TweakFiles) {
   if (Object.keys(files).length) guest.online!.setReady(); // too early: it has yet to get the host's config, and the match
   r.settleTo(() => r.host.online!.absence === null, 'the guest has the match');
   r.settle();
-  guest.online!.lock!.request = 'resume';
+  guest.online!.hostTicks!.request = 'resume';
   r.run(60);
   inStep(r);
   finish(r);
@@ -183,7 +183,7 @@ test('with two releases in the room after a match, the host can still save tweak
     r.rejoin(guest);
     r.settleTo(() => r.host.online!.absence === null, 'the guest has the match');
     r.settle();
-    guest.online!.lock!.request = 'resume';
+    guest.online!.hostTicks!.request = 'resume';
     r.run(60);
   };
   await comeBack(TWO);
@@ -273,11 +273,11 @@ test('the host of a duel, who only waits for a while, is not told that nobody ca
 
 test('a guest lost several times, or at the very start of a match, or while it is paused, still gets it back', async () => {
   const r = await withToken(async () => { const r = await room(); r.ready(); return r; });
-  assert.equal(r.host.online!.lock!.tick, 0);
+  assert.equal(r.host.online!.hostTicks!.tick, 0);
   r.hostLink.drop();
   await backAgain(r);
   r.run(20);
-  assert.equal(r.host.online!.lock!.paused, true);
+  assert.equal(r.host.online!.hostTicks!.paused, true);
   r.hostLink.drop();
   const half = await browser();
   r.rejoin(half); // and lost again before it has the match
@@ -286,8 +286,8 @@ test('a guest lost several times, or at the very start of a match, or while it i
   assert.equal(r.host.online!.absence, 'gone');
   const back = await backAgain(r);
   r.run(20);
-  assert.ok(r.all((g) => g.online!.lock!.paused).every(Boolean));
-  back.online!.lock!.request = 'resume';
+  assert.ok(r.all((g) => g.online!.hostTicks!.paused).every(Boolean));
+  back.online!.hostTicks!.request = 'resume';
   r.run(120);
   inStep(r);
 });
@@ -307,8 +307,8 @@ test('a page out of sight as its player comes back, or as the other\'s is lost, 
   guest.hide(false);
   r.run(60);
   assert.deepEqual([r.host.online!.away, guest.online!.away], [[false, false], [false, false]]);
-  assert.ok(r.all((g) => g.online!.lock!.paused).every(Boolean));
-  r.host.online!.lock!.request = 'resume';
+  assert.ok(r.all((g) => g.online!.hostTicks!.paused).every(Boolean));
+  r.host.online!.hostTicks!.request = 'resume';
   r.run(60);
   inStep(r);
 });
@@ -432,9 +432,9 @@ test('someone else with a newer release is told that the host\'s is older, and n
 
 test('a match sent to a guest who has begun one, or without saying how many had begun, is not taken', async () => {
   const r = await withToken();
-  const { lock } = r.guest.online!;
+  const { hostTicks } = r.guest.online!;
   r.guest.online!.receive(JSON.parse(JSON.stringify(r.host.online!.matchMessage(true))) as Received);
-  assert.equal(r.guest.online!.lock, lock);
+  assert.equal(r.guest.online!.hostTicks, hostTicks);
   const s = await room();
   const match = (change: object = {}) => s.guest.online!.receive({ ...JSON.parse(JSON.stringify(r.host.online!.matchMessage(true))) as Received, ...change } as Received);
   match();
@@ -480,7 +480,7 @@ test('the host\'s recording runs through a guest\'s return, so its replay shows 
   r.hostLink.drop();
   const back = await backAgain(r);
   r.run(20);
-  back.online!.lock!.request = 'resume';
+  back.online!.hostTicks!.request = 'resume';
   back.held = { ...back.held, thrust: true };
   r.run(120);
   const replay = new Replay(r.host.recording!), { world } = r.host;
@@ -523,8 +523,8 @@ test('spectators hear that the guest is lost, also those who come during the wai
   r.run(20);
   r.watch(await browser()); // and one who comes only now
   r.settle();
-  assert.deepEqual(r.watchers.map((w) => [w.online!.absent, w.online!.resumed, w.online!.lock!.paused]), Array(3).fill([false, true, true]));
-  r.host.online!.lock!.request = 'resume';
+  assert.deepEqual(r.watchers.map((w) => [w.online!.absent, w.online!.resumed, w.online!.hostTicks!.paused]), Array(3).fill([false, true, true]));
+  r.host.online!.hostTicks!.request = 'resume';
   r.run(30);
   assert.deepEqual(r.watchers.map((w) => w.online!.resumed), [false, false, false]);
 });
@@ -536,12 +536,12 @@ test('a guest who comes back once the connection has slowed down starts with an 
   const back = await browser();
   r.rejoin(back);
   for (let i = 0; i < 2; i++) host.measured(165); // (as the pings that came before the guest had our config)
-  r.settleTo(() => !!back.online!.lock, 'the guest is back in the match');
+  r.settleTo(() => !!back.online!.hostTicks, 'the guest is back in the match');
   assert.equal(first, 12);
   assert.equal(back.online!.start!.delayTicks, 24, '165 + 30 ms');
-  back.online!.lock!.request = 'resume';
+  back.online!.hostTicks!.request = 'resume';
   r.run(120);
-  assert.ok(host.lock!.tick > 48);
+  assert.ok(host.hostTicks!.tick > 48);
   inStep(r);
 });
 

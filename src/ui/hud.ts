@@ -16,6 +16,7 @@ import type { Point, Ship } from '../sim/entities.ts';
 import type { ShipConfig, Slot } from '../config/types.ts';
 import type { Game } from '../app/main.ts';
 import type { Box } from '../browser/element.ts';
+import type { Hud } from '../app/screens.ts';
 
 /** On the practice range, what the two sides are called. */
 export const practiceName = (g: Game, i: number): string => (g.practice.on ? ['You', 'Target'][i] : '');
@@ -64,7 +65,7 @@ export function modeNames(s: Ship, slot: Slot): { label: string; button: string 
 }
 
 /** Writes into the HUD what changes every frame. */
-export class HudUpdates {
+export class HudUpdates implements Hud {
   private readonly g: Game;
   /** The pale part of each player's crew bar. */
   private trails: CrewTrail[] = [];
