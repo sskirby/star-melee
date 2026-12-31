@@ -188,7 +188,7 @@ function CampaignScreen({ g }: GameProps) {
   const c = g.campaign.run, panel = usePanel(g);
   if (!c) return null;
   return (
-    <div id="campaign" className="absolute inset-0 flex flex-col bg-space">
+    <div id="campaign" className="isolate absolute inset-0 flex flex-col before:fixed before:inset-0 before:-z-10 before:bg-space">
       <TopBar g={g} c={c} />
       <div className="flex min-h-0 flex-1 max-[720px]:flex-col phone:flex-row!">
         <GalaxyMap g={g} c={c} />
