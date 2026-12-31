@@ -59,7 +59,7 @@ export const PauseButton = ({ g }: { g: Game }) => (
 
 /**
  * The aiming stick. It floats: it centres where the thumb lands in the lower
- * left of the screen, and follows a thumb that drags past its ring. Pointing
+ * left of the screen (also beside a notch, up to the edge of the glass), and follows a thumb that drags past its ring. Pointing
  * sets the heading to turn to; past the inner ring it thrusts (src/touch.ts does the geometry).
  */
 function AimStick({ thrust, hold, used }: { thrust: boolean; hold: (change: Partial<Stick>) => void; used: () => void }) {
@@ -88,7 +88,7 @@ function AimStick({ thrust, hold, used }: { thrust: boolean; hold: (change: Part
     place(null);
   };
   return (
-    <div id="touch-stick" ref={area} className="pointer-events-auto absolute bottom-0 left-0 h-[75%] w-1/2"
+    <div id="touch-stick" ref={area} className="pointer-events-auto absolute bottom-0 left-[calc(-1*var(--notch-left))] h-[75%] w-[calc(50%+var(--notch-left))]"
          onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
       {pos
         ? <>
@@ -96,7 +96,7 @@ function AimStick({ thrust, hold, used }: { thrust: boolean; hold: (change: Part
             <Ring at={pos.centre} r={STICK.thrustRadius} className="border border-dashed border-(--pc)/50" />
             <Ring at={pos.thumb} r={22} className={cx('knob border-2 border-(--pc)', thrust ? 'thrusting bg-(--pc)/60' : 'bg-space/60')} />
           </>
-        : <div id="touch-rest" className="absolute bottom-6 left-6 flex flex-col items-center gap-1 opacity-60 data-over-ship:opacity-0">
+        : <div id="touch-rest" className="absolute bottom-6 left-[calc(var(--notch-left)+1.5rem)] flex flex-col items-center gap-1 opacity-60 data-over-ship:opacity-0">
             <div className="rounded-full border-2 border-dashed border-(--pc)/60" style={{ width: STICK.ringRadius * 2, height: STICK.ringRadius * 2 }} />
             <span className="text-2xs">Drag to aim · farther to thrust</span>
           </div>}
