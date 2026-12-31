@@ -110,7 +110,7 @@ function sizeOf(storage: object): { held: number; ours: number } {
   return size;
 }
 
-/** What the old copies held when they were taken over: the hash of each, by its old name. */
+/** What the old copies held when they were taken over: the hash of each, by its old name. It is empty for one that was given up since. */
 const TAKEN_KEY = `${OURS}takenOver`;
 
 const oldNames = (storage: object): string[] => Object.keys(storage).filter((key) => OLD_NAME.test(key));
@@ -133,11 +133,13 @@ export function takeOldNames(storage: Storage | null, where: Where): void {
     const move = where === 'sessionStorage', taken = takenOver(storage), before = JSON.stringify(taken);
     for (const old of oldNames(storage)) {
       const value = storage.getItem(old)!, key = newName(old), now = storage.getItem(key), hash = hashText(value);
-      if (taken[old] === hash || (now !== null && hashText(now) !== taken[old])) continue;
-      if (rename(storage, old, key, value, move, where) && !move) taken[old] = hash;
+      if (taken[old] === hash || (now !== null && now !== value && hashText(now) !== taken[old])) continue;
+      if (rename(storage, old, key, value, move, where) && !move) taken[old] = storage.getItem(old) === null ? '' : hash;
     }
-    if (JSON.stringify(taken) !== before) storage.setItem(TAKEN_KEY, JSON.stringify(taken));
-  } catch { /* blocked, or no room for the note: then what is there under the new name counts */ }
+    if (JSON.stringify(taken) !== before) try { storage.setItem(TAKEN_KEY, JSON.stringify(taken)); } catch (refusal) {
+      if (!dropOldCopies(storage, taken)) notKept(TAKEN_KEY, where, refusal, storage);
+    }
+  } catch { /* blocked, or reported */ }
 }
 
 /** Save `value` under its new name too, or instead if it is to `move` or there is no room for both. If the browser refuses even that, all stays as it was. */
@@ -151,10 +153,14 @@ function rename(storage: Storage, old: string, key: string, value: string, move:
   }
 }
 
-/** Give up the old copies of what has been taken over. False if there are none. */
-function dropOldCopies(storage: Storage): boolean {
-  const taken = takenOver(storage), copies = oldNames(storage).filter((old) => taken[old] === hashText(storage.getItem(old)!));
-  for (const old of copies) storage.removeItem(old);
+/**
+ * Give up the old copies of what has been taken over, and note it: a tab on the release before then begins its lists afresh, which must not
+ * take the place of the whole ones. False if there are none.
+ */
+function dropOldCopies(storage: Storage, taken = takenOver(storage)): boolean {
+  const copies = oldNames(storage).filter((old) => taken[old] === hashText(storage.getItem(old)!));
+  for (const old of copies) { storage.removeItem(old); taken[old] = ''; }
+  if (copies.length) storage.setItem(TAKEN_KEY, JSON.stringify(taken));
   return !!copies.length;
 }
 

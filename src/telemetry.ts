@@ -115,6 +115,7 @@ export function startErrorReporting(library: SentryLibrary): void {
   sentry = library;
   window.gameReports = true;
   describeDevice();
+  whenNotKept(reportNotKept); // (with what was refused while the page loaded)
 }
 
 /** The draw quality this device gets. */
@@ -240,7 +241,6 @@ export function reportNotKept({ key, where, refusal, held, ours }: NotKept): voi
   if (refusal === null) reportPlayerProblem(new Error('The browser is set to block saved data'), { key, where });
   else reportError(new Error('The browser refused to save something', { cause: refusal }), { key, where, why: refusal instanceof Error ? refusal.name : String(refusal), held: `${held}`, ours: `${ours}` }, 'storage-refused');
 }
-whenNotKept(reportNotKept);
 
 /** A warning in Sentry's logs. */
 function logWarning(line: string, attributes: Record<string, string>): void {

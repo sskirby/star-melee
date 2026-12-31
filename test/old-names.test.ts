@@ -87,6 +87,24 @@ test('an old copy that has not been taken over is never given up for room', (t) 
   assert.equal(tight.getItem('kirbyMelee.campaign'), '{"day":4}');
 });
 
+test('without room for the note of what was taken over, the old copies go', () => {
+  const kept = storage(OLD, Object.entries({ ...OLD, ...NEW }).flat().join('').length);
+  takeOldNames(kept, 'localStorage');
+  assert.deepEqual(held(kept), NEW);
+  kept.removeItem('starMelee.tweaks');
+  takeOldNames(kept, 'localStorage');
+  assert.equal(kept.getItem('starMelee.tweaks'), null, 'what is cleared stays so');
+});
+
+test('a list that a tab on the release before began afresh, as its copy was given up, does not replace the whole one', (t) => {
+  const kept = visited();
+  const tight = inBrowser(t, storage({ ...kept }, Object.entries(kept).flat().join('').length));
+  keep('starMelee.name', 'Ann');
+  const after = storage({ ...Object.fromEntries(Object.entries(tight)), 'kirbyMelee.campaign': '{"day":1}' });
+  takeOldNames(after, 'localStorage');
+  assert.equal(after.getItem('starMelee.campaign'), '{"day":3}');
+});
+
 test('a storage that refuses everything keeps what it has, and that is reported', (t) => {
   const kept = storage(OLD, 0), reported: string[] = [];
   kept.setItem = function (this: Record<string, string>, key: string, value: string) { // (it takes back what it had)

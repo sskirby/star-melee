@@ -144,6 +144,21 @@ test.describe('parts that break', () => {
   });
 });
 
+test('what the browser refuses to keep before reporting has started is reported once it has', async ({ page }) => {
+  const bodies = await listen(page);
+  await page.addInitScript(() => {
+    localStorage.setItem('kirbyMelee.name', 'Ann');
+    const { setItem } = Storage.prototype;
+    Storage.prototype.setItem = function (key, value) {
+      if (key === 'starMelee.name') throw new DOMException('Over the quota.', 'QuotaExceededError');
+      setItem.call(this, key, value);
+    };
+  });
+  await openGame(page, { query: '?telemetry' });
+  await sendNow(page);
+  await expect.poll(() => errorsSent(bodies)).toContain('The browser refused to save something');
+});
+
 test('the hull gallery in a browser without WebGL says so, which is logged and no error', async ({ page }) => {
   const bodies = await listen(page);
   await page.addInitScript(() => { HTMLCanvasElement.prototype.getContext = () => null; });
