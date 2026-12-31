@@ -10,7 +10,7 @@ test('a knife missile is of grey steel that never shines so brightly that it glo
   await plainPictures(page);
   await openGame(page, { query: '?quality=low' });
   const { lit, middling, brightest, threshold } = await page.evaluate(() => {
-    const k = window.kirbyMelee, r = k.renderer, { scene, camera, gl, view } = r;
+    const k = window.starMelee, r = k.renderer, { scene, camera, gl, view } = r;
     k.startMatch({ ships: ['polite_disagreement', 'bastion_carrier'], humans: [true, true], seed: 5 });
     const w = k.world!, [ship] = w.ships;
     w.useAbility(ship, 'primary');

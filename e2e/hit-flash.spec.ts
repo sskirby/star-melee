@@ -8,7 +8,7 @@ test('a hit lights up the hull of the ship that took it, and leaves a decloak or
   await noReflections(page);
   await openGame(page, { query: '?quality=low' });
   const seen = await page.evaluate(() => {
-    const k = window.kirbyMelee, r = k.renderer;
+    const k = window.starMelee, r = k.renderer;
     k.startMatch({ ships: ['bastion_carrier', 'bastion_carrier'], humans: [true, true], seed: 5 });
     k.tick(1 / 60);
     const w = k.world!;
@@ -73,7 +73,7 @@ test('the flash covers the hull but not an afterburner\'s flames, and draws noth
   await noPixels(page);
   await openGame(page);
   const seen = await page.evaluate(() => {
-    const k = window.kirbyMelee, r = k.renderer;
+    const k = window.starMelee, r = k.renderer;
     k.startMatch({ ships: ['iron_swarm', 'iron_swarm'], humans: [true, true], seed: 5 });
     k.tick(1 / 60);
     const w = k.world!, [a, b] = w.ships;

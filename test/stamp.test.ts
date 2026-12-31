@@ -67,7 +67,7 @@ test('a commit without its stamps shows as waiting for them, not as failed', () 
  * Runs the check on a PR with this description, with a stand-in for `gh`. Returns whether it passed, and what it posted.
  */
 function checkPr(body: string, ...flags: string[]) {
-  const folder = mkdtempSync(path.join(tmpdir(), 'kirby-stamp-')), asked = path.join(folder, 'posted');
+  const folder = mkdtempSync(path.join(tmpdir(), 'star-stamp-')), asked = path.join(folder, 'posted');
   try {
     writeFileSync(path.join(folder, 'gh'), `#!${process.execPath}
 const args = process.argv.slice(2), url = args.find((a) => a.startsWith('repos/'));

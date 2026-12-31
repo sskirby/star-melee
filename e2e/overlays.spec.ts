@@ -7,7 +7,7 @@ test.use({ viewport: { width: 1400, height: 900 } });
 
 // State checks only: the 3D view isn't drawn, which would make hundreds of steps very slow.
 const tick = (page: Page, n = 1) => page.evaluate((n) => {
-  const k = window.kirbyMelee;
+  const k = window.starMelee;
   k.setRendering(false);
   for (let i = 0; i < n; i++) k.tick(1 / 60);
 }, n);
@@ -15,10 +15,10 @@ const tick = (page: Page, n = 1) => page.evaluate((n) => {
 test('clicking picks a ship and switches human / computer', async ({ page }) => {
   await openGame(page);
   const p2 = page.locator('#players .player').nth(1);
-  const id = await page.evaluate(() => window.kirbyMelee.config.ships[3].id);
+  const id = await page.evaluate(() => window.starMelee.config.ships[3].id);
   await p2.locator(`.ships li[data-id="${id}"]`).click();
   await expect(p2.locator('.ships li.sel')).toHaveAttribute('data-id', id);
-  expect(await page.evaluate(() => window.kirbyMelee.picks[1].ship)).toBe(id);
+  expect(await page.evaluate(() => window.starMelee.picks[1].ship)).toBe(id);
 
   await expect(p2.locator('.skill')).toBeVisible();
   await p2.getByRole('button', { name: 'Human' }).click();
@@ -28,18 +28,18 @@ test('clicking picks a ship and switches human / computer', async ({ page }) => 
 
 test('the team picker changes budget and shows the stat card on hover', async ({ page }) => {
   await openGame(page);
-  await page.evaluate(() => window.kirbyMelee.pickSides('free'));
+  await page.evaluate(() => window.starMelee.pickSides('free'));
   const p1 = page.locator('#players .player').first();
   const before = Number(await p1.locator('.budget .val').textContent());
   await p1.getByTitle('Bigger budget').click();
-  const after = await page.evaluate(() => window.kirbyMelee.picks[0].budget);
+  const after = await page.evaluate(() => window.starMelee.picks[0].budget);
   expect(after).toBeGreaterThan(before);
   await expect(p1.locator('.budget .val')).toHaveText(String(after));
   await p1.getByTitle('Smaller budget').click();
   await expect(p1.locator('.budget .val')).toHaveText(String(before));
 
   const first = p1.locator('.team-list li').first();
-  const name = await page.evaluate(() => { const k = window.kirbyMelee; return k.ship(k.picks[0].team[0]).name; });
+  const name = await page.evaluate(() => { const k = window.starMelee; return k.ship(k.picks[0].team[0]).name; });
   await first.hover();
   await expect(page.locator('#ship-tip h3')).toContainText(name);
   // A click keeps the ship, and so does its button; New leaves it.
@@ -69,12 +69,12 @@ test('the team picker changes budget and shows the stat card on hover', async ({
 test('a duel shows the HUD, pauses on Esc, and ends on the result screen', async ({ page }) => {
   await openGame(page);
   await page.evaluate(() => {
-    const k = window.kirbyMelee;
+    const k = window.starMelee;
     k.startMatch({ ships: [k.config.ships[0].id, k.config.ships[1].id], humans: [true, false], seed: 1 });
   });
   await tick(page, 2);
   await expect(page.locator('#menu')).toHaveCount(0);
-  await expect(page.locator('#hud .p0 .ship')).toHaveText(await page.evaluate(() => window.kirbyMelee.config.ships[0].name));
+  await expect(page.locator('#hud .p0 .ship')).toHaveText(await page.evaluate(() => window.starMelee.config.ships[0].name));
   await expect(page.locator('#hud .p1 .ship')).toContainText('(CPU)');
   await expect(page.locator('#hud .p0 .crew .label')).toHaveText(/^Crew \d+$/);
   // Each player's bars are dark at the end their label is on.
@@ -90,7 +90,7 @@ test('a duel shows the HUD, pauses on Esc, and ends on the result screen', async
   await expect(page.locator('#how-to-play')).toContainText('A / D');
   await page.locator('#btn-how-close').click();
   // Both fighting ships' full stat sheets, the computer's too, on their players' sides.
-  const ships = await page.evaluate(() => window.kirbyMelee.config.ships.slice(0, 2));
+  const ships = await page.evaluate(() => window.starMelee.config.ships.slice(0, 2));
   for (const [i, s] of ships.entries()) {
     const sheet = page.locator(`#pause .pause-ship.p${i}`);
     await expect(sheet.locator('h3')).toContainText(s.name);
@@ -118,7 +118,7 @@ test('a duel shows the HUD, pauses on Esc, and ends on the result screen', async
   await expect(page.locator('#pause')).toHaveCount(0);
 
   // Blow up player 2's ship: player 1 wins.
-  await page.evaluate(() => { const w = window.kirbyMelee.world!; w.damageShip(w.ships[1], 999); });
+  await page.evaluate(() => { const w = window.starMelee.world!; w.damageShip(w.ships[1], 999); });
   await tick(page, 200);
   await expect(page.locator('#over h1')).toHaveText('You win!');
   await page.getByRole('button', { name: /Change ships/ }).click();
@@ -128,7 +128,7 @@ test('a duel shows the HUD, pauses on Esc, and ends on the result screen', async
 test('two players\' pause cards stay three across, or both go under the menu, beside a scrollbar', async ({ page }) => {
   await openGame(page);
   await page.evaluate(() => {
-    const k = window.kirbyMelee;
+    const k = window.starMelee;
     k.startMatch({ ships: [k.config.ships[0].id, k.config.ships[1].id], humans: [true, true], seed: 1 });
   });
   await tick(page, 2);
@@ -152,7 +152,7 @@ test('every ship\'s stat card is written out in words', async ({ page }) => {
   // (In one go: hovering over each with the mouse takes ten times as long.)
   const cards = await page.evaluate(async () => {
     const cards = [];
-    for (const { id, name } of window.kirbyMelee.config.ships) {
+    for (const { id, name } of window.starMelee.config.ships) {
       const row = document.querySelector(`#players .player .ships li[data-id="${id}"]`)!;
       row.scrollIntoView({ block: 'nearest' });
       row.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
@@ -181,9 +181,9 @@ test('the mute key works on the Play online screen, but not while typing a room 
   await openGame(page);
   await page.getByRole('button', { name: 'Play online' }).click();
   await expect(page.locator('#join-code')).toBeVisible();
-  const muted = () => page.evaluate(() => window.kirbyMelee.sound.muted);
+  const muted = () => page.evaluate(() => window.starMelee.sound.muted);
   const before = await muted();
-  const key = await page.evaluate(() => window.kirbyMelee.config.controls.mute!);
+  const key = await page.evaluate(() => window.starMelee.config.controls.mute!);
   await page.locator('#join-code').press(key);
   await tick(page);
   expect(await muted()).toBe(before);
@@ -202,7 +202,7 @@ test('Esc closes Play online while the room code box has focus', async ({ page }
   await page.keyboard.type('pm'); // the pause and mute keys
   await tick(page);
   await expect(page.locator('#join-code')).toHaveValue('pm');
-  expect(await page.evaluate(() => window.kirbyMelee.sound.muted)).toBe(false);
+  expect(await page.evaluate(() => window.starMelee.sound.muted)).toBe(false);
   await page.keyboard.press('Escape');
   await tick(page);
   await expect(page.locator('#online')).toHaveCount(0);
@@ -212,7 +212,7 @@ test('Esc closes Play online while the room code box has focus', async ({ page }
 test('the ship that the keys are on in a melee stays in sight, in a low window and after a match', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 420 });
   await openGame(page);
-  await page.evaluate(() => { const k = window.kirbyMelee; k.setMode('melee'); for (let i = 0; i < 20; i++) k.seating.stepBudget(0, 1); });
+  await page.evaluate(() => { const k = window.starMelee; k.setMode('melee'); for (let i = 0; i < 20; i++) k.seating.stepBudget(0, 1); });
   const inSight = async (sel: string, height = 420) => {
     const at = await page.locator(`#players .player:first-child ${sel}`).boundingBox(), list = (await page.locator('.team-list').first().boundingBox())!;
     expect(at!.y, sel).toBeGreaterThanOrEqual(sel === 'li.on' ? list.y - 1 : 0);
@@ -225,7 +225,7 @@ test('the ship that the keys are on in a melee stays in sight, in a low window a
   await inSight('.budget.on');
   await press('KeyS', 8);
   await page.setViewportSize({ width: 1280, height: 720 });
-  await page.evaluate(() => { const k = window.kirbyMelee; k.startMatch(); k.showMenu(); });
+  await page.evaluate(() => { const k = window.starMelee; k.startMatch(); k.showMenu(); });
   await inSight('li.on', 720);
 });
 
@@ -248,13 +248,13 @@ for (const height of [720, 500]) test(`picking a ship with the keys keeps it in 
 
 test('the stat card goes when its row becomes another ship\'s', async ({ page }) => {
   await openGame(page);
-  await page.evaluate(() => window.kirbyMelee.setMode('melee'));
+  await page.evaluate(() => window.starMelee.setMode('melee'));
   await page.locator('#players .player').nth(1).locator('.team-list li').first().hover();
   await expect(page.locator('#ship-tip')).toBeVisible();
   // As when an online opponent draws a new team. Looked at in the same turn: where the redraw puts another element under the resting
   // mouse, the browser then sends it a mouseover, which opens the new ship's card.
   const cards = await page.evaluate(() => {
-    const k = window.kirbyMelee, p = k.picks[1];
+    const k = window.starMelee, p = k.picks[1];
     p.team = [k.config.ships.find((s) => s.id !== p.team[0])!.id, ...p.team.slice(1)];
     k.render();
     return document.querySelectorAll('#ship-tip').length;
@@ -266,7 +266,7 @@ test('a mod\'s very long word wraps inside the stat card, hovered or picked', as
   await page.setViewportSize({ width: 940, height: 720 });
   await openGame(page);
   const id = await page.evaluate(() => {
-    const k = window.kirbyMelee, ship = k.config.ships.find((s) => s.secondary?.type === 'transform')!;
+    const k = window.starMelee, ship = k.config.ships.find((s) => s.secondary?.type === 'transform')!;
     Object.assign(ship.secondary!, { modes: ['W'.repeat(60), 'Guardian'] });
     return ship.id;
   });
@@ -274,7 +274,7 @@ test('a mod\'s very long word wraps inside the stat card, hovered or picked', as
   const tip = page.locator('#ship-tip');
   await expect(tip).toContainText('WWWW');
   expect(await tip.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
-  await page.evaluate((id) => window.kirbyMelee.choose(0, id), id);
+  await page.evaluate((id) => window.starMelee.choose(0, id), id);
   for (const width of [1024, 1366]) {
     await page.setViewportSize({ width, height: 768 });
     const card = page.locator('.picked-sheet.p0');
@@ -286,17 +286,17 @@ test('a mod\'s very long word wraps inside the stat card, hovered or picked', as
 test('the HUD names each player\'s abilities, with keys and energy costs, and dims what there isn\'t the energy for', async ({ page }) => {
   await openGame(page);
   const start = (humans: [boolean, boolean]) => page.evaluate((humans) => {
-    const k = window.kirbyMelee;
+    const k = window.starMelee;
     k.startMatch({ ships: ['talon_interceptor', 'dawnstar_battleship'], humans, seed: 1 });
   }, humans);
   const label = (i: number, slot: string) => page.locator(`#hud .p${i} .ability[data-slot="${slot}"]`);
   const setEnergy = async (energy: number) => {
-    await page.evaluate((energy) => { for (const s of window.kirbyMelee.world!.ships) s.energy = energy; }, energy);
+    await page.evaluate((energy) => { for (const s of window.starMelee.world!.ships) s.energy = energy; }, energy);
     await tick(page);
   };
   await start([true, true]);
   await tick(page);
-  const abilities = await page.evaluate(() => window.kirbyMelee.world!.ships.map((s) => [s.cfg.primary!, s.cfg.secondary!].map((a) => ({ name: a.name!, cost: a.energyCost, pours: 'scalesWithEnergy' in a && a.scalesWithEnergy }))));
+  const abilities = await page.evaluate(() => window.starMelee.world!.ships.map((s) => [s.cfg.primary!, s.cfg.secondary!].map((a) => ({ name: a.name!, cost: a.energyCost, pours: 'scalesWithEnergy' in a && a.scalesWithEnergy }))));
   const keys = [['F', 'G'], [';', '\'']];
   for (const i of [0, 1]) {
     for (const [n, slot] of ['primary', 'secondary'].entries()) {
@@ -309,26 +309,26 @@ test('the HUD names each player\'s abilities, with keys and energy costs, and di
   await setEnergy(0);
   for (const i of [0, 1]) await expect(label(i, 'secondary')).toHaveCSS('opacity', '0.45');
   // New ones (here as a player goes from touch to keys) come up dimmed, before the next frame.
-  await page.evaluate(() => { const k = window.kirbyMelee; for (const touch of [true, false]) { k.touchUi = touch; k.render(); } });
+  await page.evaluate(() => { const k = window.starMelee; for (const touch of [true, false]) { k.touchUi = touch; k.render(); } });
   await expect(label(0, 'secondary')).toHaveCSS('opacity', '0.45');
-  await setEnergy(await page.evaluate(() => Math.min(...window.kirbyMelee.world!.ships.map((s) => s.cfg.energy.max))));
+  await setEnergy(await page.evaluate(() => Math.min(...window.starMelee.world!.ships.map((s) => s.cfg.energy.max))));
   for (const i of [0, 1]) await expect(label(i, 'secondary')).toHaveCSS('opacity', '1');
 
   // The one that switches a ship between two modes says which it is in, but for the hull that shows it.
   await page.evaluate(() => {
-    const k = window.kirbyMelee, kestrel = k.shipById('variable_kestrel')!, grafted = { ...k.shipById('talon_interceptor')!, id: 'grafted', secondary: kestrel.secondary };
+    const k = window.starMelee, kestrel = k.shipById('variable_kestrel')!, grafted = { ...k.shipById('talon_interceptor')!, id: 'grafted', secondary: kestrel.secondary };
     k.config.ships.push(grafted);
     k.startMatch({ ships: ['grafted', 'variable_kestrel'], humans: [true, true], seed: 1 });
   });
   await tick(page);
-  const mode = await page.evaluate(() => (window.kirbyMelee.world!.ships[1].cfg.secondary as { name: string; modes: string[] }));
+  const mode = await page.evaluate(() => (window.starMelee.world!.ships[1].cfg.secondary as { name: string; modes: string[] }));
   await expect(label(0, 'secondary').locator('.name')).toHaveText(`${mode.name}: ${mode.modes[0]}`);
-  await page.evaluate(() => { for (const s of window.kirbyMelee.world!.ships) s.mode = 1; });
+  await page.evaluate(() => { for (const s of window.starMelee.world!.ships) s.mode = 1; });
   await tick(page);
   await expect(label(0, 'secondary').locator('.name')).toHaveText(`${mode.name}: ${mode.modes[1]}`);
   await expect(label(1, 'secondary').locator('.name')).toHaveText(mode.name);
   // Nor does the mode stay there for the next ship in that seat.
-  await page.evaluate(() => window.kirbyMelee.startMatch({ ships: ['variable_kestrel', 'grafted'], humans: [true, true], seed: 1 }));
+  await page.evaluate(() => window.starMelee.startMatch({ ships: ['variable_kestrel', 'grafted'], humans: [true, true], seed: 1 }));
   await tick(page);
   await expect(label(0, 'secondary').locator('.name')).toHaveText(mode.name);
 
@@ -337,7 +337,7 @@ test('the HUD names each player\'s abilities, with keys and energy costs, and di
   await tick(page);
   await expect(page.locator('#hud .p0 .ability')).toHaveCount(2);
   await expect(page.locator('#hud .p1 .ability')).toHaveCount(0);
-  await page.evaluate(() => { const k = window.kirbyMelee; k.world!.damageShip(k.world!.ships[1], 999); });
+  await page.evaluate(() => { const k = window.starMelee; k.world!.damageShip(k.world!.ships[1], 999); });
   await tick(page, 300);
   await page.locator('#btn-replay').click();
   await tick(page, 5);
@@ -348,7 +348,7 @@ test('the HUD names each player\'s abilities, with keys and energy costs, and di
 test('the HUD dims a held ability, and names one that has no name', async ({ page }) => {
   await openGame(page);
   const slot = await page.evaluate(() => {
-    const k = window.kirbyMelee, jet = k.ship('grid_lightjet');
+    const k = window.starMelee, jet = k.ship('grid_lightjet');
     const held = jet.primary?.type === 'channel' ? 'primary' : 'secondary', other = held === 'primary' ? 'secondary' : 'primary';
     jet[other]!.name = '';
     k.startMatch({ ships: [jet.id, jet.id], humans: [true, false], seed: 1 });
@@ -366,7 +366,7 @@ test('the HUD dims a held ability, and names one that has no name', async ({ pag
 test('a ship name too long for the HUD stays inside its panel', async ({ page }) => {
   await openGame(page);
   await page.evaluate(() => {
-    const k = window.kirbyMelee, [a, b] = k.config.ships;
+    const k = window.starMelee, [a, b] = k.config.ships;
     a.name = b.name = 'W'.repeat(60); // as a mod might
     k.setRendering(false);
     k.startMatch({ ships: [a.id, b.id], humans: [true, false], seed: 1 });
@@ -399,7 +399,7 @@ test.describe('on the smallest phone that we support', () => {
     await openGame(page);
     await page.evaluate(() => {
       Object.defineProperty(document, 'fullscreenEnabled', { value: false });
-      const k = window.kirbyMelee, define = (o: object, values: object) => { for (const [name, value] of Object.entries(values)) Object.defineProperty(o, name, { value }); };
+      const k = window.starMelee, define = (o: object, values: object) => { for (const [name, value] of Object.entries(values)) Object.defineProperty(o, name, { value }); };
       k.homeHint = true;
       k.startMatch();
       const { world } = k;
@@ -418,7 +418,7 @@ test.describe('on the smallest phone that we support', () => {
       await noPixels(page);
       await openGame(page);
       await page.evaluate((mode) => {
-        const k = window.kirbyMelee;
+        const k = window.starMelee;
         k.connectOnline({ send() {}, close() {} } as unknown as NetLink, -1 /* SPECTATOR */, 'TEST');
         const watching = k.online!;
         k.online = null;

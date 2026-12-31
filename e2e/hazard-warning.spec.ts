@@ -22,7 +22,7 @@ interface Shoot { matchTime: number; moments: number[]; aside: number; phase?: '
  */
 async function drawHazard(page: Page, kind: CentralBodyKind, shoots: Shoot[]) {
   return page.evaluate(({ kind, shoots }) => {
-    const k = window.kirbyMelee;
+    const k = window.starMelee;
     for (let seed = 1; seed < 500; seed++) {
       k.startMatch({ ships: ['red_marlin', 'tomb_scythe'], humans: [true, true], seed });
       if (k.world!.theme.centralBody.kind === kind) break;

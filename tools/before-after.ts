@@ -115,7 +115,7 @@ export function join(out: string): void {
 async function main(script: string): Promise<void> {
   const out = path.join(ROOT, '.verify', path.basename(script, '.ts'));
   rmSync(out, { recursive: true, force: true });
-  const temporary = mkdtempSync(path.join(tmpdir(), 'kirby-before-')), folder = path.join(temporary, 'game');
+  const temporary = mkdtempSync(path.join(tmpdir(), 'star-before-')), folder = path.join(temporary, 'game');
   let server: ChildProcess | undefined;
   try {
     checkOutBefore(folder);

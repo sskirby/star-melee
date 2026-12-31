@@ -6,7 +6,7 @@ test.use({ viewport: { width: 1400, height: 900 } });
 
 /** Plays frames of 1/60 s, undrawn, until `done` (a function of the game, in the page) or as many as `most`. Returns how many. */
 const play = (page: Page, most: number, done = 'false') => page.evaluate(([most, done]) => {
-  const k = window.kirbyMelee;
+  const k = window.starMelee;
   k.setRendering(false);
   const stop = new Function('k', `return ${done}`) as (g: typeof k) => boolean;
   let n = 0;
@@ -14,14 +14,14 @@ const play = (page: Page, most: number, done = 'false') => page.evaluate(([most,
   return n;
 }, [most, done] as const);
 const press = async (page: Page, key: string) => { await page.keyboard.press(key); await play(page, 1); };
-const time = (page: Page) => page.evaluate(() => window.kirbyMelee.world!.time);
-const crews = (page: Page) => page.evaluate(() => window.kirbyMelee.world!.ships.map((s) => s.crew));
+const time = (page: Page) => page.evaluate(() => window.starMelee.world!.time);
+const crews = (page: Page) => page.evaluate(() => window.starMelee.world!.ships.map((s) => s.crew));
 const result = (page: Page) => page.locator('#over');
 const bar = (page: Page) => page.locator('#replay');
 
 /** Two people fight, player 1 with keys held, until the result shows. Returns how long it took. */
 async function fight(page: Page): Promise<number> {
-  await page.evaluate(() => window.kirbyMelee.startMatch({ ships: ['talon_interceptor', 'bastion_carrier'], humans: [true, false], skills: ['normal', 'hard'], seed: 5 }));
+  await page.evaluate(() => window.starMelee.startMatch({ ships: ['talon_interceptor', 'bastion_carrier'], humans: [true, false], skills: ['normal', 'hard'], seed: 5 }));
   await page.keyboard.down('KeyF');
   await page.keyboard.down('KeyA');
   await play(page, 40);
@@ -36,7 +36,7 @@ test('the result screen plays the last seconds again, and comes back as it was',
   await openGame(page);
   const length = await fight(page);
   const shown = await result(page).innerText(), before = await crews(page);
-  const { replaySeconds, endDelay } = await page.evaluate(() => window.kirbyMelee.config.game.match) as { replaySeconds: number; endDelay: number };
+  const { replaySeconds, endDelay } = await page.evaluate(() => window.starMelee.config.game.match) as { replaySeconds: number; endDelay: number };
   expect(length).toBeGreaterThan(replaySeconds + endDelay + 1);
 
   await page.getByRole('button', { name: 'Watch replay' }).click();
@@ -64,9 +64,9 @@ test('the result screen plays the last seconds again, and comes back as it was',
   await press(page, 'Space');
 
   // The replay's own ending has the crew of the real one. Then the result screen is back.
-  await page.evaluate(() => { const k = window.kirbyMelee, { world } = k.rewatch.replay!; world.onEvent = (ev, w) => { if (ev.type === 'over') document.title = JSON.stringify([w.winner, w.ships.map((s) => s.crew)]); }; });
+  await page.evaluate(() => { const k = window.starMelee, { world } = k.rewatch.replay!; world.onEvent = (ev, w) => { if (ev.type === 'over') document.title = JSON.stringify([w.winner, w.ships.map((s) => s.crew)]); }; });
   await play(page, 60 * 20, '!k.rewatch.replay');
-  expect(JSON.parse(await page.title())).toEqual([await page.evaluate(() => window.kirbyMelee.world!.winner), before]);
+  expect(JSON.parse(await page.title())).toEqual([await page.evaluate(() => window.starMelee.world!.winner), before]);
   await expect(bar(page)).toBeHidden();
   expect(await result(page).innerText()).toBe(shown);
   expect(await crews(page)).toEqual(before);
@@ -100,7 +100,7 @@ test('the timeline shows the moment, and dragging it goes there, back or on, as 
     expect(await position(page)).toBeCloseTo((await time(page)) / length, 2);
   }
   // The sounds from before were thrown away once, not on every move: that takes too long.
-  const made = await page.evaluate(() => { const { sound } = window.kirbyMelee; let n = 0; const connect = sound['connect']; sound['connect'] = (ctx) => { n++; connect.call(sound, ctx); }; for (const at of [0.3, 0.25, 0.2]) { window.kirbyMelee.rewatch.seek(at); do window.kirbyMelee.tick(1 / 60); while (window.kirbyMelee.rewatch.replay!.jumped); } sound['connect'] = connect; return [!!sound.ctx, sound['paused'], n]; });
+  const made = await page.evaluate(() => { const { sound } = window.starMelee; let n = 0; const connect = sound['connect']; sound['connect'] = (ctx) => { n++; connect.call(sound, ctx); }; for (const at of [0.3, 0.25, 0.2]) { window.starMelee.rewatch.seek(at); do window.starMelee.tick(1 / 60); while (window.starMelee.rewatch.replay!.jumped); } sound['connect'] = connect; return [!!sound.ctx, sound['paused'], n]; });
   expect(made).toEqual([true, true, 0]);
   const at = await time(page);
   await play(page, 30);
@@ -159,7 +159,7 @@ test('Space in the middle of a drag, or the other mouse button, leaves the hold 
   // Another window taking over mid-drag lets go of it, and pauses.
   await page.mouse.down();
   await page.evaluate(() => window.dispatchEvent(new Event('blur')));
-  expect(await page.evaluate(() => [window.kirbyMelee.rewatch.replay!.held, window.kirbyMelee.rewatch.replay!.paused])).toEqual([false, true]);
+  expect(await page.evaluate(() => [window.starMelee.rewatch.replay!.held, window.starMelee.rewatch.replay!.paused])).toEqual([false, true]);
   await page.mouse.up();
 });
 
@@ -169,7 +169,7 @@ test('a second finger on the timeline does not let go of it for the first', asyn
   await page.locator('#btn-replay').click();
   await play(page, 200, 'k.world === k.rewatch.replay?.world');
   const held = await page.locator('#replay-timeline').evaluate((el) => {
-    const send = (type: string, pointerId: number) => { el.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId, pointerType: 'touch' })); return window.kirbyMelee.rewatch.replay!.held; };
+    const send = (type: string, pointerId: number) => { el.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId, pointerType: 'touch' })); return window.starMelee.rewatch.replay!.held; };
     return [send('pointerdown', 1), send('pointerdown', 2), send('pointerup', 2), send('pointerup', 1)];
   });
   expect(held).toEqual([true, true, true, false]);
@@ -198,7 +198,7 @@ test('a paused replay holds the picture still, its sounds are the fight\'s witho
   await openGame(page);
   await fight(page);
   await page.evaluate(() => {
-    const k = window.kirbyMelee, w = window as unknown as { heard: string[]; moved: number[]; fresh: number };
+    const k = window.starMelee, w = window as unknown as { heard: string[]; moved: number[]; fresh: number };
     w.heard = []; w.moved = []; w.fresh = 0;
     const { sound, renderer } = k, onEvent = sound.onEvent.bind(sound);
     sound.onEvent = (ev, world) => { w.heard.push(ev.type); onEvent(ev, world); };
@@ -209,9 +209,9 @@ test('a paused replay holds the picture still, its sounds are the fight\'s witho
   });
   await page.locator('#btn-replay').click();
   await play(page, 200, 'k.world === k.rewatch.replay?.world');
-  expect(await page.evaluate(() => window.kirbyMelee.renderer.shake)).toBe(0);
+  expect(await page.evaluate(() => window.starMelee.renderer.shake)).toBe(0);
   const moved = () => page.evaluate(() => {
-    const k = window.kirbyMelee, w = window as unknown as { moved: number[] };
+    const k = window.starMelee, w = window as unknown as { moved: number[] };
     w.moved = [];
     k.setRendering(true); k.tick(1 / 60); k.setRendering(false);
     return w.moved[0] * 60;

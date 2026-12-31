@@ -816,7 +816,7 @@ test('a host that loses a matchmaking server it had reached can mend that itself
 });
 
 for (const [what, sent, kept] of [
-  ['an address', 'https://x/kirby-melee/?join=ABCDE', 'https://x/kirby-melee/'],
+  ['an address', 'https://x/star-melee/?join=ABCDE', 'https://x/star-melee/'],
   ['the first of two settings', 'https://x/?join=ABCDE&telemetry', 'https://x/?telemetry'],
   ['a setting among others, with a fragment', 'https://x/?a=1&join=AB&b=2#h', 'https://x/?a=1&b=2#h'],
   ['an address without one', 'https://x/?quality=low', 'https://x/?quality=low'],
@@ -828,27 +828,21 @@ for (const [what, sent, kept] of [
   });
 }
 
-for (const prefix of ['star-melee-', 'kirby-melee-']) {
-  test(`a room's name at the broker, ${prefix} and its code, stays out of reports`, () => {
-    assert.equal(withoutPrivateNames(`Could not connect to peer ${prefix}ABCDE`), `Could not connect to peer ${prefix}(room)`);
-  });
-}
-
 test('the shipped room prefix is one that reports leave the code out of', () => {
   const net = JSON.parse(readFileSync(new URL('../config/net.json', import.meta.url), 'utf8')) as NetConfig;
   assert.equal(withoutPrivateNames(`${net.roomPrefix}ABCDE`), `${net.roomPrefix}(room)`);
 });
 
 test('invite codes stay out of everything else in a report, however deep', () => {
-  const span = { name: '/', attributes: { 'url.full': { value: 'https://x/?join=ABCDE' } }, breadcrumbs: [{ message: 'Could not connect to peer kirby-melee-ABCDE' }], release: 'kirby-melee-tweaks' };
+  const span = { name: '/', attributes: { 'url.full': { value: 'https://x/?join=ABCDE' } }, breadcrumbs: [{ message: 'Could not connect to peer star-melee-ABCDE' }], release: 'star-melee-tweaks' };
   setOwnShips(['iron_swarm']);
   assert.deepEqual(withoutPrivateNames({ a: 'GET https://x/config/ships/my_ship.json (404)', b: ['config/ships/iron_swarm.json: crew', 'config/ships/index.json'] }),
     { a: 'GET https://x/config/ships/custom.json (404)', b: ['config/ships/iron_swarm.json: crew', 'config/ships/index.json'] });
-  assert.deepEqual(withoutPrivateNames(span), { name: '/', attributes: { 'url.full': { value: 'https://x/' } }, breadcrumbs: [{ message: 'Could not connect to peer kirby-melee-(room)' }], release: 'kirby-melee-tweaks' });
+  assert.deepEqual(withoutPrivateNames(span), { name: '/', attributes: { 'url.full': { value: 'https://x/' } }, breadcrumbs: [{ message: 'Could not connect to peer star-melee-(room)' }], release: 'star-melee-tweaks' });
 });
 
 test('an invite link gives its code, and nothing that follows it', () => {
-  assert.equal(linkCode('https://x.io/kirby-melee/?join=QWXYZ'), 'QWXYZ');
+  assert.equal(linkCode('https://x.io/star-melee/?join=QWXYZ'), 'QWXYZ');
   assert.equal(linkCode('Join me: http://localhost:8000/?quality=low&Join=qwxyz&telemetry#top now'), 'QWXYZ');
   for (const after of ['.', ', come', '](https://x.io/?join=QWXYZ)', '">play</a>']) assert.equal(linkCode(`https://x.io/?join=QWXYZ${after}`), 'QWXYZ', after);
   assert.equal(linkCode('qw-xyz'), null);

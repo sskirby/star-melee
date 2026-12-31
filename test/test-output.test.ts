@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-const folder = mkdtempSync(path.join(tmpdir(), 'kirby-test-'));
+const folder = mkdtempSync(path.join(tmpdir(), 'star-test-'));
 test.after(() => rmSync(folder, { recursive: true, force: true }));
 const file = (name: string, code: string) => {
   writeFileSync(path.join(folder, name), `import { test } from 'node:test';\n${code}`);

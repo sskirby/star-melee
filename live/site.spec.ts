@@ -9,18 +9,23 @@ import type { APIRequestContext, Page } from '@playwright/test';
 import { playAsAPlayer } from './as-a-player.ts';
 import { REPOSITORY } from './repository.ts';
 
+// A PR that changes this check runs it on the site as it is, which has the game under its old name until the rename is deployed. (Take this out after that.)
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(window, 'kirbyMelee', { configurable: true, set: (g: Window['starMelee']) => { window.starMelee = g; } }));
+});
+
 /** Open the game with its clock stopped (as openGame does in e2e/fixtures.ts, but at any address). */
 async function open(page: Page, query: string): Promise<void> {
   await page.addInitScript(() => {
-    let game: Window['kirbyMelee'] | undefined;
-    Object.defineProperty(window, 'kirbyMelee', {
+    let game: Window['starMelee'] | undefined;
+    Object.defineProperty(window, 'starMelee', {
       configurable: true,
       get: () => game,
-      set: (g: Window['kirbyMelee']) => { game = g; g.setManual(true); },
+      set: (g: Window['starMelee']) => { game = g; g.setManual(true); },
     });
   });
   await page.goto(`${query}&fresh=${Date.now()}`); // (an address no server has an old copy of)
-  await page.waitForFunction(() => window.kirbyMelee);
+  await page.waitForFunction(() => window.starMelee);
 }
 
 /** Whether the commit `served` holds `release`: it is that one, or a later one on main. */
@@ -57,7 +62,7 @@ test('a match can be started and played', async ({ page, baseURL }) => {
   await expect(page.locator('#menu')).toBeVisible();
   await page.keyboard.press('Enter');
   const played = await page.evaluate(() => {
-    const k = window.kirbyMelee;
+    const k = window.starMelee;
     k.tick(1 / 60); // starts the match, and draws it
     k.setRendering(false);
     k.startsIn = 0; // (past the countdown)
@@ -85,8 +90,8 @@ test('a match can be started and played', async ({ page, baseURL }) => {
   expect(played.inScene, 'pixels of ships and planet').toBeGreaterThan(50);
   await expect(page.locator('#hud')).toBeVisible();
   // Then with the game's own clock, as for a player (undrawn, which is slow here).
-  await page.evaluate(() => { window.kirbyMelee.setRendering(false); window.kirbyMelee.setManual(false); });
-  await expect.poll(() => page.evaluate(() => window.kirbyMelee.world!.time), 'the game runs by itself').toBeGreaterThan(played.time + 0.5);
+  await page.evaluate(() => { window.starMelee.setRendering(false); window.starMelee.setManual(false); });
+  await expect.poll(() => page.evaluate(() => window.starMelee.world!.time), 'the game runs by itself').toBeGreaterThan(played.time + 0.5);
   expect(problems).toEqual([]);
 });
 

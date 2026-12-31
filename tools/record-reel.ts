@@ -50,9 +50,9 @@ const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '-
 const page = await browser.newPage({ viewport: SIZE, deviceScaleFactor: 1 });
 page.on('pageerror', (e: Error) => console.error('page error:', e.message));
 await page.goto(url);
-await page.waitForFunction(() => window.kirbyMelee);
+await page.waitForFunction(() => window.starMelee);
 await page.evaluate(() => {
-  window.kirbyMelee.setManual(true);
+  window.starMelee.setManual(true);
   const cap = document.createElement('div');
   cap.id = 'reel-caption';
   cap.style.cssText = 'position:absolute;left:50%;bottom:28px;transform:translateX(-50%);padding:10px 20px;border-radius:8px;background:rgba(5,10,20,.75);border:1px solid #263050;font-size:20px;text-align:center;transition:opacity .4s;white-space:nowrap';
@@ -61,7 +61,7 @@ await page.evaluate(() => {
 
 let frames = 0;
 async function frame(dt = 1 / FPS) {
-  await page.evaluate((d) => window.kirbyMelee.tick(d), dt);
+  await page.evaluate((d) => window.starMelee.tick(d), dt);
   const jpg = await page.screenshot({ type: 'jpeg', quality: 88 });
   if (!ffmpeg.stdin.write(jpg)) await new Promise((r) => ffmpeg.stdin.once('drain', r));
   frames++;
@@ -77,15 +77,15 @@ await caption(null, false);
 for (let i = 0; i < FPS * 3; i++) await frame();
 
 for (const [n, m] of MATCHES.entries()) {
-  const names = await page.evaluate((ids: string[]) => ids.map((id) => window.kirbyMelee.ship(id).name), m.ships);
-  await page.evaluate((mm) => window.kirbyMelee.startMatch({ ships: mm.ships, humans: [false, false], seed: mm.seed }), m);
+  const names = await page.evaluate((ids: string[]) => ids.map((id) => window.starMelee.ship(id).name), m.ships);
+  await page.evaluate((mm) => window.starMelee.startMatch({ ships: mm.ships, humans: [false, false], seed: mm.seed }), m);
   await caption(`<b style="color:#4fd1ff">${names[0]}</b> vs <b style="color:#ff7a59">${names[1]}</b><br><span style="font-size:15px;opacity:.75">${m.caption}</span>`);
   let t = 0, endAt = null;
   for (;;) {
     await frame();
     t += 1 / FPS;
     if (t > 3.5) await caption(null, false);
-    const state = await page.evaluate(() => ({ over: window.kirbyMelee.world!.over, alive: window.kirbyMelee.world!.ships.filter((s) => s.alive).length }));
+    const state = await page.evaluate(() => ({ over: window.starMelee.world!.over, alive: window.starMelee.world!.ships.filter((s) => s.alive).length }));
     if (endAt === null && state.alive < 2) endAt = t + 2.2; // let the explosion play out
     if ((endAt !== null && t >= endAt) || state.over || t > MAX_MATCH_SECONDS) {
       if (state.over || endAt !== null) for (let i = 0; i < FPS * AFTER_END_SECONDS; i++) await frame();

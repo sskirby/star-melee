@@ -2,11 +2,11 @@
 import { test, expect, openGame } from './fixtures.ts';
 import type { Page } from '@playwright/test';
 
-const tick = (page: Page) => page.evaluate(() => { const k = window.kirbyMelee; k.setRendering(false); k.tick(1 / 60); });
+const tick = (page: Page) => page.evaluate(() => { const k = window.starMelee; k.setRendering(false); k.tick(1 / 60); });
 
 test('a player picks a layout, sees it on the keyboard, and changes a key by clicking it and pressing another', async ({ page }) => {
   await openGame(page);
-  await page.evaluate(() => window.kirbyMelee.setRendering(false));
+  await page.evaluate(() => window.starMelee.setRendering(false));
   await page.locator('#btn-settings').click();
   await page.locator('#btn-keys').click();
   const keys = page.locator('#keys'), drawn = (code: string) => keys.locator(`[data-key="${code}"]`), slot = (name: string) => keys.locator(`[data-slot="${name}"]`);

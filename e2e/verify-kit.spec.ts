@@ -24,16 +24,16 @@ test('playing: keys, time, stills, close-ups, placed ships and errors', async ({
   let closed = false;
   try {
     await test.step('the menu shows the same demo fight every time, and a tapped key fires', async () => {
-      const demo = await v.page.evaluate(() => { const k = window.kirbyMelee; return { state: k.state, seed: k.world!.seed, ships: k.world!.ships.map((s) => s.cfg.id), first: k.config.ships.slice(0, 2).map((s) => s.id) }; });
+      const demo = await v.page.evaluate(() => { const k = window.starMelee; return { state: k.state, seed: k.world!.seed, ships: k.world!.ships.map((s) => s.cfg.id), first: k.config.ships.slice(0, 2).map((s) => s.id) }; });
       expect(demo).toMatchObject({ state: 'menu', seed: 1, ships: demo.first });
       await v.startMatch(match);
       await v.press('KeyF');
-      expect(await v.page.evaluate(() => window.kirbyMelee.world!.projectiles.length)).toBeGreaterThan(0);
+      expect(await v.page.evaluate(() => window.starMelee.world!.projectiles.length)).toBeGreaterThan(0);
     });
 
     await test.step('time moves only while playing, with the keys held, and stills change nothing', async () => {
       const state = () => v.page.evaluate(() => {
-        const k = window.kirbyMelee, { x, y, h } = k.renderer.view;
+        const k = window.starMelee, { x, y, h } = k.renderer.view;
         return { time: k.world!.time, energy: k.world!.ships[0].energy, view: { x, y, h }, scale: k.renderer.gl.getPixelRatio() };
       });
       await v.startMatch(match);
@@ -53,14 +53,14 @@ test('playing: keys, time, stills, close-ups, placed ships and errors', async ({
       expect((await readFile(path.join(out, 'close.jpg'))).equals(await readFile(path.join(out, 'whole.jpg')))).toBe(false);
 
       await v.press('Escape');
-      expect(await v.page.evaluate(() => window.kirbyMelee.state)).toBe('paused');
+      expect(await v.page.evaluate(() => window.starMelee.state)).toBe('paused');
     });
 
     await test.step('the camera and explosions keep up through play that is not drawn', async () => {
       await v.startMatch(match);
-      const debris = () => v.page.evaluate(() => window.kirbyMelee.renderer.explosions.debris.length);
+      const debris = () => v.page.evaluate(() => window.starMelee.renderer.explosions.debris.length);
       await v.page.evaluate(() => {
-        const k = window.kirbyMelee;
+        const k = window.starMelee;
         k.world!.ships.forEach((s, i) => Object.assign(s, { x: 900 + 300 * i, y: 600, vx: 0, vy: 0 })); // far from where the camera is
         k.renderer.explosions.ship(900, 600, 50, '#ffffff', k.renderer.shipView(k.world!.ships[0].id)!.obj.clone());
       });
@@ -69,7 +69,7 @@ test('playing: keys, time, stills, close-ups, placed ships and errors', async ({
       await v.play(4.9);
       // Where drawing every frame would have taken it: all the way to the ships, at the speed it is limited to.
       const left = await v.page.evaluate(() => {
-        const k = window.kirbyMelee, was = { ...k.renderer.view };
+        const k = window.starMelee, was = { ...k.renderer.view };
         k.renderer.updateCamera(k.world, 0, true);
         const to = { ...k.renderer.view };
         Object.assign(k.renderer.view, was);
@@ -100,7 +100,7 @@ test('playing: keys, time, stills, close-ups, placed ships and errors', async ({
     await test.step('placed ships are in the middle of the picture', async () => {
       await v.startMatch(match);
       await v.place({ x: 800, y: 500, angle: 90 }, { x: 1200, y: 500 });
-      const at = await v.page.evaluate(() => { const k = window.kirbyMelee, { x, y } = k.renderer.view; return { x, y, angle: k.world!.ships[0].angle, vx: k.world!.ships[1].vx }; });
+      const at = await v.page.evaluate(() => { const k = window.starMelee, { x, y } = k.renderer.view; return { x, y, angle: k.world!.ships[0].angle, vx: k.world!.ships[1].vx }; });
       // Between them, a little towards the bigger ship.
       expect(Math.abs(at.x - 1000)).toBeLessThan(50);
       expect(at.y).toBeCloseTo(500, 0);
@@ -109,12 +109,12 @@ test('playing: keys, time, stills, close-ups, placed ships and errors', async ({
     });
 
     await test.step('a match started by clicking has its own sky in the next still, not a black one', async () => {
-      await v.page.evaluate(() => window.kirbyMelee.showMenu());
+      await v.page.evaluate(() => window.starMelee.showMenu());
       await v.page.getByRole('button', { name: /^Fight/ }).click();
       await v.still('sky');
       const sky = await v.page.evaluate(() => {
-        const r = window.kirbyMelee.renderer;
-        return { state: window.kirbyMelee.state, pending: r.texturesPending, pictures: [r.sky!.picture, ...r.sky!.galaxies].map((m) => m.material.opacity) };
+        const r = window.starMelee.renderer;
+        return { state: window.starMelee.state, pending: r.texturesPending, pictures: [r.sky!.picture, ...r.sky!.galaxies].map((m) => m.material.opacity) };
       });
       expect(sky).toMatchObject({ state: 'playing', pending: 0 });
       for (const opacity of sky.pictures) expect(opacity).toBeGreaterThan(0.1);

@@ -13,7 +13,7 @@ test.beforeEach(({ page }) => noPixels(page));
 /** Draw calls in the last frame's arena passes. */
 async function drawFrame(page: Page): Promise<number> {
   return page.evaluate(() => {
-    const k = window.kirbyMelee, gl = k.renderer.gl;
+    const k = window.starMelee, gl = k.renderer.gl;
     gl.info.autoReset = false;
     let calls = 0;
     const render = gl.render.bind(gl);
@@ -29,7 +29,7 @@ test('a frame never waits for a shader still being built: what is new shows once
   // The menu's first frame builds what every frame draws with (the environment map, bloom, the
   // final pass): those are built once a page, before any match.
   await page.evaluate(() => {
-    const k = window.kirbyMelee;
+    const k = window.starMelee;
     k.setRendering(true);
     k.tick(1 / 60);
     window.__shaders.finish();
@@ -46,7 +46,7 @@ test('a frame never waits for a shader still being built: what is new shows once
 
   // Mid-fight: something with materials never drawn before shows up (a ship blowing up).
   await page.evaluate(() => {
-    const k = window.kirbyMelee, s = k.world!.ships[0];
+    const k = window.starMelee, s = k.world!.ships[0];
     k.world!.emit({ type: 'explosion', x: s.x, y: s.y, size: s.r * 4, color: '#ffaa55', id: s.id, what: 'ship' });
   });
   const building = await drawFrame(page);
@@ -63,7 +63,7 @@ async function matchDrawn(page: Page): Promise<void> {
   await slowShaders(page);
   await openGame(page);
   await page.evaluate(() => {
-    const k = window.kirbyMelee;
+    const k = window.starMelee;
     k.startMatch({ ships: ['red_marlin', 'bastion_carrier'], humans: [false, false], seed: 5 });
     k.setRendering(true);
     k.tick(1 / 60);
@@ -82,7 +82,7 @@ type Ctor = new (...args: unknown[]) => Record<string, unknown>;
  */
 async function addThing(page: Page, settings: Record<string, unknown>, singlePass = true): Promise<void> {
   await page.evaluate(([settings, singlePass]) => {
-    const r = window.kirbyMelee.renderer;
+    const r = window.starMelee.renderer;
     let basic: Record<string, unknown> | undefined, mesh: Record<string, unknown> | undefined;
     r.scene.traverse((o) => {
       const m = (o as unknown as { material?: { type: string } }).material;
@@ -103,7 +103,7 @@ test('a see-through two-sided thing waits for both of its shaders, not just the 
   await addThing(page, { transparent: true, side: 2, vertexColors: true, color: 0xff00ff }, false);
   await drawFrame(page);
   const programs = await page.evaluate(() => {
-    const r = window.kirbyMelee.renderer, thing = r.root.getObjectByName('thing')! as unknown as { material: unknown };
+    const r = window.starMelee.renderer, thing = r.root.getObjectByName('thing')! as unknown as { material: unknown };
     const props = r.gl.properties.get(thing.material) as { programs: Map<string, { program: WebGLProgram }>; currentProgram: { program: WebGLProgram } };
     // The front-face program finishes first; the back-face one is still building.
     window.__shaders.building.delete(props.currentProgram.program);
@@ -123,7 +123,7 @@ test('a material freed and drawn again is built again ahead of the frame', async
   await drawFrame(page);
   // Freeing it lets go of its shaders (nothing else uses them), as losing the GPU context loses every one.
   await page.evaluate(() => {
-    const thing = window.kirbyMelee.renderer.root.getObjectByName('thing')! as unknown as { material: { dispose(): void } };
+    const thing = window.starMelee.renderer.root.getObjectByName('thing')! as unknown as { material: { dispose(): void } };
     thing.material.dispose();
   });
   await drawFrame(page);
@@ -134,7 +134,7 @@ test('a material freed and drawn again is built again ahead of the frame', async
 test('an error while building leaves nothing hidden', async ({ page }) => {
   await matchDrawn(page);
   const left = await page.evaluate(() => {
-    const k = window.kirbyMelee, r = k.renderer, gl = r.gl, s = k.world!.ships[0];
+    const k = window.starMelee, r = k.renderer, gl = r.gl, s = k.world!.ships[0];
     // A ship blowing up brings several new things: the first is hidden while it builds, building the next fails.
     k.world!.emit({ type: 'explosion', x: s.x, y: s.y, size: s.r * 4, color: '#ffaa55', id: s.id, what: 'ship' });
     const compile = gl.compile.bind(gl);

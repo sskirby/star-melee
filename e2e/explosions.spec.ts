@@ -7,7 +7,7 @@ test('a big bomb\'s flash fades away to nothing at its edge, and nothing cuts in
   await noReflections(page);
   await openGame(page, { query: '?quality=low' });
   const { line, behind } = await page.evaluate(() => {
-    const k = window.kirbyMelee, r = k.renderer;
+    const k = window.starMelee, r = k.renderer;
     k.setRendering(true);
     r.reset();
     r.flash(0, 0, 300, '#ffb060', 0.25);

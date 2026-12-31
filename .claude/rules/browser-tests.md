@@ -10,7 +10,7 @@ paths:
 - Sentry's library sends what it is told some seconds later. `sendNow` in `e2e/sentry-reports.ts` has it send at once.
 - `openGame` stops the game's clock before the first frame. What goes wrong only
   as the game starts by itself, on its own clock, is for `e2e/as-a-player.spec.ts`. Step the stopped clock with
-  `window.kirbyMelee.tick(1 / 60)` in a loop: one call plays at most a quarter of
+  `window.starMelee.tick(1 / 60)` in a loop: one call plays at most a quarter of
   a second, however much you ask for. Call `setRendering(false)` when a test only
   checks state.
 - A fight begins at once in `openGame`'s page, and goes on at once after a pause, unless it is given `countdown: true`. Its result comes at once too, unless it is given `highlights: true`. The same goes for the `openGame` and `room` of the unit

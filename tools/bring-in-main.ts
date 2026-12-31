@@ -47,7 +47,7 @@ export interface Brought { commit: string; settled: string[] }
  */
 export async function bringIn(root: string, head: string, main: string, record: (folder: string) => Promise<void> = recordFights): Promise<Brought> {
   if (spawnSync('git', ['merge-base', '--is-ancestor', main, head], { cwd: root }).status === 0) return { commit: head, settled: [] };
-  const parent = mkdtempSync(path.join(tmpdir(), 'kirby-merge-')), folder = path.join(parent, 'pr');
+  const parent = mkdtempSync(path.join(tmpdir(), 'star-merge-')), folder = path.join(parent, 'pr');
   const git = (...args: string[]) => execFileSync('git', args, { cwd: folder, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 * 1024 * 1024 });
   try {
     // It shares the objects of the clone at `root`, so it takes no time.

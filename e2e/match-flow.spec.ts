@@ -7,19 +7,19 @@ test.use({ viewport: { width: 1400, height: 900 } });
 
 // State checks only: nothing is drawn.
 const tick = (page: Page, n = 1) => page.evaluate((n) => {
-  const k = window.kirbyMelee;
+  const k = window.starMelee;
   k.setRendering(false);
   for (let i = 0; i < n; i++) k.tick(1 / 60);
 }, n);
 const press = async (page: Page, key: string) => { await page.keyboard.press(key); await tick(page); };
-const state = (page: Page) => page.evaluate(() => window.kirbyMelee.state);
-const humans = (page: Page) => page.evaluate(() => window.kirbyMelee.picks.map((p) => p.human));
-const teams = (page: Page) => page.evaluate(() => window.kirbyMelee.picks.map((p) => p.team.join()));
+const state = (page: Page) => page.evaluate(() => window.starMelee.state);
+const humans = (page: Page) => page.evaluate(() => window.starMelee.picks.map((p) => p.human));
+const teams = (page: Page) => page.evaluate(() => window.starMelee.picks.map((p) => p.team.join()));
 const column = (page: Page, i: number) => page.locator('#players .player').nth(i);
 const clickPilot = async (page: Page, i: number, name: 'Human' | 'Computer') => { await column(page, i).getByRole('button', { name }).click(); await tick(page); };
 /** Destroy player i's ship and play on until the duel is called. */
 const destroy = async (page: Page, i: number) => {
-  await page.evaluate((i) => { const w = window.kirbyMelee.world!; w.damageShip(w.ships[i], 999); }, i);
+  await page.evaluate((i) => { const w = window.starMelee.world!; w.damageShip(w.ships[i], 999); }, i);
   await tick(page, 200);
 };
 
@@ -43,7 +43,7 @@ test('Enter starts the match as it is shown, without pressing the last button cl
   expect(await state(page)).toBe('playing');
   expect(await humans(page)).toEqual([true, true]);
 
-  await page.evaluate(() => { window.kirbyMelee.showMenu(); window.kirbyMelee.setMode('melee'); });
+  await page.evaluate(() => { window.starMelee.showMenu(); window.starMelee.setMode('melee'); });
   for (const name of ['New', 'Raise budget', 'Lower budget']) {
     const before = await teams(page);
     await column(page, 0).getByRole('button', { name, exact: true }).click();
@@ -52,7 +52,7 @@ test('Enter starts the match as it is shown, without pressing the last button cl
     await press(page, 'Enter');
     expect(await state(page), name).toBe('playing');
     expect(await teams(page), name).toEqual(shown);
-    await page.evaluate(() => window.kirbyMelee.showMenu());
+    await page.evaluate(() => window.starMelee.showMenu());
   }
 });
 
@@ -62,7 +62,7 @@ test('practising: Target, Fight!, another ship by its button, and the fire keys 
   await page.locator('#btn-fight').click();
   await tick(page);
   expect(await state(page)).toBe('playing');
-  const flown = () => page.evaluate(() => window.kirbyMelee.world!.ships[0].cfg.id);
+  const flown = () => page.evaluate(() => window.starMelee.world!.ships[0].cfg.id);
   const first = await flown();
   await page.locator('#btn-ship-next').click();
   const second = await flown();
@@ -87,7 +87,7 @@ test('Enter and the buttons start a match, a rematch, and go back to the picker'
     expect(await state(page)).toBe('over');
     await rematch();
     expect(await state(page)).toBe('playing');
-    expect(await page.evaluate(() => window.kirbyMelee.world!.ships.every((s) => s.alive))).toBe(true);
+    expect(await page.evaluate(() => window.starMelee.world!.ships.every((s) => s.alive))).toBe(true);
     await destroy(page, 1);
     await menu();
     expect(await state(page)).toBe('menu');
@@ -109,10 +109,10 @@ test('a melee between two teams goes from the picker to the result, whose score 
   await page.locator('[data-sides="teams"]').click();
   await page.locator('#hazard-level').getByRole('button', { name: 'High' }).click();
   await page.locator('#btn-fight').click();
-  expect(await page.evaluate(() => window.kirbyMelee.arena.hazards)).toBe('high');
+  expect(await page.evaluate(() => window.starMelee.arena.hazards)).toBe('high');
   /** Destroy the ships of the orange team until there are no more. */
   const win = () => page.evaluate(() => {
-    const k = window.kirbyMelee;
+    const k = window.starMelee;
     k.setRendering(false);
     for (let i = 0; i < 3000 && k.state === 'playing'; i++) {
       for (const s of k.world!.ships) { if (s.side === 1) { s.invuln = 0; k.world!.damageShip(s, 9999); } else s.invuln = 99; }
@@ -137,7 +137,7 @@ test('a melee between two teams goes from the picker to the result, whose score 
 
 test('Tab reaches the menu\'s buttons, and Enter and Space press the one it is on', async ({ page }) => {
   await openGame(page);
-  const mode = () => page.evaluate(() => window.kirbyMelee.mode);
+  const mode = () => page.evaluate(() => window.starMelee.mode);
   await press(page, 'Tab');
   expect(await focused(page), 'in the top left corner').toBe('btn-how');
   await press(page, 'Tab');
@@ -167,7 +167,7 @@ test('Tab reaches the menu\'s buttons, and Enter and Space press the one it is o
 test('in a fight Tab moves nothing and no button keeps the focus', async ({ page }) => {
   await openGame(page);
   await tabTo(page, 'sound-toggle');
-  await page.evaluate(() => window.kirbyMelee.startMatch());
+  await page.evaluate(() => window.starMelee.startMatch());
   expect(await focused(page)).toBe('BODY');
   for (let i = 0; i < 3; i++) { await press(page, 'Tab'); expect(await focused(page)).toBe('BODY'); }
 });
@@ -175,7 +175,7 @@ test('in a fight Tab moves nothing and no button keeps the focus', async ({ page
 test('pressing the mouse on a button and letting go elsewhere leaves no focus on it', async ({ page }) => {
   await openGame(page);
   for (const start of [false, true]) {
-    if (start) await page.evaluate(() => window.kirbyMelee.startMatch());
+    if (start) await page.evaluate(() => window.starMelee.startMatch());
     const box = (await page.locator('#sound-toggle').boundingBox())!;
     await page.mouse.move(box.x + 8, box.y + 8);
     await page.mouse.down();
@@ -198,12 +198,12 @@ test('a click leaves no focus ring on the button the next screen gives the focus
 
 test('the sound button can be pressed by key, and the key that turns the sound on does not mute it', async ({ page }) => {
   await openGame(page);
-  const muted = () => page.evaluate(() => window.kirbyMelee.sound.muted);
+  const muted = () => page.evaluate(() => window.starMelee.sound.muted);
   await page.locator('#sound-toggle').focus(); // (Tab would be a key press already)
   // Sound is on a moment before the browser says so and the button is drawn again: a press in that moment counts too.
-  await page.evaluate(() => { window.kirbyMelee.sound.onChange = null; });
+  await page.evaluate(() => { window.starMelee.sound.onChange = null; });
   await page.keyboard.down('Space');
-  await expect.poll(() => page.evaluate(() => window.kirbyMelee.sound.status)).toBe('on');
+  await expect.poll(() => page.evaluate(() => window.starMelee.sound.status)).toBe('on');
   for (let i = 0; i < 3; i++) await page.keyboard.down('Space'); // held, so it repeats
   await page.keyboard.up('Space');
   expect(await muted()).toBe(false);
@@ -216,7 +216,7 @@ test('the sound button can be pressed by key, and the key that turns the sound o
 test('the pause screen has one highlight, which Tab and the flight keys both move, and Enter presses it', async ({ page }) => {
   await openGame(page);
   const selected = page.locator('#pause button.sel');
-  const pause = async () => { await page.evaluate(() => window.kirbyMelee.startMatch()); await tick(page); await press(page, 'Escape'); };
+  const pause = async () => { await page.evaluate(() => window.starMelee.startMatch()); await tick(page); await press(page, 'Escape'); };
   await pause();
   await tabTo(page, 'btn-quit');
   await expect(selected).toHaveText('Quit to menu');
@@ -230,7 +230,7 @@ test('the pause screen has one highlight, which Tab and the flight keys both mov
     expect(await state(page), past).toBe('playing');
     await press(page, 'Escape');
   }
-  await page.evaluate(() => window.kirbyMelee.showMenu());
+  await page.evaluate(() => window.starMelee.showMenu());
   await pause();
   await tabTo(page, 'btn-quit');
   await press(page, 'Enter');
@@ -239,7 +239,7 @@ test('the pause screen has one highlight, which Tab and the flight keys both mov
 
 test('Space does not press the last clicked budget or team button again', async ({ page }) => {
   await openGame(page);
-  await page.evaluate(() => window.kirbyMelee.setMode('melee'));
+  await page.evaluate(() => window.starMelee.setMode('melee'));
   for (const name of ['Raise budget', 'Lower budget', 'New']) {
     await column(page, 0).getByRole('button', { name, exact: true }).click();
     const before = await teams(page);
@@ -251,7 +251,7 @@ test('Space does not press the last clicked budget or team button again', async 
 test('the HUD bars show the crew and energy each ship has left', async ({ page }) => {
   await openGame(page);
   await page.evaluate(() => {
-    const k = window.kirbyMelee;
+    const k = window.starMelee;
     k.startMatch({ ships: [k.config.ships[0].id, k.config.ships[1].id], humans: [true, true], seed: 1 });
   });
   await tick(page);
@@ -260,7 +260,7 @@ test('the HUD bars show the crew and energy each ship has left', async ({ page }
   for (const i of [0, 1]) for (const what of ['crew', 'energy']) await expect.poll(() => bar(i, what)).toBeCloseTo(1, 1);
 
   const left = await page.evaluate(() => {
-    const k = window.kirbyMelee, [a, b] = k.world!.ships;
+    const k = window.starMelee, [a, b] = k.world!.ships;
     k.world!.damageShip(a, Math.floor(a.crew / 2));
     b.energy = b.cfg.energy.max / 4;
     k.tick(1 / 60);
@@ -285,17 +285,17 @@ test('the countdown of two people at one keyboard has a number for each, which c
   await clickPilot(page, 1, 'Human');
   for (const together of [false, true]) { // (a run for two has both their cards on one side)
     await page.evaluate((together) => {
-      const k = window.kirbyMelee;
+      const k = window.starMelee;
       k.showMenu();
       if (together) { k.setMode('gauntlet'); k.coop.together = true; }
       k.render();
     }, together);
     await page.locator('#btn-fight').click();
     const numbers = page.locator('[data-launch] span');
-    await page.evaluate(() => { const k = window.kirbyMelee; k.setRendering(true); k.tick(1 / 60); k.tick(1 / 60); });
+    await page.evaluate(() => { const k = window.starMelee; k.setRendering(true); k.tick(1 / 60); k.tick(1 / 60); });
     await expect(numbers).toHaveText(['3', '3']);
     const off = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('[data-launch]')].map((el) => {
-      const { x, y, width, height } = el.querySelector('span')!.getBoundingClientRect(), ship = window.kirbyMelee.launchSpot(Number(el.dataset.launch))!;
+      const { x, y, width, height } = el.querySelector('span')!.getBoundingClientRect(), ship = window.starMelee.launchSpot(Number(el.dataset.launch))!;
       return Math.hypot(x + width / 2 + parseFloat(el.style.getPropertyValue('--dx')) - ship.x, y + height / 2 + parseFloat(el.style.getPropertyValue('--dy')) - ship.y);
     })); // (motion is reduced here: the number is where it comes to rest)
     expect(Math.max(...off)).toBeLessThan(2);

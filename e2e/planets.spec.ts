@@ -11,7 +11,7 @@ test('a ringed planet is sketched, then painted in full, and its rings pass unde
   await noReflections(page);
   await openGame(page, { query: '?quality=low' });
   const before = await page.evaluate(() => {
-    const k = window.kirbyMelee, variety = k.config.game.variety!;
+    const k = window.starMelee, variety = k.config.game.variety!;
     variety.centralBodyTypes = variety.centralBodyTypes!.filter((t) => t.type === 'gas').map((t) => ({ ...t, rings: 1 }));
     k.startMatch({ ships: ['bastion_carrier', 'tomb_scythe'], humans: [true, true], seed: 3 });
     k.world!.asteroids.length = 0;
@@ -25,12 +25,12 @@ test('a ringed planet is sketched, then painted in full, and its rings pass unde
     return planet.obj.visible;
   });
   expect(before, 'nothing to show yet').toBe(false);
-  await page.waitForFunction(() => window.kirbyMelee.renderer.texturesPending === 0, null, { timeout: 40_000 });
-  expect(await page.evaluate(() => ({ sizes: (window as Window & { sizes?: number[] }).sizes, shown: window.kirbyMelee.renderer.centralBody!.planet!.obj.visible }))).toEqual({ sizes: [64, 256], shown: true });
+  await page.waitForFunction(() => window.starMelee.renderer.texturesPending === 0, null, { timeout: 40_000 });
+  expect(await page.evaluate(() => ({ sizes: (window as Window & { sizes?: number[] }).sizes, shown: window.starMelee.renderer.centralBody!.planet!.obj.visible }))).toEqual({ sizes: [64, 256], shown: true });
 
   // How much taking the rings away changes the middle of the screen: where they cross the planet, beside it, and there with a ship on the spot.
   const changed = await page.evaluate(() => {
-    const k = window.kirbyMelee, r = k.renderer, { x, y, r: radius } = k.world!.centralBody, [ship, other] = k.world!.ships;
+    const k = window.starMelee, r = k.renderer, { x, y, r: radius } = k.world!.centralBody, [ship, other] = k.world!.ships;
     const spin = r.centralBody!.planet!.spin, tilt = spin.parent!, ring = tilt.children.find((o) => o !== spin)!;
     // Where a spot on the rings, 1.76 planet radii out (clear of the gaps), stands: 0 degrees is the near side, 90 to the planet's left.
     const spot = (degrees: number) => {

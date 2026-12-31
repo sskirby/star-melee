@@ -13,7 +13,7 @@ declare global {
     /** Set by `doubleClicks`. */
     doubleClickRule?: boolean;
     /** What a helper has to do to the game before its first frame (noReflections). */
-    onGame?: (game: Window['kirbyMelee']) => void;
+    onGame?: (game: Window['starMelee']) => void;
     /** Start this new campaign, and leave the ark's first mod: the map is up, with nothing in front of it. */
     setOut(seed: number): void;
   }
@@ -59,16 +59,16 @@ export async function openGame(page: Page, { tweaks, site = '/', query = '', ref
   // Kept for reloads, like every init script.
   await page.addInitScript(() => {
     window.setOut = (seed) => {
-      const { campaign } = window.kirbyMelee;
+      const { campaign } = window.starMelee;
       campaign.startNew(seed);
       campaign.onFleet((c) => { delete c.state.modOffers; });
       campaign.showList(null);
     };
-    let game: Window['kirbyMelee'] | undefined;
-    Object.defineProperty(window, 'kirbyMelee', {
+    let game: Window['starMelee'] | undefined;
+    Object.defineProperty(window, 'starMelee', {
       configurable: true,
       get: () => game,
-      set: (g: Window['kirbyMelee']) => { game = g; g.setManual(true); g.everyClickCounts = !window.doubleClickRule; window.onGame?.(g); },
+      set: (g: Window['starMelee']) => { game = g; g.setManual(true); g.everyClickCounts = !window.doubleClickRule; window.onGame?.(g); },
     });
   });
   if (tweaks) {
@@ -94,7 +94,7 @@ export const doubleClicks = (page: Page): Promise<unknown> => page.addInitScript
 export async function hold(page: Page, button: Locator): Promise<void> {
   await button.hover();
   await page.mouse.down();
-  await page.evaluate(() => { for (let i = 0; i < 70; i++) window.kirbyMelee.tick(1 / 60); });
+  await page.evaluate(() => { for (let i = 0; i < 70; i++) window.starMelee.tick(1 / 60); });
   await page.mouse.up();
 }
 
@@ -132,9 +132,9 @@ export async function noReflections(page: Page): Promise<void> {
 
 /** A fight begins at once here, goes on at once after a pause, and has its result at once: only with `countdown` does it count down first, and only with `highlights` are those played before the result, as for players. */
 export async function waitForGame(page: Page, { countdown = false, highlights = false }: { countdown?: boolean; highlights?: boolean } = {}): Promise<void> {
-  await page.waitForFunction(() => window.kirbyMelee);
+  await page.waitForFunction(() => window.starMelee);
   await page.evaluate(({ countdown, highlights }) => {
-    const k = window.kirbyMelee;
+    const k = window.starMelee;
     k.setManual(true);
     if (!countdown) k.config.campaign.countdown = 0;
     if (!highlights) k.showHighlights = () => false;
@@ -142,7 +142,7 @@ export async function waitForGame(page: Page, { countdown = false, highlights = 
 }
 
 /** Play this many frames of 1/60 s. */
-const frames = (page: Page, n: number): Promise<void> => page.evaluate((n) => { for (let i = 0; i < n; i++) window.kirbyMelee.tick(1 / 60); }, n);
+const frames = (page: Page, n: number): Promise<void> => page.evaluate((n) => { for (let i = 0; i < n; i++) window.starMelee.tick(1 / 60); }, n);
 
 /**
  * Play on until `done`, looking every `step` frames, for what takes both frames and time, such as a picture that is painted elsewhere.
@@ -178,10 +178,10 @@ export const mouseNoticed = async (page: Page, { x, y }: { x: number; y: number 
 };
 
 /** The text in the config editor. (The page holds only the lines on screen.) */
-export const editorText = (page: Page): Promise<string> => page.evaluate(() => window.kirbyMelee.editor!.text.text);
+export const editorText = (page: Page): Promise<string> => page.evaluate(() => window.starMelee.editor!.text.text);
 /** Put this text in the config editor, as if pasted over all there is. */
 export const setEditorText = (page: Page, text: string): Promise<void> => page.evaluate((insert) => {
-  const { view } = window.kirbyMelee.editor!.text;
+  const { view } = window.starMelee.editor!.text;
   view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert }, userEvent: 'input.paste' });
 }, text);
 

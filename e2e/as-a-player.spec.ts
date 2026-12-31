@@ -15,11 +15,11 @@ test('a game whose first frame loses the camera fails that check, every time', a
     // Without the check's own doing, no frame here begins before the game looked at the clock.
     const { requestAnimationFrame } = window;
     window.requestAnimationFrame = (run) => requestAnimationFrame(() => run(performance.now()));
-    let game: Window['kirbyMelee'];
-    Object.defineProperty(window, 'kirbyMelee', {
+    let game: Window['starMelee'];
+    Object.defineProperty(window, 'starMelee', {
       configurable: true,
       get: () => game,
-      set: (g: Window['kirbyMelee']) => {
+      set: (g: Window['starMelee']) => {
         game = g;
         const { frame } = g;
         g.frame = (at) => { if (at < g.last) g.renderer.updateCamera = () => { g.renderer.view.x = NaN; }; frame.call(g, at); };

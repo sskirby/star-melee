@@ -19,7 +19,7 @@ declare global {
  * PeerJS. What each player receives is kept in `__links.got`.
  */
 async function hostAndJoin() {
-  const k = window.kirbyMelee;
+  const k = window.starMelee;
   const NetLinkClass = k.lobby.newLink('host').constructor as new (net: typeof k.config.net) => NetLink;
   const make = () => {
     const link = new NetLinkClass({ ...k.config.net, connectTimeoutSeconds: 5 });

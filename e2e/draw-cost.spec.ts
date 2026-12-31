@@ -11,7 +11,7 @@ test.use({ viewport: { width: 320, height: 200 } });
 /** Change the window's size, and wait until the game has seen it (the resize event comes a moment later). */
 async function resizeTo(page: Page, width: number, height: number): Promise<void> {
   await page.setViewportSize({ width, height });
-  await page.waitForFunction((aspect) => Math.abs(window.kirbyMelee.renderer.aspect - aspect) < 1e-6, width / height);
+  await page.waitForFunction((aspect) => Math.abs(window.starMelee.renderer.aspect - aspect) < 1e-6, width / height);
 }
 
 /**
@@ -22,7 +22,7 @@ async function startFight(page: Page, { seen = true, reflections = seen }: { see
   if (!reflections) await noReflections(page);
   await openGame(page);
   await page.evaluate((seen) => {
-    const k = window.kirbyMelee, { composer } = k.renderer, compose = composer.render;
+    const k = window.starMelee, { composer } = k.renderer, compose = composer.render;
     if (!seen) composer.render = () => {};
     k.startMatch({ ships: ['red_marlin', 'bastion_carrier'], humans: [false, false], seed: 5 });
     k.setRendering(true);
@@ -35,7 +35,7 @@ test('copies of the arena that are out of view cost no draw calls, even with spa
   await noPixels(page);
   await startFight(page);
   const passes = await page.evaluate(() => {
-    const k = window.kirbyMelee, r = k.renderer, gl = r.gl;
+    const k = window.starMelee, r = k.renderer, gl = r.gl;
     // Both ships near the middle, so the camera is there and zoomed in: only the middle copy is in view.
     k.world!.ships.forEach((s, i) => { s.x = i ? 150 : -150; s.y = 200; s.vx = s.vy = 0; });
     r.updateCamera(k.world, 0, true);
@@ -70,7 +70,7 @@ test('a ship wrapping across the edge still shows on both sides', async ({ page 
   await noPixels(page);
   await startFight(page);
   const calls = await page.evaluate(() => {
-    const k = window.kirbyMelee, r = k.renderer, gl = r.gl;
+    const k = window.starMelee, r = k.renderer, gl = r.gl;
     // The ships either side of the left and right edge, a short way apart across it; the camera frames them there.
     const w = r.arena.width / 2;
     k.world!.ships.forEach((s, i) => { s.x = i ? w - 80 : -w + 80; s.y = 0; s.vx = s.vy = 0; s.thrusting = false; });
@@ -92,7 +92,7 @@ test('only the live particles are drawn and sent to the GPU', async ({ page }) =
   await noPixels(page);
   await startFight(page);
   const seen = await page.evaluate(() => {
-    const k = window.kirbyMelee, r = k.renderer;
+    const k = window.starMelee, r = k.renderer;
     k.setManual(true);
     r.reset();
     r.render(null, 1 / 60);
@@ -122,7 +122,7 @@ test('only the live particles are drawn and sent to the GPU', async ({ page }) =
 
 /** Wait until the sky's pictures have come from the workers and faded in. */
 const skyReady = (page: Page) => page.evaluate(async () => {
-  const k = window.kirbyMelee, { composer } = k.renderer, compose = composer.render;
+  const k = window.starMelee, { composer } = k.renderer, compose = composer.render;
   composer.render = () => {}; // these frames are not looked at, and drawing them takes long
   const ready = () => { const { sky, texturesPending } = k.renderer; return texturesPending === 0 && sky!.picture.visible && !sky!.fadeIns.length; };
   const giveUp = Date.now() + 40_000; // (every other test running is also keeping the workers busy)
@@ -142,7 +142,7 @@ test('the nebulas are one sheet, which fills the view in a window of any shape w
   for (const [width, height] of [[320, 200], [500, 200], [200, 320]]) {
     await resizeTo(page, width, height);
     const seen = await page.evaluate(() => {
-      const k = window.kirbyMelee, r = k.renderer, sky = r.sky!, corners: number[][] = [];
+      const k = window.starMelee, r = k.renderer, sky = r.sky!, corners: number[][] = [];
       for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
         k.world!.ships.forEach((s) => { s.x = sx * (r.arena.width / 2 - 1); s.y = sy * (r.arena.height / 2 - 1); });
         r.updateCamera(k.world, 0, true);
@@ -167,7 +167,7 @@ test('the nebulas are one sheet, which fills the view in a window of any shape w
   // A window with no height or no size at all has no shape to fit.
   for (const aspect of [Infinity, NaN, 0]) {
     const [before, after] = await page.evaluate((aspect) => {
-      const { sky, bgCamera } = window.kirbyMelee.renderer, before = sky!.picture.scale.x;
+      const { sky, bgCamera } = window.starMelee.renderer, before = sky!.picture.scale.x;
       bgCamera.aspect = aspect;
       sky!.fit(bgCamera);
       return [before, sky!.picture.scale.x];
@@ -176,7 +176,7 @@ test('the nebulas are one sheet, which fills the view in a window of any shape w
   }
   // Nor does a frame drawn in one lose the camera once there is a window again.
   const height = await page.evaluate(() => {
-    const k = window.kirbyMelee, r = k.renderer, { aspect } = r;
+    const k = window.starMelee, r = k.renderer, { aspect } = r;
     for (const none of [Infinity, NaN, 0]) { r.aspect = none; r.updateCamera(k.world, 1 / 60); }
     r.aspect = aspect;
     r.updateCamera(k.world, 0, true);
@@ -190,7 +190,7 @@ test('stars reach every part of the widest window, and the sky stays put when th
   await startFight(page);
   await resizeTo(page, 640, 180);
   const seen = await page.evaluate(() => {
-    const k = window.kirbyMelee, r = k.renderer, sky = r.sky!, { width, height } = r.arena;
+    const k = window.starMelee, r = k.renderer, sky = r.sky!, { width, height } = r.arena;
     const look = (x: number, y: number) => {
       k.world!.ships.forEach((s) => { s.x = x; s.y = y; });
       r.updateCamera(k.world, 0, true);
@@ -222,7 +222,7 @@ test('the big galaxies stay clear of each other in a window taller than wide', a
   await openGame(page);
   await resizeTo(page, 200, 320);
   const overlaps = await page.evaluate(() => {
-    const k = window.kirbyMelee, r = k.renderer, out: string[] = [];
+    const k = window.starMelee, r = k.renderer, out: string[] = [];
     r.composer.render = () => {};
     k.setRendering(true);
     for (let seed = 1; seed <= 12; seed++) {
@@ -241,7 +241,7 @@ test("the central body's pictures are asked for before the sky's", async ({ page
   await noPixels(page);
   await openGame(page);
   const asked = await page.evaluate(() => {
-    const k = window.kirbyMelee, kinds: string[] = [], post = Worker.prototype.postMessage;
+    const k = window.starMelee, kinds: string[] = [], post = Worker.prototype.postMessage;
     Worker.prototype.postMessage = function (this: Worker, ...args: unknown[]) {
       kinds.push((args[0] as { job: { kind: string } }).job.kind);
       (post as (...a: unknown[]) => void).apply(this, args);
@@ -265,7 +265,7 @@ test('dust hides the galaxies and stars behind it, not the stars in front, and i
   await startFight(page, { seen: false });
   await skyReady(page);
   const lit = await page.evaluate(() => {
-    const k = window.kirbyMelee, r = k.renderer, { picture } = r.sky!;
+    const k = window.starMelee, r = k.renderer, { picture } = r.sky!;
     r.root.visible = false;
     r.shake = 0;
     const map = picture.material.map as import('three').DataTexture;
@@ -300,7 +300,7 @@ test('the canvas has no antialiasing of its own, and the slingshot ring is one s
   await noPixels(page);
   await startFight(page);
   const seen = await page.evaluate(() => {
-    const r = window.kirbyMelee.renderer;
+    const r = window.starMelee.renderer;
     return { antialias: r.gl.getContext().getContextAttributes()!.antialias, ring: r.centralBody!.slingRing?.type, parts: r.centralBody!.slingRing?.children.length };
   });
   expect(seen).toEqual({ antialias: false, ring: 'Mesh', parts: 0 });
@@ -314,7 +314,7 @@ test('after a real reset of the GPU the sky and the ships are as bright as befor
   await skyReady(page);
   /** How bright the middle of a ship is, and the picture with nothing in it but what it is cleared to. */
   const look = () => page.evaluate(() => {
-    const k = window.kirbyMelee, r = k.renderer, s = k.world!.ships[1];
+    const k = window.starMelee, r = k.renderer, s = k.world!.ships[1];
     k.world!.ships.forEach((s, i) => { s.x = i ? 0 : 160; s.y = 700; s.vx = s.vy = 0; s.angle = 0 as typeof s.angle; });
     r.updateCamera(k.world, 0, true);
     r.shake = 0;
@@ -334,7 +334,7 @@ test('after a real reset of the GPU the sky and the ships are as bright as befor
   });
   /** How many shaders each of a few matches in a row builds. */
   const built = (matches: number) => page.evaluate(async (matches) => {
-    const k = window.kirbyMelee, gl = k.renderer.gl.getContext() as WebGL2RenderingContext;
+    const k = window.starMelee, gl = k.renderer.gl.getContext() as WebGL2RenderingContext;
     let n = 0;
     const link = gl.linkProgram;
     gl.linkProgram = (p) => { n++; link.call(gl, p); };
@@ -359,7 +359,7 @@ test('after a real reset of the GPU the sky and the ships are as bright as befor
   // The deep blue of EMPTY_SPACE (src/skygen.ts), which the nebulas are painted to go with, as it comes out on the screen.
   [4, 9, 31].forEach((v, i) => expect(Math.abs(before.empty[i] - v), `empty space is ${before.empty}`).toBeLessThan(2));
   const firstFrame = await page.evaluate(async () => {
-    const k = window.kirbyMelee, r = k.renderer, { canvas, gl } = r;
+    const k = window.starMelee, r = k.renderer, { canvas, gl } = r;
     const event = (name: string) => new Promise((done) => canvas.addEventListener(name, done, { once: true }));
     const ext = gl.getContext().getExtension('WEBGL_lose_context')!;
     const lost = event('webglcontextlost');
@@ -391,7 +391,7 @@ test('the arena is drawn at the screen\'s own sharpness when that changes, with 
   await startFight(page);
   const cdp = await page.context().newCDPSession(page);
   const size = () => page.evaluate(() => {
-    const r = window.kirbyMelee.renderer;
+    const r = window.starMelee.renderer;
     return { canvas: r.canvas.width / innerWidth, composer: r.composer.renderTarget1.width / innerWidth, stars: r.sky!.starMaterial.uniforms.pixelRatio.value as number, cluster: r.sky!.clusterMaterial.uniforms.pixelRatio.value as number };
   });
   expect(await size()).toEqual({ canvas: 1, composer: 1, stars: 1, cluster: 1 });
@@ -401,14 +401,14 @@ test('the arena is drawn at the screen\'s own sharpness when that changes, with 
     await expect.poll(size, { message: `${density} pixels a CSS pixel, ${how}` }).toEqual({ canvas: density, composer: density, stars: density, cluster: density });
   };
   // Zooming the browser resizes the page.
-  await page.evaluate(() => { const r = window.kirbyMelee.renderer; r.densityChange?.removeEventListener('change', r.onResize); });
+  await page.evaluate(() => { const r = window.starMelee.renderer; r.densityChange?.removeEventListener('change', r.onResize); });
   await change(2, 318, 'told by the resize alone');
   // Another screen may not: then only the change of density tells it, each time.
-  await page.evaluate(() => window.removeEventListener('resize', window.kirbyMelee.renderer.onResize));
+  await page.evaluate(() => window.removeEventListener('resize', window.starMelee.renderer.onResize));
   for (const [i, density] of [1.5, 1, 2].entries()) await change(density, 316 - 2 * i, 'told by the density alone');
   // The next match's sky starts out right.
   expect(await page.evaluate(() => {
-    const k = window.kirbyMelee, last = k.renderer.sky;
+    const k = window.starMelee, last = k.renderer.sky;
     k.startMatch({ ships: ['red_marlin', 'bastion_carrier'], humans: [true, true], seed: 77 });
     k.tick(1 / 60);
     return k.renderer.sky !== last;
@@ -423,7 +423,7 @@ test.describe('at 1.25 pixels a CSS pixel', () => {
     await noPixels(page);
     await startFight(page);
     const { canvas, drawnOn } = await page.evaluate(() => {
-      const { gl, canvas } = window.kirbyMelee.renderer, context = gl.getContext();
+      const { gl, canvas } = window.starMelee.renderer, context = gl.getContext();
       return { canvas: [0, 0, canvas.width, canvas.height], drawnOn: [...context.getParameter(context.VIEWPORT) as Int32Array] };
     });
     expect(canvas).toEqual([0, 0, 397, 253]);
@@ -436,7 +436,7 @@ test('the stars are smaller in a low window, such as a phone\'s, so they don\'t 
   await startFight(page, { seen: false });
   // How far across the brightest star is drawn, in pixels.
   const across = () => page.evaluate(() => {
-    const { gl, sky, bgCamera } = window.kirbyMelee.renderer, stars = sky!.stars[1];
+    const { gl, sky, bgCamera } = window.starMelee.renderer, stars = sky!.stars[1];
     const Points = stars.constructor as new (...parts: ConstructorParameters<typeof import('three').Points>) => typeof stars;
     const one = new Points(stars.geometry.clone(), sky!.starMaterial), { position, size, color } = one.geometry.attributes;
     position.setXYZ(0, 0, 0, bgCamera.position.z - 1000); size.setX(0, 40); color.setXYZ(0, 1, 1, 1);
@@ -458,8 +458,8 @@ test('the stars are smaller in a low window, such as a phone\'s, so they don\'t 
   await expect.poll(async () => (await across()) / full, { message: 'half as high' }).toBeLessThan(0.65);
   expect((await across()) / full).toBeGreaterThan(0.35);
   // The next match's sky starts out right.
-  await page.evaluate(() => { const k = window.kirbyMelee; k.startMatch({ ships: ['red_marlin', 'bastion_carrier'], humans: [true, true], seed: 77 }); k.tick(1 / 60); });
-  const next = await page.evaluate(() => { const s = window.kirbyMelee.renderer.sky!; return [s.starMaterial, s.clusterMaterial].map((m) => m.uniforms.shrink.value as number); });
+  await page.evaluate(() => { const k = window.starMelee; k.startMatch({ ships: ['red_marlin', 'bastion_carrier'], humans: [true, true], seed: 77 }); k.tick(1 / 60); });
+  const next = await page.evaluate(() => { const s = window.starMelee.renderer.sky!; return [s.starMaterial, s.clusterMaterial].map((m) => m.uniforms.shrink.value as number); });
   expect(next).toEqual([0.5, 0.5]);
 });
 
@@ -468,7 +468,7 @@ test('a renderer that has handed its canvas to the next one no longer follows th
   await startFight(page);
   const cdp = await page.context().newCDPSession(page);
   await page.evaluate(() => {
-    const k = window.kirbyMelee, old = k.renderer;
+    const k = window.starMelee, old = k.renderer;
     // (What an online match with the host's own settings does.)
     k.useGameConfig({ ...k.config, game: structuredClone(k.config.game) });
     if (k.renderer === old) throw new Error('the renderer was not replaced');
@@ -478,7 +478,7 @@ test('a renderer that has handed its canvas to the next one no longer follows th
     old.resize = () => { w.oldResizes++; resize(); };
   });
   await cdp.send('Emulation.setDeviceMetricsOverride', { width: 318, height: 200, deviceScaleFactor: 2, mobile: false });
-  await expect.poll(() => page.evaluate(() => window.kirbyMelee.renderer.canvas.width / innerWidth)).toBe(2);
+  await expect.poll(() => page.evaluate(() => window.starMelee.renderer.canvas.width / innerWidth)).toBe(2);
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => setTimeout(done))));
   expect(await page.evaluate(() => (window as unknown as { oldResizes: number }).oldResizes)).toBe(0);
 });
@@ -486,7 +486,7 @@ test('a renderer that has handed its canvas to the next one no longer follows th
 test('a config that asks for the most stars and explosions it may still draws, within limits', async ({ page }) => {
   await openGame(page, { tweaks: { 'config/game.json': { render: { starCount: 100_000, galaxyCount: 500, distantGalaxyCount: 500, explosion: { fireballPuffs: 500, secondaryBlasts: 500, sparks: 10_000, extraShards: 500 } } } } });
   const made = await page.evaluate(() => {
-    const k = window.kirbyMelee, r = k.renderer;
+    const k = window.starMelee, r = k.renderer;
     k.startMatch({ ships: ['red_marlin', 'bastion_carrier'], humans: [false, false], seed: 5 });
     k.setRendering(true);
     k.tick(1 / 60);

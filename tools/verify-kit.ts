@@ -78,7 +78,7 @@ export interface Placement {
 
 /** Draws the world as it stands, `scale` pixels to a CSS pixel, without time passing. */
 const draw = (page: Page, scale: number, closeUp?: StillOptions['closeUp']) => page.evaluate(([scale, closeUp]) => {
-  const k = window.kirbyMelee, r = k.renderer;
+  const k = window.starMelee, r = k.renderer;
   // (resize() sets the ratio from maxPixelRatio; builds from before it did need it set by hand.)
   if (r.gl.getPixelRatio() !== scale) { r.maxPixelRatio = scale; r.gl.setPixelRatio(scale); r.resize(); }
   if (!closeUp) { k.tick(0); return; }
@@ -117,7 +117,7 @@ export async function openKit({ url = process.env.VERIFY_URL, out = process.env.
   await setUp?.(page);
   await openGame(page, { tweaks, site, query });
   // Always the same demo fight on the menu, whatever chance draws in the game before and after a change, so two stills of the menu compare.
-  await page.evaluate(() => { const k = window.kirbyMelee; k.newWorld(k.config.ships.slice(0, 2).map((ship) => ({ ship })), 1); });
+  await page.evaluate(() => { const k = window.starMelee; k.newWorld(k.config.ships.slice(0, 2).map((ship) => ({ ship })), 1); });
   await step(0);
 
   let film: ((jpg: Buffer) => Promise<void>) | null = null;
@@ -129,16 +129,16 @@ export async function openKit({ url = process.env.VERIFY_URL, out = process.env.
    */
   async function step(dt: number, drawn = false): Promise<void> {
     const unfinished = await page.evaluate(([dt, drawn]) => {
-      const k = window.kirbyMelee, r = k.renderer, { composer } = r;
+      const k = window.starMelee, r = k.renderer, { composer } = r;
       const drawPicture = composer.render;
       if (!drawn) composer.render = () => {};
       try { k.tick(dt); } finally { composer.render = drawPicture; }
       return r.texturesPending > 0 || (r.sky!.fadeIns ?? (r as unknown as Fading).fadeIns).length > 0;
     }, [dt, drawn] as const);
     if (!unfinished) return;
-    await page.waitForFunction(() => window.kirbyMelee.renderer.texturesPending === 0, null, { timeout: 60_000 });
+    await page.waitForFunction(() => window.starMelee.renderer.texturesPending === 0, null, { timeout: 60_000 });
     await page.evaluate(() => {
-      const r = window.kirbyMelee.renderer;
+      const r = window.starMelee.renderer;
       for (const f of r.sky!.fadeIns ?? (r as unknown as Fading).fadeIns) f.t = 1;
     });
     await draw(page, 1);
@@ -149,7 +149,7 @@ export async function openKit({ url = process.env.VERIFY_URL, out = process.env.
 
     /** Start a match with these ships; the same seed gives the same arena and, between computers, the same fight. */
     async startMatch(match: NonNullable<Parameters<Game['startMatch']>[0]>): Promise<void> {
-      await page.evaluate((m) => window.kirbyMelee.startMatch(m), match);
+      await page.evaluate((m) => window.starMelee.startMatch(m), match);
       await step(0);
     },
 
@@ -157,7 +157,7 @@ export async function openKit({ url = process.env.VERIFY_URL, out = process.env.
     async place(...ships: Placement[]): Promise<void> {
       const at = ships.map(({ x, y, vx = 0, vy = 0, angle }) => ({ x, y, vx, vy, ...(angle === undefined ? {} : { angle: fromDegrees(angle) }) }));
       await page.evaluate((at) => {
-        const k = window.kirbyMelee;
+        const k = window.starMelee;
         at.forEach((p, i) => Object.assign(k.world!.ships[i], p));
         k.renderer.updateCamera(k.world, 0, true);
       }, at);
@@ -183,7 +183,7 @@ export async function openKit({ url = process.env.VERIFY_URL, out = process.env.
       await draw(page, STILL_SCALE, closeUp);
       await (of ?? page).screenshot({ path: file, type: 'jpeg', quality: 90 });
       await draw(page, 1);
-      if (closeUp) await page.evaluate(() => window.kirbyMelee.render());
+      if (closeUp) await page.evaluate(() => window.starMelee.render());
       console.log(file);
     },
 

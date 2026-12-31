@@ -19,7 +19,7 @@ the same menu on a phone, the effect while paused).
 |---|---|
 | A look: ship, effect, HUD, menu | A still of it, and the same still from `main` |
 | Movement, timing, an effect that plays out | A clip of 2 to 5 seconds, and `main`'s if the difference is the point |
-| A rule or a stat | A still or clip of the rule in play, plus the numbers read from `window.kirbyMelee.world` |
+| A rule or a stat | A still or clip of the rule in play, plus the numbers read from `window.starMelee.world` |
 | Layout or touch | Stills at a desktop size and on a phone |
 | Refactor or tooling that reaches the game | One still of the menu and one of a fight: nothing changed, no page errors |
 | Online play | The two-page tests in `e2e/online*.spec.ts`; stills only if something on screen changed |
@@ -54,7 +54,7 @@ each file it writes to `.verify/out/`. The options are described in `tools/verif
   goes wrong. The rest steps the clock by hand, which hides what goes wrong only as the game starts by itself. So a check
   without the kit has to do the same: `playAsAPlayer(page, url)` from `live/as-a-player.ts`.
 - `v.page` is the Playwright page: click menus with it (`v.page.getByRole(...)`), and read or set
-  up the game with `v.page.evaluate(() => window.kirbyMelee...)`. Time only moves in `v.play` and
+  up the game with `v.page.evaluate(() => window.starMelee...)`. Time only moves in `v.play` and
   `v.press`, so call `await v.play(0.1)` after a click that the game answers on its next tick.
 - Ships start too far apart to hit each other. Put them where you need them, with the camera on them:
   `await v.place({ x: 387, y: 541 }, { x: 937, y: 541, angle: 180 })`. The arena is 4800 by 2700 with the

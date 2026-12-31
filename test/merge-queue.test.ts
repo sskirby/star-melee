@@ -221,7 +221,7 @@ const gitIn = (folder: string) => {
 };
 
 /** A clone with nothing but BASE in it, and the "GitHub" it was cloned from. Every test gets a copy, which is much faster than making one. */
-const TEMPLATE = mkdtempSync(path.join(tmpdir(), 'kirby-queue-'));
+const TEMPLATE = mkdtempSync(path.join(tmpdir(), 'star-queue-'));
 after(() => rmSync(TEMPLATE, { recursive: true, force: true }));
 {
   const { root, env, git, commit } = gitIn(TEMPLATE);
@@ -238,7 +238,7 @@ after(() => rmSync(TEMPLATE, { recursive: true, force: true }));
 
 /** A clone with a main and a PR's branch `flak` that both start from BASE, and the "GitHub" it was cloned from. */
 function repo(t: TestContext, ours: Files, main: Files) {
-  const folder = mkdtempSync(path.join(tmpdir(), 'kirby-queue-'));
+  const folder = mkdtempSync(path.join(tmpdir(), 'star-queue-'));
   t.after(() => rmSync(folder, { recursive: true, force: true }));
   cpSync(TEMPLATE, folder, { recursive: true });
   const at = gitIn(folder), { git, commit } = at;

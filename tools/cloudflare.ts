@@ -13,7 +13,7 @@ type Row = Record<string, string | number | null>;
 export type Query = (sql: string, ...params: (string | number | null)[]) => Promise<Row[]>;
 
 /** The account's part of its services' web addresses (<service>.<this>.workers.dev), if it has none yet. */
-const SUBDOMAIN = 'kirby-melee-game';
+const SUBDOMAIN = 'star-melee-game';
 /** Cloudflare's error for an account without an address. */
 const NO_ADDRESS = 10007;
 

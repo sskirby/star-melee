@@ -178,7 +178,7 @@ export function withoutInviteCode(url: string): string {
 
 /** Any text with the names of players' own ships taken out (also of the hull gallery's address: ?only=), and invite codes: of an address, or of PeerJS's name for a room (net.json roomPrefix + CODE), which its errors quote. */
 function withoutPrivate(text: string): string {
-  return (text.includes('join=') ? withoutInviteCode(text) : text).replace(/\b(star|kirby)-melee-[A-Z0-9]+\b/g, '$1-melee-(room)')
+  return (text.includes('join=') ? withoutInviteCode(text) : text).replace(/\bstar-melee-[A-Z0-9]+\b/g, 'star-melee-(room)')
     .replace(/\bconfig\/ships\/([\w-]+)\.json/g, (path, id: string) => (id === 'index' ? path : `config/ships/${reportedShip(id)}.json`))
     .replace(/([?&]only=)[^&#\s]*/g, '$1');
 }

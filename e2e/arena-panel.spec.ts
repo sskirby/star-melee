@@ -10,10 +10,10 @@ test.describe('on a phone', () => {
   test('hazards picked one by one, a rule and a changing centre are there in the fight', async ({ page }) => {
     await noPixels(page);
     await openGame(page);
-    await page.evaluate(() => window.kirbyMelee.setMode('melee'));
+    await page.evaluate(() => window.starMelee.setMode('melee'));
     await page.locator('[data-mode="melee"]').tap();
     await page.locator('[data-level="custom"]').tap();
-    expect(await page.evaluate(() => typeof window.kirbyMelee.arena.hazards), 'custom from now on, before anything is picked').toBe('object');
+    expect(await page.evaluate(() => typeof window.starMelee.arena.hazards), 'custom from now on, before anything is picked').toBe('object');
     await page.locator('[data-hazard="centre"] [data-choice="planet"]').tap();
     await page.locator('[data-hazard="platforms"] [data-choice="two"]').tap();
     await page.locator('#btn-arena-done').tap();
@@ -24,7 +24,7 @@ test.describe('on a phone', () => {
     await expect(page.locator('#arena')).toHaveCount(0);
     await page.locator('#btn-fight').tap();
     await expect(page.locator('#fight-rule')).toContainText('Slippery space');
-    expect(await page.evaluate(() => { const w = window.kirbyMelee.world!; return [w.platforms.length, w.bodyChanges]; })).toEqual([2, true]);
+    expect(await page.evaluate(() => { const w = window.starMelee.world!; return [w.platforms.length, w.bodyChanges]; })).toEqual([2, true]);
   });
 });
 
