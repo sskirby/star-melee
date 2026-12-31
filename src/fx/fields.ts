@@ -5,9 +5,6 @@
 //    out into faint streaks of infalling matter.
 //  - stormView: a psionic storm. Churning, domain-warped clouds with a crackling
 //    rim, lit from inside by lightning that strikes somewhere new every moment.
-//  - flakView:  a flak burst (Bastion Carrier's Flak Screen). A hot flash that
-//    blooms into a ragged puff of grey smoke, glinting with shrapnel while it hangs.
-//  - fireView:  a lick of the burning trail a hot exhaust leaves.
 //  - tearView:  a tear in spacetime. A jagged slit of starlit dark with a bright rim,
 //    in a ripple of bent space that shows how far it slows things.
 //  - foldView:  the way back from a fold (Fold Navigator's signature). A dent in space, inside a
@@ -15,6 +12,8 @@
 //  - Pulses:    expanding area blasts (Deflector Pulse, Shutdown Field, Effector),
 //    each with its own look: a hexagonal shield ripple, an EMP that throws arcs
 //    of lightning, or rings of turning glyphs.
+//
+// Flak and burning exhaust, of which there can be dozens at once, are drawn as batches: clouds.ts.
 //
 // All of these are flat, camera-facing planes with small shaders, drawn
 // additively in over-bright colors so the bloom pass makes them glow. Each view
@@ -31,8 +30,8 @@ import { rampUp, rampDown, drain, flicker } from '../curves.ts';
 import { TEAR_CLOSES } from '../sim/fields.ts';
 import { Emission } from '../emission.ts';
 
-/** Value noise and fbm, shared by the shaders below. */
-const NOISE = /* glsl */ `
+/** Value noise and fbm, shared by the shaders of fields and clouds. */
+export const NOISE = /* glsl */ `
   ${SQ}
   float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   float noise(vec2 p) {
@@ -215,124 +214,6 @@ export function stormView(color: THREE.ColorRepresentation, radius: number, seed
       }
     },
     dispose: () => freeTree(g),
-  };
-}
-
-// ------------------------------------------------------------------ flak
-
-/** How far the flak cloud's picture reaches past its hit radius (ragged edges). */
-const FLAK_EXTENT = 1.25;
-
-/** The smoke of a flak burst: grey, ragged, normally blended so it dims what is behind. */
-const FLAK_SMOKE = /* glsl */ `
-  uniform vec3 color; uniform float time; uniform float fade; uniform float bloom; uniform float seed;
-  varying vec2 vUv;
-  ${NOISE}
-  void main() {
-    float r = length(vUv);
-    if (r > 1.0) discard;
-    vec2 p = vUv * 2.6 + seed;
-    // Billows roll outward and curl as the puff spreads.
-    vec2 q = vec2(fbm(p - vUv * time * 0.6), fbm(p + vec2(3.1, 7.7) + time * 0.3));
-    float n = fbm(p + 1.8 * q);
-    // The puff grows from a knot to its full size, its edge torn up by the noise.
-    float edge = bloom * (0.62 + 0.38 * n);
-    float body = 1.0 - smoothstep(edge * 0.55, edge, r);
-    float a = body * smoothstep(0.25, 0.6, n + 0.15) * fade;
-    // Warm-lit grey, darker at the heart, the ability's colour on the rims.
-    vec3 grey = mix(vec3(0.20, 0.18, 0.17), vec3(0.50, 0.46, 0.42), smoothstep(0.35, 0.8, n));
-    vec3 c = mix(grey, color * 0.6, 0.25 * smoothstep(edge * 0.4, edge, r));
-    gl_FragColor = vec4(c, a * 0.85);
-  }
-`;
-
-/** The flash at the heart of the burst and the shrapnel glinting in the cloud: drawn additively. */
-const FLAK_FIRE = /* glsl */ `
-  uniform vec3 color; uniform float time; uniform float fade; uniform float bloom; uniform float heat; uniform float seed;
-  varying vec2 vUv;
-  ${NOISE}
-  void main() {
-    float r = length(vUv);
-    if (r > 1.0) discard;
-    vec2 p = vUv * 3.0 + seed;
-    float n = fbm(p + time * 0.8);
-    // A fireball that is white at first, then orange, and gone in a moment.
-    float core = (1.0 - smoothstep(0.0, bloom * 0.45, r)) * smoothstep(0.3, 0.7, n);
-    vec3 fire = mix(vec3(1.0, 0.35, 0.05), vec3(1.0, 0.8, 0.45), heat) * core * heat * 1.4;
-    // Glinting shrapnel all through the cloud while it is dangerous.
-    vec2 cell = floor((vUv + 1.0) * 14.0);
-    float h = hash(cell + seed);
-    vec2 inCell = fract((vUv + 1.0) * 14.0) - 0.5;
-    float glint = step(0.88, h) * smoothstep(0.22, 0.0, length(inCell))
-      * (0.5 + 0.5 * sin(time * (14.0 + 20.0 * h) + h * 40.0))
-      * (1.0 - smoothstep(bloom * 0.6, bloom * 0.85, r));
-    vec3 c = fire + mix(color, vec3(1.0), 0.4) * glint * 1.8;
-    gl_FragColor = vec4(c * fade, 1.0);
-  }
-`;
-
-/**
- * A flak cloud. Its `update` takes the cloud's own age as `time`, not the
- * match clock: the smoke's billows spread with it, so the puff looks the same
- * at any point in a match.
- */
-export function flakView(color: THREE.ColorRepresentation, radius: number, seed: number): FieldView {
-  const u = {
-    color: { value: new THREE.Color(color) }, time: { value: 0 }, fade: { value: 0 },
-    bloom: { value: 0 }, heat: { value: 1 }, seed: { value: (seed % 89) * 1.71 },
-  };
-  const g = new THREE.Group();
-  const size = 2 * radius * FLAK_EXTENT;
-  const smoke = new THREE.Mesh(new THREE.PlaneGeometry(size, size), shader(FLAK_SMOKE, u, THREE.NormalBlending));
-  const fire = new THREE.Mesh(new THREE.PlaneGeometry(size, size), shader(FLAK_FIRE, u));
-  // The smoke goes down before every other see-through thing (sparks, flashes,
-  // shot glows), so it dims the space behind it but never the burst in it.
-  smoke.renderOrder = -1;
-  fire.renderOrder = 2;
-  g.add(smoke, fire);
-  g.rotation.z = (seed % 13) * 0.48;
-  return {
-    obj: g,
-    update(age, life) {
-      u.time.value = age;
-      // Bursts to full size almost at once, then thins out and fades.
-      u.bloom.value = 0.45 + 0.55 * rampUp(life, 0.1);
-      u.heat.value = rampDown(life, 0.12);
-      u.fade.value = rampUp(1 - life, 0.45);
-    },
-    dispose: () => freeTree(g),
-  };
-}
-
-// ------------------------------------------------------------------ fire
-
-/** How much wider than the fire that burns its picture is, as its edge is ragged and fades out. */
-const FIRE_EXTENT = 1.7;
-
-const FIRE = /* glsl */ `
-  uniform vec3 color; uniform float time, fade, heat, seed;
-  varying vec2 vUv;
-  ${NOISE}
-  void main() {
-    float r = length(vUv);
-    float lick = fbm(vUv * 2.6 + vec2(seed, seed * 1.7 - time * 1.6));
-    float body = smoothstep(0.95, 0.15, r + (lick - 0.45) * 0.9);
-    vec3 c = mix(color, vec3(1.0, 0.85, 0.5), heat * body * 0.7);
-    gl_FragColor = vec4(c * (0.5 + 0.7 * lick + 0.6 * heat), body * fade);
-  }`;
-
-export function fireView(color: THREE.ColorRepresentation, radius: number, seed: number): FieldView {
-  const u = { color: { value: new THREE.Color(color) }, time: { value: 0 }, fade: { value: 0 }, heat: { value: 1 }, seed: { value: (seed % 97) * 1.37 } };
-  const size = 2 * radius * FIRE_EXTENT;
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(size, size), shader(FIRE, u));
-  return {
-    obj: mesh,
-    update(age, life) {
-      u.time.value = age;
-      u.heat.value = rampDown(life, 0.35);
-      u.fade.value = 0.75 * rampUp(1 - life, 0.6);
-    },
-    dispose: () => freeTree(mesh),
   };
 }
 

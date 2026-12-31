@@ -39,7 +39,8 @@ anything longer looks like a lasting effect (only a held beam keeps it lit); the
   moves, scales or hides in `k.moving(...)`, and any material it changes in
   `k.live(...)`.
 - Draw many small short-lived things as one batch with a `ParticlePool`
-  (`src/particle-pool.ts`).
+  (`src/particle-pool.ts`), and flat clouds that a shader draws, of which there can be dozens, as a
+  `CloudBatch` (`src/fx/clouds.ts`): a mesh for each is a draw call for each.
 - Give anything new a true bounding shape, not `frustumCulled = false`: the arena
   is drawn once per wraparound copy in view, and each copy would pay for it.
 - Don't warm up shaders by hand. `src/shader-gate.ts` does it for whatever

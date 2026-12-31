@@ -1,5 +1,5 @@
 // Everything a fight can put on the screen goes through the real three.js on a real GL, so that its shaders compile,
-// and a flak cloud's shapes are freed (of the rest: gpu-memory.spec.ts). What is in the scene, and how it moves, is in test/scene*.test.ts.
+// and flak clouds share their shapes (of the rest: gpu-memory.spec.ts). What is in the scene, and how it moves, is in test/scene*.test.ts.
 import { test, expect, openGame, noPixels } from './fixtures.ts';
 import { plainPictures } from './fakes/painter.ts';
 
@@ -24,11 +24,13 @@ test('every ability, status, hazard, power-up and gate is drawn without an error
         return { id: e.id, name: `${e.kind} ${look}` };
       });
     };
+    /** What draws it, if it is one of a batch. */
+    const batchOf = (name: string) => { const { smoke, flames } = k.renderer.clouds, batch = { 'zone flak': smoke, 'zone fire': flames }[name]; return batch && (batch.mesh ?? { visible: false }); };
     const draw = () => {
       k.setRendering(true);
       k.tick(1 / 60);
       k.setRendering(false);
-      for (const { id, name } of there()) looks.set(name, looks.get(name) || !!k.renderer.views.get(id)?.obj.visible);
+      for (const { id, name } of there()) looks.set(name, looks.get(name) || (batchOf(name) ?? k.renderer.views.get(id)?.obj)?.visible === true);
     };
     const step = () => {
       k.tick(1 / 60);
@@ -80,7 +82,7 @@ test('every ability, status, hazard, power-up and gate is drawn without an error
     const [pilot] = k.world!.ships;
     pilot.cfg = { ...pilot.cfg, secondary: { ...pilot.cfg.secondary, rotate: 90, tear: { radius: 100, duration: 5, most: 1, pace: 0.5, color: '#a98bff' } } as typeof pilot.cfg.secondary };
     k.world!.useAbility(pilot, 'secondary');
-    k.world!.zones.push({ ...k.world!.zones[0], id: k.world!.nextId++, look: 'fold' }); // the way back that another leaves
+    for (const look of ['fold', 'fire'] as const) k.world!.zones.push({ ...k.world!.zones[0], id: k.world!.nextId++, look }); // the way back that another leaves, and a hot exhaust's fire
     draw();
     for (let seed = 100; bodies.size < 3 && seed < 600; seed++) match(0, seed);
     const w = k.world!, [a, b] = w.ships;
@@ -97,13 +99,13 @@ test('every ability, status, hazard, power-up and gate is drawn without an error
   expect(seen.bodies).toEqual(['blackHole', 'planet', 'star']);
   expect(seen.gate).toBe(true);
   expect(seen.unused).toBe(0);
-  expect(seen.looks).toContain('drone decoy of red_marlin');
+  expect(seen.looks).toEqual(expect.arrayContaining(['drone decoy of red_marlin', 'zone flak', 'zone fire']));
   expect(seen.undrawn).toEqual([]);
   expect(seen.programs).toBeGreaterThan(30);
   expect(errors).toEqual([]);
 });
 
-test('the shapes of a flak cloud are freed when it goes', async ({ page }) => {
+test('another volley of flak needs no shape of its own', async ({ page }) => {
   await noPixels(page);
   await openGame(page);
   const [during, after] = await page.evaluate(() => {
@@ -130,7 +132,7 @@ test('the shapes of a flak cloud are freed when it goes', async ({ page }) => {
     const [, before] = volley(); // (whatever is built once is there by now)
     return volley().map((n) => n - before);
   });
-  expect(during).toBeGreaterThan(0);
+  expect(during).toBe(0);
   expect(after).toBe(0);
 });
 

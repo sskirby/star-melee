@@ -417,14 +417,38 @@ test('a hot exhaust is drawn as fire, which goes out', async () => {
   k.tick(1 / 60);
   const [z] = w.zones, view = k.renderer.views.get(z.id)!;
   assert.ok(view instanceof FireView);
-  const { fade } = (view.obj as Mesh<never, ShaderMaterial>).material.uniforms, lit = fade.value;
+  const fade = () => k.renderer.clouds.flames.mesh!.geometry.attributes.moment.getY(0), lit = fade();
   assert.ok(lit > 0.5);
   z.t = z.duration * 0.1;
   k.tick(1 / 60);
-  assert.ok(fade.value < lit / 2);
+  assert.ok(fade() < lit / 2);
   z.t = 0;
   play(k, 3);
   assert.ok(!k.renderer.views.has(z.id));
+});
+
+/** A Bastion Carrier's first flak has burst, and is drawn. */
+async function flakBurst() {
+  const { game: k } = await openGame(), { ships } = k.config;
+  k.newWorld(seated([shipById(ships, 'bastion_carrier'), ships[0]], { humans: [true, true] }), 2);
+  k.setRendering(true);
+  const w = k.world!;
+  for (let i = 0; i < 300 && !w.zones.length; i++) w.step([{ primary: true }]);
+  k.tick(1 / 60);
+  return { k, zones: w.zones, clouds: k.renderer.clouds };
+}
+
+test('flak bursts are drawn where they hang', async () => {
+  const { zones, clouds: { smoke, flash } } = await flakBurst(), { place } = smoke.mesh!.geometry.attributes;
+  near(place.getX(0), zones[0].x, 5);
+  near(place.getY(0), zones[0].y, 5);
+  assert.deepEqual([smoke.live, flash.live], [zones.length, zones.length]);
+});
+
+test('flak is gone when the renderer is made ready for the next fight', async () => {
+  const { k, clouds: { smoke, flash } } = await flakBurst();
+  k.renderer.reset();
+  assert.deepEqual([smoke.mesh!.visible, flash.mesh!.visible], [false, false]);
 });
 
 test('a tear in spacetime is drawn where a pivot left it, rips open and closes', async () => {

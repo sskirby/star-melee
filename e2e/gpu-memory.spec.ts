@@ -152,6 +152,7 @@ test('a renderer that hands its canvas on leaves nothing of its own on the GPU',
       old.flash(0, 0, 100, '#ffffff', 5); // (its simple shapes reach the GPU only once something is drawn with them)
       old.explosions.fireball(0, 0, 40, 12, 0, 0, 0);
       old.explosions.wave(0, 0, 100, '#ffffff', 5);
+      for (const look of ['flak', 'fire'] as const) k.world!.zones.push({ kind: 'zone', id: k.world!.nextId++, look, owner: k.world!.ships[0], x: 0, y: 0, vx: 0, vy: 0, radius: 50, dps: 0, damage: 0, shredsShots: false, t: 9, duration: 9, acc: {}, hit: {}, color: '#ffffff', alive: true });
       const [rock] = k.world!.asteroids, { x, y } = k.world!.ships[0];
       Object.assign(rock, { x, y }); // (in view)
       k.world!.damageAsteroid(rock, 99);
