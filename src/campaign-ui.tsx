@@ -8,7 +8,7 @@ import { callsOf, canHelp, hasHelp, HELP_KINDS, nextInReserve, type HelpKind } f
 import { clickOf, isAgain, type Click } from './double-clicks.ts';
 import { keyLabel } from './key-letters.ts';
 import { hexAt, MapPainter, placeOf, type MapSize } from './campaign-map.ts';
-import { difficultyText, fewestTurnsText, recapFacts, actionsAt, alarmSteps, alarmText, atOnceText, battleResult, END_TURN, enteredText, goodsText, hasWorkLeft, HEADED, hexInfo, inSentence, mayEndTurn, nextShipText, ODD, oddText, ONE_PLAYER, SIGNAL, signalText, TAKE_BACK, outcomeText, modHints, modNow, modsNews, modText, slotsText, pickText, progressText, startText, PROBE_TEXT, probeWayText, scansText, shipsLeft, trialResult, trustText, turnsText, whyNot, type MapAction, placesWithFact, type HexInfo, lotText, marketNews, marketText, newGoodsText } from './campaign-words.ts';
+import { difficultyText, fewestTurnsText, recapFacts, actionsAt, alarmSteps, alarmText, atOnceText, battleResult, END_TURN, enteredText, goodsText, hasWorkLeft, HEADED, hexInfo, inSentence, mayEndTurn, nextShipText, ODD, oddText, ONE_PLAYER, SIGNAL, signalText, TAKE_BACK, outcomeText, modHints, modNow, modsNews, modText, slotsText, pickText, progressText, startText, PROBE_TEXT, probeWayText, scansText, shipsLeft, trialResult, trustText, turnsText, whyNot, type MapAction, placesWithFact, type HexInfo, lotText, marketNews, marketText, newGoodsText, picksText } from './campaign-words.ts';
 import { canPickMod, canRaise, freeSlots, isForOnePlayer, levelOf, modChoices, type ModAboard, modsAboard, pairsOf, raisingCost, refundOf, switchedOffBy, workingOf } from './ark-mods.ts';
 import { hardestWin, isOpen, startsOf } from './campaign-starts.ts';
 import { SKILL_NAMES, SKILLS } from './skill.ts';
@@ -164,8 +164,9 @@ function usePanel(g: Game) {
   const panel = useRef<HTMLDivElement>(null), list: List | null = g.campaign.list ?? (g.campaign.improving !== null ? 'improvements' : g.campaign.probing ? 'probe' : null), was = useRef(list), forProbe = useRef<number>(null);
   const had = panel.current?.contains(document.activeElement) ? document.activeElement : null; // (before this is drawn)
   const c = g.campaign.run, showing = c && `${list} ${g.campaign.cursor.row} ${g.campaign.cursor.col}`, ark = c?.state.ark;
+  const picks = c && picksText(c);
   const shown = useRef({ showing, ark });
-  useLayoutEffect(() => { panel.current?.scrollTo(0, 0); }, [showing]); // (before the focus moves, which scrolls to where it goes)
+  useLayoutEffect(() => { panel.current?.scrollTo(0, 0); }, [showing, picks]); // (before the focus moves, which scrolls to where it goes)
   useLayoutEffect(() => {
     const closed = list ? null : was.current;
     was.current = list;
@@ -843,7 +844,7 @@ export function ArkBar({ g }: GameProps) {
   const letter = (code: string | undefined) => !g.touchUi && code && <small> ({keyLabel(code)})</small>;
   // (By touch there is no room for the name of the ship in reserve, and on a phone for no more than two words about it.)
   const reserve = next ? 'Reserve' : <>{world.leaving !== null ? 'Reserve stays' : 'No reserve'}<span className="phone:[display:none]">{world.leaving !== null ? ' home' : ' left'}</span></>;
-  const helpButton = (kind: HelpKind) => names && help && g.campaign.left && hasHelp(help, kind) && <Button key={kind} data-keep-clear id={`btn-help-${kind}`} className={cx(look, 'phone:max-w-full phone:truncate')} aria-label={g.touchUi ? names[kind] : undefined} disabled={!hasHelp(g.campaign.left, kind) || !canHelp(world, kind)} onClick={() => g.campaign.callArk(kind)}>{kind === 'reserve' && g.touchUi ? reserve : names[kind]}{callsOf(g.campaign.left, kind) > 1 && ` ×${callsOf(g.campaign.left, kind)}`}{letter(g.campaign.helpKey(HELP_KINDS.indexOf(kind)))}</Button>;
+  const helpButton = (kind: HelpKind) => names && help && g.campaign.left && hasHelp(help, kind) && <Button key={kind} data-keep-clear id={`btn-help-${kind}`} className={cx(look, 'phone:flex phone:max-w-full phone:px-1.5!')} aria-label={g.touchUi ? names[kind] : undefined} disabled={!hasHelp(g.campaign.left, kind) || !canHelp(world, kind)} onClick={() => g.campaign.callArk(kind)}><span className="phone:truncate">{kind === 'reserve' && g.touchUi ? reserve : names[kind]}</span>{callsOf(g.campaign.left, kind) > 1 && <span className="whitespace-pre"> ×{callsOf(g.campaign.left, kind)}</span>}{letter(g.campaign.helpKey(HELP_KINDS.indexOf(kind)))}</Button>;
   // On a phone they are at the top edge, on both sides of the pause button, clear of the ships' boxes (`besideArk` in hud-ui.tsx keeps those narrow enough): one under the other where there is no room for two. Elsewhere all in a row.
   const beside = (column: string) => g.touchUi ? cx('contents phone:row-start-1 phone:flex phone:max-w-[max(116px,50vw-220px)] phone:flex-wrap phone:gap-1.5', column) : 'contents';
   const left = beside('phone:col-start-1 phone:justify-end');

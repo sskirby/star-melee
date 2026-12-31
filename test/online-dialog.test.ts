@@ -62,6 +62,11 @@ async function hosting() {
 /** The Host a game button. */
 async function host(p: BareGame) { void p.game.lobby.host(); await settle(); }
 
+test('leaving the page while a room waits for its first guest loses something', async () => {
+  const p = await hosting();
+  assert.equal(p.game.leavingLoses, true);
+});
+
 /** Someone joins this player's room. `token`: what they ask for the seat with. */
 async function knock(token?: string): Promise<FakeConn> {
   const c = new FakeConn();
