@@ -1,13 +1,17 @@
 // The page of how the game is played (tools/usage.html), for the owner, who opens it with a key. It asks the usage service for its totals once, and what is
 // picked at the top only changes how they are added up (src/pages/shared/usage-figures.ts).
 
+import '@fontsource-variable/inter/wght.css';
 import { useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { unpacked, type PackedTotals, type Totals } from '../../../services/usage/totals.ts';
 import { loadConfig } from '../../config/config.ts';
 import { readShipped } from '../../config/shipped-config.ts';
 import { browserStorage, forget, keep } from '../../browser/storage.ts';
-import { reportError } from '../../telemetry/telemetry.ts';
+import { PROTOCOL_VERSION } from '../../online/protocol.ts';
+import * as sentry from '../../telemetry/sentry.ts';
+import { reportError, startErrorReporting } from '../../telemetry/telemetry.ts';
+import { $ } from '../../browser/element.ts';
 import { EVERYTHING, figuresOf, headline, percent, versionsIn, type Figures, type OptionVerdict, type Picked, type ShipFigures } from '../shared/usage-figures.ts';
 import { USAGE_SERVICE } from '../../telemetry/usage-rows.ts';
 
@@ -130,7 +134,7 @@ function SignIn({ says, onKey }: { says: string; onKey: (key: string) => void })
 }
 
 /** Get the totals and show them in this element, or ask for the key first. This browser remembers one that fits. */
-export async function showUsage(main: HTMLElement): Promise<void> {
+async function showUsage(main: HTMLElement): Promise<void> {
   const root = createRoot(main), { ships } = loadConfig(readShipped), nameOf = (id: string) => ships.find((s) => s.id === id)?.name ?? id;
   const ask = (says = '') => root.render(<SignIn key={says} says={says} onKey={(key) => void open(key)} />);
   const open = async (key: string) => {
@@ -157,3 +161,6 @@ export async function showUsage(main: HTMLElement): Promise<void> {
   const known = browserStorage()?.getItem(KEY);
   if (known) await open(known); else ask();
 }
+
+startErrorReporting(sentry, PROTOCOL_VERSION);
+void showUsage($('#usage'));

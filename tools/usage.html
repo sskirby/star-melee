@@ -59,14 +59,6 @@
 </head>
 <body>
   <main id="usage"><p>Loading...</p></main>
-  <script type="module">
-    import '@fontsource-variable/inter/wght.css';
-    import * as sentry from '../src/telemetry/sentry.ts';
-    import { startErrorReporting } from '../src/telemetry/telemetry.ts';
-    import { showUsage } from '../src/pages/tools/usage.tsx';
-    import { PROTOCOL_VERSION } from '../src/online/protocol.ts';
-    startErrorReporting(sentry, PROTOCOL_VERSION);
-    showUsage(document.getElementById('usage'));
-  </script>
+  <script type="module" src="../src/pages/tools/usage.tsx"></script>
 </body>
 </html>
