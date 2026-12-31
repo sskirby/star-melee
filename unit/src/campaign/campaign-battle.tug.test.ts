@@ -1,9 +1,9 @@
-// What the campaign makes of a tug of war (src/campaign/campaign-battle.ts): what the player reads, and what it brings.
+// What the campaign makes of a tug of war (src/campaign/campaign-battle.ts): how the battle ends, and what it brings.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Campaign } from '../../../src/campaign/campaign.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
-import { battleResult, hexInfo, holdText } from '../../../src/campaign/campaign-words.ts';
+import { battleResult, holdText } from '../../../src/campaign/campaign-words.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { hexDistance } from '../../../src/maths/hex.ts';
 import { questsOf, stepOf } from '../../../src/campaign/quests.ts';
@@ -12,10 +12,9 @@ import { run } from '../sim/arena.ts';
 import { flyBattle, worldOf } from './campaign-player.ts';
 import { readJson } from '../../support/helpers.ts';
 import { battle, beside, atGate, beat } from '../sim/tug.set-up.ts';
-import { TOW_JOB } from './tug.set-up.ts';
-import { atWreck, theyTowed } from './tug.set-up.ts';
+import { TOW_JOB, atWreck, theyTowed, changed } from './tug.set-up.ts';
 
-const loaded = loadConfig(readJson), { ships, game } = loaded, campaign = campaignRules(loaded), spec = campaign.tugs, kind = campaign.places.find((p) => p.id === 'tug')!;
+const loaded = loadConfig(readJson), { ships, game } = loaded, campaign = campaignRules(loaded), spec = campaign.tugs;
 const end = (w: World) => run(w, w.game.match.endDelay + 0.1);
 
 test('losing the ship that tows it lets it go for others to grab', () => {
@@ -40,14 +39,6 @@ test('beating the others wins too, and once it is decided the wreck changes noth
   atGate(w, 1);
   end(w);
   assert.deepEqual([w.over, w.winner, w.towedBy], [true, 0, null]);
-});
-
-// ---------------------------------------------------------------- the campaign
-
-/** The shipped campaign with other guards at the wreck, or in the quest. */
-const changed = (place: object, quest: object = {}) => ({
-  ...campaign, places: campaign.places.map((p) => (p === kind ? { ...p, options: p.options.map((o) => ({ ...o, guards: { ...o.guards!, ...place } })) } : p)),
-  quests: { ...campaign.quests, list: campaign.quests.list.map((q) => (q.id === 'tow-job' ? { ...q, steps: q.steps.map((s) => (s.fight ? { ...s, fight: { ...s.fight, guards: { ...s.fight.guards, ...quest } } } : s)) } : q)) },
 });
 
 /** The ark's ships have won the tug of war over the wreck. `metal` and `ships`: what the ark had before. */
@@ -98,11 +89,6 @@ test('if they tow it away as our last ship is lost, the ark falls back', () => {
   c.settle([[0, 0, 0], [9, 9]], 3, false, 0, [], true);
   assert.ok(hexDistance(c.state.ark, y) > 0);
   assert.equal(c.state.fleet.length, 0);
-});
-
-test('the panel tells of the wreck only if it is sure that somebody is after it, and nothing else is the twist', () => {
-  const told = (guards: object) => { const { c, y } = atWreck(changed(guards)); assert.ok(y.guards[0].length); return hexInfo(c, y, (id) => ships.find((s) => s.id === id)).facts.some(([what]) => what === 'Tug of war'); };
-  assert.deepEqual([{}, { chance: 0.999 }, { holdOut: { seconds: 30, first: 0, every: 10 } }].map(told), [true, false, false]);
 });
 
 test('at a place no wreck falls, and what lies in wait in the terrain leaves it alone', () => {

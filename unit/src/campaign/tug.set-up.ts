@@ -27,3 +27,11 @@ export function theyTowed() {
   const { metal, ark } = c.state, came = c.settle([[8, 8, 8], [9, 9]], 3, false, 0, [], true);
   return { c, y, metal, ark, came };
 }
+
+const kind = campaign.places.find((p) => p.id === 'tug')!;
+
+/** The shipped campaign with other guards at the wreck, or in the quest. */
+export const changed = (place: object, quest: object = {}) => ({
+  ...campaign, places: campaign.places.map((p) => (p === kind ? { ...p, options: p.options.map((o) => ({ ...o, guards: { ...o.guards!, ...place } })) } : p)),
+  quests: { ...campaign.quests, list: campaign.quests.list.map((q) => (q.id === 'tow-job' ? { ...q, steps: q.steps.map((s) => (s.fight ? { ...s, fight: { ...s.fight, guards: { ...s.fight.guards, ...quest } } } : s)) } : q)) },
+});

@@ -1,7 +1,7 @@
 // The claw on a chain (src/sim/claw.ts): out and back, and what it brings home.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { duel, run, still, weightless, withAbility, seated } from './arena.ts';
+import { duel, run, still, weightless, withAbility, seated, byId } from './arena.ts';
 import { ability } from '../../support/helpers.ts';
 import { courseOf, speedOf } from '../../../src/sim/motion.ts';
 import { degrees, FULL_TURN, normAngle, radians, toRadians } from '../../../src/maths/angles.ts';
@@ -10,7 +10,6 @@ import { loadWorld, saveWorld, hashWorld } from '../../../src/sim/netstate.ts';
 import { clawsCatch } from '../../../src/sim/claw.ts';
 import { orbitVelocity, spawnPowerUp } from '../../../src/sim/power-ups.ts';
 import { isPowered } from '../../../src/sim/abilities.ts';
-import { byId } from './arena.ts';
 import { World, type Ship } from '../../../src/sim/sim.ts';
 import { thrown } from './claw.set-up.ts';
 /** Steps until `done`, for at most `seconds`; returns whether it was. */

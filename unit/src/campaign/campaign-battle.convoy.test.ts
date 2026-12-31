@@ -8,8 +8,7 @@ import { loadConfig } from '../../../src/config/config.ts';
 import { byId } from '../sim/arena.ts';
 import { flyBattle } from './campaign-player.ts';
 import { readJson } from '../../support/helpers.ts';
-import { there, beside } from './convoy.set-up.ts';
-import { stoppedConvoy, modded } from './convoy.set-up.ts';
+import { there, beside, stoppedConvoy, modded } from './convoy.set-up.ts';
 
 const loaded = loadConfig(readJson), { ships, game } = loaded, campaign = campaignRules(loaded);
 const A = byId('iron_swarm'), C = byId('talon_interceptor'), spec = campaign.convoys, kind = campaign.places.find((p) => p.id === 'convoy')!;
