@@ -74,8 +74,3 @@ test('at a place, or if it can be won before the time is up, `ward` does nothing
   c.fightFor(questsOf(c)[0]);
   assert.deepEqual([c.battle!.ward, c.battle!.setting?.body], [undefined, undefined]);
 });
-
-test('with every ship lost and none left to build from, the result says so', () => {
-  const state = { ...atIt().state, fleet: [] };
-  assert.equal(battleResult(Object.assign(atIt(), { state }), 'lost', false, false, true, false, null, false).sub, 'The ark falls back, without a ship left. Build more.');
-});

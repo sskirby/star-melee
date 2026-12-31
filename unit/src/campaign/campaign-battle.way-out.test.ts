@@ -76,16 +76,6 @@ test('the ships that never came in stay with the fleet', () => {
   assert.deepEqual(crewLeft(calledOff().w, 0), [A.crew, 0, B.crew, A.crew]);
 });
 
-test('what there was to do stays on the clock, as those that stay can still do it', () => {
-  const w = battle({ holdOut: { side: 0, seconds: 20 } });
-  run(w, 5);
-  callWayOut(w, 0);
-  assert.equal(holdText(w), 'Gate opens in 3 s\nHold out: 15 s');
-  const v = battle({ convoy: { side: 1, count: 3, spec: campaign.convoys } });
-  callWayOut(v, 0);
-  assert.equal(holdText(v), 'Gate opens in 3 s\n3 transports to stop');
-});
-
 test('the ark falls back, the ships keep their crew, and who guards the place stays, but for those that were beaten', () => {
   const mine = campaign.places.find((p) => p.id === 'mine')!, c = Campaign.start({ ...structuredClone(campaign), terrain: [], places: [{ ...mine, count: 1 }] }, ships, 1), [p] = c.state.places, { from } = c.state;
   c.state.ark = { row: p.row, col: p.col };

@@ -3,17 +3,16 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { teamSeats } from '../../../src/sim/seats.ts';
 import { Campaign } from '../../../src/campaign/campaign.ts';
-import { campaignRules, type CampaignRules } from '../../../src/config/campaign-rules.ts';
+import { campaignRules } from '../../../src/config/campaign-rules.ts';
 import { crewLeft, flewIn } from '../../../src/campaign/campaign-battle.ts';
-import { battleResult, holdText, optionText } from '../../../src/campaign/campaign-words.ts';
+import { holdText } from '../../../src/campaign/campaign-words.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { World } from '../../../src/sim/sim.ts';
-import type { CampaignGuards } from '../../../src/config/types.ts';
 import { byId, calm, run } from '../sim/arena.ts';
 import { worldOf } from './campaign-player.ts';
 import { readJson } from '../../support/helpers.ts';
-import { wellEquipped } from './equipped.ts';
 import { battle, beat, heldOut } from '../sim/hold-out.set-up.ts';
+import { there, heldStation } from './hold-out.set-up.ts';
 
 const loaded = loadConfig(readJson), { ships, game } = loaded, campaign = campaignRules(loaded);
 const A = byId('iron_swarm'), B = byId('chrome_raider'), C = byId('talon_interceptor');
@@ -47,17 +46,6 @@ test('a battle that nobody has to last ends as ever, whoever comes in late', () 
 
 const station = campaign.places.find((p) => p.id === 'station')!, { holdOut } = station.options[0].guards!;
 
-/** A campaign with the ark at a station that these ships are after. */
-function there(guards: string[], over: Partial<CampaignGuards> = {}): Campaign {
-  const rules: CampaignRules = { ...structuredClone(campaign), terrain: [], places: [{ ...structuredClone(station), count: 1 }] };
-  Object.assign(rules.places[0].options[0].guards!, over);
-  const c = wellEquipped(Campaign.start(rules, ships, 1)), [p] = c.state.places;
-  c.state.ark = { row: p.row, col: p.col };
-  p.visited = true;
-  p.guards = [guards];
-  return c;
-}
-
 test('at a station the ships come one after the other, and the clock is for the ark\'s side', () => {
   const c = there([A.id, B.id, C.id]);
   c.act(0);
@@ -67,28 +55,6 @@ test('at a station the ships come one after the other, and the clock is for the 
   assert.ok(seats.every((s) => s.side || !s.arrives));
   const w = worldOf(game, c.battle!);
   assert.equal(holdText(w), `Hold out: ${holdOut!.seconds} s`);
-});
-
-/** What the choice to fight at the station is said to be, when the enemies are these. */
-function fightSays(over: Partial<CampaignGuards> = {}): string {
-  const c = there([C.id, B.id]), [option] = station.options;
-  return optionText(c, c.state.places[0], { ...option, guards: { ...option.guards!, ...over } }, 0);
-}
-/** The station's battle was held, with one of the two enemies beaten. */
-function heldStation() {
-  const c = there([C.id, B.id]);
-  c.act(0);
-  return { c, came: c.settle([c.state.fleet.map((s) => s.crew), [0, B.crew]], 2, true) };
-}
-
-test('the choice says that the ships can be held off for the time, or beaten', () => {
-  const says = fightSays();
-  assert.ok(says.endsWith('2 ships to hold off for 60 seconds, or beat'), says);
-});
-
-test('where the fight goes to the end, the choice says only that the ships are to be held off', () => {
-  const says = fightSays({ holdOut: { ...holdOut!, toTheEnd: true } });
-  assert.ok(says.endsWith('2 ships to hold off for 60 seconds'), says);
 });
 
 test('after holding out, only the enemy ships that were beaten give a scan', () => {
@@ -104,12 +70,6 @@ test('holding out wins what the station has, and empties it', () => {
 test('a battle that was held counts towards an ace for those who flew', () => {
   const { c } = heldStation();
   assert.ok(c.state.fleet.every((s, i) => (s.wins ?? 0) === (i < 2 ? 1 : 0)));
-});
-
-test('the result says whether you held out or beat them all', () => {
-  const { c } = heldStation();
-  assert.equal(battleResult(c, 'won', true).title, 'You held out');
-  assert.equal(battleResult(c, 'won').title, 'Battle won');
 });
 
 test('the ship of the ark\'s that flew keeps the crew it has at the end', () => {

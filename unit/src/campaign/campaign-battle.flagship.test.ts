@@ -7,16 +7,15 @@ import { campaignRules } from '../../../src/config/campaign-rules.ts';
 import { type CampaignBattle, crewLeft, flewIn, rebelsLeft } from '../../../src/campaign/campaign-battle.ts';
 import { oddityOf } from '../../../src/campaign/quests.ts';
 import { nextInReserve, sendHelp } from '../../../src/fight-setup/ark-help.ts';
-import { hexInfo, holdText } from '../../../src/campaign/campaign-words.ts';
+import { holdText } from '../../../src/campaign/campaign-words.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { World } from '../../../src/sim/sim.ts';
-import { damage } from '../../../src/sim/damage.ts';
 import { isPartGuarded, PART_NAMES } from '../../../src/sim/flagship.ts';
 import { byId, hold, run, weightless, seated } from '../sim/arena.ts';
 import { worldOf } from './campaign-player.ts';
 import { readJson } from '../../support/helpers.ts';
-import { wellEquipped } from './equipped.ts';
 import { bigShip, facing, beat, escorted, escortBeaten, desperate } from '../sim/flagship.set-up.ts';
+import { lastFight, lastBattle, told, rebelsHeld } from './flagship.set-up.ts';
 
 const loaded = loadConfig(readJson), { game, ships, gauntlet: { upgrades } } = loaded, campaign = campaignRules(loaded);
 const shipped = bigShip();
@@ -61,28 +60,12 @@ test('a flagship that is badly damaged turns desperate', () => {
   assert.deepEqual([b.flagship!.phase, holdText(w)], [3, 'Desperate: don\'t get rammed']);
 });
 
-/** The campaign's last battle, one step in. */
-function lastFight() {
-  const c = wellEquipped(Campaign.start(campaign, ships, 3, upgrades));
-  c.state.ark = { ...c.state.flagship };
-  assert.ok(c.attackFlagship());
-  const w = worldOf(game, c.battle!);
-  w.step([{}]);
-  const [b, ...escorts] = w.ships.filter((s) => s.side === 1);
-  return { c, w, b, escorts };
-}
-
 test('in the last battle of a campaign the flagship comes first, then its escorts', () => {
   const { c, w, b, escorts } = lastFight();
   assert.equal(b.cfg.name, campaign.flagship.name);
   assert.equal(escorts.length, 2);
   assert.equal(w.fleets[b.player].length, 1 + c.state.escorts.length);
   assert.equal(w.parts.length, PART_NAMES.length);
-});
-
-test('the map says that the flagship\'s shield holds until its escorts are gone', () => {
-  const { c } = lastFight(), { text } = hexInfo(c, c.state.flagship, (id) => ships.find((s) => s.id === id));
-  assert.ok(text.includes('shield holds until its escorts'), text);
 });
 
 test('a campaign is won once the flagship is gone', () => {
@@ -101,28 +84,6 @@ test('a battle with one ship of each side at a time can be won: there is no seat
   assert.equal(b.flagship!.phase, 2);
   assert.equal(b.shield, 0);
 });
-
-test('the words don\'t speak of escorts or a shield that aren\'t there', () => {
-  const { w, e } = facing({ escort: true });
-  damage(w, e, 1000, e.x, e.y);
-  assert.equal(holdText(w), 'Shield down: shoot it apart', 'before the flagship takes notice');
-  const c = Campaign.start(campaign, ships, 3, upgrades), text = () => hexInfo(c, c.state.flagship, (id) => ships.find((s) => s.id === id)).text;
-  assert.match(text(), /shield/);
-  c.state.escorts = [];
-  assert.doesNotMatch(text(), /shield/);
-});
-
-// ---------------------------------------------------------------- the worlds that weaken it
-
-/** A campaign just before the last battle, with a fleet of so many, that holds these worlds. */
-function lastBattle(held: string[], fleet = 3) {
-  const c = wellEquipped(Campaign.start({ ...campaign, map: { ...campaign.map, worlds: 9 } }, ships, 3, upgrades));
-  for (const p of c.state.places) p.held = held.includes(p.kind);
-  c.state.fleet = Array.from({ length: fleet }, () => ({ id: 'concord_explorer', crew: byId('concord_explorer').crew }));
-  c.state.ark = { ...c.state.flagship };
-  return c;
-}
-const told = (c: Campaign) => hexInfo(c, c.state.flagship, (id) => ships.find((s) => s.id === id));
 
 /** The last battle of a campaign in which the shipyard world is held. `all`: the flagship's escorts. */
 function shipyardHeld() {
@@ -182,12 +143,6 @@ test('while the shield world is held its shield doesn\'t come back in the last p
     assert.deepEqual([b.flagship!.phase, b.shield > 0], [3, !held]);
   }
 });
-
-/** The last battle of a campaign in which the rebel world is held is ahead. */
-function rebelsHeld() {
-  const c = lastBattle(['rebel-world']);
-  return { c, rebels: c.rebels };
-}
 /** That battle has begun. */
 function rebelsAttack() {
   const all = rebelsHeld();
@@ -222,10 +177,6 @@ test('the rebels fly two middling ships that are not the Dominion\'s', () => {
   assert.equal(rebels.length, 2);
   assert.ok(rebels.every((id) => byId(id).score >= 14 && byId(id).score <= 22));
   assert.ok(!rebels.some((id) => campaign.dominion.includes(id)));
-});
-
-test('the map says that two rebel ships are on your side', () => {
-  assert.deepEqual(onYourSide(rebelsHeld().c), ['On your side', '2 rebel ships']);
 });
 
 test('the rebels are the same ones on every turn', () => {

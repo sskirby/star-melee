@@ -20,3 +20,16 @@ export function there(guards = [A.id, C.id], change: (rules: CampaignRules) => v
   return c;
 }
 export const beside = (c: Campaign, at: Hex) => hexesOf(c.rules.map).find((h) => hexDistance(h, at) === 1)!;
+
+const full = (c: Campaign) => c.state.fleet.map((s) => s.crew);
+
+/** The ark's ships have fought a convoy, lost none, and stopped this many of its transports. */
+export function stoppedConvoy(stopped: number) {
+  const c = there(), had = c.state.crew;
+  c.act(0);
+  const fought = c.battle!.convoy, came = c.settle([full(c), [A.crew, 0]], 2, true, stopped);
+  return { c, had, fought, came };
+}
+
+/** A convoy of two, as a mod has it: what one ship escorts, and what each transport (`gives`) and all of them (`all`) bring. */
+export const modded = (gives: object, all: object, more = {}) => there([A.id], (rules) => { rules.places[0].options = [{ ...kind.options[0], ...more, gives, guards: { ...kind.options[0].guards!, convoy: { transports: 2, all } } }]; });

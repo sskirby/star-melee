@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Campaign } from '../../../src/campaign/campaign.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
-import { battleResult, hexInfo, holdText, optionText, outcomeText } from '../../../src/campaign/campaign-words.ts';
+import { battleResult, hexInfo, holdText } from '../../../src/campaign/campaign-words.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { hexDistance } from '../../../src/maths/hex.ts';
 import { questsOf, stepOf } from '../../../src/campaign/quests.ts';
@@ -11,9 +11,9 @@ import { World } from '../../../src/sim/sim.ts';
 import { run } from '../sim/arena.ts';
 import { flyBattle, worldOf } from './campaign-player.ts';
 import { readJson } from '../../support/helpers.ts';
-import { wellEquipped } from './equipped.ts';
 import { battle, beside, atGate, beat } from '../sim/tug.set-up.ts';
 import { TOW_JOB } from './tug.set-up.ts';
+import { atWreck, theyTowed } from './tug.set-up.ts';
 
 const loaded = loadConfig(readJson), { ships, game } = loaded, campaign = campaignRules(loaded), spec = campaign.tugs, kind = campaign.places.find((p) => p.id === 'tug')!;
 const end = (w: World) => run(w, w.game.match.endDelay + 0.1);
@@ -50,16 +50,6 @@ const changed = (place: object, quest: object = {}) => ({
   quests: { ...campaign.quests, list: campaign.quests.list.map((q) => (q.id === 'tow-job' ? { ...q, steps: q.steps.map((s) => (s.fight ? { ...s, fight: { ...s.fight, guards: { ...s.fight.guards, ...quest } } } : s)) } : q)) },
 });
 
-/** An ark at the wreck, with three ships. */
-function atWreck(rules = campaign) {
-  const c = wellEquipped(Campaign.start(rules, ships, 3)), y = c.state.places.find((p) => p.kind === 'tug')!;
-  c.state.terrain = [];
-  c.state.factions = []; // (so that no trust brings blueprints of its own)
-  c.state.ark = { row: y.row, col: y.col };
-  c.uncover(y);
-  return { c, y };
-}
-
 /** The ark's ships have won the tug of war over the wreck. `metal` and `ships`: what the ark had before. */
 function wonTug() {
   const { c, y } = atWreck();
@@ -67,12 +57,6 @@ function wonTug() {
   const metal = c.state.metal, count = c.state.fleet.length, came = c.settle([[8, 8, 8], [9, 9]], 3, true);
   return { c, y, metal, count, came };
 }
-
-test('a wreck on the map says what the battle is about', () => {
-  const { c, y } = atWreck(), [option] = kind.options;
-  assert.equal(optionText(c, y, option, 0), '40 metal and 1 blueprint, 2 ships to beat');
-  assert.ok(hexInfo(c, y, (id) => ships.find((s) => s.id === id)).facts.some(([what]) => what === 'Tug of war'));
-});
 
 test('going for a wreck on the map begins a tug of war', () => {
   const { c } = atWreck();
@@ -93,14 +77,6 @@ test('a wreck that was towed away is gone from the map, and the result says so',
   assert.equal(battleResult(c, 'won', true, false, false, false, 0).title, 'Towed away');
 });
 
-/** The others have towed the wreck away, with our ships unhurt. `metal` and `ark`: as before. */
-function theyTowed() {
-  const { c, y } = atWreck();
-  c.act(0);
-  const { metal, ark } = c.state, came = c.settle([[8, 8, 8], [9, 9]], 3, false, 0, [], true);
-  return { c, y, metal, ark, came };
-}
-
 test('a wreck that the others tow away brings nothing', () => {
   const { c, metal, came } = theyTowed();
   assert.deepEqual([c.state.metal, came.blueprints], [metal, []]);
@@ -114,12 +90,6 @@ test('after the others have towed a wreck away, our ships are home and the ark s
 test('a wreck that the others tow away is gone from the map', () => {
   const { c, y } = theyTowed();
   assert.ok(!c.state.places.includes(y));
-});
-
-test('the player reads that the Dominion has towed the wreck away', () => {
-  const { c, y, came } = theyTowed(), says = outcomeText(came, (id) => ships.find((s) => s.id === id), campaign.quests.list);
-  assert.ok(says.includes(`The Dominion has towed ${y.name} away`), says);
-  assert.equal(battleResult(c, 'lost', true, false, false, false, 1).title, 'They got the wreck');
 });
 
 test('if they tow it away as our last ship is lost, the ark falls back', () => {
