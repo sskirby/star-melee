@@ -48,8 +48,8 @@ const rules = (file: string, json: string, map: boolean): string => {
   return JSON.stringify(file !== CAMPAIGN ? read : map ? [read.signatures, read.flagship, read.retreat] : read.signatures, (key, value: unknown) => (LOOKS.has(key) || (file === MISSIONS && MISSION_LOOKS.has(key)) ? undefined : value));
 };
 
-/** What a new formatter, another version of it or other settings come with: a commit that changes one of these may format all the code anew. */
-const FORMATTER = ['biome.json', 'package.json'];
+/** The formatter's settings, and its name on the line of package.json with its version: a commit that changes either may format all the code anew. */
+const FORMAT = 'biome.json', FORMATTER = '@biomejs/biome';
 /** Code without what a formatter adds or takes away: spaces, semicolons, brackets, and a comma or bar at the end or start of a list. */
 const unformatted = (code: string): string => code.replace(/,(?=\s*[)\]}>])/g, '').replace(/([=:<(])\s*\|/g, '$1').replace(/[\s;()]+/g, '');
 
@@ -78,10 +78,10 @@ export function balanceOf(repo: string, commit = 'HEAD', first = FIRST): number 
     return was.filter((line) => kept.has(line)).join('\n') === is.join('\n') && lost.every((line) => brought.has(line));
   };
   /**
-   * Did this commit only format the file anew? Asked only of commits that change the formatter, as `unformatted` doesn't see
+   * Did this commit only format the file anew? It has to change the formatter for that, as `unformatted` doesn't see
    * brackets that change a sum.
    */
-  const onlyFormatted = (c: string, file: string): boolean => lines('diff', '--name-only', `${c}^1`, c, '--', ...FORMATTER).length > 0
+  const onlyFormatted = (c: string, file: string): boolean => [['--', FORMAT], [`-G${FORMATTER}`, '--', 'package.json']].some((what) => lines('diff', '--name-only', `${c}^1`, c, ...what).length > 0)
     && unformatted(git('show', `${c}^1:${file}`)) === unformatted(git('show', `${c}:${file}`));
   const changedBy = (c: string): boolean => {
     const changes = lines('diff', '--name-status', '--no-renames', `${c}^1`, c, '--', ...ALL).map((line) => line.split('\t'));
