@@ -64,14 +64,14 @@ export function escortsLeft(world: World, s: Ship): number {
 export const partsOf = (world: World, s: Ship): Part[] => world.parts.filter((p) => p.alive && p.owner === s);
 const has = (s: Ship, name: PartName): boolean => !s.flagship!.lost.includes(name);
 
-/** The middle of what something here on a ship's hull sits on, all in the ship's own frame: of the part of a flagship that it touches, or else of the ship. */
-export function middleUnder(s: Ship, { x, y, r }: Point & { r: number }): Point {
-  let under: Point = { x: 0, y: 0 }, nearest = Infinity;
+/** What something here on a ship's hull sits on, all in the ship's own frame: the part of a flagship that it touches, or else the ship. */
+export function middleUnder(s: Ship, { x, y, r }: Point & { r: number }): Point & { r: number } {
+  let under = { x: 0, y: 0, r: s.r }, nearest = Infinity;
   if (!s.flagship) return under;
   const { size } = s.cfg.flagship!;
   for (const name of PART_NAMES) {
     const part = PARTS[name], px = part.x * size, py = part.y * size, pr = part.r * size, d = hypot(x - px, y - py);
-    if (has(s, name) && d < pr + r && d / pr < nearest) { nearest = d / pr; under = { x: px, y: py }; }
+    if (has(s, name) && d < pr + r && d / pr < nearest) { nearest = d / pr; under = { x: px, y: py, r: pr }; }
   }
   return under;
 }

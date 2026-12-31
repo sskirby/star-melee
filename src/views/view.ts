@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import type { AbilityFx } from '../fx/auras.ts';
 import type { FxHost } from '../fx/beams.ts';
 import type { ShipModel } from '../models.ts';
+import type { HullSeats } from './hull-seats.ts';
 import type { RockKind } from '../rockgen.ts';
 import type { ShipYard } from '../ship-yard.ts';
 import type { Drone, Projectile, Ship, World } from '../sim.ts';
@@ -81,6 +82,8 @@ export interface ViewHost {
   shipYard: ShipYard;
   /** The model a ship is drawn with, made now if it isn't in the arena yet. */
   modelOf(ship: Ship): ShipModel;
+  /** The seats on its hull as drawn. */
+  seatsOn(ship: Ship): HullSeats;
   /** What the beam effects (src/fx/beams.ts) draw with. */
   fxHost: FxHost;
 }

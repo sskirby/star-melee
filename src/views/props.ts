@@ -6,7 +6,7 @@ import { copyShipModel, type ShipModel } from '../models.ts';
 import { buildDrone, buildProjectile, animateParts, PROJECTILE_SCALE } from '../props.ts';
 import { flicker, wave } from '../curves.ts';
 import { freeMaterial, freeTree } from '../dispose.ts';
-import type { Drone, Projectile, World } from '../sim.ts';
+import type { Drone, Projectile, Ship, World } from '../sim.ts';
 import type { Color } from '../types.ts';
 import { launcherOf, type EntityView, type ViewHost } from './view.ts';
 
@@ -122,8 +122,15 @@ export class PropView implements EntityView<Drone | Projectile> {
     } else {
       this.obj.rotation.set(0, 0, e.angle);
     }
+    if (e.kind === 'drone' && e.attached) this.sit(e, e.attached);
     if (e.kind === 'drone' && (e.captives ?? 0) !== this.pods) this.tow(e.captives ?? 0);
     if (this.moving) animateParts(this.moving, world.time, frameDt, e.id);
+  }
+
+  /** Latched on: it is drawn on top of the ship's hull, near its edge. */
+  sit(d: Drone, on: Ship): void {
+    const at = this.host.seatsOn(on).of({ id: d.id, x: d.offX!, y: d.offY!, r: d.r }, on);
+    this.host.root.worldToLocal(at.getWorldPosition(this.obj.position));
   }
 
   /** Hang a pod behind the drone for each of its captives. */

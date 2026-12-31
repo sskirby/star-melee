@@ -3,17 +3,19 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Box3, Mesh, Quaternion, Raycaster, Vector3 } from 'three';
-import type { Object3D, ShaderMaterial } from 'three';
+import type { BufferAttribute, Object3D, ShaderMaterial } from 'three';
 import { openGame } from './bare-game.ts';
 import { byId } from './arena.ts';
 import { ability } from './helpers.ts';
 import { PARTS, PART_NAMES } from '../src/sim/flagship.ts';
+import { summon } from '../src/sim/abilities.ts';
 import { spawnPowerUp } from '../src/sim/power-ups.ts';
 import { radians } from '../src/angles.ts';
 import type { Game } from '../src/main.ts';
 import type { AsteroidView } from '../src/views/asteroid.ts';
 import type { PowerUpView } from '../src/views/power-up.ts';
 import type { SolidMesh } from '../src/views/view.ts';
+import type { ShipModel } from '../src/models.ts';
 import type { Limpet, Ship } from '../src/entities.ts';
 import { NO_KEYS, attackFlagship, fight, fighting, near, parts, play, shared, use } from './scene-game.ts';
 
@@ -146,7 +148,7 @@ async function onAPart() {
   const { w, r } = await fighting(['mire_leech', 'variable_kestrel'], 5), { LIMPET } = await import('../src/props.ts'), [, t] = w.ships;
   t.limpets = [limpetOn(1, t.r, t.r * 0.5)];
   r.render(w, 0);
-  const { model } = r.shipView(t.id)!, where = () => model.body.getObjectsByProperty('name', LIMPET)[0], part = where().parent!;
+  const { model } = r.shipView(t.id)!, where = () => model.body.getObjectsByProperty('name', LIMPET)[0], part = where().parent!.parent!; // (it is on its seat, which is on the part)
   assert.notEqual(part, model.body);
   return { w, r, t, where, part };
 }
@@ -159,7 +161,7 @@ test('a limpet moves with the part of the hull it sits on, and goes to another w
   part.position.x -= 1;
   part.visible = false;
   r.render(w, 0);
-  assert.notEqual(where().parent, part);
+  assert.notEqual(where().parent!.parent, part);
 });
 
 test('a limpet stays put until it turns out to have landed elsewhere', async () => {
@@ -181,27 +183,96 @@ async function flagshipFight() {
   return { k, LIMPET, boss: k.world!.ships.find((s) => s.flagship)! };
 }
 
-for (const name of PART_NAMES) test(`a limpet on the flagship's ${name} is drawn on it`, async () => {
+for (const name of PART_NAMES) test(`a limpet on the flagship's ${name} is drawn near the edge of that`, async () => {
   const { k, LIMPET, boss } = await flagshipFight(), part = k.world!.parts.find((p) => p.name === name)!, { size } = boss.cfg.flagship!, { x, y, r } = PARTS[name];
-  const out = 1 + (r * 0.9) / Math.hypot(x, y); // (on its side away from the middle of the ship)
-  boss.limpets = [limpetOn(1, x * out * size, y * out * size)];
+  const far = Math.hypot(x, y), [outX, outY] = name === 'hangar' ? [0, 1] : [x / far, y / far]; // (on its side away from the middle of the ship; the nose is ahead of the hangar)
+  boss.limpets = [limpetOn(1, (x + outX * r * 0.9) * size, (y + outY * r * 0.9) * size)];
   k.renderer.render(k.world!, 0);
   const [on] = k.renderer.shipView(boss.id)!.model.body.getObjectsByProperty('name', LIMPET), at = on.getWorldPosition(new Vector3());
   const off = k.world!.arena.distance(at, part);
-  assert.ok(off < part.r * 0.8, `${off} from the middle of a part of ${part.r}`);
+  assert.ok(off > part.r * 0.6 && off < part.r * 1.1, `${off} from the middle of a part of ${part.r}`);
 });
+
+/** Is this, on a ship's hull, there to be seen from above, not under something? */
+function seenFromAbove(o: Object3D, { body, shield }: ShipModel): boolean {
+  body.updateWorldMatrix(true, true);
+  o.updateWorldMatrix(true, true);
+  const at = o.getWorldPosition(new Vector3()), hits = new Raycaster(new Vector3(at.x + 1, at.y, at.z + 1000), new Vector3(0, 0, -1)).intersectObjects([body, o]);
+  let first: Object3D | null = hits.find(({ object }) => object !== shield && !['MeshBasicMaterial', 'ShaderMaterial'].includes((object as SolidMesh).material.type))!.object;
+  while (first && first !== o) first = first.parent;
+  return first === o;
+}
 
 test('a limpet sits on top of the flagship\'s wide decks, not under them', async () => {
   const { k, LIMPET, boss } = await flagshipFight();
   boss.limpets = [limpetOn(1, -boss.r * 0.8, 0)]; // from behind, on its middle
   k.renderer.render(k.world!, 0);
-  const { body, shield } = k.renderer.shipView(boss.id)!.model, [on] = body.getObjectsByProperty('name', LIMPET);
-  body.updateWorldMatrix(true, true);
-  const at = on.getWorldPosition(new Vector3()), hits = new Raycaster(new Vector3(at.x + 3, at.y, at.z + 1000), new Vector3(0, 0, -1)).intersectObject(body);
-  const first = hits.find(({ object }) => object !== shield && !['MeshBasicMaterial', 'ShaderMaterial'].includes((object as SolidMesh).material.type))!;
-  let up: Object3D | null = first.object;
-  while (up && up !== on) up = up.parent;
-  assert.ok(up === on, `seen from above, not under something at ${first.point.z}, it is at ${at.z}`);
+  const { model } = k.renderer.shipView(boss.id)!, [on] = model.body.getObjectsByProperty('name', LIMPET);
+  assert.ok(seenFromAbove(on, model));
+});
+
+for (const [what, from, slot] of [['leech', 'shard_lattice', 'secondary'], ['boarder', 'ravager_hulk', 'secondary']] as const) test(`a ${what} sits on top of the flagship's wide decks, not under them`, async () => {
+  const { k, boss } = await flagshipFight(), w = k.world!;
+  summon(w, w.ships.find((s) => s.side !== boss.side)!, ability(byId(from), slot, 'summon'));
+  const d = w.drones.at(-1)!;
+  Object.assign(d, { attached: boss, drain: 9, offX: -boss.r * 0.8, offY: 0 });
+  k.tick(1 / 60);
+  assert.ok(seenFromAbove(k.renderer.views.get(d.id)!.obj, k.renderer.shipView(boss.id)!.model));
+});
+
+/** A drone of the first player's has latched on to the other's ship from this side of it (in arena units from its middle), and is drawn. */
+async function latchedDrone(from: string, onto: string, x: number, y: number) {
+  const { w, r } = await fighting([from, onto], 5), [s, t] = w.ships;
+  w.asteroids.length = 0;
+  use(w, s, s.cfg.primary?.type === 'summon' ? 'primary' : 'secondary');
+  w.drones.length = 1;
+  const [d] = w.drones;
+  Object.assign(d, { x: t.x + x, y: t.y + y, returning: false });
+  w.step([NO_KEYS, NO_KEYS]);
+  assert.equal(d.attached, t);
+  r.render(w, 0);
+  return { w, r, t, d, at: r.views.get(d.id)!.obj.position, hull: r.shipView(t.id)!.model.body };
+}
+/** How far this place is from the nearest corner of a hull, seen from above. */
+function besideHull(hull: Object3D, at: Vector3): number {
+  const v = new Vector3();
+  let nearest = Infinity;
+  hull.updateWorldMatrix(true, true);
+  hull.traverse((m) => {
+    if (!(m instanceof Mesh)) return;
+    const corners = m.geometry.attributes.position as BufferAttribute;
+    for (let i = 0; i < corners.count; i++) { v.fromBufferAttribute(corners, i).applyMatrix4(m.matrixWorld); nearest = Math.min(nearest, Math.hypot(v.x - at.x, v.y - at.y)); }
+  });
+  return nearest;
+}
+
+for (const [what, from] of [['leech', 'shard_lattice'], ['boarder', 'ravager_hulk']]) test(`a ${what} beside the thin hull of a small ship is drawn on top of it`, async () => {
+  const { at, hull, d } = await latchedDrone(from, 'variable_kestrel', 0, 22), off = besideHull(hull, at);
+  assert.ok(off < d.r / 2, `${off} from the hull`);
+  assert.ok(at.z > 0);
+});
+
+test('a leech turns with the ship it holds', async () => {
+  const { w, r, t, at } = await latchedDrone('shard_lattice', 'variable_kestrel', 0, 22), was = at.clone();
+  t.angle = radians(t.angle + Math.PI / 2);
+  r.render(w, 0);
+  near(at.x - t.x, -(was.y - t.y), 3);
+  near(at.y - t.y, was.x - t.x, 3);
+});
+
+test('a leech that has let go is drawn where it is', async () => {
+  const { w, r, t, d, at } = await latchedDrone('shard_lattice', 'variable_kestrel', 0, 22);
+  Object.assign(d, { attached: null, x: t.x + 300, y: t.y });
+  r.render(w, 0);
+  assert.deepEqual([at.x, at.y, at.z], [d.x, d.y, 0]);
+});
+
+test('a leech that has let go leaves nothing on the hull', async () => {
+  const { w, r, d, hull } = await latchedDrone('shard_lattice', 'variable_kestrel', 0, 22);
+  const count = () => { let n = 0; hull.traverse(() => n++); return n; }, held = count();
+  d.attached = null;
+  r.render(w, 0);
+  assert.equal(count(), held - 1);
 });
 
 for (const id of ['shard_lattice', 'paradox_box', 'golden_improbability']) test(`a limpet stays put on a ${id}, whose crystals or rings circle it`, async () => {

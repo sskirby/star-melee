@@ -29,6 +29,7 @@ import { Ground } from './fx/ground.ts';
 import { instantBeam, type FxHost } from './fx/beams.ts';
 import { hullAlong } from './fx/hull-line.ts';
 import { ShipYard } from './ship-yard.ts';
+import type { HullSeats } from './views/hull-seats.ts';
 import type { RockLook } from './views/view.ts';
 import { thingsIn, type Thing } from './things.ts';
 import { builtFrom, makeView, rockLook, hot, STATUS_COLORS, type EntityView, AsteroidView, type ShipView } from './views/index.ts';
@@ -717,6 +718,7 @@ export class Renderer {
     return view;
   }
   modelOf(ship: Ship): ShipModel { return (this.viewOf(ship) as ShipView).model; }
+  seatsOn(ship: Ship): HullSeats { return (this.viewOf(ship) as ShipView).seats; }
 
   /** What the beam effects (src/fx/beams.ts) draw with. */
   get fxHost(): FxHost {
