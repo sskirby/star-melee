@@ -41,7 +41,7 @@ test('counts the page view and each match started, only when reporting is on', a
 test.describe('a player with a ship of their own', () => {
   test.use({ allowedErrors: /test error of/ });
 
-  test('says when a fight was tweaked, and does not send the names of the player\'s own ships', async ({ page }) => {
+  test('says when a match was tweaked, and does not send the names of the player\'s own ships', async ({ page }) => {
     const bodies: string[] = [];
     await page.route('https://*.sentry.io/**', (route) => {
       bodies.push(route.request().postData() ?? '');
@@ -56,15 +56,12 @@ test.describe('a player with a ship of their own', () => {
       k.setRendering(false);
       k.startMatch({ ships: ['my_secret_ship', 'talon_interceptor'], humans: [true, true], seed: 1 });
       for (let i = 0; i < 40; i++) k.matchStats!.frame(16);
-      k.world!.damageShip(k.world!.ships[1], k.world!.ships[1].crew);
-      for (let i = 0; i < 600 && !k.world!.over; i++) k.tick(1 / 60);
       k.endTracking('finished');
     });
     await sendNow(page);
-    await expect.poll(() => bodies.some((x) => x.includes('duel custom vs talon_interceptor')) && bodies.some((x) => x.includes('match.fps')), { timeout: 15000 }).toBe(true);
+    await expect.poll(() => bodies.some((x) => x.includes('match.fps')), { timeout: 15000 }).toBe(true);
     const items = bodies.flatMap((x) => x.split('\n')).filter((l) => l.includes('"items"')).flatMap((l) => JSON.parse(l).items);
-    const duel = items.find((i) => i.body === 'duel custom vs talon_interceptor'), fps = items.find((i) => i.name === 'match.fps');
-    expect([duel.attributes.tweaked.value, duel.attributes.winner.value]).toEqual(['yes', 'custom']);
+    const fps = items.find((i) => i.name === 'match.fps');
     expect([fps.attributes.tweaked.value, fps.attributes.ships.value]).toEqual(['yes', 'custom vs talon_interceptor']);
     // Nor does an error send them along with what led up to it: clicks and requests in the config editor.
     await page.evaluate(() => window.kirbyMelee.showMenu());

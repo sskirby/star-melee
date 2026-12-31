@@ -53,12 +53,16 @@ test('each run of a page has its own keys, up to its end', async () => {
 });
 
 test('a frame that fails as a fight ends adds no key', async () => {
-  const p = await openReleased(), { game } = p, { tick, duelOver } = game;
+  const p = await openReleased(), { game } = p, { tick, happened } = game;
   game.tick = (dt) => { try { tick.call(game, dt); } catch { /* as Game.frame does: the next one goes on */ } };
   for (let seed = 1; !game.gauntlet.toSend; seed++) {
-    game.duelOver = () => { game.duelOver = duelOver; throw new Error('a sound that does not play'); };
+    game.happened = (ev, world) => {
+      if (ev.type !== 'over') return happened.call(game, ev, world);
+      game.happened = happened;
+      throw new Error('a sound that does not play');
+    };
     flyRun(p, seed);
-    assert.equal(game.duelOver, duelOver, 'it failed');
+    assert.equal(game.happened, happened, 'it failed');
   }
   assert.equal(playRun(game.config, game.gauntlet.toSend).points, game.gauntlet.toSend.points);
 });

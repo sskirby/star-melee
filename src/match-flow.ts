@@ -36,7 +36,7 @@ import type { Fleet } from './fleets.ts';
 import type { Seat } from './seats.ts';
 import { resultOf } from './teams.ts';
 import type { MatchStats } from './telemetry.ts';
-import { newId, percent } from './util.ts';
+import { newId } from './util.ts';
 import { OnlineLog, type NotedStep } from './online-log.ts';
 import { MatchUsage, type FromPage, type SentMatch } from './match-usage.ts';
 import { countFightFiles, tweaksCampaign, tweaksMissions } from './tweaks.ts';
@@ -262,8 +262,6 @@ export abstract class MatchFlow {
   abstract clearFight(): void;
   /** Something happened in the fight on screen. */
   abstract happened(ev: SimEvent, world: World): void;
-  /** A duel of a match was fought to the end; the ships began it with `crewStart` percent of their crews. */
-  abstract duelOver(world: World, crewStart: number[]): void;
   /** A match starts, here or online. */
   abstract trackMatch(): void;
   /** The match that started last, if it is still going, is over. */
@@ -737,10 +735,8 @@ export abstract class MatchFlow {
     this.resultWorld = null;
     this.forgetReplay();
     this.hands = [];
-    const crewStart = world.ships.map((s) => percent(s.crew, s.cfg.crew));
     world.onEvent = (ev, w) => {
       if (ev.type === 'over' && this.state !== 'playing') return; // the menu's demo counts for nothing
-      if (ev.type === 'over') this.duelOver(w, crewStart);
       this.usage?.happened(ev, w);
       const ahead = this.online?.ahead;
       if (ahead?.truth === w) ahead.confirmed(ev);

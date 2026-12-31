@@ -1,4 +1,4 @@
-// What the game counts and reports as it is played (src/telemetry.ts): matches, how each duel ended, how a match went
+// What the game counts and reports as it is played (src/telemetry.ts): matches, how a match went
 // and whether it was tweaked. Of the Play online dialog: test/online-dialog.test.ts. That it really reaches GoatCounter
 // and Sentry, and what is kept out of it: e2e/telemetry.spec.ts.
 import { clearReports, counted, device, logs, options, sent, trail } from './fakes/reports.ts'; // (first: see there)
@@ -20,16 +20,17 @@ const { ships: SHIPPED } = readJson('config/ships/index.json') as { ships: strin
 setOwnShips(SHIPPED);
 beforeEach(clearReports);
 
-test('each match started is counted, and each finished duel reported: ships, crew at start and end, winner', async () => {
-  const p = await openGame(), { game } = p, [a, b] = game.config.ships.map((s) => s.id);
-  game.startMatch({ ships: [a, b], humans: [true, false], skills: ['normal', 'easy'], seed: 1 });
-  p.destroy(1);
-  assert.equal(game.state, 'over');
+test('a match is counted as it starts, by who plays it', async () => {
+  const { game } = await openGame();
+  game.startMatch({ humans: [true, false], seed: 1 });
   assert.deepEqual(counted, ['match/duel/vs-ai']);
-  assert.deepEqual(logs.map((l) => l.line), [`duel ${a} vs ${b}`]);
-  const { ship_1, ship_2, crew_start_1, crew_start_2, crew_end_2, winner, loser, pilot_1, pilot_2, winner_pilot, tweaked } = logs[0].attributes;
-  assert.deepEqual([ship_1, ship_2, crew_start_1, crew_start_2, crew_end_2], [a, b, 100, 100, 0]);
-  assert.deepEqual([winner, loser, pilot_1, pilot_2, winner_pilot, tweaked], [a, b, 'human', 'ai-easy', 'human', 'no']);
+});
+
+test('a duel that was fought to the end leaves nothing in the logs: the usage service keeps it', async () => {
+  const p = await openGame();
+  p.game.startMatch({ humans: [true, false], seed: 1 });
+  p.destroy(1);
+  assert.deepEqual([p.game.state, logs], ['over', []]);
 });
 
 test('a battle of the campaign is counted by who really flies in it', async () => {
@@ -179,18 +180,11 @@ test('a melee of two teams under a tweaked convoy is reported as tweaked only wi
   assert.equal(game.fightTweaked, 'yes');
 });
 
-test('a fight of the gauntlet is told apart from a duel, with the upgrades of the ship', async () => {
-  const p = await openGame(), { game } = p;
+test('a gauntlet is counted as one, whoever is picked for a duel', async () => {
+  const { game } = await openGame();
   game.setHuman(1, true); // of the duel, who has no part in this
   game.setMode('gauntlet');
   game.startMatch({ seed: 1 });
-  const run = game.gauntlet.run!;
-  game.gauntlet.fightOver({ crew: [run.ship.crew, 0] } as never);
-  game.gauntlet.choose(0);
-  game.gauntlet.choose(0); // (the way)
-  logs.length = 0;
-  p.destroy(0);
-  assert.deepEqual(logs.map(({ attributes }) => [attributes.mode, attributes.gauntlet_fight, attributes.gauntlet_stop, attributes.upgrades]), [['gauntlet', '2', run.stop.kind, run.upgrades[0].id]]);
   assert.ok(counted.includes('match/gauntlet/vs-ai'));
 });
 
@@ -201,7 +195,6 @@ test('a fight with a ship of the player\'s own is reported as tweaked, and the s
   for (let i = 0; i < 40; i++) game.matchStats!.frame(16);
   p.destroy(1);
   game.endTracking('finished');
-  assert.deepEqual(logs.map((l) => [l.line, l.attributes.tweaked, l.attributes.winner]), [['duel custom vs talon_interceptor', 'yes', 'custom']]);
   const fps = sent.find((m) => m.name === 'match.fps')!;
   assert.deepEqual([Math.round(fps.value * 10) / 10, fps.attributes.tweaked, fps.attributes.ships], [62.5, 'yes', 'custom vs talon_interceptor']);
 });
@@ -337,12 +330,10 @@ test('a melee with a changing centre is counted', async () => {
   assert.deepEqual(arenaReported(p).counted, ['arena/changing']);
 });
 
-test('a duel under a surprise is reported with the rule that was drawn', async () => {
+test('a surprise is counted as that, not as the rule that is drawn', async () => {
   const p = await openGame();
   p.game.setArena({ rule: 'surprise' });
   assert.deepEqual(arenaReported(p).counted, ['arena/rule/surprise']);
-  p.destroy(1);
-  assert.equal(logs.find((l) => l.line.startsWith('duel '))!.attributes.rule, p.game.fightRule!.id);
 });
 
 test('a rule that a player made up is never named in the reports', async () => {

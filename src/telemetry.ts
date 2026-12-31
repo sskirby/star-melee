@@ -411,49 +411,6 @@ export function median(xs: number[]): number {
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 }
 
-/** One duel that was fought to the end (a gauntlet has one for each fight). Player order: ships[0] is player 1's. */
-export interface DuelReport {
-  /** Ship ids, or 'custom' for a player's own ship. */
-  ships: string[];
-  /** Crew at the start and at the end, as a percentage of the ship's normal crew (0 = destroyed; a ship that steals crew can pass 100). */
-  crewStart: number[];
-  crewEnd: number[];
-  /** The winning player (0 or 1), or -1 when both died. */
-  winner: number;
-  seconds: number;
-  /** Who flew each ship: human, ai, ai-easy or ai-hard. */
-  pilots: string[];
-  /** What was played: mode, players, quality, tweaked (as MatchStats.info), and in a gauntlet which fight, and the upgrades of player 1's ship. */
-  info: Record<string, string>;
-}
-
-/**
- * A duel ended: send it to Sentry as a log line ("duel <ship> vs <ship>")
- * whose attributes hold the ships, their crew at start and end and the
- * winner. Explore -> Logs can count wins per ship or average the crew left.
- */
-export function reportDuel(d: DuelReport): void {
-  if (!on || !sentry) return;
-  const [a, b] = d.ships;
-  sentry.logger.info(`duel ${a} vs ${b}`, {
-    ...d.info,
-    ship_1: a,
-    ship_2: b,
-    crew_start_1: d.crewStart[0],
-    crew_start_2: d.crewStart[1],
-    crew_end_1: d.crewEnd[0],
-    crew_end_2: d.crewEnd[1],
-    pilot_1: d.pilots[0],
-    pilot_2: d.pilots[1],
-    winner: d.winner < 0 ? 'draw' : d.ships[d.winner],
-    loser: d.winner < 0 ? 'draw' : d.ships[1 - d.winner],
-    winner_player: d.winner < 0 ? 'draw' : String(d.winner + 1),
-    winner_crew_left: d.winner < 0 ? 0 : d.crewEnd[d.winner],
-    winner_pilot: d.winner < 0 ? 'draw' : d.pilots[d.winner],
-    duel_seconds: Math.round(d.seconds),
-  });
-}
-
 /** An online match's numbers, for Sentry (match.online.* metrics and span attributes). */
 export function onlineNumbers(stats: MatchStats): Record<string, number> | null {
   const n = stats.net;
