@@ -19,6 +19,15 @@ export const RELEASE: Release = typeof __RELEASE__ === 'string' ? { id: __RELEAS
 /** The balance version of this copy (tools/balance.ts), which the leaderboard compares its runs with. Null if it isn't known. */
 export const BALANCE: number | null = typeof __BALANCE__ === 'undefined' ? null : __BALANCE__;
 
+/** Names this release in the page itself, for the tabs that still run an older one (src/updates.ts). */
+export const releaseTag = ({ id, at }: Release): string => `<meta name="release" content="${id} ${at}">`;
+
+/** The release that a page (its HTML) says it is, or null if it doesn't say. */
+export function releaseIn(html: string): Release | null {
+  const [, id, at] = /<meta name="release" content="(\S+) (\d+)">/.exec(html) ?? [];
+  return id ? { id, at: Number(at) } : null;
+}
+
 /** Is what another browser says it runs (unchecked) another release than `ours`? A copy that doesn't know its own can't tell, and a protocol version has to do. */
 export function otherRelease(ours: Release, theirs: unknown): boolean {
   const id = (theirs as Partial<Release> | null | undefined)?.id;

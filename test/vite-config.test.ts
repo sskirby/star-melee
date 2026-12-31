@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { build, loadConfigFromFile, type Rolldown } from 'vite';
 import { rulesHash } from '../src/gauntlet.ts';
 import { loadConfig } from '../src/config.ts';
+import { releaseIn } from '../src/release.ts';
 import { balanceOf } from '../tools/balance.ts';
 import { readJson } from './helpers.ts';
 
@@ -132,6 +133,13 @@ for (const page of PAGES) {
     assert.ok(at > 0 && at < html.indexOf('type="module"') && !html.includes('REPORT_TO'));
   });
 }
+
+test('the page says which release it is, as its code has it', async () => {
+  const { id, at } = releaseIn(readFileSync(path.join(await site(), 'index.html'), 'utf8'))!;
+  const code = readdirSync(path.join(siteFolder, 'assets')).filter((f) => f.endsWith('.js')).map((f) => readFileSync(path.join(siteFolder, 'assets', f), 'utf8')).join('\n');
+  const [, codeId, codeAt] = /\{id:[`"'](\w+)[`"'],at:([\w.]+)/.exec(code)!; // (the minifier may write the number in hex)
+  assert.deepEqual({ id, at }, { id: codeId, at: Number(codeAt) });
+});
 
 test('the hull gallery and the sound board know the build that they are in, without which none of their code runs', async () => {
   const folder = path.join(await site(), 'tools/assets');
