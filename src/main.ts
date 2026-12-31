@@ -206,7 +206,7 @@ export class Game extends MatchFlow {
     this.ui.render();
     this.orderShips();
     this.screenLight.keepOn(this.spectating || (this.lobby.role === 'host' && !!this.lobby.pending));
-    this.back.answer(this.touchUi && this.fighting && !this.spectating);
+    this.back.answer(this.touchUi && this.fighting && !this.waitMenu && !this.spectating);
   }
 
   /** Have the ships that come next built ahead: the next match's while a menu is up, so that it starts without a wait. */
