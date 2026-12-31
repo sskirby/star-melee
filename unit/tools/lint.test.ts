@@ -64,7 +64,7 @@ const WAITS: [rule: string, source: string][] = [
   ['step-in-poll', 'await expect.poll(() => page.evaluate(() => { window.starMelee.tick(1 / 60); return x; })).toBe(1);'],
 ];
 for (const [rule, source] of WAITS) {
-  for (const file of ['e2e/x.spec.ts', 'live/x.spec.ts', 'unit/x.test.ts', 'integration/x.test.ts']) test(`${rule} finds ${source} in ${file}`, () => assert.deepEqual(broken(source, file), [rule]));
+  for (const file of ['e2e/x.spec.ts', 'live/x.spec.ts', 'unit/tools/lint.test.ts', 'integration/x.test.ts']) test(`${rule} finds ${source} in ${file}`, () => assert.deepEqual(broken(source, file), [rule]));
   test(`${rule} leaves ${source} alone outside the tests`, () => assert.deepEqual(broken(source, 'tools/x.ts'), []));
 }
 
@@ -285,6 +285,66 @@ test('CLAUDE.md lists the directories in the same order', () => {
   const table = readFileSync(new URL('../../CLAUDE.md', import.meta.url), 'utf8').split('### The directories of `src/`')[1].split('###')[0];
   const listed = table.split('\n').filter((l) => l.startsWith('| `')).flatMap((l) => [...l.split('|')[1].matchAll(/`([\w-]+)\/`/g)].map(([, name]) => name));
   assert.deepEqual(listed, LAYERS.filter((layer) => !layer.includes('/')));
+});
+
+// ---- What the tests import, and their names ----
+
+/** Which file may not import which. */
+const TOO_HIGH = {
+  'a unit test, a layer above the file it is about': ['unit/src/sim/claw.test.ts', '../../../src/ai/ai.ts'],
+  'a unit test, a helper of such a layer': ['unit/src/sim/claw.test.ts', '../campaign/equipped.ts'],
+  'a unit test, a helper of a layer above in a directory of its own': ['unit/src/campaign/market.test.ts', './ui/a.ts'],
+  'a unit test, a helper of the tests of the tools': ['unit/src/sim/claw.test.ts', '../../tools/fakes/a.ts'],
+  'a helper of the unit tests, a layer above': ['unit/src/sim/arena.ts', '../../../src/ai/ai.ts'],
+  'a helper that any test may use, one of a layer': ['unit/support/helpers.ts', '../src/sim/arena.ts'],
+  'a unit test, an integration test\'s helper': ['unit/tools/lint.test.ts', '../../integration/support/bare-game.ts'],
+  'a unit test, a browser test\'s helper': ['unit/tools/lint.test.ts', '../../e2e/support/fixtures.ts'],
+  'an integration test, a browser test\'s helper': ['integration/ui/x.test.ts', '../../e2e/support/fixtures.ts'],
+  'an integration test, what is in another area': ['integration/ui/x.test.ts', '../campaign/a.ts'],
+  'a browser test, what is in another area': ['e2e/ui/x.spec.ts', '../campaign/a.ts'],
+  'a helper of all integration tests, what is in one area': ['integration/support/x.ts', '../campaign/a.ts'],
+};
+for (const [what, [file, from]] of Object.entries(TOO_HIGH)) test(`found: ${what}`, () => assert.deepEqual(broken(`import { f } from '${from}';`, file), ['test-layers']));
+
+/** Which may. */
+const LOW_ENOUGH = {
+  'a unit test, the file it is about': ['unit/src/sim/claw.test.ts', '../../../src/sim/claw.ts'],
+  'a unit test, a layer below that file': ['unit/src/sim/claw.test.ts', '../../../src/maths/angles.ts'],
+  'a unit test, a helper of its own layer': ['unit/src/sim/claw.test.ts', './arena.ts'],
+  'a unit test, a helper of a layer below': ['unit/src/ai/ai.test.ts', '../sim/arena.ts'],
+  'a unit test, a helper that any test may use': ['unit/src/sim/claw.test.ts', '../../support/helpers.ts'],
+  'a unit test of a tool, any layer of src/': ['unit/tools/lint.test.ts', '../../src/ui/ui.tsx'],
+  'a unit test of a browser test\'s helper, that helper': ['unit/e2e/support/x.ts', '../../../e2e/support/fixtures.ts'],
+  'an integration test, a unit test\'s helper': ['integration/ui/x.test.ts', '../../unit/src/sim/arena.ts'],
+  'an integration test, what is in its own area': ['integration/ui/x.test.ts', './a.ts'],
+  'an integration test, a helper of them all': ['integration/ui/x.test.ts', '../support/bare-game.ts'],
+  'a browser test, an integration test\'s helper': ['e2e/ui/x.spec.ts', '../../integration/support/bare-game.ts'],
+};
+for (const [what, [file, from]] of Object.entries(LOW_ENOUGH)) test(`allowed: ${what}`, () => assert.deepEqual(broken(`import { f } from '${from}';`, file), []));
+
+test('only a type from a higher layer is still too high for a unit test', () => {
+  assert.deepEqual(broken("import type { F } from '../../../src/ai/ai.ts';", 'unit/src/sim/claw.test.ts'), ['test-layers']);
+});
+
+test('a unit test may read a file of a higher layer', () => {
+  assert.deepEqual(broken("readFileSync(new URL('../../../src/ai/ai.ts', import.meta.url));", 'unit/src/sim/claw.test.ts'), []);
+});
+
+const NAMED = {
+  'the file it is about': 'unit/src/sim/claw.test.ts', 'that file and a subject': 'unit/src/sim/claw.chain.test.ts', 'a file with a dot in its name': 'unit/vite.config.test.ts',
+  'a helper of the unit tests': 'unit/support/helpers.test.ts', 'a screen': 'unit/src/ui/ui.test.ts',
+};
+for (const [what, file] of Object.entries(NAMED)) test(`a unit test may be named after ${what}`, () => assert.deepEqual(broken('f();', file), []));
+
+const MISNAMED = {
+  'no file': 'unit/src/sim/chain.test.ts', 'a file in another directory': 'unit/src/ai/claw.test.ts', 'only the first word of a file\'s name': 'unit/src/sim/new.test.ts',
+};
+for (const [what, file] of Object.entries(MISNAMED)) test(`a unit test named after ${what} is found`, () => assert.deepEqual(broken('f();', file), ['test-name']));
+
+test('an integration test may be named after what the player does', () => assert.deepEqual(broken('f();', 'integration/ui/anything.test.ts'), []));
+
+test('a unit test of no one file can say why at its top', () => {
+  assert.deepEqual(broken('// Of all.\n// lint-ok test-name: why\nf();', 'unit/src/sim/chain.test.ts'), []);
 });
 
 // ---- The command ----

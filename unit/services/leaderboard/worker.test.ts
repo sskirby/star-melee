@@ -1,47 +1,18 @@
-// The shared leaderboard: its service (services/leaderboard/worker.ts), and the job that plays its runs again (tools/leaderboard.ts).
-import { after, test, type TestContext } from 'node:test';
+// The shared leaderboard's service (services/leaderboard/worker.ts), with the job that plays its runs again where the two meet (tools/leaderboard.ts).
+import '../../support/chance.ts';
+import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import worker, { type Env, type Health } from '../../../services/leaderboard/worker.ts';
-import { exceptionOf, report } from '../../../services/shared/report.ts';
 import * as exported from '../../../services/leaderboard/worker.ts';
-import { senderOf } from '../../../services/shared/sender.ts';
-import { nameToShow } from '../../../src/leaderboard/rude-names.ts';
-import { check, readVerdicts, releaseProblem, remove, reportRuns, save, take, type Checked } from '../../../tools/leaderboard.ts';
+import { remove, save, take, type Checked } from '../../../tools/leaderboard.ts';
 import type { Query } from '../../../tools/cloudflare.ts';
 import { leaderboardDatabase } from '../fakes/d1.ts';
 import { dayAt } from '../../../src/leaderboard/day.ts';
-import { goodRun } from '../../../integration/support/gauntlet-player.ts';
-import { SEASON, type SentRun, type ShownRun, hashOf, MARK_LENGTH } from '../../../src/leaderboard/sent-run.ts';
-
-const RUN: SentRun = { release: 'a'.repeat(40), ship: 'talon_interceptor', seed: 7, picks: [0, 2], keys: 'AAAA', points: 120 };
+import { SEASON, hashOf, MARK_LENGTH } from '../../../src/leaderboard/sent-run.ts';
+import { RUN, service, passes, BROKEN } from './worker.set-up.ts';
 const NOW = Date.UTC(2026, 11, 23), DAY = 24 * 60 * 60 * 1000;
-
-/** The service with an empty database. `limit`: how many runs each address may send, and how often it may delete some. */
-function service(limit = Infinity, token?: string) {
-  const { db, query } = leaderboardDatabase();
-  const limiter = () => { const asked = new Map<string, number>(); return { limit: async ({ key }: { key: string }) => { asked.set(key, (asked.get(key) ?? 0) + 1); return { success: asked.get(key)! <= limit }; } }; };
-  const work: Promise<unknown>[] = [];
-  let env = { DB: db, GITHUB_TOKEN: token, SENDING: limiter(), DELETING: limiter() };
-  const ask = async (at: string, init?: RequestInit) => {
-    const res = await worker.fetch(new Request(`https://scores.test${at}`, init), env, { waitUntil: (w) => { work.push(w); } });
-    assert.equal(res.headers.get('access-control-allow-origin'), '*', 'the game may read every answer');
-    return { status: res.status, body: await res.json() as { error?: string; deletable?: boolean; runs?: ShownRun[]; deleted?: number[] } };
-  };
-  const post = (body: unknown, from = '1.2.3.4') => ask('/runs', { method: 'POST', body: typeof body === 'string' ? body : JSON.stringify(body), headers: { 'cf-connecting-ip': from } });
-  const del = (secrets: unknown) => ask('/runs/delete', { method: 'POST', body: JSON.stringify({ secrets }), headers: { 'cf-connecting-ip': '1.2.3.4' } });
-  /** The list as a Worker that has just started gives it out: one remembers its answers for a minute. */
-  const list = async () => { env = { ...env, DB: { prepare: (sql) => db.prepare(sql) } }; return (await ask(`/runs?season=${SEASON}`)).body.runs!; };
-  /** Cloudflare's timer goes off. */
-  const timer = (at = Date.now()) => worker.scheduled({ scheduledTime: at }, env);
-  /** All that the service went on doing after its answers is done. */
-  const settled = () => Promise.all(work);
-  return { query, ask, post, del, list, timer, settled };
-}
-const passes = (id: number, points = RUN.points, season = SEASON, balance: number | null = 1): Checked => ({ id, played: { season, points, won: 2, of: 8, upgrades: ['gyros'], repairs: 1 }, balance });
 
 /** Two runs were sent, and wait for their check. */
 async function twoSent() {
@@ -141,8 +112,6 @@ test('only the newest failed runs are kept, so that junk never fills the databas
   assert.deepEqual(await s.query('SELECT status, COUNT(*) AS n, MIN(id) AS first FROM runs GROUP BY status ORDER BY status').then((r) => r.map((x) => Object.values(x))),
     [['failed', 1000, 6], ['removed', 2, 1006], ['shown', 3, 1], ['unchecked', 1, 1008]]);
 });
-
-const BROKEN = { problem: 'its replay breaks down', broken: true } as const;
 const rows = async (query: Query, what: string) => (await query(`SELECT ${what} FROM runs ORDER BY id`)).map((r) => Object.values(r));
 
 test('a run whose replay breaks down is tried again, and fails only the third time', async () => {
@@ -634,61 +603,6 @@ test('the owner hears once an hour that GitHub does not start the check', async 
   assert.deepEqual(github.reports, Array(2).fill("GitHub does not start the leaderboard's check: 401"));
 });
 
-/**
- * The check of five runs has saved what it found: one passed, one broke down, one came to other points, one is no run
- * and one had no time. `sent`: what went to Sentry. `answers`: what Sentry says to what comes next.
- */
-async function reported(t: TestContext) {
-  const sent: { url: string; body: string }[] = [], sentry = { answers: () => new Response('{}') };
-  t.mock.method(console, 'error', () => {});
-  t.mock.method(globalThis, 'fetch', async (url: string, { body }: RequestInit) => { sent.push({ url, body: body as string }); return sentry.answers(); });
-  const s = service(), verdicts: Checked[] = [passes(1), { id: 2, ...BROKEN }, passes(3, 5), { id: 4, problem: 'not a run' }, { id: 5, late: true }];
-  for (let seed = 1; seed <= 5; seed++) await s.post({ ...RUN, seed, name: 'Pilot' });
-  await take(s.query, Date.now());
-  const other = await save(s.query, verdicts);
-  await reportRuns(verdicts, other);
-  return { ...s, sent, sentry, verdicts, other };
-}
-
-test('saving names the runs that came to other points, also when the job is run again', async (t) => {
-  const s = await reported(t);
-  assert.deepEqual(s.other, [3]);
-  assert.deepEqual(await save(s.query, s.verdicts), [3]);
-});
-
-test('the owner hears of runs whose replay breaks down, and of runs that came to other points', async (t) => {
-  const events = (await reported(t)).sent.map(({ body }) => JSON.parse(body.split('\n')[2]));
-  assert.deepEqual(events.map((e) => [e.message, e.level, e.environment, e.fingerprint]), [
-    ['The replay of 1 of 4 leaderboard runs broke down', 'error', 'leaderboard', ['leaderboard', 'replay-broke-down']],
-    ['1 of 4 leaderboard runs came to other points than they were sent with', 'error', 'leaderboard', ['leaderboard', 'other-points']],
-  ]);
-  assert.deepEqual([events[0].extra.broken, events[1].extra.runs], [[{ run: 2, problem: BROKEN.problem }], [3]]);
-});
-
-test('the report of the check goes to Sentry as its events do', async (t) => {
-  const [first] = (await reported(t)).sent;
-  assert.match(first.url, /^https:\/\/o\d+\.ingest\.us\.sentry\.io\/api\/\d+\/envelope\/\?sentry_version=7&sentry_key=[0-9a-f]{32}$/);
-  assert.match(first.body, /^\{"event_id":"[0-9a-f]{32}"\}\n\{"type":"event"\}\n/);
-});
-
-test('the report of the check names no player', async (t) => {
-  const bodies = (await reported(t)).sent.map((r) => r.body).join();
-  assert.ok(!bodies.includes('Pilot'), bodies);
-});
-
-test('good runs, and those there was no time for, are not reported', async (t) => {
-  const s = await reported(t);
-  s.sent.length = 0;
-  await reportRuns([passes(1), { id: 5, late: true }], []);
-  assert.deepEqual(s.sent, []);
-});
-
-test('Sentry\'s trouble is not the check\'s', async (t) => {
-  const s = await reported(t);
-  s.sentry.answers = () => { throw new Error('Sentry is down'); };
-  await reportRuns(s.verdicts, s.other);
-});
-
 const HOUR = 60 * 60_000;
 const healthOf = async (s: ReturnType<typeof service>) => (await s.ask('/runs/health')).body as unknown as Health;
 /**
@@ -855,180 +769,6 @@ for (const [what, at, init, status] of [
   });
 }
 
-test('the word list has no lookbehind, which the game could not even start with on an older iPhone', () => {
-  assert.ok(!/\(\?<[=!]/.test(readFileSync(new URL('../../../src/leaderboard/rude-names.ts', import.meta.url), 'utf8')));
-});
-
-test('names are made fit to show, and rude ones are refused', () => {
-  for (const name of ['Dickens', 'Essex', 'grape', 'Cassandra', 'Hancock', 'shiitake', 'Con', 'Niger', 'Poorna', 'Poornima', 'MC Rapper', 'Annal', 'Pennis', 'Kikelomo', 'Penistone', 'Pornchai', 'Ewan Kerr', 'Orbit Chief',
-    'Nikki Kelly', 'Open Issue', 'Ana L', 'Ace 5', 'J. R. R. Tolkien', '李雷', 'Zoë K',
-    'Scunthorpe', 'Snigger', 'Cockburn', 'Moby Dick', 'Pussy Cat', 'Scunthorpe1', 'Snigger!']) assert.equal(nameToShow(name), name);
-  for (const name of ['FUCK', 'fuuuck', 'f.u.c.k', 'f u c k off', 'sh1t', 'fück', 'KKK', 'KKKK', 'assshole', 'niggger', 'xXn1ggerXx', 'cocksucker', 'Shits', 'Shitface', 'rapists', 'xXcuntXx', 'fag', 'retards', 'pedo', 'sniggerfuck']) assert.equal(nameToShow(name), null, name);
-  assert.equal(nameToShow('  a\u202eb\u200b\n c '), 'ab c');
-  for (const nothing of ['', ' ', '\u200b', '\u3164', undefined, 5]) assert.equal(nameToShow(nothing), null);
-});
-
-test('the verdicts of the job that replays runs are not taken on trust', () => {
-  const good: Checked[] = [passes(1), passes(4, 5, 1, null), { id: 2, problem: 'x' }, { id: 3, problem: 'y', broken: true }, { id: 5, late: true }];
-  assert.deepEqual(readVerdicts(JSON.stringify(good)), good);
-  for (const bad of [{ problem: 'x' }, { id: 1, played: { points: 5 } }, { ...passes(1), id: 'x' }, { id: 1, played: { season: 1, points: 1, won: 1, of: 8, repairs: 0, upgrades: [5] }, balance: 1 }, { ...passes(1), balance: 'x' }, { ...passes(1), balance: undefined }]) {
-    assert.throws(() => readVerdicts(JSON.stringify([bad])));
-  }
-});
-
-/** A repository to stand in for ours, with a commit each day from `NOW` on. */
-const repo = mkdtempSync(path.join(os.tmpdir(), 'star-releases-'));
-after(() => rmSync(repo, { recursive: true, force: true }));
-const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...args], { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
-function commit(day: number, message: string): string {
-  git('add', '-A');
-  const date = new Date(NOW + day * DAY).toISOString();
-  execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', 'commit', '-qm', message, '--allow-empty'], { cwd: repo, env: { ...process.env, GIT_COMMITTER_DATE: date, GIT_AUTHOR_DATE: date } });
-  return git('rev-parse', 'HEAD');
-}
-git('init', '-q', '-b', 'main');
-const bare = commit(0, 'before the leaderboard');
-for (const folder of ['src', 'config', 'schemas']) cpSync(new URL(`../../../${folder}`, import.meta.url), path.join(repo, folder), { recursive: true });
-writeFileSync(path.join(repo, 'package.json'), '{ "type": "module" }');
-const first = commit(1, 'first release');
-git('switch', '-qc', 'branch');
-const branch = commit(2, 'on a branch');
-git('switch', '-q', 'main');
-const FIGHTS = path.join(repo, 'config/gauntlet.json'), rules = readFileSync(FIGHTS, 'utf8');
-writeFileSync(FIGHTS, rules.replace('"choices"', '"unused": 1, "choices"'));
-const second = commit(3, 'the next balance');
-writeFileSync(path.join(repo, 'src/leaderboard/gauntlet-replay.ts'), 'import "nowhere";');
-const broken = commit(3, 'a release that does not load');
-rmSync(path.join(repo, 'src/leaderboard/day.ts'));
-const beforeDaily = commit(3, 'as before there were daily runs');
-// Plays no fights, which take most of the time of a replay: for the tests of what the check makes of an answer, or of none.
-writeFileSync(path.join(repo, 'src/config/config.ts'), 'export const loadConfig = async () => ({});');
-writeFileSync(path.join(repo, 'src/leaderboard/gauntlet-replay.ts'), `export function playRun(_, { picks }) {
-  if (!picks.length) throw new Error('a choice that was not offered');
-  return { season: 1, points: 7, won: 2, of: 8, upgrades: [], repairs: 0 };
-}`);
-const quick = commit(3, 'a stand-in for a release');
-for (const [now, then] of [['src/config/config.ts', 'src/config.ts'], ['src/leaderboard/gauntlet-replay.ts', 'src/gauntlet-replay.ts']]) renameSync(path.join(repo, now), path.join(repo, then));
-writeFileSync(path.join(repo, 'src/day.ts'), '');
-const inOneFolder = commit(3, 'a stand-in for one from before src/ had directories');
-git('merge', '-q', '--no-ff', '-m', 'merge', 'branch');
-
-/** Why the leaderboard would not take a run of this release, this many days on. */
-const problem = (release: string, day: number) => releaseProblem(repo, release, NOW + day * DAY, 'main');
-
-test('a release counts until a while after the next one came', () => {
-  assert.equal(problem(first, 9), null);
-  assert.ok(problem(first, 11)!.includes('replaced long ago'), problem(first, 11)!);
-});
-
-test('the newest release counts, however old', () => {
-  assert.equal(problem(git('rev-parse', 'main'), 1000), null);
-});
-
-test('what was on a branch is no next release', () => {
-  assert.equal(problem(first, 10), null); // the next release came on day 3, and the branch's commit on day 2
-});
-
-for (const [what, release, why] of [['a commit on a branch', branch, /not on main/], ['a commit that there is not', 'b'.repeat(40), /no such release/], ['what is no commit\'s name', '--output=x', /no release/]] as const) {
-  test(`${what} does not count as a release`, () => assert.match(problem(release, 3)!, why));
-}
-
-test('each run is played again with the release it was played on, which needs no packages installed', async () => {
-  // (one test: flying a run, and playing it again from a real git repository, take many seconds)
-  const { game } = await goodRun(), sent = { ...game.gauntlet.toSend!, release: first };
-  const at = NOW + 4 * DAY;
-  // The same fights as a daily run, whose own seed only tells it from other tries.
-  const of = { day: 5, seed: sent.seed, ship: sent.ship, opponents: game.gauntlet.run!.opponents.map((s) => s.id) }, daily = { ...sent, seed: 999, day: 5, of };
-  const { error } = console;
-  console.error = () => {}; // (what broke down, for the job's log)
-  const away = path.join(repo, '.git', 'away');
-  git('worktree', 'add', '--detach', away, 'main');
-  rmSync(away, { recursive: true });
-  const verdicts = check(repo, [
-    { ...sent, id: 1, sentAt: at },
-    { ...sent, id: 2, sentAt: at, release: broken },
-    { ...sent, id: 3, sentAt: at, release: bare },
-    { ...sent, id: 4, sentAt: at, release: 'b'.repeat(40) },
-    { ...sent, id: 5, sentAt: at, keys: '?' },
-    { ...sent, id: 6, sentAt: at, picks: [] },
-    { ...sent, id: 7, sentAt: at, release: second },
-    { ...daily, id: 8, sentAt: at },
-    { ...daily, id: 9, sentAt: at, release: beforeDaily },
-    { ...daily, id: 10, sentAt: at, of: undefined },
-  ], { main: 'main', first: bare, good: sent });
-  // What breaks down for a run that is known to be good too says nothing about any run, and fails the check.
-  const alone = (options: Parameters<typeof check>[2]) => check(repo, [{ ...sent, id: 1, sentAt: at }], { main: 'main', first: bare, good: sent, ...options });
-  const goesWrong = (why: string) => (e: Error) => { const at = e.message.indexOf('the check itself goes wrong'); assert.ok(at >= 0 && e.message.indexOf(why, at) >= 0, e.message); return true; };
-  assert.throws(() => alone({ main: 'nowhere' }), goesWrong('its check breaks down'));
-  assert.throws(() => alone({ replaySeconds: 0.01 }), goesWrong('its replay takes too long'));
-  // So does one whose replays only come to something else, as after an update of Node.
-  const short = { ...sent, release: quick, points: 7 };
-  for (const odd of [{ release: broken }, { picks: [] }, { points: 1 }]) assert.throws(() => check(repo, [{ ...short, id: 1, sentAt: at, ...odd }], { main: 'main', first: bare, good: { ...short, points: 2 } }), /the check itself goes wrong/);
-  // A git that is killed once is not the run's doing either. (While it adds a worktree, it leaves half a release and a lock behind.) It works again for the next run.
-  const bin = path.join(repo, '.git', 'bin'), { PATH } = process.env;
-  mkdirSync(bin);
-  for (const command of ['cat-file', 'worktree', 'rev-parse']) {
-    const once = path.join(bin, command);
-    writeFileSync(path.join(bin, 'git'), `#!/bin/sh\nPATH='${PATH}'\nif [ "$1" = ${command} ] && [ ! -e '${once}' ]; then\n  touch '${once}'\n  [ "$2" = add ] && git "$@" --lock && rm -r "$6/src"\n  kill -9 $$\nfi\nexec git "$@"\n`, { mode: 0o755 });
-    process.env.PATH = `${bin}:${PATH}`;
-    const both = check(repo, [1, 2].map((id) => ({ ...short, id, sentAt: at })), { main: 'main', first: bare, good: short });
-    process.env.PATH = PATH;
-    assert.deepEqual(both[0], { id: 1, problem: 'its check breaks down', broken: true }, command);
-    assert.ok('played' in both[1], `${command}: ${JSON.stringify(both[1])}`);
-  }
-  console.error = error;
-  const { points, won } = game.gauntlet.run!;
-  assert.ok('played' in verdicts[0] && verdicts[0].played.points === points && verdicts[0].played.won === won && verdicts[0].balance === 1, JSON.stringify(verdicts[0]));
-  const [today, old, lost] = verdicts.splice(7);
-  assert.ok('played' in today && today.played.points === points && today.played.won === won, JSON.stringify(today));
-  assert.deepEqual(old, { id: 9, problem: 'a release from before there were daily runs' });
-  assert.ok('problem' in lost && /not the run of that day/.test(lost.problem), JSON.stringify(lost));
-  const { balance } = verdicts.pop() as { balance?: number };
-  assert.equal(balance, 2, 'the version of its own release');
-  assert.deepEqual(verdicts.slice(1), [
-    { id: 2, problem: 'its replay breaks down', broken: true },
-    { id: 3, problem: 'a release from before there was a leaderboard' },
-    { id: 4, problem: 'no such release' },
-    { id: 5, problem: 'not a run' },
-    { id: 6, problem: 'a choice that was not offered' },
-  ]);
-  assert.deepEqual(alone({ minutes: 0 }), [{ id: 1, late: true }], 'the rest wait for the next job');
-  const worktrees = git('worktree', 'list').split('\n');
-  assert.equal(worktrees.length, 2, 'nothing is left behind');
-  assert.ok(worktrees[1].includes('/.git/away '), 'and a worktree of the developer, whose folder is not there just now, is not forgotten');
-});
-
-test('a run of a release from before src/ had directories is still played again', () => {
-  const run = { ...JSON.parse(readFileSync(new URL('../../../tools/good-run.json', import.meta.url), 'utf8')) as SentRun, release: inOneFolder, points: 7, id: 1, sentAt: NOW + 4 * DAY };
-  const [played, daily] = check(repo, [run, { ...run, id: 2, day: 5 }], { main: 'main', first: bare });
-  assert.ok('played' in played && played.played.points === 7, JSON.stringify(played));
-  assert.ok('played' in daily, `a daily run: ${JSON.stringify(daily)}`);
-});
-
-test('a sender is one connection, however many addresses it has', () => {
-  assert.equal(senderOf('1.2.3.4'), '1.2.3.4');
-  const home = senderOf('2001:db8:0:7:1:2:3:4');
-  for (const same of ['2001:db8:0:7::1', '2001:DB8::7:0:0:0:9', '2001:0db8:0000:0007:ffff::']) assert.equal(senderOf(same), home, same);
-  assert.notEqual(senderOf('2001:db8:0:8::1'), home);
-  assert.notEqual(senderOf('2001:db8::1'), home);
-});
-
-test('the run that the check tries itself on is good', (t) => {
-  const root = path.join(import.meta.dirname, '../../..'), good = JSON.parse(readFileSync(path.join(root, 'tools/good-run.json'), 'utf8')) as SentRun;
-  const git = (...args: string[]) => spawnSync('git', args, { cwd: root, encoding: 'utf8' });
-  let from = root, main = 'origin/main';
-  if (git('rev-parse', '--is-shallow-repository').stdout.trim() !== 'false' || git('merge-base', '--is-ancestor', good.release, main).status !== 0) {
-    // CI has only the newest commit, so it takes main's history from GitHub, into a folder of its own.
-    from = mkdtempSync(path.join(os.tmpdir(), 'star-main-')); main = 'main';
-    t.after(() => rmSync(from, { recursive: true, force: true }));
-    const { status, stderr } = git('clone', '-q', '--bare', '--filter=blob:none', '--single-branch', '--branch', main, git('remote', 'get-url', 'origin').stdout.trim(), from);
-    if (status !== 0 && !process.env.CI) { t.skip('no history and no network'); return; }
-    assert.equal(status, 0, stderr);
-  }
-  const [verdict] = check(from, [{ ...good, id: 1, sentAt: 0 }], { main });
-  assert.ok('played' in verdict && verdict.played.points === good.points, JSON.stringify(verdict));
-});
-
 /** A service whose database is down, by which Sentry has heard of it (`events`). */
 function down(t: TestContext) {
   const events: { message: string; release?: string; extra: object; exception: { values: { type: string; value: string; stacktrace: { frames: { function: string; filename: string }[] } }[] } }[] = [], work: Promise<unknown>[] = [];
@@ -1101,21 +841,6 @@ test('what the timer fails over is reported with where in the code, and the vers
   assert.ok(frames.some((f) => f.filename.endsWith('worker.ts')));
 });
 
-test('a place in an async function without a name has its file\'s name alone', () => {
-  const cause = Object.assign(new Error('no'), { stack: 'Error: no\n    at async file:///worker.ts:3:9\n    at async node:internal/x:1:2' });
-  const { values: [{ stacktrace: { frames } }] } = exceptionOf('broken', cause) as { values: { stacktrace: { frames: { filename: string; in_app: boolean }[] } }[] };
-  assert.deepEqual(frames.map((f) => [f.filename, f.in_app]), [['node:internal/x', false], ['file:///worker.ts', true]]);
-});
-
 test('Cloudflare tells the service which version it is', () => {
   assert.deepEqual(JSON.parse(readFileSync(new URL('../../../services/leaderboard/wrangler.json', import.meta.url), 'utf8')).version_metadata, { binding: 'VERSION' });
-});
-
-test('a job\'s report has the commit it ran on as its release', async (t) => {
-  const events: { release?: string }[] = [], before = process.env.GITHUB_SHA;
-  t.mock.method(globalThis, 'fetch', async (_: string, init: RequestInit) => { events.push(JSON.parse((init.body as string).split('\n')[2])); return new Response('{}'); });
-  process.env.GITHUB_SHA = 'f00';
-  t.after(() => { if (before === undefined) delete process.env.GITHUB_SHA; else process.env.GITHUB_SHA = before; });
-  await report('check-failed', 'no', { service: 'leaderboard' });
-  assert.equal(events[0].release, 'f00');
 });

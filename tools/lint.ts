@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Finds maths and colours written out by hand where the game has a name for them, which a type check can't see: a full turn, degrees
 // converted, a speed, a ramp, a colour in a class name. And tests that wait for time to pass, which fail or prove nothing on a busy machine,
-// and files of src/ that import from a higher layer (LAYERS).
+// files of src/ that import from a higher layer (LAYERS), tests that import what is above what they are about, and unit tests that aren't named
+// after a file.
 // CI runs it. RULES below is the list.
 //
 //   node tools/lint.ts                  # everything
@@ -22,7 +23,7 @@
 // What a program can't tell is for the weekly architecture patrol.
 
 import { existsSync, globSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { parseSync } from 'vite';
@@ -58,6 +59,8 @@ export const RULES = {
   sleep: 'wait for what the test needs (expect, page.waitForFunction, tickUntil in e2e/support/fixtures.ts), not for time to pass',
   'step-in-poll': 'use tickUntil (e2e/support/fixtures.ts): expect.poll waits up to a second between its tries',
   layers: 'import only from this directory of src/, or from those before it in LAYERS (tools/lint.ts): be given it by whoever is above both, or move what both need down',
+  'test-layers': 'import only what the file that this test is about may (LAYERS in tools/lint.ts), and helpers from no higher: "Where tests go" in CLAUDE.md says more',
+  'test-name': 'put a unit test at the path of the file it is about, with its subject after a dot if it has several: unit/src/sim/claw.test.ts or claw.chain.test.ts for src/sim/claw.ts',
   color: 'name the colour in @theme in styles.css, and write that: text-gold, or var(--color-gold) inside brackets',
 } as const;
 export type Rule = keyof typeof RULES;
@@ -296,14 +299,50 @@ function mayImport(file: string, other: string): boolean {
   return here >= 0 && there >= 0 && there <= here;
 }
 
+/** The tests that open the whole game, from the bottom up: each may use the helpers of those before it, and all may use those of unit/. */
+const WHOLE_GAME = ['integration', 'e2e'];
+/** Unit tests that are about more than one file: those of .github/workflows/. */
+const ABOUT_MORE = ['unit/ci.test.ts'];
+
+/** Whether a test, or a helper of tests, may import another file. */
+function testMayImport(file: string, other: string): boolean {
+  const [kind, area] = file.split('/'), [otherKind, otherArea] = other.split('/');
+  if (WHOLE_GAME.includes(kind)) {
+    if (otherKind === kind) return otherArea === area || otherArea === 'support';
+    return !WHOLE_GAME.includes(otherKind) || WHOLE_GAME.indexOf(otherKind) < WHOLE_GAME.indexOf(kind);
+  }
+  if (kind !== 'unit') return true;
+  if (WHOLE_GAME.includes(otherKind)) return area === otherKind; // (the helpers of those tests have unit tests too)
+  if (area === 'support') return otherKind !== 'unit' || otherArea === 'support';
+  // A helper of the unit tests is in the layer of the directory that it is at the path of.
+  if (area !== 'src' || (otherKind === 'unit' && otherArea === 'support')) return true;
+  return (otherKind !== 'unit' || otherArea === 'src') && mayImport(file.slice('unit/'.length), other.replace(/^unit\//, ''));
+}
+
+/** Whether there is a file that this unit test is named after, once the subjects at its end are taken off: claw.ts for claw.chain.test.ts. */
+function isNamedAfterAFile(file: string): boolean {
+  const names = basename(file, '.test.ts').split('.'), folder = dirname(file), about = folder.replace(/^unit(\/|$)/, '');
+  // (A helper of the unit tests is in unit/ itself.)
+  return names.some((_, i) => [about, folder].some((at) => ['ts', 'tsx', 'js', 'css'].some((ending) => existsSync(join(ROOT, at, `${names.slice(0, i + 1).join('.')}.${ending}`)))));
+}
+
 /** Text that is written out in full: 'a', or `a` with nothing to fill in. */
 const wholeText = (n?: Node): unknown => (n?.type === 'TemplateLiteral' && !n.expressions.length ? n.quasis[0].value.cooked : n?.value);
 /** `new URL('./a.ts', import.meta.url)`: the address of a file next to this one, such as a worker. */
 const isFileUrl = (n: Node): boolean => n.type === 'NewExpression' && n.callee.name === 'URL' && n.arguments[1]?.object?.type === 'MetaProperty' && n.arguments[1].property.name === 'url';
 
-/** A file of src/ that uses another: an import of any kind, also of only its types, or the address of a worker. */
+/** What this imports, in any way, also if only its types. */
+const importedBy = (n: Node): unknown => (/^(Import|Export|TSImport)/.test(n.type) ? wholeText(n.source) : undefined);
+
+/** A test that imports what it may not. (It may read any file.) */
+function checkTestLayers(file: string, n: Node, report: Report): void {
+  const from = importedBy(n);
+  if (typeof from === 'string' && from.startsWith('.') && !testMayImport(file, join(dirname(file), from))) report('test-layers', n);
+}
+
+/** A file of src/ that uses another: an import, or the address of a worker. */
 function checkLayers(file: string, n: Node, report: Report): void {
-  const from = wholeText(/^(Import|Export|TSImport)/.test(n.type) ? n.source : isFileUrl(n) ? n.arguments[0] : undefined);
+  const from = importedBy(n) ?? (isFileUrl(n) ? wholeText(n.arguments[0]) : undefined);
   if (typeof from === 'string' && from.startsWith('.') && !mayImport(file, join(dirname(file), from))) report('layers', n);
 }
 
@@ -321,7 +360,11 @@ function findings(file: string, source: string, colors: Map<string, string>, pro
     for (const { 0: written, index } of source.matchAll(/\bclass="[^"]*"/g)) checkClasses(written, index, colors, report);
     return found;
   }
-  if (TESTS.test(file)) checkWaits(program, report);
+  if (TESTS.test(file)) {
+    checkWaits(program, report);
+    walk(program, (n) => checkTestLayers(file, n, report));
+    if (/^unit\/.*\.test\.ts$/.test(file) && !ABOUT_MORE.includes(file) && !isNamedAfterAFile(file)) report('test-name', program.body[0] ?? program);
+  }
   if (BROWSER_TESTS.test(file)) return found;
   const plain = [...HELPERS, ...LEFT_ALONE].includes(file);
   const done = new Set<Node>(); // the inner parts of what has been looked at as a whole

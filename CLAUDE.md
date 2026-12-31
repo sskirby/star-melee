@@ -168,7 +168,7 @@ emulator (jsdom, happy-dom): it is several times slower than testing without a p
 CI runs these on every PR, except where noted. In a new checkout, run `mise run install` first.
 
 - `mise run typecheck`
-- `mise run lint`: maths and colours written out by hand, tests that wait for time to pass, and imports from a higher layer of `src/` (`tools/lint.ts`).
+- `mise run lint`: maths and colours written out by hand, tests that wait for time to pass, imports from a higher layer of `src/`, and unit tests whose imports or name go against "Where tests go" (`tools/lint.ts`).
 - `mise run test`: unit and integration tests, or those in the files and folders it is given (`mise run test unit/src/sim`). `mise run unit` and `mise run integration` run one kind. The browser tests are `mise run e2e`.
 - `mise run untested`: not on CI. Breaks what your branch changed in `src/` in small ways, and lists what the tests about those files don't notice (`tools/untested.ts`). The review runs it too, and
   records on the PR how much it found: `mise exec -- node tools/untested-record.ts sum` adds that up.
@@ -198,7 +198,7 @@ their failures and totals. Keep new tools that way. If you don't know how much a
 | `e2e/` | Browser tests, in the same areas |
 
 - **Helpers** (set-ups, stand-ins in a `fakes/`) are beside the tests that use them: `unit/src/sim/arena.ts`, or `<topic>.set-up.ts` for one topic, such as `unit/src/sim/tug.set-up.ts` for fights over a wreck. Those that any test may use are in `unit/support/`, and those of the other two kinds in their own `support/`.
-- **Imports go one way:** `e2e/` may use the helpers of `integration/` and `unit/`, and `integration/` those of `unit/`, never the reverse. In `unit/src/` a test only imports what the file it is about may (the layers of `src/`), and helpers of its own directory or lower ones.
+- **Imports go one way:** `e2e/` may use the helpers of `integration/` and `unit/`, and `integration/` those of `unit/`, never the reverse (but for the unit tests of such a helper, at its path: `unit/e2e/support/`). In `unit/src/` a test only imports what the file it is about may (the layers of `src/`), and helpers of its own directory or lower ones.
   A test that needs more is about a higher file, or an integration test. Areas of `integration/` and `e2e/` take nothing from each other.
 
 ### Tests that don't fail by chance
