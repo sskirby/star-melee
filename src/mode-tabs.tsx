@@ -23,7 +23,7 @@ export function ModeTabs({ g }: GameProps) {
   const picked = menuScreens(g).picked?.(g), open = optionsUp(g);
   return (
     <div className="phone:min-w-0">
-      <div id="mode-tabs" className="relative flex h-10.5 short:h-9 w-138 max-w-[calc(96*var(--vw))] max-[1100px]:w-128 items-stretch [--pc:var(--color-gold)] [&>button]:min-w-0 [&>button]:basis-0 [&>button]:px-1 [&>[data-mode=melee]]:min-w-46 [&>button]:py-0 phone:h-8.5 phone:w-138 phone:max-w-full phone:[&>button]:px-0.5 phone:[&>button]:text-sm">
+      <div id="mode-tabs" className={cx('relative flex h-10.5 short:h-9 w-138 max-w-[calc(96*var(--vw))] items-stretch [--pc:var(--color-gold)] [&>button]:min-w-0 [&>button]:basis-0 [&>button]:px-1 [&>[data-mode=melee]]:min-w-46 [&>button]:py-0 phone:h-8.5 phone:w-138 phone:max-w-full phone:[&>button]:px-0.5 phone:[&>button]:text-sm', g.online ? 'max-[1100px]:w-107' /* (fewer of them, and the status beside them is wider than the button to play online: together they stay between the ships' cards) */ : 'max-[1100px]:w-128')}>
         {g.tabs.map((tab) => {
           const on = tabOf(g.mode) === tab, opens = on && !!picked;
           return (

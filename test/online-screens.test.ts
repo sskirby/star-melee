@@ -766,6 +766,24 @@ test('before the fight, Leave in the status line takes only a click', async () =
   assert.equal(p.text('btn-leave'), 'Leave');
 });
 
+test('on the menu the online status is once, beside the mode tabs, in the place of the button to play online', async () => {
+  const { p } = await hosting();
+  assert.equal(p.all('id="net-info"').length, 1);
+  assert.ok(p.html('id="menu"').includes('id="net-info"'));
+  assert.equal(p.shows('btn-online'), false);
+});
+
+test('over the settings opened from the menu, the online status is still there', async () => {
+  const { p } = await hosting();
+  p.game.openSidePage('settings');
+  assert.equal(p.all('id="net-info"').length, 1);
+});
+
+test('the menu does not explain how to start an online match', async () => {
+  const { p } = await hosting();
+  p.assertNeverSays('menu', 'press ready');
+});
+
 test('over How to play, stopping the wait is by the mouse, as Esc goes back, and by Esc once it is closed', async () => {
   const { p } = await guestSilentInPause();
   assert.equal(p.text('btn-stop-waiting'), 'Stop waiting (hold)');

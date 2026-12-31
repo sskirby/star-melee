@@ -182,11 +182,12 @@ export function App({ g }: GameProps) {
         {/* (The menu stays as it is under the arena's panels, its lists where they were scrolled to.) */}
         {(!g.sidePage || g.pickingArena) && <div className="contents" inert={g.pickingArena}><Screen g={g} paused={paused} /></div>}
         {g.sidePage && <SidePages g={g} wait={paused && g.netWaiting() && <NetWait g={g} row className="bottom-0" />} />}
-        {!(g.pickingArena && g.touchUi) /* (nor is there room for this) */ && g.online && !g.online.closed && ov !== 'online' && <NetInfo g={g} flying={flying} />}
+        {/* (The menu has it beside its tabs.) */}
+        {!(ov === 'menu' && (!g.sidePage || g.pickingArena)) && g.online && !g.online.closed && ov !== 'online' && <NetInfo g={g} flying={flying} />}
         {/* (While paused it has its place on that screen.) */}
         {g.netWaiting() && !g.onlinePaused && <NetWait g={g} leave={flying} className="pointer-events-none top-[40%] z-20 phone:top-18" />}
         {g.toastText && (
-          <Float id="toast" at="top" onClick={closes && !g.toastAction ? () => { if (!getSelection()?.toString()) g.closeToast(); } : undefined} className={cx('flex max-w-[560px] items-center gap-3 border-danger bg-toast px-3.5 py-2', ov === 'menu' && (g.online ? 'phone:top-auto phone:bottom-26' : 'phone:top-auto phone:bottom-14') /* clear of the switches */,
+          <Float id="toast" at="top" onClick={closes && !g.toastAction ? () => { if (!getSelection()?.toString()) g.closeToast(); } : undefined} className={cx('flex max-w-[560px] items-center gap-3 border-danger bg-toast px-3.5 py-2', ov === 'menu' && 'phone:top-auto phone:bottom-14' /* clear of the switches */,
                                                                ov === null && g.touchUi && 'phone:max-w-[calc(100*var(--vw)-22.5rem)]' /* between the ships' boxes */,
                                                                ov === null && g.touchUi && (g.campaign.mayAskArk || g.campaign.mayRetreat ? 'phone:top-22' /* under the ark's buttons */ : g.practice.on ? 'phone:top-27' /* under the buttons for another ship */ : 'phone:top-14' /* under the pause button */),
                                                                // While a room code is typed its box is at the top: the toast keeps out of the way, as long as the box is up.
@@ -390,15 +391,15 @@ function Menu({ g }: GameProps) {
   const room = useRef<HTMLDivElement>(null), tooLow = useTooHigh(() => room.current);
   const { intro, introClass, columns, columnsClass, go, notYet, tapHint } = menuScreens(g), melee = g.mode === 'melee';
   return (
-    <Overlay id="menu" dim="dark" bar={!!g.online} dense>
+    <Overlay id="menu" dim="dark" dense>
       <HowToPlayButton g={g} />
       {/* On a phone the name, the tabs and the full-screen button share one row, beside the How to play button. */}
       <div className="contents phone:flex phone:w-full phone:shrink-0 phone:items-center phone:justify-center phone:gap-3 phone:max-[850px]:gap-2 phone:px-13 phone:max-[660px]:[&_button]:text-xs">
         <Logo />
-        {/* Any mode but the campaign can be played online, so the way there stands beside the tabs. They share one place: on a phone the tabs take what the button leaves. */}
+        {/* Any mode but the campaign can be played online, so the way there stands beside the tabs, and once you are, how the connection is. They share one place: on a phone the tabs take what that leaves. */}
         <div className="relative flex items-center gap-3 phone:min-w-0 phone:gap-2">
           <ModeTabs g={g} />
-          <PlayOnlineButton g={g} />
+          {g.online ? <MenuNetInfo g={g} /> : <PlayOnlineButton g={g} />}
         </div>
         <FullScreenButton g={g} className="absolute top-3 right-3 phone:top-1.5 phone:right-2 phone:h-9 phone:w-9" />
       </div>
@@ -422,26 +423,25 @@ function Menu({ g }: GameProps) {
             ? <HomeScreenHint g={g} />
             : g.spectating
             ? <Hint className="spectating">{watchingNote(g)}</Hint>
-            : g.online?.me === 0 && !melee && g.online.watcherCount > 0
-            ? <Hint className="to-melee">Someone is watching. In a Free for all, up to four can play at once.</Hint>
-            : g.online
-            ? <Hint>{!g.touchUi ? 'Online: pick with either set of keys' : melee ? 'Online: keep the ships you like' : 'Online: tap your ship'}, then press ready. {melee ? 'The match starts when everyone is.' : 'The match starts when you both are.'}</Hint>
             : g.touchUi
-            ? <Hint className={cx('hint main phone:[display:none]' /* (the link has its place) */, !tapHint && 'invisible' /* it holds the room */)}>{tapHint?.(g) ?? SHIP_TAP_HINT}</Hint>
+            ? <Hint className={cx('hint main phone:[display:none]' /* (the link has its place) */, (!tapHint || g.online) && 'invisible' /* it holds the room */)}>{tapHint?.(g) ?? SHIP_TAP_HINT}</Hint>
             : null}
+          {/* (Beside the button on every screen, as it comes and goes with who watches, and must not move the menu. In a narrower window it is small, to keep clear of the ships' cards.) */}
+          {g.online?.me === 0 && !g.spectating && !melee && g.online.watcherCount > 0 && (
+            <Hint className="to-melee min-[961px]:absolute min-[961px]:top-1/2 min-[961px]:right-[calc(50%+8.5rem)] min-[961px]:w-max min-[961px]:max-w-72 min-[961px]:max-[1280px]:max-w-50 min-[961px]:max-[1280px]:text-xs min-[961px]:-translate-y-1/2 min-[961px]:text-right phone:static phone:w-auto phone:max-w-none phone:translate-none phone:text-left">Someone is watching. In a Free for all, up to four can play at once.</Hint>)}
         </div>
       </div>
     </Overlay>);
 }
 
 /** Hosting or joining a game online. As high as the mode tabs, which it stands beside. */
-const PlayOnlineButton = ({ g }: GameProps) => (g.online ? null : (
+const PlayOnlineButton = ({ g }: GameProps) => (
   <Button id="btn-online" className="flex h-10.5 short:h-9 shrink-0 items-center gap-2 border-accent-edge bg-accent px-4 py-0 font-semibold whitespace-nowrap phone:h-8.5 phone:gap-1.5 phone:px-2.5 phone:text-sm" onClick={() => g.lobby.open()}>
     <svg className="size-5 fill-none stroke-current stroke-2 phone:size-4" viewBox="0 0 24 24" aria-hidden="true">
       <circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c5 5.5 5 12.5 0 18M12 3c-5 5.5-5 12.5 0 18" />
     </svg>
     Play online
-  </Button>));
+  </Button>);
 
 /** What the big button says, and its key, with the room of the `widest` it can say (but on a phone), so that it keeps its size. */
 const SteadyLabel = ({ g, widest, children }: GameProps & { widest: string; children: ReactNode }) => (
@@ -763,8 +763,12 @@ function Online({ g }: GameProps) {
 
 const pingText = (rtt: number) => `${Math.round(rtt)} ms ping`;
 
-export function netInfoText(o: OnlineSession): string {
-  const parts = [`${o.watching ? 'Watching' : 'Online'}${o.code && !(o.melee && o.codeGone) ? ` · room ${o.code}` : ''}`];
+/** Which room you are in, and as what. */
+const roomText = (o: OnlineSession): string => `${o.watching ? 'Watching' : 'Online'}${o.code && !(o.melee && o.codeGone) ? ` · room ${o.code}` : ''}`;
+
+/** How the connection is, and who else is there. */
+function connectionText(o: OnlineSession): string {
+  const parts: string[] = [];
   if (o.rtt != null) parts.push(pingText(o.rtt));
   // Host: how long after a key press it takes effect. A guest sees its own at once (src/foresight.ts).
   if (o.lock && !o.lock.watching && o.me === 0) parts.push(`${Math.round(o.lock.delayTicks * o.lock.world.dt * 1000)} ms delay`);
@@ -774,19 +778,34 @@ export function netInfoText(o: OnlineSession): string {
   return parts.join(' · ');
 }
 
+export const netInfoText = (o: OnlineSession): string => [roomText(o), connectionText(o)].filter(Boolean).join(' · ');
+
+/** The way out of the room. While a fight is on, or between two, it has to be held, as there is no way back into the match. */
+const LeaveButton = ({ g, className }: GameProps & { className: string }) => (
+  <HoldButton g={g} action="hangUp" atOnce={g.state === 'playing' || g.state === 'between' ? undefined : () => g.leaveOnline()} id="btn-leave" className={className}>Leave</HoldButton>);
+
+/** The online status on the menu, in the place of the button to play online and as high. Always as wide, so that the tabs stay where they are as the ping changes. */
+const MenuNetInfo = ({ g }: GameProps) => (!g.online || g.online.closed ? null : (
+  <div id="net-info" className="flex h-10.5 short:h-9 w-58 shrink-0 items-center gap-2 rounded-md border border-line bg-space/65 pr-1.5 pl-2.5 phone:h-8.5 phone:w-54 phone:gap-1.5 phone:pr-1 phone:pl-2">
+    <div className="min-w-0 flex-1 text-xs leading-tight whitespace-nowrap select-text phone:text-2xs phone:leading-tight">
+      <div className="truncate">{roomText(g.online)}</div>{' '}
+      <div className="min-h-[1lh] truncate tabular-nums opacity-75">{connectionText(g.online)}</div>
+    </div>
+    <LeaveButton g={g} className="shrink-0 px-2 py-0.5 text-xs" />
+  </div>));
+
 /**
- * The online status line. While you fly by touch it is only the ping: a stray thumb on Leave would end the match for
+ * The online status line, on every screen but the menu. While you fly by touch it is only the ping: a stray thumb on Leave would end the match for
  * both players, and the pause screen has that button. So has the screen between two fights, which comes up under the thumbs.
- * While a fight is on, or between two, its Leave has to be held, as there is no way back into the match.
  */
 function NetInfo({ g, flying }: GameProps & { flying: boolean }) {
   if (!g.online) return null;
-  const { rtt } = g.online, matchOn = g.state === 'playing' || g.state === 'between';
+  const { rtt } = g.online;
   if (flying) return rtt == null ? null : <Float id="net-info" at="bottom" className="border-line bg-space/65 px-2.5 py-1 text-xs">{pingText(rtt)}</Float>;
   return (
     // One line if it fits between the screen's edge and the buttons in the corner, so that they and Leave never overlap.
     <Float id="net-info" at="bottom" className="flex w-max max-w-[calc(100*var(--vw)-22rem)] max-[620px]:max-w-[calc(100*var(--vw)-15rem)] items-center gap-2 border-line bg-space/65 py-1 pr-1.5 pl-2.5 text-xs">
-      <span className="select-text">{netInfoText(g.online)}</span> {!(g.touchUi && g.overlay === 'gauntlet' && !g.spectating) && <HoldButton g={g} action="hangUp" atOnce={matchOn ? undefined : () => g.leaveOnline()} id="btn-leave" className="px-2 py-0.5 text-xs">Leave</HoldButton>}
+      <span className="select-text">{netInfoText(g.online)}</span> {!(g.touchUi && g.overlay === 'gauntlet' && !g.spectating) && <LeaveButton g={g} className="px-2 py-0.5 text-xs" />}
     </Float>);
 }
 
