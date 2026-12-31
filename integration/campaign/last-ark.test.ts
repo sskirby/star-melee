@@ -6,11 +6,7 @@ import { type BareGame, openGame } from '../support/bare-game.ts';
 import { Campaign, type CampaignState, type Place } from '../../src/campaign/campaign.ts';
 import { begin } from '../../unit/src/campaign/last-ark.set-up.ts';
 
-// ---------------------------------------------------------------- the wreck on the map
-
 const wreckOf = (c: Campaign): Place => c.state.places.find((p) => p.kind === 'last-ark')!;
-
-// ---------------------------------------------------------------- in the game
 
 const CAMPAIGN = 'starMelee.campaign', AHEAD = 'Your last ark is out there somewhere, broken.';
 /** A new campaign, after one that is kept like this. */

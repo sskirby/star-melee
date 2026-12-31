@@ -21,7 +21,7 @@ const dealt = new Map<number | undefined, string>();
 /**
  * A campaign on the map, always the same one. Dealing out its map takes longer than all the rest of a test, so
  * that is done once, and each game after the first goes on with what the first kept. `rare`: so many rare places.
- * (The player has unlocked every start before, so no news speaks of them: unit/src/campaign/campaign-starts.test.ts is about those.)
+ * (The player has unlocked every start before, so no news speaks of them: integration/campaign/starts.test.ts is about those.)
  */
 export async function campaign(options?: Parameters<typeof openGame>[0], rare?: number): Promise<{ p: BareGame; c: Campaign }> {
   const kept = dealt.get(rare);

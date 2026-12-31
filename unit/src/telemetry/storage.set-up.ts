@@ -5,7 +5,7 @@ import { whenNotKept, type Where } from '../../../src/browser/storage.ts';
 import { reportNotKept } from '../../../src/telemetry/telemetry.ts';
 
 beforeEach(clearReports);
-afterEach(() => whenNotKept(reportNotKept)); // (the next test is another visit. The first has what the game itself set up.)
+afterEach(() => whenNotKept(reportNotKept)); // (the next test is another visit, set up as the game sets it up)
 
 /** The browser's storage is this, or can't even be looked at. */
 export function storageIs(t: TestContext, get: () => unknown, where: Where = 'localStorage'): void {

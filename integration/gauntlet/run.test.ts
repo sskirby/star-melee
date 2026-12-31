@@ -466,7 +466,7 @@ test('a gauntlet for one is not for an online room, which starts with a duel and
   assert.equal(game.mode, 'duel');
   assert.deepEqual(p.all('data-mode').map((tab) => tab.match(/data-mode="(\w+)"/)![1]), ['melee', 'gauntlet']);
   game.setMode('gauntlet');
-  assert.ok(game.coop.isPicked); // (unit/src/online/online-gauntlet.test.ts)
+  assert.ok(game.coop.isPicked); // (integration/online/gauntlet.test.ts)
 });
 
 // ---------------------------------------------------------------- how a fight is started

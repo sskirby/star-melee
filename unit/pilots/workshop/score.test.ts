@@ -4,8 +4,6 @@ import assert from 'node:assert/strict';
 import { scoreOf } from '../../../pilots/workshop/score.ts';
 import '../../support/chance.ts';
 
-// ---------------------------------------------------------------- scores and grades
-
 test('a score says how far luck may have moved it', () => {
   const { share, range } = scoreOf([1, 0, 1, 0]);
   assert.equal(share, 0.5);

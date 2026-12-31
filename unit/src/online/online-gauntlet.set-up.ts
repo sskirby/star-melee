@@ -69,7 +69,6 @@ export async function backAgain(r: Room): Promise<FakeGame> {
   return guest;
 }
 
-// ---------------------------------------------------------------- which way to go
-
+// A test may choose which missions there are.
 const { missions } = shipped.gauntlet;
 afterEach(() => { inALine(shipped).gauntlet.missions = missions; });

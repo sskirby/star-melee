@@ -1,15 +1,14 @@
-// Joining a friend's room by its code: which codes are looked up.
-import '../../unit/support/chance.ts';
+// Joining a friend's room by its code: which codes the Play online dialog looks up (src/online/online-lobby.ts).
+import '../../support/chance.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { NetLink } from '../../src/online/net.ts';
-import { OnlineLobby } from '../../src/online/online-lobby.ts';
-import type { Game } from '../../src/app/main.ts';
-import { NET } from '../../unit/src/online/net.set-up.ts'; // (it also has time pass only when a test says so)
+import type { NetLink } from '../../../src/online/net.ts';
+import { OnlineLobby } from '../../../src/online/online-lobby.ts';
+import { NET } from './net.set-up.ts'; // (it also has time pass only when a test says so)
 
 /** The dialog's state alone: `asked` has the codes it goes to look up. */
 function codeBox() {
-  const lobby = new OnlineLobby({ config: { net: NET }, render() {}, setOverlay() {} } as unknown as Game);
+  const lobby = new OnlineLobby({ config: { net: NET }, render() {}, setOverlay() {} } as never);
   const asked: string[] = [];
   lobby.join = async (code) => { asked.push(code); };
   const submit = (typed?: string) => {

@@ -11,12 +11,13 @@ import { readJson } from '../../support/helpers.ts';
 import type { FittedShip, FlagshipFit, ShipConfig } from '../../../src/config/types.ts';
 
 const loaded = loadConfig(readJson), campaign = campaignRules(loaded);
-/** The flagship as a campaign has it: the hull and parts of `flagship` in config/campaign.json on one of our ships, with all that `multiply` gives it, but nothing from the Dominion's worlds. */
+/** The flagship as a campaign has it: the hull and parts of `flagship` in config/campaign.json on one of our ships, with what its size and `multiply` give it, but nothing from the Dominion's worlds. */
 export function bigShip(): FittedShip {
-  const { name, ship, fit, multiply } = campaign.flagship, of = byId(ship), crew = Math.round(of.crew * multiply.crew!);
+  const { name, ship, fit, multiply } = campaign.flagship, of = byId(ship), size = campaign.sizes.middle.multiply;
+  const crew = Math.round(Math.round(of.crew * size.crew!) * multiply.crew!);
   return {
     ...of, name, radius: fit.radius, mass: fit.mass, model: { ...of.model, type: 'flagship', scale: fit.size / fit.radius }, flagship: fit, crew, crewMax: crew,
-    energy: { max: Math.round(of.energy.max * multiply.energy!), regenPerSecond: of.energy.regenPerSecond * multiply.regen! }, thrust: of.thrust * multiply.thrust!, turnRate: times(of.turnRate, multiply.turnRate!),
+    energy: { max: Math.round(Math.round(of.energy.max * size.energy!) * multiply.energy!), regenPerSecond: of.energy.regenPerSecond * size.regen! * multiply.regen! }, thrust: of.thrust * multiply.thrust!, turnRate: times(of.turnRate, multiply.turnRate!),
   };
 }
 const shipped = bigShip(), fit = campaign.flagship.fit;

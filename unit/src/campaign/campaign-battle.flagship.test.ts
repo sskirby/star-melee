@@ -22,6 +22,10 @@ const loaded = loadConfig(readJson), { game, ships, gauntlet: { upgrades } } = l
 const shipped = bigShip();
 const still = (w: World, seconds: number) => hold(w, seconds, [{}], ...w.ships);
 
+test('the flagship that its tests fly is the one of a new campaign', () => {
+  assert.deepEqual(bigShip(), Campaign.start(campaign, ships, 1, upgrades).flagship);
+});
+
 test('while an escort is left, the flagship is shielded', () => {
   const { w, b, part } = escorted();
   assert.equal(b.flagship!.phase, 1);

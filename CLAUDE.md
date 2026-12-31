@@ -111,7 +111,7 @@ The screens of a mode (`campaign/ui/`...) come between `ui/kit/` and `ui/`.
 - **Online play** (`src/online/online.ts`): `unit/src/online/online.test.ts`, and `online.<subject>.test.ts` beside it (a lost guest, leaving, lag...), with a `room` of players from `unit/src/online/room.ts`,
   for the rules. What a player sees and presses, in `integration/online/screens.test.ts`: the real `Game` in a room with
   stand-ins. What only one mode does online: `src/online/melee.ts` and
-  `src/online/online-gauntlet.ts`, in `unit/src/online/melee.test.ts` and `unit/src/online/online-gauntlet.test.ts`. The Play online dialog (`src/online/online-lobby.ts`), and what is counted and reported (`unit/src/telemetry/fakes/reports.ts`), in `integration/online/dialog.test.ts`.
+  `src/online/online-gauntlet.ts`, in `unit/src/online/melee.test.ts` and `unit/src/online/online-gauntlet.test.ts`, and on the screens in `integration/online/gauntlet.test.ts`. The Play online dialog (`src/online/online-lobby.ts`), and what is counted and reported (`unit/src/telemetry/fakes/reports.ts`), in `integration/online/dialog.test.ts`.
   How both screens play the same match (`src/online/host-ticks.ts`), in `unit/src/online/host-ticks.test.ts` and `host-ticks.<subject>.test.ts` beside it. What another browser sent is checked in `src/online/received-checks.ts`.
   How fast a match plays when the network or a page lags: `src/online/pacing.ts`, in `unit/src/online/pacing.test.ts`.
   The host's config editor, in `integration/online/tweaks.test.ts`. Only what needs the page (layout, sound,

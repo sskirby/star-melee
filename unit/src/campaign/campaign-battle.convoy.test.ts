@@ -1,19 +1,17 @@
-// What the campaign makes of a convoy (src/campaign/campaign-battle.ts): what it brings, where it flies, and what the player reads of it.
+// What the campaign makes of a convoy (src/campaign/campaign-battle.ts): what it brings, and what the player reads of it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Campaign, parseCampaign } from '../../../src/campaign/campaign.ts';
-import { campaignRules, type CampaignRules } from '../../../src/config/campaign-rules.ts';
-import { wayOf } from '../../../src/campaign/dominion.ts';
-import { battleResult, headingText, hexInfo, holdText, optionText, outcomeText } from '../../../src/campaign/campaign-words.ts';
+import { campaignRules } from '../../../src/config/campaign-rules.ts';
+import { battleResult, hexInfo, holdText, optionText, outcomeText } from '../../../src/campaign/campaign-words.ts';
 import { loadConfig } from '../../../src/config/config.ts';
-import { hexDistance, hexesOf, type Hex } from '../../../src/maths/hex.ts';
 import { World } from '../../../src/sim/sim.ts';
 import { damageTransport } from '../../../src/sim/convoy.ts';
 import { byId } from '../sim/arena.ts';
 import { flyBattle } from './campaign-player.ts';
 import { readJson } from '../../support/helpers.ts';
-import { wellEquipped } from './equipped.ts';
 import { battle, until } from '../sim/convoy.set-up.ts';
+import { there, beside } from './convoy.set-up.ts';
 
 const loaded = loadConfig(readJson), { ships, game } = loaded, campaign = campaignRules(loaded);
 const A = byId('iron_swarm'), C = byId('talon_interceptor'), spec = campaign.convoys, kind = campaign.places.find((p) => p.id === 'convoy')!;
@@ -31,19 +29,6 @@ test('the text over the fight counts them, until it is over', () => {
   until(w, () => w.held);
   assert.equal(holdText(w), '');
 });
-
-// ---------------------------------------------------------------- in the campaign
-
-/** A campaign with the ark at a convoy that these ships escort. */
-function there(guards = [A.id, C.id], change: (rules: CampaignRules) => void = () => {}): Campaign {
-  const rules: CampaignRules = { ...structuredClone(campaign), terrain: [], places: [{ ...structuredClone(kind), count: 1 }] };
-  change(rules);
-  const c = wellEquipped(Campaign.start(rules, ships, 1)), [p] = c.state.places;
-  c.state.ark = { row: p.row, col: p.col };
-  p.guards = [guards];
-  return c;
-}
-const beside = (c: Campaign, at: Hex) => hexesOf(c.rules.map).find((h) => hexDistance(h, at) === 1)!;
 const full = (c: Campaign) => c.state.fleet.map((s) => s.crew), { transports, all } = kind.options[0].guards!.convoy!, { crew } = kind.options[0].gives as { crew: number };
 
 /** The ark's ships have fought a convoy, lost none, and stopped this many of its transports. */
@@ -151,78 +136,6 @@ test('from afar the player does not read what the transports carry', () => {
 test('the choice to fight a convoy says what each transport and all of them bring, and the escort', () => {
   const { c, p } = fromAfar();
   assert.equal(optionText(c, p, kind.options[0], 0), '12 crew for each of the 3 transports that you stop and an ace pilot if you stop them all, escorted by 2 ships');
-});
-
-/**
- * A convoy that does not hunt has had 40 turns, with the ark in its way whenever it could be. `each` looks after every
- * turn. `was`: where the convoy started.
- */
-function inItsWay(each: (c: Campaign, p: Campaign['state']['places'][number]) => void = () => {}) {
-  const c = there(undefined, (rules) => { rules.patrols.huntFrom = 0; }), [p] = c.state.places, was = { row: p.row, col: p.col };
-  c.state.ark = hexesOf(c.rules.map).find((h) => hexDistance(h, p) === 1)!;
-  c.state.alarm = 0;
-  for (let k = 0; k < 40; k++) {
-    // The ark stands in its way, whenever it can.
-    const next: Hex | undefined = wayOf(c, p)[0];
-    if (next && !c.placeAt(next)) c.state.ark = { row: next.row, col: next.col };
-    assert.ok(c.endTurn());
-    each(c, p);
-    c.state.alarm = 0;
-  }
-  return { c, p, was };
-}
-/** Then the ark moved well out of its way, and a turn passed. */
-function wayCleared() {
-  const all = inItsWay(), { c, p } = all;
-  c.state.ark = { ...hexesOf(c.rules.map).find((h) => hexDistance(h, p) > 4 && !wayOf(c, p).some((w) => hexDistance(w, h) < 2))! };
-  c.endTurn();
-  return all;
-}
-
-test('a convoy never runs into the ark, nor tells where it is', () => {
-  inItsWay((c) => assert.deepEqual([c.battle, c.state.trail ?? null], [null, null]));
-});
-
-test('a convoy never comes for the ark', () => {
-  inItsWay((c, p) => assert.ok(!hexDistance(p, p.goal!) || hexDistance(p.goal!, c.state.ark), 'the ark is never what it is after'));
-});
-
-test('a convoy waits while the ark is in its way', () => {
-  const { p, was } = inItsWay();
-  assert.deepEqual({ row: p.row, col: p.col }, was);
-});
-
-test('a convoy goes on once the way is clear', () => {
-  const { p, was } = wayCleared();
-  assert.equal(hexDistance(p, was), 1);
-});
-
-test('where the ark was last seen is nothing to a convoy', () => {
-  const { c, p } = wayCleared(), { goal } = p;
-  c.state.trail = { ...beside(c, p) };
-  c.endTurn();
-  assert.deepEqual(p.goal, goal);
-});
-
-test('a convoy takes another goal than the hex that the ark is on', () => {
-  for (let seed = 1; seed <= 600; seed++) {
-    const c = there(), [p] = c.state.places, far = hexesOf(c.rules.map).filter((h) => hexDistance(h, p) > 4);
-    c.state.seed = seed;
-    c.state.ark = { ...far[seed % far.length] };
-    p.goal = seed % 2 ? { ...c.state.ark } : { row: p.row, col: p.col }; // (or it is there, and takes a new one)
-    c.endTurn();
-    assert.ok(hexDistance(p.goal!, c.state.ark) > 0, `${seed}`);
-  }
-});
-
-test('a convoy that is headed for the hex where the ark is, or was, isn\'t said to look for it', () => {
-  const c = there(), [p] = c.state.places, goal = hexesOf(c.rules.map).find((h) => hexDistance(h, p) === 4)!;
-  p.goal = { ...goal };
-  c.state.ark = { ...goal };
-  assert.match(headingText(c, p), /^where the ark is, /);
-  c.state.ark = { ...beside(c, goal) };
-  c.state.trail = { ...goal };
-  assert.match(headingText(c, p), /^(empty|unexplored) space, /);
 });
 
 /** A convoy of two, as a mod has it: what one ship escorts, and what each transport (`gives`) and all of them (`all`) bring. */
