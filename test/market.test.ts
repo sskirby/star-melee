@@ -167,6 +167,11 @@ test('the shop has one of each of its goods', () => {
   assert.equal(stalls(c).shop.length, market.shop.goods.length);
 });
 
+test('the shop has only a few of its goods at once', () => {
+  assert.ok(market.shop.stock < market.shop.goods.length);
+  assert.equal(stalls(trading()).shop.length, market.shop.stock);
+});
+
 test('every blueprint that a market has is another, and new to the ark', () => {
   const { c } = fullShop(), plans = stalls(c).shop.filter((l) => l.gives.blueprint).map((l) => l.gives.blueprint!);
   assert.equal(new Set([...plans, ...stalls(c).table.map((t) => t.ship), ...c.state.blueprints]).size, plans.length + 2 + c.state.blueprints.length);
@@ -252,7 +257,10 @@ test('with every blueprint and mod there is, the market has other things left', 
   equip(c, ALL_MODS);
   for (let i = 0; i < 6; i++) { c.state.alarm = 0; c.endTurn(); }
   assert.deepEqual(stalls(c).table, []);
-  for (const lot of [...stalls(c).shop, stalls(c).deal!]) assert.ok(!lot.gives.blueprint && !lot.gives.mods);
+  for (const lot of [...stalls(c).shop, stalls(c).deal!]) {
+    assert.ok(!lot.gives.blueprint && !lot.gives.mods);
+    assert.notDeepEqual(lot.gives, {});
+  }
 });
 
 test('trading takes none of the ark\'s time and leaves the market open, but not in a battle', () => {

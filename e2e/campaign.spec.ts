@@ -741,6 +741,19 @@ test('the map shows its ships and places, and fits beside its panel on a compute
     return data.filter((v, i) => i % 4 !== 3 && v > 120).length;
   })).toBeGreaterThan(500);
   expect(await page.locator('#final-map').getAttribute('data-words')).toBeNull();
+
+  // With a time core, the button on the result of a lost battle begins that again.
+  await page.evaluate(() => {
+    const g = window.starMelee;
+    window.setOut(7);
+    const { state } = g.campaign.run!;
+    state.ark = { ...state.flagship };
+    g.campaign.onMap((c) => c.attackFlagship());
+    Object.assign(state, { before: structuredClone(state), battle: null, mods: [{ id: 'time', level: 1 }] });
+    g.showResult();
+  });
+  await page.locator('#btn-take-back').click();
+  await expect.poll(() => page.evaluate(() => { const g = window.starMelee; return [g.state, g.campaign.run!.state.battle]; })).toEqual(['playing', 'flagship']);
 });
 
 /** Where "End turn" is with this on the map's panel, over the map just begun. */

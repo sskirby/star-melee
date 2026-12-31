@@ -188,6 +188,14 @@ test('a line between it and a new friend is cut', () => {
   assert.equal(ours.tether, null);
 });
 
+test('a line and a tractor beam between two others hold on', () => {
+  const w = battle(), [ours, , , far] = w.ships, line = { target: far, t: 5, reel: 0, minLength: 50, length: 600 };
+  Object.assign(ours, { tether: line, tractorTarget: far });
+  turned(w);
+  assert.equal(ours.tether, line);
+  assert.equal(ours.tractorTarget, far);
+});
+
 /** A drone of the ark's that holds on to the enemy ship as that comes over. */
 function heldByDrone(crewFromShip: boolean) {
   const raider = byId('mire_leech'), teamFleets = [[raider], [B]];
@@ -205,6 +213,13 @@ test('boarders of its new friends let go of it, and fly home', () => {
 
 test('a leech of its new friends is gone', () => {
   assert.equal(heldByDrone(false).alive, false);
+});
+
+test('a leech on another ship holds on', () => {
+  const w = battle(), [ours, , , far] = w.ships, leech = { alive: true, attached: far, owner: ours, ab: { crewFromShip: false } };
+  w.drones.push(leech as unknown as World['drones'][number]);
+  turned(w);
+  assert.ok(leech.alive);
 });
 
 test('it has the colour of those who are not of the ark\'s fleet', () => {

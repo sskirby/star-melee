@@ -1,7 +1,7 @@
 // The ark's list in the real game (test/campaign-game.ts): picking a mod, raising one and taking one out. The rules: test/ark-mods.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { levelOf, modsAboard } from '../src/ark-mods.ts';
+import { levelOf, modsAboard, raisingCost, refundOf } from '../src/ark-mods.ts';
 import { equip } from './helpers.ts';
 import { KEPT, arkAt, assertStarts, campaign } from './campaign-game.ts';
 
@@ -62,6 +62,31 @@ test('a pick that is put off has its button on the map', async () => {
   assert.ok(!p.html('id="map-panel"').includes('id="map-mod"'));
   p.press('Escape');
   assert.ok(p.html('id="map-panel"').includes('id="map-mod"'));
+});
+
+/** Can the button that raises the dry dock be pressed, with this much metal aboard? */
+async function canPressRaise(metal: number): Promise<boolean> {
+  const { p, c } = await arkList({ docks: 1 });
+  c.state.metal = metal;
+  p.game.render();
+  return p.html('id="mod-raise-docks"').includes('aria-disabled="false"');
+}
+
+test('the button that raises a mod is on with the metal for it, and off without', async () => {
+  const { c } = await arkList({ docks: 1 }), cost = raisingCost(c, 'docks')!;
+  assert.deepEqual([await canPressRaise(cost), await canPressRaise(cost - 1)], [true, false]);
+});
+
+test('the button that takes a mod out says how much metal comes back', async () => {
+  const { p, c } = await arkList({ docks: 2, guns: 1 });
+  assert.equal(p.text('mod-out-docks'), `Take out (+${refundOf(c, 'docks')}) (hold)`);
+  assert.equal(p.text('mod-out-guns'), 'Take out (hold)');
+});
+
+test('a mod to pick that is aboard already says which level it goes up to', async () => {
+  const { p } = await arkList({ docks: 1 }, ['docks', 'guns']);
+  p.assertSays('mod-pick-docks', 'up to level 2');
+  p.assertNeverSays('mod-pick-guns', 'up to level');
 });
 
 test('raising a mod says its new level, and the list stays open', async () => {

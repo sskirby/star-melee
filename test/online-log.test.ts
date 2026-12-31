@@ -1,7 +1,7 @@
 // What the browsers in an online room tell the usage service of how it goes (src/online-log.ts), and that a game that is stuck is reported.
 // How it is sent: test/usage-sender.test.ts. That the service keeps it: test/usage.test.ts.
 import './chance.ts';
-import { clearReports, errors } from './fakes/reports.ts'; // (first: see there)
+import { clearReports, counted, errors } from './fakes/reports.ts'; // (first: see there)
 import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SPECTATOR, type NetMessage } from '../src/protocol.ts';
@@ -82,7 +82,7 @@ test('a room that we never got into is not taken for the next one', () => {
   assert.equal(told[0].shared_online_room_id, null);
 });
 
-for (const junk of [undefined, 7, 'a room of my own', 'x'.repeat(5000)]) test(`an id such as ${String(junk).slice(0, 20)} from the host counts for nothing`, () => {
+for (const junk of [undefined, 7, 'a room of my own', 'x'.repeat(5000), `${ROOM} and more`, `more than ${ROOM}`]) test(`an id such as ${String(junk).slice(0, 20)} from the host counts for nothing`, () => {
   const { log: guest } = log();
   guest.isIn(junk);
   assert.equal(guest.room, null);
@@ -320,6 +320,12 @@ test('a match that does not begin though both are ready is an error', async () =
   assert.deepEqual([steps(r.host).at(-1), errors.map((e) => [e.err.message, e.tags.kind])], ['stuck (start)', [['An online match does not begin, though both players are ready', 'stuck-start']]]);
 });
 
+test('a match that takes a moment to begin is not stuck', async () => {
+  const r = await neverBegins();
+  r.pass(STUCK - 2);
+  assert.deepEqual(errors, []);
+});
+
 test('a match waits for a host who changes the config, for as long as they like', async () => {
   const r = await neverBegins();
   r.host.overlay = 'tweaks';
@@ -410,10 +416,11 @@ async function holding(): Promise<Room> {
   return r;
 }
 
-test('a guest who never comes back is told', async () => {
+test('a guest who never comes back is told, and counted', async () => {
   const r = await holding();
   play(r, 40);
   assert.deepEqual(steps(r.host), ['not-back (guest-gone)']);
+  assert.ok(counted.includes('online/not-back'), counted.join());
 });
 
 test('a host who does not want to wait any longer says so', async () => {
@@ -459,6 +466,14 @@ test('a spectator who takes the free seat leaves to do so, and says that once', 
 test('a room that closes by itself is not told as a player who left', async () => {
   const r = await dueling();
   r.host.leaveOnline({ quiet: true });
+  assert.deepEqual(steps(r.host), []);
+});
+
+test('a spectator who goes is not told as a player who left', async () => {
+  const r = await watched();
+  r.watchers[0].leaveOnline();
+  r.settle();
+  assert.equal(r.host.online!.watcherCount, 0);
   assert.deepEqual(steps(r.host), []);
 });
 

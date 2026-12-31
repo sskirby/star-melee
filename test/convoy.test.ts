@@ -592,6 +592,11 @@ test('a convoy whose transports bring nothing by themselves says what all of the
   assert.equal(optionText(c, p, c.kindOf(p).options[0], 0), 'an ace pilot if you stop them all, escorted by 1 ship');
 });
 
+test('the player hears which ship has an ace now that every transport was stopped', () => {
+  const { c, came } = stoppedConvoy(transports), ace = c.state.fleet.find((s) => s.name)!, says = outcomeText(came, ship, campaign.quests.list);
+  assert.ok(says.includes(`The ${ship(ace.id)!.name} is an ace now: ${ace.name}.`), says);
+});
+
 test('the player hears of an ace pilot who finds no ship without one', () => {
   const c = there();
   for (const s of c.state.fleet) s.name = 'Ace';

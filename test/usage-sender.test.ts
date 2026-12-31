@@ -195,6 +195,12 @@ test('of too many steps for one message the newest are sent', async () => {
   assert.deepEqual([stepsIn(sent[0])!.length, stepsIn(sent[0])!.at(-1)], [MAX_ONLINE_STEPS, MAX_ONLINE_STEPS + 4]);
 });
 
+test('a service that takes what we sent is no error', async () => {
+  sendVisit('game');
+  await answered();
+  assert.deepEqual(errors, []);
+});
+
 test('a service that refuses what we sent is an error of ours, with what was wrong', async () => {
   answer = async () => Response.json({ error: 'wrong', wrong: ['visit.browser'] }, { status: 400 });
   sendVisit('game');

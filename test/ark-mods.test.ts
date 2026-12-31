@@ -204,8 +204,8 @@ test('the player reads how many slots are in use, and what opens another', () =>
 
 // ---------------------------------------------------------------- levels
 
-test('raising a mod costs its metal', () => {
-  const c = equip(bare(), { bays: 1 }), cost = raisingCost(c, 'bays')!;
+test('raising a mod costs its metal, whatever else is aboard', () => {
+  const c = equip(bare(), { docks: 1, bays: 1 }), cost = modOf('bays').levels[1].metal!;
   assert.ok(raiseMod(c, 'bays'));
   assert.deepEqual([levelOf(c, 'bays'), c.state.metal], [2, 500 - cost]);
 });
@@ -226,7 +226,7 @@ test('a mod that isn\'t aboard can\'t be raised', () => {
 });
 
 test('a mod that is taken out leaves its slot, and brings back half of what its levels cost', () => {
-  const c = equip(bare(), { bays: 3, docks: 1 }), back = Math.floor((modOf('bays').levels[1].metal! + modOf('bays').levels[2].metal!) / 2);
+  const c = equip(bare(), { docks: 1, bays: 3 }), back = Math.floor((modOf('bays').levels[1].metal! + modOf('bays').levels[2].metal!) / 2);
   assert.equal(refundOf(c, 'bays'), back);
   assert.ok(takeOutMod(c, 'bays'));
   assert.deepEqual([c.state.mods, c.state.metal], [[{ id: 'docks', level: 1 }], 500 + back]);
@@ -610,6 +610,12 @@ test('the best sick bay also takes on a fifth of the crew of each ship that is b
   const each = Math.floor(guarded().builtOf('iron_swarm').crew * 0.2), came = fought(guarded({ sickbay: 3 }), [2], [0, 0, 3]);
   assert.equal(came.recruits, each * 2);
   assert.ok(say(came).includes(`${each * 2} of the crew you beat joined you.`), say(came));
+});
+
+test('those who join from the ships that are beaten are crew of the ark', () => {
+  const crewAfter = (sickbay: number) => { const c = guarded({ sickbay }), { recruits = 0 } = fought(c, [2], [0, 0, 3]); return { crew: c.state.crew, recruits }; };
+  const best = crewAfter(3);
+  assert.equal(best.crew, crewAfter(2).crew + best.recruits); // (both save as many of the ark's own)
 });
 
 test('a salvage yard makes metal every turn', () => {

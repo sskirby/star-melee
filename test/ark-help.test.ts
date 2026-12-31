@@ -345,6 +345,11 @@ test('the best main guns fire once for a ship that is lost', async () => {
   assert.equal(volleysForALoss(p), 1);
 });
 
+test('lesser main guns don\'t fire by themselves for a ship that is lost', async () => {
+  const { p } = await flown({ mods: { guns: 2 } });
+  assert.equal(volleysForALoss(p), 0);
+});
+
 test('the best main guns do so again once a battle is begun again', async () => {
   const { p } = await flown({ mods: { guns: 3 } }), { campaign: mode } = p.game;
   volleysForALoss(p);
