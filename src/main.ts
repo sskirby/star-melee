@@ -14,7 +14,7 @@ import { DrawPace } from './draw-pace.ts';
 import type { Drift } from './foresight.ts';
 import { lowDetail, savingBattery, setSetting, settings, type Settings } from './settings.ts';
 import { Miniature, type MiniatureHazard } from './miniature.ts';
-import { HOLD_SECONDS, Keyboard, watchLookAway, watchTouch } from './input.ts';
+import { HOLD_SECONDS, Keyboard, refuseSwipesBack, watchLookAway, watchTouch } from './input.ts';
 import { needsHomeScreen, ScreenLight, watchFullScreen } from './screen.ts';
 import { ARROWS, boundKeys } from './key-names.ts';
 import { controlsFor, ownKeys, type KeyLayout } from './key-layouts.ts';
@@ -169,6 +169,7 @@ export class Game extends MatchFlow {
     this.oneHumanByTouch();
     watchFullScreen(() => this.render());
     watchLookAway(() => this.lookedAway());
+    refuseSwipesBack(() => this.state !== 'menu' && !(this.state === 'between' && this.current === this.campaign)); // (between its battles a campaign is saved)
     this.sound = new Sound(config.sound);
     this.lobby = new OnlineLobby(this);
     this.ui = standIns?.ui ?? mountUi($('#ui'), this);

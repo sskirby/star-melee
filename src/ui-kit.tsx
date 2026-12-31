@@ -100,18 +100,22 @@ const TAP_SLOP = 10;
 let crowdings = 0;
 if (typeof window !== 'undefined') window.addEventListener('touchstart', (e) => { if (e.touches.length > 1) crowdings++; }, { capture: true, passive: true });
 
+/** A press that lasts longer than this, in ms, clicks without the browser. Safari on an iPhone sends no click after about 1.5 s. */
+const LONG_PRESS = 500;
+
 /**
- * Browsers send no click for a tap while another finger is down (a thumb still resting where the stick was).
- * Such a tap clicks as it lifts; a tap on its own is left to the browser, which knows a tap from a scroll.
+ * Browsers send no click for a tap while another finger is down (a thumb still resting where the stick was), after a
+ * long press, or if the page refused the touch (refuseSwipesBack, src/input.ts).
+ * Such a tap clicks as it lifts; any other is left to the browser, which knows a tap from a scroll.
  */
-function useTapBesideFinger() {
-  // Each finger on the button that may still be a tap: where it landed, whether another was down then, and `crowdings` then.
-  const taps = useRef(new Map<number, { x: number; y: number; beside: boolean; crowdings: number }>());
+function useTapWithoutClick() {
+  // Each finger on the button that may still be a tap: where and when it landed, whether the browser would send no click for it even then, and `crowdings` then.
+  const taps = useRef(new Map<number, { x: number; y: number; at: number; noClick: boolean; crowdings: number }>());
   const strayed = (t: { clientX: number; clientY: number }, from: { x: number; y: number }) => Math.hypot(t.clientX - from.x, t.clientY - from.y) > TAP_SLOP;
   return {
     onTouchStart: (e: ReactTouchEvent) => {
-      const beside = e.touches.length > e.changedTouches.length;
-      for (const t of Array.from(e.changedTouches)) taps.current.set(t.identifier, { x: t.clientX, y: t.clientY, beside, crowdings });
+      const noClick = e.touches.length > e.changedTouches.length || e.defaultPrevented;
+      for (const t of Array.from(e.changedTouches)) taps.current.set(t.identifier, { x: t.clientX, y: t.clientY, at: e.timeStamp, noClick, crowdings });
     },
     onTouchMove: (e: ReactTouchEvent) => {
       for (const t of Array.from(e.changedTouches)) {
@@ -123,7 +127,7 @@ function useTapBesideFinger() {
       const t = e.changedTouches[0], from = taps.current.get(t.identifier);
       taps.current.delete(t.identifier);
       // Another finger may have been down as it landed, be down now, or have come and gone in between.
-      if (!from || !(from.beside || e.touches.length || from.crowdings !== crowdings) || strayed(t, from) || !endedOn(e)) return;
+      if (!from || !(from.noClick || e.touches.length || from.crowdings !== crowdings || e.timeStamp - from.at > LONG_PRESS) || strayed(t, from) || !endedOn(e)) return;
       taps.current.clear(); // another finger on this button was part of the same press
       e.preventDefault(); // no second click from the browser
       e.currentTarget.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window, detail: 1, clientX: t.clientX, clientY: t.clientY })); // (as a browser's own: `click()` looks like a key's)
@@ -140,7 +144,7 @@ export function endedOn(e: ReactTouchEvent): boolean {
 
 /** A button. `big` is the screen's main action; `selected` rings the one the keyboard has picked (the pause menu). */
 export function Button({ big, selected, className, ...props }: ComponentProps<'button'> & { big?: boolean; selected?: boolean }) {
-  return <button {...useTapBesideFinger()} {...props} className={cx(big && 'border-accent-edge bg-accent px-8 py-2.5 text-xl', selected && 'sel outline-2 outline-offset-2 outline-focus', className)} />;
+  return <button {...useTapWithoutClick()} {...props} className={cx(big && 'border-accent-edge bg-accent px-8 py-2.5 text-xl', selected && 'sel outline-2 outline-offset-2 outline-focus', className)} />;
 }
 
 /**

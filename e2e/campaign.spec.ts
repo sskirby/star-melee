@@ -543,6 +543,24 @@ test('a double click on a hex by the edge goes there though the map scrolls, and
   expect(await down()).toBe(far);
 });
 
+test('after picking a mod for the ark the next ones to pick from start at the top of the panel', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 650 });
+  await openGame(page);
+  await page.evaluate(() => {
+    const g = window.kirbyMelee;
+    g.setMode('campaign');
+    window.setOut(7);
+    Object.assign(g.campaign.run!.state, { mods: [], modOffers: [['bays', 'stealth', 'crates'], ['sensors', 'sickbay', 'guns']] });
+    g.campaign.showList('ark');
+  });
+  const panel = page.locator('#map-panel');
+  await panel.evaluate((p) => { p.style.maxHeight = '200px'; p.scrollTop = 9999; });
+  expect(await panel.evaluate((p) => p.scrollTop)).toBeGreaterThan(50);
+  await page.evaluate(() => window.kirbyMelee.campaign.pickMod('crates'));
+  await expect(page.locator('#mod-pick-sensors')).toBeAttached();
+  expect(await panel.evaluate((p) => p.scrollTop)).toBe(0);
+});
+
 test('the map shows its ships and places, and fits beside its panel on a computer and a phone', async ({ page }) => {
   test.setTimeout(90_000);
   await plainPictures(page);

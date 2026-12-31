@@ -440,7 +440,7 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
         g.startsIn = 0;
         for (const s of g.world!.ships) s.invuln = 999;
         g.tick(1 / 60);
-      }, { duel, mods: [...WELL_EQUIPPED, { id: 'codes', level: 1 }] });
+      }, { duel, mods: [...WELL_EQUIPPED.map((m) => (m.id === 'crates' ? { ...m, level: 3 } : m)) /* (with how many are left on the button) */, { id: 'codes', level: 1 }] });
       await expect(page.locator('#ark-bar button').first()).toBeVisible();
       const what = `a battle, ${duel ? 'one' : 'three'} a side`;
       await look(page, what);
