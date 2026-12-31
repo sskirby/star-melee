@@ -1130,8 +1130,7 @@ test('on a phone too low for a large team online, the columns scroll above the m
     g.render();
   });
   const room = page.locator('#players-room');
-  expect(await room.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(20);
-  await room.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+  expect(await room.evaluate((el) => { el.scrollTop = el.scrollHeight; return el.scrollTop; }), 'they scroll').toBeGreaterThan(20);
   expect(await page.evaluate(() => { const at = (sel: string) => document.querySelector(sel)!.getBoundingClientRect(); return at('#menu-bar').top - at('#players-room').bottom; })).toBeGreaterThanOrEqual(0);
   expect(await page.locator('#menu').evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
 });
