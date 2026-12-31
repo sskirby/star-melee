@@ -115,6 +115,34 @@ test('code that moves to a directory is a change of the balance only if a rule i
   assert.equal(addedByMove(CODE, without), 1, 'one that is gone, though that file has the same');
 });
 
+/** The formatter's settings and version, and another library's, before the commit that is looked at. */
+const ALONG = { 'biome.json': '{ "lineWidth": 100 }', 'package.json': '{\n"@biomejs/biome": "1.0.0",\n"three": "1.0.0"\n}' };
+const NEW_SETTINGS = { 'biome.json': '{ "lineWidth": 120 }' };
+const NEW_FORMATTER = { 'package.json': ALONG['package.json'].replace('biome": "1', 'biome": "2') }, NEW_LIBRARY = { 'package.json': ALONG['package.json'].replace('three": "1', 'three": "2') };
+/** What a commit adds to the version that takes a rule's code from `was` to `is`, along with these other files. */
+function addedByCode(was: string, is: string, along: Record<string, unknown> = {}): number {
+  const RULES = 'src/gauntlet/gauntlet.ts';
+  git('rm', '-qr', '--ignore-unmatch', RULES, ...Object.keys(ALONG));
+  const before = commit({ [RULES]: was, ...ALONG }); // (counting from here saves going through all the commits of the other tests)
+  commit({ [FIGHTS]: before }); // the first change, which makes no version 2
+  commit({ [RULES]: is, ...along });
+  return balanceOf(repo, 'HEAD', before)! - 1;
+}
+const PACKED = 'type A = 1 | 2;\nconst worth = (n) => { return n && f(1, 2) };\n';
+const LAID_OUT = 'type A =\n  | 1\n  | 2;\nconst worth = (n) => {\n  return (\n    n &&\n    f(\n      1,\n      2,\n    )\n  );\n};\n';
+
+test('code laid out anew by other settings of the formatter is no change of the balance', () => assert.equal(addedByCode(PACKED, LAID_OUT, NEW_SETTINGS), 0));
+
+test('code laid out anew by another version of the formatter is no change of the balance', () => assert.equal(addedByCode(PACKED, LAID_OUT, NEW_FORMATTER), 0));
+
+test('a rule that changes along with the formatter counts', () => assert.equal(addedByCode(PACKED, LAID_OUT.replace('1,', '3,'), NEW_SETTINGS), 1));
+
+const SUM = 'const sum = (a + b) * c;\n', OTHER_SUM = 'const sum = a + b * c;\n';
+
+test('brackets that change a sum count while the formatter stays the same', () => assert.equal(addedByCode(SUM, OTHER_SUM), 1));
+
+test('brackets that change a sum count when only another library is new', () => assert.equal(addedByCode(SUM, OTHER_SUM, NEW_LIBRARY), 1));
+
 test('a branch merged with all its commits is one change', () => {
   const was = version()!;
   git('switch', '-qc', 'branch');

@@ -48,6 +48,11 @@ const rules = (file: string, json: string, map: boolean): string => {
   return JSON.stringify(file !== CAMPAIGN ? read : map ? [read.signatures, read.flagship, read.retreat] : read.signatures, (key, value: unknown) => (LOOKS.has(key) || (file === MISSIONS && MISSION_LOOKS.has(key)) ? undefined : value));
 };
 
+/** The formatter's settings, and its name on the line of package.json with its version: a commit that changes either may format all the code anew. */
+const FORMAT = 'biome.json', FORMATTER = '@biomejs/biome';
+/** Code without what a formatter adds or takes away: spaces, semicolons, brackets, and a comma or bar at the end or start of a list. */
+const unformatted = (code: string): string => code.replace(/,(?=\s*[)\]}>])/g, '').replace(/([=:<(])\s*\|/g, '$1').replace(/[\s;()]+/g, '');
+
 /** Did git not get to answer: it was stopped, or couldn't start? (Without git at all there is no history to count in, which is an answer.) */
 const noAnswer = (e: unknown): boolean => {
   const { signal, syscall, code } = e as NodeJS.ErrnoException & { signal?: string | null };
@@ -72,6 +77,12 @@ export function balanceOf(repo: string, commit = 'HEAD', first = FIRST): number 
     const lost = was.filter((line) => !kept.has(line)), brought = lost.length ? broughtBy(c) : new Set();
     return was.filter((line) => kept.has(line)).join('\n') === is.join('\n') && lost.every((line) => brought.has(line));
   };
+  /**
+   * Did this commit only format the file anew? It has to change the formatter for that, as `unformatted` doesn't see
+   * brackets that change a sum.
+   */
+  const onlyFormatted = (c: string, file: string): boolean => [['--', FORMAT], [`-G${FORMATTER}`, '--', 'package.json']].some((what) => lines('diff', '--name-only', `${c}^1`, c, ...what).length > 0)
+    && unformatted(git('show', `${c}^1:${file}`)) === unformatted(git('show', `${c}:${file}`));
   const changedBy = (c: string): boolean => {
     const changes = lines('diff', '--name-status', '--no-renames', `${c}^1`, c, '--', ...ALL).map((line) => line.split('\t'));
     const gone = new Set(changes.filter(([how]) => how === 'D').map(([, file]) => file));
@@ -80,6 +91,7 @@ export function balanceOf(repo: string, commit = 'HEAD', first = FIRST): number 
       if (moved.includes(file)) return false;
       if ([...SINCE_SIGNATURES, ...SINCE_SIGNATURES.map((f) => BEFORE[f])].includes(file) && !had(`${c}^1`, 'signature')) return false;
       if ([...SINCE_MAP, ...SINCE_MAP.map((f) => BEFORE[f])].includes(file) && !had(`${c}^1`, 'missions')) return false;
+      if (how === 'M' && file.endsWith('.ts')) return !onlyFormatted(c, file);
       if (how !== 'M' || !file.startsWith('config/')) return true;
       const map = file === CAMPAIGN && had(`${c}^1`, 'missions');
       return rules(file, git('show', `${c}^1:${file}`), map) !== rules(file, git('show', `${c}:${file}`), map);

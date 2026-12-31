@@ -558,6 +558,6 @@ test('the panel with the special rules closes when the other player picks a mode
 
 test('what can\'t send a message is no connection', async () => {
   const game = await browser();
-  // @ts-expect-error the type check knows
-  assert.throws(() => { game.connectOnline({}, 0, 'ABCDE'); }, TypeError);
+  const nothing = {} as Channel; // (a cast, as the type check would refuse it)
+  assert.throws(() => { game.connectOnline(nothing, 0, 'ABCDE'); }, TypeError);
 });
