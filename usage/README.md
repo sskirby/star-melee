@@ -75,6 +75,9 @@ It asks for a key, once in each browser, and without the key the service gives n
 Scores are judged by fights between two people with ships of the game, without tweaks or a special rule.
 Anyone can send the service made-up matches, so look twice at an odd jump.
 
+An online game is a room that somebody tried to join, or tries to join one that never came to it. It went wrong if no match began or went on after its last trouble: different versions, a connection lost in a match, no connection
+at all, a game that stood still, or one that broke down. A wrong code is no trouble. What spectators meet is left out.
+
 The key is the secret `USAGE_PAGE_KEY` of the GitHub repository (Settings, Secrets and variables, Actions): a long random one, as from a password manager.
 The deploy hands it on to the service, so run the workflow "Deploy the usage service" after setting or changing it. Whoever reads the totals without the page sends it along:
 `GET /totals` with the header `authorization: Bearer <key>`.

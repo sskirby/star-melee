@@ -1,7 +1,7 @@
 // What the usage page says (src/usage-page.tsx), worked out from the service's totals (usage/totals.ts) for what is picked on it: how the
 // ships do against their scores, which options earn their place, and who plays. It never touches the page.
 
-import { AGES, DAYS, OPTIONS, type Option, type Slice, type Totals } from '../usage/totals.ts';
+import { AGES, DAYS, OPTIONS, type OnlineTrouble, type Option, type Slice, type Totals } from '../usage/totals.ts';
 import { ROSTER_LINE, winRateAgainst } from './score-line.ts';
 
 /** What is picked at the top of the page. */
@@ -115,8 +115,20 @@ export interface Figures {
   options: OptionFigures[];
   /** How many visits got so far. */
   steps: { label: string; visits: number }[];
+  /** Games in which somebody tried to join, and beside them those where nobody came. Of each trouble, how many games it spoiled, and how many got over it. */
+  online: { games: number; wentWell: number; playedOn: number; wentWrong: number; nobodyCame: number; troubles: { label: string; wentWrong: number; playedOn: number }[] };
   /** Only ships with enough fights. `unused`: in percent. */
   specials: { id: string; fights: number; unused: number }[];
+}
+
+const TROUBLE_LABELS: Record<OnlineTrouble, string> = {
+  versions: 'Different versions of the game, after a release', lost: 'Lost the connection in a match', connecting: 'Could not connect', stuck: 'The game stood still', 'broke-down': 'Got something that could not be played',
+};
+function onlineFigures(totals: Totals, picked: Picked): Figures['online'] {
+  const games = addUp(totals.online, picked, (o) => `${o.outcome}/${o.trouble}`, 'games'), of = (outcome: string, trouble: OnlineTrouble | null = null) => games.get(`${outcome}/${trouble}`)?.games ?? 0;
+  const troubles = (Object.keys(TROUBLE_LABELS) as OnlineTrouble[]).map((t) => ({ label: TROUBLE_LABELS[t], wentWrong: of('went-wrong', t), playedOn: of('played-on', t) }));
+  const wentWell = of('went-well'), playedOn = troubles.reduce((n, t) => n + t.playedOn, 0), wentWrong = troubles.reduce((n, t) => n + t.wentWrong, 0);
+  return { games: wentWell + playedOn + wentWrong, wentWell, playedOn, wentWrong, nobodyCame: of('nobody-came'), troubles };
 }
 
 export function figuresOf(totals: Totals, picked: Picked): Figures {
@@ -143,6 +155,7 @@ export function figuresOf(totals: Totals, picked: Picked): Figures {
     days: Array.from({ length: DAYS }, (_, i) => today - DAYS + 1 + i).map((day) => ({ day, visits: days.get(String(day))?.visits ?? 0 })),
     options: [...options, ...settings].sort((a, b) => FIRST.indexOf(a.verdict) - FIRST.indexOf(b.verdict) || a.changed - b.changed || b.visits - a.visits),
     steps: [{ label: 'Opened the page', visits: visits.visits }, { label: 'Started a match', visits: visits.started }, { label: 'Finished one', visits: visits.finished }, { label: 'Started another', visits: visits.again }],
+    online: onlineFigures(totals, picked),
     specials: [...addUp(totals.specials, picked, (s) => s.ship_id, 'fights', 'unused')].filter(([, s]) => s.fights >= ENOUGH_SPECIAL_FIGHTS)
       .map(([id, { fights, unused }]) => ({ id, fights, unused: (100 * unused) / fights })).sort((a, b) => b.unused - a.unused),
   };

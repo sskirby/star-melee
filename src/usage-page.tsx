@@ -8,7 +8,7 @@ import { loadConfig } from './config.ts';
 import { readShipped } from './shipped-config.ts';
 import { browserStorage, forget, keep } from './storage.ts';
 import { reportError } from './telemetry.ts';
-import { EVERYTHING, figuresOf, headline, versionsIn, type OptionVerdict, type Picked, type ShipFigures } from './usage-figures.ts';
+import { EVERYTHING, figuresOf, headline, versionsIn, type Figures, type OptionVerdict, type Picked, type ShipFigures } from './usage-figures.ts';
 import { USAGE_SERVICE } from './usage-rows.ts';
 
 /** How many ships show until all are asked for. */
@@ -33,6 +33,21 @@ const Kpi = ({ value, children }: { value: string; children: ReactNode }) => <di
 function Bars({ rows, most, unit = '' }: { rows: readonly { label: string; value: number; says?: string }[]; most?: number; unit?: string }) {
   const full = (most ?? Math.max(...rows.map((r) => r.value))) || 1;
   return rows.map(({ label, value, says }) => <div key={label} className="bar"><span>{label}</span><div><u style={{ width: `${(100 * value) / full}%` }} /></div><em>{says ?? round(value)}{unit}</em></div>);
+}
+
+/** How online games went: a bar in three parts, and what the trouble was. */
+function Online({ games, wentWell, playedOn, wentWrong, nobodyCame, troubles }: Figures['online']) {
+  const parts = [['well', 'Went well', wentWell], ['so-so', 'Trouble, but they played on', playedOn], ['wrong', 'Went wrong', wentWrong]] as const;
+  return (
+    <section id="online"><h2>How online games go</h2>
+      <p className="dim">{games ? `${counted(games, 'game')} in which somebody tried to join.` : 'There are none yet.'}{!!nobodyCame && ` In ${counted(nobodyCame, 'more room')} nobody came.`}</p>
+      {!!games && <>
+        <div className="share" aria-hidden="true">{parts.map(([mark, label, n]) => !!n && <div key={label} className={mark} style={{ flexGrow: n }}>{n}</div>)}</div>
+        <div className="key">{parts.map(([mark, label, n]) => <span key={label}><i className={mark} />{label}: {n} ({round((100 * n) / games)}%)</span>)}</div>
+        <table><thead><tr><th>What the trouble was</th><th className="n">Went wrong</th><th className="n">Played on</th></tr></thead>
+          <tbody>{troubles.map((t) => <tr key={t.label}><td>{t.label}</td><td className={t.wentWrong ? 'n spoiled' : 'n'} data-l="went wrong">{t.wentWrong}</td><td className="n" data-l="played on">{t.playedOn}</td></tr>)}</tbody></table>
+      </>}
+    </section>);
 }
 
 function Ship({ ship, name }: { ship: ShipFigures; name: string }) {
@@ -78,6 +93,8 @@ export function UsagePage({ totals, nameOf, onSignOut }: { totals: Totals; nameO
       <section id="days"><h2>Visits a day</h2><p className="dim">The last two weeks (days in UTC), whatever the visits picked above</p>
         <div className="days">{f.days.map(({ day, visits }) => <div key={day}><b>{visits}</b><u style={{ height: (118 * visits) / busiest }} />{new Date(day * DAY_MS).getUTCDate()}</div>)}</div></section>
     </div>
+
+    <Online {...f.online} />
 
     <section id="options"><h2>Which options carry their weight</h2>
       <p className="dim">Of the visits that could use each option: how many changed it. Judged from 150 visits on, or 50 matches for another default.</p>

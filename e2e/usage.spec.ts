@@ -10,6 +10,7 @@ const totals: Totals = {
   visits: [{ ...SLICE, ...VISITS }, { ...TOUCH, ...VISITS, visits: 34 }], modes: [{ ...SLICE, mode: 'gauntlet', melee_sides: 'not-applicable', matches: 40, seconds: 7200 }],
   ships: Array.from({ length: 13 }, (_, i) => ({ ...SLICE, ship_id: i ? `ship_${i}` : 'iron_swarm', fights: 120, won: 100 - i, drawn: 0, scores: 1680, opponent_scores: 1680, visits: 30 })),
   specials: [{ ...SLICE, ship_id: 'mire_leech', fights: 40, unused: 30 }], options: [{ ...SLICE, option: 'hazards', visits: 160, changed: 1 }], values: [],
+  online: [{ ...SLICE, outcome: 'went-well', trouble: null, games: 7 }, { ...SLICE, outcome: 'went-wrong', trouble: 'lost', games: 3 }],
 };
 
 /** As the service sends them. */
@@ -44,7 +45,7 @@ test('the usage page shows the totals, and those of what is picked', async ({ pa
 });
 
 /** Something that each part of the page says, by its id: a name and its numbers (12 visits on the 30th). */
-const SAYS = { modes: 'Gauntlet2.0 h', days: '1230', options: 'Hazards1601%Hardly used', steps: 'Finished one300', specials: 'Mire Leech75%' };
+const SAYS = { modes: 'Gauntlet2.0 h', days: '1230', options: 'Hazards1601%Hardly used', steps: 'Finished one300', specials: 'Mire Leech75%', online: 'Lost the connection in a match30' };
 test('every part of the usage page has its numbers', async ({ page }) => { // (one test: opening the page takes a second)
   await openPage(page);
   await signIn(page);

@@ -36,7 +36,7 @@ const visitsBy = (balance_version: number, visits = 5, visit = {}) => Array.from
 
 test('without any visit there are totals, with nothing in them', async () => {
   const { counted_at: _, ...parts } = await totalsOf();
-  assert.deepEqual(parts, { visits: [], days: [], modes: [], ships: [], specials: [], options: [], values: [] });
+  assert.deepEqual(parts, { visits: [], days: [], modes: [], ships: [], specials: [], options: [], values: [], online: [] });
 });
 
 test('a visit is counted by its version, its device and whether it is the first', async () => {
@@ -243,12 +243,12 @@ test('totals are counted again after an hour, not before', async (t) => {
 
 test('totals that take many rows to count are kept for longer, so that a day reads no more than 2 million', async (t) => {
   t.mock.timers.enable({ apis: ['Date'], now: NOW });
-  const s = service({ rowsRead: 100_000 }); // (for each of the seven parts, so 8.4 hours)
+  const s = service({ rowsRead: 100_000 }); // (for each of the eight parts, so 9.6 hours)
   await totals(s);
-  t.mock.timers.tick(8 * HOUR);
+  t.mock.timers.tick(9 * HOUR);
   assert.equal((await totals(s)).counted_at, NOW);
   t.mock.timers.tick(HOUR);
-  assert.equal((await totals(s)).counted_at, NOW + 9 * HOUR);
+  assert.equal((await totals(s)).counted_at, NOW + 10 * HOUR);
 });
 
 test('totals that came to take more rows are kept for longer from then on', async (t) => {
@@ -338,3 +338,49 @@ for (const [what, key, sql, message] of [
     assert.deepEqual(s.reports.map((r) => r.message), [message]);
   });
 }
+
+type Told = [who: string, step_name: string, step_reason?: string];
+/**
+ * How the totals tell of online games of which the browsers said this, a second apart. 'guest?' does not know the room yet.
+ * After a reload a page is another visit: 'host 2'.
+ */
+async function online(...games: Told[][]): Promise<string[]> {
+  const s = service();
+  for (const told of games) {
+    const room = newId(), visits = new Map<string, { visit: string; steps: number }>();
+    for (const [i, [who, step_name, step_reason = 'not-applicable']] of told.entries()) {
+      const name = who.replace('?', ''), by = visits.get(name) ?? { visit: newId(), steps: 0 };
+      visits.set(name, by);
+      const step = { step_number_in_visit: by.steps++, shared_online_room_id: who.includes('?') ? null : room, shared_online_match_id: null, browser_role: name.split(' ')[0], step_name, step_reason, other_game_version: 'not-applicable', seconds_ago: 1000 - i };
+      assert.equal((await s.send({ ...opened({ visit_id: by.visit, seconds_since_opened: 2000 }), online_steps: [step] })).status, 202);
+    }
+  }
+  return (await totals(s)).online.flatMap((o) => Array<string>(o.games).fill(o.trouble ? `${o.outcome}: ${o.trouble}` : o.outcome)).sort();
+}
+const TOGETHER: Told[] = [['host', 'room-opened', 'new'], ['host', 'joined', 'new'], ['guest', 'joined', 'new']], PLAYING: Told[] = [...TOGETHER, ['host', 'match-began'], ['guest', 'match-began']];
+const LEAVING: Told[] = [['guest', 'left'], ['host', 'other-left', 'left-in-match']], DIFFER: Told[] = [...TOGETHER, ['host', 'versions-differ', 'own-copy-older'], ['guest', 'versions-differ', 'own-copy-newer']];
+const LOST: Told[] = [...PLAYING, ['host', 'connection-lost', 'silent-in-match'], ['guest', 'connection-lost', 'silent-in-match']], STUCK: Told[] = [...PLAYING, ['host', 'stuck', 'fight'], ['guest', 'stuck', 'fight']];
+
+const GAMES: [string, Told[], string[]][] = [
+  ['that they play until one leaves', [...PLAYING, ...LEAVING], ['went-well']],
+  ['in which they meet but do not play', [...TOGETHER, ...LEAVING], ['went-well']],
+  ['to which nobody comes', [['host', 'room-opened', 'new'], ['host', 'connecting-given-up', 'waiting']], ['nobody-came']],
+  ['that they play after the host reloaded for the same version', [...DIFFER, ['host 2', 'room-opened', 'after-reload'], ['guest', 'joined', 'came-back'], ['host 2', 'joined', 'new'], ['host 2', 'match-began']], ['played-on: versions']],
+  ['that different versions end', [...DIFFER, ['guest', 'left']], ['went-wrong: versions']],
+  ['whose guest is lost for good', [...LOST, ['host', 'not-back', 'guest-gone']], ['went-wrong: lost']],
+  ['whose guest was lost and came back', [...LOST, ['guest', 'joined', 'came-back'], ['guest', 'match-went-on'], ['guest', 'left']], ['played-on: lost']],
+  ['whose guest is lost after the match', [...PLAYING, ['host', 'connection-lost', 'closed-between-matches']], ['went-well']],
+  ['that stands still until one leaves', [...STUCK, ...LEAVING], ['went-wrong: stuck']],
+  ['that stood still and went on', [...STUCK, ['host', 'unstuck', 'fight']], ['played-on: stuck']],
+  ['that breaks down', [...PLAYING, ['host', 'broke-down', 'flooded']], ['went-wrong: broke-down']],
+  ['with two troubles, of which the last ends it', [...LOST, ['guest', 'match-went-on'], ['host', 'stuck', 'fight']], ['went-wrong: stuck']],
+  ['whose guest got in at the second try', [['host', 'room-opened', 'new'], ['guest?', 'connecting-failed', 'answer-timeout'], ['guest', 'joined', 'new'], ['guest', 'left']], ['played-on: connecting']],
+  ['that a guest never got into', [['guest?', 'connecting-failed', 'answer-negotiation-failed'], ['guest?', 'connecting-failed', 'answer-negotiation-failed']], ['went-wrong: connecting']],
+  ['with a wrong code', [['guest?', 'connecting-failed', 'connect-peer-unavailable']], []],
+  ['of which only a spectator lost the connection', [...PLAYING, ['spectator', 'connection-lost', 'closed-in-match'], ...LEAVING], ['went-well']],
+];
+for (const [what, told, counted] of GAMES) test(`an online game ${what} counts as ${counted.join() || 'none'}`, async () => assert.deepEqual(await online(told), counted));
+
+test('online games are counted one by one', async () => {
+  assert.deepEqual(await online(PLAYING, LOST, PLAYING), ['went-well', 'went-well', 'went-wrong: lost']);
+});

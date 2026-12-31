@@ -7,7 +7,7 @@
 import type { Database } from './worker.ts';
 
 /** Raise it whenever Totals changes, so that no older ones are shown for them. */
-export const SHAPE = 1;
+export const SHAPE = 2;
 
 const DAY_MS = 24 * 60 * 60_000;
 /** Visits are this many days old at most, by `age`: 0, 1, 2... The last is all that is older. */
@@ -45,7 +45,12 @@ export interface Totals {
   options: (Slice & { option: string; visits: number; changed: number })[];
   /** What the options were set to, by match. Of settings, `setting.<name>`, only what was changed. */
   values: (Slice & { option: string; value: string; matches: number })[];
+  /** Online games: rooms, and tries to join one that never came to it. By the slice of whoever told of it first. `trouble`: the last there was in the game, or null. */
+  online: (Slice & { outcome: OnlineOutcome; trouble: OnlineTrouble | null; games: number })[];
 }
+/** `played-on`: the last trouble was got over. `nobody-came`: a room was opened, and nobody tried to join as far as we know. */
+export type OnlineOutcome = 'went-well' | 'played-on' | 'went-wrong' | 'nobody-came';
+export type OnlineTrouble = 'versions' | 'lost' | 'connecting' | 'stuck' | 'broke-down';
 
 /** Each option, what it is for whoever changes nothing, and what a match (`m`) had, or NULL if it could not have it. */
 export const OPTIONS = {
@@ -82,6 +87,21 @@ const PICKS = `picks AS (
       WHERE m.mode <> 'practice' AND m.browser_role <> 'guest' AND o.value IS NOT NULL
     UNION ALL SELECT m.visit_id, 'setting.' || substr(s.key, 1, ${LONGEST_NAME}), s.value, 1 FROM m, json_each(m.changed_settings_json) s WHERE s.type NOT IN ('array', 'object'))`;
 
+/** What a step (`s`) says of trouble. (A wrong code or a full room is none, and a connection lost between two matches may be somebody who has had enough. Versions have a step of their own.) */
+const TROUBLE = `CASE s.step_name WHEN 'versions-differ' THEN 'versions' WHEN 'stuck' THEN 'stuck' WHEN 'broke-down' THEN 'broke-down'
+    WHEN 'connection-lost' THEN iif(s.step_reason LIKE '%-in-match', 'lost', NULL)
+    WHEN 'connecting-failed' THEN iif(s.step_reason LIKE '%-peer-unavailable' OR s.step_reason LIKE '%-full' OR s.step_reason LIKE '%-older' OR s.step_reason LIKE '%-newer' OR s.step_reason LIKE '%-version', NULL, 'connecting') END`;
+/**
+ * Each online game, by what its players' browsers say. Whoever failed to join has no room yet: that belongs to the next room they got into, or is a game of
+ * its own. `troubled`: the time of the last trouble, and what it was (a time has 13 digits, so that they compare as words). `on`: when it last went on.
+ */
+const GAMES = `s AS (SELECT s.*, COALESCE(shared_online_room_id, (SELECT later.shared_online_room_id FROM online_steps later WHERE later.visit_id = s.visit_id
+      AND later.step_number_in_visit > s.step_number_in_visit AND later.shared_online_room_id IS NOT NULL ORDER BY later.step_number_in_visit LIMIT 1), s.visit_id) AS game
+    FROM online_steps s JOIN v USING (visit_id) WHERE browser_role <> 'spectator'),
+  games AS (SELECT MIN(happened_at || visit_id) AS first, MAX(step_name = 'joined') AS joined, MAX(step_name = 'room-opened') AS opened, MAX(happened_at || ${TROUBLE}) AS troubled,
+      MAX(iif(step_name IN ('match-began', 'match-went-on', 'unstuck'), happened_at, 0)) AS played, MAX(iif(step_name = 'joined', happened_at, 0)) AS last_joined FROM s GROUP BY game),
+  told AS (SELECT substr(first, 14) AS visit_id, joined, opened, substr(troubled, 14) AS trouble, iif(substr(troubled, 14) = 'connecting', MAX(played, last_joined), played) >= CAST(substr(troubled, 1, 13) AS INTEGER) AS went_on FROM games)`;
+
 const SHIP_ID = `substr(ship_id, 1, ${LONGEST_NAME}) AS ship_id`;
 
 /** How to count each part of the totals. */
@@ -105,6 +125,8 @@ const COUNTS: Record<Exclude<keyof Totals, 'counted_at'>, string> = {
     FROM picks JOIN v USING (visit_id) GROUP BY ${SLICE}, option ORDER BY visits DESC`,
   values: `WITH ${VISITS}, ${PLAYED}, ${PICKS} SELECT ${SLICE}, option, substr(value, 1, ${LONGEST_VALUE}) AS value, COUNT(*) AS matches
     FROM picks JOIN v USING (visit_id) GROUP BY ${SLICE}, option, 6 ORDER BY matches DESC`,
+  online: `WITH ${VISITS}, ${GAMES} SELECT ${SLICE}, CASE WHEN went_on THEN 'played-on' WHEN trouble IS NOT NULL THEN 'went-wrong' WHEN joined THEN 'went-well' ELSE 'nobody-came' END AS outcome, trouble, COUNT(*) AS games
+    FROM told JOIN v USING (visit_id) WHERE joined OR opened OR trouble IS NOT NULL GROUP BY ${SLICE}, outcome, trouble ORDER BY games DESC`,
 };
 
 /** The most rows a day that counting may read: Cloudflare allows the whole account, so the leaderboard too, 5 million. */

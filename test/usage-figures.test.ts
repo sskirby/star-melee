@@ -4,10 +4,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { changedSettings, settings } from '../src/settings.ts';
 import { chanceRange, EVERYTHING, figuresOf, headline, SETTING_LABELS, versionsIn, type Picked } from '../src/usage-figures.ts';
-import type { Slice, Totals } from '../usage/totals.ts';
+import type { OnlineOutcome, OnlineTrouble, Slice, Totals } from '../usage/totals.ts';
 
 const SLICE: Slice = { age: 0, balance_version: 61, is_new: 0, has_touch_screen: 0 };
-const NONE: Totals = { counted_at: Date.UTC(2026, 11, 30, 12), visits: [], days: [], modes: [], ships: [], specials: [], options: [], values: [] };
+const NONE: Totals = { counted_at: Date.UTC(2026, 11, 30, 12), visits: [], days: [], modes: [], ships: [], specials: [], options: [], values: [], online: [] };
 const VISITS = { ...SLICE, visits: 10, played: 8, browser_matches: 20, started: 7, finished: 6, again: 4 };
 const figures = (totals: Partial<Totals>, picked: Partial<Picked> = {}) => figuresOf({ ...NONE, ...totals }, { ...EVERYTHING, ...picked });
 
@@ -157,3 +157,19 @@ const HEADLINES: [string, Partial<Totals>][] = [
   ['1 option is hardly used', { visits: [VISITS], options: [{ ...SLICE, option: 'hazards', visits: 200, changed: 0 }] }],
 ];
 for (const [says, totals] of HEADLINES) test(`the page can begin with "${says}"`, () => assert.equal(headline(figures(totals)), says));
+
+const online = (outcome: OnlineOutcome, trouble: OnlineTrouble | null, games: number, slice: Partial<Slice> = {}) => ({ ...SLICE, ...slice, outcome, trouble, games });
+
+test('online games are those in which somebody tried to join, by how they went', () => {
+  const { troubles: _, ...f } = figures({ online: [online('went-well', null, 71), online('played-on', 'versions', 6), online('went-wrong', 'versions', 2), online('went-wrong', 'lost', 3), online('nobody-came', null, 31)] }).online;
+  assert.deepEqual(f, { games: 82, wentWell: 71, playedOn: 6, wentWrong: 5, nobodyCame: 31 });
+});
+
+test('each trouble says how many online games it spoiled, and how many got over it', () => {
+  const { troubles } = figures({ online: [online('played-on', 'versions', 6), online('went-wrong', 'versions', 2)] }).online;
+  assert.deepEqual(troubles.filter((t) => t.wentWrong || t.playedOn), [{ label: 'Different versions of the game, after a release', wentWrong: 2, playedOn: 6 }]);
+});
+
+test('online games go by what is picked', () => {
+  assert.equal(figures({ online: [online('went-well', null, 3), online('went-well', null, 4, { has_touch_screen: 1 })] }, { device: 'touch' }).online.games, 4);
+});
