@@ -36,7 +36,7 @@ tests and `src/hud.ts`; keep them. The config editor keeps ordinary CSS in
 `styles.css`, since it builds its DOM from HTML strings.
 
 On an iPhone with a notch, held sideways, the page reaches the edges of the glass, and `#ui` leaves out the strip at each side that the phone wants kept clear. So give
-widths there with `var(--vw)` (a hundredth of what is left: `max-w-[calc(96*var(--vw))]`), not `vw`. What is `fixed` goes by the whole glass: add `env(safe-area-inset-left)` (or `-right`) to
+widths there with `var(--vw)` (a hundredth of what is left: `max-w-[calc(96*var(--vw))]`), not `vw`. What is `fixed` goes by the whole glass: add `var(--notch-left)` (or `-right`) to
 its place at a side. What is placed in window coordinates (spots of ships) is in something `fixed inset-0`.
 
 ## What the owner wants of every screen

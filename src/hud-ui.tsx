@@ -96,7 +96,7 @@ function CrowdHud({ g, hidden, low, labelled }: GameProps & { hidden: boolean; l
 export const EdgePointers = ({ g }: GameProps) => <><Strips /><EdgePointer id="power-up-pointer" /><EdgePointer id="transport-pointer" /><EdgePointer id="gate-pointer" /><EdgePointer id="wreck-pointer" /><EdgePointer id="ward-pointer" />{g.world?.ward && <RockMarks />}{g.world?.ships.map((_, i) => <EdgePointer key={i} id={`ship-pointer-${i}`} brief />)}</>;
 
 /** What a phone with a notch wants kept clear at its sides, of what is placed by the whole glass, too. */
-const Strips = () => <><div data-keep-clear className="pointer-events-none fixed inset-y-0 left-0 w-[env(safe-area-inset-left)]" /><div data-keep-clear className="pointer-events-none fixed inset-y-0 right-0 w-[env(safe-area-inset-right)]" /></>;
+const Strips = () => <><div data-keep-clear className="pointer-events-none fixed inset-y-0 left-0 w-(--notch-left)" /><div data-keep-clear className="pointer-events-none fixed inset-y-0 right-0 w-(--notch-right)" /></>;
 
 /** The rocks that will hit a ship to protect, at most this many: an arrow where the path of one comes into view, and how many seconds it takes. HudUpdates.updateRocks moves them. */
 const MOST_MARKS = 12;

@@ -42,6 +42,7 @@ class PageDocument extends Target {
   title = 'Star Melee';
   visibilityState = 'visible';
   fullscreenEnabled = false;
+  fullscreenElement: object | null = null;
   body = new PageElement();
   documentElement = this.body;
   activeElement = null;
@@ -62,6 +63,13 @@ class PageLocation {
   get search(): string { return this.url.search; }
   get hash(): string { return this.url.hash; }
   reload(): void { this.reloads++; }
+}
+
+/** What Android's Back goes to: the last one made that is still open. */
+class FakeCloseWatcher extends Target {
+  static open: FakeCloseWatcher[] = [];
+  constructor() { super(); FakeCloseWatcher.open.push(this); }
+  destroy(): void { FakeCloseWatcher.open = FakeCloseWatcher.open.filter((w) => w !== this); }
 }
 
 /** Takes the game's texture jobs and never does them. */
@@ -86,10 +94,19 @@ export function newPage(saved: Record<string, string> = {}, userAgent = 'Node', 
     history: { state: null, replaceState(_state: unknown, _title: string, to: string) { location.url = new URL(to, location.url); } },
   };
   page.window.touch = touch;
+  FakeCloseWatcher.open = [];
+  Object.assign(page.window, { CloseWatcher: FakeCloseWatcher });
+  Object.assign(globalThis, { CloseWatcher: FakeCloseWatcher });
   const globals = { ...page, navigator: { userAgent, language: 'en', ...(printed && { keyboard: { getLayoutMap: async () => new Map(Object.entries(printed)) } }) }, Worker: IdleWorker };
   for (const [name, value] of Object.entries(globals)) Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
   // Nothing here is one of these, but the game asks.
   for (const name of ['HTMLElement', 'HTMLButtonElement', 'HTMLAnchorElement', 'HTMLInputElement', 'HTMLSelectElement', 'HTMLTextAreaElement']) Object.assign(globalThis, { [name]: class {} });
   return page;
+}
+/** Android's Back. Returns whether the page took it: else the browser goes to the page before, or away. */
+export function pressBack(): boolean {
+  const watcher = FakeCloseWatcher.open.pop();
+  watcher?.send('close');
+  return !!watcher;
 }
 export type Page = ReturnType<typeof newPage>;

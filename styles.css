@@ -114,8 +114,11 @@
 @font-face { font-family: "Arrows"; src: local("Arial"), local("DejaVu Sans"); unicode-range: U+2190-2193; }
 
 @layer base {
+  /* What the notch of an iPhone held sideways may cover at each side. Android keeps the whole page clear of its camera by itself (index.html). */
+  :root { --notch-top: env(safe-area-inset-top); --notch-left: env(safe-area-inset-left); --notch-right: env(safe-area-inset-right); }
+  :root.android { --notch-top: 0px; --notch-left: 0px; --notch-right: 0px; }
   /* A hundredth of the width that menus and the HUD have, which on a phone with a notch is less than the window's (#ui in index.html): use it in place of vw. */
-  :root { --vw: calc((100vw - env(safe-area-inset-left) - env(safe-area-inset-right)) / 100); }
+  :root { --vw: calc((100vw - var(--notch-left) - var(--notch-right)) / 100); }
   /* A finger or the mouse on none of what is in it is on the arena. */
   #ui { pointer-events: none; }
   #ui > * { pointer-events: auto; }
@@ -164,7 +167,7 @@ html:is([data-pointer='touch'], [data-pointer='pen']) button.sel:not([aria-press
 /* ---- config tweaks editor
    The editor (src/editor.ts) is plain DOM built from HTML strings, so it keeps
    ordinary CSS rather than utility classes. */
-#tweaks { position: absolute; inset: 0; padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); z-index: 7; display: flex; align-items: center; justify-content: center; background: rgb(2 4 12 / 0.82); }
+#tweaks { position: absolute; inset: 0; padding: 0 var(--notch-right) 0 var(--notch-left); z-index: 7; display: flex; align-items: center; justify-content: center; background: rgb(2 4 12 / 0.82); }
 #tweaks header h1 { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: 1px; }
 #tweaks header .sub { margin: 0; opacity: 0.8; font-size: 13px; }
 #tweaks footer button.big { background: var(--color-accent); border-color: var(--color-accent-edge); }

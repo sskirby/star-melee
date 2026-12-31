@@ -17,7 +17,7 @@ import { DrawPace } from './draw-pace.ts';
 import type { Drift } from './foresight.ts';
 import { changedSettings, lowDetail, savingBattery, setSetting, settings, type Settings } from './settings.ts';
 import { Miniature, type MiniatureHazard } from './miniature.ts';
-import { HOLD_SECONDS, Keyboard, refuseSwipesBack, watchLookAway, watchTouch } from './input.ts';
+import { BackGesture, HOLD_SECONDS, Keyboard, refuseSwipesBack, watchLookAway, watchTouch } from './input.ts';
 import { needsHomeScreen, ScreenLight, watchFullScreen } from './screen.ts';
 import { ARROWS, boundKeys } from './key-names.ts';
 import { controlsFor, ownKeys, type KeyLayout } from './key-layouts.ts';
@@ -150,6 +150,7 @@ export class Game extends MatchFlow {
   homeHint = needsHomeScreen() && !homeHintClosed();
   /** Keeps the screen lit for a host who waits and for spectators, who touch nothing. (Players do.) */
   screenLight = new ScreenLight();
+  private readonly back = new BackGesture(() => { this.pauseOrWait(); });
   /** The frame rate, for whoever has that on: frames drawn in the last half second, per second. */
   fps = { frames: 0, since: 0, text: '' };
   /** Which frames the arena is drawn in. */
@@ -172,7 +173,10 @@ export class Game extends MatchFlow {
     });
     this.touchOnly = this.touchUi;
     this.oneHumanByTouch();
-    watchFullScreen(() => this.render());
+    watchFullScreen(() => {
+      this.render();
+      if (this.touchUi && !document.fullscreenElement) this.lookedAway(); // Android's first Back in a browser only ends full screen
+    });
     watchLookAway(() => this.lookedAway());
     refuseSwipesBack(() => this.leavingLoses);
     this.sound = new Sound(config.sound);
@@ -202,6 +206,7 @@ export class Game extends MatchFlow {
     this.ui.render();
     this.orderShips();
     this.screenLight.keepOn(this.spectating || (this.lobby.role === 'host' && !!this.lobby.pending));
+    this.back.answer(this.touchUi && this.fighting && !this.waitMenu && !this.spectating);
   }
 
   /** Have the ships that come next built ahead: the next match's while a menu is up, so that it starts without a wait. */

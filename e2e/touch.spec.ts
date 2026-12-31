@@ -228,6 +228,18 @@ test.describe('on a phone with a notch', () => {
   });
 });
 
+test.describe('on an Android phone', () => {
+  test.use({ userAgent: 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36' });
+
+  test('the page leaves the camera to Android, and keeps no strip free for it', async ({ page }) => {
+    const devtools = await page.context().newCDPSession(page);
+    await devtools.send('Emulation.setSafeAreaInsetsOverride', { insets: { left: 62, leftMax: 62, top: 20, topMax: 20 } });
+    await openGame(page);
+    await expect(page.locator('meta[name=viewport]')).not.toHaveAttribute('content', /viewport-fit/);
+    expect(await page.locator('#ui').evaluate((el) => { const { left, top, width } = el.getBoundingClientRect(); return [left, top, innerWidth - width]; })).toEqual([0, 0, 0]);
+  });
+});
+
 test('a finger on empty arena is on the canvas, which leaves it none of the browser\'s own moves', async ({ page }) => {
   await openGame(page);
   await page.evaluate(() => { const g = window.starMelee; g.setRendering(false); g.startMatch({ humans: [true, false] }); g.startsIn = 0; g.tick(1 / 60); });

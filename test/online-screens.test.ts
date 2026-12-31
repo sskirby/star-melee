@@ -5,6 +5,7 @@
 import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { words, openGame, type BareGame } from './bare-game.ts';
+import { pressBack } from './fakes/page.ts';
 import { browser, meet, Room, wait, type RoomLink } from './room.ts';
 import { readJson, seatHeld } from './helpers.ts';
 import type { Channel, NetLink } from '../src/net.ts';
@@ -1922,4 +1923,29 @@ for (const online of [false, true]) test(`muted ${online ? 'online, where the ba
   game.render();
   assert.equal(p.text('sound-toggle'), 'Muted');
   assert.equal(p.html('id="sound-toggle"').includes('min-[800px]:max-[1279px]:sr-only'), !online);
+});
+
+/** The player of this browser plays by touch from now on. */
+function byTouch({ game }: BareGame): void { game.touchUi = true; game.render(); }
+
+for (const [seat, sit] of SEATS) test(`Android's Back pauses the duel for both, pressed by the ${seat}`, async () => {
+  const { p, r, them } = await dueling<Hosting | Joined>(sit);
+  byTouch(p);
+  assert.ok(pressBack());
+  r.run(30);
+  assert.deepEqual([p.game.onlinePaused, them.onlinePaused], [true, true]);
+});
+
+test('Android\'s Back opens the box to leave from while the match stands still, and leaves the game once that is open', async () => {
+  const { p } = await waitingAsGuest();
+  byTouch(p);
+  assert.ok(pressBack());
+  assert.equal(p.game.waitMenu, true);
+  assert.equal(pressBack(), false);
+});
+
+test('Android\'s Back leaves the game for a spectator', async () => {
+  const { p } = await watchingLive();
+  byTouch(p);
+  assert.equal(pressBack(), false);
 });
