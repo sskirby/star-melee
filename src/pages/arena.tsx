@@ -133,7 +133,7 @@ function Page({ config, fights, fail }: { config: Config; fights: readonly Saved
 const Header = () => (
   <header className="flex items-center justify-between py-3">
     <SmallLogo />
-    <a className="text-gold underline underline-offset-4" href="../">Play the game</a>
+    <a className="text-gold underline underline-offset-4" href="./">Play the game</a>
   </header>);
 
 const Text = ({ children }: { children: ReactNode }) => <p className="m-0 mb-3 max-w-[68ch] text-md leading-relaxed opacity-85">{children}</p>;

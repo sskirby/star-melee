@@ -909,6 +909,7 @@ writeFileSync(path.join(repo, 'src/leaderboard/gauntlet-replay.ts'), `export fun
 }`);
 const quick = commit(3, 'a stand-in for a release');
 for (const [now, then] of [['src/config/config.ts', 'src/config.ts'], ['src/leaderboard/gauntlet-replay.ts', 'src/gauntlet-replay.ts']]) renameSync(path.join(repo, now), path.join(repo, then));
+writeFileSync(path.join(repo, 'src/day.ts'), '');
 const inOneFolder = commit(3, 'a stand-in for one from before src/ had directories');
 git('merge', '-q', '--no-ff', '-m', 'merge', 'branch');
 
@@ -999,8 +1000,9 @@ test('each run is played again with the release it was played on, which needs no
 
 test('a run of a release from before src/ had directories is still played again', () => {
   const run = { ...JSON.parse(readFileSync(new URL('../tools/good-run.json', import.meta.url), 'utf8')) as SentRun, release: inOneFolder, points: 7, id: 1, sentAt: NOW + 4 * DAY };
-  const [played] = check(repo, [run], { main: 'main', first: bare });
+  const [played, daily] = check(repo, [run, { ...run, id: 2, day: 5 }], { main: 'main', first: bare });
   assert.ok('played' in played && played.played.points === 7, JSON.stringify(played));
+  assert.ok('played' in daily, `a daily run: ${JSON.stringify(daily)}`);
 });
 
 test('a sender is one connection, however many addresses it has', () => {

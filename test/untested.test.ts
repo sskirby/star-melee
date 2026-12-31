@@ -67,7 +67,7 @@ test('a file that only lost lines is not broken', () => {
 
 for (const [how, path] of [['its name', 'src/sim/claw.ts'], ['./ in front', './src/sim/claw.ts'], ['its folder', 'src/sim/'], ['its full path', fileURLToPath(new URL('../src/sim/claw.ts', import.meta.url))]]) {
   test(`one file can be asked for by ${how}`, () => {
-    assert.deepEqual(filesOf(plan(['src/ai/ai.ts', 'src/sim/claw.ts'], [path])), ['src/sim/claw.ts']);
+    assert.deepEqual(filesOf(plan(['src/simple.ts', 'src/sim/claw.ts'], [path])), ['src/sim/claw.ts']);
   });
 }
 

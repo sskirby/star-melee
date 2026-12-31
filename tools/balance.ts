@@ -25,18 +25,6 @@ const BEFORE: Record<string, string> = {
   'src/gauntlet/gauntlet.ts': 'src/gauntlet.ts', 'src/fight-setup/upgrades.ts': 'src/upgrades.ts', 'src/fight-setup/improvements.ts': 'src/improvements.ts',
   'src/gauntlet/gauntlet-map.ts': 'src/gauntlet-map.ts', 'src/gauntlet/gauntlet-fights.ts': 'src/gauntlet-fights.ts',
 };
-/**
- * What such a file held before and after a commit that changed no rule in it, only its place and its imports: no change of the balance.
- * By the names git has for what they held (`git rev-parse <commit>:<file>`), so that a rule that changes with them still counts.
- */
-const SAME_RULES = new Map<string, string>([
-  // Grouping src/ into directories.
-  ['253b3b452b46d6ab9f736bc599f5c71745b6bd5f', 'beef21a313db0206525d65b0adf14be4d8613c9e'],
-  ['0b50d4e2687dbb73ad54f195a56702410c448e55', '339016c435775b4995760762f831eb5d6c6e29be'],
-  ['b0b048abf859d07859f0ca901cd0569b3a8287af', 'b7f2cdc0c3f3fb0fcd79cc2b28af88463bc51c83'],
-  ['ffdfa69af5d2211721ab3bbb99ec9e1af7273f09', '9090c64c896811d6a7f141fbe9eca7c61c03ae57'],
-  ['6823b584628dd7c49f70ef959a58169fb410034c', 'c4c0700fc46db81f3a1d2840151362fedc268e4b'],
-]);
 const ALL = [...DECIDES, ...SINCE_SIGNATURES, ...SINCE_MAP].flatMap((file) => (BEFORE[file] ? [file, BEFORE[file]] : [file]));
 /** Settings that only change what is seen, heard or read, wherever they are in those config files, or that only count in a run for two, which is on no leaderboard. */
 const LOOKS = new Set([
@@ -66,18 +54,30 @@ const noAnswer = (e: unknown): boolean => {
 };
 
 /** The balance version of a commit in the repository at `repo`. Null if its history isn't all there to count in, as in a shallow clone. Throws if git didn't get to answer, so that it is asked again. */
-export function balanceOf(repo: string, commit = 'HEAD', first = FIRST, sameRules: ReadonlyMap<string, string> = SAME_RULES): number | null {
+export function balanceOf(repo: string, commit = 'HEAD', first = FIRST): number | null {
   const git = (...args: string[]): string => execFileSync('git', args, { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024 });
   const lines = (...args: string[]): string[] => git(...args).split('\n').filter(Boolean);
   /** Did the gauntlet have this setting yet? */
   const had = (c: string, setting: 'signature' | 'missions'): boolean => lines('ls-tree', '--name-only', c, 'config/gauntlet.json').length > 0 && setting in (JSON.parse(git('show', `${c}:config/gauntlet.json`)) as object);
+  /** Has a file of the game's code this whole line? */
+  const elsewhere = (c: string, line: string): boolean => {
+    try { return lines('grep', '-hF', '-e', line, c, '--', 'src').includes(line); } catch (e) { if (noAnswer(e)) throw e; return false; }
+  };
+  /**
+   * Did this commit only move the file: is its code as it was, and each line that it lost now in another file?
+   * (Imports and comments don't count, as moving a file always changes the paths in them.)
+   */
+  const sameCode = (c: string, from: string, to: string): boolean => {
+    const code = (at: string) => lines('show', at).filter((line) => !/^\s*(import |\/\/|$)/.test(line));
+    const was = code(`${c}^1:${from}`), is = code(`${c}:${to}`), kept = new Set(is);
+    return was.filter((line) => kept.has(line)).join('\n') === is.join('\n')
+      && was.filter((line) => !kept.has(line)).every((line) => elsewhere(c, line));
+  };
   const changedBy = (c: string): boolean => {
-    const changes = lines('diff', '--raw', '--no-abbrev', '--no-renames', `${c}^1`, c, '--', ...ALL).map((line) => {
-      const [about, file] = line.split('\t'), [, , was, is, how] = about.split(' ');
-      return { was, is, how, file };
-    });
-    const moved = changes.filter(({ file, is }) => { const from = changes.find((o) => o.file === BEFORE[file]); return !!from && sameRules.get(from.was) === is; }).flatMap(({ file }) => [file, BEFORE[file]]);
-    return changes.some(({ how, file }) => {
+    const changes = lines('diff', '--name-status', '--no-renames', `${c}^1`, c, '--', ...ALL).map((line) => line.split('\t'));
+    const gone = new Set(changes.filter(([how]) => how === 'D').map(([, file]) => file));
+    const moved = changes.filter(([how, file]) => how === 'A' && gone.has(BEFORE[file]) && sameCode(c, BEFORE[file], file)).flatMap(([, file]) => [file, BEFORE[file]]);
+    return changes.some(([how, file]) => {
       if (moved.includes(file)) return false;
       if ([...SINCE_SIGNATURES, ...SINCE_SIGNATURES.map((f) => BEFORE[f])].includes(file) && !had(`${c}^1`, 'signature')) return false;
       if ([...SINCE_MAP, ...SINCE_MAP.map((f) => BEFORE[f])].includes(file) && !had(`${c}^1`, 'missions')) return false;

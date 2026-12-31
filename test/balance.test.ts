@@ -69,6 +69,7 @@ test('a signature counts once a gauntlet can offer it, and the rest of the campa
   assert.equal(adds(campaign(1)), 0);
   assert.equal(adds(campaign(2)), 0, 'no gauntlet has it yet');
   assert.equal(adds({ 'src/fight-setup/improvements.ts': 'x' }), 0);
+  assert.equal(adds({ 'src/improvements.ts': 'x' }), 0, 'where it was before src/ had directories');
   assert.equal(adds({ 'config/gauntlet.json': { choices: 4, signature: 0.3 } }), 1);
   assert.equal(adds(campaign(3)), 1);
   assert.equal(adds(campaign(3, 2)), 0, 'its name, and the galaxy\'s places');
@@ -80,7 +81,7 @@ test('a mission counts once a gauntlet has a map, and so do the flagship and the
   const missions = (seconds: number, name = 'A', tow = 1) => ({ 'config/missions.json': { list: [{ id: 'storm', name, text: name, foe: name, seconds }], goals: { tow } } });
   const campaign = (hp: number, places = 1) => ({ 'config/campaign.json': { flagship: { hp }, places } });
   commit({ ...missions(1), ...campaign(1) });
-  assert.equal(adds({ ...missions(2), ...campaign(2), 'src/gauntlet/gauntlet-map.ts': 'x' }), 0, 'no gauntlet has them yet');
+  assert.equal(adds({ ...missions(2), ...campaign(2), 'src/gauntlet/gauntlet-map.ts': 'x', 'src/gauntlet-map.ts': 'x' }), 0, 'no gauntlet has them yet');
   assert.equal(adds({ 'config/gauntlet.json': { choices: 4, signature: 0.3, missions: [] } }), 1);
   assert.equal(adds(missions(3)), 1);
   assert.equal(adds(missions(3, 'B')), 0, 'its name and words');
@@ -90,24 +91,30 @@ test('a mission counts once a gauntlet has a map, and so do the flagship and the
   assert.equal(adds({ 'src/gauntlet/gauntlet-map.ts': 'y' }), 1);
 });
 
-// (One test, as above.)
-test('code that only moved to a directory is no change of the balance, as long as it is on the list of those', () => {
-  const [was, is] = ['src/gauntlet.ts', 'src/gauntlet/gauntlet.ts'], held = (file: string) => git('rev-parse', `HEAD:${file}`);
-  const moves = (code: string) => {
-    commit({ [was]: 'rules' });
-    const before = held(was), old = git('rev-parse', 'HEAD');
-    git('rm', '-q', was);
-    commit({ [is]: code });
-    return { before, from: old };
-  };
-  git('rm', '-q', '--ignore-unmatch', is);
-  const { before, from } = moves('the same rules'), same = new Map([[before, held(is)]]);
-  const added = (list: Map<string, string>) => balanceOf(repo, 'HEAD', first, list)! - balanceOf(repo, from, first, list)!;
-  assert.equal(added(same), 0);
-  assert.equal(added(new Map()), 1, 'one that is on no list');
-  assert.equal(added(new Map([[before, before]])), 1, 'one that became something else');
-  commit({ [is]: 'other rules' });
-  assert.equal(added(same), 1, 'a rule that changes later');
+/** The files of code that count, at their places before src/ had directories, and now. */
+const MOVED = [['src/gauntlet.ts', 'src/gauntlet/gauntlet.ts'], ['src/gauntlet-map.ts', 'src/gauntlet/gauntlet-map.ts'], ['src/gauntlet-fights.ts', 'src/gauntlet/gauntlet-fights.ts'],
+  ['src/upgrades.ts', 'src/fight-setup/upgrades.ts'], ['src/improvements.ts', 'src/fight-setup/improvements.ts']];
+/** Moves them all in one commit, from holding `was` to holding `is`, with `more` files changed, and gives what that adds. */
+function addedByMove(was: string, is: string, more: Record<string, string> = {}): number {
+  git('rm', '-qr', '--ignore-unmatch', ...MOVED.flat());
+  commit(Object.fromEntries(MOVED.map(([old]) => [old, was])));
+  const before = version()!;
+  git('rm', '-q', ...MOVED.map(([old]) => old));
+  commit({ ...Object.fromEntries(MOVED.map(([, now]) => [now, is])), ...more });
+  return version()! - before;
+}
+const CODE = "// See src/a.ts.\nimport { a } from './a.ts';\nconst rule = 1;\nconst id = 2;\n", ELSEWHERE = "// See src/b/a.ts.\nimport { a } from '../b/a.ts';\nconst rule = 1;\nconst id = 2;\n";
+
+test('code that only moved to a directory is no change of the balance', () => assert.equal(addedByMove(CODE, ELSEWHERE), 0));
+
+test('a rule that changes as its file moves is a change of the balance', () => assert.equal(addedByMove(CODE, ELSEWHERE.replace('rule = 1', 'rule = 3')), 1));
+
+test('a line that goes to another file as its file moves is no change of the balance', () => {
+  assert.equal(addedByMove(CODE, ELSEWHERE.replace('const id = 2;\n', ''), { 'src/ids.ts': 'const id = 2;\n' }), 0);
+});
+
+test('a line that is gone once its file has moved is a change of the balance', () => {
+  assert.equal(addedByMove(CODE, ELSEWHERE.replace('const id = 2;\n', ''), { 'src/ids.ts': '' }), 1);
 });
 
 test('a branch merged with all its commits is one change', () => {

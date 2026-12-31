@@ -595,15 +595,7 @@ The comment at the top of each file in `src/` says what it is for.
 
 | Folder | Holds |
 |---|---|
-| `src/` | The game. The files at the top level are the World (`sim.ts`), the computer pilot (`ai.ts`), the page's start (`boot.ts`), the rules of the menu and of matches (`match-flow.ts`), the game and its loop (`main.ts`), menus (`ui.tsx`, with each mode's own screens in its `*-ui.tsx`), the HUD (`hud-ui.tsx`, `hud.ts`), drawing (`render.ts`), sound (`audio.ts`, `synth.ts`) and online play (`online.ts`, `net.ts`, `lockstep.ts`), with what they build on |
-| `src/ai/` | When the computer pilot uses each ability, one file per type, and what it sees coming |
-| `src/sim/` | What happens in a step of the simulation, one file per topic. No DOM: the simulation runs in Node too |
-| `src/match/modes/` | One file per way to play: how it starts, what comes after a fight, who won, and its own keys. |
-| `src/config/abilities/` | One file per ability type: config shape, defaults, what each field does, stat-card wording |
-| `src/render/models/hulls/` | Ship models, one file per hull type, and the parts and shapes they share |
-| `src/render/views/` | How each thing in the arena is drawn, one view class per kind of thing |
-| `src/render/fx/` | The looks of abilities, hits, planets and other effects |
-| `src/config/config-fields/` | What each config field does, for every file but the ships' |
+| `src/` | The game, in a directory for each subject: `CLAUDE.md` lists them (The directories of `src/`) |
 | `config/`, `schemas/` | The JSON the game loads, and the JSON schemas made from its types |
 | `docs/` | The config reference (`mise run docs` writes it) |
 | `test/` | Unit tests (`mise run test`), grouped by what they test |

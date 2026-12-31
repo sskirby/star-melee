@@ -43,7 +43,7 @@ adding to that file or writing a helper of your own.
 
 ### The directories of `src/`
 
-In layers: a file only imports from its own directory and from those above it in this list.
+In layers: a file only imports from its own directory and from those above it in this list. (`match-flow.ts`, `main.ts` and `melee-seating.ts` still import a few from below.)
 
 | Directory | Holds |
 |---|---|

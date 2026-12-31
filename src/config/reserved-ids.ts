@@ -7,5 +7,4 @@ export const RANDOM_SHIP = 'random';
 export const SURPRISE = 'surprise';
 
 /** The two missions that are the gauntlet's own, by their ids: every other one is in config/missions.json. */
-export const RAID = 'convoy';
-export const TUG = 'tug';
+export const RAID = 'convoy', TUG = 'tug';

@@ -1,5 +1,5 @@
 // The game in its page: the loop, what the keys do in a fight and on each screen, drawing and sound. The rules of
-// the menu and of matches are in match-flow.ts, which it extends. The page starts it in boot.ts. Importing this
+// the menu and of matches are in match-flow.ts, which it extends. The page starts it in src/pages/index.ts. Importing this
 // starts nothing, so the unit tests can run it in Node too (test/bare-game.ts).
 
 import { loadConfig } from '../config/config.ts';

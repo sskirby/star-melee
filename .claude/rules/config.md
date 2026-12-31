@@ -4,6 +4,7 @@ paths:
   - "schemas/**"
   - "docs/config-reference.md"
   - "src/config/**"
+  - "src/editor/config-*.ts"
 ---
 
 # Config fields

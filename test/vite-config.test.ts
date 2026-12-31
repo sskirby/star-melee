@@ -163,3 +163,8 @@ for (const page of ['index.html', 'arena.html']) {
 test('the font\'s licence goes with the built site, as it asks', () => {
   assert.equal(inRepository('public/inter-license.txt'), inRepository('node_modules/@fontsource-variable/inter/LICENSE'));
 });
+
+test('no link on the pages goes above the folder that the game is in, which is not the site\'s own', () => {
+  const src = new URL('../src/', import.meta.url), files = readdirSync(src, { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.tsx') && !f.startsWith('pages/tools/'));
+  assert.deepEqual(files.filter((f) => /href=.?["'`]\.\.\//.test(readFileSync(new URL(f, src), 'utf8'))), []);
+});

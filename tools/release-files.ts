@@ -1,5 +1,5 @@
 // Where a release has the files that the check of a leaderboard run needs (tools/leaderboard.ts, tools/replay-run.ts): it plays the run
-// again by the release it was flown on, which may be from before src/ was grouped into directories (January 2027).
+// again by the release it was flown on, which may be from before src/ was grouped into directories (at the end of December 2026).
 
 import { existsSync } from 'node:fs';
 import path from 'node:path';
