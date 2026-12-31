@@ -430,6 +430,15 @@ test('the computer flies for a player who lost the connection, and the others pl
   assert.ok(r.host.toastText!.startsWith('C lost the connection, so the computer flies'), r.host.toastText!);
 });
 
+test('the computer flies for a player who leaves too, and the others read that they left', async () => {
+  const r = await melee(3);
+  ready(r);
+  r.watchers[0].leaveOnline();
+  r.settle();
+  assert.ok(r.host.seating.crowd[2].lost);
+  assert.ok(r.host.toastText!.startsWith('C left, so the computer flies'), r.host.toastText!);
+});
+
 test('a player who is back after losing the connection has the same seat', async () => {
   const { r, back } = await thirdBack();
   assert.deepEqual([back.online!.me, back.state, back.online!.flies], [2, 'playing', 2]);

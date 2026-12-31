@@ -84,6 +84,20 @@ test('a page whose address is only numbers is no site', () => {
   assert.deepEqual([sent[0].usage.visit.referring_site, wrongInUsage(sent[0].usage)], ['other', []]);
 });
 
+for (const [points, touch] of [[0, false], [5, true]] as const) {
+  test(`a screen that takes ${points} fingers at once is told as ${touch ? 'a' : 'no'} touch screen`, (t) => {
+    t.mock.getter(globalThis, 'navigator', () => ({ userAgent: 'Node', maxTouchPoints: points }));
+    sendVisit('game');
+    assert.equal(sent[0].usage.visit.has_touch_screen, touch);
+  });
+}
+
+test('the pixel density of the screen is told, rounded to two places', (t) => {
+  t.mock.property(globalThis, 'devicePixelRatio', 2.625);
+  sendVisit('game');
+  assert.equal(sent[0].usage.visit.pixel_density, 2.63);
+});
+
 test('a match that was only watched is not one that this browser played', () => {
   sendVisit('game');
   sendUsage({ ...MATCH, browser_role: 'spectator' });
@@ -107,8 +121,9 @@ test('a browser that blocks storage does not know how many it played', (t) => {
 test('matches are counted on this browser, for the next visit', () => {
   sendVisit('game');
   sendUsage(MATCH);
+  sendUsage(MATCH);
   sendVisit('game');
-  assert.deepEqual([sent[0], sent[2]].map((s) => s.usage.visit.matches_played_before_at_least), [0, 1]);
+  assert.deepEqual([sent[0], sent[3]].map((s) => s.usage.visit.matches_played_before_at_least), [0, 2]);
 });
 
 test('a match goes out also while the page closes', () => {
@@ -193,6 +208,12 @@ test('of too many steps for one message the newest are sent', async () => {
   await unsent(MAX_ONLINE_STEPS + 5, noConnection);
   sendUsage(MATCH);
   assert.deepEqual([stepsIn(sent[0])!.length, stepsIn(sent[0])!.at(-1)], [MAX_ONLINE_STEPS, MAX_ONLINE_STEPS + 4]);
+});
+
+test('a service that takes what we sent is no error', async () => {
+  sendVisit('game');
+  await answered();
+  assert.deepEqual(errors, []);
 });
 
 test('a service that refuses what we sent is an error of ours, with what was wrong', async () => {
