@@ -148,12 +148,20 @@ for (const [at, name] of [[0, 'the host'], [2, 'the third player']] as const) te
   assert.deepEqual([...hud.matchAll(/data-left="(\d)"/g)].map(([, n]) => Number(n)), order.map((i) => p.game.seating.crowd[i].team.length - 1).filter((n) => n));
 });
 
-test('a spectator of a melee sees everyone\'s box, two on each side, and hears that they get the next free seat', async () => {
-  const { p, r, everyone } = await melee(5, 4);
-  assert.equal(p.game.online!.me, SPECTATOR);
+test('on the menu a spectator of a melee reads only in the status that they are one', async () => {
+  const { p } = await melee(5, 4);
   p.assertSays('net-info', 'Spectator');
   p.assertNeverSays('menu', 'You\'re watching this game');
+});
+
+test('a screen reader tells a spectator of a melee that they get the next free seat', async () => {
+  const { p } = await melee(5, 4);
   p.assertSays('announcer', 'You play as soon as there is a free seat.');
+});
+
+test('a spectator of a melee sees everyone\'s box, two on each side', async () => {
+  const { p, r, everyone } = await melee(5, 4);
+  assert.equal(p.game.online!.me, SPECTATOR);
   ready(r, everyone.slice(0, 4));
   r.run(20);
   assert.match(boxes(p), /Ana.*Bo.*Cy.*Di/);

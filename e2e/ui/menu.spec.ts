@@ -114,7 +114,7 @@ for (const [width, height, touch] of [[1024, 650, false], [667, 311, true]] as c
   /** As a spectator, once a player has left. */
   const freeSeat = (page: Page) => page.evaluate(() => { const g = window.starMelee; g.online!.waiting = true; g.render(); });
 
-  for (const [who, me] of [['a player', 0], ['a spectator', -1]] as const) test(`has room for its longest words, for ${who}`, async ({ page }) => {
+  for (const [who, me] of [['a guest', 1], ['a spectator', -1]] as const) test(`has room for its longest words, for ${who}`, async ({ page }) => {
     await noPixels(page);
     await openGame(page);
     await goOnline(page, me, 'NWXMG');
@@ -130,6 +130,17 @@ for (const [width, height, touch] of [[1024, 650, false], [667, 311, true]] as c
     await freeSeat(page);
     await expect(page.locator('#btn-take-seat')).toBeVisible();
     expect(await lists()).toEqual(before);
+  });
+
+  /** How far the middle of a button is from the middle of the window. */
+  const offCentre = async (page: Page, id: string) => { const { x, width: w } = (await page.locator(id).boundingBox())!; return Math.abs(x + w / 2 - width / 2); };
+
+  for (const [what, id, me] of [['the button to start', '#btn-fight', 0], ['the button to take a free seat', '#btn-take-seat', -1]] as const) test(`${what} is in the middle`, async ({ page }) => {
+    await noPixels(page);
+    await openGame(page);
+    await goOnline(page, me);
+    if (me < 0) await freeSeat(page);
+    expect(await offCentre(page, id)).toBeLessThan(2);
   });
 });
 
