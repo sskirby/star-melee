@@ -59,19 +59,17 @@ export function balanceOf(repo: string, commit = 'HEAD', first = FIRST): number 
   const lines = (...args: string[]): string[] => git(...args).split('\n').filter(Boolean);
   /** Did the gauntlet have this setting yet? */
   const had = (c: string, setting: 'signature' | 'missions'): boolean => lines('ls-tree', '--name-only', c, 'config/gauntlet.json').length > 0 && setting in (JSON.parse(git('show', `${c}:config/gauntlet.json`)) as object);
-  /** Has a file of the game's code this whole line? */
-  const elsewhere = (c: string, line: string): boolean => {
-    try { return lines('grep', '-hF', '-e', line, c, '--', 'src').includes(line); } catch (e) { if (noAnswer(e)) throw e; return false; }
-  };
+  /** The lines that this commit brought to files of the game's code, but for those that only came along with a file that moved. */
+  const broughtBy = (c: string): Set<string> => new Set(lines('diff', '--no-color', '--no-ext-diff', '-M', '-l10000', '-U0', `${c}^1`, c, '--', 'src').filter((line) => line.startsWith('+')).map((line) => line.slice(1)));
   /**
-   * Did this commit only move the file: is its code as it was, and each line that it lost now in another file?
+   * Did this commit only move the file: is its code as it was, and did the commit bring each line that it lost to another file?
    * (Imports and comments don't count, as moving a file always changes the paths in them.)
    */
   const sameCode = (c: string, from: string, to: string): boolean => {
     const code = (at: string) => lines('show', at).filter((line) => !/^\s*(import |\/\/|$)/.test(line));
     const was = code(`${c}^1:${from}`), is = code(`${c}:${to}`), kept = new Set(is);
-    return was.filter((line) => kept.has(line)).join('\n') === is.join('\n')
-      && was.filter((line) => !kept.has(line)).every((line) => elsewhere(c, line));
+    const lost = was.filter((line) => !kept.has(line)), brought = lost.length ? broughtBy(c) : new Set();
+    return was.filter((line) => kept.has(line)).join('\n') === is.join('\n') && lost.every((line) => brought.has(line));
   };
   const changedBy = (c: string): boolean => {
     const changes = lines('diff', '--name-status', '--no-renames', `${c}^1`, c, '--', ...ALL).map((line) => line.split('\t'));

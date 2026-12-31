@@ -105,16 +105,14 @@ function addedByMove(was: string, is: string, more: Record<string, string> = {})
 }
 const CODE = "// See src/a.ts.\nimport { a } from './a.ts';\nconst rule = 1;\nconst id = 2;\n", ELSEWHERE = "// See src/b/a.ts.\nimport { a } from '../b/a.ts';\nconst rule = 1;\nconst id = 2;\n";
 
-test('code that only moved to a directory is no change of the balance', () => assert.equal(addedByMove(CODE, ELSEWHERE), 0));
-
-test('a rule that changes as its file moves is a change of the balance', () => assert.equal(addedByMove(CODE, ELSEWHERE.replace('rule = 1', 'rule = 3')), 1));
-
-test('a line that goes to another file as its file moves is no change of the balance', () => {
-  assert.equal(addedByMove(CODE, ELSEWHERE.replace('const id = 2;\n', ''), { 'src/ids.ts': 'const id = 2;\n' }), 0);
-});
-
-test('a line that is gone once its file has moved is a change of the balance', () => {
-  assert.equal(addedByMove(CODE, ELSEWHERE.replace('const id = 2;\n', ''), { 'src/ids.ts': '' }), 1);
+// (One test, as above.)
+test('code that moves to a directory is a change of the balance only if a rule in it changes too', () => {
+  assert.equal(addedByMove(CODE, ELSEWHERE), 0, 'only its imports and comments change');
+  assert.equal(addedByMove(CODE, ELSEWHERE.replace('rule = 1', 'rule = 3')), 1, 'another rule');
+  assert.equal(addedByMove(CODE, `${ELSEWHERE}const more = 4;\n`), 1, 'one more');
+  const without = ELSEWHERE.replace('const id = 2;\n', '');
+  assert.equal(addedByMove(CODE, without, { 'src/ids.ts': 'const id = 2;\n' }), 0, 'a line that goes to another file');
+  assert.equal(addedByMove(CODE, without), 1, 'one that is gone, though that file has the same');
 });
 
 test('a branch merged with all its commits is one change', () => {
