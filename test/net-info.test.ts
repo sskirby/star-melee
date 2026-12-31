@@ -1,5 +1,6 @@
 // The status line of an online game (src/online/net-info.ts), whatever goes on in the room.
 
+import './chance.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { netInfoText } from '../src/online/net-info.ts';

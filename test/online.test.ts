@@ -555,3 +555,9 @@ test('the panel with the special rules closes when the other player picks a mode
   r.settle();
   assert.deepEqual([guest.mode, guest.sidePage], ['gauntlet', null]);
 });
+
+test('what can\'t send a message is no connection', async () => {
+  const game = await browser();
+  // @ts-expect-error the type check knows
+  assert.throws(() => { game.connectOnline({}, 0, 'ABCDE'); }, TypeError);
+});
