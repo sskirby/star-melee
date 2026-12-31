@@ -9,7 +9,9 @@ on:
     paths:
       - usage/**
       - src/usage-rows.ts
+      - src/sentry-dsn.ts
       - leaderboard/body.ts
+      - leaderboard/report.ts
       - leaderboard/sender.ts
       - tools/cloudflare.ts
       - .github/workflows/usage-deploy.yml

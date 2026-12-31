@@ -1,6 +1,6 @@
 // The service that keeps how the game is played (usage/worker.ts), and what it takes (src/usage-rows.ts).
 import './chance.ts';
-import { test } from 'node:test';
+import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../usage/worker.ts';
 import * as exported from '../usage/worker.ts';
@@ -33,19 +33,23 @@ const played = (match: object = {}): SentUsage => ({
   match: { ...MATCH, ...match, fights: [{ ...FIGHT, ships: [SHIP, { ...SHIP, seat_number: 1, team_number: 1, ship_id: 'custom', ship_score: null, fight_result: 'lost', destroyed_by: 'talon_interceptor' }] }] },
 });
 
-/** The service with an empty database. `limit`: how many messages it takes from each address. */
+/** The service with an empty database. `limit`: how many messages it takes from each address. `reports`: what Sentry has heard from it. */
 function service(limit = Infinity) {
-  const { db, query } = usageDatabase(), asked = new Map<string, number>();
+  const { db, query } = usageDatabase(), asked = new Map<string, number>(), work: Promise<unknown>[] = [];
+  const reports: { message: string; environment: string; release: string; fingerprint: string[]; exception?: { values: { value: string }[] } }[] = [];
+  mock.method(console, 'error', () => {}); // (it logs there, too)
+  mock.method(globalThis, 'fetch', async (_: string, { body }: RequestInit) => { reports.push(JSON.parse((body as string).split('\n')[2])); return new Response('{}'); });
   const SENDING = { limit: async ({ key }: { key: string }) => { asked.set(key, (asked.get(key) ?? 0) + 1); return { success: asked.get(key)! <= limit }; } };
   const ask = async (at: string, init?: RequestInit) => {
-    const res = await worker.fetch(new Request(`https://usage.test${at}`, init), { DB: db, SENDING });
+    const res = await worker.fetch(new Request(`https://usage.test${at}`, init), { DB: db, SENDING, VERSION: { id: 'abc', timestamp: '2026-12-31T00:00:00Z' } }, { waitUntil: (w) => { work.push(w); } });
+    await Promise.all(work);
     assert.equal(res.headers.get('access-control-allow-origin'), '*', 'the game may read every answer');
     return { status: res.status, body: await res.json() as { error?: string; wrong?: string[]; kept?: boolean } };
   };
   const send = (body: unknown, headers: Record<string, string> = {}) =>
     ask('/usage', { method: 'POST', body: typeof body === 'string' ? body : JSON.stringify(body), headers: { 'cf-connecting-ip': '1.2.3.4', 'cf-ipcountry': 'CA', ...headers } });
   const rows = async () => Object.fromEntries(await Promise.all(['visits', 'matches', 'fights', 'fight_ships'].map(async (t) => [t, (await query(`SELECT COUNT(*) AS n FROM ${t}`))[0].n])));
-  return { db, query, ask, send, rows };
+  return { db, query, ask, send, rows, reports };
 }
 
 /** A match of a gauntlet: this many fights of a few ships. */
@@ -114,6 +118,61 @@ test('a match that breaks off halfway into the database leaves nothing there', a
   await s.query('DROP TABLE fight_ships');
   assert.deepEqual(await s.send(played()), { status: 500, body: { error: 'broken' } });
   assert.deepEqual((await s.query('SELECT (SELECT COUNT(*) FROM visits) AS visits, (SELECT COUNT(*) FROM matches) AS matches')).map((r) => ({ ...r })), [{ visits: 0, matches: 0 }]);
+});
+
+test('the owner hears why the service could not keep a message', async () => {
+  const s = service();
+  await s.query('DROP TABLE fight_ships');
+  await s.send(played());
+  const [{ message, exception, ...from }] = s.reports;
+  assert.equal(message, 'The usage service could not keep what a page sent');
+  assert.deepEqual([from.environment, from.release, from.fingerprint], ['usage', 'usage@abc', ['usage', 'request-failed']]);
+  assert.ok(exception!.values[0].value.endsWith('no such table: fight_ships'), exception!.values[0].value);
+});
+
+test('a service that keeps breaking down is reported once in ten minutes', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 11, 31) });
+  const s = service();
+  await s.query('DROP TABLE fight_ships');
+  await s.send(played());
+  await s.send(played());
+  assert.equal(s.reports.length, 1);
+  t.mock.timers.tick(10 * 60_000);
+  await s.send(played());
+  assert.equal(s.reports.length, 2);
+});
+
+test('the owner hears of a day that is full', async () => {
+  const s = service();
+  await s.query('INSERT INTO rows_written_by_day VALUES (CAST(unixepoch() / 86400 AS INTEGER), 50000)');
+  assert.equal((await s.send(opened())).status, 503);
+  assert.deepEqual(s.reports.map((r) => [r.environment, r.release, r.message]), [['usage', 'usage@abc', 'The usage service is at its limit of rows for today, and refuses what would take it over that until midnight UTC']]);
+});
+
+const TROUBLES: Record<string, string> = { 'a broken database': 'DROP TABLE visits', 'a full day': 'INSERT INTO rows_written_by_day VALUES (CAST(unixepoch() / 86400 AS INTEGER), 50000)' };
+for (const [what, sql] of Object.entries(TROUBLES)) test(`with ${what}, a page has its answer before Sentry has taken the report`, { timeout: 10_000 }, async () => {
+  const { db, query } = usageDatabase(), work: Promise<unknown>[] = [];
+  mock.method(console, 'error', () => {});
+  mock.method(globalThis, 'fetch', () => new Promise(() => {}));
+  await query(sql);
+  const env = { DB: db, SENDING: { limit: async () => ({ success: true }) } };
+  assert.ok((await worker.fetch(new Request('https://usage.test/usage', { method: 'POST', body: JSON.stringify(opened()) }), env, { waitUntil: (w) => { work.push(w); } })).status >= 500);
+  assert.equal(work.length, 1, 'Cloudflare lets the report be finished');
+});
+
+test('a full day is reported also just after the service broke down', async () => {
+  const s = service();
+  await s.query('DROP TABLE matches');
+  await s.send(played());
+  await s.query('INSERT INTO rows_written_by_day VALUES (CAST(unixepoch() / 86400 AS INTEGER), 50000)');
+  await s.send(opened());
+  assert.equal(s.reports.length, 2);
+});
+
+test('a message that is refused is not reported by the service', async () => {
+  const s = service();
+  await s.send(opened({ browser: 7 }));
+  assert.deepEqual(s.reports, []);
 });
 
 test('a field that no column is for is left out', async () => {

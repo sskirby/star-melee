@@ -129,8 +129,8 @@ test('a service that refuses what we sent is an error of ours, with what was wro
   assert.deepEqual(errors.map((e) => e.err.message), ['The usage service did not take what we sent: 400 visit.browser']);
 });
 
-for (const status of [429, 503]) {
-  test(`a service that has had enough for now (${status}) is no error`, async () => {
+for (const [status, what] of [[429, 'that hears too much from this address'], [500, 'that broke down'], [503, 'that is full for today']] as const) {
+  test(`a service ${what} (${status}) is no error of the page's`, async () => {
     answer = async () => Response.json({}, { status });
     sendVisit('game');
     await answered();

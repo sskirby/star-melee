@@ -60,6 +60,19 @@ Nothing is ever charged.
 
 The database holds 500 MB. Once it is full, nothing more is kept until old rows are deleted by hand.
 
+## When something goes wrong
+
+Sentry hears of it. The service says each thing once in ten minutes at most, from each copy of it that Cloudflare runs.
+
+| What | Said by | In Sentry's environment |
+|---|---|---|
+| The service broke down over a message, with the error's stack (in the bundle that `wrangler` made) | the service (`leaderboard/report.ts`) | `usage` |
+| A message would have taken it over its rows for the day (Limits, above) | the service | `usage` |
+| The service refused a message, as something in it was wrong | the page that sent it | `production` |
+
+A page says nothing when it can't reach the service, sends too often, or is told that the service has a trouble of its own (any 5xx): its match is then lost.
+Nobody hears of a service that can't even start, as Cloudflare answers for it: that shows in the matches that stop coming.
+
 ## Trying it locally
 
 ```sh
