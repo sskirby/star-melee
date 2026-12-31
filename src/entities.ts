@@ -556,7 +556,7 @@ export type HitBy = { look: string; kinetic: boolean; beam?: BeamLine };
 export interface BeamLine extends Point { angle: Radians; length: number; on?: Point & { id: number } }
 
 export type SimEvent =
-  | { type: 'ability'; id: number; slot: Slot; ability: Ability['type']; look?: string; charge?: number }
+  | { type: 'ability'; id: number; slot: Slot; ability: Ability['type']; look?: string; charge?: number; /** One more volley of a burst that was fired before. */ goesOn?: true }
   | { type: 'charge'; id: number; slot: Slot; time: number; color: Color }
   /** The pilot pressed an ability's key without the energy to pay for it. */
   | { type: 'refused'; id: number; slot: Slot }

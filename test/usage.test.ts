@@ -1,52 +1,55 @@
 // The service that keeps how the game is played (usage/worker.ts), and what it takes (src/usage-rows.ts).
 import './chance.ts';
-import { test } from 'node:test';
+import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../usage/worker.ts';
 import * as exported from '../usage/worker.ts';
-import { MAX_USAGE_LENGTH, wrongInUsage, type FightShipRow, type MatchRow, type SentUsage, type VisitRow } from '../src/usage-rows.ts';
+import { matchesAtLeast, MAX_USAGE_LENGTH, wrongInUsage, type FightShipRow, type MatchRow, type SentUsage, type VisitRow } from '../src/usage-rows.ts';
 import { GOAL_KINDS } from '../src/goals.ts';
 import { SKILLS } from '../src/skill.ts';
 import type { CentralBodyKind } from '../src/types.ts';
+import { newId } from '../src/util.ts';
 import { usageDatabase } from './fakes/d1.ts';
 
-const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-
 const VISIT: VisitRow = {
-  visit_id: uuid(1), page_name: 'game', game_version: 'a'.repeat(40), balance_version: 61, matches_played_before: '1-4', browser: 'mobile-safari', operating_system: 'iOS',
+  visit_id: newId(), page_name: 'game', game_version: 'a'.repeat(40), balance_version: 61, matches_played_before_at_least: 2, browser: 'mobile-safari', operating_system: 'iOS',
   screen_width: 844, screen_height: 390, window_width: 756, window_height: 308, pixel_density: 2.625, has_touch_screen: true, referring_site: 'news.ycombinator.com',
 };
 const MATCH: MatchRow = {
-  match_id: uuid(2), shared_online_match_id: null, browser_role: 'local', mode: 'melee', melee_sides: 'duel', team_goal: 'not-applicable', difficulty: 'not-applicable', human_count: 1, computer_count: 1,
+  match_id: newId(), shared_online_match_id: null, browser_role: 'local', mode: 'melee', melee_sides: 'duel', team_goal: 'not-applicable', difficulty: 'not-applicable', human_count: 1, computer_count: 1,
   hazard_level: 'normal', special_rule: 'none', has_changing_central_body: false, was_finished: true, seconds_played: 70,
   changed_settings_json: { cameraShake: 0.5, jokes: false }, tweaked_field_names_json: ['ships/talon_interceptor.primary.damage'], other_changed_options_json: { custom: { asteroids: 'many' } },
 };
 const SHIP: FightShipRow = {
-  seat_number: 0, ship_number_in_seat: 0, team_number: 0, ship_id: 'talon_interceptor', ship_score: 20, how_ship_was_picked: 'chosen', pilot_kind: 'human', fight_result: 'won', crew_percent_at_start: 100,
+  seat_number: 0, ship_number_in_seat: 0, team_number: 0, ship_id: 'talon_interceptor', ship_score: 20, pilot_kind: 'human', fight_result: 'won', crew_percent_at_start: 100,
   crew_percent_at_end: 40, seconds_alive: 65, destroyed_by: 'nothing', primary_ability_uses: 31, special_ability_uses: 4, upgrade_ids_json: ['gyros'],
 };
 const FIGHT = { fight_number_in_match: 1, gauntlet_stop_kind: 'not-applicable', mission_id: 'not-applicable', central_body_kind: 'planet', seconds_fought: 65 } as const;
 
-const opened = (visit: object = {}): SentUsage => ({ is_trial: false, seconds_since_opened: 0, visit: { ...VISIT, ...visit }, match: null });
+const opened = (visit: object = {}): SentUsage => ({ is_trial: false, visit: { ...VISIT, seconds_since_opened: 0, ...visit }, match: null });
 /** A match of one fight between a player's ship and the computer's. */
 const played = (match: object = {}): SentUsage => ({
-  ...opened(), seconds_since_opened: 90,
+  ...opened({ seconds_since_opened: 90 }),
   match: { ...MATCH, ...match, fights: [{ ...FIGHT, ships: [SHIP, { ...SHIP, seat_number: 1, team_number: 1, ship_id: 'custom', ship_score: null, fight_result: 'lost', destroyed_by: 'talon_interceptor' }] }] },
 });
 
-/** The service with an empty database. `limit`: how many messages it takes from each address. */
+/** The service with an empty database. `limit`: how many messages it takes from each address. `reports`: what Sentry has heard from it. */
 function service(limit = Infinity) {
-  const { db, query } = usageDatabase(), asked = new Map<string, number>();
+  const { db, query } = usageDatabase(), asked = new Map<string, number>(), work: Promise<unknown>[] = [];
+  const reports: { message: string; environment: string; release: string; fingerprint: string[]; exception?: { values: { value: string }[] } }[] = [];
+  mock.method(console, 'error', () => {}); // (it logs there, too)
+  mock.method(globalThis, 'fetch', async (_: string, { body }: RequestInit) => { reports.push(JSON.parse((body as string).split('\n')[2])); return new Response('{}'); });
   const SENDING = { limit: async ({ key }: { key: string }) => { asked.set(key, (asked.get(key) ?? 0) + 1); return { success: asked.get(key)! <= limit }; } };
   const ask = async (at: string, init?: RequestInit) => {
-    const res = await worker.fetch(new Request(`https://usage.test${at}`, init), { DB: db, SENDING });
+    const res = await worker.fetch(new Request(`https://usage.test${at}`, init), { DB: db, SENDING, VERSION: { id: 'abc', timestamp: '2026-12-31T00:00:00Z' } }, { waitUntil: (w) => { work.push(w); } });
+    await Promise.all(work);
     assert.equal(res.headers.get('access-control-allow-origin'), '*', 'the game may read every answer');
     return { status: res.status, body: await res.json() as { error?: string; wrong?: string[]; kept?: boolean } };
   };
   const send = (body: unknown, headers: Record<string, string> = {}) =>
     ask('/usage', { method: 'POST', body: typeof body === 'string' ? body : JSON.stringify(body), headers: { 'cf-connecting-ip': '1.2.3.4', 'cf-ipcountry': 'CA', ...headers } });
   const rows = async () => Object.fromEntries(await Promise.all(['visits', 'matches', 'fights', 'fight_ships'].map(async (t) => [t, (await query(`SELECT COUNT(*) AS n FROM ${t}`))[0].n])));
-  return { db, query, ask, send, rows };
+  return { db, query, ask, send, rows, reports };
 }
 
 /** A match of a gauntlet: this many fights of a few ships. */
@@ -67,6 +70,17 @@ test('a visit was opened as long before its message as the page says', async (t)
   const s = service();
   await s.send(played());
   assert.deepEqual((await s.query('SELECT opened_at, ended_at FROM visits JOIN matches USING (visit_id)')).map((r) => ({ ...r })), [{ opened_at: 910_000, ended_at: 1_000_000 }]);
+});
+
+const TOLD = [[0, 0], [1, 1], [2, 2], [3, 2], [4, 4], [31, 16], [63, 32], [64, 64], [127, 64], [128, 128], [191, 128], [192, 192], [5000, 4992], [Infinity, 1_000_000], [0.5, 0], [-3, -1], [NaN, -1]];
+for (const [played, told] of TOLD) test(`${played} matches are told as ${told}`, () => assert.equal(matchesAtLeast(played), told));
+
+for (const told of new Set(TOLD.map(([, told]) => told))) test(`the service takes ${told} as the matches played before`, () => {
+  assert.deepEqual(wrongInUsage(opened({ matches_played_before_at_least: told })), []);
+});
+
+for (const exact of [3, 100, 129, -2, 1.5, '1', null]) test(`the service refuses ${JSON.stringify(exact)} as the matches played before`, () => {
+  assert.deepEqual(wrongInUsage(opened({ matches_played_before_at_least: exact })), ['visit.matches_played_before_at_least']);
 });
 
 for (const [said, kept] of [['XX', 'unknown'], ['T1', 'unknown'], ['', 'unknown'], ['DE', 'DE']]) test(`a country that Cloudflare calls "${said}" is kept as ${kept}`, async () => {
@@ -106,6 +120,61 @@ test('a match that breaks off halfway into the database leaves nothing there', a
   assert.deepEqual((await s.query('SELECT (SELECT COUNT(*) FROM visits) AS visits, (SELECT COUNT(*) FROM matches) AS matches')).map((r) => ({ ...r })), [{ visits: 0, matches: 0 }]);
 });
 
+test('the owner hears why the service could not keep a message', async () => {
+  const s = service();
+  await s.query('DROP TABLE fight_ships');
+  await s.send(played());
+  const [{ message, exception, ...from }] = s.reports;
+  assert.equal(message, 'The usage service could not keep what a page sent');
+  assert.deepEqual([from.environment, from.release, from.fingerprint], ['usage', 'usage@abc', ['usage', 'request-failed']]);
+  assert.ok(exception!.values[0].value.endsWith('no such table: fight_ships'), exception!.values[0].value);
+});
+
+test('a service that keeps breaking down is reported once in ten minutes', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 11, 31) });
+  const s = service();
+  await s.query('DROP TABLE fight_ships');
+  await s.send(played());
+  await s.send(played());
+  assert.equal(s.reports.length, 1);
+  t.mock.timers.tick(10 * 60_000);
+  await s.send(played());
+  assert.equal(s.reports.length, 2);
+});
+
+test('the owner hears of a day that is full', async () => {
+  const s = service();
+  await s.query('INSERT INTO rows_written_by_day VALUES (CAST(unixepoch() / 86400 AS INTEGER), 50000)');
+  assert.equal((await s.send(opened())).status, 503);
+  assert.deepEqual(s.reports.map((r) => [r.environment, r.release, r.message]), [['usage', 'usage@abc', 'The usage service is at its limit of rows for today, and refuses what would take it over that until midnight UTC']]);
+});
+
+const TROUBLES: Record<string, string> = { 'a broken database': 'DROP TABLE visits', 'a full day': 'INSERT INTO rows_written_by_day VALUES (CAST(unixepoch() / 86400 AS INTEGER), 50000)' };
+for (const [what, sql] of Object.entries(TROUBLES)) test(`with ${what}, a page has its answer before Sentry has taken the report`, { timeout: 10_000 }, async () => {
+  const { db, query } = usageDatabase(), work: Promise<unknown>[] = [];
+  mock.method(console, 'error', () => {});
+  mock.method(globalThis, 'fetch', () => new Promise(() => {}));
+  await query(sql);
+  const env = { DB: db, SENDING: { limit: async () => ({ success: true }) } };
+  assert.ok((await worker.fetch(new Request('https://usage.test/usage', { method: 'POST', body: JSON.stringify(opened()) }), env, { waitUntil: (w) => { work.push(w); } })).status >= 500);
+  assert.equal(work.length, 1, 'Cloudflare lets the report be finished');
+});
+
+test('a full day is reported also just after the service broke down', async () => {
+  const s = service();
+  await s.query('DROP TABLE matches');
+  await s.send(played());
+  await s.query('INSERT INTO rows_written_by_day VALUES (CAST(unixepoch() / 86400 AS INTEGER), 50000)');
+  await s.send(opened());
+  assert.equal(s.reports.length, 2);
+});
+
+test('a message that is refused is not reported by the service', async () => {
+  const s = service();
+  await s.send(opened({ browser: 7 }));
+  assert.deepEqual(s.reports, []);
+});
+
 test('a field that no column is for is left out', async () => {
   const s = service();
   assert.equal((await s.send(opened({ surprise: JSON.parse(nested(2000)) }))).status, 202);
@@ -113,11 +182,11 @@ test('a field that no column is for is left out', async () => {
 
 test('the service takes no more rows a day than leave the leaderboard its share', async (t) => {
   t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 11, 30) });
-  const s = service(), send = (n: number) => s.send({ ...gauntlet(1, 398), match: { ...gauntlet(1, 398).match!, match_id: uuid(n) } });
-  const answers = await Promise.all(Array.from({ length: 125 }, (_, n) => send(n))); // (at once, so that none can go by an old count)
+  const s = service(), send = () => s.send({ ...gauntlet(1, 398), match: { ...gauntlet(1, 398).match!, match_id: newId() } });
+  const answers = await Promise.all(Array.from({ length: 125 }, send)); // (at once, so that none can go by an old count)
   assert.deepEqual(answers.map((a) => a.status), [...Array(124).fill(202), 503]);
   t.mock.timers.tick(24 * 60 * 60_000);
-  assert.equal((await send(124)).status, 202);
+  assert.equal((await send()).status, 202);
 });
 
 test('the same message sent twice is kept once', async () => {
@@ -129,7 +198,7 @@ test('the same message sent twice is kept once', async () => {
 test('the visit of a second match is not kept again', async () => {
   const s = service();
   await s.send(played());
-  await s.send(played({ match_id: uuid(3) }));
+  await s.send(played({ match_id: newId() }));
   assert.deepEqual(await s.rows(), { visits: 1, matches: 2, fights: 2, fight_ships: 4 });
 });
 
@@ -155,8 +224,9 @@ const WRONG: [string, unknown, string][] = [
   ['a visit without an id', opened({ visit_id: undefined }), 'visit.visit_id'],
   ['a sentence for a browser', opened({ browser: 'hello, <b>you</b>' }), 'visit.browser'],
   ['no word on whether it is a trial', { ...opened(), is_trial: undefined }, 'message.is_trial'],
-  ['a page opened after it was sent', { ...opened(), seconds_since_opened: -1 }, 'message.seconds_since_opened'],
+  ['a page opened after it was sent', opened({ seconds_since_opened: -1 }), 'visit.seconds_since_opened'],
   ['a name for an id', opened({ visit_id: 'sean' }), 'visit.visit_id'],
+  ['an id that the game would not make', opened({ visit_id: '01941f29-7c00-7000-8000-000000000000' }), 'visit.visit_id'],
   ['a word for a yes or no', opened({ has_touch_screen: 'yes' }), 'visit.has_touch_screen'],
   ['a pixel density of 0', opened({ pixel_density: 0 }), 'visit.pixel_density'],
   ['a sentence for the match that both players share', played({ shared_online_match_id: 'hello you' }), 'match.shared_online_match_id'],

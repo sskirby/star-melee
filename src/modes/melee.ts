@@ -72,6 +72,8 @@ export class MeleeMode extends GameMode {
     super.fightOver(result);
   }
 
+  override fightInfo() { return this.mission ? { mission_id: this.mission.id } : {}; }
+
   /** (A mission that failed has no winner, whoever is left.) */
   winners(): number[] {
     const { world } = this.game;

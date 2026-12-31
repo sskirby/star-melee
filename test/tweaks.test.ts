@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { diffPatch, mergePatch } from '../src/merge-patch.ts';
-import { checkTweakFiles, findNull, tweakedReadJson, TweakStore, TWEAKS_KEY, exportTweaks, parseTweaks, countFightFiles, applyTweak, tweakFor } from '../src/tweaks.ts';
+import { checkTweakFiles, findNull, tweakedReadJson, TweakStore, TWEAKS_KEY, exportTweaks, parseTweaks, countFightFiles, applyTweak, ownFiles, tweakedFields, tweakFor } from '../src/tweaks.ts';
 import { loadConfig } from '../src/config.ts';
 import { MIGRATIONS, CONFIG_VERSION, SIGNATURES, migrateTweaks } from '../src/migrations.ts';
 import type { Migration } from '../src/migrations.ts';
@@ -1463,4 +1463,21 @@ test('saved jokes from when they were called roasts are kept', () => {
   const before = 1 + MIGRATIONS.findIndex(({ note }) => note.includes('are called jokes, not roasts')), lines = { topSpeedFraction: 0.2, asteroid: ['{ship} hit a rock'] };
   const { files, warnings } = migrateTweaks({ 'config/game.json': { roasts: lines } }, before);
   assert.deepEqual([files, warnings], [{ 'config/game.json': { jokes: lines } }, []]);
+});
+
+// What the usage service is told of them.
+
+for (const [what, files, names] of [
+  ['a changed value by its path', { 'config/game.json': { physics: { absoluteMaxSpeed: 9 } } }, ['game.physics.absoluteMaxSpeed']],
+  ['a ship\'s, by its file', { 'config/ships/talon_interceptor.json': { crew: 9, secondary: { energyCost: 1 } } }, ['ships/talon_interceptor.crew', 'ships/talon_interceptor.secondary.energyCost']],
+  ['a file that the player added, without its name', { 'config/ships/my_secret.json': { name: 'Mine' } }, ['ships/new']],
+  ['a field that the player added, without its name', { 'config/game.json': { physics: { mySecret: 9 } } }, ['game.physics.new']],
+  ['several additions to one thing, once', { 'config/game.json': { physics: { one: 9, two: 9 } } }, ['game.physics.new']],
+] as [string, TweakFiles, string[]][]) {
+  test(`tweaks are told by name, not value: ${what}`, () => assert.deepEqual(tweakedFields(files, fsRead), names));
+}
+
+test('of the tweaks, sounds, the network and keys are a player\'s own in an online match', () => {
+  const own = { 'config/sound.json': {}, 'config/net.json': {}, 'config/controls.json': {} };
+  assert.deepEqual(ownFiles({ ...own, 'config/game.json': {}, 'config/ships/talon_interceptor.json': {} }), own);
 });

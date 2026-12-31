@@ -25,6 +25,7 @@ import { isOurs, keep } from './storage.ts';
 import type { PlayerPick } from './match-flow.ts';
 import type { Settings } from './settings.ts';
 import { checkKeys, isKeyLayout, isLetters } from './key-layouts.ts';
+import { newId } from './util.ts';
 
 const ARENA_KEY = 'kirbyMelee.arena';
 /** Where the hazard level was kept, before there was more to pick for the arena. */
@@ -229,7 +230,7 @@ export function seatToken(code: string): string {
       if (saved?.code === code && typeof saved.token === 'string' && saved.token) return saved.token;
     } catch { /* blocked, or not ours */ }
   }
-  return [...crypto.getRandomValues(new Uint32Array(4))].map((n) => n.toString(16).padStart(8, '0')).join('');
+  return newId(16);
 }
 
 /** We have the guest's seat in this room, with this token: a reloaded page gets it back with it. */

@@ -5,6 +5,7 @@
 // Cloudflare refuses a Worker that exports anything but its default (types are fine).
 
 import { jsonOf } from '../leaderboard/body.ts';
+import { reportNowAndThen, running, type Version } from '../leaderboard/report.ts';
 import { senderOf } from '../leaderboard/sender.ts';
 import { FIGHT, FIGHT_SHIP, MATCH, MAX_USAGE_LENGTH, VISIT, wrongInUsage, type SentUsage } from '../src/usage-rows.ts';
 
@@ -19,7 +20,10 @@ export interface Env {
   DB: Database;
   /** Counts what each address sent in the last minute (wrangler.json). */
   SENDING: { limit(by: { key: string }): Promise<{ success: boolean }> };
+  VERSION?: Version;
 }
+/** What Cloudflare lets a Worker do besides answering: work on after the answer has gone. */
+interface Context { waitUntil(work: Promise<unknown>): void }
 
 /** What the database refuses a message with that would take it over its rows for the day (usage/migrations). */
 const FULL = 'leaves_the_leaderboard_its_share';
@@ -37,8 +41,8 @@ function insert(db: Database, table: string, columns: readonly string[], rows: r
 }
 
 /** What to do to the database to keep a message that came at `now` from `country`. */
-function keeping(db: Database, { visit, match, seconds_since_opened }: SentUsage, now: number, country: string): Statement[] {
-  const { visit_id } = visit, opened_at = now - seconds_since_opened * 1000;
+function keeping(db: Database, { visit, match }: SentUsage, now: number, country: string): Statement[] {
+  const { visit_id } = visit, opened_at = now - visit.seconds_since_opened * 1000;
   const kept = [insert(db, 'visits', [...Object.keys(VISIT), 'opened_at', 'country'], [{ ...visit, opened_at, country }])];
   if (!match) return kept;
   const { match_id } = match, fights = match.fights.map((f) => ({ ...f, match_id, fight_id: `${match_id}/${f.fight_number_in_match}` }));
@@ -49,7 +53,7 @@ function keeping(db: Database, { visit, match, seconds_since_opened }: SentUsage
     insert(db, 'fight_ships', [...Object.keys(FIGHT_SHIP), 'fight_id'], ships)];
 }
 
-/** How many rows a message takes in the database, with the count of them. */
+/** The most rows that a message adds to the database, with the count of them. (Often one fewer, as the visit is there already: what was really added is only known once the batch is done, too late to refuse it.) */
 const rowsOf = ({ match }: SentUsage): number => 2 + (match ? 1 + match.fights.length + match.fights.flatMap((f) => f.ships).length : 0);
 
 /** The country that Cloudflare says a request comes from, by its two letters. (XX and T1 are its words for not knowing.) */
@@ -58,7 +62,7 @@ function countryOf(request: Request): string {
   return /^[A-Z]{2}$/.test(country) && country !== 'XX' ? country : 'unknown';
 }
 
-async function take(request: Request, env: Env): Promise<Response> {
+async function take(request: Request, env: Env, context: Context): Promise<Response> {
   // (Cloudflare sets this header. The address is only counted, never kept.)
   const { success } = await env.SENDING.limit({ key: senderOf(request.headers.get('cf-connecting-ip') ?? '') });
   if (!success) return answer(429, { error: 'too-often' });
@@ -69,18 +73,22 @@ async function take(request: Request, env: Env): Promise<Response> {
   const now = Date.now(), counted = env.DB.prepare('INSERT INTO rows_written_by_day (day, row_count) VALUES (?, ?) ON CONFLICT (day) DO UPDATE SET row_count = row_count + excluded.row_count')
     .bind(Math.floor(now / DAY_MS), rowsOf(usage));
   try { await env.DB.batch([counted, ...keeping(env.DB, usage, now, countryOf(request))]); } catch (e) {
-    if (String(e).includes(FULL)) return answer(503, { error: 'full-today' });
-    throw e;
+    if (!String(e).includes(FULL)) throw e;
+    context.waitUntil(reportNowAndThen(env.DB, 'full-today', 'The usage service is at its limit of rows for today, and refuses what would take it over that until midnight UTC', running('usage', env.VERSION)));
+    return answer(503, { error: 'full-today' });
   }
   return answer(202, { kept: true });
 }
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, context: Context): Promise<Response> {
     if (new URL(request.url).pathname !== '/usage') return answer(404, { error: 'not-found' });
     // The game sends plain text: a browser asks for leave first (OPTIONS) before it sends JSON to another site.
     if (request.method !== 'POST') return answer(405, { error: 'method' });
-    // (An answer that the game may read, so that it can report it.)
-    return take(request, env).catch((e) => { console.error('could not keep it:', e); return answer(500, { error: 'broken' }); });
+    try { return await take(request, env, context); } catch (cause) {
+      console.error('could not keep it:', cause);
+      context.waitUntil(reportNowAndThen(env.DB, 'request-failed', 'The usage service could not keep what a page sent', { ...running('usage', env.VERSION), cause }));
+      return answer(500, { error: 'broken' });
+    }
   },
 };

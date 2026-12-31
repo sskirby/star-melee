@@ -6,6 +6,7 @@ import type { HeldAction, MatchFlow, PlayerPick } from '../match-flow.ts';
 import type { World } from '../sim.ts';
 import type { DuelResult } from '../teams.ts';
 import type { Input, PlayerKeys, ShipConfig } from '../types.ts';
+import type { FightRow } from '../usage-rows.ts';
 
 /** The ways to play. (On the menu some share a tab: src/modes.ts.) Its screens go by this: src/mode-screens.ts. */
 export type ModeId = 'duel' | 'practice' | 'melee' | 'gauntlet' | 'coop' | 'campaign';
@@ -94,6 +95,12 @@ export abstract class GameMode {
 
   /** Everyone's keys for a step of its fight. */
   played(_inputs: readonly Input[]): void {}
+
+  /** The upgrades that the ship in seat i of the fight that is on has (ids), for the usage service (src/match-usage.ts)... */
+  upgradesOf(_seat: number, _ship: string): readonly string[] { return []; }
+
+  /** ...and what the fight is about, if it is a stop of the gauntlet or a mission. */
+  fightInfo(): Partial<Pick<FightRow, 'gauntlet_stop_kind' | 'mission_id'>> { return {}; }
 
   /** What a report of one of its fights says of it, besides the ships. */
   reportInfo(): Record<string, string> { return {}; }

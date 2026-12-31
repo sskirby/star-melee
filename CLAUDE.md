@@ -299,6 +299,9 @@ fixture (`e2e/fixtures.ts`) answers every GoatCounter and Sentry request, so
 no test sends a real report even with `?telemetry`. Only the check of the live site does, under
 Sentry's environment `live-check`. Count a new kind of event with `countEvent(name)`.
 
+How each match is played (its options, the settings and tweaks, every ship and how it did) goes to a database of our own: `usage/README.md`.
+A new match option needs a place there, in `src/match-usage.ts`: a column, or a line in `otherOptions`. A new setting or tweak goes along by itself.
+
 The owner relies on these reports to see how the game does, so report whatever goes wrong, and keep the noise out:
 
 - **An error** (`reportError`) is only for what we alone can mend, by changing code or configuration: a bug, a broken file,

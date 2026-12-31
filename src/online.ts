@@ -1557,6 +1557,7 @@ export class OnlineSession {
         return;
       }
     }
+    if (n > 0) g.usage?.cameLate();
     this.lock!.startAt(n, msg.p === true, msg.by, msg.goes);
     this.ahead?.startAgain();
     if (msg.ended === true) g.startsIn = -Infinity;
@@ -1826,7 +1827,7 @@ export class OnlineSession {
       g.pauseChoice = 0; g.holdSound(); g.render();
     };
     lock.onTick = (t, ...keys) => {
-      if (!lock.still) recording?.add(keys);
+      if (!lock.still) { recording?.add(keys); g.usage?.step(); }
       if (this.me !== 0 || !this.watcherCount) return;
       if (!this.feed.length) this.feedStart = t;
       this.feed.push(...keys);

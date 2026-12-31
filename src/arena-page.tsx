@@ -15,6 +15,7 @@ import { MarkIcon } from './ship-mark-ui.tsx';
 import type { SavedFight, SavedFights } from './saved-fight.ts';
 import * as sentry from './sentry.ts';
 import { countEvent, reportError, reportPlayerProblem, startTelemetry } from './telemetry.ts';
+import { sendVisit } from './usage-sender.ts';
 import type { Config } from './types.ts';
 import { Button, cx, makerColor, playerColor, Slider, SmallLogo } from './ui-kit.tsx';
 import { clock } from './util.ts';
@@ -204,6 +205,7 @@ function showFrame({ replay }: ArenaPlayer, stage: HTMLElement, inOrder: boolean
 
 async function boot(): Promise<void> {
   startTelemetry(sentry);
+  sendVisit('pilot-arena');
   const root = createRoot($('#arena'));
   const fail = (err: unknown) => {
     const theirs = err instanceof NoWebGLError || err instanceof DownloadError;

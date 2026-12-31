@@ -1,5 +1,5 @@
-// Tells the owner through Sentry that something is wrong with the leaderboard: the service (worker.ts) and the job that
-// checks runs (tools/leaderboard.ts) use this. Never put a player's name in a report.
+// Tells the owner through Sentry that something is wrong with the leaderboard or the usage service (usage/): both services (worker.ts) and
+// the job that checks runs (tools/leaderboard.ts) use this. Never put a player's name in a report.
 
 import { SENTRY_DSN } from '../src/sentry-dsn.ts';
 
@@ -18,7 +18,11 @@ export type Trouble =
   /** The service's timer can't do its work: starting the check, deleting old runs, or counting them. */
   | 'timer-failed'
   /** The service broke down over a request, which was answered with a bare 500. */
-  | 'request-failed';
+  | 'request-failed'
+  /** The usage service refused a message that would have taken it over its rows for the day, as it does until midnight UTC. */
+  | 'full-today';
+
+export type Service = 'leaderboard' | 'usage';
 
 /** The words and the place of an error, as Sentry has them: its `frames` begin with the outermost. */
 export function exceptionOf(message: string, cause: unknown): object {
@@ -29,13 +33,13 @@ export function exceptionOf(message: string, cause: unknown): object {
   return { values: [{ type: name, value: `${message}: ${said}`, ...(frames.length && { stacktrace: { frames } }) }] };
 }
 
-/** What a report can say of its trouble. `cause`: the error behind it, for its stack. `release`: what runs: the commit of a job on GitHub, or the version of the service. */
-export interface About { extra?: Record<string, unknown>; cause?: unknown; release?: string }
+/** What a report can say of its trouble. `cause`: the error behind it, for its stack. `release`: what runs: the commit of a job on GitHub, or the version of the service. `service`: whose trouble it is. */
+export interface About { service?: Service; extra?: Record<string, unknown>; cause?: unknown; release?: string }
 
 /** Send a report. Never throws: a report that fails must not stop what it is about. */
-export async function report(trouble: Trouble, message: string, { extra = {}, cause, release = globalThis.process?.env.GITHUB_SHA }: About = {}): Promise<void> {
+export async function report(trouble: Trouble, message: string, { service = 'leaderboard', extra = {}, cause, release = globalThis.process?.env.GITHUB_SHA }: About = {}): Promise<void> {
   const { origin, username, pathname } = new URL(SENTRY_DSN);
-  const event = { level: 'error', environment: 'leaderboard', platform: cause === undefined ? 'other' : 'javascript', message, release, fingerprint: ['leaderboard', trouble], tags: { trouble }, extra, ...(cause !== undefined && { exception: exceptionOf(message, cause) }) };
+  const event = { level: 'error', environment: service, platform: cause === undefined ? 'other' : 'javascript', message, release, fingerprint: [service, trouble], tags: { trouble }, extra, ...(cause !== undefined && { exception: exceptionOf(message, cause) }) };
   try {
     const res = await fetch(`${origin}/api${pathname}/envelope/?sentry_version=7&sentry_key=${username}`, {
       method: 'POST',
@@ -44,4 +48,20 @@ export async function report(trouble: Trouble, message: string, { extra = {}, ca
     });
     if (!res.ok) console.error(`Sentry did not take the report: ${res.status}`);
   } catch (e) { console.error('Sentry did not take the report:', e); }
+}
+
+/** Which version of a service runs, and since when, as Cloudflare says (`version_metadata` in wrangler.json). */
+export interface Version { id: string; timestamp: string }
+/** What a report says of the version of the service that sent it. */
+export const running = (service: Service, version?: Version): About => ({ service, ...(version && { release: `${service}@${version.id}`, extra: { deployed_at: version.timestamp } }) });
+
+const REPORT_MS = 10 * 60_000;
+/** When this copy of a service last reported each trouble, by its database. (A faulty deploy can leave that out.) */
+const reported = new Map<unknown, Map<Trouble, number>>();
+/** Report this, unless this copy of the service has in the last ten minutes: a database that is down would send a report for every visitor. */
+export async function reportNowAndThen(db: unknown, trouble: Trouble, message: string, about: About): Promise<void> {
+  const times = reported.get(db) ?? new Map<Trouble, number>();
+  if (Date.now() - (times.get(trouble) ?? -Infinity) < REPORT_MS) return;
+  reported.set(db, times.set(trouble, Date.now()));
+  await report(trouble, message, about);
 }

@@ -4,7 +4,7 @@
 CREATE TABLE visits (
   visit_id                  TEXT NOT NULL PRIMARY KEY,
   opened_at                 INTEGER NOT NULL,
-  page_name                 TEXT NOT NULL,     -- 'game', 'pilot-arena', 'hull-gallery' or 'sound-board'
+  page_name                 TEXT NOT NULL,     -- 'game' or 'pilot-arena'
   game_version              TEXT NOT NULL,
   balance_version           INTEGER NOT NULL,  -- 0 if it isn't known
   matches_played_before     TEXT NOT NULL,     -- '0', '1-4', '5-19', '20-99', '100+' or 'unknown'

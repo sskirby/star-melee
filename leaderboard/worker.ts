@@ -20,7 +20,7 @@ import { isKeyLog } from '../src/run-keys.ts';
 import { makeRng } from '../src/util.ts';
 import { jsonOf } from './body.ts';
 import { ERASE } from './erase.ts';
-import { report, type About } from './report.ts';
+import { report, reportNowAndThen, running, type Version } from './report.ts';
 import { FIGHTS, SHIPS } from './roster.ts';
 import { senderOf } from './sender.ts';
 
@@ -41,8 +41,7 @@ export interface Env {
   DELETING: Env['SENDING'];
   /** A token of GitHub's that may start the repository's workflows. Without one, runs wait for GitHub's own timer, which can be hours late. */
   GITHUB_TOKEN?: string;
-  /** Which version of this service runs, and since when (Cloudflare fills it in). */
-  VERSION?: { id: string; timestamp: string };
+  VERSION?: Version;
 }
 /** What Cloudflare lets a Worker do besides answering: work on after the answer has gone. */
 interface Context { waitUntil(work: Promise<unknown>): void }
@@ -192,9 +191,6 @@ async function healthOf(env: Env): Promise<Health> {
   return { runs: null, cleanUp: null, ...Object.fromEntries(results.map(({ part, at, said }) => [part, { at, ...JSON.parse(said) }])) };
 }
 
-/** What a report says of the version of this service that sent it. */
-const running = ({ VERSION }: Pick<Env, 'VERSION'>): About => (VERSION ? { release: `leaderboard@${VERSION.id}`, extra: { deployed_at: VERSION.timestamp } } : {});
-
 /** The workflow that checks runs. */
 const CHECK = 'https://api.github.com/repos/sskirby/star-melee/actions/workflows/leaderboard-check.yml';
 
@@ -215,7 +211,7 @@ async function startCheck({ GITHUB_TOKEN, VERSION }: Env, time: boolean): Promis
   const res = await fetch(`${CHECK}/dispatches`, { method: 'POST', headers, body: JSON.stringify({ ref: 'main' }) });
   if (res.ok) return;
   console.error(`GitHub did not start the check: ${res.status}`); // (in the Worker's log; the timer below asks again)
-  if (time) await report('check-not-started', `GitHub does not start the leaderboard's check: ${res.status}`, running({ VERSION }));
+  if (time) await report('check-not-started', `GitHub does not start the leaderboard's check: ${res.status}`, running('leaderboard', VERSION));
 }
 
 /** How many runs wait, how many of them may be checked now, and the first of those that no check has taken yet. */
@@ -296,10 +292,6 @@ async function erase(request: Request, env: Env): Promise<Response> {
   return answer(200, { deleted: results.map((r) => r.id) });
 }
 
-/** Requests that break down are reported this far apart by each copy of the Worker, or a database that is down would send a report for every visitor. */
-const REPORT_MS = 10 * 60_000;
-const reported = new Map<Database | undefined, number>(); // (a faulty deploy can leave the database out)
-
 async function answerTo(request: Request, env: Env, context: Context): Promise<Response> {
   const url = new URL(request.url);
   if (url.pathname === '/runs/delete') return request.method === 'POST' ? erase(request, env) : answer(405, { error: 'method' });
@@ -321,10 +313,7 @@ export default {
     try { return await answerTo(request, env, context); } catch (cause) {
       const what = `${request.method} ${new URL(request.url).pathname}`; // (one of the addresses above: any other is turned away before it can fail)
       console.error(`could not answer ${what}:`, cause);
-      if (Date.now() - (reported.get(env.DB) ?? -Infinity) >= REPORT_MS) {
-        reported.set(env.DB, Date.now());
-        context.waitUntil(report('request-failed', `The leaderboard could not answer ${what}`, { ...running(env), cause }));
-      }
+      context.waitUntil(reportNowAndThen(env.DB, 'request-failed', `The leaderboard could not answer ${what}`, { ...running('leaderboard', env.VERSION), cause }));
       return answer(500, { error: 'broken' });
     }
   },
@@ -339,7 +328,7 @@ export default {
     const attempt = async (what: string, work: () => Promise<unknown>) => {
       try { await work(); } catch (e) {
         console.error(`could not ${what}:`, e);
-        if (onTheHour) await report('timer-failed', `The leaderboard's timer could not ${what}`, { ...running(env), cause: e });
+        if (onTheHour) await report('timer-failed', `The leaderboard's timer could not ${what}`, { ...running('leaderboard', env.VERSION), cause: e });
       }
     };
     await attempt('start the check', async () => { if ((await waiting(env, scheduledTime)).ready || await unjudged(env, scheduledTime)) await startCheck(env, onTheHour); });

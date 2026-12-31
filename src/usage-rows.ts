@@ -13,7 +13,8 @@ const oneOf = <const W extends string>(...words: W[]): Check<W> => (v): v is W =
 /** A name that the game gave something. Any will do, so that a new ship or hazard needs no new service. (The game has to leave out those that a player made up: this can't tell.) */
 const word: Check<string> = (v): v is string => typeof v === 'string' && /^[A-Za-z0-9][\w.-]{0,59}$/.test(v);
 const hostname: Check<string> = (v): v is string => typeof v === 'string' && /^[\w.-]{1,253}$/.test(v);
-const id: Check<string> = (v): v is string => typeof v === 'string' && /^[0-9a-f-]{36}$/.test(v);
+/** What the game's newId() makes. */
+const id: Check<string> = (v): v is string => typeof v === 'string' && /^[0-9a-f]{16}$/.test(v);
 const bool: Check<boolean> = (v): v is boolean => typeof v === 'boolean';
 const whole = (most: number): Check<number> => (v): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= most;
 const positive = (most: number): Check<number> => (v): v is number => typeof v === 'number' && v > 0 && v <= most;
@@ -25,7 +26,7 @@ export const MAX_JSON = 8000;
 /** The most lists and objects in each other. (SQLite refuses JSON with more than 1,000.) */
 const MAX_DEPTH = 5;
 /** A field's name with where it is, such as ships/talon_interceptor.primary.damage or game.variety.centralBodyTypes[0].weight. */
-const isPath = (v: string) => /^[\w./[\]-]{0,120}$/.test(v);
+const isPath = (v: string) => /^[\w.:/[\]-]{0,120}$/.test(v);
 const plain = (v: unknown, depth = MAX_DEPTH): boolean => (typeof v === 'string' ? isPath(v)
   : typeof v === 'object' && v ? depth > 0 && Object.entries(v).every(([k, inside]) => isPath(k) && plain(inside, depth - 1))
     : v === null || typeof v === 'boolean' || typeof v === 'number');
@@ -33,15 +34,28 @@ const small = (v: unknown) => plain(v) && JSON.stringify(v).length <= MAX_JSON;
 const object: Check<{ [key: string]: Json }> = (v): v is { [key: string]: Json } => typeof v === 'object' && v !== null && !Array.isArray(v) && small(v);
 const names: Check<string[]> = (v): v is string[] => Array.isArray(v) && v.every((one) => typeof one === 'string') && small(v);
 
+/** The most matches that a visit tells of. */
+const MOST_MATCHES = 1_000_000;
+/**
+ * Matches played, rounded down to 0, 1, 2, 4, 8, 16, 32 or a multiple of 64. An exact number would go up from one visit to the next by just what
+ * was played, and so tell which visits are the same person's. -1 if it can't be told.
+ */
+export function matchesAtLeast(matches: number): number {
+  if (!(matches >= 0)) return -1;
+  const most = Math.min(matches, MOST_MATCHES);
+  return most < 1 ? 0 : most < 64 ? 2 ** (31 - Math.clz32(most)) : Math.floor(most / 64) * 64;
+}
+const matchesInSteps: Check<number> = (v): v is number => typeof v === 'number' && v === matchesAtLeast(v);
+
 const DAY_SECONDS = 24 * 60 * 60;
 const pixels = whole(100_000);
 
 export const VISIT = {
   visit_id: id,
-  page_name: oneOf('game', 'pilot-arena', 'hull-gallery', 'sound-board'),
+  page_name: oneOf('game', 'pilot-arena'),
   game_version: word,
   balance_version: whole(1_000_000), // (0 if it isn't known)
-  matches_played_before: oneOf('0', '1-4', '5-19', '20-99', '100+', 'unknown'),
+  matches_played_before_at_least: matchesInSteps,
   browser: word,
   operating_system: word,
   screen_width: pixels,
@@ -62,6 +76,7 @@ export const MATCH = {
   team_goal: oneOf('last', 'tug', 'convoy', 'tow', 'not-applicable'),
   difficulty: oneOf('easy', 'normal', 'hard', 'not-applicable'),
   human_count: whole(100),
+  /** Those in a seat beside the people, not the enemies that a mission, the gauntlet or the campaign brings: `pilot_kind` has every ship's. */
   computer_count: whole(100),
   hazard_level: word,
   special_rule: word,
@@ -87,7 +102,6 @@ export const FIGHT_SHIP = {
   team_number: whole(1000),
   ship_id: word,
   ship_score: orNull(whole(1_000_000)),
-  how_ship_was_picked: oneOf('chosen', 'random', 'drawn', 'given'),
   pilot_kind: oneOf('human', 'computer-easy', 'computer-normal', 'computer-hard'),
   fight_result: oneOf('won', 'lost', 'draw', 'unfinished'),
   crew_percent_at_start: whole(100_000),
@@ -108,14 +122,14 @@ export type FightShipRow = Row<typeof FIGHT_SHIP>;
 export interface SentUsage {
   /** Checked as any other, but not kept: from a copy of the game that isn't the live site, or a browser that a test drives. */
   is_trial: boolean;
-  seconds_since_opened: number;
-  visit: VisitRow;
+  /** With how long ago the page was opened, by which the service tells when that was (opened_at): the clocks of some players' devices are wrong. */
+  visit: VisitRow & { seconds_since_opened: number };
   /** Null when the page has just opened. */
   match: (MatchRow & { fights: (FightRow & { ships: FightShipRow[] })[] }) | null;
 }
 
 /** The most that one match may have. */
-const MAX_FIGHTS = 100, MAX_SHIPS = 400;
+export const MAX_FIGHTS = 100, MAX_SHIPS = 400;
 /** The most characters in a message. */
 export const MAX_USAGE_LENGTH = 200_000;
 
@@ -131,10 +145,10 @@ const isList = (v: unknown, most: number): v is unknown[] => Array.isArray(v) &&
 
 /** What is wrong with a message that came from anywhere, by column. It is a SentUsage if nothing is. */
 export function wrongInUsage(sent: unknown): string[] {
-  const { is_trial, seconds_since_opened, visit, match } = (sent ?? {}) as { [K in keyof SentUsage]?: unknown };
+  const { is_trial, visit, match } = (sent ?? {}) as { [K in keyof SentUsage]?: unknown };
   const wrong = [
-    ...wrongIn('message', { is_trial: bool, seconds_since_opened: whole(1000 * DAY_SECONDS) }, { is_trial, seconds_since_opened }),
-    ...wrongIn('visit', VISIT, visit),
+    ...wrongIn('message', { is_trial: bool }, { is_trial }),
+    ...wrongIn('visit', { ...VISIT, seconds_since_opened: whole(1000 * DAY_SECONDS) }, visit),
   ];
   if (match === null) return wrong;
   const { fights } = (match ?? {}) as { fights?: unknown };

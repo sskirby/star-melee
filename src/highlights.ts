@@ -44,6 +44,9 @@ export class FightLog implements HitRecord {
     this.taken.set(s.id, (this.taken.get(s.id) ?? 0) + lost);
   }
 
+  /** The ship that struck the last blow at this one so far, if that was a ship's. */
+  killerOf(id: number): Killer | null { return this.last.get(id) ?? null; }
+
   /** Add the ships that have been lost since the last look, `step` steps into the fight. (One that is back, as the host of an online match had it alive, was never lost.) */
   look(step: number): void {
     const { losses, world } = this;

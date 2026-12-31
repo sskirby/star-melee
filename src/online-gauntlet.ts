@@ -156,7 +156,9 @@ export class OnlineGauntlet {
     this.setCovered(true);
     if (g.state === 'between') { this.coverPick(); g.render(); return; }
     this.pilots = this.pilotsFor(g.world!, this.run!);
+    const told = !g.usage; // (as they left; not if they have only gone quiet)
     g.beginPlaying();
+    if (told) g.usage!.cameLate();
   }
 
   setCovered(on: boolean): void {

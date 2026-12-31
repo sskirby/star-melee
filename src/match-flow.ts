@@ -11,7 +11,7 @@ import { leaveTrail, reportError } from './telemetry.ts';
 import { loadArena, loadLocalChoices, loadName, saveArena, saveLocalChoices, saveName, type LocalChoices, type PlayerChoice, type RoomToReopen } from './choices.ts';
 import { resultCue, type ResultCue } from './fight-cues.ts';
 import { battleTheme, hazardsWith, type BattleSetting } from './terrain.ts';
-import { checkArena, isCustom, ownArena, ruleOf, sameArena, underRule, type ArenaChoice } from './arena-choice.ts';
+import { checkArena, isCustom, ownArena, ruleOf, sameArena, SURPRISE, underRule, type ArenaChoice } from './arena-choice.ts';
 import type { CustomHazards } from './custom-hazards.ts';
 import type { HazardLevel } from './hazard-level.ts';
 import { isAgainstComputer, isMode, isOnlineMode, tabOf, TABS, type Mode, type Tab } from './modes.ts';
@@ -36,6 +36,8 @@ import type { Fleet } from './fleets.ts';
 import type { Seat } from './seats.ts';
 import { resultOf } from './teams.ts';
 import type { MatchStats } from './telemetry.ts';
+import { newId, percent } from './util.ts';
+import { MatchUsage, type FromPage, type SentMatch } from './match-usage.ts';
 import { countFightFiles, tweaksCampaign, tweaksMissions } from './tweaks.ts';
 import type { SimEvent } from './entities.ts';
 import type { Keyboard } from './input.ts';
@@ -104,9 +106,6 @@ export interface Leaving {
 export type Controller = { human: number } | { ai: AIPilot } | { target: true };
 /** `tweaks`: how many tweaked files they come from (countFightFiles). */
 export type GameFiles = Pick<Config, 'game' | 'ships' | 'teams'> & Partial<Pick<Config, 'gauntlet' | 'campaign' | 'missions'>> & { tweaks?: number };
-
-/** `n` out of `max`, as a whole percentage. */
-export const percent = (n: number, max: number): number => Math.round((100 * n) / max);
 
 /** What else a fight starts with than who sits where. */
 export interface FightStart extends Omit<WorldOptions, 'seed' | 'hazardLevel' | 'theme' | 'endless' | 'maxBodies'> {
@@ -268,6 +267,12 @@ export abstract class MatchFlow {
   abstract trackMatch(): void;
   /** The match that started last, if it is still going, is over. */
   abstract endTracking(how: 'finished' | 'quit'): void;
+  /** What the page knows of how it is set up, for the usage service. */
+  abstract usageFromPage(): FromPage;
+  /** A match has ended, or was left: tell the usage service how it was played. */
+  abstract sendUsage(match: SentMatch): void;
+  /** How the match that is on is being played, from its first fight on. */
+  usage: MatchUsage | null = null;
   /** Sound that a ship of a campaign is built. */
   abstract shipBuilt(): void;
   /** Sound how a fight or match ended. */
@@ -727,6 +732,7 @@ export abstract class MatchFlow {
     world.onEvent = (ev, w) => {
       if (ev.type === 'over' && this.state !== 'playing') return; // the menu's demo counts for nothing
       if (ev.type === 'over') this.duelOver(w, crewStart);
+      this.usage?.happened(ev, w);
       const ahead = this.online?.ahead;
       if (ahead?.truth === w) ahead.confirmed(ev);
       else this.happened(ev, w);
@@ -807,8 +813,25 @@ export abstract class MatchFlow {
   beginPlaying() {
     this.countIn();
     this.state = 'playing';
+    if (this.usage) this.usage.nextFight();
+    else this.usage = new MatchUsage(this, newId(), this.usageFromPage());
     this.setOverlay(null);
     this.keys.clearPressed();
+  }
+
+  /** What the reports call a special rule. (Never by an id that a player made up, here or online, which may be there still once the tweak is gone.) */
+  reportedRule(rule: string | null): string {
+    if (rule === null || rule === SURPRISE) return rule ?? 'none';
+    return this.fightTweaked === 'yes' ? 'tweaked' : this.config.game.arenaRules.some((r) => r.id === rule) ? rule : 'none';
+  }
+
+  /** The match that was on, if one was, has ended or is left, so tell how it was played. `mayGoOn`: Back may bring this page back, but what follows then goes untold, as a match is told once. */
+  endUsage(finished: boolean, { mayGoOn = false } = {}): void {
+    const { usage } = this;
+    if (!mayGoOn) this.usage = null;
+    if (!usage || usage.told) return;
+    usage.told = true;
+    this.sendUsage(usage.end(finished));
   }
 
   /** The countdown starts, if there is one. */
@@ -905,6 +928,7 @@ export abstract class MatchFlow {
         // After an online duel ends the ships just drift; nobody steers them any more.
         const inputs = this.online?.gauntlet.alone && this.state === 'playing' ? this.online.gauntlet.inputsAlone() : this.online && this.state !== 'menu' ? [] : this.controllers.map((c, i) => ('ai' in c ? c.ai.update() : 'human' in c ? this.humanInput(c.human, undefined, i) : {}));
         if (this.state !== 'over') this.recording?.addInputs(inputs); // (the menu's demo too: an error in it is reported with it)
+        if (this.state === 'playing') this.usage?.step();
         if (!world.over) this.current?.played(inputs as Input[]);
         world.step(inputs);
         this.acc -= world.dt;

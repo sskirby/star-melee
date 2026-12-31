@@ -54,8 +54,11 @@ function asked(): Partial<Settings> {
 }
 let address = asked();
 
+/** What is set for whoever sets nothing. */
+const USUAL: Omit<Settings, 'cameraShake'> = { detail: 'auto', frameRate: false, shipGauges: true, shipMarks: 'auto', gravityRings: true, wayOut: true, jokes: true, highlights: true, keyLayout: 'any', customKeys: null, letters: 'auto' };
+
 const worked = (): Settings => ({
-  detail: 'auto', frameRate: false, shipGauges: true, shipMarks: 'auto', gravityRings: true, wayOut: true, jokes: true, highlights: true, keyLayout: 'any', customKeys: null, letters: 'auto',
+  ...USUAL,
   ...picked, ...address,
   /** Unless the player says so, not for one whose system asks for less motion, which can change at any time. */
   get cameraShake() { return picked.cameraShake ?? !lessMotion?.matches; },
@@ -64,6 +67,13 @@ let now = worked();
 
 /** The settings as they are now. (Asked for every frame.) */
 export const settings = (): Readonly<Settings> => now;
+
+/** The settings that this player has otherwise than they come, for the reports. Of keys of their own, only that they have them. */
+export function changedSettings(): { [key: string]: string | boolean } {
+  const { customKeys: _, cameraShake, ...others } = now, usual: Record<string, unknown> = USUAL;
+  const changed = Object.entries(others).filter(([key, value]) => value !== usual[key]);
+  return Object.fromEntries([...changed, ...(cameraShake !== !lessMotion?.matches ? [['cameraShake', cameraShake] as const] : [])]);
+}
 
 export function setSetting<K extends keyof Settings>(key: K, value: Settings[K]): void {
   here = { ...here, [key]: value };

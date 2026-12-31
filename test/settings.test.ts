@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, type BareGame } from './bare-game.ts';
-import { adoptSettings, setSetting, settings } from '../src/settings.ts';
+import { adoptSettings, changedSettings, setSetting, settings } from '../src/settings.ts';
 import type { ControlsConfig, TweakFiles } from '../src/types.ts';
 
 /** The buttons of a setting that are pressed. */
@@ -534,4 +534,25 @@ test('closing the config editor goes back to the settings it was opened from', a
   p.game.openEditor();
   p.game.closeEditor();
   assert.deepEqual([p.game.overlay, p.game.sidePage], ['menu', 'settings']);
+});
+
+test('of the settings, those that are otherwise than they come are told, by name and value', async () => {
+  await openGame();
+  assert.deepEqual(changedSettings(), {});
+  setSetting('detail', 'low');
+  setSetting('jokes', false);
+  assert.deepEqual(changedSettings(), { detail: 'low', jokes: false });
+});
+
+test('keys of a player\'s own are told of, but not which', async () => {
+  await openGame();
+  setSetting('customKeys', {});
+  setSetting('keyLayout', 'custom');
+  assert.deepEqual(changedSettings(), { keyLayout: 'custom' });
+});
+
+test('of the camera shake, only that a player set it themselves otherwise is told', async () => {
+  await openGame();
+  setSetting('cameraShake', false);
+  assert.deepEqual(changedSettings(), { cameraShake: false });
 });
