@@ -145,7 +145,7 @@ function wrongSignature(file: string, ship: ShipConfig): Problem[] {
   const other = SLOTS.find((slot) => change[slot] && change[slot].type !== ship[slot]?.type);
   if (other) return say(`is for an ability of the type "${change[other]!.type}", and the ship ${ship[other] ? `has a ${other} of the type "${ship[other].type}"` : `has no ${other}`}, so it goes without`);
   const { gear: _, ...abilities } = change; // (a ship's own file has none, so the check of one knows of none)
-  const changed = deepMerge(ship, abilities) as ShipConfig, fine = (s: ShipConfig) => new Set([...checkFile('ship', s, 'ship'), ...tooManyShots([file], [s])].map(problemText)), before = fine(ship);
+  const changed = deepMerge(ship, abilities) /* (as withChange does: src/improvements.ts) */, fine = (s: ShipConfig) => new Set([...checkFile('ship', s, 'ship'), ...tooManyShots([file], [s])].map(problemText)), before = fine(ship);
   const [wrong] = [...fine(changed)].filter((text) => !before.has(text));
   return wrong ? say(`doesn't go with the ship's abilities, so it goes without: ${wrong}`).map((p) => ({ ...p, typed: wrong })) : [];
 }

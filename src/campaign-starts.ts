@@ -7,7 +7,7 @@
 import { earnedOf } from './ark-mods.ts';
 import { factionsOf, stepsWon } from './factions.ts';
 import type { Campaign } from './campaign.ts';
-import { keep } from './storage.ts';
+import { keep, readKept } from './storage.ts';
 import { isSkill, SKILLS } from './skill.ts';
 import type { CampaignConfig, CampaignFeat, CampaignStart, Skill } from './types.ts';
 import { startsOf } from './campaign-rules.ts';
@@ -89,8 +89,7 @@ export class StartsStore {
   private unsaved: string | null = null;
 
   load(): StartsRecord {
-    let text = this.unsaved;
-    try { text ??= localStorage.getItem(KEY); } catch { /* blocked */ }
+    const text = this.unsaved ?? readKept(KEY);
     return parseRecord(text);
   }
 

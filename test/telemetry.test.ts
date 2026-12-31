@@ -1,6 +1,7 @@
 import './chance.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { MatchStats, NetStats, onlineNumbers, telemetryOn, whoReports } from '../src/telemetry.ts';
 
 test('only the live site reports, unless the address says otherwise', () => {
@@ -71,3 +72,11 @@ test('online match stats: play lost waiting on the other player, hitches, ping, 
   assert.ok(!('late_keys_share' in onlineNumbers(new MatchStats({ mode: 'duel' }, guest))!), 'only the host knows');
   assert.equal(onlineNumbers(new MatchStats({ mode: 'duel' })), null, 'only online matches have them');
 });
+
+// (Read as text: these start as they load, and the type check doesn't look at the pages in tools/.)
+for (const page of ['src/boot.ts', 'src/arena-page.tsx', 'tools/ship-gallery.html', 'tools/sound-board.html', 'tools/usage.html']) {
+  test(`${page} has its reports say the protocol version`, () => {
+    const text = readFileSync(new URL(`../${page}`, import.meta.url), 'utf8');
+    assert.ok(/start(Telemetry|ErrorReporting)\(sentry, PROTOCOL_VERSION\);/.test(text));
+  });
+}

@@ -5,6 +5,7 @@
 import { type KeyLayout, type Letters, isKeyLayout, isLetters } from './key-layouts.ts';
 import { type OwnKeys, checkKeys } from './key-names.ts';
 import { keep, readKept } from './storage.ts';
+import type { MovedSettings } from './migrations.ts';
 
 export type Detail = 'auto' | 'high' | 'low' | 'battery';
 export const DETAILS: readonly Detail[] = ['auto', 'high', 'low', 'battery'];
@@ -88,8 +89,8 @@ export function setSetting<K extends keyof Settings>(key: K, value: Settings[K])
   if (saveSettings(picked)) here = {};
 }
 
-/** Take over what was set in the config tweaks while these were still there, but for what the player has set since. */
-export function adoptSettings(tweaked: Partial<Settings>): void {
+/** Take over what was set in the config tweaks while these were still there, but for what the player has set since. (The type check fails here if a migration moves out what is no setting any more.) */
+export function adoptSettings(tweaked: Partial<Pick<Settings, keyof MovedSettings>>): void {
   if (!Object.keys(tweaked).length) return;
   picked = { ...tweaked, ...picked };
   now = worked();
@@ -120,7 +121,7 @@ export function lowDetail(): boolean {
 }
 
 /** What the player has set on the Settings page. */
-export function loadSettings(): Partial<Settings> {
+function loadSettings(): Partial<Settings> {
   let saved: any;
   try { saved = JSON.parse(readKept(SETTINGS_KEY) ?? 'null'); } catch { saved = null; }
   const shake = readKept(SHAKE_KEY), out: Partial<Settings> = shake === 'on' || shake === 'off' ? { cameraShake: shake === 'on' } : {};

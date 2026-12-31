@@ -1,6 +1,5 @@
 // Downloads a JSON file that is served beside the page, and tries again if it does not arrive.
 
-
 /** A file did not arrive, which says nothing about whether the game has it: the connection dropped, or the server is in trouble. */
 export class DownloadError extends Error {}
 

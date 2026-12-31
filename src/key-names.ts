@@ -1,5 +1,6 @@
 // The names a key can have in config/controls.json: the KeyboardEvent.code values of the
-// UI Events standard (https://www.w3.org/TR/uievents-code/) and the older ones browsers still send.
+// UI Events standard (https://www.w3.org/TR/uievents-code/) and the older ones browsers still send. Also what
+// keys there are for the players and for the game, and the check of keys that somebody saved.
 
 import { suggest } from './schema.ts';
 import type { KeyCode, PlayerKeys } from './types.ts';

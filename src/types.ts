@@ -538,6 +538,24 @@ export interface HighlightsConfig {
   lines: { trade: string[]; streak: string[]; close: string[]; snipe: string[]; mismatch: string[]; final: string[] };
 }
 
+/** render.explosion in config/game.json. */
+export interface ExplosionConfig {
+  maxPieces: Count;
+  extraShards: Count;
+  debrisSpeed: Range;
+  debrisSpin: Range;
+  debrisLife: NonNegativeRange;
+  fireballPuffs: Count;
+  secondaryBlasts: Count;
+  /**
+   * @asType integer
+   * @minimum 0
+   * @maximum 10000
+   */
+  sparks: number;
+  smoke: boolean;
+}
+
 // ---------------------------------------------------------------- the other files
 
 /** One player's keys (KeyboardEvent.code values). Without `down`, the menu uses `right` to move down. */
@@ -1569,21 +1587,3 @@ export type TweakFiles = Record<string, Json>;
 export type HazardLevel = 'low' | 'normal' | 'high';
 
 export type Skill = 'easy' | 'normal' | 'hard';
-
-/** render.explosion in config/game.json. */
-export interface ExplosionConfig {
-  maxPieces: Count;
-  extraShards: Count;
-  debrisSpeed: Range;
-  debrisSpin: Range;
-  debrisLife: NonNegativeRange;
-  fireballPuffs: Count;
-  secondaryBlasts: Count;
-  /**
-   * @asType integer
-   * @minimum 0
-   * @maximum 10000
-   */
-  sparks: number;
-  smoke: boolean;
-}

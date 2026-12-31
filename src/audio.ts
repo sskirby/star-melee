@@ -6,7 +6,7 @@ import type { Hazard, HitBy } from './entities.ts';
 import type { Ability, Slot, SoundConfig } from './types.ts';
 import type { Arena } from './arena.ts';
 import { clamp01, rampUp } from './curves.ts';
-import { keep } from './storage.ts';
+import { keep, readKept } from './storage.ts';
 import { ShipWatch, type ResultCue } from './fight-cues.ts';
 import { recipeLength, Synth, type PlayedSound, type SoundContext } from './synth.ts';
 import { clamp } from './util.ts';
@@ -546,16 +546,11 @@ function audioContextClass(): typeof AudioContext | undefined {
   return window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
 }
 
-function readMuted(): boolean {
-  try { return typeof localStorage !== 'undefined' && localStorage.getItem(MUTE_STORAGE_KEY) === '1'; } catch { return false; }
-}
+const readMuted = (): boolean => readKept(MUTE_STORAGE_KEY) === '1';
 
 function readVolume(): number {
-  try {
-    const saved = typeof localStorage === 'undefined' ? null : localStorage.getItem(VOLUME_STORAGE_KEY);
-    const v = saved ? Number(saved) : NaN;
-    return Number.isFinite(v) ? clamp01(v) : 1;
-  } catch { return 1; }
+  const saved = readKept(VOLUME_STORAGE_KEY), v = saved ? Number(saved) : NaN;
+  return Number.isFinite(v) ? clamp01(v) : 1;
 }
 
 /** How much to scale the sound for a slider at `volume` (0 to 1). Squared, as ears hear it: halfway sounds about half as loud. */

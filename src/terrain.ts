@@ -1,5 +1,5 @@
 // What lies between the places of the campaign's map: stars, black holes, nebulas and the like (config/campaign.json,
-// `terrain`). Here is where it lies, how it drifts, and the arena of a battle in it. What it does to the ark is
+// `terrain`). Here is where it lies and how it drifts. The arena of a battle in it: src/battle-setting.ts. What it does to the ark is
 // in the rules of a turn (src/campaign.ts), and what to the Dominion's ships where they go (src/dominion.ts), by the fields
 // of `CampaignTerrain` (src/types.ts): to add a kind that does what others do already, the config is enough.
 
@@ -7,7 +7,7 @@ import { hexDistance, hexesOf, hexToward, sameHex, WAY_COUNT, type Hex } from '.
 import { makeRng, shuffled, type Rng } from './util.ts';
 import type { CampaignConfig, CampaignTerrain } from './types.ts';
 import { isSolid } from './campaign-rules.ts';
-export { battleTheme, hazardsWith, type BattleSetting } from './battle-setting.ts'; // (for src/gauntlet-fights.ts and src/gauntlet.ts)
+export { battleTheme, hazardsWith, type BattleSetting } from './battle-setting.ts'; // (for src/gauntlet-fights.ts, as any change to that file makes a new balance version: tools/balance.ts)
 
 /** One star, one pair of black holes, one nebula... on the map. */
 export interface Terrain {

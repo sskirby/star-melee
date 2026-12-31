@@ -14,7 +14,7 @@
 import { withCustomHazards, type CustomHazards } from './custom-hazards.ts';
 import { reachIn } from './sim/hazards.ts';
 import type { GameConfig, Range, HazardLevel } from './types.ts';
-export type { HazardLevel } from './types.ts'; // (for src/gauntlet-fights.ts and src/gauntlet.ts)
+export type { HazardLevel } from './types.ts'; // (for src/gauntlet-fights.ts, as any change to that file makes a new balance version: tools/balance.ts)
 
 /** A level, or each hazard picked on its own. */
 export type Hazards = HazardLevel | CustomHazards;

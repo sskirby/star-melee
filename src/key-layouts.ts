@@ -1,4 +1,4 @@
-// The sets of keys a player can pick on the Keys page (src/keys-ui.tsx; src/rebind.ts changes one key), and reading saved ones.
+// The sets of keys a player can pick on the Keys page (src/keys-ui.tsx; src/rebind.ts changes one key), and which keys a player flies with.
 // Keys are known by where they are (KeyboardEvent.code), so a layout is the same under the fingers whatever is printed on
 // them (src/key-letters.ts). Settings are read with this, so it can't ask for them itself.
 

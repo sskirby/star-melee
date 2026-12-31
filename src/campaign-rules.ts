@@ -29,6 +29,7 @@ export function isTrial({ options, moves }: Pick<CampaignPlace, 'options' | 'mov
     && !g.multiply && !g.platforms && !g.ambush;
 }
 
+/** All that a quest can give: at its end, and by each way to end a step. */
 export const gifts = ({ steps, gives }: CampaignQuest): CampaignGift[] => [gives ?? {}, ...steps.flatMap((s) => s.choose?.map((e) => e.gives) ?? [])];
 
 /** Does a quest need a ship to be about? */

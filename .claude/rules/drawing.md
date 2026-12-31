@@ -3,6 +3,7 @@ paths:
   - "src/fx/**"
   - "src/views/**"
   - "src/hulls/**"
+  - "src/hull-names.ts"
   - "src/render.ts"
   - "src/between-steps.ts"
   - "src/dispose.ts"

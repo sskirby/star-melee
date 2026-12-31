@@ -7,7 +7,7 @@
 
 import type { GameConfig, SkillLevel, Skill } from './types.ts';
 import { clamp } from './util.ts';
-export type { Skill } from './types.ts'; // (for src/gauntlet-fights.ts and src/gauntlet.ts)
+export type { Skill } from './types.ts'; // (for src/gauntlet-fights.ts and src/gauntlet.ts, as any change to those makes a new balance version: tools/balance.ts)
 
 /** The levels, as the menu lists them. */
 export const SKILLS: readonly Skill[] = ['easy', 'normal', 'hard'];

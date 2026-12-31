@@ -242,7 +242,7 @@ Any field you leave out of a ship falls back to a default (all but `id` and `nam
 The other files in `config/` are themselves the defaults, so keep every file and setting there.
 
 `schemas/` has a [JSON Schema](https://json-schema.org/) for each kind of file, made from the
-types in `src/types.ts`, `src/abilities/`, `src/audio.ts` and `src/synth.ts` (`mise run docs`). The game checks
+types in `src/types.ts`, `src/abilities/` and `src/sound-recipe.ts` (`mise run docs`). The game checks
 every file it loads against them (`src/schema.ts`), and VS Code uses them to complete and check
 the files as you type (`.vscode/settings.json`).
 
