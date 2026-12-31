@@ -1,5 +1,6 @@
 // What the usage service is told of a match (src/match-usage.ts), from the real game in Node.
 // Online: test/match-usage-online.test.ts. How it is sent: test/usage-sender.test.ts. What the service does with it: test/usage.test.ts.
+import { options as sentry } from './fakes/reports.ts'; // (first: see there)
 import './chance.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -82,6 +83,17 @@ test('a rematch is another match', async () => {
   p.game.startMatch();
   p.destroy(0);
   assert.equal(new Set(sent.map((m) => m.match_id)).size, 2);
+});
+
+test('an error during a match has the id that the match is sent with', async () => {
+  const { p, sent } = await duel(), { match } = sentry.beforeSend({}).tags;
+  p.destroy(0);
+  assert.equal(match, sent[0].match_id);
+});
+
+test('an error on the menu has no match', async () => {
+  await opened();
+  assert.ok(!('match' in sentry.beforeSend({}).tags));
 });
 
 test('a duel says who played it, and that it is one', async () => {

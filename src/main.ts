@@ -480,9 +480,9 @@ export class Game extends MatchFlow {
 
   /** What goes on, for the reports of errors. */
   private now(): GameNow {
-    const { online, world, matchStats } = this, fight = world !== this.demo, differs = online?.differsIn(this.recording);
+    const { online, world, matchStats, usage } = this, fight = world !== this.demo, differs = online?.differsIn(this.recording);
     return {
-      tags: { mode: this.mode, state: this.state, screen: this.sidePage ?? this.overlay ?? 'none', online: online ? online.role : 'no', tweaked: this.fightTweaked },
+      tags: { mode: this.mode, state: this.state, screen: this.sidePage ?? this.overlay ?? 'none', online: online ? online.role : 'no', tweaked: this.fightTweaked, ...(usage && { match: usage.id }) },
       details: {
         ...matchStats?.info,
         ...(fight && this.current?.reportInfo()),

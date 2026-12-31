@@ -34,7 +34,7 @@ test('an error in a fight says what was played, by whom, and how far in', async 
   game.startMatch({ ships: [a, b], humans: [true, false], seed: 1 });
   while (game.world!.time < 2) game.tick(1 / 60);
   const { tags, contexts: { game: now } } = said();
-  assert.deepEqual(tags, { mode: 'duel', state: 'playing', screen: 'none', online: 'no', tweaked: 'no', where: 'test' });
+  assert.deepEqual(tags, { mode: 'duel', state: 'playing', screen: 'none', online: 'no', tweaked: 'no', match: game.usage!.id, where: 'test' });
   assert.equal(now.in_fight, `${a}, ${b}`);
   assert.ok(Math.abs(Number(now.fight_seconds) - 2) < 0.1, String(now.fight_seconds));
 });
