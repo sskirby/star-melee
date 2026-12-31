@@ -42,9 +42,11 @@ Many columns take only the words that `src/usage-rows.ts` lists (`oneOf`). The s
 is open keeps the words of its own release until it is loaded again. So the service has to know every word that any open page may send:
 
 - **A new word** is listed in a PR of its own, which is live before the one by which the game sends it: the two deploy apart, in no fixed order.
-- **A word that the game no longer sends**, as it was renamed or removed, stays listed for at least a month, with a comment that says since when it is old. Take it out once the
-  database has had none for a month. (`game_version` in `visits` says which releases are still open.)
-- **A renamed word** is stored by its new name, whichever arrives: the service changes it. The rows from before keep the old one, as rows are never changed, so what counts them takes both.
+- **A word that the game no longer sends**, as it was renamed or removed, stays listed for at least a month, with a comment that names the last release that sent it. Take it out once no match
+  of the last month came from that release or an older one: `matches` has the time (`ended_at`) and `visits` the `game_version`, joined by `visit_id`. (`visits` alone won't do, as a page that
+  was opened long ago may still send matches.)
+- **A renamed word** is stored by its new name, whichever arrives: the PR that renames it also has `usage/worker.ts` change the old one before it is kept. The rows from before keep the old one,
+  as rows are never changed, so what counts them takes both.
 
 What comes from `config/` (`ship_id`, `special_rule`, `mission_id`...) is any `word`, so that a new ship needs no new service. A renamed one has rows by both names, too.
 
