@@ -16,17 +16,12 @@
 import { availableParallelism } from 'node:os';
 import { parseArgs } from 'node:util';
 import { Worker } from 'node:worker_threads';
-import { fitScores, loadRoster, recordOf, scoreAt, type Fight, type ScoreLine, type ShipRecord } from './fights.ts';
+import { fitScores, loadRoster, recordOf, type Fight, type ShipRecord } from './fights.ts';
+import { ROSTER_LINE, scoreAt } from '../src/score-line.ts';
 import type { Batch, Orders } from './fight-worker.ts';
 
 /** Fights handed to a thread at a time. */
 const BATCH = 10;
-
-/**
- * How scores went with win rates over the whole roster the last time the scores were set, to
- * suggest a score for ships that fly on their own. A run of the whole roster prints a new one.
- */
-const ROSTER_LINE: ScoreLine = { base: 12.8, perWin: 19.6 };
 
 const fail = (message: string): never => {
   console.error(message);
@@ -130,5 +125,5 @@ died, by flying into the central body, a singularity or an asteroid, or in the f
 die the fight is a draw. "special unused" is the % of its fights in which it never used
 its special.`);
 if (line) {
-  console.log(`"fits" is the score that goes with the win rate: ${line.base.toFixed(1)} + ${line.perWin.toFixed(1)} x win rate, ${wholeRoster ? 'fitted to this run' : 'as when the scores were last set (ROSTER_LINE in tools/simulate.ts)'}.`);
+  console.log(`"fits" is the score that goes with the win rate: ${line.base.toFixed(1)} + ${line.perWin.toFixed(1)} x win rate, ${wholeRoster ? 'fitted to this run' : 'as when the scores were last set (ROSTER_LINE in src/score-line.ts)'}.`);
 }

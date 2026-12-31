@@ -22,7 +22,13 @@ export type Trouble =
   /** As many runs wait for their check as may, so the service takes no more. */
   | 'too-many-waiting'
   /** The usage service refused a message that would have taken it over its rows for the day, as it does until midnight UTC. */
-  | 'full-today';
+  | 'full-today'
+  /** The usage service has no key, so nobody can open the page of totals. */
+  | 'no-page-key'
+  /** The usage service has so many rows that counting them would take the leaderboard's share of what may be read a day. */
+  | 'too-much-to-count'
+  /** The usage service could not put its totals away, so it counts them again each time. */
+  | 'totals-not-kept';
 
 export type Service = 'leaderboard' | 'usage';
 

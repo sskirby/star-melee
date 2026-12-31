@@ -1,6 +1,7 @@
 // Headless computer-vs-computer fights and what they add up to, for the balance
 // tool (tools/simulate.ts). Flying many at once: tools/fight-worker.ts.
 
+import type { ScoreLine } from '../src/score-line.ts';
 import { readFileSync } from 'node:fs';
 import { loadConfig } from '../src/config.ts';
 import { World } from '../src/sim.ts';
@@ -129,9 +130,6 @@ export function standardError(pairings: readonly { wins: number; fights: number 
   return Math.sqrt(variance) / Math.max(1, total);
 }
 
-/** score = base + perWin * win rate */
-export interface ScoreLine { base: number; perWin: number }
-
 /** The straight line that fits these ships' scores best (least squares), or null if they all win equally often. */
 export function fitScores(ships: readonly { score: number; winRate: number }[]): ScoreLine | null {
   const mean = (values: number[]) => values.reduce((a, b) => a + b, 0) / values.length;
@@ -141,5 +139,3 @@ export function fitScores(ships: readonly { score: number; winRate: number }[]):
   const perWin = ships.reduce((n, s) => n + (s.winRate - rate) * (s.score - score), 0) / spread;
   return { base: score - perWin * rate, perWin };
 }
-
-export const scoreAt = (line: ScoreLine, winRate: number): number => line.base + line.perWin * winRate;

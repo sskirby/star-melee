@@ -29,16 +29,17 @@ export function leaderboardDatabase(earlier?: Earlier): { db: Database; query: Q
   return { db: { prepare: (sql) => statement(sql, []) }, query };
 }
 
-/** The same for the usage service. */
-export function usageDatabase(): { db: UsageDatabase; query: Query } {
+/** The same for the usage service. `rowsRead`: what it says that each statement read. */
+export function usageDatabase({ rowsRead = 0 } = {}): { db: UsageDatabase; query: Query } {
   const { sqlite, query } = tables('usage');
   interface Bound extends UsageStatement { sql: string; values: (string | number)[] }
   const statement = (sql: string, values: (string | number)[]): Bound => ({ sql, values, bind: (...bound) => statement(sql, bound) });
-  const batch = async (statements: UsageStatement[]) => {
+  const batch: UsageDatabase['batch'] = async <Row>(statements: UsageStatement[]) => {
     sqlite.exec('BEGIN');
     try {
-      for (const { sql, values } of statements as Bound[]) sqlite.prepare(sql).run(...values);
+      const answers = (statements as Bound[]).map(({ sql, values }) => ({ results: sqlite.prepare(sql).all(...values) as Row[], meta: { rows_read: rowsRead } }));
       sqlite.exec('COMMIT');
+      return answers;
     } catch (e) { sqlite.exec('ROLLBACK'); throw e; }
   };
   return { db: { prepare: (sql) => statement(sql, []), batch }, query };

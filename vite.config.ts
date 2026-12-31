@@ -45,7 +45,7 @@ const releaseName = (): Plugin => ({
 });
 
 /**
- * The hull gallery and the sound board, which the config editor links to: built after the game, on their own, into
+ * The hull gallery and the sound board, which the config editor links to, and the page of how the game is played: built after the game, on their own, into
  * tools/ with their own files. In one build they would share code with it, which splits the game's files into more.
  */
 const sidePages = (): Plugin => {
@@ -59,7 +59,7 @@ const sidePages = (): Plugin => {
       const { outDir, sourcemap } = into;
       await build({
         configFile: false, root, base: './', publicDir: false, logLevel: 'warn', define, plugins: [pageStart()],
-        build: { outDir, emptyOutDir: false, assetsDir: 'tools/assets', sourcemap, chunkSizeWarningLimit: 2000, rolldownOptions: { input: ['tools/ship-gallery.html', 'tools/sound-board.html'] } },
+        build: { outDir, emptyOutDir: false, assetsDir: 'tools/assets', sourcemap, chunkSizeWarningLimit: 2000, rolldownOptions: { input: ['tools/ship-gallery.html', 'tools/sound-board.html', 'tools/usage.html'] } },
       });
     },
   };

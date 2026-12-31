@@ -11,6 +11,8 @@ goes on when the host reloads.
 | What happened in its online games, step by step | `src/online-log.ts` |
 | What it tells of the visit, and sending it all | `src/usage-sender.ts` |
 | The service that takes it, a Cloudflare Worker | `usage/worker.ts` |
+| The totals that it counts for the page | `usage/totals.ts` |
+| The page, at https://sskirby.github.io/star-melee/tools/usage.html | `tools/usage.html`, `src/usage-page.tsx`, and `src/usage-figures.ts` for the numbers and when one is enough to act on |
 | Its database, Cloudflare's D1, with what each column means | `usage/migrations/` |
 | Deploying it | `.github/workflows/usage-deploy.yml`, with the account and the wrangler of the leaderboard (`leaderboard/README.md`, Setting it up) |
 
@@ -24,7 +26,7 @@ goes on when the host reloads.
 | `fight_ships` | One ship in a fight, with who flew it and how it did |
 | `online_steps` | One thing that happened in an online game, as one browser saw it |
 
-Rows are only added, never changed, but for `rows_written_by_day`, by which the service stops in time (Limits, below). Ids are made in the browser, so what is sent twice is kept once. The visit goes along with
+Rows are only added, never changed, but for `rows_written_by_day`, by which the service stops in time (Limits, below), and `kept_totals`. Ids are made in the browser, so what is sent twice is kept once. The visit goes along with
 each of its matches, in case its own message was lost.
 
 A page tells of a match once: when it ends, is left, or the page goes. An online host who reloads gives the match a second row, with the same `shared_online_match_id`,
@@ -67,6 +69,18 @@ ORDER BY max(happened_at) OVER (PARTITION BY visit_id ORDER BY step_number_in_vi
 
 In a melee the host tells of each player who goes. Each step is sent as it happens. One that does not get through goes along with the next message, if there is one. A page that crashes tells of nothing more: then the other side's steps say so. A page tells of 300 an hour at most, which only a bug can reach: that is an error in Sentry, and the numbers of the steps skip those left out.
 
+## The page
+
+It asks for a key, once in each browser, and without the key the service gives nothing out. It gets totals only, never a row of one visit or match. They leave out bots and visits to the pilot arena.
+Scores are judged by fights between two people with ships of the game, without tweaks or a special rule.
+Anyone can send the service made-up matches, so look twice at an odd jump.
+
+The key is the secret `USAGE_PAGE_KEY` of the GitHub repository (Settings, Secrets and variables, Actions): a long random one, as from a password manager.
+The deploy hands it on to the service, so run the workflow "Deploy the usage service" after setting or changing it. Whoever reads the totals without the page sends it along:
+`GET /totals` with the header `authorization: Bearer <key>`.
+
+A new option gets a line in `OPTIONS` (`usage/totals.ts`) and a name in `src/usage-figures.ts`; a new setting only the name.
+
 ## Another column
 
 Add it to `src/usage-rows.ts` and in a new file in `usage/migrations/`, with a default for the rows there are. A page may stay open for days, so
@@ -94,6 +108,9 @@ An address can send 20 messages a minute. The free plan allows the whole account
 refuses everything beyond until midnight UTC. So this service takes 50,000 rows a day, and leaves the rest to the leaderboard. A match of two ships is 6.
 Nothing is ever charged.
 
+Counting the totals reads each visit, match, fight and ship some 20 times, so they are kept for an hour, and for longer once that would come to more than 2 million rows a day.
+From 125,000 rows on (some 20,000 duels, or fewer with much online play, as the steps of online games count there too) they are counted no more, and the page keeps showing the last ones. Then delete old rows, and those of `rows_written_by_day` too, as these say how many there are. Or make counting cheaper, and raise `MOST_TO_COUNT` (`usage/totals.ts`).
+
 The database holds 500 MB. Once it is full, nothing more is kept until old rows are deleted by hand.
 
 ## When something goes wrong
@@ -102,7 +119,9 @@ Sentry hears of it. The service says each thing once in ten minutes at most, fro
 
 | What | Said by | In Sentry's environment |
 |---|---|---|
-| The service broke down over a message, with the error's stack (in the bundle that `wrangler` made) | the service (`leaderboard/report.ts`) | `usage` |
+| The service broke down over a message or the totals, with the error's stack (in the bundle that `wrangler` made) | the service (`leaderboard/report.ts`) | `usage` |
+| The service was deployed without the page's key, and somebody asked for the totals | the service | `usage` |
+| It has too many rows to count (Limits, above), or can't keep its totals | the service | `usage` |
 | A message would have taken it over its rows for the day (Limits, above) | the service | `usage` |
 | The service refused a message, as something in it was wrong | the page that sent it | `production` |
 
