@@ -461,6 +461,9 @@ test('a power-up is drawn as one that is still arriving until it is whole', asyn
   k.tick(1 / 1000);
   const { here } = (r.views.get(p.id) as PowerUpView).medallion.mesh.material.uniforms;
   assert.ok(here.value < 0.5, `${here.value}`);
+  p.presence = 1;
+  k.tick(1 / 1000);
+  assert.equal(here.value, 1);
 });
 
 test('a klaw shuts its jaws on a power-up', async () => {
