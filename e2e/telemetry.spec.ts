@@ -120,6 +120,7 @@ test.describe('parts that break', () => {
   }
 
   test('every kind of picture that can\'t be made is reported, by name', async ({ page }) => {
+    await noPixels(page);
     const bodies = await listen(page);
     await page.route(/texture-worker/, (route) => route.fulfill({ contentType: 'text/javascript', body: 'onmessage = (e) => postMessage({ id: e.data.id, error: "no paint" });' }));
     const unheardOf = (...kinds: string[]) => kinds.filter((kind) => !errorsSent(bodies).some((e) => e.startsWith('Could not') && e.endsWith(`${kind}: no paint`)));
@@ -131,6 +132,7 @@ test.describe('parts that break', () => {
   });
 
   test('a broken shader is reported, and a graphics card that drops the page', async ({ page }) => {
+    await noPixels(page);
     const bodies = await listen(page);
     await page.addInitScript(() => {
       const { shaderSource } = WebGL2RenderingContext.prototype;

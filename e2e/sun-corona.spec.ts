@@ -28,11 +28,11 @@ test('a sun\'s glow cannot black out the screen where it fades to nothing', asyn
     }
     k.world!.ships.forEach((s, i) => { s.x = i ? 330 : -330; s.y = 60; s.vx = s.vy = 0; }); // the sun is between them
     k.setRendering(true);
-    k.tick(1 / 60);
+    window.unpainted(() => k.tick(1 / 60));
     const corona = r.centralBody!.look!.obj.children[0] as Mesh<never, ShaderMaterial>;
     let drawn = false;
     corona.onAfterRender = () => { drawn = true; };
-    while (!drawn) { k.tick(1 / 240); await new Promise((f) => setTimeout(f, 20)); } // (its shader may still be building)
+    while (!drawn) { window.unpainted(() => k.tick(1 / 240)); await new Promise((f) => setTimeout(f, 20)); } // (its shader may still be building)
     const { drawingBufferWidth: w, drawingBufferHeight: h } = gl, px = new Uint8Array(w * h * 4);
     const mean = () => {
       k.tick(1 / 240);
@@ -87,7 +87,7 @@ test('no sun\'s glow, black hole\'s disc or gravity well has a seam to its left,
         if (k.world!.theme.centralBody.kind === kind) break;
       }
       k.setRendering(true);
-      k.tick(1 / 60);
+      window.unpainted(() => k.tick(1 / 60));
       k.setRendering(false);
       return r.centralBody!.look!.obj.children[0];
     };
@@ -95,7 +95,7 @@ test('no sun\'s glow, black hole\'s disc or gravity well has a seam to its left,
     const world = k.world!, [owner] = world.ships;
     world.add(world.wells, { id: world.nextId++, kind: 'well', owner, r: 0, x: 0, y: 900, vx: 0, vy: 0, GM: 0, radius: 300, softening: 40, t: 5, duration: 5, color: '#b080ff', alive: true });
     k.setRendering(true);
-    for (let i = 0; i < 30; i++) k.tick(1 / 60);
+    window.unpainted(() => { for (let i = 0; i < 30; i++) k.tick(1 / 60); });
     k.setRendering(false);
     let well: unknown;
     r.scene.traverse((o) => { const u = (o as Mesh<never, ShaderMaterial>).material?.uniforms; if (u?.horizon && u.fade && u.color) well = o; });

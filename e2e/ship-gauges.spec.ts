@@ -5,17 +5,17 @@ import type { Page } from '@playwright/test';
 // Small: these tests read a few pixels and draw calls, and software GL pays per pixel.
 test.use({ viewport: { width: 640, height: 400 } });
 
-/** Two ships sitting still near the middle of the arena, the camera on them, drawn once. */
+/** Two ships sitting still near the middle of the arena, the camera on them, all ready to be drawn. */
 async function startStill(page: Page): Promise<void> {
   await page.evaluate(() => {
     const k = window.starMelee;
     k.startMatch({ ships: ['red_marlin', 'bastion_carrier'], humans: [true, true], seed: 5 });
     k.setRendering(true);
-    k.tick(1 / 60);
+    window.unpainted(() => k.tick(1 / 60));
     k.world!.ships.forEach((s, i) => { s.x = i ? 250 : -250; s.y = 200; s.vx = s.vy = 0; s.angle = (i ? 2 : -1) as typeof s.angle; });
     k.renderer.shake = 0;
     k.renderer.updateCamera(k.world, 0, true);
-    k.renderer.render(k.world, 0);
+    window.unpainted(() => k.renderer.render(k.world, 0));
   });
 }
 

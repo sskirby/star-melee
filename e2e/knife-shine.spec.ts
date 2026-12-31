@@ -15,7 +15,8 @@ test('a knife missile is of grey steel that never shines so brightly that it glo
     const w = k.world!, [ship] = w.ships;
     w.useAbility(ship, 'primary');
     k.setRendering(true);
-    k.tick(1 / 60);
+    r.prepare(); // (what is mirrored in the blades is painted here)
+    window.unpainted(() => k.tick(1 / 60));
     const parts: Mesh[] = [];
     r.views.get(w.projectiles[0].id)!.obj.traverse((o) => { if ('material' in o) parts.push(o as Mesh); });
     const blade = parts.find((m) => (m.material as MeshStandardMaterial).isMeshStandardMaterial)!;

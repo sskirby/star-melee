@@ -16,6 +16,12 @@ declare global {
     onGame?: (game: Window['starMelee']) => void;
     /** Start this new campaign, and leave the ark's first mod: the map is up, with nothing in front of it. */
     setOut(seed: number): void;
+    /**
+     * Do this without painting: for frames on the way to the one that a test looks at. three.js does all its work, but the software GPU gets
+     * none, which it might still be at in the next test. The first frame also paints what hulls mirror, once for all: a test that looks at how
+     * they shine calls `renderer.prepare()` before this.
+     */
+    unpainted<T>(frames: () => T): T;
   }
 }
 
@@ -58,6 +64,11 @@ export async function openGame(page: Page, { tweaks, site = '/', query = '', ref
   // menu demo (sky and planet textures, ship models) would cost seconds on software GL.
   // Kept for reloads, like every init script.
   await page.addInitScript(() => {
+    window.unpainted = (frames) => {
+      const gl = WebGL2RenderingContext.prototype, calls = ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements', 'clear', 'blitFramebuffer'] as const, real = calls.map((call) => gl[call]);
+      for (const call of calls) gl[call] = () => {};
+      try { return frames(); } finally { calls.forEach((call, i) => Object.assign(gl, { [call]: real[i] })); }
+    };
     window.setOut = (seed) => {
       const { campaign } = window.starMelee;
       campaign.startNew(seed);
@@ -120,12 +131,8 @@ export async function noPixels(page: Page | BrowserContext): Promise<void> {
 export async function noReflections(page: Page): Promise<void> {
   await page.addInitScript(() => {
     window.onGame = ({ renderer }) => {
-      const prepare = renderer.prepare.bind(renderer), gl = WebGL2RenderingContext.prototype;
-      const calls = ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements'] as const, real = calls.map((call) => gl[call]);
-      renderer.prepare = () => {
-        for (const call of calls) gl[call] = () => {};
-        try { prepare(); } finally { calls.forEach((call, i) => Object.assign(gl, { [call]: real[i] })); }
-      };
+      const prepare = renderer.prepare.bind(renderer);
+      renderer.prepare = () => window.unpainted(prepare);
     };
   });
 }

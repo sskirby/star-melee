@@ -10,7 +10,7 @@ test('a hit lights up the hull of the ship that took it, and leaves a decloak or
   const seen = await page.evaluate(() => {
     const k = window.starMelee, r = k.renderer;
     k.startMatch({ ships: ['bastion_carrier', 'bastion_carrier'], humans: [true, true], seed: 5 });
-    k.tick(1 / 60);
+    window.unpainted(() => k.tick(1 / 60));
     const w = k.world!;
     w.ships.forEach((s, i) => { s.x = i ? 150 : -150; s.y = 700; s.vx = s.vy = 0; });
     const canvas = r.gl.domElement, W = canvas.width, H = canvas.height;
@@ -29,15 +29,7 @@ test('a hit lights up the hull of the ship that took it, and leaves a decloak or
         return sum / (d.length / 4) / 3;
       });
     };
-    // Frames that only let time pass are not put on the screen: the software GPU takes so long over
-    // them that a CI machine nearly ran out of the test's limit. three.js still does all its own work.
-    const draws = ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements', 'clear', 'blitFramebuffer'] as const;
-    const passTime = (frames: number) => {
-      const gl = r.gl.getContext() as WebGL2RenderingContext;
-      for (const d of draws) gl[d] = () => {};
-      for (let i = 0; i < frames; i++) r.render(w, 1 / 60);
-      for (const d of draws) delete (gl as Partial<WebGL2RenderingContext>)[d];
-    };
+    const passTime = (frames: number) => window.unpainted(() => { for (let i = 0; i < frames; i++) r.render(w, 1 / 60); });
     // Once to have the shader built (a new one shows a frame or a few late).
     const [a] = w.ships;
     w.damageShip(a, 1);

@@ -1,6 +1,6 @@
 // The campaign's screens in a browser: the map that is drawn, its buttons, clicks and layout. (The flow and the words:
 // test/campaign-*.test.ts; its rules: test/campaign.test.ts.)
-import { test, expect, hold, middle, mouseNoticed, noPixels, openGame, tickUntil, waitForGame, WELL_EQUIPPED } from './fixtures.ts';
+import { test, expect, hold, middle, mouseNoticed, noPixels, noReflections, openGame, tickUntil, waitForGame, WELL_EQUIPPED } from './fixtures.ts';
 import { plainPictures } from './fakes/painter.ts';
 import { mapSize, placeOf } from '../src/campaign/ui/campaign-map.ts';
 import type { Page } from '@playwright/test';
@@ -564,6 +564,7 @@ test('after picking a mod for the ark the next ones to pick from start at the to
 test('the map shows its ships and places, and fits beside its panel on a computer and a phone', async ({ page }) => {
   test.setTimeout(90_000);
   await plainPictures(page);
+  await noReflections(page);
   await openGame(page, { query: '?quality=low' });
   await page.evaluate(() => { window.starMelee.setMode('campaign'); window.setOut(7); });
   await tickUntil(page, async () => await page.locator('#fleet img').count() === 3, { timeout: 60_000 });
