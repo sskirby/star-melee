@@ -2,7 +2,8 @@
 // Runs the unit and integration tests (`npm test`, `mise run test`), printing only what went wrong and a line of totals:
 //
 //   node tools/test.ts                                     # all of them
-//   node tools/test.ts unit/src/sim/beams.test.ts                  # only these files
+//   node tools/test.ts unit/src/sim/beams.test.ts          # only these files
+//   node tools/test.ts unit/src/sim integration            # all in these folders
 //   node tools/test.ts --test-name-pattern="tractor beam"  # only these tests (an option needs its `=`)
 //
 // On CI (or with CI=1) it prints a line for each test too, which shows how long each took and is
@@ -11,13 +12,18 @@
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { availableParallelism } from 'node:os';
-import { statSync } from 'node:fs';
+import { globSync, statSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { TEST_FILES } from './unit-part.ts';
 
 const args = process.argv.slice(2);
 const options = args.filter((a) => a.startsWith('-')), files = args.filter((a) => !a.startsWith('-'))
   .map((path) => (statSync(path, { throwIfNoEntry: false })?.isDirectory() ? `${path.replace(/\/$/, '')}/**/*.test.ts` : path));
+const empty = files.find((path) => path.endsWith('/**/*.test.ts') && !globSync(path).length);
+if (empty) {
+  console.error(`No tests in ${empty.replace('/**/*.test.ts', '')}. (The browser tests run with \`mise run e2e\`.)`);
+  process.exit(1);
+}
 const whole = !!process.env.CI;
 // One file at a time for each core. By itself node leaves a core free, which here would stand idle: this process only waits.
 const atOnce = `--test-concurrency=${availableParallelism()}`;

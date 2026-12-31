@@ -1,6 +1,6 @@
 // The game in its page: the loop, what the keys do in a fight and on each screen, drawing and sound. The rules of
 // the menu and of matches are in match-flow.ts, which it extends. The page starts it in src/pages/index.ts. Importing this
-// starts nothing, so the unit tests can run it in Node too (integration/support/bare-game.ts).
+// starts nothing, so the integration tests can run it in Node too (integration/support/bare-game.ts).
 
 import { loadConfig } from '../config/config.ts';
 import { countFightFiles, ownFiles, tweakedFields, tweakedReadJson } from '../config/tweaks.ts';
@@ -160,7 +160,7 @@ export class Game extends MatchFlow {
   /** Which frames the arena is drawn in. */
   private pace = new DrawPace();
 
-  /** `standIns`: for the unit tests, which have neither a GPU nor a page to draw on (integration/support/bare-game.ts). */
+  /** `standIns`: for the integration tests, which have neither a GPU nor a page to draw on (integration/support/bare-game.ts). */
   constructor(config: Config, screens: Screens, tweaks: TweakInfo = {}, standIns?: { gpu: Gpu; editor: (options: ConfigEditorOptions) => ConfigEditor }) {
     super(config, tweaks);
     tellOfGame(() => this.now());

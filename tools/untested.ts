@@ -21,7 +21,7 @@ import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
 import { closeSync, copyFileSync, existsSync, globSync, mkdtempSync, openSync, readFileSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { availableParallelism, tmpdir } from 'node:os';
-import { join, posix, relative, resolve, sep } from 'node:path';
+import { basename, join, posix, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { TEST_FILES } from './unit-part.ts';
@@ -55,7 +55,8 @@ export const MANY = 8;
 /** Which of these tests (path -> text) are about a source file: they have its name or import it, if not too many do. */
 export function testsAbout(file: string, tests: ReadonlyMap<string, string>): string[] {
   const start = `unit/${file.replace(/\.tsx?$/, '')}.`; // (then `test.ts`, or a subject before that)
-  const named = [...tests.keys()].filter((path) => path.startsWith(start) && path.slice(start.length).split('.').length <= 3);
+  const whole = `integration/${file.split('/')[1]}/${basename(start)}`; // (which plays the game, and doesn't import the file)
+  const named = [...tests.keys()].filter((path) => path.startsWith(start) || path.startsWith(whole));
   const importing = [...tests].filter(([path, text]) => text.includes(`'${posix.relative(posix.dirname(path), file)}'`)).map(([path]) => path);
   return [...new Set([...named, ...(importing.length <= MANY ? importing : [])])];
 }

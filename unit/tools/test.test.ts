@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -39,6 +39,23 @@ test('a failure is shown with where it is and why', () => assert.match(mixedRun(
 test('a skipped test is shown with why', () => assert.match(mixedRun().said, /waits.*no ship/));
 
 test('a file that does not load is shown with why', () => assert.match(mixedRun().said, /broken\.test\.ts:2\n.*SyntaxError/s));
+
+/** A folder with this test in a folder of its own inside. */
+function folderWith(name: string, code: string) {
+  mkdirSync(path.join(folder, name, 'inside'), { recursive: true });
+  file(path.join(name, 'inside/one.test.ts'), code);
+  return path.join(folder, name);
+}
+
+test('a folder stands for all the tests in it', () => assert.match(run([folderWith('ships', "test('flies', () => {});")]).said, /^tests 1, pass 1,/));
+
+test('a folder without tests is refused, as nothing would have been tried', () => {
+  const none = path.join(folder, 'none');
+  mkdirSync(none);
+  const { status, said } = run([good, none]);
+  assert.equal(status, 1);
+  assert.ok(said.startsWith(`No tests in ${none}.`), said);
+});
 
 test('options choose among the tests', () => assert.match(run([good, '--test-name-pattern=lands']).said, /^tests 1, pass 1,/));
 

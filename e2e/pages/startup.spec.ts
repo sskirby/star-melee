@@ -96,7 +96,7 @@ test.describe('code that does not run', () => {
 });
 
 test('opened from disk, the page says how to serve it', async ({ page }) => {
-  await page.goto(new URL('../dist/index.html', import.meta.url).href);
+  await page.goto(new URL('../../dist/index.html', import.meta.url).href);
   await expect(page.locator('#loading')).toContainText('Run "mise run serve"');
 });
 

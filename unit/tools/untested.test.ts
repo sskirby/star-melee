@@ -46,6 +46,11 @@ test('a test of one subject of a file, named after both, is about the file', () 
   assert.deepEqual(testsAbout('src/sim/arena.ts', new Map([['unit/src/sim/arena.property.test.ts', ''], ['unit/src/sim/arena-edge.test.ts', '']])), ['unit/src/sim/arena.property.test.ts']);
 });
 
+test('a test that plays the whole game is about the file of the same area that it is named after', () => {
+  const tests = new Map([['integration/ui/mode-tabs.test.ts', ''], ['integration/online/mode-tabs.test.ts', '']]);
+  assert.deepEqual(testsAbout('src/ui/mode-tabs.tsx', tests), ['integration/ui/mode-tabs.test.ts']);
+});
+
 /** So many tests that import the World. */
 const importing = (count: number) => new Map(Array.from({ length: count }, (_, i) => [`unit/${i}.test.ts`, 'import { World } from \'../src/sim/sim.ts\';']));
 
