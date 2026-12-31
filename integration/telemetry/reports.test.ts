@@ -196,18 +196,30 @@ test('a fight with a ship of the player\'s own is reported as tweaked, and the s
   for (let i = 0; i < 40; i++) game.matchStats!.frame(16);
   p.destroy(1);
   game.endTracking('finished');
-  const [{ op, attributes }] = spans;
-  assert.deepEqual([op, attributes.fps, attributes.tweaked, attributes.ships, attributes.how], ['game.match', 62.5, 'yes', 'custom vs talon_interceptor', 'finished']);
+  const [{ attributes }] = spans;
+  assert.deepEqual([attributes.tweaked, attributes.ships], ['yes', 'custom vs talon_interceptor']);
+});
+
+/** What is reported of a match with 30 quick frames and 10 slow ones, that was left. */
+async function reportedOf(net?: NetStats) {
+  const { game } = await openGame(), stats = new MatchStats({ mode: 'melee' }, net);
+  for (let i = 0; i < 40; i++) stats.frame(i < 30 ? 16 : 60);
+  game.matchStats = stats;
+  game.endTracking('quit');
+  return spans[0];
+}
+
+test('a match is reported with how smoothly it drew, for how long, and how it ended', async () => {
+  const { op, attributes } = await reportedOf();
+  assert.equal(op, 'game.match');
+  assert.deepEqual(attributes, { mode: 'melee', how: 'quit', fps: 37, slow_frame_share: 0.25, worst_frame_ms: 60, play_seconds: 1 });
 });
 
 test('an online match is reported with how its connection held up', async () => {
-  const { game } = await openGame();
-  game.connectOnline(nobody(), 0, 'TEST');
-  game.matchStats = new MatchStats({ mode: 'melee' }, new NetStats());
-  for (let i = 0; i < 40; i++) game.matchStats.frame(16);
-  game.matchStats.net!.measured(42, 50);
-  game.endTracking('quit');
-  assert.deepEqual([spans[0].attributes.online_ping_ms, spans[0].attributes.online_delay_ms], [42, 50]);
+  const net = new NetStats();
+  net.measured(42, 50);
+  const { attributes } = await reportedOf(net);
+  assert.deepEqual([attributes.online_ping_ms, attributes.online_delay_ms], [42, 50]);
 });
 
 test('a battle under tweaked campaign rules is reported as tweaked, a duel beside them isn\'t', async () => {
