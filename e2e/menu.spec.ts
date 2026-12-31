@@ -92,6 +92,27 @@ for (const [width, height, touch] of [[1920, 1080, false], [1280, 720, false], [
   });
 });
 
+test('the note that someone is watching keeps clear of the tallest ships\' cards', async ({ page }) => {
+  await noPixels(page);
+  await openGame(page);
+  await goOnline(page);
+  await page.evaluate(() => { const g = window.starMelee; Object.defineProperty(g.online!, 'watcherCount', { value: 1 }); g.render(); });
+  const under: string[] = [];
+  for (const [width, height] of [[1024, 650], [1024, 768], [1024, 900], [1100, 768], [1279, 800], [1280, 800], [1366, 768], [1440, 900]]) {
+    await page.setViewportSize({ width, height });
+    under.push(...await page.evaluate(() => {
+      const g = window.starMelee;
+      return g.config.ships.filter((ship) => {
+        g.picks[0].ship = ship.id;
+        g.render();
+        const card = document.querySelector('.picked-sheet.p0')!.getBoundingClientRect(), note = document.querySelector('.to-melee')!.getBoundingClientRect();
+        return note.left < card.right && note.top < card.bottom;
+      }).map((ship) => `${ship.name} at ${innerWidth}x${innerHeight}`);
+    }));
+  }
+  expect(under).toEqual([]);
+});
+
 for (const [width, height, touch] of [[1024, 650, false], [667, 311, true]] as const) test.describe(`the online status at ${width}x${height}`, () => {
   test.use({ viewport: { width, height }, hasTouch: touch, isMobile: touch });
   const status = (page: Page, at: { rtt: number | null; watchers: number }) => page.evaluate((at) => {

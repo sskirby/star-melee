@@ -1131,7 +1131,7 @@ test('on a phone too short for the menu, Fight! stays in view as it scrolls', as
 });
 
 test('on a phone too low for a large team online, the columns scroll above the menu\'s buttons, not behind them', async ({ page }) => {
-  await page.setViewportSize({ width: 667, height: 311 });
+  await page.setViewportSize({ width: 667, height: 280 });
   await openGame(page);
   await page.evaluate(() => {
     const g = window.starMelee;

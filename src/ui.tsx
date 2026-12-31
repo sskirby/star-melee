@@ -426,9 +426,9 @@ function Menu({ g }: GameProps) {
             : g.touchUi
             ? <Hint className={cx('hint main phone:[display:none]' /* (the link has its place) */, (!tapHint || g.online) && 'invisible' /* it holds the room */)}>{tapHint?.(g) ?? SHIP_TAP_HINT}</Hint>
             : null}
-          {/* (Beside the button on every screen, as it comes and goes with who watches, and must not move the menu.) */}
+          {/* (Beside the button on every screen, as it comes and goes with who watches, and must not move the menu. In a narrower window it is small, to keep clear of the ships' cards.) */}
           {g.online?.me === 0 && !g.spectating && !melee && g.online.watcherCount > 0 && (
-            <Hint className="to-melee min-[961px]:absolute min-[961px]:top-1/2 min-[961px]:right-[calc(50%+8.5rem)] min-[961px]:w-max min-[961px]:max-w-72 min-[961px]:-translate-y-1/2 min-[961px]:text-right phone:static phone:w-auto phone:max-w-none phone:translate-none phone:text-left">Someone is watching. In a Free for all, up to four can play at once.</Hint>)}
+            <Hint className="to-melee min-[961px]:absolute min-[961px]:top-1/2 min-[961px]:right-[calc(50%+8.5rem)] min-[961px]:w-max min-[961px]:max-w-72 min-[961px]:max-[1280px]:max-w-50 min-[961px]:max-[1280px]:text-xs min-[961px]:-translate-y-1/2 min-[961px]:text-right phone:static phone:w-auto phone:max-w-none phone:translate-none phone:text-left">Someone is watching. In a Free for all, up to four can play at once.</Hint>)}
         </div>
       </div>
     </Overlay>);
