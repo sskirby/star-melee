@@ -42,10 +42,10 @@ export function exceptionOf(message: string, cause: unknown): object {
 }
 
 /** What a report can say of its trouble. `cause`: the error behind it, for its stack. `release`: what runs: the commit of a job on GitHub, or the version of the service. `service`: whose trouble it is. */
-export interface About { service?: Service; extra?: Record<string, unknown>; cause?: unknown; release?: string }
+export interface About { service: Service; extra?: Record<string, unknown>; cause?: unknown; release?: string }
 
 /** Send a report. Never throws: a report that fails must not stop what it is about. */
-export async function report(trouble: Trouble, message: string, { service = 'leaderboard', extra = {}, cause, release = globalThis.process?.env.GITHUB_SHA }: About = {}): Promise<void> {
+export async function report(trouble: Trouble, message: string, { service, extra = {}, cause, release = globalThis.process?.env.GITHUB_SHA }: About): Promise<void> {
   const { origin, username, pathname } = new URL(SENTRY_DSN);
   const event = { level: 'error', environment: service, platform: cause === undefined ? 'other' : 'javascript', message, release, fingerprint: [service, trouble], tags: { trouble }, extra, ...(cause !== undefined && { exception: exceptionOf(message, cause) }) };
   try {

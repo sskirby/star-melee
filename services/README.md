@@ -9,7 +9,7 @@ Two small services on Cloudflare: Workers, each with a D1 database of its own. T
 | `services/shared/` | What any service may use: reading what was sent, telling the owner of trouble through Sentry, and telling senders apart for the limit on how much each may send |
 | `services/package.json` | wrangler, which deploys them all. Apart from the game's packages, which every CI job installs |
 
-A service never imports from another's folder. What two of them need goes in `services/shared/`, and what the game needs too in `src/`.
+A service never imports from another's folder. What two of them need goes in `services/shared/`, and what the game needs too in `src/`. (The usage page, `tools/usage.html`, is not part of the game, and takes the shape of its totals from `services/usage/totals.ts`.)
 
 ## Setting up the account
 

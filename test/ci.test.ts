@@ -300,11 +300,35 @@ for (const [service, files] of [['leaderboard', 40], ['usage', 3]] as const) tes
   assert.deepEqual([...seen].filter((f) => !listed.some((l) => (l.endsWith('/**') ? f.startsWith(l.slice(0, -2)) : f === l))), []);
 });
 
-for (const folder of readdirSync(new URL('services/', root), { withFileTypes: true }).filter((f) => f.isDirectory() && f.name !== 'node_modules').map((f) => f.name)) test(`services/${folder}/ takes nothing from another service`, () => {
-  const files = readdirSync(new URL(`services/${folder}/`, root)).filter((f) => f.endsWith('.ts'));
-  const taken = files.flatMap((f) => [...read(`services/${folder}/${f}`).matchAll(/(?:from|import) *\(?'(\.[^']+)'/g)].map(([, from]) => new URL(from, new URL(`services/${folder}/${f}`, root)).href.slice(root.href.length)));
-  assert.ok(files.length && taken.length);
-  assert.deepEqual(taken.filter((f) => f.startsWith('services/') && !f.startsWith(`services/${folder}/`) && !f.startsWith('services/shared/')), []);
+/** The folder that a step of a workflow runs in. */
+const WORKING_DIRECTORY = /working-directory: (\S+)/g;
+
+for (const service of ['leaderboard', 'usage']) {
+  test(`whatever the deploy of the ${service} service has wrangler do is for that service`, () => {
+    const commands = code(`${service}-deploy.yml`).match(/npx wrangler [^;)\n]+/g)!;
+    assert.ok(commands.length > 4);
+    assert.deepEqual(commands.filter((c) => !c.endsWith(` --config ${service}/wrangler.json`)), []);
+  });
+
+  test(`the deploy of the ${service} service prepares that service, and runs wrangler from the folder that has it`, () => {
+    const workflow = code(`${service}-deploy.yml`);
+    assert.deepEqual([...workflow.matchAll(/cloudflare\.ts prepare (\S+)/g)].map((m) => m[1]), [`services/${service}`]);
+    assert.deepEqual([...new Set([...workflow.matchAll(WORKING_DIRECTORY)].map((m) => m[1]))], ['services']);
+  });
+}
+
+/** What a file imports from our own files, types too. */
+const importsOf = (file: string) => [...read(file).matchAll(/(?:from|import) *\(?'(\.[^']+)'/g)].map(([, from]) => new URL(from, new URL(file, root)).href.slice(root.href.length));
+
+for (const folder of ['leaderboard', 'usage', 'shared']) test(`services/${folder}/ takes nothing from another service`, () => {
+  const files = globSync(`services/${folder}/**/*.ts`, { cwd: root });
+  assert.ok(files.length > 1);
+  const others = files.flatMap(importsOf).filter((f) => f.startsWith('services/') && !f.startsWith(`services/${folder}/`) && !f.startsWith('services/shared/'));
+  assert.deepEqual(others, []);
+});
+
+test('every service is among those that these tests look at', () => {
+  assert.deepEqual(globSync('services/*/wrangler.json', { cwd: root }).sort(), ['services/leaderboard/wrangler.json', 'services/usage/wrangler.json']);
 });
 
 /** A workflow that may only read the repository. */

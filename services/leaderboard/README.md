@@ -187,8 +187,8 @@ One more secret is optional, and without it a run may wait for hours until GitHu
 After 60 days without a commit, GitHub disables the check altogether, so the service can't start it either. The Actions
 page has a button to enable it again, and the runs that were waiting are then checked.
 
-Reading is what comes closest to the account's limits (`services/README.md`). A full list is up to 200 rows, the best 100 of all and
+The account has limits (`services/README.md`). A full list is up to 200 rows, the best 100 of all and
 the best 100 on the newest balance version, so
 the service gives the same answer out again for a minute. A day's list reads all runs of that day, for each name's best.
 
-The unit tests (`test/leaderboard.test.ts`) run the service in Node on a SQLite database.
+`services/README.md` says how to try it locally. The unit tests (`test/leaderboard.test.ts`) run the service in Node on a SQLite database.

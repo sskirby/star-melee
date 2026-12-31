@@ -104,14 +104,14 @@ export async function judgeNames(query: Query, client: Client, verdicts: Checked
     const why = [...new Set([...problems.keys()].map(reasonOf))];
     for (const problem of why) console.error(problem);
     await query('UPDATE runs SET name_retry_at = ? WHERE judged = 0 AND COALESCE(wanted, name) IN (SELECT value FROM json_each(?))', now + RETRY_MS, JSON.stringify(unanswered));
-    await report('names-not-judged', `Claude gave no verdict on ${unanswered.length} of ${names.length} leaderboard names`, { extra: { problems: [...new Set(why.map(codeOf))], job: thisJob() } });
+    await report('names-not-judged', `Claude gave no verdict on ${unanswered.length} of ${names.length} leaderboard names`, { service: 'leaderboard', extra: { problems: [...new Set(why.map(codeOf))], job: thisJob() } });
   }
   return { judged: names.length - unanswered.length, rude, unanswered: unanswered.length };
 }
 
 /** A step before this one went wrong. The names that are left wait an hour, or the service would start a check for them every five minutes. */
 export async function postpone(query: Query, verdicts: Checked[], now = Date.now()): Promise<void> {
-  await report('names-not-judged', 'The leaderboard\'s check could not get to judging names', { extra: { job: thisJob() } });
+  await report('names-not-judged', 'The leaderboard\'s check could not get to judging names', { service: 'leaderboard', extra: { job: thisJob() } });
   await query(`UPDATE runs SET name_retry_at = ?2 WHERE ${UNJUDGED}`, passing(verdicts), now + RETRY_MS);
 }
 

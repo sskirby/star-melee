@@ -1106,6 +1106,6 @@ test('a job\'s report has the commit it ran on as its release', async (t) => {
   t.mock.method(globalThis, 'fetch', async (_: string, init: RequestInit) => { events.push(JSON.parse((init.body as string).split('\n')[2])); return new Response('{}'); });
   process.env.GITHUB_SHA = 'f00';
   t.after(() => { if (before === undefined) delete process.env.GITHUB_SHA; else process.env.GITHUB_SHA = before; });
-  await report('check-failed', 'no');
+  await report('check-failed', 'no', { service: 'leaderboard' });
   assert.equal(events[0].release, 'f00');
 });

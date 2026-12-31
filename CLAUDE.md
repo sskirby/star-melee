@@ -67,6 +67,7 @@ adding to that file or writing a helper of your own.
   take the campaign first (`wayOf(c, patrol)`): its battles (`src/campaign-battle.ts`), how the Dominion's ships go about (`src/dominion.ts`), quests, factions, the market, rivals... What the screens say: `src/campaign-words.ts`.
 - **Computer pilot:** `src/ai.ts` for how it flies, `src/ai/<ability type>.ts` for when it uses each ability, and
   `src/ai/threats.ts` for what it sees coming. Give a new threshold a named constant at the top of the file.
+- **Our services on Cloudflare** (the leaderboard, the usage database): each in its own folder in `services/`, which takes nothing from another's. What any of them may need goes in `services/shared/`: `services/README.md`.
 - **Pilots written by others** (AI models): `pilots/README.md`. Their code only ever runs in the sandbox of `src/guest-pilot.ts`. A new kind of
   thing that they should know of goes in `src/pilot-view.ts` and `pilots/PILOTS.md`. The page where they fight: `src/arena-page.tsx`.
 - **New kind of thing in the world:** its type in `src/entities.ts`, its list on `World`, its line in `THINGS` (`src/things.ts`: what online play

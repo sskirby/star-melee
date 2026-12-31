@@ -138,8 +138,8 @@ export const thisJob = (): string => `${process.env.GITHUB_SERVER_URL}/${process
 /** Tell the owner about runs that something is wrong with, or with our replay of them. The check itself is fine. `other`: those that came to other points. */
 export async function reportRuns(verdicts: Checked[], other: number[]): Promise<void> {
   const broken = verdicts.flatMap((v) => ('broken' in v ? [{ run: v.id, problem: v.problem }] : [])), played = verdicts.filter((v) => !('late' in v)).length;
-  if (broken.length) await report('replay-broke-down', `The replay of ${broken.length} of ${played} leaderboard runs broke down`, { extra: { broken, job: thisJob() } });
-  if (other.length) await report('other-points', `${other.length} of ${played} leaderboard runs came to other points than they were sent with`, { extra: { runs: other, job: thisJob() } });
+  if (broken.length) await report('replay-broke-down', `The replay of ${broken.length} of ${played} leaderboard runs broke down`, { service: 'leaderboard', extra: { broken, job: thisJob() } });
+  if (other.length) await report('other-points', `${other.length} of ${played} leaderboard runs came to other points than they were sent with`, { service: 'leaderboard', extra: { runs: other, job: thisJob() } });
 }
 
 /** Take the entries with this name and these points off the list, and erase what was sent. Returns how many there were. */
@@ -245,7 +245,7 @@ async function main([command, ...files]: string[]): Promise<void> {
     await reportRuns(verdicts, await save(await connect(), verdicts));
     return;
   }
-  if (command === 'failed') { await report('check-failed', 'The check of the leaderboard\'s runs failed', { extra: { job: thisJob() } }); return; }
+  if (command === 'failed') { await report('check-failed', 'The check of the leaderboard\'s runs failed', { service: 'leaderboard', extra: { job: thisJob() } }); return; }
   if (command === 'remove') {
     const { inputs } = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH!, 'utf8')) as { inputs: { name: string; points: string } };
     const points = Number(inputs.points.replace(/[,\s]/g, ''));
