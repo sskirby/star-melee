@@ -44,6 +44,11 @@ test('Back pauses again after the fight goes on', async () => {
   assert.equal(p.game.state, 'paused');
 });
 
+test('the game stays when Back comes twice before the next frame', async () => {
+  await touchDuel();
+  assert.deepEqual([pressBack(), pressBack()], [true, true]);
+});
+
 test('Back in the settings opened from a pause goes back to the pause', async () => {
   const p = await pausedByBack();
   p.game.openSidePage('settings');

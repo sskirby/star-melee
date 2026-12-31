@@ -1946,6 +1946,16 @@ test('Android\'s Back opens the box to leave from while the match stands still, 
   }
 });
 
+test('Android\'s Back opens that box too for a host who may stop waiting, which takes a held Esc', async () => {
+  const { p } = await dueling(hosting);
+  alone(p, 20);
+  byTouch(p);
+  assert.equal(p.game.online!.mayStopWaiting, true);
+  assert.ok(pressBack());
+  p.tick();
+  assert.equal(p.game.waitMenu, true);
+});
+
 test('Android\'s Back leaves the game for a spectator', async () => {
   const { p } = await watchingLive();
   byTouch(p);

@@ -185,7 +185,7 @@ export function watchLookAway(onAway: () => void): void {
 
 /**
  * Android's Back (a swipe in from either edge of the screen, or its button), which otherwise leaves the page or puts the app away.
- * While it is `answer`ed, `onBack` is called instead. Android gives a page that nobody has touched since only one Back, so answer it only where it does something.
+ * While it is `answer`ed, `onBack` is called instead. Browsers let a page that nobody touches in between have one watcher at a time, which is enough. Answer it only where it does something.
  * Chrome closes an app on the home screen, page and all, on a Back that isn't answered; not when the player goes to the home screen.
  * (A computer's Esc counts as Back too: the game has that from the keyboard, so don't answer there.)
  */
