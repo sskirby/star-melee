@@ -1,4 +1,5 @@
 // What the usage page makes of the service's totals (src/usage-figures.ts).
+import './chance.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { changedSettings, settings } from '../src/settings.ts';

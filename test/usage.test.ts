@@ -4,7 +4,7 @@ import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as exported from '../usage/worker.ts';
-import { matchesAtLeast, MAX_USAGE_LENGTH, wrongInUsage, type OnlineStepRow } from '../src/usage-rows.ts';
+import { MAX_SETTINGS, matchesAtLeast, MAX_USAGE_LENGTH, wrongInUsage, type OnlineStepRow } from '../src/usage-rows.ts';
 import { GOAL_KINDS } from '../src/goals.ts';
 import { SKILLS } from '../src/skill.ts';
 import type { CentralBodyKind } from '../src/types.ts';
@@ -256,7 +256,8 @@ const WRONG: [string, unknown, string][] = [
   ['a list for the settings', played({ changed_settings_json: [] }), 'match.changed_settings_json'],
   ['a sentence deep in the options', played({ other_changed_options_json: { custom: ['who; are you'] } }), 'match.other_changed_options_json'],
   ['settings in settings without end', played({ changed_settings_json: { a: JSON.parse(nested(100_000)) } }), 'match.changed_settings_json'],
-  ['too many settings', played({ changed_settings_json: { a: Array(4001).fill(1) } }), 'match.changed_settings_json'],
+  ['a setting that is too long', played({ changed_settings_json: { a: Array(4001).fill(1) } }), 'match.changed_settings_json'],
+  ['too many settings', played({ changed_settings_json: Object.fromEntries(Array.from({ length: MAX_SETTINGS + 1 }, (_, i) => [`s${i}`, 1])) }), 'match.changed_settings_json'],
 ];
 for (const [what, sent, column] of WRONG) test(`the service takes no message with ${what}`, () => {
   const wrong = wrongInUsage(sent);

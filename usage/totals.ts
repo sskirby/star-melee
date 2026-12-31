@@ -12,12 +12,12 @@ export const SHAPE = 1;
 const DAY_MS = 24 * 60 * 60_000;
 /** Visits are this many days old at most, by `age`: 0, 1, 2... The last is all that is older. */
 export const AGES = [7, 30, 90, Infinity] as const;
-/** How many balance versions are told apart: those with the most visits. (Not the newest, as anyone can make some up.) The others are 0. */
-const VERSIONS = 6;
+/** How many balance versions are told apart, from the newest that has so many visits: a single made-up one doesn't count. The others are 0. */
+const VERSIONS = 6, ENOUGH_VISITS = 5;
 /** How many days have a count of their own, today (UTC) included. */
 export const DAYS = 14;
-/** The most rows of one kind, those with the most behind them first: more than all the ships in every slice. (Made-up messages could bring any number of names, and a row of the database holds 2 MB.) */
-const MOST_ROWS = 4500;
+/** The most rows of one kind, those with the most behind them first: more than there are of ships in every slice that comes up. (Made-up messages could bring any number of names, and a row of the database holds 2 MB.) */
+export const MOST_ROWS = 4500;
 /** The most characters of a name, and of what an option or setting was set to. */
 const LONGEST_NAME = 40, LONGEST_VALUE = 24;
 
@@ -70,7 +70,7 @@ const SLICE = 'age, balance_version, is_new, has_touch_screen';
 const COUNTING = "page_name = 'game' AND browser <> 'headless-chrome'";
 /** The visits that count, each with its slice. ?1: the time now. */
 const VISITS = `v AS (SELECT visit_id, opened_at, CASE ${AGES.slice(0, -1).map((days, i) => `WHEN opened_at > ?1 - ${days * DAY_MS} THEN ${i}`).join(' ')} ELSE ${AGES.length - 1} END AS age,
-    iif(balance_version IN (SELECT balance_version FROM visits WHERE ${COUNTING} GROUP BY 1 ORDER BY COUNT(*) DESC, balance_version DESC LIMIT ${VERSIONS}), balance_version, 0) AS balance_version,
+    iif(balance_version IN (SELECT balance_version FROM visits WHERE ${COUNTING} GROUP BY 1 HAVING COUNT(*) >= ${ENOUGH_VISITS} ORDER BY balance_version DESC LIMIT ${VERSIONS}), balance_version, 0) AS balance_version,
     CASE matches_played_before_at_least WHEN -1 THEN NULL ELSE matches_played_before_at_least = 0 END AS is_new, has_touch_screen
   FROM visits WHERE ${COUNTING})`;
 /** Everyone's matches but those of whoever only watched. An online one is here for each player's browser: `game` is the same for all of them. */

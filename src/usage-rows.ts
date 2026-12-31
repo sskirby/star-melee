@@ -35,6 +35,9 @@ const plain = (v: unknown, depth = MAX_DEPTH): boolean => (typeof v === 'string'
     : v === null || typeof v === 'boolean' || typeof v === 'number');
 const small = (v: unknown) => plain(v) && JSON.stringify(v).length <= MAX_JSON;
 const object: Check<{ [key: string]: Json }> = (v): v is { [key: string]: Json } => typeof v === 'object' && v !== null && !Array.isArray(v) && small(v);
+/** The most settings of a match: far more than the game has. (Counting the totals goes through each.) */
+export const MAX_SETTINGS = 50;
+const settings: typeof object = (v): v is { [key: string]: Json } => object(v) && Object.keys(v).length <= MAX_SETTINGS;
 const names: Check<string[]> = (v): v is string[] => Array.isArray(v) && v.every((one) => typeof one === 'string') && small(v);
 
 /** The most matches that a visit tells of. */
@@ -87,7 +90,7 @@ export const MATCH = {
   has_changing_central_body: bool,
   was_finished: bool,
   seconds_played: whole(DAY_SECONDS),
-  changed_settings_json: object,
+  changed_settings_json: settings,
   tweaked_field_names_json: names,
   other_changed_options_json: object,
 } satisfies Columns;

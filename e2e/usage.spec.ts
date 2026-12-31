@@ -35,17 +35,20 @@ test('the usage page shows the totals, and those of what is picked', async ({ pa
   await expect(page.locator('#ships .row').first()).toContainText('Iron Swarm');
   await page.getByRole('button', { name: 'Show all 13 ships' }).click();
   await expect(page.locator('#ships .row:not(.axis)')).toHaveCount(13);
-  await expect(page.locator('#modes')).toContainText('Gauntlet2.0 h');
-  await expect(page.locator('#days')).toContainText('1230');
-  await expect(page.locator('#options')).toContainText('Hazards1601%Hardly used');
-  await expect(page.locator('#steps')).toContainText('Finished one300');
-  await expect(page.locator('#specials')).toContainText('Mire Leech75%');
   await page.getByLabel('Players').selectOption('never played before');
   await expect(page.locator('.kpis')).toContainText('0visits');
   await page.getByLabel('Players').selectOption('everyone');
   await page.getByLabel('Balance version').selectOption('61');
   await page.getByLabel('Device').selectOption('with a touch screen');
   await expect(page.locator('.kpis')).toContainText('34visits');
+});
+
+/** Something that each part of the page says, by its id. */
+const SAYS = { modes: ['Gauntlet', '2.0 h'], days: ['12', '30'], options: ['Hazards', '160', '1%', 'Hardly used'], steps: ['Finished one', '300'], specials: ['Mire Leech', '75%'] };
+test('every part of the usage page has its numbers', async ({ page }) => { // (one test: opening the page takes a second)
+  await openPage(page);
+  await signIn(page);
+  for (const [id, words] of Object.entries(SAYS)) await expect(page.locator(`#${id}`)).toContainText(new RegExp(words.join('.*')));
 });
 
 test('the usage page asks again after a wrong key', async ({ page }) => {

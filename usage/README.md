@@ -109,7 +109,7 @@ refuses everything beyond until midnight UTC. So this service takes 50,000 rows 
 Nothing is ever charged.
 
 Counting the totals reads each row of the database some 20 times, so they are kept for an hour, and for longer once that would come to more than 2 million rows a day.
-From 125,000 rows on (some 20,000 duels) they are counted no more, and the page keeps showing the last ones. Then delete old rows, those of `rows_written_by_day` too, by which it is told, or give the tables an index.
+From 125,000 rows on (some 20,000 duels) they are counted no more, and the page keeps showing the last ones. Then delete old rows, and those of `rows_written_by_day` too, as these say how many there are. Or make counting cheaper, and raise `MOST_TO_COUNT` (`usage/totals.ts`).
 
 The database holds 500 MB. Once it is full, nothing more is kept until old rows are deleted by hand.
 

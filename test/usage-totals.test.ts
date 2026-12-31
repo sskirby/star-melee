@@ -2,10 +2,10 @@
 import './chance.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MOST_TO_COUNT, OPTIONS, totalsJson, unpacked, type Option, type PackedTotals, type Totals } from '../usage/totals.ts';
+import { MOST_ROWS, MOST_TO_COUNT, OPTIONS, totalsJson, unpacked, type Option, type PackedTotals, type Totals } from '../usage/totals.ts';
 import { USUAL_ARENA } from '../src/arena-choice.ts';
 import { LAST_TEAM } from '../src/goals.ts';
-import type { FightShipRow, SentUsage } from '../src/usage-rows.ts';
+import { MAX_SETTINGS, type FightShipRow, type SentUsage } from '../src/usage-rows.ts';
 import { newId } from '../src/util.ts';
 import worker from '../usage/worker.ts';
 import { FIGHT, KEY, MATCH, opened, service, SHIP } from './fakes/usage-service.ts';
@@ -31,14 +31,17 @@ async function totals(s: ReturnType<typeof service>): Promise<Totals> {
 const sum = <K extends string>(rows: readonly Record<K, number>[], column: K) => rows.reduce((n, r) => n + r[column], 0);
 const option = (t: Totals, name: string) => { const rows = t.options.filter((o) => o.option === name); return { visits: sum(rows, 'visits'), changed: sum(rows, 'changed') }; };
 
+/** So many visits by this balance version. */
+const visitsBy = (balance_version: number, visits = 5, visit = {}) => Array.from({ length: visits }, () => opened({ ...visit, visit_id: newId(), balance_version }));
+
 test('without any visit there are totals, with nothing in them', async () => {
   const { counted_at: _, ...parts } = await totalsOf();
   assert.deepEqual(parts, { visits: [], days: [], modes: [], ships: [], specials: [], options: [], values: [] });
 });
 
 test('a visit is counted by its version, its device and whether it is the first', async () => {
-  const [visit] = (await totalsOf(opened({ matches_played_before_at_least: 0 }))).visits;
-  assert.deepEqual(visit, { age: 0, balance_version: 61, is_new: 1, has_touch_screen: 1, visits: 1, played: 0, browser_matches: 0, started: 0, finished: 0, again: 0 });
+  const [visit] = (await totalsOf(...visitsBy(61, 5, { matches_played_before_at_least: 0 }))).visits;
+  assert.deepEqual(visit, { age: 0, balance_version: 61, is_new: 1, has_touch_screen: 1, visits: 5, played: 0, browser_matches: 0, started: 0, finished: 0, again: 0 });
 });
 
 for (const [who, visit] of [['the pilot arena\'s visitors', { page_name: 'pilot-arena' }], ['bots', { browser: 'headless-chrome' }]] as const) test(`${who} are left out`, async () => {
@@ -57,14 +60,14 @@ test('the days are the last fourteen', async (t) => {
   assert.deepEqual((await totalsOf(ago(0), ago(13), ago(14))).days.map((d) => d.day).sort(), [today - 13, today]);
 });
 
-test('the six balance versions with the most visits are told apart, the newer of two alike', async () => {
-  const { visits } = await totalsOf(...Array.from({ length: 8 }, (_, i) => opened({ visit_id: newId(), balance_version: 50 + i })));
-  assert.deepEqual(visits.map((v) => [v.balance_version, v.visits]).sort(([a], [b]) => a - b), [[0, 2], ...Array.from({ length: 6 }, (_, i) => [52 + i, 1])]);
+test('only the six newest balance versions are told apart', async () => {
+  const { visits } = await totalsOf(...Array.from({ length: 8 }, (_, i) => visitsBy(50 + i)).flat());
+  assert.deepEqual(visits.map((v) => [v.balance_version, v.visits]).sort(([a], [b]) => a - b), [[0, 10], ...Array.from({ length: 6 }, (_, i) => [52 + i, 5])]);
 });
 
-test('made-up balance versions do not push out one that people play', async () => {
-  const real = [1, 2].map(() => opened({ visit_id: newId() })), madeUp = Array.from({ length: 8 }, (_, i) => opened({ visit_id: newId(), balance_version: 999_990 + i }));
-  assert.equal((await totalsOf(...real, ...madeUp)).visits.find((v) => v.balance_version === 61)?.visits, 2);
+test('a balance version with fewer than five visits, such as a made-up one, takes no place', async () => {
+  const { visits } = await totalsOf(...visitsBy(61), ...Array.from({ length: 6 }, (_, i) => visitsBy(999_990 + i, 4)).flat());
+  assert.deepEqual(visits.map((v) => [v.balance_version, v.visits]).sort(([a], [b]) => a - b), [[0, 24], [61, 5]]);
 });
 
 test('a visit from a browser that can not tell what it played is not of a player who came back', async () => {
@@ -206,6 +209,14 @@ test('a setting that was changed is told with its value, a guest\'s too', async 
 test('made-up settings are cut short, and lists left out', async () => {
   const sent = matchOf({ changed_settings_json: { ['k'.repeat(100)]: 'v'.repeat(100), list: ['x'] } });
   assert.deepEqual((await totalsOf(sent)).values.filter((v) => v.option.startsWith('setting.')).map((v) => [v.option, v.value]), [[`setting.${'k'.repeat(40)}`, 'v'.repeat(24)]]);
+});
+
+test('of too many different values, those that most matches have are kept', async () => {
+  const s = service(), many = Math.ceil(MOST_ROWS / (MAX_SETTINGS - 1)) + 1;
+  for (let i = 0; i < many; i++) await s.send(matchOf({ changed_settings_json: Object.fromEntries([['jokes', false], ...Array.from({ length: MAX_SETTINGS - 1 }, (_, k) => [`made.up.${i}.${k}`, 1])]) }));
+  const { values } = await totals(s);
+  assert.equal(values.length, MOST_ROWS);
+  assert.equal(values.find((v) => v.option === 'setting.jokes')?.matches, many);
 });
 
 test('what is usual here is what the menu begins with', () => {

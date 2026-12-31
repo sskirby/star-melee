@@ -118,7 +118,7 @@ export async function showUsage(main: HTMLElement): Promise<void> {
   const ask = (says = '') => root.render(<SignIn key={says} says={says} onKey={(key) => void open(key)} />);
   const open = async (key: string) => {
     root.render(<p>Loading...</p>);
-    if (!/^[\x21-\x7e]+$/.test(key)) { ask(REFUSED.key); return; } // (fetch would throw)
+    if (!/^[\x20-\x7e]+$/.test(key)) { ask(REFUSED.key); return; } // (fetch would throw)
     let status: number, text: string;
     try {
       const res = await fetch(`${USAGE_SERVICE}/totals`, { headers: { authorization: `Bearer ${key}` } });
