@@ -337,9 +337,10 @@ test('an ability button stays held until the last finger on it lifts', async ({ 
   await touch(cdp, 'touchStart', [one]);
   await touch(cdp, 'touchStart', [one, two]);
   await expect.poll(() => held(page)).toMatchObject({ primary: true });
-  const lifted = page.evaluate(() => new Promise((done) => document.querySelector('#touch-primary')!.addEventListener('pointerup', () => setTimeout(done, 0), { once: true })));
+  // Listening before the finger lifts: the braces keep evaluate from waiting for the promise itself.
+  await page.evaluate(() => { (window as { lifted?: Promise<void> }).lifted = new Promise((done) => document.querySelector('#touch-primary')!.addEventListener('pointerup', () => setTimeout(done, 0), { once: true })); });
   await touch(cdp, 'touchEnd', [two]);
-  await lifted;
+  await page.evaluate(() => (window as { lifted?: Promise<void> }).lifted);
   expect(await held(page)).toMatchObject({ primary: true });
   await touch(cdp, 'touchEnd', []);
   await expect.poll(() => held(page)).toMatchObject({ primary: false });
