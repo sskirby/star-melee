@@ -7,7 +7,7 @@ import { NO_RECORD, StartsStore } from '../src/campaign/campaign-starts.ts';
 import { sameHex } from '../src/maths/hex.ts';
 import { openGame, type BareGame } from './bare-game.ts';
 import { campaign, haveMoved, KEPT, inPlanetBattle, lose, arkAt } from './campaign-game.ts';
-import { equip } from './helpers.ts';
+import { equip } from './equipped.ts';
 
 /** The battle for a planet is on, for an ark with these mods. */
 async function battleWith(mods: Record<string, number>) {

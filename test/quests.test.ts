@@ -2,13 +2,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { type FittedMod, modChoices } from '../src/campaign/ark-mods.ts';
-import { Campaign, campaignRules, parseCampaign, type Outcome } from '../src/campaign/campaign.ts';
+import { Campaign, parseCampaign, type Outcome } from '../src/campaign/campaign.ts';
+import { campaignRules } from '../src/config/campaign-rules.ts';
 import { caughtBy, foeName } from '../src/campaign/campaign-battle.ts';
 import { wayOf } from '../src/campaign/dominion.ts';
 import { hexDistance, hexesOf, sameHex } from '../src/maths/hex.ts';
 import { loadConfig } from '../src/config/config.ts';
 import { arrive, both, canHear, choose, couldBe, giveFor, hasSpot, lend, lookAt, nothing, oddityOf, questsHere, stepOf, takeReading, walkAway, type Call, type QuestState, sendChasers, takeOn } from '../src/campaign/quests.ts';
-import { equip, readJson, shipById } from './helpers.ts';
+import { readJson, shipById } from './helpers.ts';
+import { equip } from './equipped.ts';
 import { outcomeText } from '../src/campaign/campaign-words.ts';
 import type { CampaignQuest } from '../src/config/types.ts';
 

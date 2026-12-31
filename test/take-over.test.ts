@@ -11,7 +11,7 @@ import { guardsNow, walkAway } from '../src/campaign/quests.ts';
 import { normAngle, radians, turned } from '../src/maths/angles.ts';
 import type { Campaign } from '../src/campaign/campaign.ts';
 import type { World } from '../src/sim/sim.ts';
-import { equip, wellEquipped } from './helpers.ts';
+import { equip, wellEquipped } from './equipped.ts';
 
 const SHIPS = ['starwing_brawler', 'chrome_raider', 'iron_swarm', 'kharr_raptor'];
 

@@ -3,7 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { teamSeats } from '../src/sim/seats.ts';
-import { Campaign, campaignRules } from '../src/campaign/campaign.ts';
+import { Campaign } from '../src/campaign/campaign.ts';
+import { campaignRules } from '../src/config/campaign-rules.ts';
 import { crewLeft, flewIn } from '../src/campaign/campaign-battle.ts';
 import { loadConfig } from '../src/config/config.ts';
 import { hashWorld, loadWorld, saveWorld } from '../src/sim/netstate.ts';
@@ -19,7 +20,8 @@ import { FULL_TURN, normAngle, radians } from '../src/maths/angles.ts';
 import { setOut } from './campaign-game.ts';
 import { byId, calm, run, weightless } from './arena.ts';
 import { openGame } from './bare-game.ts';
-import { readJson, wellEquipped } from './helpers.ts';
+import { readJson } from './helpers.ts';
+import { wellEquipped } from './equipped.ts';
 
 const loaded = loadConfig(readJson), { ships, game } = loaded, campaign = campaignRules(loaded), { away, openSeconds } = campaign.retreat;
 const A = byId('iron_swarm'), B = byId('chrome_raider'), SIDES = [0, 0, 1, 1];

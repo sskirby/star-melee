@@ -3,7 +3,7 @@
 // in src/campaign/campaign.ts, what the map says in src/campaign/campaign-words.ts, and its screens are in src/campaign/ui/campaign-ui.tsx.
 
 import { type ArkHelp, avengesNow, canHelp, crewCallsFor, hasHelp, hasTurnable, HELP_KINDS, nextInReserve, type HelpKind, withoutCall } from '../../fight-setup/ark-help.ts';
-import { Campaign, campaignRules, type FleetShip, type Outcome } from '../../campaign/campaign.ts';
+import { Campaign, type FleetShip, type Outcome } from '../../campaign/campaign.ts';
 import { foeName, howItWent } from '../../campaign/campaign-battle.ts';
 import type { DominionNews } from '../../campaign/dominion.ts';
 import { actionsAt, alarmNews, END_TURN, hasWorkLeft, mayEndTurn, type MapAction, TAKE_BACK } from '../../campaign/campaign-words.ts';
@@ -28,7 +28,7 @@ import type { CampaignStart, ShipConfig, Skill } from '../../config/types.ts';
 import { clamp } from '../../maths/util.ts';
 import { GameMode } from './mode.ts';
 import { newSeed } from '../../maths/chance.ts';
-import { FIRST_START, startsOf } from '../../config/campaign-rules.ts';
+import { campaignRules, FIRST_START, startsOf } from '../../config/campaign-rules.ts';
 
 /** How long after a player's ship was lost they are given one of the crew's, in seconds: long enough to see it blow up. */
 const TAKE_OVER_SECONDS = 1.5;

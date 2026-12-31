@@ -47,5 +47,6 @@ export const metrics = { count: measured, distribution: measured };
 export const startInactiveSpan = () => ({ end(): void {} });
 
 const { startErrorReporting } = await import('../../src/telemetry/telemetry.ts');
-const { PROTOCOL_VERSION } = await import('../../src/online/protocol.ts');
-startErrorReporting(self as never, PROTOCOL_VERSION);
+/** The version of online play that every report says. */
+export const PROTOCOL = 7;
+startErrorReporting(self as never, PROTOCOL);

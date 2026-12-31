@@ -3,11 +3,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { canPickMod, canRaise, earnedOf, freeSlots, levelOf, modChoices, modsAboard, offerMods, pairsOf, pickMod, raiseMod, raisingCost, refundOf, skipMods, slotsOf, switchedOffBy, takeOutMod } from '../src/campaign/ark-mods.ts';
-import { Campaign, campaignRules, type CampaignRules, type Outcome, parseCampaign } from '../src/campaign/campaign.ts';
+import { Campaign, type Outcome, parseCampaign } from '../src/campaign/campaign.ts';
+import { campaignRules, type CampaignRules } from '../src/config/campaign-rules.ts';
 import { hexInfo, modHints, modsNews, modText, ONE_PLAYER, optionText, outcomeText, slotsText, whyNot } from '../src/campaign/campaign-words.ts';
 import { loadConfig } from '../src/config/config.ts';
 import { worldOf } from './campaign-player.ts';
-import { equip, readJson, shipById } from './helpers.ts';
+import { readJson, shipById } from './helpers.ts';
+import { equip } from './equipped.ts';
 import type { ArkMod, ArkModLevel, CampaignGift, CampaignPlace, FittedShip } from '../src/config/types.ts';
 import { fromParts } from '../src/config/old-ark-parts.ts';
 

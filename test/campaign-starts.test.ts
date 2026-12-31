@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { setOut } from './campaign-game.ts';
 import { type BareGame, openGame } from './bare-game.ts';
 import { raiseMod } from '../src/campaign/ark-mods.ts';
-import { Campaign, campaignRules, parseCampaign } from '../src/campaign/campaign.ts';
+import { Campaign, parseCampaign } from '../src/campaign/campaign.ts';
 import { isOpen, NO_RECORD, parseRecord, startOf, withCampaign, type StartsRecord } from '../src/campaign/campaign-starts.ts';
 import { progressText, startText } from '../src/campaign/campaign-words.ts';
 import { loadConfig } from '../src/config/config.ts';
@@ -12,8 +12,9 @@ import { factionsOf, knownFactions, nextStep, patronOf, shipPick } from '../src/
 import { advance } from '../src/campaign/quests.ts';
 import { captainOf } from '../src/campaign/rival.ts';
 import type { CampaignFeat, CampaignStart } from '../src/config/types.ts';
-import { equip, readJson } from './helpers.ts';
-import { FIRST_START, startsOf } from '../src/config/campaign-rules.ts';
+import { readJson } from './helpers.ts';
+import { equip } from './equipped.ts';
+import { FIRST_START, startsOf, campaignRules } from '../src/config/campaign-rules.ts';
 
 const loaded = loadConfig(readJson), { ships, gauntlet: { upgrades } } = loaded, rules = campaignRules(loaded);
 const RECORD = 'starMelee.campaignStarts';

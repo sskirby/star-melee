@@ -1,7 +1,12 @@
 // What config/campaign.json means by itself, before there is a campaign: which of its terrain, places, quests and starts are of a kind that
 // has rules of its own. The check of the config (src/config/config.ts) asks this, and so does the campaign (src/campaign/campaign.ts).
+// And all of the config that a campaign goes by, `campaignRules`: what some battles are about is in config/missions.json.
 
-import type { CampaignConfig, CampaignGift, CampaignPlace, CampaignQuest, CampaignStart, CampaignTerrain } from './types.ts';
+import type { CampaignConfig, CampaignGift, CampaignPlace, CampaignQuest, CampaignStart, CampaignTerrain, Config } from './types.ts';
+
+/** What a campaign goes by: its own config, and what some of its battles are about, which it shares with the melee (config/missions.json). */
+export type CampaignRules = CampaignConfig & Pick<Config['missions'], 'convoys' | 'tugs' | 'wards'>;
+export const campaignRules = ({ campaign, missions: { convoys, tugs, wards } }: Pick<Config, 'campaign' | 'missions'>): CampaignRules => ({ ...campaign, convoys, tugs, wards });
 
 /** Nobody can stay in such a hex: it is a body, or leads away. */
 export const isSolid = (kind: CampaignTerrain): boolean => !!kind.blocks || !!kind.leads;

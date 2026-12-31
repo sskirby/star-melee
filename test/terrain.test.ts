@@ -1,7 +1,8 @@
 // What lies between the places of the campaign's map (src/campaign/terrain.ts), what it does to the ark and to the Dominion's ships, and probes.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Campaign, campaignRules, type CampaignRules, parseCampaign, type CampaignState, type Outcome, type Place } from '../src/campaign/campaign.ts';
+import { Campaign, parseCampaign, type CampaignState, type Outcome, type Place } from '../src/campaign/campaign.ts';
+import { campaignRules, type CampaignRules } from '../src/config/campaign-rules.ts';
 import { caughtBy } from '../src/campaign/campaign-battle.ts';
 import { raidersOf, wayOf, wayShown } from '../src/campaign/dominion.ts';
 import { actionsAt, hexInfo, outcomeText, whyNot } from '../src/campaign/campaign-words.ts';

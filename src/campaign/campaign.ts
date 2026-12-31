@@ -25,8 +25,8 @@ import { bestOf, type LastArk, lastArkFits, leftAt, nothingLeft, putWreck, save 
 import { aboardOf, type FittedMod, modsFit, partsFit, offerMods, withMods, workingOf } from './ark-mods.ts';
 import { placesToTell, type RivalNews } from './rival.ts';
 import { drawTerrain, drifted, terrainFits, type Terrain } from './terrain.ts';
-import type { ArkModLevel, CampaignConfig, CampaignDifficulty, CampaignGift, CampaignGoods, CampaignGuards, CampaignOption, CampaignPlace, CampaignStart, CampaignTerrain, Config, ConvoyGift, FittedShip, GauntletUpgrade, ShipConfig, Skill } from '../config/types.ts';
-import { isSolid, isTrial, FIRST_START } from '../config/campaign-rules.ts';
+import type { ArkModLevel, CampaignConfig, CampaignDifficulty, CampaignGift, CampaignGoods, CampaignGuards, CampaignOption, CampaignPlace, CampaignStart, CampaignTerrain, ConvoyGift, FittedShip, GauntletUpgrade, ShipConfig, Skill } from '../config/types.ts';
+import { type CampaignRules, isSolid, isTrial, FIRST_START } from '../config/campaign-rules.ts';
 import { fromParts, GIVEN_PARTS } from '../config/old-ark-parts.ts';
 
 /** A ship of the ark's fleet, with the crew it has left. */
@@ -293,10 +293,6 @@ const REBEL_SEED = 0x7eb;
 const REBELS = 2;
 /** The most ships of a side that fight at the same time. */
 export const MOST_LAUNCHES = 3;
-
-/** What a campaign goes by: its own config, and what some of its battles are about, which it shares with the melee (config/missions.json). */
-export type CampaignRules = CampaignConfig & Pick<Config['missions'], 'convoys' | 'tugs' | 'wards'>;
-export const campaignRules = ({ campaign, missions: { convoys, tugs, wards } }: Pick<Config, 'campaign' | 'missions'>): CampaignRules => ({ ...campaign, convoys, tugs, wards });
 
 /** How many ships of the fleet were lost. (In a campaign from before they were counted, the wrecks that it knows of.) */
 export const shipsLost = (state: CampaignState): number => state.shipsLost ?? state.wrecked?.length ?? 0;

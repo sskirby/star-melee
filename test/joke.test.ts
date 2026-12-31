@@ -4,7 +4,8 @@ import { loadConfig } from '../src/config/config.ts';
 import { World } from '../src/sim/sim.ts';
 import { readJson } from './helpers.ts';
 import { earnsJoke } from '../src/replay/joke.ts';
-import { oneBody, jokes } from './arena.ts';
+import { oneBody } from './arena.ts';
+import { jokes } from './jokes.ts';
 
 const { game: config, ships } = loadConfig(readJson);
 const game = oneBody({ ...config, asteroids: { ...config.asteroids, count: [0, 0] as [number, number] } });

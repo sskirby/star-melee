@@ -4,14 +4,16 @@ import assert from 'node:assert/strict';
 import { setOut } from './campaign-game.ts';
 import { type BareGame, openGame } from './bare-game.ts';
 import { modChoices } from '../src/campaign/ark-mods.ts';
-import { Campaign, campaignRules, type CampaignRules, type CampaignState, parseCampaign, type Place } from '../src/campaign/campaign.ts';
+import { Campaign, type CampaignState, parseCampaign, type Place } from '../src/campaign/campaign.ts';
+import { campaignRules, type CampaignRules } from '../src/config/campaign-rules.ts';
 import { foeName } from '../src/campaign/campaign-battle.ts';
 import { actionsAt, hexInfo, outcomeText } from '../src/campaign/campaign-words.ts';
 import { loadConfig } from '../src/config/config.ts';
 import { type LastArk, leftBy } from '../src/campaign/last-ark.ts';
 import { hexDistance } from '../src/maths/hex.ts';
 import type { QuestState } from '../src/campaign/quests.ts';
-import { equip, readJson } from './helpers.ts';
+import { readJson } from './helpers.ts';
+import { equip } from './equipped.ts';
 
 const loaded = loadConfig(readJson), { ships, gauntlet: { upgrades } } = loaded, rules = campaignRules(loaded);
 const begin = (last?: LastArk, changed: CampaignRules = rules) => Campaign.start(changed, ships, 7, upgrades, undefined, last);

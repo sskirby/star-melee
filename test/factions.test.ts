@@ -1,7 +1,8 @@
 // The factions of the campaign's galaxy (src/campaign/factions.ts): whose space is whose, what earns trust, and the ships they share.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Campaign, campaignRules, type CampaignRules, parseCampaign, type Outcome } from '../src/campaign/campaign.ts';
+import { Campaign, parseCampaign, type Outcome } from '../src/campaign/campaign.ts';
+import { campaignRules, type CampaignRules } from '../src/config/campaign-rules.ts';
 import { hexInfo, nextShipText, outcomeText, shipCard } from '../src/campaign/campaign-words.ts';
 import { loadConfig } from '../src/config/config.ts';
 import { factionCard, factionsOf, type FactionState, helped, holdsHome, knownFactions, localShips, lostHome, ownerOf, pickShip, shipPick, sized, sizeOf, SIZES, sizeText } from '../src/campaign/factions.ts';
@@ -10,7 +11,8 @@ import { advance, both, cardOf, fail, questsOf, takeOn } from '../src/campaign/q
 import { linesOver } from '../src/campaign/ui/campaign-map.ts';
 import { setOut } from './campaign-game.ts';
 import { openGame } from './bare-game.ts';
-import { equip, readJson, wellEquipped } from './helpers.ts';
+import { readJson } from './helpers.ts';
+import { equip, wellEquipped } from './equipped.ts';
 import { upgraded } from '../src/fight-setup/upgrades.ts';
 import type { CampaignFaction } from '../src/config/types.ts';
 import { clamp } from '../src/maths/util.ts';

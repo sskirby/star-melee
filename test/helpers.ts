@@ -1,9 +1,7 @@
 // Shared bits for the unit tests (not a test file itself: `node --test` runs test/*.test.ts).
 import './chance.ts';
 export { readJson } from './read-json.ts';
-import { HeldSeat } from '../src/online/held-seat.ts';
 import { makeRng } from '../src/maths/util.ts';
-import type { Campaign } from '../src/campaign/campaign.ts';
 import type { TweakStorage } from '../src/config/tweaks.ts';
 import type { Ability, AbilityType, Config, Input, ShipConfig, Slot } from '../src/config/types.ts';
 
@@ -19,18 +17,6 @@ export function ability<T extends AbilityType>(cfg: ShipConfig, slot: Slot, type
   const ab = cfg[slot];
   if (ab?.type !== type) throw new Error(`${cfg.id} ${slot} is ${ab?.type ?? 'empty'}, not ${type}`);
   return ab as Extract<Ability, { type: T }>;
-}
-
-/** The ark has these mods, at these levels, and no others. */
-export function equip(c: Campaign, mods: Record<string, number>): Campaign {
-  c.state.mods = Object.entries(mods).map(([id, level]) => ({ id, level }));
-  return c;
-}
-
-/** A campaign whose ark has every launch bay and can be called for anything, against enemies who have three ships in battle wherever it is. */
-export function wellEquipped(c: Campaign): Campaign {
-  equip(c, { bays: 2, crates: 1, guns: 1, scramble: 1 });
-  return Object.assign(c, { rules: { ...c.rules, enemyWing: { two: 0, three: 0 } } });
 }
 
 /**
@@ -63,9 +49,4 @@ export const unsigned = (ships: readonly ShipConfig[], ...ids: string[]): ShipCo
 export function inALine<C extends Pick<Config, 'gauntlet'>>(config: C): C {
   for (const fight of config.gauntlet.fights) { delete fight.stops; delete fight.boss; }
   return config;
-}
-
-/** The seat that a host keeps for a guest who was lost, for the next minute. */
-export function seatHeld(guest: HeldSeat['guest']): HeldSeat {
-  return Object.assign(new HeldSeat({ goneFor: '', seconds: 60, shutOut: false, kept: true }), { guest });
 }

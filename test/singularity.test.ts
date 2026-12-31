@@ -3,7 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ability } from './helpers.ts';
-import { byId, duel, run, weightless, withAbility, jokes } from './arena.ts';
+import { byId, duel, run, weightless, withAbility } from './arena.ts';
+import { jokes } from './jokes.ts';
 import { AIPilot } from '../src/ai/ai.ts';
 import { bombsUs, willTrip } from '../src/ai/projectile.ts';
 import { untilBlast } from '../src/ai/threats.ts';

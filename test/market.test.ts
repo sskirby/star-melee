@@ -3,14 +3,16 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { setOut } from './campaign-game.ts';
 import { openGame, type BareGame } from './bare-game.ts';
-import { Campaign, campaignRules, parseCampaign } from '../src/campaign/campaign.ts';
+import { Campaign, parseCampaign } from '../src/campaign/campaign.ts';
+import { campaignRules } from '../src/config/campaign-rules.ts';
 import { hexDistance } from '../src/maths/hex.ts';
 import { loadConfig } from '../src/config/config.ts';
 import { modChoices } from '../src/campaign/ark-mods.ts';
 import { buy, canBuy, marketOf, onTheTable, swapGoods, swapPlans, type Lot } from '../src/campaign/market.ts';
 import { hasWorkLeft, lotText, marketNews } from '../src/campaign/campaign-words.ts';
 import { tweakedReadJson } from '../src/config/tweaks.ts';
-import { equip, readJson } from './helpers.ts';
+import { readJson } from './helpers.ts';
+import { equip } from './equipped.ts';
 import type { CampaignMarket } from '../src/config/types.ts';
 
 const loaded = loadConfig(readJson), { ships } = loaded, shipped = campaignRules(loaded);
