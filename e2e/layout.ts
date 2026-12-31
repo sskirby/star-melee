@@ -62,7 +62,8 @@ export const layoutFaults = (page: Page, { fits = false } = {}): Promise<string[
   for (const el of all) if (scrolls(el) && seen(el) && !el.matches('textarea, .cm-scroller, [class*="overflow-x-auto"], #map-room' /* (made to) */) && el.scrollWidth > el.clientWidth + 1) faults.add(`${name(el).split(' "')[0]} scrolls sideways, by ${el.scrollWidth - el.clientWidth}`);
   // A list with more in it than it shows has room for a line or two.
   for (const el of all) if (scrolls(el) && seen(el) && !el.matches('textarea') && el.scrollHeight > el.clientHeight + 1 && el.clientHeight < 45) faults.add(`${name(el).split(' "')[0]} is only ${el.clientHeight} px high`);
-  if (fits && top && top.scrollHeight > top.clientHeight + 1) faults.add(`${name(top).split(' "')[0]} has to be scrolled, by ${top.scrollHeight - top.clientHeight}`);
+  // (On a phone the menu's columns scroll in a room of their own.)
+  if (fits) for (const el of [top, top?.querySelector('#players-room')]) if (el && el.scrollHeight > el.clientHeight + 1) faults.add(`${name(el).split(' "')[0]} has to be scrolled, by ${el.scrollHeight - el.clientHeight}`);
 
   // The words: each line of them, where it is drawn.
   type Line = { el: HTMLElement; box: Box; at: number };

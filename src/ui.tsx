@@ -47,7 +47,7 @@ import type { TakeOver } from './modes/campaign.ts';
 import type { OnlineSession } from './online.ts';
 import type { TweakStore } from './tweaks.ts';
 import { clock } from './util.ts';
-import { BAR_BUTTON, Button, cx, Float, Hint, HoldButton, Logo, makerColor, Note, Overlay, playerColor, SheetBox, Slider, Sub, TextInput, Title, useKeysTakeFocus } from './ui-kit.tsx';
+import { BAR_BUTTON, Button, cx, Float, Hint, HoldButton, Logo, makerColor, Note, Overlay, playerColor, SheetBox, Slider, Sub, TextInput, Title, useKeysTakeFocus, useTooHigh } from './ui-kit.tsx';
 
 /** What mountUi gives the game. */
 export interface Ui { render(): void }
@@ -387,6 +387,7 @@ const watchingNote = (g: Game): string => `You're watching this game. ${g.mode =
   : 'The match starts when both players are ready.'}`;
 
 function Menu({ g }: GameProps) {
+  const room = useRef<HTMLDivElement>(null), tooLow = useTooHigh(() => room.current);
   const { intro, introClass, columns, columnsClass, go, notYet, tapHint } = menuScreens(g), melee = g.mode === 'melee';
   return (
     <Overlay id="menu" dim="dark" bar={!!g.online} dense>
@@ -404,8 +405,8 @@ function Menu({ g }: GameProps) {
       {/* Fixed heights here and for what is under it, whatever the mode, so the menu doesn't jump when the mode or budget changes. In a window too short for it all, only what scrolls in there gives way: the ship lists, and the campaign's box. */}
       {/* (The options, which lie over a part of them, say them too.) */}
       <p className={cx('intro m-0 w-[760px] max-w-[calc(96*var(--vw))] shrink-0 text-center text-sm opacity-75 narrow:text-xs narrow:leading-[14px] phone:[display:none] h-14 short:lg:h-10', introClass ?? 'short:lg:w-[960px]', optionsUp(g) && 'invisible')}>{intro(g)}</p>
-      {/* On a phone too low for the columns (online, with a large team) they scroll in here, so that nothing goes under the buttons. */}
-      <div id="players-room" className="contents phone:flex phone:min-h-0 phone:w-full phone:flex-1 phone:flex-col phone:overflow-y-auto">
+      {/* On a phone too low for the columns (online, with a large team) they scroll in here, so that nothing goes under the buttons. (Only then, as what scrolls cuts off their glow.) */}
+      <div id="players-room" ref={room} className={cx('contents phone:flex phone:min-h-0 phone:w-full phone:flex-1 phone:flex-col', tooLow && 'phone:overflow-y-auto')}>
         <div id="players" className={cx('flex max-w-[calc(96*var(--vw))] gap-7 narrow:gap-3 min-[960px]:max-[1435px]:gap-3 phone:min-h-(--phone-least)! phone:w-full phone:max-w-none phone:flex-1 phone:gap-2 phone:px-2', columnsClass)} style={{ height: pickerHeight(g), minHeight: pickerHeight(g, 'min(46vh, 176px)'), '--phone-least': leastPhonePickerHeight(g) } as CSSProperties}>{columns(g)}</div>
       </div>
       {/* On a phone the buttons are always at the bottom, with the notes to their left and as much room for the gear and the sound button to their right. */}

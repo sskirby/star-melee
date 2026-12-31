@@ -5,7 +5,7 @@
 // Components that set a player's colour take it as `color` and pass it down as
 // the CSS variable --pc, which classes like `text-(--pc)` read.
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ComponentProps, CSSProperties, PointerEvent as ReactPointerEvent, ReactNode, Ref, TouchEvent as ReactTouchEvent } from 'react';
 import { keyLabel } from './key-letters.ts';
 import type { Color } from './types.ts';
@@ -50,6 +50,20 @@ export function Overlay({ id, dim = 'light', clear, bar, dense, tight, top, toEd
 
 /** For a bar across an Overlay that goes `toEdges`: on a phone with a notch it reaches the edges of the glass, and what it holds doesn't. */
 export const EDGE_TO_EDGE = 'shrink-0 self-stretch mr-[calc(-1*env(safe-area-inset-right))] ml-[calc(-1*env(safe-area-inset-left))] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]';
+
+/** Whether what is in an element is higher than the element, so that it has to scroll: measured after every drawing, and as the window changes. */
+export function useTooHigh(find: () => Element | null | undefined): boolean {
+  const [tooHigh, setTooHigh] = useState(false);
+  const measure = () => { const el = find(); if (el) setTooHigh(el.scrollHeight > el.clientHeight); };
+  const latest = useRef(measure);
+  useLayoutEffect(() => { latest.current = measure; measure(); });
+  useEffect(() => {
+    const onResize = () => latest.current();
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+  return tooHigh;
+}
 
 /** How far a hole in an overlay fades from clear to solid, in pixels. */
 const HOLE_FADE = 10;

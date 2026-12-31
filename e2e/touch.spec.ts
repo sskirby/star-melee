@@ -1,6 +1,6 @@
 // Touch controls (src/touch-ui.tsx): the aiming stick and ability buttons drive the player's ship.
 import { test, expect, doubleClicks, openGame, noPixels, waitForGame, WELL_EQUIPPED, toEditor } from './fixtures.ts';
-import type { CDPSession, Page } from '@playwright/test';
+import type { CDPSession, Locator, Page } from '@playwright/test';
 import type { NetLink } from '../src/net.ts';
 import type { Game } from '../src/main.ts';
 
@@ -145,12 +145,16 @@ test('the pause screen still scrolls from a little way in from the left edge', a
 test.describe('on a phone with a notch', () => {
   const NOTCH = 62;
   test.beforeEach(async ({ page }) => {
-    const devtools = await page.context().newCDPSession(page);
-    await devtools.send('Emulation.setSafeAreaInsetsOverride', { insets: { left: NOTCH, leftMax: NOTCH, right: NOTCH, rightMax: NOTCH } });
+    await keepClear(page, NOTCH, NOTCH);
     await openGame(page);
   });
+  const keepClear = async (page: Page, left: number, right: number) => {
+    const devtools = await page.context().newCDPSession(page);
+    await devtools.send('Emulation.setSafeAreaInsetsOverride', { insets: { left, leftMax: left, right, rightMax: right } });
+  };
   /** How far it is from each side of the glass. */
-  const fromSides = (page: Page, sel: string) => page.locator(sel).evaluate((el) => { const { left, right } = el.getBoundingClientRect(); return [left, innerWidth - right]; });
+  const sidesOf = (what: Locator) => what.evaluate((el) => { const { left, right } = el.getBoundingClientRect(); return [left, innerWidth - right]; });
+  const fromSides = (page: Page, sel: string) => sidesOf(page.locator(sel));
   const fight = (page: Page, how: Parameters<Game['startMatch']>[0] = {}) => page.evaluate((how) => { const g = window.starMelee; g.setRendering(false); g.startMatch({ humans: [true, false], ...how }); g.tick(1 / 60); }, how);
 
   test('the page asks for all of the glass', async ({ page }) => {
@@ -172,13 +176,35 @@ test.describe('on a phone with a notch', () => {
     expect(await page.locator('#campaign').evaluate((el) => getComputedStyle(el, '::before').width)).toBe('844px');
   });
 
-  test('the bar behind the button of a page that scrolls reaches the edges of the glass, but nothing else on it does', async ({ page }) => {
+  test('the bar behind the button of a page that scrolls reaches the edges of the glass, but its boxes don\'t', async ({ page }) => {
     await page.evaluate(() => window.starMelee.openSidePage('settings'));
     const bar = page.locator('#settings > :has(> #btn-settings-close)');
     await expect(bar).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-    expect(await bar.evaluate((el) => { const { left, right } = el.getBoundingClientRect(); return [left, innerWidth - right]; })).toEqual([0, 0]);
+    expect(await sidesOf(bar)).toEqual([0, 0]);
     expect(Math.min(...await fromSides(page, '#settings > .grid'))).toBeGreaterThanOrEqual(NOTCH);
     expect(await page.locator('#settings').evaluate((el) => el.scrollWidth - el.clientWidth), 'scrolls sideways').toBe(0);
+  });
+
+  /** The settings are open over a match online that waits for the other player. */
+  const settingsWhileWaiting = (page: Page) => page.evaluate(() => {
+    const g = window.starMelee;
+    g.setRendering(false);
+    g.connectOnline({ send() {}, close() {} } as unknown as NetLink, 0, 'TEST');
+    Object.defineProperty(g, 'onlinePaused', { get: () => true });
+    g.netWaiting = () => true;
+    g.openSidePage('settings');
+  });
+
+  test('the bar behind the notice of a match that waits, over the settings, reaches the edges of the glass', async ({ page }) => {
+    await settingsWhileWaiting(page);
+    expect(await sidesOf(page.locator('#settings > :has(#net-wait)'))).toEqual([0, 0]);
+  });
+
+  test('that notice is in the middle of what the phone leaves, also with a notch on one side only', async ({ page }) => {
+    await keepClear(page, NOTCH, 0);
+    await settingsWhileWaiting(page);
+    const [left, right] = await fromSides(page, '#net-wait');
+    expect(left - right).toBeCloseTo(NOTCH, 0);
   });
 
   test('the numbers of a countdown are placed by all of the glass, as the ships are', async ({ page }) => {
@@ -1108,7 +1134,18 @@ test('on a phone too low for a large team online, the columns scroll above the m
   await room.evaluate((el) => { el.scrollTop = el.scrollHeight; });
   expect(await page.evaluate(() => { const at = (sel: string) => document.querySelector(sel)!.getBoundingClientRect(); return at('#menu-bar').top - at('#players-room').bottom; })).toBeGreaterThanOrEqual(0);
   expect(await page.locator('#menu').evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
+});
+
+test('on a phone the menu\'s buttons stand on the stars, without a bar behind them', async ({ page }) => {
+  await openGame(page);
   await expect(page.locator('#menu-bar')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+});
+
+test('on a phone nothing cuts off the glow of a player who is ready', async ({ page }) => {
+  await page.setViewportSize({ width: 667, height: 311 });
+  await openGame(page);
+  await page.evaluate(() => { const g = window.starMelee; g.connectOnline({ send() {}, close() {} } as unknown as NetLink, 0, 'TEST'); g.setMode('duel'); });
+  await expect(page.locator('#players-room')).toHaveCSS('overflow-y', 'visible');
 });
 
 test('the way to the config editor is on a tablet for everyone, on a phone only for who has tweaks', async ({ page }) => {

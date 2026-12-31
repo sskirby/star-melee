@@ -41,3 +41,8 @@ test('what has to be scrolled is a fault where all of it should fit', async ({ p
   expect(await layoutFaults(page)).toEqual([]);
   expect(await layoutFaults(page, { fits: true })).toEqual(['#menu has to be scrolled, by 40']);
 });
+
+test('so are the menu\'s columns where they have to be scrolled in their room', async ({ page }) => {
+  await page.setContent('<!doctype html><div class="veil"></div><div id="menu" style="position:absolute;inset:0;overflow:auto"><div id="players-room" style="height:200px;overflow:auto"><p style="height:240px;margin:0"></p></div></div>');
+  expect(await layoutFaults(page, { fits: true })).toEqual(['#players-room has to be scrolled, by 40']);
+});
