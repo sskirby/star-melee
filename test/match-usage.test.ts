@@ -60,7 +60,7 @@ function quit({ p, sent }: { p: BareGame; sent: SentMatch[] }): SentMatch {
   return sent[0];
 }
 /** Whether the service would take it. */
-const wrong = (match: SentMatch) => wrongInUsage({ is_trial: true, seconds_since_opened: 1, visit: {}, match }).filter((c) => !c.startsWith('visit.'));
+const wrong = (match: SentMatch) => wrongInUsage({ is_trial: true, visit: {}, match }).filter((c) => !c.startsWith('visit.'));
 const each = <K extends keyof FightShipRow>(ships: FightShipRow[], column: K) => ships.map((s) => s[column]);
 
 // ---------------------------------------------------------------- a duel

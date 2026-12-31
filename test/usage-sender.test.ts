@@ -41,7 +41,8 @@ test('opening the page sends a visit without a match, which the service would ta
   assert.deepEqual(sent.map((s) => [s.usage.visit.page_name, s.usage.match, wrongInUsage(s.usage)]), [['game', null, []]]);
 });
 
-test('a match is sent with its visit, which the service would take', () => {
+test('a match is sent with its visit, which the service would take', (t) => {
+  t.mock.method(performance, 'now', () => 0);
   sendVisit('game');
   sendUsage(MATCH);
   assert.deepEqual(sent[1].usage.visit, sent[0].usage.visit);
@@ -87,6 +88,13 @@ test('a match that was only watched is not one that this browser played', () => 
   sendUsage({ ...MATCH, browser_role: 'watching' });
   sendVisit('game');
   assert.equal(sent[2].usage.visit.matches_played_before_at_least, 0);
+});
+
+test('a match says how long ago its page was opened', (t) => {
+  sendVisit('game');
+  t.mock.method(performance, 'now', () => 90_400);
+  sendUsage(MATCH);
+  assert.equal(sent[1].usage.visit.seconds_since_opened, 90);
 });
 
 test('a browser that blocks storage does not know how many it played', (t) => {

@@ -37,8 +37,8 @@ function insert(db: Database, table: string, columns: readonly string[], rows: r
 }
 
 /** What to do to the database to keep a message that came at `now` from `country`. */
-function keeping(db: Database, { visit, match, seconds_since_opened }: SentUsage, now: number, country: string): Statement[] {
-  const { visit_id } = visit, opened_at = now - seconds_since_opened * 1000;
+function keeping(db: Database, { visit, match }: SentUsage, now: number, country: string): Statement[] {
+  const { visit_id } = visit, opened_at = now - visit.seconds_since_opened * 1000;
   const kept = [insert(db, 'visits', [...Object.keys(VISIT), 'opened_at', 'country'], [{ ...visit, opened_at, country }])];
   if (!match) return kept;
   const { match_id } = match, fights = match.fights.map((f) => ({ ...f, match_id, fight_id: `${match_id}/${f.fight_number_in_match}` }));

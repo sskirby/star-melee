@@ -67,7 +67,8 @@ export function sendUsage(match: SentMatch): void {
 }
 
 function send(match: SentUsage['match']): void {
-  const usage: SentUsage = { is_trial: whoReports() !== 'production', seconds_since_opened: Math.round(performance.now() / 1000), visit: row!, match }, body = JSON.stringify(usage);
+  // (performance.now() counts from when this page began to load, whatever the device's clock says.)
+  const usage: SentUsage = { is_trial: whoReports() !== 'production', visit: { ...row!, seconds_since_opened: Math.round(performance.now() / 1000) }, match }, body = JSON.stringify(usage);
   // (`keepalive`: also when the page is closing. A browser refuses that for more than 64 kB, with whatever else is on its way.)
   sendAnyway(fetch)(USAGE_URL, { method: 'POST', body, keepalive: body.length < MOST_LEFT_BEHIND }).then(async (res) => {
     if (res.ok || res.status === 429 || res.status === 503) return; // (too much was sent, by this address or by all today)

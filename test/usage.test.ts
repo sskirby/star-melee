@@ -26,10 +26,10 @@ const SHIP: FightShipRow = {
 };
 const FIGHT = { fight_number_in_match: 1, gauntlet_stop_kind: 'not-applicable', mission_id: 'not-applicable', central_body_kind: 'planet', seconds_fought: 65 } as const;
 
-const opened = (visit: object = {}): SentUsage => ({ is_trial: false, seconds_since_opened: 0, visit: { ...VISIT, ...visit }, match: null });
+const opened = (visit: object = {}): SentUsage => ({ is_trial: false, visit: { ...VISIT, seconds_since_opened: 0, ...visit }, match: null });
 /** A match of one fight between a player's ship and the computer's. */
 const played = (match: object = {}): SentUsage => ({
-  ...opened(), seconds_since_opened: 90,
+  ...opened({ seconds_since_opened: 90 }),
   match: { ...MATCH, ...match, fights: [{ ...FIGHT, ships: [SHIP, { ...SHIP, seat_number: 1, team_number: 1, ship_id: 'custom', ship_score: null, fight_result: 'lost', destroyed_by: 'talon_interceptor' }] }] },
 });
 
@@ -165,7 +165,7 @@ const WRONG: [string, unknown, string][] = [
   ['a visit without an id', opened({ visit_id: undefined }), 'visit.visit_id'],
   ['a sentence for a browser', opened({ browser: 'hello, <b>you</b>' }), 'visit.browser'],
   ['no word on whether it is a trial', { ...opened(), is_trial: undefined }, 'message.is_trial'],
-  ['a page opened after it was sent', { ...opened(), seconds_since_opened: -1 }, 'message.seconds_since_opened'],
+  ['a page opened after it was sent', opened({ seconds_since_opened: -1 }), 'visit.seconds_since_opened'],
   ['a name for an id', opened({ visit_id: 'sean' }), 'visit.visit_id'],
   ['an id that the game would not make', opened({ visit_id: '01941f29-7c00-7000-8000-000000000000' }), 'visit.visit_id'],
   ['a word for a yes or no', opened({ has_touch_screen: 'yes' }), 'visit.has_touch_screen'],

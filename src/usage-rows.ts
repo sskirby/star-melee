@@ -122,8 +122,8 @@ export type FightShipRow = Row<typeof FIGHT_SHIP>;
 export interface SentUsage {
   /** Checked as any other, but not kept: from a copy of the game that isn't the live site, or a browser that a test drives. */
   is_trial: boolean;
-  seconds_since_opened: number;
-  visit: VisitRow;
+  /** With how long ago the page was opened, by which the service tells when that was (opened_at): the clocks of some players' devices are wrong. */
+  visit: VisitRow & { seconds_since_opened: number };
   /** Null when the page has just opened. */
   match: (MatchRow & { fights: (FightRow & { ships: FightShipRow[] })[] }) | null;
 }
@@ -145,10 +145,10 @@ const isList = (v: unknown, most: number): v is unknown[] => Array.isArray(v) &&
 
 /** What is wrong with a message that came from anywhere, by column. It is a SentUsage if nothing is. */
 export function wrongInUsage(sent: unknown): string[] {
-  const { is_trial, seconds_since_opened, visit, match } = (sent ?? {}) as { [K in keyof SentUsage]?: unknown };
+  const { is_trial, visit, match } = (sent ?? {}) as { [K in keyof SentUsage]?: unknown };
   const wrong = [
-    ...wrongIn('message', { is_trial: bool, seconds_since_opened: whole(1000 * DAY_SECONDS) }, { is_trial, seconds_since_opened }),
-    ...wrongIn('visit', VISIT, visit),
+    ...wrongIn('message', { is_trial: bool }, { is_trial }),
+    ...wrongIn('visit', { ...VISIT, seconds_since_opened: whole(1000 * DAY_SECONDS) }, visit),
   ];
   if (match === null) return wrong;
   const { fights } = (match ?? {}) as { fights?: unknown };
