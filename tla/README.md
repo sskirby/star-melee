@@ -60,7 +60,7 @@ takes it back, and the host says when both have, once for each thing there is to
 side does". Switching between a duel and a gauntlet works just as
 the hazard level does, so the level stands for both, and for all else that is picked about the arena, which goes in one message with it. It leaves out spectators,
 leaving (so a guest who never comes back, but from a gauntlet that the computer flies to its end) and pausing, and melees (`src/online/melee.ts`), in which the host alone says who has which seat and what
-is played: `test/melee-property.test.ts` tries those in random orders.
+is played: `unit/src/online/melee.property.test.ts` tries those in random orders.
 
 | Property | Meaning |
 | --- | --- |

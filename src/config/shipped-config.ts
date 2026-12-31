@@ -1,7 +1,7 @@
 // The config files the game ships with, bundled with its code. Players' tweaks go on top (src/config/tweaks.ts).
 //
 // Imports are written out, as Vite and plain Node both have to follow them: a new file in config/ is
-// added here, to the imports and to FILES. test/shipped-config.test.ts fails for one that is forgotten.
+// added here, to the imports and to FILES. unit/src/config/shipped-config.test.ts fails for one that is forgotten.
 
 import campaign from '../../config/campaign.json' with { type: 'json' };
 import controls from '../../config/controls.json' with { type: 'json' };

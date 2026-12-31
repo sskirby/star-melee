@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-// Run one part of the unit tests, for CI, which spreads them over several machines.
+// Run one part of the unit and integration tests, for CI, which spreads them over several machines.
 //
 //   node tools/unit-part.ts 2 3     # the second of three parts
 //   node tools/unit-part.ts times   # note the slow files again (about 4 minutes; do nothing else on the computer meanwhile)
 //
-// The files are dealt out by how long they take (tools/deal.ts), which is in test/slow-files.json. One that isn't there counts
+// The files are dealt out by how long they take (tools/deal.ts), which is in unit/slow-files.json. One that isn't there counts
 // as an ordinary one. A list that is out of date only makes the parts less even: every file still runs.
 //
 // Within a part the slowest files start first. `node --test` goes by name, and a slow one near the end of the alphabet then
@@ -19,9 +19,9 @@ import { spec } from 'node:test/reporters';
 import { noted, shareOf } from './deal.ts';
 
 // (All in the folder this is run from, so that its test can give it a small one.)
-const SLOW_FILES = 'test/slow-files.json';
+const SLOW_FILES = 'unit/slow-files.json';
 /** Runs on every machine: it checks that there is one for each part, and would be lost with its own. */
-const ON_EACH = 'test/ci.test.ts';
+const ON_EACH = 'unit/ci.test.ts';
 /** A file that takes at least this long is noted as slow. */
 const SLOW_SECONDS = 5;
 /** What an ordinary file takes. */
@@ -31,8 +31,9 @@ const CI_CORES = 4;
 /** After this many seconds the files still running are named and stopped: before CI stops the machine (`timeout-minutes`), which says nothing. */
 const PATIENCE = 8 * 60;
 
-/** All the files with unit tests. */
-export const unitFiles = (): string[] => globSync('test/*.test.ts').sort();
+/** The unit and integration tests, all that need no browser. */
+export const TEST_FILES = '{unit,integration}/**/*.test.ts';
+export const testFiles = (): string[] => globSync(TEST_FILES).sort();
 
 /** The files that part `part` (from 1) of `parts` runs, slowest first, given how many seconds the slow ones take. */
 export const dealFiles = (files: string[], part: number, parts: number, slow = JSON.parse(readFileSync(SLOW_FILES, 'utf8')) as Record<string, unknown>): string[] =>
@@ -85,12 +86,12 @@ async function timeFiles(files: string[]): Promise<Record<string, number>> {
 }
 
 if (import.meta.main && process.argv[2] === 'times') {
-  const slow = Object.entries(await timeFiles(unitFiles())).filter(([, s]) => s >= SLOW_SECONDS).sort(([, a], [, b]) => b - a);
+  const slow = Object.entries(await timeFiles(testFiles())).filter(([, s]) => s >= SLOW_SECONDS).sort(([, a], [, b]) => b - a);
   writeFileSync(SLOW_FILES, JSON.stringify(Object.fromEntries(slow.map(([file, s]) => [file, Math.round(s)])), null, 1) + '\n');
   console.log(`Noted ${slow.length} slow files in ${SLOW_FILES}.`);
 } else if (import.meta.main) {
   const [part, parts, patience = PATIENCE] = process.argv.slice(2).map(Number);
-  const mine = Number.isInteger(part) && part >= 1 && part <= parts ? dealFiles(unitFiles(), part, parts) : [];
+  const mine = Number.isInteger(part) && part >= 1 && part <= parts ? dealFiles(testFiles(), part, parts) : [];
   if (!mine.length) {
     console.error('No such part. Usage: node tools/unit-part.ts <part> <parts> [seconds to wait]\n       node tools/unit-part.ts times');
     process.exit(1);

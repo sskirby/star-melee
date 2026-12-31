@@ -104,22 +104,23 @@ The screens of a mode (`campaign/ui/`...) come between `ui/kit/` and `ui/`.
   (`src/sim/things.ts`), which says if a saved world has it: it must, if the fight goes on differently without it. The type check fails until all are there (but it can't see a private field).
 - **Ability type:** the steps at the top of `src/config/abilities/index.ts`.
 - **Hull type:** the steps at the top of `src/render/models/hulls/index.ts`, with the parts in `src/render/models/parts.ts` and the curved shapes in `src/render/models/shapes.ts`.
-- **Simulation test:** the `test/<feature>.test.ts` it belongs to. Set up worlds
-  with `duel`, `run` and `hold` from `test/arena.ts`, and get an ability as its
-  exact type with `ability(cfg, slot, type)` from `test/helpers.ts`.
-- **Online play** (`src/online/online.ts`): `test/online.test.ts`, and `test/online-*.test.ts` by subject (a lost guest, leaving, lag...), with a `room` of players from `test/room.ts`,
-  for the rules. What a player sees and presses, in `test/online-screens.test.ts`: the real `Game` in a room with
+- **Test:** `unit/`, `integration/` or `e2e/`, by the rules under "Where tests go" below.
+- **Simulation test:** the `unit/src/sim/<topic>.test.ts` of the file it is about. Set up worlds
+  with `duel`, `run` and `hold` from `unit/src/sim/arena.ts`, and get an ability as its
+  exact type with `ability(cfg, slot, type)` from `unit/support/helpers.ts`.
+- **Online play** (`src/online/online.ts`): `unit/src/online/online.test.ts`, and `online.<subject>.test.ts` beside it (a lost guest, leaving, lag...), with a `room` of players from `unit/src/online/room.ts`,
+  for the rules. What a player sees and presses, in `integration/online/screens.test.ts`: the real `Game` in a room with
   stand-ins. What only one mode does online: `src/online/melee.ts` and
-  `src/online/online-gauntlet.ts`, in `test/melee.test.ts` and `test/coop-online.test.ts`. The Play online dialog (`src/online/online-lobby.ts`), and what is counted and reported (`test/fakes/reports.ts`), in `test/online-dialog.test.ts`.
-  How both screens play the same match (`src/online/host-ticks.ts`), in `test/host-ticks.test.ts` and `test/host-ticks-*.test.ts`. What another browser sent is checked in `src/online/received-checks.ts`.
-  How fast a match plays when the network or a page lags: `src/online/pacing.ts`, in `test/pacing.test.ts`.
-  The host's config editor, in `test/online-tweaks.test.ts`. Only what needs the page (layout, sound,
-  touch, drawing) goes in `e2e/online.spec.ts`.
+  `src/online/online-gauntlet.ts`, in `unit/src/online/melee.test.ts` and `unit/src/online/online-gauntlet.test.ts`. The Play online dialog (`src/online/online-lobby.ts`), and what is counted and reported (`unit/src/telemetry/fakes/reports.ts`), in `integration/online/dialog.test.ts`.
+  How both screens play the same match (`src/online/host-ticks.ts`), in `unit/src/online/host-ticks.test.ts` and `host-ticks.<subject>.test.ts` beside it. What another browser sent is checked in `src/online/received-checks.ts`.
+  How fast a match plays when the network or a page lags: `src/online/pacing.ts`, in `unit/src/online/pacing.test.ts`.
+  The host's config editor, in `integration/online/tweaks.test.ts`. Only what needs the page (layout, sound,
+  touch, drawing) goes in `e2e/online/online.spec.ts`.
 - **Test of what is in the 3D scene, and how it moves:** the real renderer runs in Node too, all but the drawing itself:
-  `setRendering(true)` on the game of `test/bare-game.ts`, in `test/scene*.test.ts`, by subject, and `test/frame-rate.test.ts`. That
-  the shaders compile: `e2e/effects.spec.ts`. In a browser: its pixels, and what only a real GL knows (draw calls, GPU memory, shaders).
+  `setRendering(true)` on the game of `integration/support/bare-game.ts`, in `integration/render/`, by subject. That
+  the shaders compile: `e2e/render/effects.spec.ts`. In a browser: its pixels, and what only a real GL knows (draw calls, GPU memory, shaders).
 - **Test of a menu, a result screen, the keys or the flow of a match:** the real `Game` runs in Node with
-  `openGame` from `test/bare-game.ts`, without a page or an imitation of one, in `test/menu.test.ts`, `test/match-flow.test.ts`, `test/results.test.ts`...
+  `openGame` from `integration/support/bare-game.ts`, without a page or an imitation of one, in `integration/ui/menu.test.ts`, `integration/match/match-flow.test.ts`, `integration/match/results.test.ts`...
 
 ### Habits
 
@@ -159,7 +160,7 @@ Every bug you fix, whoever found it, needs a test that fails without the fix.
 Changing an existing test is fine as long as it still covers what it did.
 
 Cover all behaviour with tests, each at the lowest level that still covers it: a plain function, then a
-`World`, then the whole game in Node (`test/bare-game.ts`), and a browser (`e2e/`) last, as that costs CI by far the most.
+`World`, then the whole game in Node (`integration/support/bare-game.ts`), and a browser (`e2e/`) last, as that costs CI by far the most.
 A browser test is for what only a browser does (layout, styles, pixels, focus, touch, sound, loading the
 page), and for one happy path through each screen, which shows that its buttons are connected. Don't add a DOM
 emulator (jsdom, happy-dom): it is several times slower than testing without a page.
@@ -168,10 +169,10 @@ CI runs these on every PR, except where noted. In a new checkout, run `mise run 
 
 - `mise run typecheck`
 - `mise run lint`: maths and colours written out by hand, tests that wait for time to pass, and imports from a higher layer of `src/` (`tools/lint.ts`).
-- `mise run test`: unit tests (`test/*.test.ts`).
+- `mise run test`: unit and integration tests, or those in the files and folders it is given (`mise run test unit/src/sim`). `mise run unit` and `mise run integration` run one kind. The browser tests are `mise run e2e`.
 - `mise run untested`: not on CI. Breaks what your branch changed in `src/` in small ways, and lists what the tests about those files don't notice (`tools/untested.ts`). The review runs it too, and
   records on the PR how much it found: `mise exec -- node tools/untested-record.ts sum` adds that up.
-- `mise run e2e`: browser tests (`e2e/*.spec.ts`, Playwright) on a build of
+- `mise run e2e`: browser tests (`e2e/<area>/*.spec.ts`, Playwright) on a build of
   their own. Run `npx playwright install chromium` once first. A server already on
   their port is tested instead, whatever it built, so set `E2E_PORT` to run them
   in two checkouts at once.
@@ -188,13 +189,25 @@ reading logs: it ends when CI does, and shows each failed test with its error, a
 Whatever a command prints stays in an agent's context, so ours print little when all is well: the tests, only
 their failures and totals. Keep new tools that way. If you don't know how much another command prints, send it to a file and read the end.
 
+### Where tests go
+
+| Directory | Holds |
+|---|---|
+| `unit/` | Tests of one file, at its path: `unit/src/sim/claw.test.ts` for `src/sim/claw.ts`, `unit/tools/pr.test.ts` for `tools/pr.ts`. More of them for one file have a subject after a dot: `online.leaving.test.ts`. (`unit/ci.test.ts` is about `.github/workflows/`.) |
+| `integration/` | Tests that play the real `Game` without a browser (`openGame`), in areas named like the directories of `src/`, each file after what the player does |
+| `e2e/` | Browser tests, in the same areas |
+
+- **Helpers** (set-ups, stand-ins in a `fakes/`) are beside the tests that use them: `unit/src/sim/arena.ts`. Those that any test may use are in `unit/support/`, and those of the other two kinds in their own `support/`.
+- **Imports go one way:** `e2e/` may use the helpers of `integration/` and `unit/`, and `integration/` those of `unit/`, never the reverse. In `unit/src/` a test only imports what the file it is about may (the layers of `src/`), and helpers of its own directory or lower ones.
+  A test that needs more is about a higher file, or an integration test. Areas of `integration/` and `e2e/` take nothing from each other.
+
 ### Tests that don't fail by chance
 
-- What the game draws by chance (`src/maths/chance.ts`) comes out the same in every run (`test/chance.ts`, and `openGame` in the browser), so a test may use what it draws.
+- What the game draws by chance (`src/maths/chance.ts`) comes out the same in every run (`unit/support/chance.ts`, and `openGame` in the browser), so a test may use what it draws.
   A test that would fail on another draw should still say what it needs (which ships, which seed), or the next change to what is drawn breaks it.
   `CHANCE_SEED=random mise run test` (or `e2e`) finds those, and names the seed.
 - Wait for the state you need, never for time to pass: `mise run lint` finds the usual ways to write such a wait. The one good reason is to see that something does *not* happen
-  (`// lint-ok sleep: <what should not come>`). In a browser test that has to play on meanwhile: `tickUntil` (`e2e/fixtures.ts`). To measure that something is quick, use `cpuTime` (`test/helpers.ts`), not the clock.
+  (`// lint-ok sleep: <what should not come>`). In a browser test that has to play on meanwhile: `tickUntil` (`e2e/support/fixtures.ts`). To measure that something is quick, use `cpuTime` (`unit/support/helpers.ts`), not the clock.
 - A stand-in answers by who asks and for what, not by the order of the calls.
 - Tell the owner (in a project, the coordinator) of any test that fails and then passes with no change, with a link to the run.
 
@@ -205,11 +218,11 @@ their failures and totals. Keep new tools that way. If you don't know how much a
 - **Group checks only where the set-up is slow**, about a second or more (flying a whole gauntlet, a build, a real git repository), and say so in a comment.
   Opening the game (`openGame`) takes about 20 ms and a `World` less than one: start afresh for each test.
 - **Name the situation, not the steps to it.** Set-up that a few tests share goes in a function named after what it leaves
-  (`choosing()`: the first fight is won and the offers are up), so that each test begins where its behaviour does. See `test/coop-run.test.ts`.
+  (`choosing()`: the first fight is won and the offers are up), so that each test begins where its behaviour does. See `integration/gauntlet/coop.test.ts`.
 - **Compare words with plain strings.** For the screens of the real game: `p.assertSays(id, ...parts)` (in that order), `p.assertNeverSays`, `p.title(id)`
-  and `p.facts()` (`test/bare-game.ts`). Elsewhere `assert.equal`, `includes` or `startsWith`, with the text as the message. A regex is for a real pattern, and short.
+  and `p.facts()` (`integration/support/bare-game.ts`). Elsewhere `assert.equal`, `includes` or `startsWith`, with the text as the message. A regex is for a real pattern, and short.
   Reading the HTML goes in a named helper (`highlighted(p)`).
-- **The same check on many inputs** is a table and a loop that makes a test of each, with its own name (`ODD` in `test/rival.test.ts`).
+- **The same check on many inputs** is a table and a loop that makes a test of each, with its own name (`ODD` in `unit/src/campaign/rival.test.ts`).
 - When you split a test, keep every check it made. What gets lost easily: a value that was read *before* the event (points before the lost
   fight); what shows that nothing happened (`picked` is empty again once the next fight starts, so check that it hasn't); and which one of several
   was used (the second ship, where a mistake would take the first). If in doubt, break the code and see that the new test fails as the old one did.
@@ -217,14 +230,14 @@ their failures and totals. Keep new tools that way. If you don't know how much a
 ### When a change needs more than a test
 
 - **Fights go differently** (a rule, the AI, a ship's stats): run
-  `mise run record-replays` and commit `test/golden/replays.json`. If you
+  `mise run record-replays` and commit `unit/golden/replays.json`. If you
   meant to change no fight, the replay test failing means a bug, unless you added
   a ship or changed `hashWorld`.
 - **An ability, a weapon or a rule** changes: try it on every ship it touches, flown by the computer, with `node tools/simulate.ts 40 <ship>`, here and
   on `main`. Look at the win rate and at "special unused": the pilot often stops using an ability that has changed. If a balance shifts that nobody asked
   to change, ask the owner.
 - **What a campaign keeps** changes (`src/campaign/campaign.ts`, `src/campaign/saved-campaign.ts`): one saved by an older release must still load, also in the middle
-  of a battle. `test/old-campaigns.test.ts` does that with real ones. The comment at its top says how to add one that has what is new. Never change the old ones.
+  of a battle. `unit/src/campaign/saved-campaign.test.ts` does that with real ones. The comment at its top says how to add one that has what is new. Never change the old ones.
 - **Online messages** are sent, received or acted on differently (`src/online/net.ts`, `src/online/host-ticks.ts`, `src/replay/packed-input.ts`,
   `src/online/online.ts`, `src/online/online-gauntlet.ts`, `src/online/held-seat.ts`, `src/online/received-checks.ts`, `src/match/match-flow.ts`, `src/melee/melee-seating.ts`): if `tla/README.md` says a model covers them, change the model
   to match and run it.
@@ -240,7 +253,7 @@ their failures and totals. Keep new tools that way. If you don't know how much a
 ### Random-case tests
 
 A rule that must hold for any input (a round trip, both players ending in the same fight) can be a
-property: `test/<feature>-property.test.ts`, with `check` from `test/property.ts` (fast-check). They
+property: `<file>.property.test.ts` beside the file's other tests, with `check` from `unit/support/property.ts` (fast-check). They
 run with the unit tests, on the same cases every time. After changing what one covers, also run
 `mise run explore`, which tries 50 times as many new ones. Keep a case it finds as an ordinary test.
 A rule about one situation is better as one from the start.
@@ -316,7 +329,7 @@ In browser tests every click counts, unless the test calls `doubleClicks(page)` 
   The iPhone SE is about 2.5% of phones in North America and Europe (2026). If keeping it working gets in the way, the owner would rather drop it: ask.
 - **Tablets, held sideways:** all, as they are larger than those.
 
-Check a layout with its longest texts: a line in `e2e/layout.spec.ts` does it for a whole screen, at all these sizes. A layout fault that only shows on a smaller screen or in a smaller window is not a bug: don't fix it, report it or put it on the backlog, and don't write
+Check a layout with its longest texts: a line in `e2e/ui/layout.spec.ts` does it for a whole screen, at all these sizes. A layout fault that only shows on a smaller screen or in a smaller window is not a bug: don't fix it, report it or put it on the backlog, and don't write
 tests for such sizes. (Keep those there are, unless they get in the way.)
 
 ## Usage and error reports
@@ -325,7 +338,7 @@ tests for such sizes. (Keep those there are, unless they get in the way.)
 load times and per-match frame rate (Sentry, project `star-melee`). Only the
 live site reports, never under a test browser (`navigator.webdriver`); add
 `?telemetry` to the address to try it elsewhere. The UI tests' `context`
-fixture (`e2e/fixtures.ts`) answers every GoatCounter and Sentry request, so
+fixture (`e2e/support/fixtures.ts`) answers every GoatCounter and Sentry request, so
 no test sends a real report even with `?telemetry`. Only the check of the live site does, under
 Sentry's environment `live-check`. Count a new kind of event with `countEvent(name)`.
 
@@ -342,7 +355,7 @@ The owner relies on these reports to see how the game does, so report whatever g
   `PLAYERS_TO_MEND` (`src/online/net.ts`).
 - Not sure which? Report an error. Report a thing once, not every frame, and never what players typed or a room code.
 - **What the game survives** (a picture that can't be made) is an error too, once a visit: `reportSurvived`. A new part that can break while the rest
-  goes on gets a test in `test/broken-parts.test.ts`, which breaks it and looks at the report.
+  goes on gets a test in `integration/telemetry/broken-parts.test.ts`, which breaks it and looks at the report.
 - **Every error says what the game was doing**: `Game.now` (`src/app/main.ts`), with what led up to it: `leaveTrail`. Give both whatever would help to mend an error in something new.
   Its tags `visit` and `match` are `visit_id` and `match_id` in the usage service's database (`services/usage/README.md`).
 - **An error in a fight brings its recording** (`src/replay/fight-report.ts`): `mise run replay-fight <issue, link or event id>` plays it again to the step that failed, by the release that sent it,

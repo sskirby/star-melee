@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-// Finds what a branch changed that no unit test would notice: it breaks the changed lines of src/ in many small ways (a condition
+// Finds what a branch changed that no test without a browser would notice: it breaks the changed lines of src/ in many small ways (a condition
 // always true, a block left out), one at a time, and runs the tests that are about them on each. Whatever still passes is listed.
 //
 //   node tools/untested.ts                                       # all that differs from main
 //   node tools/untested.ts src/sim/claw.ts                       # only this file, or those in a folder
-//   node tools/untested.ts --tests test/claw.test.ts,test/ai.test.ts   # by these tests instead
+//   node tools/untested.ts --tests unit/src/sim/claw.test.ts,unit/src/ai/ai.test.ts   # by these tests instead
 //   node tools/untested.ts --base 09bbffe~1                      # what differs from another commit
 //   node tools/untested.ts --minutes 120                         # with more time than the usual 20 minutes
 //
@@ -19,11 +19,12 @@
 
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
-import { closeSync, copyFileSync, existsSync, mkdtempSync, openSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { closeSync, copyFileSync, existsSync, globSync, mkdtempSync, openSync, readFileSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { availableParallelism, tmpdir } from 'node:os';
-import { basename, join, relative, resolve, sep } from 'node:path';
+import { join, posix, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { TEST_FILES } from './unit-part.ts';
 
 /** What stops this through no fault of its own: only its message is shown. */
 class Unable extends Error {}
@@ -53,9 +54,10 @@ export const MANY = 8;
 
 /** Which of these tests (path -> text) are about a source file: they have its name or import it, if not too many do. */
 export function testsAbout(file: string, tests: ReadonlyMap<string, string>): string[] {
-  const named = `test/${basename(file).replace(/\.tsx?$/, '')}.test.ts`;
-  const importing = [...tests].filter(([, text]) => text.includes(`'../${file}'`)).map(([path]) => path);
-  return [...new Set([...(tests.has(named) ? [named] : []), ...(importing.length <= MANY ? importing : [])])];
+  const start = `unit/${file.replace(/\.tsx?$/, '')}.`; // (then `test.ts`, or a subject before that)
+  const named = [...tests.keys()].filter((path) => path.startsWith(start) && path.slice(start.length).split('.').length <= 3);
+  const importing = [...tests].filter(([path, text]) => text.includes(`'${posix.relative(posix.dirname(path), file)}'`)).map(([path]) => path);
+  return [...new Set([...named, ...(importing.length <= MANY ? importing : [])])];
 }
 
 const wasTried = (m: Mutant) => m.status !== 'Ignored' && m.status !== 'CompileError' && m.status !== 'RuntimeError';
@@ -318,7 +320,7 @@ export async function inTurn(places: string[], rounds: Round[], breakThem: (plac
 /** The test files in what was given to --tests. */
 export function testsNamed(list: string, all: ReadonlyMap<string, string>): string[] {
   const tests = list.split(',').map((t) => t.trim()), unknown = tests.filter((t) => !all.has(t));
-  if (unknown.length) throw new Unable(`No such test: ${unknown.join(', ')} (name them like test/claw.test.ts)`);
+  if (unknown.length) throw new Unable(`No such test: ${unknown.join(', ')} (name them like unit/src/sim/claw.test.ts)`);
   return tests;
 }
 
@@ -332,7 +334,7 @@ async function main(): Promise<void> {
     git('fetch', '--quiet', 'origin', 'main');
     base = git('merge-base', 'HEAD', 'FETCH_HEAD').trim();
   }
-  const all = new Map(readdirSync(join(ROOT, 'test')).filter((f) => f.endsWith('.test.ts')).map((f) => [`test/${f}`, readFileSync(join(ROOT, 'test', f), 'utf8')]));
+  const all = new Map(globSync(TEST_FILES, { cwd: ROOT }).map((f) => [f, readFileSync(join(ROOT, f), 'utf8')]));
   const changed = changedLines(git('diff', '-U0', '--no-color', '--no-ext-diff', '--src-prefix=a/', '--dst-prefix=b/', base, '--'));
   const { broken, leftAlone, own, about, alone, filesOf } = planned(changed, all, positionals.map((path) => resolve(path)));
   if (!broken.length) { console.log('No changed lines in src/ to break.'); return; }

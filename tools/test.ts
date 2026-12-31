@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// Runs the unit tests (`npm test`, `mise run test`), printing only what went wrong and a line of totals:
+// Runs the unit and integration tests (`npm test`, `mise run test`), printing only what went wrong and a line of totals:
 //
 //   node tools/test.ts                                     # all of them
-//   node tools/test.ts test/beams.test.ts                  # only these files
+//   node tools/test.ts unit/src/sim/beams.test.ts                  # only these files
 //   node tools/test.ts --test-name-pattern="tractor beam"  # only these tests (an option needs its `=`)
 //
 // On CI (or with CI=1) it prints a line for each test too, which shows how long each took and is
@@ -11,14 +11,17 @@
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { availableParallelism } from 'node:os';
+import { statSync } from 'node:fs';
 import { createInterface } from 'node:readline';
+import { TEST_FILES } from './unit-part.ts';
 
 const args = process.argv.slice(2);
-const options = args.filter((a) => a.startsWith('-')), files = args.filter((a) => !a.startsWith('-'));
+const options = args.filter((a) => a.startsWith('-')), files = args.filter((a) => !a.startsWith('-'))
+  .map((path) => (statSync(path, { throwIfNoEntry: false })?.isDirectory() ? `${path.replace(/\/$/, '')}/**/*.test.ts` : path));
 const whole = !!process.env.CI;
 // One file at a time for each core. By itself node leaves a core free, which here would stand idle: this process only waits.
 const atOnce = `--test-concurrency=${availableParallelism()}`;
-const child = spawn(process.execPath, ['--test', '--test-reporter=spec', atOnce, ...options, ...(files.length ? files : ['test/*.test.ts'])], { stdio: ['inherit', whole ? 'inherit' : 'pipe', 'inherit'] });
+const child = spawn(process.execPath, ['--test', '--test-reporter=spec', atOnce, ...options, ...(files.length ? files : [TEST_FILES])], { stdio: ['inherit', whole ? 'inherit' : 'pipe', 'inherit'] });
 
 // Stopped by hand, node names the files that were still running. Ctrl-C reaches it by itself.
 process.on('SIGINT', () => { setTimeout(() => child.kill('SIGINT'), 1000).unref(); }); // (or the signal was for this process alone)
