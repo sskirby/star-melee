@@ -9,7 +9,7 @@ import { pathToFileURL } from 'node:url';
 import { bringIn, Conflict, nextVersion } from '../tools/bring-in-main.ts';
 import { LOST_AFTER_SECONDS, Place, sorted, ticketFor, ticketText } from '../tools/merge-queue.ts';
 import type { Ask, Ticket } from '../tools/merge-queue.ts';
-import { carried, hasStamp, withStamp } from '../tools/stamp.ts';
+import { carried, hasStamp, stampedBefore, withStamp } from '../tools/stamp.ts';
 import { runPr } from './fakes/gh.ts';
 
 // ---- Taking turns ----
@@ -252,14 +252,56 @@ function repo(t: TestContext, ours: Files, main: Files) {
 
 const recordNothing = () => Promise.reject(new Error('nothing to record'));
 
-test('main is merged into a PR without touching the checkout, and in the name of the PR\'s author', async (t) => {
+test('a PR is rebased onto main without touching the checkout, and in the name of its author', async (t) => {
   const { root, git, head, main } = repo(t, { 'b.txt': 'mine\n' }, { 'c.txt': 'theirs\n' });
   const { commit, settled } = await bringIn(root, head, main, recordNothing);
   assert.deepEqual(settled, []);
-  assert.deepEqual(git('log', '-1', '--format=%P|%an <%ae>', commit), `${head} ${main}|Author <author@example.com>`);
+  assert.deepEqual(git('log', '-1', '--format=%P|%an <%ae>', commit), `${main}|Author <author@example.com>`);
   assert.equal(git('ls-tree', '-r', '--name-only', commit), ['a.txt', 'b.txt', 'c.txt', VERSIONS, FIGHTS].join('\n'));
   assert.equal(git('status', '--porcelain'), '');
   assert.equal(git('worktree', 'list').split('\n').length, 1);
+});
+
+/** The PR `flak` gets these commits too. Returns its last one. */
+function more(r: ReturnType<typeof repo>, ...commits: Files[]): string {
+  r.git('checkout', '--quiet', 'flak');
+  const [last] = commits.map((files, i) => r.commit(files, `more ${i + 1}`)).reverse();
+  r.git('push', '--quiet', 'origin', 'flak');
+  r.git('checkout', '--quiet', 'main');
+  return last;
+}
+/** The commits that a PR has on top of main, oldest first. */
+const onTop = (r: ReturnType<typeof repo>, commit: string) => r.git('log', '--reverse', '--format=%P|%s', `main..${commit}`).split('\n').map((l) => l.split('|')[1]);
+
+test('a PR that is rebased keeps its commits', async (t) => {
+  const r = repo(t, { 'b.txt': 'mine\n' }, { 'c.txt': 'theirs\n' });
+  const { commit } = await bringIn(r.root, more(r, { 'd.txt': 'mine\n' }), r.main, recordNothing);
+  assert.deepEqual(onTop(r, commit), ['flak', 'more 1']);
+});
+
+test('a PR whose older commit is in conflict with main, but not what came of it, becomes one commit with all their messages', async (t) => {
+  const r = repo(t, { 'a.txt': 'mine\n' }, { 'a.txt': 'theirs\ntwo\n' });
+  const { commit } = await bringIn(r.root, more(r, { 'a.txt': BASE['a.txt'], 'd.txt': 'mine\n' }), r.main, recordNothing);
+  assert.equal(r.git('log', '-1', '--format=%P', commit), r.main);
+  assert.equal(r.git('log', '-1', '--format=%B', commit), 'flak\n\nmore 1');
+  assert.deepEqual([r.git('show', `${commit}:a.txt`), r.git('show', `${commit}:d.txt`)], ['theirs\ntwo', 'mine']);
+});
+
+test('merges in a PR are gone once it is rebased', async (t) => {
+  const r = repo(t, { 'b.txt': 'mine\n' }, { 'c.txt': 'theirs\n' });
+  r.git('checkout', '--quiet', 'flak');
+  r.git('merge', '--quiet', '-m', 'Merge main', 'main');
+  const head = r.git('rev-parse', 'HEAD');
+  r.git('checkout', '--quiet', 'main');
+  const { commit } = await bringIn(r.root, head, r.commit({ 'e.txt': 'theirs\n' }, 'main moves on'), recordNothing);
+  assert.deepEqual(onTop(r, commit), ['flak']);
+});
+
+// (GitHub closes a PR whose branch is main itself.)
+test('a PR that main has all the changes of still has a commit of its own once it is rebased', async (t) => {
+  const r = repo(t, { 'b.txt': 'same\n' }, { 'b.txt': 'same\n', 'c.txt': 'theirs\n' });
+  const { commit } = await bringIn(r.root, r.head, r.main, recordNothing);
+  assert.deepEqual(onTop(r, commit), ['flak']);
 });
 
 test('a version that both raised, and fights that both changed, are settled', async (t) => {
@@ -345,7 +387,7 @@ const assertALineEnds = (text: string, end: string) => assert.ok(text.split('\n'
 /** What a moved stamp says of where the work was done. */
 const DONE_AT_A = '(Done at aaaaaaa; since then the merge queue brought in main, up to ddddddd;';
 
-test('stamps move along with main brought in', () => {
+test('stamps move along when a PR is rebased', () => {
   const once = movedOnce();
   assert.ok(hasStamp(once, 'review', B) && hasStamp(once, 'verify', B) && !once.includes(A));
 });
@@ -360,6 +402,10 @@ test('a stamp that moves again still says where the work was done, and what was 
 
 test('what is settled again when a stamp moves again is said anew', () => {
   assertALineEnds(carried(movedOnce(), B, C, D, ['PROTOCOL_VERSION is 6', 'the fights are recorded again']), 'up to ddddddd; PROTOCOL_VERSION is 6; the fights are recorded again.)');
+});
+
+test('stamps that moved tell what the branch was before it was rebased', () => {
+  assert.deepEqual([STAMPED_A, movedOnce(), carried(movedOnce(), B, C, D, [])].map(stampedBefore), [undefined, 'aaaaaaa', 'aaaaaaa']);
 });
 
 test('stamps that move leave the rest of the description as it was', () => assert.ok(carried(movedOnce(), B, C, D, []).endsWith('Fixes it.')));
@@ -425,20 +471,20 @@ const mergedLacking = (t: TestContext) => lacking ??= (async () => {
   return { head: r.head, done, pushed: r.git('ls-remote', 'origin', 'flak').split('\t')[0] };
 })();
 
-test('merge brings main into a PR that lacks it, and merges what was tested', async (t) => {
+test('merge rebases a PR that lacks what main has got, and merges what was tested', async (t) => {
   const { head, done, pushed } = await mergedLacking(t);
   assert.ok(done.ok, done.said);
   assert.notEqual(done.merged, head);
   assert.deepEqual([done.merged, pushed], [done.head, done.head]);
 });
 
-test('merge says that it brought main in, and then that it merged', async (t) => {
+test('merge says that it rebased the PR, and then that it merged', async (t) => {
   const [first, second] = (await mergedLacking(t)).done.said.split('\n');
-  assert.ok(first.startsWith('Brought main into PR 7 '), first);
+  assert.ok(first.startsWith('Rebased PR 7 onto main '), first);
   assert.ok(second.startsWith('Merged PR 7 '), second);
 });
 
-test('merge moves the stamps to the commit with main in it', async (t) => {
+test('merge moves the stamps to the rebased commit', async (t) => {
   const { done } = await mergedLacking(t);
   assert.ok(hasStamp(done.body, 'review', done.merged!) && hasStamp(done.body, 'verify', done.merged!), done.body);
 });
@@ -461,7 +507,7 @@ if (s.polls < 6) s.comments.unshift({ id: 6, body: ${JSON.stringify(ticketText(6
 else git('update-ref', 'refs/heads/main', '${r.main}');`;
   const done = await merge(r, { hook });
   assert.ok(done.ok, done.said);
-  assert.ok(done.said.startsWith('Waiting for its turn, after PR 6.\nBrought main into PR 7 '), done.said);
+  assert.ok(done.said.startsWith('Waiting for its turn, after PR 6.\nRebased PR 7 onto main '), done.said);
   assert.equal(execFileSync('git', ['show', `${done.merged}:c.txt`], { cwd: r.origin, encoding: 'utf8' }), 'PR 6\n');
 });
 
@@ -476,9 +522,9 @@ test('merge stops, and lets the next PR have its turn, if the tests fail with ma
   assertStopped(red);
 });
 
-test('merge stops, and lets the next PR have its turn, if main can\'t be brought in', async (t) => {
+test('merge stops, and lets the next PR have its turn, if the PR can\'t be rebased', async (t) => {
   const r = repo(t, { 'a.txt': 'mine\n' }, { 'a.txt': 'theirs\n' }), conflict = await merge(r);
-  assert.match(conflict.said, /needs somebody to merge main into it: .*a\.txt/);
+  assert.match(conflict.said, /needs somebody to rebase it onto main: .*a\.txt/);
   assert.equal(conflict.head, r.head, 'nothing is pushed');
   assertStopped(conflict);
 });
@@ -566,7 +612,7 @@ async function cutOff(t: TestContext) {
   return { r, cut };
 }
 
-test('a merge that was cut off after it brought in main can be run again', async (t) => {
+test('a merge that was cut off after it rebased the PR can be run again', async (t) => {
   const { r, cut } = await cutOff(t);
   const again = await merge(r, { more: { body: cut.body }, slow: 500 });
   assert.ok(again.ok, again.said);
@@ -574,7 +620,7 @@ test('a merge that was cut off after it brought in main can be run again', async
   assert.ok(again.body.includes('played (Done at'), again.body);
 });
 
-test('what somebody has added to a merge that was cut off has no stamps', async (t) => {
+test('what somebody has changed since a merge was cut off has no stamps', async (t) => {
   const { r, cut } = await cutOff(t);
   r.git('fetch', '--quiet', 'origin', 'flak');
   r.git('checkout', '--quiet', '--detach', 'FETCH_HEAD');
@@ -583,6 +629,13 @@ test('what somebody has added to a merge that was cut off has no stamps', async 
   r.git('commit', '--quiet', '--amend', '--no-edit');
   r.git('push', '--quiet', '--force', 'origin', 'HEAD:flak');
   const { said } = await merge(r, { more: { body: cut.body } });
+  assert.ok(said.includes(NO_STAMP), said);
+});
+
+test('a commit that was pushed after the stamps has none', async (t) => {
+  const r = repo(t, { 'b.txt': 'mine\n' }, {});
+  more(r, { 'unreviewed.txt': 'mine\n' });
+  const { said } = await merge(r);
   assert.ok(said.includes(NO_STAMP), said);
 });
 
@@ -625,6 +678,6 @@ test('merge believes git, not GitHub, about a conflict', async (t) => {
 });
 
 test('what main got counts as prose only if nothing else can have changed', async (t) => {
-  const brought = async (hook: string) => (await merge(repo(t, { 'b.txt': 'mine\n' }, { 'c.txt': 'theirs\n' }), { hook: `if (url.startsWith('compare/') && head === first) return { ahead_by: 1, files: ${hook} };` })).said.includes('Brought main');
+  const brought = async (hook: string) => (await merge(repo(t, { 'b.txt': 'mine\n' }, { 'c.txt': 'theirs\n' }), { hook: `if (url.startsWith('compare/') && head === first) return { ahead_by: 1, files: ${hook} };` })).said.includes('Rebased');
   assert.deepEqual(await Promise.all(["[{ filename: 'README.md' }]", "[{ filename: 'docs/config-reference.md' }]", "[{ filename: 'a.md', previous_filename: 'src/a.ts' }]", "Array(300).fill({ filename: 'README.md' })", 'undefined'].map(brought)), [false, true, true, true, true]);
 });

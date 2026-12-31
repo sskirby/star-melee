@@ -341,6 +341,12 @@ test('a tag named like the branch does not hide the commits that were not merged
   assertRefused(/has commits here/, 'flak', git(root, 'rev-parse', 'main'));
 });
 
+test('cleaning up takes a branch that is as it was before the merge queue rebased it', (t) => {
+  const { root, tree, merged } = mergedBranch(t);
+  assert.match(cleanUp(root, 'flak', git(root, 'rev-parse', 'main'), merged).join(), /deleted the local branch flak/);
+  assert.ok(!existsSync(tree));
+});
+
 test('cleaning up is refused for the main checkout', (t) => mergedBranch(t).assertRefused(/main checkout/, 'main'));
 
 test('cleaning up is refused while another worktree is inside the branch\'s', (t) => {

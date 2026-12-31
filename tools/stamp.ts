@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Marks a pull request's last commit as reviewed (/adversarial-review) or verified (/verify), with a
 // line in the PR's description that names the commit, so that it stops counting at the next push (but the merge queue
-// moves it along when all it pushes is main, and says so in it: tools/pr.ts):
+// moves it along when all it does is rebase the PR onto main, and says so in it: tools/pr.ts):
 //
 //   node tools/stamp.ts review 144 "7 findings, 4 stood, all fixed"
 //   node tools/stamp.ts verify 144 "Fired the flak gun on two ships; the shells burst where they should"
@@ -41,6 +41,16 @@ export function hasStamp(body: string, stamp: Stamp, commit: string): boolean {
   return body.split(/\r?\n/).some((line) => line.startsWith(`${start(stamp)}${commit}: `));
 }
 
+/** The commit that both stamps of a PR description are for, if they are for the same one. */
+export function stampedCommit(body: string): string | undefined {
+  const at = body.split(/\r?\n/).find((line) => isStamp(line, 'review'))?.slice(start('review').length).slice(0, 40);
+  return at && hasStamp(body, 'verify', at) ? at : undefined;
+}
+
+/** The commit (its first digits) that a PR's stamps were given for, if the merge queue has rebased it since. */
+export const stampedBefore = (body: string): string | undefined =>
+  body.split(/\r?\n/).find((line) => isStamp(line, 'review'))?.match(/ \(Done at ([0-9a-f]{7}); since then the merge queue /)?.[1];
+
 /** The description with this stamp, in place of an older one of its kind or as a new paragraph at the top. */
 export function withStamp(body: string, stamp: Stamp, commit: string, note: string): string {
   const stamped = `${start(stamp)}${commit}: ${note.replace(/\s+/g, ' ').trim()}`;
@@ -51,7 +61,7 @@ export function withStamp(body: string, stamp: Stamp, commit: string, note: stri
 }
 
 /**
- * The description with its stamps for commit `from` moved to `to`, which only brings in main (tools/bring-in-main.ts). They say so, and
+ * The description with its stamps for commit `from` moved to `to`, the same rebased onto main (tools/bring-in-main.ts). They say so, and
  * at which commit the work was done.
  */
 export function carried(body: string, from: string, to: string, main: string, settled: string[]): string {
