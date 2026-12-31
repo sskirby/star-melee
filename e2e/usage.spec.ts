@@ -45,7 +45,7 @@ test('the usage page shows the totals, and those of what is picked', async ({ pa
 });
 
 /** Something that each part of the page says, by its id: a name and its numbers (12 visits on the 30th). */
-const SAYS = { modes: 'Gauntlet2.0 h', days: '1230', options: 'Hazards1601%Hardly used', steps: 'Finished one300', specials: 'Mire Leech75%', online: '10 games in which somebody tried to join. In 4 more rooms nobody came.712Went well: 7 (70%)Trouble, but they played on: 1 (10%)Went wrong: 2 (20%)' };
+const SAYS = { modes: 'Gauntlet2.0 h', days: '1230', options: 'Hazards1601%Hardly used', steps: 'Finished one300', specials: 'Mire Leech75%', online: '10 games in which somebody tried to join. In 4 more rooms nobody got in.712Went well: 7 (70%)Trouble, but they played on: 1 (10%)Went wrong: 2 (20%)' };
 test('every part of the usage page has its numbers', async ({ page }) => { // (one test: opening the page takes a second)
   await openPage(page);
   await signIn(page);

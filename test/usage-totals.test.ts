@@ -339,19 +339,21 @@ for (const [what, key, sql, message] of [
   });
 }
 
-type Told = [who: string, step_name: string, step_reason?: string];
+type Told = [who: string, step_name: string, step_reason?: string, seconds_later?: number];
 /**
- * How the totals tell of online games of which the browsers said this, a second apart. 'guest?' does not know the room yet.
+ * How the totals tell of online games of which the browsers said this, a second apart, or `seconds_later`. 'guest?' does not know the room yet.
  * After a reload a page is another visit: 'host 2'. It is the same visit as 'guest 2' and 'spectator 2'.
  */
 async function online(...games: Told[][]): Promise<string[]> {
   const s = service();
   for (const told of games) {
     const room = newId(), visits = new Map<string, { visit: string; steps: number }>();
-    for (const [i, [who, step_name, step_reason = 'not-applicable']] of told.entries()) {
+    let at = 0;
+    for (const [who, step_name, step_reason = 'not-applicable', later = 1] of told) {
+      at += later;
       const [role, nth] = who.replace('?', '').split(' '), visit = nth ?? role, by = visits.get(visit) ?? { visit: newId(), steps: 0 };
       visits.set(visit, by);
-      const step = { step_number_in_visit: by.steps++, shared_online_room_id: who.includes('?') ? null : room, shared_online_match_id: null, browser_role: role, step_name, step_reason, other_game_version: 'not-applicable', seconds_ago: 1000 - i };
+      const step = { step_number_in_visit: by.steps++, shared_online_room_id: who.includes('?') ? null : room, shared_online_match_id: null, browser_role: role, step_name, step_reason, other_game_version: 'not-applicable', seconds_ago: 1000 - at };
       assert.equal((await s.send({ ...opened({ visit_id: by.visit, seconds_since_opened: 2000 }), online_steps: [step] })).status, 202);
     }
   }
@@ -387,8 +389,13 @@ const GAMES: [string, Told[], string[]][] = [
   ['that never begins, until one is not ready any more', [...TOGETHER, ['host', 'stuck', 'start'], ['host', 'unstuck', 'start'], ...LEAVING], ['went-wrong: stuck']],
   ['that begins after all', [...TOGETHER, ['host', 'stuck', 'start'], ['host', 'unstuck', 'start'], ['guest', 'left'], ['guest', 'joined', 'new'], ['host', 'match-began']], ['played-on: stuck']],
   ['of three that one is lost from for good', [...PLAYING, ['guest 2', 'joined', 'new'], ['host', 'connection-lost', 'closed-in-match'], ...LEAVING], ['went-wrong: lost']],
-  ['that a guest knocked for in vain', [['host', 'room-opened', 'new'], ['host', 'knock-failed', 'negotiation-failed'], ['guest?', 'connecting-failed', 'connect-negotiation-failed']], ['went-wrong: connecting']],
-  ['that a guest gave up connecting to', [['guest?', 'connecting-given-up', 'answer']], ['went-wrong: connecting']],
+  ['that a guest knocked for in vain', [['host', 'room-opened', 'new'], ['host', 'knock-failed', 'negotiation-failed'], ['guest?', 'connecting-failed', 'connect-negotiation-failed']], ['nobody-came', 'went-wrong: connecting']],
+  ['whose guest closes the page while they connect', [['host', 'room-opened', 'new'], ['host', 'knock-failed', 'closed'], ['guest?', 'connecting-given-up', 'page-closed']], ['nobody-came']],
+  ['whose third player got in at the second try, to watch at first', [...PLAYING, ['guest 3?', 'connecting-failed', 'answer-timeout'], ['spectator 3', 'joined', 'new'], ['guest 3', 'match-began'], ...LEAVING], ['played-on: connecting']],
+  ['whose guest got in at the second try and hosts later', [['guest 2?', 'connecting-failed', 'answer-timeout'], ['guest 2', 'joined', 'new'], ['host 2', 'room-opened', 'new']], ['played-on: connecting']],
+  ['whose player is heard to be back just before the host tells that they were lost', [...PLAYING, ['guest 2', 'match-went-on'], ['host', 'connection-lost', 'closed-in-match', 0]], ['played-on: lost']],
+  ['that breaks down as it goes on', [...PLAYING, ['guest 2', 'broke-down', 'load-match'], ['host', 'match-went-on']], ['went-wrong: broke-down']],
+  ['that begins just as it seems stuck', [...TOGETHER, ['host', 'stuck', 'start'], ['host', 'match-began']], ['played-on: stuck']],
   ['with a full room', [['guest?', 'connecting-failed', 'answer-full']], []],
   ['whose two copies have other files', [...TOGETHER, ['guest', 'connecting-failed', 'hello-config'], ['host', 'joined', 'new']], ['went-wrong: versions']],
   ['whose tweaks cannot be used', [...TOGETHER, ['guest', 'connecting-failed', 'hello-tweaks']], ['went-wrong: broke-down']],

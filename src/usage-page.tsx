@@ -40,7 +40,7 @@ function Online({ games, wentWell, playedOn, wentWrong, nobodyCame, troubles }: 
   const parts = [['well', 'Went well', wentWell], ['so-so', 'Trouble, but they played on', playedOn], ['wrong', 'Went wrong', wentWrong]] as const;
   return (
     <section id="online"><h2>How online games go</h2>
-      <p className="dim">{games ? `${counted(games, 'game')} in which somebody tried to join.` : 'There are none yet.'}{!!nobodyCame && ` In ${counted(nobodyCame, 'more room')} nobody came.`}</p>
+      <p className="dim">{games ? `${counted(games, 'game')} in which somebody tried to join.` : 'There are none yet.'}{!!nobodyCame && ` In ${counted(nobodyCame, 'more room')} nobody got in.`}</p>
       {!!games && <>
         <div className="share" aria-hidden="true">{parts.map(([mark, label, n]) => !!n && <div key={label} className={mark} style={{ flexGrow: n }}>{n}</div>)}</div>
         <div className="key">{parts.map(([mark, label, n]) => <span key={label}><i className={mark} />{label}: {n} ({percent(n, games)})</span>)}</div>

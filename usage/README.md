@@ -75,7 +75,7 @@ It asks for a key, once in each browser, and without the key the service gives n
 Scores are judged by fights between two people with ships of the game, without tweaks or a special rule.
 Anyone can send the service made-up matches, so look twice at an odd jump.
 
-An online game is a room that somebody tried to join, or tries to join one that never came to it (another one after each reload). It went wrong if no match began or went on after its last trouble: different versions,
+An online game is a room that somebody got into, or a try to join one that never came to it (another one after each reload). It went wrong if no match began or went on after its last trouble: different versions,
 a connection lost in a match, no connection at all, a game that stood still, or one that broke down. One player of a melee who is lost for good is enough. A wrong code is no trouble, and neither is a room that could not be opened.
 What spectators meet is left out, and so is a third player with another version, who can't be told from one.
 

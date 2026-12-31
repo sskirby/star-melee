@@ -93,25 +93,24 @@ const PICKS = `picks AS (
  */
 const TROUBLE = `CASE step_name WHEN 'versions-differ' THEN 'versions' WHEN 'stuck' THEN 'stuck' WHEN 'broke-down' THEN 'broke-down' WHEN 'stopped-waiting' THEN 'lost'
     WHEN 'connection-lost' THEN iif(step_reason LIKE '%-in-match', 'lost', NULL)
-    WHEN 'connecting-given-up' THEN iif(browser_role = 'guest' AND step_reason IN ('connect', 'answer'), 'connecting', NULL)
     WHEN 'connecting-failed' THEN CASE WHEN browser_role = 'host' OR step_reason LIKE '%-peer-unavailable' OR step_reason LIKE '%-full' THEN NULL
       WHEN step_reason IN ('answer-version', 'hello-config') THEN 'versions' WHEN step_reason = 'hello-tweaks' THEN 'broke-down' ELSE 'connecting' END END`;
-/** One side tells that a match begins this much later than the other at most: when it breaks down in between, that is no sign that they played on. */
-const BEGINS_WITHIN_MS = 2000;
 /**
- * Each online game, by what its players' browsers say. Whoever failed to join doesn't know the room: that belongs to the next one that they got into as a guest,
- * or is a game of its own, and is left out if they came to watch. `first`: when and by whom it was first told of. `troubled`: when it last had trouble, and
- * which (a time has 13 digits, so that they compare as words). `played`: when a match last went on after all.
+ * Each online game, by what its players' browsers say. Whoever failed to join doesn't know the room: that belongs to the next one that they got into, or is a
+ * game of its own if they never did or hosted one, and is left out if they only watched there. `first`: when and by whom it was first told of.
+ * `troubled`: when it last had trouble, and which (a time has 13 digits, so that they compare as words). `played`: when a match last went on after all.
+ * What two browsers tell of the same moment comes in either order. So a player who is back may be heard from up to a second before the host tells that they
+ * were lost, and after a breakdown the other side may still tell that the match begins: only what is heard five seconds later shows that they played on.
  */
-const GAMES = `s AS (SELECT s.*, MIN(printf('%9d', step_number_in_visit) || browser_role || ' ' || shared_online_room_id) OVER (PARTITION BY visit_id ORDER BY step_number_in_visit DESC) AS next_room
-    FROM online_steps s),
-  of_players AS (SELECT *, iif(shared_online_room_id IS NOT NULL OR next_room LIKE '%guest %', substr(next_room, -16), visit_id) AS game FROM s
-    WHERE browser_role <> 'spectator' AND (shared_online_room_id IS NOT NULL OR next_room IS NULL OR next_room NOT LIKE '%spectator %')),
-  games AS (SELECT MIN(happened_at || visit_id) AS first, MAX(step_name = 'joined') AS joined, MAX(step_name = 'room-opened') AS opened, MAX(step_name = 'knock-failed') AS knocked,
-      MAX(happened_at || ${TROUBLE}) AS troubled, MAX(CASE step_name WHEN 'match-began' THEN happened_at - ${BEGINS_WITHIN_MS} WHEN 'match-went-on' THEN happened_at WHEN 'unstuck' THEN iif(step_reason = 'fight', happened_at, 0) ELSE 0 END) AS played,
+const GAMES = `s AS (SELECT s.*, MIN(printf('%9d', step_number_in_visit) || browser_role || ' ' || shared_online_room_id) OVER (PARTITION BY visit_id ORDER BY step_number_in_visit DESC) AS next_room FROM online_steps s),
+  roles AS (SELECT *, MAX(shared_online_room_id IS NOT NULL AND browser_role <> 'spectator') OVER (PARTITION BY visit_id, substr(next_room, -16)) AS played_there FROM s),
+  of_players AS (SELECT *, iif(next_room IS NULL OR (shared_online_room_id IS NULL AND next_room LIKE '%host %'), visit_id, substr(next_room, -16)) AS game FROM roles
+    WHERE browser_role <> 'spectator' AND (next_room IS NULL OR played_there)),
+  games AS (SELECT MIN(happened_at || visit_id) AS first, MAX(step_name = 'joined') AS joined, MAX(step_name = 'room-opened') AS opened, MAX(happened_at || ${TROUBLE}) AS troubled,
+      MAX(CASE step_name WHEN 'match-began' THEN happened_at WHEN 'match-went-on' THEN happened_at + 1000 WHEN 'unstuck' THEN iif(step_reason = 'fight', happened_at, 0) ELSE 0 END) AS played,
       MAX(iif(step_name = 'joined', happened_at, 0)) AS last_joined FROM of_players GROUP BY game),
-  told AS (SELECT substr(first, 14) AS visit_id, joined, opened AND NOT knocked AS alone, substr(troubled, 14) AS trouble,
-      iif(substr(troubled, 14) = 'connecting', MAX(played, last_joined), played) > CAST(substr(troubled, 1, 13) AS INTEGER) AS went_on FROM games)`;
+  told AS (SELECT substr(first, 14) AS visit_id, joined, opened, substr(troubled, 14) AS trouble,
+      iif(substr(troubled, 14) = 'connecting', MAX(played, last_joined), played) > substr(troubled, 1, 13) + iif(substr(troubled, 14) = 'broke-down', 5000, 0) AS went_on FROM games)`;
 
 const SHIP_ID = `substr(ship_id, 1, ${LONGEST_NAME}) AS ship_id`;
 
@@ -137,7 +136,7 @@ const COUNTS: Record<Exclude<keyof Totals, 'counted_at'>, string> = {
   values: `WITH ${VISITS}, ${PLAYED}, ${PICKS} SELECT ${SLICE}, option, substr(value, 1, ${LONGEST_VALUE}) AS value, COUNT(*) AS matches
     FROM picks JOIN v USING (visit_id) GROUP BY ${SLICE}, option, 6 ORDER BY matches DESC`,
   online: `WITH ${VISITS}, ${GAMES} SELECT ${SLICE}, CASE WHEN went_on THEN 'played-on' WHEN trouble IS NOT NULL THEN 'went-wrong' WHEN joined THEN 'went-well' ELSE 'nobody-came' END AS outcome, trouble, COUNT(*) AS games
-    FROM told JOIN v USING (visit_id) WHERE joined OR alone OR trouble IS NOT NULL GROUP BY ${SLICE}, outcome, trouble ORDER BY games DESC`,
+    FROM told JOIN v USING (visit_id) WHERE joined OR opened OR trouble IS NOT NULL GROUP BY ${SLICE}, outcome, trouble ORDER BY games DESC`,
 };
 
 /** The most rows a day that counting may read: Cloudflare allows the whole account, so the leaderboard too, 5 million. */
