@@ -94,14 +94,19 @@ export async function bringIn(root: string, head: string, main: string, record: 
     }
     const files = git('write-tree').trim();
     git('reset', '--quiet', '--hard', head);
-    const replayed = spawnSync('git', ['rebase', '--quiet', main], { cwd: folder, env: who }).status === 0;
+    git('clean', '--quiet', '-ffdx'); // what recording the fights left
+    // (Whatever the settings of whoever runs this say.)
+    const replayed = spawnSync('git', ['-c', 'core.hooksPath=/dev/null', 'rebase', '--quiet', '--no-rebase-merges', '--no-autosquash', main], { cwd: folder, env: who }).status === 0;
     // (With no commit of its own left, GitHub would close the PR.)
     if (!replayed || git('rev-parse', 'HEAD^{tree}').trim() !== files || git('rev-parse', 'HEAD').trim() === main) {
-      if (!replayed) git('rebase', '--abort');
+      if (!replayed) spawnSync('git', ['rebase', '--abort'], { cwd: folder }); // (there is nothing to abort if it couldn't start)
       const messages = git('log', '--reverse', '--no-merges', '--format=%B', `${main}..${head}`);
+      const authors = git('log', '--no-merges', '--format=%an <%ae>', `${main}..${head}`).split('\n').filter(Boolean);
+      const author = authors[0] ?? git('log', '-1', '--format=%an <%ae>', head).trim();
+      const others = [...new Set(authors)].filter((a) => a !== author).map((a) => `--trailer=Co-authored-by: ${a}`);
       git('reset', '--quiet', '--hard', main);
       git('read-tree', '--reset', '-u', files);
-      execFileSync('git', ['commit', '--quiet', '--no-verify', '--allow-empty', '--author', git('log', '-1', '--format=%an <%ae>', head).trim(), '-F', '-'], { cwd: folder, env: who, input: messages, stdio: ['pipe', 'ignore', 'pipe'] });
+      execFileSync('git', ['commit', '--quiet', '--no-verify', '--allow-empty', '--allow-empty-message', '--author', author, ...others, '-F', '-'], { cwd: folder, env: who, input: messages, stdio: ['pipe', 'ignore', 'pipe'] });
     }
     const commit = git('rev-parse', 'HEAD').trim();
     execFileSync('git', ['fetch', '--quiet', '--no-write-fetch-head', folder, 'HEAD'], { cwd: root, stdio: ['ignore', 'ignore', 'pipe'] });

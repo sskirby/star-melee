@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Marks a pull request's last commit as reviewed (/adversarial-review) or verified (/verify), with a
 // line in the PR's description that names the commit, so that it stops counting at the next push (but the merge queue
-// moves it along when all it does is rebase the PR onto main, and says so in it: tools/pr.ts):
+// moves it along when the only change is a rebase onto main, and says so in it: tools/pr.ts):
 //
 //   node tools/stamp.ts review 144 "7 findings, 4 stood, all fixed"
 //   node tools/stamp.ts verify 144 "Fired the flak gun on two ships; the shells burst where they should"
@@ -47,9 +47,9 @@ export function stampedCommit(body: string): string | undefined {
   return at && hasStamp(body, 'verify', at) ? at : undefined;
 }
 
-/** The commit (its first digits) that a PR's stamps were given for, if the merge queue has rebased it since. */
-export const stampedBefore = (body: string): string | undefined =>
-  body.split(/\r?\n/).find((line) => isStamp(line, 'review'))?.match(/ \(Done at ([0-9a-f]{7}); since then the merge queue /)?.[1];
+/** The commit (its first digits) that a PR's stamps were given for, if the merge queue made its last commit, `head`, by rebasing that. */
+export const stampedBefore = (body: string, head: string): string | undefined =>
+  body.split(/\r?\n/).find((line) => line.startsWith(`${start('review')}${head}: `))?.match(/ \(Done at ([0-9a-f]{7}); since then the merge queue /)?.[1];
 
 /** The description with this stamp, in place of an older one of its kind or as a new paragraph at the top. */
 export function withStamp(body: string, stamp: Stamp, commit: string, note: string): string {
@@ -132,7 +132,7 @@ function main([what, number, ...words]: string[]): void {
   // The stamp is for what is on GitHub, so that has to be what was looked at here.
   if (run('git', 'status', '--porcelain')) fail('There are uncommitted changes here: commit and push them first.');
   const here = run('git', 'rev-parse', 'HEAD');
-  if (here !== commit) fail(`The PR's last commit is ${commit.slice(0, 7)}, but ${here.slice(0, 7)} is checked out here: push or pull first.`);
+  if (here !== commit) fail(`The PR's last commit is ${commit.slice(0, 7)}, but ${here.slice(0, 7)} is checked out here. Push first; or, if the merge queue has rebased it, get that: git fetch origin, then git reset --hard to the PR's branch there.`);
   if (stamp === 'review' && !reviews.some(isReview)) fail('No review that starts with "Adversarial review" is posted on the PR (/adversarial-review, step 4).');
   const stamped = withStamp(body, stamp, commit, note);
   if (stamped === body) fail('The description already has exactly this stamp. To repeat the check, word the stamp differently.');

@@ -304,6 +304,64 @@ test('a PR that main has all the changes of still has a commit of its own once i
   assert.deepEqual(onTop(r, commit), ['flak']);
 });
 
+test('merges in a PR are gone also for somebody whose git keeps them in a rebase', async (t) => {
+  const r = repo(t, { 'b.txt': 'mine\n' }, { 'c.txt': 'theirs\n' });
+  r.git('checkout', '--quiet', 'flak');
+  r.git('merge', '--quiet', '-m', 'Merge main', 'main');
+  r.git('push', '--quiet', 'origin', 'flak');
+  const head = r.git('rev-parse', 'HEAD');
+  r.git('checkout', '--quiet', 'main');
+  r.commit({ 'e.txt': 'theirs\n' }, 'main moves on');
+  r.git('push', '--quiet', 'origin', 'main');
+  r.git('config', '--global', 'rebase.rebaseMerges', 'true');
+  const done = await merge({ ...r, head });
+  assert.ok(done.ok, done.said);
+  assert.equal(execFileSync('git', ['log', '--merges', '--format=%s', 'flak'], { cwd: r.origin, encoding: 'utf8' }), '');
+});
+
+test('a hook that refuses rebases does not stop the merge queue', async (t) => {
+  const r = repo(t, { 'b.txt': 'mine\n' }, { 'c.txt': 'theirs\n' }), hooks = path.join(r.root, '../hooks');
+  mkdirSync(hooks);
+  writeFileSync(path.join(hooks, 'pre-rebase'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+  r.git('config', '--global', 'core.hooksPath', hooks);
+  const done = await merge(r);
+  assert.ok(done.ok, done.said);
+});
+
+/** A PR of two authors that becomes one commit when it is rebased, by the committer `Committer`. */
+async function madeOne(t: TestContext) {
+  const r = repo(t, { 'a.txt': 'mine\n' }, { 'a.txt': 'theirs\ntwo\n' });
+  r.git('checkout', '--quiet', 'flak');
+  writeFileSync(path.join(r.root, 'a.txt'), BASE['a.txt']);
+  writeFileSync(path.join(r.root, 'd.txt'), 'mine\n');
+  r.git('add', '-A');
+  r.git('commit', '--quiet', '--author', 'Second <second@example.com>', '-m', 'more');
+  const head = r.git('rev-parse', 'HEAD');
+  r.git('push', '--quiet', 'origin', 'flak');
+  r.git('checkout', '--quiet', 'main');
+  return { ...r, head };
+}
+
+test('a PR that becomes one commit keeps all its authors', async (t) => {
+  const r = await madeOne(t), { commit } = await bringIn(r.root, r.head, r.main, recordNothing);
+  assert.equal(r.git('log', '-1', '--format=%an|%cn|%(trailers:key=Co-authored-by,valueonly)', commit), 'Second|Committer|Author <author@example.com>');
+});
+
+test('a PR that becomes one commit still goes to main under its own title', async (t) => {
+  assert.equal((await merge(await madeOne(t))).title, 'Flak (#7)');
+});
+
+test('a PR whose only commit is a merge with changes of its own is rebased too', async (t) => {
+  const r = repo(t, {}, { 'c.txt': 'theirs\n' });
+  r.git('checkout', '--quiet', '--detach', 'main~1');
+  r.git('merge', '--quiet', '--no-ff', '--no-commit', 'main');
+  const merged = r.commit({ 'e.txt': 'mine\n' }, 'Merge main');
+  r.git('checkout', '--quiet', 'main');
+  const { commit } = await bringIn(r.root, merged, r.commit({ 'd.txt': 'theirs\n' }, 'main moves on'), recordNothing);
+  assert.equal(r.git('show', `${commit}:e.txt`), 'mine');
+  assert.equal(r.git('log', '-1', '--format=%P', commit), r.git('rev-parse', 'main'));
+});
+
 test('a version that both raised, and fights that both changed, are settled', async (t) => {
   const { root, git, head, main } = repo(t,
     { [VERSIONS]: BASE[VERSIONS].replace(version(3, ''), version(4, '; 4: mine')).replace('A = 1', 'A = 2'), [FIGHTS]: '{\n "a": 2,\n "b": 1\n}\n' },
@@ -405,8 +463,10 @@ test('what is settled again when a stamp moves again is said anew', () => {
 });
 
 test('stamps that moved tell what the branch was before it was rebased', () => {
-  assert.deepEqual([STAMPED_A, movedOnce(), carried(movedOnce(), B, C, D, [])].map(stampedBefore), [undefined, 'aaaaaaa', 'aaaaaaa']);
+  assert.deepEqual([STAMPED_A, movedOnce(), carried(movedOnce(), B, C, D, [])].map((body, i) => stampedBefore(body, [A, B, C][i])), [undefined, 'aaaaaaa', 'aaaaaaa']);
 });
+
+test('stamps that moved to some other commit tell nothing of this one', () => assert.equal(stampedBefore(movedOnce(), C), undefined));
 
 test('stamps that move leave the rest of the description as it was', () => assert.ok(carried(movedOnce(), B, C, D, []).endsWith('Fixes it.')));
 
@@ -436,10 +496,9 @@ export default (args) => {
     ${hook}
     if (url === 'pulls/7' && method === 'PATCH') { s.body = fields.body; return {}; }
     if (url === 'pulls/7') return { number: 7, title: 'Flak', state: 'open', draft: false, merged: false, mergeable_state: 'clean', body: s.body, author_association: us, head: { sha: head, ref: 'flak', repo: { full_name: 'sskirby/any-name' } }, base: { ref: 'main', repo: { full_name: 'sskirby/any-name' } }, ...pull };
-    if (url.startsWith('commits/') && !url.slice(8).includes('/')) return { commit: { message: git('log', '-1', '--format=%B', url.slice(8)) }, parents: git('log', '-1', '--format=%P', url.slice(8)).split(' ').map((sha) => ({ sha })) };
     if (url.startsWith('pulls/7/reviews')) return [{ body: 'Adversarial review: fine', author_association: us }];
     if (url.startsWith('pulls/7/files')) return [{ filename: 'src/ai.ts' }];
-    if (url === 'pulls/7/merge') { s.merged = fields.sha; return { sha: 'b'.repeat(40) }; }
+    if (url === 'pulls/7/merge') { s.merged = fields.sha; s.title = fields.commit_title; return { sha: 'b'.repeat(40) }; }
     if (url.startsWith('compare/')) { const from = url.slice(8, 48), files = git('diff', '--name-only', from + '...main').split('\\n').filter(Boolean); return { ahead_by: Number(git('rev-list', '--count', from + '..main')), files: files.map((filename) => ({ filename })) }; }
     if (url.includes('/check-runs')) return { check_runs: [check(1, 'unit', head === first ? 'success' : ${JSON.stringify(ci)}), check(2, 'CI passed', head === first ? 'success' : ${JSON.stringify(ci)})] };
     if (url.includes('/statuses')) return [{ id: 1, context: 'Reviewed and verified', state: s.body.split(head).length === 3 ? 'success' : 'pending', description: 'x', target_url: null, creator: { login: 'github-actions[bot]' } }];
@@ -461,7 +520,7 @@ export default (args) => {
   // (It is another file each time, or the module of the last one would be used again.)
   const { default: answer } = await import(`${pathToFileURL(answers).href}?${Math.random()}`) as { default: (args: string[]) => string };
   const { ok, said } = await runPr(at, answer, ['merge', '7'], { cwd: r.root, env: r.env, slow });
-  return { ok, said, head: execFileSync('git', ['rev-parse', 'flak'], { cwd: r.origin, encoding: 'utf8' }).trim(), ...JSON.parse(readFileSync(state, 'utf8')) as { body: string; comments: unknown[]; merged: string | null } };
+  return { ok, said, head: execFileSync('git', ['rev-parse', 'flak'], { cwd: r.origin, encoding: 'utf8' }).trim(), ...JSON.parse(readFileSync(state, 'utf8')) as { body: string; comments: unknown[]; merged: string | null; title?: string } };
 }
 
 /** A PR that lacks what main has got is merged. Done once, for the tests below: it takes seconds. */
@@ -479,9 +538,8 @@ test('merge rebases a PR that lacks what main has got, and merges what was teste
 });
 
 test('merge says that it rebased the PR, and then that it merged', async (t) => {
-  const [first, second] = (await mergedLacking(t)).done.said.split('\n');
-  assert.ok(first.startsWith('Rebased PR 7 onto main '), first);
-  assert.ok(second.startsWith('Merged PR 7 '), second);
+  const { said } = (await mergedLacking(t)).done;
+  assert.ok(said.startsWith('Rebased PR 7 onto main ') && said.includes('\nMerged PR 7 '), said);
 });
 
 test('merge moves the stamps to the rebased commit', async (t) => {
@@ -604,7 +662,7 @@ test('merge doesn\'t bring back a commit that was taken out of the PR meanwhile'
 
 const NO_STAMP = 'Not ready to merge: no "Reviewed" stamp';
 
-/** A merge was cut off after it had pushed the commit with main in it, as GitHub would not let it move the stamps. */
+/** A merge was cut off after it had pushed the rebased PR, as GitHub would not let it move the stamps. */
 async function cutOff(t: TestContext) {
   const r = repo(t, { 'b.txt': 'mine\n' }, { 'c.txt': 'theirs\n' });
   const cut = await merge(r, { hook: "if (url === 'pulls/7' && method === 'PATCH') fail('Forbidden (HTTP 403)');" });
@@ -632,6 +690,50 @@ test('what somebody has changed since a merge was cut off has no stamps', async 
   assert.ok(said.includes(NO_STAMP), said);
 });
 
+/** The PR is rebased onto main by its author, who may then amend it, and pushed. */
+function rebasedByHand(r: ReturnType<typeof repo>, ...amend: string[]): void {
+  r.git('checkout', '--quiet', 'flak');
+  r.git('rebase', '--quiet', 'main');
+  if (amend.length) r.git('commit', '--quiet', '--amend', ...amend);
+  r.git('push', '--quiet', '--force', 'origin', 'flak');
+  r.git('checkout', '--quiet', 'main');
+}
+
+test('somebody\'s own rebase onto main without a conflict keeps the stamps', async (t) => {
+  const r = repo(t, { 'b.txt': 'mine\n' }, { 'c.txt': 'theirs\n' });
+  rebasedByHand(r);
+  const { ok, said } = await merge(r);
+  assert.ok(ok, said);
+});
+
+test('a message that was changed in a rebase has no stamps', async (t) => {
+  const r = repo(t, { 'b.txt': 'mine\n' }, { 'c.txt': 'theirs\n' });
+  rebasedByHand(r, '-m', 'Nobody has read this');
+  const { said } = await merge(r);
+  assert.ok(said.includes(NO_STAMP), said);
+});
+
+test('stamps are moved along also by a clone that never had the commit they were for', async (t) => {
+  const { r, cut } = await cutOff(t), fresh = path.join(r.root, '../fresh');
+  execFileSync('git', ['clone', '--quiet', r.origin, fresh], { env: r.env, stdio: 'ignore' });
+  const again = await merge({ ...r, root: fresh }, { more: { body: cut.body } });
+  assert.ok(again.ok, again.said);
+});
+
+test('stamps that are moved along after a cut-off say what was settled', async (t) => {
+  const r = repo(t, { [VERSIONS]: BASE[VERSIONS].replace(version(3, ''), version(4, '; 4: mine')) }, { [VERSIONS]: BASE[VERSIONS].replace(version(3, ''), version(4, '; 4: theirs')) });
+  const cut = await merge(r, { hook: "if (url === 'pulls/7' && method === 'PATCH') fail('Forbidden (HTTP 403)');" });
+  const again = await merge(r, { more: { body: cut.body } });
+  assert.ok(again.body.includes('PROTOCOL_VERSION is 5'), again.said + again.body);
+});
+
+test('a fork\'s PR whose stamps are for an older commit is said to lack them', async (t) => {
+  const r = repo(t, { 'b.txt': 'mine\n' }, { 'c.txt': 'theirs\n' });
+  rebasedByHand(r);
+  const { said } = await merge(r, { hook: "pull = { head: { sha: head, ref: 'theirs', repo: { full_name: 'someone/fork' } } };" });
+  assert.ok(said.includes(NO_STAMP), said);
+});
+
 test('a commit that was pushed after the stamps has none', async (t) => {
   const r = repo(t, { 'b.txt': 'mine\n' }, {});
   more(r, { 'unreviewed.txt': 'mine\n' });
@@ -648,12 +750,12 @@ test('somebody\'s own merge of main does not get the stamps like that', async (t
   assert.ok(said.includes(NO_STAMP), said);
 });
 
-test('nor does a merge of something else, whatever it is called', async (t) => {
+test('nor does a merge of something else', async (t) => {
   const other = repo(t, { 'b.txt': 'mine\n' }, {});
   other.git('checkout', '--quiet', '-b', 'other', 'main');
   other.commit({ 'unreviewed.txt': 'other\n' }, 'other');
   other.git('checkout', '--quiet', 'flak');
-  other.git('merge', '--quiet', '-m', 'Merge main, by the merge queue', 'other');
+  other.git('merge', '--quiet', '-m', 'Merge other', 'other');
   other.git('push', '--quiet', 'origin', 'flak');
   const { said } = await merge(other);
   assert.ok(said.includes(NO_STAMP), said);

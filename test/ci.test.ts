@@ -209,10 +209,9 @@ function passedExit(results: Record<string, string>, models?: string) {
   return spawnSync('bash', ['-e', '-c', PASSED_SCRIPT.exec(passed)![1]], { env: { ...process.env, NEEDS: JSON.stringify(needs) } }).status;
 }
 
-// (GitHub counts a skipped check as passed.)
 /** Runs CI's look for merges in a PR's branch that was brought up to date with main by this command. Returns how it exits. */
 function mergesExit(t: TestContext, ...upToDate: string[]): number | null {
-  const script = /name: The branch has no merge commits\n.*\n {8}run: \|\n((?: {10}.*\n)+)/.exec(workflow)![1];
+  const script = /name: The branch has no merge commits\n {8}if: github\.event_name == 'pull_request'\n {8}run: \|\n((?: {10}.*\n)+)/.exec(workflow)![1];
   const folder = mkdtempSync(path.join(tmpdir(), 'kirby-merges-'));
   t.after(() => rmSync(folder, { recursive: true, force: true }));
   const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=a', '-c', 'user.email=a@example.com', '-c', 'commit.gpgsign=false', ...args], { cwd: folder, stdio: 'ignore' });
@@ -235,6 +234,7 @@ test('CI fails when main was merged into a PR\'s branch', (t) => assert.equal(me
 
 test('CI passes when a PR\'s branch was rebased onto main', (t) => assert.equal(mergesExit(t, 'rebase', '-q', '--empty=keep', 'main'), 0));
 
+// (GitHub counts a skipped check as passed.)
 test('the "CI passed" job always runs', () => assert.match(passed, /^    if: always\(\)/m));
 
 test('CI passes when all the other jobs did', () => assert.equal(passedExit({}), 0));
