@@ -85,11 +85,11 @@ test('playing: keys, time, stills, close-ups, placed ships and errors', async ({
       await v.press('Escape');
       // The dimming's mask, each time it changes: the still puts it back afterwards.
       await v.page.evaluate(() => {
-        const seen: string[] = [], veil = document.querySelector<HTMLElement>('#pause .veil')!;
+        const seen: string[] = [], veil = document.querySelector<HTMLElement>('.veil:has(+ #pause)')!;
         new MutationObserver(() => seen.push(veil.style.maskImage)).observe(veil, { attributes: true });
         (window as unknown as { masks: string[] }).masks = seen;
       });
-      const mask = () => v.page.evaluate(() => document.querySelector<HTMLElement>('#pause .veil')!.style.maskImage);
+      const mask = () => v.page.evaluate(() => document.querySelector<HTMLElement>('.veil:has(+ #pause)')!.style.maskImage);
       const before = await mask();
       await v.still('paused', { closeUp: { ship: 0, height: 300 } });
       const masks = await v.page.evaluate(() => (window as unknown as { masks: string[] }).masks);

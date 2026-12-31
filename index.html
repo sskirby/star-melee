@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <!-- No zooming: a phone zoomed in by accident had no way back out. An iPhone lets fingers zoom all the same (touch-action
        in styles.css and stopZoom in src/screen.ts stop them), but heeds this when it would zoom in on a text box. -->
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <title>Star Melee</title>
   <!-- Added to a phone's home screen, the game opens full screen and sideways. -->
   <link rel="manifest" href="manifest.webmanifest">
@@ -44,7 +44,7 @@
     <!-- Full size before the game sizes it: growing from the default 300x150 counts as a layout shift. -->
     <canvas id="view" class="block size-full touch-none"></canvas>
     <!-- Menus, overlays and HUD: drawn by App in src/ui.tsx, in place of this title (the same as its Logo), which shows until the game has loaded. -->
-    <div id="ui" class="contents">
+    <div id="ui" class="absolute top-[env(safe-area-inset-top)] right-[env(safe-area-inset-right)] bottom-0 left-[env(safe-area-inset-left)]">
       <div id="loading" class="absolute inset-0 flex flex-col items-center justify-center gap-3.5 text-center">
         <h1 class="m-0 text-4xl font-black tracking-[6px] short:text-3xl [text-shadow:0_0_18px_var(--color-star-glow)]">STAR <span class="text-logo [text-shadow:0_0_18px_var(--color-logo-glow)]">MELEE</span></h1>
         <p id="loading-wait" class="m-0 opacity-80">Loading...</p>

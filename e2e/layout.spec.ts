@@ -12,10 +12,11 @@ import { upgradeById, type Offer } from '../src/gauntlet.ts';
 import { readJson } from '../test/read-json.ts';
 import { layoutFaults } from './layout.ts';
 
-/** "Supported screens" in CLAUDE.md: the least of each kind, and a window just wide enough for the next shape of a screen. */
+/** "Supported screens" in CLAUDE.md: the least of each kind, and a window just wide enough for the next shape of a screen. The third number: how
+ * wide the strip on each side is that an iPhone with a notch keeps clear (the smallest since 2022, in Safari). */
 const SIZES = {
   computer: [[1024, 650], [1280, 720], [1366, 650]],
-  touch: [[667, 311], [756, 308], [1024, 768]],
+  touch: [[667, 311], [756, 308], [1024, 768], [812, 311, 50]],
 } as const;
 /** The ships' sheets stand beside the buttons of a pause on a tablet as wide as this. */
 const PAUSE_SIZES = { computer: SIZES.computer, touch: [...SIZES.touch, [1280, 800]] } as const;
@@ -31,15 +32,21 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
   test.beforeEach(() => found.clear());
   test.afterEach(() => { expect([...found].map(([fault, at]) => `${fault} (${at.join(', ')})`)).toEqual([]); });
   /** Look at what is on the screen now, at each size. `fits`: on which of them nothing may have to be scrolled ('with some room': not on phones, nor in the lowest window of a computer). */
-  const look = (page: Page, screen: string, { fits = 'nowhere', sizes = SIZES[device] }: { fits?: 'everywhere' | 'but on phones' | 'with some room' | 'nowhere'; sizes?: readonly (readonly [number, number])[] } = {}) => test.step(screen, async () => {
-    for (const [width, height] of sizes) {
+  const look = (page: Page, screen: string, { fits = 'nowhere', sizes = SIZES[device] }: { fits?: 'everywhere' | 'but on phones' | 'with some room' | 'nowhere'; sizes?: readonly (readonly [number, number, number?])[] } = {}) => test.step(screen, async () => {
+    for (const [width, height, notch = 0] of sizes) {
       await page.setViewportSize({ width, height });
+      await notched(page, notch);
       await page.evaluate(() => { const g = window.starMelee; if (g.state === 'playing') g.hud.updatePointers(); }); // (as the next frame would)
       const phone = device === 'touch' && isPhone(height), lowest = phone || (width === 1024 && height === 650);
       const faults = await layoutFaults(page, { fits: { everywhere: true, 'but on phones': !phone, 'with some room': !lowest, nowhere: false }[fits] });
       for (const fault of faults) found.set(`${screen}: ${fault}`, [...found.get(`${screen}: ${fault}`) ?? [], `${width}x${height}`]);
     }
   });
+  /** Keep a strip this wide on each side of the screen clear, as on a phone with a notch. */
+  const notched = async (page: Page, side: number) => {
+    const devtools = await page.context().newCDPSession(page), bottom = side && 20;
+    await devtools.send('Emulation.setSafeAreaInsetsOverride', { insets: { left: side, leftMax: side, right: side, rightMax: side, bottom, bottomMax: bottom } });
+  };
   const open = async (page: Page, options: Parameters<typeof openGame>[1] = {}) => {
     await noPixels(page);
     await page.addInitScript(() => { Object.defineProperty(document, 'fullscreenEnabled', { value: true }); }); // (its button is there then)

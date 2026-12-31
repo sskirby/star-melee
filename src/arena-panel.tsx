@@ -46,7 +46,7 @@ function PanelBox({ g, id, title, children }: GameProps & { id: string; title: s
   useLayoutEffect(() => { done.current?.focus({ preventScroll: true }); }, []);
   return (
     <Overlay id={id} dim="dark" bar={!!g.online && !g.touchUi} dense>
-      <section role="dialog" aria-label={title} className="w-[900px] max-w-[96vw] shrink-0 rounded-xl border border-t-4 border-line border-t-gold bg-sheet/96 px-5.5 py-4 shadow-[0_8px_30px_rgb(0_0_0/0.6)] phone:px-3 phone:py-1.5">
+      <section role="dialog" aria-label={title} className="w-[900px] max-w-[calc(96*var(--vw))] shrink-0 rounded-xl border border-t-4 border-line border-t-gold bg-sheet/96 px-5.5 py-4 shadow-[0_8px_30px_rgb(0_0_0/0.6)] phone:px-3 phone:py-1.5">
         <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 phone:mb-1.5 phone:gap-x-3">
           <h2 className="m-0 text-2xl phone:text-lg">{title}</h2>
           <div className="ml-auto flex items-center gap-4 phone:gap-3">

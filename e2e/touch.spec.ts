@@ -2,6 +2,7 @@
 import { test, expect, doubleClicks, openGame, noPixels, waitForGame, WELL_EQUIPPED, toEditor } from './fixtures.ts';
 import type { CDPSession, Page } from '@playwright/test';
 import type { NetLink } from '../src/net.ts';
+import type { Game } from '../src/main.ts';
 
 // A phone held sideways.
 test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
@@ -139,6 +140,63 @@ test('the pause screen still scrolls from a little way in from the left edge', a
   await openGame(page);
   await page.evaluate(() => { const g = window.starMelee; g.startMatch(); g.tick(1 / 60); g.togglePause(); });
   expect(await refusedAt(page, '#pause', 15)).toBe(false);
+});
+
+test.describe('on a phone with a notch', () => {
+  const NOTCH = 62;
+  test.beforeEach(async ({ page }) => {
+    const devtools = await page.context().newCDPSession(page);
+    await devtools.send('Emulation.setSafeAreaInsetsOverride', { insets: { left: NOTCH, leftMax: NOTCH, right: NOTCH, rightMax: NOTCH } });
+    await openGame(page);
+  });
+  /** How far it is from each side of the glass. */
+  const fromSides = (page: Page, sel: string) => page.locator(sel).evaluate((el) => { const { left, right } = el.getBoundingClientRect(); return [left, innerWidth - right]; });
+  const fight = (page: Page, how: Parameters<Game['startMatch']>[0] = {}) => page.evaluate((how) => { const g = window.starMelee; g.setRendering(false); g.startMatch({ humans: [true, false], ...how }); g.tick(1 / 60); }, how);
+
+  test('the page asks for all of the glass', async ({ page }) => {
+    await expect(page.locator('meta[name=viewport]')).toHaveAttribute('content', /viewport-fit=cover/);
+  });
+
+  // (Safari also cuts off what is in something that scrolls, however fixed it is, which Chromium doesn't.)
+  test('the arena and the dimming of a pause reach the edges of the glass, but no button does', async ({ page }) => {
+    await fight(page);
+    await page.evaluate(() => window.starMelee.togglePause());
+    expect(await fromSides(page, '#view')).toEqual([0, 0]);
+    expect(await fromSides(page, '.veil')).toEqual([0, 0]);
+    expect(await fromSides(page, '#pause')).toEqual([NOTCH, NOTCH]);
+    expect(await page.locator('.veil').evaluate((el) => !!el.closest('[class*="overflow-"]'))).toBe(false);
+  });
+
+  test('the campaign has its dark ground up to the edges of the glass', async ({ page }) => {
+    await page.evaluate(() => { const g = window.starMelee; g.setMode('campaign'); g.campaign.start(); g.render(); });
+    expect(await page.locator('#campaign').evaluate((el) => getComputedStyle(el, '::before').width)).toBe('844px');
+  });
+
+  test('the numbers of a countdown are placed by all of the glass, as the ships are', async ({ page }) => {
+    await openGame(page, { countdown: true });
+    await page.evaluate(() => { const g = window.starMelee; g.startMatch({ humans: [true, false] }); });
+    expect(await fromSides(page, '#countdown')).toEqual([0, 0]);
+  });
+
+  for (const [side, x] of [['left', -1], ['right', 1]] as const) test(`the arrow to a ship out of view on the ${side} is beside what the notch may cover`, async ({ page }) => {
+    await fight(page);
+    await page.evaluate((x) => { const g = window.starMelee; g.renderer.outOfView = () => [{ player: 1, way: { x, y: 0 } }]; g.hud.updatePointers(); }, x);
+    const gap = (await fromSides(page, '#ship-pointer-1'))[x < 0 ? 0 : 1];
+    expect(gap).toBeGreaterThan(NOTCH);
+    expect(gap).toBeLessThan(NOTCH + 10);
+  });
+
+  for (const player of [0, 1]) test(`the card of a ship tapped in player ${player + 1}'s list is beside what the notch may cover`, async ({ page }) => {
+    await page.locator('#players .player').nth(player).locator('.ships li').nth(2).tap();
+    await expect(page.locator('#ship-tip')).toBeVisible();
+    expect(Math.min(...await fromSides(page, '#ship-tip'))).toBeGreaterThanOrEqual(NOTCH);
+  });
+});
+
+test('a finger on empty arena is on the canvas, which leaves it none of the browser\'s own moves', async ({ page }) => {
+  await openGame(page);
+  await page.evaluate(() => { const g = window.starMelee; g.setRendering(false); g.startMatch({ humans: [true, false] }); g.startsIn = 0; g.tick(1 / 60); });
+  expect(await page.evaluate(() => document.elementFromPoint(500, 60)?.id)).toBe('view');
 });
 
 test('a finger near the left edge of the menu may swipe back', async ({ page }) => {

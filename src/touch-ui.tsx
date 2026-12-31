@@ -39,7 +39,7 @@ export function TouchControls({ g, p }: { g: Game; p: number }) {
     <div id="touch-controls" className={cx('pointer-events-none absolute inset-0 z-10', NO_GESTURES)} style={playerColor(g.colors[own])}
          onContextMenu={(e) => e.preventDefault()}>
       <AimStick thrust={!!held.thrust} hold={hold} used={() => { g.hud.stickUsed = true; }} />
-      <div className="absolute right-[max(20px,env(safe-area-inset-right))] bottom-5 flex items-end gap-4">
+      <div className="absolute right-5 bottom-5 flex items-end gap-4">
         <FireButton id="touch-secondary" size="size-[72px]" on={!!held.secondary} set={(on) => hold({ secondary: on })}>{buttonName(ship, 'secondary')}</FireButton>
         <FireButton id="touch-primary" size="size-[92px] mb-10" on={!!held.primary} set={(on) => hold({ primary: on })}>{buttonName(ship, 'primary')}</FireButton>
       </div>
@@ -96,7 +96,7 @@ function AimStick({ thrust, hold, used }: { thrust: boolean; hold: (change: Part
             <Ring at={pos.centre} r={STICK.thrustRadius} className="border border-dashed border-(--pc)/50" />
             <Ring at={pos.thumb} r={22} className={cx('knob border-2 border-(--pc)', thrust ? 'thrusting bg-(--pc)/60' : 'bg-space/60')} />
           </>
-        : <div id="touch-rest" className="absolute bottom-6 left-[max(24px,env(safe-area-inset-left))] flex flex-col items-center gap-1 opacity-60 data-over-ship:opacity-0">
+        : <div id="touch-rest" className="absolute bottom-6 left-6 flex flex-col items-center gap-1 opacity-60 data-over-ship:opacity-0">
             <div className="rounded-full border-2 border-dashed border-(--pc)/60" style={{ width: STICK.ringRadius * 2, height: STICK.ringRadius * 2 }} />
             <span className="text-2xs">Drag to aim · farther to thrust</span>
           </div>}
