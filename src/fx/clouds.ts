@@ -105,17 +105,19 @@ export class CloudBatch {
   private fragmentShader: string;
   private blending: THREE.Blending;
   private renderOrder: number;
+  private z: number;
   /** x, y, half its width and its turn; its `Moment`; its colour and seed: four numbers each, for each cloud. */
   private numbers: Record<'place' | 'moment' | 'look', Float32Array> = { place: new Float32Array(ROOM * 4), moment: new Float32Array(ROOM * 4), look: new Float32Array(ROOM * 4) };
   private box = new THREE.Box2();
   private at = new THREE.Vector2();
   private widest = 0;
 
-  constructor(root: THREE.Object3D, fragmentShader: string, blending: THREE.Blending, renderOrder = 0) {
+  constructor(root: THREE.Object3D, fragmentShader: string, blending: THREE.Blending, renderOrder = 0, z = 0) {
     this.root = root;
     this.fragmentShader = fragmentShader;
     this.blending = blending;
     this.renderOrder = renderOrder;
+    this.z = z;
   }
 
   begin(): void {
@@ -165,13 +167,14 @@ export class CloudBatch {
     const { fragmentShader, blending } = this;
     const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader, transparent: true, depthWrite: false, blending }));
     mesh.renderOrder = this.renderOrder;
+    mesh.position.z = this.z;
     this.root.add(mesh);
     return mesh;
   }
 
   /** Let the shape read the numbers there are now, in place of any it had. */
   private hold(geometry: THREE.InstancedBufferGeometry): void {
-    geometry.dispose(); // (the GPU's copies of the old ones)
+    geometry.dispose(); // (or three.js goes on with its copies of the old ones, and draws no more than they had)
     for (const [name, array] of Object.entries(this.numbers)) geometry.setAttribute(name, new THREE.InstancedBufferAttribute(array, 4).setUsage(THREE.DynamicDrawUsage));
   }
 }
@@ -187,6 +190,9 @@ const FLAK_EXTENT = 1.25;
 /** How much wider than the fire that burns its picture is, as its edge is ragged and fades out. */
 const FIRE_EXTENT = 1.7;
 
+/** A hair nearer than the plane the ships are in, so that the fire goes over what glass they have. */
+const OVER_SHIPS = 0.01;
+
 /** Every such cloud in the arena. */
 export class Clouds {
   smoke: CloudBatch;
@@ -198,7 +204,7 @@ export class Clouds {
     // shot glows), so it dims the space behind it but never the burst in it.
     this.smoke = new CloudBatch(root, FLAK_SMOKE, THREE.NormalBlending, -1);
     this.flash = new CloudBatch(root, FLAK_FIRE, THREE.AdditiveBlending, 2);
-    this.flames = new CloudBatch(root, FIRE, THREE.AdditiveBlending);
+    this.flames = new CloudBatch(root, FIRE, THREE.AdditiveBlending, 0, OVER_SHIPS);
   }
 
   private get all(): CloudBatch[] { return [this.smoke, this.flash, this.flames]; }
