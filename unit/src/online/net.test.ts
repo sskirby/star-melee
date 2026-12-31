@@ -1,25 +1,18 @@
 // Hosting and joining (NetLink): each way it can fail says which step failed and why,
 // in words a player can act on. PeerJS is replaced by a stand-in the tests drive.
 import '../../support/chance.ts';
-import { beforeEach, afterEach, mock, test } from 'node:test';
+import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { NetLink, PeerChannel, JoinError, joinError, playersCanMend, linkCode, NO_GAME, KEYS_BUFFER_LIMIT, type Channel, type JoinStage } from '../../../src/online/net.ts';
 import type { BrokerState } from '../../../src/match/online-room.ts';
 import type { NetConfig } from '../../../src/config/types.ts';
-import { OnlineLobby } from '../../../src/online/online-lobby.ts';
-import type { Game } from '../../../src/app/main.ts';
 import { withoutInviteCode, withoutPrivateNames, setOwnShips } from '../../../src/telemetry/telemetry.ts';
 import type { Peer as PeerType } from 'peerjs';
 import type { NetMessage } from '../../../src/online/protocol.ts';
 import { FakeConn, FakePeer } from './fakes/peerjs.ts';
+import { NET } from './net.set-up.ts'; // (it also has time pass only when a test says so)
 
-
-const NET: NetConfig = {
-  peerjs: {}, roomPrefix: 'test-', roomCodeLength: 5, roomCodeAlphabet: 'ABCDEFGHJKMNPQRSTUVWXYZ23456789',
-  inputDelayMs: 100, adaptiveDelay: true, minInputDelayMs: 50, maxInputDelayMs: 300, delayMarginMs: 30, delayWindowSeconds: 10,
-  hashCheckSeconds: 1, waitingNoticeSeconds: 0.5, connectTimeoutSeconds: 60, pingSeconds: 1, awaySeconds: 60, rejoinSeconds: 30, maxSpectators: 8,
-};
 /** For a test that waits for the timeout. */
 const IMPATIENT: NetConfig = { ...NET, connectTimeoutSeconds: 0.05 };
 
@@ -35,13 +28,6 @@ class TestLink extends NetLink {
   }
 }
 
-// Time passes only when a test says so.
-beforeEach(() => {
-  mock.timers.enable({ apis: ['setTimeout'] });
-  const { setTimeout } = globalThis;
-  globalThis.setTimeout = ((fn: () => void, ms = 0) => setTimeout(fn, ms)) as typeof setTimeout; // (node's own never runs one without a time)
-});
-afterEach(() => { mock.timers.reset(); });
 const sleep = async (ms: number) => { mock.timers.tick(ms); await new Promise(setImmediate); };
 const tick = () => sleep(1); // (what a timer without a time takes)
 
@@ -848,49 +834,6 @@ test('an invite link gives its code, and nothing that follows it', () => {
   for (const after of ['.', ', come', '](https://x.io/?join=QWXYZ)', '">play</a>']) assert.equal(linkCode(`https://x.io/?join=QWXYZ${after}`), 'QWXYZ', after);
   assert.equal(linkCode('qw-xyz'), null);
   assert.equal(linkCode('https://x.io/?join='), null);
-});
-
-/** The dialog's state alone: `asked` has the codes it goes to look up. */
-function codeBox() {
-  const lobby = new OnlineLobby({ config: { net: NET }, render() {}, setOverlay() {} } as unknown as Game);
-  const asked: string[] = [];
-  lobby.join = async (code) => { asked.push(code); };
-  const submit = (typed?: string) => {
-    if (typed !== undefined) lobby.setJoinCode(typed);
-    lobby.submit();
-  };
-  return { lobby, asked, submit };
-}
-
-test('a typed code is looked up by its letters and digits, and only at the right length', () => {
-  const { lobby, asked, submit } = codeBox();
-  lobby.setJoinCode('ab-c d');
-  assert.equal(lobby.joinCode, 'ab-c d', 'left as typed until Join');
-  for (const typed of ['ab-cd', 'abcdef']) {
-    submit(typed);
-    assert.deepEqual([lobby.status, lobby.error], ['A room code has 5 letters and digits.', true], typed);
-  }
-  assert.deepEqual(asked, []);
-  submit(' ab-cd e');
-  assert.deepEqual([asked, lobby.joinCode], [['ABCDE'], 'ABCDE']);
-});
-
-test('a code from an invite link is looked up at any length, pasted or followed, and again on Join', () => {
-  const { lobby, asked, submit } = codeBox();
-  submit('https://x.io/?join=abcdefgh');
-  lobby.open('ABCDEFG'); // followed: the host's codes are longer than ours
-  submit();
-  lobby.open('QWXYZ.'); // a full stop that came along
-  submit();
-  assert.deepEqual(asked, ['ABCDEFGH', 'ABCDEFG', 'ABCDEFG', 'QWXYZ.', 'QWXYZ']);
-});
-
-test('Join on a code of the wrong length drops the connection still being made', () => {
-  const { lobby, submit } = codeBox();
-  let closed = false;
-  lobby.pending = { close: () => { closed = true; } } as unknown as NetLink;
-  submit('abc');
-  assert.deepEqual([closed, lobby.pending], [true, null]);
 });
 
 test('a link closed while the matchmaking server has yet to answer never calls the host or keeps a room', async () => {

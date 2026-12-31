@@ -2,11 +2,8 @@
 // what hurts them, and what they leave alone.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { AIPilot } from '../../../src/ai/ai.ts';
 import { degrees, radians, fromDegrees } from '../../../src/maths/angles.ts';
-import { Campaign } from '../../../src/campaign/campaign.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
-import { hexInfo } from '../../../src/campaign/campaign-words.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { hashWorld, loadWorld, saveWorld } from '../../../src/sim/netstate.ts';
 import { World } from '../../../src/sim/sim.ts';
@@ -15,25 +12,12 @@ import { trackedTarget } from '../../../src/sim/beams.ts';
 import { goOff } from '../../../src/sim/projectiles.ts';
 import { damage, together } from '../../../src/sim/damage.ts';
 import { byId, hold, run, weightless, seated } from './arena.ts';
-import { worldOf } from '../campaign/campaign-player.ts';
 import { ability, readJson } from '../../support/helpers.ts';
-import type { BeamAbility, ChannelAbility, PlatformConfig, ShipConfig } from '../../../src/config/types.ts';
-import { battleTheme } from '../../../src/fight-setup/battle-setting.ts';
+import type { BeamAbility, ChannelAbility } from '../../../src/config/types.ts';
+import { guarded } from './platforms.set-up.ts';
 
-const loaded = loadConfig(readJson), { game, ships, gauntlet: { upgrades } } = loaded, campaign = campaignRules(loaded);
+const loaded = loadConfig(readJson), { ships } = loaded, campaign = campaignRules(loaded);
 const shipped = campaign.platforms;
-
-/** Two ships that do nothing, and one platform of the second one's side at the right of the planet, which stays there and is ready to aim. */
-function guarded({ spec = {}, a = byId('iron_swarm'), b = byId('chrome_raider'), count = 1 }: { spec?: Partial<PlatformConfig>; a?: ShipConfig; b?: ShipConfig; count?: number } = {}) {
-  const w = new World(weightless, [a, b], { seed: 2, platforms: { side: 1, count, spec: { ...shipped, orbitSpeed: degrees(0), ...spec } } }), [s, t] = w.ships, [p] = w.platforms;
-  p.orbit = p.angle = radians(0);
-  p.rest = 0;
-  w.step([{}]);
-  for (const ship of w.ships) { ship.vx = ship.vy = 0; ship.invuln = 0; }
-  s.x = p.x + 400; s.y = p.y;
-  t.x = -1500; t.y = 0; // (behind the planet)
-  return { w, s, t, p };
-}
 /** What happens in the next seconds, with both ships kept where they are. */
 function events(w: World, seconds: number): World['events'] {
   w.events.length = 0;
@@ -248,12 +232,6 @@ test('point defense fires at a platform only when nothing else is in reach', () 
   assert.deepEqual(w.autoTargets(s, ab), [t]);
 });
 
-test('a computer pilot fires its point defense at an enemy\'s platform', () => {
-  const { w, s, p } = guarded({ a: byId('nova_ascendant') });
-  s.x = p.x + 100;
-  assert.equal(new AIPilot(w, s, 'hard').update().primary, true);
-});
-
 test('a claw hits a platform and comes back, and a light wall hurts it', () => {
   const claw = guarded({ a: byId('scrap_krusha'), spec: { damage: 0 } }), wall = guarded({ a: byId('grid_lightjet'), spec: { damage: 0 } });
   claw.s.x = claw.p.x + 150; claw.s.angle = radians(Math.PI);
@@ -371,18 +349,6 @@ test('platforms go along in a snapshot, and are part of what two games compare',
   }
 });
 
-test('a computer pilot gets out of a line that is drawn at it', () => {
-  let hits = 0;
-  for (let k = 0; k < 8; k++) {
-    const { w, s, p } = guarded({ spec: { restSeconds: 60 } }), pilot = new AIPilot(w, s, 'hard');
-    s.angle = radians((k * Math.PI) / 4);
-    const crew = s.crew;
-    while (p.rest === 0 && w.time < 10) w.step([pilot.update()]);
-    if (s.crew < crew) hits++;
-  }
-  assert.ok(hits <= 3, `hit ${hits} times of 8`);
-});
-
 test('a computer pilot behind the planet flies on, whatever line is drawn at it, and none aims through it', () => {
   const { w, s, p } = guarded();
   s.x = -p.x; s.y = p.y;
@@ -390,17 +356,6 @@ test('a computer pilot behind the planet flies on, whatever line is drawn at it,
   assert.equal(isAimedAt(w, p, s, 30), false);
   s.x = p.x - 100;
   assert.equal(isAimedAt(w, p, s, 30), true);
-});
-
-test('a computer pilot flies around a platform, and doesn\'t shoot at one of its own side', () => {
-  for (const i of [0, 1]) {
-    const { w, p } = guarded({ a: byId('iron_swarm'), b: byId('iron_swarm'), spec: { damage: 0 } }), s = w.ships[i], pilot = new AIPilot(w, s, 'hard'), other = w.ships[1 - i];
-    Object.assign(other, { x: p.x + 100, y: p.y - 900 });
-    Object.assign(s, { x: p.x, y: p.y + 80, vx: 0, vy: -150, angle: radians(-Math.PI / 2) });
-    const input = pilot.update();
-    assert.equal(input.primary, !i, i ? 'its own' : 'an enemy\'s');
-    assert.ok(input.left || input.right, 'turns aside');
-  }
 });
 
 test('the gun finds its target faster than it follows one while it aims, and aims only once it points there', () => {
@@ -455,59 +410,4 @@ test('no gate opens on a platform', () => {
     assert.ok(w.gates.length, 'a gate');
   }
   assert.deepEqual(close, []);
-});
-
-/** Every battle that the campaign has for a place of the Dominion's: the campaign as the fight begins, the choice that led to it, and its world. */
-function* everyGuardedBattle() {
-  for (const kind of campaign.places) for (const [option, o] of kind.options.entries()) {
-    if (!o.guards) continue;
-    const c = Campaign.start({ ...campaign, map: { ...campaign.map, worlds: 9 } }, ships, 3, upgrades), at = c.state.places.findIndex((p) => p.kind === kind.id);
-    if (at < 0) continue;
-    const { row, col } = c.state.places[at];
-    Object.assign(c.state, { ark: { row, col } });
-    c.state.places[at].visited = true;
-    c.uncover(c.state.ark);
-    c.act(option);
-    if (c.battle) yield { c, at, option, kind, platforms: o.guards.platforms, w: worldOf(game, c.battle) };
-  }
-}
-function guardedBattles() {
-  const all = [...everyGuardedBattle()];
-  assert.ok(all.length >= 5, `${all.length} battles`);
-  return all;
-}
-const defenses = (c: Campaign, find: Parameters<typeof hexInfo>[2]) => hexInfo(c, c.state.ark, find).facts?.find(([name]) => name === 'Defenses');
-
-test('battles for the Dominion\'s worlds that weaken the flagship have platforms on its side, and others have none', () => {
-  let planets = 0;
-  for (const { kind, platforms, w } of guardedBattles()) {
-    assert.equal(w.platforms.length, platforms ?? 0, kind.id);
-    assert.ok(w.platforms.every((p) => p.side === 1));
-    if (platforms) { planets++; assert.equal(kind.look, 'planet'); }
-  }
-  assert.equal(planets, 5);
-});
-
-test('a battle for one of the Dominion\'s planets is fought round a planet, unless there is a star or a black hole beside it', () => {
-  let seen = 0;
-  for (const { c, kind } of guardedBattles()) {
-    if (kind.look !== 'planet') continue;
-    seen++;
-    assert.equal(battleTheme(game, 'normal', c.battle!.seed, c.battle!.setting)!.centralBody!.kind ?? 'planet', c.setting.body ?? 'planet');
-  }
-  assert.ok(seen);
-});
-
-test('the panel tells of a place\'s platforms while its guards are there', () => {
-  for (const { c, platforms } of guardedBattles()) {
-    assert.equal(defenses(c, (id) => ships.find((s) => s.id === id))?.[1], platforms ? '2 beam platforms. They aim before they fire: get out of the line.' : undefined);
-  }
-});
-
-test('the panel tells of no platforms once nobody is left who fires them', () => {
-  for (const { c, at, option } of guardedBattles()) {
-    c.state.battle = null;
-    c.state.places[at].guards[option] = [];
-    assert.equal(defenses(c, () => undefined), undefined);
-  }
 });

@@ -1,33 +1,15 @@
 // The ark's phoenix core (src/sim/phoenix.ts): the first ship of a side that is lost in a battle comes back.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { shipsDown } from '../../../src/fight-setup/ark-help.ts';
-import { crewLeft, flewIn } from '../../../src/campaign/campaign-battle.ts';
 import { hashWorld, loadWorld, saveWorld } from '../../../src/sim/netstate.ts';
-import { teamSeats } from '../../../src/sim/seats.ts';
 import { shipAfter, shipsToCome } from '../../../src/sim/gates.ts';
 import { World } from '../../../src/sim/sim.ts';
-import { byId, hold, run, weightless } from './arena.ts';
+import { byId, hold, run } from './arena.ts';
+import { battle, lose, back } from './phoenix.set-up.ts';
 
 const A = byId('iron_swarm'), B = byId('chrome_raider'), C = byId('talon_interceptor');
 const HALF = Math.ceil(A.crew / 2);
-
-/** Ships of a side with a phoenix core, `wing` of them at once, against two that nothing hurts. */
-function battle(ours = [A, C, C], wing = 1): World {
-  const teamFleets = [ours, [B, B]], w = new World(weightless, teamSeats(teamFleets, [...Array<number>(wing).fill(0), 1]), { seed: 2, teamFleets, phoenix: { side: 0, crewShare: 0.5 } });
-  w.asteroids.length = 0;
-  for (const s of w.ships) s.invuln = s.side ? 999 : 0;
-  return w;
-}
-const lose = (w: World, seat = 0) => { Object.assign(w.ships[seat], { alive: false, crew: 0, lostFor: 0 }); w.step(w.ships.map(() => ({}))); };
 const untilNext = (w: World) => run(w, w.game.match.gate.waitSeconds + 0.1);
-/** The first ship was lost, and is back. */
-function back(ours?: typeof A[], wing?: number): World {
-  const w = battle(ours, wing);
-  lose(w);
-  untilNext(w);
-  return w;
-}
 
 test('the first ship that is lost comes back with half its crew', () => {
   const [s] = back().ships;
@@ -97,38 +79,6 @@ test('the enemy\'s ships don\'t come back', () => {
   const w = battle();
   lose(w, 1);
   assert.ok(!w.ships[1].returns && !w.risen);
-});
-
-test('a ship that was still on its way back when the battle ended is not lost', () => {
-  const w = battle();
-  lose(w);
-  assert.deepEqual(crewLeft(w, 0), [HALF, C.crew, C.crew]);
-});
-
-test('while one is on its way back, the others count with the crew that they have', () => {
-  const w = battle([A, C, B], 2), wing = w.ships.findIndex((s, i) => i && !s.side);
-  w.ships[wing].crew = 1;
-  lose(w);
-  assert.deepEqual(crewLeft(w, 0), [HALF, 1, B.crew]);
-});
-
-test('a ship that came back counts once', () => {
-  const w = back();
-  assert.deepEqual([flewIn(w, 0), crewLeft(w, 0)], [1, [HALF, C.crew, C.crew]]);
-});
-
-test('guns that avenge lost ships avenge it once, though it is back', () => {
-  const w = battle();
-  lose(w);
-  assert.equal(shipsDown(w), 1);
-  untilNext(w);
-  assert.equal(shipsDown(w), 1);
-});
-
-test('they avenge it once, also with a partner in the battle', () => {
-  const w = battle([A, C, B], 2);
-  lose(w);
-  assert.equal(shipsDown(w), 1);
 });
 
 test('a saved battle goes on the same, with a ship on its way back', () => {

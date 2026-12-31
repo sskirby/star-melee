@@ -111,7 +111,7 @@ The screens of a mode (`campaign/ui/`...) come between `ui/kit/` and `ui/`.
 - **Online play** (`src/online/online.ts`): `unit/src/online/online.test.ts`, and `online.<subject>.test.ts` beside it (a lost guest, leaving, lag...), with a `room` of players from `unit/src/online/room.ts`,
   for the rules. What a player sees and presses, in `integration/online/screens.test.ts`: the real `Game` in a room with
   stand-ins. What only one mode does online: `src/online/melee.ts` and
-  `src/online/online-gauntlet.ts`, in `unit/src/online/melee.test.ts` and `unit/src/online/online-gauntlet.test.ts`. The Play online dialog (`src/online/online-lobby.ts`), and what is counted and reported (`unit/src/telemetry/fakes/reports.ts`), in `integration/online/dialog.test.ts`.
+  `src/online/online-gauntlet.ts`, in `unit/src/online/melee.test.ts` and `unit/src/online/online-gauntlet.test.ts`, and on the screens in `integration/online/gauntlet.test.ts`. The Play online dialog (`src/online/online-lobby.ts`), and what is counted and reported (`unit/src/telemetry/fakes/reports.ts`), in `integration/online/dialog.test.ts`.
   How both screens play the same match (`src/online/host-ticks.ts`), in `unit/src/online/host-ticks.test.ts` and `host-ticks.<subject>.test.ts` beside it. What another browser sent is checked in `src/online/received-checks.ts`.
   How fast a match plays when the network or a page lags: `src/online/pacing.ts`, in `unit/src/online/pacing.test.ts`.
   The host's config editor, in `integration/online/tweaks.test.ts`. Only what needs the page (layout, sound,
@@ -197,7 +197,7 @@ their failures and totals. Keep new tools that way. If you don't know how much a
 | `integration/` | Tests that play the real `Game` without a browser (`openGame`), in areas named like the directories of `src/`, each file after what the player does |
 | `e2e/` | Browser tests, in the same areas |
 
-- **Helpers** (set-ups, stand-ins in a `fakes/`) are beside the tests that use them: `unit/src/sim/arena.ts`. Those that any test may use are in `unit/support/`, and those of the other two kinds in their own `support/`.
+- **Helpers** (set-ups, stand-ins in a `fakes/`) are beside the tests that use them: `unit/src/sim/arena.ts`, or `<topic>.set-up.ts` for one topic, such as `unit/src/sim/tug.set-up.ts` for fights over a wreck. Those that any test may use are in `unit/support/`, and those of the other two kinds in their own `support/`.
 - **Imports go one way:** `e2e/` may use the helpers of `integration/` and `unit/`, and `integration/` those of `unit/`, never the reverse. In `unit/src/` a test only imports what the file it is about may (the layers of `src/`), and helpers of its own directory or lower ones.
   A test that needs more is about a higher file, or an integration test. Areas of `integration/` and `e2e/` take nothing from each other.
 

@@ -5,7 +5,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { World } from '../../../src/sim/sim.ts';
 import { ability } from '../../support/helpers.ts';
-import { AIPilot } from '../../../src/ai/ai.ts';
 import { ships, calm, weightless, duel, hold, run, byId, withAbility } from './arena.ts';
 import type { Ship } from '../../../src/sim/sim.ts';
 import type { Input, ShipConfig, Slot } from '../../../src/config/types.ts';
@@ -92,14 +91,6 @@ test('a transformation flips once per press, and a quick second press flips it b
   w.step([{}]);
   run(w, 0.8, [{ secondary: true }]);
   assert.equal(s.mode, 0);
-});
-
-test('the computer pilot drives a ram on from the moment it starts, before another is ready', () => {
-  const { w, s, t } = duel('basilica_dreadnought', 'iron_swarm');
-  s.y = t.y = 1100; // too far from the planet to be burning away from that
-  w.step([{ secondary: true }]);
-  assert.ok(s.buff && s.cd.secondary > 0);
-  assert.equal(new AIPilot(w, s).update().thrust, true);
 });
 
 test('a secondary\'s wait between uses leaves the primary free to fire', () => {

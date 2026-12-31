@@ -1,9 +1,11 @@
 // The remembered menu choices (src/match/choices.ts): whatever a browser hands back, only what makes sense is used.
+import { full } from '../telemetry/storage.set-up.ts'; // (first: see unit/src/telemetry/fakes/reports.ts)
 import '../../support/chance.ts';
-import test from 'node:test';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { loadBestRuns, parseLocalChoices, rememberSeat, saveBestRun, saveRoomToReopen, seatToken, takeRoomToReopen } from '../../../src/match/choices.ts';
+import { loadBestRuns, parseLocalChoices, rememberSeat, saveBestRun, saveRoomToReopen, seatToken, takeRoomToReopen, firstVisit } from '../../../src/match/choices.ts';
 import { newId } from '../../../src/maths/util.ts';
+import { checkGoal } from '../../../src/melee/goals.ts';
 
 test('local choices read back as they were saved', () => {
   const saved = { mode: 'melee' as const, players: [{ ship: 'a', human: true, skill: 'normal' as const, sort: 'name' as const }, { ship: 'random', human: false, skill: 'easy' as const }], crowd: [{ human: true, skill: 'normal' as const, budget: 60, side: 1 }] };
@@ -104,4 +106,31 @@ test('a run joins the best runs another tab saved meanwhile, and those of this p
   const blocked = () => { throw new Error('blocked'); };
   globalThis.localStorage = { getItem: blocked, setItem: blocked } as unknown as Storage;
   assert.deepEqual(saveBestRun(run(3), [run(2)]), [run(3), run(2)]);
+});
+
+test('a remembered mission that makes no sense is left out', () => {
+  assert.equal(parseLocalChoices('{"mission":{"id":3,"level":"easy"}}').mission, undefined);
+  assert.equal(parseLocalChoices('{"mission":{"id":"x","level":"mad"}}').mission, undefined);
+});
+
+test('that two play is remembered only if it was said', () => {
+  assert.equal(parseLocalChoices('{"together":true}').together, true);
+  for (const text of [null, '{}', '{"together":1}']) assert.ok(!('together' in parseLocalChoices(text)));
+});
+
+test('the menu remembers the gauntlet', () => {
+  assert.equal(parseLocalChoices('{"mode":"gauntlet"}').mode, 'gauntlet');
+  assert.equal(parseLocalChoices('{"mode":"golf"}').mode, undefined);
+});
+
+for (const [what, sent] of Object.entries({ 'an unknown kind': { kind: 'mad', attackers: 0 }, 'a third team': { kind: 'tug', attackers: 2 }, 'no team': { kind: 'convoy' }, nothing: null })) {
+  test(`a goal with ${what} is none`, () => {
+    assert.equal(checkGoal(sent), null);
+    assert.equal(parseLocalChoices(JSON.stringify({ goal: sent })).goal, undefined);
+  });
+}
+
+test('it is no first visit if the browser can\'t remember it, as then every visit would be', (t) => {
+  full(t);
+  assert.equal(firstVisit(), false);
 });

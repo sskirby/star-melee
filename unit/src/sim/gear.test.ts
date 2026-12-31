@@ -4,7 +4,6 @@ import assert from 'node:assert/strict';
 import { byId, duel, hold, run, ships, weightless, withAbility } from './arena.ts';
 import { ability, readJson } from '../../support/helpers.ts';
 import { loadConfig } from '../../../src/config/config.ts';
-import { withUpgrade } from '../../../src/fight-setup/upgrades.ts';
 import { fromDegrees, normAngle, radians, toDegrees, FULL_TURN } from '../../../src/maths/angles.ts';
 import { courseOf, speedOf } from '../../../src/sim/motion.ts';
 import { hashWorld, loadWorld, saveWorld } from '../../../src/sim/netstate.ts';
@@ -17,9 +16,9 @@ import type { Asteroid, Projectile, SimEvent } from '../../../src/sim/entities.t
 import type { Ability, FittedShip, Gear, ShipConfig } from '../../../src/config/types.ts';
 
 const { gauntlet } = loadConfig(readJson);
-/** The ship with these of the shipped upgrades. */
+/** The ship with what these of the shipped upgrades build into it. */
 const fitted = (ship: ShipConfig | string, ...ids: string[]): FittedShip =>
-  ids.reduce((s, id) => withUpgrade(s, gauntlet.upgrades.find((u) => u.id === id)!), (typeof ship === 'string' ? byId(ship) : ship) as FittedShip);
+  ({ ...(typeof ship === 'string' ? byId(ship) : ship), gear: Object.assign({}, ...ids.map(gearOf)) as Gear });
 const gearOf = (id: string): Gear => gauntlet.upgrades.find((u) => u.id === id)!.fit!;
 /** A ship with these upgrades and an enemy 250 to its right, without gravity. */
 const pair = (ship: ShipConfig | string, ids: string[], foe = 'bastion_carrier') => duel('talon_interceptor', foe, { aCfg: fitted(ship, ...ids), rules: weightless });
@@ -128,11 +127,8 @@ test('bank shot: lightning that aims itself and bounces goes on through a shot t
   assert.equal(t.crew, t.cfg.crew - gearOf('bank').bankShot!.damageMultiplier!, 'one laser');
 });
 
-test('swinging gun: the main gun costs less, and the special neither costs less nor swings', () => {
-  const plain = byId('talon_interceptor'), ship = fitted(plain, 'swing');
-  assert.ok(Math.abs(ship.primary!.energyCost / plain.primary!.energyCost - 0.8) < 1e-9);
-  assert.equal(ship.secondary!.energyCost, plain.secondary!.energyCost);
-  const { w, s } = pair(plain, ['swing']);
+test('swinging gun: the special does not swing', () => {
+  const { w, s } = pair('talon_interceptor', ['swing']);
   s.gear!.shots = 2;
   w.useAbility(s, 'secondary');
   assert.ok(Math.abs(courseOf(w.projectiles[0])) < 1e-9);

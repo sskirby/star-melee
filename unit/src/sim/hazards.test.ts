@@ -7,34 +7,14 @@ import { degrees, radians, fromDegrees } from '../../../src/maths/angles.ts';
 import { hashWorld, loadWorld, saveWorld } from '../../../src/sim/netstate.ts';
 import { inHazardPath } from '../../../src/sim/hazards.ts';
 import { spawnProjectile } from '../../../src/sim/projectiles.ts';
-import { AIPilot } from '../../../src/ai/ai.ts';
-import { byId, calm, config, oneBody, ships } from './arena.ts';
+import { byId, calm, config, ships } from './arena.ts';
 import { ability } from '../../support/helpers.ts';
 import { rollTheme } from '../../../src/sim/theme.ts';
 import { HAZARD_LEVELS, hazardMultiplier, withHazardLevel } from '../../../src/sim/hazard-level.ts';
-import type { CentralBodyKind, GameConfig, Slot } from '../../../src/config/types.ts';
-
-/** A `kind` of central body (the shipped type of that name; terran for a planet), no gravity, no asteroids, ships at rest: only the hazard moves them. */
-const weightless = (kind: CentralBodyKind): GameConfig => ({
-  ...oneBody({ ...calm, variety: config.variety }, kind === 'planet' ? 'terran' : kind),
-  physics: { ...calm.physics, gravitationalConstant: 0 },
-  match: { ...calm.match, startOrbiting: false },
-  centralBody: { ...calm.centralBody }, // its own, for a test to change
-});
+import type { GameConfig, Slot } from '../../../src/config/types.ts';
+import { weightless, around, firing } from './hazards.set-up.ts';
 const flares = calm.centralBody.solarFlares!;
 const jets = calm.centralBody.ionJets!;
-
-/** A world round a `kind` of central body, its ships parked at (x, y), and its hazard just starting its warning, pointing along +x. */
-function around(kind: CentralBodyKind | GameConfig, ...at: [number, number][]) {
-  const game = typeof kind === 'string' ? weightless(kind) : kind;
-  const cfgs = at.map(() => byId('red_marlin'));
-  const w = new World(game, cfgs, { seed: 3 });
-  at.forEach(([x, y], i) => Object.assign(w.ships[i], { x, y, vx: 0, vy: 0, angle: radians(Math.PI / 2) }));
-  const h = w.hazards[0];
-  const warning = w.hazards[0].type === 'flare' ? flares.warning : jets.warning;
-  Object.assign(h, { phase: 'warning', t: warning, duration: warning, angle: radians(0) });
-  return { w, h, ships: w.ships };
-}
 
 /** Steps for `seconds`, collecting the hazard events. */
 function steps(w: World, seconds: number): SimEvent[] {
@@ -257,41 +237,6 @@ test('a saved world carries its hazard: both sides flare at the same moment', ()
   assert.ok(a.ships[0].status.shutdown > 0);
 });
 
-test('the computer pilot heads across a flare\'s path while it builds, and out of a jet', () => {
-  for (const kind of ['star', 'blackHole'] as const) {
-    // Above the line the hazard points along, nose already pointing up (straight across its path).
-    const { w, h, ships: [s] } = around(kind, [500, 20]);
-    const pilot = new AIPilot(w, s);
-    assert.deepEqual(pilot.think(), { thrust: true, left: false, right: false, primary: false, secondary: false }, kind);
-    // Below the line, it turns the other way.
-    Object.assign(s, { y: -20 });
-    const below = pilot.think();
-    assert.ok(below.left || below.right, `${kind}: turns to head down`);
-    // Calm: nothing to get away from, so it just cruises (here: not burning straight up).
-    Object.assign(s, { y: 20 });
-    h.phase = 'calm';
-    assert.notDeepEqual(pilot.think(), { thrust: true, left: false, right: false, primary: false, secondary: false }, `${kind}: calm`);
-  }
-});
-
-test('the computer pilot ignores a flare whose front has passed it, and shields against one about to hit', () => {
-  const { w, h, ships: [s] } = around('star', [500, 0]);
-  Object.assign(h, { phase: 'firing', front: 900 });
-  const passed = new AIPilot(w, s).think();
-  h.phase = 'calm';
-  assert.deepEqual(passed, new AIPilot(w, s).think(), 'flies as if there were no flare');
-  h.phase = 'firing';
-  h.front = 300;
-  assert.notDeepEqual(new AIPilot(w, s).think(), passed, 'but dodges one still on its way');
-
-  const t = new World(weightless('star'), [byId('tomb_scythe')], { seed: 3 });
-  const ship = Object.assign(t.ships[0], { x: 500, y: 0, vx: 0, vy: 0 });
-  Object.assign(t.hazards[0], { phase: 'firing', angle: radians(0), front: 500 - ship.r - 100 });
-  const slot = ship.cfg.primary?.type === 'shield' ? 'primary' : 'secondary';
-  assert.equal(ship.cfg[slot]?.type, 'shield');
-  assert.equal(new AIPilot(t, ship).think()[slot], true);
-});
-
 test('a hazard never reaches past the arena\'s nearer edges, where the short way round turns back', () => {
   // Reaches tweaked past half the arena's height: before, a jet pushed a ship over the
   // top edge and then, measured the short way, the other jet pushed it straight back.
@@ -342,21 +287,6 @@ test('ion jets push asteroids too, not only ships', () => {
   const rock = w.spawnAsteroid({ x: 400, y: 0, vx: 0, vy: 0, r: 20 });
   steps(w, jets.warning + 0.5);
   assert.ok(rock.vx > 0, `${rock.vx}`);
-});
-
-test('the computer pilot keeps further from a denser central body, which pulls harder', () => {
-  const think = (density: number) => {
-    const w = new World(weightless('planet'), [byId('red_marlin')], { seed: 3 });
-    w.theme.centralBody.densityMultiplier = density;
-    const s = w.ships[0];
-    // Just outside the gap it keeps from a plain planet, but inside the wider one it keeps from a black hole.
-    Object.assign(s, { x: w.centralBody.x + w.centralBody.r + s.r + calm.ai.centralBodySafetyMargin * 1.3, y: w.centralBody.y, vx: 0, vy: 0, angle: radians(Math.PI / 2) });
-    return new AIPilot(w, s).think();
-  };
-  const dense = think(1.6);
-  assert.equal(dense.right, true, 'turns to head out at a slant');
-  assert.equal(dense.thrust, true);
-  assert.notDeepEqual(think(1), dense, 'a plain planet at the same distance is no danger');
 });
 
 test('a big hazard multiplier does not ask for more asteroids than can be moved in time', () => {
@@ -482,17 +412,6 @@ test('stars flare and black holes jet m times as often a minute at a level of m'
     }
   }
 });
-
-/** A kind of central body whose hazard is firing along +x and stays there, and an enemy pair well out of its way. */
-function firing(kind: 'star' | 'blackHole', a: string, b = 'red_marlin') {
-  const game = weightless(kind);
-  game.centralBody.ionJets = { ...jets, precessionDegreesPerSecond: degrees(0) };
-  const w = new World(game, [byId(a), byId(b)], { seed: 3 });
-  Object.assign(w.ships[0], { x: 0, y: 700, vx: 0, vy: 0, angle: radians(Math.PI / 2) });
-  Object.assign(w.ships[1], { x: 0, y: -700, vx: 0, vy: 0, angle: radians(Math.PI / 2) });
-  const h = Object.assign(w.hazards[0], { phase: 'firing', t: jets.duration, duration: jets.duration, angle: radians(0), front: w.centralBody.r });
-  return { w, h, s: w.ships[0], t: w.ships[1] };
-}
 /** One of a ship's own shots, left at rest at (x, y). */
 function leave(w: World, owner: Ship, slot: Slot, x: number, y: number): Projectile {
   const ab = ability(owner.cfg, slot, 'projectile');
@@ -624,21 +543,6 @@ test('a flare with a front of no depth still skips nothing it rolls over', () =>
   const missiles = Array.from({ length: 40 }, (_, i) => Object.assign(leave(w, s, 'primary', 500 + i, 0), { homing: null }));
   steps(w, 0.2);
   assert.equal(missiles.filter((p) => p.alive).length, 0);
-});
-
-test('the computer pilot launches no drones, knives or mines into a firing jet from inside it or right beside it', () => {
-  for (const [ship, slot] of [['bastion_carrier', 'secondary'], ['polite_disagreement', 'primary'], ['mine_layer', 'secondary']] as const) {
-    const { w, h, s, t } = firing('blackHole', ship);
-    Object.assign(t, { x: 500, y: 250 });
-    // Its hull clear of the jet, but not the circle its knives fly on or the place behind it where a mine is laid.
-    const beside = jets.width / 2 + s.r + 5;
-    for (const y of [0, beside]) {
-      Object.assign(s, { x: 500, y });
-      assert.equal(new AIPilot(w, s).think()[slot], false, `${ship} at ${y}`);
-    }
-    h.phase = 'calm';
-    assert.equal(new AIPilot(w, s).think()[slot], true, `${ship}, once it is over`);
-  }
 });
 
 test('a hazard burns off only the limpets that it reaches, wherever the hull has turned them', () => {

@@ -1,6 +1,5 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { byId } from '../sim/arena.ts';
 import { readFile } from 'node:fs/promises';
 import { fieldHelp, configReference } from '../../../src/config/config-docs.ts';
 import { abilityField, cardRows, energyPrice, ABILITY_TYPES } from '../../../src/config/abilities/index.ts';
@@ -10,7 +9,7 @@ import { loadConfig } from '../../../src/config/config.ts';
 import { ability, readJson } from '../../support/helpers.ts';
 import type { Ability, Json } from '../../../src/config/types.ts';
 
-const { ships } = loadConfig(readJson);
+const { ships } = loadConfig(readJson), byId = (id: string) => ships.find((s) => s.id === id)!;
 const index = readJson('config/ships/index.json');
 const raw: Record<string, Json> = Object.fromEntries(index.ships.map((id: string) => [id, readJson(`config/ships/${id}.json`)]));
 

@@ -1,0 +1,63 @@
+// The Dominion's flagship in a fight, for the tests of it.
+import assert from 'node:assert/strict';
+import { radians, times } from '../../../src/maths/angles.ts';
+import { campaignRules } from '../../../src/config/campaign-rules.ts';
+import { loadConfig } from '../../../src/config/config.ts';
+import { World } from '../../../src/sim/sim.ts';
+import { damage } from '../../../src/sim/damage.ts';
+import type { PartName } from '../../../src/sim/flagship.ts';
+import { byId, hold, weightless, seated } from './arena.ts';
+import { readJson } from '../../support/helpers.ts';
+import type { FittedShip, FlagshipFit, ShipConfig } from '../../../src/config/types.ts';
+
+const loaded = loadConfig(readJson), campaign = campaignRules(loaded);
+/** The flagship as a campaign has it: the hull and parts of `flagship` in config/campaign.json on one of our ships, with what its size and `multiply` give it, but nothing from the Dominion's worlds. */
+export function bigShip(): FittedShip {
+  const { name, ship, fit, multiply } = campaign.flagship, of = byId(ship), size = campaign.sizes.middle.multiply;
+  const crew = Math.round(Math.round(of.crew * size.crew!) * multiply.crew!);
+  return {
+    ...of, name, radius: fit.radius, mass: fit.mass, model: { ...of.model, type: 'flagship', scale: fit.size / fit.radius }, flagship: fit, crew, crewMax: crew,
+    energy: { max: Math.round(Math.round(of.energy.max * size.energy!) * multiply.energy!), regenPerSecond: of.energy.regenPerSecond * size.regen! * multiply.regen! }, thrust: of.thrust * multiply.thrust!, turnRate: times(of.turnRate, multiply.turnRate!),
+  };
+}
+const shipped = bigShip(), fit = campaign.flagship.fit;
+
+/** Its batteries hold their fire, to see what the rest of it does. */
+export const quiet = (w: World) => { for (const p of w.parts) if (p.name === 'port' || p.name === 'starboard') p.rest = 1000; };
+/** The flagship at the right of the planet, pointing right, with a ship that does nothing ahead of it, and an escort far away if it is to have one. It has no abilities of its own to get in the way. */
+export function facing({ mine = byId('concord_explorer'), escort = false, change = {} }: { mine?: ShipConfig; escort?: boolean; change?: Partial<FlagshipFit> } = {}) {
+  const boss: FittedShip = { ...shipped, primary: null, secondary: null, flagship: { ...fit, ...change } } as unknown as FittedShip;
+  const w = new World(weightless, seated([mine, boss, ...(escort ? [byId('chrome_raider')] : [])], { sides: [0, 1, ...(escort ? [1] : [])] }), { seed: 2 }), [s, b, e] = w.ships;
+  for (const ship of w.ships) { ship.vx = ship.vy = 0; ship.invuln = 0; }
+  Object.assign(b, { x: 600, y: 0, angle: radians(0) });
+  Object.assign(s, { x: 1100, y: 0 });
+  if (e) Object.assign(e, { x: -900, y: 0 });
+  for (const p of w.parts) p.angle = b.angle;
+  w.step([{}]);
+  return { w, s, b, e, part: (name: PartName) => w.parts.find((p) => p.name === name)! };
+}
+const still = (w: World, seconds: number) => hold(w, seconds, [{}], ...w.ships);
+export const beat = (w: World, ship: World['ships'][number]) => { damage(w, ship, 1000, ship.x, ship.y); w.step([{}]); };
+
+/** The battle has gone on for a while, with an escort left. */
+export function escorted() {
+  const all = facing({ escort: true });
+  still(all.w, 8);
+  return all;
+}
+/** Then the escort was beaten. */
+export function escortBeaten() {
+  const all = escorted();
+  beat(all.w, all.e);
+  return all;
+}
+
+/** With no escort, the flagship has just been damaged badly. */
+export function desperate() {
+  const all = facing(), { w, b } = all;
+  still(w, 0.2);
+  assert.equal(b.flagship!.phase, 2);
+  b.crew = Math.floor(b.cfg.crew * fit.rage.crewShare);
+  w.step([{}]);
+  return all;
+}

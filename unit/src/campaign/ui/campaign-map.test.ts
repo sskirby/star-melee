@@ -1,12 +1,13 @@
 // How the map of a campaign lies on the screen (src/campaign/ui/campaign-map.ts): where its hexes are, which one is under the pointer and which way the ark points.
 // Also the pictures of the ships on it (src/render/models/portraits.ts). What it says: integration/campaign/places.test.ts. How it looks: e2e/campaign/campaign.spec.ts.
+import '../../../support/chance.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fontOf, frameTime, headingTo, hexAt, mapSize, placeOf } from '../../../../src/campaign/ui/campaign-map.ts';
+import { fontOf, frameTime, headingTo, hexAt, mapSize, placeOf, linesOver } from '../../../../src/campaign/ui/campaign-map.ts';
 import { asPicture } from '../../../../src/render/models/portraits.ts';
 import { hexesOf } from '../../../../src/maths/hex.ts';
 import { toDegrees, radians } from '../../../../src/maths/angles.ts';
-import { campaign, play } from '../../../../integration/support/campaign-game.ts';
+import { clamp } from '../../../../src/maths/util.ts';
 
 test('nothing on the map moves away from where it is going when a frame began before the last change', () => {
   assert.deepEqual([frameTime(500, 200), frameTime(500, 516), frameTime(500, 9000)], [0, 0.016, 0.1]);
@@ -51,14 +52,6 @@ test('the ark points where it goes on the map, straight up too', () => {
   assert.deepEqual([way(0, -2), way(2, 0), way(0, 2)].map((a) => Math.round(toDegrees(radians(Number(a))))), [0, 90, 180]);
 });
 
-test('other ships get other pictures', async () => {
-  const { p } = await campaign();
-  let cleared = 0;
-  p.game.portraits.clear = () => { cleared++; };
-  play(p, { ...p.game.config, ships: [...p.game.config.ships] });
-  assert.equal(cleared, 1);
-});
-
 test('a picture of what the GPU drew: the right way up, and as bright at its soft edges as inside', () => {
   const dim = Math.round(255 * 0.5 ** (1 / 2.2)); // half a white pixel over nothing
   const drawn = new Uint8Array([255, 0, 0, 255, 0, 0, 0, 0, dim, dim, dim, 128, 0, 0, 0, 0]); // two rows of two, the bottom one first
@@ -75,4 +68,8 @@ test('words on the map are no larger than they need to be', () => {
 
 test('the "?" over a noticed place grows with the map', () => {
   assert.ok(fontOf('?', 30, true).startsWith('700 30px'));
+});
+
+test('on a map of any size, a faction\'s name stands clear above what is written over its homeworld', () => {
+  for (const hex of [20, 28, 40, 64, 90]) { const { fact, faction } = linesOver(100, hex); assert.ok(fact - faction >= clamp(hex * 0.28, 10.5, 18), `hexes of ${hex}`); }
 });
