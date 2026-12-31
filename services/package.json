@@ -1,0 +1,9 @@
+{
+  "name": "star-melee-services",
+  "private": true,
+  "type": "module",
+  "description": "What our services are deployed and tried with. Apart from the game's packages, which every CI job installs",
+  "devDependencies": {
+    "wrangler": "4.177.0"
+  }
+}

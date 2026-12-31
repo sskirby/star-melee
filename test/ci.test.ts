@@ -293,10 +293,18 @@ for (const [service, files] of [['leaderboard', 40], ['usage', 3]] as const) tes
     seen.add(file);
     if (file.endsWith('.ts')) for (const [, from] of read(file).matchAll(OWN_IMPORT)) visit(new URL(from, new URL(file, root)).href.slice(root.href.length));
   };
-  visit(`${service}/worker.ts`);
+  visit(`services/${service}/worker.ts`);
+  seen.add('services/package-lock.json'); // the wrangler that deploys it
   assert.ok(seen.size > files);
   const listed = [...read(`.github/workflows/${service}-deploy.yml`).matchAll(/^      - ([\w./*-]+)/gm)].map((m) => m[1]);
   assert.deepEqual([...seen].filter((f) => !listed.some((l) => (l.endsWith('/**') ? f.startsWith(l.slice(0, -2)) : f === l))), []);
+});
+
+for (const folder of readdirSync(new URL('services/', root), { withFileTypes: true }).filter((f) => f.isDirectory() && f.name !== 'node_modules').map((f) => f.name)) test(`services/${folder}/ takes nothing from another service`, () => {
+  const files = readdirSync(new URL(`services/${folder}/`, root)).filter((f) => f.endsWith('.ts'));
+  const taken = files.flatMap((f) => [...read(`services/${folder}/${f}`).matchAll(/(?:from|import) *\(?'(\.[^']+)'/g)].map(([, from]) => new URL(from, new URL(`services/${folder}/${f}`, root)).href.slice(root.href.length)));
+  assert.ok(files.length && taken.length);
+  assert.deepEqual(taken.filter((f) => f.startsWith('services/') && !f.startsWith(`services/${folder}/`) && !f.startsWith('services/shared/')), []);
 });
 
 /** A workflow that may only read the repository. */

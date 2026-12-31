@@ -107,7 +107,7 @@ function run(days: number, versions = 'time') {
 }
 
 /** What the tool says of the lockfiles when nothing is wrong with them. */
-const ALL_ACCEPTED = /^package-lock\.json: \d{3} new versions, 0 refused\nleaderboard\/package-lock\.json: \d+ new versions, 0 refused\ntools\/stryker\/package-lock\.json: \d+ new versions, 0 refused\n$/;
+const ALL_ACCEPTED = /^package-lock\.json: \d{3} new versions, 0 refused\nservices\/package-lock\.json: \d+ new versions, 0 refused\ntools\/stryker\/package-lock\.json: \d+ new versions, 0 refused\n$/;
 
 test('the tool passes lockfiles whose versions are all old enough, and counts them', () => {
   const { status, stdout, stderr } = run(8);
@@ -118,7 +118,7 @@ test('the tool passes lockfiles whose versions are all old enough, and counts th
 test('the tool fails when a lockfile has a version that is too new, and names it', () => {
   const { status, stderr } = run(6);
   assert.equal(status, 1);
-  assert.match(stderr, /^leaderboard\/package-lock\.json: wrangler \S+ is less than 7 days old/m);
+  assert.match(stderr, /^services\/package-lock\.json: wrangler \S+ is less than 7 days old/m);
 });
 
 test('the tool fails when a lockfile has a version that was taken down', () => {

@@ -1,4 +1,4 @@
-// Tells the usage service (usage/README.md) that this page was opened, and how each match on it was played (src/match-usage.ts),
+// Tells the usage service (services/usage/README.md) that this page was opened, and how each match on it was played (src/match-usage.ts),
 // and what happened in its online games (src/online-log.ts).
 // Only the live site's words are kept: whatever else reports (src/telemetry.ts) sends them as a trial, to be checked and no more.
 // A match that doesn't get through is gone, and nobody is told but us, if the service refuses it. Steps go along with the next message: those of a

@@ -1,4 +1,4 @@
-// How an online game goes, step by step, for the usage service (usage/README.md, `online_steps`): that a room was opened or
+// How an online game goes, step by step, for the usage service (services/usage/README.md, `online_steps`): that a room was opened or
 // joined, that a fight stands still, that the connection was lost, and so on. Both browsers tell of what they see, under
 // the same id of the room, so that one can lay the two side by side. It changes nothing about the game, and never touches the page.
 //

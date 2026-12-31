@@ -14,7 +14,7 @@ import { randomInt } from 'node:crypto';
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { askAll } from '../evals/ask.ts';
 import { REFUSED, type Client } from '../evals/judge.ts';
-import { report } from '../leaderboard/report.ts';
+import { report } from '../services/shared/report.ts';
 import { connect, passing, readVerdicts, thisJob, unjudged, UNJUDGED, type Checked } from './leaderboard.ts';
 import type { Query } from './cloudflare.ts';
 

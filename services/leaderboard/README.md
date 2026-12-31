@@ -10,17 +10,17 @@ pressed, and came to the points it shows.
 | The runs that were sent and haven't arrived | `src/unsent-runs.ts` |
 | The runs finished with no name, which wait for one | `src/held-runs.ts` |
 | The secrets with which a browser can delete the runs it sent | `src/sent-runs.ts` |
-| The service that takes runs and gives out the list, a Cloudflare Worker | `leaderboard/worker.ts` |
-| Its database, Cloudflare's D1 | `leaderboard/migrations/` |
+| The service that takes runs and gives out the list, a Cloudflare Worker | `services/leaderboard/worker.ts` |
+| Its database, Cloudflare's D1 | `services/leaderboard/migrations/` |
 | The days of the daily run | `src/day.ts`, and in the game `src/daily.ts` |
-| The ships and fights it is drawn from | `leaderboard/roster.ts` |
+| The ships and fights it is drawn from | `services/leaderboard/roster.ts` |
 | Playing a run again | `src/gauntlet-replay.ts`, started by `tools/replay-run.ts` |
 | What GitHub's jobs do with the database and the replays | `tools/leaderboard.ts`, which reaches the database with `tools/cloudflare.ts` |
 | The words that no name may have | `src/rude-names.ts` |
 | Having Claude judge the names | `tools/leaderboard-names.ts`, with the prompt from `evals/judge.ts` |
 | Which balance version a release has | `tools/balance.ts` |
 | The jobs | `.github/workflows/leaderboard-*.yml` |
-| Reports to Sentry when something is wrong | `leaderboard/report.ts` |
+| Reports to Sentry when something is wrong | `services/shared/report.ts` |
 
 ## How a run gets on the list
 
@@ -176,36 +176,19 @@ say that two runs are one player's.
 
 ## Setting it up
 
-It needs a free Cloudflare account, and two settings in the GitHub repository (Settings, Secrets and variables, Actions).
-Without them the jobs do nothing.
+Set up the account as for any of our services (`services/README.md`), and run the workflow "Deploy the leaderboard".
 
-- The secret `CLOUDFLARE_API_TOKEN`: an account API token that may edit Workers Scripts and D1, and nothing else.
-- The variable `CLOUDFLARE_ACCOUNT_ID`.
-
-A third is optional, and without it a run may wait for hours until GitHub's timer starts the check:
+One more secret is optional, and without it a run may wait for hours until GitHub's timer starts the check:
 
 - The secret `LEADERBOARD_GITHUB_TOKEN`: a fine-grained GitHub token for this repository alone, with read and write access to
   Actions, and nothing else. The deploy hands it on to the service, and goes red if GitHub refuses it. Run the deploy again
   after changing or deleting it. It runs out on the date it was made with.
 
-Then run the workflow "Deploy the leaderboard". It makes the database, and claims a `workers.dev` address if the account has none. After that, each push to `main`
-that changes the service deploys it.
-
 After 60 days without a commit, GitHub disables the check altogether, so the service can't start it either. The Actions
 page has a button to enable it again, and the runs that were waiting are then checked.
 
-The free plan allows the account 100,000 requests a day, and 100,000 rows written and 5 million read. Of the rows written the usage service takes up to half (`usage/README.md`). A full list is up to 200 rows, the best 100 of all and
+Reading is what comes closest to the account's limits (`services/README.md`). A full list is up to 200 rows, the best 100 of all and
 the best 100 on the newest balance version, so
-the service gives the same answer out again for a minute. A day's list reads all runs of that day, for each name's best. Beyond the limits it answers with errors until midnight UTC,
-and nothing is charged.
-
-## Trying it locally
-
-From this folder, after `npm ci`:
-
-```sh
-npx wrangler d1 migrations apply star-melee-leaderboard --local
-npx wrangler dev
-```
+the service gives the same answer out again for a minute. A day's list reads all runs of that day, for each name's best.
 
 The unit tests (`test/leaderboard.test.ts`) run the service in Node on a SQLite database.

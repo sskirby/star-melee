@@ -1,4 +1,4 @@
-// Reads what somebody sent to one of our services (worker.ts, and usage/worker.ts).
+// Reads what somebody sent to one of our services (its worker.ts).
 
 /** The body as text, or null if it has more than `most` bytes. (Its length may be missing or a lie, so it is counted on the way.) */
 export async function bodyOf(request: Request, most: number): Promise<string | null> {

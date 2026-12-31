@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Runs the shared gauntlet leaderboard from GitHub's jobs (leaderboard/README.md):
+// Runs the shared gauntlet leaderboard from GitHub's jobs (services/leaderboard/README.md):
 //
 //   node tools/leaderboard.ts fetch <runs.json>          take runs to check now, and write them to a file
 //                                                        and say how many there are, and how many names on the list Claude is to judge
@@ -20,10 +20,10 @@ import path from 'node:path';
 import { asSentRun, type SentRun } from '../src/sent-run.ts';
 import type { PlayedRun } from '../src/gauntlet-replay.ts';
 import type { DayRun } from '../src/day.ts';
-import { ERASE } from '../leaderboard/erase.ts';
+import { ERASE } from '../services/leaderboard/erase.ts';
 import { balanceOf } from './balance.ts';
 import { connectTo, type Query } from './cloudflare.ts';
-import { report } from '../leaderboard/report.ts';
+import { report } from '../services/shared/report.ts';
 import type { Verdict } from './replay-run.ts';
 
 /** What Cloudflare calls both the service and its database. */

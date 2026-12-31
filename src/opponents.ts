@@ -1,5 +1,5 @@
 // Which ships come in a gauntlet. The game draws them for a run of its own, and the leaderboard's service for the run
-// that everyone flies on a day (leaderboard/worker.ts), so this needs no DOM.
+// that everyone flies on a day (services/leaderboard/worker.ts), so this needs no DOM.
 
 import type { Rng } from './util.ts';
 import type { GauntletFight, ShipConfig } from './types.ts';

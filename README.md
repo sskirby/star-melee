@@ -409,7 +409,7 @@ above it lead to the seasons before. When a run with at least one win ends, the 
 sent by itself under your name, which everyone sees. Without a name, the result screen asks for one first: type it and press **Send to the leaderboard**.
 A run you don't send is kept in the browser for a week, and goes under the name you give later, above the leaderboard or before your next run.
 Change or clear the name above the leaderboard (it is the one you have in online play too). GitHub plays the run again from its keys, and lists it if that comes to
-the same points, usually within a few minutes ([how it works](leaderboard/README.md)). Only runs on the live site can be sent, and one you leave halfway can't.
+the same points, usually within a few minutes ([how it works](services/leaderboard/README.md)). Only runs on the live site can be sent, and one you leave halfway can't.
 Below the leaderboard it says how many runs were sent from that browser: hold **Delete my runs** for a second to erase them. Once the browser's data is cleared, or on another device, the button can't find them.
 
 **Two players** can fly it side by side at one keyboard: press **Two** among the options that the Gauntlet tab opens, or player 2's special key. Computer ships and aces come in pairs,
@@ -608,8 +608,7 @@ The comment at the top of each file in `src/` says what it is for.
 | `docs/` | The config reference (`mise run docs` writes it) |
 | `test/` | Unit tests (`mise run test`), grouped by what they test |
 | `e2e/`, `live/` | Browser tests of the built game, and of the live site |
-| `leaderboard/` | The service behind the shared gauntlet leaderboard ([how it works](leaderboard/README.md)) |
-| `usage/` | The service that keeps how the game is played ([how it works](usage/README.md)) |
+| `services/` | Our services on Cloudflare ([what they share](services/README.md)): the shared gauntlet leaderboard ([how it works](services/leaderboard/README.md)), and how the game is played ([how it works](services/usage/README.md)) |
 | `tools/` | Dev server, balance simulator, ship gallery (`/tools/ship-gallery.html`), sound board and other scripts |
 | `tla/` | TLA+ models of online play (see `tla/README.md`) |
 | `public/` | Files copied into the build as they are |

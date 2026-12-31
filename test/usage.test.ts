@@ -1,15 +1,15 @@
-// The service that keeps how the game is played (usage/worker.ts), and what it takes (src/usage-rows.ts).
+// The service that keeps how the game is played (services/usage/worker.ts), and what it takes (src/usage-rows.ts).
 import './chance.ts';
 import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import * as exported from '../usage/worker.ts';
+import * as exported from '../services/usage/worker.ts';
 import { MAX_SETTINGS, matchesAtLeast, MAX_USAGE_LENGTH, wrongInUsage, type OnlineStepRow } from '../src/usage-rows.ts';
 import { GOAL_KINDS } from '../src/goals.ts';
 import { SKILLS } from '../src/skill.ts';
 import type { CentralBodyKind } from '../src/types.ts';
 import { newId } from '../src/util.ts';
-import worker from '../usage/worker.ts';
+import worker from '../services/usage/worker.ts';
 import { usageDatabase } from './fakes/d1.ts';
 import { FIGHT, gauntlet, MATCH, opened, played, service, SHIP, VISIT } from './fakes/usage-service.ts';
 
@@ -101,7 +101,7 @@ test('steps sent twice are kept once', async () => {
 });
 
 /** The question to the database that README.md gives, about this room. */
-const sidesOf = (room: string) => readFileSync(new URL('../usage/README.md', import.meta.url), 'utf8').match(/```sql\n(SELECT datetime[^`]*)```/)![1].replace("'...'", `'${room}'`);
+const sidesOf = (room: string) => readFileSync(new URL('../services/usage/README.md', import.meta.url), 'utf8').match(/```sql\n(SELECT datetime[^`]*)```/)![1].replace("'...'", `'${room}'`);
 
 test('one browser\'s steps come in the order they happened, though a slow message makes the first look later', async (t) => {
   t.mock.timers.enable({ apis: ['Date'], now: 1_000_000 });

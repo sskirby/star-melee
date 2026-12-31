@@ -10,7 +10,7 @@ for (const service of ['leaderboard', 'usage']) test(`the first deploy of the ${
   const file = path.join(mkdtempSync(path.join(os.tmpdir(), 'star-wrangler-')), 'wrangler.json'), asked: string[] = [];
   let error = { code: 10001, message: 'busy' };
   after(() => rmSync(path.dirname(file), { recursive: true, force: true }));
-  copyFileSync(new URL(`../${service}/wrangler.json`, import.meta.url), file);
+  copyFileSync(new URL(`../services/${service}/wrangler.json`, import.meta.url), file);
   let subdomain = '', databases = ['star-melee-leaderboard', 'star-melee-usage', 'star-melee-leaderboard-2'].filter((name) => name !== `star-melee-${service}`).map((name) => ({ uuid: `that of ${name}`, name }));
   t.mock.method(globalThis, 'fetch', async (url: string, { method, body }: RequestInit) => {
     const at = url.split('/accounts/acc')[1], sent = body ? JSON.parse(body as string) : null;

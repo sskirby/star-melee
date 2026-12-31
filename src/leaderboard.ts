@@ -1,5 +1,5 @@
 // The shared gauntlet leaderboard, as the game sees it: the list of each season, and how sending a run to it goes. The service
-// it asks is leaderboard/worker.ts. The game goes on as ever if that can't be reached: a run that was sent is
+// it asks is services/leaderboard/worker.ts. The game goes on as ever if that can't be reached: a run that was sent is
 // kept (src/unsent-runs.ts) and tried again, on later visits too, until it has arrived. The player can delete all
 // they sent from this browser, with the secrets it kept of them (src/sent-runs.ts).
 
@@ -10,7 +10,7 @@ import { SentRuns, type SecretOfRun } from './sent-runs.ts';
 import { countEvent, reportError, reportPlayerProblem } from './telemetry.ts';
 import { sameRun, UnsentRuns, type Over, type UnsentRun } from './unsent-runs.ts';
 
-/** Where the service is: its name in leaderboard/wrangler.json, at the account's address. */
+/** Where the service is: its name in services/leaderboard/wrangler.json, at the account's address. */
 export const LEADERBOARD_URL = 'https://star-melee-leaderboard.sskirby-melee.workers.dev/runs';
 /** How long to wait for an answer. */
 const GIVE_UP_MS = 15_000;
@@ -46,7 +46,7 @@ const REFUSALS: readonly Refusal[] = ['too-often', 'not-a-run', 'name', 'sent-be
 
 const whole = (n: unknown): n is number => Number.isSafeInteger(n) && (n as number) >= 0;
 
-/** Does the service itself tell the owner why it gave this answer (leaderboard/report.ts)? Then the game doesn't. */
+/** Does the service itself tell the owner why it gave this answer (services/shared/report.ts)? Then the game doesn't. */
 const isServicesTrouble = (status: number): boolean => status >= 500;
 /** The service answered that it is in trouble. */
 export class ServiceTrouble extends Error {}

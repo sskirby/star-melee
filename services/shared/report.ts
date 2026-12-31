@@ -1,7 +1,7 @@
-// Tells the owner through Sentry that something is wrong with the leaderboard or the usage service (usage/): both services (worker.ts) and
+// Tells the owner through Sentry that something is wrong with the leaderboard or the usage service: both (their worker.ts) and
 // the job that checks runs (tools/leaderboard.ts) use this. Never put a player's name in a report.
 
-import { SENTRY_DSN } from '../src/sentry-dsn.ts';
+import { SENTRY_DSN } from '../../src/sentry-dsn.ts';
 
 /** What can be wrong. Sentry keeps the reports of each kind together, and mails about the first. */
 export type Trouble =

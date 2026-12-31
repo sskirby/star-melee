@@ -1,18 +1,17 @@
 name: Deploy the usage service
 
-# Puts the service that keeps how the game is played (usage/) on Cloudflare, and its database's tables up to date.
-# Does nothing until the account is set up (leaderboard/README.md).
+# Puts the service that keeps how the game is played (services/usage/) on Cloudflare, and its database's tables up to date.
+# Does nothing until the account is set up (services/README.md).
 
 on:
   push:
     branches: [main]
     paths:
-      - usage/**
+      - services/usage/**
+      - services/shared/**
+      - services/package-lock.json # the wrangler that deploys it
       - src/usage-rows.ts
       - src/sentry-dsn.ts
-      - leaderboard/body.ts
-      - leaderboard/report.ts
-      - leaderboard/sender.ts
       - tools/cloudflare.ts
       - .github/workflows/usage-deploy.yml
   workflow_dispatch:
@@ -32,32 +31,32 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: jdx/mise-action@c37c93293d6b742fc901e1406b8f764f6fb19dac # v2.4.4: Node version from mise.toml
         with: { version: 2026.12.11 }
-      - run: npm ci # (both services are deployed with the same wrangler)
-        working-directory: leaderboard
+      - run: npm ci
+        working-directory: services
       - name: Find or make the database
-        run: node tools/cloudflare.ts prepare usage
+        run: node tools/cloudflare.ts prepare services/usage
         env: &cloudflare
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           WRANGLER_SEND_METRICS: 'false'
       - name: Bring its tables up to date
-        run: npx wrangler d1 migrations apply star-melee-usage --remote --config ../usage/wrangler.json
-        working-directory: leaderboard
+        run: npx wrangler d1 migrations apply star-melee-usage --remote --config usage/wrangler.json
+        working-directory: services
         env: *cloudflare
       - name: Deploy the service (its address is in the log)
-        run: npx wrangler deploy --config ../usage/wrangler.json
-        working-directory: leaderboard
+        run: npx wrangler deploy --config usage/wrangler.json
+        working-directory: services
         env: *cloudflare
       - name: Give it the key that opens the usage page, if there is one
         run: |
           if [ -z "$PAGE_KEY" ]; then
             echo "No USAGE_PAGE_KEY: nobody can open the usage page"
-            has=$(npx wrangler secret list --config ../usage/wrangler.json)
-            case "$has" in *'"PAGE_KEY"'*) npx wrangler secret delete PAGE_KEY --config ../usage/wrangler.json;; esac
+            has=$(npx wrangler secret list --config usage/wrangler.json)
+            case "$has" in *'"PAGE_KEY"'*) npx wrangler secret delete PAGE_KEY --config usage/wrangler.json;; esac
             exit
           fi
-          printf %s "$PAGE_KEY" | npx wrangler secret put PAGE_KEY --config ../usage/wrangler.json
-        working-directory: leaderboard
+          printf %s "$PAGE_KEY" | npx wrangler secret put PAGE_KEY --config usage/wrangler.json
+        working-directory: services
         env: # (GitHub can't add to *cloudflare)
           PAGE_KEY: ${{ secrets.USAGE_PAGE_KEY }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

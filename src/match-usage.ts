@@ -1,6 +1,6 @@
 // How a match was played: with which options, which ships flew in each fight, who flew them and how they did. MatchFlow has one from
 // the first fight of a match until it ends or is left, and the page then sends what it comes to (src/usage-sender.ts) to the
-// service that keeps it (usage/README.md). What the columns mean: usage/migrations. It changes nothing about a fight, and never touches the page.
+// service that keeps it (services/usage/README.md). What the columns mean: services/usage/migrations. It changes nothing about a fight, and never touches the page.
 
 import { isCustom } from './arena-choice.ts';
 import { CUSTOM_KEYS, NORMAL_CUSTOM } from './custom-hazards.ts';

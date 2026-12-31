@@ -1,5 +1,5 @@
 // The page of how the game is played (tools/usage.html). Its numbers: test/usage-figures.test.ts, and what the service counts: test/usage-totals.test.ts.
-import type { PackedTotals, Totals } from '../usage/totals.ts';
+import type { PackedTotals, Totals } from '../services/usage/totals.ts';
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 

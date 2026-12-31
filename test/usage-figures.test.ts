@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { changedSettings, settings } from '../src/settings.ts';
 import { chanceRange, EVERYTHING, figuresOf, headline, percent, SETTING_LABELS, versionsIn, type Picked } from '../src/usage-figures.ts';
-import type { OnlineOutcome, OnlineTrouble, Slice, Totals } from '../usage/totals.ts';
+import type { OnlineOutcome, OnlineTrouble, Slice, Totals } from '../services/usage/totals.ts';
 
 const SLICE: Slice = { age: 0, balance_version: 61, is_new: 0, has_touch_screen: 0 };
 const NONE: Totals = { counted_at: Date.UTC(2026, 11, 30, 12), visits: [], days: [], modes: [], ships: [], specials: [], options: [], values: [], online: [] };
