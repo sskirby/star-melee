@@ -323,7 +323,7 @@ test('if the guards\' scans already gave what the player fought for, the rest is
 
 // ---------------------------------------------------------------- in the game
 
-const CAMPAIGN = 'kirbyMelee.campaign', AHEAD = 'Your last ark is out there somewhere, broken.';
+const CAMPAIGN = 'starMelee.campaign', AHEAD = 'Your last ark is out there somewhere, broken.';
 /** A new campaign, after one that is kept like this. */
 async function after(state: Partial<CampaignState>, tweaks?: object): Promise<BareGame> {
   const p = await openGame({ saved: { [CAMPAIGN]: JSON.stringify({ ...begin().state, ...state }) }, ...(tweaks && { tweaks: { 'config/campaign.json': tweaks } }) });

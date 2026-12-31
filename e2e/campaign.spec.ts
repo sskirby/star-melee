@@ -772,7 +772,7 @@ test.describe('on a phone', () => {
   test('the buttons of the difficulty stay where they are as one is pressed', async ({ page }) => {
     await noPixels(page);
     await page.setViewportSize({ width: 756, height: 308 });
-    await page.addInitScript(() => localStorage.setItem('kirbyMelee.campaignStarts', '{"wins":{"first":{"easy":100}}}'));
+    await page.addInitScript(() => localStorage.setItem('starMelee.campaignStarts', '{"wins":{"first":{"easy":100}}}'));
     await openGame(page);
     await page.evaluate(() => window.starMelee.setMode('campaign'));
     const easy = page.locator('#campaign-difficulty').getByRole('button', { name: 'Easy' }), top = async () => (await easy.boundingBox())!.y, was = await top();

@@ -11,7 +11,7 @@ import { openGame, type BareGame } from './bare-game.ts';
 import { counted } from './fakes/reports.ts';
 import { equip, readJson } from './helpers.ts';
 
-const loaded = loadConfig(readJson), { ships, gauntlet: { upgrades } } = loaded, rules = campaignRules(loaded), RECORD = 'kirbyMelee.campaignStarts';
+const loaded = loadConfig(readJson), { ships, gauntlet: { upgrades } } = loaded, rules = campaignRules(loaded), RECORD = 'starMelee.campaignStarts';
 const begin = (difficulty?: Skill, seed = 7) => Campaign.start(rules, ships, seed, upgrades, undefined, undefined, difficulty);
 
 // ---------------------------------------------------------------- what it changes

@@ -141,7 +141,7 @@ test('exported tweaks can be imported as they were', () => {
 });
 
 test('saved tweaks say which version of the config format they are of', () => {
-  assert.equal(JSON.parse(savedTweaks().mem.get('kirby-melee.tweaks')!).configVersion, CONFIG_VERSION);
+  assert.equal(JSON.parse(savedTweaks().mem.get('starMelee.tweaks')!).configVersion, CONFIG_VERSION);
 });
 
 test('saving no tweaks removes what was saved', () => {
@@ -152,7 +152,7 @@ test('saving no tweaks removes what was saved', () => {
 
 test('saved tweaks that are broken are ignored', () => {
   const { storage, store } = savedTweaks();
-  storage.setItem('kirby-melee.tweaks', '{broken');
+  storage.setItem('starMelee.tweaks', '{broken');
   assert.deepEqual(store.load(), {});
 });
 
@@ -161,7 +161,7 @@ for (const [what, text, says] of [
   ['of something else', '{"a":1}', 'not a Star Melee tweaks export'],
   ['with a file outside the config', JSON.stringify(exportTweaks({ '../evil.json': {} })), 'Unexpected file'],
   ['of a newer export format', JSON.stringify({ ...exportTweaks({}), version: 99 }), 'newer version'],
-  ['of a newer export format, laid out another way', '{"format":"kirby-melee-tweaks","version":99,"tweaks":[]}', 'newer version'],
+  ['of a newer export format, laid out another way', '{"format":"star-melee-tweaks","version":99,"tweaks":[]}', 'newer version'],
   ['of a newer config format', JSON.stringify(exportTweaks({ 'config/game.json': {} }, CONFIG_VERSION + 1)), 'newer version'],
 ] as const) {
   test(`a file ${what} is not imported as tweaks`, () => assert.throws(() => parseTweaks(text), saying(says)));
@@ -926,23 +926,23 @@ test('a migration that throws removes the tweaks with a warning', () => {
 });
 
 test('TweakStore migrates old saved tweaks once and saves them back', () => {
-  const mem = new Map([['kirby-melee.tweaks', JSON.stringify({ format: 'kirby-melee-tweaks', version: 1, files: { 'config/ships/old.json': { crew: 5 } } })]]);
+  const mem = new Map([['starMelee.tweaks', JSON.stringify({ format: 'star-melee-tweaks', version: 1, files: { 'config/ships/old.json': { crew: 5 } } })]]);
   const storage = memoryStorage(mem);
   const store = new TweakStore(storage, undefined, TEST_MIGRATIONS);
   assert.deepEqual(store.load(), { 'config/ships/new.json': { crew: 5 } });
-  assert.equal(JSON.parse(mem.get('kirby-melee.tweaks')!).configVersion, 3);
-  assert.deepEqual(parseTweaks(mem.get('kirby-melee.tweaks')!, TEST_MIGRATIONS).files, { 'config/ships/new.json': { crew: 5 } });
+  assert.equal(JSON.parse(mem.get('starMelee.tweaks')!).configVersion, 3);
+  assert.deepEqual(parseTweaks(mem.get('starMelee.tweaks')!, TEST_MIGRATIONS).files, { 'config/ships/new.json': { crew: 5 } });
 });
 
 /** Old saved tweaks that TEST_MIGRATIONS has an update for. */
-const OLD_TWEAKS = JSON.stringify({ format: 'kirby-melee-tweaks', version: 1, files: { 'config/ships/old.json': { crew: 5 } } });
+const OLD_TWEAKS = JSON.stringify({ format: 'star-melee-tweaks', version: 1, files: { 'config/ships/old.json': { crew: 5 } } });
 
 test('old tweaks are updated even when the browser has no room to save them back', () => {
-  const mem = new Map([['kirby-melee.tweaks', OLD_TWEAKS]]);
+  const mem = new Map([['starMelee.tweaks', OLD_TWEAKS]]);
   const full = { ...memoryStorage(mem), setItem: () => { throw new Error('The quota has been exceeded.'); } };
   const store = new TweakStore(full, undefined, TEST_MIGRATIONS);
   assert.deepEqual(store.load(), { 'config/ships/new.json': { crew: 5 } });
-  assert.equal(mem.get('kirby-melee.tweaks'), OLD_TWEAKS, 'still there for next time');
+  assert.equal(mem.get('starMelee.tweaks'), OLD_TWEAKS, 'still there for next time');
   assert.throws(() => store.save({ 'config/game.json': {} }), saying('would not save your tweaks: The quota'));
 });
 
@@ -959,19 +959,19 @@ test('a browser that blocks saved data has no tweaks, and says so when asked to 
 
 test('looking at saved tweaks from a newer build leaves them as they are', () => {
   const files = { 'config/game.json': { arena: { width: 5 } } };
-  for (const saved of [exportTweaks(files, CONFIG_VERSION + 1), { ...exportTweaks(files), version: 2 }, { format: 'kirby-melee-tweaks', version: 2, tweaks: [] }]) {
+  for (const saved of [exportTweaks(files, CONFIG_VERSION + 1), { ...exportTweaks(files), version: 2 }, { format: 'star-melee-tweaks', version: 2, tweaks: [] }]) {
     const newer = JSON.stringify(saved);
-    const mem = new Map([['kirby-melee.tweaks', newer]]);
+    const mem = new Map([['starMelee.tweaks', newer]]);
     const store = new TweakStore(memoryStorage(mem));
     assert.deepEqual(store.load(), {});
     assert.equal(store.newer, true);
     assert.ok(store.warnings[0].includes('newer version'), store.warnings[0]);
-    assert.equal(mem.get('kirby-melee.tweaks'), newer);
+    assert.equal(mem.get('starMelee.tweaks'), newer);
   }
 });
 
 test('a store that held tweaks from a newer build can be saved to once they are gone', () => {
-  const mem = new Map([['kirby-melee.tweaks', JSON.stringify({ ...exportTweaks({ 'config/game.json': {} }), configVersion: CONFIG_VERSION + 1 })]]);
+  const mem = new Map([['starMelee.tweaks', JSON.stringify({ ...exportTweaks({ 'config/game.json': {} }), configVersion: CONFIG_VERSION + 1 })]]);
   const store = new TweakStore(memoryStorage(mem));
   store.load();
   assert.equal(store.newer, true);

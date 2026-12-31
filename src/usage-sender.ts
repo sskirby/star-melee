@@ -12,7 +12,7 @@ import type { NotedStep } from './online-log.ts';
 import { matchesAtLeast, MAX_ONLINE_STEPS, USAGE_SERVICE, type SentUsage, type VisitRow } from './usage-rows.ts';
 
 /** How many matches this browser has played. */
-const PLAYED_KEY = 'kirbyMelee.matchesPlayed';
+const PLAYED_KEY = 'starMelee.matchesPlayed';
 /** The most that a browser sends for a page that has gone. */
 const MOST_LEFT_BEHIND = 60_000;
 

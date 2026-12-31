@@ -7,7 +7,7 @@ import type { Config } from '../src/types.ts';
 import type { Campaign, Place } from '../src/campaign.ts';
 import { wellEquipped } from './helpers.ts';
 
-export const KEPT = 'kirbyMelee.campaign';
+export const KEPT = 'starMelee.campaign';
 
 /** Start this new campaign, and leave the ark's first mod: the map is up, with nothing in front of it. */
 export function setOut(game: BareGame['game'], seed = 7): void {

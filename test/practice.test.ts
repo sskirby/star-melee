@@ -152,7 +152,7 @@ test('the target is remembered between visits, but not one for the computer to f
   const saved = p.page.localStorage.all();
   p = await openGame({ saved });
   assert.deepEqual(pilots(p), ['human', 'target']);
-  p = await openGame({ saved: { 'kirbyMelee.picks': JSON.stringify({ mode: 'duel', players: [{ human: false }, { human: true, target: true }] }) } });
+  p = await openGame({ saved: { 'starMelee.picks': JSON.stringify({ mode: 'duel', players: [{ human: false }, { human: true, target: true }] }) } });
   assert.deepEqual(pilots(p), ['human', 'target']);
 });
 

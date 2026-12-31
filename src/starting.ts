@@ -6,7 +6,7 @@
 
 import { keep } from './storage.ts';
 
-const KEY = 'kirbyMelee.starting';
+const KEY = 'starMelee.starting';
 
 /** The page may hang from here on. */
 export function markStarting(): void {

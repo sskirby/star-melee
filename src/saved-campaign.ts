@@ -6,7 +6,7 @@ import { type LastArk, lastArkFits, leftBy } from './last-ark.ts';
 import { keep } from './storage.ts';
 import type { Config } from './types.ts';
 
-const KEY = 'kirbyMelee.campaign';
+const KEY = 'starMelee.campaign';
 
 export interface KeptCampaign {
   campaign: Campaign | null;

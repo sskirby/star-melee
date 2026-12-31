@@ -1,5 +1,5 @@
 // The config for the pages beside the game (tools/ship-gallery.html, tools/sound-board.html): the game's own files
-// with the player's saved tweaks on top, as the game reads them. It only reads what is saved: updating old tweaks,
+// with the player's saved tweaks on top, as the game reads them. It changes nothing in the tweaks: updating old ones,
 // and telling the player about it, is left to the game (src/boot.ts).
 
 import { loadConfig } from './config.ts';

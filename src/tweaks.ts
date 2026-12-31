@@ -20,8 +20,10 @@ import type { Migration } from './migrations.ts';
 import type { Settings } from './settings.ts';
 import type { Json, ReadJson, TweakFiles } from './types.ts';
 
-export const TWEAKS_KEY = 'kirby-melee.tweaks';
-export const TWEAKS_FORMAT = 'kirby-melee-tweaks';
+export const TWEAKS_KEY = 'starMelee.tweaks';
+export const TWEAKS_FORMAT = 'star-melee-tweaks';
+/** What files exported before 2026-12-31 say instead, when the game had another name. Players still have them. */
+const OLD_TWEAKS_FORMAT = 'kirby-melee-tweaks';
 export const TWEAKS_VERSION = 1;
 
 const isObj = (v: unknown): v is Record<string, Json> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -159,7 +161,7 @@ export function exportTweaks(files: TweakFiles, configVersion = CONFIG_VERSION) 
 export function parseTweaks(text: string, migrations?: Migration[]): { files: TweakFiles; warnings: string[] } {
   let data: Json;
   try { data = JSON.parse(text); } catch (e) { throw new Error(`That file is not valid JSON: ${(e as Error).message}`); }
-  const ours = isObj(data) && data.format === TWEAKS_FORMAT;
+  const ours = isObj(data) && (data.format === TWEAKS_FORMAT || data.format === OLD_TWEAKS_FORMAT);
   if (ours && data.version > TWEAKS_VERSION) throw new Error('Those tweaks were saved by a newer version of the game.');
   if (!ours || !isObj(data.files)) throw new Error('That file is not a Star Melee tweaks export.');
   checkTweakFiles(data.files);

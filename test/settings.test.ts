@@ -150,7 +150,7 @@ test('the settings can have another key than F10', async () => {
 for (const [why, taken] of [['does something else', () => ({ mute: 'KeyO' })], ['a player flies with', (players: ControlsConfig['players']) => ({ players: [{ ...players[0], primary: 'KeyO' }, ...players.slice(1)] })]] as const) {
   test(`the settings go without a key that ${why}`, async () => {
     const { players } = (await openGame()).game.config.controls;
-    const p = await openGame({ saved: { 'kirbyMelee.settings': JSON.stringify({ keyLayout: 'custom', customKeys: { settings: 'KeyO', ...taken(players) } }) } });
+    const p = await openGame({ saved: { 'starMelee.settings': JSON.stringify({ keyLayout: 'custom', customKeys: { settings: 'KeyO', ...taken(players) } }) } });
     assert.equal(p.game.settingsKey, undefined);
     p.press('KeyO');
     assert.equal(p.game.sidePage, null);
@@ -169,7 +169,7 @@ test('Shift+F10 and Alt+F10 stay the browser\'s, as does an F10 that an input me
   p.tick();
   assert.equal(game.sidePage, null);
   const [one, ...others] = game.config.controls.players;
-  const flown = await openGame({ saved: { 'kirbyMelee.settings': JSON.stringify({ keyLayout: 'custom', customKeys: { pause: 'F9', players: [{ ...one, thrust: 'ShiftLeft', primary: 'F10' }, ...others] } }) } });
+  const flown = await openGame({ saved: { 'starMelee.settings': JSON.stringify({ keyLayout: 'custom', customKeys: { pause: 'F9', players: [{ ...one, thrust: 'ShiftLeft', primary: 'F10' }, ...others] } }) } });
   flown.game.startMatch({ ships: ['red_marlin', 'iron_swarm'], humans: [true, true], seed: 1 });
   for (const code of ['ShiftLeft', 'F10']) flown.down(code);
   assert.ok(flown.game.keys.player(0).primary);
@@ -268,7 +268,7 @@ test('the switches start out as the defaults are', async () => {
 
 for (const [saved, now] of [[true, 'On'], [false, 'Off'], ['on', 'On'], ['off', 'Off'], ['auto', 'Auto'], ['junk', 'Auto']] as const) {
   test(`ship markers saved as ${JSON.stringify(saved)} are ${now}`, async () => {
-    const p = await openGame({ saved: { 'kirbyMelee.settings': JSON.stringify({ shipMarks: saved }) } });
+    const p = await openGame({ saved: { 'starMelee.settings': JSON.stringify({ shipMarks: saved }) } });
     p.game.openSidePage('settings');
     assert.deepEqual(pressed(p, 'Ship markers'), [now]);
   });
@@ -300,52 +300,52 @@ test('Save battery is a detail of its own, drawn as low and kept for the next vi
 });
 
 test('the camera shake picked before there was a Settings page still counts, and nonsense does not', async () => {
-  await openGame({ saved: { 'kirbyMelee.cameraShake': 'off' } });
+  await openGame({ saved: { 'starMelee.cameraShake': 'off' } });
   assert.equal(settings().cameraShake, false);
   setSetting('cameraShake', true);
   assert.equal(settings().cameraShake, true);
-  await openGame({ saved: { 'kirbyMelee.settings': '{"detail":"ultra","jokes":"no","wayOut":false}' } });
+  await openGame({ saved: { 'starMelee.settings': '{"detail":"ultra","jokes":"no","wayOut":false}' } });
   assert.deepEqual([settings().detail, settings().jokes, settings().wayOut], ['auto', true, false]);
-  await openGame({ saved: { 'kirbyMelee.settings': '{' } });
+  await openGame({ saved: { 'starMelee.settings': '{' } });
   assert.equal(settings().jokes, true);
 });
 
 test('jokes switched off when they were called roasts stay off, until the player switches them on', async () => {
-  const p = await openGame({ saved: { 'kirbyMelee.settings': '{"roasts":false}' } });
+  const p = await openGame({ saved: { 'starMelee.settings': '{"roasts":false}' } });
   assert.equal(settings().jokes, false);
   p.game.changeSetting('jokes', true);
-  assert.deepEqual(JSON.parse(p.page.localStorage.getItem('kirbyMelee.settings')!), { jokes: true });
+  assert.deepEqual(JSON.parse(p.page.localStorage.getItem('starMelee.settings')!), { jokes: true });
 });
 
 test('the address can ask for a detail and the frame rate for one visit, until the player sets them', async () => {
-  const p = await openGame({ query: '?quality=low&fps', saved: { 'kirbyMelee.settings': '{"detail":"high"}' } });
+  const p = await openGame({ query: '?quality=low&fps', saved: { 'starMelee.settings': '{"detail":"high"}' } });
   assert.deepEqual([settings().detail, settings().frameRate, p.game.renderer.lowPower], ['low', true, true]);
   p.game.changeSetting('jokes', false);
-  assert.deepEqual(JSON.parse(p.page.localStorage.getItem('kirbyMelee.settings')!), { detail: 'high', jokes: false }, 'it is not saved');
+  assert.deepEqual(JSON.parse(p.page.localStorage.getItem('starMelee.settings')!), { detail: 'high', jokes: false }, 'it is not saved');
   p.game.changeSetting('detail', 'high');
   p.game.changeSetting('frameRate', false);
   assert.deepEqual([settings().detail, settings().frameRate, p.game.renderer.lowPower], ['high', false, false]);
 });
 
 test('what old tweaks had set is taken over, but for what the player has set since', async () => {
-  const p = await openGame({ saved: { 'kirbyMelee.settings': '{"wayOut":true}' } });
+  const p = await openGame({ saved: { 'starMelee.settings': '{"wayOut":true}' } });
   adoptSettings({ wayOut: false, jokes: false });
   assert.deepEqual([settings().wayOut, settings().jokes], [true, false]);
-  assert.deepEqual(JSON.parse(p.page.localStorage.getItem('kirbyMelee.settings')!), { jokes: false, wayOut: true });
+  assert.deepEqual(JSON.parse(p.page.localStorage.getItem('starMelee.settings')!), { jokes: false, wayOut: true });
 });
 
 test('a setting changed here leaves alone what another tab has saved since', async () => {
   const p = await openGame();
-  p.page.localStorage.setItem('kirbyMelee.settings', '{"detail":"low","jokes":false}');
+  p.page.localStorage.setItem('starMelee.settings', '{"detail":"low","jokes":false}');
   p.game.changeSetting('frameRate', true);
-  assert.deepEqual(JSON.parse(p.page.localStorage.getItem('kirbyMelee.settings')!), { detail: 'low', jokes: false, frameRate: true });
-  p.page.localStorage.setItem('kirbyMelee.settings', '{"frameRate":false}');
+  assert.deepEqual(JSON.parse(p.page.localStorage.getItem('starMelee.settings')!), { detail: 'low', jokes: false, frameRate: true });
+  p.page.localStorage.setItem('starMelee.settings', '{"frameRate":false}');
   p.game.changeSetting('wayOut', false);
   assert.equal(settings().frameRate, false, 'nor is an older choice of this one put back');
 });
 
 test('what can\'t be saved still counts until the page closes', async () => {
-  const p = await openGame({ saved: { 'kirbyMelee.settings': '{"jokes":true}' } });
+  const p = await openGame({ saved: { 'starMelee.settings': '{"jokes":true}' } });
   p.page.localStorage.setItem = () => { throw new Error('full'); };
   p.game.changeSetting('jokes', false);
   p.game.changeSetting('wayOut', false);

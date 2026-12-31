@@ -15,7 +15,7 @@ import type { CampaignFeat, CampaignStart } from '../src/types.ts';
 import { equip, readJson } from './helpers.ts';
 
 const loaded = loadConfig(readJson), { ships, gauntlet: { upgrades } } = loaded, rules = campaignRules(loaded);
-const RECORD = 'kirbyMelee.campaignStarts';
+const RECORD = 'starMelee.campaignStarts';
 const begin = (id?: string) => Campaign.start(rules, ships, 7, upgrades, startOf(rules, id));
 /** The start that this kind of feat unlocks. */
 const startBy = (by: CampaignFeat) => rules.starts.find((s) => s.unlock?.by === by)!;
@@ -380,7 +380,7 @@ test('a locked start says nothing of what every ark has: its first bay', () => {
 
 // ---------------------------------------------------------------- in the game
 
-const CAMPAIGN = 'kirbyMelee.campaign';
+const CAMPAIGN = 'starMelee.campaign';
 /** The menu of the campaign, for a player with this record and this campaign under way. */
 async function menu(record: Partial<StartsRecord> = {}, campaign?: string): Promise<BareGame> {
   const p = await openGame({ saved: { [RECORD]: JSON.stringify({ ...NO_RECORD, ...record }), ...(campaign && { [CAMPAIGN]: campaign }) } });

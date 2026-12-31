@@ -462,7 +462,7 @@ test('the arrow keys fly Player 2\'s ship while the slider is dragged, and move 
     k.startMatch({ ships: ['red_marlin', 'bastion_carrier'], humans: [true, true], seed: 1 });
   });
   const slider = page.locator('#volume input');
-  const now = () => page.evaluate(() => { const k = window.starMelee; return { volume: k.sound.volume, left: k.keys.player(1).left, saved: localStorage.getItem('kirbyMelee.volume') }; });
+  const now = () => page.evaluate(() => { const k = window.starMelee; return { volume: k.sound.volume, left: k.keys.player(1).left, saved: localStorage.getItem('starMelee.volume') }; });
   await page.locator('#sound-toggle').hover();
   const b = (await slider.boundingBox())!;
   await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
@@ -501,7 +501,7 @@ test('Tab reaches the volume slider from the speaker button, and turning it down
   await page.waitForFunction(() => window.starMelee.sound.ctx?.state === 'running');
   await page.keyboard.press('Enter');
   expect(await sound()).toEqual({ volume: 1, muted: false });
-  expect(await page.evaluate(() => localStorage.getItem('kirbyMelee.volume'))).toBe('1');
+  expect(await page.evaluate(() => localStorage.getItem('starMelee.volume'))).toBe('1');
 });
 
 test('Enter after setting the volume by keyboard on the pause screen resumes, not quits', async ({ page }) => {

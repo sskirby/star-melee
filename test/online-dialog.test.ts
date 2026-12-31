@@ -1068,7 +1068,7 @@ test('the reload that an outdated host is asked for keeps the room, whatever the
   const { p, code } = await outdatedHost();
   for (const typed of ['', 'AB']) await join(p, typed);
   p.leave();
-  assert.match(p.page.sessionStorage.getItem('kirbyMelee.room')!, new RegExp(code));
+  assert.match(p.page.sessionStorage.getItem('starMelee.room')!, new RegExp(code));
 });
 
 /** A page that opens its old room again after a reload, with no answer yet from the matchmaking server. */
@@ -1091,11 +1091,11 @@ async function serverUnreached() {
 async function openAgain() {
   const p = await serverUnreached();
   p.leave();
-  p.page.sessionStorage.removeItem('kirbyMelee.room');
+  p.page.sessionStorage.removeItem('starMelee.room');
   await host(p);
   return p;
 }
-const keptRoom = (p: BareGame) => p.page.sessionStorage.getItem('kirbyMelee.room');
+const keptRoom = (p: BareGame) => p.page.sessionStorage.getItem('starMelee.room');
 
 test('while a room is opened again after a reload, there is nothing to press that would drop the old code', async () => {
   const p = await reopening();

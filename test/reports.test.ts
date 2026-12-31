@@ -48,7 +48,7 @@ test('a battle of the campaign is counted by who really flies in it', async () =
 });
 
 test('a new campaign is counted with the start it sets off from', async () => {
-  const { game: { campaign } } = await openGame({ saved: { 'kirbyMelee.campaignStarts': '{"unlocked":["deserters"]}' } });
+  const { game: { campaign } } = await openGame({ saved: { 'starMelee.campaignStarts': '{"unlocked":["deserters"]}' } });
   campaign.pickStart('deserters');
   campaign.startNew(7);
   assert.deepEqual(counted, ['campaign/start', 'campaign/from/deserters', 'campaign/on/normal']);
@@ -344,7 +344,7 @@ test('a rule that a player made up is never named in the reports', async () => {
 });
 
 test('nor is it once the tweak is gone, though it is still remembered', async () => {
-  const p = await openGame({ saved: { 'kirbyMelee.arena': '{"hazards":"normal","rule":"my secret"}' } });
+  const p = await openGame({ saved: { 'starMelee.arena': '{"hazards":"normal","rule":"my secret"}' } });
   assert.equal(p.game.arena.rule, 'my secret');
   assert.deepEqual(arenaReported(p), { counted: [], hazards: 'normal', rule: 'none' });
 });

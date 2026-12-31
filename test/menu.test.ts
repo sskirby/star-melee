@@ -13,7 +13,7 @@ const goOnline = (p: BareGame) => p.game.connectOnline({ send() {}, close() {} }
 const shown = ({ game }: BareGame) => ({ mode: game.mode, picks: game.picks.map(({ ship, human, budget }) => ({ ship, human, budget })) });
 /** What each player's team is worth. */
 const worth = ({ game }: BareGame) => game.picks.map((pick) => pick.team.reduce((n, id) => n + game.ship(id).score, 0));
-const PICKS = 'kirbyMelee.picks';
+const PICKS = 'starMelee.picks';
 
 test('the game has the same name everywhere, and nowhere its old one', async () => {
   const read = (file: string) => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');

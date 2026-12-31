@@ -3,7 +3,9 @@
 // goes on with what it has, and we hear of it (reportNotKept, src/telemetry.ts). So save with `keep`, never with
 // `setItem`: a refusal that is only caught goes unnoticed.
 //
-// It imports nothing: what reports is told to it (whenNotKept), as src/telemetry.ts itself needs the saved settings.
+// It imports nothing that reports: that is told to it (whenNotKept), as src/telemetry.ts itself needs the saved settings.
+
+import { hashText } from './util.ts';
 
 export type Where = 'localStorage' | 'sessionStorage';
 
@@ -19,7 +21,9 @@ export interface NotKept {
   ours: number;
 }
 
-let tell: (what: NotKept) => void = () => {};
+/** What was refused before anybody listened: as the page loads, that comes first. */
+let early: NotKept[] = [];
+let tell: (what: NotKept) => void = (what) => { early.push(what); };
 /** What was told of already: each thing once, as a campaign is saved again at every step. */
 const told = new Set<string>();
 
@@ -29,7 +33,12 @@ const refused = new Set<string>();
 export const allKept = (): boolean => !refused.size;
 
 /** What to do the first time from now on that the browser refuses to keep a thing. */
-export function whenNotKept(report: (what: NotKept) => void): void { tell = report; told.clear(); }
+export function whenNotKept(report: (what: NotKept) => void): void {
+  tell = report;
+  told.clear();
+  for (const what of early) report(what);
+  early = [];
+}
 
 function notKept(key: string, where: Where, refusal: unknown, storage: object = {}): void {
   const what = refusal === null ? 'blocked' : `${where} ${key}`; // (a browser that blocks saved data takes nothing at all: one word is enough)
@@ -58,8 +67,13 @@ export function keepIn(storage: Pick<Storage, 'setItem'> | null, key: string, va
   try {
     storage.setItem(key, value);
   } catch (refusal) {
-    notKept(key, where, refusal, storage);
-    throw refusal;
+    try {
+      if (where !== 'localStorage' || !dropOldCopies(storage as Storage)) throw refusal;
+      storage.setItem(key, value); // (there may be room now)
+    } catch {
+      notKept(key, where, refusal, storage);
+      throw refusal;
+    }
   }
   if (where === 'localStorage') refused.delete(key);
 }
@@ -67,13 +81,22 @@ export function keepIn(storage: Pick<Storage, 'setItem'> | null, key: string, va
 /** Keep nothing under this key any more. (Even a full storage does that.) */
 export function forget(key: string): void {
   refused.delete(key);
-  try { browserStorage()?.removeItem(key); } catch { /* nothing is lost by it */ }
+  try {
+    const storage = browserStorage();
+    storage?.removeItem(key);
+    // (Its old copy too, or a tab that is still on the release before could send runs that were deleted here.)
+    if (storage) for (const old of oldNames(storage)) if (newName(old) === key) storage.removeItem(old);
+  } catch { /* nothing is lost by it */ }
 }
 
 export class BlockedError extends Error {}
 
-/** Is this one of the game's keys? (Other games may share the address.) */
-export const isOurs = (key: string): boolean => /^kirby-?melee\./i.test(key);
+/** How every key of the game's begins. */
+const OURS = 'starMelee.';
+/** ...and how they began until 2026-12-31, when the game had been called Star Melee for a week: `kirbyMelee.name`, and `kirby-melee.tweaks`. */
+const OLD_NAME = /^kirby-?melee\./i;
+/** Is this one of the game's keys, by either name? (Other games may share the address.) */
+export const isOurs = (key: string): boolean => key.startsWith(OURS) || OLD_NAME.test(key);
 
 function sizeOf(storage: object): { held: number; ours: number } {
   const size = { held: 0, ours: 0 };
@@ -86,3 +109,55 @@ function sizeOf(storage: object): { held: number; ours: number } {
   } catch { /* it won't be read either */ }
   return size;
 }
+
+/** What the old copies held when they were taken over: the hash of each, by its old name. */
+const TAKEN_KEY = `${OURS}takenOver`;
+
+const oldNames = (storage: object): string[] => Object.keys(storage).filter((key) => OLD_NAME.test(key));
+const newName = (old: string): string => old.replace(OLD_NAME, OURS);
+
+function takenOver(storage: Pick<Storage, 'getItem'>): Record<string, string> {
+  try { return JSON.parse(storage.getItem(TAKEN_KEY) ?? 'null') ?? {}; } catch { return {}; }
+}
+
+/**
+ * What was saved under the game's old name, under its new one.
+ *
+ * In localStorage the old copies stay, so that the release before this one still finds them if the site has to go back to it. A tab
+ * may still play on that release, too: what it saved since is taken as well, unless this release has changed the same thing.
+ * What was cleared since stays cleared. The tab's own storage only has to outlast a reload, and what is in it counts once, so that is moved.
+ */
+export function takeOldNames(storage: Storage | null, where: Where): void {
+  if (!storage) return;
+  try {
+    const move = where === 'sessionStorage', taken = takenOver(storage), before = JSON.stringify(taken);
+    for (const old of oldNames(storage)) {
+      const value = storage.getItem(old)!, key = newName(old), now = storage.getItem(key), hash = hashText(value);
+      if (taken[old] === hash || (now !== null && hashText(now) !== taken[old])) continue;
+      if (rename(storage, old, key, value, move, where) && !move) taken[old] = hash;
+    }
+    if (JSON.stringify(taken) !== before) storage.setItem(TAKEN_KEY, JSON.stringify(taken));
+  } catch { /* blocked, or no room for the note: then what is there under the new name counts */ }
+}
+
+/** Save `value` under its new name too, or instead if it is to `move` or there is no room for both. If the browser refuses even that, all stays as it was. */
+function rename(storage: Storage, old: string, key: string, value: string, move: boolean, where: Where): boolean {
+  if (!move) try { storage.setItem(key, value); return true; } catch { /* no room for both */ }
+  storage.removeItem(old);
+  try { storage.setItem(key, value); return true; } catch (refusal) {
+    notKept(key, where, refusal, storage);
+    storage.setItem(old, value);
+    return false;
+  }
+}
+
+/** Give up the old copies of what has been taken over. False if there are none. */
+function dropOldCopies(storage: Storage): boolean {
+  const taken = takenOver(storage), copies = oldNames(storage).filter((old) => taken[old] === hashText(storage.getItem(old)!));
+  for (const old of copies) storage.removeItem(old);
+  return !!copies.length;
+}
+
+// Here, as some files read what is saved as soon as they load, and all of them import this one first.
+// (Not in Node, which warns whoever looks at its localStorage.)
+if ('document' in globalThis) for (const where of ['localStorage', 'sessionStorage'] as const) takeOldNames(browserStorage(where), where);

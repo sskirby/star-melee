@@ -114,7 +114,7 @@ test('a press on the tab that is on opens the options, and another closes them',
 
 test('a new campaign: a click picks how to set off, and what that means stays in view, also in a small window and on a phone', async ({ page }) => {
   await noPixels(page);
-  await page.addInitScript(() => localStorage.setItem('kirbyMelee.campaignStarts', JSON.stringify({ unlocked: ['wing-leaders', 'one-small-ship', 'with-unlikely', 'with-alliance'] })));
+  await page.addInitScript(() => localStorage.setItem('starMelee.campaignStarts', JSON.stringify({ unlocked: ['wing-leaders', 'one-small-ship', 'with-unlikely', 'with-alliance'] })));
   await openGame(page);
   await page.getByRole('button', { name: 'Campaign' }).click();
   for (const [width, height] of [[1280, 720], [800, 600], [640, 720], [734, 340]]) {
@@ -147,7 +147,7 @@ test.describe('on the smallest phone', () => {
 
   for (const [which, wins] of [['', {}], [' that was won with', { 'with-alliance': { normal: 60 } }]] as const) test(`a tap on a way to set off${which} leaves all the words on its card in view, whatever is said about it`, async ({ page }) => {
     await noPixels(page);
-    await page.addInitScript((wins) => localStorage.setItem('kirbyMelee.campaignStarts', JSON.stringify({ unlocked: ['with-alliance'], wins })), wins);
+    await page.addInitScript((wins) => localStorage.setItem('starMelee.campaignStarts', JSON.stringify({ unlocked: ['with-alliance'], wins })), wins);
     await openGame(page);
     await page.getByRole('button', { name: 'Campaign' }).tap();
     await page.locator('#start-with-alliance').tap();
@@ -275,11 +275,11 @@ test('a ship\'s name and its pilot\'s skill fit on one line of the HUD', async (
 test('a visit without tweaks does not forget what was picked with them', async ({ page }) => {
   await openGame(page, { query: '?notweaks', tweaks: { 'config/ships/index.json': [] } }); // (any saved tweak)
   const picks = JSON.stringify({ mode: 'duel', players: [{ ship: 'only_in_my_tweaks', human: true }, { ship: 'red_marlin', human: false }] });
-  await page.evaluate((p) => localStorage.setItem('kirbyMelee.picks', p), picks);
+  await page.evaluate((p) => localStorage.setItem('starMelee.picks', p), picks);
   await page.reload();
   await waitForGame(page);
   await page.evaluate(() => window.starMelee.setHuman(1, true));
-  expect(await page.evaluate(() => localStorage.getItem('kirbyMelee.picks'))).toBe(picks);
+  expect(await page.evaluate(() => localStorage.getItem('starMelee.picks'))).toBe(picks);
 });
 
 test('a melee at one keyboard: its seats are filled and emptied, and the fight starts', async ({ page }) => {

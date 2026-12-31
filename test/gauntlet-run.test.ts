@@ -428,7 +428,7 @@ test('runs with tweaked ships are not kept, which the menu and the result say', 
   p.press('Enter');
   p.destroy(0);
   p.assertSays('over', 'Runs with tweaked ships or rules are not kept.');
-  assert.equal(p.page.localStorage.getItem('kirbyMelee.gauntlet'), null);
+  assert.equal(p.page.localStorage.getItem('starMelee.gauntlet'), null);
 });
 
 // ---------------------------------------------------------------- leaving

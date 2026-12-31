@@ -111,7 +111,7 @@ export function UsagePage({ totals, nameOf, onSignOut }: { totals: Totals; nameO
 }
 
 /** Where this browser keeps the key that opens the totals. */
-const KEY = 'kirbyMelee.usageKey';
+const KEY = 'starMelee.usageKey';
 /** What is said when the service gives no totals, by its answer. */
 const REFUSED: Record<string, string> = {
   key: 'That is not the key.', 'too-often': 'Too many tries. Wait a minute.', 'no-key-set': 'The service has no key yet (usage/README.md says how to set it).',

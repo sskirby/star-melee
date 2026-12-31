@@ -61,8 +61,8 @@ const PAUSE_FADE = 0.02;
 
 interface Loop { sources: AudioScheduledSourceNode[]; gain: GainNode; pan: StereoPannerNode; r: Recipe }
 
-const MUTE_STORAGE_KEY = 'kirbyMelee.muted';
-const VOLUME_STORAGE_KEY = 'kirbyMelee.volume';
+const MUTE_STORAGE_KEY = 'starMelee.muted';
+const VOLUME_STORAGE_KEY = 'starMelee.volume';
 /** Ship radius at which sizePitch loops play at their written pitch. */
 const REFERENCE_RADIUS = 30;
 
