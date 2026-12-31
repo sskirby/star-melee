@@ -122,17 +122,23 @@ test('of two fingers that land at once, the one near the left edge is refused to
   })).toEqual([true, true, false]);
 });
 
-/** Is a finger that lands here, near the left edge, refused to the browser? */
-const refusedAt = (page: Page, sel: string) => page.locator(sel).evaluate((target) => {
-  const land = new TouchEvent('touchstart', { cancelable: true, bubbles: true, changedTouches: [new Touch({ identifier: 1, target, clientX: 5, clientY: 200 })] });
+/** Is a finger that lands here, this near the left edge, refused to the browser? */
+const refusedAt = (page: Page, sel: string, clientX = 5) => page.locator(sel).evaluate((target, clientX) => {
+  const land = new TouchEvent('touchstart', { cancelable: true, bubbles: true, changedTouches: [new Touch({ identifier: 1, target, clientX, clientY: 200 })] });
   target.dispatchEvent(land);
   return land.defaultPrevented;
-});
+}, clientX);
 
 test('a finger near the left edge can\'t swipe back from the pause screen', async ({ page }) => {
   await openGame(page);
   await page.evaluate(() => { const g = window.kirbyMelee; g.startMatch(); g.tick(1 / 60); g.togglePause(); });
   expect(await refusedAt(page, '#pause')).toBe(true);
+});
+
+test('the pause screen still scrolls from a little way in from the left edge', async ({ page }) => {
+  await openGame(page);
+  await page.evaluate(() => { const g = window.kirbyMelee; g.startMatch(); g.tick(1 / 60); g.togglePause(); });
+  expect(await refusedAt(page, '#pause', 15)).toBe(false);
 });
 
 test('a finger near the left edge of the menu may swipe back', async ({ page }) => {
@@ -158,20 +164,20 @@ test('a button that is pressed for long clicks as the finger lifts, and the brow
   expect(await page.evaluate(() => (window as { lifted?: Event }).lifted!.defaultPrevented)).toBe(true);
 });
 
+/** How often the gear on the menu is clicked by a press of 0.7 s. `cancelable`: false for a finger that stops a gliding list, which is how a browser tells of it. */
+const clicksOfLongPress = (page: Page, cancelable: boolean) => page.locator('#btn-settings').evaluate((target, cancelable) => {
+  let clicks = 0;
+  target.addEventListener('click', () => clicks++);
+  const { x, y, width, height } = target.getBoundingClientRect(), changedTouches = [new Touch({ identifier: 1, target, clientX: x + width / 2, clientY: y + height / 2 })];
+  for (const [type, timeStamp] of [['touchstart', 1000], ['touchend', 1700]] as const) {
+    target.dispatchEvent(Object.defineProperty(new TouchEvent(type, { cancelable, bubbles: true, changedTouches }), 'timeStamp', { value: timeStamp }));
+  }
+  return clicks;
+}, cancelable);
+
 test('a finger that stops a gliding list presses no button, however long it rests on one', async ({ page }) => {
   await openGame(page);
-  const clicks = await page.locator('#btn-settings').evaluate((target) => {
-    let clicks = 0;
-    target.addEventListener('click', () => clicks++);
-    const { x, y, width, height } = target.getBoundingClientRect(), changedTouches = [new Touch({ identifier: 1, target, clientX: x + width / 2, clientY: y + height / 2 })];
-    // (A browser says so by a touch that can't be cancelled.)
-    for (const cancelable of [false, true]) for (const [type, timeStamp] of [['touchstart', 1000], ['touchend', 1700]] as const) {
-      target.dispatchEvent(Object.defineProperty(new TouchEvent(type, { cancelable, bubbles: true, changedTouches }), 'timeStamp', { value: timeStamp }));
-      if (type === 'touchend' && !cancelable && clicks) return 'pressed';
-    }
-    return clicks;
-  });
-  expect(clicks).toBe(1); // (the second time, when nothing glides)
+  expect([await clicksOfLongPress(page, false), await clicksOfLongPress(page, true)]).toEqual([0, 1]);
 });
 
 test('a thumb on the resting stick steers, also when that has moved to above where the stick can be used', async ({ page }) => {

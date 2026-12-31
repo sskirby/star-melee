@@ -32,7 +32,7 @@ const probesText = (n: number): string => `${n} more probe${n === 1 ? '' : 's'}`
 const slowText = (moves: number, turns: number): string => `goes ${moves ? `only ${hexesText(moves)} a turn` : 'nowhere'} for ${turnsText(turns)}`;
 
 /** All that there is to pick from now (a mod, an improvement, an ace's perk, a faction's ship), only to see if there is something else than before. */
-export const picksText = (c: Campaign): string => String([c.state.modOffers?.[0], c.state.offers?.[0], c.newAce?.perks.map((p) => p.id), shipPick(c)?.ships.map((s) => s.id)]);
+export const picksText = (c: Campaign): string => JSON.stringify([c.state.modOffers, c.state.offers, c.newAce?.ship.name, c.newAce?.perks.map((p) => p.id), shipPick(c)?.ships.map((s) => s.id)]);
 
 /** "1 of 2" scans. */
 export const scansText = ({ has, needs }: Scanned): string => `${has} of ${needs}`;

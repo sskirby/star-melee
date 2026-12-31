@@ -189,7 +189,7 @@ export class Game extends MatchFlow {
   }
 
   /** Would leaving the page lose a match, a run or a place in an online room? (Between its battles a campaign is saved.) */
-  get leavingLoses(): boolean { return !!this.online || (this.state !== 'menu' && !(this.state === 'between' && this.current === this.campaign)); }
+  get leavingLoses(): boolean { return !!this.online || !!this.lobby.openRoom || (this.state !== 'menu' && !(this.state === 'between' && this.current === this.campaign)); }
 
   /** Redraw the menus, overlays and HUD frame from the game's state (see ui.tsx). */
   render() {

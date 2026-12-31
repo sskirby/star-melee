@@ -482,13 +482,13 @@ const TWICE: Record<string, [(c: Campaign) => void, (p: BareGame, c: Campaign) =
   'a mod': [(c) => { c.state.modOffers = [['bays', 'stealth', 'crates'], ['sensors', 'sickbay', 'guns']]; }, (p) => p.game.campaign.pickMod('crates')],
   'an improvement': [(c) => { c.state.offers = [['bunks', 'armor', 'mass'], ['engine']]; }, (_p, c) => c.improve(c.state.fleet[0].id, 'armor')],
   'a perk for the same ace': [(c) => { c.state.fleet[0].wins = Math.max(...c.rules.aces.ranks); c.honourAll(); }, (p, c) => p.game.campaign.choosePerk(c.newAce!.perks[0].id)],
+  'a perk for one of two aces that are offered the same': [(c) => { c.state.fleet = ['One', 'Two'].map((name) => ({ ...c.state.fleet[0], name, perks: ['gyros', 'reactor'] })); }, (p) => p.game.campaign.choosePerk('gyros')],
   'a ship of a faction': [(c) => { factionsOf(c)[0].trust = 99; }, (p, c) => p.game.campaign.pickShip(shipPick(c)!.ships[0].id)],
 };
 for (const [what, [offer, pick]] of Object.entries(TWICE)) test(`after ${what}, the map knows that there is something else to pick`, async () => {
-  const { p, c } = await campaign();
+  const { p, c } = await campaign(), nothing = picksText(c);
   offer(c);
-  const before = picksText(c);
+  const first = picksText(c);
   pick(p, c);
-  assert.notEqual(picksText(c), before);
-  assert.notEqual(picksText(c), ',,,', 'something is left to pick');
+  assert.equal(new Set([nothing, first, picksText(c)]).size, 3);
 });
