@@ -91,9 +91,29 @@ test('an error during a match has the id that the match is sent with', async () 
   assert.equal(match, sent[0].match_id);
 });
 
-test('an error on the menu has no match', async () => {
-  await opened();
+test('an error on the result screen still has the match\'s id', async () => {
+  const { match } = await wonDuel();
+  assert.equal(sentry.beforeSend({}).tags.match, match.match_id);
+});
+
+test('an error while the result\'s replay plays has the match\'s id too', async () => {
+  const { p, match } = await wonDuel();
+  p.game.rewatch.watch();
+  assert.equal(sentry.beforeSend({}).tags.match, match.match_id);
+});
+
+test('an error back on the menu has no match', async () => {
+  const { p } = await wonDuel();
+  p.game.showMenu();
   assert.ok(!('match' in sentry.beforeSend({}).tags));
+});
+
+test('an error as a rematch is set up does not have the last match\'s id', async () => {
+  const { p } = await wonDuel();
+  let tags = {};
+  p.game.countPeople = () => { tags = sentry.beforeSend({}).tags; };
+  p.game.startMatch();
+  assert.ok('state' in tags && !('match' in tags), JSON.stringify(tags));
 });
 
 test('a duel says who played it, and that it is one', async () => {
