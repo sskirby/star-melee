@@ -324,7 +324,8 @@ function testMayImport(file: string, other: string): boolean {
 function isNamedAfterAFile(file: string): boolean {
   const names = basename(file, '.test.ts').split('.'), folder = dirname(file);
   // (A helper of the unit tests is in unit/ itself.)
-  const there = [folder.replace(/^unit(\/|$)/, ''), folder].map((at) => join(ROOT, at)).flatMap((at) => (existsSync(at) ? readdirSync(at) : [])).map((f) => parse(f).name);
+  const there = [folder.replace(/^unit(\/|$)/, ''), folder].map((at) => join(ROOT, at)).flatMap((at) => (existsSync(at) ? readdirSync(at, { withFileTypes: true }) : []))
+    .filter((f) => f.isFile()).map((f) => parse(f.name).name);
   return names.some((_, i) => there.includes(names.slice(0, i + 1).join('.')));
 }
 

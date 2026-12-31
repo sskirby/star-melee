@@ -303,6 +303,8 @@ const TOO_HIGH = {
   'an integration test, what is in another area': ['integration/ui/x.test.ts', '../campaign/a.ts'],
   'a browser test, what is in another area': ['e2e/ui/x.spec.ts', '../campaign/a.ts'],
   'a unit test, another test': ['unit/src/sim/claw.test.ts', './mines.test.ts'],
+  'a browser test, another one': ['e2e/ui/x.spec.ts', './a.spec.ts'],
+  'a unit test of a browser test\'s helper, an integration test\'s helper': ['unit/e2e/support/x.ts', '../../../integration/support/bare-game.ts'],
   'a browser test, an integration test': ['e2e/ui/x.spec.ts', '../../integration/ui/a.test.ts'],
   'a helper of all integration tests, what is in one area': ['integration/support/x.ts', '../campaign/a.ts'],
 };
@@ -353,7 +355,7 @@ const NAMED = {
 for (const [what, file] of Object.entries(NAMED)) test(`a unit test may be named after ${what}`, () => assert.deepEqual(broken('f();', file), []));
 
 const MISNAMED = {
-  'no file': 'unit/src/sim/chain.test.ts', 'only a set-up': 'unit/src/campaign/convoy.test.ts', 'a file in another directory': 'unit/src/ai/claw.test.ts', 'only the first word of a file\'s name': 'unit/src/sim/new.test.ts',
+  'no file': 'unit/src/sim/chain.test.ts', 'only a set-up': 'unit/src/campaign/convoy.test.ts', 'a directory': 'unit/src/sim.test.ts', 'a file in another directory': 'unit/src/ai/claw.test.ts', 'only the first word of a file\'s name': 'unit/src/sim/new.test.ts',
 };
 for (const [what, file] of Object.entries(MISNAMED)) test(`a unit test named after ${what} is found`, () => assert.deepEqual(broken('f();', file), ['test-name']));
 
