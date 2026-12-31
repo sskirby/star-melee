@@ -10,14 +10,16 @@ export const counted: string[] = [];
 export const errors: { err: Error; tags: Record<string, string>; fingerprint?: string[] }[] = [];
 /** The lines sent to Sentry's logs. */
 export const logs: { line: string; attributes: Record<string, string> }[] = [];
-/** The numbers sent to Sentry. */
+/** What was counted in Sentry. */
 export const sent: { name: string; value: number; attributes: Record<string, string> }[] = [];
+/** The spans sent to Sentry: one for each match. */
+export const spans: { op: string; attributes: Record<string, string | number> }[] = [];
 /** What the game left on the trail that goes with an error, oldest first. */
 export const trail: string[] = [];
 /** How the game set Sentry's library up. */
 export let options: { transport(options: object): typeof fetch; beforeBreadcrumb(crumb: object): object | null; beforeSend(event: object): { tags: Record<string, string>; contexts: Record<string, Record<string, string | number>> } };
 /** Forget all that was reported. */
-export function clearReports(): void { for (const list of [counted, errors, logs, sent, trail]) list.length = 0; }
+export function clearReports(): void { for (const list of [counted, errors, logs, sent, spans, trail]) list.length = 0; }
 
 // What the game uses of the page to report.
 Object.assign(globalThis, {
@@ -43,8 +45,8 @@ export function captureException(err: Error, { tags = {}, fingerprint }: { tags?
 const log = (line: string, attributes: Record<string, string>): void => { logs.push({ line, attributes }); };
 export const logger = { warn: log };
 const measured = (name: string, value: number, { attributes }: { attributes: Record<string, string> }): void => { sent.push({ name, value, attributes }); };
-export const metrics = { count: measured, distribution: measured };
-export const startInactiveSpan = () => ({ end(): void {} });
+export const metrics = { count: measured };
+export const startInactiveSpan = (span: (typeof spans)[number]) => ({ end(): void { spans.push(span); } });
 
 const { startErrorReporting } = await import('../../../../src/telemetry/telemetry.ts');
 /** The version of online play that every report says. */

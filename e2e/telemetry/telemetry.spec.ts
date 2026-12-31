@@ -59,10 +59,12 @@ test.describe('a player with a ship of their own', () => {
       k.endTracking('finished');
     });
     await sendNow(page);
-    await expect.poll(() => bodies.some((x) => x.includes('match.fps')), { timeout: 15000 }).toBe(true);
-    const items = bodies.flatMap((x) => x.split('\n')).filter((l) => l.includes('"items"')).flatMap((l) => JSON.parse(l).items);
-    const fps = items.find((i) => i.name === 'match.fps');
-    expect([fps.attributes.tweaked.value, fps.attributes.ships.value]).toEqual(['yes', 'custom vs talon_interceptor']);
+    const match = () => {
+      const spans = bodies.flatMap((x) => x.split('\n')).filter((l) => l.includes('"items"')).flatMap((l) => JSON.parse(l).items);
+      const about = spans.find((s) => s.attributes?.['sentry.op']?.value === 'game.match')?.attributes;
+      return [about?.tweaked.value, about?.ships.value];
+    };
+    await expect.poll(match, { timeout: 15000 }).toEqual(['yes', 'custom vs talon_interceptor']);
     // Nor does an error send them along with what led up to it: clicks and requests in the config editor.
     await page.evaluate(() => window.starMelee.showMenu());
     await toEditor(page);

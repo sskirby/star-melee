@@ -412,7 +412,7 @@ export function median(xs: number[]): number {
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 }
 
-/** An online match's numbers, for Sentry (match.online.* metrics and span attributes). */
+/** An online match's numbers, for Sentry (the online_* attributes of its span). */
 export function onlineNumbers(stats: MatchStats): Record<string, number> | null {
   const n = stats.net;
   if (!n) return null;
@@ -452,39 +452,26 @@ export function reportOutOfTurn(type: string, where: { role: string; state: stri
   logWarning(`online message out of turn: ${type}`, { message_type: type, ...where });
 }
 
-const ONLINE_UNITS: Record<string, string> = {
-  wait_share: 'ratio', late_keys_share: 'ratio', high_delay_share: 'ratio', wait_seconds: 'second', worst_wait_ms: 'millisecond',
-  ping_ms: 'millisecond', worst_ping_ms: 'millisecond', delay_ms: 'millisecond', worst_delay_ms: 'millisecond',
-};
-
 /**
- * A match ended (`how`: finished or quit): send how well it drew to Sentry,
- * as metrics (match.fps, match.slow_frame_share, match.worst_frame_ms: chart
- * them by quality, mode or players) and as a "match" span in the traces.
- * A player's online match also sends how the connection held up
- * (match.online.wait_share, hitches, ping_ms, delay_ms...: onlineNumbers).
+ * A match ended (`how`: finished or quit): send how well it drew to Sentry, as a "match" span in the traces
+ * (Explore -> Traces: chart its fps, slow_frame_share and worst_frame_ms by quality, mode or players).
+ * A player's online match also sends how the connection held up (online_wait_share, online_hitches, online_ping_ms...: onlineNumbers).
  */
 export function reportMatch(stats: MatchStats, how: 'finished' | 'quit'): void {
   if (!on || !sentry || stats.frames < 30) return;
-  const attributes = { ...stats.info, how };
-  sentry.metrics.distribution('match.fps', stats.fps, { attributes });
-  sentry.metrics.distribution('match.slow_frame_share', stats.slowShare, { unit: 'ratio', attributes });
-  sentry.metrics.distribution('match.worst_frame_ms', stats.worst, { unit: 'millisecond', attributes });
-  sentry.metrics.distribution('match.play_seconds', stats.seconds, { unit: 'second', attributes });
-  const online = onlineNumbers(stats);
-  for (const [k, v] of Object.entries(online ?? {})) sentry.metrics.distribution(`match.online.${k}`, v, { unit: ONLINE_UNITS[k], attributes });
   const span = sentry.startInactiveSpan({
     name: `match ${stats.info.mode ?? ''}`.trim(),
     op: 'game.match',
     startTime: stats.started / 1000,
     forceTransaction: true,
     attributes: {
-      ...attributes,
+      ...stats.info,
+      how,
       fps: Math.round(stats.fps * 10) / 10,
       slow_frame_share: Math.round(stats.slowShare * 1000) / 1000,
       worst_frame_ms: Math.round(stats.worst),
       play_seconds: Math.round(stats.seconds),
-      ...Object.fromEntries(Object.entries(online ?? {}).map(([k, v]) => [`online_${k}`, v])),
+      ...Object.fromEntries(Object.entries(onlineNumbers(stats) ?? {}).map(([k, v]) => [`online_${k}`, v])),
     },
   });
   span.end();
