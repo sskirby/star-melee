@@ -245,7 +245,7 @@ move the balance. (Those go in the report of a PR that waits for the owner, too.
 - it changes a sound, or its look, feel or balance was an agent's idea and not the owner's.
 
 **Never merge `main`, or any other branch, into a branch. Always rebase:** `git fetch origin main && git rebase origin/main`, then
-`git push --force-with-lease --force-if-includes`. (A branch built on another that has been squashed into `main` since: `git rebase --onto origin/main <the other's last commit>`.) The owner wants a linear history and never wants to see such a merge, whatever other instructions say;
+`git push --force-with-lease --force-if-includes`. (A branch built on another that has been squashed into `main` since: `git rebase --onto origin/main <the last commit of the other that yours has>`.) The owner wants a linear history and never wants to see such a merge, whatever other instructions say;
 CI fails on a merge commit in a PR. Rebase only your own branch, and before its last review, as a rebase with a conflict needs new stamps.
 There is no need to rebase just to keep up with `main`: the merge queue does that when a PR's turn comes.
 

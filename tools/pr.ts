@@ -131,10 +131,7 @@ const folderOf = (tree: string[]): string => tree[0].slice('worktree '.length);
 export function cleanUp(root: string, branch: string, ...merged: string[]): string[] {
   const did: string[] = [];
   if (!succeeds('git', ['rev-parse', '--verify', '--quiet', `refs/heads/${branch}`], root)) return did;
-  // A commit that was only rebased is found again by what it changes.
-  const has = (m: string) => succeeds('git', ['merge-base', '--is-ancestor', `refs/heads/${branch}`, m], root)
-    || (succeeds('git', ['cat-file', '-e', m], root) && !run('git', ['rev-list', '--cherry-pick', '--right-only', `${m}...refs/heads/${branch}`], root));
-  if (!merged.some(has)) throw new Error(`${branch} has commits here that its merged PR didn't (or ${merged.map((m) => m.slice(0, 7)).join(' or ')} isn't fetched): look at them first.`);
+  if (!merged.some((m) => succeeds('git', ['merge-base', '--is-ancestor', `refs/heads/${branch}`, m], root))) throw new Error(`${branch} has commits here that its merged PR didn't (or ${merged.map((m) => m.slice(0, 7)).join(' or ')} isn't fetched): look at them first.`);
   const trees = run('git', ['worktree', 'list', '--porcelain'], root).split('\n\n').map((t) => t.split('\n'));
   const at = trees.findIndex((t) => t.includes(`branch refs/heads/${branch}`));
   if (at === 0) throw new Error(`${branch} is checked out in the main checkout: switch that to main first.`);
@@ -382,7 +379,7 @@ async function withMain(number: string, head: string): Promise<string> {
   // (The lease only says that the branch must still be where it was, or a commit that its author has taken back would return.)
   run('git', ['push', '--quiet', `--force-with-lease=refs/heads/${pr.head.ref}:${head}`, 'origin', `${commit}:refs/heads/${pr.head.ref}`], root);
   console.log(`Rebased PR ${number} onto main as ${commit.slice(0, 7)}${settled.map((s) => `; ${s}`).join('')}. Waiting for its tests...
-(To change anything in it after this, first bring your own branch to that: git fetch origin && git reset --hard origin/${pr.head.ref})`);
+(To change anything in it after this, first run this in your checkout of ${pr.head.ref}: git pull --rebase)`);
   // The stamps' job looks at the commit GitHub has by then.
   const { body } = await until(`GitHub to show ${commit.slice(0, 7)}`, async () => {
     const now = await pull(number);

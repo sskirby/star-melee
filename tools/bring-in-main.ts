@@ -103,10 +103,12 @@ export async function bringIn(root: string, head: string, main: string, record: 
       const messages = git('log', '--reverse', '--no-merges', '--format=%B', `${main}..${head}`);
       const authors = git('log', '--no-merges', '--format=%an <%ae>', `${main}..${head}`).split('\n').filter(Boolean);
       const author = authors[0] ?? git('log', '-1', '--format=%an <%ae>', head).trim();
-      const others = [...new Set(authors)].filter((a) => a !== author).map((a) => `--trailer=Co-authored-by: ${a}`);
+      // (Of the messages' own trailers, only the last one's would still count as such.)
+      const helped = git('log', '--no-merges', '--format=%(trailers:key=Co-authored-by,valueonly)', `${main}..${head}`).split('\n').filter(Boolean);
+      const others = [...new Set([...authors, ...helped])].filter((a) => a !== author).map((a) => `--trailer=Co-authored-by: ${a}`);
       git('reset', '--quiet', '--hard', main);
       git('read-tree', '--reset', '-u', files);
-      execFileSync('git', ['commit', '--quiet', '--no-verify', '--allow-empty', '--allow-empty-message', '--author', author, ...others, '-F', '-'], { cwd: folder, env: who, input: messages, stdio: ['pipe', 'ignore', 'pipe'] });
+      execFileSync('git', ['-c', 'trailer.ifexists=addIfDifferent', 'commit', '--quiet', '--no-verify', '--allow-empty', '--allow-empty-message', '--author', author, ...others, '-F', '-'], { cwd: folder, env: who, input: messages, stdio: ['pipe', 'ignore', 'pipe'] });
     }
     const commit = git('rev-parse', 'HEAD').trim();
     execFileSync('git', ['fetch', '--quiet', '--no-write-fetch-head', folder, 'HEAD'], { cwd: root, stdio: ['ignore', 'ignore', 'pipe'] });

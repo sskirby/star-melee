@@ -347,34 +347,6 @@ test('cleaning up takes a branch that is as it was before the merge queue rebase
   assert.ok(!existsSync(tree));
 });
 
-/** Main gets a commit, and the branch is rebased onto that somewhere else. Returns its new last commit. */
-function rebasedElsewhere(root: string, tree: string): string {
-  writeFileSync(path.join(tree, 'flak.txt'), 'flak');
-  git(tree, 'add', '.');
-  git(tree, 'commit', '-q', '--amend', '-m', 'two');
-  git(root, 'commit', '-q', '--allow-empty', '-m', 'main moves');
-  const copy = `${tree}-copy`;
-  git(root, 'worktree', 'add', '-q', '--detach', copy, 'flak');
-  git(copy, 'rebase', '-q', 'main');
-  const rebased = git(copy, 'rev-parse', 'HEAD');
-  git(root, 'worktree', 'remove', '--force', copy);
-  return rebased;
-}
-
-test('cleaning up takes a branch whose every commit was merged after a rebase', (t) => {
-  const { root, tree } = mergedBranch(t);
-  const did = cleanUp(root, 'flak', rebasedElsewhere(root, tree)).join();
-  assert.ok(did.includes('deleted the local branch flak'), did);
-});
-
-test('cleaning up is refused for a branch with one more commit than was rebased and merged', (t) => {
-  const { root, tree, assertRefused } = mergedBranch(t), rebased = rebasedElsewhere(root, tree);
-  writeFileSync(path.join(tree, 'more.txt'), 'more');
-  git(tree, 'add', '.');
-  git(tree, 'commit', '-q', '-m', 'more');
-  assertRefused(/has commits here/, 'flak', rebased);
-});
-
 /** What `pr clean flak` says in a clone whose branch is still at the commit before the merge queue rebased it, if the PR's stamps moved to `stampedAt`. */
 async function cleaned(t: TestContext, stampedAt: 'merged' | 'other') {
   const { root, merged: before } = mergedBranch(t), after = git(root, 'rev-parse', 'main');

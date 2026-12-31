@@ -132,7 +132,7 @@ function main([what, number, ...words]: string[]): void {
   // The stamp is for what is on GitHub, so that has to be what was looked at here.
   if (run('git', 'status', '--porcelain')) fail('There are uncommitted changes here: commit and push them first.');
   const here = run('git', 'rev-parse', 'HEAD');
-  if (here !== commit) fail(`The PR's last commit is ${commit.slice(0, 7)}, but ${here.slice(0, 7)} is checked out here. Push first; or, if the merge queue has rebased it, get that: git fetch origin, then git reset --hard to the PR's branch there.`);
+  if (here !== commit) fail(`The PR's last commit is ${commit.slice(0, 7)}, but ${here.slice(0, 7)} is checked out here: push, or git pull --rebase, first.`);
   if (stamp === 'review' && !reviews.some(isReview)) fail('No review that starts with "Adversarial review" is posted on the PR (/adversarial-review, step 4).');
   const stamped = withStamp(body, stamp, commit, note);
   if (stamped === body) fail('The description already has exactly this stamp. To repeat the check, word the stamp differently.');

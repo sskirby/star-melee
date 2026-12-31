@@ -16,7 +16,7 @@ Merge with `mise run pr merge <number>`: it waits for the checks, refuses if any
 (`tools/merge-queue.ts`), squashes exactly the commit it checked, and waits for the live site. Don't rebase beforehand to keep up: when its turn comes, the
 command rebases the branch onto `main` (`tools/bring-in-main.ts`), puts your `PROTOCOL_VERSION` after `main`'s, records the fights again if both changed them, moves the
 stamps along, saying so in them, and waits for CI on the result. If you are told to rebase it yourself, do (how: `CLAUDE.md`, Merging). If that had a conflict, have the new commit reviewed and verified
-as the skills say; if not, the command moves the stamps along. Once the command has rebased a branch, yours is out of date: before any fix, `git fetch origin && git reset --hard origin/<branch>`. It can take longer than one command may run: start it in the background, or run it again: when it is cut off, its place is kept for four minutes.
+as the skills say; if not, the command moves the stamps along. Once the command has rebased a branch, yours is out of date: before any fix, `git pull --rebase` (never a plain `git pull`, which can merge). It can take longer than one command may run: start it in the background, or run it again: when it is cut off, its place is kept for four minutes.
 If `tools/bring-in-main.ts` on the branch doesn't rebase yet, or isn't there, run the command from a checkout of `main`: the older one merges `main` in, or goes past the queue.
 If the PR changes `.github/workflows/`, `tools/pr.ts`, `tools/stamp.ts` or one of the two tools of the queue, it can
 change its own checks: read that change first, and merge from a checkout of `main`, adding `--read-checks`.

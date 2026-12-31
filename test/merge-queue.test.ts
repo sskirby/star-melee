@@ -328,27 +328,35 @@ test('a hook that refuses rebases does not stop the merge queue', async (t) => {
   assert.ok(done.ok, done.said);
 });
 
-/** A PR of two authors that becomes one commit when it is rebased, by the committer `Committer`. */
-async function madeOne(t: TestContext) {
+/** A PR of two authors, helped by these people (the first of them with both of its commits), that becomes one commit when it is rebased, by the committer `Committer`. */
+function madeOne(t: TestContext, ...helped: string[]) {
+  const trailers = (names: string[]) => names.map((name) => `--trailer=Co-Authored-By: ${name}`);
   const r = repo(t, { 'a.txt': 'mine\n' }, { 'a.txt': 'theirs\ntwo\n' });
   r.git('checkout', '--quiet', 'flak');
+  if (helped.length) r.git('commit', '--quiet', '--amend', '--no-edit', ...trailers(helped));
   writeFileSync(path.join(r.root, 'a.txt'), BASE['a.txt']);
   writeFileSync(path.join(r.root, 'd.txt'), 'mine\n');
   r.git('add', '-A');
-  r.git('commit', '--quiet', '--author', 'Second <second@example.com>', '-m', 'more');
+  r.git('commit', '--quiet', '--author', 'Second <second@example.com>', '-m', 'more', ...trailers(helped.slice(0, 1)));
   const head = r.git('rev-parse', 'HEAD');
-  r.git('push', '--quiet', 'origin', 'flak');
+  r.git('push', '--quiet', '--force', 'origin', 'flak');
   r.git('checkout', '--quiet', 'main');
   return { ...r, head };
 }
 
 test('a PR that becomes one commit keeps all its authors', async (t) => {
-  const r = await madeOne(t), { commit } = await bringIn(r.root, r.head, r.main, recordNothing);
+  const r = madeOne(t), { commit } = await bringIn(r.root, r.head, r.main, recordNothing);
   assert.equal(r.git('log', '-1', '--format=%an|%cn|%(trailers:key=Co-authored-by,valueonly)', commit), 'Second|Committer|Author <author@example.com>');
 });
 
+test('a PR that becomes one commit names everybody who helped with its commits once', async (t) => {
+  const r = madeOne(t, 'Claude <claude@example.com>', 'Helper <helper@example.com>'), { commit } = await bringIn(r.root, r.head, r.main, recordNothing);
+  const names = r.git('log', '-1', '--format=%(trailers:key=Co-authored-by,valueonly)', commit).split('\n').map((l) => l.split(' ')[0]);
+  assert.deepEqual(names.sort(), ['Author', 'Claude', 'Helper']);
+});
+
 test('a PR that becomes one commit still goes to main under its own title', async (t) => {
-  assert.equal((await merge(await madeOne(t))).title, 'Flak (#7)');
+  assert.equal((await merge(madeOne(t))).title, 'Flak (#7)');
 });
 
 test('a PR whose only commit is a merge with changes of its own is rebased too', async (t) => {
