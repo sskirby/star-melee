@@ -210,6 +210,9 @@ export class MatchUsage {
     this.nextFight();
   }
 
+  /** Tells this match from all others, here and in the usage service's database (match_id). */
+  get id(): string { return this.row.match_id; }
+
   /** A fight of it begins, or the same one goes on. */
   nextFight(): void {
     if (this.fights.at(-1)?.world !== this.game.world) this.fights.push(new FightUsage(this.game, this.fights.length));
