@@ -429,6 +429,16 @@ for (const [what, said, told, reported] of [
   });
 }
 
+test('an answer that says nothing of deleting is reported with its status', async () => {
+  const p = await menu();
+  await p.game.gauntlet.leaderboard.send(run(1), 'Ann');
+  clearReports();
+  answer = () => ({ error: 'secrets' });
+  p.game.gauntlet.deleteSent();
+  await settle();
+  assert.deepEqual(errors.map(({ err, tags }) => [err.message, tags.why]), [['Runs can\'t be deleted from the leaderboard', '200']]);
+});
+
 test('what could not be deleted is deleted by pressing again', async () => {
   const p = await menu();
   await p.game.gauntlet.leaderboard.send(run(1), 'Ann');

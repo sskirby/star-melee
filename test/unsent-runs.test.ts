@@ -166,7 +166,7 @@ test('the owner hears once that runs can\'t be sent', async () => {
   assert.deepEqual(errors.map(({ err, tags }) => [err.message, tags]), [['A run can\'t be sent to the leaderboard', { why: 'down' }]]);
 });
 
-for (const [why, body] of [['breaks down', '{"error":"broken"}'], ['is full', '{"error":"full"}'], ['is replaced by a page of Cloudflare\'s', '<html>Bad gateway']]) {
+for (const [why, body] of [['breaks down', '{"error":"broken"}'], ['is full', '{"error":"full"}'], ['answers with a page', '<html>Bad gateway']]) {
   test(`while the service ${why}, a run waits, and the game reports nothing`, async () => {
     answer = () => new Response(body, { status: 503 });
     const p = await failedForLong();
@@ -174,6 +174,25 @@ for (const [why, body] of [['breaks down', '{"error":"broken"}'], ['is full', '{
     assert.equal(errors.length, 0);
   });
 }
+
+test('a run whose third try met a broken service is reported once it fails for another reason, and only once', async () => {
+  const p = await menu(saved({ run: run(1), name: 'Ann', at: AT, tries: 2 }));
+  answer = () => new Response('{"error":"broken"}', { status: 500 });
+  await pass(3);
+  assert.deepEqual([inBrowser(p)[0].tries, errors.length], [3, 0]);
+  answer = () => new Response('{"error":"secret"}', { status: 400 });
+  for (const seconds of [60, 300, 300]) await pass(seconds);
+  assert.ok(inBrowser(p)[0].tries > 4);
+  assert.equal(errors.length, 1);
+});
+
+test('a run that was reported is not reported on the next visit', async () => {
+  const first = await failedForLong();
+  assert.equal(errors.length, 1);
+  await menu(first.page.localStorage.all());
+  await pass(3);
+  assert.equal(errors.length, 1);
+});
 
 test('the owner hears of a run that is always sent too often', async () => {
   answer = () => new Response('{"error":"too-often"}', { status: 429 });

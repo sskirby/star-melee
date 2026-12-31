@@ -119,7 +119,8 @@ whenever a run doesn't pass. If that one doesn't pass either, the check itself h
 A report names what sent it as its release: the commit of the check, or the service's version at Cloudflare, with the time it was deployed.
 Why Claude gave no verdict is a short code there (`codeOf`, `tools/leaderboard-names.ts`), and as `reasonOf` puts it in the job's log.
 
-The game reports none of the service's 5xx answers, as the service does. So nobody hears of those that Cloudflare gives in its place, when it can't start at all.
+The game reports none of the 5xx answers, as the service does. But the service says nothing when it can't start at all, or when Cloudflare stops it for taking too long,
+and Cloudflare answers in its place. A browser may not let the game read such an answer: then it looks like a service out of reach, which the game only logs, but for a run that failed to be sent three times.
 
 Sentry keeps each kind in one issue. Resolve it when it is dealt with, and it comes back when it happens again.
 

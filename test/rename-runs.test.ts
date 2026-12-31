@@ -202,6 +202,12 @@ for (const [why, answer, how, reports] of [
   });
 }
 
+test('a service that refuses to rename is reported with its status', async () => {
+  said = { status: 400, body: { error: 'secret' } };
+  await renamed();
+  assert.deepEqual(errors.map(({ err, tags }) => [err.message, tags.why]), [['Runs can\'t be renamed on the leaderboard', '400']]);
+});
+
 test('a name that is always refused is pointed out before a run is sent under it', async () => {
   const p = await goodRun();
   p.game.setMyName('fuck');

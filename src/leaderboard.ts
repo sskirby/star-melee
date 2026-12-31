@@ -452,8 +452,9 @@ export class Leaderboard {
     else if (outcome === 'name') this.unsent.change(run, { badName: true });
     else if (now && alone && !(outcome === 'too-often' && othersSent)) {
       const tries = now.tries + 1;
-      if (tries === TRIES_ALONE && !isServicesTrouble(status)) reportError(new Error('A run can\'t be sent to the leaderboard'), { why: outcome });
-      this.unsent.change(run, { tries });
+      const report = tries >= TRIES_ALONE && !now.reported && !isServicesTrouble(status);
+      if (report) reportError(new Error('A run can\'t be sent to the leaderboard'), { why: outcome });
+      this.unsent.change(run, { tries, ...(report && { reported: true }) });
     }
     if (onScreen) {
       this.sending = outcome;
