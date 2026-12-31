@@ -3,14 +3,16 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { setOut } from './campaign-game.ts';
 import { openGame, type BareGame } from './bare-game.ts';
-import { Campaign, campaignRules, type Outcome, parseCampaign } from '../src/campaign/campaign.ts';
+import { Campaign, type Outcome, parseCampaign } from '../src/campaign/campaign.ts';
+import { campaignRules } from '../src/config/campaign-rules.ts';
 import { foeName } from '../src/campaign/campaign-battle.ts';
 import { actionsAt, factOf, hasWorkLeft, hexInfo, outcomeText } from '../src/campaign/campaign-words.ts';
 import { loadConfig } from '../src/config/config.ts';
 import { hexDistance } from '../src/maths/hex.ts';
 import { captainOf, placesToTell, shipTrade, tradeShip } from '../src/campaign/rival.ts';
 import { tweakedReadJson } from '../src/config/tweaks.ts';
-import { equip, readJson } from './helpers.ts';
+import { readJson } from './helpers.ts';
+import { equip } from './equipped.ts';
 import type { CampaignPlace } from '../src/config/types.ts';
 
 const loaded = loadConfig(readJson), { ships, gauntlet: { upgrades } } = loaded, shipped = campaignRules(loaded);

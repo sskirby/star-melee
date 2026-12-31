@@ -1,14 +1,16 @@
 // How many ships fight at a time in the campaign, and the aces of its fleet: names and perks for ships that win. (The ark's mods: ark-mods.test.ts.)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Campaign, campaignRules, type CampaignRules, parseCampaign, type FleetShip, type Outcome, type Place } from '../src/campaign/campaign.ts';
+import { Campaign, parseCampaign, type FleetShip, type Outcome, type Place } from '../src/campaign/campaign.ts';
+import { campaignRules, type CampaignRules } from '../src/config/campaign-rules.ts';
 import { pickMod } from '../src/campaign/ark-mods.ts';
 import { flewIn } from '../src/campaign/campaign-battle.ts';
 import { actionsAt, atOnceText, hexInfo, optionText, outcomeText } from '../src/campaign/campaign-words.ts';
 import { loadConfig } from '../src/config/config.ts';
 import { lend, nextTurn, questsOf } from '../src/campaign/quests.ts';
 import { worldOf } from './campaign-player.ts';
-import { equip, readJson, shipById } from './helpers.ts';
+import { readJson, shipById } from './helpers.ts';
+import { equip } from './equipped.ts';
 import { hexesOf, type Hex } from '../src/maths/hex.ts';
 import type { CampaignGift, CampaignPlace } from '../src/config/types.ts';
 

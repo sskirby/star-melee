@@ -3,7 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { teamSeats } from '../src/sim/seats.ts';
-import { Campaign, campaignRules, type CampaignRules } from '../src/campaign/campaign.ts';
+import { Campaign } from '../src/campaign/campaign.ts';
+import { campaignRules, type CampaignRules } from '../src/config/campaign-rules.ts';
 import { crewLeft, flewIn } from '../src/campaign/campaign-battle.ts';
 import { battleResult, holdText, optionText } from '../src/campaign/campaign-words.ts';
 import { loadConfig } from '../src/config/config.ts';
@@ -19,7 +20,8 @@ import { setOut } from './campaign-game.ts';
 import { byId, calm, run, weightless, seated } from './arena.ts';
 import { openGame, type BareGame } from './bare-game.ts';
 import { worldOf } from './campaign-player.ts';
-import { readJson, wellEquipped } from './helpers.ts';
+import { readJson } from './helpers.ts';
+import { wellEquipped } from './equipped.ts';
 import { battleTheme } from '../src/fight-setup/battle-setting.ts';
 
 const loaded = loadConfig(readJson), { ships, game } = loaded, campaign = campaignRules(loaded);

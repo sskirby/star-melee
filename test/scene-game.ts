@@ -5,7 +5,7 @@ import type { Object3D } from 'three';
 import { setOut } from './campaign-game.ts';
 import { openGame } from './bare-game.ts';
 import { byId } from './arena.ts';
-import { wellEquipped } from './helpers.ts';
+import { wellEquipped } from './equipped.ts';
 import type { Game } from '../src/app/main.ts';
 import type { Ship } from '../src/sim/entities.ts';
 

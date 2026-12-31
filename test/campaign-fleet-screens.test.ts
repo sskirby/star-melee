@@ -6,7 +6,7 @@ import type { BareGame } from './bare-game.ts';
 import type { Campaign } from '../src/campaign/campaign.ts';
 import { factionsOf, shipPick } from '../src/campaign/factions.ts';
 import { picksText } from '../src/campaign/campaign-words.ts';
-import { equip } from './helpers.ts';
+import { equip } from './equipped.ts';
 import { KEPT, arkAt, assertStarts, atTheLeech, campaign, leechBeaten, lose, mapAfterTheWin } from './campaign-game.ts';
 
 /** The ships to build are listed. */

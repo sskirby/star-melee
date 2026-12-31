@@ -1,11 +1,10 @@
 // Each part of the game that can break while the rest goes on, broken on purpose: what of it reaches Sentry, and with what
 // to mend it by. A new part that can fail this way gets a test here. What the page says before the game runs:
 // test/page-start.test.ts. That the pictures, the drawing and the other pages are really watched: e2e/telemetry.spec.ts.
-import { clearReports, device, errors, logs, options, trail } from './fakes/reports.ts'; // (first: see there)
+import { clearReports, device, errors, logs, options, PROTOCOL, trail } from './fakes/reports.ts'; // (first: see there)
 import { beforeEach, test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame } from './bare-game.ts';
-import { PROTOCOL_VERSION } from '../src/online/protocol.ts';
 import { reportShaders } from '../src/telemetry/gpu-reports.ts';
 import { reportSurvived, setOwnShips, tellOfGame } from '../src/telemetry/telemetry.ts';
 import type { TextureJob } from '../src/render/textures/texgen.ts';
@@ -24,7 +23,7 @@ const said = () => options.beforeSend({ tags: { where: 'test' } });
 
 test('every report says the balance version, the protocol version and the visit', () => {
   const { balance, protocol, visit } = device.tags;
-  assert.deepEqual([balance, protocol, visit.length], ['unknown', String(PROTOCOL_VERSION), 16]);
+  assert.deepEqual([balance, protocol, visit.length], ['unknown', String(PROTOCOL), 16]);
   assert.equal(device.attributes.visit, visit);
 });
 

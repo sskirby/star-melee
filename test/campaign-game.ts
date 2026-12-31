@@ -5,7 +5,7 @@ import { NO_RECORD, StartsStore } from '../src/campaign/campaign-starts.ts';
 import { hexesOf } from '../src/maths/hex.ts';
 import type { Config } from '../src/config/types.ts';
 import type { Campaign, Place } from '../src/campaign/campaign.ts';
-import { wellEquipped } from './helpers.ts';
+import { wellEquipped } from './equipped.ts';
 
 export const KEPT = 'starMelee.campaign';
 

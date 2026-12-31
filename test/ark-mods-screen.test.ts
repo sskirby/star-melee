@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { levelOf, modsAboard, raisingCost, refundOf } from '../src/campaign/ark-mods.ts';
-import { equip } from './helpers.ts';
+import { equip } from './equipped.ts';
 import { KEPT, arkAt, assertStarts, campaign } from './campaign-game.ts';
 
 /** The ark's list is open, with these mods aboard, 100 metal, and these mods to pick from. */

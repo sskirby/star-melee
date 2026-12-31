@@ -1,7 +1,8 @@
 // The rules of the campaign (src/campaign/campaign.ts), on small maps made for each test, and the shipped one played by a computer.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Campaign, campaignRules, type CampaignRules, parseCampaign, redrawsOf, type CampaignState, type Outcome, type Place } from '../src/campaign/campaign.ts';
+import { Campaign, parseCampaign, redrawsOf, type CampaignState, type Outcome, type Place } from '../src/campaign/campaign.ts';
+import { campaignRules, type CampaignRules } from '../src/config/campaign-rules.ts';
 import { caughtBy, crewLeft } from '../src/campaign/campaign-battle.ts';
 import { type DominionNews, raidersOf, turnsOf, wayOf } from '../src/campaign/dominion.ts';
 import { hexDistance, hexesOf, sameHex, type Hex } from '../src/maths/hex.ts';
@@ -11,7 +12,8 @@ import { damageShip } from '../src/sim/damage.ts';
 import { calm, run, seated } from './arena.ts';
 import { improved, takes } from '../src/fight-setup/improvements.ts';
 import { flyBattle, playTurn, worldOf } from './campaign-player.ts';
-import { readJson, shipById, unsigned, wellEquipped } from './helpers.ts';
+import { readJson, shipById, unsigned } from './helpers.ts';
+import { wellEquipped } from './equipped.ts';
 import { optionText, outcomeText } from '../src/campaign/campaign-words.ts';
 import type { CampaignGuards, CampaignPlace, PlaceGuards, ShipSignature } from '../src/config/types.ts';
 

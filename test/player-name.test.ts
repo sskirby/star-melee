@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cleanName, MAX_NAME, typedName } from '../src/settings/player-name.ts';
 import { openGame, type BareGame } from './bare-game.ts';
-import { seatHeld } from './helpers.ts';
+import { seatHeld } from './seat-held.ts';
 import type { NetLink } from '../src/online/net.ts';
 import { PROTOCOL_VERSION, type Received, type StartInfo, SPECTATOR } from '../src/online/protocol.ts';
 
