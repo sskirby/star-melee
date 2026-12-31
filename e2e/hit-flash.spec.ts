@@ -44,7 +44,7 @@ test('a hit lights up the hull of the ship that took it, and leaves a decloak or
     });
     // A decloak flash is under way on the ship that is about to be hit.
     w.emit({ type: 'decloak', id: a.id, x: a.x, y: a.y });
-    r.render(w, 1 / 60);
+    passTime(1);
     const shell = r.abilityFx.auras.get(a.id)!.shell;
     w.damageShip(a, 6);
     w.events = w.events.filter((e) => e.type === 'hit' && ((e.x = 0), (e.y = 0), true));

@@ -18,10 +18,11 @@ declare global {
     setOut(seed: number): void;
     /**
      * Do this without painting: for frames on the way to the one that a test looks at. three.js does all its work, but the software GPU gets
-     * none, which it might still be at in the next test. The first frame also paints what hulls mirror, once for all: a test that looks at how
-     * they shine calls `renderer.prepare()` before this.
+     * none, which it might still be at in the next test. What is painted once and kept stays blank if it falls in here: the pictures of ships and
+     * places, and what hulls mirror (in the first frame, and in the first after the GPU was reset), which `renderer.prepare()` paints beforehand.
+     * `frames` can't be async: what comes after its first `await` would be painted.
      */
-    unpainted<T>(frames: () => T): T;
+    unpainted(frames: () => void): void;
   }
 }
 
@@ -67,7 +68,7 @@ export async function openGame(page: Page, { tweaks, site = '/', query = '', ref
     window.unpainted = (frames) => {
       const gl = WebGL2RenderingContext.prototype, calls = ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements', 'clear', 'blitFramebuffer'] as const, real = calls.map((call) => gl[call]);
       for (const call of calls) gl[call] = () => {};
-      try { return frames(); } finally { calls.forEach((call, i) => Object.assign(gl, { [call]: real[i] })); }
+      try { frames(); } finally { calls.forEach((call, i) => Object.assign(gl, { [call]: real[i] })); }
     };
     window.setOut = (seed) => {
       const { campaign } = window.starMelee;

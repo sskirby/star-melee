@@ -489,8 +489,9 @@ test('a config that asks for the most stars and explosions it may still draws, w
     k.tick(1 / 60);
     r.spawnParticles(0, 0, 1e9, '#ffffff', 10, 5);
     r.explosions.ship(0, 0, 50, '#ffffff', null);
-    return { particles: r.pool.live, puffs: r.explosions.sprites.length };
+    return { particles: r.pool.live, puffs: r.explosions.sprites.length, blasts: r.explosions.pending.length };
   });
   expect(made.particles).toBe(4000);
-  expect(made.puffs).toBeLessThan(1000);
+  expect(made.puffs).toBeLessThan(500);
+  expect(made.blasts).toBeLessThanOrEqual(50);
 });
