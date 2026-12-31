@@ -172,6 +172,15 @@ test.describe('on a phone with a notch', () => {
     expect(await page.locator('#campaign').evaluate((el) => getComputedStyle(el, '::before').width)).toBe('844px');
   });
 
+  test('the bar behind the button of a page that scrolls reaches the edges of the glass, but nothing else on it does', async ({ page }) => {
+    await page.evaluate(() => window.starMelee.openSidePage('settings'));
+    const bar = page.locator('#settings > :has(> #btn-settings-close)');
+    await expect(bar).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    expect(await bar.evaluate((el) => { const { left, right } = el.getBoundingClientRect(); return [left, innerWidth - right]; })).toEqual([0, 0]);
+    expect(Math.min(...await fromSides(page, '#settings > .grid'))).toBeGreaterThanOrEqual(NOTCH);
+    expect(await page.locator('#settings').evaluate((el) => el.scrollWidth - el.clientWidth), 'scrolls sideways').toBe(0);
+  });
+
   test('the numbers of a countdown are placed by all of the glass, as the ships are', async ({ page }) => {
     await openGame(page, { countdown: true });
     await page.evaluate(() => { const g = window.starMelee; g.startMatch({ humans: [true, false] }); });
@@ -1078,9 +1087,28 @@ test('on a phone too short for the menu, Fight! stays in view as it scrolls', as
   await page.setViewportSize({ width: 568, height: 232 });
   await openGame(page);
   for (const down of [false, true]) {
-    await page.locator('#menu').evaluate((el, down) => { el.scrollTop = down ? el.scrollHeight : 0; }, down);
+    await page.locator('#players-room').evaluate((el, down) => { el.scrollTop = down ? el.scrollHeight : 0; }, down);
     await expect(page.locator('#btn-fight')).toBeInViewport({ ratio: 1 });
   }
+});
+
+test('on a phone too low for a large team online, the columns scroll above the menu\'s buttons, not behind them', async ({ page }) => {
+  await page.setViewportSize({ width: 667, height: 311 });
+  await openGame(page);
+  await page.evaluate(() => {
+    const g = window.starMelee;
+    g.connectOnline({ send() {}, close() {} } as unknown as NetLink, 0, 'TEST');
+    g.setMode('melee');
+    g.seating.setSides('pve');
+    for (let i = 0; i < 2; i++) g.seating.addSeat('computer');
+    g.render();
+  });
+  const room = page.locator('#players-room');
+  expect(await room.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(20);
+  await room.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+  expect(await page.evaluate(() => { const at = (sel: string) => document.querySelector(sel)!.getBoundingClientRect(); return at('#menu-bar').top - at('#players-room').bottom; })).toBeGreaterThanOrEqual(0);
+  expect(await page.locator('#menu').evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
+  await expect(page.locator('#menu-bar')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
 });
 
 test('the way to the config editor is on a tablet for everyone, on a phone only for who has tweaks', async ({ page }) => {
