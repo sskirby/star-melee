@@ -115,6 +115,24 @@ test('code that moves to a directory is a change of the balance only if a rule i
   assert.equal(addedByMove(CODE, without), 1, 'one that is gone, though that file has the same');
 });
 
+/** What a commit adds to the version that takes a rule's code from `was` to `is`, with other settings for the formatter or not. */
+function addedByCode(was: string, is: string, { newFormat }: { newFormat: boolean }): number {
+  const RULES = 'src/gauntlet/gauntlet.ts', FORMATTER = 'biome.json';
+  git('rm', '-qr', '--ignore-unmatch', RULES, FORMATTER);
+  const before = commit({ [RULES]: was, [FORMATTER]: 'old' }); // (counting from here saves going through all the commits of the other tests)
+  commit({ [FIGHTS]: before }); // the first change, which makes no version 2
+  commit({ [RULES]: is, ...(newFormat ? { [FORMATTER]: 'new' } : {}) });
+  return balanceOf(repo, 'HEAD', before)! - 1;
+}
+const PACKED = 'type A = 1 | 2;\nconst worth = (n) => { return n && f(1, 2) };\n';
+const LAID_OUT = 'type A =\n  | 1\n  | 2;\nconst worth = (n) => {\n  return (\n    n &&\n    f(\n      1,\n      2,\n    )\n  );\n};\n';
+
+test('code that a new formatter lays out anew is no change of the balance', () => assert.equal(addedByCode(PACKED, LAID_OUT, { newFormat: true }), 0));
+
+test('a rule that changes along with the formatter counts', () => assert.equal(addedByCode(PACKED, LAID_OUT.replace('1,', '3,'), { newFormat: true }), 1));
+
+test('brackets that change a sum count', () => assert.equal(addedByCode('const sum = (a + b) * c;\n', 'const sum = a + b * c;\n', { newFormat: false }), 1));
+
 test('a branch merged with all its commits is one change', () => {
   const was = version()!;
   git('switch', '-qc', 'branch');
