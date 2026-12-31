@@ -78,13 +78,16 @@ test('a battle behind the menu that can\'t be set up is not taken for the player
   assert.ok('in_background' in said().contexts.game);
 });
 
-test('an error in a gauntlet says which fight it was', async () => {
+test('an error in a gauntlet says which fight it was, at what stop, and with which upgrades', async () => {
   const { game } = await openGame();
   game.setMode('gauntlet');
   game.startMatch({ seed: 1 });
-  const { game: now } = said().contexts;
-  for (const [name, value] of Object.entries(game.gauntlet.reportInfo())) assert.equal(now[name], value, name);
-  assert.ok(Object.keys(game.gauntlet.reportInfo()).length);
+  const run = game.gauntlet.run!;
+  game.gauntlet.fightOver({ crew: [run.ship.crew, 0] } as never);
+  game.gauntlet.choose(0);
+  game.gauntlet.choose(0); // (the way)
+  const { gauntlet_fight, gauntlet_stop, upgrades } = said().contexts.game;
+  assert.deepEqual([gauntlet_fight, gauntlet_stop, upgrades], ['2', run.stop.kind, run.upgrades[0].id]);
 });
 
 test('an error on the menu says which screen was up', async () => {

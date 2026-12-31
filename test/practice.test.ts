@@ -184,7 +184,7 @@ test('whoever is lost on the range comes back, and no result comes up', async ()
 
 test('practising is not recorded', async () => {
   const { game } = await afterLosses();
-  assert.deepEqual(game.recording, null);
+  assert.equal(game.recording, null);
   assert.equal(game.matchStats!.info.ships, undefined, 'the ships change');
 });
 
