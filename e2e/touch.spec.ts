@@ -88,20 +88,19 @@ test('the stick turns the ship to where it points and thrusts when pushed far; b
 });
 
 // (That Safari then stays on the page was seen in Apple's simulator: Chromium has no such swipe.)
-for (const [where, x] of [['at the very edge', 3], ['on the resting stick', 24]] as const) test(`a thumb that lands near the left edge, ${where}, steers and is refused to Safari, which would go back a page`, async ({ page }) => {
+test('a thumb that lands near the left edge steers and is refused to Safari, which would go back a page', async ({ page }) => {
   await openGame(page);
   await page.evaluate(() => {
     const k = window.kirbyMelee;
     k.startMatch({ ships: [k.config.ships[0].id, k.config.ships[1].id], humans: [true, false], seed: 7 });
-    // (The window never hears of a touch on the resting stick, which is gone by then.)
     const refuse = Event.prototype.preventDefault;
     TouchEvent.prototype.preventDefault = function () { refuse.call(this); if (this.type === 'touchstart') document.body.dataset.refused = String(this.defaultPrevented); };
   });
   await tick(page);
   const cdp = await page.context().newCDPSession(page);
   const { y } = await centre(page, '#touch-rest > div');
-  await touch(cdp, 'touchStart', [{ x, y, id: 1 }]);
-  await touch(cdp, 'touchMove', [{ x: x + 70, y, id: 1 }]);
+  await touch(cdp, 'touchStart', [{ x: 3, y, id: 1 }]);
+  await touch(cdp, 'touchMove', [{ x: 73, y, id: 1 }]);
   await expect.poll(() => held(page)).toMatchObject({ thrust: true });
   await expect(page.locator('body')).toHaveAttribute('data-refused', 'true');
 });
@@ -121,6 +120,64 @@ test('of two fingers that land at once, the one near the left edge is refused to
       return land.defaultPrevented;
     });
   })).toEqual([true, true, false]);
+});
+
+/** Is a finger that lands here, this near the left edge, refused to the browser? */
+const refusedAt = (page: Page, sel: string, clientX = 5) => page.locator(sel).evaluate((target, clientX) => {
+  const land = new TouchEvent('touchstart', { cancelable: true, bubbles: true, changedTouches: [new Touch({ identifier: 1, target, clientX, clientY: 200 })] });
+  target.dispatchEvent(land);
+  return land.defaultPrevented;
+}, clientX);
+
+test('a finger near the left edge can\'t swipe back from the pause screen', async ({ page }) => {
+  await openGame(page);
+  await page.evaluate(() => { const g = window.kirbyMelee; g.startMatch(); g.tick(1 / 60); g.togglePause(); });
+  expect(await refusedAt(page, '#pause')).toBe(true);
+});
+
+test('the pause screen still scrolls from a little way in from the left edge', async ({ page }) => {
+  await openGame(page);
+  await page.evaluate(() => { const g = window.kirbyMelee; g.startMatch(); g.tick(1 / 60); g.togglePause(); });
+  expect(await refusedAt(page, '#pause', 15)).toBe(false);
+});
+
+test('a finger near the left edge of the menu may swipe back', async ({ page }) => {
+  await openGame(page);
+  expect(await refusedAt(page, '#menu')).toBe(false);
+});
+
+test('a button at the left edge of the pause screen still takes a tap', async ({ page }) => {
+  await openGame(page);
+  await page.evaluate(() => { const g = window.kirbyMelee; g.startMatch(); g.tick(1 / 60); g.togglePause(); });
+  await page.locator('#btn-resume').evaluate((b) => { Object.assign(b.style, { position: 'fixed', left: '0', top: '150px' }); });
+  await page.touchscreen.tap(10, 160);
+  await expect(page.locator('#pause')).toBeHidden();
+});
+
+test('a button that is pressed for long clicks as the finger lifts, and the browser adds no click', async ({ page }) => {
+  await openGame(page);
+  await page.evaluate(() => window.addEventListener('touchend', (e) => { (window as { lifted?: Event }).lifted = e; }));
+  const cdp = await page.context().newCDPSession(page);
+  await touch(cdp, 'touchStart', [{ ...await centre(page, '#btn-settings'), id: 1 }]);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [], timestamp: Date.now() / 1000 + 0.7 });
+  await expect(page.locator('#settings')).toBeVisible();
+  expect(await page.evaluate(() => (window as { lifted?: Event }).lifted!.defaultPrevented)).toBe(true);
+});
+
+/** How often the gear on the menu is clicked by a press of 0.7 s. `cancelable`: false for a finger that stops a gliding list, which is how a browser tells of it. */
+const clicksOfLongPress = (page: Page, cancelable: boolean) => page.locator('#btn-settings').evaluate((target, cancelable) => {
+  let clicks = 0;
+  target.addEventListener('click', () => clicks++);
+  const { x, y, width, height } = target.getBoundingClientRect(), changedTouches = [new Touch({ identifier: 1, target, clientX: x + width / 2, clientY: y + height / 2 })];
+  for (const [type, timeStamp] of [['touchstart', 1000], ['touchend', 1700]] as const) {
+    target.dispatchEvent(Object.defineProperty(new TouchEvent(type, { cancelable, bubbles: true, changedTouches }), 'timeStamp', { value: timeStamp }));
+  }
+  return clicks;
+}, cancelable);
+
+test('a finger that stops a gliding list presses no button, however long it rests on one', async ({ page }) => {
+  await openGame(page);
+  expect([await clicksOfLongPress(page, false), await clicksOfLongPress(page, true)]).toEqual([0, 1]);
 });
 
 test('a thumb on the resting stick steers, also when that has moved to above where the stick can be used', async ({ page }) => {
@@ -1415,6 +1472,32 @@ test('a tap leaves no focus ring behind, and a key brings it back', async ({ pag
   await page.keyboard.press('Enter');
   await page.locator('#btn-host').focus();
   expect(await ring('#btn-host')).toBe('none');
+});
+
+test('on the narrowest phone the button for repair crates shows how many are left', async ({ page }) => {
+  await page.setViewportSize({ width: 667, height: 311 });
+  await openGame(page);
+  await page.evaluate(() => {
+    const g = window.kirbyMelee;
+    g.setMode('campaign');
+    window.setOut(7);
+    const { state } = g.campaign.run!;
+    Object.assign(state, { ark: { ...state.flagship }, mods: [{ id: 'crates', level: 3 }] });
+    g.campaign.onMap((c) => c.attackFlagship());
+    g.startsIn = 0;
+    g.tick(1 / 60);
+    g.campaign.askArk();
+    g.render();
+  });
+  const button = page.locator('#btn-help-crate');
+  await expect(button).toHaveText('Repair crate ×2');
+  // How far its words reach, cut off or not, and where the room for them ends.
+  const { words, end } = await button.evaluate((b) => {
+    const text = document.createRange(), { paddingRight, borderRightWidth } = getComputedStyle(b);
+    text.selectNodeContents(b);
+    return { words: Math.max(...[...text.getClientRects()].map((r) => r.right)), end: b.getBoundingClientRect().right - parseFloat(paddingRight) - parseFloat(borderRightWidth) };
+  });
+  expect(words).toBeLessThan(end + 0.1); // (a hair for rounding)
 });
 
 /** How high the area is where a finger hits each of the buttons `sel` finds, and the buttons of the menu that something else covers a corner of. */

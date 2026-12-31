@@ -4,6 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { inALine, readJson } from './helpers.ts';
 import { openGame, words, type BareGame } from './bare-game.ts';
+import { campaign, inPlanetBattle } from './campaign-game.ts';
+import { browser, meet } from './room.ts';
 
 const humans = (p: BareGame) => p.game.picks.map((pick) => pick.human);
 const clickPilot = (p: BareGame, i: number, name: 'Human' | 'Computer') => { p.game.setHuman(i, name === 'Human'); p.tick(); };
@@ -846,4 +848,18 @@ test('the menu button on a result says Esc and answers to it, when the pause key
   p.assertSays('btn-menu', '(Esc)');
   p.press('Escape');
   assert.equal(p.game.state, 'menu');
+});
+
+/** Where a player may be when Safari takes them back to the page before, and whether that loses something. */
+const LEAVING: [string, () => Promise<{ p: BareGame }>, boolean][] = [
+  ['on the menu', async () => ({ p: await openGame() }), false],
+  ['in a fight that is paused', async () => ({ p: await paused() }), true],
+  ['between two fights of the gauntlet', between, true],
+  ['on the campaign\'s map, which is saved', campaign, false],
+  ['in a battle of the campaign', inPlanetBattle, true],
+  ['in an online room, picking ships', async () => { const p = await openGame(); await meet(p.game, await browser()); return { p }; }, true],
+];
+for (const [where, get, loses] of LEAVING) test(`leaving the page ${loses ? 'loses something' : 'loses nothing'} ${where}`, async () => {
+  const { p } = await get();
+  assert.equal(p.game.leavingLoses, loses);
 });

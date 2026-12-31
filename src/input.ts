@@ -215,3 +215,10 @@ export function watchTouch(onChange: (touch: boolean) => void): boolean {
   }, { capture: true });
   return touch;
 }
+
+/** How near the left edge of the page, in px, Safari takes a finger that is dragged to the right for a swipe back to the page before (seen up to 6 px in Apple's simulator, iOS 27.3), with room to spare. No wider, as nothing scrolls from there while touches are refused. */
+const SWIPE_BACK = 12;
+/** Keeps Safari from leaving the page by a swipe back while that would lose something (`loses`). (Pointer events come all the same, and a `Button` clicks by itself then.) */
+export function refuseSwipesBack(loses: () => boolean): void {
+  window.addEventListener('touchstart', (e) => { if (loses() && Array.from(e.changedTouches).some((t) => t.clientX < SWIPE_BACK)) e.preventDefault(); }, { capture: true, passive: false });
+}
