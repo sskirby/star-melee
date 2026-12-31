@@ -36,15 +36,15 @@ Three browsers (host, guest, one spectator), covering:
   (a host whose page reloads does the same, with the world that it kept),
 - a gauntlet's host that plays on with the computer in the place of its only guest, who comes back to a paused match,
 - a guest among others (up to four can play): the host never waits for it, leaves it behind where it would otherwise
-  have to, and takes it back in without a pause. So it does with one who looks elsewhere, whose connection stays: what that one sent before it was
-  sent the world again may still come after. The others aren't modelled, as the host deals with each guest apart.
+  have to, and takes it back in without a pause. So it does with one who looks elsewhere. The connection of either may still be there, so what it sent before it was
+  sent the world again may come after. The others aren't modelled, as the host deals with each guest apart.
 
 | Property | Meaning |
 | --- | --- |
 | `InputsAgree` | Every browser plays the same two inputs at every tick, is paused or not after it alike, and has its world move in it or stand still |
 | `LeadBound` | The guest is never ahead of the host, nor behind it by much more than the host may play alone (among other guests: than the ticks the host keeps) |
-| `RequestsCount` | The last pause or resume the guest asked for is played, however late it came (among other guests: unless it came after so long a silence that nobody expects it any more, or is for a tick that the guest's keys from before it looked elsewhere have come for) |
-| `LeftIsForgotten` | Once the host plays on without a guest, nothing it had scheduled or asked for is played any more, unless the guest looked elsewhere and it comes only once it is back |
+| `RequestsCount` | The last pause or resume the guest asked for is played, however late it came (among other guests: unless it came after so long a silence that nobody expects it any more, or keys that the guest sent before it was left come only once it is back, and take its place) |
+| `LeftIsForgotten` | Once the host plays on without a guest, nothing it had scheduled or asked for is played any more, unless it comes only once the guest is back, on the same connection |
 | `ReplayComplete` | A resync's replay always finds the inputs it needs |
 | `PendingAhead` | A snapshot waiting for its tick is never passed by |
 | `ResyncAnswered` | Once a copy asks for the host's world, it is on its way; a copy never waits for one that will not come |
@@ -89,7 +89,7 @@ module, `node tools/tla.ts Match.Duel` just one.
 - `HostTicks.Resync.cfg`: a guest that drifts, with the shortest input history: it can play on past the snapshot it asked for.
 - `HostTicks.Rejoin.cfg`: a guest that is lost and comes back, with a pause and a spectator watching.
 - `HostTicks.Company.cfg`: a guest among others, whom the host plays on with: it falls behind, is left behind or lost, and comes back.
-- `HostTicks.Aside.cfg`: a guest among others who looks elsewhere, and is back on the same connection.
+- `HostTicks.Aside.cfg`: a guest among others who looks elsewhere or falls too far behind, and is back on the same connection.
 - `HostTicks.Cover.cfg`: a gauntlet for two whose guest is lost and comes back, with the host waiting or the computer flying for it.
 - `Match.Duel.cfg`: duel matches and rematches, with the host changing its tweaks once.
 - `Match.Levels.cfg`: duel matches and a rematch, with both players changing the hazard level twice in all.
