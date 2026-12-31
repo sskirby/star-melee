@@ -244,6 +244,8 @@ export function rememberSeat(code: string, token: string): void {
 /** A host's room, to open again after a reload: its code, and the token of the guest it is kept for, if someone else could take the seat first. */
 export interface RoomToReopen {
   code: string; token?: string;
+  /** What the reports call it (OnlineLog.room). */
+  id?: string;
   /** What was played in it (OnlineSession.savedGame), if anything: unchecked. */
   game?: unknown;
 }
@@ -254,17 +256,17 @@ const ROOM_KEY = 'kirbyMelee.room';
 const REOPEN_WITHIN_MS = 60_000;
 
 /** This page closes, and if it is a reload its room should open again. False if the browser keeps nothing: then it can't. */
-export function saveRoomToReopen({ code, token, game }: RoomToReopen): boolean {
-  const save = (more: object) => keep(ROOM_KEY, JSON.stringify({ code, token, at: Date.now(), ...more }), 'sessionStorage');
+export function saveRoomToReopen({ code, token, id, game }: RoomToReopen): boolean {
+  const save = (more: object) => keep(ROOM_KEY, JSON.stringify({ code, token, id, at: Date.now(), ...more }), 'sessionStorage');
   return (game !== undefined && save({ game })) || save({}); // (a fight may be too big for the browser: then the room comes back without it)
 }
 
 /** The room this page should open again, if any. Asked once: the next reload opens the menu. */
 export function takeRoomToReopen(): RoomToReopen | null {
   try {
-    const saved = JSON.parse(sessionStorage.getItem(ROOM_KEY) ?? 'null') as { code?: unknown; token?: unknown; at?: unknown; game?: unknown } | null;
+    const saved = JSON.parse(sessionStorage.getItem(ROOM_KEY) ?? 'null') as { code?: unknown; token?: unknown; id?: unknown; at?: unknown; game?: unknown } | null;
     sessionStorage.removeItem(ROOM_KEY);
     if (typeof saved?.code !== 'string' || !saved.code || typeof saved.at !== 'number' || Math.abs(Date.now() - saved.at) > REOPEN_WITHIN_MS) return null;
-    return { code: saved.code, ...(typeof saved.token === 'string' && saved.token && { token: saved.token }), ...(saved.game !== undefined && { game: saved.game }) };
+    return { code: saved.code, ...(typeof saved.token === 'string' && saved.token && { token: saved.token }), ...(typeof saved.id === 'string' && { id: saved.id }), ...(saved.game !== undefined && { game: saved.game }) };
   } catch { return null; }
 }

@@ -1,13 +1,13 @@
 // The service that keeps how the game is played, a Cloudflare Worker with a D1 database (README.md says how it all fits together).
 //
-//   POST /usage   a visit, with the match that has just ended if there is one (SentUsage, src/usage-rows.ts)
+//   POST /usage   a visit, with the match that has just ended if there is one, and what happened in online games (SentUsage, src/usage-rows.ts)
 //
 // Cloudflare refuses a Worker that exports anything but its default (types are fine).
 
 import { jsonOf } from '../leaderboard/body.ts';
 import { reportNowAndThen, running, type Version } from '../leaderboard/report.ts';
 import { senderOf } from '../leaderboard/sender.ts';
-import { FIGHT, FIGHT_SHIP, MATCH, MAX_USAGE_LENGTH, VISIT, wrongInUsage, type SentUsage } from '../src/usage-rows.ts';
+import { FIGHT, FIGHT_SHIP, MATCH, MAX_USAGE_LENGTH, ONLINE_STEP, VISIT, wrongInUsage, type SentUsage } from '../src/usage-rows.ts';
 
 /** The parts of Cloudflare's D1 that this uses. */
 export interface Database {
@@ -41,20 +41,24 @@ function insert(db: Database, table: string, columns: readonly string[], rows: r
 }
 
 /** What to do to the database to keep a message that came at `now` from `country`. */
-function keeping(db: Database, { visit, match }: SentUsage, now: number, country: string): Statement[] {
+function keeping(db: Database, { visit, match, online_steps = [] }: SentUsage, now: number, country: string): Statement[] {
   const { visit_id } = visit, opened_at = now - visit.seconds_since_opened * 1000;
   const kept = [insert(db, 'visits', [...Object.keys(VISIT), 'opened_at', 'country'], [{ ...visit, opened_at, country }])];
+  if (online_steps.length) {
+    const steps = online_steps.map((step) => ({ ...step, visit_id, happened_at: now - step.seconds_ago * 1000 }));
+    kept.push(insert(db, 'online_steps', [...Object.keys(ONLINE_STEP), 'visit_id', 'happened_at'], steps));
+  }
   if (!match) return kept;
   const { match_id } = match, fights = match.fights.map((f) => ({ ...f, match_id, fight_id: `${match_id}/${f.fight_number_in_match}` }));
   const ships = fights.flatMap(({ fight_id, ships }) => ships.map((s) => ({ ...s, fight_id })));
   return [...kept,
-    insert(db, 'matches', [...Object.keys(MATCH), 'visit_id', 'ended_at'], [{ ...match, visit_id, ended_at: now }]),
+    insert(db, 'matches', [...Object.keys(MATCH), 'visit_id', 'ended_at'], [{ ...match, browser_role: match.browser_role === 'watching' ? 'spectator' : match.browser_role, visit_id, ended_at: now }]),
     insert(db, 'fights', [...Object.keys(FIGHT), 'fight_id', 'match_id'], fights),
     insert(db, 'fight_ships', [...Object.keys(FIGHT_SHIP), 'fight_id'], ships)];
 }
 
 /** The most rows that a message adds to the database, with the count of them. (Often one fewer, as the visit is there already: what was really added is only known once the batch is done, too late to refuse it.) */
-const rowsOf = ({ match }: SentUsage): number => 2 + (match ? 1 + match.fights.length + match.fights.flatMap((f) => f.ships).length : 0);
+const rowsOf = ({ match, online_steps = [] }: SentUsage): number => 2 + online_steps.length + (match ? 1 + match.fights.length + match.fights.flatMap((f) => f.ships).length : 0);
 
 /** The country that Cloudflare says a request comes from, by its two letters. (XX and T1 are its words for not knowing.) */
 function countryOf(request: Request): string {

@@ -37,6 +37,7 @@ import type { Seat } from './seats.ts';
 import { resultOf } from './teams.ts';
 import type { MatchStats } from './telemetry.ts';
 import { newId, percent } from './util.ts';
+import { OnlineLog, type NotedStep } from './online-log.ts';
 import { MatchUsage, type FromPage, type SentMatch } from './match-usage.ts';
 import { countFightFiles, tweaksCampaign, tweaksMissions } from './tweaks.ts';
 import type { SimEvent } from './entities.ts';
@@ -271,6 +272,10 @@ export abstract class MatchFlow {
   abstract usageFromPage(): FromPage;
   /** A match has ended, or was left: tell the usage service how it was played. */
   abstract sendUsage(match: SentMatch): void;
+  /** ...and of what happened in an online game. */
+  abstract sendOnlineStep(step: NotedStep): void;
+  /** What this browser tells of its online games. */
+  readonly onlineLog = new OnlineLog((step) => this.sendOnlineStep(step));
   /** How the match that is on is being played, from its first fight on. */
   usage: MatchUsage | null = null;
   /** The last fight that was begun in this mode (`enter`), and the id of its match. */
@@ -1128,6 +1133,7 @@ export abstract class MatchFlow {
     this.notify(null);
     if (!keepInvite) this.dropInvite();
     const o = this.online;
+    if (o && !o.closed && !reason && !quiet) o.note('left'); // (quiet: the room is gone, which is told by itself)
     this.online = null;
     o?.close();
     if (o) {

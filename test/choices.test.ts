@@ -3,6 +3,7 @@ import './chance.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadBestRuns, parseLocalChoices, rememberSeat, saveBestRun, saveRoomToReopen, seatToken, takeRoomToReopen } from '../src/choices.ts';
+import { newId } from '../src/util.ts';
 
 test('local choices read back as they were saved', () => {
   const saved = { mode: 'melee' as const, players: [{ ship: 'a', human: true, skill: 'normal' as const, sort: 'name' as const }, { ship: 'random', human: false, skill: 'easy' as const }], crowd: [{ human: true, skill: 'normal' as const, budget: 60, side: 1 }] };
@@ -51,7 +52,7 @@ test('the room to open again after a reload is asked for once, and only just aft
   let now = 1e12;
   t.mock.method(Date, 'now', () => now);
   assert.equal(takeRoomToReopen(), null);
-  for (const room of [{ code: 'ABCDE' }, { code: 'ABCDE', token: 'x' }]) {
+  for (const room of [{ code: 'ABCDE' }, { code: 'ABCDE', token: 'x' }, { code: 'ABCDE', id: newId() }]) {
     saveRoomToReopen(room);
     now += 5000;
     assert.deepEqual(takeRoomToReopen(), room);

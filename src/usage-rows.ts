@@ -14,7 +14,7 @@ const oneOf = <const W extends string>(...words: W[]): Check<W> => (v): v is W =
 const word: Check<string> = (v): v is string => typeof v === 'string' && /^[A-Za-z0-9][\w.-]{0,59}$/.test(v);
 const hostname: Check<string> = (v): v is string => typeof v === 'string' && /^[\w.-]{1,253}$/.test(v);
 /** What the game's newId() makes. */
-const id: Check<string> = (v): v is string => typeof v === 'string' && /^[0-9a-f]{16}$/.test(v);
+export const isId: Check<string> = (v): v is string => typeof v === 'string' && /^[0-9a-f]{16}$/.test(v);
 const bool: Check<boolean> = (v): v is boolean => typeof v === 'boolean';
 const whole = (most: number): Check<number> => (v): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= most;
 const positive = (most: number): Check<number> => (v): v is number => typeof v === 'number' && v > 0 && v <= most;
@@ -51,7 +51,7 @@ const DAY_SECONDS = 24 * 60 * 60;
 const pixels = whole(100_000);
 
 export const VISIT = {
-  visit_id: id,
+  visit_id: isId,
   page_name: oneOf('game', 'pilot-arena'),
   game_version: word,
   balance_version: whole(1_000_000), // (0 if it isn't known)
@@ -68,9 +68,10 @@ export const VISIT = {
 } satisfies Columns;
 
 export const MATCH = {
-  match_id: id,
+  match_id: isId,
   shared_online_match_id: orNull(word),
-  browser_role: oneOf('local', 'host', 'guest', 'watching'),
+  /** 'watching' is the old word for 'spectator', and kept as that (usage/worker.ts). The game still sends it, until a service that knows both is live. */
+  browser_role: oneOf('local', 'host', 'guest', 'spectator', 'watching'),
   mode: oneOf('melee', 'gauntlet', 'campaign', 'practice'),
   melee_sides: oneOf('duel', 'free', 'teams', 'pve', 'not-applicable'),
   team_goal: oneOf('last', 'tug', 'convoy', 'tow', 'not-applicable'),
@@ -113,10 +114,24 @@ export const FIGHT_SHIP = {
   upgrade_ids_json: names,
 } satisfies Columns;
 
+/** One thing that happened in an online game, as one browser saw it (src/online-log.ts). */
+export const ONLINE_STEP = {
+  step_number_in_visit: whole(1_000_000_000),
+  shared_online_room_id: orNull(isId),
+  shared_online_match_id: orNull(word),
+  browser_role: oneOf('host', 'guest', 'spectator'),
+  step_name: oneOf('room-opened', 'connecting-failed', 'connecting-given-up', 'knock-failed', 'joined', 'versions-differ', 'match-began', 'match-went-on', 'stuck', 'unstuck',
+    'connection-lost', 'coming-back', 'not-back', 'stopped-waiting', 'broke-down', 'other-left', 'left'),
+  step_reason: word,
+  other_game_version: word,
+} satisfies Columns;
+
 export type VisitRow = Row<typeof VISIT>;
 export type MatchRow = Row<typeof MATCH>;
 export type FightRow = Row<typeof FIGHT>;
 export type FightShipRow = Row<typeof FIGHT_SHIP>;
+/** (The service works out the time from how many seconds ago it was as the message was sent.) */
+export type OnlineStepRow = Row<typeof ONLINE_STEP> & { seconds_ago: number };
 
 /** What one message says. */
 export interface SentUsage {
@@ -126,10 +141,14 @@ export interface SentUsage {
   visit: VisitRow & { seconds_since_opened: number };
   /** Null when the page has just opened. */
   match: (MatchRow & { fights: (FightRow & { ships: FightShipRow[] })[] }) | null;
+  /** What happened in online games since the last message. Pages from before there was any leave it out. */
+  online_steps?: OnlineStepRow[];
 }
 
 /** The most that one match may have. */
 export const MAX_FIGHTS = 100, MAX_SHIPS = 400;
+/** The most steps of online games in one message. */
+export const MAX_ONLINE_STEPS = 100;
 /** The most characters in a message. */
 export const MAX_USAGE_LENGTH = 200_000;
 
@@ -145,11 +164,16 @@ const isList = (v: unknown, most: number): v is unknown[] => Array.isArray(v) &&
 
 /** What is wrong with a message that came from anywhere, by column. It is a SentUsage if nothing is. */
 export function wrongInUsage(sent: unknown): string[] {
-  const { is_trial, visit, match } = (sent ?? {}) as { [K in keyof SentUsage]?: unknown };
+  const { is_trial, visit, match, online_steps = [] } = (sent ?? {}) as { [K in keyof SentUsage]?: unknown };
   const wrong = [
     ...wrongIn('message', { is_trial: bool }, { is_trial }),
     ...wrongIn('visit', { ...VISIT, seconds_since_opened: whole(1000 * DAY_SECONDS) }, visit),
   ];
+  if (!isList(online_steps, MAX_ONLINE_STEPS)) wrong.push('online_steps');
+  else {
+    if (twice(online_steps, 'step_number_in_visit')) wrong.push('step.step_number_in_visit');
+    wrong.push(...new Set(online_steps.flatMap((step) => wrongIn('step', { ...ONLINE_STEP, seconds_ago: whole(1000 * DAY_SECONDS) }, step))));
+  }
   if (match === null) return wrong;
   const { fights } = (match ?? {}) as { fights?: unknown };
   wrong.push(...wrongIn('match', MATCH, match));

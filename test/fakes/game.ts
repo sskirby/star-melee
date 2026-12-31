@@ -3,6 +3,7 @@
 // be told is kept for the test to look at. The real Game's own side of online play (its keys, screens and config
 // editor) is tested in test/online-screens.test.ts and test/online-tweaks.test.ts, against one of these.
 import type { FromPage, SentMatch } from '../../src/match-usage.ts';
+import type { NotedStep } from '../../src/online-log.ts';
 import { MatchFlow, type Leaving, type PlayerPick, type TweakInfo } from '../../src/match-flow.ts';
 import type { BrokerState, Channel, NetLink } from '../../src/net.ts';
 import type { SimEvent } from '../../src/entities.ts';
@@ -50,6 +51,8 @@ export class FakeGame extends MatchFlow {
   tracked = 0;
   /** What it told the usage service, of each match. */
   usages: SentMatch[] = [];
+  /** ...and of its online games. */
+  steps: NotedStep[] = [];
   /** The world as each match ended, when its result came up. */
   endings: { winner: number | null; crew: number[] }[] = [];
 
@@ -66,6 +69,7 @@ export class FakeGame extends MatchFlow {
   endTracking(how: 'finished' | 'quit'): void { this.endUsage(how === 'finished'); }
   usageFromPage(): FromPage { return { changed_settings_json: {}, tweaked_field_names_json: [] }; }
   sendUsage(match: SentMatch): void { this.usages.push(match); }
+  sendOnlineStep(step: NotedStep): void { this.steps.push(step); }
   playResult(): void {}
   shipBuilt(): void {}
   holdSound(): void {}

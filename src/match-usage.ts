@@ -192,7 +192,7 @@ export class MatchUsage {
     const people = practice.on ? 1 : melee ? seating.crowd.filter((p) => p.human).length : game.people().length;
     this.row = {
       match_id: id,
-      shared_online_match_id: online?.start ? String(online.start.seed) : null,
+      shared_online_match_id: online?.sharedMatchId ?? null,
       browser_role: !online ? 'local' : online.watching ? 'watching' : online.me === 0 ? 'host' : 'guest',
       mode: practice.on ? 'practice' : versus ? 'melee' : mode === 'campaign' ? 'campaign' : 'gauntlet',
       melee_sides: practice.on || !versus ? NONE : melee ? seating.sides : 'duel',

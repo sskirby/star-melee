@@ -1,12 +1,15 @@
-// Tells the usage service (usage/README.md) that this page was opened, and how each match on it was played (src/match-usage.ts).
+// Tells the usage service (usage/README.md) that this page was opened, and how each match on it was played (src/match-usage.ts),
+// and what happened in its online games (src/online-log.ts).
 // Only the live site's words are kept: whatever else reports (src/telemetry.ts) sends them as a trial, to be checked and no more.
-// What doesn't get through is gone: nothing waits for it, and nobody is told but us, if the service refuses it.
+// A match that doesn't get through is gone, and nobody is told but us, if the service refuses it. Steps go along with the next message: those of a
+// player whose connection fails tell the most.
 
 import type { SentMatch } from './match-usage.ts';
 import { BALANCE, RELEASE } from './release.ts';
 import { browserStorage, keep } from './storage.ts';
 import { reports, reportError, sendAnyway, visit, whoReports } from './telemetry.ts';
-import { matchesAtLeast, type SentUsage, type VisitRow } from './usage-rows.ts';
+import type { NotedStep } from './online-log.ts';
+import { matchesAtLeast, MAX_ONLINE_STEPS, type SentUsage, type VisitRow } from './usage-rows.ts';
 
 /** Where the service is: its name in usage/wrangler.json, at the account's address. */
 const USAGE_URL = 'https://star-melee-usage.sskirby-melee.workers.dev/usage';
@@ -66,13 +69,27 @@ export function sendUsage(match: SentMatch): void {
   send(match);
 }
 
+/** Steps that did not get through. They go along with whatever is sent next. */
+let unsent: NotedStep[] = [];
+
+/** Something happened in an online game. */
+export function sendOnlineStep(step: NotedStep): void {
+  if (!reports || !row) return;
+  unsent.push(step);
+  send(null);
+}
+
 function send(match: SentUsage['match']): void {
+  const going = unsent.slice(-MAX_ONLINE_STEPS), online_steps = going.map(({ at, ...step }) => ({ ...step, seconds_ago: Math.max(0, Math.round((performance.now() - at) / 1000)) }));
+  unsent = [];
+  const keepSteps = () => { unsent.push(...going); }; // (the service keeps once what it gets twice)
   // (performance.now() counts from when this page began to load, whatever the device's clock says.)
-  const usage: SentUsage = { is_trial: whoReports() !== 'production', visit: { ...row!, seconds_since_opened: Math.round(performance.now() / 1000) }, match }, body = JSON.stringify(usage);
+  const usage: SentUsage = { is_trial: whoReports() !== 'production', visit: { ...row!, seconds_since_opened: Math.round(performance.now() / 1000) }, match, ...(online_steps.length && { online_steps }) }, body = JSON.stringify(usage);
   // (`keepalive`: also when the page is closing. A browser refuses that for more than 64 kB, with whatever else is on its way.)
   sendAnyway(fetch)(USAGE_URL, { method: 'POST', body, keepalive: body.length < MOST_LEFT_BEHIND }).then(async (res) => {
-    if (res.ok || res.status === 429 || res.status >= 500) return; // (this address sent too much, or the service has a trouble of its own, which it reports itself)
+    if (res.ok) return;
+    if (res.status === 429 || res.status >= 500) { keepSteps(); return; } // (this address sent too much, or the service has a trouble of its own, which it reports itself)
     const { wrong = [] } = await res.json().catch(() => ({})) as { wrong?: string[] };
     reportError(new Error(`The usage service did not take what we sent: ${res.status} ${wrong.join(', ')}`), {}, 'usage-refused');
-  }, () => {}); // (no connection, or something in the browser that blocks it)
+  }, keepSteps); // (no connection, or something in the browser that blocks it)
 }

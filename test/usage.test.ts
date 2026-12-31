@@ -2,9 +2,10 @@
 import './chance.ts';
 import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import worker from '../usage/worker.ts';
 import * as exported from '../usage/worker.ts';
-import { matchesAtLeast, MAX_USAGE_LENGTH, wrongInUsage, type FightShipRow, type MatchRow, type SentUsage, type VisitRow } from '../src/usage-rows.ts';
+import { matchesAtLeast, MAX_USAGE_LENGTH, wrongInUsage, type FightShipRow, type MatchRow, type OnlineStepRow, type SentUsage, type VisitRow } from '../src/usage-rows.ts';
 import { GOAL_KINDS } from '../src/goals.ts';
 import { SKILLS } from '../src/skill.ts';
 import type { CentralBodyKind } from '../src/types.ts';
@@ -33,6 +34,12 @@ const played = (match: object = {}): SentUsage => ({
   match: { ...MATCH, ...match, fights: [{ ...FIGHT, ships: [SHIP, { ...SHIP, seat_number: 1, team_number: 1, ship_id: 'custom', ship_score: null, fight_result: 'lost', destroyed_by: 'talon_interceptor' }] }] },
 });
 
+const STEP: OnlineStepRow = {
+  step_number_in_visit: 0, shared_online_room_id: newId(), shared_online_match_id: null, browser_role: 'host', step_name: 'versions-differ', step_reason: 'own-copy-older',
+  other_game_version: 'b'.repeat(40), seconds_ago: 5,
+};
+const online = (...steps: object[]) => ({ ...opened(), online_steps: steps.map((step, i) => ({ ...STEP, step_number_in_visit: i, ...step })) });
+
 /** The service with an empty database. `limit`: how many messages it takes from each address. `reports`: what Sentry has heard from it. */
 function service(limit = Infinity) {
   const { db, query } = usageDatabase(), asked = new Map<string, number>(), work: Promise<unknown>[] = [];
@@ -56,6 +63,17 @@ function service(limit = Infinity) {
 const gauntlet = (fights: number, ships = 2): SentUsage => ({ ...opened(), match: { ...MATCH, mode: 'gauntlet', fights: Array.from({ length: fights }, (_, i) => ({
   ...FIGHT, fight_number_in_match: i + 1, ships: Array.from({ length: ships }, (_, seat) => ({ ...SHIP, seat_number: seat })),
 })) } });
+
+for (const sent of ['watching', 'spectator']) test(`the match of a spectator, sent as '${sent}', is kept as 'spectator'`, async () => {
+  const s = service();
+  assert.equal((await s.send(played({ browser_role: sent }))).status, 202);
+  assert.deepEqual((await s.query('SELECT browser_role FROM matches')).map((r) => r.browser_role), ['spectator']);
+});
+
+test('a step of a page that has been open for ages is kept', async () => {
+  const s = service();
+  assert.equal((await s.send(online({ step_number_in_visit: 2_000_000 }))).status, 202);
+});
 
 test('a page that has just opened is kept as a visit, with its country', async () => {
   const s = service();
@@ -112,6 +130,46 @@ test('every fight of a gauntlet is kept', async () => {
   await s.send(gauntlet(8));
   assert.deepEqual(await s.rows(), { visits: 1, matches: 1, fights: 8, fight_ships: 16 });
 });
+
+test('a step of an online game is kept with its visit, and when it happened', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1_000_000 });
+  const s = service();
+  assert.equal((await s.send(online({}))).status, 202);
+  const { seconds_ago, ...step } = STEP;
+  assert.deepEqual((await s.query('SELECT * FROM online_steps')).map((r) => ({ ...r })), [{ ...step, visit_id: VISIT.visit_id, happened_at: 1_000_000 - seconds_ago * 1000 }]);
+});
+
+test('steps sent twice are kept once', async () => {
+  const s = service();
+  for (let i = 0; i < 2; i++) await s.send(online({}, {}));
+  assert.equal((await s.query('SELECT COUNT(*) AS n FROM online_steps'))[0].n, 2);
+});
+
+/** The question to the database that README.md gives, about this room. */
+const sidesOf = (room: string) => readFileSync(new URL('../usage/README.md', import.meta.url), 'utf8').match(/```sql\n(SELECT datetime[^`]*)```/)![1].replace("'...'", `'${room}'`);
+
+test('one browser\'s steps come in the order they happened, though a slow message makes the first look later', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1_000_000 });
+  const s = service(), at = (n: number, seconds_ago: number) => ({ ...opened(), online_steps: [{ ...STEP, step_number_in_visit: n, seconds_ago, step_reason: `step-${n}` }] });
+  await s.send(at(0, 0));
+  await s.send(at(1, 3));
+  assert.deepEqual((await s.query(sidesOf(STEP.shared_online_room_id!))).map((r) => r.step_reason), ['step-0', 'step-1']);
+});
+
+test('steps count towards the rows of the day', async () => {
+  const s = service();
+  await s.send(online({}, {}, {}));
+  assert.equal((await s.query('SELECT row_count FROM rows_written_by_day'))[0].row_count, 5);
+});
+
+for (const [what, sent, wrong] of [
+  ['a step nobody knows', online({ step_name: 'danced' }), 'step.step_name'],
+  ['a room code for an id', online({ shared_online_room_id: 'ABCDE' }), 'step.shared_online_room_id'],
+  ['a time still to come', online({ seconds_ago: -1 }), 'step.seconds_ago'],
+  ['two steps with one number', online({}, { step_number_in_visit: 0 }), 'step.step_number_in_visit'],
+  ['too many steps', online(...Array(101).fill({})), 'online_steps'],
+  ['steps that are no list', { ...opened(), online_steps: 7 }, 'online_steps'],
+] as const) test(`the service refuses ${what}`, () => assert.deepEqual(wrongInUsage(sent), [wrong]));
 
 test('a match that breaks off halfway into the database leaves nothing there', async () => {
   const s = service();

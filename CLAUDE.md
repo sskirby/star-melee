@@ -301,6 +301,7 @@ Sentry's environment `live-check`. Count a new kind of event with `countEvent(na
 
 How each match is played (its options, the settings and tweaks, every ship and how it did) goes to a database of our own: `usage/README.md`.
 A new match option needs a place there, in `src/match-usage.ts`: a column, or a line in `otherOptions`. A new setting or tweak goes along by itself.
+What happens in online games goes there too, step by step from both browsers: `note` (`src/online-log.ts`), next to the `countEvent` of a new way for one to fail.
 
 The owner relies on these reports to see how the game does, so report whatever goes wrong, and keep the noise out:
 
