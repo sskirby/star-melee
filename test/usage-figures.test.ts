@@ -3,7 +3,7 @@ import './chance.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { changedSettings, settings } from '../src/settings.ts';
-import { chanceRange, EVERYTHING, figuresOf, headline, SETTING_LABELS, versionsIn, type Picked } from '../src/usage-figures.ts';
+import { chanceRange, EVERYTHING, figuresOf, headline, percent, SETTING_LABELS, versionsIn, type Picked } from '../src/usage-figures.ts';
 import type { OnlineOutcome, OnlineTrouble, Slice, Totals } from '../usage/totals.ts';
 
 const SLICE: Slice = { age: 0, balance_version: 61, is_new: 0, has_touch_screen: 0 };
@@ -169,6 +169,10 @@ test('each trouble says how many online games it spoiled, and how many got over 
   const { troubles } = figures({ online: [online('played-on', 'versions', 6), online('went-wrong', 'versions', 2)] }).online;
   assert.deepEqual(troubles.filter((t) => t.wentWrong || t.playedOn), [{ label: 'Different versions of the game, after a release', wentWrong: 2, playedOn: 6 }]);
 });
+
+for (const [n, all, says] of [[3, 1296, 'under 1%'], [1290, 1296, 'over 99%'], [0, 9, '0%'], [9, 9, '100%'], [1, 3, '33%']] as const) {
+  test(`${n} of ${all} is ${says}`, () => assert.equal(percent(n, all), says));
+}
 
 test('online games go by what is picked', () => {
   assert.equal(figures({ online: [online('went-well', null, 3), online('went-well', null, 4, { has_touch_screen: 1 })] }, { device: 'touch' }).online.games, 4);

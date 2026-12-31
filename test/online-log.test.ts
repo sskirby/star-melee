@@ -278,6 +278,16 @@ for (const [what, goes, told] of GONE) test(`a third player who ${what} is told 
   assert.deepEqual(steps(r.host), [told]);
 });
 
+test("a melee's player who is back before the host noticed that they were lost tells that it goes on once they fly again", async () => {
+  const { r, third } = await meleeOfThree(), back = await browser();
+  third.loses = () => true; // their browser crashed
+  r.watch(back, { token: 'third' });
+  r.settle();
+  third.drop();
+  r.settle();
+  assert.deepEqual(back.steps.filter((s) => s.step_name === 'match-went-on').map((s) => s.browser_role), ['spectator', 'guest']);
+});
+
 test('a pause is not a fight that is stuck, however long', async () => {
   const r = await dueling();
   r.host.togglePause();

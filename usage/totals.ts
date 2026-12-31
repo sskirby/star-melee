@@ -87,20 +87,31 @@ const PICKS = `picks AS (
       WHERE m.mode <> 'practice' AND m.browser_role <> 'guest' AND o.value IS NOT NULL
     UNION ALL SELECT m.visit_id, 'setting.' || substr(s.key, 1, ${LONGEST_NAME}), s.value, 1 FROM m, json_each(m.changed_settings_json) s WHERE s.type NOT IN ('array', 'object'))`;
 
-/** What a step (`s`) says of trouble. (A wrong code or a full room is none, and a connection lost between two matches may be somebody who has had enough. Versions have a step of their own.) */
-const TROUBLE = `CASE s.step_name WHEN 'versions-differ' THEN 'versions' WHEN 'stuck' THEN 'stuck' WHEN 'broke-down' THEN 'broke-down'
-    WHEN 'connection-lost' THEN iif(s.step_reason LIKE '%-in-match', 'lost', NULL)
-    WHEN 'connecting-failed' THEN iif(s.step_reason LIKE '%-peer-unavailable' OR s.step_reason LIKE '%-full' OR s.step_reason LIKE '%-older' OR s.step_reason LIKE '%-newer' OR s.step_reason LIKE '%-version', NULL, 'connecting') END`;
 /**
- * Each online game, by what its players' browsers say. Whoever failed to join has no room yet: that belongs to the next room they got into, or is a game of
- * its own. `troubled`: the time of the last trouble, and what it was (a time has 13 digits, so that they compare as words). `on`: when it last went on.
+ * What a step says of trouble. That the host could not open a room, or that its code died, spoils no game; nor does a wrong code or a full room, or a connection
+ * lost between two matches, which may be somebody who has had enough. Of a release that differs, `versions-differ` tells.
  */
-const GAMES = `s AS (SELECT s.*, COALESCE(shared_online_room_id, (SELECT later.shared_online_room_id FROM online_steps later WHERE later.visit_id = s.visit_id
-      AND later.step_number_in_visit > s.step_number_in_visit AND later.shared_online_room_id IS NOT NULL ORDER BY later.step_number_in_visit LIMIT 1), s.visit_id) AS game
-    FROM online_steps s JOIN v USING (visit_id) WHERE browser_role <> 'spectator'),
-  games AS (SELECT MIN(happened_at || visit_id) AS first, MAX(step_name = 'joined') AS joined, MAX(step_name = 'room-opened') AS opened, MAX(happened_at || ${TROUBLE}) AS troubled,
-      MAX(iif(step_name IN ('match-began', 'match-went-on', 'unstuck'), happened_at, 0)) AS played, MAX(iif(step_name = 'joined', happened_at, 0)) AS last_joined FROM s GROUP BY game),
-  told AS (SELECT substr(first, 14) AS visit_id, joined, opened, substr(troubled, 14) AS trouble, iif(substr(troubled, 14) = 'connecting', MAX(played, last_joined), played) >= CAST(substr(troubled, 1, 13) AS INTEGER) AS went_on FROM games)`;
+const TROUBLE = `CASE step_name WHEN 'versions-differ' THEN 'versions' WHEN 'stuck' THEN 'stuck' WHEN 'broke-down' THEN 'broke-down' WHEN 'stopped-waiting' THEN 'lost'
+    WHEN 'connection-lost' THEN iif(step_reason LIKE '%-in-match', 'lost', NULL)
+    WHEN 'connecting-given-up' THEN iif(browser_role = 'guest' AND step_reason IN ('connect', 'answer'), 'connecting', NULL)
+    WHEN 'connecting-failed' THEN CASE WHEN browser_role = 'host' OR step_reason LIKE '%-peer-unavailable' OR step_reason LIKE '%-full' THEN NULL
+      WHEN step_reason IN ('answer-version', 'hello-config') THEN 'versions' WHEN step_reason = 'hello-tweaks' THEN 'broke-down' ELSE 'connecting' END END`;
+/** One side tells that a match begins this much later than the other at most: when it breaks down in between, that is no sign that they played on. */
+const BEGINS_WITHIN_MS = 2000;
+/**
+ * Each online game, by what its players' browsers say. Whoever failed to join doesn't know the room: that belongs to the next one that they got into as a guest,
+ * or is a game of its own, and is left out if they came to watch. `first`: when and by whom it was first told of. `troubled`: when it last had trouble, and
+ * which (a time has 13 digits, so that they compare as words). `played`: when a match last went on after all.
+ */
+const GAMES = `s AS (SELECT s.*, MIN(printf('%9d', step_number_in_visit) || browser_role || ' ' || shared_online_room_id) OVER (PARTITION BY visit_id ORDER BY step_number_in_visit DESC) AS next_room
+    FROM online_steps s),
+  of_players AS (SELECT *, iif(shared_online_room_id IS NOT NULL OR next_room LIKE '%guest %', substr(next_room, -16), visit_id) AS game FROM s
+    WHERE browser_role <> 'spectator' AND (shared_online_room_id IS NOT NULL OR next_room IS NULL OR next_room NOT LIKE '%spectator %')),
+  games AS (SELECT MIN(happened_at || visit_id) AS first, MAX(step_name = 'joined') AS joined, MAX(step_name = 'room-opened') AS opened, MAX(step_name = 'knock-failed') AS knocked,
+      MAX(happened_at || ${TROUBLE}) AS troubled, MAX(CASE step_name WHEN 'match-began' THEN happened_at - ${BEGINS_WITHIN_MS} WHEN 'match-went-on' THEN happened_at WHEN 'unstuck' THEN iif(step_reason = 'fight', happened_at, 0) ELSE 0 END) AS played,
+      MAX(iif(step_name = 'joined', happened_at, 0)) AS last_joined FROM of_players GROUP BY game),
+  told AS (SELECT substr(first, 14) AS visit_id, joined, opened AND NOT knocked AS alone, substr(troubled, 14) AS trouble,
+      iif(substr(troubled, 14) = 'connecting', MAX(played, last_joined), played) > CAST(substr(troubled, 1, 13) AS INTEGER) AS went_on FROM games)`;
 
 const SHIP_ID = `substr(ship_id, 1, ${LONGEST_NAME}) AS ship_id`;
 
@@ -126,7 +137,7 @@ const COUNTS: Record<Exclude<keyof Totals, 'counted_at'>, string> = {
   values: `WITH ${VISITS}, ${PLAYED}, ${PICKS} SELECT ${SLICE}, option, substr(value, 1, ${LONGEST_VALUE}) AS value, COUNT(*) AS matches
     FROM picks JOIN v USING (visit_id) GROUP BY ${SLICE}, option, 6 ORDER BY matches DESC`,
   online: `WITH ${VISITS}, ${GAMES} SELECT ${SLICE}, CASE WHEN went_on THEN 'played-on' WHEN trouble IS NOT NULL THEN 'went-wrong' WHEN joined THEN 'went-well' ELSE 'nobody-came' END AS outcome, trouble, COUNT(*) AS games
-    FROM told JOIN v USING (visit_id) WHERE joined OR opened OR trouble IS NOT NULL GROUP BY ${SLICE}, outcome, trouble ORDER BY games DESC`,
+    FROM told JOIN v USING (visit_id) WHERE joined OR alone OR trouble IS NOT NULL GROUP BY ${SLICE}, outcome, trouble ORDER BY games DESC`,
 };
 
 /** The most rows a day that counting may read: Cloudflare allows the whole account, so the leaderboard too, 5 million. */
@@ -142,7 +153,8 @@ export type PackedTotals = { counted_at: number } & Record<keyof typeof COUNTS, 
 const packed = (rows: object[]) => ({ columns: Object.keys(rows[0] ?? {}), rows: rows.map((r) => Object.values(r)) });
 export function unpacked({ counted_at, ...parts }: PackedTotals): Totals {
   const rowsOf = ({ columns, rows }: PackedTotals['visits']) => rows.map((values) => Object.fromEntries(columns.map((c, i) => [c, values[i]])));
-  return { counted_at, ...Object.fromEntries(Object.entries(parts).map(([name, part]) => [name, rowsOf(part)])) } as unknown as Totals;
+  const none = Object.fromEntries(Object.keys(COUNTS).map((name) => [name, []])); // (a service older than this page doesn't send every part)
+  return { counted_at, ...none, ...Object.fromEntries(Object.entries(parts).map(([name, part]) => [name, rowsOf(part)])) } as unknown as Totals;
 }
 
 /**

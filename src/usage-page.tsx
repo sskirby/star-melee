@@ -8,7 +8,7 @@ import { loadConfig } from './config.ts';
 import { readShipped } from './shipped-config.ts';
 import { browserStorage, forget, keep } from './storage.ts';
 import { reportError } from './telemetry.ts';
-import { EVERYTHING, figuresOf, headline, versionsIn, type Figures, type OptionVerdict, type Picked, type ShipFigures } from './usage-figures.ts';
+import { EVERYTHING, figuresOf, headline, percent, versionsIn, type Figures, type OptionVerdict, type Picked, type ShipFigures } from './usage-figures.ts';
 import { USAGE_SERVICE } from './usage-rows.ts';
 
 /** How many ships show until all are asked for. */
@@ -43,7 +43,7 @@ function Online({ games, wentWell, playedOn, wentWrong, nobodyCame, troubles }: 
       <p className="dim">{games ? `${counted(games, 'game')} in which somebody tried to join.` : 'There are none yet.'}{!!nobodyCame && ` In ${counted(nobodyCame, 'more room')} nobody came.`}</p>
       {!!games && <>
         <div className="share" aria-hidden="true">{parts.map(([mark, label, n]) => !!n && <div key={label} className={mark} style={{ flexGrow: n }}>{n}</div>)}</div>
-        <div className="key">{parts.map(([mark, label, n]) => <span key={label}><i className={mark} />{label}: {n} ({round((100 * n) / games)}%)</span>)}</div>
+        <div className="key">{parts.map(([mark, label, n]) => <span key={label}><i className={mark} />{label}: {n} ({percent(n, games)})</span>)}</div>
         <table><thead><tr><th>What the trouble was</th><th className="n">Went wrong</th><th className="n">Played on</th></tr></thead>
           <tbody>{troubles.map((t) => <tr key={t.label}><td>{t.label}</td><td className={t.wentWrong ? 'n spoiled' : 'n'} data-l="went wrong">{t.wentWrong}</td><td className="n" data-l="played on">{t.playedOn}</td></tr>)}</tbody></table>
       </>}

@@ -124,6 +124,12 @@ export interface Figures {
 const TROUBLE_LABELS: Record<OnlineTrouble, string> = {
   versions: 'Different versions of the game, after a release', lost: 'Lost the connection in a match', connecting: 'Could not connect', stuck: 'The game stood still', 'broke-down': 'Got something that could not be played',
 };
+/** `n` of `all`, in words that never call a few none, or nearly all of them all. */
+export function percent(n: number, all: number): string {
+  const p = (100 * n) / all;
+  return n && p < 1 ? 'under 1%' : n < all && p > 99 ? 'over 99%' : `${Math.round(p)}%`;
+}
+
 function onlineFigures(totals: Totals, picked: Picked): Figures['online'] {
   const games = addUp(totals.online, picked, (o) => `${o.outcome}/${o.trouble}`, 'games'), of = (outcome: string, trouble: OnlineTrouble | null = null) => games.get(`${outcome}/${trouble}`)?.games ?? 0;
   const troubles = (Object.keys(TROUBLE_LABELS) as OnlineTrouble[]).map((t) => ({ label: TROUBLE_LABELS[t], wentWrong: of('went-wrong', t), playedOn: of('played-on', t) }));

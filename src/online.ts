@@ -285,7 +285,7 @@ export class OnlineSession {
   /** That this player leaves has been told. */
   private leftTold = false;
   /** The match that has been told of last. */
-  private toldOf: number | null = null;
+  private toldOf: string | null = null;
   /** Host: performance.now() since when the next match should have begun, as everyone is ready. */
   private dueSince: number | null = null;
 
@@ -365,8 +365,9 @@ export class OnlineSession {
 
   /** A match starts on this screen, or (`on`) goes on. Told once: a spectator hears of each fight of a gauntlet, and a melee's player of it all whenever they have looked away. */
   private noteMatch({ seed }: StartInfo, on = false): void {
-    if (seed === this.toldOf) return;
-    this.toldOf = seed;
+    const what = `${seed} ${roleOf(this.me)}`; // (a melee's player who comes back may watch first, until the host notices that they had been lost)
+    if (what === this.toldOf) return;
+    this.toldOf = what;
     this.note(on ? 'match-went-on' : 'match-began', { match: String(seed) });
   }
 
