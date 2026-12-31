@@ -3,7 +3,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BEST_RUNS, GauntletRun, parseRuns, rulesHash, withRun, type RunRecord } from '../../../src/gauntlet/gauntlet.ts';
 import { combined, suits, upgraded, withUpgrade } from '../../../src/fight-setup/upgrades.ts';
-import { parseLocalChoices } from '../../../src/match/choices.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { ABILITY_DEFAULTS } from '../../../src/config/config-defaults.ts';
 import { byId } from '../sim/arena.ts';
@@ -284,11 +283,6 @@ test('a saved list is read back without what makes no sense in it', () => {
   assert.deepEqual(parseRuns(JSON.stringify([null, 3, { ...good[0], points: '9' }, { ...good[0], won: -1 }, good[1], good[0]])), good);
   assert.deepEqual(parseRuns(JSON.stringify([{ ...good[0], upgrades: ['gyros', 5], repairs: 'all' }])), [{ ...good[0], upgrades: [], repairs: 0 }]);
   for (const junk of [null, '', '{', '{}', '5']) assert.deepEqual(parseRuns(junk), []);
-});
-
-test('the menu remembers the gauntlet', () => {
-  assert.equal(parseLocalChoices('{"mode":"gauntlet"}').mode, 'gauntlet');
-  assert.equal(parseLocalChoices('{"mode":"golf"}').mode, undefined);
 });
 
 test('upgrades add up as their multipliers do, and those of the ship with them', () => {

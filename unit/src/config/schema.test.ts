@@ -5,21 +5,12 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { loadConfig } from '../../../src/config/config.ts';
 import { ABILITY_DEFAULTS } from '../../../src/config/config-defaults.ts';
-import { checkFile, fillIn, checkValue, ConfigError, describeProblems, withoutTyped, kindOf, type Problem, type Schema } from '../../../src/config/schema.ts';
-import { asReported } from '../../../src/telemetry/telemetry.ts';
-import { World } from '../../../src/sim/sim.ts';
-import { AIPilot } from '../../../src/ai/ai.ts';
-import { makeRng } from '../../../src/maths/util.ts';
+import { checkFile, fillIn, checkValue, describeProblems, withoutTyped, kindOf, type Problem, type Schema } from '../../../src/config/schema.ts';
 import { configSchemas } from '../../../tools/config-schemas.ts';
 import { tweakedReadJson, parseTweaks, exportTweaks, checkTweakFiles } from '../../../src/config/tweaks.ts';
 import { cpuTime, shipById } from '../../support/helpers.ts';
-import type { Config, Json, TweakFiles } from '../../../src/config/types.ts';
-
-const fsRead = (path: string) => {
-  let text: string;
-  try { text = readFileSync(new URL(`../../../${path}`, import.meta.url), 'utf8'); } catch { throw new Error(`Could not load ${path} (404)`); }
-  return JSON.parse(text);
-};
+import type { Json, TweakFiles } from '../../../src/config/types.ts';
+import { fsRead, assertInOrder } from './schema.set-up.ts';
 const load = (files: TweakFiles) => loadConfig(tweakedReadJson(fsRead, files));
 const XSS = '<img src=x onerror=alert(1)>';
 const TALON = 'config/ships/talon_interceptor.json';
@@ -47,16 +38,6 @@ for (const [what, files, told] of [
     loadConfig(tweakedReadJson(fsRead, files as never), (problems) => { found = problems; });
     assert.equal(describeProblems(found.map(withoutTyped)), told);
   });
-}
-
-/** `text` says each of these parts, in this order. */
-function assertInOrder(text: string, ...parts: string[]): void {
-  let from = 0;
-  for (const part of parts) {
-    const at = text.indexOf(part, from);
-    assert.ok(at >= 0, `"${part}" is not${text.includes(part) ? ' at that point' : ''} in: ${text}`);
-    from = at + part.length;
-  }
 }
 /** The tweaks can be played with, and what is pointed out says each of these, in this order. */
 const assertPointsOut = (files: TweakFiles, ...parts: string[]) => assertInOrder(harmless(files), ...parts);
@@ -637,61 +618,9 @@ test('a long list of problems is cut short', () => {
   assert.equal(describeProblems(problems), 'f.json: a is missing, and the game needs it\nf.json: b is missing, and the game needs it\nf.json: c is missing, and the game needs it\n(and 2 more)');
 });
 
-/** Every object, list and value inside `v`, by path. */
-function* pathsIn(v: Json, path: (string | number)[] = []): Generator<(string | number)[]> {
-  if (path.length) yield path;
-  if (v && typeof v === 'object') for (const k of Object.keys(v)) yield* pathsIn(v[k], [...path, Array.isArray(v) ? Number(k) : k]);
-}
-
-test('whatever the checks let through can be fought with', () => {
-  // One thing changed at a time, picked at random (from a fixed seed): left out, or a number at an extreme.
-  const index = fsRead('config/ships/index.json'), { ships } = load({});
-  const rng = makeRng(129), any = <T>(list: readonly T[]) => list[Math.floor(rng() * list.length)];
-  let fights = 0;
-  for (let i = 0; fights < 150; i++) {
-    const id: string = any(index.ships), file = i % 3 ? `config/ships/${id}.json` : GAME;
-    const changed = fsRead(file);
-    // (Looks don't change a fight.)
-    const path = any([...pathsIn(changed)].filter(([top]) => !['render', 'jokes', 'model'].includes(String(top))));
-    const parent = path.slice(0, -1).reduce((v, k) => v[k], changed), key = path.at(-1)!;
-    const value = typeof parent[key] === 'number' ? any([undefined, 0, 1e-6, 5, -parent[key], 500, 1e6]) : undefined;
-    if (value !== undefined) parent[key] = value;
-    else if (Array.isArray(parent)) parent.splice(Number(key), 1);
-    else delete parent[key];
-
-    const what = `${file} ${path.join('.')} = ${value}`;
-    // (With the one ship on the list, as reading and checking all of them every time takes longer than the fight.)
-    let config: Config;
-    try {
-      config = loadConfig((p) => (p === file ? changed : p === 'config/ships/index.json' ? { ...index, ships: [id] } : fsRead(p)));
-    } catch (e) {
-      const { name, message, stack } = e as Error;
-      assert.equal(name === 'Error' && /^config\//.test(message), true, `${what}: ${stack}`);
-      continue;
-    }
-    fights++;
-    const [ship] = config.ships, foe = any(ships);
-    const world = new World(config.game, [ship, foe.id === id ? ship : foe], { seed: i });
-    const pilots = world.ships.map((s) => new AIPilot(world, s));
-    for (let i = 0; i < 2000 && world.time < 6; i++) world.step(pilots.map((p) => p.update()));
-    assert.ok(world.time >= 6, `${what}: the clock stands still`);
-    for (const o of [...world.ships, ...world.asteroids, ...world.projectiles, ...world.drones]) assert.ok([o.x, o.y, o.vx, o.vy].every(Number.isFinite), `${what}: a ${o.kind} is nowhere`);
-  }
-});
-
 test('numbers so big that ships and shots would end up nowhere are refused', () => {
   assertRefused({ [TALON]: { mass: 1e308 } }, 'talon_interceptor.json: mass is too big a number for the game: 1e+308');
   assertRefused({ [GAME]: { hazardMultipliers: { high: 1e31 } } }, 'hazardMultipliers.high is too big');
-});
-
-test('the biggest numbers allowed can be fought with', () => {
-  for (const patch of [{ mass: 1e30 }, { thrust: 1e30 }, { radius: 1e30 }, { primary: { mass: 1e30 } }]) {
-    const { game, ships } = load({ [TALON]: patch });
-    const ship = ships.find((s) => s.id === 'talon_interceptor')!;
-    const world = new World(game, [ship, ship], { seed: 2 }), pilots = world.ships.map((s) => new AIPilot(world, s));
-    for (let i = 0; i < 2000; i++) world.step(pilots.map((p) => p.update()));
-    for (const o of [...world.ships, ...world.asteroids, ...world.projectiles]) assert.ok([o.x, o.y].every(Number.isFinite), `${JSON.stringify(patch)}: a ${o.kind} is nowhere`);
-  }
 });
 
 for (const [files, says] of [
@@ -762,49 +691,6 @@ for (const [what, check, says] of [
 ] as const) {
   test(`imported and online tweaks cannot have ${what}`, () => assert.throws(check, says));
 }
-
-/** What loading these tweaks throws. */
-const refusal = (files: TweakFiles): Error => {
-  try { load(files); } catch (e) { return e as Error; }
-  return assert.fail('should be refused');
-};
-const TYPED = /some[ _]words/;
-
-for (const [what, files, ...where] of [
-  ['a number', { [TALON]: { crew: 'some words' } }, 'crew must be a number, not (typed text)'],
-  ['a type', { [TALON]: { primary: { type: 'some words' } } }, 'primary.type must be ', ', not (typed text)'],
-  ['an id', { [TALON]: { id: 'some_words' }, [SINGULARITY]: { id: 'some_words' } }, 'id must be this ship\'s own: ', ' has (typed text) too'],
-] as [string, TweakFiles, ...string[]][]) {
-  test(`an error report leaves out what was typed for ${what}, which the player is still told`, () => {
-    const err = refusal(files);
-    assert.ok(err instanceof ConfigError);
-    assert.match(err.message, /"some[ _]words"/);
-    const reported = asReported(err) as Error;
-    assertInOrder(reported.message, ...where);
-    assert.doesNotMatch(`${reported.name} ${reported.message} ${reported.stack}`, TYPED);
-  });
-}
-
-const reportOf = (files: TweakFiles) => (asReported(refusal(files)) as Error).message;
-
-test('an error report leaves out names typed as keys', () => {
-  for (const sounds of [{ sounds: { 'some words': 5 } }, { events: { 'some words': 5 } }, { sounds: { json: 5 } }]) {
-    const message = reportOf({ 'config/sound.json': sounds });
-    assert.match(message, /^config\/sound\.json: (sounds|events)\.\(name\) must be/);
-    assert.ok(!message.includes('some words'), message);
-  }
-});
-
-test('an error report leaves out the name of a note, which is made up too', () => {
-  const message = reportOf({ 'config/sound.json': { sounds: { '_some words': 'x'.repeat(2001) } } });
-  assert.ok(message.startsWith('config/sound.json: sounds.(name) is too long'), message);
-});
-
-test('an error report leaves out what was typed even when the message\'s own words have it too', () => {
-  // The quote at its end is what was typed.
-  const [first] = Object.keys((fsRead('config/sound.json') as { sounds: Record<string, unknown> }).sounds);
-  assert.match(reportOf({ 'config/sound.json': { sounds: { [first]: { wave: ' or ' } } } }), / or "[a-z]+", not \(typed text\)$|, not \(typed text\)$/m);
-});
 
 test('limits set on one field count, on top of those of its type', () => {
   const root: Schema = { definitions: { Count: { type: 'integer', minimum: 0 } }, type: 'object', properties: { shots: { $ref: '#/definitions/Count', minimum: 3, maximum: 9 }, any: { $ref: '#/definitions/Count' } } };

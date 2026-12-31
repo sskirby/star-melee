@@ -1,10 +1,9 @@
 // A central body that changes into another whenever a ship is lost (src/sim/new-body.ts). How it looks: integration/render/new-body.test.ts. The switch: integration/melee/arena-panel.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { byId, config, run, seated } from './arena.ts';
+import { byId, config, run } from './arena.ts';
 import { ability } from '../../support/helpers.ts';
 import { World } from '../../../src/sim/sim.ts';
-import { AIPilot } from '../../../src/ai/ai.ts';
 import { hashWorld, loadWorld, saveWorld, type WorldState } from '../../../src/sim/netstate.ts';
 import { isChanging } from '../../../src/sim/new-body.ts';
 import { structures } from '../../../src/sim/platforms.ts';
@@ -15,6 +14,7 @@ import { normAngle, radians } from '../../../src/maths/angles.ts';
 import { courseOf, speedOf } from '../../../src/sim/motion.ts';
 import type { Asteroid, Mine, Platform, Ship } from '../../../src/sim/entities.ts';
 import type { CentralBodyKind, GameConfig, NonNegative } from '../../../src/config/types.ts';
+import { melee, lose, afterLoss } from './new-body.set-up.ts';
 
 const { delaySeconds, seconds } = config.centralBody.change, WHOLE = delaySeconds + seconds + 0.1;
 const quiet: GameConfig = { ...config, asteroids: { ...config.asteroids, count: [0, 0] }, powerUps: { ...config.powerUps, enabled: false } };
@@ -22,15 +22,6 @@ const BELT: GameConfig = { ...config, asteroids: { ...config.asteroids, layout: 
 
 /** These rules, with another pace of the change. */
 const withChange = (pace: Partial<GameConfig['centralBody']['change']>): GameConfig => ({ ...quiet, centralBody: { ...quiet.centralBody, change: { ...quiet.centralBody.change, ...pace } } });
-/** Two players with three ships each, far from each other and from the middle, where nothing hurts them. */
-function melee({ rules = quiet, seed = 1, changes = true }: { rules?: GameConfig; seed?: number; changes?: boolean } = {}): World {
-  const ship = byId('talon_interceptor'), w = new World(rules, seated([ship, ship], { reserves: [[ship, ship], [ship, ship]] }), { seed, bodyChanges: changes });
-  for (const s of w.ships) s.invuln = 999;
-  return w;
-}
-const lose = (w: World, player = 0) => { w.ships[player].invuln = 0; w.damageShip(w.ships[player], 9999); };
-/** ...and the first ship is lost. */
-function afterLoss(opts: Parameters<typeof melee>[0] = {}): World { const w = melee(opts); lose(w); return w; }
 /** A fight that starts round a body of one kind and goes on to one of another. */
 function fromTo(from: CentralBodyKind, to: CentralBodyKind, rules = quiet): World {
   for (let seed = 1; ; seed++) {
@@ -441,11 +432,4 @@ test('nor do two whose mines are not as far up', () => {
   assert.equal(hashWorld(w), hashWorld(other));
   other.mines[0].presence += 0.001;
   assert.notEqual(hashWorld(w), hashWorld(other));
-});
-
-test('the computer keeps clear of the body that is coming, before it has grown', () => {
-  const w = afterLoss(), pilot = new AIPilot(w, w.ships[1]);
-  run(w, delaySeconds + 0.1);
-  w.theme.centralBody.radius = 200;
-  assert.ok(pilot.safeDistance(w.centralBody) > 200);
 });

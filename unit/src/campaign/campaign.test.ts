@@ -1259,8 +1259,6 @@ test('a campaign kept before patrols moved goes on, and they set out', () => {
   assert.ok(wayOf(old, old.state.places[0]).length);
 });
 
-// ---------------------------------------------------------------- the shipped campaign
-
 // ---------------------------------------------------------------- scans and improvements
 
 const LEECH = 'mire_leech';

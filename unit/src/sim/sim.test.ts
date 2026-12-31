@@ -4,7 +4,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { MAX_BODIES, World } from '../../../src/sim/sim.ts';
-import { AIPilot } from '../../../src/ai/ai.ts';
 import { rollTheme } from '../../../src/sim/theme.ts';
 import { damage, destroyAsteroid } from '../../../src/sim/damage.ts';
 import { HAZARD_LEVELS, hazardMultiplier, withHazardLevel } from '../../../src/sim/hazard-level.ts';
@@ -486,15 +485,6 @@ test('kinetic shots fall toward the planet, energy shots fly straight', () => {
   assert.equal(en.y, 200);
 });
 
-test('AI vs AI matches finish', () => {
-  for (const [a, b] of [[0, 1], [1, 2], [0, 2], [3, 11], [5, 8], [6, 10], [4, 9], [7, 2]]) {
-    const w = new World(game, [ships[a], ships[b]], { seed: 3 });
-    const ai = w.ships.map((s) => new AIPilot(w, s));
-    for (let i = 0; i < 180 / w.dt && !w.over; i++) w.step(ai.map((p) => p.update()));
-    assert.ok(w.over, `${ships[a].id} vs ${ships[b].id} did not finish`);
-  }
-});
-
 test('a ramming prow deals its ram damage and takes none', () => {
   const { w, s, t } = duel('basilica_dreadnought', 'tomb_scythe');
   t.x = s.r + t.r + 40;
@@ -782,36 +772,6 @@ test('a world without a limit, as in every offline fight, takes whatever its con
   const w = crowded({ count: 1500, spread: 360 });
   run(w, 0.2, [{ primary: true }]);
   assert.ok(w.bodies() > MAX_BODIES);
-});
-
-/** Every order of fields that the ships, rocks, shots and so on of these worlds have, by kind of thing. */
-function fieldOrders(all: Iterable<World>): Record<string, string[]> {
-  const orders: Record<string, Set<string>> = {};
-  for (const w of all) for (const e of [...w.ships, ...w.asteroids, ...w.projectiles, ...w.drones, ...w.mines, ...w.platforms, ...w.powerUps]) (orders[e.kind] ??= new Set()).add(Object.keys(e).join());
-  return Object.fromEntries(Object.entries(orders).map(([kind, found]) => [kind, [...found]]));
-}
-/** A fight between computer pilots, after each of its steps. */
-function* fought(i: number, seconds: number) {
-  const w = new World(game, [ships[i], ships[(i + 1) % ships.length]], { seed: i + 1 });
-  const pilots = w.ships.map((s) => new AIPilot(w, s));
-  for (let n = 0; n < seconds / w.dt; n++) { w.step(pilots.map((p) => p.update())); yield w; }
-}
-
-// Things of one kind that differ in which fields they have, or in their order, make every step much slower (EveryField, src/sim/entities.ts).
-test('all things of a kind have the same fields in the same order, whatever happens in a fight', () => {
-  const orders = fieldOrders((function* () { for (let i = 0; i < ships.length; i++) yield* fought(i, 15); })()); // (one test for all ships, as this takes a few seconds)
-  for (const kind of ['ship', 'asteroid', 'projectile', 'drone']) assert.ok(orders[kind], `no ${kind}`);
-  for (const [kind, found] of Object.entries(orders)) assert.equal(found.length, 1, `${kind}: ${found.join('\n')}`);
-});
-
-test('ships, rocks and shots keep all their fields when a saved world is loaded over their own', () => {
-  let w!: World;
-  for (w of fought(0, 5));
-  const { ship, asteroid, projectile } = fieldOrders([w]);
-  assert.ok(ship && asteroid && projectile);
-  loadWorld(w, saveWorld(w));
-  const after = fieldOrders([w]);
-  assert.deepEqual([after.ship, after.asteroid, after.projectile], [ship, asteroid, projectile]);
 });
 
 test('a shot that a loaded world has where this one had a ship keeps nothing of the ship', () => {

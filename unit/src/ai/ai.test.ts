@@ -1,6 +1,6 @@
 // What the computer pilot decides: for each ability, a position where it must press
 // the button and one where it must not, and how it steers. The worlds hold still: each
-// test asks the pilot once what it would do. Whole fights: unit/src/sim/sim.test.ts.
+// test asks the pilot once what it would do. Whole fights: unit/src/ai/ai.fights.test.ts.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

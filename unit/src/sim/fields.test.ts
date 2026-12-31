@@ -7,7 +7,6 @@ import { ability } from '../../support/helpers.ts';
 import { byId, duel, run, hold, weightless } from './arena.ts';
 import type { Ship, SimEvent } from '../../../src/sim/sim.ts';
 import type { Ability, Input, ShipConfig } from '../../../src/config/types.ts';
-import { AIPilot } from '../../../src/ai/ai.ts';
 import { ABILITIES } from '../../../src/config/abilities/index.ts';
 import { radians } from '../../../src/maths/angles.ts';
 import { fireProjectiles, shootDown } from '../../../src/sim/projectiles.ts';
@@ -134,25 +133,6 @@ test('shots and drones turned by the effector do not use up the limit of a ship 
   const knives = byId('polite_disagreement');
   const drones: ShipConfig = { ...knives, primary: { ...ABILITIES.summon.defaults, name: 'Drones', type: 'summon', crewFromShip: false } as Ability };
   for (const cfg of [knives, drones]) for (const steal of ['nobody', 'thief', 'and back'] as const) launches(cfg, steal);
-});
-
-test('letting go of the fire key bursts the ship\'s own crystal, not one it turned with the effector', () => {
-  const cfg = { ...byId('shard_lattice'), secondary: byId('polite_disagreement').secondary };
-  const { w, s, t } = duel(cfg.id, cfg.id, { aCfg: cfg, bCfg: cfg, rules: weightless });
-  w.step([{}, { primary: true }]); // the other ship's first, so that is the one found first
-  w.step([{ primary: true }, { primary: true }]);
-  const [stolen, own] = w.projectiles;
-  assert.deepEqual([own.owner, stolen.owner], [s, t]);
-  Object.assign(stolen, { x: s.x, y: s.y + 100 });
-  s.energy = s.cfg.energy.max;
-  w.useAbility(s, 'secondary');
-  assert.equal(stolen.owner, s);
-  const pilot = new AIPilot(w, s);
-  Object.assign(own, { x: -1000, y: 400 });
-  Object.assign(stolen, { x: t.x, y: t.y + 60 }); // only a pilot that takes it for its own would let go now
-  assert.equal(pilot.update().primary, true);
-  w.step([{}, { primary: true }]);
-  assert.deepEqual([own.alive, stolen.alive], [false, true]);
 });
 
 test('a pulse catches a shot whose edge is inside it, as it does a ship', () => {

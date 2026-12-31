@@ -1,8 +1,6 @@
-// The wreck of the player's last ark (src/campaign/last-ark.ts): what a lost campaign leaves, the wreck on the next map, and the real game.
+// The wreck of the player's last ark (src/campaign/last-ark.ts): what a lost campaign leaves, and the wreck on the next map.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { setOut } from '../../../integration/support/campaign-game.ts';
-import { type BareGame, openGame } from '../../../integration/support/bare-game.ts';
 import { modChoices } from '../../../src/campaign/ark-mods.ts';
 import { Campaign, type CampaignState, parseCampaign, type Place } from '../../../src/campaign/campaign.ts';
 import { campaignRules, type CampaignRules } from '../../../src/config/campaign-rules.ts';
@@ -14,9 +12,9 @@ import { hexDistance } from '../../../src/maths/hex.ts';
 import type { QuestState } from '../../../src/campaign/quests.ts';
 import { readJson } from '../../support/helpers.ts';
 import { equip } from './equipped.ts';
+import { begin } from './last-ark.set-up.ts';
 
 const loaded = loadConfig(readJson), { ships, gauntlet: { upgrades } } = loaded, rules = campaignRules(loaded);
-const begin = (last?: LastArk, changed: CampaignRules = rules) => Campaign.start(changed, ships, 7, upgrades, undefined, last);
 const shipById = (id: string) => ships.find((s) => s.id === id);
 const PENNY = { name: 'Lucky Penny', perk: 'reactor' };
 /** An ark that had something of everything. */
@@ -321,68 +319,4 @@ test('if the guards\' scans already gave what the player fought for, the rest is
   c.endTurn();
   assert.deepEqual(labels(c), ['Wake the ace', 'Take out one of its mods']);
   assert.ok(wreckOf(c).guards.every((g) => !g.length));
-});
-
-// ---------------------------------------------------------------- in the game
-
-const CAMPAIGN = 'starMelee.campaign', AHEAD = 'Your last ark is out there somewhere, broken.';
-/** A new campaign, after one that is kept like this. */
-async function after(state: Partial<CampaignState>, tweaks?: object): Promise<BareGame> {
-  const p = await openGame({ saved: { [CAMPAIGN]: JSON.stringify({ ...begin().state, ...state }) }, ...(tweaks && { tweaks: { 'config/campaign.json': tweaks } }) });
-  p.game.setMode('campaign');
-  setOut(p.game);
-  return p;
-}
-const hasWreck = ({ game }: BareGame) => !!wreckOf(game.campaign.run!);
-
-test('after a lost campaign the next one says that the last ark is out there', async () => {
-  const p = await after({ over: 'lost' });
-  assert.ok(hasWreck(p));
-  p.assertSays('campaign', AHEAD);
-});
-
-test('after a campaign that was won there is no wreck', async () => {
-  const p = await after({ over: 'won' });
-  assert.ok(!hasWreck(p));
-  p.assertNeverSays('campaign', AHEAD);
-});
-
-test('a lost campaign that doesn\'t fit the rules any more still leaves a wreck', async () => {
-  const p = await after({ over: 'lost', escorts: ['a ship that is no more'] });
-  assert.ok(hasWreck(p));
-});
-
-test('a campaign that was given up leaves no wreck', async () => {
-  const p = await after({});
-  p.game.showMenu();
-  assert.ok(p.game.holdButton('newCampaign'));
-  p.tick(120);
-  setOut(p.game);
-  assert.ok(!hasWreck(p));
-});
-
-test('the wreck is there for one campaign only', async () => {
-  const p = await after({ over: 'lost' });
-  p.game.campaign.run!.state.over = 'won';
-  setOut(p.game);
-  assert.ok(!hasWreck(p));
-});
-
-test('a campaign with tweaked rules leaves nothing for one without', async () => {
-  assert.ok(!hasWreck(await after({ over: 'lost', tweaked: true })));
-});
-
-test('a campaign with tweaked rules leaves a wreck for the next one with them', async () => {
-  assert.ok(hasWreck(await after({ over: 'lost', tweaked: true }, { start: { metal: 200 } })));
-});
-
-test('the result of a lost campaign says that its ark can be found on the next map', async () => {
-  const p = await after({}), { game } = p, { state } = game.campaign.run!;
-  state.fleet.length = 1;
-  Object.assign(state, { ark: { ...state.flagship }, hunt: { goal: { ...state.flagship } } });
-  game.render();
-  p.press('Space');
-  p.destroy(0);
-  assert.equal(state.over, 'lost');
-  p.assertSays('battle-news', 'What is left of your ark will be on your next map.');
 });

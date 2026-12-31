@@ -3,7 +3,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CoopRun, coopRecord, parseCoopRuns, withCoopRun, type CoopRecord } from '../../../src/gauntlet/coop.ts';
 import { BEST_RUNS, GauntletRun } from '../../../src/gauntlet/gauntlet.ts';
-import { parseLocalChoices } from '../../../src/match/choices.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { inALine, readJson, shipById } from '../../support/helpers.ts';
 import type { GauntletConfig } from '../../../src/config/types.ts';
@@ -213,9 +212,4 @@ test('whatever makes no sense in a saved list is left out', () => {
   assert.deepEqual(parseCoopRuns(JSON.stringify([...bad, good])), [good]);
   assert.deepEqual(parseCoopRuns(JSON.stringify([{ ...good, upgrades: ['y'], repairs: 3, partner: { ship: 'b' } }])), [{ ...good, upgrades: ['y'], repairs: 3, partner: { ship: 'b', upgrades: [], repairs: 0 } }]);
   for (const text of [null, '', '{', '{}', '7']) assert.deepEqual(parseCoopRuns(text), []);
-});
-
-test('that two play is remembered only if it was said', () => {
-  assert.equal(parseLocalChoices('{"together":true}').together, true);
-  for (const text of [null, '{}', '{"together":1}']) assert.ok(!('together' in parseLocalChoices(text)));
 });

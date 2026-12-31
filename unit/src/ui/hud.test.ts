@@ -1,24 +1,9 @@
 // What the HUD calls things (src/ui/hud.ts). What it writes into the page: e2e/ui/hud.spec.ts, e2e/ui/overlays.spec.ts, e2e/ui/power-ups.spec.ts, e2e/ui/touch.spec.ts and e2e/render/effects.spec.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { openGame } from '../../../integration/support/bare-game.ts';
 import { byId, duel } from '../sim/arena.ts';
 import { followCrew, modeNames, type CrewTrail } from '../../../src/ui/hud.ts';
 import type { Drone, Ship } from '../../../src/sim/entities.ts';
-
-test('a ship out of view is called by its player\'s name, or You, or its number', async () => {
-  const { game: k } = await openGame(), { ships } = k.config;
-  k.startMatch({ ships: [ships[0].id, ships[1].id], humans: [true, false], seed: 2 });
-  k.fightNames = ['Ann', 'Bo'];
-  assert.deepEqual([0, 1, 2].map((i) => k.hud.pointerName(i)), ['You', 'Bo', 'P3']);
-});
-
-test('on the practice range a target out of view is called what its box says', async () => {
-  const { game } = await openGame();
-  game.setTarget();
-  game.startMatch({ seed: 2 });
-  assert.deepEqual([0, 1].map((i) => game.hud.pointerName(i)), ['You', 'Target']);
-});
 
 /** A ship that transforms with its primary ability, which has no name (a tweak can do that). */
 function transforming(hull?: string) {

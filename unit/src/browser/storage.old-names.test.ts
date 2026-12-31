@@ -3,7 +3,6 @@ import '../../support/chance.ts';
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { forget, keep, takeOldNames, whenNotKept } from '../../../src/browser/storage.ts';
-import { exportTweaks, parseTweaks } from '../../../src/config/tweaks.ts';
 
 /** A browser's storage that holds this, with room for so many characters. */
 function storage(holds: Record<string, string>, room = Infinity): Storage {
@@ -135,9 +134,4 @@ test('what only has to outlast a reload is moved, so that it counts once', () =>
   const tab = storage({ 'kirbyMelee.room': '{"code":"ABCDE"}', 'starMelee.seat': '{}' });
   takeOldNames(tab, 'sessionStorage');
   assert.deepEqual({ ...tab }, { 'starMelee.room': '{"code":"ABCDE"}', 'starMelee.seat': '{}' });
-});
-
-test('a tweaks file exported under the old name can still be imported', () => {
-  const files = { 'config/game.json': { arena: { width: 3000 } } };
-  assert.deepEqual(parseTweaks(JSON.stringify({ ...exportTweaks(files), format: 'kirby-melee-tweaks' })).files, files);
 });

@@ -10,17 +10,9 @@ import { loadWorld, saveWorld, hashWorld } from '../../../src/sim/netstate.ts';
 import { clawsCatch } from '../../../src/sim/claw.ts';
 import { orbitVelocity, spawnPowerUp } from '../../../src/sim/power-ups.ts';
 import { isPowered } from '../../../src/sim/abilities.ts';
-import { AIPilot } from '../../../src/ai/ai.ts';
 import { byId } from './arena.ts';
 import { World, type Ship } from '../../../src/sim/sim.ts';
-
-/** A Krusha with nobody in front of it, and its claw just thrown. */
-function thrown(enemy = 'red_marlin', rules = weightless) {
-  const d = duel('scrap_krusha', enemy, { rules });
-  Object.assign(d.t, { x: -900, y: -900 });
-  d.w.step([{ secondary: true }]);
-  return { ...d, claw: d.w.projectiles[0] };
-}
+import { thrown } from './claw.set-up.ts';
 /** Steps until `done`, for at most `seconds`; returns whether it was. */
 function until(w: World, done: () => boolean, seconds = 8): boolean {
   for (let i = 0; i < seconds / w.dt && !done(); i++) w.step([{}]);
@@ -329,17 +321,6 @@ for (const [crew, left] of [[4, 0], [20, 14]]) {
     }
   }
 }
-
-test('no pilot goes after a power-up that hangs on a claw', () => {
-  const { w, s, t, claw } = thrown();
-  const p = spawnPowerUp(w, weightless.powerUps.kinds.find((k) => k.seconds)!)!;
-  Object.assign(p, { presence: 1, x: claw.x + 60, y: claw.y, vx: 0, vy: 0 });
-  Object.assign(t, { x: s.x + 200, y: s.y + 150 });
-  const fetching = () => new AIPilot(w, t).powerUpToFetch();
-  assert.ok(fetching(), 'loose, it is worth having');
-  p.held = { by: claw.id, side: s.side, x: 0, y: 0 };
-  assert.equal(fetching(), null);
-});
 
 test('a claw with a rock and a power-up gives its ship the power-up at once, and then whirls the rock', () => {
   const { w, s, claw } = thrown(), rock = rockAhead(w, s, 300);

@@ -2,23 +2,14 @@
 // and who has won (src/sim/sides.ts, src/sim/gates.ts). Who is a friend: unit/src/sim/sides.test.ts. The menu around it: integration/melee/teams.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { teamSeats } from '../../../src/sim/seats.ts';
-import { World, type WorldOptions } from '../../../src/sim/sim.ts';
-import { AIPilot } from '../../../src/ai/ai.ts';
-import { hashWorld, loadWorld, saveWorld, type WorldState } from '../../../src/sim/netstate.ts';
+import { World } from '../../../src/sim/sim.ts';
 import { shipAfter, shipsToCome } from '../../../src/sim/gates.ts';
 import { fightColors, TEAMS } from '../../../src/sim/sides.ts';
-import type { GameConfig, ShipConfig } from '../../../src/config/types.ts';
-import { byId, config, run, weightless } from './arena.ts';
+import { byId, config, run } from './arena.ts';
+import { teams } from './team-fight.set-up.ts';
 
 const { waitSeconds } = config.match.gate;
 const [A, B, C, D, E] = ['chrome_raider', 'red_marlin', 'talon_interceptor', 'kharr_raptor', 'iron_swarm'].map(byId);
-
-/** Players on these sides, with these ships for the two teams. */
-function teams(sides: number[], blue: ShipConfig[], orange: ShipConfig[], rules: GameConfig = weightless, options: WorldOptions = {}): World {
-  const teamFleets = [blue, orange];
-  return new World(rules, teamSeats(teamFleets, sides), { seed: 3, teamFleets, ...options });
-}
 const lose = (w: World, ...players: number[]) => { for (const i of players) { const s = w.ships[i]; s.shield = s.invuln = s.arriving = 0; w.damageShip(s, 1000); } };
 const flying = (w: World) => w.ships.map((s) => (s.alive ? s.cfg.id : ''));
 
@@ -92,26 +83,6 @@ test('the whole team wins, also who lost their last ship', () => {
   lose(draw, 0, 1);
   run(draw, config.match.endDelay + 0.1);
   assert.deepEqual([draw.winner, draw.winners()], [-1, []]);
-});
-
-test('a fight of two teams goes the same way from a copy of it, at any moment', () => {
-  const world = () => teams([0, 1, 0, 1], [A, B, C, D], [E, D, C, B], config);
-  const pilots = (w: World) => w.ships.map((s) => new AIPilot(w, s));
-  const w = world(), ai = pilots(w);
-  for (let i = 0; i < 60 * 45; i++) {
-    if (i % 90 === 0) {
-      const state = JSON.parse(JSON.stringify(saveWorld(w))) as WorldState, copy = world(), keys = w.ships.map(() => ({ thrust: true, left: i % 180 === 0, primary: true }));
-      loadWorld(copy, state);
-      const there = world();
-      loadWorld(there, state);
-      for (let k = 0; k < 30; k++) { copy.step(keys); there.step(keys); }
-      assert.equal(hashWorld(copy), hashWorld(there));
-      loadWorld(copy, state);
-      assert.equal(hashWorld(copy), hashWorld(w));
-    }
-    w.step(ai.map((p) => p.update()));
-  }
-  assert.ok(w.ships.some((s) => s.nth > 1), 'somebody has had another ship');
 });
 
 test('each player has a colour of their team\'s, as in the config', () => {

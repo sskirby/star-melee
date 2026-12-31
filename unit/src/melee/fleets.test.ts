@@ -4,9 +4,10 @@ import assert from 'node:assert/strict';
 import { checkFleets, drawFleet, fitFleets, keptOf, sideBudget, sideSizes, takeSides, toggleKept, type SideFleet } from '../../../src/melee/fleets.ts';
 import { teamFits } from '../../../src/fight-setup/teams.ts';
 import { ships } from '../sim/arena.ts';
-import { shipped } from '../online/room.ts';
+import { loadConfig } from '../../../src/config/config.ts';
+import { readJson } from '../../support/helpers.ts';
 
-const rules = shipped.teams, usual = rules.defaultBudget;
+const shipped = loadConfig(readJson), rules = shipped.teams, usual = rules.defaultBudget;
 const person = (side?: number) => ({ human: true, side }), computer = (side?: number) => ({ human: false, side });
 const sided = (together: boolean, ...crowd: { human: boolean; side?: number }[]) => { takeSides(crowd, together); return crowd.map((p) => p.side); };
 

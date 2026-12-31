@@ -3,7 +3,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { World } from '../../../src/sim/sim.ts';
-import { resultOf } from '../../../src/fight-setup/teams.ts';
 import { ability } from '../../support/helpers.ts';
 import { config, ships, still, byId, duel, run, hold, weightless, withAbility } from './arena.ts';
 import type { Drone, Ship } from '../../../src/sim/sim.ts';
@@ -14,6 +13,7 @@ import { hashWorld, loadWorld, saveWorld } from '../../../src/sim/netstate.ts';
 import { angleOf, fromDegrees, normAngle, QUARTER_TURN, radians, times, toDegrees, turned, within } from '../../../src/maths/angles.ts';
 import { aimAgainstDrift, courseOf } from '../../../src/sim/motion.ts';
 import { cos, sin } from '../../../src/maths/trig.ts';
+import { boardersOffAWreck } from './drones.set-up.ts';
 
 test('summoned fighters appear and respect maxActive', () => {
   const { w, s } = duel('bastion_carrier', 'iron_swarm');
@@ -172,28 +172,10 @@ test('a boarder whose time runs out while latched on lets go, so the planet can 
   assert.equal(d.alive, false);
 });
 
-/** Boarders that had all latched on to an enemy, a step after it blew up. */
-function boardersOffAWreck() {
-  const { w, s, t } = duel('ravager_hulk', 'dominion_wedge');
-  const ab = ability(s.cfg, 'secondary', 'summon');
-  t.x = 400;
-  w.step([{ secondary: true }]);
-  hold(w, 1.5, [{}], s, t);
-  assert.ok(w.drones.length === ab.count && w.drones.every((d) => d.attached === t));
-  w.damageShip(t, 999);
-  hold(w, w.dt, [{}], s, t);
-  return { w, s, t, ab };
-}
-
 test('boarders leave a ship that blows up, clear of its wreck, and head home', () => {
   const { w, t, ab } = boardersOffAWreck();
   assert.equal(w.drones.length, ab.count);
   for (const d of w.drones) assert.ok(d.returning && !d.attached && !w.arena.touching(d, t));
-});
-
-test('boarders on their way home already count as left', () => {
-  const { w, s } = boardersOffAWreck();
-  assert.equal(resultOf(w).crew[0], s.cfg.crew);
 });
 
 test('boarders from a wreck all get home', () => {
