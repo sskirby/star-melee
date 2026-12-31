@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../usage/worker.ts';
 import * as exported from '../usage/worker.ts';
-import { MAX_USAGE_LENGTH, wrongInUsage, type FightShipRow, type MatchRow, type SentUsage, type VisitRow } from '../src/usage-rows.ts';
+import { matchesAtLeast, MAX_USAGE_LENGTH, wrongInUsage, type FightShipRow, type MatchRow, type SentUsage, type VisitRow } from '../src/usage-rows.ts';
 import { GOAL_KINDS } from '../src/goals.ts';
 import { SKILLS } from '../src/skill.ts';
 import type { CentralBodyKind } from '../src/types.ts';
@@ -13,7 +13,7 @@ import { usageDatabase } from './fakes/d1.ts';
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 
 const VISIT: VisitRow = {
-  visit_id: uuid(1), page_name: 'game', game_version: 'a'.repeat(40), balance_version: 61, matches_played_before: '1-4', browser: 'mobile-safari', operating_system: 'iOS',
+  visit_id: uuid(1), page_name: 'game', game_version: 'a'.repeat(40), balance_version: 61, matches_played_before_at_least: 2, browser: 'mobile-safari', operating_system: 'iOS',
   screen_width: 844, screen_height: 390, window_width: 756, window_height: 308, pixel_density: 2.625, has_touch_screen: true, referring_site: 'news.ycombinator.com',
 };
 const MATCH: MatchRow = {
@@ -67,6 +67,17 @@ test('a visit was opened as long before its message as the page says', async (t)
   const s = service();
   await s.send(played());
   assert.deepEqual((await s.query('SELECT opened_at, ended_at FROM visits JOIN matches USING (visit_id)')).map((r) => ({ ...r })), [{ opened_at: 910_000, ended_at: 1_000_000 }]);
+});
+
+const TOLD = [[0, 0], [1, 1], [2, 2], [3, 2], [4, 4], [31, 16], [63, 32], [64, 64], [127, 64], [128, 128], [191, 128], [192, 192], [5000, 4992], [Infinity, 1_000_000], [0.5, 0], [-3, -1], [NaN, -1]];
+for (const [played, told] of TOLD) test(`${played} matches are told as ${told}`, () => assert.equal(matchesAtLeast(played), told));
+
+for (const told of new Set(TOLD.map(([, told]) => told))) test(`the service takes ${told} as the matches played before`, () => {
+  assert.deepEqual(wrongInUsage(opened({ matches_played_before_at_least: told })), []);
+});
+
+for (const exact of [3, 100, 129, -2, 1.5, '1', null]) test(`the service refuses ${JSON.stringify(exact)} as the matches played before`, () => {
+  assert.deepEqual(wrongInUsage(opened({ matches_played_before_at_least: exact })), ['visit.matches_played_before_at_least']);
 });
 
 for (const [said, kept] of [['XX', 'unknown'], ['T1', 'unknown'], ['', 'unknown'], ['DE', 'DE']]) test(`a country that Cloudflare calls "${said}" is kept as ${kept}`, async () => {

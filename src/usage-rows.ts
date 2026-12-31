@@ -34,6 +34,19 @@ const small = (v: unknown) => plain(v) && JSON.stringify(v).length <= MAX_JSON;
 const object: Check<{ [key: string]: Json }> = (v): v is { [key: string]: Json } => typeof v === 'object' && v !== null && !Array.isArray(v) && small(v);
 const names: Check<string[]> = (v): v is string[] => Array.isArray(v) && v.every((one) => typeof one === 'string') && small(v);
 
+/** The most matches that a visit tells of. */
+const MOST_MATCHES = 1_000_000;
+/**
+ * Matches played, rounded down to 0, 1, 2, 4, 8, 16, 32 or a multiple of 64. An exact number would go up from one visit to the next by just what
+ * was played, and so tell which visits are the same person's. -1 if it can't be told.
+ */
+export function matchesAtLeast(matches: number): number {
+  if (!(matches >= 0)) return -1;
+  const most = Math.min(matches, MOST_MATCHES);
+  return most < 1 ? 0 : most < 64 ? 2 ** (31 - Math.clz32(most)) : Math.floor(most / 64) * 64;
+}
+const matchesInSteps: Check<number> = (v): v is number => typeof v === 'number' && v === matchesAtLeast(v);
+
 const DAY_SECONDS = 24 * 60 * 60;
 const pixels = whole(100_000);
 
@@ -42,7 +55,7 @@ export const VISIT = {
   page_name: oneOf('game', 'pilot-arena'),
   game_version: word,
   balance_version: whole(1_000_000), // (0 if it isn't known)
-  matches_played_before: oneOf('0', '1-4', '5-19', '20-99', '100+', 'unknown'),
+  matches_played_before_at_least: matchesInSteps,
   browser: word,
   operating_system: word,
   screen_width: pixels,

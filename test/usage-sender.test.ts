@@ -12,7 +12,7 @@ Object.assign(globalThis, {
   document: {},
   innerWidth: 1280, innerHeight: 720.5,
 });
-const { deviceOf, roughly, sendUsage, sendVisit } = await import('../src/usage-sender.ts');
+const { deviceOf, sendUsage, sendVisit } = await import('../src/usage-sender.ts');
 
 /** What the service was sent, and what it answers. */
 let sent: { url: string; usage: SentUsage; keepalive: boolean }[], answer: () => Promise<Response>;
@@ -85,20 +85,20 @@ test('a match that was only watched is not one that this browser played', () => 
   sendVisit('game');
   sendUsage({ ...MATCH, browser_role: 'watching' });
   sendVisit('game');
-  assert.equal(sent[2].usage.visit.matches_played_before, '0');
+  assert.equal(sent[2].usage.visit.matches_played_before_at_least, 0);
 });
 
 test('a browser that blocks storage does not know how many it played', (t) => {
   t.mock.getter(globalThis, 'localStorage', () => { throw new Error('blocked'); });
   sendVisit('game');
-  assert.equal(sent[0].usage.visit.matches_played_before, 'unknown');
+  assert.equal(sent[0].usage.visit.matches_played_before_at_least, -1);
 });
 
 test('matches are counted on this browser, for the next visit', () => {
   sendVisit('game');
   sendUsage(MATCH);
   sendVisit('game');
-  assert.deepEqual([sent[0], sent[2]].map((s) => s.usage.visit.matches_played_before), ['0', '1-4']);
+  assert.deepEqual([sent[0], sent[2]].map((s) => s.usage.visit.matches_played_before_at_least), [0, 1]);
 });
 
 test('a match goes out also while the page closes', () => {
@@ -135,10 +135,6 @@ test('a service that cannot be reached is no error', async () => {
   await answered();
   assert.deepEqual(errors, []);
 });
-
-for (const [matches, words] of [[0, '0'], [1, '1-4'], [4, '1-4'], [5, '5-19'], [20, '20-99'], [100, '100+'], [NaN, 'unknown']] as const) {
-  test(`${matches} matches are told as ${words}`, () => assert.equal(roughly(matches), words));
-}
 
 const DEVICES: [string, string, boolean, string, string][] = [
   ['Chrome on Windows', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36', false, 'chrome', 'windows'],

@@ -6,7 +6,7 @@ import type { SentMatch } from './match-usage.ts';
 import { BALANCE, RELEASE } from './release.ts';
 import { browserStorage, keep } from './storage.ts';
 import { reports, reportError, sendAnyway, visit, whoReports } from './telemetry.ts';
-import type { SentUsage, VisitRow } from './usage-rows.ts';
+import { matchesAtLeast, type SentUsage, type VisitRow } from './usage-rows.ts';
 
 /** Where the service is: its name in usage/wrangler.json, at the account's address. */
 const USAGE_URL = 'https://star-melee-usage.sskirby-melee.workers.dev/usage';
@@ -19,12 +19,6 @@ const howMany = (): number => {
   const storage = browserStorage();
   return storage ? Number(storage.getItem(PLAYED_KEY) ?? 0) : NaN;
 };
-
-/** Matches played, no more exactly than it takes to tell newcomers from old hands. */
-export function roughly(matches: number): VisitRow['matches_played_before'] {
-  if (!(matches >= 0)) return 'unknown';
-  return matches < 1 ? '0' : matches < 5 ? '1-4' : matches < 20 ? '5-19' : matches < 100 ? '20-99' : '100+';
-}
 
 /** The browsers that say what they are in their user agent, the first that fits first: most call themselves Chrome or Safari besides. */
 const BROWSERS: readonly [RegExp, string][] = [
@@ -52,7 +46,7 @@ let row: VisitRow | null = null;
 function visitRow(page: VisitRow['page_name']): VisitRow {
   const touch = navigator.maxTouchPoints > 0;
   return {
-    visit_id: visit, page_name: page, game_version: RELEASE.id, balance_version: BALANCE ?? 0, matches_played_before: roughly(howMany()), ...deviceOf(navigator.userAgent, touch),
+    visit_id: visit, page_name: page, game_version: RELEASE.id, balance_version: BALANCE ?? 0, matches_played_before_at_least: matchesAtLeast(howMany()), ...deviceOf(navigator.userAgent, touch),
     screen_width: Math.round(screen.width), screen_height: Math.round(screen.height), window_width: Math.round(innerWidth), window_height: Math.round(innerHeight),
     pixel_density: Math.round(devicePixelRatio * 100) / 100 || 1, has_touch_screen: touch, referring_site: hostOf(document.referrer),
   };
