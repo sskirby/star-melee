@@ -12,6 +12,7 @@ import { spawnPowerUp } from '../src/sim/power-ups.ts';
 import { radians } from '../src/angles.ts';
 import type { Game } from '../src/main.ts';
 import type { AsteroidView } from '../src/views/asteroid.ts';
+import type { PowerUpView } from '../src/views/power-up.ts';
 import type { SolidMesh } from '../src/views/view.ts';
 import type { Limpet, Ship } from '../src/entities.ts';
 import { NO_KEYS, attackFlagship, fight, fighting, near, parts, play, shared, use } from './scene-game.ts';
@@ -263,6 +264,15 @@ test('a rock is drawn at its presence: growing in and shrinking away', async () 
   near(view.obj.scale.x / view.stretch.x, rock.r * (0.85 + 0.15 * health) * rock.presence, 5e-7);
 });
 
+test('a worn rock is drawn smaller', async () => {
+  const { k, w } = await fighting(), [rock] = w.asteroids, size = () => rockOf(k, rock.id).obj.scale.x;
+  k.tick(1 / 60);
+  const fresh = size();
+  rock.hp /= 2;
+  k.tick(1 / 1000);
+  assert.ok(size() < fresh, `${size()} after ${fresh}`);
+});
+
 const bigRocks = (w: NonNullable<Game['world']>) => w.asteroids.filter((a) => a.r >= w.game.asteroids.splitMinRadius);
 /** A fight a frame in, with several rocks big enough to break into pieces. */
 async function amongRocks() {
@@ -443,6 +453,14 @@ test('a rock that is let go and caught again, by a claw that has turned meanwhil
   rock.held = held;
   r.render(w, 0);
   assert.ok(quaternion.angleTo(was) < 1e-6);
+});
+
+test('a power-up is drawn as one that is still arriving until it is whole', async () => {
+  const { k, w, r } = await fighting(), p = spawnPowerUp(w)!;
+  p.presence = 0.25;
+  k.tick(1 / 1000);
+  const { here } = (r.views.get(p.id) as PowerUpView).medallion.mesh.material.uniforms;
+  assert.ok(here.value < 0.5, `${here.value}`);
 });
 
 test('a klaw shuts its jaws on a power-up', async () => {

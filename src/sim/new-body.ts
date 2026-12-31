@@ -59,7 +59,11 @@ export function shipLost(world: World): void {
 }
 
 export function updateBodyChange(world: World): void {
-  moveThings(world);
+  changeBody(world);
+  moveThings(world); // (after it, so that nothing touches one from the step that it leaves its orbit in)
+}
+
+function changeBody(world: World): void {
   const c = world.bodyChange;
   if (!c) return;
   // (Whether a loss decided the fight is known only at the end of its step.)
@@ -74,6 +78,7 @@ export function updateBodyChange(world: World): void {
     const { asteroidField: field } = rollAsteroids(world.game, bodySeed(world, world.bodiesSoFar));
     if (field.layout !== world.theme.asteroidField.layout) bendTo(world, field);
     for (const thing of [...world.mines, ...world.platforms]) thing.leaving ??= isWhole(thing) ? 'dive' : 'back';
+    for (const m of world.mines) m.fuse = 0;
   }
   const k = changed(c, seconds), { centralBody: body, GM: was } = world, between = (a: number, b: number) => (k >= 1 ? b : a + (b - a) * k);
   body.r = between(c.from.radius, c.to.radius);

@@ -563,6 +563,13 @@ test('a rock growing in or shrinking away is drawn smaller, so nothing touches i
   assert.ok(w.solidAsteroids().includes(rock));
 });
 
+test('a rock that has grown in is all there, and no more than that', () => {
+  const w = rockWorld(), rock = w.spawnAsteroid({ ...AT, r: 30 });
+  rock.presence = 0;
+  run(w, 1);
+  assert.equal(rock.presence, 1);
+});
+
 test('a shot flies through a rock that is still growing in', () => {
   const w = rockWorld(), [s] = w.ships, rock = w.spawnAsteroid({ ...AT, r: 30 });
   rock.presence = 0.5;

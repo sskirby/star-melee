@@ -113,6 +113,12 @@ function arrivingByAShip() {
   return { w, s, events, go };
 }
 
+test('a power-up is there at once if the rules give it no time to arrive', () => {
+  const w = new World(withPowerUps(still, { arrivalSeconds: 0 }), [byId('red_marlin'), byId('bastion_carrier')], { seed: 1 }), p = spawnPowerUp(w)!;
+  w.step([]);
+  assert.equal(p.presence, 1);
+});
+
 test('nobody can take a power-up that is still arriving', () => {
   const { s, go } = arrivingByAShip();
   go(cfg.arrivalSeconds - 0.05);

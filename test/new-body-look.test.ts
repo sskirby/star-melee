@@ -121,8 +121,16 @@ for (const what of ['mines', 'platforms'] as const) {
   test(`the engines of ${what} burn, and go out just before they are in their orbits`, async () => {
     assert.equal((await launched(2.5)).flame.visible, true);
     const { e, flame } = await launched(4.35);
-    assert.ok(e.presence! < 1);
+    assert.ok(e.presence < 1);
     assert.equal(flame.visible, false);
+  });
+
+  test(`${what} dive without a flame`, async () => {
+    const { w, r, play } = await afterLoss({ from: 'planet', to: 'star', armed: true });
+    play(1.2);
+    const [e] = w[what];
+    assert.equal(e.leaving, 'dive');
+    assert.equal(r.views.get(e.id)!.obj.children.at(-1)!.visible, false);
   });
 
   test(`the flame of ${what} is at the end that they fly away from`, async () => {

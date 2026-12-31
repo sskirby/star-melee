@@ -174,6 +174,20 @@ test('they leave their orbits flying along them', () => {
 
 test('nothing can touch them while they dive', () => assert.deepEqual(structures(diving()), []));
 
+test('nothing can touch them from the step that they begin to dive in', () => {
+  const w = fromTo('planet', 'star', armed);
+  until(w, () => things(w).some((e) => e.leaving), 1);
+  assert.deepEqual(structures(w), []);
+});
+
+test('a mine that was about to go off is no longer once it dives', () => {
+  const w = fromTo('planet', 'star', armed), [m] = w.mines;
+  run(w, delaySeconds - 0.1);
+  m.fuse = m.spec.fuseSeconds;
+  until(w, () => !!m.leaving, 1);
+  assert.equal(m.fuse, 0);
+});
+
 test('those of a new planet leave its surface straight up', () => {
   const w = rising();
   assert.ok(w.mines.length > 0 && w.platforms.length > 0);
@@ -425,7 +439,7 @@ test('two worlds whose bodies differ have different hashes', () => {
 test('nor do two whose mines are not as far up', () => {
   const w = rising(), other = rising();
   assert.equal(hashWorld(w), hashWorld(other));
-  other.mines[0].presence! += 0.001;
+  other.mines[0].presence += 0.001;
   assert.notEqual(hashWorld(w), hashWorld(other));
 });
 

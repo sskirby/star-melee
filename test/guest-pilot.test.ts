@@ -195,7 +195,7 @@ test('the guide for pilots names every field they are given', async () => {
     hazards: [{ alive: true, type: 'flare', phase: 'firing', t: 1, angle: radians(0), front: 0 }],
     platforms: [{ alive: true, x: 0, y: 0, vx: 0, vy: 0, r: 1, hp: 1, angle: radians(0), aim: 0 }],
     mines: [{ alive: true, x: 0, y: 0, vx: 0, vy: 0, r: 1, hp: 1, fuse: 0 }],
-    powerUps: [{ alive: true, what: { name: 'Repair' }, x: 0, y: 0, vx: 0, vy: 0, r: 1, t: 1 }],
+    powerUps: [{ alive: true, what: { name: 'Repair' }, presence: 1, x: 0, y: 0, vx: 0, vy: 0, r: 1, t: 1 }],
   });
   const names = new Set<string>();
   const collect = (v: unknown, empty: string): void => {
