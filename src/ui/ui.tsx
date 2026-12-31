@@ -415,7 +415,7 @@ function Menu({ g }: GameProps) {
           {!g.spectating && <Button id="btn-fight" big className={cx(BAR_BUTTON, 'max-[481px]:px-4 aria-disabled:opacity-50')} aria-disabled={notYet?.(g) || undefined} onClick={() => g.startMatch()}><SteadyLabel g={g} widest={offlineOnline(g, 'Continue', 'Not ready')}>{offlineOnline(g, go?.(g) ?? 'Fight!', g.online && g.picks[g.online.me]?.ready ? 'Not ready' : 'Ready!')}</SteadyLabel></Button>}
           <TakeSeat g={g} className={BAR_BUTTON} />
           {/* (A spectator has no button until a seat is free: its room is kept, so that the ships' lists stay clear of the corner and nothing moves once it comes.) */}
-          {g.spectating && !g.online?.waiting && <span aria-hidden="true" className={cx('border border-transparent px-8 py-2.5 text-xl', BAR_BUTTON)}>&nbsp;</span>}
+          {g.spectating && !g.online?.waiting && <span aria-hidden="true" className={cx('seat-room invisible border px-8 py-2.5 text-xl', BAR_BUTTON)}>&nbsp;</span>}
         </div>
         <div className="contents phone:col-start-1 phone:row-start-1 phone:block phone:text-2xs phone:leading-tight">
           <ArenaLink g={g} className={g.homeHint ? 'phone:[display:none]' : 'phone:block'} />

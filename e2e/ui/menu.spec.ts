@@ -132,6 +132,14 @@ for (const [width, height, touch] of [[1024, 650, false], [667, 311, true]] as c
     expect(await lists()).toEqual(before);
   });
 
+  test('while no seat is free, a spectator sees nothing in the place of the button for one', async ({ page }) => {
+    await noPixels(page);
+    await openGame(page);
+    await goOnline(page, -1);
+    await expect(page.locator('.seat-room')).toHaveCount(1);
+    await expect(page.locator('.seat-room')).toBeHidden();
+  });
+
   /** How far the middle of a button is from the middle of the window. */
   const offCentre = async (page: Page, id: string) => { const { x, width: w } = (await page.locator(id).boundingBox())!; return Math.abs(x + w / 2 - width / 2); };
 
