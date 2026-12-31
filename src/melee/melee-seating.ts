@@ -3,14 +3,15 @@
 // Online the host's word goes on all that is shared: a guest's page asks for a change to it (OnlineSession.askMode, askFleet) and shows what it is told.
 // How the fight starts from it: src/match/modes/melee.ts, and online src/online/online.ts (maybeStart, beginMatch). The menu's columns: src/melee/ui/melee-ui.tsx. How fleets are drawn and priced: src/melee/fleets.ts.
 
-import type { LocalChoices, SeatChoice } from '../match/choices.ts';
 import { drawFleet, fitFleets, keptOf, sideBudget, sideSizes, takeSides, toggleKept, usualBudget, type Fleet, type SideFleet } from './fleets.ts';
 import { checkGoal, LAST_TEAM, type GoalChoice } from './goals.ts';
-import type { MatchFlow, PlayerPick } from '../match/match-flow.ts';
+import type { PlayerPick } from './player-pick.ts';
 import { checkMission, missionOf, OURS, type MissionChoice } from '../fight-setup/missions.ts';
 import { TEAMS } from '../sim/sides.ts';
 import { teamFits } from '../fight-setup/teams.ts';
-import type { PlayerKeys } from '../config/types.ts';
+import type { Config, PlayerKeys, ShipConfig } from '../config/types.ts';
+import type { Mode } from '../config/modes.ts';
+import type { Keyboard } from '../settings/input.ts';
 
 /** The most players of a melee. */
 export const MELEE_SEATS = 4;
@@ -21,8 +22,53 @@ const LEAST_SEATS = 2;
 export const MELEE_SIDES = ['free', 'teams', 'pve'] as const;
 export type MeleeSides = (typeof MELEE_SIDES)[number];
 
+/** What is remembered of one seat of a melee. */
+export type SeatChoice = Pick<PlayerPick, 'human' | 'skill' | 'budget' | 'side'>;
+
+/** What a browser remembers of its melees between visits. */
+export interface MeleeChoices {
+  /** A melee is between two teams, and how much more each side may spend than usual. */
+  twoTeams?: boolean;
+  /** ...or one, with a mission, and which one was picked last. (Whether there is such a mission is for MeleeSeating to say.) */
+  pve?: boolean;
+  mission?: MissionChoice;
+  /** What two teams fight about, if it isn't to be the last one flying. */
+  goal?: GoalChoice;
+  extras?: number[];
+  /** The seats, once they were changed. */
+  crowd?: Partial<SeatChoice>[];
+}
+
+/** The online game that a melee may be set up in. What each of these is: OnlineSession (src/online/online.ts). */
+export interface SeatingRoom {
+  readonly me: number;
+  readonly watching: boolean;
+  readonly melee: { addComputer(): void; removeComputer(i: number): void } | null;
+  askMode(mode: Mode, melee?: { sides?: MeleeSides; mission?: MissionChoice; goal?: GoalChoice }): void;
+  askFleet(what: 'draw' | 'keep' | 'switch', at?: number, on?: boolean): void;
+  syncView(): void;
+}
+
+/** The menu that a melee is set up on. What each of these is: MatchFlow (src/match/match-flow.ts). */
+export interface SeatingMenu {
+  readonly config: Config;
+  readonly mode: Mode;
+  readonly online: SeatingRoom | null;
+  readonly picks: PlayerPick[];
+  readonly localChoices: MeleeChoices;
+  readonly keys: Pick<Keyboard, 'consume' | 'consumeRepeating'>;
+  readonly touchOnly: boolean;
+  firstChoice(i: number): Omit<PlayerPick, 'team' | 'filter'>;
+  shipById(id: string): ShipConfig | undefined;
+  mayPick(i: number): boolean;
+  mayPickMode: boolean;
+  pickChanged(pick: PlayerPick): void;
+  rememberChoices(): void;
+  render(): void;
+}
+
 export class MeleeSeating {
-  private readonly game: MatchFlow;
+  private readonly game: SeatingMenu;
   /**
    * The players of a melee. Online the host first, and nobody but whoever is in the room: the host's word, but for our own (OnlineSession.showView).
    * Else player 1, perhaps player 2, each with their own keys, and the computers after them (sitDown): nobody until a melee is picked.
@@ -41,12 +87,12 @@ export class MeleeSeating {
   /** The seats and fleets of this keyboard's melee, while online play has others. */
   private seatsHere: { crowd: PlayerPick[]; fleets: SideFleet[]; lastFleets: MeleeSeating['lastFleets'] } = { crowd: [], fleets: [], lastFleets: {} };
 
-  constructor(game: MatchFlow) { this.game = game; }
+  constructor(game: SeatingMenu) { this.game = game; }
 
   // ---------------------------------------------------------------- what is kept, and put back
 
   /** What this browser remembers of it for the next visit. */
-  get toRemember(): Pick<LocalChoices, 'twoTeams' | 'pve' | 'mission' | 'goal' | 'extras' | 'crowd'> {
+  get toRemember(): MeleeChoices {
     const { crowd, sides, goal } = this, { crowd: before, extras: handicaps } = this.game.localChoices;
     const seats = crowd.length ? crowd.map((p) => {
       const { human, skill, chosen } = p, side = sides === 'pve' ? p.sideBefore : p.side;
@@ -58,7 +104,7 @@ export class MeleeSeating {
   }
 
   /** Put it back to what is remembered, once the menu's mode is. */
-  restore({ twoTeams = false, pve = false, mission, goal = LAST_TEAM }: LocalChoices): void {
+  restore({ twoTeams = false, pve = false, mission, goal = LAST_TEAM }: MeleeChoices): void {
     this.sides = pve ? 'pve' : twoTeams ? 'teams' : 'free';
     this.pickedMission = mission ?? null;
     this.goal = goal;

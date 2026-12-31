@@ -12,20 +12,20 @@ test('the pause of a page that went out of sight gets through though its first k
   r.settle();
   // The word that they are away comes on the channel that loses nothing, and pauses the match by itself.
   r.host.tick(1 / 60);
-  assert.deepEqual([r.host.online!.lock!.paused, r.host.online!.lock!.pausedBy], [true, 1]);
+  assert.deepEqual([r.host.online!.hostTicks!.paused, r.host.online!.hostTicks!.pausedBy], [true, 1]);
   r.guestLink.loses = () => false;
   r.pass(1);
   r.run(30);
-  assert.equal(r.host.online!.lock!.paused, true);
+  assert.equal(r.host.online!.hostTicks!.paused, true);
   r.guest.hide(false);
   r.run(10);
-  r.host.online!.lock!.request = 'resume';
+  r.host.online!.hostTicks!.request = 'resume';
   r.run(30);
-  assert.ok(!r.host.online!.lock!.paused && !r.guest.online!.lock!.paused, 'and is no reason to pause again');
+  assert.ok(!r.host.online!.hostTicks!.paused && !r.guest.online!.hostTicks!.paused, 'and is no reason to pause again');
   inStep(r);
 });
 
-const bothPaused = (r: Room) => [r.host, r.guest].map((g) => g.online!.lock!.paused);
+const bothPaused = (r: Room) => [r.host, r.guest].map((g) => g.online!.hostTicks!.paused);
 
 /** A duel that the guest has played a second ahead of hearing from the host. */
 async function guestAhead(): Promise<Room> {
@@ -46,7 +46,7 @@ async function lookedAway(): Promise<Room> {
 /** ...then looked away at the moment the host went on. */
 async function lookedAwayAsHostWentOn(): Promise<Room> {
   const r = await lookedAway();
-  r.host.online!.lock!.request = 'resume';
+  r.host.online!.hostTicks!.request = 'resume';
   r.host.tick(1 / 60);
   r.guest.hide();
   r.run(60);
@@ -58,7 +58,7 @@ async function lookedAwayAsHostWentOn(): Promise<Room> {
 async function hostWentOnUnseen(): Promise<Room> {
   const r = await lookedAwayAsHostWentOn();
   for (let i = 0; i < 8; i++) r.host.tick(1 / 60);
-  r.host.online!.lock!.request = 'resume';
+  r.host.online!.hostTicks!.request = 'resume';
   r.host.tick(1 / 60);
   r.guest.hide();
   r.run(20);
@@ -67,9 +67,9 @@ async function hostWentOnUnseen(): Promise<Room> {
 
 test('looking away again and again takes a player no further ahead of the other', async () => {
   const r = await guestAhead();
-  const lock = r.guest.online!.lock!, sent = lock.scheduledTo;
+  const hostTicks = r.guest.online!.hostTicks!, sent = hostTicks.scheduledTo;
   for (let i = 0; i < 5; i++) for (const hidden of [true, false]) r.guest.hide(hidden);
-  assert.equal(lock.scheduledTo, sent + 1);
+  assert.equal(hostTicks.scheduledTo, sent + 1);
 });
 
 test('a player who looked away for a moment finds the match paused', async () => {
@@ -84,7 +84,7 @@ test('looking away as the other player goes on still ends in a pause', async () 
 
 test('a guest who looks away before it has played the host\'s going on still pauses the match', async () => {
   const r = await hostWentOnUnseen();
-  assert.equal(r.guest.online!.lock!.paused, true);
+  assert.equal(r.guest.online!.hostTicks!.paused, true);
   r.guest.hide(false);
   const at = r.guest.world!.time;
   r.run(120);
@@ -116,9 +116,9 @@ test('a pause by a player who looked away before the match, or in the last one, 
   r.guest.hide(false);
   r.ready();
   r.run(30);
-  r.guest.online!.lock!.request = 'pause';
+  r.guest.online!.hostTicks!.request = 'pause';
   r.run(30);
-  assert.deepEqual([r.host.online!.lock!.pausedBy, r.host.online!.wentAway], [1, [false, false]]);
+  assert.deepEqual([r.host.online!.hostTicks!.pausedBy, r.host.online!.wentAway], [1, [false, false]]);
 });
 
 /** The host looks elsewhere, and the guest is ready in the picker. */
@@ -232,7 +232,7 @@ test('the tab of a host who looks elsewhere says that an opponent came, and then
 test('a match that begins while a player looks elsewhere is paused from the start', async () => {
   const { q, next } = await begunUnseen();
   q.run(60);
-  assert.deepEqual([next.state, next.online!.lock!.paused], ['playing', true]);
+  assert.deepEqual([next.state, next.online!.hostTicks!.paused], ['playing', true]);
   assert.ok(next.world!.time < 0.5);
 });
 
@@ -297,7 +297,7 @@ for (const who of ['host', 'guest'] as const) {
 
   test(`a ${who} whose page goes out of sight pauses the match, and everyone knows who`, async () => {
     const { r, stays, me } = await outOfSight();
-    assert.deepEqual([stays.online!.lock!.paused, stays.online!.lock!.pausedBy, stays.online!.theirAway], [true, me, true]);
+    assert.deepEqual([stays.online!.hostTicks!.paused, stays.online!.hostTicks!.pausedBy, stays.online!.theirAway], [true, me, true]);
     assert.equal(r.watchers[0].online!.away[me], true);
   });
 
@@ -310,16 +310,16 @@ for (const who of ['host', 'guest'] as const) {
 
   test(`the match is still paused once the ${who} is back, and both know that they were away`, async () => {
     const { r, gone, stays, me, at } = await backInSight();
-    assert.ok(r.all((g) => g).every((g) => g.online!.lock!.paused));
+    assert.ok(r.all((g) => g).every((g) => g.online!.hostTicks!.paused));
     assert.deepEqual([stays.online!.theirAway, stays.online!.wentAway[me], gone.online!.wentAway[me]], [false, true, true]);
     assert.equal(gone.world!.time, at);
   });
 
   test(`the match goes on in step once someone resumes it after the ${who} came back`, async () => {
     const { r, stays, me, at } = await backInSight();
-    stays.online!.lock!.request = 'resume';
+    stays.online!.hostTicks!.request = 'resume';
     r.run(60);
-    assert.ok(r.all((g) => g).every((g) => !g.online!.lock!.paused && !g.online!.wentAway[me]));
+    assert.ok(r.all((g) => g).every((g) => !g.online!.hostTicks!.paused && !g.online!.wentAway[me]));
     assert.ok(stays.world!.time > at);
     inStep(r);
   });

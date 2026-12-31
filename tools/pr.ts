@@ -137,7 +137,7 @@ export function cleanUp(root: string, branch: string, ...merged: string[]): stri
   if (at === 0) throw new Error(`${branch} is checked out in the main checkout: switch that to main first.`);
   if (at > 0) {
     const folder = folderOf(trees[at]);
-    if (trees[at].some((l) => /^locked\b/.test(l))) throw new Error(`${folder} is locked (git worktree lock): somebody wants to keep it.`);
+    if (trees[at].some((l) => /^locked\b/.test(l))) throw new Error(`${folder} is locked (git worktree hostTicks): somebody wants to keep it.`);
     if (existsSync(folder)) {
       if (run('git', ['status', '--porcelain'], folder)) throw new Error(`${folder} has uncommitted changes: look at them first.`);
       // Git ignores .claude/worktrees/, so it would delete one in there without a word.

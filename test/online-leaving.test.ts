@@ -170,7 +170,7 @@ test('a host whose guest leaves mid-match keeps its room open', async () => {
 
 test('spectators watch on from the picker when the guest leaves mid-match, and are told', async () => {
   const { r, watcher } = await guestLeft();
-  assert.deepEqual([watcher.state, watcher.online!.waiting, watcher.online!.lock, r.host.online!.watcherCount], ['menu', true, null, 1]);
+  assert.deepEqual([watcher.state, watcher.online!.waiting, watcher.online!.hostTicks, r.host.online!.watcherCount], ['menu', true, null, 1]);
   assertSays(watcher.toastText, 'The other player left');
 });
 

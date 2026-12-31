@@ -7,13 +7,14 @@ import { afterEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadConfig } from '../src/config/config.ts';
 import { tweakedReadJson } from '../src/config/tweaks.ts';
-import { GOODBYE_MS, type BrokerState, type Channel } from '../src/online/net.ts';
+import { GOODBYE_MS, type Channel } from '../src/online/net.ts';
+import type { BrokerState } from '../src/match/online-room.ts';
 import { SPECTATOR } from '../src/online/protocol.ts';
 import { FakeGame } from './fakes/game.ts';
 import { readJson } from './helpers.ts';
 import type { NetMessage, Received } from '../src/online/protocol.ts';
 import type { RoomToReopen } from '../src/match/choices.ts';
-import type { MatchFlow } from '../src/match/match-flow.ts';
+import type { OnlineGame } from '../src/online/online-game.ts';
 import type { TweakFiles } from '../src/config/types.ts';
 
 let now = 1;
@@ -142,7 +143,7 @@ export async function browser(files: TweakFiles = {}): Promise<FakeGame> {
 }
 
 /** Whoever sits at one of the browsers. */
-type Player = MatchFlow & { tick(dt: number): void };
+type Player = OnlineGame & { tick(dt: number): void };
 
 export class Room<H extends Player = FakeGame, G extends Player = FakeGame, W extends Player = FakeGame> {
   host: H;

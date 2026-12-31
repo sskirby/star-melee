@@ -1,7 +1,7 @@
 // What the guest of an online game sees: the fight as it will be once the host has played the keys pressed just now.
 //
-// The host decides everything, and its word on a tick takes the whole way there and back (Lockstep.delayTicks). So
-// the guest keeps two worlds: the one that the host has told it all about (`truth`, Lockstep.world), and a guess at what
+// The host decides everything, and its word on a tick takes the whole way there and back (HostTicks.delayTicks). So
+// the guest keeps two worlds: the one that the host has told it all about (`truth`, HostTicks.world), and a guess at what
 // comes next (`world`), a few ticks ahead of it, which is what it draws and hears. The guess is played with our own keys as they
 // are scheduled, and with the others' as far as we know them: beyond that, it goes on holding the last ones.
 //
@@ -13,7 +13,7 @@
 import { normAngle, times, turned, type Radians } from '../maths/angles.ts';
 import { rampUp, shareClosed } from '../maths/curves.ts';
 import { loadWorld, saveWorld } from '../sim/netstate.ts';
-import type { Lockstep } from './lockstep.ts';
+import type { HostTicks } from './host-ticks.ts';
 import { controlsOf, FIRE_BITS, pauseFlip, requestsOf, unpackInput } from '../replay/packed-input.ts';
 import type { World } from '../sim/sim.ts';
 import type { SimEvent } from '../sim/entities.ts';
@@ -53,7 +53,7 @@ const namesNobody = (ev: SimEvent) => !('id' in ev && ev.id !== undefined) && !(
 const needsWord = (ev: SimEvent) => ev.type === 'over' || (ev.type === 'explosion' && ev.what === 'ship' && ev.id !== undefined);
 
 export class Foresight {
-  readonly lock: Lockstep;
+  readonly hostTicks: HostTicks;
   /** The guess, to be drawn. */
   readonly world: World;
   /** The tick it plays next. */
@@ -71,9 +71,9 @@ export class Foresight {
   /** What it showed that the host has not told us of yet, as long as it still may. */
   private shown: Shown[] = [];
   paused: boolean;
-  /** Who paused it, or went on, last (Lockstep.pausedBy). */
+  /** Who paused it, or went on, last (HostTicks.pausedBy). */
   pausedBy: number;
-  /** From which tick on the world moves (Lockstep.goesAt). */
+  /** From which tick on the world moves (HostTicks.goesAt). */
   goesAt: number;
   /** The fight is over: the host has no more to say of it, and what the guess has is what happens. */
   private done = false;
@@ -83,21 +83,21 @@ export class Foresight {
   private readonly onEvent: (ev: SimEvent, world: World) => void;
 
   /** `world` is another world of the same match, in any state. */
-  constructor(lock: Lockstep, world: World, onEvent: (ev: SimEvent, world: World) => void) {
-    this.lock = lock;
+  constructor(hostTicks: HostTicks, world: World, onEvent: (ev: SimEvent, world: World) => void) {
+    this.hostTicks = hostTicks;
     this.world = world;
     this.onEvent = onEvent;
-    this.tick = lock.tick;
-    this.paused = lock.paused;
-    this.pausedBy = lock.pausedBy;
-    this.goesAt = lock.goesAt;
-    this.loads = lock.world.loads;
+    this.tick = hostTicks.tick;
+    this.paused = hostTicks.paused;
+    this.pausedBy = hostTicks.pausedBy;
+    this.goesAt = hostTicks.goesAt;
+    this.loads = hostTicks.world.loads;
     this.fates = this.fate();
-    loadWorld(world, saveWorld(lock.world));
+    loadWorld(world, saveWorld(hostTicks.world));
     world.spares = true;
   }
 
-  get truth(): World { return this.lock.world; }
+  get truth(): World { return this.hostTicks.world; }
 
   /** Which ship each player has, and whether it lives. */
   private fate(): string { return this.truth.ships.map((s) => [s.nth, s.alive]).join(); }
@@ -135,7 +135,7 @@ export class Foresight {
 
   /** Every player's packed keys for each tick from the truth's next one up to `to`: what we know of them, and our guess at the rest. */
   private *keysTo(to: number): Generator<[number, number[]]> {
-    const { inputs, own, tick, me } = this.lock, ours = inputs[me];
+    const { inputs, own, tick, me } = this.hostTicks, ours = inputs[me];
     let last = inputs.map((keys) => keys.get(tick - 1) ?? 0), known = true;
     let asked = 0; // to pause or go on, too late for its tick: the host does it with the next one
     for (let t = tick - LATE; t < to; t++) {
@@ -156,21 +156,21 @@ export class Foresight {
   /** The keys another player probably goes on holding from tick `t`, after `last`. One to fire that was only just pressed is more likely tapped: holding it would show a second shot that never comes. */
   private holdsOn(player: number, last: number, t: number): number {
     let held = controlsOf(last);
-    for (let i = 2; i <= TAP && held & FIRE_BITS; i++) held &= ~FIRE_BITS | (this.lock.inputs[player].get(t - i) ?? 0);
+    for (let i = 2; i <= TAP && held & FIRE_BITS; i++) held &= ~FIRE_BITS | (this.hostTicks.inputs[player].get(t - i) ?? 0);
     return held;
   }
 
   /** Whether the host's word is no longer what the guess was made from. */
   private wrong(): boolean {
     // (While a ship lives on by our leave only, every tick may bring word of its end.)
-    if (this.loads !== this.truth.loads || this.fates !== this.fate() || this.world.spared || this.tick < this.lock.tick) return true;
+    if (this.loads !== this.truth.loads || this.fates !== this.fate() || this.world.spared || this.tick < this.hostTicks.tick) return true;
     for (const [t, keys] of this.keysTo(this.tick)) if (this.guessed.get(t) !== together(keys)) return true;
     return false;
   }
 
   /** Call before the truth goes on, and after: make the guess afresh if it was wrong. `each` is called after every tick played. */
   check(each: () => void = () => {}): void {
-    for (const t of this.guessed.keys()) if (t < this.lock.tick) this.guessed.delete(t); else break;
+    for (const t of this.guessed.keys()) if (t < this.hostTicks.tick) this.guessed.delete(t); else break;
     this.forget(this.stepOf(this.truth));
     if (this.wrong()) this.revise(each);
   }
@@ -182,13 +182,13 @@ export class Foresight {
 
   /** We go on with a match we were lost from: from the truth, wherever that is now. */
   startAgain(): void {
-    this.tick = this.lock.tick;
+    this.tick = this.hostTicks.tick;
     this.revise(() => {});
   }
 
   /** From the truth, play on to where we were. */
   private revise(each: () => void): void {
-    const { world, lock } = this, was = this.paused, now = this.stepOf(world);
+    const { world, hostTicks } = this, was = this.paused, now = this.stepOf(world);
     this.moved(() => {
       this.revisions++;
       const waiting = world.events;
@@ -202,10 +202,10 @@ export class Foresight {
         this.paused = false;
         while (this.stepOf(world) < now) { this.stepOn(NO_KEYS); each(); }
       } else {
-        this.paused = lock.paused;
-        this.pausedBy = lock.pausedBy;
-        this.goesAt = lock.goesAt;
-        this.tick = Math.max(this.tick, lock.tick);
+        this.paused = hostTicks.paused;
+        this.pausedBy = hostTicks.pausedBy;
+        this.goesAt = hostTicks.goesAt;
+        this.tick = Math.max(this.tick, hostTicks.tick);
         for (const [t, keys] of this.keysTo(this.tick)) { this.play(t, keys); each(); }
       }
       world.events.unshift(...waiting);
@@ -238,7 +238,7 @@ export class Foresight {
   private play(t: number, keys: number[]): void {
     this.guessed.set(t, together(keys));
     const flip = pauseFlip(keys, this.paused);
-    if (flip >= 0) { this.paused = !this.paused; this.pausedBy = flip; if (!this.paused) this.goesAt = t + this.lock.countdown; }
+    if (flip >= 0) { this.paused = !this.paused; this.pausedBy = flip; if (!this.paused) this.goesAt = t + this.hostTicks.countdown; }
     if (!this.paused && t >= this.goesAt) this.stepOn(keys.map(unpackInput));
   }
 
@@ -281,13 +281,13 @@ export class Foresight {
 
   /** `dt` seconds go by: play on, up to the keys we have scheduled. `each` is called after every tick. */
   step(dt: number, each: () => void = () => {}): void {
-    const { world, lock } = this;
+    const { world, hostTicks } = this;
     this.glide(dt);
     this.check(each);
-    const ahead = lock.scheduledTo - this.tick - this.acc / world.dt;
+    const ahead = hostTicks.scheduledTo - this.tick - this.acc / world.dt;
     this.acc += dt * (1 + (ahead - dt / world.dt > 1 ? PACE : ahead - dt / world.dt < 0 ? -PACE : 0));
-    const leap = Math.max(0, lock.scheduledTo - this.tick - BEHIND) > this.acc / world.dt ? lock.scheduledTo : 0;
-    const from = this.tick, to = Math.max(leap, Math.min(lock.scheduledTo, from + Math.floor(this.acc / world.dt)));
+    const leap = Math.max(0, hostTicks.scheduledTo - this.tick - BEHIND) > this.acc / world.dt ? hostTicks.scheduledTo : 0;
+    const from = this.tick, to = Math.max(leap, Math.min(hostTicks.scheduledTo, from + Math.floor(this.acc / world.dt)));
     const goOn = () => {
       for (const [t, keys] of this.keysTo(to)) {
         if (t < this.tick) continue;

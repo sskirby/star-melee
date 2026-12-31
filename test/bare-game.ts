@@ -27,6 +27,7 @@ import { readJson } from './helpers.ts';
 import { htmlOf } from './react.ts';
 import type { Game as RealGame } from '../src/app/main.ts';
 import type { TweakFiles } from '../src/config/types.ts';
+import { HudUpdates } from '../src/ui/hud.ts';
 
 // Node runs .ts by stripping the types, but doesn't read the JSX of .tsx files.
 const SRC = new URL('../src/', import.meta.url);
@@ -225,7 +226,7 @@ export async function openGame({ tweaks: files = {}, saved = {}, query = '', use
   const config = tweaked ? loadConfig(tweakedReadJson(readJson, files)) : structuredClone(shipped);
   if (!countdown) config.campaign.countdown = 0;
   const screen = new Screen();
-  const game = new Game(config, { files, tweaked, saved: tweaked }, { gpu: fakeGpu(), ui: screen, editor: fakeEditor });
+  const game = new Game(config, { menus: () => screen, hud: (g) => new HudUpdates(g) }, { files, tweaked, saved: tweaked }, { gpu: fakeGpu(), editor: fakeEditor });
   if (!highlights) game.showHighlights = () => false;
   game.setManual();
   game.setRendering(false);

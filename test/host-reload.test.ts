@@ -45,15 +45,15 @@ async function everyoneBack(r: Room) {
 }
 /** Everyone's match goes on, the same on every screen. */
 function goesOn(r: Room): void {
-  const { time } = r.host.world!, { lock } = r.host.online!;
-  lock!.request = 'resume';
+  const { time } = r.host.world!, { hostTicks } = r.host.online!;
+  hostTicks!.request = 'resume';
   r.run(120);
   assert.ok(r.host.world!.time > time + 1, 'it goes on');
-  lock!.request = 'pause';
-  r.runUntil(() => r.all((g) => g.online!.lock!.paused).every(Boolean), 'all are paused');
+  hostTicks!.request = 'pause';
+  r.runUntil(() => r.all((g) => g.online!.hostTicks!.paused).every(Boolean), 'all are paused');
   r.run(10);
   assert.equal(new Set(r.all((g) => hashWorld(g.world!))).size, 1);
-  assert.deepEqual(r.all((g) => g.online!.lock!.resyncs), r.all(() => 0));
+  assert.deepEqual(r.all((g) => g.online!.hostTicks!.resyncs), r.all(() => 0));
 }
 /** The host's ship wins the fight, on every screen. */
 function hostWins(r: Room, enemies: number[], then: string): void {
@@ -103,7 +103,7 @@ test('everyone is back in the fight where it stood, paused', async () => {
   const { r } = await everyoneBack(await playing()), { time } = r.host.world!;
   r.run(30);
   assert.equal(r.host.world!.time, time);
-  assert.ok(r.all((g) => g.online!.lock!.paused).every(Boolean));
+  assert.ok(r.all((g) => g.online!.hostTicks!.paused).every(Boolean));
   assert.equal(new Set(r.all((g) => hashWorld(g.world!))).size, 1);
 });
 
@@ -118,7 +118,7 @@ test('the running score outlasts the host\'s reload', async () => {
   r.ready();
   r.run(30);
   await everyoneBack(r);
-  r.host.online!.lock!.request = 'resume';
+  r.host.online!.hostTicks!.request = 'resume';
   hostWins(r, [1], 'over');
   assert.deepEqual(r.all((g) => g.tally.wins), r.all(() => [2, 0]));
 });
@@ -354,10 +354,10 @@ test('the players of a melee have their own ships again after the host\'s reload
 test('a melee goes on after the host\'s reload, the same on every screen', async () => {
   const { r } = await reloaded(await melee()), here = await meleeBack(r), { time } = r.host.world!;
   const run = (frames: number) => { for (let i = 0; i < frames; i++) { for (const g of here) g.tick(1 / 60); r.settle(); } };
-  r.host.online!.lock!.request = 'resume';
+  r.host.online!.hostTicks!.request = 'resume';
   run(120);
   assert.ok(r.host.world!.time > time + 1);
-  r.host.online!.lock!.request = 'pause';
+  r.host.online!.hostTicks!.request = 'pause';
   run(30);
   assert.equal(new Set(here.map((g) => hashWorld(g.world!))).size, 1);
 });

@@ -44,13 +44,11 @@ import { FrameRate, SettingsGear, SettingsPage, VolumeSlider } from './settings-
 import { ArenaPanel, CustomHazardsPanel } from '../melee/ui/arena-panel.tsx';
 import type { Game } from '../app/main.ts';
 import type { TakeOver } from '../match/modes/campaign.ts';
-import type { OnlineSession } from '../online/online.ts';
 import type { TweakStore } from '../config/tweaks.ts';
 import { clock } from '../maths/util.ts';
 import { BAR_BUTTON, Button, cx, Float, Hint, HoldButton, Logo, makerColor, Note, Overlay, playerColor, SheetBox, Slider, Sub, TextInput, Title, useKeysTakeFocus, useTooHigh } from './kit/ui-kit.tsx';
-
-/** What mountUi gives the game. */
-export interface Ui { render(): void }
+import type { Ui } from '../app/screens.ts';
+import { connectionText, netInfoText, pingText, roomText } from '../online/net-info.ts';
 
 type GameProps = { g: Game };
 
@@ -529,7 +527,7 @@ function Pause({ g }: GameProps) {
 /** Online: who paused the match, and why if they only looked away. */
 function pauseNote(g: Game): string {
   const o = g.online, by = o?.pausedBy;
-  if (!o?.lock || by === undefined) return '';
+  if (!o?.hostTicks || by === undefined) return '';
   const what = o.wentAway[by] ? 'switched away, so the game is paused.' : 'paused the game.';
   if (o.watching) return o.resumed ? `${o.nameOf(1)} is back. The game goes on once a player resumes it.` : `${o.nameOf(by)} ${what}`;
   if (o.theirAway) return `${o.opponent} switched away. You can go on once they are back.`;
@@ -760,25 +758,6 @@ function Online({ g }: GameProps) {
       {typing && <div className="h-full shrink-0" />}
     </Overlay>);
 }
-
-const pingText = (rtt: number) => `${Math.round(rtt)} ms ping`;
-
-/** Which room you are in, and as what. */
-const roomText = (o: OnlineSession): string => `${o.watching ? 'Watching' : 'Online'}${o.code && !(o.melee && o.codeGone) ? ` · room ${o.code}` : ''}`;
-
-/** How the connection is, and who else is there. */
-function connectionText(o: OnlineSession): string {
-  const parts: string[] = [];
-  if (o.rtt != null) parts.push(pingText(o.rtt));
-  // Host: how long after a key press it takes effect. A guest sees its own at once (src/online/foresight.ts).
-  if (o.lock && !o.lock.watching && o.me === 0) parts.push(`${Math.round(o.lock.delayTicks * o.lock.world.dt * 1000)} ms delay`);
-  const n = o.watcherCount;
-  if (n) parts.push(`${n} watching`);
-  if (o.lock?.resyncs) parts.push(`resynced ${o.lock.resyncs}×`);
-  return parts.join(' · ');
-}
-
-export const netInfoText = (o: OnlineSession): string => [roomText(o), connectionText(o)].filter(Boolean).join(' · ');
 
 /** The way out of the room. While a fight is on, or between two, it has to be held, as there is no way back into the match. */
 const LeaveButton = ({ g, className }: GameProps & { className: string }) => (

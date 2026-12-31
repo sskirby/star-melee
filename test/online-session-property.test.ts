@@ -2,7 +2,7 @@
 // makes sense, as one property. Two kinds of junk arrive in every situation: real messages with a
 // field or two spoiled, which get past the first checks, and any old values under a known name.
 // What honest messages do is in test/online*.test.ts. A match's world is sent as it was, and
-// snapshots and tweaks not at all: test/lockstep.test.ts and test/tweaks.test.ts test those.
+// snapshots and tweaks not at all: test/host-ticks.test.ts and test/tweaks.test.ts test those.
 import { checkArena } from '../src/melee/arena-choice.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -11,7 +11,7 @@ import { check, seldom } from './property.ts';
 import { Room, shipped, wait, type RoomLink } from './room.ts';
 import { FakeGame } from './fakes/game.ts';
 import type { Channel } from '../src/online/net.ts';
-import { MAX_DELAY_TICKS, type Lockstep } from '../src/online/lockstep.ts';
+import { MAX_DELAY_TICKS, type HostTicks } from '../src/online/host-ticks.ts';
 import { isReceived, PROTOCOL_VERSION, type NetMessage, type Received, SPECTATOR } from '../src/online/protocol.ts';
 import { RANDOM_SHIP } from '../src/config/reserved-ids.ts';
 
@@ -235,17 +235,17 @@ const MOST_CREW = Math.max(...config.ships.map((c) => c.crewMax ?? c.crew));
 const whole = (v: unknown, least: number, most = Infinity) => Number.isInteger(v) && (v as number) >= least && (v as number) <= most;
 
 /** The first of our ticks, or of our keys, that the other side has not said it has. */
-const ackedBy = (lock: Lockstep) => (lock.guests[0] ?? lock).acked;
+const ackedBy = (hostTicks: HostTicks) => (hostTicks.guests[0] ?? hostTicks).acked;
 
 /** What the session keeps of what it was told is what it can use. */
 function keepsOnlySense({ online: session, world, coop }: FakeGame) {
-  const { lock, start, watchers, rtts, guestConfig, final, results, me } = session!;
+  const { hostTicks, start, watchers, rtts, guestConfig, final, results, me } = session!;
   assert.ok(whole(watchers, 0), `${watchers} watching`);
   assert.ok(rtts.every((ms) => ms >= 0 && ms < Infinity), `round trips ${rtts}`);
   assert.equal(typeof guestConfig, 'string');
   if (final) assert.ok(!coop.run && whole(final.n, 0) && typeof final.s === 'object', `the match ends at ${final.n}`);
   for (const { crew } of results) assert.ok(crew.length === 4 && crew.every((c) => Number.isFinite(c) && c >= 0 && c <= MOST_CREW * 2 /* (with an upgrade) */), `crew ${crew}`);
-  if (!lock) return;
+  if (!hostTicks) return;
   assert.ok(whole(start!.seed, 0, 0xffffffff), `seed ${start!.seed}`);
   assert.ok(whole(start!.hashEvery, 1), `worlds compared every ${start!.hashEvery}`);
   assert.ok(whole(start!.delayTicks, 1, MAX_DELAY_TICKS), `input delay ${start!.delayTicks}`);
@@ -253,12 +253,12 @@ function keepsOnlySense({ online: session, world, coop }: FakeGame) {
   assert.equal(typeof adaptiveDelay, 'boolean');
   for (const [name, v] of Object.entries(numbers)) assert.ok(v >= 0 && v <= 60_000, `${name} ${v}`);
   assert.equal(world!.ships.length, coop.run ? 4 : 2);
-  assert.ok(whole(lock.tick, 0), `tick ${lock.tick}`);
-  const ours = me === 0 ? lock.tick : lock.scheduledTo;
-  assert.ok(whole(ackedBy(lock), 0, ours), `they have ours to ${ackedBy(lock)} of ${ours}`);
-  for (const { lastRemoteTick } of lock.guests) assert.ok(Number.isInteger(lastRemoteTick), `they are at ${lastRemoteTick}`);
-  for (const keys of [...lock.inputs, lock.own]) for (const [t, bits] of keys) assert.ok(Number.isInteger(t) && Math.abs(t - lock.tick) < 5000 && whole(bits, 0, 127), `keys ${bits} at ${t}`);
-  for (const [t, h] of lock.hostHashes) assert.ok(me !== 0 && lock.nearTick(t) && Number.isInteger(h), `fingerprint ${h} for ${t}`);
+  assert.ok(whole(hostTicks.tick, 0), `tick ${hostTicks.tick}`);
+  const ours = me === 0 ? hostTicks.tick : hostTicks.scheduledTo;
+  assert.ok(whole(ackedBy(hostTicks), 0, ours), `they have ours to ${ackedBy(hostTicks)} of ${ours}`);
+  for (const { lastRemoteTick } of hostTicks.guests) assert.ok(Number.isInteger(lastRemoteTick), `they are at ${lastRemoteTick}`);
+  for (const keys of [...hostTicks.inputs, hostTicks.own]) for (const [t, bits] of keys) assert.ok(Number.isInteger(t) && Math.abs(t - hostTicks.tick) < 5000 && whole(bits, 0, 127), `keys ${bits} at ${t}`);
+  for (const [t, h] of hostTicks.hostHashes) assert.ok(me !== 0 && hostTicks.nearTick(t) && Number.isInteger(h), `fingerprint ${h} for ${t}`);
 }
 
 for (const way of WAYS) {
@@ -268,9 +268,9 @@ for (const way of WAYS) {
     for (const { m: written, frames } of msgs) {
       const m = JSON.parse(JSON.stringify(written)) as Msg; // as it travels
       matched ||= m.type === 'match';
-      const session = g.online!, { lock, me, matches } = session, { state, mode, arena } = g;
-      const tick = lock?.tick, picked = g.coop.run?.picked.slice(), won = g.coop.run?.won, taken = session.gauntlet.taken.length, fought = session.results.length;
-      const keys = lock && [...lock.inputs, lock.own].map((k) => [...k]), acked = lock ? ackedBy(lock) : 0, watching = session.watcherCount;
+      const session = g.online!, { hostTicks, me, matches } = session, { state, mode, arena } = g;
+      const tick = hostTicks?.tick, picked = g.coop.run?.picked.slice(), won = g.coop.run?.won, taken = session.gauntlet.taken.length, fought = session.results.length;
+      const keys = hostTicks && [...hostTicks.inputs, hostTicks.own].map((k) => [...k]), acked = hostTicks ? ackedBy(hostTicks) : 0, watching = session.watcherCount;
       const picks = structuredClone(g.picks);
       sent.length = 0;
       tell(m);
@@ -284,25 +284,25 @@ for (const way of WAYS) {
       picksAreAllowed(g);
       keepsOnlySense(g);
 
-      const began = session.lock !== null && session.lock !== lock;
+      const began = session.hostTicks !== null && session.hostTicks !== hostTicks;
       if (began) {
         assert.ok(STARTS[way].includes(m.type), `${m.type} started a match`);
         if (way === 'host to guest' && m.type === 'start') assert.ok(state === 'menu' || state === 'over', `a match started while ${state}`);
         if (way === 'host to guest' && m.type === 'match') assert.deepEqual([state, matches, session.matches], ['menu', 0, m.round], 'back in a match while in another');
         if (m.type === 'choose' || m.type === 'fight') assert.deepEqual([state, m.k], ['between', taken], 'ready for another fight');
-        if (m.type === 'match') assert.equal(session.lock!.tick, m.n, 'not where the host is');
+        if (m.type === 'match') assert.equal(session.hostTicks!.tick, m.n, 'not where the host is');
         if (m.type === 'match' && g.coop.run) assert.equal(session.results.length, (m.duels as unknown[]).length, 'fights left out');
         if (m.type === 'start') assert.equal(m.config, session.configHash, 'a match under another config');
         if (m.type === 'pick') assert.deepEqual([!!m.ready, session.guestConfig], [true, session.configHash], 'the guest is not ready for this game');
         if (me === 0) assert.ok(session.matches > matches ? picks[me].ready : picked![me] !== null, 'I had not said ready');
       } else {
         if (g.state !== state) assert.ok(ENDS[way].includes(m.type), `${m.type} went from ${state} to ${g.state}`);
-        if (lock && session.lock) {
-          assert.equal(lock.tick, tick, `${m.type} moved the match`);
-          assert.ok(ackedBy(lock) >= acked, 'they have fewer of our keys than before');
+        if (hostTicks && session.hostTicks) {
+          assert.equal(hostTicks.tick, tick, `${m.type} moved the match`);
+          assert.ok(ackedBy(hostTicks) >= acked, 'they have fewer of our keys than before');
           if (me !== SPECTATOR) {
-            assert.deepEqual([...lock.own], keys!.at(-1), `${m.type} changed my keys`);
-            if (m.type !== (me === 0 ? 'in' : 'ticks') || m.w !== lock.seed) assert.deepEqual(lock.inputs.map((k) => [...k]), keys!.slice(0, -1), 'keys from another duel');
+            assert.deepEqual([...hostTicks.own], keys!.at(-1), `${m.type} changed my keys`);
+            if (m.type !== (me === 0 ? 'in' : 'ticks') || m.w !== hostTicks.seed) assert.deepEqual(hostTicks.inputs.map((k) => [...k]), keys!.slice(0, -1), 'keys from another duel');
           }
         }
         if (g.state === 'playing' || way === 'spectator to host') assert.deepEqual([g.mode, g.arena], [mode, arena], `${m.type} changed the rules`);

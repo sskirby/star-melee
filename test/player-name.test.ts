@@ -130,8 +130,8 @@ test('the opponent\'s name stands for them over the fight, and this player is "(
 
 test('the pause screen names the opponent who paused', async () => {
   const { p, game, o } = await fighting();
-  o.lock!.paused = true;
-  o.lock!.pausedBy = 1;
+  o.hostTicks!.paused = true;
+  o.hostTicks!.pausedBy = 1;
   game.render();
   p.assertSays('pause', 'Sean paused the game. Either of you can resume.');
   p.assertSays('pause', 'Player 1 (you)', 'Sean (online)');
@@ -246,7 +246,7 @@ function waiting({ o, game }: Here, change: () => void = () => {}): void {
 }
 /** The fight is paused while Sean is switched away. */
 function pausedAway({ o, game, hears }: Here): void {
-  o.lock!.paused = true;
+  o.hostTicks!.paused = true;
   hears({ type: 'away', who: 1, away: true });
   game.render();
 }
@@ -297,8 +297,8 @@ async function watchingPause() {
   hears({ type: 'name', who: 0, name: 'Ann' });
   hears({ type: 'name', who: 1, name: 'Sean' });
   fight();
-  o.lock!.paused = true;
-  o.lock!.pausedBy = 0;
+  o.hostTicks!.paused = true;
+  o.hostTicks!.pausedBy = 0;
   game.render();
   return { p, game, hears, o };
 }
@@ -317,7 +317,7 @@ test('a spectator is told that the game goes on once a player is back', async ()
 
 test('a spectator is told by name who switched away', async () => {
   const { p, game, hears, o } = await watchingPause();
-  o.lock!.paused = false;
+  o.hostTicks!.paused = false;
   o.pace.waitShown = 1;
   game.render(); // (the wait shows: from here on only the message draws the page)
   hears({ type: 'away', who: 0, away: true });

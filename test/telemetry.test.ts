@@ -46,7 +46,7 @@ test('online match stats: play lost waiting on the other player, hitches, ping, 
   play(8, 10, duel1); // 160 ms of half-speed play (80 ms lost): a hitch
   duel1.resyncs = 2;
   delay = 100; // 100 ms is not over 100 ms
-  play(10, 20, duel2); // the next duel's Lockstep counts from 0 again
+  play(10, 20, duel2); // the next duel's HostTicks counts from 0 again
   delay = 117;
   play(250, 0, duel2); // 5 s with nothing played: the other player is away, not lagging
   play(5, 20, duel2);

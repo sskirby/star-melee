@@ -1,4 +1,4 @@
-// The linter for maths and colours written out by hand, and for tests that wait for time to pass (tools/lint.ts): what each rule finds, what it leaves alone, and what --fix makes of it.
+// The linter for maths and colours written out by hand, for tests that wait for time to pass and for imports between the directories of src/ (tools/lint.ts): what each rule finds, what it leaves alone, and what --fix makes of it.
 // CI runs the linter itself on all the code.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -7,7 +7,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { filesToLint, fixed, lint, themeColors } from '../tools/lint.ts';
+import { filesToLint, fixed, LAYERS, lint, themeColors } from '../tools/lint.ts';
 
 const COLORS = themeColors('@theme {\n  --color-white: #fff;\n  --color-gold: #ffd27a; /* notes */\n}');
 /** The rules that a file of `src/` breaks. */
@@ -234,6 +234,46 @@ test('--fix does not add a value to an import of types', () => {
 });
 
 test('--fix rewrites one inside another', () => assert.equal(rewritten('Math.min(1, Math.hypot(s.vx, s.vy) / 9)'), 'rampUp(speedOf(s), 9)'));
+
+// ---- The directories of src/ ----
+
+/** What a file in src/sim/ may not do. */
+const UPWARD = {
+  'imports from a directory above its own': "import { f } from '../render/a.ts';",
+  'imports only a type from there': "import type { F } from '../render/a.ts';",
+  'imports only for what that does': "import '../render/a.ts';",
+  'passes on what is there': "export { f } from '../render/a.ts';",
+  'passes on all that is there': "export * from '../render/a.ts';",
+  'imports from there while it runs': "f(await import('../render/a.ts'));",
+  'names a type from there': "let f: import('../render/a.ts').F;",
+  'starts a worker from there': "f(new URL('../render/a.ts', import.meta.url));",
+  'imports from a directory that is on no list': "import { f } from '../new/a.ts';",
+  'imports from no directory': "import { f } from '../a.ts';",
+};
+for (const [what, source] of Object.entries(UPWARD)) test(`a file of src/ that ${what} is found`, () => assert.deepEqual(broken(source, 'src/sim/x.ts'), ['layers']));
+
+/** What it may import. */
+const DOWNWARD = {
+  'its own directory': './a.ts', 'a directory below its own': '../maths/a.ts', 'a library': 'three', 'a file outside of src/': '../../config/a.json',
+};
+for (const [what, from] of Object.entries(DOWNWARD)) test(`a file of src/ may import from ${what}`, () => assert.deepEqual(broken(`import { f } from '${from}';`, 'src/sim/x.ts'), []));
+
+test('a mode\'s screens are above what all screens are made of, not in the layer of its rules', () => {
+  assert.deepEqual(broken("import { f } from '../../ui/kit/a.ts';", 'src/campaign/ui/x.ts'), []);
+  assert.deepEqual(broken("import { f } from './ui/a.ts';", 'src/campaign/x.ts'), ['layers']);
+});
+
+test('tests and tools may import from every directory', () => assert.deepEqual(broken("import { f } from '../src/ui/a.ts';", 'tools/x.ts'), []));
+
+test('every file of src/ is in a directory that is on the list', () => {
+  assert.deepEqual(filesToLint().filter((f) => f.startsWith('src/') && !LAYERS.some((layer) => f.startsWith(`src/${layer}/`))), []);
+});
+
+test('CLAUDE.md lists the directories in the same order', () => {
+  const table = readFileSync(new URL('../CLAUDE.md', import.meta.url), 'utf8').split('### The directories of `src/`')[1].split('###')[0];
+  const listed = table.split('\n').filter((l) => l.startsWith('| `')).flatMap((l) => [...l.split('|')[1].matchAll(/`([\w-]+)\/`/g)].map(([, name]) => name));
+  assert.deepEqual(listed, LAYERS.filter((layer) => !layer.includes('/')));
+});
 
 // ---- The command ----
 

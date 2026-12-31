@@ -668,7 +668,7 @@ test('whoever comes into a match of two teams watches the same fight', async () 
   assert.deepEqual([late.state, late.world!.teamed, late.world!.sides], ['playing', true, [0, 1, 0]]);
   assert.ok(Math.abs(late.world!.time - r.host.world!.time) < 1);
   r.settle();
-  if (late.online!.lock!.tick === r.host.online!.lock!.tick) assert.equal(hashWorld(late.world!), hashWorld(r.host.world!));
+  if (late.online!.hostTicks!.tick === r.host.online!.hostTicks!.tick) assert.equal(hashWorld(late.world!), hashWorld(r.host.world!));
 });
 
 test('a person who comes in place of a computer joins its team, and when one goes no team is left empty', async () => {

@@ -1,5 +1,5 @@
 // The keys a player holds in one tick, packed into a number, with their request to pause or go on. Online play sends
-// them so (src/online/lockstep.ts), and recordings keep them so (src/replay/replay.ts).
+// them so (src/online/host-ticks.ts), and recordings keep them so (src/replay/replay.ts).
 
 import type { Input } from '../config/types.ts';
 

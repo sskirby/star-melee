@@ -1,11 +1,11 @@
 ------------------------------- MODULE Match -------------------------------
 (***************************************************************************)
 (* How an online match ends, and how the next one starts: the session      *)
-(* around the lockstep, in src/online/online.ts and src/online/online-gauntlet.ts. Run   *)
+(* around its ticks, in src/online/online.ts and src/online/online-gauntlet.ts. Run   *)
 (* it with `mise run tla`.                                                 *)
 (*                                                                         *)
 (* Host H and guest G talk over two FIFO queues. Each browser runs its own *)
-(* copy of each duel; the lockstep itself (tla/Lockstep.tla) is abstracted *)
+(* copy of each duel; the ticks themselves (tla/HostTicks.tla) are abstracted *)
 (* to what matters here: a copy's world ends with the winner fixed for     *)
 (* that duel (`fate`), unless the guest's copy has drifted, in which case  *)
 (* it may end with any result, or not at all. A copy can only play on      *)
@@ -329,7 +329,7 @@ ShowEnding(w) ==
   /\ st' = [st EXCEPT ![G] = IF LastDuel(G) THEN "over" ELSE "between"]
 
 (* The host's last ticks, sent again, reach a guest that lacked them, and it plays to the end. The host
-   sends them only while it is on the result screen (Game.tick): back at the picker its lockstep is gone. *)
+   sends them only while it is on the result screen (Game.tick): back at the picker its HostTicks are gone. *)
 TicksArrive ==
   /\ held # None /\ st[H] = "over"
   /\ ShowEnding(held) /\ held' = None

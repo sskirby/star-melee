@@ -3,7 +3,7 @@
 
 import { loadCoopRuns, saveCoopRun } from '../choices.ts';
 import { coopRecord, CoopRun, type CoopRecord } from '../../gauntlet/coop.ts';
-import type { PlayerPick } from '../match-flow.ts';
+import type { PlayerPick } from '../../melee/player-pick.ts';
 import { placesInTeam } from '../../sim/sides.ts';
 import type { DuelResult } from '../../fight-setup/teams.ts';
 import { countEvent } from '../../telemetry/telemetry.ts';

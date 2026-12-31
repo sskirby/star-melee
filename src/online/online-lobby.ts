@@ -2,12 +2,14 @@
 // the connection or the host's page was lost, and what the player reads meanwhile. Once two browsers are connected it hands over
 // to `MatchFlow.connectOnline`, which begins an OnlineSession (src/online/online.ts). The connection itself: src/online/net.ts.
 
-import { NetLink, JoinError, joinError, playersCanMend, normalizeCode, linkCode, type BrokerState, type JoinStage } from './net.ts';
+import { NetLink, JoinError, joinError, playersCanMend, normalizeCode, linkCode, type JoinStage } from './net.ts';
+import type { BrokerState } from '../match/online-room.ts';
 import { countEvent, reportError, reportPlayerProblem } from '../telemetry/telemetry.ts';
 import { SPECTATOR } from './protocol.ts';
 import { seatToken, rememberSeat, type RoomToReopen } from '../match/choices.ts';
 import { roleOf } from './online-log.ts';
-import type { MatchFlow } from '../match/match-flow.ts';
+import type { OnlineGame } from './online-game.ts';
+import { DIALOG_GRACE_SECONDS } from '../match/online-room.ts';
 
 /** What the dialog says while each step of hosting or joining is under way. */
 const STAGE_TEXT: Partial<Record<JoinStage, string>> = {
@@ -17,8 +19,8 @@ const STAGE_TEXT: Partial<Record<JoinStage, string>> = {
   answer: 'Connected. Waiting for the host to answer...',
 };
 /** In a gauntlet they fly on the same side. */
-export const otherIs = ({ mode }: MatchFlow): 'partner' | 'opponent' => (mode === 'gauntlet' ? 'partner' : 'opponent');
-const waiting = (game: MatchFlow): string => `Waiting for your ${otherIs(game)} to join...`;
+export const otherIs = ({ mode }: OnlineGame): 'partner' | 'opponent' => (mode === 'gauntlet' ? 'partner' : 'opponent');
+const waiting = (game: OnlineGame): string => `Waiting for your ${otherIs(game)} to join...`;
 const SERVER_LOST = 'Lost touch with the matchmaking server, so nobody can join right now. Reconnecting...';
 /** Seconds of trying to reach the host before the dialog says it is still trying. */
 const SLOW_CONNECT_SECONDS = 6;
@@ -46,8 +48,6 @@ interface Return {
   /** The most seconds each step of a try may take. */
   trySeconds: number;
 }
-/** How long Esc does nothing after the online dialog comes up in the middle of something else (Game.dialogGrace). */
-export const DIALOG_GRACE_SECONDS = 1;
 /** The wait before the next try to get back into a match. */
 const RETRY_MS = 2000;
 /** Failures that trying again a moment later won't mend. */
@@ -92,7 +92,7 @@ export function reportJoinFailure(role: 'host' | 'join' | 'watch', e: JoinError)
 
 /** The host / join dialog: a room code to share, or one to type. */
 export class OnlineLobby {
-  game: MatchFlow;
+  game: OnlineGame;
   code: string | null = null;
   /** Host: out of touch with the matchmaking server, which our room code lives on, so nobody can join. */
   serverLost = false;
@@ -120,7 +120,7 @@ export class OnlineLobby {
   /** The room that we last left while we only watched, without a seat (OnlineSession.close): whoever comes back to that by themselves doesn't ask for one. */
   watched = '';
 
-  constructor(game: MatchFlow) { this.game = game; }
+  constructor(game: OnlineGame) { this.game = game; }
 
   /** Host: our room that nobody has joined yet. */
   get openRoom(): RoomToReopen | null { return this.pending && this.role === 'host' && this.code ? { code: this.code } : null; }

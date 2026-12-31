@@ -8,21 +8,21 @@
 // localStorage may be blocked or hold anything (private mode, an older version of the game), so
 // everything read is checked, and whatever doesn't fit is left out.
 
-import type { MissionChoice } from '../fight-setup/missions.ts';
 import { checkArena, USUAL_ARENA, type ArenaChoice } from '../melee/arena-choice.ts';
 import { checkCustom, NORMAL_CUSTOM, type CustomHazards } from '../sim/custom-hazards.ts';
 import { isSkill } from '../config/skill.ts';
-import { isShipSort } from './picks.ts';
+import { isShipSort } from '../melee/ship-sort.ts';
 import { DAYS_KEPT } from '../leaderboard/day.ts';
 import { parseCoopRuns, withCoopRun, type CoopRecord } from '../gauntlet/coop.ts';
 import { parseRuns, withRun, type RunRecord } from '../gauntlet/gauntlet.ts';
 import { mergedRecords, parseShipRecords, withRuns, type ShipRecords } from '../gauntlet/ship-records.ts';
-import { checkGoal, type GoalChoice } from '../melee/goals.ts';
+import { checkGoal } from '../melee/goals.ts';
 import { isMode, type Mode } from '../config/modes.ts';
 import { cleanName } from '../settings/player-name.ts';
 import { parseList } from '../browser/saved-list.ts';
 import { isOurs, keep, readKept } from '../browser/storage.ts';
-import type { PlayerPick } from './match-flow.ts';
+import type { MeleeChoices, SeatChoice } from '../melee/melee-seating.ts';
+import type { PlayerPick } from '../melee/player-pick.ts';
 import { newId } from '../maths/util.ts';
 
 const ARENA_KEY = 'starMelee.arena';
@@ -42,7 +42,7 @@ const SEAT_KEY = 'starMelee.seat';
 /** What is remembered of one player's column of the menu. */
 export type PlayerChoice = Pick<PlayerPick, 'ship' | 'human' | 'target' | 'skill' | 'sort'>;
 /** The local choices: all of them as the menu has them, but perhaps only some as read back. */
-export interface LocalChoices {
+export interface LocalChoices extends MeleeChoices {
   mode?: Mode;
   /** The sides last picked on the melee's tab weren't a duel. (`mode` says so too, but not while the menu is on another tab.) */
   melee?: boolean;
@@ -50,20 +50,8 @@ export interface LocalChoices {
   today?: boolean;
   /** In the gauntlet, two players side by side (src/gauntlet/coop.ts). */
   together?: boolean;
-  /** A melee is between two teams, and how much more each side may spend than usual. */
-  twoTeams?: boolean;
-  /** ...or one, with a mission, and which one was picked last. (Whether there is such a mission is for MeleeSeating to say.) */
-  pve?: boolean;
-  mission?: MissionChoice;
-  /** What two teams fight about, if it isn't to be the last one flying. */
-  goal?: GoalChoice;
-  extras?: number[];
   players: Partial<PlayerChoice>[];
-  /** The seats of a melee, once they were changed. */
-  crowd?: Partial<SeatChoice>[];
 }
-/** What is remembered of one seat of a melee. */
-export type SeatChoice = Pick<PlayerPick, 'human' | 'skill' | 'budget' | 'side'>;
 
 /** The arena this browser last picked (the usual one the first time), and the hazards it last picked one by one, which are kept while a level is picked. */
 export function loadArena(): { arena: ArenaChoice; custom: CustomHazards } {

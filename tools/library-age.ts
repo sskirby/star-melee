@@ -48,7 +48,7 @@ export function rulesFor(before: string | undefined, after: string): Rules {
 
 /** What a lockfile installs that an earlier one didn't. */
 export function added(before: string | undefined, after: string): Library[] {
-  const libraries = (lock: string) => Object.entries((JSON.parse(lock) as { packages: Record<string, Locked> }).packages).filter(([path]) => path).map(([path, p]) => ({
+  const libraries = (hostTicks: string) => Object.entries((JSON.parse(hostTicks) as { packages: Record<string, Locked> }).packages).filter(([path]) => path).map(([path, p]) => ({
     name: p.name ?? path.slice(path.lastIndexOf('node_modules/') + 'node_modules/'.length), version: p.version ?? '',
     resolved: p.resolved ?? '', integrity: p.integrity ?? '', bundled: p.inBundle === true,
   }));

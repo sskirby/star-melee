@@ -3,9 +3,12 @@
 // be told is kept for the test to look at. The real Game's own side of online play (its keys, screens and config
 // editor) is tested in test/online-screens.test.ts and test/online-tweaks.test.ts, against one of these.
 import type { FromPage, SentMatch } from '../../src/match/match-usage.ts';
-import type { NotedStep } from '../../src/online/online-log.ts';
-import { MatchFlow, type Leaving, type PlayerPick, type TweakInfo } from '../../src/match/match-flow.ts';
-import type { BrokerState, Channel, NetLink } from '../../src/online/net.ts';
+import { OnlineLog, type NotedStep } from '../../src/online/online-log.ts';
+import { OnlineSession } from '../../src/online/online.ts';
+import { MatchFlow, type Leaving, type TweakInfo } from '../../src/match/match-flow.ts';
+import type { PlayerPick } from '../../src/melee/player-pick.ts';
+import type { Channel, NetLink } from '../../src/online/net.ts';
+import type { BrokerState } from '../../src/match/online-room.ts';
 import type { SimEvent } from '../../src/sim/entities.ts';
 import type { World } from '../../src/sim/sim.ts';
 import type { Release } from '../../src/browser/release.ts';
@@ -14,6 +17,8 @@ import type { Config, Input } from '../../src/config/types.ts';
 const NO_KEYS: Input = { thrust: false, left: false, right: false, primary: false, secondary: false };
 
 export class FakeGame extends MatchFlow {
+  online: OnlineSession | null = null;
+  readonly onlineLog = new OnlineLog((step) => { this.steps.push(step); });
   /** The release this page runs: the tests' own, unless one says otherwise before it goes online. */
   release: Release = { id: 'one', at: 1 };
   /** The room this browser went on to join by itself, if any. */
@@ -68,7 +73,7 @@ export class FakeGame extends MatchFlow {
   endTracking(how: 'finished' | 'quit'): void { this.endUsage(how === 'finished'); }
   usageFromPage(): FromPage { return { changed_settings_json: {}, tweaked_field_names_json: [] }; }
   sendUsage(match: SentMatch): void { this.usages.push(match); }
-  sendOnlineStep(step: NotedStep): void { this.steps.push(step); }
+  newRoom(link: Channel, me: number, code: string): OnlineSession { return new OnlineSession(this, link, me, code); }
   playResult(): void {}
   shipBuilt(): void {}
   holdSound(): void {}

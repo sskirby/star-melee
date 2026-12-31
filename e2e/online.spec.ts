@@ -109,7 +109,7 @@ const engines = (p: Player) => p.page.evaluate(() => [...window.starMelee.sound.
 
 const state = (p: Player) => p.page.evaluate(() => {
   const g = window.starMelee;
-  return { mode: g.mode, state: g.state, tick: g.online?.lock?.tick, resyncs: g.online?.lock?.resyncs ?? 0, ships: g.world?.ships.map((s) => s.cfg.id) };
+  return { mode: g.mode, state: g.state, tick: g.online?.hostTicks?.tick, resyncs: g.online?.hostTicks?.resyncs ?? 0, ships: g.world?.ships.map((s) => s.cfg.id) };
 });
 
 /** Host and guest in a duel that has just begun, with fingerprint checks off: a drift now is never resynced. */
@@ -121,7 +121,7 @@ async function duelUnderway(browser: Browser) {
   await guest.page.evaluate(() => window.starMelee.online!.setReady());
   await reach('playing', host, guest);
   await run(host, guest, 30);
-  for (const p of [host, guest]) await p.page.evaluate(() => { window.starMelee.online!.lock!.hashEvery = 1e9; });
+  for (const p of [host, guest]) await p.page.evaluate(() => { window.starMelee.online!.hostTicks!.hashEvery = 1e9; });
   return { host, guest };
 }
 
@@ -469,7 +469,7 @@ test('the online status bar covers nothing on the match\'s screens', async ({ br
     const k = window.starMelee, o = k.online!;
     if (!k.sound.muted) k.sound.toggleMute();
     Object.assign(o, { code: 'ABCDE', rtt: 238, watchers: 8 });
-    o.lock!.resyncs = 3;
+    o.hostTicks!.resyncs = 3;
     k.render();
     return [document.querySelector('#net-info')!.getBoundingClientRect().right, document.querySelector('#btn-settings')!.getBoundingClientRect().left];
   });
@@ -516,7 +516,7 @@ test('while the other player\'s game has gone quiet, the ships standing still ma
   expect(quiet).toEqual({ waiting: true, hiccup: 1, after: 0, puffs: 0 });
 
   // Its page runs for a moment now and then. The match goes on, and until it is sure to, the notice stays: the picture, and so the camera, keeps up with the match.
-  const at = () => host.page.evaluate(() => { const k = window.starMelee; return { waiting: k.netWaiting(), drawn: k.renderer.time, played: k.online!.lock!.tick * k.world!.dt }; });
+  const at = () => host.page.evaluate(() => { const k = window.starMelee; return { waiting: k.netWaiting(), drawn: k.renderer.time, played: k.online!.hostTicks!.tick * k.world!.dt }; });
   await host.page.evaluate(() => window.starMelee.setRendering(true));
   let played = 0;
   for (let s = 0; s < 3; s++) {
@@ -568,7 +568,7 @@ test('the notice about a silent opponent stands on the pause screen where it cov
   // One gone silent gets a countdown.
   await playOne(host, 3.5);
   const silentFor = (seconds: number) => h.evaluate((s) => { const k = window.starMelee; k.online!.heard = performance.now() - s * 1000; k.tick(1 / 60); }, seconds);
-  await h.evaluate(() => { const k = window.starMelee; k.online!.lock!.paused = true; k.render(); });
+  await h.evaluate(() => { const k = window.starMelee; k.online!.hostTicks!.paused = true; k.render(); });
   await expect(h.locator('#pause #btn-stop-waiting')).toBeVisible();
   // It comes and goes, so it must not move the buttons: a click on Resume would land on Leave.
   for (const [width, height] of [[1280, 720], [667, 375], [568, 320]]) {
@@ -700,7 +700,7 @@ test('flying by touch online: no Leave button among the controls, and the button
   // Between two fights that screen has its own button, except that a spectator, whose thumbs are idle, keeps the bar's.
   await g.evaluate(() => {
     const k = window.starMelee;
-    k.online!.lock!.paused = false;
+    k.online!.hostTicks!.paused = false;
     k.setOverlay('gauntlet');
   });
   await expect(g.locator('#btn-leave')).toHaveCount(0);

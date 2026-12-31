@@ -1,15 +1,15 @@
-// The online lockstep (Lockstep in src/online/lockstep.ts) over a bad network, as one property: whatever is
+// The host's ticks (src/online/host-ticks.ts) over a bad network, as one property: whatever is
 // lost, late or out of order, whoever stalls, pauses, changes delay or drifts, all players (two to four) end in
 // the same fight. The TLA+ models (tla/) check the design in every order of events, for matches of
 // a few ticks; this runs the code itself, resends and real worlds included, on a sample of longer ones. (Not long enough for
-// the guest to run out of the keys it keeps: test/lockstep.test.ts covers that.)
+// the guest to run out of the keys it keeps: test/host-ticks.test.ts covers that.)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as fc from 'fast-check';
 import { check, seldom } from './property.ts';
 import { calm, ships } from './arena.ts';
 import { World } from '../src/sim/sim.ts';
-import { Lockstep } from '../src/online/lockstep.ts';
+import { HostTicks } from '../src/online/host-ticks.ts';
 import { unpackInput } from '../src/replay/packed-input.ts';
 import { hashWorld, loadWorld, saveWorld } from '../src/sim/netstate.ts';
 import { isReceived, type NetMessage } from '../src/online/protocol.ts';
@@ -79,18 +79,18 @@ function play({ players, delay, hashEvery, countdown, frames }: Match): number {
 
   const mk = (me: number) => {
     const world = new World(calm, [2, 5, 7, 11].slice(0, players).map((i) => ships[i]), { seed: 7 });
-    const lock = new Lockstep({ world, me, delayTicks: delay, hashEvery, countdown, send: (m, to) => {
+    const hostTicks = new HostTicks({ world, me, delayTicks: delay, hashEvery, countdown, send: (m, to) => {
       for (const { keys, ordered } of me ? [up[me]] : (to ? [to] : others).map((p) => down[p])) {
         if (m.type !== 'in' && m.type !== 'ticks') ordered.push(wire(m));
         else if (!current.lose) keys.push({ at: now + LATENCY + current.late, m: wire(m) });
       }
     } });
-    lock.onTick = (t, ...keys) => {
+    hostTicks.onTick = (t, ...keys) => {
       assert.equal(t, me ? sides[me].tick : played[0].length, 'a tick played twice, or passed over');
       assert.equal(played[me][t], undefined, 'a tick played twice');
       played[me][t] = keys;
     };
-    return lock;
+    return hostTicks;
   };
   const sides = everyone.map(mk), [host] = sides;
   host.onLeftBehind = (p) => { // it joins again: a new connection, and the world as it is now
@@ -155,9 +155,9 @@ function play({ players, delay, hashEvery, countdown, frames }: Match): number {
   return returns;
 }
 
-test('lockstep: any mix of loss, delay, reordering, stalls, pauses, retunes and drift ends in the same fight', () => check(match, (m) => { play(m); }));
+test('any mix of loss, delay, reordering, stalls, pauses, retunes and drift ends in the same fight', () => check(match, (m) => { play(m); }));
 
-test('lockstep: a guest who is left behind by the others, and comes back, ends in the same fight too', () => {
+test('a guest who is left behind by the others, and comes back, ends in the same fight too', () => {
   // Two or three play on, while one of them stands still for a while.
   const absent = fc.record({ players: fc.constantFrom(3, 4), delay: fc.integer({ min: 1, max: 14 }), hashEvery: fc.integer({ min: 1, max: 40 }), countdown, before: frames({ maxLength: 60 }), after: frames({ maxLength: 60 }), who: fc.nat(2) });
   const on = (who: number): Frame => ({ who, ticks: 30, keys: who * 5 % 32, lose: false, late: 0 });

@@ -173,9 +173,9 @@ test('whatever they do in a room, in any order, all see the same seats, teams an
     assert.ok(host.seating.crowd.length <= 4);
     if (host.state === 'playing') {
       for (const g of here) assert.equal(g.state, 'playing', `${g.myName}`);
-      const at = Math.min(...here.map((g) => g.online!.lock!.tick)), alike = here.filter((g) => g.online!.lock!.tick === at);
+      const at = Math.min(...here.map((g) => g.online!.hostTicks!.tick)), alike = here.filter((g) => g.online!.hostTicks!.tick === at);
       assert.equal(new Set(alike.map((g) => hashWorld(g.world!))).size, 1, 'one fight');
-      for (const g of here.slice(1)) assert.ok(g.online!.lock!.tick > host.online!.lock!.tick - 60, `${g.myName} at ${g.online!.lock!.tick} of ${host.online!.lock!.tick}`);
+      for (const g of here.slice(1)) assert.ok(g.online!.hostTicks!.tick > host.online!.hostTicks!.tick - 60, `${g.myName} at ${g.online!.hostTicks!.tick} of ${host.online!.hostTicks!.tick}`);
       return;
     }
     const people = host.seating.crowd.filter((c) => c.human);

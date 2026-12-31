@@ -238,11 +238,11 @@ test('tweaks that come during a match are left alone', async () => {
   const { host } = await room({ host: width(3000) }), other = { type: 'tweaks', files: width(3000), config: host.online!.configHash } as Received;
   const r = await room(), session = r.guest.online!, applied = mock.method(r.guest, 'useGameConfig');
   r.ready();
-  const { lock } = session;
-  assert.ok(lock);
+  const { hostTicks } = session;
+  assert.ok(hostTicks);
   session.receive(other);
   r.run(150);
-  assert.deepEqual([session.lock === lock, applied.mock.callCount(), [...session.odd]], [true, 0, ['tweaks']]);
+  assert.deepEqual([session.hostTicks === hostTicks, applied.mock.callCount(), [...session.odd]], [true, 0, ['tweaks']]);
   inStep(r);
 });
 

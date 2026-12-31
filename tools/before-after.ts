@@ -45,8 +45,8 @@ const ffmpeg = (...args: string[]) => execFileSync('ffmpeg', ['-y', '-loglevel',
 function checkOutBefore(folder: string): void {
   git('fetch', '--quiet', 'origin', 'main');
   git('worktree', 'add', '--quiet', '--detach', folder, git('merge-base', 'HEAD', 'FETCH_HEAD'));
-  const lock = (at: string) => readFileSync(path.join(at, 'package-lock.json'), 'utf8');
-  if (lock(folder) === lock(ROOT)) symlinkSync(path.join(ROOT, 'node_modules'), path.join(folder, 'node_modules'));
+  const hostTicks = (at: string) => readFileSync(path.join(at, 'package-lock.json'), 'utf8');
+  if (hostTicks(folder) === hostTicks(ROOT)) symlinkSync(path.join(ROOT, 'node_modules'), path.join(folder, 'node_modules'));
   else execFileSync('npm', ['ci', '--silent'], { cwd: folder });
 }
 

@@ -4,7 +4,8 @@
 import { resultCue } from '../../sim/fight-cues.ts';
 import type { RunRecord } from '../../gauntlet/gauntlet.ts';
 import type { StopFight } from '../../gauntlet/gauntlet-fights.ts';
-import type { HeldAction, PlayerPick } from '../match-flow.ts';
+import type { HeldAction } from '../match-flow.ts';
+import type { PlayerPick } from '../../melee/player-pick.ts';
 import { countEvent } from '../../telemetry/telemetry.ts';
 import type { Stop } from '../../gauntlet/gauntlet-map.ts';
 import type { GauntletMission } from '../../config/types.ts';

@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 // Model-check the online protocol with TLC, the TLA+ model checker.
 //
-// tla/Lockstep.tla models the lockstep in src/online/lockstep.ts (and the spectator feed
+// tla/HostTicks.tla models how every screen plays the same ticks, src/online/host-ticks.ts (and the spectator feed
 // in src/online/online.ts); tla/Match.tla how a match ends and the next one starts
 // (src/online/online.ts, src/online/online-gauntlet.ts). Each tla/<Module>.<name>.cfg is one model of tla/<Module>.tla
 // to check: its sizes and which properties must hold.
 //
 //   node tools/tla.ts                      # check every tla/*.cfg
 //   node tools/tla.ts Match                # every model of tla/Match.tla
-//   node tools/tla.ts Lockstep.Spectator   # just tla/Lockstep.Spectator.cfg
+//   node tools/tla.ts HostTicks.Spectator   # just tla/HostTicks.Spectator.cfg
 //
 // TLC needs Java (`mise run tla` brings it). Its jar is downloaded once, at a
 // pinned version checked by hash, into node_modules/.cache/tla/.

@@ -1,13 +1,13 @@
 // Online play: the same match on every screen.
 //
-// Lockstep keeps both simulations identical: they are given the same keys at every
+// HostTicks keeps both simulations identical: they are given the same keys at every
 // tick. The host (player 1, and the authority) sets the pace. It plays each tick on
 // time with the keys it has, and never waits for a slow one: a player whose keys are
 // late still holds the last ones, and what they pressed meanwhile counts from the
 // next tick. The guest sends its keys for ticks some way ahead (its input delay), so
 // that they are there in time, and plays only what the host says was played ('ticks').
 // The host's own keys wait a little too, for fairness. (Only a guest from whom
-// nothing has come for a whole second does the host wait for.) Lockstep also takes three
+// nothing has come for a whole second does the host wait for.) HostTicks also takes three
 // or four players, each guest talking to the host alone: then the others play on without
 // one who is silent, and the host leaves behind one who is ten seconds late.
 //
@@ -19,7 +19,7 @@
 // copied to the guest.
 //
 // Spectators join the host too. They never send input: the host feeds them
-// every player's inputs as each tick is played (Lockstep.onTick, 'feed'), and
+// every player's inputs as each tick is played (HostTicks.onTick, 'feed'), and
 // they check fingerprints and take snapshots just as the guest does.
 
 import { saveWorld, loadWorld, hashWorld, type WorldState } from '../sim/netstate.ts';
@@ -107,7 +107,7 @@ export class KeyTiming {
 
   /** How many ticks this screen's clock has fallen behind since the match began. */
   behind = 0;
-  /** How many ticks it still owes, waiting for the host's word: it goes on scheduling keys for those (Lockstep.scheduleNext). */
+  /** How many ticks it still owes, waiting for the host's word: it goes on scheduling keys for those (HostTicks.scheduleNext). */
   owing = 0;
   /** It plays what the page stood still for, all at once: how late the keys that go with those ticks are says nothing. */
   catchingUp = false;
@@ -159,17 +159,17 @@ class Guest {
   missed = false;
   /** It has begun this match, so there is someone to play it with. */
   begun = false;
-  /** Keys came in since we last sent (Lockstep.owesAck). */
+  /** Keys came in since we last sent (HostTicks.owesAck). */
   owesAck = false;
   /** The tick it is at, as last heard. */
   lastRemoteTick = 0;
-  /** The host's request to pause waits until it has played all the keys of this guest up to here (Lockstep.pauseAgain). */
+  /** The host's request to pause waits until it has played all the keys of this guest up to here (HostTicks.pauseAgain). */
   pauseFrom = 0;
   /** What it pressed or asked for before this tick, but which comes only now, counts no more. */
   expired = 0;
   /** Flushes since it was last sent ticks. */
   unsent = 0;
-  /** It was lost, or left too far behind, and the others play on without it (Lockstep.leave). */
+  /** It was lost, or left too far behind, and the others play on without it (HostTicks.leave). */
   gone: boolean;
   /** Nobody is there at all: the seat is the computer's for the whole match. */
   readonly computer: boolean;
@@ -190,7 +190,7 @@ class Guest {
  * Once every guest has begun the match it never waits for one while another is with it. (Whoever runs it has to give up,
  * with `leave`, on a guest who never begins: until then there are no ticks to tell the time by.)
  */
-export class Lockstep {
+export class HostTicks {
   /** The match, freshly built from the shared seed. */
   world: World;
   /** 0 = host (player 1), 1 and up = a guest (player 2 and up), SPECTATOR = watching only. */
@@ -208,7 +208,7 @@ export class Lockstep {
   hashEvery: number;
   send: Send;
   /**
-   * The seed of the world this lockstep plays, sent with every 'in' and 'ticks'. Keys travel on a channel
+   * The seed of the world that this plays, sent with every 'in' and 'ticks'. Keys travel on a channel
    * that keeps no order, so one from the duel before can arrive after this one has begun.
    */
   readonly seed: number;
@@ -593,7 +593,7 @@ export class Lockstep {
     this.send({ type: 'ticks', w: this.seed, t: g.acked, b, ack: g.theirsTo, came: g.keysCame }, g.player);
   }
 
-  /** Handle a lockstep message, at the host from guest `from`; false if it is not one. */
+  /** Handle one of these messages, at the host from guest `from`; false if it is not one. */
   receive(msg: Received, from = 1): boolean {
     switch (msg.type) {
       case 'in': {
@@ -665,7 +665,7 @@ export class Lockstep {
         if (!isInt(n)) return true;
         // Never older than our input history, which the replay on top of it needs. The keys travel
         // on a channel of their own, so they can run on ahead of a snapshot held up on the way:
-        // ask for a newer one, or we would never ask again (tla/Lockstep.Resync.cfg).
+        // ask for a newer one, or we would never ask again (tla/HostTicks.Resync.cfg).
         if (n < this.tick - HISTORY_TICKS + 1) { this.awaitingSnapshot = false; this.askForSnapshot(); return true; }
         // Its state is checked as it loads (netstate.ts). A spectator schedules no input of its own,
         // so it jumps straight to a snapshot ahead of it, however far behind it has fallen; a guest

@@ -428,8 +428,8 @@ const ready = (r: Room) => { for (const g of all(r)) g.online!.setReady(); r.set
 function hashesOf(r: Room): (g: MatchFlow, tick: number) => string | number {
   const seen = new Map(all(r).map((g) => [g as MatchFlow, new Map<number, string | number>()]));
   for (const g of all(r)) {
-    const lock = g.online!.lock!, was = lock.onTick;
-    lock.onTick = (t, a, b) => { was?.(t, a, b); seen.get(g)!.set(t, hashWorld(lock.world)); };
+    const hostTicks = g.online!.hostTicks!, was = hostTicks.onTick;
+    hostTicks.onTick = (t, a, b) => { was?.(t, a, b); seen.get(g)!.set(t, hashWorld(hostTicks.world)); };
   }
   return (g, tick) => { const hash = seen.get(g)!.get(tick); assert.ok(hash !== undefined, `step ${tick} was seen`); return hash; };
 }
@@ -537,8 +537,8 @@ for (const { id } of shipped.missions.list) {
     for (const g of all(r)) {
       assert.equal(g.state, 'playing');
       assert.equal(g.world!.sides.join(), r.host.world!.sides.join());
-      assert.equal(g.online!.lock!.resyncs, 0);
-      assert.ok(g.online!.lock!.tick > 100);
+      assert.equal(g.online!.hostTicks!.resyncs, 0);
+      assert.ok(g.online!.hostTicks!.tick > 100);
     }
     assert.equal(hashAt(r.guest, 100), hashAt(r.host, 100));
   });
@@ -555,7 +555,7 @@ async function atTheKraken(level: Skill = 'normal') {
 
 test('online the host\'s computer flies the enemies', async () => {
   const r = await atTheKraken(), pressed = new Set<number>();
-  for (let i = 0; i < 120; i++) { r.run(1); for (const keys of r.guest.online!.lock!.inputs[2].values()) pressed.add(keys); }
+  for (let i = 0; i < 120; i++) { r.run(1); for (const keys of r.guest.online!.hostTicks!.inputs[2].values()) pressed.add(keys); }
   assert.ok(pressed.size > 1, `keys ${[...pressed]}`);
 });
 
