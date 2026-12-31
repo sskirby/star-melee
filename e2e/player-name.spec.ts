@@ -8,12 +8,12 @@ import type { Received, StartInfo } from '../src/protocol.ts';
 const goOnline = (page: Page, name: string) => page.evaluate((name) => {
   const told: string[] = [];
   Object.assign(window, { told });
-  window.kirbyMelee.connectOnline({ send: (m: { type: string; name?: string }) => { if (m.type === 'name') told.push(m.name!); }, close() {} } as unknown as NetLink, 0, 'TEST');
-  window.kirbyMelee.online!.receive({ type: 'name', who: 1, name } as Received);
+  window.starMelee.connectOnline({ send: (m: { type: string; name?: string }) => { if (m.type === 'name') told.push(m.name!); }, close() {} } as unknown as NetLink, 0, 'TEST');
+  window.starMelee.online!.receive({ type: 'name', who: 1, name } as Received);
 }, name);
 /** The match begins, between two of the ship with the longest name. */
 const fight = () => {
-  const g = window.kirbyMelee, { config } = g;
+  const g = window.starMelee, { config } = g;
   const long = [...config.ships].sort((a, b) => b.name.length - a.name.length)[0].id;
   g.online!.beginMatch({ seed: 1, mode: 'duel', ships: [long, long], teams: null, arena: { hazards: 'normal', rule: null }, delayTicks: 3, tune: config.net, hashEvery: 60, countdown: 0 } as StartInfo);
 };
@@ -28,7 +28,7 @@ test('a name typed before or after joining reaches the opponent, and typing it p
   await goOnline(page, 'Bob');
   expect(await told(page)).toEqual(['Sean K']);
 
-  const set = () => page.evaluate(() => { const g = window.kirbyMelee; g.tick(1 / 60); return [g.mode, g.picks[0].ship, g.picks[0].ready, g.sound.muted, g.state]; });
+  const set = () => page.evaluate(() => { const g = window.starMelee; g.tick(1 / 60); return [g.mode, g.picks[0].ship, g.picks[0].ready, g.sound.muted, g.state]; });
   const before = await set(), box = page.locator('#picker-name');
   await expect(box).toHaveValue('Sean K');
   await box.fill('');
@@ -73,7 +73,7 @@ test('a name typed before or after joining reaches the opponent, and typing it p
   await expect(box).not.toBeFocused();
   await expect(box, 'tidied').toHaveValue('션');
   expect((await told(page)).at(-1)).toBe('션');
-  expect(await page.evaluate(() => !!window.kirbyMelee.online)).toBe(true);
+  expect(await page.evaluate(() => !!window.starMelee.online)).toBe(true);
 });
 
 test('a player still typing as the opponent joins goes on in the picker, and one still typing as the match starts is heard all the same', async ({ page }) => {
@@ -85,11 +85,11 @@ test('a player still typing as the opponent joins goes on in the picker, and one
   await expect(page.locator('#picker-name')).toBeFocused();
   await page.keyboard.type('atm');
   await expect(page.locator('#picker-name')).toHaveValue('Be atm');
-  expect(await page.evaluate(() => window.kirbyMelee.mode)).toBe('duel');
+  expect(await page.evaluate(() => window.starMelee.mode)).toBe('duel');
   await page.evaluate(fight);
   await expect.poll(() => told(page)).toEqual(['Be', 'Be atm']);
   // Back in the picker nobody is typing.
-  await page.evaluate(() => window.kirbyMelee.showMenu());
+  await page.evaluate(() => window.starMelee.showMenu());
   await expect(page.locator('#picker-name')).toBeVisible();
   await expect(page.locator('#picker-name')).not.toBeFocused();
 });
@@ -100,15 +100,15 @@ test('a player who typed a name and left the box as it was picks a ship with the
   await openGame(page);
   await page.click('#btn-online');
   await page.locator('#lobby-name').pressSequentially('Sean');
-  await page.evaluate(() => { const { lobby } = window.kirbyMelee; lobby.showCode('ABCDE'); lobby.setStatus(''); });
+  await page.evaluate(() => { const { lobby } = window.starMelee; lobby.showCode('ABCDE'); lobby.setStatus(''); });
   await expect(page.locator('#btn-copy-link')).toBeVisible();
   await expect(page.locator('#lobby-name'), 'the code coming up takes no focus from it').toBeFocused();
   await page.clock.runFor(1600); // long enough after the last key not to be typing any more
   await goOnline(page, 'Bob');
   await expect(page.locator('#picker-name')).toHaveValue('Sean');
-  const before = await page.evaluate(() => window.kirbyMelee.picks[0].ship);
+  const before = await page.evaluate(() => window.starMelee.picks[0].ship);
   await page.keyboard.press('KeyS');
-  const after = await page.evaluate(() => { const g = window.kirbyMelee; g.tick(1 / 60); return { ship: g.picks[0].ship, name: g.myName }; });
+  const after = await page.evaluate(() => { const g = window.starMelee; g.tick(1 / 60); return { ship: g.picks[0].ship, name: g.myName }; });
   expect(after.ship).not.toBe(before);
   expect(after.name).toBe('Sean');
 });
@@ -120,7 +120,7 @@ for (const [what, use] of [['phone', { viewport: { width: 667, height: 311 }, ha
       await noPixels(page);
       await openGame(page);
       await goOnline(page, 'W'.repeat(16));
-      await page.evaluate(() => window.kirbyMelee.online!.receive({ type: 'away', who: 1, away: true } as Received));
+      await page.evaluate(() => window.starMelee.online!.receive({ type: 'away', who: 1, away: true } as Received));
       await expect(page.locator('[data-player="1"] h2')).toContainText('switched away');
       const lists = await page.locator('#players .ships').evaluateAll((all) => all.map((l) => l.getBoundingClientRect().top));
       expect(Math.abs(lists[0] - lists[1])).toBeLessThan(1);

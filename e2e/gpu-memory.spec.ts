@@ -19,7 +19,7 @@ test('geometries and textures stay level over many fights', async ({ page }) => 
   test.setTimeout(120_000);
   await openGame(page);
   const rounds = await page.evaluate((fights) => {
-    const k = window.kirbyMelee;
+    const k = window.starMelee;
     const out: { geometries: number; textures: number; deaths: number; removed: number }[] = [];
     for (let round = 0; round < 4; round++) {
       let deaths = 0, removed = 0;
@@ -73,7 +73,7 @@ test('starting the same fight again compiles no shaders', async ({ page }) => {
   });
   await openGame(page);
   const compiles = await page.evaluate((ships) => {
-    const k = window.kirbyMelee;
+    const k = window.starMelee;
     const w = window as Window & { compiles?: number };
     const play = () => {
       k.startMatch({ ships, humans: [false, false], seed: 5 });
@@ -90,7 +90,7 @@ test('starting the same fight again compiles no shaders', async ({ page }) => {
 
 /** Seeds whose matches have a planet, a star and a black hole in the middle, each with a sky of its own. */
 const lookSeeds = (page: Page) => page.evaluate(() => {
-  const k = window.kirbyMelee;
+  const k = window.starMelee;
   return (['planet', 'star', 'blackHole'] as const).map((kind) => {
     for (let seed = 1; seed < 500; seed++) {
       k.startMatch({ ships: ['red_marlin', 'tomb_scythe'], humans: [true, true], seed });
@@ -103,15 +103,15 @@ const lookSeeds = (page: Page) => page.evaluate(() => {
 /** Start a match and draw it, wait for its sky and planet to come from the workers, draw them too, and count what the GPU holds. */
 async function drawnMatch(page: Page, seed: number, { rocks = true } = {}): Promise<{ geometries: number; textures: number }> {
   await page.evaluate(([seed, rocks]) => {
-    const k = window.kirbyMelee;
+    const k = window.starMelee;
     k.startMatch({ ships: ['red_marlin', 'tomb_scythe'], humans: [true, true], seed });
     if (!rocks) k.world!.asteroids.length = 0; // (each shape of rock is kept for good from the first time it is seen, and every match shows others)
     k.setRendering(true);
     k.tick(1 / 60);
   }, [seed, rocks] as const);
-  await page.waitForFunction(() => window.kirbyMelee.renderer.texturesPending === 0, null, { timeout: 40_000 });
+  await page.waitForFunction(() => window.starMelee.renderer.texturesPending === 0, null, { timeout: 40_000 });
   return page.evaluate(() => {
-    const k = window.kirbyMelee;
+    const k = window.starMelee;
     k.tick(1 / 60);
     const { geometries, textures } = k.renderer.gl.info.memory;
     return { geometries, textures };
@@ -148,7 +148,7 @@ test('a renderer that hands its canvas on leaves nothing of its own on the GPU',
     counts.push({ ...held, buffers: await page.evaluate(() => (window as Window & { buffers?: number }).buffers) });
     // (What an online match with the host's own settings does.)
     await page.evaluate(() => {
-      const k = window.kirbyMelee, old = k.renderer;
+      const k = window.starMelee, old = k.renderer;
       old.flash(0, 0, 100, '#ffffff', 5); // (its simple shapes reach the GPU only once something is drawn with them)
       old.explosions.fireball(0, 0, 40, 12, 0, 0, 0);
       old.explosions.wave(0, 0, 100, '#ffffff', 5);
@@ -173,7 +173,7 @@ test('a planet whose picture arrives after the next match has begun is never sho
   await openGame(page);
   const [planet, star] = await lookSeeds(page);
   const late = await page.evaluateHandle(([planet, star]) => {
-    const k = window.kirbyMelee;
+    const k = window.starMelee;
     k.setRendering(true);
     const begin = (seed: number) => { k.startMatch({ ships: ['red_marlin', 'tomb_scythe'], humans: [true, true], seed }); k.tick(1 / 60); };
     begin(planet);
@@ -181,7 +181,7 @@ test('a planet whose picture arrives after the next match has begun is never sho
     begin(star);
     return { sky: sky!, body: centralBody! };
   }, [planet, star]);
-  await page.waitForFunction(() => window.kirbyMelee.renderer.texturesPending === 0, null, { timeout: 40_000 });
+  await page.waitForFunction(() => window.starMelee.renderer.texturesPending === 0, null, { timeout: 40_000 });
   expect(await late.evaluate(({ sky, body }) => ({ pictures: [sky.picture, ...sky.galaxies].filter((m) => m.visible).length, fading: sky.fadeIns.length, planet: body.planet!.obj.visible })))
     .toEqual({ pictures: 0, fading: 0, planet: false });
 });
@@ -190,20 +190,20 @@ test('the pictures of explosions are made once, and the next renderer goes on wi
   await noPixels(page);
   await plainPictures(page);
   await openGame(page);
-  const drawn = () => page.evaluate(() => { const k = window.kirbyMelee; k.setRendering(true); k.tick(1 / 60); });
+  const drawn = () => page.evaluate(() => { const k = window.starMelee; k.setRendering(true); k.tick(1 / 60); });
   await drawn();
-  await page.waitForFunction(() => window.kirbyMelee.renderer.texturesPending === 0, null, { timeout: 40_000 });
-  const first = await page.evaluateHandle(() => window.kirbyMelee.renderer.explosions.pictures);
+  await page.waitForFunction(() => window.starMelee.renderer.texturesPending === 0, null, { timeout: 40_000 });
+  const first = await page.evaluateHandle(() => window.starMelee.renderer.explosions.pictures);
   const look = () => first.evaluate((p) => [...p.puffs, p.ring].map((t) => t.version));
   const made = await look();
   // Each puff has been blank and then given its picture, which is not see-through all over.
   expect(await first.evaluate((p) => p.puffs.map((t) => t.version > 1 && (t.image.data as Uint8ClampedArray).some((v) => v > 100)))).toEqual([true, true, true]);
   // They are on the GPU already, not waiting for the first explosion.
-  expect(await first.evaluate((p) => p.puffs.map((t) => (window.kirbyMelee.renderer.gl.properties.get(t) as { __version?: number }).__version === t.version))).toEqual([true, true, true]);
+  expect(await first.evaluate((p) => p.puffs.map((t) => (window.starMelee.renderer.gl.properties.get(t) as { __version?: number }).__version === t.version))).toEqual([true, true, true]);
   const freed = await first.evaluateHandle((p) => { const freed = { n: 0 }; for (const t of [...p.puffs, p.ring]) t.addEventListener('dispose', () => { freed.n++; }); return freed; });
-  await page.evaluate(() => { const k = window.kirbyMelee; k.useGameConfig({ ...k.config, game: structuredClone(k.config.game) }); k.newWorld(k.config.ships.slice(0, 2).map((ship) => ({ ship })), 1); });
+  await page.evaluate(() => { const k = window.starMelee; k.useGameConfig({ ...k.config, game: structuredClone(k.config.game) }); k.newWorld(k.config.ships.slice(0, 2).map((ship) => ({ ship })), 1); });
   await drawn();
-  expect(await first.evaluate((p) => window.kirbyMelee.renderer.explosions.pictures === p)).toBe(true);
+  expect(await first.evaluate((p) => window.starMelee.renderer.explosions.pictures === p)).toBe(true);
   expect(await look()).toEqual(made);
   expect(await freed.evaluate((f) => f.n)).toBe(0);
 });

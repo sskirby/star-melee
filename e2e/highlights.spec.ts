@@ -4,7 +4,7 @@ import { test, expect, openGame } from './fixtures.ts';
 test('the highlights play by themselves, and their button skips to the result', async ({ page }) => {
   await openGame(page, { highlights: true });
   await page.evaluate(() => {
-    const k = window.kirbyMelee;
+    const k = window.starMelee;
     k.setRendering(false);
     k.startMatch({ seed: 1 });
     for (let i = 0; i < 300; i++) k.tick(1 / 60);

@@ -23,7 +23,7 @@ test('counts the page view and each match started, only when reporting is on', a
   });
 
   await openGame(page);
-  await page.evaluate(() => { window.kirbyMelee.setRendering(false); window.kirbyMelee.startMatch(); });
+  await page.evaluate(() => { window.starMelee.setRendering(false); window.starMelee.startMatch(); });
   expect(hits, 'a browser test is not a visitor').toEqual([]);
 
   await openGame(page, { query: '?telemetry' });
@@ -32,7 +32,7 @@ test('counts the page view and each match started, only when reporting is on', a
   expect(hits[0].searchParams.get('e')).toBeNull();
   expect(hits[0].searchParams.get('b'), 'a test browser says so, and GoatCounter leaves it out').toBe('153');
 
-  await page.evaluate(() => { window.kirbyMelee.setRendering(false); window.kirbyMelee.startMatch(); });
+  await page.evaluate(() => { window.starMelee.setRendering(false); window.starMelee.startMatch(); });
   await expect.poll(() => hits.length).toBe(2);
   expect(hits[1].searchParams.get('p')).toBe('match/duel/vs-ai');
   expect(hits[1].searchParams.get('e')).toBe('true');
@@ -52,7 +52,7 @@ test.describe('a player with a ship of their own', () => {
     await openGame(page, { query: '?telemetry', tweaks });
     await page.waitForFunction(() => '__SENTRY__' in window);
     await page.evaluate(() => {
-      const k = window.kirbyMelee;
+      const k = window.starMelee;
       k.setRendering(false);
       k.startMatch({ ships: ['my_secret_ship', 'talon_interceptor'], humans: [true, true], seed: 1 });
       for (let i = 0; i < 40; i++) k.matchStats!.frame(16);
@@ -64,7 +64,7 @@ test.describe('a player with a ship of their own', () => {
     const fps = items.find((i) => i.name === 'match.fps');
     expect([fps.attributes.tweaked.value, fps.attributes.ships.value]).toEqual(['yes', 'custom vs talon_interceptor']);
     // Nor does an error send them along with what led up to it: clicks and requests in the config editor.
-    await page.evaluate(() => window.kirbyMelee.showMenu());
+    await page.evaluate(() => window.starMelee.showMenu());
     await toEditor(page);
     await page.locator('#tweaks .files button[title^="config/ships/my_secret_ship.json"]').click();
     await page.locator('#tweaks .cm-content').click();
@@ -124,9 +124,9 @@ test.describe('parts that break', () => {
     await page.route(/texture-worker/, (route) => route.fulfill({ contentType: 'text/javascript', body: 'onmessage = (e) => postMessage({ id: e.data.id, error: "no paint" });' }));
     const unheardOf = (...kinds: string[]) => kinds.filter((kind) => !errorsSent(bodies).some((e) => e.startsWith('Could not') && e.endsWith(`${kind}: no paint`)));
     await openGame(page, { query: '?telemetry' });
-    await page.evaluate(() => { const k = window.kirbyMelee; k.startMatch({ seed: 1 }); k.tick(1 / 60); });
+    await page.evaluate(() => { const k = window.starMelee; k.startMatch({ seed: 1 }); k.tick(1 / 60); });
     await expect.poll(() => unheardOf('a sky texture', 'the planet textures', ' rock', ' plating texture', ' texture', 'an explosion picture')).toEqual([]);
-    await page.evaluate(() => { const k = window.kirbyMelee; k.showMenu(); k.setMode('campaign'); k.campaign.startNew(7); });
+    await page.evaluate(() => { const k = window.starMelee; k.showMenu(); k.setMode('campaign'); k.campaign.startNew(7); });
     await expect.poll(() => unheardOf('the campaign\'s sky')).toEqual([]);
   });
 
@@ -137,7 +137,7 @@ test.describe('parts that break', () => {
       WebGL2RenderingContext.prototype.shaderSource = function (shader, code) { shaderSource.call(this, shader, code.includes('gl_FragColor') || code.includes('pc_fragColor') ? `${code}\nnonsense` : code); };
     });
     await openGame(page, { query: '?telemetry' });
-    await page.evaluate(() => { window.kirbyMelee.tick(1 / 60); });
+    await page.evaluate(() => { window.starMelee.tick(1 / 60); });
     await expect.poll(() => errorsSent(bodies).join(), { timeout: 15000 }).toContain('A shader does not compile');
     await page.evaluate(() => (document.querySelector('#view') as HTMLCanvasElement).getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext());
     await expect.poll(async () => { await sendNow(page); return logsSent(bodies).map((l) => l.body); }, { timeout: 15000 }).toContain('The graphics card dropped the page');
@@ -212,7 +212,7 @@ test('opening an invite link sends its room code to neither GoatCounter nor Sent
   expect(await page.evaluate(() => document.referrer)).toContain('QWXYZ');
   await page.waitForFunction(() => '__SENTRY__' in window);
   // Sentry has sent the page load and what a match measured.
-  await page.evaluate(() => { const k = window.kirbyMelee; k.setRendering(false); k.enter(k.duel); k.trackMatch(); for (let i = 0; i < 40; i++) k.matchStats!.frame(16); k.endTracking('quit'); });
+  await page.evaluate(() => { const k = window.starMelee; k.setRendering(false); k.enter(k.duel); k.trackMatch(); for (let i = 0; i < 40; i++) k.matchStats!.frame(16); k.endTracking('quit'); });
   await expect.poll(async () => { await sendNow(page); return ['pageload', 'game.match'].filter((op) => !bodies.some((b) => b.includes(`"${op}"`))); }, { timeout: 45_000 }).toEqual([]);
   expect(sent.some((s) => s.includes('goatcounter.com'))).toBe(true);
   expect(sent.flatMap((s) => s.match(/.{0,80}QWXYZ/g) ?? [])).toEqual([]);
@@ -245,7 +245,7 @@ test.describe('what was typed into a config stays out of the reports', () => {
     await page.waitForFunction(() => '__SENTRY__' in window);
     bodies.length = 0;
     await page.evaluate(() => {
-      const k = window.kirbyMelee;
+      const k = window.starMelee;
       k.setRendering(false);
       k.connectOnline({ send() {}, close() {}, onMessage() {}, onClose() {} }, 1, 'ABCDE');
       k.online!.receive({ type: 'tweaks', files: { 'config/ships/talon_interceptor.json': { crew: 'zq host words' } }, config: 'x' });

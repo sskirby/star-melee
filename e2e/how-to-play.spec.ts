@@ -4,7 +4,7 @@ import { plainPictures } from './fakes/painter.ts';
 import type { Page } from '@playwright/test';
 import type { NetLink } from '../src/net.ts';
 
-const tick = (page: Page) => page.evaluate(() => { const k = window.kirbyMelee; k.setRendering(false); k.tick(1 / 60); });
+const tick = (page: Page) => page.evaluate(() => { const k = window.starMelee; k.setRendering(false); k.tick(1 / 60); });
 const screen = (page: Page) => page.locator('#how-to-play');
 
 test.use({ viewport: { width: 1366, height: 650 } });
@@ -41,7 +41,7 @@ test('it says which keys fly, and no key reaches the menu behind it', async ({ p
   await openGame(page, { tweaks: { 'config/controls.json': { pause: 'KeyP', players: [
     { thrust: 'KeyI', down: 'KeyK', left: 'KeyJ', right: 'KeyL', primary: 'KeyF', secondary: 'KeyG' },
     { thrust: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', primary: 'Period', secondary: 'Slash' }] } } });
-  const menu = () => page.evaluate(() => { const { state, mode, picks } = window.kirbyMelee; return { state, mode, picks: picks.map(({ ship, human }) => ({ ship, human })) }; });
+  const menu = () => page.evaluate(() => { const { state, mode, picks } = window.starMelee; return { state, mode, picks: picks.map(({ ship, human }) => ({ ship, human })) }; });
   const before = await menu();
   await page.locator('#btn-how').click();
   await expect(page.locator('#menu')).toHaveCount(0);
@@ -54,7 +54,7 @@ test('it says which keys fly, and no key reaches the menu behind it', async ({ p
   await tick(page);
   expect(await menu()).toEqual(before);
   await expect(screen(page)).toBeVisible();
-  const muted = () => page.evaluate(() => window.kirbyMelee.sound.muted);
+  const muted = () => page.evaluate(() => window.starMelee.sound.muted);
   expect(await muted()).toBe(false);
   await page.keyboard.press('KeyM');
   await tick(page);
@@ -77,7 +77,7 @@ test('it says which keys fly, and no key reaches the menu behind it', async ({ p
 
 /** Plays `seconds`, and says what each little fight shows then: its pixels as a string, or '' if it shows nothing. */
 const fights = (page: Page, seconds: number) => page.evaluate((seconds) => {
-  const k = window.kirbyMelee;
+  const k = window.starMelee;
   for (let t = 0; t < seconds; t += 1 / 10) k.tick(1 / 10);
   return [...document.querySelectorAll<HTMLCanvasElement>('[data-hazard] canvas')].map((c) => {
     const { data } = c.getContext('2d')!.getImageData(0, 0, c.width, c.height);
@@ -92,7 +92,7 @@ test.describe('the little fights with a flare and with jets', () => {
   test('play on the page, stand still for who wants less motion, and leave nothing on the GPU', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await openGame(page, { query: '?quality=low' });
-    await page.evaluate(() => { window.kirbyMelee.advance = () => {}; }); // (the menu's own fight has the GPU hold more at one time than another)
+    await page.evaluate(() => { window.starMelee.advance = () => {}; }); // (the menu's own fight has the GPU hold more at one time than another)
     const open = async () => {
       await page.locator('#btn-how').click();
       await screen(page).locator('[data-hazard=flare]').scrollIntoViewIfNeeded();
@@ -102,14 +102,14 @@ test.describe('the little fights with a flare and with jets', () => {
     };
     const close = async () => {
       await page.locator('#btn-how-close').click();
-      return page.evaluate(() => { const k = window.kirbyMelee; k.tick(0); return { running: k.miniatures.size, ...k.renderer.gl.info.memory }; });
+      return page.evaluate(() => { const k = window.starMelee; k.tick(0); return { running: k.miniatures.size, ...k.renderer.gl.info.memory }; });
     };
     await open();
     const [flare, jets] = await fights(page, 0.1), [flareLater, jetsLater] = await fights(page, 0.5);
     expect(flareLater !== flare && jetsLater !== jets, 'they move').toBe(true);
     // An online guest gets the host's config while reading: the little fights go by that one from then on.
     expect(await page.evaluate(async () => {
-      const k = window.kirbyMelee, old = [...k.miniatures];
+      const k = window.starMelee, old = [...k.miniatures];
       k.useGameConfig({ ...k.config, game: structuredClone(k.config.game) });
       k.render();
       for (let tries = 0; tries < 100 && old.some((m) => k.miniatures.has(m)); tries++) await new Promise((r) => setTimeout(r, 10));
@@ -137,11 +137,11 @@ test('the icons of the power-ups are those they have in a fight', async ({ page 
   await noReflections(page);
   await page.setViewportSize({ width: 400, height: 300 });
   await openGame(page, { query: '?quality=low' });
-  await page.evaluate(() => window.kirbyMelee.openSidePage('howToPlay'));
+  await page.evaluate(() => window.starMelee.openSidePage('howToPlay'));
   const icons = await screen(page).locator('svg[data-emblem]').evaluateAll((all) => all.map((svg) => [svg.getAttribute('data-emblem')!, svg.querySelector('path')!.getAttribute('d')!] as const));
   expect(new Set(icons.map(([name]) => name)).size).toBe(5);
   const wrong = await page.evaluate(async (icons) => {
-    const k = window.kirbyMelee, { powerUps } = k.config.game;
+    const k = window.starMelee, { powerUps } = k.config.game;
     k.openSidePage(null);
     k.startMatch({ humans: [true, true], seed: 5 });
     const w = k.world!, copy = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!, out: string[] = [];
@@ -218,7 +218,7 @@ test.describe('on a phone', () => {
 
   test('it says how a gauntlet goes, which the menu says only where there is room', async ({ page }) => {
     await openGame(page);
-    await page.evaluate(() => window.kirbyMelee.setMode('gauntlet'));
+    await page.evaluate(() => window.starMelee.setMode('gauntlet'));
     await expect(page.locator('#menu .intro')).toBeHidden();
     await page.locator('#btn-how').tap();
     await expect(screen(page).getByRole('heading', { name: 'Gauntlet' })).toBeVisible();
@@ -233,10 +233,10 @@ const inStrip = (page: Page) => page.evaluate(() => {
 
 test('where it scrolls, no text shows under or around the way back, nor does the online status bar cover it', async ({ page }) => {
   await openGame(page);
-  await page.evaluate(() => window.kirbyMelee.openSidePage('howToPlay'));
+  await page.evaluate(() => window.starMelee.openSidePage('howToPlay'));
   expect((await inStrip(page)).filled, 'nothing to hide').toBe(false);
   for (const online of [false, true]) {
-    if (online) await page.evaluate(() => { const k = window.kirbyMelee; k.connectOnline({ send() {}, close() {} } as unknown as NetLink, 0, 'TEST'); k.openSidePage('howToPlay'); });
+    if (online) await page.evaluate(() => { const k = window.starMelee; k.connectOnline({ send() {}, close() {} } as unknown as NetLink, 0, 'TEST'); k.openSidePage('howToPlay'); });
     for (const [width, height] of [[1000, 500], [800, 600], [640, 400]]) {
       await page.setViewportSize({ width, height });
       for (const top of [0, 9999]) {

@@ -8,7 +8,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { balanceOf } from '../tools/balance.ts';
 
-const root = mkdtempSync(path.join(os.tmpdir(), 'kirby-balance-')), repo = path.join(root, 'repo');
+const root = mkdtempSync(path.join(os.tmpdir(), 'star-balance-')), repo = path.join(root, 'repo');
 after(() => rmSync(root, { recursive: true, force: true }));
 const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...args], { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 function commit(files: Record<string, unknown>): string {

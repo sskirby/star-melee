@@ -5,28 +5,28 @@ test('a power-up out of view is pointed to, and one at work on a ship is named w
   await openGame(page);
   /** Both ships at rest side by side, `x` along, with a power-up all there at the middle of the arena's top half. */
   const place = (x: number) => page.evaluate((x) => {
-    const k = window.kirbyMelee, w = k.world!;
+    const k = window.starMelee, w = k.world!;
     w.ships.forEach((s, i) => Object.assign(s, { x: x + i * 300, y: 700, vx: 0, vy: 0 }));
     Object.assign(w.powerUps[0], { x: 0, y: 700, vx: 0, vy: 0, presence: 1 });
     k.renderer.updateCamera(w, 0, true);
     k.tick(1 / 60);
   }, x);
   await page.evaluate(() => {
-    const k = window.kirbyMelee;
+    const k = window.starMelee;
     k.setRendering(false);
     k.startMatch({ ships: ['red_marlin', 'bastion_carrier'], humans: [true, true], seed: 5 });
     k.world!.powerUpTimer = 0;
     k.tick(1 / 60);
   });
   const pointer = page.locator('#power-up-pointer');
-  const name = await page.evaluate(() => window.kirbyMelee.world!.powerUps[0].what.name);
+  const name = await page.evaluate(() => window.starMelee.world!.powerUps[0].what.name);
 
   await place(1500);
   await expect(pointer).toBeVisible();
   await expect(pointer).toContainText(name);
   // Not over the pause menu.
   await page.keyboard.press('Escape');
-  await page.evaluate(() => { window.kirbyMelee.tick(1 / 60); });
+  await page.evaluate(() => { window.starMelee.tick(1 / 60); });
   await expect(page.locator('#pause')).toBeVisible();
   await expect(pointer).toBeHidden();
   await page.keyboard.press('Escape');
@@ -41,13 +41,13 @@ test('a power-up out of view is pointed to, and one at work on a ship is named w
   const boosts = page.locator('#hud .boost');
   await expect(boosts.nth(0)).toBeHidden();
   await page.evaluate(() => {
-    const k = window.kirbyMelee, w = k.world!;
+    const k = window.starMelee, w = k.world!;
     w.ships[1].boost = { what: w.game.powerUps.kinds.find((x) => x.damageMultiplier)!, t: 3.5, duration: 6 };
     k.tick(1 / 60);
   });
   await expect(boosts.nth(1)).toHaveText('Double damage 4');
   await expect(boosts.nth(0)).toBeHidden();
-  await page.evaluate(() => { for (let i = 0; i < 4 * 60; i++) window.kirbyMelee.tick(1 / 60); });
+  await page.evaluate(() => { for (let i = 0; i < 4 * 60; i++) window.starMelee.tick(1 / 60); });
   await expect(boosts.nth(1)).toBeHidden();
 });
 
@@ -55,13 +55,13 @@ test('in a melee, a player\'s ship out of view is pointed to by name, in their c
   await openGame(page);
   /** Four ships, the second `y` up. */
   const place = (y: number) => page.evaluate((y) => {
-    const k = window.kirbyMelee, w = k.world!;
+    const k = window.starMelee, w = k.world!;
     [[0, -850], [0, y], [100, -800], [300, 0]].forEach(([x, y], i) => Object.assign(w.ships[i], { x, y, vx: 0, vy: 0 }));
     k.renderer.updateCamera(w, 0, true);
     k.tick(1 / 60);
   }, y);
   await page.evaluate(() => {
-    const k = window.kirbyMelee, { ships } = k.config;
+    const k = window.starMelee, { ships } = k.config;
     k.setRendering(false);
     k.startMatch({ ships: ['red_marlin', 'bastion_carrier'], humans: [true, true], seed: 5 });
     k.newWorld(ships.slice(0, 4).map((ship, i) => ({ ship, human: !i })), 5);
@@ -84,7 +84,7 @@ for (const [where, phone, viewport] of [['a computer', false, { width: 1280, hei
     await openGame(page, { query: '?fps' });
     /** Point to a power-up all the way round, and say where the pointer is wrong. `there`: what it has to be clear of. `everySide`: it must get to each edge somewhere. */
     const sweep = (there: string[], everySide = false) => page.evaluate(([there, everySide]) => {
-      const k = window.kirbyMelee, w = k.world!, r = k.renderer, pointer = document.getElementById('power-up-pointer')!;
+      const k = window.starMelee, w = k.world!, r = k.renderer, pointer = document.getElementById('power-up-pointer')!;
       const what = w.game.powerUps.kinds, was = w.powerUps.splice(0), wrong: string[] = [], sides = new Set<string>();
       document.getElementById('fps')!.textContent = '60 fps'; // (it is empty until it has counted for a while)
       const boxes = there.map((s) => [s, document.querySelector(s)?.getBoundingClientRect()] as const);
@@ -106,7 +106,7 @@ for (const [where, phone, viewport] of [['a computer', false, { width: 1280, hei
     const always = ['#hud .p0', '#hud .p1', '#sound-toggle', '#fps'], flying = [...always, ...(phone ? ['#touch-pause'] : [])];
     /** A fight of `n` ships, player 1's flown from here, with a power-up at work on each. */
     const fight = (n: number, practice = false) => page.evaluate(([n, practice]) => {
-      const k = window.kirbyMelee, { ships } = k.config;
+      const k = window.starMelee, { ships } = k.config;
       k.toastText = null;
       k.enter(practice ? k.practice : k.duel);
       k.newWorld(ships.slice(0, n).map((ship, i) => ({ ship, human: !i })), 5, { practice });
@@ -118,13 +118,13 @@ for (const [where, phone, viewport] of [['a computer', false, { width: 1280, hei
     }, [n, practice] as const);
 
     await page.evaluate(() => {
-      const k = window.kirbyMelee;
+      const k = window.starMelee;
       k.setRendering(false);
       k.startMatch({ ships: ['red_marlin', 'bastion_carrier'], humans: [true, false], seed: 5 });
       k.tick(1 / 60);
     });
     expect(await sweep(flying, true), 'a duel').toEqual([]);
-    await page.evaluate(() => { window.kirbyMelee.toast('The other player is back.'); });
+    await page.evaluate(() => { window.starMelee.toast('The other player is back.'); });
     expect(await sweep([...flying, '#toast']), 'a message').toEqual([]);
     await fight(4);
     expect(await sweep([...flying, '#hud .p2', '#hud .p3']), 'a melee').toEqual([]);
@@ -134,7 +134,7 @@ for (const [where, phone, viewport] of [['a computer', false, { width: 1280, hei
     // A replay, and the settings opened from it.
     await fight(2);
     await page.evaluate(() => {
-      const k = window.kirbyMelee;
+      const k = window.starMelee;
       k.world!.damageShip(k.world!.ships[1], 9999);
       for (let i = 0; i < 60 * 20 && k.state !== 'over'; i++) k.tick(1 / 60);
       k.rewatch.watch();

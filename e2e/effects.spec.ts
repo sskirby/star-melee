@@ -14,7 +14,7 @@ test('every ability, status, hazard, power-up and gate is drawn without an error
   await plainPictures(page);
   await openGame(page);
   const seen = await page.evaluate(() => {
-    const k = window.kirbyMelee, { gl } = k.renderer, ids = k.config.ships.map((s) => s.id);
+    const k = window.starMelee, { gl } = k.renderer, ids = k.config.ships.map((s) => s.id);
     /** The looks of the shots, drones and fields there have been, and whether each was drawn: a decoy flickers, and may be shot down soon. */
     const looks = new Map<string, boolean>();
     const there = () => {
@@ -109,7 +109,7 @@ test('another volley of flak needs no shape of its own', async ({ page }) => {
   await noPixels(page);
   await openGame(page);
   const [during, after] = await page.evaluate(() => {
-    const k = window.kirbyMelee;
+    const k = window.starMelee;
     k.startMatch({ ships: ['bastion_carrier', 'red_marlin'], humans: [true, true], seed: 2 });
     const w = k.world!, [s, foe] = w.ships, count = () => k.renderer.gl.info.memory.geometries;
     /** Fire a ring with the enemy well clear, and draw its clouds; then the frame that takes them away. */
@@ -146,7 +146,7 @@ test('a ship to protect is drawn with the paths of the rocks that will hit it, a
   const mark = page.locator('#rock-marks > :not([hidden])');
   /** How many units of the arena the window is high, with the rock 600 from the ship. */
   const draw = (height: number) => page.evaluate((h) => {
-    const k = window.kirbyMelee, { game, missions, ships } = k.config, spec = missions.wards, look = ships.find((s) => s.id === spec.ship)!;
+    const k = window.starMelee, { game, missions, ships } = k.config, spec = missions.wards, look = ships.find((s) => s.id === spec.ship)!;
     k.config.game = { ...game, asteroids: { ...game.asteroids, count: [0, 0] } };
     k.startMatch({ ships: [ships[0].id, ships[1].id], humans: [true, true], seed: 4 });
     k.newWorld([{ ship: ships[0], side: 0 }], 4, { holdOut: { side: 0, seconds: 60, toTheEnd: true }, ward: { side: 0, spec: { ...spec, rocks: { ...spec.rocks, first: 99 } }, look } });

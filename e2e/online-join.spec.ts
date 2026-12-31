@@ -14,7 +14,7 @@ import { errorsSent, logsSent, sendNow } from './sentry-reports.ts';
 async function fakePeerJs(page: Page) {
   await page.addScriptTag({ content: scriptedPeerJsScript });
   await page.evaluate(() => {
-    const lobby = window.kirbyMelee.lobby;
+    const lobby = window.starMelee.lobby;
     const newLink = lobby.newLink.bind(lobby);
     lobby.newLink = (role) => {
       const link = newLink(role);
@@ -63,9 +63,9 @@ test('joining a code nobody hosts shows each step, says so, and is logged, not r
 
 test('a game can be hosted, and a code joined, from the keyboard alone', async ({ page }) => {
   await openGame(page);
-  await page.evaluate(() => window.kirbyMelee.setRendering(false));
+  await page.evaluate(() => window.starMelee.setRendering(false));
   await fakePeerJs(page);
-  const step = () => page.evaluate(() => window.kirbyMelee.tick(1 / 60));
+  const step = () => page.evaluate(() => window.starMelee.tick(1 / 60));
   const focused = () => page.evaluate(() => document.activeElement?.id || document.activeElement?.tagName);
   for (let i = 0; i < 40 && await focused() !== 'btn-online'; i++) { await page.keyboard.press('Tab'); await step(); }
   // Held down, Enter opens the dialog and goes no further.
@@ -73,7 +73,7 @@ test('a game can be hosted, and a code joined, from the keyboard alone', async (
   await page.keyboard.up('Enter');
   await expect(page.locator('#online')).toBeVisible();
   expect(await focused()).toBe('btn-host');
-  expect(await page.evaluate(() => window.kirbyMelee.lobby.pending)).toBeNull();
+  expect(await page.evaluate(() => window.starMelee.lobby.pending)).toBeNull();
 
   await page.keyboard.press('Tab');
   await page.keyboard.type('abcde');
@@ -92,7 +92,7 @@ test('a game can be hosted, and a code joined, from the keyboard alone', async (
   await page.keyboard.press('Enter'); // on Cancel
   await step();
   await expect(page.locator('#menu')).toBeVisible();
-  expect(await page.evaluate(() => window.kirbyMelee.state)).toBe('menu');
+  expect(await page.evaluate(() => window.starMelee.state)).toBe('menu');
 });
 
 test('a failed join from an invite link: the room code in the address stays out of the report', async ({ page }) => {
@@ -101,7 +101,7 @@ test('a failed join from an invite link: the room code in the address stays out 
   await page.waitForFunction(() => '__SENTRY__' in window);
   await fakePeerJs(page);
   await page.evaluate(() => history.replaceState(null, '', '/?join=QWXYZ&telemetry'));
-  await page.evaluate(() => window.kirbyMelee.lobby.open('QWXYZ'));
+  await page.evaluate(() => window.starMelee.lobby.open('QWXYZ'));
   await expect(status(page)).toHaveText('Connecting to the host...');
   await page.evaluate(() => window.__peers!.at(-1)!.emit('error', { type: 'peer-unavailable', message: 'Could not connect to peer star-melee-QWXYZ' }));
   await expect.poll(async () => { await sendNow(page); return sentry.find((b) => b.includes('No game with that code')) ?? ''; }, { timeout: 15000 }).not.toBe('');
@@ -129,14 +129,14 @@ test('the buttons and lines that come up when the other player is gone: who stil
   await noPixels(page);
   await openGame(page);
   await fakePeerJs(page);
-  await page.evaluate(() => window.kirbyMelee.setRendering(false));
+  await page.evaluate(() => window.starMelee.setRendering(false));
   await page.click('#btn-online');
   await page.click('#btn-host');
   await expect(page.locator('#room-code')).toBeVisible();
   await knock(page);
-  await expect.poll(() => page.evaluate(() => !!window.kirbyMelee.online)).toBe(true);
+  await expect.poll(() => page.evaluate(() => !!window.starMelee.online)).toBe(true);
   await knock(page);
-  await says(page, 1, { type: 'hello', v: PROTOCOL_VERSION, config: await page.evaluate(() => window.kirbyMelee.online!.configHash), n: 0 });
+  await says(page, 1, { type: 'hello', v: PROTOCOL_VERSION, config: await page.evaluate(() => window.starMelee.online!.configHash), n: 0 });
   await says(page, 1, { type: 'watch' });
   await says(page, 0, { type: 'bye' });
   await expect(page.locator('#room-watchers')).toHaveText('1 person is still watching.');
@@ -147,7 +147,7 @@ test('the buttons and lines that come up when the other player is gone: who stil
   await page.exposeFunction('__relay', (m: string) => { sent.push(m); });
   await fakeLink(page, '__link', '__relay');
   await page.evaluate(() => {
-    const k = window.kirbyMelee, ids = k.config.ships.map((s) => s.id);
+    const k = window.starMelee, ids = k.config.ships.map((s) => s.id);
     k.connectOnline(Object.assign(window.__link, { token: 'secret', holdSeat: () => 'back' }) as unknown as NetLink, 0, 'ABCDE');
     const o = k.online!, { adaptiveDelay, minInputDelayMs, maxInputDelayMs, delayMarginMs, delayWindowSeconds } = k.config.net;
     o.beginMatch({
@@ -159,13 +159,13 @@ test('the buttons and lines that come up when the other player is gone: who stil
     for (let i = 0; i < 70; i++) k.tick(1 / 60); // (a press counts only once the screen has been up for a moment)
   });
   await hold(page, page.locator('#gauntlet-between #btn-stop-waiting'));
-  await expect.poll(() => page.evaluate(() => window.kirbyMelee.online!.waiting)).toBe(true); // (the room is kept)
-  await page.evaluate(() => window.kirbyMelee.leaveOnline());
+  await expect.poll(() => page.evaluate(() => window.starMelee.online!.waiting)).toBe(true); // (the room is kept)
+  await page.evaluate(() => window.starMelee.leaveOnline());
 
   // A spectator.
   await fakeLink(page, '__link', '__relay');
   await page.evaluate(() => {
-    const k = window.kirbyMelee;
+    const k = window.starMelee;
     k.connectOnline(window.__link as unknown as NetLink, -1, 'QWXYZ'); // (SPECTATOR in src/protocol.ts)
     window.__link.deliver({ type: 'view', mode: 'duel', arena: { hazards: 'normal', rule: null }, menu: true, waiting: true, picks: k.picks.map((p) => ({ ship: p.ship, ready: false, budget: p.budget, team: p.team })) });
   });
@@ -208,17 +208,17 @@ test('a host whose copy is outdated reloads, and its room is opened again with t
   await page.click('#btn-host');
   const code = (await page.locator('#room-code').textContent())!;
   await knock(page);
-  await expect.poll(() => page.evaluate(() => !!window.kirbyMelee.online)).toBe(true);
-  await page.evaluate(() => { window.kirbyMelee.release = { id: 'old', at: 1 }; });
+  await expect.poll(() => page.evaluate(() => !!window.starMelee.online)).toBe(true);
+  await page.evaluate(() => { window.starMelee.release = { id: 'old', at: 1 }; });
   await says(page, 0, { type: 'hello', v: PROTOCOL_VERSION, release: { id: 'new', at: 2 }, config: 'x', n: 0 });
   await expect(status(page)).toHaveText('Your copy of the game is older than your opponent\'s. Reload the page for the latest version, which opens your room again with the same code.');
   await expect(page.locator('#btn-host')).toHaveCount(0);
   // It came up unasked: an Enter meant for the picker must not reload the page.
   await expect(page.locator('#btn-lobby-reload')).not.toBeFocused();
   await Promise.all([page.waitForEvent('load'), page.click('#btn-lobby-reload')]);
-  await expect.poll(() => page.evaluate(() => { const l = window.kirbyMelee?.lobby; return l && [l.role, window.kirbyMelee.overlay]; })).toEqual(['host', 'online']);
+  await expect.poll(() => page.evaluate(() => { const l = window.starMelee?.lobby; return l && [l.role, window.starMelee.overlay]; })).toEqual(['host', 'online']);
   await expect(page.locator('#online-status')).toHaveText('Contacting the matchmaking server...');
-  expect(await page.evaluate(() => window.kirbyMelee.lobby.again?.code)).toBe(code);
+  expect(await page.evaluate(() => window.starMelee.lobby.again?.code)).toBe(code);
 });
 
 test('only a reload opens an outdated host\'s room again: not one after Cancel, nor after Back, nor a friend\'s invite', async ({ page }) => {
@@ -226,8 +226,8 @@ test('only a reload opens an outdated host\'s room again: not one after Cancel, 
   await page.routeWebSocket(/peerjs/, () => {});
   await openGame(page);
   const kept = () => page.evaluate(() => sessionStorage.getItem('kirbyMelee.room'));
-  const ask = () => page.evaluate(() => window.kirbyMelee.leaveOnline({ reason: 'Old.', reload: true, reopen: { code: 'ABCDE', token: 'x' } }));
-  const shown = () => page.evaluate(() => { const k = window.kirbyMelee; return k && [k.overlay, k.lobby.role, k.lobby.again?.code]; });
+  const ask = () => page.evaluate(() => window.starMelee.leaveOnline({ reason: 'Old.', reload: true, reopen: { code: 'ABCDE', token: 'x' } }));
+  const shown = () => page.evaluate(() => { const k = window.starMelee; return k && [k.overlay, k.lobby.role, k.lobby.again?.code]; });
   await ask();
   await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true })));
   expect(await kept()).toContain('ABCDE');
@@ -255,7 +255,7 @@ test('only a reload opens an outdated host\'s room again: not one after Cancel, 
   await page.goto('/?notelemetry');
   await expect.poll(shown).toEqual(['online', 'host', 'ABCDE']);
   // (Its tweaks are marked as perhaps to blame for a hang only until the menu is there: no frame would take off a second mark.)
-  expect(await page.evaluate(() => [window.kirbyMelee.tweaks.tweaked, document.documentElement.dataset.marks])).toEqual([1, 'x']);
+  expect(await page.evaluate(() => [window.starMelee.tweaks.tweaked, document.documentElement.dataset.marks])).toEqual([1, 'x']);
 });
 
 test.describe('on a phone', () => {
@@ -275,7 +275,7 @@ test.describe('on a phone', () => {
     // Whoever has a keyboard of their own can type on.
     await page.keyboard.type('m2');
     await expect(page.locator('#join-code')).toHaveValue('ABCm2');
-    expect(await page.evaluate(() => window.kirbyMelee.sound.muted)).toBe(false);
+    expect(await page.evaluate(() => window.starMelee.sound.muted)).toBe(false);
     await page.keyboard.press('Enter');
     await expect(page.locator('#join-code')).not.toBeFocused();
     await page.keyboard.press('Backspace');
@@ -296,7 +296,7 @@ test.describe('on a phone', () => {
     });
     expect(await select('#mode-tabs button')).toEqual(['none', false]);
     await page.locator('#btn-online').tap();
-    await page.evaluate(() => window.kirbyMelee.toast('Oh no.'));
+    await page.evaluate(() => window.starMelee.toast('Oh no.'));
     expect(await select('#online p')).toEqual(['none', false]);
     expect(await select('#toast span')).toEqual(['text', true]);
     expect((await select('#online-status'))[0]).toBe('text');

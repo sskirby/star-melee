@@ -17,10 +17,10 @@ export async function playAsAPlayer(page: Page, address: string): Promise<void> 
   page.on('console', (m) => { if (m.type() === 'error') problems.push(m.text()); }); // three.js reports a broken shader here
   /** Waits for the game to get this far. A game that stopped, or whose frames fail, won't. */
   const until = async (what: string, there: () => boolean, timeout = WAIT) => {
-    await page.waitForFunction(`!!document.getElementById('fatal') || window.kirbyMelee?.failedFrames > 0 || (${there})()`, null, { timeout, polling: 100 })
+    await page.waitForFunction(`!!document.getElementById('fatal') || window.starMelee?.failedFrames > 0 || (${there})()`, null, { timeout, polling: 100 })
       .catch(() => { problems.push(`waited in vain for ${what}`); });
     const { fatal, failed, view } = await page.evaluate(() => {
-      const k = window.kirbyMelee as Window['kirbyMelee'] | undefined, v = k?.renderer.view;
+      const k = window.starMelee as Window['starMelee'] | undefined, v = k?.renderer.view;
       return { fatal: document.getElementById('fatal')?.innerText, failed: !!k?.failedFrames, view: v && [v.x, v.y, v.h].map(String) };
     });
     if (fatal !== undefined) problems.push(`the game stopped before ${what}: ${fatal}`);
@@ -34,29 +34,29 @@ export async function playAsAPlayer(page: Page, address: string): Promise<void> 
   await page.addInitScript(() => {
     const { requestAnimationFrame } = window;
     window.requestAnimationFrame = (run) => requestAnimationFrame((at) => {
-      const k = window.kirbyMelee as Window['kirbyMelee'] | undefined;
+      const k = window.starMelee as Window['starMelee'] | undefined;
       run(k && !k.played ? Math.min(at, k.last - 20) : at);
     });
   });
   const answer = await page.goto(address);
   if (answer && !answer.ok()) { problems.push(`${address} answered ${answer.status()}`); stop(); }
-  await until('the menu', () => window.kirbyMelee?.played > 2, MENU_WAIT);
+  await until('the menu', () => window.starMelee?.played > 2, MENU_WAIT);
   await page.mouse.click(5, 200); // beside everything: it only lets the browser play sound
-  await until('the sound', () => window.kirbyMelee.sound.ready);
+  await until('the sound', () => window.starMelee.sound.ready);
   await page.keyboard.press('Enter');
-  await until('the fight', () => window.kirbyMelee.state === 'playing');
-  const thrust = await page.evaluate(() => window.kirbyMelee.config.controls.players[0].thrust);
+  await until('the fight', () => window.starMelee.state === 'playing');
+  const thrust = await page.evaluate(() => window.starMelee.config.controls.players[0].thrust);
   await page.keyboard.down(thrust);
   await until('the player\'s engine and its sound', () => {
-    const k = window.kirbyMelee, [own] = k.world!.ships;
+    const k = window.starMelee, [own] = k.world!.ships;
     return own.thrusting && k.sound.loops.has(`thrust:${own.id}`);
   });
   await page.evaluate((seconds) => {
-    const { world, renderer } = window.kirbyMelee, { x, y } = world!.ships[0];
+    const { world, renderer } = window.starMelee, { x, y } = world!.ships[0];
     window.flown = { until: world!.time + seconds, x, y, drawn: renderer.time };
   }, FIGHT_SECONDS);
   await until('the player\'s ship to fly, and be drawn', () => {
-    const { world, renderer } = window.kirbyMelee, { flown } = window, [own] = world!.ships;
+    const { world, renderer } = window.starMelee, { flown } = window, [own] = world!.ships;
     return world!.time > flown!.until && renderer.time > flown!.drawn && world!.arena.distance(own, flown!) > 1;
   });
   await page.keyboard.up(thrust);

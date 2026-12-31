@@ -6,12 +6,12 @@ import { mapSize, placeOf } from '../src/campaign-map.ts';
 
 /** A campaign on a map without a place in it, that is all known, with the ark at `ark`. */
 const setOff = (page: Page, ark: { row: number; col: number }) => page.evaluate((ark) => {
-  const g = window.kirbyMelee;
+  const g = window.starMelee;
   g.setMode('campaign');
   window.setOut(7);
   g.campaign.onMap(({ state, rules }) => { Object.assign(state, { terrain: [], places: [], noticed: [], ark, from: ark, seen: Array.from({ length: rules.map.width * rules.map.height }, (_, i) => i) }); });
 }, ark);
-const map = async (page: Page) => ({ box: (await page.locator('#map').boundingBox())!, rules: await page.evaluate(() => window.kirbyMelee.campaign.run!.rules.map) });
+const map = async (page: Page) => ({ box: (await page.locator('#map').boundingBox())!, rules: await page.evaluate(() => window.starMelee.campaign.run!.rules.map) });
 
 // (Steps of one test, as opening the page takes about a second.)
 test('the second click of a double one is only for what was there at the first', async ({ page }) => {
@@ -23,15 +23,15 @@ test('the second click of a double one is only for what was there at the first',
     await setOff(page, { row: 4, col: 6 });
     const { box, rules } = await map(page), to = { row: 4, col: 7 }, { x, y } = placeOf(to, mapSize(rules, box));
     await page.mouse.dblclick(box.x + x, box.y + y);
-    expect(await page.evaluate(() => window.kirbyMelee.campaign.run!.state.ark)).toMatchObject(to);
+    expect(await page.evaluate(() => window.starMelee.campaign.run!.state.ark)).toMatchObject(to);
   });
 
   await test.step('"End turn", which is then for the next turn: one turn ends', async () => {
     await page.evaluate(() => { // (Stars all around, so that a click is enough in the next turn too.)
-      const g = window.kirbyMelee, near = [[3, 6], [3, 7], [3, 8], [4, 6], [4, 8], [5, 6], [5, 7], [5, 8]];
+      const g = window.starMelee, near = [[3, 6], [3, 7], [3, 8], [4, 6], [4, 8], [5, 6], [5, 7], [5, 8]];
       g.campaign.onMap(({ state }) => { state.terrain = [{ kind: 'star', hexes: near.map(([row, col]) => ({ row, col })) }]; });
     });
-    const turn = () => page.evaluate(() => window.kirbyMelee.campaign.run!.state.turn), now = await turn(), end = page.locator('#map-end');
+    const turn = () => page.evaluate(() => window.starMelee.campaign.run!.state.turn), now = await turn(), end = page.locator('#map-end');
     await end.dblclick();
     expect(await turn()).toBe(now + 1);
     await expect(end, 'a click would be enough again').toHaveText('End turn (Enter)');

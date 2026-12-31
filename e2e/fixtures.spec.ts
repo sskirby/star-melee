@@ -68,8 +68,8 @@ test('chance gives every page the same numbers, also once it is loaded again, bu
 
 test('the teams that the game draws are the same each time it is opened', async ({ page }) => {
   await openGame(page);
-  const teams = () => page.evaluate(() => window.kirbyMelee.seating.crowd.map((p) => String(p.team)));
-  await page.evaluate(() => window.kirbyMelee.setMode('melee'));
+  const teams = () => page.evaluate(() => window.starMelee.seating.crowd.map((p) => String(p.team)));
+  await page.evaluate(() => window.starMelee.setMode('melee'));
   await page.reload(); // (from now on it opens on the melee, and draws its teams at once)
   await waitForGame(page);
   const first = await teams();
@@ -82,7 +82,7 @@ test('the teams that the game draws are the same each time it is opened', async 
 test('a fight has the same seed however much was drawn for the looks before it, as models are built on a timer', async ({ page }) => {
   await openGame(page);
   const seeds = (looks: number) => page.evaluate((looks) => {
-    const k = window.kirbyMelee;
+    const k = window.starMelee;
     k.setRendering(false);
     for (let i = 0; i < looks; i++) Math.random();
     k.startMatch();
@@ -97,7 +97,7 @@ test('a fight has the same seed however much was drawn for the looks before it, 
 test('tickUntil plays on until it is so', async ({ page }) => {
   await openGame(page);
   await page.evaluate(() => {
-    const k = window.kirbyMelee;
+    const k = window.starMelee;
     Object.assign(window, { played: 0 });
     k.tick = () => { (window as unknown as { played: number }).played++; };
   });
@@ -108,6 +108,6 @@ test('tickUntil plays on until it is so', async ({ page }) => {
 
 test('tickUntil says what never came', async ({ page }) => {
   await openGame(page);
-  await page.evaluate(() => window.kirbyMelee.setRendering(false));
+  await page.evaluate(() => window.starMelee.setRendering(false));
   await expect(tickUntil(page, async () => 'the moon' === String(1), { timeout: 100 })).rejects.toThrow('the moon');
 });

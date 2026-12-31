@@ -6,10 +6,10 @@ import type { NetLink } from '../src/net.ts';
 
 const WIDE = { width: 1366, height: 650 }, NARROW = { width: 940, height: 720 };
 
-const tick = (page: Page) => page.evaluate(() => { const k = window.kirbyMelee; k.setRendering(false); k.tick(1 / 60); });
+const tick = (page: Page) => page.evaluate(() => { const k = window.starMelee; k.setRendering(false); k.tick(1 / 60); });
 const press = async (page: Page, key: string) => { await page.keyboard.press(key); await tick(page); };
-const ship = (page: Page, i: number) => page.evaluate((i) => { const k = window.kirbyMelee, id = k.picks[i].ship; return { id, name: k.shipById(id)?.name ?? '' }; }, i);
-const choose = (page: Page, ...ids: string[]) => page.evaluate((ids) => ids.forEach((id, i) => window.kirbyMelee.choose(i, id)), ids);
+const ship = (page: Page, i: number) => page.evaluate((i) => { const k = window.starMelee, id = k.picks[i].ship; return { id, name: k.shipById(id)?.name ?? '' }; }, i);
+const choose = (page: Page, ...ids: string[]) => page.evaluate((ids) => ids.forEach((id, i) => window.starMelee.choose(i, id)), ids);
 const column = (page: Page, i: number) => page.locator('#players .player').nth(i);
 const card = (page: Page, i: number) => page.locator(`.picked-sheet.p${i}`);
 const row = (page: Page, i: number, id: string) => column(page, i).locator(`.ships li[data-id="${id}"]`);
@@ -49,9 +49,9 @@ test('each picked ship\'s card stands beside its own column, follows the keys, a
   await choose(page, 'random');
   await expect(card(page, 0)).toHaveCount(0);
   await expect(card(page, 1)).toBeVisible();
-  await page.evaluate(() => window.kirbyMelee.setMode('melee'));
+  await page.evaluate(() => window.starMelee.setMode('melee'));
   await expect(page.locator('.picked-sheet')).toHaveCount(0);
-  await page.evaluate(() => { const k = window.kirbyMelee; k.setMode('duel'); k.startMatch(); });
+  await page.evaluate(() => { const k = window.starMelee; k.setMode('duel'); k.startMatch(); });
   await expect(page.locator('.picked-sheet')).toHaveCount(0);
 });
 
@@ -61,7 +61,7 @@ test('every ship\'s card fits beside the columns, over nothing else, and all sta
   for (const [width, height] of [[1024, 650], [1024, 768], [1280, 720], [1340, 650], [1366, 650], [1920, 1080]]) {
     await page.setViewportSize({ width, height });
     const wrong = await page.evaluate(() => {
-      const k = window.kirbyMelee, wrong: string[] = [], tops = new Set<number>();
+      const k = window.starMelee, wrong: string[] = [], tops = new Set<number>();
       const box = (sel: string) => document.querySelector(sel)!.getBoundingClientRect();
       for (const s of k.config.ships) {
         for (const i of [0, 1]) k.choose(i, s.id);
@@ -94,7 +94,7 @@ test('every ship\'s card fits beside the columns, over nothing else, and all sta
 
 /** The ships whose card doesn't show all there is (`less`), and where the cards start that aren't level with the columns (`off`). */
 const cards = (page: Page) => page.evaluate(() => {
-  const k = window.kirbyMelee, less: string[] = [], off: number[] = [], column = document.querySelector('.player')!.getBoundingClientRect().top;
+  const k = window.starMelee, less: string[] = [], off: number[] = [], column = document.querySelector('.player')!.getBoundingClientRect().top;
   for (const { id } of k.config.ships) {
     k.choose(0, id);
     const el = document.querySelector<HTMLElement>('.picked-sheet.p0')!, { top } = el.getBoundingClientRect();
@@ -121,8 +121,8 @@ test('a card leaves out no more where scroll bars take room', async ({ page, pla
   const without = async (page: Page) => {
     await page.setViewportSize({ width: 1024, height: 768 });
     await openGame(page);
-    return page.evaluate(() => window.kirbyMelee.config.ships.map(({ id }) => {
-      window.kirbyMelee.choose(0, id);
+    return page.evaluate(() => window.starMelee.config.ships.map(({ id }) => {
+      window.starMelee.choose(0, id);
       return [id, ...Object.keys(document.querySelector<HTMLElement>('.picked-sheet.p0')!.dataset)].join(' ');
     }));
   };
@@ -171,7 +171,7 @@ test('a ship\'s card shows a picture of it, unless the card is already too tall 
   await page.setViewportSize(WIDE);
   await openGame(page);
   await page.evaluate(() => {
-    const k = window.kirbyMelee, ship = k.portraits.ship.bind(k.portraits);
+    const k = window.starMelee, ship = k.portraits.ship.bind(k.portraits);
     Object.assign(window, { asked: new Set<string>() });
     k.portraits.ship = (cfg) => { (window as unknown as { asked: Set<string> }).asked.add(cfg.id); return ship(cfg); };
     // A list that passes over ships on its way asks for no picture of them.
@@ -183,7 +183,7 @@ test('a ship\'s card shows a picture of it, unless the card is already too tall 
   await tickUntil(page, () => drawn.isVisible());
   expect(await page.evaluate(() => [...(window as unknown as { asked: Set<string> }).asked])).toEqual(['singularity_frigate']);
   // A pause sheet has it too, and at the narrowest, where it would make the screen scroll, does without it.
-  await page.evaluate(() => { const k = window.kirbyMelee; k.startMatch({ seed: 1 }); k.tick(1 / 60); });
+  await page.evaluate(() => { const k = window.starMelee; k.startMatch({ seed: 1 }); k.tick(1 / 60); });
   await page.keyboard.press('Escape');
   const sheet = page.locator('.pause-ship.p0 img.portrait');
   await tickUntil(page, () => sheet.isVisible());
@@ -195,11 +195,11 @@ test('a ship\'s card shows a picture of it, unless the card is already too tall 
 test('each list has its own order, which the keys follow and the browser remembers', async ({ page }) => {
   await page.setViewportSize(WIDE);
   await openGame(page);
-  const config = () => page.evaluate(() => window.kirbyMelee.config.ships.map((s) => s.id));
+  const config = () => page.evaluate(() => window.starMelee.config.ships.map((s) => s.id));
   const before = await config();
   await choose(page, 'red_marlin');
   await column(page, 0).getByRole('button', { name: 'Name' }).click();
-  const names = await page.evaluate(() => window.kirbyMelee.config.ships.slice().sort((a, b) => a.name.localeCompare(b.name)).map((s) => s.id));
+  const names = await page.evaluate(() => window.starMelee.config.ships.slice().sort((a, b) => a.name.localeCompare(b.name)).map((s) => s.id));
   expect(await listed(page, 0)).toEqual(['random', ...names]);
   expect(await listed(page, 1)).not.toEqual(['random', ...names]);
   expect(await config()).toEqual(before);
@@ -216,7 +216,7 @@ test('typing in a filter box picks nothing by itself; Enter picks the first ship
   await openGame(page);
   await choose(page, 'talon_interceptor', 'talon_interceptor');
   const box = column(page, 0).getByPlaceholder('Find a ship');
-  const state = () => page.evaluate(() => { const k = window.kirbyMelee; return { ships: k.picks.map((p) => p.ship), human: k.picks[0].human, mode: k.mode, muted: k.sound.muted, state: k.state, overlay: k.overlay }; });
+  const state = () => page.evaluate(() => { const k = window.starMelee; return { ships: k.picks.map((p) => p.ship), human: k.picks[0].human, mode: k.mode, muted: k.sound.muted, state: k.state, overlay: k.overlay }; });
   const before = await state();
   await box.click();
   await page.keyboard.type('swadfgtm/.'); // every player's keys, the mode key and mute
@@ -251,7 +251,7 @@ test('typing in a filter box picks nothing by itself; Enter picks the first ship
   await box.fill('b');
   const first = row(page, 0, (await listed(page, 0))[0]!);
   const top = () => expect(first).toBeInViewport({ ratio: 0.95 });
-  await page.evaluate(() => { const k = window.kirbyMelee; k.setMode('melee'); k.setMode('duel'); });
+  await page.evaluate(() => { const k = window.starMelee; k.setMode('melee'); k.setMode('duel'); });
   await top();
   await page.setViewportSize(NARROW);
   await expect(page.locator('.picked-sheet')).toHaveCount(0);
@@ -286,7 +286,7 @@ test('typing in a filter box picks nothing by itself; Enter picks the first ship
   await expect(box).toHaveValue('');
   // After a fight every ship is listed again.
   await box.fill('carrier');
-  await page.evaluate(() => { const k = window.kirbyMelee; k.startMatch(); k.showMenu(); });
+  await page.evaluate(() => { const k = window.starMelee; k.startMatch(); k.showMenu(); });
   await expect(box).toHaveValue('');
 });
 
@@ -296,24 +296,24 @@ test('online, sorting and filtering are this browser\'s own, and leave the oppon
   await page.evaluate(() => {
     const sent: { type: string }[] = [];
     Object.assign(window, { sent });
-    window.kirbyMelee.connectOnline({ send: (m: { type: string }) => { sent.push(m); }, close() {} } as unknown as NetLink, 0, 'TEST');
-    window.kirbyMelee.setRendering(false);
+    window.starMelee.connectOnline({ send: (m: { type: string }) => { sent.push(m); }, close() {} } as unknown as NetLink, 0, 'TEST');
+    window.starMelee.setRendering(false);
   });
   const theirs = await ship(page, 1);
   const sent = () => page.evaluate(() => (window as unknown as { sent: { type: string }[] }).sent.filter((m) => m.type === 'pick').length);
   const before = await sent();
-  await page.evaluate(() => { window.kirbyMelee.picks[0].ready = true; });
+  await page.evaluate(() => { window.starMelee.picks[0].ready = true; });
   for (const i of [0, 1]) {
     await column(page, i).getByRole('button', { name: 'Name' }).click();
     await column(page, i).getByPlaceholder('Find a ship').fill('marlin');
   }
   expect(await sent()).toBe(before);
-  expect(await page.evaluate(() => window.kirbyMelee.picks[0].ready)).toBe(true);
+  expect(await page.evaluate(() => window.starMelee.picks[0].ready)).toBe(true);
   await column(page, 1).getByPlaceholder('Find a ship').press('Enter');
   expect(await ship(page, 1)).toEqual(theirs);
   await expect(column(page, 1).getByPlaceholder('Find a ship')).toHaveValue('');
   // The host's tweaks bring a guest back to the picker as it was: what is being typed stays.
-  await page.evaluate(() => window.kirbyMelee.showMenu());
+  await page.evaluate(() => window.starMelee.showMenu());
   await expect(column(page, 0).getByPlaceholder('Find a ship')).toHaveValue('marlin');
   const again = await sent();
   await column(page, 0).getByPlaceholder('Find a ship').press('Enter');
@@ -351,20 +351,20 @@ test('the cards keep to their columns as the window changes and the menu scrolls
   await choose(page, 'iron_swarm', 'iron_swarm');
   const tops = () => page.evaluate(() => ['.picked-sheet.p0', '.player'].map((sel) => Math.round(document.querySelector(sel)!.getBoundingClientRect().top)));
   await page.locator('#menu').evaluate((el) => { el.scrollTop = 0; });
-  await page.evaluate(() => window.kirbyMelee.setSort(0, 'name'));
+  await page.evaluate(() => window.starMelee.setSort(0, 'name'));
   expect(await page.locator('#menu').evaluate((el) => el.scrollTop)).toBe(0);
   const before = await tops();
   await page.locator('#menu').evaluate((el) => { el.scrollTop = 1000; });
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
   expect(await tops()).not.toEqual(before);
   const [sheet, player] = await tops();
-  await page.evaluate(() => window.kirbyMelee.render());
+  await page.evaluate(() => window.starMelee.render());
   expect(await tops(), 'a redraw moves nothing').toEqual([sheet, player]);
 });
 
 test('by touch, no picked ship\'s card shows', async ({ page }) => {
   await openGame(page);
-  await page.evaluate(() => { const k = window.kirbyMelee; k.touchUi = true; k.render(); });
+  await page.evaluate(() => { const k = window.starMelee; k.touchUi = true; k.render(); });
   await page.setViewportSize({ width: 1024, height: 768 });
   expect(await column(page, 0).evaluate((el) => (el as HTMLElement).offsetWidth), 'nor does a column make room for one').toBe(380);
   for (const size of [WIDE, { width: 1024, height: 768 }]) {

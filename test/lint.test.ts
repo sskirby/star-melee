@@ -61,7 +61,7 @@ const WAITS: [rule: string, source: string][] = [
   ['sleep', 'for (const x of all) await new Promise((r) => setTimeout(r, 50));'],
   ['sleep', 'while (busy()) await page.waitForTimeout(50);'],
   ['step-in-poll', 'await expect.poll(async () => { await tick(page, 8); return light(); }).toBe(1);'],
-  ['step-in-poll', 'await expect.poll(() => page.evaluate(() => { window.kirbyMelee.tick(1 / 60); return x; })).toBe(1);'],
+  ['step-in-poll', 'await expect.poll(() => page.evaluate(() => { window.starMelee.tick(1 / 60); return x; })).toBe(1);'],
 ];
 for (const [rule, source] of WAITS) {
   for (const file of ['e2e/x.spec.ts', 'live/x.spec.ts', 'test/x.test.ts']) test(`${rule} finds ${source} in ${file}`, () => assert.deepEqual(broken(source, file), [rule]));

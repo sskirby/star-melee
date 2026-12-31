@@ -8,7 +8,7 @@ async function still(page: Page, humans = [true, true]) {
   await noPixels(page);
   await openGame(page);
   await page.evaluate((humans) => {
-    const k = window.kirbyMelee, { game } = k.config;
+    const k = window.starMelee, { game } = k.config;
     k.setRendering(false);
     k.config.game = { ...game, asteroids: { ...game.asteroids, count: [0, 0] } };
     k.startMatch({ ships: ['red_marlin', 'bastion_carrier'], humans, seed: 5 });
@@ -17,7 +17,7 @@ async function still(page: Page, humans = [true, true]) {
 
 /** One player who protects a ship, and a rock `away` from it that will hit it. The view is on that ship, or far to the left of it. */
 const protecting = (page: Page, away: number, inView: boolean) => page.evaluate(([away, inView]) => {
-  const k = window.kirbyMelee, { missions, ships } = k.config, spec = missions.wards, look = ships.find((s) => s.id === spec.ship)!;
+  const k = window.starMelee, { missions, ships } = k.config, spec = missions.wards, look = ships.find((s) => s.id === spec.ship)!;
   k.newWorld([{ ship: ships[0], side: 0 }], 4, { holdOut: { side: 0, seconds: 60, toTheEnd: true }, ward: { side: 0, spec: { ...spec, rocks: { ...spec.rocks, first: 99 } }, look } });
   const w = k.world!, [e] = w.wards, out = w.arena.bearing(w.centralBody, e);
   w.spawnAsteroid({ ...w.arena.pointFrom(e, out, away), vx: -Math.cos(out) * 200, vy: -Math.sin(out) * 200, r: 30 });
@@ -33,7 +33,7 @@ const protecting = (page: Page, away: number, inView: boolean) => page.evaluate(
 test('the arrow of a pointer shows the way to what is out of view, all round', async ({ page }) => {
   await still(page);
   const ways = await page.evaluate(() => {
-    const k = window.kirbyMelee, w = k.world!, what = w.game.powerUps.kinds[0];
+    const k = window.starMelee, w = k.world!, what = w.game.powerUps.kinds[0];
     return [0, 90, 180, 270].map((turn) => {
       const a = turn / 180 * Math.PI;
       Object.assign(k.renderer.view, { x: 0, y: 0, h: 700 });
@@ -49,7 +49,7 @@ test('the arrow of a pointer shows the way to what is out of view, all round', a
 test('a pointer has the colour of the power-up that it points to', async ({ page }) => {
   await still(page);
   const [pointers, kinds] = await page.evaluate(() => {
-    const k = window.kirbyMelee, w = k.world!, kinds = w.game.powerUps.kinds.slice(0, 2), el = document.getElementById('power-up-pointer')!, probe = document.createElement('i');
+    const k = window.starMelee, w = k.world!, kinds = w.game.powerUps.kinds.slice(0, 2), el = document.getElementById('power-up-pointer')!, probe = document.createElement('i');
     Object.assign(k.renderer.view, { x: 0, y: 0, h: 700 });
     return [kinds.map((what) => {
       w.powerUps[0] = { x: 1340, y: 0, r: 10, what } as typeof w.powerUps[0];
@@ -89,7 +89,7 @@ test('the mark of a rock gets redder as the rock comes closer', async ({ page })
 test('the energy bar shows what the player has used, before the host has said so', async ({ page }) => {
   await still(page);
   const filled = await page.evaluate(() => {
-    const k = window.kirbyMelee, w = k.world!, [s, ...rest] = w.ships;
+    const k = window.starMelee, w = k.world!, [s, ...rest] = w.ships;
     s.energy = 9;
     // (As a guest's screen does, which plays ahead of the host: src/foresight.ts.)
     Object.defineProperty(k, 'shown', { configurable: true, value: Object.create(w, { ships: { value: [Object.create(s, { energy: { value: 4 } }), ...rest] } }) });
@@ -103,7 +103,7 @@ test('the energy bar shows what the player has used, before the host has said so
 test('the words of an energy bar stay in place while the number changes', async ({ page }) => {
   await still(page);
   const lefts = await page.evaluate(() => [20, 19, 14, 11, 10].map((energy) => {
-    const k = window.kirbyMelee;
+    const k = window.starMelee;
     k.world!.ships[1].energy = energy;
     k.hud.update();
     return document.querySelector('#hud .p1 .energy .label')!.getBoundingClientRect().left;
@@ -114,7 +114,7 @@ test('the words of an energy bar stay in place while the number changes', async 
 test('the line of a power-up at work has its colour', async ({ page }) => {
   await still(page);
   const [line, color] = await page.evaluate(() => {
-    const k = window.kirbyMelee, w = k.world!, what = w.game.powerUps.kinds[1], probe = document.createElement('i');
+    const k = window.starMelee, w = k.world!, what = w.game.powerUps.kinds[1], probe = document.createElement('i');
     w.ships[0].boost = { what, t: 3, duration: 6 };
     k.hud.update();
     probe.style.color = what.color;
@@ -125,7 +125,7 @@ test('the line of a power-up at work has its colour', async ({ page }) => {
 
 /** Draw a frame with the first ship at this place on the screen and the other in the middle, and say which boxes are faded. */
 const fadedWithFirstShipAt = (page: Page, x: number, y: number, cloak = 0) => page.evaluate(([x, y, cloak]) => {
-  const k = window.kirbyMelee, [s, other] = k.world!.ships, view = { x: 0, y: 0, h: 700 }, scale = view.h / innerHeight;
+  const k = window.starMelee, [s, other] = k.world!.ships, view = { x: 0, y: 0, h: 700 }, scale = view.h / innerHeight;
   Object.assign(s, { x: (x - innerWidth / 2) * scale, y: (innerHeight / 2 - y) * scale, cloak });
   Object.assign(other, { x: 0, y: -150 });
   k.render();
@@ -156,7 +156,7 @@ test('the only player at the screen sees a box fade over their own cloaked ship'
 test('the crew bar is marked low for a ship that is nearly lost, and not once it is', async ({ page }) => {
   await still(page);
   const low = await page.evaluate(() => {
-    const k = window.kirbyMelee, [s] = k.world!.ships;
+    const k = window.starMelee, [s] = k.world!.ships;
     return [[s.cfg.crew, true], [1, true], [0, false]].map(([crew, alive]) => {
       Object.assign(s, { crew, alive });
       k.hud.update();
@@ -171,7 +171,7 @@ test('the crew bar is marked low for a ship that is nearly lost, and not once it
  * and the pale part take up, and how far the pale part is from the fill's end of the bar.
  */
 const crewBar = (page: Page, player: number, share: number, ms: number) => page.evaluate(([player, share, ms]) => {
-  const k = window.kirbyMelee, s = k.world!.ships[player], bar = document.querySelector(`#hud .p${player} .crew`)!;
+  const k = window.starMelee, s = k.world!.ships[player], bar = document.querySelector(`#hud .p${player} .crew`)!;
   s.crew = Math.round(s.cfg.crew * share);
   k.hud.update();
   const [whole, fill, lost] = [bar, bar.querySelector('.fill')!, bar.querySelector('.lost')!].map((el) => { el.getAnimations().forEach((a) => { a.pause(); a.currentTime = ms; }); return el.getBoundingClientRect(); });

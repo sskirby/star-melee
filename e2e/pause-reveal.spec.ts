@@ -29,7 +29,7 @@ test('pausing leaves both ships clear of the dimming, under the pause menu\'s bu
   await noReflections(page);
   await openGame(page, { query: '?quality=low' });
   await page.evaluate(() => {
-    const k = window.kirbyMelee;
+    const k = window.starMelee;
     k.startMatch({ ships: ['red_marlin', 'bastion_carrier'], humans: [true, true], seed: 5 });
     k.setRendering(true);
     const { composer } = k.renderer, compose = composer.render;
@@ -43,19 +43,19 @@ test('pausing leaves both ships clear of the dimming, under the pause menu\'s bu
     k.renderer.render(k.world, 0);
   });
   // The ships' and central body's textures are made in workers, and each changes the picture when it arrives.
-  await page.waitForFunction(() => window.kirbyMelee.renderer.texturesPending === 0);
+  await page.waitForFunction(() => window.starMelee.renderer.texturesPending === 0);
   // (A second passes for the sky's clouds, which fade in even while the game stands still, but not for the fight.)
-  await page.evaluate(() => window.kirbyMelee.renderer.render(window.kirbyMelee.world, 0, 1));
+  await page.evaluate(() => window.starMelee.renderer.render(window.starMelee.world, 0, 1));
   const beforeShot = await page.screenshot();
 
   // A hit just before the pause shakes the camera: pausing stills the picture, so the ships stay in their holes.
-  await page.evaluate(() => window.kirbyMelee.renderer.shake = 12);
+  await page.evaluate(() => window.starMelee.renderer.shake = 12);
   await page.keyboard.press('Escape');
-  await page.evaluate(() => window.kirbyMelee.tick(1 / 60));
+  await page.evaluate(() => window.starMelee.tick(1 / 60));
   await expect(page.locator('#pause h1')).toHaveText('Paused');
-  await page.evaluate(() => window.kirbyMelee.tick(1 / 60));
+  await page.evaluate(() => window.starMelee.tick(1 / 60));
   const before = await pixels(page, beforeShot), after = await pixels(page, await page.screenshot());
-  const spots = await page.evaluate(() => window.kirbyMelee.renderer.shipSpots(window.kirbyMelee.world!));
+  const spots = await page.evaluate(() => window.starMelee.renderer.shipSpots(window.starMelee.world!));
   expect(spots).toHaveLength(4); // each ship, and its mark
 
   // What the pause screen draws (its words, buttons and cards), as boxes: those stay on top of the ships.
@@ -97,14 +97,14 @@ test('pausing leaves both ships clear of the dimming, under the pause menu\'s bu
 
   // The holes follow the window when it changes size.
   await page.setViewportSize({ width: 800, height: 400 });
-  const moved = await page.evaluate(() => window.kirbyMelee.renderer.shipSpots(window.kirbyMelee.world!));
+  const moved = await page.evaluate(() => window.starMelee.renderer.shipSpots(window.starMelee.world!));
   expect(moved[0].x).toBeGreaterThan(spots[0].x + 50);
   await expect.poll(() => page.locator('#pause .veil').evaluate((el) => (el as HTMLElement).style.maskImage)).toContain(`at ${Math.round(moved[0].x)}px ${Math.round(moved[0].y)}px`);
 
   // A cloaked ship of one of the players is drawn in full while a local match is paused, with its hole, so its
   // player can find it. (Online, and for the computer's ships, cloaked stays cloaked: see test/scene.test.ts and online.spec.ts.)
   const cloaked = await page.evaluate(() => {
-    const k = window.kirbyMelee, s = k.world!.ships[1];
+    const k = window.starMelee, s = k.world!.ships[1];
     k.renderer.composer.render = () => {}; // (nor are any of these: the GPU would be at them into the next test)
     const view = k.renderer.shipView(s.id)!;
     const haze = () => (k.renderer.abilityFx.auras.get(s.id)?.layers.get('cloak')?.obj.visible ?? false);

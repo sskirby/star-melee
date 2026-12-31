@@ -7,7 +7,7 @@ import path from 'node:path';
 import { prepare } from '../tools/cloudflare.ts';
 
 for (const service of ['leaderboard', 'usage']) test(`the first deploy of the ${service} service claims an address and makes the database, and the next ones leave both as they are`, async (t) => {
-  const file = path.join(mkdtempSync(path.join(os.tmpdir(), 'kirby-wrangler-')), 'wrangler.json'), asked: string[] = [];
+  const file = path.join(mkdtempSync(path.join(os.tmpdir(), 'star-wrangler-')), 'wrangler.json'), asked: string[] = [];
   let error = { code: 10001, message: 'busy' };
   after(() => rmSync(path.dirname(file), { recursive: true, force: true }));
   copyFileSync(new URL(`../${service}/wrangler.json`, import.meta.url), file);

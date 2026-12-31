@@ -26,7 +26,7 @@ async function selectFile(page: Page, path: string) {
   await expect(page.locator('#tweaks .path')).toHaveText(path);
 }
 
-const shipCfg = (page: Page, id: string) => page.evaluate((i) => window.kirbyMelee.shipById(i), id);
+const shipCfg = (page: Page, id: string) => page.evaluate((i) => window.starMelee.shipById(i), id);
 
 async function saveAndReload(page: Page) {
   await Promise.all([page.waitForEvent('load'), page.click('#tweaks .btn-save')]);
@@ -95,7 +95,7 @@ test('one change can be put back without touching the others', async ({ page }) 
   expect(await editorText(page)).toMatch(/"crew": 30,/);
   // It is an edit of its own: what is typed right after it is undone without it.
   await page.evaluate(() => {
-    const { text } = window.kirbyMelee.editor!, { view } = text;
+    const { text } = window.starMelee.editor!, { view } = text;
     text.restore([...text.marks.values()].find((m) => m.hunk?.old[0].includes('crew'))!.hunk!);
     view.dispatch({ ...view.state.replaceSelection(' '), userEvent: 'input.type' });
   });
@@ -119,19 +119,19 @@ test('restore default and reset all', async ({ page }) => {
 
   await openEditor(page);
   const reset = page.locator('#tweaks .btn-reset');
-  await page.evaluate(() => window.kirbyMelee.setRendering(false)); // (or each step below draws a frame)
+  await page.evaluate(() => window.starMelee.setRendering(false)); // (or each step below draws a frame)
   await reset.dblclick();
   await expect(reset).toHaveText('Reset all tweaks (hold)');
   // By the keyboard, let go too soon: the editor keeps its keys from the game, but not that one.
   await reset.focus();
   await page.keyboard.down('Enter');
   await page.keyboard.up('Enter');
-  await page.evaluate(() => { for (let i = 0; i < 90; i++) window.kirbyMelee.tick(1 / 60); });
+  await page.evaluate(() => { for (let i = 0; i < 90; i++) window.starMelee.tick(1 / 60); });
   expect(await savedTweaks(page)).not.toBeNull();
   await Promise.all([page.waitForEvent('load'), hold(page, reset)]);
   await waitForGame(page);
   expect(await savedTweaks(page)).toBeNull();
-  expect(await page.evaluate(() => window.kirbyMelee.config.game.arena.width)).toBe(4800);
+  expect(await page.evaluate(() => window.starMelee.config.game.arena.width)).toBe(4800);
 });
 
 test('copy a ship into a new one that can be picked', async ({ page }) => {
@@ -226,7 +226,7 @@ test('Save anyway is there while it is offered, and pressing it leaves the keybo
   await page.click('#tweaks .btn-save');
   await expect(anyway).toBeVisible();
   // As for an online host, whose page doesn't reload.
-  await page.evaluate(() => { Object.assign(window.kirbyMelee.editor!.edits, { live: true, apply: () => '' }); });
+  await page.evaluate(() => { Object.assign(window.starMelee.editor!.edits, { live: true, apply: () => '' }); });
   await anyway.focus();
   await page.keyboard.press('Enter');
   await expect(status).toHaveText(/^Saved\./);
@@ -276,7 +276,7 @@ test.describe('an error in a later frame', () => {
 
   /** Let the loop run, without drawing, into a step that throws. */
   const breakLoop = (page: Page) => page.evaluate(() => {
-    const k = window.kirbyMelee;
+    const k = window.starMelee;
     k.setRendering(false);
     k.world!.step = () => { throw new Error('later test error'); };
     k.setManual(false);
@@ -286,7 +286,7 @@ test.describe('an error in a later frame', () => {
     await openGame(page);
     await openEditor(page, TALON);
     await breakLoop(page);
-    await page.waitForFunction(() => window.kirbyMelee.stoppedBehindEditor); // (after several frames)
+    await page.waitForFunction(() => window.starMelee.stoppedBehindEditor); // (after several frames)
     await expect(page.locator('#fatal')).toHaveCount(0);
     await page.locator('#tweaks .cm-content').press('Escape');
     await expect(page.locator('#tweaks')).toBeHidden();
@@ -295,7 +295,7 @@ test.describe('an error in a later frame', () => {
 
   test("does not blame a guest's own tweaks while it plays with the host's", async ({ page }) => {
     await openGame(page, { tweaks: { [TALON]: { crew: 30 } } });
-    await page.evaluate(() => { const k = window.kirbyMelee; k.useGameConfig({ ...k.ownConfig, game: structuredClone(k.ownConfig.game) }); k.startDemo(); });
+    await page.evaluate(() => { const k = window.starMelee; k.useGameConfig({ ...k.ownConfig, game: structuredClone(k.ownConfig.game) }); k.startDemo(); });
     await breakLoop(page);
     await expect(page.locator('#fatal')).toContainText('later test error');
     await expect(page.locator('#fatal button')).toHaveText(['Reload']);
@@ -304,7 +304,7 @@ test.describe('an error in a later frame', () => {
 
 test('a config with only one render quality draws with that one', async ({ page }) => {
   await openGame(page, { tweaks: { 'config/game.json': { render: { quality: { high: null } } } } });
-  expect(await page.evaluate(() => window.kirbyMelee.renderer.gl.getPixelRatio())).toBe(1);
+  expect(await page.evaluate(() => window.starMelee.renderer.gl.getPixelRatio())).toBe(1);
 });
 
 test('an error in drawing the menu shows the way out, not a blank page', async ({ page }) => {
@@ -362,7 +362,7 @@ test('Ctrl+S saves, also after picking another file', async ({ page }) => {
   await selectFile(page, 'config/teams.json');
   await expect(page.locator('#tweaks .files button.sel')).toBeFocused();
   const browserSaves = await page.evaluate(() => {
-    window.kirbyMelee.editor!.edits.reload = () => {};
+    window.starMelee.editor!.edits.reload = () => {};
     const e = new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true, cancelable: true });
     return document.activeElement!.dispatchEvent(e);
   });
@@ -497,7 +497,7 @@ test('Undo takes back Restore default, but not the opening of a file', async ({ 
   expect(await editorText(page)).toBe(` ${tweaked}`);
   await expect(page.locator('#tweaks .numbers .tweak')).toHaveCount(2);
   // The same text shown again (it was saved, say) keeps the cursor, and what can be undone.
-  const cursor = await page.evaluate(() => { const e = window.kirbyMelee.editor!; e.text.goToLine(5); const at = e.text.cursor; e.showFile(); return [at, e.text.cursor]; });
+  const cursor = await page.evaluate(() => { const e = window.starMelee.editor!; e.text.goToLine(5); const at = e.text.cursor; e.showFile(); return [at, e.text.cursor]; });
   expect(cursor[1]).toBe(cursor[0]);
   await page.keyboard.press('ControlOrMeta+z');
   expect(await editorText(page)).toBe(tweaked);
@@ -505,11 +505,11 @@ test('Undo takes back Restore default, but not the opening of a file', async ({ 
 
 test('typing in the editor does not drive the menu, and Esc closes it', async ({ page }) => {
   await openGame(page);
-  const before = await page.evaluate(() => { window.kirbyMelee.setRendering(false); return window.kirbyMelee.picks[0].ship; });
+  const before = await page.evaluate(() => { window.starMelee.setRendering(false); return window.starMelee.picks[0].ship; });
   await openEditor(page, 'config/game.json');
   await page.locator('#tweaks .cm-content').press('KeyS');
-  await page.evaluate(() => window.kirbyMelee.tick(1 / 60));
-  expect(await page.evaluate(() => window.kirbyMelee.picks[0].ship)).toBe(before);
+  await page.evaluate(() => window.starMelee.tick(1 / 60));
+  expect(await page.evaluate(() => window.starMelee.picks[0].ship)).toBe(before);
   await page.locator('#tweaks .cm-content').press('Escape');
   await expect(page.locator('#tweaks')).toBeHidden();
   await expect(page.locator('#settings')).toBeVisible();

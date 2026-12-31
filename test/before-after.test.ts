@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { check, join } from '../tools/before-after.ts';
 
-const folder = mkdtempSync(path.join(tmpdir(), 'kirby-before-after-'));
+const folder = mkdtempSync(path.join(tmpdir(), 'star-before-after-'));
 test.after(() => rmSync(folder, { recursive: true, force: true }));
 const script = (name: string, code: string) => {
   const file = path.join(folder, name);

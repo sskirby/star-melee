@@ -212,7 +212,7 @@ function passedExit(results: Record<string, string>, models?: string) {
 /** Runs CI's look for merges in a PR's branch that was brought up to date with main by this command. Returns how it exits. */
 function mergesExit(t: TestContext, ...upToDate: string[]): number | null {
   const script = /name: The branch has no merge commits\n {8}if: github\.event_name == 'pull_request'\n {8}run: \|\n((?: {10}.*\n)+)/.exec(workflow)![1];
-  const folder = mkdtempSync(path.join(tmpdir(), 'kirby-merges-'));
+  const folder = mkdtempSync(path.join(tmpdir(), 'star-merges-'));
   t.after(() => rmSync(folder, { recursive: true, force: true }));
   const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=a', '-c', 'user.email=a@example.com', '-c', 'commit.gpgsign=false', ...args], { cwd: folder, stdio: 'ignore' });
   const commit = (name: string) => git('commit', '-q', '--allow-empty', '-m', name);

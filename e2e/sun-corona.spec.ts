@@ -21,7 +21,7 @@ test('a sun\'s glow cannot black out the screen where it fades to nothing', asyn
   await noReflections(page);
   await openGame(page);
   const brightness = await page.evaluate(async () => {
-    const k = window.kirbyMelee, r = k.renderer, gl = r.gl.getContext();
+    const k = window.starMelee, r = k.renderer, gl = r.gl.getContext();
     for (let seed = 1; seed < 500; seed++) {
       k.startMatch({ ships: ['red_marlin', 'tomb_scythe'], humans: [true, true], seed });
       if (k.world!.theme.centralBody.kind === 'star') break;
@@ -56,7 +56,7 @@ test('no sun\'s glow, black hole\'s disc or gravity well has a seam to its left,
   await noReflections(page);
   await openGame(page);
   const seams = await page.evaluate(async () => {
-    const k = window.kirbyMelee, r = k.renderer, gl = r.gl.getContext();
+    const k = window.starMelee, r = k.renderer, gl = r.gl.getContext();
     const { drawingBufferWidth: w, drawingBufferHeight: h } = gl, px = new Uint8Array(w * h * 4);
     /** How much the rows either side of the middle differ on the left, and how much the ones just above them do. */
     const seam = async (part: Mesh<never, ShaderMaterial>) => {

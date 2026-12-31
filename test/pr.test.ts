@@ -128,7 +128,7 @@ const github = (pull: object, checks: Check[][], more: Record<string, unknown[]>
 
 /** Runs tools/pr.ts with these answers. Returns what it printed, whether it succeeded, and whether it merged. */
 async function pr(answers: Record<string, unknown[]>, ...args: string[]) {
-  const folder = mkdtempSync(path.join(tmpdir(), 'kirby-gh-')), asked: string[] = [];
+  const folder = mkdtempSync(path.join(tmpdir(), 'star-gh-')), asked: string[] = [];
   try {
     const { ok, said } = await runPr(folder, (gh) => {
       const url = gh.find((a) => a.startsWith('repos/'))!.replace('repos/{owner}/{repo}/', ''), list = answers[url];
@@ -286,7 +286,7 @@ const git = (cwd: string, ...args: string[]) => execFileSync('git', ['-c', 'user
 
 /** A main checkout and, in a worktree beside it, the branch `flak`, whose commit `merged` has been merged. */
 function mergedBranch(t: TestContext) {
-  const temporary = realpathSync(mkdtempSync(path.join(tmpdir(), 'kirby-clean-')));
+  const temporary = realpathSync(mkdtempSync(path.join(tmpdir(), 'star-clean-')));
   const root = path.join(temporary, 'main'), tree = path.join(temporary, 'flak');
   t.after(() => rmSync(temporary, { recursive: true, force: true }));
   mkdirSync(path.join(root, 'tools'), { recursive: true });

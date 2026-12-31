@@ -21,7 +21,7 @@ import { $ } from './element.ts';
 
 declare global {
   /** The running game, for console tinkering, the browser tests and the reel recorder. Set once boot() has started the game. */
-  interface Window { kirbyMelee: Game }
+  interface Window { starMelee: Game }
 }
 
 async function boot() {
@@ -76,7 +76,7 @@ async function boot() {
     return;
   }
   void document.fonts.ready.then(() => game.render()); // (what is placed by the size of its words, if the font came after them)
-  window.kirbyMelee = game; // handy for console tinkering and automated tests
+  window.starMelee = game; // handy for console tinkering and automated tests
   // A shared link (?join=CODE) drops straight into that online game.
   const join = invitedTo();
   if (room && (!join || normalizeCode(join) === room.code)) { game.lobby.open(); void game.lobby.host(room); }

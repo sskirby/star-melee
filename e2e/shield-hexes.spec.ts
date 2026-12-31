@@ -8,7 +8,7 @@ test('the hexes on a shield are as wide as they are high from every side, not on
   await noReflections(page);
   await openGame(page);
   const shapes = await page.evaluate(async () => {
-    const k = window.kirbyMelee, r = k.renderer, { gl } = r;
+    const k = window.starMelee, r = k.renderer, { gl } = r;
     k.startMatch({ ships: ['tomb_scythe', 'tomb_scythe'], humans: [true, true], seed: 1 });
     k.world!.ships[0].shield = 5;
     k.setRendering(true);

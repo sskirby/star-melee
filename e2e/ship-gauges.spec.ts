@@ -8,7 +8,7 @@ test.use({ viewport: { width: 640, height: 400 } });
 /** Two ships sitting still near the middle of the arena, the camera on them, drawn once. */
 async function startStill(page: Page): Promise<void> {
   await page.evaluate(() => {
-    const k = window.kirbyMelee;
+    const k = window.starMelee;
     k.startMatch({ ships: ['red_marlin', 'bastion_carrier'], humans: [true, true], seed: 5 });
     k.setRendering(true);
     k.tick(1 / 60);
@@ -24,7 +24,7 @@ test('crew lights the left of the ring and energy the right, from the bottom up,
   await openGame(page, { query: '?quality=low' });
   await startStill(page);
   const lit = await page.evaluate(() => {
-    const k = window.kirbyMelee, r = k.renderer, w = k.world!;
+    const k = window.starMelee, r = k.renderer, w = k.world!;
     // Close enough that the thin gauges are more than a pixel wide.
     w.ships.forEach((s, i) => { s.x = i ? 110 : -110; s.y = 700; });
     w.time = 9; // the rings that close in on the ships at the start are gone
@@ -84,7 +84,7 @@ test('each ship\'s gauges are one draw call a frame', async ({ page }) => {
   await openGame(page);
   await startStill(page);
   const draws = await page.evaluate(() => {
-    const k = window.kirbyMelee, r = k.renderer, gl = r.gl as unknown as { renderBufferDirect: (...a: unknown[]) => void };
+    const k = window.starMelee, r = k.renderer, gl = r.gl as unknown as { renderBufferDirect: (...a: unknown[]) => void };
     const gauges = k.world!.ships.map((s) => r.shipView(s.id)!.model.gauges!.mesh);
     const counts = gauges.map(() => 0);
     const draw = gl.renderBufferDirect.bind(gl);

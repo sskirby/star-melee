@@ -68,7 +68,7 @@ test('the ships\' cards are fitted again when the font arrives after the menu', 
   await opened;
   await waitForGame(page);
   const late = await places();
-  await page.evaluate(() => window.kirbyMelee.render());
+  await page.evaluate(() => window.starMelee.render());
   expect(late).toEqual(await places());
   expect(late, 'as they were in the other font').not.toEqual(early);
 });
@@ -106,7 +106,7 @@ test.describe('a frame that fails', () => {
 
   /** Let the loop run, without drawing; the next `times` steps of the world fail. */
   const failSteps = (page: Page, times: number) => page.evaluate((times) => {
-    const k = window.kirbyMelee, { step } = k.world!;
+    const k = window.starMelee, { step } = k.world!;
     k.setRendering(false);
     k.world!.step = function (inputs) { if (times-- > 0) throw new Error('frame test error'); step.call(this, inputs); };
     k.setManual(false);
@@ -127,7 +127,7 @@ test.describe('a frame that fails', () => {
   test('in drawing the menus has them drawn again', async ({ page }) => {
     await openGame(page);
     await page.evaluate(() => {
-      const k = window.kirbyMelee;
+      const k = window.starMelee;
       k.setRendering(false);
       k.tick(0); // (the first draws the menus again anyway)
       let left = 2; // (React tries once more by itself)
@@ -136,7 +136,7 @@ test.describe('a frame that fails', () => {
       k.tick = () => { k.tick = tick; k.render(); };
       k.setManual(false);
     });
-    await expect.poll(() => page.evaluate(() => window.kirbyMelee.reported.size)).toBe(1);
+    await expect.poll(() => page.evaluate(() => window.starMelee.reported.size)).toBe(1);
     await expect(page.locator('#menu')).toBeVisible();
   });
 
@@ -157,7 +157,7 @@ test.describe('saved tweaks that hang the page', () => {
     await noPixels(page);
     await page.addInitScript(([key, files]) => localStorage.setItem(key, JSON.stringify({ format: 'kirby-melee-tweaks', version: 1, configVersion: 1, files })), [TWEAKS_KEY, tweaks] as const);
     await page.goto(`/${query}`);
-    await page.waitForFunction(() => window.kirbyMelee, null, { polling: 100 }); // (not on frames, as there may be none)
+    await page.waitForFunction(() => window.starMelee, null, { polling: 100 }); // (not on frames, as there may be none)
   };
 
   test('are left out if the player likes, on the next load', async ({ page }) => {
@@ -167,7 +167,7 @@ test.describe('saved tweaks that hang the page', () => {
     await expect(page.locator('#fatal')).toContainText('Start without your tweaks?');
     await expect(page.locator('#fatal button')).toHaveText(['Start without tweaks', 'Delete all tweaks', 'Try again with them']);
     await page.click('#btn-fatal-reload');
-    await page.waitForFunction(() => window.kirbyMelee?.tweaks.tweaked === 1);
+    await page.waitForFunction(() => window.starMelee?.tweaks.tweaked === 1);
   });
 
   test('are left out without losing an invite', async ({ page }) => {
@@ -199,11 +199,11 @@ test.describe('saved tweaks that hang the page', () => {
       window.requestAnimationFrame = (run) => (left-- > 0 ? requestAnimationFrame(run) : 0);
     });
     await start(page, TWEAKS);
-    await page.waitForFunction(() => window.kirbyMelee.played === 1, null, { polling: 100 });
+    await page.waitForFunction(() => window.starMelee.played === 1, null, { polling: 100 });
     expect(await page.evaluate(() => sessionStorage.getItem('kirbyMelee.starting'))).toBe('1');
-    await page.evaluate(() => { window.kirbyMelee.last = performance.now(); }); // (however slow this machine is)
+    await page.evaluate(() => { window.starMelee.last = performance.now(); }); // (however slow this machine is)
     await page.reload();
-    await page.waitForFunction(() => window.kirbyMelee, null, { polling: 100 });
+    await page.waitForFunction(() => window.starMelee, null, { polling: 100 });
     await expect(page.locator('#fatal')).toHaveCount(0);
   });
 
@@ -216,7 +216,7 @@ test.describe('saved tweaks that hang the page', () => {
       window.requestAnimationFrame = (run) => requestAnimationFrame(() => { run(now = Math.max(now, performance.now()) + 1500); sessionStorage.setItem('crawled', '1'); });
     });
     await start(page, TWEAKS);
-    await page.waitForFunction(() => window.kirbyMelee.played > 2, null, { polling: 100 });
+    await page.waitForFunction(() => window.starMelee.played > 2, null, { polling: 100 });
     await page.reload();
     await expect(page.locator('#fatal')).toContainText('Start without your tweaks?');
   });
@@ -225,7 +225,7 @@ test.describe('saved tweaks that hang the page', () => {
     await start(page, TWEAKS);
     await page.waitForFunction(() => sessionStorage.getItem('kirbyMelee.starting') === null, null, { timeout: 30_000 });
     await page.reload();
-    await page.waitForFunction(() => window.kirbyMelee);
+    await page.waitForFunction(() => window.starMelee);
     await expect(page.locator('#fatal')).toHaveCount(0);
   });
 });

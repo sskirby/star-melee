@@ -877,7 +877,7 @@ test('the verdicts of the job that replays runs are not taken on trust', () => {
 });
 
 /** A repository to stand in for ours, with a commit each day from `NOW` on. */
-const repo = mkdtempSync(path.join(os.tmpdir(), 'kirby-releases-'));
+const repo = mkdtempSync(path.join(os.tmpdir(), 'star-releases-'));
 after(() => rmSync(repo, { recursive: true, force: true }));
 const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...args], { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 function commit(day: number, message: string): string {
@@ -1009,7 +1009,7 @@ test('the run that the check tries itself on is good', (t) => {
   let from = root, main = 'origin/main';
   if (git('rev-parse', '--is-shallow-repository').stdout.trim() !== 'false' || git('merge-base', '--is-ancestor', good.release, main).status !== 0) {
     // CI has only the newest commit, so it takes main's history from GitHub, into a folder of its own.
-    from = mkdtempSync(path.join(os.tmpdir(), 'kirby-main-')); main = 'main';
+    from = mkdtempSync(path.join(os.tmpdir(), 'star-main-')); main = 'main';
     t.after(() => rmSync(from, { recursive: true, force: true }));
     const { status, stderr } = git('clone', '-q', '--bare', '--filter=blob:none', '--single-branch', '--branch', main, git('remote', 'get-url', 'origin').stdout.trim(), from);
     if (status !== 0 && !process.env.CI) { t.skip('no history and no network'); return; }

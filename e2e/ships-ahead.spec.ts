@@ -9,20 +9,20 @@ test.beforeEach(({ page }) => noPixels(page));
 async function openMenu(page: Page): Promise<void> {
   await openGame(page);
   await page.evaluate(() => {
-    const k = window.kirbyMelee;
+    const k = window.starMelee;
     k.renderer.render = () => {};
     k.setRendering(true);
     k.setManual(false);
     k.render();
   });
 }
-const waitForShips = (page: Page, n: number) => page.waitForFunction((want) => window.kirbyMelee.renderer.shipYard.ready.length === want, n);
+const waitForShips = (page: Page, n: number) => page.waitForFunction((want) => window.starMelee.renderer.shipYard.ready.length === want, n);
 
 test('the picked ships are built while the menu is up, and the match draws those', async ({ page }) => {
   await openMenu(page);
   await waitForShips(page, 2);
   const same = await page.evaluate(() => {
-    const k = window.kirbyMelee, { shipYard } = k.renderer, ready = shipYard.ready.map((r) => r.model);
+    const k = window.starMelee, { shipYard } = k.renderer, ready = shipYard.ready.map((r) => r.model);
     k.setManual(true);
     k.startMatch();
     return { same: k.world!.ships.map((s, i) => k.renderer.modelOf(s) === ready[i]), left: shipYard.ready.length };
@@ -32,13 +32,13 @@ test('the picked ships are built while the menu is up, and the match draws those
 
 test('Random is drawn ahead, so its ship is ready too, and drawn anew for the next match', async ({ page }) => {
   await openMenu(page);
-  await page.evaluate(() => { window.kirbyMelee.choose(0, 'random'); window.kirbyMelee.choose(1, 'random'); });
+  await page.evaluate(() => { window.starMelee.choose(0, 'random'); window.starMelee.choose(1, 'random'); });
   await page.waitForFunction(() => {
-    const k = window.kirbyMelee, { ready, waiting } = k.renderer.shipYard;
+    const k = window.starMelee, { ready, waiting } = k.renderer.shipYard;
     return ready.length === 2 && !waiting.length;
   });
   const seen = await page.evaluate(() => {
-    const k = window.kirbyMelee, ready = k.renderer.shipYard.ready.map((r) => r.model), drawn = k.drawn.slice();
+    const k = window.starMelee, ready = k.renderer.shipYard.ready.map((r) => r.model), drawn = k.drawn.slice();
     k.setManual(true);
     let next = 0;
     k.randomShip = () => k.config.ships[next++].id;
@@ -53,7 +53,7 @@ test('Random is drawn ahead, so its ship is ready too, and drawn anew for the ne
 test('the ships of a gauntlet\'s next fight are built while its player chooses', async ({ page }) => {
   await openMenu(page);
   await page.evaluate(() => {
-    const k = window.kirbyMelee;
+    const k = window.starMelee;
     k.setManual(true);
     for (const fight of k.config.gauntlet.fights) { delete fight.stops; delete fight.boss; } // (no choice of a way, which has more ships to build)
     k.setMode('gauntlet');
@@ -67,7 +67,7 @@ test('the ships of a gauntlet\'s next fight are built while its player chooses',
   });
   await waitForShips(page, 2);
   const same = await page.evaluate(() => {
-    const k = window.kirbyMelee, foe = k.renderer.shipYard.ready[1].model; // (the player's own may be built again, for the upgrade they take)
+    const k = window.starMelee, foe = k.renderer.shipYard.ready[1].model; // (the player's own may be built again, for the upgrade they take)
     k.setManual(true);
     k.gauntlet.choose(0);
     return { state: k.state, foe: k.renderer.modelOf(k.world!.ships[1]) === foe };
@@ -79,7 +79,7 @@ test('a renderer replaced by another builds nothing more', async ({ page }) => {
   await page.clock.install();
   await openGame(page);
   const old = await page.evaluateHandle(() => {
-    const k = window.kirbyMelee, { shipYard } = k.renderer;
+    const k = window.starMelee, { shipYard } = k.renderer;
     shipYard.order(k.config.ships.slice(3, 5));
     // (What an online match with the host's own settings does.)
     k.useGameConfig({ ...k.config, game: structuredClone(k.config.game) });
