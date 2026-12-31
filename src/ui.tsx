@@ -423,11 +423,12 @@ function Menu({ g }: GameProps) {
             ? <HomeScreenHint g={g} />
             : g.spectating
             ? <Hint className="spectating">{watchingNote(g)}</Hint>
-            : g.online?.me === 0 && !melee && g.online.watcherCount > 0
-            ? <Hint className="to-melee">Someone is watching. In a Free for all, up to four can play at once.</Hint>
-            : g.touchUi && !g.online
-            ? <Hint className={cx('hint main phone:[display:none]' /* (the link has its place) */, !tapHint && 'invisible' /* it holds the room */)}>{tapHint?.(g) ?? SHIP_TAP_HINT}</Hint>
+            : g.touchUi
+            ? <Hint className={cx('hint main phone:[display:none]' /* (the link has its place) */, (!tapHint || g.online) && 'invisible' /* it holds the room */)}>{tapHint?.(g) ?? SHIP_TAP_HINT}</Hint>
             : null}
+          {/* (Beside the button on every screen, as it comes and goes with who watches, and must not move the menu.) */}
+          {g.online?.me === 0 && !g.spectating && !melee && g.online.watcherCount > 0 && (
+            <Hint className="to-melee min-[961px]:absolute min-[961px]:top-1/2 min-[961px]:right-[calc(50%+8.5rem)] min-[961px]:w-max min-[961px]:max-w-72 min-[961px]:-translate-y-1/2 min-[961px]:text-right phone:static phone:w-auto phone:max-w-none phone:translate-none phone:text-left">Someone is watching. In a Free for all, up to four can play at once.</Hint>)}
         </div>
       </div>
     </Overlay>);
@@ -785,10 +786,10 @@ const LeaveButton = ({ g, className }: GameProps & { className: string }) => (
 
 /** The online status on the menu, in the place of the button to play online and as high. Always as wide, so that the tabs stay where they are as the ping changes. */
 const MenuNetInfo = ({ g }: GameProps) => (!g.online || g.online.closed ? null : (
-  <div id="net-info" className="flex h-10.5 short:h-9 w-58 shrink-0 items-center gap-2 rounded-md border border-line bg-space/65 pr-1.5 pl-2.5 phone:h-8.5 phone:w-51 phone:gap-1.5 phone:pr-1 phone:pl-2">
+  <div id="net-info" className="flex h-10.5 short:h-9 w-58 shrink-0 items-center gap-2 rounded-md border border-line bg-space/65 pr-1.5 pl-2.5 phone:h-8.5 phone:w-54 phone:gap-1.5 phone:pr-1 phone:pl-2">
     <div className="min-w-0 flex-1 text-xs leading-tight whitespace-nowrap select-text phone:text-2xs phone:leading-tight">
       <div className="truncate">{roomText(g.online)}</div>{' '}
-      <div className="truncate tabular-nums opacity-75">{connectionText(g.online)}</div>
+      <div className="min-h-[1lh] truncate tabular-nums opacity-75">{connectionText(g.online)}</div>
     </div>
     <LeaveButton g={g} className="shrink-0 px-2 py-0.5 text-xs" />
   </div>));

@@ -19,7 +19,7 @@ export const NET_DOCS: FileDocs = {
     hashCheckSeconds: 'How often the two sides compare a fingerprint of the world. If they disagree, the host\'s world is copied to the guest. The host\'s setting counts for everyone in the match.',
     waitingNoticeSeconds: 'Show "Waiting for opponent...", and silence the ships, after the game has stalled this long.',
     connectTimeoutSeconds: 'Give up connecting after this long.',
-    pingSeconds: 'How often to measure the round trip (shown at the bottom of the screen, and setting the delay).',
+    pingSeconds: 'How often to measure the round trip (shown with the online status, and setting the delay).',
     awaySeconds: 'A player whose tab or app is hidden, such as on a phone gone to sleep, is waited for this long after the last word from them, where others are given up on after half of connectTimeoutSeconds.',
     rejoinSeconds: 'When the other player\'s page reloads or their connection is lost in the middle of a match, the host keeps the match and their seat for this long, and a player who lost touch goes on trying to get back in for as long. So does everyone when the host\'s page closes, as it may only be reloading. 0 ends the match at once. (A player who had switched away is given awaySeconds, if that is longer.)',
     maxSpectators: 'How many people can watch a game. Each one costs the host a little upload.',

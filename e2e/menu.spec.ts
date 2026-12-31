@@ -4,7 +4,7 @@ import type { Page } from '@playwright/test';
 import type { NetLink } from '../src/net.ts';
 
 /** Play online with someone who never says a word: enough to see this side's screens. */
-const goOnline = (page: Page) => page.evaluate(() => window.starMelee.connectOnline({ send() {}, close() {} } as unknown as NetLink, 0, 'TEST'));
+const goOnline = (page: Page, me = 0, code = 'TEST') => page.evaluate(([me, code]) => window.starMelee.connectOnline({ send() {}, close() {} } as unknown as NetLink, me, code), [me, code] as const);
 
 test.use({ viewport: { width: 640, height: 400 } });
 
@@ -68,14 +68,55 @@ test('switching between modes moves neither the tabs, nor Play online, nor the p
   }
 });
 
-for (const [width, height] of [[1280, 720], [1024, 650]] as const) test(`going online leaves the menu as high as it was, at ${width}x${height}`, async ({ page }) => {
-  await page.setViewportSize({ width, height });
-  await noPixels(page);
-  await openGame(page);
-  const heights = () => page.evaluate(() => ['#mode-tabs', '#players', '#btn-fight'].map((sel) => { const { top, bottom } = document.querySelector(sel)!.getBoundingClientRect(); return [Math.round(top), Math.round(bottom)]; }));
-  const offline = await heights();
-  await goOnline(page);
-  expect(await heights()).toEqual(offline);
+for (const [width, height, touch] of [[1920, 1080, false], [1280, 720, false], [1024, 650, false], [1024, 768, true]] as const) test.describe(`at ${width}x${height}${touch ? ' by touch' : ''}`, () => {
+  test.use({ viewport: { width, height }, hasTouch: touch, isMobile: touch });
+  /** From where to where each part of the menu reaches, down the screen. */
+  const heights = (page: Page) => page.evaluate(() => ['#mode-tabs', '#players', '#btn-fight'].map((sel) => { const { top, bottom } = document.querySelector(sel)!.getBoundingClientRect(); return [sel, Math.round(top), Math.round(bottom)]; }));
+
+  test('going online leaves the menu as high as it was', async ({ page }) => {
+    await noPixels(page);
+    await openGame(page);
+    const offline = await heights(page);
+    await goOnline(page);
+    expect(await heights(page)).toEqual(offline);
+  });
+
+  test('someone who starts to watch moves nothing on the menu', async ({ page }) => {
+    await noPixels(page);
+    await openGame(page);
+    await goOnline(page);
+    const alone = await heights(page);
+    await page.evaluate(() => { const g = window.starMelee; Object.defineProperty(g.online!, 'watcherCount', { value: 1 }); g.render(); });
+    await expect(page.locator('.to-melee')).toBeVisible();
+    expect(await heights(page)).toEqual(alone);
+  });
+});
+
+for (const [width, height, touch] of [[1024, 650, false], [667, 311, true]] as const) test.describe(`the online status at ${width}x${height}`, () => {
+  test.use({ viewport: { width, height }, hasTouch: touch, isMobile: touch });
+  const status = (page: Page, at: { rtt: number | null; watchers: number }) => page.evaluate((at) => {
+    const g = window.starMelee;
+    g.online!.rtt = at.rtt;
+    Object.defineProperty(g.online!, 'watcherCount', { value: at.watchers, configurable: true });
+    g.render();
+    const box = document.querySelector('#net-info')!, lines = [...box.querySelectorAll('.truncate')];
+    return { tabs: Math.round(document.querySelector('#mode-tabs')!.getBoundingClientRect().x), room: Math.round(lines[0].getBoundingClientRect().y), cut: lines.filter((l) => l.scrollWidth > l.clientWidth).map((l) => l.textContent) };
+  }, at);
+
+  test('stays where it is, with the tabs, as the ping comes and changes', async ({ page }) => {
+    await noPixels(page);
+    await openGame(page);
+    await goOnline(page);
+    const { tabs, room } = await status(page, { rtt: null, watchers: 0 });
+    expect(await status(page, { rtt: 1238, watchers: 8 })).toMatchObject({ tabs, room });
+  });
+
+  test('has room for its longest words', async ({ page }) => {
+    await noPixels(page);
+    await openGame(page);
+    await goOnline(page, -1, 'NWXMG');
+    expect((await status(page, { rtt: 1238, watchers: 8 })).cut).toEqual([]);
+  });
 });
 
 test('the Sides switch of a melee stays under the mouse that presses it, in a wide font too', async ({ page }) => {
