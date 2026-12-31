@@ -14,6 +14,7 @@ import { takeRoomToReopen, type RoomToReopen } from '../src/choices.ts';
 import { GOODBYE_MS, NO_GAME, NetLink } from '../src/net.ts';
 import { PROTOCOL_VERSION, type NetMessage, type StartInfo, SPECTATOR } from '../src/protocol.ts';
 import type { Game } from '../src/main.ts';
+import { newId } from '../src/util.ts';
 
 NetLink.prototype.load = async function (this: NetLink) { this.onStage('library'); return FakePeer as unknown as typeof PeerType; };
 let draws = 0;
@@ -611,6 +612,194 @@ test('a second knock while the first has not opened takes the seat: the joiner w
   assert.deepEqual([first.sent, second.sent[0]], [[], { type: 'welcome', role: 'play' }]);
 });
 
+/** What this player tells the usage service of online games from here on. */
+function stepsOf(p: BareGame): [string, string][] {
+  const steps: [string, string][] = [];
+  p.game.sendOnlineStep = (s) => { steps.push([s.step_name, s.step_reason]); };
+  return steps;
+}
+
+test('a room that opens is told as a step', async () => {
+  const p = await openGame(), steps = stepsOf(p);
+  await host(p);
+  assert.deepEqual(steps, [['room-opened', 'new']]);
+});
+
+test('a knock that never got through is told as a step', async () => {
+  const p = await hosting(), steps = stepsOf(p);
+  const c = new FakeConn();
+  peer().emit('connection', c);
+  c.emit('error', { type: 'negotiation-failed', message: 'failed' });
+  await settle();
+  assert.deepEqual(steps, [['knock-failed', 'negotiation-failed']]);
+});
+
+test('a code that leads nowhere is told as a step', async () => {
+  const p = await joining(), steps = stepsOf(p);
+  await peerError('peer-unavailable');
+  assert.deepEqual(steps, [['connecting-failed', 'connect-peer-unavailable']]);
+});
+
+test('a join that the player gave up is told as a step', async () => {
+  const p = await joining(), steps = stepsOf(p);
+  p.game.leaveOnline();
+  assert.deepEqual(steps, [['connecting-given-up', 'connect']]);
+});
+
+test('a host who gives up waiting is told as a step', async () => {
+  const p = await hosting(), steps = stepsOf(p);
+  p.game.leaveOnline();
+  assert.deepEqual(steps, [['connecting-given-up', 'waiting']]);
+});
+
+test('a host who leaves the room after a guest has gone is told once', async () => {
+  const { p } = await guestLeft(), steps = stepsOf(p);
+  p.game.leaveOnline();
+  assert.deepEqual(steps, [['left', 'not-applicable']]);
+});
+
+test('a host whose page closes while they wait is told as a step', async () => {
+  const p = await hosting(), steps = stepsOf(p);
+  p.leave();
+  assert.deepEqual(steps, [['connecting-given-up', 'page-closed']]);
+});
+
+test('no code in the box is not told as a failure to connect', async () => {
+  const p = await openGame(), steps = stepsOf(p);
+  p.game.lobby.open();
+  await join(p, '');
+  assert.deepEqual(steps, []);
+});
+
+test('a guest who is let in is told as new', async () => {
+  const p = await joining(), steps = stepsOf(p);
+  await letIn(p);
+  p.game.onlineLog.isIn(newId()); // (the host's hello says it)
+  assert.deepEqual(steps, [['joined', 'new']]);
+});
+
+test('a guest whose page reloaded and who has their seat again is told as back', async () => {
+  const p = await joining(), steps = stepsOf(p);
+  await letIn(p, true);
+  p.game.onlineLog.isIn(newId()); // (the host's hello says it)
+  assert.deepEqual(steps, [['joined', 'came-back']]);
+});
+
+/** A guest who has lost touch, and is trying to get back in. */
+async function returning(): Promise<BareGame> {
+  const p = await openGame();
+  p.game.lobby.comeBack('abcde');
+  await settle();
+  return p;
+}
+
+test('a guest who gives up getting back in is told as a step', async () => {
+  const p = await returning(), steps = stepsOf(p);
+  p.game.leaveOnline();
+  assert.deepEqual(steps, [['not-back', 'given-up']]);
+});
+
+test('a guest who hosts instead of getting back in has given that up', async () => {
+  const p = await returning(), steps = stepsOf(p);
+  await host(p);
+  assert.deepEqual(steps, [['not-back', 'given-up'], ['room-opened', 'new']]);
+});
+
+test('a guest who joins another room instead of getting back in has given that up', async () => {
+  const p = await returning(), steps = stepsOf(p);
+  await join(p, 'fghjk');
+  assert.deepEqual(steps, [['not-back', 'given-up']]);
+});
+
+test('a guest who types half a code instead of getting back in has given that up', async () => {
+  const p = await returning(), steps = stepsOf(p);
+  await join(p, 'fgh');
+  assert.deepEqual(steps, [['not-back', 'given-up']]);
+});
+
+test('a guest who presses Join for the room they are getting back into has not given up', async () => {
+  const p = await returning(), steps = stepsOf(p);
+  await join(p, 'abcde');
+  await letIn(p, true);
+  p.game.onlineLog.isIn(newId()); // (the host's hello says it)
+  assert.deepEqual(steps, [['joined', 'came-back']]);
+});
+
+test('a guest who presses Join to get back in, in vain, is told of under the id of the room', async () => {
+  const p = await returning(), rooms: (string | null)[] = [], room = newId();
+  p.game.onlineLog.isIn(room);
+  p.game.sendOnlineStep = (s) => { rooms.push(s.shared_online_room_id); };
+  await join(p, 'abcde');
+  await peerError('peer-unavailable');
+  assert.deepEqual(rooms, [room]);
+});
+
+test('a spectator who can\'t get back in is told as one', async () => {
+  const p = await openGame(), roles: string[] = [];
+  p.game.sendOnlineStep = (s) => { roles.push(s.browser_role); };
+  p.game.lobby.watched = 'ABCDE';
+  p.game.lobby.comeBack('abcde');
+  await settle();
+  p.game.leaveOnline();
+  assert.deepEqual(roles, ['spectator']);
+});
+
+test('a guest who is back in, and leaves later, did not give up', async () => {
+  const p = await returning(), steps = stepsOf(p);
+  await letIn(p, true);
+  p.game.leaveOnline();
+  assert.deepEqual(steps, [['joined', 'came-back'], ['left', 'not-applicable']]);
+});
+
+test('a guest who can\'t get back in is told as a step', async () => {
+  const p = await openGame(), steps = stepsOf(p);
+  p.game.lobby.comeBack('abcde', 0);
+  await settle();
+  await peerError('peer-unavailable');
+  assert.deepEqual(steps, [['not-back', 'peer-unavailable']]);
+});
+
+test('a guest on the way to another room does not tell of it as the last one', async () => {
+  const p = await openGame();
+  p.game.onlineLog.isIn(newId());
+  p.game.lobby.open();
+  await join(p, 'abcde');
+  assert.equal(p.game.onlineLog.room, null);
+});
+
+for (const me of [0, 1]) test(`a page that the browser keeps for Back tells once that player ${me} left`, async () => {
+  const p = await openGame(), steps = stepsOf(p);
+  connected(p, me);
+  p.leave(true);
+  assert.deepEqual(steps, [['left', 'page-closed']]);
+});
+
+test('a page that closes in an online game says so', async () => {
+  const p = await openGame(), steps = stepsOf(p);
+  connected(p, 0);
+  p.leave();
+  assert.deepEqual(steps, [['left', 'page-closed']]);
+});
+
+test('a room keeps its id over a reload of the host\'s page', async () => {
+  const p = await hosting(), { room } = p.game.onlineLog;
+  p.leave();
+  const again = await reopened(takeRoomToReopen()!);
+  assert.ok(room);
+  assert.equal(again.game.onlineLog.room, room);
+});
+
+test('a room that gets another code after a reload is another room', async (t) => {
+  const p = await hosting(), { room } = p.game.onlineLog;
+  p.leave();
+  const kept = takeRoomToReopen() as RoomToReopen, again = await openGame(), steps = stepsOf(again);
+  t.mock.method(FakePeer, 'server', (one: FakePeer) => (one.id!.toLowerCase().endsWith(kept.code.toLowerCase()) ? one.emit('error', { type: 'unavailable-id', message: 'taken' }) : one.emit('open')));
+  void again.game.lobby.host(kept);
+  for (let i = 0; i < 40 && !steps.length; i++) await later(1000);
+  assert.deepEqual(steps, [['room-opened', 'after-reload-new-code']]);
+  assert.notEqual(again.game.onlineLog.room, room);
+});
+
 test('pressing Join again while a join is still trying is not giving up', async () => {
   const p = await joining();
   await join(p, 'abcde');
@@ -1004,7 +1193,7 @@ test('a host whose fight can\'t go on after the reload sees the room\'s code, an
 test('a host whose friend has yet to join has the same room after a reload', async () => {
   const p = await hosting(), code = p.text('room-code');
   p.leave();
-  assert.deepEqual(takeRoomToReopen(), { code });
+  assert.deepEqual(takeRoomToReopen(), { code, id: p.game.onlineLog.room });
 });
 
 test('a host who has left their room has none after a reload', async () => {

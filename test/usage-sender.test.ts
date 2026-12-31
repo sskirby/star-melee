@@ -3,7 +3,8 @@ import './chance.ts';
 import { clearReports, device, errors } from './fakes/reports.ts'; // (first: see there)
 import { afterEach, beforeEach, mock, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { wrongInUsage, type SentUsage } from '../src/usage-rows.ts';
+import { MAX_ONLINE_STEPS, wrongInUsage, type SentUsage } from '../src/usage-rows.ts';
+import type { NotedStep } from '../src/online-log.ts';
 import { newId } from '../src/util.ts';
 import type { SentMatch } from '../src/match-usage.ts';
 
@@ -13,7 +14,7 @@ Object.assign(globalThis, {
   document: {},
   innerWidth: 1280, innerHeight: 720.5,
 });
-const { deviceOf, sendUsage, sendVisit } = await import('../src/usage-sender.ts');
+const { deviceOf, sendOnlineStep, sendUsage, sendVisit } = await import('../src/usage-sender.ts');
 
 /** What the service was sent, and what it answers. */
 let sent: { url: string; usage: SentUsage; keepalive: boolean }[], answer: () => Promise<Response>;
@@ -120,6 +121,78 @@ test('what is too long for a closing page is sent as any other', () => {
   sendVisit('game');
   sendUsage({ ...MATCH, tweaked_field_names_json: Array(7000).fill('game.gravity') });
   assert.equal(sent[1].keepalive, false);
+});
+
+const step = (n = 0): NotedStep => ({
+  step_number_in_visit: n, shared_online_room_id: null, shared_online_match_id: null, browser_role: 'guest', step_name: 'joined', step_reason: 'new', other_game_version: 'not-applicable', at: performance.now(),
+});
+const stepsIn = (s: { usage: SentUsage }) => s.usage.online_steps?.map((one) => one.step_number_in_visit);
+
+test('a step of an online game is sent at once, as the service would take it', () => {
+  sendVisit('game');
+  sendOnlineStep(step());
+  assert.deepEqual(sent.slice(1).map((s) => [stepsIn(s), wrongInUsage(s.usage)]), [[[0], []]]);
+});
+
+test('a step that got through is not sent again', async () => {
+  sendVisit('game');
+  sendOnlineStep(step(0));
+  await answered();
+  sendOnlineStep(step(1));
+  assert.deepEqual(sent.map(stepsIn), [undefined, [0], [1]]);
+});
+
+test('a step on its way is not sent again meanwhile', () => {
+  sendVisit('game');
+  sendOnlineStep(step(0));
+  sendOnlineStep(step(1));
+  assert.deepEqual(sent.map(stepsIn), [undefined, [0], [1]]);
+});
+
+const works = async () => Response.json({ kept: true }, { status: 202 });
+/** This many steps have not got through, as the service answered so. */
+async function unsent(many: number, badly: () => Promise<Response>): Promise<void> {
+  sendVisit('game');
+  answer = badly;
+  for (let i = 0; i < many; i++) sendOnlineStep(step(i));
+  await answered();
+  await answered(); // (each is tried twice, with and without `keepalive`)
+  answer = works;
+  sent = [];
+}
+const noConnection = () => Promise.reject(new TypeError('Failed to fetch'));
+
+const OUT_OF_REACH: [string, () => Promise<Response>][] = [
+  ['there is no connection', noConnection],
+  ['the service has had enough of this address', async () => Response.json({}, { status: 429 })],
+  ['the service has had enough for today', async () => Response.json({}, { status: 503 })],
+  ['the service has a trouble of its own', async () => Response.json({}, { status: 500 })],
+];
+for (const [why, badly] of OUT_OF_REACH) test(`a step that doesn't get through because ${why} goes along with the next`, async () => {
+  await unsent(1, badly);
+  sendOnlineStep(step(1));
+  assert.deepEqual(sent.map(stepsIn), [[0, 1]]);
+});
+
+test('a step that did not get through goes along with a match', async () => {
+  await unsent(1, noConnection);
+  sendUsage(MATCH);
+  assert.deepEqual(sent.map((s) => [stepsIn(s), s.usage.match?.match_id]), [[[0], MATCH.match_id]]);
+});
+
+test('a step says how long ago it was, by the time it gets through', async (t) => {
+  let now = 1000;
+  t.mock.method(performance, 'now', () => now);
+  await unsent(1, noConnection);
+  now += 4000;
+  sendUsage(MATCH);
+  assert.equal(sent[0].usage.online_steps![0].seconds_ago, 4);
+});
+
+test('of too many steps for one message the newest are sent', async () => {
+  await unsent(MAX_ONLINE_STEPS + 5, noConnection);
+  sendUsage(MATCH);
+  assert.deepEqual([stepsIn(sent[0])!.length, stepsIn(sent[0])!.at(-1)], [MAX_ONLINE_STEPS, MAX_ONLINE_STEPS + 4]);
 });
 
 test('a service that refuses what we sent is an error of ours, with what was wrong', async () => {

@@ -4,7 +4,8 @@
 
 import { loadConfig } from './config.ts';
 import { countFightFiles, ownFiles, tweakedFields, tweakedReadJson } from './tweaks.ts';
-import { sendUsage } from './usage-sender.ts';
+import { sendOnlineStep, sendUsage } from './usage-sender.ts';
+import type { NotedStep } from './online-log.ts';
 import type { FromPage, SentMatch } from './match-usage.ts';
 import { isCustom } from './arena-choice.ts';
 import { isAgainstComputer } from './modes.ts';
@@ -553,6 +554,7 @@ export class Game extends MatchFlow {
   }
 
   sendUsage(match: SentMatch): void { sendUsage(match); }
+  sendOnlineStep(step: NotedStep): void { sendOnlineStep(step); }
 
   /**
    * Which player the touch controls fly: online your own ship (either set of
@@ -1038,7 +1040,9 @@ export class Game extends MatchFlow {
    */
   pageClosing(kept: boolean): void {
     const room = this.parted?.reopen ?? this.lobby.roomToReopen ?? this.lobby.again ?? (kept ? null : this.online ? this.online.roomToReopen : this.lobby.openRoom);
-    const back = !!room && saveRoomToReopen(room);
+    const back = !!room && saveRoomToReopen({ ...room, id: this.onlineLog.room ?? undefined });
+    if (this.online && !this.online.closed) this.online.note('left', { reason: 'page-closed' });
+    if (!kept) this.lobby.givesUp('page-closed');
     if (!this.online || this.online.gauntlet.alone) return; // (one who flies on alone has nobody to tell, and keeps the run)
     if (this.online.me >= 1 && this.online.inMatch) {
       this.online.close(true);

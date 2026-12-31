@@ -1817,3 +1817,27 @@ test('whoever carries on alone gets the countdown that the host had set, and so 
   guest.online!.gauntlet.carryOn();
   assert.equal(guest.countdown, '2', 'not its own');
 });
+
+/** Which matches this browser told the usage service of (src/online-log.ts). */
+const matchesTold = (g: FakeGame) => g.steps.map((s) => s.step_name).filter((s) => s.startsWith('match-'));
+
+test('a spectator tells the usage service of a run once, not of each fight', async () => {
+  const { r } = await bothPicked();
+  r.runUntil(() => r.watchers[0].coop.run!.won === 1 && r.watchers[0].state === 'playing', 'they see the second fight');
+  assert.deepEqual(matchesTold(r.watchers[0]), ['match-went-on']);
+});
+
+test('a spectator who comes between two fights tells the usage service that the run goes on, not that it began', async () => {
+  const r = await firstWon(), late = await browser();
+  r.watch(late);
+  r.settle();
+  chooseBoth(r);
+  r.runUntil(() => late.state === 'playing', 'they see the second fight');
+  assert.deepEqual(matchesTold(late), ['match-went-on']);
+});
+
+test('a guest who is back between two fights tells the usage service that the run goes on', async () => {
+  const r = await firstWon();
+  r.hostLink.drop();
+  assert.deepEqual(matchesTold(await backAgain(r)), ['match-went-on']);
+});
