@@ -535,7 +535,7 @@ async function tooSlow() {
 test('a spectator has no button for a seat while there is none free', async () => {
   const { p, view } = await spectating();
   view(false);
-  p.assertSays('menu', 'when both players are ready');
+  p.assertSays('announcer', 'when both players are ready');
   assert.equal(seatButton(p), false);
 });
 

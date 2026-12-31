@@ -380,14 +380,14 @@ const NetWait = ({ g, className, row, leave }: GameProps & { className: string; 
 const SidePages = ({ g, wait }: GameProps & { wait?: ReactNode }) =>
   (g.sidePage === 'arena' ? <ArenaPanel g={g} /> : g.sidePage === 'customHazards' ? <CustomHazardsPanel g={g} /> : g.sidePage === 'settings' ? <SettingsPage g={g} wait={wait} /> : g.sidePage === 'keys' ? <KeysPage g={g} wait={wait} /> : <HowToPlay g={g} wait={wait} />);
 
-/** What a spectator in the picker can do. */
+/** What a screen reader hears of what a spectator in the picker can do. On screen the players' picks show it, and the button for a free seat. */
 const watchingNote = (g: Game): string => `You're watching this game. ${g.mode === 'melee' ? 'You play as soon as there is a free seat.' : g.online?.waiting
   ? 'The other player left: take their place, or stay and watch whoever does.'
   : 'The match starts when both players are ready.'}`;
 
 function Menu({ g }: GameProps) {
   const room = useRef<HTMLDivElement>(null), tooLow = useTooHigh(() => room.current);
-  const { intro, introClass, columns, columnsClass, go, notYet, tapHint } = menuScreens(g), melee = g.mode === 'melee';
+  const { intro, introClass, columns, columnsClass, go, notYet, tapHint } = menuScreens(g);
   return (
     <Overlay id="menu" dim="dark" dense>
       <HowToPlayButton g={g} />
@@ -414,19 +414,16 @@ function Menu({ g }: GameProps) {
         <div className="flex items-center gap-3 phone:col-start-2">
           {!g.spectating && <Button id="btn-fight" big className={cx(BAR_BUTTON, 'max-[481px]:px-4 aria-disabled:opacity-50')} aria-disabled={notYet?.(g) || undefined} onClick={() => g.startMatch()}><SteadyLabel g={g} widest={offlineOnline(g, 'Continue', 'Not ready')}>{offlineOnline(g, go?.(g) ?? 'Fight!', g.online && g.picks[g.online.me]?.ready ? 'Not ready' : 'Ready!')}</SteadyLabel></Button>}
           <TakeSeat g={g} className={BAR_BUTTON} />
+          {/* (A spectator has no button until a seat is free: its room is kept, so that the ships' lists stay clear of the corner and nothing moves once it comes.) */}
+          {g.spectating && !g.online?.waiting && <span aria-hidden="true" className={cx('seat-room invisible border px-8 py-2.5 text-xl', BAR_BUTTON)}>&nbsp;</span>}
         </div>
         <div className="contents phone:col-start-1 phone:row-start-1 phone:block phone:text-2xs phone:leading-tight">
           <ArenaLink g={g} className={g.homeHint ? 'phone:[display:none]' : 'phone:block'} />
           {g.homeHint && !g.online
             ? <HomeScreenHint g={g} />
-            : g.spectating
-            ? <Hint className="spectating">{watchingNote(g)}</Hint>
             : g.touchUi
             ? <Hint className={cx('hint main phone:[display:none]' /* (the link has its place) */, (!tapHint || g.online) && 'invisible' /* it holds the room */)}>{tapHint?.(g) ?? SHIP_TAP_HINT}</Hint>
             : null}
-          {/* (Beside the button on every screen, as it comes and goes with who watches, and must not move the menu. In a narrower window it is small, to keep clear of the ships' cards.) */}
-          {g.online?.me === 0 && !g.spectating && !melee && g.online.watcherCount > 0 && (
-            <Hint className="to-melee min-[961px]:absolute min-[961px]:top-1/2 min-[961px]:right-[calc(50%+8.5rem)] min-[961px]:w-max min-[961px]:max-w-72 min-[961px]:max-[1280px]:max-w-50 min-[961px]:max-[1280px]:text-xs min-[961px]:-translate-y-1/2 min-[961px]:text-right phone:static phone:w-auto phone:max-w-none phone:translate-none phone:text-left">Someone is watching. In a Free for all, up to four can play at once.</Hint>)}
         </div>
       </div>
     </Overlay>);

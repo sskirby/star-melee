@@ -1,12 +1,15 @@
 // What the status line of an online game says: the room, how the connection is and who watches.
 
+import { roleOf } from './online-log.ts';
 import type { OnlineSession } from './online.ts';
 
 /** The round trip, in words. */
 export const pingText = (rtt: number) => `${Math.round(rtt)} ms ping`;
 
+const ROLE_NAMES = { host: 'Host', guest: 'Guest', spectator: 'Spectator' };
+
 /** Which room you are in, and as what. */
-export const roomText = (o: OnlineSession): string => `${o.watching ? 'Watching' : 'Online'}${o.code && !(o.melee && o.codeGone) ? ` · room ${o.code}` : ''}`;
+export const roomText = (o: OnlineSession): string => `${ROLE_NAMES[roleOf(o.me)]}${o.code && !(o.melee && o.codeGone) ? ` · room ${o.code}` : ''}`;
 
 /** How the connection is, and who else is there. */
 export function connectionText(o: OnlineSession): string {

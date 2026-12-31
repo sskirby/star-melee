@@ -73,7 +73,6 @@
  "match/replay.spec.ts › the timeline shows the moment, and dragging it goes there, back or on, as in a video": 3,
  "ui/layout.spec.ts › on phones and tablets › a replay, a message over each screen, and the config editor": 3,
  "online/online.spec.ts › the notice about a silent opponent stands on the pause screen where it covers nothing and moves nothing, and has a button to stop waiting": 3,
- "ui/menu.spec.ts › the note that someone is watching keeps clear of the tallest ships' cards": 3,
  "online/online.spec.ts › the online status bar covers nothing on the match's screens": 3,
  "gauntlet/gauntlet.spec.ts › a run by mouse: pick a ship, win, take an upgrade and a way, lose, and see what was picked on the list, now and after a reload": 3,
  "online/online.spec.ts › two players on different releases: each button that reloads the page does, and one joins again": 3,

@@ -1464,7 +1464,7 @@ test('hosting on a phone, the link goes to the share sheet, and the screen stays
   expect(await page.evaluate(() => window.starMelee.spectating)).toBe(true);
   expect(await lit()).toBe(0);
   await page.evaluate(() => { (window as Window & { refuse?: string }).refuse = ''; });
-  await page.locator('#menu .spectating').tap();
+  await page.locator('#net-info .truncate >> nth=0').tap();
   await expect.poll(lit).toBe(1);
   // Nobody watches any more, before the browser has answered: it is let go once it does.
   await page.evaluate(() => { const { screenLight } = window.starMelee; screenLight.keepOn(false); screenLight.keepOn(true); screenLight.keepOn(false); });

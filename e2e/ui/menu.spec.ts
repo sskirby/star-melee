@@ -87,30 +87,9 @@ for (const [width, height, touch] of [[1920, 1080, false], [1280, 720, false], [
     await goOnline(page);
     const alone = await heights(page);
     await page.evaluate(() => { const g = window.starMelee; Object.defineProperty(g.online!, 'watcherCount', { value: 1 }); g.render(); });
-    await expect(page.locator('.to-melee')).toBeVisible();
+    await expect(page.locator('#net-info')).toContainText('1 watching');
     expect(await heights(page)).toEqual(alone);
   });
-});
-
-test('the note that someone is watching keeps clear of the tallest ships\' cards', async ({ page }) => {
-  await noPixels(page);
-  await openGame(page);
-  await goOnline(page);
-  await page.evaluate(() => { const g = window.starMelee; Object.defineProperty(g.online!, 'watcherCount', { value: 1 }); g.render(); });
-  const under: string[] = [];
-  for (const [width, height] of [[1024, 650], [1024, 768], [1024, 900], [1100, 768], [1279, 800], [1280, 800], [1366, 768], [1440, 900]]) {
-    await page.setViewportSize({ width, height });
-    under.push(...await page.evaluate(() => {
-      const g = window.starMelee;
-      return g.config.ships.filter((ship) => {
-        g.picks[0].ship = ship.id;
-        g.render();
-        const card = document.querySelector('.picked-sheet.p0')!.getBoundingClientRect(), note = document.querySelector('.to-melee')!.getBoundingClientRect();
-        return note.left < card.right && note.top < card.bottom;
-      }).map((ship) => `${ship.name} at ${innerWidth}x${innerHeight}`);
-    }));
-  }
-  expect(under).toEqual([]);
 });
 
 for (const [width, height, touch] of [[1024, 650, false], [667, 311, true]] as const) test.describe(`the online status at ${width}x${height}`, () => {
@@ -132,11 +111,44 @@ for (const [width, height, touch] of [[1024, 650, false], [667, 311, true]] as c
     expect(await status(page, { rtt: 1238, watchers: 8 })).toMatchObject({ tabs, room });
   });
 
-  test('has room for its longest words', async ({ page }) => {
+  /** As a spectator, once a player has left. */
+  const freeSeat = (page: Page) => page.evaluate(() => { const g = window.starMelee; g.online!.waiting = true; g.render(); });
+
+  for (const [who, me] of [['a guest', 1], ['a spectator', -1]] as const) test(`has room for its longest words, for ${who}`, async ({ page }) => {
     await noPixels(page);
     await openGame(page);
-    await goOnline(page, -1, 'NWXMG');
+    await goOnline(page, me, 'NWXMG');
     expect((await status(page, { rtt: 1238, watchers: 8 })).cut).toEqual([]);
+  });
+
+  test('a spectator\'s ship lists end above the corner\'s buttons, and stay there as a seat comes free', async ({ page }) => {
+    await noPixels(page);
+    await openGame(page);
+    await goOnline(page, -1);
+    const lists = async () => (await page.locator('#players').boundingBox())!, before = await lists();
+    expect(before.y + before.height).toBeLessThanOrEqual((await page.locator('#btn-settings').boundingBox())!.y);
+    await freeSeat(page);
+    await expect(page.locator('#btn-take-seat')).toBeVisible();
+    expect(await lists()).toEqual(before);
+  });
+
+  test('while no seat is free, a spectator sees nothing in the place of the button for one', async ({ page }) => {
+    await noPixels(page);
+    await openGame(page);
+    await goOnline(page, -1);
+    await expect(page.locator('.seat-room')).toHaveCount(1);
+    await expect(page.locator('.seat-room')).toBeHidden();
+  });
+
+  /** How far the middle of a button is from the middle of the window. */
+  const offCentre = async (page: Page, id: string) => { const { x, width: w } = (await page.locator(id).boundingBox())!; return Math.abs(x + w / 2 - width / 2); };
+
+  for (const [what, id, me] of [['the button to start', '#btn-fight', 0], ['the button to take a free seat', '#btn-take-seat', -1]] as const) test(`${what} is in the middle`, async ({ page }) => {
+    await noPixels(page);
+    await openGame(page);
+    await goOnline(page, me);
+    if (me < 0) await freeSeat(page);
+    expect(await offCentre(page, id)).toBeLessThan(2);
   });
 });
 
