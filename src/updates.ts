@@ -18,7 +18,7 @@ const TRY_AGAIN_MS = 10_000, MOST_TRIES = 3;
 /** How long moving the mouse doesn't count, once the tab is back in view. */
 const COMING_BACK_MS = 5000;
 /** The release that this tab last reloaded for, in the tab's own storage. */
-const TRIED_KEY = 'kirbyMelee.updatedTo';
+const TRIED_KEY = 'starMelee.updatedTo';
 
 export class Updates {
   private readonly game: Game;

@@ -10,7 +10,7 @@ import type { SentRun } from '../src/sent-run.ts';
 
 const { DeleteRuns } = await import('../src/gauntlet-ui.tsx'); // (which only bare-game.ts makes Node able to read)
 
-const KEY = 'kirbyMelee.sentRuns';
+const KEY = 'starMelee.sentRuns';
 const run = (seed: number): SentRun => ({ release: 'a'.repeat(40), ship: 'talon_interceptor', seed, picks: [0], keys: 'AAAA', points: 9 });
 const kept = (p: BareGame): any[] => JSON.parse(p.page.localStorage.getItem(KEY) ?? '[]');
 const shown = ({ game: g }: BareGame) => words(htmlOf(DeleteRuns, { g }));
@@ -176,7 +176,7 @@ test('holding the button deletes them, unless it goes away meanwhile', async () 
 });
 
 test('a run on its way arrives before it is deleted, and those that wait are not sent any more', async () => {
-  const p = await menu({ 'kirbyMelee.unsentRuns': JSON.stringify([1, 2].map((seed) => ({ run: run(seed), name: 'Ann', at: Date.now(), tries: 0 }))) });
+  const p = await menu({ 'starMelee.unsentRuns': JSON.stringify([1, 2].map((seed) => ({ run: run(seed), name: 'Ann', at: Date.now(), tries: 0 }))) });
   let reply = (_: object): void => {};
   answer = () => new Promise((r) => { reply = r; });
   mock.timers.tick(3000);
@@ -191,7 +191,7 @@ test('a run on its way arrives before it is deleted, and those that wait are not
   await settle();
   assert.deepEqual(asked.map((a) => a.url), ['/runs', '/runs/delete']);
   assert.deepEqual(asked[1].body.secrets, [asked[0].body.secret]);
-  assert.equal(p.page.localStorage.getItem('kirbyMelee.unsentRuns'), null);
+  assert.equal(p.page.localStorage.getItem('starMelee.unsentRuns'), null);
 });
 
 /** A run on its way, whose secret another tab takes to delete. Then it arrives, and the service deletes it or not. */
@@ -261,7 +261,7 @@ test('only runs that the service has with their secret count as deletable', asyn
 });
 
 test('runs deleted unsent are not said to be sent', async () => {
-  const p = await menu({ 'kirbyMelee.unsentRuns': JSON.stringify([1, 2].map((seed) => ({ run: run(seed), name: 'Ann', at: Date.now(), tries: 3 }))) });
+  const p = await menu({ 'starMelee.unsentRuns': JSON.stringify([1, 2].map((seed) => ({ run: run(seed), name: 'Ann', at: Date.now(), tries: 3 }))) });
   let reply = (_: object): void => {};
   answer = () => new Promise((r) => { reply = r; });
   p.game.setMyName('Ann');
@@ -278,13 +278,13 @@ test('runs deleted unsent are not said to be sent', async () => {
 
 test('nor are those that another tab deleted', async () => {
   for (const seeds of [[1, 2], [1]]) {
-    const p = await menu({ 'kirbyMelee.unsentRuns': JSON.stringify(seeds.map((seed) => ({ run: run(seed), name: 'Ann', at: Date.now(), tries: 3 }))) });
+    const p = await menu({ 'starMelee.unsentRuns': JSON.stringify(seeds.map((seed) => ({ run: run(seed), name: 'Ann', at: Date.now(), tries: 3 }))) });
     let reply = (_: object): void => {};
     answer = () => new Promise((r) => { reply = r; });
     p.game.setMyName('Ann');
     p.game.gauntlet.resend();
     await settle();
-    for (const key of [KEY, 'kirbyMelee.unsentRuns']) p.page.localStorage.removeItem(key);
+    for (const key of [KEY, 'starMelee.unsentRuns']) p.page.localStorage.removeItem(key);
     p.page.window.send('storage');
     answer = usual;
     reply({ taken: true, deletable: true });
@@ -295,13 +295,13 @@ test('nor are those that another tab deleted', async () => {
 });
 
 test('nor when the other tab could not delete those that were sent before, whose secrets it keeps', async () => {
-  const p = await menu({ 'kirbyMelee.unsentRuns': JSON.stringify([{ run: run(1), name: 'Ann', at: Date.now(), tries: 3 }]) }), { leaderboard } = p.game.gauntlet;
+  const p = await menu({ 'starMelee.unsentRuns': JSON.stringify([{ run: run(1), name: 'Ann', at: Date.now(), tries: 3 }]) }), { leaderboard } = p.game.gauntlet;
   let reply = (_: object): void => {};
   answer = () => new Promise((r) => { reply = r; });
   p.game.setMyName('Ann');
   p.game.gauntlet.resend();
   await settle();
-  p.page.localStorage.removeItem('kirbyMelee.unsentRuns');
+  p.page.localStorage.removeItem('starMelee.unsentRuns');
   reply(new Error('offline'));
   await settle();
   assert.equal(kept(p).length, 1);
@@ -309,7 +309,7 @@ test('nor when the other tab could not delete those that were sent before, whose
 
   answer = () => new Error('offline');
   await leaderboard.send(run(2), 'Ann');
-  p.page.localStorage.removeItem('kirbyMelee.unsentRuns');
+  p.page.localStorage.removeItem('starMelee.unsentRuns');
   mock.timers.tick(60_000);
   await settle();
   assert.equal(leaderboard.sending, null);
@@ -319,7 +319,7 @@ test('the run on screen that another tab deleted is not said to be sent, and can
   const p = await menu(), { leaderboard } = p.game.gauntlet;
   answer = () => new Error('offline');
   await leaderboard.send(run(1), 'Ann');
-  for (const key of [KEY, 'kirbyMelee.unsentRuns']) p.page.localStorage.removeItem(key);
+  for (const key of [KEY, 'starMelee.unsentRuns']) p.page.localStorage.removeItem(key);
   mock.timers.tick(60_000);
   await settle();
   assert.equal(leaderboard.sending, null);
@@ -332,7 +332,7 @@ test('the run on screen that another tab deleted is not said to be sent, and can
 async function sendingStuck(...seeds: number[]) {
   let reply = (_: object): void => {};
   answer = (url, body) => (body.seed === 1 ? new Promise((r) => { reply = r; }) : usual(url, body));
-  const p = await menu({ 'kirbyMelee.unsentRuns': JSON.stringify(seeds.map((seed) => ({ run: run(seed), name: 'Ann', at: Date.now(), tries: 3 }))) });
+  const p = await menu({ 'starMelee.unsentRuns': JSON.stringify(seeds.map((seed) => ({ run: run(seed), name: 'Ann', at: Date.now(), tries: 3 }))) });
   p.game.setMyName('Ann');
   p.game.gauntlet.resend();
   await settle();

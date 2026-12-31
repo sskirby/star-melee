@@ -1863,7 +1863,7 @@ const THEIRS = { ...NORMAL_CUSTOM, centre: 'planet', platforms: 'two' } as const
 async function joinedUnder(arena: Partial<Game['arena']>): Promise<Game> {
   const { p, r, them } = await joined();
   them.setArena(arena);
-  p.page.localStorage.removeItem('kirbyMelee.arena');
+  p.page.localStorage.removeItem('starMelee.arena');
   r.settle();
   return p.game;
 }

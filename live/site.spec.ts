@@ -9,11 +9,6 @@ import type { APIRequestContext, Page } from '@playwright/test';
 import { playAsAPlayer } from './as-a-player.ts';
 import { REPOSITORY } from './repository.ts';
 
-// A PR that changes this check runs it on the site as it is, which has the game under its old name until the rename is deployed. (Take this out after that.)
-test.beforeEach(async ({ page }) => {
-  await page.addInitScript(() => Object.defineProperty(window, 'kirbyMelee', { configurable: true, set: (g: Window['starMelee']) => { window.starMelee = g; } }));
-});
-
 /** Open the game with its clock stopped (as openGame does in e2e/fixtures.ts, but at any address). */
 async function open(page: Page, query: string): Promise<void> {
   await page.addInitScript(() => {

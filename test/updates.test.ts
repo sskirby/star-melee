@@ -166,7 +166,7 @@ test('a campaign given up on the usual difficulty does not stop it', async (t) =
 
 test('it stays while the browser\'s storage is too full for the campaign, and reloads once that is saved', async (t) => {
   const { p, wait, reloads } = await opened(t), { localStorage } = p.page, { setItem } = localStorage;
-  localStorage.setItem = (key, value) => { if (key === 'kirbyMelee.campaign') throw new Error('QuotaExceededError'); setItem(key, value); };
+  localStorage.setItem = (key, value) => { if (key === 'starMelee.campaign') throw new Error('QuotaExceededError'); setItem(key, value); };
   beganCampaign(p);
   await wait(LEFT_ALONE_MS);
   assert.equal(reloads(), 0);
@@ -274,7 +274,7 @@ test('a copy that is no release never asks', async (t) => {
 /** The page after a reload for NEWER, which turned out to be `release`. */
 async function reloaded(release: Release) {
   const p = await openGame();
-  p.page.sessionStorage.setItem('kirbyMelee.updatedTo', NEWER.id);
+  p.page.sessionStorage.setItem('starMelee.updatedTo', NEWER.id);
   p.game.release = release;
   p.tick(2);
 }

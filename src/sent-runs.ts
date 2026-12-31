@@ -13,7 +13,7 @@ export const parseSecrets = (text: string | null): SecretOfRun[] =>
   (parseList(text) as (Partial<SecretOfRun> | null)[]).flatMap((s) => (typeof s?.ship === 'string' && Number.isSafeInteger(s.seed) && isSecret(s.secret) ? [{ ship: s.ship, seed: s.seed!, secret: s.secret, ...(s.arrived === true && { arrived: true as const }), ...(Number.isSafeInteger(s.day) && { day: s.day }) }] : []));
 
 export class SentRuns extends SavedList<SecretOfRun> {
-  constructor() { super('kirbyMelee.sentRuns', parseSecrets, (a, b) => a.secret === b.secret); }
+  constructor() { super('starMelee.sentRuns', parseSecrets, (a, b) => a.secret === b.secret); }
 
   /** The secret to send a run with, kept from then on. The same each time: an earlier try may have arrived without our hearing of it. */
   secretOf({ ship, seed, day }: SentRun): SecretOfRun {

@@ -34,7 +34,7 @@ afterEach(() => { globalThis.fetch = fetch; mock.timers.reset(); });
 const loads = new Set<Promise<void>>();
 /** The game of the player who sent the runs with these ids and is called this now, once the list is there. */
 async function player(sent = [1, 2], name = 'Juno', day?: number): Promise<BareGame> {
-  const p = await openGame({ saved: { 'kirbyMelee.name': name, 'kirbyMelee.sentRuns': JSON.stringify(sent.map((id) => ({ ship: 'talon_interceptor', seed: id, secret: secretOf(id), arrived: true, ...(day && { day }) }))) } });
+  const p = await openGame({ saved: { 'starMelee.name': name, 'starMelee.sentRuns': JSON.stringify(sent.map((id) => ({ ship: 'talon_interceptor', seed: id, secret: secretOf(id), arrived: true, ...(day && { day }) }))) } });
   const { leaderboard } = p.game.gauntlet, load = leaderboard.load.bind(leaderboard);
   leaderboard.load = (...which) => {
     const loading = load(...which);

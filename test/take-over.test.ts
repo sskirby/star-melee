@@ -20,11 +20,11 @@ let dealt: string | undefined;
 
 /** On the map, with this many ships. */
 async function onMap({ fleet = 3, who = 'two' as 'one' | 'two' | 'crew', countdown = false } = {}): Promise<{ p: BareGame; c: Campaign }> {
-  const p = await openGame({ countdown, saved: dealt ? { 'kirbyMelee.campaign': dealt } : {} });
+  const p = await openGame({ countdown, saved: dealt ? { 'starMelee.campaign': dealt } : {} });
   p.game.setMode('campaign');
   if (dealt) p.game.startMatch();
   else setOut(p.game);
-  dealt ??= localStorage.getItem('kirbyMelee.campaign')!;
+  dealt ??= localStorage.getItem('starMelee.campaign')!;
   const c = wellEquipped(p.game.campaign.run!);
   c.state.fleet = SHIPS.slice(0, fleet).map((id) => ({ id, crew: c.builtOf(id).crew }));
   p.game.campaign.setWhoFlies(who);
@@ -194,7 +194,7 @@ async function loadedAgain() {
   c.state.ark = { ...c.state.flagship };
   p.game.campaign.onMap((x) => x.attackFlagship());
   assert.equal(ourShips(p), 2);
-  const again = await openGame({ saved: { ['kirbyMelee.campaign']: localStorage.getItem('kirbyMelee.campaign')! } });
+  const again = await openGame({ saved: { ['starMelee.campaign']: localStorage.getItem('starMelee.campaign')! } });
   again.game.setMode('campaign');
   again.game.startMatch();
   return again;
@@ -222,7 +222,7 @@ test('a battle that two are in is the same after the page is loaded again', asyn
 test('a change to one flying is kept at once', async () => {
   const p = await backOnMap();
   p.game.campaign.setWhoFlies('one');
-  assert.ok(!localStorage.getItem('kirbyMelee.campaign')!.includes('"pilots"'));
+  assert.ok(!localStorage.getItem('starMelee.campaign')!.includes('"pilots"'));
   assert.equal(p.game.campaign.run!.launches, 1);
 });
 

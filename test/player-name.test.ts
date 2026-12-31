@@ -71,7 +71,7 @@ function assertStarts(p: BareGame, id: string, first: string, ...later: string[]
 }
 /** Hosting, with a name of one's own and an opponent who has given none. */
 async function hosting() {
-  const p = await openGame({ saved: { 'kirbyMelee.name': 'Ann' } });
+  const p = await openGame({ saved: { 'starMelee.name': 'Ann' } });
   return { p, game: p.game, ...goOnline(p, 0) };
 }
 /** The same once the opponent has said that they are Sean. */
@@ -192,7 +192,7 @@ test('a spectator sees both names, and "Player 2" for a player who gave none', a
 });
 
 test('two at one keyboard, and one against the computer, are named as ever', async () => {
-  const p = await openGame({ saved: { 'kirbyMelee.name': 'Ann' } }), { game } = p;
+  const p = await openGame({ saved: { 'starMelee.name': 'Ann' } }), { game } = p;
   p.assertSays('players', 'Player 1', 'Player 2');
   assert.equal(p.all('id="picker-name"').length, 0);
   game.startMatch({ ships: game.config.ships.slice(0, 2).map((s) => s.id), humans: [true, true], seed: 1 });
@@ -223,7 +223,7 @@ test('the browser remembers the name, as far as it is one, and forgets it once t
   p.game.setMyName('');
   p = await openGame({ saved: p.page.localStorage.all() });
   assert.equal(p.game.myName, '');
-  assert.equal((await openGame({ saved: { 'kirbyMelee.name': '\u202e' + LONGEST + 'more' } })).game.myName, LONGEST);
+  assert.equal((await openGame({ saved: { 'starMelee.name': '\u202e' + LONGEST + 'more' } })).game.myName, LONGEST);
 });
 
 test('a name changed in the picker is told once the box is left, and only if it is another', async () => {

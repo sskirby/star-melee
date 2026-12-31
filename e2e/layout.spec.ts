@@ -44,7 +44,7 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
     await noPixels(page);
     await page.addInitScript(() => { Object.defineProperty(document, 'fullscreenEnabled', { value: true }); }); // (its button is there then)
     await page.addInitScript(() => { Element.prototype.requestFullscreen = async () => {}; }); // (a page that goes full screen has a size of its own)
-    await page.addInitScript(() => localStorage.setItem('kirbyMelee.settings', JSON.stringify({ frameRate: true, shipMarks: 'on' }))); // (the boxes over a fight are wider with a marker)
+    await page.addInitScript(() => localStorage.setItem('starMelee.settings', JSON.stringify({ frameRate: true, shipMarks: 'on' }))); // (the boxes over a fight are wider with a marker)
     await openGame(page, options);
     await page.evaluate(() => window.starMelee.setRendering(false));
   };
@@ -147,7 +147,7 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
   });
 
   test('the menu of a gauntlet: for two, of today, and with full lists of runs', async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem('kirbyMelee.gauntlet', JSON.stringify(Array.from({ length: 10 }, (_, i) => ({ at: i, ship: 'talon_interceptor', points: 900 - i, won: 7, of: 8, upgrades: ['reactor', 'gyros', 'engine', 'armor', 'stripped', 'bunks'], repairs: 1 })))));
+    await page.addInitScript(() => localStorage.setItem('starMelee.gauntlet', JSON.stringify(Array.from({ length: 10 }, (_, i) => ({ at: i, ship: 'talon_interceptor', points: 900 - i, won: 7, of: 8, upgrades: ['reactor', 'gyros', 'engine', 'armor', 'stripped', 'bunks'], repairs: 1 })))));
     await page.route(/workers\.dev\/runs/, (route) => route.fulfill({ json: { runs: Array.from({ length: 30 }, (_, i) => ({ id: i + 1, name: `Christopher L ${i}`, ship: 'basilica_dreadnought', points: 3000 - i, won: 8, of: 8, upgrades: ['gyros'], repairs: 1, at: i, balance: 1 })) }, headers: { 'access-control-allow-origin': '*' } }));
     const opponents = ['formic_breaker', 'torch_corvette', 'variable_kestrel', 'grid_lightjet', 'red_marlin', 'teardrop_probe', 'golden_improbability', 'zealot_lantern'];
     await page.route(/\/runs\/daily/, (route) => route.fulfill({ json: { today: 20811, left: 3_600_000, run: { day: 20811, seed: 3, ship: 'chrome_raider', opponents }, runs: [] }, headers: { 'access-control-allow-origin': '*' } }));
@@ -283,9 +283,9 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
         return { upgrade: upgrade.graft ? { ...upgrade, description: `${does[from]}. In place of your ${own}` } : upgrade };
       });
     };
-    await page.addInitScript(() => localStorage.setItem('kirbyMelee.gauntlet', JSON.stringify(Array.from({ length: 10 }, (_, i) => ({ at: i, ship: 'talon_interceptor', points: 900 - i, won: 7, of: 8, upgrades: ['reactor'], repairs: 1 })))));
+    await page.addInitScript(() => localStorage.setItem('starMelee.gauntlet', JSON.stringify(Array.from({ length: 10 }, (_, i) => ({ at: i, ship: 'talon_interceptor', points: 900 - i, won: 7, of: 8, upgrades: ['reactor'], repairs: 1 })))));
     // Every ship has its longest record.
-    await page.addInitScript((ids) => localStorage.setItem('kirbyMelee.gauntletShips', JSON.stringify(Object.fromEntries(ids.map((id) => [id, { points: 88888, cleared: true }])))), config.ships.map((s) => s.id));
+    await page.addInitScript((ids) => localStorage.setItem('starMelee.gauntletShips', JSON.stringify(Object.fromEntries(ids.map((id) => [id, { points: 88888, cleared: true }])))), config.ships.map((s) => s.id));
     await open(page);
     await soundOn(page);
     await page.evaluate(() => window.starMelee.setMode('gauntlet'));
@@ -396,7 +396,7 @@ for (const device of ['computer', 'touch'] as const) test.describe(device === 't
   });
 
   test('the campaign', async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem('kirbyMelee.campaignStarts', JSON.stringify({ unlocked: ['wing-leaders', 'one-small-ship', 'with-unlikely', 'with-alliance'], wins: { first: { easy: 100 }, 'one-small-ship': { normal: 100 }, 'with-unlikely': { normal: 100 } } })));
+    await page.addInitScript(() => localStorage.setItem('starMelee.campaignStarts', JSON.stringify({ unlocked: ['wing-leaders', 'one-small-ship', 'with-unlikely', 'with-alliance'], wins: { first: { easy: 100 }, 'one-small-ship': { normal: 100 }, 'with-unlikely': { normal: 100 } } })));
     await open(page);
     await soundOn(page);
     await page.evaluate(() => { const g = window.starMelee; g.setMode('campaign'); g.campaign.pickDifficulty('easy'); });

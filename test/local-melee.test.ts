@@ -84,7 +84,7 @@ test('any seat but player 1\'s can be emptied, down to two', async () => {
 });
 
 test('by touch alone nobody can join: a remembered player 2 is a computer, and there is no button for one', async () => {
-  const saved = { 'kirbyMelee.picks': JSON.stringify({ mode: 'melee', players: [], crowd: [{ human: true }, { human: true, skill: 'hard' }] }) };
+  const saved = { 'starMelee.picks': JSON.stringify({ mode: 'melee', players: [], crowd: [{ human: true }, { human: true, skill: 'hard' }] }) };
   assert.deepEqual(seats(await openGame({ saved })), ['person', 'person']);
   const p = await openGame({ saved, touch: true });
   assert.deepEqual(seats(p), ['person', 'hard']);
@@ -92,7 +92,7 @@ test('by touch alone nobody can join: a remembered player 2 is a computer, and t
   p.game.seating.addSeat('player 2');
   assert.deepEqual(seats(p), ['person', 'hard']);
   // Nor when the menu was on something else.
-  const duel = await openGame({ saved: { 'kirbyMelee.picks': JSON.stringify({ mode: 'duel', players: [], crowd: [{}, { human: true }] }) }, touch: true });
+  const duel = await openGame({ saved: { 'starMelee.picks': JSON.stringify({ mode: 'duel', players: [], crowd: [{}, { human: true }] }) }, touch: true });
   duel.game.setMode('melee');
   assert.deepEqual(seats(duel), ['person', 'normal']);
 });
@@ -182,7 +182,7 @@ test('what makes no sense in a remembered seat is left out', () => {
   assert.deepEqual(parseLocalChoices('{"players":[],"crowd":[null,{"human":1,"skill":"godlike","budget":"x"},{"human":true}]}').crowd, [{}, {}, { human: true }]);
 });
 
-const visitWithCrowd = (crowd: string) => openGame({ saved: { 'kirbyMelee.picks': `{"mode":"melee","players":[],"crowd":${crowd}}` } });
+const visitWithCrowd = (crowd: string) => openGame({ saved: { 'starMelee.picks': `{"mode":"melee","players":[],"crowd":${crowd}}` } });
 
 test('of more remembered seats than four only four are taken, and none past the second for a person', async () => {
   const odd = await visitWithCrowd('[{},{},{},{"human":true},{},{}]');
@@ -194,7 +194,7 @@ test('a melee has at least two seats, even if none are remembered', async () => 
 });
 
 /** The seats as this browser remembers them. */
-const remembered = (p: BareGame) => parseLocalChoices(p.page.localStorage.all()['kirbyMelee.picks']).crowd;
+const remembered = (p: BareGame) => parseLocalChoices(p.page.localStorage.all()['starMelee.picks']).crowd;
 
 test('a budget nobody changed is not remembered, so that a tweak of the usual one counts', async () => {
   const { p, game } = await withPlayer2();

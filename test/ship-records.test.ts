@@ -6,7 +6,7 @@ import { inALine } from './helpers.ts';
 import { mergedRecords, parseShipRecords, withRuns } from '../src/ship-records.ts';
 import { saveShipRecord } from '../src/choices.ts';
 
-const TALON = 'talon_interceptor', KEY = 'kirbyMelee.gauntletShips';
+const TALON = 'talon_interceptor', KEY = 'starMelee.gauntletShips';
 const run = (points: number, won = 2) => ({ ship: TALON, points, won, of: 8 });
 
 test('a ship keeps the best points of its runs', () => {
@@ -112,7 +112,7 @@ test('what the page knows is kept where the browser has lost it', async () => {
 });
 
 test('a daily run from before the records were kept counts', async () => {
-  const p = await openGame({ saved: { 'kirbyMelee.dayRuns': JSON.stringify([{ day: 1, runs: [{ at: 1, ship: TALON, points: 800, won: 8, of: 8, upgrades: [], repairs: 0 }] }]) } });
+  const p = await openGame({ saved: { 'starMelee.dayRuns': JSON.stringify([{ day: 1, runs: [{ at: 1, ship: TALON, points: 800, won: 8, of: 8, upgrades: [], repairs: 0 }] }]) } });
   assert.deepEqual(p.game.gauntlet.shipRecords[TALON], { points: 800, cleared: true });
 });
 
@@ -122,6 +122,6 @@ test('the count stands beside the player\'s column, and on a phone with the list
 });
 
 test('a run from before the records were kept counts', async () => {
-  const p = await openGame({ saved: { 'kirbyMelee.gauntlet': JSON.stringify([{ at: 1, ship: TALON, points: 800, won: 8, of: 8, upgrades: [], repairs: 0 }]) } });
+  const p = await openGame({ saved: { 'starMelee.gauntlet': JSON.stringify([{ at: 1, ship: TALON, points: 800, won: 8, of: 8, upgrades: [], repairs: 0 }]) } });
   assert.deepEqual(p.game.gauntlet.shipRecords[TALON], { points: 800, cleared: true });
 });

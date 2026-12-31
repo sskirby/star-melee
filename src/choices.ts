@@ -27,22 +27,22 @@ import type { Settings } from './settings.ts';
 import { checkKeys, isKeyLayout, isLetters } from './key-layouts.ts';
 import { newId } from './util.ts';
 
-const ARENA_KEY = 'kirbyMelee.arena';
+const ARENA_KEY = 'starMelee.arena';
 /** Where the hazard level was kept, before there was more to pick for the arena. */
-const HAZARD_KEY = 'kirbyMelee.hazards';
-const LOCAL_KEY = 'kirbyMelee.picks';
-const SETTINGS_KEY = 'kirbyMelee.settings';
+const HAZARD_KEY = 'starMelee.hazards';
+const LOCAL_KEY = 'starMelee.picks';
+const SETTINGS_KEY = 'starMelee.settings';
 /** Where the camera shake was kept (on / off) before there was a Settings page. */
-const SHAKE_KEY = 'kirbyMelee.cameraShake';
-const VISITED_KEY = 'kirbyMelee.visited';
-const NAME_KEY = 'kirbyMelee.name';
-const RUNS_KEY = 'kirbyMelee.gauntlet';
-const SHIP_RECORDS_KEY = 'kirbyMelee.gauntletShips';
-const COOP_RUNS_KEY = 'kirbyMelee.coopRuns';
-const DAY_RUNS_KEY = 'kirbyMelee.dayRuns';
-const HOME_HINT_KEY = 'kirbyMelee.homeScreenHint';
+const SHAKE_KEY = 'starMelee.cameraShake';
+const VISITED_KEY = 'starMelee.visited';
+const NAME_KEY = 'starMelee.name';
+const RUNS_KEY = 'starMelee.gauntlet';
+const SHIP_RECORDS_KEY = 'starMelee.gauntletShips';
+const COOP_RUNS_KEY = 'starMelee.coopRuns';
+const DAY_RUNS_KEY = 'starMelee.dayRuns';
+const HOME_HINT_KEY = 'starMelee.homeScreenHint';
 /** In the tab's own storage, which a reload keeps, and in the browser's, for a tab that was closed: another tab may play in another room. */
-const SEAT_KEY = 'kirbyMelee.seat';
+const SEAT_KEY = 'starMelee.seat';
 
 /** What is remembered of one player's column of the menu. */
 export type PlayerChoice = Pick<PlayerPick, 'ship' | 'human' | 'target' | 'skill' | 'sort'>;
@@ -251,7 +251,7 @@ export interface RoomToReopen {
 }
 
 /** In this tab only: another may host a room of its own. */
-const ROOM_KEY = 'kirbyMelee.room';
+const ROOM_KEY = 'starMelee.room';
 /** A page that comes back later than this was not just reloading. */
 const REOPEN_WITHIN_MS = 60_000;
 

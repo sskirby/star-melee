@@ -22,7 +22,7 @@ declare global {
 /** The mods of an ark with three launch bays that can be called for anything. */
 export const WELL_EQUIPPED = [{ id: 'bays', level: 2 }, ...['crates', 'guns', 'scramble'].map((id) => ({ id, level: 1 }))];
 
-export const TWEAKS_KEY = 'kirby-melee.tweaks';
+export const TWEAKS_KEY = 'starMelee.tweaks';
 
 /** The seed of what the game draws by chance. (Playwright's workers take it from the process that starts them.) */
 const chance = chanceSeed();
@@ -75,7 +75,7 @@ export async function openGame(page: Page, { tweaks, site = '/', query = '', ref
     await page.addInitScript(([key, files]) => {
       // Only seed once, so reloads see what the page itself saved.
       if (!sessionStorage.getItem('seeded')) {
-        localStorage.setItem(key, JSON.stringify({ format: 'kirby-melee-tweaks', version: 1, configVersion: 1, files }));
+        localStorage.setItem(key, JSON.stringify({ format: 'star-melee-tweaks', version: 1, configVersion: 1, files }));
         sessionStorage.setItem('seeded', '1');
       }
     }, [TWEAKS_KEY, tweaks] as const);

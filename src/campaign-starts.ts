@@ -89,7 +89,7 @@ export function parseRecord(text: string | null): StartsRecord {
   return { unlocked: ids(kept.unlocked), wins, best: counts(kept.best, 1) };
 }
 
-const KEY = 'kirbyMelee.campaignStarts';
+const KEY = 'starMelee.campaignStarts';
 
 export class StartsStore {
   /** What the browser wouldn't take (storage blocked or full). It lasts until the page closes. */

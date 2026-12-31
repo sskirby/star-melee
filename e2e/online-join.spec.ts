@@ -225,7 +225,7 @@ test('only a reload opens an outdated host\'s room again: not one after Cancel, 
   await noPixels(page);
   await page.routeWebSocket(/peerjs/, () => {});
   await openGame(page);
-  const kept = () => page.evaluate(() => sessionStorage.getItem('kirbyMelee.room'));
+  const kept = () => page.evaluate(() => sessionStorage.getItem('starMelee.room'));
   const ask = () => page.evaluate(() => window.starMelee.leaveOnline({ reason: 'Old.', reload: true, reopen: { code: 'ABCDE', token: 'x' } }));
   const shown = () => page.evaluate(() => { const k = window.starMelee; return k && [k.overlay, k.lobby.role, k.lobby.again?.code]; });
   await ask();
@@ -246,10 +246,10 @@ test('only a reload opens an outdated host\'s room again: not one after Cancel, 
   // One who has turned to another tab by now, whose page gets no more paints, opens it all the same.
   await ask();
   await page.addInitScript((key) => {
-    localStorage.setItem(key, JSON.stringify({ format: 'kirby-melee-tweaks', version: 1, configVersion: 1, files: { 'config/game.json': { arena: { width: 3000 } } } }));
+    localStorage.setItem(key, JSON.stringify({ format: 'star-melee-tweaks', version: 1, configVersion: 1, files: { 'config/game.json': { arena: { width: 3000 } } } }));
     window.requestAnimationFrame = () => 0;
     const { setItem } = Storage.prototype;
-    Storage.prototype.setItem = function (key, value) { if (key === 'kirbyMelee.starting') document.documentElement.dataset.marks = `${document.documentElement.dataset.marks ?? ''}x`; setItem.call(this, key, value); };
+    Storage.prototype.setItem = function (key, value) { if (key === 'starMelee.starting') document.documentElement.dataset.marks = `${document.documentElement.dataset.marks ?? ''}x`; setItem.call(this, key, value); };
     Object.defineProperty(document, 'hidden', { get: () => true });
   }, TWEAKS_KEY);
   await page.goto('/?notelemetry');

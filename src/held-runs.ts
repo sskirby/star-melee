@@ -25,7 +25,7 @@ export function parseHeld(text: string | null): HeldRun[] {
 }
 
 export class HeldRuns extends SavedList<HeldRun> {
-  constructor() { super('kirbyMelee.heldRuns', parseHeld, (a, b) => sameRun(a.run, b.run)); }
+  constructor() { super('starMelee.heldRuns', parseHeld, (a, b) => sameRun(a.run, b.run)); }
 
   add(run: SentRun): void { this.write([...this.read().filter((h) => !sameRun(h.run, run)), { run, at: Date.now() }].slice(-MAX_HELD)); }
 

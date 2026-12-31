@@ -155,7 +155,7 @@ test.describe('saved tweaks that hang the page', () => {
   // Not with openGame, which takes over the clock.
   const start = async (page: Page, tweaks: object, query = '') => {
     await noPixels(page);
-    await page.addInitScript(([key, files]) => localStorage.setItem(key, JSON.stringify({ format: 'kirby-melee-tweaks', version: 1, configVersion: 1, files })), [TWEAKS_KEY, tweaks] as const);
+    await page.addInitScript(([key, files]) => localStorage.setItem(key, JSON.stringify({ format: 'star-melee-tweaks', version: 1, configVersion: 1, files })), [TWEAKS_KEY, tweaks] as const);
     await page.goto(`/${query}`);
     await page.waitForFunction(() => window.starMelee, null, { polling: 100 }); // (not on frames, as there may be none)
   };
@@ -171,7 +171,7 @@ test.describe('saved tweaks that hang the page', () => {
   });
 
   test('are left out without losing an invite', async ({ page }) => {
-    await page.addInitScript(() => { if (!location.search.includes('notweaks')) sessionStorage.setItem('kirbyMelee.starting', '1'); });
+    await page.addInitScript(() => { if (!location.search.includes('notweaks')) sessionStorage.setItem('starMelee.starting', '1'); });
     await openGame(page, { tweaks: TWEAKS, query: '?join=ABCDE', wait: false });
     await page.route(/peerjs\.com/, (route) => route.abort());
     await Promise.all([page.waitForURL(/notweaks/), page.click('#btn-fatal-notweaks')]);
@@ -183,7 +183,7 @@ test.describe('saved tweaks that hang the page', () => {
     await page.addInitScript(() => {
       const { getContext } = HTMLCanvasElement.prototype;
       HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, ...args: Parameters<typeof getContext>) {
-        (window as { markThen?: string | null }).markThen ??= sessionStorage.getItem('kirbyMelee.starting');
+        (window as { markThen?: string | null }).markThen ??= sessionStorage.getItem('starMelee.starting');
         return getContext.apply(this, args);
       } as typeof getContext;
     });
@@ -200,7 +200,7 @@ test.describe('saved tweaks that hang the page', () => {
     });
     await start(page, TWEAKS);
     await page.waitForFunction(() => window.starMelee.played === 1, null, { polling: 100 });
-    expect(await page.evaluate(() => sessionStorage.getItem('kirbyMelee.starting'))).toBe('1');
+    expect(await page.evaluate(() => sessionStorage.getItem('starMelee.starting'))).toBe('1');
     await page.evaluate(() => { window.starMelee.last = performance.now(); }); // (however slow this machine is)
     await page.reload();
     await page.waitForFunction(() => window.starMelee, null, { polling: 100 });
@@ -223,9 +223,22 @@ test.describe('saved tweaks that hang the page', () => {
 
   test('a game that got going is not taken for one that hung', async ({ page }) => {
     await start(page, TWEAKS);
-    await page.waitForFunction(() => sessionStorage.getItem('kirbyMelee.starting') === null, null, { timeout: 30_000 });
+    await page.waitForFunction(() => sessionStorage.getItem('starMelee.starting') === null, null, { timeout: 30_000 });
     await page.reload();
     await page.waitForFunction(() => window.starMelee);
     await expect(page.locator('#fatal')).toHaveCount(0);
   });
+});
+
+test('what was saved under the game\'s old name is there from the first frame', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('kirbyMelee.name', 'Ann');
+    localStorage.setItem('kirbyMelee.volume', '0.25');
+    localStorage.setItem('kirbyMelee.settings', '{"frameRate":true}');
+    localStorage.setItem('kirby-melee.tweaks', JSON.stringify({ format: 'kirby-melee-tweaks', version: 1, configVersion: 1, files: { 'config/ships/talon_interceptor.json': { crew: 55 } } }));
+  });
+  await openGame(page);
+  expect(await page.evaluate(() => { const g = window.starMelee; return [g.myName, g.sound.volume, g.ship('talon_interceptor').crew]; })).toEqual(['Ann', 0.25, 55]);
+  await page.evaluate(() => window.starMelee.startMatch({ ships: ['talon_interceptor', 'iron_swarm'], humans: [true, true], seed: 1 }));
+  await expect(page.locator('#fps'), 'a setting, which is read as the files load').toBeAttached();
 });

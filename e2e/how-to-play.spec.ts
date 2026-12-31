@@ -24,7 +24,7 @@ test('the button is pointed out on the first visit only, until it is pressed', a
   await waitForGame(page);
   await expect(button, 'the second visit').not.toContainText('New here?');
   // Someone who saved anything before the game kept track of visits. (Other games may share the address.)
-  for (const [key, isNew] of [['kirbyMelee.hazards', false], ['kirby-melee.tweaks', false], ['kirbyMelee.muted', false], ['another-game', true]] as const) {
+  for (const [key, isNew] of [['starMelee.hazards', false], ['starMelee.tweaks', false], ['kirbyMelee.muted', false], ['another-game', true]] as const) {
     await page.evaluate((key) => { localStorage.clear(); localStorage.setItem(key, '1'); }, key);
     await page.reload();
     await waitForGame(page);

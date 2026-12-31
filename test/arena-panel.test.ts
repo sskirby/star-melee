@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { openGame, words, type BareGame } from './bare-game.ts';
 import { NORMAL_CUSTOM } from '../src/custom-hazards.ts';
 
-const ARENA_KEY = 'kirbyMelee.arena';
+const ARENA_KEY = 'starMelee.arena';
 /** The game with the panel for each hazard open, by way of the mode's options. */
 async function custom(saved?: Record<string, string>): Promise<BareGame> {
   const p = await openGame(saved ? { saved } : {});
@@ -96,7 +96,7 @@ test('the browser remembers the rule and the hazards', async () => {
 });
 
 test('a hazard level saved before it was kept with the arena still counts', async () => {
-  assert.deepEqual((await openGame({ saved: { 'kirbyMelee.hazards': 'low' } })).game.arena, { hazards: 'low', rule: null });
+  assert.deepEqual((await openGame({ saved: { 'starMelee.hazards': 'low' } })).game.arena, { hazards: 'low', rule: null });
 });
 
 for (const junk of ['{', '5', '{"hazards":{"centre":"moon"},"rule":null}']) test(`a saved arena that reads ${junk} is the usual one`, async () => {

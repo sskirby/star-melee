@@ -9,7 +9,7 @@ import { MAX_HELD } from '../src/held-runs.ts';
 import { parseUnsent } from '../src/unsent-runs.ts';
 import type { SentRun } from '../src/sent-run.ts';
 
-const KEY = 'kirbyMelee.unsentRuns';
+const KEY = 'starMelee.unsentRuns';
 const run = (seed: number, release = 'a'.repeat(40)): SentRun => ({ release, ship: 'talon_interceptor', seed, picks: [0], keys: 'AAAA', points: 9 });
 /** When they were sent: just now. */
 const AT = Date.now(), DAY = 24 * 60 * 60_000;
@@ -773,7 +773,7 @@ async function nameless(): Promise<{ p: BareGame; mine: SentRun }> {
   assert.equal(asked.length, 0);
   return { p, mine: game.gauntlet.toSend! };
 }
-const HELD = 'kirbyMelee.heldRuns';
+const HELD = 'starMelee.heldRuns';
 
 test('a run finished with no name is kept, and goes once one is given on the menu', async () => {
   const { p, mine } = await nameless(), { game } = p;

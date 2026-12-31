@@ -62,7 +62,7 @@ test('the room to open again after a reload is asked for once, and only just aft
   now += 61_000;
   assert.equal(takeRoomToReopen(), null, 'a tab opened again much later');
   for (const junk of ['[broken', 'null', '7', `{"code":5,"at":${now}}`, '{"code":"ABCDE"}']) {
-    kept.set('kirbyMelee.room', junk);
+    kept.set('starMelee.room', junk);
     assert.equal(takeRoomToReopen(), null, junk);
   }
 });

@@ -41,7 +41,7 @@ export function parseUnsent(text: string | null): UnsentRun[] {
 }
 
 export class UnsentRuns extends SavedList<UnsentRun> {
-  constructor() { super('kirbyMelee.unsentRuns', parseUnsent, (a, b) => sameRun(a.run, b.run)); }
+  constructor() { super('starMelee.unsentRuns', parseUnsent, (a, b) => sameRun(a.run, b.run)); }
 
   /** Those that are still to be sent. */
   get waiting(): readonly UnsentRun[] { return this.all.filter((u) => !u.over); }

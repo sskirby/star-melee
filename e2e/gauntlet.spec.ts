@@ -108,7 +108,7 @@ for (const [where, viewport, hasTouch] of [['a full list', { width: 960, height:
     test.use({ viewport, hasTouch, isMobile: hasTouch });
 
     test('a run opened at the bottom scrolls into sight', async ({ page }) => {
-      await page.addInitScript(() => localStorage.setItem('kirbyMelee.gauntlet', JSON.stringify(Array.from({ length: 10 }, (_, i) => ({ at: i, ship: 'talon_interceptor', points: 900 - i, won: 7, of: 8, upgrades: ['reactor', 'gyros', 'engine', 'armor', 'stripped', 'bunks'], repairs: 1 })))));
+      await page.addInitScript(() => localStorage.setItem('starMelee.gauntlet', JSON.stringify(Array.from({ length: 10 }, (_, i) => ({ at: i, ship: 'talon_interceptor', points: 900 - i, won: 7, of: 8, upgrades: ['reactor', 'gyros', 'engine', 'armor', 'stripped', 'bunks'], repairs: 1 })))));
       await openGame(page);
       await page.evaluate(() => window.starMelee.setMode('gauntlet'));
       const last = page.locator('.best-runs li').last().getByRole('button');
@@ -131,7 +131,7 @@ const answerDaily = async (page: Page, more: object = {}) => {
 test('from the list of the day before to the settings for another name, and back to the same line', async ({ page }) => {
   const secret = '1'.repeat(32), mark = (await hashOf(secret)).slice(0, MARK_LENGTH);
   await answerDaily(page, { mark, standIn: true });
-  await page.addInitScript((secret) => localStorage.setItem('kirbyMelee.sentRuns', JSON.stringify([{ ship: 'iron_swarm', seed: 1, secret, arrived: true }])), secret);
+  await page.addInitScript((secret) => localStorage.setItem('starMelee.sentRuns', JSON.stringify([{ ship: 'iron_swarm', seed: 1, secret, arrived: true }])), secret);
   await openGauntlet(page);
   await page.getByRole('button', { name: 'Today\'s run' }).click();
   await page.getByRole('button', { name: 'The day before' }).click();
@@ -234,7 +234,7 @@ test('a player sees a mark on a run whose name was replaced, and gives it theirs
     if (rename) asked.push(route.request().postDataJSON());
     return route.fulfill({ json: rename ? { renamed: true } : { runs: [run] }, headers: { 'access-control-allow-origin': '*' } });
   });
-  await page.addInitScript((secret) => localStorage.setItem('kirbyMelee.sentRuns', JSON.stringify([{ ship: 'red_marlin', seed: 1, secret, arrived: true }])), secret);
+  await page.addInitScript((secret) => localStorage.setItem('starMelee.sentRuns', JSON.stringify([{ ship: 'red_marlin', seed: 1, secret, arrived: true }])), secret);
   await openGauntlet(page);
   await page.getByRole('button', { name: 'Leaderboard' }).click();
   await expect(page.locator('.stand-in')).toHaveAttribute('title', /looked rude/);
@@ -416,7 +416,7 @@ test('the leaderboard: look at it from the menu, and send a run to it under a ty
   await page.locator('#btn-settings').click();
   await page.locator('#settings-name').pressSequentially('Kim');
   const sentBefore = sent.length;
-  expect(await page.evaluate(() => localStorage.getItem('kirbyMelee.heldRuns'))).not.toBeNull(); // the name may be half typed
+  expect(await page.evaluate(() => localStorage.getItem('starMelee.heldRuns'))).not.toBeNull(); // the name may be half typed
   await page.locator('#btn-settings-close').click();
   await expect.poll(() => sent.slice(sentBefore), { timeout: 15_000 }).toContain('Kim');
 });

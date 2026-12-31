@@ -375,12 +375,12 @@ test('what does nothing beside a market is pointed out', () => {
 /** A new campaign as it is kept, once it has been dealt out: each test that follows goes on with it, which is quicker. */
 let dealt: string | undefined;
 async function atMarket(): Promise<{ p: BareGame; c: Campaign }> {
-  const p = await openGame({ saved: dealt ? { 'kirbyMelee.campaign': dealt } : {} });
+  const p = await openGame({ saved: dealt ? { 'starMelee.campaign': dealt } : {} });
   p.game.config.campaign.map.rare = 99; // (as a tweak would, without the config being read all over again for each test)
   p.game.setMode('campaign');
   if (dealt) p.game.startMatch();
   else setOut(p.game);
-  dealt ??= localStorage.getItem('kirbyMelee.campaign')!;
+  dealt ??= localStorage.getItem('starMelee.campaign')!;
   const c = p.game.campaign.run!, place = c.state.places.find((x) => x.kind === 'market')!, beside = c.freeHexes.find((h) => hexDistance(h, place) === 1)!;
   c.state.ark = beside;
   c.state.terrain = [];

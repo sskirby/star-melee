@@ -177,7 +177,7 @@ test('export, then import into a fresh browser', async ({ page, browser }) => {
   await openEditor(page);
   const [download] = await Promise.all([page.waitForEvent('download'), page.click('#tweaks .btn-export')]);
   const exported = await readFile(await download.path(), 'utf8');
-  expect(JSON.parse(exported)).toMatchObject({ format: 'kirby-melee-tweaks', configVersion: CONFIG_VERSION, files: { [TALON]: { crew: 55 } } });
+  expect(JSON.parse(exported)).toMatchObject({ format: 'star-melee-tweaks', configVersion: CONFIG_VERSION, files: { [TALON]: { crew: 55 } } });
 
   const ctx = await browser.newContext();
   const other = await ctx.newPage();
@@ -193,7 +193,7 @@ test('export, then import into a fresh browser', async ({ page, browser }) => {
 });
 
 const withCrew = (text: string, crew: number) => text.replace(/"crew": \d+/, `"crew": ${crew}`);
-const tweaksFile = (files: object, configVersion = CONFIG_VERSION) => ({ name: 'tweaks.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ format: 'kirby-melee-tweaks', version: 1, configVersion, files })) });
+const tweaksFile = (files: object, configVersion = CONFIG_VERSION) => ({ name: 'tweaks.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ format: 'star-melee-tweaks', version: 1, configVersion, files })) });
 
 test('a tweak that breaks startup offers a way out', async ({ page }) => {
   await openGame(page, { tweaks: { [TALON]: { primary: { type: 'bogus' } } }, wait: false });
@@ -520,7 +520,7 @@ const XSS = '<img src=x onerror="window.__pwned=1">';
 test('an imported file with script in it is refused, and text is shown as text', async ({ page }) => {
   await openGame(page);
   await toEditor(page);
-  const bad = { format: 'kirby-melee-tweaks', version: 1, configVersion: 1, files: { [TALON]: { score: XSS } } };
+  const bad = { format: 'star-melee-tweaks', version: 1, configVersion: 1, files: { [TALON]: { score: XSS } } };
   await page.setInputFiles('#tweaks .import-file', { name: 'evil.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(bad)) });
   await expect(page.locator('#tweaks .status')).toHaveText(/score must be a number/);
   const badColor = { ...bad, files: { 'config/game.json': { render: { playerColors: ['red;}</style><script>', '#fff'] } } } };

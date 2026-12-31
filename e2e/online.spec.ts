@@ -337,7 +337,7 @@ test('a host cannot run script on the guest through its tweaks', async ({ browse
 
   expect(await g.evaluate(() => window.__pwned)).toBeUndefined();
   // The host's tweaks were never saved on the guest.
-  expect(await g.evaluate(() => JSON.parse(localStorage.getItem('kirby-melee.tweaks')!).files)).toEqual({ 'config/game.json': { arena: { width: 3000 } } });
+  expect(await g.evaluate(() => JSON.parse(localStorage.getItem('starMelee.tweaks')!).files)).toEqual({ 'config/game.json': { arena: { width: 3000 } } });
   await host.context.close();
   await guest.context.close();
 });

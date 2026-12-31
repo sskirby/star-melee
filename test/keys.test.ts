@@ -399,7 +399,7 @@ test('what replaces earlier custom keys says so, once', async () => {
 /** Keys saved without one to go down with for player 1, who is then given the key for sound. */
 async function soundTaken() {
   const { down: _, ...noDown } = one;
-  const p = await openGame({ saved: { 'kirbyMelee.settings': JSON.stringify({ keyLayout: 'custom', customKeys: { players: [noDown, two] } }) } });
+  const p = await openGame({ saved: { 'starMelee.settings': JSON.stringify({ keyLayout: 'custom', customKeys: { players: [noDown, two] } }) } });
   p.game.openSidePage('keys');
   assert.equal(give(p, { player: 0, use: 'down' }, 'KeyM'), 'Player 1, menu down: now M. Sound: now none.');
   return p;
@@ -474,7 +474,7 @@ test('saved keys that make no sense are left out', async () => {
   for (const bad of [null, 7, {}, { players: [one] }, { players: [one, { ...two, thrust: 'Up' }] }, { players: [one, null] }, { mute: 7 }]) assert.equal(checkKeys(bad), null, JSON.stringify(bad));
   const { down: _, ...noDown } = one;
   assert.deepEqual(checkKeys({ players: [noDown, two], junk: 1 }), { players: [noDown, two] });
-  const p = await openGame({ saved: { 'kirbyMelee.settings': '{"keyLayout":"custom","letters":"dvorak"}' } });
+  const p = await openGame({ saved: { 'starMelee.settings': '{"keyLayout":"custom","letters":"dvorak"}' } });
   assert.deepEqual([settings().keyLayout, settings().letters], ['any', 'auto']);
   assert.deepEqual(keys(p), controls);
 });

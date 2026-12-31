@@ -497,7 +497,7 @@ test('with one ship chosen, the list goes on to the next, and closes after the l
 test('a choice that is made is saved at once', async () => {
   const { c, mode } = await trusted();
   mode.pickShip(shipPick(c)!.ships[0].id);
-  assert.equal(JSON.parse(localStorage.getItem('kirbyMelee.campaign')!).factions[0].step, 1);
+  assert.equal(JSON.parse(localStorage.getItem('starMelee.campaign')!).factions[0].step, 1);
 });
 
 test('ships to build are listed from the cheapest to the dearest', async () => {
