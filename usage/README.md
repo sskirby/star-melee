@@ -108,8 +108,8 @@ An address can send 20 messages a minute. The free plan allows the whole account
 refuses everything beyond until midnight UTC. So this service takes 50,000 rows a day, and leaves the rest to the leaderboard. A match of two ships is 6.
 Nothing is ever charged.
 
-Counting the totals reads each row of the database some 20 times, so they are kept for an hour, and for longer once that would come to more than 2 million rows a day.
-From 125,000 rows on (some 20,000 duels) they are counted no more, and the page keeps showing the last ones. Then delete old rows, and those of `rows_written_by_day` too, as these say how many there are. Or make counting cheaper, and raise `MOST_TO_COUNT` (`usage/totals.ts`).
+Counting the totals reads each visit, match, fight and ship some 20 times, so they are kept for an hour, and for longer once that would come to more than 2 million rows a day.
+From 125,000 rows on (some 20,000 duels, or fewer with much online play, as the steps of online games count there too) they are counted no more, and the page keeps showing the last ones. Then delete old rows, and those of `rows_written_by_day` too, as these say how many there are. Or make counting cheaper, and raise `MOST_TO_COUNT` (`usage/totals.ts`).
 
 The database holds 500 MB. Once it is full, nothing more is kept until old rows are deleted by hand.
 
