@@ -8,16 +8,15 @@ import { matchesAtLeast, MAX_USAGE_LENGTH, wrongInUsage, type FightShipRow, type
 import { GOAL_KINDS } from '../src/goals.ts';
 import { SKILLS } from '../src/skill.ts';
 import type { CentralBodyKind } from '../src/types.ts';
+import { newId } from '../src/util.ts';
 import { usageDatabase } from './fakes/d1.ts';
 
-const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-
 const VISIT: VisitRow = {
-  visit_id: uuid(1), page_name: 'game', game_version: 'a'.repeat(40), balance_version: 61, matches_played_before_at_least: 2, browser: 'mobile-safari', operating_system: 'iOS',
+  visit_id: newId(), page_name: 'game', game_version: 'a'.repeat(40), balance_version: 61, matches_played_before_at_least: 2, browser: 'mobile-safari', operating_system: 'iOS',
   screen_width: 844, screen_height: 390, window_width: 756, window_height: 308, pixel_density: 2.625, has_touch_screen: true, referring_site: 'news.ycombinator.com',
 };
 const MATCH: MatchRow = {
-  match_id: uuid(2), shared_online_match_id: null, browser_role: 'local', mode: 'melee', melee_sides: 'duel', team_goal: 'not-applicable', difficulty: 'not-applicable', human_count: 1, computer_count: 1,
+  match_id: newId(), shared_online_match_id: null, browser_role: 'local', mode: 'melee', melee_sides: 'duel', team_goal: 'not-applicable', difficulty: 'not-applicable', human_count: 1, computer_count: 1,
   hazard_level: 'normal', special_rule: 'none', has_changing_central_body: false, was_finished: true, seconds_played: 70,
   changed_settings_json: { cameraShake: 0.5, jokes: false }, tweaked_field_names_json: ['ships/talon_interceptor.primary.damage'], other_changed_options_json: { custom: { asteroids: 'many' } },
 };
@@ -124,11 +123,11 @@ test('a field that no column is for is left out', async () => {
 
 test('the service takes no more rows a day than leave the leaderboard its share', async (t) => {
   t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 11, 30) });
-  const s = service(), send = (n: number) => s.send({ ...gauntlet(1, 398), match: { ...gauntlet(1, 398).match!, match_id: uuid(n) } });
-  const answers = await Promise.all(Array.from({ length: 125 }, (_, n) => send(n))); // (at once, so that none can go by an old count)
+  const s = service(), send = () => s.send({ ...gauntlet(1, 398), match: { ...gauntlet(1, 398).match!, match_id: newId() } });
+  const answers = await Promise.all(Array.from({ length: 125 }, send)); // (at once, so that none can go by an old count)
   assert.deepEqual(answers.map((a) => a.status), [...Array(124).fill(202), 503]);
   t.mock.timers.tick(24 * 60 * 60_000);
-  assert.equal((await send(124)).status, 202);
+  assert.equal((await send()).status, 202);
 });
 
 test('the same message sent twice is kept once', async () => {
@@ -140,7 +139,7 @@ test('the same message sent twice is kept once', async () => {
 test('the visit of a second match is not kept again', async () => {
   const s = service();
   await s.send(played());
-  await s.send(played({ match_id: uuid(3) }));
+  await s.send(played({ match_id: newId() }));
   assert.deepEqual(await s.rows(), { visits: 1, matches: 2, fights: 2, fight_ships: 4 });
 });
 
@@ -168,6 +167,7 @@ const WRONG: [string, unknown, string][] = [
   ['no word on whether it is a trial', { ...opened(), is_trial: undefined }, 'message.is_trial'],
   ['a page opened after it was sent', { ...opened(), seconds_since_opened: -1 }, 'message.seconds_since_opened'],
   ['a name for an id', opened({ visit_id: 'sean' }), 'visit.visit_id'],
+  ['an id that the game would not make', opened({ visit_id: '01941f29-7c00-7000-8000-000000000000' }), 'visit.visit_id'],
   ['a word for a yes or no', opened({ has_touch_screen: 'yes' }), 'visit.has_touch_screen'],
   ['a pixel density of 0', opened({ pixel_density: 0 }), 'visit.pixel_density'],
   ['a sentence for the match that both players share', played({ shared_online_match_id: 'hello you' }), 'match.shared_online_match_id'],

@@ -13,8 +13,8 @@ const oneOf = <const W extends string>(...words: W[]): Check<W> => (v): v is W =
 /** A name that the game gave something. Any will do, so that a new ship or hazard needs no new service. (The game has to leave out those that a player made up: this can't tell.) */
 const word: Check<string> = (v): v is string => typeof v === 'string' && /^[A-Za-z0-9][\w.-]{0,59}$/.test(v);
 const hostname: Check<string> = (v): v is string => typeof v === 'string' && /^[\w.-]{1,253}$/.test(v);
-/** A random number, or a UUID. */
-const id: Check<string> = (v): v is string => typeof v === 'string' && /^[0-9a-f-]{16,36}$/.test(v);
+/** What the game's newId() makes. */
+const id: Check<string> = (v): v is string => typeof v === 'string' && /^[0-9a-f]{16}$/.test(v);
 const bool: Check<boolean> = (v): v is boolean => typeof v === 'boolean';
 const whole = (most: number): Check<number> => (v): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= most;
 const positive = (most: number): Check<number> => (v): v is number => typeof v === 'number' && v > 0 && v <= most;

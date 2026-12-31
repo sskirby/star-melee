@@ -4,6 +4,7 @@ import { clearReports, device, errors } from './fakes/reports.ts'; // (first: se
 import { afterEach, beforeEach, mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { wrongInUsage, type SentUsage } from '../src/usage-rows.ts';
+import { newId } from '../src/util.ts';
 import type { SentMatch } from '../src/match-usage.ts';
 
 const kept = new Map<string, string>();
@@ -28,7 +29,7 @@ afterEach(() => mock.restoreAll());
 
 /** A match in which nothing special was set. */
 const MATCH: SentMatch = {
-  match_id: '0123456789abcdef', shared_online_match_id: null, browser_role: 'local', mode: 'melee', melee_sides: 'duel', team_goal: 'not-applicable', difficulty: 'not-applicable',
+  match_id: newId(), shared_online_match_id: null, browser_role: 'local', mode: 'melee', melee_sides: 'duel', team_goal: 'not-applicable', difficulty: 'not-applicable',
   human_count: 1, computer_count: 1, hazard_level: 'normal', special_rule: 'none', has_changing_central_body: false, was_finished: true, seconds_played: 30,
   changed_settings_json: {}, tweaked_field_names_json: [], other_changed_options_json: {}, fights: [],
 };
