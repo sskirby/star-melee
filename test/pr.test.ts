@@ -117,7 +117,6 @@ const github = (pull: object, checks: Check[][], more: Record<string, unknown[]>
   [`commits/${HEAD}/check-runs?per_page=100`]: checks.map((check_runs) => ({ check_runs })),
   [`commits/${HEAD}/statuses?per_page=100`]: [[stamps('success'), stamps('pending')]],
   [`compare/${HEAD}...main?per_page=1`]: [{ ahead_by: 0, files: [] }],
-  [`commits/${HEAD}`]: [{ commit: { message: 'Fix the flak' }, parents: [{ sha: MERGED }] }],
   'issues/292/comments': [TICKET],
   'issues/292/comments?per_page=100&page=1': [[], [TICKET]],
   'issues/comments/70': [TICKET],
@@ -339,6 +338,33 @@ test('a tag named like the branch does not hide the commits that were not merged
   const { root, assertRefused } = mergedBranch(t);
   git(root, 'tag', 'flak', 'main');
   assertRefused(/has commits here/, 'flak', git(root, 'rev-parse', 'main'));
+});
+
+test('cleaning up takes a branch that is as it was before the merge queue rebased it', (t) => {
+  const { root, tree, merged } = mergedBranch(t);
+  const did = cleanUp(root, 'flak', git(root, 'rev-parse', 'main'), merged).join();
+  assert.ok(did.includes('deleted the local branch flak'), did);
+  assert.ok(!existsSync(tree));
+});
+
+/** What `pr clean flak` says in a clone whose branch is still at the commit before the merge queue rebased it, if the PR's stamps moved to `stampedAt`. */
+async function cleaned(t: TestContext, stampedAt: 'merged' | 'other') {
+  const { root, merged: before } = mergedBranch(t), after = git(root, 'rev-parse', 'main');
+  git(root, 'update-ref', 'refs/pull/7/head', after);
+  git(root, 'remote', 'add', 'origin', root);
+  const at = stampedAt === 'merged' ? after : HEAD, body = `**Reviewed** at ${at}: fine (Done at ${before.slice(0, 7)}; since then the merge queue brought in main, up to 1234567.)`;
+  const answer = (args: string[]) => JSON.stringify(args[1].includes('/pulls?') ? [{ number: 7, merged_at: '2026-12-31T00:00:00Z', head: { sha: after }, body }] : { sha: before });
+  return runPr(path.dirname(root), answer, ['clean', 'flak'], { cwd: root });
+}
+
+test('clean knows from the stamps what the branch was before the merge queue rebased it', async (t) => {
+  const { ok, said } = await cleaned(t, 'merged');
+  assert.ok(ok && said.includes('deleted the local branch flak'), said);
+});
+
+test('clean does not go by stamps for some other commit than the one that was merged', async (t) => {
+  const { ok, said } = await cleaned(t, 'other');
+  assert.ok(!ok && said.includes('has commits here'), said);
 });
 
 test('cleaning up is refused for the main checkout', (t) => mergedBranch(t).assertRefused(/main checkout/, 'main'));

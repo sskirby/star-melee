@@ -3,7 +3,7 @@
 // went in a few lines, so that nobody has to poll GitHub or read whole logs:
 //
 //   node tools/pr.ts ci 144           wait for CI on the PR's last commit; if it fails, show each failed test
-//   node tools/pr.ts merge 144        wait for the checks and for its turn, bring in main, squash-merge if all is in order, then do `live`
+//   node tools/pr.ts merge 144        wait for the checks and for its turn, rebase it onto main, squash-merge if all is in order, then do `live`
 //   node tools/pr.ts live <commit>    wait until that commit of main is deployed and the live site has been played, then look for new errors in Sentry
 //   node tools/pr.ts clean <branch>   once its PR is merged: stop the branch's local server, remove its worktree, delete it
 //
@@ -15,18 +15,18 @@ import { existsSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { promisify, stripVTControlCharacters } from 'node:util';
-import { bringIn, Conflict, MESSAGE, settledIn } from './bring-in-main.ts';
+import { bringIn, Conflict } from './bring-in-main.ts';
 import { Place } from './merge-queue.ts';
 import { lookForErrors } from './new-errors.ts';
 import type { Ask } from './merge-queue.ts';
-import { byUs, carried, GH_FROM, hasStamp, missing, REPO, STAMPS } from './stamp.ts';
+import { byUs, carried, GH_FROM, missing, REPO, stampedBefore, stampedCommit, STAMPS } from './stamp.ts';
 import type { Review } from './stamp.ts';
 
 const POLL_SECONDS = Number(process.env.PR_POLL_SECONDS ?? 10); // (the tests are in more of a hurry)
 const GIVE_UP_MINUTES = 20, GIVE_UP_QUEUE_MINUTES = 120;
 /** How many times to look for a check, or a deploy, that GitHub is bound to start, before its absence means something. */
 const LOOKS_FOR_CHECK = 6, LOOKS_FOR_DEPLOY = 30;
-/** How many times to bring in main before giving up, if something else is merged each time. */
+/** How many times to rebase onto main before giving up, if something else is merged each time. */
 const TRIES = 5;
 /** The checks a PR needs (.claude/skills/merge/SKILL.md). */
 const CI = 'CI passed'; // and STAMPS
@@ -125,13 +125,13 @@ function serversIn(folder: string): number[] {
 const folderOf = (tree: string[]): string => tree[0].slice('worktree '.length);
 
 /**
- * Removes what is left of a merged branch in the clone at `root`: its server, worktree and local branch. `merged` is the
- * last commit its PR had. Throws, having touched nothing, if that would lose work or the branch is checked out in `root` itself.
+ * Removes what is left of a merged branch in the clone at `root`: its server, worktree and local branch. `merged` are the
+ * last commit its PR had and, if the merge queue rebased it, the last one before that. Throws, having touched nothing, if that would lose work or the branch is checked out in `root` itself.
  */
-export function cleanUp(root: string, branch: string, merged: string): string[] {
+export function cleanUp(root: string, branch: string, ...merged: string[]): string[] {
   const did: string[] = [];
   if (!succeeds('git', ['rev-parse', '--verify', '--quiet', `refs/heads/${branch}`], root)) return did;
-  if (!succeeds('git', ['merge-base', '--is-ancestor', `refs/heads/${branch}`, merged], root)) throw new Error(`${branch} has commits here that its merged PR didn't (or ${merged.slice(0, 7)} isn't fetched): look at them first.`);
+  if (!merged.some((m) => succeeds('git', ['merge-base', '--is-ancestor', `refs/heads/${branch}`, m], root))) throw new Error(`${branch} has commits here that its merged PR didn't (or ${merged.map((m) => m.slice(0, 7)).join(' or ')} isn't fetched): look at them first.`);
   const trees = run('git', ['worktree', 'list', '--porcelain'], root).split('\n\n').map((t) => t.split('\n'));
   const at = trees.findIndex((t) => t.includes(`branch refs/heads/${branch}`));
   if (at === 0) throw new Error(`${branch} is checked out in the main checkout: switch that to main first.`);
@@ -245,7 +245,7 @@ async function checked(number: string, needed: string[], head?: string): Promise
     // Only a check that hasn't started is missing, or the stamps' is still waiting: right after a stamp, or because its job broke.
     if (waiting.every((w) => needed.includes(w) && !runs.some((c) => c.name === w))) {
       // (Right after a push, GitHub may still be saying this of the commit before.)
-      if (pr.mergeable_state === 'dirty' && ++dirty >= 3) throw new InConflict(`PR ${number} is in conflict with main, so its checks don't start: merge main into it first.`);
+      if (pr.mergeable_state === 'dirty' && ++dirty >= 3) throw new InConflict(`PR ${number} is in conflict with main, so its checks don't start: rebase it onto main first.`);
       // A run cancelled before it began never gets to `CI passed`.
       if (failed.length && ++looks >= LOOKS_FOR_CHECK) return { pr, failed };
       // Everything else has passed, and no job is at work on this one.
@@ -313,7 +313,7 @@ async function merge(number: string, readChecks: boolean): Promise<void> {
       // Main can have moved all the same, as when the owner merges by hand. And a computer that slept has lost its turn.
       if (!pr || (await place.ahead())?.length !== 0 || await behind(head)) continue;
       try {
-        ({ sha } = JSON.parse(run('gh', ['api', '-X', 'PUT', `${REPO}/pulls/${number}/merge`, '-f', 'merge_method=squash', '-f', `sha=${head}`])) as { sha: string });
+        ({ sha } = JSON.parse(run('gh', ['api', '-X', 'PUT', `${REPO}/pulls/${number}/merge`, '-f', 'merge_method=squash', '-f', `commit_title=${pr.title} (#${number})`, '-f', `sha=${head}`])) as { sha: string });
       } catch (e) {
         const why = (e as { stderr?: string }).stderr?.trim() || String(e);
         if (/HTTP 4(?!0[59])\d\d/.test(why)) throw e; // (those two are for when main has just moved)
@@ -362,23 +362,24 @@ function fetch(root: string, ...refs: string[]): void {
   run('git', ['fetch', '--quiet', ...whole, 'origin', ...refs], root);
 }
 
-/** Brings main into the PR if it lacks something of it, and moves the stamps along. Returns the PR's last commit. */
+/** Rebases the PR onto main if it lacks something of it, and moves the stamps along. Returns the PR's last commit. */
 async function withMain(number: string, head: string): Promise<string> {
   const pr = await pull(number);
   still(pr, head);
   if (pr.mergeable_state !== 'dirty' && !await behind(head)) return head;
-  if (pr.head.repo?.full_name !== pr.base.repo.full_name) throw new Stop(`PR ${number} comes from a fork, so merge main into it there.`);
+  if (pr.head.repo?.full_name !== pr.base.repo.full_name) throw new Stop(`PR ${number} comes from a fork, so rebase it onto main there.`);
   const root = clone();
   const main = run('git', ['ls-remote', 'origin', 'refs/heads/main'], root).split(/\s/)[0];
   fetch(root, 'refs/heads/main', `refs/heads/${pr.head.ref}`);
   const { commit, settled } = await bringIn(root, head, main).catch((e: Error) => {
-    if (e instanceof Conflict) throw new Stop(`PR ${number} needs somebody to merge main into it: ${e.message}\nDo that, push, stamp the new commit as the skills say, and merge again.`);
+    if (e instanceof Conflict) throw new Stop(`PR ${number} needs somebody to rebase it onto main: ${e.message}\nDo that, push (--force-with-lease), stamp the new commit as the skills say, and merge again.`);
     throw e;
   });
   if (commit === head) return head; // (GitHub's word for a conflict was from before it got main)
   // (The lease only says that the branch must still be where it was, or a commit that its author has taken back would return.)
   run('git', ['push', '--quiet', `--force-with-lease=refs/heads/${pr.head.ref}:${head}`, 'origin', `${commit}:refs/heads/${pr.head.ref}`], root);
-  console.log(`Brought main into PR ${number} as ${commit.slice(0, 7)}${settled.map((s) => `; ${s}`).join('')}. Waiting for its tests...`);
+  console.log(`Rebased PR ${number} onto main as ${commit.slice(0, 7)}${settled.map((s) => `; ${s}`).join('')}. Waiting for its tests...
+(To change anything in it after this, first run this in your checkout of ${pr.head.ref}: git pull --rebase)`);
   // The stamps' job looks at the commit GitHub has by then.
   const { body } = await until(`GitHub to show ${commit.slice(0, 7)}`, async () => {
     const now = await pull(number);
@@ -389,30 +390,44 @@ async function withMain(number: string, head: string): Promise<string> {
   return commit;
 }
 
-/** Moves the stamps along to a PR's last commit if that is one of `withMain`'s, whose command was stopped before it did. Returns whether it was. */
+/**
+ * Moves the stamps along to a PR's last commit if that is just what `withMain` makes of the stamped one: its command was stopped before it
+ * did, or somebody made the same rebase by hand. Returns whether it was.
+ */
 async function finishMove(pr: Pull): Promise<boolean> {
-  const { commit: { message }, parents } = await json<{ commit: { message: string }; parents: { sha: string }[] }>(`commits/${pr.head.sha}`);
-  if (parents.length !== 2 || message.split('\n')[0] !== MESSAGE) return false;
-  const [from, main] = parents.map((p) => p.sha), body = pr.body ?? '';
-  if (!hasStamp(body, 'review', from) || !hasStamp(body, 'verify', from)) return false;
-  // Somebody can have amended it since. Only what comes out the same when it is done again is all the queue's.
-  const root = clone(), tree = (commit: string) => run('git', ['rev-parse', `${commit}^{tree}`], root);
+  const body = pr.body ?? '', from = stampedCommit(body);
+  if (!from || pr.head.repo?.full_name !== pr.base.repo.full_name) return false;
+  const root = clone();
   const tip = run('git', ['ls-remote', 'origin', 'refs/heads/main'], root).split(/\s/)[0];
   fetch(root, 'refs/heads/main', `refs/heads/${pr.head.ref}`);
-  if (!succeeds('git', ['merge-base', '--is-ancestor', main, tip], root)) return false; // it isn't main that was merged in
+  // GitHub keeps the commits from before a rebase, though no branch has them.
+  if (!succeeds('git', ['cat-file', '-e', `${from}^{commit}`], root) && !succeeds('git', ['fetch', '--quiet', 'origin', from], root)) return false;
+  const main = run('git', ['merge-base', pr.head.sha, tip], root);
+  if (succeeds('git', ['merge-base', '--is-ancestor', main, from], root)) return false; // it was pushed to, not rebased
+  // Somebody can have changed it since. So do it again: every commit has to come out the same, with its message, as those go to main too.
+  const commits = (last: string) => run('git', ['log', '--format=%T%n%an <%ae>%n%B', `${main}..${last}`], root);
   const again = await bringIn(root, from, main).catch((e) => { if (e instanceof Conflict) return undefined; throw e; });
-  if (!again || tree(again.commit) !== tree(pr.head.sha)) return false;
-  await ask('PATCH', `pulls/${pr.number}`, { body: carried(body, from, pr.head.sha, main, settledIn(message)) });
+  if (!again || run('git', ['rev-list', '--merges', `${main}..${pr.head.sha}`], root) || commits(again.commit) !== commits(pr.head.sha)) return false;
+  await ask('PATCH', `pulls/${pr.number}`, { body: carried(body, from, pr.head.sha, main, again.settled) });
   return true;
 }
 
 async function clean(branch: string): Promise<void> {
-  const pulls = await json<{ merged_at: string | null; head: { sha: string }; number: number }[]>(`pulls?state=all&head={owner}:${encodeURIComponent(branch)}&per_page=100`);
+  const pulls = await json<{ merged_at: string | null; head: { sha: string }; number: number; body: string | null }[]>(`pulls?state=all&head={owner}:${encodeURIComponent(branch)}&per_page=100`);
   if (branch === 'main' || !pulls.length || !pulls[0].merged_at) throw new Stop(`The newest PR of ${branch} isn't merged, so it stays.`);
   const root = clone();
   // GitHub has deleted the branch by now, but keeps the PR's commits under this name.
   run('git', ['fetch', '--quiet', 'origin', `pull/${pulls[0].number}/head`], root);
-  const did = cleanUp(root, branch, pulls[0].head.sha);
+  const merged = [pulls[0].head.sha], before = stampedBefore(pulls[0].body ?? '', merged[0]);
+  if (before) {
+    // The branch here may still be as it was before the merge queue rebased it. (If GitHub no longer has that, `cleanUp` refuses such a branch.)
+    try {
+      const { sha } = await json<{ sha: string }>(`commits/${before}`);
+      run('git', ['fetch', '--quiet', 'origin', sha], root);
+      merged.push(sha);
+    } catch { /* as above */ }
+  }
+  const did = cleanUp(root, branch, ...merged);
   console.log(did.length ? `Cleaned up: ${did.join(', ')}.` : `Nothing of ${branch} is left here.`);
 }
 

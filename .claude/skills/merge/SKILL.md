@@ -10,14 +10,14 @@ Whether you may merge it without asking the owner is in `CLAUDE.md`, Merging. Re
 A PR is ready when its last commit
 has the checks `CI passed` and `Reviewed and verified`, and no other check is red (of a check that ran twice, the newer counts). The second passes once both
 skills have stamped that commit (`tools/stamp.ts`), and is waiting, never red, from the first edit of the description until then (missing before that; a PR in conflict with `main` gets no update of it).
-Never stamp a commit for work that wasn't done on it. (Only the merge queue moves stamps along, when git merged `main` in without a conflict but the two below; the stamps then say so.)
+Never stamp a commit for work that wasn't done on it. (Only the merge queue moves stamps along, when the only change since is a rebase onto `main` without a conflict but the two below; the stamps then say so.)
 
 Merge with `mise run pr merge <number>`: it waits for the checks, refuses if anything above is missing, waits for the PR's turn in the merge queue
-(`tools/merge-queue.ts`), squashes exactly the commit it checked, and waits for the live site. Don't merge `main` in beforehand to keep up: when its turn comes, the
-command does that (`tools/bring-in-main.ts`), puts your `PROTOCOL_VERSION` after `main`'s, records the fights again if both changed them, moves the
-stamps along, saying so in them, and waits for CI on the result. If you are told to merge `main` in yourself, do, and have the new commit reviewed and verified
-as the skills say. It can take longer than one command may run: start it in the background, or run it again: when it is cut off, its place is kept for four minutes.
-A branch from before the queue has no `tools/merge-queue.ts`: merge `main` into that one first, or it goes past the queue.
+(`tools/merge-queue.ts`), squashes exactly the commit it checked, and waits for the live site. Don't rebase beforehand to keep up: when its turn comes, the
+command rebases the branch onto `main` (`tools/bring-in-main.ts`), puts your `PROTOCOL_VERSION` after `main`'s, records the fights again if both changed them, moves the
+stamps along, saying so in them, and waits for CI on the result. If you are told to rebase it yourself, do (how: `CLAUDE.md`, Merging). If that had a conflict, have the new commit reviewed and verified
+as the skills say; if not, the command moves the stamps along. Once the command has rebased a branch, yours is out of date: before any fix, `git pull --rebase` (never a plain `git pull`, which can merge). It can take longer than one command may run: start it in the background, or run it again: when it is cut off, its place is kept for four minutes.
+If `tools/bring-in-main.ts` on the branch doesn't rebase yet, or isn't there, run the command from a checkout of `main`: the older one merges `main` in, or goes past the queue.
 If the PR changes `.github/workflows/`, `tools/pr.ts`, `tools/stamp.ts` or one of the two tools of the queue, it can
 change its own checks: read that change first, and merge from a checkout of `main`, adding `--read-checks`.
 

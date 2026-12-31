@@ -4,7 +4,7 @@ name: Stamps
 # in the PR's description). It runs when the description, title or base branch is edited, and sets the check
 # "Reviewed and verified" on that commit: waiting (yellow) until both stamps are there, then passed. The job below is
 # red only if it breaks, or if the PR comes from outside the project. A push makes the check go missing, as nobody
-# has looked at that commit yet. (When the merge queue pushes main into the PR, it moves the stamps along: tools/pr.ts.)
+# has looked at that commit yet. (When the merge queue rebases the PR onto main, it moves the stamps along: tools/pr.ts.)
 #
 # GitHub starts it only on a PR that has no conflict with main.
 #

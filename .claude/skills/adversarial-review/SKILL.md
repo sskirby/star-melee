@@ -200,7 +200,7 @@ mise exec -- node tools/stamp.ts review <number> "7 findings, 4 stood, all fixed
 Then run `/verify` last, so its pictures show the code that will be merged.
 
 A stamp belongs to one commit, so the next push needs a new one. Before giving it, have a fresh agent (Sonnet) read what
-was pushed, as in step 5. If the push only merged `main` in, read how the two changes meet yourself instead. (`mise run pr merge` brings `main` in by itself, and moves the stamps along.)
+was pushed, as in step 5. If the push only rebased the branch onto `main`, read how the two changes meet yourself instead. (`mise run pr merge` rebases by itself, and moves the stamps along.)
 
 In the report that says the PR is ready, give one line on the review: how many findings survived,
 what was fixed, and anything left for someone to decide. List every bug you put on the backlog, with a link

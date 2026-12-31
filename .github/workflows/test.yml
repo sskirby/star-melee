@@ -40,7 +40,7 @@ jobs:
         run: ${{ matrix.run }}
 
   # Whether a pull request (or a push to main) changes anything the TLA+ models are checked with, and whether it brings in
-  # library versions that are too new.
+  # library versions that are too new, or merges in its branch.
   changes:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -54,6 +54,12 @@ jobs:
         env: # For a pull request HEAD merges it into main, so its first parent is main without it. A push can be several commits.
           BEFORE: ${{ github.event_name == 'push' && github.event.before || 'HEAD^' }}
         run: git diff --quiet "$BEFORE" -- tla tools/tla.ts mise.toml .github/workflows/test.yml || echo models=true >> "$GITHUB_OUTPUT"
+      # The owner wants a linear history. (HEAD's second parent is the branch.)
+      - name: The branch has no merge commits
+        if: github.event_name == 'pull_request'
+        run: |
+          merges=$(git log --merges --format='%h %s' HEAD^1..HEAD^2)
+          test -z "$merges" || { echo "Merge commits in this branch. Rebase it instead (CLAUDE.md, Merging):"; echo "$merges"; exit 1; }
       # A library version that has only just come out may be a hijacked one (tools/library-age.ts).
       - id: libraries
         env:

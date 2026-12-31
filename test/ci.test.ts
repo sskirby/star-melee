@@ -1,7 +1,10 @@
 import { test } from 'node:test';
+import type { TestContext } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { globSync, readFileSync, readdirSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { globSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { ROUNDS } from '../pilots/authors/contestants.ts';
 import { checkFound, deal, slowIn } from '../tools/e2e-part.ts';
 import { FOLDERS } from '../tools/library-age.ts';
@@ -205,6 +208,31 @@ function passedExit(results: Record<string, string>, models?: string) {
   const needs = Object.fromEntries(Object.entries({ unit: 'success', changes: 'success', tla: 'success', ui: 'success', ...results }).map(([job, result]) => [job, { result, outputs: job === 'changes' ? { models } : {} }]));
   return spawnSync('bash', ['-e', '-c', PASSED_SCRIPT.exec(passed)![1]], { env: { ...process.env, NEEDS: JSON.stringify(needs) } }).status;
 }
+
+/** Runs CI's look for merges in a PR's branch that was brought up to date with main by this command. Returns how it exits. */
+function mergesExit(t: TestContext, ...upToDate: string[]): number | null {
+  const script = /name: The branch has no merge commits\n {8}if: github\.event_name == 'pull_request'\n {8}run: \|\n((?: {10}.*\n)+)/.exec(workflow)![1];
+  const folder = mkdtempSync(path.join(tmpdir(), 'kirby-merges-'));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=a', '-c', 'user.email=a@example.com', '-c', 'commit.gpgsign=false', ...args], { cwd: folder, stdio: 'ignore' });
+  const commit = (name: string) => git('commit', '-q', '--allow-empty', '-m', name);
+  git('init', '-q', '-b', 'main');
+  commit('one');
+  git('checkout', '-q', '-b', 'flak');
+  commit('flak');
+  git('checkout', '-q', 'main');
+  commit('two');
+  git('checkout', '-q', 'flak');
+  git(...upToDate);
+  // GitHub tests a PR as merged into main.
+  git('checkout', '-q', 'main');
+  git('merge', '-q', '--no-ff', '-m', 'Merge flak into main', 'flak');
+  return spawnSync('bash', ['-e', '-c', script], { cwd: folder }).status;
+}
+
+test('CI fails when main was merged into a PR\'s branch', (t) => assert.equal(mergesExit(t, 'merge', '-q', '-m', 'Merge main', 'main'), 1));
+
+test('CI passes when a PR\'s branch was rebased onto main', (t) => assert.equal(mergesExit(t, 'rebase', '-q', '--empty=keep', 'main'), 0));
 
 // (GitHub counts a skipped check as passed.)
 test('the "CI passed" job always runs', () => assert.match(passed, /^    if: always\(\)/m));

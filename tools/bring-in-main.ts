@@ -1,4 +1,4 @@
-// Merges main into a pull request's branch when its turn to be merged has come (tools/pr.ts, tools/merge-queue.ts),
+// Rebases a pull request's branch onto main when its turn to be merged has come (tools/pr.ts, tools/merge-queue.ts),
 // and settles the two conflicts that parallel work keeps causing, neither of which needs any thought:
 //
 // - Both raised PROTOCOL_VERSION (src/protocol.ts), often to the same number, which git takes for agreement. Main's
@@ -38,18 +38,12 @@ export function nextVersion(base: string, ours: string, main: string): string | 
 /** A conflict that somebody has to look at. */
 export class Conflict extends Error {}
 
-/** The first line of the commits made here, whose parents are the PR's last commit and main. */
-export const MESSAGE = 'Merge main, by the merge queue';
-const SETTLED = 'Settled: ';
-
-/** What was settled in a commit made here, from its message. */
-export const settledIn = (message: string): string[] => message.split('\n').find((l) => l.startsWith(SETTLED))?.slice(SETTLED.length).split('; ') ?? [];
-
 export interface Brought { commit: string; settled: string[] }
 
 /**
- * Merges `main` into `head` (both commits that the clone at `root` has) and returns the new commit, which no branch points at yet;
- * or `head`, if it has all of main. `record` records the fights again in the folder it is given. Throws a Conflict if somebody has to look at it.
+ * Rebases `head` onto `main` (both commits that the clone at `root` has) and returns the new last commit, which no branch points at yet;
+ * or `head`, if it has all of main. The files are what a merge of the two would give. The commits stay as they are if replaying them
+ * gives just that; if not (something had to be settled, or an older commit is in conflict), they become one. `record` records the fights again in the folder it is given. Throws a Conflict if somebody has to look at it.
  */
 export async function bringIn(root: string, head: string, main: string, record: (folder: string) => Promise<void> = recordFights): Promise<Brought> {
   if (spawnSync('git', ['merge-base', '--is-ancestor', main, head], { cwd: root }).status === 0) return { commit: head, settled: [] };
@@ -60,10 +54,9 @@ export async function bringIn(root: string, head: string, main: string, record: 
     execFileSync('git', ['clone', '--quiet', '--shared', '--no-checkout', root, folder], { stdio: ['ignore', 'ignore', 'pipe'] });
     git('checkout', '--quiet', '--detach', head);
     const base = git('merge-base', head, main).trim();
-    const author = git('log', '-1', '--format=%an%n%ae', head).trim().split('\n');
     const [, name, email] = /^(.*) <(.*)> \d+ [+-]\d+$/.exec(execFileSync('git', ['var', 'GIT_COMMITTER_IDENT'], { cwd: root, encoding: 'utf8' }).trim())!;
-    const who = { ...process.env, GIT_AUTHOR_NAME: author[0], GIT_AUTHOR_EMAIL: author[1], GIT_COMMITTER_NAME: name, GIT_COMMITTER_EMAIL: email };
-    // It fails at a conflict, and those are listed next. If it failed at anything else, there is no merge to finish.
+    const who = { ...process.env, GIT_COMMITTER_NAME: name, GIT_COMMITTER_EMAIL: email };
+    // A merge finds what the files should be, and is never committed. It fails at a conflict, and those are listed next. If it failed at anything else, there is no merge to finish.
     const merge = spawnSync('git', ['merge', '--no-commit', '--no-ff', main], { cwd: folder, encoding: 'utf8', env: who });
     if (spawnSync('git', ['rev-parse', '--verify', '--quiet', 'MERGE_HEAD'], { cwd: folder }).status !== 0) throw new Error(`git merge failed: ${merge.stderr || merge.stdout}`);
     const conflicts = new Set(git('diff', '--name-only', '--diff-filter=U').split('\n').filter(Boolean));
@@ -99,7 +92,24 @@ export async function bringIn(root: string, head: string, main: string, record: 
       git('add', REPLAYS);
       settled.push('the fights are recorded again');
     }
-    execFileSync('git', ['commit', '--quiet', '--no-verify', '-m', MESSAGE, ...(settled.length ? ['-m', `${SETTLED}${settled.join('; ')}`] : [])], { cwd: folder, env: who, stdio: ['ignore', 'ignore', 'pipe'] });
+    const files = git('write-tree').trim();
+    git('reset', '--quiet', '--hard', head);
+    git('clean', '--quiet', '-ffdx'); // what recording the fights left
+    // (Whatever the settings of whoever runs this say.)
+    const replayed = spawnSync('git', ['-c', 'core.hooksPath=/dev/null', 'rebase', '--quiet', '--no-rebase-merges', '--no-autosquash', main], { cwd: folder, env: who }).status === 0;
+    // (With no commit of its own left, GitHub would close the PR.)
+    if (!replayed || git('rev-parse', 'HEAD^{tree}').trim() !== files || git('rev-parse', 'HEAD').trim() === main) {
+      if (!replayed) spawnSync('git', ['rebase', '--abort'], { cwd: folder }); // (there is nothing to abort if it couldn't start)
+      const messages = git('log', '--reverse', '--no-merges', '--format=%B', `${main}..${head}`);
+      const authors = git('log', '--no-merges', '--format=%an <%ae>', `${main}..${head}`).split('\n').filter(Boolean);
+      const author = authors[0] ?? git('log', '-1', '--format=%an <%ae>', head).trim();
+      // (Of the messages' own trailers, only the last one's would still count as such.)
+      const helped = git('log', '--no-merges', '--format=%(trailers:key=Co-authored-by,valueonly)', `${main}..${head}`).split('\n').filter(Boolean);
+      const others = [...new Set([...authors, ...helped])].filter((a) => a !== author).map((a) => `--trailer=Co-authored-by: ${a}`);
+      git('reset', '--quiet', '--hard', main);
+      git('read-tree', '--reset', '-u', files);
+      execFileSync('git', ['-c', 'trailer.ifexists=addIfDifferent', 'commit', '--quiet', '--no-verify', '--allow-empty', '--allow-empty-message', '--author', author, ...others, '-F', '-'], { cwd: folder, env: who, input: messages, stdio: ['pipe', 'ignore', 'pipe'] });
+    }
     const commit = git('rev-parse', 'HEAD').trim();
     execFileSync('git', ['fetch', '--quiet', '--no-write-fetch-head', folder, 'HEAD'], { cwd: root, stdio: ['ignore', 'ignore', 'pipe'] });
     return { commit, settled };
