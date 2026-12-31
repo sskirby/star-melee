@@ -16,8 +16,8 @@ export interface UnsentRun {
   at: number;
   /** How often sending it without being asked has failed. */
   tries: number;
-  /** The owner has been told that it can't be sent. */
-  reported?: true;
+  /** How many of those the service answered with a trouble of its own, which it reports itself. */
+  excused?: number;
   /** The leaderboard refuses the name: it waits for another. */
   badName?: true;
   /**
@@ -36,7 +36,7 @@ export const sameRun = (a: SentRun, b: SentRun): boolean => a.seed === b.seed &&
 export function parseUnsent(text: string | null): UnsentRun[] {
   return (parseList(text) as (Partial<Record<keyof UnsentRun, unknown>> | null)[]).flatMap((s) => {
     const run = asSentRun(s?.run), name = cleanName(s?.name), tries = Number.isSafeInteger(s?.tries) ? Math.max(0, s!.tries as number) : 0;
-    return run && name && Number.isFinite(s!.at) ? [{ run, name, at: s!.at as number, tries, ...(s!.reported === true && { reported: true as const }), ...(s!.badName === true && { badName: true as const }), ...(OVER.includes(s!.over as Over) && { over: s!.over as Over }) }] : [];
+    return run && name && Number.isFinite(s!.at) ? [{ run, name, at: s!.at as number, tries, ...(Number.isSafeInteger(s!.excused) && { excused: s!.excused as number }), ...(s!.badName === true && { badName: true as const }), ...(OVER.includes(s!.over as Over) && { over: s!.over as Over }) }] : [];
   });
 }
 
@@ -51,7 +51,7 @@ export class UnsentRuns extends SavedList<UnsentRun> {
 
   /** Keep a run until it arrives. One that is there already gets this name. `at`: when it was first meant to go, if not now. */
   add(run: SentRun, name: string, at = Date.now()): UnsentRun {
-    const before = this.find(run), unsent = { run, name, at: before?.at ?? at, tries: before?.tries ?? 0, ...(before?.reported && { reported: before.reported }) };
+    const before = this.find(run), unsent = { run, name, at: before?.at ?? at, tries: before?.tries ?? 0, ...(before?.excused && { excused: before.excused }) };
     this.write(before ? this.all.map((u) => (u === before ? unsent : u)) : [...this.all, unsent]);
     return unsent;
   }
