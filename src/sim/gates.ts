@@ -14,7 +14,7 @@ import type { World } from './sim.ts';
 import type { Gate, Point, Ship } from './entities.ts';
 import type { ShipConfig } from '../config/types.ts';
 import { cos, sin } from '../maths/trig.ts';
-import { makeRng, type Rng } from '../maths/util.ts';
+import { countDown, makeRng, type Rng } from '../maths/util.ts';
 
 /** The room a gate keeps: from the central body's surface, from the edge of any rock, and from every ship and other gate. */
 const FROM_BODY = 330, FROM_ROCKS = 90, FROM_SHIPS = 500;
@@ -98,7 +98,7 @@ export function updateGates(world: World): void {
   const { openSeconds } = world.game.match.gate, over = world.held || world.endTimer !== null;
   // (Once the fight is decided, or their side is leaving it, nobody comes through any more: a gate that was opening goes back to closed.)
   const inVain = (g: Gate) => over || (!stands(g) && world.sides[g.player] === world.leaving);
-  for (const g of world.gates) g.t = stands(g) && !over ? Math.max(0, g.t - world.dt) : g.t + (inVain(g) && g.t > 0 ? world.dt : -world.dt);
+  for (const g of world.gates) g.t = stands(g) && !over ? countDown(g.t, world.dt) : g.t + (inVain(g) && g.t > 0 ? world.dt : -world.dt);
   world.gates = world.gates.filter((g) => g.t > -CLOSING_SECONDS && !(inVain(g) && g.t >= (g.open ?? openSeconds)));
   updateWayOut(world);
   const arrived: Ship[] = [];

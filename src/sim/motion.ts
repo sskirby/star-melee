@@ -1,6 +1,6 @@
 // How things move: speed, heading, steering and gravity's falloff, as named
 // pieces the simulation's steps are written with. Pure numbers in, numbers out
-// (or one body changed in place); nothing here allocates.
+// (or one body changed in place); only `pointOnBody` allocates.
 
 //
 // The short names used here and through the simulation come in pairs, the x
@@ -19,7 +19,7 @@ import { clamp } from '../maths/util.ts';
 import { angleOf, normAngle, radians, type Radians } from '../maths/angles.ts';
 import { cos, hypot, sin } from '../maths/trig.ts';
 import type { Arena } from './arena.ts';
-import type { Moving } from './entities.ts';
+import type { Moving, Point } from './entities.ts';
 
 /** How fast a body is going. */
 export function speedOf(e: Pick<Moving, 'vx' | 'vy'>): number { return hypot(e.vx, e.vy); }
@@ -31,6 +31,19 @@ export function courseOf(e: Pick<Moving, 'vx' | 'vy'>): Radians { return angleOf
 export function setCourse(e: Moving, heading: Radians, speed: number): void {
   e.vx = cos(heading) * speed;
   e.vy = sin(heading) * speed;
+}
+
+/** Turn the way a body travels by `angle`, at the speed it has. */
+export function turnCourse(e: Moving, angle: Radians): void {
+  const { vx, vy } = e, c = cos(angle), s = sin(angle);
+  e.vx = vx * c - vy * s;
+  e.vy = vx * s + vy * c;
+}
+
+/** A place on a body that faces `heading`: so far ahead of its middle, and so far to its left. (Not wrapped round the arena.) */
+export function pointOnBody(e: Point, heading: Radians, ahead: number, left: number): Point {
+  const c = cos(heading), s = sin(heading);
+  return { x: e.x + ahead * c - left * s, y: e.y + ahead * s + left * c };
 }
 
 /** Slow a body down to `cap` if it is going faster, keeping its direction. */

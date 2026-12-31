@@ -5,6 +5,9 @@ export function clamp(v: number, lo: number, hi: number): number {
   return v < lo ? lo : v > hi ? hi : v;
 }
 
+/** What is left on a timer `dt` seconds later: it stops at 0. */
+export const countDown = (left: number, dt: number): number => Math.max(0, left - dt);
+
 /** "A", "A and B", "A, B and C". */
 export const listed = (names: readonly string[]): string => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
 
