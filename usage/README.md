@@ -36,6 +36,20 @@ A column that doesn't apply says `not-applicable`. It is NULL only where a word 
 Add it to `src/usage-rows.ts` and in a new file in `usage/migrations/`, with a default for the rows there are. A page may stay open for days, so
 the service must go on taking messages without the new column, with a value that says it isn't known.
 
+## Another word in a column
+
+Many columns take only the words that `src/usage-rows.ts` lists (`oneOf`). The service refuses a whole match for one word that it doesn't know, and a page that
+is open keeps the words of its own release until it is loaded again. So the service has to know every word that any open page may send:
+
+- **A new word** is listed in a PR of its own, which is live before the one by which the game sends it: the two deploy apart, in no fixed order.
+- **A word that the game no longer sends**, as it was renamed or removed, stays listed for at least a month, with a comment that says since when it is old. Take it out once the
+  database has had none for a month. (`game_version` in `visits` says which releases are still open.)
+- **A renamed word** is stored by its new name, whichever arrives: the service changes it. The rows from before keep the old one, as rows are never changed, so what counts them takes both.
+
+What comes from `config/` (`ship_id`, `special_rule`, `mission_id`...) is any `word`, so that a new ship needs no new service. A renamed one has rows by both names, too.
+
+A page whose words are refused reports it to Sentry: "The usage service did not take what we sent".
+
 ## Limits
 
 An address can send 20 messages a minute. The free plan allows the whole account, so the leaderboard too, 100,000 rows written a day and 5 million read, and
