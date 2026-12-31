@@ -31,7 +31,7 @@ beforeEach(() => {
     asked.push([seed, name]);
     const said = await answer(seed, name);
     if (said instanceof Error) throw said;
-    return new Response(JSON.stringify(said));
+    return said instanceof Response ? said : new Response(JSON.stringify(said));
   };
 });
 afterEach(() => { globalThis.fetch = fetch; mock.timers.reset(); });
@@ -164,6 +164,61 @@ test('a run is still tried by itself after it failed three times', async () => {
 test('the owner hears once that runs can\'t be sent', async () => {
   await failedForLong();
   assert.deepEqual(errors.map(({ err, tags }) => [err.message, tags]), [['A run can\'t be sent to the leaderboard', { why: 'down' }]]);
+});
+
+for (const [why, body] of [['breaks down', '{"error":"broken"}'], ['is full', '{"error":"full"}'], ['answers with a page', '<html>Bad gateway']]) {
+  test(`while the service ${why}, a run waits, and the game reports nothing`, async () => {
+    answer = () => new Response(body, { status: 503 });
+    const p = await failedForLong();
+    assert.equal(inBrowser(p).length, 1);
+    assert.equal(errors.length, 0);
+  });
+}
+
+/** A run that failed twice for another reason meets a broken service, as often as this. */
+async function brokenAfterTwo(times: number) {
+  const p = await menu(saved({ run: run(1), name: 'Ann', at: AT, tries: 2 }));
+  answer = () => new Response('{"error":"broken"}', { status: 500 });
+  await pass(3);
+  for (let i = 1; i < times; i++) await pass(300);
+  assert.equal(inBrowser(p)[0].excused, times);
+  answer = () => new Response('{"error":"secret"}', { status: 400 });
+  return p;
+}
+
+test('a run is reported once it failed three times for other reasons than a broken service', async () => {
+  await brokenAfterTwo(2);
+  assert.equal(errors.length, 0);
+  await pass(300);
+  assert.equal(errors.length, 1);
+});
+
+test('a run that was reported is not reported again', async () => {
+  const p = await brokenAfterTwo(1);
+  for (let i = 0; i < 4; i++) await pass(300);
+  assert.ok(inBrowser(p)[0].tries > 4);
+  assert.equal(errors.length, 1);
+});
+
+test('one lost connection while the service is broken is not reported', async () => {
+  const p = await menu(saved({ run: run(1), name: 'Ann', at: AT, tries: 5, excused: 5 }));
+  await pass(3);
+  assert.equal(inBrowser(p)[0].tries, 6);
+  assert.equal(errors.length, 0);
+});
+
+test('a run that was reported is not reported on the next visit', async () => {
+  const first = await failedForLong();
+  assert.equal(errors.length, 1);
+  await menu(first.page.localStorage.all());
+  await pass(3);
+  assert.equal(errors.length, 1);
+});
+
+test('the owner hears of a run that is always sent too often', async () => {
+  answer = () => new Response('{"error":"too-often"}', { status: 429 });
+  await failedForLong();
+  assert.deepEqual(errors.map(({ tags }) => tags.why), ['too-often']);
 });
 
 test('after failing for long, the menu says that a run has not arrived', async () => {
@@ -523,8 +578,8 @@ test('a refused name is not blamed for the other runs', async () => {
 });
 
 test('a run sent again keeps count of its tries, and of when it was first sent', async () => {
-  const p = await menu(saved({ run: run(1), name: 'Ann', at: 5, tries: 2 }));
-  assert.deepEqual(p.game.gauntlet.leaderboard.unsent.add(run(1), 'Bob'), { run: run(1), name: 'Bob', at: 5, tries: 2 });
+  const p = await menu(saved({ run: run(1), name: 'Ann', at: 5, tries: 2, excused: 1 }));
+  assert.deepEqual(p.game.gauntlet.leaderboard.unsent.add(run(1), 'Bob'), { run: run(1), name: 'Bob', at: 5, tries: 2, excused: 1 });
 });
 
 test('a browser that stores nothing says so, and leaves alone what other tabs stored', async () => {

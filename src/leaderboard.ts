@@ -46,9 +46,14 @@ const REFUSALS: readonly Refusal[] = ['too-often', 'not-a-run', 'name', 'sent-be
 
 const whole = (n: unknown): n is number => Number.isSafeInteger(n) && (n as number) >= 0;
 
+/** Does the service itself tell the owner why it gave this answer (leaderboard/report.ts)? Then the game doesn't. */
+const isServicesTrouble = (status: number): boolean => status >= 500;
+/** The service answered that it is in trouble. */
+export class ServiceTrouble extends Error {}
+
 /** What an answer of the service's says. Throws in our own words if that is nothing: the browser's quote what is around a fault, which can be a player's name. */
 export function saidIn({ ok, status }: Response, text: string): unknown {
-  if (!ok) throw new Error(`Status ${status}`);
+  if (!ok) throw new (isServicesTrouble(status) ? ServiceTrouble : Error)(`Status ${status}`);
   try { return JSON.parse(text); } catch { throw new Error('No JSON'); }
 }
 
@@ -212,8 +217,9 @@ export class Leaderboard {
 
   /** What was said to have gone wrong with loading a list. */
   private readonly reported = new Set<string>();
-  /** Say so, each once: `broken` if there was an answer, which is ours to mend, or else `unreached`. */
+  /** Say so, each once: `broken` if there was an answer, which is ours to mend, or else `unreached`. Not what the service says itself. */
   private report(broken: string, unreached: string, cause: unknown, answered: boolean): void {
+    if (cause instanceof ServiceTrouble) return;
     const message = answered ? broken : unreached;
     if (this.reported.has(message)) return;
     this.reported.add(message);
@@ -428,7 +434,7 @@ export class Leaderboard {
     if ([...this.underWay.keys()].some((r) => sameRun(r, run))) return null;
     const secret = this.sent.secretOf(run), answer = post(run, name, secret);
     this.underWay.set(run, answer);
-    let { outcome, deletable } = await answer;
+    let { outcome, deletable, status } = await answer;
     this.underWay.delete(run);
     await this.afterSending(secret, outcome, deletable);
     const now = this.unsent.find(run);
@@ -446,8 +452,11 @@ export class Leaderboard {
     else if (outcome === 'name') this.unsent.change(run, { badName: true });
     else if (now && alone && !(outcome === 'too-often' && othersSent)) {
       const tries = now.tries + 1;
-      if (tries === TRIES_ALONE) reportError(new Error('A run can\'t be sent to the leaderboard'), { why: outcome });
-      this.unsent.change(run, { tries });
+      if (isServicesTrouble(status)) this.unsent.change(run, { tries, excused: (now.excused ?? 0) + 1 });
+      else {
+        if (tries - (now.excused ?? 0) === TRIES_ALONE) reportError(new Error('A run can\'t be sent to the leaderboard'), { why: outcome });
+        this.unsent.change(run, { tries });
+      }
     }
     if (onScreen) {
       this.sending = outcome;
@@ -459,14 +468,16 @@ export class Leaderboard {
   }
 }
 
-/** Send a run. `deletable`: the service has it, with this secret. */
-async function post(run: SentRun, name: string, { secret }: SecretOfRun): Promise<{ outcome: Outcome; deletable: boolean }> {
+/** Send a run. `deletable`: the service has it, with this secret. `status`: of its answer (0: none came). */
+async function post(run: SentRun, name: string, { secret }: SecretOfRun): Promise<{ outcome: Outcome; deletable: boolean; status: number }> {
+  let status = 0;
   try {
     // (As plain text, which a browser sends to another site without asking it first.)
     const res = await fetch(LEADERBOARD_URL, { method: 'POST', body: JSON.stringify({ name, secret, ...run }), signal: AbortSignal.timeout(GIVE_UP_MS) });
+    ({ status } = res);
     const { taken, error, deletable } = await res.json() as { taken?: unknown; error?: unknown; deletable?: unknown };
-    return { outcome: taken === true ? 'taken' : REFUSALS.find((r) => r === error) ?? 'down', deletable: deletable === true };
-  } catch { return { outcome: 'down', deletable: false }; }
+    return { outcome: taken === true ? 'taken' : REFUSALS.find((r) => r === error) ?? 'down', deletable: deletable === true, status };
+  } catch { return { outcome: 'down', deletable: false, status }; }
 }
 
 /** Have the service erase the runs with these secrets. Returns the ids of those it had, or why it didn't. */
@@ -491,6 +502,6 @@ async function change<T>(what: 'delete' | 'rename', body: object, read: (said: R
   const did = read(said);
   if (did !== null) return did;
   if (said.error === 'too-often' || (said.error === 'name' && what === 'rename')) return said.error;
-  reportError(new Error(what === 'delete' ? 'Runs can\'t be deleted from the leaderboard' : 'Runs can\'t be renamed on the leaderboard'), { why: `${status}` });
+  if (!isServicesTrouble(status)) reportError(new Error(what === 'delete' ? 'Runs can\'t be deleted from the leaderboard' : 'Runs can\'t be renamed on the leaderboard'), { why: `${status}` });
   return 'down';
 }

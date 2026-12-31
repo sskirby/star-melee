@@ -19,6 +19,8 @@ export type Trouble =
   | 'timer-failed'
   /** The service broke down over a request, which was answered with a bare 500. */
   | 'request-failed'
+  /** As many runs wait for their check as may, so the service takes no more. */
+  | 'too-many-waiting'
   /** The usage service refused a message that would have taken it over its rows for the day, as it does until midnight UTC. */
   | 'full-today';
 

@@ -695,9 +695,15 @@ async function listAskedTwice(said: typeof answer) {
   return board;
 }
 
-test('a list that the service can\'t give is reported once, with its status', async () => {
+test('a list that the service breaks down over is left to the service to report', async () => {
   const board = await listAskedTwice({ status: 500, body: { error: 'broken' } });
-  assert.deepEqual(errors.map(({ err, tags }) => [err.message, tags.why]), [['The leaderboard can\'t be loaded', 'Error: Status 500']]);
+  assert.deepEqual([errors.length, logs.length], [0, 0]);
+  assert.ok(board.down);
+});
+
+test('a list that the service refuses is reported once, with its status', async () => {
+  const board = await listAskedTwice({ status: 400, body: { error: 'season' } });
+  assert.deepEqual(errors.map(({ err, tags }) => [err.message, tags.why]), [['The leaderboard can\'t be loaded', 'Error: Status 400']]);
   assert.ok(board.down);
 });
 
@@ -720,12 +726,14 @@ test('a lookup whose answer can\'t be read is reported, without what is in it', 
   assert.deepEqual(errors.map(({ err, tags }) => [tags.why, String(err.cause)]), [['Error: No JSON', 'Error: No JSON']]);
 });
 
-test('a place that the service can\'t look up is reported with its status', async () => {
-  clearReports();
-  answer = { status: 500, body: { error: 'broken' } };
-  await new Leaderboard(() => {}).listNow();
-  assert.deepEqual(errors.map(({ tags }) => tags.why), ['Error: Status 500']);
-});
+for (const [status, reports] of [[400, ['Error: Status 400']], [500, []]] as const) {
+  test(`a place that can't be looked up, with status ${status}, is ${reports.length ? 'reported' : 'left to the service to report'}`, async () => {
+    clearReports();
+    answer = { status, body: { error: 'broken' } };
+    await new Leaderboard(() => {}).listNow();
+    assert.deepEqual([errors.map(({ tags }) => tags.why), logs.length], [reports, 0]);
+  });
+}
 
 test('a list that can\'t be reached is logged once, as the player can mend it', async () => {
   await listAskedTwice(new Error('offline'));

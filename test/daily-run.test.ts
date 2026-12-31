@@ -285,9 +285,15 @@ test('while the service is down as a day ends, an open menu asks less and less o
   assert.deepEqual([errors.map((e) => e.err.message), logs.length], [['The daily run can\'t be loaded'], 0], 'and the owner hears of it once');
 });
 
-test('a day that the service breaks down over is reported with its status', async () => {
-  await openWhile(500);
-  assert.deepEqual(errors.map(({ err, tags }) => [err.message, tags.why]), [['The daily run can\'t be loaded', 'Error: Status 500']]);
+test('a day that the service refuses is reported with its status', async () => {
+  await openWhile(404);
+  assert.deepEqual(errors.map(({ err, tags }) => [err.message, tags.why]), [['The daily run can\'t be loaded', 'Error: Status 404']]);
+});
+
+test('a day that the service breaks down over is left to the service to report', async () => {
+  const p = await openWhile(500);
+  p.assertSays('players', 'can\'t be reached right now');
+  assert.deepEqual([errors.length, logs.length], [0, 0]);
 });
 
 test('a day that can\'t be read is reported, without what is in it', async () => {

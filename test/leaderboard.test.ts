@@ -457,19 +457,27 @@ test('an address that sends too often is refused, and another is not', async () 
 });
 
 /** Sean's run waits, with as many others as may. */
-async function full() {
-  const s = service();
+async function full(t: TestContext) {
+  const s = service(), reports: { message: string; environment: string; fingerprint: string[] }[] = [];
+  t.mock.method(globalThis, 'fetch', async (_: string, init: RequestInit) => { reports.push(JSON.parse((init.body as string).split('\n')[2])); return new Response('{}'); });
   await s.post({ ...RUN, name: 'Sean' });
   await fill(s);
-  return s;
+  return { ...s, reports };
 }
 
-test('no run is taken while 500 wait', async () => {
-  assert.deepEqual(await refused(await full(), { ...RUN, name: 'Sean', seed: 9 }), [503, 'full']);
+test('no run is taken while 500 wait', async (t) => {
+  assert.deepEqual(await refused(await full(t), { ...RUN, name: 'Sean', seed: 9 }), [503, 'full']);
 });
 
-test('only one of many that come at once gets the last place', async () => {
-  const s = await full();
+test('the owner hears that no more runs are taken', async (t) => {
+  const s = await full(t);
+  await refused(s, { ...RUN, name: 'Sean', seed: 9 });
+  await s.settled();
+  assert.deepEqual(s.reports.map((e) => [e.message, e.environment, e.fingerprint]), [['The leaderboard takes no more runs: 500 wait for their check', 'leaderboard', ['leaderboard', 'too-many-waiting']]]);
+});
+
+test('only one of many that come at once gets the last place', async (t) => {
+  const s = await full(t);
   await s.query(`UPDATE runs SET status = 'failed' WHERE seed = 100`);
   const waits = async () => (await s.query(`SELECT COUNT(*) AS n FROM runs WHERE status = 'unchecked'`))[0].n;
   assert.equal(await waits(), 499);
