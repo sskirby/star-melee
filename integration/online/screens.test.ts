@@ -295,20 +295,22 @@ test('who came to watch during a pause sees the match go on live, in step with t
 test('a spectator watching live has no ship of their own to hear of, and their Esc pauses nothing', async () => {
   const { p, game, r } = await watchingLive();
   assert.deepEqual([game.playersHere(), [...game.sound.ownSeats], [...game.renderer.ownSeats]], [[], [], []]);
-  p.assertSays('net-info', 'Watching');
+  p.assertSays('net-info', 'Spectator');
   p.press('Escape');
   r.run(20);
   assert.equal(r.host.onlinePaused, false);
 });
 
-test('in the picker a spectator sees the players\' choices, and is told when the match starts, with no button for it', async () => {
+test('in the picker a spectator sees the players\' choices, and no words or button about the start', async () => {
   const { p, game, r } = await watchingPicker();
   assert.equal(game.state, 'menu');
   r.host.pick({ ship: 'talon_interceptor' });
   r.settle();
   assert.equal(game.picks[0].ship, 'talon_interceptor');
   assert.equal(p.shows('btn-fight'), false);
-  p.assertSays('menu', 'You\'re watching this game. The match starts when both players are ready.');
+  p.assertSays('net-info', 'Spectator');
+  p.assertNeverSays('menu', 'You\'re watching this game');
+  p.assertSays('announcer', 'You\'re watching this game. The match starts when both players are ready.');
 });
 
 test('in the picker a spectator can still open the options of the mode, to see them', async () => {
@@ -361,7 +363,8 @@ test('a spectator watches a gauntlet that the players go on to, with the same sh
 test('when the guest leaves, a spectator is told, aloud too, and offered their place', async () => {
   const { p } = await guestGoneFromSpectator();
   p.assertSays('toast', 'The other player left');
-  p.assertSays('menu', 'The other player left: take their place');
+  assert.ok(p.shows('btn-take-seat'));
+  p.assertNeverSays('menu', 'The other player left');
   p.assertSays('announcer', 'You\'re watching this game. The other player left: take their place');
   p.assertSays('announcer', 'Player 2: nobody yet.');
 });

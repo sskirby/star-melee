@@ -5,8 +5,11 @@ import type { OnlineSession } from './online.ts';
 /** The round trip, in words. */
 export const pingText = (rtt: number) => `${Math.round(rtt)} ms ping`;
 
+/** What you are in the room: as its host, your browser runs it. */
+const role = (o: OnlineSession): string => (o.watching ? 'Spectator' : o.me === 0 ? 'Host' : 'Guest');
+
 /** Which room you are in, and as what. */
-export const roomText = (o: OnlineSession): string => `${o.watching ? 'Watching' : 'Online'}${o.code && !(o.melee && o.codeGone) ? ` · room ${o.code}` : ''}`;
+export const roomText = (o: OnlineSession): string => `${role(o)}${o.code && !(o.melee && o.codeGone) ? ` · room ${o.code}` : ''}`;
 
 /** How the connection is, and who else is there. */
 export function connectionText(o: OnlineSession): string {

@@ -148,10 +148,12 @@ for (const [at, name] of [[0, 'the host'], [2, 'the third player']] as const) te
   assert.deepEqual([...hud.matchAll(/data-left="(\d)"/g)].map(([, n]) => Number(n)), order.map((i) => p.game.seating.crowd[i].team.length - 1).filter((n) => n));
 });
 
-test('a spectator of a melee sees everyone\'s box, two on each side, and that they get the next free seat', async () => {
+test('a spectator of a melee sees everyone\'s box, two on each side, and hears that they get the next free seat', async () => {
   const { p, r, everyone } = await melee(5, 4);
   assert.equal(p.game.online!.me, SPECTATOR);
-  p.assertSays('menu', 'You\'re watching this game. You play as soon as there is a free seat.');
+  p.assertSays('net-info', 'Spectator');
+  p.assertNeverSays('menu', 'You\'re watching this game');
+  p.assertSays('announcer', 'You play as soon as there is a free seat.');
   ready(r, everyone.slice(0, 4));
   r.run(20);
   assert.match(boxes(p), /Ana.*Bo.*Cy.*Di/);
@@ -308,12 +310,12 @@ test('a winner whose last ship goes down in the same moment, with more to come, 
   assert.match(p.text('over'), new RegExp(`You win!${more} ships? left`));
 });
 
-test('a host with someone watching a duel hears of the melee, until they pick it', async () => {
+test('a host with someone watching a duel reads so in the status, and nowhere else on the menu', async () => {
   const { p, r } = await melee(3, 0);
-  p.assertNeverSays('menu-bar', 'Someone is watching');
   p.game.setMode('duel');
   r.settle();
-  p.assertSays('menu-bar', 'Someone is watching. In a Free for all, up to four can play at once.');
+  p.assertSays('net-info', '1 watching');
+  p.assertNeverSays('menu-bar', 'watching');
 });
 
 test('a guest still reading the result sees it as it was, though the host has changed the room or gone back to duels', async () => {
