@@ -7,6 +7,7 @@ import { both, nothing } from './quests.ts';
 import { makeRng, shuffled } from './util.ts';
 import type { Campaign, CampaignState, Outcome } from './campaign.ts';
 import type { ArkMod, ArkModLevel, CampaignConfig } from './types.ts';
+import { fromParts } from './old-ark-parts.ts';
 
 /** A mod in one of the ark's slots, as a campaign's state has it: which one (id), and its level from 1 up. */
 export interface FittedMod { id: string; level: number }
@@ -158,22 +159,6 @@ export function earnedOf(c: Campaign, had: readonly string[] = []): { wing: numb
 }
 
 // ---------------------------------------------------------------- campaigns from before there were mods
-
-/** The parts (ids) that an ark could have before there were slots, and what each comes to: a mod, and the level of it that does what the part did. */
-const PARTS: Record<string, [mod: string, level: number]> = {
-  'bay-2': ['bays', 1], 'bay-3': ['bays', 2], crates: ['crates', 1], guns: ['guns', 1], scramble: ['scramble', 1], sensors: ['sensors', 1], probe: ['sensors', 1], docks: ['docks', 1], drive: ['drive', 1],
-  sickbay: ['sickbay', 1], school: ['school', 1], pods: ['school', 2], smelter: ['salvage', 1], plating: ['stealth', 1], jammer: ['stealth', 2],
-};
-/** This one let the ark be called twice. */
-const TWICE = 'standby', CALLED = ['crates', 'guns', 'scramble'];
-/** The parts that every campaign had from before they were bought. */
-export const GIVEN_PARTS = ['bay-2', 'bay-3', ...CALLED];
-
-/** The mods that an ark with these parts has now. */
-export function fromParts(kept: readonly string[] = []): FittedMod[] {
-  const has = kept.flatMap((part) => (Object.hasOwn(PARTS, part) ? [PARTS[part]] : []));
-  return [...new Set(has.map(([id]) => id))].map((id) => ({ id, level: CALLED.includes(id) && kept.includes(TWICE) ? 2 : Math.max(...has.filter(([mod]) => mod === id).map(([, level]) => level)) }));
-}
 
 /** Give a campaign from before there were mods those that its parts come to, however many slots they take, and picks for the slots that are left. */
 export function withMods(c: Campaign, { refits = [], plans = [] }: { refits?: string[]; plans?: string[] }): void {

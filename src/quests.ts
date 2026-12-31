@@ -9,10 +9,10 @@
 import { hexDistance, sameHex, type Hex } from './hex.ts';
 import { hasModsToOffer } from './ark-mods.ts';
 import { helped, ownerOf } from './factions.ts';
-import { isSolid } from './terrain.ts';
 import { makeRng, shuffled } from './util.ts';
 import type { Campaign, FleetShip, Outcome, Place } from './campaign.ts';
 import type { CampaignGift, CampaignGuards, CampaignOddity, CampaignQuest, CampaignStep, FittedShip } from './types.ts';
+import { isSolid, gifts, speaksOfShip } from './campaign-rules.ts';
 
 /** A quest that somebody calls for. */
 export interface Call {
@@ -110,11 +110,6 @@ function targetOf(c: Campaign): Place | undefined {
   const { ark, places } = c.state;
   return places.filter((p) => canWeaken(c, p)).sort((a, b) => hexDistance(a, ark) - hexDistance(b, ark))[0];
 }
-
-const gifts = ({ steps, gives }: CampaignQuest): CampaignGift[] => [gives ?? {}, ...steps.flatMap((s) => s.choose?.map((e) => e.gives) ?? [])];
-
-/** Does a quest need a ship to be about? */
-export const speaksOfShip = (card: CampaignQuest): boolean => gifts(card).some((g) => g.ship || g.blueprint) || card.steps.some((s) => s.fight?.ship || s.fight?.fly === 'ship');
 
 /** The hexes with terrain of this kind, the nearest to the ark first. */
 const hexesWith = (c: Campaign, terrain: string): Hex[] => c.terrain.filter((t) => t.kind === terrain).flatMap((t) => t.hexes).sort((a, b) => hexDistance(a, c.state.ark) - hexDistance(b, c.state.ark));

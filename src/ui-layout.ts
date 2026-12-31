@@ -2,11 +2,10 @@
 // components so it can be read and tested on its own. No DOM in here, so it
 // also runs under Node for the tests.
 
+import type { Box } from './element.ts';
+
 /** From this window width the menu has room for each picked ship's stat card beside its player's column: about 150 px wide at first, with its stats in one column. */
 export const ROOM_FOR_CARDS = 960;
-
-/** A box on screen in px, as getBoundingClientRect gives it. */
-export interface Box { left: number; top: number; width: number; height: number }
 
 /** Does a circle (centre and radius in px) reach into the box? */
 export function circleMeetsBox({ x, y, r }: { x: number; y: number; r: number }, { left, top, width, height }: Box): boolean {

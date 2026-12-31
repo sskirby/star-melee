@@ -58,7 +58,7 @@ import { CONFIG_VERSION, migrateTweaks } from './migrations.ts';
 import { JoinError, GOODBYE_MS, type Channel } from './net.ts';
 import { Lockstep, MAX_DELAY_TICKS, delayTicksFor, inputDelayFor } from './lockstep.ts';
 import { asReported, countEvent, leaveTrail, reportError, reportOutOfTurn, reportOverLimit } from './telemetry.ts';
-import { PROTOCOL_VERSION, isInt, isNum, type MatchMode, type NetMessage, type Received, type StartInfo, SPECTATOR, isPlayer } from './protocol.ts';
+import { PROTOCOL_VERSION, type NetMessage, type Received, type StartInfo, SPECTATOR, isPlayer } from './protocol.ts';
 import { otherRelease, type Release } from './release.ts';
 import { isSkill } from './skill.ts';
 import { sameArena } from './arena-choice.ts';
@@ -70,15 +70,14 @@ import { World, WorldFullError } from './sim.ts';
 import { starters, TEAMS } from './sides.ts';
 import { playerIds, seatNames } from './seats.ts';
 import { resultOf } from './teams.ts';
-import { hashText } from './util.ts';
+import { hashText, isInt, isNum } from './util.ts';
 import { cleanName } from './player-name.ts';
-import { isMode, isOnlineMode, type Mode } from './modes.ts';
+import { isMode, isOnlineMode, type Mode, type MatchMode } from './modes.ts';
 import { CoopRun } from './coop.ts';
 import { rulesHash } from './gauntlet.ts';
 import { checkGoal, goalRules, LAST_TEAM, type GoalChoice } from './goals.ts';
 import { checkMission, missionRules, OURS, type MissionChoice } from './missions.ts';
 import type { RoomToReopen } from './choices.ts';
-import { RANDOM_SHIP } from './picks.ts';
 import type { Leaving, MatchFlow, PlayerPick } from './match-flow.ts';
 import { MELEE_SEATS, MELEE_SIDES, type MeleeSides } from './melee-seating.ts';
 import { otherIs, DIALOG_GRACE_SECONDS, reportJoinFailure, reportOnline } from './online-lobby.ts';
@@ -93,6 +92,7 @@ import { checkTally, forThese, NO_TALLY, packTally, unpackTally, type Tally } fr
 import type { Difference } from './fight-report.ts';
 import type { Recording } from './replay.ts';
 import type { Config, DelayTuning, Input, TweakFiles } from './types.ts';
+import { RANDOM_SHIP } from './reserved-ids.ts';
 
 /** Host: what its page keeps over a reload of what is played in the room (OnlineSession.savedGame). */
 interface SavedGame {

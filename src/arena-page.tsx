@@ -19,6 +19,7 @@ import { sendVisit } from './usage-sender.ts';
 import type { Config } from './types.ts';
 import { Button, cx, makerColor, playerColor, Slider, SmallLogo } from './ui-kit.tsx';
 import { clock } from './util.ts';
+import { PROTOCOL_VERSION } from './protocol.ts';
 
 declare global {
   /** What plays the fights, for the browser tests. */
@@ -204,7 +205,7 @@ function showFrame({ replay }: ArenaPlayer, stage: HTMLElement, inOrder: boolean
 }
 
 async function boot(): Promise<void> {
-  startTelemetry(sentry);
+  startTelemetry(sentry, PROTOCOL_VERSION);
   sendVisit('pilot-arena');
   const root = createRoot($('#arena'));
   const fail = (err: unknown) => {

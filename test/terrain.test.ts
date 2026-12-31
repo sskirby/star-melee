@@ -7,13 +7,14 @@ import { raidersOf, wayOf, wayShown } from '../src/dominion.ts';
 import { actionsAt, hexInfo, outcomeText, whyNot } from '../src/campaign-words.ts';
 import { loadConfig } from '../src/config.ts';
 import { hexDistance, hexesOf, hexToward, sameHex, WAY_COUNT, wayTo, type Hex } from '../src/hex.ts';
-import { battleTheme, drifted, type Terrain } from '../src/terrain.ts';
+import { drifted, type Terrain } from '../src/terrain.ts';
 import { makeRng } from '../src/util.ts';
 import { lend, questsOf } from '../src/quests.ts';
 import { World } from '../src/sim.ts';
 import { worldOf } from './campaign-player.ts';
 import { readJson, shipById } from './helpers.ts';
 import type { CampaignPlace } from '../src/types.ts';
+import { battleTheme } from '../src/battle-setting.ts';
 
 const loaded = loadConfig(readJson), { game, ships } = loaded, shipped = campaignRules(loaded);
 const at = (row: number, col: number): Hex => ({ row, col });

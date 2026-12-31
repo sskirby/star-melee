@@ -21,12 +21,11 @@
 
 import { newId } from './util.ts';
 import { BALANCE, RELEASE } from './release.ts';
-import { PROTOCOL_VERSION } from './protocol.ts';
-import { RANDOM_SHIP } from './picks.ts';
 import { ConfigError } from './schema.ts';
 import { lowDetail } from './settings.ts';
 import { SENTRY_DSN } from './sentry-dsn.ts';
 import { whenNotKept, type NotKept } from './storage.ts';
+import { RANDOM_SHIP } from './reserved-ids.ts';
 
 /** GoatCounter's counting address for this site (https://<code>.goatcounter.com/count). */
 const GOATCOUNTER = 'https://star-melee.goatcounter.com/count';
@@ -64,6 +63,7 @@ export const reports = on;
 /** The parts of Sentry's library that are used. */
 export type SentryLibrary = typeof import('./sentry.ts');
 let sentry: SentryLibrary | null = null;
+let protocolVersion: number;
 
 declare global {
   /** Whether the game reports its errors by now, and src/page-start.js no longer has to. */
@@ -74,10 +74,10 @@ declare global {
 export const visit = newId();
 
 /** Start reporting: count the page view, and have Sentry take all errors from now on. (The page brings the library, so that the tests in Node load none.) */
-export function startTelemetry(library: SentryLibrary): void {
+export function startTelemetry(library: SentryLibrary, protocol: number): void {
   if (!on) return;
   pageView();
-  startErrorReporting(library);
+  startErrorReporting(library, protocol);
 }
 
 /**
@@ -88,9 +88,10 @@ export function sendAnyway(send: typeof fetch): typeof fetch {
   return (to, how) => send(to, how).catch((refusal: unknown) => { if (!how?.keepalive) throw refusal; return send(to, { ...how, keepalive: false }); });
 }
 
-/** Only the errors, for the pages in tools/, which nobody visits to play. */
-export function startErrorReporting(library: SentryLibrary): void {
+/** Only the errors, for the pages in tools/, which nobody visits to play. `protocol`: PROTOCOL_VERSION (src/protocol.ts), which every report says. */
+export function startErrorReporting(library: SentryLibrary, protocol: number): void {
   if (!on || !SENTRY_DSN) return;
+  protocolVersion = protocol;
   try {
     const send = sendAnyway(globalThis.fetch?.bind(globalThis)); // (before Sentry puts its own in place, to watch the game's requests)
     library.init({
@@ -126,7 +127,7 @@ export function describeDevice(): void {
   if (!sentry) return;
   const all = {
     quality: deviceQuality(), touch: matchMedia('(pointer: coarse)').matches ? 'yes' : 'no',
-    balance: String(BALANCE ?? 'unknown'), protocol: String(PROTOCOL_VERSION), visit,
+    balance: String(BALANCE ?? 'unknown'), protocol: String(protocolVersion), visit,
   };
   sentry.setTags(all);
   // (Logs get no tags, nor the browser that errors come with, as Sentry is told not to work it out for them.)

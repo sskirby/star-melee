@@ -3,13 +3,14 @@
 
 import { useEffect, useState, type ReactNode } from 'react';
 import type { Game } from './main.ts';
-import { GAME_KEYS, KEY_LAYOUTS, LETTER_NAMES, type KeyLayout, type Letters } from './key-layouts.ts';
+import { KEY_LAYOUTS, LETTER_NAMES, type KeyLayout, type Letters } from './key-layouts.ts';
 import { keyLabel } from './key-letters.ts';
 import { keyAt, sameSlot, slotName, slotOf, USE_NAMES, type KeySlot } from './rebind.ts';
 import { settings } from './settings.ts';
 import { SidePage } from './side-page.tsx';
 import { Button, cx, playerColor, SwitchButton } from './ui-kit.tsx';
 import type { ControlsConfig, KeyCode, PlayerKeys } from './types.ts';
+import { GAME_KEYS } from './key-names.ts';
 
 type GameProps = { g: Game };
 

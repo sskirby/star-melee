@@ -4,8 +4,8 @@ import './chance.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EDGE_GAP, placePointers, type Pointer } from '../src/edge-pointers.ts';
-import type { Box } from '../src/ui-layout.ts';
 import { fromDegrees } from '../src/angles.ts';
+import type { Box } from '../src/element.ts';
 
 const box = (left: number, top: number, width: number, height: number): Box => ({ left, top, width, height });
 const label = (x: number, y: number, width = 100, height = 20): Pointer => ({ way: { x, y }, width, height });

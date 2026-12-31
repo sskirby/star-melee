@@ -44,9 +44,10 @@
     import { readShipped } from '../src/shipped-config.ts';
     import { loadConfig } from '../src/config.ts';
     import { sameJson } from '../src/merge-patch.ts';
+    import { PROTOCOL_VERSION } from '../src/protocol.ts';
 
     const MAIN_URL = 'https://raw.githubusercontent.com/sskirby/star-melee/main/config/sound.json';
-    startErrorReporting(sentry);
+    startErrorReporting(sentry, PROTOCOL_VERSION);
     const board = document.getElementById('board');
     const status = document.getElementById('status');
     let ctx = null;

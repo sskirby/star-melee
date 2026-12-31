@@ -12,12 +12,10 @@
 //
 // Nothing in here touches the DOM, so it also runs under Node for the tests.
 
-import { CONFIG_VERSION, migrateTweaks } from './migrations.ts';
+import { CONFIG_VERSION, migrateTweaks, type Migration, type MovedSettings } from './migrations.ts';
 import { diffPatch, mergePatch, sameJson } from './merge-patch.ts';
 import { fillIn, kindOf } from './schema.ts';
 import { BlockedError, browserStorage, keepIn } from './storage.ts';
-import type { Migration } from './migrations.ts';
-import type { Settings } from './settings.ts';
 import type { Json, ReadJson, TweakFiles } from './types.ts';
 
 export const TWEAKS_KEY = 'starMelee.tweaks';
@@ -189,7 +187,7 @@ export class TweakStore {
   /** What the last load() had to drop while updating old tweaks. */
   warnings: string[] = [];
   /** What the last load() found in old tweaks that is the player's own setting now (src/settings.ts). */
-  settings: Partial<Settings> = {};
+  settings: MovedSettings = {};
   /** The saved tweaks were made by a newer build: leave them alone. */
   newer = false;
 

@@ -2,12 +2,13 @@
 // what they make of a fight. The panel itself: test/arena-panel.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkArena, ruleOf, sameArena, SURPRISE, underRule } from '../src/arena-choice.ts';
+import { checkArena, ruleOf, sameArena, underRule } from '../src/arena-choice.ts';
 import { checkCustom, counts, NORMAL_CUSTOM, type CustomHazards } from '../src/custom-hazards.ts';
 import { MOST_ASTEROIDS, withHazardLevel } from '../src/hazard-level.ts';
 import { World } from '../src/sim.ts';
 import { byId, config, seated } from './arena.ts';
 import type { GameConfig } from '../src/types.ts';
+import { SURPRISE } from '../src/reserved-ids.ts';
 
 const pair = [byId('iron_swarm'), byId('chrome_raider')];
 const custom = (more: Partial<CustomHazards>): CustomHazards => ({ ...NORMAL_CUSTOM, ...more });

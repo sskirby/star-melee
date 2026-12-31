@@ -7,7 +7,7 @@ import { fakeSound } from './fakes/synth.ts';
 import { readJson } from './helpers.ts';
 import { byId, config, duel, ships, withAbility } from './arena.ts';
 import { loadConfig } from '../src/config.ts';
-import { Synth, type Voice } from '../src/synth.ts';
+import { Synth } from '../src/synth.ts';
 import { degrees, toRadians } from '../src/angles.ts';
 import { summon } from '../src/sim/abilities.ts';
 import { leechesDrain, updateDrone } from '../src/sim/drones.ts';
@@ -15,6 +15,7 @@ import { spawnProjectile, updateProjectile } from '../src/sim/projectiles.ts';
 import type { SimEvent } from '../src/sim.ts';
 import type { Drone, Hazard } from '../src/entities.ts';
 import type { BeamAbility, ProjectileAbility, SummonAbility, TeleportAbility } from '../src/types.ts';
+import type { Voice } from '../src/sound-recipe.ts';
 
 const { sound: shipped } = loadConfig(readJson);
 

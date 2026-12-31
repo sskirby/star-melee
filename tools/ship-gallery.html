@@ -47,8 +47,9 @@
     import { pageConfig } from '../src/page-config.ts';
     import { openGpu } from '../src/gpu-reports.ts';
     import { freeTree } from '../src/dispose.ts';
+    import { PROTOCOL_VERSION } from '../src/protocol.ts';
 
-    startErrorReporting(sentry);
+    startErrorReporting(sentry, PROTOCOL_VERSION);
     const params = new URLSearchParams(location.search);
     const top = params.get('view') === 'top' || params.has('planets');
     const spin = Number(params.get('spin') ?? 0.4);

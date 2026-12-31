@@ -6,7 +6,7 @@
 import { placePointers } from './edge-pointers.ts';
 import { settings } from './settings.ts';
 import { markHue } from './rock-marks.ts';
-import { circleMeetsBox, clearSpot, type Box } from './ui-layout.ts';
+import { circleMeetsBox, clearSpot } from './ui-layout.ts';
 import { isPowered, modeToTell } from './sim/abilities.ts';
 import { angleOf } from './angles.ts';
 import { isLowCrew } from './fight-cues.ts';
@@ -15,6 +15,7 @@ import type { World } from './sim.ts';
 import type { Point, Ship } from './entities.ts';
 import type { ShipConfig, Slot } from './types.ts';
 import type { Game } from './main.ts';
+import type { Box } from './element.ts';
 
 /** On the practice range, what the two sides are called. */
 export const practiceName = (g: Game, i: number): string => (g.practice.on ? ['You', 'Target'][i] : '');

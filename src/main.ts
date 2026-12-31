@@ -14,7 +14,6 @@ import { World } from './sim.ts';
 import { firstVisit, homeHintClosed, saveHomeHintClosed, saveRoomToReopen, takeRoomToReopen } from './choices.ts';
 import { Renderer, type Gpu } from './render.ts';
 import { DrawPace } from './draw-pace.ts';
-import type { Drift } from './foresight.ts';
 import { changedSettings, lowDetail, savingBattery, setSetting, settings, type Settings } from './settings.ts';
 import { Miniature, type MiniatureHazard } from './miniature.ts';
 import { BackGesture, HOLD_SECONDS, Keyboard, refuseSwipesBack, watchLookAway, watchTouch } from './input.ts';
@@ -49,6 +48,7 @@ import type { Ui } from './ui.tsx';
 import type { SimEvent } from './entities.ts';
 import type { ResultCue } from './fight-cues.ts';
 import type { Color, Config, ControlsConfig, Input, KeyCode, PlayerKeys, ShipConfig, TweakFiles } from './types.ts';
+import type { Drift } from './between-steps.ts';
 
 /** No ships, for `Renderer.revealCloaked` outside a local pause, and nobody, for `Renderer.steered`. */
 const NO_SHIPS: ReadonlySet<number> = new Set(), NOBODY = NO_SHIPS;

@@ -8,9 +8,9 @@ import { type CampaignBattle, howItWent } from '../src/campaign-battle.ts';
 import { hexDistance, hexesOf, sameHex, type Hex } from '../src/hex.ts';
 import { canHear, choose, giveFor, hasSpot, lend, lookAt, questsHere, questsOf, stepOf, takeReading } from '../src/quests.ts';
 import { pickShip, shipPick } from '../src/factions.ts';
-import { battleTheme } from '../src/terrain.ts';
 import { World } from '../src/sim.ts';
 import type { GameConfig } from '../src/types.ts';
+import { battleTheme } from '../src/battle-setting.ts';
 
 /** A battle nobody has won by now is stopped as it stands. */
 const MAX_SECONDS = 300;

@@ -1,9 +1,10 @@
 // What a player sets for themselves on the Settings page (src/settings-ui.tsx): how the game looks to them and which keys they use, never how it
-// plays, which is the config's (config/, and the tweaks to it). Online everyone has their own. Remembered by src/choices.ts.
+// plays, which is the config's (config/, and the tweaks to it). Online everyone has their own. Remembered in this browser.
 // (The name and the volume are on that page too, but have homes of their own: Game.myName and src/audio.ts.)
 
-import { loadSettings, saveSettings } from './choices.ts';
-import type { KeyLayout, Letters, OwnKeys } from './key-layouts.ts';
+import { type KeyLayout, type Letters, isKeyLayout, isLetters } from './key-layouts.ts';
+import { type OwnKeys, checkKeys } from './key-names.ts';
+import { keep, readKept } from './storage.ts';
 
 export type Detail = 'auto' | 'high' | 'low' | 'battery';
 export const DETAILS: readonly Detail[] = ['auto', 'high', 'low', 'battery'];
@@ -40,6 +41,10 @@ export interface Settings {
 }
 
 const lessMotion = typeof window === 'undefined' ? null : window.matchMedia('(prefers-reduced-motion: reduce)');
+
+const SETTINGS_KEY = 'starMelee.settings';
+/** Where the camera shake was kept (on / off) before there was a Settings page. */
+const SHAKE_KEY = 'starMelee.cameraShake';
 
 /** What the player has set, here or on an earlier visit. */
 let picked: Partial<Settings> = loadSettings();
@@ -112,4 +117,28 @@ export const savingBattery = (): boolean => settings().detail === 'battery';
 export function lowDetail(): boolean {
   const { detail } = settings();
   return detail === 'auto' ? window.matchMedia('(pointer: coarse)').matches : detail !== 'high';
+}
+
+/** What the player has set on the Settings page. */
+export function loadSettings(): Partial<Settings> {
+  let saved: any;
+  try { saved = JSON.parse(readKept(SETTINGS_KEY) ?? 'null'); } catch { saved = null; }
+  const shake = readKept(SHAKE_KEY), out: Partial<Settings> = shake === 'on' || shake === 'off' ? { cameraShake: shake === 'on' } : {};
+  saved = { jokes: saved?.roasts, ...saved }; // (they were called roasts until December 2026)
+  for (const key of ['cameraShake', 'frameRate', 'shipGauges', 'gravityRings', 'wayOut', 'jokes', 'highlights'] as const) if (typeof saved[key] === 'boolean') out[key] = saved[key];
+  if (['auto', 'high', 'low', 'battery'].includes(saved.detail)) out.detail = saved.detail;
+  if (typeof saved.shipMarks === 'boolean') out.shipMarks = saved.shipMarks ? 'on' : 'off'; // (as it was until the end of December 2026)
+  else if (['auto', 'on', 'off'].includes(saved.shipMarks)) out.shipMarks = saved.shipMarks;
+  if (isLetters(saved.letters)) out.letters = saved.letters;
+  const own = checkKeys(saved.customKeys);
+  if (own) out.customKeys = own;
+  if (isKeyLayout(saved.keyLayout) && (own || saved.keyLayout !== 'custom')) out.keyLayout = saved.keyLayout;
+  return out;
+}
+
+/** False if the browser keeps nothing for us. */
+export function saveSettings(set: Partial<Settings>): boolean {
+  const saved = JSON.stringify(set);
+  keep(SETTINGS_KEY, saved);
+  return readKept(SETTINGS_KEY) === saved;
 }

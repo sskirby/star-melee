@@ -5,7 +5,7 @@ import type { Fleet } from './fleets.ts';
 import { isFunctionKey } from './input.ts';
 import type { Game } from './main.ts';
 import { MODES, type Mode } from './modes.ts';
-import { isFilter, RANDOM_SHIP, SHIP_SORTS } from './picks.ts';
+import { isFilter, SHIP_SORTS } from './picks.ts';
 import { PlayerNameBox } from './player-name-box.tsx';
 import { ClearedCount, RecordLine } from './ship-record-ui.tsx';
 import { SKILL_NAMES, SKILLS } from './skill.ts';
@@ -13,6 +13,7 @@ import { scoreText, teamScore } from './teams.ts';
 import type { ShipConfig } from './types.ts';
 import { Badge, Button, Card, CardList, cx, Detail, Key, Panel, Role, SwitchButton, TextInput, COLUMN_BESIDE_CARDS } from './ui-kit.tsx';
 import { scrollToShow } from './ui-layout.ts';
+import { RANDOM_SHIP } from './reserved-ids.ts';
 
 type GameProps = { g: Game };
 type PlayerProps = GameProps & { i: number };

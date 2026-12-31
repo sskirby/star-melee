@@ -14,7 +14,7 @@
 
 import { sameArena } from './arena-choice.ts';
 import { AIPilot } from './ai.ts';
-import { makeRng, type Rng } from './util.ts';
+import { makeRng, type Rng, isInt, isNum } from './util.ts';
 import { cleanName } from './player-name.ts';
 import { otherRelease, type Release } from './release.ts';
 import { sideSizes } from './fleets.ts';
@@ -28,7 +28,7 @@ import type { Channel } from './net.ts';
 import type { Lockstep } from './lockstep.ts';
 import type { OnlineSession } from './online.ts';
 import { checkPick } from './received-checks.ts';
-import { isInt, isNum, type NetMessage, type PilotInfo, type Received } from './protocol.ts';
+import type { NetMessage, PilotInfo, Received } from './protocol.ts';
 
 /** A player who lost touch gets the match back at most this often (ms): sending it takes a while. */
 const GIVE_BACK_MS = 2000;

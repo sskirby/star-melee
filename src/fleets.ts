@@ -2,9 +2,9 @@
 // take turns to fly. MeleeSeating holds them (`crowd`, `fleets`), and says who may change what.
 
 import { redrawTeam, teamFits, type KeptTeam } from './teams.ts';
-import { isInt, isNum } from './protocol.ts';
 import { TEAMS } from './sides.ts';
 import type { ShipConfig, TeamsConfig } from './types.ts';
+import { isInt, isNum } from './util.ts';
 
 /** The ships of a player, or of a team that shares them, and what they may cost. */
 export interface Fleet {

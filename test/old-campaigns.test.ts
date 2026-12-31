@@ -9,12 +9,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
-import { fromParts } from '../src/ark-mods.ts';
 import { Campaign, campaignRules, parseCampaign, type CampaignState } from '../src/campaign.ts';
 import { type CampaignBattle, howItWent } from '../src/campaign-battle.ts';
 import { loadConfig } from '../src/config.ts';
 import { playTurn, worldOf } from './campaign-player.ts';
 import { readJson } from './helpers.ts';
+import { fromParts } from '../src/old-ark-parts.ts';
 
 const FOLDER = new URL('golden/campaigns/', import.meta.url);
 const loaded = loadConfig(readJson), { game, ships, gauntlet: { upgrades } } = loaded, rules = campaignRules(loaded);

@@ -85,3 +85,9 @@ export const percent = (n: number, max: number): number => Math.round((100 * n) 
 
 /** A name for something that no other has, on any browser, or that nobody can guess (then of 16 bytes). (`crypto.randomUUID` is only there over https.) */
 export const newId = (bytes = 8): string => [...crypto.getRandomValues(new Uint8Array(bytes))].map((n) => n.toString(16).padStart(2, '0')).join('');
+
+/** A whole number. */
+export const isInt = (v: unknown): v is number => Number.isInteger(v);
+
+/** A finite number. */
+export const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);

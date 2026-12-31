@@ -1,6 +1,5 @@
 // Downloads a JSON file that is served beside the page, and tries again if it does not arrive.
 
-import type { Json } from './types.ts';
 
 /** A file did not arrive, which says nothing about whether the game has it: the connection dropped, or the server is in trouble. */
 export class DownloadError extends Error {}
@@ -9,7 +8,7 @@ export class DownloadError extends Error {}
 const RETRY_WAITS = [500, 1500];
 
 /** The JSON file at this path. */
-export async function downloadJson(path: string): Promise<Json> {
+export async function downloadJson(path: string): Promise<unknown> {
   for (const wait of RETRY_WAITS) {
     try {
       return await fetchOnce(path);
@@ -21,7 +20,7 @@ export async function downloadJson(path: string): Promise<Json> {
   return fetchOnce(path);
 }
 
-async function fetchOnce(path: string): Promise<Json> {
+async function fetchOnce(path: string): Promise<unknown> {
   try {
     const res = await fetch(path, { cache: 'no-cache' });
     if (res.status >= 500 || res.status === 408 || res.status === 429) throw new Error(String(res.status)); // the server is too busy, or broken

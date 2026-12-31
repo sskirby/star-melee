@@ -2,13 +2,14 @@
 // with what, and what each of them does.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { canPickMod, canRaise, earnedOf, freeSlots, fromParts, levelOf, modChoices, modsAboard, offerMods, pairsOf, pickMod, raiseMod, raisingCost, refundOf, skipMods, slotsOf, switchedOffBy, takeOutMod } from '../src/ark-mods.ts';
+import { canPickMod, canRaise, earnedOf, freeSlots, levelOf, modChoices, modsAboard, offerMods, pairsOf, pickMod, raiseMod, raisingCost, refundOf, skipMods, slotsOf, switchedOffBy, takeOutMod } from '../src/ark-mods.ts';
 import { Campaign, campaignRules, type CampaignRules, type Outcome, parseCampaign } from '../src/campaign.ts';
 import { hexInfo, modHints, modsNews, modText, ONE_PLAYER, optionText, outcomeText, slotsText, whyNot } from '../src/campaign-words.ts';
 import { loadConfig } from '../src/config.ts';
 import { worldOf } from './campaign-player.ts';
 import { equip, readJson, shipById } from './helpers.ts';
 import type { ArkMod, ArkModLevel, CampaignGift, CampaignPlace, FittedShip } from '../src/types.ts';
+import { fromParts } from '../src/old-ark-parts.ts';
 
 const loaded = loadConfig(readJson), { ships, game, gauntlet: { upgrades } } = loaded, shipped = campaignRules(loaded), { arkMods } = shipped;
 const say = (came: unknown) => outcomeText(came as Outcome, (id) => shipById(ships, id), []);

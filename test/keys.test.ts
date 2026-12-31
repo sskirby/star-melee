@@ -3,11 +3,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, type BareGame } from './bare-game.ts';
 import { readJson } from './helpers.ts';
-import { checkKeys, controlsFor } from '../src/key-layouts.ts';
+import { controlsFor } from '../src/key-layouts.ts';
 import { keyLabel } from '../src/key-letters.ts';
-import { saveSettings } from '../src/choices.ts';
-import { setSetting, settings } from '../src/settings.ts';
+import { setSetting, settings, saveSettings } from '../src/settings.ts';
 import type { ControlsConfig } from '../src/types.ts';
+import { checkKeys } from '../src/key-names.ts';
 
 const controls = readJson('config/controls.json') as ControlsConfig;
 const [one, two] = controls.players;

@@ -19,14 +19,15 @@ import { factionsFit, type FactionState, freed, localShips, patronOf, settleFact
 import { battleOf, type CampaignBattle, foeName, settled, shareGuards } from './campaign-battle.ts';
 import { aim, dominionMoves, type DominionNews, type Hunter } from './dominion.ts';
 import { openStalls, stallsFit, type Stalls } from './market.ts';
-import { isTrial } from './vault.ts';
-import { FIRST_START, startOf } from './campaign-starts.ts';
-import { isSkill, type Skill } from './skill.ts';
+import { startOf } from './campaign-starts.ts';
+import { isSkill } from './skill.ts';
 import { bestOf, type LastArk, lastArkFits, leftAt, nothingLeft, putWreck, save } from './last-ark.ts';
-import { aboardOf, type FittedMod, fromParts, GIVEN_PARTS, modsFit, partsFit, offerMods, withMods, workingOf } from './ark-mods.ts';
+import { aboardOf, type FittedMod, modsFit, partsFit, offerMods, withMods, workingOf } from './ark-mods.ts';
 import { placesToTell, type RivalNews } from './rival.ts';
-import { drawTerrain, drifted, isSolid, terrainFits, type Terrain } from './terrain.ts';
-import type { ArkModLevel, CampaignConfig, CampaignDifficulty, CampaignGift, CampaignGoods, CampaignGuards, CampaignOption, CampaignPlace, CampaignStart, CampaignTerrain, Config, ConvoyGift, FittedShip, GauntletUpgrade, ShipConfig } from './types.ts';
+import { drawTerrain, drifted, terrainFits, type Terrain } from './terrain.ts';
+import type { ArkModLevel, CampaignConfig, CampaignDifficulty, CampaignGift, CampaignGoods, CampaignGuards, CampaignOption, CampaignPlace, CampaignStart, CampaignTerrain, Config, ConvoyGift, FittedShip, GauntletUpgrade, ShipConfig, Skill } from './types.ts';
+import { isSolid, isTrial, FIRST_START } from './campaign-rules.ts';
+import { fromParts, GIVEN_PARTS } from './old-ark-parts.ts';
 
 /** A ship of the ark's fleet, with the crew it has left. */
 export interface FleetShip {

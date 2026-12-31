@@ -9,13 +9,13 @@ import { hashWorld, loadWorld, saveWorld } from '../src/netstate.ts';
 import { World, type Gate } from '../src/sim.ts';
 import { powerUpWait } from '../src/sim/power-ups.ts';
 import { starters } from '../src/sides.ts';
-import { battleTheme } from '../src/terrain.ts';
 import { GateView } from '../src/views/gate.ts';
 import type { ViewHost } from '../src/views/view.ts';
 import { setOut } from './campaign-game.ts';
 import { byId, calm, run, weightless, seated } from './arena.ts';
 import { openGame } from './bare-game.ts';
 import { readJson } from './helpers.ts';
+import { battleTheme } from '../src/battle-setting.ts';
 
 const loaded = loadConfig(readJson), { ships } = loaded, campaign = campaignRules(loaded), spec = campaign.ambushes;
 const A = byId('iron_swarm'), B = byId('chrome_raider'), SIDES = [0, 0, 1, 1];

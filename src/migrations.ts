@@ -23,12 +23,11 @@
 // Field paths are dotted ('energy.max'); '' is the whole file. File paths may use
 // one '*' ('config/ships/*.json'). Steps that find nothing to change do nothing.
 
-import { fromParts } from './ark-mods.ts';
 import { diffPatch } from './merge-patch.ts';
 import type { Json, TweakFiles } from './types.ts';
-import type { Settings } from './settings.ts';
-import { checkKeys, checkPlayer, GAME_KEYS } from './key-layouts.ts';
 import type { PlayerKeys } from './types.ts';
+import { checkKeys, checkPlayer, GAME_KEYS, type OwnKeys } from './key-names.ts';
+import { fromParts } from './old-ark-parts.ts';
 
 /** The recipe config/sound.json had as "flame" until it was removed. */
 const FLAME_SOUND = {
@@ -57,6 +56,10 @@ const THIRD_WAVE = [
   'grid_lightjet', 'variable_kestrel', 'psion_arbiter', 'formic_breaker', 'teardrop_probe', 'golden_improbability', 'red_marlin', 'ravager_hulk',
   'hex_bloom', 'polite_disagreement', 'ragnarok_ark', 'nova_ascendant',
 ];
+
+/** What moved out of the config to the player's own settings (`Settings`, src/settings.ts). */
+export interface MovedSettings { shipGauges?: boolean; gravityRings?: boolean; wayOut?: boolean; jokes?: boolean; keyLayout?: 'custom'; customKeys?: OwnKeys }
+type MovedSwitch = 'shipGauges' | 'gravityRings' | 'wayOut' | 'jokes';
 
 /** One config format change, as in the example above. */
 export interface Migration { note: string; run(m: Migrator): void }
@@ -664,7 +667,7 @@ export class Migrator {
   files: TweakFiles;
   warn: (message: string) => void;
   /** What moved out of the config to the player's own settings. */
-  settings: Partial<Settings> = {};
+  settings: MovedSettings = {};
 
   constructor(files: TweakFiles, warn: (message: string) => void) {
     this.files = files;
@@ -719,7 +722,7 @@ export class Migrator {
   }
 
   /** Move a switch to the player's own settings (src/settings.ts). One that was removed was as the game ships it. */
-  toSetting(path: string, field: string, name: { [K in keyof Settings]: Settings[K] extends boolean ? K : never }[keyof Settings]): void {
+  toSetting(path: string, field: string, name: MovedSwitch): void {
     const v = takeAt(this.files[path], split(field));
     if (typeof v === 'boolean') this.settings[name] = v;
     if (isObj(this.files[path]) && !Object.keys(this.files[path]).length) delete this.files[path];
@@ -1140,7 +1143,7 @@ export interface MigrateResult {
   warnings: string[];
   changed: boolean;
   /** What the tweaks said about things that are the player's own settings now. */
-  settings: Partial<Settings>;
+  settings: MovedSettings;
   /** Made by a newer build than this one. */
   newer?: boolean;
 }
@@ -1154,7 +1157,7 @@ export function migrateTweaks(files: TweakFiles | null | undefined, version = 1,
     return { files: {}, version: current, warnings: ['Your saved config tweaks come from a newer version of the game, so they are off. Reload once the game updates.'], changed: false, settings: {}, newer: true };
   }
   const out = structuredClone(files ?? {});
-  let settings: Partial<Settings> = {};
+  let settings: MovedSettings = {};
   for (let v = version; v < current; v++) {
     const step = migrations[v - 1];
     try {

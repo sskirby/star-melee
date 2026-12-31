@@ -7,8 +7,7 @@ import { rampUp } from './curves.ts';
 import { unpackInput } from './packed-input.ts';
 import { Renderer } from './render.ts';
 import { Replay } from './replay.ts';
-import type { Skill } from './skill.ts';
-import type { Config } from './types.ts';
+import type { Config, Skill } from './types.ts';
 
 /** How long a frame may spend getting to the moment to show, in milliseconds. */
 const CATCH_UP_MS = 40;

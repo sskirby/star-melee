@@ -12,25 +12,8 @@ import { powerUpEffect } from './power-up-words.ts';
 import { SidePage } from './side-page.tsx';
 import { cx, Key, playerColor, Section, SwitchButton } from './ui-kit.tsx';
 import type { Game } from './main.ts';
+import { gauntletHelp, DAILY_HELP } from './gauntlet-words.ts';
 
-const POINTS = 'Stronger opponents, a weaker ship and more crew left earn more points.';
-/** What the gauntlet (src/gauntlet.ts) is about, over so many stops, on the menu: two lines. */
-export const gauntletIntro = (fights: number): string =>
-  `${fights === 1 ? 'One computer ship.' : `Cross a map of ${fights} ever harder stops. Crew carries over, and each win makes you stronger.`} ${POINTS}`;
-/** How a run of it goes, at more length. */
-const gauntletHelp = (fights: number): string =>
-  (fights === 1 ? 'One computer ship. ' : `Find your way over a map of ${fights} ever harder stops: ships, aces, missions, bosses and a dock. Crew carries over, and each win brings a repair, a lasting upgrade or the special of the ship you beat. `) + POINTS;
-
-/** How it goes for two (src/coop.ts), over so many stops. */
-export const coopHelp = (fights: number): string =>
-  `Two players side by side ${fights === 1 ? 'against a pair of computer ships' : `over a map of ${fights} ever harder stops. Each has their own crew and upgrades`}. ` +
-  'A ship that is lost is towed home if its partner wins. With both lost, the run is over.';
-
-/** How the daily run differs (src/day.ts). */
-export const DAILY_HELP = 'Everyone flies the same ship today, over the same map, against the same opponents and with the same upgrades to pick from. Fly it as often as you like: your best run counts.';
-
-/** What the campaign is about, on the menu, where it has the room of the other modes' words: two lines. */
-export const CAMPAIGN_INTRO = 'Lead an ark ship through a galaxy that the Dominion holds, turn by turn. Build a fleet from the ships you beat, and destroy the flagship before it comes for you. How to play tells you more.';
 /** What a new player can't read off the campaign's own screens (src/campaign.ts): what wins and loses it, and what lasts from one battle to the next. */
 const CAMPAIGN_HELP: { title: string; rules: ReactNode[] }[] = [
   { title: 'Winning', rules: [

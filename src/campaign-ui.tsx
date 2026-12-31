@@ -8,9 +8,9 @@ import { callsOf, canHelp, hasHelp, HELP_KINDS, nextInReserve, type HelpKind } f
 import { clickOf, isAgain, type Click } from './double-clicks.ts';
 import { keyLabel } from './key-letters.ts';
 import { hexAt, MapPainter, placeOf, type MapSize } from './campaign-map.ts';
-import { difficultyText, fewestTurnsText, recapFacts, actionsAt, alarmSteps, alarmText, atOnceText, battleResult, END_TURN, enteredText, goodsText, hasWorkLeft, HEADED, hexInfo, inSentence, mayEndTurn, nextShipText, ODD, oddText, ONE_PLAYER, SIGNAL, signalText, TAKE_BACK, outcomeText, modHints, modNow, modsNews, modText, slotsText, pickText, progressText, startText, PROBE_TEXT, probeWayText, scansText, shipsLeft, trialResult, trustText, turnsText, whyNot, type MapAction, placesWithFact, type HexInfo, lotText, marketNews, marketText, newGoodsText, picksText } from './campaign-words.ts';
+import { difficultyText, fewestTurnsText, recapFacts, actionsAt, alarmSteps, alarmText, atOnceText, battleResult, END_TURN, enteredText, goodsText, hasWorkLeft, HEADED, hexInfo, inSentence, mayEndTurn, nextShipText, ODD, oddText, ONE_PLAYER, SIGNAL, signalText, TAKE_BACK, outcomeText, modHints, modNow, modsNews, modText, slotsText, pickText, progressText, startText, PROBE_TEXT, probeWayText, scansText, shipsLeft, trialResult, trustText, turnsText, whyNot, type MapAction, placesWithFact, type HexInfo, lotText, marketNews, marketText, newGoodsText, picksText, CAMPAIGN_INTRO } from './campaign-words.ts';
 import { canPickMod, canRaise, freeSlots, isForOnePlayer, levelOf, modChoices, type ModAboard, modsAboard, pairsOf, raisingCost, refundOf, switchedOffBy, workingOf } from './ark-mods.ts';
-import { hardestWin, isOpen, startsOf } from './campaign-starts.ts';
+import { hardestWin, isOpen } from './campaign-starts.ts';
 import { SKILL_NAMES, SKILLS } from './skill.ts';
 import { buy, canBuy, canPay, isOfUse, marketOf, onTheTable, swapGoods, swapPlans, type Lot } from './market.ts';
 import { shipTrade } from './rival.ts';
@@ -27,9 +27,9 @@ import type { Campaign, FleetShip } from './campaign.ts';
 import type { Game } from './main.ts';
 import type { ArkMod, CampaignStart, GauntletUpgrade, KeyCode, ShipConfig } from './types.ts';
 import { Fleets } from './melee-ui.tsx';
-import { CAMPAIGN_INTRO } from './how-to-play.tsx';
 import { wardLost } from './sim/ward.ts';
 import type { ModeScreens, Result } from './mode-ui.ts';
+import { startsOf } from './campaign-rules.ts';
 
 type GameProps = { g: Game };
 type MapProps = GameProps & { c: Campaign };

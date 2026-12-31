@@ -1,0 +1,45 @@
+// What config/campaign.json means by itself, before there is a campaign: which of its terrain, places, quests and starts are of a kind that
+// has rules of its own. The check of the config (src/config.ts) asks this, and so does the campaign (src/campaign.ts).
+
+import type { CampaignConfig, CampaignGift, CampaignPlace, CampaignQuest, CampaignStart, CampaignTerrain } from './types.ts';
+
+/** Nobody can stay in such a hex: it is a body, or leads away. */
+export const isSolid = (kind: CampaignTerrain): boolean => !!kind.blocks || !!kind.leads;
+
+/** The kind of place that the wreck is, if it can come: in the place of one that every map has, and that no faction calls home. */
+export function wreckOf({ places }: CampaignConfig): CampaignPlace | undefined {
+  const wreck = places.find((p) => p.insteadOf !== undefined);
+  return wreck && places.some((p) => p.id === wreck.insteadOf && p.insteadOf === undefined && p.count > 0 && !p.rare && !p.homeworld) ? wreck : undefined;
+}
+
+/**
+ * The option of this kind of place that is the duel with a captain: the first that has `joins` with `duel` and one ship, who is
+ * sure to be there, waits for the ark and is met in no other option. -1 if there is none, and then `joins` does nothing.
+ */
+export const captainsOption = ({ options, moves }: Pick<CampaignPlace, 'options' | 'moves'>): number => (moves ? -1 : options.findIndex(({ guards: g }, i) =>
+  g?.joins && g.duel && g.ships.every((n) => n === 1) && (g.chance ?? 1) >= 1 && !g.holdOut && !g.tug && !g.convoy && !g.same && !options[i + 1]?.guards?.same));
+
+/**
+ * Is this option of a kind of place a trial? It takes `lends` with `duel` and one ship that is sure to be there, with nothing that
+ * makes one side stronger, and at a place that is gone afterwards. Otherwise `lends` does nothing.
+ */
+export function isTrial({ options, moves }: Pick<CampaignPlace, 'options' | 'moves'>, i: number): boolean {
+  const { guards: g, holds } = options[i];
+  return !!g?.lends && !!g.duel && !moves && !holds && g.ships.every((n) => n === 1) && (g.chance ?? 1) >= 1 && !g.same && !g.joins && !g.convoy && !g.tug && !g.holdOut
+    && !g.multiply && !g.platforms && !g.ambush;
+}
+
+export const gifts = ({ steps, gives }: CampaignQuest): CampaignGift[] => [gives ?? {}, ...steps.flatMap((s) => s.choose?.map((e) => e.gives) ?? [])];
+
+/** Does a quest need a ship to be about? */
+export const speaksOfShip = (card: CampaignQuest): boolean => gifts(card).some((g) => g.ship || g.blueprint) || card.steps.some((s) => s.fight?.ship || s.fight?.fly === 'ship');
+
+/** The id of the start that is open to everybody, `start` in the config. */
+export const FIRST_START = 'first';
+
+/** Can this faction (id) be behind an ark? Not if a mod has done away with it, or with the homeworlds. */
+const canBePatron = ({ factions, places }: CampaignConfig, id: string): boolean => factions.list.some((f) => f.id === id) && places.some((p) => p.homeworld && p.count > 0);
+
+/** All starts, the one that is always open first. (Of those with the same id, only the first, and none whose patron the galaxy can't have.) */
+export const startsOf = (rules: CampaignConfig): CampaignStart[] => [{ ...rules.start, id: FIRST_START }, ...rules.starts]
+  .filter(({ id, patron }, i, all) => all.findIndex((s) => s.id === id) === i && (patron === undefined || canBePatron(rules, patron)));

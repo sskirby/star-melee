@@ -5,8 +5,7 @@ import { openGame } from './bare-game.ts';
 import { inALine } from './helpers.ts';
 import { GauntletRun } from '../src/gauntlet.ts';
 import { pointsParts } from '../src/gauntlet-points.ts';
-import type { Skill } from '../src/skill.ts';
-import type { StopKind } from '../src/types.ts';
+import type { StopKind, Skill } from '../src/types.ts';
 
 /** The numbers in the parts, added up: "Easy pilot 100, weaker ship −12, crew left +31". */
 const sum = (parts: string) => parts.split(', ').reduce((n, part) => n + Number(part.split(' ').at(-1)!.replace('−', '-').replace(/[+,]/g, '')), 0);

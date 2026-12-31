@@ -3,21 +3,21 @@
 // What isn't only sent but also kept or picked is checked where it is defined: src/teams.ts, src/goals.ts, src/tally.ts...
 
 import { MAX_DELAY_TICKS } from './lockstep.ts';
-import { isInt, isNum, type FleetView, type PickView, type PilotInfo, type Received, type StartInfo } from './protocol.ts';
+import type { FleetView, PickView, PilotInfo, Received, StartInfo } from './protocol.ts';
 import { isSkill } from './skill.ts';
 import { checkArena } from './arena-choice.ts';
 import { starters } from './sides.ts';
 import { checkTeam } from './teams.ts';
-import { clamp } from './util.ts';
+import { clamp, isInt, isNum } from './util.ts';
 import { cleanName } from './player-name.ts';
 import type { CoopRun } from './coop.ts';
 import { checkGoal } from './goals.ts';
 import { checkMission, OURS } from './missions.ts';
-import { RANDOM_SHIP } from './picks.ts';
 import type { MatchFlow, PlayerPick } from './match-flow.ts';
 import { MELEE_SEATS } from './melee-seating.ts';
 import type { SideFleet } from './fleets.ts';
 import type { DelayTuning, NetConfig } from './types.ts';
+import { RANDOM_SHIP } from './reserved-ids.ts';
 
 /** Which side each player of a melee is on, as the host sent it: 0 or 1, with someone on each and a ship of these teams' for everyone. Null if not. */
 export const checkSides = (sent: unknown, teams: readonly string[][]): number[] | null =>

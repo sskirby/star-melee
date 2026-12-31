@@ -8,10 +8,6 @@
 // and a number that breaks the game out of some range needs a type below that says so.
 
 import type { Degrees } from './angles.ts';
-import type { SoundSettings } from './audio.ts';
-import type { ExplosionConfig } from './explosions.ts';
-import type { HazardLevel } from './hazard-level.ts';
-import type { Skill } from './skill.ts';
 
 /** @pattern ^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$ */
 export type Color = string;
@@ -154,6 +150,7 @@ import type { CloakAbility } from './abilities/cloak.ts';
 import type { ManeuverAbility } from './abilities/maneuver.ts';
 import type { TransformAbility } from './abilities/transform.ts';
 import type { ImprobabilityAbility } from './abilities/improbability.ts';
+import type { SoundSettings } from './sound-recipe.ts';
 
 export type Ability =
   | ProjectileAbility | BeamAbility | ChannelAbility | ShieldAbility | BlinkAbility | TeleportAbility
@@ -1568,3 +1565,25 @@ export interface Input { thrust: boolean; left: boolean; right: boolean; primary
 export type Json = any;
 /** Saved config tweaks: file path -> JSON merge patch. */
 export type TweakFiles = Record<string, Json>;
+
+export type HazardLevel = 'low' | 'normal' | 'high';
+
+export type Skill = 'easy' | 'normal' | 'hard';
+
+/** render.explosion in config/game.json. */
+export interface ExplosionConfig {
+  maxPieces: Count;
+  extraShards: Count;
+  debrisSpeed: Range;
+  debrisSpin: Range;
+  debrisLife: NonNegativeRange;
+  fireballPuffs: Count;
+  secondaryBlasts: Count;
+  /**
+   * @asType integer
+   * @minimum 0
+   * @maximum 10000
+   */
+  sparks: number;
+  smoke: boolean;
+}

@@ -102,48 +102,15 @@
     "wave": {
      "anyOf": [
       {
-       "type": "string",
-       "enum": [
-        "sine",
-        "square",
-        "sawtooth",
-        "triangle"
-       ],
-       "description": "(Not \"custom\", which needs a wave table.)"
+       "$ref": "#/definitions/Wave"
       },
       {
-       "type": "string",
-       "enum": [
-        "noise",
-        "pink",
-        "brown"
-       ]
+       "$ref": "#/definitions/NoiseColor"
       }
      ]
     },
     "freq": {
-     "anyOf": [
-      {
-       "$ref": "#/definitions/Amount"
-      },
-      {
-       "type": "array",
-       "items": {
-        "$ref": "#/definitions/Amount"
-       },
-       "minItems": 2,
-       "maxItems": 2
-      },
-      {
-       "type": "array",
-       "items": {
-        "$ref": "#/definitions/Amount"
-       },
-       "minItems": 1,
-       "maxItems": 1
-      }
-     ],
-     "description": "A frequency in Hz, or [start, end] for a sweep."
+     "$ref": "#/definitions/Freq"
     },
     "duration": {
      "anyOf": [
@@ -192,62 +159,13 @@
        "$ref": "#/definitions/Amount"
       },
       "freq": {
-       "anyOf": [
-        {
-         "$ref": "#/definitions/Amount"
-        },
-        {
-         "type": "array",
-         "items": {
-          "$ref": "#/definitions/Amount"
-         },
-         "minItems": 2,
-         "maxItems": 2
-        },
-        {
-         "type": "array",
-         "items": {
-          "$ref": "#/definitions/Amount"
-         },
-         "minItems": 1,
-         "maxItems": 1
-        }
-       ],
-       "description": "A frequency in Hz, or [start, end] for a sweep."
+       "$ref": "#/definitions/Freq"
       },
       "depth": {
-       "anyOf": [
-        {
-         "$ref": "#/definitions/Amount"
-        },
-        {
-         "type": "array",
-         "items": {
-          "$ref": "#/definitions/Amount"
-         },
-         "minItems": 2,
-         "maxItems": 2
-        },
-        {
-         "type": "array",
-         "items": {
-          "$ref": "#/definitions/Amount"
-         },
-         "minItems": 1,
-         "maxItems": 1
-        }
-       ],
-       "description": "A frequency in Hz, or [start, end] for a sweep."
+       "$ref": "#/definitions/Freq"
       },
       "wave": {
-       "type": "string",
-       "enum": [
-        "sine",
-        "square",
-        "sawtooth",
-        "triangle"
-       ],
-       "description": "(Not \"custom\", which needs a wave table.)"
+       "$ref": "#/definitions/Wave"
       }
      },
      "additionalProperties": false,
@@ -312,28 +230,7 @@
        ]
       },
       "freq": {
-       "anyOf": [
-        {
-         "$ref": "#/definitions/Amount"
-        },
-        {
-         "type": "array",
-         "items": {
-          "$ref": "#/definitions/Amount"
-         },
-         "minItems": 2,
-         "maxItems": 2
-        },
-        {
-         "type": "array",
-         "items": {
-          "$ref": "#/definitions/Amount"
-         },
-         "minItems": 1,
-         "maxItems": 1
-        }
-       ],
-       "description": "A frequency in Hz, or [start, end] for a sweep."
+       "$ref": "#/definitions/Freq"
       },
       "q": {
        "$ref": "#/definitions/Amount"
@@ -367,28 +264,7 @@
      "type": "object",
      "properties": {
       "freq": {
-       "anyOf": [
-        {
-         "$ref": "#/definitions/Amount"
-        },
-        {
-         "type": "array",
-         "items": {
-          "$ref": "#/definitions/Amount"
-         },
-         "minItems": 2,
-         "maxItems": 2
-        },
-        {
-         "type": "array",
-         "items": {
-          "$ref": "#/definitions/Amount"
-         },
-         "minItems": 1,
-         "maxItems": 1
-        }
-       ],
-       "description": "A frequency in Hz, or [start, end] for a sweep."
+       "$ref": "#/definitions/Freq"
       },
       "ratio": {
        "$ref": "#/definitions/Amount"
@@ -397,14 +273,7 @@
        "$ref": "#/definitions/Amount"
       },
       "wave": {
-       "type": "string",
-       "enum": [
-        "sine",
-        "square",
-        "sawtooth",
-        "triangle"
-       ],
-       "description": "(Not \"custom\", which needs a wave table.)"
+       "$ref": "#/definitions/Wave"
       }
      },
      "additionalProperties": false,
@@ -456,10 +325,7 @@
        "$ref": "#/definitions/Share"
       },
       "decay": {
-       "type": "number",
-       "description": "How loud each repeat is next to the one before. (Much more than 2 gets too loud for a number.)",
-       "minimum": 0,
-       "maximum": 2
+       "$ref": "#/definitions/Decay"
       },
       "detune": {
        "$ref": "#/definitions/Amount"
@@ -537,6 +403,48 @@
     "^_": {}
    }
   },
+  "Wave": {
+   "type": "string",
+   "enum": [
+    "sine",
+    "square",
+    "sawtooth",
+    "triangle"
+   ],
+   "description": "(Not \"custom\", which needs a wave table.)"
+  },
+  "NoiseColor": {
+   "type": "string",
+   "enum": [
+    "noise",
+    "pink",
+    "brown"
+   ]
+  },
+  "Freq": {
+   "anyOf": [
+    {
+     "$ref": "#/definitions/Amount"
+    },
+    {
+     "type": "array",
+     "items": {
+      "$ref": "#/definitions/Amount"
+     },
+     "minItems": 2,
+     "maxItems": 2
+    },
+    {
+     "type": "array",
+     "items": {
+      "$ref": "#/definitions/Amount"
+     },
+     "minItems": 1,
+     "maxItems": 1
+    }
+   ],
+   "description": "A frequency in Hz, or [start, end] for a sweep."
+  },
   "Duration": {
    "type": "number",
    "description": "Seconds.",
@@ -557,54 +465,27 @@
    "minimum": 0,
    "maximum": 1
   },
+  "Decay": {
+   "type": "number",
+   "description": "How loud each repeat is next to the one before. (Much more than 2 gets too loud for a number.)",
+   "minimum": 0,
+   "maximum": 2
+  },
   "Voice": {
    "type": "object",
    "properties": {
     "wave": {
      "anyOf": [
       {
-       "type": "string",
-       "enum": [
-        "sine",
-        "square",
-        "sawtooth",
-        "triangle"
-       ],
-       "description": "(Not \"custom\", which needs a wave table.)"
+       "$ref": "#/definitions/Wave"
       },
       {
-       "type": "string",
-       "enum": [
-        "noise",
-        "pink",
-        "brown"
-       ]
+       "$ref": "#/definitions/NoiseColor"
       }
      ]
     },
     "freq": {
-     "anyOf": [
-      {
-       "$ref": "#/definitions/Amount"
-      },
-      {
-       "type": "array",
-       "items": {
-        "$ref": "#/definitions/Amount"
-       },
-       "minItems": 2,
-       "maxItems": 2
-      },
-      {
-       "type": "array",
-       "items": {
-        "$ref": "#/definitions/Amount"
-       },
-       "minItems": 1,
-       "maxItems": 1
-      }
-     ],
-     "description": "A frequency in Hz, or [start, end] for a sweep."
+     "$ref": "#/definitions/Freq"
     },
     "duration": {
      "anyOf": [
@@ -653,62 +534,13 @@
        "$ref": "#/definitions/Amount"
       },
       "freq": {
-       "anyOf": [
-        {
-         "$ref": "#/definitions/Amount"
-        },
-        {
-         "type": "array",
-         "items": {
-          "$ref": "#/definitions/Amount"
-         },
-         "minItems": 2,
-         "maxItems": 2
-        },
-        {
-         "type": "array",
-         "items": {
-          "$ref": "#/definitions/Amount"
-         },
-         "minItems": 1,
-         "maxItems": 1
-        }
-       ],
-       "description": "A frequency in Hz, or [start, end] for a sweep."
+       "$ref": "#/definitions/Freq"
       },
       "depth": {
-       "anyOf": [
-        {
-         "$ref": "#/definitions/Amount"
-        },
-        {
-         "type": "array",
-         "items": {
-          "$ref": "#/definitions/Amount"
-         },
-         "minItems": 2,
-         "maxItems": 2
-        },
-        {
-         "type": "array",
-         "items": {
-          "$ref": "#/definitions/Amount"
-         },
-         "minItems": 1,
-         "maxItems": 1
-        }
-       ],
-       "description": "A frequency in Hz, or [start, end] for a sweep."
+       "$ref": "#/definitions/Freq"
       },
       "wave": {
-       "type": "string",
-       "enum": [
-        "sine",
-        "square",
-        "sawtooth",
-        "triangle"
-       ],
-       "description": "(Not \"custom\", which needs a wave table.)"
+       "$ref": "#/definitions/Wave"
       }
      },
      "additionalProperties": false,
@@ -773,28 +605,7 @@
        ]
       },
       "freq": {
-       "anyOf": [
-        {
-         "$ref": "#/definitions/Amount"
-        },
-        {
-         "type": "array",
-         "items": {
-          "$ref": "#/definitions/Amount"
-         },
-         "minItems": 2,
-         "maxItems": 2
-        },
-        {
-         "type": "array",
-         "items": {
-          "$ref": "#/definitions/Amount"
-         },
-         "minItems": 1,
-         "maxItems": 1
-        }
-       ],
-       "description": "A frequency in Hz, or [start, end] for a sweep."
+       "$ref": "#/definitions/Freq"
       },
       "q": {
        "$ref": "#/definitions/Amount"
@@ -828,28 +639,7 @@
      "type": "object",
      "properties": {
       "freq": {
-       "anyOf": [
-        {
-         "$ref": "#/definitions/Amount"
-        },
-        {
-         "type": "array",
-         "items": {
-          "$ref": "#/definitions/Amount"
-         },
-         "minItems": 2,
-         "maxItems": 2
-        },
-        {
-         "type": "array",
-         "items": {
-          "$ref": "#/definitions/Amount"
-         },
-         "minItems": 1,
-         "maxItems": 1
-        }
-       ],
-       "description": "A frequency in Hz, or [start, end] for a sweep."
+       "$ref": "#/definitions/Freq"
       },
       "ratio": {
        "$ref": "#/definitions/Amount"
@@ -858,14 +648,7 @@
        "$ref": "#/definitions/Amount"
       },
       "wave": {
-       "type": "string",
-       "enum": [
-        "sine",
-        "square",
-        "sawtooth",
-        "triangle"
-       ],
-       "description": "(Not \"custom\", which needs a wave table.)"
+       "$ref": "#/definitions/Wave"
       }
      },
      "additionalProperties": false,
@@ -917,10 +700,7 @@
        "$ref": "#/definitions/Share"
       },
       "decay": {
-       "type": "number",
-       "description": "How loud each repeat is next to the one before. (Much more than 2 gets too loud for a number.)",
-       "minimum": 0,
-       "maximum": 2
+       "$ref": "#/definitions/Decay"
       },
       "detune": {
        "$ref": "#/definitions/Amount"

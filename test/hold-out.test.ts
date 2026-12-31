@@ -14,13 +14,13 @@ import { World } from '../src/sim.ts';
 import type { HoldOut } from '../src/sim/hold-out.ts';
 import { damageShip } from '../src/sim/damage.ts';
 import { resultOf } from '../src/teams.ts';
-import { battleTheme } from '../src/terrain.ts';
 import type { CampaignGuards } from '../src/types.ts';
 import { setOut } from './campaign-game.ts';
 import { byId, calm, run, weightless, seated } from './arena.ts';
 import { openGame, type BareGame } from './bare-game.ts';
 import { worldOf } from './campaign-player.ts';
 import { readJson, wellEquipped } from './helpers.ts';
+import { battleTheme } from '../src/battle-setting.ts';
 
 const loaded = loadConfig(readJson), { ships, game } = loaded, campaign = campaignRules(loaded);
 const A = byId('iron_swarm'), B = byId('chrome_raider'), C = byId('talon_interceptor');

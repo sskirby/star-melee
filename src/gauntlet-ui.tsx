@@ -28,10 +28,10 @@ import type { Game } from './main.ts';
 import type { CoopMode } from './modes/coop.ts';
 import type { GauntletMode } from './modes/gauntlet.ts';
 import { LeaveRun, runNote, Shortcut } from './between-ui.tsx';
-import { coopHelp, DAILY_HELP, gauntletIntro } from './how-to-play.tsx';
 import type { ModeScreens, Result } from './mode-ui.ts';
 import { LIST_HEIGHT, pickNews, PlayerColumn, SHIP_TAP_HINT } from './picker-ui.tsx';
 import { ClearedCount, RecordLine } from './ship-record-ui.tsx';
+import { coopHelp, DAILY_HELP, gauntletIntro } from './gauntlet-words.ts';
 
 type GameProps = { g: Game };
 

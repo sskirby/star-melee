@@ -26,9 +26,10 @@ import { saveWorld, loadWorld, hashWorld, type WorldState } from './netstate.ts'
 import type { World } from './sim.ts';
 import { TooSlowError } from './flood.ts';
 import { CONTROL_BITS, ALL_BITS, PAUSE_BIT, RESUME_BIT, packInput, pauseFlip, unpackInput } from './packed-input.ts';
-import { isInt, SPECTATOR, type NetMessage, type Received } from './protocol.ts';
+import { SPECTATOR, type NetMessage, type Received } from './protocol.ts';
 import type { Difference } from './fight-report.ts';
 import type { DelayTuning, Input } from './types.ts';
+import { isInt } from './util.ts';
 
 /** Sends to the other side; the host, to one guest (`to`, a player) or to everybody. */
 type Send = (msg: NetMessage, to?: number) => void;

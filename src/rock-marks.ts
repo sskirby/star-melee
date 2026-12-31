@@ -8,8 +8,8 @@ import { clamp01, lerp } from './curves.ts';
 import type { Asteroid, Point } from './entities.ts';
 import type { View } from './framing.ts';
 import type { Incoming } from './sim/ward.ts';
-import type { Box } from './ui-layout.ts';
 import { clamp } from './util.ts';
+import type { Box } from './element.ts';
 
 /** From this many seconds away until it hits, a mark goes from yellow to red. */
 const SOON = 9;

@@ -1,6 +1,7 @@
 // The running score of those who play matches in a row, shown on the result screen (a "tally", as a ship's score is
 // something else): two players of a duel, everyone in a melee, or its two teams. Pure TypeScript, so the tests run it in Node.
-import { isInt } from './protocol.ts';
+
+import { isInt } from './util.ts';
 
 /** Matches won by each contender and drawn, and who they are. Never changed: each result makes a new one. */
 export interface Tally {
