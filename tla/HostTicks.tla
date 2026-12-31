@@ -52,9 +52,21 @@
 (* not in the model, as the host deals with each guest apart: it plays on  *)
 (* however long this one is silent, and whether it is there or not. It     *)
 (* stops only where it would lose ticks that this guest lacks: there it    *)
-(* leaves it behind (Leave), as if its connection had been lost. A guest   *)
+(* leaves it behind (Leave), whether its connection is lost or not. A guest*)
 (* who is back (Return) goes on from the tick that the others are at,      *)
 (* without a pause.                                                        *)
+(*                                                                         *)
+(* In a gauntlet for two the host need not wait: it may play on with the   *)
+(* computer in the guest's place (CarryOn). A guest who is back then finds *)
+(* the match paused, just as if the host had waited. Neither the computers *)
+(* that fly the other side nor what they press is in the model: only the   *)
+(* host knows of them, and their keys go the way of its own.               *)
+(*                                                                         *)
+(* Among others, a guest may also be left on a connection that is still    *)
+(* there: it is too far behind (Leave), or looks elsewhere (LookAside).    *)
+(* Once it is back its page starts afresh from the world it is sent, but   *)
+(* keys that it had sent before that may come only now, and count          *)
+(* (RecvEarlierKey).                                                       *)
 (*                                                                         *)
 (* The guest's page may reload, or its connection may be lost, at any      *)
 (* moment (action Drop): what is on its way between the players is lost,   *)
@@ -81,7 +93,9 @@ CONSTANTS
   MaxDrift,    \* times a copy may drift, in all
   Spectating,  \* whether a spectator joins
   Count,       \* ticks counted down as the match begins, and each time it goes on after a pause (HostTicks.countdown)
+  Cover,       \* whether the host may play on without its only guest, with the computer in its place (a gauntlet)
   Company,     \* whether other guests play too, who keep the host going
+  Aside,       \* whether the others may play on without such a guest though its connection stays, and it comes back on that
   MaxDrops,    \* times the guest's page is lost and comes back, in all
   Drifters     \* the copies that may drift: a subset of {G, S} (fewer keeps a check quick)
 
@@ -103,6 +117,8 @@ VARIABLES
   joined,    \* spectator: has sent 'watch'
   own,       \* guest: tick -> what it asked for with that tick's keys: "N" (nothing), "P" or "R"
   sent,      \* guest: one past the last tick whose keys it has scheduled (scheduledTo)
+  earlier,   \* the keys from before the guest was last sent the world on the same connection, which may still come: own and sent, as they were
+  moot,      \* the ticks for which what the guest asked for does not count, as earlier keys took its place (for RequestsCount)
   theirsTo,  \* host: the first of the guest's ticks whose keys have not come
   late,      \* host: the latest thing the guest asked for with keys that came too late, or "N"
   heard,     \* host: the tick the guest is at, as last heard (lastRemoteTick)
@@ -110,16 +126,17 @@ VARIABLES
   asked,     \* the last thing the guest asked for that the host has played, for checking
   presses,   \* pause / resume presses so far
   drifts,    \* drifts so far
-  link,      \* between the players: "up", "down" (the guest is gone, unnoticed) or "held" (the host waits for it, or with Company plays on without it)
+  link,      \* between the players: "up", "down" (the guest is gone, unnoticed), "held" (the host waits for it, or with Company plays on without it), "flown" (the computer flies for it) or "aside" (it looks elsewhere or is too far behind, and the others play on, but its connection stays)
   drops      \* times the guest was lost so far
 
-keyVars == <<own, sent>>
+keyVars == <<own, sent, earlier, moot>>
 hostVars == <<theirsTo, late, heard, begun, asked>>
 linkVars == <<link, drops>>
 vars == <<node, chan, specReady, joined, keyVars, hostVars, presses, drifts, linkVars>>
 
 Empty == [t \in TickRange |-> None]
 NoInputs == [t \in TickRange |-> {None}]     \* {None}: no input here
+NothingEarlier == [own |-> Empty, sent |-> 0]
 NoSnap == [on |-> FALSE, n |-> 0, p |-> FALSE, goes |-> 0]
 Ask(k) == IF k = "N" THEN {} ELSE {k}
 
@@ -146,6 +163,8 @@ Init ==
   /\ joined = FALSE
   /\ own = Empty
   /\ sent = 0
+  /\ earlier = NothingEarlier
+  /\ moot = {}
   /\ theirsTo = 0
   /\ late = "N"
   /\ heard = 0
@@ -242,19 +261,21 @@ Play(mine) ==
 (* HostTicks.advance for the host. *)
 HostStep ==
   /\ node[H].tick < MaxTick
-  /\ \/ Company /\ link = "held"
-     \/ /\ begun /\ link # "held"
+  /\ \/ Company /\ link \in {"held", "aside"}
+     \/ link = "flown"
+     \/ /\ begun /\ link \in {"up", "down"}
         /\ node[H].tick < heard + History - 1
         /\ Company \/ node[H].tick < heard + Alone \/ theirsTo > node[H].tick \/ late # "N"
   /\ Play(node[H].req)
   /\ UNCHANGED <<specReady, joined, keyVars, theirsTo, heard, begun, presses, drifts>>
 
-(* A player presses pause (or resume): Game.togglePause. *)
+(* A player presses pause (or resume): MatchFlow.togglePause. The guest's screen is ahead of what the host has told it
+   (src/online/foresight.ts), so what it asks for goes by a pause it may only foresee: it can be either. *)
 Press(p) ==
   /\ presses < MaxPresses
-  /\ node[p].started /\ (link # "held" \/ (Company /\ p = H))
+  /\ node[p].started /\ (link # "held" \/ (Company /\ p = H)) /\ (link = "flown" => p = H)
   /\ node[p].tick < MaxTick
-  /\ node' = [node EXCEPT ![p].req = IF node[p].paused THEN "R" ELSE "P"]
+  /\ \E ask \in IF p = G THEN {"P", "R"} ELSE IF node[H].paused THEN {"R"} ELSE {"P"} : node' = [node EXCEPT ![p].req = ask]
   /\ presses' = presses + 1
   /\ UNCHANGED <<chan, specReady, joined, keyVars, hostVars, drifts>>
 
@@ -263,7 +284,7 @@ Press(p) ==
 HostLooksAway ==
   /\ presses < MaxPresses
   /\ node[H].tick < MaxTick /\ ~node[H].paused
-  /\ Company /\ link # "held" => node[H].tick < heard + History - 1 \* (or it leaves the guest behind first)
+  /\ Company /\ link \in {"up", "down"} => node[H].tick < heard + History - 1 \* (or it leaves the guest behind first)
   /\ Play("P")
   /\ presses' = presses + 1
   /\ UNCHANGED <<specReady, joined, keyVars, theirsTo, heard, begun, drifts>>
@@ -271,10 +292,11 @@ HostLooksAway ==
 (* The guest's does: it asks for a pause with the next keys it has yet to send, unless the last ones did. *)
 GuestLooksAway ==
   /\ presses < MaxPresses
+  /\ ~Company \* (LookAside)
   /\ node[G].started /\ node[G].tick < MaxTick
   /\ sent <= node[G].tick + Ahead
   /\ IF sent > 0 /\ own[sent - 1] = "P" THEN UNCHANGED keyVars
-     ELSE own' = [own EXCEPT ![sent] = "P"] /\ sent' = sent + 1
+     ELSE own' = [own EXCEPT ![sent] = "P"] /\ sent' = sent + 1 /\ UNCHANGED <<earlier, moot>>
   /\ node' = [node EXCEPT ![G].req = "N"]
   /\ presses' = presses + 1
   /\ UNCHANGED <<chan, specReady, joined, hostVars, drifts>>
@@ -284,7 +306,7 @@ Schedule ==
   /\ node[G].started /\ node[G].tick < MaxTick
   /\ sent < node[G].tick + Ahead
   /\ own' = [own EXCEPT ![sent] = node[G].req]
-  /\ sent' = sent + 1
+  /\ sent' = sent + 1 /\ UNCHANGED <<earlier, moot>>
   /\ node' = [node EXCEPT ![G].req = "N"]
   /\ UNCHANGED <<chan, specReady, joined, hostVars, presses, drifts>>
 
@@ -327,18 +349,31 @@ Deliver(c, m, s2, out, sr) ==
 TooOld(t) == Company /\ node[H].tick - t > Alone /\ node[H].tick > t
 
 (* HostTicks.receive 'in': the guest's keys for the next tick the host has none for (takeKeys). *)
+TakeKey(k, tooOld) ==
+  /\ theirsTo' = theirsTo + 1
+  /\ begun' = TRUE
+  /\ IF theirsTo >= node[H].tick
+       THEN node' = [node EXCEPT ![H].inp[1][theirsTo] = Ask(k)] /\ UNCHANGED late
+       ELSE late' = (IF k = "N" \/ tooOld THEN late ELSE k) /\ UNCHANGED node
+  /\ UNCHANGED <<chan, specReady, joined, sent, heard, asked, presses, drifts>>
+
 RecvKey ==
-  \E old \in {FALSE, TooOld(theirsTo)} :
-  LET k == own[theirsTo]
-  IN /\ link = "up" /\ node[G].started
+  \E tooOld \in {FALSE, TooOld(theirsTo)} :
+     /\ link = "up" /\ node[G].started
      /\ theirsTo < sent
-     /\ theirsTo' = theirsTo + 1
-     /\ begun' = TRUE
-     /\ IF theirsTo >= node[H].tick
-          THEN node' = [node EXCEPT ![H].inp[1][theirsTo] = Ask(k)] /\ UNCHANGED late
-          ELSE late' = (IF k = "N" \/ old THEN late ELSE k) /\ UNCHANGED node
-     /\ own' = IF old THEN [own EXCEPT ![theirsTo] = "N"] ELSE own \* (as if it had not asked, for RequestsCount)
-     /\ UNCHANGED <<chan, specReady, joined, sent, heard, asked, presses, drifts>>
+     /\ TakeKey(own[theirsTo], tooOld)
+     /\ own' = IF tooOld THEN [own EXCEPT ![theirsTo] = "N"] ELSE own \* (as if it had not asked, for RequestsCount)
+     /\ UNCHANGED <<earlier, moot>>
+
+(* ...and those it had sent before it was sent the world, on the same connection: its new start's
+   for the same tick then come to nothing, and so does what that has asked for by then if these ask for something that
+   counts (moot). *)
+RecvEarlierKey ==
+  \E tooOld \in {FALSE, TooOld(theirsTo)} :
+     /\ link = "up" /\ theirsTo < earlier.sent
+     /\ TakeKey(earlier.own[theirsTo], tooOld)
+     /\ moot' = moot \cup (IF earlier.own[theirsTo] = "N" \/ tooOld THEN {theirsTo} ELSE 0 .. theirsTo)
+     /\ UNCHANGED <<own, earlier>>
 
 (* ...and the tick the guest says it is at. *)
 HearFrom ==
@@ -353,6 +388,7 @@ RecvTick ==
   LET t == node[G].fed
   IN /\ link = "up" /\ node[G].started
      /\ t < node[H].tick
+     /\ theirsTo <= sent   \* (it takes no word from a host that has keys it knows nothing of)
      /\ node' = [node EXCEPT ![G].inp = [q \in {0, 1} |-> [@[q] EXCEPT ![t] = node[H].inp[q][t]]], ![G].fed = t + 1]
      /\ UNCHANGED <<chan, specReady, joined, keyVars, hostVars, presses, drifts>>
 
@@ -407,7 +443,7 @@ Drop ==
   /\ link' = "down" /\ drops' = drops + 1
   /\ node' = [node EXCEPT ![G] = [InitNode(G) EXCEPT !.started = FALSE]]
   /\ chan' = [chan EXCEPT !["HG"] = <<>>, !["GH"] = <<>>]
-  /\ own' = Empty /\ sent' = 0
+  /\ own' = Empty /\ sent' = 0 /\ earlier' = NothingEarlier /\ moot' = {}
   /\ UNCHANGED <<specReady, joined, hostVars, presses, drifts>>
 
 (* The host notices (OnlineSession.hold). *)
@@ -419,27 +455,57 @@ Hold ==
   /\ UNCHANGED <<chan, specReady, joined, keyVars, theirsTo, heard, begun, asked, presses, drifts, drops>>
 
 (* The others have played on for so long that the host would soon lack ticks this guest has yet to hear of: it goes on
-   without it (HostTicks.leave). The guest has to join again, which its page does as if it had been lost. *)
+   without it (HostTicks.leave). If its connection is still there (Aside), it is then as if it had looked elsewhere (LookAside). *)
 Leave ==
   /\ Company /\ link \in {"up", "down"} /\ begun
   /\ node[H].tick >= heard + History - 1
-  /\ link' = "held"
-  /\ node' = [node EXCEPT ![G] = [InitNode(G) EXCEPT !.started = FALSE], ![H].inp[1] = Forget(node[H].tick)]
-  /\ chan' = [chan EXCEPT !["HG"] = <<>>, !["GH"] = <<>>]
-  /\ own' = Empty /\ sent' = 0 /\ late' = "N"
+  /\ late' = "N"
+  /\ IF Aside /\ link = "up"
+       THEN /\ link' = "aside"
+            /\ node' = [node EXCEPT ![H].inp[1] = Forget(node[H].tick)]
+            /\ UNCHANGED <<chan, keyVars>>
+       ELSE /\ link' = "held"
+            /\ node' = [node EXCEPT ![G] = [InitNode(G) EXCEPT !.started = FALSE], ![H].inp[1] = Forget(node[H].tick)]
+            /\ chan' = [chan EXCEPT !["HG"] = <<>>, !["GH"] = <<>>]
+            /\ own' = Empty /\ sent' = 0 /\ earlier' = NothingEarlier /\ moot' = {}
   /\ UNCHANGED <<specReady, joined, theirsTo, heard, begun, asked, presses, drifts, drops>>
 
+(* The host plays on with the computer in the guest's place (OnlineGauntlet.carryOn). It pauses and asks to go on, so
+   that it counts down first. (The code leaves out the pause without a countdown, where it makes no difference.) *)
+CarryOn ==
+  LET t == node[H].tick
+      s == [node[H] EXCEPT !.inp[1] = Forget(t)]
+      r == IF s.paused THEN [s |-> s, out |-> <<>>] ELSE FullStep([s EXCEPT !.inp[0][t] = {"P"}, !.inp[1][t] = {}], H)
+  IN /\ Cover /\ link = "held" /\ t < MaxTick
+     /\ link' = "flown" /\ late' = "N"
+     /\ node' = [node EXCEPT ![H] = [r.s EXCEPT !.req = "R"]]
+     /\ chan' = Send(chan, r.out)
+     /\ UNCHANGED <<specReady, joined, keyVars, theirsTo, heard, begun, asked, presses, drifts, drops>>
+
+(* The guest's page is out of sight, and says so: the others play on without it (MeleeRoom.flyFor). Its page goes on as
+   it was once it is looked at again, until it is sent the match. *)
+LookAside ==
+  /\ Company /\ Aside /\ link = "up" /\ node[G].started /\ presses < MaxPresses
+  /\ link' = "aside" /\ presses' = presses + 1
+  /\ node' = [node EXCEPT ![H].inp[1] = Forget(node[H].tick)] /\ late' = "N"
+  /\ UNCHANGED <<chan, specReady, joined, keyVars, theirsTo, heard, begun, asked, drifts, drops>>
+
 (* The guest is back in its seat: the host pauses for it, starts its ticks afresh (HostTicks.pauseFor, startAt), and
-   sends the match as it stands (OnlineSession.sendGame). *)
+   sends the match as it stands (OnlineSession.sendGame; MeleeRoom.giveBack among others, also to one who only looked elsewhere).
+   What else was still on its way between the two, but for the keys, changes nothing then, and is left out. *)
 Return ==
   LET s == node[H]
       t == s.tick
       r == IF s.paused \/ Company THEN [s |-> s, out |-> <<>>]
            ELSE FullStep([s EXCEPT !.inp[0][t] = {}, !.inp[1][t] = {"P"}], H)
       n == r.s.tick
-  IN /\ link = "held" /\ link' = "up"
+  IN /\ link \in {"held", "flown", "aside"} /\ link' = "up"
+     /\ link = "flown" => t < MaxTick   \* (a run that the computer flew to its end has nothing to come back to)
+     /\ moot' = {}
+     /\ earlier' = IF link = "aside" THEN [own |-> own, sent |-> sent] ELSE NothingEarlier
      /\ node' = [node EXCEPT ![H] = IF Company THEN [s EXCEPT !.inp[1] = Forget(t)] \* (HostTicks.rejoin: the others' keys still count)
-                                    ELSE [r.s EXCEPT !.inp = [q \in {0, 1} |-> NoInputs], !.req = "N"]]
+                                    ELSE [r.s EXCEPT !.inp = [q \in {0, 1} |-> NoInputs], !.req = "N"],
+                            ![G] = [InitNode(G) EXCEPT !.started = FALSE]]
      /\ chan' = [Send(chan, r.out) EXCEPT !["HG"] = <<[type |-> "match", n |-> n, p |-> r.s.paused, goes |-> r.s.goes]>>, !["GH"] = <<>>]
      /\ theirsTo' = n /\ heard' = n /\ late' = "N" /\ begun' = Company /\ asked' = "N"
      /\ own' = Empty /\ sent' = n
@@ -470,19 +536,19 @@ Receive(c) ==
 Done ==
   /\ node[H].tick = MaxTick
   \* (A guest lost so late that the host, with the keys it had, still played to the end has no match to come back to.)
-  /\ node[G].tick = MaxTick \/ link = "down" \/ (Company /\ link = "held")
-  /\ \A c \in Chans : chan[c] = <<>> \/ (link = "down" /\ c = "HG")
+  /\ node[G].tick = MaxTick \/ link = "down" \/ (Company /\ link \in {"held", "aside"}) \/ link = "flown"
+  /\ \A c \in Chans : chan[c] = <<>> \/ (link \in {"down", "flown", "aside"} /\ c \in {"HG", "GH"})
   /\ ~joined \/ node[S].tick = MaxTick
 
 Next ==
   \/ /\ \/ HostStep \/ HostLooksAway \/ GuestLooksAway \/ Schedule
         \/ \E p \in {H, G} : Press(p)
-        \/ RecvKey \/ HearFrom \/ RecvTick
+        \/ RecvKey \/ RecvEarlierKey \/ HearFrom \/ RecvTick
         \/ \E n \in Copies : Follow(n) \/ Drift(n)
         \/ Join
         \/ \E c \in Chans : Receive(c)
      /\ UNCHANGED linkVars
-  \/ Drop \/ Hold \/ Leave \/ Return
+  \/ Drop \/ Hold \/ CarryOn \/ Leave \/ LookAside \/ Return
   \/ Done /\ UNCHANGED vars
 
 Spec == Init /\ [][Next]_vars
@@ -504,15 +570,18 @@ LeadBound == Together =>
   /\ node[G].tick <= node[G].fed /\ node[G].fed <= node[H].tick
   /\ node[H].tick <= node[G].tick + (IF Company THEN History ELSE Alone + Ahead + 1 + presses)
 
-(* Whatever the guest asked for last counts, however late it came. *)
+(* Whatever the guest asked for last counts, however late it came. (Not what earlier keys of its have taken the
+   place of on its return: see RecvEarlierKey.) *)
 RequestsCount ==
   link = "up" /\ node[G].started /\ theirsTo = sent /\ late = "N" /\ node[H].tick >= sent =>
-    \A t \in TickRange : own[t] \in {"P", "R"} /\ (\A u \in TickRange : u > t => own[u] \in {None, "N"}) => asked = own[t]
+    \A t \in TickRange : t \notin moot /\ own[t] \in {"P", "R"} /\ (\A u \in TickRange : u > t => u \in moot \/ own[u] \in {None, "N"}) => asked = own[t]
 
-(* Once the others play on without a guest, nothing it had scheduled or asked for is played, nor once it is back. *)
-LeftIsForgotten == Company =>
-  /\ link = "held" => late = "N"
-  /\ \A t \in TickRange : t >= node[H].tick /\ (link = "held" \/ t >= theirsTo) => node[H].inp[1][t] = {None}
+(* While the host plays on without a guest, nothing it had scheduled or asked for is played, nor once it is back, unless it
+   comes again after that (RecvEarlierKey). *)
+Without == link \in {"flown", "aside"} \/ (Company /\ link = "held")
+LeftIsForgotten == Company \/ Cover =>
+  /\ Without => late = "N"
+  /\ \A t \in TickRange : t >= node[H].tick /\ (Without \/ t >= theirsTo) => node[H].inp[1][t] = {None}
 
 (* A resync's replay always finds the inputs it needs. *)
 ReplayComplete == \A n \in Nodes : ~node[n].broken
@@ -536,8 +605,8 @@ NoLostTicks == Together =>
 
 TypeOK ==
   /\ \A n \in Nodes : node[n].tick \in 0 .. MaxTick
-  /\ theirsTo <= sent \/ link # "up"
+  /\ theirsTo <= sent \/ link # "up" \/ theirsTo <= earlier.sent
   /\ late \in {"N", "P", "R"}
-  /\ link \in {"up", "down", "held"}
+  /\ link \in {"up", "down", "held", "flown", "aside"}
   /\ presses \in 0 .. MaxPresses /\ drifts \in 0 .. MaxDrift
 =============================================================================

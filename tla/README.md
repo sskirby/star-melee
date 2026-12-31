@@ -23,6 +23,7 @@ Three browsers (host, guest, one spectator), covering:
 - a hidden tab that stops playing but keeps receiving,
 - either player pausing or resuming at any moment, or pausing by looking away
   (a page going out of sight asks for the pause at once, then stops playing),
+- the guest's screen being ahead of what the host has told it: it may ask to go on after a pause that it only foresees, or to pause again,
 - the countdown as the match begins and each time it goes on after a pause, through which the world stands still,
 - the host playing on with the keys it has: the guest's may come in time or too late, whatever input delay
   the guest has set and however far its own clock has run, and what it asked for late counts with the next tick,
@@ -33,15 +34,17 @@ Three browsers (host, guest, one spectator), covering:
 - a guest whose page or connection is lost at any moment, and who comes back: the host
   pauses and starts its ticks afresh from there, and the guest's starts from the world it is sent
   (a host whose page reloads does the same, with the world that it kept),
+- a gauntlet's host that plays on with the computer in the place of its only guest, who comes back to a paused match,
 - a guest among others (up to four can play): the host never waits for it, leaves it behind where it would otherwise
-  have to, and takes it back in without a pause. The others aren't modelled, as the host deals with each guest apart.
+  have to, and takes it back in without a pause. So it does with one who looks elsewhere. The connection of either may still be there, so what it sent before it was
+  sent the world again may come after. The others aren't modelled, as the host deals with each guest apart.
 
 | Property | Meaning |
 | --- | --- |
 | `InputsAgree` | Every browser plays the same two inputs at every tick, is paused or not after it alike, and has its world move in it or stand still |
 | `LeadBound` | The guest is never ahead of the host, nor behind it by much more than the host may play alone (among other guests: than the ticks the host keeps) |
-| `RequestsCount` | The last pause or resume the guest asked for is played, however late it came (among other guests: unless it came after so long a silence that nobody expects it any more) |
-| `LeftIsForgotten` | Once the others play on without a guest, nothing it had scheduled or asked for is played any more |
+| `RequestsCount` | The last pause or resume the guest asked for is played, however late it came (among other guests: unless it came after so long a silence that nobody expects it any more, or keys that the guest sent before it was left come only once it is back, and take its place) |
+| `LeftIsForgotten` | Once the host plays on without a guest, nothing it had scheduled or asked for is played any more, unless it comes only once the guest is back, on the same connection |
 | `ReplayComplete` | A resync's replay always finds the inputs it needs |
 | `PendingAhead` | A snapshot waiting for its tick is never passed by |
 | `ResyncAnswered` | Once a copy asks for the host's world, it is on its way; a copy never waits for one that will not come |
@@ -54,7 +57,7 @@ Three browsers (host, guest, one spectator), covering:
 for a rematch, starting a match, how it ends (including a drift too
 late for a resync to fix, or a guest that lacks the host's last ticks), leaving
 the result screen, and the host changing its config tweaks in the editor between matches, and either player changing the hazard level in the
-picker, and a guest who is lost in the middle of a match and comes back to it with
+picker (a "ready" given at another level counts on neither screen), and a guest who is lost in the middle of a match and comes back to it with
 none of what it knew, or a host whose page reloads there, and comes back with the match but nothing it knew of the guest. The same goes for the fights of a gauntlet for two, between which each player settles on something, or
 takes it back, and the host says when both have, once for each thing there is to pick (upgrades, and the way on); the host may have the computer fly on for a guest who is gone. How the ticks are played is abstracted to "a copy can only play on while the other
 side does". Switching between a duel and a gauntlet works just as
@@ -86,6 +89,8 @@ module, `node tools/tla.ts Match.Duel` just one.
 - `HostTicks.Resync.cfg`: a guest that drifts, with the shortest input history: it can play on past the snapshot it asked for.
 - `HostTicks.Rejoin.cfg`: a guest that is lost and comes back, with a pause and a spectator watching.
 - `HostTicks.Company.cfg`: a guest among others, whom the host plays on with: it falls behind, is left behind or lost, and comes back.
+- `HostTicks.Aside.cfg`: a guest among others who looks elsewhere or falls too far behind, and is back on the same connection.
+- `HostTicks.Cover.cfg`: a gauntlet for two whose guest is lost and comes back, with the host waiting or the computer flying for it.
 - `Match.Duel.cfg`: duel matches and rematches, with the host changing its tweaks once.
 - `Match.Levels.cfg`: duel matches and a rematch, with both players changing the hazard level twice in all.
 - `Match.Rejoin.cfg`: duel matches and a rematch, with a guest that is lost and comes back, or a host whose page reloads, twice in all, and a change of the hazard level.

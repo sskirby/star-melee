@@ -418,7 +418,8 @@ Receive(p) ==
                /\ UNCHANGED <<drift, drifts, fate, result, toggles, cfgVars, lvlVars, held>>
           [] msg.type = "pick" /\ p = G ->
                /\ chan' = c1
-               /\ seen' = [seen EXCEPT ![G] = [r |-> msg.ready, round |-> msg.round, cfg |-> msg.cfg, lvl |-> msg.lvl]]
+               \* (As at the host, a "ready" at another level is not taken.)
+               /\ seen' = [seen EXCEPT ![G] = [r |-> msg.ready /\ msg.lvl = lvl[G], round |-> msg.round, cfg |-> msg.cfg, lvl |-> msg.lvl]]
                \* The host has moved on from the result and stops sending its last ticks again: show it without them.
                /\ IF held # None /\ msg.round = m[G]
                   THEN ShowEnding(held) /\ held' = None
