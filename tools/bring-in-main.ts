@@ -14,6 +14,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 
 const PROTOCOL = 'src/protocol.ts', REPLAYS = 'test/golden/replays.json';
+const NUMBER = /^export const PROTOCOL_VERSION = (\d+);/m;
 /** The number, with the list above it of what each version is for: a line `// 55: ...` for each. */
 const VERSIONS = /^((?:\/\/ \d+: .*\n)+)export const PROTOCOL_VERSION = (\d+);$/m;
 
@@ -22,10 +23,10 @@ const VERSIONS = /^((?:\/\/ \d+: .*\n)+)export const PROTOCOL_VERSION = (\d+);$/
  * null if they didn't both raise it: then git can merge the lines like any others.
  */
 export function nextVersion(base: string, ours: string, main: string): string | null | undefined {
+  const [from, to, on] = [base, ours, main].map((text) => Number(NUMBER.exec(text)?.[1]));
+  if (to === from || on === from) return null;
   const [was, mine, theirs] = [base, ours, main].map((text) => VERSIONS.exec(text));
   if (!was || !mine || !theirs) return undefined;
-  const from = Number(was[2]), to = Number(mine[2]), on = Number(theirs[2]);
-  if (to === from || on === from) return null;
   if (to < from || on < from || !mine[1].startsWith(was[1])) return undefined;
   // What the PR's versions are for. They move up by as many as main has added.
   const added = mine[1].slice(was[1].length).split('\n').slice(0, -1);

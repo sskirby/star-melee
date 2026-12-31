@@ -192,13 +192,17 @@ const V3 = version(3);
 
 for (const [what, ours, theirs, result] of [
   ['one version each: the PR\'s comes after main\'s', version(4, '4: mine'), version(4, '4: theirs'), version(5, '4: theirs', '5: mine')],
-  ['two versions each, with notes of any kind', version(5, '4: mine', '5: mine, too'), version(5, '4: theirs (one; two)', '5: $& theirs'), version(7, '4: theirs (one; two)', '5: $& theirs', '6: mine', '7: mine, too')],
+  ['two versions each, with notes of any kind', version(5, '4: mine', '5: my 3 ships; $&'), version(5, '4: theirs (one; two)', '5: $& theirs'), version(7, '4: theirs (one; two)', '5: $& theirs', '6: mine', '7: my 3 ships; $&')],
   // If only one raised it, or neither, git does it.
   ['only the PR raised it: left to git', version(4, '4: mine'), V3, null],
   ['only main raised it: left to git', V3, version(4, '4: theirs'), null],
   // What isn't understood is left to somebody.
   ['the PR\'s has no note of the new version: left to somebody', version(4), version(4, '4: theirs'), undefined],
-  ['the PR changed an older note: left to somebody', version(4, '4: mine').replace('team', 'two'), version(4, '4: theirs'), undefined],
+  ['the PR changed an older note: left to somebody', version(4, '4: mine').replace('team', 'duel'), version(4, '4: theirs'), undefined],
+  ['the PR\'s note has another number: left to somebody', version(4, '5: mine'), version(4, '4: theirs'), undefined],
+  ['the PR\'s note takes two lines: left to somebody', version(4, '4: mine,\n// and more'), version(4, '4: theirs'), undefined],
+  ['main\'s list is of another form: left to somebody', version(4, '4: mine'), 'export const PROTOCOL_VERSION = 4; // 4: theirs', undefined],
+  ['only main raised it, in a list of another form: left to git', V3, 'export const PROTOCOL_VERSION = 4; // 4: theirs', null],
   ['the PR lowered it: left to somebody', version(2), version(4, '4: theirs'), undefined],
 ] as const) test(`the versions of online play, ${what}`, () => assert.equal(nextVersion(V3, ours, theirs), result));
 
