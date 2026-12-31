@@ -146,6 +146,13 @@ test('it never reloads while the player\'s tweaks are off, as what is picked the
   assert.equal(site.asked, 0);
 });
 
+test('a player whose tweaks are on gets the newer release too', async (t) => {
+  const { p, wait, reloads } = await opened(t);
+  Object.assign(p.game.tweaks, { tweaksOff: false, saved: 1 });
+  await wait(LEFT_ALONE_MS);
+  assert.equal(reloads(), 1);
+});
+
 /** Set off on a campaign, and go back to the menu. */
 const beganCampaign = ({ game }: BareGame) => { game.setMode('campaign'); game.campaign.startNew(1); game.showMenu(); };
 
