@@ -273,7 +273,7 @@ export abstract class MatchFlow {
   abstract sendUsage(match: SentMatch): void;
   /** How the match that is on is being played, from its first fight on. */
   usage: MatchUsage | null = null;
-  /** The last fight that was begun, and the id of its match. */
+  /** The last fight that was begun in this mode (`enter`), and the id of its match. */
   private begun: { world: World; id: string } | null = null;
   /** The id of the match that is on, or whose last fight is still on screen. */
   get matchId(): string | null { return this.usage?.id ?? (this.begun?.world === (this.resultWorld ?? this.world) ? this.begun!.id : null); }
@@ -781,6 +781,7 @@ export abstract class MatchFlow {
   enter(mode: GameMode | null): void {
     if (this.current !== mode) this.current?.clear();
     this.current = mode;
+    this.begun = null;
   }
 
   /** The running score goes on, if those who are about to play are the same as before. */

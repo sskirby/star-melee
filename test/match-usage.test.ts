@@ -5,7 +5,7 @@ import './chance.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, type BareGame } from './bare-game.ts';
-import { arkAt, campaign, fightTheFlagship } from './campaign-game.ts';
+import { arkAt, campaign, fightTheFlagship, planetWon } from './campaign-game.ts';
 import { loadConfig } from '../src/config.ts';
 import { equip, readJson } from './helpers.ts';
 import { NORMAL_CUSTOM } from '../src/custom-hazards.ts';
@@ -99,6 +99,7 @@ test('an error on the result screen still has the match\'s id', async () => {
 test('an error while the result\'s replay plays has the match\'s id too', async () => {
   const { p, match } = await wonDuel();
   p.game.rewatch.watch();
+  p.tickUntil(() => !!p.game.resultWorld, 600);
   assert.equal(sentry.beforeSend({}).tags.match, match.match_id);
 });
 
@@ -111,9 +112,26 @@ test('an error back on the menu has no match', async () => {
 test('an error as a rematch is set up does not have the last match\'s id', async () => {
   const { p } = await wonDuel();
   let tags = {};
-  p.game.countPeople = () => { tags = sentry.beforeSend({}).tags; };
+  const { resolveShips } = p.game;
+  p.game.resolveShips = () => { tags = sentry.beforeSend({}).tags; return resolveShips.call(p.game); };
   p.game.startMatch();
   assert.ok('state' in tags && !('match' in tags), JSON.stringify(tags));
+});
+
+test('an error on the campaign\'s map does not have the last battle\'s id', async () => {
+  const { p } = await planetWon();
+  p.game.startMatch();
+  assert.equal(p.game.state, 'between');
+  assert.ok(!('match' in sentry.beforeSend({}).tags));
+});
+
+test('an error as the next fight of a gauntlet is built has the id of its match', async () => {
+  const { p } = await opened(), { game } = p;
+  game.setMode('gauntlet');
+  game.startMatch({ seed: 1 });
+  const { id } = game.usage!;
+  game.newWorld([{ ship: game.config.ships[0], human: true }, { ship: game.config.ships[1] }], 2);
+  assert.equal(sentry.beforeSend({}).tags.match, id);
 });
 
 test('a duel says who played it, and that it is one', async () => {
