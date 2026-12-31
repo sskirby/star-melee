@@ -287,16 +287,52 @@ test('a deploy that is run again finds the site it uploaded, not the first try\'
 /** An import of one of our own files that is there when the code runs. */
 const OWN_IMPORT = /^import (?!type )[^;]*?from '(\.[^']+)'/gm;
 
-for (const [service, files] of [['leaderboard', 40], ['usage', 3]] as const) test(`the ${service} service is deployed again when any file of it changes`, () => {
+/** Our services on Cloudflare, with how many files each is made of at least. */
+const SERVICES = { leaderboard: 40, usage: 3 };
+
+for (const [service, files] of Object.entries(SERVICES)) test(`the ${service} service is deployed again when any file of it changes`, () => {
   const seen = new Set<string>(), visit = (file: string) => {
     if (seen.has(file)) return;
     seen.add(file);
     if (file.endsWith('.ts')) for (const [, from] of read(file).matchAll(OWN_IMPORT)) visit(new URL(from, new URL(file, root)).href.slice(root.href.length));
   };
-  visit(`${service}/worker.ts`);
+  visit(`services/${service}/worker.ts`);
+  seen.add('services/package-lock.json'); // the wrangler that deploys it
   assert.ok(seen.size > files);
   const listed = [...read(`.github/workflows/${service}-deploy.yml`).matchAll(/^      - ([\w./*-]+)/gm)].map((m) => m[1]);
   assert.deepEqual([...seen].filter((f) => !listed.some((l) => (l.endsWith('/**') ? f.startsWith(l.slice(0, -2)) : f === l))), []);
+});
+
+for (const service of Object.keys(SERVICES)) {
+  test(`whatever the deploy of the ${service} service has wrangler do is for that service`, () => {
+    const commands = code(`${service}-deploy.yml`).match(/npx wrangler [^;)\n]+/g)!;
+    assert.ok(commands.length > 4);
+    assert.deepEqual(commands.filter((c) => !c.endsWith(` --config ${service}/wrangler.json`)), []);
+  });
+
+  test(`the deploy of the ${service} service prepares that service`, () => {
+    assert.deepEqual([...code(`${service}-deploy.yml`).matchAll(/cloudflare\.ts prepare (\S+)/g)].map((m) => m[1]), [`services/${service}`]);
+  });
+
+  test(`the deploy of the ${service} service runs wrangler from the folder that has it`, () => {
+    const steps = code(`${service}-deploy.yml`).split(/^      - /m).filter((step) => /npm ci|npx wrangler/.test(step));
+    assert.ok(steps.length > 3);
+    assert.deepEqual(steps.filter((step) => !step.includes('\n        working-directory: services\n')), []);
+  });
+}
+
+/** What a file imports from our own files, types too. */
+const importsOf = (file: string) => [...read(file).matchAll(/(?:from|import) *\(?'(\.[^']+)'/g)].map(([, from]) => new URL(from, new URL(file, root)).href.slice(root.href.length));
+
+for (const folder of [...Object.keys(SERVICES), 'shared']) test(`services/${folder}/ takes nothing from another service`, () => {
+  const files = globSync(`services/${folder}/**/*.ts`, { cwd: root });
+  assert.ok(files.length > 1);
+  const others = files.flatMap(importsOf).filter((f) => f.startsWith('services/') && !f.startsWith(`services/${folder}/`) && !f.startsWith('services/shared/'));
+  assert.deepEqual(others, []);
+});
+
+test('SERVICES has every service, so that these tests look at each', () => {
+  assert.deepEqual(globSync('services/*/wrangler.json', { cwd: root }).map((f) => f.split('/')[1]).sort(), Object.keys(SERVICES).sort());
 });
 
 /** A workflow that may only read the repository. */

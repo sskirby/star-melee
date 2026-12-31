@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Our services on Cloudflare (leaderboard/, usage/), from GitHub's jobs:
+// Our services on Cloudflare (services/), from GitHub's jobs:
 //
 //   node tools/cloudflare.ts prepare <folder>   make what the account lacks for the service of that folder (its database, a web address), and tell wrangler which database it is
 //

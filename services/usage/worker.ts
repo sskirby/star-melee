@@ -1,14 +1,14 @@
 // The service that keeps how the game is played, a Cloudflare Worker with a D1 database (README.md says how it all fits together).
 //
 //   POST /usage   a visit, with the match that has just ended if there is one, and what happened in online games (SentUsage, src/usage-rows.ts)
-//   GET  /totals  what it all comes to (PackedTotals, usage/totals.ts), for whoever has the page's key (authorization: Bearer <key>)
+//   GET  /totals  what it all comes to (PackedTotals, services/usage/totals.ts), for whoever has the page's key (authorization: Bearer <key>)
 //
 // Cloudflare refuses a Worker that exports anything but its default (types are fine).
 
-import { jsonOf } from '../leaderboard/body.ts';
-import { reportNowAndThen, running, type Version } from '../leaderboard/report.ts';
-import { senderOf } from '../leaderboard/sender.ts';
-import { FIGHT, FIGHT_SHIP, MATCH, MAX_USAGE_LENGTH, ONLINE_STEP, VISIT, wrongInUsage, type SentUsage } from '../src/usage-rows.ts';
+import { jsonOf } from '../shared/body.ts';
+import { reportNowAndThen, running, type Version } from '../shared/report.ts';
+import { senderOf } from '../shared/sender.ts';
+import { FIGHT, FIGHT_SHIP, MATCH, MAX_USAGE_LENGTH, ONLINE_STEP, VISIT, wrongInUsage, type SentUsage } from '../../src/usage-rows.ts';
 import { totalsJson } from './totals.ts';
 
 /** The parts of Cloudflare's D1 that this uses. */
@@ -29,7 +29,7 @@ export interface Env {
 /** What Cloudflare lets a Worker do besides answering: work on after the answer has gone. */
 interface Context { waitUntil(work: Promise<unknown>): void }
 
-/** What the database refuses a message with that would take it over its rows for the day (usage/migrations). */
+/** What the database refuses a message with that would take it over its rows for the day (services/usage/migrations). */
 const FULL = 'leaves_the_leaderboard_its_share';
 const DAY_MS = 24 * 60 * 60_000;
 

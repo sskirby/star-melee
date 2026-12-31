@@ -1,4 +1,4 @@
-// Who sends runs, for the limit on how many (worker.ts).
+// Who sends something to one of our services, for the limit on how much (its worker.ts).
 
 /** Who sends, to count by. Of an IPv6 address only the first half: that is one connection, which has all the addresses in the other half. */
 export function senderOf(address: string): string {

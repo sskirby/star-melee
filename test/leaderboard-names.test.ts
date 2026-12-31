@@ -1,10 +1,10 @@
-// Judging the names on the shared leaderboard (tools/leaderboard-names.ts), and players choosing another (leaderboard/worker.ts).
+// Judging the names on the shared leaderboard (tools/leaderboard-names.ts), and players choosing another (services/leaderboard/worker.ts).
 import './chance.ts';
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import Anthropic from '@anthropic-ai/sdk';
-import worker from '../leaderboard/worker.ts';
+import worker from '../services/leaderboard/worker.ts';
 import { passing, save, unjudged, type Checked } from '../tools/leaderboard.ts';
 import { codeOf, JUDGE, judgeNames, postpone, reasonOf, settleKnown } from '../tools/leaderboard-names.ts';
 import { askAll } from '../evals/ask.ts';
@@ -487,7 +487,7 @@ test('a name that is fine on one run is so on the next, though it was refused in
 });
 
 test('the owner can let a name through after all, for later runs too', async (t) => {
-  const l = await replaced(t), readme = readFileSync(new URL('../leaderboard/README.md', import.meta.url), 'utf8');
+  const l = await replaced(t), readme = readFileSync(new URL('../services/leaderboard/README.md', import.meta.url), 'utf8');
   await l.query(readme.split('\n').find((line) => line.endsWith("WHERE refused = 'the name';"))!.replace('the name', 'bad name'));
   await l.send(2, 'bad name');
   await l.check([2]);

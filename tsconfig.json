@@ -21,5 +21,5 @@
     "skipLibCheck": true,
     "jsx": "react-jsx"
   },
-  "include": ["src", "test", "tools", "evals", "e2e", "live", "leaderboard/*.ts", "usage/*.ts", "pilots", "*.ts"]
+  "include": ["src", "test", "tools", "evals", "e2e", "live", "services/*/*.ts", "pilots", "*.ts"]
 }

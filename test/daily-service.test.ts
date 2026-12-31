@@ -1,8 +1,8 @@
-// The daily run at the leaderboard's service (leaderboard/worker.ts), and in the job that plays its runs again (tools/leaderboard.ts).
+// The daily run at the leaderboard's service (services/leaderboard/worker.ts), and in the job that plays its runs again (tools/leaderboard.ts).
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
-import worker from '../leaderboard/worker.ts';
-import { FIGHTS, SHIPS } from '../leaderboard/roster.ts';
+import worker from '../services/leaderboard/worker.ts';
+import { FIGHTS, SHIPS } from '../services/leaderboard/roster.ts';
 import { remove, save, take } from '../tools/leaderboard.ts';
 import { loadConfig } from '../src/config.ts';
 import { dayAt, dayName, DAYS_KEPT, endOf, type DayRun } from '../src/day.ts';

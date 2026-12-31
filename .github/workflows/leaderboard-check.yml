@@ -1,7 +1,7 @@
 name: Check the leaderboard's runs
 
 # Plays the gauntlet runs that players sent again, each with the release it was played on, and puts those that came to
-# the same points on the shared leaderboard (leaderboard/README.md). Does nothing until the account is set up.
+# the same points on the shared leaderboard (services/leaderboard/README.md). Does nothing until the account is set up (services/README.md).
 #
 # Three jobs, because the runs come from strangers: `replay` works on them and never has the token, and the two that
 # have it never play a run. The check is red only when something is wrong with the check: a run

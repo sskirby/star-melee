@@ -67,6 +67,7 @@ adding to that file or writing a helper of your own.
   take the campaign first (`wayOf(c, patrol)`): its battles (`src/campaign-battle.ts`), how the Dominion's ships go about (`src/dominion.ts`), quests, factions, the market, rivals... What the screens say: `src/campaign-words.ts`.
 - **Computer pilot:** `src/ai.ts` for how it flies, `src/ai/<ability type>.ts` for when it uses each ability, and
   `src/ai/threats.ts` for what it sees coming. Give a new threshold a named constant at the top of the file.
+- **Our services on Cloudflare** (the leaderboard, the usage database): each in its own folder in `services/`, which takes nothing from another's. What any of them may need goes in `services/shared/`: `services/README.md`.
 - **Pilots written by others** (AI models): `pilots/README.md`. Their code only ever runs in the sandbox of `src/guest-pilot.ts`. A new kind of
   thing that they should know of goes in `src/pilot-view.ts` and `pilots/PILOTS.md`. The page where they fight: `src/arena-page.tsx`.
 - **New kind of thing in the world:** its type in `src/entities.ts`, its list on `World`, its line in `THINGS` (`src/things.ts`: what online play
@@ -204,7 +205,7 @@ their failures and totals. Keep new tools that way. If you don't know how much a
 
 - **The gauntlet's balance or points** change so much that new runs can't be compared with old ones: raise `SEASON`
   (`src/sent-run.ts`), which starts a new shared leaderboard. A run on that list is played again by GitHub on the release it was
-  played on, so whatever a gauntlet fight starts with has to come from `GauntletRun.start` (`leaderboard/README.md`).
+  played on, so whatever a gauntlet fight starts with has to come from `GauntletRun.start` (`services/leaderboard/README.md`).
   Smaller changes need nothing: the balance version on each run is counted from git (`tools/balance.ts`).
 
 ### Random-case tests
@@ -299,7 +300,7 @@ fixture (`e2e/fixtures.ts`) answers every GoatCounter and Sentry request, so
 no test sends a real report even with `?telemetry`. Only the check of the live site does, under
 Sentry's environment `live-check`. Count a new kind of event with `countEvent(name)`.
 
-How each match is played (its options, the settings and tweaks, every ship and how it did) goes to a database of our own: `usage/README.md`.
+How each match is played (its options, the settings and tweaks, every ship and how it did) goes to a database of our own: `services/usage/README.md`.
 A new match option needs a place there, in `src/match-usage.ts`: a column, or a line in `otherOptions`. A new setting or tweak goes along by itself.
 What happens in online games goes there too, step by step from both browsers: `note` (`src/online-log.ts`), next to the `countEvent` of a new way for one to fail.
 
@@ -314,7 +315,7 @@ The owner relies on these reports to see how the game does, so report whatever g
 - **What the game survives** (a picture that can't be made) is an error too, once a visit: `reportSurvived`. A new part that can break while the rest
   goes on gets a test in `test/broken-parts.test.ts`, which breaks it and looks at the report.
 - **Every error says what the game was doing**: `Game.now` (`src/main.ts`), with what led up to it: `leaveTrail`. Give both whatever would help to mend an error in something new.
-  Its tags `visit` and `match` are `visit_id` and `match_id` in the usage service's database (`usage/README.md`).
+  Its tags `visit` and `match` are `visit_id` and `match_id` in the usage service's database (`services/usage/README.md`).
 - **An error in a fight brings its recording** (`src/fight-report.ts`): `mise run replay-fight <issue, link or event id>` plays it again to the step that failed, by the release that sent it,
   or with `--here` by your code. Whatever else a fight comes to depend on besides `FightSetup` and what `Recording` takes down has to go in those, or it comes out otherwise.
   Fights by tweaked rules, and those that went on from a world the host sent, come without.

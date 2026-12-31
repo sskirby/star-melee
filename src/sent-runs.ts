@@ -1,6 +1,6 @@
 // The secrets of the gauntlet runs that were sent to the shared leaderboard from this browser, kept in it
 // (localStorage). There are no accounts: whoever has a run's secret can delete it. The service only has a hash of it
-// (leaderboard/worker.ts), and each run has a secret of its own, so none says that two runs are the same player's.
+// (services/leaderboard/worker.ts), and each run has a secret of its own, so none says that two runs are the same player's.
 
 import { newId } from './util.ts';
 import { parseList, SavedList } from './saved-list.ts';

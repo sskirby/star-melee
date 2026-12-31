@@ -1,14 +1,14 @@
-// The shared leaderboard: its service (leaderboard/worker.ts), and the job that plays its runs again (tools/leaderboard.ts).
+// The shared leaderboard: its service (services/leaderboard/worker.ts), and the job that plays its runs again (tools/leaderboard.ts).
 import { after, test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import worker, { type Env, type Health } from '../leaderboard/worker.ts';
-import { exceptionOf, report } from '../leaderboard/report.ts';
-import * as exported from '../leaderboard/worker.ts';
-import { senderOf } from '../leaderboard/sender.ts';
+import worker, { type Env, type Health } from '../services/leaderboard/worker.ts';
+import { exceptionOf, report } from '../services/shared/report.ts';
+import * as exported from '../services/leaderboard/worker.ts';
+import { senderOf } from '../services/shared/sender.ts';
 import { nameToShow } from '../src/rude-names.ts';
 import { check, readVerdicts, releaseProblem, remove, reportRuns, save, take, type Checked } from '../tools/leaderboard.ts';
 import type { Query } from '../tools/cloudflare.ts';
@@ -166,7 +166,7 @@ test('a run whose replay breaks down is tried again, and fails only the third ti
   // As README.md says to. It leaves out what failed for another reason.
   await s.post({ ...RUN, seed: 3, name: 'Sean' });
   await save(s.query, [passes(3, 119)]);
-  await s.query(/```sql\n(UPDATE [^`]*);\n```/.exec(readFileSync(new URL('../leaderboard/README.md', import.meta.url), 'utf8'))![1]);
+  await s.query(/```sql\n(UPDATE [^`]*);\n```/.exec(readFileSync(new URL('../services/leaderboard/README.md', import.meta.url), 'utf8'))![1]);
   assert.deepEqual(await ids(), [2]);
 });
 
@@ -821,7 +821,7 @@ test('when GitHub cannot be reached and the numbers cannot be noted, old days ar
 });
 
 test('Cloudflare has a timer that goes off as often as the service expects', () => {
-  assert.deepEqual(JSON.parse(readFileSync(new URL('../leaderboard/wrangler.json', import.meta.url), 'utf8')).triggers, { crons: ['*/5 * * * *'] });
+  assert.deepEqual(JSON.parse(readFileSync(new URL('../services/leaderboard/wrangler.json', import.meta.url), 'utf8')).triggers, { crons: ['*/5 * * * *'] });
 });
 
 test('a deploy hands the service its GitHub token and tries it, or takes it away once the secret is gone', () => {
@@ -832,11 +832,11 @@ test('a deploy hands the service its GitHub token and tries it, or takes it away
     const { status, stderr } = spawnSync('bash', ['-ec', standIns + step], { encoding: 'utf8', env: { ...process.env, GH_TOKEN: token, GITHUB_REPOSITORY: 'o/r' } });
     return [status === 0, stderr.trim()];
   };
-  const started = 'wrangler secret put GITHUB_TOKEN\nt0kengh api -X POST repos/o/r/actions/workflows/leaderboard-check.yml/dispatches -f ref=main';
+  const started = 'wrangler secret put GITHUB_TOKEN --config leaderboard/wrangler.json\nt0kengh api -X POST repos/o/r/actions/workflows/leaderboard-check.yml/dispatches -f ref=main';
   assert.deepEqual(deploy('t0ken'), [true, started]);
   assert.deepEqual(deploy('t0ken', '', true), [false, started], 'red when GitHub refuses it');
   assert.deepEqual(deploy(''), [true, '']);
-  assert.deepEqual(deploy('', '[{ "name": "GITHUB_TOKEN" }]'), [true, 'wrangler secret delete GITHUB_TOKEN']);
+  assert.deepEqual(deploy('', '[{ "name": "GITHUB_TOKEN" }]'), [true, 'wrangler secret delete GITHUB_TOKEN --config leaderboard/wrangler.json']);
 });
 
 test('the service exports nothing else, or Cloudflare would not start it', () => {
@@ -1098,7 +1098,7 @@ test('a place in an async function without a name has its file\'s name alone', (
 });
 
 test('Cloudflare tells the service which version it is', () => {
-  assert.deepEqual(JSON.parse(readFileSync(new URL('../leaderboard/wrangler.json', import.meta.url), 'utf8')).version_metadata, { binding: 'VERSION' });
+  assert.deepEqual(JSON.parse(readFileSync(new URL('../services/leaderboard/wrangler.json', import.meta.url), 'utf8')).version_metadata, { binding: 'VERSION' });
 });
 
 test('a job\'s report has the commit it ran on as its release', async (t) => {
@@ -1106,6 +1106,6 @@ test('a job\'s report has the commit it ran on as its release', async (t) => {
   t.mock.method(globalThis, 'fetch', async (_: string, init: RequestInit) => { events.push(JSON.parse((init.body as string).split('\n')[2])); return new Response('{}'); });
   process.env.GITHUB_SHA = 'f00';
   t.after(() => { if (before === undefined) delete process.env.GITHUB_SHA; else process.env.GITHUB_SHA = before; });
-  await report('check-failed', 'no');
+  await report('check-failed', 'no', { service: 'leaderboard' });
   assert.equal(events[0].release, 'f00');
 });

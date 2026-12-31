@@ -9,6 +9,6 @@ tla/*_TTrace_*
 # Scratch scripts, stills and clips of the /verify skill
 .verify/
 
-# What wrangler keeps while the leaderboard is tried locally
+# What wrangler keeps while a service is tried locally
 .wrangler/
 .dev.vars

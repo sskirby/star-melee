@@ -1,5 +1,5 @@
 // A gauntlet run as a player sends it to the shared leaderboard, and what may be sent. The game, the leaderboard's
-// service (leaderboard/worker.ts) and the job that checks runs (tools/leaderboard.ts) share this, so it needs no DOM
+// service (services/leaderboard/worker.ts) and the job that checks runs (tools/leaderboard.ts) share this, so it needs no DOM
 // and imports nothing.
 
 /**

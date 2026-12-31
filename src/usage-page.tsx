@@ -3,7 +3,7 @@
 
 import { useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { unpacked, type PackedTotals, type Totals } from '../usage/totals.ts';
+import { unpacked, type PackedTotals, type Totals } from '../services/usage/totals.ts';
 import { loadConfig } from './config.ts';
 import { readShipped } from './shipped-config.ts';
 import { browserStorage, forget, keep } from './storage.ts';
@@ -114,8 +114,8 @@ export function UsagePage({ totals, nameOf, onSignOut }: { totals: Totals; nameO
 const KEY = 'starMelee.usageKey';
 /** What is said when the service gives no totals, by its answer. */
 const REFUSED: Record<string, string> = {
-  key: 'That is not the key.', 'too-often': 'Too many tries. Wait a minute.', 'no-key-set': 'The service has no key yet (usage/README.md says how to set it).',
-  'too-much-to-count': 'There are too many matches to count (usage/README.md, Limits).',
+  key: 'That is not the key.', 'too-often': 'Too many tries. Wait a minute.', 'no-key-set': 'The service has no key yet (services/usage/README.md says how to set it).',
+  'too-much-to-count': 'There are too many matches to count (services/usage/README.md, Limits).',
 };
 
 function SignIn({ says, onKey }: { says: string; onKey: (key: string) => void }) {
