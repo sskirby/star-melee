@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Finds maths and colours written out by hand where the game has a name for them, which a type check can't see: a full turn, degrees
 // converted, a speed, a ramp, a colour in a class name. And tests that wait for time to pass, which fail or prove nothing on a busy machine,
-// files of src/ that import from a higher layer (LAYERS), tests that import what is above what they are about, and unit tests that aren't named
-// after a file.
+// files of src/ that import from a higher layer (LAYERS), tests that import what they may not ("Where tests go" in CLAUDE.md), and unit tests that
+// aren't named after a file.
 // CI runs it. RULES below is the list.
 //
 //   node tools/lint.ts                  # everything
@@ -22,8 +22,8 @@
 // To add a rule: a line in RULES, a check in `findings`, and its cases in unit/tools/lint.test.ts. Only add one that is nearly always right.
 // What a program can't tell is for the weekly architecture patrol.
 
-import { existsSync, globSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { basename, dirname, join, relative, resolve } from 'node:path';
+import { existsSync, globSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join, parse, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { parseSync } from 'vite';
@@ -59,7 +59,7 @@ export const RULES = {
   sleep: 'wait for what the test needs (expect, page.waitForFunction, tickUntil in e2e/support/fixtures.ts), not for time to pass',
   'step-in-poll': 'use tickUntil (e2e/support/fixtures.ts): expect.poll waits up to a second between its tries',
   layers: 'import only from this directory of src/, or from those before it in LAYERS (tools/lint.ts): be given it by whoever is above both, or move what both need down',
-  'test-layers': 'import only what the file that this test is about may (LAYERS in tools/lint.ts), and helpers from no higher: "Where tests go" in CLAUDE.md says more',
+  'test-layers': 'import no other test, and nothing from higher up or from another area: a unit test only what the file it is about may (LAYERS in tools/lint.ts), and no test a helper of a slower kind. More: "Where tests go" in CLAUDE.md',
   'test-name': 'put a unit test at the path of the file it is about, with its subject after a dot if it has several: unit/src/sim/claw.test.ts or claw.chain.test.ts for src/sim/claw.ts',
   color: 'name the colour in @theme in styles.css, and write that: text-gold, or var(--color-gold) inside brackets',
 } as const;
@@ -307,6 +307,7 @@ const ABOUT_MORE = ['unit/ci.test.ts'];
 /** Whether a test, or a helper of tests, may import another file. */
 function testMayImport(file: string, other: string): boolean {
   const [kind, area] = file.split('/'), [otherKind, otherArea] = other.split('/');
+  if (/\.(test|spec)\.tsx?$/.test(other)) return false; // (its tests would run once more)
   if (WHOLE_GAME.includes(kind)) {
     if (otherKind === kind) return otherArea === area || otherArea === 'support';
     return !WHOLE_GAME.includes(otherKind) || WHOLE_GAME.indexOf(otherKind) < WHOLE_GAME.indexOf(kind);
@@ -321,9 +322,10 @@ function testMayImport(file: string, other: string): boolean {
 
 /** Whether there is a file that this unit test is named after, once the subjects at its end are taken off: claw.ts for claw.chain.test.ts. */
 function isNamedAfterAFile(file: string): boolean {
-  const names = basename(file, '.test.ts').split('.'), folder = dirname(file), about = folder.replace(/^unit(\/|$)/, '');
+  const names = basename(file, '.test.ts').split('.'), folder = dirname(file);
   // (A helper of the unit tests is in unit/ itself.)
-  return names.some((_, i) => [about, folder].some((at) => ['ts', 'tsx', 'js', 'css'].some((ending) => existsSync(join(ROOT, at, `${names.slice(0, i + 1).join('.')}.${ending}`)))));
+  const there = [folder.replace(/^unit(\/|$)/, ''), folder].map((at) => join(ROOT, at)).flatMap((at) => (existsSync(at) ? readdirSync(at) : [])).map((f) => parse(f).name);
+  return names.some((_, i) => there.includes(names.slice(0, i + 1).join('.')));
 }
 
 /** Text that is written out in full: 'a', or `a` with nothing to fill in. */
@@ -350,7 +352,7 @@ function findings(file: string, source: string, colors: Map<string, string>, pro
   const found: Finding[] = [];
   const text: Text = (n) => source.slice(bare(n).start, bare(n).end);
   const report: Report = (rule, { start, end }, fix, ...imports) => {
-    if (layerOf(file) >= 0 && !imports.every(([, from]) => mayImport(file, from))) return; // the helper is in a higher layer, out of this file's reach
+    if ((TESTS.test(file) || layerOf(file) >= 0) && !imports.every(([, from]) => (TESTS.test(file) ? testMayImport : mayImport)(file, from))) return; // the helper is in a higher layer, out of this file's reach
     const at = { rule, start, end };
     // One name needs no brackets around it: a / (2 * PI) is a / FULL_TURN.
     if (fix && /^\w+$/.test(fix) && source[end] === ')' && /[-+*/=,(:?]\s*\($/.test(source.slice(0, start))) { start--; end++; }

@@ -168,7 +168,7 @@ emulator (jsdom, happy-dom): it is several times slower than testing without a p
 CI runs these on every PR, except where noted. In a new checkout, run `mise run install` first.
 
 - `mise run typecheck`
-- `mise run lint`: maths and colours written out by hand, tests that wait for time to pass, imports from a higher layer of `src/`, and unit tests whose imports or name go against "Where tests go" (`tools/lint.ts`).
+- `mise run lint`: maths and colours written out by hand, tests that wait for time to pass, imports from a higher layer of `src/`, and tests whose imports, or a unit test's name, go against "Where tests go" (`tools/lint.ts`).
 - `mise run test`: unit and integration tests, or those in the files and folders it is given (`mise run test unit/src/sim`). `mise run unit` and `mise run integration` run one kind. The browser tests are `mise run e2e`.
 - `mise run untested`: not on CI. Breaks what your branch changed in `src/` in small ways, and lists what the tests about those files don't notice (`tools/untested.ts`). The review runs it too, and
   records on the PR how much it found: `mise exec -- node tools/untested-record.ts sum` adds that up.

@@ -302,6 +302,8 @@ const TOO_HIGH = {
   'an integration test, a browser test\'s helper': ['integration/ui/x.test.ts', '../../e2e/support/fixtures.ts'],
   'an integration test, what is in another area': ['integration/ui/x.test.ts', '../campaign/a.ts'],
   'a browser test, what is in another area': ['e2e/ui/x.spec.ts', '../campaign/a.ts'],
+  'a unit test, another test': ['unit/src/sim/claw.test.ts', './mines.test.ts'],
+  'a browser test, an integration test': ['e2e/ui/x.spec.ts', '../../integration/ui/a.test.ts'],
   'a helper of all integration tests, what is in one area': ['integration/support/x.ts', '../campaign/a.ts'],
 };
 for (const [what, [file, from]] of Object.entries(TOO_HIGH)) test(`found: ${what}`, () => assert.deepEqual(broken(`import { f } from '${from}';`, file), ['test-layers']));
@@ -315,6 +317,10 @@ const LOW_ENOUGH = {
   'a unit test, a helper that any test may use': ['unit/src/sim/claw.test.ts', '../../support/helpers.ts'],
   'a unit test of a tool, any layer of src/': ['unit/tools/lint.test.ts', '../../src/ui/ui.tsx'],
   'a unit test of a browser test\'s helper, that helper': ['unit/e2e/support/x.ts', '../../../e2e/support/fixtures.ts'],
+  'a unit test of a tool, a helper of the services\' tests': ['unit/tools/lint.test.ts', '../services/fakes/d1.ts'],
+  'a helper that any test may use, what is in src/': ['unit/support/helpers.ts', '../../src/sim/sim.ts'],
+  'a helper that any test may use, another one': ['unit/support/helpers.ts', './read-json.ts'],
+  'a test of the live site, a browser test\'s helper': ['live/site.spec.ts', '../e2e/support/fixtures.ts'],
   'an integration test, a unit test\'s helper': ['integration/ui/x.test.ts', '../../unit/src/sim/arena.ts'],
   'an integration test, what is in its own area': ['integration/ui/x.test.ts', './a.ts'],
   'an integration test, a helper of them all': ['integration/ui/x.test.ts', '../support/bare-game.ts'],
@@ -326,18 +332,28 @@ test('only a type from a higher layer is still too high for a unit test', () => 
   assert.deepEqual(broken("import type { F } from '../../../src/ai/ai.ts';", 'unit/src/sim/claw.test.ts'), ['test-layers']);
 });
 
+test('what a test imports while it runs is looked at too', () => {
+  assert.deepEqual(broken("test('it', async () => { await import('../../../src/ai/ai.ts'); });", 'unit/src/sim/claw.test.ts'), ['test-layers']);
+});
+
+test('a unit test in a layer below a helper\'s may write its maths out, and --fix brings no such import in', () => {
+  const source = "import { a } from './a.ts';\nf(Math.hypot(s.vx, s.vy));\n", file = 'unit/src/maths/angles.test.ts';
+  assert.deepEqual([broken(source, file), fixed(file, source, COLORS)], [[], source]);
+});
+
 test('a unit test may read a file of a higher layer', () => {
   assert.deepEqual(broken("readFileSync(new URL('../../../src/ai/ai.ts', import.meta.url));", 'unit/src/sim/claw.test.ts'), []);
 });
 
 const NAMED = {
   'the file it is about': 'unit/src/sim/claw.test.ts', 'that file and a subject': 'unit/src/sim/claw.chain.test.ts', 'a file with a dot in its name': 'unit/vite.config.test.ts',
-  'a helper of the unit tests': 'unit/support/helpers.test.ts', 'a screen': 'unit/src/ui/ui.test.ts',
+  'a helper of the unit tests': 'unit/support/helpers.test.ts', 'a screen': 'unit/src/ui/ui.test.ts', 'the styles': 'unit/styles.test.ts',
+  'a file of the config': 'unit/config/gauntlet.test.ts', 'all the workflows': 'unit/ci.test.ts',
 };
 for (const [what, file] of Object.entries(NAMED)) test(`a unit test may be named after ${what}`, () => assert.deepEqual(broken('f();', file), []));
 
 const MISNAMED = {
-  'no file': 'unit/src/sim/chain.test.ts', 'a file in another directory': 'unit/src/ai/claw.test.ts', 'only the first word of a file\'s name': 'unit/src/sim/new.test.ts',
+  'no file': 'unit/src/sim/chain.test.ts', 'only a set-up': 'unit/src/campaign/convoy.test.ts', 'a file in another directory': 'unit/src/ai/claw.test.ts', 'only the first word of a file\'s name': 'unit/src/sim/new.test.ts',
 };
 for (const [what, file] of Object.entries(MISNAMED)) test(`a unit test named after ${what} is found`, () => assert.deepEqual(broken('f();', file), ['test-name']));
 
