@@ -1,14 +1,14 @@
 // What the game counts and reports as it is played (src/telemetry/telemetry.ts): matches, how a match went
 // and whether it was tweaked. Of the Play online dialog: integration/online/dialog.test.ts. That it really reaches GoatCounter
 // and Sentry, and what is kept out of it: e2e/telemetry/telemetry.spec.ts.
-import { clearReports, counted, device, logs, options, sent, trail } from '../../unit/src/telemetry/fakes/reports.ts'; // (first: see there)
+import { clearReports, counted, device, logs, options, sent, spans, trail } from '../../unit/src/telemetry/fakes/reports.ts'; // (first: see there)
 import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame } from '../support/bare-game.ts';
 import { browser, meet, room } from '../../unit/src/online/room.ts';
 import { readJson } from '../../unit/support/helpers.ts';
 import { equip } from '../../unit/src/campaign/equipped.ts';
-import { sendAnyway, setOwnShips, warnOnlyHere } from '../../src/telemetry/telemetry.ts';
+import { MatchStats, NetStats, sendAnyway, setOwnShips, warnOnlyHere } from '../../src/telemetry/telemetry.ts';
 import { goalOf } from '../../src/sim/tug.ts';
 import type { GoalKind } from '../../src/melee/goals.ts';
 import type { MatchFlow } from '../../src/match/match-flow.ts';
@@ -196,8 +196,30 @@ test('a fight with a ship of the player\'s own is reported as tweaked, and the s
   for (let i = 0; i < 40; i++) game.matchStats!.frame(16);
   p.destroy(1);
   game.endTracking('finished');
-  const fps = sent.find((m) => m.name === 'match.fps')!;
-  assert.deepEqual([Math.round(fps.value * 10) / 10, fps.attributes.tweaked, fps.attributes.ships], [62.5, 'yes', 'custom vs talon_interceptor']);
+  const [{ attributes }] = spans;
+  assert.deepEqual([attributes.tweaked, attributes.ships], ['yes', 'custom vs talon_interceptor']);
+});
+
+/** What is reported of a match with 30 quick frames and 10 slow ones, that was left. */
+async function reportedOf(net?: NetStats) {
+  const { game } = await openGame(), stats = new MatchStats({ mode: 'melee' }, net);
+  for (let i = 0; i < 40; i++) stats.frame(i < 30 ? 16 : 60);
+  game.matchStats = stats;
+  game.endTracking('quit');
+  return spans[0];
+}
+
+test('a match is reported with how smoothly it drew, for how long, and how it ended', async () => {
+  const { op, attributes } = await reportedOf();
+  assert.equal(op, 'game.match');
+  assert.deepEqual(attributes, { mode: 'melee', how: 'quit', fps: 37, slow_frame_share: 0.25, worst_frame_ms: 60, play_seconds: 1 });
+});
+
+test('an online match is reported with how its connection held up', async () => {
+  const net = new NetStats();
+  net.measured(42, 50);
+  const { attributes } = await reportedOf(net);
+  assert.deepEqual([attributes.online_ping_ms, attributes.online_delay_ms], [42, 50]);
 });
 
 test('a battle under tweaked campaign rules is reported as tweaked, a duel beside them isn\'t', async () => {
