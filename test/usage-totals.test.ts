@@ -91,8 +91,15 @@ const ONLINE = { shared_online_match_id: '77', browser_role: 'host' };
 const alsoFrom = (browser_role: string) => { const sent = matchOf({ ...ONLINE, browser_role }); sent.match!.fights = []; return sent; };
 
 test('an online match is one match, with the time of both players', async () => {
-  const { modes } = await totalsOf(matchOf(ONLINE), alsoFrom('guest'), alsoFrom('watching'));
+  const { modes } = await totalsOf(matchOf(ONLINE), alsoFrom('guest'), alsoFrom('spectator'));
   assert.deepEqual([sum(modes, 'matches'), sum(modes, 'seconds')], [1, 140]);
+});
+
+test('a spectator of the oldest rows, who is \'watching\' there, has not played either', async () => {
+  const s = service();
+  await s.send(alsoFrom('spectator'));
+  await s.query("UPDATE matches SET browser_role = 'watching'");
+  assert.deepEqual((await totals(s)).modes, []);
 });
 
 test('an online match of a computer and a phone is one match', async () => {
