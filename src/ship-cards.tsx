@@ -147,12 +147,10 @@ export function ShipCards({ g }: GameProps) {
   useLayoutEffect(() => {
     if (!hover || !tip.current) return;
     const card = tip.current, map = hover.el.closest('#map-panel');
-    const boxes = () => ({
-      card: card.getBoundingClientRect(),
-      row: hover.el.getBoundingClientRect(),
-      column: (map ?? hover.el.closest('.player, .side') ?? hover.el).getBoundingClientRect(),
-      screen: { width: window.innerWidth, height: window.innerHeight },
-    });
+    // In #ui, which is as large as the window but for what a phone with a notch wants kept clear.
+    const ui = document.getElementById('ui')!.getBoundingClientRect();
+    const within = (el: Element) => { const { left, top, width, height } = el.getBoundingClientRect(); return { left: left - ui.left, top: top - ui.top, width, height }; };
+    const boxes = () => ({ card: within(card), row: within(hover.el), column: within(map ?? hover.el.closest('.player, .side') ?? hover.el), screen: ui });
     const put = (at: Record<string, number>) => { for (const [k, px] of Object.entries(at)) card.style.setProperty(k === 'maxHeight' ? 'max-height' : k, `${px}px`); };
     card.removeAttribute('style');
     delete card.dataset.brief;
@@ -172,7 +170,7 @@ export function ShipCards({ g }: GameProps) {
   if (!s || !hover) return null;
   return (
     <SheetBox id="ship-tip" ref={tip}
-         className={cx('fixed z-20 max-h-[calc(100dvh-24px)] w-[300px] overflow-y-auto',
+         className={cx('absolute z-20 max-h-[calc(100dvh-24px)] w-[300px] overflow-y-auto',
            // One a tap opened takes the next tap, to close. One the mouse is showing lets the mouse through to the ship under it,
            // on a touch screen too: a card that took the pointer would close, open again and eat the click.
            !hover.tapped && 'pointer-events-none')}>

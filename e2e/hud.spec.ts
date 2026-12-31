@@ -77,6 +77,13 @@ test('the arrow of a rock out of view points the way that the rock flies', async
   expect(turn[1]).toBeCloseTo(Math.sin(out), 1); // (down on the page is less in the arena)
 });
 
+test('on a phone with a notch the marks of rocks are placed by all of the glass, as the rocks are', async ({ page }) => {
+  await (await page.context().newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', { insets: { left: 62, leftMax: 62, right: 62, rightMax: 62 } });
+  await still(page);
+  await protecting(page, 600, true);
+  expect(await page.locator('#rock-marks').evaluate((el) => { const { left, right } = el.getBoundingClientRect(); return [left, innerWidth - right]; })).toEqual([0, 0]);
+});
+
 test('the mark of a rock gets redder as the rock comes closer', async ({ page }) => {
   await still(page);
   const green = async (away: number) => {

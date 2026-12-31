@@ -116,6 +116,9 @@
 @layer base {
   /* A hundredth of the width that menus and the HUD have, which on a phone with a notch is less than the window's (#ui in index.html): use it in place of vw. */
   :root { --vw: calc((100vw - env(safe-area-inset-left) - env(safe-area-inset-right)) / 100); }
+  /* A finger or the mouse on none of what is in it is on the arena. */
+  #ui { pointer-events: none; }
+  #ui > * { pointer-events: auto; }
   /* The page's text is 14px, but rem stays 16px, so Tailwind's spacing scale keeps its 4px steps. */
   html, body { height: 100%; background: #000; overflow: hidden; }
   /* Fingers scroll, but never zoom, by a pinch or a double tap (and there is no tap delay). On every element, as Safari

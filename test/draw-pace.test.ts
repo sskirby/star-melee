@@ -157,15 +157,30 @@ test('a paused fight is drawn again when the window changes size', async () => {
   assert.ok(drawn() > 0);
 });
 
-test('the picture is made to fit a window that changed size without saying so', async (t) => {
+/** A paused fight, a frame after its window got wider without saying so (as Safari's does on a phone with a notch, while the page loads). `inView`: how much of the page's width is, if not all. */
+async function silentlyWider(t: TestContext, inView = 1) {
   framesByHand(t);
-  const { game } = await paused(), before = window.innerWidth;
-  try {
-    window.innerWidth = before + 124; // (as Safari does on a phone with a notch, while the page loads)
-    game.manual = true;
-    game.frame(game.last + 1000 / 60);
-    assert.equal(game.renderer.aspect, (before + 124) / window.innerHeight);
-  } finally { window.innerWidth = before; }
+  const { p, game } = await paused(), before = window.innerWidth, aspect = game.renderer.aspect;
+  Object.assign(window, { innerWidth: before + 124, visualViewport: { width: 1000 * inView } });
+  Object.assign(document.documentElement, { clientWidth: 1000 });
+  t.after(() => { Object.assign(window, { innerWidth: before, visualViewport: undefined }); });
+  game.frame(game.last + 1000 / 60);
+  return { p, game, aspect };
+}
+
+test('the picture is made to fit a window that changed size without saying so', async (t) => {
+  const { game } = await silentlyWider(t);
+  assert.equal(game.renderer.aspect, window.innerWidth / window.innerHeight);
+});
+
+test('in a window that changed size without saying so, a pause leaves clear where the ships are now', async (t) => {
+  const { p, game } = await silentlyWider(t), [spot] = game.renderer.shipSpots(game.world!), dimming = p.html('class="veil');
+  assert.ok(dimming.includes(`circle at ${Math.round(spot.x)}px ${Math.round(spot.y)}px`), `${spot.x}, ${spot.y} in ${dimming}`);
+});
+
+test('the picture keeps its size on a page that is zoomed in, of which Safari counts only what is in view', async (t) => {
+  const { game, aspect } = await silentlyWider(t, 0.5);
+  assert.equal(game.renderer.aspect, aspect);
 });
 
 test('a paused fight is drawn again when a setting changes', async () => {

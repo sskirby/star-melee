@@ -16,6 +16,12 @@ export function goFullScreen(): void {
     .catch(() => {}); // refused or unsupported: play in the page as it is
 }
 
+/** Is the page zoomed in? By how much of it is in view, and not `scale`: with Safari's Page Zoom set, that isn't 1 for a page nobody pinched. */
+export const zoomed = (): boolean => {
+  const view = window.visualViewport;
+  return !!view && document.documentElement.clientWidth > view.width * 1.01; // (a little is rounding)
+};
+
 /**
  * Keeps fingers from zooming the page, where the styles alone may not: Safari also tells the page of a pinch, which can refuse it.
  *
@@ -27,8 +33,6 @@ export function goFullScreen(): void {
  */
 export function stopZoom(): void {
   const view = window.visualViewport;
-  // How much of the page is in view, and not `view.scale`: with Safari's Page Zoom set, that isn't 1 for a page nobody pinched.
-  const zoomed = () => !!view && document.documentElement.clientWidth > view.width * 1.01; // (a little is rounding)
   // Both: a pinch that brings the page back must not go on to zoom it in again. A Mac's trackpad sends these events too, and may zoom.
   for (const type of ['gesturestart', 'gesturechange']) {
     document.addEventListener(type, (e) => {

@@ -56,6 +56,7 @@ import type { CameraConfig, Color, GameConfig, PowerUpKind, QualityConfig } from
 import { clamp01, rampUp } from './curves.ts';
 import { GpuWatch, openGpu } from './gpu-reports.ts';
 import { ShaderGate } from './shader-gate.ts';
+import { zoomed } from './screen.ts';
 
 /** Light a scene as the arena is. (How much the environment map adds, too: the map itself is the renderer's.) */
 export function addLights(scene: THREE.Scene): void {
@@ -331,7 +332,7 @@ export class Renderer {
   /** Size it again if the window's size changed without a word: Safari on a phone with a notch says too small a width while the page loads. Whether it had. */
   followWindow(): boolean {
     const { innerWidth: w, innerHeight: h } = window;
-    if (w === this.fitted.w && h === this.fitted.h) return false;
+    if ((w === this.fitted.w && h === this.fitted.h) || zoomed()) return false; // (Safari counts only what is in view of a page that is zoomed in)
     this.resize();
     return true;
   }
