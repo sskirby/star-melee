@@ -9,6 +9,7 @@ import { browser, meet, Room, wait, type RoomLink } from './room.ts';
 import { readJson, seatHeld } from './helpers.ts';
 import type { Channel, NetLink } from '../src/net.ts';
 import { SPECTATOR } from '../src/protocol.ts';
+import { releaseTag } from '../src/release.ts';
 import { radians, turned } from '../src/angles.ts';
 import { saveWorld } from '../src/netstate.ts';
 import { World } from '../src/sim.ts';
@@ -62,6 +63,17 @@ async function readingAsPauseArrives() {
   m.p.game.openSidePage('howToPlay');
   m.r.run(20);
   return m;
+}
+
+for (const [who, sit] of SEATS) {
+  test(`the ${who}'s tab never reloads for a newer release while it is in a room, on the menu too`, async (t) => {
+    const { p } = await sit(), later = Date.now() + 60 * 60_000;
+    p.game.release = { id: 'ours', at: 1 };
+    const asked = t.mock.method(globalThis, 'fetch', async () => new Response(releaseTag({ id: 'newer', at: 2 })));
+    t.mock.method(Date, 'now', () => later);
+    p.tick(5);
+    assert.deepEqual([p.game.overlay, asked.mock.callCount()], ['menu', 0]);
+  });
 }
 
 test('a guest\'s Esc brings up the pause at once, before the host has heard of it', async () => {

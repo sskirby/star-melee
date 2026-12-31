@@ -134,7 +134,7 @@ for (const page of PAGES) {
   });
 }
 
-test('the page says which release it is, as its code has it', async () => {
+test('the game\'s page says which release it is, as its code has it', async () => {
   const { id, at } = releaseIn(readFileSync(path.join(await site(), 'index.html'), 'utf8'))!;
   const code = readdirSync(path.join(siteFolder, 'assets')).filter((f) => f.endsWith('.js')).map((f) => readFileSync(path.join(siteFolder, 'assets', f), 'utf8')).join('\n');
   const [, codeId, codeAt] = /\{id:[`"'](\w+)[`"'],at:([\w.]+)/.exec(code)!; // (the minifier may write the number in hex)

@@ -1,5 +1,5 @@
-// A tab that was left open on the menu loads the newer release that is out by then (src/updates.ts). That each built page
-// says its release: test/vite-config.test.ts.
+// A tab that was left open on the menu loads the newer release that is out by then (src/updates.ts). That the built page
+// says its release: test/vite-config.test.ts. In an online room: test/online-screens.test.ts.
 import { clearReports, counted } from './fakes/reports.ts'; // (first: see there)
 import { beforeEach, test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
@@ -12,12 +12,12 @@ const OURS: Release = { id: 'ours', at: 2000 }, NEWER: Release = { id: 'newer', 
 beforeEach(clearReports);
 
 /** The menu of a tab that runs OURS, on a site that by now has `there`. */
-async function opened(t: TestContext, there: Release = NEWER, query = '') {
+async function opened(t: TestContext, there: Release = NEWER, how: Parameters<typeof openGame>[0] = {}) {
   t.mock.timers.enable({ apis: ['Date'], now: 1_000_000 });
-  const p = await openGame({ query });
+  const p = await openGame(how);
   p.game.release = OURS;
-  const site = { page: `<title>Star Melee</title>${releaseTag(there)}`, status: 200, asked: 0, onAsked: () => {} };
-  t.mock.method(globalThis, 'fetch', async () => { site.asked++; site.onAsked(); return new Response(site.page, { status: site.status }); });
+  const site = { page: `<title>Star Melee</title>${releaseTag(there)}`, status: 200, asked: 0, how: undefined as RequestInit | undefined, onAsked: () => {} };
+  t.mock.method(globalThis, 'fetch', async (_: string, how?: RequestInit) => { site.asked++; site.how = how; site.onAsked(); return new Response(site.page, { status: site.status }); });
   p.tick();
   /** Nobody touches the game for this long; then it plays a frame, and whatever that asks is answered. */
   const wait = async (ms: number) => {
@@ -32,6 +32,14 @@ test('a tab left alone on the menu reloads once a newer release is out', async (
   const { wait, reloads } = await opened(t);
   await wait(LEFT_ALONE_MS);
   assert.equal(reloads(), 1);
+});
+
+test('left alone means for ten minutes', () => assert.equal(LEFT_ALONE_MS, 600_000));
+
+test('it asks for the page as the site has it now, not for the browser\'s copy', async (t) => {
+  const { site, wait } = await opened(t);
+  await wait(LEFT_ALONE_MS);
+  assert.equal(site.how?.cache, 'no-cache');
 });
 
 test('it does not even ask while somebody may still be there', async (t) => {
@@ -50,6 +58,32 @@ for (const type of ['keydown', 'pointerdown', 'wheel']) {
   });
 }
 
+test('typing in a text box, which keeps its keys to itself, shows that somebody is there', async (t) => {
+  const { p, wait, reloads } = await opened(t);
+  await wait(LEFT_ALONE_MS - 1);
+  p.page.window.send('keydown', { code: 'KeyA', kept: true });
+  await wait(1);
+  assert.equal(reloads(), 0);
+});
+
+test('somebody who only moves the mouse over the menu is there', async (t) => {
+  const { p, wait, reloads } = await opened(t);
+  await wait(LEFT_ALONE_MS - 1);
+  p.page.window.send('pointermove');
+  await wait(1);
+  assert.equal(reloads(), 0);
+});
+
+test('moving the mouse on the way back to the tab does not put the reload off', async (t) => {
+  const { p, wait, reloads } = await opened(t);
+  p.hide();
+  await wait(LEFT_ALONE_MS);
+  p.hide(false);
+  p.page.window.send('pointermove');
+  await wait(0);
+  assert.equal(reloads(), 1);
+});
+
 test('somebody who comes back while it asks is left in peace', async (t) => {
   const { p, site, wait, reloads } = await opened(t);
   site.onAsked = () => { p.page.window.send('pointerdown'); };
@@ -67,6 +101,11 @@ const BUSY: Record<string, (p: BareGame) => void> = {
   'with a mode\'s options open': (p) => p.game.showOptions(true),
   'with the tweaks editor open': (p) => p.game.openEditor(),
   'with the Play online dialog open': (p) => p.game.lobby.open(),
+  'with a notice up that nobody may have read': (p) => p.game.toast('Your opponent left the game.'),
+  'with unsaved edits in the closed tweaks editor': (p) => { p.game.openEditor(); p.game.editor!.edits.edit('{}'); p.game.closeEditor(); p.game.openSidePage(null); },
+  'with a start picked for the next campaign': (p) => p.game.campaign.pickStart('any'),
+  'with a difficulty picked for the next campaign': (p) => p.game.campaign.pickDifficulty('hard'),
+  'before the game is up': (p) => { p.game.onUp = () => {}; },
   'out of sight': (p) => p.hide(),
   'in full screen': (p) => { Object.assign(p.page.document, { fullscreenElement: {} }); },
 };
@@ -80,9 +119,38 @@ for (const [where, go] of Object.entries(BUSY)) {
 }
 
 test('it never reloads with an invite in the address, which that would follow', async (t) => {
-  const { site, wait } = await opened(t, NEWER, '?join=ABCDE');
+  const { site, wait } = await opened(t, NEWER, { query: '?join=ABCDE' });
   await wait(LEFT_ALONE_MS);
   assert.equal(site.asked, 0);
+});
+
+test('it never reloads while the player\'s tweaks are off, as what is picked then is not saved', async (t) => {
+  const { p, site, wait } = await opened(t);
+  Object.assign(p.game.tweaks, { tweaksOff: true, saved: 1 });
+  await wait(LEFT_ALONE_MS);
+  assert.equal(site.asked, 0);
+});
+
+/** Set off on a campaign, and go back to the menu. */
+const beganCampaign = ({ game }: BareGame) => { game.setMode('campaign'); game.campaign.startNew(1); game.showMenu(); };
+
+test('a campaign that is saved does not stop it', async (t) => {
+  const { p, wait, reloads } = await opened(t);
+  beganCampaign(p);
+  await wait(LEFT_ALONE_MS);
+  assert.equal(reloads(), 1);
+});
+
+test('it stays while the browser\'s storage is too full for the campaign, and reloads once that is saved', async (t) => {
+  const { p, wait, reloads } = await opened(t), { localStorage } = p.page, { setItem } = localStorage;
+  localStorage.setItem = (key, value) => { if (key === 'kirbyMelee.campaign') throw new Error('QuotaExceededError'); setItem(key, value); };
+  beganCampaign(p);
+  await wait(LEFT_ALONE_MS);
+  assert.equal(reloads(), 0);
+  localStorage.setItem = setItem;
+  beganCampaign(p);
+  await wait(LEFT_ALONE_MS);
+  assert.equal(reloads(), 1);
 });
 
 test('a tab that comes back into view after long reloads at once', async (t) => {
@@ -122,6 +190,24 @@ test('it asks again only after as long', async (t) => {
   await wait(LEFT_ALONE_MS - 1);
   assert.equal(site.asked, 1);
   await wait(1);
+  assert.equal(site.asked, 2);
+});
+
+test('it asks again soon if the connection was not back yet', async (t) => {
+  const { site, wait, reloads } = await opened(t);
+  NO_ANSWER['there is no connection'](site);
+  await wait(LEFT_ALONE_MS);
+  site.onAsked = () => {};
+  await wait(10_000);
+  assert.equal(reloads(), 1);
+});
+
+test('a tab that comes back into view asks again at once', async (t) => {
+  const { p, site, wait } = await opened(t, OURS);
+  await wait(LEFT_ALONE_MS);
+  p.hide();
+  p.hide(false);
+  await wait(0);
   assert.equal(site.asked, 2);
 });
 

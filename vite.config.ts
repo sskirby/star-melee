@@ -35,7 +35,7 @@ const pageStart = (): Plugin => ({
 /** What this build is called, and when it was made: src/release.ts. */
 const RELEASE = { id: process.env.GITHUB_SHA ?? 'dev', at: Date.now() };
 
-/** Has each page say which release it is. */
+/** Has the game's page (and the pilot arena's) say which release it is. */
 const releaseName = (): Plugin => ({
   name: 'release-name',
   async transformIndexHtml(html) {

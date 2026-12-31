@@ -150,6 +150,9 @@ export class CampaignMode extends GameMode {
     this.game.render();
   }
 
+  /** The player has picked how to set off next. Only this page knows it until they do. */
+  get pickedAhead(): boolean { return this.pickedStart !== null || this.pickedDifficulty !== null; }
+
   /** Keep the campaign as it is now, and what the player has unlocked by it. */
   private keep(campaign: Campaign): void {
     if (this.game.fightTweaked === 'yes') campaign.state.tweaked = true;

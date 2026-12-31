@@ -23,6 +23,11 @@ let tell: (what: NotKept) => void = () => {};
 /** What was told of already: each thing once, as a campaign is saved again at every step. */
 const told = new Set<string>();
 
+/** What the browser refused to keep in localStorage, and has not taken since: it is only in this page. */
+const refused = new Set<string>();
+/** Is all that this page saved really kept, so that it can close without losing any? */
+export const allKept = (): boolean => !refused.size;
+
 /** What to do the first time from now on that the browser refuses to keep a thing. */
 export function whenNotKept(report: (what: NotKept) => void): void { tell = report; told.clear(); }
 
@@ -45,6 +50,7 @@ export function keep(key: string, value: string, where?: Where): boolean {
 
 /** Save this in `storage`. Throws what the browser said if it didn't, or a BlockedError if there is no storage. */
 export function keepIn(storage: Pick<Storage, 'setItem'> | null, key: string, value: string, where: Where = 'localStorage'): void {
+  if (where === 'localStorage') refused.add(key);
   if (!storage) {
     notKept(key, where, null);
     throw new BlockedError('This browser is set to block saved data');
@@ -55,10 +61,12 @@ export function keepIn(storage: Pick<Storage, 'setItem'> | null, key: string, va
     notKept(key, where, refusal, storage);
     throw refusal;
   }
+  if (where === 'localStorage') refused.delete(key);
 }
 
 /** Keep nothing under this key any more. (Even a full storage does that.) */
 export function forget(key: string): void {
+  refused.delete(key);
   try { browserStorage()?.removeItem(key); } catch { /* nothing is lost by it */ }
 }
 
