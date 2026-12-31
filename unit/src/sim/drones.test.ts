@@ -406,7 +406,8 @@ test('drones die with the ship that launched them', () => {
 });
 
 test('fighters hit an enemy that stays put, though they shoot while circling it', () => {
-  for (const enemy of ['dominion_wedge', 'concord_explorer', 'iron_swarm']) { // large, middling and tiny
+  // large, middling and tiny
+  for (const enemy of ['dominion_wedge', 'concord_explorer', 'iron_swarm']) {
     const { w, s, t } = duel('bastion_carrier', enemy, { rules: weightless });
     t.x = 500;
     t.crew = 1000;

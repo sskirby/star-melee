@@ -19,13 +19,16 @@ test('a name loses what would not show, or would spoil the line it stands in', (
     ['\u202eevil\u2066', 'evil'], // turns the text around
     ['Zoe\u0308', 'Zoë'], // composed as one letter
     ['a\u0301\u0302\u0303\u0304\u0305\u0306b', 'á\u0302\u0303\u0304\u0305b'], // accents piled up
-    ['Se\u200dan \u200c', 'Sean'], ['1\ufe0f', '1'], // joiners that join nothing
+    // joiners that join nothing
+    ['Se\u200dan \u200c', 'Sean'], ['1\ufe0f', '1'],
     ['\ud83d Ace', 'Ace'], // half a character
-    ['\u3164\u2800\u200d\u{1d159}', ''], ['   ', ''], ['', ''], // nothing to see
+    // nothing to see
+    ['\u3164\u2800\u200d\u{1d159}', ''], ['   ', ''], ['', ''],
     ['x'.repeat(1e6), 'x'.repeat(MAX_NAME)],
     ['🚀'.repeat(20), '🚀'.repeat(MAX_NAME)], // counted as people do, and never cut in half
     ['fifteen letters🇨🇦', 'fifteen letters'], ['fifteen letters👍🏽', 'fifteen letters'], ['fifteen letterये', 'fifteen letterये'], ['fifteen lettersये', 'fifteen letters'],
-    ['You', ''], [' player 2', ''], ['P1', ''], // the game's own words for players
+    // the game's own words for players
+    ['You', ''], [' player 2', ''], ['P1', ''],
     ['fifteen letters more', 'fifteen letters'], // no space left at the cut
   ]) assert.equal(cleanName(sent), name, JSON.stringify(sent.slice(0, 40)));
 });

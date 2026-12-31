@@ -7,7 +7,7 @@ Node is pinned in `mise.toml` and managed with mise. Run Node tools through it
 if Node is missing, `mise install` fetches it. **In the cloud** there is no mise, and its network keeps it out: run
 `npm i --prefix /tmp/node node@<the version in mise.toml>`, put `/tmp/node/node_modules/node/bin` first in `PATH`, run `npm ci`, and then
 what a task runs in `mise.toml` (`node tools/test.ts` for `mise run test`). Tasks: `serve`, `build`,
-`preview`, `test`, `unit`, `integration`, `untested`, `explore`, `typecheck`, `lint`, `simulate`, `pilots`, `arena-fights`, `bench`, `replay-fight`, `e2e`, `live`, `stamp`, `pr`, `before-after`, `tla`, `record-replays`, `evals`, `docs` (the ones that need packages run `npm ci`
+`preview`, `test`, `unit`, `integration`, `untested`, `explore`, `typecheck`, `lint`, `format`, `simulate`, `pilots`, `arena-fights`, `bench`, `replay-fight`, `e2e`, `live`, `stamp`, `pr`, `before-after`, `tla`, `record-replays`, `evals`, `docs` (the ones that need packages run `npm ci`
 first when the lockfile changed).
 
 The game is built with Vite (`vite.config.ts`) into `dist/`, which GitHub
@@ -169,6 +169,8 @@ CI runs these on every PR, except where noted. In a new checkout, run `mise run 
 
 - `mise run typecheck`
 - `mise run lint`: maths and colours written out by hand, tests that wait for time to pass, imports from a higher layer of `src/`, and tests whose imports, or a unit test's name, go against "Where tests go" (`tools/lint.ts`).
+- `mise run format`: [Biome](https://biomejs.dev) lays out the code (Prettier's style, 120 characters, single quotes: `biome.json`). Run it before each commit; CI only checks.
+  It leaves the length of comments and strings to you. Pilots written by AI models stay as they came.
 - `mise run test`: unit and integration tests, or those in the files and folders it is given (`mise run test unit/src/sim`). `mise run unit` and `mise run integration` run one kind. The browser tests are `mise run e2e`.
 - `mise run untested`: not on CI. Breaks what your branch changed in `src/` in small ways, and lists what the tests about those files don't notice (`tools/untested.ts`). The review runs it too, and
   records on the PR how much it found: `mise exec -- node tools/untested-record.ts sum` adds that up.

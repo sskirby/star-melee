@@ -776,7 +776,8 @@ test('a stylus taps a ship\'s stat card open and shut as a finger does, and hove
   const pen = (type: 'mouseMoved' | 'mousePressed' | 'mouseReleased', px: number, py: number) => cdp.send('Input.dispatchMouseEvent',
     { type, x: px, y: py, pointerType: 'pen', ...(type === 'mouseMoved' ? { buttons: 0 } : { button: 'left', buttons: type === 'mousePressed' ? 1 : 0, clickCount: 1 }) });
   const tap = async (px: number, py: number) => { await pen('mousePressed', px, py); await pen('mouseReleased', px, py); };
-  const right = b.x + b.width - 10, other = (await cards.nth(0).boundingBox())!; // (beyond the card; another ship's row)
+  // (beyond the card; another ship's row)
+  const right = b.x + b.width - 10, other = (await cards.nth(0).boundingBox())!;
 
   // A tap picks the ship and opens its card; a tap on the card only closes it.
   await tap(x, y);

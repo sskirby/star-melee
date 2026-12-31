@@ -144,7 +144,8 @@ export class Arena {
  */
 function closest(places: number[], size: number): number[] {
   const inOrder = [...places].sort((p, q) => p - q);
-  let gap = inOrder[0] + size - inOrder.at(-1)!, start = inOrder[0]; // (the gap round the back: a tie leaves them as they are)
+  // (the gap round the back: a tie leaves them as they are)
+  let gap = inOrder[0] + size - inOrder.at(-1)!, start = inOrder[0];
   for (let i = 1; i < inOrder.length; i++) {
     if (inOrder[i] - inOrder[i - 1] > gap) { gap = inOrder[i] - inOrder[i - 1]; start = inOrder[i]; }
   }

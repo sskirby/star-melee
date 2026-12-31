@@ -212,7 +212,8 @@ function checkLimits(n: Node, text: Text, report: Report): void {
     const inner = text((most ? low : high).other);
     if (low.value === 0 && high.value === 1) report('clamp', n, `clamp01(${inner})`, ['clamp01', 'src/maths/curves.ts']);
     else report('clamp', n, `clamp(${inner}, ${low.value}, ${high.value})`, ['clamp', 'src/maths/util.ts']);
-  } else if (most?.value === 1 && isBinary(most.other, '/') && called(bare(most.other.right)) !== 'max') { // (divided by the largest of something, it scales that down to a limit)
+  } else if (most?.value === 1 && isBinary(most.other, '/') && called(bare(most.other.right)) !== 'max') {
+    // (Not one that is divided by the largest of something, which scales that down to a limit.)
     report('ramp', n, `rampUp(${text(most.other.left)}, ${text(most.other.right)})`, ['rampUp', 'src/maths/curves.ts']);
   } else if (least?.value === 0 && isBinary(least.other, '-') && isNumber(least.other.left, 1)) {
     const share = bare(least.other.right);

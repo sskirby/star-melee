@@ -24,7 +24,8 @@ const setup = () => { const d = duel('talon_interceptor', 'bastion_carrier', { r
 test('a fast ship moves as far in every frame on screens of any speed', () => {
   for (const hz of [60, 75, 90, 144, 165]) {
     const { w, s, between } = setup();
-    s.y = 900; s.vx = 500; // (clear of the other ship)
+    // (clear of the other ship)
+    s.y = 900; s.vx = 500;
     w.step();
     const places: number[] = [], times: number[] = [];
     let left = 0;

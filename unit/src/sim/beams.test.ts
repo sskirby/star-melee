@@ -576,7 +576,8 @@ test('a holo-field lets psionic arcs pass too, and they leap on from there', () 
     const w = new World(still, [byId('psion_arbiter'), byId('wraithsong_corsair')], { seed });
     const [s, t] = w.ships;
     s.x = 0; s.y = 600; s.vx = s.vy = 0; s.angle = radians(0);
-    t.x = 200; t.y = 720; t.vx = t.vy = 0; // off the beam's line
+    // off the beam's line
+    t.x = 200; t.y = 720; t.vx = t.vy = 0;
     t.buff = { ab: ability(t.cfg, 'secondary', 'buff'), t: 3 };
     w.spawnAsteroid({ r: 15, x: 200, y: 600, vx: 0, vy: 0 }); // what the beam hits
     const beyond = w.spawnAsteroid({ r: 15, x: 200, y: 830, vx: 0, vy: 0 }); // nearer to the ship than to the first rock

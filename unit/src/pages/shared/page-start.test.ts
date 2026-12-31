@@ -9,6 +9,8 @@ const SCRIPT = readFileSync(new URL('../../../../src/pages/shared/page-start.js'
 const TO = { envelope: 'https://sentry.example/envelope', release: 'abc123', liveHost: 'live.example' };
 const LIVE = 'https://live.example/star-melee/', GAME = `${LIVE}assets/index-1.js`;
 
+test('the script has no comma after the last argument of a call, which old browsers can\'t read', () => assert.deepEqual(SCRIPT.match(/.*,\s*\)/g), null));
+
 class Element { constructor(fields: object) { Object.assign(this, fields); } }
 class HTMLScriptElement extends Element {}
 class HTMLLinkElement extends Element {}

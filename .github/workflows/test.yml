@@ -31,11 +31,13 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: jdx/mise-action@c37c93293d6b742fc901e1406b8f764f6fb19dac # v2.4.4: Node version from mise.toml
         with: { version: 2026.12.11 }
-      - run: npm ci && npx tsc -v || npm ci # (why: the ui job)
+      - run: npm ci && npx tsc -v && npx biome --version || npm ci # (why: the ui job)
       - name: Type check
         run: npx tsc -p .
       - name: Nothing written out by hand that has a name
         run: node tools/lint.ts
+      - name: Formatted (if not, `mise run format`)
+        run: npx biome format --reporter=summary
       - name: Unit tests
         run: ${{ matrix.run }}
 

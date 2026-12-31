@@ -68,7 +68,8 @@ test('each kind of event plays its sound', () => {
     status: [[{ type: 'status', kind: 'shutdown', ...ship }, ['status']]],
     hazard: [
       [hazard('flare', 'warning'), []], [hazard('flare', 'firing'), ['flareBurst']],
-      [hazard('jets', 'warning'), []], [hazard('jets', 'firing'), []], // heard while it warns, or while the jets fire: see below
+      // heard while it warns, or while the jets fire: see below
+      [hazard('jets', 'warning'), []], [hazard('jets', 'firing'), []],
     ],
     powerUp: [
       [{ type: 'powerUp', phase: 'arriving', ...at }, ['powerUpArrive']], [{ type: 'powerUp', phase: 'gone', ...at }, ['fizzle']],

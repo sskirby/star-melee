@@ -1511,7 +1511,8 @@ test('no weapon or drone that seeks a target goes for a cloaked ship', () => {
   /** Each says whether the weapon went for the enemy, `t`. */
   const latching = (id: string) => (cloak: number) => {
     const { w, t } = duel(id, 'dominion_wedge');
-    t.y = 1100; t.cloak = cloak; // up and to the side
+    // up and to the side
+    t.y = 1100; t.cloak = cloak;
     w.step([{ secondary: true }]);
     const d = w.drones[0], from = courseOf(d);
     run(w, 0.3);
@@ -1529,7 +1530,8 @@ test('no weapon or drone that seeks a target goes for a cloaked ship', () => {
     },
     'chain arc': (cloak) => {
       const { w, s, t } = duel('psion_arbiter', 'dominion_wedge');
-      t.y = 520; t.cloak = cloak; // off the beam's line
+      // off the beam's line
+      t.y = 520; t.cloak = cloak;
       w.spawnAsteroid({ r: 15, x: 250, y: 400, vx: 0, vy: 0 });
       w.fireBeam(s, ability(s.cfg, 'primary', 'beam'), s.angle);
       return t.crew < t.cfg.crew;
@@ -1551,7 +1553,8 @@ test('no weapon or drone that seeks a target goes for a cloaked ship', () => {
     },
     'homing shot': (cloak) => {
       const { w, t } = duel('zealot_lantern', 'dominion_wedge');
-      t.y = 900; t.cloak = cloak; // up and to the side
+      // up and to the side
+      t.y = 900; t.cloak = cloak;
       w.step([{ primary: true }]);
       const from = courseOf(w.projectiles[0]);
       run(w, 0.3);
@@ -1559,7 +1562,8 @@ test('no weapon or drone that seeks a target goes for a cloaked ship', () => {
     },
     'drifting mine': (cloak) => {
       const { w, s, t } = duel('mine_layer', 'dominion_wedge', { rules: weightless });
-      t.x = 600; t.y = 1000; t.cloak = cloak; // up and to the side
+      // up and to the side
+      t.x = 600; t.y = 1000; t.cloak = cloak;
       w.useAbility(s, 'secondary');
       run(w, 0.3);
       return w.projectiles[0].vy > 0;

@@ -470,7 +470,8 @@ export class AIPilot {
     const w = this.world, s = this.ship;
     const solid = w.solidBodies(), room = hullReach(s) + FALL_CLEARANCE;
     const lookAhead = Math.min(FALL_LOOK_AHEAD + FALL_TURN / (s.cfg.turnRate * statMultiplier(s, 'turnMultiplier')), FALL_LOOK_AHEAD_MAX);
-    const push = shareOfPush(w, s), wreck = w.hulks.find((h) => h.by === s.id); // (less, with a wreck on the line)
+    // (less, with a wreck on the line)
+    const push = shareOfPush(w, s), wreck = w.hulks.find((h) => h.by === s.id);
     // (Once the line pulls, both go on at the speed that they have together.)
     const share = (own: number, its: number) => own * push + its * (1 - push), speeds = [{ vx: s.vx, vy: s.vy }, ...(wreck ? [{ vx: share(s.vx, wreck.vx), vy: share(s.vy, wreck.vy) }] : [])];
     for (const v of speeds) {
@@ -615,7 +616,8 @@ export class AIPilot {
     steer.heading = aim;
     let linedUp = sit.aimedWithin(CLOSE_IN_AIM);
     // Burning with a gun that points backwards aimed at them would take us away: fly there nose first, and turn round in time to arrive gun first.
-    if (Math.abs(gunAngle) > QUARTER_TURN) { // (not a broadside, at a quarter turn)
+    // (not a broadside, at a quarter turn)
+    if (Math.abs(gunAngle) > QUARTER_TURN) {
       const turnRate = toRadians(times(c.turnRate, statMultiplier(s, 'turnMultiplier')));
       const turnTime = turnRate > 0 ? Math.abs(gunAngle) / turnRate : 0; // (a modded ship may not turn at all)
       const nearing = speedToward(s.vx - target.vx, s.vy - target.vy, dx, dy, Math.max(distance, 1));
