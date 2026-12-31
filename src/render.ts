@@ -568,13 +568,22 @@ export class Renderer {
   /** The view of ship `id`, once it has one. */
   shipView(id: number): ShipView | undefined { return this.views.get(id) as ShipView | undefined; }
 
+  /** Where to show the end of a drone or limpet: where it was last drawn on a ship's hull, if it was on one. */
+  private seatedAt({ id, x, y }: { id?: number; x: number; y: number }, world: World): Point {
+    for (const s of world.ships) {
+      const at = id === undefined ? undefined : this.shipView(s.id)?.seats.placeOf(id);
+      if (at) return this.root.worldToLocal(at);
+    }
+    return { x, y };
+  }
+
   /** Turn what happened in the simulation this frame into sparks, flashes, shockwaves and camera shake. */
   handleEvents(events: SimEvent[], world: World): void {
     this.abilityFx.handleEvents(events, world);
     for (const e of events) {
       switch (e.type) {
         case 'explosion':
-          this.explode(e, world);
+          this.explode(e.what === 'drone' ? { ...e, ...this.seatedAt(e, world) } : e, world);
           break;
         case 'hit': {
           const { x, y } = this.struckAt(e);
@@ -597,9 +606,11 @@ export class Renderer {
           this.spawnParticles(x, y, 8, e.color, 80, 0.35);
           break;
         }
-        case 'fizzle':
-          this.spawnParticles(e.x, e.y, 3, e.color, 30, 0.25);
+        case 'fizzle': {
+          const { x, y } = this.seatedAt(e, world);
+          this.spawnParticles(x, y, 3, e.color, 30, 0.25);
           break;
+        }
         case 'blink':
           if (this.abilityFx.blink(e, world)) break;
           this.spawnParticles(e.fromX, e.fromY, 40, e.color, 120, 0.6);

@@ -7,8 +7,8 @@ import { middleUnder } from '../sim/flagship.ts';
 import type { Ship } from '../sim.ts';
 import type { ShipModel } from '../models.ts';
 
-/** How near two may sit, as a share of their size: those that come from one side would sit in a heap. */
-const ELBOW_ROOM = 1.5;
+/** How near two may sit, as a share of both their sizes: those that come from one side would sit in a heap. */
+const ELBOW_ROOM = 0.75;
 /** How far round where it sits it looks for the top of the hull, as a share of its size. */
 const FEET = 0.6;
 /** About how many corners of the hull it chooses from: a detailed one has ten times as many, and they are close together. */
@@ -21,7 +21,7 @@ const TAKEN = 1e6;
 /** Something latched on: a drone or a limpet. `x` and `y`: where the simulation has it, in the ship's own frame. */
 interface Latched { id: number; x: number; y: number; /** The size it is drawn at. */ r: number }
 
-interface Taken { /** Moves with the part of the hull it is fixed to, in the body's own size. */ at: THREE.Object3D; x: number; y: number; /** Where that is, on the body as it was then. */ seat: THREE.Vector3 }
+interface Taken { /** Moves with the part of the hull it is fixed to, in the body's own size. */ at: THREE.Object3D; x: number; y: number; /** Where that is, on the body as it was then. */ seat: THREE.Vector3; r: number }
 
 export class HullSeats {
   /** By the id of who sits there. */
@@ -50,9 +50,12 @@ export class HullSeats {
     at.position.copy(seat);
     body.add(at);
     on.attach(at);
-    this.taken.set(l.id, { at, x: l.x, y: l.y, seat });
+    this.taken.set(l.id, { at, x: l.x, y: l.y, seat, r: l.r * size });
     return at;
   }
+
+  /** Where in the scene the seat of this drone or limpet (id) is, if it has one here. */
+  placeOf(id: number): THREE.Vector3 | undefined { return this.taken.get(id)?.at.getWorldPosition(new THREE.Vector3()); }
 
   /** Only these still sit here. */
   keep(sits: (id: number) => boolean): void { for (const id of this.taken.keys()) if (!sits(id)) this.free(id); }
@@ -78,7 +81,7 @@ export class HullSeats {
    * as high as the hull is there, and the part it is on. It looks at the corners of the hull's shapes: much quicker than casting many rays at them.
    */
   private seatFor(x: number, y: number, r: number): { on: THREE.Object3D; seat: THREE.Vector3 } {
-    const { body } = this.model, others = [...this.taken.values()].map((t) => t.seat);
+    const { body } = this.model, others = [...this.taken.values()];
     body.updateWorldMatrix(true, true);
     const toBody = body.matrixWorld.clone().invert();
     const shown = this.hull.filter(({ mesh }) => this.shows(mesh)), still = shown.filter((p) => !p.moves);
@@ -93,7 +96,7 @@ export class HullSeats {
         const vx = m[0] * px + m[4] * py + m[8] * pz + m[12], vy = m[1] * px + m[5] * py + m[9] * pz + m[13];
         let d = (vx - x) ** 2 + (vy - y) ** 2;
         if (d >= nearest) continue;
-        if (others.some((o) => (o.x - vx) ** 2 + (o.y - vy) ** 2 < (r * ELBOW_ROOM) ** 2)) d += TAKEN; // any free place comes before these
+        if (others.some((o) => (o.seat.x - vx) ** 2 + (o.seat.y - vy) ** 2 < ((r + o.r) * ELBOW_ROOM) ** 2)) d += TAKEN; // any free place comes before these
         if (d < nearest) { nearest = d; seat.set(vx, vy, 0); }
       }
     }

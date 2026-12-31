@@ -143,6 +143,20 @@ test('a limpet costs little to draw', async () => {
   assert.ok(meshes <= 6, `${meshes} meshes`);
 });
 
+test('a limpet on the nose of a ship sits near its tip', async () => {
+  const { w, r } = await fighting(['mire_leech', 'golden_improbability'], 5), { LIMPET } = await import('../src/props.ts'), [, t] = w.ships;
+  t.limpets = [limpetOn(1, t.r * 0.8, 0)];
+  r.render(w, 0);
+  const [on] = r.shipView(t.id)!.model.body.getObjectsByProperty('name', LIMPET), { x, y } = on.getWorldPosition(new Vector3()), out = Math.hypot(x - t.x, y - t.y);
+  assert.ok(out > t.r * 0.7, `${out} from the middle of a ship of ${t.r}`);
+});
+
+test('a limpet keeps its seat from one frame to the next', async () => {
+  const { w, r, where } = await onAPart(), seat = where().parent;
+  r.render(w, 0);
+  assert.ok(where().parent === seat);
+});
+
 /** A limpet that sits on a part of the hull which can move and be shot away. */
 async function onAPart() {
   const { w, r } = await fighting(['mire_leech', 'variable_kestrel'], 5), { LIMPET } = await import('../src/props.ts'), [, t] = w.ships;
@@ -205,7 +219,8 @@ function seenFromAbove(o: Object3D, { body, shield }: ShipModel): boolean {
 
 test('a limpet sits on top of the flagship\'s wide decks, not under them', async () => {
   const { k, LIMPET, boss } = await flagshipFight();
-  boss.limpets = [limpetOn(1, -boss.r * 0.8, 0)]; // from behind, on its middle
+  const { size } = boss.cfg.flagship!;
+  boss.limpets = [limpetOn(1, 0.6 * size, 0.06 * size)]; // on the hangar, where a deck has no corners
   k.renderer.render(k.world!, 0);
   const { model } = k.renderer.shipView(boss.id)!, [on] = model.body.getObjectsByProperty('name', LIMPET);
   assert.ok(seenFromAbove(on, model));
@@ -215,7 +230,7 @@ for (const [what, from, slot] of [['leech', 'shard_lattice', 'secondary'], ['boa
   const { k, boss } = await flagshipFight(), w = k.world!;
   summon(w, w.ships.find((s) => s.side !== boss.side)!, ability(byId(from), slot, 'summon'));
   const d = w.drones.at(-1)!;
-  Object.assign(d, { attached: boss, drain: 9, offX: -boss.r * 0.8, offY: 0 });
+  Object.assign(d, { attached: boss, drain: 9, offX: 0.6 * boss.cfg.flagship!.size, offY: 0.06 * boss.cfg.flagship!.size });
   k.tick(1 / 60);
   assert.ok(seenFromAbove(k.renderer.views.get(d.id)!.obj, k.renderer.shipView(boss.id)!.model));
 });
@@ -250,6 +265,22 @@ for (const [what, from] of [['leech', 'shard_lattice'], ['boarder', 'ravager_hul
   const { at, hull, d } = await latchedDrone(from, 'variable_kestrel', 0, 22), off = besideHull(hull, at);
   assert.ok(off < d.r / 2, `${off} from the hull`);
   assert.ok(at.z > 0);
+});
+
+for (const [what, from] of [['leech', 'shard_lattice'], ['boarder', 'ravager_hulk']]) test(`a ${what} on a hull points to the middle of the ship`, async () => {
+  const { r, t, d, at } = await latchedDrone(from, 'variable_kestrel', 15, 15), { rotation } = r.views.get(d.id)!.obj;
+  near(rotation.z, Math.atan2(t.y - at.y, t.x - at.x), 0.01);
+});
+
+test('a leech that a rock takes off a hull bursts where it was drawn', async () => {
+  const { w, r, t, d, at } = await latchedDrone('shard_lattice', 'dawnstar_battleship', 0, 50), was = at.clone(), bursts: number[][] = [];
+  r.flash = (x, y) => { bursts.push([x, y]); };
+  w.spawnAsteroid({ x: t.x, y: t.y + t.r + 19, r: 20, vx: 0, vy: -300 });
+  w.step([NO_KEYS, NO_KEYS]);
+  assert.equal(d.alive, false);
+  r.render(w, 0);
+  const off = Math.min(...bursts.map(([x, y]) => Math.hypot(x - was.x, y - was.y)));
+  assert.ok(off < 3, `${off} from where it was`);
 });
 
 test('a leech turns with the ship it holds', async () => {

@@ -127,10 +127,11 @@ export class PropView implements EntityView<Drone | Projectile> {
     if (this.moving) animateParts(this.moving, world.time, frameDt, e.id);
   }
 
-  /** Latched on: it is drawn on top of the ship's hull, near its edge. */
+  /** Latched on: it is drawn on top of the ship's hull, near its edge, and heads for the ship's middle from there. */
   sit(d: Drone, on: Ship): void {
     const at = this.host.seatsOn(on).of({ id: d.id, x: d.offX!, y: d.offY!, r: d.r }, on);
     this.host.root.worldToLocal(at.getWorldPosition(this.obj.position));
+    this.obj.rotation.z = Math.atan2(on.y - this.obj.position.y, on.x - this.obj.position.x);
   }
 
   /** Hang a pod behind the drone for each of its captives. */
