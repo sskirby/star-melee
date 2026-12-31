@@ -61,8 +61,8 @@ test('the days are the last fourteen', async (t) => {
 });
 
 test('only the six newest balance versions are told apart', async () => {
-  const { visits } = await totalsOf(...Array.from({ length: 8 }, (_, i) => visitsBy(50 + i)).flat());
-  assert.deepEqual(visits.map((v) => [v.balance_version, v.visits]).sort(([a], [b]) => a - b), [[0, 10], ...Array.from({ length: 6 }, (_, i) => [52 + i, 5])]);
+  const { visits } = await totalsOf(...Array.from({ length: 8 }, (_, i) => visitsBy(50 + i, i ? 5 : 20)).flat()); // (the oldest has the most)
+  assert.deepEqual(visits.map((v) => [v.balance_version, v.visits]).sort(([a], [b]) => a - b), [[0, 25], ...Array.from({ length: 6 }, (_, i) => [52 + i, 5])]);
 });
 
 test('a balance version with fewer than five visits, such as a made-up one, takes no place', async () => {
@@ -213,10 +213,10 @@ test('made-up settings are cut short, and lists left out', async () => {
 
 test('of too many different values, those that most matches have are kept', async () => {
   const s = service(), many = Math.ceil(MOST_ROWS / (MAX_SETTINGS - 1)) + 1;
-  for (let i = 0; i < many; i++) await s.send(matchOf({ changed_settings_json: Object.fromEntries([['jokes', false], ...Array.from({ length: MAX_SETTINGS - 1 }, (_, k) => [`made.up.${i}.${k}`, 1])]) }));
+  for (let i = 0; i < many; i++) await s.send(matchOf({ changed_settings_json: Object.fromEntries([['wayOut', false], ...Array.from({ length: MAX_SETTINGS - 1 }, (_, k) => [`made.up.${i}.${k}`, 1])]) }));
   const { values } = await totals(s);
   assert.equal(values.length, MOST_ROWS);
-  assert.equal(values.find((v) => v.option === 'setting.jokes')?.matches, many);
+  assert.equal(values.find((v) => v.option === 'setting.wayOut')?.matches, many);
 });
 
 test('what is usual here is what the menu begins with', () => {
