@@ -213,6 +213,19 @@ test.describe('on a phone with a notch', () => {
     expect(await fromSides(page, '#countdown')).toEqual([0, 0]);
   });
 
+  test('a thumb that lands beside the notch steers', async ({ page }) => {
+    await fight(page);
+    const cdp = await page.context().newCDPSession(page), { y } = await centre(page, '#touch-rest > div');
+    await touch(cdp, 'touchStart', [{ x: 20, y, id: 1 }]);
+    await touch(cdp, 'touchMove', [{ x: 90, y, id: 1 }]);
+    await expect.poll(() => held(page)).toMatchObject({ thrust: true });
+  });
+
+  test('the resting stick is beside what the notch may cover', async ({ page }) => {
+    await fight(page);
+    expect((await fromSides(page, '#touch-rest'))[0]).toBeGreaterThan(NOTCH);
+  });
+
   for (const [side, x] of [['left', -1], ['right', 1]] as const) test(`the arrow to a ship out of view on the ${side} is beside what the notch may cover`, async ({ page }) => {
     await fight(page);
     await page.evaluate((x) => { const g = window.starMelee; g.renderer.outOfView = () => [{ player: 1, way: { x, y: 0 } }]; g.hud.updatePointers(); }, x);
@@ -658,6 +671,19 @@ test('by touch the menus show no keys, and a tapped ship\'s stat card closes wit
   await expect(tip).toBeVisible();
   await page.locator('#players .player').nth(1).getByRole('button', { name: 'Computer' }).tap(); // anywhere else closes it too
   await expect(tip).toHaveCount(0);
+});
+
+test('a tap on a stat card only closes it, also when Safari gives the click to the tab that shows beside the card', async ({ page }) => {
+  await openGame(page);
+  await page.locator('#players .ships li').nth(2).tap();
+  const tip = page.locator('#ship-tip'), mode = () => page.evaluate(() => window.starMelee.mode);
+  await expect(tip).toBeVisible();
+  const before = await mode();
+  // (Made by hand, as Chromium gives a click to what the finger was on.)
+  await tip.dispatchEvent('pointerdown', { pointerType: 'touch', bubbles: true });
+  await page.getByRole('button', { name: 'Gauntlet' }).dispatchEvent('click');
+  await expect(tip).toHaveCount(0);
+  expect(await mode()).toBe(before);
 });
 
 test('a mouse or trackpad on a touch screen picks a ship from under its own stat card', async ({ page }) => {

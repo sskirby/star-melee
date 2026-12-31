@@ -73,7 +73,9 @@ export function ShipCards({ g }: GameProps) {
   useEffect(() => {
     // A finger taps and a mouse hovers. A pen does both: it taps as a finger does when it presses, and hovers as a mouse does above the screen.
     let touch = false, pen = false; // (`touch`: the last pointer tapped. A tap also fires mouseover, which must not open the card.)
+    let pressed = false; // the last press was on the card
     const pointer = (e: PointerEvent) => {
+      if (e.type === 'pointerdown') pressed = !!tip.current?.contains(e.target as Node);
       // Coming over something counts only for a press, which a pen is first heard of that way, before the mouseover. The browser
       // makes up the rest when the page changes under a still pointer, after a tap has closed a card for one.
       if (e.type === 'pointerover' && !(e.pointerType === 'touch' || (e.buttons & 1) > 0 && e.pointerType === 'pen')) return;
@@ -85,7 +87,9 @@ export function ShipCards({ g }: GameProps) {
       const card = touch && !byTap.current ? tip.current?.getBoundingClientRect() : undefined;
       return !!card && e.clientX >= card.left && e.clientX < card.right && e.clientY >= card.top && e.clientY < card.bottom;
     };
-    const press = (e: MouseEvent) => { if (onMouseCard(e)) e.preventDefault(); }; // (or a text box under it takes the focus)
+    // Safari on a phone gives a tap near the card's edge to a button that shows beside it: that tap is the card's all the same.
+    const besideCard = (e: MouseEvent) => pressed && byTap.current && !tip.current?.contains(e.target as Node);
+    const press = (e: MouseEvent) => { if (onMouseCard(e) || besideCard(e)) e.preventDefault(); }; // (or a text box under it takes the focus)
     // A tap that closes a card keeps it closed while a stylus stays above the ship under it.
     let closed: Element | null = null;
     const shut = ({ clientX, clientY }: MouseEvent) => {
@@ -97,6 +101,7 @@ export function ShipCards({ g }: GameProps) {
     let mouse = '', resting = false;
     const tap = (e: MouseEvent) => {
       if (!touch) { resting = true; return; }
+      if (besideCard(e)) { e.preventDefault(); e.stopPropagation(); shut(e); return; }
       const on = e.target as Element | null;
       const el = on?.closest?.('[data-no-tip]') ? null : on?.closest?.<HTMLElement>('[data-tip-ship]') ?? null;
       // But a stylus hovers on its way to a tap, over the card it is opening: on that ship's own row, the tap is the ship's.
