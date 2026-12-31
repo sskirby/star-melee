@@ -53,7 +53,7 @@ function keeping(db: Database, { visit, match }: SentUsage, now: number, country
     insert(db, 'fight_ships', [...Object.keys(FIGHT_SHIP), 'fight_id'], ships)];
 }
 
-/** How many rows a message takes in the database, with the count of them. */
+/** The most rows that a message adds to the database, with the count of them. (Often one fewer, as the visit is there already: what was really added is only known once the batch is done, too late to refuse it.) */
 const rowsOf = ({ match }: SentUsage): number => 2 + (match ? 1 + match.fights.length + match.fights.flatMap((f) => f.ships).length : 0);
 
 /** The country that Cloudflare says a request comes from, by its two letters. (XX and T1 are its words for not knowing.) */
