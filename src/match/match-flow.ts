@@ -22,7 +22,7 @@ import { MeleeSeating, type MeleeSides } from '../melee/melee-seating.ts';
 import { holdText } from '../campaign/campaign-words.ts';
 import { goalText } from '../melee/goals.ts';
 import type { GameMode } from './modes/mode.ts';
-import { DIALOG_GRACE_SECONDS, type BrokerState, type Lobby, type OnlineRoom } from './online-room.ts';
+import { DIALOG_GRACE_SECONDS, type BrokerState, type Link, type Lobby, type OnlineRoom } from './online-room.ts';
 import type { PlayerPick } from '../melee/player-pick.ts';
 import { isFilter, listShips, stepPick } from './picks.ts';
 import { isShipSort } from '../melee/ship-sort.ts';
@@ -204,7 +204,7 @@ export abstract class MatchFlow {
   /** The host / join dialog. */
   abstract readonly lobby: Lobby;
   /** A session of online play over this connection, for `online`. `me` as in connectOnline. */
-  abstract newRoom(link: object, me: number, code: string): OnlineRoom;
+  abstract newRoom(link: Link, me: number, code: string): OnlineRoom;
   /** The keys held down, and those pressed since the last frame. */
   abstract readonly keys: Pick<Keyboard, 'player' | 'consume' | 'consumeRepeating' | 'consumeEnter' | 'consumeForScreen' | 'clearPressed'>;
   /** The keys that move the highlight on a screen that has one. */
@@ -982,7 +982,7 @@ export abstract class MatchFlow {
   // ---------------------------------------------------------------- online (see online.ts)
 
   /** Both browsers are connected (OnlineLobby, or a test's fake link): start the session. `me` is 0 host, 1 guest, or SPECTATOR. */
-  connectOnline(link: object, me: number, code: string): void {
+  connectOnline(link: Link, me: number, code: string): void {
     // (A host whose last guest left has a session waiting for this one, with the spectators.)
     const isNew = !this.online?.waiting || this.online.link !== link, melee = me === 0 && (isNew ? this.mode === 'melee' : this.online!.meleeNext), coop = this.coop.isPicked;
     if (isNew) this.newSession(link, me, code);
@@ -1000,7 +1000,7 @@ export abstract class MatchFlow {
     if (melee && this.online === session) this.setMode('melee'); // the host's mode is everyone's
   }
 
-  private newSession(link: object, me: number, code: string): void {
+  private newSession(link: Link, me: number, code: string): void {
     // (The seats of this keyboard are back on leaving, as the menu's own mode is: leaveOnline.)
     this.seating.goOnline(me);
     if (this.mode === 'melee') this.mode = 'duel';
@@ -1013,7 +1013,7 @@ export abstract class MatchFlow {
    * Host, after a reload: this room is open again. True if we are back in the match that was on in it. Else (there was none, or
    * it can't go on) the room waits for a guest, as when one has left.
    */
-  reopenOnline(link: object, { code, token, game }: RoomToReopen): boolean {
+  reopenOnline(link: Link, { code, token, game }: RoomToReopen): boolean {
     const picked = this.mode === 'gauntlet' && !this.coop.isPicked ? 'duel' : this.mode; // (a run for one stays here)
     this.newSession(link, 0, code);
     try {

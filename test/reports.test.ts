@@ -371,6 +371,13 @@ test('a pause of the other player\'s is on the trail, and in what an error says'
   assert.ok(trail.includes('paused'), trail.join());
 });
 
+test('an error in an online room, before any match, still says what the game was doing', async () => {
+  const { game } = await openGame();
+  game.connectOnline(nobody(), 1, 'TEST');
+  const { tags, contexts } = options.beforeSend({});
+  assert.deepEqual([tags.online, contexts.game.paused], ['join', 'no']);
+});
+
 test('an error during a replay says so', async () => {
   const p = await openGame(), { game } = p;
   game.startMatch({ humans: [true, false], seed: 1 });

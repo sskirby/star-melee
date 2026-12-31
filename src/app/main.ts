@@ -547,7 +547,7 @@ export class Game extends MatchFlow {
   }
 
   sendUsage(match: SentMatch): void { sendUsage(match); }
-  /** ...and of what happened in an online game. */
+  /** Tells the usage service a step of what happened in an online game. */
   sendOnlineStep(step: NotedStep): void { sendOnlineStep(step); }
   newRoom(link: Channel, me: number, code: string): OnlineSession { return new OnlineSession(this, link, me, code); }
 

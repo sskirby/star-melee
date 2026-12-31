@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Finds maths and colours written out by hand where the game has a name for them, which a type check can't see: a full turn, degrees
 // converted, a speed, a ramp, a colour in a class name. And tests that wait for time to pass, which fail or prove nothing on a busy machine,
-// and files of src/ that import from a directory above their own (LAYERS).
+// and files of src/ that import from a higher layer (LAYERS).
 // CI runs it. RULES below is the list.
 //
 //   node tools/lint.ts                  # everything
@@ -289,19 +289,29 @@ const layerOf = (file: string): number => {
   return inside.length ? LAYERS.indexOf(inside[0]) : -1;
 };
 
+/** Whether a file may import another. Only those of src/ have layers. */
+function mayImport(file: string, other: string): boolean {
+  if (!file.startsWith('src/') || !other.startsWith('src/') || dirname(other) === dirname(file)) return true;
+  const here = layerOf(file), there = layerOf(other);
+  return here >= 0 && there >= 0 && there <= here;
+}
+
+/** Text that is written out in full: 'a', or `a` with nothing to fill in. */
+const wholeText = (n?: Node): unknown => (n?.type === 'TemplateLiteral' && !n.expressions.length ? n.quasis[0].value.cooked : n?.value);
+/** `new URL('./a.ts', import.meta.url)`: the address of a file next to this one, such as a worker. */
+const isFileUrl = (n: Node): boolean => n.type === 'NewExpression' && n.callee.name === 'URL' && n.arguments[1]?.object?.type === 'MetaProperty' && n.arguments[1].property.name === 'url';
+
 /** A file of src/ that uses another: an import of any kind, also of only its types, or the address of a worker. */
 function checkLayers(file: string, n: Node, report: Report): void {
-  const from = /^(Import|Export|TSImport)/.test(n.type) ? n.source : n.type === 'NewExpression' && n.callee.name === 'URL' ? n.arguments[0] : undefined;
-  if (typeof from?.value !== 'string' || !from.value.startsWith('.')) return;
-  const other = join(dirname(file), from.value), here = layerOf(file), there = layerOf(other);
-  if (!other.startsWith('src/') || dirname(other) === dirname(file)) return;
-  if (here < 0 || there < 0 || there > here) report('layers', from);
+  const from = wholeText(/^(Import|Export|TSImport)/.test(n.type) ? n.source : isFileUrl(n) ? n.arguments[0] : undefined);
+  if (typeof from === 'string' && from.startsWith('.') && !mayImport(file, join(dirname(file), from))) report('layers', n);
 }
 
 function findings(file: string, source: string, colors: Map<string, string>, program?: Node): Finding[] {
   const found: Finding[] = [];
   const text: Text = (n) => source.slice(bare(n).start, bare(n).end);
   const report: Report = (rule, { start, end }, fix, ...imports) => {
+    if (layerOf(file) >= 0 && !imports.every(([, from]) => mayImport(file, from))) return; // the helper is in a higher layer, out of this file's reach
     const at = { rule, start, end };
     // One name needs no brackets around it: a / (2 * PI) is a / FULL_TURN.
     if (fix && /^\w+$/.test(fix) && source[end] === ')' && /[-+*/=,(:?]\s*\($/.test(source.slice(0, start))) { start--; end++; }

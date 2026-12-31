@@ -43,9 +43,9 @@ adding to that file or writing a helper of your own.
 
 ### The directories of `src/`
 
-In layers: a file only imports from its own directory and from those above it in this list.
+In layers, listed here from the lowest to the highest: a file only imports from its own directory and from lower ones, which come before it in this list.
 `mise run lint` refuses the rest. What a lower directory needs of a higher one it is given: `Game` hands the menu's `MatchFlow` an `OnlineRoom` (`src/match/online-room.ts`), and is itself handed its screens (`src/app/screens.ts`).
-Where two directories need the same thing, it goes in one below both.
+Where two directories need the same thing, it goes in one lower than both.
 
 | Directory | Holds |
 |---|---|
@@ -68,7 +68,7 @@ Where two directories need the same thing, it goes in one below both.
 | `ui/` | The menu, the HUD and the screens that all modes share. What such screens are made of: `ui/kit/` |
 | `pages/` | Where each page starts, laid out like the addresses (`arena.html`: `pages/arena.tsx`), and what only these pages use (`shared/`) |
 
-The screens of a mode (`campaign/ui/`...) are above `ui/kit/` and below `ui/`.
+The screens of a mode (`campaign/ui/`...) come between `ui/kit/` and `ui/`.
 
 ### Where new code goes
 
@@ -167,7 +167,7 @@ emulator (jsdom, happy-dom): it is several times slower than testing without a p
 CI runs these on every PR, except where noted. In a new checkout, run `mise run install` first.
 
 - `mise run typecheck`
-- `mise run lint`: maths and colours written out by hand, tests that wait for time to pass, and imports from a directory above (`tools/lint.ts`).
+- `mise run lint`: maths and colours written out by hand, tests that wait for time to pass, and imports from a higher layer of `src/` (`tools/lint.ts`).
 - `mise run test`: unit tests (`test/*.test.ts`).
 - `mise run untested`: not on CI. Breaks what your branch changed in `src/` in small ways, and lists what the tests about those files don't notice (`tools/untested.ts`). The review runs it too, and
   records on the PR how much it found: `mise exec -- node tools/untested-record.ts sum` adds that up.

@@ -61,7 +61,7 @@ export interface SeatingMenu {
   firstChoice(i: number): Omit<PlayerPick, 'team' | 'filter'>;
   shipById(id: string): ShipConfig | undefined;
   mayPick(i: number): boolean;
-  mayPickMode: boolean;
+  readonly mayPickMode: boolean;
   pickChanged(pick: PlayerPick): void;
   rememberChoices(): void;
   render(): void;

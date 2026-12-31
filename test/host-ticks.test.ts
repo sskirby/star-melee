@@ -21,7 +21,7 @@ test('input packing round-trips', () => {
 });
 
 /**
- * Two HostTickss joined by a fake network that delivers each message `latency` frames later. Keys
+ * Two HostTicks joined by a fake network that delivers each message `latency` frames later. Keys
  * ('in') and what the host made of them ('ticks') travel as on their own channel, which keeps no order and never resends: `lose` says
  * whether to lose the nth such message each way, and `jitter` adds up to that many frames more
  * to each (so they overtake each other).

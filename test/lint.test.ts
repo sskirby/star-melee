@@ -246,6 +246,7 @@ const UPWARD = {
   'passes on all that is there': "export * from '../render/a.ts';",
   'imports from there while it runs': "f(await import('../render/a.ts'));",
   'names a type from there': "let f: import('../render/a.ts').F;",
+  'imports from there by a template': "f(await import(`../render/a.ts`));",
   'starts a worker from there': "f(new URL('../render/a.ts', import.meta.url));",
   'imports from a directory that is on no list': "import { f } from '../new/a.ts';",
   'imports from no directory': "import { f } from '../a.ts';",
@@ -257,6 +258,17 @@ const DOWNWARD = {
   'its own directory': './a.ts', 'a directory below its own': '../maths/a.ts', 'a library': 'three', 'a file outside of src/': '../../config/a.json',
 };
 for (const [what, from] of Object.entries(DOWNWARD)) test(`a file of src/ may import from ${what}`, () => assert.deepEqual(broken(`import { f } from '${from}';`, 'src/sim/x.ts'), []));
+
+test('an address on the web is no import', () => assert.deepEqual(broken("f(new URL('../', location.href));", 'src/config/x.ts'), []));
+
+test('an import from a higher layer over several lines can be allowed above its first', () => {
+  assert.deepEqual(broken("// lint-ok layers: why\nimport {\n  f,\n} from '../render/a.ts';", 'src/sim/x.ts'), []);
+});
+
+test('a layer below a helper\'s may write its maths out, and --fix brings no such import in', () => {
+  const source = "import { a } from './a.ts';\nf(Math.hypot(s.vx, s.vy));\n";
+  assert.deepEqual([broken(source, 'src/maths/x.ts'), fixed('src/maths/x.ts', source, COLORS)], [[], source]);
+});
 
 test('a mode\'s screens are above what all screens are made of, not in the layer of its rules', () => {
   assert.deepEqual(broken("import { f } from '../../ui/kit/a.ts';", 'src/campaign/ui/x.ts'), []);

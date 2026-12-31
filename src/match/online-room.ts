@@ -16,7 +16,7 @@ export type BrokerState = 'lost' | 'back' | 'gone';
 export const DIALOG_GRACE_SECONDS = 1;
 
 /** The connection to the other browser (Channel, src/online/net.ts). Here it is only passed on. */
-type Link = object;
+export interface Link { send(msg: never): void; close(): void; onMessage(msg: never): void; onClose(): void }
 
 /** The ticks of the fight, the same on every screen (HostTicks). */
 interface FightTicks { request: 'pause' | 'resume' | null; flush(): void }
@@ -51,23 +51,16 @@ export interface OnlineRoom extends SeatingRoom {
   restore(game: unknown, token?: string): boolean;
   waitAgain(game: unknown, picked: string, token?: string): void;
   note(step: 'left'): void;
-  sayName(): boolean;
   sendPick(): void;
   setReady(): void;
   settingChanged(what: 'mode' | 'arena'): void;
   menuKeys(pick: PlayerPick): boolean;
 }
 
-/** The host / join dialog, as far as a match opens and closes it. What each of these does: OnlineLobby (src/online/online-lobby.ts). */
+/** What a match does with the host / join dialog. What each of these does: OnlineLobby (src/online/online-lobby.ts). */
 export interface Lobby {
-  watched: string;
-  open(code?: string): void;
-  seated(code: string, token: string): void;
-  comeBack(code: string, seconds?: number): void;
-  comeBackBehind(code: string, how?: { closed?: boolean; seconds?: number }): void;
   cancel(): void;
   reopen(link: Link, code: string, reason: string, broker: BrokerState): void;
   askReload(room: RoomToReopen, why: string): void;
   waitForHost(code: string, reason: string): void;
-  waitForReload(code: string, reason: string): void;
 }

@@ -378,7 +378,7 @@ test('cleaning up is refused while another worktree is inside the branch\'s', (t
 test('cleaning up a locked worktree is refused before anything is touched', async (t) => {
   const { root, tree, server, assertRefused } = await withServers(t);
   git(root, 'worktree', 'lock', tree);
-  assertRefused(/is locked/);
+  assertRefused(/is locked \(git worktree lock\)/);
   assert.equal(server.signalCode, null, 'its server runs on');
 });
 

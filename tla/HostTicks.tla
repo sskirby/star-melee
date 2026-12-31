@@ -1,8 +1,8 @@
 ------------------------------ MODULE HostTicks ------------------------------
 (***************************************************************************)
-(* The ticks of an online match, in src/online/host-ticks.ts, with the host's      *)
-(* spectator feed from src/online/online.ts, as a TLA+ model for the TLC model    *)
-(* checker. Run it with `mise run tla`.                                    *)
+(* The ticks of an online match, in src/online/host-ticks.ts, with the     *)
+(* host's spectator feed from src/online/online.ts, as a TLA+ model for the*)
+(* TLC model checker. Run it with `mise run tla`.                          *)
 (*                                                                         *)
 (* Three browsers: the host H (player 1, the authority, who sets the       *)
 (* pace), the guest G (player 2) and one spectator S. They talk over       *)

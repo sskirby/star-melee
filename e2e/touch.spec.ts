@@ -1407,14 +1407,14 @@ test.describe('on an iPhone', () => {
 
 test('hosting on a phone, the link goes to the share sheet, and the screen stays lit while waiting or watching', async ({ page }) => {
   await page.addInitScript(() => {
-    const w = window as Window & { shared?: ShareData[]; lit?: number; refuse?: string; hostTicks?: { released: boolean } };
+    const w = window as Window & { shared?: ShareData[]; lit?: number; refuse?: string; lock?: { released: boolean } };
     w.shared = [];
     w.lit = 0;
     Object.defineProperty(navigator, 'share', { writable: true, value: async (data: ShareData) => { w.shared!.push(data); if (w.refuse) throw new DOMException('', w.refuse); } });
     Object.defineProperty(navigator, 'wakeLock', { value: { request: async () => {
       if (w.refuse === 'light') throw new DOMException('', 'NotAllowedError');
       w.lit!++;
-      return w.hostTicks = { released: false, async release() { if (!this.released) { this.released = true; w.lit!--; } } } as { released: boolean };
+      return w.lock = { released: false, async release() { if (!this.released) { this.released = true; w.lit!--; } } } as { released: boolean };
     } } });
   });
   await openGame(page);
@@ -1451,7 +1451,7 @@ test('hosting on a phone, the link goes to the share sheet, and the screen stays
   await page.evaluate(async () => { window.starMelee.lobby.setStatus('Lost', true); (window as unknown as { failShare(): void }).failShare(); await new Promise((done) => setTimeout(done)); }); // (the game has heard of it)
   await expect(status).toHaveText('Lost');
   // The browser lets go of the light while the page is hidden: it is asked again.
-  await page.evaluate(() => { const w = window as Window & { lit?: number; hostTicks?: { released: boolean } }; w.hostTicks!.released = true; w.lit!--; document.dispatchEvent(new Event('visibilitychange')); });
+  await page.evaluate(() => { const w = window as Window & { lit?: number; lock?: { released: boolean } }; w.lock!.released = true; w.lit!--; document.dispatchEvent(new Event('visibilitychange')); });
   await expect.poll(lit).toBe(1);
   await page.evaluate(() => window.starMelee.leaveOnline());
   await expect.poll(lit).toBe(0);
