@@ -4,13 +4,13 @@
 // strong ship is mistaken for a good pilot. The two ships are of the same kind, or of two kinds in mixed fights.
 
 import { loadRoster, type Killer } from '../tools/fights.ts';
-import { AIPilot } from '../src/ai.ts';
-import { World } from '../src/sim.ts';
-import { packInput } from '../src/packed-input.ts';
-import { LONGEST_FIGHT, packKeys } from '../src/saved-fight.ts';
-import { GuestPilot, type Faults } from '../src/guest-pilot.ts';
-import type { Ship } from '../src/entities.ts';
-import type { CentralBodyKind, GameConfig, Input, ShipConfig, Slot, Skill } from '../src/types.ts';
+import { AIPilot } from '../src/ai/ai.ts';
+import { World } from '../src/sim/sim.ts';
+import { packInput } from '../src/replay/packed-input.ts';
+import { LONGEST_FIGHT, packKeys } from '../src/replay/saved-fight.ts';
+import { GuestPilot, type Faults } from '../src/ai/guest-pilot.ts';
+import type { Ship } from '../src/sim/entities.ts';
+import type { CentralBodyKind, GameConfig, Input, ShipConfig, Slot, Skill } from '../src/config/types.ts';
 
 /** Somebody who flies: a guest pilot's code, or the game's own computer pilot. */
 export interface Entrant { name: string; code?: string; skill?: Skill; /** Never presses the key of this ability, whatever its pilot says: to see what the ability is worth to it. */ without?: Slot }
@@ -44,7 +44,7 @@ export interface Result extends Bout {
   /** What went wrong with each pilot, and what it logged. */
   faults: [Faults, Faults];
   logs: [string[], string[]];
-  /** What each pressed, if that was asked for: see packKeys in src/saved-fight.ts. */
+  /** What each pressed, if that was asked for: see packKeys in src/replay/saved-fight.ts. */
   keys?: [number[], number[]];
 }
 

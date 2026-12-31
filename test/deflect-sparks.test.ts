@@ -2,8 +2,8 @@
 import './chance.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Renderer } from '../src/render.ts';
-import type { SimEvent, World } from '../src/sim.ts';
+import { Renderer } from '../src/render/render.ts';
+import type { SimEvent, World } from '../src/sim/sim.ts';
 
 test('they take the shield\'s colour, whichever slot it is in', () => {
   const shield = { type: 'shield', color: '#111111' }, other = { type: 'projectile', color: '#222222' };

@@ -2,14 +2,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { byId, config, seated } from './arena.ts';
-import { World } from '../src/sim.ts';
-import { hypot } from '../src/trig.ts';
-import { courseOf, speedOf } from '../src/motion.ts';
-import { normAngle, radians, within } from '../src/angles.ts';
-import { hashWorld, loadWorld, saveWorld, type WorldState } from '../src/netstate.ts';
+import { World } from '../src/sim/sim.ts';
+import { hypot } from '../src/maths/trig.ts';
+import { courseOf, speedOf } from '../src/sim/motion.ts';
+import { normAngle, radians, within } from '../src/maths/angles.ts';
+import { hashWorld, loadWorld, saveWorld, type WorldState } from '../src/sim/netstate.ts';
 import { bendTo, updateBend } from '../src/sim/bend.ts';
 import { damageAsteroid } from '../src/sim/damage.ts';
-import type { AsteroidLayout } from '../src/types.ts';
+import type { AsteroidLayout } from '../src/config/types.ts';
 
 const { bend } = config.asteroids;
 

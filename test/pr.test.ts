@@ -113,7 +113,7 @@ const DEPLOY = { id: 5, head_sha: MERGED, status: 'completed', conclusion: 'succ
 const github = (pull: object, checks: Check[][], more: Record<string, unknown[]> = {}): Record<string, unknown[]> => ({
   'pulls/7': [{ ...PULL, ...pull }],
   'pulls/7/reviews?per_page=100': [[{ body: 'Adversarial review: fine', author_association: 'OWNER' }]],
-  'pulls/7/files?per_page=100&page=1': [[{ filename: 'src/ai.ts' }]],
+  'pulls/7/files?per_page=100&page=1': [[{ filename: 'src/ai/ai.ts' }]],
   [`commits/${HEAD}/check-runs?per_page=100`]: checks.map((check_runs) => ({ check_runs })),
   [`commits/${HEAD}/statuses?per_page=100`]: [[stamps('success'), stamps('pending')]],
   [`compare/${HEAD}...main?per_page=1`]: [{ ahead_by: 0, files: [] }],
@@ -202,7 +202,7 @@ describe('merge waits', { concurrency: true }, () => {
 
 const RED = [...GREEN.slice(0, 1), check(9, 'CI passed', 'failure'), GREEN[2]];
 const changes = (...list: object[]) => ({ 'pulls/7/files?per_page=100&page=1': [list] });
-const MANY = Array.from({ length: 100 }, () => ({ filename: 'src/ai.ts' }));
+const MANY = Array.from({ length: 100 }, () => ({ filename: 'src/ai/ai.ts' }));
 
 describe('merge refuses', { concurrency: true }, () => {
   for (const [what, words, answers] of [

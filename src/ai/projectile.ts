@@ -1,24 +1,24 @@
 // When the computer pilot fires, holds and lets go of a projectile weapon.
 
-import { clamp } from '../util.ts';
-import { degrees, fromDegrees, normAngle, QUARTER_TURN, toRadians, within, type Degrees, type Radians } from '../angles.ts';
-import type { Ship, Point, Projectile } from '../sim.ts';
-import type { Ability, ProjectileAbility, Slot } from '../types.ts';
-import type { Moving } from '../entities.ts';
-import { abilityOfType } from '../abilities/index.ts';
-import { goesAllRound, proximityOf } from '../abilities/projectile.ts';
-import { courseOf, separationAfter, speedToward, timeOfClosestApproach } from '../motion.ts';
+import { clamp } from '../maths/util.ts';
+import { degrees, fromDegrees, normAngle, QUARTER_TURN, toRadians, within, type Degrees, type Radians } from '../maths/angles.ts';
+import type { Ship, Point, Projectile } from '../sim/sim.ts';
+import type { Ability, ProjectileAbility, Slot } from '../config/types.ts';
+import type { Moving } from '../sim/entities.ts';
+import { abilityOfType } from '../config/abilities/index.ts';
+import { goesAllRound, proximityOf } from '../config/abilities/projectile.ts';
+import { courseOf, separationAfter, speedToward, timeOfClosestApproach } from '../sim/motion.ts';
 import { isExposed, isLoose, isOwn } from '../sim/common.ts';
 import { inRange } from '../sim/beams.ts';
 import { letGoShare, whirledRocks } from '../sim/claw.ts';
 import { wallDist } from '../sim/fields.ts';
 import { flyOn, shotLifetime } from '../sim/ships.ts';
-import { cos, hypot, sin } from '../trig.ts';
+import { cos, hypot, sin } from '../maths/trig.ts';
 import type { AbilityRules } from './rule.ts';
 import type { Situation } from './situation.ts';
 import { CHARGE_START_RANGES, CHARGE_START_AIM, lasts, guardLeft, tripsFrom, burns, isBeam, dogfightDistance, abilityRange } from './weapons.ts';
 import { hostileWithin, steers } from './threats.ts';
-import type { AIPilot } from '../ai.ts';
+import type { AIPilot } from './ai.ts';
 
 /** With no enemy in range, it sets off its charge beside itself for a shot or drone within this share of what that clears. */
 const FLAK_SHARE = 0.7;

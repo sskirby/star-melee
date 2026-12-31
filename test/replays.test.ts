@@ -5,10 +5,10 @@ import { availableParallelism } from 'node:os';
 import { Worker } from 'node:worker_threads';
 import assert from 'node:assert/strict';
 import { readFile, writeFile } from 'node:fs/promises';
-import { loadConfig } from '../src/config.ts';
+import { loadConfig } from '../src/config/config.ts';
 import { readJson } from './helpers.ts';
 import type { ReplayResult } from './replay-worker.ts';
-import { clamp } from '../src/util.ts';
+import { clamp } from '../src/maths/util.ts';
 
 const GOLDEN = new URL('./golden/replays.json', import.meta.url);
 

@@ -1,14 +1,14 @@
 // The host's config editor in an online game: what it saves reaches the guest and the spectators, no match starts
-// while it is open. The real Game (test/bare-game.ts) hosts, with the editor's own work (src/config-edits.ts) but not its page:
+// while it is open. The real Game (test/bare-game.ts) hosts, with the editor's own work (src/editor/config-edits.ts) but not its page:
 // that is in e2e/online.spec.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, type BareGame } from './bare-game.ts';
 import { browser, meet, shipped, type Room } from './room.ts';
-import { TWEAKS_KEY, exportTweaks } from '../src/tweaks.ts';
+import { TWEAKS_KEY, exportTweaks } from '../src/config/tweaks.ts';
 import type { FakeGame } from './fakes/game.ts';
-import type { Game } from '../src/main.ts';
-import type { TweakFiles } from '../src/types.ts';
+import type { Game } from '../src/app/main.ts';
+import type { TweakFiles } from '../src/config/types.ts';
 
 const TALON = 'config/ships/talon_interceptor.json';
 type Hosted = Room<Game, FakeGame>;

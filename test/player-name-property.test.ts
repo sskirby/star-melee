@@ -1,8 +1,8 @@
-// What is left of a name (src/player-name.ts), whatever another browser sends as one.
+// What is left of a name (src/settings/player-name.ts), whatever another browser sends as one.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as fc from 'fast-check';
-import { cleanName, MAX_NAME } from '../src/player-name.ts';
+import { cleanName, MAX_NAME } from '../src/settings/player-name.ts';
 import { check } from './property.ts';
 
 test('whatever is sent as a name, what is left fits, stays as it is when checked again, and has nothing unseen in it', () => {

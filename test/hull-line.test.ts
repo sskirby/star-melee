@@ -1,8 +1,8 @@
-// Where a beam meets a hull as drawn (src/fx/hull-line.ts), on simple shapes. Real ships: test/scene-shots.test.ts.
+// Where a beam meets a hull as drawn (src/render/fx/hull-line.ts), on simple shapes. Real ships: test/scene-shots.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { hullAlong } from '../src/fx/hull-line.ts';
+import { hullAlong } from '../src/render/fx/hull-line.ts';
 
 const near = (a: number | null, b: number) => assert.ok(a !== null && Math.abs(a - b) < 1e-3, `${a}, not ${b}`);
 

@@ -4,11 +4,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as fc from 'fast-check';
 import { check } from './property.ts';
-import { diffPatch, mergePatch } from '../src/merge-patch.ts';
-import { applyTweak, tweakFor } from '../src/tweaks.ts';
-import { diffHunks, revertHunk } from '../src/linediff.ts';
-import { jsonPathAt } from '../src/jsonpath.ts';
-import type { Json } from '../src/types.ts';
+import { diffPatch, mergePatch } from '../src/config/merge-patch.ts';
+import { applyTweak, tweakFor } from '../src/config/tweaks.ts';
+import { diffHunks, revertHunk } from '../src/editor/linediff.ts';
+import { jsonPathAt } from '../src/editor/jsonpath.ts';
+import type { Json } from '../src/config/types.ts';
 
 /** Any JSON but null, which the editor refuses (findNull). Few keys, so that two objects often share some. */
 const objectOf = (value: fc.Arbitrary<Json>, maxKeys: number) => fc.dictionary(fc.constantFrom('a', 'b', 'c', 'd', 'type'), value, { maxKeys, noNullPrototype: true });

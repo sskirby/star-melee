@@ -1,4 +1,4 @@
-// What two teams of a melee can fight about (src/goals.ts): the rules of a tug of war for several wrecks and of a convoy that
+// What two teams of a melee can fight about (src/melee/goals.ts): the rules of a tug of war for several wrecks and of a convoy that
 // one team attacks, a tow job that one team is there to stop, the menu that offers them, how such a fight ends, and the same online.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -6,19 +6,19 @@ import { openGame, words, type BareGame } from './bare-game.ts';
 import { byId, run, weightless } from './arena.ts';
 import { readJson } from './helpers.ts';
 import { room, shipped, browser, type Room } from './room.ts';
-import { parseLocalChoices } from '../src/choices.ts';
-import { loadConfig } from '../src/config.ts';
-import { checkGoal, goalFight, goalIntro, goalText, type GoalChoice } from '../src/goals.ts';
-import type { MatchFlow } from '../src/match-flow.ts';
-import { hashWorld, loadWorld, saveWorld } from '../src/netstate.ts';
-import { teamSeats } from '../src/seats.ts';
+import { parseLocalChoices } from '../src/match/choices.ts';
+import { loadConfig } from '../src/config/config.ts';
+import { checkGoal, goalFight, goalIntro, goalText, type GoalChoice } from '../src/melee/goals.ts';
+import type { MatchFlow } from '../src/match/match-flow.ts';
+import { hashWorld, loadWorld, saveWorld } from '../src/sim/netstate.ts';
+import { teamSeats } from '../src/sim/seats.ts';
 import { damageTransport } from '../src/sim/convoy.ts';
 import { damageShip } from '../src/sim/damage.ts';
 import { goalOf } from '../src/sim/tug.ts';
-import { World } from '../src/sim.ts';
-import { checkStart } from '../src/received-checks.ts';
+import { World } from '../src/sim/sim.ts';
+import { checkStart } from '../src/online/received-checks.ts';
 
-const { MELEE_SCREENS } = await import('../src/melee-ui.tsx'); // (once bare-game.ts can read it)
+const { MELEE_SCREENS } = await import('../src/melee/ui/melee-ui.tsx'); // (once bare-game.ts can read it)
 const { missions } = loadConfig(readJson), A = byId('iron_swarm'), B = byId('chrome_raider');
 const TUG: GoalChoice = { kind: 'tug', attackers: 0 }, CONVOY: GoalChoice = { kind: 'convoy', attackers: 0 }, TOW: GoalChoice = { kind: 'tow', attackers: 0 };
 

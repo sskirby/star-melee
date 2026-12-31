@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { jsonPathAt } from '../src/jsonpath.ts';
+import { jsonPathAt } from '../src/editor/jsonpath.ts';
 
 /** The path at the first `|` in `marked`, with the `|` taken out. */
 const at = (marked: string) => jsonPathAt(marked.replace('|', ''), marked.indexOf('|'));

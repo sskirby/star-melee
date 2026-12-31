@@ -1,15 +1,15 @@
-// Watching a fight again (src/replay.ts): whoever flies and whatever they press, it comes out the same.
+// Watching a fight again (src/replay/replay.ts): whoever flies and whatever they press, it comes out the same.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as fc from 'fast-check';
 import { check } from './property.ts';
 import { config, seated, ships } from './arena.ts';
-import { AIPilot } from '../src/ai.ts';
-import { unpackInput } from '../src/packed-input.ts';
-import { hashWorld } from '../src/netstate.ts';
-import { Recording, Replay } from '../src/replay.ts';
-import { World } from '../src/sim.ts';
-import { SKILLS } from '../src/skill.ts';
+import { AIPilot } from '../src/ai/ai.ts';
+import { unpackInput } from '../src/replay/packed-input.ts';
+import { hashWorld } from '../src/sim/netstate.ts';
+import { Recording, Replay } from '../src/replay/replay.ts';
+import { World } from '../src/sim/sim.ts';
+import { SKILLS } from '../src/config/skill.ts';
 
 const ship = fc.constantFrom(...ships);
 

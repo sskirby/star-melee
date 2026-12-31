@@ -1,11 +1,11 @@
 // Whole gauntlet runs flown in the real game, for the tests of the shared leaderboard (not a test file itself).
 import assert from 'node:assert/strict';
 import { openGame, type BareGame } from './bare-game.ts';
-import { AIPilot } from '../src/ai.ts';
-import { rulesHash } from '../src/gauntlet.ts';
-import { makeRng } from '../src/util.ts';
-import type { World } from '../src/sim.ts';
-import type { Input } from '../src/types.ts';
+import { AIPilot } from '../src/ai/ai.ts';
+import { rulesHash } from '../src/gauntlet/gauntlet.ts';
+import { makeRng } from '../src/maths/util.ts';
+import type { World } from '../src/sim/sim.ts';
+import type { Input } from '../src/config/types.ts';
 
 /** The release the runs are played on, unless told otherwise. */
 export const RELEASE = 'c'.repeat(40);

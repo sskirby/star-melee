@@ -12,12 +12,12 @@
 // It never plays a run: the free plan gives a request 10 ms. A GitHub job does (tools/leaderboard.ts), which this starts
 // when a run comes in and no other new one was waiting. That job reads and writes the database itself, so there is nothing here that anyone could use to get a run on the list unchecked.
 
-import { asSentRun, hashOf, isSecret, LISTED, MAX_DELETED, MAX_KEYS_LENGTH, MARK_LENGTH, SEASON, type Refusal, type ShownRun } from '../../src/sent-run.ts';
-import { dayAt, endOf, firstKept, type DayRun } from '../../src/day.ts';
-import { drawOpponents } from '../../src/opponents.ts';
-import { nameToShow } from '../../src/rude-names.ts';
-import { isKeyLog } from '../../src/run-keys.ts';
-import { makeRng } from '../../src/util.ts';
+import { asSentRun, hashOf, isSecret, LISTED, MAX_DELETED, MAX_KEYS_LENGTH, MARK_LENGTH, SEASON, type Refusal, type ShownRun } from '../../src/leaderboard/sent-run.ts';
+import { dayAt, endOf, firstKept, type DayRun } from '../../src/leaderboard/day.ts';
+import { drawOpponents } from '../../src/gauntlet/opponents.ts';
+import { nameToShow } from '../../src/leaderboard/rude-names.ts';
+import { isKeyLog } from '../../src/replay/run-keys.ts';
+import { makeRng } from '../../src/maths/util.ts';
 import { jsonOf } from '../shared/body.ts';
 import { ERASE } from './erase.ts';
 import { report, reportNowAndThen, running, type Version } from '../shared/report.ts';

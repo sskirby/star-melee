@@ -2,20 +2,20 @@
 import { after, test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import worker, { type Env, type Health } from '../services/leaderboard/worker.ts';
 import { exceptionOf, report } from '../services/shared/report.ts';
 import * as exported from '../services/leaderboard/worker.ts';
 import { senderOf } from '../services/shared/sender.ts';
-import { nameToShow } from '../src/rude-names.ts';
+import { nameToShow } from '../src/leaderboard/rude-names.ts';
 import { check, readVerdicts, releaseProblem, remove, reportRuns, save, take, type Checked } from '../tools/leaderboard.ts';
 import type { Query } from '../tools/cloudflare.ts';
 import { leaderboardDatabase } from './fakes/d1.ts';
-import { dayAt } from '../src/day.ts';
+import { dayAt } from '../src/leaderboard/day.ts';
 import { goodRun } from './gauntlet-player.ts';
-import { SEASON, type SentRun, type ShownRun, hashOf, MARK_LENGTH } from '../src/sent-run.ts';
+import { SEASON, type SentRun, type ShownRun, hashOf, MARK_LENGTH } from '../src/leaderboard/sent-run.ts';
 
 const RUN: SentRun = { release: 'a'.repeat(40), ship: 'talon_interceptor', seed: 7, picks: [0, 2], keys: 'AAAA', points: 120 };
 const NOW = Date.UTC(2026, 11, 23), DAY = 24 * 60 * 60 * 1000;
@@ -856,7 +856,7 @@ for (const [what, at, init, status] of [
 }
 
 test('the word list has no lookbehind, which the game could not even start with on an older iPhone', () => {
-  assert.ok(!/\(\?<[=!]/.test(readFileSync(new URL('../src/rude-names.ts', import.meta.url), 'utf8')));
+  assert.ok(!/\(\?<[=!]/.test(readFileSync(new URL('../src/leaderboard/rude-names.ts', import.meta.url), 'utf8')));
 });
 
 test('names are made fit to show, and rude ones are refused', () => {
@@ -897,17 +897,19 @@ git('switch', '-q', 'main');
 const FIGHTS = path.join(repo, 'config/gauntlet.json'), rules = readFileSync(FIGHTS, 'utf8');
 writeFileSync(FIGHTS, rules.replace('"choices"', '"unused": 1, "choices"'));
 const second = commit(3, 'the next balance');
-writeFileSync(path.join(repo, 'src/gauntlet-replay.ts'), 'import "nowhere";');
+writeFileSync(path.join(repo, 'src/leaderboard/gauntlet-replay.ts'), 'import "nowhere";');
 const broken = commit(3, 'a release that does not load');
-rmSync(path.join(repo, 'src/day.ts'));
+rmSync(path.join(repo, 'src/leaderboard/day.ts'));
 const beforeDaily = commit(3, 'as before there were daily runs');
 // Plays no fights, which take most of the time of a replay: for the tests of what the check makes of an answer, or of none.
-writeFileSync(path.join(repo, 'src/config.ts'), 'export const loadConfig = async () => ({});');
-writeFileSync(path.join(repo, 'src/gauntlet-replay.ts'), `export function playRun(_, { picks }) {
+writeFileSync(path.join(repo, 'src/config/config.ts'), 'export const loadConfig = async () => ({});');
+writeFileSync(path.join(repo, 'src/leaderboard/gauntlet-replay.ts'), `export function playRun(_, { picks }) {
   if (!picks.length) throw new Error('a choice that was not offered');
   return { season: 1, points: 7, won: 2, of: 8, upgrades: [], repairs: 0 };
 }`);
 const quick = commit(3, 'a stand-in for a release');
+for (const [now, then] of [['src/config/config.ts', 'src/config.ts'], ['src/leaderboard/gauntlet-replay.ts', 'src/gauntlet-replay.ts']]) renameSync(path.join(repo, now), path.join(repo, then));
+const inOneFolder = commit(3, 'a stand-in for one from before src/ had directories');
 git('merge', '-q', '--no-ff', '-m', 'merge', 'branch');
 
 /** Why the leaderboard would not take a run of this release, this many days on. */
@@ -993,6 +995,12 @@ test('each run is played again with the release it was played on, which needs no
   const worktrees = git('worktree', 'list').split('\n');
   assert.equal(worktrees.length, 2, 'nothing is left behind');
   assert.ok(worktrees[1].includes('/.git/away '), 'and a worktree of the developer, whose folder is not there just now, is not forgotten');
+});
+
+test('a run of a release from before src/ had directories is still played again', () => {
+  const run = { ...JSON.parse(readFileSync(new URL('../tools/good-run.json', import.meta.url), 'utf8')) as SentRun, release: inOneFolder, points: 7, id: 1, sentAt: NOW + 4 * DAY };
+  const [played] = check(repo, [run], { main: 'main', first: bare });
+  assert.ok('played' in played && played.played.points === 7, JSON.stringify(played));
 });
 
 test('a sender is one connection, however many addresses it has', () => {

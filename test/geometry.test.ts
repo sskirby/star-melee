@@ -1,13 +1,13 @@
-// The arena's wraparound, rays, distances, closest approaches and angles (src/arena.ts, src/ray.ts,
-// src/motion.ts, src/angles.ts). Rules that hold for any numbers: test/geometry-property.test.ts.
+// The arena's wraparound, rays, distances, closest approaches and angles (src/sim/arena.ts, src/sim/ray.ts,
+// src/sim/motion.ts, src/maths/angles.ts). Rules that hold for any numbers: test/geometry-property.test.ts.
 
 import './chance.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Arena } from '../src/arena.ts';
-import { Ray } from '../src/ray.ts';
-import { angularRadius, fromDegrees, radians, within } from '../src/angles.ts';
-import { separationAfter, speedToward, timeOfClosestApproach } from '../src/motion.ts';
+import { Arena } from '../src/sim/arena.ts';
+import { Ray } from '../src/sim/ray.ts';
+import { angularRadius, fromDegrees, radians, within } from '../src/maths/angles.ts';
+import { separationAfter, speedToward, timeOfClosestApproach } from '../src/sim/motion.ts';
 
 const wrapping = () => new Arena(1600, 1000);
 

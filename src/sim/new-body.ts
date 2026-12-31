@@ -4,10 +4,10 @@
 // Halfway, those of the new one are launched from its surface (src/sim/launch.ts), and its flares or jets come once it is whole. The asteroids
 // bend from a belt into a shower, or back, if that is what the new one has (src/sim/bend.ts). Everything else stays: ships, shots and the sky.
 // Which body comes next hangs only on the match's seed and how many have come before, so everyone who plays or replays it sees the same.
-// How long it takes is in game.json (centralBody.change). How it looks: src/views/central-body.ts.
+// How long it takes is in game.json (centralBody.change). How it looks: src/render/views/central-body.ts.
 
-import { clamp01, smooth } from '../curves.ts';
-import { rollAsteroids, rollTheme, type Theme } from '../theme.ts';
+import { clamp01, smooth } from '../maths/curves.ts';
+import { rollAsteroids, rollTheme, type Theme } from './theme.ts';
 import { bendTo, isCircling } from './bend.ts';
 import { makeHazard } from './hazards.ts';
 import { isWhole } from './common.ts';
@@ -15,8 +15,8 @@ import { launch } from './launch.ts';
 import { placePlanetMines } from './mines.ts';
 import { placeDefenses } from './platforms.ts';
 import { orbitVelocity } from './power-ups.ts';
-import type { World } from '../sim.ts';
-import type { Mine, Platform } from '../entities.ts';
+import type { World } from './sim.ts';
+import type { Mine, Platform } from './entities.ts';
 
 /** One body on its way to becoming another. */
 export interface BodyChange {

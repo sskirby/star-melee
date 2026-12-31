@@ -1,12 +1,12 @@
 // A loaded config and small worlds to test the simulation in (not a test file itself).
-import { loadConfig } from '../src/config.ts';
-import { joke, lossOf } from '../src/joke.ts';
-import { World } from '../src/sim.ts';
+import { loadConfig } from '../src/config/config.ts';
+import { joke, lossOf } from '../src/replay/joke.ts';
+import { World } from '../src/sim/sim.ts';
 import { readJson, shipById } from './helpers.ts';
-import type { Entity } from '../src/sim.ts';
-import type { Seat } from '../src/seats.ts';
-import type { Ability, FittedShip, GameConfig, Input, JokesConfig, ShipConfig, Slot, Skill } from '../src/types.ts';
-import { radians } from '../src/angles.ts';
+import type { Entity } from '../src/sim/sim.ts';
+import type { Seat } from '../src/sim/seats.ts';
+import type { Ability, FittedShip, GameConfig, Input, JokesConfig, ShipConfig, Slot, Skill } from '../src/config/types.ts';
+import { radians } from '../src/maths/angles.ts';
 
 export const { game: config, ships } = loadConfig(readJson);
 /** `game` with the same central body every match: only the given type from variety.centralBodyTypes, at size 1. */

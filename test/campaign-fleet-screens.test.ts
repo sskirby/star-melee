@@ -3,9 +3,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { BareGame } from './bare-game.ts';
-import type { Campaign } from '../src/campaign.ts';
-import { factionsOf, shipPick } from '../src/factions.ts';
-import { picksText } from '../src/campaign-words.ts';
+import type { Campaign } from '../src/campaign/campaign.ts';
+import { factionsOf, shipPick } from '../src/campaign/factions.ts';
+import { picksText } from '../src/campaign/campaign-words.ts';
 import { equip } from './helpers.ts';
 import { KEPT, arkAt, assertStarts, atTheLeech, campaign, leechBeaten, lose, mapAfterTheWin } from './campaign-game.ts';
 

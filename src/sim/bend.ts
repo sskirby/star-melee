@@ -2,12 +2,12 @@
 // from the body, and each rock it passes is steered onto its new way, so gently that players can still guess where it
 // will be (game.json asteroids.bend). Rocks that come later are placed the new way at once (src/sim/asteroids.ts).
 
-import { clamp } from '../util.ts';
-import { cos, hypot, sin } from '../trig.ts';
-import { speedOf } from '../motion.ts';
-import type { AsteroidField } from '../theme.ts';
-import type { World } from '../sim.ts';
-import type { Asteroid } from '../entities.ts';
+import { clamp } from '../maths/util.ts';
+import { cos, hypot, sin } from '../maths/trig.ts';
+import { speedOf } from './motion.ts';
+import type { AsteroidField } from './theme.ts';
+import type { World } from './sim.ts';
+import type { Asteroid } from './entities.ts';
 
 /** How much of what is still missing of its new velocity a rock makes up in a second, if that isn't too hard a turn. */
 const EAGER = 1.5;

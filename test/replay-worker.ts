@@ -10,18 +10,18 @@
 // three are recorded. Not a test file itself (`node --test` runs *.test.ts).
 import { parentPort, workerData } from 'node:worker_threads';
 import { isDeepStrictEqual } from 'node:util';
-import { loadConfig } from '../src/config.ts';
-import { World } from '../src/sim.ts';
-import { AIPilot } from '../src/ai.ts';
-import { saveWorld, loadWorld, hashWorld } from '../src/netstate.ts';
-import { hashText } from '../src/util.ts';
-import { HAZARD_LEVELS } from '../src/hazard-level.ts';
-import { chance } from '../src/chance.ts';
+import { loadConfig } from '../src/config/config.ts';
+import { World } from '../src/sim/sim.ts';
+import { AIPilot } from '../src/ai/ai.ts';
+import { saveWorld, loadWorld, hashWorld } from '../src/sim/netstate.ts';
+import { hashText } from '../src/maths/util.ts';
+import { HAZARD_LEVELS } from '../src/sim/hazard-level.ts';
+import { chance } from '../src/maths/chance.ts';
 import { readJson, randomInputs } from './helpers.ts';
-import { stopWorld } from '../src/gauntlet-fights.ts';
-import { GauntletRun } from '../src/gauntlet.ts';
-import { resultOf } from '../src/teams.ts';
-import type { Input } from '../src/types.ts';
+import { stopWorld } from '../src/gauntlet/gauntlet-fights.ts';
+import { GauntletRun } from '../src/gauntlet/gauntlet.ts';
+import { resultOf } from '../src/fight-setup/teams.ts';
+import type { Input } from '../src/config/types.ts';
 
 /** Ticks before the save (most random-input fights are still on), and after it. */
 const SAVE_AT = 600, RUN_ON = 600;
@@ -74,5 +74,5 @@ for (const i of runs) {
   }
   out.hashes[`gauntlet: ${ships[i].id}`] = Number.parseInt(hashText(JSON.stringify([ends, run.points, run.crew])), 16);
 }
-if (chance.state !== chanceBefore) out.failures.push('a fight was decided by src/chance.ts: use world.rng');
+if (chance.state !== chanceBefore) out.failures.push('a fight was decided by src/maths/chance.ts: use world.rng');
 parentPort!.postMessage(out);

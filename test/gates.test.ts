@@ -1,16 +1,16 @@
 // Players who bring several ships: the next one comes through a gate once one is lost (src/sim/gates.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MAX_BODIES, World, type WorldOptions } from '../src/sim.ts';
-import { AIPilot } from '../src/ai.ts';
-import { framed } from '../src/framing.ts';
-import { hashWorld, loadWorld, saveWorld, type WorldState } from '../src/netstate.ts';
+import { MAX_BODIES, World, type WorldOptions } from '../src/sim/sim.ts';
+import { AIPilot } from '../src/ai/ai.ts';
+import { framed } from '../src/sim/framing.ts';
+import { hashWorld, loadWorld, saveWorld, type WorldState } from '../src/sim/netstate.ts';
 import { CLOSING_SECONDS, swapShip } from '../src/sim/gates.ts';
 import { afflict, openWell, spawnProjectile } from '../src/sim/projectiles.ts';
-import { normAngle, radians } from '../src/angles.ts';
-import { speedOf } from '../src/motion.ts';
-import type { SimEvent } from '../src/entities.ts';
-import type { GameConfig, ShipConfig } from '../src/types.ts';
+import { normAngle, radians } from '../src/maths/angles.ts';
+import { speedOf } from '../src/sim/motion.ts';
+import type { SimEvent } from '../src/sim/entities.ts';
+import type { GameConfig, ShipConfig } from '../src/config/types.ts';
 import { ability } from './helpers.ts';
 import { byId, calm, config, run, ships, weightless, seated } from './arena.ts';
 

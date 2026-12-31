@@ -2,10 +2,10 @@
 // what the page says when the game can't start. What is drafted, checked and saved is tested in test/config-edits.test.ts.
 import { test, expect, hold, noPixels, openGame, waitForGame, editorText, setEditorText, savedTweaks, TWEAKS_KEY, toEditor } from './fixtures.ts';
 import { readFile } from 'node:fs/promises';
-import { loadConfig } from '../src/config.ts';
-import { CONFIG_VERSION } from '../src/migrations.ts';
-import { readShipped } from '../src/shipped-config.ts';
-import { exportTweaks } from '../src/tweaks.ts';
+import { loadConfig } from '../src/config/config.ts';
+import { CONFIG_VERSION } from '../src/config/migrations.ts';
+import { readShipped } from '../src/config/shipped-config.ts';
+import { exportTweaks } from '../src/config/tweaks.ts';
 import type { Page } from '@playwright/test';
 
 const TALON = 'config/ships/talon_interceptor.json';

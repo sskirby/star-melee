@@ -1,9 +1,9 @@
-// What the synthesizer (src/synth.ts) makes of each thing that a recipe can say, on a stand-in for the browser's audio. That
+// What the synthesizer (src/sound/synth.ts) makes of each thing that a recipe can say, on a stand-in for the browser's audio. That
 // the real one renders them all: e2e/sound.spec.ts.
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { fakeAudio, FakeNode, play, playLoop, sketch, ways, type FakeParam } from './fakes/audio.ts';
-import type { Recipe } from '../src/sound-recipe.ts';
+import type { Recipe } from '../src/config/sound-recipe.ts';
 import './chance.ts';
 
 /** Whatever is drawn by chance comes out the same: 0 the least, 0.5 the middle, 1 the most. */

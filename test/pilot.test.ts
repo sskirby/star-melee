@@ -4,19 +4,19 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { World } from '../src/sim.ts';
-import { AIPilot } from '../src/ai.ts';
+import { World } from '../src/sim/sim.ts';
+import { AIPilot } from '../src/ai/ai.ts';
 import { bombsUs, flightTime, willTrip } from '../src/ai/projectile.ts';
 import { incoming, shieldStops } from '../src/ai/threats.ts';
-import { ABILITY_TYPES } from '../src/abilities/index.ts';
+import { ABILITY_TYPES } from '../src/config/abilities/index.ts';
 import { ability } from './helpers.ts';
 import { config, still, byId, duel, ships, withAbility, hold, weightless, seated } from './arena.ts';
-import { angleOf, degrees, fromDegrees, radians, toDegrees, toRadians, turned } from '../src/angles.ts';
-import { makeRng } from '../src/util.ts';
-import { cos, sin } from '../src/trig.ts';
+import { angleOf, degrees, fromDegrees, radians, toDegrees, toRadians, turned } from '../src/maths/angles.ts';
+import { makeRng } from '../src/maths/util.ts';
+import { cos, sin } from '../src/maths/trig.ts';
 import { burstFlak, spawnProjectile } from '../src/sim/projectiles.ts';
-import type { AbilityType, DroneType, Input, ProjectileAbility, ShipConfig, Slot } from '../src/types.ts';
-import type { Projectile, Ship } from '../src/sim.ts';
+import type { AbilityType, DroneType, Input, ProjectileAbility, ShipConfig, Slot } from '../src/config/types.ts';
+import type { Projectile, Ship } from '../src/sim/sim.ts';
 
 /** A pilot that aims exactly, so a test's angles mean what they say. */
 const exact = { ...still, ai: { ...still.ai, aimErrorDegrees: degrees(0) } };

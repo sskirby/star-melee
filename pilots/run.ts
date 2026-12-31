@@ -22,7 +22,7 @@ import { COMPUTERS, pairsOf, PRACTICE_SHIPS, RATED_SHIPS, schedule, type Entrant
 import { flyAll } from './pool.ts';
 import { rate } from './ratings.ts';
 import { balanceOf } from '../tools/balance.ts';
-import type { SavedRatings } from '../src/arena-results.ts';
+import type { SavedRatings } from '../src/ai/arena-results.ts';
 
 const fail = (message: string): never => {
   console.error(message);

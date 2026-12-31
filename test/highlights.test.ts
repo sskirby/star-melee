@@ -1,15 +1,15 @@
-// Which moments of a fight are worth seeing again, and what is said of them (src/highlights.ts).
+// Which moments of a fight are worth seeing again, and what is said of them (src/replay/highlights.ts).
 // How they are played before the result: test/highlight-screens.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { byId, config, duel, hold, run, seated, still } from './arena.ts';
-import { radians } from '../src/angles.ts';
-import { FightLog, highlightsOf, type FightLoss, type FightStory, type HighlightKind } from '../src/highlights.ts';
-import { loadWorld, saveWorld } from '../src/netstate.ts';
-import { World } from '../src/sim.ts';
+import { radians } from '../src/maths/angles.ts';
+import { FightLog, highlightsOf, type FightLoss, type FightStory, type HighlightKind } from '../src/replay/highlights.ts';
+import { loadWorld, saveWorld } from '../src/sim/netstate.ts';
+import { World } from '../src/sim/sim.ts';
 import { damage, together } from '../src/sim/damage.ts';
-import type { Part } from '../src/entities.ts';
-import type { GameConfig, HighlightsConfig, NonNegative, Slot } from '../src/types.ts';
+import type { Part } from '../src/sim/entities.ts';
+import type { GameConfig, HighlightsConfig, NonNegative, Slot } from '../src/config/types.ts';
 
 const TALON = byId('talon_interceptor').name, BASTION = byId('bastion_carrier').name;
 /** Steps in this many seconds. */

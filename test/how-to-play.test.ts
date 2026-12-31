@@ -2,10 +2,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame } from './bare-game.ts';
-import { emblemOf } from '../src/fx/power-up.ts';
-import { goalIntro, LAST_TEAM } from '../src/goals.ts';
-import { powerUpEffect } from '../src/power-up-words.ts';
-import type { PowerUpKind } from '../src/types.ts';
+import { emblemOf } from '../src/render/fx/power-up.ts';
+import { goalIntro, LAST_TEAM } from '../src/melee/goals.ts';
+import { powerUpEffect } from '../src/ui/kit/power-up-words.ts';
+import type { PowerUpKind } from '../src/config/types.ts';
 
 /** With ordinary spaces. */
 const plain = (s: string): string => s.replaceAll('\u00a0', ' ');

@@ -1,8 +1,8 @@
-// The second click of a double one is only for what was there at the first (src/double-clicks.ts). That the page goes by it:
+// The second click of a double one is only for what was there at the first (src/browser/double-clicks.ts). That the page goes by it:
 // e2e/double-clicks.spec.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { clickRule, guardClicks, type Click, type Target } from '../src/double-clicks.ts';
+import { clickRule, guardClicks, type Click, type Target } from '../src/browser/double-clicks.ts';
 
 const CONTINUE = { thing: 'Continue', use: '' }, MAP = { thing: 'the map', use: '' }, BESIDE = 10;
 

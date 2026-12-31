@@ -2,15 +2,15 @@
 // Everywhere else in the tests each player is a side of their own.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { World } from '../src/sim.ts';
-import { AIPilot } from '../src/ai.ts';
+import { World } from '../src/sim/sim.ts';
+import { AIPilot } from '../src/ai/ai.ts';
 import { bombsUs } from '../src/ai/projectile.ts';
 import { beingSought } from '../src/ai/threats.ts';
-import { hashWorld, loadWorld, saveWorld } from '../src/netstate.ts';
+import { hashWorld, loadWorld, saveWorld } from '../src/sim/netstate.ts';
 import { collideWalls } from '../src/sim/fields.ts';
 import { shootDown, spawnProjectile } from '../src/sim/projectiles.ts';
-import { radians } from '../src/angles.ts';
-import type { BuffAbility, Input } from '../src/types.ts';
+import { radians } from '../src/maths/angles.ts';
+import type { BuffAbility, Input } from '../src/config/types.ts';
 import { ability } from './helpers.ts';
 import { byId, calm, game, run, ships, weightless, seated } from './arena.ts';
 

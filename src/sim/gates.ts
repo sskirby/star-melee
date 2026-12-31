@@ -5,16 +5,16 @@
 // Also swapping a ship for another in flight, on the practice range.
 // The wait and the rest are in game.json (match.gate).
 
-import { FULL_TURN, normAngle, QUARTER_TURN, radians, turned } from '../angles.ts';
+import { FULL_TURN, normAngle, QUARTER_TURN, radians, turned } from '../maths/angles.ts';
 import { flank, type AmbushPlan } from './ambush.ts';
 import { markReturning, returningCrew } from './phoenix.ts';
 import { structures } from './platforms.ts';
 import { updateWayOut } from './way-out.ts';
-import type { World } from '../sim.ts';
-import type { Gate, Point, Ship } from '../entities.ts';
-import type { ShipConfig } from '../types.ts';
-import { cos, sin } from '../trig.ts';
-import { makeRng, type Rng } from '../util.ts';
+import type { World } from './sim.ts';
+import type { Gate, Point, Ship } from './entities.ts';
+import type { ShipConfig } from '../config/types.ts';
+import { cos, sin } from '../maths/trig.ts';
+import { makeRng, type Rng } from '../maths/util.ts';
 
 /** The room a gate keeps: from the central body's surface, from the edge of any rock, and from every ship and other gate. */
 const FROM_BODY = 330, FROM_ROCKS = 90, FROM_SHIPS = 500;
@@ -133,7 +133,7 @@ function open(world: World, lost: Ship, t: number, ambush?: AmbushPlan): void {
 
 /**
  * Somewhere at random for the gate. The places to try hang only on the match and which ship was lost, not on the world's
- * own random numbers (and for an ambush, on where the others are): an online guest, who sees a guess at the fight (src/foresight.ts), then mostly sees the gate where the host will have it.
+ * own random numbers (and for an ambush, on where the others are): an online guest, who sees a guess at the fight (src/online/foresight.ts), then mostly sees the gate where the host will have it.
  */
 function clearSpot(world: World, lost: Ship, ambush?: AmbushPlan): Point {
   const lead = world.seats[world.ships.indexOf(lost)].joins ? world.ships.find((s) => s.alive && s.side === lost.side) : undefined;

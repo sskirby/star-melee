@@ -1,6 +1,6 @@
 // When the computer pilot takes its chances with an improbability drive.
 
-import type { ImprobabilityAbility } from '../types.ts';
+import type { ImprobabilityAbility } from '../config/types.ts';
 import type { AbilityRules } from './rule.ts';
 import { SHIELD_WARNING, incoming } from './threats.ts';
 

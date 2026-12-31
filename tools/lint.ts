@@ -5,7 +5,7 @@
 //
 //   node tools/lint.ts                  # everything
 //   node tools/lint.ts --fix            # and rewrite what can be rewritten, imports included
-//   node tools/lint.ts src/ai.ts        # only these files or folders
+//   node tools/lint.ts src/ai/ai.ts        # only these files or folders
 //
 // Where the plain sum says it better, allow it with the reason, at the end of a line it is on or above the first (`<!-- lint-ok ... -->` in a page):
 //
@@ -35,21 +35,21 @@ const TESTS = /^(test|e2e|live)\//;
 /** Browser tests: no rules on maths there, as much of it runs inside the page (see IN_PAGE). */
 const BROWSER_TESTS = /^(e2e|live)\//;
 /** Where the helpers are, which have to write the maths out. */
-const HELPERS = ['src/angles.ts', 'src/motion.ts', 'src/curves.ts', 'src/trig.ts', 'src/util.ts'];
+const HELPERS = ['src/maths/angles.ts', 'src/sim/motion.ts', 'src/maths/curves.ts', 'src/maths/trig.ts', 'src/maths/util.ts'];
 /** Playwright's calls whose function runs inside the page, where it can't use what this file imports. */
 const IN_PAGE = ['$eval', '$$eval', 'evaluate', 'evaluateHandle', 'evaluateAll', 'waitForFunction', 'addInitScript'];
 /** A migration that has shipped is never edited. */
-const LEFT_ALONE = ['src/migrations.ts'];
+const LEFT_ALONE = ['src/config/migrations.ts'];
 
 /** Each rule, and what to do instead. */
 export const RULES = {
-  'full-turn': 'write FULL_TURN (src/angles.ts)',
-  degrees: 'convert with fromDegrees, toRadians or toDegrees (src/angles.ts)',
-  'as-angle': 'label it with radians() or degrees() (src/angles.ts)',
-  speed: 'write speedOf or courseOf (src/motion.ts)',
-  ramp: 'write rampUp or rampDown (src/curves.ts)',
-  clamp: 'write clamp01 (src/curves.ts) or clamp (src/util.ts)',
-  wave: 'write wave (src/curves.ts), a cosine with QUARTER_TURN as its phase',
+  'full-turn': 'write FULL_TURN (src/maths/angles.ts)',
+  degrees: 'convert with fromDegrees, toRadians or toDegrees (src/maths/angles.ts)',
+  'as-angle': 'label it with radians() or degrees() (src/maths/angles.ts)',
+  speed: 'write speedOf or courseOf (src/sim/motion.ts)',
+  ramp: 'write rampUp or rampDown (src/maths/curves.ts)',
+  clamp: 'write clamp01 (src/maths/curves.ts) or clamp (src/maths/util.ts)',
+  wave: 'write wave (src/maths/curves.ts), a cosine with QUARTER_TURN as its phase',
   sleep: 'wait for what the test needs (expect, page.waitForFunction, tickUntil in e2e/fixtures.ts), not for time to pass',
   'step-in-poll': 'use tickUntil (e2e/fixtures.ts): expect.poll waits up to a second between its tries',
   color: 'name the colour in @theme in styles.css, and write that: text-gold, or var(--color-gold) inside brackets',
@@ -137,13 +137,13 @@ function checkProduct(n: Node, text: Text, report: Report): void {
   if ((over.some(isPi) && under.some(is180)) || (under.some(isPi) && over.some(is180))) {
     for (const part of chain(n)) {
       const degrees = converted(part, isPi, is180), radians = converted(part, is180, isPi);
-      if (degrees) return report('degrees', part, `fromDegrees(${text(degrees)})`, ['fromDegrees', 'src/angles.ts']);
-      if (radians) return report('degrees', part, `toDegrees(radians(${text(radians)}))`, ['toDegrees', 'src/angles.ts'], ['radians', 'src/angles.ts']);
+      if (degrees) return report('degrees', part, `fromDegrees(${text(degrees)})`, ['fromDegrees', 'src/maths/angles.ts']);
+      if (radians) return report('degrees', part, `toDegrees(radians(${text(radians)}))`, ['toDegrees', 'src/maths/angles.ts'], ['radians', 'src/maths/angles.ts']);
     }
     report('degrees', n);
   } else if ((over.some(isPi) && over.some(is(2))) || (under.some(isPi) && under.some(is(2)))) {
     const turn = chain(n).map(turnIn).find((t) => t);
-    if (turn) report('full-turn', turn, 'FULL_TURN', ['FULL_TURN', 'src/angles.ts']);
+    if (turn) report('full-turn', turn, 'FULL_TURN', ['FULL_TURN', 'src/maths/angles.ts']);
     else report('full-turn', n);
   }
 }
@@ -152,7 +152,7 @@ function checkProduct(n: Node, text: Text, report: Report): void {
 function checkLabel(n: Node, text: Text, report: Report): void {
   const type = n.typeAnnotation.typeName?.name, label = type === 'Radians' ? 'radians' : type === 'Degrees' ? 'degrees' : undefined;
   // (After `x as unknown` the helper wouldn't take it.)
-  if (label) report('as-angle', n, bare(n.expression).type === 'TSAsExpression' ? undefined : `${label}(${text(n.expression)})`, [label, 'src/angles.ts']);
+  if (label) report('as-angle', n, bare(n.expression).type === 'TSAsExpression' ? undefined : `${label}(${text(n.expression)})`, [label, 'src/maths/angles.ts']);
 }
 
 /** Whether it is the same thing each time it is read: `w.ships[0]`, not `shots.pop()`. */
@@ -165,7 +165,7 @@ function isPlace(n: Node): boolean {
 
 /** The length or the direction of one body's velocity. */
 function checkSpeed(n: Node, text: Text, report: Report): void {
-  const write = (helper: string, body: Node) => report('speed', n, isPlace(body) ? `${helper}(${text(body)})` : undefined, [helper, 'src/motion.ts']);
+  const write = (helper: string, body: Node) => report('speed', n, isPlace(body) ? `${helper}(${text(body)})` : undefined, [helper, 'src/sim/motion.ts']);
   /** The body, `s` for `s.vx` and `s.vy`. */
   const mover = (x: Node, y: Node): Node | undefined => (x.type === 'MemberExpression' && y.type === 'MemberExpression' && !x.computed && !y.computed
     && x.property.name === 'vx' && y.property.name === 'vy' && text(x.object) === text(y.object) ? x.object : undefined);
@@ -201,13 +201,13 @@ function checkLimits(n: Node, text: Text, report: Report): void {
   const low = least ?? (most && bound(most.other, 'max')), high = most ?? (least && bound(least.other, 'min'));
   if (low && high && low.value < high.value) {
     const inner = text((most ? low : high).other);
-    if (low.value === 0 && high.value === 1) report('clamp', n, `clamp01(${inner})`, ['clamp01', 'src/curves.ts']);
-    else report('clamp', n, `clamp(${inner}, ${low.value}, ${high.value})`, ['clamp', 'src/util.ts']);
+    if (low.value === 0 && high.value === 1) report('clamp', n, `clamp01(${inner})`, ['clamp01', 'src/maths/curves.ts']);
+    else report('clamp', n, `clamp(${inner}, ${low.value}, ${high.value})`, ['clamp', 'src/maths/util.ts']);
   } else if (most?.value === 1 && isBinary(most.other, '/') && called(bare(most.other.right)) !== 'max') { // (divided by the largest of something, it scales that down to a limit)
-    report('ramp', n, `rampUp(${text(most.other.left)}, ${text(most.other.right)})`, ['rampUp', 'src/curves.ts']);
+    report('ramp', n, `rampUp(${text(most.other.left)}, ${text(most.other.right)})`, ['rampUp', 'src/maths/curves.ts']);
   } else if (least?.value === 0 && isBinary(least.other, '-') && isNumber(least.other.left, 1)) {
     const share = bare(least.other.right);
-    if (isBinary(share, '/')) report('ramp', n, `rampDown(${text(share.left)}, ${text(share.right)})`, ['rampDown', 'src/curves.ts']);
+    if (isBinary(share, '/')) report('ramp', n, `rampDown(${text(share.left)}, ${text(share.right)})`, ['rampDown', 'src/maths/curves.ts']);
   }
 }
 

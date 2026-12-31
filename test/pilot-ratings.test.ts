@@ -11,8 +11,8 @@ import { COMPUTERS, flyBout, MAX_SECONDS, pairsOf, PRACTICE_SHIPS, RATED_SHIPS, 
 import { flyAll, ThinkingTime } from '../pilots/pool.ts';
 import { rate } from '../pilots/ratings.ts';
 import { loadRoster } from '../tools/fights.ts';
-import { makeRng } from '../src/util.ts';
-import { SLOTS } from '../src/abilities/index.ts';
+import { makeRng } from '../src/maths/util.ts';
+import { SLOTS } from '../src/config/abilities/index.ts';
 
 const at = (file: string) => new URL(`../pilots/${file}`, import.meta.url);
 const hunter: Entrant = { name: 'hunter', code: await readFile(at('examples/hunter.js'), 'utf8') };

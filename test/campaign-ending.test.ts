@@ -1,10 +1,10 @@
-// What is said once a campaign is over (`recapFacts` in src/campaign-words.ts), on the result screen of the real game (test/campaign-game.ts).
+// What is said once a campaign is over (`recapFacts` in src/campaign/campaign-words.ts), on the result screen of the real game (test/campaign-game.ts).
 // What unlocks for the next one: test/campaign-starts.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { Campaign } from '../src/campaign.ts';
-import { StartsStore } from '../src/campaign-starts.ts';
-import { recapFacts } from '../src/campaign-words.ts';
+import type { Campaign } from '../src/campaign/campaign.ts';
+import { StartsStore } from '../src/campaign/campaign-starts.ts';
+import { recapFacts } from '../src/campaign/campaign-words.ts';
 import { campaign, inPlanetBattle, lose, planetWon } from './campaign-game.ts';
 
 const say = (c: Campaign, what: string, fewest?: number): string | undefined => recapFacts(c, fewest).find(([is]) => is === what)?.[1];

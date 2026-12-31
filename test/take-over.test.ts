@@ -1,16 +1,16 @@
 // Two players who fly the campaign's battles together at one keyboard, and what a player gets when their ship is lost with
-// none in reserve: one that the crew flies (src/modes/campaign.ts), in the real game (test/bare-game.ts).
+// none in reserve: one that the crew flies (src/match/modes/campaign.ts), in the real game (test/bare-game.ts).
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { setOut } from './campaign-game.ts';
 import { openGame, type BareGame } from './bare-game.ts';
-import { AIPilot } from '../src/ai.ts';
-import { Replay } from '../src/replay.ts';
-import { saveWorld } from '../src/netstate.ts';
-import { guardsNow, walkAway } from '../src/quests.ts';
-import { normAngle, radians, turned } from '../src/angles.ts';
-import type { Campaign } from '../src/campaign.ts';
-import type { World } from '../src/sim.ts';
+import { AIPilot } from '../src/ai/ai.ts';
+import { Replay } from '../src/replay/replay.ts';
+import { saveWorld } from '../src/sim/netstate.ts';
+import { guardsNow, walkAway } from '../src/campaign/quests.ts';
+import { normAngle, radians, turned } from '../src/maths/angles.ts';
+import type { Campaign } from '../src/campaign/campaign.ts';
+import type { World } from '../src/sim/sim.ts';
 import { equip, wellEquipped } from './helpers.ts';
 
 const SHIPS = ['starwing_brawler', 'chrome_raider', 'iron_swarm', 'kharr_raptor'];

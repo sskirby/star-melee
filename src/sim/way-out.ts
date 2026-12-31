@@ -1,14 +1,14 @@
 // Leaving a fight (WorldOptions.wayOut): a side calls for a gate, which opens some way off and then stands open for as long as
 // the fight goes on. Its ships that reach it are away, with the crew they have. Those that don't may still be lost, or win.
-// Once it is called, none of its others come in. Computer pilots fly to it by themselves (src/ai.ts).
+// Once it is called, none of its others come in. Computer pilots fly to it by themselves (src/ai/ai.ts).
 
-import { FULL_TURN, radians, type Radians } from '../angles.ts';
-import { cos, sin } from '../trig.ts';
+import { FULL_TURN, radians, type Radians } from '../maths/angles.ts';
+import { cos, sin } from '../maths/trig.ts';
 import { endAll } from './damage.ts';
 import { structures } from './platforms.ts';
-import type { World } from '../sim.ts';
-import type { Gate, Point, Ship } from '../entities.ts';
-import type { WayOutConfig } from '../types.ts';
+import type { World } from './sim.ts';
+import type { Gate, Point, Ship } from './entities.ts';
+import type { WayOutConfig } from '../config/types.ts';
 
 /** How many ways to try from the ship, all round. */
 const WAYS = 32;

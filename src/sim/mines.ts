@@ -4,15 +4,15 @@
 // there. Shooting it does the same at once, and so does a rock that hits it, which the blast hurts too. Drones that touch one
 // do nothing to it, and nothing pushes it.
 
-import { FULL_TURN, radians, turned, turnIn } from '../angles.ts';
-import { drain } from '../curves.ts';
-import { makeRng } from '../util.ts';
+import { FULL_TURN, radians, turned, turnIn } from '../maths/angles.ts';
+import { drain } from '../maths/curves.ts';
+import { makeRng } from '../maths/util.ts';
 import { afterTurns, isExposed, isWhole, NOBODY } from './common.ts';
 import { damage, damageAsteroid } from './damage.ts';
 import { placeInOrbit } from './launch.ts';
-import type { World } from '../sim.ts';
-import type { EveryField, Mine } from '../entities.ts';
-import type { MineConfig } from '../types.ts';
+import type { World } from './sim.ts';
+import type { EveryField, Mine } from './entities.ts';
+import type { MineConfig } from '../config/types.ts';
 
 /** How many mines there are. */
 export interface Minefield { count: number; spec: MineConfig }

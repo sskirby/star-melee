@@ -1,4 +1,4 @@
-// The hull of a ship that is hit lights up for a moment (src/fx/hit-flash.ts).
+// The hull of a ship that is hit lights up for a moment (src/render/fx/hit-flash.ts).
 import { test, expect, openGame, noPixels, noReflections } from './fixtures.ts';
 
 test.use({ viewport: { width: 640, height: 400 } });

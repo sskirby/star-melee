@@ -1,4 +1,4 @@
-// The pilot arena's saved fights (src/saved-fight.ts) play again as they were flown, and its results name pilots that are there.
+// The pilot arena's saved fights (src/replay/saved-fight.ts) play again as they were flown, and its results name pilots that are there.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
@@ -8,11 +8,11 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { still, weightless } from './arena.ts';
 import { flyBout, type Entrant } from '../pilots/bouts.ts';
-import { ARENA_PILOTS, RATED, WATCHED, type SavedRatings } from '../src/arena-results.ts';
-import { GuestPilot } from '../src/guest-pilot.ts';
-import { Replay } from '../src/replay.ts';
-import { LONGEST_FIGHT, packKeys, recordingOf, unpackKeys, winnerOf, type SavedFight, type SavedFights } from '../src/saved-fight.ts';
-import { World } from '../src/sim.ts';
+import { ARENA_PILOTS, RATED, WATCHED, type SavedRatings } from '../src/ai/arena-results.ts';
+import { GuestPilot } from '../src/ai/guest-pilot.ts';
+import { Replay } from '../src/replay/replay.ts';
+import { LONGEST_FIGHT, packKeys, recordingOf, unpackKeys, winnerOf, type SavedFight, type SavedFights } from '../src/replay/saved-fight.ts';
+import { World } from '../src/sim/sim.ts';
 import { arenaBouts, flyArenaFights, goesAsItDid } from '../tools/arena-fights.ts';
 import { loadRoster } from '../tools/fights.ts';
 

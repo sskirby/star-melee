@@ -1,7 +1,7 @@
-// A stand-in for the GPU, for the real Renderer (src/render.ts) under plain Node: only what making a Renderer,
+// A stand-in for the GPU, for the real Renderer (src/render/render.ts) under plain Node: only what making a Renderer,
 // resizing it, handing it on and keeping its scene up to date ask for. It draws nothing and compiles no shader.
 import * as THREE from 'three';
-import type { Gpu } from '../../src/render.ts';
+import type { Gpu } from '../../src/render/render.ts';
 
 export function fakeGpu(): Gpu {
   let ratio = 1;

@@ -2,8 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { room, shipped, wait } from './room.ts';
-import type { Channel } from '../src/net.ts';
-import { rampUp } from '../src/curves.ts';
+import type { Channel } from '../src/online/net.ts';
+import { rampUp } from '../src/maths/curves.ts';
 import { duelUnderway, inStep, waitsForGuest } from './online-room.ts';
 
 test('a big message still arriving counts as hearing from the other side, however slow the link', async () => {

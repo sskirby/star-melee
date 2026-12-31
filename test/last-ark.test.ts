@@ -1,16 +1,16 @@
-// The wreck of the player's last ark (src/last-ark.ts): what a lost campaign leaves, the wreck on the next map, and the real game.
+// The wreck of the player's last ark (src/campaign/last-ark.ts): what a lost campaign leaves, the wreck on the next map, and the real game.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { setOut } from './campaign-game.ts';
 import { type BareGame, openGame } from './bare-game.ts';
-import { modChoices } from '../src/ark-mods.ts';
-import { Campaign, campaignRules, type CampaignRules, type CampaignState, parseCampaign, type Place } from '../src/campaign.ts';
-import { foeName } from '../src/campaign-battle.ts';
-import { actionsAt, hexInfo, outcomeText } from '../src/campaign-words.ts';
-import { loadConfig } from '../src/config.ts';
-import { type LastArk, leftBy } from '../src/last-ark.ts';
-import { hexDistance } from '../src/hex.ts';
-import type { QuestState } from '../src/quests.ts';
+import { modChoices } from '../src/campaign/ark-mods.ts';
+import { Campaign, campaignRules, type CampaignRules, type CampaignState, parseCampaign, type Place } from '../src/campaign/campaign.ts';
+import { foeName } from '../src/campaign/campaign-battle.ts';
+import { actionsAt, hexInfo, outcomeText } from '../src/campaign/campaign-words.ts';
+import { loadConfig } from '../src/config/config.ts';
+import { type LastArk, leftBy } from '../src/campaign/last-ark.ts';
+import { hexDistance } from '../src/maths/hex.ts';
+import type { QuestState } from '../src/campaign/quests.ts';
 import { equip, readJson } from './helpers.ts';
 
 const loaded = loadConfig(readJson), { ships, gauntlet: { upgrades } } = loaded, rules = campaignRules(loaded);

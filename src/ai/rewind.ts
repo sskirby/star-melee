@@ -1,6 +1,6 @@
 // When the computer pilot rewinds.
 
-import type { RewindAbility } from '../types.ts';
+import type { RewindAbility } from '../config/types.ts';
 import type { AbilityRules } from './rule.ts';
 import { JUMP_WARNING, incoming } from './threats.ts';
 

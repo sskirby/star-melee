@@ -4,15 +4,15 @@
 // leaves too. Beating the escort doesn't end it. In a match between two teams (`wins`), it is over as soon as so many were stopped,
 // or too many got away for that, and whoever has no ship left has lost, the escort too. Nobody flies the transports, and nothing pushes them off their way.
 
-import { HALF_TURN, radians } from '../angles.ts';
-import { cos, sin } from '../trig.ts';
+import { HALF_TURN, radians } from '../maths/angles.ts';
+import { cos, sin } from '../maths/trig.ts';
 import { SIZE } from './gates.ts';
 import { flyOff } from './hold-out.ts';
-import type { World } from '../sim.ts';
-import type { Convoy, Point, Transport } from '../entities.ts';
-import type { ConvoyConfig } from '../types.ts';
+import type { World } from './sim.ts';
+import type { Convoy, Point, Transport } from './entities.ts';
+import type { ConvoyConfig } from '../config/types.ts';
 
-/** The transports of one side. `wins`: how many of them the others have to stop to win (default: as many as they can, src/campaign-battle.ts). */
+/** The transports of one side. `wins`: how many of them the others have to stop to win (default: as many as they can, src/campaign/campaign-battle.ts). */
 export interface ConvoyPlan { side: number; count: number; spec: ConvoyConfig; wins?: number }
 
 /** How far it is from gate to gate, as a share of the arena's width: over half of it, so that the way across is longer than round the back. */

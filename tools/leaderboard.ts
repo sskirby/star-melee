@@ -17,14 +17,15 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { asSentRun, type SentRun } from '../src/sent-run.ts';
-import type { PlayedRun } from '../src/gauntlet-replay.ts';
-import type { DayRun } from '../src/day.ts';
+import { asSentRun, type SentRun } from '../src/leaderboard/sent-run.ts';
+import type { PlayedRun } from '../src/leaderboard/gauntlet-replay.ts';
+import type { DayRun } from '../src/leaderboard/day.ts';
 import { ERASE } from '../services/leaderboard/erase.ts';
 import { balanceOf } from './balance.ts';
 import { connectTo, type Query } from './cloudflare.ts';
 import { report } from '../services/shared/report.ts';
 import type { Verdict } from './replay-run.ts';
+import { fileOf } from './release-files.ts';
 
 /** What Cloudflare calls both the service and its database. */
 const NAME = 'star-melee-leaderboard';
@@ -185,9 +186,9 @@ export function check(repo: string, runs: Waiting[], { main, first, good = JSON.
         throw e;
       }
     }
-    if (!existsSync(path.join(game, 'src/gauntlet-replay.ts'))) return { id, problem: 'a release from before there was a leaderboard' };
+    if (!fileOf(game, 'replay')) return { id, problem: 'a release from before there was a leaderboard' };
     // (Such a release would take no notice of the day, and play whatever the sender chose.)
-    if (run.day !== undefined && !existsSync(path.join(game, 'src/day.ts'))) return { id, problem: 'a release from before there were daily runs' };
+    if (run.day !== undefined && !fileOf(game, 'day')) return { id, problem: 'a release from before there were daily runs' };
     const played = spawnSync(process.execPath, [path.join(import.meta.dirname, 'replay-run.ts'), game], { input: JSON.stringify({ ...run, of }), encoding: 'utf8', timeout: replaySeconds * 1000, killSignal: 'SIGKILL' });
     if ((played.error as NodeJS.ErrnoException | undefined)?.code === 'ETIMEDOUT') return { id, problem: 'its replay takes too long', broken: true };
     // The run's doing, the machine's (out of memory, say) or ours: that release doesn't load. Either way the others still have to be checked.

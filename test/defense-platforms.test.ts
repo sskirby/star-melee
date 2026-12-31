@@ -2,14 +2,14 @@
 // game.json centralBody.defensePlatforms). What they share with the campaign's is in test/platforms.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { radians } from '../src/angles.ts';
-import { AIPilot } from '../src/ai.ts';
-import { hashWorld, loadWorld, saveWorld } from '../src/netstate.ts';
+import { radians } from '../src/maths/angles.ts';
+import { AIPilot } from '../src/ai/ai.ts';
+import { hashWorld, loadWorld, saveWorld } from '../src/sim/netstate.ts';
 import { damage } from '../src/sim/damage.ts';
-import { World } from '../src/sim.ts';
+import { World } from '../src/sim/sim.ts';
 import { byId, config, hold, oneBody, run, weightless } from './arena.ts';
 import { ability } from './helpers.ts';
-import type { DefensePlatformConfig, GameConfig, Skill } from '../src/types.ts';
+import type { DefensePlatformConfig, GameConfig, Skill } from '../src/config/types.ts';
 
 const shipped = config.centralBody.defensePlatforms!;
 const pair = [byId('iron_swarm'), byId('chrome_raider')];

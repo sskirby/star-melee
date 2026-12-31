@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Plays the fight that came along with an error in Sentry again, to see it fail (src/fight-report.ts):
+// Plays the fight that came along with an error in Sentry again, to see it fail (src/replay/fight-report.ts):
 //
 //   node tools/replay-fight.ts STAR-MELEE-M          # the latest report of this issue
 //   node tools/replay-fight.ts <a link to an issue, or an event's id>
@@ -15,8 +15,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { text } from 'node:stream/consumers';
 import { parseArgs } from 'node:util';
-import { loadConfig } from '../src/config.ts';
-import { playAgain, readFight, type Difference, type PlayedAgain, type Rules } from '../src/fight-report.ts';
+import { loadConfig } from '../src/config/config.ts';
+import { playAgain, readFight, type Difference, type PlayedAgain, type Rules } from '../src/replay/fight-report.ts';
 import { quoted } from './new-errors.ts';
 
 const root = path.join(import.meta.dirname, '..');

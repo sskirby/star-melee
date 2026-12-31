@@ -356,7 +356,7 @@ test('after a real reset of the GPU the sky and the ships are as bright as befor
   expect((await built(2))[1], 'shaders built for a match just like the last').toBe(0);
   const before = await look();
   expect(before.ship, 'the ship is lit').toBeGreaterThan(20);
-  // The deep blue of EMPTY_SPACE (src/skygen.ts), which the nebulas are painted to go with, as it comes out on the screen.
+  // The deep blue of EMPTY_SPACE (src/render/textures/skygen.ts), which the nebulas are painted to go with, as it comes out on the screen.
   [4, 9, 31].forEach((v, i) => expect(Math.abs(before.empty[i] - v), `empty space is ${before.empty}`).toBeLessThan(2));
   const firstFrame = await page.evaluate(async () => {
     const k = window.starMelee, r = k.renderer, { canvas, gl } = r;

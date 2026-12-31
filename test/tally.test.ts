@@ -1,8 +1,8 @@
-// The running score over rematches (src/tally.ts).
+// The running score over rematches (src/match/tally.ts).
 import './chance.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { checkTally, forThese, matchesIn, NO_TALLY, packTally, unpackTally, withResult, type Tally } from '../src/tally.ts';
+import { checkTally, forThese, matchesIn, NO_TALLY, packTally, unpackTally, withResult, type Tally } from '../src/match/tally.ts';
 
 /** The score once matches between these were won by the `winners` (their places, or -1 for a draw), after the matches `from`. */
 const played = (winners: number[], who: string[], from: Tally = NO_TALLY) => winners.reduce(withResult, forThese(from, who));

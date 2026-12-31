@@ -38,7 +38,7 @@ import novaAscendant from '../../config/ships/nova_ascendant.json' with { type: 
 import basilicaDreadnought from '../../config/ships/basilica_dreadnought.json' with { type: 'json' };
 import hiveKraken from '../../config/ships/hive_kraken.json' with { type: 'json' };
 import zealotLantern from '../../config/ships/zealot_lantern.json' with { type: 'json' };
-import type { GauntletFight, ShipConfig } from '../../src/types.ts';
+import type { GauntletFight, ShipConfig } from '../../src/config/types.ts';
 
 export const FIGHTS = gauntlet.fights as unknown as readonly Pick<GauntletFight, 'score'>[];
 export const SHIPS: readonly Pick<ShipConfig, 'id' | 'score'>[] = [

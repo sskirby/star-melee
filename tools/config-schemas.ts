@@ -1,11 +1,11 @@
 // Makes the JSON schemas in schemas/ from the config types in src/, so the types are the
 // only place that says what a config file may hold. The game checks every file it loads
-// against them (src/schema.ts), and editors use them for autocomplete (.vscode/settings.json).
+// against them (src/config/schema.ts), and editors use them for autocomplete (.vscode/settings.json).
 // tools/write-docs.ts writes them; test/schema.test.ts fails while they are out of date.
 import { fileURLToPath } from 'node:url';
 import { createGenerator } from 'ts-json-schema-generator';
-import { ABILITY_DEFAULTS, BURST_DEFAULTS, SHIP_DEFAULTS } from '../src/config-defaults.ts';
-import type { Schema } from '../src/schema.ts';
+import { ABILITY_DEFAULTS, BURST_DEFAULTS, SHIP_DEFAULTS } from '../src/config/config-defaults.ts';
+import type { Schema } from '../src/config/schema.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 
@@ -32,7 +32,7 @@ const DEFAULTS: Record<string, object> = {
 
 /** Every schema file's name and text. */
 export function configSchemas(): Record<string, string> {
-  const generator = createGenerator({ path: `${root}src/types.ts`, tsconfig: `${root}tsconfig.json`, skipTypeCheck: true, topRef: false });
+  const generator = createGenerator({ path: `${root}src/config/types.ts`, tsconfig: `${root}tsconfig.json`, skipTypeCheck: true, topRef: false });
   return Object.fromEntries(Object.entries(FILES).map(([file, type]) => {
     const schema = generator.createSchema(type) as Schema;
     const definitions = schema.definitions ?? {};

@@ -1,8 +1,8 @@
 // Shots: launching volleys, flying (homing, orbiting, returning), and what
 // they do when they burst, explode, stop or hit.
 
-import { FULL_TURN, HALF_TURN, angleOf, degrees, normAngle, radians, times, toRadians, turned, turnIn, within, type Radians } from '../angles.ts';
-import { courseOf, kick, limitSpeed, setCourse, speedAlong, speedOf, turnToward } from '../motion.ts';
+import { FULL_TURN, HALF_TURN, angleOf, degrees, normAngle, radians, times, toRadians, turned, turnIn, within, type Radians } from '../maths/angles.ts';
+import { courseOf, kick, limitSpeed, setCourse, speedAlong, speedOf, turnToward } from './motion.ts';
 import { afterTurns, isCloaked, isExposed, isLoose, type ShotLaunch } from './common.ts';
 import { applyStatus, shotLifetime } from './ships.ts';
 import { hullId, oncePerHull } from './flagship.ts';
@@ -13,12 +13,12 @@ import { updateClaw } from './claw.ts';
 import { flakHits, paceOf } from './fields.ts';
 import { damage, damageShip, damageAsteroid, destroyAsteroid, isGuarded, shotBy, together, BLAST } from './damage.ts';
 import { structures } from './platforms.ts';
-import { cos, hypot, sin } from '../trig.ts';
-import { proximityOf, volleyGroups } from '../abilities/projectile.ts';
-import type { World } from '../sim.ts';
-import type { ProjectileAbility } from '../types.ts';
-import type { Blast, Body, ChainReaction, EveryField, Projectile, Ship, SolidBody, Target, Turns, Zone } from '../entities.ts';
-import { rampDown } from '../curves.ts';
+import { cos, hypot, sin } from '../maths/trig.ts';
+import { proximityOf, volleyGroups } from '../config/abilities/projectile.ts';
+import type { World } from './sim.ts';
+import type { ProjectileAbility } from '../config/types.ts';
+import type { Blast, Body, ChainReaction, EveryField, Projectile, Ship, SolidBody, Target, Turns, Zone } from './entities.ts';
+import { rampDown } from '../maths/curves.ts';
 
 export function updateProjectile(world: World, p: Projectile): void {
   const dt = world.dt;

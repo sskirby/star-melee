@@ -1,10 +1,10 @@
-// How the wrecks on the campaign's map are drawn (src/campaign-pictures.ts), on a context that only notes what is painted.
+// How the wrecks on the campaign's map are drawn (src/campaign/ui/campaign-pictures.ts), on a context that only notes what is painted.
 // How the map looks as a whole: e2e/campaign.spec.ts.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import './chance.ts';
-import { brokenShip } from '../src/campaign-pictures.ts';
+import { brokenShip } from '../src/campaign/ui/campaign-pictures.ts';
 
 type Draw = (g: CanvasRenderingContext2D) => void;
 

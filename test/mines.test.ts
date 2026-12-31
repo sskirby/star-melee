@@ -1,16 +1,16 @@
 // Minefields (src/sim/mines.ts): when mines blow up, on whom, and what flies through them. And where the campaign has them.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { AIPilot } from '../src/ai.ts';
-import { radians } from '../src/angles.ts';
-import { Campaign, campaignRules } from '../src/campaign.ts';
-import { hexInfo } from '../src/campaign-words.ts';
-import { loadConfig } from '../src/config.ts';
-import { hashWorld, loadWorld, saveWorld } from '../src/netstate.ts';
-import { World } from '../src/sim.ts';
+import { AIPilot } from '../src/ai/ai.ts';
+import { radians } from '../src/maths/angles.ts';
+import { Campaign, campaignRules } from '../src/campaign/campaign.ts';
+import { hexInfo } from '../src/campaign/campaign-words.ts';
+import { loadConfig } from '../src/config/config.ts';
+import { hashWorld, loadWorld, saveWorld } from '../src/sim/netstate.ts';
+import { World } from '../src/sim/sim.ts';
 import { damage } from '../src/sim/damage.ts';
 import { updateMines } from '../src/sim/mines.ts';
-import type { Count, MineConfig } from '../src/types.ts';
+import type { Count, MineConfig } from '../src/config/types.ts';
 import { byId, run, weightless, seated } from './arena.ts';
 import { worldOf } from './campaign-player.ts';
 import { openGame } from './bare-game.ts';

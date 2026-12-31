@@ -4,8 +4,8 @@
 import { test, expect, hold, openGame, waitForGame, noPixels, TWEAKS_KEY } from './fixtures.ts';
 import type { Page } from '@playwright/test';
 import type { Peer as PeerType } from 'peerjs';
-import { PROTOCOL_VERSION } from '../src/protocol.ts';
-import type { NetLink } from '../src/net.ts';
+import { PROTOCOL_VERSION } from '../src/online/protocol.ts';
+import type { NetLink } from '../src/online/net.ts';
 import { fakeLink } from './fakes/relay-link.ts';
 import { scriptedPeerJsScript } from './fakes/scripted-peerjs.ts';
 import { errorsSent, logsSent, sendNow } from './sentry-reports.ts';
@@ -166,7 +166,7 @@ test('the buttons and lines that come up when the other player is gone: who stil
   await fakeLink(page, '__link', '__relay');
   await page.evaluate(() => {
     const k = window.starMelee;
-    k.connectOnline(window.__link as unknown as NetLink, -1, 'QWXYZ'); // (SPECTATOR in src/protocol.ts)
+    k.connectOnline(window.__link as unknown as NetLink, -1, 'QWXYZ'); // (SPECTATOR in src/online/protocol.ts)
     window.__link.deliver({ type: 'view', mode: 'duel', arena: { hazards: 'normal', rule: null }, menu: true, waiting: true, picks: k.picks.map((p) => ({ ship: p.ship, ready: false, budget: p.budget, team: p.team })) });
   });
   await page.click('#btn-take-seat');

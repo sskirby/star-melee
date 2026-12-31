@@ -4,8 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, words, type BareGame } from './bare-game.ts';
 import { browser, meet, type Room } from './room.ts';
-import type { NetLink } from '../src/net.ts';
-import { SPECTATOR } from '../src/protocol.ts';
+import type { NetLink } from '../src/online/net.ts';
+import { SPECTATOR } from '../src/online/protocol.ts';
 import type { FakeGame } from './fakes/game.ts';
 
 const NAMES = ['Ana', 'Bo', 'Cy', 'Di', 'Ed'];

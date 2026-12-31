@@ -1,5 +1,5 @@
-// Enough of a browser's canvas for src/models.ts to build ships, and
-// src/explosions.ts to blow them up, under plain Node: textures are made but never hold a picture.
+// Enough of a browser's canvas for src/render/models/models.ts to build ships, and
+// src/render/explosions.ts to blow them up, under plain Node: textures are made but never hold a picture.
 
 /** Stands in for a canvas's getContext: takes what is drawn and forgets it. */
 export const pictureless = () => ({

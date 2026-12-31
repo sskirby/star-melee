@@ -1,20 +1,20 @@
-// What a guest sees of an online game: the fight ahead of the host's word (src/foresight.ts), in a room with a lag.
+// What a guest sees of an online game: the fight ahead of the host's word (src/online/foresight.ts), in a room with a lag.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { room, type Room } from './room.ts';
 import { fakeSound } from './fakes/synth.ts';
 import { byId, duel } from './arena.ts';
 import { ability } from './helpers.ts';
-import { together } from '../src/foresight.ts';
-import { radians } from '../src/angles.ts';
+import { together } from '../src/online/foresight.ts';
+import { radians } from '../src/maths/angles.ts';
 import { NOBODY } from '../src/sim/common.ts';
 import { placePlatforms } from '../src/sim/platforms.ts';
 import { spawnProjectile } from '../src/sim/projectiles.ts';
-import type { Input } from '../src/types.ts';
-import type { World } from '../src/sim.ts';
-import type { SimEvent } from '../src/entities.ts';
+import type { Input } from '../src/config/types.ts';
+import type { World } from '../src/sim/sim.ts';
+import type { SimEvent } from '../src/sim/entities.ts';
 import type { FakeGame } from './fakes/game.ts';
-import { speedOf } from '../src/motion.ts';
+import { speedOf } from '../src/sim/motion.ts';
 
 const WAY = 0.075; // seconds one way
 const keys = (held: Partial<Input> = {}): Input => ({ thrust: false, left: false, right: false, primary: false, secondary: false, ...held });

@@ -1,15 +1,14 @@
 // The rules that only the ships' signatures use (`signature` in config/ships), in the fight.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { loadConfig } from '../src/config.ts';
-import { withChange } from '../src/improvements.ts';
-import { AIPilot } from '../src/ai.ts';
+import { loadConfig, withChange } from '../src/config/config.ts';
+import { AIPilot } from '../src/ai/ai.ts';
 import { wantGuard } from '../src/ai/summon.ts';
 import { beamOnMe } from '../src/ai/threats.ts';
 import { runOut, spawnProjectile } from '../src/sim/projectiles.ts';
 import { ability, readJson, shipById } from './helpers.ts';
 import { byId, duel, run, weightless, withAbility, seated } from './arena.ts';
-import { World } from '../src/sim.ts';
+import { World } from '../src/sim/sim.ts';
 import { isPowered, useAbility } from '../src/sim/abilities.ts';
 import { fireBeam } from '../src/sim/beams.ts';
 import { damageShip, settle } from '../src/sim/damage.ts';
@@ -17,10 +16,10 @@ import { updateDrone } from '../src/sim/drones.ts';
 import { collideWalls, openWayBack, paceOf, TEAR_CLOSES } from '../src/sim/fields.ts';
 import { afterTurns } from '../src/sim/common.ts';
 import { flyOn } from '../src/sim/ships.ts';
-import { hashWorld, loadWorld, saveWorld } from '../src/netstate.ts';
-import type { Drone, Projectile, Ship } from '../src/entities.ts';
-import { fromDegrees, toDegrees } from '../src/angles.ts';
-import { courseOf } from '../src/motion.ts';
+import { hashWorld, loadWorld, saveWorld } from '../src/sim/netstate.ts';
+import type { Drone, Projectile, Ship } from '../src/sim/entities.ts';
+import { fromDegrees, toDegrees } from '../src/maths/angles.ts';
+import { courseOf } from '../src/sim/motion.ts';
 
 const shipped = loadConfig(readJson), { ships } = shipped;
 /** This ship with its signature. */

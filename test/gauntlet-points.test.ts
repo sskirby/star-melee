@@ -1,11 +1,11 @@
-// What a win's points were made of (src/gauntlet-points.ts), and the line of them between two fights.
+// What a win's points were made of (src/gauntlet/gauntlet-points.ts), and the line of them between two fights.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame } from './bare-game.ts';
 import { inALine } from './helpers.ts';
-import { GauntletRun } from '../src/gauntlet.ts';
-import { pointsParts } from '../src/gauntlet-points.ts';
-import type { StopKind, Skill } from '../src/types.ts';
+import { GauntletRun } from '../src/gauntlet/gauntlet.ts';
+import { pointsParts } from '../src/gauntlet/gauntlet-points.ts';
+import type { StopKind, Skill } from '../src/config/types.ts';
 
 /** The numbers in the parts, added up: "Easy pilot 100, weaker ship −12, crew left +31". */
 const sum = (parts: string) => parts.split(', ').reduce((n, part) => n + Number(part.split(' ').at(-1)!.replace('−', '-').replace(/[+,]/g, '')), 0);

@@ -3,19 +3,19 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MAX_BODIES, World } from '../src/sim.ts';
-import { AIPilot } from '../src/ai.ts';
-import { rollTheme } from '../src/theme.ts';
+import { MAX_BODIES, World } from '../src/sim/sim.ts';
+import { AIPilot } from '../src/ai/ai.ts';
+import { rollTheme } from '../src/sim/theme.ts';
 import { damage, destroyAsteroid } from '../src/sim/damage.ts';
-import { HAZARD_LEVELS, hazardMultiplier, withHazardLevel } from '../src/hazard-level.ts';
-import { normalizeShip } from '../src/config.ts';
+import { HAZARD_LEVELS, hazardMultiplier, withHazardLevel } from '../src/sim/hazard-level.ts';
+import { normalizeShip } from '../src/config/config.ts';
 import { ability } from './helpers.ts';
 import { config, ships, game, calm, still, weightless, byId, duel, run, withAbility } from './arena.ts';
-import type { Drone, Projectile, Ship } from '../src/sim.ts';
-import type { Input, ShipConfig, Slot } from '../src/types.ts';
-import { normAngle, radians } from '../src/angles.ts';
-import { speedOf, courseOf } from '../src/motion.ts';
-import { loadWorld, saveWorld } from '../src/netstate.ts';
+import type { Drone, Projectile, Ship } from '../src/sim/sim.ts';
+import type { Input, ShipConfig, Slot } from '../src/config/types.ts';
+import { normAngle, radians } from '../src/maths/angles.ts';
+import { speedOf, courseOf } from '../src/sim/motion.ts';
+import { loadWorld, saveWorld } from '../src/sim/netstate.ts';
 
 test('every ship config loads with both abilities', () => {
   assert.ok(ships.length >= 2);
@@ -797,7 +797,7 @@ function* fought(i: number, seconds: number) {
   for (let n = 0; n < seconds / w.dt; n++) { w.step(pilots.map((p) => p.update())); yield w; }
 }
 
-// Things of one kind that differ in which fields they have, or in their order, make every step much slower (EveryField, src/entities.ts).
+// Things of one kind that differ in which fields they have, or in their order, make every step much slower (EveryField, src/sim/entities.ts).
 test('all things of a kind have the same fields in the same order, whatever happens in a fight', () => {
   const orders = fieldOrders((function* () { for (let i = 0; i < ships.length; i++) yield* fought(i, 15); })()); // (one test for all ships, as this takes a few seconds)
   for (const kind of ['ship', 'asteroid', 'projectile', 'drone']) assert.ok(orders[kind], `no ${kind}`);

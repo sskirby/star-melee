@@ -1,8 +1,8 @@
-// The two teams of a melee before they fight (src/fleets.ts): who is on which side, and the ships and budget of each.
+// The two teams of a melee before they fight (src/melee/fleets.ts): who is on which side, and the ships and budget of each.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkFleets, drawFleet, fitFleets, keptOf, sideBudget, sideSizes, takeSides, toggleKept, type SideFleet } from '../src/fleets.ts';
-import { teamFits } from '../src/teams.ts';
+import { checkFleets, drawFleet, fitFleets, keptOf, sideBudget, sideSizes, takeSides, toggleKept, type SideFleet } from '../src/melee/fleets.ts';
+import { teamFits } from '../src/fight-setup/teams.ts';
 import { ships } from './arena.ts';
 import { shipped } from './room.ts';
 

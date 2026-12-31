@@ -12,9 +12,9 @@
 
 import { performance, PerformanceObserver } from 'node:perf_hooks';
 import v8 from 'node:v8';
-import { World } from '../src/sim.ts';
-import { AIPilot } from '../src/ai.ts';
-import { hashWorld } from '../src/netstate.ts';
+import { World } from '../src/sim/sim.ts';
+import { AIPilot } from '../src/ai/ai.ts';
+import { hashWorld } from '../src/sim/netstate.ts';
 import { loadRoster } from './fights.ts';
 
 const STEPS = Number(process.argv[2]) || 1800;

@@ -13,25 +13,25 @@ import { changedLines, failingIn, inRounds, inTurn, MANY, node, planned, SLOW, s
 const diffOf = (file: string, ...hunks: string[]) => [`diff --git a/${file} b/${file}`, `--- a/${file}`, `+++ b/${file}`, ...hunks].join('\n');
 
 test('the lines that a branch adds or changes are found in each file', () => {
-  const diff = [diffOf('src/ai.ts', '@@ -3 +3 @@ function aim() {', '-old', '+new', '@@ -10,0 +11,3 @@', '+a', '+b', '+c'), diffOf('src/sim.ts', '@@ -1,2 +1 @@', '+x')].join('\n');
-  assert.deepEqual([...changedLines(diff)], [['src/ai.ts', [[3, 3], [11, 13]]], ['src/sim.ts', [[1, 1]]]]);
+  const diff = [diffOf('src/ai/ai.ts', '@@ -3 +3 @@ function aim() {', '-old', '+new', '@@ -10,0 +11,3 @@', '+a', '+b', '+c'), diffOf('src/sim/sim.ts', '@@ -1,2 +1 @@', '+x')].join('\n');
+  assert.deepEqual([...changedLines(diff)], [['src/ai/ai.ts', [[3, 3], [11, 13]]], ['src/sim/sim.ts', [[1, 1]]]]);
 });
 
 test('lines that are only taken out leave nothing to break', () => {
-  assert.deepEqual([...changedLines(diffOf('src/ai.ts', '@@ -5,2 +4,0 @@', '-a', '-b'))], [['src/ai.ts', []]]);
+  assert.deepEqual([...changedLines(diffOf('src/ai/ai.ts', '@@ -5,2 +4,0 @@', '-a', '-b'))], [['src/ai/ai.ts', []]]);
 });
 
 test('a line of code that looks like the name of a file is not taken for one', () => {
-  assert.deepEqual([...changedLines(diffOf('src/ai.ts', '@@ -1 +1 @@', '+++ b/src/fake.ts')).keys()], ['src/ai.ts']);
+  assert.deepEqual([...changedLines(diffOf('src/ai/ai.ts', '@@ -1 +1 @@', '+++ b/src/fake.ts')).keys()], ['src/ai/ai.ts']);
 });
 
 const TESTS = new Map([
   ['test/claw.test.ts', 'import { clawsCatch } from \'../src/sim/claw.ts\';'],
-  ['test/mines.test.ts', 'import { World } from \'../src/sim.ts\';'],
+  ['test/mines.test.ts', 'import { World } from \'../src/sim/sim.ts\';'],
 ]);
 
 test('the tests about a file are those that import it', () => {
-  assert.deepEqual(testsAbout('src/sim.ts', TESTS), ['test/mines.test.ts']);
+  assert.deepEqual(testsAbout('src/sim/sim.ts', TESTS), ['test/mines.test.ts']);
 });
 
 test('a test named after a file is about it, though it imports others', () => {
@@ -43,14 +43,14 @@ test('a test that is named after a file and imports it counts once', () => {
 });
 
 /** So many tests that import the World. */
-const importing = (count: number) => new Map(Array.from({ length: count }, (_, i) => [`test/${i}.test.ts`, 'import { World } from \'../src/sim.ts\';']));
+const importing = (count: number) => new Map(Array.from({ length: count }, (_, i) => [`test/${i}.test.ts`, 'import { World } from \'../src/sim/sim.ts\';']));
 
 test('a few tests that import a file are all about it', () => {
-  assert.equal(testsAbout('src/sim.ts', importing(MANY)).length, MANY);
+  assert.equal(testsAbout('src/sim/sim.ts', importing(MANY)).length, MANY);
 });
 
 test('what many tests import makes none of them a test about it', () => {
-  assert.deepEqual(testsAbout('src/sim.ts', importing(MANY + 1)), []);
+  assert.deepEqual(testsAbout('src/sim/sim.ts', importing(MANY + 1)), []);
 });
 
 /** What is broken, and by which tests, when a branch changes line 1 of these files. */
@@ -58,34 +58,34 @@ const plan = (files: string[], asked?: string[]) => planned(new Map(files.map((f
 const filesOf = ({ broken }: ReturnType<typeof plan>) => broken.map(([file]) => file);
 
 test('only code in src/ is broken, without the descriptions of the config', () => {
-  assert.deepEqual(filesOf(plan(['README.md', 'tools/pr.ts', 'src/ui.tsx', 'src/config-fields/game.ts', 'src/styles.css'])), ['src/ui.tsx']);
+  assert.deepEqual(filesOf(plan(['README.md', 'tools/pr.ts', 'src/ui/ui.tsx', 'src/config/config-fields/game.ts', 'src/styles.css'])), ['src/ui/ui.tsx']);
 });
 
 test('a file that only lost lines is not broken', () => {
-  assert.deepEqual(filesOf(planned(new Map([['src/sim.ts', []]]), TESTS)), []);
+  assert.deepEqual(filesOf(planned(new Map([['src/sim/sim.ts', []]]), TESTS)), []);
 });
 
 for (const [how, path] of [['its name', 'src/sim/claw.ts'], ['./ in front', './src/sim/claw.ts'], ['its folder', 'src/sim/'], ['its full path', fileURLToPath(new URL('../src/sim/claw.ts', import.meta.url))]]) {
   test(`one file can be asked for by ${how}`, () => {
-    assert.deepEqual(filesOf(plan(['src/sim.ts', 'src/sim/claw.ts'], [path])), ['src/sim/claw.ts']);
+    assert.deepEqual(filesOf(plan(['src/ai/ai.ts', 'src/sim/claw.ts'], [path])), ['src/sim/claw.ts']);
   });
 }
 
 test('the changed files that were not asked for are counted, but not those that are never broken', () => {
-  assert.equal(plan(['src/sim.ts', 'src/ai.ts', 'src/sim/claw.ts', 'README.md'], ['src/ai.ts']).leftAlone, 2);
+  assert.equal(plan(['src/sim/sim.ts', 'src/ai/ai.ts', 'src/sim/claw.ts', 'README.md'], ['src/ai/ai.ts']).leftAlone, 2);
 });
 
 test('asking for a file that has not changed is refused, not answered with an empty list', () => {
-  assert.throws(() => plan(['src/sim.ts'], ['src/sim.ts', 'src/smi.ts']), /has changed in src\/smi\.ts$/);
+  assert.throws(() => plan(['src/sim/sim.ts'], ['src/sim/sim.ts', 'src/smi.ts']), /has changed in src\/smi\.ts$/);
 });
 
 test('the tests that the branch changed are told from the others', () => {
-  const { own, about } = plan(['src/sim.ts', 'src/sim/claw.ts', 'test/claw.test.ts']);
+  const { own, about } = plan(['src/sim/sim.ts', 'src/sim/claw.ts', 'test/claw.test.ts']);
   assert.deepEqual({ own, about }, { own: ['test/claw.test.ts'], about: ['test/mines.test.ts'] });
 });
 
 test('a changed file that no test is about is named', () => {
-  assert.deepEqual(plan(['src/sim.ts', 'src/ai.ts']).alone, ['src/ai.ts']);
+  assert.deepEqual(plan(['src/sim/sim.ts', 'src/ai/ai.ts']).alone, ['src/ai/ai.ts']);
 });
 
 test('tests are named with commas between them, and spaces if you like', () => {
@@ -97,8 +97,8 @@ test('the name of a test that does not exist is refused', () => {
 });
 
 test('a test about two changed files is run once', () => {
-  const both = new Map([['test/both.test.ts', "'../src/sim.ts' '../src/ai.ts'"]]);
-  assert.deepEqual(planned(new Map([['src/sim.ts', [[1, 1]]], ['src/ai.ts', [[1, 1]]]]), both).about, ['test/both.test.ts']);
+  const both = new Map([['test/both.test.ts', "'../src/sim/sim.ts' '../src/ai/ai.ts'"]]);
+  assert.deepEqual(planned(new Map([['src/sim/sim.ts', [[1, 1]]], ['src/ai/ai.ts', [[1, 1]]]]), both).about, ['test/both.test.ts']);
 });
 
 test('quick tests run together, then the slow ones one by one, the quickest first', () => {
@@ -115,7 +115,7 @@ test('every slow test first tries the files it is about, before any of them trie
 });
 
 test('a test is about the changed files that it is named after or imports', () => {
-  assert.deepEqual(plan(['src/sim.ts', 'src/sim/mines.ts', 'src/ai.ts']).filesOf('test/mines.test.ts'), ['src/sim.ts', 'src/sim/mines.ts']);
+  assert.deepEqual(plan(['src/sim/sim.ts', 'src/sim/mines.ts', 'src/ai/ai.ts']).filesOf('test/mines.test.ts'), ['src/sim/sim.ts', 'src/sim/mines.ts']);
 });
 
 test('a test that fails before anything is broken is found in what Stryker says', () => {

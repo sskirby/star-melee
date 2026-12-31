@@ -1,9 +1,9 @@
-// What the usage page makes of the service's totals (src/usage-figures.ts).
+// What the usage page makes of the service's totals (src/pages/shared/usage-figures.ts).
 import './chance.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { changedSettings, settings } from '../src/settings.ts';
-import { chanceRange, EVERYTHING, figuresOf, headline, percent, SETTING_LABELS, versionsIn, type Picked } from '../src/usage-figures.ts';
+import { changedSettings, settings } from '../src/settings/settings.ts';
+import { chanceRange, EVERYTHING, figuresOf, headline, percent, SETTING_LABELS, versionsIn, type Picked } from '../src/pages/shared/usage-figures.ts';
 import type { OnlineOutcome, OnlineTrouble, Slice, Totals } from '../services/usage/totals.ts';
 
 const SLICE: Slice = { age: 0, balance_version: 61, is_new: 0, has_touch_screen: 0 };

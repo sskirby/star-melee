@@ -1,5 +1,5 @@
 // What the game reports, for the tests of it in Node: counts (GoatCounter) and errors and logs (Sentry). Importing
-// this turns reporting on, so import it before anything of the game: src/telemetry.ts, loaded below, reads the address
+// this turns reporting on, so import it before anything of the game: src/telemetry/telemetry.ts, loaded below, reads the address
 // only then.
 // It takes the place of Sentry's library too.
 import * as self from './reports.ts';
@@ -46,6 +46,6 @@ const measured = (name: string, value: number, { attributes }: { attributes: Rec
 export const metrics = { count: measured, distribution: measured };
 export const startInactiveSpan = () => ({ end(): void {} });
 
-const { startErrorReporting } = await import('../../src/telemetry.ts');
-const { PROTOCOL_VERSION } = await import('../../src/protocol.ts');
+const { startErrorReporting } = await import('../../src/telemetry/telemetry.ts');
+const { PROTOCOL_VERSION } = await import('../../src/online/protocol.ts');
 startErrorReporting(self as never, PROTOCOL_VERSION);

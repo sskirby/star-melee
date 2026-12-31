@@ -1,7 +1,7 @@
 // Smoke tests: the game boots, a match starts, and the modes switch.
 import { test, expect, noPixels, openGame, waitForGame } from './fixtures.ts';
 import type { Page } from '@playwright/test';
-import type { NetLink } from '../src/net.ts';
+import type { NetLink } from '../src/online/net.ts';
 
 /** Play online with someone who never says a word: enough to see this side's screens. */
 const goOnline = (page: Page, me = 0, code = 'TEST') => page.evaluate(([me, code]) => window.starMelee.connectOnline({ send() {}, close() {} } as unknown as NetLink, me, code), [me, code] as const);

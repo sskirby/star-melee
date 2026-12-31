@@ -1,8 +1,8 @@
 // The pilot arena's page (arena.html). That its fights play as they were flown: test/saved-fight.test.ts.
 import { readFile } from 'node:fs/promises';
 import { flyBout, type Entrant } from '../pilots/bouts.ts';
-import { WATCHED } from '../src/arena-results.ts';
-import type { SavedFight } from '../src/saved-fight.ts';
+import { WATCHED } from '../src/ai/arena-results.ts';
+import type { SavedFight } from '../src/replay/saved-fight.ts';
 import { loadRoster } from '../tools/fights.ts';
 import type { Page } from '@playwright/test';
 import { expect, noPixels, test } from './fixtures.ts';

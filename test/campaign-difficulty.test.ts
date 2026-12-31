@@ -1,17 +1,17 @@
 // How hard a campaign is: what Easy and Hard change (`difficulty` in config/campaign.json), picking one on the menu of the real
-// game, and which one a campaign was won on (src/campaign-starts.ts).
+// game, and which one a campaign was won on (src/campaign/campaign-starts.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Campaign, campaignRules } from '../src/campaign.ts';
-import { hardestWin, isOpen, NO_RECORD, parseRecord, StartsStore, withCampaign, type StartsRecord } from '../src/campaign-starts.ts';
-import { difficultyText, fewestTurnsText } from '../src/campaign-words.ts';
-import { loadConfig } from '../src/config.ts';
-import { SKILLS } from '../src/skill.ts';
+import { Campaign, campaignRules } from '../src/campaign/campaign.ts';
+import { hardestWin, isOpen, NO_RECORD, parseRecord, StartsStore, withCampaign, type StartsRecord } from '../src/campaign/campaign-starts.ts';
+import { difficultyText, fewestTurnsText } from '../src/campaign/campaign-words.ts';
+import { loadConfig } from '../src/config/config.ts';
+import { SKILLS } from '../src/config/skill.ts';
 import { openGame, type BareGame } from './bare-game.ts';
 import { counted } from './fakes/reports.ts';
 import { equip, readJson } from './helpers.ts';
-import type { Skill } from '../src/types.ts';
-import { FIRST_START, startsOf } from '../src/campaign-rules.ts';
+import type { Skill } from '../src/config/types.ts';
+import { FIRST_START, startsOf } from '../src/config/campaign-rules.ts';
 
 const loaded = loadConfig(readJson), { ships, gauntlet: { upgrades } } = loaded, rules = campaignRules(loaded), RECORD = 'starMelee.campaignStarts';
 const begin = (difficulty?: Skill, seed = 7) => Campaign.start(rules, ships, seed, upgrades, undefined, undefined, difficulty);

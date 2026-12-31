@@ -1,4 +1,4 @@
-// What the game counts and reports as it is played (src/telemetry.ts): matches, how a match went
+// What the game counts and reports as it is played (src/telemetry/telemetry.ts): matches, how a match went
 // and whether it was tweaked. Of the Play online dialog: test/online-dialog.test.ts. That it really reaches GoatCounter
 // and Sentry, and what is kept out of it: e2e/telemetry.spec.ts.
 import { clearReports, counted, device, logs, options, sent, trail } from './fakes/reports.ts'; // (first: see there)
@@ -7,15 +7,15 @@ import assert from 'node:assert/strict';
 import { openGame } from './bare-game.ts';
 import { browser, meet, room } from './room.ts';
 import { equip, readJson } from './helpers.ts';
-import { sendAnyway, setOwnShips, warnOnlyHere } from '../src/telemetry.ts';
+import { sendAnyway, setOwnShips, warnOnlyHere } from '../src/telemetry/telemetry.ts';
 import { goalOf } from '../src/sim/tug.ts';
-import type { GoalKind } from '../src/goals.ts';
-import type { MatchFlow } from '../src/match-flow.ts';
-import type { World } from '../src/sim.ts';
-import type { Channel } from '../src/net.ts';
-import type { NetMessage, StartInfo } from '../src/protocol.ts';
+import type { GoalKind } from '../src/melee/goals.ts';
+import type { MatchFlow } from '../src/match/match-flow.ts';
+import type { World } from '../src/sim/sim.ts';
+import type { Channel } from '../src/online/net.ts';
+import type { NetMessage, StartInfo } from '../src/online/protocol.ts';
 
-// As src/boot.ts does.
+// As src/pages/index.ts does.
 const { ships: SHIPPED } = readJson('config/ships/index.json') as { ships: string[] };
 setOwnShips(SHIPPED);
 beforeEach(clearReports);

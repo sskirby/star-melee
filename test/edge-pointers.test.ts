@@ -1,11 +1,11 @@
-// Where the pointers to what is out of view go, at the edge of the window (src/edge-pointers.ts). What is out of view, and which
+// Where the pointers to what is out of view go, at the edge of the window (src/ui/kit/edge-pointers.ts). What is out of view, and which
 // way, is in test/framing.test.ts and test/scene*.test.ts, and the real page in e2e/power-ups.spec.ts.
 import './chance.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { EDGE_GAP, placePointers, type Pointer } from '../src/edge-pointers.ts';
-import { fromDegrees } from '../src/angles.ts';
-import type { Box } from '../src/element.ts';
+import { EDGE_GAP, placePointers, type Pointer } from '../src/ui/kit/edge-pointers.ts';
+import { fromDegrees } from '../src/maths/angles.ts';
+import type { Box } from '../src/browser/element.ts';
 
 const box = (left: number, top: number, width: number, height: number): Box => ({ left, top, width, height });
 const label = (x: number, y: number, width = 100, height = 20): Pointer => ({ way: { x, y }, width, height });

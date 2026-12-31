@@ -1,7 +1,7 @@
-// Where the ship stat card goes, and how far a list scrolls to a card (src/ui-layout.ts).
+// Where the ship stat card goes, and how far a list scrolls to a card (src/ui/kit/ui-layout.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { circleMeetsBox, clearSpot, pickedCardHeights, pickedCardSide, placeShipTip, placeTipLeft, ROOM_FOR_CARDS, scrollToShow } from '../src/ui-layout.ts';
+import { circleMeetsBox, clearSpot, pickedCardHeights, pickedCardSide, placeShipTip, placeTipLeft, ROOM_FOR_CARDS, scrollToShow } from '../src/ui/kit/ui-layout.ts';
 
 const screen = { width: 1400, height: 900 }, card = { width: 300, height: 400 };
 const row = (top: number) => ({ left: 0, top, width: 380, height: 80 });

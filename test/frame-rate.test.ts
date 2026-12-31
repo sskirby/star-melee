@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame } from './bare-game.ts';
-import type { Game } from '../src/main.ts';
+import type { Game } from '../src/app/main.ts';
 
 const NO_KEYS = { thrust: false, left: false, right: false, primary: false, secondary: false };
 const near = (a: number, b: number, off: number, what: string) => assert.ok(Math.abs(a - b) <= off, `${what}: ${a}, not ${b}`);

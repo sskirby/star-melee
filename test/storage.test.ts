@@ -1,17 +1,17 @@
-// What happens when the browser refuses to save something (src/storage.ts): the game goes on, and we hear of it
-// (reportNotKept, src/telemetry.ts).
+// What happens when the browser refuses to save something (src/browser/storage.ts): the game goes on, and we hear of it
+// (reportNotKept, src/telemetry/telemetry.ts).
 import { clearReports, errors, logs } from './fakes/reports.ts'; // (first: see there)
 import { afterEach, beforeEach, test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
 import { openGame } from './bare-game.ts';
-import { firstVisit } from '../src/choices.ts';
-import { HeldRuns } from '../src/held-runs.ts';
-import { CampaignStore } from '../src/saved-campaign.ts';
-import { keep, whenNotKept, type Where } from '../src/storage.ts';
-import { reportNotKept } from '../src/telemetry.ts';
-import { TweakStore } from '../src/tweaks.ts';
-import type { Campaign } from '../src/campaign.ts';
+import { firstVisit } from '../src/match/choices.ts';
+import { HeldRuns } from '../src/leaderboard/held-runs.ts';
+import { CampaignStore } from '../src/campaign/saved-campaign.ts';
+import { keep, whenNotKept, type Where } from '../src/browser/storage.ts';
+import { reportNotKept } from '../src/telemetry/telemetry.ts';
+import { TweakStore } from '../src/config/tweaks.ts';
+import type { Campaign } from '../src/campaign/campaign.ts';
 
 beforeEach(clearReports);
 afterEach(() => whenNotKept(reportNotKept)); // (the next test is another visit. The first has what the game itself set up.)
@@ -123,8 +123,8 @@ test('nothing is reported while the browser saves everything', async () => {
   assert.deepEqual([errors, logs], [[], []]);
 });
 
-test('all that the game saves goes through src/storage.ts, which reports what is refused', async () => {
+test('all that the game saves goes through src/browser/storage.ts, which reports what is refused', async () => {
   const src = new URL('../src/', import.meta.url), files = (await readdir(src, { recursive: true })).filter((f) => /\.tsx?$/.test(f));
   const saving = await Promise.all(files.map(async (f) => ((await readFile(new URL(f, src), 'utf8')).includes('.setItem(') ? [f] : [])));
-  assert.deepEqual(saving.flat(), ['storage.ts']);
+  assert.deepEqual(saving.flat(), ['browser/storage.ts']);
 });

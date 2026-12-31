@@ -1,4 +1,4 @@
--- The daily gauntlet. What everyone flies on a day (DayRun, src/day.ts), and the runs that were flown on it: those have a
+-- The daily gauntlet. What everyone flies on a day (DayRun, src/leaderboard/day.ts), and the runs that were flown on it: those have a
 -- `day`, and their `seed` only tells one try from another.
 CREATE TABLE days (day INTEGER PRIMARY KEY, seed INTEGER NOT NULL, ship TEXT NOT NULL, opponents TEXT NOT NULL);
 ALTER TABLE runs ADD COLUMN day INTEGER;

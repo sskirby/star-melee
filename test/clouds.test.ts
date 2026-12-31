@@ -1,10 +1,10 @@
-// Flak bursts and burning exhaust, each kind drawn as one batch (src/fx/clouds.ts). In a fight: test/scene.test.ts.
+// Flak bursts and burning exhaust, each kind drawn as one batch (src/render/fx/clouds.ts). In a fight: test/scene.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import './chance.ts';
 import { AdditiveBlending, Color, Group, Mesh, NormalBlending } from 'three';
 import type { InstancedBufferAttribute } from 'three';
-import { Clouds, type CloudBatch } from '../src/fx/clouds.ts';
+import { Clouds, type CloudBatch } from '../src/render/fx/clouds.ts';
 
 const RED = new Color('#ff0000');
 

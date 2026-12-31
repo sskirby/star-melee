@@ -1,7 +1,7 @@
-// The marks beside the text of the config editor (src/config-text.ts). The box itself: e2e/editor.spec.ts.
+// The marks beside the text of the config editor (src/editor/config-text.ts). The box itself: e2e/editor.spec.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { marksOf } from '../src/config-text.ts';
+import { marksOf } from '../src/editor/config-text.ts';
 import { readJson } from './helpers.ts';
 
 const SHIP = '{\n  "crew": 12,\n  "mass": 6,\n  "thrust": 260\n}\n';

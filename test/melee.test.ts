@@ -1,13 +1,13 @@
-// Melees: online matches of two to four players at once. Who has which seat (src/melee.ts), what everyone sees of the picker,
+// Melees: online matches of two to four players at once. Who has which seat (src/online/melee.ts), what everyone sees of the picker,
 // and matches, in which the computer flies for whoever is lost until they are back. Rooms as in test/online.test.ts;
 // the keys on their way, and who is waited for, are in test/lockstep-company.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { room, browser, meet, sleepThrough, wait, type Room, type RoomLink } from './room.ts';
-import { SPECTATOR } from '../src/protocol.ts';
-import { hashWorld } from '../src/netstate.ts';
+import { SPECTATOR } from '../src/online/protocol.ts';
+import { hashWorld } from '../src/sim/netstate.ts';
 import type { FakeGame } from './fakes/game.ts';
-import type { TweakFiles } from '../src/types.ts';
+import type { TweakFiles } from '../src/config/types.ts';
 
 /** A room with this many people, where the host has just picked a melee. */
 async function melee(people: number, { names = true, host }: { names?: boolean; host?: TweakFiles } = {}): Promise<Room & { ends: RoomLink[] }> {

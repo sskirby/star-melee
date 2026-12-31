@@ -6,11 +6,11 @@
 // nose gun fires. In the second the shield is down and all its guns fire. Once it is badly damaged, the shield comes back
 // for a moment, and then it launches fighters from its hangar, if that is still there, and tries to ram.
 
-import { degrees, normAngle, times, toRadians, turned, turnIn, within, type Radians } from '../angles.ts';
-import { drain } from '../curves.ts';
-import { aimAgainstDrift } from '../motion.ts';
-import { Ray } from '../ray.ts';
-import { cos, hypot, sin } from '../trig.ts';
+import { degrees, normAngle, times, toRadians, turned, turnIn, within, type Radians } from '../maths/angles.ts';
+import { drain } from '../maths/curves.ts';
+import { aimAgainstDrift } from './motion.ts';
+import { Ray } from './ray.ts';
+import { cos, hypot, sin } from '../maths/trig.ts';
 import { shootAlong } from './beams.ts';
 import { bounce } from './collisions.ts';
 import { clearLength, isCloaked } from './common.ts';
@@ -18,11 +18,11 @@ import { damageShip, isGuarded } from './damage.ts';
 import { lastFlown } from './gates.ts';
 import { spawnProjectile } from './projectiles.ts';
 import { summon } from './abilities.ts';
-import type { World } from '../sim.ts';
-import type { Part, PartKind, Point, Ship, SolidBody, Target } from '../entities.ts';
-import type { FlagshipFit, StatMultipliers, SummonAbility } from '../types.ts';
+import type { World } from './sim.ts';
+import type { Part, PartKind, Point, Ship, SolidBody, Target } from './entities.ts';
+import type { FlagshipFit, StatMultipliers, SummonAbility } from '../config/types.ts';
 
-/** Where a part is on the hull: ahead of the flagship's middle and to its left, and how big, as shares of the hull's `size` (src/hulls/flagship.ts draws them there). `faces`: the middle of what a battery can fire at, in degrees from the nose. */
+/** Where a part is on the hull: ahead of the flagship's middle and to its left, and how big, as shares of the hull's `size` (src/render/models/hulls/flagship.ts draws them there). `faces`: the middle of what a battery can fire at, in degrees from the nose. */
 interface Spot { kind: PartKind; x: number; y: number; r: number; faces?: number }
 export const PARTS = {
   nose: { kind: 'nose', x: 0.82, y: 0, r: 0.22 },

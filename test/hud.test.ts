@@ -1,10 +1,10 @@
-// What the HUD calls things (src/hud.ts). What it writes into the page: e2e/hud.spec.ts, e2e/overlays.spec.ts, e2e/power-ups.spec.ts, e2e/touch.spec.ts and e2e/effects.spec.ts.
+// What the HUD calls things (src/ui/hud.ts). What it writes into the page: e2e/hud.spec.ts, e2e/overlays.spec.ts, e2e/power-ups.spec.ts, e2e/touch.spec.ts and e2e/effects.spec.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame } from './bare-game.ts';
 import { byId, duel } from './arena.ts';
-import { followCrew, modeNames, type CrewTrail } from '../src/hud.ts';
-import type { Drone, Ship } from '../src/entities.ts';
+import { followCrew, modeNames, type CrewTrail } from '../src/ui/hud.ts';
+import type { Drone, Ship } from '../src/sim/entities.ts';
 
 test('a ship out of view is called by its player\'s name, or You, or its number', async () => {
   const { game: k } = await openGame(), { ships } = k.config;

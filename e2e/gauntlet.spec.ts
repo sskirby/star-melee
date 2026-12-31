@@ -1,9 +1,9 @@
 // The gauntlet's screens in a browser: buttons, focus, layout and touch. (A run's flow: test/gauntlet-run.test.ts; its rules: test/gauntlet.test.ts.)
 import { test, expect, noPixels, openGame, waitForGame } from './fixtures.ts';
 import type { Locator, Page } from '@playwright/test';
-import { hashOf, MARK_LENGTH, SEASON } from '../src/sent-run.ts';
-import { loadConfig } from '../src/config.ts';
-import { upgradeById, type Offer } from '../src/gauntlet.ts';
+import { hashOf, MARK_LENGTH, SEASON } from '../src/leaderboard/sent-run.ts';
+import { loadConfig } from '../src/config/config.ts';
+import { upgradeById, type Offer } from '../src/gauntlet/gauntlet.ts';
 import { readJson } from '../test/read-json.ts';
 
 test.use({ viewport: { width: 1400, height: 900 } });

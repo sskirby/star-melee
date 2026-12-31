@@ -1,9 +1,9 @@
-// The remembered menu choices (src/choices.ts): whatever a browser hands back, only what makes sense is used.
+// The remembered menu choices (src/match/choices.ts): whatever a browser hands back, only what makes sense is used.
 import './chance.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadBestRuns, parseLocalChoices, rememberSeat, saveBestRun, saveRoomToReopen, seatToken, takeRoomToReopen } from '../src/choices.ts';
-import { newId } from '../src/util.ts';
+import { loadBestRuns, parseLocalChoices, rememberSeat, saveBestRun, saveRoomToReopen, seatToken, takeRoomToReopen } from '../src/match/choices.ts';
+import { newId } from '../src/maths/util.ts';
 
 test('local choices read back as they were saved', () => {
   const saved = { mode: 'melee' as const, players: [{ ship: 'a', human: true, skill: 'normal' as const, sort: 'name' as const }, { ship: 'random', human: false, skill: 'easy' as const }], crowd: [{ human: true, skill: 'normal' as const, budget: 60, side: 1 }] };

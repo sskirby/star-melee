@@ -7,8 +7,8 @@ import { existsSync, globSync, mkdtempSync, readFileSync, rmSync, writeFileSync 
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { makeRng } from '../src/util.ts';
-import { chance, newSeed } from '../src/chance.ts';
+import { makeRng } from '../src/maths/util.ts';
+import { chance, newSeed } from '../src/maths/chance.ts';
 import { chanceSeed } from './chance-seed.ts';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -24,7 +24,7 @@ describe('each test starts from the same place, whatever ran before it', () => {
 });
 
 test('players get other teams and fights each time they open the game', async () => {
-  const opened = async (n: number) => (await import(`../src/chance.ts?opened=${n}`) as typeof import('../src/chance.ts')).newSeed(); // (as a new page loads it)
+  const opened = async (n: number) => (await import(`../src/maths/chance.ts?opened=${n}`) as typeof import('../src/maths/chance.ts')).newSeed(); // (as a new page loads it)
   assert.notEqual(await opened(1), await opened(2));
 });
 
@@ -66,8 +66,8 @@ function reached(file: string, seen = new Set<string>()): Set<string> {
 }
 
 test('nothing in src/ draws a seed or a ship with Math.random, which the browser tests can\'t hold still', () => {
-  const LOOKS = ['src/chance.ts', 'src/guest-pilot.ts', 'src/sim.ts', 'src/synth.ts', 'src/telemetry.ts']; // (guest-pilot.ts gives the pilots one of their own; sim.ts: a world that is given no seed, as only tests make)
-  const users = globSync('src/**/*.{ts,tsx}', { cwd: ROOT }).filter((f) => !f.startsWith('src/fx/') && /^(?!\s*(\/\/|\*)).*\bMath\.random\b/m.test(readFileSync(join(ROOT, f), 'utf8')));
+  const LOOKS = ['src/ai/guest-pilot.ts', 'src/maths/chance.ts', 'src/sim/sim.ts', 'src/sound/synth.ts', 'src/telemetry/telemetry.ts']; // (guest-pilot.ts gives the pilots one of their own; sim.ts: a world that is given no seed, as only tests make)
+  const users = globSync('src/**/*.{ts,tsx}', { cwd: ROOT }).filter((f) => !f.startsWith('src/render/fx/') && /^(?!\s*(\/\/|\*)).*\bMath\.random\b/m.test(readFileSync(join(ROOT, f), 'utf8')));
   assert.deepEqual(users.sort(), LOOKS);
 });
 

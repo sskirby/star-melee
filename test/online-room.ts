@@ -2,9 +2,9 @@
 import assert from 'node:assert/strict';
 import { room, browser, Room } from './room.ts';
 import type { FakeGame } from './fakes/game.ts';
-import type { GameState } from '../src/match-flow.ts';
-import type { Received } from '../src/protocol.ts';
-import type { TweakFiles } from '../src/types.ts';
+import type { GameState } from '../src/match/match-flow.ts';
+import type { Received } from '../src/online/protocol.ts';
+import type { TweakFiles } from '../src/config/types.ts';
 
 export const TALON = 'config/ships/talon_interceptor.json';
 export const width = (width: number): TweakFiles => ({ 'config/game.json': { arena: { width } } });

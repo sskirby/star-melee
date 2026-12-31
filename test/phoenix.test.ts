@@ -1,12 +1,12 @@
 // The ark's phoenix core (src/sim/phoenix.ts): the first ship of a side that is lost in a battle comes back.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { shipsDown } from '../src/ark-help.ts';
-import { crewLeft, flewIn } from '../src/campaign-battle.ts';
-import { hashWorld, loadWorld, saveWorld } from '../src/netstate.ts';
-import { teamSeats } from '../src/seats.ts';
+import { shipsDown } from '../src/fight-setup/ark-help.ts';
+import { crewLeft, flewIn } from '../src/campaign/campaign-battle.ts';
+import { hashWorld, loadWorld, saveWorld } from '../src/sim/netstate.ts';
+import { teamSeats } from '../src/sim/seats.ts';
 import { shipAfter, shipsToCome } from '../src/sim/gates.ts';
-import { World } from '../src/sim.ts';
+import { World } from '../src/sim/sim.ts';
 import { byId, hold, run, weightless } from './arena.ts';
 
 const A = byId('iron_swarm'), B = byId('chrome_raider'), C = byId('talon_interceptor');

@@ -4,13 +4,13 @@ import './chance.ts';
 import { beforeEach, afterEach, mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { NetLink, PeerChannel, JoinError, joinError, playersCanMend, linkCode, NO_GAME, KEYS_BUFFER_LIMIT, type BrokerState, type Channel, type JoinStage } from '../src/net.ts';
-import type { NetConfig } from '../src/types.ts';
-import { OnlineLobby } from '../src/online-lobby.ts';
-import type { Game } from '../src/main.ts';
-import { withoutInviteCode, withoutPrivateNames, setOwnShips } from '../src/telemetry.ts';
+import { NetLink, PeerChannel, JoinError, joinError, playersCanMend, linkCode, NO_GAME, KEYS_BUFFER_LIMIT, type BrokerState, type Channel, type JoinStage } from '../src/online/net.ts';
+import type { NetConfig } from '../src/config/types.ts';
+import { OnlineLobby } from '../src/online/online-lobby.ts';
+import type { Game } from '../src/app/main.ts';
+import { withoutInviteCode, withoutPrivateNames, setOwnShips } from '../src/telemetry/telemetry.ts';
 import type { Peer as PeerType } from 'peerjs';
-import type { NetMessage } from '../src/protocol.ts';
+import type { NetMessage } from '../src/online/protocol.ts';
 import { FakeConn, FakePeer } from './fakes/peerjs.ts';
 
 

@@ -2,7 +2,7 @@
 import { test, expect, noReflections, openGame, waitForGame } from './fixtures.ts';
 import { plainPictures } from './fakes/painter.ts';
 import type { Page } from '@playwright/test';
-import type { NetLink } from '../src/net.ts';
+import type { NetLink } from '../src/online/net.ts';
 
 const tick = (page: Page) => page.evaluate(() => { const k = window.starMelee; k.setRendering(false); k.tick(1 / 60); });
 const screen = (page: Page) => page.locator('#how-to-play');

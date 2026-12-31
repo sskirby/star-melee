@@ -1,4 +1,4 @@
-// The recording of a fight that goes along with an error (src/fight-report.ts): written, read and played again, it goes as it
+// The recording of a fight that goes along with an error (src/replay/fight-report.ts): written, read and played again, it goes as it
 // did, up to the step that failed. The command that does so with one from Sentry: test/replay-fight.test.ts.
 import { clearReports, errors, options } from './fakes/reports.ts'; // (first: see there)
 import { beforeEach, test } from 'node:test';
@@ -7,13 +7,13 @@ import { openGame, type BareGame } from './bare-game.ts';
 import { inPlanetBattle } from './campaign-game.ts';
 import { duelUnderway } from './online-room.ts';
 import { room } from './room.ts';
-import { AIPilot } from '../src/ai.ts';
-import { playAgain, readFight, writeFight, type PlayedAgain } from '../src/fight-report.ts';
-import { hashWorld } from '../src/netstate.ts';
-import type { Config } from '../src/types.ts';
-import type { Recording } from '../src/replay.ts';
-import { World } from '../src/sim.ts';
-import { upgraded } from '../src/upgrades.ts';
+import { AIPilot } from '../src/ai/ai.ts';
+import { playAgain, readFight, writeFight, type PlayedAgain } from '../src/replay/fight-report.ts';
+import { hashWorld } from '../src/sim/netstate.ts';
+import type { Config } from '../src/config/types.ts';
+import type { Recording } from '../src/replay/replay.ts';
+import { World } from '../src/sim/sim.ts';
+import { upgraded } from '../src/fight-setup/upgrades.ts';
 
 beforeEach(clearReports);
 

@@ -2,18 +2,18 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { World } from '../src/sim.ts';
+import { World } from '../src/sim/sim.ts';
 import { ability } from './helpers.ts';
 import { still, weightless, byId, duel, run, hold, withAbility, seated } from './arena.ts';
-import { beamReach } from '../src/beam-shape.ts';
+import { beamReach } from '../src/sim/beam-shape.ts';
 import { attachTether } from '../src/sim/ships.ts';
 import { together } from '../src/sim/damage.ts';
 import { spawnProjectile } from '../src/sim/projectiles.ts';
 import { arcsOnTo, trackedTarget } from '../src/sim/beams.ts';
-import type { Drone, SimEvent } from '../src/sim.ts';
-import type { HitBy } from '../src/entities.ts';
-import type { Ability, Input } from '../src/types.ts';
-import { radians, degrees, fromDegrees, toRadians } from '../src/angles.ts';
+import type { Drone, SimEvent } from '../src/sim/sim.ts';
+import type { HitBy } from '../src/sim/entities.ts';
+import type { Ability, Input } from '../src/config/types.ts';
+import { radians, degrees, fromDegrees, toRadians } from '../src/maths/angles.ts';
 
 test('tractor beam pulls the enemy closer', () => {
   const { w, s, t } = duel('dominion_wedge', 'iron_swarm');

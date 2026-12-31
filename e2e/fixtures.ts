@@ -2,7 +2,7 @@
 import { test as base, expect } from '@playwright/test';
 import type { BrowserContext, Locator, Page } from '@playwright/test';
 import { chanceSeed } from '../test/chance-seed.ts';
-import type { TweakFiles } from '../src/types.ts';
+import type { TweakFiles } from '../src/config/types.ts';
 
 export { expect };
 
@@ -32,7 +32,7 @@ if (chance.random) {
 }
 
 /**
- * What the game draws (teams, ships, the seeds of fights: src/chance.ts) comes out the same in every run, and again after each load of the page,
+ * What the game draws (teams, ships, the seeds of fights: src/maths/chance.ts) comes out the same in every run, and again after each load of the page,
  * so that no test fails by luck. So does the seed of an online match. Room codes and seat tokens stay random: each page needs its own.
  */
 const sameChance = (page: Page | BrowserContext): Promise<unknown> => page.addInitScript((seed) => {
@@ -86,7 +86,7 @@ export async function openGame(page: Page, { tweaks, site = '/', query = '', ref
 
 /**
  * Before `openGame`, in a test of double clicks: the page drops the second click of one that is not for what is there now
- * (src/double-clicks.ts), as it does for players. Without this every click counts, as tests click faster than anyone could.
+ * (src/browser/double-clicks.ts), as it does for players. Without this every click counts, as tests click faster than anyone could.
  */
 export const doubleClicks = (page: Page): Promise<unknown> => page.addInitScript(() => { window.doubleClickRule = true; });
 

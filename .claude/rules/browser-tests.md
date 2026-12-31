@@ -31,7 +31,7 @@ paths:
   and `runUntil` in `e2e/online.spec.ts` does with two players. `mise run lint` finds the plain cases.
 - To see that something does *not* happen, don't wait a while: move the clock on for a timer of ours (`page.clock`), cause something allowed that comes after it,
   or `mouseNoticed` for what the resting mouse would set off.
-- What the game draws by chance (`src/chance.ts`) is the same after each load of the page: the ships on the menu, a random team, the seed of a fight, also online.
+- What the game draws by chance (`src/maths/chance.ts`) is the same after each load of the page: the ships on the menu, a random team, the seed of a fight, also online.
   `Math.random`, for effects and sounds, isn't: three.js calls it for each object it makes, and models are built on a timer.
 - Keep a test that draws under about 30 seconds on CI (its log lists each one),
   half the limit, so that a slow machine can't run it out of time.

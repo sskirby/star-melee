@@ -1,4 +1,4 @@
-// The shared leaderboard on the gauntlet's screens (src/leaderboard.ts, src/gauntlet-ui.tsx), in the real game. (Its service: test/leaderboard.test.ts.)
+// The shared leaderboard on the gauntlet's screens (src/leaderboard/leaderboard.ts, src/gauntlet/ui/gauntlet-ui.tsx), in the real game. (Its service: test/leaderboard.test.ts.)
 import { afterEach, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { clearReports, errors, logs } from './fakes/reports.ts'; // (first: see there)
@@ -6,8 +6,8 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { openGame, words, type BareGame } from './bare-game.ts';
 import { openReleased } from './gauntlet-player.ts';
 import { htmlOf } from './react.ts';
-import { Leaderboard, LEADERBOARD_URL, shownRuns } from '../src/leaderboard.ts';
-import { asSentRun, hashOf, MARK_LENGTH, SEASON, SEASON_NEWS, type SentRun, type ShownRun } from '../src/sent-run.ts';
+import { Leaderboard, LEADERBOARD_URL, shownRuns } from '../src/leaderboard/leaderboard.ts';
+import { asSentRun, hashOf, MARK_LENGTH, SEASON, SEASON_NEWS, type SentRun, type ShownRun } from '../src/leaderboard/sent-run.ts';
 
 const RUN: ShownRun = { id: 3, name: 'Ann', ship: 'talon_interceptor', points: 300, won: 2, of: 8, upgrades: ['gyros'], repairs: 1, at: 5, balance: 3 };
 
@@ -300,7 +300,7 @@ test('the list is loaded when it is looked at, and stays if it can\'t be loaded 
 
 /** The shared leaderboard on the menu. `html` draws it anew. */
 async function sharedList() {
-  const { game } = await openGame(), { SharedRuns } = await import('../src/gauntlet-ui.tsx');
+  const { game } = await openGame(), { SharedRuns } = await import('../src/gauntlet/ui/gauntlet-ui.tsx');
   return { game, board: game.gauntlet.leaderboard, html: () => htmlOf(SharedRuns, { g: game, className: '' }) };
 }
 const items = (html: string) => [...html.matchAll(/<li.*?<\/li>/gs)].map(([li]) => li);

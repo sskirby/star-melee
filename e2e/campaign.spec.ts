@@ -2,7 +2,7 @@
 // test/campaign-*.test.ts; its rules: test/campaign.test.ts.)
 import { test, expect, hold, middle, mouseNoticed, noPixels, openGame, tickUntil, waitForGame, WELL_EQUIPPED } from './fixtures.ts';
 import { plainPictures } from './fakes/painter.ts';
-import { mapSize, placeOf } from '../src/campaign-map.ts';
+import { mapSize, placeOf } from '../src/campaign/ui/campaign-map.ts';
 import type { Page } from '@playwright/test';
 
 const tick = (page: Page, n = 1) => page.evaluate((n) => { for (let i = 0; i < n; i++) window.starMelee.tick(1 / 60); }, n);

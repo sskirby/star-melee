@@ -3,10 +3,10 @@ import './chance.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { MOST_ROWS, MOST_TO_COUNT, OPTIONS, SHAPE, totalsJson, unpacked, type Option, type PackedTotals, type Totals } from '../services/usage/totals.ts';
-import { USUAL_ARENA } from '../src/arena-choice.ts';
-import { LAST_TEAM } from '../src/goals.ts';
-import { MAX_SETTINGS, type FightShipRow, type SentUsage } from '../src/usage-rows.ts';
-import { newId } from '../src/util.ts';
+import { USUAL_ARENA } from '../src/melee/arena-choice.ts';
+import { LAST_TEAM } from '../src/melee/goals.ts';
+import { MAX_SETTINGS, type FightShipRow, type SentUsage } from '../src/telemetry/usage-rows.ts';
+import { newId } from '../src/maths/util.ts';
 import worker from '../services/usage/worker.ts';
 import { FIGHT, KEY, MATCH, opened, service, SHIP } from './fakes/usage-service.ts';
 

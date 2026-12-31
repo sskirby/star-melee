@@ -1,9 +1,9 @@
-// The shapes behind fades, pulses and smooth following (src/curves.ts).
+// The shapes behind fades, pulses and smooth following (src/maths/curves.ts).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { approach, clamp01, drain, flicker, lerp, quickening, rampDown, rampUp, shareClosed, wave } from '../src/curves.ts';
-import { FULL_TURN } from '../src/angles.ts';
+import { approach, clamp01, drain, flicker, lerp, quickening, rampDown, rampUp, shareClosed, wave } from '../src/maths/curves.ts';
+import { FULL_TURN } from '../src/maths/angles.ts';
 
 const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-9, `${a} is not ${b}`);
 

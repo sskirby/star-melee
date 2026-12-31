@@ -1,19 +1,19 @@
-// The ways to set off on a campaign and how they are unlocked (src/campaign-starts.ts): the rules, and the menu in the real game.
+// The ways to set off on a campaign and how they are unlocked (src/campaign/campaign-starts.ts): the rules, and the menu in the real game.
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { setOut } from './campaign-game.ts';
 import { type BareGame, openGame } from './bare-game.ts';
-import { raiseMod } from '../src/ark-mods.ts';
-import { Campaign, campaignRules, parseCampaign } from '../src/campaign.ts';
-import { isOpen, NO_RECORD, parseRecord, startOf, withCampaign, type StartsRecord } from '../src/campaign-starts.ts';
-import { progressText, startText } from '../src/campaign-words.ts';
-import { loadConfig } from '../src/config.ts';
-import { factionsOf, knownFactions, nextStep, patronOf, shipPick } from '../src/factions.ts';
-import { advance } from '../src/quests.ts';
-import { captainOf } from '../src/rival.ts';
-import type { CampaignFeat, CampaignStart } from '../src/types.ts';
+import { raiseMod } from '../src/campaign/ark-mods.ts';
+import { Campaign, campaignRules, parseCampaign } from '../src/campaign/campaign.ts';
+import { isOpen, NO_RECORD, parseRecord, startOf, withCampaign, type StartsRecord } from '../src/campaign/campaign-starts.ts';
+import { progressText, startText } from '../src/campaign/campaign-words.ts';
+import { loadConfig } from '../src/config/config.ts';
+import { factionsOf, knownFactions, nextStep, patronOf, shipPick } from '../src/campaign/factions.ts';
+import { advance } from '../src/campaign/quests.ts';
+import { captainOf } from '../src/campaign/rival.ts';
+import type { CampaignFeat, CampaignStart } from '../src/config/types.ts';
 import { equip, readJson } from './helpers.ts';
-import { FIRST_START, startsOf } from '../src/campaign-rules.ts';
+import { FIRST_START, startsOf } from '../src/config/campaign-rules.ts';
 
 const loaded = loadConfig(readJson), { ships, gauntlet: { upgrades } } = loaded, rules = campaignRules(loaded);
 const RECORD = 'starMelee.campaignStarts';

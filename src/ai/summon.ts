@@ -1,12 +1,12 @@
 // When the computer pilot launches drones, and calls them back.
 
-import type { Ship } from '../sim.ts';
-import type { SummonAbility } from '../types.ts';
+import type { Ship } from '../sim/sim.ts';
+import type { SummonAbility } from '../config/types.ts';
 import { canRecall } from '../sim/abilities.ts';
 import { isExposed, isLoose } from '../sim/common.ts';
 import type { AbilityRules } from './rule.ts';
 import { beingSought } from './threats.ts';
-import type { AIPilot } from '../ai.ts';
+import type { AIPilot } from './ai.ts';
 
 /** Fighters are called back when a missile or an enemy drone comes this near their mothership, and sent out again when none is within the second. */
 const GUARD_STARTS = 450;

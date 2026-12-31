@@ -2,18 +2,18 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { World } from '../src/sim.ts';
-import { resultOf } from '../src/teams.ts';
+import { World } from '../src/sim/sim.ts';
+import { resultOf } from '../src/fight-setup/teams.ts';
 import { ability } from './helpers.ts';
 import { config, ships, still, byId, duel, run, hold, weightless, withAbility } from './arena.ts';
-import type { Drone, Ship } from '../src/sim.ts';
+import type { Drone, Ship } from '../src/sim/sim.ts';
 import { damage } from '../src/sim/damage.ts';
 import { goOff, spawnProjectile } from '../src/sim/projectiles.ts';
 import { statMultiplier } from '../src/sim/ships.ts';
-import { hashWorld, loadWorld, saveWorld } from '../src/netstate.ts';
-import { angleOf, fromDegrees, normAngle, QUARTER_TURN, radians, times, toDegrees, turned, within } from '../src/angles.ts';
-import { aimAgainstDrift, courseOf } from '../src/motion.ts';
-import { cos, sin } from '../src/trig.ts';
+import { hashWorld, loadWorld, saveWorld } from '../src/sim/netstate.ts';
+import { angleOf, fromDegrees, normAngle, QUARTER_TURN, radians, times, toDegrees, turned, within } from '../src/maths/angles.ts';
+import { aimAgainstDrift, courseOf } from '../src/sim/motion.ts';
+import { cos, sin } from '../src/maths/trig.ts';
 
 test('summoned fighters appear and respect maxActive', () => {
   const { w, s } = duel('bastion_carrier', 'iron_swarm');

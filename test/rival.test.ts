@@ -1,17 +1,17 @@
-// The rival captain on the campaign's map (src/rival.ts): the rules on a small map, and the panel in the real game.
+// The rival captain on the campaign's map (src/campaign/rival.ts): the rules on a small map, and the panel in the real game.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { setOut } from './campaign-game.ts';
 import { openGame, type BareGame } from './bare-game.ts';
-import { Campaign, campaignRules, type Outcome, parseCampaign } from '../src/campaign.ts';
-import { foeName } from '../src/campaign-battle.ts';
-import { actionsAt, factOf, hasWorkLeft, hexInfo, outcomeText } from '../src/campaign-words.ts';
-import { loadConfig } from '../src/config.ts';
-import { hexDistance } from '../src/hex.ts';
-import { captainOf, placesToTell, shipTrade, tradeShip } from '../src/rival.ts';
-import { tweakedReadJson } from '../src/tweaks.ts';
+import { Campaign, campaignRules, type Outcome, parseCampaign } from '../src/campaign/campaign.ts';
+import { foeName } from '../src/campaign/campaign-battle.ts';
+import { actionsAt, factOf, hasWorkLeft, hexInfo, outcomeText } from '../src/campaign/campaign-words.ts';
+import { loadConfig } from '../src/config/config.ts';
+import { hexDistance } from '../src/maths/hex.ts';
+import { captainOf, placesToTell, shipTrade, tradeShip } from '../src/campaign/rival.ts';
+import { tweakedReadJson } from '../src/config/tweaks.ts';
 import { equip, readJson } from './helpers.ts';
-import type { CampaignPlace } from '../src/types.ts';
+import type { CampaignPlace } from '../src/config/types.ts';
 
 const loaded = loadConfig(readJson), { ships, gauntlet: { upgrades } } = loaded, shipped = campaignRules(loaded);
 const TALK = 0, TRADE = 1, DUEL = 2;

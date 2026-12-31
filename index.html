@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <!-- No zooming: a phone zoomed in by accident had no way back out. An iPhone lets fingers zoom all the same (touch-action
-       in styles.css and stopZoom in src/screen.ts stop them), but heeds this when it would zoom in on a text box. -->
+       in styles.css and stopZoom in src/browser/screen.ts stop them), but heeds this when it would zoom in on a text box. -->
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <!-- Only an iPhone's page goes up to the edges of the glass. On Android, an app on the home screen would then keep a wide strip free beside the camera. -->
   <script>
@@ -51,7 +51,7 @@
   <div id="stage" class="fixed inset-0 flex items-center justify-center">
     <!-- Full size before the game sizes it: growing from the default 300x150 counts as a layout shift. -->
     <canvas id="view" class="block size-full touch-none"></canvas>
-    <!-- Menus, overlays and HUD: drawn by App in src/ui.tsx, in place of this title (the same as its Logo), which shows until the game has loaded. -->
+    <!-- Menus, overlays and HUD: drawn by App in src/ui/ui.tsx, in place of this title (the same as its Logo), which shows until the game has loaded. -->
     <div id="ui" class="absolute top-(--notch-top) right-(--notch-right) bottom-0 left-(--notch-left)">
       <div id="loading" class="absolute inset-0 flex flex-col items-center justify-center gap-3.5 text-center">
         <h1 class="m-0 text-4xl font-black tracking-[6px] short:text-3xl [text-shadow:0_0_18px_var(--color-star-glow)]">STAR <span class="text-logo [text-shadow:0_0_18px_var(--color-logo-glow)]">MELEE</span></h1>
@@ -65,6 +65,6 @@
     </div>
     <div id="tweaks" hidden></div>
   </div>
-  <script type="module" src="src/boot.ts"></script>
+  <script type="module" src="src/pages/index.ts"></script>
 </body>
 </html>

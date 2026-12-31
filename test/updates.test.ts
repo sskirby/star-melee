@@ -1,11 +1,11 @@
-// A tab that was left open on the menu loads the newer release that is out by then (src/updates.ts). That the built page
+// A tab that was left open on the menu loads the newer release that is out by then (src/app/updates.ts). That the built page
 // says its release: test/vite-config.test.ts. In an online room: test/online-screens.test.ts.
 import { clearReports, counted } from './fakes/reports.ts'; // (first: see there)
 import { beforeEach, test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, type BareGame } from './bare-game.ts';
-import { LEFT_ALONE_MS } from '../src/updates.ts';
-import { releaseTag, type Release } from '../src/release.ts';
+import { LEFT_ALONE_MS } from '../src/app/updates.ts';
+import { releaseTag, type Release } from '../src/browser/release.ts';
 
 const OURS: Release = { id: 'ours', at: 2000 }, NEWER: Release = { id: 'newer', at: 3000 }, OLDER: Release = { id: 'older', at: 1000 };
 

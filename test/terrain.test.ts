@@ -1,20 +1,20 @@
-// What lies between the places of the campaign's map (src/terrain.ts), what it does to the ark and to the Dominion's ships, and probes.
+// What lies between the places of the campaign's map (src/campaign/terrain.ts), what it does to the ark and to the Dominion's ships, and probes.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Campaign, campaignRules, type CampaignRules, parseCampaign, type CampaignState, type Outcome, type Place } from '../src/campaign.ts';
-import { caughtBy } from '../src/campaign-battle.ts';
-import { raidersOf, wayOf, wayShown } from '../src/dominion.ts';
-import { actionsAt, hexInfo, outcomeText, whyNot } from '../src/campaign-words.ts';
-import { loadConfig } from '../src/config.ts';
-import { hexDistance, hexesOf, hexToward, sameHex, WAY_COUNT, wayTo, type Hex } from '../src/hex.ts';
-import { drifted, type Terrain } from '../src/terrain.ts';
-import { makeRng } from '../src/util.ts';
-import { lend, questsOf } from '../src/quests.ts';
-import { World } from '../src/sim.ts';
+import { Campaign, campaignRules, type CampaignRules, parseCampaign, type CampaignState, type Outcome, type Place } from '../src/campaign/campaign.ts';
+import { caughtBy } from '../src/campaign/campaign-battle.ts';
+import { raidersOf, wayOf, wayShown } from '../src/campaign/dominion.ts';
+import { actionsAt, hexInfo, outcomeText, whyNot } from '../src/campaign/campaign-words.ts';
+import { loadConfig } from '../src/config/config.ts';
+import { hexDistance, hexesOf, hexToward, sameHex, WAY_COUNT, wayTo, type Hex } from '../src/maths/hex.ts';
+import { drifted, type Terrain } from '../src/campaign/terrain.ts';
+import { makeRng } from '../src/maths/util.ts';
+import { lend, questsOf } from '../src/campaign/quests.ts';
+import { World } from '../src/sim/sim.ts';
 import { worldOf } from './campaign-player.ts';
 import { readJson, shipById } from './helpers.ts';
-import type { CampaignPlace } from '../src/types.ts';
-import { battleTheme } from '../src/battle-setting.ts';
+import type { CampaignPlace } from '../src/config/types.ts';
+import { battleTheme } from '../src/fight-setup/battle-setting.ts';
 
 const loaded = loadConfig(readJson), { game, ships } = loaded, shipped = campaignRules(loaded);
 const at = (row: number, col: number): Hex => ({ row, col });

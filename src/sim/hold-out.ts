@@ -5,7 +5,7 @@
 import { SIZE } from './gates.ts';
 import { callWayOut } from './way-out.ts';
 import { wardLost } from './ward.ts';
-import type { World } from '../sim.ts';
+import type { World } from './sim.ts';
 
 /** Which side has to last, and for how many seconds: also with no enemy left, if it goes on `toTheEnd`. `exit`: when the time is up its way out opens (WorldOptions.wayOut), which it still has to reach. */
 export interface HoldOut { side: number; seconds: number; toTheEnd?: boolean; exit?: boolean }

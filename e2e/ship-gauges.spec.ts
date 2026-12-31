@@ -1,4 +1,4 @@
-// Crew and energy gauges, thin arcs just outside each ship's player ring (src/views/ship.ts), as drawn. What they are told to show: test/scene.test.ts.
+// Crew and energy gauges, thin arcs just outside each ship's player ring (src/render/views/ship.ts), as drawn. What they are told to show: test/scene.test.ts.
 import { test, expect, openGame, noPixels, noReflections } from './fixtures.ts';
 import type { Page } from '@playwright/test';
 

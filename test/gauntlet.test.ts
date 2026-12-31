@@ -1,14 +1,14 @@
-// The rules of a gauntlet run (src/gauntlet.ts).
+// The rules of a gauntlet run (src/gauntlet/gauntlet.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BEST_RUNS, GauntletRun, parseRuns, rulesHash, withRun, type RunRecord } from '../src/gauntlet.ts';
-import { combined, suits, upgraded, withUpgrade } from '../src/upgrades.ts';
-import { parseLocalChoices } from '../src/choices.ts';
-import { loadConfig } from '../src/config.ts';
-import { ABILITY_DEFAULTS } from '../src/config-defaults.ts';
+import { BEST_RUNS, GauntletRun, parseRuns, rulesHash, withRun, type RunRecord } from '../src/gauntlet/gauntlet.ts';
+import { combined, suits, upgraded, withUpgrade } from '../src/fight-setup/upgrades.ts';
+import { parseLocalChoices } from '../src/match/choices.ts';
+import { loadConfig } from '../src/config/config.ts';
+import { ABILITY_DEFAULTS } from '../src/config/config-defaults.ts';
 import { byId } from './arena.ts';
 import { ability, inALine, readJson, shipById, unsigned } from './helpers.ts';
-import type { ChannelAbility, FittedShip, GauntletConfig, GauntletUpgrade, ShipConfig, UpgradeStats } from '../src/types.ts';
+import type { ChannelAbility, FittedShip, GauntletConfig, GauntletUpgrade, ShipConfig, UpgradeStats } from '../src/config/types.ts';
 
 const config = inALine(loadConfig(readJson)), { ships, gauntlet, campaign } = config;
 const talon = shipById(ships, 'talon_interceptor');

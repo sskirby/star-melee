@@ -17,7 +17,7 @@ joining (the joiner's `ask` and the host's answer, `welcome` or `full`) is left 
 
 ## `Lockstep.tla`: playing a match
 
-`Lockstep` in `src/lockstep.ts`, and the host's spectator feed in `src/online.ts`.
+`Lockstep` in `src/online/lockstep.ts`, and the host's spectator feed in `src/online/online.ts`.
 Three browsers (host, guest, one spectator), covering:
 
 - a hidden tab that stops playing but keeps receiving,
@@ -50,7 +50,7 @@ Three browsers (host, guest, one spectator), covering:
 
 ## `Match.tla`: how a match ends, and the next begins
 
-`OnlineSession` in `src/online.ts`, its `OnlineGauntlet` (`src/online-gauntlet.ts`) and the `MatchFlow` it runs in (`src/match-flow.ts`), host and guest: readying in the picker and
+`OnlineSession` in `src/online/online.ts`, its `OnlineGauntlet` (`src/online/online-gauntlet.ts`) and the `MatchFlow` it runs in (`src/match/match-flow.ts`), host and guest: readying in the picker and
 for a rematch, starting a match, how it ends (including a drift too
 late for a resync to fix, or a guest that lacks the host's last ticks), leaving
 the result screen, and the host changing its config tweaks in the editor between matches, and either player changing the hazard level in the
@@ -59,7 +59,7 @@ none of what it knew, or a host whose page reloads there, and comes back with th
 takes it back, and the host says when both have, once for each thing there is to pick (upgrades, and the way on); the host may have the computer fly on for a guest who is gone. The lockstep is abstracted to "a copy can only play on while the other
 side does". Switching between a duel and a gauntlet works just as
 the hazard level does, so the level stands for both, and for all else that is picked about the arena, which goes in one message with it. It leaves out spectators,
-leaving (so a guest who never comes back, but from a gauntlet that the computer flies to its end) and pausing, and melees (`src/melee.ts`), in which the host alone says who has which seat and what
+leaving (so a guest who never comes back, but from a gauntlet that the computer flies to its end) and pausing, and melees (`src/online/melee.ts`), in which the host alone says who has which seat and what
 is played: `test/melee-property.test.ts` tries those in random orders.
 
 | Property | Meaning |

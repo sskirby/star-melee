@@ -1,10 +1,10 @@
 // A campaign in the real game (test/bare-game.ts), for the tests of its screens: one that is on the map, and what a test does there.
 import assert from 'node:assert/strict';
 import { openGame, type BareGame } from './bare-game.ts';
-import { NO_RECORD, StartsStore } from '../src/campaign-starts.ts';
-import { hexesOf } from '../src/hex.ts';
-import type { Config } from '../src/types.ts';
-import type { Campaign, Place } from '../src/campaign.ts';
+import { NO_RECORD, StartsStore } from '../src/campaign/campaign-starts.ts';
+import { hexesOf } from '../src/maths/hex.ts';
+import type { Config } from '../src/config/types.ts';
+import type { Campaign, Place } from '../src/campaign/campaign.ts';
 import { wellEquipped } from './helpers.ts';
 
 export const KEPT = 'starMelee.campaign';

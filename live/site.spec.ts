@@ -2,7 +2,7 @@
 // played on it, and that its error reports and visitor counts are accepted by the real services.
 // What the game does in detail is e2e/'s job, on a local build with stand-ins for those services.
 //
-// What this sends is kept apart from players' (src/telemetry.ts): Sentry gets it under the
+// What this sends is kept apart from players' (src/telemetry/telemetry.ts): Sentry gets it under the
 // environment "live-check", and GoatCounter counts it as a bot.
 import { test, expect } from '@playwright/test';
 import type { APIRequestContext, Page } from '@playwright/test';

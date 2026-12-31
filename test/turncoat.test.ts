@@ -1,22 +1,22 @@
-// The ark's turncoat codes (src/ark-help.ts, src/sim/turncoat.ts): an enemy ship that fights for the ark's side from the middle of a battle on.
+// The ark's turncoat codes (src/fight-setup/ark-help.ts, src/sim/turncoat.ts): an enemy ship that fights for the ark's side from the middle of a battle on.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { AIPilot } from '../src/ai.ts';
-import { canHelp, crewCallsFor, nextInReserve, sendHelp, type ArkHelp } from '../src/ark-help.ts';
-import { Campaign, campaignRules } from '../src/campaign.ts';
-import { crewLeft, flewIn } from '../src/campaign-battle.ts';
-import { loadConfig } from '../src/config.ts';
-import { FightLog } from '../src/highlights.ts';
-import { hashWorld, loadWorld, saveWorld } from '../src/netstate.ts';
-import { teamSeats, type Seat } from '../src/seats.ts';
-import { fightColors } from '../src/sides.ts';
+import { AIPilot } from '../src/ai/ai.ts';
+import { canHelp, crewCallsFor, nextInReserve, sendHelp, type ArkHelp } from '../src/fight-setup/ark-help.ts';
+import { Campaign, campaignRules } from '../src/campaign/campaign.ts';
+import { crewLeft, flewIn } from '../src/campaign/campaign-battle.ts';
+import { loadConfig } from '../src/config/config.ts';
+import { FightLog } from '../src/replay/highlights.ts';
+import { hashWorld, loadWorld, saveWorld } from '../src/sim/netstate.ts';
+import { teamSeats, type Seat } from '../src/sim/seats.ts';
+import { fightColors } from '../src/sim/sides.ts';
 import { gotOut } from '../src/sim/hold-out.ts';
-import { World } from '../src/sim.ts';
+import { World } from '../src/sim/sim.ts';
 import { byId, hold, run, weightless } from './arena.ts';
 import { readJson } from './helpers.ts';
-import type { Ship } from '../src/entities.ts';
-import type { FittedShip } from '../src/types.ts';
-import { speedOf } from '../src/motion.ts';
+import type { Ship } from '../src/sim/entities.ts';
+import type { FittedShip } from '../src/config/types.ts';
+import { speedOf } from '../src/sim/motion.ts';
 
 const loaded = loadConfig(readJson), help: ArkHelp = { ...campaignRules(loaded).help, calls: { turncoat: 1 } };
 const A = byId('iron_swarm'), B = byId('chrome_raider'), C = byId('talon_interceptor');

@@ -1,11 +1,11 @@
-// Drawing a team (src/teams.ts): online, the other player's game must accept whatever this one draws.
+// Drawing a team (src/fight-setup/teams.ts): online, the other player's game must accept whatever this one draws.
 import './chance.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as fc from 'fast-check';
 import { check } from './property.ts';
-import { checkTeam, drawTeam, redrawTeam, teamFits } from '../src/teams.ts';
-import { makeRng } from '../src/util.ts';
+import { checkTeam, drawTeam, redrawTeam, teamFits } from '../src/fight-setup/teams.ts';
+import { makeRng } from '../src/maths/util.ts';
 
 const draw = fc.record({
   // Whole scores, or in tenths, which don't add up exactly: players may tweak them so.

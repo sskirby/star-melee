@@ -2,8 +2,8 @@
 import './chance.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dragStick, pressStick, readStick, steerToward } from '../src/touch.ts';
-import { fromDegrees, normAngle } from '../src/angles.ts';
+import { dragStick, pressStick, readStick, steerToward } from '../src/settings/touch.ts';
+import { fromDegrees, normAngle } from '../src/maths/angles.ts';
 
 /** Steer a ship at `angle` toward `target`, measuring how far off it is as Game.touchAim does. */
 const steer = (angle: number, target: number, step: number) => steerToward(normAngle(target - angle), step);

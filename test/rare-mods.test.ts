@@ -2,13 +2,13 @@
 // In a battle: test/phoenix.test.ts and test/turncoat.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { levelOf, modChoices, offerMods, raisingCost, takeOutMod } from '../src/ark-mods.ts';
-import { Campaign, campaignRules, type CampaignRules, type Outcome, parseCampaign } from '../src/campaign.ts';
-import { actionsAt, modHints, modNow, modsNews, outcomeText, whyNot } from '../src/campaign-words.ts';
-import { loadConfig } from '../src/config.ts';
-import { hexDistance, hexesOf, sameHex, type Hex } from '../src/hex.ts';
+import { levelOf, modChoices, offerMods, raisingCost, takeOutMod } from '../src/campaign/ark-mods.ts';
+import { Campaign, campaignRules, type CampaignRules, type Outcome, parseCampaign } from '../src/campaign/campaign.ts';
+import { actionsAt, modHints, modNow, modsNews, outcomeText, whyNot } from '../src/campaign/campaign-words.ts';
+import { loadConfig } from '../src/config/config.ts';
+import { hexDistance, hexesOf, sameHex, type Hex } from '../src/maths/hex.ts';
 import { equip, readJson, shipById } from './helpers.ts';
-import type { ArkMod, CampaignPlace } from '../src/types.ts';
+import type { ArkMod, CampaignPlace } from '../src/config/types.ts';
 
 const loaded = loadConfig(readJson), { ships, gauntlet: { upgrades } } = loaded, shipped = campaignRules(loaded), { arkMods } = shipped;
 const modOf = (id: string): ArkMod => arkMods.list.find((m) => m.id === id)!;

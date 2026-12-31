@@ -1,12 +1,12 @@
 // When the computer pilot blinks.
 
-import { angleOf, fromDegrees, normAngle, within } from '../angles.ts';
-import type { Ability, BlinkAbility } from '../types.ts';
+import { angleOf, fromDegrees, normAngle, within } from '../maths/angles.ts';
+import type { Ability, BlinkAbility } from '../config/types.ts';
 import type { AbilityRules } from './rule.ts';
 import type { Situation } from './situation.ts';
 import { guardLeft } from './weapons.ts';
 import { JUMP_WARNING, incoming } from './threats.ts';
-import type { AIPilot } from '../ai.ts';
+import type { AIPilot } from './ai.ts';
 
 /** Dive through an enemy only when dead on for this share of its radius, not just its edge. */
 const DIVE_TARGET_SHARE = 0.8;

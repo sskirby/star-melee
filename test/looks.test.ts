@@ -2,14 +2,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { buildProjectile } from '../src/props.ts';
-import { HeldBeam, instantBeam, type FxHost } from '../src/fx/beams.ts';
-import { loadConfig } from '../src/config.ts';
+import { buildProjectile } from '../src/render/models/props.ts';
+import { HeldBeam, instantBeam, type FxHost } from '../src/render/fx/beams.ts';
+import { loadConfig } from '../src/config/config.ts';
 import { readJson } from './helpers.ts';
-import { World } from '../src/sim.ts';
-import { BEAM_GLOW } from '../src/beam-shape.ts';
-import { radians } from '../src/angles.ts';
-import type { ChannelAbility } from '../src/types.ts';
+import { World } from '../src/sim/sim.ts';
+import { BEAM_GLOW } from '../src/sim/beam-shape.ts';
+import { radians } from '../src/maths/angles.ts';
+import type { ChannelAbility } from '../src/config/types.ts';
 
 /** Nothing has a hull here. */
 const toHull: FxHost['toHull'] = (_on, _x, _y, _angle, length) => length;

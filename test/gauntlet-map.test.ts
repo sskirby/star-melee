@@ -1,18 +1,18 @@
-// The map of a gauntlet run (src/gauntlet-map.ts), what a stop of each kind brings a run (src/gauntlet.ts), and what its
-// fight has in it (src/gauntlet-fights.ts). (On the screen: test/gauntlet-ways.test.ts.)
+// The map of a gauntlet run (src/gauntlet/gauntlet-map.ts), what a stop of each kind brings a run (src/gauntlet/gauntlet.ts), and what its
+// fight has in it (src/gauntlet/gauntlet-fights.ts). (On the screen: test/gauntlet-ways.test.ts.)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as fc from 'fast-check';
 import { byId } from './arena.ts';
 import { inALine, readJson } from './helpers.ts';
 import { check } from './property.ts';
-import { loadConfig } from '../src/config.ts';
-import { CoopRun } from '../src/coop.ts';
-import { stopWorld } from '../src/gauntlet-fights.ts';
-import { drawMap, reachable, type GauntletMap } from '../src/gauntlet-map.ts';
-import { GauntletRun, type RunConfig } from '../src/gauntlet.ts';
-import { resultOf } from '../src/teams.ts';
-import type { GauntletConfig, GauntletMission, StopKind } from '../src/types.ts';
+import { loadConfig } from '../src/config/config.ts';
+import { CoopRun } from '../src/gauntlet/coop.ts';
+import { stopWorld } from '../src/gauntlet/gauntlet-fights.ts';
+import { drawMap, reachable, type GauntletMap } from '../src/gauntlet/gauntlet-map.ts';
+import { GauntletRun, type RunConfig } from '../src/gauntlet/gauntlet.ts';
+import { resultOf } from '../src/fight-setup/teams.ts';
+import type { GauntletConfig, GauntletMission, StopKind } from '../src/config/types.ts';
 
 const config = loadConfig(readJson), { gauntlet } = config;
 const talon = byId('talon_interceptor'), concord = byId('concord_explorer');

@@ -1,20 +1,20 @@
 // Where asteroids come from and where they go: the match's asteroid field
-// (a belt or a shower, rolled in src/theme.ts) decides where a new
+// (a belt or a shower, rolled in src/sim/theme.ts) decides where a new
 // rock appears and how it moves; a shower's rocks wrap round like everything
 // else, and once they have, leave where nobody sees them go while new ones come
 // in upwind; destroyed rocks come back after a while if the
 // config says so (in a shower too, at the upwind edge). Breaking rocks up is in damage.ts.
 
-import { FULL_TURN, degrees, radians, toRadians, turned, times } from '../angles.ts';
-import { MOST_ASTEROIDS } from '../hazard-level.ts';
-import { beltReachAt } from '../theme.ts';
-import { rampUp } from '../curves.ts';
-import type { World } from '../sim.ts';
-import type { Moving, Point } from '../entities.ts';
-import { unseen } from '../framing.ts';
+import { FULL_TURN, degrees, radians, toRadians, turned, times } from '../maths/angles.ts';
+import { MOST_ASTEROIDS } from './hazard-level.ts';
+import { beltReachAt } from './theme.ts';
+import { rampUp } from '../maths/curves.ts';
+import type { World } from './sim.ts';
+import type { Moving, Point } from './entities.ts';
+import { unseen } from './framing.ts';
 import { willHit } from './ward.ts';
-import { cos, hypot, sin } from '../trig.ts';
-import { speedOf } from '../motion.ts';
+import { cos, hypot, sin } from '../maths/trig.ts';
+import { speedOf } from './motion.ts';
 import { isWhole } from './common.ts';
 
 /** Keep a new rock at least this far from a ship's hull. */
@@ -138,7 +138,7 @@ function showerEntry(world: World, r: number): Moving {
   return { ...(clear ?? p), ...v };
 }
 
-/** Whether a rock here is out of sight on every player's screen (see unseen in src/framing.ts). */
+/** Whether a rock here is out of sight on every player's screen (see unseen in src/sim/framing.ts). */
 function hidden(world: World, rock: Point & { r: number }): boolean {
   return unseen(world, rock);
 }

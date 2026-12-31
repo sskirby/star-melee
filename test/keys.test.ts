@@ -3,11 +3,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, type BareGame } from './bare-game.ts';
 import { readJson } from './helpers.ts';
-import { controlsFor } from '../src/key-layouts.ts';
-import { keyLabel } from '../src/key-letters.ts';
-import { setSetting, settings, saveSettings } from '../src/settings.ts';
-import type { ControlsConfig } from '../src/types.ts';
-import { checkKeys } from '../src/key-names.ts';
+import { controlsFor } from '../src/settings/key-layouts.ts';
+import { keyLabel } from '../src/settings/key-letters.ts';
+import { setSetting, settings, saveSettings } from '../src/settings/settings.ts';
+import type { ControlsConfig } from '../src/config/types.ts';
+import { checkKeys } from '../src/config/key-names.ts';
 
 const controls = readJson('config/controls.json') as ControlsConfig;
 const [one, two] = controls.players;
@@ -462,7 +462,7 @@ test('the arrows move the highlight of a screen that has one, but for those with
 });
 
 test('the drawn keyboard has the keys in use: a number pad, a bigger one or a European one if need be', async () => {
-  const { boardFor } = await import('../src/keys-ui.tsx');
+  const { boardFor } = await import('../src/ui/keys-ui.tsx');
   const has = (primary: string, ...codes: string[]) => { const drawn = boardFor({ players: [{ ...one, primary }, two] }).map(([code]) => code); assert.equal(new Set(drawn).size, drawn.length); return codes.map((c) => drawn.includes(c)); };
   assert.deepEqual(has('KeyF', 'Fn', 'Home', 'Numpad1', 'IntlBackslash'), [true, false, false, false]);
   assert.deepEqual(has('Home', 'Fn', 'Home', 'Numpad1'), [false, true, false]);

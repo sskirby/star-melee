@@ -1,4 +1,4 @@
-// Sparks, smoke and wreckage bounce off the central body (src/fx/ground.ts), in the real renderer.
+// Sparks, smoke and wreckage bounce off the central body (src/render/fx/ground.ts), in the real renderer.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';

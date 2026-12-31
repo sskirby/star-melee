@@ -1,14 +1,14 @@
-// What is drawn between two steps of the simulation (src/between-steps.ts).
+// What is drawn between two steps of the simulation (src/render/between-steps.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { byId, duel, run, weightless } from './arena.ts';
 import { ability, readJson } from './helpers.ts';
-import { loadConfig } from '../src/config.ts';
-import { BetweenSteps } from '../src/between-steps.ts';
-import { hashWorld, loadWorld, saveWorld } from '../src/netstate.ts';
-import { radians } from '../src/angles.ts';
-import { World } from '../src/sim.ts';
-import { speedOf } from '../src/motion.ts';
+import { loadConfig } from '../src/config/config.ts';
+import { BetweenSteps } from '../src/render/between-steps.ts';
+import { hashWorld, loadWorld, saveWorld } from '../src/sim/netstate.ts';
+import { radians } from '../src/maths/angles.ts';
+import { World } from '../src/sim/sim.ts';
+import { speedOf } from '../src/sim/motion.ts';
 
 const { campaign: { platforms } } = loadConfig(readJson);
 

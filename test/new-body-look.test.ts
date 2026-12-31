@@ -1,16 +1,16 @@
-// How a central body that changes into another looks (src/views/central-body.ts, src/fx/reveal.ts, src/fx/launch-flame.ts, src/fx/bend-ring.ts), in the
+// How a central body that changes into another looks (src/render/views/central-body.ts, src/render/fx/reveal.ts, src/render/fx/launch-flame.ts, src/render/fx/bend-ring.ts), in the
 // real renderer. The rules: test/new-body.test.ts. That its shaders compile: e2e/effects.spec.ts.
 import './fakes/no-pictures.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Mesh, RingGeometry, ShaderMaterial, type MeshBasicMaterial } from 'three';
 import { openGame } from './bare-game.ts';
-import { BetweenSteps } from '../src/between-steps.ts';
+import { BetweenSteps } from '../src/render/between-steps.ts';
 import { waveReach } from '../src/sim/bend.ts';
-import { speedOf } from '../src/motion.ts';
-import type { Moving, Point } from '../src/entities.ts';
-import type { CentralBodyView } from '../src/views/central-body.ts';
-import type { CentralBodyKind } from '../src/types.ts';
+import { speedOf } from '../src/sim/motion.ts';
+import type { Moving, Point } from '../src/sim/entities.ts';
+import type { CentralBodyView } from '../src/render/views/central-body.ts';
+import type { CentralBodyKind } from '../src/config/types.ts';
 
 /** (The wreck of the lost ship makes a picture, which nothing here looks at.) */
 Object.assign(globalThis, { ImageData: class {} });

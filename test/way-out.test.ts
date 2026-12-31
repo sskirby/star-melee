@@ -1,15 +1,15 @@
-// The arrow out of the central body's well: src/way-out.ts.
+// The arrow out of the central body's well: src/render/way-out.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { World } from '../src/sim.ts';
-import { rollTheme } from '../src/theme.ts';
-import { hazardMultiplier, withHazardLevel } from '../src/hazard-level.ts';
-import { HAZARD_LEVELS } from '../src/hazard-level.ts';
-import { angleOf, fromDegrees, normAngle, radians, turned, type Radians } from '../src/angles.ts';
-import { onTheWayOut, wayOut, type LastWay } from '../src/way-out.ts';
+import { World } from '../src/sim/sim.ts';
+import { rollTheme } from '../src/sim/theme.ts';
+import { hazardMultiplier, withHazardLevel } from '../src/sim/hazard-level.ts';
+import { HAZARD_LEVELS } from '../src/sim/hazard-level.ts';
+import { angleOf, fromDegrees, normAngle, radians, turned, type Radians } from '../src/maths/angles.ts';
+import { onTheWayOut, wayOut, type LastWay } from '../src/render/way-out.ts';
 import { engineThrust } from '../src/sim/ships.ts';
 import { byId, config, ships, still } from './arena.ts';
-import type { GameConfig, ShipConfig } from '../src/types.ts';
+import type { GameConfig, ShipConfig } from '../src/config/types.ts';
 
 /** How long `cfg` takes to get out of the biggest black hole (its jets left out) by following the arrow, `gap` above the surface at first, circling at `vy` and diving at `dive`. */
 function secondsOut(cfg: ShipConfig, gap: number, vy: number, dive = 0): number {

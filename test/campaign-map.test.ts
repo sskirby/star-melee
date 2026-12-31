@@ -1,11 +1,11 @@
-// How the map of a campaign lies on the screen (src/campaign-map.ts): where its hexes are, which one is under the pointer and which way the ark points.
-// Also the pictures of the ships on it (src/portraits.ts). What it says: test/campaign-places.test.ts. How it looks: e2e/campaign.spec.ts.
+// How the map of a campaign lies on the screen (src/campaign/ui/campaign-map.ts): where its hexes are, which one is under the pointer and which way the ark points.
+// Also the pictures of the ships on it (src/render/models/portraits.ts). What it says: test/campaign-places.test.ts. How it looks: e2e/campaign.spec.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fontOf, frameTime, headingTo, hexAt, mapSize, placeOf } from '../src/campaign-map.ts';
-import { asPicture } from '../src/portraits.ts';
-import { hexesOf } from '../src/hex.ts';
-import { toDegrees, radians } from '../src/angles.ts';
+import { fontOf, frameTime, headingTo, hexAt, mapSize, placeOf } from '../src/campaign/ui/campaign-map.ts';
+import { asPicture } from '../src/render/models/portraits.ts';
+import { hexesOf } from '../src/maths/hex.ts';
+import { toDegrees, radians } from '../src/maths/angles.ts';
 import { campaign, play } from './campaign-game.ts';
 
 test('nothing on the map moves away from where it is going when a frame began before the last change', () => {

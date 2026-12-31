@@ -1,9 +1,9 @@
-// When the pictures of ships (src/portraits.ts) are drawn. (What they look like: e2e/.)
+// When the pictures of ships (src/render/models/portraits.ts) are drawn. (What they look like: e2e/.)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame } from './bare-game.ts';
-import { Portraits } from '../src/portraits.ts';
-import type { Renderer } from '../src/render.ts';
+import { Portraits } from '../src/render/models/portraits.ts';
+import type { Renderer } from '../src/render/render.ts';
 
 Object.assign(globalThis, { ImageData: class {} }); // (for the hull of the ship that is built to be pictured)
 

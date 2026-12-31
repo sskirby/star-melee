@@ -1,12 +1,12 @@
-// That what the real Game notes of an online game (src/online-log.ts) reaches the service. In a file of its own, as from
+// That what the real Game notes of an online game (src/online/online-log.ts) reaches the service. In a file of its own, as from
 // sendVisit on everything in the process is sent, here to a stand-in for the service.
 import './fakes/reports.ts'; // (first: see there)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame } from './bare-game.ts';
 import { connection } from './room.ts';
-import { sendVisit } from '../src/usage-sender.ts';
-import type { SentUsage } from '../src/usage-rows.ts';
+import { sendVisit } from '../src/app/usage-sender.ts';
+import type { SentUsage } from '../src/telemetry/usage-rows.ts';
 
 const told: string[] = [];
 globalThis.fetch = (async (_: string, { body }: { body: string }) => {

@@ -6,11 +6,11 @@
 //   node tools/arena-fights.ts check     # how many of the saved ones still go as they did?
 
 import { readFile, writeFile } from 'node:fs/promises';
-import { ARENA_PILOTS, WATCHED } from '../src/arena-results.ts';
-import { recordingOf, winnerOf, type SavedFight, type SavedFights } from '../src/saved-fight.ts';
+import { ARENA_PILOTS, WATCHED } from '../src/ai/arena-results.ts';
+import { recordingOf, winnerOf, type SavedFight, type SavedFights } from '../src/replay/saved-fight.ts';
 import { RATED_SHIPS, schedule, type Bout, type Entrant } from '../pilots/bouts.ts';
 import { flyAll, type Limits } from '../pilots/pool.ts';
-import type { Config } from '../src/types.ts';
+import type { Config } from '../src/config/types.ts';
 import { loadRoster } from './fights.ts';
 
 const FILE = new URL('../public/arena-fights.json', import.meta.url);

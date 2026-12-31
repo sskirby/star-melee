@@ -5,8 +5,8 @@
 // The two browsers talk through a relay in the test instead of WebRTC, so no broker is needed.
 import { test, expect, hold, openGame, noPixels, resize, editorText, setEditorText, toEditor } from './fixtures.ts';
 import type { Browser, Page } from '@playwright/test';
-import type { NetLink } from '../src/net.ts';
-import type { TweakFiles } from '../src/types.ts';
+import type { NetLink } from '../src/online/net.ts';
+import type { TweakFiles } from '../src/config/types.ts';
 import { fakeLink, type FakeLink } from './fakes/relay-link.ts';
 import { scriptedPeerJsScript } from './fakes/scripted-peerjs.ts';
 
@@ -71,7 +71,7 @@ async function spectate(host: Player, spectator: Player) {
   await fakeLink(host.page, spec, sendsBy);
   await fakeLink(spectator.page, '__link', '__relay');
   expect(await host.page.evaluate((spec) => window.__link.onSpectator!((window as unknown as Record<string, FakeLink>)[spec]), spec)).toBe(true);
-  await spectator.page.evaluate(() => window.starMelee.connectOnline(window.__link as unknown as NetLink, -1, 'TEST')); // (SPECTATOR in src/protocol.ts)
+  await spectator.page.evaluate(() => window.starMelee.connectOnline(window.__link as unknown as NetLink, -1, 'TEST')); // (SPECTATOR in src/online/protocol.ts)
 }
 
 /**
@@ -621,7 +621,7 @@ test('a guest sent a broken ending, or a world that only breaks once it is drawn
   const drawn = await guest.page.evaluate(() => {
     const k = window.starMelee, w = k.world!;
     k.setRendering(true);
-    k.online!.ahead = null; // as for a spectator: a guest's guess at what comes next (src/foresight.ts) would meet them before any drawing
+    k.online!.ahead = null; // as for a spectator: a guest's guess at what comes next (src/online/foresight.ts) would meet them before any drawing
     k.hud.updateLabels = () => {}; // the HUD's labels would meet the empty ships as the result comes up, before any drawing
     // Everything the checks look at is there, but the ships themselves are empty.
     const s = { ships: w.ships.map((x) => ({ id: x.id, player: x.player, nth: x.nth, side: x.side })), projectiles: [], drones: [], asteroids: [], wells: [], zones: [], walls: [], hazards: [], powerUps: [], gates: [], platforms: [], mines: [], convoys: [], transports: [], hulks: [], wards: [], parts: [], asteroidRespawnTimers: [], orphans: [], leaving: null, towedBy: null, towed: [], winner: null };

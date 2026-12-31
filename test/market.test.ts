@@ -1,17 +1,17 @@
-// The smugglers' market (src/market.ts): its rules on a small map, and its list in the real game.
+// The smugglers' market (src/campaign/market.ts): its rules on a small map, and its list in the real game.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { setOut } from './campaign-game.ts';
 import { openGame, type BareGame } from './bare-game.ts';
-import { Campaign, campaignRules, parseCampaign } from '../src/campaign.ts';
-import { hexDistance } from '../src/hex.ts';
-import { loadConfig } from '../src/config.ts';
-import { modChoices } from '../src/ark-mods.ts';
-import { buy, canBuy, marketOf, onTheTable, swapGoods, swapPlans, type Lot } from '../src/market.ts';
-import { hasWorkLeft, lotText, marketNews } from '../src/campaign-words.ts';
-import { tweakedReadJson } from '../src/tweaks.ts';
+import { Campaign, campaignRules, parseCampaign } from '../src/campaign/campaign.ts';
+import { hexDistance } from '../src/maths/hex.ts';
+import { loadConfig } from '../src/config/config.ts';
+import { modChoices } from '../src/campaign/ark-mods.ts';
+import { buy, canBuy, marketOf, onTheTable, swapGoods, swapPlans, type Lot } from '../src/campaign/market.ts';
+import { hasWorkLeft, lotText, marketNews } from '../src/campaign/campaign-words.ts';
+import { tweakedReadJson } from '../src/config/tweaks.ts';
 import { equip, readJson } from './helpers.ts';
-import type { CampaignMarket } from '../src/types.ts';
+import type { CampaignMarket } from '../src/config/types.ts';
 
 const loaded = loadConfig(readJson), { ships } = loaded, shipped = campaignRules(loaded);
 /** Every mod at its highest level. */

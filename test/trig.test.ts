@@ -1,11 +1,11 @@
-// The simulation's sine, cosine, arctangent, exponential and hypotenuse (src/trig.ts): that they
+// The simulation's sine, cosine, arctangent, exponential and hypotenuse (src/maths/trig.ts): that they
 // are right, that they come out the same to the last bit on every computer, and that
 // nothing a fight is worked out with uses the ones that don't.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { atan2, cos, exp, hypot, sin } from '../src/trig.ts';
-import { makeRng } from '../src/util.ts';
+import { atan2, cos, exp, hypot, sin } from '../src/maths/trig.ts';
+import { makeRng } from '../src/maths/util.ts';
 
 const SAMPLES = 100_000;
 
@@ -103,7 +103,7 @@ function usesOwnMath(line: string): boolean {
   const code = line
     .replace(/\/\*.*?\*\//g, '')
     .replace(/^\s*(\*|\/\*|\/\/).*|\s\/\/.*/, '')
-    // samePower's rounding (src/theme.ts) hides the difference, and a power of two written out is exact.
+    // samePower's rounding (src/sim/theme.ts) hides the difference, and a power of two written out is exact.
     .replace(/Math\.fround\(Math\.pow\(|2 \*\* 32/, '');
   return /\bMath\b(?!\.(abs|ceil|floor|imul|max|min|PI|LN2|random|round|sign|sqrt|trunc)\b)|\*\*/.test(code);
 }
@@ -117,11 +117,11 @@ test('the search below finds Math\'s own functions however they are written', ()
 
 test('nothing a fight is worked out with uses Math\'s own, which differ between computers', async () => {
   const uses: string[] = [];
-  const files = await filesBehind(['sim.ts', 'ai.ts', 'netstate.ts']);
+  const files = await filesBehind(['sim/sim.ts', 'ai/ai.ts', 'sim/netstate.ts']);
   assert.ok(files.size > 20, 'found the simulation');
   for (const [href, code] of files) {
     const name = href.split('/src/')[1];
-    if (name === 'trig.ts') continue; // where Math's answer is exact
+    if (name === 'maths/trig.ts') continue; // where Math's answer is exact
     code.split('\n').forEach((line, i) => {
       if (usesOwnMath(line)) uses.push(`${name}:${i + 1}: ${line.trim()}`);
     });

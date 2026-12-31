@@ -1,10 +1,10 @@
-// What this browser keeps of each ship in the gauntlet (src/ship-records.ts), and what the menu says of it.
+// What this browser keeps of each ship in the gauntlet (src/gauntlet/ship-records.ts), and what the menu says of it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame } from './bare-game.ts';
 import { inALine } from './helpers.ts';
-import { mergedRecords, parseShipRecords, withRuns } from '../src/ship-records.ts';
-import { saveShipRecord } from '../src/choices.ts';
+import { mergedRecords, parseShipRecords, withRuns } from '../src/gauntlet/ship-records.ts';
+import { saveShipRecord } from '../src/match/choices.ts';
 
 const TALON = 'talon_interceptor', KEY = 'starMelee.gauntletShips';
 const run = (points: number, won = 2) => ({ ship: TALON, points, won, of: 8 });

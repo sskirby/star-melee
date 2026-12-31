@@ -3,14 +3,14 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { World } from '../src/sim.ts';
+import { World } from '../src/sim/sim.ts';
 import { ability } from './helpers.ts';
 import { still, weightless, byId, duel, run, hold, withAbility } from './arena.ts';
-import type { SimEvent } from '../src/sim.ts';
-import { degrees, normAngle, radians, toRadians, fromDegrees } from '../src/angles.ts';
-import { speedOf } from '../src/motion.ts';
+import type { SimEvent } from '../src/sim/sim.ts';
+import { degrees, normAngle, radians, toRadians, fromDegrees } from '../src/maths/angles.ts';
+import { speedOf } from '../src/sim/motion.ts';
 import { jump } from '../src/sim/abilities.ts';
-import { makeRng } from '../src/util.ts';
+import { makeRng } from '../src/maths/util.ts';
 
 test('cloak hides the ship and attacking reveals it', () => {
   const { w, s } = duel('kharr_raptor', 'iron_swarm');

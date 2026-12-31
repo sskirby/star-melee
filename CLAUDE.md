@@ -15,8 +15,8 @@ Actions deploys to GitHub Pages on every push to `main`. Libraries (three.js,
 PeerJS) come from npm, pinned exactly in `package.json` and the lockfile, and
 are bundled; nothing loads from a CDN. Add a library with
 `npm install --save-exact`, any version only once it has been out for 7 days (`.claude/rules/libraries.md`). The JSON in `config/`
-is bundled too: only `src/shipped-config.ts` imports it, and a new file there is added to its list. Whoever needs a file
-reads it through a `ReadJson`, so that tweaks (`src/tweaks.ts`: a player's own, imported or an online host's) go on top. Those are the only way to mod the game: nobody edits the files of a built copy.
+is bundled too: only `src/config/shipped-config.ts` imports it, and a new file there is added to its list. Whoever needs a file
+reads it through a `ReadJson`, so that tweaks (`src/config/tweaks.ts`: a player's own, imported or an online host's) go on top. Those are the only way to mod the game: nobody edits the files of a built copy.
 
 ## Rules for some of the files
 
@@ -26,9 +26,9 @@ the one you need before you change such files, or review a change to them:
 | Rule file | About |
 |---|---|
 | `browser-tests.md` | `e2e/`, `live/` |
-| `config.md` | `config/`, `src/types.ts`, `src/abilities/`: config files, their types and descriptions, abilities' fields. Renaming or removing a field needs a migration, or players lose their tweaks. |
-| `design.md` | `src/sim/`, `src/abilities/`, `src/ai/`, `src/audio.ts`, `src/synth.ts`, the campaign and `config/`: how the owner wants the game to play and sound. Read it before proposing something new, too. |
-| `drawing.md` | Anything with three.js: `src/fx/`, `src/views/`, `src/hulls/`, `src/render.ts` |
+| `config.md` | `config/`, `src/config/types.ts`, `src/config/abilities/`: config files, their types and descriptions, abilities' fields. Renaming or removing a field needs a migration, or players lose their tweaks. |
+| `design.md` | `src/sim/`, `src/config/abilities/`, `src/ai/`, `src/sound/audio.ts`, `src/sound/synth.ts`, the campaign and `config/`: how the owner wants the game to play and sound. Read it before proposing something new, too. |
+| `drawing.md` | Anything with three.js: `src/render/fx/`, `src/render/views/`, `src/render/models/hulls/`, `src/render/render.ts` |
 | `libraries.md` | `package.json`, lockfiles, `.npmrc`, workflows |
 | `ui.md` | Menus, overlays, the HUD, `styles.css` |
 
@@ -41,49 +41,76 @@ properties) and import with the `.ts`/`.tsx` extension.
 The comment at the top of each file in `src/` says what it is for. Read it before
 adding to that file or writing a helper of your own.
 
+### The directories of `src/`
+
+In layers: a file only imports from its own directory and from those above it in this list.
+
+| Directory | Holds |
+|---|---|
+| `maths/` | Angles, curves, chance, hexes and small helpers that know nothing of the game |
+| `browser/` | What the browser gives: storage, downloads, the screen, elements of the page |
+| `config/` | The types of `config/`, loading and checking it, tweaks and migrations, abilities' fields, and what the config means by itself |
+| `settings/` | A player's own preferences, keys and touch |
+| `telemetry/` | Reports to GoatCounter and Sentry |
+| `sim/` | The simulation of a fight |
+| `ai/` | The computer pilot, and pilots written by others |
+| `fight-setup/` | What a fight of any mode is set up from: missions, teams, upgrades, where it is fought |
+| `replay/` | Recording a fight, and playing it again |
+| `render/` | Drawing with three.js: `views/` of what is in the world, `fx/`, `models/` with the `hulls/`, `textures/` |
+| `sound/` | The synthesizer, and which sound is played when |
+| `campaign/`, `gauntlet/`, `leaderboard/`, `melee/` | The rules of these ways to play, with their screens in `ui/` |
+| `match/` | From the menu to the result, whatever is played, and each mode's part of it (`modes/`) |
+| `online/` | Playing over the network |
+| `editor/` | The tweaks editor |
+| `app/` | `Game`, which ties it all together |
+| `ui/` | The menu, the HUD and the screens that all modes share. What such screens are made of: `ui/kit/` |
+| `pages/` | Where each page starts, laid out like the addresses (`arena.html`: `pages/arena.tsx`), and what only these pages use (`shared/`) |
+
+The screens of a mode (`campaign/ui/`...) are above `ui/kit/` and below `ui/`.
+
 ### Where new code goes
 
 - **Simulation step:** a plain function taking the world first
   (`updateProjectile(world, p)`), in `src/sim/<topic>.ts`. The `World` class
-  (`src/sim.ts`) holds the state, the order of a step and what every body shares
+  (`src/sim/sim.ts`) holds the state, the order of a step and what every body shares
   (gravity, movement). Types of ships, shots, drones and events:
-  `src/entities.ts`.
+  `src/sim/entities.ts`.
 - **Menu, matches and online play around the fights** (picks, who is ready, starting and ending matches, pausing, leaving):
-  `MatchFlow` in `src/match-flow.ts`, which never touches the page. Who sits down for a melee, on which side and with which ships: its `seating` (`src/melee-seating.ts`). What needs the page: `Game` (`src/main.ts`), which extends it.
-- **What only one mode does** (how it starts, what comes after a fight, who won, its own keys): its file in `src/modes/`, on `GameMode` (`mode.ts` there), not `MatchFlow`.
-  How it looks (its part of the menu, the screen between two fights, the result and its buttons): `ModeScreens` (`src/mode-ui.ts`), in its own `src/*-ui.tsx`.
-- **New way to play:** those two files, a `ModeId` (`src/modes/mode.ts`), the object in `MatchFlow` and its line in `picked`, and its line in `src/mode-screens.ts`. A tab of
-  its own on the menu also takes a `Mode`, with its place in `MODES` and `TABS` and, if it is never online, in `isOnlineMode` (`src/modes.ts`). Online, also a `MatchMode`
-  (`src/modes.ts`) and what `beginMatch` (`src/online.ts`) does for it.
+  `MatchFlow` in `src/match/match-flow.ts`, which never touches the page. Who sits down for a melee, on which side and with which ships: its `seating` (`src/melee/melee-seating.ts`). What needs the page: `Game` (`src/app/main.ts`), which extends it.
+- **What only one mode does** (how it starts, what comes after a fight, who won, its own keys): its file in `src/match/modes/`, on `GameMode` (`mode.ts` there), not `MatchFlow`.
+  How it looks (its part of the menu, the screen between two fights, the result and its buttons): `ModeScreens` (`src/ui/kit/mode-ui.ts`), in the `ui/` of its mode's directory.
+- **New way to play:** those two files, a `ModeId` (`src/match/modes/mode.ts`), the object in `MatchFlow` and its line in `picked`, and its line in `src/ui/mode-screens.ts`. A tab of
+  its own on the menu also takes a `Mode`, with its place in `MODES` and `TABS` and, if it is never online, in `isOnlineMode` (`src/config/modes.ts`). Online, also a `MatchMode`
+  (`src/config/modes.ts`) and what `beginMatch` (`src/online/online.ts`) does for it.
 - **Something new for players to choose or change** is one of three things. What everyone in an online match must have the same is never a setting:
   - **A setting** is one player's own preference (camera shake, volume, keys, name). It is set directly on the Settings page or its Keys page, never in the tweaks editor, and online everyone has their own.
-    A new one goes in `src/settings.ts`. (What only sorts or filters a list stays beside that list.)
-  - **A match option** is what to play next (a melee's sides, its hazards and special rule), picked on the menu and shared online (`src/arena-choice.ts`, `src/melee-seating.ts`).
+    A new one goes in `src/settings/settings.ts`. (What only sorts or filters a list stays beside that list.)
+  - **A match option** is what to play next (a melee's sides, its hazards and special rule), picked on the menu and shared online (`src/melee/arena-choice.ts`, `src/melee/melee-seating.ts`).
   - **A tweak** changes the game's content and rules (ships, physics, costs, sounds): a field in `config/`, changed only in the tweaks editor, never on the Settings page.
     Online the host's count for everyone, but for `sound.json` and `net.json`, of which everyone keeps their own (what both need of the host's `net.json` comes with the start of a match: `pickTuning`).
-- **Watching a fight again** (the replay and the highlights): `Rewatch` in `src/rewatch.ts`, which `Game` has as `rewatch`.
-- **HUD:** what it is made of in `src/hud-ui.tsx`, and what changes on it every frame in `src/hud.ts`, which writes to the page itself.
-- **Campaign:** `Campaign` (`src/campaign.ts`) holds the state, the map and the fleet. What is about one subject is in a file of its own, as functions that
-  take the campaign first (`wayOf(c, patrol)`): its battles (`src/campaign-battle.ts`), how the Dominion's ships go about (`src/dominion.ts`), quests, factions, the market, rivals... What the screens say: `src/campaign-words.ts`.
-- **Computer pilot:** `src/ai.ts` for how it flies, `src/ai/<ability type>.ts` for when it uses each ability, and
+- **Watching a fight again** (the replay and the highlights): `Rewatch` in `src/app/rewatch.ts`, which `Game` has as `rewatch`.
+- **HUD:** what it is made of in `src/ui/hud-ui.tsx`, and what changes on it every frame in `src/ui/hud.ts`, which writes to the page itself.
+- **Campaign:** `Campaign` (`src/campaign/campaign.ts`) holds the state, the map and the fleet. What is about one subject is in a file of its own, as functions that
+  take the campaign first (`wayOf(c, patrol)`): its battles (`src/campaign/campaign-battle.ts`), how the Dominion's ships go about (`src/campaign/dominion.ts`), quests, factions, the market, rivals... What the screens say: `src/campaign/campaign-words.ts`.
+- **Computer pilot:** `src/ai/ai.ts` for how it flies, `src/ai/<ability type>.ts` for when it uses each ability, and
   `src/ai/threats.ts` for what it sees coming. Give a new threshold a named constant at the top of the file.
 - **Our services on Cloudflare** (the leaderboard, the usage database): each in its own folder in `services/`, which takes nothing from another's. What any of them may need goes in `services/shared/`: `services/README.md`.
-- **Pilots written by others** (AI models): `pilots/README.md`. Their code only ever runs in the sandbox of `src/guest-pilot.ts`. A new kind of
-  thing that they should know of goes in `src/pilot-view.ts` and `pilots/PILOTS.md`. The page where they fight: `src/arena-page.tsx`.
-- **New kind of thing in the world:** its type in `src/entities.ts`, its list on `World`, its line in `THINGS` (`src/things.ts`: what online play
-  has to know of it), a view class in `src/views/` and its line in `VIEWS` (`src/views/index.ts`). Any other new field of `World` has a place in `FIELDS`
-  (`src/things.ts`), which says if a saved world has it: it must, if the fight goes on differently without it. The type check fails until all are there (but it can't see a private field).
-- **Ability type:** the steps at the top of `src/abilities/index.ts`.
-- **Hull type:** the steps at the top of `src/hulls/index.ts`, with the parts in `src/hulls/parts.ts` and the curved shapes in `src/hulls/shapes.ts`.
+- **Pilots written by others** (AI models): `pilots/README.md`. Their code only ever runs in the sandbox of `src/ai/guest-pilot.ts`. A new kind of
+  thing that they should know of goes in `src/ai/pilot-view.ts` and `pilots/PILOTS.md`. The page where they fight: `src/pages/arena.tsx`.
+- **New kind of thing in the world:** its type in `src/sim/entities.ts`, its list on `World`, its line in `THINGS` (`src/sim/things.ts`: what online play
+  has to know of it), a view class in `src/render/views/` and its line in `VIEWS` (`src/render/views/index.ts`). Any other new field of `World` has a place in `FIELDS`
+  (`src/sim/things.ts`), which says if a saved world has it: it must, if the fight goes on differently without it. The type check fails until all are there (but it can't see a private field).
+- **Ability type:** the steps at the top of `src/config/abilities/index.ts`.
+- **Hull type:** the steps at the top of `src/render/models/hulls/index.ts`, with the parts in `src/render/models/parts.ts` and the curved shapes in `src/render/models/shapes.ts`.
 - **Simulation test:** the `test/<feature>.test.ts` it belongs to. Set up worlds
   with `duel`, `run` and `hold` from `test/arena.ts`, and get an ability as its
   exact type with `ability(cfg, slot, type)` from `test/helpers.ts`.
-- **Online play** (`src/online.ts`): `test/online.test.ts`, and `test/online-*.test.ts` by subject (a lost guest, leaving, lag...), with a `room` of players from `test/room.ts`,
+- **Online play** (`src/online/online.ts`): `test/online.test.ts`, and `test/online-*.test.ts` by subject (a lost guest, leaving, lag...), with a `room` of players from `test/room.ts`,
   for the rules. What a player sees and presses, in `test/online-screens.test.ts`: the real `Game` in a room with
-  stand-ins. What only one mode does online: `src/melee.ts` and
-  `src/online-gauntlet.ts`, in `test/melee.test.ts` and `test/coop-online.test.ts`. The Play online dialog (`src/online-lobby.ts`), and what is counted and reported (`test/fakes/reports.ts`), in `test/online-dialog.test.ts`.
-  How both screens play the same match (`src/lockstep.ts`), in `test/lockstep.test.ts` and `test/lockstep-*.test.ts`. What another browser sent is checked in `src/received-checks.ts`.
-  How fast a match plays when the network or a page lags: `src/pacing.ts`, in `test/pacing.test.ts`.
+  stand-ins. What only one mode does online: `src/online/melee.ts` and
+  `src/online/online-gauntlet.ts`, in `test/melee.test.ts` and `test/coop-online.test.ts`. The Play online dialog (`src/online/online-lobby.ts`), and what is counted and reported (`test/fakes/reports.ts`), in `test/online-dialog.test.ts`.
+  How both screens play the same match (`src/online/lockstep.ts`), in `test/lockstep.test.ts` and `test/lockstep-*.test.ts`. What another browser sent is checked in `src/online/received-checks.ts`.
+  How fast a match plays when the network or a page lags: `src/online/pacing.ts`, in `test/pacing.test.ts`.
   The host's config editor, in `test/online-tweaks.test.ts`. Only what needs the page (layout, sound,
   touch, drawing) goes in `e2e/online.spec.ts`.
 - **Test of what is in the 3D scene, and how it moves:** the real renderer runs in Node too, all but the drawing itself:
@@ -103,16 +130,16 @@ adding to that file or writing a helper of your own.
 `mise run lint` finds the plain cases of full turns, degrees, speeds, ramps, waves over `time`, clamps between two numbers and `as Radians` written out by hand, and hex colours
 in class names. It says what to write instead, and `--fix` does the simple ones. Where the plain sum says it better: `// lint-ok <rule>: <reason>`. What it can't see:
 
-- **Angles** (`src/angles.ts`) are `Radians` in the simulation and `Degrees` in config, converted with `toRadians`. Do arithmetic with the helpers (`turned`, `times`, `turnIn`...).
-- **Moving bodies** (`src/motion.ts`): `turnToward`, `kick`...
-- **Distances and positions** (`world.arena`, `src/arena.ts`): the arena wraps
+- **Angles** (`src/maths/angles.ts`) are `Radians` in the simulation and `Degrees` in config, converted with `toRadians`. Do arithmetic with the helpers (`turned`, `times`, `turnIn`...).
+- **Moving bodies** (`src/sim/motion.ts`): `turnToward`, `kick`...
+- **Distances and positions** (`world.arena`, `src/sim/arena.ts`): the arena wraps
   around, so never subtract coordinates or use its width and height yourself.
 - **`sin`, `cos`, `atan2`, `exp` and `hypot` in the simulation and the computer pilot**
-  (`src/trig.ts`): `Math`'s round differently on other processors or browsers, which changes fights.
-- **Chance outside a fight** (`src/chance.ts`): `chance`, `newSeed`. `Math.random` is only for what looks or sounds random, and the simulation has `world.rng`.
-- **Beams and other straight paths:** `Ray` (`src/ray.ts`).
-- **Clamps between named bounds:** `clamp` (`src/util.ts`).
-- **Pulses and smooth following** (`src/curves.ts`): `wave`, `approach`..., not a bare `Math.sin(t * ...)`.
+  (`src/maths/trig.ts`): `Math`'s round differently on other processors or browsers, which changes fights.
+- **Chance outside a fight** (`src/maths/chance.ts`): `chance`, `newSeed`. `Math.random` is only for what looks or sounds random, and the simulation has `world.rng`.
+- **Beams and other straight paths:** `Ray` (`src/sim/ray.ts`).
+- **Clamps between named bounds:** `clamp` (`src/maths/util.ts`).
+- **Pulses and smooth following** (`src/maths/curves.ts`): `wave`, `approach`..., not a bare `Math.sin(t * ...)`.
 
 When you move simulation maths into a helper, keep the order of its
 floating-point operations, or the saved fights change.
@@ -161,7 +188,7 @@ their failures and totals. Keep new tools that way. If you don't know how much a
 
 ### Tests that don't fail by chance
 
-- What the game draws by chance (`src/chance.ts`) comes out the same in every run (`test/chance.ts`, and `openGame` in the browser), so a test may use what it draws.
+- What the game draws by chance (`src/maths/chance.ts`) comes out the same in every run (`test/chance.ts`, and `openGame` in the browser), so a test may use what it draws.
   A test that would fail on another draw should still say what it needs (which ships, which seed), or the next change to what is drawn breaks it.
   `CHANCE_SEED=random mise run test` (or `e2e`) finds those, and names the seed.
 - Wait for the state you need, never for time to pass: `mise run lint` finds the usual ways to write such a wait. The one good reason is to see that something does *not* happen
@@ -194,17 +221,17 @@ their failures and totals. Keep new tools that way. If you don't know how much a
 - **An ability, a weapon or a rule** changes: try it on every ship it touches, flown by the computer, with `node tools/simulate.ts 40 <ship>`, here and
   on `main`. Look at the win rate and at "special unused": the pilot often stops using an ability that has changed. If a balance shifts that nobody asked
   to change, ask the owner.
-- **What a campaign keeps** changes (`src/campaign.ts`, `src/saved-campaign.ts`): one saved by an older release must still load, also in the middle
+- **What a campaign keeps** changes (`src/campaign/campaign.ts`, `src/campaign/saved-campaign.ts`): one saved by an older release must still load, also in the middle
   of a battle. `test/old-campaigns.test.ts` does that with real ones. The comment at its top says how to add one that has what is new. Never change the old ones.
-- **Online messages** are sent, received or acted on differently (`src/net.ts`, `src/lockstep.ts`, `src/packed-input.ts`,
-  `src/online.ts`, `src/online-gauntlet.ts`, `src/held-seat.ts`, `src/received-checks.ts`, `src/match-flow.ts`, `src/melee-seating.ts`): if `tla/README.md` says a model covers them, change the model
+- **Online messages** are sent, received or acted on differently (`src/online/net.ts`, `src/online/lockstep.ts`, `src/replay/packed-input.ts`,
+  `src/online/online.ts`, `src/online/online-gauntlet.ts`, `src/online/held-seat.ts`, `src/online/received-checks.ts`, `src/match/match-flow.ts`, `src/melee/melee-seating.ts`): if `tla/README.md` says a model covers them, change the model
   to match and run it.
 - **Messages, world snapshots or the simulation's rules** change: raise
-  `PROTOCOL_VERSION` (`src/protocol.ts`). Players on different releases are told to reload anyway, but a guest
+  `PROTOCOL_VERSION` (`src/online/protocol.ts`). Players on different releases are told to reload anyway, but a guest
   who reloads mid-match into a newer one plays on with the host's older copy, unless the version differs. No test notices.
 
 - **The gauntlet's balance or points** change so much that new runs can't be compared with old ones: raise `SEASON`
-  (`src/sent-run.ts`), which starts a new shared leaderboard. A run on that list is played again by GitHub on the release it was
+  (`src/leaderboard/sent-run.ts`), which starts a new shared leaderboard. A run on that list is played again by GitHub on the release it was
   played on, so whatever a gauntlet fight starts with has to come from `GauntletRun.start` (`services/leaderboard/README.md`).
   Smaller changes need nothing: the balance version on each run is counted from git (`tools/balance.ts`).
 
@@ -274,7 +301,7 @@ which is git-ignored.
 
 ## Double clicks
 
-They need nothing on a button or screen, and no test of their own: `src/double-clicks.ts` drops the second click of one, on the whole page,
+They need nothing on a button or screen, and no test of their own: `src/browser/double-clicks.ts` drops the second click of one, on the whole page,
 unless what the first was on is still there. Only a button that stays but is then for something else (an ace's perk, for the next ace), **and does what can't be undone**, needs a
 `data-for` that says for what. A double click that is easily undone (✕ on a computer in a melee, "Lead") is no bug: don't fix, report or test it. What can't be undone and is easily pressed by mistake is a `HoldButton`.
 In browser tests every click counts, unless the test calls `doubleClicks(page)` before `openGame`.
@@ -292,7 +319,7 @@ tests for such sizes. (Keep those there are, unless they get in the way.)
 
 ## Usage and error reports
 
-`src/telemetry.ts` counts visits and matches (GoatCounter) and reports errors,
+`src/telemetry/telemetry.ts` counts visits and matches (GoatCounter) and reports errors,
 load times and per-match frame rate (Sentry, project `star-melee`). Only the
 live site reports, never under a test browser (`navigator.webdriver`); add
 `?telemetry` to the address to try it elsewhere. The UI tests' `context`
@@ -301,8 +328,8 @@ no test sends a real report even with `?telemetry`. Only the check of the live s
 Sentry's environment `live-check`. Count a new kind of event with `countEvent(name)`.
 
 How each match is played (its options, the settings and tweaks, every ship and how it did) goes to a database of our own: `services/usage/README.md`.
-A new match option needs a place there, in `src/match-usage.ts`: a column, or a line in `otherOptions`. A new setting or tweak goes along by itself.
-What happens in online games goes there too, step by step from both browsers: `note` (`src/online-log.ts`), next to the `countEvent` of a new way for one to fail.
+A new match option needs a place there, in `src/match/match-usage.ts`: a column, or a line in `otherOptions`. A new setting or tweak goes along by itself.
+What happens in online games goes there too, step by step from both browsers: `note` (`src/online/online-log.ts`), next to the `countEvent` of a new way for one to fail.
 
 The owner relies on these reports to see how the game does, so report whatever goes wrong, and keep the noise out:
 
@@ -310,14 +337,14 @@ The owner relies on these reports to see how the game does, so report whatever g
   a matchmaking server that is down.
 - **What a player can mend goes to Sentry's logs** (`reportPlayerProblem`): a wrong room code, an old copy of the game, a
   dropped connection, a browser without WebGL. Tell the player what to do, too. Kinds of online failure are sorted in
-  `PLAYERS_TO_MEND` (`src/net.ts`).
+  `PLAYERS_TO_MEND` (`src/online/net.ts`).
 - Not sure which? Report an error. Report a thing once, not every frame, and never what players typed or a room code.
 - **What the game survives** (a picture that can't be made) is an error too, once a visit: `reportSurvived`. A new part that can break while the rest
   goes on gets a test in `test/broken-parts.test.ts`, which breaks it and looks at the report.
-- **Every error says what the game was doing**: `Game.now` (`src/main.ts`), with what led up to it: `leaveTrail`. Give both whatever would help to mend an error in something new.
+- **Every error says what the game was doing**: `Game.now` (`src/app/main.ts`), with what led up to it: `leaveTrail`. Give both whatever would help to mend an error in something new.
   Its tags `visit` and `match` are `visit_id` and `match_id` in the usage service's database (`services/usage/README.md`).
-- **An error in a fight brings its recording** (`src/fight-report.ts`): `mise run replay-fight <issue, link or event id>` plays it again to the step that failed, by the release that sent it,
+- **An error in a fight brings its recording** (`src/replay/fight-report.ts`): `mise run replay-fight <issue, link or event id>` plays it again to the step that failed, by the release that sent it,
   or with `--here` by your code. Whatever else a fight comes to depend on besides `FightSetup` and what `Recording` takes down has to go in those, or it comes out otherwise.
   Fights by tweaked rules, and those that went on from a world the host sent, come without.
-- **Before the game's code runs**, the page reports by itself: `src/page-start.js`, in plain old JavaScript.
-- **Saving in the browser** goes through `keep` (`src/storage.ts`), never `setItem`: it reports what the browser refuses.
+- **Before the game's code runs**, the page reports by itself: `src/pages/shared/page-start.js`, in plain old JavaScript.
+- **Saving in the browser** goes through `keep` (`src/browser/storage.ts`), never `setItem`: it reports what the browser refuses.

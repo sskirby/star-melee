@@ -1,9 +1,9 @@
 // The usage service (services/usage/worker.ts) with an empty database, and what the game may send it.
-import { newId } from '../../src/util.ts';
+import { newId } from '../../src/maths/util.ts';
 import assert from 'node:assert/strict';
 import { mock } from 'node:test';
 import worker from '../../services/usage/worker.ts';
-import type { FightShipRow, MatchRow, SentUsage, VisitRow } from '../../src/usage-rows.ts';
+import type { FightShipRow, MatchRow, SentUsage, VisitRow } from '../../src/telemetry/usage-rows.ts';
 import { usageDatabase } from './d1.ts';
 
 export const VISIT: VisitRow = {

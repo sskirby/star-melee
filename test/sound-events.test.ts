@@ -1,4 +1,4 @@
-// Which sound of the shipped config/sound.json each thing that happens plays (src/audio.ts), and that every
+// Which sound of the shipped config/sound.json each thing that happens plays (src/sound/audio.ts), and that every
 // sound the config names is there to be played. How sounds are picked for a mod's own lists: test/sound.test.ts.
 
 import { test } from 'node:test';
@@ -6,16 +6,16 @@ import assert from 'node:assert/strict';
 import { fakeSound } from './fakes/synth.ts';
 import { readJson } from './helpers.ts';
 import { byId, config, duel, ships, withAbility } from './arena.ts';
-import { loadConfig } from '../src/config.ts';
-import { Synth } from '../src/synth.ts';
-import { degrees, toRadians } from '../src/angles.ts';
+import { loadConfig } from '../src/config/config.ts';
+import { Synth } from '../src/sound/synth.ts';
+import { degrees, toRadians } from '../src/maths/angles.ts';
 import { summon } from '../src/sim/abilities.ts';
 import { leechesDrain, updateDrone } from '../src/sim/drones.ts';
 import { spawnProjectile, updateProjectile } from '../src/sim/projectiles.ts';
-import type { SimEvent } from '../src/sim.ts';
-import type { Drone, Hazard } from '../src/entities.ts';
-import type { BeamAbility, ProjectileAbility, SummonAbility, TeleportAbility } from '../src/types.ts';
-import type { Voice } from '../src/sound-recipe.ts';
+import type { SimEvent } from '../src/sim/sim.ts';
+import type { Drone, Hazard } from '../src/sim/entities.ts';
+import type { BeamAbility, ProjectileAbility, SummonAbility, TeleportAbility } from '../src/config/types.ts';
+import type { Voice } from '../src/config/sound-recipe.ts';
 
 const { sound: shipped } = loadConfig(readJson);
 
@@ -214,7 +214,7 @@ const roar = shipped.sounds!.jetBlast.layers!, jetsBlow = config.centralBody.ion
 
 for (const [when, seconds] of [['in a fight', jetsBlow], ['at half speed', jetsBlow * 2], ['when it starts again with 1 s left', 1]] as const) {
   test(`the roar of jets is loud until about half a second before they end, ${when}`, () => {
-    for (const layer of roar) near(seconds - fadesFrom(layer, seconds), 0.5, layer.wave!); // (as they are seen to fade in a fight: JETS in src/views/hazard.ts)
+    for (const layer of roar) near(seconds - fadesFrom(layer, seconds), 0.5, layer.wave!); // (as they are seen to fade in a fight: JETS in src/render/views/hazard.ts)
   });
 }
 

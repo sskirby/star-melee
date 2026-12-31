@@ -204,7 +204,7 @@ page, no server access needed (so it also works on the GitHub Pages copy).
   for the next match.
 - Saved and exported tweaks record the config format version. When an update
   renames or moves config fields, old tweaks are carried over automatically
-  (`src/migrations.ts`); any that no longer have a place are dropped with a
+  (`src/config/migrations.ts`); any that no longer have a place are dropped with a
   message saying which. If you change the format in a fork, add a
   migration step there.
 - Saving and importing check the result against the schemas in `schemas/`, and say what
@@ -242,8 +242,8 @@ Any field you leave out of a ship falls back to a default (all but `id` and `nam
 The other files in `config/` are themselves the defaults, so keep every file and setting there.
 
 `schemas/` has a [JSON Schema](https://json-schema.org/) for each kind of file, made from the
-types in `src/types.ts`, `src/abilities/` and `src/sound-recipe.ts` (`mise run docs`). The game checks
-every file it loads against them (`src/schema.ts`), and VS Code uses them to complete and check
+types in `src/config/types.ts`, `src/config/abilities/` and `src/config/sound-recipe.ts` (`mise run docs`). The game checks
+every file it loads against them (`src/config/schema.ts`), and VS Code uses them to complete and check
 the files as you type (`.vscode/settings.json`).
 
 ### Ships and abilities
@@ -262,7 +262,7 @@ key fires it again the moment it does, if there is energy. An ability that works
 while its key is held (tractor beam, stasis web, held beam, light wall) cuts out on an
 empty battery until it has charged up a little (`combat.heldRestartSeconds`).
 
-Everything about one ability type is in `src/abilities/<type>.ts`: its config shape,
+Everything about one ability type is in `src/config/abilities/<type>.ts`: its config shape,
 defaults, a description of each field (the type checker insists every field has one)
 and how the stat card words it. The reference is generated from those files
 (`mise run docs`; a test fails while it is out of date). The simulation in
@@ -274,7 +274,7 @@ computer pilot uses them.
 Each ship is one file in `config/ships/`, and that file is the whole ship: stats,
 abilities, AI hints and its model (hull type and colours). To add a ship, copy a
 file, name the file and its `id` the same, and add the id to
-`config/ships/index.json` and the file to `src/shipped-config.ts`. `docs/config-reference.md` explains every field.
+`config/ships/index.json` and the file to `src/config/shipped-config.ts`. `docs/config-reference.md` explains every field.
 
 ### Sound
 
@@ -566,7 +566,7 @@ get through, and when its own link to the matchmaking server drops (nobody can j
 it is back; if it doesn't come back, the code stops working and the host hosts again). If
 you loaded the page at different times and the site was updated in between, the one with
 the older copy is told so and offered a reload. The live site reports each failure, without
-the room code, to Sentry: in its logs if players can mend it themselves, or else as an error (see `src/telemetry.ts`).
+the room code, to Sentry: in its logs if players can mend it themselves, or else as an error (see `src/telemetry/telemetry.ts`).
 
 ## Balancing
 
@@ -598,12 +598,12 @@ The comment at the top of each file in `src/` says what it is for.
 | `src/` | The game. The files at the top level are the World (`sim.ts`), the computer pilot (`ai.ts`), the page's start (`boot.ts`), the rules of the menu and of matches (`match-flow.ts`), the game and its loop (`main.ts`), menus (`ui.tsx`, with each mode's own screens in its `*-ui.tsx`), the HUD (`hud-ui.tsx`, `hud.ts`), drawing (`render.ts`), sound (`audio.ts`, `synth.ts`) and online play (`online.ts`, `net.ts`, `lockstep.ts`), with what they build on |
 | `src/ai/` | When the computer pilot uses each ability, one file per type, and what it sees coming |
 | `src/sim/` | What happens in a step of the simulation, one file per topic. No DOM: the simulation runs in Node too |
-| `src/modes/` | One file per way to play: how it starts, what comes after a fight, who won, and its own keys. |
-| `src/abilities/` | One file per ability type: config shape, defaults, what each field does, stat-card wording |
-| `src/hulls/` | Ship models, one file per hull type, and the parts and shapes they share |
-| `src/views/` | How each thing in the arena is drawn, one view class per kind of thing |
-| `src/fx/` | The looks of abilities, hits, planets and other effects |
-| `src/config-fields/` | What each config field does, for every file but the ships' |
+| `src/match/modes/` | One file per way to play: how it starts, what comes after a fight, who won, and its own keys. |
+| `src/config/abilities/` | One file per ability type: config shape, defaults, what each field does, stat-card wording |
+| `src/render/models/hulls/` | Ship models, one file per hull type, and the parts and shapes they share |
+| `src/render/views/` | How each thing in the arena is drawn, one view class per kind of thing |
+| `src/render/fx/` | The looks of abilities, hits, planets and other effects |
+| `src/config/config-fields/` | What each config field does, for every file but the ships' |
 | `config/`, `schemas/` | The JSON the game loads, and the JSON schemas made from its types |
 | `docs/` | The config reference (`mise run docs` writes it) |
 | `test/` | Unit tests (`mise run test`), grouped by what they test |

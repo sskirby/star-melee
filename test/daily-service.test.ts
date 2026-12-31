@@ -4,10 +4,10 @@ import assert from 'node:assert/strict';
 import worker from '../services/leaderboard/worker.ts';
 import { FIGHTS, SHIPS } from '../services/leaderboard/roster.ts';
 import { remove, save, take } from '../tools/leaderboard.ts';
-import { loadConfig } from '../src/config.ts';
-import { dayAt, dayName, DAYS_KEPT, endOf, type DayRun } from '../src/day.ts';
-import { KeyLog } from '../src/run-keys.ts';
-import { SEASON, type SentRun, type ShownRun } from '../src/sent-run.ts';
+import { loadConfig } from '../src/config/config.ts';
+import { dayAt, dayName, DAYS_KEPT, endOf, type DayRun } from '../src/leaderboard/day.ts';
+import { KeyLog } from '../src/replay/run-keys.ts';
+import { SEASON, type SentRun, type ShownRun } from '../src/leaderboard/sent-run.ts';
 import { leaderboardDatabase } from './fakes/d1.ts';
 import { readJson } from './helpers.ts';
 

@@ -3,13 +3,13 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { World } from '../src/sim.ts';
+import { World } from '../src/sim/sim.ts';
 import { ability } from './helpers.ts';
-import { AIPilot } from '../src/ai.ts';
+import { AIPilot } from '../src/ai/ai.ts';
 import { ships, calm, weightless, duel, hold, run, byId, withAbility } from './arena.ts';
-import type { Ship } from '../src/sim.ts';
-import type { Input, ShipConfig, Slot } from '../src/types.ts';
-import { radians } from '../src/angles.ts';
+import type { Ship } from '../src/sim/sim.ts';
+import type { Input, ShipConfig, Slot } from '../src/config/types.ts';
+import { radians } from '../src/maths/angles.ts';
 
 test('energy is spent by abilities and regenerates', () => {
   const w = new World(calm, [ships[0], ships[1]], { seed: 1 });

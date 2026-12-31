@@ -1,19 +1,19 @@
 // What the computer pilot sees coming at its ship: shots, bombs, drones and beams.
 
-import { angularRadius, degrees, fromDegrees, normAngle, toRadians, within } from '../angles.ts';
-import type { Ship, Projectile } from '../sim.ts';
-import type { BeamAbility, ChannelAbility } from '../types.ts';
-import { beamReach } from '../beam-shape.ts';
-import { courseOf, separationAfter, speedOf, speedToward, timeOfClosestApproach } from '../motion.ts';
+import { angularRadius, degrees, fromDegrees, normAngle, toRadians, within } from '../maths/angles.ts';
+import type { Ship, Projectile } from '../sim/sim.ts';
+import type { BeamAbility, ChannelAbility } from '../config/types.ts';
+import { beamReach } from '../sim/beam-shape.ts';
+import { courseOf, separationAfter, speedOf, speedToward, timeOfClosestApproach } from '../sim/motion.ts';
 import { isPowered } from '../sim/abilities.ts';
 import { isExposed, isLoose } from '../sim/common.ts';
 import { arcsOnTo, behindBody, lightPasses, trackedTarget } from '../sim/beams.ts';
 import { chasesDecoys } from '../sim/drones.ts';
-import { Ray } from '../ray.ts';
+import { Ray } from '../sim/ray.ts';
 import { sparesOwnerYet } from '../sim/projectiles.ts';
-import { hypot } from '../trig.ts';
+import { hypot } from '../maths/trig.ts';
 import { lasts, guardLeft, tripsFrom, burns, isBeam } from './weapons.ts';
-import type { AIPilot } from '../ai.ts';
+import type { AIPilot } from './ai.ts';
 
 /** A shot that would pass this close to our hull still counts as about to hit: neither of us flies perfectly straight. */
 const NEAR_MISS_MARGIN = 12;

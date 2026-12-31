@@ -1,14 +1,14 @@
-// Giving a run on the leaderboard the name its player has now, and the mark on one whose name was found rude (src/leaderboard.ts,
-// src/gauntlet-ui.tsx). What the service and Claude do: test/leaderboard-names.test.ts. In its line on the list: e2e/gauntlet.spec.ts.
+// Giving a run on the leaderboard the name its player has now, and the mark on one whose name was found rude (src/leaderboard/leaderboard.ts,
+// src/gauntlet/ui/gauntlet-ui.tsx). What the service and Claude do: test/leaderboard-names.test.ts. In its line on the list: e2e/gauntlet.spec.ts.
 import { clearReports, errors } from './fakes/reports.ts'; // (first: see there)
 import { afterEach, beforeEach, mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, type BareGame } from './bare-game.ts';
 import { goodRun } from './gauntlet-player.ts';
 import { htmlOf } from './react.ts';
-import { hashOf, MARK_LENGTH, SEASON, type ShownRun } from '../src/sent-run.ts';
+import { hashOf, MARK_LENGTH, SEASON, type ShownRun } from '../src/leaderboard/sent-run.ts';
 
-const { RunList, SharedRuns } = await import('../src/gauntlet-ui.tsx'); // (which only bare-game.ts makes Node able to read)
+const { RunList, SharedRuns } = await import('../src/gauntlet/ui/gauntlet-ui.tsx'); // (which only bare-game.ts makes Node able to read)
 
 const secretOf = (id: number): string => String(id).padStart(32, '0');
 const entry = async (id: number, more: Partial<ShownRun> = {}): Promise<ShownRun> => ({ id, name: 'Pilot 4821', ship: 'talon_interceptor', points: 9, won: 1, of: 8, upgrades: [], repairs: 0, at: 1, balance: 1, mark: (await hashOf(secretOf(id))).slice(0, MARK_LENGTH), standIn: true, ...more });

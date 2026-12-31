@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { ParticlePool, type Particle } from '../src/particle-pool.ts';
+import { ParticlePool, type Particle } from '../src/render/particle-pool.ts';
 
 interface Dot extends Particle { name: string }
 

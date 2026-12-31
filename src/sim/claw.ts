@@ -6,10 +6,10 @@
 // A power-up it brings along too, which is the ship's as soon as the claw is back.
 // Enemy shots and drones in its way it destroys, and flies on.
 
-import { FULL_TURN, degrees, toRadians, turnIn, turned } from '../angles.ts';
-import { speedOf, turnToward } from '../motion.ts';
-import { clamp } from '../util.ts';
-import { cos, hypot, sin } from '../trig.ts';
+import { FULL_TURN, degrees, toRadians, turnIn, turned } from '../maths/angles.ts';
+import { speedOf, turnToward } from './motion.ts';
+import { clamp } from '../maths/util.ts';
+import { cos, hypot, sin } from '../maths/trig.ts';
 import { attachTether } from './ships.ts';
 import { afflict, push } from './projectiles.ts';
 import { killDrone } from './drones.ts';
@@ -18,9 +18,9 @@ import { orbitVelocity, take } from './power-ups.ts';
 import { afterTurns, isExposed, isLoose, isOwn, isWhole } from './common.ts';
 import { structures } from './platforms.ts';
 import { paceOf } from './fields.ts';
-import type { World } from '../sim.ts';
-import type { ProjectileAbility } from '../types.ts';
-import type { Asteroid, Point, PowerUp, Projectile, Ship } from '../entities.ts';
+import type { World } from './sim.ts';
+import type { ProjectileAbility } from '../config/types.ts';
+import type { Asteroid, Point, PowerUp, Projectile, Ship } from './entities.ts';
 
 /** What a claw can carry home. */
 type Cargo = Asteroid | PowerUp;

@@ -1,9 +1,9 @@
-// How many messages the other browser may send (src/flood.ts).
+// How many messages the other browser may send (src/online/flood.ts).
 import './chance.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FloodGuard, WorkBudget } from '../src/flood.ts';
-import type { NetMessage } from '../src/protocol.ts';
+import { FloodGuard, WorkBudget } from '../src/online/flood.ts';
+import type { NetMessage } from '../src/online/protocol.ts';
 
 /** Which message of `total`, sent `gap` milliseconds apart, is the first refused (null: none). */
 function firstRefused(type: NetMessage['type'], gap: number, total = 5000): number | null {

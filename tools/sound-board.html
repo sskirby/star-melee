@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Star Melee sound board</title>
   <!-- Every recipe in config/sound.json with a play button, for working on sounds.
-       Part of the site, linked from the config editor, and plays the player's saved tweaks (src/page-config.ts).
+       Part of the site, linked from the config editor, and plays the player's saved tweaks (src/pages/shared/page-config.ts).
        Save a change in the editor (or, on the dev server, in config/sound.json) and press "Reload recipes" to hear it.
        Beside it, on the dev server, "Compare with main" plays the same sound from the main branch on GitHub; on the
        site, "Compare with default" plays the game's own where a tweak changes it.
@@ -37,14 +37,14 @@
   </header>
   <main id="board"></main>
   <script type="module">
-    import * as sentry from '../src/sentry.ts';
-    import { startErrorReporting } from '../src/telemetry.ts';
-    import { Sound } from '../src/audio.ts';
-    import { pageConfig } from '../src/page-config.ts';
-    import { readShipped } from '../src/shipped-config.ts';
-    import { loadConfig } from '../src/config.ts';
-    import { sameJson } from '../src/merge-patch.ts';
-    import { PROTOCOL_VERSION } from '../src/protocol.ts';
+    import * as sentry from '../src/telemetry/sentry.ts';
+    import { startErrorReporting } from '../src/telemetry/telemetry.ts';
+    import { Sound } from '../src/sound/audio.ts';
+    import { pageConfig } from '../src/pages/shared/page-config.ts';
+    import { readShipped } from '../src/config/shipped-config.ts';
+    import { loadConfig } from '../src/config/config.ts';
+    import { sameJson } from '../src/config/merge-patch.ts';
+    import { PROTOCOL_VERSION } from '../src/online/protocol.ts';
 
     const MAIN_URL = 'https://raw.githubusercontent.com/sskirby/star-melee/main/config/sound.json';
     startErrorReporting(sentry, PROTOCOL_VERSION);

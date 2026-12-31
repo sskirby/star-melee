@@ -1,18 +1,18 @@
-// The ship models: what keeps detailed hulls cheap to draw (src/hull-merge.ts),
-// and what every hull in src/hulls/ has to keep to.
+// The ship models: what keeps detailed hulls cheap to draw (src/render/models/hull-merge.ts),
+// and what every hull in src/render/models/hulls/ has to keep to.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { fakeCanvas } from './fakes/canvas.ts';
-import { markLive, markMoving, mergeHull, partsOf } from '../src/hull-merge.ts';
-import { buildHull, buildShipModel, copyShipModel, layPlating } from '../src/models.ts';
-import { Explosions } from '../src/explosions.ts';
-import { Ground } from '../src/fx/ground.ts';
-import { Arena } from '../src/arena.ts';
-import { ShipYard } from '../src/ship-yard.ts';
-import type { ShipConfig } from '../src/types.ts';
-import type { Ship } from '../src/sim.ts';
+import { markLive, markMoving, mergeHull, partsOf } from '../src/render/models/hull-merge.ts';
+import { buildHull, buildShipModel, copyShipModel, layPlating } from '../src/render/models/models.ts';
+import { Explosions } from '../src/render/explosions.ts';
+import { Ground } from '../src/render/fx/ground.ts';
+import { Arena } from '../src/sim/arena.ts';
+import { ShipYard } from '../src/render/models/ship-yard.ts';
+import type { ShipConfig } from '../src/config/types.ts';
+import type { Ship } from '../src/sim/sim.ts';
 import { game } from './arena.ts';
 
 fakeCanvas();

@@ -4,10 +4,10 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { calm, byId, ships, still } from './arena.ts';
-import { degrees } from '../src/angles.ts';
+import { degrees } from '../src/maths/angles.ts';
 import { fightSeed, fitScores, fly, flyPairing, loadRoster, recordOf, standardError, type Killer, type Side } from '../tools/fights.ts';
-import { scoreAt } from '../src/score-line.ts';
-import type { ShipConfig } from '../src/types.ts';
+import { scoreAt } from '../src/pages/shared/score-line.ts';
+import type { ShipConfig } from '../src/config/types.ts';
 
 const simulate = (...args: string[]) => spawnSync(process.execPath, [fileURLToPath(new URL('../tools/simulate.ts', import.meta.url)), ...args], { encoding: 'utf8' });
 

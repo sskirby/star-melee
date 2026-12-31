@@ -1,6 +1,6 @@
 // When the computer pilot cloaks.
 
-import type { CloakAbility } from '../types.ts';
+import type { CloakAbility } from '../config/types.ts';
 import type { AbilityRules } from './rule.ts';
 import { beamOnMe } from './threats.ts';
 

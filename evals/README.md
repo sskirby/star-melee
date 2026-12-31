@@ -1,6 +1,6 @@
 # Evals: telling rude names from innocent ones
 
-The shared leaderboard refuses the most blatant names with a word list (`src/rude-names.ts`), and has Claude judge the others
+The shared leaderboard refuses the most blatant names with a word list (`src/leaderboard/rude-names.ts`), and has Claude judge the others
 (`tools/leaderboard-names.ts`). This measures how well the list does, and how well Claude models do on the same names.
 
 ```sh

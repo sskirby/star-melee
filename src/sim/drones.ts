@@ -1,16 +1,16 @@
 // Drones: flying, fighting, latching on, coming home and docking.
 
-import { QUARTER_TURN, angleOf, normAngle, times, toRadians, turned, turnIn, type Radians } from '../angles.ts';
-import { aimAgainstDrift, courseOf, setCourse, speedOf, speedToward, turnToward } from '../motion.ts';
+import { QUARTER_TURN, angleOf, normAngle, times, toRadians, turned, turnIn, type Radians } from '../maths/angles.ts';
+import { aimAgainstDrift, courseOf, setCourse, speedOf, speedToward, turnToward } from './motion.ts';
 import { LATCHING, afterTurns, isCloaked, isExposed, isLoose, isNew } from './common.ts';
 import { paceOf } from './fields.ts';
 import { spawnProjectile } from './projectiles.ts';
 import { damageShip, isGuarded } from './damage.ts';
 import { partsOf, touchesHull } from './flagship.ts';
-import { cos, hypot, sin } from '../trig.ts';
-import { clamp } from '../util.ts';
-import type { World } from '../sim.ts';
-import type { Drone, Limpet, Part, Point, Projectile, Ship, SolidBody, Target } from '../entities.ts';
+import { cos, hypot, sin } from '../maths/trig.ts';
+import { clamp } from '../maths/util.ts';
+import type { World } from './sim.ts';
+import type { Drone, Limpet, Part, Point, Projectile, Ship, SolidBody, Target } from './entities.ts';
 
 /** How fast a fighter's bolt leaves it, on top of the fighter's own speed. */
 const FIGHTER_BOLT_SPEED = 600;

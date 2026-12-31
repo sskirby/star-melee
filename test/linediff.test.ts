@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { diffHunks, revertHunk } from '../src/linediff.ts';
+import { diffHunks, revertHunk } from '../src/editor/linediff.ts';
 
 const lines = (...l: string[]) => l.join('\n');
 

@@ -3,8 +3,8 @@
 import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { room, browser, shipped, Room } from './room.ts';
-import { PROTOCOL_VERSION, type Received } from '../src/protocol.ts';
-import type { Channel } from '../src/net.ts';
+import { PROTOCOL_VERSION, type Received } from '../src/online/protocol.ts';
+import type { Channel } from '../src/online/net.ts';
 import { TALON, assertSays, assertStarts, hostSaves, inStep, pickOf, readies, states, width } from './online-room.ts';
 
 /** A host with a wider arena, a guest with a tweak of its own, and a spectator. */

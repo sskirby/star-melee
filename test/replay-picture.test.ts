@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame } from './bare-game.ts';
-import type { AsteroidView } from '../src/views/asteroid.ts';
+import type { AsteroidView } from '../src/render/views/asteroid.ts';
 
 /** The replay of this fight against the computer, as it starts, with its scene kept. Player 1 holds the special key for `held` frames, 3 seconds in. */
 async function replaying(match: { ships: string[]; seed: number }, held: number, hazards = 'normal') {
@@ -113,7 +113,7 @@ test('a jump into the middle of a change of the central body shows it as far as 
   const p = await midChange(), { game: k } = p, at = k.world!.time;
   /** Each body in the scene: how big it is, which side of the line shows, and where that is. */
   const look = () => k.renderer.bodies.map(({ body, obj, reveal }) => ({ name: body.name, size: obj.scale.x.toFixed(3), side: reveal.side.value, line: reveal.line.value.toFixed(3) })).sort((a, b) => (a.name < b.name ? -1 : 1));
-  // A picture runs up to a step behind its fight (src/between-steps.ts). This replay is paused as it starts, so its jumps
+  // A picture runs up to a step behind its fight (src/render/between-steps.ts). This replay is paused as it starts, so its jumps
   // are drawn a whole step behind. So is this picture, not by however much this frame has left over.
   k.renderer.render(k.world, 0, 0, 0);
   const live = look();

@@ -5,10 +5,10 @@
 // A test here is a walk through many screens, as opening the page is what takes the time. A failure names the screen and the size.
 import { editorText, expect, noPixels, openGame, setEditorText, test, WELL_EQUIPPED, toEditor } from './fixtures.ts';
 import type { Page } from '@playwright/test';
-import type { NetLink } from '../src/net.ts';
-import type { Received, StartInfo } from '../src/protocol.ts';
-import { loadConfig } from '../src/config.ts';
-import { upgradeById, type Offer } from '../src/gauntlet.ts';
+import type { NetLink } from '../src/online/net.ts';
+import type { Received, StartInfo } from '../src/online/protocol.ts';
+import { loadConfig } from '../src/config/config.ts';
+import { upgradeById, type Offer } from '../src/gauntlet/gauntlet.ts';
 import { readJson } from '../test/read-json.ts';
 import { layoutFaults } from './layout.ts';
 

@@ -1,4 +1,4 @@
-/* Page-wide styles. The menus, overlays and HUD (src/*.tsx) are styled with
+/* Page-wide styles. The menus, overlays and HUD (the .tsx files in src/) are styled with
    Tailwind utility classes in their markup; this file holds the theme those
    classes use, the base element styles, and the config editor's CSS. */
 @import "tailwindcss" source(none);
@@ -6,7 +6,7 @@
    A player's name in Greek or Cyrillic has a file of its own, fetched when there is one. The device's font draws what Inter lacks (✕, ⇄).
    Its licence, which goes with it: public/inter-license.txt. */
 @import "@fontsource-variable/inter/wght.css";
-@source "./src/*.tsx";
+@source "./src/**/*.tsx";
 @source "./index.html";
 @source "./arena.html";
 /* Words in the code that only look like class names. */
@@ -85,7 +85,7 @@
   --animate-nudge: nudge 1.6s ease-in-out infinite;
   @keyframes nudge { 50% { opacity: 0.55; } }
 
-  /* The countdown to a fight (StartCountdown in src/ui.tsx): --dx, --dy lead from where a number comes to rest to the ship, --turn from the ship to there. */
+  /* The countdown to a fight (StartCountdown in src/ui/ui.tsx): --dx, --dy lead from where a number comes to rest to the ship, --turn from the ship to there. */
   --ease-launch: cubic-bezier(0.2, 0.75, 0.35, 1); /* (written out again in the keyframes, where Chrome doesn't take a name) */
   --animate-launch: launch 1s both;
   --animate-launch-go: launch-go 0.8s both;
@@ -125,7 +125,7 @@
   /* The page's text is 14px, but rem stays 16px, so Tailwind's spacing scale keeps its 4px steps. */
   html, body { height: 100%; background: #000; overflow: hidden; }
   /* Fingers scroll, but never zoom, by a pinch or a double tap (and there is no tap delay). On every element, as Safari
-     forgets what the page says inside anything that scrolls. Safari needs stopZoom (src/screen.ts) as well. See also the viewport in index.html. */
+     forgets what the page says inside anything that scrolls. Safari needs stopZoom (src/browser/screen.ts) as well. See also the viewport in index.html. */
   *, ::before, ::after { touch-action: pan-x pan-y; }
   /* A thumb that rests on the game's words selects none, but for what people may want to copy (select-text and select-all in the markup). Safari needs text boxes named, or they take no typing. */
   @media (pointer: coarse) {
@@ -154,7 +154,7 @@
   ::-webkit-scrollbar-thumb:hover { background-color: #43547d; }
 }
 
-/* A page that is zoomed in all the same (stopZoom in src/screen.ts) can be pinched back, even in a fight, which takes every other touch. */
+/* A page that is zoomed in all the same (stopZoom in src/browser/screen.ts) can be pinched back, even in a fight, which takes every other touch. */
 .zoomed, .zoomed * { touch-action: manipulation; }
 .zoomed .touch-none { touch-action: pinch-zoom; }
 
@@ -165,7 +165,7 @@ body:has(button:focus-visible:not(.sel)) button.sel { outline: none; }
 html:is([data-pointer='touch'], [data-pointer='pen']) button.sel:not([aria-pressed]) { outline: none; }
 
 /* ---- config tweaks editor
-   The editor (src/editor.ts) is plain DOM built from HTML strings, so it keeps
+   The editor (src/editor/editor.ts) is plain DOM built from HTML strings, so it keeps
    ordinary CSS rather than utility classes. */
 #tweaks { position: absolute; inset: 0; padding: 0 var(--notch-right) 0 var(--notch-left); z-index: 7; display: flex; align-items: center; justify-content: center; background: rgb(2 4 12 / 0.82); }
 #tweaks header h1 { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: 1px; }
@@ -190,7 +190,7 @@ html:is([data-pointer='touch'], [data-pointer='pen']) button.sel:not([aria-press
 #tweaks .code { flex: 1; min-height: 100px; display: flex; background: #050912; border: 1px solid #263050; border-radius: 6px; overflow: hidden; --lh: 19px; font: 13px/var(--lh) ui-monospace, Menlo, Consolas, monospace; }
 #tweaks .code:focus-within { border-color: #4f7fc4; }
 #tweaks .area { flex: 1; min-width: 0; min-height: 0; }
-/* CodeMirror (src/config-text.ts), over its own colours. */
+/* CodeMirror (src/editor/config-text.ts), over its own colours. */
 #tweaks .cm-editor { height: 100%; background: transparent; color: #dfe6f3; outline: none; }
 #tweaks .cm-scroller { font: inherit; line-height: var(--lh); }
 #tweaks .cm-content { padding: 10px 0; caret-color: #dfe6f3; }
