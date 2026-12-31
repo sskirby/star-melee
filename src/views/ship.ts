@@ -28,6 +28,7 @@ import { DIAMONDS } from '../sides.ts';
 import { marksShown, settings } from '../settings.ts';
 import type { Ship, World } from '../sim.ts';
 import { HullLimpets } from './limpets.ts';
+import { HullSeats } from './hull-seats.ts';
 import { hot, STATUS_COLORS, type EntityView, type GlowMesh, type ViewHost } from './view.ts';
 
 /** A ship's model plus the overlays added to it here. */
@@ -154,6 +155,8 @@ export class ShipView implements EntityView<Ship> {
   hitFlash: HitFlash;
   boost: BoostRing;
   limpets: HullLimpets;
+  /** Where what has latched on to the ship sits: its limpets, and the leeches and boarders that `PropView` draws. */
+  readonly seats: HullSeats;
   /** A built-in ram (src/sim/gear.ts), and what it covers. */
   ram?: RamWave;
   /** The glow of a charging beam that destroys what touches it, for a ship with one. */
@@ -227,7 +230,8 @@ export class ShipView implements EntityView<Ship> {
     this.obj = model.root;
     this.hull = model.body;
     this.hitFlash = new HitFlash(model);
-    this.limpets = new HullLimpets(host, model);
+    this.seats = new HullSeats(model);
+    this.limpets = new HullLimpets(host, this.seats);
     this.held = new HeldBeam(host.fxHost);
     this.chain = new KlawChain(host.fxHost);
   }
@@ -285,6 +289,7 @@ export class ShipView implements EntityView<Ship> {
     // A holo-field makes the ship shimmer in and out of view.
     const phasing = (e.buff?.ab.evadeChance ?? 0) > 0 && wave(world.time, 53, e.id) > 0.55;
     m.body.visible = !cloaked && !phasing;
+    this.seats.keep((id) => !!e.limpets?.some((l) => l.id === id) || world.drones.some((d) => d.id === id && d.alive && d.attached === e));
     this.limpets.update(e, world.time, frameDt);
     const { pointedOut } = this.host;
     const others = this.host.game.render.showPlayerRings && !!pointedOut && !pointedOut.has(e.player) && world.ships.some((s) => s.alive && pointedOut.has(s.player));

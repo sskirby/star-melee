@@ -751,9 +751,9 @@ const UNDER: { what: string; at: [number, number]; lost?: PartName[]; on: PartNa
   { what: 'two parts, one of them lost', at: [0.63, 0], lost: ['hangar'], on: 'nose' },
 ];
 for (const { what, at: [x, y], lost = [], on } of UNDER) test(`what sits on ${what} is on the ${on}`, () => {
-  const { b } = facing(), { size } = fit, spot = on === 'middle' ? { x: 0, y: 0 } : PARTS[on];
+  const { b } = facing(), { size } = fit, spot = on === 'middle' ? { x: 0, y: 0, r: b.r / size } : PARTS[on];
   b.flagship!.lost = lost;
-  assert.deepEqual(middleUnder(b, { x: x * size, y: y * size, r: 8 }), { x: spot.x * size, y: spot.y * size });
+  assert.deepEqual(middleUnder(b, { x: x * size, y: y * size, r: 8 }), { x: spot.x * size, y: spot.y * size, r: spot.r * size });
 });
 
 // ---------------------------------------------------------------- the worlds that weaken it

@@ -157,7 +157,7 @@ export function dropLimpets(world: World, s: Ship, caught: (b: Point & { r: numb
   const left = s.limpets.filter((l) => {
     const at = limpetPlace(world, s, l);
     if (!caught(at)) return true;
-    world.emit({ type: 'explosion', x: at.x, y: at.y, size: LOST_LIMPET_SIZE, color: l.hull, debris: true, what: 'drone' });
+    world.emit({ type: 'explosion', id: l.id, x: at.x, y: at.y, size: LOST_LIMPET_SIZE, color: l.hull, debris: true, what: 'drone' });
     return false;
   });
   if (left.length) s.limpets = left; else s.limpets = undefined;
@@ -394,5 +394,5 @@ export function dropFriends(world: World): void {
 export function killDrone(world: World, d: Drone, violent: boolean, spent = false): void {
   d.alive = false;
   if (violent) world.turns?.wrecks.add(d);
-  world.emit({ type: violent ? 'explosion' : 'fizzle', x: d.x, y: d.y, size: 20, color: d.color, debris: true, what: 'drone', ...(spent && { spent }) });
+  world.emit({ type: violent ? 'explosion' : 'fizzle', id: d.id, x: d.x, y: d.y, size: 20, color: d.color, debris: true, what: 'drone', ...(spent && { spent }) });
 }
