@@ -73,9 +73,9 @@ export function ShipCards({ g }: GameProps) {
   useEffect(() => {
     // A finger taps and a mouse hovers. A pen does both: it taps as a finger does when it presses, and hovers as a mouse does above the screen.
     let touch = false, pen = false; // (`touch`: the last pointer tapped. A tap also fires mouseover, which must not open the card.)
-    let pressed = false; // the last press was on the card
+    let pressed = false; // the last press was on the card, by the only finger down (with two, no browser makes a click)
     const pointer = (e: PointerEvent) => {
-      if (e.type === 'pointerdown') pressed = !!tip.current?.contains(e.target as Node);
+      if (e.type === 'pointerdown') pressed = e.isPrimary && !!tip.current?.contains(e.target as Node);
       // Coming over something counts only for a press, which a pen is first heard of that way, before the mouseover. The browser
       // makes up the rest when the page changes under a still pointer, after a tap has closed a card for one.
       if (e.type === 'pointerover' && !(e.pointerType === 'touch' || (e.buttons & 1) > 0 && e.pointerType === 'pen')) return;

@@ -680,10 +680,33 @@ test('a tap on a stat card only closes it, also when Safari gives the click to t
   await expect(tip).toBeVisible();
   const before = await mode();
   // (Made by hand, as Chromium gives a click to what the finger was on.)
-  await tip.dispatchEvent('pointerdown', { pointerType: 'touch', bubbles: true });
+  await tip.dispatchEvent('pointerdown', { pointerType: 'touch', isPrimary: true, bubbles: true });
   await page.getByRole('button', { name: 'Gauntlet' }).dispatchEvent('click');
   await expect(tip).toHaveCount(0);
   expect(await mode()).toBe(before);
+});
+
+test('nor does the search box beside a stat card take the focus from a tap on the card', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 }); // (a tablet: phones have no such box)
+  await openGame(page);
+  await page.locator('#players .ships li').nth(2).tap();
+  const tip = page.locator('#ship-tip');
+  await expect(tip).toBeVisible();
+  await tip.dispatchEvent('pointerdown', { pointerType: 'touch', isPrimary: true, bubbles: true });
+  const refused = await page.locator('.find').first().evaluate((box) => !box.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true })));
+  expect(refused).toBe(true);
+});
+
+test('a finger on a tab still presses it when another lands on an open stat card', async ({ page }) => {
+  await openGame(page);
+  await page.locator('#players .ships li').nth(2).tap();
+  await expect(page.locator('#ship-tip')).toBeVisible();
+  const cdp = await page.context().newCDPSession(page);
+  const tab = { ...await centre(page, '#mode-tabs button:has-text("Gauntlet")'), id: 1 }, card = { ...await centre(page, '#ship-tip'), id: 2 };
+  await touch(cdp, 'touchStart', [tab]);
+  await touch(cdp, 'touchStart', [tab, card]);
+  await touch(cdp, 'touchEnd', [tab]);
+  await expect.poll(() => page.evaluate(() => window.starMelee.mode)).toBe('gauntlet');
 });
 
 test('a mouse or trackpad on a touch screen picks a ship from under its own stat card', async ({ page }) => {
