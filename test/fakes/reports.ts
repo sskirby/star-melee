@@ -41,7 +41,7 @@ export const makeFetchTransport = (_: object, send: typeof fetch): typeof fetch 
 export const browserTracingIntegration = (): object => ({});
 export function captureException(err: Error, { tags = {}, fingerprint }: { tags?: Record<string, string>; fingerprint?: string[] } = {}): void { errors.push({ err, tags, ...(fingerprint && { fingerprint }) }); }
 const log = (line: string, attributes: Record<string, string>): void => { logs.push({ line, attributes }); };
-export const logger = { info: log, warn: log };
+export const logger = { warn: log };
 const measured = (name: string, value: number, { attributes }: { attributes: Record<string, string> }): void => { sent.push({ name, value, attributes }); };
 export const metrics = { count: measured, distribution: measured };
 export const startInactiveSpan = () => ({ end(): void {} });

@@ -1,5 +1,5 @@
 // The practice range: a duel against a target, picked beside Human and Computer in player 2's column.
-import { clearReports, counted, logs } from './fakes/reports.ts'; // (first: see there)
+import { clearReports, counted } from './fakes/reports.ts'; // (first: see there)
 import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, words, type BareGame } from './bare-game.ts';
@@ -182,9 +182,9 @@ test('whoever is lost on the range comes back, and no result comes up', async ()
   assert.equal(p.game.world, p.world, 'the same fight goes on');
 });
 
-test('practising is not recorded, or reported as a duel', async () => {
+test('practising is not recorded', async () => {
   const { game } = await afterLosses();
-  assert.deepEqual([game.recording, logs.length], [null, 0]);
+  assert.deepEqual(game.recording, null);
   assert.equal(game.matchStats!.info.ships, undefined, 'the ships change');
 });
 

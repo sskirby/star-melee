@@ -64,7 +64,6 @@ export class FakeGame extends MatchFlow {
   fightReady(): void {}
   pointOut(): void {}
   happened(_ev: SimEvent, _world: World): void {}
-  duelOver(): void {}
   trackMatch(): void { this.tracked++; }
   endTracking(how: 'finished' | 'quit'): void { this.endUsage(how === 'finished'); }
   usageFromPage(): FromPage { return { changed_settings_json: {}, tweaked_field_names_json: [] }; }

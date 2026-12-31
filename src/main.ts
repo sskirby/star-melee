@@ -31,8 +31,7 @@ import { times, turnIn } from './angles.ts';
 import { Sound } from './audio.ts';
 import { forgetInvite, OnlineLobby } from './online-lobby.ts';
 import type { Release } from './release.ts';
-import { MatchStats, NetStats, countEvent, describeDevice, leaveTrail, reportDuel, reportedShip, reportError, reportMatch, reportPlayerProblem, tellOfGame, type GameNow } from './telemetry.ts';
-import { resultOf } from './teams.ts';
+import { MatchStats, NetStats, countEvent, describeDevice, leaveTrail, reportedShip, reportError, reportMatch, reportPlayerProblem, tellOfGame, type GameNow } from './telemetry.ts';
 import { Rewatch } from './rewatch.ts';
 import { Updates } from './updates.ts';
 import { writeFight } from './fight-report.ts';
@@ -43,7 +42,7 @@ import type { GameMode } from './modes/mode.ts';
 import { Portraits } from './portraits.ts';
 import { rampUp } from './curves.ts';
 import type { Spot } from './framing.ts';
-import { notDownloaded, percent } from './util.ts';
+import { notDownloaded } from './util.ts';
 import { $ } from './element.ts';
 import { HudUpdates } from './hud.ts';
 import type { Ui } from './ui.tsx';
@@ -520,22 +519,6 @@ export class Game extends MatchFlow {
       ...(isAgainstComputer(this.mode) ? {} : { hazards: isCustom(this.arena.hazards) ? 'custom' : this.arena.hazards, rule: this.reportedRule(this.arena.rule) }),
       ...mode.startInfo(),
     }, who === 'online' ? new NetStats() : undefined);
-  }
-
-  /** A duel was fought to the end: report its ships, crew and winner. Online only the host reports, so a duel counts once. */
-  duelOver(world: World, crewStart: number[]): void {
-    if (this.fightCrowd || (this.online && this.online.me !== 0)) return; // (they are for the balance of duels)
-    const { crew } = resultOf(world); // crew back aboard from drones counts
-    reportDuel({
-      ships: world.ships.map((s) => reportedShip(s.cfg.id)),
-      crewStart,
-      crewEnd: world.ships.map((s, i) => percent(crew[i], s.cfg.crew)),
-      winner: world.winners()[0] ?? -1,
-      seconds: world.time,
-      // Who flew each ship: wins by a person against the computer say little about balance on their own.
-      pilots: this.online ? ['human', 'human'] : this.controllers.map((c) => ('ai' in c ? (c.ai.skill === 'normal' ? 'ai' : `ai-${c.ai.skill}`) : 'human')),
-      info: { ...this.matchStats?.info ?? { mode: this.mode, tweaked: this.fightTweaked }, ...(this.fightRule && { rule: this.reportedRule(this.fightRule.id) }), ...this.current?.reportInfo() },
-    });
   }
 
   /** The match being measured is over: send its numbers. */
