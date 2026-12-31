@@ -1,3 +1,4 @@
+import './chance.ts';
 import { after, test } from 'node:test';
 import type { TestContext } from 'node:test';
 import assert from 'node:assert/strict';
