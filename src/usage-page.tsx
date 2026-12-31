@@ -7,6 +7,7 @@ import { unpacked, type PackedTotals, type Totals } from '../usage/totals.ts';
 import { loadConfig } from './config.ts';
 import { readShipped } from './shipped-config.ts';
 import { browserStorage, forget, keep } from './storage.ts';
+import { reportError } from './telemetry.ts';
 import { EVERYTHING, figuresOf, headline, versionsIn, type OptionVerdict, type Picked, type ShipFigures } from './usage-figures.ts';
 import { USAGE_SERVICE } from './usage-rows.ts';
 
@@ -35,8 +36,8 @@ function Bars({ rows, most, unit = '' }: { rows: readonly { label: string; value
 }
 
 function Ship({ ship, name }: { ship: ShipFigures; name: string }) {
-  const { won, low, high, predicted, fights, visits, score, verdict } = ship, far = verdict === 'too strong' || verdict === 'too weak';
-  const more = `${name} (score ${round(score)}): ${counted(fights, 'fight')} from ${counted(visits, 'visit')}. Chance alone could put its wins from ${round(low)}% to ${round(high)}%. ${far ? `It is ${verdict} for its score.` : verdict === 'not sure yet' ? 'Too few to be sure.' : 'That is as its score says.'}`;
+  const { won, low, high, predicted, fights, visits, score, opponents, verdict } = ship, far = verdict === 'too strong' || verdict === 'too weak';
+  const more = `${name} (score ${round(score)}, against ${round(opponents)} on average): ${counted(fights, 'fight')} from ${counted(visits, 'visit')}. Chance alone could put its wins from ${round(low)}% to ${round(high)}%. ${far ? `It is ${verdict} for its score.` : verdict === 'not sure yet' ? 'Too few to be sure.' : 'That is as its score says.'}`;
   return (
     <div className="row" tabIndex={0} title={more} aria-label={`${more} Won ${round(won)}%, predicted ${round(predicted)}%.`}>
       <span className={far ? 'far' : undefined}>{name}</span>
@@ -52,7 +53,7 @@ export function UsagePage({ totals, nameOf, onSignOut }: { totals: Totals; nameO
   return (<>
     <header>
       <div><h1>{headline(f)}</h1>
-        <p className="dim">Counted at {new Date(totals.counted_at).toLocaleString('en', { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' })}. New numbers come about once an hour. Your own visits count like anyone's.</p></div>
+        <p className="dim">Counted at {new Date(totals.counted_at).toLocaleString('en', { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' })}. New numbers come once an hour at most. Your own visits count like anyone's.</p></div>
       <div className="filters">
         <Pick label="Visits" value={picked.days} onPick={(days) => pick({ days })} choices={[[Infinity, 'from the start'], [90, 'last 90 days'], [30, 'last 30 days'], [7, 'last 7 days']]} />
         <Pick label="Balance version" value={picked.balance} onPick={(balance) => pick({ balance })} choices={[['all', 'all'], ...versionsIn(totals).map((v) => [v, String(v)] as const)]} />
@@ -63,9 +64,9 @@ export function UsagePage({ totals, nameOf, onSignOut }: { totals: Totals; nameO
     <div className="kpis"><Kpi value={String(f.visits)}>visits</Kpi><Kpi value={String(f.matches)}>matches</Kpi><Kpi value={`${hours(f.hours)} h`}>of play</Kpi><Kpi value={String(f.fightsBetweenPeople)}>one-on-one fights between people</Kpi></div>
 
     <section id="ships"><h2>Ships against their scores</h2>
-      <p className="dim">Fights between two people, by the game's own rules. Ships furthest from their score come first. {!f.ships.length ? 'There are none yet.' : !sure ? 'No ship has the 100 fights from 20 visits that it takes to be sure.' : `${sure} of ${f.ships.length} have the 100 fights from 20 visits that it takes to be sure. Those in yellow are far off.`}</p>
+      <p className="dim">Duels between two people, by the game's own rules. The prediction goes by the scores of both ships. Those furthest off come first. {!f.ships.length ? 'There are none yet.' : !sure ? 'No ship has the 100 fights from 20 visits that it takes to be sure.' : `${sure} of ${f.ships.length} have the 100 fights from 20 visits that it takes to be sure. Those in yellow are far off.`}</p>
       {!!f.ships.length && <>
-        <div className="key"><span><i style={{ width: 12, height: 12, borderRadius: '50%', background: 'var(--blue)' }} />Share of fights won</span><span><i style={{ width: 22, height: 2, background: '#35598c' }} />Where chance could put it (95%)</span><span><i style={{ width: 3, height: 16, borderRadius: 2, background: 'var(--gold)' }} />What its score predicts</span></div>
+        <div className="key"><span><i style={{ width: 12, height: 12, borderRadius: '50%', background: 'var(--blue)' }} />Share of fights won</span><span><i style={{ width: 22, height: 2, background: '#35598c' }} />Where chance could put it (95%)</span><span><i style={{ width: 3, height: 16, borderRadius: 2, background: 'var(--gold)' }} />What the scores predict</span></div>
         {f.ships.slice(0, all ? undefined : FEW_SHIPS).map((s) => <Ship key={s.id} ship={s} name={nameOf(s.id)} />)}
         <div className="row axis" aria-hidden="true"><span /><div className="plot"><span style={{ left: 0 }}>0%</span><span style={{ left: '50%' }}>50%</span><span style={{ left: '100%' }}>100%</span></div><span /></div>
       </>}
@@ -95,7 +96,10 @@ export function UsagePage({ totals, nameOf, onSignOut }: { totals: Totals; nameO
 /** Where this browser keeps the key that opens the totals. */
 const KEY = 'kirbyMelee.usageKey';
 /** What is said when the service gives no totals, by its answer. */
-const REFUSED: Record<number, string> = { 401: 'That is not the key.', 429: 'Too many tries. Wait a minute.', 503: 'The service has no key yet (usage/README.md says how to set it).' };
+const REFUSED: Record<string, string> = {
+  key: 'That is not the key.', 'too-often': 'Too many tries. Wait a minute.', 'no-key-set': 'The service has no key yet (usage/README.md says how to set it).',
+  'too-much-to-count': 'There are too many matches to count (usage/README.md, Limits).',
+};
 
 function SignIn({ says, onKey }: { says: string; onKey: (key: string) => void }) {
   const [key, setKey] = useState('');
@@ -114,14 +118,24 @@ export async function showUsage(main: HTMLElement): Promise<void> {
   const ask = (says = '') => root.render(<SignIn key={says} says={says} onKey={(key) => void open(key)} />);
   const open = async (key: string) => {
     root.render(<p>Loading...</p>);
+    if (!/^[\x21-\x7e]+$/.test(key)) { ask(REFUSED.key); return; } // (fetch would throw)
+    let status: number, text: string;
     try {
       const res = await fetch(`${USAGE_SERVICE}/totals`, { headers: { authorization: `Bearer ${key}` } });
-      if (res.status === 401) forget(KEY);
-      if (!res.ok) { ask(REFUSED[res.status] ?? `The service answered ${res.status}. Try again later.`); return; }
-      const totals = unpacked(await res.json() as PackedTotals);
+      ({ status } = res);
+      text = await res.text();
+    } catch { ask('The numbers could not be loaded. Check your connection.'); return; }
+    try {
+      const said = JSON.parse(text) as PackedTotals & { error?: string };
+      if (status === 401) forget(KEY);
+      if (status !== 200) { ask(REFUSED[said.error ?? ''] ?? `The service answered ${status}. Try again later.`); return; }
+      const totals = unpacked(said);
       keep(KEY, key);
       root.render(<UsagePage totals={totals} nameOf={nameOf} onSignOut={() => { forget(KEY); ask(); }} />);
-    } catch { ask('The numbers could not be loaded. Check your connection.'); }
+    } catch (cause) {
+      ask('The service\'s answer makes no sense. Reload the page.');
+      if (status < 500) reportError(new Error('The usage page can\'t read the totals', { cause }));
+    }
   };
   const known = browserStorage()?.getItem(KEY);
   if (known) await open(known); else ask();

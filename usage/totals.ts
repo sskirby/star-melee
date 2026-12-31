@@ -2,7 +2,7 @@
 // row of one visit or match. They come in slices, by what can be picked on the page. A visit is in one slice only, with
 // all its matches, so the page adds up the slices it wants (src/usage-figures.ts), and one count does for every choice.
 //
-// Bots are left out, and so are visits to the pilot arena.
+// Bots are left out, and so are visits to the pilot arena. Anyone can send made-up matches, so names and values are cut to a length that the kept totals have room for.
 
 import type { Database } from './worker.ts';
 
@@ -12,19 +12,21 @@ export const SHAPE = 1;
 const DAY_MS = 24 * 60 * 60_000;
 /** Visits are this many days old at most, by `age`: 0, 1, 2... The last is all that is older. */
 export const AGES = [7, 30, 90, Infinity] as const;
-/** How many balance versions are told apart, from the newest. Older ones are 0. */
+/** How many balance versions are told apart: those with the most visits. (Not the newest, as anyone can make some up.) The others are 0. */
 const VERSIONS = 6;
 /** How many days have a count of their own, today (UTC) included. */
 export const DAYS = 14;
 /** The most rows of one kind, those with the most behind them first: more than all the ships in every slice. (Made-up messages could bring any number of names, and a row of the database holds 2 MB.) */
-const MOST_ROWS = 5000;
+const MOST_ROWS = 4500;
+/** The most characters of a name, and of what an option or setting was set to. */
+const LONGEST_NAME = 40, LONGEST_VALUE = 24;
 
 /** What picking on the page goes by. (1 and 0 are yes and no.) */
 export interface Slice {
   age: number;
   balance_version: number;
-  /** This browser had played no match before. */
-  is_new: 0 | 1;
+  /** This browser had played no match before. NULL: it can't tell. */
+  is_new: 0 | 1 | null;
   has_touch_screen: 0 | 1;
 }
 export interface Totals {
@@ -35,8 +37,8 @@ export interface Totals {
   days: (Omit<Slice, 'age'> & { day: number; visits: number })[];
   /** `seconds`: every player's own, online. */
   modes: (Slice & { mode: string; melee_sides: string; matches: number; seconds: number })[];
-  /** Fights of one person's ship against another's by the game's own rules. `scores`: its scores in those fights, added up. */
-  ships: (Slice & { ship_id: string; fights: number; won: number; drawn: number; scores: number; visits: number })[];
+  /** Duels of one person's ship against another's by the game's own rules. `scores`: its scores in those fights, added up, and `opponent_scores` those of the ships it met. */
+  ships: (Slice & { ship_id: string; fights: number; won: number; drawn: number; scores: number; opponent_scores: number; visits: number })[];
   /** Fights of people, `unused` without the special. */
   specials: (Slice & { ship_id: string; fights: number; unused: number })[];
   /** Visits with a match that could have the option, and those with one that did not leave it as usual. */
@@ -64,11 +66,13 @@ export const OPTIONS = {
 export type Option = keyof typeof OPTIONS;
 
 const SLICE = 'age, balance_version, is_new, has_touch_screen';
+/** Which visits count. */
+const COUNTING = "page_name = 'game' AND browser <> 'headless-chrome'";
 /** The visits that count, each with its slice. ?1: the time now. */
 const VISITS = `v AS (SELECT visit_id, opened_at, CASE ${AGES.slice(0, -1).map((days, i) => `WHEN opened_at > ?1 - ${days * DAY_MS} THEN ${i}`).join(' ')} ELSE ${AGES.length - 1} END AS age,
-    iif(balance_version >= (SELECT MIN(balance_version) FROM (SELECT DISTINCT balance_version FROM visits ORDER BY balance_version DESC LIMIT ${VERSIONS})), balance_version, 0) AS balance_version,
-    matches_played_before_at_least = 0 AS is_new, has_touch_screen
-  FROM visits WHERE page_name = 'game' AND browser <> 'headless-chrome')`;
+    iif(balance_version IN (SELECT balance_version FROM visits WHERE ${COUNTING} GROUP BY 1 ORDER BY COUNT(*) DESC, balance_version DESC LIMIT ${VERSIONS}), balance_version, 0) AS balance_version,
+    CASE matches_played_before_at_least WHEN -1 THEN NULL ELSE matches_played_before_at_least = 0 END AS is_new, has_touch_screen
+  FROM visits WHERE ${COUNTING})`;
 /** Everyone's matches but those of whoever only watched. An online one is here for each player's browser: `game` is the same for all of them. */
 const PLAYED = "m AS (SELECT *, COALESCE(shared_online_match_id, match_id) AS game FROM matches WHERE browser_role <> 'watching')";
 const USUAL = `json('${JSON.stringify(Object.fromEntries(Object.entries(OPTIONS).map(([name, { usual }]) => [name, usual])))}')`;
@@ -76,7 +80,9 @@ const USUAL = `json('${JSON.stringify(Object.fromEntries(Object.entries(OPTIONS)
 const PICKS = `picks AS (
     SELECT m.visit_id, o.key AS option, o.value, o.value <> ${USUAL} ->> o.key AS changed FROM m, json_each(json_object(${Object.entries(OPTIONS).map(([name, { sql }]) => `'${name}', ${sql}`).join(', ')})) o
       WHERE m.mode <> 'practice' AND m.browser_role <> 'guest' AND o.value IS NOT NULL
-    UNION ALL SELECT m.visit_id, 'setting.' || s.key, s.value, 1 FROM m, json_each(m.changed_settings_json) s)`;
+    UNION ALL SELECT m.visit_id, 'setting.' || substr(s.key, 1, ${LONGEST_NAME}), s.value, 1 FROM m, json_each(m.changed_settings_json) s WHERE s.type NOT IN ('array', 'object'))`;
+
+const SHIP_ID = `substr(ship_id, 1, ${LONGEST_NAME}) AS ship_id`;
 
 /** How to count each part of the totals. */
 const COUNTS: Record<Exclude<keyof Totals, 'counted_at'>, string> = {
@@ -87,23 +93,25 @@ const COUNTS: Record<Exclude<keyof Totals, 'counted_at'>, string> = {
     FROM v WHERE opened_at / ${DAY_MS} > ?1 / ${DAY_MS} - ${DAYS} GROUP BY 1, 2, 3, 4 ORDER BY visits DESC`,
   modes: `WITH ${VISITS}, ${PLAYED} SELECT ${SLICE}, mode, melee_sides, COUNT(DISTINCT iif(browser_role <> 'guest', game, NULL)) AS matches, SUM(seconds_played) AS seconds
     FROM m JOIN v USING (visit_id) GROUP BY ${SLICE}, mode, melee_sides ORDER BY seconds DESC`,
-  ships: `WITH ${VISITS}, between_two AS (SELECT fight_id FROM fight_ships GROUP BY fight_id
+  ships: `WITH ${VISITS}, between_two AS (SELECT fight_id, SUM(ship_score) AS both_scores FROM fight_ships GROUP BY fight_id
       HAVING COUNT(*) = 2 AND COUNT(ship_score) = 2 AND SUM(pilot_kind = 'human') = 2 AND MIN(team_number) <> MAX(team_number) AND MIN(ship_id) <> MAX(ship_id) AND SUM(fight_result = 'unfinished') = 0)
-    SELECT ${SLICE}, ship_id, COUNT(*) AS fights, SUM(fight_result = 'won') AS won, SUM(fight_result = 'draw') AS drawn, SUM(ship_score) AS scores, COUNT(DISTINCT visit_id) AS visits
+    SELECT ${SLICE}, ${SHIP_ID}, COUNT(*) AS fights, SUM(fight_result = 'won') AS won, SUM(fight_result = 'draw') AS drawn, SUM(ship_score) AS scores, SUM(both_scores - ship_score) AS opponent_scores, COUNT(DISTINCT visit_id) AS visits
     FROM between_two JOIN fight_ships USING (fight_id) JOIN fights USING (fight_id) JOIN matches USING (match_id) JOIN v USING (visit_id)
-    WHERE mode = 'melee' AND special_rule = 'none' AND tweaked_field_names_json = '[]' GROUP BY ${SLICE}, ship_id ORDER BY fights DESC`,
-  specials: `WITH ${VISITS} SELECT ${SLICE}, ship_id, COUNT(*) AS fights, SUM(special_ability_uses = 0) AS unused
+    WHERE melee_sides = 'duel' AND special_rule = 'none' AND tweaked_field_names_json = '[]' GROUP BY ${SLICE}, 5 ORDER BY fights DESC`,
+  specials: `WITH ${VISITS} SELECT ${SLICE}, ${SHIP_ID}, COUNT(*) AS fights, SUM(special_ability_uses = 0) AS unused
     FROM fight_ships JOIN fights USING (fight_id) JOIN matches USING (match_id) JOIN v USING (visit_id)
-    WHERE pilot_kind = 'human' AND ship_score IS NOT NULL AND fight_result <> 'unfinished' AND mode <> 'practice' AND tweaked_field_names_json = '[]' GROUP BY ${SLICE}, ship_id ORDER BY fights DESC`,
+    WHERE pilot_kind = 'human' AND ship_score IS NOT NULL AND fight_result <> 'unfinished' AND mode <> 'practice' AND tweaked_field_names_json = '[]' GROUP BY ${SLICE}, 5 ORDER BY fights DESC`,
   options: `WITH ${VISITS}, ${PLAYED}, ${PICKS} SELECT ${SLICE}, option, COUNT(DISTINCT visit_id) AS visits, COUNT(DISTINCT iif(changed, visit_id, NULL)) AS changed
     FROM picks JOIN v USING (visit_id) GROUP BY ${SLICE}, option ORDER BY visits DESC`,
-  values: `WITH ${VISITS}, ${PLAYED}, ${PICKS} SELECT ${SLICE}, option, CAST(value AS TEXT) AS value, COUNT(*) AS matches
-    FROM picks JOIN v USING (visit_id) GROUP BY ${SLICE}, option, CAST(value AS TEXT) ORDER BY matches DESC`,
+  values: `WITH ${VISITS}, ${PLAYED}, ${PICKS} SELECT ${SLICE}, option, substr(value, 1, ${LONGEST_VALUE}) AS value, COUNT(*) AS matches
+    FROM picks JOIN v USING (visit_id) GROUP BY ${SLICE}, option, 6 ORDER BY matches DESC`,
 };
 
 /** The most rows a day that counting may read: Cloudflare allows the whole account, so the leaderboard too, 5 million. */
 const MOST_READ_A_DAY = 2_000_000;
 const HOUR_MS = 60 * 60_000;
+/** With more rows than this in the database they are not counted any more: one count reads each some 20 times, so it could come to the leaderboard's share. */
+export const MOST_TO_COUNT = 125_000;
 /** How long totals are kept: an hour, or longer once counting them again every hour would read too much. */
 const keptFor = (rowsRead: number): number => Math.max(HOUR_MS, (rowsRead / MOST_READ_A_DAY) * DAY_MS);
 
@@ -115,15 +123,30 @@ export function unpacked({ counted_at, ...parts }: PackedTotals): Totals {
   return { counted_at, ...Object.fromEntries(Object.entries(parts).map(([name, part]) => [name, rowsOf(part)])) } as unknown as Totals;
 }
 
-/** The PackedTotals, as JSON: those that were kept, or new ones. */
-export async function totalsJson(db: Database, now: number): Promise<string> {
-  const [{ results: [kept] }] = await db.batch<{ counted_at: number; rows_read: number; totals_json: string }>([db.prepare('SELECT * FROM kept_totals WHERE totals_shape = ?').bind(SHAPE)]);
+/**
+ * The PackedTotals, as JSON: those that were kept, or new ones. Null: there are none, and too many rows to count.
+ * `trouble` tells the owner what is wrong with them all the same.
+ */
+export async function totalsJson(db: Database, now: number, trouble: (what: 'too-much-to-count' | 'totals-not-kept', cause?: unknown) => void): Promise<string | null> {
+  const [{ results: [kept] }, { results: [{ total }] }] = await db.batch<{ counted_at: number; rows_read: number; totals_json: string; total: number }>([
+    db.prepare('SELECT * FROM kept_totals WHERE totals_shape = ?').bind(SHAPE), db.prepare('SELECT TOTAL(row_count) AS total FROM rows_written_by_day'),
+  ]);
   if (kept && now < kept.counted_at + keptFor(kept.rows_read)) return kept.totals_json;
+  if (total > MOST_TO_COUNT) {
+    trouble('too-much-to-count');
+    return kept?.totals_json ?? null;
+  }
+  if (kept) { // (Of several who ask at once, one counts, and the others get the older ones. So does whoever asks after a count that broke down.)
+    const [{ results: [mine] }] = await db.batch([db.prepare('UPDATE kept_totals SET counted_at = ? WHERE totals_shape = ? AND counted_at = ? RETURNING 1').bind(now, SHAPE, kept.counted_at)]);
+    if (!mine) return kept.totals_json;
+  }
   const names = Object.keys(COUNTS) as (keyof typeof COUNTS)[];
   const counted = await db.batch<object>(names.map((name) => db.prepare(`${COUNTS[name]} LIMIT ${MOST_ROWS}`).bind(now)));
   const json = JSON.stringify({ counted_at: now, ...Object.fromEntries(names.map((name, i) => [name, packed(counted[i].results)])) });
   const rowsRead = counted.reduce((sum, { meta }) => sum + meta.rows_read, 0);
-  await db.batch([db.prepare(`INSERT INTO kept_totals (totals_shape, counted_at, rows_read, totals_json) VALUES (?, ?, ?, ?)
-    ON CONFLICT (totals_shape) DO UPDATE SET counted_at = excluded.counted_at, rows_read = excluded.rows_read, totals_json = excluded.totals_json`).bind(SHAPE, now, rowsRead, json)]);
+  try {
+    await db.batch([db.prepare(`INSERT INTO kept_totals (totals_shape, counted_at, rows_read, totals_json) VALUES (?, ?, ?, ?)
+      ON CONFLICT (totals_shape) DO UPDATE SET counted_at = excluded.counted_at, rows_read = excluded.rows_read, totals_json = excluded.totals_json`).bind(SHAPE, now, rowsRead, json)]);
+  } catch (cause) { trouble('totals-not-kept', cause); }
   return json;
 }

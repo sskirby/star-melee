@@ -8,7 +8,7 @@ const VISITS = { visits: 200, played: 180, browser_matches: 400, started: 170, f
 const totals: Totals = {
   counted_at: Date.UTC(2026, 11, 30, 12), days: [{ balance_version: 61, is_new: 0, has_touch_screen: 0, day: 20817, visits: 12 }],
   visits: [{ ...SLICE, ...VISITS }, { ...TOUCH, ...VISITS, visits: 34 }], modes: [{ ...SLICE, mode: 'gauntlet', melee_sides: 'not-applicable', matches: 40, seconds: 7200 }],
-  ships: Array.from({ length: 13 }, (_, i) => ({ ...SLICE, ship_id: i ? `ship_${i}` : 'iron_swarm', fights: 120, won: 100 - i, drawn: 0, scores: 1680, visits: 30 })),
+  ships: Array.from({ length: 13 }, (_, i) => ({ ...SLICE, ship_id: i ? `ship_${i}` : 'iron_swarm', fights: 120, won: 100 - i, drawn: 0, scores: 1680, opponent_scores: 1680, visits: 30 })),
   specials: [{ ...SLICE, ship_id: 'mire_leech', fights: 40, unused: 30 }], options: [{ ...SLICE, option: 'hazards', visits: 160, changed: 1 }], values: [],
 };
 
@@ -35,6 +35,15 @@ test('the usage page shows the totals, and those of what is picked', async ({ pa
   await expect(page.locator('#ships .row').first()).toContainText('Iron Swarm');
   await page.getByRole('button', { name: 'Show all 13 ships' }).click();
   await expect(page.locator('#ships .row:not(.axis)')).toHaveCount(13);
+  await expect(page.locator('#modes')).toContainText('Gauntlet2.0 h');
+  await expect(page.locator('#days')).toContainText('1230');
+  await expect(page.locator('#options')).toContainText('Hazards1601%Hardly used');
+  await expect(page.locator('#steps')).toContainText('Finished one300');
+  await expect(page.locator('#specials')).toContainText('Mire Leech75%');
+  await page.getByLabel('Players').selectOption('never played before');
+  await expect(page.locator('.kpis')).toContainText('0visits');
+  await page.getByLabel('Players').selectOption('everyone');
+  await page.getByLabel('Balance version').selectOption('61');
   await page.getByLabel('Device').selectOption('with a touch screen');
   await expect(page.locator('.kpis')).toContainText('34visits');
 });
@@ -44,6 +53,19 @@ test('the usage page asks again after a wrong key', async ({ page }) => {
   await signIn(page, 'sesame');
   await expect(page.getByRole('alert')).toHaveText('That is not the key.');
   await expect(page.getByLabel('Key')).toBeVisible();
+});
+
+for (const [what, answer, says] of [
+  ['of too many tries', { status: 429, json: { error: 'too-often' } }, 'Too many tries. Wait a minute.'],
+  ['that the service has no key', { status: 503, json: { error: 'no-key-set' } }, 'The service has no key yet'],
+  ['that there is too much to count', { status: 503, json: { error: 'too-much-to-count' } }, 'There are too many matches to count'],
+  ['of an answer that makes no sense', { status: 200, body: '<html>' }, 'The service\'s answer makes no sense.'],
+  ['that the service can\'t be reached', null, 'Check your connection.'],
+] as const) test(`the usage page tells ${what}`, async ({ page }) => {
+  await openPage(page);
+  await page.route('https://star-melee-usage.sskirby-melee.workers.dev/totals', (route) => (!answer ? route.abort() : route.request().method() === 'OPTIONS' ? route.fallback() : route.fulfill({ ...answer, headers: { 'access-control-allow-origin': '*' } })));
+  await signIn(page);
+  await expect(page.getByRole('alert')).toContainText(says);
 });
 
 test('a browser remembers the key of the usage page until it is told to forget it', async ({ page }) => {

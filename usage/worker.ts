@@ -87,14 +87,19 @@ async function take(request: Request, env: Env, context: Context): Promise<Respo
 
 const digestOf = async (text: string) => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))).join();
 
+const TOTALS_TROUBLES = {
+  'too-much-to-count': 'The usage service has too many rows to count, so its totals stay as they are',
+  'totals-not-kept': 'The usage service could not keep its totals',
+};
 async function giveTotals(request: Request, { DB, PAGE_KEY, VERSION }: Env, context: Context): Promise<Response> {
   if (!PAGE_KEY) {
-    context.waitUntil(reportNowAndThen(DB, 'request-failed', 'The usage service was deployed without the key to its totals', running('usage', VERSION)));
+    context.waitUntil(reportNowAndThen(DB, 'no-page-key', 'The usage service was deployed without the key to its totals', running('usage', VERSION)));
     return answer(503, { error: 'no-key-set' });
   }
   // (Digests are compared, so that how long it takes says nothing about the key.)
   if (await digestOf(request.headers.get('authorization') ?? '') !== await digestOf(`Bearer ${PAGE_KEY}`)) return answer(401, { error: 'key' });
-  return answer(200, await totalsJson(DB, Date.now()));
+  const totals = await totalsJson(DB, Date.now(), (what, cause) => context.waitUntil(reportNowAndThen(DB, what, TOTALS_TROUBLES[what], { ...running('usage', VERSION), cause })));
+  return totals === null ? answer(503, { error: 'too-much-to-count' }) : answer(200, totals);
 }
 
 /** What a browser hears that asks, before the page's request, whether it may send the key along. */

@@ -2,11 +2,12 @@
 import './chance.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { OPTIONS, unpacked, type Option, type PackedTotals, type Totals } from '../usage/totals.ts';
+import { MOST_TO_COUNT, OPTIONS, totalsJson, unpacked, type Option, type PackedTotals, type Totals } from '../usage/totals.ts';
 import { USUAL_ARENA } from '../src/arena-choice.ts';
 import { LAST_TEAM } from '../src/goals.ts';
 import type { FightShipRow, SentUsage } from '../src/usage-rows.ts';
 import { newId } from '../src/util.ts';
+import worker from '../usage/worker.ts';
 import { FIGHT, KEY, MATCH, opened, service, SHIP } from './fakes/usage-service.ts';
 
 const HOUR = 60 * 60_000, DAY = 24 * HOUR, NOW = Date.UTC(2026, 11, 30, 12);
@@ -56,9 +57,18 @@ test('the days are the last fourteen', async (t) => {
   assert.deepEqual((await totalsOf(ago(0), ago(13), ago(14))).days.map((d) => d.day).sort(), [today - 13, today]);
 });
 
-test('only the six newest balance versions are told apart', async () => {
+test('the six balance versions with the most visits are told apart, the newer of two alike', async () => {
   const { visits } = await totalsOf(...Array.from({ length: 8 }, (_, i) => opened({ visit_id: newId(), balance_version: 50 + i })));
   assert.deepEqual(visits.map((v) => [v.balance_version, v.visits]).sort(([a], [b]) => a - b), [[0, 2], ...Array.from({ length: 6 }, (_, i) => [52 + i, 1])]);
+});
+
+test('made-up balance versions do not push out one that people play', async () => {
+  const real = [1, 2].map(() => opened({ visit_id: newId() })), madeUp = Array.from({ length: 8 }, (_, i) => opened({ visit_id: newId(), balance_version: 999_990 + i }));
+  assert.equal((await totalsOf(...real, ...madeUp)).visits.find((v) => v.balance_version === 61)?.visits, 2);
+});
+
+test('a visit from a browser that can not tell what it played is not of a player who came back', async () => {
+  assert.equal((await totalsOf(opened({ matches_played_before_at_least: -1 }))).visits[0].is_new, null);
 });
 
 test('a visit with two matches has started another, and one that left its match has not finished it', async () => {
@@ -72,6 +82,7 @@ test('practice is playing, but no match that was started', async () => {
   assert.deepEqual([v.played, v.started, v.finished], [1, 0, 0]);
 });
 
+const LEECH = { ship_id: 'mire_leech', fight_result: 'lost' } as const;
 const ONLINE = { shared_online_match_id: '77', browser_role: 'host' };
 /** An online match as the browser of the guest, or of whoever watched, tells of it. */
 const alsoFrom = (browser_role: string) => { const sent = matchOf({ ...ONLINE, browser_role }); sent.match!.fights = []; return sent; };
@@ -81,15 +92,32 @@ test('an online match is one match, with the time of both players', async () => 
   assert.deepEqual([sum(modes, 'matches'), sum(modes, 'seconds')], [1, 140]);
 });
 
+test('an online match of a computer and a phone is one match', async () => {
+  const guest = alsoFrom('guest');
+  guest.visit.has_touch_screen = false;
+  assert.equal(sum((await totalsOf(matchOf(ONLINE), guest)).modes, 'matches'), 1);
+});
+
 test('a host who reloads in a match has not started another', async () => {
-  const before = matchOf(ONLINE), after = { ...before, match: { ...before.match!, match_id: newId() } };
+  const before = matchOf(ONLINE), after = matchOf(ONLINE);
   const { modes, visits } = await totalsOf(before, after);
   assert.deepEqual([sum(modes, 'matches'), sum(visits, 'again')], [1, 0]);
 });
 
 test('a fight between two people counts for both ships', async () => {
   const { ships } = await totalsOf(matchOf());
-  assert.deepEqual(ships.map(({ ship_id, fights, won, drawn, scores, visits }) => [ship_id, fights, won, drawn, scores, visits]).sort(), [['mire_leech', 1, 0, 0, 16, 1], ['talon_interceptor', 1, 1, 0, 20, 1]]);
+  assert.deepEqual(ships.map(({ ship_id, fights, won, drawn, visits }) => [ship_id, fights, won, drawn, visits]).sort(), [['mire_leech', 1, 0, 0, 1], ['talon_interceptor', 1, 1, 0, 1]]);
+});
+
+test('the scores of a ship, and of those it met, are added up fight by fight', async () => {
+  const weaker = { ...LEECH, ship_score: 14 };
+  const { ships } = await totalsOf(matchOf(), matchOf({}, [{ ship_score: 21 }, weaker]));
+  assert.deepEqual(ships.map((s) => [s.ship_id, s.scores, s.opponent_scores]).sort(), [['mire_leech', 30, 41], ['talon_interceptor', 41, 30]]);
+});
+
+test('a ship that fought twice in one visit has one visit behind it', async () => {
+  const two = matchOf(), more = { ...two, match: { ...two.match!, match_id: newId() } };
+  assert.deepEqual((await totalsOf(two, more)).ships.map((s) => [s.fights, s.visits]), [[2, 1], [2, 1]]);
 });
 
 test('a draw is counted as one', async () => {
@@ -97,7 +125,6 @@ test('a draw is counted as one', async () => {
   assert.deepEqual(ships.map((s) => [s.won, s.drawn]), [[0, 1], [0, 1]]);
 });
 
-const LEECH = { ship_id: 'mire_leech', fight_result: 'lost' } as const;
 const NO_JUDGE: [string, SentUsage][] = [
   ['against the computer', matchOf({}, [{}, { ...LEECH, pilot_kind: 'computer-hard' }])],
   ['of three', matchOf({}, [{}, LEECH, { ...LEECH, ship_id: 'hive_kraken' }])],
@@ -107,7 +134,9 @@ const NO_JUDGE: [string, SentUsage][] = [
   ['that was left', matchOf({}, [{ fight_result: 'unfinished' }, { ...LEECH, fight_result: 'unfinished' }])],
   ['with a special rule', matchOf({ special_rule: 'fast_shots' })],
   ['with tweaks', matchOf({ tweaked_field_names_json: ['ships/mire_leech.crew'] })],
-  ['in a gauntlet', matchOf({ mode: 'gauntlet' })],
+  ['in a gauntlet', matchOf({ mode: 'gauntlet', melee_sides: 'not-applicable' })],
+  ['of two teams, for a goal', matchOf({ melee_sides: 'teams', team_goal: 'tug' })],
+  ['of two fleets', matchOf({ melee_sides: 'free' })],
 ];
 for (const [what, sent] of NO_JUDGE) test(`a fight ${what} says nothing about scores`, async () => assert.deepEqual((await totalsOf(sent)).ships, []));
 
@@ -115,6 +144,12 @@ test('a special that a person never used is counted, but not the computer\'s', a
   const { specials } = await totalsOf(matchOf({}, [{ special_ability_uses: 0 }, { ...LEECH, special_ability_uses: 0, pilot_kind: 'computer-easy' }]), matchOf());
   assert.deepEqual(specials.map((s) => [s.ship_id, s.fights, s.unused]).sort(), [['mire_leech', 1, 0], ['talon_interceptor', 2, 1]]);
 });
+
+for (const [what, match, ship] of [
+  ['a player\'s own ship', {}, { ship_id: 'custom', ship_score: null }],
+  ['a fight that was left', {}, { fight_result: 'unfinished' }],
+  ['a tweaked fight', { tweaked_field_names_json: ['ships/mire_leech.crew'] }, {}],
+] as const) test(`the special of ${what} is not counted`, async () => assert.deepEqual((await totalsOf(matchOf(match, [ship]))).specials, []));
 
 const AI = { ...LEECH, pilot_kind: 'computer-easy' } as const;
 /** An option, a match that changed it, and what it was changed to. */
@@ -130,10 +165,12 @@ const CHANGED: [Option, SentUsage, string][] = [
   ['budgets', matchOf({ melee_sides: 'free', other_changed_options_json: { budgets: [60, 80] } }), 'on'],
   ['extra_points', matchOf({ melee_sides: 'teams', team_goal: 'last', other_changed_options_json: { extraPoints: [0, 10] } }), 'on'],
   ['ships_kept', matchOf({ melee_sides: 'free', other_changed_options_json: { shipsKept: [1, 0] } }), 'on'],
+  ['ships_kept', matchOf({ melee_sides: 'teams', other_changed_options_json: { shipsKept: [1, 0] } }), 'on'],
+  ['ships_kept', matchOf({ melee_sides: 'pve', difficulty: 'normal', other_changed_options_json: { shipsKept: [1, 0] } }), 'on'],
   ['daily_run', matchOf({ mode: 'gauntlet', melee_sides: 'not-applicable', other_changed_options_json: { dailyRun: true } }), 'on'],
   ['tweaks', matchOf({ tweaked_field_names_json: ['ships/mire_leech.crew'] }), 'on'],
 ];
-for (const [name, sent, value] of CHANGED) test(`${name} set to ${value} is an option that was changed`, async () => {
+for (const [name, sent, value] of CHANGED) test(`${name} set to ${value} (${sent.match!.mode}, ${sent.match!.melee_sides}) is an option that was changed`, async () => {
   const t = await totalsOf(sent);
   assert.deepEqual(option(t, name), { visits: 1, changed: 1 });
   assert.deepEqual(t.values.filter((v) => v.option === name).map((v) => [v.value, v.matches]), [[value, 1]]);
@@ -142,6 +179,12 @@ for (const [name, sent, value] of CHANGED) test(`${name} set to ${value} is an o
 test('a match with every option as usual changes none', async () => {
   const { options } = await totalsOf(matchOf({}, [{}, { ...AI, pilot_kind: 'computer-normal' }]));
   assert.deepEqual(options.map((o) => [o.option, o.changed]).sort(), [['computer_level', 0], ['hazards', 0], ['special_rule', 0], ['tweaks', 0]]);
+});
+
+test('practice has no options', async () => assert.deepEqual((await totalsOf(matchOf({ mode: 'practice', melee_sides: 'not-applicable' }))).options, []));
+
+test('the enemies of a mission are no computer level that somebody chose', async () => {
+  assert.deepEqual(option(await totalsOf(matchOf({ melee_sides: 'pve', difficulty: 'normal' }, [{}, AI])), 'computer_level'), { visits: 0, changed: 0 });
 });
 
 test('a visit that changes an option in one match of two has changed it', async () => {
@@ -158,6 +201,11 @@ test('a setting that was changed is told with its value, a guest\'s too', async 
   guest.match!.changed_settings_json = { jokes: false };
   const t = await totalsOf(guest);
   assert.deepEqual([option(t, 'setting.jokes'), t.values.find((v) => v.option === 'setting.jokes')?.value], [{ visits: 1, changed: 1 }, '0']);
+});
+
+test('made-up settings are cut short, and lists left out', async () => {
+  const sent = matchOf({ changed_settings_json: { ['k'.repeat(100)]: 'v'.repeat(100), list: ['x'] } });
+  assert.deepEqual((await totalsOf(sent)).values.filter((v) => v.option.startsWith('setting.')).map((v) => [v.option, v.value]), [[`setting.${'k'.repeat(40)}`, 'v'.repeat(24)]]);
 });
 
 test('what is usual here is what the menu begins with', () => {
@@ -185,12 +233,67 @@ test('totals that take many rows to count are kept for longer, so that a day rea
   assert.equal((await totals(s)).counted_at, NOW + 9 * HOUR);
 });
 
+test('totals that came to take more rows are kept for longer from then on', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: NOW });
+  const s = service({ rowsRead: 100_000 }), counted = async () => (await totals(s)).counted_at;
+  await s.query(`INSERT INTO kept_totals VALUES (1, ${NOW - DAY}, 0, '{}')`);
+  assert.equal(await counted(), NOW);
+  t.mock.timers.tick(8 * HOUR);
+  assert.equal(await counted(), NOW);
+});
+
+test('totals of another shape are not shown', async () => {
+  const s = service();
+  await s.query(`INSERT INTO kept_totals VALUES (0, ${Date.now()}, 0, '{}')`);
+  assert.deepEqual((await totals(s)).visits, []);
+});
+
+test('of two who ask at once, one has the totals counted again and the other gets the older ones', async () => {
+  const { db } = service(), at = async (now: number) => JSON.parse((await totalsJson(db, now, assert.fail))!).counted_at;
+  await at(NOW);
+  assert.deepEqual(await Promise.all([at(NOW + HOUR), at(NOW + HOUR)]), [NOW + HOUR, NOW]);
+});
+
+/** So many rows that counting them would take the leaderboard's share. */
+const tooMany = (s: ReturnType<typeof service>) => s.query(`INSERT INTO rows_written_by_day VALUES (1, 50000), (2, 50000), (3, ${MOST_TO_COUNT - 100_000 + 1})`);
+
+test('with too many rows to count, the last totals stay, and the owner hears of it', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: NOW });
+  const s = service();
+  await totals(s);
+  await tooMany(s);
+  t.mock.timers.tick(DAY);
+  assert.equal((await totals(s)).counted_at, NOW);
+  assert.deepEqual(s.reports.map((r) => r.message), ['The usage service has too many rows to count, so its totals stay as they are']);
+});
+
+test('with too many rows to count and no totals yet, the page hears why', async () => {
+  const s = service();
+  await tooMany(s);
+  assert.deepEqual(await s.ask('/totals', { headers: { authorization: `Bearer ${KEY}` } }), { status: 503, body: { error: 'too-much-to-count' } });
+});
+
+test('totals that can not be kept are given all the same, and the owner hears why', async () => {
+  const s = service();
+  await s.query("CREATE TRIGGER full BEFORE INSERT ON kept_totals BEGIN SELECT RAISE(ABORT, 'too big'); END");
+  assert.deepEqual((await totals(s)).visits, []);
+  assert.deepEqual(s.reports.map((r) => r.exception?.values[0].value), ['The usage service could not keep its totals: too big']);
+});
+
 for (const [what, headers] of [['no key', {}], ['another key', { authorization: 'Bearer open-sesam' }], ['the key alone', { authorization: KEY }]] as const) test(`whoever comes with ${what} gets no totals`, async () => {
   assert.deepEqual(await service().ask('/totals', { headers }), { status: 401, body: { error: 'key' } });
 });
 
-test('until a key is set, nobody gets the totals', async () => {
-  for (const authorization of ['', 'Bearer ', 'Bearer undefined']) assert.equal((await service({ key: '' }).ask('/totals', { headers: { authorization } })).status, 503, authorization);
+for (const authorization of ['', 'Bearer ', 'Bearer undefined']) test(`until a key is set, "${authorization}" gets no totals`, async () => {
+  assert.deepEqual(await service({ key: '' }).ask('/totals', { headers: { authorization } }), { status: 503, body: { error: 'no-key-set' } });
+});
+
+test('a missing key does not hide that the service breaks down', async () => {
+  const s = service({ key: '' });
+  await s.ask('/totals');
+  await s.query('DROP TABLE visits');
+  await s.send(opened());
+  assert.deepEqual(s.reports.map((r) => r.message), ['The usage service was deployed without the key to its totals', 'The usage service could not keep what a page sent']);
 });
 
 test('one address may try only so many keys a minute', async () => {
@@ -201,7 +304,8 @@ test('one address may try only so many keys a minute', async () => {
 
 test('a browser may send the key from the page, but nothing more to where matches go', async () => {
   const s = service();
-  assert.equal((await s.ask('/totals', { method: 'OPTIONS' })).status, 204);
+  const { status, headers } = await worker.fetch(new Request('https://usage.test/totals', { method: 'OPTIONS' }), {} as never, {} as never);
+  assert.deepEqual([status, headers.get('access-control-allow-origin'), headers.get('access-control-allow-headers')], [204, '*', 'authorization']);
   assert.equal((await s.ask('/usage', { method: 'OPTIONS' })).status, 405);
 });
 

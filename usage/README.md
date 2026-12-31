@@ -108,7 +108,8 @@ An address can send 20 messages a minute. The free plan allows the whole account
 refuses everything beyond until midnight UTC. So this service takes 50,000 rows a day, and leaves the rest to the leaderboard. A match of two ships is 6.
 Nothing is ever charged.
 
-Counting the totals reads most rows of the database, so they are kept for an hour, and for longer once that would come to more than 2 million rows a day.
+Counting the totals reads each row of the database some 20 times, so they are kept for an hour, and for longer once that would come to more than 2 million rows a day.
+From 125,000 rows on (some 20,000 duels) they are counted no more, and the page keeps showing the last ones. Then delete old rows, those of `rows_written_by_day` too, by which it is told, or give the tables an index.
 
 The database holds 500 MB. Once it is full, nothing more is kept until old rows are deleted by hand.
 
@@ -120,6 +121,7 @@ Sentry hears of it. The service says each thing once in ten minutes at most, fro
 |---|---|---|
 | The service broke down over a message or the totals, with the error's stack (in the bundle that `wrangler` made) | the service (`leaderboard/report.ts`) | `usage` |
 | The service was deployed without the page's key, and somebody asked for the totals | the service | `usage` |
+| It has too many rows to count (Limits, above), or can't keep its totals | the service | `usage` |
 | A message would have taken it over its rows for the day (Limits, above) | the service | `usage` |
 | The service refused a message, as something in it was wrong | the page that sent it | `production` |
 
