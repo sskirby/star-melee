@@ -14,25 +14,24 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 
 const PROTOCOL = 'src/protocol.ts', REPLAYS = 'test/golden/replays.json';
-const LINE = /^export const PROTOCOL_VERSION = (\d+);(.*)$/m;
+/** The number, with the list above it of what each version is for: a line `// 55: ...` for each. */
+const VERSIONS = /^((?:\/\/ \d+: .*\n)+)export const PROTOCOL_VERSION = (\d+);$/m;
 
 /**
- * The line of PROTOCOL_VERSION once a PR's changes to it follow main's. Undefined if they can't be told from the lines, and
+ * The list and number of PROTOCOL_VERSION once a PR's changes to them follow main's. Undefined if they can't be told from the lines, and
  * null if they didn't both raise it: then git can merge the lines like any others.
  */
 export function nextVersion(base: string, ours: string, main: string): string | null | undefined {
-  const [was, mine, theirs] = [base, ours, main].map((text) => LINE.exec(text));
+  const [was, mine, theirs] = [base, ours, main].map((text) => VERSIONS.exec(text));
   if (!was || !mine || !theirs) return undefined;
-  const from = Number(was[1]), to = Number(mine[1]), on = Number(theirs[1]);
+  const from = Number(was[2]), to = Number(mine[2]), on = Number(theirs[2]);
   if (to === from || on === from) return null;
-  if (to < from || on < from || !mine[2].startsWith(was[2])) return undefined;
-  // What the PR's versions are for, each as "; 55: ...". They move up by as many as main has added.
-  let notes = mine[2].slice(was[2].length);
-  for (let v = to; v > from; v--) {
-    if (notes.split(`; ${v}: `).length !== 2) return undefined;
-    notes = notes.replace(`; ${v}: `, () => `; ${v + on - from}: `);
-  }
-  return `export const PROTOCOL_VERSION = ${to + on - from};${theirs[2]}${notes}`;
+  if (to < from || on < from || !mine[1].startsWith(was[1])) return undefined;
+  // What the PR's versions are for. They move up by as many as main has added.
+  const added = mine[1].slice(was[1].length).split('\n').slice(0, -1);
+  if (added.length !== to - from || added.some((line, i) => !line.startsWith(`// ${from + 1 + i}: `))) return undefined;
+  const moved = added.map((line, i) => line.replace(/\d+/, String(on + 1 + i)) + '\n');
+  return `${theirs[1]}${moved.join('')}export const PROTOCOL_VERSION = ${on + added.length};`;
 }
 
 /** A conflict that somebody has to look at. */
@@ -65,13 +64,13 @@ export async function bringIn(root: string, head: string, main: string, record: 
 
     if (bothChanged(PROTOCOL)) {
       const [was, mine, theirs] = [base, head, main].map((c) => git('show', `${c}:${PROTOCOL}`));
-      const line = nextVersion(was, mine, theirs);
-      if (line === undefined) conflicts.add(PROTOCOL);
-      else if (line !== null) {
-        // With the same line in all three, git merges the rest of the file.
+      const versions = nextVersion(was, mine, theirs);
+      if (versions === undefined) conflicts.add(PROTOCOL);
+      else if (versions !== null) {
+        // With the same lines in all three, git merges the rest of the file.
         const files = [mine, was, theirs].map((text, i) => {
           const file = path.join(parent, `${i}.ts`);
-          writeFileSync(file, text.replace(LINE, () => line));
+          writeFileSync(file, text.replace(VERSIONS, () => versions));
           return file;
         });
         const merged = spawnSync('git', ['merge-file', '-p', '--quiet', ...files], { encoding: 'utf8' });
@@ -79,7 +78,7 @@ export async function bringIn(root: string, head: string, main: string, record: 
           writeFileSync(path.join(folder, PROTOCOL), merged.stdout);
           git('add', PROTOCOL);
           conflicts.delete(PROTOCOL);
-          settled.push(`PROTOCOL_VERSION is ${LINE.exec(line)![1]}`);
+          settled.push(`PROTOCOL_VERSION is ${VERSIONS.exec(versions)![2]}`);
         }
       }
     }

@@ -10,6 +10,7 @@ import { bringIn, Conflict, nextVersion } from '../tools/bring-in-main.ts';
 import { LOST_AFTER_SECONDS, Place, sorted, ticketFor, ticketText } from '../tools/merge-queue.ts';
 import type { Ask, Ticket } from '../tools/merge-queue.ts';
 import { carried, hasStamp, stampedBefore, withStamp } from '../tools/stamp.ts';
+import { PROTOCOL_VERSION } from '../src/protocol.ts';
 import { runPr } from './fakes/gh.ts';
 
 // ---- Taking turns ----
@@ -184,26 +185,40 @@ test('a ticket is renewed for as long as its PR waits', async (t: TestContext) =
 
 // ---- Bringing in main ----
 
-const version = (n: number, notes: string) => `export const PROTOCOL_VERSION = ${n}; // 2: team battles; 3: random ship${notes}`;
+const version = (n: number, ...notes: string[]) => `${['2: team battles', '3: random ship', ...notes].map((note) => `// ${note}\n`).join('')}export const PROTOCOL_VERSION = ${n};`;
 
-/** The line of the version before either side touched it. */
-const V3 = version(3, '');
+/** The versions before either side touched it. */
+const V3 = version(3);
 
 for (const [what, ours, theirs, result] of [
-  ['one version each: the PR\'s comes after main\'s', version(4, '; 4: mine'), version(4, '; 4: theirs'), version(5, '; 4: theirs; 5: mine')],
-  ['two versions each, with notes of any kind', version(5, '; 4: mine; 5: mine, too'), version(5, '; 4: theirs (one; two); 5: $& theirs'), version(7, '; 4: theirs (one; two); 5: $& theirs; 6: mine; 7: mine, too')],
+  ['one version each: the PR\'s comes after main\'s', version(4, '4: mine'), version(4, '4: theirs'), version(5, '4: theirs', '5: mine')],
+  ['two versions each, with notes of any kind', version(5, '4: mine', '5: mine, too'), version(5, '4: theirs (one; two)', '5: $& theirs'), version(7, '4: theirs (one; two)', '5: $& theirs', '6: mine', '7: mine, too')],
   // If only one raised it, or neither, git does it.
-  ['only the PR raised it: left to git', version(4, '; 4: mine'), V3, null],
-  ['only main raised it: left to git', V3, version(4, '; 4: theirs'), null],
+  ['only the PR raised it: left to git', version(4, '4: mine'), V3, null],
+  ['only main raised it: left to git', V3, version(4, '4: theirs'), null],
   // What isn't understood is left to somebody.
-  ['the PR\'s has no note of the new version: left to somebody', version(4, ''), version(4, '; 4: theirs'), undefined],
-  ['the PR changed an older note: left to somebody', version(4, ' (sic); 4: mine').replace('team', 'two'), version(4, '; 4: theirs'), undefined],
-  ['the PR lowered it: left to somebody', version(2, ''), version(4, '; 4: theirs'), undefined],
+  ['the PR\'s has no note of the new version: left to somebody', version(4), version(4, '4: theirs'), undefined],
+  ['the PR changed an older note: left to somebody', version(4, '4: mine').replace('team', 'two'), version(4, '4: theirs'), undefined],
+  ['the PR lowered it: left to somebody', version(2), version(4, '4: theirs'), undefined],
 ] as const) test(`the versions of online play, ${what}`, () => assert.equal(nextVersion(V3, ours, theirs), result));
+
+const PROTOCOL = readFileSync(new URL('../src/protocol.ts', import.meta.url), 'utf8');
+
+test('the list of versions has a line for each, in order, up to the one of today', () => {
+  const listed = [...PROTOCOL.matchAll(/^\/\/ (\d+): /gm)].map((m) => Number(m[1]));
+  assert.deepEqual(listed, Array.from({ length: PROTOCOL_VERSION - 1 }, (_, i) => i + 2));
+});
+
+test('a new version can be added to the list as it is in the game', () => {
+  const next = PROTOCOL_VERSION + 1;
+  const raised = (note: string) => PROTOCOL.replace(/^export const PROTOCOL_VERSION = .*$/m, `// ${next}: ${note}\nexport const PROTOCOL_VERSION = ${next};`);
+  const settled = nextVersion(PROTOCOL, raised('mine'), raised('theirs'));
+  assert.ok(settled?.endsWith(`\n// ${next}: theirs\n// ${next + 1}: mine\nexport const PROTOCOL_VERSION = ${next + 1};`), String(settled?.slice(-200)));
+});
 
 type Files = Record<string, string>;
 const VERSIONS = 'src/protocol.ts', FIGHTS = 'test/golden/replays.json';
-const BASE: Files = { [VERSIONS]: `// Messages\n\n\n${version(3, '')}\n\n\nexport type A = 1;\n`, [FIGHTS]: '{\n "a": 1,\n "b": 1\n}\n', 'a.txt': 'one\ntwo\n' };
+const BASE: Files = { [VERSIONS]: `// Messages\n\n\n${version(3)}\n\n\nexport type A = 1;\n`, [FIGHTS]: '{\n "a": 1,\n "b": 1\n}\n', 'a.txt': 'one\ntwo\n' };
 
 const gitIn = (folder: string) => {
   const root = path.join(folder, 'clone'), env = { ...process.env, GIT_CONFIG_GLOBAL: path.join(folder, 'config'), GIT_CONFIG_SYSTEM: '/dev/null' };
@@ -372,29 +387,29 @@ test('a PR whose only commit is a merge with changes of its own is rebased too',
 
 test('a version that both raised, and fights that both changed, are settled', async (t) => {
   const { root, git, head, main } = repo(t,
-    { [VERSIONS]: BASE[VERSIONS].replace(version(3, ''), version(4, '; 4: mine')).replace('A = 1', 'A = 2'), [FIGHTS]: '{\n "a": 2,\n "b": 1\n}\n' },
-    { [VERSIONS]: BASE[VERSIONS].replace(version(3, ''), version(4, '; 4: theirs')).replace('// Messages', '// The messages'), [FIGHTS]: '{\n "a": 3,\n "b": 1\n}\n' });
+    { [VERSIONS]: BASE[VERSIONS].replace(version(3), version(4, '4: mine')).replace('A = 1', 'A = 2'), [FIGHTS]: '{\n "a": 2,\n "b": 1\n}\n' },
+    { [VERSIONS]: BASE[VERSIONS].replace(version(3), version(4, '4: theirs')).replace('// Messages', '// The messages'), [FIGHTS]: '{\n "a": 3,\n "b": 1\n}\n' });
   const { commit, settled } = await bringIn(root, head, main, async (folder) => {
     assert.match(readFileSync(path.join(folder, VERSIONS), 'utf8'), /VERSION = 5/, 'recorded with everything else in place');
     writeFileSync(path.join(folder, FIGHTS), 'both\n');
   });
   assert.deepEqual(settled, ['PROTOCOL_VERSION is 5', 'the fights are recorded again']);
-  assert.equal(git('show', `${commit}:${VERSIONS}`), `// The messages\n\n\n${version(5, '; 4: theirs; 5: mine')}\n\n\nexport type A = 2;`);
+  assert.equal(git('show', `${commit}:${VERSIONS}`), `// The messages\n\n\n${version(5, '4: theirs', '5: mine')}\n\n\nexport type A = 2;`);
   assert.equal(git('show', `${commit}:${FIGHTS}`), 'both');
 });
 
 test('a version that both raised to the same line is told apart all the same, and fights are recorded again even if git sees no conflict', async (t) => {
-  const four = { [VERSIONS]: BASE[VERSIONS].replace(version(3, ''), version(4, '; 4: new messages')) };
+  const four = { [VERSIONS]: BASE[VERSIONS].replace(version(3), version(4, '4: new messages')) };
   const { root, git, head, main } = repo(t, { ...four, [FIGHTS]: BASE[FIGHTS] + 'mine' }, { ...four, [FIGHTS]: `theirs${BASE[FIGHTS]}` });
   let recorded = 0;
   const { commit } = await bringIn(root, head, main, async () => { recorded++; });
   const protocol = git('show', `${commit}:${VERSIONS}`);
-  assert.ok(protocol.includes(`\n${version(5, '; 4: new messages; 5: new messages')}\n`), protocol);
+  assert.ok(protocol.includes(`\n${version(5, '4: new messages', '5: new messages')}\n`), protocol);
   assert.equal(recorded, 1);
 });
 
 test('an edit to the version\'s notes is kept, or left to somebody if the other side raised it', async (t) => {
-  const fixed = { [VERSIONS]: BASE[VERSIONS].replace('random ship', 'a random ship') }, raised = { [VERSIONS]: BASE[VERSIONS].replace(version(3, ''), version(4, '; 4: more')) };
+  const fixed = { [VERSIONS]: BASE[VERSIONS].replace('random ship', 'a random ship') }, raised = { [VERSIONS]: BASE[VERSIONS].replace(version(3), version(4, '4: more')) };
   const one = repo(t, fixed, { [VERSIONS]: BASE[VERSIONS].replace('A = 1', 'A = 2') }), done = await bringIn(one.root, one.head, one.main, recordNothing);
   assert.match(one.git('show', `${done.commit}:${VERSIONS}`), /3: a random ship$[^]*A = 2/m);
   for (const [ours, main] of [[fixed, raised], [raised, fixed]]) {
@@ -405,9 +420,9 @@ test('an edit to the version\'s notes is kept, or left to somebody if the other 
   const none = repo(t, { [VERSIONS]: BASE[VERSIONS].replace('A = 1', 'A = 2') }, raised);
   assert.deepEqual((await bringIn(none.root, none.head, none.main, recordNothing)).settled, []);
   // Notes that say nothing of the new version can't be put in order.
-  const unclear = repo(t, { [VERSIONS]: BASE[VERSIONS].replace(version(3, ''), version(4, '')) }, raised);
+  const unclear = repo(t, { [VERSIONS]: BASE[VERSIONS].replace(version(3), version(4)) }, raised);
   await assert.rejects(bringIn(unclear.root, unclear.head, unclear.main, recordNothing), /protocol\.ts/);
-  const same = { [VERSIONS]: BASE[VERSIONS].replace(version(3, ''), version(4, '')) }, silent = repo(t, same, same); // git sees nothing wrong with this
+  const same = { [VERSIONS]: BASE[VERSIONS].replace(version(3), version(4)) }, silent = repo(t, same, same); // git sees nothing wrong with this
   await assert.rejects(bringIn(silent.root, silent.head, silent.main, recordNothing), /protocol\.ts/);
 });
 
@@ -729,7 +744,7 @@ test('stamps are moved along also by a clone that never had the commit they were
 });
 
 test('stamps that are moved along after a cut-off say what was settled', async (t) => {
-  const r = repo(t, { [VERSIONS]: BASE[VERSIONS].replace(version(3, ''), version(4, '; 4: mine')) }, { [VERSIONS]: BASE[VERSIONS].replace(version(3, ''), version(4, '; 4: theirs')) });
+  const r = repo(t, { [VERSIONS]: BASE[VERSIONS].replace(version(3), version(4, '4: mine')) }, { [VERSIONS]: BASE[VERSIONS].replace(version(3), version(4, '4: theirs')) });
   const cut = await merge(r, { hook: "if (url === 'pulls/7' && method === 'PATCH') fail('Forbidden (HTTP 403)');" });
   const again = await merge(r, { more: { body: cut.body } });
   assert.ok(again.body.includes('PROTOCOL_VERSION is 5'), again.said + again.body);
