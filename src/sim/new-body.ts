@@ -10,8 +10,9 @@ import { clamp01, smooth } from '../curves.ts';
 import { rollAsteroids, rollTheme, type Theme } from '../theme.ts';
 import { bendTo, isCircling } from './bend.ts';
 import { makeHazard } from './hazards.ts';
+import { isWhole } from './common.ts';
 import { launch } from './launch.ts';
-import { isSensed, placePlanetMines } from './mines.ts';
+import { placePlanetMines } from './mines.ts';
 import { placeDefenses } from './platforms.ts';
 import { orbitVelocity } from './power-ups.ts';
 import type { World } from '../sim.ts';
@@ -58,7 +59,11 @@ export function shipLost(world: World): void {
 }
 
 export function updateBodyChange(world: World): void {
-  moveThings(world);
+  changeBody(world);
+  moveThings(world); // (after it, so that nothing touches one from the step that it leaves its orbit in)
+}
+
+function changeBody(world: World): void {
   const c = world.bodyChange;
   if (!c) return;
   // (Whether a loss decided the fight is known only at the end of its step.)
@@ -72,7 +77,8 @@ export function updateBodyChange(world: World): void {
     world.hazards = [];
     const { asteroidField: field } = rollAsteroids(world.game, bodySeed(world, world.bodiesSoFar));
     if (field.layout !== world.theme.asteroidField.layout) bendTo(world, field);
-    for (const thing of [...world.mines, ...world.platforms]) { thing.leaving ??= thing.presence === undefined ? 'dive' : 'back'; thing.presence ??= 1; }
+    for (const thing of [...world.mines, ...world.platforms]) thing.leaving ??= isWhole(thing) ? 'dive' : 'back';
+    for (const m of world.mines) m.fuse = 0;
   }
   const k = changed(c, seconds), { centralBody: body, GM: was } = world, between = (a: number, b: number) => (k >= 1 ? b : a + (b - a) * k);
   body.r = between(c.from.radius, c.to.radius);
@@ -110,16 +116,12 @@ function raiseThings(world: World): void {
   for (const thing of [...world.mines, ...world.platforms]) if (!old.has(thing)) launch(world, thing);
 }
 
-/** Is a ship where this mine or platform is, or a rock, which may still be growing in? */
-const isTaken = (world: World, e: Mine | Platform): boolean => [...world.ships, ...world.asteroids.filter((a) => !a.leaving)].some((o) => o.alive && world.arena.touching(o, e));
-
-/** Mines and platforms dive into their body as it goes, and rise from the next. One that is up is not there yet while a ship or a rock is in its place, or a ship would set it off. */
+/** Mines and platforms dive into their body as it goes, and rise from the next. One that is up is there, whatever is in its place. */
 function moveThings(world: World): void {
   for (const thing of [...world.mines, ...world.platforms]) {
-    if (thing.presence === undefined) continue;
+    if (isWhole(thing) && !thing.leaving) continue;
     thing.presence = clamp01(thing.presence + world.dt / (thing.leaving ? -FALL : RISE));
     if (thing.leaving) thing.alive = thing.presence > 0;
-    else if (thing.presence >= 1 && !isTaken(world, thing) && !(thing.kind === 'mine' && isSensed(world, thing))) thing.presence = undefined;
   }
 }
 

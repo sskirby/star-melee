@@ -712,7 +712,7 @@ export class AIPilot {
       meet = this.onItsOrbit(p, time);
     }
     // Nobody can take it before it is all there: no use waiting beside it.
-    if (time < (1 - (p.presence ?? 1)) * w.game.powerUps.arrivalSeconds) return null;
+    if (time < (1 - p.presence) * w.game.powerUps.arrivalSeconds) return null;
     const enemy = this.visibleEnemy();
     const fighting = !!enemy && w.arena.distance(s, enemy) < (s.cfg.ai?.preferredRange ?? DEFAULT_PREFERRED_RANGE) * FETCH_ENEMY_RANGES;
     if (time > Math.min(fighting ? FETCH_TIME_FIGHTING : FETCH_TIME, p.t)) return null;

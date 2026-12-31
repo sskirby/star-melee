@@ -16,7 +16,7 @@ export class PowerUpView implements EntityView<PowerUp> {
     host.root.add(this.obj);
   }
 
-  update(e: PowerUp): void { this.medallion.update(e.presence ?? 1, e.t, e.duration); }
+  update(e: PowerUp): void { this.medallion.update(e.presence, e.t, e.duration); }
 
   dispose(): void { freeTree(this.obj); }
 }

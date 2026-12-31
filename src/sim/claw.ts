@@ -15,7 +15,7 @@ import { afflict, push } from './projectiles.ts';
 import { killDrone } from './drones.ts';
 import { damage, damageShip, destroyAsteroid, evades, shotBy } from './damage.ts';
 import { orbitVelocity, take } from './power-ups.ts';
-import { afterTurns, isExposed, isLoose, isOwn } from './common.ts';
+import { afterTurns, isExposed, isLoose, isOwn, isWhole } from './common.ts';
 import { structures } from './platforms.ts';
 import { paceOf } from './fields.ts';
 import type { World } from '../sim.ts';
@@ -147,7 +147,7 @@ export function clawsCatch(world: World, ships: Ship[]): void {
     damage(world, at, p.damage, p.x, p.y, p.owner, shotBy(p));
   }
   for (const c of everyCargo(world)) {
-    if (!c.alive || c.held || c.presence !== undefined) continue; // (it is still arriving, or leaving)
+    if (!c.alive || c.held || !isWhole(c)) continue; // (it is still arriving, or leaving)
     let by: Projectile | null = null;
     for (const p of claws) {
       if (arena.touching(p, c) && (!by || arena.distance(p, c) < arena.distance(by, c))) by = p;

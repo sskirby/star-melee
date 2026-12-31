@@ -742,7 +742,7 @@ test('knives from both slots share the places on one circle, and keep to themsel
   }
 });
 
-test('a new knife missile ignores knives that struck out and the other ship\'s, and with no maxActive there are six places', () => {
+test('a new knife missile ignores knives that struck out and the other ship\'s', () => {
   const lone = (setUp: (w: World) => void) => {
     const { w, s, t } = duel('polite_disagreement', 'polite_disagreement', { rules: weightless });
     t.x = 2000;
@@ -757,7 +757,9 @@ test('a new knife missile ignores knives that struck out and the other ship\'s, 
   assert.ok(Math.abs(behind - (1 + Math.PI)) < 1e-9, 'the first goes behind the ship');
   assert.equal(lone((w) => { w.useAbility(w.ships[0], 'primary'); w.projectiles[0].launched = true; w.ships[0].cd.primary = 0; }), behind, 'one that struck out');
   assert.equal(lone((w) => { w.useAbility(w.ships[1], 'primary'); }), behind, 'the other ship\'s');
+});
 
+test('with no maxActive there are six places for knife missiles', () => {
   const { w, s, t } = duel('polite_disagreement', 'dominion_wedge', { rules: weightless, aCfg: withAbility('polite_disagreement', 'primary', { maxActive: undefined }) });
   t.x = 2000;
   for (let i = 0; i < 12; i++) { s.energy = s.cfg.energy.max; s.cd.primary = 0; w.useAbility(s, 'primary'); if (i === 5) evenlySpaced(knifeGaps(w), 6); }
@@ -1237,7 +1239,7 @@ test('point-defense lasers don\'t fire at an asteroid that nothing can hit yet, 
   assert.equal(fire(), 0);
   w.arena.place(s, body.x - body.r - s.r - 10, body.y);
   w.arena.place(rock, body.x + body.r + 13, body.y);
-  delete rock.presence;
+  rock.presence = 1;
   const rocks = () => w.autoTargets(s, { ...ability(s.cfg, 'primary', 'beam'), range: 1000 }).filter((t) => t.kind === 'asteroid');
   assert.deepEqual(rocks(), []);
   // One that shows past its edge, but whose middle, where the laser goes, does not.

@@ -13,7 +13,7 @@ import { orbitVelocity, spawnPowerUp } from '../src/sim/power-ups.ts';
 import { openWell, spawnProjectile } from '../src/sim/projectiles.ts';
 import { normAngle, radians } from '../src/angles.ts';
 import { courseOf, speedOf } from '../src/motion.ts';
-import type { Mine, Platform } from '../src/entities.ts';
+import type { Asteroid, Mine, Platform, Ship } from '../src/entities.ts';
 import type { CentralBodyKind, GameConfig, NonNegative } from '../src/types.ts';
 
 const { delaySeconds, seconds } = config.centralBody.change, WHOLE = delaySeconds + seconds + 0.1;
@@ -174,6 +174,20 @@ test('they leave their orbits flying along them', () => {
 
 test('nothing can touch them while they dive', () => assert.deepEqual(structures(diving()), []));
 
+test('nothing can touch them from the step that they begin to dive in', () => {
+  const w = fromTo('planet', 'star', armed);
+  until(w, () => things(w).some((e) => e.leaving), 1);
+  assert.deepEqual(structures(w), []);
+});
+
+test('a mine that was about to go off is no longer once it dives', () => {
+  const w = fromTo('planet', 'star', armed), [m] = w.mines;
+  run(w, delaySeconds - 0.1);
+  m.fuse = m.spec.fuseSeconds;
+  until(w, () => !!m.leaving, 1);
+  assert.equal(m.fuse, 0);
+});
+
 test('those of a new planet leave its surface straight up', () => {
   const w = rising();
   assert.ok(w.mines.length > 0 && w.platforms.length > 0);
@@ -183,7 +197,7 @@ test('those of a new planet leave its surface straight up', () => {
 });
 
 test('they come into their orbits flying along them', () => {
-  const w = rising(), high = () => things(w).every((e) => e.presence! > 0.95);
+  const w = rising(), high = () => things(w).every((e) => e.presence > 0.95);
   until(w, high, 5);
   for (const e of things(w)) assert.ok(Math.abs(climb(w, e)) < 0.3, `${climb(w, e)}`);
 });
@@ -249,57 +263,46 @@ test('no mine comes up inside a platform', () => {
   }
 });
 
-test('a platform that is up is not there yet while a ship is in its place', () => {
-  const w = rising(), s = w.ships[1], [p] = w.platforms, there = () => structures(w).includes(p);
-  for (let t = 0; t < 4; t += w.dt) { Object.assign(s, { x: p.x, y: p.y, vx: 0, vy: 0 }); w.step(); }
-  assert.equal(there(), false);
-  s.x = p.x + 400;
+/** The first of a new planet's platforms or mines, just before it is in its orbit. */
+function nearlyUp(kind: 'platform' | 'mine') { const w = rising(); run(w, 2.9); return { w, thing: things(w).find((e) => e.kind === kind)! }; }
+/** Plays until it is up, with this right beside it all the while, overlapping it by 5. */
+function comesUpBeside({ w, thing }: ReturnType<typeof nearlyUp>, other: Ship | Asteroid): void {
+  until(w, () => {
+    w.arena.placeFrom(other, thing, radians(0), thing.r + other.r - 5);
+    Object.assign(other, { vx: 0, vy: 0 });
+    return thing.presence === 1;
+  }, 1);
+}
+
+test('a ship in the place of a platform that comes up bounces off it', () => {
+  const up = nearlyUp('platform'), { w, thing } = up, s = w.ships[1];
+  comesUpBeside(up, s);
   w.step();
-  assert.equal(there(), true);
+  assert.ok(!w.arena.touching(s, thing, -0.01));
+  assert.ok(s.vx > 0, `${s.vx}`);
 });
 
-/** A platform or a mine is up, but a rock overlaps its edge. The rock is whole, still `growing` in, or `leaving`. */
-function rockInPlace(kind: 'platform' | 'mine', { growing = false, leaving = false } = {}) {
-  const w = rising(), thing = things(w).find((e) => e.kind === kind)!, r = 30;
-  run(w, 2.8);
-  const rock = w.spawnAsteroid({ x: 0, y: 0, vx: 0, vy: 0, r });
-  for (let t = 0; t < 1; t += w.dt) {
-    w.arena.placeFrom(rock, thing, radians(0), thing.r + r - 5);
-    Object.assign(rock, { vx: 0, vy: 0, presence: growing || leaving ? 0.5 : undefined, leaving });
-    w.step();
-  }
-  return { w, thing, rock };
-}
-
-for (const kind of ['platform', 'mine'] as const) {
-  test(`a ${kind} that is up is not there yet while a rock is in its place`, () => {
-    const { w, thing } = rockInPlace(kind);
-    assert.ok(thing.alive);
-    assert.ok(!structures(w).includes(thing));
-  });
-
-  test(`a ${kind} is there once the rock has gone`, () => {
-    const { w, thing, rock } = rockInPlace(kind);
-    w.arena.placeFrom(rock, thing, radians(0), 400);
-    w.step();
-    assert.ok(structures(w).includes(thing));
-  });
-}
-
-test('a platform waits for a rock that is still growing in, too', () => {
-  const { w, thing } = rockInPlace('platform', { growing: true });
-  assert.ok(!structures(w).includes(thing));
+test('a rock in the place of a platform that comes up bounces off it', () => {
+  const up = nearlyUp('platform'), { w, thing } = up, rock = w.spawnAsteroid({ x: 0, y: 0, vx: 0, vy: 0, r: 30 });
+  comesUpBeside(up, rock);
+  w.step();
+  assert.ok(rock.alive && !w.arena.touching(rock, thing, -0.01));
+  assert.ok(rock.vx > 0, `${rock.vx}`);
 });
 
-test('a platform waits for no rock that is shrinking away', () => {
-  const { w, thing } = rockInPlace('platform', { leaving: true });
-  assert.ok(structures(w).includes(thing));
+test('a mine that comes up where a rock is goes off', () => {
+  const up = nearlyUp('mine');
+  comesUpBeside(up, up.w.spawnAsteroid({ x: 0, y: 0, vx: 0, vy: 0, r: 30 }));
+  up.w.step();
+  assert.equal(up.thing.alive, false);
 });
 
-test('a mine that is up does nothing while a ship is so near that it would go off', () => {
-  const w = rising(), s = w.ships[1], [m] = w.mines;
-  for (let t = 0; t < 4; t += w.dt) { Object.assign(s, { x: m.x + m.spec.trigger, y: m.y, vx: 0, vy: 0 }); w.step(); }
-  assert.deepEqual([m.alive, m.fuse, structures(w).includes(m)], [true, 0, false]);
+test('a mine that comes up beside a ship gives it as long to get away as any other', () => {
+  const up = nearlyUp('mine'), { w, thing } = up;
+  comesUpBeside(up, w.ships[1]);
+  w.step();
+  assert.ok(thing.alive && thing.kind === 'mine');
+  assert.equal(thing.fuse, thing.spec.fuseSeconds);
 });
 
 test('no mine goes off at a ship while it rises', () => {
@@ -313,7 +316,7 @@ test('no mine goes off at a ship while it rises', () => {
 test('a blast sets off no mine that is still rising', () => {
   const w = rising(), [m, other] = w.mines;
   run(w, 1);
-  m.presence = undefined;
+  m.presence = 1;
   Object.assign(other, { orbit: m.orbit, out: m.out });
   w.damage(m, 9999);
   assert.deepEqual([m.alive, other.fuse], [false, 0]);
@@ -436,7 +439,7 @@ test('two worlds whose bodies differ have different hashes', () => {
 test('nor do two whose mines are not as far up', () => {
   const w = rising(), other = rising();
   assert.equal(hashWorld(w), hashWorld(other));
-  other.mines[0].presence! += 0.001;
+  other.mines[0].presence += 0.001;
   assert.notEqual(hashWorld(w), hashWorld(other));
 });
 

@@ -459,7 +459,7 @@ test('Tears: the computer leaves one as it flies at a near enemy, and not anothe
   assert.deepEqual([pivots(100, false), pivots(0, false), pivots(100, true)], [true, false, false]);
 });
 
-test('Tears: an enemy claw is slowed on its way out and home, and a fall past the planet through one gains no more speed than gravity gives in that time', () => {
+test('Tears: an enemy claw is slowed on its way out and home', () => {
   const flown = (tear: boolean) => {
     const { w, s, t } = duel('starwing_brawler', 'scrap_krusha', { aCfg: signed('starwing_brawler'), rules: weightless });
     s.y = -900; t.x = -400; t.angle = 0 as Ship['angle'];
@@ -472,7 +472,9 @@ test('Tears: an enemy claw is slowed on its way out and home, and a fall past th
   };
   const free = flown(false), slowed = flown(true);
   slowed.forEach((d, i) => assert.ok(Math.abs(d / free[i] - 0.35) < 0.03, `${slowed}, ${free}`));
+});
 
+test('Tears: a fall past the planet through one gains no more speed than gravity gives in that time', () => {
   const fall = (tear: boolean) => {
     const { w, s, t } = duel('starwing_brawler', 'talon_interceptor', { aCfg: signed('starwing_brawler') }), { centralBody: body } = w;
     s.y = 1500;
@@ -1194,7 +1196,7 @@ test('the computer fires no Seeker pods at a cloaked ship, or for a rock ahead o
   assert.equal(fires(rock), false);
   const mine = ({ w, s, t }: ReturnType<typeof duel>) => {
     t.y = s.y + 1500; t.cloak = 5; s.vx = 200;
-    w.mines.push({ id: w.nextId++, kind: 'mine', side: t.side, x: s.x + 450, y: s.y, vx: 0, vy: 0, r: 12, mass: 1, alive: true, hp: 1, orbit: s.angle, out: 0, fuse: 0, spec: shipped.campaign.mines });
+    w.mines.push({ id: w.nextId++, kind: 'mine', side: t.side, x: s.x + 450, y: s.y, vx: 0, vy: 0, r: 12, mass: 1, alive: true, hp: 1, orbit: s.angle, out: 0, fuse: 0, presence: 1, spec: shipped.campaign.mines });
   };
   assert.equal(fires(mine), false);
 });

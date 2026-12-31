@@ -90,7 +90,7 @@ export function pilotView(world: World, seat: number) {
     mines: world.mines.filter((m) => m.alive).map((m) => ({ ...moving(m), r: m.r, hp: m.hp, fuse: thousandth(m.fuse) })),
     powerUps: world.powerUps.filter((p) => p.alive).map((p) => {
       // (Its own clock starts once it has arrived.)
-      const arriving = (1 - (p.presence ?? 1)) * world.game.powerUps.arrivalSeconds;
+      const arriving = (1 - p.presence) * world.game.powerUps.arrivalSeconds;
       return { name: p.what.name, ...moving(p), r: p.r, left: thousandth(arriving + p.t), arriving: thousandth(arriving) };
     }),
   };

@@ -811,7 +811,7 @@ test('the computer Ravager Hulk forgets a turn that something else interrupted',
   };
   assert.equal(interrupted(() => {}), true);
   assert.equal(interrupted(falling(0)), false, 'by a fall');
-  assert.equal(interrupted(({ w, s }) => { w.powerUps.push({ id: w.nextId++, kind: 'powerUp', what: w.game.powerUps.kinds.find((k) => k.shieldSeconds)!, r: 12, t: 20, duration: 20, alive: true, x: s.x, y: s.y + 100, vx: 0, vy: 0 }); }), false, 'by a power-up to fetch');
+  assert.equal(interrupted(({ w, s }) => { w.powerUps.push({ id: w.nextId++, kind: 'powerUp', what: w.game.powerUps.kinds.find((k) => k.shieldSeconds)!, r: 12, presence: 1, t: 20, duration: 20, alive: true, x: s.x, y: s.y + 100, vx: 0, vy: 0 }); }), false, 'by a power-up to fetch');
 });
 
 test('the computer races an enemy to a power-up by the speed that one has left', () => {
@@ -819,7 +819,7 @@ test('the computer races an enemy to a power-up by the speed that one has left',
     const at = scene(byId('starwing_brawler')), { w, s, t } = at;
     enemyAt(700)(at);
     setup(at);
-    w.powerUps.push({ id: w.nextId++, kind: 'powerUp' as const, what: w.game.powerUps.kinds.find((k) => k.shieldSeconds)!, r: 12, t: 20, duration: 20, alive: true, ...w.arena.pointFrom(s, w.arena.bearing(s, t), 580), vx: 0, vy: 0 });
+    w.powerUps.push({ id: w.nextId++, kind: 'powerUp' as const, what: w.game.powerUps.kinds.find((k) => k.shieldSeconds)!, r: 12, presence: 1, t: 20, duration: 20, alive: true, ...w.arena.pointFrom(s, w.arena.bearing(s, t), 580), vx: 0, vy: 0 });
     return new AIPilot(w, s).powerUpToFetch() !== null;
   };
   assert.deepEqual([goes(() => {}), goes(limpetsOn(5))], [false, true]);

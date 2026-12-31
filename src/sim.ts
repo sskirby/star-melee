@@ -365,7 +365,7 @@ export class World {
       hp,
       maxHp: hp,
       alive: true,
-      held: undefined, presence: undefined, bending: undefined, sent: undefined, lapped: undefined, leaving: undefined,
+      held: undefined, presence: 1, bending: undefined, sent: undefined, lapped: undefined, leaving: undefined,
     };
     this.add(this.asteroids, ast);
     return ast;

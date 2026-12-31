@@ -23,7 +23,7 @@ const kind = (effect: keyof PowerUpKind): PowerUpKind => cfg.kinds.find((k) => k
 function handed(what: PowerUpKind, a = 'red_marlin') {
   const { w, s, t } = duel(a, 'bastion_carrier', { rules: weightless });
   const p = spawnPowerUp(w, what)!;
-  p.presence = undefined;
+  p.presence = 1;
   Object.assign(p, { x: s.x + s.r + p.r - 1, y: s.y, vx: 0, vy: 0 });
   return { w, s, t, p };
 }
@@ -113,6 +113,12 @@ function arrivingByAShip() {
   return { w, s, events, go };
 }
 
+test('a power-up is there at once if the rules give it no time to arrive', () => {
+  const w = new World(withPowerUps(still, { arrivalSeconds: 0 }), [byId('red_marlin'), byId('bastion_carrier')], { seed: 1 }), p = spawnPowerUp(w)!;
+  w.step([]);
+  assert.equal(p.presence, 1);
+});
+
 test('nobody can take a power-up that is still arriving', () => {
   const { s, go } = arrivingByAShip();
   go(cfg.arrivalSeconds - 0.05);
@@ -146,7 +152,7 @@ test('when both ships touch it, the nearer has it, whichever player that is', ()
 function floating(up: number, rules: GameConfig = still) {
   const w = new World(withPowerUps(rules), [byId('red_marlin'), byId('bastion_carrier')], { seed: 2 }), [s, t] = w.ships;
   const p = spawnPowerUp(w, kind('damageMultiplier'))!;
-  Object.assign(p, { x: 0, y: up, vx: 0, vy: 0, presence: undefined });
+  Object.assign(p, { x: 0, y: up, vx: 0, vy: 0, presence: 1 });
   Object.assign(s, { x: -1500, y: 1000, vx: 0, vy: 0 });
   Object.assign(t, { x: 1500, y: 1000, vx: 0, vy: 0 });
   /** Put a ship so that there is this gap between it and the power-up, on its left (-1) or right (1). */
@@ -373,7 +379,7 @@ test('overdrive makes a ship faster and quicker to turn, on top of a buff of its
 test('one that touches the central body is gone', () => {
   const w = new World(withPowerUps(still), [byId('red_marlin'), byId('bastion_carrier')], { seed: 1 }), p = spawnPowerUp(w)!;
   w.drainEvents();
-  Object.assign(p, { x: w.centralBody.r, y: 0, presence: undefined });
+  Object.assign(p, { x: w.centralBody.r, y: 0, presence: 1 });
   w.step();
   assert.deepEqual(w.powerUps, []);
   assert.deepEqual(w.drainEvents().flatMap((e) => (e.type === 'powerUp' ? [e.phase] : [])), ['gone']);
@@ -457,7 +463,7 @@ function pilotBy(what: PowerUpKind, setup: (w: World) => void = () => {}) {
   Object.assign(s, { x: 0, y: 700, vx: 0, vy: 0, angle: radians(Math.PI / 2) });
   Object.assign(t, { x: -1200, y: 700, vx: 0, vy: 0 });
   const p = spawnPowerUp(w, what)!;
-  Object.assign(p, { x: 250, y: 700, vx: 0, vy: 0, presence: undefined });
+  Object.assign(p, { x: 250, y: 700, vx: 0, vy: 0, presence: 1 });
   setup(w);
   return new AIPilot(w, s).think();
 }

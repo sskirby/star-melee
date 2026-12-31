@@ -148,7 +148,7 @@ test('the icons of the power-ups are those they have in a fight', async ({ page 
     // One by one in the middle of the screen, and 60 units of the arena from top to bottom.
     for (const [i, [name, d]] of icons.entries()) {
       const at = { x: 1500, y: 900 };
-      w.powerUps = [{ id: 9000 + i, kind: 'powerUp', what: powerUps.kinds[i], ...at, vx: 0, vy: 0, r: 20, t: 20, duration: 20, alive: true }];
+      w.powerUps = [{ id: 9000 + i, kind: 'powerUp', what: powerUps.kinds[i], ...at, vx: 0, vy: 0, r: 20, presence: 1, t: 20, duration: 20, alive: true }];
       let read = 0;
       for (let tries = 0; tries < 100 && !read; tries++) {
         Object.assign(k.renderer.view, { ...at, h: 60 });

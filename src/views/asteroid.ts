@@ -83,7 +83,7 @@ export class AsteroidView implements EntityView<Asteroid> {
     mat.color.copy(this.fullColor).multiplyScalar(lerp(0.65, 1, health) * (1 + hit));
     mat.emissiveIntensity = (1 - health) * WORN_HEAT + hit * HIT_HEAT;
     // Worn rocks look smaller; a new rock grows in, and a shower rock shrinks away once it has wrapped and is out of sight.
-    this.obj.scale.copy(this.stretch).multiplyScalar(e.r * (0.85 + 0.15 * health) * (e.presence ?? 1));
+    this.obj.scale.copy(this.stretch).multiplyScalar(e.r * (0.85 + 0.15 * health) * e.presence);
   }
 
   dispose(): void {
