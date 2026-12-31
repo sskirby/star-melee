@@ -73,8 +73,8 @@ test('online match stats: play lost waiting on the other player, hitches, ping, 
   assert.equal(onlineNumbers(new MatchStats({ mode: 'duel' })), null, 'only online matches have them');
 });
 
-// (Read as text: these start as they load, and the type check doesn't look at the pages in tools/.)
-for (const page of ['src/pages/index.ts', 'src/pages/arena.tsx', 'tools/ship-gallery.html', 'tools/sound-board.html', 'tools/usage.html']) {
+// (Read as text: these start as they load.)
+for (const page of ['src/pages/index.ts', 'src/pages/arena.tsx', 'src/pages/tools/ship-gallery.ts', 'src/pages/tools/sound-board.ts', 'src/pages/tools/usage.tsx']) {
   test(`${page} has its reports say the protocol version`, () => {
     const text = readFileSync(new URL(`../${page}`, import.meta.url), 'utf8');
     assert.ok(/start(Telemetry|ErrorReporting)\(sentry, PROTOCOL_VERSION\);/.test(text));
