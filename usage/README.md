@@ -118,7 +118,8 @@ Sentry hears of it. The service says each thing once in ten minutes at most, fro
 
 | What | Said by | In Sentry's environment |
 |---|---|---|
-| The service broke down over a message, with the error's stack (in the bundle that `wrangler` made) | the service (`leaderboard/report.ts`) | `usage` |
+| The service broke down over a message or the totals, with the error's stack (in the bundle that `wrangler` made) | the service (`leaderboard/report.ts`) | `usage` |
+| The service was deployed without the page's key, and somebody asked for the totals | the service | `usage` |
 | A message would have taken it over its rows for the day (Limits, above) | the service | `usage` |
 | The service refused a message, as something in it was wrong | the page that sent it | `production` |
 

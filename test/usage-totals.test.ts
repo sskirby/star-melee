@@ -204,3 +204,15 @@ test('a browser may send the key from the page, but nothing more to where matche
   assert.equal((await s.ask('/totals', { method: 'OPTIONS' })).status, 204);
   assert.equal((await s.ask('/usage', { method: 'OPTIONS' })).status, 405);
 });
+
+for (const [what, key, sql, message] of [
+  ['that no key is set', '', 'SELECT 1', 'The usage service was deployed without the key to its totals'],
+  ['that the totals cannot be counted', KEY, 'DROP TABLE fight_ships', 'The usage service could not give its totals'],
+]) {
+  test(`the owner hears ${what}`, async () => {
+    const s = service({ key });
+    await s.query(sql);
+    assert.ok((await s.ask('/totals', { headers: { authorization: `Bearer ${key}` } })).status >= 500);
+    assert.deepEqual(s.reports.map((r) => r.message), [message]);
+  });
+}
