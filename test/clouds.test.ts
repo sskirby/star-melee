@@ -84,6 +84,14 @@ for (const [when, life, moment] of [['bursts hot and small', 0, [0, 1, 0.45, 1]]
   assert.deepEqual(told(flak(life).flash, 'moment'), moment);
 });
 
+for (const [when, life, moment] of [['starts hot', 0, [0, 0.75, 1, 1]], ['cools before it fades', 0.4, [0.8, 0.75, 1, 0]], ['is gone at its end', 1, [2, 0, 1, 0]]] as const) test(`a fire ${when}`, () => {
+  const clouds = new Clouds(new Group());
+  clouds.begin();
+  clouds.fire(0, 0, 10, RED, 1, life * 2, life);
+  clouds.end();
+  assert.deepEqual(told(clouds.flames, 'moment'), moment);
+});
+
 test('flak smoke dims what is behind it, and its flash adds light over it', () => {
   const { smoke, flash } = flak(0.5);
   assert.deepEqual([smoke.mesh!.material.blending, flash.mesh!.material.blending], [NormalBlending, AdditiveBlending]);

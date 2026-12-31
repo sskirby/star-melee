@@ -427,15 +427,15 @@ test('a hot exhaust is drawn as fire, which goes out', async () => {
   assert.ok(!k.renderer.views.has(z.id));
 });
 
-/** A Bastion Carrier's first flak has burst, and is drawn. `again` starts a new fight. */
+/** A Bastion Carrier's first flak has burst, and is drawn. */
 async function flakBurst() {
-  const { game: k } = await openGame(), { ships } = k.config, again = () => { k.newWorld(seated([shipById(ships, 'bastion_carrier'), ships[0]], { humans: [true, true] }), 2); };
-  again();
+  const { game: k } = await openGame(), { ships } = k.config;
+  k.newWorld(seated([shipById(ships, 'bastion_carrier'), ships[0]], { humans: [true, true] }), 2);
   k.setRendering(true);
   const w = k.world!;
   for (let i = 0; i < 300 && !w.zones.length; i++) w.step([{ primary: true }]);
   k.tick(1 / 60);
-  return { k, zones: w.zones, clouds: k.renderer.clouds, again };
+  return { k, zones: w.zones, clouds: k.renderer.clouds };
 }
 
 test('flak bursts are drawn where they hang', async () => {
@@ -445,9 +445,8 @@ test('flak bursts are drawn where they hang', async () => {
   assert.deepEqual([smoke.live, flash.live], [zones.length, zones.length]);
 });
 
-test('flak of the last fight is gone when a new one starts', async () => {
-  const { k, clouds: { smoke, flash }, again } = await flakBurst();
-  again();
+test('flak is gone when the renderer is made ready for the next fight', async () => {
+  const { k, clouds: { smoke, flash } } = await flakBurst();
   k.renderer.reset();
   assert.deepEqual([smoke.mesh!.visible, flash.mesh!.visible], [false, false]);
 });
