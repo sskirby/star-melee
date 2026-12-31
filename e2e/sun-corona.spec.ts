@@ -1,6 +1,7 @@
 // The sun's glow on a graphics card that is strict about the maths. GLSL leaves a power of
 // a negative number undefined: software GL gives a harmless number, but a card may give none at all (NaN), and the bloom
-// spreads one such pixel over the whole picture, which goes black for that frame.
+// spreads one such pixel over the whole picture, which goes black for that frame. Software GL doesn't go black for a NaN, so
+// here such a power comes out glaring instead.
 import { test, expect, openGame, noReflections } from './fixtures.ts';
 import type { Camera, Mesh, ShaderMaterial } from 'three';
 
@@ -14,7 +15,7 @@ test('a sun\'s glow cannot black out the screen where it fades to nothing', asyn
       if (!main?.includes(falls)) { send.call(this, shader, source); return; }
       document.documentElement.dataset.strictCorona = 'yes';
       send.call(this, shader, `${head}
-        float strictPow(float x, float y) { return x < 0.0 ? uintBitsToFloat(0x7fc00000u) : pow(x, y); }
+        float strictPow(float x, float y) { return x < 0.0 ? 1000.0 : pow(x, y); }
         ${own}${main.replace(falls, falls.replace('pow', 'strictPow'))}`);
     };
   });
@@ -28,11 +29,11 @@ test('a sun\'s glow cannot black out the screen where it fades to nothing', asyn
     }
     k.world!.ships.forEach((s, i) => { s.x = i ? 330 : -330; s.y = 60; s.vx = s.vy = 0; }); // the sun is between them
     k.setRendering(true);
-    k.tick(1 / 60);
+    window.unpainted(() => k.tick(1 / 60));
     const corona = r.centralBody!.look!.obj.children[0] as Mesh<never, ShaderMaterial>;
     let drawn = false;
     corona.onAfterRender = () => { drawn = true; };
-    while (!drawn) { k.tick(1 / 240); await new Promise((f) => setTimeout(f, 20)); } // (its shader may still be building)
+    while (!drawn) { window.unpainted(() => k.tick(1 / 240)); await new Promise((f) => setTimeout(f, 20)); } // (its shader may still be building)
     const { drawingBufferWidth: w, drawingBufferHeight: h } = gl, px = new Uint8Array(w * h * 4);
     const mean = () => {
       k.tick(1 / 240);
@@ -49,7 +50,7 @@ test('a sun\'s glow cannot black out the screen where it fades to nothing', asyn
   });
   expect(brightness.strict, 'the corona was drawn with the strict power').toBe('yes');
   expect(brightness.before, 'and it shows').toBeGreaterThan(brightness.without + 0.5);
-  expect(brightness.after).toBeGreaterThan(5);
+  expect(brightness.after, 'no power of a negative number').toBeLessThan(brightness.without + 1);
 });
 
 test('no sun\'s glow, black hole\'s disc or gravity well has a seam to its left, where the angle round it starts again', async ({ page }) => {
@@ -87,7 +88,7 @@ test('no sun\'s glow, black hole\'s disc or gravity well has a seam to its left,
         if (k.world!.theme.centralBody.kind === kind) break;
       }
       k.setRendering(true);
-      k.tick(1 / 60);
+      window.unpainted(() => k.tick(1 / 60));
       k.setRendering(false);
       return r.centralBody!.look!.obj.children[0];
     };
@@ -95,7 +96,7 @@ test('no sun\'s glow, black hole\'s disc or gravity well has a seam to its left,
     const world = k.world!, [owner] = world.ships;
     world.add(world.wells, { id: world.nextId++, kind: 'well', owner, r: 0, x: 0, y: 900, vx: 0, vy: 0, GM: 0, radius: 300, softening: 40, t: 5, duration: 5, color: '#b080ff', alive: true });
     k.setRendering(true);
-    for (let i = 0; i < 30; i++) k.tick(1 / 60);
+    window.unpainted(() => { for (let i = 0; i < 30; i++) k.tick(1 / 60); });
     k.setRendering(false);
     let well: unknown;
     r.scene.traverse((o) => { const u = (o as Mesh<never, ShaderMaterial>).material?.uniforms; if (u?.horizon && u.fade && u.color) well = o; });
@@ -103,6 +104,6 @@ test('no sun\'s glow, black hole\'s disc or gravity well has a seam to its left,
   });
   for (const [what, { middle, above }] of Object.entries(seams)) {
     expect(above, `${what} is drawn`).toBeGreaterThan(0);
-    expect(middle, what).toBeLessThan(above * 2);
+    expect(middle, what).toBeLessThan(above * 1.5);
   }
 });

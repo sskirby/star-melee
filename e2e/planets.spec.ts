@@ -16,7 +16,7 @@ test('a ringed planet is sketched, then painted in full, and its rings pass unde
     k.startMatch({ ships: ['bastion_carrier', 'tomb_scythe'], humans: [true, true], seed: 3 });
     k.world!.asteroids.length = 0;
     k.setRendering(true);
-    k.tick(1 / 60);
+    window.unpainted(() => k.tick(1 / 60));
     // Note the size of every picture the planet is given.
     const planet = k.renderer.centralBody!.planet!, { surface } = planet.spin.material.uniforms, w = window as Window & { sizes?: number[] };
     const sizes: number[] = w.sizes = [];

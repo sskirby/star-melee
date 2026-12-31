@@ -131,12 +131,14 @@ const refusedAt = (page: Page, sel: string, clientX = 5) => page.locator(sel).ev
 }, clientX);
 
 test('a finger near the left edge can\'t swipe back from the pause screen', async ({ page }) => {
+  await noPixels(page);
   await openGame(page);
   await page.evaluate(() => { const g = window.starMelee; g.startMatch(); g.tick(1 / 60); g.togglePause(); });
   expect(await refusedAt(page, '#pause')).toBe(true);
 });
 
 test('the pause screen still scrolls from a little way in from the left edge', async ({ page }) => {
+  await noPixels(page);
   await openGame(page);
   await page.evaluate(() => { const g = window.starMelee; g.startMatch(); g.tick(1 / 60); g.togglePause(); });
   expect(await refusedAt(page, '#pause', 15)).toBe(false);
@@ -265,6 +267,7 @@ test('a finger near the left edge of the menu may swipe back', async ({ page }) 
 });
 
 test('a button at the left edge of the pause screen still takes a tap', async ({ page }) => {
+  await noPixels(page);
   await openGame(page);
   await page.evaluate(() => { const g = window.starMelee; g.startMatch(); g.tick(1 / 60); g.togglePause(); });
   await page.locator('#btn-resume').evaluate((b) => { Object.assign(b.style, { position: 'fixed', left: '0', top: '150px' }); });
@@ -1659,6 +1662,7 @@ test('a tap leaves no focus ring behind, and a key brings it back', async ({ pag
 });
 
 test('on the narrowest phone the button for repair crates shows how many are left', async ({ page }) => {
+  await noPixels(page);
   await page.setViewportSize({ width: 667, height: 311 });
   await openGame(page);
   await page.evaluate(() => {

@@ -338,19 +338,15 @@ test('after a real reset of the GPU the sky and the ships are as bright as befor
     let n = 0;
     const link = gl.linkProgram;
     gl.linkProgram = (p) => { n++; link.call(gl, p); };
-    // (These frames are not looked at, so nothing is painted.)
-    const draws = ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements'] as const;
-    for (const draw of draws) gl[draw] = () => {};
     const counts: number[] = [];
     for (let match = 0; match < matches; match++) {
       k.startMatch({ ships: ['red_marlin', 'bastion_carrier'], humans: [false, false], seed: 5 });
       // (Shaders may be asked for once a picture that is painted elsewhere is there.)
-      for (let i = 0; i < 3 || k.renderer.arriving; i++) { k.tick(1 / 60); await new Promise(requestAnimationFrame); }
+      for (let i = 0; i < 3 || k.renderer.arriving; i++) { window.unpainted(() => k.tick(1 / 60)); await new Promise(requestAnimationFrame); }
       counts.push(n);
       n = 0;
     }
     gl.linkProgram = link;
-    for (const draw of draws) delete (gl as Partial<typeof gl>)[draw];
     return counts;
   }, matches);
   expect((await built(2))[1], 'shaders built for a match just like the last').toBe(0);
@@ -458,7 +454,7 @@ test('the stars are smaller in a low window, such as a phone\'s, so they don\'t 
   await expect.poll(async () => (await across()) / full, { message: 'half as high' }).toBeLessThan(0.65);
   expect((await across()) / full).toBeGreaterThan(0.35);
   // The next match's sky starts out right.
-  await page.evaluate(() => { const k = window.starMelee; k.startMatch({ ships: ['red_marlin', 'bastion_carrier'], humans: [true, true], seed: 77 }); k.tick(1 / 60); });
+  await page.evaluate(() => { const k = window.starMelee; k.startMatch({ ships: ['red_marlin', 'bastion_carrier'], humans: [true, true], seed: 77 }); window.unpainted(() => k.tick(1 / 60)); });
   const next = await page.evaluate(() => { const s = window.starMelee.renderer.sky!; return [s.starMaterial, s.clusterMaterial].map((m) => m.uniforms.shrink.value as number); });
   expect(next).toEqual([0.5, 0.5]);
 });
@@ -484,6 +480,7 @@ test('a renderer that has handed its canvas to the next one no longer follows th
 });
 
 test('a config that asks for the most stars and explosions it may still draws, within limits', async ({ page }) => {
+  await noPixels(page);
   await openGame(page, { tweaks: { 'config/game.json': { render: { starCount: 100_000, galaxyCount: 500, distantGalaxyCount: 500, explosion: { fireballPuffs: 500, secondaryBlasts: 500, sparks: 10_000, extraShards: 500 } } } } });
   const made = await page.evaluate(() => {
     const k = window.starMelee, r = k.renderer;
@@ -492,8 +489,9 @@ test('a config that asks for the most stars and explosions it may still draws, w
     k.tick(1 / 60);
     r.spawnParticles(0, 0, 1e9, '#ffffff', 10, 5);
     r.explosions.ship(0, 0, 50, '#ffffff', null);
-    return { particles: r.pool.live, puffs: r.explosions.sprites.length };
+    return { particles: r.pool.live, puffs: r.explosions.sprites.length, blasts: r.explosions.pending.length };
   });
   expect(made.particles).toBe(4000);
-  expect(made.puffs).toBeLessThan(1000);
+  expect(made.puffs).toBeLessThan(500);
+  expect(made.blasts).toBeLessThanOrEqual(50);
 });

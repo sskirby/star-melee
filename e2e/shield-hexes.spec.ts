@@ -12,11 +12,11 @@ test('the hexes on a shield are as wide as they are high from every side, not on
     k.startMatch({ ships: ['tomb_scythe', 'tomb_scythe'], humans: [true, true], seed: 1 });
     k.world!.ships[0].shield = 5;
     k.setRendering(true);
-    k.tick(1 / 60);
+    window.unpainted(() => k.tick(1 / 60));
     const { obj, mats } = r.abilityFx.auras.get(k.world!.ships[0].id)!.layers.get('shield')!;
     let drawn = false;
     obj.onAfterRender = () => { drawn = true; };
-    while (!drawn) { k.tick(1 / 240); await new Promise((f) => setTimeout(f, 20)); } // (its shader may still be building)
+    while (!drawn) { window.unpainted(() => k.tick(1 / 240)); await new Promise((f) => setTimeout(f, 20)); } // (its shader may still be building)
     // The bubble alone, 1.4 in radius, from close by.
     const ball = (obj as Mesh).clone() as Mesh, scene = r.scene.clone(false), camera = r.camera.clone(), size = 160;
     scene.background = scene.environment = null;
