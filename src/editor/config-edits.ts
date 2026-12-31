@@ -1,6 +1,6 @@
 // The config editor's work without its looks (those are in editor.ts): which file is being edited, the
 // edits not saved yet, and checking, saving, importing and resetting tweaks. It needs no page, so
-// test/config-edits.test.ts runs it in Node.
+// unit/src/editor/config-edits.test.ts runs it in Node.
 //
 // Saving reloads the page so the whole game restarts from the tweaked config, unless the player hosts online, whose
 // connection that would drop: then the game applies the tweaks in place, and sends them on (see `use`).

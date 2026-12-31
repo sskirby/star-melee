@@ -2,12 +2,12 @@
 // bit on every computer. The language lets Math.sin and its like round as they
 // please, and on an ARM processor (a newer Mac) the last digit differs from a
 // PC's, which over a fight adds up to another fight: the saved fights
-// (test/golden/replays.json) failed there, and the two sides of an online match
+// (unit/golden/replays.json) failed there, and the two sides of an online match
 // could drift apart. These use only sums and products, which are exact rules of
 // the language, as is Math.sqrt. (Math.hypot isn't: each browser rounds it its own way.)
 //
 // So whatever the simulation or the computer pilot works out uses these
-// (test/trig.test.ts checks). What is only seen or heard can use Math.
+// (unit/src/maths/trig.test.ts checks). What is only seen or heard can use Math.
 //
 // Ported from fdlibm (e_atan2.c, e_exp.c, e_rem_pio2.c, k_cos.c, k_sin.c,
 // s_atan.c), simplified, whose notice is:

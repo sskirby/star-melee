@@ -22,7 +22,7 @@ the same menu on a phone, the effect while paused).
 | A rule or a stat | A still or clip of the rule in play, plus the numbers read from `window.starMelee.world` |
 | Layout or touch | Stills at a desktop size and on a phone |
 | Refactor or tooling that reaches the game | One still of the menu and one of a fight: nothing changed, no page errors |
-| Online play | The two-page tests in `e2e/online*.spec.ts`; stills only if something on screen changed |
+| Online play | The two-page tests in `e2e/online/`; stills only if something on screen changed |
 | Nothing the page loads (docs, tests, CI) | Nothing. Say so in the report and go on to the stamp in step 4 |
 
 ## 2. Write the check

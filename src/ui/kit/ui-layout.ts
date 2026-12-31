@@ -73,7 +73,7 @@ export function placeTipLeft({ card, row, column, screen, gap = 12 }: Parameters
 const CARD_WIDTH = 300;
 /** Kept clear over and under the picked ships' cards, in px: the How to play button, the link to the pilot arena and the sound button are in the corners. */
 const CORNER = { over: 56, under: 52 };
-/** Room for the tallest card of our ships, in px: with its stats in two columns, and in a card too narrow for that. (e2e/picker.spec.ts.) */
+/** Room for the tallest card of our ships, in px: with its stats in two columns, and in a card too narrow for that. (e2e/ui/picker.spec.ts.) */
 const TALLEST = { wide: 501, narrow: 910 };
 /** From this width a card has its stats in two columns: `@max-[230px]` in src/ui/ship-cards.tsx, which is without the card's edges. */
 const TWO_COLUMNS = 252;

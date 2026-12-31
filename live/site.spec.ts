@@ -9,7 +9,7 @@ import type { APIRequestContext, Page } from '@playwright/test';
 import { playAsAPlayer } from './as-a-player.ts';
 import { REPOSITORY } from './repository.ts';
 
-/** Open the game with its clock stopped (as openGame does in e2e/fixtures.ts, but at any address). */
+/** Open the game with its clock stopped (as openGame does in e2e/support/fixtures.ts, but at any address). */
 async function open(page: Page, query: string): Promise<void> {
   await page.addInitScript(() => {
     let game: Window['starMelee'] | undefined;

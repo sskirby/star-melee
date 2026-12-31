@@ -19,7 +19,7 @@ import shipList from '../../schemas/ship-list.json' with { type: 'json' };
 import sound from '../../schemas/sound.json' with { type: 'json' };
 import teams from '../../schemas/teams.json' with { type: 'json' };
 
-/** The JSON Schema keywords the checker knows. test/schema.test.ts fails if a schema uses another. */
+/** The JSON Schema keywords the checker knows. unit/src/config/schema.test.ts fails if a schema uses another. */
 export interface Schema {
   $schema?: string;
   $ref?: string;

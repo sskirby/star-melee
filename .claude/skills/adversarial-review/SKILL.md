@@ -71,7 +71,7 @@ A small change takes a few minutes, a large one up to about 20, so start the rev
 last. It is done when its last line starts "For the record:". If it isn't by the time the reviewer ends, go through the list
 yourself once it is, before step 3. The files that no test is about and the tests it left out matter as much as the list. If it ends without a list,
 its last line says what to do, such as naming the files that matter most (`node tools/untested.ts src/sim/claw.ts`) or the tests to run
-(`--tests test/claw.test.ts`). Send that run to the same file: it then has the run that gave a list, for the record in step 4.
+(`--tests unit/src/sim/claw.test.ts`). Send that run to the same file: it then has the run that gave a list, for the record in step 4.
 
 Give each agent its name and its own port: 20000 + 10 × the PR number, plus 1, 2, 3... (21141 is the first agent
 on PR 114). On the same port, one agent's tests can run against another's build, or another review's.
@@ -95,7 +95,7 @@ A full review has these two, neither shown the other's findings:
    does no other test catch them (it ran only the tests it names)? Those are findings, one for each piece of code, marked "from the list". The rest is dropped without a word. By hand it undoes
    what the tool never tries: numbers, words, plain assignments and calls, lines that were only taken out, an expression of which only a part changed,
    config, what the browser tests cover, and files that no test is about.
-   It also holds every new or changed test in `test/` against "Tests that are easy to read" in `CLAUDE.md`.
+   It also holds every new or changed test in `unit/` and `integration/` against "Tests that are easy to read" in `CLAUDE.md`.
 
 A small one has only the second, on Sonnet.
 

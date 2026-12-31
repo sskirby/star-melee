@@ -132,4 +132,4 @@ Sentry hears of it. The service says each thing once in ten minutes at most, fro
 A page says nothing when it can't reach the service, sends too often, or is told that the service has a trouble of its own (any 5xx): its match is then lost.
 Nobody hears of a service that can't even start, as Cloudflare answers for it: that shows in the matches that stop coming.
 
-`services/README.md` says how to try it locally. The unit tests (`test/usage.test.ts`) run the service in Node on a SQLite database.
+`services/README.md` says how to try it locally. The unit tests (`unit/services/usage/worker.test.ts`) run the service in Node on a SQLite database.

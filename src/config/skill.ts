@@ -1,7 +1,7 @@
 // How well a computer player flies: easy, normal or hard, picked on the menu for each one. A level
 // scales the pilot's settings (game.json `ai`) by its entry in `ai.skillLevels`, so tweaks to those
 // settings carry over to every level. Normal is those settings as they are: a normal pilot flies
-// exactly as one with no level at all, or the saved fights (test/golden/replays.json) would change.
+// exactly as one with no level at all, or the saved fights (unit/golden/replays.json) would change.
 //
 // Pure data: no three.js, so the headless simulator can use it too.
 

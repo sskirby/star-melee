@@ -25,7 +25,7 @@ import { chromium } from '@playwright/test';
 import type { BrowserContextOptions, Locator, Page } from '@playwright/test';
 import { build, preview } from 'vite';
 import { FONTS_ENV } from './fonts.ts';
-import { openGame } from '../e2e/fixtures.ts';
+import { openGame } from '../e2e/support/fixtures.ts';
 import { playAsAPlayer } from '../live/as-a-player.ts';
 import type { TweakFiles } from '../src/config/types.ts';
 import type { Game } from '../src/app/main.ts';

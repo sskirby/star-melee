@@ -18,7 +18,7 @@
 // Afterwards, type-check, and run the tests if it touched the simulation. Turns, labels and ramps come out the same to the last bit, but
 // degrees and speeds may round differently, which changes fights, and clamps may give -0 for 0.
 //
-// To add a rule: a line in RULES, a check in `findings`, and its cases in test/lint.test.ts. Only add one that is nearly always right.
+// To add a rule: a line in RULES, a check in `findings`, and its cases in unit/tools/lint.test.ts. Only add one that is nearly always right.
 // What a program can't tell is for the weekly architecture patrol.
 
 import { existsSync, globSync, readFileSync, statSync, writeFileSync } from 'node:fs';
@@ -30,9 +30,9 @@ import { parseSync } from 'vite';
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 
 /** The files it reads. */
-const FILES = '{*.{ts,html},{src,test,e2e,live,tools,evals,services,pilots}/**/*.{ts,tsx}}';
+const FILES = '{*.{ts,html},{src,unit,integration,e2e,live,tools,evals,services,pilots}/**/*.{ts,tsx}}';
 /** Tests, which only the rules on waiting are for. */
-const TESTS = /^(test|e2e|live)\//;
+const TESTS = /^(unit|integration|e2e|live)\//;
 /** Browser tests: no rules on maths there, as much of it runs inside the page (see IN_PAGE). */
 const BROWSER_TESTS = /^(e2e|live)\//;
 /** Where the helpers are, which have to write the maths out. */
@@ -55,8 +55,8 @@ export const RULES = {
   ramp: 'write rampUp or rampDown (src/maths/curves.ts)',
   clamp: 'write clamp01 (src/maths/curves.ts) or clamp (src/maths/util.ts)',
   wave: 'write wave (src/maths/curves.ts), a cosine with QUARTER_TURN as its phase',
-  sleep: 'wait for what the test needs (expect, page.waitForFunction, tickUntil in e2e/fixtures.ts), not for time to pass',
-  'step-in-poll': 'use tickUntil (e2e/fixtures.ts): expect.poll waits up to a second between its tries',
+  sleep: 'wait for what the test needs (expect, page.waitForFunction, tickUntil in e2e/support/fixtures.ts), not for time to pass',
+  'step-in-poll': 'use tickUntil (e2e/support/fixtures.ts): expect.poll waits up to a second between its tries',
   layers: 'import only from this directory of src/, or from those before it in LAYERS (tools/lint.ts): be given it by whoever is above both, or move what both need down',
   color: 'name the colour in @theme in styles.css, and write that: text-gold, or var(--color-gold) inside brackets',
 } as const;

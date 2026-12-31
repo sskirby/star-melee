@@ -150,7 +150,7 @@ function useReturnFocus(g: Game): void {
   });
 }
 
-/** Everything on the screen but the 3D view and the config editor, of which only "Reset all tweaks" is here. (Exported for the unit tests, which read its words: test/bare-game.ts.) */
+/** Everything on the screen but the 3D view and the config editor, of which only "Reset all tweaks" is here. (Exported for the integration tests, which read its words: integration/support/bare-game.ts.) */
 export function App({ g }: GameProps) {
   const ov = g.overlay;
   const hud = !(ov === 'over' && !g.world) && ov !== 'menu' && ov !== 'online' && ov !== 'tweaks' && ov !== 'campaign';

@@ -1,6 +1,6 @@
 // What happens around the fights: the picker, who is ready, starting and ending matches, pausing,
 // the result, going back to the menu, and joining and leaving online play. It draws and plays nothing and never
-// touches the page, so it runs in Node too, as many at a time as a test likes (test/fakes/game.ts). The Game
+// touches the page, so it runs in Node too, as many at a time as a test likes (unit/src/online/fakes/game.ts). The Game
 // (main.ts) is one of these with a page: it runs the clock, and draws and sounds what happens here.
 //
 // A rule about what may happen, or what it changes, goes here. What only a player sees or hears of it goes in

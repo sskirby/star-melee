@@ -22,11 +22,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: # (test/ci.test.ts checks that no part is left out, and runs on every machine, or losing its own would go unseen)
+        include: # (unit/ci.test.ts checks that no part is left out, and runs on every machine, or losing its own would go unseen)
           - { os: ubuntu-24.04-arm, run: node tools/unit-part.ts 1 3 }
           - { os: ubuntu-24.04-arm, run: node tools/unit-part.ts 2 3 }
           - { os: ubuntu-24.04-arm, run: node tools/unit-part.ts 3 3 }
-          - { os: ubuntu-latest, run: npm test -- test/ci.test.ts test/replays.test.ts test/trig.test.ts }
+          - { os: ubuntu-latest, run: npm test -- unit/ci.test.ts unit/src/gauntlet/gauntlet-fights.replays.test.ts unit/src/maths/trig.test.ts }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: jdx/mise-action@c37c93293d6b742fc901e1406b8f764f6fb19dac # v2.4.4: Node version from mise.toml
@@ -50,7 +50,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
-      - id: diff # (test/ci.test.ts checks this list)
+      - id: diff # (unit/ci.test.ts checks this list)
         env: # For a pull request HEAD merges it into main, so its first parent is main without it. A push can be several commits.
           BEFORE: ${{ github.event_name == 'push' && github.event.before || 'HEAD^' }}
         run: git diff --quiet "$BEFORE" -- tla tools/tla.ts mise.toml .github/workflows/test.yml || echo models=true >> "$GITHUB_OUTPUT"
@@ -84,7 +84,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Shared out so that each machine takes about as long. Every tla/*.cfg is in one of them (test/ci.test.ts checks).
+        # Shared out so that each machine takes about as long. Every tla/*.cfg is in one of them (unit/ci.test.ts checks).
         models: [HostTicks.Company HostTicks.Players HostTicks.Rejoin HostTicks.Resync HostTicks.Spectator, Match]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -132,7 +132,7 @@ jobs:
           retention-days: 7
 
   # One check for the rules for main to ask for, so that they needn't change when the jobs above do.
-  # needs has to name every other job here (test/ci.test.ts checks).
+  # needs has to name every other job here (unit/ci.test.ts checks).
   passed:
     name: CI passed
     needs: [unit, changes, tla, ui]

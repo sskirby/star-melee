@@ -191,4 +191,4 @@ The account has limits (`services/README.md`). A full list is up to 200 rows, th
 the best 100 on the newest balance version, so
 the service gives the same answer out again for a minute. A day's list reads all runs of that day, for each name's best.
 
-`services/README.md` says how to try it locally. The unit tests (`test/leaderboard.test.ts`) run the service in Node on a SQLite database.
+`services/README.md` says how to try it locally. The unit tests (`unit/services/leaderboard/worker.test.ts`) run the service in Node on a SQLite database.

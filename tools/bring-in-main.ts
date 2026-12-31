@@ -3,7 +3,7 @@
 //
 // - Both raised PROTOCOL_VERSION (src/online/protocol.ts), often to the same number, which git takes for agreement. Main's
 //   stays, and the PR gets the numbers after it.
-// - Both changed the recorded fights (test/golden/replays.json). They are recorded again, with both changes.
+// - Both changed the recorded fights (unit/golden/replays.json). They are recorded again, with both changes.
 //
 // Any other conflict is for whoever wrote the PR. It works in a clone of its own, so it touches no checkout or worktree.
 
@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 
-const PROTOCOL = 'src/online/protocol.ts', REPLAYS = 'test/golden/replays.json';
+const PROTOCOL = 'src/online/protocol.ts', REPLAYS = 'unit/golden/replays.json';
 const NUMBER = /^export const PROTOCOL_VERSION = (\d+);/m;
 /** The number, with the list above it of what each version is for: a line `// 55: ...` for each. */
 const VERSIONS = /^((?:\/\/ \d+: .*\n)+)export const PROTOCOL_VERSION = (\d+);$/m;
@@ -118,7 +118,7 @@ export async function bringIn(root: string, head: string, main: string, record: 
 
 /** As `mise run record-replays` does, which may not be there. (The fights need no packages.) Without blocking, as the place in the queue has to be kept meanwhile. */
 async function recordFights(folder: string): Promise<void> {
-  await promisify(execFile)(process.execPath, ['tools/test.ts', 'test/replays.test.ts'], { cwd: folder, env: { ...process.env, CI: '', RECORD_REPLAYS: '1' }, maxBuffer: 64 * 1024 * 1024 }).catch((e: { stdout?: string; stderr?: string }) => {
+  await promisify(execFile)(process.execPath, ['tools/test.ts', 'unit/src/gauntlet/gauntlet-fights.replays.test.ts'], { cwd: folder, env: { ...process.env, CI: '', RECORD_REPLAYS: '1' }, maxBuffer: 64 * 1024 * 1024 }).catch((e: { stdout?: string; stderr?: string }) => {
     throw new Conflict(`with main in it, the fights can't be recorded again.\n${`${e.stdout ?? ''}${e.stderr ?? ''}`.trim().split('\n').slice(0, 20).join('\n')}\n`);
   });
 }

@@ -23,9 +23,19 @@ depends = ["install"]
 run = "node tools/serve.ts --built"
 
 [tasks.test]
-description = "Run the unit tests, or some of them, and print the failures (tools/test.ts)"
+description = "Run the unit and integration tests, or some of them, and print the failures (tools/test.ts); the browser tests are `e2e`"
 depends = ["install"]
 run = "node tools/test.ts"
+
+[tasks.unit]
+description = "Run only the unit tests: each about one file, at the same path in unit/"
+depends = ["install"]
+run = "node tools/test.ts unit"
+
+[tasks.integration]
+description = "Run only the integration tests: they play the whole game, without a browser"
+depends = ["install"]
+run = "node tools/test.ts integration"
 
 [tasks.untested]
 description = "Break what this branch changed in src/ in small ways, and list what the tests about it don't notice (tools/untested.ts)"
@@ -33,9 +43,9 @@ depends = ["install"]
 run = "node tools/untested.ts"
 
 [tasks.explore]
-description = "Try the random-case tests (test/property.ts) on new cases, 50 times as many as `test` does"
+description = "Try the random-case tests (unit/support/property.ts) on new cases, 50 times as many as `test` does"
 depends = ["install"]
-run = "PROPS_SEED=${PROPS_SEED:-random} PROPS_TIMES=${PROPS_TIMES:-50} node --test test/*-property.test.ts"
+run = "PROPS_SEED=${PROPS_SEED:-random} PROPS_TIMES=${PROPS_TIMES:-50} node --test 'unit/**/*.property.test.ts'"
 
 [tasks.typecheck]
 description = "Type-check everything with TypeScript (no output files; Node and Vite run the .ts directly)"
@@ -98,8 +108,8 @@ tools = { java = "temurin-21" } # only this task needs Java
 run = "node tools/tla.ts"
 
 [tasks.record-replays]
-description = "Re-record test/golden/replays.json after a change that is meant to change how fights play out"
-run = "RECORD_REPLAYS=1 node --test test/replays.test.ts"
+description = "Re-record unit/golden/replays.json after a change that is meant to change how fights play out"
+run = "RECORD_REPLAYS=1 node --test unit/src/gauntlet/gauntlet-fights.replays.test.ts"
 
 [tasks.evals]
 description = "Test the word list and Claude models on telling rude names from innocent ones (evals/README.md); models need $ANTHROPIC_API_KEY"

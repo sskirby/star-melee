@@ -15,13 +15,14 @@ const CAMPAIGN = 'config/campaign.json', MISSIONS = 'config/missions.json';
  * Careful with this and LOOKS: history is counted again each time, but the runs on the leaderboard keep the version they
  * were given. Only add a setting to LOOKS that no commit since FIRST has changed.
  */
-const DECIDES = ['test/golden/replays.json', 'src/gauntlet/gauntlet.ts', 'src/fight-setup/upgrades.ts', 'config/gauntlet.json', 'config/game.json', 'config/ships'];
+const DECIDES = ['unit/golden/replays.json', 'src/gauntlet/gauntlet.ts', 'src/fight-setup/upgrades.ts', 'config/gauntlet.json', 'config/game.json', 'config/ships'];
 /** What decides them too since a win can offer a ship's signature or a graft. Changes from before that count for nothing. */
 const SINCE_SIGNATURES = ['src/fight-setup/improvements.ts', CAMPAIGN];
 /** ...and since a run goes over a map, with missions and bosses on it. */
 const SINCE_MAP = ['src/gauntlet/gauntlet-map.ts', 'src/gauntlet/gauntlet-fights.ts', MISSIONS];
-/** Where the code of these was until src/ was grouped into directories. */
+/** Where these were until src/ and the tests were grouped into directories. */
 const BEFORE: Record<string, string> = {
+  'unit/golden/replays.json': 'test/golden/replays.json',
   'src/gauntlet/gauntlet.ts': 'src/gauntlet.ts', 'src/fight-setup/upgrades.ts': 'src/upgrades.ts', 'src/fight-setup/improvements.ts': 'src/improvements.ts',
   'src/gauntlet/gauntlet-map.ts': 'src/gauntlet-map.ts', 'src/gauntlet/gauntlet-fights.ts': 'src/gauntlet-fights.ts',
 };
