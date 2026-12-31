@@ -226,10 +226,10 @@ test('a mod that isn\'t aboard can\'t be raised', () => {
 });
 
 test('a mod that is taken out leaves its slot, and brings back half of what its levels cost', () => {
-  const c = equip(bare(), { docks: 1, bays: 3 }), back = Math.floor((modOf('bays').levels[1].metal! + modOf('bays').levels[2].metal!) / 2);
+  const c = equip(bare(), { docks: 1, bays: 3, drive: 1 }), back = Math.floor((modOf('bays').levels[1].metal! + modOf('bays').levels[2].metal!) / 2);
   assert.equal(refundOf(c, 'bays'), back);
   assert.ok(takeOutMod(c, 'bays'));
-  assert.deepEqual([c.state.mods, c.state.metal], [[{ id: 'docks', level: 1 }], 500 + back]);
+  assert.deepEqual([c.state.mods, c.state.metal], [[{ id: 'docks', level: 1 }, { id: 'drive', level: 1 }], 500 + back]);
 });
 
 test('a mod that was never raised brings nothing back', () => {

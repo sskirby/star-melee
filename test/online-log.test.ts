@@ -82,7 +82,10 @@ test('a room that we never got into is not taken for the next one', () => {
   assert.equal(told[0].shared_online_room_id, null);
 });
 
-for (const junk of [undefined, 7, 'a room of my own', 'x'.repeat(5000), `${ROOM} and more`, `more than ${ROOM}`]) test(`an id such as ${String(junk).slice(0, 20)} from the host counts for nothing`, () => {
+const NO_IDS: [string, unknown][] = [
+  ['nothing', undefined], ['a number', 7], ['words', 'a room of my own'], ['a very long text', 'x'.repeat(5000)], ['an id with text after it', `${ROOM} and more`], ['an id with text before it', `more than ${ROOM}`],
+];
+for (const [what, junk] of NO_IDS) test(`${what} from the host counts for no room id`, () => {
   const { log: guest } = log();
   guest.isIn(junk);
   assert.equal(guest.room, null);
