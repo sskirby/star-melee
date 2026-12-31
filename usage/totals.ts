@@ -7,7 +7,7 @@
 import type { Database } from './worker.ts';
 
 /** Raise it whenever Totals changes, so that no older ones are shown for them. */
-export const SHAPE = 1;
+export const SHAPE = 2;
 
 const DAY_MS = 24 * 60 * 60_000;
 /** Visits are this many days old at most, by `age`: 0, 1, 2... The last is all that is older. */
@@ -45,7 +45,12 @@ export interface Totals {
   options: (Slice & { option: string; visits: number; changed: number })[];
   /** What the options were set to, by match. Of settings, `setting.<name>`, only what was changed. */
   values: (Slice & { option: string; value: string; matches: number })[];
+  /** Online games: rooms, and tries to join one that never came to it. By the slice of whoever told of it first. `trouble`: the last there was in the game, or null. */
+  online: (Slice & { outcome: OnlineOutcome; trouble: OnlineTrouble | null; games: number })[];
 }
+/** `played-on`: the last trouble was got over. `nobody-came`: a room was opened, and nobody got in. */
+export type OnlineOutcome = 'went-well' | 'played-on' | 'went-wrong' | 'nobody-came';
+export type OnlineTrouble = 'versions' | 'lost' | 'connecting' | 'stuck' | 'broke-down';
 
 /** Each option, what it is for whoever changes nothing, and what a match (`m`) had, or NULL if it could not have it. */
 export const OPTIONS = {
@@ -82,6 +87,31 @@ const PICKS = `picks AS (
       WHERE m.mode <> 'practice' AND m.browser_role <> 'guest' AND o.value IS NOT NULL
     UNION ALL SELECT m.visit_id, 'setting.' || substr(s.key, 1, ${LONGEST_NAME}), s.value, 1 FROM m, json_each(m.changed_settings_json) s WHERE s.type NOT IN ('array', 'object'))`;
 
+/**
+ * What a step says of trouble. That the host could not open a room, or that its code died, spoils no game; nor does a wrong code or a full room, or a connection
+ * lost between two matches, which may be somebody who has had enough. Of a release that differs, `versions-differ` tells.
+ */
+const TROUBLE = `CASE step_name WHEN 'versions-differ' THEN 'versions' WHEN 'stuck' THEN 'stuck' WHEN 'broke-down' THEN 'broke-down' WHEN 'stopped-waiting' THEN 'lost'
+    WHEN 'connection-lost' THEN iif(step_reason LIKE '%-in-match', 'lost', NULL)
+    WHEN 'connecting-failed' THEN CASE WHEN browser_role = 'host' OR step_reason LIKE '%-peer-unavailable' OR step_reason LIKE '%-full' THEN NULL
+      WHEN step_reason IN ('answer-version', 'hello-config') THEN 'versions' WHEN step_reason = 'hello-tweaks' THEN 'broke-down' ELSE 'connecting' END END`;
+/**
+ * Each online game, by what its players' browsers say. Whoever failed to join doesn't know the room: that belongs to the next one that they got into, or is a
+ * game of its own if they never did or hosted one, and is left out if they only watched there. `first`: when and by whom it was first told of.
+ * `troubled`: when it last had trouble, and which (a time has 13 digits, so that they compare as words). `played`: when a match last went on after all.
+ * What two browsers tell of the same moment comes in either order. So a player who is back may be heard from up to a second before the host tells that they
+ * were lost, and after a breakdown the other side may still tell that the match begins: only what is heard five seconds later shows that they played on.
+ */
+const GAMES = `s AS (SELECT s.*, MIN(printf('%9d', step_number_in_visit) || browser_role || ' ' || shared_online_room_id) OVER (PARTITION BY visit_id ORDER BY step_number_in_visit DESC) AS next_room FROM online_steps s),
+  roles AS (SELECT *, MAX(shared_online_room_id IS NOT NULL AND browser_role <> 'spectator') OVER (PARTITION BY visit_id, substr(next_room, -16)) AS played_there FROM s),
+  of_players AS (SELECT *, iif(next_room IS NULL OR (shared_online_room_id IS NULL AND next_room LIKE '%host %'), visit_id, substr(next_room, -16)) AS game FROM roles
+    WHERE browser_role <> 'spectator' AND (next_room IS NULL OR played_there)),
+  games AS (SELECT MIN(happened_at || visit_id) AS first, MAX(step_name = 'joined') AS joined, MAX(step_name = 'room-opened') AS opened, MAX(happened_at || ${TROUBLE}) AS troubled,
+      MAX(CASE step_name WHEN 'match-began' THEN happened_at WHEN 'match-went-on' THEN happened_at + 1000 WHEN 'unstuck' THEN iif(step_reason = 'fight', happened_at, 0) ELSE 0 END) AS played,
+      MAX(iif(step_name = 'joined', happened_at, 0)) AS last_joined FROM of_players GROUP BY game),
+  told AS (SELECT substr(first, 14) AS visit_id, joined, opened, substr(troubled, 14) AS trouble,
+      iif(substr(troubled, 14) = 'connecting', MAX(played, last_joined), played) > substr(troubled, 1, 13) + iif(substr(troubled, 14) = 'broke-down', 5000, 0) AS went_on FROM games)`;
+
 const SHIP_ID = `substr(ship_id, 1, ${LONGEST_NAME}) AS ship_id`;
 
 /** How to count each part of the totals. */
@@ -105,6 +135,8 @@ const COUNTS: Record<Exclude<keyof Totals, 'counted_at'>, string> = {
     FROM picks JOIN v USING (visit_id) GROUP BY ${SLICE}, option ORDER BY visits DESC`,
   values: `WITH ${VISITS}, ${PLAYED}, ${PICKS} SELECT ${SLICE}, option, substr(value, 1, ${LONGEST_VALUE}) AS value, COUNT(*) AS matches
     FROM picks JOIN v USING (visit_id) GROUP BY ${SLICE}, option, 6 ORDER BY matches DESC`,
+  online: `WITH ${VISITS}, ${GAMES} SELECT ${SLICE}, CASE WHEN went_on THEN 'played-on' WHEN trouble IS NOT NULL THEN 'went-wrong' WHEN joined THEN 'went-well' ELSE 'nobody-came' END AS outcome, trouble, COUNT(*) AS games
+    FROM told JOIN v USING (visit_id) WHERE joined OR opened OR trouble IS NOT NULL GROUP BY ${SLICE}, outcome, trouble ORDER BY games DESC`,
 };
 
 /** The most rows a day that counting may read: Cloudflare allows the whole account, so the leaderboard too, 5 million. */
@@ -120,7 +152,8 @@ export type PackedTotals = { counted_at: number } & Record<keyof typeof COUNTS, 
 const packed = (rows: object[]) => ({ columns: Object.keys(rows[0] ?? {}), rows: rows.map((r) => Object.values(r)) });
 export function unpacked({ counted_at, ...parts }: PackedTotals): Totals {
   const rowsOf = ({ columns, rows }: PackedTotals['visits']) => rows.map((values) => Object.fromEntries(columns.map((c, i) => [c, values[i]])));
-  return { counted_at, ...Object.fromEntries(Object.entries(parts).map(([name, part]) => [name, rowsOf(part)])) } as unknown as Totals;
+  const none = Object.fromEntries(Object.keys(COUNTS).map((name) => [name, []])); // (a service older than this page doesn't send every part)
+  return { counted_at, ...none, ...Object.fromEntries(Object.entries(parts).map(([name, part]) => [name, rowsOf(part)])) } as unknown as Totals;
 }
 
 /**

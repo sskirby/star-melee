@@ -10,6 +10,7 @@ const totals: Totals = {
   visits: [{ ...SLICE, ...VISITS }, { ...TOUCH, ...VISITS, visits: 34 }], modes: [{ ...SLICE, mode: 'gauntlet', melee_sides: 'not-applicable', matches: 40, seconds: 7200 }],
   ships: Array.from({ length: 13 }, (_, i) => ({ ...SLICE, ship_id: i ? `ship_${i}` : 'iron_swarm', fights: 120, won: 100 - i, drawn: 0, scores: 1680, opponent_scores: 1680, visits: 30 })),
   specials: [{ ...SLICE, ship_id: 'mire_leech', fights: 40, unused: 30 }], options: [{ ...SLICE, option: 'hazards', visits: 160, changed: 1 }], values: [],
+  online: [{ ...SLICE, outcome: 'went-well', trouble: null, games: 7 }, { ...SLICE, outcome: 'played-on', trouble: 'lost', games: 1 }, { ...SLICE, outcome: 'went-wrong', trouble: 'lost', games: 2 }, { ...SLICE, outcome: 'nobody-came', trouble: null, games: 4 }],
 };
 
 /** As the service sends them. */
@@ -44,11 +45,20 @@ test('the usage page shows the totals, and those of what is picked', async ({ pa
 });
 
 /** Something that each part of the page says, by its id: a name and its numbers (12 visits on the 30th). */
-const SAYS = { modes: 'Gauntlet2.0 h', days: '1230', options: 'Hazards1601%Hardly used', steps: 'Finished one300', specials: 'Mire Leech75%' };
+const SAYS = { modes: 'Gauntlet2.0 h', days: '1230', options: 'Hazards1601%Hardly used', steps: 'Finished one300', specials: 'Mire Leech75%', online: '10 games in which somebody tried to join. In 4 more rooms nobody got in.712Went well: 7 (70%)Trouble, but they played on: 1 (10%)Went wrong: 2 (20%)' };
 test('every part of the usage page has its numbers', async ({ page }) => { // (one test: opening the page takes a second)
   await openPage(page);
   await signIn(page);
   for (const [id, words] of Object.entries(SAYS)) await expect(page.locator(`#${id}`)).toContainText(words);
+});
+
+test('on a phone, the online games that a trouble spoiled are red, beside those it did not', async ({ page }) => {
+  await page.setViewportSize({ width: 667, height: 311 });
+  await openPage(page);
+  await signIn(page);
+  const row = page.locator('#online tr', { hasText: 'Lost the connection in a match21' }), [spoiled, other] = [row.locator('td').nth(1), row.locator('td').nth(2)];
+  await expect(spoiled).toHaveCSS('color', 'rgb(255, 138, 122)');
+  expect((await spoiled.boundingBox())!.y).toBe((await other.boundingBox())!.y);
 });
 
 test('the usage page asks again after a wrong key', async ({ page }) => {

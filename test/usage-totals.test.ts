@@ -2,7 +2,7 @@
 import './chance.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MOST_ROWS, MOST_TO_COUNT, OPTIONS, totalsJson, unpacked, type Option, type PackedTotals, type Totals } from '../usage/totals.ts';
+import { MOST_ROWS, MOST_TO_COUNT, OPTIONS, SHAPE, totalsJson, unpacked, type Option, type PackedTotals, type Totals } from '../usage/totals.ts';
 import { USUAL_ARENA } from '../src/arena-choice.ts';
 import { LAST_TEAM } from '../src/goals.ts';
 import { MAX_SETTINGS, type FightShipRow, type SentUsage } from '../src/usage-rows.ts';
@@ -36,7 +36,7 @@ const visitsBy = (balance_version: number, visits = 5, visit = {}) => Array.from
 
 test('without any visit there are totals, with nothing in them', async () => {
   const { counted_at: _, ...parts } = await totalsOf();
-  assert.deepEqual(parts, { visits: [], days: [], modes: [], ships: [], specials: [], options: [], values: [] });
+  assert.deepEqual(parts, { visits: [], days: [], modes: [], ships: [], specials: [], options: [], values: [], online: [] });
 });
 
 test('a visit is counted by its version, its device and whether it is the first', async () => {
@@ -243,18 +243,18 @@ test('totals are counted again after an hour, not before', async (t) => {
 
 test('totals that take many rows to count are kept for longer, so that a day reads no more than 2 million', async (t) => {
   t.mock.timers.enable({ apis: ['Date'], now: NOW });
-  const s = service({ rowsRead: 100_000 }); // (for each of the seven parts, so 8.4 hours)
+  const s = service({ rowsRead: 100_000 }); // (for each of the eight parts, so 9.6 hours)
   await totals(s);
-  t.mock.timers.tick(8 * HOUR);
+  t.mock.timers.tick(9 * HOUR);
   assert.equal((await totals(s)).counted_at, NOW);
   t.mock.timers.tick(HOUR);
-  assert.equal((await totals(s)).counted_at, NOW + 9 * HOUR);
+  assert.equal((await totals(s)).counted_at, NOW + 10 * HOUR);
 });
 
 test('totals that came to take more rows are kept for longer from then on', async (t) => {
   t.mock.timers.enable({ apis: ['Date'], now: NOW });
   const s = service({ rowsRead: 100_000 }), counted = async () => (await totals(s)).counted_at;
-  await s.query(`INSERT INTO kept_totals VALUES (1, ${NOW - DAY}, 0, '{}')`);
+  await s.query(`INSERT INTO kept_totals VALUES (${SHAPE}, ${NOW - DAY}, 0, '{}')`);
   assert.equal(await counted(), NOW);
   t.mock.timers.tick(8 * HOUR);
   assert.equal(await counted(), NOW);
@@ -338,3 +338,95 @@ for (const [what, key, sql, message] of [
     assert.deepEqual(s.reports.map((r) => r.message), [message]);
   });
 }
+
+type Told = [who: string, step_name: string, step_reason?: string, seconds_later?: number];
+/**
+ * How the totals tell of online games of which the browsers said this, a second apart, or `seconds_later`. 'guest?' does not know the room yet.
+ * After a reload a page is another visit: 'host 2'. It is the same visit as 'guest 2' and 'spectator 2'.
+ */
+async function online(...games: Told[][]): Promise<string[]> {
+  const s = service();
+  for (const told of games) {
+    const room = newId(), visits = new Map<string, { visit: string; steps: number }>();
+    let at = 0;
+    for (const [who, step_name, step_reason = 'not-applicable', later = 1] of told) {
+      at += later;
+      const [role, nth] = who.replace('?', '').split(' '), visit = nth ?? role, by = visits.get(visit) ?? { visit: newId(), steps: 0 };
+      visits.set(visit, by);
+      const step = { step_number_in_visit: by.steps++, shared_online_room_id: who.includes('?') ? null : room, shared_online_match_id: null, browser_role: role, step_name, step_reason, other_game_version: 'not-applicable', seconds_ago: 1000 - at };
+      assert.equal((await s.send({ ...opened({ visit_id: by.visit, seconds_since_opened: 2000 }), online_steps: [step] })).status, 202);
+    }
+  }
+  return (await totals(s)).online.flatMap((o) => Array<string>(o.games).fill(o.trouble ? `${o.outcome}: ${o.trouble}` : o.outcome)).sort();
+}
+const TOGETHER: Told[] = [['host', 'room-opened', 'new'], ['host', 'joined', 'new'], ['guest', 'joined', 'new']], PLAYING: Told[] = [...TOGETHER, ['host', 'match-began'], ['guest', 'match-began']];
+const LEAVING: Told[] = [['guest', 'left'], ['host', 'other-left', 'left-in-match']], DIFFER: Told[] = [...TOGETHER, ['host', 'versions-differ', 'own-copy-older'], ['guest', 'versions-differ', 'own-copy-newer']];
+const LOST: Told[] = [...PLAYING, ['host', 'connection-lost', 'silent-in-match'], ['guest', 'connection-lost', 'silent-in-match']], STUCK: Told[] = [...PLAYING, ['host', 'stuck', 'fight'], ['guest', 'stuck', 'fight']];
+
+const GAMES: [string, Told[], string[]][] = [
+  ['that they play until one leaves', [...PLAYING, ...LEAVING], ['went-well']],
+  ['in which they meet but do not play', [...TOGETHER, ...LEAVING], ['went-well']],
+  ['to which nobody comes', [['host', 'room-opened', 'new'], ['host', 'connecting-given-up', 'waiting']], ['nobody-came']],
+  ['that they play after the host reloaded for the same version', [...DIFFER, ['host 2', 'room-opened', 'after-reload'], ['guest', 'joined', 'came-back'], ['host 2', 'joined', 'new'], ['host 2', 'match-began']], ['played-on: versions']],
+  ['that different versions end', [...DIFFER, ['guest', 'left']], ['went-wrong: versions']],
+  ['whose guest is lost for good', [...LOST, ['host', 'not-back', 'guest-gone']], ['went-wrong: lost']],
+  ['whose guest was lost and came back', [...LOST, ['guest', 'joined', 'came-back'], ['guest', 'match-went-on'], ['guest', 'left']], ['played-on: lost']],
+  ['whose guest is lost after the match', [...PLAYING, ['host', 'connection-lost', 'closed-between-matches']], ['went-well']],
+  ['that stands still until one leaves', [...STUCK, ...LEAVING], ['went-wrong: stuck']],
+  ['that stood still and went on', [...STUCK, ['host', 'unstuck', 'fight']], ['played-on: stuck']],
+  ['that breaks down', [...PLAYING, ['host', 'broke-down', 'flooded']], ['went-wrong: broke-down']],
+  ['with two troubles, of which the last ends it', [...LOST, ['guest', 'match-went-on'], ['host', 'stuck', 'fight']], ['went-wrong: stuck']],
+  ['whose guest got in at the second try', [['host', 'room-opened', 'new'], ['guest?', 'connecting-failed', 'answer-timeout'], ['guest', 'joined', 'new'], ['guest', 'left']], ['played-on: connecting']],
+  ['that a guest never got into', [['guest?', 'connecting-failed', 'answer-negotiation-failed'], ['guest?', 'connecting-failed', 'answer-negotiation-failed']], ['went-wrong: connecting']],
+  ['with a wrong code', [['guest?', 'connecting-failed', 'connect-peer-unavailable']], []],
+  ['of which only a spectator lost the connection', [...PLAYING, ['spectator', 'connection-lost', 'closed-in-match'], ...LEAVING], ['went-well']],
+  ['that breaks down as it begins', [...TOGETHER, ['host', 'match-began'], ['host', 'broke-down', 'play'], ['guest', 'match-began']], ['went-wrong: broke-down']],
+  ['whose room could not be opened', [['host', 'connecting-failed', 'server-timeout']], []],
+  ['whose room code dies after the match', [...PLAYING, ...LEAVING, ['host', 'connecting-failed', 'connect-server-lost']], ['went-well']],
+  ['whose spectator got in at the second try', [...PLAYING, ['guest 2?', 'connecting-failed', 'answer-timeout'], ['spectator 2', 'joined', 'new'], ...LEAVING], ['went-well']],
+  ['whose host had failed to join another', [['guest 2?', 'connecting-failed', 'answer-timeout'], ['host 2', 'room-opened', 'new']], ['nobody-came', 'went-wrong: connecting']],
+  ['that the host stops waiting for', [...PLAYING, ['host', 'stopped-waiting'], ['guest', 'other-left', 'stopped-waiting-in-match']], ['went-wrong: lost']],
+  ['that never begins, until one is not ready any more', [...TOGETHER, ['host', 'stuck', 'start'], ['host', 'unstuck', 'start'], ...LEAVING], ['went-wrong: stuck']],
+  ['that begins after all', [...TOGETHER, ['host', 'stuck', 'start'], ['host', 'unstuck', 'start'], ['guest', 'left'], ['guest', 'joined', 'new'], ['host', 'match-began']], ['played-on: stuck']],
+  ['of three that one is lost from for good', [...PLAYING, ['guest 2', 'joined', 'new'], ['host', 'connection-lost', 'closed-in-match'], ...LEAVING], ['went-wrong: lost']],
+  ['that a guest knocked for in vain', [['host', 'room-opened', 'new'], ['host', 'knock-failed', 'negotiation-failed'], ['guest?', 'connecting-failed', 'connect-negotiation-failed']], ['nobody-came', 'went-wrong: connecting']],
+  ['whose guest closes the page while they connect', [['host', 'room-opened', 'new'], ['host', 'knock-failed', 'closed'], ['guest?', 'connecting-given-up', 'page-closed']], ['nobody-came']],
+  ['whose third player got in at the second try, to watch at first', [...PLAYING, ['guest 3?', 'connecting-failed', 'answer-timeout'], ['spectator 3', 'joined', 'new'], ['guest 3', 'match-began'], ...LEAVING], ['played-on: connecting']],
+  ['whose guest got in at the second try and hosts later', [['guest 2?', 'connecting-failed', 'answer-timeout'], ['guest 2', 'joined', 'new'], ['host 2', 'room-opened', 'new']], ['played-on: connecting']],
+  ['whose player is heard to be back just before the host tells that they were lost', [...PLAYING, ['guest 2', 'match-went-on'], ['host', 'connection-lost', 'closed-in-match', 0]], ['played-on: lost']],
+  ['that breaks down as it goes on', [...PLAYING, ['guest 2', 'broke-down', 'load-match'], ['host', 'match-went-on']], ['went-wrong: broke-down']],
+  ['that begins just as it seems stuck', [...TOGETHER, ['host', 'stuck', 'start'], ['host', 'match-began']], ['played-on: stuck']],
+  ['with a full room', [['guest?', 'connecting-failed', 'answer-full']], []],
+  ['whose two copies have other files', [...TOGETHER, ['guest', 'connecting-failed', 'hello-config'], ['host', 'joined', 'new']], ['went-wrong: versions']],
+  ['whose tweaks cannot be used', [...TOGETHER, ['guest', 'connecting-failed', 'hello-tweaks']], ['went-wrong: broke-down']],
+  ['of which the versions are not even understood', [['guest?', 'connecting-failed', 'answer-version']], ['went-wrong: versions']],
+];
+for (const [what, told, counted] of GAMES) test(`an online game ${what} counts as ${counted.join() || 'none'}`, async () => assert.deepEqual(await online(told), counted));
+
+test('online games are counted one by one', async () => {
+  assert.deepEqual(await online(PLAYING, LOST, PLAYING), ['went-well', 'went-well', 'went-wrong: lost']);
+});
+
+test('two strangers who both fail to join are two games', async () => {
+  const failed: Told[] = [['guest?', 'connecting-failed', 'answer-timeout']];
+  assert.deepEqual(await online(failed, failed), ['went-wrong: connecting', 'went-wrong: connecting']);
+});
+
+test('an online game is counted with the visits like that of whoever told of it first', async () => {
+  const s = service(), room = newId();
+  for (const [i, browser_role] of (['host', 'guest'] as const).entries()) {
+    const step = { step_number_in_visit: 0, shared_online_room_id: room, shared_online_match_id: null, browser_role, step_name: 'joined', step_reason: 'new', other_game_version: 'not-applicable', seconds_ago: 100 - i };
+    await s.send({ ...opened({ visit_id: newId(), seconds_since_opened: 200, has_touch_screen: browser_role === 'host' }), online_steps: [step] });
+  }
+  assert.deepEqual((await totals(s)).online.map((o) => [o.has_touch_screen, o.games]), [[1, 1]]);
+});
+
+test('the online games of bots are not counted', async () => {
+  const s = service(), step = { step_number_in_visit: 0, shared_online_room_id: newId(), shared_online_match_id: null, browser_role: 'host', step_name: 'joined', step_reason: 'new', other_game_version: 'not-applicable', seconds_ago: 1 };
+  await s.send({ ...opened({ browser: 'headless-chrome' }), online_steps: [step] });
+  assert.deepEqual((await totals(s)).online, []);
+});
+
+test('a part that the service does not send yet is empty', () => {
+  assert.deepEqual(unpacked({ counted_at: 1 } as PackedTotals).online, []);
+});

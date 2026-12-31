@@ -46,12 +46,14 @@
     table{width:100%;border-collapse:collapse;margin-top:14px;font-size:15px}
     th{text-align:start;font-weight:600;color:var(--dim);font-size:14px}th,td{padding:10px 12px 10px 0;border-bottom:1px solid #1f2a45;vertical-align:top}
     td.n,th.n{text-align:end;font-variant-numeric:tabular-nums;width:110px}td:last-child{width:390px}
-    .far{color:var(--gold)}
+    .far{color:var(--gold)}td.n.spoiled{color:#ff8a7a;font-weight:600}
+    .share{display:flex;gap:2px;margin-top:16px;border-radius:6px;overflow:hidden}.share div{flex-basis:28px;color:#0b1120;font-weight:700;font-size:15px;line-height:34px;text-align:center}
+    .well{background:var(--blue)}.so-so{background:var(--gold)}.wrong{background:#ff8a7a}#online .key i{width:12px;height:12px;border-radius:3px}#online td:last-child{width:110px}
     .bad::before{content:"▼ ";color:var(--gold)}.ok::before{content:"✓ ";color:#7ee0b5}.wait::before{content:"… ";color:var(--dim)}
     .sign-in{max-width:360px;margin:12vh auto 0;display:grid;gap:12px}.sign-in label{display:grid;gap:6px}.sign-in input{font:inherit;color:var(--ink);background:#121a2b;border:1px solid #3a4560;border-radius:8px;min-height:44px;padding:0 12px}.sign-in input:focus-visible{outline:2px solid #9fc3ff;outline-offset:2px}.sign-in button{margin:0}
     @media(max-width:760px){.two{grid-template-columns:minmax(0,1fr);gap:0}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}main{padding-inline:14px}section{padding:16px}
     .row{grid-template-columns:minmax(0,1fr) auto;gap:0 10px;padding:4px 0}.row .plot{grid-column:1/-1;grid-row:2}.axis>:not(.plot){display:none}.bar{grid-template-columns:112px minmax(0,1fr) 62px}
-    thead{display:none}tr{display:grid;grid-template-columns:1fr 1fr;padding:10px 0;border-bottom:1px solid #1f2a45}td{border:0;padding:2px 0}td:first-child,td:last-child{grid-column:1/-1;width:auto}td.n{text-align:start;width:auto;color:var(--dim)}td.n::after{content:" " attr(data-l)}
+    thead{display:none}tr{display:grid;grid-template-columns:1fr 1fr;padding:10px 0;border-bottom:1px solid #1f2a45}td{border:0;padding:2px 0}td:first-child,td:last-child{grid-column:1/-1;width:auto}td.n{text-align:start;width:auto;color:var(--dim)}td.n::after{content:" " attr(data-l)}#online td:last-child{grid-column:auto;width:auto}
     .days{gap:3px}}
   </style>
 </head>
