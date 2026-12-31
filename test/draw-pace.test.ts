@@ -1,5 +1,5 @@
 // Which frames get a new picture of the arena (src/draw-pace.ts): in a pause, and for a player who saves battery.
-import { test } from 'node:test';
+import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { DrawPace, type Moment } from '../src/draw-pace.ts';
 import * as THREE from 'three';
@@ -8,6 +8,13 @@ import { browser, meet } from './room.ts';
 import { ShaderGate } from '../src/shader-gate.ts';
 
 const NO_KEYS = { thrust: false, left: false, right: false, primary: false, secondary: false };
+
+/** For a test that calls `game.frame` itself: the browser has none to give. */
+function framesByHand(t: TestContext): void {
+  const page = globalThis as { requestAnimationFrame?: unknown };
+  page.requestAnimationFrame = () => 0;
+  t.after(() => { delete page.requestAnimationFrame; });
+}
 
 /** Frames of a screen of `hz` pictures a second, over `seconds`: what each picture drawn had to move on by. */
 function pictures(hz: number, seconds: number, moment: Partial<Moment> = {}, pace = new DrawPace()): { real: number; passed: number }[] {
@@ -148,6 +155,17 @@ test('a paused fight is drawn again when the window changes size', async () => {
   game.renderer.resize();
   p.tick(5);
   assert.ok(drawn() > 0);
+});
+
+test('the picture is made to fit a window that changed size without saying so', async (t) => {
+  framesByHand(t);
+  const { game } = await paused(), before = window.innerWidth;
+  try {
+    window.innerWidth = before + 124; // (as Safari does on a phone with a notch, while the page loads)
+    game.manual = true;
+    game.frame(game.last + 1000 / 60);
+    assert.equal(game.renderer.aspect, (before + 124) / window.innerHeight);
+  } finally { window.innerWidth = before; }
 });
 
 test('a paused fight is drawn again when a setting changes', async () => {
@@ -305,9 +323,7 @@ for (const frames of [10, 11]) test(`saving battery, the countdown's first numbe
 });
 
 for (const how of ['moving', 'paused']) test(`saving battery, the frame rate says 30 while the fight is ${how}`, async (t) => {
-  const page = globalThis as { requestAnimationFrame?: unknown };
-  page.requestAnimationFrame = () => 0;
-  t.after(() => { delete page.requestAnimationFrame; });
+  framesByHand(t);
   const { game } = await fighting(await savingBattery());
   if (how === 'paused') game.togglePause();
   game.setManual(false);
@@ -331,8 +347,8 @@ test('saving battery, the pause screen leaves clear where the ships are drawn, t
   p.tickUntil(() => drawn() === 0, 5);
   game.togglePause();
   p.tick(10);
-  const [spot] = game.renderer.shipSpots(game.world!), screen = p.html('id="pause"');
-  assert.ok(screen.includes(`circle at ${Math.round(spot.x)}px ${Math.round(spot.y)}px`), `${spot.x}, ${spot.y} in ${screen.slice(0, 500)}`);
+  const [spot] = game.renderer.shipSpots(game.world!), dimming = p.html('class="veil');
+  assert.ok(dimming.includes(`circle at ${Math.round(spot.x)}px ${Math.round(spot.y)}px`), `${spot.x}, ${spot.y} in ${dimming}`);
 });
 
 for (const frames of [30, 31]) test(`saving battery, an online pause ${frames} frames into a fight leaves clear where the ships are drawn`, async () => {
@@ -346,8 +362,8 @@ for (const frames of [30, 31]) test(`saving battery, an online pause ${frames} f
   r.guest.togglePause();
   r.run(20);
   assert.ok(game.onlinePaused);
-  const [spot] = game.renderer.shipSpots(game.world!), screen = p.html('id="pause"');
-  assert.ok(screen.includes(`circle at ${Math.round(spot.x)}px ${Math.round(spot.y)}px`), `${spot.x}, ${spot.y} in ${screen.slice(0, 500)}`);
+  const [spot] = game.renderer.shipSpots(game.world!), dimming = p.html('class="veil');
+  assert.ok(dimming.includes(`circle at ${Math.round(spot.x)}px ${Math.round(spot.y)}px`), `${spot.x}, ${spot.y} in ${dimming}`);
 });
 
 test('saving battery, fewer pixels are drawn on a dense screen, at once and until another detail is picked', async () => {

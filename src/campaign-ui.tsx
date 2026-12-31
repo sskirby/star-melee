@@ -109,7 +109,7 @@ const TakeBack = ({ g, className }: GameProps & { className?: string }) => <Butt
 function CampaignPanel({ g }: GameProps) {
   const c = g.campaign.kept, on = c && !c.state.over;
   return (
-    <Panel color="var(--color-gold)" id="campaign-panel" className={cx('flex max-h-full max-w-[96vw] flex-col gap-3 self-start overflow-y-auto px-4 py-3.5 phone:mx-auto phone:gap-1.5 phone:px-3 phone:py-2', on || g.campaign.unfit ? 'w-[640px]' : 'w-[860px] scroll-pb-40 phone:scroll-pb-30')}>
+    <Panel color="var(--color-gold)" id="campaign-panel" className={cx('flex max-h-full max-w-[calc(96*var(--vw))] flex-col gap-3 self-start overflow-y-auto px-4 py-3.5 phone:mx-auto phone:gap-1.5 phone:px-3 phone:py-2', on || g.campaign.unfit ? 'w-[640px]' : 'w-[860px] scroll-pb-40 phone:scroll-pb-30')}>
       <h2 className="m-0 text-lg text-gold phone:text-md">{on || g.campaign.unfit ? 'Your campaign' : 'A new campaign'}</h2>
       {on ? (
         <>
@@ -800,7 +800,7 @@ function Recap({ g }: GameProps) {
   const c = g.campaign.run;
   if (!c?.state.over) return <Fleets g={g} />;
   return (
-    <Panel color="var(--color-gold)" id="campaign-recap" className="flex max-w-[94vw] items-center gap-5 px-4 py-3 phone:gap-3 phone:px-3 phone:py-1.5 narrow:flex-col">
+    <Panel color="var(--color-gold)" id="campaign-recap" className="flex max-w-[calc(94*var(--vw))] items-center gap-5 px-4 py-3 phone:gap-3 phone:px-3 phone:py-1.5 narrow:flex-col">
       <dl className="m-0 grid w-[400px] max-w-full grid-cols-[auto_1fr] gap-x-4 gap-y-0.5 text-sm phone:w-[270px] phone:gap-x-2.5 phone:gap-y-0 phone:text-2xs">
         {recapFacts(c, g.campaign.fewestBefore).map(([what, is]) => <div key={what} className="contents"><dt className="opacity-70">{what}</dt><dd className="m-0">{is}</dd></div>)}
       </dl>
@@ -826,7 +826,7 @@ function FinalMap({ g, c }: MapProps) {
 /** What the battle brought and cost, and the way back into it for an ark that can take it back. */
 const CampaignOver = ({ g }: GameProps) => (
   <>
-    <p id="battle-news" className="m-0 max-w-[90vw] text-center text-gold empty:hidden">{news(g)}</p>
+    <p id="battle-news" className="m-0 max-w-[calc(90*var(--vw))] text-center text-gold empty:hidden">{news(g)}</p>
     {g.campaign.run?.canTakeBack && <TakeBack g={g} />}
   </>);
 
@@ -846,12 +846,12 @@ export function ArkBar({ g }: GameProps) {
   const reserve = next ? 'Reserve' : <>{world.leaving !== null ? 'Reserve stays' : 'No reserve'}<span className="phone:[display:none]">{world.leaving !== null ? ' home' : ' left'}</span></>;
   const helpButton = (kind: HelpKind) => names && help && g.campaign.left && hasHelp(help, kind) && <Button key={kind} data-keep-clear id={`btn-help-${kind}`} className={cx(look, 'phone:flex phone:max-w-full phone:px-1.5!')} aria-label={g.touchUi ? names[kind] : undefined} disabled={!hasHelp(g.campaign.left, kind) || !canHelp(world, kind)} onClick={() => g.campaign.callArk(kind)}><span className="phone:truncate">{kind === 'reserve' && g.touchUi ? reserve : names[kind]}</span>{callsOf(g.campaign.left, kind) > 1 && <span className="whitespace-pre"> ×{callsOf(g.campaign.left, kind)}</span>}{letter(g.campaign.helpKey(HELP_KINDS.indexOf(kind)))}</Button>;
   // On a phone they are at the top edge, on both sides of the pause button, clear of the ships' boxes (`besideArk` in hud-ui.tsx keeps those narrow enough): one under the other where there is no room for two. Elsewhere all in a row.
-  const beside = (column: string) => g.touchUi ? cx('contents phone:row-start-1 phone:flex phone:max-w-[max(116px,50vw-220px)] phone:flex-wrap phone:gap-1.5', column) : 'contents';
+  const beside = (column: string) => g.touchUi ? cx('contents phone:row-start-1 phone:flex phone:max-w-[max(116px,calc(50*var(--vw))-220px)] phone:flex-wrap phone:gap-1.5', column) : 'contents';
   const left = beside('phone:col-start-1 phone:justify-end');
   return (
     <div id="ark-bar" role="group" aria-label="The ark" className={cx('pointer-events-none absolute left-1/2 z-11 flex w-max -translate-x-1/2 flex-wrap items-center justify-center gap-2 whitespace-nowrap',
                                                                                              // (Clear of the ships' boxes, or of the sound button.)
-                                                                                             g.touchUi ? 'top-26 max-w-[calc(100vw-35rem)] phone:top-2.5 phone:grid phone:max-w-none phone:grid-cols-[1fr_56px_1fr] phone:items-start phone:gap-0' : 'bottom-3 max-w-[calc(100vw-9rem)] phone:gap-1.5')}
+                                                                                             g.touchUi ? 'top-26 max-w-[calc(100*var(--vw)-35rem)] phone:top-2.5 phone:grid phone:max-w-none phone:grid-cols-[1fr_56px_1fr] phone:items-start phone:gap-0' : 'bottom-3 max-w-[calc(100*var(--vw)-9rem)] phone:gap-1.5')}
          // (A click leaves no focus on them, or Space and Enter would press them in the fight.)
          onMouseDown={(e) => e.preventDefault()}>
       <div className={left}>{open && <>{helpButton('crate')}{helpButton('volley')}</>}</div>

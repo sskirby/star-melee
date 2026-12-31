@@ -22,8 +22,8 @@ export const layoutFaults = (page: Page, { fits = false } = {}): Promise<string[
   };
 
   /** A screen that lies over the whole window (Overlay in src/ui-kit.tsx, the config editor), which the element is part of. */
-  const screenOf = once((el) => el.closest(':has(> .veil), #tweaks'));
-  const top = [...document.querySelectorAll(':has(> .veil), #tweaks')].filter((el) => el.getClientRects().length).at(-1) ?? null;
+  const screenOf = once((el) => el.closest('.veil + *, #tweaks'));
+  const top = [...document.querySelectorAll('.veil + *, #tweaks')].filter((el) => el.getClientRects().length).at(-1) ?? null;
   /** The options of a mode, which lie over the rest of the menu on purpose: then only they are looked at. */
   const popup = document.querySelector('#mode-options');
   /** Drawn, and not only for a screen reader or under another screen. */
@@ -55,7 +55,8 @@ export const layoutFaults = (page: Page, { fits = false } = {}): Promise<string[
   const both = (a: Box, b: Box): Box => ({ left: Math.max(a.left, b.left), right: Math.min(a.right, b.right), top: Math.max(a.top, b.top), bottom: Math.min(a.bottom, b.bottom) });
   /** How far a box reaches out of another, in pixels. */
   const out = (a: Box, b: Box) => Math.max(b.left - a.left, a.right - b.right, b.top - a.top, a.bottom - b.bottom);
-  const page: Box = { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
+  /** Where things may be: on a phone with a notch, not under it (#ui in index.html). */
+  const page: Box = document.getElementById('ui')?.getBoundingClientRect() ?? { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
 
   // Nothing scrolls sideways, and what should fit does.
   for (const el of all) if (scrolls(el) && seen(el) && !el.matches('textarea, .cm-scroller, [class*="overflow-x-auto"], #map-room' /* (made to) */) && el.scrollWidth > el.clientWidth + 1) faults.add(`${name(el).split(' "')[0]} scrolls sideways, by ${el.scrollWidth - el.clientWidth}`);

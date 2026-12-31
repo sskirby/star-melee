@@ -727,6 +727,7 @@ export class Game extends MatchFlow {
       f.since = now;
     }
     try {
+      if (this.renderer.followWindow()) this.redraw = true;
       if (this.redraw) { this.render(); this.redraw = false; }
       if (!this.manual) this.tick(dt);
       this.played++;

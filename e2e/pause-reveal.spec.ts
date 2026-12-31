@@ -59,7 +59,7 @@ test('pausing leaves both ships clear of the dimming, under the pause menu\'s bu
   expect(spots).toHaveLength(4); // each ship, and its mark
 
   // What the pause screen draws (its words, buttons and cards), as boxes: those stay on top of the ships.
-  const drawn = await page.evaluate(() => [...document.querySelectorAll('#pause *:not(.veil)')].flatMap((el) => {
+  const drawn = await page.evaluate(() => [...document.querySelectorAll('#pause *')].flatMap((el) => {
     const css = getComputedStyle(el);
     const paints = el instanceof HTMLInputElement || css.backgroundColor !== 'rgba(0, 0, 0, 0)' || parseFloat(css.borderTopWidth) > 0
       || [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent!.trim());
@@ -99,7 +99,7 @@ test('pausing leaves both ships clear of the dimming, under the pause menu\'s bu
   await page.setViewportSize({ width: 800, height: 400 });
   const moved = await page.evaluate(() => window.starMelee.renderer.shipSpots(window.starMelee.world!));
   expect(moved[0].x).toBeGreaterThan(spots[0].x + 50);
-  await expect.poll(() => page.locator('#pause .veil').evaluate((el) => (el as HTMLElement).style.maskImage)).toContain(`at ${Math.round(moved[0].x)}px ${Math.round(moved[0].y)}px`);
+  await expect.poll(() => page.locator('.veil:has(+ #pause)').evaluate((el) => (el as HTMLElement).style.maskImage)).toContain(`at ${Math.round(moved[0].x)}px ${Math.round(moved[0].y)}px`);
 
   // A cloaked ship of one of the players is drawn in full while a local match is paused, with its hole, so its
   // player can find it. (Online, and for the computer's ships, cloaked stays cloaked: see test/scene.test.ts and online.spec.ts.)

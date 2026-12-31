@@ -89,7 +89,7 @@ export function HowToPlay({ g, wait }: { g: Game; wait?: ReactNode }) {
 
 /** No cell of either is left empty, in two columns or four. */
 const Grid = ({ className, children }: { className?: string; children: ReactNode }) => (
-  <div className={cx('grid w-[1310px] max-w-[96vw] shrink-0 grid-cols-1 gap-3 min-[560px]:grid-cols-2 min-[900px]:grid-cols-4 phone:gap-2', className)}>{children}</div>);
+  <div className={cx('grid w-[1310px] max-w-[calc(96*var(--vw))] shrink-0 grid-cols-1 gap-3 min-[560px]:grid-cols-2 min-[900px]:grid-cols-4 phone:gap-2', className)}>{children}</div>);
 
 /** In four columns the power-ups fill the last one from top to bottom. */
 const Basics = ({ g }: { g: Game }) => (

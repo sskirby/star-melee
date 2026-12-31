@@ -487,13 +487,13 @@ export function Upgrades({ run, label = 'Your upgrades', className }: { run: Gau
 export function Ways({ g, run, choice, may = true, look, fly, two }: GameProps & { run: GauntletRun | CoopRun; choice: number; may?: boolean; look: (i: number) => void; fly: () => void; two?: { marks: (i: number) => ReactNode; above: ReactNode; below: ReactNode } }) {
   const press = useFreshPress(g), byEnter = useRef(false), { map, path, ways, won } = run, runs = 'runs' in run ? run.runs : [run];
   return (
-    <div className={cx('contents', two && 'phone:flex phone:w-[96vw] phone:items-center phone:gap-2')}>
+    <div className={cx('contents', two && 'phone:flex phone:w-[calc(96*var(--vw))] phone:items-center phone:gap-2')}>
       <div className={cx('contents', two && 'phone:flex phone:w-[46%] phone:flex-none phone:flex-col phone:items-center phone:gap-1.5')}>
         {two?.above}
-        <RunMap config={g.config} map={map} way={{ path, ways, choice }} pressing={may ? (i) => press(() => look(i)) : undefined} className={cx('h-auto w-[min(990px,96vw)] flex-none low:w-[min(780px,96vw)] phone:[&_text]:text-[19px]', two ? 'phone:w-full' : 'phone:w-[min(400px,58vw)]')} />
+        <RunMap config={g.config} map={map} way={{ path, ways, choice }} pressing={may ? (i) => press(() => look(i)) : undefined} className={cx('h-auto w-[min(990px,calc(96*var(--vw)))] flex-none low:w-[min(780px,calc(96*var(--vw)))] phone:[&_text]:text-[19px]', two ? 'phone:w-full' : 'phone:w-[min(400px,calc(58*var(--vw)))]')} />
         {two?.below}
       </div>
-      <div className={cx('ways flex max-w-[96vw] items-stretch justify-center gap-3 phone:gap-1.5', two && 'phone:min-w-0 phone:flex-1 phone:flex-col phone:gap-1')}>
+      <div className={cx('ways flex max-w-[calc(96*var(--vw))] items-stretch justify-center gap-3 phone:gap-1.5', two && 'phone:min-w-0 phone:flex-1 phone:flex-col phone:gap-1')}>
         {ways.map((k, i) => {
           const stop = map[won][k], { title, what, reward, ships } = stopText(g.config, runs, won, stop);
           return (
@@ -541,12 +541,12 @@ function GauntletBetween({ g }: GameProps) {
         <Parts run={run} />
         <Sub>{crewLine(run)}</Sub>
       </div>
-      <Upgrades run={run} className={cx('max-w-[min(96vw,44rem)] items-center text-center [&>ul]:justify-center', onMap && 'low:[display:none]')} />
+      <Upgrades run={run} className={cx('max-w-[min(calc(96*var(--vw)),44rem)] items-center text-center [&>ul]:justify-center', onMap && 'low:[display:none]')} />
       {onMap ? <Ways g={g} run={run} choice={g.gauntlet.choice} look={choose} fly={fly} /> : (
         <>
           {which && <p className="pick-count m-0 text-md font-bold phone:text-sm phone:leading-tight">{which}</p>}
           {/* (On a phone the special of the beaten ship lies across, below the others.) */}
-          <div className="offers flex max-w-[96vw] items-stretch justify-center gap-3 max-[500px]:flex-col phone:flex-wrap phone:gap-1.5">
+          <div className="offers flex max-w-[calc(96*var(--vw))] items-stretch justify-center gap-3 max-[500px]:flex-col phone:flex-wrap phone:gap-1.5">
             {offersOf(run).map((offer, i) => {
               const { name, what, icon } = offerText(run, offer), graft = 'upgrade' in offer && !!offer.upgrade.graft;
               return (
@@ -620,7 +620,7 @@ function Place({ g }: GameProps) {
   const nameWanted = sending === 'nameless' || sending === 'name';
   if (!g.gauntlet.toSend) return null;
   return (
-    <div className="place flex w-[380px] max-w-[92vw] flex-none flex-col items-center gap-0.5 text-sm phone:text-xs">
+    <div className="place flex w-[380px] max-w-[calc(92*var(--vw))] flex-none flex-col items-center gap-0.5 text-sm phone:text-xs">
       {!nameWanted && <p className="m-0 min-h-5 text-center phone:min-h-4">{placeText(g)}</p>}
       {/* (A phone has no room for the lines around it.) */}
       <ol className="m-0 h-[3.6rem] w-full list-none p-0 text-xs tabular-nums phone:[display:none]">
@@ -758,7 +758,7 @@ function SendRun({ g }: GameProps) {
   const { sending, byItself } = g.gauntlet.leaderboard, { button, ref, left } = useFocusAfter();
   if (!g.gauntlet.toSend) return null;
   return (
-    <div id="send-run" className="flex max-w-[92vw] flex-col items-center gap-1.5 text-sm phone:text-xs">
+    <div id="send-run" className="flex max-w-[calc(92*var(--vw))] flex-col items-center gap-1.5 text-sm phone:text-xs">
       {mayPress(sending) && !(byItself && sending === 'sending') && (
         <div className="flex items-center gap-2">
           {/* (Not while it sends: the answer may take the box away, and whoever types in it would press the game's keys.) */}
@@ -784,7 +784,7 @@ function RunScore({ g }: GameProps) {
       {/* (Under the form: what becomes of this line moves nothing that is about to be pressed there.) */}
       <Place g={g} />
       {/* (A phone has no room for it here: the menu shows it.) */}
-      {played(g).itsBestRuns.length > 0 && <div className="w-[380px] max-w-[92vw] phone:[display:none]"><BestRuns g={g} day={g.gauntlet.runOf?.day} className={cx('max-h-[26vh]', g.gauntlet.toSend && 'short:max-h-[11vh]')} /></div>}
+      {played(g).itsBestRuns.length > 0 && <div className="w-[380px] max-w-[calc(92*var(--vw))] phone:[display:none]"><BestRuns g={g} day={g.gauntlet.runOf?.day} className={cx('max-h-[26vh]', g.gauntlet.toSend && 'short:max-h-[11vh]')} /></div>}
     </>);
 }
 
@@ -803,7 +803,7 @@ const PlayersSwitch = ({ g }: GameProps) => (
 
 /** What a run for one and one for two have in common. */
 export const RUN_SCREENS = {
-  introClass: 'min-[960px]:max-w-[calc(100vw-338px)] short:min-[1280px]:max-w-[724px]', // between the picked ships' cards, which reach up beside it in a low window
+  introClass: 'min-[960px]:max-w-[calc(100*var(--vw)-338px)] short:min-[1280px]:max-w-[724px]', // between the picked ships' cards, which reach up beside it in a low window
   Options: PlayersSwitch,
   introVaries: true,
   picked: (g) => (g.touchOnly || g.online ? '' : g.coop.together ? 'Two players' : 'One player'),

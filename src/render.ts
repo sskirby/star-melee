@@ -196,6 +196,8 @@ export class Renderer {
   maxPixelRatio: number;
   /** How many times `resize` ran: each wipes the canvas. */
   sized = 0;
+  /** The size of the window that it was last made to fit. */
+  private fitted = { w: 0, h: 0 };
   theme!: Theme;
   themeKey?: string;
   /** The theme buildTheme() last checked. */
@@ -320,9 +322,18 @@ export class Renderer {
   resize(): void {
     this.sized++;
     const w = window.innerWidth, h = window.innerHeight;
+    this.fitted = { w, h };
     this.followDensity();
     this.gl.setSize(w, h);
     this.sizeView(w, h);
+  }
+
+  /** Size it again if the window's size changed without a word: Safari on a phone with a notch says too small a width while the page loads. Whether it had. */
+  followWindow(): boolean {
+    const { innerWidth: w, innerHeight: h } = window;
+    if (w === this.fitted.w && h === this.fitted.h) return false;
+    this.resize();
+    return true;
   }
 
   /** Draw pictures of this many CSS pixels. */

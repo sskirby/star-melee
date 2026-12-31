@@ -23,7 +23,7 @@ export function ModeTabs({ g }: GameProps) {
   const picked = menuScreens(g).picked?.(g), open = optionsUp(g);
   return (
     <div className="phone:min-w-0">
-      <div id="mode-tabs" className="relative flex h-10.5 short:h-9 w-138 max-w-[96vw] max-[1100px]:w-128 items-stretch [--pc:var(--color-gold)] [&>button]:min-w-0 [&>button]:basis-0 [&>button]:px-1 [&>[data-mode=melee]]:min-w-46 [&>button]:py-0 phone:h-8.5 phone:w-138 phone:max-w-full phone:[&>button]:px-0.5 phone:[&>button]:text-sm">
+      <div id="mode-tabs" className="relative flex h-10.5 short:h-9 w-138 max-w-[calc(96*var(--vw))] max-[1100px]:w-128 items-stretch [--pc:var(--color-gold)] [&>button]:min-w-0 [&>button]:basis-0 [&>button]:px-1 [&>[data-mode=melee]]:min-w-46 [&>button]:py-0 phone:h-8.5 phone:w-138 phone:max-w-full phone:[&>button]:px-0.5 phone:[&>button]:text-sm">
         {g.tabs.map((tab) => {
           const on = tabOf(g.mode) === tab, opens = on && !!picked;
           return (
@@ -63,7 +63,7 @@ function ModeOptions({ g, open }: GameProps & { open: boolean }) {
   if (!open || !Options) return null;
   return (
     <div ref={box} id="mode-options" role="dialog" aria-label={`${TAB_NAMES[tabOf(g.mode)]} options`}
-         className={cx('absolute top-full left-1/2 z-20 mt-2 flex w-110 max-w-[96vw] -translate-x-1/2 flex-col gap-2.5 rounded-lg border border-gold bg-sheet px-4 py-3.5 shadow-[0_8px_24px_rgb(0_0_0/0.7)] phone:gap-2 phone:px-3 phone:py-3',
+         className={cx('absolute top-full left-1/2 z-20 mt-2 flex w-110 max-w-[calc(96*var(--vw))] -translate-x-1/2 flex-col gap-2.5 rounded-lg border border-gold bg-sheet px-4 py-3.5 shadow-[0_8px_24px_rgb(0_0_0/0.7)] phone:gap-2 phone:px-3 phone:py-3',
                        // The names of the rows are as wide as each other, and so are the choices in a row.
                        '[&>[role=group]>span]:w-13 [&_button]:min-w-0 [&_button]:px-1 [&_button]:py-1.5 [&_button]:text-sm')}>
       <Options g={g} />

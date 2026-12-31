@@ -96,7 +96,7 @@ function CoopWays({ g, run, hint }: GameProps & { run: CoopRun; hint: ReactNode 
       {PLAYERS.map((i) => (run.picked[i] === k ? <b key={i} className="picked" style={{ color: g.colors[i] }}>✓ {nameOf(g, i)}</b> : run.picked[i] === null && mayChoose(g, i) && g.coop.choice[i] === k ? <span key={i} className="phone:[display:none]" style={{ color: g.colors[i] }}>{nameOf(g, i)}</span> : null))}
     </span>);
   const lost = PLAYERS.filter((i) => run.failed && run.towed[i]);
-  const above = <p className="m-0 max-w-[96vw] text-center text-sm phone:max-w-full phone:text-xs phone:leading-tight phone:wrap-anywhere">{PLAYERS.map((i) => crewLine(run.runs[i])).join(' ')}{lost.map((i) => <span key={i} className="towed text-gold"> {lostLine(g, i)}</span>)}</p>;
+  const above = <p className="m-0 max-w-[calc(96*var(--vw))] text-center text-sm phone:max-w-full phone:text-xs phone:leading-tight phone:wrap-anywhere">{PLAYERS.map((i) => crewLine(run.runs[i])).join(' ')}{lost.map((i) => <span key={i} className="towed text-gold"> {lostLine(g, i)}</span>)}</p>;
   return <Ways g={g} run={run} choice={may ? g.coop.choice[Math.max(0, own)] : -1} may={may} look={(k) => g.coop.lookAt(k)} fly={() => g.coop.fly()} two={{ marks, above, below: <div className="[display:none] phone:block phone:text-center phone:text-xs phone:opacity-60">{hint}</div> }} />;
 }
 
@@ -113,14 +113,14 @@ function CoopBetween({ g }: GameProps) {
       <Won color={run.failed ? theirColor(g) : g.colors[0]} title={wonTitle(run)} sub={`${coopLine(run)}${which && `. ${which}`}`} />
       {onMap ? <CoopWays g={g} run={run} hint={hint} /> : (
         <>
-          <div className="flex w-[900px] max-w-[96vw] shrink-0 items-stretch gap-4 max-[700px]:gap-2">
+          <div className="flex w-[900px] max-w-[calc(96*var(--vw))] shrink-0 items-stretch gap-4 max-[700px]:gap-2">
             {PLAYERS.map((i) => <PlayerOffers key={i} g={g} run={run} i={i} press={press} />)}
           </div>
           <NextStop g={g} run={run} />
         </>)}
       {hint && (onMap ? <Hint className="phone:[display:none]">{hint}</Hint> : <Hint>{hint}</Hint>)}
       {/* (On a phone it is below the map, beside how the connection is, as the cards take the height.) */}
-      <LeaveRun g={g} first={onMap && plays && <FlyThere g={g} run={run} act={() => g.coop.fly()} className={g.online ? 'phone:fixed phone:bottom-2.5 phone:left-3' : undefined}>{g.online && run.picked[g.online.me] !== null ? 'Take it back' : 'Fly there'}</FlyThere>} />
+      <LeaveRun g={g} first={onMap && plays && <FlyThere g={g} run={run} act={() => g.coop.fly()} className={g.online ? 'phone:fixed phone:bottom-2.5 phone:left-[calc(env(safe-area-inset-left)+0.75rem)]' : undefined}>{g.online && run.picked[g.online.me] !== null ? 'Take it back' : 'Fly there'}</FlyThere>} />
     </Overlay>);
 }
 

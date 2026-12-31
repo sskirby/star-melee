@@ -432,7 +432,7 @@ test('the online status bar covers nothing on the match\'s screens', async ({ br
   await bothPaused(true, host, guest);
   const covered = (id: string) => guest.page.locator(id).evaluate((el) => {
     el.scrollTop = el.scrollHeight;
-    const bottom = Math.max(...[...el.children].filter((c) => !c.classList.contains('veil')).map((c) => c.getBoundingClientRect().bottom));
+    const bottom = Math.max(...[...el.children].map((c) => c.getBoundingClientRect().bottom));
     return { scrolls: el.scrollHeight > el.clientHeight, under: bottom - document.querySelector('#net-info')!.getBoundingClientRect().top };
   });
   const end = (won: boolean, p = guest) => p.page.evaluate((crew) => { const { coop } = window.starMelee; while (coop.run!.choosing) for (const i of [0, 1]) coop.run!.pick(i, 0); coop.fightOver({ crew }); }, won ? [5, 5, 0, 0] : [0, 0, 5, 5]);

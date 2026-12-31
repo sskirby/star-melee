@@ -141,6 +141,19 @@ test('the pause screen still scrolls from a little way in from the left edge', a
   expect(await refusedAt(page, '#pause', 15)).toBe(false);
 });
 
+// (Safari also cuts off what is in something that scrolls, however fixed it is, which Chromium doesn't.)
+test('on a phone with a notch the arena and the dimming of a pause reach the edges of the glass', async ({ page }) => {
+  const devtools = await page.context().newCDPSession(page);
+  await devtools.send('Emulation.setSafeAreaInsetsOverride', { insets: { left: 62, leftMax: 62, right: 62, rightMax: 62 } });
+  await openGame(page);
+  await page.evaluate(() => { const g = window.kirbyMelee; g.startMatch(); g.tick(1 / 60); g.togglePause(); });
+  const across = (sel: string) => page.locator(sel).evaluate((el) => { const { left, right } = el.getBoundingClientRect(); return [left, innerWidth - right]; });
+  expect(await across('#view')).toEqual([0, 0]);
+  expect(await across('.veil')).toEqual([0, 0]);
+  expect(await across('#pause')).toEqual([62, 62]);
+  expect(await page.locator('.veil').evaluate((el) => !!el.closest('[class*="overflow-"]'))).toBe(false);
+});
+
 test('a finger near the left edge of the menu may swipe back', async ({ page }) => {
   await openGame(page);
   expect(await refusedAt(page, '#menu')).toBe(false);

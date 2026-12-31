@@ -37,11 +37,14 @@ export const makerColor = ({ maker = '' }: { maker?: string }): string => MAKERS
 export function Overlay({ id, dim = 'light', clear, bar, dense, tight, top, children }: Children & { id: string; top?: boolean; dim?: 'light' | 'dark'; clear?: readonly Spot[]; bar?: boolean; dense?: boolean; tight?: boolean }) {
   const veil = dim === 'dark' ? 'bg-veil/55' : 'bg-veil/45';
   return (
-    <div id={id} className={cx('isolate absolute inset-0 flex flex-col items-center gap-3.5 overflow-y-auto pt-3', top ? 'justify-start' : 'justify-center-safe', bar ? 'pb-14' : 'pb-3', tight && 'low:gap-2', dense && cx('phone:gap-1.5 phone:pt-1.5', bar ? 'phone:scroll-pb-26' : 'phone:scroll-pb-14 phone:pb-1.5'))}>
-      {/* The dimming, behind what the overlay holds; `clear` cuts holes in it (and only in it). */}
-      <div className={cx('veil fixed inset-0 -z-10 backdrop-blur-[1px]', veil)} style={clear?.length ? holes(clear) : undefined} />
-      {children}
-    </div>);
+    <>
+      {/* The dimming, behind what the overlay holds; `clear` cuts holes in it (and only in it). Beside that and not in it: Safari cuts off what is in something that
+          scrolls, so on a phone with a notch it would end where the buttons may. */}
+      <div className={cx('veil fixed inset-0 backdrop-blur-[1px]', veil)} style={clear?.length ? holes(clear) : undefined} />
+      <div id={id} className={cx('isolate absolute inset-0 flex flex-col items-center gap-3.5 overflow-y-auto pt-3', top ? 'justify-start' : 'justify-center-safe', bar ? 'pb-14' : 'pb-3', tight && 'low:gap-2', dense && cx('phone:gap-1.5 phone:pt-1.5', bar ? 'phone:scroll-pb-26' : 'phone:scroll-pb-14 phone:pb-1.5'))}>
+        {children}
+      </div>
+    </>);
 }
 
 /** How far a hole in an overlay fades from clear to solid, in pixels. */
@@ -72,7 +75,7 @@ export const SmallLogo = () => <span className="font-black tracking-[3px]">STAR 
 
 /** A screen's headline, in a player's colour when one won. */
 export const Title = ({ color, small, children }: Children & { color?: Color; small?: boolean }) =>
-  <h1 className={cx('m-0 max-w-[96vw] text-center text-4xl tracking-[2px] wrap-anywhere' /* a player's name may be in it */, small && 'phone:text-2xl phone:leading-none')} style={color ? { color } : undefined}>{children}</h1>;
+  <h1 className={cx('m-0 max-w-[calc(96*var(--vw))] text-center text-4xl tracking-[2px] wrap-anywhere' /* a player's name may be in it */, small && 'phone:text-2xl phone:leading-none')} style={color ? { color } : undefined}>{children}</h1>;
 
 /** The line under a title. */
 export const Sub = ({ children }: Children) => <p className="m-0 opacity-80">{children}</p>;
@@ -304,7 +307,7 @@ export function SheetBox({ color, seeThrough, className, style, ...props }: Comp
 }
 
 /** A column of the menu, 380 px wide elsewhere, that makes room for the picked ships' cards beside the two: from 1280 px for cards with their stats in two columns. The same in all modes, so that switching moves nothing. */
-export const COLUMN_BESIDE_CARDS = 'min-[960px]:max-[1110px]:w-[calc(50vw-175px)] min-[1280px]:max-[1328px]:w-[calc(50vw-284px)] min-[1280px]:max-[1328px]:px-2.5';
+export const COLUMN_BESIDE_CARDS = 'min-[960px]:max-[1110px]:w-[calc(50*var(--vw)-175px)] min-[1280px]:max-[1328px]:w-[calc(50*var(--vw)-284px)] min-[1280px]:max-[1328px]:px-2.5';
 
 /** A scrolling column of cards. */
 export const CardList = ({ className, children, ref }: Children & { className: string; ref?: Ref<HTMLUListElement> }) =>

@@ -107,7 +107,7 @@ function Tweaks({ g }: GameProps) {
   const note = tweaksNote(g), may = mayEdit(g);
   if (g.overlay !== 'menu' || (!note && !may)) return null;
   return (
-    <Section title="Tweaks" className={cx(LOW, 'w-[900px] max-w-[96vw] shrink-0', !note && 'phone:[display:none]')}>
+    <Section title="Tweaks" className={cx(LOW, 'w-[900px] max-w-[calc(96*var(--vw))] shrink-0', !note && 'phone:[display:none]')}>
       <Row label={may ? 'Change the ships and the rules' : 'Ships and rules'} hint={<>{note && <span id="tweaks-note" className="text-gold">{note}</span>}{may && ' Online, everyone plays with the host\'s.'}</>}>
         {may && <Button id="btn-tweaks" onClick={() => g.openEditor()}>Open the tweaks editor</Button>}
       </Row>
@@ -125,7 +125,7 @@ export function SettingsPage({ g, wait }: GameProps & { wait?: ReactNode }) {
   const { batterySaver } = g.config.game.render, silent = g.sound.status === 'off'; // (the config has no sound at all)
   return (
     <SidePage g={g} id="settings" title="Settings" closeId="btn-settings-close" wait={wait}>
-      <div className="grid w-[900px] max-w-[96vw] shrink-0 grid-cols-1 gap-3 min-[640px]:grid-cols-2 phone:gap-2">
+      <div className="grid w-[900px] max-w-[calc(96*var(--vw))] shrink-0 grid-cols-1 gap-3 min-[640px]:grid-cols-2 phone:gap-2">
         <div className="flex flex-col gap-2.5 phone:gap-2">
           <Section title="You" className={cx(LOW, silent && 'flex-1')}><Row label="Your name" hint={isRude(g.myName) ? <span role="status" className="name-refused text-gold">Can't go on the leaderboard</span> : 'For online play and the leaderboard'}><PlayerNameBox g={g} id="settings-name" className="w-40 py-1" /></Row>
             {!g.touchOnly && <Row label="Keys" hint={KEY_LAYOUTS[settings().keyLayout].name}><Button id="btn-keys" onClick={() => g.openSidePage('keys')}>Change keys</Button></Row>}

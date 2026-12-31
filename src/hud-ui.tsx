@@ -65,7 +65,7 @@ export function Hud({ g, hidden, low }: GameProps & { hidden: boolean; low: bool
 }
 
 /** In a battle of the campaign the boxes leave room on a phone for the ark's buttons beside the pause button (ArkBar): for as long as it is fought, so that they don't change as those go. */
-const besideArk = (g: Game) => g.touchUi && (g.overlay === null || g.overlay === 'pause') && !!(g.setup?.help || g.world?.wayOut) && 'phone:[--least:130px] phone:[--widest:max(130px,min(50vw-10rem,11rem))]';
+const besideArk = (g: Game) => g.touchUi && (g.overlay === null || g.overlay === 'pause') && !!(g.setup?.help || g.world?.wayOut) && 'phone:[--least:130px] phone:[--widest:max(130px,min(calc(50*var(--vw))-10rem,11rem))]';
 
 /** The boxes of a melee: those of whoever flies from this screen as in a duel, the others small under one another on the right. A spectator has two small ones on each side. */
 function CrowdHud({ g, hidden, low, labelled }: GameProps & { hidden: boolean; low: boolean; labelled: number[] }) {
@@ -113,7 +113,7 @@ function HudPanel({ g, i, color, right = i > 0, small, spare, children }: GamePr
   const marked = marksShown(g.severalFly); // (wider by the mark, so that it takes nothing from the name)
   const edge = right ? 'border-r-3 border-r-(--pc) text-right' : 'border-l-3 border-l-(--pc)';
   return (
-    <div data-keep-clear data-panel className={cx(`p${i} rounded-md border border-line bg-space/60 px-2 ${small ? (marked ? 'w-[244px] py-1 phone:w-[min(144px,50vw-154px)]' : 'w-[230px] py-1 phone:w-[130px]') : (marked ? 'w-[274px]' : 'w-[260px]') + ' py-1.5 phone:w-max phone:max-w-(--widest,calc(50vw-36px)) phone:min-w-(--least,150px)'} phone:wrap-anywhere phone:py-1 transition-opacity duration-500 [&.dead]:opacity-35 data-behind:opacity-30`, edge, spare && '[@media(max-height:600px)]:[display:none]')}
+    <div data-keep-clear data-panel className={cx(`p${i} rounded-md border border-line bg-space/60 px-2 ${small ? (marked ? 'w-[244px] py-1 phone:w-[min(144px,calc(50*var(--vw))-154px)]' : 'w-[230px] py-1 phone:w-[130px]') : (marked ? 'w-[274px]' : 'w-[260px]') + ' py-1.5 phone:w-max phone:max-w-(--widest,calc(50*var(--vw)-36px)) phone:min-w-(--least,150px)'} phone:wrap-anywhere phone:py-1 transition-opacity duration-500 [&.dead]:opacity-35 data-behind:opacity-30`, edge, spare && '[@media(max-height:600px)]:[display:none]')}
          style={playerColor(color)}>
       {children}
     </div>);

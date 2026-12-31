@@ -97,7 +97,7 @@ export function renderFatal(container: HTMLElement, { title, message, store, rel
     <Overlay id="fatal">
       <div role="alert" className="flex flex-col items-center gap-3.5">
         <Title>{title}</Title>
-        <pre className="max-w-[80vw] rounded-md border border-danger bg-fatal p-3.5 whitespace-pre-wrap wrap-anywhere select-text">{message}</pre>
+        <pre className="max-w-[calc(80*var(--vw))] rounded-md border border-danger bg-fatal p-3.5 whitespace-pre-wrap wrap-anywhere select-text">{message}</pre>
       </div>
       {store && (
         <div className="flex flex-col items-center gap-2">
@@ -178,7 +178,7 @@ export function App({ g }: GameProps) {
         {((ov === null && !g.onlinePaused) || (g.replayed && !g.sidePage)) && <EdgePointers g={g} />}
         {ov === null && g.campaign.takeOvers.length > 0 && <TakingOver g={g} />}
         {ov === null && g.countdown && <StartCountdown g={g} />}
-        {ov === null && !g.onlinePaused && g.newRule && <Float id="fight-rule" at="bottom" className={cx('pointer-events-none w-max max-w-[60vw] border-gold bg-space/80 px-3.5 py-1.5 text-center text-sm phone:bottom-auto phone:max-w-[calc(100vw-22.5rem)] phone:py-1 phone:text-xs', g.touchUi ? 'bottom-34' /* over the clock and the frame rate */ : 'bottom-14', g.practice.on ? 'phone:top-27' : 'phone:top-14', (g.toastText || g.netWaiting()) && 'phone:[display:none]' /* (those have its place) */) /* (on a phone under the pause button, and the buttons for another ship, clear of the thumbs; between the ships' boxes) */}><b className="text-gold">{g.newRule.name}</b> {g.newRule.text}</Float>}
+        {ov === null && !g.onlinePaused && g.newRule && <Float id="fight-rule" at="bottom" className={cx('pointer-events-none w-max max-w-[calc(60*var(--vw))] border-gold bg-space/80 px-3.5 py-1.5 text-center text-sm phone:bottom-auto phone:max-w-[calc(100*var(--vw)-22.5rem)] phone:py-1 phone:text-xs', g.touchUi ? 'bottom-34' /* over the clock and the frame rate */ : 'bottom-14', g.practice.on ? 'phone:top-27' : 'phone:top-14', (g.toastText || g.netWaiting()) && 'phone:[display:none]' /* (those have its place) */) /* (on a phone under the pause button, and the buttons for another ship, clear of the thumbs; between the ships' boxes) */}><b className="text-gold">{g.newRule.name}</b> {g.newRule.text}</Float>}
         {/* (The menu stays as it is under the arena's panels, its lists where they were scrolled to.) */}
         {(!g.sidePage || g.pickingArena) && <div className="contents" inert={g.pickingArena}><Screen g={g} paused={paused} /></div>}
         {g.sidePage && <SidePages g={g} wait={paused && g.netWaiting() && <NetWait g={g} row className="bottom-0" />} />}
@@ -187,7 +187,7 @@ export function App({ g }: GameProps) {
         {g.netWaiting() && !g.onlinePaused && <NetWait g={g} leave={flying} className="pointer-events-none top-[40%] z-20 phone:top-18" />}
         {g.toastText && (
           <Float id="toast" at="top" onClick={closes && !g.toastAction ? () => { if (!getSelection()?.toString()) g.closeToast(); } : undefined} className={cx('flex max-w-[560px] items-center gap-3 border-danger bg-toast px-3.5 py-2', ov === 'menu' && (g.online ? 'phone:top-auto phone:bottom-26' : 'phone:top-auto phone:bottom-14') /* clear of the switches */,
-                                                               ov === null && g.touchUi && 'phone:max-w-[calc(100vw-22.5rem)]' /* between the ships' boxes */,
+                                                               ov === null && g.touchUi && 'phone:max-w-[calc(100*var(--vw)-22.5rem)]' /* between the ships' boxes */,
                                                                ov === null && g.touchUi && (g.campaign.mayAskArk || g.campaign.mayRetreat ? 'phone:top-22' /* under the ark's buttons */ : g.practice.on ? 'phone:top-27' /* under the buttons for another ship */ : 'phone:top-14' /* under the pause button */),
                                                                // While a room code is typed its box is at the top: the toast keeps out of the way, as long as the box is up.
                                                                '[body:has(#join-code[data-typing])_&]:top-auto [body:has(#join-code[data-typing])_&]:bottom-3')}>
@@ -218,7 +218,7 @@ export function App({ g }: GameProps) {
 const TakingOver = ({ g }: GameProps) => (
   <div id="taking-over" className={cx('pointer-events-none absolute left-1/2 z-10 flex -translate-x-1/2 flex-col gap-1.5', g.touchUi ? 'bottom-14 phone:top-24 phone:bottom-auto' : 'top-24 max-[760px]:top-auto max-[760px]:bottom-40')}>
     {g.campaign.takeOvers.map((t) => (
-      <div key={t.player} data-keep-clear className="w-max max-w-[max(10rem,calc(100vw-36rem))] self-center phone:max-w-[calc(100vw-22rem)] rounded-md border border-(--pc) bg-space/80 px-3.5 py-1.5 text-center font-semibold phone:text-sm" style={playerColor(g.colors[t.seat])}>
+      <div key={t.player} data-keep-clear className="w-max max-w-[max(10rem,calc(100*var(--vw)-36rem))] self-center phone:max-w-[calc(100*var(--vw)-22rem)] rounded-md border border-(--pc) bg-space/80 px-3.5 py-1.5 text-center font-semibold phone:text-sm" style={playerColor(g.colors[t.seat])}>
         {takeOverText(g, t)}
       </div>))}
   </div>);
@@ -358,7 +358,7 @@ function noteNews(g: Game): string {
  * way to do so now. `row`: the last two side by side, in fewer words. `leave`: with a button to leave. Esc makes it a box with a way to leave (Game.waitMenu).
  */
 const NetWait = ({ g, className, row, leave }: GameProps & { className: string; row?: boolean; leave?: boolean }) => (
-  <div id="net-wait" data-keep-clear className={cx('absolute left-1/2 flex w-max max-w-[96vw] -translate-x-1/2 flex-col items-center gap-2 text-center text-2xl font-bold text-gold [text-shadow:0_0_10px_var(--color-black)]',
+  <div id="net-wait" data-keep-clear className={cx('absolute left-1/2 flex w-max max-w-[calc(96*var(--vw))] -translate-x-1/2 flex-col items-center gap-2 text-center text-2xl font-bold text-gold [text-shadow:0_0_10px_var(--color-black)]',
                                    g.waitMenu && 'rounded-md border border-edge bg-space/90 px-6 py-4', className)}>
     {/* (Paused, this stands where the pause's own note was, so it also says why Resume is off.) */}
     {waitReason(g, row)}
@@ -403,8 +403,8 @@ function Menu({ g }: GameProps) {
       </div>
       {/* Fixed heights here and for what is under it, whatever the mode, so the menu doesn't jump when the mode or budget changes. In a window too short for it all, only what scrolls in there gives way: the ship lists, and the campaign's box. */}
       {/* (The options, which lie over a part of them, say them too.) */}
-      <p className={cx('intro m-0 w-[760px] max-w-[96vw] shrink-0 text-center text-sm opacity-75 narrow:text-xs narrow:leading-[14px] phone:[display:none] h-14 short:lg:h-10', introClass ?? 'short:lg:w-[960px]', optionsUp(g) && 'invisible')}>{intro(g)}</p>
-      <div id="players" className={cx('flex max-w-[96vw] gap-7 narrow:gap-3 min-[960px]:max-[1435px]:gap-3 phone:min-h-(--phone-least)! phone:w-full phone:max-w-none phone:flex-1 phone:gap-2 phone:px-2', columnsClass)} style={{ height: pickerHeight(g), minHeight: pickerHeight(g, 'min(46vh, 176px)'), '--phone-least': leastPhonePickerHeight(g) } as CSSProperties}>{columns(g)}</div>
+      <p className={cx('intro m-0 w-[760px] max-w-[calc(96*var(--vw))] shrink-0 text-center text-sm opacity-75 narrow:text-xs narrow:leading-[14px] phone:[display:none] h-14 short:lg:h-10', introClass ?? 'short:lg:w-[960px]', optionsUp(g) && 'invisible')}>{intro(g)}</p>
+      <div id="players" className={cx('flex max-w-[calc(96*var(--vw))] gap-7 narrow:gap-3 min-[960px]:max-[1435px]:gap-3 phone:min-h-(--phone-least)! phone:w-full phone:max-w-none phone:flex-1 phone:gap-2 phone:px-2', columnsClass)} style={{ height: pickerHeight(g), minHeight: pickerHeight(g, 'min(46vh, 176px)'), '--phone-least': leastPhonePickerHeight(g) } as CSSProperties}>{columns(g)}</div>
       {/* On a phone the buttons are always at the bottom, with the notes to their left and as much room for the gear and the sound button to their right. */}
       {/* (In a narrow window there is no room beside those, so they stay above them.) */}
       <div id="menu-bar" className={cx('relative flex w-full shrink-0 flex-col items-center gap-3.5 phone:sticky phone:bottom-0 phone:z-1 phone:bg-veil/90 phone:grid phone:w-full phone:grid-cols-[1fr_auto_1fr] phone:gap-3 phone:px-3', 'max-[960px]:pb-10 phone:pb-0' /* (there the corners reach under the buttons) */)}>
@@ -781,7 +781,7 @@ function NetInfo({ g, flying }: GameProps & { flying: boolean }) {
   if (flying) return rtt == null ? null : <Float id="net-info" at="bottom" className="border-line bg-space/65 px-2.5 py-1 text-xs">{pingText(rtt)}</Float>;
   return (
     // One line if it fits between the screen's edge and the buttons in the corner, so that they and Leave never overlap.
-    <Float id="net-info" at="bottom" className="flex w-max max-w-[calc(100vw-22rem)] max-[620px]:max-w-[calc(100vw-15rem)] items-center gap-2 border-line bg-space/65 py-1 pr-1.5 pl-2.5 text-xs">
+    <Float id="net-info" at="bottom" className="flex w-max max-w-[calc(100*var(--vw)-22rem)] max-[620px]:max-w-[calc(100*var(--vw)-15rem)] items-center gap-2 border-line bg-space/65 py-1 pr-1.5 pl-2.5 text-xs">
       <span className="select-text">{netInfoText(g.online)}</span> {!(g.touchUi && g.overlay === 'gauntlet' && !g.spectating) && <HoldButton g={g} action="hangUp" atOnce={matchOn ? undefined : () => g.leaveOnline()} id="btn-leave" className="px-2 py-0.5 text-xs">Leave</HoldButton>}
     </Float>);
 }

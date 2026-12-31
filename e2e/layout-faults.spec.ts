@@ -26,7 +26,7 @@ const PAGES: Record<string, [html: string, fault: string]> = {
   'a button that a list has to be scrolled to': ['<div style="height:60px;overflow:auto"><p style="height:90px"></p><button>Go</button></div>', ''],
   'words that scroll under a bar of buttons': ['<div style="position:absolute;inset:0;overflow:auto"><p style="margin:285px 0 200px">Far down</p><b style="position:sticky;bottom:0;display:block">Fight</b></div>', ''],
   'words shortened with an ellipsis': ['<p style="width:50px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">A long line of words</p>', ''],
-  'what lies under another screen': ['<div style="position:absolute;inset:0"><div class="veil"></div><button>Go</button></div><div style="position:absolute;inset:0"><div class="veil"></div><button>Back</button></div>', ''],
+  'what lies under another screen': ['<div class="veil"></div><div style="position:absolute;inset:0"><button>Go</button></div><div class="veil"></div><div style="position:absolute;inset:0"><button>Back</button></div>', ''],
 };
 
 for (const [what, [html, fault]] of Object.entries(PAGES)) {
@@ -37,7 +37,7 @@ for (const [what, [html, fault]] of Object.entries(PAGES)) {
 }
 
 test('what has to be scrolled is a fault where all of it should fit', async ({ page }) => {
-  await page.setContent('<!doctype html><div id="menu" style="position:absolute;inset:0;overflow:auto"><div class="veil"></div><p style="height:340px;margin:0"></p></div>');
+  await page.setContent('<!doctype html><div class="veil"></div><div id="menu" style="position:absolute;inset:0;overflow:auto"><p style="height:340px;margin:0"></p></div>');
   expect(await layoutFaults(page)).toEqual([]);
   expect(await layoutFaults(page, { fits: true })).toEqual(['#menu has to be scrolled, by 40']);
 });

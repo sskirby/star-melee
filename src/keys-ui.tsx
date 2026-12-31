@@ -115,7 +115,7 @@ export function KeysPage({ g, wait }: GameProps & { wait?: ReactNode }) {
   const { keyLayout, letters: printed } = settings(), { controls, game } = g.config;
   return (
     <SidePage g={g} id="keys" title="Keys" closeId="btn-keys-close" wait={wait}>
-      <div className="flex w-[900px] max-w-[94vw] shrink-0 flex-col gap-2">
+      <div className="flex w-[900px] max-w-[calc(94*var(--vw))] shrink-0 flex-col gap-2">
         <div className="grid grid-cols-1 gap-x-9 gap-y-2 rounded-lg border border-line bg-panel/85 px-4 py-2 min-[860px]:grid-cols-[3fr_2fr]">
           <Choice label="Layout" hint={KEY_LAYOUTS[keyLayout].what}>
             {(Object.keys(KEY_LAYOUTS) as KeyLayout[]).map((id) => <SwitchButton key={id} data-layout={id} pressed={keyLayout === id} onClick={() => g.pickKeyLayout(id)}>{KEY_LAYOUTS[id].name}</SwitchButton>)}
