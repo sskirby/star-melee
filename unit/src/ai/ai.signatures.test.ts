@@ -26,6 +26,26 @@ import {
 
 const shipped = loadConfig(readJson);
 
+test('the computer turns to the enemy for a Kamikaze before it starts its boost, whatever a decoy does', () => {
+  const thought = (angle: number, decoy = false) => {
+    const w = new World(weightless, [signed('iron_swarm'), byId('red_marlin')], { seed: 2 }),
+      [s, t] = w.ships;
+    w.time = 10;
+    Object.assign(s, { x: 0, y: 400, vx: 0, vy: 0, angle, crew: 2 });
+    Object.assign(t, { x: 200, y: 400, vx: 0, vy: 0 });
+    if (decoy) {
+      w.useAbility(t, 'secondary');
+      w.arena.place(w.drones[0], 0, 550);
+      assert.equal(w.lureOf(s), w.drones[0], 'its guns are for the decoy');
+    }
+    const { right, thrust, secondary } = new AIPilot(w, s).update();
+    return { right, thrust, secondary };
+  };
+  assert.deepEqual(thought(0.5), { right: true, thrust: true, secondary: false });
+  assert.deepEqual(thought(0), { right: false, thrust: true, secondary: true });
+  assert.deepEqual(thought(0, true), { right: false, thrust: true, secondary: true });
+});
+
 test('the computer flies its last few of a crew into the enemy with Kamikaze, and not with more left or behind a shield', () => {
   const charges = (
     crew: number,

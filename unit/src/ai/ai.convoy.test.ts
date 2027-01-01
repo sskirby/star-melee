@@ -11,7 +11,7 @@ import { damageTransport } from '../../../src/sim/convoy.ts';
 import { arcsOnTo } from '../../../src/sim/beams.ts';
 import { spawnProjectile } from '../../../src/sim/projectiles.ts';
 import type { ShipConfig } from '../../../src/config/types.ts';
-import { byId, run, weightless, withAbility, seated } from '../sim/arena.ts';
+import { byId, run, still, weightless, withAbility, seated } from '../sim/arena.ts';
 import { ability, readJson } from '../../support/helpers.ts';
 import { battle, until } from '../sim/convoy.set-up.ts';
 
@@ -40,6 +40,20 @@ test("every ship can hurt a transport, and an escort's own weapons do nothing to
       for (let k = 0; k < 120 * 15 && t.hp === 1000; k++) w.step(side ? [{}, { primary: true }] : [pilot.update(), {}]);
       assert.equal(t.hp < 1000, side === 0, `${cfg.id} of side ${side}`);
     }
+});
+
+test('the computer Basilica Dreadnought rams a transport where its straight course takes it, as gravity does not pull it', () => {
+  const w = new World(still, seated([byId('basilica_dreadnought'), B], { sides: [0, 1] }), {
+      seed: 2,
+      convoy: { side: 1, count: 1, spec: { ...spec, hp: 1e6, first: 0 } },
+    }),
+    [me, escort] = w.ships;
+  run(w, 0.1);
+  const [t] = w.transports;
+  Object.assign(t, { x: -1228, y: 490, vx: 110, vy: 0 });
+  Object.assign(escort, { x: 1500, y: -1000 });
+  Object.assign(me, { x: -1228, y: 340, vx: 0, vy: 0, angle: Math.PI / 2, energy: me.cfg.energy.max });
+  assert.equal(new AIPilot(w, me, 'hard').update().secondary, true);
 });
 
 /** A shot of the escort's right beside this ship. */

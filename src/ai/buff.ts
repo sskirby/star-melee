@@ -1,7 +1,7 @@
 // When the computer pilot starts a buff: a ram, an evasive field, a dead stop or a boost.
 
 import { fromDegrees, normAngle, times, turnIn, within, type Radians } from '../maths/angles.ts';
-import type { Ship, Target, World } from '../sim/sim.ts';
+import type { Ship, World } from '../sim/sim.ts';
 import type { BuffAbility } from '../config/types.ts';
 import type { Moving } from '../sim/entities.ts';
 import { shipsToCome } from '../sim/gates.ts';
@@ -38,24 +38,28 @@ export const buff: AbilityRules<BuffAbility> = {
 /** Start a buff (a ram, an evasive field, a dead stop or a boost)? Also steers a ram, through `sit`. */
 function wantBuff(pilot: AIPilot, ab: BuffAbility, sit: Situation, affordable: boolean): boolean {
   const s = pilot.ship;
-  const { enemy, target, distance, danger } = sit;
+  const { enemy, distance, danger } = sit;
+  // (A ram is for the ship itself, never for its decoy, which nothing bumps into: `distance` may be to that.)
+  const gap = enemy ? pilot.world.arena.distance(s, enemy) : Infinity;
   // Already charging: keep the prow on where we'd meet them, whether or not another charge is ready.
   if (ab.ramDamage && s.buff?.ab === ab) {
     sit.thrustOverride = true;
-    if (target) sit.ramHeading = chargeHeading(pilot.world, s, target);
+    if (enemy) sit.ramHeading = chargeHeading(pilot.world, s, enemy);
     return false;
   }
   // With too few of us left to live through a hard knock, charge them, with or without the energy for the boost.
-  if (enemy && !danger && distance <= RAM_DISTANCE && lastChargePays(pilot, ab, enemy, sit)) {
+  if (enemy && !danger && gap <= RAM_DISTANCE && lastChargePays(pilot, ab, enemy, sit)) {
     sit.thrustOverride = true;
     sit.ramHeading = pilot.world.arena.bearing(s, enemy);
-    return affordable && sit.noseWithin(KAMIKAZE_AIM);
+    return affordable && within(normAngle(sit.ramHeading - s.angle), KAMIKAZE_AIM);
   }
   if (!affordable) return false;
   if (ab.ramDamage) {
-    if (!target || danger || distance > RAM_DISTANCE || !chargeLands(pilot.world, s, ab, target)) return false;
+    if (!enemy || danger || gap > RAM_DISTANCE) return false;
+    const charging: Ship = { ...s, buff: { ab, t: ab.duration } };
+    if (!chargeLands(pilot, charging, ab, enemy)) return false;
     sit.thrustOverride = true;
-    sit.ramHeading = chargeHeading(pilot.world, s, target);
+    sit.ramHeading = chargeHeading(pilot.world, charging, enemy);
     return true;
   }
   if (ab.evadeChance) return incoming(pilot, EVADE_WARNING) || (guardLeft(s) < EVADE_WARNING && beamOnMe(pilot));
@@ -78,19 +82,20 @@ export function chargeHeading({ arena }: World, s: Ship, target: Moving): Radian
   );
 }
 
-/** Would a charge that starts now, the turn to them included, hit this target hard enough to hurt before it runs out, if they only coast? */
-function chargeLands(w: World, s: Ship, ab: BuffAbility, target: Target): boolean {
-  const us: Ship = { ...s, buff: { ab, t: ab.duration } },
-    { x, y, vx, vy, r } = target,
-    them = { x, y, vx, vy, r };
-  const turn = turnIn(times(s.cfg.turnRate, statMultiplier(us, 'turnMultiplier')), RAM_FORECAST_STEP),
+/** Would our ship, as it will be while it charges, hit this enemy, the turn to them included, hard enough to hurt before it runs out, if they only coast? */
+function chargeLands(pilot: AIPilot, charging: Ship, ab: BuffAbility, enemy: Ship): boolean {
+  const w = pilot.world,
+    us = { ...charging },
+    them = { ...enemy },
+    theyFall = !pilot.isTransport(enemy) && !enemy.buff?.ab.ignoreGravity; // (a rock falls too, but hardly in this time)
+  const turn = turnIn(times(us.cfg.turnRate, statMultiplier(us, 'turnMultiplier')), RAM_FORECAST_STEP),
     solid = w.solidBodies();
   for (let t = 0; t < ab.duration; t += RAM_FORECAST_STEP) {
     const heading = chargeHeading(w, us, them);
     us.angle = turnToward(us.angle, heading, turn);
     if (within(normAngle(heading - us.angle), THRUST_CONE)) burnEngine(w, us, us, RAM_FORECAST_STEP);
     flyOn(w, us, !ab.ignoreGravity, RAM_FORECAST_STEP);
-    flyOn(w, them, true, RAM_FORECAST_STEP);
+    flyOn(w, them, theyFall, RAM_FORECAST_STEP);
     if (solid.some((b) => w.arena.touching(us, b))) return false;
     if (!w.arena.touching(us, them)) continue;
     const apart = w.arena.distance(us, them) || 1;

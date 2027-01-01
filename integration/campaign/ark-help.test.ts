@@ -279,7 +279,7 @@ test('other fights have no ark, and neither has the next battle an old call', as
 test('a replay of a fight that the crew flew has the crate it called for, seen by the pilots at the same moment', async () => {
   const { p, world } = await flown({ crewFlies: true, safe: false }),
     recording = p.game.recording!;
-  p.tickUntil(() => p.game.campaign.help === 'used', 60 * 60);
+  p.tickUntil(() => world.powerUps.some((one) => one.sent), 60 * 60);
   p.tick(120);
   assert.equal(p.game.state, 'playing');
   const replay = new Replay(recording);
