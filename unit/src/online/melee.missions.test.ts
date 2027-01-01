@@ -9,7 +9,8 @@ import { SKILLS } from '../../../src/config/skill.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { readJson } from '../../support/helpers.ts';
 import { lose, online, atTheKraken } from './missions.set-up.ts';
-import { all, ready, playToTheEnd, nothingSaved, sides } from './melee.set-up.ts';
+import { all, ready, playToTheEnd, nothingSaved } from './melee.set-up.ts';
+import { sides } from '../melee/seats.set-up.ts';
 const loaded = loadConfig(readJson),
   {
     missions: { list },

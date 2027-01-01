@@ -21,7 +21,7 @@ import {
   bothTakeFirst,
 } from './online-room.ts';
 import type { TweakFiles } from '../../../src/config/types.ts';
-import { budgets } from './melee.set-up.ts';
+import { budgets } from '../melee/seats.set-up.ts';
 
 beforeEach(() => {
   newPage();

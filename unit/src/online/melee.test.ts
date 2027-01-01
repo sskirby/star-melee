@@ -10,9 +10,10 @@ import type { FakeGame } from './fakes/game.ts';
 import type { NetMessage } from '../../../src/online/protocol.ts';
 import type { TweakFiles } from '../../../src/config/types.ts';
 import { atStep } from './steps.set-up.ts';
-import { all, ready, budgets } from './melee.set-up.ts';
+import { all, ready } from './melee.set-up.ts';
 import { outOfShips } from '../sim/arena.ts';
 import { addWatcher, playOnly } from './online-room.ts';
+import { budgets } from '../melee/seats.set-up.ts';
 
 /** A room with this many people, where the host has just picked a melee. */
 async function melee(

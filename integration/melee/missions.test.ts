@@ -7,8 +7,8 @@ import type { MatchFlow } from '../../src/match/match-flow.ts';
 import type { Fight } from '../../src/sim/fight.ts';
 import { NORMAL_CUSTOM, type CustomHazards } from '../../src/sim/world/custom-hazards.ts';
 import { lose, atTheKraken } from '../../unit/src/online/missions.set-up.ts';
-import { sides } from '../../unit/src/online/melee.set-up.ts';
 import { pve, toTheEnd } from '../support/melee-game.ts';
+import { sides } from '../../unit/src/melee/seats.set-up.ts';
 
 const { rematchCrowdNote } = await import('../../src/melee/ui/melee-ui.tsx'); // (once bare-game.ts can read it)
 

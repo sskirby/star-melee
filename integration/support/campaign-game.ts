@@ -10,6 +10,7 @@ import type { Ship } from '../../src/sim/world/entities.ts';
 import type { Fight } from '../../src/sim/fight.ts';
 import { unhurt } from '../../unit/src/sim/arena.ts';
 import { wellEquipped } from '../../unit/src/campaign/equipped.ts';
+import { placeOf } from '../../unit/src/campaign/state.set-up.ts';
 
 export const KEPT = 'starMelee.campaign';
 
@@ -168,7 +169,7 @@ export function battleAt(
   kind: string,
   { guards, option = 0, crewFlies }: { guards?: string[]; option?: number; crewFlies?: boolean } = {},
 ) {
-  const at = c.state.places.find((x) => x.kind === kind)!;
+  const at = placeOf(c, kind);
   c.state.terrain = []; // (no ambush)
   c.state.ark = { row: at.row, col: at.col };
   if (guards) at.guards = [guards];

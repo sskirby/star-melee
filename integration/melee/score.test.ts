@@ -9,7 +9,8 @@ import { packTally } from '../../src/match/tally.ts';
 import type { Fight } from '../../src/sim/fight.ts';
 import type { FakeGame } from '../../unit/src/online/fakes/game.ts';
 import { addWatcher } from '../../unit/src/online/online-room.ts';
-import { all, sides } from '../../unit/src/online/melee.set-up.ts';
+import { all } from '../../unit/src/online/melee.set-up.ts';
+import { sides } from '../../unit/src/melee/seats.set-up.ts';
 
 /** These players lose the ship they fly, which is the last of their team. */
 function loseAll(w: Fight, ...who: number[]): void {

@@ -253,8 +253,8 @@ their failures and totals. Keep new tools that way. If you don't know how much a
   (`choosing()`: the first fight is won and the offers are up), so that each test begins where its behaviour does. See `integration/gauntlet/coop.test.ts`.
 - **No logic in a test, and readable before short.** A helper doesn't branch on a flag to set up another situation: that is two helpers, or a line in one of the tests.
   Repeat the calls of high-level helpers in as many tests as need them. What a row or a helper takes has one shape, never "an id or a whole config".
-- **Compare words with plain strings.** For the screens of the real game: `p.assertSays(id, ...parts)` (in that order), `p.assertNeverSays`, `p.title(id)`
-  and `p.facts()` (`integration/support/bare-game.ts`). Elsewhere `assertSays` and `assertStarts` (`unit/support/says.ts`), or `assert.equal`. A regex is for a real pattern, and short.
+- **Compare words with plain strings.** For the screens of the real game: `p.assertSays(id, ...parts)` (in that order), `p.assertStarts`, `p.assertNeverSays`, `p.title(id)`
+  and `p.facts()` (`integration/support/bare-game.ts`). Elsewhere `assert.equal`, `assertSays` and `assertStarts` (`unit/support/says.ts`), or `includes` with the text as the message. A regex is for a real pattern, and short.
   Reading the HTML goes in a named helper (`highlighted(p)`).
 - **The same check on many inputs** is a table and a loop that makes a test of each, with its own name (`ODD` in `unit/src/campaign/rival.test.ts`).
 - When you split a test, keep every check it made. What gets lost easily: a value that was read *before* the event (points before the lost

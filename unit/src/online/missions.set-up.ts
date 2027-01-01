@@ -1,17 +1,16 @@
 // Missions played online, for the tests of them.
-import { room, type Room } from './room.ts';
+import { type Room } from './room.ts';
 import type { Fight } from '../../../src/sim/fight.ts';
 import { outOfShips } from '../sim/arena.ts';
 import { all, ready } from './melee.set-up.ts';
 import type { Skill } from '../../../src/config/types.ts';
-import { addWatcher } from './online-room.ts';
+import { roomOf } from './online-room.ts';
 /** Nobody of this side is left, nor to come. */
 export const lose = (w: Fight, side: number) => outOfShips(w, ...w.ships.filter((s) => s.side === side));
 
 /** A room of this many, where the host has picked PvE. */
 export async function online(people: number): Promise<Room> {
-  const r = await room();
-  for (let i = 2; i < people; i++) await addWatcher(r);
+  const r = await roomOf(people);
   for (const g of all(r)) g.seating.mission = { id: 'flagship', level: 'normal' }; // (not what an earlier test left behind)
   r.host.setMode('melee');
   r.host.seating.setSides('pve');

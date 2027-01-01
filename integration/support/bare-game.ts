@@ -31,7 +31,7 @@ import type { Fight } from '../../src/sim/fight.ts';
 import type { NetMessage } from '../../src/online/protocol.ts';
 import type { TweakFiles } from '../../src/config/types.ts';
 import { HudUpdates } from '../../src/ui/hud.ts';
-import { assertSays, assertStarts } from '../../unit/support/says.ts';
+import { whatIsMissing } from '../../unit/support/says.ts';
 
 // Node runs .ts by stripping the types, but doesn't read the JSX of .tsx files.
 const SRC = new URL('../../src/', import.meta.url);
@@ -256,12 +256,15 @@ export class BareGame {
 
   /** Fail unless the element with this id says each of these, as written here and in this order. */
   assertSays(id: string, ...parts: string[]): void {
-    assertSays(this.text(id), ...parts);
+    const missing = whatIsMissing(this.text(id), parts);
+    assert.ok(missing === undefined, `${id}: ${missing}`);
   }
 
   /** ...and begins with the first of them. */
   assertStarts(id: string, start: string, ...then: string[]): void {
-    assertStarts(this.text(id), start, ...then);
+    const text = this.text(id);
+    assert.ok(text.startsWith(start), `${id} does not start "${start}": ${text}`);
+    this.assertSays(id, start, ...then);
   }
 
   /** Fail if the element with this id says any of these. */

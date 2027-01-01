@@ -4,8 +4,8 @@ import { destroy, seated, unhurt, until } from '../../unit/src/sim/arena.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, words, type BareGame } from '../support/bare-game.ts';
-import { allPaused, pause, addWatcher } from '../../unit/src/online/online-room.ts';
-import { browser, meet, room, type Room } from '../../unit/src/online/room.ts';
+import { allPaused, pause, addWatcher, roomOf } from '../../unit/src/online/online-room.ts';
+import { browser, meet, type Room } from '../../unit/src/online/room.ts';
 import { SPECTATOR } from '../../src/online/protocol.ts';
 import { parseLocalChoices } from '../../src/match/choices.ts';
 import { hashWorld } from '../../src/sim/netstate.ts';
@@ -19,8 +19,9 @@ import type { NetMessage, Received } from '../../src/online/protocol.ts';
 import { checkStart } from '../../src/online/received-checks.ts';
 import type { MatchFlow } from '../../src/match/match-flow.ts';
 import { assertSays, assertStarts } from '../../unit/support/says.ts';
-import { all, ready, sides } from '../../unit/src/online/melee.set-up.ts';
+import { all, ready } from '../../unit/src/online/melee.set-up.ts';
 import { teams } from '../support/melee-game.ts';
+import { sides } from '../../unit/src/melee/seats.set-up.ts';
 
 const panels = (p: BareGame) => p.all('data-side="').map(words);
 const pilots = (p: BareGame) => p.all('data-player="').map(words);
@@ -532,8 +533,7 @@ test("gates are in their team's colours", async () => {
 
 /** A room of this many, where the host has picked a melee of two teams. */
 async function online(people: number): Promise<Room> {
-  const r = await room();
-  for (let i = 2; i < people; i++) await addWatcher(r);
+  const r = await roomOf(people);
   r.host.setMode('melee');
   r.host.seating.setSides('teams');
   r.settle();

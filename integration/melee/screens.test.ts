@@ -323,7 +323,7 @@ async function hostWaits() {
   theseReady(r, everyone);
   r.run(20);
   lose(r, p, [1, 2]);
-  assertStarts(p.text('over'), 'You win!');
+  p.assertStarts('over', 'You win!');
   p.game.startMatch();
   r.settle();
   return { p, r };
@@ -442,7 +442,7 @@ test('by touch a guest can leave a fight that stands still', async () => {
   freeze(r.host as FakeGame);
   r.run(200);
   touchTheScreen(p);
-  assertStarts(p.text('net-wait'), 'Waiting for Ana...');
+  p.assertStarts('net-wait', 'Waiting for Ana...');
   assert.ok(p.shows('btn-wait-leave'));
 });
 

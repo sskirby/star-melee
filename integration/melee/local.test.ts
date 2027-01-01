@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import { openGame, teamTweaker, type BareGame } from '../support/bare-game.ts';
 import { parseLocalChoices } from '../../src/match/choices.ts';
 import { assertStarts } from '../../unit/support/says.ts';
-import { budgets } from '../../unit/src/online/melee.set-up.ts';
 import { melee } from '../support/melee-game.ts';
+import { budgets } from '../../unit/src/melee/seats.set-up.ts';
 
 /** A melee with player 2 in the second seat, ahead of the two computers. */
 async function withPlayer2() {
