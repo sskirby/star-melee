@@ -84,6 +84,7 @@ test('a run of two that was not played like that does not count', async () => {
     partner = sent.partner!;
   const play = (change: Partial<SentRun>) => playRun(config, { ...sent, ...change });
   assert.throws(() => play({ partner: { ...partner, keys: 'AAAA' } }), /the keys of one go on/);
+  assert.throws(() => play({ keys: 'AAAA', partner: { ...partner, keys: 'AAAA' } }), /the keys end before/);
   assert.throws(() => play({ partner: { ...partner, picks: [] } }), /not offered/);
   assert.throws(() => play({ partner: { ...partner, picks: [...partner.picks, 0] } }), /the run ends before/);
   assert.throws(() => play({ partner: { ...partner, ship: 'death_star' } }), /no such ship/);

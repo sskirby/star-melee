@@ -553,6 +553,16 @@ for (const kind of ['tug', 'convoy', 'tow'] as const) {
   });
 }
 
+test('a duel has no team goal, though two teams had one before it', async () => {
+  const o = await opened(),
+    { game } = o.p;
+  game.setMode('melee');
+  game.seating.setSides('teams');
+  game.setMode('duel');
+  game.startMatch();
+  assert.equal(quit(o).team_goal, 'not-applicable');
+});
+
 test('a mission whose ship to protect was destroyed is lost, not drawn', async () => {
   const { p, sent } = await melee('pve', (g) => g.game.seating.setMission({ id: 'jump-ship' })),
     world = p.game.world!;
@@ -569,6 +579,14 @@ test('a mission against the computer says which, and how hard', async () => {
     [m.melee_sides, m.difficulty, m.fights[0].mission_id],
     ['pve', mission.level, o.p.game.melee.mission?.id ?? mission.id],
   );
+});
+
+test('in tweaked missions, the name of the one that is flown is not sent', async () => {
+  const o = await opened({ tweaks: { 'config/missions.json': { wards: { hp: 9 } } as never } });
+  o.p.game.setMode('melee');
+  o.p.game.seating.setSides('pve');
+  o.p.game.startMatch();
+  assert.equal(quit(o).fights[0].mission_id, 'tweaked');
 });
 
 test('a fight that the computer flies alone says so', async () => {
@@ -605,6 +623,31 @@ test('a gauntlet says what each stop is', async () => {
   const { stop } = game.gauntlet.run!;
   game.quitMatch();
   assert.equal(sent[0].fights[0].gauntlet_stop_kind, stop.kind);
+});
+
+test('a mission on the way of a gauntlet is named', async () => {
+  const o = await opened(),
+    { game } = o.p,
+    { gauntlet } = game.config,
+    [mission] = gauntlet.missions;
+  gauntlet.missions = [mission];
+  gauntlet.fights[0].stops = ['mission'];
+  game.setMode('gauntlet');
+  game.startMatch();
+  assert.equal(quit(o).fights[0].mission_id, mission.id);
+});
+
+test('in a tweaked game, the names of upgrades are not sent', async () => {
+  const o = await opened({ tweaks: { 'config/game.json': { physics: { absoluteMaxSpeed: 899 } } } }),
+    { game } = o.p;
+  game.setMode('gauntlet');
+  game.startMatch();
+  game.gauntlet.run!.upgrades.push(graftOf(game.ship('iron_swarm'))!);
+  o.p.destroy(1);
+  onToTheNextFight(o.p);
+  const names = quit(o).fights[1].ships[0].upgrade_ids_json;
+  assert.ok(names.length > 0);
+  assert.deepEqual([...new Set(names)], ['tweaked']);
 });
 
 test('of several grafts, only the one that is on the ship is named', async () => {

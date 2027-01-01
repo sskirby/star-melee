@@ -18,6 +18,12 @@ const NAMES = [
   ["the host doesn't bring back a guest's name that was left out", HOST, 'Ann', ['Cleo', undefined]],
   ['a guest whose name was left out puts a new one beside that of the host', GUEST, 'Ann', ['Ann', 'Cleo']],
   ['an & in a name is no second player', HOST, 'A & B & Ben', ['Cleo', 'Ben']],
+  [
+    'with an & in a name, a changed name of the guest cannot be told, so the old one stays',
+    HOST,
+    'A & B & Zed',
+    ['Cleo', 'Ben'],
+  ],
   ['a run under a placeholder gets the names it was sent with', HOST, undefined, ['Cleo', 'Ben']],
   ['the guest keeps a name that the host has only given since', GUEST_OF_NOBODY, 'Ann & Ben', ['Ann', 'Cleo']],
   ['a guest who never knew the name of the host leaves a placeholder alone', GUEST_OF_NOBODY, undefined, null],

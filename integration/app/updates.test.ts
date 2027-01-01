@@ -189,10 +189,11 @@ test('a player whose tweaks are on gets the newer release too', async (t) => {
 });
 
 /** Set off on a campaign, and go back to the menu. */
-const beganCampaign = ({ game }: BareGame) => {
-  game.setMode('campaign');
-  game.campaign.startNew(1);
-  game.showMenu();
+const beganCampaign = (p: BareGame) => {
+  p.game.setMode('campaign');
+  p.game.campaign.startNew(1);
+  p.tick(); // (a player sees the map for a frame at least, without which the menu may not be drawn anew)
+  p.game.showMenu();
 };
 
 test('a campaign that is saved does not stop it', async (t) => {
@@ -293,6 +294,14 @@ test('it asks again soon if the connection was not back yet', async (t) => {
   site.onAsked = () => {};
   await wait(10_000);
   assert.equal(reloads(), 1);
+});
+
+test('it gives the connection ten seconds to come back before it asks again', async (t) => {
+  const { site, wait } = await opened(t);
+  NO_ANSWER['there is no connection'](site);
+  await wait(LEFT_ALONE_MS);
+  await wait(9999);
+  assert.equal(site.asked, 1);
 });
 
 test('without a connection it soon asks no more often than usual', async (t) => {

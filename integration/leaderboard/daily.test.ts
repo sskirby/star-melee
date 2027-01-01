@@ -10,6 +10,7 @@ import { DAYS_KEPT, dayName, type DayRun } from '../../src/leaderboard/day.ts';
 import { readDay } from '../../src/leaderboard/daily.ts';
 import { GauntletRun } from '../../src/gauntlet/gauntlet.ts';
 import { playRun } from '../../src/leaderboard/gauntlet-replay.ts';
+import type { SentMatch } from '../../src/match/match-usage.ts';
 import { asSentRun, type SentRun, type ShownRun } from '../../src/leaderboard/sent-run.ts';
 
 const DAY = 20811,
@@ -163,6 +164,20 @@ test("back from today's run, a run of one's own has the ship that was picked", a
   game.gauntlet.setToday(false);
   game.startMatch({ seed: 5 });
   assert.deepEqual([game.gauntlet.run!.base.id, game.gauntlet.run!.seed, game.gauntlet.runOf], ['red_marlin', 5, null]);
+});
+
+test("the usage service is told that it was today's run", async () => {
+  const p = await openToday(),
+    sent: SentMatch[] = [];
+  p.game.sendUsage = (match) => {
+    sent.push(match);
+  };
+  p.game.startMatch();
+  p.game.quitMatch();
+  assert.deepEqual(
+    sent.map((m) => m.other_changed_options_json),
+    [{ dailyRun: true }],
+  );
 });
 
 /** The upgrades that are offered after each win, in a run of today's ship where these offers are taken. */

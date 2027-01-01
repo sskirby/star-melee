@@ -1,8 +1,9 @@
 // What a player who has no ship left in a melee is told, and how they get to the result. (Who has none left:
 // unit/src/sim/gates/gates.test.ts.)
+import { clearReports, counted } from '../../unit/src/telemetry/fakes/reports.ts'; // (first: see there)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { openGame, type BareGame } from '../support/bare-game.ts';
+import { asInABrowser, openGame, type BareGame } from '../support/bare-game.ts';
 import { hashWorld } from '../../src/sim/netstate.ts';
 
 /** A free for all on, with this many people among the four. */
@@ -127,6 +128,40 @@ test('a skip begins the sounds anew, so that none is of what went on unheard', a
   assert.equal(fresh.mock.callCount(), 1);
 });
 
+test('nothing that happens on the way to a skipped result is heard', async (t) => {
+  const p = await out(),
+    heard = t.mock.method(p.game.sound, 'onEvent');
+  p.press('Enter');
+  over(p);
+  assert.equal(heard.mock.callCount(), 0);
+});
+
+test('the engines are silent during a skip', async (t) => {
+  const p = await out(),
+    engines = t.mock.method(p.game.sound, 'update');
+  p.press('Enter');
+  p.tick();
+  assert.equal(p.game.skipping, true);
+  assert.equal(engines.mock.callCount(), 0);
+});
+
+test('a skip is counted', async () => {
+  const p = await out();
+  clearReports();
+  p.press('Enter');
+  assert.deepEqual(counted, ['melee/skipped']);
+});
+
+test('the frames of a skip, each as slow as it may be, are no part of the frame rate that is reported', async (t) => {
+  asInABrowser(t);
+  const p = await out(),
+    { frames } = p.game.matchStats!;
+  p.press('Enter');
+  p.game.frame(p.game.last + 1000 / 60);
+  assert.equal(p.game.skipping, true);
+  assert.equal(p.game.matchStats!.frames, frames);
+});
+
 test('looking away does not pause a skip', async () => {
   const p = await out();
   p.press('Enter');
@@ -153,6 +188,11 @@ test('a skip is not held up by the countdown after a pause', async () => {
   assert.ok(p.game.world!.time > time);
 });
 
+test('the button to the result says that Enter does it too', async () => {
+  const p = await out();
+  assert.deepEqual(p.buttons('out-note'), ['See the result (Enter)']);
+});
+
 /** Player 1 fires with Enter. */
 const ENTER_FIRES = {
   'config/controls.json': {
@@ -177,6 +217,14 @@ test('an Enter meant for the skip starts no rematch on a fight that has just end
   assert.equal(p.game.state, 'over');
 });
 
+test('Enter starts a rematch at once for a player who still had a ship', async () => {
+  const p = await fighting();
+  p.strikeOut(1, 2, 3);
+  over(p);
+  p.press('Enter');
+  assert.equal(p.game.state, 'playing');
+});
+
 test('a skip that is paused still draws its picture, as any pause does', async (t) => {
   const p = await out();
   p.press('Enter');
@@ -185,6 +233,12 @@ test('a skip that is paused still draws its picture, as any pause does', async (
   const drawn = t.mock.method(p.game.renderer, 'render');
   p.tick(3);
   assert.ok(drawn.mock.callCount() > 0);
+});
+
+test('by touch the flight controls are there while the player has a ship', async () => {
+  const p = await fighting(1, { touch: true });
+  p.tick();
+  assert.ok(p.shows('touch-controls'));
 });
 
 test('by touch the flight controls make way for the button to the result', async () => {

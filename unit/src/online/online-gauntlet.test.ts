@@ -1686,3 +1686,9 @@ test('a guest who is back between two fights tells the usage service that the ru
   r.hostLink.drop();
   assert.deepEqual(matchesTold(await backAgain(r)), ['match-went-on']);
 });
+
+test('a guest whose host is gone tells the usage service that they are on their way back', async () => {
+  const r = await run();
+  r.hostLink.drop();
+  assert.ok(r.guest.steps.some((s) => s.step_name === 'coming-back'));
+});

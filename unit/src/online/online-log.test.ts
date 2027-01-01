@@ -497,6 +497,13 @@ test('a guest who is back in the match is told by both', async () => {
   assert.deepEqual([steps(r.host), steps(r.guest)], [['joined (came-back)', 'match-went-on'], ['match-went-on']]);
 });
 
+test('a match that goes on is told of by its id', async () => {
+  const { host } = await cameBack(),
+    wentOn = host.steps.find((s) => s.step_name === 'match-went-on')!;
+  assert.ok(host.online!.sharedMatchId);
+  assert.equal(wentOn.shared_online_match_id, host.online!.sharedMatchId);
+});
+
 test('a host whose page reloaded tells once that the match goes on', async () => {
   const r = await dueling(),
     host = await browser();
@@ -542,6 +549,13 @@ test('a guest whose page closes is told apart from one who leaves', async () => 
   r.guest.online!.close(true);
   r.settle();
   assert.equal(steps(r.host)[0], 'other-left (page-closed-in-match)');
+});
+
+test('a goodbye because the releases differ is not told as the other one leaving', async () => {
+  const r = await dueling();
+  r.hostLink.send({ type: 'bye', outdated: true });
+  r.settle();
+  assert.ok(!steps(r.guest).some((s) => s.startsWith('other-left')), `${steps(r.guest)}`);
 });
 
 test('another player who sends far too much is told', async () => {
