@@ -139,7 +139,7 @@ const Row = ({ label, hint, shares, children }: RowProps & { children: ReactNode
     aria-label={label}
     className={cx(
       'flex min-h-10 low:min-h-9 flex-wrap items-center gap-x-4 phone:min-h-8 phone:gap-x-2',
-      shares && 'flex-auto gap-x-2',
+      shares && 'flex-auto',
     )}
   >
     <div className={cx('flex-1', !shares && 'min-w-20')}>

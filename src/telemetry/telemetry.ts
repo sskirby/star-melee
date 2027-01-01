@@ -231,8 +231,10 @@ const privateParts = new Set<string>();
 export function keepPrivate(address: string): void {
   if (!URL.canParse(address, location.href)) return;
   const { host, pathname, search } = new URL(address, location.href);
-  for (const part of [address, host + pathname, pathname, search]) if (part.length > 1) privateParts.add(part);
-  if (host !== location.host) privateParts.add(host);
+  if (host === location.host) return; // (what is on our own site is no secret)
+  // A short one says little, and would be taken out of the middle of our own addresses.
+  for (const part of [address, host + pathname, pathname, search]) if (part.length > 8) privateParts.add(part);
+  if (/[.:]/.test(host)) privateParts.add(host);
 }
 
 /** Any text with the names of players' own ships taken out (also of the hull gallery's address: ?only=), and invite codes: of an address, or of PeerJS's name for a room (net.json roomPrefix + CODE), which its errors quote. */

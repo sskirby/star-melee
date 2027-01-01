@@ -272,6 +272,14 @@ test("what Sentry notes of the requests for a player's own file does not say whe
   for (const part of ['own.example', 'mine', 'song', 'secret']) assert.ok(!noted.includes(part), noted);
 });
 
+for (const address of ['C:\\Music\\song.mp3', 'a:b', './a', 'https://own.example.net/s'])
+  test(`what else is reported can still be read when a player's own piece is ${address}`, async (t) => {
+    const { at } = music(t, { menu: address }, unreachable);
+    await at('menu');
+    const request = { url: 'http://localhost/star-melee/assets/game.js' };
+    assert.deepEqual(options.beforeBreadcrumb(request), request);
+  });
+
 test("the address of a player's own file is not reported", async (t) => {
   clearReports();
   const { at } = music(t, { menu: OWN }, unreachable);
