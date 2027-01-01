@@ -2,9 +2,17 @@
 // service draws the runs and says which day it is (services/leaderboard/worker.ts), so a player's clock may be wrong.
 
 import { firstKept, type DayRun } from './day.ts';
-import { dayAddress, saidIn, ServiceTrouble, shownRuns } from './leaderboard.ts';
+import {
+  areIds,
+  askService,
+  dayAddress,
+  saidIn,
+  ServiceTrouble,
+  shownRuns,
+  TroubleReports,
+  whole,
+} from './leaderboard.ts';
 import type { ShownRun } from './sent-run.ts';
-import { reportError, reportPlayerProblem } from '../telemetry/telemetry.ts';
 
 /** What the service says of a day: `run` is null if nobody flew then. */
 export interface DayList {
@@ -12,30 +20,23 @@ export interface DayList {
   runs: readonly ShownRun[];
 }
 
-/** How long to wait for an answer. */
-const GIVE_UP_MS = 15_000;
 /** How long to wait before asking for today's run again, by how often it failed: a menu may stay open for days. */
 const RETRY_MS = [10_000, 60_000, 300_000, 600_000];
 
-const whole = (n: unknown): n is number => Number.isSafeInteger(n) && (n as number) >= 0;
+/** Has it all that a day's run is made of? */
+const isDayRun = (run: Partial<DayRun>): boolean =>
+  whole(run.day) &&
+  whole(run.seed) &&
+  typeof run.ship === 'string' &&
+  areIds(run.opponents) &&
+  run.opponents.length > 0 &&
+  (run.partner === undefined || typeof run.partner === 'string');
 
 /** The service's answer, checked. Throws if it makes no sense. */
 export function readDay(answer: unknown, two = false): DayList & { today: number; left: number } {
   const { today, left, run } = (answer ?? {}) as { today?: unknown; left?: unknown; run?: Partial<DayRun> | null };
   if (!whole(today) || !whole(left) || run === undefined) throw new Error('No day');
-  if (
-    run &&
-    !(
-      whole(run.day) &&
-      whole(run.seed) &&
-      typeof run.ship === 'string' &&
-      Array.isArray(run.opponents) &&
-      run.opponents.length &&
-      run.opponents.every((id) => typeof id === 'string') &&
-      (run.partner === undefined || typeof run.partner === 'string')
-    )
-  )
-    throw new Error('No run of the day');
+  if (run && !isDayRun(run)) throw new Error('No run of the day');
   // (A service from before there were days for two gives the run of one. That is mended within minutes, as both come with the same release.)
   if (two && run && !run.partner) throw new ServiceTrouble('No run for two');
   return { today, left, run: run as DayRun | null, runs: shownRuns(answer) };
@@ -57,7 +58,7 @@ export class Daily {
   /** So many tries failed since the last that didn't, and no other is made by itself before this time. */
   private failures = 0;
   private waitUntil = 0;
-  private readonly reported = new Set<string>();
+  private readonly troubles = new TroubleReports();
   private readonly changed: () => void;
   /** Done before a list is seen. */
   private readonly prepare: (today: number) => Promise<void>;
@@ -119,16 +120,6 @@ export class Daily {
     if (!this.run && !this.underWay && Date.now() >= this.waitUntil) void this.load(undefined, null);
   }
 
-  /** Say what went wrong, each kind of trouble once. */
-  private report(cause: unknown, answered: boolean): void {
-    if (cause instanceof ServiceTrouble) return; // (it says so itself)
-    const message = answered ? "The daily run can't be loaded" : 'The daily run could not be reached';
-    if (this.reported.has(message)) return;
-    this.reported.add(message);
-    if (answered) reportError(new Error(message, { cause }), { why: String(cause) });
-    else reportPlayerProblem(new Error(message, { cause }), {});
-  }
-
   /** Load the day on show, or this one (null: today), again if it is there already. `cache`: whether one that the browser has kept will do. */
   async load(cache?: RequestCache, day = this.looking): Promise<void> {
     const mine = { day };
@@ -139,11 +130,7 @@ export class Daily {
     let failed = false,
       answered = false;
     try {
-      const res = await fetch(dayAddress(mine.day, this.two), {
-        cache,
-        signal: AbortSignal.timeout(GIVE_UP_MS),
-      });
-      const text = await res.text();
+      const { res, text } = await askService(dayAddress(mine.day, this.two), cache);
       answered = true;
       if (res.status === 400 && mine.day !== null) {
         // that day has just gone
@@ -152,18 +139,12 @@ export class Daily {
         await this.loadToday();
         return;
       }
-      const { today, left, run, runs } = readDay(saidIn(res, text), this.two);
-      await this.prepare(today);
-      this.days.set(mine.day ?? today, { run, runs });
-      // (An answer about another day may be older than the one that said when today ends.)
-      if (this.today === null || today >= this.today) {
-        if (this.underWay === mine && mine.day === null && today !== this.today) this.looking = null; // a new day has begun
-        this.today = today;
-        this.ends = Date.now() + left;
-      }
+      const said = readDay(saidIn(res, text), this.two);
+      await this.prepare(said.today);
+      this.keepAnswer(mine, said);
     } catch (e) {
       failed = true;
-      this.report(e, answered);
+      this.troubles.report("The daily run can't be loaded", 'The daily run could not be reached', e, answered);
     }
     if (!failed) this.failed.delete(mine.day);
     if (this.underWay !== mine) {
@@ -171,11 +152,25 @@ export class Daily {
       return;
     } // the player went on to another day (but today's run may be known now)
     this.underWay = null;
-    if (failed) {
-      this.failed.add(mine.day);
-      this.waitUntil = Date.now() + RETRY_MS[Math.min(this.failures++, RETRY_MS.length - 1)];
-    } else this.failures = 0;
+    if (failed) this.backOff(mine.day);
+    else this.failures = 0;
     this.changed();
+  }
+
+  /** Keep the list that was asked for as `asked`, and from the answer what day it is. */
+  private keepAnswer(asked: { day: number | null }, { today, left, run, runs }: ReturnType<typeof readDay>): void {
+    this.days.set(asked.day ?? today, { run, runs });
+    // (An answer about another day may be older than the one that said when today ends.)
+    if (this.today !== null && today < this.today) return;
+    if (this.underWay === asked && asked.day === null && today !== this.today) this.looking = null; // a new day has begun
+    this.today = today;
+    this.ends = Date.now() + left;
+  }
+
+  /** This day's list couldn't be loaded: the longer it goes on, the longer until the next try by itself. */
+  private backOff(day: number | null): void {
+    this.failed.add(day);
+    this.waitUntil = Date.now() + RETRY_MS[Math.min(this.failures++, RETRY_MS.length - 1)];
   }
 
   /** On to today's run and list, which may be of a new day. */

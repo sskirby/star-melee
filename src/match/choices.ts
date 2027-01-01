@@ -41,6 +41,15 @@ const HOME_HINT_KEY = 'starMelee.homeScreenHint';
 /** In the tab's own storage, which a reload keeps, and in the browser's, for a tab that was closed: another tab may play in another room. */
 const SEAT_KEY = 'starMelee.seat';
 
+/** What was saved as this text: anything, or null if it is none of ours. */
+function parsed(text: string | null): any {
+  try {
+    return JSON.parse(text ?? 'null');
+  } catch {
+    return null;
+  }
+}
+
 /** What is remembered of one player's column of the menu. */
 export type PlayerChoice = Pick<PlayerPick, 'ship' | 'human' | 'target' | 'skill' | 'sort'>;
 /** The local choices: all of them as the menu has them, but perhaps only some as read back. */
@@ -57,12 +66,7 @@ export interface LocalChoices extends MeleeChoices {
 
 /** The arena this browser last picked (the usual one the first time), and the hazards it last picked one by one, which are kept while a level is picked. */
 export function loadArena(): { arena: ArenaChoice; custom: CustomHazards } {
-  let saved: any;
-  try {
-    saved = JSON.parse(readKept(ARENA_KEY) ?? 'null');
-  } catch {
-    saved = null;
-  }
+  const saved = parsed(readKept(ARENA_KEY));
   return {
     arena: checkArena(saved) ?? checkArena({ hazards: readKept(HAZARD_KEY) }) ?? { ...USUAL_ARENA },
     custom: checkCustom(saved?.custom) ?? { ...NORMAL_CUSTOM },
@@ -153,13 +157,9 @@ function keepDays<R>(
   run: R,
   adding: (runs: readonly R[], run: R) => R[],
 ): DayRuns<R>[] {
-  const days = [...new Set([day, ...all.map((d) => d.day)])]
-    .sort((a, b) => b - a)
-    .slice(0, DAYS_KEPT)
-    .map((d) => ({
-      day: d,
-      runs: [...all.flatMap((o) => (o.day === d ? o.runs : [])), ...(d === day ? [run] : [])].reduce<R[]>(adding, []),
-    }));
+  const lastDays = [...new Set([day, ...all.map((d) => d.day)])].sort((a, b) => b - a).slice(0, DAYS_KEPT),
+    runsOf = (d: number) => [...all.flatMap((o) => (o.day === d ? o.runs : [])), ...(d === day ? [run] : [])];
+  const days = lastDays.map((d) => ({ day: d, runs: runsOf(d).reduce<R[]>(adding, []) }));
   keep(key, JSON.stringify(days));
   return days;
 }
@@ -189,13 +189,8 @@ export function saveLocalChoices(choices: LocalChoices): void {
 }
 
 export function parseLocalChoices(text: string | null): LocalChoices {
-  let saved: any;
-  try {
-    saved = JSON.parse(text ?? 'null');
-  } catch {
-    saved = null;
-  }
-  const players: unknown[] = Array.isArray(saved?.players) ? saved.players : [];
+  const saved = parsed(text),
+    players: unknown[] = Array.isArray(saved?.players) ? saved.players : [];
   return {
     ...(isMode(saved?.mode) ? { mode: saved.mode } : {}),
     ...(saved?.melee === true ? { melee: true } : {}),
@@ -210,12 +205,7 @@ export function parseLocalChoices(text: string | null): LocalChoices {
     ...(Array.isArray(saved?.extras) && saved.extras.length === 2 && saved.extras.every(Number.isFinite)
       ? { extras: saved.extras.map(Math.round) }
       : {}),
-    players: players.map((p: any) => ({
-      ...parsePilot(p),
-      ...(typeof p?.ship === 'string' ? { ship: p.ship } : {}),
-      ...(p?.target === true ? { target: true } : {}),
-      ...(isShipSort(p?.sort) ? { sort: p.sort } : {}),
-    })),
+    players: players.map(parseColumn),
     ...(Array.isArray(saved?.crowd) ? { crowd: saved.crowd.map(parseSeat) } : {}),
   };
 }
@@ -223,6 +213,13 @@ export function parseLocalChoices(text: string | null): LocalChoices {
 const parsePilot = (p: any): Pick<Partial<SeatChoice>, 'human' | 'skill'> => ({
   ...(typeof p?.human === 'boolean' ? { human: p.human } : {}),
   ...(isSkill(p?.skill) ? { skill: p.skill } : {}),
+});
+
+const parseColumn = (p: any): Partial<PlayerChoice> => ({
+  ...parsePilot(p),
+  ...(typeof p?.ship === 'string' ? { ship: p.ship } : {}),
+  ...(p?.target === true ? { target: true } : {}),
+  ...(isShipSort(p?.sort) ? { sort: p.sort } : {}),
 });
 
 /** (Budgets are whole numbers now, but one saved before that may not be.) */
@@ -238,15 +235,16 @@ let seat: { code: string; token: string } | null = null;
 /** What to ask for the guest's seat in this room with: the token this tab, or else this browser, last had it with, or a new one. */
 export function seatToken(code: string): string {
   if (seat?.code === code) return seat.token;
-  for (const store of [() => sessionStorage, () => localStorage]) {
-    try {
-      const saved = JSON.parse(store().getItem(SEAT_KEY) ?? 'null') as { code?: unknown; token?: unknown } | null;
-      if (saved?.code === code && typeof saved.token === 'string' && saved.token) return saved.token;
-    } catch {
-      /* blocked, or not ours */
-    }
+  return savedToken(code, () => sessionStorage) ?? savedToken(code, () => localStorage) ?? newId(16);
+}
+
+function savedToken(code: string, store: () => Storage): string | null {
+  try {
+    const saved = JSON.parse(store().getItem(SEAT_KEY) ?? 'null') as { code?: unknown; token?: unknown } | null;
+    return saved?.code === code && typeof saved.token === 'string' && saved.token ? saved.token : null;
+  } catch {
+    return null; // blocked, or not ours
   }
-  return newId(16);
 }
 
 /** We have the guest's seat in this room, with this token: a reloaded page gets it back with it. */

@@ -78,17 +78,17 @@ async function player(sent = [1, 2], name = 'Juno', day?: number): Promise<BareG
   await leaderboard.load();
   return p;
 }
+const listed = (component: unknown, { game: g }: BareGame, first?: number): string =>
+  htmlOf(component as never, { g, two: false, className: '', runs, first, marked: () => true } as never);
+/** The shared list. */
+const list = (p: BareGame): string => listed(SharedRuns, p);
 /** The list, with this run's line open. */
-const list = ({ game: g }: BareGame, open?: number): string =>
-  htmlOf(
-    (open ? RunList : SharedRuns) as never,
-    { g, two: false, className: '', runs, first: open, marked: () => true } as never,
-  );
+const opened = (p: BareGame, id: number): string => listed(RunList, p, id);
 const isMarked = (p: BareGame): boolean => list(p).includes('stand-in');
-const hasButton = (p: BareGame, id = 1): boolean => list(p, id).includes('btn-rename');
-/** They press the button of a run. */
-async function renamed(run = runs[0], p?: BareGame): Promise<BareGame> {
-  p ??= await player();
+const hasButton = (p: BareGame, id: number): boolean => opened(p, id).includes('btn-rename');
+/** The player presses the button of a run. */
+async function renamed(run = runs[0]): Promise<BareGame> {
+  const p = await player();
   await p.game.gauntlet.rename(run);
   return p;
 }
@@ -122,7 +122,7 @@ test("a run with a name of its player's own has no mark", async () => {
 });
 
 test('the button of a run gives it the name that its player has now', async () => {
-  assert.ok(list(await player(), 1).includes('Rename to <bdi>Juno</bdi>'));
+  assert.ok(opened(await player(), 1).includes('Rename to <bdi>Juno</bdi>'));
 });
 
 test('the button sends that name with the secret of the run', async () => {
@@ -137,7 +137,8 @@ test('a run whose name was fine can be renamed too', async () => {
 });
 
 test("the player's other runs of that day are sent along", async () => {
-  await renamed(runs[0], await player([1, 2, 3], 'Juno', 7));
+  const p = await player([1, 2, 3], 'Juno', 7);
+  await p.game.gauntlet.rename(runs[0]);
   assert.deepEqual(renames[0].sameDay, [secretOf(2), secretOf(3)]);
 });
 
@@ -145,32 +146,37 @@ test("a run that has the player's name already has no button", async () => {
   assert.ok(!hasButton(await player([1, 2], 'Ann'), 2));
 });
 
-test('a run of somebody else has no button', async () => assert.ok(!hasButton(await player([2]))));
+test('a run of somebody else has no button', async () => assert.ok(!hasButton(await player([2]), 1)));
 
 test('without a name there is a way to the settings instead, on a run whose name was replaced', async () => {
   const p = await player([1, 2], '');
-  assert.ok(!hasButton(p));
-  assert.ok(list(p, 1).includes('Set my name'));
-  assert.ok(!list(p, 2).includes('Set my name'));
+  assert.ok(!hasButton(p, 1));
+  assert.ok(opened(p, 1).includes('Set my name'));
+});
+
+test('without a name there is no way to the settings on a run with a name of its own', async () => {
+  const p = await player([1, 2], '');
+  assert.ok(!opened(p, 2).includes('Set my name'));
 });
 
 test("a name that is always refused can't be given to a run", async () => {
   const p = await player([1, 2], 'fuck');
-  assert.ok(!hasButton(p));
-  assert.ok(list(p, 1).includes('Your name can&#x27;t go on this run.'));
+  assert.ok(!hasButton(p, 1));
+  assert.ok(opened(p, 1).includes('Your name can&#x27;t go on this run.'));
 });
 
 test('the mark goes while the new name is on its way', async () => {
   const p = await renamed();
   assert.ok(!isMarked(p));
-  assert.ok(list(p, 1).includes('It will be called <bdi class="font-bold">Juno</bdi> soon.'));
+  assert.ok(opened(p, 1).includes('It will be called <bdi class="font-bold">Juno</bdi> soon.'));
 });
 
 test('a page opened meanwhile knows that a new name is on its way', async () => {
   runs = [await entry(1, { renaming: true })];
   const p = await player();
-  assert.ok(!isMarked(p) && !hasButton(p));
-  assert.ok(list(p, 1).includes('Its new name will be here soon.'));
+  assert.ok(!isMarked(p));
+  assert.ok(!hasButton(p, 1));
+  assert.ok(opened(p, 1).includes('Its new name will be here soon.'));
 });
 
 test('the list shows the new name by itself once it is judged', async () => {
@@ -191,53 +197,75 @@ test('the mark is back if the new name was found rude as well', async () => {
   assert.ok(isMarked(p));
 });
 
-test('the list is not loaded again for ever, nor during a fight', async () => {
-  let loads = 0;
-  const p = await renamed(),
-    { load } = p.game.gauntlet.leaderboard;
-  p.game.gauntlet.leaderboard.load = async function (cache) {
-    loads++;
+/** Counts how often the list is loaded from here on. */
+function countLoads({ game }: BareGame): () => number {
+  let count = 0;
+  const { leaderboard } = game.gauntlet,
+    { load } = leaderboard;
+  leaderboard.load = async function (cache) {
+    count++;
     await load.call(this, cache);
   };
+  return () => count;
+}
+
+test('a list with a name still to be judged is not loaded again for ever', async () => {
+  const p = await renamed(),
+    loaded = countLoads(p);
   runs = [await entry(1, { renaming: true })];
   await pass(600);
-  assert.equal(loads, 10);
-  await renamed(runs[0], p);
+  assert.equal(loaded(), 10);
+});
+
+test('the list is not loaded again during a fight', async () => {
+  const p = await renamed(),
+    loaded = countLoads(p);
+  runs = [await entry(1, { renaming: true })];
   p.game.startMatch({ seed: 1 });
   await pass(60);
-  assert.equal(loads, 10);
+  assert.equal(loaded(), 0);
 });
 
 test('while one run is being renamed, no other can be', async () => {
   const p = await player(),
     first = p.game.gauntlet.rename(runs[0]);
-  assert.match(list(p, 2), /id="btn-rename"[^>]* aria-disabled="true"/);
-  await renamed(runs[1], p);
+  assert.match(opened(p, 2), /id="btn-rename"[^>]* aria-disabled="true"/);
+  await p.game.gauntlet.rename(runs[1]);
   await first;
   assert.equal(renames.length, 1);
 });
 
-test('the player hears it if the run is no longer on the leaderboard', async () => {
+/** They renamed a run that turns out to be gone from the leaderboard. */
+async function renamedGone(): Promise<BareGame> {
   const p = await player();
   said = { body: { renamed: false } };
   runs = [runs[1]]; // (loaded now, the list would take the line away, and the focus with it)
-  await renamed(p.game.gauntlet.leaderboard.runs![0], p);
+  await p.game.gauntlet.rename(p.game.gauntlet.leaderboard.runs![0]);
+  return p;
+}
+
+test('a run that turns out to be gone when it is renamed keeps its line for now', async () => {
+  const p = await renamedGone();
   assert.deepEqual(
     p.game.gauntlet.leaderboard.runs!.map((r) => r.id),
     [1, 2],
   );
+});
+
+test('the player hears it if the run is no longer on the leaderboard', async () => {
+  const p = await renamedGone();
   runs = [...p.game.gauntlet.leaderboard.runs!];
   assert.deepEqual(p.game.gauntlet.leaderboard.renaming, { id: 1, name: 'Juno', how: 'gone' });
-  assert.ok(list(p, 1).includes('This run is no longer on the leaderboard.'));
+  assert.ok(opened(p, 1).includes('This run is no longer on the leaderboard.'));
 });
 
 test("why a run wasn't renamed is forgotten once the player has another name", async () => {
   said = new TypeError('offline');
   const p = await renamed(),
     why = 'The leaderboard can&#x27;t be reached';
-  assert.ok(list(p, 1).includes(why));
+  assert.ok(opened(p, 1).includes(why));
   p.game.setMyName('Nova');
-  assert.ok(!list(p, 1).includes(why));
+  assert.ok(!opened(p, 1).includes(why));
 });
 
 for (const [why, answer, how, reports] of [
@@ -285,14 +313,19 @@ test('the settings say so too, where the name is changed', async () => {
   p.assertSays('settings', "Can't go on the leaderboard");
 });
 
-test("a new name arrives on its season's list while the player looks at another season", async () => {
-  const p = await player(),
-    { leaderboard } = p.game.gauntlet,
-    newest = globalThis.fetch;
+/** From here the list of season 1 has no runs. */
+function seasonOneIsEmpty(): void {
+  const newest = globalThis.fetch;
   globalThis.fetch = async (url, init) =>
     String(url).endsWith('season=1') ? new Response(JSON.stringify({ runs: [] })) : newest(url, init);
+}
+
+test("a new name arrives on its season's list while the player looks at another season", async () => {
+  const p = await player(),
+    { leaderboard } = p.game.gauntlet;
+  seasonOneIsEmpty();
   runs = [{ ...runs[0], renaming: true }];
-  await renamed(runs[0], p);
+  await p.game.gauntlet.rename(runs[0]);
   leaderboard.season = 1;
   await leaderboard.load();
   await pass(60);

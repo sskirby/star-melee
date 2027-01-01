@@ -41,26 +41,31 @@ export function standingOf(
     others = others.filter((r) => !own(r));
   }
   // (Of equals, the one that came first stands higher.)
-  const above = others.filter((r) => r.points >= run.points).length,
-    place = above + 1;
+  const place = others.filter((r) => r.points >= run.points).length + 1;
   if (place > LISTED) return { short: others[LISTED - 1].points + 1 - run.points };
   const { ship, partner, points } = run;
-  const row = (r: ShownRun, at: number): Neighbour => ({
-    place: at,
-    name: r.name,
-    ship: r.ship,
-    ...(r.partner && { partner: r.partner.ship }),
-    points: r.points,
-    mine: false,
-  });
-  return {
-    place,
-    rows: [
-      ...(above ? [row(others[above - 1], above)] : []),
-      { place, name, ship, ...(partner && { partner }), points, mine: true },
-      ...(others[above] && place < LISTED ? [row(others[above], place + 1)] : []),
-    ],
-  };
+  return { place, rows: rowsAround(others, { place, name, ship, ...(partner && { partner }), points, mine: true }) };
+}
+
+/** A run of the list as it stands in this place. */
+const neighbour = (r: ShownRun, place: number): Neighbour => ({
+  place,
+  name: r.name,
+  ship: r.ship,
+  ...(r.partner && { partner: r.partner.ship }),
+  points: r.points,
+  mine: false,
+});
+
+/** The line of the finished run, with those of `others`, the list without it, just above and below. */
+function rowsAround(others: readonly ShownRun[], mine: Neighbour): Neighbour[] {
+  const above = others[mine.place - 2],
+    below = others[mine.place - 1];
+  return [
+    ...(above ? [neighbour(above, mine.place - 1)] : []),
+    mine,
+    ...(below && mine.place < LISTED ? [neighbour(below, mine.place + 1)] : []),
+  ];
 }
 
 /** A name as the service's database compares them: it takes only the ASCII letters for the same in either case. */

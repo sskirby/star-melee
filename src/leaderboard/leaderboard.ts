@@ -55,12 +55,37 @@ export const goesLater = (sending: Sending): boolean =>
 export const mayPress = (sending: Sending): boolean => !SETTLED.includes(sending) && !goesLater(sending);
 const REFUSALS: readonly Refusal[] = ['too-often', 'not-a-run', 'name', 'sent-before', 'full', 'day-over'];
 
-const whole = (n: unknown): n is number => Number.isSafeInteger(n) && (n as number) >= 0;
+export const whole = (n: unknown): n is number => Number.isSafeInteger(n) && (n as number) >= 0;
+/** Is this a list of ids? */
+export const areIds = (list: unknown): list is string[] =>
+  Array.isArray(list) && list.every((id) => typeof id === 'string');
 
 /** Does the service itself tell the owner why it gave this answer (services/shared/report.ts)? Then the game doesn't. */
 const isServicesTrouble = (status: number): boolean => status >= 500;
 /** The service answered that it is in trouble. */
 export class ServiceTrouble extends Error {}
+
+/** Says what went wrong with asking the service, each kind of trouble once. */
+export class TroubleReports {
+  /** What was said to have gone wrong. */
+  private readonly said = new Set<string>();
+
+  /** `broken` if there was an answer, which is ours to mend, or else `unreached`. Nothing of what the service says itself. */
+  report(broken: string, unreached: string, cause: unknown, answered: boolean): void {
+    if (cause instanceof ServiceTrouble) return;
+    const message = answered ? broken : unreached;
+    if (this.said.has(message)) return;
+    this.said.add(message);
+    if (answered) reportError(new Error(message, { cause }), { why: String(cause) });
+    else reportPlayerProblem(new Error(message, { cause }), {});
+  }
+}
+
+/** The service's answer to a request for what is at `address`. `cache`: whether one that the browser has kept will do. */
+export async function askService(address: string, cache?: RequestCache): Promise<{ res: Response; text: string }> {
+  const res = await fetch(address, { cache, signal: AbortSignal.timeout(GIVE_UP_MS) });
+  return { res, text: await res.text() };
+}
 
 /** What an answer of the service's says. Throws in our own words if that is nothing: the browser's quote what is around a fault, which can be a player's name. */
 export function saidIn({ ok, status }: Response, text: string): unknown {
@@ -76,25 +101,20 @@ export function saidIn({ ok, status }: Response, text: string): unknown {
 export function shownRuns(answer: unknown): ShownRun[] {
   const runs = (answer as { runs?: unknown } | null)?.runs;
   if (!Array.isArray(runs)) throw new Error('No list of runs');
-  return runs
-    .filter(
-      (r: Partial<ShownRun> | null) =>
-        r &&
-        typeof r.name === 'string' &&
-        typeof r.ship === 'string' &&
-        [r.id, r.points, r.won, r.of, r.repairs].every(whole) &&
-        Array.isArray(r.upgrades) &&
-        r.upgrades.every((id) => typeof id === 'string') &&
-        (!r.partner || isPartner(r.partner)),
-    )
-    .map((r) => ({ ...r, balance: whole(r.balance) ? r.balance : null })) as ShownRun[];
+  return runs.filter(canBeShown).map((r) => ({ ...r, balance: whole(r.balance) ? r.balance : null })) as ShownRun[];
 }
 
+/** Has it all that a line of the list is made of? */
+const canBeShown = (r: Partial<ShownRun> | null) =>
+  r &&
+  typeof r.name === 'string' &&
+  typeof r.ship === 'string' &&
+  [r.id, r.points, r.won, r.of, r.repairs].every(whole) &&
+  areIds(r.upgrades) &&
+  (!r.partner || isPartner(r.partner));
+
 const isPartner = ({ ship, upgrades, repairs }: Partial<NonNullable<ShownRun['partner']>>): boolean =>
-  typeof ship === 'string' &&
-  whole(repairs) &&
-  Array.isArray(upgrades) &&
-  upgrades.every((id) => typeof id === 'string');
+  typeof ship === 'string' && whole(repairs) && areIds(upgrades);
 
 /** One of the lists: a season's, of runs of two players or of one. */
 interface ListOf {
@@ -115,6 +135,9 @@ const runsOf = ({ two }: ListOf, answer: unknown): ShownRun[] => shownRuns(answe
 type Named = Pick<ShownRun, 'mark' | 'standIn'> & { name?: string };
 /** What the list calls a run, if that is what its players are called. */
 const listedAs = ({ name, standIn }: Omit<Named, 'mark'>): string | undefined => (standIn ? undefined : name);
+
+/** The mark that the list shows for the run with this secret. */
+const markOf = async (secret: string): Promise<string> => (await hashOf(secret)).slice(0, MARK_LENGTH);
 
 export class Leaderboard {
   /** The season whose list is on show. */
@@ -243,18 +266,14 @@ export class Leaderboard {
     let down = false,
       answered = false;
     try {
-      const res = await fetch(addressOf(mine), {
-        cache,
-        signal: AbortSignal.timeout(GIVE_UP_MS),
-      });
-      const text = await res.text();
+      const { res, text } = await askService(addressOf(mine), cache);
       answered = true;
       const runs = runsOf(mine, saidIn(res, text));
       await this.findMine(); // (before the list is seen)
       this.show(mine, runs);
     } catch (cause) {
       down = true;
-      this.report("The leaderboard can't be loaded", 'The leaderboard could not be reached', cause, answered);
+      this.troubles.report("The leaderboard can't be loaded", 'The leaderboard could not be reached', cause, answered);
     }
     if (this.coming === mine) {
       // (or else the player went on to another list)
@@ -267,11 +286,7 @@ export class Leaderboard {
   /** Work out the marks of the runs sent from here. A page that isn't served securely (a preview on another machine) has no means to. */
   async findMine(): Promise<void> {
     try {
-      this.mine = new Map(
-        await Promise.all(
-          this.sent.read().map(async (s) => [(await hashOf(s.secret)).slice(0, MARK_LENGTH), s] as const),
-        ),
-      );
+      this.mine = new Map(await Promise.all(this.sent.read().map(async (s) => [await markOf(s.secret), s] as const)));
     } catch {
       /* no mark, then */
     }
@@ -318,24 +333,25 @@ export class Leaderboard {
       this.changed();
     };
     now('renaming');
+    const { run, sameDay } = await this.sentAs(mark),
+      names = namesIn(run, name, listedAs(listed), partner);
+    // (Without its secret, another tab has deleted it.)
+    const renamed = run && names ? await renameRun(run.secret, names, sameDay) : false;
+    if (renamed === true && run!.besideHere && names![1]) this.sent.nameBeside(run!.secret, names![1]);
+    if (renamed === true) this.renamed.set(id, { name: namesOf(...names!), at: Date.now() });
+    now(renamed === true ? null : renamed || 'gone');
+  }
+
+  /** The run that the list marks so, if it was sent from here, and the secrets of the others of its day that were. */
+  private async sentAs(mark: string | null | undefined): Promise<{ run?: SecretOfRun; sameDay: string[] }> {
     const sent = this.sent.read(),
-      marks = await Promise.all(sent.map(async (s) => (await hashOf(s.secret)).slice(0, MARK_LENGTH)));
+      marks = await Promise.all(sent.map((s) => markOf(s.secret)));
     const run = sent[marks.indexOf(mark ?? '')],
-      names = namesIn(run, name, listedAs(listed), partner),
       sameDay = sent
         .filter((s) => s !== run && s.day !== undefined && s.day === run?.day)
         .slice(-MAX_DELETED)
         .map((s) => s.secret);
-    // (Without its secret, another tab has deleted it.)
-    const renamed =
-      run && names
-        ? await change('rename', { secret: run.secret, name: names[0], beside: names[1], sameDay }, (said) =>
-            typeof said.renamed === 'boolean' ? said.renamed : null,
-          )
-        : false;
-    if (renamed === true && run.besideHere && names![1]) this.sent.nameBeside(run.secret, names![1]);
-    if (renamed === true) this.renamed.set(id, { name: namesOf(...names!), at: Date.now() });
-    now(renamed === true ? null : renamed || 'gone');
+    return { run, sameDay };
   }
 
   /** What went wrong with giving a run another name has been read. */
@@ -343,31 +359,19 @@ export class Leaderboard {
     if (this.renaming?.how !== 'renaming') this.renaming = null;
   }
 
-  /** What was said to have gone wrong with loading a list. */
-  private readonly reported = new Set<string>();
-  /** Say so, each once: `broken` if there was an answer, which is ours to mend, or else `unreached`. Not what the service says itself. */
-  private report(broken: string, unreached: string, cause: unknown, answered: boolean): void {
-    if (cause instanceof ServiceTrouble) return;
-    const message = answered ? broken : unreached;
-    if (this.reported.has(message)) return;
-    this.reported.add(message);
-    if (answered) reportError(new Error(message, { cause }), { why: String(cause) });
-    else reportPlayerProblem(new Error(message, { cause }), {});
-  }
+  /** What goes wrong with asking for a list. */
+  private readonly troubles = new TroubleReports();
 
   /** The list that this run would go on, of this season or its day, as it is now, or null if it can't be had. It is for telling a finished run's place: the lists on the menu are left alone. */
   async listNow({ day, partner }: Pick<SentRun, 'day' | 'partner'> = {}): Promise<ShownRun[] | null> {
     const of = { season: SEASON, two: !!partner };
     let answered = false;
     try {
-      const res = await fetch(day === undefined ? addressOf(of) : dayAddress(day, of.two), {
-        signal: AbortSignal.timeout(GIVE_UP_MS),
-      });
-      const text = await res.text();
+      const { res, text } = await askService(day === undefined ? addressOf(of) : dayAddress(day, of.two));
       answered = true;
       return runsOf(of, saidIn(res, text));
     } catch (cause) {
-      this.report(
+      this.troubles.report(
         "A finished run's place can't be looked up",
         "The leaderboard could not be reached to look up a run's place",
         cause,
@@ -503,12 +507,7 @@ export class Leaderboard {
     this.changed();
     const secrets = this.sent.read().map((s) => s.secret); // (not those of runs that are sent from now on)
     await Promise.all(this.underWay.values()); // (one that arrives after its deletion would stay)
-    let outcome: Deleting = 'deleted';
-    const may = this.sent.mayYetArrive;
-    // (Those apart, as the answer only says how many the leaderboard had.)
-    for (const some of [secrets.filter((s) => !may.includes(s)), may])
-      for (let i = 0; i < some.length && outcome === 'deleted'; i += MAX_DELETED)
-        outcome = await this.erase(some.slice(i, i + MAX_DELETED));
+    const outcome = await this.eraseAll(secrets);
     this.deleting = outcome;
     this.changed();
     if (outcome !== 'deleted') return;
@@ -516,16 +515,31 @@ export class Leaderboard {
     await this.reload(); // (an earlier try may have deleted some without our hearing which)
   }
 
+  /** Delete the runs with these secrets, however many, until the service doesn't. */
+  private async eraseAll(secrets: string[]): Promise<Exclude<Deleting, null>> {
+    const may = this.sent.mayYetArrive;
+    // (Those apart, as the answer only says how many the leaderboard had.)
+    for (const some of [secrets.filter((s) => !may.includes(s)), may])
+      for (let i = 0; i < some.length; i += MAX_DELETED) {
+        const outcome = await this.erase(some.slice(i, i + MAX_DELETED));
+        if (outcome !== 'deleted') return outcome;
+      }
+    return 'deleted';
+  }
+
   /** Delete the runs with these secrets, which are then forgotten, unless the leaderboard may get one of them yet. */
   private async erase(secrets: string[]): Promise<Exclude<Deleting, null>> {
     const ids = await eraseRuns(secrets);
     if (typeof ids === 'string') return ids;
-    const may = ids.length < secrets.length ? this.sent.mayYetArrive : [];
-    this.sent.forget(secrets.filter((s) => !may.includes(s)));
-    if (may.length) this.sent.rememberUnwanted(secrets.filter((s) => may.includes(s)));
+    this.sent.forgetErased(secrets, ids.length);
+    this.takeOffLists(ids);
+    return 'deleted';
+  }
+
+  /** The runs with these ids are not to be seen again. */
+  private takeOffLists(ids: readonly number[]): void {
     for (const id of ids) this.gone.add(id);
     for (const { of, runs } of this.lists.values()) this.show(of, runs);
-    return 'deleted';
   }
 
   /** Go through the unsent runs again later, if there are any that this may help. */
@@ -541,28 +555,31 @@ export class Leaderboard {
     clearTimeout(this.timer);
     this.wereStuck = this.stuck;
     this.someDeleted = false;
-    this.round = this.goThrough(name).then((tooOften) => {
-      this.round = null;
-      const { wereStuck } = this;
-      this.wereStuck = false;
-      if (wereStuck && !this.stuck && !(this.someDeleted && !this.unsent.all.length)) this.tell(true); // (nor were deleted runs sent)
-      if (name !== undefined) this.resending = false;
-      this.changed();
-      this.rounds++;
-      this.retryIn(this.hurry ? RESUME_MS : tooOften ? TOO_OFTEN_MS : undefined);
-      this.hurry = false;
-    });
+    this.round = this.goThrough(name).then((tooOften) => this.endRound(tooOften, name));
     await this.round;
+  }
+
+  /** A round is over: tell the player if nothing is stuck any more, and see when the next one is. */
+  private endRound(tooOften: boolean, name?: string): void {
+    this.round = null;
+    const { wereStuck } = this;
+    this.wereStuck = false;
+    if (wereStuck && !this.stuck && !(this.someDeleted && !this.unsent.all.length)) this.tell(true); // (nor were deleted runs sent)
+    if (name !== undefined) this.resending = false;
+    this.changed();
+    this.rounds++;
+    this.retryIn(this.hurry ? RESUME_MS : tooOften ? TOO_OFTEN_MS : undefined);
+    this.hurry = false;
   }
 
   /** One round. Was it cut short for sending too often? */
   private async goThrough(name?: string): Promise<boolean> {
     let sent = false;
     // (All of them first: a round that is cut short leaves the rest to go by themselves.)
-    if (name) for (const { run } of this.unsent.read().filter((u) => u.badName && !u.over)) this.unsent.add(run, name);
+    if (name) this.renameRefused(name);
     for (const { run } of this.unsent.read()) {
       const unsent = this.unsent.find(run); // (much may have happened to it while the others were sent)
-      if (!unsent && !this.sent.arrived(run)) this.someDeleted = true; // (not if it was sent)
+      this.noteIfDeleted(run, unsent);
       if (!unsent || unsent.over) continue;
       if (this.tooOld(unsent)) {
         this.end(run, 'old');
@@ -574,12 +591,25 @@ export class Leaderboard {
       if (outcome === 'taken') sent = true;
       if (outcome === 'too-often' || outcome === 'full') return outcome === 'too-often'; // so would the others be
     }
-    // Another tab may have sent the one on screen, or deleted it: then it can be sent again.
-    if (!this.deleting && this.onScreen && goesLater(this.sending) && !this.unsent.find(this.onScreen)) {
-      this.sending = this.sent.arrived(this.onScreen) ? 'sent-before' : null;
-      this.changed();
-    }
+    this.catchUpOnScreen();
     return false;
+  }
+
+  /** Runs whose name was refused wait under this one now. */
+  private renameRefused(name: string): void {
+    for (const { run } of this.unsent.read().filter((u) => u.badName && !u.over)) this.unsent.add(run, name);
+  }
+
+  /** A run that no longer waits, as `waiting` shows, and never arrived was deleted. */
+  private noteIfDeleted(run: SentRun, waiting: UnsentRun | undefined): void {
+    if (!waiting && !this.sent.arrived(run)) this.someDeleted = true; // (not if it was sent)
+  }
+
+  /** Another tab may have sent the run on screen, or deleted it: then it can be sent again. */
+  private catchUpOnScreen(): void {
+    if (this.deleting || !this.onScreen || !goesLater(this.sending) || this.unsent.find(this.onScreen)) return;
+    this.sending = this.sent.arrived(this.onScreen) ? 'sent-before' : null;
+    this.changed();
   }
 
   /** Was this run's release replaced so long ago that the leaderboard would refuse it? (If it was sent before this one was built, then it was replaced by that time, at the latest. Otherwise only the leaderboard knows: this page may be the old one.) */
@@ -603,9 +633,36 @@ export class Leaderboard {
       this.sent.markArrived(secret);
   }
 
+  private isUnderWay(run: SentRun): boolean {
+    return [...this.underWay.keys()].some((r) => sameRun(r, run));
+  }
+
+  /** What the player still has to be told of a run that a try to send ended this way, or null. `waiting`: it, unless it waits no more. */
+  private overAfter(outcome: Outcome, waiting: UnsentRun | undefined): Over | null {
+    if (outcome === 'not-a-run') return 'refused';
+    if (outcome === 'day-over') return 'old';
+    return outcome === 'taken' && waiting && this.sentLate(waiting) ? 'late' : null;
+  }
+
+  /** (The leaderboard counts from when the run's release was replaced, which this page doesn't know.) */
+  private sentLate({ run, at }: UnsentRun): boolean {
+    return run.release !== this.release.id && Date.now() - at > TOO_OLD_MS;
+  }
+
+  /** Trying without being asked has not got this run through. After TRIES_ALONE of those that are ours to mend, say so. */
+  private countFailedTry({ run, tries: before, excused = 0 }: UnsentRun, outcome: Outcome, status: number): void {
+    const tries = before + 1;
+    if (isServicesTrouble(status)) this.unsent.change(run, { tries, excused: excused + 1 });
+    else {
+      if (tries - excused === TRIES_ALONE)
+        reportError(new Error("A run can't be sent to the leaderboard"), { why: outcome });
+      this.unsent.change(run, { tries });
+    }
+  }
+
   /** Send an unsent run, and see what became of it. `alone`: nobody asked for it. `othersSent`: some have just been taken. */
   private async deliver({ run, name }: UnsentRun, alone: boolean, othersSent = false): Promise<Outcome | null> {
-    if ([...this.underWay.keys()].some((r) => sameRun(r, run))) return null;
+    if (this.isUnderWay(run)) return null;
     const secret = this.sent.secretOf(run),
       answer = post(run, name, secret);
     this.underWay.set(run, answer);
@@ -613,27 +670,16 @@ export class Leaderboard {
     this.underWay.delete(run);
     await this.afterSending(secret, outcome, deletable);
     const now = this.unsent.find(run);
-    if (!now && !this.sent.arrived(run)) this.someDeleted = true;
+    this.noteIfDeleted(run, now);
     const onScreen = !!this.onScreen && sameRun(this.onScreen, run);
     if (outcome === 'name' && now && now.name !== name) outcome = 'down'; // it has another by now, which nobody refused
     if (outcome === 'taken') countEvent('leaderboard/sent');
     if (outcome === 'not-a-run') reportError(new Error('The leaderboard refused a run of this game'));
-    // (The leaderboard counts from when the run's release was replaced, which this page doesn't know.)
-    const late = !!now && now.run.release !== this.release.id && Date.now() - now.at > TOO_OLD_MS;
-    if (outcome === 'not-a-run') this.end(run, 'refused');
-    else if (outcome === 'day-over') this.end(run, 'old');
-    else if (outcome === 'taken' && late) this.end(run, 'late');
+    const over = this.overAfter(outcome, now);
+    if (over) this.end(run, over);
     else if (SETTLED.includes(outcome)) this.unsent.remove(run);
     else if (outcome === 'name') this.unsent.change(run, { badName: true });
-    else if (now && alone && !(outcome === 'too-often' && othersSent)) {
-      const tries = now.tries + 1;
-      if (isServicesTrouble(status)) this.unsent.change(run, { tries, excused: (now.excused ?? 0) + 1 });
-      else {
-        if (tries - (now.excused ?? 0) === TRIES_ALONE)
-          reportError(new Error("A run can't be sent to the leaderboard"), { why: outcome });
-        this.unsent.change(run, { tries });
-      }
-    }
+    else if (now && alone && !(outcome === 'too-often' && othersSent)) this.countFailedTry(now, outcome, status);
     if (onScreen) {
       this.sending = outcome;
       // (What went wrong is said, so how it ends is too.)
@@ -676,6 +722,16 @@ async function eraseRuns(secrets: string[]): Promise<number[] | 'too-often' | 'd
     Array.isArray(deleted) ? deleted.filter(whole) : null,
   );
   return ids === 'name' ? 'down' : ids;
+}
+
+/**
+ * Have the service give the run with this secret these names, and those of `sameDay` that had its name too.
+ * Returns whether the run is on the list, or why it wasn't done.
+ */
+function renameRun(secret: string, [name, beside]: [string, string?], sameDay: string[]) {
+  return change('rename', { secret, name, beside, sameDay }, (said) =>
+    typeof said.renamed === 'boolean' ? said.renamed : null,
+  );
 }
 
 /** Have the service do something to runs of this player. `read`: finds what it did in its answer, or null. Returns that, or why it wasn't done. */

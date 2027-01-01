@@ -106,10 +106,9 @@ test('a run is not sent under a name that is none', async () => {
 });
 
 test('while a run is on its way, the button is off but keeps the focus', async () => {
-  const p = await onItsWay(),
-    button = p.html('id="btn-send-run"');
-  assert.ok(button.includes('aria-disabled="true"'), button);
-  assert.ok(!button.includes(' disabled='), 'which would lose the focus, and the next Enter starts a run');
+  const p = await onItsWay();
+  assert.equal(p.ariaDisabled('id="btn-send-run"'), 'true');
+  assert.equal(p.disabled('id="btn-send-run"'), false, 'which would lose the focus, and the next Enter starts a run');
 });
 
 test('nobody is typing in the name box as the answer takes it away, because it goes with the press', async () => {
@@ -267,27 +266,37 @@ async function refused(said: typeof answer) {
   p.game.setMyName('Sean');
   return { p, says: await press(p, said) };
 }
-const FAILURES: [what: string, said: typeof answer, words: string][] = [
+type Failure = [what: string, said: typeof answer, words: string];
+/** After these, the run can be sent again. */
+const NOT_TAKEN: Failure[] = [
   ["that can't be reached", new Error('offline'), "can't be reached"],
   ['that answers with a page', { status: 502, body: '<html>Bad gateway' }, "can't be reached"],
   ['that fails in a new way', { status: 500, body: { error: 'something new' } }, "can't be reached"],
   ['that was sent to too often', { status: 429, body: { error: 'too-often' } }, 'sent by itself in a minute'],
   ['that is full', { status: 503, body: { error: 'full' } }, 'sent by itself later'],
   ['that refuses the name', BAD_NAME, 'Try another'],
+];
+/** After these, there is no point. */
+const FOR_GOOD: Failure[] = [
   ['that has the run', { status: 409, body: { error: 'sent-before' } }, 'sent already'], // (the first answer may have got lost)
   ['that can never take the run', { status: 400, body: { error: 'not-a-run' } }, "can't take this run"],
 ];
-for (const [what, said, words] of FAILURES) {
+for (const [what, said, words] of [...NOT_TAKEN, ...FOR_GOOD]) {
   test(`a run sent to a leaderboard ${what} is told why it was not taken`, async () => {
     const { says } = await refused(said);
     assert.ok(says.includes(words), says);
   });
 }
 
+/** Press the button once for each of these to come of it. */
+async function pressForEach(p: BareGame, failures: Failure[]): Promise<void> {
+  for (const [, said] of failures) await press(p, said);
+}
+
 test('a run that was not taken can be sent again and again', async () => {
   const p = await finishedRun();
   p.game.setMyName('Sean');
-  for (const [, said] of FAILURES.slice(0, 6)) await press(p, said);
+  await pressForEach(p, NOT_TAKEN);
   assert.equal(asked.length, 6);
 });
 
@@ -320,37 +329,57 @@ test('an answer about the last run says nothing about the next', async () => {
   assert.equal(game.gauntlet.leaderboard.sending, null);
 });
 
-test("the list is loaded when it is looked at, and stays if it can't be loaded again", async () => {
+/** A list that has been loaded, though it was asked for again while that was under way. `drawn`: how often it changed. */
+async function loaded() {
   let drawn = 0;
   const board = new Leaderboard(() => {
     drawn++;
   });
   const loading = board.load();
-  void board.load(); // while that one is under way
+  void board.load();
   await loading;
+  return { board, drawn };
+}
+
+test('the list is asked for once when it is looked at, though it is asked for again meanwhile', async () => {
+  const { board, drawn } = await loaded();
   assert.deepEqual(
     asked.map((a) => a.url),
     [`${LEADERBOARD_URL}?season=${SEASON}`],
   );
   assert.deepEqual([board.runs, board.down, drawn], [[RUN], false, 2]);
+});
+
+test("a list that was loaded stays if it can't be loaded again", async () => {
+  const { board } = await loaded();
   answer = new Error('offline');
   await board.load();
   assert.deepEqual([board.runs, board.down, board.loading], [[RUN], true, false]);
-  answer = { body: { error: 'season' }, status: 400 };
+});
+
+const NO_SEASON = { body: { error: 'season' }, status: 400 };
+/** A list that the service refuses. `downs`: whether it was down, each time it changed. */
+async function neverLoaded() {
+  answer = NO_SEASON;
   const downs: boolean[] = [],
-    other = new Leaderboard(() => {
-      downs.push(other.down);
+    board: Leaderboard = new Leaderboard(() => {
+      downs.push(board.down);
     });
-  await other.load();
-  assert.deepEqual([other.runs, other.down], [null, true]);
-  await other.load();
+  await board.load();
+  return { board, downs };
+}
+
+test("a list that was never there and can't be loaded is down", async () => {
+  const { board } = await neverLoaded();
+  assert.deepEqual([board.runs, board.down], [null, true]);
+});
+
+test('"Try again" stays, with the focus, until there is a list', async () => {
+  const { board, downs } = await neverLoaded();
+  await board.load();
   answer = { body: { runs: [] } };
-  await other.load();
-  assert.deepEqual(
-    downs,
-    [false, true, true, true, true, false],
-    '"Try again" stays, with the focus, until there is a list',
-  );
+  await board.load();
+  assert.deepEqual(downs, [false, true, true, true, true, false]);
 });
 
 /** The shared leaderboard on the menu. `html` draws it anew. */
@@ -438,12 +467,24 @@ test('there is no season after the newest or before the first', async () => {
   assert.equal(board.season, 1);
 });
 
-test('a season whose answer comes after the player went on does not take the place of the one on show', async () => {
-  const { board } = await sharedList(),
-    late = Promise.withResolvers<Response>(),
+/** The answer about the newest season is held back until the test gives it. */
+function holdTheNewestSeason() {
+  const late = Promise.withResolvers<Response>(),
     usual = globalThis.fetch;
   globalThis.fetch = (url, init) => (String(url).endsWith(`=${SEASON}`) ? late.promise : usual(url, init));
-  const loading = board.load();
+  return late;
+}
+/** From here on, no answer comes about any season but the newest. */
+function neverAnswerAboutOtherSeasons(): void {
+  const usual = globalThis.fetch,
+    never = new Promise<Response>(() => {});
+  globalThis.fetch = (url, init) => (String(url).endsWith(`=${SEASON}`) ? usual(url, init) : never);
+}
+
+test('a season whose answer comes after the player went on does not take the place of the one on show', async () => {
+  const { board } = await sharedList(),
+    late = holdTheNewestSeason(),
+    loading = board.load();
   answer = { body: { runs: BEFORE } };
   board.go(-1);
   await answered(() => board.loading);
@@ -454,33 +495,24 @@ test('a season whose answer comes after the player went on does not take the pla
   assert.deepEqual(board.runs, [RUN]);
 });
 
-/** The newest season's list has been asked for, and the player looks elsewhere (`then`) before it turns out that it can't be reached. */
-async function failsLate(then: (board: Leaderboard) => void) {
+test("a season that can't be reached once the player went on is not said of the one on show", async () => {
   const { board } = await sharedList(),
-    late = Promise.withResolvers<Response>(),
-    usual = globalThis.fetch;
-  globalThis.fetch = (url, init) => (String(url).endsWith(`=${SEASON}`) ? late.promise : usual(url, init));
-  const loading = board.load();
-  then(board);
+    late = holdTheNewestSeason(),
+    loading = board.load();
+  board.season = SEASON - 1;
   late.reject(new Error('offline'));
   await loading;
-  return board;
-}
-
-test("a season that can't be reached once the player went on is not said of the one on show", async () => {
-  const board = await failsLate((b) => {
-    b.season = SEASON - 1;
-  });
   assert.equal(board.down, false);
 });
 
 test('a load that fails once the player went on leaves the next one under way', async () => {
-  const never = new Promise<Response>(() => {});
-  const board = await failsLate((b) => {
-    const newest = globalThis.fetch;
-    globalThis.fetch = (url, init) => (String(url).endsWith(`=${SEASON}`) ? newest(url, init) : never);
-    b.go(-1);
-  });
+  const { board } = await sharedList(),
+    late = holdTheNewestSeason(),
+    loading = board.load();
+  neverAnswerAboutOtherSeasons();
+  board.go(-1);
+  late.reject(new Error('offline'));
+  await loading;
   assert.deepEqual([board.loading, board.down], [true, false]);
 });
 
@@ -573,14 +605,17 @@ test('an entry with a ship that this copy of the game lacks says so', async () =
   assert.ok(words(last).includes("Ann A ship you don't have"), words(last));
 });
 
+/** The mark that the list shows for a run of `RUN`'s ship with this seed that was sent from this browser. */
+const markOfSent = async (board: Leaderboard, seed: number) =>
+  (await hashOf(board.sent.secretOf({ ship: RUN.ship, seed } as SentRun).secret)).slice(0, MARK_LENGTH);
+
 test("runs sent from this browser stay the player's own under an earlier name", async () => {
-  const { game, board, html } = await sharedList();
-  const markOfRun = async (seed: number) =>
-    (await hashOf(board.sent.secretOf({ ship: RUN.ship, seed } as SentRun).secret)).slice(0, MARK_LENGTH);
+  const { game, board, html } = await sharedList(),
+    sentHere = await markOfSent(board, 1);
   answer = {
     body: {
       runs: [
-        { ...RUN, name: 'Old name', mark: await markOfRun(1) },
+        { ...RUN, name: 'Old name', mark: sentHere },
         { ...RUN, id: 4, mark: 'f'.repeat(MARK_LENGTH) },
         { ...RUN, id: 5 },
       ],
@@ -591,16 +626,21 @@ test("runs sent from this browser stay the player's own under an earlier name", 
   assert.deepEqual(own(html()), [true, false, false]);
 });
 
-test('a page that has no means to work out marks, as one not served securely, still has the list', async () => {
-  const board = new Leaderboard(() => {}),
-    { subtle } = crypto;
-  board.sent.secretOf({ ship: RUN.ship, seed: 1 } as SentRun);
+/** Does this on a page with no `crypto.subtle`, as one that isn't served securely. */
+async function withoutSubtleCrypto(act: () => Promise<unknown>): Promise<void> {
+  const { subtle } = crypto;
   Object.defineProperty(crypto, 'subtle', { value: undefined, configurable: true });
   try {
-    await board.load();
+    await act();
   } finally {
     Object.defineProperty(crypto, 'subtle', { value: subtle, configurable: true });
   }
+}
+
+test('a page that has no means to work out marks, as one not served securely, still has the list', async () => {
+  const board = new Leaderboard(() => {});
+  board.sent.secretOf({ ship: RUN.ship, seed: 1 } as SentRun);
+  await withoutSubtleCrypto(() => board.load());
   assert.deepEqual([board.runs, board.down, board.isMine({ mark: RUN.mark })], [[RUN], false, false]);
 });
 
@@ -670,23 +710,18 @@ test('the list shows 100 runs, though the service sends more', async () => {
 });
 
 test('entries that make no sense are left out of the list', () => {
-  assert.deepEqual(
-    shownRuns({
-      runs: [
-        null,
-        4,
-        { ...RUN, name: 5 },
-        { ...RUN, points: -1 },
-        { ...RUN, upgrades: [{}] },
-        { ...RUN, id: '3' },
-        RUN,
-        { ...RUN, balance: 'x' },
-      ],
-    }),
-    [RUN, { ...RUN, balance: null }],
-  );
-  for (const junk of [null, 'x', {}, { runs: 5 }]) assert.throws(() => shownRuns(junk));
+  const junk = [null, 4, { ...RUN, name: 5 }, { ...RUN, points: -1 }, { ...RUN, upgrades: [{}] }, { ...RUN, id: '3' }];
+  assert.deepEqual(shownRuns({ runs: [...junk, RUN, { ...RUN, balance: 'x' }] }), [RUN, { ...RUN, balance: null }]);
 });
+
+for (const [what, said] of [
+  ['nothing', null],
+  ['a text', 'x'],
+  ['an answer with no runs', {}],
+  ['a number in place of the runs', { runs: 5 }],
+] as const) {
+  test(`${what} is no list of runs`, () => assert.throws(() => shownRuns(said)));
+}
 
 /** The result of a released run, once the list it would go on has come. `runs`: what is on that list. */
 async function placed(runs: ShownRun[] = [RUN]) {
@@ -749,15 +784,21 @@ test("a run that can't go on the leaderboard is given no place", async () => {
   assert.equal(p.game.gauntlet.listThen, null);
 });
 
-test("the list asked for is this season's", async () => {
-  answer = { body: { runs: [] } };
-  const p = await openReleased(),
-    urls: string[] = [],
+/** The addresses asked from here on, which the end of a run does not drop from them. */
+function noteAddresses(): string[] {
+  const urls: string[] = [],
     usual = globalThis.fetch;
   globalThis.fetch = (url, init) => {
     urls.push(String(url));
     return usual(url, init);
   };
+  return urls;
+}
+
+test("the list asked for is this season's", async () => {
+  answer = { body: { runs: [] } };
+  const p = await openReleased(),
+    urls = noteAddresses();
   winAndLose(p);
   assert.deepEqual(urls, [`${LEADERBOARD_URL}?season=${SEASON}`]);
 });
@@ -863,15 +904,14 @@ test("a list that can't be read is reported, without what is in it", async () =>
   );
 });
 
+/** Every answer from here on is cut off on its way. */
+function cutAnswersOff(): void {
+  const lost = { start: (c: ReadableStreamDefaultController) => c.error(new Error('lost')) };
+  globalThis.fetch = async () => new Response(new ReadableStream(lost));
+}
+
 test('a list that is cut off on its way is logged, as the player can mend it', async () => {
-  globalThis.fetch = async () =>
-    new Response(
-      new ReadableStream({
-        start(c) {
-          c.error(new Error('lost'));
-        },
-      }),
-    );
+  cutAnswersOff();
   clearReports();
   await new Leaderboard(() => {}).load();
   assert.deepEqual([errors.length, logs.length], [0, 1]);
@@ -887,11 +927,11 @@ test("a lookup whose answer can't be read is reported, without what is in it", a
   );
 });
 
-for (const [status, reports] of [
-  [400, ['Error: Status 400']],
-  [500, []],
+for (const [status, what, reports] of [
+  [400, 'reported', ['Error: Status 400']],
+  [500, 'left to the service to report', []],
 ] as const) {
-  test(`a place that can't be looked up, with status ${status}, is ${reports.length ? 'reported' : 'left to the service to report'}`, async () => {
+  test(`a place that can't be looked up, with status ${status}, is ${what}`, async () => {
     clearReports();
     answer = { status, body: { error: 'broken' } };
     await new Leaderboard(() => {}).listNow();

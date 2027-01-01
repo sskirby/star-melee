@@ -128,6 +128,16 @@ export class SentRuns extends SavedList<SecretOfRun> {
     this.write(this.read().map((s) => (secrets.includes(s.secret) ? { ...s, unwanted: true } : s)));
   }
 
+  /**
+   * The leaderboard has erased `had` of the runs with these secrets. They are forgotten, unless it had not got them all:
+   * one may arrive yet, and is to be erased then.
+   */
+  forgetErased(secrets: readonly string[], had: number): void {
+    const may = had < secrets.length ? this.mayYetArrive : [];
+    this.forget(secrets.filter((s) => !may.includes(s)));
+    if (may.length) this.rememberUnwanted(secrets.filter((s) => may.includes(s)));
+  }
+
   /** The runs that the player knows of. */
   get wanted(): readonly SecretOfRun[] {
     return this.all.filter((s) => !s.unwanted);

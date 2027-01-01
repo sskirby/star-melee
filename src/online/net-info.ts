@@ -17,8 +17,7 @@ export function connectionText(o: OnlineSession): string {
   const parts: string[] = [];
   if (o.rtt != null) parts.push(pingText(o.rtt));
   // Host: how long after a key press it takes effect. A guest sees its own at once (src/online/foresight.ts).
-  if (o.hostTicks && !o.hostTicks.watching && o.me === 0)
-    parts.push(`${Math.round(o.hostTicks.delayTicks * o.hostTicks.world.dt * 1000)} ms delay`);
+  if (o.hostTicks && !o.hostTicks.watching && o.me === 0) parts.push(`${Math.round(o.hostTicks.delayMs)} ms delay`);
   const n = o.watcherCount;
   if (n) parts.push(`${n} watching`);
   if (o.hostTicks?.resyncs) parts.push(`resynced ${o.hostTicks.resyncs}×`);

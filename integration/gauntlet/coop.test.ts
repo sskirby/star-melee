@@ -120,7 +120,8 @@ test("player 2's special key brings them into the gauntlet", async () => {
 test('the menu for two leaves out what is only for one', async () => {
   const p = await menuForTwo();
   const switches = p.all('aria-pressed=').map(words);
-  for (const name of ['Human', 'Computer']) assert.ok(!switches.includes(name), name);
+  assert.ok(!switches.includes('Human'));
+  assert.ok(!switches.includes('Computer'));
 });
 
 test('each of the two picks a ship with their own keys', async () => {
@@ -258,15 +259,12 @@ test('news of the leaderboard is only read out while it is open', async () => {
   p.assertNeverSays('announcer', 'Your runs are deleted');
 });
 
-test('a run for one that waits to be sent goes as two start', async () => {
-  const { game } = await unsentRun();
-  let sent = 0;
-  game.gauntlet.nameGiven = () => {
-    sent++;
-  };
+test('a run for one that waits to be sent goes as two start', async (t) => {
+  const { game } = await unsentRun(),
+    sendWaiting = t.mock.method(game.gauntlet, 'nameGiven', () => {});
   game.coop.setTogether(true);
   game.startMatch({ seed: 5 });
-  assert.equal(sent, 1);
+  assert.equal(sendWaiting.mock.callCount(), 1);
 });
 
 test('the result of a run for two offers nothing to send, though one for one waits', async () => {
@@ -413,11 +411,25 @@ test('each has a highlight of their own, moved with their own keys', async () =>
   assert.deepEqual(highlighted(p), [0, 0]);
   p.press('KeyS');
   assert.deepEqual(highlighted(p), [1, 0]);
-  const last = offers(p, 1).length - 1;
+});
+
+/** Player 1 moved down by one offer, and player 2 pressed down more often than there are offers. */
+async function pushedToTheLast(): Promise<BareGame> {
+  const p = await choosing();
+  pressAll(p, 'KeyS', 'KeyK', 'KeyK', 'KeyK', 'KeyK');
+  return p;
+}
+
+test('a highlight goes no further than the last offer', async () => {
+  const p = await pushedToTheLast(),
+    last = offers(p, 1).length - 1;
   assert.ok(last >= 2, 'a few to move over');
-  pressAll(p, ...PLACES.map(() => 'KeyK'));
-  assert.deepEqual(highlighted(p), [1, last], 'no further than the last');
-  pressAll(p, 'KeyI', ...PLACES.map(() => 'KeyJ'));
+  assert.deepEqual(highlighted(p), [1, last]);
+});
+
+test('a highlight goes back up to the first offer, by either way of moving it', async () => {
+  const p = await pushedToTheLast();
+  pressAll(p, 'KeyI', 'KeyJ', 'KeyJ', 'KeyJ', 'KeyJ');
   assert.deepEqual(highlighted(p), [1, 0]);
 });
 
@@ -450,19 +462,29 @@ test('the next fight counts down once both have picked', async () => {
   assert.equal(p.text('countdown'), '33', 'one number for each player');
 });
 
-test("the key press that settles the pick doesn't fire in the next fight, but the next press does", async () => {
-  const p = await choosing(),
-    { game } = p;
-  const fired = () => game.world!.projectiles.filter((s) => s.owner === game.world!.ships[1]).length; // (the enemy may have by now)
+/** Both picked, player 2 last and still holding their fire key, a third of a second into the next fight. */
+async function settledByFire(): Promise<BareGame> {
+  const p = await choosing();
   p.press('KeyF');
   p.down('Semicolon');
   p.tick(20);
-  assert.equal(game.state, 'playing');
-  assert.equal(fired(), 0);
+  return p;
+}
+const shotsOfPlayer2 = ({ game }: BareGame) =>
+  game.world!.projectiles.filter((s) => s.owner === game.world!.ships[1]).length; // (the enemy may have by now)
+
+test("the key press that settles the pick doesn't fire in the next fight", async () => {
+  const p = await settledByFire();
+  assert.equal(p.game.state, 'playing');
+  assert.equal(shotsOfPlayer2(p), 0);
+});
+
+test('the press after the one that settled the pick fires', async () => {
+  const p = await settledByFire();
   p.up('Semicolon');
   p.down('Semicolon');
   p.tick(2);
-  assert.ok(fired());
+  assert.ok(shotsOfPlayer2(p));
 });
 
 test('the highlight is back at the top after the next fight', async () => {
@@ -533,6 +555,9 @@ test('the result has nothing of a duel, a melee or the leaderboard', async () =>
   assert.doesNotMatch(p.html('id="over"'), /class="fleets/);
 });
 
+/** What was counted about matches and gauntlets. */
+const countedOfRuns = () => counted.filter((c) => /^(match|gauntlet)\//.test(c));
+
 test('a run for two is counted once as it starts and once as it ends', async () => {
   const p = await menuForTwo();
   clearReports();
@@ -540,19 +565,20 @@ test('a run for two is counted once as it starts and once as it ends', async () 
   win(p, 9, 9);
   chooseBoth(p);
   p.destroy(0, 1);
-  assert.deepEqual(
-    counted.filter((c) => /^(match|gauntlet)\//.test(c)),
-    ['match/gauntlet/two-players', 'gauntlet/coop-won-1'],
-  );
+  assert.deepEqual(countedOfRuns(), ['match/gauntlet/two-players', 'gauntlet/coop-won-1']);
 });
 
-test('a cleared run says who came home and who was towed', async () => {
-  const p = await firstFight(),
-    run = p.game.coop.run!;
-  while (run.won < 7) {
+/** Both win this many fights, and pick after each. */
+function winStops(p: BareGame, stops: number): void {
+  for (let stop = 0; stop < stops; stop++) {
     win(p, 9, 9);
     chooseBoth(p);
   }
+}
+
+test('a cleared run says who came home and who was towed', async () => {
+  const p = await firstFight();
+  winStops(p, 7);
   win(p, 9, 0);
   assert.equal(p.title('over'), 'Gauntlet cleared!');
   p.assertSays('over', 'Concord Explorer (9 crew left) and Talon Interceptor (towed home) got past all 8 stops');
@@ -564,15 +590,23 @@ test('a fight that nobody survives ends the run, and the result says so', async 
   p.assertSays('over', 'All four ships were lost at stop 1 of 8');
 });
 
-test('a cleared run sounds like a win, and one that is over like a loss', async () => {
+/** The first fight, and the sounds of the results that it and what follows come to. */
+async function listeningForTheResult() {
   const p = await firstFight(),
-    { game } = p,
     cues: string[] = [];
-  game.playResult = (cue) => cues.push(cue);
-  game.config.gauntlet.fights.length = 1;
+  p.game.playResult = (cue) => cues.push(cue);
+  return { p, cues };
+}
+
+test('a cleared run sounds like a win', async () => {
+  const { p, cues } = await listeningForTheResult();
+  p.game.config.gauntlet.fights.length = 1;
   win(p, 9, 9);
-  assert.deepEqual(cues.splice(0), ['over']);
-  game.startMatch({ seed: 5 });
+  assert.deepEqual(cues, ['over']);
+});
+
+test('a run that is over sounds like a loss', async () => {
+  const { p, cues } = await listeningForTheResult();
   p.destroy(0, 1);
   assert.deepEqual(cues, ['over.loss']);
 });

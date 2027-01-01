@@ -11,6 +11,8 @@ import { askAll } from '../../evals/ask.ts';
 import type { Client } from '../../evals/judge.ts';
 import { SEASON, type SentRun, type ShownRun } from '../../src/leaderboard/sent-run.ts';
 import { leaderboardDatabase } from '../services/fakes/d1.ts';
+import { sentryEvent } from '../services/fakes/sentry.ts';
+import { addRuns } from '../services/leaderboard/worker.set-up.ts';
 
 const RUN: SentRun = {
   release: 'a'.repeat(40),
@@ -92,6 +94,9 @@ function leaderboard(t: TestContext) {
     return { status: res.status, body: (await res.json()) as { error?: string; renamed?: boolean; runs?: ShownRun[] } };
   };
   const send = (id: number, name: string) => ask('/runs', { ...RUN, seed: id, name, secret: secretOf(id) });
+  const sendEach = async (name: string, ...ids: number[]) => {
+    for (const id of ids) await send(id, name);
+  };
   /** The job's part after the replays, of which those of these runs passed. */
   const check = async (ids: number[] = [], now = Date.now()) => {
     const verdicts = ids.map(passes);
@@ -104,7 +109,7 @@ function leaderboard(t: TestContext) {
   const rename = (id: number, name: string, ...sameDay: number[]) =>
     ask('/runs/rename', { secret: secretOf(id), name, sameDay: sameDay.map(secretOf) });
   const timer = (at: number) => worker.scheduled({ scheduledTime: at }, env());
-  return { query, limits, judge, started, reports, ask, send, check, list, names, rename, timer };
+  return { query, limits, judge, started, reports, ask, send, sendEach, check, list, names, rename, timer };
 }
 
 /** Run 1 is on the list under a stand-in. */
@@ -168,16 +173,26 @@ test('the judge is the one that the owner picked', async (t) => {
   assert.deepEqual(l.judge.models, [JUDGE]);
 });
 
-test('Claude is asked once about a name, however many runs have it', async (t) => {
+/** Two runs as "Ann" and two with a rude name have been checked. */
+async function fourChecked(t: TestContext) {
   const l = leaderboard(t);
-  for (const id of [1, 2]) await l.send(id, 'Ann');
-  for (const id of [3, 4]) await l.send(id, 'bad name');
+  await l.sendEach('Ann', 1, 2);
+  await l.sendEach('bad name', 3, 4);
   await l.check([1, 2, 3, 4]);
+  return l;
+}
+
+test('Claude is asked once about a name, however many runs of a check have it', async (t) => {
+  const l = await fourChecked(t);
   assert.deepEqual(l.judge.asked.sort(), ['Ann', 'bad name']);
+});
+
+test('Claude is not asked again about a name for later runs', async (t) => {
+  const l = await fourChecked(t);
   await l.send(5, 'Ann');
   await l.send(6, 'bad name');
   await l.check([5, 6]);
-  assert.equal(l.judge.asked.length, 2, 'nor again for later runs');
+  assert.equal(l.judge.asked.length, 2);
 });
 
 test('Claude is not asked about a run that failed its check', async (t) => {
@@ -189,17 +204,32 @@ test('Claude is not asked about a run that failed its check', async (t) => {
   assert.deepEqual(l.judge.asked, []);
 });
 
-test('if Claude does not answer, the run goes on the list as it is, and its name is judged an hour later', async (t) => {
+/** A run with a rude name has been checked while Claude gave no answer, which it does again now. */
+async function unanswered(t: TestContext) {
   const l = leaderboard(t),
     now = Date.now();
+  t.mock.method(console, 'error', () => {}); // (why Claude gave no answer, for the job's log)
   l.judge.down = true;
   await l.send(1, 'bad name');
   await l.check([1], now);
-  assert.deepEqual(await l.names(), ['bad name']);
   l.judge.down = false;
-  await l.check([], now + HOUR - 1);
+  return { ...l, now };
+}
+
+test('if Claude does not answer, the run goes on the list as it is', async (t) => {
+  const l = await unanswered(t);
   assert.deepEqual(await l.names(), ['bad name']);
-  await l.check([], now + HOUR);
+});
+
+test('a name that got no answer is not judged again within the hour', async (t) => {
+  const l = await unanswered(t);
+  await l.check([], l.now + HOUR - 1);
+  assert.deepEqual(await l.names(), ['bad name']);
+});
+
+test('a name that got no answer is judged an hour later', async (t) => {
+  const l = await unanswered(t);
+  await l.check([], l.now + HOUR);
   assert.match((await l.names())[0], STAND_IN);
 });
 
@@ -268,7 +298,7 @@ test('Sentry gets a code for why Claude does not answer', async (t) => {
   l.judge.down = true;
   await l.send(1, 'bad name');
   await l.check([1]);
-  assert.deepEqual(JSON.parse(l.reports[0].split('\n')[2]).extra.problems, ['claude-overloaded 529']);
+  assert.deepEqual(sentryEvent(l.reports[0]).extra.problems, ['claude-overloaded 529']);
 });
 
 for (const [reason, code] of [
@@ -300,7 +330,7 @@ test('names that fail for the same reason are one code', async (t) => {
   await l.send(1, 'one name');
   await l.send(2, 'other name');
   await l.check([1, 2]);
-  assert.deepEqual(JSON.parse(l.reports[0].split('\n')[2]).extra.problems, ['sign-in-refused 401']);
+  assert.deepEqual(sentryEvent(l.reports[0]).extra.problems, ['sign-in-refused 401']);
 });
 
 test('an error that nobody has seen before is not repeated, as it may hold a name', () =>
@@ -401,11 +431,16 @@ test('a run that is renamed to something rude gets a stand-in', async (t) => {
   assert.equal(run.standIn, true);
 });
 
-test("a run can't get a name back that was found rude on it, in capitals either", async (t) => {
-  const l = await replaced(t);
-  for (const name of ['bad name', 'Bad Name']) assert.deepEqual((await l.rename(1, name)).body, { error: 'name' });
-  assert.equal((await l.list())[0].standIn, true);
-});
+for (const [what, name] of [
+  ['as it was', 'bad name'],
+  ['in capitals', 'Bad Name'],
+]) {
+  test(`a run can't get a name back that was found rude on it, ${what}`, async (t) => {
+    const l = await replaced(t);
+    assert.deepEqual((await l.rename(1, name)).body, { error: 'name' });
+    assert.equal((await l.list())[0].standIn, true);
+  });
+}
 
 test('nor can it after it had another in between', async (t) => {
   const l = await replaced(t);
@@ -436,7 +471,7 @@ test('the list says at once that a run is getting a new name', async (t) => {
 
 test('only the first new name in line starts a check', async (t) => {
   const l = leaderboard(t);
-  for (const id of [1, 2]) await l.send(id, 'Ann');
+  await l.sendEach('Ann', 1, 2);
   await l.check([1, 2]);
   l.started.length = 0;
   await l.rename(1, 'Bob');
@@ -444,10 +479,14 @@ test('only the first new name in line starts a check', async (t) => {
   assert.equal(l.started.length, 1);
 });
 
+/** The names that the database has for these runs, by their numbers. */
+const storedNames = async (l: ReturnType<typeof leaderboard>, where = '1') =>
+  (await l.query(`SELECT name FROM runs WHERE ${where} ORDER BY id`)).map((r) => r.name);
+
 /** Runs 1 and 2 are of one day, 3 of the next, all listed as "Ann". */
 async function flownDaily(t: TestContext) {
   const l = leaderboard(t);
-  for (const id of [1, 2, 3]) await l.send(id, 'Ann');
+  await l.sendEach('Ann', 1, 2, 3);
   await l.check([1, 2, 3]);
   await l.query('UPDATE runs SET day = CASE id WHEN 3 THEN 8 ELSE 7 END');
   return l;
@@ -457,10 +496,7 @@ test("the player's other runs of that day get the new name too, or they would be
   const l = await flownDaily(t);
   await l.rename(1, 'Bob', 2, 3);
   await l.check();
-  assert.deepEqual(
-    (await l.query('SELECT name FROM runs ORDER BY id')).map((r) => r.name),
-    ['Bob', 'Bob', 'Ann'],
-  );
+  assert.deepEqual(await storedNames(l), ['Bob', 'Bob', 'Ann']);
 });
 
 test('a run of that day under another name keeps it, as somebody else may have flown it here', async (t) => {
@@ -468,10 +504,7 @@ test('a run of that day under another name keeps it, as somebody else may have f
   await l.query("UPDATE runs SET name = 'Zoe' WHERE id = 2");
   await l.rename(1, 'Bob', 2);
   await l.check();
-  assert.deepEqual(
-    (await l.query('SELECT name FROM runs ORDER BY id')).map((r) => r.name),
-    ['Bob', 'Zoe', 'Ann'],
-  );
+  assert.deepEqual(await storedNames(l), ['Bob', 'Zoe', 'Ann']);
 });
 
 test('a run of that day that is still to be checked gets the new name too', async (t) => {
@@ -480,10 +513,7 @@ test('a run of that day that is still to be checked gets the new name too', asyn
   await l.query('UPDATE runs SET day = 7 WHERE id = 4');
   await l.rename(1, 'Bob', 4);
   await l.check([4]);
-  assert.deepEqual(
-    (await l.query('SELECT name FROM runs WHERE id = 4')).map((r) => r.name),
-    ['Bob'],
-  );
+  assert.deepEqual(await storedNames(l, 'id = 4'), ['Bob']);
 });
 
 test('a player who is called like a stand-in changes nothing for the run that has it', async (t) => {
@@ -536,20 +566,30 @@ test('the names of new runs come before those that wait anyway', async (t) => {
   assert.deepEqual(await unjudged(l.query, Date.now(), [passes(1)]), ['Ann', 'Cid']);
 });
 
-test('each verdict is kept as it comes, so none is lost if the rest runs out of time', async (t) => {
-  const l = leaderboard(t),
-    { create } = l.judge.client.messages;
-  await l.send(1, 'Ann');
-  await l.send(2, 'slow');
-  l.judge.client.messages.create = (asked) =>
-    JSON.stringify(asked.messages).includes('slow') ? new Promise(() => {}) : create(asked);
-  void judgeNames(l.query, l.judge.client, [passes(1), passes(2)]);
-  const left = () => unjudged(l.query, Date.now(), [passes(1), passes(2)]);
-  for (let i = 0; i < 1000 && (await left()).length > 1; i++)
+/** Claude answers about every name but those with `word` in them, about which it never does. */
+function neverAnswersAbout(judge: ReturnType<typeof claude>, word: string): void {
+  const { create } = judge.client.messages;
+  judge.client.messages.create = (asked) =>
+    JSON.stringify(asked.messages).includes(word) ? new Promise(() => {}) : create(asked);
+}
+
+/** Lets what is going on go on, until only one name of these runs is still to be judged, or it never will be. */
+async function untilOneNameIsLeft(query: ReturnType<typeof leaderboard>['query'], runs: Checked[]) {
+  for (let i = 0; i < 1000 && (await unjudged(query, Date.now(), runs)).length > 1; i++)
     await new Promise((next) => {
       setImmediate(next);
     });
-  assert.deepEqual(await left(), ['slow']);
+}
+
+test('each verdict is kept as it comes, so none is lost if the rest runs out of time', async (t) => {
+  const l = leaderboard(t),
+    runs = [passes(1), passes(2)];
+  await l.send(1, 'Ann');
+  await l.send(2, 'slow');
+  neverAnswersAbout(l.judge, 'slow');
+  void judgeNames(l.query, l.judge.client, runs);
+  await untilOneNameIsLeft(l.query, runs);
+  assert.deepEqual(await unjudged(l.query, Date.now(), runs), ['slow']);
 });
 
 test("if the check can't get to the names, the timer leaves them for an hour", async (t) => {
@@ -583,23 +623,22 @@ test('a deleted run keeps nothing of its names', async (t) => {
 test('a name that is fine on one run is so on the next, though it was refused in capitals', async (t) => {
   const l = await replaced(t);
   await l.query("UPDATE runs SET refused = 'BAD NAME'");
-  await l.query(
-    "INSERT INTO runs (name, release, ship, seed, picks, keys, points, sent_at, status, judged) VALUES ('bad name', '', 's', 9, '', '', 0, 0, 'shown', 1)",
-  );
+  await addRuns(l.query, 9, 1, { name: 'bad name', picks: '', status: 'shown', judged: 1 });
   await l.send(2, 'bad name');
   assert.equal(await settleKnown(l.query, [passes(3)]), 0);
   assert.equal((await l.query('SELECT stand_in FROM runs WHERE id = 3'))[0].stand_in, 0);
 });
 
+/** The statement with which README.md has the owner let a name through after all. */
+const letThrough = (name: string) =>
+  readFileSync(new URL('../../services/leaderboard/README.md', import.meta.url), 'utf8')
+    .split('\n')
+    .find((line) => line.endsWith("WHERE refused = 'the name';"))!
+    .replace('the name', name);
+
 test('the owner can let a name through after all, for later runs too', async (t) => {
-  const l = await replaced(t),
-    readme = readFileSync(new URL('../../services/leaderboard/README.md', import.meta.url), 'utf8');
-  await l.query(
-    readme
-      .split('\n')
-      .find((line) => line.endsWith("WHERE refused = 'the name';"))!
-      .replace('the name', 'bad name'),
-  );
+  const l = await replaced(t);
+  await l.query(letThrough('bad name'));
   await l.send(2, 'bad name');
   await l.check([2]);
   assert.deepEqual(await l.names(), ['bad name', 'bad name']);

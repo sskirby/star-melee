@@ -13,9 +13,9 @@ const PARTNER = { ship: 'concord_explorer', picks: [1, 2], keys: 'BBBB' },
   FOR_TWO = { ...RUN, partner: PARTNER };
 const RESULT = { ship: PARTNER.ship, upgrades: ['reactor'], repairs: 2 };
 
-/** The verdict on a run of two that came to what was said. */
-function passesForTwo(id: number): Checked {
-  const verdict = passes(id) as Extract<Checked, { played: unknown }>;
+/** The verdict on a run of two that came to so many points. */
+function passesForTwo(id: number, points = RUN.points): Checked {
+  const verdict = passes(id, points) as Extract<Checked, { played: unknown }>;
   return { ...verdict, played: { ...verdict.played, partner: RESULT } };
 }
 /** Ann and Ben's run is on the list, and so is a run that Sean flew alone. */
@@ -51,14 +51,17 @@ test('what a replay says of player 2 outlives the file it is handed on in', () =
   assert.deepEqual(readVerdicts(JSON.stringify([passesForTwo(1)])), [passesForTwo(1)]);
 });
 
-test("a name of player 2's that isn't fit to show is left out", async () => {
-  const s = service();
-  for (const [seed, beside] of ['', 'fuck', 5].entries()) await s.post({ ...FOR_TWO, seed, name: 'Ann', beside });
-  assert.deepEqual(
-    (await s.query('SELECT name FROM runs')).map((r) => r.name),
-    ['Ann', 'Ann', 'Ann'],
-  );
-});
+for (const [what, beside] of [
+  ['an empty name', ''],
+  ['a rude name', 'fuck'],
+  ['a number for a name', 5],
+] as const) {
+  test(`${what} of player 2's is left out`, async () => {
+    const s = service();
+    await s.post({ ...FOR_TWO, name: 'Ann', beside });
+    assert.equal((await s.query('SELECT name FROM runs'))[0].name, 'Ann');
+  });
+}
 
 test('whoever flew alone has no other name on their run', async () => {
   const s = service();
@@ -88,7 +91,8 @@ test('a run of one gets no second name by being renamed', async () =>
 test('the same run of two sent again gets the same answer', async () => {
   const s = service(),
     sent = { ...FOR_TWO, name: 'Ann', beside: 'Ben' };
-  for (const _ of [1, 2]) assert.equal((await s.post(sent)).status, 202);
+  assert.equal((await s.post(sent)).status, 202);
+  assert.equal((await s.post(sent)).status, 202);
 });
 
 test('another run of two with the same seed is refused', async () => {
@@ -131,7 +135,9 @@ async function dailyForTwo(t: TestContext) {
     partner: { ...PARTNER, ship: run.partner!, keys: keys(3) },
     ...more,
   });
-  return { ...s, day, run, sent };
+  /** The day's list of runs of one. */
+  const dayOfOne = () => day('');
+  return { ...s, day, dayOfOne, run, sent };
 }
 
 test("a day's run of two has two ships to fly, and two others against each fight", async (t) => {
@@ -146,13 +152,14 @@ test("a day's run of two stays the same", async (t) => {
 });
 
 test("a day's run of two is another than that of one", async (t) => {
-  const { day, run } = await dailyForTwo(t);
-  const alone = (await day('')).run;
+  const { dayOfOne, run } = await dailyForTwo(t);
+  const alone = (await dayOfOne()).run;
   assert.equal(alone.partner, undefined);
   assert.notEqual(alone.seed, run.seed);
 });
 
-test("no ship is flown twice in a week of days' runs of two", async (t) => {
+/** The ships that the two players of the day's runs fly, from today's over a week. */
+async function shipsOfAWeek(t: TestContext) {
   const { day, run } = await dailyForTwo(t),
     flown = [run.ship, run.partner];
   for (let i = 1; i < 7; i++) {
@@ -160,21 +167,20 @@ test("no ship is flown twice in a week of days' runs of two", async (t) => {
     const { run } = await day();
     flown.push(run.ship, run.partner);
   }
-  assert.equal(new Set(flown).size, 14);
+  return flown;
+}
+
+test("no ship is flown twice in a week of days' runs of two", async (t) => {
+  assert.equal(new Set(await shipsOfAWeek(t)).size, 14);
 });
 
 /** Ann has flown the day's run of two twice with Ben, and once more at one keyboard. */
 async function flownToday(t: TestContext) {
   const s = await dailyForTwo(t);
-  const all = [s.sent(1, { beside: 'Ben' }), s.sent(2, { beside: 'Ben', points: 300 }), s.sent(3)];
-  for (const run of all) assert.equal((await s.post(run)).status, 202);
-  await save(
-    s.query,
-    all.map(({ points }, i) => {
-      const verdict = passesForTwo(i + 1) as Extract<Checked, { played: unknown }>;
-      return { ...verdict, played: { ...verdict.played, points } };
-    }),
-  );
+  assert.equal((await s.post(s.sent(1, { beside: 'Ben' }))).status, 202);
+  assert.equal((await s.post(s.sent(2, { beside: 'Ben', points: 300 }))).status, 202);
+  assert.equal((await s.post(s.sent(3))).status, 202);
+  await save(s.query, [passesForTwo(1), passesForTwo(2, 300), passesForTwo(3)]);
   t.mock.timers.setTime(NOON + 60_000); // (a Worker remembers its lists for a minute)
   return s;
 }
@@ -192,7 +198,7 @@ test("a day's list of two has each pair's best run", async (t) => {
 
 test("a day's runs of two are not on the list of those of one", async (t) => {
   const s = await flownToday(t);
-  assert.deepEqual((await s.day('')).runs, []);
+  assert.deepEqual((await s.dayOfOne()).runs, []);
 });
 
 test("a day's run of two in other ships is refused", async (t) => {

@@ -6,6 +6,7 @@
 import {
   editorText,
   expect,
+  goOnline as joinRoom,
   noPixels,
   openGame,
   setEditorText,
@@ -14,13 +15,13 @@ import {
   toEditor,
 } from '../support/fixtures.ts';
 import type { Page } from '@playwright/test';
-import type { NetLink } from '../../src/online/net.ts';
 import type { OnlineSession } from '../../src/online/online.ts';
 import type { Received, StartInfo } from '../../src/online/protocol.ts';
 import { loadConfig } from '../../src/config/config.ts';
 import { upgradeById, type Offer } from '../../src/gauntlet/gauntlet.ts';
 import { readJson } from '../../unit/support/read-json.ts';
 import { layoutFaults } from '../support/layout.ts';
+import { showConvoy } from '../support/missions.ts';
 
 /** "Supported screens" in CLAUDE.md: the least of each kind, and a window just wide enough for the next shape of a screen. The third number: how
  * wide the strip on each side is that an iPhone with a notch keeps clear (the smallest since 2022, in Safari). */
@@ -42,6 +43,8 @@ const PAUSE_SIZES = { computer: SIZES.computer, touch: [...SIZES.touch, [1280, 8
 /** The menu has a shape of its own on larger ones too. */
 const MENU_SIZES = { computer: [...SIZES.computer, [1920, 1080]], touch: [...SIZES.touch, [932, 430]] } as const;
 const isPhone = (height: number) => height <= 500;
+/** On which sizes nothing may have to be scrolled ('with some room': not on phones, nor in the lowest window of a computer). */
+type Fits = 'everywhere' | 'but on phones' | 'with some room' | 'nowhere';
 
 for (const device of ['computer', 'touch'] as const)
   test.describe(device === 'touch' ? 'on phones and tablets' : 'on computers', () => {
@@ -53,7 +56,7 @@ for (const device of ['computer', 'touch'] as const)
     test.afterEach(() => {
       expect([...found].map(([fault, at]) => `${fault} (${at.join(', ')})`)).toEqual([]);
     });
-    /** Look at what is on the screen now, at each size. `fits`: on which of them nothing may have to be scrolled ('with some room': not on phones, nor in the lowest window of a computer). */
+    /** Look at what is on the screen now, at each size. `fits`: on which of them nothing may have to be scrolled. */
     const look = (
       page: Page,
       screen: string,
@@ -61,7 +64,7 @@ for (const device of ['computer', 'touch'] as const)
         fits = 'nowhere',
         sizes = SIZES[device],
       }: {
-        fits?: 'everywhere' | 'but on phones' | 'with some room' | 'nowhere';
+        fits?: Fits;
         sizes?: readonly (readonly [number, number, number?])[];
       } = {},
     ) =>
@@ -107,14 +110,7 @@ for (const device of ['computer', 'touch'] as const)
     /** The first key or tap lets the sound on: its button is small from then. */
     const soundOn = (page: Page) => (device === 'touch' ? page.touchscreen.tap(5, 150) : page.keyboard.press('Shift'));
     /** Play online with someone who never says a word: enough to see this side's screens. */
-    const goOnline = (page: Page) =>
-      page.evaluate(() =>
-        window.starMelee.connectOnline(
-          { send() {}, close() {}, onMessage() {}, onClose() {} } as unknown as NetLink,
-          0,
-          'ABCDE',
-        ),
-      );
+    const goOnline = (page: Page) => joinRoom(page, 0, 'ABCDE');
 
     /** The keys with the longest names, for both players. (Those with media keys take a tweak.) */
     const LONG_KEYS = {
@@ -163,115 +159,132 @@ for (const device of ['computer', 'touch'] as const)
       }
     };
 
+    const lookAtMenu = (page: Page, screen: string, fits: Fits) =>
+      look(page, screen, { sizes: MENU_SIZES[device], fits });
+    const setMode = (page: Page, mode: 'duel' | 'melee' | 'gauntlet') =>
+      page.evaluate((mode) => window.starMelee.setMode(mode), mode);
+    /** A melee with two players and three computers, with each kind of sides and of goal. */
+    const lookAtFullMelee = async (page: Page, where: string, fits: Fits) => {
+      await page.evaluate(() => {
+        const g = window.starMelee;
+        g.setMode('melee');
+        g.seating.addSeat('player 2');
+        for (let i = 0; i < 3; i++) g.seating.addSeat('computer');
+      });
+      const setSides = (sides: 'teams' | 'pve' | 'free') =>
+        page.evaluate((sides) => window.starMelee.seating.setSides(sides), sides);
+      await setSides('teams');
+      await lookAtMenu(page, `a full melee (teams)${where}`, fits);
+      for (const kind of ['tug', 'convoy', 'tow'] as const) {
+        await page.evaluate((kind) => window.starMelee.seating.setGoal({ kind }), kind);
+        await lookAtMenu(page, `a full melee (${kind})${where}`, fits);
+      }
+      await setSides('pve');
+      await lookAtMenu(page, `a full melee (pve)${where}`, 'but on phones');
+      await setSides('free');
+      await lookAtMenu(page, `a full melee (free)${where}`, fits);
+    };
+    /** With a guest in the second seat, the host sees no line under their name there, which leaves the room to their ships. */
+    const seatGuest = (page: Page) =>
+      page.evaluate(() => {
+        const g = window.starMelee;
+        g.seating.crowd[1].human = true;
+        g.render();
+      });
+
     test('the menu', async ({ page }) => {
       await open(page, { tweaks: { 'config/game.json': { arena: { width: 4700 } } } }); // (the gear has its wrench)
-      for (const online of [false, true]) {
-        if (online) await goOnline(page);
-        const where = online ? ', online' : '';
-        for (const mode of ['duel', 'melee', 'gauntlet'] as const) {
-          await page.evaluate((mode) => window.starMelee.setMode(mode), mode);
-          if (device === 'touch' && !online && mode !== 'gauntlet')
-            await expectShips(page, mode === 'duel' ? '.ships' : '.team-list', mode === 'duel' ? 90 : 55);
-          await look(page, `${mode}${where}`, {
-            sizes: MENU_SIZES[device],
-            fits: online && mode === 'melee' ? 'but on phones' : 'everywhere',
-          });
-        }
-        if (online) await message(page, 'in the menu online');
-        else {
-          await page.evaluate(() => {
-            const g = window.starMelee;
-            g.setMode('duel');
-            g.setTarget();
-          });
-          await look(page, 'the practice range', { sizes: MENU_SIZES[device], fits: 'everywhere' });
-          if (device === 'touch') await expectShips(page, '.ships', 90);
-        }
-        await page.evaluate(() => {
-          const g = window.starMelee;
-          g.setMode('melee');
-          g.seating.addSeat('player 2');
-          for (let i = 0; i < 3; i++) g.seating.addSeat('computer');
-        });
-        for (const sides of ['teams', 'pve', 'free'] as const) {
-          await page.evaluate((sides) => window.starMelee.seating.setSides(sides), sides);
-          await look(page, `a full melee (${sides})${where}`, {
-            sizes: MENU_SIZES[device],
-            fits: online || sides === 'pve' ? 'but on phones' : 'everywhere',
-          });
-          if (sides === 'teams')
-            for (const kind of ['tug', 'convoy', 'tow'] as const) {
-              await page.evaluate((kind) => window.starMelee.seating.setGoal({ kind }), kind);
-              await look(page, `a full melee (${kind})${where}`, {
-                sizes: MENU_SIZES[device],
-                fits: online ? 'but on phones' : 'everywhere',
-              });
-            }
-        }
-        if (device === 'touch' && online) {
-          // With a guest in the second seat, the host sees no line under their name there, which leaves the room to their ships.
-          await page.evaluate(() => {
-            const g = window.starMelee;
-            g.seating.crowd[1].human = true;
-            g.render();
-          });
-          await expectShips(page, '.team-list', 60);
-        }
-      }
+
+      await setMode(page, 'duel');
+      if (device === 'touch') await expectShips(page, '.ships', 90);
+      await lookAtMenu(page, 'duel', 'everywhere');
+      await setMode(page, 'melee');
+      if (device === 'touch') await expectShips(page, '.team-list', 55);
+      await lookAtMenu(page, 'melee', 'everywhere');
+      await setMode(page, 'gauntlet');
+      await lookAtMenu(page, 'gauntlet', 'everywhere');
+      await page.evaluate(() => {
+        const g = window.starMelee;
+        g.setMode('duel');
+        g.setTarget();
+      });
+      await lookAtMenu(page, 'the practice range', 'everywhere');
+      if (device === 'touch') await expectShips(page, '.ships', 90);
+      await lookAtFullMelee(page, '', 'everywhere');
+
+      await goOnline(page);
+      await setMode(page, 'duel');
+      await lookAtMenu(page, 'duel, online', 'everywhere');
+      await setMode(page, 'melee');
+      await lookAtMenu(page, 'melee, online', 'but on phones');
+      await setMode(page, 'gauntlet');
+      await lookAtMenu(page, 'gauntlet, online', 'everywhere');
+      await message(page, 'in the menu online');
+      await lookAtFullMelee(page, ', online', 'but on phones');
+      if (device === 'computer') return;
+      await seatGuest(page);
+      await expectShips(page, '.team-list', 60);
     });
+
+    const lookAtOptions = (page: Page, what: string, fits: Fits) => lookAtMenu(page, `the options of ${what}`, fits);
+    /** The options of a duel with a special rule, and of a melee with each kind of sides and of goal. */
+    const lookAtFightOptions = async (page: Page, where: string, meleeFits: Fits) => {
+      await page.evaluate(() => {
+        const g = window.starMelee;
+        g.setMode('duel');
+        g.setArena({ rule: 'batteries', hazards: g.customHazards });
+        g.showOptions(true);
+      });
+      await lookAtOptions(page, `a duel${where}`, 'everywhere');
+      for (const sides of ['free', 'pve', 'teams'] as const) {
+        await page.evaluate((sides) => window.starMelee.pickSides(sides), sides);
+        await lookAtOptions(page, `a melee (${sides})${where}`, meleeFits);
+      }
+      for (const kind of ['tug', 'convoy', 'tow'] as const) {
+        await page.evaluate((kind) => window.starMelee.seating.setGoal({ kind }), kind);
+        await lookAtOptions(page, `a melee (${kind})${where}`, meleeFits);
+      }
+    };
+    /**
+     * With each kind of arena and of goal, the words on the melee's tab are whole. (That they end in dots is for a
+     * tweak's long names.)
+     */
+    const expectTabUncut = async (page: Page) => {
+      const cut = () =>
+        page.locator('#mode-tabs .picked').evaluate((el) => (el.scrollWidth > el.clientWidth ? el.textContent : null));
+      const [width, height] = SIZES[device][0];
+      await page.setViewportSize({ width, height });
+      // (The longest word that there is for the arena, "Changing", stands beside each of the others.)
+      for (const arena of [
+        { rule: null, hazards: 'normal', changing: false },
+        { rule: null, changing: true },
+        { rule: 'batteries' },
+      ] as const)
+        for (const kind of ['last', 'tug', 'convoy', 'tow'] as const) {
+          await page.evaluate(
+            ([arena, kind]) => {
+              const g = window.starMelee;
+              g.setArena(arena);
+              g.seating.setGoal({ kind });
+            },
+            [arena, kind] as const,
+          );
+          expect(await cut(), `${width}x${height}`).toBeNull();
+        }
+    };
 
     test('the options of each mode, under its tab', async ({ page }) => {
       await open(page);
-      /** The words on the tab, which may not be cut. (That they end in dots is for a tweak's long names.) */
-      const cut = () =>
-        page.locator('#mode-tabs .picked').evaluate((el) => (el.scrollWidth > el.clientWidth ? el.textContent : null));
-      const options = (what: string, fits: 'everywhere' | 'but on phones' = 'everywhere') =>
-        look(page, `the options of ${what}`, { sizes: MENU_SIZES[device], fits });
-      for (const online of [false, true]) {
-        if (online) await goOnline(page);
-        const where = online ? ', online' : '';
-        await page.evaluate(() => {
-          const g = window.starMelee;
-          g.setMode('duel');
-          g.setArena({ rule: 'batteries', hazards: g.customHazards });
-          g.showOptions(true);
-        });
-        await options(`a duel${where}`);
-        for (const sides of ['free', 'pve', 'teams'] as const) {
-          await page.evaluate((sides) => window.starMelee.pickSides(sides), sides);
-          await options(`a melee (${sides})${where}`, online ? 'but on phones' : 'everywhere'); // (as the menu itself)
-        }
-        for (const kind of ['tug', 'convoy', 'tow'] as const) {
-          await page.evaluate((kind) => window.starMelee.seating.setGoal({ kind }), kind);
-          await options(`a melee (${kind})${where}`, online ? 'but on phones' : 'everywhere');
-        }
-        if (online) continue;
-        const [width, height] = SIZES[device][0];
-        await page.setViewportSize({ width, height });
-        // (The longest word that there is for the arena, "Changing", stands beside each of the others.)
-        for (const arena of [
-          { rule: null, hazards: 'normal', changing: false },
-          { rule: null, changing: true },
-          { rule: 'batteries' },
-        ] as const)
-          for (const kind of ['last', 'tug', 'convoy', 'tow'] as const) {
-            await page.evaluate(
-              ([arena, kind]) => {
-                const g = window.starMelee;
-                g.setArena(arena);
-                g.seating.setGoal({ kind });
-              },
-              [arena, kind] as const,
-            );
-            expect(await cut(), `${width}x${height}`).toBeNull();
-          }
-        await page.evaluate(() => {
-          const g = window.starMelee;
-          g.setMode('gauntlet');
-          g.showOptions(true);
-        });
-        await options('a gauntlet');
-      }
+      await lookAtFightOptions(page, '', 'everywhere');
+      await expectTabUncut(page);
+      await page.evaluate(() => {
+        const g = window.starMelee;
+        g.setMode('gauntlet');
+        g.showOptions(true);
+      });
+      await lookAtOptions(page, 'a gauntlet', 'everywhere');
+      await goOnline(page);
+      await lookAtFightOptions(page, ', online', 'but on phones'); // (a melee's as the menu itself)
     });
 
     if (device === 'computer')
@@ -475,37 +488,42 @@ for (const device of ['computer', 'touch'] as const)
       await look(page, "today's run for two online", { sizes: MENU_SIZES[device], fits: 'everywhere' });
     });
 
+    /** Each page beside the menu. How to play, with its tabs, is allowed more to scroll online. */
+    const lookAtSidePages = async (page: Page, where: string, howToPlayFits: Fits) => {
+      const openSide = (side: 'howToPlay' | 'settings' | 'keys' | 'arena' | 'customHazards') =>
+        page.evaluate((side) => window.starMelee.openSidePage(side), side);
+      await openSide('howToPlay');
+      await look(page, `howToPlay${where}`, { fits: howToPlayFits });
+      await page.evaluate(() => {
+        const g = window.starMelee;
+        g.howTab = 'modes';
+        g.render();
+      });
+      await look(page, `howToPlay, modes${where}`, { fits: howToPlayFits });
+      for (const [side, fits] of [
+        ['settings', 'but on phones'],
+        ['keys', 'but on phones'],
+        ['arena', 'everywhere'],
+        ['customHazards', 'everywhere'],
+      ] as const) {
+        await openSide(side);
+        await look(page, `${side}${where}`, { fits });
+      }
+      await page.evaluate(() => {
+        const g = window.starMelee;
+        g.setMode('melee');
+        g.openSidePage('arena');
+      }); // (which asks one thing more there)
+      await look(page, `arena of a melee${where}`, { fits: 'everywhere' });
+      await page.evaluate(() => window.starMelee.setMode('duel'));
+    };
+
     test('the pages beside the menu', async ({ page }) => {
       await open(page, { tweaks: { 'config/game.json': { arena: { width: 4700 } } } }); // (for the settings to say so, and to have their box for them on phones)
       await page.evaluate(() => window.starMelee.pickKeyLayout('numpad')); // (the keys with the longest names)
-      for (const online of [false, true]) {
-        if (online) await goOnline(page);
-        const where = online ? ', online' : '';
-        for (const [side, fits] of [
-          ['howToPlay', 'with some room'],
-          ['settings', 'but on phones'],
-          ['keys', 'but on phones'],
-          ['arena', 'everywhere'],
-          ['customHazards', 'everywhere'],
-        ] as const) {
-          await page.evaluate((side) => window.starMelee.openSidePage(side), side);
-          await look(page, `${side}${where}`, { fits: online && side === 'howToPlay' ? 'nowhere' : fits });
-          if (side !== 'howToPlay') continue;
-          await page.evaluate(() => {
-            const g = window.starMelee;
-            g.howTab = 'modes';
-            g.render();
-          });
-          await look(page, `${side}, modes${where}`, { fits: online ? 'nowhere' : fits });
-        }
-        await page.evaluate(() => {
-          const g = window.starMelee;
-          g.setMode('melee');
-          g.openSidePage('arena');
-        }); // (which asks one thing more there)
-        await look(page, `arena of a melee${where}`, { fits: 'everywhere' });
-        await page.evaluate(() => window.starMelee.setMode('duel'));
-      }
+      await lookAtSidePages(page, '', 'with some room');
+      await goOnline(page);
+      await lookAtSidePages(page, ', online', 'nowhere');
       await page.evaluate(() => window.starMelee.leaveOnline()); // (or the reload would open the room again)
       await page.reload();
       await page.waitForFunction(() => window.starMelee);
@@ -520,127 +538,217 @@ for (const device of ['computer', 'touch'] as const)
       await look(page, 'Play online, with a room code');
     });
 
+    /** Back on the menu, for a duel. */
+    const menuOfADuel = (page: Page) =>
+      page.evaluate(() => {
+        const g = window.starMelee;
+        g.showMenu();
+        g.setMode('duel');
+        g.setHuman(0, true);
+      });
+    /** Back on the menu, for a melee of all against all: two players and two computers. */
+    const menuOfAFreeMelee = (page: Page) =>
+      page.evaluate(() => {
+        const g = window.starMelee;
+        g.showMenu();
+        g.setMode('melee');
+        g.seating.setSides('free');
+        g.setHuman(0, true);
+        g.seating.addSeat('player 2');
+        for (let i = 0; i < 2; i++) g.seating.addSeat('computer');
+      });
+    /** Back on the menu, for a melee of the seats as they are, against the computer's mission. */
+    const menuOfAMission = (page: Page) =>
+      page.evaluate(() => {
+        const g = window.starMelee;
+        g.showMenu();
+        g.setMode('melee');
+        g.setHuman(0, true);
+        g.seating.setSides('pve');
+        g.seating.setMission({ id: 'storm' });
+      });
+    /** Back on the menu, for a melee of the seats as they are, in two teams with this goal. */
+    const menuOfTeams = (page: Page, kind: 'last' | 'tug' | 'convoy' | 'tow') =>
+      page.evaluate((kind) => {
+        const g = window.starMelee;
+        g.showMenu();
+        g.setMode('melee');
+        g.seating.setSides('teams');
+        g.seating.setGoal({ kind });
+        g.setHuman(0, true);
+      }, kind);
+    /** Each player picks one of the ships with the longest names. */
+    const pickLongNames = (page: Page) =>
+      page.evaluate(() => {
+        const g = window.starMelee,
+          long = [...g.config.ships].sort((a, b) => b.name.length - a.name.length).map((s) => s.id);
+        for (const i of g.picks.keys()) g.choose(i, long[i]);
+      });
+    /** So does each seat of a melee. */
+    const seatLongNames = (page: Page) =>
+      page.evaluate(() => {
+        const g = window.starMelee,
+          long = [...g.config.ships].sort((a, b) => b.name.length - a.name.length).map((s) => s.id);
+        g.seating.crowd.forEach((p, i) => {
+          p.team = [long[i]];
+        });
+      });
+    /** The fight begins, with a special rule, which says so at first. Fleets are of the five longest names. */
+    const startWithRule = (page: Page) =>
+      page.evaluate(() => {
+        const g = window.starMelee,
+          long = [...g.config.ships].sort((a, b) => b.name.length - a.name.length).map((s) => s.id);
+        for (const fleet of g.seating.inTeams ? g.seating.fleets : []) fleet.team = long.slice(0, 5);
+        g.setArena({ rule: 'slippery' });
+        g.startMatch();
+        g.startsIn = 0;
+        g.tick(1 / 60);
+      });
+    const dropRule = (page: Page) =>
+      page.evaluate(() => {
+        const g = window.starMelee;
+        g.fightRule = null;
+        g.render();
+      });
+    /** The fight as it starts, and with what power-ups add to it. */
+    const lookAtFight = async (page: Page, fight: string) => {
+      await look(page, fight);
+      // By the time a power-up adds its line to a ship's box, the rule is no longer shown. (It stays away until the look is over, as the page can draw itself again meanwhile.)
+      const rule = await page.evaluate(() => window.starMelee.fightRule);
+      await page.evaluate(() => {
+        const g = window.starMelee;
+        if (g.state !== 'playing') throw new Error('it is over');
+        for (const line of [...document.querySelectorAll<HTMLElement>('#hud .boost')].slice(0, 2)) {
+          line.hidden = false;
+          line.textContent = 'Overdrive 5';
+        }
+        g.fightRule = null;
+        g.render();
+      });
+      await look(page, `${fight}, with power-ups`);
+      await page.evaluate((rule) => {
+        const g = window.starMelee;
+        g.fightRule = rule;
+        g.render();
+      }, rule);
+    };
+    /** Paused, and then without the line about the rule: the buttons are the widest thing between the ships' sheets. */
+    const pauseAndDropRule = async (page: Page, fight: string) => {
+      await page.evaluate(() => window.starMelee.togglePause());
+      await look(page, `${fight}, paused`, { sizes: PAUSE_SIZES[device] });
+      await dropRule(page);
+    };
+    /** Whoever flies here has lost their last ship, and two of the others fly on: the note that says so, with its button. */
+    const lookWithPlayersOut = async (page: Page) => {
+      await page.evaluate(() => {
+        const g = window.starMelee;
+        g.togglePause();
+        g.startsIn = 0;
+        g.fightNames = g.fightNames.map(() => 'W'.repeat(16));
+        const w = g.world!;
+        for (const i of g.playersHere()) {
+          (w.fleets as unknown as unknown[][])[i].length = 1;
+          w.ships[i].invuln = w.ships[i].arriving = w.ships[i].shield = 0;
+          w.damageShip(w.ships[i], 9999);
+        }
+        g.tick(1 / 60);
+      });
+      await expect(page.locator('#btn-skip-fight')).toBeVisible();
+      await look(page, 'a melee with its players out');
+      await message(page, 'with its players out');
+      await page.evaluate(() => window.starMelee.togglePause());
+    };
+    /** Go on from the pause, and look at the result once the others are lost. */
+    const lookAtEnd = async (page: Page, fight: string) => {
+      await page.evaluate(() => {
+        const g = window.starMelee;
+        g.togglePause();
+        g.startsIn = 0;
+        for (let i = 0; i < 60 && g.overlay !== 'over'; i++) {
+          const w = g.world!;
+          for (const s of g.seating.inMission ? w.ships : w.ships.slice(1)) {
+            s.invuln = 0;
+            w.damageShip(s, 9999, s.x, s.y, { what: 'centralBody', speed: 999 });
+          }
+          for (let n = 0; n < 60; n++) g.tick(1 / 60);
+        }
+      });
+      // (With the button for the highlights, which these fights don't all have.)
+      await page.evaluate(() => {
+        const g = window.starMelee;
+        g.rewatch.highlights = [{ start: 0, end: 1, moments: [] }];
+        g.render();
+      });
+      await expect(page.locator('#btn-highlights')).toBeAttached();
+      await look(page, `${fight}, over`);
+    };
+    /** The longest that the running score gets, as online. */
+    const lookAtLongScore = async (page: Page, fight: string) => {
+      await page.evaluate(() => {
+        const g = window.starMelee;
+        g.fightNames = g.fightNames.map(() => 'W'.repeat(16));
+        g.tally = { ...g.tally, wins: g.tally.wins.map(() => 88), draws: 88 };
+        g.render();
+      });
+      await expect(page.locator('#tally')).toContainText('88 draws');
+      await look(page, `${fight}, over, with a long score`);
+    };
+
     test('a fight, paused and over', async ({ page }) => {
       await open(page);
       await soundOn(page);
-      for (const mode of ['duel', 'melee', 'teams', 'pve', 'tug', 'convoy', 'tow', 'practice'] as const) {
-        await page.evaluate((mode) => {
-          const g = window.starMelee,
-            long = [...g.config.ships].sort((a, b) => b.name.length - a.name.length).map((s) => s.id);
-          g.showMenu();
-          g.setMode(mode === 'practice' || mode === 'duel' ? 'duel' : 'melee');
-          if (mode === 'melee') g.seating.setSides('free');
-          if (mode === 'teams') {
-            g.seating.setSides('teams');
-            g.seating.setGoal({ kind: 'last' });
-          }
-          g.setHuman(0, true);
-          if (mode === 'melee') {
-            g.seating.addSeat('player 2');
-            for (let i = 0; i < 2; i++) g.seating.addSeat('computer');
-          }
-          if (mode === 'pve') {
-            g.seating.setSides('pve');
-            g.seating.setMission({ id: 'storm' });
-          }
-          if (mode === 'tug' || mode === 'convoy' || mode === 'tow') {
-            g.seating.setSides('teams');
-            g.seating.setGoal({ kind: mode });
-          }
-          for (const i of g.picks.keys()) g.choose(i, long[i]);
-          if (mode === 'melee' || mode === 'pve')
-            g.seating.crowd.forEach((p, i) => {
-              p.team = [long[i]];
-            });
-          for (const fleet of g.seating.inTeams ? g.seating.fleets : []) fleet.team = long.slice(0, 5);
-          if (mode === 'practice') g.setTarget();
-          g.setArena({ rule: 'slippery' }); // (which says so at first)
-          g.startMatch();
-          g.startsIn = 0;
-          g.tick(1 / 60);
-        }, mode);
-        await look(page, mode);
-        // By the time a power-up adds its line to a ship's box, the rule is no longer shown. (It stays away until the look is over, as the page can draw itself again meanwhile.)
-        const rule = await page.evaluate(() => window.starMelee.fightRule);
-        await page.evaluate(() => {
-          const g = window.starMelee;
-          if (g.state !== 'playing') throw new Error('it is over');
-          for (const line of [...document.querySelectorAll<HTMLElement>('#hud .boost')].slice(0, 2)) {
-            line.hidden = false;
-            line.textContent = 'Overdrive 5';
-          }
-          g.fightRule = null;
-          g.render();
-        });
-        await look(page, `${mode}, with power-ups`);
-        await page.evaluate((rule) => {
-          const g = window.starMelee;
-          g.fightRule = rule;
-          g.render();
-        }, rule);
-        if (mode === 'duel' || mode === 'practice') await message(page, `in a ${mode} with a special rule`);
-        await page.evaluate(() => window.starMelee.togglePause());
-        await look(page, `${mode}, paused`, { sizes: PAUSE_SIZES[device] });
-        // (Without the line about the rule the buttons are the widest thing between the ships' sheets.)
-        await page.evaluate(() => {
-          const g = window.starMelee;
-          g.fightRule = null;
-          g.render();
-        });
-        if (mode === 'duel') await look(page, 'duel without a rule, paused', { sizes: PAUSE_SIZES[device] });
-        if (mode === 'practice') continue;
-        // Whoever flies here has lost their last ship, and two of the others fly on: the note that says so, with its button.
-        if (mode === 'melee') {
-          await page.evaluate(() => {
-            const g = window.starMelee;
-            g.togglePause();
-            g.startsIn = 0;
-            g.fightNames = g.fightNames.map(() => 'W'.repeat(16));
-            const w = g.world!;
-            for (const i of g.playersHere()) {
-              (w.fleets as unknown as unknown[][])[i].length = 1;
-              w.ships[i].invuln = w.ships[i].arriving = w.ships[i].shield = 0;
-              w.damageShip(w.ships[i], 9999);
-            }
-            g.tick(1 / 60);
-          });
-          await expect(page.locator('#btn-skip-fight')).toBeVisible();
-          await look(page, 'a melee with its players out');
-          await message(page, 'with its players out');
-          await page.evaluate(() => window.starMelee.togglePause());
-        }
-        await page.evaluate(() => {
-          const g = window.starMelee;
-          g.togglePause();
-          g.startsIn = 0;
-          for (let i = 0; i < 60 && g.overlay !== 'over'; i++) {
-            const w = g.world!;
-            for (const s of g.seating.inMission ? w.ships : w.ships.slice(1)) {
-              s.invuln = 0;
-              w.damageShip(s, 9999, s.x, s.y, { what: 'centralBody', speed: 999 });
-            }
-            for (let n = 0; n < 60; n++) g.tick(1 / 60);
-          }
-        });
-        // (With the button for the highlights, which these fights don't all have.)
-        await page.evaluate(() => {
-          const g = window.starMelee;
-          g.rewatch.highlights = [{ start: 0, end: 1, moments: [] }];
-          g.render();
-        });
-        await expect(page.locator('#btn-highlights')).toBeAttached();
-        await look(page, `${mode}, over`);
-        // The longest that the running score gets, as online.
-        if (mode !== 'melee' && mode !== 'teams') continue;
-        await page.evaluate(() => {
-          const g = window.starMelee;
-          g.fightNames = g.fightNames.map(() => 'W'.repeat(16));
-          g.tally = { ...g.tally, wins: g.tally.wins.map(() => 88), draws: 88 };
-          g.render();
-        });
-        await expect(page.locator('#tally')).toContainText('88 draws');
-        await look(page, `${mode}, over, with a long score`);
+
+      await menuOfADuel(page);
+      await pickLongNames(page);
+      await startWithRule(page);
+      await lookAtFight(page, 'duel');
+      await message(page, 'in a duel with a special rule');
+      await pauseAndDropRule(page, 'duel');
+      await look(page, 'duel without a rule, paused', { sizes: PAUSE_SIZES[device] });
+      await lookAtEnd(page, 'duel');
+
+      await menuOfAFreeMelee(page);
+      await pickLongNames(page);
+      await seatLongNames(page);
+      await startWithRule(page);
+      await lookAtFight(page, 'melee');
+      await pauseAndDropRule(page, 'melee');
+      await lookWithPlayersOut(page);
+      await lookAtEnd(page, 'melee');
+      await lookAtLongScore(page, 'melee');
+
+      await menuOfTeams(page, 'last');
+      await pickLongNames(page);
+      await startWithRule(page);
+      await lookAtFight(page, 'teams');
+      await pauseAndDropRule(page, 'teams');
+      await lookAtEnd(page, 'teams');
+      await lookAtLongScore(page, 'teams');
+
+      await menuOfAMission(page);
+      await pickLongNames(page);
+      await seatLongNames(page);
+      await startWithRule(page);
+      await lookAtFight(page, 'pve');
+      await pauseAndDropRule(page, 'pve');
+      await lookAtEnd(page, 'pve');
+
+      for (const goal of ['tug', 'convoy', 'tow'] as const) {
+        await menuOfTeams(page, goal);
+        await pickLongNames(page);
+        await startWithRule(page);
+        await lookAtFight(page, goal);
+        await pauseAndDropRule(page, goal);
+        await lookAtEnd(page, goal);
       }
+
+      await menuOfADuel(page);
+      await pickLongNames(page);
+      await page.evaluate(() => window.starMelee.setTarget());
+      await startWithRule(page);
+      await lookAtFight(page, 'practice');
+      await message(page, 'in a practice with a special rule');
+      await pauseAndDropRule(page, 'practice');
     });
 
     test('between the fights of a gauntlet, and after it', async ({ page }) => {
@@ -728,32 +836,11 @@ for (const device of ['computer', 'touch'] as const)
       await expect(page.locator('#hold-clock')).toBeVisible();
       await look(page, 'a mission of a run');
       // (A convoy raid has a line more.)
+      await showConvoy(page, { hulks: [], tug: undefined });
       await page.evaluate(() => {
         const g = window.starMelee,
-          spec = g.config.missions.convoys,
           { stop } = g.gauntlet.run!;
-        Object.assign(g.world!, {
-          hulks: [],
-          tug: undefined,
-          convoys: [
-            {
-              id: 9001,
-              kind: 'convoy',
-              side: 1,
-              spec,
-              x: 0,
-              y: 1300,
-              angle: 0,
-              length: 3400,
-              count: 3,
-              sent: 3,
-              caught: 1,
-              away: 1,
-              wins: 2,
-              t: 0,
-            },
-          ],
-        });
+        g.world!.convoys[0].wins = 2;
         stop.mission = { id: 'convoy', worth: 10 };
         g.render();
         g.tick(1 / 60);
@@ -854,74 +941,94 @@ for (const device of ['computer', 'touch'] as const)
       await look(page, 'a fight of two');
     });
 
+    /** Two have picked their ships for a gauntlet, and have no runs of their own yet. */
+    const pickRunOfTwo = (page: Page) =>
+      page.evaluate(() => {
+        const g = window.starMelee;
+        localStorage.removeItem('starMelee.coopRuns');
+        g.setMode('gauntlet');
+        g.coop.setTogether(true);
+        for (const [i, ship] of ['variable_kestrel', 'nova_ascendant'].entries()) g.choose(i, ship);
+      });
+    const startHere = (page: Page) => page.evaluate(() => window.starMelee.startMatch({ seed: 5 }));
+    /** This page hosts, and both are ready. */
+    const startAsHost = (page: Page) =>
+      page.evaluate(() => {
+        const g = window.starMelee,
+          room = g.online as OnlineSession;
+        Object.assign(room, { names: ['W'.repeat(16), 'W'.repeat(16)], guestConfig: room.configHash });
+        for (const p of g.picks) p.ready = true;
+        room.maybeStart();
+      });
+    /** The run that has begun is lost after five wins, and its place among others is told under the longest names. */
+    const loseRunOfTwo = (page: Page) =>
+      page.evaluate(() => {
+        const g = window.starMelee,
+          run = g.coop.run!;
+        while (run.won < 5) {
+          run.record([9, 9]);
+          while (run.choosing)
+            for (const i of [0, 1])
+              run.pick(i, run.ways.length ? 0 : run.offers(i).findLastIndex((o) => 'upgrade' in o && !o.upgrade.graft));
+        }
+        run.record([0, 0]);
+        g.coop.save(run);
+        g.coop.toSend = {
+          release: 'a'.repeat(40),
+          ship: 'variable_kestrel',
+          seed: 5,
+          picks: [],
+          keys: 'AAAA',
+          points: 9,
+          partner: { ship: 'nova_ascendant', picks: [], keys: 'AAAA' },
+        };
+        g.coop.listThen = Array.from({ length: 30 }, (_, i) => ({
+          id: i,
+          name: `${'W'.repeat(16)} & ${'W'.repeat(16)}`,
+          ship: 'variable_kestrel',
+          partner: { ship: 'variable_kestrel', upgrades: [], repairs: 0 },
+          points: 39 - i,
+          won: 8,
+          of: 8,
+          upgrades: [],
+          repairs: 0,
+          at: 0,
+          balance: null,
+        }));
+        g.showResult();
+      });
+    /** The result, whatever has become of sending the run. */
+    const lookAtEndOfTwo = async (page: Page, where: string) => {
+      await expect(page.locator('#over .place')).toContainText('this season');
+      for (const [sending, what] of [
+        ['taken', 'sent'],
+        ['sending', 'on its way'],
+        ['down', 'that could not be sent'],
+        ['nameless', 'that wants a name'],
+      ] as const) {
+        await page.evaluate((sending) => {
+          const g = window.starMelee;
+          g.gauntlet.leaderboard.sending = sending;
+          g.render();
+        }, sending);
+        await look(page, `the end of a run of two ${what}${where}`, { fits: 'everywhere' });
+      }
+    };
+
     test('the end of a run of two', async ({ page }) => {
       await open(page);
       // On phones only online, as there is one keyboard. The host's page sends the run, so it has the most to say.
-      for (const online of device === 'touch' ? [true] : [false, true]) {
-        if (online) await goOnline(page);
-        await page.evaluate(() => {
-          const g = window.starMelee;
-          localStorage.removeItem('starMelee.coopRuns');
-          g.setMode('gauntlet');
-          g.coop.setTogether(true);
-          for (const [i, ship] of ['variable_kestrel', 'nova_ascendant'].entries()) g.choose(i, ship);
-          const room = g.online as OnlineSession | null;
-          if (room) {
-            Object.assign(room, { names: ['W'.repeat(16), 'W'.repeat(16)], guestConfig: room.configHash });
-            for (const p of g.picks) p.ready = true;
-            room.maybeStart();
-          } else g.startMatch({ seed: 5 });
-          const run = g.coop.run!;
-          while (run.won < 5) {
-            run.record([9, 9]);
-            while (run.choosing)
-              for (const i of [0, 1])
-                run.pick(
-                  i,
-                  run.ways.length ? 0 : run.offers(i).findLastIndex((o) => 'upgrade' in o && !o.upgrade.graft),
-                );
-          }
-          run.record([0, 0]);
-          g.coop.save(run);
-          g.coop.toSend = {
-            release: 'a'.repeat(40),
-            ship: 'variable_kestrel',
-            seed: 5,
-            picks: [],
-            keys: 'AAAA',
-            points: 9,
-            partner: { ship: 'nova_ascendant', picks: [], keys: 'AAAA' },
-          };
-          g.coop.listThen = Array.from({ length: 30 }, (_, i) => ({
-            id: i,
-            name: `${'W'.repeat(16)} & ${'W'.repeat(16)}`,
-            ship: 'variable_kestrel',
-            partner: { ship: 'variable_kestrel', upgrades: [], repairs: 0 },
-            points: 39 - i,
-            won: 8,
-            of: 8,
-            upgrades: [],
-            repairs: 0,
-            at: 0,
-            balance: null,
-          }));
-          g.showResult();
-        });
-        await expect(page.locator('#over .place')).toContainText('this season');
-        for (const [sending, what] of [
-          ['taken', 'sent'],
-          ['sending', 'on its way'],
-          ['down', 'that could not be sent'],
-          ['nameless', 'that wants a name'],
-        ] as const) {
-          await page.evaluate((sending) => {
-            const g = window.starMelee;
-            g.gauntlet.leaderboard.sending = sending;
-            g.render();
-          }, sending);
-          await look(page, `the end of a run of two ${what}${online ? ', online' : ''}`, { fits: 'everywhere' });
-        }
+      if (device === 'computer') {
+        await pickRunOfTwo(page);
+        await startHere(page);
+        await loseRunOfTwo(page);
+        await lookAtEndOfTwo(page, '');
       }
+      await goOnline(page);
+      await pickRunOfTwo(page);
+      await startAsHost(page);
+      await loseRunOfTwo(page);
+      await lookAtEndOfTwo(page, ', online');
     });
 
     if (device === 'touch')
@@ -944,6 +1051,76 @@ for (const device of ['computer', 'touch'] as const)
         expect(new Set(heights).size, String(heights)).toBe(1);
         expect(heights[0]).toBeLessThan(45);
       });
+
+    /**
+     * A new campaign attacks the flagship, with four of the ship with the longest name and an ark with the most on its
+     * bar.
+     */
+    const attackFlagship = (page: Page) =>
+      page.evaluate(
+        (mods) => {
+          const g = window.starMelee;
+          window.setOut(7);
+          const { state } = g.campaign.run!,
+            long = [...g.config.ships].sort((a, b) => b.name.length - a.name.length)[0];
+          Object.assign(state, {
+            fleet: Array.from({ length: 4 }, () => ({ ...state.fleet[0], id: long.id })),
+            ark: { ...state.flagship },
+            mods,
+          });
+          state.escorts.length = 2;
+          g.campaign.onMap((x) => x.attackFlagship());
+        },
+        [
+          ...WELL_EQUIPPED.map((m) =>
+            m.id === 'crates' ? { ...m, level: 3 } : m,
+          ) /* (with how many are left on the button) */,
+          { id: 'codes', level: 1 },
+        ],
+      );
+    /** The battle that is on has one ship a side, and the same help from the ark. */
+    const makeItADuel = (page: Page) =>
+      page.evaluate(() => {
+        const g = window.starMelee,
+          long = [...g.config.ships].sort((a, b) => b.name.length - a.name.length)[0],
+          {
+            campaign: { help },
+            world,
+          } = g;
+        g.newWorld([{ ship: long, human: true }, { ship: long }], 5, { wayOut: world!.wayOut, help: g.setup!.help });
+        g.campaign.help = help;
+      });
+    /** Past the countdown, with no ship that can be hurt. */
+    const fightOn = (page: Page) =>
+      page.evaluate(() => {
+        const g = window.starMelee;
+        g.startsIn = 0;
+        for (const s of g.world!.ships) s.invuln = 999;
+        g.tick(1 / 60);
+      });
+    /** The battle, then asking the ark, then paused. It goes on afterwards. */
+    const lookAtBattle = async (page: Page, what: string) => {
+      await expect(page.locator('#ark-bar button').first()).toBeVisible();
+      await look(page, what);
+      await page.evaluate(() => {
+        const g = window.starMelee;
+        g.campaign.askArk();
+        g.render();
+      });
+      await look(page, `${what}, asking the ark`);
+      await page.evaluate(() => {
+        const g = window.starMelee;
+        g.campaign.askArk();
+        g.togglePause();
+      });
+      await look(page, `${what}, paused`);
+      await page.evaluate(() => {
+        const g = window.starMelee;
+        g.togglePause();
+        g.startsIn = 0;
+        g.tick(1 / 60);
+      });
+    };
 
     test('the campaign', async ({ page }) => {
       await page.addInitScript(() =>
@@ -1021,67 +1198,13 @@ for (const device of ['computer', 'touch'] as const)
       await expect(page.locator('#btn-take-back')).toBeVisible();
       await look(page, 'the menu after a lost battle that can be taken back', { fits: 'but on phones' });
       // Battles: against the flagship (three a side), and a duel, with the longest names there are.
-      for (const duel of [false, true]) {
-        await page.evaluate(
-          ({ duel, mods }) => {
-            const g = window.starMelee;
-            window.setOut(7);
-            const { state } = g.campaign.run!,
-              long = [...g.config.ships].sort((a, b) => b.name.length - a.name.length)[0];
-            Object.assign(state, {
-              fleet: Array.from({ length: 4 }, () => ({ ...state.fleet[0], id: long.id })),
-              ark: { ...state.flagship },
-              mods,
-            });
-            state.escorts.length = 2;
-            g.campaign.onMap((x) => x.attackFlagship());
-            if (duel) {
-              const {
-                campaign: { help },
-                world,
-              } = g;
-              g.newWorld([{ ship: long, human: true }, { ship: long }], 5, {
-                wayOut: world!.wayOut,
-                help: g.setup!.help,
-              });
-              g.campaign.help = help;
-            }
-            g.startsIn = 0;
-            for (const s of g.world!.ships) s.invuln = 999;
-            g.tick(1 / 60);
-          },
-          {
-            duel,
-            mods: [
-              ...WELL_EQUIPPED.map((m) =>
-                m.id === 'crates' ? { ...m, level: 3 } : m,
-              ) /* (with how many are left on the button) */,
-              { id: 'codes', level: 1 },
-            ],
-          },
-        );
-        await expect(page.locator('#ark-bar button').first()).toBeVisible();
-        const what = `a battle, ${duel ? 'one' : 'three'} a side`;
-        await look(page, what);
-        await page.evaluate(() => {
-          const g = window.starMelee;
-          g.campaign.askArk();
-          g.render();
-        });
-        await look(page, `${what}, asking the ark`);
-        await page.evaluate(() => {
-          const g = window.starMelee;
-          g.campaign.askArk();
-          g.togglePause();
-        });
-        await look(page, `${what}, paused`);
-        await page.evaluate(() => {
-          const g = window.starMelee;
-          g.togglePause();
-          g.startsIn = 0;
-          g.tick(1 / 60);
-        });
-      }
+      await attackFlagship(page);
+      await fightOn(page);
+      await lookAtBattle(page, 'a battle, three a side');
+      await attackFlagship(page);
+      await makeItADuel(page);
+      await fightOn(page);
+      await lookAtBattle(page, 'a battle, one a side');
       // As in the other kinds of battle: each with the longest that its clock says.
       const says = (what: string, change: () => void) =>
         test.step(what, async () => {
@@ -1099,31 +1222,13 @@ for (const device of ['computer', 'touch'] as const)
         g.campaign.takeOvers = [{ player: 0, from: 0, seat: 0, since: 0, until: 999 }];
         g.render();
       });
-      await says('a convoy', () => {
-        const g = window.starMelee,
-          spec = g.config.missions.convoys;
-        g.campaign.takeOvers = [];
-        Object.assign(g.world!, {
-          holdOut: undefined,
-          convoys: [
-            {
-              id: 9001,
-              kind: 'convoy',
-              side: 1,
-              spec,
-              x: 0,
-              y: 1300,
-              angle: 0,
-              length: 3400,
-              count: 3,
-              sent: 3,
-              caught: 1,
-              away: 1,
-              t: 0,
-            },
-          ],
+      await test.step('a convoy', async () => {
+        await page.evaluate(() => {
+          window.starMelee.campaign.takeOvers = [];
         });
-        g.render();
+        await showConvoy(page, { holdOut: undefined });
+        await expect(page.locator('#hold-clock')).toBeVisible();
+        await look(page, 'a convoy');
       });
       await says('leaving', () => {
         const g = window.starMelee;
@@ -1230,7 +1335,7 @@ for (const device of ['computer', 'touch'] as const)
       page.evaluate((me) => {
         const g = window.starMelee;
         if (g.online) g.leaveOnline();
-        g.connectOnline({ send() {}, close() {}, onMessage() {}, onClose() {} } as unknown as NetLink, me, 'ABCDE');
+        g.connectOnline(window.silentLink(), me, 'ABCDE');
         for (const who of [0, 1])
           if (who !== me) g.online!.receive({ type: 'name', who, name: 'W'.repeat(16) } as Received);
         Object.assign(g.online!, { rtt: 238, watchers: 8 }); // (the longest that the status line gets)
@@ -1254,151 +1359,178 @@ for (const device of ['computer', 'touch'] as const)
         g.online!.hostTicks!.resyncs = 3;
         g.tick(1 / 60);
       }, mode);
+    /** A player's room: both are ready for a duel, and the other has switched away. */
+    const lookAtBothReady = async (page: Page) => {
+      await page.evaluate(() => {
+        const g = window.starMelee;
+        g.setMyName('W'.repeat(16));
+        g.online!.receive({ type: 'away', who: 1, away: true } as Received);
+        g.setMode('duel');
+        for (const p of g.picks) p.ready = true;
+        g.render();
+      });
+      await look(page, 'both ready, one away', { fits: 'everywhere' });
+      await page.evaluate(() => {
+        for (const p of window.starMelee.picks) p.ready = false;
+      });
+    };
+    /** A watcher's room, where one of the two seats can be taken. */
+    const lookAtFreeSeat = async (page: Page) => {
+      await page.evaluate(() => {
+        const g = window.starMelee;
+        Object.defineProperty(g.online!, 'waiting', { value: true, configurable: true, writable: true });
+        g.render();
+      });
+      await expect(page.locator('#btn-take-seat')).toBeVisible();
+      await look(page, 'watching: a free seat', { fits: 'everywhere' });
+      await page.evaluate(() => {
+        Object.assign(window.starMelee.online!, { waiting: false });
+      });
+    };
+    const setFightRule = (page: Page, id: string) =>
+      page.evaluate((id) => {
+        const g = window.starMelee;
+        g.fightRule = g.config.game.arenaRules.find((r) => r.id === id)!;
+        g.render();
+      }, id);
+    /** The duel, and then with the other player's keys not coming. */
+    const lookAtStalledDuel = async (page: Page, who: string) => {
+      await look(page, `${who}duel`);
+      await page.evaluate(() => {
+        const g = window.starMelee;
+        g.config.net.connectTimeoutSeconds = 20;
+        g.online!.pace.stalled = g.online!.pace.waitShown = 5;
+        g.online!.heard = performance.now() - 5000;
+        g.render();
+      });
+      await expect(page.locator('#net-wait')).toBeVisible();
+      await look(page, `${who}duel, waiting for the other`);
+      await setFightRule(page, 'slippery');
+      await look(page, `${who}duel with a special rule, waiting`);
+      await dropRule(page);
+    };
+    /** The other player has paused, and the keys still don't come. */
+    const pauseByOther = (page: Page) =>
+      page.evaluate(() => {
+        const g = window.starMelee;
+        Object.assign(g.online!.hostTicks!, { paused: true, pausedBy: 1 });
+        g.setOverlay('pause');
+      });
+    const lookAtLostInPause = async (page: Page, who: string) => {
+      await page.evaluate(() => {
+        const g = window.starMelee;
+        Object.assign(g.online!, { absent: true });
+        g.render();
+      });
+      await expect(page.locator('#net-wait')).toContainText('lost connection');
+      await look(page, `${who}duel, waiting in a pause, lost`, { sizes: PAUSE_SIZES[device] });
+      await page.evaluate(() => {
+        Object.assign(window.starMelee.online!, { absent: false });
+      });
+    };
+    /** The pause while the other has switched away, is back, and plays on time again. The fight goes on afterwards. */
+    const lookAtPauseOnline = async (page: Page, who: string) => {
+      const otherIsAway = (away: boolean) =>
+        page.evaluate((away) => window.starMelee.online!.receive({ type: 'away', who: 1, away } as Received), away);
+      await otherIsAway(true);
+      await look(page, `${who}duel, waiting in a pause, switched away`, { sizes: PAUSE_SIZES[device] });
+      await otherIsAway(false);
+      await look(page, `${who}duel, waiting in a pause`, { sizes: PAUSE_SIZES[device] });
+      await page.evaluate(() => {
+        const g = window.starMelee;
+        g.online!.pace.stalled = g.online!.pace.waitShown = 0;
+        g.render();
+      });
+      await look(page, `${who}duel, paused`);
+      await page.evaluate(() => {
+        const g = window.starMelee;
+        g.online!.hostTicks!.paused = false;
+        g.setOverlay(null);
+      });
+    };
+    const lookAtOver = async (page: Page, screen: string) => {
+      await expect(page.locator('#over')).toBeVisible();
+      await look(page, screen);
+    };
+    const lookAtDuelOver = async (page: Page, who: string) => {
+      await page.evaluate(() => {
+        const g = window.starMelee,
+          w = g.world!;
+        w.damageShip(w.ships[0], 9999);
+        while (!w.over) w.step([]);
+        g.showResult();
+      });
+      await lookAtOver(page, `${who}duel, over`);
+    };
+    /** A run of two online: between its first two fights, and once both ships are lost in the second. */
+    const lookAtRunOnline = async (page: Page, who: string) => {
+      await startOnline(page, 'gauntlet');
+      await page.evaluate(() => window.starMelee.coop.fightOver({ crew: [5, 0, 0, 0] } as never));
+      await expect(page.locator('#gauntlet-between')).toBeVisible();
+      await look(page, `${who}between two fights`);
+      await page.evaluate(() => {
+        const g = window.starMelee;
+        while (g.coop.run!.choosing) for (const i of [0, 1]) g.coop.run!.pick(i, 0);
+        g.coop.fightOver({ crew: [0, 0, 5, 5] } as never);
+      });
+      await lookAtOver(page, `${who}gauntlet, over`);
+    };
+    /** A melee with the clock of a goal, which has two lines. */
+    const lookAtConvoyOnline = async (page: Page, what: string) => {
+      await page.evaluate(() => {
+        const g = window.starMelee,
+          long = [...g.config.ships]
+            .sort((a, b) => b.name.length - a.name.length)
+            .slice(0, 2)
+            .map((s) => s.id);
+        g.online!.beginMatch({
+          seed: 1,
+          mode: 'melee',
+          ships: long,
+          teams: [long, long],
+          sides: [0, 1],
+          goal: { kind: 'convoy', attackers: 0 },
+          pilots: [{ human: true }, { human: true }],
+          arena: { hazards: 'normal', rule: 'slippery' },
+          delayTicks: 3,
+          tune: g.config.net,
+          hashEvery: 60,
+          countdown: 0,
+        } as unknown as StartInfo);
+        g.tick(1 / 60);
+      });
+      await expect(page.locator('#hold-clock')).toBeVisible();
+      await expect(page.locator('#fight-rule')).toBeVisible();
+      await look(page, what);
+    };
 
     test('an online match, for a player and for who watches', async ({ page }) => {
       await open(page);
       await soundOn(page);
-      for (const me of [0, -1]) {
-        const who = me ? 'watching: ' : '';
-        await withRival(page, me);
-        if (!me) {
-          await page.evaluate(() => {
-            const g = window.starMelee;
-            g.setMyName('W'.repeat(16));
-            g.online!.receive({ type: 'away', who: 1, away: true } as Received);
-            g.setMode('duel');
-            for (const p of g.picks) p.ready = true;
-            g.render();
-          });
-          await look(page, 'both ready, one away', { fits: 'everywhere' });
-          await page.evaluate(() => {
-            for (const p of window.starMelee.picks) p.ready = false;
-          });
-        } else {
-          await page.evaluate(() => {
-            const g = window.starMelee;
-            Object.defineProperty(g.online!, 'waiting', { value: true, configurable: true, writable: true });
-            g.render();
-          });
-          await expect(page.locator('#btn-take-seat')).toBeVisible();
-          await look(page, 'watching: a free seat', { fits: 'everywhere' });
-          await page.evaluate(() => {
-            Object.assign(window.starMelee.online!, { waiting: false });
-          });
-        }
-        for (const mode of ['duel', 'gauntlet'] as const) {
-          await startOnline(page, mode);
-          if (mode === 'duel') {
-            await look(page, `${who}${mode}`);
-            // The other player's keys don't come.
-            await page.evaluate(() => {
-              const g = window.starMelee;
-              g.config.net.connectTimeoutSeconds = 20;
-              g.online!.pace.stalled = g.online!.pace.waitShown = 5;
-              g.online!.heard = performance.now() - 5000;
-              g.render();
-            });
-            await expect(page.locator('#net-wait')).toBeVisible();
-            await look(page, `${who}${mode}, waiting for the other`);
-            await page.evaluate(() => {
-              const g = window.starMelee;
-              g.fightRule = g.config.game.arenaRules.find((r) => r.id === 'slippery')!;
-              g.render();
-            });
-            await look(page, `${who}${mode} with a special rule, waiting`);
-            await page.evaluate(() => {
-              const g = window.starMelee;
-              g.fightRule = null;
-              g.render();
-            });
-            await page.evaluate(() => {
-              const g = window.starMelee;
-              Object.assign(g.online!.hostTicks!, { paused: true, pausedBy: 1 });
-              g.setOverlay('pause');
-            });
-            if (me) {
-              await page.evaluate(() => {
-                const g = window.starMelee;
-                Object.assign(g.online!, { absent: true });
-                g.render();
-              });
-              await expect(page.locator('#net-wait')).toContainText('lost connection');
-              await look(page, `${who}${mode}, waiting in a pause, lost`, { sizes: PAUSE_SIZES[device] });
-              await page.evaluate(() => {
-                Object.assign(window.starMelee.online!, { absent: false });
-              });
-            }
-            for (const away of [true, false]) {
-              await page.evaluate(
-                (away) => window.starMelee.online!.receive({ type: 'away', who: 1, away } as Received),
-                away,
-              );
-              await look(page, `${who}${mode}, waiting in a pause${away ? ', switched away' : ''}`, {
-                sizes: PAUSE_SIZES[device],
-              });
-            }
-            await page.evaluate(() => {
-              const g = window.starMelee;
-              g.online!.pace.stalled = g.online!.pace.waitShown = 0;
-              g.render();
-            });
-            await look(page, `${who}${mode}, paused`);
-            await page.evaluate(() => {
-              const g = window.starMelee;
-              g.online!.hostTicks!.paused = false;
-              g.setOverlay(null);
-            });
-          } else {
-            await page.evaluate(() => window.starMelee.coop.fightOver({ crew: [5, 0, 0, 0] } as never));
-            await expect(page.locator('#gauntlet-between')).toBeVisible();
-            await look(page, `${who}between two fights`);
-          }
-          await page.evaluate((mode) => {
-            const g = window.starMelee;
-            if (mode === 'gauntlet') {
-              while (g.coop.run!.choosing) for (const i of [0, 1]) g.coop.run!.pick(i, 0);
-              g.coop.fightOver({ crew: [0, 0, 5, 5] } as never);
-              return;
-            }
-            const w = g.world!;
-            w.damageShip(w.ships[0], 9999);
-            while (!w.over) w.step([]);
-            g.showResult();
-          }, mode);
-          await expect(page.locator('#over')).toBeVisible();
-          await look(page, `${who}${mode}, over`);
-        }
-      }
-      // A melee with the clock of a goal, which has two lines.
-      for (const me of [1, -1]) {
-        await withRival(page, me);
-        const what = me === 1 ? 'a convoy between two teams' : 'watching: a convoy between two teams';
-        await page.evaluate(() => {
-          const g = window.starMelee,
-            long = [...g.config.ships]
-              .sort((a, b) => b.name.length - a.name.length)
-              .slice(0, 2)
-              .map((s) => s.id);
-          g.online!.beginMatch({
-            seed: 1,
-            mode: 'melee',
-            ships: long,
-            teams: [long, long],
-            sides: [0, 1],
-            goal: { kind: 'convoy', attackers: 0 },
-            pilots: [{ human: true }, { human: true }],
-            arena: { hazards: 'normal', rule: 'slippery' },
-            delayTicks: 3,
-            tune: g.config.net,
-            hashEvery: 60,
-            countdown: 0,
-          } as unknown as StartInfo);
-          g.tick(1 / 60);
-        });
-        await expect(page.locator('#hold-clock')).toBeVisible();
-        await expect(page.locator('#fight-rule')).toBeVisible();
-        await look(page, what);
-      }
+
+      await withRival(page, 0);
+      await lookAtBothReady(page);
+      await startOnline(page, 'duel');
+      await lookAtStalledDuel(page, '');
+      await pauseByOther(page);
+      await lookAtPauseOnline(page, '');
+      await lookAtDuelOver(page, '');
+      await lookAtRunOnline(page, '');
+
+      await withRival(page, -1);
+      await lookAtFreeSeat(page);
+      await startOnline(page, 'duel');
+      await lookAtStalledDuel(page, 'watching: ');
+      await pauseByOther(page);
+      await lookAtLostInPause(page, 'watching: '); // (only a watcher is told so)
+      await lookAtPauseOnline(page, 'watching: ');
+      await lookAtDuelOver(page, 'watching: ');
+      await lookAtRunOnline(page, 'watching: ');
+
+      await withRival(page, 1);
+      await lookAtConvoyOnline(page, 'a convoy between two teams');
+      await withRival(page, -1);
+      await lookAtConvoyOnline(page, 'watching: a convoy between two teams');
     });
 
     test('between two fights of a gauntlet online', async ({ page }) => {
@@ -1440,36 +1572,42 @@ for (const device of ['computer', 'touch'] as const)
       await expect(page.locator('#btn-fly')).toBeInViewport({ ratio: 1 });
     });
 
+    /** The other player says goodbye. */
+    const otherLeaves = (page: Page) =>
+      page.evaluate(() => {
+        const g = window.starMelee;
+        g.online!.receive({ type: 'bye' } as Received);
+        g.tick(1 / 60);
+      });
+
     test('when the other player is gone', async ({ page }) => {
       await open(page);
       await soundOn(page);
       await withRival(page);
       // In the room, which stays open.
       await page.evaluate(() => {
-        const g = window.starMelee,
-          link = { send() {}, close() {} } as unknown as NetLink;
+        const g = window.starMelee;
         Object.defineProperty(g.online, 'watcherCount', { value: 2 });
-        g.lobby.reopen(link, 'ABCDE', 'Sam lost the connection and did not come back.', 'back');
+        g.lobby.reopen(window.silentLink(), 'ABCDE', 'Sam lost the connection and did not come back.', 'back');
         g.setOverlay('online');
       });
       await expect(page.locator('#room-watchers')).toBeVisible();
       await look(page, 'the room, open again', { fits: 'everywhere' });
-      for (const mode of ['duel', 'gauntlet'] as const) {
-        await page.evaluate(() => window.starMelee.showMenu());
-        await withRival(page);
-        await startOnline(page, mode);
-        if (mode === 'gauntlet')
-          await page.evaluate(() => window.starMelee.coop.fightOver({ crew: [5, 0, 0, 0] } as never));
-        await page.evaluate(() => {
-          const g = window.starMelee;
-          g.online!.receive({ type: 'bye' } as Received);
-          g.tick(1 / 60);
-        });
-        await expect(page.locator(mode === 'gauntlet' ? '#gauntlet-between' : '#stopped')).toContainText(
-          'left the game',
-        );
-        await look(page, `gone in a ${mode === 'gauntlet' ? 'run, between two fights' : 'duel'}`);
-      }
+
+      await page.evaluate(() => window.starMelee.showMenu());
+      await withRival(page);
+      await startOnline(page, 'duel');
+      await otherLeaves(page);
+      await expect(page.locator('#stopped')).toContainText('left the game');
+      await look(page, 'gone in a duel');
+
+      await page.evaluate(() => window.starMelee.showMenu());
+      await withRival(page);
+      await startOnline(page, 'gauntlet');
+      await page.evaluate(() => window.starMelee.coop.fightOver({ crew: [5, 0, 0, 0] } as never));
+      await otherLeaves(page);
+      await expect(page.locator('#gauntlet-between')).toContainText('left the game');
+      await look(page, 'gone in a run, between two fights');
     });
 
     test('the highlights of a fight, with the longest names and lines, and word from the opponent', async ({

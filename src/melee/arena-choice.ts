@@ -68,9 +68,12 @@ const RULE_SEED = 0x3f84d5b5;
 
 /** The rule that a fight with this seed has, if any. */
 export function ruleOf(rules: readonly ArenaRule[], rule: string | null, seed: number): ArenaRule | undefined {
-  return rule === SURPRISE
-    ? rules[Math.floor(makeRng((seed ^ RULE_SEED) >>> 0)() * rules.length)]
-    : rules.find((r) => r.id === rule);
+  return rule === SURPRISE ? surpriseRule(rules, seed) : rules.find((r) => r.id === rule);
+}
+
+function surpriseRule(rules: readonly ArenaRule[], seed: number): ArenaRule | undefined {
+  const draw = makeRng((seed ^ RULE_SEED) >>> 0);
+  return rules[Math.floor(draw() * rules.length)];
 }
 
 /** This ship as the rule makes it. */

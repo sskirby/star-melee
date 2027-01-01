@@ -34,14 +34,23 @@ const ALONE: DayRun = {
     'red_marlin',
   ],
 };
+/** Whom each of the two flies against today, in turn. */
+const FACED = [
+  'iron_swarm',
+  'chrome_raider',
+  'grid_lightjet',
+  'mire_leech',
+  'kharr_raptor',
+  'variable_kestrel',
+  'talon_interceptor',
+  'red_marlin',
+];
 const IN_TWOS = {
   day: DAY,
   seed: 1,
   ship: 'nova_ascendant',
   partner: 'concord_explorer',
-  opponents: ALONE.opponents
-    .map((id) => (id === 'concord_explorer' ? 'talon_interceptor' : id))
-    .flatMap((id) => [id, id]),
+  opponents: FACED.flatMap((id) => [id, id]),
 } satisfies DayRun;
 const SHOWN: ShownRun = {
   id: 3,
@@ -106,12 +115,16 @@ async function menuForTwo(): Promise<BareGame> {
   p.game.coop.setTogether(true);
   return p;
 }
-/** ...with today's run picked. */
-async function todayForTwo(p?: BareGame): Promise<BareGame> {
-  p ??= await menuForTwo();
+/** Today's run is picked for the two, and has come. */
+async function pickToday(p: BareGame): Promise<void> {
   p.game.coop.setToday(true);
   void p.game.coop.daily.loadToday(); // (the screen's own effect: they don't run here)
   await settled(p);
+}
+/** ...with today's run picked. */
+async function todayForTwo(): Promise<BareGame> {
+  const p = await menuForTwo();
+  await pickToday(p);
   return p;
 }
 /** ...with the shared list of their own ships up. */
@@ -122,15 +135,30 @@ async function sharedList(): Promise<BareGame> {
   await settled(p);
   return p;
 }
-/** The gauntlet's menu online, the real game hosting or as the guest of Ann. */
-async function online(seat: 'host' | 'guest') {
+/** This browser's game, and another one whose player is Ann. */
+async function twoBrowsers() {
   const p = await openGame(),
     other = await browser();
   inALine(p.game.config);
   other.myName = 'Ann';
-  const r = seat === 'host' ? await meet(p.game, other) : await meet(other, p.game);
+  return { p, other };
+}
+function toGauntlet(r: Awaited<ReturnType<typeof meet>>): void {
   r.host.setMode('gauntlet');
   r.settle();
+}
+/** The gauntlet's menu online, the real game hosting Ann. */
+async function onlineAsHost() {
+  const { p, other } = await twoBrowsers(),
+    r = await meet(p.game, other);
+  toGauntlet(r);
+  return { p, r, other };
+}
+/** The gauntlet's menu online, the real game as the guest of Ann. */
+async function onlineAsGuest() {
+  const { p, other } = await twoBrowsers(),
+    r = await meet(other, p.game);
+  toGauntlet(r);
   return { p, r, other };
 }
 const picked = (p: BareGame, name: string): boolean =>
@@ -157,13 +185,15 @@ test('the leaderboard of two has both ships of each run, and no run of one', asy
   p.board().assertNeverSays('leaderboard', 'Zed');
 });
 
+const timesIn = (line: string, words: string) => line.split(words).length - 1;
+
 test("an upgrade of another pair's that this copy of the game hasn't got is called the same for both players", async () => {
   const p = await menuForTwo(),
     runs = [{ ...SHOWN, upgrades: ['x'], partner: { ...SHOWN.partner!, upgrades: ['x'] } }],
     line = words(
       htmlOf(RunList<ShownRun>, { g: p.game, className: '', runs, first: SHOWN.id, marked: () => false } as never),
     );
-  assert.equal(line.split("An upgrade you don't have").length, 3, line);
+  assert.equal(timesIn(line, "An upgrade you don't have"), 2, line);
 });
 
 test('the leaderboard of one has no run of two', async () => {
@@ -188,6 +218,19 @@ async function listLoaded(p: BareGame): Promise<void> {
   void (board.today ? boardMode.daily.loadToday() : leaderboard.open(board.two));
   await settled(p);
 }
+const allPicked = (p: BareGame, buttons: string[]): boolean => buttons.every((button) => picked(p, button));
+/** The menu has one thing picked, and the leaderboard's switches were set to another. */
+async function switchedTo(two: boolean, today: boolean): Promise<BareGame> {
+  const p = await menuForTwo(),
+    { gauntlet, coop } = p.game;
+  coop.setTogether(!two);
+  p.game.runMode.setToday(!today);
+  gauntlet.openBoard();
+  gauntlet.showBoard({ two });
+  gauntlet.showBoard({ today });
+  await listLoaded(p);
+  return p;
+}
 for (const { two, today, shown, has, hasNot } of LISTS) {
   const name = shown.join(', ').toLowerCase();
   test(`the leaderboard opens on the list of what is picked on the menu: ${name}`, async () => {
@@ -195,23 +238,20 @@ for (const { two, today, shown, has, hasNot } of LISTS) {
     p.game.coop.setTogether(two);
     p.game.runMode.setToday(today);
     p.game.gauntlet.openBoard();
-    assert.ok(shown.every((button) => picked(p, button)));
+    assert.ok(allPicked(p, shown));
     await listLoaded(p);
     p.assertSays('all-runs', has);
     p.assertNeverSays('all-runs', hasNot);
   });
 
-  test(`its switches lead to the list of ${name}, and change nothing on the menu`, async () => {
-    const p = await menuForTwo(),
-      { gauntlet, coop } = p.game;
-    coop.setTogether(!two);
-    p.game.runMode.setToday(!today);
-    gauntlet.openBoard();
-    gauntlet.showBoard({ two });
-    gauntlet.showBoard({ today });
-    await listLoaded(p);
+  test(`its switches lead to the list of ${name}`, async () => {
+    const p = await switchedTo(two, today);
     p.assertSays('all-runs', has);
     p.assertSays('announcer', `Leaderboard: ${name}.`);
+  });
+
+  test(`its switches to ${name} change nothing on the menu`, async () => {
+    const { gauntlet, coop } = (await switchedTo(two, today)).game;
     assert.deepEqual([coop.together, gauntlet.todayPicked], [!two, !today]);
   });
 }
@@ -223,22 +263,27 @@ const OWN = [
   { two: false, today: true, points: '333' },
   { two: true, today: true, points: '444' },
 ];
+const ownRun = (points: number) => ({ ...SHOWN, at: points, points, partner: undefined }) as never;
+/** Two players on the menu, whose browser has one run of its own on each of the four lists. */
+async function withOwnRunOnEachList(): Promise<BareGame> {
+  const p = await menuForTwo(),
+    { gauntlet, coop } = p.game;
+  gauntlet.bestRuns = [ownRun(111)];
+  coop.bestRuns = [ownRun(222)];
+  gauntlet.dayRuns = [{ day: DAY, runs: [ownRun(333)] }];
+  coop.dayRuns = [{ day: DAY, runs: [ownRun(444)] }];
+  return p;
+}
+const ownPointsShown = (p: BareGame): string[] =>
+  OWN.map((o) => o.points).filter((n) => p.text('own-runs').includes(n));
+
 for (const { two, today, points } of OWN) {
   test(`"Your best runs" goes with the switches: ${two ? 'two players' : 'one player'}, ${today ? "today's run" : 'custom run'}`, async () => {
-    const p = await menuForTwo(),
-      { gauntlet, coop } = p.game,
-      own = (n: number) => ({ ...SHOWN, at: n, points: n, partner: undefined }) as never;
-    gauntlet.bestRuns = [own(111)];
-    coop.bestRuns = [own(222)];
-    gauntlet.dayRuns = [{ day: DAY, runs: [own(333)] }];
-    coop.dayRuns = [{ day: DAY, runs: [own(444)] }];
-    gauntlet.openBoard();
-    gauntlet.showBoard({ two, today });
+    const p = await withOwnRunOnEachList();
+    p.game.gauntlet.openBoard();
+    p.game.gauntlet.showBoard({ two, today });
     await listLoaded(p);
-    assert.deepEqual(
-      OWN.map((o) => o.points).filter((n) => p.text('own-runs').includes(n)),
-      [points],
-    );
+    assert.deepEqual(ownPointsShown(p), [points]);
   });
 }
 
@@ -275,7 +320,7 @@ test("player 2 can leave their seat beside today's run", async () => {
 });
 
 test('the leaderboard goes as the other player picks another mode', async () => {
-  const { p, r } = await online('guest');
+  const { p, r } = await onlineAsGuest();
   p.game.gauntlet.openBoard();
   r.host.setMode('duel');
   r.settle();
@@ -283,7 +328,7 @@ test('the leaderboard goes as the other player picks another mode', async () => 
 });
 
 test('the leaderboard goes as the host leaves, if the menu is back at another mode', async () => {
-  const { p, r } = await online('guest');
+  const { p, r } = await onlineAsGuest();
   p.game.gauntlet.openBoard();
   r.host.leaveOnline();
   r.settle();
@@ -292,14 +337,15 @@ test('the leaderboard goes as the host leaves, if the menu is back at another mo
 });
 
 test('from the settings there is no way back to the leaderboard in another mode', async () => {
-  const { p, r } = await online('guest');
+  const { p, r } = await onlineAsGuest();
   p.game.gauntlet.openBoard();
   p.game.gauntlet.leaderboard.leftAt = SHOWN.id;
   p.game.openSidePage('settings');
   r.host.setMode('duel');
   r.settle();
   p.press('Escape');
-  assert.ok(!p.shows('settings') && !p.shows('leaderboard'));
+  assert.ok(!p.shows('settings'));
+  assert.ok(!p.shows('leaderboard'));
 });
 
 test('the button that closes the leaderboard names its key', async () => {
@@ -310,7 +356,8 @@ test('the button that closes the leaderboard names its key', async () => {
 test('Escape closes the leaderboard', async () => {
   const p = await sharedList();
   p.press('Escape');
-  assert.ok(!p.shows('leaderboard') && p.shows('btn-board'));
+  assert.ok(!p.shows('leaderboard'));
+  assert.ok(p.shows('btn-board'));
 });
 
 test('under the open leaderboard no key picks a ship', async () => {
@@ -385,7 +432,7 @@ test("today's run for two has the day's ships, opponents and seed, whatever was 
   );
   assert.deepEqual(
     runs.map((r) => r.opponents.map((s) => s.id)),
-    [0, 1].map((i) => IN_TWOS.opponents.filter((_, k) => k % 2 === i)),
+    [FACED, FACED],
   );
   assert.equal(runs[0].seed, IN_TWOS.seed);
 });
@@ -396,26 +443,40 @@ test("today's run for two is counted", async () => {
   assert.ok(counted.includes('gauntlet/coop-daily'));
 });
 
-test("another number of fights in this player's tweaks leaves as many of today's run as there are both of", async () => {
-  for (const [fights, want] of [
-    [6, 6],
-    [10, 8],
-  ]) {
-    const p = await menuForTwo(),
-      { gauntlet } = p.game.config;
-    while (gauntlet.fights.length < fights) gauntlet.fights.push(gauntlet.fights[0]);
-    gauntlet.fights.length = fights;
-    await todayForTwo(p);
+/** This player's tweaks give a run this many fights. */
+function tweakFights({ game }: BareGame, count: number): void {
+  const { fights } = game.config.gauntlet;
+  while (fights.length < count) fights.push(fights[0]);
+  fights.length = count;
+}
+for (const [fights, shown] of [
+  [6, 6],
+  [10, 8],
+]) {
+  test(`with ${fights} fights in this player's tweaks, ${shown} of today's run for two are flown`, async () => {
+    const p = await menuForTwo();
+    tweakFights(p, fights);
+    await pickToday(p);
     const { ahead } = p.game.coop.todays!;
-    assert.deepEqual([ahead.length, ahead.map.length], [want, want]);
-  }
-});
+    assert.deepEqual([ahead.length, ahead.map.length], [shown, shown]);
+  });
+}
 
-test("player 1's special key switches to today's run and back", async () => {
+/** Player 1 pressed their special key. */
+async function pressedSpecial() {
   const p = await menuForTwo(),
     { secondary } = p.game.config.controls.players[0];
   p.press(secondary);
+  return { p, secondary };
+}
+
+test("player 1's special key switches to today's run", async () => {
+  const { p } = await pressedSpecial();
   assert.equal(p.game.coop.today, true);
+});
+
+test("player 1's special key switches back from today's run", async () => {
+  const { p, secondary } = await pressedSpecial();
   p.press(secondary);
   assert.equal(p.game.coop.today, false);
 });
@@ -437,8 +498,9 @@ test("an older service's run of one is not taken for that of two", async () => {
 
 test('a daily run of two is sent with its day, and comes to the same when it is played again', async () => {
   // (one story: a run takes seconds to fly)
-  const p = await todayForTwo(await openForTwo(1)),
+  const p = await openForTwo(1),
     { game } = p;
+  await pickToday(p);
   game.setMyName('Sean');
   flyCoopRun(p);
   const run = game.coop.toSend!;
@@ -462,7 +524,8 @@ test('a finished run of two sends itself, and its place is told', async () => {
   p.game.setMyName('Sean');
   flyCoopRun(p);
   await settled(p);
-  assert.deepEqual([sent.length, sent[0].name, sent[0].beside || undefined], [1, 'Sean', undefined]);
+  assert.deepEqual([sent.length, sent[0].name], [1, 'Sean']);
+  assert.ok(!sent[0].beside);
   p.assertSays('over', 'That would be ', ' this season.', 'This run · Nova Ascendant & Concord Explorer');
 });
 
@@ -541,7 +604,7 @@ test("a held run has player 2's name after another tab deleted the runs", async 
 });
 
 test("the name of player 2 at this keyboard isn't on a run online", async () => {
-  const { game, fly } = await aboutToFly();
+  const { game, fly } = await aboutToFly('Ann');
   game.coop.partnerName = 'Zed';
   await fly();
   assert.deepEqual(names(), [['Ann', 'Ben']]);
@@ -555,7 +618,7 @@ test("player 2's name is remembered", async () => {
   assert.equal(again.game.coop.partnerName, 'Ben');
 });
 
-const REFUSED = "This name can't go on the leaderboard";
+const NAME_REFUSED = "This name can't go on the leaderboard";
 /** What the menu says in the column, or today's card, of each player. */
 const saysOf = (p: BareGame): [string, string] => {
   const [one, two] = p.text('players').split('Player 2');
@@ -566,7 +629,7 @@ test('names that the leaderboard takes are not said to be refused', async () => 
   const p = await menuForTwo();
   p.game.setMyName('Sean');
   p.game.coop.setPartnerName('Ben');
-  p.assertNeverSays('players', REFUSED);
+  p.assertNeverSays('players', NAME_REFUSED);
 });
 
 for (const [menu, open] of [
@@ -577,7 +640,7 @@ for (const [menu, open] of [
     const p = await open();
     p.game.setMyName('fuck');
     assert.deepEqual(
-      saysOf(p).map((said) => said.includes(REFUSED)),
+      saysOf(p).map((said) => said.includes(NAME_REFUSED)),
       [true, false],
     );
   });
@@ -586,7 +649,7 @@ for (const [menu, open] of [
     const p = await open();
     p.game.coop.setPartnerName('fuck');
     assert.deepEqual(
-      saysOf(p).map((said) => said.includes(REFUSED)),
+      saysOf(p).map((said) => said.includes(NAME_REFUSED)),
       [false, true],
     );
   });
@@ -606,7 +669,7 @@ test('a refused name is said to be one by touch too', async () => {
   const p = await menuForTwo();
   p.game.touchUi = true;
   p.game.coop.setPartnerName('fuck');
-  p.assertSays('players', 'Player 2', REFUSED);
+  p.assertSays('players', 'Player 2', NAME_REFUSED);
 });
 
 test("on today's run only player 2's seat can be emptied", async () => {
@@ -615,7 +678,7 @@ test("on today's run only player 2's seat can be emptied", async () => {
 });
 
 test('online the menu has no box for the name of player 2', async () => {
-  const { p } = await online('host');
+  const { p } = await onlineAsHost();
   assert.equal(p.shows('seat-name-1'), false);
 });
 
@@ -632,10 +695,10 @@ test('without a name, a run of two goes once one is given', async () => {
   assert.equal(sent[0].name, 'Sean');
 });
 
-/** Ann, or a host without a name, is about to fly a run with Ben that has a win in it. `shared`: what Ben's browser gets to keep. */
-async function aboutToFly({ host = 'Ann' } = {}) {
+/** A host with this name (`''`: none) is about to fly a run with Ben that has a win in it. `shared`: what Ben's browser gets to keep. */
+async function aboutToFly(host: string) {
   const { p, game, r } = await openOnline(1);
-  if (host) game.setMyName(host);
+  game.setMyName(host);
   r.guest.myName = 'Ben';
   for (const g of [game, r.guest]) g.online!.sayName();
   r.settle();
@@ -657,7 +720,7 @@ const names = () => sent.map(({ name, beside }) => [name, beside]);
 
 test('a run online is sent once, by the host, under both names, and both may take it off the list', async () => {
   // (one story, as above)
-  const { shared, fly } = await aboutToFly();
+  const { shared, fly } = await aboutToFly('Ann');
   await fly();
   assert.deepEqual(names(), [['Ann', 'Ben']]);
   const { ship, seed, secret } = sent[0];
@@ -666,7 +729,7 @@ test('a run online is sent once, by the host, under both names, and both may tak
 
 test("a host's later name goes beside that of the guest who flew the run, whoever sits there now", async () => {
   // (one story, as above)
-  const { p, r, game, shared, fly } = await aboutToFly({ host: '' });
+  const { p, r, game, shared, fly } = await aboutToFly('');
   await fly();
   assert.deepEqual([sent.length, shared.length], [0, 1]);
   r.guest.leaveOnline();
@@ -683,7 +746,7 @@ test("a host's later name goes beside that of the guest who flew the run, whoeve
 });
 
 test("a run held for a name keeps the guest's", async (t) => {
-  const { p, game, fly } = await aboutToFly({ host: '' });
+  const { p, game, fly } = await aboutToFly('');
   await fly();
   game.leaveOnline();
   t.mock.timers.enable({ apis: ['setTimeout'] });
@@ -695,12 +758,17 @@ test("a run held for a name keeps the guest's", async (t) => {
   assert.deepEqual(names(), [['Ann', 'Ben']]);
 });
 
-test("a guest whose page doesn't say that it has the secret isn't named", async (t) => {
-  const { p, r, game } = await aboutToFly();
-  const { send } = r.guestLink;
-  r.guestLink.send = (msg) => {
-    if (msg.type !== 'sent') send.call(r.guestLink, msg);
+/** The guest's page never says that it has the secret of a run. */
+function keepGuestSilentOnSecret({ guestLink }: Awaited<ReturnType<typeof aboutToFly>>['r']): void {
+  const { send } = guestLink;
+  guestLink.send = (msg) => {
+    if (msg.type !== 'sent') send.call(guestLink, msg);
   };
+}
+
+test("a guest whose page doesn't say that it has the secret isn't named", async (t) => {
+  const { p, r, game } = await aboutToFly('Ann');
+  keepGuestSilentOnSecret(r);
   t.mock.timers.enable({ apis: ['setTimeout'] });
   flyOnlineRun(r, {});
   r.settle();
@@ -712,33 +780,41 @@ test("a guest whose page doesn't say that it has the secret isn't named", async 
 });
 
 test('a guest keeps one secret for a run, however many the host sends', async () => {
-  const { r, game, shared, fly } = await aboutToFly();
+  const { r, game, shared, fly } = await aboutToFly('Ann');
   await fly();
-  for (const n of [1, 2]) game.online!.gauntlet.share(String(n).repeat(32));
+  game.online!.gauntlet.share('1'.repeat(32));
+  game.online!.gauntlet.share('2'.repeat(32));
   r.settle();
   assert.equal(shared.length, 1);
 });
 
-test('a run online goes under the name of the host alone if the guest was lost before its end', async () => {
-  const { r, game, fly } = await aboutToFly();
-  await fly((fight, frame) => {
+/** The guest's line drops early in the second fight, and the host flies on. */
+const loseGuestInSecondFight =
+  ({ r, game }: Awaited<ReturnType<typeof aboutToFly>>) =>
+  (fight: number, frame: number): void => {
     if (fight !== 1 || frame !== 30) return;
     r.hostLink.drop();
     game.online!.gauntlet.carryOn();
-  });
+  };
+
+test('a run online goes under the name of the host alone if the guest was lost before its end', async () => {
+  const about = await aboutToFly('Ann');
+  await about.fly(loseGuestInSecondFight(about));
   assert.deepEqual(names(), [['Ann', undefined]]);
 });
 
-/** The list with a run that Ann hosted for Ben, in the browser of one of them, who is now called something else. */
-async function renamedBy(who: 'Ann' | 'Ben', now: string, name = 'Ann & Ben') {
+/** What a browser keeps of a run that Ann hosted for Ben: Ann's, who flew it first, and Ben's. */
+const OF_HOST = { beside: 'Ben' },
+  OF_GUEST = { beside: 'Ann', besideFirst: true };
+/** The list with that run, in the browser of one of the two, who is now called something else. */
+async function renamedBy(kept: typeof OF_HOST | typeof OF_GUEST, now: string, name = 'Ann & Ben') {
   const secret = '1'.repeat(32),
-    mark = (await hashOf(secret)).slice(0, MARK_LENGTH),
-    other = who === 'Ann' ? { beside: 'Ben' } : { beside: 'Ann', besideFirst: true };
+    mark = (await hashOf(secret)).slice(0, MARK_LENGTH);
   listed = [{ ...SHOWN, mark, name }];
   const p = await openGame({
     saved: {
       'starMelee.name': now,
-      'starMelee.sentRuns': JSON.stringify([{ ship: SHOWN.ship, seed: 1, secret, arrived: true, ...other }]),
+      'starMelee.sentRuns': JSON.stringify([{ ship: SHOWN.ship, seed: 1, secret, arrived: true, ...kept }]),
     },
   });
   p.game.setMode('gauntlet');
@@ -813,53 +889,67 @@ test('a run from one keyboard that is not renamed for want of a connection says 
 });
 
 test("player 2 at this keyboard has no say in a guest's name on a run online", async () => {
-  const { p } = await renamedBy('Ann', 'Cleo');
+  const { p } = await renamedBy(OF_HOST, 'Cleo');
   p.game.coop.setPartnerName('Zed');
   await p.game.gauntlet.rename(listed[0]);
   assert.deepEqual([renames[1].name, renames[1].beside], ['Cleo', 'Ben']);
 });
 
 test('the host of a shared run may give it their new name, and the other name stays', async () => {
-  const { line } = await renamedBy('Ann', 'Cleo');
+  const { line } = await renamedBy(OF_HOST, 'Cleo');
   assert.ok(line.includes('Rename to Cleo & Ben'), line);
   assert.deepEqual([renames[0].name, renames[0].beside], ['Cleo', 'Ben']);
 });
 
 test('its guest may too, and their name stays the second', async () => {
-  const { line } = await renamedBy('Ben', 'Cleo');
+  const { line } = await renamedBy(OF_GUEST, 'Cleo');
   assert.ok(line.includes('Rename to Ann & Cleo'), line);
   assert.deepEqual([renames[0].name, renames[0].beside], ['Ann', 'Cleo']);
 });
 
 test('a shared run that has both names already has no button for another', async () => {
-  const { line } = await renamedBy('Ben', 'Ben');
+  const { line } = await renamedBy(OF_GUEST, 'Ben');
   assert.ok(!line.includes('Rename'), line);
 });
 
 test('the name that the other player has given themselves since stays', async () => {
-  const { line } = await renamedBy('Ann', 'Cleo', 'Ann & Zed');
+  const { line } = await renamedBy(OF_HOST, 'Cleo', 'Ann & Zed');
   assert.ok(line.includes('Rename to Cleo & Zed'), line);
   assert.deepEqual([renames[0].name, renames[0].beside], ['Cleo', 'Zed']);
 });
 
 test("a name of player 2's that the leaderboard left out isn't offered again", async () => {
-  const { line } = await renamedBy('Ann', 'Ann', 'Ann');
+  const { line } = await renamedBy(OF_HOST, 'Ann', 'Ann');
   assert.ok(!line.includes('Rename'), line);
 });
 
 // ---------------------------------------------------------------- today's run online
 
-test("the guest switches to today's run for both, and neither is ready any more", async () => {
-  const { p, r, other } = await online('guest');
+/** The host was ready, and then the guest switched to today's run. */
+async function guestSwitchedToToday() {
+  const { p, r, other } = await onlineAsGuest();
   other.online!.setReady();
   r.settle();
   p.game.coop.setToday(true);
   r.settle();
-  assert.deepEqual([other.coop.today, other.picks.map((pick) => !!pick.ready)], [true, [false, false]]);
+  return other;
+}
+
+test("the guest switches to today's run for both", async () => {
+  const host = await guestSwitchedToToday();
+  assert.equal(host.coop.today, true);
+});
+
+test("neither is ready any more once the guest has switched to today's run", async () => {
+  const host = await guestSwitchedToToday();
+  assert.deepEqual(
+    host.picks.map((pick) => !!pick.ready),
+    [false, false],
+  );
 });
 
 test("the switch to today's run online says nothing about this browser's own menu", async () => {
-  const { p, r } = await online('host');
+  const { p, r } = await onlineAsHost();
   p.game.coop.setToday(true);
   r.settle();
   p.game.leaveOnline();
@@ -867,51 +957,51 @@ test("the switch to today's run online says nothing about this browser's own men
 });
 
 test("online, player 2's column says who they are over today's map", async () => {
-  const { p } = await online('host');
-  await todayForTwo(p);
+  const { p } = await onlineAsHost();
+  await pickToday(p);
   p.assertSays('players', 'You fly this ship today', 'Ann flies this ship today', 'Ann', "Today's map");
 });
 
+/** Both are ready for today's run, which the host has, and the fight is under way. */
+async function bothFlyingToday() {
+  const online = await onlineAsHost();
+  await pickToday(online.p);
+  online.r.settle();
+  online.r.ready();
+  online.r.run(30);
+  return online;
+}
+/** The ships, the seed and the day of the run that this game flies. */
+type Seated = BareGame['game'] | Awaited<ReturnType<typeof browser>>;
+const flown = ({ coop }: Seated) => [coop.run!.runs.map((run) => run.base.id), coop.run!.runs[0].seed, coop.runOf!.day];
+const shipsPicked = ({ picks }: Seated) => picks.map((pick) => pick.ship);
+
 test("both fly today's run once both are ready, by the host's word", async () => {
-  const { p, r, other } = await online('host');
-  await todayForTwo(p);
-  r.settle();
-  r.ready();
-  r.run(30);
-  for (const g of [p.game, other]) {
-    const { runs } = g.coop.run!;
-    assert.deepEqual([runs.map((run) => run.base.id), runs[0].seed], [[IN_TWOS.ship, IN_TWOS.partner], IN_TWOS.seed]);
-    assert.equal(g.coop.runOf!.day, DAY);
-  }
+  const { other, p } = await bothFlyingToday();
+  const today = [[IN_TWOS.ship, IN_TWOS.partner], IN_TWOS.seed, DAY];
+  assert.deepEqual([flown(p.game), flown(other)], [today, today]);
 });
 
 test("today's run online is counted once", async () => {
-  const { p, r } = await online('host');
-  await todayForTwo(p);
-  r.settle();
-  r.ready();
-  r.run(30);
+  await bothFlyingToday();
   assert.equal(counted.filter((name) => name === 'gauntlet/coop-daily').length, 1);
 });
 
 test("today's run online leaves both players' own ships picked", async () => {
-  const { p, r, other } = await online('host');
+  const { p, r, other } = await onlineAsHost();
   p.game.choose(0, 'red_marlin');
   other.choose(1, 'iron_swarm');
-  await todayForTwo(p);
+  await pickToday(p);
   r.settle();
   r.ready();
   r.run(30);
   assert.equal(p.game.state, 'playing');
-  for (const g of [p.game, other])
-    assert.deepEqual(
-      g.picks.map((pick) => pick.ship),
-      ['red_marlin', 'iron_swarm'],
-    );
+  const own = ['red_marlin', 'iron_swarm'];
+  assert.deepEqual([shipsPicked(p.game), shipsPicked(other)], [own, own]);
 });
 
 test("the host can't be ready before they know today's run", async () => {
-  const { p, r } = await online('host');
+  const { p, r } = await onlineAsHost();
   p.game.coop.setToday(true);
   r.settle();
   p.game.startMatch();
@@ -920,8 +1010,8 @@ test("the host can't be ready before they know today's run", async () => {
 });
 
 test('a guest whose page reaches no leaderboard may fly by the word of the host', async () => {
-  const { p, r, other } = await online('host');
-  await todayForTwo(p);
+  const { p, r, other } = await onlineAsHost();
+  await pickToday(p);
   r.settle();
   assert.equal(other.coop.todays, null);
   r.ready();
@@ -930,20 +1020,19 @@ test('a guest whose page reaches no leaderboard may fly by the word of the host'
 });
 
 test('a guest whose page has lost the leaderboard as the day ended may fly by the word of the host too', async () => {
-  const { p, r } = await readyAsTheDayEnds('guest');
+  const { p, r } = await readyAsTheDayEnds(onlineAsGuest);
   globalThis.fetch = () => Promise.reject(new Error('offline'));
   p.game.tick(1 / 60);
   await settled(p);
-  if (!p.game.picks[1].ready) p.game.startMatch();
   r.settle();
   assert.equal(r.host.picks[1].ready, true);
 });
 
 /** A player is ready for today's run, and then the day ends. */
-async function readyAsTheDayEnds(seat: 'host' | 'guest') {
-  const { p, r, other } = await online(seat);
+async function readyAsTheDayEnds(joined: typeof onlineAsHost | typeof onlineAsGuest) {
+  const { p, r, other } = await joined();
   p.game.coop.setToday(true);
-  await todayForTwo(p);
+  await pickToday(p);
   r.settle();
   p.game.startMatch();
   r.settle();
@@ -952,15 +1041,22 @@ async function readyAsTheDayEnds(seat: 'host' | 'guest') {
   p.game.coop.daily.ends = Date.now();
   return { p, r, other, me };
 }
+/** From here the service says that it is the next day, with a run of its own. */
+function nextDayBegins(): void {
+  const { fetch } = globalThis;
+  globalThis.fetch = async (at, init) =>
+    String(at).includes('/daily')
+      ? Response.json({ today: DAY + 1, left: 3_600_000, run: { ...IN_TWOS, day: DAY + 1 }, runs: [] })
+      : fetch(at, init);
+}
 
-for (const seat of ['host', 'guest'] as const)
+for (const [seat, joined] of [
+  ['host', onlineAsHost],
+  ['guest', onlineAsGuest],
+] as const)
   test(`a new day's run asks the ${seat} again if they are ready`, async () => {
-    const { p, r, other, me } = await readyAsTheDayEnds(seat);
-    const { fetch } = globalThis;
-    globalThis.fetch = async (at, init) =>
-      String(at).includes('/daily')
-        ? Response.json({ today: DAY + 1, left: 3_600_000, run: { ...IN_TWOS, day: DAY + 1 }, runs: [] })
-        : fetch(at, init);
+    const { p, r, other, me } = await readyAsTheDayEnds(joined);
+    nextDayBegins();
     p.game.tick(1 / 60);
     await settled(p);
     r.settle();
@@ -968,20 +1064,21 @@ for (const seat of ['host', 'guest'] as const)
   });
 
 test("a guest who is ready just as the day ends doesn't start a run that nobody has seen", async () => {
-  const { p, r, other } = await readyAsTheDayEnds('host');
+  const { p, r, other } = await readyAsTheDayEnds(onlineAsHost);
   other.online!.setReady();
   r.settle();
   assert.deepEqual([p.game.state, p.game.picks[0].ready], ['menu', false]);
 });
 
 test('the leaderboard online opens on the list for two', async () => {
-  const { p } = await online('guest');
+  const { p } = await onlineAsGuest();
   p.game.gauntlet.openBoard();
-  assert.ok(picked(p, 'Two players') && picked(p, 'Custom run'));
+  assert.ok(picked(p, 'Two players'));
+  assert.ok(picked(p, 'Custom run'));
 });
 
 test('whoever opens the leaderboard online is no longer ready', async () => {
-  const { p, r, other } = await online('host');
+  const { p, r, other } = await onlineAsHost();
   p.game.startMatch();
   r.settle();
   p.game.gauntlet.openBoard();
@@ -990,14 +1087,14 @@ test('whoever opens the leaderboard online is no longer ready', async () => {
 });
 
 test('online a screen reader says which ship is whose', async () => {
-  const { p } = await online('host');
-  await todayForTwo(p);
+  const { p } = await onlineAsHost();
+  await pickToday(p);
   p.assertSays('announcer', 'you fly the Nova Ascendant, Ann flies the Concord Explorer');
 });
 
 /** Would a guest of today's run take another of which the host says this? */
 async function takes(change: Partial<DayRun>): Promise<boolean> {
-  const { p, r, other } = await online('guest');
+  const { p, r, other } = await onlineAsGuest();
   other.coop.setToday(true);
   r.settle();
   for (const { coop } of [p.game, other]) await coop.daily.loadToday();
@@ -1006,15 +1103,18 @@ async function takes(change: Partial<DayRun>): Promise<boolean> {
   const { start } = p.game.online as OnlineSession;
   return !!checkStart(p.game as never, { type: 'start', ...start!, daily: { ...start!.daily!, ...change } });
 }
-const DAYS: [string, Partial<DayRun>, boolean][] = [
-  ['the day that has just begun', { day: DAY + 1 }, true],
-  ['a day far off', { day: DAY + 1000 }, false],
-  ['a day with more fights than here', { opponents: [...IN_TWOS.opponents, 'iron_swarm', 'iron_swarm'] }, true],
-  ['a day with fewer fights than here', { opponents: IN_TWOS.opponents.slice(0, 12) }, true],
-  ['a fight against one ship', { opponents: IN_TWOS.opponents.slice(1) }, false],
-  ['no opponents', { opponents: [] }, false],
-  ["a ship that we don't have", { partner: 'nobody' }, false],
+const TAKEN: [string, Partial<DayRun>][] = [
+  ['the day that has just begun', { day: DAY + 1 }],
+  ['a day with more fights than here', { opponents: [...IN_TWOS.opponents, 'iron_swarm', 'iron_swarm'] }],
+  ['a day with fewer fights than here', { opponents: IN_TWOS.opponents.slice(0, 12) }],
 ];
-for (const [what, change, want] of DAYS)
-  test(`a guest ${want ? 'takes' : 'refuses'} ${what} from the host`, async () =>
-    assert.equal(await takes(change), want));
+const REFUSED: [string, Partial<DayRun>][] = [
+  ['a day far off', { day: DAY + 1000 }],
+  ['a fight against one ship', { opponents: IN_TWOS.opponents.slice(1) }],
+  ['no opponents', { opponents: [] }],
+  ["a ship that we don't have", { partner: 'nobody' }],
+];
+for (const [what, change] of TAKEN)
+  test(`a guest takes ${what} from the host`, async () => assert.equal(await takes(change), true));
+for (const [what, change] of REFUSED)
+  test(`a guest refuses ${what} from the host`, async () => assert.equal(await takes(change), false));

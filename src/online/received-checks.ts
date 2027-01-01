@@ -3,7 +3,7 @@
 // What isn't only sent but also kept or picked is checked where it is defined: src/fight-setup/teams.ts, src/melee/goals.ts, src/match/tally.ts...
 
 import { MAX_DELAY_TICKS } from './host-ticks.ts';
-import type { FleetView, PickView, PilotInfo, Received, StartInfo } from './protocol.ts';
+import { SPECTATOR, type FleetView, type PickView, type PilotInfo, type Received, type StartInfo } from './protocol.ts';
 import { isSkill } from '../config/skill.ts';
 import type { DayRun } from '../leaderboard/day.ts';
 import { checkArena } from '../melee/arena-choice.ts';
@@ -12,8 +12,8 @@ import { checkTeam } from '../fight-setup/teams.ts';
 import { clamp, isInt, isNum } from '../maths/util.ts';
 import { cleanName } from '../settings/player-name.ts';
 import type { CoopRun } from '../gauntlet/coop.ts';
-import { checkGoal } from '../melee/goals.ts';
-import { checkMission, OURS } from '../fight-setup/missions.ts';
+import { checkGoal, LAST_TEAM, type GoalChoice } from '../melee/goals.ts';
+import { checkMission, OURS, type MissionChoice } from '../fight-setup/missions.ts';
 import type { OnlineGame } from './online-game.ts';
 import type { PlayerPick } from '../melee/player-pick.ts';
 import { MELEE_SEATS } from '../melee/melee-seating.ts';
@@ -54,12 +54,50 @@ export function checkFleetView(g: OnlineGame, sent: unknown, teams: number): Sid
   return fleets.every((f) => f !== null) ? fleets : null;
 }
 
+/** The host's picker in a melee, as far as it was checked: the picks are still as they came (checkPick). */
+export interface MeleeView {
+  picks: SentView[];
+  /** Our own seat, or SPECTATOR. */
+  you: number;
+  round: number;
+  heard: number;
+  /** What a melee of other sides than everyone for themselves has: its mission or its goal, the ships of the teams, and who is on which. */
+  mission: MissionChoice | null;
+  goal: GoalChoice;
+  fleets: SideFleet[] | null;
+  sides: number[] | null;
+}
+
+/** Guest or spectator: the host's picker in a melee, or null if it makes no sense. */
+export function checkMeleeView(g: OnlineGame, msg: Extract<Received, { type: 'view' }>): MeleeView | null {
+  const { picks, you, round, heard } = msg;
+  if (!Array.isArray(picks) || !picks.length || picks.length > MELEE_SEATS) return null;
+  if (!isInt(you) || you === 0 || you < SPECTATOR || you >= picks.length) return null;
+  if (!isInt(round) || !isInt(heard)) return null;
+  const mission = msg.mission === undefined ? null : checkMission(g.config.missions, msg.mission);
+  if (msg.mission !== undefined && !mission) return null;
+  const fleets = msg.fleets === undefined ? null : checkFleetView(g, msg.fleets, mission ? 1 : 2);
+  const sides =
+    fleets &&
+    checkSides(
+      picks.map((p: SentView | null) => p?.side),
+      fleets.map((f) => f.team),
+    );
+  if ((mission || msg.fleets !== undefined) && !sides) return null;
+  const goal = msg.goal === undefined ? LAST_TEAM : checkGoal(msg.goal);
+  if (!goal) return null;
+  return { picks: picks.map((p: SentView | null) => p ?? {}), you, round, heard, mission, goal, fleets, sides };
+}
+
+/** What makes sense of a pick that another browser sent. */
+export interface CheckedPick {
+  ship: string;
+  budget: number;
+  team: string[] | null;
+}
+
 /** A pick as another browser sent it, as far as it makes sense here: a ship or budget that doesn't is left as in `pick`, and such a team is null. */
-export function checkPick(
-  g: OnlineGame,
-  sent: SentPick,
-  pick: PlayerPick,
-): { ship: string; budget: number; team: string[] | null } {
+export function checkPick(g: OnlineGame, sent: SentPick, pick: PlayerPick): CheckedPick {
   const isShip = (id: string) => !!g.shipById(id);
   return {
     ship: typeof sent.ship === 'string' && (sent.ship === RANDOM_SHIP || isShip(sent.ship)) ? sent.ship : pick.ship,
@@ -68,82 +106,88 @@ export function checkPick(
   };
 }
 
+type SentStart = Extract<Received, { type: 'start' }>;
+
 /** Guest: the host's start message, checked; null to ignore it. */
-export function checkStart(g: OnlineGame, msg: Extract<Received, { type: 'start' }>): StartInfo | null {
-  const isShip = (id: string) => !!g.shipById(id);
-  const melee = msg.mode === 'melee',
-    most = melee ? MELEE_SEATS : 2;
-  const ships = checkTeam(msg.ships, isShip, most);
-  const mission = melee && msg.mission !== undefined ? checkMission(g.config.missions, msg.mission) : null;
-  if (melee && msg.mission !== undefined && !mission) return null;
-  const goal = melee && msg.goal !== undefined ? checkGoal(msg.goal) : undefined;
-  if (goal === null) return null;
-  if (!ships || ships.length < (mission ? 1 : 2)) return null;
-  const { seed, delayTicks, hashEvery, countdown } = msg,
-    arena = checkArena(msg.arena);
-  if (!arena) return null;
-  const tune = checkTuning(msg.tune);
-  if (!tune) return null;
-  if (!isInt(seed) || seed < 0 || seed > 0xffffffff) return null;
+export function checkStart(g: OnlineGame, msg: SentStart): StartInfo | null {
+  const { seed, mode } = msg,
+    rules = checkRules(msg);
+  if (!isSeed(seed) || !rules) return null;
+  if (mode === 'melee') return checkMeleeStart(g, msg, seed, rules);
+  const ships = checkTeam(msg.ships, (id) => !!g.shipById(id), 2);
+  if (!ships || ships.length < 2) return null;
+  if (mode !== 'gauntlet') return { seed, mode: 'duel', ships, teams: null, ...rules };
+  const { at } = msg,
+    daily = msg.daily === undefined ? undefined : checkDay(msg.daily, g);
+  if (!isInt(at) || at <= 0 || daily === null) return null;
+  return {
+    seed,
+    mode: 'gauntlet',
+    ships: daily ? [daily.ship, daily.partner!] : ships,
+    teams: null,
+    ...rules,
+    at,
+    ...(daily && { daily }),
+  };
+}
+
+/** What a match of any mode is played by: its arena, and how its ticks go. */
+type StartRules = Pick<StartInfo, 'arena' | 'delayTicks' | 'tune' | 'hashEvery' | 'countdown'>;
+
+function checkRules(msg: SentStart): StartRules | null {
+  const { delayTicks, hashEvery, countdown } = msg,
+    arena = checkArena(msg.arena),
+    tune = checkTuning(msg.tune);
+  if (!arena || !tune) return null;
   if (!isInt(delayTicks) || delayTicks < 1 || delayTicks > MAX_DELAY_TICKS) return null;
   if (!isInt(hashEvery) || hashEvery < 1 || !isInt(countdown) || countdown < 0) return null;
-  let teams: string[][] | null = null;
-  if (melee) {
-    const count = mission ? 1 : msg.sides === undefined ? ships.length : 2;
-    if (!Array.isArray(msg.teams) || msg.teams.length !== count) return null;
-    teams = msg.teams.map((t: unknown) => checkTeam(t, isShip)).filter((t): t is string[] => !!t);
-    if (teams.length !== count) return null;
-  }
-  if (melee) {
-    if (!Array.isArray(msg.pilots) || msg.pilots.length !== ships.length) return null;
-    const pilots = msg.pilots.map(
-      (p: { [K in keyof PilotInfo]?: unknown } | null): PilotInfo => ({
-        name: cleanName(p?.name),
-        human: p?.human !== false,
-        skill: isSkill(p?.skill) ? p.skill : 'normal',
-      }),
-    );
-    const allOurs = mission && ships.map(() => OURS);
-    const sides = allOurs
-      ? checkSides(allOurs, teams!)
-      : msg.sides === undefined
-        ? undefined
-        : checkSides(msg.sides, teams!);
-    if (sides === null || (sides && sides.length !== ships.length)) return null;
-    return {
-      seed,
-      mode: 'melee',
-      ships: sides ? starters(teams!, sides) : teams!.map((t) => t[0]),
-      teams,
-      arena,
-      delayTicks,
-      tune,
-      hashEvery,
-      countdown,
-      pilots,
-      ...(mission ? { mission } : sides && { sides, ...(goal && { goal }) }),
-    };
-  }
-  if (msg.mode === 'gauntlet') {
-    const { at } = msg,
-      daily = msg.daily === undefined ? undefined : checkDay(msg.daily, g);
-    return isInt(at) && at > 0 && daily !== null
-      ? {
-          seed,
-          mode: 'gauntlet',
-          ships: daily ? [daily.ship, daily.partner!] : ships,
-          teams,
-          arena,
-          delayTicks,
-          tune,
-          hashEvery,
-          countdown,
-          at,
-          ...(daily && { daily }),
-        }
-      : null;
-  }
-  return { seed, mode: 'duel', ships, teams, arena, delayTicks, tune, hashEvery, countdown };
+  return { arena, delayTicks, tune, hashEvery, countdown };
+}
+
+const isSeed = (v: unknown): v is number => isInt(v) && v >= 0 && v <= 0xffffffff;
+
+/** A melee: everyone for themselves, two teams with a goal, or one team with a mission. */
+function checkMeleeStart(g: OnlineGame, msg: SentStart, seed: number, rules: StartRules): StartInfo | null {
+  const isShip = (id: string) => !!g.shipById(id);
+  const mission = msg.mission === undefined ? null : checkMission(g.config.missions, msg.mission),
+    goal = msg.goal === undefined ? undefined : checkGoal(msg.goal);
+  if ((msg.mission !== undefined && !mission) || goal === null) return null;
+  const ships = checkTeam(msg.ships, isShip, MELEE_SEATS);
+  if (!ships || ships.length < (mission ? 1 : 2)) return null;
+  const sentSides = mission ? ships.map(() => OURS) : msg.sides,
+    teams = checkTeams(msg.teams, isShip, mission ? 1 : sentSides === undefined ? ships.length : 2),
+    pilots = checkPilots(msg.pilots, ships.length);
+  if (!teams || !pilots) return null;
+  const sides = sentSides === undefined ? undefined : checkSides(sentSides, teams);
+  if (sides === null || (sides && sides.length !== ships.length)) return null;
+  return {
+    seed,
+    mode: 'melee',
+    ships: sides ? starters(teams, sides) : teams.map((t) => t[0]),
+    teams,
+    ...rules,
+    pilots,
+    ...(mission ? { mission } : sides && { sides, ...(goal && { goal }) }),
+  };
+}
+
+/** So many teams of ships that we have, or null. */
+function checkTeams(sent: unknown, isShip: (id: string) => boolean, count: number): string[][] | null {
+  if (!Array.isArray(sent) || sent.length !== count) return null;
+  const teams = sent.map((team: unknown) => checkTeam(team, isShip));
+  return teams.every((team) => team !== null) ? teams : null;
+}
+
+/** Who flies each of so many ships, or null if it says nothing of some. */
+function checkPilots(sent: unknown, count: number): PilotInfo[] | null {
+  if (!Array.isArray(sent) || sent.length !== count) return null;
+  return sent.map(
+    (p: { [K in keyof PilotInfo]?: unknown } | null): PilotInfo => ({
+      name: cleanName(p?.name),
+      human: p?.human !== false,
+      skill: isSkill(p?.skill) ? p.skill : 'normal',
+    }),
+  );
 }
 
 /** More than any day has. */
@@ -155,8 +199,7 @@ function checkDay(sent: unknown, g: OnlineGame): DayRun | null {
     isShip = (id: unknown): id is string => typeof id === 'string' && !!g.shipById(id);
   const { today } = g.coop.daily;
   // (The day that our own page knows of, or the next: many made-up ones would push those flown out of this browser's list.)
-  if (!isInt(day) || day < 0 || (today !== null && day > today + 1) || !isInt(seed) || seed < 0 || seed > 0xffffffff)
-    return null;
+  if (!isInt(day) || day < 0 || (today !== null && day > today + 1) || !isSeed(seed)) return null;
   if (!isShip(ship) || !isShip(partner)) return null;
   // (A tweaked gauntlet may have more or fewer fights than the day: CoopRun flies as many as there are both of.)
   if (!Array.isArray(opponents) || !opponents.length || opponents.length % 2 || opponents.length > MAX_DAY_SHIPS)
