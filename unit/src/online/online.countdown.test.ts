@@ -210,3 +210,13 @@ test('nobody is ready once the match is paused', () => {
   host.pauseFor(0);
   assert.deepEqual([...host.ready], []);
 });
+
+test('a guest makes its guess afresh once as a player gets ready, not in every tick after that', async () => {
+  const r = await countingDown();
+  const ahead = r.guest.online!.ahead!,
+    { revisions } = ahead;
+  skip(r.guest);
+  r.run(60);
+  assert.ok(r.guest.readyInCountdown(1));
+  assert.ok(ahead.revisions - revisions < 5, `${ahead.revisions - revisions} times`);
+});

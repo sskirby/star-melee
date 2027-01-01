@@ -42,7 +42,7 @@
 (*                                                                         *)
 (* The world stands still for Count ticks as the match begins, and each    *)
 (* time it goes on after a pause. Ticks go on meanwhile, as in a pause.    *)
-(* The host may end that in any tick (HostTicks.endCountdownOnceReady).    *)
+(* The host may end that in any tick (HostTicks.sayWhoIsReady).            *)
 (* Which keys make it do so is not in the model: only the host looks.      *)
 (*                                                                         *)
 (* The guest schedules its keys some way ahead of the tick it plays, by a  *)

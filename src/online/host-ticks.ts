@@ -669,7 +669,7 @@ export class HostTicks {
     if (endsCountdown(keys)) this.goesAt = this.tick;
   }
 
-  /** Host: add to this tick's inputs who is ready of those who have a ship to fly, and whether all of them are. */
+  /** Host: add to this tick's inputs who has got ready of those who have a ship to fly, and whether all of them are. */
   private sayWhoIsReady(): void {
     const t = this.tick,
       flying = this.world.ships.flatMap((s, p) => (s.alive && !this.isGone(p) ? [p] : []));
@@ -677,7 +677,8 @@ export class HostTicks {
       const keys = this.inputs[p],
         packed = keys.get(t)!;
       this.readyKeys.note(p, packed);
-      if (this.readyKeys.isReady(p)) keys.set(t, packed | READY_BIT);
+      // (Once is enough: a guest makes its guess afresh for whatever it didn't foresee.)
+      if (this.readyKeys.isReady(p) && !this.ready.has(p)) keys.set(t, packed | READY_BIT);
     }
     const [mine] = this.inputs;
     if (this.readyKeys.areReady(flying)) mine.set(t, mine.get(t)! | START_BIT);
