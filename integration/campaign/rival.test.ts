@@ -1,25 +1,17 @@
 // A captain who may join, on the campaign's screen: talking, trading, and the duel.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { setOut } from '../support/campaign-game.ts';
-import { openGame, type BareGame } from '../support/bare-game.ts';
+import { arkAtMadeInto, labelOf, onNewMap } from '../support/campaign-game.ts';
 import { actionsAt } from '../../src/campaign/campaign-words.ts';
 
 // ---------------------------------------------------------------- in the real game
 
 /** The real game with the ark at a captain: any place will do, as not every map has one. */
 async function atCaptain() {
-  const p = await openGame(),
+  const { p, c } = await onNewMap(),
     { game } = p;
-  game.setMode('campaign');
-  setOut(game);
-  const c = game.campaign.run!,
-    at = c.state.places.find((x) => !c.kindOf(x).moves && !c.kindOf(x).options.some((o) => o.quest))!;
-  Object.assign(at, { kind: 'rival', name: 'Magpie', guards: [[], [], ['kharr_raptor']], visited: true });
   c.state.factions = []; // (whose space it is in is another matter)
-  c.state.ark = { row: at.row, col: at.col };
-  c.uncover(at);
-  game.campaign.pointAt(at);
+  arkAtMadeInto(p, c, { kind: 'rival', name: 'Magpie', guards: [[], [], ['kharr_raptor']] });
   const press = (id: string) => game.campaign.doOnMap(actionsAt(c, c.state.ark).find((a) => a.id === id)!);
   return { p, game, c, press };
 }
@@ -51,9 +43,6 @@ test('for a trade the panel asks which ship of the fleet goes', async () => {
   assert.ok(p.shows('trade-ship-2'));
   assert.ok(!p.shows('trade-ship-3'), 'one button for each of the three');
 });
-
-/** What a screen reader calls the button with this id. */
-const labelOf = (p: BareGame, id: string) => /aria-label="([^"]*)"/.exec(p.html(`id="${id}"`))?.[1];
 
 test('for a trade, two ships of one kind are told apart by their docks, for a screen reader', async () => {
   const { p, c, press } = await atCaptain();

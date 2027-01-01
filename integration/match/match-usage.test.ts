@@ -9,6 +9,7 @@ import { arkAt, campaign, fightTheFlagship, planetWon } from '../support/campaig
 import { loadConfig } from '../../src/config/config.ts';
 import { readJson } from '../../unit/support/helpers.ts';
 import { equip } from '../../unit/src/campaign/equipped.ts';
+import { unhurt } from '../../unit/src/sim/arena.ts';
 import { NORMAL_CUSTOM } from '../../src/sim/custom-hazards.ts';
 import { graftOf } from '../../src/fight-setup/improvements.ts';
 import { wrongInUsage, type FightShipRow } from '../../src/telemetry/usage-rows.ts';
@@ -64,6 +65,29 @@ function quit({ p, sent }: { p: BareGame; sent: SentMatch[] }): SentMatch {
   p.game.quitMatch();
   assert.equal(sent.length, 1);
   return sent[0];
+}
+/** Play on until the countdown is over. */
+const pastCountdown = (p: BareGame) => p.tickUntil(() => p.game.startsIn <= 0, 200);
+/** Hold a key down for this many frames, and let it go. */
+function holdFor(p: BareGame, code: string, frames: number): void {
+  p.down(code);
+  p.tick(frames);
+  p.up(code);
+}
+/** Take the first of each choice between two fights of a gauntlet (a repair or an upgrade, and the way on), until the next one begins. */
+function onToTheNextFight({ game }: BareGame): void {
+  while (game.state === 'between') game.gauntlet.choose(0);
+}
+/** Counts from here how often the first ship uses each of its abilities. */
+function countUses(game: BareGame['game']): { primary: number; secondary: number } {
+  const uses = { primary: 0, secondary: 0 },
+    me = game.world!.ships[0].id,
+    on = game.world!.onEvent!;
+  game.world!.onEvent = (ev, w) => {
+    if (ev.type === 'ability' && ev.id === me) uses[ev.slot]++;
+    on(ev, w);
+  };
+  return uses;
 }
 /** Whether the service would take it. */
 const wrong = (match: SentMatch) =>
@@ -194,7 +218,8 @@ test('a fight that nobody survived is a draw for both', async () => {
 test('each ship has the crew that it began and ended with, in percent', async () => {
   const { p, sent } = await duel(),
     [me] = p.game.world!.ships;
-  Object.assign(me, { crew: me.cfg.crew / 4, invuln: 99 });
+  me.crew = me.cfg.crew / 4;
+  unhurt([me]);
   p.destroy(1);
   assert.deepEqual(
     [each(sent[0].fights[0].ships, 'crew_percent_at_start'), each(sent[0].fights[0].ships, 'crew_percent_at_end')],
@@ -229,21 +254,11 @@ test('the uses of both abilities are counted, by ship', async () => {
     { game } = p;
   game.choose(0, TALON);
   game.startMatch();
-  const uses = { primary: 0, secondary: 0 },
-    me = game.world!.ships[0].id,
-    on = game.world!.onEvent!;
-  game.world!.onEvent = (ev, w) => {
-    if (ev.type === 'ability' && ev.id === me) uses[ev.slot]++;
-    on(ev, w);
-  };
-  const { primary, secondary } = game.config.controls.players[0];
-  p.tickUntil(() => game.startsIn <= 0, 200);
-  p.down(primary);
-  p.tick(60);
-  p.up(primary);
-  p.down(secondary);
-  p.tick(60);
-  p.up(secondary);
+  const uses = countUses(game),
+    { primary, secondary } = game.config.controls.players[0];
+  pastCountdown(p);
+  holdFor(p, primary, 60);
+  holdFor(p, secondary, 60);
   game.quitMatch();
   const [mine] = sent[0].fights[0].ships;
   assert.ok(uses.primary > 0 && uses.secondary > 0, JSON.stringify(uses));
@@ -254,11 +269,9 @@ test('an ability that is held on counts once each time', async () => {
   const { p, sent } = await duel(),
     { game } = p,
     { primary } = game.config.controls.players[0]; // (the Explorer's Lance Beam)
-  p.tickUntil(() => game.startsIn <= 0, 200);
+  pastCountdown(p);
   for (let i = 0; i < 2; i++) {
-    p.down(primary);
-    p.tick(30);
-    p.up(primary);
+    holdFor(p, primary, 30);
     p.tick(5);
   }
   game.quitMatch();
@@ -271,10 +284,8 @@ test('a burst counts once, however many volleys it has', async () => {
     { primary } = game.config.controls.players[0];
   game.choose(0, 'torch_corvette');
   game.startMatch();
-  p.tickUntil(() => game.startsIn <= 0, 200);
-  p.down(primary);
-  p.tick(3);
-  p.up(primary);
+  pastCountdown(p);
+  holdFor(p, primary, 3);
   p.tick(60);
   game.quitMatch();
   assert.equal(sent[0].fights[0].ships[0].primary_ability_uses, 1);
@@ -283,7 +294,7 @@ test('a burst counts once, however many volleys it has', async () => {
 test('a ship that flew into something is told what that was', async () => {
   const { p, sent } = await duel(),
     [me] = p.game.world!.ships;
-  p.tickUntil(() => p.game.startsIn <= 0, 200);
+  pastCountdown(p);
   p.game.world!.damageShip(me, 999, me.x, me.y, { what: 'asteroid', speed: 99 });
   p.tickUntil(() => sent.length > 0, 600);
   assert.equal(sent[0].fights[0].ships[0].destroyed_by, 'asteroid');
@@ -329,7 +340,7 @@ test('a gauntlet that Back brings back is told once, as it was when the page wen
   game.startMatch();
   p.destroy(1);
   p.leave(true);
-  while (game.state === 'between') game.gauntlet.choose(0);
+  onToTheNextFight(p);
   p.destroy(0);
   assert.deepEqual(
     sent.map((m) => m.fights.length),
@@ -511,7 +522,7 @@ test('a free-for-all has a seat for each player, on a team of its own', async ()
 test('the ship that a player gets after a loss is their second', async () => {
   const o = await melee('free'),
     { p } = o;
-  p.tickUntil(() => p.game.startsIn <= 0, 200);
+  pastCountdown(p);
   p.strike(1);
   p.tickUntil(() => !p.game.world!.ships[1].alive, 60);
   p.tickUntil(() => p.game.world!.ships[1].alive, 1200);
@@ -574,7 +585,7 @@ test('an upgrade is named from the fight after it was taken on', async () => {
     at = offers.findIndex((o) => 'upgrade' in o),
     taken = offers[at];
   game.gauntlet.choose(at);
-  while (game.state === 'between') game.gauntlet.choose(0);
+  onToTheNextFight(p);
   p.destroy(0);
   assert.ok('upgrade' in taken);
   assert.deepEqual(
@@ -602,7 +613,7 @@ test('of several grafts, only the one that is on the ship is named', async () =>
     graft = (id: string) => graftOf(game.ship(id))!;
   run!.upgrades.push(graft('iron_swarm'), graft('chrome_raider'));
   p.destroy(1);
-  while (game.state === 'between') game.gauntlet.choose(0);
+  onToTheNextFight(p);
   game.quitMatch();
   const on = sent[0].fights[1].ships[0].upgrade_ids_json;
   assert.deepEqual([on.includes('graft:iron_swarm'), on.includes('graft:chrome_raider')], [false, true]);
@@ -669,6 +680,13 @@ test("the Dominion's flagship has no score", async () => {
   assert.equal(sent[0].fights[0].ships.find((s) => s.ship_id === 'flagship')!.ship_score, null);
 });
 
+/** Play this many frames in which the game finds nobody at the keys. */
+function tickWithNobodyThere(p: BareGame, frames: number): void {
+  const { people } = p.game;
+  p.game.people = () => [];
+  p.tick(frames);
+  p.game.people = people;
+}
 /** A battle with one enemy, which has half its crew left. Nobody was there to fly the player's ship for the first five seconds, and now the player does. */
 async function backAtTheKeys() {
   const { p, c } = await campaign(),
@@ -679,14 +697,11 @@ async function backAtTheKeys() {
   c.state.improved = { [theirs]: ['reactor'] };
   equip(c, { codes: 1 });
   p.press('Space');
-  const { people } = p.game;
-  p.game.people = () => [];
   const world = p.game.world!,
     enemy = world.ships.find((s) => s.side)!;
   p.game.startsIn = 0;
-  for (const s of world.ships) s.invuln = 99;
-  p.tick(300);
-  p.game.people = people;
+  unhurt(world.ships);
+  tickWithNobodyThere(p, 300);
   enemy.crew = enemy.cfg.crew / 2;
   return { p, sent, enemy, theirs };
 }
@@ -744,7 +759,7 @@ test('a gauntlet is one match with a fight for each stop', async () => {
   game.choose(0, EXPLORER);
   game.startMatch();
   p.destroy(1);
-  while (game.state === 'between') game.gauntlet.choose(0); // (a repair or an upgrade, and the way on)
+  onToTheNextFight(p);
   p.destroy(0);
   assert.deepEqual(
     sent.map((m) => [m.mode, m.was_finished, m.fights.map((f) => f.fight_number_in_match)]),

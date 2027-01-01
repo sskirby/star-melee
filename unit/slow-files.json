@@ -14,7 +14,6 @@
  "unit/src/online/online.lag.test.ts": 17,
  "integration/render/new-body.test.ts": 15,
  "integration/render/shots.test.ts": 15,
- "integration/online/screens.test.ts": 14,
  "unit/tools/unit-part.test.ts": 13,
  "unit/src/online/melee.property.test.ts": 12,
  "unit/src/ai/ai.skill.test.ts": 12,

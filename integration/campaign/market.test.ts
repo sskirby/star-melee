@@ -1,8 +1,9 @@
 // A market of the campaign, on the screen: trading there.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { setOut } from '../support/campaign-game.ts';
-import { openGame, type BareGame } from '../support/bare-game.ts';
+import { dealtGame, labelOf } from '../support/campaign-game.ts';
+import { arkAt } from '../../unit/src/campaign/ark.set-up.ts';
+import type { BareGame } from '../support/bare-game.ts';
 import { Campaign } from '../../src/campaign/campaign.ts';
 import { hexDistance } from '../../src/maths/hex.ts';
 import { buy, marketOf, onTheTable, swapGoods, swapPlans } from '../../src/campaign/market.ts';
@@ -10,19 +11,12 @@ import { hasWorkLeft, marketNews } from '../../src/campaign/campaign-words.ts';
 
 // ---------------------------------------------------------------- on the map
 
-/** A new campaign as it is kept, once it has been dealt out: each test that follows goes on with it, which is quicker. */
-let dealt: string | undefined;
+/** The ark has just come to a market, with 40 metal. */
 async function atMarket(): Promise<{ p: BareGame; c: Campaign }> {
-  const p = await openGame({ saved: dealt ? { 'starMelee.campaign': dealt } : {} });
-  p.game.config.campaign.map.rare = 99; // (as a tweak would, without the config being read all over again for each test)
-  p.game.setMode('campaign');
-  if (dealt) p.game.startMatch();
-  else setOut(p.game);
-  dealt ??= localStorage.getItem('starMelee.campaign')!;
-  const c = p.game.campaign.run!,
-    place = c.state.places.find((x) => x.kind === 'market')!,
-    beside = c.freeHexes.find((h) => hexDistance(h, place) === 1)!;
-  c.state.ark = beside;
+  const p = await dealtGame(undefined, 99), // (with every rare place, so that there is a market)
+    c = p.game.campaign.run!,
+    place = c.state.places.find((x) => x.kind === 'market')!;
+  arkAt(c, c.freeHexes.find((h) => hexDistance(h, place) === 1)!);
   c.state.terrain = [];
   c.state.metal = 40;
   p.game.campaign.onMap((x) => x.move({ row: place.row, col: place.col }));
@@ -129,7 +123,7 @@ async function reading() {
   const { p, c } = await marketOpen(),
     { deal, shop } = marketOf(c)!.stalls,
     ship = shop.find((l) => l.gives.blueprint)!;
-  const label = (id: string) => p.html(`id="market-${id}"`).match(/aria-label="([^"]*)"/)![1];
+  const label = (id: string) => labelOf(p, `market-${id}`);
   return { p, c, deal, ship, label, name: p.game.shipById(ship.gives.blueprint!)!.name, i: shop.indexOf(ship) };
 }
 /** The player has asked for a blueprint on the table. `other` is the name of its ship. */
@@ -188,15 +182,34 @@ test('a blueprint that the ark has got since is read out as one you have', async
   assert.equal(label(`plans-${wanted}`), `${other}: You have it`);
 });
 
-test('opening the market leaves what the map says, and without a deal nobody speaks of one', async () => {
+/** At a market whose list was opened and closed, with news of raiders on the map. */
+async function openedOverNews() {
   const { p, c } = await atMarket();
   p.game.campaign.news = { taken: [], raids: [{ place: 'Iron Shoal', turns: 2 }], caught: false };
   p.press('Space');
   p.game.campaign.showList(null);
+  return { p, c };
+}
+/** And opened again once there is no news. */
+async function openedAgain() {
+  const s = await openedOverNews();
+  s.p.game.campaign.news = null;
+  s.p.game.campaign.showList('market');
+  return s;
+}
+
+test('opening the market leaves what the map says', async () => {
+  const { p } = await openedOverNews();
   p.assertSays('map-news', 'Raiders are headed for Iron Shoal');
-  p.game.campaign.news = null;
-  p.game.campaign.showList('market');
+});
+
+test("with no news, the market speaks of today's deal", async () => {
+  const { p } = await openedAgain();
   p.assertSays('market-said', "This is today's");
+});
+
+test('without a deal nobody speaks of one', async () => {
+  const { p, c } = await openedAgain();
   c.here!.market!.deal = null;
   p.game.render();
   assert.equal(p.text('market-said'), '');
@@ -213,7 +226,7 @@ test('what a market has is not told before the ark has been there', async () => 
   const { p, c } = await atMarket(),
     place = c.here!;
   place.visited = false;
-  c.state.ark = c.freeHexes.find((h) => h.row !== place.row)!;
+  arkAt(c, c.freeHexes.find((h) => h.row !== place.row)!);
   p.game.campaign.pointAt(place);
   p.assertSays('hex-info', 'under lamps of every color');
   assert.doesNotMatch(p.text('map-panel'), /Smugglers|Trade/);

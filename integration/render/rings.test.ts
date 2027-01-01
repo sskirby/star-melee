@@ -1,12 +1,13 @@
 // What the real Renderer (src/render/render.ts) has in its scene, and how it moves: the rings and numbers
 // that show the player's own ship, at the start and in a battle of the campaign.
 // Nothing is drawn (integration/support/scene-game.ts), so how it looks, and that the shaders compile, is checked in e2e/.
-import { test } from 'node:test';
+import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import type { RingGeometry } from 'three';
 import { openGame } from '../support/bare-game.ts';
 import type { Game } from '../../src/app/main.ts';
-import { attackFlagship, near, play, shared } from '../support/scene-game.ts';
+import { unhurt } from '../../unit/src/sim/arena.ts';
+import { attackFlagship, near, play, playUntil, replayShows, shared } from '../support/scene-game.ts';
 
 /** Each ship's start ring after `seconds` of a fresh duel: whether it shows, how far through it is, and the plain ring it ends on. */
 function startRings(k: Game, seconds: number, setup: () => void = () => {}, humans = [true, true]) {
@@ -139,6 +140,13 @@ test('a target to practise on has no start ring', async () => {
   assert.ok(k.practice.on);
   assert.deepEqual(ringed(k), [true, false]);
 });
+/** What `read` says after each of the next `frames` frames. */
+function frameByFrame<T>(k: Game, frames: number, read: () => T): T[] {
+  return Array.from({ length: frames }, () => {
+    play(k, 1);
+    return read();
+  });
+}
 /** Which ships of the flagship's battle have a start ring to be seen. */
 function pointedOut(k: Game, crewFlies: boolean): boolean[] {
   attackFlagship(k, crewFlies);
@@ -168,7 +176,7 @@ async function watching() {
   k.startsIn = 0;
   const { ships } = k.world!,
     view = (i: number) => k.renderer.shipView(ships[i].id)!;
-  for (const s of ships) s.invuln = 999;
+  unhurt(ships);
   play(k, 2);
   return { p, k, view };
 }
@@ -181,16 +189,20 @@ const takenOver = shared(async () => {
     { p, k, view } = battle;
   const before = [1, 2].flatMap((i) => [view(i).highlight, view(i).ownRing, view(i).arrow]);
   p.strike(0);
-  for (let i = 0; i < 600 && !(k.startsIn > 0); i++) play(k, 1);
+  playUntil(k, () => k.startsIn > 0, 'its countdown begins', 600);
   play(k, 6);
   const [mine] = k.playersHere();
   assert.ok(mine > 0 && k.world!.ships[mine].side === 0);
   return { ...battle, mine, before };
 });
 
-test("the crew's ships have no rings, until the player takes one over: that one gets their rings, its arrow and a ring that closes in", async () => {
-  const { view, mine, before } = await takenOver();
+test("the crew's ships have no rings", async () => {
+  const { before } = await takenOver();
   assert.deepEqual(before, Array(6).fill(undefined));
+});
+
+test('a ship that the player takes over from the crew gets their rings, its arrow and a ring that closes in', async () => {
+  const { view, mine } = await takenOver();
   assert.ok(view(mine).highlight!.mesh.visible && view(mine).ownRing && view(mine).arrow);
   assert.ok(!view(3 - mine).ownRing, "and the other of the crew's has none");
 });
@@ -223,12 +235,8 @@ async function countingDown() {
     return { shown: mesh.visible, through: mesh.material.uniforms.uK.value as number };
   };
   const pulse = () =>
-      k.renderer.shipView(k.world!.ships[0].id)!.ownRing!.mesh.material.uniforms.opacity.value as number,
-    pulses: number[] = [];
-  for (let i = 0; i < 48; i++) {
-    play(k, 1);
-    pulses.push(pulse());
-  }
+    k.renderer.shipView(k.world!.ships[0].id)!.ownRing!.mesh.material.uniforms.opacity.value as number;
+  const pulses = frameByFrame(k, 48, pulse);
   return { p, k, ring, pulse, pulses };
 }
 const battleCountingDown = shared(countingDown);
@@ -257,42 +265,52 @@ test('the start ring closes in as a battle counts down, waits in a pause, starts
   assert.ok(k.world!.time > 0 && !ring().shown, 'and it does not come again');
 });
 
-// (Fighting a battle to its end takes a second, so what is seen there is looked at in one go.)
-test('after a battle the bright ring does not jump as the result comes up, and the start ring shows in the replay and in a duel', async (t) => {
-  const { k, ring, pulse } = await countingDown();
-  play(k, 190);
-  k.world!.ships.forEach((s, i) => {
-    if (i > 2) {
-      s.shield = 0;
-      k.world!.damageShip(s, 999);
-    }
-  });
-  for (let i = 0, last = pulse(); i < 400 && k.state !== 'over'; i++, last = pulse()) {
-    play(k, 1);
-    near(pulse(), last, 0.02);
-  }
-  assert.equal(k.state, 'over');
-  // A slow device: on this clock a replay of the fight's end takes more than a frame to get ready.
+/** Play until the battle is over, and fail if the bright ring jumps from one frame to the next, up to `most` frames. */
+function assertPulseSteadyUntilOver(k: Game, pulse: () => number, most: number): void {
+  let last = pulse();
+  playUntil(
+    k,
+    () => {
+      near(pulse(), last, 0.02);
+      last = pulse();
+      return k.state === 'over';
+    },
+    'the battle is over',
+    most,
+  );
+}
+/**
+ * From here a replay is of the very end of a fight, on a device so slow that it can't be got ready in one frame. Returns what
+ * undoes both.
+ */
+function replaysTheEndSlowly(t: TestContext, k: Game): () => void {
   let clock = performance.now();
   t.mock.method(performance, 'now', () => (clock += 1000));
-  const before = pulse(),
-    { match } = k.config.game,
+  const { match } = k.config.game,
     { replaySeconds } = match;
-  match.replaySeconds = -match.endDelay; // (from the very end)
+  match.replaySeconds = -match.endDelay;
+  return () => {
+    t.mock.restoreAll();
+    match.replaySeconds = replaySeconds;
+  };
+}
+
+// (Fighting a battle to its end takes a second, so what is seen there is looked at in one go.)
+test('after a battle the bright ring does not jump as the result comes up, and the start ring shows in the replay and in a duel', async (t) => {
+  const { p, k, ring, pulse } = await countingDown();
+  play(k, 190);
+  p.strike(3, 4, 5);
+  assertPulseSteadyUntilOver(k, pulse, 400);
+  const restore = replaysTheEndSlowly(t, k),
+    before = pulse();
   k.rewatch.watch();
   play(k, 1);
   assert.notEqual(k.overlay, 'replay');
   near(pulse(), before, 0.02, 'while the replay gets ready');
-  t.mock.restoreAll();
+  restore();
   k.rewatch.end();
-  match.replaySeconds = replaySeconds;
   k.rewatch.watch();
-  for (let i = 0; i < 400 && k.overlay !== 'replay'; i++) {
-    play(k, 1);
-    await new Promise((done) => {
-      setImmediate(done);
-    });
-  }
+  await replayShows(k);
   play(k, 6);
   assert.ok(ring().shown, 'a replay has no countdown');
   k.rewatch.end();
@@ -403,8 +421,8 @@ test('both start rings close in while the numbers of a countdown count', async (
   );
 });
 
-test('with player 1 on the orange team, which starts on the right, their number is on the right in every shape of window', async () => {
-  const { k, sides } = await countdownForTwo();
+/** A melee of two teams, not yet started, in which player 1 is on the orange one and player 2 is not. */
+function seatPlayerOneOnOrange(k: Game): void {
   k.showMenu();
   k.setMode('melee');
   k.seating.setSides('teams');
@@ -412,15 +430,24 @@ test('with player 1 on the orange team, which starts on the right, their number 
   k.seating.crowd.forEach((s, i) => {
     s.side = i ? 0 : 1;
   });
+}
+/** Go on in a window of this size, on the menu. */
+function resizeWindow(k: Game, width: number, height: number): void {
+  Object.assign(window, { innerWidth: width, innerHeight: height });
+  k.renderer.resize();
+  k.showMenu();
+  play(k, 1);
+}
+
+test('with player 1 on the orange team, which starts on the right, their number is on the right in every shape of window', async () => {
+  const { k, sides } = await countdownForTwo();
+  seatPlayerOneOnOrange(k);
   for (const [width, height] of [
     [1400, 900],
     [3840, 1080],
     [500, 900],
   ]) {
-    Object.assign(window, { innerWidth: width, innerHeight: height });
-    k.renderer.resize();
-    k.showMenu();
-    play(k, 1);
+    resizeWindow(k, width, height);
     k.startMatch({ seed: 5 });
     play(k, 2);
     assert.ok(k.launchSpot(0)!.x > k.launchSpot(1)!.x);
@@ -488,11 +515,7 @@ test('the power-ups of the others are dim too', async () => {
 // (From here on they play the same battle on, each in a way that the next can use.)
 test('the bright ring pulses, and never goes', async () => {
   const { k, strength } = await atStartOfBattle(),
-    seen: number[] = [];
-  for (let i = 0; i < 90; i++) {
-    play(k, 1);
-    seen.push(strength());
-  }
+    seen = frameByFrame(k, 90, strength);
   assert.ok(Math.min(...seen) > 0.65 && Math.max(...seen) - Math.min(...seen) > 0.2);
 });
 
@@ -521,16 +544,28 @@ test('nobody is dim once the player has no ship to find', async () => {
   assert.deepEqual(lookOfRings(k).slice(1), Array(5).fill(PLAIN));
 });
 
-test('a battle that the crew flies points out no ship: no start ring, no bright ring, nothing dim, and nor does a duel after it', async () => {
+/** A battle that the crew flies, a few frames in. */
+async function crewsBattle() {
   const { game: k } = await openGame();
   battle(k, true);
   play(k, 5);
+  return k;
+}
+const crewFlying = shared(crewsBattle);
+
+test('a battle that the crew flies points out no ship: no start ring, no bright ring, nothing dim', async () => {
+  const k = await crewFlying();
   assert.deepEqual(
     viewsOf(k).map((v) => !!v.highlight?.mesh.visible),
     Array(6).fill(false),
     'no start ring',
   );
   assert.deepEqual(lookOfRings(k), Array(6).fill(PLAIN));
+});
+
+// (The last to look at that battle: it leaves it.)
+test('a duel after a battle that the crew flew points out its ships as any duel does', async () => {
+  const k = await crewFlying();
   k.quitMatch();
   assert.deepEqual(shown(startRings(k, 0.1, undefined, [true, false])), [true, null]);
   assert.deepEqual(lookOfRings(k), [PLAIN, PLAIN], 'nor in a duel');

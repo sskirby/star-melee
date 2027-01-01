@@ -8,14 +8,27 @@ import { openGame } from '../support/bare-game.ts';
 import { radians } from '../../src/maths/angles.ts';
 import type { Prop } from '../../src/render/models/props.ts';
 import type { AsteroidView } from '../../src/render/views/asteroid.ts';
-import type { Drone, Projectile, Ship } from '../../src/sim/entities.ts';
-import { NO_KEYS, fight, fighting, layMines, near, parts, play, shared, use } from '../support/scene-game.ts';
+import type { Projectile, Ship, Zone } from '../../src/sim/entities.ts';
+import type { Game } from '../../src/app/main.ts';
+import {
+  fight,
+  fighting,
+  layMines,
+  near,
+  parts,
+  play,
+  player1Holds,
+  playUntil,
+  shared,
+  use,
+} from '../support/scene-game.ts';
+import { decoyAt, put } from '../../unit/src/sim/arena.ts';
 
 test('a beam moves with the ship that fired it', async () => {
   const { k, w, r } = await fighting(['mire_leech', 'formic_breaker'], 1),
     [s, foe] = w.ships;
   // Park the enemy far away and fly sideways to where we point, fast.
-  Object.assign(foe, { x: s.x + 1500, y: s.y + 900, vx: 0, vy: 0 });
+  put(foe, s.x + 1500, s.y + 900);
   Object.assign(s, { angle: 0, vx: 0, vy: 400 });
   k.tick(1 / 60);
   w.useAbility(s, 'primary');
@@ -43,9 +56,7 @@ async function lance() {
   const { bubble, model } = k.renderer.shipView(s.id)!;
   /** How far the bubble reaches, in world units. */
   const drawn = () => bubble!.mesh.scale.x * model.root.scale.x;
-  const hold = (on: boolean) => {
-    k.keys.player = (i) => ({ ...NO_KEYS, primary: on && i === 0 });
-  };
+  const hold = (on: boolean) => player1Holds(k, { primary: on });
   return { k, s, other, bubble: bubble!, model, drawn, hold };
 }
 /** The lance has been charging for a second. */
@@ -100,13 +111,12 @@ async function fire(ship: string, slot: 'primary' | 'secondary', frames: number)
   const { game: k } = await openGame(),
     r = k.renderer;
   const w = fight(k, [ship, 'formic_breaker'], 1),
-    [s, foe] = w.ships,
-    input = { ...NO_KEYS, [slot]: true };
+    [s, foe] = w.ships;
   Object.assign(foe, { x: s.x + 250, y: s.y });
   s.vx = s.vy = 0;
   s.angle = radians(0);
   s.energy = s.cfg.energy.max;
-  k.keys.player = (h: number) => (h === 0 ? input : NO_KEYS);
+  player1Holds(k, { [slot]: true });
   k.setRendering(false);
   for (let i = 0; i < frames - 1; i++) {
     foe.vx = foe.vy = 0;
@@ -142,28 +152,44 @@ for (const [ship, slot] of [
 test("a scrap_krusha's cable is drawn", async () =>
   assert.equal((await fire('scrap_krusha', 'secondary', 40)).chain, true));
 
-test('a flak shell bursts into a cloud that is there while it hangs, and goes when it goes', async () => {
+/** A Bastion Carrier's ring of flak shells has just burst. */
+async function flakRingBurst() {
   const { k, w, r } = await fighting(['bastion_carrier', 'red_marlin']),
     [s, foe] = w.ships;
   play(k, 300); // (well into the match)
   Object.assign(foe, { x: s.x + 1500, y: s.y }); // so every shell lasts its whole life
   use(w, s, 'primary');
-  for (let i = 0; i < 40 && !w.zones.length; i++) k.tick(1 / 60);
+  playUntil(k, () => w.zones.length > 0, 'the shells burst', 40);
   k.tick(1 / 60);
-  const clouds = [...w.zones];
+  return { k, w, r, clouds: [...w.zones] };
+}
+/** How old a cloud is as it is drawn, which is between the last two steps. */
+const ageAsDrawn = (k: Game, z: Zone) => z.duration - z.t - (1 - k.stepShare) * k.world!.dt;
+
+test('a flak shell bursts into a cloud of smoke and fire, each posed by its own age', async () => {
+  const { k, r, clouds } = await flakRingBurst();
   assert.equal(clouds.length, 6, 'the whole ring burst');
   const { smoke, flash } = r.clouds;
   assert.deepEqual([smoke.live, flash.live], [6, 6], 'smoke and fire');
   clouds.forEach((z, i) => {
     assert.equal(z.look, 'flak');
-    const age = z.duration - z.t - (1 - k.stepShare) * w.dt; // (as drawn, between the last two steps)
     for (const { mesh } of [smoke, flash])
-      near(mesh!.geometry.attributes.moment.getX(i), age, 1e-5, 'posed by its own age, not the match clock');
+      near(
+        mesh!.geometry.attributes.moment.getX(i),
+        ageAsDrawn(k, z),
+        1e-5,
+        'posed by its own age, not the match clock',
+      );
   });
   assert.ok(
     smoke.mesh!.renderOrder < r.particles.renderOrder,
     'the smoke goes down before the sparks, so it never dims them',
   );
+});
+
+test('the cloud of a flak shell is there while it hangs, and goes when it goes', async () => {
+  const { k, w, r, clouds } = await flakRingBurst(),
+    { smoke, flash } = r.clouds;
   play(k, Math.ceil((clouds[0].duration + 0.3) * 60));
   assert.deepEqual(
     [w.zones.length, clouds.filter((z) => r.views.has(z.id)).length, smoke.live, flash.live],
@@ -234,8 +260,8 @@ for (const [ship, slot] of [
   ['bastion_carrier', 'secondary'],
 ] as const) {
   const justTurned = shared(() => turned(ship, slot));
-  test(`what a ${ship}'s ${slot} launches is recoloured in place when an effector turns it, and a resync leaves it be`, async () => {
-    const { w, r, views, root, thing, look, launched, drawn } = await justTurned();
+  test(`what a ${ship}'s ${slot} launches is recoloured in place when an effector turns it`, async () => {
+    const { views, root, thing, look, launched, drawn } = await justTurned();
     const after = look(),
       view = views.get(thing.id)!;
     assert.equal(after.length, launched.length);
@@ -245,12 +271,17 @@ for (const [ship, slot] of [
     );
     assert.deepEqual([view.obj.position.x, view.obj.position.y], [thing.x, thing.y]);
     assert.ok(root.children.includes(view.obj) && root.children.length === drawn, 'in the place of the one before');
+  });
+
+  test(`a resync leaves what a ${ship}'s ${slot} launched be, once it is turned`, async () => {
+    const { w, r, views, thing } = await justTurned(),
+      view = views.get(thing.id)!;
     w.loads++; // as loadWorld does
     r.sync(w, 0);
     assert.equal(views.get(thing.id), view);
   });
 
-  // (The last of the two: it draws the thing anew.)
+  // (The last of the three: it draws the thing anew.)
   test(`what a ${ship}'s ${slot} launches, once turned, takes the colour it would have been fired in`, async () => {
     const { w, r, views, captor, maker, thing, look } = await justTurned(),
       after = look();
@@ -262,6 +293,26 @@ for (const [ship, slot] of [
     r.sync(w, 0);
     assert.ok(look().every((m, i) => m === after[i]));
   });
+}
+
+/** The hue of a colour, however bright it is. */
+const hueOf = (color: Color | undefined) => color?.getHSL({ h: 0, s: 0, l: 0 }).h.toFixed(3);
+
+/** Both players fly this ship and have used this ability. `hues`: those of each part of a thing's view; `hue`: a player's. */
+async function bothFire(ship: string, slot: 'primary' | 'secondary') {
+  const { k, w, r } = await fighting([ship, ship], 5),
+    [a, b] = w.ships,
+    { playerColors } = k.config.game.render;
+  w.asteroids.length = 0;
+  use(w, a, slot);
+  use(w, b, slot);
+  r.sync(w, 0);
+  const things = [...w.projectiles, ...w.drones],
+    of = (s: Ship) => things.find((e) => e.owner === s)!;
+  const hues = (id: number) =>
+    parts(r.views.get(id)!.obj, (m) => hueOf((m.material as MeshBasicMaterial | undefined)?.color));
+  const hue = (player: number) => hueOf(new Color(playerColors[player]))!;
+  return { w, r, b, mine: of(a), theirs: of(b), hues, hue };
 }
 
 // Drones, homing shots with an exhaust of their own and without, and a mine, which has a ring instead.
@@ -276,49 +327,45 @@ for (const [ship, slot] of [
   ['polite_disagreement', 'primary'],
   ['mire_leech', 'secondary'],
 ] as const) {
-  test(`when both fly a ${ship}, what its ${slot} launches shows whose it is, and changes with its owner`, async () => {
-    const { k, w, r } = await fighting([ship, ship], 5),
-      [a, b] = w.ships,
-      { playerColors } = k.config.game.render;
-    w.asteroids.length = 0;
-    use(w, a, slot);
-    use(w, b, slot);
-    r.sync(w, 0);
-    const things = [...w.projectiles, ...w.drones],
-      of = (s: Ship) => things.find((e) => e.owner === s)!;
-    /** The hue of each part, however bright it is. */
-    const hues = (id: number) =>
-      parts(r.views.get(id)!.obj, (m) =>
-        (m.material as MeshBasicMaterial | undefined)?.color.getHSL({ h: 0, s: 0, l: 0 }).h.toFixed(3),
-      );
-    const hue = (player: number) => new Color(playerColors[player]).getHSL({ h: 0, s: 0, l: 0 }).h.toFixed(3);
-    const mine = of(a),
-      theirs = of(b);
+  const bothFired = shared(() => bothFire(ship, slot));
+  test(`when both fly a ${ship}, what its ${slot} launches shows whose it is`, async () => {
+    const { mine, theirs, hues, hue } = await bothFired();
     assert.ok(hues(mine.id).includes(hue(0)) && !hues(mine.id).includes(hue(1)), "player 1's");
     assert.ok(hues(theirs.id).includes(hue(1)) && !hues(theirs.id).includes(hue(0)), "player 2's");
+  });
+
+  // (The last of the two: it hands the thing over.)
+  test(`what a ${ship}'s ${slot} launches changes its look with its owner`, async () => {
+    const { w, r, b, mine, theirs, hues } = await bothFired();
     mine.owner = b; // and not its colour, which is its weapon's: the same here
     r.sync(w, 0);
     assert.deepEqual(hues(mine.id), hues(theirs.id));
   });
 }
 
-test("every light of a drone, and the exhaust of every shot that has one, takes its player's colour, whatever is behind it", async () => {
-  const { buildDrone, buildProjectile, DRONE_TYPES } = await import('../../src/render/models/props.ts'); // not at the top: it needs the page that bare-game.ts stands in for
-  const lights = (build: (owner: string) => Prop) => {
-    const of = (owner: string) => parts(build(owner).obj, (m) => m.material as MeshBasicMaterial);
-    const other = of('#00ff00'),
-      owned = of('#ff0000').filter((m, i) => !m.color.equals(other[i].color));
-    assert.ok(
-      owned.every((m) => m.blending === NormalBlending),
-      'not added to what is behind it',
-    );
-    return owned.length;
-  };
+/** How many parts of a model are in its owner's colour. Fails if any of them would be lost against a bright background. */
+function lights(build: (owner: string) => Prop): number {
+  const of = (owner: string) => parts(build(owner).obj, (m) => m.material as MeshBasicMaterial);
+  const other = of('#00ff00'),
+    owned = of('#ff0000').filter((m, i) => !m.color.equals(other[i].color));
+  assert.ok(
+    owned.every((m) => m.blending === NormalBlending),
+    'not added to what is behind it',
+  );
+  return owned.length;
+}
+
+test("every light of a drone takes its player's colour, whatever is behind it", async () => {
+  const { buildDrone, DRONE_TYPES } = await import('../../src/render/models/props.ts'); // not at the top: it needs the page that bare-game.ts stands in for
   const drones = { fighter: 4, leech: 4, swarmer: 2, boarder: 1, limpet: 2 };
   assert.deepEqual(
     Object.fromEntries(DRONE_TYPES.map((type) => [type, lights((owner) => buildDrone(type, owner))])),
     drones,
   );
+});
+
+test("the exhaust of every shot that has one takes its player's colour, whatever is behind it", async () => {
+  const { buildProjectile } = await import('../../src/render/models/props.ts');
   const shots = {
     missile: 2,
     slug: 1,
@@ -373,38 +420,42 @@ function covers(hull: Object3D, x: number, y: number): boolean {
     .some(({ object }) => ((object as Mesh).material as MeshBasicMaterial).blending === NormalBlending);
 }
 
-test('a held beam is drawn up to the hull it burns, not to the edge of the circle it counts as', async () => {
+/** A Concord Explorer holds its beam on the flank of a Dominion Wedge. `end`: where the beam is drawn to end, with this much shield up. */
+async function beamOnAWedge() {
   const { w, r } = await fighting(['concord_explorer', 'dominion_wedge']),
     [s, t] = w.ships;
-  /** Where the beam is drawn to end, fired at the Wedge's flank. */
   const end = (shield = 0) => {
-    Object.assign(s, { x: 700, y: 540, vx: 0, vy: 0, angle: 0, energy: 25 });
-    Object.assign(t, { x: 940, y: 540, vx: 0, vy: 0, angle: Math.PI / 2, shield });
+    put(s, 700, 540, { angle: radians(0), energy: 25 });
+    put(t, 940, 540, { angle: radians(Math.PI / 2), shield });
     w.step([{ primary: true }]);
     for (let i = 0; i < 60; i++) r.runOn(w, 1 / 60); // (the hull turns to where it is now, and the beam's end follows)
     const beam = r.shipView(s.id)!.held;
     return beam.group.localToWorld(beam.tip.position.clone());
   };
-  const tip = end(),
+  return { r, t, end };
+}
+
+test('a held beam is drawn up to the hull it burns, not to the edge of the circle it counts as', async () => {
+  const { r, t, end } = await beamOnAWedge(),
+    tip = end(),
     { hull } = r.shipView(t.id)!;
   assert.ok(t.x - tip.x < t.r * 0.7, `${t.x - tip.x} short of the middle`);
   assert.ok(covers(hull, tip.x + 1, tip.y) && !covers(hull, tip.x - 1, tip.y));
+});
+
+test('a held beam is stopped by a shield at its bubble', async () => {
+  const { t, end } = await beamOnAWedge();
   near(end(3).x, t.x - t.r, 1, 'a shield stops it at its bubble');
 });
 
 for (const what of ['hit', 'deflect', 'impact'] as const)
-  test(`an instant beam and its sparks reach the hull it strikes: ${what}`, async () => {
+  test(`an instant beam and its sparks reach the hull it strikes: ${what}`, async (context) => {
     const { w, r } = await fighting(['ragnarok_ark', 'dominion_wedge']),
       [s, t] = w.ships;
-    Object.assign(s, { x: 700, y: 540, vx: 0, vy: 0, angle: 0 });
-    Object.assign(t, { x: 940, y: 540, vx: 0, vy: 0, angle: Math.PI / 2 });
+    put(s, 700, 540, { angle: radians(0) });
+    put(t, 940, 540, { angle: radians(Math.PI / 2) });
     r.runOn(w, 1 / 60);
-    const sparks: number[] = [],
-      spawn = r.spawnParticles.bind(r);
-    r.spawnParticles = (x, ...rest) => {
-      sparks.push(x);
-      spawn(x, ...rest);
-    };
+    const { mock } = context.mock.method(r, 'spawnParticles');
     if (what === 'deflect') t.invuln = 9;
     use(w, s, 'primary');
     const events = w.drainEvents().filter((e) => e.type === 'beam' || e.type === 'hit' || e.type === 'deflect');
@@ -417,14 +468,15 @@ for (const what of ['hit', 'deflect', 'impact'] as const)
       tip = obj.localToWorld(obj.children.at(-1)!.position.clone()),
       { hull } = r.shipView(t.id)!;
     assert.ok(covers(hull, tip.x + 1, tip.y) && !covers(hull, tip.x - 1, tip.y), `ends at ${tip.x}`);
+    const sparks = mock.calls.map((call) => call.arguments[0]);
     assert.equal(sparks.filter((x) => Math.abs(x - tip.x) < 0.1).length, 2, `${sparks}`);
   });
 
 test('a beam is drawn to where its target was when it fired, though that has jumped away since', async () => {
   const { w, r } = await fighting(['ragnarok_ark', 'chrome_raider']),
     [s, t] = w.ships;
-  Object.assign(s, { x: 500, y: 540, vx: 0, vy: 0, angle: 0 });
-  Object.assign(t, { x: 740, y: 540, vx: 0, vy: 0 });
+  put(s, 500, 540, { angle: radians(0) });
+  put(t, 740, 540);
   r.runOn(w, 1 / 60);
   use(w, s, 'primary');
   const events = w.drainEvents(),
@@ -437,24 +489,19 @@ test('a beam is drawn to where its target was when it fired, though that has jum
   assert.ok(before < 240);
 });
 
-test('a decoy is met at its hull, and a mine, whose ring is no hull, at its edge', async () => {
+test('a decoy is met at its hull', async () => {
   const { w, r } = await fighting(['ragnarok_ark', 'dominion_wedge']),
     [, t] = w.ships;
-  const decoy = {
-    ...w.drones[0],
-    id: 5001,
-    kind: 'drone',
-    type: 'decoy',
-    x: 900,
-    y: 900,
-    r: t.r,
-    angle: Math.PI / 2,
-    owner: t,
-    alive: true,
-    vx: 0,
-    vy: 0,
-    color: '#ffffff',
-  } as unknown as Drone;
+  const decoy = decoyAt(w, t, { x: 900, y: 900 });
+  Object.assign(decoy, { r: t.r, angle: Math.PI / 2, color: '#ffffff' });
+  r.sync(w, 0);
+  const reach = r.toHull(decoy.id, 700, 900, 0, 200 - t.r);
+  assert.ok(reach > 200 - t.r * 0.7 && reach < 200, `${reach}`);
+});
+
+test('a mine, whose ring is no hull, is met at its edge', async () => {
+  const { w, r } = await fighting(['ragnarok_ark', 'dominion_wedge']),
+    [, t] = w.ships;
   const mine = {
     id: 5002,
     kind: 'projectile',
@@ -469,12 +516,9 @@ test('a decoy is met at its hull, and a mine, whose ring is no hull, at its edge
     vy: 0,
     color: '#ffffff',
   } as unknown as Projectile;
-  w.drones.push(decoy);
   w.projectiles.push(mine);
   r.sync(w, 0);
-  const reach = r.toHull(5001, 700, 900, 0, 200 - t.r);
-  assert.ok(reach > 200 - t.r * 0.7 && reach < 200, `${reach}`);
-  assert.equal(r.toHull(5002, 700, 1100, 0, 190), 190);
+  assert.equal(r.toHull(mine.id, 700, 1100, 0, 190), 190);
 });
 
 /** A rock ahead of where a beam starts, and how far the beam gets (`reach`). */

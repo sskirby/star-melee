@@ -1,9 +1,10 @@
 // The gauntlet's map in the real game (integration/support/bare-game.ts): choosing a way after a stop, what the screens say of missions, aces,
 // bosses and the dock, for one player and for two, and today's map on the menu. (The rules: unit/src/gauntlet/gauntlet-map.test.ts. Online: unit/src/online/online-gauntlet.test.ts.)
-import { test } from 'node:test';
+import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, words, type BareGame } from '../support/bare-game.ts';
 import type { StopKind } from '../../src/config/types.ts';
+import type { CoopRun } from '../../src/gauntlet/coop.ts';
 import { clearReports, counted } from '../../unit/src/telemetry/fakes/reports.ts';
 
 const TALON = 'talon_interceptor',
@@ -167,6 +168,13 @@ test('a run that ends in a failed mission is not called cleared', async () => {
   assert.equal(p.title('over'), 'The end of the gauntlet');
 });
 
+/** Count what happens from here on, as in a game without tweaks. */
+function countAsShipped(p: BareGame): void {
+  // (A gauntlet with only the one mission counts as tweaked, and such runs are not counted.)
+  Object.defineProperty(p.game, 'tweaksInUse', { value: false });
+  clearReports();
+}
+
 for (const [how, act] of [
   ['won', win],
   ['failed', fail],
@@ -174,9 +182,7 @@ for (const [how, act] of [
 ] as const)
   test(`a mission that is ${how} is counted as such`, async () => {
     const p = await onTheWay(['mission']);
-    // (These have only the one mission, which counts as tweaked: such runs are not counted.)
-    Object.defineProperty(p.game, 'tweaksInUse', { value: false });
-    clearReports();
+    countAsShipped(p);
     act(p);
     assert.deepEqual(
       counted.filter((c) => c.startsWith('gauntlet/storm')),
@@ -221,15 +227,10 @@ test('the ships that may come next are built ahead, whichever way it goes', asyn
 });
 
 test('the boss itself is built ahead, not the ship that would have come', async () => {
-  const p = await wonFirst(['boss']);
-  assert.ok(
-    p.game
-      .nextShips()
-      .some(
-        (s) =>
-          s.id === p.game.gauntlet.run!.nextStarts[0].seats[1].ship.id && s.id !== p.game.gauntlet.run!.opponents[1].id,
-      ),
-  );
+  const p = await wonFirst(['boss']),
+    run = p.game.gauntlet.run!,
+    boss = run.nextStarts[0].seats[1].ship.id;
+  assert.ok(p.game.nextShips().some((s) => s.id === boss && s.id !== run.opponents[1].id));
 });
 
 // ---------------------------------------------------------------- two at one keyboard
@@ -269,19 +270,24 @@ test('Enter flies both at one keyboard to the highlighted way', async () => {
   assert.deepEqual([p.game.state, p.game.coop.run!.path], ['playing', [0, 1]]);
 });
 
-test('Enter leaves the way that one of the two has settled on', async () => {
-  const p = await onTheWay(['ship', 'ace'], { two: true }),
-    { coop } = p.game,
-    taken: unknown[] = [],
-    run = coop.run!,
+/** What each of the two has picked, noted every time that the picks are taken. */
+function picksAsTaken(t: TestContext, run: CoopRun): unknown[] {
+  const taken: unknown[] = [],
     { take } = run;
+  t.mock.method(run, 'take', () => {
+    taken.push([...run.picked]);
+    return take.call(run);
+  });
+  return taken;
+}
+
+test('Enter leaves the way that one of the two has settled on', async (t) => {
+  const p = await onTheWay(['ship', 'ace'], { two: true }),
+    { coop } = p.game;
   p.tick(70);
   coop.choose(0, 0);
   coop.lookAt(1);
-  run.take = () => {
-    taken.push([...run.picked]);
-    return take.call(run);
-  };
+  const taken = picksAsTaken(t, coop.run!);
   p.press('Enter');
   assert.deepEqual(taken.at(-1), [0, 1]);
 });

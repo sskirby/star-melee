@@ -11,45 +11,45 @@ import { BEAM_HEIGHT } from '../../src/render/fx/beams.ts';
 import { NOBODY } from '../../src/sim/common.ts';
 import type { Mine, Platform } from '../../src/sim/entities.ts';
 import type { PlatformConfig } from '../../src/config/types.ts';
-import { near, play, fighting, layMines, use } from '../support/scene-game.ts';
+import { drawnMatch, near, play, fighting, layMines, use } from '../support/scene-game.ts';
 
-test("a ring shows how far a platform shoots that is nobody's, and there is none round one of a side", async () => {
-  const { game: k } = await openGame(),
-    { ships, campaign, game } = k.config,
-    { defensePlatforms } = game.centralBody;
-  const outermost = (side: number, spec: PlatformConfig) => {
-    k.newWorld(seated(ships.slice(0, 2), { humans: [true, true] }), 2, {
-      defenses: false,
-      platforms: { side, count: 1, spec },
-    });
-    k.state = 'playing';
-    k.setRendering(true);
-    play(k, 1);
-    const rings = (k.renderer.views.get(k.world!.platforms[0].id)!.obj.children as Mesh<BufferGeometry>[]).filter(
-      (m) => m.geometry?.type === 'RingGeometry',
-    );
-    return rings.map((m) => (m.geometry as RingGeometry).parameters.outerRadius);
-  };
-  assert.deepEqual(outermost(NOBODY, defensePlatforms!), [defensePlatforms!.range]);
-  assert.deepEqual(outermost(1, campaign.platforms), []);
+/** How far each ring round a platform of this side reaches. */
+async function ringsOfAPlatform(side: number, spec: PlatformConfig): Promise<number[]> {
+  const { game: k } = await openGame();
+  const w = drawnMatch(k, seated(k.config.ships.slice(0, 2), { humans: [true, true] }), {
+    defenses: false,
+    platforms: { side, count: 1, spec },
+  });
+  play(k, 1);
+  const rings = (k.renderer.views.get(w.platforms[0].id)!.obj.children as Mesh<BufferGeometry>[]).filter(
+    (m) => m.geometry?.type === 'RingGeometry',
+  );
+  return rings.map((m) => (m.geometry as RingGeometry).parameters.outerRadius);
+}
+
+test("a ring shows how far a platform shoots that is nobody's", async () => {
+  const { defensePlatforms } = (await openGame()).game.config.game.centralBody;
+  assert.deepEqual(await ringsOfAPlatform(NOBODY, defensePlatforms!), [defensePlatforms!.range]);
+});
+
+test('there is no ring round a platform of a side', async () => {
+  const { platforms } = (await openGame()).game.config.campaign;
+  assert.deepEqual(await ringsOfAPlatform(1, platforms), []);
 });
 
 /** A fight with two platforms of one side, which has been drawn. */
 async function besidePlatforms() {
   const { game: k } = await openGame(),
     { ships, campaign } = k.config;
-  k.newWorld(seated(ships.slice(0, 2), { humans: [true, true] }), 2, {
+  const w = drawnMatch(k, seated(ships.slice(0, 2), { humans: [true, true] }), {
     platforms: { side: 1, count: 2, spec: campaign.platforms },
   });
-  k.state = 'playing';
-  k.setRendering(true);
   play(k, 1);
-  const w = k.world!,
-    draw = (p: Platform) => {
-      const view = k.renderer.views.get(p.id)!;
-      view.update(p, w, 0);
-      return view.obj.children[0];
-    };
+  const draw = (p: Platform) => {
+    const view = k.renderer.views.get(p.id)!;
+    view.update(p, w, 0);
+    return view.obj.children[0];
+  };
   return { k, spec: campaign.platforms, platforms: w.platforms, draw };
 }
 /** How far each petal of a platform's gun is swung out. */
@@ -165,12 +165,9 @@ for (const [what, change] of [
 async function platform() {
   const { game: k } = await openGame(),
     { ships, campaign } = k.config;
-  k.newWorld(seated(ships.slice(0, 2), { humans: [true, true] }), 2, {
-    platforms: { side: 1, count: 2, spec: campaign.platforms },
-  });
-  k.state = 'playing';
-  k.setRendering(true);
-  const w = k.world!,
+  const w = drawnMatch(k, seated(ships.slice(0, 2), { humans: [true, true] }), {
+      platforms: { side: 1, count: 2, spec: campaign.platforms },
+    }),
     [p] = w.platforms,
     before = k.renderer.scene.children.length;
   play(k, 1);
@@ -197,10 +194,14 @@ async function aiming() {
 }
 
 // The line is where the beam will be: as high, from the gun, and no further than the planet or the beam's reach.
-test('a platform shows its aiming line only while it aims, as high as the beam will be and over the ships', async () => {
+test('a platform shows its aiming line only while it aims', async () => {
   assert.equal((await platform()).line(), 0);
-  const { line, dashes, fill } = await aiming();
+  const { line } = await aiming();
   assert.equal(line(), 2, 'the dashes and what has filled up');
+});
+
+test("a platform's aiming line is as high as the beam will be, and over the ships", async () => {
+  const { dashes, fill } = await aiming();
   dashes.geometry.computeBoundingBox();
   assert.equal(dashes.geometry.boundingBox!.max.z, BEAM_HEIGHT);
   assert.ok(
@@ -209,8 +210,8 @@ test('a platform shows its aiming line only while it aims, as high as the beam w
   );
 });
 
-test("a platform's aiming line goes no further than the planet, or the beam's reach, and fills as it aims", async () => {
-  const { p, spec, fill, long, draw, dash } = await aiming();
+test("a platform's aiming line goes no further than the planet, or the beam's reach", async () => {
+  const { p, spec, long, draw, dash } = await aiming();
   p.angle = radians(p.orbit + Math.PI);
   draw();
   near(long(), spec.height - spec.radius, dash, 'to the planet');
@@ -218,6 +219,13 @@ test("a platform's aiming line goes no further than the planet, or the beam's re
   p.aim = spec.aimSeconds / 4;
   draw();
   near(long(), spec.range, dash, 'its whole reach');
+});
+
+test("a platform's aiming line fills as it aims", async () => {
+  const { p, spec, fill, draw } = await aiming();
+  p.angle = p.orbit;
+  p.aim = spec.aimSeconds / 4;
+  draw();
   near(fill.scale.x, spec.range * 0.75, 1, 'filled');
 });
 

@@ -1,13 +1,15 @@
 // The Keys page: picking a layout, changing one key, and what keys are called. (Clicks on it, and that it fits: e2e/settings/keys.spec.ts.)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { openGame, type BareGame } from '../support/bare-game.ts';
+import { openGame, savedKeys, type BareGame } from '../support/bare-game.ts';
 import { readJson } from '../../unit/support/helpers.ts';
 import { controlsFor } from '../../src/settings/key-layouts.ts';
 import { keyLabel } from '../../src/settings/key-letters.ts';
 import { setSetting, settings, saveSettings } from '../../src/settings/settings.ts';
 import type { ControlsConfig } from '../../src/config/types.ts';
 import { checkKeys } from '../../src/config/key-names.ts';
+
+const { boardFor } = await import('../../src/ui/keys-ui.tsx'); // (once bare-game.ts can read it)
 
 const controls = readJson('config/controls.json') as ControlsConfig;
 const [one, two] = controls.players;
@@ -27,17 +29,19 @@ function give(p: BareGame, slot: Parameters<BareGame['game']['askForKey']>[0], c
   return p.text('key-note');
 }
 
-test('both players fly with the left hand and fire with the right, with keys in the same places', () => {
+/** Where this key is on the keyboard: how far along its row, and in which row of the letters. */
+function placeOf(code: string): [number, number] {
   const rows = ['QWERTYUIOP', "ASDFGHJKL;'", 'ZXCVBNM,./'],
-    sign: Record<string, string> = { Semicolon: ';', Quote: "'" };
-  const place = (code: string) => {
-    const c = sign[code] ?? code.slice(3),
-      y = rows.findIndex((r) => r.includes(c));
-    return [rows[y].indexOf(c), y];
-  };
+    sign: Record<string, string> = { Semicolon: ';', Quote: "'" },
+    c = sign[code] ?? code.slice(3),
+    y = rows.findIndex((r) => r.includes(c));
+  return [rows[y].indexOf(c), y];
+}
+
+test('both players fly with the left hand and fire with the right, with keys in the same places', () => {
   for (const use of ['thrust', 'down', 'left', 'right', 'primary', 'secondary'] as const) {
-    const [x, y] = place(one[use]!);
-    assert.deepEqual(place(two[use]!), [x + 6, y], use);
+    const [x, y] = placeOf(one[use]!);
+    assert.deepEqual(placeOf(two[use]!), [x + 6, y], use);
   }
 });
 
@@ -56,7 +60,7 @@ async function menuWithNumpad(): Promise<BareGame> {
 }
 /** The next visit after that. */
 async function nextVisit(): Promise<BareGame> {
-  return openGame({ saved: (await numpad()).page.localStorage.all() });
+  return (await numpad()).nextVisit();
 }
 
 test('a layout picked on the page counts at once', async () => {
@@ -95,7 +99,7 @@ test('the picker goes by the keys of the layout picked, and no more by the old o
 
 test('a fight goes by the keys of the layout picked', async () => {
   const p = await menuWithNumpad();
-  p.game.startMatch({ ships: ['red_marlin', 'iron_swarm'], humans: [true, true], seed: 1 });
+  p.startDuelOfTwo();
   for (const code of ['ArrowLeft', 'Numpad1']) p.down(code);
   assert.deepEqual(p.game.keys.player(1), { thrust: false, left: true, right: false, primary: true, secondary: false });
 });
@@ -136,7 +140,7 @@ test('far apart, the shortcuts whose keys the players took have others, and the 
 test('far apart, both ships fly and fire at once', async () => {
   const p = await farApart(),
     { game } = p;
-  game.startMatch({ ships: ['red_marlin', 'iron_swarm'], humans: [true, true], seed: 1 });
+  p.startDuelOfTwo();
   for (const code of ['Digit2', 'KeyQ', 'KeyR', 'KeyL', 'Slash', 'ArrowDown']) p.down(code);
   assert.deepEqual(game.keys.player(0), { thrust: true, left: true, right: false, primary: true, secondary: false });
   assert.deepEqual(game.keys.player(1), { thrust: true, left: false, right: true, primary: true, secondary: false });
@@ -313,7 +317,7 @@ test('a key held while the page takes it scrolls and clicks nothing', async () =
 test('a key just taken does not fire before it is let go', async () => {
   const p = await holdingSpace();
   p.game.openSidePage(null);
-  p.game.startMatch({ ships: ['red_marlin', 'iron_swarm'], humans: [true, true], seed: 1 });
+  p.startDuelOfTwo();
   p.down('Space');
   assert.ok(!p.game.keys.player(0).primary);
   p.up('Space');
@@ -333,7 +337,7 @@ async function firingWithAltGr(): Promise<BareGame> {
   const p = await keysPage();
   giveAltGr(p);
   p.game.openSidePage(null);
-  p.game.startMatch({ ships: ['red_marlin', 'iron_swarm'], humans: [true, true], seed: 1 });
+  p.startDuelOfTwo();
   for (const code of ['ControlLeft', 'AltRight', 'KeyI']) p.down(code);
   return p;
 }
@@ -436,9 +440,7 @@ test('what replaces earlier custom keys says so, once', async () => {
 /** Keys saved without one to go down with for player 1, who is then given the key for sound. */
 async function soundTaken() {
   const { down: _, ...noDown } = one;
-  const p = await openGame({
-    saved: { 'starMelee.settings': JSON.stringify({ keyLayout: 'custom', customKeys: { players: [noDown, two] } }) },
-  });
+  const p = await openGame({ saved: savedKeys({ players: [noDown, two] }) });
   p.game.openSidePage('keys');
   assert.equal(give(p, { player: 0, use: 'down' }, 'KeyM'), 'Player 1, menu down: now M. Sound: now none.');
   return p;
@@ -450,7 +452,7 @@ test('a use whose key is taken, with none to swap, stays without', async () => {
 
 test('a use without a key is still without at the next visit', async () => {
   const p = await soundTaken();
-  assert.equal(keys(await openGame({ saved: p.page.localStorage.all() })).mute, undefined);
+  assert.equal(keys(await p.nextVisit()).mute, undefined);
 });
 
 test('keys that another tab saves come along with the next change here, all of them', async () => {
@@ -467,22 +469,24 @@ test('keys that another tab saves come along with the next change here, all of t
 test('the letters printed on the keyboard are remembered', async () => {
   const p = await keysPage();
   p.game.changeSetting('letters', 'azerty');
-  await openGame({ saved: p.page.localStorage.all() });
+  await p.nextVisit();
   assert.equal(settings().letters, 'azerty');
 });
 
+/** Whether the settings, opened now, have the way to the keys. */
+function settingsOfferKeys(p: BareGame): boolean {
+  p.game.openSidePage('settings');
+  return p.buttons('settings').includes('Change keys');
+}
+
 test('Settings leads to the keys, except on a phone without a keyboard', async () => {
-  const leads = (p: BareGame) => {
-    p.game.openSidePage('settings');
-    return p.buttons('settings').includes('Change keys');
-  };
   const laptop = await openGame();
   laptop.game.touchUi = true; // its screen was touched
-  assert.ok(leads(laptop));
+  assert.ok(settingsOfferKeys(laptop));
   const phone = await openGame({ touch: true });
-  assert.ok(!leads(phone));
+  assert.ok(!settingsOfferKeys(phone));
   phone.press('KeyW');
-  assert.ok(leads(phone));
+  assert.ok(settingsOfferKeys(phone));
 });
 
 test('the arrows move the highlight of a screen that has one, but for those with another use', async () => {
@@ -505,17 +509,18 @@ test('the arrows move the highlight of a screen that has one, but for those with
   assert.ok(p.down('ArrowLeft').defaultPrevented, 'and the browser scrolls with none of them');
 });
 
-test('the drawn keyboard has the keys in use: a number pad, a bigger one or a European one if need be', async () => {
-  const { boardFor } = await import('../../src/ui/keys-ui.tsx');
-  const has = (primary: string, ...codes: string[]) => {
-    const drawn = boardFor({ players: [{ ...one, primary }, two] }).map(([code]) => code);
-    assert.equal(new Set(drawn).size, drawn.length);
-    return codes.map((c) => drawn.includes(c));
-  };
-  assert.deepEqual(has('KeyF', 'Fn', 'Home', 'Numpad1', 'IntlBackslash'), [true, false, false, false]);
-  assert.deepEqual(has('Home', 'Fn', 'Home', 'Numpad1'), [false, true, false]);
-  assert.deepEqual(has('Numpad0', 'Home', 'Numpad1'), [true, true]);
-  assert.deepEqual(has('IntlBackslash', 'ShiftLeft', 'IntlBackslash'), [true, true]);
+/** Whether each of these keys is on the keyboard that is drawn while player 1 fires with `primary`. No key is on it twice. */
+function drawnKeys(primary: string, ...codes: string[]): boolean[] {
+  const drawn = boardFor({ players: [{ ...one, primary }, two] }).map(([code]) => code);
+  assert.equal(new Set(drawn).size, drawn.length);
+  return codes.map((c) => drawn.includes(c));
+}
+
+test('the drawn keyboard has the keys in use: a number pad, a bigger one or a European one if need be', () => {
+  assert.deepEqual(drawnKeys('KeyF', 'Fn', 'Home', 'Numpad1', 'IntlBackslash'), [true, false, false, false]);
+  assert.deepEqual(drawnKeys('Home', 'Fn', 'Home', 'Numpad1'), [false, true, false]);
+  assert.deepEqual(drawnKeys('Numpad0', 'Home', 'Numpad1'), [true, true]);
+  assert.deepEqual(drawnKeys('IntlBackslash', 'ShiftLeft', 'IntlBackslash'), [true, true]);
 });
 
 test('saved keys that make no sense are left out', async () => {

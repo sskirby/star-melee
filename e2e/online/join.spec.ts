@@ -1,5 +1,5 @@
 // The Play online dialog where it needs a browser: typing and focus, reloading the page, layout, and what reaches
-// Sentry and GoatCounter. What it says and does at every step is in integration/online/dialog.test.ts.
+// Sentry and GoatCounter. What it says and does at every step is in integration/online/dialog.*.test.ts.
 // PeerJS is replaced by a stand-in the test drives, so no matchmaking server is needed.
 import { test, expect, hold, openGame, waitForGame, noPixels, TWEAKS_KEY } from '../support/fixtures.ts';
 import type { Page } from '@playwright/test';

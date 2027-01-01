@@ -3,9 +3,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cleanName, MAX_NAME, typedName } from '../../src/settings/player-name.ts';
-import { openGame, type BareGame } from '../support/bare-game.ts';
+import { assertBegins, openGame, type BareGame } from '../support/bare-game.ts';
+import { until } from '../../unit/src/sim/arena.ts';
 import { seatHeld } from '../../unit/src/online/seat-held.ts';
-import type { NetLink } from '../../src/online/net.ts';
 import { PROTOCOL_VERSION, type Received, type StartInfo, SPECTATOR } from '../../src/online/protocol.ts';
 
 test('a name keeps its letters, in any script', () => {
@@ -84,16 +84,7 @@ test('a name being typed may end in a space, and grows no longer than a name may
 /** Online with someone who only says what the test does: as host (0), guest (1) or SPECTATOR. */
 function goOnline(p: BareGame, me: number) {
   const sent: { type: string; name?: string }[] = [];
-  p.game.connectOnline(
-    {
-      send: (m: { type: string }) => {
-        sent.push(m);
-      },
-      close() {},
-    } as unknown as NetLink,
-    me,
-    'TEST',
-  );
+  p.goOnline(me, (m) => sent.push(m));
   const o = p.game.online!;
   const {
     game: { config },
@@ -120,14 +111,14 @@ function goOnline(p: BareGame, me: number) {
 function lose(p: BareGame, loser: number): void {
   const world = p.game.world!;
   world.damageShip(world.ships[loser], 9999);
-  while (!world.over) world.step([]);
+  until(world, () => world.over, 8, []);
   p.game.showResult();
 }
 const LONGEST = 'W'.repeat(MAX_NAME);
 
 /** The words with this id start with `first`, and go on to say the rest, in this order. */
 function assertStarts(p: BareGame, id: string, first: string, ...later: string[]): void {
-  assert.ok(p.text(id).startsWith(first), p.text(id));
+  assertBegins(p.text(id), first);
   p.assertSays(id, first, ...later);
 }
 /** Hosting, with a name of one's own and an opponent who has given none. */
@@ -146,6 +137,12 @@ async function fighting() {
   const here = await withSean();
   here.fight();
   return here;
+}
+/** The fight stands paused, by this player. */
+function pauseBy({ o, game }: { o: ReturnType<typeof goOnline>['o']; game: BareGame['game'] }, who: number): void {
+  o.hostTicks!.paused = true;
+  o.hostTicks!.pausedBy = who;
+  game.render();
 }
 /** Sean has won the first fight. */
 async function seanWon() {
@@ -200,10 +197,9 @@ test('the opponent\'s name stands for them over the fight, and this player is "(
 });
 
 test('the pause screen names the opponent who paused', async () => {
-  const { p, game, o } = await fighting();
-  o.hostTicks!.paused = true;
-  o.hostTicks!.pausedBy = 1;
-  game.render();
+  const here = await fighting(),
+    { p } = here;
+  pauseBy(here, 1);
   p.assertSays('pause', 'Sean paused the game. Either of you can resume.');
   p.assertSays('pause', 'Player 1 (you)', 'Sean (online)');
 });
@@ -251,19 +247,49 @@ for (const [what, name] of [
   });
 }
 
-test('a spectator sees both names, and "Player 2" for a player who gave none', async () => {
+/** Watching a room where player 1 has given the longest name there can be, and player 2 none. */
+async function watchingOneName() {
   const p = await openGame(),
-    { hears, fight, o } = goOnline(p, SPECTATOR);
-  hears({ type: 'name', who: 0, name: LONGEST });
+    watching = goOnline(p, SPECTATOR);
+  watching.hears({ type: 'name', who: 0, name: LONGEST });
+  return { p, ...watching };
+}
+/** Watching them fight, once the other has given a name too. */
+async function watchingBothNamed() {
+  const here = await watchingOneName();
+  here.hears({ type: 'name', who: 1, name: 'Sean' });
+  here.fight();
+  return here;
+}
+
+test('a spectator reads "Player 2" for a player who gave no name', async () => {
+  const { p } = await watchingOneName();
   p.assertSays('players', LONGEST, 'Player 2');
-  hears({ type: 'name', who: 1, name: 'Sean' });
-  fight();
+});
+
+test('a spectator sees both names over the fight', async () => {
+  const { p } = await watchingBothNamed();
   assertStarts(p, 'hud', `${LONGEST} `, 'Sean ');
+});
+
+/** The fight holds, as player 2 has lost connection. */
+function loseTheOther({ p, hears, o }: Awaited<ReturnType<typeof watchingBothNamed>>): void {
   hears({ type: 'absent', absent: true });
   o.pace.waitShown = 1;
   p.game.render();
-  assertStarts(p, 'net-wait', 'Sean lost connection.');
-  hears({ type: 'absent', absent: false });
+}
+
+test('a spectator is told by name who lost connection', async () => {
+  const here = await watchingBothNamed();
+  loseTheOther(here);
+  assertStarts(here.p, 'net-wait', 'Sean lost connection.');
+});
+
+test("a spectator's result and tally have both names, after a lost connection too", async () => {
+  const here = await watchingBothNamed(),
+    { p } = here;
+  loseTheOther(here);
+  here.hears({ type: 'absent', absent: false });
   lose(p, 1);
   assertStarts(p, 'over', `${LONGEST} wins!`);
   assert.equal(p.text('tally'), `${LONGEST} 1 – 0 Sean`);
@@ -293,17 +319,24 @@ test('a name from the last online game is gone from the fights here after it', a
   assertStarts(p, 'over', 'You lose');
 });
 
-test('the browser remembers the name, as far as it is one, and forgets it once the box is emptied', async () => {
+test('the browser remembers the name, as far as it is one', async () => {
   let p = await openGame();
   assert.equal(p.game.myName, '');
   p.game.setMyName(' Sean\u200b ');
-  p = await openGame({ saved: p.page.localStorage.all() });
+  p = await p.nextVisit();
   assert.equal(p.game.myName, 'Sean');
   p.game.lobby.open();
   assert.ok(p.html('id="lobby-name"').includes('value="Sean"'), p.html('id="lobby-name"'));
+});
+
+test('the browser forgets the name once the box is emptied', async () => {
+  let p = await openGame({ saved: { 'starMelee.name': 'Sean' } });
   p.game.setMyName('');
-  p = await openGame({ saved: p.page.localStorage.all() });
+  p = await p.nextVisit();
   assert.equal(p.game.myName, '');
+});
+
+test('a saved name is cleaned as a typed one is', async () => {
   assert.equal((await openGame({ saved: { 'starMelee.name': '\u202e' + LONGEST + 'more' } })).game.myName, LONGEST);
 });
 
@@ -414,9 +447,7 @@ async function watchingPause() {
   hears({ type: 'name', who: 0, name: 'Ann' });
   hears({ type: 'name', who: 1, name: 'Sean' });
   fight();
-  o.hostTicks!.paused = true;
-  o.hostTicks!.pausedBy = 0;
-  game.render();
+  pauseBy({ o, game }, 0);
   return { p, game, hears, o };
 }
 

@@ -2,7 +2,8 @@
 // (How it is counted and sent: unit/src/match/tally.test.ts. That of a duel: integration/match/results.test.ts.)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { openGame, type BareGame } from '../support/bare-game.ts';
+import { nothingToCome, openGame, type BareGame } from '../support/bare-game.ts';
+import { destroy, unhurt } from '../../unit/src/sim/arena.ts';
 import { browser, meet, room, type Room } from '../../unit/src/online/room.ts';
 import { packTally } from '../../src/match/tally.ts';
 import type { Fight } from '../../src/sim/fight.ts';
@@ -10,13 +11,9 @@ import type { FakeGame } from '../../unit/src/online/fakes/game.ts';
 
 /** These players lose the ship they fly, which is the last of their team. */
 function loseAll(w: Fight, ...who: number[]): void {
-  for (const s of w.ships) s.invuln = who.includes(s.player) ? 0 : 99; // (nobody else dies of anything)
-  for (const i of who) {
-    const s = w.ships[i];
-    (w.fleets as unknown as unknown[][])[i].length = s.nth + 1;
-    s.shield = s.arriving = 0;
-    w.damageShip(s, 1000);
-  }
+  unhurt(w.ships); // (nobody else dies of anything)
+  nothingToCome(w, ...who);
+  destroy(w, ...who.map((i) => w.ships[i]));
 }
 
 // ---------------------------------------------------------------- at one keyboard
@@ -207,7 +204,17 @@ const everyone = (r: Room, ...score: number[]) => all(r).map(() => score);
 function match(r: Room, ...losers: number[]): void {
   begin(r);
   loseAll(r.host.world!, ...losers);
-  r.runUntil(() => all(r).every((g) => g.state === 'over'), 'the melee is over');
+  playToTheEnd(r);
+}
+const playToTheEnd = (r: Room) => r.runUntil(() => all(r).every((g) => g.state === 'over'), 'the match is over');
+const sidesOf = (g: FakeGame) => g.seating.crowd.map((s) => s.side);
+/** Somebody comes to the room, and a moment goes by. */
+async function comeLate(r: Room, asking?: { token: string }): Promise<FakeGame> {
+  const late = await browser();
+  r.watch(late, asking);
+  r.settle();
+  r.run(30);
+  return late;
 }
 function begin(r: Room): void {
   for (const g of all(r)) if (!g.spectating) g.online!.setReady();
@@ -247,10 +254,7 @@ test('online whoever watches has the score of a melee too', async () => {
 
 test('online two teams have a score each', async () => {
   const r = await online(4, { teams: true });
-  assert.deepEqual(
-    r.host.seating.crowd.map((s) => s.side),
-    [0, 1, 0, 1],
-  );
+  assert.deepEqual(sidesOf(r.host), [0, 1, 0, 1]);
   match(r, 1, 3);
   match(r, 1, 3);
   match(r, 0, 2);
@@ -260,10 +264,7 @@ test('online two teams have a score each', async () => {
 test('online whoever comes in the middle of a melee has the score before it', async () => {
   const r = await twoPlayed();
   begin(r);
-  const late = await browser();
-  r.watch(late);
-  r.settle();
-  r.run(30);
+  const late = await comeLate(r);
   assert.equal(late.state, 'playing');
   assert.deepEqual(scores(r), everyone(r, 1, 0, 1, 0));
 });
@@ -271,28 +272,27 @@ test('online whoever comes in the middle of a melee has the score before it', as
 test('online a melee that whoever came late sees the end of counts for them too', async () => {
   const r = await twoPlayed();
   begin(r);
-  r.watch(await browser());
-  r.settle();
-  r.run(30);
+  await comeLate(r);
   loseAll(r.host.world!, 1, 2);
-  r.runUntil(() => all(r).every((g) => g.state === 'over'), 'the melee is over');
+  playToTheEnd(r);
   assert.deepEqual(scores(r), everyone(r, 2, 0, 1, 0));
 });
 
-test('online a player who is lost in a melee and comes back has its score, which goes on', async () => {
-  const r = await twoPlayed(),
-    third = r.links.at(-1)!;
-  begin(r);
-  third.drop();
+/** The connection to the third player, the last to come, is gone. */
+function loseTheThird(r: Room): void {
+  r.links.at(-1)!.drop();
   r.settle();
   r.watchers.pop();
-  const back = await browser();
-  r.watch(back, { token: 'token-2' });
-  r.settle();
-  r.run(30);
+}
+
+test('online a player who is lost in a melee and comes back has its score, which goes on', async () => {
+  const r = await twoPlayed();
+  begin(r);
+  loseTheThird(r);
+  const back = await comeLate(r, { token: 'token-2' });
   assert.deepEqual([back.state, back.online!.me], ['playing', 2]);
   loseAll(r.host.world!, 0, 1);
-  r.runUntil(() => all(r).every((g) => g.state === 'over'), 'the melee is over');
+  playToTheEnd(r);
   assert.deepEqual(scores(r), everyone(r, 1, 0, 2, 0));
 });
 
@@ -320,10 +320,7 @@ test('online the score of two teams goes on when the players of one sit in anoth
   await reload(r);
   r.watchers[1].seating.switchSide(3);
   r.settle();
-  assert.deepEqual(
-    r.host.seating.crowd.map((s) => s.side),
-    [0, 1, 1, 1],
-  );
+  assert.deepEqual(sidesOf(r.host), [0, 1, 1, 1]);
   match(r, 0);
   assert.deepEqual(scores(r), everyone(r, 0, 2, 0));
 });
@@ -336,13 +333,17 @@ test('online the score starts again for everyone once somebody new has a seat', 
   assert.deepEqual(scores(r), everyone(r, 1, 0, 0, 0, 0));
 });
 
-test('online the score starts again when one player goes and another takes their seat', async () => {
-  const r = await twoPlayed();
-  r.watchers[0].leaveOnline();
+/** The third player leaves, and somebody else takes the seat. */
+async function replaceTheThird(r: Room): Promise<void> {
+  r.watchers.shift()!.leaveOnline();
   r.settle();
-  r.watchers.pop();
   r.watch(await browser());
   r.settle();
+}
+
+test('online the score starts again when one player goes and another takes their seat', async () => {
+  const r = await twoPlayed();
+  await replaceTheThird(r);
   match(r, 1, 2);
   assert.deepEqual(scores(r), everyone(r, 1, 0, 0, 0));
 });
@@ -352,10 +353,7 @@ test('online the score of two teams starts again when a player changes sides', a
   match(r, 1);
   r.watchers[0].seating.switchSide(2);
   r.settle();
-  assert.deepEqual(
-    r.host.seating.crowd.map((s) => s.side),
-    [0, 1, 1],
-  );
+  assert.deepEqual(sidesOf(r.host), [0, 1, 1]);
   match(r, 0);
   assert.deepEqual(scores(r), everyone(r, 0, 1, 0));
 });
@@ -391,11 +389,7 @@ test('online the score of a melee does not count for the duels after it', async 
   match(r, 1);
   r.host.setMode('duel');
   r.settle();
-  r.ready();
-  r.run(30);
-  r.host.world!.ships[0].invuln = 0;
-  r.host.world!.damageShip(r.host.world!.ships[0], 1000);
-  r.runUntil(() => all(r).every((g) => g.state === 'over'), 'the duel is over');
+  match(r, 0);
   assert.deepEqual(scores(r), everyone(r, 0, 1, 0));
 });
 

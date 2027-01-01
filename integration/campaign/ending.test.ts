@@ -5,7 +5,9 @@ import assert from 'node:assert/strict';
 import type { Campaign } from '../../src/campaign/campaign.ts';
 import { StartsStore } from '../../src/campaign/campaign-starts.ts';
 import { recapFacts } from '../../src/campaign/campaign-words.ts';
-import { campaign, inPlanetBattle, lose, planetWon } from '../support/campaign-game.ts';
+import type { BareGame } from '../support/bare-game.ts';
+import { campaign, inPlanetBattle, lose, planetWon, theirSeats } from '../support/campaign-game.ts';
+import { arkAt } from '../../unit/src/campaign/ark.set-up.ts';
 
 const say = (c: Campaign, what: string, fewest?: number): string | undefined =>
   recapFacts(c, fewest).find(([is]) => is === what)?.[1];
@@ -19,13 +21,15 @@ async function over() {
 async function lastBattle(turn: number, wins = {}) {
   const { p, c } = await campaign();
   new StartsStore().save({ ...new StartsStore().load(), wins });
-  c.state.ark = { ...c.state.flagship };
+  arkAt(c, c.state.flagship);
   c.state.turn = turn;
   c.state.escorts.length = 0;
   p.game.render();
   p.press('Space');
-  return { p, c, win: () => p.destroy(...p.game.world!.ships.flatMap((_, i) => (p.game.world!.sides[i] ? [i] : []))) };
+  return { p, c, win: () => p.destroy(...theirSeats(p)) };
 }
+/** The second ship of the fleet is lost, and the battle is won. */
+const winWithoutTheSecond = (p: BareGame) => lose(p, 1, ...theirSeats(p));
 
 // ---------------------------------------------------------------- what it came to
 
@@ -110,17 +114,17 @@ test('ships that were lost in battle are counted, also those that a quest gave b
 });
 
 test('an ace who is lost with their ship is remembered', async () => {
-  const { p, c, foes } = await inPlanetBattle();
+  const { p, c } = await inPlanetBattle();
   c.state.fleet[1].name = 'Ann';
-  lose(p, 1, ...Array.from({ length: foes }, (_, i) => 3 + i));
+  winWithoutTheSecond(p);
   assert.deepEqual(c.state.acesLost, ['Ann']);
 });
 
 test('ships and aces lost in one battle come on top of those lost before', async () => {
-  const { p, c, foes } = await inPlanetBattle();
+  const { p, c } = await inPlanetBattle();
   Object.assign(c.state, { shipsLost: 4, acesLost: ['Bob'] });
   c.state.fleet[1].name = 'Ann';
-  lose(p, 1, ...Array.from({ length: foes }, (_, i) => 3 + i));
+  winWithoutTheSecond(p);
   assert.deepEqual([c.state.shipsLost, c.state.acesLost], [5, ['Bob', 'Ann']]);
 });
 
@@ -144,19 +148,19 @@ test('with every name taken, a new ace gets that of one who was lost, and not of
 });
 
 test("a new ace doesn't get the name of one who was lost in the same battle", async () => {
-  const { p, c, foes } = await inPlanetBattle(),
+  const { p, c } = await inPlanetBattle(),
     [last, free, ...others] = c.rules.aces.names;
   c.state.acesLost = others;
   c.state.fleet[1].name = last;
   c.state.fleet[0].wins = c.winsForAce;
-  lose(p, 1, ...Array.from({ length: foes }, (_, i) => 3 + i));
+  winWithoutTheSecond(p);
   assert.equal(c.state.fleet[0].name, free);
 });
 
 test('the next ship lost comes on top of the wrecks of a campaign from before they were counted', async () => {
-  const { p, c, foes } = await inPlanetBattle();
+  const { p, c } = await inPlanetBattle();
   c.state.wrecked = [c.ships[0].id, c.ships[1].id];
-  lose(p, 1, ...Array.from({ length: foes }, (_, i) => 3 + i));
+  winWithoutTheSecond(p);
   assert.equal(say(c, 'Ships'), `${c.state.fleet.length} left, 3 lost`);
 });
 

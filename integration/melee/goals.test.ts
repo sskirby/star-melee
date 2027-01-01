@@ -5,6 +5,7 @@ import { openGame, words, type BareGame } from '../support/bare-game.ts';
 import type { GoalChoice } from '../../src/melee/goals.ts';
 import type { MatchFlow } from '../../src/match/match-flow.ts';
 import { towIn, burn } from '../../unit/src/melee/goals.set-up.ts';
+import { outOfShips, unhurt } from '../../unit/src/sim/arena.ts';
 
 const { MELEE_SCREENS } = await import('../../src/melee/ui/melee-ui.tsx'); // (once bare-game.ts can read it)
 
@@ -33,13 +34,13 @@ for (const sides of ['free', 'pve'] as const)
     assert.deepEqual(buttons(p), []);
   });
 
+/** Of each goal's button, whether it is pressed in. */
+const pressedGoals = (p: BareGame) => p.all('data-goal="').map((b) => b.includes('aria-pressed="true"'));
+
 test('only the goal that was picked looks so', async () => {
   const { p, game } = await twoTeams();
   game.seating.setGoal({ kind: 'tug' });
-  assert.deepEqual(
-    p.all('data-goal="').map((b) => b.includes('aria-pressed="true"')),
-    [false, true, false, false],
-  );
+  assert.deepEqual(pressedGoals(p), [false, true, false, false]);
 });
 
 /** What the Swap button is called for screen readers. */
@@ -55,12 +56,18 @@ for (const [attackers, says] of [
     assert.equal(swap(p), says);
   });
 
+/** From here on this browser only watches. */
+function onlyWatch(game: MatchFlow & { render(): void }): void {
+  Object.defineProperty(game, 'spectating', { value: true });
+  game.render();
+}
+const goalsGreyedOut = (p: BareGame) => p.all('data-goal="').every((b) => b.includes('disabled'));
+
 test('someone who watches can pick no goal, nor swap', async () => {
   const { p, game } = await twoTeams();
   game.seating.setGoal({ kind: 'convoy' });
-  Object.defineProperty(game, 'spectating', { value: true });
-  game.render();
-  assert.ok(p.all('data-goal="').every((b) => b.includes('disabled')));
+  onlyWatch(game);
+  assert.ok(goalsGreyedOut(p));
   assert.equal(swap(p), undefined);
   game.seating.setGoal({ kind: 'tug' });
   assert.equal(game.seating.goal.kind, 'convoy');
@@ -86,7 +93,7 @@ test('who attacks is remembered while another goal is picked, for the next visit
   const { p, game } = await twoTeams();
   game.seating.setGoal({ kind: 'convoy', attackers: 1 });
   game.seating.setGoal({ kind: 'last' });
-  const { game: again } = await openGame({ saved: p.page.localStorage.all() });
+  const { game: again } = await p.nextVisit();
   assert.deepEqual(again.seating.goal, { kind: 'last', attackers: 1 });
 });
 
@@ -140,7 +147,7 @@ test('no team attacks in a tug of war', async () => {
 test('the goal is remembered for the next visit', async () => {
   const { p, game } = await twoTeams();
   game.seating.setGoal({ kind: 'convoy', attackers: 1 });
-  const { game: again } = await openGame({ saved: p.page.localStorage.all() });
+  const { game: again } = await p.nextVisit();
   assert.deepEqual([again.seating.sides, again.seating.goal], ['teams', { kind: 'convoy', attackers: 1 }]);
 });
 
@@ -150,7 +157,7 @@ async function flown(goal: Partial<GoalChoice>) {
   const { p, game } = await twoTeams();
   game.seating.setGoal(goal);
   game.startMatch({ seed: 5 });
-  for (const s of game.world!.ships) s.invuln = 9999;
+  unhurt(game.world!.ships);
   return { p, game, w: game.world! };
 }
 function toTheEnd({ p, game }: { p: BareGame; game: MatchFlow }) {
@@ -238,13 +245,7 @@ for (const [side, result] of [
 
 test('the result counts the ships left where the goal decided nothing', async () => {
   const f = await flown({ kind: 'tug' });
-  for (const s of f.w.ships)
-    if (s.side === 1) {
-      (f.w.fleets as unknown as unknown[][])[s.player].length = 1;
-      s.arriving = 0;
-      s.crew = 0;
-      s.alive = false;
-    }
+  outOfShips(f.w, ...f.w.ships.filter((s) => s.side === 1));
   toTheEnd(f);
   f.p.assertSays('over', 'left');
   f.p.assertNeverSays('over', 'towed in');

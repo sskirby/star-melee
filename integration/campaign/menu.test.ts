@@ -1,11 +1,24 @@
 // A campaign from the menu: setting off, going on, what is kept for later, giving it up and losing it.
 // In the real game (integration/support/campaign-game.ts). Its rules: unit/src/campaign/. Drawing, layout and clicks: e2e/campaign/campaign.spec.ts.
-import { test } from 'node:test';
+import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, type BareGame } from '../support/bare-game.ts';
 import type { NetLink } from '../../src/online/net.ts';
 import { forThese, NO_TALLY, withResult } from '../../src/match/tally.ts';
-import { KEPT, arkAt, assertStarts, campaign, lose, play } from '../support/campaign-game.ts';
+import {
+  KEPT,
+  arkAt,
+  assertStarts,
+  campaign,
+  giveUp,
+  lose,
+  play,
+  pressWhenReady,
+  reopened,
+  storageFull,
+  storeCampaign,
+} from '../support/campaign-game.ts';
+import type { Campaign } from '../../src/campaign/campaign.ts';
 
 /** A campaign that was set off on from the menu, and left for the menu again. */
 async function backOnTheMenu(): Promise<BareGame> {
@@ -71,7 +84,7 @@ test('Continue goes on with the campaign that is under way', async () => {
 test('a campaign goes on where it was after the page is closed', async () => {
   const { p, c } = await campaign();
   p.game.campaign.onMap((x) => x.build('iron_swarm'));
-  const again = await openGame({ saved: { [KEPT]: localStorage.getItem(KEPT)! } });
+  const again = await reopened();
   assert.deepEqual(again.game.campaign.kept!.state, c.state);
 });
 
@@ -80,19 +93,9 @@ test("a kept campaign that can't be read is left for a new one", async () => {
   assert.equal(p.game.campaign.kept, null);
 });
 
-/** A turn has just ended with the flagship catching an ark that has no ship. A duel and a battle of this campaign came before. */
-async function arkLost() {
-  const { p, c } = await campaign(),
-    cues: string[] = [],
-    cleared = { ships: false };
-  p.game.playResult = (cue) => cues.push(cue);
-  p.game.tally = withResult(forThese(NO_TALLY, ['a', 'b']), 0); // a duel before the campaign
-  arkAt(p, c, 'planet'); // a battle before it, which isn't what the result is about
-  p.press('Space');
-  lose(p, ...p.game.world!.ships.keys());
-  p.tick(60);
-  p.press('Enter');
-  const { state } = p.game.campaign.run!,
+/** The ark has no ship left, and the flagship is beside it, about to catch it: there is nothing else on the map. */
+function leaveHelpless(c: Campaign): void {
+  const { state } = c,
     { row, col } = state.ark;
   Object.assign(state, {
     alarm: c.rules.alarm.max,
@@ -102,12 +105,26 @@ async function arkLost() {
     flagship: { row, col: col + 1 },
     hunt: { goal: { row, col } },
   });
+}
+/**
+ * A turn has just ended with the flagship catching an ark that has no ship. A duel and a battle of this campaign came before.
+ * `heard` are the sounds of results since, and `sceneResets` how often the scene was cleared at the end of that turn.
+ */
+async function arkLost() {
+  const { p, c } = await campaign(),
+    results = mock.method(p.game, 'playResult', () => {}).mock,
+    heard = () => results.calls.map((call) => call.arguments[0]);
+  p.game.tally = withResult(forThese(NO_TALLY, ['a', 'b']), 0); // a duel before the campaign
+  arkAt(p, c, 'planet'); // a battle before it, which isn't what the result is about
+  p.press('Space');
+  lose(p, ...p.game.world!.ships.keys());
+  pressWhenReady(p);
+  leaveHelpless(p.game.campaign.run!);
   p.game.render();
-  p.game.renderer.reset = () => {
-    cleared.ships = true;
-  };
+  const reset = mock.method(p.game.renderer, 'reset', () => {}).mock,
+    sceneResets = () => reset.callCount();
   p.press('Enter');
-  return { p, cues, cleared };
+  return { p, heard, sceneResets };
 }
 
 test('an ark with no ship left that the flagship catches is lost without a battle', async () => {
@@ -119,13 +136,13 @@ test('an ark with no ship left that the flagship catches is lost without a battl
 });
 
 test('the ships of the last battle are gone from behind the result of a lost ark', async () => {
-  const { cleared } = await arkLost();
-  assert.ok(cleared.ships);
+  const { sceneResets } = await arkLost();
+  assert.ok(sceneResets() > 0);
 });
 
 test('a lost ark is heard as a loss', async () => {
-  const { cues } = await arkLost();
-  assert.equal(cues.at(-1), 'over.loss');
+  const { heard } = await arkLost();
+  assert.equal(heard().at(-1), 'over.loss');
 });
 
 test('a screen reader hears that the ark is lost, without the score of the duels before', async () => {
@@ -134,9 +151,12 @@ test('a screen reader hears that the ark is lost, without the score of the duels
   p.assertNeverSays('announcer', 'Score:');
 });
 
+/** Whether the element with this id is hidden away. */
+const isHidden = (p: BareGame, id: string) => p.html(`id="${id}"`).includes('hidden=""');
+
 test('a lost ark has no HUD', async () => {
   const { p } = await arkLost();
-  assert.ok(p.html('id="hud"').includes('hidden=""'));
+  assert.ok(isHidden(p, 'hud'));
 });
 
 /** A campaign is kept, and the rules were then tweaked so that its map doesn't fit them. `text` is what was kept and `own` the rules before. */
@@ -170,8 +190,7 @@ test("a campaign that the rules in use don't allow stays kept, and Enter does no
 
 test('a campaign can go on again once the rules allow it', async () => {
   const { p, game, own } = await tweakedAway();
-  p.tick(60);
-  p.press('Enter');
+  pressWhenReady(p);
   assert.equal(game.overlay, 'menu');
   play(p, own);
   p.assertSays('campaign-panel', 'Turn 1. 3 ships');
@@ -181,9 +200,7 @@ test('with storage that takes nothing the campaign lasts until the page closes',
   const { p, c } = await campaign(),
     { game } = p,
     own = game.config;
-  t.mock.method(localStorage, 'setItem', () => {
-    throw new Error('full');
-  });
+  storageFull(t);
   game.campaign.onMap((x) => x.endTurn());
   game.showMenu();
   play(p, { ...own, ships: [...own.ships] });
@@ -194,9 +211,8 @@ test('with storage that takes nothing the campaign lasts until the page closes',
 test('Continue goes on from what another tab has done since', async () => {
   const { p, c } = await campaign();
   p.game.showMenu();
-  localStorage.setItem(KEPT, JSON.stringify({ ...c.state, turn: 9 }));
-  p.tick(60);
-  p.press('Enter');
+  storeCampaign({ ...c.state, turn: 9 });
+  pressWhenReady(p);
   assert.equal(p.game.campaign.run!.state.turn, 9);
 });
 
@@ -225,8 +241,7 @@ test("a host's tweaks count in the campaign after online play", async () => {
   const { p, game } = await online(),
     ships = game.config.ships.filter((s) => s.id !== 'chrome_raider');
   game.setMode('campaign');
-  game.ownConfig = { ...game.ownConfig, ships }; // as applyTweaks does
-  game.useGameConfig(game.ownConfig);
+  play(p, { ...game.ownConfig, ships }); // as applyTweaks does
   game.leaveOnline();
   assert.equal(game.mode, 'campaign');
   p.assertSays('campaign-panel', "doesn't fit");
@@ -236,13 +251,10 @@ test('holding "Give it up" ends the campaign, and the menu offers the ways to se
   const { p, c } = await campaign(),
     { game } = p;
   game.campaign.onMap((x) => x.endTurn());
-  game.showMenu();
-  assert.ok(game.holdButton('newCampaign'));
-  p.tick(120);
+  giveUp(p);
   assert.equal(game.overlay, 'menu');
-  assert.match(p.text('campaign-panel'), /^A new campaign/);
-  assert.equal((await openGame({ saved: { [KEPT]: localStorage.getItem(KEPT)! } })).game.campaign.kept, null);
-  p.tick(60);
-  p.press('Enter');
+  assertStarts(p, 'campaign-panel', 'A new campaign');
+  assert.equal((await reopened()).game.campaign.kept, null);
+  pressWhenReady(p);
   assert.notEqual(p.game.campaign.run?.state.seed, c.state.seed);
 });

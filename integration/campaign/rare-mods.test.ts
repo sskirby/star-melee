@@ -6,7 +6,23 @@ import { hasTurnable } from '../../src/fight-setup/ark-help.ts';
 import { NO_RECORD, StartsStore } from '../../src/campaign/campaign-starts.ts';
 import { sameHex } from '../../src/maths/hex.ts';
 import { openGame, type BareGame } from '../support/bare-game.ts';
-import { campaign, haveMoved, KEPT, inPlanetBattle, lose, arkAt } from '../support/campaign-game.ts';
+import {
+  arkAt,
+  campaign,
+  fightTheFlagship,
+  gotOut,
+  haveMoved,
+  inPlanetBattle,
+  keptState,
+  lose,
+  ourSeats,
+  pressWhenReady,
+  storeCampaign,
+  theirSeats,
+  tickUnhurt,
+} from '../support/campaign-game.ts';
+import { unhurt } from '../../unit/src/sim/arena.ts';
+import type { Fight } from '../../src/sim/fight.ts';
 import { equip } from '../../unit/src/campaign/equipped.ts';
 
 /** The battle for a planet is on, for an ark with these mods. */
@@ -20,7 +36,7 @@ async function battleWith(mods: Record<string, number>) {
 /** That battle was lost, by an ark with a time core, and its result is up. */
 async function battleLost(mods: Record<string, number> = { bays: 2, time: 1 }) {
   const s = await battleWith(mods);
-  lose(s.p, ...s.world.ships.flatMap((x, i) => (x.side ? [] : [i])));
+  lose(s.p, ...ourSeats(s.p));
   return s;
 }
 
@@ -32,12 +48,15 @@ test('a rare mod to pick says that it is rare', async () => {
   p.assertNeverSays('mod-pick-bays', 'Rare');
 });
 
+/** Whether the ark's list has a button to raise this mod. */
+const hasRaiseButton = (p: BareGame, mod: string) => p.html('id="mods"').includes(`mod-raise-${mod}`);
+
 test('a rare mod that is aboard has no button to raise it', async () => {
   const { p, c } = await campaign();
   equip(c, { phoenix: 1, docks: 1 });
   p.game.campaign.showList('ark');
-  assert.ok(!p.html('id="mods"').includes('mod-raise-phoenix'));
-  assert.ok(p.html('id="mods"').includes('mod-raise-docks'));
+  assert.ok(!hasRaiseButton(p, 'phoenix'));
+  assert.ok(hasRaiseButton(p, 'docks'));
 });
 
 test('a rare mod that is aboard says so', async () => {
@@ -61,13 +80,18 @@ test('the turncoat codes have a button and the number after those of the others'
   assert.equal(p.text('btn-help-turncoat'), 'Turncoat (4)');
 });
 
+/** The battle has begun, nothing hurts anyone, and the player asks the ark for its turncoat codes. */
+function callTheCodes(p: BareGame, world: Fight): void {
+  p.game.startsIn = 0;
+  unhurt(world.ships);
+  p.press('KeyE');
+  p.press('Digit4');
+}
+
 test('4 has an enemy ship fight for the player, under a name that says so', async () => {
   const { p, world } = await battleWith({ bays: 2, codes: 1 }),
     seat = world.seats.findIndex((s) => s.turncoat);
-  p.game.startsIn = 0;
-  for (const s of world.ships) s.invuln = 99;
-  p.press('KeyE');
-  p.press('Digit4');
+  callTheCodes(p, world);
   assert.ok(world.ships[seat].alive);
   assert.equal(world.ships[seat].side, 0);
   assert.equal(p.game.fightNames[seat], 'Turncoat');
@@ -86,10 +110,7 @@ async function cameOver(
   p.press('Space');
   const world = p.game.world!,
     seat = world.seats.findIndex((s) => s.turncoat);
-  p.game.startsIn = 0;
-  for (const s of world.ships) s.invuln = 99;
-  p.press('KeyE');
-  p.press('Digit4');
+  callTheCodes(p, world);
   assert.ok(world.ships[seat].alive);
   return { p, c, world, seat };
 }
@@ -110,27 +131,29 @@ test('a battle in which only the one that came over is left is lost', async () =
 
 test('nobody got away if only the one that came over did', async () => {
   const { p, world, seat } = await cameOver();
-  world.ships[seat].alive = false;
-  world.ships[seat].left = true;
+  gotOut(world.ships[seat]);
   p.destroy(0);
   p.assertSays('over', 'Battle lost');
 });
 
+/** The seats of the flagship's escorts that are in the fight. */
+const escortSeats = (world: Fight) => world.ships.flatMap((s, i) => (s.side && s.alive && !s.flagship ? [i] : []));
+
 test("the ark can't be called for its codes once only the flagship is left", async () => {
   const { p, c } = await campaign();
   equip(c, { codes: 1 });
-  Object.assign(c.state, { ark: { ...c.state.flagship }, moved: 0, acted: false });
-  p.game.campaign.onMap((x) => x.attackFlagship());
-  const world = p.game.world!,
-    escorts = () => world.ships.flatMap((s, i) => (s.side && s.alive && !s.flagship ? [i] : []));
+  const world = fightTheFlagship(p, c);
   p.game.startsIn = 0;
   p.tick(1);
   assert.ok(p.game.campaign.mayAskArk);
-  p.tickUntil(() => {
-    for (const s of world.ships) s.invuln = 99;
-    p.strike(...escorts());
-    return !hasTurnable(world);
-  }, 3000);
+  tickUnhurt(
+    p,
+    () => {
+      p.strike(...escortSeats(world));
+      return !hasTurnable(world);
+    },
+    3000,
+  );
   assert.ok(world.ships.some((s) => s.flagship && s.alive) && world.endTimer === null);
   assert.ok(!p.game.campaign.mayAskArk);
 });
@@ -153,20 +176,21 @@ async function onItsWay() {
   p.press('Space');
   p.game.startsIn = 0;
   Object.assign(p.game.world!, { wayOut: undefined }); // (the button to retreat would have the screen drawn again as it goes)
-  p.game.world!.ships.forEach((s) => {
-    s.invuln = 99;
-  });
+  unhurt(p.game.world!.ships);
   p.tick(2);
   p.strike(0);
   p.tick(2);
   return p;
 }
 
+/** How many of the dots of ships left are full, in the colour of their side. */
+const dotsInColour = (html: string) => html.match(/ bg-\(--pc\)/g)?.length;
+
 test('a ship on its way back is among those still to come', async () => {
   const p = await onItsWay();
   const [dots] = p.all('data-left');
   assert.ok(dots.includes('data-left="2"'), dots);
-  assert.equal(dots.match(/ bg-\(--pc\)/g)?.length, 2, dots);
+  assert.equal(dotsInColour(dots), 2, dots);
 });
 
 /** The ships that the result lists as lost. */
@@ -189,9 +213,9 @@ test('the result of a lost battle has a button to take it back', async () => {
 async function arkLost() {
   const { p, c } = await campaign();
   equip(c, { time: 1 });
-  Object.assign(c.state, { ark: { ...c.state.flagship }, moved: 0, acted: false, alarm: c.rules.alarm.max });
+  c.state.alarm = c.rules.alarm.max;
   c.state.fleet.splice(1);
-  p.game.campaign.onMap((x) => x.attackFlagship());
+  fightTheFlagship(p, c);
   lose(p, 0);
   assert.equal(c.state.over, 'lost');
   return p;
@@ -216,9 +240,8 @@ test('a campaign that was lost with its battle can be taken back from the menu, 
 });
 
 test('a lost campaign is not taken back from the menu over one that began in another tab', async () => {
-  const p = await reloaded(await arkLost()),
-    lost = p.page.localStorage.getItem(KEPT)!;
-  p.page.localStorage.setItem(KEPT, JSON.stringify({ ...JSON.parse(lost), over: null, turn: 30 }));
+  const p = await reloaded(await arkLost());
+  storeCampaign({ ...keptState(), over: null, turn: 30 });
   p.game.campaign.takeBack();
   assert.deepEqual([p.game.state, p.game.campaign.kept!.state.turn], ['menu', 30]);
 });
@@ -236,8 +259,7 @@ test('what the player does after a lost battle unlocks nothing while it can be t
   new StartsStore().save(NO_RECORD);
   c.state.metal = 9999;
   const bestMods = () => new StartsStore().load().best.mods ?? 0;
-  p.tick(60);
-  p.press('Enter');
+  pressWhenReady(p);
   mode.raiseMod('bays');
   assert.equal(bestMods(), 0);
   mode.onMap((x) => x.endTurn());
@@ -259,8 +281,7 @@ test('taking a battle back begins it again', async () => {
 
 test('a battle that was lost can still be taken back from the map', async () => {
   const { p } = await battleLost();
-  p.tick(60);
-  p.press('Enter');
+  pressWhenReady(p);
   p.assertSays('map-panel', 'Take back the lost battle');
 });
 
@@ -287,8 +308,8 @@ test('a jump to ships that the player knows of begins the battle at once', async
 });
 
 test('a won battle is not taken back', async () => {
-  const { p, c, planet } = await inPlanetBattle();
+  const { p, c } = await inPlanetBattle();
   equip(c, { bays: 2, time: 1 });
-  lose(p, ...planet.guards[0].map((_, i) => 3 + i));
+  lose(p, ...theirSeats(p));
   assert.ok(!p.shows('btn-take-back'));
 });

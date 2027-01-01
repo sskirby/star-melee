@@ -59,15 +59,12 @@ test('a replay whose timeline is dragged to the end and back again plays on once
   assert.ok(replay.position > position);
 });
 
-/** Whether the button for half speed looks pressed. */
-const looksSlow = (p: BareGame) => p.html('id="btn-replay-slow"').includes('aria-pressed="true"');
-
 test('H while a replay is paused shows at once that it is at half speed', async () => {
   const { p } = await replaying();
   p.press('Space');
-  assert.equal(looksSlow(p), false);
+  assert.equal(p.pressed('id="btn-replay-slow"'), false);
   p.press('KeyH');
-  assert.equal(looksSlow(p), true);
+  assert.equal(p.pressed('id="btn-replay-slow"'), true);
 });
 
 test('a jump cuts to the new moment, even while the replay is paused', async () => {
@@ -82,38 +79,29 @@ test('a jump cuts to the new moment, even while the replay is paused', async () 
   assert.notDeepEqual(places[0], places[1]);
 });
 
-test('no sound goes on from before a jump', async () => {
-  const { p, game } = await replaying();
-  let fresh = 0;
-  game.sound.newFight = () => {
-    fresh++;
-  };
+test('no sound goes on from before a jump', async (t) => {
+  const { p, game } = await replaying(),
+    { mock } = t.mock.method(game.sound, 'newFight', () => {});
   drag(p, 0.5);
-  assert.equal(fresh, 1);
+  assert.equal(mock.callCount(), 1);
 });
 
-test('the sounds of a replay are held behind the settings', async () => {
+test('the sounds of a replay are held behind the settings', async (t) => {
   const { p, game } = await replaying(),
-    held: boolean[] = [];
-  game.sound.hold = (on) => {
-    held.push(on);
-  };
+    { mock } = t.mock.method(game.sound, 'hold', (_on: boolean) => {});
   game.openSidePage('settings');
   p.tick();
-  assert.equal(held.at(-1), true);
+  assert.equal(mock.calls.at(-1)?.arguments[0], true);
 });
 
-test('the picture of a replay stands still behind the settings', async () => {
+test('the picture of a replay stands still behind the settings', async (t) => {
   const { p, game } = await replaying();
   game.setRendering(true);
   game.openSidePage('settings');
   p.tick(2);
-  let passed = 0;
-  const { render } = game.renderer;
-  game.renderer.render = (...of) => {
-    passed += of[1];
-    render.apply(game.renderer, of);
-  };
+  const { mock } = t.mock.method(game.renderer, 'render');
   p.tick(30);
+  /** The seconds that the pictures moved on by in all. */
+  const passed = mock.calls.reduce((sum, call) => sum + call.arguments[1], 0);
   assert.equal(passed, 0);
 });

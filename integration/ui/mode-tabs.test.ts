@@ -1,7 +1,6 @@
 // The tabs of the menu: what the one that is on says is picked, and the options that it opens. (A press on them, and where they are: e2e/ui/menu.spec.ts.)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { NetLink } from '../../src/online/net.ts';
 import { openGame, words, type BareGame } from '../support/bare-game.ts';
 
 /** What the tab that is on says: its name, and under it what is picked. */
@@ -84,7 +83,7 @@ for (const [what, says, set] of [
 
 test('the tab of a gauntlet online has nothing to open, as that is always for two', async () => {
   const p = await openGame();
-  p.game.connectOnline({ send() {}, close() {} } as unknown as NetLink, 0, 'TEST');
+  p.goOnline();
   p.game.setMode('gauntlet');
   assert.equal(tabOn(p), 'Gauntlet');
 });
@@ -194,7 +193,7 @@ for (const sides of ['duel', 'teams'] as const) {
     assert.equal(game.sides, sides);
   });
   test(`the melee's tab still has its sides on the next visit: ${sides}`, async () => {
-    const { game } = await openGame({ saved: (await onGauntlet()).page.localStorage.all() });
+    const { game } = await (await onGauntlet()).nextVisit();
     assert.equal(game.mode, 'gauntlet');
     game.setMode(game.modeOf('melee'));
     assert.equal(game.sides, sides);

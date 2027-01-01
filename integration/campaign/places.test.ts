@@ -3,13 +3,25 @@
 // In the real game (integration/support/campaign-game.ts). Its rules: unit/src/campaign/. Drawing, layout and clicks: e2e/campaign/campaign.spec.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { openGame } from '../support/bare-game.ts';
+import type { BareGame } from '../support/bare-game.ts';
 import { factOf, guardsOf, optionText, outcomeText, placesWithFact } from '../../src/campaign/campaign-words.ts';
 import { hexesOf, sameHex } from '../../src/maths/hex.ts';
 import type { CampaignOption } from '../../src/config/types.ts';
-import type { Place } from '../../src/campaign/campaign.ts';
+import type { Campaign, Place } from '../../src/campaign/campaign.ts';
 import { turnsOf } from '../../src/campaign/dominion.ts';
-import { KEPT, arkAt, assertStarts, campaign, lose } from '../support/campaign-game.ts';
+import {
+  arkAt,
+  assertNoScansOfTheFlagship,
+  assertStarts,
+  campaign,
+  hasButton,
+  lose,
+  reopened,
+  seeAll,
+  seeOnly,
+  timesSaid,
+} from '../support/campaign-game.ts';
+import { arkAt as arkOn } from '../../unit/src/campaign/ark.set-up.ts';
 
 /** The panel asks which way the probe goes. */
 async function aiming() {
@@ -79,7 +91,7 @@ test('with no probe left, the map offers to send none', async () => {
   const { p } = await campaign();
   p.game.campaign.run!.state.probes = { left: 0, next: 9 };
   p.game.render();
-  assert.ok(!p.buttons('map-panel').some((b) => b.startsWith('Send a probe')));
+  assert.ok(!hasButton(p, 'Send a probe'));
 });
 
 /** A campaign that has just begun, and `read`, which puts the cursor on a hex and returns what the panel says of it. */
@@ -98,9 +110,13 @@ test('the panel says of a signal only that something is there', async () => {
   assertStarts(p, 'hex-info', 'A signal');
 });
 
+/** A hex with nothing in it that the player knows of. */
+const unseenEmptyHex = (c: Campaign) =>
+  hexesOf(c.rules.map).find((h) => !c.isSeen(h) && !c.placeAt(h) && h.col !== c.state.flagship.col)!;
+
 test('a hex that nobody has seen is unexplored', async () => {
   const { p, c, read } = await reading();
-  read(hexesOf(c.rules.map).find((h) => !c.isSeen(h) && !c.placeAt(h) && h.col !== c.state.flagship.col)!);
+  read(unseenEmptyHex(c));
   assertStarts(p, 'hex-info', 'Unexplored');
 });
 
@@ -135,7 +151,7 @@ const GIVES = /\d+ (metal|crew|blueprint)|fifth|Then every turn/;
 /** Every hex of the map has been seen, and the ark has been nowhere. */
 async function allSeen() {
   const { p, c } = await campaign();
-  c.state.seen.push(...hexesOf(c.rules.map).keys());
+  seeAll(c);
   return { p, c };
 }
 /** The ark has been to the wrecks, and gone back. */
@@ -143,7 +159,7 @@ async function beenToTheWrecks() {
   const { p, c } = await allSeen();
   const wreck = c.state.places.find((x) => c.kindOf(x).look === 'wrecks')!,
     before = { row: wreck.row, col: wreck.col ? wreck.col - 1 : 1 };
-  c.state.ark = before;
+  arkOn(c, before);
   p.game.campaign.onMap((x) => x.move(wreck));
   p.game.campaign.onMap((x) => x.move(before));
   return { p, c, wreck };
@@ -173,11 +189,14 @@ test('nor do the words over a place', async () => {
   for (const place of c.state.places) assert.doesNotMatch(factOf(c, place)?.text ?? '', GIVES, place.kind);
 });
 
+/** How many ships the panel of the hex shows. */
+const shipCardsInPanel = (p: BareGame) => [...p.html('id="hex-info"').matchAll(/data-tip-ship/g)].length;
+
 test('the panel does show who is in the way at a place', async () => {
   const { p, c } = await allSeen();
   for (const place of c.state.places) {
     p.game.campaign.pointAt(place);
-    assert.equal([...p.html('id="hex-info"').matchAll(/data-tip-ship/g)].length, guardsOf(c, place).length, place.name);
+    assert.equal(shipCardsInPanel(p), guardsOf(c, place).length, place.name);
   }
 });
 
@@ -190,7 +209,7 @@ test('once the ark has been at a place, the panel and the map tell what it gives
 
 test('which places the ark has been to is kept with the campaign', async () => {
   const { wreck } = await beenToTheWrecks();
-  const again = await openGame({ saved: { [KEPT]: localStorage.getItem(KEPT)! } }),
+  const again = await reopened(),
     kept = again.game.campaign.kept!;
   assert.deepEqual(
     kept.state.places.filter((x) => kept.isKnown(x)).map((x) => x.name),
@@ -216,10 +235,7 @@ test('what a station gives, once the ark has been there', async () => {
 test('the panel counts no scans for the flagship itself, which can not be scanned', async () => {
   const { p, c } = await atAVisitedStation();
   p.game.campaign.pointAt(c.state.flagship);
-  assert.equal(
-    [...p.html('id="hex-info"').matchAll(/Scans: \d of 2/g)].length,
-    c.state.escorts.filter((id) => c.scansOf(id)).length,
-  );
+  assertNoScansOfTheFlagship(p, c);
 });
 
 /** Every hex has been seen. `headed` puts the cursor on a place and returns what the panel says of it. */
@@ -227,7 +243,7 @@ async function patrolsInSight() {
   const { p, c } = await campaign(),
     mine = c.state.places.find((x) => x.kind === 'mine')!,
     [patrol, other] = c.patrols;
-  c.state.seen.push(...hexesOf(c.rules.map).keys());
+  seeAll(c);
   const headed = (at: Place) => {
     p.game.campaign.pointAt(at);
     return p.text('hex-info');
@@ -251,7 +267,7 @@ test('the panel says that ships are headed for empty space and when they get the
 
 test('a goal that nobody has seen is unexplored space', async () => {
   const { p, c, patrol, headed } = await patrolsInSight();
-  c.state.seen = [patrol.row * c.rules.map.width + patrol.col];
+  seeOnly(c, patrol);
   headed(patrol);
   p.assertSays('hex-info', 'Headed forunexplored space');
 });
@@ -299,25 +315,30 @@ test('a place that raiders come for says when they get there', async () => {
 
 test('raiders say the place that they come for also with the ark there', async () => {
   const { p, c, mine, other, headed, n } = await raided();
-  c.state.ark = { row: mine.row, col: mine.col };
+  arkOn(c, mine);
   headed(other);
   p.assertSays('hex-info', `${mine.name}, ${n} turn`);
 });
 
 test('nobody knows of raiders out of sight', async () => {
   const { p, c, mine, headed } = await raided();
-  c.state.seen = [mine.row * c.rules.map.width + mine.col];
+  seeOnly(c, mine);
   headed(mine);
   p.assertSays('hex-info', 'Yours.');
 });
 
-test('the news of a turn: what was taken, who is on the way and who has caught the ark', () => {
-  const ship = () => undefined;
+/** What the news says of a turn that came to this, where no ship or quest is in it. */
+const turnNews = (outcome: Parameters<typeof outcomeText>[0]) => outcomeText(outcome, () => undefined, []);
+
+test('the news of a turn tells what the Dominion took back, and who is on the way', () => {
   assert.equal(
-    outcomeText({ taken: ['Rime', 'Iron Shoal'], raids: [{ place: 'Pyros', turns: 1 }], caught: false }, ship, []),
+    turnNews({ taken: ['Rime', 'Iron Shoal'], raids: [{ place: 'Pyros', turns: 1 }], caught: false }),
     'The Dominion took Rime and Iron Shoal back. Raiders are headed for Pyros: 1 turn away.',
   );
-  assert.equal(outcomeText({ taken: [], raids: [], caught: false }, ship, []), '');
+});
+
+test('a turn in which nothing happened has no news', () => {
+  assert.equal(turnNews({ taken: [], raids: [], caught: false }), '');
 });
 
 /** A campaign that has every rare place there is. */
@@ -396,11 +417,15 @@ async function atAPost() {
     post = arkAt(p, c, 'listeningPost');
   return { p, c, post };
 }
+/** The duel for the place under the ark has just begun. */
+function duel(p: BareGame): void {
+  p.press('Space');
+  p.game.startsIn = 0;
+}
 /** The duel for it has been won. */
 async function postWon() {
   const s = await atAPost();
-  s.p.press('Space');
-  s.p.game.startsIn = 0;
+  duel(s.p);
   lose(s.p, 1);
   return s;
 }
@@ -449,8 +474,7 @@ test('against more than one ship there is no duel, once raiders took a post back
 
 test('a duel for a place that neither ship comes home from has still won it, and says so', async () => {
   const { p, post } = await atAPost();
-  p.press('Space');
-  p.game.startsIn = 0;
+  duel(p);
   p.destroy(0, 1);
   assert.ok(post.held);
   assertStarts(p, 'over', 'Neither came home2 ships left.');
@@ -573,24 +597,32 @@ test('the panel does not give an ambush away', async () => {
   assert.doesNotMatch(p.text('hex-info'), /duel|Its crew|Defenses/);
 });
 
-test('a hex in two storms, which a tweak can lay over each other, says so once', async () => {
+/** There are two ion storms where there was one, as a tweak may lay them, and all of the map has been seen. */
+async function twoStorms() {
   const { p, c } = await campaign(),
-    storm = c.rules.terrain.find((t) => t.id === 'storm')!;
-  const terrain = c.state.terrain!,
-    lies = terrain.find((t) => t.kind === 'storm')!,
+    name = c.rules.terrain.find((t) => t.id === 'storm')!.name,
+    lies = c.state.terrain!.find((t) => t.kind === 'storm')!;
+  c.state.terrain!.push(structuredClone(lies));
+  seeAll(c);
+  return { p, c, name, lies };
+}
+
+test('a hex in two storms, which a tweak can lay over each other, says so once', async () => {
+  const { p, c, name, lies } = await twoStorms(),
     at = lies.hexes.find(
       (h) => c.terrain.every((t) => t.kind === 'storm' || !t.hexes.some((x) => sameHex(x, h))) && !c.placeAt(h),
     )!;
-  terrain.push(structuredClone(lies));
-  c.state.seen.push(...hexesOf(c.rules.map).keys());
   assert.equal(c.terrainAt(at).length, 2);
   p.game.campaign.pointAt(at);
-  assert.equal(p.text('hex-info').split(storm.name).length, 2);
-  // The same at a place in both.
-  const place = c.state.places.find((x) => c.terrainAt(x).length === 0 && !sameHex(x, c.state.ark))!;
-  for (const t of terrain) if (t.kind === 'storm') t.hexes.push({ row: place.row, col: place.col });
+  assert.equal(timesSaid(p, 'hex-info', name), 1);
+});
+
+test('a place in two storms says so once', async () => {
+  const { p, c, name } = await twoStorms(),
+    place = c.state.places.find((x) => c.terrainAt(x).length === 0 && !sameHex(x, c.state.ark))!;
+  for (const t of c.state.terrain!) if (t.kind === 'storm') t.hexes.push({ row: place.row, col: place.col });
   p.game.campaign.pointAt({ row: place.row, col: place.col });
-  assert.equal(p.text('hex-info').split(storm.name).length, 2);
+  assert.equal(timesSaid(p, 'hex-info', name), 1);
 });
 
 test("a held place that gives two kinds of goods has only the first over it, so that the words of two side by side don't meet", async () => {

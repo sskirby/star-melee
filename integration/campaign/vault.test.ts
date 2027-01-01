@@ -1,23 +1,15 @@
 // The trial of a vault in the real game: its panel, the duel and the result.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { setOut } from '../support/campaign-game.ts';
-import { openGame, type BareGame } from '../support/bare-game.ts';
+import { arkAtMadeInto, assertStarts, onNewMap } from '../support/campaign-game.ts';
+import type { BareGame } from '../support/bare-game.ts';
 import { actionsAt } from '../../src/campaign/campaign-words.ts';
 
 /** In the real game, at a vault, with the cursor on it. */
 async function atVault() {
-  const p = await openGame(),
-    { game } = p;
-  game.setMode('campaign');
-  setOut(game);
-  const c = game.campaign.run!,
-    at = c.state.places.find((x) => !c.kindOf(x).moves && !c.kindOf(x).options.some((o) => o.quest))!; // (any place will do, as not every map has a vault)
-  Object.assign(at, { kind: 'vault', name: 'Quiet Vault', guards: [['psion_arbiter']], visited: true });
-  c.state.ark = { row: at.row, col: at.col };
-  c.uncover(at);
-  game.campaign.pointAt(at);
-  return { p, game, c };
+  const { p, c } = await onNewMap();
+  arkAtMadeInto(p, c, { kind: 'vault', name: 'Quiet Vault', guards: [['psion_arbiter']] });
+  return { p, game: p.game, c };
 }
 /** The trial is on. */
 async function trialOn() {
@@ -38,7 +30,7 @@ const headingColour = (p: BareGame) => /color:var\(--color-(\w+)\)[^>]*>Trial/.e
 
 test('in the real game, the panel of a vault says what the trial is', async () => {
   const { p } = await atVault();
-  assert.ok(p.text('hex-info').startsWith('Quiet Vault'), p.text('hex-info'));
+  assertStarts(p, 'hex-info', 'Quiet Vault');
   p.assertSays(
     'hex-info',
     'Take the triala rare improvement of a blueprint, if you winA duelYou are lent the Psion Arbiter',

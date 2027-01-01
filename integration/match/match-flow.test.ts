@@ -1,11 +1,13 @@
 // Starting a local match and moving through it as players do: by the picker's keys and buttons. (What
 // needs a browser's own focus, or the look of the page, is in e2e/match/match-flow.spec.ts.)
-import { test } from 'node:test';
+import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { inALine, readJson } from '../../unit/support/helpers.ts';
 import { openGame, words, type BareGame } from '../support/bare-game.ts';
 import { campaign, inPlanetBattle } from '../support/campaign-game.ts';
 import { browser, meet } from '../../unit/src/online/room.ts';
+import { destroy } from '../../unit/src/sim/arena.ts';
+import type { Point } from '../../src/sim/entities.ts';
 
 const humans = (p: BareGame) => p.game.picks.map((pick) => pick.human);
 const clickPilot = (p: BareGame, i: number, name: 'Human' | 'Computer') => {
@@ -14,13 +16,19 @@ const clickPilot = (p: BareGame, i: number, name: 'Human' | 'Computer') => {
 };
 const clickShip = (p: BareGame, i: number, id: string) => p.game.choose(i, id);
 
-test('the fire keys do nothing in the picker, in any mode, but for keeping a ship (integration/ui/menu.test.ts): Enter starts the match', async () => {
-  for (const mode of ['duel', 'melee', 'gauntlet'] as const) {
-    const p = await openGame(),
+/** The menu in this mode, with two people flying. */
+async function twoAtTheMenu(mode: 'duel' | 'melee' | 'gauntlet') {
+  const p = await openGame();
+  p.game.setMode(mode);
+  if (mode === 'melee') p.game.seating.addSeat('player 2');
+  else clickPilot(p, 1, 'Human');
+  return p;
+}
+
+for (const mode of ['duel', 'melee', 'gauntlet'] as const) {
+  test(`the fire keys do nothing in the picker of the ${mode}, but for keeping a ship (integration/ui/menu.test.ts): Enter starts the match`, async () => {
+    const p = await twoAtTheMenu(mode),
       { game } = p;
-    game.setMode(mode);
-    if (mode === 'melee') game.seating.addSeat('player 2');
-    else clickPilot(p, 1, 'Human');
     if (mode === 'melee') for (const key of ['KeyW', 'KeyI']) p.press(key); // to the budget: there is no ship to keep
     const picks = JSON.stringify(game.picks),
       column = p.html('id="players"');
@@ -31,8 +39,8 @@ test('the fire keys do nothing in the picker, in any mode, but for keeping a shi
     if (mode !== 'melee') assert.doesNotMatch(p.text('players'), /ready|start/i, mode); // (a melee's columns hold a READY tag, out of sight)
     p.press('Enter');
     assert.equal(game.state, 'playing', mode);
-  }
-});
+  });
+}
 
 /** The game with these keys for player 1, in place of the usual ones. */
 const withKeys = async (keys: object) => {
@@ -133,21 +141,26 @@ test('an Enter that was let go of in another window fires when it is next presse
   assert.equal(holdEnter(p), true);
 });
 
-test('Enter on a button that has the focus presses that, and fires nothing until it is pressed again', async () => {
-  for (const key of ['Enter', 'NumpadEnter', 'Space']) {
+/** This key presses a button that has the focus, which starts a match, and stays down. */
+function pressFocusedStart(p: BareGame, code: string): void {
+  p.page.window.send('keydown', { code, target: new HTMLButtonElement() });
+  p.game.startMatch(); // the button's job
+}
+
+for (const key of ['Enter', 'NumpadEnter', 'Space']) {
+  test(`${key} on a button that has the focus presses that, and fires nothing until it is pressed again`, async () => {
     const p = await withKeys({ primary: key }),
       { game } = p,
       { window } = p.page;
-    window.send('keydown', { code: key, target: new HTMLButtonElement() });
-    game.startMatch(); // the button's job
+    pressFocusedStart(p, key);
     assert.equal(game.keys.pressed.size, 0);
     window.send('keydown', { code: key, repeat: true });
     assert.equal(game.keys.player(0).primary, false, key);
     window.send('keyup', { code: key });
     window.send('keydown', { code: key });
     assert.equal(game.keys.player(0).primary, true, key);
-  }
-});
+  });
+}
 
 test('Enter on a link that has the focus opens it, and starts no fight', async () => {
   const p = await openGame(),
@@ -161,8 +174,8 @@ test('Enter on a link that has the focus opens it, and starts no fight', async (
   assert.equal(game.overlay, null);
 });
 
-test('Enter takes the choice on the pause screen for a player who flies with it too', async () => {
-  for (const keys of [{ thrust: 'Enter' }, { down: 'Enter' }]) {
+for (const keys of [{ thrust: 'Enter' }, { down: 'Enter' }]) {
+  test(`Enter takes the choice on the pause screen for a player who has ${Object.keys(keys)[0]} on it too`, async () => {
     const p = await withKeys(keys),
       { game } = p;
     game.startMatch();
@@ -170,8 +183,8 @@ test('Enter takes the choice on the pause screen for a player who flies with it 
     assert.equal(game.state, 'paused');
     p.press('Enter');
     assert.equal(game.state, 'playing');
-  }
-});
+  });
+}
 
 /** The menu where player 2's special key has made them human. */
 async function bothHuman() {
@@ -263,6 +276,14 @@ for (const thrust of ['ControlLeft', 'MetaLeft']) {
   });
 }
 
+/** Whether the middle of this is on the screen. */
+function inView(r: BareGame['game']['renderer'], world: NonNullable<BareGame['game']['world']>, at: Point): boolean {
+  return (
+    Math.abs(world.arena.dx(r.view, at)) < (r.view.h * r.aspect) / 2 &&
+    Math.abs(world.arena.dy(r.view, at)) < r.view.h / 2
+  );
+}
+
 test('the camera keeps a ship that explodes in view until the result shows', async () => {
   const p = await openGame(),
     { game } = p;
@@ -273,15 +294,11 @@ test('the camera keeps a ship that explodes in view until the result shows', asy
   Object.assign(survivor, { x: -1500, y: 900, vx: -500, vy: 0 }); // flying away from where the other dies
   Object.assign(wreck, { x: -1300, y: 900 });
   r.updateCamera(world, 0, true);
-  world.damageShip(wreck, 999);
+  destroy(world, wreck);
   for (let s = 0.25; s <= 2; s += 0.25) {
     p.tick(15);
     r.updateCamera(world, 0.25); // drawing is off, so the camera is moved by hand
-    assert.ok(
-      Math.abs(world.arena.dx(r.view, wreck)) < (r.view.h * r.aspect) / 2 &&
-        Math.abs(world.arena.dy(r.view, wreck)) < r.view.h / 2,
-      `${s} s after the death`,
-    );
+    assert.ok(inView(r, world, wreck), `${s} s after the death`);
   }
   assert.equal(game.state, 'playing');
 });
@@ -378,65 +395,67 @@ test('the picker does not say that a fire key on Enter keeps a ship, as Enter st
   assert.equal(p.game.state, 'playing');
 });
 
+/** Hold a key while the system repeats it, this many times in all, with a frame after each. Then let it go. */
+function holdRepeating(p: BareGame, key: string, times: number): void {
+  for (let i = 0; i < times; i++) {
+    p.down(key);
+    p.tick();
+  }
+  p.up(key);
+}
+
 test('holding a picker key repeats it, as the system repeats the key', async () => {
   const p = await openGame(),
     { game } = p;
   const list = game.duelChoices(game.picks[0]),
     index = () => list.indexOf(game.picks[0].ship),
     before = index();
-  for (let i = 0; i < 4; i++) {
-    p.down('KeyS');
-    p.tick();
-  }
-  p.up('KeyS');
+  holdRepeating(p, 'KeyS', 4);
   p.tick();
   assert.equal(index(), (before + 4) % list.length);
 });
 
-/** Two people at this keyboard in a melee, with player 2's keys on their budget. `hold`: as the system repeats a key. */
+/** Two people at this keyboard in a melee, with player 2's keys on their budget. */
 async function onTheBudget() {
   const p = await openGame(),
     { game } = p;
   game.setMode('melee');
   game.seating.addSeat('player 2');
   p.press('KeyI');
-  return {
-    game,
-    hold: (key: string, times: number) => {
-      for (let i = 0; i < times; i++) {
-        p.down(key);
-        p.tick();
-      }
-      p.up(key);
-    },
-  };
+  return { p, game };
 }
 
 test('holding a key repeats a step of the budget', async () => {
-  const { game, hold } = await onTheBudget(),
+  const { p, game } = await onTheBudget(),
     { budget } = game.picks[1],
     { budgetStep, minBudget } = game.config.teams;
-  hold('KeyJ', 2);
+  holdRepeating(p, 'KeyJ', 2);
   assert.equal(game.picks[1].budget, Math.max(minBudget, budget - 2 * budgetStep));
-  hold('KeyL', 3);
+  holdRepeating(p, 'KeyL', 3);
   assert.equal(game.picks[1].budget, Math.max(minBudget, budget - 2 * budgetStep) + 3 * budgetStep);
 });
 
 test('holding a key repeats a move over the ships of a team', async () => {
-  const { game, hold } = await onTheBudget();
-  hold('KeyK', 3);
+  const { p, game } = await onTheBudget();
+  holdRepeating(p, 'KeyK', 3);
   assert.equal(game.seating.teamRow(game.picks[1]), 3);
 });
 
-test('Random draws different ships from match to match, and stays the pick', async () => {
-  const p = await openGame(),
-    { game } = p,
-    seen: string[][] = [[], []];
-  for (const i of [0, 1]) clickShip(p, i, 'random');
-  for (let n = 0; n < 12; n++) {
+/** The ids of the ships that each of the two players gets over this many matches. */
+function shipsDrawn(game: BareGame['game'], matches: number): string[][] {
+  const seen: string[][] = [[], []];
+  for (let n = 0; n < matches; n++) {
     game.startMatch();
     game.world!.ships.forEach((s, i) => seen[i].push(s.cfg.id));
   }
+  return seen;
+}
+
+test('Random draws different ships from match to match, and stays the pick', async () => {
+  const p = await openGame(),
+    { game } = p;
+  for (const i of [0, 1]) clickShip(p, i, 'random');
+  const seen = shipsDrawn(game, 12);
   // 12 draws out of 36 ships: all the same by chance once in 10^17.
   for (const ids of seen) assert.ok(new Set(ids).size > 1);
   assert.deepEqual(
@@ -695,17 +714,19 @@ test('a quit button that is held still leaves when the next fight starts meanwhi
   assert.equal(game.state, 'menu');
 });
 
-test('leaving between two fights goes back to the menu while the next ships are being built', async () => {
-  const { p, game } = await between();
+/** The game builds the ships of the next fight ahead, as it does for a player, until the test is over. */
+function buildShipsAhead(t: TestContext, game: BareGame['game']): void {
   game.manual = false; // or no ships are built ahead
   game.rendering = true;
-  try {
-    game.quitMatch();
-    assert.deepEqual([game.state, game.overlay], ['menu', 'menu']);
-    assert.equal(game.nextShips()[0].id, p.game.picks[0].ship);
-  } finally {
-    game.renderer.shipYard.stop();
-  }
+  t.after(() => game.renderer.shipYard.stop());
+}
+
+test('leaving between two fights goes back to the menu while the next ships are being built', async (t) => {
+  const { p, game } = await between();
+  buildShipsAhead(t, game);
+  game.quitMatch();
+  assert.deepEqual([game.state, game.overlay], ['menu', 'menu']);
+  assert.equal(game.nextShips()[0].id, p.game.picks[0].ship);
 });
 
 for (const how of ['blur', 'hidden'] as const) {

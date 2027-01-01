@@ -5,13 +5,6 @@ import assert from 'node:assert/strict';
 import { openGame, type BareGame } from '../support/bare-game.ts';
 import { hashWorld } from '../../src/sim/netstate.ts';
 
-/** This player loses the ship they fly, which is the last of their team. */
-function lose(p: BareGame, i: number): void {
-  const w = p.game.world!;
-  (w.fleets as unknown as unknown[][])[i].length = w.ships[i].nth + 1;
-  p.strike(i);
-}
-
 /** A free for all on, with this many people among the four. */
 async function fighting(people = 1, options: Parameters<typeof openGame>[0] = {}, seed = 3): Promise<BareGame> {
   const p = await openGame(options),
@@ -28,7 +21,7 @@ async function fighting(people = 1, options: Parameters<typeof openGame>[0] = {}
 /** The same, once player 1 has lost their last ship. */
 async function out(people = 1, options: Parameters<typeof openGame>[0] = {}, seed = 3): Promise<BareGame> {
   const p = await fighting(people, options, seed);
-  lose(p, 0);
+  p.strikeOut(0);
   p.tick();
   return p;
 }
@@ -54,7 +47,7 @@ test('of two at one keyboard only the one who is out is named, and the other pla
 
 test('once both at one keyboard are out, they may see the result', async () => {
   const p = await out(2);
-  lose(p, 1);
+  p.strikeOut(1);
   p.tick();
   p.assertSays('out-note', 'Player 1 is out', 'Player 2 is out', 'See the result');
 });
@@ -66,16 +59,19 @@ test('Enter goes to the result', async () => {
   assert.ok(p.shows('over'));
 });
 
+/** How the fight ended, down to the last detail of its world. */
+function outcome(p: BareGame) {
+  const world = p.game.world!;
+  return { winner: world.winner, time: world.time, hash: hashWorld(world) };
+}
+
 test('skipping to the result comes to the same fight as watching it', async () => {
   const watched = await out();
   over(watched);
-  const world = watched.game.world!,
-    seen = { winner: world.winner, time: world.time, hash: hashWorld(world) };
   const skipped = await out();
   skipped.game.melee.skip();
   over(skipped);
-  const { winner, time } = skipped.game.world!;
-  assert.deepEqual({ winner, time, hash: hashWorld(skipped.game.world!) }, seen);
+  assert.deepEqual(outcome(skipped), outcome(watched));
 });
 
 test('Enter pressed once too often starts no rematch', async () => {
@@ -97,15 +93,20 @@ test('Enter starts a rematch a moment after the result is up', async () => {
 
 test('the last loss of a fight goes without a word, as the result says it', async () => {
   const p = await fighting();
-  for (const i of [0, 1, 2]) lose(p, i);
+  p.strikeOut(0, 1, 2);
   p.tick();
   assert.equal(p.shows('out-note'), false);
 });
 
-test('a skip takes several frames, so that the page stays responsive, and says what it is doing', async () => {
+test('a skip takes several frames, so that the page stays responsive', async () => {
   const p = await out();
   p.press('Enter');
   assert.equal(p.game.state, 'playing');
+});
+
+test('a skip says what it is doing', async () => {
+  const p = await out();
+  p.press('Enter');
   p.assertSays('out-note', 'Working out the rest of the fight');
   p.assertSays('announcer', 'Working out the rest of the fight');
 });
@@ -144,7 +145,7 @@ test('a skip left half-way leaves the next fight to be played as usual', async (
 test('a skip is not held up by the countdown after a pause', async () => {
   const p = await fighting(1, { countdown: true });
   p.tickUntil(() => p.game.startsIn <= 0, 300);
-  lose(p, 0);
+  p.strikeOut(0);
   p.press('Escape');
   p.press('Escape');
   const { time } = p.game.world!;
@@ -152,10 +153,18 @@ test('a skip is not held up by the countdown after a pause', async () => {
   assert.ok(p.game.world!.time > time);
 });
 
+/** Player 1 fires with Enter. */
+const ENTER_FIRES = {
+  'config/controls.json': {
+    players: [
+      { thrust: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', primary: 'Enter', secondary: 'KeyG' },
+      { thrust: 'KeyI', down: 'KeyK', left: 'KeyJ', right: 'KeyL', primary: 'Semicolon', secondary: 'Quote' },
+    ],
+  },
+};
+
 test('a player who fires with Enter is not taken to the result by it', async () => {
-  const keys = { thrust: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', primary: 'Enter', secondary: 'KeyG' },
-    second = { thrust: 'KeyI', down: 'KeyK', left: 'KeyJ', right: 'KeyL', primary: 'Semicolon', secondary: 'Quote' };
-  const p = await out(1, { tweaks: { 'config/controls.json': { players: [keys, second] } } });
+  const p = await out(1, { tweaks: ENTER_FIRES });
   p.press('Enter');
   assert.equal(p.game.skipping, false);
   p.assertNeverSays('out-note', '(Enter)');
@@ -193,7 +202,7 @@ test('nothing is skipped while a player at the keyboard still flies', async () =
 
 test('by touch the controls do not come back once the others have decided the fight', async () => {
   const p = await out(1, { touch: true });
-  for (const i of [1, 2]) lose(p, i);
+  p.strikeOut(1, 2);
   p.tick();
   assert.equal(p.game.state, 'playing');
   assert.equal(p.shows('touch-controls'), false);

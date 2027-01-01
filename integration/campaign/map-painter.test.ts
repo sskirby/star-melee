@@ -172,6 +172,13 @@ const inHex = ({ drawn, size }: ReturnType<Map['paint']>, h = THERE) => {
   const at = placeOf(h, size);
   return drawn.filter((d) => !['cloud', 'fog'].includes(d.what) && Math.hypot(d.x - at.x, d.y - at.y) < at.hex * 0.87);
 };
+/** Of what each picture in THERE is. */
+const shownThere = (painted: ReturnType<Map['paint']>) => inHex(painted).map((d) => d.what);
+/** Whether a picture lies over the middle of a hex. */
+function liesOver(picture: Drawn, h: Hex, size: MapSize): boolean {
+  const at = placeOf(h, size);
+  return Math.abs(picture.x - at.x) < 2 && Math.abs(picture.y - at.y) < 2;
+}
 /** The middle of a cloud's colour, as red, green and blue. */
 function colorOf({ canvas: { data } }: Drawn): number[] {
   const sum = [0, 0, 0];
@@ -193,23 +200,17 @@ for (const look of [
   'refugees',
 ] as const) {
   test(`the ${look} on the map is shown by its own model`, async () => {
-    assert.deepEqual(
-      inHex((await withPlace(look)).paint()).map((d) => d.what),
-      [look],
-    );
+    assert.deepEqual(shownThere((await withPlace(look)).paint()), [look]);
   });
 }
 
 test('a nest on the map has its beast in it', async () => {
-  assert.deepEqual(
-    inHex((await withPlace('nest', 'hive_kraken')).paint()).map((d) => d.what),
-    ['nest', 'hive_kraken'],
-  );
+  assert.deepEqual(shownThere((await withPlace('nest', 'hive_kraken')).paint()), ['nest', 'hive_kraken']);
 });
 
 test('an old battlefield is shown by two broken ships of the Dominion', async () => {
   const map = await withPlace('wrecks'),
-    halves = inHex(map.paint()).map((d) => d.what);
+    halves = shownThere(map.paint());
   assert.equal(halves.length, 4);
   assert.equal(new Set(halves).size, 2);
   for (const id of halves) assert.ok(map.c.rules.dominion.includes(id), id);
@@ -218,10 +219,7 @@ test('an old battlefield is shown by two broken ships of the Dominion', async ()
 test('the last ark is shown as an ark in two halves', async () => {
   const map = await withPlace('lastArk'),
     ark = map.c.rules.ark.ship;
-  assert.deepEqual(
-    inHex(map.paint()).map((d) => d.what),
-    [ark, ark],
-  );
+  assert.deepEqual(shownThere(map.paint()), [ark, ark]);
 });
 
 test('a place is dimmed while the ark is over it', async () => {
@@ -249,7 +247,7 @@ test('an asteroid belt is a cloud of brown dust', async () => {
 
 for (const look of ['star', 'blackHole'] as const) {
   test(`a ${look} on the map is shown by its own picture`, async () => {
-    assert.deepEqual([...new Set(inHex((await withTerrain(look)).paint()).map((d) => d.what))], [look]);
+    assert.deepEqual([...new Set(shownThere((await withTerrain(look)).paint()))], [look]);
   });
 }
 
@@ -271,12 +269,11 @@ test('a cloud lies only over the hexes that the player can see', async () => {
     all = map.paint().clouds[0];
   map.c.state.seen = map.c.state.seen.filter((i) => sameHex(hexesOf(map.c.rules.map)[i], THERE));
   const {
-      clouds: [some],
-      size,
-    } = map.paint(),
-    at = placeOf(THERE, size);
+    clouds: [some],
+    size,
+  } = map.paint();
   assert.ok(some.width < all.width / 1.5, `${some.width} of ${all.width}`);
-  assert.ok(Math.abs(some.x - at.x) < 2 && Math.abs(some.y - at.y) < 2);
+  assert.ok(liesOver(some, THERE, size));
 });
 
 test('no cloud shows where the player has seen nothing of it', async () => {
@@ -293,10 +290,7 @@ test('a cloud stays over its hex when the map is resized', async () => {
         size,
       } = map.paint(room),
       at = placeOf(THERE, size);
-    assert.ok(
-      Math.abs(cloud.x - at.x) < 2 && Math.abs(cloud.y - at.y) < 2,
-      `${cloud.x}, ${cloud.y} instead of ${at.x}, ${at.y}`,
-    );
+    assert.ok(liesOver(cloud, THERE, size), `${cloud.x}, ${cloud.y} instead of ${at.x}, ${at.y}`);
   }
 });
 

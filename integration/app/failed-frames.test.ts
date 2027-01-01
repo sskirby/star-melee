@@ -61,17 +61,22 @@ function connect({ game }: BareGame, me: 0 | 1): string[] {
   return sent;
 }
 
-test('a few failed frames do not stop a local match, and each error is reported once', async () => {
-  const { p, k, stopped } = await running();
-  k.startMatch({ ships: ['talon_interceptor', 'bastion_carrier'], humans: [true, true], seed: 1 });
-  k.startsIn = 0; // (past the countdown)
-  const world = k.world!,
-    { step } = world;
-  let left = 3;
+/** The next `count` steps of this fight fail, and those after them go as ever. */
+function failTheNextSteps(world: NonNullable<BareGame['game']['world']>, count: number): void {
+  const { step } = world;
+  let left = count;
   world.step = function (inputs) {
     if (left-- > 0) fails()();
     step.call(this, inputs);
   };
+}
+
+test('a few failed frames do not stop a local match, and each error is reported once', async () => {
+  const { p, k, stopped } = await running();
+  k.startMatch({ ships: ['talon_interceptor', 'bastion_carrier'], humans: [true, true], seed: 1 });
+  k.startsIn = 0; // (past the countdown)
+  const world = k.world!;
+  failTheNextSteps(world, 3);
   loop(p, 60);
   assert.ok(world.time > 0.5);
   assert.deepEqual([reports, stopped, k.state], [['frame test error'], [], 'playing']);
@@ -139,11 +144,9 @@ test('a game that stops in an online room tells the other side goodbye', async (
   assert.ok(sent.includes('bye'));
 });
 
-test('one failed frame ends an online match, with a message', async (t) => {
-  t.mock.method(console, 'error', () => {}); // (the error is told there too)
-  const { p, k, stopped } = await running(),
-    sent = connect(p, 1);
-  k.online!.beginMatch({
+/** The host's word that a duel begins, as it comes to a guest. */
+function beginDuel({ online }: BareGame['game']): void {
+  online!.beginMatch({
     seed: 1,
     mode: 'duel',
     ships: ['talon_interceptor', 'bastion_carrier'],
@@ -151,7 +154,14 @@ test('one failed frame ends an online match, with a message', async (t) => {
     delayTicks: 3,
     hashEvery: 60,
     countdown: 0,
-  } as Parameters<NonNullable<typeof k.online>['beginMatch']>[0]);
+  } as Parameters<NonNullable<typeof online>['beginMatch']>[0]);
+}
+
+test('one failed frame ends an online match, with a message', async (t) => {
+  t.mock.method(console, 'error', () => {}); // (the error is told there too)
+  const { p, k, stopped } = await running(),
+    sent = connect(p, 1);
+  beginDuel(k);
   assert.equal(k.state, 'playing');
   assert.ok(sent.includes('hello'));
   k.holdOn = () => {
@@ -164,25 +174,32 @@ test('one failed frame ends an online match, with a message', async (t) => {
   assert.deepEqual([k.online, stopped], [null, []]);
 });
 
-test('a game that stops while the config editor is on its way says so at once, and the editor stays away', async () => {
-  const { p, k, stopped } = await running(),
-    editor = k.editor!;
-  let come!: () => void;
+/** The config editor is not loaded yet, as on a first visit to it. Returns what has it arrive. */
+function editorStillLoading(k: BareGame['game']): () => void {
+  const editor = k.editor!;
+  let arrive!: () => void;
   k.editor = undefined;
   k.loadEditor = () =>
     new Promise((resolve) => {
-      come = () =>
+      arrive = () =>
         resolve({
           ConfigEditor: function () {
             return editor;
           },
         } as never);
     });
+  return () => arrive();
+}
+
+test('a game that stops while the config editor is on its way says so at once, and the editor stays away', async () => {
+  const { p, k, stopped } = await running(),
+    editor = k.editor!,
+    arrive = editorStillLoading(k);
   k.openEditor();
   k.tick = k.ui.render = fails(); // (drawing the UI, too)
   loop(p, 1000);
   assert.deepEqual([goesOn, stopped], [false, ['frame test error']]);
-  come();
+  arrive();
   await new Promise((r) => setImmediate(r));
   assert.deepEqual([k.editor, k.overlay, editor.edits.current], [editor, 'menu', null]);
 });

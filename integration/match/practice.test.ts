@@ -6,6 +6,7 @@ import { openGame, words, type BareGame } from '../support/bare-game.ts';
 import type { ControlsConfig } from '../../src/config/types.ts';
 import { readJson } from '../../unit/support/helpers.ts';
 import { RANDOM_SHIP } from '../../src/config/reserved-ids.ts';
+import { muteChannel } from '../../unit/src/online/room.ts';
 
 beforeEach(clearReports);
 
@@ -141,7 +142,7 @@ test('there is no target in the gauntlet: the computer flies against the player'
 /** Online, as the host, with a target picked before. */
 async function onlineAfterTarget(): Promise<BareGame> {
   const p = await targetPicked();
-  p.game.connectOnline({ send() {}, close() {}, onMessage() {}, onClose() {} }, 0, 'ABCDE');
+  p.game.connectOnline(muteChannel(), 0, 'ABCDE');
   return p;
 }
 
@@ -157,13 +158,16 @@ test('the target is back after online play', async () => {
   assert.deepEqual(pilots(p), ['human', 'target']);
 });
 
-test('the target is remembered between visits, but not one for the computer to fly against', async () => {
+test('the target is remembered between visits', async () => {
   let p = await openGame();
   p.game.setTarget();
   const saved = p.page.localStorage.all();
   p = await openGame({ saved });
   assert.deepEqual(pilots(p), ['human', 'target']);
-  p = await openGame({
+});
+
+test('a saved target for the computer to fly against is not taken: a person flies', async () => {
+  const p = await openGame({
     saved: {
       'starMelee.picks': JSON.stringify({ mode: 'duel', players: [{ human: false }, { human: true, target: true }] }),
     },
@@ -332,22 +336,22 @@ test('from Random the steps go on from the ship that was drawn', async () => {
   assert.equal(flown(p), ids[(at + 1) % ids.length]);
 });
 
-test('a key that does something else changes no ships, and no button names it', async () => {
-  const {
-    players: [one, two],
-  } = readJson('config/controls.json') as ControlsConfig;
-  for (const controls of [
-    { players: [{ ...one, primary: 'KeyN' }, two] },
-    { mode: 'KeyN' },
-    { pause: 'KeyN' },
-    { mute: 'KeyN' },
-  ]) {
-    const p = await onTheRange('red_marlin', 'iron_swarm', { tweaks: { 'config/controls.json': controls } });
+const {
+  players: [ONE, TWO],
+} = readJson('config/controls.json') as ControlsConfig;
+for (const [does, controls] of [
+  ['fires for player 1', { players: [{ ...ONE, primary: 'KeyN' }, TWO] }],
+  ['switches modes', { mode: 'KeyN' }],
+  ['pauses', { pause: 'KeyN' }],
+  ['mutes the sound', { mute: 'KeyN' }],
+] as const) {
+  test(`where N ${does}, it changes no ships, and no button names it`, async () => {
+    const p = await onTheRange('red_marlin', 'iron_swarm', { tweaks: { 'config/controls.json': controls as never } });
     assert.deepEqual(p.buttons('practice-bar'), ['‹ Previous ship (B)', 'Next ship ›'], JSON.stringify(controls));
     p.press('KeyN');
     assert.equal(flown(p), 'red_marlin');
-  }
-});
+  });
+}
 
 test('the new ship is drawn in place of the old, which leaves nothing behind', async () => {
   const p = await onTheRange(),

@@ -26,6 +26,8 @@ import { newPage, type Page } from '../../unit/support/fakes/page.ts';
 import { readJson } from '../../unit/support/helpers.ts';
 import { htmlOf } from './react.ts';
 import type { Game as RealGame } from '../../src/app/main.ts';
+import type { Fight } from '../../src/sim/fight.ts';
+import type { NetMessage } from '../../src/online/protocol.ts';
 import type { TweakFiles } from '../../src/config/types.ts';
 import { HudUpdates } from '../../src/ui/hud.ts';
 
@@ -82,6 +84,27 @@ function elements(html: string, attribute: string): string[] {
     }
   }
   return found;
+}
+
+/** What a browser remembers of keys of the player's own. */
+export const savedKeys = (customKeys: object) => ({
+  'starMelee.settings': JSON.stringify({ keyLayout: 'custom', customKeys }),
+});
+
+/** Fail unless the text begins with this. */
+export const assertBegins = (text: string, start: string): void =>
+  assert.ok(text.startsWith(start), `not "${start}..." but: ${text}`);
+
+/** These players have no ship to come after the one that they fly. */
+export function nothingToCome(w: Fight, ...players: number[]): void {
+  for (const i of players) (w.fleets as unknown as unknown[][])[i].length = w.ships[i].nth + 1;
+}
+
+/** Goes on with other rules for teams, as after a tweak on the menu, each time from the game as it is now. With no change, back to that. */
+export function teamTweaker(game: RealGame) {
+  const { game: rules, ships, teams } = game.config;
+  return (change: Partial<typeof teams> = {}): void =>
+    game.useGameConfig({ game: rules, ships, teams: { ...teams, ...change } });
 }
 
 /** What the game drew last. */
@@ -149,6 +172,24 @@ export class BareGame {
     this.down(code);
     this.up(code);
     this.tick();
+  }
+
+  /** A duel of two players at this keyboard begins. */
+  startDuelOfTwo(): void {
+    this.game.startMatch({ ships: ['red_marlin', 'iron_swarm'], humans: [true, true], seed: 1 });
+  }
+
+  /**
+   * Play online with someone who never says a word: enough to see this side's screens. `me`: 0 hosts, 1 is the guest.
+   * `sends`: hears what this side sends.
+   */
+  goOnline(me = 0, sends: (m: NetMessage) => void = () => {}): void {
+    this.game.connectOnline({ send: sends, close() {}, onMessage() {}, onClose() {} }, me, 'TEST');
+  }
+
+  /** Open the game again in the same browser, which remembers what it did. */
+  nextVisit(options: Parameters<typeof openGame>[0] = {}): Promise<BareGame> {
+    return openGame({ ...options, saved: this.page.localStorage.all() });
   }
 
   /** The players look at another window. */
@@ -222,6 +263,38 @@ export class BareGame {
     return [...this.html(`id="${id}"`).matchAll(/<button.*?<\/button>/gs)].map(([b]) => words(b));
   }
 
+  /** Whether the button with this attribute is greyed out, and so can't be pressed or have the focus. */
+  disabled(attribute: string): boolean {
+    return /^<[^>]* disabled=""/.test(this.html(attribute));
+  }
+
+  /** What `aria-disabled` says of the element with this attribute: 'true' if it does nothing just now but can have the focus. Undefined without one. */
+  ariaDisabled(attribute: string): string | undefined {
+    return /^<[^>]* aria-disabled="(\w+)"/.exec(this.html(attribute))?.[1];
+  }
+
+  /** Whether the button with this attribute is the one pressed in (`aria-pressed`). */
+  pressed(attribute: string): boolean {
+    return /^<[^>]* aria-pressed="true"/.test(this.html(attribute));
+  }
+
+  /** The words in each player's column of the menu. */
+  playerColumns(): string[] {
+    return this.all('data-player="')
+      .filter((h) => h.startsWith('<section'))
+      .map(words);
+  }
+
+  /** The players whose boxes are over the fight, as they stand on the screen. */
+  hudOrder(): number[] {
+    return [...this.html('id="hud"').matchAll(/class="p(\d) /g)].map(([, i]) => Number(i));
+  }
+
+  /** How many ships are still to come, for each box over the fight that says so. */
+  hudShipsLeft(): number[] {
+    return [...this.html('id="hud"').matchAll(/data-left="(\d+)"/g)].map(([, n]) => Number(n));
+  }
+
   /** Whether the element with this id is on the screen. */
   shows(id: string): boolean {
     return this.all(`id="${id}"`).length > 0;
@@ -234,6 +307,12 @@ export class BareGame {
       Object.assign(world.ships[i], { arriving: 0, shield: 0, invuln: 0 });
       world.damageShip(world.ships[i], 999);
     }
+  }
+
+  /** Destroy these players' ships, which are the last that they have. */
+  strikeOut(...players: number[]): void {
+    nothingToCome(this.game.world!, ...players);
+    this.strike(...players);
   }
 
   /** Destroy these players' ships, and play on until the match or duel is called. */

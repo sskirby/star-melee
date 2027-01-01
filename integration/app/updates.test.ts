@@ -1,5 +1,5 @@
 // A tab that was left open on the menu loads the newer release that is out by then (src/app/updates.ts). That the built page
-// says its release: unit/vite.config.test.ts. In an online room: integration/online/screens.test.ts.
+// says its release: unit/vite.config.test.ts. In an online room: integration/online/screens.versions.test.ts.
 import { clearReports, counted } from '../../unit/src/telemetry/fakes/reports.ts'; // (first: see there)
 import { beforeEach, test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
@@ -210,18 +210,25 @@ test('a campaign given up on the usual difficulty does not stop it', async (t) =
   assert.equal(reloads(), 1);
 });
 
-test("it stays while the browser's storage is too full for the campaign, and reloads once that is saved", async (t) => {
-  const { p, wait, reloads } = await opened(t),
-    { localStorage } = p.page,
-    { setItem } = localStorage;
+/** The browser has no room left for the campaign. Returns what makes room again. */
+function fillStorage({ page: { localStorage } }: BareGame): () => void {
+  const { setItem } = localStorage;
   localStorage.setItem = (key, value) => {
     if (key === 'starMelee.campaign') throw new Error('QuotaExceededError');
     setItem(key, value);
   };
+  return () => {
+    localStorage.setItem = setItem;
+  };
+}
+
+test("it stays while the browser's storage is too full for the campaign, and reloads once that is saved", async (t) => {
+  const { p, wait, reloads } = await opened(t),
+    makeRoom = fillStorage(p);
   beganCampaign(p);
   await wait(LEFT_ALONE_MS);
   assert.equal(reloads(), 0);
-  localStorage.setItem = setItem;
+  makeRoom();
   beganCampaign(p);
   await wait(LEFT_ALONE_MS);
   assert.equal(reloads(), 1);

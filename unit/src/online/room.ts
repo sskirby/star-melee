@@ -1,6 +1,6 @@
 // An online game between browsers without a page in one process (not a test file itself): a host, a
 // guest and any spectators, each a FakeGame with a real OnlineSession. (One of them can be the real Game of
-// integration/support/bare-game.ts instead: integration/online/screens.test.ts.) What one sends is on its
+// integration/support/bare-game.ts instead: integration/online/screens.*.test.ts.) What one sends is on its
 // way until settle() (or a frame of run()) delivers it, so a test can make messages cross: act on
 // both sides, then settle. Time stands still but for pass(). Every room closes when its test ends.
 import { afterEach, mock } from 'node:test';

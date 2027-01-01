@@ -1,11 +1,11 @@
 // A gauntlet run in the real game (integration/support/bare-game.ts): what each fight is started with, the choices between them,
 // the result and the best runs. (Its rules: unit/src/gauntlet/gauntlet.test.ts. Layout, focus and touch: e2e/gauntlet/gauntlet.spec.ts.)
-import { test } from 'node:test';
+import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, words, type BareGame } from '../support/bare-game.ts';
 import { inALine, readJson } from '../../unit/support/helpers.ts';
 import { graftOf } from '../../src/fight-setup/improvements.ts';
-import type { NetLink } from '../../src/online/net.ts';
+import type { GauntletRun } from '../../src/gauntlet/gauntlet.ts';
 
 const TALON = 'talon_interceptor';
 
@@ -128,18 +128,20 @@ test("player 1's special key switches to today's run and back, never to a comput
   assert.equal(game.state, 'menu');
 });
 
+/** What player 2 has picked, and who flies it. */
+function player2({ picks }: BareGame['game']) {
+  const { ship, human } = picks[1];
+  return { ship, human };
+}
+
 test("player 2's keys change nothing, but for the one that brings them in", async () => {
   // (that one: integration/gauntlet/coop.test.ts)
   const p = await menu(),
     { game } = p,
-    [, two] = game.config.controls.players;
-  const them = () => {
-      const { ship, human } = game.picks[1];
-      return { ship, human };
-    },
-    before = them();
+    [, two] = game.config.controls.players,
+    before = player2(game);
   for (const key of [two.thrust, two.down!, two.down!, two.primary]) p.press(key);
-  assert.deepEqual(them(), before);
+  assert.deepEqual(player2(game), before);
 });
 
 test('Enter starts the first of eight fights', async () => {
@@ -151,11 +153,15 @@ test('Enter starts the first of eight fights', async () => {
 
 // ---------------------------------------------------------------- between two fights
 
-test('a won fight brings three offers, a repair first, and the special of the beaten ship as a fourth', async () => {
+test('a won fight brings three offers and a fourth, a repair first', async () => {
   const p = await choosing();
   assert.equal(p.title('gauntlet-between'), 'Stop 1 of 8 won');
   assert.equal(offers(p).length, 4);
   assert.ok(offers(p)[0].startsWith('Repair'));
+});
+
+test('the fourth offer is the special of the beaten ship, in place of your own', async () => {
+  const p = await choosing();
   assert.ok(offers(p)[3].startsWith(theirSpecial(p)), offers(p)[3]);
   assert.ok(offers(p)[3].endsWith('In place of your Seeker Torpedo'), offers(p)[3]);
 });
@@ -305,10 +311,9 @@ test('a graft is on the ship in the next fight, under its own name', async () =>
 
 test('a graft is named with what the upgrades come to, and only the last one', async () => {
   const p = await firstFight({ upgrades: [] }),
-    special = () => theirSpecial(p),
     had: string[] = [];
   for (let i = 0; i < 2; i++) {
-    had.push(special());
+    had.push(theirSpecial(p));
     win(p, 5);
     take(p, had[i]);
   }
@@ -337,11 +342,14 @@ test('the list of best runs names a graft', async () => {
   assert.ok(best(p)[0].endsWith(special), best(p)[0]);
 });
 
+/** The run has taken the specials of these ships, in this order. */
+function haveGrafted(p: BareGame, ...ids: string[]): void {
+  p.game.gauntlet.run!.upgrades.push(...ids.map((id) => graftOf(p.game.shipById(id)!)!));
+}
+
 test('a graft taken twice, with another between, is on the list of best runs without a number', async () => {
   const p = await firstFight();
-  p.game.gauntlet.run!.upgrades.push(
-    ...['red_marlin', 'chrome_raider', 'red_marlin'].map((id) => graftOf(p.game.shipById(id)!)!),
-  );
+  haveGrafted(p, 'red_marlin', 'chrome_raider', 'red_marlin');
   win(p, 5);
   p.game.gauntlet.choose(0);
   p.destroy(0);
@@ -393,12 +401,17 @@ test('the energy shown as added is what the ship has, rounded each time', async 
   p.assertSays('gauntlet-between', 'Spare battery ×2', 'energy +80%'); // (from 20, by way of 27 to 36)
 });
 
-test('upgrades and what they add are listed on a browser without Map.groupBy (iOS 16) too', async (t) => {
+/** The rest of the test runs as on a browser that has no Map.groupBy. */
+function withoutGroupBy(t: TestContext): void {
   const { groupBy } = Map;
   t.after(() => {
     Map.groupBy = groupBy;
   });
   (Map as { groupBy?: unknown }).groupBy = undefined;
+}
+
+test('upgrades and what they add are listed on a browser without Map.groupBy (iOS 16) too', async (t) => {
+  withoutGroupBy(t);
   const p = await firstFight({ upgrades: ['bunks'] });
   takeEachTime(p, 'Extra bunks', 2);
   p.assertSays('gauntlet-between', 'Extra bunks ×2', 'crew +58%');
@@ -456,7 +469,7 @@ test('the menu lists a run by its ship, wins and points, on the next visit too',
   p.press('Escape');
   assert.equal(best(p).length, 1);
   assert.ok(best(p)[0].startsWith(entry));
-  const again = await openGame({ saved: p.page.localStorage.all() });
+  const again = await p.nextVisit();
   assert.equal(again.game.mode, 'gauntlet');
   assert.ok(best(again)[0].startsWith(entry));
 });
@@ -530,62 +543,76 @@ test('a duel after a run has nothing of it', async () => {
   assert.ok(!p.shows('run-points'));
 });
 
-test('a gauntlet for one is not for an online room, which starts with a duel and has the one for two', async () => {
-  const p = await menu(),
+/** The modes that the menu has a tab for. */
+const tabs = (p: BareGame) => p.all('data-mode').map((tab) => tab.match(/data-mode="(\w+)"/)![1]);
+/** The menu was on a gauntlet for one, and an online room was opened from there. */
+async function hostingFromTheGauntlet(): Promise<BareGame> {
+  const p = await menu();
+  p.goOnline();
+  return p;
+}
+
+test('a gauntlet for one is not for an online room, which starts with a duel', async () => {
+  const p = await hostingFromTheGauntlet();
+  assert.equal(p.game.mode, 'duel');
+});
+
+test('an online room has the gauntlet for two', async () => {
+  const p = await hostingFromTheGauntlet(),
     { game } = p;
-  game.connectOnline({ send() {}, close() {} } as unknown as NetLink, 0, 'TEST');
-  assert.equal(game.mode, 'duel');
-  assert.deepEqual(
-    p.all('data-mode').map((tab) => tab.match(/data-mode="(\w+)"/)![1]),
-    ['melee', 'gauntlet'],
-  );
+  assert.deepEqual(tabs(p), ['melee', 'gauntlet']);
   game.setMode('gauntlet');
   assert.ok(game.coop.isPicked); // (integration/online/gauntlet.test.ts)
 });
 
 // ---------------------------------------------------------------- how a fight is started
 
-test('each fight has the crew, pilot, hazards and seed the run says, whatever the menu was set to', async () => {
+/** What a fight was started with: who has each seat, with which ship, and then the seed and the rest. */
+const startedWith = ([seats, seed, start]: Parameters<BareGame['game']['newWorld']>) => [
+  seats.map(({ ship, ...seat }) => ({ id: ship.id, ...seat })),
+  seed,
+  start,
+];
+/** What the run says of its next fight, in the same shape. */
+const asTheRunSays = (run: GauntletRun) => [
+  [
+    { id: run.ship.id, crew: run.crew, human: true },
+    { id: run.fight.ship.id, skill: run.fight.skill },
+  ],
+  run.fight.seed,
+  { hazards: run.fight.hazards },
+];
+
+test('each fight has the crew, pilot, hazards and seed the run says, whatever the menu was set to', async (t) => {
   const p = await menu(),
     { game } = p;
   game.setArena({ hazards: 'high' });
   game.setHuman(0, false);
   for (const i of [0, 1]) game.setSkill(i, 'hard');
-  const seen: unknown[] = [],
-    newWorld = game.newWorld.bind(game);
-  game.newWorld = (seats, seed, start) => {
-    seen.push([seats.map(({ ship, ...seat }) => ({ id: ship.id, ...seat })), seed, start]);
-    newWorld(seats, seed, start);
-  };
+  const { mock } = t.mock.method(game, 'newWorld');
   game.startMatch({ seed: 21 });
-  const run = game.gauntlet.run!;
-  const said = () => [
-    [
-      { id: run.ship.id, crew: run.crew, human: true },
-      { id: run.fight.ship.id, skill: run.fight.skill },
-    ],
-    run.fight.seed,
-    { hazards: run.fight.hazards },
-  ];
-  const want = [said()];
+  const run = game.gauntlet.run!,
+    want = [asTheRunSays(run)];
   win(p, 4);
   game.gauntlet.choose(run.offers.findIndex((o) => 'upgrade' in o && !o.upgrade.multiply?.crew));
-  want.push(said());
-  assert.deepEqual(seen, want);
+  want.push(asTheRunSays(run));
+  assert.deepEqual(
+    mock.calls.map((call) => startedWith(call.arguments)),
+    want,
+  );
   const [me] = game.world!.ships;
   assert.ok(me.crew < me.cfg.crew, 'hurt');
   assert.ok('human' in game.controllers[0], 'the player flies, though the computer had the seat in a duel');
 });
 
-test('a fight that failed to start can be tried again', async () => {
+test('a fight that failed to start can be tried again', async (t) => {
   const p = await choosing(),
-    { game } = p,
-    { newWorld } = game;
+    { game } = p;
   p.press('KeyD');
-  game.newWorld = () => {
-    game.newWorld = newWorld;
+  const failOnce = () => {
     throw new Error('once');
   };
+  t.mock.method(game, 'newWorld', failOnce, { times: 1 });
   assert.throws(() => p.press('Enter'), /once/);
   game.render();
   assert.ok(offers(p)[0].startsWith('Carry on'));

@@ -1,6 +1,6 @@
 // Online play in real browsers: one happy path through its screens, and what only a browser has: layout, sound,
 // touch, drawing, and the config editor's page. What the screens say, the keys, pausing and leaving are tested
-// much faster in integration/online/screens.test.ts, the host's tweaks in integration/online/tweaks.test.ts, and the rules behind
+// much faster in integration/online/screens.*.test.ts, the host's tweaks in integration/online/tweaks.test.ts, and the rules behind
 // it all in unit/src/online/ and integration/online/: put a test here only if it needs the page.
 // The two browsers talk through a relay in the test instead of WebRTC, so no broker is needed.
 import {

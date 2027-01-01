@@ -576,7 +576,7 @@ test('a guest who reloads again, or loses touch again, before it has the match i
   r.hostLink.drop();
   const half = await browser();
   r.rejoin(half);
-  assert.equal(half.online!.inMatch, true); // so its page says goodbye as one that may be back (integration/online/dialog.test.ts)
+  assert.equal(half.online!.inMatch, true); // so its page says goodbye as one that may be back (integration/online/dialog.comeback.test.ts)
   r.guestLink.drop();
   assert.deepEqual([half.joining, half.left, r.host.online!.absence], ['TEST', { keepInvite: true }, 'gone']);
   assert.equal((await backAgain(r)).state, 'playing');
