@@ -177,9 +177,9 @@ test('what the page loads at the start leaves out the config editor, with the no
 const NEEDS = {
   'index.html': ['/index.ts', '/shared/styles.css'],
   'arena.html': ['/arena.tsx', '/shared/styles.css'],
-  'tools/ship-gallery.html': ['/tools/ship-gallery.ts'],
-  'tools/sound-board.html': ['/tools/sound-board.ts'],
-  'tools/usage.html': ['/tools/usage.tsx'],
+  'tools/ship-gallery.html': ['/tools/ship-gallery.ts', '/tools/tools.css'],
+  'tools/sound-board.html': ['/tools/sound-board.ts', '/tools/tools.css'],
+  'tools/usage.html': ['/tools/usage.tsx', '/tools/tools.css'],
 };
 const PAGES = Object.keys(NEEDS);
 /** The whole site, in a folder of its own. */

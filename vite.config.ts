@@ -100,7 +100,7 @@ const sidePages = (): Plugin => {
         publicDir: false,
         logLevel: 'warn',
         define,
-        plugins: [pageStart()],
+        plugins: [tailwindcss(), pageStart()],
         build: {
           outDir,
           emptyOutDir: false,
@@ -163,6 +163,6 @@ export default defineConfig({
     __RULES__: JSON.stringify(await releaseRules()),
     __BALANCE__: JSON.stringify(process.env.GITHUB_SHA ? balanceOf(root) : null),
   },
-  // Tailwind writes the CSS for the utility classes the UI uses (styles.css imports it).
+  // Tailwind writes the CSS for the utility classes the UI uses (styles.css and tools.css import it).
   plugins: [wholeRepository(), tailwindcss(), pageStart(), releaseName(), fontInDev(), sidePages()],
 });

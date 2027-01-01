@@ -70,7 +70,7 @@ test('the usage page shows the totals, and those of what is picked', async ({ pa
   await expect(page.locator('.kpis')).toContainText('234visits');
   await expect(page.locator('#ships .row').first()).toContainText('Iron Swarm');
   await page.getByRole('button', { name: 'Show all 13 ships' }).click();
-  await expect(page.locator('#ships .row:not(.axis)')).toHaveCount(13);
+  await expect(page.locator('#ships .row')).toHaveCount(13);
   await page.getByLabel('Players').selectOption('never played before');
   await expect(page.locator('.kpis')).toContainText('0visits');
   await page.getByLabel('Players').selectOption('everyone');

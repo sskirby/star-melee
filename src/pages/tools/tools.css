@@ -1,0 +1,42 @@
+/* The styles of the pages in this directory. They are styled as the game's are, with Tailwind utility classes in their markup (or in the .ts file
+   that makes it), by the theme of every page and what only these pages use. */
+@import "tailwindcss" source(none);
+@import "../shared/theme.css";
+@import "@fontsource-variable/inter/wght.css";
+@source "./*.{html,ts,tsx}";
+
+/* The usage page, where its columns no longer fit side by side. */
+@custom-variant slim (@media (max-width: 760px));
+@theme {
+  --font-device: system-ui, sans-serif;
+  --font-inter: "Inter Variable", system-ui, sans-serif;
+
+  --color-night: #020309;          /* behind the ship gallery and the sound board, */
+  --color-starlight: #cfd8ea;      /* and their text */
+  --color-board-gold: #f2c14e;
+  --color-board-bar: #0a0f1ecc;    /* the bar at the top */
+  --color-board-bar-line: #23304d;
+  --color-board-button: #15203a;
+  --color-board-button-edge: #2c3d63;
+  --color-board-card: #0c1326;     /* a sound, */
+  --color-board-line: #1d2944;
+  --color-board-name: #e8eefc;
+  --color-board-wave: #060a16;     /* and behind its wave */
+  --color-board-quiet: #7d8db0;
+
+  --color-usage-page: #070b16;
+  --color-usage-panel: #0d1424;
+  --color-usage-dim: #9aa8c4;
+  --color-usage-gold: #ffd166;
+  --color-usage-good: #7ee0b5;
+  --color-usage-wrong: #ff8a7a;
+  --color-usage-rule: #1f2a45;     /* between the rows of a table */
+  --color-usage-row: #152038;      /* the ship that the mouse or the keyboard is on */
+  --color-usage-half: #2c3858;     /* the line at 50% */
+  --color-usage-range: #35598c;    /* where chance could put a ship */
+}
+
+/* The sound board makes some of its buttons in its HTML and some in its code. */
+@utility board-button {
+  @apply cursor-pointer rounded-[4px] border border-board-button-edge bg-board-button px-2.5 py-1 hover:border-board-gold;
+}

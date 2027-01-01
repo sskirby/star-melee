@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="h-full">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -12,21 +12,11 @@
        ?planets shows a planet of every type in each of its palettes (&seed=5 for others).
        Click a ship to show it alone (?only=its id), then the buttons
        at the top, or the left and right keys, for the previous or next one; drag to turn and tilt the ships. -->
-  <style>
-    html, body { margin: 0; height: 100%; background: #020309; color: #cfd8ea; font: 13px system-ui, sans-serif; overflow: hidden; }
-    canvas { display: block; }
-    #labels div { position: absolute; transform: translateX(-50%); white-space: pre-line; text-align: center; line-height: 1.2; opacity: 0.8; pointer-events: none; }
-    #back, #step button { padding: 12px 14px; color: #cfd8ea; font: inherit; line-height: 20px; opacity: 0.8; touch-action: manipulation; }
-    #back { position: absolute; top: 0; left: 0; text-decoration: none; }
-    #step { position: absolute; top: 0; right: 0; }
-    #step button { border: 0; background: none; cursor: pointer; }
-    #back:hover, #step button:hover { opacity: 1; }
-    #note { position: absolute; bottom: 8px; left: 14px; right: 14px; opacity: 0.6; pointer-events: none; }
-  </style>
+  <link rel="stylesheet" href="tools.css">
 </head>
-<body>
+<body class="h-full overflow-hidden bg-night font-device text-sm leading-[normal] text-starlight">
   <div id="labels"></div>
-  <div id="note"></div>
+  <div id="note" class="pointer-events-none absolute inset-x-3.5 bottom-2 opacity-60"></div>
   <script type="module" src="ship-gallery.ts"></script>
 </body>
 </html>

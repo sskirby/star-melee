@@ -31,7 +31,6 @@
   <!-- Fetched at once, so that words are drawn in another font for as short as can be. -->
   <link rel="preload" href="../../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="shared/styles.css">
-  <noscript><style>#loading-wait { display: none }</style></noscript>
   <script>
     // The game's own code did not arrive, or did not run, so nothing in it can say so.
     addEventListener('error', (e) => {
@@ -55,7 +54,7 @@
     <div id="ui" class="absolute top-(--notch-top) right-(--notch-right) bottom-0 left-(--notch-left)">
       <div id="loading" class="absolute inset-0 flex flex-col items-center justify-center gap-3.5 text-center">
         <h1 class="m-0 text-4xl font-black tracking-[6px] short:text-3xl [text-shadow:0_0_18px_var(--color-star-glow)]">STAR <span class="text-logo [text-shadow:0_0_18px_var(--color-logo-glow)]">MELEE</span></h1>
-        <p id="loading-wait" class="m-0 opacity-80">Loading...</p>
+        <p id="loading-wait" class="m-0 opacity-80 noscript:hidden">Loading...</p>
         <noscript><p class="m-0">The game needs JavaScript. Turn it on for this site, then reload the page.</p></noscript>
         <div id="loading-failed" role="alert" hidden>
           <p id="loading-why" class="mb-3.5"></p>

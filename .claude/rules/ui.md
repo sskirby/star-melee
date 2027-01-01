@@ -24,12 +24,15 @@ editor is first opened: import nothing of it at the start.
 They are styled with Tailwind utility classes in the markup (Tailwind 4 through
 its Vite plugin). Shared pieces (`Overlay`, `Title`, `Button`, `Panel`, `Card`,
 `Badge`...) live in `src/ui/kit/ui-kit.tsx` and own their classes: use them, and add
-one there when a look repeats, rather than copying class lists between screens. The colours, font sizes and base element styles are in
-`src/pages/shared/styles.css` (`@theme`, `@layer base`): use those names (`text-gold`,
+one there when a look repeats, rather than copying class lists between screens. The colours, font sizes and animations are in
+`src/pages/shared/theme.css` and the base element styles in `styles.css` beside it: use those names (`text-gold`,
 `border-line`, `bg-panel/85`...) rather than new hex values; `mise run lint` finds those in class names. Plain class names
 next to the utilities (`ship-card`, `sel`, `lost`, `p0`...) are hooks for the
 tests and `src/ui/hud.ts`; keep them. The config editor keeps ordinary CSS in
 `styles.css`, since it builds its DOM from HTML strings.
+
+The pages in `src/pages/tools/` are styled the same way, with the same theme, but have a style sheet of their own, `tools.css`, which also holds the colours that only
+they use. So no page has a `<style>` block or a class that Tailwind doesn't make, but for those hooks.
 
 On an iPhone with a notch, held sideways, the page reaches the edges of the glass, and `#ui` leaves out the strip at each side that the phone wants kept clear. So give
 widths there with `var(--vw)` (a hundredth of what is left: `max-w-[calc(96*var(--vw))]`), not `vw`. What is `fixed` goes by the whole glass: add `var(--notch-left)` (or `-right`) to

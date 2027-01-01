@@ -30,7 +30,7 @@ the one you need before you change such files, or review a change to them:
 | `design.md` | `src/sim/`, `src/config/abilities/`, `src/ai/`, `src/sound/audio.ts`, `src/sound/synth.ts`, the campaign and `config/`: how the owner wants the game to play and sound. Read it before proposing something new, too. |
 | `drawing.md` | Anything with three.js: `src/render/fx/`, `src/render/views/`, `src/render/models/hulls/`, `src/render/render.ts` |
 | `libraries.md` | `package.json`, lockfiles, `.npmrc`, workflows |
-| `ui.md` | Menus, overlays, the HUD, `src/pages/` with its `styles.css` |
+| `ui.md` | Menus, overlays, the HUD, `src/pages/` with its style sheets |
 
 ## TypeScript
 
@@ -66,7 +66,7 @@ Where two directories need the same thing, it goes in one lower than both.
 | `editor/` | The tweaks editor |
 | `app/` | `Game`, which ties it all together |
 | `ui/` | The menu, the HUD and the screens that all modes share. What such screens are made of: `ui/kit/` |
-| `pages/` | Each page of the site and the code that starts it, laid out like the addresses (`/tools/usage.html`: `pages/tools/usage.html`, with `usage.tsx`), and what only these pages use (`shared/`, with `styles.css`). It is Vite's root |
+| `pages/` | Each page of the site and the code that starts it, laid out like the addresses (`/tools/usage.html`: `pages/tools/usage.html`, with `usage.tsx`), and what only these pages use (`shared/`, with `styles.css` and the theme of every page, `theme.css`). It is Vite's root |
 
 The screens of a mode (`campaign/ui/`...) come between `ui/kit/` and `ui/`.
 

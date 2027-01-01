@@ -96,7 +96,7 @@ export const RULES = {
     'import no other test, and nothing from higher up or from another area: a unit test only what the file it is about may (LAYERS in tools/lint.ts), and no test a helper of a slower kind. More: "Where tests go" in CLAUDE.md',
   'test-name':
     'put a unit test at the path of the file it is about, with its subject after a dot if it has several: unit/src/sim/claw.test.ts or claw.chain.test.ts for src/sim/claw.ts',
-  color: 'name the colour in @theme in styles.css, and write that: text-gold, or var(--color-gold) inside brackets',
+  color: 'name the colour in theme.css, and write that: text-gold, or var(--color-gold) inside brackets',
 } as const;
 export type Rule = keyof typeof RULES;
 
@@ -412,7 +412,7 @@ function checkWaits(program: Node, report: Report): void {
   });
 }
 
-/** The names of the colours in the theme of styles.css, by their value. */
+/** The names of the colours in the theme (src/pages/shared/theme.css), by their value. */
 export function themeColors(css: string): Map<string, string> {
   return new Map([...css.matchAll(/^\s*--color-([\w-]+): (#[0-9a-f]+);/gim)].map(([, name, hex]) => [long(hex), name]));
 }
@@ -753,7 +753,7 @@ function main(): void {
     return;
   }
   const files = filesToLint(positionals);
-  const colors = themeColors(readFileSync(join(ROOT, 'src/pages/shared/styles.css'), 'utf8'));
+  const colors = themeColors(readFileSync(join(ROOT, 'src/pages/shared/theme.css'), 'utf8'));
   let count = 0,
     fixable = 0,
     rewritten = 0;
