@@ -27,6 +27,7 @@ import type {
   FittedShip,
   GauntletConfig,
   GauntletFight,
+  GauntletUpgrade,
   ShipConfig,
   StopKind,
   Skill,
@@ -43,6 +44,9 @@ export type RunConfig = StopRules;
 const SEED_STEP = 7919;
 /** Sets the draws of what a win offers apart from those of the fight before it. */
 const OFFER_SEED = 0x5eed;
+
+/** Draws a number from 0 to 1 for the thing of this name: always the same one. */
+type Draw = (what: string) => number;
 
 /** One fight of a run: its rules, who comes, and where. */
 export type RunFight = GauntletFight & { stop: Stop; ship: ShipConfig; seed: number; number: number };
@@ -135,7 +139,8 @@ export class GauntletRun {
   /** Where it goes next, if there is no choice of that: the stop it flies to, or the only one that a way leads to from here. */
   get next(): Stop | null {
     if (this.over) return null;
-    const { to } = this.map[Math.max(0, this.won - 1)][this.path[Math.max(0, this.won - 1)]],
+    const last = Math.max(0, this.won - 1),
+      { to } = this.map[last][this.path[last]],
       place = this.path[this.won] ?? (to.length === 1 ? to[0] : undefined);
     return place === undefined ? null : this.map[this.won][place];
   }
@@ -256,31 +261,60 @@ export class GauntletRun {
     return back;
   }
 
-  /** The upgrades come in an order of their own for each seed, whatever was picked before or is new in the game: players with the same seed are offered the same, but for what they can't take any more. */
+  /** What there is to pick after this win: crew back if any is missing, then upgrades, and a graft besides. */
   private drawOffers(): Offer[] {
-    const {
-        fight: { stop, seed: fightSeed },
-      } = this,
-      seed =
-        ((fightSeed ^ OFFER_SEED) >>> 0) + (stop.kind === 'dock' ? 0 : this.rules.picks[stop.kind] - this.picksLeft);
-    const draw = (what: string): number => makeRng(parseInt(hashText(`${seed} ${what}`), 16))();
-    const place = new Map(this.rules.upgrades.map((u) => [u, draw(u.id)]));
-    const pool = this.rules.upgrades
-      .filter((u) => this.upgrades.filter((taken) => taken.id === u.id).length < u.limit && suits(this.ship, u))
-      .sort((a, b) => place.get(a)! - place.get(b)!);
-    const repair = this.missing(this.rules.repair);
+    const draw = this.offerDraws(),
+      repair = this.missing(this.rules.repair),
+      graft = this.offeredGraft(draw);
     const offers: Offer[] = repair ? [{ repair }] : [];
-    const signature = stop.kind === 'mission' || draw('signature:') < this.rules.signature ? this.signature : null,
-      { beaten } = this;
-    const graft = beaten && draw('graft:') < this.rules.graft ? this.graftOf(beaten) : null;
+    const room = Math.max(0, this.rules.choices - offers.length);
     offers.push(
-      ...[...(signature ? [signature] : []), ...pool]
-        .slice(0, Math.max(0, this.rules.choices - offers.length))
+      ...this.offeredUpgrades(draw)
+        .slice(0, room)
         .map((upgrade) => ({ upgrade })),
     );
     // (Nothing left to offer: the run still has to go on, and nobody has to take the graft.)
     if (!offers.length) offers.push({ repair: 0 });
     return graft ? [...offers, { upgrade: graft }] : offers;
+  }
+
+  /** The draws for these offers, from 0 to 1: one for each thing that may be offered, by its name, whatever else there is. */
+  private offerDraws(): Draw {
+    const { stop, seed: fightSeed } = this.fight,
+      picked = stop.kind === 'dock' ? 0 : this.rules.picks[stop.kind] - this.picksLeft,
+      seed = ((fightSeed ^ OFFER_SEED) >>> 0) + picked;
+    return (what) => makeRng(parseInt(hashText(`${seed} ${what}`), 16))();
+  }
+
+  /** What may be offered, the first of it first: the signature if it is drawn, then the upgrades that the ship can still take. */
+  private offeredUpgrades(draw: Draw): Fitting[] {
+    const signature = this.offeredSignature(draw),
+      upgrades = this.inDrawnOrder(draw).filter((u) => this.canTake(u));
+    return signature ? [signature, ...upgrades] : upgrades;
+  }
+
+  /** The upgrades come in an order of their own for each seed, whatever was picked before or is new in the game: players with the same seed are offered the same, but for what they can't take any more. */
+  private inDrawnOrder(draw: Draw): GauntletUpgrade[] {
+    const place = new Map(this.rules.upgrades.map((u) => [u, draw(u.id)]));
+    return [...this.rules.upgrades].sort((a, b) => place.get(a)! - place.get(b)!);
+  }
+
+  /** Is this upgrade of use to the ship, and not picked as often as it can be? */
+  private canTake(upgrade: GauntletUpgrade): boolean {
+    const taken = this.upgrades.filter((u) => u.id === upgrade.id).length;
+    return taken < upgrade.limit && suits(this.ship, upgrade);
+  }
+
+  /** The ship's signature, if it can still have that and it is drawn. A mission always offers it. */
+  private offeredSignature(draw: Draw): Fitting | null {
+    const isOffered = this.stop.kind === 'mission' || draw('signature:') < this.rules.signature;
+    return isOffered ? this.signature : null;
+  }
+
+  /** The special of the ship just beaten, if it is of use and drawn. */
+  private offeredGraft(draw: Draw): Fitting | null {
+    const { beaten } = this;
+    return beaten && draw('graft:') < this.rules.graft ? this.graftOf(beaten) : null;
   }
 
   /** The ship's signature, if it can still have that: not if it changes a special that a graft has replaced. */
@@ -302,16 +336,16 @@ export class GauntletRun {
 
   /** The special of the ship just beaten, in place of the one there is now, a graft too. Null if that is no use to this ship, or its signature needs its own special. */
   private graftOf(beaten: ShipConfig): Fitting | null {
-    const one = graftOf(beaten, this.config.campaign.blueprints.grafts.does[beaten.id]),
-      others = this.fitted.filter((u) => !u.graft);
-    if (
-      !one ||
-      this.fitted.some((u) => u.id === one.id) ||
-      others.some((u) => u.signature?.change.secondary) ||
-      !canGraft(this.base, others, one)
-    )
-      return null;
+    const one = graftOf(beaten, this.config.campaign.blueprints.grafts.does[beaten.id]);
+    if (!one || !this.hasUseFor(one)) return null;
     return { ...one, description: `${one.description}In place of your ${this.ship.secondary!.name || 'special'}` };
+  }
+
+  private hasUseFor(graft: Fitting): boolean {
+    const others = this.fitted.filter((u) => !u.graft),
+      hasItNow = this.fitted.some((u) => u.id === graft.id),
+      needsItsOwn = others.some((u) => u.signature?.change.secondary);
+    return !hasItNow && !needsItsOwn && canGraft(this.base, others, graft);
   }
 
   /** Take one of the offers, or one of the ways if there are none, and go on. Returns whether there was one to take. */
@@ -328,17 +362,23 @@ export class GauntletRun {
   private accept(offer: Offer): void {
     this.offers = [];
     this.picksLeft--;
-    if ('repair' in offer) {
-      this.crew += offer.repair;
-      if (offer.repair) this.repairs++;
-    } else {
-      this.upgrades.push(offer.upgrade);
-      const before = this.ship.crew;
-      this.ship = improved(this.base, this.fitted);
-      const { crew, crewMax = crew } = this.ship;
-      this.crew = Math.max(1, Math.min(crewMax, this.crew + Math.max(0, crew - before)));
-    }
+    if ('repair' in offer) this.repair(offer.repair);
+    else this.fit(offer.upgrade);
     this.goOn();
+  }
+
+  private repair(crew: number): void {
+    this.crew += crew;
+    if (crew) this.repairs++;
+  }
+
+  /** Builds this into the ship. If it has room for more crew then, they come along. */
+  private fit(upgrade: Fitting): void {
+    this.upgrades.push(upgrade);
+    const before = this.ship.crew;
+    this.ship = improved(this.base, this.fitted);
+    const { crew, crewMax = crew } = this.ship;
+    this.crew = Math.max(1, Math.min(crewMax, this.crew + Math.max(0, crew - before)));
   }
 }
 
@@ -398,30 +438,34 @@ export function withRun(runs: readonly RunRecord[], run: RunRecord): RunRecord[]
 
 /** The runs in a saved list, without whatever makes no sense in it. */
 export function parseRuns(text: string | null): RunRecord[] {
-  let saved: unknown;
-  try {
-    saved = JSON.parse(text ?? 'null');
-  } catch {
-    saved = null;
-  }
+  const saved = parsed(text);
   if (!Array.isArray(saved)) return [];
-  const count = (n: unknown): n is number => Number.isSafeInteger(n) && (n as number) >= 0;
-  const ids = (list: unknown): list is string[] => Array.isArray(list) && list.every((id) => typeof id === 'string');
-  return saved
-    .flatMap((r: Partial<RunRecord> | null) =>
-      r && typeof r.ship === 'string' && count(r.at) && count(r.points) && count(r.won) && count(r.of)
-        ? [
-            {
-              at: r.at,
-              ship: r.ship,
-              points: r.points,
-              won: r.won,
-              of: r.of,
-              upgrades: ids(r.upgrades) ? r.upgrades : [],
-              repairs: count(r.repairs) ? r.repairs : 0,
-            },
-          ]
-        : [],
-    )
-    .reduce<RunRecord[]>(withRun, []);
+  return saved.flatMap((r: Partial<RunRecord> | null) => savedRun(r) ?? []).reduce<RunRecord[]>(withRun, []);
 }
+
+/** What this JSON says, or null if it is none. */
+function parsed(text: string | null): unknown {
+  try {
+    return JSON.parse(text ?? 'null');
+  } catch {
+    return null;
+  }
+}
+
+/** A run as it was saved, or null if it makes no sense. Upgrades or repairs that make none count as none. */
+function savedRun(r: Partial<RunRecord> | null): RunRecord | null {
+  if (!r || typeof r.ship !== 'string' || !isCount(r.at) || !isCount(r.points) || !isCount(r.won) || !isCount(r.of))
+    return null;
+  return {
+    at: r.at,
+    ship: r.ship,
+    points: r.points,
+    won: r.won,
+    of: r.of,
+    upgrades: areIds(r.upgrades) ? r.upgrades : [],
+    repairs: isCount(r.repairs) ? r.repairs : 0,
+  };
+}
+
+const isCount = (n: unknown): n is number => Number.isSafeInteger(n) && (n as number) >= 0;
+const areIds = (list: unknown): list is string[] => Array.isArray(list) && list.every((id) => typeof id === 'string');
