@@ -1,7 +1,7 @@
 // Every hull style, by the name a ship's `model.type` uses. Each is built in its own
 // file here (see kit.ts for the contract and shared helpers). To add one: write
 // src/render/models/hulls/<type>.ts, add it below and in src/config/hull-names.ts, and use <type> in a ship file. Preview it at
-// /tools/ship-gallery.html?only=<ship id>.
+// /tools/model-gallery.html?only=<ship id>.
 
 import { cruiser } from './cruiser.ts';
 import { carrier } from './carrier.ts';

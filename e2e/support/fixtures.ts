@@ -2,6 +2,7 @@
 import { test as base, expect } from '@playwright/test';
 import type { BrowserContext, Locator, Page } from '@playwright/test';
 import { chanceSeed } from '../../unit/support/chance-seed.ts';
+import { exportTweaks } from '../../src/config/tweaks.ts';
 import type { NetLink } from '../../src/online/net.ts';
 import type { TweakFiles } from '../../src/config/types.ts';
 
@@ -176,6 +177,13 @@ export async function hold(page: Page, button: Locator): Promise<void> {
   });
   await page.mouse.up();
 }
+
+/** From every page load: these tweaks are saved in the browser. */
+export const savedBeforeLoad = (page: Page, files: object) =>
+  page.addInitScript(([key, value]) => localStorage.setItem(key, value), [
+    TWEAKS_KEY,
+    JSON.stringify(exportTweaks(files as Parameters<typeof exportTweaks>[0])),
+  ] as const);
 
 /**
  * Before a page is opened that draws, in a test that never looks at a pixel: three.js

@@ -147,9 +147,16 @@ function cableFor(e: Wreck): THREE.InstancedMesh {
   return cable;
 }
 
+/** The dead ship itself, a unit in size, and the lights on it that flicker. */
+export function wreckModel(color: Color): { body: THREE.Group; lamps: THREE.MeshBasicMaterial[] } {
+  const body = new THREE.Group();
+  addWreck(body);
+  return { body, lamps: addLamps(body, color) };
+}
+
 export class WreckView implements EntityView<Wreck> {
   obj = new THREE.Group();
-  hull = new THREE.Group();
+  hull: THREE.Group;
   /** The cable, drawn where it is and not where the wreck is. */
   readonly cable: THREE.InstancedMesh;
   private readonly lamps: THREE.MeshBasicMaterial[];
@@ -163,14 +170,12 @@ export class WreckView implements EntityView<Wreck> {
 
   constructor(host: ViewHost, e: Wreck) {
     this.host = host;
-    const body = this.hull;
-    addWreck(body);
-    this.lamps = addLamps(body, e.spec.color);
+    ({ body: this.hull, lamps: this.lamps } = wreckModel(e.spec.color));
     addBits(this.bits, makeRng(e.id));
-    for (const one of [body, this.bits]) one.scale.setScalar(e.r);
+    for (const one of [this.hull, this.bits]) one.scale.setScalar(e.r);
     this.reach = reachRing(e);
     this.cable = cableFor(e);
-    this.obj.add(body, this.bits, this.reach, this.cable);
+    this.obj.add(this.hull, this.bits, this.reach, this.cable);
     host.root.add(this.obj);
   }
 

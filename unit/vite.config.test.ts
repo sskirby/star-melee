@@ -178,7 +178,7 @@ test('what the page loads at the start leaves out the config editor, with the no
 const NEEDS = {
   'index.html': ['/index.ts', '/shared/styles.css'],
   'arena.html': ['/arena.tsx', '/shared/styles.css'],
-  'tools/ship-gallery.html': ['/tools/ship-gallery.ts', '/tools/tools.css'],
+  'tools/model-gallery.html': ['/tools/model-gallery.tsx', '/tools/tools.css'],
   'tools/sound-board.html': ['/tools/sound-board.ts', '/tools/tools.css'],
   'tools/usage.html': ['/tools/usage.tsx', '/tools/tools.css'],
 };
@@ -191,7 +191,7 @@ const site = once(async () => {
   return siteFolder;
 });
 
-test('the hull gallery and the sound board are built where the game is', async () => {
+test('the model gallery and the sound board are built where the game is', async () => {
   const folder = await site();
   assert.deepEqual(
     PAGES.filter((page) => !existsSync(path.join(folder, page))),
@@ -221,7 +221,7 @@ test("the game's page says which release it is, as its code has it", async () =>
   assert.deepEqual({ id, at }, { id: codeId, at: Number(codeAt) });
 });
 
-test('the hull gallery and the sound board know the build that they are in, without which none of their code runs', async () => {
+test('the model gallery and the sound board know the build that they are in, without which none of their code runs', async () => {
   const code = scriptsIn(path.join(await site(), 'tools/assets'));
   assert.deepEqual(code.match(/__(RELEASE|BUILT|RULES|BALANCE)__/g), null);
 });

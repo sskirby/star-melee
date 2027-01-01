@@ -995,6 +995,8 @@ export const PROJECTILE_SCALE: Record<string, number> = {
   disruptor: 1,
   flame: 0.8,
 };
+/** Every look of a projectile that has a model: the rest are glowing bolts. */
+export const PROJECTILE_LOOKS: readonly string[] = Object.keys(projectiles);
 export const DRONE_TYPES = Object.keys(drones) as DroneType[];
 
 const protos = new Map<string, THREE.Object3D>();

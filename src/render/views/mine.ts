@@ -12,6 +12,7 @@ import { grown } from '../../sim/hazards/launch.ts';
 import type { EntityView, ViewHost } from './view.ts';
 import type { Mine, World } from '../../sim/world/world.ts';
 import { hot } from '../fx/shaders.ts';
+import type { Color } from '../../config/types.ts';
 
 /** How strongly the ring shows while the mine sleeps, and at most once it is set off. */
 const FAINT = 0.24,
@@ -41,9 +42,20 @@ const eachWay = (make: () => THREE.BufferGeometry, far: number) =>
       .translate(way.x * far, way.y * far, way.z * far),
   );
 
+/** The mine itself, a unit in size, and what its lights are made of. */
+export function mineModel(color: Color): { body: THREE.Group; light: THREE.MeshBasicMaterial } {
+  const body = new THREE.Group(),
+    light = new THREE.MeshBasicMaterial({ color: hot(color, 1.8) });
+  body.add(
+    new THREE.Mesh(joined([new THREE.SphereGeometry(0.72, 18, 12), ...eachWay(horn, 0.82)]), kit.hull('#59606e')),
+    new THREE.Mesh(joined([new THREE.TorusGeometry(0.72, 0.06, 6, 24), ...eachWay(lamp, 1.04)]), light),
+  );
+  return { body, light };
+}
+
 export class MineView implements EntityView<Mine> {
   obj = new THREE.Group();
-  private readonly body = new THREE.Group();
+  private readonly body: THREE.Group;
   private readonly light: THREE.MeshBasicMaterial;
   private readonly ring: THREE.MeshBasicMaterial;
   private readonly flame: LaunchFlame;
@@ -51,11 +63,7 @@ export class MineView implements EntityView<Mine> {
   constructor(host: ViewHost, e: Mine) {
     this.flame = new LaunchFlame(host);
     const { color, trigger } = e.spec;
-    this.light = new THREE.MeshBasicMaterial({ color: hot(color, 1.8) });
-    this.body.add(
-      new THREE.Mesh(joined([new THREE.SphereGeometry(0.72, 18, 12), ...eachWay(horn, 0.82)]), kit.hull('#59606e')),
-      new THREE.Mesh(joined([new THREE.TorusGeometry(0.72, 0.06, 6, 24), ...eachWay(lamp, 1.04)]), this.light),
-    );
+    ({ body: this.body, light: this.light } = mineModel(color));
     this.body.scale.setScalar(e.r);
     this.ring = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: FAINT, depthWrite: false });
     this.obj.add(

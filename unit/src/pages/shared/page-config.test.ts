@@ -1,4 +1,4 @@
-// The config that the hull gallery and the sound board show (src/pages/shared/page-config.ts).
+// The config that the model gallery and the sound board show (src/pages/shared/page-config.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { memoryStorage } from '../../../support/helpers.ts';

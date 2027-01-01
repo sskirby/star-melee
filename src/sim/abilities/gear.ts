@@ -9,7 +9,8 @@ import type { World } from '../world/world.ts';
 import { spawnProjectile } from '../projectile/projectile.ts';
 import type { ProjectileLaunch } from '../projectile/projectile.ts';
 
-const MINE_COLOR = '#ffb347';
+/** The colour of the mines that a ship leaves. */
+export const MINE_COLOR = '#ffb347';
 const MINE_RADIUS = 9;
 const FIRE_COLOR = '#ff7a2a';
 

@@ -237,7 +237,7 @@ export function keepPrivate(address: string): void {
   if (/[.:]/.test(host)) privateParts.add(host);
 }
 
-/** Any text with the names of players' own ships taken out (also of the hull gallery's address: ?only=), and invite codes: of an address, or of PeerJS's name for a room (net.json roomPrefix + CODE), which its errors quote. */
+/** Any text with the names of players' own ships taken out (also of the model gallery's address: ?only=), and invite codes: of an address, or of PeerJS's name for a room (net.json roomPrefix + CODE), which its errors quote. */
 function withoutPrivate(text: string): string {
   for (const part of privateParts) text = text.replaceAll(part, '(private)');
   return (text.includes('join=') ? withoutInviteCode(text) : text)

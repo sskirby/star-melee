@@ -657,3 +657,24 @@ test('of the camera shake, only that a player set it themselves otherwise is tol
   setSetting('cameraShake', false);
   assert.deepEqual(changedSettings(), { cameraShake: false });
 });
+
+/** The link to the model gallery, if there is one. */
+const galleryLink = (p: BareGame) => p.html('id="settings"').includes('href="tools/model-gallery.html"');
+
+test('the settings over the menu lead to the model gallery', async () => {
+  assert.ok(galleryLink(await settingsOverMenu()));
+});
+
+test('the settings over a paused fight do not lead to the model gallery, which would end it', async () => {
+  const p = await paused();
+  p.game.openSidePage('settings');
+  assert.ok(!galleryLink(p));
+});
+
+test('the settings of someone online do not lead to the model gallery, which would end the connection', async () => {
+  const p = await openGame();
+  p.goOnline();
+  p.game.openSidePage('settings');
+  assert.ok(p.shows('settings'));
+  assert.ok(!galleryLink(p));
+});

@@ -36,14 +36,14 @@ One ship: how it flies, fights and looks. Any field it leaves out takes its defa
 | `thrust` | Acceleration under thrust, in units per second². It is more in the central body's slingshot zone. |
 | `maxSpeed` | Top speed under thrust. Gravity (and thrust in the central body's slingshot zone) can take it faster. |
 | `turnRate` | Turn rate, in degrees per second. |
-| `model` | How it looks: { type (the hull; every one is in the hull gallery, tools/ship-gallery.html), color (hull), accent (trim and glowing details), engine (flames), windows (optional), scale }. |
+| `model` | How it looks: { type (the hull; every one is in the model gallery, tools/model-gallery.html), color (hull), accent (trim and glowing details), engine (flames), windows (optional), scale }. |
 | `ai` | Settings for the computer pilot: { preferredRange (the distance it tries to fight at), savesLongShots (optional) }. |
 | `primary` | The first ability: { type, ... }. Its fields depend on its type. |
 | `secondary` | The second (special) ability: { type, ... }. Its fields depend on its type. |
 | `signature` | An improvement that only this ship can get, in the campaign and the gauntlet: something new that it can do. In the campaign it takes the room of 1. Leave it out for a ship without one. |
 | `energy.max` | Battery size. |
 | `energy.regenPerSecond` | Energy regained per second. |
-| `model.type` | Which hull to build. The hull gallery (the link above a ship file in the editor, or tools/ship-gallery.html) shows every one by this name. |
+| `model.type` | Which hull to build. The model gallery (the link above a ship file in the editor, or tools/model-gallery.html) shows every one by this name. |
 | `model.color` | Hull colour (#hex). |
 | `model.accent` | Trim and glowing details (#hex). |
 | `model.engine` | Engine flames and glow (#hex). |

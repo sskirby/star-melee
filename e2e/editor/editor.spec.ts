@@ -10,25 +10,21 @@ import {
   waitForGame,
   editorText,
   setEditorText,
+  savedBeforeLoad,
   savedTweaks,
   pickedShip,
   scrollTo,
   stopDrawing,
   tick,
-  TWEAKS_KEY,
   toEditor,
 } from '../support/fixtures.ts';
 import { holdBack } from '../support/fakes/held-download.ts';
 import { noWebGl } from '../support/fakes/no-webgl.ts';
 import { readFile } from 'node:fs/promises';
-import { loadConfig } from '../../src/config/config.ts';
 import { CONFIG_VERSION } from '../../src/config/migrations.ts';
-import { readShipped } from '../../src/config/shipped-config.ts';
-import { exportTweaks } from '../../src/config/tweaks.ts';
 import type { Browser, Locator, Page } from '@playwright/test';
 
 const TALON = 'config/ships/talon_interceptor.json';
-const SHIPS = loadConfig(readShipped).ships;
 
 // Each Save & reload starts the game again (planet textures, ship models), which takes
 // several seconds on CI's software GL; some tests here reload three times.
@@ -52,13 +48,6 @@ const editText = async (page: Page, edit: (text: string) => string) =>
   setEditorText(page, edit(await editorText(page)));
 const withCrew = (text: string, crew: number) => text.replace(/"crew": \d+/, `"crew": ${crew}`);
 const scrolled = (page: Page, selector: string) => page.locator(selector).evaluate((el) => el.scrollTop);
-
-/** From every page load: these tweaks are saved in the browser. */
-const savedBeforeLoad = (page: Page, files: object) =>
-  page.addInitScript(([key, value]) => localStorage.setItem(key, value), [
-    TWEAKS_KEY,
-    JSON.stringify(exportTweaks(files as Parameters<typeof exportTweaks>[0])),
-  ] as const);
 
 /** This text as a file of JSON, as a file input takes it. */
 const jsonFile = (text: string, name = 'tweaks.json') => ({
@@ -789,12 +778,12 @@ test('the editor explains the field under the cursor', async ({ page }) => {
   await expect(help.locator('.doc')).toContainText('degrees per second');
 });
 
-test('a ship file links to the hull gallery, which shows the saved tweaks', async ({ page, context }) => {
+test('a ship file links to the model gallery, which shows the saved tweaks', async ({ page, context }) => {
   await noPixels(context);
   await openGame(page, { tweaks: { [TALON]: { name: 'My Talon' } } });
   await openEditor(page, TALON);
   const [gallery] = await Promise.all([context.waitForEvent('page'), page.click('#tweaks .preview')]);
-  await expect(gallery.locator('#labels')).toContainText('My Talon', { timeout: 60_000 });
+  await expect(gallery.locator('.model-name', { hasText: 'My Talon' })).toBeVisible({ timeout: 60_000 });
   await expect(gallery.locator('#note')).toHaveText('With your saved config tweaks.');
 });
 
@@ -806,130 +795,6 @@ test('the sound file links to the sound board, which plays the recipes', async (
   await expect(board.locator('.card .stats').first()).toContainText('peak');
   await selectFile(page, 'config/game.json');
   await expect(page.locator('#tweaks .preview')).toBeHidden();
-});
-
-/** The hull gallery with one ship alone. */
-async function oneHull(page: Page, id: string) {
-  await noPixels(page);
-  await page.goto(`tools/ship-gallery.html?spin=0&only=${id}`);
-  await showsHull(page, id);
-}
-
-async function showsHull(page: Page, id: string) {
-  await expect(page.locator('#labels')).toContainText(SHIPS.find((s) => s.id === id)!.name, { timeout: 60_000 });
-  await expect(page).toHaveURL((url) => url.searchParams.get('only') === id); // (what a reload, or a shared link, shows)
-}
-
-const shipAfter = (id: string) => SHIPS[(SHIPS.findIndex((s) => s.id === id) + 1) % SHIPS.length].id;
-
-/** Every ship's name in the hull gallery, with where it stands. */
-const hullLabels = (page: Page) =>
-  page
-    .locator('#labels div')
-    .evaluateAll((all) => all.map((l) => ({ name: l.textContent, ...l.getBoundingClientRect().toJSON() })));
-
-/** The names of the ships whose label is not all on the screen above `floor`. */
-const namesOutOfSight = (labels: Awaited<ReturnType<typeof hullLabels>>, width: number, floor: number) =>
-  labels.filter((r) => r.left < 0 || r.right > width || r.top < 0 || r.bottom > floor).map((r) => r.name);
-
-// (With saved tweaks, so that the note has a line under the ships; and an address that names a ship that is gone, which shows them all.)
-for (const [width, height] of [
-  [1024, 650],
-  [667, 311],
-]) {
-  test(`every name in the hull gallery is on screen, above the note, at ${width}x${height}`, async ({ page }) => {
-    await page.setViewportSize({ width, height });
-    await savedBeforeLoad(page, { [TALON]: { crew: 31 } });
-    await noPixels(page);
-    await page.goto('tools/ship-gallery.html?spin=0&only=gone');
-    await expect(page.locator('#labels div').last()).toHaveAttribute('style', /left/, { timeout: 60_000 });
-    const floor = (await page.locator('#note').boundingBox())!.y;
-    const labels = await hullLabels(page);
-    expect(labels.length).toBeGreaterThan(30);
-    expect(namesOutOfSight(labels, width, floor)).toEqual([]);
-  });
-}
-
-test.describe('the hull gallery on a phone', () => {
-  test.use({ viewport: { width: 667, height: 311 }, hasTouch: true, isMobile: true });
-
-  test('buttons show the next ship and the previous one', async ({ page }) => {
-    await oneHull(page, 'talon_interceptor');
-    await page.getByRole('button', { name: 'Next ship' }).tap();
-    await showsHull(page, shipAfter('talon_interceptor'));
-    await page.getByRole('button', { name: 'Previous ship' }).tap();
-    await showsHull(page, 'talon_interceptor');
-  });
-
-  test('a second finger opens no ship', async ({ page }) => {
-    const opened = await twoHulls(page);
-    const [x, y] = await hullSpot(page, 'talon_interceptor');
-    const wedge = await hullSpot(page, 'dominion_wedge');
-    const resting = { x: 5, y: 150, id: 1 }; // (beside the ships, and lifted last, as the ids say)
-    const touch = await page.context().newCDPSession(page);
-    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [resting] });
-    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [resting, { x, y, id: 0 }] });
-    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    await page.touchscreen.tap(...wedge);
-    await showsHull(page, 'dominion_wedge');
-    expect(opened).toEqual(['dominion_wedge']);
-  });
-});
-
-test('the right and left keys show the next ship and the previous one in the hull gallery', async ({ page }) => {
-  await oneHull(page, 'talon_interceptor');
-  await page.keyboard.press('ArrowRight');
-  await showsHull(page, shipAfter('talon_interceptor'));
-  await page.keyboard.press('ArrowLeft');
-  await showsHull(page, 'talon_interceptor');
-});
-
-/** The hull gallery with a Talon Interceptor and a Dominion Wedge. Gives the ships that are opened alone from then on. */
-async function twoHulls(page: Page): Promise<string[]> {
-  await noPixels(page);
-  await page.goto('tools/ship-gallery.html?spin=0&only=talon_interceptor,dominion_wedge');
-  await expect(page.locator('#labels div').last()).toHaveAttribute('style', /left/, { timeout: 60_000 });
-  const opened: string[] = [];
-  page.on('request', (r) => {
-    if (r.isNavigationRequest()) opened.push(new URL(r.url()).searchParams.get('only')!);
-  });
-  return opened;
-}
-
-/** Where a ship of the gallery is, by its name under it. */
-async function hullSpot(page: Page, id: string) {
-  const name = SHIPS.find((s) => s.id === id)!.name;
-  const box = (await page.locator('#labels div', { hasText: name }).boundingBox())!;
-  return [box.x + box.width / 2, box.y - 20] as const;
-}
-
-// (The gallery is slow to open, so these tests try all that should open nothing at once.)
-test('only the left button, without a drag, opens a ship of the hull gallery alone', async ({ page }) => {
-  const opened = await twoHulls(page);
-  const talon = await hullSpot(page, 'talon_interceptor'),
-    wedge = await hullSpot(page, 'dominion_wedge');
-  await page.mouse.click(...talon, { button: 'right' });
-  await page.mouse.click(...talon, { button: 'middle' });
-  await page.mouse.move(talon[0] - 40, talon[1]);
-  await page.mouse.down();
-  await page.mouse.move(...talon);
-  await page.mouse.up();
-  await page.mouse.down();
-  await page.mouse.down({ button: 'right' });
-  await page.mouse.up();
-  await page.mouse.up({ button: 'right' });
-  await page.mouse.click(...wedge);
-  await showsHull(page, 'dominion_wedge');
-  expect(opened).toEqual(['dominion_wedge']);
-});
-
-test('the hull gallery shows a planet type that a tweak adds without any colours', async ({ page }) => {
-  await savedBeforeLoad(page, {
-    'config/game.json': { variety: { centralBodyTypes: [{ type: 'mine_own' }] } },
-  });
-  await noPixels(page);
-  await page.goto('tools/ship-gallery.html?planets');
-  await expect(page.locator('#labels')).toHaveText('mine_own', { timeout: 60_000 });
 });
 
 test('the sound board compares with the default only a sound of the game that a tweak changes', async ({ page }) => {

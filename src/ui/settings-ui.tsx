@@ -223,6 +223,18 @@ function Tweaks({ g }: GameProps) {
   );
 }
 
+/** The way to the page with every model in the game. Only over the menu and not online, as it leaves the game. */
+const GalleryLink = ({ g }: GameProps) =>
+  g.overlay === 'menu' && !g.online ? (
+    <a
+      id="gallery-link"
+      href="tools/model-gallery.html"
+      className="rounded-md border border-edge bg-btn px-3 py-1 font-bold whitespace-nowrap text-ink no-underline hover:border-edge-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+    >
+      Model gallery
+    </a>
+  ) : null;
+
 /** Draw this again as the system begins or ends to ask for less motion. */
 function useRedrawWithMotion(): void {
   const [, redraw] = useState(0);
@@ -316,15 +328,18 @@ export function SettingsPage({ g, wait }: GameProps & { wait?: ReactNode }) {
           </div>
         </Section>
       </div>
-      <p className="m-0 shrink-0 text-xs opacity-65">
-        Saved in this browser. Online, every player has their own.
-        {g.overlay !== 'menu' && tweaksOf(g) && (
-          <span id="tweaks-on" className="text-gold">
-            {' '}
-            {tweaksOnNote(g)}
-          </span>
-        )}
-      </p>
+      <div className="flex shrink-0 items-center justify-center gap-4 text-xs">
+        <p className="m-0 opacity-65">
+          Saved in this browser. Online, every player has their own.
+          {g.overlay !== 'menu' && tweaksOf(g) && (
+            <span id="tweaks-on" className="text-gold">
+              {' '}
+              {tweaksOnNote(g)}
+            </span>
+          )}
+        </p>
+        <GalleryLink g={g} />
+      </div>
       <Tweaks g={g} />
     </SidePage>
   );

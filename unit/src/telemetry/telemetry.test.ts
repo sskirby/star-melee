@@ -97,7 +97,7 @@ test('only online matches have online numbers', () => {
 for (const page of [
   'src/pages/index.ts',
   'src/pages/arena.tsx',
-  'src/pages/tools/ship-gallery.ts',
+  'src/pages/tools/model-gallery.tsx',
   'src/pages/tools/sound-board.ts',
   'src/pages/tools/usage.tsx',
 ]) {
