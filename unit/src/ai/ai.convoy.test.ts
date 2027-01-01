@@ -11,7 +11,7 @@ import { damageTransport } from '../../../src/sim/convoy.ts';
 import { arcsOnTo } from '../../../src/sim/beams.ts';
 import { spawnProjectile } from '../../../src/sim/projectiles.ts';
 import type { ShipConfig } from '../../../src/config/types.ts';
-import { byId, run, weightless, withAbility, seated } from '../sim/arena.ts';
+import { byId, run, still, weightless, withAbility, seated } from '../sim/arena.ts';
 import { ability, readJson } from '../../support/helpers.ts';
 import { battle, until } from '../sim/convoy.set-up.ts';
 
@@ -40,6 +40,35 @@ test("every ship can hurt a transport, and an escort's own weapons do nothing to
       for (let k = 0; k < 120 * 15 && t.hp === 1000; k++) w.step(side ? [{}, { primary: true }] : [pilot.update(), {}]);
       assert.equal(t.hp < 1000, side === 0, `${cfg.id} of side ${side}`);
     }
+});
+
+/** A computer Basilica Dreadnought at rest here, its prow on a transport that flies to the right this fast. */
+function facingTransport(
+  x: number,
+  y: number,
+  speed: number,
+): { w: World; me: World['ships'][0]; rams: () => boolean } {
+  const w = new World(still, seated([byId('basilica_dreadnought'), B], { sides: [0, 1] }), {
+      seed: 2,
+      convoy: { side: 1, count: 1, spec: { ...spec, hp: 1e6, first: 0 } },
+    }),
+    [me, escort] = w.ships;
+  run(w, 0.1);
+  const [t] = w.transports;
+  Object.assign(t, { x: -1228, y: 490, vx: speed, vy: 0 });
+  Object.assign(escort, { x: 1500, y: -1000 });
+  Object.assign(me, { x, y, vx: 0, vy: 0, angle: w.arena.bearing({ x, y }, t), energy: me.cfg.energy.max });
+  return { w, me, rams: () => new AIPilot(w, me, 'hard').update().secondary };
+}
+
+test('the computer Basilica Dreadnought rams a transport that gravity would pull out of its way, but does not', () => {
+  assert.equal(facingTransport(-1228, 340, 110).rams(), true);
+});
+
+test('the computer Basilica Dreadnought does not count on a tear to slow a transport', () => {
+  const { w, me, rams } = facingTransport(-1600, 340, 110);
+  w.zones.push({ x: -1228, y: 490, vx: 0, vy: 0, radius: 400, pace: 0.2, owner: me } as World['zones'][number]);
+  assert.equal(rams(), false);
 });
 
 /** A shot of the escort's right beside this ship. */
