@@ -20,10 +20,10 @@ async function resizeTo(page: Page, width: number, height: number): Promise<void
  */
 async function startFight(
   page: Page,
-  { seen = true, reflections = seen }: { seen?: boolean; reflections?: boolean } = {},
+  { seen = true, reflections = seen, query }: { seen?: boolean; reflections?: boolean; query?: string } = {},
 ): Promise<void> {
   if (!reflections) await noReflections(page);
-  await openGame(page);
+  await openGame(page, { query });
   await page.evaluate((seen) => {
     const k = window.starMelee,
       { composer } = k.renderer,
@@ -838,4 +838,122 @@ test('a config that asks for the most stars and explosions it may still draws, w
   expect(made.particles).toBe(4000);
   expect(made.puffs).toBeLessThan(500);
   expect(made.blasts).toBeLessThanOrEqual(50);
+});
+
+test('the smoothed picture is copied out once a frame, without its depths, however many copies of the arena are drawn', async ({
+  page,
+}) => {
+  await noPixels(page);
+  await startFight(page);
+  const { resolves, scenes, colours } = await page.evaluate(() => {
+    const { renderer: r } = window.starMelee,
+      ctx = r.gl.getContext() as WebGL2RenderingContext,
+      resolves: number[] = [];
+    let scenes = 0;
+    const render = r.gl.render.bind(r.gl);
+    ctx.blitFramebuffer = (...args) => {
+      resolves.push(args[8]);
+    };
+    r.gl.render = (scene, camera) => {
+      if (scene === r.scene) scenes++;
+      render(scene, camera);
+    };
+    r.composer.render(0);
+    return { resolves, scenes, colours: ctx.COLOR_BUFFER_BIT };
+  });
+  expect(scenes, 'copies of the arena drawn').toBeGreaterThan(1);
+  expect(resolves, 'what each resolve copies').toEqual([colours]);
+});
+
+test('every frame is drawn into the same smoothed buffer', async ({ page }) => {
+  await noPixels(page);
+  await startFight(page);
+  const made = await page.evaluate(() => {
+    const { renderer: r } = window.starMelee,
+      ctx = r.gl.getContext() as WebGL2RenderingContext,
+      made: number[] = [];
+    const store = ctx.renderbufferStorageMultisample.bind(ctx);
+    ctx.renderbufferStorageMultisample = (...args) => {
+      made.push(args[1]);
+      store(...args);
+    };
+    r.composer.setSize(300, 180); // (which has it made again)
+    for (let i = 0; i < 3; i++) r.composer.render(0);
+    return made;
+  });
+  expect(made, 'samples of its colours and of its depths').toEqual([4, 4]);
+});
+
+test('low detail draws no glow', async ({ page }) => {
+  await noPixels(page);
+  await startFight(page, { query: '?quality=low' });
+  const passes = await page.evaluate(() => {
+    const { renderer: r } = window.starMelee,
+      render = r.gl.render.bind(r.gl);
+    let passes = 0;
+    r.gl.render = (scene, camera) => {
+      if (scene !== r.scene && scene !== r.bgScene) passes++;
+      render(scene, camera);
+    };
+    r.composer.render(0);
+    return passes;
+  });
+  expect(passes, 'only the one that puts the picture on the screen').toBe(1);
+});
+
+/** Light a flash in the middle of the view, whose shader is built. */
+async function startFlash(page: Page): Promise<void> {
+  await startFight(page, { seen: false });
+  await page.evaluate(() => {
+    const { renderer: r } = window.starMelee;
+    r.flash(r.view.x, r.view.y, 200, '#ffffff', 9);
+    window.unpainted(() => r.composer.render(0));
+  });
+}
+
+test('what is bright glows', async ({ page }) => {
+  await startFlash(page);
+  const [without, glowing] = await page.evaluate(() => {
+    const { renderer: r } = window.starMelee,
+      ctx = r.gl.getContext();
+    /** All the light in the picture. */
+    const light = (strength: number) => {
+      r.glowPass.strength = strength;
+      r.composer.render(0);
+      const { drawingBufferWidth: w, drawingBufferHeight: h } = ctx,
+        pixels = new Uint8Array(4 * w * h);
+      ctx.readPixels(0, 0, w, h, ctx.RGBA, ctx.UNSIGNED_BYTE, pixels);
+      return pixels.reduce((sum, v, i) => (i % 4 < 3 ? sum + v : sum), 0);
+    };
+    return [light(0), light(3)];
+  });
+  expect(glowing).toBeGreaterThan(without * 1.1);
+});
+
+test('the glow is worked out without adding it to the frame, as the last pass does that', async ({ page }) => {
+  await startFlash(page);
+  const { lit, changed } = await page.evaluate(() => {
+    const { renderer: r } = window.starMelee,
+      { glowPass, composer } = r,
+      frame = () => {
+        const buffer = composer.readBuffer,
+          pixels = new Uint16Array(4 * buffer.width * buffer.height);
+        r.gl.readRenderTargetPixels(buffer, 0, 0, buffer.width, buffer.height, pixels);
+        return pixels;
+      };
+    let changed = -1,
+      lit = 0;
+    const render = glowPass.render.bind(glowPass);
+    glowPass.strength = 3;
+    glowPass.render = (...args) => {
+      const before = frame();
+      render(...args);
+      changed = frame().filter((v, i) => v !== before[i]).length;
+      lit = before.filter((v) => v > 0).length;
+    };
+    composer.render(0);
+    return { lit, changed };
+  });
+  expect(lit, 'there is a picture in it').toBeGreaterThan(1000);
+  expect(changed).toBe(0);
 });
