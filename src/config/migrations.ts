@@ -3,7 +3,8 @@
 // Saved and exported tweaks are stamped with CONFIG_VERSION. When the game loads
 // tweaks from an older version, it runs every migration newer than that, in
 // order, then saves the result with the current version. A tweak a migration
-// can't carry over is dropped and the player sees a warning saying which.
+// can't carry over is dropped and the player sees a warning saying which. Tweaks
+// from before FIRST_VERSION are all dropped, with a warning too.
 //
 // When you rename, move or remove a config field (or a file), add one entry to
 // the END of MIGRATIONS. That bumps CONFIG_VERSION by itself. Never edit or
@@ -48,19 +49,19 @@ export interface MigrateResult {
   changed: boolean;
   /** Made by a newer build than this one. */
   newer?: boolean;
-  /** Made before FIRST_VERSION. */
+  /** Made before FIRST_VERSION, or without saying a version. */
   older?: boolean;
 }
 
 /** Bring tweaks saved at `version` up to the current format. */
 export function migrateTweaks(
   files: TweakFiles | null | undefined,
-  version = 0,
+  version: unknown,
   migrations = MIGRATIONS,
 ): MigrateResult {
   const current = FIRST_VERSION + migrations.length;
   const warnings: string[] = [];
-  if (!Number.isInteger(version) || version < FIRST_VERSION) return tooOld(current);
+  if (!isVersion(version) || version < FIRST_VERSION) return tooOld(current);
   if (version > current) {
     return {
       files: {},
@@ -93,12 +94,15 @@ export function migrateTweaks(
   return { files: out, version: current, warnings, changed: version !== current };
 }
 
-/** Nothing is left of tweaks from before FIRST_VERSION. */
+/** A whole number? What is saved, imported or sent can say anything. */
+const isVersion = (version: unknown): version is number => Number.isInteger(version);
+
+/** Nothing is left of tweaks from before FIRST_VERSION, or that don't say their version. */
 const tooOld = (current: number): MigrateResult => ({
   files: {},
   version: current,
   warnings: [
-    "Your saved config tweaks were made for a much older version of the game, which this one can't read, so they were removed.",
+    "Your saved config tweaks were made for a much older version of the game, which this one can't read, so they no longer count.",
   ],
   changed: true,
   older: true,

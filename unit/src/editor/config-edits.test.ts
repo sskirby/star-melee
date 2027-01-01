@@ -686,8 +686,8 @@ test('importing tweaks with keys in them says that those are left out, before pl
   const b = new Browser(),
     tab = b.edit(TALON);
   await tab.import(exported({ 'config/controls.json': { pause: 'KeyP' }, [TALON]: { crew: 30 } }));
-  assert.ok(tab.said.startsWith('Imported. These were made for an older config format: '), tab.said);
-  assertSaid(tab, 'The keys are picked on the Settings page now', 'Press Save & reload to play with them.');
+  assert.ok(tab.said.startsWith('Imported. The keys are picked on the Settings page now'), tab.said);
+  assertSaid(tab, 'Press Save & reload to play with them.');
   assert.deepEqual(b.tweaks(), { [TALON]: { crew: 30 } });
   assert.ok(tab.shown.includes('"crew": 30'), tab.shown);
   tab.saveAndReload();

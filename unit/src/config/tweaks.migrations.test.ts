@@ -2,7 +2,14 @@
 // does: tweaks.<subject>.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CONFIG_VERSION, FIRST_VERSION, MIGRATIONS, migrateTweaks } from '../../../src/config/migrations.ts';
+import {
+  CONFIG_VERSION,
+  FIRST_VERSION,
+  MIGRATIONS,
+  migrateTweaks,
+  type Migration,
+} from '../../../src/config/migrations.ts';
+import type { TweakFiles } from '../../../src/config/types.ts';
 import { TEST_MIGRATIONS } from './tweaks.set-up.ts';
 import { assertSays } from '../../support/says.ts';
 
@@ -59,13 +66,55 @@ test('tweaks from a newer build are switched off, not overwritten', () => {
 for (const [what, version] of [
   ['before the first version that can be updated', FIRST_VERSION - 1],
   ['without a version', undefined],
+  ['whose version is no number', String(FIRST_VERSION)],
 ] as const) {
   test(`tweaks ${what} are removed, and the player is told`, () => {
     const r = migrateTweaks({ 'config/game.json': { a: 1 } }, version, TEST_MIGRATIONS);
     assert.deepEqual([r.files, r.changed, r.older], [{}, true, true]);
-    assertSays(r.warnings[0], 'much older version of the game', 'removed');
+    assertSays(r.warnings[0], 'much older version of the game', 'no longer count');
   });
 }
+
+test('tweaks saved on 1 January 2027, when the first version was set, still count', () => {
+  const files = { 'config/game.json': { arena: { width: 3000 } } };
+  assert.deepEqual(migrateTweaks(files, 57).files, files);
+});
+
+/** What these changes, as of one migration, make of tweaks. */
+const changed = (files: TweakFiles, run: Migration['run']) =>
+  migrateTweaks(files, FIRST_VERSION, [{ note: 'a test', run }]).files;
+
+test('a field that is renamed into a section leaves the rest there', () => {
+  const files = { 'config/game.json': { speed: 5, physics: { drag: 1 } } };
+  assert.deepEqual(
+    changed(files, (m) => m.rename('config/game.json', 'speed', 'physics.speed')),
+    { 'config/game.json': { physics: { drag: 1, speed: 5 } } },
+  );
+});
+
+test('a section goes with the last field that is moved out of it', () => {
+  const files = { 'config/game.json': { ai: { skill: 2 }, arena: { width: 3000 } } };
+  assert.deepEqual(
+    changed(files, (m) => m.rename('config/game.json', 'ai.skill', 'skill')),
+    { 'config/game.json': { skill: 2, arena: { width: 3000 } } },
+  );
+});
+
+test('a file goes with the last field that is moved out of it', () => {
+  const files = { 'config/game.json': { ai: { skill: 2 } } };
+  assert.deepEqual(
+    changed(files, (m) => m.move('config/game.json', 'ai', 'config/ai.json', '')),
+    { 'config/ai.json': { skill: 2 } },
+  );
+});
+
+test('a file goes with the last tweak in it that is dropped', () => {
+  const files = { 'config/game.json': { ai: { skill: 2 } } };
+  assert.deepEqual(
+    changed(files, (m) => m.drop('config/game.json', 'ai.skill', 'it is gone')),
+    {},
+  );
+});
 
 test('a migration that throws removes the tweaks with a warning', () => {
   const r = migrateTweaks({ x: 1 }, FIRST_VERSION, [

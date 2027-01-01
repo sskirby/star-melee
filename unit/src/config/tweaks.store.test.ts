@@ -48,6 +48,11 @@ test('saved tweaks that are broken are ignored', () => {
 for (const [what, text, says] of [
   ['that is not JSON', 'nope', 'not valid JSON'],
   ['of something else', '{"a":1}', 'not a Star Melee tweaks export'],
+  [
+    'from when the game had another name',
+    '{"format":"kirby-melee-tweaks","files":{}}',
+    'much older version of the game',
+  ],
   ['with a file outside the config', JSON.stringify(exportTweaks({ '../evil.json': {} })), 'Unexpected file'],
   [
     'too old to update',

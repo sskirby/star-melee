@@ -65,14 +65,6 @@ export type OwnKeys = { players?: PlayerKeys[] } & { [use in GameKey]?: KeyCode 
 
 const isKey = (v: unknown): v is KeyCode => typeof v === 'string' && isKeyName(v);
 
-/** One player's saved keys, or null if one is missing (but for `down`) or has no such name. */
-export function checkPlayer(saved: any): PlayerKeys | null {
-  const keys = PLAYER_KEYS.flatMap((use) => (isKey(saved?.[use]) ? [[use, saved[use]]] : []));
-  return keys.length === PLAYER_KEYS.length || (keys.length === PLAYER_KEYS.length - 1 && !isKey(saved?.down))
-    ? (Object.fromEntries(keys) as PlayerKeys)
-    : null;
-}
-
 /** Saved keys, without what can't be used. Null if nothing is left. */
 export function checkKeys(saved: unknown): OwnKeys | null {
   if (typeof saved !== 'object' || saved === null) return null;
@@ -85,4 +77,12 @@ export function checkKeys(saved: unknown): OwnKeys | null {
   const players = Array.isArray(from.players) ? from.players.map(checkPlayer) : [];
   if (players.length >= 2 && players.every((p) => p !== null)) out.players = players;
   return Object.keys(out).length ? out : null;
+}
+
+/** One player's saved keys, or null if one is missing (but for `down`) or has no such name. */
+function checkPlayer(saved: any): PlayerKeys | null {
+  const keys = PLAYER_KEYS.flatMap((use) => (isKey(saved?.[use]) ? [[use, saved[use]]] : []));
+  return keys.length === PLAYER_KEYS.length || (keys.length === PLAYER_KEYS.length - 1 && !isKey(saved?.down))
+    ? (Object.fromEntries(keys) as PlayerKeys)
+    : null;
 }

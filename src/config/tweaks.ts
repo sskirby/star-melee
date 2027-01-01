@@ -200,7 +200,9 @@ export function parseTweaks(text: string, migrations?: Migration[]): { files: Tw
   const m = migrateTweaks(files, configVersion, migrations);
   if (m.newer) throw new Error('Those tweaks were made for a newer version of the game.');
   if (m.older)
-    throw new Error("Those tweaks were made for a much older version of the game, which this one can't read.");
+    throw new Error(
+      "Those tweaks were made for a much older version of the game, which this one can't read, or don't say for which (configVersion).",
+    );
   const warnings = [...m.warnings];
   if (keys) warnings.push('The keys are picked on the Settings page now, which these leave as it is.');
   return { files: m.files, warnings };
@@ -216,7 +218,8 @@ function readExport(text: string): Record<string, Json> {
   }
   const ours = isObject(data) && data.format === TWEAKS_FORMAT;
   if (ours && data.version > TWEAKS_VERSION) throw new Error('Those tweaks were saved by a newer version of the game.');
-  if (!ours || !isObject(data.files)) throw new Error('That file is not a Star Melee tweaks export.');
+  if (!ours || !isObject(data.files))
+    throw new Error('That file is not a Star Melee tweaks export, or one from a much older version of the game.');
   return data;
 }
 
@@ -249,6 +252,7 @@ export class TweakStore {
   /**
    * path -> merge patch, in the current config format. Empty if nothing is saved or
    * storage is unavailable. Old tweaks are migrated and saved back (if there is room: otherwise they are migrated again next time).
+   * Those too old for that are cleared.
    */
   load(): TweakFiles {
     const data = this.read();

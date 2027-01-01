@@ -17,7 +17,7 @@ const RETIRED: Retired[] = [
     word: 'battle',
     instead: 'fight',
     where: /^(src|unit\/src|integration|e2e)\//,
-    except: ['src/config/migrations.ts', 'src/online/protocol.ts', 'unit/src/campaign/saved-campaign.test.ts'],
+    except: ['src/online/protocol.ts', 'unit/src/campaign/saved-campaign.test.ts'],
   },
   { word: 'rock', instead: 'asteroid', where: /^(unit\/)?src\/sim\// },
   { word: 'foe', instead: 'enemy', where: /^(unit\/)?src\/sim\// },

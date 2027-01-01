@@ -337,9 +337,9 @@ test("what was saved under the game's old name is there from the first frame", a
   expect(
     await page.evaluate(() => {
       const g = window.starMelee;
-      return [g.myName, g.sound.volume, localStorage.getItem('starMelee.settings')];
+      return [g.myName, g.sound.volume];
     }),
-  ).toEqual(['Ann', 0.25, '{"frameRate":true}']);
+  ).toEqual(['Ann', 0.25]);
   await page.evaluate(() =>
     window.starMelee.startMatch({ ships: ['talon_interceptor', 'iron_swarm'], humans: [true, true], seed: 1 }),
   );

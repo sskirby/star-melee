@@ -34,6 +34,11 @@ for (const [what, files, ...says] of [
     ' or "decoy", not "dragon"',
   ],
   [
+    'a drone with a fraction of a crew',
+    { [SINGULARITY]: { secondary: { type: 'summon', droneCrew: 1.5 } } },
+    'secondary.droneCrew must be a whole number, not 1.5',
+  ],
+  [
     'a type of ability that there is not',
     { [SINGULARITY]: { secondary: { type: 'laser' } } },
     'secondary.type must be "projectile", ',
