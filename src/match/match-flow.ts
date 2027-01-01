@@ -719,6 +719,17 @@ export abstract class MatchFlow {
     this.pickChanged(this.picks[i]);
   }
 
+  /** A ship of the player's own was saved in the tweaks editor: player 1 has it picked as soon as the game has the ship. */
+  pickNewShip(id: string): void {
+    if (this.online) {
+      this.choose(0, id); // (the new tweaks are on already)
+      return;
+    }
+    // The page is about to load afresh. Until then the ship is not in the config, so the menu can't show it.
+    const [first, ...others] = this.localChoices.players;
+    saveLocalChoices({ ...this.localChoices, players: [{ ...first, ship: id }, ...others] });
+  }
+
   /** Whether a person can fly for player i of a duel here: by touch alone only for player 1. */
   mayBeHuman(i: number): boolean {
     return i === 0 || !this.touchOnly;

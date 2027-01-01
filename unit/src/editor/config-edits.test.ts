@@ -63,10 +63,18 @@ class Tab {
   edits: ConfigEdits;
   reloads = 0;
   files: ListedFile[] = [];
+  /** The new ships that the game has been told of. */
+  newShips: string[] = [];
   /** What the text box was last given. */
   shown = '';
 
-  constructor(browser: Browser) {
+  private readonly browser: Browser;
+  /** What the browser keeps for this tab alone. */
+  private readonly storage: ReturnType<typeof memoryStorage>;
+
+  constructor(browser: Browser, storage = memoryStorage(new Map())) {
+    this.browser = browser;
+    this.storage = storage;
     this.edits = new ConfigEdits({
       view: {
         showFile: () => {
@@ -83,7 +91,9 @@ class Tab {
       reload: () => {
         this.reloads++;
       },
+      onNewShip: (id) => this.newShips.push(id),
       store: new TweakStore(browser.storage),
+      tab: this.storage,
     });
   }
 
@@ -121,6 +131,13 @@ class Tab {
     this.save();
     assert.equal(this.said, 'Saved. Reloading...');
     assert.equal(this.reloads, 1);
+  }
+
+  /** The same tab once the page has loaded afresh, with the editor opened again. */
+  reloaded(): Tab {
+    const tab = new Tab(this.browser, this.storage);
+    tab.edits.open();
+    return tab;
   }
 
   async import(text: string): Promise<void> {
@@ -1188,4 +1205,73 @@ test('with no saved tweaks there is nothing to export', () => {
   const tab = new Browser().edit(TALON);
   assert.equal(tab.edits.export(), null);
   assert.equal(tab.said, 'You have no saved tweaks to export yet.');
+});
+
+test('the editor opens on the file that was open when a save loaded the page afresh', () => {
+  const tab = new Browser().edit(TALON);
+  tab.crew(30);
+  tab.saveAndReload();
+  assert.equal(tab.reloaded().edits.current, TALON);
+});
+
+test("another tab's editor opens on its own first file", () => {
+  const b = new Browser(),
+    tab = b.edit(TALON);
+  tab.crew(30);
+  tab.saveAndReload();
+  assert.equal(b.edit().edits.current, 'config/game.json');
+});
+
+test('the editor opens on the first file if the ship that was open is gone with all the tweaks', () => {
+  const { tab } = ownShipSaved();
+  tab.edits.reset();
+  assert.equal(tab.reloaded().edits.current, 'config/game.json');
+});
+
+test('a copied ship is a new ship for the game once it is saved', () => {
+  const tab = new Browser().edit(TALON);
+  tab.edits.copyShip('mine');
+  assert.deepEqual(tab.newShips, []);
+  tab.save();
+  assert.deepEqual(tab.newShips, ['mine']);
+});
+
+test('a later save of a ship that was copied before is no new ship', () => {
+  const { tab } = ownShipSaved();
+  tab.crew(40);
+  tab.save();
+  assert.deepEqual(tab.newShips, ['mine']);
+});
+
+test('a copied ship that was deleted again before the save is no new ship', () => {
+  const tab = new Browser().edit(TALON);
+  tab.edits.copyShip('mine');
+  tab.edits.restoreDefault();
+  tab.save();
+  assert.deepEqual(tab.newShips, []);
+});
+
+test('a copied ship that was left unsaved is not taken for one that is saved later', () => {
+  const b = new Browser(),
+    tab = b.edit(TALON);
+  tab.edits.copyShip('mine');
+  tab.edits.discard();
+  b.put(JSON.parse(ownShip('mine', 20)).files);
+  tab.edits.open(TALON);
+  tab.crew(30);
+  tab.save();
+  assert.deepEqual(tab.newShips, []);
+});
+
+test('a new ship is not told of while the game can not play with it, but once it can', () => {
+  const tab = new Browser().edit(TALON);
+  tab.edits.live = true;
+  const { apply } = tab.edits;
+  failToApply(tab, 'Your opponent is gone.');
+  tab.edits.copyShip('mine');
+  tab.save();
+  assert.deepEqual(tab.newShips, []);
+  tab.edits.apply = apply;
+  tab.save();
+  assert.deepEqual(tab.newShips, ['mine']);
 });
