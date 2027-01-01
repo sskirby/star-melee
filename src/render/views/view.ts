@@ -112,10 +112,10 @@ export type SolidMesh = THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMater
 /** A color pushed above 1.0 so the bloom pass picks it up. */
 export const hot = (c: THREE.ColorRepresentation, k = 2.5) => new THREE.Color(c).multiplyScalar(k);
 
-/** The colour of each status effect's sparks, wherever they are drawn. */
+/** The colour of each status effect: of its look round the ship, its sparks and the words by its ship's box. */
 export const STATUS_COLORS: Record<StatusKind, Color> = {
-  shutdown: '#9fd8ff',
-  freeze: '#d8f4ff',
-  invert: '#ff7ad8',
-  scramble: '#ff7ad8',
+  shutdown: '#ffb020',
+  freeze: '#bfe8ff',
+  invert: '#ff4fd0',
+  scramble: '#ff6a70',
 };

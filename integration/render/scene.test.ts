@@ -56,21 +56,44 @@ for (const [name, look] of Object.entries(LOOKS))
     assert.equal(fx.transients.length, 0);
   });
 
-// Reversed controls (Point-of-View Gun), freeze (Flash Rifle), shutdown (Shutdown Field).
-for (const kind of ['invert', 'scramble', 'freeze', 'shutdown'] as const)
-  test(`${kind} status draws its own look, not the plain halo ring`, async () => {
-    const { k, w, r } = await fighting(),
-      [, s] = w.ships;
-    const look = () => [
-      !!r.abilityFx.auras.get(s.id)?.layers.get(kind === 'scramble' ? 'invert' : kind)?.obj.visible,
-      r.shipView(s.id)!.model.halo.visible,
-    ];
+// Reversed controls and scrambled ones (Point-of-View Gun), freeze (Flash Rifle), shutdown (Shutdown Field).
+const STATUSES = ['invert', 'scramble', 'freeze', 'shutdown'] as const;
+
+/** A fight, with the second ship to put a status on, and which status looks it shows. */
+async function ailing() {
+  const { k, w, r } = await fighting(),
+    [, s] = w.ships;
+  const shown = () => STATUSES.filter((kind) => r.abilityFx.auras.get(s.id)?.layers.get(kind)?.obj.visible);
+  return { k, r, s, shown };
+}
+
+for (const kind of STATUSES)
+  test(`${kind} status draws its own look and no other, not the plain halo ring`, async () => {
+    const { k, r, s, shown } = await ailing();
+    const look = () => [shown(), r.shipView(s.id)!.model.halo.visible];
     s.status[kind] = 2.5;
     k.tick(1 / 20);
-    assert.deepEqual(look(), [true, false]);
+    assert.deepEqual(look(), [[kind], false]);
     play(k, 70, 20); // runs out, then the look fades
-    assert.deepEqual(look(), [false, false]);
+    assert.deepEqual(look(), [[], false]);
   });
+
+test('a ship both scrambled and reversed shows only the scramble, which reverses the helm too', async () => {
+  const { k, s, shown } = await ailing();
+  Object.assign(s.status, { invert: 2, scramble: 2 });
+  k.tick(1 / 20);
+  assert.deepEqual(shown(), ['scramble']);
+});
+
+test('the dark paint over a shut-down hull comes off as the shutdown ends', async () => {
+  const { k, r, s } = await ailing();
+  const painted = () => r.abilityFx.auras.get(s.id)!.blackout!.filter((m) => m.visible).length > 0;
+  s.status.shutdown = 1;
+  k.tick(1 / 20);
+  assert.equal(painted(), true);
+  play(k, 60, 20);
+  assert.equal(painted(), false);
+});
 
 /** Notes whether each blink was drawn in its own look (not the plain flash), and how many effects it left. */
 function watchBlinks(k: Game) {

@@ -84,7 +84,10 @@
     "ability.transform": "transform",
     "ability.improbability": false,
     "improbable": "improbable",
-    "status": "status",
+    "status.invert": "statusReversed",
+    "status.scramble": "statusScrambled",
+    "status.freeze": "statusFrozen",
+    "status.shutdown": "statusShutDown",
     "zone": "wellOpen",
     "flak": "flakBurst",
     "subvert": "phase",
@@ -728,12 +731,40 @@
         {"wave": "sine", "freq": 2000, "delay": 0.1, "duration": 0.05, "volume": 0.03, "repeat": {"count": 6, "every": 0.09, "jitter": 0.3, "detune": 800}}
       ]
     },
-    "status": {
+    "statusReversed": {
       "layers": [
-        {"wave": "sawtooth", "freq": [400, 60], "duration": 0.4, "volume": 0.112, "ring": {"freq": [40, 8], "mix": 0.9}, "filter": {"type": "lowpass", "freq": [3000, 300]}}
+        {"wave": "sawtooth", "freq": [700, 120], "sweep": 0.14, "duration": 0.15, "hold": 0.1, "volume": 0.0072, "unison": 3, "spread": 25, "filter": {"type": "lowpass", "freq": [3500, 600]}},
+        {"wave": "sawtooth", "freq": [120, 700], "sweep": 0.18, "delay": 0.15, "duration": 0.22, "hold": 0.14, "volume": 0.0072, "unison": 3, "spread": 25, "filter": {"type": "lowpass", "freq": [600, 3500]}},
+        {"wave": "sine", "freq": 70, "delay": 0.14, "duration": 0.12, "volume": 0.0144}
+      ],
+      "reverb": 0.15,
+      "minInterval": 0.5
+    },
+    "statusScrambled": {
+      "layers": [
+        {"wave": "square", "freq": 620, "duration": 0.035, "volume": 0.0337, "crush": 3, "repeat": {"count": 11, "every": 0.038, "jitter": 0.6, "decay": 0.97, "detune": 2400}},
+        {"wave": "noise", "duration": 0.015, "volume": 0.0281, "filter": {"type": "bandpass", "freq": 2500, "q": 2}, "repeat": {"count": 7, "every": 0.06, "jitter": 0.9, "detune": 1800}},
+        {"wave": "sine", "freq": [150, 60], "duration": 0.18, "volume": 0.0562}
+      ],
+      "reverb": 0.08,
+      "minInterval": 0.5
+    },
+    "statusFrozen": {
+      "layers": [
+        {"wave": "noise", "duration": 0.012, "volume": 0.072, "filter": {"type": "highpass", "freq": 2500}, "repeat": {"count": 22, "every": 0.022, "jitter": 1, "decay": 0.93, "detune": 1500}},
+        {"wave": "brown", "duration": 0.12, "volume": 0.072, "drive": 0.5, "filter": {"type": "lowpass", "freq": [1800, 200]}},
+        {"wave": "noise", "delay": 0.06, "duration": 0.5, "attack": 0.1, "volume": 0.0138, "filter": {"type": "bandpass", "freq": [3000, 7000], "q": 2}}
       ],
       "reverb": 0.2,
-      "minInterval": 0.15
+      "minInterval": 0.5
+    },
+    "statusShutDown": {
+      "layers": [
+        {"wave": "sawtooth", "freq": [520, 28], "sweep": 0.7, "duration": 0.75, "hold": 0.35, "volume": 0.00397, "unison": 3, "spread": 20, "filter": {"type": "lowpass", "freq": [2800, 120], "sweep": 0.7}},
+        {"wave": "sine", "freq": [260, 30], "sweep": 0.7, "duration": 0.75, "hold": 0.35, "volume": 0.00644}
+      ],
+      "reverb": 0.15,
+      "minInterval": 0.5
     },
     "dockShip": {
       "layers": [

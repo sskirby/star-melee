@@ -4,7 +4,7 @@
 import type { Sound } from '../../sound/audio.ts';
 import { SLOTS } from '../../config/abilities/index.ts';
 import { improved, signatureOf } from '../../fight-setup/improvements.ts';
-import type { Ability, ShipConfig } from '../../config/types.ts';
+import type { Ability, ShipConfig, StatusKind } from '../../config/types.ts';
 
 /** Up to this many abilities are listed with their ships, and more by their own names alone. */
 const MOST_WITH_SHIPS = 3;
@@ -18,6 +18,10 @@ interface Use {
 
 /** What an event is, in words. With `of`, it is about these abilities, which are listed after it, and `also` is what else it is about. */
 type Words = string | { say: string; of: (ab: Ability) => boolean; also?: string };
+
+/** Whether an ability puts that status effect on what it hits. */
+const puts = (ab: Ability, kind: StatusKind) =>
+  (ab.type === 'beam' || ab.type === 'projectile' || ab.type === 'area') && ab.status?.kind === kind;
 
 const isHeld = (ab: Ability) => ab.type === 'channel' && !ab.trail;
 
@@ -109,10 +113,13 @@ export const EVENT_WORDS: Record<string, Words> = {
   well: { say: 'A singularity opens', of: (ab) => ab.type === 'projectile' && !!ab.well },
   collapse: 'A singularity closes.',
   improbable: { say: 'Something improbable happens', of: (ab) => ab.type === 'improbability' },
-  status: {
-    say: 'A ship is frozen, confused or shut down',
-    of: (ab) => (ab.type === 'beam' || ab.type === 'projectile' || ab.type === 'area') && !!ab.status,
-    also: "A star's flare shuts a ship down.",
+  'status.invert': { say: 'A ship is reversed', of: (ab) => puts(ab, 'invert') },
+  'status.scramble': { say: 'A ship is scrambled', of: (ab) => puts(ab, 'scramble') },
+  'status.freeze': { say: 'A ship is frozen', of: (ab) => puts(ab, 'freeze') },
+  'status.shutdown': {
+    say: 'A ship is shut down',
+    of: (ab) => puts(ab, 'shutdown'),
+    also: "A star's flare does it too.",
   },
   zone: { say: 'A storm opens where the shot ends', of: (ab) => ab.type === 'projectile' && !!ab.zone },
   flak: { say: 'A flak shell bursts', of: (ab) => ab.type === 'projectile' && !!ab.flak },

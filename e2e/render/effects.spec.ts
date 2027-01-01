@@ -122,6 +122,7 @@ test('every ability, status, hazard, power-up and gate is drawn without an error
       [a, b] = w.ships;
     Object.assign(a.status, { invert: 2, freeze: 2 });
     b.status.shutdown = 2;
+    b.status.scramble = 2;
     a.boost = { what: w.game.powerUps.kinds[0], t: 5, duration: 5 };
     w.powerUpTimer = 0;
     w.gates.push({ id: w.nextId++, kind: 'gate', player: 0, x: a.x + 300, y: a.y, r: 60, t: 0.5 });

@@ -780,6 +780,29 @@ test('migration 8: a tweak that deleted the "flame" sound, or every sound, does 
   }
 });
 
+/** The version tweaks were saved at when the four status effects still shared one sound. */
+const ONE_STATUS_SOUND = MIGRATIONS.findIndex((m) => m.note.startsWith('each status effect has a sound')) + 1;
+const STATUS_EVENTS = ['status.invert', 'status.scramble', 'status.freeze', 'status.shutdown'];
+const onEvery = (sound: string | false) => Object.fromEntries(STATUS_EVENTS.map((event) => [event, sound]));
+
+for (const chosen of ['transporter', false] as const)
+  test(`a tweak that had ${chosen || 'no sound'} for a status effect has it for all four`, () => {
+    const r = migrateTweaks({ 'config/sound.json': { events: { status: chosen } } }, ONE_STATUS_SOUND);
+    assert.deepEqual(r.files['config/sound.json'], { events: onEvery(chosen) });
+  });
+
+test('a tweaked "status" sound is kept, whole, and played for all four status effects', () => {
+  const r = migrateTweaks({ 'config/sound.json': { sounds: { status: { reverb: 1 } } } }, ONE_STATUS_SOUND);
+  const sound = r.files['config/sound.json'] as { events: unknown; sounds: { status: { reverb: number; layers: [] } } };
+  assert.deepEqual(sound.events, onEvery('status'));
+  assert.deepEqual([sound.sounds.status.reverb, sound.sounds.status.layers.length], [1, 1]);
+});
+
+test('tweaks that leave the status sound alone are left as they are', () => {
+  const files = { 'config/sound.json': { events: { over: 'transporter' } } };
+  assert.deepEqual(migrateTweaks(structuredClone(files), ONE_STATUS_SOUND).files, files);
+});
+
 test('tweaks from a newer build are switched off, not overwritten', () => {
   const r = migrateTweaks({ 'config/game.json': { a: 1 } }, 9, TEST_MIGRATIONS);
   assert.ok(r.newer);

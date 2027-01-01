@@ -378,6 +378,9 @@ export class Sound {
         if (k > 0.05) this.play(ev2sound.bump, ev.x, { intensity: k });
         return;
       }
+      case 'status':
+        this.play(ev2sound[`status.${ev.kind}`], ev.x); // by the effect it puts on a ship ("status.freeze"...)
+        return;
       case 'beam': {
         // Sweeping beams emit a beam event every step; per-sound minInterval keeps that sane.
         const ship = world.ships.find((s) => s.id === ev.owner);

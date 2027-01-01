@@ -1,6 +1,6 @@
 // Ability looks that sit on or around a ship: buff auras (ramming prow,
 // afterburner, holo-field, gravitic halt), jump spool-ups, the shield bubble,
-// the cloak shimmer, status effects (swap arrows, frost, power-out static),
+// the cloak shimmer, status effects (a ghost rolling over, a torn picture, icicles, a dark hull with arcs),
 // and the one-off moments of blinks, rewinds, flips,
 // transformations and improbability. The renderer calls handleEvents() with the
 // frame's sim events, ship() for each ship each frame and update() once a frame.
@@ -24,13 +24,14 @@ import {
 } from './shaders.ts';
 import type { ShipModel } from '../models/models.ts';
 import type { World, SimEvent, Ship } from '../../sim/sim.ts';
-import type { BuffAbility, Color, TeleportAbility } from '../../config/types.ts';
+import type { BuffAbility, Color, StatusKind, TeleportAbility } from '../../config/types.ts';
 import type { Arena } from '../../sim/arena.ts';
 import { abilityOfType } from '../../config/abilities/index.ts';
 import { angleOf, degrees, FULL_TURN, toRadians } from '../../maths/angles.ts';
 import { clamp01, rampUp, wave, approach, drain } from '../../maths/curves.ts';
 import { speedOf } from '../../sim/motion.ts';
 import { Emission } from '../emission.ts';
+import { STATUS_COLORS } from '../views/view.ts';
 
 type SpawnParticles = (
   x: number,
@@ -88,24 +89,32 @@ const DIAMONDS = `
   float flick = 0.8 + 0.2 * noise(vec2(uTime * 50.0, t * 6.0));
   c = vec4(mix(uColor * 1.3, vec3(2.2, 2.0, 1.8), dia), core * (0.5 + 1.8 * dia) * (1.0 - t * 0.8) * flick);`;
 
-const INVERT = `
-  // Controls reversed (Point-of-View Gun): a right arrow above the ship and a left
-  // arrow below, streaming opposite ways, like a swap sign. Kept screen-aligned,
-  // and with no ring of its own so it can't be taken for the player-colour ring.
-  float total = 0.0;
-  for (int i = 0; i < 2; i++) {
-    float d = i == 0 ? 1.0 : -1.0;          // which way this arrow points
-    float run = fract(uTime * 1.4 + float(i) * 0.5);
-    float xc = d * (run - 0.5) * 0.5;        // slides along the way it points
-    vec2 q = vec2((p.x - xc) * d, p.y - d * 0.8);
-    float L = 0.3;
-    float shaft = exp(-sq(q.y / 0.04)) * smoothstep(-L - 0.02, -L + 0.04, q.x) * step(q.x, L - 0.04);
-    float back = L - q.x;
-    float head = exp(-sq((back - abs(q.y)) / 0.045)) * step(-0.03, back) * step(abs(q.y), 0.17);
-    float fade = sin(run * 3.14159);         // appears, slides, fades: a steady stream
-    total += max(shaft * (0.45 + 0.55 * smoothstep(-L, L, q.x)), head * 1.3) * fade;
+const ICICLES = `
+  // Frozen: spikes of ice bristling out all round, long and short, each lit down one side.
+  float n = 13.0;
+  float turn = (a + 3.14159) / 6.28318 * n;
+  float cell = floor(turn), f = fract(turn) - 0.5;
+  float tip = mix(0.34, 0.5 + 0.45 * hash(vec2(cell, 3.0)), max(0.0, 1.0 - abs(f) * 2.6));
+  float body = smoothstep(tip, tip - 0.02, r) * smoothstep(0.25, 0.36, r);
+  float edge = exp(-sq((r - tip) * 40.0));
+  float facet = step(0.0, f);
+  float glint = pow(noise(p * 30.0 + floor(uTime * 5.0) * 3.0), 10.0) * 3.0;
+  c = vec4(mix(uColor * 0.75, vec3(1.3), facet * 0.35 + glint), body * (0.45 + 0.25 * facet + glint) + edge * 0.5);`;
+
+const ARCS = `
+  // Shorted out: a few jagged arcs that jump to new places twelve times a second, and now and then all go out.
+  float tot = 0.0;
+  float fr = floor(uTime * 12.0);
+  for (int i = 0; i < 3; i++) {
+    float fi = float(i);
+    if (hash(vec2(fi, fr)) < 0.3) continue;
+    float ang = hash(vec2(fr, fi * 7.0)) * 6.28318;
+    vec2 d = vec2(cos(ang), sin(ang)), n = vec2(-d.y, d.x);
+    float x = dot(p, d), y = dot(p, n);
+    float w = (noise(vec2(x * 6.0 + fi * 9.0, fr)) - 0.5) * 0.55 + (noise(vec2(x * 18.0, fr + 5.0)) - 0.5) * 0.2;
+    tot += exp(-abs(y - w) * 38.0) * smoothstep(0.95, 0.5, abs(x));
   }
-  c = vec4(mix(uColor, vec3(1.8), total * 0.25), min(1.6, total * 1.4));`;
+  c = vec4(uColor, min(0.6, tot * 0.6));`;
 
 const HALT = `
   // A gravity bubble: a crisp rim with clamps, ripples falling inward.
@@ -230,6 +239,10 @@ interface Aura {
   /** Where the ship has been, for drawing a rewind. */
   history: { t: number; x: number; y: number; a: number }[];
   lastTime: number;
+  /** Which jump of a scramble's glitch is shown. */
+  glitch: number;
+  /** The dark paint over a shut-down hull. */
+  blackout?: THREE.Mesh[];
   specks: Record<'ram' | 'frost' | 'spool', Emission>;
 }
 
@@ -243,10 +256,16 @@ interface Transient {
   tick: (k: number, dt: number) => void;
 }
 
-/** Status-effect colours (the renderer's sparks use the same ones). */
-export const INVERT_COLOR: Color = '#ff7ad8';
-export const FREEZE_COLOR: Color = '#d8f4ff';
-export const SHUTDOWN_COLOR: Color = '#9fd8ff';
+/** How fast a reversed ship's ghost rolls over, in radians a second, and how much bigger than the hull it is. */
+const FLIP_RATE = 4.5;
+const FLIP_SIZE = 1.25;
+/** How often a scrambled ship's torn copies jump, times a second, and how far, where the ship's radius is 1. */
+const GLITCH_RATE = 11;
+const GLITCH_REACH = 0.75;
+/** The two copies a scrambled ship is torn into. */
+const GLITCH_COLORS: Color[] = ['#ff3040', '#30ffe0'];
+/** A status flickers for its last seconds, so that the pilot sees it ending. */
+const ENDING = 0.5;
 
 export class AbilityFx {
   root: THREE.Object3D;
@@ -587,6 +606,111 @@ export class AbilityFx {
     return l.level > 0 ? l : null;
   }
 
+  /** A layer that shows for as long as a ship is under `kind`, flickering as it ends. */
+  private status(
+    aura: Aura,
+    e: Ship,
+    kind: StatusKind,
+    t: number,
+    dt: number,
+    rate: number,
+    make: () => Omit<Layer, 'level'>,
+  ): Layer | null {
+    const told = !(kind === 'invert' && e.status?.scramble > 0); // a scramble reverses the helm too
+    const left = e.alive && told ? (e.status?.[kind] ?? 0) : 0;
+    const l = this.lit(aura, kind, left > 0, dt, rate, make);
+    if (!l) return null;
+    const alpha = l.level * (left > 0 && left < ENDING && wave(t, 40) < 0 ? 0.35 : 1);
+    for (const mat of l.mats) {
+      mat.uniforms.uTime.value = t;
+      mat.uniforms.uAlpha.value = alpha;
+    }
+    return l;
+  }
+
+  /** The look of each status effect, none like another. */
+  private statuses(aura: Aura, model: AuraModel, e: Ship, t: number, dt: number): void {
+    /** Copies of the hull, one in each colour. */
+    const copies = (look: HullLook, colors: Color[]) => () => {
+      const g = new THREE.Group();
+      const mats = colors.map((color) => {
+        const mat = hullMaterial(look, color);
+        g.add(this.hullCopy(model, mat, false));
+        return mat;
+      });
+      model.root.add(g);
+      return { obj: g, mats };
+    };
+
+    // Controls reversed: a ghost of the hull rolls over and over, as if the ship were mirrored.
+    const flip = this.status(
+      aura,
+      e,
+      'invert',
+      t,
+      dt,
+      14,
+      copies('shell', [STATUS_COLORS.invert, STATUS_COLORS.invert]),
+    );
+    if (flip)
+      for (const ghost of flip.obj.children)
+        ghost.scale.set(FLIP_SIZE, FLIP_SIZE * wave(t, FLIP_RATE, Math.PI / 2), FLIP_SIZE);
+
+    // Scrambled: the picture tears, and two copies of the hull jump about.
+    const torn = this.status(aura, e, 'scramble', t, dt, 14, copies('shell', GLITCH_COLORS));
+    if (torn && aura.glitch !== Math.floor(t * GLITCH_RATE)) {
+      aura.glitch = Math.floor(t * GLITCH_RATE);
+      for (const copy of torn.obj.children)
+        copy.position.set((Math.random() - 0.5) * GLITCH_REACH, (Math.random() - 0.5) * GLITCH_REACH, 0.05);
+    }
+
+    // Frozen: frost creeps over the hull, and icicles bristle out round it.
+    const ice = this.status(aura, e, 'freeze', t, dt, 7, () => {
+      const g = new THREE.Group();
+      const spikes = plane(ICICLES, STATUS_COLORS.freeze, {}, true);
+      spikes.scale.setScalar(2.5);
+      const frost = hullMaterial('frost', STATUS_COLORS.freeze);
+      const hull = this.hullCopy(model, frost, false);
+      hull.scale.setScalar(1.05);
+      g.add(spikes, hull);
+      model.root.add(g);
+      return { obj: g, mats: [spikes.material, frost] };
+    });
+    if (ice) {
+      ice.mats[1].uniforms.uK.value = ice.level; // the frost grows in as the layer fades in, and shrinks as it fades out
+      const spikes = ice.obj.children[0];
+      spikes.scale.setScalar(2.5 * (0.6 + 0.4 * ice.level));
+      spikes.rotation.z = -e.angle; // level on screen, however the ship came to be facing
+      if (e.status.freeze > 0)
+        for (let n = aura.specks.frost.due(FROST_RATE, dt); n > 0; n--) {
+          // A little ice dust shed into space.
+          const r = model.root.scale.x,
+            a = Math.random() * FULL_TURN;
+          this.spawn(
+            e.x + Math.cos(a) * r * 0.8,
+            e.y + Math.sin(a) * r * 0.8,
+            1,
+            STATUS_COLORS.freeze,
+            25,
+            0.5,
+            e.vx,
+            e.vy,
+          );
+        }
+    }
+
+    // Shut down: the hull goes dark, and arcs sputter on it (the renderer adds the sparks).
+    const dark = this.status(aura, e, 'shutdown', t, dt, 18, () => {
+      const paint = hullMaterial('dead', '#0a0a10');
+      aura.blackout = coverHull(model, paint);
+      const arcs = plane(ARCS, STATUS_COLORS.shutdown);
+      arcs.position.z = 1.2;
+      model.root.add(arcs);
+      return { obj: arcs, mats: [arcs.material, paint] };
+    });
+    for (const m of aura.blackout ?? []) m.visible = !!dark;
+  }
+
   /**
    * Draw a ship's auras. Call after the renderer has posed the model and set
    * its flames. Returns true when this module drew the ship's buff, so the
@@ -602,6 +726,7 @@ export class AbilityFx {
         layers: new Map(),
         history: [],
         lastTime: world.time,
+        glitch: -1,
         specks: { ram: new Emission(), frost: new Emission(), spool: new Emission() },
       };
       this.auras.set(e.id, aura);
@@ -725,59 +850,7 @@ export class AbilityFx {
       halt.obj.rotation.z = -e.angle; // keep the clamps still while the ship turns inside
     }
 
-    // Controls reversed: swap arrows above and below the ship while the status lasts.
-    const swapped = Math.max(e.status?.invert ?? 0, e.status?.scramble ?? 0);
-    const inverted = this.lit(aura, 'invert', alive && swapped > 0, dt, 14, () => {
-      const m = plane(INVERT, INVERT_COLOR);
-      m.position.z = 1.1;
-      m.scale.setScalar(2.6); // arrows clear of the player-colour ring
-      model.root.add(m);
-      return { obj: m, mats: [m.material] };
-    });
-    if (inverted) {
-      const mat = inverted.mats[0];
-      mat.uniforms.uTime.value = t;
-      // Flicker for the last half second, so the pilot sees it ending.
-      const left = swapped;
-      mat.uniforms.uAlpha.value = inverted.level * (left > 0 && left < 0.5 && wave(t, 40) < 0 ? 0.35 : 1);
-      inverted.obj.rotation.z = -e.angle; // arrows stay level on screen however the ship turns
-    }
-
-    // Frozen: frost creeps over the hull and glints, then melts off.
-    const freeze = this.lit(aura, 'freeze', alive && (e.status?.freeze ?? 0) > 0, dt, 7, () => {
-      const mat = hullMaterial('frost', FREEZE_COLOR);
-      const g = this.hullCopy(model, mat, false);
-      g.scale.setScalar(1.05);
-      model.root.add(g);
-      return { obj: g, mats: [mat] };
-    });
-    if (freeze) {
-      const mat = freeze.mats[0];
-      mat.uniforms.uTime.value = t;
-      mat.uniforms.uK.value = freeze.level; // the frost grows in as the layer fades in, and shrinks as it fades out
-      mat.uniforms.uAlpha.value = Math.min(1, freeze.level * 1.5);
-      if ((e.status?.freeze ?? 0) > 0)
-        for (let n = aura.specks.frost.due(FROST_RATE, dt); n > 0; n--) {
-          // A little ice dust shed into space.
-          const r = model.root.scale.x,
-            a = Math.random() * FULL_TURN;
-          this.spawn(e.x + Math.cos(a) * r * 0.8, e.y + Math.sin(a) * r * 0.8, 1, FREEZE_COLOR, 25, 0.5, e.vx, e.vy);
-        }
-    }
-
-    // Shut down: the hull's lights stutter under rolling static (the renderer adds the sparks).
-    const shutdown = this.lit(aura, 'shutdown', alive && (e.status?.shutdown ?? 0) > 0, dt, 18, () => {
-      const mat = hullMaterial('static', SHUTDOWN_COLOR);
-      const g = this.hullCopy(model, mat, false);
-      g.scale.setScalar(1.04);
-      model.root.add(g);
-      return { obj: g, mats: [mat] };
-    });
-    if (shutdown) {
-      const mat = shutdown.mats[0];
-      mat.uniforms.uTime.value = t;
-      mat.uniforms.uAlpha.value = shutdown.level;
-    }
+    this.statuses(aura, model, e, t, dt);
 
     // Jump drive and fold space spool-ups.
     const spool = alive && e.spool ? e.spool : null;
@@ -931,6 +1004,7 @@ export class AbilityFx {
         a.shell.t = a.shell.dur;
         for (const m of a.shell.meshes) m.visible = false;
       }
+      for (const m of a.blackout ?? []) m.visible = false;
       a.history = [];
     }
   }
