@@ -125,6 +125,13 @@ test('the options of a melee say what a fight with the picked sides is about', a
   p.assertSays('mode-options', 'Everyone on one team against a mission.');
 });
 
+test('the words about the fight stand under the sides and the goal, which they explain, and over the arena', async () => {
+  const p = await open();
+  p.game.pickSides('teams');
+  p.game.seating.setGoal({ kind: 'tug' });
+  p.assertSays('mode-options', 'Sides', 'Goal', 'The first team to tow', 'Hazards', 'Rules');
+});
+
 test('the options of a duel say what it is about, as another pick of sides changes that', async () => {
   (await open()).assertSays('mode-options', 'One ship each');
 });

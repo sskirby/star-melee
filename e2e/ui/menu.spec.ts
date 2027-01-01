@@ -325,6 +325,34 @@ test('a press on the tab that is on opens the options, and another closes them',
   await expect(page.locator('#mode-options')).toHaveCount(0);
 });
 
+for (const [what, width, height, touch] of [
+  ['a computer', 1280, 720, false],
+  ['a small phone', 667, 311, true],
+] as const)
+  test.describe(`the options of a melee on ${what}`, () => {
+    test.use({ viewport: { width, height }, hasTouch: touch, isMobile: touch });
+
+    test('the hazards stay where they are, whatever the sides and the goal', async ({ page }) => {
+      await noPixels(page);
+      await openGame(page);
+      await page.evaluate(() => window.starMelee.showOptions(true));
+      const top = () => page.locator('#hazard-level').evaluate((el) => Math.round(el.getBoundingClientRect().top)),
+        inDuel = await top();
+      for (const pick of [
+        '[data-sides="free"]',
+        '[data-sides="pve"]',
+        '[data-sides="teams"]',
+        '[data-goal="tug"]',
+        '[data-goal="convoy"]',
+        '[data-goal="tow"]',
+      ]) {
+        await page.locator(pick).click();
+        await expect(page.locator(pick)).toHaveAttribute('aria-pressed', 'true');
+        expect(await top(), pick).toBe(inDuel);
+      }
+    });
+  });
+
 test('a new campaign: a click picks how to set off, and what that means stays in view, also in a small window and on a phone', async ({
   page,
 }) => {

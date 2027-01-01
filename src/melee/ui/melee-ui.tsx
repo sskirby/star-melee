@@ -163,11 +163,16 @@ const GoalSwitch = ({ g }: GameProps) => (
   </SwitchRow>
 );
 
-/** What there is to choose on the melee's tab, a duel or not. */
-export const MeleeOptions = ({ g }: GameProps) => (
+/** What there is to choose on the melee's tab, a duel or not: what the fight is about, and under a line where it is. */
+export const MeleeOptions = ({ g, about }: GameProps & { about: ReactNode }) => (
   <>
-    <SidesSwitch g={g} />
-    {g.sides === 'teams' && <GoalSwitch g={g} />}
+    {/* (As high as with a goal whatever the sides are, so that the rows under it stay where they are.) */}
+    <div className="flex min-h-31 flex-col gap-2.5 phone:min-h-28.5 phone:gap-2">
+      <SidesSwitch g={g} />
+      {g.sides === 'teams' && <GoalSwitch g={g} />}
+      <div className="pl-15.5">{about}</div>
+    </div>
+    <hr className="m-0 w-full border-0 border-t border-line" />
     <ArenaOptions g={g} />
   </>
 );
@@ -835,7 +840,6 @@ export const MELEE_SCREENS: ModeScreens = {
         ? goalIntro(g.config.missions, g.seating.goal)
         : 'Everyone for themselves, each with random ships that fit their budget. When one is lost, the next comes in through a gate. The last with ships left wins.',
   Options: MeleeOptions,
-  introVaries: true,
   picked: pickedSides,
   columns,
   columnsClass: 'max-[1435px]:gap-3 max-[900px]:overflow-x-auto', // (four don't fit a small phone or window)

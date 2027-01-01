@@ -70,7 +70,7 @@ export function ModeTabs({ g }: GameProps) {
 
 /** What the mode has to choose from. A press anywhere else closes it, and still does what it is for. So does the keyboard's focus, once it is on something else: that may lie under it. */
 function ModeOptions({ g, open }: GameProps & { open: boolean }) {
-  const { Options, intro, introVaries } = menuScreens(g),
+  const { Options, intro } = menuScreens(g),
     box = useRef<HTMLDivElement>(null),
     was = useRef(open);
   // Whoever opens it with the keyboard is in it, and back on the tab as they close it.
@@ -109,11 +109,10 @@ function ModeOptions({ g, open }: GameProps & { open: boolean }) {
       className={cx(
         'absolute top-full left-1/2 z-20 mt-2 flex w-110 max-w-[calc(96*var(--vw))] -translate-x-1/2 flex-col gap-2.5 rounded-lg border border-gold bg-sheet px-4 py-3.5 shadow-[0_8px_24px_rgb(0_0_0/0.7)] phone:gap-2 phone:px-3 phone:py-3',
         // The names of the rows are as wide as each other, and so are the choices in a row.
-        '[&>[role=group]>span]:w-13 [&_button]:min-w-0 [&_button]:px-1 [&_button]:py-1.5 [&_button]:text-sm',
+        '[&_[role=group]>span]:w-13 [&_button]:min-w-0 [&_button]:px-1 [&_button]:py-1.5 [&_button]:text-sm',
       )}
     >
-      <Options g={g} />
-      {introVaries && <p className="about m-0 text-xs text-pretty opacity-70">{intro(g)}</p>}
+      <Options g={g} about={<p className="about m-0 text-xs text-pretty opacity-80">{intro(g)}</p>} />
     </div>
   );
 }

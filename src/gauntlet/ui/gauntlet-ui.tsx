@@ -1710,11 +1710,17 @@ const PlayersSwitch = ({ g }: GameProps) => (
   </SwitchRow>
 );
 
+const RunOptions = ({ g, about }: GameProps & { about: ReactNode }) => (
+  <>
+    <PlayersSwitch g={g} />
+    {about}
+  </>
+);
+
 /** What a run for one and one for two have in common. */
 export const RUN_SCREENS = {
   introClass: 'min-[960px]:max-w-[calc(100*var(--vw)-338px)] short:min-[1280px]:max-w-[724px]', // between the picked ships' cards, which reach up beside it in a low window
-  Options: PlayersSwitch,
-  introVaries: true,
+  Options: RunOptions,
   picked: (g) => (g.touchOnly || g.online ? '' : g.coop.together ? 'Two players' : 'One player'),
   quit: 'End the run',
   betweenNote: runNote,
