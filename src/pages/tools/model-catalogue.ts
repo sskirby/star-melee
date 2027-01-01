@@ -1,13 +1,13 @@
 // What the model gallery shows (src/pages/tools/model-gallery.tsx): every model in the game, by kind, how to build each, and which belong together.
 
 import * as THREE from 'three';
-import type { CentralBodyType, Config, DroneType, PlaceLook, ShipConfig } from '../../config/types.ts';
+import type { CentralBodyKind, CentralBodyType, Config, DroneType, PlaceLook, ShipConfig } from '../../config/types.ts';
 import { isHullType } from '../../config/hull-names.ts';
 import { times, toRadians } from '../../maths/angles.ts';
 import { wave } from '../../maths/curves.ts';
 import { MINE_COLOR } from '../../sim/abilities/gear.ts';
 import { rollTheme } from '../../sim/world/theme.ts';
-import { blackHoleView, CORONA, DISC, starView } from '../../render/fx/bodies.ts';
+import { BODY_VIEWS, CORONA, DISC } from '../../render/fx/bodies.ts';
 import { PlanetLook } from '../../render/fx/planet.ts';
 import { PowerUpMedallion } from '../../render/fx/power-up.ts';
 import { HULLS } from '../../render/models/hulls/index.ts';
@@ -69,6 +69,8 @@ const SHIP_RADIUS = 55,
   BODY_RADIUS = 100;
 /** The air around a planet, in its radii. */
 const AIR = 1.12;
+/** How far each of the others reaches, in its radii. (A corona has faded out before its edge.) */
+const REACH: Readonly<Record<Exclude<CentralBodyKind, 'planet'>, number>> = { star: CORONA * 0.75, blackHole: DISC };
 
 /** "listeningPost" and "blackHole" as they are read. */
 const inWords = (id: string): string => {
@@ -282,10 +284,10 @@ function buildBody({ game }: Config, only: CentralBodyType, seed: number, small 
       free: () => look.dispose(),
     };
   }
-  const { obj, spin, update } = (body.kind === 'star' ? starView : blackHoleView)(body);
+  const { obj, spin, update } = BODY_VIEWS[body.kind](body);
   return {
     root: obj,
-    reach: BODY_RADIUS * (body.kind === 'star' ? CORONA * 0.75 : DISC), // (a corona has faded out before its edge)
+    reach: BODY_RADIUS * REACH[body.kind],
     update: (time, dt) => {
       spin.rotation.y += times(turn, dt);
       update(time);

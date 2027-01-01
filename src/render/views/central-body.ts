@@ -8,7 +8,7 @@ import { rampUp } from '../../maths/curves.ts';
 import { freeTree } from '../dispose.ts';
 import { joined } from '../joined.ts';
 import { newReveal, revealed, type Reveal } from '../fx/reveal.ts';
-import { blackHoleView, starView, type BodyView } from '../fx/bodies.ts';
+import { BODY_VIEWS, type BodyView } from '../fx/bodies.ts';
 import { PlanetLook } from '../fx/planet.ts';
 import { settings } from '../../settings/settings.ts';
 import type { Theme } from '../../sim/world/theme.ts';
@@ -72,9 +72,7 @@ export class CentralBodyView {
   /** Returns what turns of it. */
   private addBody(p: Theme['centralBody'], lowPower: boolean): THREE.Object3D {
     const shown =
-      p.kind === 'planet'
-        ? (this.planet = new PlanetLook(p, lowPower))
-        : (this.look = p.kind === 'star' ? starView(p) : blackHoleView(p));
+      p.kind === 'planet' ? (this.planet = new PlanetLook(p, lowPower)) : (this.look = BODY_VIEWS[p.kind](p));
     this.obj.add(shown.obj);
     return shown.spin;
   }

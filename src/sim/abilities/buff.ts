@@ -1,17 +1,35 @@
 // Abilities that make the ship better for a while.
 
-import type { Ability, BuffAbility } from '../../config/types.ts';
+import type { Ability, AbilityType, BuffAbility } from '../../config/types.ts';
 import type { Ship } from '../world/entities.ts';
 import type { World } from '../world/world.ts';
 import { statMultiplier } from '../ship/engine.ts';
 import { endCloak } from '../ship/status.ts';
+
+/** Does using this type of ability take the cloak off? */
+const REVEALS: Readonly<Record<AbilityType, boolean>> = {
+  projectile: true,
+  beam: true,
+  channel: false,
+  shield: false,
+  blink: false,
+  teleport: false,
+  rewind: false,
+  summon: true,
+  buff: false,
+  area: false,
+  cloak: false,
+  maneuver: false,
+  transform: false,
+  improbability: false,
+};
 
 /** How many times as hard the ability just paid for hits. An attack takes the cloak off, and a beam that scales with energy takes the rest of the battery. */
 export function strengthenAttack(world: World, s: Ship, ab: Ability): number {
   // Attacking reveals a cloaked ship; the first shot hits harder.
   let mult = 1;
   const fires = !(ab.type === 'beam' && ab.firesOnRelease); // (or only starts to charge: see chargeBeam)
-  if (fires && ['projectile', 'beam', 'summon'].includes(ab.type)) mult = endCloak(world, s);
+  if (fires && REVEALS[ab.type]) mult = endCloak(world, s);
 
   if (fires && ab.type !== 'transform') mult *= statMultiplier(s, 'damageMultiplier');
   if (ab.type === 'beam' && ab.scalesWithEnergy) {

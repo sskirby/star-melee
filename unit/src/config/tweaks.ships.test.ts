@@ -4,10 +4,48 @@ import assert from 'node:assert/strict';
 import { MIGRATIONS, CONFIG_VERSION, migrateTweaks } from '../../../src/config/migrations.ts';
 import type { Json, Slot } from '../../../src/config/types.ts';
 import { ability, shipById } from '../../support/helpers.ts';
-import { CAMPAIGN, SHIP_LIST, fsRead, LISTED, loadTweaked, migrateCampaign, removed } from './tweaks.set-up.ts';
+import { CAMPAIGN, SHIP_LIST, LISTED, loadTweaked, migrateCampaign, removed } from './tweaks.set-up.ts';
 import { assertSays } from '../../support/says.ts';
 
-const { ships: shippedShips } = fsRead(SHIP_LIST) as { ships: string[] };
+// The game's ships at version 9, whatever it has had since.
+const shipsThen = [
+  'iron_swarm',
+  'chrome_raider',
+  'grid_lightjet',
+  'mire_leech',
+  'veiled_crescent',
+  'kharr_raptor',
+  'variable_kestrel',
+  'concord_explorer',
+  'starwing_brawler',
+  'psion_arbiter',
+  'formic_breaker',
+  'talon_interceptor',
+  'teardrop_probe',
+  'shard_lattice',
+  'paradox_box',
+  'golden_improbability',
+  'red_marlin',
+  'torch_corvette',
+  'fold_navigator',
+  'singularity_frigate',
+  'ravager_hulk',
+  'scrap_krusha',
+  'dawnstar_battleship',
+  'dominion_wedge',
+  'umbral_weaver',
+  'wraithsong_corsair',
+  'bastion_carrier',
+  'tomb_scythe',
+  'hex_bloom',
+  'polite_disagreement',
+  'stasis_warden',
+  'ragnarok_ark',
+  'nova_ascendant',
+  'basilica_dreadnought',
+  'hive_kraken',
+  'zealot_lantern',
+];
 // Saved when there were 24 ships: the 12 that came next were never taken out.
 const wave = [
   'grid_lightjet',
@@ -26,28 +64,28 @@ const wave = [
 for (const [what, list, files] of [
   [
     "with a ship of the player's own becomes that ship added",
-    [...shippedShips, 'mine'],
+    [...shipsThen, 'mine'],
     { [SHIP_LIST]: { ships: { added: ['mine'] } } },
   ],
   [
     'without the first ship becomes that ship removed',
-    shippedShips.slice(1),
-    { [SHIP_LIST]: { ships: { removed: [shippedShips[0]] } } },
+    shipsThen.slice(1),
+    { [SHIP_LIST]: { ships: { removed: [shipsThen[0]] } } },
   ],
-  ['that is as shipped is dropped', shippedShips, {}],
+  ['that is as shipped is dropped', shipsThen, {}],
   [
     'that was turned round becomes its order',
-    shippedShips.toReversed(),
-    { [SHIP_LIST]: { ships: { order: shippedShips.toReversed() } } },
+    shipsThen.toReversed(),
+    { [SHIP_LIST]: { ships: { order: shipsThen.toReversed() } } },
   ],
   [
     'of one ship becomes all the others removed',
     ['talon_interceptor'],
-    { [SHIP_LIST]: { ships: { removed: shippedShips.filter((id) => id !== 'talon_interceptor') } } },
+    { [SHIP_LIST]: { ships: { removed: shipsThen.filter((id) => id !== 'talon_interceptor') } } },
   ],
   [
     'from before a wave of new ships does not take them out',
-    [...shippedShips.filter((id) => !wave.includes(id)), 'mine'],
+    [...shipsThen.filter((id) => !wave.includes(id)), 'mine'],
     { [SHIP_LIST]: { ships: { added: ['mine'] } } },
   ],
   ['that was removed stays removed', null, { [SHIP_LIST]: { ships: null } }],

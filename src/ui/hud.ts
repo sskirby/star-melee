@@ -173,19 +173,21 @@ export function modeNames(s: Ship, slot: Slot): { label: string; button: string 
 }
 
 /** What a ship's box calls each status effect, the one that takes most from its pilot first. */
-const STATUS_NAMES: [StatusKind, string][] = [
-  ['shutdown', 'Shut down'],
-  ['freeze', 'Frozen'],
-  ['scramble', 'Scrambled'],
-  ['invert', 'Reversed'],
-];
+const STATUS_NAMES: Readonly<Record<StatusKind, string>> = {
+  shutdown: 'Shut down',
+  freeze: 'Frozen',
+  scramble: 'Scrambled',
+  invert: 'Reversed',
+};
+const STATUSES = Object.keys(STATUS_NAMES) as StatusKind[];
 
 /** The status effects a ship is under, each with the seconds left of it. A scramble reverses the helm too, so a reversal is not told beside it. */
 export function statusesUnder(s: Pick<Ship, 'status' | 'alive'>): { kind: StatusKind; words: string }[] {
   if (!s.alive) return [];
-  return STATUS_NAMES.filter(([kind]) => s.status[kind] > 0 && !(kind === 'invert' && s.status.scramble > 0)).map(
-    ([kind, name]) => ({ kind, words: `${name} ${Math.ceil(s.status[kind])}` }),
-  );
+  return STATUSES.filter((kind) => s.status[kind] > 0 && !(kind === 'invert' && s.status.scramble > 0)).map((kind) => ({
+    kind,
+    words: `${STATUS_NAMES[kind]} ${Math.ceil(s.status[kind])}`,
+  }));
 }
 
 /** The crew bar, with the pale part that shows what hits took, red once the crew is low. */

@@ -3,7 +3,7 @@
 // its defaults, what each field does, and how the ship's stat card words it.
 // The simulation carries out what they do (useAbility in src/sim/abilities/use.ts).
 
-import type { AbilityBase, StatusConfig } from '../types.ts';
+import type { AbilityBase, StatusConfig, StatusKind } from '../types.ts';
 
 /** One line of a ship's stat card: [label, value, unit]. */
 export type CardRow = [label: string, value: unknown, unit?: string];
@@ -44,7 +44,7 @@ export const BASE_FIELDS: FieldDocs<AbilityBase> = {
   },
 };
 
-const STATUS_WORDS: Record<string, string> = {
+const STATUS_WORDS: Readonly<Record<StatusKind, string>> = {
   invert: 'Swaps their left/right',
   scramble: 'Swaps their left/right and abilities',
   freeze: 'Locks their helm',
@@ -54,7 +54,7 @@ const STATUS_WORDS: Record<string, string> = {
 /** A status effect put on enemy ships it hits (shared by projectiles, beams and pulses). */
 export const STATUS_FIELD: FieldInfo<unknown, StatusConfig | undefined> = {
   doc: 'A status effect on enemy ships it hits: { kind, duration (s) }. kind "invert" swaps their left and right, "scramble" their two abilities too, "freeze" stops them turning, "shutdown" cuts all their controls.',
-  card: (st) => [[STATUS_WORDS[st.kind] ?? st.kind, st.duration, 's']],
+  card: (st) => [[STATUS_WORDS[st.kind], st.duration, 's']],
 };
 
 /** Effects multiplied onto the ship while a buff or a transformed mode is on. */

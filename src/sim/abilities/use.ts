@@ -3,7 +3,7 @@
 
 import { endsOnRelease } from '../../config/abilities/projectile.ts';
 import { TRANSFORMING_HULL } from '../../config/hull-names.ts';
-import type { Ability, Slot } from '../../config/types.ts';
+import type { Ability, AbilityType, Slot } from '../../config/types.ts';
 import { countActive, isLoose, isOwn } from '../world/bodies.ts';
 import type { Body, Ship } from '../world/entities.ts';
 import { afterTurns } from '../world/turns.ts';
@@ -143,11 +143,26 @@ export function useAbility(world: World, s: Ship, slot: Slot, pressed = true): b
   return true;
 }
 
+/** Does this type of ability change the ship itself, or where it is? */
+const SWITCHED_ON: Readonly<Record<AbilityType, boolean>> = {
+  projectile: false,
+  beam: false,
+  channel: false,
+  shield: true,
+  blink: true,
+  teleport: true,
+  rewind: true,
+  summon: false,
+  buff: true,
+  area: false,
+  cloak: true,
+  maneuver: true,
+  transform: true,
+  improbability: true,
+};
+
 /** Abilities that change the ship itself, or where it is: they come before every ship's attacks (see takeTurns). */
-export const isSwitchedOn = (ab: Ability): boolean =>
-  ['shield', 'buff', 'cloak', 'blink', 'maneuver', 'rewind', 'transform', 'teleport', 'improbability'].includes(
-    ab.type,
-  );
+export const isSwitchedOn = (ab: Ability): boolean => SWITCHED_ON[ab.type];
 
 /** What an ability does, once it is paid for. `aims`: what an auto-aimed beam locked on to. */
 function doAbility(world: World, s: Ship, aims: Body[], slot: Slot, ab: Ability, mult: number): void {
