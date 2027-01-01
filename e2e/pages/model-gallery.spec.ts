@@ -107,13 +107,47 @@ test('the strip shows its models in small pictures', async ({ page }) => {
   await expect(page.locator('#strip img')).toHaveCount(5, { timeout: 30_000 });
 });
 
-test('the stage draws a model, and again when it is seen from above', async ({ page }) => {
-  await page.goto('tools/model-gallery.html?spin=0&only=hazard.mine');
+/** What the middle of the stage shows, which is clear of all buttons. */
+async function middleOfStage(page: Page): Promise<Buffer> {
   const { width, height } = page.viewportSize()!;
-  const middle = { x: width / 2 - 100, y: height / 2 - 100, width: 200, height: 200 }; // (clear of all buttons)
-  const tipped = await page.screenshot({ clip: middle });
+  return page.screenshot({ clip: { x: width / 2 - 100, y: height / 2 - 100, width: 200, height: 200 } });
+}
+/** The wreck, which nothing moves, once it is drawn. Gives what it looks like. */
+async function wreckOnStage(page: Page): Promise<Buffer> {
+  await page.goto('tools/model-gallery.html?spin=0&only=hazard.wreck');
+  await expect(page.locator('canvas')).toBeVisible();
+  const BLACK = 2000; // (bytes: more than a picture of nothing takes, and far less than one of the wreck)
+  await expect.poll(async () => (await middleOfStage(page)).length).toBeGreaterThan(BLACK);
+  return middleOfStage(page);
+}
+
+test('a model is drawn, and differently from above', async ({ page }) => {
+  const tipped = await wreckOnStage(page);
   await page.getByRole('button', { name: 'From above' }).click();
-  await expect.poll(async () => (await page.screenshot({ clip: middle })).equals(tipped)).toBe(false);
+  await expect.poll(async () => (await middleOfStage(page)).equals(tipped)).toBe(false);
+});
+
+test('models look as before once a GPU that was reset is back', async ({ page }) => {
+  const before = await wreckOnStage(page);
+  await page.evaluate(async () => {
+    const canvas = document.querySelector('canvas')!,
+      back = new Promise((done) => canvas.addEventListener('webglcontextrestored', done)),
+      gone = new Promise((done) => canvas.addEventListener('webglcontextlost', done)),
+      reset = canvas.getContext('webgl2')!.getExtension('WEBGL_lose_context')!;
+    reset.loseContext();
+    await gone;
+    setTimeout(() => reset.restoreContext());
+    await back;
+  });
+  await expect.poll(async () => (await middleOfStage(page)).equals(before)).toBe(true);
+});
+
+test("no link in the strip has a label, which reports would take down with a player's name for a ship", async ({
+  page,
+}) => {
+  await gallery(page, 'only=iron_swarm');
+  await expect(page.locator('#strip a').first()).toHaveAccessibleName('Iron Swarm');
+  await expect(page.locator('#strip [aria-label]')).toHaveCount(0);
 });
 
 for (const [width, height] of [
