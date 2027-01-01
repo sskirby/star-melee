@@ -34,12 +34,12 @@ function unresolved(buffer: THREE.WebGLRenderTarget, draw: () => void): void {
   }
 }
 
-/** Draw these scenes over each other into `buffer`, which is bound, and resolve it once, after the last. */
-export function drawTogether(buffer: THREE.WebGLRenderTarget, scenes: (() => void)[]): void {
+/** Draw all of these over each other into `buffer`, which is bound, and resolve it once, after the last. */
+export function drawTogether(buffer: THREE.WebGLRenderTarget, toDraw: (() => void)[]): void {
   unresolved(buffer, () => {
-    for (const draw of scenes.slice(0, -1)) draw();
+    for (const draw of toDraw.slice(0, -1)) draw();
   });
-  scenes.at(-1)?.();
+  toDraw.at(-1)?.();
 }
 
 /** Empties the buffer and has the scenes drawn into it. */

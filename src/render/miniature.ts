@@ -1,5 +1,5 @@
 // The two little fights on the How to play screen: a star's flare shutting a ship down, and a black hole's jets
-// flinging one away, over and over. It is the real game: a World of its own with one ship in it (HazardScene), drawn
+// flinging one away, over and over. It is the real game: a World of its own with one ship in it (HazardScenario), drawn
 // by a Renderer of its own (Miniature), so it always looks and goes as it does in a fight, tweaks and all.
 //
 // A page can have only so many GPU contexts, and one costs a lot to set up, so a miniature borrows the game's. It
@@ -73,7 +73,7 @@ export function hasHazard({ game, ships }: Config, hazard: MiniatureHazard): boo
 }
 
 /** What happens in a miniature: a ship flies into the path of a hazard that is about to let go, and is caught. */
-export class HazardScene {
+export class HazardScenario {
   readonly game: GameConfig;
   readonly hazard: MiniatureHazard;
   private ship: FittedShip;
@@ -138,7 +138,7 @@ export class HazardScene {
 
 export class Miniature extends Renderer {
   override readonly marks = false;
-  private scenario: HazardScene;
+  private scenario: HazardScenario;
   private picture: HTMLCanvasElement;
   /** The game's own renderer, now: it is replaced when the config changes. */
   private main: () => Renderer;
@@ -150,7 +150,7 @@ export class Miniature extends Renderer {
 
   /** `picture`: the canvas to show it on. */
   constructor(picture: HTMLCanvasElement, config: Config, hazard: MiniatureHazard, main: () => Renderer) {
-    const scenario = new HazardScene(config, hazard),
+    const scenario = new HazardScenario(config, hazard),
       { canvas, gl, scene } = main();
     super(canvas, scenario.game, { gl, environment: scene.environment });
     this.scenario = scenario;

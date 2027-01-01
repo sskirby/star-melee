@@ -115,7 +115,7 @@ const PARTICLE_REACH = 9;
  * multisampling at a steady frame rate, and .high elsewhere (or whichever one there is), unless the player's
  * settings say which (src/settings/settings.ts).
  */
-function drawSettings(game: GameConfig): QualityConfig & { lowPower: boolean } {
+function deviceQuality(game: GameConfig): QualityConfig & { lowPower: boolean } {
   const lowPower = lowDetail();
   const { low, high } = game.render.quality;
   return { lowPower, ...(lowPower ? (low ?? high) : (high ?? low))! };
@@ -254,8 +254,8 @@ export class Renderer {
     // arena's edges are smoothed in the composer's buffer: quality.multisample).
     this.gl = gpu?.gl ?? openGpu({ canvas, antialias: false, preserveDrawingBuffer: false });
     keepShadersOf(this.gl);
-    const draw = drawSettings(game);
-    this.maxPixelRatio = draw.maxPixelRatio;
+    const quality = deviceQuality(game);
+    this.maxPixelRatio = quality.maxPixelRatio;
     this.gl.autoClear = false;
     this.bgScene.background = new THREE.Color(EMPTY_SPACE);
     this.gl.toneMapping = THREE.ACESFilmicToneMapping;
@@ -281,11 +281,11 @@ export class Renderer {
     this.scene.environment = gpu?.environment ?? null;
 
     const { bloom } = game.render;
-    this.lowPower = draw.lowPower;
-    this.composer = new EffectComposer(this.gl, frameBuffer(draw.multisample));
+    this.lowPower = quality.lowPower;
+    this.composer = new EffectComposer(this.gl, frameBuffer(quality.multisample));
     this.composer.addPass(new ScenesPass((buffer) => this.drawScenes(buffer)));
     this.glowPass = new GlowPass(bloom.strength, bloom.radius, bloom.threshold);
-    const glows = draw.bloom && bloom.strength > 0;
+    const glows = quality.bloom && bloom.strength > 0;
     if (glows) this.composer.addPass(this.glowPass);
     this.composer.addPass(new FinishPass(glows ? this.glowPass.glow : undefined));
 
@@ -1221,7 +1221,7 @@ export class Renderer {
       this.meet(world);
       this.handleEvents(world.drainEvents(), world);
       if (this.betweenSteps?.world !== world) this.betweenSteps = new BetweenSteps(world);
-      this.betweenSteps.draw(share, () => this.moveOn(world, frameDt, realDt), drift);
+      this.betweenSteps.withWorldAt(share, () => this.moveOn(world, frameDt, realDt), drift);
     } else this.moveOn(null, frameDt, realDt);
     this.shake *= Math.pow(0.02, frameDt);
     const sx = (this.rng() - 0.5) * this.shake,
@@ -1264,20 +1264,20 @@ export class Renderer {
       const at = this.cameraAt.copy(this.camera.position);
       const hh = this.view.h / 2 + Math.abs(this.shake),
         hw = hh * this.aspect;
-      const scenes = [() => this.gl.render(this.bgScene, this.bgCamera)];
+      const toDraw = [() => this.gl.render(this.bgScene, this.bgCamera)];
       for (const ox of [-this.arena.width, 0, this.arena.width]) {
         if (Math.abs(ox - this.view.x) > this.arena.width / 2 + hw + WRAP_MARGIN) continue;
         for (const oy of [-this.arena.height, 0, this.arena.height]) {
           if (Math.abs(oy - this.view.y) > this.arena.height / 2 + hh + WRAP_MARGIN) continue;
           // Moving the camera the other way shows the same picture as moving the
           // world, and leaves everything in the world where it was.
-          scenes.push(() => {
+          toDraw.push(() => {
             this.camera.position.set(at.x - ox, at.y - oy, at.z);
             this.gl.render(this.scene, this.camera);
           });
         }
       }
-      drawTogether(buffer, scenes);
+      drawTogether(buffer, toDraw);
       this.camera.position.copy(at);
     } finally {
       this.shaders.release();

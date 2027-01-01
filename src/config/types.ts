@@ -545,7 +545,7 @@ export interface GameConfig {
     camera: CameraConfig;
     bloom: { strength: number; radius: number; threshold: number };
     /**
-     * How to draw on desktops (high) and on phones and tablets (low), or either for both; see Renderer drawSettings.
+     * How to draw on desktops (high) and on phones and tablets (low), or either for both; see Renderer deviceQuality.
      * @minProperties 1
      */
     quality: { high?: QualityConfig; low?: QualityConfig };

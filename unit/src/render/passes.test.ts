@@ -1,17 +1,17 @@
-// How several scenes are drawn into the smoothed buffer (src/render/passes.ts). That it works on a real GL: e2e/render/draw-cost.spec.ts.
+// How several things are drawn together into the smoothed buffer (src/render/passes.ts). That it works on a real GL: e2e/render/draw-cost.spec.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { drawTogether, frameBuffer } from '../../../src/render/passes.ts';
 
-test('only the last of several scenes has the smoothed buffer resolved', () => {
+test('only the last thing drawn together has the smoothed buffer resolved', () => {
   const buffer = frameBuffer(true),
     samples: number[] = [],
-    scene = () => samples.push(buffer.samples);
-  drawTogether(buffer, [scene, scene, scene]);
+    draw = () => samples.push(buffer.samples);
+  drawTogether(buffer, [draw, draw, draw]);
   assert.deepEqual(samples, [0, 0, 4]); // (three.js resolves a buffer that has samples)
 });
 
-test('the buffer is as smooth as before after a scene that could not be drawn', () => {
+test('the buffer is as smooth as before after something that could not be drawn', () => {
   const buffer = frameBuffer(true);
   const fails = () => {
     throw new Error('no such shape');
