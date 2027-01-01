@@ -106,6 +106,12 @@ test('crew out in a drone that was destroyed are lost', () => {
   assert.deepEqual(fightResultOf(w).crew.ours, [2]);
 });
 
+test('a drone that took no crew from its ship brings none back', () => {
+  const w = crewOut();
+  Object.assign(w.drones[0].ab, { crewFromShip: false });
+  assert.deepEqual(fightResultOf(w).crew.ours, [2]);
+});
+
 test("the other side's crew out in drones don't come home to our ship", () => {
   const w = crewOut();
   w.drones[0].owner = w.ships[1];
