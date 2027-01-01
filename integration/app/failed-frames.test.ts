@@ -222,6 +222,15 @@ test('once the editor of a stopped game is closed, no unsaved change is left to 
   assert.equal(k.editor!.edits.unsaved, false);
 });
 
+test('a game that stopped behind the config editor still says so if it goes to the menu meanwhile', async () => {
+  const { k, stopped } = await stoppedBehindEditor();
+  k.editor!.edits.discard(); // (so that no unsaved change keeps the editor open)
+  k.showMenu(); // (as when an online session ends)
+  assert.equal(k.overlay, 'tweaks');
+  k.closeEditor();
+  assert.deepEqual(stopped, ['frame test error']);
+});
+
 test('the editor of a stopped game still closes by holding Close', async () => {
   const { k, stopped, answer } = await stoppedBehindEditor();
   k.holdButton('closeEditor');
