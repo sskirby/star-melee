@@ -576,7 +576,7 @@ test.describe('on the smallest phone that we support', () => {
       k.homeHint = true;
       k.startMatch();
       const { world } = k;
-      k.connectOnline(window.silentLink(), 0, 'ABCDE');
+      k.connectOnline(window.silentLink(), 0, 'ABCDEF');
       define(k.online!, { rtt: 38, paused: true, pausedBy: 1, hostTicks: { pausedBy: 1, delayTicks: 3, world } });
       define(k, { countdownSeconds: 0 });
       k.state = 'playing';

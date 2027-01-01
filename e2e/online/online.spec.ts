@@ -633,7 +633,7 @@ const longestStatus = (p: Player) =>
     const k = window.starMelee,
       o = k.online!;
     if (!k.sound.muted) k.sound.toggleMute();
-    Object.assign(o, { code: 'ABCDE', rtt: 238, watchers: 8 });
+    Object.assign(o, { code: 'ABCDEF', rtt: 238, watchers: 8 });
     o.hostTicks!.resyncs = 3;
     k.render();
     return [

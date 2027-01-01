@@ -117,7 +117,7 @@ async function hostIsOlder() {
 /** This browser has followed an invite with an older release than the host has. */
 async function olderRelease() {
   const p = await openGame();
-  p.page.history.replaceState(null, '', '/?join=ABCDE');
+  p.page.history.replaceState(null, '', '/?join=ABCDEF');
   p.game.release = { id: 'built at 1', at: 1 };
   const host = await browser();
   host.release = { id: 'built at 2', at: 2 };
@@ -147,7 +147,7 @@ test("the reload that they are offered joins the host's room again", async () =>
   const { p } = await olderRelease();
   p.game.toastAction!.run();
   assert.equal(p.page.location.reloads, 1);
-  assert.equal(p.page.location.search, '?join=ABCDE');
+  assert.equal(p.page.location.search, '?join=ABCDEF');
 });
 
 test('a host whose opponent has the older copy says that they should reload', async () => {

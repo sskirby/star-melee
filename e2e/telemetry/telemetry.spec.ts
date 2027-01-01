@@ -314,8 +314,8 @@ test('opening an invite link sends its room code to neither GoatCounter nor Sent
   const { sent, bodies } = await everythingSent(page);
   await page.route(/peerjs\.com/, (route) => route.abort()); // no matchmaking server: joining fails, which is reported too
   // Reached from another page with the code in its address, as after a reload without it.
-  await openGame(page, { query: '?telemetry&join=QWXYZ', referer: `${baseURL}?join=QWXYZ` });
-  expect(await page.evaluate(() => document.referrer)).toContain('QWXYZ');
+  await openGame(page, { query: '?telemetry&join=QWRXYZ', referer: `${baseURL}?join=QWRXYZ` });
+  expect(await page.evaluate(() => document.referrer)).toContain('QWRXYZ');
   await page.waitForFunction(() => '__SENTRY__' in window);
   // Sentry has sent the page load and what a match measured.
   await page.evaluate(() => {
@@ -335,7 +335,7 @@ test('opening an invite link sends its room code to neither GoatCounter nor Sent
     )
     .toEqual([]);
   expect(sent.some((s) => s.includes('goatcounter.com'))).toBe(true);
-  expect(sent.flatMap((s) => s.match(/.{0,80}QWXYZ/g) ?? [])).toEqual([]);
+  expect(sent.flatMap((s) => s.match(/.{0,80}QWRXYZ/g) ?? [])).toEqual([]);
 });
 
 test.describe('what was typed into a config stays out of the reports', () => {
@@ -374,7 +374,7 @@ test.describe('what was typed into a config stays out of the reports', () => {
     await page.waitForFunction(() => '__SENTRY__' in window);
     bodies.length = 0;
     await page.evaluate(() => window.starMelee.setRendering(false));
-    await goOnline(page, 1, 'ABCDE');
+    await goOnline(page, 1, 'ABCDEF');
     await page.evaluate(() => {
       window.starMelee.online!.receive({
         type: 'tweaks',

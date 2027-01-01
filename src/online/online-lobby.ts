@@ -198,7 +198,7 @@ export class OnlineLobby {
     }
     if (!keeps && this.back) this.givesUp();
     if (!keeps) this.cancel(false); // whatever was still connecting would write over this
-    wrong(`A room code has ${want} letters and digits.`);
+    wrong(`A room code has ${want} characters.`);
   }
 
   setStatus(text: string, isError = false): void {

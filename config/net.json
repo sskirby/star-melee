@@ -1,8 +1,8 @@
 {
   "peerjs": {},
   "roomPrefix": "star-melee-",
-  "roomCodeLength": 5,
-  "roomCodeAlphabet": "ABCDEFGHJKMNPQRSTUVWXYZ23456789",
+  "roomCodeLength": 6,
+  "roomCodeAlphabet": "BCDFGHJKLMNPQRSTVWXZ",
   "inputDelayMs": 100,
   "adaptiveDelay": true,
   "minInputDelayMs": 50,

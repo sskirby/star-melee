@@ -712,7 +712,7 @@ Online play: two browsers, peer to peer over WebRTC. Only key presses cross the 
 | `peerjs.*` | An option for new Peer() (PeerJS): host, port, path, secure, or config (with iceServers). |
 | `roomPrefix` | Put before the room code to make the broker id, keeping this game apart from other PeerJS apps. Both players need the same one. |
 | `roomCodeLength` | How many characters a room code has. |
-| `roomCodeAlphabet` | The characters a room code is made of (no 0/O or 1/I/L by default, so codes are easy to read out). Use only capital letters and digits: a typed code loses anything else. |
+| `roomCodeAlphabet` | The characters a room code is made of (by default only letters, as phones hide the digits behind another key, and neither vowels nor Y, so that no code spells a word). Use only capital letters and digits: a typed code loses anything else. |
 | `inputDelayMs` | How long after a key press it takes effect, at the start of a match before the ping is known (and always, for both players, with adaptiveDelay off). Higher hides more lag but feels softer; if the guest's ping is more than this, less some 30 ms, its keys come too late and count when they reach the host. |
 | `adaptiveDelay` | The guest's delay follows the lag: just enough for its keys to reach the host in time, going by the slowest second but one of the last delayWindowSeconds. It grows at once and shrinks smoothly. The host's own is minInputDelayMs. Online, the host's settings for this and the four below apply to both players. |
 | `minInputDelayMs` | The least the guest's adaptive delay goes down to, and what the host's keys wait, so that it has less of an edge. |

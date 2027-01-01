@@ -13,7 +13,7 @@ export const NET_DOCS: FileDocs = {
       'Put before the room code to make the broker id, keeping this game apart from other PeerJS apps. Both players need the same one.',
     roomCodeLength: 'How many characters a room code has.',
     roomCodeAlphabet:
-      'The characters a room code is made of (no 0/O or 1/I/L by default, so codes are easy to read out). Use only capital letters and digits: a typed code loses anything else.',
+      'The characters a room code is made of (by default only letters, as phones hide the digits behind another key, and neither vowels nor Y, so that no code spells a word). Use only capital letters and digits: a typed code loses anything else.',
     inputDelayMs:
       "How long after a key press it takes effect, at the start of a match before the ping is known (and always, for both players, with adaptiveDelay off). Higher hides more lag but feels softer; if the guest's ping is more than this, less some 30 ms, its keys come too late and count when they reach the host.",
     adaptiveDelay:

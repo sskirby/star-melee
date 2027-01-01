@@ -44,10 +44,10 @@ test('joining a code nobody hosts shows each step, says so, and is logged, not r
   await page.waitForFunction(() => '__SENTRY__' in window); // error reporting has loaded
   await fakePeerJs(page);
   await page.click('#btn-online');
-  await page.fill('#join-code', 'abcde');
+  await page.fill('#join-code', 'abcdef');
   await page.click('#online-join button[type=submit]');
   await expect(status(page)).toHaveText('Connecting to the host...');
-  await nobodyHosts(page, 'ABCDE');
+  await nobodyHosts(page, 'ABCDEF');
   await expect(status(page)).toHaveText(/^No game with that code/);
   await expect(status(page)).toHaveClass(/text-error/);
 
@@ -58,7 +58,7 @@ test('joining a code nobody hosts shows each step, says so, and is logged, not r
   const log = logsSent(sentry).find((l) => l.body.startsWith('No game with that code'))!;
   expect([log.level, log.attributes.stage.value, log.attributes.role.value]).toEqual(['warn', 'connect', 'join']);
   expect(errorsSent(sentry)).toEqual([]);
-  expect(sentry.join('\n'), 'the room code stays out of reports').not.toContain('ABCDE');
+  expect(sentry.join('\n'), 'the room code stays out of reports').not.toContain('ABCDEF');
 });
 
 /** Press Tab, a frame at a time, until the focus is on the element of this id (or 40 times). */
@@ -90,11 +90,11 @@ test('a game can be hosted, and a code joined, from the keyboard alone', async (
   expect(await page.evaluate(() => window.starMelee.lobby.pending)).toBeNull();
 
   await page.keyboard.press('Tab');
-  await page.keyboard.type('abcde');
+  await page.keyboard.type('abcdef');
   await page.keyboard.press('Tab');
   await page.keyboard.press('Enter'); // on Join
   await expect(status(page)).toHaveText('Connecting to the host...');
-  await nobodyHosts(page, 'ABCDE');
+  await nobodyHosts(page, 'ABCDEF');
   await expect(status(page)).toHaveText(/^No game with that code/);
 
   for (let i = 0; i < 2; i++) await page.keyboard.press('Shift+Tab');
@@ -114,12 +114,12 @@ test('a failed join from an invite link: the room code in the address stays out 
   await openGame(page, { query: '?telemetry' });
   await page.waitForFunction(() => '__SENTRY__' in window);
   await fakePeerJs(page);
-  await page.evaluate(() => history.replaceState(null, '', '/?join=QWXYZ&telemetry'));
-  await page.evaluate(() => window.starMelee.lobby.open('QWXYZ'));
+  await page.evaluate(() => history.replaceState(null, '', '/?join=QWRXYZ&telemetry'));
+  await page.evaluate(() => window.starMelee.lobby.open('QWRXYZ'));
   await expect(status(page)).toHaveText('Connecting to the host...');
-  await nobodyHosts(page, 'QWXYZ');
+  await nobodyHosts(page, 'QWRXYZ');
   await expectSent(page, () => sentry.join('\n')).toContain('No game with that code');
-  expect(sentry.join('\n')).not.toContain('QWXYZ');
+  expect(sentry.join('\n')).not.toContain('QWRXYZ');
 });
 
 /**
@@ -171,7 +171,7 @@ async function aSpectatorJoins(page: Page): Promise<void> {
 async function hostBetweenFightsAsTheGuestLeaves(page: Page): Promise<void> {
   await fakeLink(page, '__link', '__relay');
   await keepsSeats(page);
-  await goOnlineOverFake(page, 0, 'ABCDE');
+  await goOnlineOverFake(page, 0, 'ABCDEF');
   await page.evaluate(() => {
     const k = window.starMelee,
       ids = k.config.ships.map((s) => s.id),
@@ -197,7 +197,7 @@ async function hostBetweenFightsAsTheGuestLeaves(page: Page): Promise<void> {
 /** This page watches a duel whose player's seat is free. */
 async function watchWithASeatFree(page: Page): Promise<void> {
   await fakeLink(page, '__link', '__relay');
-  await goOnlineOverFake(page, SPECTATOR, 'QWXYZ');
+  await goOnlineOverFake(page, SPECTATOR, 'QWRXYZ');
   await page.evaluate(() => {
     const k = window.starMelee;
     window.__link.deliver({
@@ -269,11 +269,11 @@ test('an invite link pasted in the code box leaves its code there, and a code of
   await expect(page.locator('#join-code')).toHaveValue('qwx');
   await page.fill('#join-code', 'abc');
   await page.click('#online-join button[type=submit]');
-  await expect(status(page)).toHaveText('A room code has 5 letters and digits.');
+  await expect(status(page)).toHaveText('A room code has 6 characters.');
   await expect(status(page)).toHaveClass(/text-error/);
   expect(await page.evaluate(() => window.__peers?.length ?? 0), 'nobody was asked').toBe(0);
-  await page.fill('#join-code', 'https://sskirby.github.io/star-melee/?join=QWXYZ');
-  await expect(page.locator('#join-code')).toHaveValue('QWXYZ');
+  await page.fill('#join-code', 'https://sskirby.github.io/star-melee/?join=QWRXYZ');
+  await expect(page.locator('#join-code')).toHaveValue('QWRXYZ');
   await page.click('#online-join button[type=submit]');
   await expect(status(page)).toHaveText('Connecting to the host...');
 });
@@ -314,7 +314,7 @@ const keptRoom = (page: Page) => page.evaluate(() => sessionStorage.getItem('sta
 /** An outdated host is asked to reload, with its room to be opened again. */
 const askToReload = (page: Page) =>
   page.evaluate(() =>
-    window.starMelee.leaveOnline({ reason: 'Old.', reload: true, reopen: { code: 'ABCDE', token: 'x' } }),
+    window.starMelee.leaveOnline({ reason: 'Old.', reload: true, reopen: { code: 'ABCDEF', token: 'x' } }),
   );
 /** What is up, as what the dialog would join or host, and with which code again. */
 const dialogShown = (page: Page) =>
@@ -359,7 +359,7 @@ test("only a reload opens an outdated host's room again: not one after Cancel, n
   await openGame(page);
   await askToReload(page);
   await pageTransition(page, 'pagehide');
-  expect(await keptRoom(page)).toContain('ABCDE');
+  expect(await keptRoom(page)).toContain('ABCDEF');
   await pageTransition(page, 'pageshow');
   expect(await keptRoom(page)).toBeNull();
   await page.click('#btn-online-cancel');
@@ -376,7 +376,7 @@ test("only a reload opens an outdated host's room again: not one after Cancel, n
   await askToReload(page);
   await inAnotherTabWithTweaks(page);
   await page.goto('/?notelemetry');
-  await expect.poll(() => dialogShown(page)).toEqual(['online', 'host', 'ABCDE']);
+  await expect.poll(() => dialogShown(page)).toEqual(['online', 'host', 'ABCDEF']);
   // (Its tweaks are marked as perhaps to blame for a hang only until the menu is there: no frame would take off a second mark.)
   expect(await page.evaluate(() => [window.starMelee.tweaks.tweaked, document.documentElement.dataset.marks])).toEqual([
     1,
@@ -397,17 +397,18 @@ test.describe('on a phone', () => {
     await expect(page.locator('#join-code')).toHaveAttribute('data-typing', 'true');
     await page.keyboard.type('abc');
     await page.keyboard.press('Enter');
-    await expect(status(page)).toHaveText(/5 letters/);
+    await expect(status(page)).toHaveText('A room code has 6 characters.');
     await expect(page.locator('#join-code')).not.toBeFocused();
     await expect(page.locator('#join-code')).not.toHaveAttribute('data-typing');
     // Whoever has a keyboard of their own can type on.
-    await page.keyboard.type('m2');
-    await expect(page.locator('#join-code')).toHaveValue('ABCm2');
+    await page.keyboard.type('m2x');
+    await expect(page.locator('#join-code')).toHaveValue('ABCm2x');
     expect(await page.evaluate(() => window.starMelee.sound.muted)).toBe(false);
     await page.keyboard.press('Enter');
+    await expect(status(page), 'the code is looked up').not.toContainText('6 characters');
     await expect(page.locator('#join-code')).not.toBeFocused();
     await page.keyboard.press('Backspace');
-    await expect(page.locator('#join-code')).toHaveValue('ABCM');
+    await expect(page.locator('#join-code')).toHaveValue('ABCM2');
     await page.keyboard.press('Enter');
     await expect(page.locator('#join-code')).not.toBeFocused();
     await page.keyboard.press('Enter');

@@ -2176,7 +2176,7 @@ test('a double tap on a message presses nothing beside it', async ({ page }) => 
 test('the text of a message can be selected with the mouse on a laptop with a touch screen', async ({ page }) => {
   await openGame(page);
   await setTouchUi(page, true);
-  await toast(page, 'Send your friends the room code: ABCDE');
+  await toast(page, 'Send your friends the room code: ABCDEF');
   const text = (await page.locator('#toast > span').boundingBox())!;
   await page.mouse.move(text.x + 2, text.y + text.height / 2);
   await page.mouse.down();
@@ -2207,7 +2207,7 @@ test('a room code box that went while typed in leaves nothing behind', async ({ 
   await openLobby(page);
   const resting = (await page.locator('#join-code').boundingBox())!;
   await page.locator('#join-code').tap();
-  await showRoomCode(page, 'ABCDE'); // the room opened meanwhile
+  await showRoomCode(page, 'ABCDEF'); // the room opened meanwhile
   await expect(page.locator('#room-code')).toBeVisible();
   await showRoomCode(page, null);
   expect(await page.locator('#join-code').boundingBox()).toEqual(resting);

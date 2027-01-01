@@ -280,10 +280,10 @@ test.describe('saved tweaks that hang the page', () => {
     await page.addInitScript(() => {
       if (!location.search.includes('notweaks')) sessionStorage.setItem('starMelee.starting', '1');
     });
-    await openGame(page, { tweaks: TWEAKS, query: '?join=ABCDE', wait: false });
+    await openGame(page, { tweaks: TWEAKS, query: '?join=ABCDEF', wait: false });
     await page.route(/peerjs\.com/, (route) => route.abort());
     await Promise.all([page.waitForURL(/notweaks/), page.click('#btn-fatal-notweaks')]);
-    expect(new URL(page.url()).searchParams.get('join')).toBe('ABCDE');
+    expect(new URL(page.url()).searchParams.get('join')).toBe('ABCDEF');
   });
 
   test('are found out while the game is being set up too', async ({ page }) => {

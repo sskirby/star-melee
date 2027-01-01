@@ -37,14 +37,14 @@ test('leaving the page while a room waits for its first guest loses something', 
   assert.equal(p.game.leavingLoses, true);
 });
 
-const THERE = '/?join=QWXYZ&notelemetry=1',
+const THERE = '/?join=QWRXYZ&notelemetry=1',
   GONE = '/?notelemetry=1';
 
 /** A player who has followed an invite, and the game is trying its room. */
 async function followedInvite() {
   const p = await openGame();
   goTo(THERE);
-  p.game.lobby.open('QWXYZ');
+  p.game.lobby.open('QWRXYZ');
   await settle();
   return p;
 }
@@ -84,9 +84,9 @@ test("with no way through to an invite's room, its code stays in the address for
 
 test("an invite's code stays while the same room is tried again, and leaves for another", async () => {
   const p = await followedInvite();
-  await join(p, 'qwxyz');
+  await join(p, 'qwrxyz');
   assert.equal(address(), THERE);
-  await join(p, 'ABCDE');
+  await join(p, 'ABCDEF');
   assert.equal(address(), GONE);
 });
 
@@ -112,7 +112,7 @@ test("an invite's code leaves the address once the other player has left the gam
 /** The join gets through to the room of the invite, on a link that the test holds. */
 function joinGetsThrough(p: BareGame): RoomLink {
   const [link] = connection();
-  p.game.lobby.connected(link as unknown as NetLink, 1, 'QWXYZ');
+  p.game.lobby.connected(link as unknown as NetLink, 1, 'QWRXYZ');
   return link;
 }
 
@@ -125,7 +125,7 @@ test("a guest who loses the connection in the picker keeps the invite's code in 
   assert.equal(address(), THERE);
 });
 
-/** Someone who watches in room ABCDE. */
+/** Someone who watches in room ABCDEF. */
 async function watching() {
   const p = await joining();
   await connects();
@@ -149,13 +149,13 @@ async function asked() {
 
 test("a spectator has the room's code in the address, so that a reload leads back", async () => {
   await watching();
-  assert.equal(address(), '/?join=ABCDE');
+  assert.equal(address(), '/?join=ABCDEF');
 });
 
 test('a spectator who loses the connection tries to get back by themself', async () => {
   const p = await lostHost();
   assert.equal(status(p), `${LOST} Connecting to the host...`);
-  assert.equal(address(), '/?join=ABCDE');
+  assert.equal(address(), '/?join=ABCDEF');
 });
 
 test('a spectator who is on their way back asks only to watch', async () => {
@@ -222,7 +222,7 @@ test("a join that fails as players can't mend is an error, each time for its own
   const p = await openGame();
   p.game.lobby.open();
   for (const type of ['webrtc', 'invalid-key', 'something-new']) {
-    await join(p, 'abcde');
+    await join(p, 'abcdef');
     await peerError(type);
   }
   assert.deepEqual(
@@ -243,7 +243,7 @@ async function timedOut(t: TestContext, server = FakePeer.server) {
   t.mock.method(FakePeer, 'server', server);
   const p = await openGame();
   p.game.lobby.open();
-  await join(p, 'abcde');
+  await join(p, 'abcdef');
   await later(p.game.config.net.connectTimeoutSeconds * 1000);
   return p;
 }
@@ -323,7 +323,7 @@ const peersWhoCalled = () => FakePeer.made.filter((made) => made.conns.length).l
 
 for (const [what, typed, says] of [
   ['no code', '', 'Type the room code'],
-  ['a code of three letters', 'abc', 'A room code has 5 letters and digits.'],
+  ['a code of three letters', 'abc', 'A room code has 6 characters.'],
 ]) {
   test(`${what} is not looked up, and the dialog says what a code is`, async () => {
     const p = await openGame();

@@ -87,7 +87,7 @@ export async function join(p: BareGame, code: string) {
 }
 
 /** A player with the dialog open who joins this code. */
-export async function joining(code = 'abcde') {
+export async function joining(code = 'abcdef') {
   const p = await openGame();
   p.game.lobby.open();
   await join(p, code);
@@ -168,7 +168,7 @@ export function start({ config: { ships, net } }: Game): StartInfo {
 }
 
 /** This player in an online game (as 0 the host, 1 the guest, 2 a spectator), and the other end of the connection. */
-export function connected(p: BareGame, me: number, code = 'ABCDE') {
+export function connected(p: BareGame, me: number, code = 'ABCDEF') {
   const [link, other] = connection();
   p.game.connectOnline(link, me, code);
   return {

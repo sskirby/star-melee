@@ -188,20 +188,20 @@ test('a spectator told that the seat is free joins again, with the same code', a
   const p = await openGame(),
     { game } = p,
     [link, host] = connection();
-  goTo('/?join=QWXYZ&notelemetry=1');
+  goTo('/?join=QWRXYZ&notelemetry=1');
   host.send({ type: 'seat', free: true });
   host.deliver(); // already there as its session begins
-  game.connectOnline(link, SPECTATOR, 'QWXYZ');
+  game.connectOnline(link, SPECTATOR, 'QWRXYZ');
   await settle();
   assert.equal(status(p), 'Connecting to the host...');
-  assert.deepEqual([game.lobby.joinCode, address()], ['QWXYZ', '/?join=QWXYZ&notelemetry=1']);
+  assert.deepEqual([game.lobby.joinCode, address()], ['QWRXYZ', '/?join=QWRXYZ&notelemetry=1']);
 });
 
 /** A spectator. `view`: the host's picker arrives, saying whether it waits for a player. */
 async function spectating() {
   const p = await openGame(),
     { game } = p,
-    { link, says } = connected(p, SPECTATOR, 'QWXYZ');
+    { link, says } = connected(p, SPECTATOR, 'QWRXYZ');
   const view = (waiting: boolean) => {
     says({
       type: 'view',
@@ -259,7 +259,7 @@ test('a spectator can ask for a seat again, and joins as the player with the sam
   says({ type: 'seat', free: true });
   await settle();
   assert.equal(status(p), 'Connecting to the host...');
-  assert.equal(game.lobby.joinCode, 'QWXYZ');
+  assert.equal(game.lobby.joinCode, 'QWRXYZ');
 });
 
 /** A host with a spectator, whose guest has left and who then pressed Cancel. `late`: someone who joined just then. */

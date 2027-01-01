@@ -26,7 +26,7 @@ test('a typed code is looked up by its letters and digits, and only at the right
   assert.equal(lobby.joinCode, 'ab-c d', 'left as typed until Join');
   for (const typed of ['ab-cd', 'abcdef']) {
     submit(typed);
-    assert.deepEqual([lobby.status, lobby.error], ['A room code has 5 letters and digits.', true], typed);
+    assert.deepEqual([lobby.status, lobby.error], ['A room code has 5 characters.', true], typed);
   }
   assert.deepEqual(asked, []);
   submit(' ab-cd e');

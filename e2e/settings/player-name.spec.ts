@@ -243,7 +243,7 @@ test('a player still typing as the opponent joins goes on in the picker, and one
 const showRoomCode = (page: Page) =>
   page.evaluate(() => {
     const { lobby } = window.starMelee;
-    lobby.showCode('ABCDE');
+    lobby.showCode('ABCDEF');
     lobby.setStatus('');
   });
 
