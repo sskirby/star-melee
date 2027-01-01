@@ -24,7 +24,7 @@ test('a test may ask a server of its own', async (t) => {
   assert.equal(await answer.text(), 'hello');
 });
 
-// (no server there, as not every machine has IPv6: `fetch` itself says so, and not the guard)
+// (not every machine has IPv6 for a server of its own, so this asks a port that `fetch` itself refuses: the guard let it through)
 for (const name of ['localhost', '[::1]'])
   test(`${name} is this computer too`, () => assert.rejects(fetch(`http://${name}:1/`), { message: 'fetch failed' }));
 
