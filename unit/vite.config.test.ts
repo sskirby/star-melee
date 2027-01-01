@@ -5,7 +5,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { build, loadConfigFromFile, type Rolldown } from 'vite';
+import { build, createServer, loadConfigFromFile, type Rolldown } from 'vite';
 import { rulesHash } from '../src/gauntlet/gauntlet.ts';
 import { loadConfig } from '../src/config/config.ts';
 import { releaseIn } from '../src/browser/release.ts';
@@ -217,12 +217,52 @@ test('no file that the game needs has a name that ad blockers stop', async () =>
   );
 });
 
+/** The dev server, for this test only, with nothing kept. */
+async function devServer(t: TestContext): Promise<string> {
+  const cacheDir = mkdtempSync(path.join(tmpdir(), 'vite-dev-'));
+  const server = await createServer({
+    configFile: FILE,
+    logLevel: 'silent',
+    cacheDir,
+    optimizeDeps: { noDiscovery: true },
+    server: { port: 0, host: '127.0.0.1', watch: null, ws: false },
+  });
+  t.after(async () => {
+    await server.close();
+    rmSync(cacheDir, { recursive: true });
+  });
+  await server.listen();
+  return server.resolvedUrls!.local[0];
+}
+
+// (One test for all the pages, as the server takes a while to start.)
+test('the dev server has every page at its address on the site, with the font, styles and code that it asks for', async (t) => {
+  const base = await devServer(t),
+    missing: string[] = [];
+  for (const page of PAGES) {
+    const at = new URL(page, base),
+      answer = await fetch(at);
+    if (!answer.ok) {
+      missing.push(page);
+      continue;
+    }
+    const wanted = [
+      ...(await answer.text()).matchAll(
+        /<(?:link rel="(?:preload|stylesheet|icon)" href|script type="module" src)="([^"]+)"/g,
+      ),
+    ].map(([, url]) => url);
+    assert.ok(wanted.length, page);
+    for (const url of wanted) if (!(await fetch(new URL(url, at))).ok) missing.push(`${url} of ${page}`);
+  }
+  assert.deepEqual(missing, []);
+});
+
 const inRepository = (file: string) => readFileSync(fileURLToPath(new URL(`../${file}`, import.meta.url)), 'utf8');
 
 for (const page of ['index.html', 'arena.html']) {
   test(`${page} asks for its font at once`, () => {
-    const [, href] = /<link rel="preload" href="([^"]+)" as="font"/.exec(inRepository(page)) ?? [];
-    assert.ok(href && existsSync(fileURLToPath(new URL(`../${href}`, import.meta.url))), href);
+    const [, href] = /<link rel="preload" href="([^"]+)" as="font"/.exec(inRepository(`src/pages/${page}`)) ?? [];
+    assert.ok(href && existsSync(fileURLToPath(new URL(`../src/pages/${href}`, import.meta.url))), href);
   });
 }
 

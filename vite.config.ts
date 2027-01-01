@@ -8,6 +8,9 @@ import { build, defineConfig, type Plugin, type UserConfig } from 'vite';
 import { balanceOf } from './tools/balance.ts';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
+/** Vite's own root: a page here (tools/usage.html) has the same address on the site (/tools/usage.html). */
+const pages = path.join(root, 'src/pages');
+const pageFiles = (...names: string[]) => names.map((name) => path.join(pages, name));
 
 /** A file of src/. (The name is put together so that Vite doesn't see it: it would restart the dev server at every change to the file or what it imports, and fail with a broken one.) */
 const load = <T>(file: string) => import(pathToFileURL(path.join(root, 'src', file)).href) as Promise<T>;
@@ -50,6 +53,17 @@ const releaseName = (): Plugin => ({
   },
 });
 
+/** On the dev server, has the pages find their font, which is outside Vite's root, where its styles do. (A build finds it by itself.) */
+const fontInDev = (): Plugin => ({
+  name: 'font-in-dev',
+  apply: 'serve',
+  transformIndexHtml: (html) =>
+    html.replace(
+      /(<link rel="preload" href=")[./]*(?=node_modules\/)/g,
+      (_, link: string) => `${link}/@fs/${root.replaceAll(path.sep, '/').replace(/^\//, '')}/`,
+    ),
+});
+
 /**
  * The hull gallery and the sound board, which the config editor links to, and the page of how the game is played: built after the game, on their own, into
  * tools/ with their own files. In one build they would share code with it, which splits the game's files into more.
@@ -68,7 +82,7 @@ const sidePages = (): Plugin => {
       const { outDir, sourcemap } = into;
       await build({
         configFile: false,
-        root,
+        root: pages,
         base: './',
         publicDir: false,
         logLevel: 'warn',
@@ -80,7 +94,9 @@ const sidePages = (): Plugin => {
           assetsDir: 'tools/assets',
           sourcemap,
           chunkSizeWarningLimit: 2000,
-          rolldownOptions: { input: ['tools/ship-gallery.html', 'tools/sound-board.html', 'tools/usage.html'] },
+          rolldownOptions: {
+            input: pageFiles('tools/ship-gallery.html', 'tools/sound-board.html', 'tools/usage.html'),
+          },
         },
       });
     },
@@ -88,14 +104,16 @@ const sidePages = (): Plugin => {
 };
 
 export default defineConfig({
+  root: pages,
   // Relative URLs, so the same build works at a site root and at
   // https://sskirby.github.io/star-melee/.
   base: './',
   // A missing file is a 404, as on GitHub Pages, not index.html.
   appType: 'mpa',
-  publicDir: 'public', // the home-screen app's manifest and icon, copied as they are, and the pilot arena's fights (tools/arena-fights.ts)
+  publicDir: path.join(root, 'public'), // the home-screen app's manifest and icon, copied as they are, and the pilot arena's fights (tools/arena-fights.ts)
   build: {
-    outDir: 'dist',
+    outDir: path.join(root, 'dist'),
+    emptyOutDir: true, // (Vite leaves a folder outside its root as it is, unless told)
     sourcemap: true,
     chunkSizeWarningLimit: 2000, // the game is ~1000 kB minified, three.js ~600
     // three.js, React, Sentry, CodeMirror and the config files get a file each, which keeps its name, and so its place in players' browsers, when a release
@@ -103,7 +121,7 @@ export default defineConfig({
     // PeerJS, loaded later, has a file of its own as it is, which shares nothing with the game's. Sentry's is not named after it: ad blockers
     // stop files by such names, and the game would not start.)
     rolldownOptions: {
-      input: ['index.html', 'arena.html'],
+      input: pageFiles('index.html', 'arena.html'),
       output: {
         codeSplitting: {
           groups: [
@@ -124,6 +142,7 @@ export default defineConfig({
   server: {
     // A reload shows what is on disk, also in the pages of tools/, which fetch config/.
     headers: { 'Cache-Control': 'no-store' },
+    fs: { allow: [root] }, // most of what the pages load is outside src/pages/
   },
   // The commit this build is made from, and when: which release a page runs (src/browser/release.ts).
   // (Only a release counts its balance version, for the leaderboard: that takes seconds of git, which every start of a server would wait for.)
@@ -134,5 +153,5 @@ export default defineConfig({
     __BALANCE__: JSON.stringify(process.env.GITHUB_SHA ? balanceOf(root) : null),
   },
   // Tailwind writes the CSS for the utility classes the UI uses (styles.css imports it).
-  plugins: [tailwindcss(), pageStart(), releaseName(), sidePages()],
+  plugins: [tailwindcss(), pageStart(), releaseName(), fontInDev(), sidePages()],
 });

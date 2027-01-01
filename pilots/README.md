@@ -19,7 +19,7 @@ mise run pilots one.js --logs                 # and what the pilot logged in its
 | Who fights whom in which ships, and one fight | `pilots/bouts.ts` |
 | Many fights at once, and stopping a pilot that hangs | `pilots/pool.ts`, `pilots/bout-worker.ts` |
 | The ratings | `pilots/ratings.ts` |
-| The arena's page: who took part, the ratings, and playing the fights | `pilots/arena/`, `arena.html`, `src/pages/arena.tsx` |
+| The arena's page: who took part, the ratings, and playing the fights | `pilots/arena/`, `src/pages/arena.html`, `src/pages/arena.tsx` |
 | The fights that the page shows, and flying them anew | `public/arena-fights.json`, `tools/arena-fights.ts` |
 | AI models that write pilots | [`pilots/authors/`](authors/README.md) |
 | AI models that build pilots with tools, and their grades | [`pilots/workshop/`](workshop/README.md) |

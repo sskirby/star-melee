@@ -200,7 +200,10 @@ for (const words of [
 }
 
 test('the colours of styles.css are known by name', () => {
-  assert.equal(themeColors(readFileSync(new URL('../../styles.css', import.meta.url), 'utf8')).get('#ffd27a'), 'gold');
+  assert.equal(
+    themeColors(readFileSync(new URL('../../src/pages/shared/styles.css', import.meta.url), 'utf8')).get('#ffd27a'),
+    'gold',
+  );
 });
 
 // ---- Allowing one ----
@@ -487,7 +490,7 @@ const NAMED = {
   'a file with a dot in its name': 'unit/vite.config.test.ts',
   'a helper of the unit tests': 'unit/support/helpers.test.ts',
   'a screen': 'unit/src/ui/ui.test.ts',
-  'the styles': 'unit/styles.test.ts',
+  'the styles': 'unit/src/pages/shared/styles.test.ts',
   'a file of the config': 'unit/config/gauntlet.test.ts',
   'all the workflows': 'unit/ci.test.ts',
 };
@@ -523,7 +526,7 @@ test('all the code is read, and the pages', () => {
     'e2e/support/fixtures.ts',
     'live/site.spec.ts',
     'tools/lint.ts',
-    'index.html',
+    'src/pages/index.html',
   ])
     assert.ok(files.includes(file), file);
 });

@@ -6,9 +6,9 @@
    A player's name in Greek or Cyrillic has a file of its own, fetched when there is one. The device's font draws what Inter lacks (✕, ⇄).
    Its licence, which goes with it: public/inter-license.txt. */
 @import "@fontsource-variable/inter/wght.css";
-@source "./src/**/*.tsx";
-@source "./index.html";
-@source "./arena.html";
+@source "../../**/*.tsx";
+@source "../index.html";
+@source "../arena.html";
 /* Words in the code that only look like class names. */
 @source not inline("visible container transform invert hidden");
 

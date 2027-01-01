@@ -19,6 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { build, createServer, preview } from 'vite';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
+const CONFIG = `${ROOT}vite.config.ts`;
 const FIRST_PORT = 8000;
 const PORTS_TO_TRY = 100;
 
@@ -78,10 +79,10 @@ const port = await pickPort();
 // (and anyone else on that network, so use it at home, not on public Wi-Fi).
 const options = { port, strictPort: true, host: lan ? '0.0.0.0' : '127.0.0.1' };
 if (built) {
-  await build({ root: ROOT, logLevel: 'warn' });
-  await preview({ root: ROOT, preview: options });
+  await build({ configFile: CONFIG, logLevel: 'warn' });
+  await preview({ configFile: CONFIG, preview: options });
 } else {
-  const server = await createServer({ root: ROOT, server: options });
+  const server = await createServer({ configFile: CONFIG, server: options });
   await server.listen();
 }
 console.log(`Star Melee (${branchName()}${built ? ', built' : ''}) at http://localhost:${port}/`);

@@ -598,12 +598,13 @@ The comment at the top of each file in `src/` says what it is for.
 | Folder | Holds |
 |---|---|
 | `src/` | The game, in a directory for each subject: `CLAUDE.md` lists them (The directories of `src/`) |
+| `src/pages/` | The site's pages, each at its address: the game, the pilot arena, the ship gallery (`/tools/ship-gallery.html`), the sound board and the usage page |
 | `config/`, `schemas/` | The JSON the game loads, and the JSON schemas made from its types |
 | `docs/` | The config reference (`mise run docs` writes it) |
 | `unit/` | Unit tests, each at the path of the file it is about: `unit/src/sim/claw.test.ts` for `src/sim/claw.ts` |
 | `integration/` | Tests that play the whole game without a browser (`mise run test` runs both) |
 | `e2e/`, `live/` | Browser tests of the built game (`mise run e2e`), and of the live site |
 | `services/` | Our services on Cloudflare ([what they share](services/README.md)): the shared gauntlet leaderboard ([how it works](services/leaderboard/README.md)), and how the game is played ([how it works](services/usage/README.md)) |
-| `tools/` | Dev server, balance simulator, ship gallery (`/tools/ship-gallery.html`), sound board and other scripts |
+| `tools/` | Dev server, balance simulator and other scripts |
 | `tla/` | TLA+ models of online play (see `tla/README.md`) |
 | `public/` | Files copied into the build as they are |
