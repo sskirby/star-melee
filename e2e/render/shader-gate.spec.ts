@@ -13,12 +13,22 @@ test.beforeEach(({ page }) => noPixels(page));
 /** Draw calls in the last frame's arena passes. */
 async function drawFrame(page: Page): Promise<number> {
   return page.evaluate(() => {
-    const k = window.starMelee, gl = k.renderer.gl;
+    const k = window.starMelee,
+      gl = k.renderer.gl;
     gl.info.autoReset = false;
     let calls = 0;
     const render = gl.render.bind(gl);
-    gl.render = (scene, camera) => { gl.info.reset(); render(scene, camera); if (scene === k.renderer.scene) calls += gl.info.render.calls; };
-    try { k.tick(1 / 60); } finally { gl.render = render; gl.info.autoReset = true; }
+    gl.render = (scene, camera) => {
+      gl.info.reset();
+      render(scene, camera);
+      if (scene === k.renderer.scene) calls += gl.info.render.calls;
+    };
+    try {
+      k.tick(1 / 60);
+    } finally {
+      gl.render = render;
+      gl.info.autoReset = true;
+    }
     return calls;
   });
 }
@@ -46,11 +56,15 @@ test('a frame never waits for a shader still being built: what is new shows once
 
   // Mid-fight: something with materials never drawn before shows up (a ship blowing up).
   await page.evaluate(() => {
-    const k = window.starMelee, s = k.world!.ships[0];
+    const k = window.starMelee,
+      s = k.world!.ships[0];
     k.world!.emit({ type: 'explosion', x: s.x, y: s.y, size: s.r * 4, color: '#ffaa55', id: s.id, what: 'ship' });
   });
   const building = await drawFrame(page);
-  expect(await page.evaluate(() => window.__shaders.building.size), 'the explosion brought new shaders').toBeGreaterThan(0);
+  expect(
+    await page.evaluate(() => window.__shaders.building.size),
+    'the explosion brought new shaders',
+  ).toBeGreaterThan(0);
   expect(await page.evaluate(() => window.__shaders.waits), 'and the frame did not wait for them').toBe(0);
   await page.evaluate(() => window.__shaders.finish());
   const built = await drawFrame(page);
@@ -81,20 +95,27 @@ type Ctor = new (...args: unknown[]) => Record<string, unknown>;
  * colours make it one that nothing in the arena has been drawn with.
  */
 async function addThing(page: Page, settings: Record<string, unknown>, singlePass = true): Promise<void> {
-  await page.evaluate(([settings, singlePass]) => {
-    const r = window.starMelee.renderer;
-    let basic: Record<string, unknown> | undefined, mesh: Record<string, unknown> | undefined;
-    r.scene.traverse((o) => {
-      const m = (o as unknown as { material?: { type: string } }).material;
-      if (!basic && m?.type === 'MeshBasicMaterial' && o.type === 'Mesh') { basic = m as unknown as Record<string, unknown>; mesh = o as unknown as Record<string, unknown>; }
-    });
-    const Material = basic!.constructor as Ctor, Mesh = mesh!.constructor as Ctor;
-    const mat = new Material(settings);
-    mat.forceSinglePass = singlePass;
-    const thing = new Mesh(mesh!.geometry, mat);
-    thing.name = 'thing';
-    r.root.add(thing as never);
-  }, [settings, singlePass] as const);
+  await page.evaluate(
+    ([settings, singlePass]) => {
+      const r = window.starMelee.renderer;
+      let basic: Record<string, unknown> | undefined, mesh: Record<string, unknown> | undefined;
+      r.scene.traverse((o) => {
+        const m = (o as unknown as { material?: { type: string } }).material;
+        if (!basic && m?.type === 'MeshBasicMaterial' && o.type === 'Mesh') {
+          basic = m as unknown as Record<string, unknown>;
+          mesh = o as unknown as Record<string, unknown>;
+        }
+      });
+      const Material = basic!.constructor as Ctor,
+        Mesh = mesh!.constructor as Ctor;
+      const mat = new Material(settings);
+      mat.forceSinglePass = singlePass;
+      const thing = new Mesh(mesh!.geometry, mat);
+      thing.name = 'thing';
+      r.root.add(thing as never);
+    },
+    [settings, singlePass] as const,
+  );
 }
 
 test('a see-through two-sided thing waits for both of its shaders, not just the first to finish', async ({ page }) => {
@@ -103,8 +124,12 @@ test('a see-through two-sided thing waits for both of its shaders, not just the 
   await addThing(page, { transparent: true, side: 2, vertexColors: true, color: 0xff00ff }, false);
   await drawFrame(page);
   const programs = await page.evaluate(() => {
-    const r = window.starMelee.renderer, thing = r.root.getObjectByName('thing')! as unknown as { material: unknown };
-    const props = r.gl.properties.get(thing.material) as { programs: Map<string, { program: WebGLProgram }>; currentProgram: { program: WebGLProgram } };
+    const r = window.starMelee.renderer,
+      thing = r.root.getObjectByName('thing')! as unknown as { material: unknown };
+    const props = r.gl.properties.get(thing.material) as {
+      programs: Map<string, { program: WebGLProgram }>;
+      currentProgram: { program: WebGLProgram };
+    };
     // The front-face program finishes first; the back-face one is still building.
     window.__shaders.building.delete(props.currentProgram.program);
     const all = [...props.programs.values()];
@@ -123,7 +148,9 @@ test('a material freed and drawn again is built again ahead of the frame', async
   await drawFrame(page);
   // Freeing it lets go of its shaders (nothing else uses them), as losing the GPU context loses every one.
   await page.evaluate(() => {
-    const thing = window.starMelee.renderer.root.getObjectByName('thing')! as unknown as { material: { dispose(): void } };
+    const thing = window.starMelee.renderer.root.getObjectByName('thing')! as unknown as {
+      material: { dispose(): void };
+    };
     thing.material.dispose();
   });
   await drawFrame(page);
@@ -134,13 +161,25 @@ test('a material freed and drawn again is built again ahead of the frame', async
 test('an error while building leaves nothing hidden', async ({ page }) => {
   await matchDrawn(page);
   const left = await page.evaluate(() => {
-    const k = window.starMelee, r = k.renderer, gl = r.gl, s = k.world!.ships[0];
+    const k = window.starMelee,
+      r = k.renderer,
+      gl = r.gl,
+      s = k.world!.ships[0];
     // A ship blowing up brings several new things: the first is hidden while it builds, building the next fails.
     k.world!.emit({ type: 'explosion', x: s.x, y: s.y, size: s.r * 4, color: '#ffaa55', id: s.id, what: 'ship' });
     const compile = gl.compile.bind(gl);
     let n = 0;
-    gl.compile = ((...args: Parameters<typeof compile>) => { if (++n === 2) throw new Error('no'); return compile(...args); }) as typeof gl.compile;
-    try { k.tick(1 / 60); } catch { /* that error */ } finally { gl.compile = compile; }
+    gl.compile = ((...args: Parameters<typeof compile>) => {
+      if (++n === 2) throw new Error('no');
+      return compile(...args);
+    }) as typeof gl.compile;
+    try {
+      k.tick(1 / 60);
+    } catch {
+      /* that error */
+    } finally {
+      gl.compile = compile;
+    }
     return { compiles: n, hidden: (r.shaders as unknown as { hidden: unknown[] }).hidden.length };
   });
   expect(left.compiles).toBeGreaterThanOrEqual(2);

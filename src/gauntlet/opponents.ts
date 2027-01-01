@@ -7,7 +7,12 @@ import type { GauntletFight, ShipConfig } from '../config/types.ts';
 type Scored = Pick<ShipConfig, 'id' | 'score'>;
 
 /** A ship for each fight: one at random from those with the right score that haven't come yet, or else the nearest score. Yours comes only if there is no other. */
-export function drawOpponents<S extends Scored>(mine: Scored, ships: readonly S[], fights: readonly Pick<GauntletFight, 'score'>[], rng: Rng): S[] {
+export function drawOpponents<S extends Scored>(
+  mine: Scored,
+  ships: readonly S[],
+  fights: readonly Pick<GauntletFight, 'score'>[],
+  rng: Rng,
+): S[] {
   const others = ships.filter((s) => s.id !== mine.id);
   const all = others.length ? others : ships;
   let left = [...all];

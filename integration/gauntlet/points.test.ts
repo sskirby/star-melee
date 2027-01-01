@@ -8,27 +8,42 @@ import { pointsParts } from '../../src/gauntlet/gauntlet-points.ts';
 import type { StopKind, Skill } from '../../src/config/types.ts';
 
 /** The numbers in the parts, added up: "Easy pilot 100, weaker ship −12, crew left +31". */
-const sum = (parts: string) => parts.split(', ').reduce((n, part) => n + Number(part.split(' ').at(-1)!.replace('−', '-').replace(/[+,]/g, '')), 0);
+const sum = (parts: string) =>
+  parts.split(', ').reduce((n, part) => n + Number(part.split(' ').at(-1)!.replace('−', '-').replace(/[+,]/g, '')), 0);
 
 test('the parts of every win add up to its points, whatever the ship and the stop', async () => {
-  const { game: { config } } = await openGame();
+  const {
+    game: { config },
+  } = await openGame();
   for (const ship of config.ships) {
     const run = new GauntletRun(ship, config, 11);
     while (!run.over) {
-      if (run.choosing) { run.take(run.ways.length ? run.won % run.ways.length : 0); continue; }
+      if (run.choosing) {
+        run.take(run.ways.length ? run.won % run.ways.length : 0);
+        continue;
+      }
       run.record(Math.ceil(run.ship.crew / 2));
-      if (run.gained.points && !run.ways.length && !run.over) assert.equal(sum(pointsParts(run)), run.gained.points, `${ship.id}: ${pointsParts(run)}`);
+      if (run.gained.points && !run.ways.length && !run.over)
+        assert.equal(sum(pointsParts(run)), run.gained.points, `${ship.id}: ${pointsParts(run)}`);
     }
   }
 });
 
 /** A run with these at its first stop, after a win with all the crew. `skill`: how well the opponent flies, if not as at any first stop. */
 async function won(ship: string, stop: { stops?: StopKind[]; boss?: true; skill?: Skill } = {}) {
-  const { game: { config } } = await openGame();
+  const {
+    game: { config },
+  } = await openGame();
   inALine(config);
   const [first, , , boss] = (await openGame()).game.config.gauntlet.fights;
-  Object.assign(config.gauntlet.fights[0], stop.stops && { stops: stop.stops }, stop.boss && { stops: boss.stops, boss: boss.boss }, { skill: stop.skill ?? first.skill });
-  const own = config.ships.find((s) => s.id === ship)!, run = new GauntletRun(own, config, 5);
+  Object.assign(
+    config.gauntlet.fights[0],
+    stop.stops && { stops: stop.stops },
+    stop.boss && { stops: boss.stops, boss: boss.boss },
+    { skill: stop.skill ?? first.skill },
+  );
+  const own = config.ships.find((s) => s.id === ship)!,
+    run = new GauntletRun(own, config, 5);
   run.record(own.crew);
   return run;
 }
@@ -55,12 +70,15 @@ test('a mission is called one', async () => {
 });
 
 test('a stop that brought no points has no parts', async () => {
-  const { game: { config } } = await openGame();
+  const {
+    game: { config },
+  } = await openGame();
   assert.equal(pointsParts(new GauntletRun(config.ships[0], config, 5)), '');
 });
 
 test('the screen between two fights shows them under the points', async () => {
-  const p = await openGame(), { game } = p;
+  const p = await openGame(),
+    { game } = p;
   inALine(game.config);
   game.setMode('gauntlet');
   game.choose(0, 'talon_interceptor');
@@ -70,7 +88,8 @@ test('the screen between two fights shows them under the points', async () => {
 });
 
 test('nothing is made of the points over the choice of a way', async () => {
-  const p = await openGame(), { game } = p;
+  const p = await openGame(),
+    { game } = p;
   game.setMode('gauntlet');
   game.startMatch({ seed: 5 });
   p.destroy(1);
@@ -79,8 +98,9 @@ test('nothing is made of the points over the choice of a way', async () => {
   assert.ok(!p.html('id="gauntlet-between"').includes('points-parts'));
 });
 
-test('in a gauntlet for two each player\'s card shows their own', async () => {
-  const p = await openGame(), { game } = p;
+test("in a gauntlet for two each player's card shows their own", async () => {
+  const p = await openGame(),
+    { game } = p;
   inALine(game.config);
   game.setMode('gauntlet');
   game.coop.setTogether(true);
@@ -92,13 +112,18 @@ test('in a gauntlet for two each player\'s card shows their own', async () => {
 });
 
 test('a next fight that fails to start leaves no parts, which would be about that one', async () => {
-  const p = await openGame(), { game } = p;
+  const p = await openGame(),
+    { game } = p;
   inALine(game.config);
   game.setMode('gauntlet');
   game.startMatch({ seed: 5 });
   p.destroy(1);
-  game.newWorld = () => { throw new Error('no fight'); };
-  assert.throws(() => { while (game.state === 'between') game.gauntlet.choose(0); });
+  game.newWorld = () => {
+    throw new Error('no fight');
+  };
+  assert.throws(() => {
+    while (game.state === 'between') game.gauntlet.choose(0);
+  });
   game.render();
   for (const place of ['gauntlet-between', 'announcer']) assert.ok(!p.text(place).includes(' pilot '), place);
 });

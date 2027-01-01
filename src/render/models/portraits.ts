@@ -28,10 +28,21 @@ const FILLS = 0.94;
 /** Flames are this long, for engines at rest. */
 const FLAME = 0.35;
 
-export interface Portrait { canvas: HTMLCanvasElement; /** For an <img>. */ url: string }
+export interface Portrait {
+  canvas: HTMLCanvasElement;
+  /** For an <img>. */
+  url: string;
+}
 
 /** Something to picture, of any size, around the middle. */
-interface Model { obj: THREE.Object3D; /** What it measures from side to side. Worked out, if left out. */ across?: number; /** How many pixels its picture is across, if not SIZE. */ pixels?: number; free: () => void }
+interface Model {
+  obj: THREE.Object3D;
+  /** What it measures from side to side. Worked out, if left out. */
+  across?: number;
+  /** How many pixels its picture is across, if not SIZE. */
+  pixels?: number;
+  free: () => void;
+}
 
 /** (The flagship has the id of the ship it is made from.) */
 const shipKey = (cfg: ShipConfig): string => `ship ${cfg.id} ${cfg.model.type}`;
@@ -52,22 +63,35 @@ export class Portraits {
   }
 
   /** A ship from above, its nose up. Null until it is drawn. */
-  ship(cfg: ShipConfig): Portrait | null { return this.get(shipKey(cfg), () => shipModel(cfg)); }
+  ship(cfg: ShipConfig): Portrait | null {
+    return this.get(shipKey(cfg), () => shipModel(cfg));
+  }
 
   /** A ship's picture if there is one, without asking for it to be drawn. */
-  drawnShip(cfg: ShipConfig): Portrait | null { return this.made.get(shipKey(cfg)) ?? null; }
+  drawnShip(cfg: ShipConfig): Portrait | null {
+    return this.made.get(shipKey(cfg)) ?? null;
+  }
 
   /** An asteroid. */
-  rock(i: number): Portrait | null { return this.get(`rock ${i % ROCKS.length}`, () => rockModel(i % ROCKS.length)); }
+  rock(i: number): Portrait | null {
+    return this.get(`rock ${i % ROCKS.length}`, () => rockModel(i % ROCKS.length));
+  }
 
   /** A planet of this type (game.json variety.centralBodyTypes), or of any: which, and its looks, go by the number. */
-  planet(game: GameConfig, seed: number, type?: string): Portrait | null { return this.get(`planet ${seed} ${type}`, () => planetModel(game, seed, type)); }
+  planet(game: GameConfig, seed: number, type?: string): Portrait | null {
+    return this.get(`planet ${seed} ${type}`, () => planetModel(game, seed, type));
+  }
 
   /** The model of a place on the campaign's map, for those that have one (hasPlaceModel). Which rock it stands on goes by the number. */
-  place(look: PlaceLook, seed: number): Portrait | null { const n = standsOnRock(look) ? seed % ROCK_CHOICE : 0; return this.get(`place ${look} ${n}`, () => placePicture(look, n)); }
+  place(look: PlaceLook, seed: number): Portrait | null {
+    const n = standsOnRock(look) ? seed % ROCK_CHOICE : 0;
+    return this.get(`place ${look} ${n}`, () => placePicture(look, n));
+  }
 
   /** A star or a black hole with its disc: which of them, if there are several, and its looks go by the number. */
-  body(game: GameConfig, seed: number, kind: 'star' | 'blackHole'): Portrait | null { return this.get(`${kind} ${seed}`, () => bodyModel(game, seed, kind)); }
+  body(game: GameConfig, seed: number, kind: 'star' | 'blackHole'): Portrait | null {
+    return this.get(`${kind} ${seed}`, () => bodyModel(game, seed, kind));
+  }
 
   /** The rules or ships have changed: forget every picture. */
   clear(): void {
@@ -98,16 +122,26 @@ export class Portraits {
     if (jobsInFlight() > 0) return; // its surfaces may be among them
     const { key, model } = this.next;
     this.next = null;
-    try { this.made.set(key, this.draw(model)); } finally { model.free(); }
+    try {
+      this.made.set(key, this.draw(model));
+    } finally {
+      model.free();
+    }
     this.arrived();
   }
 
   private draw({ obj, across, pixels = SIZE }: Model): Portrait {
-    const { gl, scene: { environment } } = this.main();
-    if (!this.scene) addLights(this.scene = new THREE.Scene());
-    const { scene } = this, holder = new THREE.Group();
+    const {
+      gl,
+      scene: { environment },
+    } = this.main();
+    if (!this.scene) addLights((this.scene = new THREE.Scene()));
+    const { scene } = this,
+      holder = new THREE.Group();
     scene.environment = environment;
-    const box = new THREE.Box3().setFromObject(obj, true), size = box.getSize(new THREE.Vector3()), middle = box.getCenter(new THREE.Vector3());
+    const box = new THREE.Box3().setFromObject(obj, true),
+      size = box.getSize(new THREE.Vector3()),
+      middle = box.getCenter(new THREE.Vector3());
     const reach = (across ?? Math.max(size.x, size.y)) / 2 / FILLS;
     if (across === undefined) obj.position.sub(middle);
     holder.add(obj);
@@ -115,7 +149,10 @@ export class Portraits {
     const camera = new THREE.OrthographicCamera(-reach, reach, reach, -reach, 1, reach * 20);
     camera.position.z = reach * 10;
     const target = new THREE.WebGLRenderTarget(pixels, pixels, { samples: 4, colorSpace: THREE.SRGBColorSpace });
-    const drawn = new Uint8Array(pixels * pixels * 4), clear = gl.getClearColor(new THREE.Color()), alpha = gl.getClearAlpha(), before = gl.getRenderTarget();
+    const drawn = new Uint8Array(pixels * pixels * 4),
+      clear = gl.getClearColor(new THREE.Color()),
+      alpha = gl.getClearAlpha(),
+      before = gl.getRenderTarget();
     try {
       gl.setRenderTarget(target);
       gl.setClearColor('#000', 0);
@@ -137,24 +174,34 @@ export class Portraits {
 
 /** What the GPU drew over nothing, bottom row first and its colours dimmed at the edges and in glows, as a picture has it. It is made for a dark background. */
 export function asPicture(drawn: Uint8Array, size: number): Uint8ClampedArray<ArrayBuffer> {
-  const out = new Uint8ClampedArray(drawn.length), row = size * 4;
-  for (let y = 0; y < size; y++) for (let x = 0; x < row; x += 4) {
-    const from = (size - 1 - y) * row + x, to = y * row + x;
-    const alpha = Math.max(drawn[from], drawn[from + 1], drawn[from + 2], drawn[from + 3]);
-    if (!alpha) continue;
-    for (let k = 0; k < 3; k++) out[to + k] = (255 * drawn[from + k]) / alpha; // over black, just what was drawn
-    out[to + 3] = alpha;
-  }
+  const out = new Uint8ClampedArray(drawn.length),
+    row = size * 4;
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < row; x += 4) {
+      const from = (size - 1 - y) * row + x,
+        to = y * row + x;
+      const alpha = Math.max(drawn[from], drawn[from + 1], drawn[from + 2], drawn[from + 3]);
+      if (!alpha) continue;
+      for (let k = 0; k < 3; k++) out[to + k] = (255 * drawn[from + k]) / alpha; // over black, just what was drawn
+      out[to + 3] = alpha;
+    }
   return out;
 }
 
 function shipModel(cfg: ShipConfig): Model {
-  const { root, flames, shield } = buildShipModel(cfg), obj = new THREE.Group();
+  const { root, flames, shield } = buildShipModel(cfg),
+    obj = new THREE.Group();
   shield.removeFromParent();
   for (const f of flames) f.scale.set(1, FLAME, 1);
   root.rotation.z = QUARTER_TURN; // (its nose points right)
   obj.add(root);
-  return { obj, free: () => { freeTree(root); freeTree(shield); } };
+  return {
+    obj,
+    free: () => {
+      freeTree(root);
+      freeTree(shield);
+    },
+  };
 }
 
 function placePicture(look: PlaceLook, rock: number): Model {
@@ -163,21 +210,29 @@ function placePicture(look: PlaceLook, rock: number): Model {
 }
 
 function rockModel(i: number): Model {
-  const rock = buildRock(i, '#a89a8c', SIZE), obj = new THREE.Group();
+  const rock = buildRock(i, '#a89a8c', SIZE),
+    obj = new THREE.Group();
   obj.add(rock);
   return { obj, free: () => freeTree(rock) };
 }
 
 function planetModel(game: GameConfig, seed: number, type?: string): Model {
-  const { variety } = game, planets = variety.centralBodyTypes.filter((t) => (t.kind ?? 'planet') === 'planet'), named = planets.filter((t) => t.type === type);
-  const kinds = named.length ? named : planets, one = kinds.length ? [{ ...kinds[seed % kinds.length], rings: 0 }] : [];
+  const { variety } = game,
+    planets = variety.centralBodyTypes.filter((t) => (t.kind ?? 'planet') === 'planet'),
+    named = planets.filter((t) => t.type === type);
+  const kinds = named.length ? named : planets,
+    one = kinds.length ? [{ ...kinds[seed % kinds.length], rings: 0 }] : [];
   const { centralBody } = rollTheme({ ...game, variety: { ...variety, centralBodyTypes: one } }, seed);
   const look = new PlanetLook({ ...centralBody, radius: 100 }, true);
   return { obj: look.obj, across: 220, free: () => look.dispose() };
 }
 
 function bodyModel(game: GameConfig, seed: number, kind: 'star' | 'blackHole'): Model {
-  const { variety } = game, { centralBody } = rollTheme({ ...game, variety: { ...variety, centralBodyTypes: variety.centralBodyTypes.filter((t) => t.kind === kind) } }, seed);
+  const { variety } = game,
+    { centralBody } = rollTheme(
+      { ...game, variety: { ...variety, centralBodyTypes: variety.centralBodyTypes.filter((t) => t.kind === kind) } },
+      seed,
+    );
   const { obj } = (kind === 'star' ? starView : blackHoleView)({ ...centralBody, radius: 100 });
   return { obj, across: 200 * (kind === 'star' ? CORONA : DISC), free: () => freeTree(obj) };
 }

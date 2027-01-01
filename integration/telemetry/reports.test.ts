@@ -1,7 +1,16 @@
 // What the game counts and reports as it is played (src/telemetry/telemetry.ts): matches, how a match went
 // and whether it was tweaked. Of the Play online dialog: integration/online/dialog.test.ts. That it really reaches GoatCounter
 // and Sentry, and what is kept out of it: e2e/telemetry/telemetry.spec.ts.
-import { clearReports, counted, device, logs, options, sent, spans, trail } from '../../unit/src/telemetry/fakes/reports.ts'; // (first: see there)
+import {
+  clearReports,
+  counted,
+  device,
+  logs,
+  options,
+  sent,
+  spans,
+  trail,
+} from '../../unit/src/telemetry/fakes/reports.ts'; // (first: see there)
 import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame } from '../support/bare-game.ts';
@@ -35,7 +44,12 @@ test('a duel that was fought to the end leaves nothing in the logs: the usage se
 });
 
 test('a battle of the campaign is counted by who really flies in it', async () => {
-  for (const [fleet, who, players] of [[3, 'one', 'vs-ai'], [3, 'two', 'two-players'], [1, 'two', 'vs-ai'], [3, 'crew', 'ai-vs-ai']] as const) {
+  for (const [fleet, who, players] of [
+    [3, 'one', 'vs-ai'],
+    [3, 'two', 'two-players'],
+    [1, 'two', 'vs-ai'],
+    [3, 'crew', 'ai-vs-ai'],
+  ] as const) {
     const { game } = await openGame();
     game.setMode('campaign');
     game.campaign.startNew(7);
@@ -49,24 +63,33 @@ test('a battle of the campaign is counted by who really flies in it', async () =
 });
 
 test('a new campaign is counted with the start it sets off from', async () => {
-  const { game: { campaign } } = await openGame({ saved: { 'starMelee.campaignStarts': '{"unlocked":["deserters"]}' } });
+  const {
+    game: { campaign },
+  } = await openGame({ saved: { 'starMelee.campaignStarts': '{"unlocked":["deserters"]}' } });
   campaign.pickStart('deserters');
   campaign.startNew(7);
   assert.deepEqual(counted, ['campaign/start', 'campaign/from/deserters', 'campaign/on/normal']);
 });
 
 test('with a tweak to the campaign the start is not counted, as a player may have named it', async () => {
-  const { game: { campaign } } = await openGame({ tweaks: { 'config/campaign.json': { start: { metal: 200 } } } });
+  const {
+    game: { campaign },
+  } = await openGame({ tweaks: { 'config/campaign.json': { start: { metal: 200 } } } });
   campaign.startNew(7);
   assert.deepEqual(counted, ['campaign/start', 'campaign/on/normal']);
 });
 
 test('a start is counted when it is unlocked, once', async () => {
-  const { game: { campaign } } = await openGame();
+  const {
+    game: { campaign },
+  } = await openGame();
   campaign.startNew(7);
   equip(campaign.run!, { bays: 1, guns: 1 }).state.metal = 200;
   for (const mod of ['bays', 'guns']) campaign.raiseMod(mod);
-  assert.deepEqual(counted.filter((x) => x.startsWith('campaign/unlocked/')), ['campaign/unlocked/wing-leaders']);
+  assert.deepEqual(
+    counted.filter((x) => x.startsWith('campaign/unlocked/')),
+    ['campaign/unlocked/wing-leaders'],
+  );
 });
 
 test('a melee at one keyboard is counted too', async () => {
@@ -82,13 +105,19 @@ test('a melee at one keyboard is counted too', async () => {
 
 /** A mission of the melee that player 1 and two computers have flown to its end: the Kraken is dead, or else they are. */
 async function flownMission(won: boolean) {
-  const p = await openGame(), { game } = p;
+  const p = await openGame(),
+    { game } = p;
   game.setMode('melee');
   game.seating.setSides('pve');
   game.seating.setMission({ id: 'kraken', level: 'hard' });
   game.startMatch({ seed: 1 });
   const { ships, fleets } = game.world!;
-  for (const s of ships) if ((s.side === 1) === won) { (fleets[s.player] as unknown[]).length = s.nth + 1; s.crew = 0; s.alive = false; }
+  for (const s of ships)
+    if ((s.side === 1) === won) {
+      (fleets[s.player] as unknown[]).length = s.nth + 1;
+      s.crew = 0;
+      s.alive = false;
+    }
   p.tickUntil(() => game.state === 'over', 600);
 }
 
@@ -97,10 +126,17 @@ test('a mission of the melee is counted apart from a melee of two teams', async 
   assert.equal(counted[0], 'match/melee-pve/vs-ai');
 });
 
-for (const [won, how] of [[true, 'won'], [false, 'lost']] as const) test(`a mission that is ${how} is counted so, once, by its kind and how hard it was`, async () => {
-  await flownMission(won);
-  assert.deepEqual(counted.filter((x) => x.startsWith('mission/')), [`mission/monster/hard/${how}`]);
-});
+for (const [won, how] of [
+  [true, 'won'],
+  [false, 'lost'],
+] as const)
+  test(`a mission that is ${how} is counted so, once, by its kind and how hard it was`, async () => {
+    await flownMission(won);
+    assert.deepEqual(
+      counted.filter((x) => x.startsWith('mission/')),
+      [`mission/monster/hard/${how}`],
+    );
+  });
 
 test('a melee under tweaked missions is reported as tweaked only with a mission', async () => {
   const { game } = await openGame({ tweaks: { 'config/campaign.json': { flagship: { name: 'Mine' } } } });
@@ -119,7 +155,8 @@ test('a mission is not reported as tweaked when only the rest of the campaign is
 
 /** A melee between two teams about this, which ends as `how` has it. */
 async function flownGoal(kind: GoalKind, how: (w: World) => void) {
-  const p = await openGame(), { game } = p;
+  const p = await openGame(),
+    { game } = p;
   game.setMode('melee');
   game.seating.setSides('teams');
   game.seating.setGoal({ kind });
@@ -128,22 +165,75 @@ async function flownGoal(kind: GoalKind, how: (w: World) => void) {
   p.tickUntil(() => game.state === 'over', 600);
 }
 const ENDS: [GoalKind, string, (w: World) => void][] = [
-  ['convoy', 'stopped', (w) => { w.convoys[0].caught = 3; }],
-  ['convoy', 'got-away', (w) => { w.convoys[0].away = 3; }],
-  ['tow', 'saved', (w) => { w.towed = [1]; const [h] = w.hulks, g = goalOf(w, 1)!; w.arena.place(h, g.x, g.y); }],
-  ['tow', 'burned', (w) => { w.towed = [0]; w.arena.place(w.hulks[0], w.centralBody.x, w.centralBody.y); }],
-  ['tug', 'towed', (w) => { w.towed = [0]; const [h] = w.hulks, g = goalOf(w, 0)!; w.arena.place(h, g.x, g.y); }],
-  ['tug', 'fleet-lost', ({ ships, fleets }) => { for (const s of ships) if (s.side) { (fleets[s.player] as unknown[]).length = s.nth + 1; s.crew = 0; s.alive = false; } }],
+  [
+    'convoy',
+    'stopped',
+    (w) => {
+      w.convoys[0].caught = 3;
+    },
+  ],
+  [
+    'convoy',
+    'got-away',
+    (w) => {
+      w.convoys[0].away = 3;
+    },
+  ],
+  [
+    'tow',
+    'saved',
+    (w) => {
+      w.towed = [1];
+      const [h] = w.hulks,
+        g = goalOf(w, 1)!;
+      w.arena.place(h, g.x, g.y);
+    },
+  ],
+  [
+    'tow',
+    'burned',
+    (w) => {
+      w.towed = [0];
+      w.arena.place(w.hulks[0], w.centralBody.x, w.centralBody.y);
+    },
+  ],
+  [
+    'tug',
+    'towed',
+    (w) => {
+      w.towed = [0];
+      const [h] = w.hulks,
+        g = goalOf(w, 0)!;
+      w.arena.place(h, g.x, g.y);
+    },
+  ],
+  [
+    'tug',
+    'fleet-lost',
+    ({ ships, fleets }) => {
+      for (const s of ships)
+        if (s.side) {
+          (fleets[s.player] as unknown[]).length = s.nth + 1;
+          s.crew = 0;
+          s.alive = false;
+        }
+    },
+  ],
 ];
-for (const [kind, how, ends] of ENDS) test(`a ${kind} of two teams is counted by what it is about, and once by how it ended: ${how}`, async () => {
-  await flownGoal(kind, ends);
-  assert.equal(counted[0], `match/melee-${kind}/vs-ai`);
-  assert.deepEqual(counted.filter((x) => x.startsWith('goal/')), [`goal/${kind}/${how}`]);
-});
+for (const [kind, how, ends] of ENDS)
+  test(`a ${kind} of two teams is counted by what it is about, and once by how it ended: ${how}`, async () => {
+    await flownGoal(kind, ends);
+    assert.equal(counted[0], `match/melee-${kind}/vs-ai`);
+    assert.deepEqual(
+      counted.filter((x) => x.startsWith('goal/')),
+      [`goal/${kind}/${how}`],
+    );
+  });
 
 /** Two people online have fought a melee, set up by the host, to its end. */
 async function flownOnline(setUp: (host: MatchFlow) => void, ends: (w: World) => void) {
-  const r = await room(), both = [r.host, r.guest];
+  const r = await room(),
+    both = [r.host, r.guest];
   r.host.setMode('melee');
   setUp(r.host);
   r.settle();
@@ -151,20 +241,55 @@ async function flownOnline(setUp: (host: MatchFlow) => void, ends: (w: World) =>
   r.settle();
   for (const g of both) ends(g.world!);
   for (let i = 0; i < 1000 && both.some((g) => g.state !== 'over'); i++) r.run(1);
-  assert.deepEqual(both.map((g) => g.state), ['over', 'over']);
+  assert.deepEqual(
+    both.map((g) => g.state),
+    ['over', 'over'],
+  );
 }
 
 test('how a goal ended is counted once for everyone who plays online', async () => {
-  await flownOnline((host) => { host.seating.setSides('teams'); host.seating.setGoal({ kind: 'convoy' }); }, (w) => { w.convoys[0].caught = 3; });
-  assert.deepEqual(counted.filter((x) => x.startsWith('goal/')), ['goal/convoy/stopped']);
+  await flownOnline(
+    (host) => {
+      host.seating.setSides('teams');
+      host.seating.setGoal({ kind: 'convoy' });
+    },
+    (w) => {
+      w.convoys[0].caught = 3;
+    },
+  );
+  assert.deepEqual(
+    counted.filter((x) => x.startsWith('goal/')),
+    ['goal/convoy/stopped'],
+  );
 });
 
 test('how a mission ended is counted once for everyone who plays online', async () => {
-  await flownOnline((host) => { host.seating.setSides('pve'); host.seating.setMission({ id: 'kraken' }); }, (w) => { for (const s of w.ships) if (s.side === 1) { (w.fleets[s.player] as unknown[]).length = s.nth + 1; s.crew = 0; s.alive = false; } });
-  assert.deepEqual(counted.filter((x) => x.startsWith('mission/')), ['mission/monster/normal/won']);
+  await flownOnline(
+    (host) => {
+      host.seating.setSides('pve');
+      host.seating.setMission({ id: 'kraken' });
+    },
+    (w) => {
+      for (const s of w.ships)
+        if (s.side === 1) {
+          (w.fleets[s.player] as unknown[]).length = s.nth + 1;
+          s.crew = 0;
+          s.alive = false;
+        }
+    },
+  );
+  assert.deepEqual(
+    counted.filter((x) => x.startsWith('mission/')),
+    ['mission/monster/normal/won'],
+  );
 });
 
-for (const [what, tweak, tweaked] of [['convoys', { convoys: { speed: 90 } }, 'yes'], ['wrecks to tow', { tugs: { mass: 20 } }, 'yes'], ['ships to protect', { wards: { hp: 300 } }, 'yes'], ['goals for two teams', { goals: { tug: { wrecks: 1 } } }, 'no']] as const) {
+for (const [what, tweak, tweaked] of [
+  ['convoys', { convoys: { speed: 90 } }, 'yes'],
+  ['wrecks to tow', { tugs: { mass: 20 } }, 'yes'],
+  ['ships to protect', { wards: { hp: 300 } }, 'yes'],
+  ['goals for two teams', { goals: { tug: { wrecks: 1 } } }, 'no'],
+] as const) {
   test(`a campaign under tweaked ${what} is reported as ${tweaked === 'yes' ? 'tweaked' : 'not tweaked'}`, async () => {
     const { game } = await openGame({ tweaks: { 'config/missions.json': tweak } });
     game.setMode('campaign');
@@ -189,9 +314,15 @@ test('a gauntlet is counted as one, whoever is picked for a duel', async () => {
   assert.ok(counted.includes('match/gauntlet/vs-ai'));
 });
 
-test('a fight with a ship of the player\'s own is reported as tweaked, and the ship as custom', async () => {
+test("a fight with a ship of the player's own is reported as tweaked, and the ship as custom", async () => {
   const mine = readJson('config/ships/talon_interceptor.json') as object;
-  const p = await openGame({ tweaks: { 'config/ships/my_ship.json': { ...mine, id: 'my_ship' }, 'config/ships/index.json': { ships: [...SHIPPED, 'my_ship'] } } }), { game } = p;
+  const p = await openGame({
+      tweaks: {
+        'config/ships/my_ship.json': { ...mine, id: 'my_ship' },
+        'config/ships/index.json': { ships: [...SHIPPED, 'my_ship'] },
+      },
+    }),
+    { game } = p;
   game.startMatch({ ships: ['my_ship', 'talon_interceptor'], humans: [true, true], seed: 1 });
   for (let i = 0; i < 40; i++) game.matchStats!.frame(16);
   p.destroy(1);
@@ -202,7 +333,8 @@ test('a fight with a ship of the player\'s own is reported as tweaked, and the s
 
 /** What is reported of a match with 30 quick frames and 10 slow ones, that was left. */
 async function reportedOf(net?: NetStats) {
-  const { game } = await openGame(), stats = new MatchStats({ mode: 'melee' }, net);
+  const { game } = await openGame(),
+    stats = new MatchStats({ mode: 'melee' }, net);
   for (let i = 0; i < 40; i++) stats.frame(i < 30 ? 16 : 60);
   game.matchStats = stats;
   game.endTracking('quit');
@@ -212,7 +344,14 @@ async function reportedOf(net?: NetStats) {
 test('a match is reported with how smoothly it drew, for how long, and how it ended', async () => {
   const { op, attributes } = await reportedOf();
   assert.equal(op, 'game.match');
-  assert.deepEqual(attributes, { mode: 'melee', how: 'quit', fps: 37, slow_frame_share: 0.25, worst_frame_ms: 60, play_seconds: 1 });
+  assert.deepEqual(attributes, {
+    mode: 'melee',
+    how: 'quit',
+    fps: 37,
+    slow_frame_share: 0.25,
+    worst_frame_ms: 60,
+    play_seconds: 1,
+  });
 });
 
 test('an online match is reported with how its connection held up', async () => {
@@ -222,7 +361,7 @@ test('an online match is reported with how its connection held up', async () => 
   assert.deepEqual([attributes.online_ping_ms, attributes.online_delay_ms], [42, 50]);
 });
 
-test('a battle under tweaked campaign rules is reported as tweaked, a duel beside them isn\'t', async () => {
+test("a battle under tweaked campaign rules is reported as tweaked, a duel beside them isn't", async () => {
   const { game } = await openGame({ tweaks: { 'config/campaign.json': { wing: 2 } } });
   assert.ok(game.gauntlet.keepsRuns);
   assert.equal(game.fightTweaked, 'no');
@@ -234,7 +373,8 @@ test('a battle under tweaked campaign rules is reported as tweaked, a duel besid
 const nobody = (): Channel => ({ send() {}, close() {}, onMessage() {}, onClose() {} });
 
 test('online, the config in use says whether a fight is tweaked, whatever its player has saved', async () => {
-  const own = { 'config/game.json': { combat: { repeatsPerSecond: 5 } } }, { game } = await openGame({ tweaks: own });
+  const own = { 'config/game.json': { combat: { repeatsPerSecond: 5 } } },
+    { game } = await openGame({ tweaks: own });
   game.connectOnline(nobody(), 1, 'TEST');
   for (const [files, tweaked] of [
     [own, 'yes'],
@@ -249,10 +389,28 @@ test('online, the config in use says whether a fight is tweaked, whatever its pl
 
 test('online games that go over a limit, in what they ask of the page or in time, are counted once each', async (t) => {
   t.mock.method(console, 'error', () => {}); // (each is also written there)
-  const p = await openGame(), { game } = p, ships = game.config.ships.slice(0, 2).map((s) => s.id) as [string, string];
+  const p = await openGame(),
+    { game } = p,
+    ships = game.config.ships.slice(0, 2).map((s) => s.id) as [string, string];
   const match = () => {
     game.connectOnline(nobody(), 1, 'TEST');
-    game.online!.beginMatch({ seed: 1, mode: 'duel', ships, teams: null, arena: { hazards: 'normal', rule: null }, delayTicks: 6, hashEvery: 60, countdown: 0, tune: { adaptiveDelay: false, minInputDelayMs: 50, maxInputDelayMs: 300, delayMarginMs: 30, delayWindowSeconds: 10 } } satisfies StartInfo);
+    game.online!.beginMatch({
+      seed: 1,
+      mode: 'duel',
+      ships,
+      teams: null,
+      arena: { hazards: 'normal', rule: null },
+      delayTicks: 6,
+      hashEvery: 60,
+      countdown: 0,
+      tune: {
+        adaptiveDelay: false,
+        minInputDelayMs: 50,
+        maxInputDelayMs: 300,
+        delayMarginMs: 30,
+        delayWindowSeconds: 10,
+      },
+    } satisfies StartInfo);
     game.online!.hostTicks!.takeTick(0, 0); // as the host played it
     game.online!.hostTicks!.takeTick(0, 0);
   };
@@ -265,26 +423,68 @@ test('online games that go over a limit, in what they ask of the page or in time
   match();
   game.tweaksInUse = 1;
   p.tick();
-  const { world } = game, hostTicks = game.online!.hostTicks!;
-  const s = { ships: world!.ships.map(({ id, player, nth, side }) => ({ id, player, nth, side })), projectiles: [], drones: [], asteroids: [], wells: [], zones: [], walls: [], hazards: [], powerUps: [], gates: [], platforms: [], mines: [], convoys: [], transports: [], hulks: [], wards: [], parts: [], asteroidRespawnTimers: [], orphans: [], leaving: null, towedBy: null, towed: [], winner: null };
+  const { world } = game,
+    hostTicks = game.online!.hostTicks!;
+  const s = {
+    ships: world!.ships.map(({ id, player, nth, side }) => ({ id, player, nth, side })),
+    projectiles: [],
+    drones: [],
+    asteroids: [],
+    wells: [],
+    zones: [],
+    walls: [],
+    hazards: [],
+    powerUps: [],
+    gates: [],
+    platforms: [],
+    mines: [],
+    convoys: [],
+    transports: [],
+    hulks: [],
+    wards: [],
+    parts: [],
+    asteroidRespawnTimers: [],
+    orphans: [],
+    leaving: null,
+    towedBy: null,
+    towed: [],
+    winner: null,
+  };
   world!.step = () => {}; // (its ships are empty, and it is the catching up that counts here)
   hostTicks.resyncLeft = -1e9;
   hostTicks.awaitingSnapshot = true;
   game.online!.receive({ type: 'snap', n: 0, s, p: false } as unknown as NetMessage);
   assert.equal(game.online, null);
   const over = sent.filter((m) => m.name === 'match.online.over_limit').map((m) => m.attributes);
-  assert.deepEqual(over.map((a) => [a.limit, a.role, a.kind, a.mode, a.tweaked]), [['things', 'join', 'play', 'duel', 'no'], ['time', 'join', 'play', 'duel', 'yes']]);
+  assert.deepEqual(
+    over.map((a) => [a.limit, a.role, a.kind, a.mode, a.tweaked]),
+    [
+      ['things', 'join', 'play', 'duel', 'no'],
+      ['time', 'join', 'play', 'duel', 'yes'],
+    ],
+  );
   assert.ok(JSON.stringify(over[0]).includes(ships[0]));
 });
 
 test('a campaign is counted as it begins, and once as it ends', async () => {
-  const p = await openGame(), { game } = p, about = () => counted.filter((c) => /campaign\/(start|won|lost)/.test(c));
+  const p = await openGame(),
+    { game } = p,
+    about = () => counted.filter((c) => /campaign\/(start|won|lost)/.test(c));
   clearReports();
   game.setMode('campaign');
   for (const end of ['won', 'lost']) {
     game.campaign.startNew(7);
-    const { state, rules } = game.campaign.run!, { row, col } = state.ark;
-    Object.assign(state, { alarm: rules.alarm.max, fleet: end === 'won' ? state.fleet : [], places: [], terrain: [], escorts: state.escorts.slice(0, 2), flagship: { row, col: col + 1 }, hunt: { goal: { row, col } } });
+    const { state, rules } = game.campaign.run!,
+      { row, col } = state.ark;
+    Object.assign(state, {
+      alarm: rules.alarm.max,
+      fleet: end === 'won' ? state.fleet : [],
+      places: [],
+      terrain: [],
+      escorts: state.escorts.slice(0, 2),
+      flagship: { row, col: col + 1 },
+      hunt: { goal: { row, col } },
+    });
     game.campaign.onMap((c) => c.endTurn()); // (the flagship catches the ark)
     if (end === 'won') game.campaign.startBattle();
     if (end === 'won') p.destroy(...game.world!.sides.flatMap((side, i) => (side ? [i] : [])));
@@ -360,7 +560,11 @@ test('a surprise is counted as that, not as the rule that is drawn', async () =>
 });
 
 test('a rule that a player made up is never named in the reports', async () => {
-  const p = await openGame({ tweaks: { 'config/game.json': { arenaRules: [{ id: 'my secret', name: 'Mine', text: 'Fast.', multiply: { thrust: 3 } }] } } });
+  const p = await openGame({
+    tweaks: {
+      'config/game.json': { arenaRules: [{ id: 'my secret', name: 'Mine', text: 'Fast.', multiply: { thrust: 3 } }] },
+    },
+  });
   p.game.setArena({ rule: 'my secret' });
   const { counted, rule } = arenaReported(p);
   assert.deepEqual([p.game.fightRule!.id, counted, rule], ['my secret', ['arena/rule/tweaked'], 'tweaked']);
@@ -374,18 +578,19 @@ test('nor is it once the tweak is gone, though it is still remembered', async ()
 
 /** This browser, as a guest in a duel under way, and what an error now would say of the game. */
 async function dueling() {
-  const { game } = await openGame(), r = await meet(await browser(), game);
+  const { game } = await openGame(),
+    r = await meet(await browser(), game);
   r.ready();
   r.run(10);
   return { r, says: () => options.beforeSend({}) };
 }
 
-test('an error online says the player\'s part, and that both play the same release', async () => {
+test("an error online says the player's part, and that both play the same release", async () => {
   const { tags, contexts } = (await dueling()).says();
   assert.deepEqual([tags.online, contexts.game.other_release], ['join', 'the same']);
 });
 
-test('a pause of the other player\'s is on the trail, and in what an error says', async () => {
+test("a pause of the other player's is on the trail, and in what an error says", async () => {
   const { r, says } = await dueling();
   assert.equal(says().contexts.game.paused, 'no');
   r.host.togglePause();
@@ -402,7 +607,8 @@ test('an error in an online room, before any match, still says what the game was
 });
 
 test('an error during a replay says so', async () => {
-  const p = await openGame(), { game } = p;
+  const p = await openGame(),
+    { game } = p;
   game.startMatch({ humans: [true, false], seed: 1 });
   p.destroy(1);
   game.rewatch.watch();
@@ -410,18 +616,29 @@ test('an error during a replay says so', async () => {
 });
 
 /** What is asked of the browser to send one report, by whether it should outlive the page. `refuses`: which of those it refuses. */
-async function sending(keepalive: boolean, refuses: boolean[]): Promise<{ asked: (boolean | undefined)[]; arrived: boolean }> {
+async function sending(
+  keepalive: boolean,
+  refuses: boolean[],
+): Promise<{ asked: (boolean | undefined)[]; arrived: boolean }> {
   const asked: (boolean | undefined)[] = [];
-  const send = sendAnyway(async (_, how) => { asked.push(how?.keepalive); if (refuses.includes(!!how?.keepalive)) throw new TypeError('Failed to fetch'); return new Response(''); });
-  const arrived = await send('https://sentry.example', { body: 'report', keepalive }).then(() => true, () => false);
+  const send = sendAnyway(async (_, how) => {
+    asked.push(how?.keepalive);
+    if (refuses.includes(!!how?.keepalive)) throw new TypeError('Failed to fetch');
+    return new Response('');
+  });
+  const arrived = await send('https://sentry.example', { body: 'report', keepalive }).then(
+    () => true,
+    () => false,
+  );
   return { asked, arrived };
 }
 
-test('a report that the browser won\'t send past the page\'s end is sent all the same', async () => {
+test("a report that the browser won't send past the page's end is sent all the same", async () => {
   assert.deepEqual(await sending(true, [true]), { asked: [true, false], arrived: true });
 });
 
-test('Sentry sends its reports in that way', () => assert.equal(options.transport({}).toString(), sendAnyway(fetch).toString()));
+test('Sentry sends its reports in that way', () =>
+  assert.equal(options.transport({}).toString(), sendAnyway(fetch).toString()));
 
 test('a report is sent once if the browser takes it', async () => {
   assert.deepEqual(await sending(true, []), { asked: [true], arrived: true });
@@ -433,7 +650,9 @@ test('without a connection a report is not tried for ever', async () => {
 
 test('what was typed is said in full in the console, and on the trail of an error only without it', (t) => {
   const crumbs: unknown[] = [];
-  const said = t.mock.method(console, 'warn', () => { crumbs.push(options.beforeBreadcrumb({ category: 'console' })); }); // (as Sentry does with every line)
+  const said = t.mock.method(console, 'warn', () => {
+    crumbs.push(options.beforeBreadcrumb({ category: 'console' }));
+  }); // (as Sentry does with every line)
   warnOnlyHere('typed words', '(typed text)');
   console.warn('another line');
   assert.deepEqual(said.mock.calls[0].arguments, ['typed words']);

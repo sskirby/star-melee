@@ -27,7 +27,10 @@ export class ThinkingTime {
   private before: number;
 
   /** `cpu`: the thread's processor time so far, in milliseconds. */
-  constructor(patience: number, cpu: number) { this.patience = patience; this.before = cpu; }
+  constructor(patience: number, cpu: number) {
+    this.patience = patience;
+    this.before = cpu;
+  }
 
   /** `seat`: whose code is running now, or -1. Answers whether that pilot has used up its time. */
   look(seat: number, cpu: number): boolean {
@@ -41,46 +44,93 @@ export class ThinkingTime {
   }
 }
 
-export interface Flown { results: Result[]; /** Those who took too long: their places in the list. */ disqualified: number[] }
+export interface Flown {
+  results: Result[];
+  /** Those who took too long: their places in the list. */
+  disqualified: number[];
+}
 
 /** `seconds`: when a fight nobody has won is a draw. */
-export interface Limits { threads?: number; patience?: number; seconds?: number; /** What flies the bouts, for tests. */ worker?: URL }
+export interface Limits {
+  threads?: number;
+  patience?: number;
+  seconds?: number;
+  /** What flies the bouts, for tests. */
+  worker?: URL;
+}
 
-export async function flyAll(entrants: Entrant[], bouts: readonly Bout[], { threads = availableParallelism(), patience = PATIENCE, seconds = MAX_SECONDS, worker: file = new URL('./bout-worker.ts', import.meta.url) }: Limits = {}): Promise<Flown> {
-  const flown: Result[] = [], out = new Set<number>();
+export async function flyAll(
+  entrants: Entrant[],
+  bouts: readonly Bout[],
+  {
+    threads = availableParallelism(),
+    patience = PATIENCE,
+    seconds = MAX_SECONDS,
+    worker: file = new URL('./bout-worker.ts', import.meta.url),
+  }: Limits = {},
+): Promise<Flown> {
+  const flown: Result[] = [],
+    out = new Set<number>();
   let next = 0;
   // (Bouts of somebody who is out are skipped. If two pilots hang, and one of them only against the other, how the threads take turns can decide whether it is found out.)
   const counts = (b: Bout) => !b.seats.some((n) => out.has(n));
 
   const lane = async (): Promise<void> => {
-    while (next < bouts.length) await new Promise<void>((resolve, reject) => {
-      const thinking = new Int32Array(new SharedArrayBuffer(4));
-      const worker = new Worker(file, { workerData: { entrants, thinking, seconds } satisfies Orders });
-      let at = -1, time = new ThinkingTime(patience, 0), cpu = 0, looking = false, over = false;
-      const done = (error?: unknown) => { over = true; clearInterval(watch); void worker.terminate(); if (error) reject(error as Error); else resolve(); };
-      const more = () => {
-        while (next < bouts.length && !counts(bouts[next])) next++;
-        if (next >= bouts.length) return done();
-        at = next++;
-        time = new ThinkingTime(patience, cpu);
-        worker.postMessage(bouts[at]);
-      };
-      const look = async () => {
-        const { user, system } = await worker.cpuUsage(), seat = Atomics.load(thinking, 0) - 1;
-        cpu = (user + system) / 1000;
-        if (!over && time.look(seat, cpu)) { out.add(bouts[at].seats[seat]); done(); }
-      };
-      const watch = setInterval(() => {
-        if (looking) return;
-        looking = true;
-        // (A thread that has just been stopped can't say.)
-        look().catch((e) => { if (!over && (e as NodeJS.ErrnoException).code !== 'ERR_WORKER_NOT_RUNNING') done(e); }).finally(() => { looking = false; });
-      }, patience / LOOKS);
-      worker.on('message', (result: Result) => { flown[at] = result; more(); });
-      worker.on('error', done);
-      more();
-    });
+    while (next < bouts.length)
+      await new Promise<void>((resolve, reject) => {
+        const thinking = new Int32Array(new SharedArrayBuffer(4));
+        const worker = new Worker(file, { workerData: { entrants, thinking, seconds } satisfies Orders });
+        let at = -1,
+          time = new ThinkingTime(patience, 0),
+          cpu = 0,
+          looking = false,
+          over = false;
+        const done = (error?: unknown) => {
+          over = true;
+          clearInterval(watch);
+          void worker.terminate();
+          if (error) reject(error as Error);
+          else resolve();
+        };
+        const more = () => {
+          while (next < bouts.length && !counts(bouts[next])) next++;
+          if (next >= bouts.length) return done();
+          at = next++;
+          time = new ThinkingTime(patience, cpu);
+          worker.postMessage(bouts[at]);
+        };
+        const look = async () => {
+          const { user, system } = await worker.cpuUsage(),
+            seat = Atomics.load(thinking, 0) - 1;
+          cpu = (user + system) / 1000;
+          if (!over && time.look(seat, cpu)) {
+            out.add(bouts[at].seats[seat]);
+            done();
+          }
+        };
+        const watch = setInterval(() => {
+          if (looking) return;
+          looking = true;
+          // (A thread that has just been stopped can't say.)
+          look()
+            .catch((e) => {
+              if (!over && (e as NodeJS.ErrnoException).code !== 'ERR_WORKER_NOT_RUNNING') done(e);
+            })
+            .finally(() => {
+              looking = false;
+            });
+        }, patience / LOOKS);
+        worker.on('message', (result: Result) => {
+          flown[at] = result;
+          more();
+        });
+        worker.on('error', done);
+        more();
+      });
   };
   await Promise.all(Array.from({ length: Math.max(1, Math.min(threads, bouts.length)) }, lane));
-  return { results: bouts.flatMap((b, n) => (flown[n] && counts(b) ? [flown[n]] : [])), disqualified: [...out].sort((a, b) => a - b) };
+  return {
+    results: bouts.flatMap((b, n) => (flown[n] && counts(b) ? [flown[n]] : [])),
+    disqualified: [...out].sort((a, b) => a - b),
+  };
 }

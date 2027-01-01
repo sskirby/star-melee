@@ -17,9 +17,11 @@ import type { Platform, World } from '../../sim/sim.ts';
 /** The bar, in radii of the platform: how wide and high it is, and how far below the middle. */
 const BAR = { width: 1.7, height: 0.16, below: 1.75 };
 /** The ring round a platform that is nobody's, as far out as it aims at ships. */
-const RING_WIDTH = 4, FAINT = 0.22;
+const RING_WIDTH = 4,
+  FAINT = 0.22;
 /** The bar shows over the ships that pass, and over the aiming line. */
-const ON_TOP = { depthTest: false }, IN_FRONT = 12;
+const ON_TOP = { depthTest: false },
+  IN_FRONT = 12;
 
 export class PlatformView implements EntityView<Platform> {
   obj = new THREE.Group();
@@ -36,15 +38,29 @@ export class PlatformView implements EntityView<Platform> {
     this.model.group.scale.setScalar(e.r);
 
     this.line = new AimingLine(color, range);
-    const { width, height, below } = BAR, bar = (w: number, material: THREE.Material, z: number) => new THREE.Mesh(new THREE.PlaneGeometry(w * e.r, height * e.r).translate((w * e.r) / 2, 0, z), material);
-    const back = bar(width, new THREE.MeshBasicMaterial({ color: '#141c2d', transparent: true, opacity: 0.8, ...ON_TOP }), BEAM_HEIGHT);
+    const { width, height, below } = BAR,
+      bar = (w: number, material: THREE.Material, z: number) =>
+        new THREE.Mesh(new THREE.PlaneGeometry(w * e.r, height * e.r).translate((w * e.r) / 2, 0, z), material);
+    const back = bar(
+      width,
+      new THREE.MeshBasicMaterial({ color: '#141c2d', transparent: true, opacity: 0.8, ...ON_TOP }),
+      BEAM_HEIGHT,
+    );
     this.left = bar(width, new THREE.MeshBasicMaterial({ color, transparent: true, ...ON_TOP }), BEAM_HEIGHT);
-    [back, this.left].forEach((m, i) => { m.renderOrder = IN_FRONT + i; });
+    [back, this.left].forEach((m, i) => {
+      m.renderOrder = IN_FRONT + i;
+    });
     for (const m of [back, this.left]) m.position.set((-width / 2) * e.r, -below * e.r, 0);
     this.obj.add(this.model.group, this.line.obj, back, this.left);
     // One that fires at everyone shows how near is too near.
     if (isNeutral(e)) {
-      this.ring = new THREE.MeshBasicMaterial({ color: hot(color, 1.2), transparent: true, opacity: FAINT, depthWrite: false, blending: THREE.AdditiveBlending });
+      this.ring = new THREE.MeshBasicMaterial({
+        color: hot(color, 1.2),
+        transparent: true,
+        opacity: FAINT,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      });
       this.obj.add(new THREE.Mesh(new THREE.RingGeometry(range - RING_WIDTH, range, 128), this.ring));
     }
     this.obj.add(this.flame.obj);
@@ -52,7 +68,9 @@ export class PlatformView implements EntityView<Platform> {
   }
 
   update(e: Platform, world: World, frameDt: number): void {
-    const { aim, spec } = e, aiming = aim > 0, filled = aiming ? clamp01(1 - aim / spec.aimSeconds) : 0;
+    const { aim, spec } = e,
+      aiming = aim > 0,
+      filled = aiming ? clamp01(1 - aim / spec.aimSeconds) : 0;
     const { group, lights } = this.model;
     this.obj.scale.setScalar(grown(e));
     this.flame.update(e, frameDt);
@@ -65,5 +83,7 @@ export class PlatformView implements EntityView<Platform> {
     this.line.update(aiming, e, reachOf(world, e), filled);
   }
 
-  dispose(): void { freeTree(this.obj); }
+  dispose(): void {
+    freeTree(this.obj);
+  }
 }

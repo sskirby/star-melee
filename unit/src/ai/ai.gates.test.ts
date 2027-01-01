@@ -10,15 +10,19 @@ const copy = (state: WorldState): WorldState => JSON.parse(JSON.stringify(state)
 
 test('a gate opens clear of the central body, the rocks, the ships and other gates', () => {
   for (let seed = 1; seed <= 60; seed++) {
-    const w = four(undefined, config, { seed }), pilots = w.ships.map((s) => new AIPilot(w, s));
+    const w = four(undefined, config, { seed }),
+      pilots = w.ships.map((s) => new AIPilot(w, s));
     run(w, 2);
-    lose(w, 0); lose(w, 1);
+    lose(w, 0);
+    lose(w, 1);
     while (w.gates.length < 2 && !w.over) w.step(pilots.map((p) => p.update()));
-    const [a, b] = w.gates, { arena } = w;
+    const [a, b] = w.gates,
+      { arena } = w;
     for (const g of w.gates) {
       assert.ok(arena.distance(g, w.centralBody) > w.centralBody.r + 300, `seed ${seed}: the central body`);
       for (const r of w.asteroids) assert.ok(arena.distance(g, r) > r.r + 80, `seed ${seed}: a rock`);
-      for (const s of w.ships) if (s.alive) assert.ok(arena.distance(g, { x: s.x + s.vx, y: s.y + s.vy }) > 480, `seed ${seed}: a ship`);
+      for (const s of w.ships)
+        if (s.alive) assert.ok(arena.distance(g, { x: s.x + s.vx, y: s.y + s.vy }) > 480, `seed ${seed}: a ship`);
     }
     assert.ok(arena.distance(a, b) > 480, `seed ${seed}: each other`);
   }
@@ -26,10 +30,23 @@ test('a gate opens clear of the central body, the rocks, the ships and other gat
 
 test('a fight of four with three ships each goes the same way from a copy of it, at any moment', () => {
   const make = () => {
-    const w = new World(config, seated([ships[0], ships[5], ships[9], ships[14]], { reserves: [[ships[1], ships[2]], [ships[6], ships[7]], [ships[10], ships[11]], [ships[15], ships[16]]] }), { seed: 11, maxBodies: MAX_BODIES });
+    const w = new World(
+      config,
+      seated([ships[0], ships[5], ships[9], ships[14]], {
+        reserves: [
+          [ships[1], ships[2]],
+          [ships[6], ships[7]],
+          [ships[10], ships[11]],
+          [ships[15], ships[16]],
+        ],
+      }),
+      { seed: 11, maxBodies: MAX_BODIES },
+    );
     return { w, pilots: w.ships.map((s) => new AIPilot(w, s)) };
   };
-  const a = make(), b = make(), seen = new Set<string>();
+  const a = make(),
+    b = make(),
+    seen = new Set<string>();
   let last = '';
   for (let i = 0; !a.w.over && i < 240 / a.w.dt; i++) {
     const inputs = a.pilots.map((p) => ({ ...p.update() }));
@@ -52,8 +69,9 @@ test('a fight of four with three ships each goes the same way from a copy of it,
   for (const what of ['ship 0', 'ship 1', 'ship 2', 'gate']) assert.ok(seen.has(what), what);
 });
 
-test('a computer pilot flies its player\'s next ship, and holds none of the last one\'s spending against it', () => {
-  const w = four(undefined, calm), pilot = new AIPilot(w, w.ships[0], 'easy');
+test("a computer pilot flies its player's next ship, and holds none of the last one's spending against it", () => {
+  const w = four(undefined, calm),
+    pilot = new AIPilot(w, w.ships[0], 'easy');
   pilot.holdingFire = pilot.gunFirst = true;
   pilot.spent = 1000;
   lose(w, 0);
@@ -63,6 +81,10 @@ test('a computer pilot flies its player\'s next ship, and holds none of the last
   assert.deepEqual([pilot.ship, pilot.holdingFire, pilot.gunFirst], [w.ships[0], false, false]);
   assert.ok(pilot.spent < 1);
   let pressed = false;
-  for (let i = 0; i < 3 / w.dt; i++) { const keys = pilot.update(); pressed ||= keys.thrust || keys.left || keys.right; w.step([keys]); }
+  for (let i = 0; i < 3 / w.dt; i++) {
+    const keys = pilot.update();
+    pressed ||= keys.thrust || keys.left || keys.right;
+    w.step([keys]);
+  }
   assert.ok(pressed && w.arena.distance(w.ships[0], { x, y }) > 100);
 });

@@ -7,7 +7,9 @@ import { World } from '../../../src/sim/sim.ts';
 import { byId, hold, run } from './arena.ts';
 import { battle, lose, back } from './phoenix.set-up.ts';
 
-const A = byId('iron_swarm'), B = byId('chrome_raider'), C = byId('talon_interceptor');
+const A = byId('iron_swarm'),
+  B = byId('chrome_raider'),
+  C = byId('talon_interceptor');
 const HALF = Math.ceil(A.crew / 2);
 const untilNext = (w: World) => run(w, w.game.match.gate.waitSeconds + 0.1);
 
@@ -49,7 +51,10 @@ test('a partner that is lost meanwhile gets the next ship of the fleet', () => {
   lose(w);
   lose(w, 1);
   untilNext(w);
-  assert.deepEqual(w.ships.slice(0, 2).map((s) => s.nth), [0, 2]);
+  assert.deepEqual(
+    w.ships.slice(0, 2).map((s) => s.nth),
+    [0, 2],
+  );
 });
 
 test('while it is on its way, a partner that is lost has the rest of the fleet to come', () => {
@@ -68,21 +73,26 @@ for (const guest of ['joins', 'turncoat'] as const) {
   });
 }
 
-test('a ship that got away doesn\'t come back', () => {
+test("a ship that got away doesn't come back", () => {
   const w = battle();
   w.ships[0].left = true;
   lose(w);
   assert.ok(!w.ships[0].returns && !w.risen);
 });
 
-test('the enemy\'s ships don\'t come back', () => {
+test("the enemy's ships don't come back", () => {
   const w = battle();
   lose(w, 1);
   assert.ok(!w.ships[1].returns && !w.risen);
 });
 
 test('a saved battle goes on the same, with a ship on its way back', () => {
-  const w = battle(), other = battle(), play = (one: World) => { hold(one, 6, [{ thrust: true }, { left: true }], ...one.ships); return hashWorld(one); };
+  const w = battle(),
+    other = battle(),
+    play = (one: World) => {
+      hold(one, 6, [{ thrust: true }, { left: true }], ...one.ships);
+      return hashWorld(one);
+    };
   lose(w);
   loadWorld(other, saveWorld(w));
   assert.equal(play(other), play(w));

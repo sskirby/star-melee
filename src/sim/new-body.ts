@@ -33,7 +33,8 @@ const NEXT_SEED = 0x6a09e667;
 /** How many bodies to draw in search of one of another type, if the rules have any. */
 const TRIES = 20;
 /** Seconds that mines and platforms take to dive into the old body, and to get from the new one to their orbits. */
-const FALL = 1.5, RISE = 3;
+const FALL = 1.5,
+  RISE = 3;
 /** A power-up is at least this many times its own radius above the ground of a body that grows. */
 const ABOVE = 2;
 
@@ -42,8 +43,11 @@ const bodySeed = (world: World, nth: number): number => (world.seed ^ Math.imul(
 
 /** The body after the one that is here: of another type, if there is one. */
 function nextBody(world: World): Theme['centralBody'] {
-  const seed = bodySeed(world, world.bodiesSoFar), draw = (i: number) => rollTheme(world.game, (seed + i) >>> 0).centralBody, first = draw(0);
-  for (let i = 0, body = first; i < TRIES; body = draw(++i)) if (body.type !== world.theme.centralBody.type) return body;
+  const seed = bodySeed(world, world.bodiesSoFar),
+    draw = (i: number) => rollTheme(world.game, (seed + i) >>> 0).centralBody,
+    first = draw(0);
+  for (let i = 0, body = first; i < TRIES; body = draw(++i))
+    if (body.type !== world.theme.centralBody.type) return body;
   return first;
 }
 
@@ -67,8 +71,13 @@ function changeBody(world: World): void {
   const c = world.bodyChange;
   if (!c) return;
   // (Whether a loss decided the fight is known only at the end of its step.)
-  if (!c.started && world.endTimer !== null) { world.bodyChange = null; world.bodiesSoFar--; return; }
-  const { seconds } = world.game.centralBody.change, before = c.since;
+  if (!c.started && world.endTimer !== null) {
+    world.bodyChange = null;
+    world.bodiesSoFar--;
+    return;
+  }
+  const { seconds } = world.game.centralBody.change,
+    before = c.since;
   c.since += world.dt;
   if (c.since < 0) return;
   if (!c.started) {
@@ -80,7 +89,9 @@ function changeBody(world: World): void {
     for (const thing of [...world.mines, ...world.platforms]) thing.leaving ??= isWhole(thing) ? 'dive' : 'back';
     for (const m of world.mines) m.fuse = 0;
   }
-  const k = changed(c, seconds), { centralBody: body, GM: was } = world, between = (a: number, b: number) => (k >= 1 ? b : a + (b - a) * k);
+  const k = changed(c, seconds),
+    { centralBody: body, GM: was } = world,
+    between = (a: number, b: number) => (k >= 1 ? b : a + (b - a) * k);
   body.r = between(c.from.radius, c.to.radius);
   body.mass = between(c.from.mass, c.to.mass);
   world.GM = world.game.physics.gravitationalConstant * body.mass;
@@ -95,22 +106,29 @@ function changeBody(world: World): void {
 
 /** Power-ups and the rocks of a belt go round as fast as the pull of the moment asks for, or they would fall onto a heavier body and fly away from a lighter one. */
 function keepOrbits(world: World, was: number): void {
-  const { arena, centralBody: body } = world, faster = Math.sqrt(world.GM / was);
+  const { arena, centralBody: body } = world,
+    faster = Math.sqrt(world.GM / was);
   for (const p of world.powerUps) {
-    p.vx *= faster; p.vy *= faster;
+    p.vx *= faster;
+    p.vy *= faster;
     const lowest = body.r + ABOVE * p.r;
     if (p.held || arena.distance(body, p) >= lowest) continue;
     arena.placeFrom(p, body, arena.bearing(body, p), lowest);
     Object.assign(p, orbitVelocity(world, p));
   }
   const belt = world.theme.asteroidField.layout === 'belt';
-  for (const a of world.asteroids) if (a.bending ? isCircling(world, a, was) : belt) { a.vx *= faster; a.vy *= faster; }
+  for (const a of world.asteroids)
+    if (a.bending ? isCircling(world, a, was) : belt) {
+      a.vx *= faster;
+      a.vy *= faster;
+    }
 }
 
 /** The new body's mines and platforms are launched, if it has any. */
 function raiseThings(world: World): void {
   if (world.endless) return;
-  const old = new Set<Mine | Platform>([...world.mines, ...world.platforms]), seed = bodySeed(world, world.bodiesSoFar);
+  const old = new Set<Mine | Platform>([...world.mines, ...world.platforms]),
+    seed = bodySeed(world, world.bodiesSoFar);
   placeDefenses(world, seed);
   placePlanetMines(world, seed);
   for (const thing of [...world.mines, ...world.platforms]) if (!old.has(thing)) launch(world, thing);

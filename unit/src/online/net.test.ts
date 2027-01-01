@@ -4,7 +4,18 @@ import '../../support/chance.ts';
 import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { NetLink, PeerChannel, JoinError, joinError, playersCanMend, linkCode, NO_GAME, KEYS_BUFFER_LIMIT, type Channel, type JoinStage } from '../../../src/online/net.ts';
+import {
+  NetLink,
+  PeerChannel,
+  JoinError,
+  joinError,
+  playersCanMend,
+  linkCode,
+  NO_GAME,
+  KEYS_BUFFER_LIMIT,
+  type Channel,
+  type JoinStage,
+} from '../../../src/online/net.ts';
 import type { BrokerState } from '../../../src/match/online-room.ts';
 import type { NetConfig } from '../../../src/config/types.ts';
 import { withoutInviteCode, withoutPrivateNames, setOwnShips } from '../../../src/telemetry/telemetry.ts';
@@ -28,7 +39,10 @@ class TestLink extends NetLink {
   }
 }
 
-const sleep = async (ms: number) => { mock.timers.tick(ms); await new Promise(setImmediate); };
+const sleep = async (ms: number) => {
+  mock.timers.tick(ms);
+  await new Promise(setImmediate);
+};
 const tick = () => sleep(1); // (what a timer without a time takes)
 
 /** Join, and give the test the guest's peer and connection once they exist. */
@@ -36,7 +50,8 @@ async function joining(link: TestLink, code = 'ABCDE') {
   FakePeer.made = [];
   const result = link.join(code);
   result.catch(() => {});
-  await tick(); await tick();
+  await tick();
+  await tick();
   const peer = FakePeer.made.at(-1)!;
   return { result, peer, conn: peer.conns[0] };
 }
@@ -44,7 +59,10 @@ async function joining(link: TestLink, code = 'ABCDE') {
 const assertSays = (text: string, part: string) => assert.ok(text.includes(part), `"${part}" is not in: ${text}`);
 
 async function failure(p: Promise<unknown>): Promise<JoinError> {
-  const err = await p.then(() => assert.fail('should not have connected'), (e: unknown) => e);
+  const err = await p.then(
+    () => assert.fail('should not have connected'),
+    (e: unknown) => e,
+  );
   assert.ok(err instanceof JoinError, `a JoinError, not ${String(err)}`);
   return err;
 }
@@ -107,7 +125,7 @@ test('the matchmaking server: no answer, or an error, fail at the server step', 
   FakePeer.server = (peer) => peer.emit('open');
 });
 
-test('the host\'s answer: welcome, full, an older build, or silence', async () => {
+test("the host's answer: welcome, full, an older build, or silence", async () => {
   for (const [answer, expected] of [
     [{ type: 'welcome', role: 'watch' }, 'watch'],
     [{ type: 'full' }, 'full'],
@@ -146,15 +164,28 @@ test('a room code can be typed in lower case, with spaces or dashes', async () =
 });
 
 test('a host whose room code someone else has draws another, and gives up if every one is taken', async (t) => {
-  t.after(() => { FakePeer.server = (peer) => peer.emit('open'); });
+  t.after(() => {
+    FakePeer.server = (peer) => peer.emit('open');
+  });
   const taken = (peer: FakePeer) => peer.emit('error', { type: 'unavailable-id', message: 'ID is taken' });
   let tries = 0;
-  FakePeer.server = (peer) => { if (++tries < 3) taken(peer); else peer.emit('open'); };
+  FakePeer.server = (peer) => {
+    if (++tries < 3) taken(peer);
+    else peer.emit('open');
+  };
   FakePeer.made = [];
-  const link = new TestLink(), codes = ['AAAAA', 'BBBBB', 'CCCCC'];
+  const link = new TestLink(),
+    codes = ['AAAAA', 'BBBBB', 'CCCCC'];
   link.newCode = () => codes.shift()!;
   assert.equal(await link.host(() => {}), 'CCCCC');
-  assert.deepEqual(FakePeer.made.map((p) => [p.id, p.destroyed]), [['test-AAAAA', true], ['test-BBBBB', true], ['test-CCCCC', false]]);
+  assert.deepEqual(
+    FakePeer.made.map((p) => [p.id, p.destroyed]),
+    [
+      ['test-AAAAA', true],
+      ['test-BBBBB', true],
+      ['test-CCCCC', false],
+    ],
+  );
   assert.equal(link.peer, FakePeer.made[2] as unknown);
   link.close();
 
@@ -168,13 +199,26 @@ test('a host whose page reloaded gets its old room code back, once the matchmaki
   let waits = 0; // of a second, between tries
   /** The server refuses `code` so many times. Returns the code the host gets. */
   const opens = async (refusals: number) => {
-    FakePeer.server = (peer) => { if (peer.id === 'test-ABCDE' && refusals-- > 0) peer.emit('error', { type: 'unavailable-id', message: 'taken' }); else peer.emit('open'); };
+    FakePeer.server = (peer) => {
+      if (peer.id === 'test-ABCDE' && refusals-- > 0) peer.emit('error', { type: 'unavailable-id', message: 'taken' });
+      else peer.emit('open');
+    };
     const link = new TestLink();
     link.newCode = () => 'FRESH';
     let code = '';
     waits = 0;
-    void link.host(() => {}, { code: 'ABCDE' }).then((c) => { code = c; });
-    for (let i = 0; i < 200 && !code; i++) { await Promise.resolve(); if (i % 20 === 19) { mock.timers.tick(1000); waits++; } }
+    void link
+      .host(() => {}, { code: 'ABCDE' })
+      .then((c) => {
+        code = c;
+      });
+    for (let i = 0; i < 200 && !code; i++) {
+      await Promise.resolve();
+      if (i % 20 === 19) {
+        mock.timers.tick(1000);
+        waits++;
+      }
+    }
     link.close();
     return code;
   };
@@ -182,7 +226,9 @@ test('a host whose page reloaded gets its old room code back, once the matchmaki
     assert.deepEqual([await opens(0), waits], ['ABCDE', 0]);
     assert.deepEqual([await opens(3), waits], ['ABCDE', 3]);
     assert.deepEqual([await opens(99), waits], ['FRESH', 5]);
-  } finally { FakePeer.server = (peer) => peer.emit('open'); }
+  } finally {
+    FakePeer.server = (peer) => peer.emit('open');
+  }
 });
 
 test('a room opened again keeps the seat a while for the guest who had it: who watched before is turned away until then', async (t) => {
@@ -217,7 +263,7 @@ test('a room opened again keeps the seat a while for the guest who had it: who w
   link.close();
 });
 
-test('the host gets its room back after the matchmaking server drops, and says when it can\'t', async () => {
+test("the host gets its room back after the matchmaking server drops, and says when it can't", async () => {
   const link = new TestLink({ ...NET, connectTimeoutSeconds: 0.2 });
   const states: BrokerState[] = [];
   link.onBroker = (s) => states.push(s);
@@ -268,7 +314,10 @@ test('the host hears about a caller who could not get through, and the seat stay
   peer.emit('connection', first);
   first.emit('error', { type: 'negotiation-failed', message: 'failed' });
   await tick();
-  assert.deepEqual(failed.map((e) => [e.stage, e.kind]), [['connect', 'negotiation-failed']]);
+  assert.deepEqual(
+    failed.map((e) => [e.stage, e.kind]),
+    [['connect', 'negotiation-failed']],
+  );
   assert.equal(link.seatFree, true);
 
   const second = new FakeConn();
@@ -289,7 +338,8 @@ test('a joiner who tries again while their first knock is still opening gets the
   FakePeer.made = [];
   await link.host(() => joined++);
   const peer = FakePeer.made.at(-1)!;
-  const first = new FakeConn(), second = new FakeConn();
+  const first = new FakeConn(),
+    second = new FakeConn();
   peer.emit('connection', first);
   peer.emit('connection', second);
   second.opens();
@@ -299,7 +349,11 @@ test('a joiner who tries again while their first knock is still opening gets the
   first.opens(); // the abandoned try gets through after all: it doesn't take over
   first.emit('data', { type: 'ask' });
   await tick();
-  assert.deepEqual([joined, first.sent, failed], [1, [{ type: 'full' }], []], 'as for anyone who comes later (and nobody may watch here)');
+  assert.deepEqual(
+    [joined, first.sent, failed],
+    [1, [{ type: 'full' }], []],
+    'as for anyone who comes later (and nobody may watch here)',
+  );
   assert.equal(link.conn, second as unknown);
   link.close();
 });
@@ -312,9 +366,16 @@ test('two who join at the same moment both get in: the first to get through play
   let joined = 0;
   FakePeer.made = [];
   // (A session takes spectators only once it has begun.)
-  await link.host(() => { joined++; link.onSpectator = (ch) => { spectators.push(ch); return true; }; });
+  await link.host(() => {
+    joined++;
+    link.onSpectator = (ch) => {
+      spectators.push(ch);
+      return true;
+    };
+  });
   const peer = FakePeer.made.at(-1)!;
-  const first = new FakeConn(), second = new FakeConn();
+  const first = new FakeConn(),
+    second = new FakeConn();
   peer.emit('connection', first);
   peer.emit('connection', second);
   // PeerJS's channel opens before the one for the keys, and the other joiner asks in between.
@@ -362,7 +423,8 @@ test('someone who asked while another was taking the seat gets it if that one go
   FakePeer.made = [];
   await link.host(() => joined++);
   const peer = FakePeer.made.at(-1)!;
-  const first = new FakeConn(), second = new FakeConn();
+  const first = new FakeConn(),
+    second = new FakeConn();
   peer.emit('connection', first);
   peer.emit('connection', second);
   first.open = true;
@@ -422,7 +484,10 @@ test('a host welcomes a player once they ask', async () => {
 test('a host takes a spectator only once they ask', async () => {
   const { link, connect } = await hostingAGuest();
   const spectators: Channel[] = [];
-  link.onSpectator = (ch) => { spectators.push(ch); return true; };
+  link.onSpectator = (ch) => {
+    spectators.push(ch);
+    return true;
+  };
   const watcher = await connect();
   assert.equal(spectators.length, 0);
   watcher.emit('data', { type: 'ask' });
@@ -468,7 +533,8 @@ async function hostWithGuest() {
 }
 /** ...and the seat was freed with a message of theirs still on its way, and the next joined and said hello. */
 async function seatPassedOn() {
-  const host = await hostWithGuest(), { link, knock, first } = host;
+  const host = await hostWithGuest(),
+    { link, knock, first } = host;
   link.freeSeat();
   first.emit('data', { type: 'ping', ts: 1 });
   const second = await knock();
@@ -497,7 +563,7 @@ test('the guest who had the seat is hung up on, once what it was told had time t
   link.close();
 });
 
-test('nothing of the first guest is passed on to the next one\'s session, which gets what came before it began', async () => {
+test("nothing of the first guest is passed on to the next one's session, which gets what came before it began", async () => {
   const { link, got, listen } = await seatPassedOn();
   await sleep(250);
   assert.deepEqual(got, []);
@@ -506,7 +572,7 @@ test('nothing of the first guest is passed on to the next one\'s session, which 
   link.close();
 });
 
-test('the next guest\'s connection closing is passed on to its session', async () => {
+test("the next guest's connection closing is passed on to its session", async () => {
   const { link, got, listen, second } = await seatPassedOn();
   listen('second');
   got.length = 0;
@@ -546,8 +612,13 @@ async function guestWithToken() {
   const begun = { joins: 0 };
   const watching: (string | undefined)[] = [];
   FakePeer.made = [];
-  await link.host(() => { begun.joins++; });
-  link.onSpectator = (ch) => { watching.push(ch.token); return true; };
+  await link.host(() => {
+    begun.joins++;
+  });
+  link.onSpectator = (ch) => {
+    watching.push(ch.token);
+    return true;
+  };
   const knock = async (token?: unknown, watch?: boolean) => {
     const conn = new FakeConn();
     FakePeer.made.at(-1)!.emit('connection', conn);
@@ -561,7 +632,8 @@ async function guestWithToken() {
 }
 /** ...and was lost, with the seat kept, after another tab of theirs and a stranger came to watch. */
 async function seatKept() {
-  const host = await guestWithToken(), { link, knock } = host;
+  const host = await guestWithToken(),
+    { link, knock } = host;
   await knock('mine');
   await knock('other');
   assert.equal(link.holdSeat(), 'back');
@@ -581,7 +653,7 @@ test('the first to join gets the seat, and their token is remembered', async () 
 });
 
 // (The first of them is another tab of the same browser.)
-test('while the guest is still there, whoever comes watches, also with the guest\'s token', async () => {
+test("while the guest is still there, whoever comes watches, also with the guest's token", async () => {
   const { link, begun, watching, knock } = await guestWithToken();
   await knock('mine');
   await knock('other');
@@ -604,7 +676,10 @@ test('a kept seat goes to nobody who brings no token, or another: they watch', a
 
 test('the guest who brings the token of a kept seat gets it back', async () => {
   const { link, begun, back } = await tokenBrought();
-  assert.deepEqual([begun.joins, back.sent, link.conn, link.kept, link.seatFree], [2, [{ type: 'welcome', role: 'play', back: true }], back, false, false]);
+  assert.deepEqual(
+    [begun.joins, back.sent, link.conn, link.kept, link.seatFree],
+    [2, [{ type: 'welcome', role: 'play', back: true }], back, false, false],
+  );
   link.close();
 });
 
@@ -617,7 +692,10 @@ test('the old connection of a guest who is back is hung up on, and the new one i
 
 test('a guest lost without the host noticing gets the seat as it knocks', async () => {
   const { link, begun, knock } = await guestWithToken();
-  link.onReturn = () => { link.holdSeat(); return true; };
+  link.onReturn = () => {
+    link.holdSeat();
+    return true;
+  };
   await knock('mine');
   assert.equal(begun.joins, 2);
   link.close();
@@ -635,7 +713,12 @@ test('a host whose page reloaded in a match keeps the seat for the guest who had
   const link = new TestLink();
   let joins = 0;
   FakePeer.made = [];
-  await link.host(() => { joins++; }, { code: 'ABCDE', token: 'mine' });
+  await link.host(
+    () => {
+      joins++;
+    },
+    { code: 'ABCDE', token: 'mine' },
+  );
   link.holdSeat('mine');
   const guest = new FakeConn();
   FakePeer.made.at(-1)!.emit('connection', guest);
@@ -646,7 +729,7 @@ test('a host whose page reloaded in a match keeps the seat for the guest who had
   link.close();
 });
 
-test('a seat given up on is anyone\'s, though strangers knocked meanwhile, and the token is worth nothing more', async () => {
+test("a seat given up on is anyone's, though strangers knocked meanwhile, and the token is worth nothing more", async () => {
   const { link, begun, knock } = await seatKept();
   await knock('other');
   link.freeSeat();
@@ -715,12 +798,15 @@ test('the keys channel closing ends the link, as the connection closing does', a
   assert.equal(conn.open, false, 'the connection beside it is closed too');
 });
 
-test('a connection found closed during a send says so once the sender is done, to a player and to a spectator\'s host', async () => {
+test("a connection found closed during a send says so once the sender is done, to a player and to a spectator's host", async () => {
   const { link, conn } = await joined();
   const spectator = new FakeConn();
   const channel = new PeerChannel(spectator as never);
   spectator.open = true;
-  for (const [ch, c] of [[link, conn], [channel, spectator]] as const) {
+  for (const [ch, c] of [
+    [link, conn],
+    [channel, spectator],
+  ] as const) {
     const order: string[] = [];
     ch.onClose = () => order.push('closed');
     c.send = () => c.close(); // as PeerJS does when its data channel throws
@@ -731,7 +817,7 @@ test('a connection found closed during a send says so once the sender is done, t
   }
 });
 
-test('a spectator\'s link passes on that the seat is free', async () => {
+test("a spectator's link passes on that the seat is free", async () => {
   const { link, conn } = await joined();
   const got: string[] = [];
   link.onMessage = (m) => got.push(m.type);
@@ -740,7 +826,7 @@ test('a spectator\'s link passes on that the seat is free', async () => {
   link.close();
 });
 
-test('keys are not queued behind a choked link: the next frame\'s message says it all again', async () => {
+test("keys are not queued behind a choked link: the next frame's message says it all again", async () => {
   const { link, keys } = await joined();
   const msg: NetMessage = { type: 'in', w: 1, t: 12, b: [1], at: 0, ack: 12 };
   keys.bufferedAmount = KEYS_BUFFER_LIMIT + 1;
@@ -753,24 +839,46 @@ test('keys are not queued behind a choked link: the next frame\'s message says i
 });
 
 test('keys go both ways on their own channel with someone who came after the second player, too', async () => {
-  const link = new TestLink(), come: Channel[] = [], got: string[] = [];
+  const link = new TestLink(),
+    come: Channel[] = [],
+    got: string[] = [];
   FakePeer.made = [];
-  await link.host(() => { link.onSpectator = (ch) => { come.push(ch); ch.onMessage = (m) => got.push(m.type); return true; }; });
-  const peer = FakePeer.made.at(-1)!, second = new FakeConn(), third = new FakeConn();
+  await link.host(() => {
+    link.onSpectator = (ch) => {
+      come.push(ch);
+      ch.onMessage = (m) => got.push(m.type);
+      return true;
+    };
+  });
+  const peer = FakePeer.made.at(-1)!,
+    second = new FakeConn(),
+    third = new FakeConn();
   for (const conn of [second, third]) {
     peer.emit('connection', conn);
     conn.opens();
     conn.emit('data', { type: 'ask' });
     await tick();
   }
-  const [ch] = come, keys = third.keys!, before = third.sent.length;
-  const say = (data: unknown) => { const e = new Event('message'); Object.assign(e, { data }); keys.dispatchEvent(e); };
+  const [ch] = come,
+    keys = third.keys!,
+    before = third.sent.length;
+  const say = (data: unknown) => {
+    const e = new Event('message');
+    Object.assign(e, { data });
+    keys.dispatchEvent(e);
+  };
   ch.send({ type: 'ticks', w: 1, t: 0, b: [0, 0, 0], ack: 0, came: 0 });
   assert.deepEqual([keys.sent.length, third.sent.length], [1, before]);
   keys.bufferedAmount = KEYS_BUFFER_LIMIT + 1;
   ch.send({ type: 'ticks', w: 1, t: 0, b: [0, 0, 0], ack: 0, came: 0 });
   assert.equal(keys.sent.length, 1, 'not queued behind a choked link');
-  for (const data of [JSON.stringify({ type: 'in', w: 1, t: 0, b: [1], at: 0, ack: 0 }), 'not JSON', 5, JSON.stringify({ type: 'bye' })]) say(data);
+  for (const data of [
+    JSON.stringify({ type: 'in', w: 1, t: 0, b: [1], at: 0, ack: 0 }),
+    'not JSON',
+    5,
+    JSON.stringify({ type: 'bye' }),
+  ])
+    say(data);
   assert.deepEqual(got, ['in'], 'nothing but keys is taken from there');
   ch.close();
   say(JSON.stringify({ type: 'in', w: 1, t: 1, b: [1], at: 0, ack: 0 }));
@@ -786,15 +894,48 @@ test('anything else PeerJS throws keeps its own words', () => {
 });
 
 test('what players can mend themselves, such as a wrong code or an old copy, is told apart from errors', () => {
-  const theirs = ['peer-unavailable', 'full', 'timeout', 'older', 'newer', 'version', 'load', 'lost', 'network', 'socket-closed', 'disconnected', 'closed', 'negotiation-failed', 'connection-closed', 'browser-incompatible'];
-  const ours = ['server-error', 'socket-error', 'codes-taken', 'config', 'tweaks', 'webrtc', 'message-too-big', 'not-open-yet', 'invalid-key', 'error'];
-  assert.deepEqual([...theirs, ...ours].filter((kind) => playersCanMend(kind)), theirs);
+  const theirs = [
+    'peer-unavailable',
+    'full',
+    'timeout',
+    'older',
+    'newer',
+    'version',
+    'load',
+    'lost',
+    'network',
+    'socket-closed',
+    'disconnected',
+    'closed',
+    'negotiation-failed',
+    'connection-closed',
+    'browser-incompatible',
+  ];
+  const ours = [
+    'server-error',
+    'socket-error',
+    'codes-taken',
+    'config',
+    'tweaks',
+    'webrtc',
+    'message-too-big',
+    'not-open-yet',
+    'invalid-key',
+    'error',
+  ];
+  assert.deepEqual(
+    [...theirs, ...ours].filter((kind) => playersCanMend(kind)),
+    theirs,
+  );
 });
 
 // Until the matchmaking server is reached, it may be down. After that, it is the connection that dropped.
 for (const kind of ['timeout', 'network', 'socket-closed', 'disconnected']) {
   test(`${kind}: an error while reaching the matchmaking server, and the player's to mend once it has been reached`, () => {
-    assert.deepEqual(['server', 'connect', 'answer'].map((stage) => playersCanMend(kind, stage)), [false, true, true]);
+    assert.deepEqual(
+      ['server', 'connect', 'answer'].map((stage) => playersCanMend(kind, stage)),
+      [false, true, true],
+    );
   });
 }
 
@@ -808,7 +949,11 @@ for (const [what, sent, kept] of [
   ['a setting among others, with a fragment', 'https://x/?a=1&join=AB&b=2#h', 'https://x/?a=1&b=2#h'],
   ['an address without one', 'https://x/?quality=low', 'https://x/?quality=low'],
   ['two codes', 'https://x/?join=AB&join=CD&b=2', 'https://x/?b=2'],
-  ['an error\'s text, where what follows the address stays', 'Failed https://x/?a=1&join=ABCDE\n  at f (a.js:1)', 'Failed https://x/?a=1&\n  at f (a.js:1)'],
+  [
+    "an error's text, where what follows the address stays",
+    'Failed https://x/?a=1&join=ABCDE\n  at f (a.js:1)',
+    'Failed https://x/?a=1&\n  at f (a.js:1)',
+  ],
 ] as const) {
   test(`invite codes stay out of reports: ${what}`, () => {
     assert.equal(withoutInviteCode(sent), kept);
@@ -821,17 +966,36 @@ test('the shipped room prefix is one that reports leave the code out of', () => 
 });
 
 test('invite codes stay out of everything else in a report, however deep', () => {
-  const span = { name: '/', attributes: { 'url.full': { value: 'https://x/?join=ABCDE' } }, breadcrumbs: [{ message: 'Could not connect to peer star-melee-ABCDE' }], release: 'star-melee-tweaks' };
+  const span = {
+    name: '/',
+    attributes: { 'url.full': { value: 'https://x/?join=ABCDE' } },
+    breadcrumbs: [{ message: 'Could not connect to peer star-melee-ABCDE' }],
+    release: 'star-melee-tweaks',
+  };
   setOwnShips(['iron_swarm']);
-  assert.deepEqual(withoutPrivateNames({ a: 'GET https://x/config/ships/my_ship.json (404)', b: ['config/ships/iron_swarm.json: crew', 'config/ships/index.json'] }),
-    { a: 'GET https://x/config/ships/custom.json (404)', b: ['config/ships/iron_swarm.json: crew', 'config/ships/index.json'] });
-  assert.deepEqual(withoutPrivateNames(span), { name: '/', attributes: { 'url.full': { value: 'https://x/' } }, breadcrumbs: [{ message: 'Could not connect to peer star-melee-(room)' }], release: 'star-melee-tweaks' });
+  assert.deepEqual(
+    withoutPrivateNames({
+      a: 'GET https://x/config/ships/my_ship.json (404)',
+      b: ['config/ships/iron_swarm.json: crew', 'config/ships/index.json'],
+    }),
+    {
+      a: 'GET https://x/config/ships/custom.json (404)',
+      b: ['config/ships/iron_swarm.json: crew', 'config/ships/index.json'],
+    },
+  );
+  assert.deepEqual(withoutPrivateNames(span), {
+    name: '/',
+    attributes: { 'url.full': { value: 'https://x/' } },
+    breadcrumbs: [{ message: 'Could not connect to peer star-melee-(room)' }],
+    release: 'star-melee-tweaks',
+  });
 });
 
 test('an invite link gives its code, and nothing that follows it', () => {
   assert.equal(linkCode('https://x.io/star-melee/?join=QWXYZ'), 'QWXYZ');
   assert.equal(linkCode('Join me: http://localhost:8000/?quality=low&Join=qwxyz&telemetry#top now'), 'QWXYZ');
-  for (const after of ['.', ', come', '](https://x.io/?join=QWXYZ)', '">play</a>']) assert.equal(linkCode(`https://x.io/?join=QWXYZ${after}`), 'QWXYZ', after);
+  for (const after of ['.', ', come', '](https://x.io/?join=QWXYZ)', '">play</a>'])
+    assert.equal(linkCode(`https://x.io/?join=QWXYZ${after}`), 'QWXYZ', after);
   assert.equal(linkCode('qw-xyz'), null);
   assert.equal(linkCode('https://x.io/?join='), null);
 });
@@ -843,7 +1007,8 @@ test('a link closed while the matchmaking server has yet to answer never calls t
     const link = new TestLink();
     const result = go(link);
     result.catch(() => {});
-    await tick(); await tick();
+    await tick();
+    await tick();
     const peer = FakePeer.made.at(-1)!;
     link.close();
     peer.emit('open');

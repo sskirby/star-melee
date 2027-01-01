@@ -3,9 +3,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame } from './bare-game.ts';
 
-test('an error in one of the game\'s listeners is not swallowed', async () => {
+test("an error in one of the game's listeners is not swallowed", async () => {
   const p = await openGame();
-  p.game.lookedAway = () => { throw new Error('broken'); };
+  p.game.lookedAway = () => {
+    throw new Error('broken');
+  };
   assert.throws(() => p.blur(), /broken/);
 });
 

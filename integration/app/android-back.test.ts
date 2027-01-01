@@ -75,14 +75,14 @@ test('leaving full screen by Back pauses a fight', async () => {
   assert.equal(p.game.state, 'paused');
 });
 
-test('going full screen doesn\'t pause a fight', async () => {
+test("going full screen doesn't pause a fight", async () => {
   const p = await touchDuel();
   p.page.document.fullscreenElement = {};
   p.page.document.send('fullscreenchange');
   assert.equal(p.game.state, 'playing');
 });
 
-test('leaving full screen doesn\'t pause the fight of someone at a keyboard', async () => {
+test("leaving full screen doesn't pause the fight of someone at a keyboard", async () => {
   const p = await touchDuel();
   p.press(p.game.config.controls.players[0].thrust); // (from now on it is played by keys)
   p.page.document.send('fullscreenchange');

@@ -58,7 +58,10 @@ export function withHazardLevel(game: GameConfig, level: Hazards): GameConfig {
   if (cb.defensePlatforms) cb.defensePlatforms.perPlanet = Math.min(MOST_PLATFORMS, cb.defensePlatforms.perPlanet * m);
   if (cb.minefield) cb.minefield.share = Math.min(1, cb.minefield.share * m);
   const a = g.asteroids;
-  a.count = [Math.min(MOST_ASTEROIDS, Math.round(a.count[0] * m)), Math.min(MOST_ASTEROIDS, Math.round(a.count[1] * m))];
+  a.count = [
+    Math.min(MOST_ASTEROIDS, Math.round(a.count[0] * m)),
+    Math.min(MOST_ASTEROIDS, Math.round(a.count[1] * m)),
+  ];
   a.respawnDelay /= m;
   return g;
 }
@@ -67,8 +70,11 @@ export function withHazardLevel(game: GameConfig, level: Hazards): GameConfig {
 export function sooner(g: GameConfig, m: number): void {
   // A whole cycle (calm, warning, then the flare or the jets) takes 1/m as long, so they
   // come m times as often; only the calm spell can give, and it can't go below nothing.
-  const { centralBody: cb } = g, quicker = (interval: Range, rest: number): Range =>
-    [Math.max(0, (interval[0] + rest) / m - rest), Math.max(0, (interval[1] + rest) / m - rest)];
+  const { centralBody: cb } = g,
+    quicker = (interval: Range, rest: number): Range => [
+      Math.max(0, (interval[0] + rest) / m - rest),
+      Math.max(0, (interval[1] + rest) / m - rest),
+    ];
   // A flare lasts as long as its front takes to roll from the surface to its reach (a body of the configured size).
   if (cb.solarFlares) {
     const f = cb.solarFlares;

@@ -15,7 +15,11 @@ const SINGULARITY = 'config/ships/singularity_frigate.json';
 
 /** What loading these tweaks throws. */
 const refusal = (files: TweakFiles): Error => {
-  try { load(files); } catch (e) { return e as Error; }
+  try {
+    load(files);
+  } catch (e) {
+    return e as Error;
+  }
   return assert.fail('should be refused');
 };
 const TYPED = /some[ _]words/;
@@ -23,7 +27,12 @@ const TYPED = /some[ _]words/;
 for (const [what, files, ...where] of [
   ['a number', { [TALON]: { crew: 'some words' } }, 'crew must be a number, not (typed text)'],
   ['a type', { [TALON]: { primary: { type: 'some words' } } }, 'primary.type must be ', ', not (typed text)'],
-  ['an id', { [TALON]: { id: 'some_words' }, [SINGULARITY]: { id: 'some_words' } }, 'id must be this ship\'s own: ', ' has (typed text) too'],
+  [
+    'an id',
+    { [TALON]: { id: 'some_words' }, [SINGULARITY]: { id: 'some_words' } },
+    "id must be this ship's own: ",
+    ' has (typed text) too',
+  ],
 ] as [string, TweakFiles, ...string[]][]) {
   test(`an error report leaves out what was typed for ${what}, which the player is still told`, () => {
     const err = refusal(files);
@@ -50,8 +59,11 @@ test('an error report leaves out the name of a note, which is made up too', () =
   assert.ok(message.startsWith('config/sound.json: sounds.(name) is too long'), message);
 });
 
-test('an error report leaves out what was typed even when the message\'s own words have it too', () => {
+test("an error report leaves out what was typed even when the message's own words have it too", () => {
   // The quote at its end is what was typed.
   const [first] = Object.keys((fsRead('config/sound.json') as { sounds: Record<string, unknown> }).sounds);
-  assert.match(reportOf({ 'config/sound.json': { sounds: { [first]: { wave: ' or ' } } } }), / or "[a-z]+", not \(typed text\)$|, not \(typed text\)$/m);
+  assert.match(
+    reportOf({ 'config/sound.json': { sounds: { [first]: { wave: ' or ' } } } }),
+    / or "[a-z]+", not \(typed text\)$|, not \(typed text\)$/m,
+  );
 });

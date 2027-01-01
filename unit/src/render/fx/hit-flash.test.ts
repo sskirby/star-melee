@@ -7,13 +7,19 @@ import { HitGlow } from '../../../../src/render/fx/hit-flash.ts';
 const TICK = 1 / 60;
 /** The glow's level at each frame of `seconds`, with these hits (frame -> damage) and a beam of 5 crew a second held until frame `beamEnds`. */
 function glowOver(seconds: number, hits: Record<number, number>, beamEnds = 0, byBeam = beamEnds > 0): number[] {
-  const glow = new HitGlow(), levels: number[] = [];
-  for (let i = 0; i < seconds / TICK; i++) { if (hits[i]) glow.hit(hits[i], byBeam); levels.push(glow.level); glow.update(TICK, i < beamEnds ? 5 : 0); }
+  const glow = new HitGlow(),
+    levels: number[] = [];
+  for (let i = 0; i < seconds / TICK; i++) {
+    if (hits[i]) glow.hit(hits[i], byBeam);
+    levels.push(glow.level);
+    glow.update(TICK, i < beamEnds ? 5 : 0);
+  }
   return levels;
 }
 
 test('one hit lights the hull for about an eighth of a second, brighter the harder it is', () => {
-  const light = glowOver(0.5, { 0: 1 }), hard = glowOver(0.5, { 0: 6 });
+  const light = glowOver(0.5, { 0: 1 }),
+    hard = glowOver(0.5, { 0: 6 });
   assert.ok(light[0] > 0.3 && hard[0] === 1 && light[0] < hard[0]);
   for (const lit of [light, hard]) assert.ok(lit[6] > 0 && lit[8] < 1e-6, `lit until 0.12 s: ${lit.slice(0, 10)}`);
 });

@@ -5,14 +5,20 @@ import { marksOf } from '../../../src/editor/config-text.ts';
 import { readJson } from '../../support/helpers.ts';
 
 const SHIP = '{\n  "crew": 12,\n  "mass": 6,\n  "thrust": 260\n}\n';
-const kinds = (marks: ReturnType<typeof marksOf>) => Object.fromEntries([...marks].map(([line, m]) => [line, m.kinds.join(' ')]));
+const kinds = (marks: ReturnType<typeof marksOf>) =>
+  Object.fromEntries([...marks].map(([line, m]) => [line, m.kinds.join(' ')]));
 
 test('a line can differ from the default, from what is saved, or both', () => {
-  const saved = SHIP.replace('12', '30'), text = saved.replace('6', '7').replace('260', '99');
+  const saved = SHIP.replace('12', '30'),
+    text = saved.replace('6', '7').replace('260', '99');
   const marks = marksOf(text, { shipped: SHIP, saved });
   assert.deepEqual(kinds(marks), { 1: 'tweak', 2: 'tweak unsaved', 3: 'tweak unsaved' });
   assert.match(marks.get(1)!.tip, /^Default:\n {2}"crew": 12,\n/);
-  assert.deepEqual(kinds(marksOf(SHIP, { shipped: SHIP, saved })), { 1: 'unsaved' }, 'back at the default, but not saved');
+  assert.deepEqual(
+    kinds(marksOf(SHIP, { shipped: SHIP, saved })),
+    { 1: 'unsaved' },
+    'back at the default, but not saved',
+  );
   assert.deepEqual(kinds(marksOf(SHIP, { shipped: SHIP, saved: SHIP })), {});
 });
 
@@ -26,16 +32,18 @@ test('lines that are gone are marked where they were, at the end too, and lines 
   assert.match(marksOf(SHIP.replace('{', '{\n  "score": 1,'), { shipped: SHIP, saved: SHIP }).get(1)!.tip, /^Added/);
 });
 
-test('a ship of the player\'s own is new all through, with nothing to put back', () => {
+test("a ship of the player's own is new all through, with nothing to put back", () => {
   const marks = marksOf(SHIP, { shipped: '', saved: SHIP });
   assert.equal(marks.size, 5);
-  for (const { kinds, tip, hunk } of marks.values()) assert.deepEqual([kinds, tip, hunk], [['tweak'], 'Not in the game\'s files (new)', undefined]);
+  for (const { kinds, tip, hunk } of marks.values())
+    assert.deepEqual([kinds, tip, hunk], [['tweak'], "Not in the game's files (new)", undefined]);
 });
 
 test('a long file that is different throughout is compared without holding up the typing', () => {
   const sound = readJson('config/sound.json');
   // Each key typed waits for this, so where every line differs it is one change: looking for some that are the same would take about 0.6 s.
-  const text = JSON.stringify(sound, null, 2), wider = JSON.stringify(sound, null, 4);
+  const text = JSON.stringify(sound, null, 2),
+    wider = JSON.stringify(sound, null, 4);
   const marks = marksOf(wider, { shipped: text, saved: text });
   assert.ok(marks.size > 3000);
   assert.equal(new Set([...marks.values()].map((m) => m.hunk)).size, 1);

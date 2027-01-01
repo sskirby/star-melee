@@ -9,7 +9,29 @@ import type { NetLink } from '../../src/online/net.ts';
 import { PROTOCOL_VERSION, type Received, type StartInfo, SPECTATOR } from '../../src/online/protocol.ts';
 
 test('a name keeps its letters, in any script', () => {
-  for (const name of ['Sean', 'Zoë K.', '李小龍', 'שלום', 'สมชาย', 'ကျော်', 'སྒྲོལ་མ', 'पढ़ूँ', 'ශ්\u200dරී', 'علی\u200cرضا', 'خانهٔ\u200cها', '👨\u200d👩\u200d👧 ❤\ufe0f', '1\ufe0f\u20e3', '👍🏽', '🇨🇦', 'Youssef', 'Player One', '🚀 Ace', '<b>&amp;', '7']) assert.equal(cleanName(name), name);
+  for (const name of [
+    'Sean',
+    'Zoë K.',
+    '李小龍',
+    'שלום',
+    'สมชาย',
+    'ကျော်',
+    'སྒྲོལ་མ',
+    'पढ़ूँ',
+    'ශ්\u200dරී',
+    'علی\u200cرضا',
+    'خانهٔ\u200cها',
+    '👨\u200d👩\u200d👧 ❤\ufe0f',
+    '1\ufe0f\u20e3',
+    '👍🏽',
+    '🇨🇦',
+    'Youssef',
+    'Player One',
+    '🚀 Ace',
+    '<b>&amp;',
+    '7',
+  ])
+    assert.equal(cleanName(name), name);
 });
 
 test('a name loses what would not show, or would spoil the line it stands in', () => {
@@ -19,19 +41,32 @@ test('a name loses what would not show, or would spoil the line it stands in', (
     ['\u202eevil\u2066', 'evil'], // turns the text around
     ['Zoe\u0308', 'Zoë'], // composed as one letter
     ['a\u0301\u0302\u0303\u0304\u0305\u0306b', 'á\u0302\u0303\u0304\u0305b'], // accents piled up
-    ['Se\u200dan \u200c', 'Sean'], ['1\ufe0f', '1'], // joiners that join nothing
+    // joiners that join nothing
+    ['Se\u200dan \u200c', 'Sean'],
+    ['1\ufe0f', '1'],
     ['\ud83d Ace', 'Ace'], // half a character
-    ['\u3164\u2800\u200d\u{1d159}', ''], ['   ', ''], ['', ''], // nothing to see
+    // nothing to see
+    ['\u3164\u2800\u200d\u{1d159}', ''],
+    ['   ', ''],
+    ['', ''],
     ['x'.repeat(1e6), 'x'.repeat(MAX_NAME)],
     ['🚀'.repeat(20), '🚀'.repeat(MAX_NAME)], // counted as people do, and never cut in half
-    ['fifteen letters🇨🇦', 'fifteen letters'], ['fifteen letters👍🏽', 'fifteen letters'], ['fifteen letterये', 'fifteen letterये'], ['fifteen lettersये', 'fifteen letters'],
-    ['You', ''], [' player 2', ''], ['P1', ''], // the game's own words for players
+    ['fifteen letters🇨🇦', 'fifteen letters'],
+    ['fifteen letters👍🏽', 'fifteen letters'],
+    ['fifteen letterये', 'fifteen letterये'],
+    ['fifteen lettersये', 'fifteen letters'],
+    // the game's own words for players
+    ['You', ''],
+    [' player 2', ''],
+    ['P1', ''],
     ['fifteen letters more', 'fifteen letters'], // no space left at the cut
-  ]) assert.equal(cleanName(sent), name, JSON.stringify(sent.slice(0, 40)));
+  ])
+    assert.equal(cleanName(sent), name, JSON.stringify(sent.slice(0, 40)));
 });
 
 test('what is not a string is no name', () => {
-  for (const junk of [undefined, null, 7, true, {}, ['Sean'], { toString: () => 'Sean' }]) assert.equal(cleanName(junk), '');
+  for (const junk of [undefined, null, 7, true, {}, ['Sean'], { toString: () => 'Sean' }])
+    assert.equal(cleanName(junk), '');
 });
 
 test('a name being typed may end in a space, and grows no longer than a name may be', () => {
@@ -39,18 +74,44 @@ test('a name being typed may end in a space, and grows no longer than a name may
   assert.deepEqual(typedName('🚀🚀34567890123456789'), { before: '🚀🚀34567890123456', after: '' });
   assert.deepEqual(typedName('x', 'fifteen letters!'), { before: '', after: 'fifteen letters!' }, 'full');
   assert.deepEqual(typedName('fifteen letters🚀'), { before: 'fifteen letters🚀', after: '' }, 'an emoji is one');
-  assert.deepEqual(typedName('fifteen letters🇨🇦'), { before: 'fifteen letters', after: '' }, 'a flag is two, and stays whole');
+  assert.deepEqual(
+    typedName('fifteen letters🇨🇦'),
+    { before: 'fifteen letters', after: '' },
+    'a flag is two, and stays whole',
+  );
 });
 
 /** Online with someone who only says what the test does: as host (0), guest (1) or SPECTATOR. */
 function goOnline(p: BareGame, me: number) {
   const sent: { type: string; name?: string }[] = [];
-  p.game.connectOnline({ send: (m: { type: string }) => { sent.push(m); }, close() {} } as unknown as NetLink, me, 'TEST');
+  p.game.connectOnline(
+    {
+      send: (m: { type: string }) => {
+        sent.push(m);
+      },
+      close() {},
+    } as unknown as NetLink,
+    me,
+    'TEST',
+  );
   const o = p.game.online!;
-  const { game: { config } } = p;
-  const start = { seed: 1, mode: 'duel', ships: config.ships.slice(0, 2).map((s) => s.id), teams: null, arena: { hazards: 'normal', rule: null }, delayTicks: 3, tune: config.net, hashEvery: 60, countdown: 0 } as StartInfo;
+  const {
+    game: { config },
+  } = p;
+  const start = {
+    seed: 1,
+    mode: 'duel',
+    ships: config.ships.slice(0, 2).map((s) => s.id),
+    teams: null,
+    arena: { hazards: 'normal', rule: null },
+    delayTicks: 3,
+    tune: config.net,
+    hashEvery: 60,
+    countdown: 0,
+  } as StartInfo;
   return {
-    o, sent,
+    o,
+    sent,
     hears: (msg: object) => o.receive(msg as Received),
     fight: () => o.beginMatch(start),
   };
@@ -95,7 +156,17 @@ async function seanWon() {
 /** Sean asks for another match, as their page does: it says hello again, then that they are ready. */
 function seanIsReady({ game, hears, o }: Awaited<ReturnType<typeof hosting>>): void {
   hears({ type: 'hello', v: PROTOCOL_VERSION, release: game.release, config: o.configHash, n: 0 });
-  hears({ type: 'pick', ship: game.picks[1].ship, ready: true, budget: 100, team: [], round: 1, mode: 'duel', arena: { hazards: 'normal', rule: null }, menu: false });
+  hears({
+    type: 'pick',
+    ship: game.picks[1].ship,
+    ready: true,
+    budget: 100,
+    team: [],
+    round: 1,
+    mode: 'duel',
+    arena: { hazards: 'normal', rule: null },
+    menu: false,
+  });
 }
 /** Sean won the first fight and lost the rematch. */
 async function oneEach() {
@@ -111,7 +182,7 @@ test('until the opponent gives a name, they are "Player 2" and this player "Play
   p.assertSays('players', 'Player 1 (you)', 'Player 2 (online)');
 });
 
-test('the opponent\'s name stands for them in the menu', async () => {
+test("the opponent's name stands for them in the menu", async () => {
   const { p } = await withSean();
   p.assertSays('players', 'Player 1 (you)', 'Sean (online)');
   p.assertSays('announcer', 'Sean: choosing.');
@@ -161,9 +232,15 @@ test('the result says who left, and the tally keeps their name', async () => {
   assert.equal(p.text('tally'), 'You 1 – 1 Sean');
 });
 
-for (const [what, name] of [['no name', null], ['an empty name', ''], ['a name with nothing to see', '\u200b'], ['a number for a name', 7]] as const) {
+for (const [what, name] of [
+  ['no name', null],
+  ['an empty name', ''],
+  ['a name with nothing to see', '\u200b'],
+  ['a number for a name', 7],
+] as const) {
   test(`an opponent with ${what} is the opponent as ever`, async () => {
-    const p = await openGame(), { hears, fight } = goOnline(p, 1);
+    const p = await openGame(),
+      { hears, fight } = goOnline(p, 1);
     if (name !== null) hears({ type: 'name', who: 0, name });
     p.assertSays('players', 'Player 1 (online)', 'Player 2 (you)');
     fight();
@@ -175,7 +252,8 @@ for (const [what, name] of [['no name', null], ['an empty name', ''], ['a name w
 }
 
 test('a spectator sees both names, and "Player 2" for a player who gave none', async () => {
-  const p = await openGame(), { hears, fight, o } = goOnline(p, SPECTATOR);
+  const p = await openGame(),
+    { hears, fight, o } = goOnline(p, SPECTATOR);
   hears({ type: 'name', who: 0, name: LONGEST });
   p.assertSays('players', LONGEST, 'Player 2');
   hears({ type: 'name', who: 1, name: 'Sean' });
@@ -192,7 +270,8 @@ test('a spectator sees both names, and "Player 2" for a player who gave none', a
 });
 
 test('two at one keyboard, and one against the computer, are named as ever', async () => {
-  const p = await openGame({ saved: { 'starMelee.name': 'Ann' } }), { game } = p;
+  const p = await openGame({ saved: { 'starMelee.name': 'Ann' } }),
+    { game } = p;
   p.assertSays('players', 'Player 1', 'Player 2');
   assert.equal(p.all('id="picker-name"').length, 0);
   game.startMatch({ ships: game.config.ships.slice(0, 2).map((s) => s.id), humans: [true, true], seed: 1 });
@@ -202,7 +281,9 @@ test('two at one keyboard, and one against the computer, are named as ever', asy
 });
 
 test('a name from the last online game is gone from the fights here after it', async () => {
-  const p = await openGame(), { game } = p, { hears, fight } = goOnline(p, 0);
+  const p = await openGame(),
+    { game } = p,
+    { hears, fight } = goOnline(p, 0);
   hears({ type: 'name', who: 1, name: 'Sean' });
   fight();
   game.leaveOnline();
@@ -227,7 +308,8 @@ test('the browser remembers the name, as far as it is one, and forgets it once t
 });
 
 test('a name changed in the picker is told once the box is left, and only if it is another', async () => {
-  const p = await openGame(), { o, sent } = goOnline(p, 0);
+  const p = await openGame(),
+    { o, sent } = goOnline(p, 0);
   const told = () => sent.flatMap((m) => (m.type === 'name' ? [m.name] : []));
   p.game.setMyName('S');
   p.game.setMyName('Sean');
@@ -259,23 +341,56 @@ function readyAgain({ p, game, hears }: Here, away = false): void {
 }
 for (const [when, happens, id, message] of [
   ['while the fight waits for them', (h) => waiting(h), 'net-wait', 'Waiting for Sean...'],
-  ['while they come back', (h) => waiting(h, () => { h.o.seat = seatHeld('back'); }), 'net-wait', 'Sean is coming back...'],
-  ['while the fight waits because they switched away', (h) => waiting(h, () => h.hears({ type: 'away', who: 1, away: true })), 'net-wait', 'Sean switched away'],
-  ['on the pause screen while they are switched away', pausedAway, 'pause', 'Sean switched away. You can go on once they are back.'],
-  ['on the pause screen once they are back', (h) => {
-    pausedAway(h);
-    h.hears({ type: 'away', who: 1, away: false });
-    h.o.resumed = true;
-    h.game.render();
-  }, 'pause', 'Sean is back. Either of you can resume.'],
+  [
+    'while they come back',
+    (h) =>
+      waiting(h, () => {
+        h.o.seat = seatHeld('back');
+      }),
+    'net-wait',
+    'Sean is coming back...',
+  ],
+  [
+    'while the fight waits because they switched away',
+    (h) => waiting(h, () => h.hears({ type: 'away', who: 1, away: true })),
+    'net-wait',
+    'Sean switched away',
+  ],
+  [
+    'on the pause screen while they are switched away',
+    pausedAway,
+    'pause',
+    'Sean switched away. You can go on once they are back.',
+  ],
+  [
+    'on the pause screen once they are back',
+    (h) => {
+      pausedAway(h);
+      h.hears({ type: 'away', who: 1, away: false });
+      h.o.resumed = true;
+      h.game.render();
+    },
+    'pause',
+    'Sean is back. Either of you can resume.',
+  ],
   ['on the result while a rematch waits for them', (h) => readyAgain(h), 'over', 'Waiting for Sean...'],
-  ['on the result while a rematch waits because they switched away', (h) => readyAgain(h, true), 'over', 'Waiting for Sean, who switched away...'],
-  ['on the result once they are back in the picker', ({ p, game, hears, o }) => {
-    lose(p, 1);
-    hears({ type: 'away', who: 1, away: true });
-    o.matches = 0;
-    game.render();
-  }, 'over', 'Sean has joined, and is in the picker.'],
+  [
+    'on the result while a rematch waits because they switched away',
+    (h) => readyAgain(h, true),
+    'over',
+    'Waiting for Sean, who switched away...',
+  ],
+  [
+    'on the result once they are back in the picker',
+    ({ p, game, hears, o }) => {
+      lose(p, 1);
+      hears({ type: 'away', who: 1, away: true });
+      o.matches = 0;
+      game.render();
+    },
+    'over',
+    'Sean has joined, and is in the picker.',
+  ],
 ] as [string, (h: Here) => void, string, string][]) {
   test(`the opponent is named ${when}`, async () => {
     const here = await fighting();
@@ -293,7 +408,9 @@ test('a name that runs the other way cannot swap the numbers of the tally', asyn
 
 /** Watching Ann, who has paused the fight, against Sean. */
 async function watchingPause() {
-  const p = await openGame(), { game } = p, { hears, fight, o } = goOnline(p, SPECTATOR);
+  const p = await openGame(),
+    { game } = p,
+    { hears, fight, o } = goOnline(p, SPECTATOR);
   hears({ type: 'name', who: 0, name: 'Ann' });
   hears({ type: 'name', who: 1, name: 'Sean' });
   fight();

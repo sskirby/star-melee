@@ -14,7 +14,9 @@ import { cos, hypot, sin } from '../maths/trig.ts';
 import type { Point } from './entities.ts';
 
 /** Anything round: a point with a radius. */
-interface Round extends Point { r: number }
+interface Round extends Point {
+  r: number;
+}
 
 export class Arena {
   readonly width: number;
@@ -26,23 +28,34 @@ export class Arena {
   }
 
   /** How far it is from a to b along x, the short way round (negative when b is to the left). */
-  dx(a: Point, b: Point): number { return short(b.x - a.x, this.width); }
+  dx(a: Point, b: Point): number {
+    return short(b.x - a.x, this.width);
+  }
 
   /** How far it is from a to b along y, the short way round. */
-  dy(a: Point, b: Point): number { return short(b.y - a.y, this.height); }
+  dy(a: Point, b: Point): number {
+    return short(b.y - a.y, this.height);
+  }
 
   /** How far apart two points are, the short way round. */
-  distance(a: Point, b: Point): number { return hypot(this.dx(a, b), this.dy(a, b)); }
+  distance(a: Point, b: Point): number {
+    return hypot(this.dx(a, b), this.dy(a, b));
+  }
 
   /** How far apart two points can be at most. */
-  get farthest(): number { return hypot(this.width, this.height) / 2; }
+  get farthest(): number {
+    return hypot(this.width, this.height) / 2;
+  }
 
   /** The direction from a to b, the short way round. */
-  bearing(a: Point, b: Point): Radians { return angleOf(this.dx(a, b), this.dy(a, b)); }
+  bearing(a: Point, b: Point): Radians {
+    return angleOf(this.dx(a, b), this.dy(a, b));
+  }
 
   /** Whether two round things overlap, or come within `slack` of it. */
   touching(a: Round, b: Round, slack = 0): boolean {
-    const reach = a.r + b.r + slack, dx = short(b.x - a.x, this.width);
+    const reach = a.r + b.r + slack,
+      dx = short(b.x - a.x, this.width);
     if (dx >= reach || dx <= -reach) return false; // (most things are far apart: the rest of the sum can't bring them nearer)
     const dy = short(b.y - a.y, this.height);
     return dy < reach && dy > -reach && hypot(dx, dy) < reach;
@@ -50,7 +63,8 @@ export class Arena {
 
   /** How far `p` is from the nearest point of the line from `start` to `start + (lx, ly)`. */
   distanceToSegment(p: Point, start: Point, lx: number, ly: number): number {
-    const rx = this.dx(start, p), ry = this.dy(start, p);
+    const rx = this.dx(start, p),
+      ry = this.dy(start, p);
     const lengthSquared = lx * lx + ly * ly || 1;
     const k = clamp((rx * lx + ry * ly) / lengthSquared, 0, 1); // how far along the line the nearest point is
     return hypot(rx - lx * k, ry - ly * k);
@@ -58,28 +72,44 @@ export class Arena {
 
   /** The point of a line segment (from `start`, along (lx, ly)) that is nearest to a point, on the copy of the arena that the point is on. */
   nearestOnSegment(p: Point, start: Point, lx: number, ly: number): Point {
-    const rx = this.dx(start, p), ry = this.dy(start, p);
+    const rx = this.dx(start, p),
+      ry = this.dy(start, p);
     const k = clamp((rx * lx + ry * ly) / (lx * lx + ly * ly || 1), 0, 1);
     return { x: p.x - (rx - lx * k), y: p.y - (ry - ly * k) };
   }
 
   /** A difference in x made the short way round: into [-width/2, width/2]. */
-  shortX(d: number): number { return short(d, this.width); }
+  shortX(d: number): number {
+    return short(d, this.width);
+  }
 
   /** A difference in y made the short way round. */
-  shortY(d: number): number { return short(d, this.height); }
+  shortY(d: number): number {
+    return short(d, this.height);
+  }
 
   /** The ways to several points, each made the way round that has all the points closest together. The first stays as it is. */
   closest(ways: readonly Point[]): Point[] {
-    const x = closest(ways.map((w) => w.x), this.width), y = closest(ways.map((w) => w.y), this.height);
+    const x = closest(
+        ways.map((w) => w.x),
+        this.width,
+      ),
+      y = closest(
+        ways.map((w) => w.y),
+        this.height,
+      );
     return ways.map((_, i) => ({ x: x[i], y: y[i] }));
   }
 
   /** An x that may have left the arena, brought back in at the opposite edge. */
-  wrapX(x: number): number { return wrap(x, this.width); }
+  wrapX(x: number): number {
+    return wrap(x, this.width);
+  }
 
   /** A y that may have left the arena, brought back in at the opposite edge. */
-  wrapY(y: number): number { return wrap(y, this.height); }
+  wrapY(y: number): number {
+    return wrap(y, this.height);
+  }
 
   /** Put a point at (x, y), which may be outside the arena. */
   place(p: Point, x: number, y: number): void {
@@ -116,7 +146,8 @@ export class Arena {
    * to how much of the traffic each takes, and `along` (0 to 1) where on it.
    */
   entryPoint(vx: number, vy: number, pick: number, along: number): Point {
-    const across = Math.abs(vx) * this.height, upDown = Math.abs(vy) * this.width;
+    const across = Math.abs(vx) * this.height,
+      upDown = Math.abs(vy) * this.width;
     const inset = 1;
     if (pick * (across + upDown) < across) {
       return { x: vx > 0 ? -this.width / 2 + inset : this.width / 2 - inset, y: (along - 0.5) * this.height };
@@ -126,7 +157,8 @@ export class Arena {
 
   /** How far it is from `from` (inside the arena) to the arena's edge in the direction `angle`. */
   toEdge(from: Point, angle: Radians): number {
-    const c = cos(angle), s = sin(angle);
+    const c = cos(angle),
+      s = sin(angle);
     const toX = c > 0 ? (this.width / 2 - from.x) / c : c < 0 ? (-this.width / 2 - from.x) / c : Infinity;
     const toY = s > 0 ? (this.height / 2 - from.y) / s : s < 0 ? (-this.height / 2 - from.y) / s : Infinity;
     return Math.min(toX, toY);
@@ -144,9 +176,14 @@ export class Arena {
  */
 function closest(places: number[], size: number): number[] {
   const inOrder = [...places].sort((p, q) => p - q);
-  let gap = inOrder[0] + size - inOrder.at(-1)!, start = inOrder[0]; // (the gap round the back: a tie leaves them as they are)
+  // (the gap round the back: a tie leaves them as they are)
+  let gap = inOrder[0] + size - inOrder.at(-1)!,
+    start = inOrder[0];
   for (let i = 1; i < inOrder.length; i++) {
-    if (inOrder[i] - inOrder[i - 1] > gap) { gap = inOrder[i] - inOrder[i - 1]; start = inOrder[i]; }
+    if (inOrder[i] - inOrder[i - 1] > gap) {
+      gap = inOrder[i] - inOrder[i - 1];
+      start = inOrder[i];
+    }
   }
   // The box starts after the widest gap. The first place stays where it is.
   const back = places[0] < start ? size : 0;
@@ -161,7 +198,9 @@ function short(d: number, size: number): number {
 
 /** Wrap a coordinate into [-size/2, size/2). */
 function wrap(c: number, size: number): number {
-  const half = size / 2, from = c + half, on = from + size;
+  const half = size / 2,
+    from = c + half,
+    on = from + size;
   // Nearly always it is inside already. (There and back by the size, as the full sum goes too, so that both round alike.)
   if (from >= 0 && on < size + size) return on - size - half;
   return (((from % size) + size) % size) - half;

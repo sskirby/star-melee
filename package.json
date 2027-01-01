@@ -10,6 +10,7 @@
     "test": "node tools/test.ts",
     "typecheck": "tsc -p .",
     "lint": "node tools/lint.ts",
+    "format": "biome format --write",
     "simulate": "node tools/simulate.ts",
     "test:e2e": "playwright test"
   },
@@ -18,6 +19,7 @@
   },
   "devDependencies": {
     "@anthropic-ai/sdk": "1.23.0",
+    "@biomejs/biome": "2.6.12",
     "@playwright/test": "1.63.0",
     "@sentry/cli": "4.9.0",
     "@tailwindcss/vite": "4.3.5",

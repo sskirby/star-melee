@@ -38,14 +38,18 @@ export interface SavedRatings {
 
 export const RATED: SavedRatings = rated;
 
-const computer = (id: string): Skill | undefined => (['easy', 'normal', 'hard'] as const).find((skill) => id === `computer: ${skill}`);
+const computer = (id: string): Skill | undefined =>
+  (['easy', 'normal', 'hard'] as const).find((skill) => id === `computer: ${skill}`);
 
 /** Everybody who was rated, the best first. */
-export const ARENA_PILOTS: readonly ArenaPilot[] = RATED.ratings.map((r): ArenaPilot => {
-  const skill = computer(r.id), author = authored.find(({ id }) => id === r.id);
-  if (!skill && !author) throw new Error(`pilots/arena/pilots.json doesn't say who ${r.id} is`);
-  return { ...r, ...(skill ? { name: `Computer: ${skill}`, skill } : author!) };
-}).sort((a, b) => b.rating - a.rating);
+export const ARENA_PILOTS: readonly ArenaPilot[] = RATED.ratings
+  .map((r): ArenaPilot => {
+    const skill = computer(r.id),
+      author = authored.find(({ id }) => id === r.id);
+    if (!skill && !author) throw new Error(`pilots/arena/pilots.json doesn't say who ${r.id} is`);
+    return { ...r, ...(skill ? { name: `Computer: ${skill}`, skill } : author!) };
+  })
+  .sort((a, b) => b.rating - a.rating);
 
 const models = ARENA_PILOTS.filter((p) => p.maker);
 /** The best of the models, for the game's menu. */

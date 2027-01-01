@@ -24,15 +24,26 @@ const rockOf = (k: Game, id: number) => k.renderer.views.get(id) as AsteroidView
 
 /** A Marlin's decoy, captured, among one rock. `load` has the renderer go over the world as after loadWorld. */
 async function capturedDecoy() {
-  const { k, w, r: { views } } = await fighting(['polite_disagreement', 'red_marlin'], 5), [captor, marlin] = w.ships;
+  const {
+      k,
+      w,
+      r: { views },
+    } = await fighting(['polite_disagreement', 'red_marlin'], 5),
+    [captor, marlin] = w.ships;
   w.asteroids.length = 1; // one to keep, none in the way
-  const [rock] = w.asteroids, useOf = (s: Ship, type: string) => use(w, s, s.cfg.primary?.type === type ? 'primary' : 'secondary');
-  const load = () => { w.loads++; k.tick(1 / 60); }; // as loadWorld does
+  const [rock] = w.asteroids,
+    useOf = (s: Ship, type: string) => use(w, s, s.cfg.primary?.type === type ? 'primary' : 'secondary');
+  const load = () => {
+    w.loads++;
+    k.tick(1 / 60);
+  }; // as loadWorld does
 
   Object.assign(captor, { x: marlin.x + 150, y: marlin.y });
   useOf(marlin, 'summon');
   k.tick(1 / 60);
-  const [decoy] = w.drones, launched = views.get(decoy.id), rockView = views.get(rock.id);
+  const [decoy] = w.drones,
+    launched = views.get(decoy.id),
+    rockView = views.get(rock.id);
   const lookOf = (id: number) => parts(views.get(id)!.obj, (m) => m.geometry);
   const marlinShapes = lookOf(decoy.id);
   useOf(captor, 'area');
@@ -48,7 +59,8 @@ test('a captured decoy keeps its look when a world is loaded, and so does a rock
 });
 
 test('two decoys of different ships that swap ids are drawn afresh, and a rock is not', async () => {
-  const { k, w, views, captor, marlin, rock, decoy, rockView, lookOf, marlinShapes, useOf, load } = await capturedDecoy();
+  const { k, w, views, captor, marlin, rock, decoy, rockView, lookOf, marlinShapes, useOf, load } =
+    await capturedDecoy();
   load();
   // Another decoy, made the captor's own by hand (it launches none), and the captured one swap ids.
   captor.x += 1000;
@@ -62,15 +74,25 @@ test('two decoys of different ships that swap ids are drawn afresh, and a rock i
   for (const d of [decoy, other]) assert.ok(!before.includes(views.get(d.id)), 'drawn afresh');
   assert.equal(views.get(rock.id), rockView);
   const now = lookOf(decoy.id);
-  assert.ok(now.length === marlinShapes.length && now.every((g, i) => g === marlinShapes[i]), 'still a Marlin\'s');
+  assert.ok(now.length === marlinShapes.length && now.every((g, i) => g === marlinShapes[i]), "still a Marlin's");
 });
 
 /** A limpet of the first player's, that hit a hull here. */
-const limpetOn = (id: number, x: number, y: number, r = 8): Limpet => ({ id, does: ability(byId('mire_leech'), 'secondary', 'summon').limpet!, x, y, r, player: 0, hull: '#ffffff' });
+const limpetOn = (id: number, x: number, y: number, r = 8): Limpet => ({
+  id,
+  does: ability(byId('mire_leech'), 'secondary', 'summon').limpet!,
+  x,
+  y,
+  r,
+  player: 0,
+  hull: '#ffffff',
+});
 
 /** Three limpets hold a ship, all of which came at it from one side. */
 async function latched() {
-  const { w, r } = await fighting(['mire_leech', 'kharr_raptor'], 5), { LIMPET, EXHAUST } = await import('../../src/render/models/props.ts'), [s, t] = w.ships;
+  const { w, r } = await fighting(['mire_leech', 'kharr_raptor'], 5),
+    { LIMPET, EXHAUST } = await import('../../src/render/models/props.ts'),
+    [s, t] = w.ships;
   w.asteroids.length = 0;
   for (let i = 0; i < 3; i++) {
     use(w, s, 'secondary');
@@ -79,7 +101,8 @@ async function latched() {
   }
   assert.equal(t.limpets?.length, 3);
   r.render(w, 0);
-  const { model } = r.shipView(t.id)!, on = model.body.getObjectsByProperty('name', LIMPET);
+  const { model } = r.shipView(t.id)!,
+    on = model.body.getObjectsByProperty('name', LIMPET);
   assert.equal(on.length, 3);
   const at = on.map((o) => o.getWorldPosition(new Vector3()));
   return { w, r, t, model, on, at, LIMPET, EXHAUST };
@@ -116,11 +139,16 @@ test('limpets are hidden by the cloak of their ship, and gone from its hull once
 
 /** One limpet holds a small ship. `hull`: the space that the ship's solid parts take up. */
 const oneLimpet = shared(async () => {
-  const { w, r } = await fighting(['mire_leech', 'kharr_raptor'], 5), { LIMPET } = await import('../../src/render/models/props.ts'), [, t] = w.ships;
+  const { w, r } = await fighting(['mire_leech', 'kharr_raptor'], 5),
+    { LIMPET } = await import('../../src/render/models/props.ts'),
+    [, t] = w.ships;
   r.render(w, 0);
-  const { model } = r.shipView(t.id)!, hull = new Box3();
+  const { model } = r.shipView(t.id)!,
+    hull = new Box3();
   model.root.updateWorldMatrix(true, true);
-  model.body.traverse((o) => { if (o instanceof Mesh && o !== model.shield && !model.flames.includes(o)) hull.expandByObject(o); });
+  model.body.traverse((o) => {
+    if (o instanceof Mesh && o !== model.shield && !model.flames.includes(o)) hull.expandByObject(o);
+  });
   t.limpets = [limpetOn(1, t.r / 2, 0)];
   r.render(w, 0);
   const [on] = model.body.getObjectsByProperty('name', LIMPET);
@@ -128,48 +156,62 @@ const oneLimpet = shared(async () => {
 });
 
 test('a limpet is small on a small ship', async () => {
-  const { t, on } = await oneLimpet(), size = new Box3().setFromObject(on).getSize(new Vector3());
+  const { t, on } = await oneLimpet(),
+    size = new Box3().setFromObject(on).getSize(new Vector3());
   assert.ok(size.x < t.r, `${size.x} on a ship of ${t.r}`);
 });
 
-test('a limpet sits on top of a small ship\'s hull', async () => {
-  const { on, hull } = await oneLimpet(), { z } = on.getWorldPosition(new Vector3());
+test("a limpet sits on top of a small ship's hull", async () => {
+  const { on, hull } = await oneLimpet(),
+    { z } = on.getWorldPosition(new Vector3());
   assert.ok(z > 0 && z < hull.max.z, `at ${z}, the hull from ${hull.min.z} to ${hull.max.z}`);
 });
 
 test('a limpet costs little to draw', async () => {
   const { on } = await oneLimpet();
   let meshes = 0;
-  on.traverse((o) => { if (o instanceof Mesh) meshes++; });
+  on.traverse((o) => {
+    if (o instanceof Mesh) meshes++;
+  });
   assert.ok(meshes <= 6, `${meshes} meshes`);
 });
 
 test('a limpet on the nose of a ship sits near its tip', async () => {
-  const { w, r } = await fighting(['mire_leech', 'golden_improbability'], 5), { LIMPET } = await import('../../src/render/models/props.ts'), [, t] = w.ships;
+  const { w, r } = await fighting(['mire_leech', 'golden_improbability'], 5),
+    { LIMPET } = await import('../../src/render/models/props.ts'),
+    [, t] = w.ships;
   t.limpets = [limpetOn(1, t.r * 0.8, 0)];
   r.render(w, 0);
-  const [on] = r.shipView(t.id)!.model.body.getObjectsByProperty('name', LIMPET), { x, y } = on.getWorldPosition(new Vector3()), out = Math.hypot(x - t.x, y - t.y);
+  const [on] = r.shipView(t.id)!.model.body.getObjectsByProperty('name', LIMPET),
+    { x, y } = on.getWorldPosition(new Vector3()),
+    out = Math.hypot(x - t.x, y - t.y);
   assert.ok(out > t.r * 0.9, `${out} from the middle of a ship of ${t.r}`);
 });
 
 test('a limpet keeps its seat from one frame to the next', async () => {
-  const { w, r, where } = await onAPart(), seat = where().parent;
+  const { w, r, where } = await onAPart(),
+    seat = where().parent;
   r.render(w, 0);
   assert.ok(where().parent === seat);
 });
 
 /** A limpet that sits on a part of the hull which can move and be shot away. */
 async function onAPart() {
-  const { w, r } = await fighting(['mire_leech', 'variable_kestrel'], 5), { LIMPET } = await import('../../src/render/models/props.ts'), [, t] = w.ships;
+  const { w, r } = await fighting(['mire_leech', 'variable_kestrel'], 5),
+    { LIMPET } = await import('../../src/render/models/props.ts'),
+    [, t] = w.ships;
   t.limpets = [limpetOn(1, t.r, t.r * 0.5)];
   r.render(w, 0);
-  const { model } = r.shipView(t.id)!, where = () => model.body.getObjectsByProperty('name', LIMPET)[0], part = where().parent!.parent!; // (it is on its seat, which is on the part)
+  const { model } = r.shipView(t.id)!,
+    where = () => model.body.getObjectsByProperty('name', LIMPET)[0],
+    part = where().parent!.parent!; // (it is on its seat, which is on the part)
   assert.notEqual(part, model.body);
   return { w, r, t, where, part };
 }
 
 test('a limpet moves with the part of the hull it sits on, and goes to another when that is shot away', async () => {
-  const { w, r, where, part } = await onAPart(), first = where();
+  const { w, r, where, part } = await onAPart(),
+    first = where();
   const before = first.getWorldPosition(new Vector3());
   part.position.x += 1;
   assert.ok(first.getWorldPosition(new Vector3()).distanceTo(before) > 1, 'moves with it');
@@ -180,7 +222,8 @@ test('a limpet moves with the part of the hull it sits on, and goes to another w
 });
 
 test('a limpet stays put until it turns out to have landed elsewhere', async () => {
-  const { w, r, t, where } = await onAPart(), [was, seat] = [where(), where().getWorldPosition(new Vector3())];
+  const { w, r, t, where } = await onAPart(),
+    [was, seat] = [where(), where().getWorldPosition(new Vector3())];
   r.render(w, 0);
   assert.equal(where(), was, 'and stays put otherwise');
   t.limpets = [limpetOn(1, -t.r, -t.r * 0.5)];
@@ -190,7 +233,8 @@ test('a limpet stays put until it turns out to have landed elsewhere', async () 
 
 /** The last battle has begun, and is drawn. */
 async function flagshipFight() {
-  const { game: k } = await openGame(), { LIMPET } = await import('../../src/render/models/props.ts');
+  const { game: k } = await openGame(),
+    { LIMPET } = await import('../../src/render/models/props.ts');
   attackFlagship(k, true);
   k.startsIn = 0;
   k.setRendering(true);
@@ -198,47 +242,69 @@ async function flagshipFight() {
   return { k, LIMPET, boss: k.world!.ships.find((s) => s.flagship)! };
 }
 
-for (const name of PART_NAMES) test(`a limpet on the flagship's ${name} is drawn near the edge of that`, async () => {
-  const { k, LIMPET, boss } = await flagshipFight(), part = k.world!.parts.find((p) => p.name === name)!, { size } = boss.cfg.flagship!, { x, y, r } = PARTS[name];
-  const far = Math.hypot(x, y), [outX, outY] = name === 'hangar' ? [0, 1] : [x / far, y / far]; // (on its side away from the middle of the ship; the nose is ahead of the hangar)
-  boss.limpets = [limpetOn(1, (x + outX * r * 0.9) * size, (y + outY * r * 0.9) * size)];
-  k.renderer.render(k.world!, 0);
-  const [on] = k.renderer.shipView(boss.id)!.model.body.getObjectsByProperty('name', LIMPET), at = on.getWorldPosition(new Vector3());
-  const off = k.world!.arena.distance(at, part);
-  assert.ok(off > part.r * 0.6 && off < part.r * 1.1, `${off} from the middle of a part of ${part.r}`);
-});
+for (const name of PART_NAMES)
+  test(`a limpet on the flagship's ${name} is drawn near the edge of that`, async () => {
+    const { k, LIMPET, boss } = await flagshipFight(),
+      part = k.world!.parts.find((p) => p.name === name)!,
+      { size } = boss.cfg.flagship!,
+      { x, y, r } = PARTS[name];
+    const far = Math.hypot(x, y),
+      [outX, outY] = name === 'hangar' ? [0, 1] : [x / far, y / far]; // (on its side away from the middle of the ship; the nose is ahead of the hangar)
+    boss.limpets = [limpetOn(1, (x + outX * r * 0.9) * size, (y + outY * r * 0.9) * size)];
+    k.renderer.render(k.world!, 0);
+    const [on] = k.renderer.shipView(boss.id)!.model.body.getObjectsByProperty('name', LIMPET),
+      at = on.getWorldPosition(new Vector3());
+    const off = k.world!.arena.distance(at, part);
+    assert.ok(off > part.r * 0.6 && off < part.r * 1.1, `${off} from the middle of a part of ${part.r}`);
+  });
 
 /** Is this, on a ship's hull, there to be seen from above, not under something? */
 function seenFromAbove(o: Object3D, { body, shield }: ShipModel): boolean {
   body.updateWorldMatrix(true, true);
   o.updateWorldMatrix(true, true);
-  const at = o.getWorldPosition(new Vector3()), hits = new Raycaster(new Vector3(at.x + 1, at.y, at.z + 1000), new Vector3(0, 0, -1)).intersectObjects([body, o]);
-  let first: Object3D | null = hits.find(({ object }) => object !== shield && !['MeshBasicMaterial', 'ShaderMaterial'].includes((object as SolidMesh).material.type))!.object;
+  const at = o.getWorldPosition(new Vector3()),
+    hits = new Raycaster(new Vector3(at.x + 1, at.y, at.z + 1000), new Vector3(0, 0, -1)).intersectObjects([body, o]);
+  let first: Object3D | null = hits.find(
+    ({ object }) =>
+      object !== shield && !['MeshBasicMaterial', 'ShaderMaterial'].includes((object as SolidMesh).material.type),
+  )!.object;
   while (first && first !== o) first = first.parent;
   return first === o;
 }
 
-test('a limpet sits on top of the flagship\'s wide decks, not under them', async () => {
+test("a limpet sits on top of the flagship's wide decks, not under them", async () => {
   const { k, LIMPET, boss } = await flagshipFight();
   const { size } = boss.cfg.flagship!;
   boss.limpets = [limpetOn(1, 0.6 * size, 0.06 * size)]; // on the hangar, where a deck has no corners
   k.renderer.render(k.world!, 0);
-  const { model } = k.renderer.shipView(boss.id)!, [on] = model.body.getObjectsByProperty('name', LIMPET);
+  const { model } = k.renderer.shipView(boss.id)!,
+    [on] = model.body.getObjectsByProperty('name', LIMPET);
   assert.ok(seenFromAbove(on, model));
 });
 
-for (const [what, from, slot] of [['leech', 'shard_lattice', 'secondary'], ['boarder', 'ravager_hulk', 'secondary']] as const) test(`a ${what} sits on top of the flagship's wide decks, not under them`, async () => {
-  const { k, boss } = await flagshipFight(), w = k.world!;
-  summon(w, w.ships.find((s) => s.side !== boss.side)!, ability(byId(from), slot, 'summon'));
-  const d = w.drones.at(-1)!;
-  Object.assign(d, { attached: boss, drain: 9, offX: 0.6 * boss.cfg.flagship!.size, offY: 0.06 * boss.cfg.flagship!.size });
-  k.tick(1 / 60);
-  assert.ok(seenFromAbove(k.renderer.views.get(d.id)!.obj, k.renderer.shipView(boss.id)!.model));
-});
+for (const [what, from, slot] of [
+  ['leech', 'shard_lattice', 'secondary'],
+  ['boarder', 'ravager_hulk', 'secondary'],
+] as const)
+  test(`a ${what} sits on top of the flagship's wide decks, not under them`, async () => {
+    const { k, boss } = await flagshipFight(),
+      w = k.world!;
+    summon(w, w.ships.find((s) => s.side !== boss.side)!, ability(byId(from), slot, 'summon'));
+    const d = w.drones.at(-1)!;
+    Object.assign(d, {
+      attached: boss,
+      drain: 9,
+      offX: 0.6 * boss.cfg.flagship!.size,
+      offY: 0.06 * boss.cfg.flagship!.size,
+    });
+    k.tick(1 / 60);
+    assert.ok(seenFromAbove(k.renderer.views.get(d.id)!.obj, k.renderer.shipView(boss.id)!.model));
+  });
 
 /** A drone of the first player's has latched on to the other's ship from this side of it (in arena units from its middle), and is drawn. */
 async function latchedDrone(from: string, onto: string, x: number, y: number) {
-  const { w, r } = await fighting([from, onto], 5), [s, t] = w.ships;
+  const { w, r } = await fighting([from, onto], 5),
+    [s, t] = w.ships;
   w.asteroids.length = 0;
   use(w, s, s.cfg.primary?.type === 'summon' ? 'primary' : 'secondary');
   w.drones.length = 1;
@@ -257,25 +323,42 @@ function besideHull(hull: Object3D, at: Vector3): number {
   hull.traverse((m) => {
     if (!(m instanceof Mesh)) return;
     const corners = m.geometry.attributes.position as BufferAttribute;
-    for (let i = 0; i < corners.count; i++) { v.fromBufferAttribute(corners, i).applyMatrix4(m.matrixWorld); nearest = Math.min(nearest, Math.hypot(v.x - at.x, v.y - at.y)); }
+    for (let i = 0; i < corners.count; i++) {
+      v.fromBufferAttribute(corners, i).applyMatrix4(m.matrixWorld);
+      nearest = Math.min(nearest, Math.hypot(v.x - at.x, v.y - at.y));
+    }
   });
   return nearest;
 }
 
-for (const [what, from] of [['leech', 'shard_lattice'], ['boarder', 'ravager_hulk']]) test(`a ${what} beside the thin hull of a small ship is drawn on top of it`, async () => {
-  const { at, hull, d } = await latchedDrone(from, 'variable_kestrel', 0, 22), off = besideHull(hull, at);
-  assert.ok(off < d.r / 2, `${off} from the hull`);
-  assert.ok(at.z > 0);
-});
+for (const [what, from] of [
+  ['leech', 'shard_lattice'],
+  ['boarder', 'ravager_hulk'],
+])
+  test(`a ${what} beside the thin hull of a small ship is drawn on top of it`, async () => {
+    const { at, hull, d } = await latchedDrone(from, 'variable_kestrel', 0, 22),
+      off = besideHull(hull, at);
+    assert.ok(off < d.r / 2, `${off} from the hull`);
+    assert.ok(at.z > 0);
+  });
 
-for (const [what, from] of [['leech', 'shard_lattice'], ['boarder', 'ravager_hulk']]) test(`a ${what} on a hull points to the middle of the ship`, async () => {
-  const { r, t, d, at } = await latchedDrone(from, 'variable_kestrel', 15, 15), { rotation } = r.views.get(d.id)!.obj;
-  near(rotation.z, Math.atan2(t.y - at.y, t.x - at.x), 0.01);
-});
+for (const [what, from] of [
+  ['leech', 'shard_lattice'],
+  ['boarder', 'ravager_hulk'],
+])
+  test(`a ${what} on a hull points to the middle of the ship`, async () => {
+    const { r, t, d, at } = await latchedDrone(from, 'variable_kestrel', 15, 15),
+      { rotation } = r.views.get(d.id)!.obj;
+    near(rotation.z, Math.atan2(t.y - at.y, t.x - at.x), 0.01);
+  });
 
 test('a leech that a rock takes off a hull bursts where it was drawn', async () => {
-  const { w, r, t, d, at } = await latchedDrone('shard_lattice', 'dawnstar_battleship', 0, 50), was = at.clone(), bursts: number[][] = [];
-  r.flash = (x, y) => { bursts.push([x, y]); };
+  const { w, r, t, d, at } = await latchedDrone('shard_lattice', 'dawnstar_battleship', 0, 50),
+    was = at.clone(),
+    bursts: number[][] = [];
+  r.flash = (x, y) => {
+    bursts.push([x, y]);
+  };
   w.spawnAsteroid({ x: t.x, y: t.y + t.r + 19, r: 20, vx: 0, vy: -300 });
   w.step([NO_KEYS, NO_KEYS]);
   assert.equal(d.alive, false);
@@ -285,19 +368,31 @@ test('a leech that a rock takes off a hull bursts where it was drawn', async () 
 });
 
 test('a leech that is spent goes out where it was drawn', async () => {
-  const { w, r, d, at } = await latchedDrone('shard_lattice', 'dawnstar_battleship', 0, 50), was = at.clone(), sparks: number[][] = [];
-  r.spawnParticles = (x, y) => { sparks.push([x, y]); };
+  const { w, r, d, at } = await latchedDrone('shard_lattice', 'dawnstar_battleship', 0, 50),
+    was = at.clone(),
+    sparks: number[][] = [];
+  r.spawnParticles = (x, y) => {
+    sparks.push([x, y]);
+  };
   killDrone(w, d, false);
   r.render(w, 0);
-  assert.ok(sparks.some(([x, y]) => Math.hypot(x - was.x, y - was.y) < 3), `at ${sparks}, not ${was.x}, ${was.y}`);
+  assert.ok(
+    sparks.some(([x, y]) => Math.hypot(x - was.x, y - was.y) < 3),
+    `at ${sparks}, not ${was.x}, ${was.y}`,
+  );
 });
 
 test('a limpet that is knocked off a hull bursts where it was drawn', async () => {
-  const { w, r } = await fighting(['mire_leech', 'dawnstar_battleship'], 5), { LIMPET } = await import('../../src/render/models/props.ts'), [, t] = w.ships, bursts: number[][] = [];
+  const { w, r } = await fighting(['mire_leech', 'dawnstar_battleship'], 5),
+    { LIMPET } = await import('../../src/render/models/props.ts'),
+    [, t] = w.ships,
+    bursts: number[][] = [];
   t.limpets = [limpetOn(1000, 0, t.r * 0.8)];
   r.render(w, 0);
   const was = r.shipView(t.id)!.model.body.getObjectsByProperty('name', LIMPET)[0].getWorldPosition(new Vector3());
-  r.flash = (x, y) => { bursts.push([x, y]); };
+  r.flash = (x, y) => {
+    bursts.push([x, y]);
+  };
   dropLimpets(w, t, () => true);
   r.render(w, 0);
   assert.equal(bursts.length, 1);
@@ -306,15 +401,18 @@ test('a limpet that is knocked off a hull bursts where it was drawn', async () =
 });
 
 test('a limpet keeps clear of a bigger leech that was there first', async () => {
-  const { w, r, t, d, at } = await latchedDrone('shard_lattice', 'iron_swarm', 0, 10), { LIMPET } = await import('../../src/render/models/props.ts');
+  const { w, r, t, d, at } = await latchedDrone('shard_lattice', 'iron_swarm', 0, 10),
+    { LIMPET } = await import('../../src/render/models/props.ts');
   t.limpets = [limpetOn(1000, d.offX!, d.offY!, 3)];
   r.render(w, 0);
-  const limpet = r.shipView(t.id)!.model.body.getObjectsByProperty('name', LIMPET)[0].getWorldPosition(new Vector3()), apart = Math.hypot(limpet.x - at.x, limpet.y - at.y);
+  const limpet = r.shipView(t.id)!.model.body.getObjectsByProperty('name', LIMPET)[0].getWorldPosition(new Vector3()),
+    apart = Math.hypot(limpet.x - at.x, limpet.y - at.y);
   assert.ok(apart > d.r, `${apart} apart`);
 });
 
 test('a leech turns with the ship it holds', async () => {
-  const { w, r, t, at } = await latchedDrone('shard_lattice', 'variable_kestrel', 0, 22), was = at.clone();
+  const { w, r, t, at } = await latchedDrone('shard_lattice', 'variable_kestrel', 0, 22),
+    was = at.clone();
   t.angle = radians(t.angle + Math.PI / 2);
   r.render(w, 0);
   near(at.x - t.x, -(was.y - t.y), 3);
@@ -330,20 +428,35 @@ test('a leech that has let go is drawn where it is', async () => {
 
 test('a leech that has let go leaves nothing on the hull', async () => {
   const { w, r, d, hull } = await latchedDrone('shard_lattice', 'variable_kestrel', 0, 22);
-  const count = () => { let n = 0; hull.traverse(() => n++); return n; }, held = count();
+  const count = () => {
+      let n = 0;
+      hull.traverse(() => n++);
+      return n;
+    },
+    held = count();
   d.attached = null;
   r.render(w, 0);
   assert.equal(count(), held - 1);
 });
 
-for (const id of ['shard_lattice', 'paradox_box', 'golden_improbability']) test(`a limpet stays put on a ${id}, whose crystals or rings circle it`, async () => {
-  const { LIMPET } = await import('../../src/render/models/props.ts'), { w, r } = await fighting(['mire_leech', id], 5), [, t] = w.ships;
-  t.limpets = [0, 1, 2, 3].map((n) => limpetOn(n, t.r * Math.cos(n * 1.6), t.r * Math.sin(n * 1.6)));
-  const places = () => { r.render(w, 0); return r.shipView(t.id)!.model.body.getObjectsByProperty('name', LIMPET).map((o) => o.getWorldPosition(new Vector3())); }, before = places();
-  assert.equal(before.length, 4);
-  w.time += 3;
-  places().forEach((p, i) => assert.ok(p.distanceTo(before[i]) < t.r / 8, `${p.distanceTo(before[i])}`));
-});
+for (const id of ['shard_lattice', 'paradox_box', 'golden_improbability'])
+  test(`a limpet stays put on a ${id}, whose crystals or rings circle it`, async () => {
+    const { LIMPET } = await import('../../src/render/models/props.ts'),
+      { w, r } = await fighting(['mire_leech', id], 5),
+      [, t] = w.ships;
+    t.limpets = [0, 1, 2, 3].map((n) => limpetOn(n, t.r * Math.cos(n * 1.6), t.r * Math.sin(n * 1.6)));
+    const places = () => {
+        r.render(w, 0);
+        return r
+          .shipView(t.id)!
+          .model.body.getObjectsByProperty('name', LIMPET)
+          .map((o) => o.getWorldPosition(new Vector3()));
+      },
+      before = places();
+    assert.equal(before.length, 4);
+    w.time += 3;
+    places().forEach((p, i) => assert.ok(p.distanceTo(before[i]) < t.r / 8, `${p.distanceTo(before[i])}`));
+  });
 
 test('a power-up is drawn', async () => {
   const { k, w, r } = await fighting(['red_marlin', 'kharr_raptor'], 5);
@@ -355,10 +468,16 @@ test('a power-up is drawn', async () => {
 
 /** A power-up that shields has worked for a second for a ship, which had no ring round it before. */
 async function boosted() {
-  const { k, w, r } = await fighting(['red_marlin', 'kharr_raptor'], 5), [, s] = w.ships;
+  const { k, w, r } = await fighting(['red_marlin', 'kharr_raptor'], 5),
+    [, s] = w.ships;
   k.tick(1 / 60);
-  const draw = (seconds: number) => { for (let t = 0; t < seconds; t += 0.05) r.render(w, 0.05); };
-  const { boost: { mesh: ring }, model } = r.shipView(s.id)!;
+  const draw = (seconds: number) => {
+    for (let t = 0; t < seconds; t += 0.05) r.render(w, 0.05);
+  };
+  const {
+    boost: { mesh: ring },
+    model,
+  } = r.shipView(s.id)!;
   assert.equal(ring.visible, false);
   s.boost = { what: w.game.powerUps.kinds.find((x) => x.shieldSeconds)!, t: 5, duration: 5 };
   s.shield = 5;
@@ -366,38 +485,48 @@ async function boosted() {
   /** How strongly the shield's bubble is drawn (src/render/fx/auras.ts). */
   const bubble = () => {
     let alpha = 0;
-    model.root.traverse((o) => { const u = (o as Mesh<never, ShaderMaterial>).material?.uniforms; if (o.visible && u?.uHit) alpha = u.uAlpha.value; });
+    model.root.traverse((o) => {
+      const u = (o as Mesh<never, ShaderMaterial>).material?.uniforms;
+      if (o.visible && u?.uHit) alpha = u.uAlpha.value;
+    });
     return alpha;
   };
   return { s, ring, model, draw, bubble };
 }
 
-test('a ship that a power-up works for has its ring round it, and its shield\'s bubble', async () => {
+test("a ship that a power-up works for has its ring round it, and its shield's bubble", async () => {
   const { ring, bubble } = await boosted();
   assert.deepEqual([ring.visible, ring.material.uniforms.opacity.value], [true, 1]);
   assert.ok(bubble() > 0.9);
 });
 
-test('round a cloaked ship, a power-up\'s ring and bubble are faint', async () => {
+test("round a cloaked ship, a power-up's ring and bubble are faint", async () => {
   const { s, ring, model, draw, bubble } = await boosted();
   s.cloak = 5;
   draw(1);
-  assert.ok(ring.material.uniforms.opacity.value * 1.4 /* (as bright as its colour is made) */ <= model.ring!.material.opacity + 0.01);
+  assert.ok(
+    ring.material.uniforms.opacity.value * 1.4 /* (as bright as its colour is made) */ <=
+      model.ring!.material.opacity + 0.01,
+  );
   assert.ok(bubble() > 0 && bubble() < 0.3);
 });
 
 test('a rock is drawn at its presence: growing in and shrinking away', async () => {
-  const { k, w } = await fighting(), [rock] = w.asteroids;
+  const { k, w } = await fighting(),
+    [rock] = w.asteroids;
   k.tick(1 / 60);
   rock.presence = 0.25;
   k.tick(1 / 1000);
   assert.ok(rock.presence < 0.5);
-  const health = Math.max(0, rock.hp / (rock.maxHp ?? rock.hp)), view = rockOf(k, rock.id);
+  const health = Math.max(0, rock.hp / (rock.maxHp ?? rock.hp)),
+    view = rockOf(k, rock.id);
   near(view.obj.scale.x / view.stretch.x, rock.r * (0.85 + 0.15 * health) * rock.presence, 5e-7);
 });
 
 test('a worn rock is drawn smaller', async () => {
-  const { k, w } = await fighting(), [rock] = w.asteroids, size = () => rockOf(k, rock.id).obj.scale.x;
+  const { k, w } = await fighting(),
+    [rock] = w.asteroids,
+    size = () => rockOf(k, rock.id).obj.scale.x;
   k.tick(1 / 60);
   const fresh = size();
   rock.hp /= 2;
@@ -416,7 +545,12 @@ async function amongRocks() {
 }
 
 test('a rock glows as it is worn down', async () => {
-  const { k, w, rocks: [worn] } = await amongRocks(), heat = () => rockOf(k, worn.id).obj.material.emissiveIntensity;
+  const {
+      k,
+      w,
+      rocks: [worn],
+    } = await amongRocks(),
+    heat = () => rockOf(k, worn.id).obj.material.emissiveIntensity;
   assert.equal(heat(), 0);
   w.damageAsteroid(worn, worn.hp - 1);
   play(k, 30); // the flash of the hit dies away
@@ -426,12 +560,16 @@ test('a rock glows as it is worn down', async () => {
 test('a rock breaks into pieces of its own kind and colour, with loose chunks that crumble away', async () => {
   const { k, w, r, rocks } = await amongRocks();
   for (const rock of rocks) {
-    const { kind, color } = rockOf(k, rock.id), before = new Set(w.asteroids.map((a) => a.id));
+    const { kind, color } = rockOf(k, rock.id),
+      before = new Set(w.asteroids.map((a) => a.id));
     w.damageAsteroid(rock, rock.hp);
     const chunks = r.rockChunks.pool.live;
     k.tick(1 / 60);
     const pieces = w.asteroids.filter((a) => !before.has(a.id) && a.presence === 1).map((a) => rockOf(k, a.id));
-    assert.deepEqual(pieces.map((p) => p.kind === kind && p.color.equals(color)), [true, true]);
+    assert.deepEqual(
+      pieces.map((p) => p.kind === kind && p.color.equals(color)),
+      [true, true],
+    );
     assert.ok(r.rockChunks.pool.live > chunks && r.rockChunks.batch!.visible);
   }
   play(k, 180);
@@ -446,7 +584,10 @@ const brokenHeap = shared(async () => {
   const rocks = bigRocks(w).slice(0, 5);
   rocks.forEach((a, i) => Object.assign(a, { x: -1500 + i * 20, y: 700, vx: 900, vy: 0 }));
   r.render(w, 0);
-  const lookOf = (id: number) => { const { kind, color } = rockOf(k, id); return `${kind} ${color.getHex()}`; };
+  const lookOf = (id: number) => {
+    const { kind, color } = rockOf(k, id);
+    return `${kind} ${color.getHex()}`;
+  };
   const looks = rocks.map((a) => lookOf(a.id));
   assert.ok(new Set(looks.map((look) => look.split(' ')[0])).size > 1, 'the rocks were of different kinds');
   const pieces = rocks.map((rock) => {
@@ -458,13 +599,17 @@ const brokenHeap = shared(async () => {
   w.damageAsteroid(gone, 99);
   for (const p of pieces.flat()) p.x += 400; // a long time without a frame
   r.render(w, 0);
-  const { pool, batch } = r.rockChunks, chunks = pool.items.slice(0, pool.live);
+  const { pool, batch } = r.rockChunks,
+    chunks = pool.items.slice(0, pool.live);
   return { k, pieces, lookOf, looks, pool, batch, chunks };
 });
 
 test('pieces look like the rock they came from, however long the frame', async () => {
   const { pieces, lookOf, looks } = await brokenHeap();
-  assert.deepEqual(pieces.map((of) => of.map((p) => lookOf(p.id))), looks.map((look, i) => (i ? [look, look] : [look])));
+  assert.deepEqual(
+    pieces.map((of) => of.map((p) => lookOf(p.id))),
+    looks.map((look, i) => (i ? [look, look] : [look])),
+  );
 });
 
 test('a piece that is gone before it is drawn bursts into chunks all the same', async () => {
@@ -472,7 +617,7 @@ test('a piece that is gone before it is drawn bursts into chunks all the same', 
   assert.equal(chunks.length / 14, 6);
 });
 
-test('chunks carry on the way the rock was going, the undrawn piece\'s too', async () => {
+test("chunks carry on the way the rock was going, the undrawn piece's too", async () => {
   const { chunks } = await brokenHeap();
   assert.ok(chunks.reduce((sum, c) => sum + c.vx, 0) / chunks.length > 850);
 });
@@ -515,20 +660,28 @@ async function klawShip() {
 }
 /** The claw has been out for a quarter of a second, on its way to a rock. */
 async function thrown(home?: Awaited<ReturnType<typeof klawShip>>) {
-  const f = home ?? await klawShip(), { k, w, r, s, chain } = f;
+  const f = home ?? (await klawShip()),
+    { k, w, r, s, chain } = f;
   const rock = w.spawnAsteroid({ x: s.x + 350, y: s.y, r: 14, vx: 0, vy: 0 });
   use(w, s, 'secondary');
   play(k, 15);
-  const claw = w.projectiles[0], view = r.views.get(claw.id) as unknown as { open: number };
-  const { obj } = rockOf(k, rock.id), gape = view.open, links = chain.mesh.count, tumbling = obj.quaternion.clone();
+  const claw = w.projectiles[0],
+    view = r.views.get(claw.id) as unknown as { open: number };
+  const { obj } = rockOf(k, rock.id),
+    gape = view.open,
+    links = chain.mesh.count,
+    tumbling = obj.quaternion.clone();
   return { ...f, rock, claw, view, obj, gape, links, tumbling };
 }
 /** The claw has begun to whirl the rock round the ship. `caught`: how the rock was turned as it was caught, and `pointed`: the claw. */
 async function whirling() {
-  const f = await thrown(), { k, r, rock, claw, obj } = f;
+  const f = await thrown(),
+    { k, r, rock, claw, obj } = f;
   while (!rock.held) k.tick(1 / 60);
   k.tick(1 / 60);
-  const clawView = r.views.get(claw.id)!.obj as SolidMesh, caught = obj.quaternion.clone(), pointed = clawView.rotation.z;
+  const clawView = r.views.get(claw.id)!.obj as SolidMesh,
+    caught = obj.quaternion.clone(),
+    pointed = clawView.rotation.z;
   play(k, 10);
   while (!claw.whirl) k.tick(1 / 60);
   return { ...f, clawView, caught, pointed };
@@ -553,7 +706,16 @@ test('a klaw shuts its jaws on the rock it catches, which tumbled until then', a
 });
 
 test('a klaw whirls its catch round the ship, and the rock turns only as the claw does', async () => {
-  const { k, claw, chain, onCrane, obj: { quaternion }, clawView, caught, pointed } = await whirling();
+  const {
+    k,
+    claw,
+    chain,
+    onCrane,
+    obj: { quaternion },
+    clawView,
+    caught,
+    pointed,
+  } = await whirling();
   assert.ok(quaternion.angleTo(caught) < 0.01, 'the rock no longer tumbles');
   play(k, 45);
   const turned = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), clawView.rotation.z - pointed);
@@ -563,11 +725,16 @@ test('a klaw whirls its catch round the ship, and the rock turns only as the cla
   assert.deepEqual([!!claw.whirl, chain.mesh.visible, onCrane()], [true, true, 1], 'whirling its catch round the ship');
 });
 
-test('a whirled rock\'s splinters stay at the ship, and at the end the klaw is back on the crane', async () => {
+test("a whirled rock's splinters stay at the ship, and at the end the klaw is back on the crane", async () => {
   const { k, r, s, rock, claw, chain, onCrane } = await whirling();
   while (rock.alive) k.tick(1 / 60);
-  const { pool } = r.rockChunks, chunks = pool.items.slice(0, pool.live), mean = (of: 'vx' | 'vy') => chunks.reduce((sum, c) => sum + c[of], 0) / chunks.length;
-  assert.ok(chunks.length && Math.hypot(mean('vx') - s.vx, mean('vy') - s.vy) < 60, 'and are not flung on round the circle');
+  const { pool } = r.rockChunks,
+    chunks = pool.items.slice(0, pool.live),
+    mean = (of: 'vx' | 'vy') => chunks.reduce((sum, c) => sum + c[of], 0) / chunks.length;
+  assert.ok(
+    chunks.length && Math.hypot(mean('vx') - s.vx, mean('vy') - s.vy) < 60,
+    'and are not flung on round the circle',
+  );
   play(k, 60);
   assert.deepEqual([claw.alive, chain.mesh.visible, onCrane()], [false, false, 0]);
 });
@@ -575,12 +742,15 @@ test('a whirled rock\'s splinters stay at the ship, and at the end the klaw is b
 test('a rock that is let go and caught again, by a claw that has turned meanwhile, does not snap round to it', async () => {
   const { k, w, r } = await fighting(['scrap_krusha', 'mire_leech']);
   use(w, w.ships[0], 'secondary');
-  const claw = w.projectiles.find((p) => p.tether)! as { id: number; angle: number }, rock = w.asteroids[0], held = { by: claw.id, side: 0, x: 0, y: 0 };
+  const claw = w.projectiles.find((p) => p.tether)! as { id: number; angle: number },
+    rock = w.asteroids[0],
+    held = { by: claw.id, side: 0, x: 0, y: 0 };
   rock.held = held;
   r.render(w, 0);
   delete rock.held;
   r.render(w, 0);
-  const { quaternion } = rockOf(k, rock.id).obj, was = quaternion.clone();
+  const { quaternion } = rockOf(k, rock.id).obj,
+    was = quaternion.clone();
   claw.angle += 2;
   rock.held = held;
   r.render(w, 0);
@@ -588,7 +758,8 @@ test('a rock that is let go and caught again, by a claw that has turned meanwhil
 });
 
 test('a power-up is drawn as one that is still arriving until it is whole', async () => {
-  const { k, w, r } = await fighting(), p = spawnPowerUp(w)!;
+  const { k, w, r } = await fighting(),
+    p = spawnPowerUp(w)!;
   p.presence = 0.25;
   k.tick(1 / 1000);
   const { here } = (r.views.get(p.id) as PowerUpView).medallion.mesh.material.uniforms;
@@ -599,7 +770,8 @@ test('a power-up is drawn as one that is still arriving until it is whole', asyn
 });
 
 test('a klaw shuts its jaws on a power-up', async () => {
-  const { k, w, r } = await fighting(['scrap_krusha', 'zealot_lantern']), [s, t] = w.ships;
+  const { k, w, r } = await fighting(['scrap_krusha', 'zealot_lantern']),
+    [s, t] = w.ships;
   w.asteroids.length = 0;
   Object.assign(s, { x: 300, y: 900, vx: 0, vy: 0, angle: 0 });
   Object.assign(t, { x: -1500, y: -900 });
@@ -617,10 +789,15 @@ test('pieces of a broken rock look the same after the player changes how finely 
   game.setRendering(true);
   game.startMatch({ seed: 3 });
   game.tick(1 / 60);
-  const w = game.world!, whole = new Set(w.asteroids.map((a) => a.id));
+  const w = game.world!,
+    whole = new Set(w.asteroids.map((a) => a.id));
   for (const a of w.asteroids.slice(0, 4)) w.damageAsteroid(a, 9999);
   for (let i = 0; i < 5; i++) game.tick(1 / 60);
-  const looks = () => w.asteroids.map((a) => { const v = game.renderer.views.get(a.id) as AsteroidView; return [a.id, v.kind, v.color.getHex()]; });
+  const looks = () =>
+    w.asteroids.map((a) => {
+      const v = game.renderer.views.get(a.id) as AsteroidView;
+      return [a.id, v.kind, v.color.getHex()];
+    });
   const before = looks();
   assert.ok(w.asteroids.filter((a) => !whole.has(a.id)).length >= 4);
   game.togglePause();

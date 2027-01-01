@@ -3,9 +3,15 @@
 import { parentPort, workerData } from 'node:worker_threads';
 import { flyPairing, loadRoster } from './fights.ts';
 
-export interface Orders { seed: number }
+export interface Orders {
+  seed: number;
+}
 /** Some of the fights between two ships (their places in the roster): number `from` up to `to`. */
-export interface Batch { pairing: [number, number]; from: number; to: number }
+export interface Batch {
+  pairing: [number, number];
+  from: number;
+  to: number;
+}
 
 const { seed } = workerData as Orders;
 const { game, ships } = loadRoster();

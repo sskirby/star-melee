@@ -9,14 +9,23 @@ import '../../support/chance.ts';
 // ---------------------------------------------------------------- the ships
 
 test('no ship is both for practice, for checks or held back', () => {
-  assert.deepEqual([PRACTICE_SHIPS.length, new Set([...PRACTICE_SHIPS, ...CHECK_SHIPS, ...HELD_BACK_SHIPS]).size], [18, 36]);
+  assert.deepEqual(
+    [PRACTICE_SHIPS.length, new Set([...PRACTICE_SHIPS, ...CHECK_SHIPS, ...HELD_BACK_SHIPS]).size],
+    [18, 36],
+  );
 });
 
 test('every kind of ability of the ships held back and those for checks can be practised, and so can keys that have to be let go', async () => {
-  const { ships } = loadRoster(), kinds = (ids: readonly string[]) => new Set(ids.flatMap((id) => {
-    const { primary, secondary } = ships.find((s) => s.id === id)!;
-    return [primary, secondary].flatMap((a) => (!a ? [] : [a.type, ...('burstOnRelease' in a && a.burstOnRelease ? ['let go'] : [])]));
-  }));
+  const { ships } = loadRoster(),
+    kinds = (ids: readonly string[]) =>
+      new Set(
+        ids.flatMap((id) => {
+          const { primary, secondary } = ships.find((s) => s.id === id)!;
+          return [primary, secondary].flatMap((a) =>
+            !a ? [] : [a.type, ...('burstOnRelease' in a && a.burstOnRelease ? ['let go'] : [])],
+          );
+        }),
+      );
   const practised = kinds(PRACTICE_SHIPS);
   for (const kind of kinds([...HELD_BACK_SHIPS, ...CHECK_SHIPS])) assert.ok(practised.has(kind), kind);
 });

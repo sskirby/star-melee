@@ -4,7 +4,8 @@ import { parentPort, workerData } from 'node:worker_threads';
 import type { Orders } from '../../../pilots/bout-worker.ts';
 import type { Bout } from '../../../pilots/bouts.ts';
 
-const { thinking } = workerData as Orders, never = new Int32Array(new SharedArrayBuffer(4));
+const { thinking } = workerData as Orders,
+  never = new Int32Array(new SharedArrayBuffer(4));
 
 parentPort!.on('message', (bout: Bout) => {
   Atomics.store(thinking, 0, 1);

@@ -13,7 +13,7 @@ test('only the live site reports, unless the address says otherwise', () => {
   assert.equal(telemetryOn(at('sskirby.github.io', '?notelemetry'), false), false);
 });
 
-test('reports from the check of the live site are kept apart from players\'', () => {
+test("reports from the check of the live site are kept apart from players'", () => {
   assert.equal(whoReports('sskirby.github.io', false), 'production');
   assert.equal(whoReports('sskirby.github.io', true), 'live-check');
   assert.equal(whoReports('localhost', true), 'dev');
@@ -34,11 +34,15 @@ test('match stats count drawn frames and stutter, not hidden-tab gaps', () => {
 test('online match stats: play lost waiting on the other player, hitches, ping, delay and resyncs over every duel', () => {
   const net = new NetStats();
   const s = new MatchStats({ mode: 'gauntlet', players: 'online' }, net);
-  const duel1 = { me: 0, flownTicks: 1000, resyncs: 0, lateTicks: 10 }, duel2 = { me: 0, flownTicks: 3000, resyncs: 0, lateTicks: 50 }; // the host's
+  const duel1 = { me: 0, flownTicks: 1000, resyncs: 0, lateTicks: 10 },
+    duel2 = { me: 0, flownTicks: 3000, resyncs: 0, lateTicks: 50 }; // the host's
   // Frames of 20 ms that play `played` ms of the match; short of 20 means it waited.
   let delay = 50;
   const play = (frames: number, played: number, duel: typeof duel1) => {
-    for (let i = 0; i < frames; i++) { s.frame(20); net.frame(20, played, played < 20, delay, duel); }
+    for (let i = 0; i < frames; i++) {
+      s.frame(20);
+      net.frame(20, played, played < 20, delay, duel);
+    }
   };
   play(50, 20, duel1);
   play(3, 0, duel1); // a 60 ms wait: not a hitch
@@ -52,7 +56,12 @@ test('online match stats: play lost waiting on the other player, hitches, ping, 
   play(5, 20, duel2);
   play(6, 0, duel2); // 120 ms, still going when the match ends: a hitch
   duel2.resyncs = 1;
-  for (const [ping, delay] of [[40, 50], [172, 117], [60, 50]]) net.measured(ping, delay);
+  for (const [ping, delay] of [
+    [40, 50],
+    [172, 117],
+    [60, 50],
+  ])
+    net.measured(ping, delay);
   assert.deepEqual(onlineNumbers(s), {
     wait_share: Math.round((260 / (92 * 20)) * 1000) / 1000, // of the 92 frames the other player was there for
     wait_seconds: 0.3,
@@ -74,7 +83,13 @@ test('online match stats: play lost waiting on the other player, hitches, ping, 
 });
 
 // (Read as text: these start as they load.)
-for (const page of ['src/pages/index.ts', 'src/pages/arena.tsx', 'src/pages/tools/ship-gallery.ts', 'src/pages/tools/sound-board.ts', 'src/pages/tools/usage.tsx']) {
+for (const page of [
+  'src/pages/index.ts',
+  'src/pages/arena.tsx',
+  'src/pages/tools/ship-gallery.ts',
+  'src/pages/tools/sound-board.ts',
+  'src/pages/tools/usage.tsx',
+]) {
   test(`${page} has its reports say the protocol version`, () => {
     const text = readFileSync(new URL(`../../../${page}`, import.meta.url), 'utf8');
     assert.ok(/start(Telemetry|ErrorReporting)\(sentry, PROTOCOL_VERSION\);/.test(text));

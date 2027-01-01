@@ -27,22 +27,34 @@ const FILES = {
 const DEFAULTS: Record<string, object> = {
   ShipConfig: SHIP_DEFAULTS,
   BurstConfig: BURST_DEFAULTS,
-  ...Object.fromEntries(Object.entries(ABILITY_DEFAULTS).map(([type, defaults]) => [`${type[0].toUpperCase()}${type.slice(1)}Ability`, defaults])),
+  ...Object.fromEntries(
+    Object.entries(ABILITY_DEFAULTS).map(([type, defaults]) => [
+      `${type[0].toUpperCase()}${type.slice(1)}Ability`,
+      defaults,
+    ]),
+  ),
 };
 
 /** Every schema file's name and text. */
 export function configSchemas(): Record<string, string> {
-  const generator = createGenerator({ path: `${root}src/config/types.ts`, tsconfig: `${root}tsconfig.json`, skipTypeCheck: true, topRef: false });
-  return Object.fromEntries(Object.entries(FILES).map(([file, type]) => {
-    const schema = generator.createSchema(type) as Schema;
-    const definitions = schema.definitions ?? {};
-    for (const [name, defaults] of Object.entries(DEFAULTS)) {
-      if (name === type) allowLeavingOut(schema, defaults, definitions);
-      else if (definitions[name]) allowLeavingOut(definitions[name], defaults, definitions);
-    }
-    allowNotes(schema);
-    return [file, `${JSON.stringify(schema, null, 1)}\n`];
-  }));
+  const generator = createGenerator({
+    path: `${root}src/config/types.ts`,
+    tsconfig: `${root}tsconfig.json`,
+    skipTypeCheck: true,
+    topRef: false,
+  });
+  return Object.fromEntries(
+    Object.entries(FILES).map(([file, type]) => {
+      const schema = generator.createSchema(type) as Schema;
+      const definitions = schema.definitions ?? {};
+      for (const [name, defaults] of Object.entries(DEFAULTS)) {
+        if (name === type) allowLeavingOut(schema, defaults, definitions);
+        else if (definitions[name]) allowLeavingOut(definitions[name], defaults, definitions);
+      }
+      allowNotes(schema);
+      return [file, `${JSON.stringify(schema, null, 1)}\n`];
+    }),
+  );
 }
 
 /** A field with a default isn't required. */
@@ -51,14 +63,21 @@ function allowLeavingOut(schema: Schema, defaults: object, definitions: Record<s
   s.required = s.required?.filter((key) => !Object.hasOwn(defaults, key));
   if (!s.required?.length) delete s.required;
   for (const [key, value] of Object.entries(defaults)) {
-    if (typeof value === 'object' && !Array.isArray(value) && s.properties?.[key]) allowLeavingOut(s.properties[key], value, definitions);
+    if (typeof value === 'object' && !Array.isArray(value) && s.properties?.[key])
+      allowLeavingOut(s.properties[key], value, definitions);
   }
 }
 
 /** Keys that start with an underscore are the author's notes, allowed in any object: the game ignores them. */
 function allowNotes(schema: Schema): void {
   if (schema.additionalProperties !== undefined) schema.patternProperties = { '^_': {} };
-  for (const part of [...Object.values(schema.definitions ?? {}), ...Object.values(schema.properties ?? {}), ...(schema.anyOf ?? []), schema.items, schema.additionalProperties]) {
+  for (const part of [
+    ...Object.values(schema.definitions ?? {}),
+    ...Object.values(schema.properties ?? {}),
+    ...(schema.anyOf ?? []),
+    schema.items,
+    schema.additionalProperties,
+  ]) {
     if (part) allowNotes(part);
   }
 }

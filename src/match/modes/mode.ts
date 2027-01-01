@@ -16,23 +16,30 @@ export abstract class GameMode {
   abstract readonly id: ModeId;
   protected readonly game: MatchFlow;
 
-  constructor(game: MatchFlow) { this.game = game; }
+  constructor(game: MatchFlow) {
+    this.game = game;
+  }
 
   /** Its match is on, or that match's result is on screen. */
-  get on(): boolean { return this.game.current === this; }
+  get on(): boolean {
+    return this.game.current === this;
+  }
 
   // ---------------------------------------------------------------- menu
 
   /** The keys of player i's column of the menu, for a player at this keyboard. Returns whether they changed anything. */
   columnKeys(i: number, pick: PlayerPick, k: PlayerKeys): boolean {
-    const { game } = this, changed = game.pickKeys(pick, k);
+    const { game } = this,
+      changed = game.pickKeys(pick, k);
     if (!game.keys.consume(k.secondary)) return changed;
     game.nextPilot(i);
     return true;
   }
 
   /** Fight! may start a match of it now. */
-  mayStart(): boolean { return true; }
+  mayStart(): boolean {
+    return true;
+  }
 
   // ---------------------------------------------------------------- a match
 
@@ -46,50 +53,72 @@ export abstract class GameMode {
   readonly inParts: boolean = false;
 
   /** ...and one of them is over. (A match that is one fight is over with it.) */
-  fightOver(_result: DuelResult): void { this.game.showResult(); }
+  fightOver(_result: DuelResult): void {
+    this.game.showResult();
+  }
 
   /** Between two fights the players choose something, for as long as they like: the keys of that screen. `keysFirst`: before the one that pauses a fight, which may be one of them. */
   choosingKeys(): void {}
   readonly keysFirst: boolean = false;
 
   /** Esc on that screen. Returns whether it did something: if not, holding it leaves the match. */
-  back(): boolean { return false; }
+  back(): boolean {
+    return false;
+  }
 
   /** Can this be done now, that takes holding a button or its key? (Of what is this mode's own.) */
-  mayHold(_action: HeldAction): boolean { return false; }
+  mayHold(_action: HeldAction): boolean {
+    return false;
+  }
 
   /** It was held long enough. */
   held(_action: HeldAction): void {}
 
   /** The players who won the match, now that it is over. */
-  winners(): number[] { return this.game.world?.winners() ?? []; }
+  winners(): number[] {
+    return this.game.world?.winners() ?? [];
+  }
 
   /** Who has a place in the running score of its matches: each player, or each team by its players. Null if it keeps none. */
-  contenders(): string[] | null { return null; }
+  contenders(): string[] | null {
+    return null;
+  }
 
   /** ...and the place of the one that a player who won has there. */
-  placeOf(player: number): number { return player; }
+  placeOf(player: number): number {
+    return player;
+  }
 
   /** The ships that the next match will be between, as far as this browser knows, to have them built ahead. */
   abstract shipsToStart(): ShipConfig[];
 
   /** The same for the next fight of the match that is on. */
-  shipsToCome(): ShipConfig[] { return []; }
+  shipsToCome(): ShipConfig[] {
+    return [];
+  }
 
   /** Those that a key brings into the fight that is on. */
-  shipsBeside(): ShipConfig[] { return []; }
+  shipsBeside(): ShipConfig[] {
+    return [];
+  }
 
   /** How many people fly in it at this keyboard, for the reports. */
-  people(): number { return this.game.picks.filter((p) => p.human).length; }
+  people(): number {
+    return this.game.picks.filter((p) => p.human).length;
+  }
 
   /** What the report of a match says of it from the start, besides which mode it is. */
-  startInfo(): Record<string, string> { return {}; }
+  startInfo(): Record<string, string> {
+    return {};
+  }
 
   /** Its own keys while a fight is on. */
   fightKeys(): void {}
 
   /** The ship that seat i flies, for the panels. */
-  flown(world: World, i: number): ShipConfig | undefined { return world.ships[i]?.cfg; }
+  flown(world: World, i: number): ShipConfig | undefined {
+    return world.ships[i]?.cfg;
+  }
 
   /** A step of its fight is about to be played. The fight may be made to wait for a countdown instead (MatchFlow.countIn). */
   beforeStep(_world: World): void {}
@@ -98,11 +127,17 @@ export abstract class GameMode {
   played(_inputs: readonly Input[]): void {}
 
   /** The upgrades that the ship in seat i of the fight that is on has (ids), for the usage service (src/match/match-usage.ts)... */
-  upgradesOf(_seat: number, _ship: string): readonly string[] { return []; }
+  upgradesOf(_seat: number, _ship: string): readonly string[] {
+    return [];
+  }
 
   /** ...and what the fight is about, if it is a stop of the gauntlet or a mission. */
-  fightInfo(): Partial<Pick<FightRow, 'gauntlet_stop_kind' | 'mission_id'>> { return {}; }
+  fightInfo(): Partial<Pick<FightRow, 'gauntlet_stop_kind' | 'mission_id'>> {
+    return {};
+  }
 
   /** What a report of one of its fights says of it, besides the ships. */
-  reportInfo(): Record<string, string> { return {}; }
+  reportInfo(): Record<string, string> {
+    return {};
+  }
 }

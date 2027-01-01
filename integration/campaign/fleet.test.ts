@@ -7,7 +7,16 @@ import type { Campaign } from '../../src/campaign/campaign.ts';
 import { factionsOf, shipPick } from '../../src/campaign/factions.ts';
 import { picksText } from '../../src/campaign/campaign-words.ts';
 import { equip } from '../../unit/src/campaign/equipped.ts';
-import { KEPT, arkAt, assertStarts, atTheLeech, campaign, leechBeaten, lose, mapAfterTheWin } from '../support/campaign-game.ts';
+import {
+  KEPT,
+  arkAt,
+  assertStarts,
+  atTheLeech,
+  campaign,
+  leechBeaten,
+  lose,
+  mapAfterTheWin,
+} from '../support/campaign-game.ts';
 
 /** The ships to build are listed. */
 async function buildList() {
@@ -72,13 +81,23 @@ test('the fleet shows all its docks taken', async () => {
 
 /** The ships to build are listed, with metal and crew for many. `press` holds a ship's button for some frames, `built` counts the new ships and `heard` the sounds of them. */
 async function readyToBuild() {
-  const { p, c } = await campaign(), { game } = p, built = () => c.state.fleet.length - 3, heard = { sounds: 0 };
+  const { p, c } = await campaign(),
+    { game } = p,
+    built = () => c.state.fleet.length - 3,
+    heard = { sounds: 0 };
   Object.assign(c.state, { metal: 500, crew: 500 });
   game.dialogGrace = 0.2; // (left over from another screen)
   p.tick(20);
   game.campaign.showList('ships');
-  game.sound.built = () => { heard.sounds++; };
-  const press = (ship: string, frames: number) => { assert.ok(game.holdButton(`build ${ship}`)); p.tick(frames); game.releaseButton(`build ${ship}`); p.tick(30); };
+  game.sound.built = () => {
+    heard.sounds++;
+  };
+  const press = (ship: string, frames: number) => {
+    assert.ok(game.holdButton(`build ${ship}`));
+    p.tick(frames);
+    game.releaseButton(`build ${ship}`);
+    p.tick(30);
+  };
   return { p, c, game, built, heard, press };
 }
 /** Clicked, and held too briefly, so that nothing is built yet. */
@@ -90,7 +109,8 @@ async function afterClicks() {
 }
 /** Three Iron Swarms built: by a long hold, by another, and by a second finger that took over from a hold of the Chrome Raider. */
 async function threeBuilt() {
-  const s = await afterClicks(), { p, game, press } = s;
+  const s = await afterClicks(),
+    { p, game, press } = s;
   press('iron_swarm', 200);
   press('iron_swarm', 62);
   game.holdButton('build chrome_raider');
@@ -146,18 +166,24 @@ test('the ships that are built are seen in the docks', async () => {
   game.campaign.showList(null);
   game.campaign.showList('ships');
   const docks = p.html('id="docks"');
-  assert.deepEqual([...docks.matchAll(/title="([^"]*)"/g)].map(([, name]) => name).slice(3), ['Iron Swarm', 'Iron Swarm', 'Iron Swarm']);
+  assert.deepEqual([...docks.matchAll(/title="([^"]*)"/g)].map(([, name]) => name).slice(3), [
+    'Iron Swarm',
+    'Iron Swarm',
+    'Iron Swarm',
+  ]);
 });
 
-test('without the metal for a ship its button can\'t be held', async () => {
+test("without the metal for a ship its button can't be held", async () => {
   const { c, game } = await readyToBuild();
   c.state.metal = 0;
   assert.equal(game.holdButton('build iron_swarm'), false);
 });
 /** As above, and the second ship of the fleet was then given the lead. `came` is what the map said before that. */
 async function leadChanged() {
-  const s = await mapAfterTheWin(), { p } = s;
-  const [, brawler] = p.game.campaign.run!.state.fleet, came = p.text('map-news'); // (read again from what is kept)
+  const s = await mapAfterTheWin(),
+    { p } = s;
+  const [, brawler] = p.game.campaign.run!.state.fleet,
+    came = p.text('map-news'); // (read again from what is kept)
   p.game.campaign.onFleet((x) => x.lead(brawler));
   return { ...s, came };
 }
@@ -174,8 +200,15 @@ test('the fleet shows who leads, and how far each ship is from its first perk', 
 
 /** `lost` takes this many of the crew from each ship, and draws. `all` is the button that crews all of them, if there is one. */
 async function crewing() {
-  const { p, c } = await campaign(), { fleet } = c.state, all = () => p.buttons('fleet').filter((b) => b.startsWith('Crew all'));
-  const lost = (...crew: number[]) => { fleet.forEach((f, i) => { f.crew = c.builtOf(f.id).crew - (crew[i] ?? 0); }); p.game.render(); };
+  const { p, c } = await campaign(),
+    { fleet } = c.state,
+    all = () => p.buttons('fleet').filter((b) => b.startsWith('Crew all'));
+  const lost = (...crew: number[]) => {
+    fleet.forEach((f, i) => {
+      f.crew = c.builtOf(f.id).crew - (crew[i] ?? 0);
+    });
+    p.game.render();
+  };
   return { p, c, all, lost };
 }
 /** Three ships have lost 6 of their crew between them. */
@@ -228,7 +261,7 @@ test('the panel tells how many scans the ark has of a ship that guards a place',
   p.assertSays('campaign', 'Scans: 0 of 2');
 });
 
-test('a battle won against a ship that the ark can\'t build says how many scans of it there are', async () => {
+test("a battle won against a ship that the ark can't build says how many scans of it there are", async () => {
   const { p } = await leechBeaten();
   p.assertSays('over', 'Scans: Mire Leech 1 of 2. There is an improvement to choose for one of your blueprints.');
 });
@@ -268,12 +301,14 @@ async function acesMade() {
 async function acesOnTheMap() {
   const { p } = await acesMade();
   p.press('Enter');
-  const c = p.game.campaign.run!, [ship] = c.state.fleet;
+  const c = p.game.campaign.run!,
+    [ship] = c.state.fleet;
   return { p, c, ship };
 }
 /** The first ace's perk was put off, then picked. */
 async function perkPicked() {
-  const s = await acesOnTheMap(), { p, c } = s;
+  const s = await acesOnTheMap(),
+    { p, c } = s;
   p.press('Escape');
   p.game.campaign.showList('ace');
   const [perk] = c.newAce!.perks;
@@ -282,14 +317,16 @@ async function perkPicked() {
 }
 /** And those of the two other aces. */
 async function allPerksPicked() {
-  const s = await perkPicked(), { p, c } = s;
+  const s = await perkPicked(),
+    { p, c } = s;
   p.game.campaign.choosePerk(c.newAce!.perks[0].id);
   p.game.campaign.choosePerk(c.newAce!.perks[0].id);
   return s;
 }
 
 test('a battle that makes an ace says so', async () => {
-  const { p } = await acesMade(), [ship] = p.game.campaign.run!.state.fleet;
+  const { p } = await acesMade(),
+    [ship] = p.game.campaign.run!.state.fleet;
   p.assertSays('battle-news', `is an ace now: ${ship.name}.`);
 });
 
@@ -312,8 +349,12 @@ test('a perk that is put off is still on offer on the map', async () => {
 });
 
 test('the perks are said to be for the next ace once one is picked, so a double click picks none for that one', async () => {
-  const { p, c } = await perkPicked(), whose = [...p.html('id="map-panel"').matchAll(/data-for="([^"]*)"/g)].map(([, name]) => name);
-  assert.deepEqual(whose, c.newAce!.perks.map(() => c.newAce!.ship.name));
+  const { p, c } = await perkPicked(),
+    whose = [...p.html('id="map-panel"').matchAll(/data-for="([^"]*)"/g)].map(([, name]) => name);
+  assert.deepEqual(
+    whose,
+    c.newAce!.perks.map(() => c.newAce!.ship.name),
+  );
 });
 
 test('the ace gets the perk that is picked, a screen reader hears it, and the next ace is up', async () => {
@@ -323,7 +364,7 @@ test('the ace gets the perk that is picked, a screen reader hears it, and the ne
   assert.equal(p.game.campaign.list, 'ace');
 });
 
-test('after the last ace\'s perk the list closes', async () => {
+test("after the last ace's perk the list closes", async () => {
   const { p } = await allPerksPicked();
   assert.equal(p.game.campaign.list, null);
 });
@@ -347,21 +388,31 @@ test('a ship that comes in for one that is lost has won the battle too', async (
   arkAt(p, c, 'planet');
   p.game.campaign.onMap((x) => x.act(0));
   p.strike(1);
-  const w = p.game.world!, { sides } = w, ours = () => w.ships.filter((s) => s.side === 0);
+  const w = p.game.world!,
+    { sides } = w,
+    ours = () => w.ships.filter((s) => s.side === 0);
   for (const s of w.ships) s.invuln = 99;
   p.tickUntil(() => ours().some((s) => s.nth === 3), 1200);
   for (const s of ours()) s.invuln = 99;
   p.destroy(...sides.flatMap((side, i) => (side ? [i] : [])));
   p.tick(300);
-  assert.deepEqual(p.game.campaign.run!.state.fleet.map((s) => s.wins), [1, 1, 1, undefined]);
+  assert.deepEqual(
+    p.game.campaign.run!.state.fleet.map((s) => s.wins),
+    [1, 1, 1, undefined],
+  );
 });
 
 /** One ace in the fleet, and another who waits for a ship, with metal and crew to build it. */
 async function planBWaiting() {
-  const { p, c } = await campaign(), [first] = c.state.fleet;
+  const { p, c } = await campaign(),
+    [first] = c.state.fleet;
   Object.assign(first, { name: 'Last Word', wins: 4, perk: 'battery' });
   c.state.fleet = [first];
-  Object.assign(c.state, { waiting: [{ name: 'Plan B', wins: 10, perk: 'battery', more: ['reactor'] }], metal: 500, crew: 50 });
+  Object.assign(c.state, {
+    waiting: [{ name: 'Plan B', wins: 10, perk: 'battery', more: ['reactor'] }],
+    metal: 500,
+    crew: 50,
+  });
   p.game.render();
   return { p, c };
 }
@@ -380,7 +431,8 @@ async function listClosed() {
 }
 /** Plan B is owed a second perk, and the list that asks for it is up. */
 async function secondPerk() {
-  const s = await listClosed(), { p, c } = s;
+  const s = await listClosed(),
+    { p, c } = s;
   const [, ship] = c.state.fleet;
   ship.perks = ['engine'];
   p.game.campaign.showList('ace');
@@ -438,7 +490,10 @@ test('without a flight school nothing is said of pods', async () => {
   p.assertNeverSays('map-panel', 'home in its pod');
 });
 
-for (const [school, says] of [[2, 'If the ship is lost, it may get home in its pod.'], [3, 'If the ship is lost, it gets home in its pod.']] as const) {
+for (const [school, says] of [
+  [2, 'If the ship is lost, it may get home in its pod.'],
+  [3, 'If the ship is lost, it gets home in its pod.'],
+] as const) {
   test(`with a flight school of level ${school} the ace's card says: ${says}`, async () => {
     const { p, c } = await secondPerk();
     equip(c, { school });
@@ -464,7 +519,10 @@ async function twoOfAKind() {
   return { ...s, kind: s.c.builtAs(s.c.state.fleet[1]).name };
 }
 
-for (const [button, name] of [['crew', 'Crew +3, '], ['Lead', 'Lead with the ']]) {
+for (const [button, name] of [
+  ['crew', 'Crew +3, '],
+  ['Lead', 'Lead with the '],
+]) {
   test(`two ships of one kind are told apart by their docks on the ${button} button`, async () => {
     const { p, kind } = await twoOfAKind();
     assert.ok(isCalled(p, `${name}${kind} in dock 2`));
@@ -479,16 +537,47 @@ test('two ships of one kind are told apart by their docks on the buttons that gi
 
 /** What a player may pick two of in a row: how it comes about, and the first pick. */
 const TWICE: Record<string, [(c: Campaign) => void, (p: BareGame, c: Campaign) => void]> = {
-  'a mod': [(c) => { c.state.modOffers = [['bays', 'stealth', 'crates'], ['sensors', 'sickbay', 'guns']]; }, (p) => p.game.campaign.pickMod('crates')],
-  'an improvement': [(c) => { c.state.offers = [['bunks', 'armor', 'mass'], ['engine']]; }, (_p, c) => c.improve(c.state.fleet[0].id, 'armor')],
-  'a perk for the same ace': [(c) => { c.state.fleet[0].wins = Math.max(...c.rules.aces.ranks); c.honourAll(); }, (p, c) => p.game.campaign.choosePerk(c.newAce!.perks[0].id)],
-  'a perk for one of two aces that are offered the same': [(c) => { c.state.fleet = ['One', 'Two'].map((name) => ({ ...c.state.fleet[0], name, perks: ['gyros', 'reactor'] })); }, (p) => p.game.campaign.choosePerk('gyros')],
-  'a ship of a faction': [(c) => { factionsOf(c)[0].trust = 99; }, (p, c) => p.game.campaign.pickShip(shipPick(c)!.ships[0].id)],
+  'a mod': [
+    (c) => {
+      c.state.modOffers = [
+        ['bays', 'stealth', 'crates'],
+        ['sensors', 'sickbay', 'guns'],
+      ];
+    },
+    (p) => p.game.campaign.pickMod('crates'),
+  ],
+  'an improvement': [
+    (c) => {
+      c.state.offers = [['bunks', 'armor', 'mass'], ['engine']];
+    },
+    (_p, c) => c.improve(c.state.fleet[0].id, 'armor'),
+  ],
+  'a perk for the same ace': [
+    (c) => {
+      c.state.fleet[0].wins = Math.max(...c.rules.aces.ranks);
+      c.honourAll();
+    },
+    (p, c) => p.game.campaign.choosePerk(c.newAce!.perks[0].id),
+  ],
+  'a perk for one of two aces that are offered the same': [
+    (c) => {
+      c.state.fleet = ['One', 'Two'].map((name) => ({ ...c.state.fleet[0], name, perks: ['gyros', 'reactor'] }));
+    },
+    (p) => p.game.campaign.choosePerk('gyros'),
+  ],
+  'a ship of a faction': [
+    (c) => {
+      factionsOf(c)[0].trust = 99;
+    },
+    (p, c) => p.game.campaign.pickShip(shipPick(c)!.ships[0].id),
+  ],
 };
-for (const [what, [offer, pick]] of Object.entries(TWICE)) test(`after ${what}, the map knows that there is something else to pick`, async () => {
-  const { p, c } = await campaign(), nothing = picksText(c);
-  offer(c);
-  const first = picksText(c);
-  pick(p, c);
-  assert.equal(new Set([nothing, first, picksText(c)]).size, 3);
-});
+for (const [what, [offer, pick]] of Object.entries(TWICE))
+  test(`after ${what}, the map knows that there is something else to pick`, async () => {
+    const { p, c } = await campaign(),
+      nothing = picksText(c);
+    offer(c);
+    const first = picksText(c);
+    pick(p, c);
+    assert.equal(new Set([nothing, first, picksText(c)]).size, 3);
+  });

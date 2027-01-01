@@ -11,12 +11,21 @@ const TALON = 'config/ships/talon_interceptor.json';
 /** A browser's storage with these tweaks saved. */
 function saved(files: TweakFiles, configVersion?: number) {
   const items = new Map<string, string>();
-  const storage = { getItem: (k: string) => items.get(k) ?? null, setItem: (k: string, v: string) => { items.set(k, v); }, removeItem: (k: string) => { items.delete(k); } };
+  const storage = {
+    getItem: (k: string) => items.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      items.set(k, v);
+    },
+    removeItem: (k: string) => {
+      items.delete(k);
+    },
+  };
   storage.setItem(new TweakStore(storage).key, JSON.stringify(exportTweaks(files, configVersion)));
   return { storage, items };
 }
 
-const talon = (search: string, files: TweakFiles) => pageConfig(search, saved(files).storage).config.ships.find((s) => s.id === 'talon_interceptor')!;
+const talon = (search: string, files: TweakFiles) =>
+  pageConfig(search, saved(files).storage).config.ships.find((s) => s.id === 'talon_interceptor')!;
 
 test('a saved tweak shows on the pages beside the game', () => {
   assert.equal(talon('', { [TALON]: { model: { type: 'saucer' } } }).model.type, 'saucer');
@@ -47,6 +56,6 @@ test('old tweaks are left as saved, for the game to update and tell the player a
   assert.deepEqual([...items.values()], before);
 });
 
-test('a browser that blocks saved data gets the game\'s own files', () => {
+test("a browser that blocks saved data gets the game's own files", () => {
   assert.equal(pageConfig('', null).tweaked, false);
 });

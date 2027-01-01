@@ -14,7 +14,12 @@ import type { Convoy, Point, Transport } from './entities.ts';
 import type { ConvoyConfig } from '../config/types.ts';
 
 /** The transports of one side. `wins`: how many of them the others have to stop to win (default: as many as they can, src/campaign/campaign-battle.ts). */
-export interface ConvoyPlan { side: number; count: number; spec: ConvoyConfig; wins?: number }
+export interface ConvoyPlan {
+  side: number;
+  count: number;
+  spec: ConvoyConfig;
+  wins?: number;
+}
 
 /** How far it is from gate to gate, as a share of the arena's width: over half of it, so that the way across is longer than round the back. */
 const ACROSS = 0.72;
@@ -23,10 +28,27 @@ const FROM_EDGE = 150;
 
 /** The convoy comes from the left or the right, and passes the central body on one side or the other. */
 export function placeConvoy(world: World, { side, count, spec, wins }: ConvoyPlan): void {
-  const { arena, centralBody: body, rng } = world, length = arena.width * ACROSS, angle = radians(rng() < 0.5 ? 0 : HALF_TURN);
+  const { arena, centralBody: body, rng } = world,
+    length = arena.width * ACROSS,
+    angle = radians(rng() < 0.5 ? 0 : HALF_TURN);
   const aside = Math.min(body.r + spec.aside, arena.height / 2 - FROM_EDGE) * (rng() < 0.5 ? 1 : -1);
   const { x, y } = arena.pointFrom({ x: body.x, y: body.y + aside }, angle, length / 2);
-  world.add(world.convoys, { id: world.nextId++, kind: 'convoy', side, spec, x, y, angle, length, count, sent: 0, caught: 0, away: 0, t: spec.first, ...(wins && { wins }) });
+  world.add(world.convoys, {
+    id: world.nextId++,
+    kind: 'convoy',
+    side,
+    spec,
+    x,
+    y,
+    angle,
+    length,
+    count,
+    sent: 0,
+    caught: 0,
+    away: 0,
+    t: spec.first,
+    ...(wins && { wins }),
+  });
 }
 
 /** The side that is after the convoy. */
@@ -54,7 +76,10 @@ export function updateConvoys(world: World): void {
     if (!t.alive) continue; // (stopped in this very step)
     const c = world.convoys.find((one) => one.side === t.side)!;
     t.gone += t.spec.speed * world.dt;
-    if (t.gone < c.length) { move(world, c, t); continue; }
+    if (t.gone < c.length) {
+      move(world, c, t);
+      continue;
+    }
     t.alive = false;
     c.away++;
     heard(world, t.side, t);
@@ -63,7 +88,23 @@ export function updateConvoys(world: World): void {
 
 function sendOne(world: World, c: Convoy): void {
   const { spec, side, angle } = c;
-  const t: Transport = { id: world.nextId++, kind: 'transport', side, spec, angle, x: 0, y: 0, vx: cos(angle) * spec.speed, vy: sin(angle) * spec.speed, r: spec.radius, mass: 0, alive: true, hp: spec.hp, maxHp: spec.hp, gone: 0 };
+  const t: Transport = {
+    id: world.nextId++,
+    kind: 'transport',
+    side,
+    spec,
+    angle,
+    x: 0,
+    y: 0,
+    vx: cos(angle) * spec.speed,
+    vy: sin(angle) * spec.speed,
+    r: spec.radius,
+    mass: 0,
+    alive: true,
+    hp: spec.hp,
+    maxHp: spec.hp,
+    gone: 0,
+  };
   move(world, c, t);
   world.add(world.transports, t);
   c.sent++;

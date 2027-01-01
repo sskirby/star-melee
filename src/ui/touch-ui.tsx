@@ -29,22 +29,43 @@ export function TouchControls({ g, p }: { g: Game; p: number }) {
     setHeld(next);
   };
   // Leaving the match (or pausing) lets go of everything.
-  useEffect(() => () => { g.keys.touch[p] = undefined; }, [g, p]);
+  useEffect(
+    () => () => {
+      g.keys.touch[p] = undefined;
+    },
+    [g, p],
+  );
 
   // New ones, as the thumb lifts or the fight goes on after a pause, come up as they should be, not a frame later.
   useLayoutEffect(() => g.hud.updateTouch());
   // Online, player 0's touches fly your own ship, which is the second one for a guest.
-  const own = g.playersHere()[0] ?? p, ship = g.flownBy(own);
+  const own = g.playersHere()[0] ?? p,
+    ship = g.flownBy(own);
   return (
-    <div id="touch-controls" className={cx('pointer-events-none absolute inset-0 z-10', NO_GESTURES)} style={playerColor(g.colors[own])}
-         onContextMenu={(e) => e.preventDefault()}>
-      <AimStick thrust={!!held.thrust} hold={hold} used={() => { g.hud.stickUsed = true; }} />
+    <div
+      id="touch-controls"
+      className={cx('pointer-events-none absolute inset-0 z-10', NO_GESTURES)}
+      style={playerColor(g.colors[own])}
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      <AimStick
+        thrust={!!held.thrust}
+        hold={hold}
+        used={() => {
+          g.hud.stickUsed = true;
+        }}
+      />
       <div className="absolute right-5 bottom-5 flex items-end gap-4">
-        <FireButton id="touch-secondary" size="size-[72px]" on={!!held.secondary} set={(on) => hold({ secondary: on })}>{buttonName(ship, 'secondary')}</FireButton>
-        <FireButton id="touch-primary" size="size-[92px] mb-10" on={!!held.primary} set={(on) => hold({ primary: on })}>{buttonName(ship, 'primary')}</FireButton>
+        <FireButton id="touch-secondary" size="size-[72px]" on={!!held.secondary} set={(on) => hold({ secondary: on })}>
+          {buttonName(ship, 'secondary')}
+        </FireButton>
+        <FireButton id="touch-primary" size="size-[92px] mb-10" on={!!held.primary} set={(on) => hold({ primary: on })}>
+          {buttonName(ship, 'primary')}
+        </FireButton>
       </div>
       <PauseButton g={g} />
-    </div>);
+    </div>
+  );
 }
 
 /**
@@ -52,17 +73,39 @@ export function TouchControls({ g, p }: { g: Game; p: number }) {
  * another finger (the one on the stick) is down. preventDefault stops the click that a tap on its own would add.
  */
 export const PauseButton = ({ g }: { g: Game }) => (
-  <button id="touch-pause" type="button" data-keep-clear aria-label="Pause"
-          className={cx('pointer-events-auto absolute top-2.5 left-1/2 z-10 size-11 -translate-x-1/2 rounded-full border border-edge bg-space/60 text-lg font-bold', NO_GESTURES)}
-          onTouchEnd={(e) => { e.preventDefault(); if (endedOn(e)) g.pauseOrWait(); }}
-          onClick={() => g.pauseOrWait()}>II</button>);
+  <button
+    id="touch-pause"
+    type="button"
+    data-keep-clear
+    aria-label="Pause"
+    className={cx(
+      'pointer-events-auto absolute top-2.5 left-1/2 z-10 size-11 -translate-x-1/2 rounded-full border border-edge bg-space/60 text-lg font-bold',
+      NO_GESTURES,
+    )}
+    onTouchEnd={(e) => {
+      e.preventDefault();
+      if (endedOn(e)) g.pauseOrWait();
+    }}
+    onClick={() => g.pauseOrWait()}
+  >
+    II
+  </button>
+);
 
 /**
  * The aiming stick. It floats: it centres where the thumb lands in the lower
  * left of the screen (also beside a notch, up to the edge of the glass), and follows a thumb that drags past its ring. Pointing
  * sets the heading to turn to; past the inner ring it thrusts (src/settings/touch.ts does the geometry).
  */
-function AimStick({ thrust, hold, used }: { thrust: boolean; hold: (change: Partial<Stick>) => void; used: () => void }) {
+function AimStick({
+  thrust,
+  hold,
+  used,
+}: {
+  thrust: boolean;
+  hold: (change: Partial<Stick>) => void;
+  used: () => void;
+}) {
   const area = useRef<HTMLDivElement>(null);
   const finger = useRef<number | null>(null);
   const [pos, setPos] = useState<StickPosition | null>(null);
@@ -81,49 +124,108 @@ function AimStick({ thrust, hold, used }: { thrust: boolean; hold: (change: Part
     e.currentTarget.setPointerCapture?.(e.pointerId);
     place(pressStick(at(e)));
   };
-  const move = (e: ReactPointerEvent) => { if (e.pointerId === finger.current && pos) place(dragStick(pos, at(e))); };
+  const move = (e: ReactPointerEvent) => {
+    if (e.pointerId === finger.current && pos) place(dragStick(pos, at(e)));
+  };
   const up = (e: ReactPointerEvent) => {
     if (e.pointerId !== finger.current) return;
     finger.current = null;
     place(null);
   };
   return (
-    <div id="touch-stick" ref={area} className="pointer-events-auto absolute bottom-0 left-[calc(-1*var(--notch-left))] h-[75%] w-[calc(50%+var(--notch-left))]"
-         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
-      {pos
-        ? <>
-            <Ring at={pos.centre} r={STICK.ringRadius} className="border-2 border-(--pc)/60 bg-space/30" />
-            <Ring at={pos.centre} r={STICK.thrustRadius} className="border border-dashed border-(--pc)/50" />
-            <Ring at={pos.thumb} r={22} className={cx('knob border-2 border-(--pc)', thrust ? 'thrusting bg-(--pc)/60' : 'bg-space/60')} />
-          </>
-        : <div id="touch-rest" className="absolute bottom-6 left-[calc(var(--notch-left)+1.5rem)] flex flex-col items-center gap-1 opacity-60 data-over-ship:opacity-0">
-            <div className="rounded-full border-2 border-dashed border-(--pc)/60" style={{ width: STICK.ringRadius * 2, height: STICK.ringRadius * 2 }} />
-            <span className="text-2xs">Drag to aim · farther to thrust</span>
-          </div>}
-    </div>);
+    <div
+      id="touch-stick"
+      ref={area}
+      className="pointer-events-auto absolute bottom-0 left-[calc(-1*var(--notch-left))] h-[75%] w-[calc(50%+var(--notch-left))]"
+      onPointerDown={down}
+      onPointerMove={move}
+      onPointerUp={up}
+      onPointerCancel={up}
+    >
+      {pos ? (
+        <>
+          <Ring at={pos.centre} r={STICK.ringRadius} className="border-2 border-(--pc)/60 bg-space/30" />
+          <Ring at={pos.centre} r={STICK.thrustRadius} className="border border-dashed border-(--pc)/50" />
+          <Ring
+            at={pos.thumb}
+            r={22}
+            className={cx('knob border-2 border-(--pc)', thrust ? 'thrusting bg-(--pc)/60' : 'bg-space/60')}
+          />
+        </>
+      ) : (
+        <div
+          id="touch-rest"
+          className="absolute bottom-6 left-[calc(var(--notch-left)+1.5rem)] flex flex-col items-center gap-1 opacity-60 data-over-ship:opacity-0"
+        >
+          <div
+            className="rounded-full border-2 border-dashed border-(--pc)/60"
+            style={{ width: STICK.ringRadius * 2, height: STICK.ringRadius * 2 }}
+          />
+          <span className="text-2xs">Drag to aim · farther to thrust</span>
+        </div>
+      )}
+    </div>
+  );
 }
 
 /** A circle of radius `r` centred on `at`. */
 const Ring = ({ at, r, className }: { at: Point; r: number; className: string }) => (
-  <div className={cx('absolute -translate-1/2 rounded-full', className)} style={{ left: at.x, top: at.y, width: r * 2, height: r * 2 }} />);
+  <div
+    className={cx('absolute -translate-1/2 rounded-full', className)}
+    style={{ left: at.x, top: at.y, width: r * 2, height: r * 2 }}
+  />
+);
 
 /** A word with more letters than this is too wide for the smaller button, so its name is written smaller. */
 const LONGEST_WORD = 12;
 
-function FireButton({ id, size, on, set, children: name }: { id: string; size: string; on: boolean; set: (on: boolean) => void; children: string }) {
+function FireButton({
+  id,
+  size,
+  on,
+  set,
+  children: name,
+}: {
+  id: string;
+  size: string;
+  on: boolean;
+  set: (on: boolean) => void;
+  children: string;
+}) {
   const fingers = useRef(new Set<number>()); // held until the last one lifts
-  const end = (e: ReactPointerEvent) => { if (fingers.current.delete(e.pointerId) && !fingers.current.size) set(false); };
+  const end = (e: ReactPointerEvent) => {
+    if (fingers.current.delete(e.pointerId) && !fingers.current.size) set(false);
+  };
   return (
-    <div id={id} role="button"
-         className={cx('pointer-events-auto flex items-center justify-center rounded-full border-2 border-(--pc) p-1.5 text-center leading-tight font-bold aria-disabled:opacity-35',
-           name.split(/[\s-]/).some((word) => word.length > LONGEST_WORD) ? 'text-[9px] tracking-tighter' : 'text-2xs', size, on ? 'held bg-(--pc)/45' : 'bg-space/45')}
-         onPointerDown={(e) => { e.currentTarget.setPointerCapture?.(e.pointerId); fingers.current.add(e.pointerId); set(true); }}
-         onPointerUp={end} onPointerCancel={end}>{name}</div>);
+    <div
+      id={id}
+      role="button"
+      className={cx(
+        'pointer-events-auto flex items-center justify-center rounded-full border-2 border-(--pc) p-1.5 text-center leading-tight font-bold aria-disabled:opacity-35',
+        name.split(/[\s-]/).some((word) => word.length > LONGEST_WORD) ? 'text-[9px] tracking-tighter' : 'text-2xs',
+        size,
+        on ? 'held bg-(--pc)/45' : 'bg-space/45',
+      )}
+      onPointerDown={(e) => {
+        e.currentTarget.setPointerCapture?.(e.pointerId);
+        fingers.current.add(e.pointerId);
+        set(true);
+      }}
+      onPointerUp={end}
+      onPointerCancel={end}
+    >
+      {name}
+    </div>
+  );
 }
 
 /** Over everything on a touch screen held upright: the arena is wide, so ask for it sideways. */
 export const RotateNote = () => (
-  <div id="rotate-note" className="fixed inset-0 z-40 flex-col [display:none] items-center justify-center gap-3 bg-veil p-6 text-center text-xl portrait:pointer-coarse:flex">
+  <div
+    id="rotate-note"
+    className="fixed inset-0 z-40 flex-col [display:none] items-center justify-center gap-3 bg-veil p-6 text-center text-xl portrait:pointer-coarse:flex"
+  >
     <span className="text-5xl">⟳</span>
     Turn your device sideways to play.
-  </div>);
+  </div>
+);

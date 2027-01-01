@@ -15,7 +15,8 @@ export const endOf = (day: number): number => (day + 1) * DAY_MS + BEGINS_MS;
 /** The first day whose runs are still kept. */
 export const firstKept = (today: number): number => today - DAYS_KEPT + 1;
 /** The day as people call it: "Dec 24". */
-export const dayName = (day: number): string => new Date(day * DAY_MS).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+export const dayName = (day: number): string =>
+  new Date(day * DAY_MS).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 
 /** What everyone flies on a day: the leaderboard's service draws it once, so that a release halfway through the day changes nobody's opponents. */
 export interface DayRun {

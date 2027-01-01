@@ -54,7 +54,11 @@ export class StartHighlight {
    */
   constructor(color: Color, seconds: number, ringRadius: number, ringWidth: number, scale: number, diamond: boolean) {
     this.seconds = seconds;
-    this.mesh = plane(BODY, color, { uEnd: { value: ringRadius / START_RADIUS }, uW: { value: ringWidth / 2 / START_RADIUS }, uDiamond: { value: diamond ? 1 : 0 } });
+    this.mesh = plane(BODY, color, {
+      uEnd: { value: ringRadius / START_RADIUS },
+      uW: { value: ringWidth / 2 / START_RADIUS },
+      uDiamond: { value: diamond ? 1 : 0 },
+    });
     this.mesh.scale.setScalar(START_RADIUS / scale);
     this.mesh.position.z = -0.4;
   }

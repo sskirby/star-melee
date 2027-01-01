@@ -6,11 +6,11 @@ import type { Fleet } from './fleets.ts';
 
 /** One player's column of the menu. */
 export interface PlayerPick extends Fleet {
-  ship: string;          // a ship id, or RANDOM_SHIP
+  ship: string; // a ship id, or RANDOM_SHIP
   human: boolean;
   /** Player 2 is a target to practise on in a duel (MatchFlow.practising): it only drifts. Then `human` is false, and player 1 is a person. */
   target?: boolean;
-  skill: Skill;          // how well the computer flies, when it does
+  skill: Skill; // how well the computer flies, when it does
   /** The budget this player chose at this keyboard; without one theirs is the usual one, however that is tweaked. `budget` is this within the limits. Never sent online. */
   chosen?: number;
   /** Melees between two teams: which one this player is in (src/sim/sides.ts). They fly its ships then (MeleeSeating.fleets), not those of `team`. */

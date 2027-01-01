@@ -193,22 +193,34 @@ export type HostTicksMessage =
 
 /** One player's choice in the picker, as the host shows it to spectators. */
 export interface PickView {
-  ship: string; ready: boolean;
+  ship: string;
+  ready: boolean;
   /** Melees: what their team may cost, and its ships... */
-  budget?: number; team?: string[];
+  budget?: number;
+  team?: string[];
   /** ...a person's seat or a computer's, and how well that one flies... */
-  human?: boolean; skill?: Skill;
+  human?: boolean;
+  skill?: Skill;
   /** ...what they call themselves ('' if nothing), and whether their page is out of sight. */
-  name?: string; away?: boolean;
+  name?: string;
+  away?: boolean;
   /** ...and between two teams, which one they are in. */
   side?: number;
 }
 
 /** Melees between two teams: one's ships, as the host shows them, and the places of those that stay when it draws others. */
-export interface FleetView { budget: number; team: string[]; kept: number[] }
+export interface FleetView {
+  budget: number;
+  team: string[];
+  kept: number[];
+}
 
 /** Melees: who flies a ship. The computer flies for a person who is lost, too. */
-export interface PilotInfo { name: string; human: boolean; skill: Skill }
+export interface PilotInfo {
+  name: string;
+  human: boolean;
+  skill: Skill;
+}
 
 /** The session around matches (online.ts). */
 export type SessionMessage =
@@ -219,7 +231,19 @@ export type SessionMessage =
   | { type: 'ping'; ts: number }
   | { type: 'pong'; ts: number }
   /** A player's choice in the picker; `round` is how many matches the sender had begun, so a pick sent before a start is not taken as readiness for the next match, and `mode` and `arena` those its sender saw, so a "ready" that crossed a change of either is not taken either. `menu`: the sender is in the picker, not on the result screen. In a melee also what their team may cost and its ships, and `n`, a count of its sender's picks; in one between two teams these are the team's, and `terms` what they saw of both. */
-  | { type: 'pick'; ship: string; ready: boolean; round: number; mode: MatchMode; arena: ArenaChoice; menu: boolean; budget?: number; team?: string[]; n?: number; terms?: string }
+  | {
+      type: 'pick';
+      ship: string;
+      ready: boolean;
+      round: number;
+      mode: MatchMode;
+      arena: ArenaChoice;
+      menu: boolean;
+      budget?: number;
+      team?: string[];
+      n?: number;
+      terms?: string;
+    }
   /** Host: both are ready, start this match, under the config with this hash (a guest with another config ignores it). */
   | ({ type: 'start'; config: string } & StartInfo)
   /**
@@ -284,7 +308,20 @@ export type SessionMessage =
    * Host to spectators: the picker as it stands, whether the host is in it (not on the result screen), and whether the other player left and the host waits for someone to take their seat.
    * In a melee every player gets it too: `you` is the seat of whoever it is sent to (-1: none, they watch), and `round` how many matches had begun, for their picks. `heard` is the `n` of the last pick that had come from them. `fleets`: it is between two teams, with these ships, or with a `mission` for one team, and its ships. `goal`: what the two fight about.
    */
-  | { type: 'view'; mode: MatchMode; arena: ArenaChoice; menu: boolean; waiting: boolean; picks: PickView[]; you?: number; round?: number; heard?: number; fleets?: FleetView[]; mission?: MissionChoice; goal?: GoalChoice }
+  | {
+      type: 'view';
+      mode: MatchMode;
+      arena: ArenaChoice;
+      menu: boolean;
+      waiting: boolean;
+      picks: PickView[];
+      you?: number;
+      round?: number;
+      heard?: number;
+      fleets?: FleetView[];
+      mission?: MissionChoice;
+      goal?: GoalChoice;
+    }
   /**
    * Host to spectators: a match is running. `start` is what
    * the guest got, `duels` how a gauntlet's fights ended so far, and `s` the world
@@ -295,13 +332,30 @@ export type SessionMessage =
    * `taken`: in a gauntlet, what both players took before the fight it is at, each time there was something to pick.
    * `tally` is the running score before this match (packTally), which whoever comes late has not counted, nor any but the host in a melee.
    */
-  | { type: 'match'; start: StartInfo; duels: { crew: number[]; failed?: true }[]; n: number; s?: WorldState; p: boolean; by: number; goes: number; ended: boolean; round: number; tally: number[]; you?: number; taken?: [number, number][] }
+  | {
+      type: 'match';
+      start: StartInfo;
+      duels: { crew: number[]; failed?: true }[];
+      n: number;
+      s?: WorldState;
+      p: boolean;
+      by: number;
+      goes: number;
+      ended: boolean;
+      round: number;
+      tally: number[];
+      you?: number;
+      taken?: [number, number][];
+    }
   /** Host to spectators: the guest was lost in the middle of the match, which waits for them, or is back. `covered`: it goes on without them, with the computer flying their ship. */
   | { type: 'absent'; absent: boolean; covered: boolean };
 
 /** What the host sends to start a match. */
 export interface StartInfo {
-  seed: number; mode: MatchMode; ships: string[]; teams: string[][] | null;
+  seed: number;
+  mode: MatchMode;
+  ships: string[];
+  teams: string[][] | null;
   /** Its hazards and its special rule. */
   arena: ArenaChoice;
   /** The input delay the guest starts with... */
@@ -327,19 +381,57 @@ export interface StartInfo {
 export type NetMessage = HostTicksMessage | SessionMessage;
 
 /** A message as it arrives: a known type, every other field unchecked. */
-export type Received = NetMessage extends infer M ? M extends NetMessage
-  ? { type: M['type'] } & { [K in Exclude<keyof M, 'type'>]?: unknown }
-  : never : never;
+export type Received = NetMessage extends infer M
+  ? M extends NetMessage
+    ? { type: M['type'] } & { [K in Exclude<keyof M, 'type'>]?: unknown }
+    : never
+  : never;
 
 // Every type above, or it is a type error: one missing here would be dropped without a word. ('ask' is
 // left out on purpose: NetLink takes it before this is asked.)
-const TYPES = new Set<string>(Object.keys({
-  in: 1, ticks: 1, hash: 1, resync: 1, snap: 1, hello: 1, tweaks: 1, ping: 1, pong: 1, pick: 1, start: 1,
-  mode: 1, 'ask-mode': 1, 'ask-fleet': 1, arena: 1, duel: 1, bye: 1, full: 1, feed: 1, welcome: 1, watchers: 1,
-  watch: 1, view: 1, match: 1, over: 1, sit: 1, seat: 1, away: 1, absent: 1, name: 1, choose: 1, fight: 1,
-} satisfies Record<Exclude<NetMessage['type'], 'ask'>, 1>));
+const TYPES = new Set<string>(
+  Object.keys({
+    in: 1,
+    ticks: 1,
+    hash: 1,
+    resync: 1,
+    snap: 1,
+    hello: 1,
+    tweaks: 1,
+    ping: 1,
+    pong: 1,
+    pick: 1,
+    start: 1,
+    mode: 1,
+    'ask-mode': 1,
+    'ask-fleet': 1,
+    arena: 1,
+    duel: 1,
+    bye: 1,
+    full: 1,
+    feed: 1,
+    welcome: 1,
+    watchers: 1,
+    watch: 1,
+    view: 1,
+    match: 1,
+    over: 1,
+    sit: 1,
+    seat: 1,
+    away: 1,
+    absent: 1,
+    name: 1,
+    choose: 1,
+    fight: 1,
+  } satisfies Record<Exclude<NetMessage['type'], 'ask'>, 1>),
+);
 
 /** Is this data from the other browser a message we know? */
 export function isReceived(data: unknown): data is Received {
-  return typeof data === 'object' && data !== null && !Array.isArray(data) && TYPES.has((data as { type?: unknown }).type as string);
+  return (
+    typeof data === 'object' &&
+    data !== null &&
+    !Array.isArray(data) &&
+    TYPES.has((data as { type?: unknown }).type as string)
+  );
 }

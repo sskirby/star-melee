@@ -21,43 +21,76 @@ import type { TugConfig } from '../config/types.ts';
  * `side`: whose job it is, if the wreck `falls`. `wins`: how many wrecks a side has to bring in (default: one). `burns`: in a job for two
  * teams, how many have to burn up for the others to win, who also win and lose by who is left.
  */
-export interface TugPlan { side: number; spec: TugConfig; falls?: boolean; wins?: number; burns?: number }
+export interface TugPlan {
+  side: number;
+  spec: TugConfig;
+  falls?: boolean;
+  wins?: number;
+  burns?: number;
+}
 
 /** How far apart the two gates are, as a share of the arena's width: over half of it, so that the way back round the edge is the shorter one between them. */
 const APART = 0.72;
 /** How fast the wreck tumbles while nobody has it, and how fast it swings round behind whoever does, in degrees a second. */
-const TUMBLE = degrees(12), SWING = degrees(120);
+const TUMBLE = degrees(12),
+  SWING = degrees(120);
 /** How much of its speed it keeps as it bounces off the central body or a singularity. */
 const BOUNCE = 0.5;
 
 export function placeTug(world: World, plan: TugPlan): void {
-  const { arena, centralBody: body } = world, { side, spec, falls } = plan;
+  const { arena, centralBody: body } = world,
+    { side, spec, falls } = plan;
   placeWreck(world, plan);
   for (const one of new Set(world.sides)) {
     if (falls && one !== side) continue;
-    const player = world.sides.indexOf(one), left = arena.dx(body, world.ships[player]) < 0;
-    world.add(world.gates, { id: world.nextId++, kind: 'gate', goal: true, player, ...arena.pointFrom(body, radians(left ? FULL_TURN / 2 : 0), (arena.width * APART) / 2), r: spec.gate, t: 0 });
+    const player = world.sides.indexOf(one),
+      left = arena.dx(body, world.ships[player]) < 0;
+    world.add(world.gates, {
+      id: world.nextId++,
+      kind: 'gate',
+      goal: true,
+      player,
+      ...arena.pointFrom(body, radians(left ? FULL_TURN / 2 : 0), (arena.width * APART) / 2),
+      r: spec.gate,
+      t: 0,
+    });
   }
 }
 
 function placeWreck(world: World, { spec, falls }: TugPlan): void {
-  const { arena, centralBody: body, rng } = world, out = body.r + spec.radius + (falls ? spec.fallsFrom : spec.height);
+  const { arena, centralBody: body, rng } = world,
+    out = body.r + spec.radius + (falls ? spec.fallsFrom : spec.height);
   // (Half way between the sides, which start left and right: above or below, going round either way.)
-  const way = radians((rng() < 0.5 ? 0.25 : 0.75) * FULL_TURN), round = rng() < 0.5 ? 1 : -1, speed = Math.sqrt(world.GM / out) * round;
+  const way = radians((rng() < 0.5 ? 0.25 : 0.75) * FULL_TURN),
+    round = rng() < 0.5 ? 1 : -1,
+    speed = Math.sqrt(world.GM / out) * round;
   world.add(world.hulks, {
-    id: world.nextId++, kind: 'hulk', spec, ...arena.pointFrom(body, way, out), vx: -sin(way) * speed, vy: cos(way) * speed, r: spec.radius, mass: spec.mass, alive: true,
-    angle: radians(rng() * FULL_TURN), by: null, length: 0,
+    id: world.nextId++,
+    kind: 'hulk',
+    spec,
+    ...arena.pointFrom(body, way, out),
+    vx: -sin(way) * speed,
+    vy: cos(way) * speed,
+    r: spec.radius,
+    mass: spec.mass,
+    alive: true,
+    angle: radians(rng() * FULL_TURN),
+    by: null,
+    length: 0,
   });
 }
 
 /** How many wrecks this side has brought in, or, if it is there to stop that, how many have burned up. */
-export const towedIn = ({ towed }: Pick<World, 'towed'>, side: number): number => towed.filter((one) => one === side).length;
+export const towedIn = ({ towed }: Pick<World, 'towed'>, side: number): number =>
+  towed.filter((one) => one === side).length;
 
 /** The gate that this side has to tow the wreck to. */
-export const goalOf = (world: Pick<World, 'gates' | 'sides'>, side: number): Gate | undefined => world.gates.find((g) => g.goal && world.sides[g.player] === side);
+export const goalOf = (world: Pick<World, 'gates' | 'sides'>, side: number): Gate | undefined =>
+  world.gates.find((g) => g.goal && world.sides[g.player] === side);
 
 /** The ship that has the wreck on its line. */
-export const towerOf = (world: Pick<World, 'ships'>, { by }: Hulk): Ship | undefined => (by === null ? undefined : world.ships.find((s) => s.id === by && s.alive));
+export const towerOf = (world: Pick<World, 'ships'>, { by }: Hulk): Ship | undefined =>
+  by === null ? undefined : world.ships.find((s) => s.id === by && s.alive);
 
 /** How much of a push the ship still feels with the wreck behind it: 1 without. */
 export function shareOfPush(world: World, s: Ship): number {
@@ -67,7 +100,9 @@ export function shareOfPush(world: World, s: Ship): number {
 
 export function updateTug(world: World): void {
   for (const h of world.hulks) {
-    const { arena, centralBody: body, dt } = world, { spec } = h, tower = towerOf(world, h);
+    const { arena, centralBody: body, dt } = world,
+      { spec } = h,
+      tower = towerOf(world, h);
     if (h.by !== null && (!tower || arena.distance(h, tower) > spec.snaps)) letGo(world, h);
     if (h.by === null) hook(world, h);
     const by = towerOf(world, h);
@@ -76,7 +111,8 @@ export function updateTug(world: World): void {
     world.integrate(h, true);
     if (by) {
       tighten(world, by, h, h.length, 0);
-      const off = normAngle(arena.bearing(h, by) - h.angle), most = turnIn(SWING, dt);
+      const off = normAngle(arena.bearing(h, by) - h.angle),
+        most = turnIn(SWING, dt);
       h.angle = turned(h.angle, within(off, most) ? off : times(most, Math.sign(off)));
     } else h.angle = turned(h.angle, turnIn(TUMBLE, dt));
     if (world.tug!.falls && arena.touching(h, body)) burnUp(world, h);
@@ -89,10 +125,14 @@ export function updateTug(world: World): void {
 
 /** The nearest ship that comes close to it has it, if its side has a gate to take it to. */
 function hook(world: World, h: Hulk): void {
-  let best: Ship | undefined, nearest = Infinity;
+  let best: Ship | undefined,
+    nearest = Infinity;
   for (const s of world.ships) {
     const d = world.arena.distance(s, h);
-    if (s.alive && d < Math.min(nearest, h.r + s.r + h.spec.reach) && goalOf(world, s.side)) { best = s; nearest = d; }
+    if (s.alive && d < Math.min(nearest, h.r + s.r + h.spec.reach) && goalOf(world, s.side)) {
+      best = s;
+      nearest = d;
+    }
   }
   if (!best) return;
   h.by = best.id;
@@ -135,7 +175,8 @@ function burnUp(world: World, h: Hulk): void {
   h.alive = false;
   world.emit({ type: 'explosion', x: h.x, y: h.y, size: h.r * 4, color: h.spec.color, what: 'ship' });
   if (world.endTimer !== null) return;
-  const others = world.sides.find((side) => side !== world.tug!.side) ?? -1, { burns } = world.tug!;
+  const others = world.sides.find((side) => side !== world.tug!.side) ?? -1,
+    { burns } = world.tug!;
   if (burns && !scored(world, others, burns)) return;
   world.towedBy = burns ? others : -1;
   flyOff(world, others);

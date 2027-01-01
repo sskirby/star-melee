@@ -10,7 +10,9 @@ import { NET } from './net.set-up.ts'; // (it also has time pass only when a tes
 function codeBox() {
   const lobby = new OnlineLobby({ config: { net: NET }, render() {}, setOverlay() {} } as never);
   const asked: string[] = [];
-  lobby.join = async (code) => { asked.push(code); };
+  lobby.join = async (code) => {
+    asked.push(code);
+  };
   const submit = (typed?: string) => {
     if (typed !== undefined) lobby.setJoinCode(typed);
     lobby.submit();
@@ -44,7 +46,11 @@ test('a code from an invite link is looked up at any length, pasted or followed,
 test('Join on a code of the wrong length drops the connection still being made', () => {
   const { lobby, submit } = codeBox();
   let closed = false;
-  lobby.pending = { close: () => { closed = true; } } as unknown as NetLink;
+  lobby.pending = {
+    close: () => {
+      closed = true;
+    },
+  } as unknown as NetLink;
   submit('abc');
   assert.deepEqual([closed, lobby.pending], [true, null]);
 });

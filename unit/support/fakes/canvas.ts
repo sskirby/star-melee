@@ -3,7 +3,9 @@
 
 /** Stands in for a canvas's getContext: takes what is drawn and forgets it. */
 export const pictureless = () => ({
-  fillStyle: '', fillRect() {}, putImageData() {},
+  fillStyle: '',
+  fillRect() {},
+  putImageData() {},
   createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }),
   createRadialGradient: () => ({ addColorStop() {} }),
 });

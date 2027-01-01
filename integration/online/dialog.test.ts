@@ -16,21 +16,33 @@ import { PROTOCOL_VERSION, type NetMessage, type StartInfo, SPECTATOR } from '..
 import type { Game } from '../../src/app/main.ts';
 import { newId } from '../../src/maths/util.ts';
 
-NetLink.prototype.load = async function (this: NetLink) { this.onStage('library'); return FakePeer as unknown as typeof PeerType; };
+NetLink.prototype.load = async function (this: NetLink) {
+  this.onStage('library');
+  return FakePeer as unknown as typeof PeerType;
+};
 let draws = 0;
 mock.method(crypto, 'getRandomValues', (a: Uint32Array) => a.fill(++draws)); // each room code and seat token its own
 mock.method(console, 'error', () => {}); // (a join that fails is written there too)
-beforeEach(() => { FakePeer.made = []; clearReports(); });
+beforeEach(() => {
+  FakePeer.made = [];
+  clearReports();
+});
 
 /** What was set going gets done: the server answers, a join takes its next step. */
 const settle = () => new Promise((r) => setImmediate(r));
 /** This much time goes by. */
-async function later(ms: number) { wait(ms); await settle(); }
+async function later(ms: number) {
+  wait(ms);
+  await settle();
+}
 /** The connection to the matchmaking server made last. */
 const peer = () => FakePeer.made.at(-1)!;
 /** This player's connection to the host, tried last. */
 const conn = () => peer().conns[0];
-const peerError = (type: string) => { peer().emit('error', { type, message: 'gone' }); return settle(); };
+const peerError = (type: string) => {
+  peer().emit('error', { type, message: 'gone' });
+  return settle();
+};
 const status = (p: BareGame) => p.text('online-status');
 const isError = (p: BareGame) => p.html('id="online-status"').includes('text-error');
 const address = () => location.pathname + location.search;
@@ -61,7 +73,10 @@ async function hosting() {
   return p;
 }
 /** The Host a game button. */
-async function host(p: BareGame) { void p.game.lobby.host(); await settle(); }
+async function host(p: BareGame) {
+  void p.game.lobby.host();
+  await settle();
+}
 
 test('leaving the page while a room waits for its first guest loses something', async () => {
   const p = await hosting();
@@ -88,13 +103,27 @@ async function letIn(p: BareGame, back = false) {
   assert.ok(p.game.online);
   return ask.token;
 }
-const hello = (game: Game, more: object = {}) => ({ type: 'hello', v: PROTOCOL_VERSION, config: game.online!.configHash, n: 0, ...more });
+const hello = (game: Game, more: object = {}) => ({
+  type: 'hello',
+  v: PROTOCOL_VERSION,
+  config: game.online!.configHash,
+  n: 0,
+  ...more,
+});
 
 /** A match as the host starts it. */
 function start({ config: { ships, net } }: Game): StartInfo {
-  const [a, , c] = ships.map((s) => s.id), { adaptiveDelay, minInputDelayMs, maxInputDelayMs, delayMarginMs, delayWindowSeconds } = net;
+  const [a, , c] = ships.map((s) => s.id),
+    { adaptiveDelay, minInputDelayMs, maxInputDelayMs, delayMarginMs, delayWindowSeconds } = net;
   return {
-    seed: 1, mode: 'duel', ships: [a, c], teams: null, arena: { hazards: 'normal', rule: null }, delayTicks: 6, hashEvery: 60, countdown: 0,
+    seed: 1,
+    mode: 'duel',
+    ships: [a, c],
+    teams: null,
+    arena: { hazards: 'normal', rule: null },
+    delayTicks: 6,
+    hashEvery: 60,
+    countdown: 0,
     tune: { adaptiveDelay, minInputDelayMs, maxInputDelayMs, delayMarginMs, delayWindowSeconds },
   };
 }
@@ -103,18 +132,31 @@ function start({ config: { ships, net } }: Game): StartInfo {
 function connected(p: BareGame, me: number, code = 'ABCDE') {
   const [link, other] = connection();
   p.game.connectOnline(link, me, code);
-  return { link, says: (m: object) => { other.send(m as NetMessage); other.deliver(); } };
+  return {
+    link,
+    says: (m: object) => {
+      other.send(m as NetMessage);
+      other.deliver();
+    },
+  };
 }
 
 test('an online message that comes out of turn is logged, once, with who got it and where their game stood', async () => {
-  const p = await openGame(), { says } = connected(p, 1);
+  const p = await openGame(),
+    { says } = connected(p, 1);
   for (let i = 0; i < 3; i++) says({ type: 'duel', k: 0, crew: [3, 0] });
   await settle();
-  assert.deepEqual(logs, [{ line: 'online message out of turn: duel', attributes: { message_type: 'duel', role: 'join', state: 'menu', mode: 'duel' } }]);
+  assert.deepEqual(logs, [
+    {
+      line: 'online message out of turn: duel',
+      attributes: { message_type: 'duel', role: 'join', state: 'menu', mode: 'duel' },
+    },
+  ]);
 });
 
 const LOST = 'Lost the connection, so getting you back into the game.';
-const THERE = '/?join=QWXYZ&notelemetry=1', GONE = '/?notelemetry=1';
+const THERE = '/?join=QWXYZ&notelemetry=1',
+  GONE = '/?notelemetry=1';
 /** A player who has followed an invite, and the game is trying its room. */
 async function followedInvite() {
   const p = await openGame();
@@ -130,18 +172,18 @@ async function playingFromInvite() {
   return p;
 }
 
-test('an invite link\'s code stays in the address while its room is tried', async () => {
+test("an invite link's code stays in the address while its room is tried", async () => {
   const p = await followedInvite();
   assert.equal(status(p), 'Connecting to the host...');
   assert.equal(address(), THERE);
 });
 
-test('Cancel takes an invite\'s code out of the address', async () => {
+test("Cancel takes an invite's code out of the address", async () => {
   (await followedInvite()).game.leaveOnline();
   assert.equal(address(), GONE);
 });
 
-test('an invite\'s code leaves the address once its room is gone', async () => {
+test("an invite's code leaves the address once its room is gone", async () => {
   const p = await followedInvite();
   await peerError('peer-unavailable');
   assert.ok(status(p).includes('No game with that code'), status(p));
@@ -149,7 +191,7 @@ test('an invite\'s code leaves the address once its room is gone', async () => {
 });
 
 // The room may still be there.
-test('with no way through to an invite\'s room, its code stays in the address for a reload to try again', async () => {
+test("with no way through to an invite's room, its code stays in the address for a reload to try again", async () => {
   const p = await followedInvite();
   conn().emit('error', { type: 'negotiation-failed', message: '' });
   await settle();
@@ -157,7 +199,7 @@ test('with no way through to an invite\'s room, its code stays in the address fo
   assert.equal(address(), THERE);
 });
 
-test('an invite\'s code stays while the same room is tried again, and leaves for another', async () => {
+test("an invite's code stays while the same room is tried again, and leaves for another", async () => {
   const p = await followedInvite();
   await join(p, 'qwxyz');
   assert.equal(address(), THERE);
@@ -165,19 +207,19 @@ test('an invite\'s code stays while the same room is tried again, and leaves for
   assert.equal(address(), GONE);
 });
 
-test('hosting instead takes an invite\'s code out of the address', async () => {
+test("hosting instead takes an invite's code out of the address", async () => {
   const p = await followedInvite();
   await host(p);
   assert.equal(p.shows('room-code'), true);
   assert.equal(address(), GONE);
 });
 
-test('an invite\'s code stays for as long as the game that it led to', async () => {
+test("an invite's code stays for as long as the game that it led to", async () => {
   await playingFromInvite();
   assert.equal(address(), THERE);
 });
 
-test('an invite\'s code leaves the address once the other player has left the game', async () => {
+test("an invite's code leaves the address once the other player has left the game", async () => {
   const p = await playingFromInvite();
   conn().emit('data', { type: 'bye' });
   p.assertSays('toast', 'Your opponent left the game.');
@@ -185,8 +227,9 @@ test('an invite\'s code leaves the address once the other player has left the ga
 });
 
 // The host's room stays open: a reload gets back in.
-test('a guest who loses the connection in the picker keeps the invite\'s code in the address', async () => {
-  const p = await followedInvite(), [link] = connection();
+test("a guest who loses the connection in the picker keeps the invite's code in the address", async () => {
+  const p = await followedInvite(),
+    [link] = connection();
   p.game.lobby.connected(link as unknown as NetLink, 1, 'QWXYZ');
   link.onClose();
   assert.equal(p.text('toast'), 'Lost the connection to your opponent.');
@@ -211,9 +254,13 @@ async function lostHost() {
   return p;
 }
 /** What was asked for on the connection tried last. */
-async function asked() { conn().opens(); await settle(); return conn().sent[0] as { type: string; watch?: boolean }; }
+async function asked() {
+  conn().opens();
+  await settle();
+  return conn().sent[0] as { type: string; watch?: boolean };
+}
 
-test('a spectator has the room\'s code in the address, so that a reload leads back', async () => {
+test("a spectator has the room's code in the address, so that a reload leads back", async () => {
   await watching();
   assert.equal(address(), '/?join=ABCDE');
 });
@@ -236,8 +283,10 @@ test('a spectator who takes the seat asks to play', async () => {
   assert.equal((await asked()).watch, undefined);
 });
 
-test('a guest cut off in mid-fight keeps the invite\'s code, also after leaving the page and coming Back', async () => {
-  const p = await followedInvite(), { game } = p, [link] = connection();
+test("a guest cut off in mid-fight keeps the invite's code, also after leaving the page and coming Back", async () => {
+  const p = await followedInvite(),
+    { game } = p,
+    [link] = connection();
   game.lobby.connected(link as unknown as NetLink, 1, 'QWXYZ');
   game.state = 'playing';
   link.onClose();
@@ -255,7 +304,8 @@ async function noWayThrough() {
 }
 
 test('a join with no way through to the host says what to try, as an error', async () => {
-  const p = await noWayThrough(), said = status(p);
+  const p = await noWayThrough(),
+    said = status(p);
   assert.ok(said.includes('Could not open a direct connection') && said.includes('phone hotspot'), said);
   assert.equal(isError(p), true);
 });
@@ -268,7 +318,10 @@ test('a failed join leaves the box and Host a game to try again', async () => {
 test('a join with no way through is counted, and logged with the step it failed at', async () => {
   const p = await noWayThrough();
   assert.deepEqual(counted, ['online/failed/join/connect/negotiation-failed']);
-  assert.deepEqual(logs.map(({ line, attributes }) => [line, attributes]), [[status(p), { where: 'online', role: 'join', stage: 'connect', kind: 'negotiation-failed' }]]);
+  assert.deepEqual(
+    logs.map(({ line, attributes }) => [line, attributes]),
+    [[status(p), { where: 'online', role: 'join', stage: 'connect', kind: 'negotiation-failed' }]],
+  );
   assert.deepEqual(errors, []);
 });
 
@@ -280,22 +333,32 @@ test('a join of a room that is not there is logged as the player was told, and i
   assert.equal(status(p), NO_GAME);
 });
 
-test('a join that fails as players can\'t mend is an error, each time for its own kind', async () => {
+test("a join that fails as players can't mend is an error, each time for its own kind", async () => {
   const p = await openGame();
   p.game.lobby.open();
   for (const type of ['webrtc', 'invalid-key', 'something-new']) {
     await join(p, 'abcde');
     await peerError(type);
   }
-  assert.deepEqual([logs.length, errors.map(({ err, tags }) => [err.name, tags.stage, tags.kind])], [0, [
-    ['JoinError', 'connect', 'webrtc'], ['JoinError', 'connect', 'invalid-key'], ['JoinError', 'connect', 'something-new'],
-  ]]);
+  assert.deepEqual(
+    [logs.length, errors.map(({ err, tags }) => [err.name, tags.stage, tags.kind])],
+    [
+      0,
+      [
+        ['JoinError', 'connect', 'webrtc'],
+        ['JoinError', 'connect', 'invalid-key'],
+        ['JoinError', 'connect', 'something-new'],
+      ],
+    ],
+  );
 });
 
 /** A join, with the matchmaking server answering as `server` does, that has had all its time. */
 async function timedOut(t: TestContext, server = FakePeer.server) {
   const usual = FakePeer.server;
-  t.after(() => { FakePeer.server = usual; });
+  t.after(() => {
+    FakePeer.server = usual;
+  });
   FakePeer.server = server;
   const p = await openGame();
   p.game.lobby.open();
@@ -331,7 +394,8 @@ test('reaching the host takes a while: the dialog says it is still trying', asyn
 
 /** A host whose room has lost the matchmaking server. */
 async function serverLost() {
-  const p = await hosting(), room = peer();
+  const p = await hosting(),
+    room = peer();
   room.drop();
   return { p, room };
 }
@@ -374,13 +438,16 @@ test('a room lost with its code is counted', async () => {
 const onlineAs = ({ game }: BareGame) => game.online && (game.online.waiting ? 'waiting' : 'playing');
 /** A host whose guest has just joined. `code` and `link`: what the room had. */
 async function guestJoined() {
-  const p = await hosting(), code = p.text('room-code'), link = p.html('id="invite-link"');
+  const p = await hosting(),
+    code = p.text('room-code'),
+    link = p.html('id="invite-link"');
   const first = await knock();
   return { p, code, link, first };
 }
 /** The same with a spectator too, who plays by the host's config. */
 async function alsoWatched() {
-  const m = await guestJoined(), watcher = await knock();
+  const m = await guestJoined(),
+    watcher = await knock();
   watcher.emit('data', hello(m.p.game));
   watcher.emit('data', { type: 'watch' });
   return { ...m, watcher };
@@ -394,7 +461,8 @@ async function guestLeft() {
 }
 /** The same after the next guest came, the matchmaking server was lost, and they left too. */
 async function nextLeftWithoutServer() {
-  const m = await guestLeft(), next = await knock();
+  const m = await guestLeft(),
+    next = await knock();
   peer().drop();
   next.emit('data', { type: 'bye' });
   return m;
@@ -426,7 +494,10 @@ test('whoever joins a room that has its guest watches', async () => {
 test('when the guest leaves, the host waits in the dialog with the same code and link', async () => {
   const { p, code, link } = await guestLeft();
   assert.equal(onlineAs(p), 'waiting');
-  assert.equal(status(p), 'Your opponent left the game. Your room is still open: waiting for someone to join with the same code...');
+  assert.equal(
+    status(p),
+    'Your opponent left the game. Your room is still open: waiting for someone to join with the same code...',
+  );
   assert.deepEqual([p.text('room-code'), p.html('id="invite-link"')], [code, link]);
   assert.equal(p.shows('net-info'), false);
 });
@@ -443,8 +514,9 @@ test('a spectator of a room that waits for its next guest sees nobody ready', as
   assert.deepEqual([type, waiting, picks.map((pick) => pick.ready)], ['view', true, [false, false]]);
 });
 
-test('whoever joins next gets the guest\'s seat, and plays', async () => {
-  const { p } = await guestLeft(), next = await knock();
+test("whoever joins next gets the guest's seat, and plays", async () => {
+  const { p } = await guestLeft(),
+    next = await knock();
   assert.equal(onlineAs(p), 'playing');
   assert.equal(p.shows('menu'), true);
   assert.deepEqual(types(next).slice(0, 2), ['welcome', 'hello']);
@@ -452,7 +524,12 @@ test('whoever joins next gets the guest\'s seat, and plays', async () => {
 
 test('a guest who leaves while the matchmaking server is gone leaves a host whom nobody can join until it is back', async () => {
   const { p } = await nextLeftWithoutServer();
-  assert.ok(status(p).startsWith('Your opponent left the game. Lost touch with the matchmaking server, so nobody can join right now'), status(p));
+  assert.ok(
+    status(p).startsWith(
+      'Your opponent left the game. Lost touch with the matchmaking server, so nobody can join right now',
+    ),
+    status(p),
+  );
   peer().emit('open');
   assert.equal(status(p), 'Waiting for your opponent to join...');
 });
@@ -471,7 +548,8 @@ test('the spectator of a room whose code died is told goodbye', async () => {
 const copyButton = (p: BareGame) => p.html('id="btn-copy-link"');
 /** A host who pressed Esc in the match as the guest left, in the same frame before, and again just after. */
 async function escAsGuestLeft() {
-  const p = await hosting(), guest = await knock();
+  const p = await hosting(),
+    guest = await knock();
   p.down('Escape');
   p.up('Escape');
   guest.emit('data', { type: 'bye' });
@@ -503,7 +581,9 @@ test('an Esc a moment after the guest has left closes the room', async () => {
 });
 
 test('a spectator told that the seat is free joins again, with the same code', async () => {
-  const p = await openGame(), { game } = p, [link, host] = connection();
+  const p = await openGame(),
+    { game } = p,
+    [link, host] = connection();
   goTo('/?join=QWXYZ&notelemetry=1');
   host.send({ type: 'seat', free: true });
   host.deliver(); // already there as its session begins
@@ -515,9 +595,18 @@ test('a spectator told that the seat is free joins again, with the same code', a
 
 /** A spectator. `view`: the host's picker arrives, saying whether it waits for a player. */
 async function spectating() {
-  const p = await openGame(), { game } = p, { link, says } = connected(p, SPECTATOR, 'QWXYZ');
+  const p = await openGame(),
+    { game } = p,
+    { link, says } = connected(p, SPECTATOR, 'QWXYZ');
   const view = (waiting: boolean) => {
-    says({ type: 'view', mode: 'duel', arena: { hazards: 'normal', rule: null }, menu: true, waiting, picks: game.picks.map(({ ship, budget, team }) => ({ ship, ready: false, budget, team })) });
+    says({
+      type: 'view',
+      mode: 'duel',
+      arena: { hazards: 'normal', rule: null },
+      menu: true,
+      waiting,
+      picks: game.picks.map(({ ship, budget, team }) => ({ ship, ready: false, budget, team })),
+    });
     wait(100); // (it draws the host's picker only so often)
   };
   return { p, game, link, says, view };
@@ -566,11 +655,15 @@ test('a spectator can ask for a seat again, and joins as the player with the sam
 
 /** A host with a spectator, whose guest has left and who then pressed Cancel. `late`: someone who joined just then. */
 async function cancelled() {
-  const p = await hosting(), room = peer(), guest = await knock(), watcher = await knock();
+  const p = await hosting(),
+    room = peer(),
+    guest = await knock(),
+    watcher = await knock();
   guest.emit('data', { type: 'bye' });
   assert.equal(p.shows('room-code'), true);
   p.game.leaveOnline();
-  const stillOpen = !room.destroyed, late = await knock();
+  const stillOpen = !room.destroyed,
+    late = await knock();
   return { p, room, watcher, late, stillOpen };
 }
 
@@ -594,18 +687,24 @@ test('someone who joins just as the host cancels is not let in', async () => {
 });
 
 test('a host hears when someone could not get through, and keeps waiting (counted, not reported as an error)', async () => {
-  const p = await hosting(), c = new FakeConn();
+  const p = await hosting(),
+    c = new FakeConn();
   peer().emit('connection', c);
   c.emit('error', { type: 'negotiation-failed', message: 'failed' }); // as when there is no route between the two networks
   await settle();
-  assert.ok(status(p).includes('Someone tried to join, but their connection never opened') && status(p).includes('Still waiting'), status(p));
+  assert.ok(
+    status(p).includes('Someone tried to join, but their connection never opened') &&
+      status(p).includes('Still waiting'),
+    status(p),
+  );
   assert.equal(p.shows('room-code'), true);
   // From the host's side a joiner who gave up looks the same as a blocked network: only counted.
   assert.deepEqual([counted, errors], [['online/hosting', 'online/knock-failed/negotiation-failed'], []]);
 });
 
 test('a second knock while the first has not opened takes the seat: the joiner who tried again is let in, not told "full"', async () => {
-  const p = await hosting(), first = new FakeConn();
+  const p = await hosting(),
+    first = new FakeConn();
   peer().emit('connection', first); // never opens: they gave up
   const second = await knock();
   assert.ok(p.game.online);
@@ -615,18 +714,22 @@ test('a second knock while the first has not opened takes the seat: the joiner w
 /** What this player tells the usage service of online games from here on. */
 function stepsOf(p: BareGame): [string, string][] {
   const steps: [string, string][] = [];
-  p.game.sendOnlineStep = (s) => { steps.push([s.step_name, s.step_reason]); };
+  p.game.sendOnlineStep = (s) => {
+    steps.push([s.step_name, s.step_reason]);
+  };
   return steps;
 }
 
 test('a room that opens is told as a step', async () => {
-  const p = await openGame(), steps = stepsOf(p);
+  const p = await openGame(),
+    steps = stepsOf(p);
   await host(p);
   assert.deepEqual(steps, [['room-opened', 'new']]);
 });
 
 test('a knock that never got through is told as a step', async () => {
-  const p = await hosting(), steps = stepsOf(p);
+  const p = await hosting(),
+    steps = stepsOf(p);
   const c = new FakeConn();
   peer().emit('connection', c);
   c.emit('error', { type: 'negotiation-failed', message: 'failed' });
@@ -635,51 +738,59 @@ test('a knock that never got through is told as a step', async () => {
 });
 
 test('a code that leads nowhere is told as a step', async () => {
-  const p = await joining(), steps = stepsOf(p);
+  const p = await joining(),
+    steps = stepsOf(p);
   await peerError('peer-unavailable');
   assert.deepEqual(steps, [['connecting-failed', 'connect-peer-unavailable']]);
 });
 
 test('a join that the player gave up is told as a step', async () => {
-  const p = await joining(), steps = stepsOf(p);
+  const p = await joining(),
+    steps = stepsOf(p);
   p.game.leaveOnline();
   assert.deepEqual(steps, [['connecting-given-up', 'connect']]);
 });
 
 test('a host who gives up waiting is told as a step', async () => {
-  const p = await hosting(), steps = stepsOf(p);
+  const p = await hosting(),
+    steps = stepsOf(p);
   p.game.leaveOnline();
   assert.deepEqual(steps, [['connecting-given-up', 'waiting']]);
 });
 
 test('a host who leaves the room after a guest has gone is told once', async () => {
-  const { p } = await guestLeft(), steps = stepsOf(p);
+  const { p } = await guestLeft(),
+    steps = stepsOf(p);
   p.game.leaveOnline();
   assert.deepEqual(steps, [['left', 'not-applicable']]);
 });
 
 test('a host whose page closes while they wait is told as a step', async () => {
-  const p = await hosting(), steps = stepsOf(p);
+  const p = await hosting(),
+    steps = stepsOf(p);
   p.leave();
   assert.deepEqual(steps, [['connecting-given-up', 'page-closed']]);
 });
 
 test('no code in the box is not told as a failure to connect', async () => {
-  const p = await openGame(), steps = stepsOf(p);
+  const p = await openGame(),
+    steps = stepsOf(p);
   p.game.lobby.open();
   await join(p, '');
   assert.deepEqual(steps, []);
 });
 
 test('a guest who is let in is told as new', async () => {
-  const p = await joining(), steps = stepsOf(p);
+  const p = await joining(),
+    steps = stepsOf(p);
   await letIn(p);
   p.game.onlineLog.isIn(newId()); // (the host's hello says it)
   assert.deepEqual(steps, [['joined', 'new']]);
 });
 
 test('a guest whose page reloaded and who has their seat again is told as back', async () => {
-  const p = await joining(), steps = stepsOf(p);
+  const p = await joining(),
+    steps = stepsOf(p);
   await letIn(p, true);
   p.game.onlineLog.isIn(newId()); // (the host's hello says it)
   assert.deepEqual(steps, [['joined', 'came-back']]);
@@ -694,31 +805,39 @@ async function returning(): Promise<BareGame> {
 }
 
 test('a guest who gives up getting back in is told as a step', async () => {
-  const p = await returning(), steps = stepsOf(p);
+  const p = await returning(),
+    steps = stepsOf(p);
   p.game.leaveOnline();
   assert.deepEqual(steps, [['not-back', 'given-up']]);
 });
 
 test('a guest who hosts instead of getting back in has given that up', async () => {
-  const p = await returning(), steps = stepsOf(p);
+  const p = await returning(),
+    steps = stepsOf(p);
   await host(p);
-  assert.deepEqual(steps, [['not-back', 'given-up'], ['room-opened', 'new']]);
+  assert.deepEqual(steps, [
+    ['not-back', 'given-up'],
+    ['room-opened', 'new'],
+  ]);
 });
 
 test('a guest who joins another room instead of getting back in has given that up', async () => {
-  const p = await returning(), steps = stepsOf(p);
+  const p = await returning(),
+    steps = stepsOf(p);
   await join(p, 'fghjk');
   assert.deepEqual(steps, [['not-back', 'given-up']]);
 });
 
 test('a guest who types half a code instead of getting back in has given that up', async () => {
-  const p = await returning(), steps = stepsOf(p);
+  const p = await returning(),
+    steps = stepsOf(p);
   await join(p, 'fgh');
   assert.deepEqual(steps, [['not-back', 'given-up']]);
 });
 
 test('a guest who presses Join for the room they are getting back into has not given up', async () => {
-  const p = await returning(), steps = stepsOf(p);
+  const p = await returning(),
+    steps = stepsOf(p);
   await join(p, 'abcde');
   await letIn(p, true);
   p.game.onlineLog.isIn(newId()); // (the host's hello says it)
@@ -726,17 +845,24 @@ test('a guest who presses Join for the room they are getting back into has not g
 });
 
 test('a guest who presses Join to get back in, in vain, is told of under the id of the room', async () => {
-  const p = await returning(), rooms: (string | null)[] = [], room = newId();
+  const p = await returning(),
+    rooms: (string | null)[] = [],
+    room = newId();
   p.game.onlineLog.isIn(room);
-  p.game.sendOnlineStep = (s) => { rooms.push(s.shared_online_room_id); };
+  p.game.sendOnlineStep = (s) => {
+    rooms.push(s.shared_online_room_id);
+  };
   await join(p, 'abcde');
   await peerError('peer-unavailable');
   assert.deepEqual(rooms, [room]);
 });
 
-test('a spectator who can\'t get back in is told as one', async () => {
-  const p = await openGame(), roles: string[] = [];
-  p.game.sendOnlineStep = (s) => { roles.push(s.browser_role); };
+test("a spectator who can't get back in is told as one", async () => {
+  const p = await openGame(),
+    roles: string[] = [];
+  p.game.sendOnlineStep = (s) => {
+    roles.push(s.browser_role);
+  };
   p.game.lobby.watched = 'ABCDE';
   p.game.lobby.comeBack('abcde');
   await settle();
@@ -745,14 +871,19 @@ test('a spectator who can\'t get back in is told as one', async () => {
 });
 
 test('a guest who is back in, and leaves later, did not give up', async () => {
-  const p = await returning(), steps = stepsOf(p);
+  const p = await returning(),
+    steps = stepsOf(p);
   await letIn(p, true);
   p.game.leaveOnline();
-  assert.deepEqual(steps, [['joined', 'came-back'], ['left', 'not-applicable']]);
+  assert.deepEqual(steps, [
+    ['joined', 'came-back'],
+    ['left', 'not-applicable'],
+  ]);
 });
 
-test('a guest who can\'t get back in is told as a step', async () => {
-  const p = await openGame(), steps = stepsOf(p);
+test("a guest who can't get back in is told as a step", async () => {
+  const p = await openGame(),
+    steps = stepsOf(p);
   p.game.lobby.comeBack('abcde', 0);
   await settle();
   await peerError('peer-unavailable');
@@ -767,22 +898,26 @@ test('a guest on the way to another room does not tell of it as the last one', a
   assert.equal(p.game.onlineLog.room, null);
 });
 
-for (const me of [0, 1]) test(`a page that the browser keeps for Back tells once that player ${me} left`, async () => {
-  const p = await openGame(), steps = stepsOf(p);
-  connected(p, me);
-  p.leave(true);
-  assert.deepEqual(steps, [['left', 'page-closed']]);
-});
+for (const me of [0, 1])
+  test(`a page that the browser keeps for Back tells once that player ${me} left`, async () => {
+    const p = await openGame(),
+      steps = stepsOf(p);
+    connected(p, me);
+    p.leave(true);
+    assert.deepEqual(steps, [['left', 'page-closed']]);
+  });
 
 test('a page that closes in an online game says so', async () => {
-  const p = await openGame(), steps = stepsOf(p);
+  const p = await openGame(),
+    steps = stepsOf(p);
   connected(p, 0);
   p.leave();
   assert.deepEqual(steps, [['left', 'page-closed']]);
 });
 
-test('a room keeps its id over a reload of the host\'s page', async () => {
-  const p = await hosting(), { room } = p.game.onlineLog;
+test("a room keeps its id over a reload of the host's page", async () => {
+  const p = await hosting(),
+    { room } = p.game.onlineLog;
   p.leave();
   const again = await reopened(takeRoomToReopen()!);
   assert.ok(room);
@@ -790,10 +925,17 @@ test('a room keeps its id over a reload of the host\'s page', async () => {
 });
 
 test('a room that gets another code after a reload is another room', async (t) => {
-  const p = await hosting(), { room } = p.game.onlineLog;
+  const p = await hosting(),
+    { room } = p.game.onlineLog;
   p.leave();
-  const kept = takeRoomToReopen() as RoomToReopen, again = await openGame(), steps = stepsOf(again);
-  t.mock.method(FakePeer, 'server', (one: FakePeer) => (one.id!.toLowerCase().endsWith(kept.code.toLowerCase()) ? one.emit('error', { type: 'unavailable-id', message: 'taken' }) : one.emit('open')));
+  const kept = takeRoomToReopen() as RoomToReopen,
+    again = await openGame(),
+    steps = stepsOf(again);
+  t.mock.method(FakePeer, 'server', (one: FakePeer) =>
+    one.id!.toLowerCase().endsWith(kept.code.toLowerCase())
+      ? one.emit('error', { type: 'unavailable-id', message: 'taken' })
+      : one.emit('open'),
+  );
   void again.game.lobby.host(kept);
   for (let i = 0; i < 40 && !steps.length; i++) await later(1000);
   assert.deepEqual(steps, [['room-opened', 'after-reload-new-code']]);
@@ -815,7 +957,10 @@ test('Cancel while a join is still trying counts as giving up, once', async () =
   assert.deepEqual(counted, ['online/gave-up/join/connect']);
 });
 
-for (const [what, typed, says] of [['no code', '', 'Type the room code'], ['a code of three letters', 'abc', 'A room code has 5 letters and digits.']]) {
+for (const [what, typed, says] of [
+  ['no code', '', 'Type the room code'],
+  ['a code of three letters', 'abc', 'A room code has 5 letters and digits.'],
+]) {
   test(`${what} is not looked up, and the dialog says what a code is`, async () => {
     const p = await openGame();
     p.game.lobby.open();
@@ -828,22 +973,38 @@ for (const [what, typed, says] of [['no code', '', 'Type the room code'], ['a co
 }
 
 test('an error on a connection in use is reported, once for each kind, with who had it: a dropped connection in the logs', async () => {
-  const p = await openGame(), { link } = connected(p, 0), [watcher] = connection();
+  const p = await openGame(),
+    { link } = connected(p, 0),
+    [watcher] = connection();
   p.game.online!.addSpectator(watcher);
   const failing = (l: RoomLink, kind: string) => (l as RoomLink & { onError(kind: string): void }).onError(kind);
   for (let i = 0; i < 3; i++) failing(link, 'message-too-big');
   failing(watcher, 'message-too-big');
   failing(link, 'connection-closed');
   await settle();
-  assert.deepEqual(errors.map(({ err, tags }) => [err.name, tags.role, tags.to, tags.kind]), [
-    ['LinkError', 'host', 'player', 'message-too-big'], ['LinkError', 'host', 'spectator', 'message-too-big'],
+  assert.deepEqual(
+    errors.map(({ err, tags }) => [err.name, tags.role, tags.to, tags.kind]),
+    [
+      ['LinkError', 'host', 'player', 'message-too-big'],
+      ['LinkError', 'host', 'spectator', 'message-too-big'],
+    ],
+  );
+  assert.deepEqual(logs, [
+    {
+      line: 'PeerJS error on the connection to the player: connection-closed',
+      attributes: { where: 'online', role: 'host', to: 'player', kind: 'connection-closed' },
+    },
   ]);
-  assert.deepEqual(logs, [{ line: 'PeerJS error on the connection to the player: connection-closed', attributes: { where: 'online', role: 'host', to: 'player', kind: 'connection-closed' } }]);
-  assert.doesNotMatch(JSON.stringify([logs, errors.map(({ err, tags }) => [err.message, tags])]), /ABCDE/, 'the room code stays out of reports');
+  assert.doesNotMatch(
+    JSON.stringify([logs, errors.map(({ err, tags }) => [err.message, tags])]),
+    /ABCDE/,
+    'the room code stays out of reports',
+  );
 });
 
 test('a connection that closes after a goodbye is not counted', async () => {
-  const p = await openGame(), { link, says } = connected(p, 1);
+  const p = await openGame(),
+    { link, says } = connected(p, 1);
   says({ type: 'bye' });
   link.onClose();
   assert.equal(p.text('toast'), 'Your opponent left the game.');
@@ -858,7 +1019,8 @@ test('a connection that closes with no goodbye is counted', async () => {
 });
 
 test('two releases that meet are counted as a failed join and logged, no error, but not once the two have played', async () => {
-  const p = await openGame(), { game } = p;
+  const p = await openGame(),
+    { game } = p;
   const first = connected(p, 1);
   game.online!.mixed = { id: 'other', at: 0 }; // as after coming back to a match with another release
   first.says({ type: 'bye', outdated: true });
@@ -866,16 +1028,22 @@ test('two releases that meet are counted as a failed join and logged, no error, 
   game.release = { id: 'this', at: 1 };
   connected(p, 1).says(hello(game, { release: { id: 'other', at: 2 }, config: 'x' }));
   connected(p, 1).says(hello(game, { release: { id: 'other', at: 0 }, config: 'x' }));
-  assert.deepEqual(counted, ['online/outdated/join', 'online/failed/join/hello/older', 'online/failed/join/hello/newer']);
+  assert.deepEqual(counted, [
+    'online/outdated/join',
+    'online/failed/join/hello/older',
+    'online/failed/join/hello/newer',
+  ]);
   await settle();
   assert.deepEqual([logs.map((l) => l.attributes.kind), errors], [['older', 'newer'], []]);
   const [older, newer] = logs.map((l) => l.line);
-  assert.ok(older.startsWith('Your copy of the game is older than your opponent\'s. Reload'), older);
-  assert.ok(newer.startsWith('The host\'s copy of the game is older than yours. Ask them to reload'), newer);
+  assert.ok(older.startsWith("Your copy of the game is older than your opponent's. Reload"), older);
+  assert.ok(newer.startsWith("The host's copy of the game is older than yours. Ask them to reload"), newer);
 });
 
 test('a world from the host that cannot be loaded is reported, for a spectator arriving and at the end of a duel', async () => {
-  const p = await openGame(), { game } = p, arriving = connected(p, SPECTATOR);
+  const p = await openGame(),
+    { game } = p,
+    arriving = connected(p, SPECTATOR);
   const match = { type: 'match', start: start(game), duels: [], n: 0, p: false, by: -1, tally: [0, 0, 0] };
   arriving.says({ ...match, n: 5, s: {} });
   assert.equal(p.text('toast'), 'Could not load the match from the host.');
@@ -884,12 +1052,21 @@ test('a world from the host that cannot be loaded is reported, for a spectator a
   says({ type: 'over', n: 0, s: {} });
   assert.equal(p.text('toast'), 'Could not load the end of the match from the host.');
   await settle();
-  assert.deepEqual(errors.map(({ tags }) => [tags.kind, tags.role]), [['load-match', 'watch'], ['load-ending', 'watch']]);
+  assert.deepEqual(
+    errors.map(({ tags }) => [tags.kind, tags.role]),
+    [
+      ['load-match', 'watch'],
+      ['load-ending', 'watch'],
+    ],
+  );
 });
 
 /** A host in a fight with a guest whose seat has the token 'secret'. */
 async function fighting() {
-  const p = await hosting(), { game } = p, guest = await knock('secret'), online = game.online!;
+  const p = await hosting(),
+    { game } = p,
+    guest = await knock('secret'),
+    online = game.online!;
   guest.emit('data', hello(game));
   game.picks[1].ready = true;
   online.setReady();
@@ -907,7 +1084,8 @@ async function lostGuest() {
 }
 /** The same once they have taken their seat again. */
 async function guestBack() {
-  const m = await lostGuest(), again = await knock('secret');
+  const m = await lostGuest(),
+    again = await knock('secret');
   again.emit('data', hello(m.game));
   play(m.p, 0.1);
   return { ...m, again };
@@ -928,7 +1106,7 @@ test('a host whose guest is lost mid-match sees how long it waits, and can stop 
   assert.equal(p.shows('btn-stop-waiting'), true);
 });
 
-test('while a guest\'s seat is kept, a stranger only gets to watch', async () => {
+test("while a guest's seat is kept, a stranger only gets to watch", async () => {
   const { online } = await lostGuest();
   assert.deepEqual((await knock('other')).sent[0], { type: 'welcome', role: 'watch' });
   assert.equal(online.absence, 'gone');
@@ -943,7 +1121,7 @@ test('a guest who comes back with their token gets their seat and the match', as
   assert.deepEqual(types(again).slice(0, 4), ['welcome', 'hello', 'name', 'part']); // (the match, with the world in it)
 });
 
-test('once the guest is back, the host\'s match is paused, for either to resume', async () => {
+test("once the guest is back, the host's match is paused, for either to resume", async () => {
   const { p } = await guestBack();
   assert.equal(p.shows('net-wait'), false);
   p.assertSays('pause', 'Your opponent is back. Either of you can resume.');
@@ -986,7 +1164,7 @@ async function hostGone() {
   await peerError('peer-unavailable');
   return p;
 }
-const NOT_BACK = 'Could not get back into the game. The host\'s game is gone.';
+const NOT_BACK = "Could not get back into the game. The host's game is gone.";
 
 test('a guest getting back into a fight reads that it connects, then that it waits for the host', async () => {
   const p = await comingBack(3);
@@ -1037,7 +1215,10 @@ test('closing the dialog ends the tries to get back', async () => {
 
 /** A host who learns from their guest that there is a newer release. */
 async function outdatedHost() {
-  const p = await hosting(), { game } = p, code = p.text('room-code'), guest = await knock();
+  const p = await hosting(),
+    { game } = p,
+    code = p.text('room-code'),
+    guest = await knock();
   game.release = { id: 'old', at: 1 };
   guest.emit('data', hello(game, { release: { id: 'new', at: 2 }, config: 'x' }));
   return { p, code };
@@ -1045,7 +1226,10 @@ async function outdatedHost() {
 
 test('a host whose copy is outdated is asked to reload, with no Host a game to press', async () => {
   const { p } = await outdatedHost();
-  assert.equal(status(p), 'Your copy of the game is older than your opponent\'s. Reload the page for the latest version, which opens your room again with the same code.');
+  assert.equal(
+    status(p),
+    "Your copy of the game is older than your opponent's. Reload the page for the latest version, which opens your room again with the same code.",
+  );
   assert.equal(p.shows('btn-host'), false);
 });
 
@@ -1055,7 +1239,10 @@ test('the reload button, which came up unasked, takes no Enter', async () => {
   assert.doesNotMatch(p.html('id="btn-lobby-reload"'), /autofocus/i);
 });
 
-for (const [what, typed, says] of [['no code', '', 'Type the room code'], ['half a code', 'AB', 'A room code has 5']]) {
+for (const [what, typed, says] of [
+  ['no code', '', 'Type the room code'],
+  ['half a code', 'AB', 'A room code has 5'],
+]) {
   test(`an outdated host who joins with ${what} by mistake still has the reload button`, async () => {
     const { p } = await outdatedHost();
     await join(p, typed);
@@ -1073,7 +1260,8 @@ test('the reload that an outdated host is asked for keeps the room, whatever the
 
 /** A page that opens its old room again after a reload, with no answer yet from the matchmaking server. */
 async function reopening() {
-  const p = await openGame(), { game } = p;
+  const p = await openGame(),
+    { game } = p;
   mock.method(FakePeer, 'server', () => {}, { times: 1 });
   game.lobby.open();
   void game.lobby.host({ code: 'QWXYZ', token: 'secret' });
@@ -1103,7 +1291,7 @@ test('while a room is opened again after a reload, there is nothing to press tha
   assert.deepEqual([p.shows('btn-host'), p.shows('online-join')], [false, false]);
 });
 
-test('a room that can\'t be opened again for want of the server can be hosted once more', async () => {
+test("a room that can't be opened again for want of the server can be hosted once more", async () => {
   const p = await reopening();
   await peerError('network');
   assert.equal(p.shows('btn-host'), true);
@@ -1165,7 +1353,10 @@ test('a melee picked on the menu is still one after the reload that an outdated 
 test('after two reloads before the guest is back, the seat is still theirs', async () => {
   let p = await hosting();
   await knock('secret');
-  for (const _ of ['once', 'twice']) { p.leave(); p = await reopened(takeRoomToReopen()!); }
+  for (const _ of ['once', 'twice']) {
+    p.leave();
+    p = await reopened(takeRoomToReopen()!);
+  }
   assert.deepEqual((await knock('other')).sent[0], { type: 'welcome', role: 'watch' });
   assert.deepEqual((await knock('secret')).sent[0], { type: 'welcome', role: 'play' });
 });
@@ -1173,25 +1364,31 @@ test('after two reloads before the guest is back, the seat is still theirs', asy
 test('a fight stays with the old code: under a new one the host only has a room', async () => {
   const { p } = await fighting();
   p.leave();
-  const room = takeRoomToReopen()!, again = await openGame();
+  const room = takeRoomToReopen()!,
+    again = await openGame();
   mock.method(NetLink.prototype, 'host', async () => 'FRESH', { times: 1 });
   await again.game.lobby.host(room);
   assert.deepEqual([again.game.state, again.game.lobby.code], ['menu', 'FRESH']);
 });
 
-test('a host whose fight can\'t go on after the reload sees the room\'s code, and we hear of it', async () => {
+test("a host whose fight can't go on after the reload sees the room's code, and we hear of it", async () => {
   mock.method(console, 'error', () => {}, { times: 1 });
-  const { p } = await fighting(), code = p.game.online!.code;
+  const { p } = await fighting(),
+    code = p.game.online!.code;
   p.leave();
   const room = takeRoomToReopen()!;
   Object.assign((room.game as { match: object }).match, { n: 5, s: {} });
   const again = await reopened(room);
   assert.deepEqual([again.game.state, again.game.overlay, again.text('room-code')], ['menu', 'online', code]);
-  assert.deepEqual(errors.map(({ tags }) => [tags.kind, tags.role]), [['load-match', 'host']]);
+  assert.deepEqual(
+    errors.map(({ tags }) => [tags.kind, tags.role]),
+    [['load-match', 'host']],
+  );
 });
 
 test('a host whose friend has yet to join has the same room after a reload', async () => {
-  const p = await hosting(), code = p.text('room-code');
+  const p = await hosting(),
+    code = p.text('room-code');
   p.leave();
   assert.deepEqual(takeRoomToReopen(), { code, id: p.game.onlineLog.room });
 });
@@ -1203,7 +1400,7 @@ test('a host who has left their room has none after a reload', async () => {
   assert.equal(keptRoom(p), null);
 });
 
-test('a host\'s page kept for Back leaves for good', async () => {
+test("a host's page kept for Back leaves for good", async () => {
   const { p, guest } = await fighting();
   p.leave(true);
   assert.equal(keptRoom(p), null);
@@ -1218,21 +1415,28 @@ test('a host who closes the page tells the guest that they may be back', async (
 
 test('a host whose browser keeps nothing says goodbye for good', async () => {
   const { p, guest } = await fighting();
-  mock.method(p.page.sessionStorage, 'setItem', () => { throw new Error('full'); });
+  mock.method(p.page.sessionStorage, 'setItem', () => {
+    throw new Error('full');
+  });
   p.leave();
   assert.deepEqual(guest.sent.at(-1), { type: 'bye' });
 });
 
 /** A host in a fight whose page has reloaded, and has its room again. */
 async function reloadedHost() {
-  const { p } = await fighting(), code = p.game.online!.code, { time } = p.game.world!;
+  const { p } = await fighting(),
+    code = p.game.online!.code,
+    { time } = p.game.world!;
   p.leave();
   return { p: await reopened(takeRoomToReopen()!), code, time };
 }
 
 test('a host who reloads mid-fight is back in it, waiting for the guest', async () => {
   const { p, code, time } = await reloadedHost();
-  assert.deepEqual([p.game.state, p.game.overlay, p.game.online!.code, p.game.world!.time], ['playing', null, code, time]);
+  assert.deepEqual(
+    [p.game.state, p.game.overlay, p.game.online!.code, p.game.world!.time],
+    ['playing', null, code, time],
+  );
   play(p, 0.1);
   p.assertSays('net-wait', 'Your opponent lost connection. Waiting for them to come back...');
 });
@@ -1248,7 +1452,8 @@ test('only the guest who had the seat gets it from a host who has reloaded', asy
 });
 
 test('a spectator is let into a room that is open again before the guest is, and does not get the seat', async () => {
-  const p = await openAgain(), c = new FakeConn();
+  const p = await openAgain(),
+    c = new FakeConn();
   peer().emit('connection', c);
   c.opens();
   c.emit('data', { type: 'ask', watch: true });
@@ -1258,7 +1463,8 @@ test('a spectator is let into a room that is open again before the guest is, and
   assert.equal(p.game.online!.waiting, true);
 });
 
-const OLDER_HOST = 'The host\'s copy of the game is older than yours. Ask them to reload the page. You will rejoin automatically.';
+const OLDER_HOST =
+  "The host's copy of the game is older than yours. Ask them to reload the page. You will rejoin automatically.";
 /** The host says which release it has, which is older than this one. */
 function olderHost({ game }: BareGame): void {
   game.release = { id: 'new', at: 2 };
@@ -1304,7 +1510,7 @@ test('a guest whose host is outdated is told that they will rejoin by themself, 
   assert.equal(address(), '/?join=ABCDE');
 });
 
-test('a guest tries an outdated host\'s room again after a moment, and soon gives up a try that hangs', async () => {
+test("a guest tries an outdated host's room again after a moment, and soon gives up a try that hangs", async () => {
   const p = await outdatedRoom();
   assert.equal(tries(), 1);
   await later(2000);
@@ -1360,7 +1566,8 @@ test('Cancel ends the wait for a host to reload', async () => {
 
 /** The same once that wait was called off, and another one ran out. */
 async function waitRanOut() {
-  const p = await outdatedAgain(), { game } = p;
+  const p = await outdatedAgain(),
+    { game } = p;
   await later(2000);
   game.leaveOnline();
   await later(10_000);
@@ -1373,18 +1580,24 @@ async function waitRanOut() {
 
 test('a wait for a host that runs out says so, and leaves the player free to host', async () => {
   const p = await waitRanOut();
-  assert.ok(status(p).startsWith('Could not get back into the host\'s room'), status(p));
+  assert.ok(status(p).startsWith("Could not get back into the host's room"), status(p));
   assert.equal(p.shows('btn-host'), true);
 });
 
 test('a wait that runs out is counted, but calling one off is no join given up', async () => {
   await waitRanOut();
-  assert.deepEqual(counted.filter((c) => !c.startsWith('online/connected')), ['online/failed/join/hello/newer', 'online/failed/join/hello/newer', 'online/not-reloaded']);
+  assert.deepEqual(
+    counted.filter((c) => !c.startsWith('online/connected')),
+    ['online/failed/join/hello/newer', 'online/failed/join/hello/newer', 'online/not-reloaded'],
+  );
 });
 
 /** A guest in a fight. `token`: what they asked for their seat with. */
 async function guestFighting() {
-  const p = await joining(), { game } = p, token = await letIn(p), match = start(game);
+  const p = await joining(),
+    { game } = p,
+    token = await letIn(p),
+    match = start(game);
   game.online!.settled = true;
   conn().emit('data', { type: 'start', ...match, config: game.online!.configHash });
   assert.deepEqual([game.state, game.overlay], ['playing', null]);
@@ -1408,23 +1621,34 @@ async function gotBack() {
   await later(2000);
   const again = await letIn(m.p, true);
   m.game.online!.settled = true;
-  conn().emit('data', { type: 'match', start: m.match, duels: [], n: 0, p: true, by: 1, tally: [0, 0, 0], ended: false, round: 1, budgets: [100, 100] });
+  conn().emit('data', {
+    type: 'match',
+    start: m.match,
+    duels: [],
+    n: 0,
+    p: true,
+    by: 1,
+    tally: [0, 0, 0],
+    ended: false,
+    round: 1,
+    budgets: [100, 100],
+  });
   return { ...m, again };
 }
 
-test('a guest\'s page has a token for its seat, and the code in its address, so that a reload leads back', async () => {
+test("a guest's page has a token for its seat, and the code in its address, so that a reload leads back", async () => {
   const { token } = await guestFighting();
   assert.match(token, /^[0-9a-f]{32}$/);
   assert.equal(address(), '/?join=ABCDE');
 });
 
-test('a guest who loses touch mid-match tries to get back by themself, and keys meant for the fight don\'t close the dialog', async () => {
+test("a guest who loses touch mid-match tries to get back by themself, and keys meant for the fight don't close the dialog", async () => {
   const { p, game } = await lostTouch();
   assert.equal(game.overlay, 'online');
   assert.equal(status(p), `${LOST} Connecting to the host...`);
 });
 
-test('a guest who can\'t reach the host yet is told, and tries again', async () => {
+test("a guest who can't reach the host yet is told, and tries again", async () => {
   const { p } = await lostTouch();
   await peerError('peer-unavailable');
   assert.equal(status(p), `${LOST} Could not reach the host yet, trying again...`);
@@ -1444,7 +1668,7 @@ test('a guest who is back is in the fight, paused, for either to resume', async 
   p.assertSays('pause', 'You are back in the fight. Either of you can resume.');
 });
 
-const CLOSED = 'Your opponent\'s page closed. If that was a reload, you will rejoin automatically.';
+const CLOSED = "Your opponent's page closed. If that was a reload, you will rejoin automatically.";
 /** The same guest once the host's page has closed. */
 async function hostClosed() {
   const m = await guestFighting();
@@ -1453,13 +1677,13 @@ async function hostClosed() {
   return m;
 }
 
-test('a guest whose host\'s page closes mid-fight is told that they may rejoin by themself', async () => {
+test("a guest whose host's page closes mid-fight is told that they may rejoin by themself", async () => {
   const { p } = await hostClosed();
   assert.equal(status(p), CLOSED);
   assert.equal(address(), '/?join=ABCDE');
 });
 
-test('a guest whose host\'s page closed tries again with their token until the host is back', async () => {
+test("a guest whose host's page closed tries again with their token until the host is back", async () => {
   const { p, token } = await hostClosed();
   await later(2000);
   await peerError('peer-unavailable');
@@ -1468,32 +1692,41 @@ test('a guest whose host\'s page closed tries again with their token until the h
   assert.equal(await letIn(p, true), token);
 });
 
-test('a guest whose host\'s page had closed for good hears so after the time that a seat is kept', async () => {
+test("a guest whose host's page had closed for good hears so after the time that a seat is kept", async () => {
   const { p } = await hostClosed();
-  for (let i = 0; i < 15 && p.game.lobby.back; i++) { await later(2000); await peerError('peer-unavailable'); }
-  assert.equal(status(p), 'Could not get back into the host\'s room. Ask them for a new code.');
+  for (let i = 0; i < 15 && p.game.lobby.back; i++) {
+    await later(2000);
+    await peerError('peer-unavailable');
+  }
+  assert.equal(status(p), "Could not get back into the host's room. Ask them for a new code.");
 });
 
 test('a host whose page had closed for good is not counted as one who failed to reload', async () => {
   const { p } = await hostClosed();
-  for (let i = 0; i < 15 && p.game.lobby.back; i++) { await later(2000); await peerError('peer-unavailable'); }
-  assert.deepEqual(counted.filter((c) => /not-reloaded|host-closed/.test(c)), ['online/host-closed']);
+  for (let i = 0; i < 15 && p.game.lobby.back; i++) {
+    await later(2000);
+    await peerError('peer-unavailable');
+  }
+  assert.deepEqual(
+    counted.filter((c) => /not-reloaded|host-closed/.test(c)),
+    ['online/host-closed'],
+  );
 });
 
-test('an Esc meant for the fight doesn\'t close what the host\'s closed page brings up', async () => {
+test("an Esc meant for the fight doesn't close what the host's closed page brings up", async () => {
   const { p } = await hostClosed();
   p.press('Escape');
   play(p, 0.1);
   assert.equal(status(p), CLOSED);
 });
 
-test('with no time to come back, a guest whose host\'s page closes is out of the match at once', async () => {
+test("with no time to come back, a guest whose host's page closes is out of the match at once", async () => {
   const { game } = await guestFighting();
   game.config.net.rejoinSeconds = 0;
   conn().emit('data', { type: 'bye', closing: true });
   await settle();
   assert.equal(game.lobby.back, null);
-  assert.ok(game.parted!.reason.startsWith('Your opponent\'s page closed.'), game.parted!.reason);
+  assert.ok(game.parted!.reason.startsWith("Your opponent's page closed."), game.parted!.reason);
 });
 
 // The page closes, which may be a reload.

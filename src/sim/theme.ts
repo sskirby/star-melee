@@ -7,7 +7,14 @@
 
 import { makeRng, type Rng } from '../maths/util.ts';
 import { FULL_TURN, degrees, radians, type Degrees, type Radians } from '../maths/angles.ts';
-import type { AsteroidLayout, CentralBodyKind, CentralBodyType, Color, GameConfig, StormConfig } from '../config/types.ts';
+import type {
+  AsteroidLayout,
+  CentralBodyKind,
+  CentralBodyType,
+  Color,
+  GameConfig,
+  StormConfig,
+} from '../config/types.ts';
 
 /** How one match's asteroids are laid out (see config asteroids.layouts). */
 export type AsteroidField =
@@ -91,7 +98,9 @@ const swing = (f: number): number => (f * f >= 2 ? Infinity : (f * f) / (2 - f *
 export function beltReachAt(game: GameConfig, radius: number): { inner: number; outer: number } {
   const belt = game.asteroids.layouts.belt!;
   const half = belt.width / 2 + game.asteroids.maxRadius;
-  const rIn = radius - half, rOut = radius + half, [f0, f1] = belt.orbitalFraction;
+  const rIn = radius - half,
+    rOut = radius + half,
+    [f0, f1] = belt.orbitalFraction;
   return {
     inner: Math.min(rIn, rIn * swing(f0), rIn * swing(f1)),
     outer: Math.max(rOut, rOut * swing(f0), rOut * swing(f1)),
@@ -117,16 +126,22 @@ export function largestBeltRadius(game: GameConfig): number {
  */
 export function smallestBeltRadius(game: GameConfig): number {
   const biggest = game.variety.centralBodyRadiusMultiplier[1];
-  return game.centralBody.radius * biggest * (game.centralBody.slingshot?.radiusMultiplier ?? 1) + game.asteroids.layouts.belt!.width / 2;
+  return (
+    game.centralBody.radius * biggest * (game.centralBody.slingshot?.radiusMultiplier ?? 1) +
+    game.asteroids.layouts.belt!.width / 2
+  );
 }
 
 function fieldOf(game: GameConfig, layout: AsteroidLayout | undefined, roll: () => number): AsteroidField {
   const belt = game.asteroids.layouts.belt;
-  const smallest = belt ? smallestBeltRadius(game) : 0, largest = belt ? largestBeltRadius(game) : 0;
+  const smallest = belt ? smallestBeltRadius(game) : 0,
+    largest = belt ? largestBeltRadius(game) : 0;
   // With no belt set up, or no room for one between the central body and this arena's edges, there's only the shower.
-  if (layout === 'shower' || !belt || smallest > largest) return { layout: 'shower', heading: radians(roll() * FULL_TURN) };
+  if (layout === 'shower' || !belt || smallest > largest)
+    return { layout: 'shower', heading: radians(roll() * FULL_TURN) };
   const held = (r: number) => Math.min(Math.max(r, smallest), largest);
-  const lo = held(belt.radius[0]), hi = held(belt.radius[1]);
+  const lo = held(belt.radius[0]),
+    hi = held(belt.radius[1]);
   return { layout: 'belt', turn: roll() < 0.5 ? 1 : -1, radius: lo + (hi - lo) * roll() };
 }
 
@@ -141,11 +156,16 @@ export function rollAsteroids(game: GameConfig, seed: number): Pick<Theme, 'aste
   const asteroidCount = lo + Math.floor(rng() * (hi - lo + 1));
   let layout = a.layout === 'random' ? undefined : a.layout;
   if (!layout) {
-    const choices = (Object.entries(a.layouts) as [AsteroidLayout, { weight: number } | null][])
-      .filter((choice): choice is [AsteroidLayout, { weight: number }] => !!choice[1] && choice[1].weight > 0);
+    const choices = (Object.entries(a.layouts) as [AsteroidLayout, { weight: number } | null][]).filter(
+      (choice): choice is [AsteroidLayout, { weight: number }] => !!choice[1] && choice[1].weight > 0,
+    );
     const total = choices.reduce((sum, [, l]) => sum + l.weight, 0);
     let roll = rng() * total;
-    for (const [name, l] of choices) { roll -= l.weight; layout = name; if (roll < 0) break; }
+    for (const [name, l] of choices) {
+      roll -= l.weight;
+      layout = name;
+      if (roll < 0) break;
+    }
   }
   return { asteroidCount, asteroidField: fieldOf(game, layout, rng) };
 }
@@ -169,8 +189,15 @@ export function rollTheme(game: GameConfig, seed: number): Theme {
   const rng = makeRng((seed ^ 0x5bd1e995) >>> 0);
   const types = v.centralBodyTypes.length ? v.centralBodyTypes : [DEFAULT_TYPE];
   const total = types.reduce((sum, t) => sum + (t.weight ?? 1), 0);
-  let roll = rng() * total, type = types[types.length - 1];
-  for (const t of types) { roll -= t.weight ?? 1; if (roll < 0) { type = t; break; } }
+  let roll = rng() * total,
+    type = types[types.length - 1];
+  for (const t of types) {
+    roll -= t.weight ?? 1;
+    if (roll < 0) {
+      type = t;
+      break;
+    }
+  }
 
   const [lo, hi] = v.centralBodyRadiusMultiplier;
   const size = lo + (hi - lo) * rng();
@@ -181,7 +208,10 @@ export function rollTheme(game: GameConfig, seed: number): Theme {
   const palettes = game.render.nebulaPalettes;
   const nPal = Math.min(palettes.length, v.nebulaPalettes);
   const order = palettes.map((_, i) => i);
-  for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
 
   // The atmosphere goes with the palette: same position in its list, wrapping.
   const pal = type.palettes?.length ? Math.floor(rng() * type.palettes.length) : -1;

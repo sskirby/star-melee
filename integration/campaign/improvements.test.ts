@@ -12,14 +12,16 @@ test('an improvement to choose opens with the map', async () => {
 });
 /** Two choices of improvements wait, and the map is drawn. */
 async function improvementsWaiting() {
-  const { p, c } = await campaign(), [ship] = c.state.fleet;
+  const { p, c } = await campaign(),
+    [ship] = c.state.fleet;
   c.state.offers = [['bunks', 'armor', 'mass'], ['engine']];
   p.game.render();
   return { p, c, ship };
 }
 /** The list was opened, put off, opened again, and the extra bunks picked from it: now to which blueprint. */
 async function bunksPicked() {
-  const s = await improvementsWaiting(), { p } = s;
+  const s = await improvementsWaiting(),
+    { p } = s;
   p.game.campaign.showImprovements('');
   p.press('Escape');
   p.game.campaign.showImprovements('');
@@ -115,7 +117,8 @@ test('improvements are kept with the campaign', async () => {
 
 /** The list of who could get mass production, which takes the room of two, at a planet. Two of the ships have room for one. */
 async function massOffered() {
-  const { p, c } = await campaign(), planet = arkAt(p, c, 'planet');
+  const { p, c } = await campaign(),
+    planet = arkAt(p, c, 'planet');
   c.state.offers = [['mass'], ['mass']];
   c.state.improved = { chrome_raider: ['engine', 'gyros'], starwing_brawler: ['engine', 'gyros'] };
   p.game.campaign.showImprovements('mass');
@@ -166,7 +169,7 @@ test('after the list of improvements, Enter ends the turn once its work is done'
   assert.equal(p.game.campaign.run!.state.turn, turn + 1);
 });
 
-test('why a blueprint can\'t take an improvement', async () => {
+test("why a blueprint can't take an improvement", async () => {
   const { p, c } = await campaign();
   c.state.offers = [['stripped']];
   c.state.improved = { iron_swarm: ['stripped'], chrome_raider: ['mass', 'engine'], starwing_brawler: ['mass'] };
@@ -211,7 +214,7 @@ test('the card of a ship shows its signature', async () => {
   p.assertSays('fleet', 'Proximity fuses');
 });
 
-test('why a great ship can\'t have a graft is told by the battery that it has in the campaign', async () => {
+test("why a great ship can't have a graft is told by the battery that it has in the campaign", async () => {
   const p = await openGame({ tweaks: { 'config/ships/nova_ascendant.json': { secondary: { energyCost: 46 } } } }); // (a Dawnstar's holds 40, and 52 in the campaign)
   p.game.setMode('campaign');
   setOut(p.game, 3);
@@ -248,7 +251,12 @@ async function raiderGraftGiven() {
 
 test('a graft says whose special it is, what that does and the room that it takes', async () => {
   const { p } = await graftOffered();
-  p.assertSays('campaign', 'Graft: Nova Bomb from the Nova Ascendant', 'A bomb that goes off near an enemy', 'the room of 2');
+  p.assertSays(
+    'campaign',
+    'Graft: Nova Bomb from the Nova Ascendant',
+    'A bomb that goes off near an enemy',
+    'the room of 2',
+  );
 });
 
 test('the card of a graft shows what the ship that it comes from does', async () => {
@@ -283,7 +291,7 @@ test('a graft that replaces a special without a name says so', async () => {
   p.assertSays('improve-ships', 'Chrome Raider', 'In place of its own special');
 });
 
-test('a blueprint that has a graft can\'t have another', async () => {
+test("a blueprint that has a graft can't have another", async () => {
   const { p } = await raiderGraftOffered();
   p.assertSays('improve-ships', 'Starwing Brawler', 'Has a graft already');
 });
@@ -304,10 +312,12 @@ test('a graft still counts while the ship that it came from is not there', async
 test('the card of a ship shows its graft, and where that is from', async () => {
   const { p } = await raiderGraftGiven();
   p.assertSays('fleet', 'Jump Drive');
-  assert.ok(p.html('id="fleet"').includes('title="Jump Drive, a graft from the Chrome Raider: In place of its own special"'));
+  assert.ok(
+    p.html('id="fleet"').includes('title="Jump Drive, a graft from the Chrome Raider: In place of its own special"'),
+  );
 });
 
-test('a ship with a graft is described as flying with the other\'s special', async () => {
+test("a ship with a graft is described as flying with the other's special", async () => {
   const { c } = await raiderGraftGiven();
   assert.ok(c.builtOf('iron_swarm').description!.includes('special of the Chrome Raider'));
 });

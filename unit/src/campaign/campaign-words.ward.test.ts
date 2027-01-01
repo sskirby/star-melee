@@ -6,5 +6,8 @@ import { atIt } from './ward.set-up.ts';
 
 test('with every ship lost and none left to build from, the result says so', () => {
   const state = { ...atIt().state, fleet: [] };
-  assert.equal(battleResult(Object.assign(atIt(), { state }), 'lost', false, false, true, false, null, false).sub, 'The ark falls back, without a ship left. Build more.');
+  assert.equal(
+    battleResult(Object.assign(atIt(), { state }), 'lost', false, false, true, false, null, false).sub,
+    'The ark falls back, without a ship left. Build more.',
+  );
 });

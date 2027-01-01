@@ -11,7 +11,7 @@ import { TALON, assertSays, assertStarts, hostSaves, inStep, pickOf, readies, st
 async function underHostTweaks(): Promise<Room> {
   const r = await room({ host: width(3000), guest: { [TALON]: { crew: 1 } } });
   r.watch(await browser());
-  r.settleTo(() => r.watchers[0].online!.settled, 'the spectator has the host\'s config');
+  r.settleTo(() => r.watchers[0].online!.settled, "the spectator has the host's config");
   return r;
 }
 /** ...who have played, and then the guest and the spectator have left. */
@@ -24,18 +24,21 @@ async function leftAfterPlaying(): Promise<Room> {
   return r;
 }
 
-test('the guest and spectators play by the host\'s tweaks', async () => {
+test("the guest and spectators play by the host's tweaks", async () => {
   const r = await underHostTweaks();
-  assert.deepEqual(r.all((g) => g.config.game.arena.width), [3000, 3000, 3000]);
+  assert.deepEqual(
+    r.all((g) => g.config.game.arena.width),
+    [3000, 3000, 3000],
+  );
 });
 
-test('a guest\'s own tweaks do not count under the host\'s', async () => {
+test("a guest's own tweaks do not count under the host's", async () => {
   const r = await underHostTweaks();
   assert.equal(r.guest.ship('talon_interceptor').crew, r.host.ship('talon_interceptor').crew);
   assert.notEqual(r.host.ship('talon_interceptor').crew, 1);
 });
 
-test('a match under the host\'s tweaks stays in step', async () => {
+test("a match under the host's tweaks stays in step", async () => {
   const r = await underHostTweaks();
   r.ready();
   r.run(150); // over two fingerprint checks
@@ -43,17 +46,21 @@ test('a match under the host\'s tweaks stays in step', async () => {
 });
 
 test('a guest and a spectator who leave get their own config back', async () => {
-  const { guest, watchers: [watcher] } = await leftAfterPlaying();
+  const {
+    guest,
+    watchers: [watcher],
+  } = await leftAfterPlaying();
   for (const g of [guest, watcher]) assert.equal(g.config.game.arena.width, shipped.game.arena.width);
   assert.equal(guest.ship('talon_interceptor').crew, 1);
 });
 
-test('a guest who joins again plays by the host\'s tweaks again, and the old connection closing late ends nothing', async () => {
-  const r = await leftAfterPlaying(), { guest } = r;
+test("a guest who joins again plays by the host's tweaks again, and the old connection closing late ends nothing", async () => {
+  const r = await leftAfterPlaying(),
+    { guest } = r;
   r.settle();
   assert.ok(r.host.online!.waiting);
   r.join(guest);
-  r.settleTo(() => guest.online!.settled, 'the guest has the host\'s config again');
+  r.settleTo(() => guest.online!.settled, "the guest has the host's config again");
   r.pass(1);
   assert.equal(guest.config.game.arena.width, 3000);
   r.ready();
@@ -62,10 +69,21 @@ test('a guest who joins again plays by the host\'s tweaks again, and the old con
 
 test('the host sends its tweaks once for each config, however often it is told of another', async () => {
   const r = await room({ host: { [TALON]: { crew: 21 } } });
-  const o = r.host.online!, sent = { guest: 0, spectator: 0 };
-  r.hostLink.loses = (m) => { if (m.type === 'tweaks') sent.guest++; return false; };
+  const o = r.host.online!,
+    sent = { guest: 0, spectator: 0 };
+  r.hostLink.loses = (m) => {
+    if (m.type === 'tweaks') sent.guest++;
+    return false;
+  };
   // A spectator's end of a connection, talking for itself.
-  const spec: Channel = { send: (m) => { if (m.type === 'tweaks') sent.spectator++; }, close() {}, onMessage() {}, onClose() {} };
+  const spec: Channel = {
+    send: (m) => {
+      if (m.type === 'tweaks') sent.spectator++;
+    },
+    close() {},
+    onMessage() {},
+    onClose() {},
+  };
   o.addSpectator(spec);
   for (let i = 0; i < 20; i++) {
     o.receive({ type: 'hello', v: PROTOCOL_VERSION, config: `other ${i}` });
@@ -102,7 +120,10 @@ for (const [what, files, version] of [
 }
 
 // Tweaks that load, but don't give the config the host says they make: different config files underneath.
-for (const [who, watching, whom] of [['guest', false, 'your opponent'], ['spectator', true, 'the host']] as const) {
+for (const [who, watching, whom] of [
+  ['guest', false, 'your opponent'],
+  ['spectator', true, 'the host'],
+] as const) {
   test(`tweaks that give the ${who} another config than the host's end the game, with a reload and the invite link`, async (t) => {
     t.mock.method(console, 'error', () => {});
     const { reason, reload, keepInvite } = await leftOver(watching, width(3100));
@@ -111,10 +132,15 @@ for (const [who, watching, whom] of [['guest', false, 'your opponent'], ['specta
   });
 }
 
-test('a guest loading the host\'s tweaks keeps its own sound and connection settings, whatever the host\'s are', async (t) => {
+test("a guest loading the host's tweaks keeps its own sound and connection settings, whatever the host's are", async (t) => {
   t.mock.method(console, 'error', () => {});
   const g = (await room()).guest;
-  g.online!.useHostTweaks({ type: 'tweaks', files: { ...width(3100), 'config/sound.json': { enabled: 'loud' }, 'config/net.json': { pingSeconds: 'often' } }, configVersion: 1, config: 'not-this-one' });
+  g.online!.useHostTweaks({
+    type: 'tweaks',
+    files: { ...width(3100), 'config/sound.json': { enabled: 'loud' }, 'config/net.json': { pingSeconds: 'often' } },
+    configVersion: 1,
+    config: 'not-this-one',
+  });
   assertSays(g.left!.reason, 'different versions'); // everything loaded: only the made-up fingerprint is wrong
 });
 
@@ -128,7 +154,16 @@ async function tweaksOnTheirWay() {
   const late = [r.hostLink, theirs.other].map((link) => ({ link, deliver: link.deliver }));
   for (const { link } of late) link.deliver = () => false;
   await hostSaves(r, width(3000));
-  return { r, theirs, host: r.host, guest: r.guest, arrive() { for (const { link, deliver } of late) link.deliver = deliver; r.settle(); } };
+  return {
+    r,
+    theirs,
+    host: r.host,
+    guest: r.guest,
+    arrive() {
+      for (const { link, deliver } of late) link.deliver = deliver;
+      r.settle();
+    },
+  };
 }
 
 test('the host\'s new tweaks take back everyone\'s "ready", and the spectators, until they have them', async () => {
@@ -149,18 +184,21 @@ test('a "watch" from before the host\'s latest tweaks does not count, though it 
   assert.equal(host.online!.watcherCount, 0);
 });
 
-test('no match starts on a guest without the host\'s latest tweaks, though the host believes it to be ready', async () => {
+test("no match starts on a guest without the host's latest tweaks, though the host believes it to be ready", async () => {
   const { host } = await tweaksOnTheirWay();
   for (const p of host.picks) p.ready = true;
   host.online!.maybeStart();
   assert.equal(host.state, 'menu');
 });
 
-test('once the host\'s new tweaks arrive, the guest is told of them, and all play by them', async () => {
+test("once the host's new tweaks arrive, the guest is told of them, and all play by them", async () => {
   const { r, host, guest, arrive } = await tweaksOnTheirWay();
   arrive();
   assert.deepEqual([guest.config.game.arena.width, host.online!.watcherCount], [3000, 1]);
-  assert.deepEqual([guest.toastText, readies(host), readies(guest)], ['The host changed the config tweaks.', [false, false], [false, false]]);
+  assert.deepEqual(
+    [guest.toastText, readies(host), readies(guest)],
+    ['The host changed the config tweaks.', [false, false], [false, false]],
+  );
   r.ready();
   assert.deepEqual(states(r), ['playing', 'playing', 'playing']);
 });
@@ -171,7 +209,8 @@ test('a spectator who hears late that the host changed its tweaks and put them b
   r.settle();
   const [watcher] = r.watchers;
   // The spectator has these, but its hello is still on its way when the host saves others, and then these again.
-  const { deliver } = theirs, hold = () => false;
+  const { deliver } = theirs,
+    hold = () => false;
   theirs.deliver = hold;
   for (const w of [3000, 3200]) {
     await hostSaves(r, width(w));
@@ -180,7 +219,10 @@ test('a spectator who hears late that the host changed its tweaks and put them b
   theirs.other.deliver = hold;
   await hostSaves(r, width(3000));
   theirs.deliver = deliver;
-  r.settleTo(() => r.guest.config.game.arena.width === 3000 && r.host.online!.guestConfig === r.host.online!.configHash, 'the guest has them');
+  r.settleTo(
+    () => r.guest.config.game.arena.width === 3000 && r.host.online!.guestConfig === r.host.online!.configHash,
+    'the guest has them',
+  );
   r.ready();
   assert.deepEqual([r.host.state, r.guest.state], ['playing', 'playing']);
   theirs.other.deliver = deliver;
@@ -198,7 +240,8 @@ test('a spectator with tweaks on their way as a player comes back is told once i
   r.settle();
   r.guest.hide();
   r.settle();
-  const [watcher] = r.watchers, sp = r.host.online!.spectators[0];
+  const [watcher] = r.watchers,
+    sp = r.host.online!.spectators[0];
   assert.deepEqual(watcher.online!.away, [false, true]);
   sp.ready = false; // as when the host saves its tweaks
   r.guest.hide(false);
@@ -235,14 +278,20 @@ test('a spectator who comes to a host with tweaks just as the guest leaves gets 
 
 test('tweaks that come during a match are left alone', async () => {
   // What the host sends when it saves these.
-  const { host } = await room({ host: width(3000) }), other = { type: 'tweaks', files: width(3000), config: host.online!.configHash } as Received;
-  const r = await room(), session = r.guest.online!, applied = mock.method(r.guest, 'useGameConfig');
+  const { host } = await room({ host: width(3000) }),
+    other = { type: 'tweaks', files: width(3000), config: host.online!.configHash } as Received;
+  const r = await room(),
+    session = r.guest.online!,
+    applied = mock.method(r.guest, 'useGameConfig');
   r.ready();
   const { hostTicks } = session;
   assert.ok(hostTicks);
   session.receive(other);
   r.run(150);
-  assert.deepEqual([session.hostTicks === hostTicks, applied.mock.callCount(), [...session.odd]], [true, 0, ['tweaks']]);
+  assert.deepEqual(
+    [session.hostTicks === hostTicks, applied.mock.callCount(), [...session.odd]],
+    [true, 0, ['tweaks']],
+  );
   inStep(r);
 });
 
@@ -251,7 +300,8 @@ test('tweaks that reach a spectator during a match are not loaded', async () => 
   r.watch(await browser());
   r.settle();
   r.ready();
-  const session = r.watchers[0].online!, applied = mock.method(r.watchers[0], 'useGameConfig');
+  const session = r.watchers[0].online!,
+    applied = mock.method(r.watchers[0], 'useGameConfig');
   session.receive({ type: 'tweaks', files: width(3000), config: 'theirs' });
   assert.deepEqual([applied.mock.callCount(), [...session.odd]], [0, ['tweaks']]);
   r.run(150);

@@ -3,7 +3,15 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadConfig } from '../../../src/config/config.ts';
 import { World } from '../../../src/sim/sim.ts';
-import { drawTeam, redrawTeam, resultOf, teamScore, checkTeam, checkDuelResult, teamFits } from '../../../src/fight-setup/teams.ts';
+import {
+  drawTeam,
+  redrawTeam,
+  resultOf,
+  teamScore,
+  checkTeam,
+  checkDuelResult,
+  teamFits,
+} from '../../../src/fight-setup/teams.ts';
 import { makeRng } from '../../../src/maths/util.ts';
 import { cpuTime, readJson, shipById } from '../../support/helpers.ts';
 import type { Slot } from '../../../src/config/types.ts';
@@ -32,13 +40,19 @@ test('a drawn team fits its budget and uses most of it', () => {
       const total = teamScore(team, byId);
       assert.ok(total <= budget, `${total} > ${budget}`);
       assert.ok(budget - total < cheapest, `left ${budget - total} unspent, a ${cheapest}-point ship would fit`);
-      team.forEach((id, i) => assert.ok(!team.slice(Math.max(0, i - rules.duplicateGap), i).includes(id), `${id} repeats within ${rules.duplicateGap} places`));
+      team.forEach((id, i) =>
+        assert.ok(
+          !team.slice(Math.max(0, i - rules.duplicateGap), i).includes(id),
+          `${id} repeats within ${rules.duplicateGap} places`,
+        ),
+      );
     }
   }
 });
 
 test('a small budget does not get the same ships every time', () => {
-  const rng = makeRng(7), draws = 300;
+  const rng = makeRng(7),
+    draws = 300;
   for (let budget = rules.minBudget; budget <= 45; budget += rules.budgetStep) {
     const times = new Map<string, number>();
     for (let k = 0; k < draws; k++) {
@@ -50,13 +64,19 @@ test('a small budget does not get the same ships every time', () => {
 });
 
 test('a team just within the slack counts, with decimal scores too', () => {
-  const two = [{ id: 'a', score: 14.1 }, { id: 'b', score: 16.1 }];
-  const drawn = new Set(Array.from({ length: 50 }, (_, k) => drawTeam(two, 17, { ...rules, drawSlack: 2 }, makeRng(k))[0]));
+  const two = [
+    { id: 'a', score: 14.1 },
+    { id: 'b', score: 16.1 },
+  ];
+  const drawn = new Set(
+    Array.from({ length: 50 }, (_, k) => drawTeam(two, 17, { ...rules, drawSlack: 2 }, makeRng(k))[0]),
+  );
   assert.deepEqual([...drawn].sort(), ['a', 'b']);
 });
 
 test('the ships kept stay in their places while the others are drawn anew', () => {
-  const team = drawTeam(ships, 100, rules, makeRng(3)), others = new Set<string>();
+  const team = drawTeam(ships, 100, rules, makeRng(3)),
+    others = new Set<string>();
   for (let seed = 0; seed < 100; seed++) {
     const next = redrawTeam(ships, 100, rules, { team, kept: [1, 3] }, makeRng(seed));
     assert.deepEqual([next.kept, next.team[1], next.team[3]], [[1, 3], team[1], team[3]]);
@@ -66,29 +86,56 @@ test('the ships kept stay in their places while the others are drawn anew', () =
   assert.ok(others.size > 10, `${others.size} ships came first`);
   // The last one, too, for which dearer ships before it may leave no room: a draw without those counts.
   const long = ['iron_swarm', 'veiled_crescent', 'paradox_box', 'scrap_krusha', 'tomb_scythe'];
-  for (let seed = 0; seed < 300; seed++) assert.deepEqual(redrawTeam(ships, 100, rules, { team: long, kept: [4] }, makeRng(seed)).kept, [4], `seed ${seed}`);
+  for (let seed = 0; seed < 300; seed++)
+    assert.deepEqual(redrawTeam(ships, 100, rules, { team: long, kept: [4] }, makeRng(seed)).kept, [4], `seed ${seed}`);
 });
 
 test('a budget too small for the ships kept lets go of the last of them', () => {
-  const team = ['talon_interceptor', 'red_marlin', 'basilica_dreadnought'], [first, second] = team.map((id) => byId(id).score);
+  const team = ['talon_interceptor', 'red_marlin', 'basilica_dreadnought'],
+    [first, second] = team.map((id) => byId(id).score);
   const next = redrawTeam(ships, first + second, rules, { team, kept: [0, 1, 2] }, makeRng(1));
   assert.deepEqual(next, { team: team.slice(0, 2), kept: [0, 1] });
   assert.deepEqual(redrawTeam(ships, 5, rules, { team, kept: [0] }, makeRng(1)).kept, [], 'nor the only one');
-  assert.deepEqual(redrawTeam(ships.filter((s) => s.id !== team[0]), 60, rules, { team, kept: [0] }, makeRng(1)).kept, [], 'nor one that is no longer there');
-  const left = redrawTeam(ships.filter((s) => s.id !== team[0]), 60, rules, { team, kept: [0, 1] }, makeRng(1));
-  assert.deepEqual(left.kept.map((at) => left.team[at]), [team[1]], '...but the others stay');
+  assert.deepEqual(
+    redrawTeam(
+      ships.filter((s) => s.id !== team[0]),
+      60,
+      rules,
+      { team, kept: [0] },
+      makeRng(1),
+    ).kept,
+    [],
+    'nor one that is no longer there',
+  );
+  const left = redrawTeam(
+    ships.filter((s) => s.id !== team[0]),
+    60,
+    rules,
+    { team, kept: [0, 1] },
+    makeRng(1),
+  );
+  assert.deepEqual(
+    left.kept.map((at) => left.team[at]),
+    [team[1]],
+    '...but the others stay',
+  );
 });
 
 test('decimal scores that just fit are not let go for how they add up', () => {
-  const scores = { a: 2.6, b: 0.6, c: 2.8 }, all = Object.entries(scores).map(([id, score]) => ({ id, score })), team = ['a', 'b', 'c', 'a', 'b', 'c'];
+  const scores = { a: 2.6, b: 0.6, c: 2.8 },
+    all = Object.entries(scores).map(([id, score]) => ({ id, score })),
+    team = ['a', 'b', 'c', 'a', 'b', 'c'];
   const three = { ...rules, duplicateGap: 2 };
   assert.ok(teamFits(team, 12, all, three));
   assert.deepEqual(redrawTeam(all, 12, three, { team, kept: [0, 1, 3, 5] }, makeRng(0)), { team, kept: [0, 1, 3, 5] });
 });
 
 test('letting go of many ships at once takes no longer than a few draws', () => {
-  const many = Array.from({ length: 120 }, (_, i) => ({ id: `s${i}`, score: 4 })), endless = { ...rules, drawAttempts: 1000 };
-  const team = many.slice(0, 64).map((s) => s.id), kept = team.map((_, at) => at), began = cpuTime();
+  const many = Array.from({ length: 120 }, (_, i) => ({ id: `s${i}`, score: 4 })),
+    endless = { ...rules, drawAttempts: 1000 };
+  const team = many.slice(0, 64).map((s) => s.id),
+    kept = team.map((_, at) => at),
+    began = cpuTime();
   assert.equal(redrawTeam(many, 20, endless, { team, kept }, makeRng(1)).kept.length, 5);
   assert.ok(cpuTime() - began < 300); // (over 600 ms, a round of draws for each)
 });
@@ -108,9 +155,15 @@ test('a budget below every ship still gets the cheapest one', () => {
 });
 
 test('however far a budget goes, the team drawn is one the other player takes online', () => {
-  const cheap = [{ id: 'a', score: 1 }, { id: 'b', score: 1 }];
+  const cheap = [
+    { id: 'a', score: 1 },
+    { id: 'b', score: 1 },
+  ];
   const team = drawTeam(cheap, 500, { ...rules, allowDuplicates: true, duplicateGap: 0 }, makeRng(1));
-  assert.deepEqual(checkTeam(team, () => true), team);
+  assert.deepEqual(
+    checkTeam(team, () => true),
+    team,
+  );
 });
 
 test('duplicates only when allowed, and spaced out by duplicateGap', () => {
@@ -120,7 +173,9 @@ test('duplicates only when allowed, and spaced out by duplicateGap', () => {
   assert.ok(drawTeam(two, budget, { ...rules, allowDuplicates: true, duplicateGap: 0 }, makeRng(1)).length >= 5);
   // With only two ships to choose from and a gap of 1, they must alternate.
   const alt = drawTeam(two, budget, { ...rules, allowDuplicates: true, duplicateGap: 1 }, makeRng(1));
-  alt.forEach((id, i) => { if (i) assert.notEqual(id, alt[i - 1]); });
+  alt.forEach((id, i) => {
+    if (i) assert.notEqual(id, alt[i - 1]);
+  });
   // A gap of 3 with five ships: every window of four is all different.
   const five = ships.slice(0, 5);
   for (let k = 0; k < 20; k++) {
@@ -131,7 +186,8 @@ test('duplicates only when allowed, and spaced out by duplicateGap', () => {
 });
 
 /** A world whose two ships start with these. */
-const carriedOver = (with_: Parameters<typeof seated>[1]) => new World(quiet, seated([ships[0], ships[1]], with_), { seed: 1 });
+const carriedOver = (with_: Parameters<typeof seated>[1]) =>
+  new World(quiet, seated([ships[0], ships[1]], with_), { seed: 1 });
 
 test('a world can start ships with carried-over crew', () => {
   const [first] = carriedOver({ crew: [3, null] }).ships;
@@ -144,9 +200,12 @@ test('a ship with nothing carried over starts with all its crew and energy', () 
   assert.equal(second.energy, ships[1].energy.max);
 });
 
-test('a mod\'s or another player\'s odd numbers are held to what the ship can have', () => {
+test("a mod's or another player's odd numbers are held to what the ship can have", () => {
   const odd = carriedOver({ crew: [0, 999] });
-  assert.deepEqual(odd.ships.map((s) => s.crew), [1, ships[1].crewMax ?? ships[1].crew]);
+  assert.deepEqual(
+    odd.ships.map((s) => s.crew),
+    [1, ships[1].crewMax ?? ships[1].crew],
+  );
 });
 
 test('crew out in crewed drones counts as aboard when a fight ends', () => {
@@ -168,7 +227,16 @@ test('online: a team from the other player must be known ship ids', () => {
   const isShip = (id: string) => ships.some((s) => s.id === id);
   const good = [ships[0].id, ships[1].id];
   assert.deepEqual(checkTeam(good, isShip), good);
-  for (const bad of [null, 'x', [], ['<img src=x onerror=alert(1)>'], [ships[0].id, 5], [{ toString: () => ships[0].id }], ['__proto__'], Array(65).fill(ships[0].id)]) {
+  for (const bad of [
+    null,
+    'x',
+    [],
+    ['<img src=x onerror=alert(1)>'],
+    [ships[0].id, 5],
+    [{ toString: () => ships[0].id }],
+    ['__proto__'],
+    Array(65).fill(ships[0].id),
+  ]) {
     assert.equal(checkTeam(bad, isShip), null, JSON.stringify(bad));
   }
 });
@@ -186,20 +254,30 @@ test('online: every team drawTeam draws fits its budget', () => {
 });
 
 const cheapestFirst = ships.slice().sort((a, b) => a.score - b.score);
-const cheap = cheapestFirst[0], dear = cheapestFirst[cheapestFirst.length - 1];
+const cheap = cheapestFirst[0],
+  dear = cheapestFirst[cheapestFirst.length - 1];
 /** A team that takes the cheapest ship twice, with `gap` other ships between the copies. */
-const GAP = 2, between = cheapestFirst.slice(1, 1 + GAP).map((s) => s.id);
+const GAP = 2,
+  between = cheapestFirst.slice(1, 1 + GAP).map((s) => s.id);
 const spaced = [cheap.id, ...between, cheap.id];
 const dupes = { ...rules, allowDuplicates: true, duplicateGap: GAP };
 
 test('online: a team over its budget by one point is refused', () => {
-  const team = [dear.id, cheapestFirst[1].id], cost = dear.score + cheapestFirst[1].score;
+  const team = [dear.id, cheapestFirst[1].id],
+    cost = dear.score + cheapestFirst[1].score;
   assert.ok(teamFits(team, cost, ships, rules));
   assert.ok(!teamFits(team, cost - 1, ships, rules));
 });
 
 test('online: the whole roster is refused on a small budget', () => {
-  assert.ok(!teamFits(ships.map((s) => s.id), 100, ships, rules));
+  assert.ok(
+    !teamFits(
+      ships.map((s) => s.id),
+      100,
+      ships,
+      rules,
+    ),
+  );
 });
 
 test('online: a budget below every ship still allows one cheapest ship, but not a dearer one', () => {
@@ -221,8 +299,19 @@ test('online: a ship that the game does not have is refused', () => {
 });
 
 test('drawing a team ends even if its ships cost nothing', () => {
-  const team = drawTeam([{ id: 'a', score: 0 }, { id: 'b', score: 1e-6 }], 100, { allowDuplicates: true, duplicateGap: 0, drawAttempts: 2 }, makeRng(1));
-  assert.ok(checkTeam(team, () => true), `${team.length} ships`);
+  const team = drawTeam(
+    [
+      { id: 'a', score: 0 },
+      { id: 'b', score: 1e-6 },
+    ],
+    100,
+    { allowDuplicates: true, duplicateGap: 0, drawAttempts: 2 },
+    makeRng(1),
+  );
+  assert.ok(
+    checkTeam(team, () => true),
+    `${team.length} ships`,
+  );
 });
 
 test('online: the other player accepts the result of a ship with half a crew', () => {
@@ -232,7 +321,7 @@ test('online: the other player accepts the result of a ship with half a crew', (
   assert.ok(checkDuelResult(result, w.ships));
 });
 
-test('online: a duel result must be crew within each ship\'s limits', () => {
+test("online: a duel result must be crew within each ship's limits", () => {
   const limits = [{ crewMax: 20 }, { crewMax: 12 }];
   assert.deepEqual(checkDuelResult({ crew: [5, 0], more: 'left out' }, limits), { crew: [5, 0] });
   assert.deepEqual(checkDuelResult({ crew: [0, 12] }, limits), { crew: [0, 12] });
@@ -248,7 +337,8 @@ test('online: a duel result must be crew within each ship\'s limits', () => {
     { crew: [21, 0] },
     { crew: [NaN, 0] },
     { crew: [Infinity, 0] },
-  ]) assert.equal(checkDuelResult(bad, limits), null, JSON.stringify(bad));
+  ])
+    assert.equal(checkDuelResult(bad, limits), null, JSON.stringify(bad));
 });
 
 test('every drawn team fits its budget when scores are in tenths', () => {

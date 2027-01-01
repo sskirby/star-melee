@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { byId, duel, weightless } from '../sim/arena.ts';
 import { AIPilot } from '../../../src/ai/ai.ts';
 
-test('letting go of the fire key bursts the ship\'s own crystal, not one it turned with the effector', () => {
+test("letting go of the fire key bursts the ship's own crystal, not one it turned with the effector", () => {
   const cfg = { ...byId('shard_lattice'), secondary: byId('polite_disagreement').secondary };
   const { w, s, t } = duel(cfg.id, cfg.id, { aCfg: cfg, bCfg: cfg, rules: weightless });
   w.step([{}, { primary: true }]); // the other ship's first, so that is the one found first

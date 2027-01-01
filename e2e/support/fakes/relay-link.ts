@@ -30,19 +30,32 @@ export type SpecName = `__spec${string}`;
 export type RelayName = `__relaySpec${string}`;
 
 /** A fake link on this page (window[name]) that sends through window[relay] and queues what arrives until someone listens. */
-export const fakeLink = (page: Page, name: '__link' | SpecName, relay: '__relay' | RelayName) => page.evaluate(([name, relay]) => {
-  const queue: NetMessage[] = [];
-  let handler: ((m: NetMessage) => void) | null = null;
-  const w = window as unknown as Record<string, unknown>;
-  w[name] = {
-    send: (m: NetMessage) => (w[relay] as (json: string) => Promise<void>)(JSON.stringify(m)),
-    close() {},
-    // The next guest gets a fake link of its own.
-    freeSeat() { handler = null; queue.length = 0; return 'back' as const; },
-    onClose: null,
-    onSpectator: null,
-    deliver: (m: NetMessage) => (handler ? handler(m) : queue.push(m)),
-    get onMessage() { return handler; },
-    set onMessage(fn: ((m: NetMessage) => void) | null) { handler = fn; while (fn && queue.length) fn(queue.shift()!); },
-  } satisfies FakeLink;
-}, [name, relay] as const);
+export const fakeLink = (page: Page, name: '__link' | SpecName, relay: '__relay' | RelayName) =>
+  page.evaluate(
+    ([name, relay]) => {
+      const queue: NetMessage[] = [];
+      let handler: ((m: NetMessage) => void) | null = null;
+      const w = window as unknown as Record<string, unknown>;
+      w[name] = {
+        send: (m: NetMessage) => (w[relay] as (json: string) => Promise<void>)(JSON.stringify(m)),
+        close() {},
+        // The next guest gets a fake link of its own.
+        freeSeat() {
+          handler = null;
+          queue.length = 0;
+          return 'back' as const;
+        },
+        onClose: null,
+        onSpectator: null,
+        deliver: (m: NetMessage) => (handler ? handler(m) : queue.push(m)),
+        get onMessage() {
+          return handler;
+        },
+        set onMessage(fn: ((m: NetMessage) => void) | null) {
+          handler = fn;
+          while (fn && queue.length) fn(queue.shift()!);
+        },
+      } satisfies FakeLink;
+    },
+    [name, relay] as const,
+  );

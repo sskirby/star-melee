@@ -1,21 +1,41 @@
 // The two teams of a melee before they fight (src/melee/fleets.ts): who is on which side, and the ships and budget of each.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkFleets, drawFleet, fitFleets, keptOf, sideBudget, sideSizes, takeSides, toggleKept, type SideFleet } from '../../../src/melee/fleets.ts';
+import {
+  checkFleets,
+  drawFleet,
+  fitFleets,
+  keptOf,
+  sideBudget,
+  sideSizes,
+  takeSides,
+  toggleKept,
+  type SideFleet,
+} from '../../../src/melee/fleets.ts';
 import { teamFits } from '../../../src/fight-setup/teams.ts';
 import { ships } from '../sim/arena.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { readJson } from '../../support/helpers.ts';
 
-const shipped = loadConfig(readJson), rules = shipped.teams, usual = rules.defaultBudget;
-const person = (side?: number) => ({ human: true, side }), computer = (side?: number) => ({ human: false, side });
-const sided = (together: boolean, ...crowd: { human: boolean; side?: number }[]) => { takeSides(crowd, together); return crowd.map((p) => p.side); };
+const shipped = loadConfig(readJson),
+  rules = shipped.teams,
+  usual = rules.defaultBudget;
+const person = (side?: number) => ({ human: true, side }),
+  computer = (side?: number) => ({ human: false, side });
+const sided = (together: boolean, ...crowd: { human: boolean; side?: number }[]) => {
+  takeSides(crowd, together);
+  return crowd.map((p) => p.side);
+};
 
 test('at one keyboard people start as partners, against the computers', () => {
   assert.deepEqual(sided(true, person(), person(), computer(), computer()), [0, 0, 1, 1]);
   assert.deepEqual(sided(true, person(), computer(), computer()), [0, 1, 0]);
   assert.deepEqual(sided(true, person(), person()), [0, 1], 'but not with nobody to fight');
-  assert.deepEqual(sided(true, person(1), person(), computer(0)), [1, 1, 0], 'the second comes to the first, wherever they are');
+  assert.deepEqual(
+    sided(true, person(1), person(), computer(0)),
+    [1, 1, 0],
+    'the second comes to the first, wherever they are',
+  );
 });
 
 test('online whoever comes joins the smaller team', () => {
@@ -36,18 +56,30 @@ test('a computer makes way when a second person at the keyboard leaves its team 
 
 test('both teams have what the larger one would without teams, and more or less by hand within the limits', () => {
   const crowd = [person(0), computer(1), computer(1), computer(1)];
-  assert.deepEqual([0, 1].map((side) => sideBudget(crowd, side, 0, rules)), [Math.min(rules.maxBudget, 3 * usual), Math.min(rules.maxBudget, 3 * usual)]);
+  assert.deepEqual(
+    [0, 1].map((side) => sideBudget(crowd, side, 0, rules)),
+    [Math.min(rules.maxBudget, 3 * usual), Math.min(rules.maxBudget, 3 * usual)],
+  );
   const two = [person(0), computer(1), computer(1)];
   assert.equal(sideBudget(two, 0, 10, rules), 2 * usual + 10);
   assert.equal(sideBudget(two, 0, 1e6, rules), rules.maxBudget);
-  assert.deepEqual([0, 1].map((side) => sideBudget(two, side, -1e6, rules)), [rules.minBudget, 2 * rules.minBudget], 'enough for a ship each');
+  assert.deepEqual(
+    [0, 1].map((side) => sideBudget(two, side, -1e6, rules)),
+    [rules.minBudget, 2 * rules.minBudget],
+    'enough for a ship each',
+  );
 });
 
 test('a team has a ship for each of its players, and stays as it is while it fits', () => {
-  const crowd = [person(0), computer(0), computer(0), computer(1)], none = [0, 1].map((): SideFleet => ({ team: [], budget: NaN, extra: 0 })), start = fitFleets(none, crowd, ships, rules);
+  const crowd = [person(0), computer(0), computer(0), computer(1)],
+    none = [0, 1].map((): SideFleet => ({ team: [], budget: NaN, extra: 0 })),
+    start = fitFleets(none, crowd, ships, rules);
   assert.deepEqual(sideSizes(crowd), [3, 1]);
   start.forEach((f, side) => assert.ok(teamFits(f.team, f.budget, ships, rules, sideSizes(crowd)[side])));
-  assert.deepEqual(fitFleets(start, crowd, ships, rules).map((f, i) => f === start[i]), [true, true]);
+  assert.deepEqual(
+    fitFleets(start, crowd, ships, rules).map((f, i) => f === start[i]),
+    [true, true],
+  );
   const short: SideFleet = { ...start[0], team: start[0].team.slice(0, 2) };
   assert.ok(fitFleets([short, start[1]], crowd, ships, rules)[0].team.length >= 3);
 });
@@ -68,11 +100,25 @@ test('a new draw leaves the ships that are kept, until they are let go', () => {
 });
 
 test('fleets kept over a reload are read back as they were', () => {
-  const fleets: SideFleet[] = [{ budget: 120, extra: 10, team: ['a', 'b'], keep: { of: 'a,b', places: [1] } }, { budget: 110, extra: 0, team: ['c'] }];
+  const fleets: SideFleet[] = [
+    { budget: 120, extra: 10, team: ['a', 'b'], keep: { of: 'a,b', places: [1] } },
+    { budget: 110, extra: 0, team: ['c'] },
+  ];
   assert.deepEqual(checkFleets(JSON.parse(JSON.stringify(fleets))), fleets);
 });
 
 test('nonsense that was kept for fleets is refused', () => {
   const fleet = { budget: 120, extra: 0, team: ['a'] };
-  for (const odd of [undefined, null, 'x', [null], [{}], [{ ...fleet, budget: '120' }], [{ ...fleet, extra: null }], [{ ...fleet, team: [5] }], [fleet, fleet, fleet]]) assert.equal(checkFleets(odd), null, JSON.stringify(odd));
+  for (const odd of [
+    undefined,
+    null,
+    'x',
+    [null],
+    [{}],
+    [{ ...fleet, budget: '120' }],
+    [{ ...fleet, extra: null }],
+    [{ ...fleet, team: [5] }],
+    [fleet, fleet, fleet],
+  ])
+    assert.equal(checkFleets(odd), null, JSON.stringify(odd));
 });

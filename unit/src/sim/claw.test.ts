@@ -17,7 +17,8 @@ function until(w: World, done: () => boolean, seconds = 8): boolean {
   for (let i = 0; i < seconds / w.dt && !done(); i++) w.step([{}]);
   return done();
 }
-const rockAhead = (w: World, s: Ship, x: number, y = 0, r = 14) => w.spawnAsteroid({ x: s.x + x, y: s.y + y, r, vx: 0, vy: 0 });
+const rockAhead = (w: World, s: Ship, x: number, y = 0, r = 14) =>
+  w.spawnAsteroid({ x: s.x + x, y: s.y + y, r, vx: 0, vy: 0 });
 
 /** Puts a ship in the way of the claw as soon as that has caught something, until it has hold of the ship too. */
 function hook({ w, s, t, claw }: ReturnType<typeof thrown>): void {
@@ -29,14 +30,22 @@ function hook({ w, s, t, claw }: ReturnType<typeof thrown>): void {
 /** A seeker torpedo of `owner`'s, hanging still. */
 function missileAt(w: World, owner: Ship, x: number, y: number) {
   const ab = ability(byId('talon_interceptor'), 'secondary', 'projectile');
-  return spawnProjectile(w, owner, { x, y, angle: radians(0), speed: 0, ab: { ...ab, homing: undefined, lifetime: 60 }, ability: ab });
+  return spawnProjectile(w, owner, {
+    x,
+    y,
+    angle: radians(0),
+    speed: 0,
+    ab: { ...ab, homing: undefined, lifetime: 60 },
+    ability: ab,
+  });
 }
 
 /** The drones that a ship lets go when it has, for the moment, another's secondary. */
 function launched(w: World, t: Ship, id: string) {
   const { cfg } = t;
   t.cfg = { ...cfg, secondary: byId(id).secondary };
-  Object.assign(t, { energy: 99, crew: 30 }); t.cd.secondary = 0;
+  Object.assign(t, { energy: 99, crew: 30 });
+  t.cd.secondary = 0;
   assert.ok(w.useAbility(t, 'secondary'));
   t.cfg = cfg;
   return w.drones;
@@ -45,7 +54,12 @@ function launched(w: World, t: Ship, id: string) {
 test('a claw that meets nothing goes out, comes home and can be thrown again only then', () => {
   const { w, s, claw } = thrown();
   let far = 0;
-  assert.ok(until(w, () => { far = Math.max(far, w.arena.distance(s, claw)); return claw.returning; }));
+  assert.ok(
+    until(w, () => {
+      far = Math.max(far, w.arena.distance(s, claw));
+      return claw.returning;
+    }),
+  );
   s.energy = 99;
   assert.equal(w.useAbility(s, 'secondary'), false, 'one claw, and it is out');
   assert.ok(until(w, () => !claw.alive));
@@ -58,42 +72,54 @@ test('a claw finds its ship again however fast that flies away', () => {
   const { w, s, claw } = thrown();
   s.vx = -900;
   assert.ok(until(w, () => claw.returning));
-  const away = w.arena.distance(s, claw), began = w.time;
+  const away = w.arena.distance(s, claw),
+    began = w.time;
   assert.ok(until(w, () => !claw.alive));
   const { returnSpeed } = ability(s.cfg, 'secondary', 'projectile').tether!;
-  assert.ok(w.time - began < away / returnSpeed! + 0.1, `${away} in ${w.time - began} s: it closes in as fast as on a ship at rest`);
+  assert.ok(
+    w.time - began < away / returnSpeed! + 0.1,
+    `${away} in ${w.time - began} s: it closes in as fast as on a ship at rest`,
+  );
   assert.ok(s.alive);
 });
 
 /** A claw that has just taken hold of a big rock ahead, with another rock beside its way. */
 function caught() {
-  const one = thrown(), { w, s } = one;
-  const rocks = [rockAhead(w, s, 300, 12, 30)], beside = rockAhead(w, s, 220, 60);
+  const one = thrown(),
+    { w, s } = one;
+  const rocks = [rockAhead(w, s, 300, 12, 30)],
+    beside = rockAhead(w, s, 220, 60);
   assert.ok(until(w, () => !!rocks[0].held));
   return { ...one, rocks, beside };
 }
 /** The claw home with that and a second rock it met on the way, as it starts to whirl them. */
 function whirling() {
-  const one = caught(), { w, s, claw, rocks } = one;
+  const one = caught(),
+    { w, s, claw, rocks } = one;
   rocks.push(rockAhead(w, s, 150));
   assert.ok(until(w, () => !!claw.whirl));
   return one;
 }
 /** Steps through the spins, doing `each` at every step: how far round the claw went. */
 function spins({ w, s, claw }: ReturnType<typeof whirling>, each = () => {}): number {
-  let round = 0, at = w.arena.bearing(s, claw);
-  assert.ok(until(w, () => {
-    const now = w.arena.bearing(s, claw);
-    round += normAngle(now - at); at = now;
-    each();
-    return !claw.whirl;
-  }));
+  let round = 0,
+    at = w.arena.bearing(s, claw);
+  assert.ok(
+    until(w, () => {
+      const now = w.arena.bearing(s, claw);
+      round += normAngle(now - at);
+      at = now;
+      each();
+      return !claw.whirl;
+    }),
+  );
   return round;
 }
 const tetherOf = (s: Ship) => ability(s.cfg, 'secondary', 'projectile').tether!;
 /** The same with the spins done, and then the claw all the way in, with little energy left to begin with. */
 function crushed() {
-  const one = whirling(), { w, s, claw } = one;
+  const one = whirling(),
+    { w, s, claw } = one;
   spins(one);
   s.energy = 5;
   assert.ok(until(w, () => !claw.alive));
@@ -111,21 +137,30 @@ test('a claw turns back as soon as it has a rock', () => {
 
 test('a claw takes along what it meets on the way home, and not what is beside its way', () => {
   const { claw, rocks, beside } = whirling();
-  assert.deepEqual(rocks.map((a) => a.held?.by), [claw.id, claw.id]);
+  assert.deepEqual(
+    rocks.map((a) => a.held?.by),
+    [claw.id, claw.id],
+  );
   assert.equal(beside.held, undefined);
 });
 
 test('a claw whirls its rocks three times round the ship', () => {
-  const one = whirling(), { turns } = tetherOf(one.s).spin!;
+  const one = whirling(),
+    { turns } = tetherOf(one.s).spin!;
   assert.equal(turns, 3);
   const round = spins(one);
   assert.ok(Math.abs(round - turns * FULL_TURN) < 0.2, `${round}`);
 });
 
-test('whirling rocks stay clear of the hull and go round at the claw\'s own pace', () => {
-  const one = whirling(), { w, s, claw, rocks } = one, pace = toRadians(tetherOf(s).spin!.degPerSecond), began = w.time;
+test("whirling rocks stay clear of the hull and go round at the claw's own pace", () => {
+  const one = whirling(),
+    { w, s, claw, rocks } = one,
+    pace = toRadians(tetherOf(s).spin!.degPerSecond),
+    began = w.time;
   spins(one, () => {
-    if (claw.whirl && w.time > began + 0.5) for (const a of rocks) assert.ok(!w.arena.touching(a, s) && Math.abs(speedOf(a) / w.arena.distance(a, s) - pace) < 1e-6);
+    if (claw.whirl && w.time > began + 0.5)
+      for (const a of rocks)
+        assert.ok(!w.arena.touching(a, s) && Math.abs(speedOf(a) / w.arena.distance(a, s) - pace) < 1e-6);
   });
 });
 
@@ -136,13 +171,17 @@ test('whirled rocks last until the spins are done', () => {
 });
 
 test('a claw crushes its rocks at the hull for energy', () => {
-  const { s } = crushed(), { crushEnergy } = tetherOf(s);
+  const { s } = crushed(),
+    { crushEnergy } = tetherOf(s);
   assert.ok(s.energy >= 5 + 2 * crushEnergy! && s.energy < 6.5 + 2 * crushEnergy!, `${s.energy}`);
 });
 
 test('the rocks that a claw crushes leave no pieces', () => {
   const { w, rocks, beside } = crushed();
-  assert.deepEqual([...rocks, beside].map((a) => a.alive), [false, false, true]);
+  assert.deepEqual(
+    [...rocks, beside].map((a) => a.alive),
+    [false, false, true],
+  );
   assert.deepEqual(w.asteroids, [beside]);
 });
 
@@ -163,42 +202,77 @@ test('a claw catches things on the way back too', () => {
   assert.deepEqual([rock.alive, s.tether], [false, null]);
 });
 
-const LEGS = { out: 'on its way out', home: 'on its way home', round: 'on its way round the ship', in: 'on its way in to the hull' };
+const LEGS = {
+  out: 'on its way out',
+  home: 'on its way home',
+  round: 'on its way round the ship',
+  in: 'on its way in to the hull',
+};
 const legs = Object.keys(LEGS) as (keyof typeof LEGS)[];
 
 /** A claw on this leg of its way, with enemy shots and drones, its own ship's mine and a drone latched onto that ship all where it is, and what then touches. */
 function touches(leg: keyof typeof LEGS) {
   const { w, s, t, claw } = thrown('talon_interceptor');
-  if (leg === 'round' || leg === 'in') { rockAhead(w, s, 150); assert.ok(until(w, () => !!claw.whirl)); }
+  if (leg === 'round' || leg === 'in') {
+    rockAhead(w, s, 150);
+    assert.ok(until(w, () => !!claw.whirl));
+  }
   if (leg === 'home') claw.returning = true;
-  if (leg === 'in') { assert.ok(until(w, () => !claw.whirl)); assert.ok(claw.alive && claw.spun); }
+  if (leg === 'in') {
+    assert.ok(until(w, () => !claw.whirl));
+    assert.ok(claw.alive && claw.spun);
+  }
   const shot = (owner: Ship, id: string, slot: 'primary' | 'secondary') => {
     const ab = ability(byId(id), slot, 'projectile');
     return spawnProjectile(w, owner, { x: claw.x, y: claw.y, angle: radians(0), speed: 0, ab, ability: ab });
   };
-  const missile = shot(t, 'talon_interceptor', 'secondary'), mine = shot(t, 'mine_layer', 'secondary'), bolt = shot(t, 'talon_interceptor', 'primary');
-  const shell = shot(t, 'basilica_dreadnought', 'primary'), bomb = shot(t, 'nova_ascendant', 'secondary'), knife = shot(t, 'polite_disagreement', 'primary');
+  const missile = shot(t, 'talon_interceptor', 'secondary'),
+    mine = shot(t, 'mine_layer', 'secondary'),
+    bolt = shot(t, 'talon_interceptor', 'primary');
+  const shell = shot(t, 'basilica_dreadnought', 'primary'),
+    bomb = shot(t, 'nova_ascendant', 'secondary'),
+    knife = shot(t, 'polite_disagreement', 'primary');
   const ours = shot(s, 'mine_layer', 'secondary');
   const [drone, latched] = launched(w, t, 'bastion_carrier');
   for (const d of [drone, latched]) Object.assign(d, { x: claw.x, y: claw.y });
   Object.assign(latched, { attached: s, offX: 0, offY: 0 });
   const before = [s.energy, s.crew, t.crew];
   let sparks = 0;
-  w.onEvent = (e) => { if (e.type === 'impact' && e.by?.look === 'claw') sparks++; };
+  w.onEvent = (e) => {
+    if (e.type === 'impact' && e.by?.look === 'claw') sparks++;
+  };
   w.collide();
-  return { w, s, t, claw, shot, sparks, theirs: [missile, mine, bolt, shell, bomb, knife, drone], spared: [ours, latched], before };
+  return {
+    w,
+    s,
+    t,
+    claw,
+    shot,
+    sparks,
+    theirs: [missile, mine, bolt, shell, bomb, knife, drone],
+    spared: [ours, latched],
+    before,
+  };
 }
 
 for (const leg of legs) {
   test(`a claw destroys every enemy shot and drone it touches ${LEGS[leg]}`, () => {
     const { sparks, theirs } = touches(leg);
     assert.equal(sparks, 6, 'each shot is seen and heard to go');
-    assert.deepEqual(theirs.map((e) => e.alive), Array(7).fill(false));
+    assert.deepEqual(
+      theirs.map((e) => e.alive),
+      Array(7).fill(false),
+    );
   });
 }
 
-test('a claw spares its own ship\'s mine, and a drone latched onto that ship', () => {
-  for (const leg of legs) assert.deepEqual(touches(leg).spared.map((e) => e.alive), [true, true], leg);
+test("a claw spares its own ship's mine, and a drone latched onto that ship", () => {
+  for (const leg of legs)
+    assert.deepEqual(
+      touches(leg).spared.map((e) => e.alive),
+      [true, true],
+      leg,
+    );
 });
 
 test('a claw flies on empty, its way not held up by what it destroys', () => {
@@ -225,52 +299,82 @@ test('two claws pass each other', () => {
 });
 
 test('a claw leaves alone what belongs to its own side', () => {
-  const w = new World(weightless, seated(['scrap_krusha', 'bastion_carrier', 'talon_interceptor'].map(byId), { sides: [0, 1, 0] }), { seed: 2 }), [s, t, partner] = w.ships;
-  Object.assign(s, { x: 0, y: 900, vx: 0, vy: 0 }); Object.assign(t, { x: -900, y: -900 }); Object.assign(partner, { x: 900, y: -900 });
+  const w = new World(
+      weightless,
+      seated(['scrap_krusha', 'bastion_carrier', 'talon_interceptor'].map(byId), { sides: [0, 1, 0] }),
+      { seed: 2 },
+    ),
+    [s, t, partner] = w.ships;
+  Object.assign(s, { x: 0, y: 900, vx: 0, vy: 0 });
+  Object.assign(t, { x: -900, y: -900 });
+  Object.assign(partner, { x: 900, y: -900 });
   assert.ok(w.useAbility(s, 'secondary'));
   const [claw] = w.projectiles;
   const owned = [s, partner, t].map((o) => {
-    const from = w.drones.length, drone = launched(w, o, 'bastion_carrier')[from];
+    const from = w.drones.length,
+      drone = launched(w, o, 'bastion_carrier')[from];
     return [Object.assign(drone, { x: claw.x, y: claw.y }), missileAt(w, o, claw.x, claw.y)];
   });
   // (Only the claw: the shots would meet each other.)
   clawsCatch(w, w.ships);
-  assert.deepEqual(owned.map((pair) => pair.map((e) => e.alive)), [[true, true], [true, true], [false, false]]);
+  assert.deepEqual(
+    owned.map((pair) => pair.map((e) => e.alive)),
+    [
+      [true, true],
+      [true, true],
+      [false, false],
+    ],
+  );
 });
 
 test('a missile in the way does not save a rock or a ship behind it from the claw', () => {
   for (const behind of ['rock', 'ship'] as const) {
     const { w, s, t, claw } = thrown('zealot_lantern');
-    const missile = missileAt(w, t, s.x + 200, s.y), rock = behind === 'rock' ? rockAhead(w, s, 350) : null;
+    const missile = missileAt(w, t, s.x + 200, s.y),
+      rock = behind === 'rock' ? rockAhead(w, s, 350) : null;
     if (!rock) Object.assign(t, { x: s.x + 350, y: s.y });
     assert.ok(until(w, () => !missile.alive, 1));
     assert.equal(claw.returning, false);
-    assert.ok(until(w, () => (rock ? rock.held?.by === claw.id : claw.grip === t), 1), behind);
+    assert.ok(
+      until(w, () => (rock ? rock.held?.by === claw.id : claw.grip === t), 1),
+      behind,
+    );
   }
 });
 
-test('a claw brings home a power-up, which is then the ship\'s', () => {
+test("a claw brings home a power-up, which is then the ship's", () => {
   const { w, s, claw } = thrown();
   const crew = weightless.powerUps.kinds.find((k) => k.crewShare)!;
   const p = spawnPowerUp(w, crew)!;
   Object.assign(p, { presence: 1, x: s.x + 300, y: s.y, vx: 0, vy: 0 });
   s.crew = 10;
-  let hits = 0, whirled = false;
-  w.onEvent = (e) => { if (e.type === 'impact') hits++; };
+  let hits = 0,
+    whirled = false;
+  w.onEvent = (e) => {
+    if (e.type === 'impact') hits++;
+  };
   assert.ok(until(w, () => !!p.held));
-  assert.ok(until(w, () => { whirled ||= !!claw.whirl; return !claw.alive; }));
+  assert.ok(
+    until(w, () => {
+      whirled ||= !!claw.whirl;
+      return !claw.alive;
+    }),
+  );
   assert.deepEqual([hits, whirled], [0, false], 'nothing struck, and nothing to whirl');
   assert.equal(p.alive, false);
   assert.ok(s.crew > 10);
 });
 
-test('a power-up on the chain is nobody else\'s, does not run out, and is given once', () => {
-  const d = thrown('zealot_lantern'), { w, s, claw } = d;
+test("a power-up on the chain is nobody else's, does not run out, and is given once", () => {
+  const d = thrown('zealot_lantern'),
+    { w, s, claw } = d;
   const p = spawnPowerUp(w, weightless.powerUps.kinds.find((k) => k.crewShare)!)!;
   Object.assign(p, { presence: 1, x: s.x + 200, y: s.y, vx: 0, vy: 0, t: 0.6 });
   s.crew = 20;
   const taken: number[] = [];
-  w.onEvent = (e) => { if (e.type === 'powerUp' && e.phase === 'taken') taken.push(e.id); };
+  w.onEvent = (e) => {
+    if (e.type === 'powerUp' && e.phase === 'taken') taken.push(e.id);
+  };
   hook(d);
   assert.equal(p.held?.by, claw.id);
   assert.ok(until(w, () => !claw.alive, 10));
@@ -284,7 +388,8 @@ test('a power-up on a claw that is lost circles on, and does not fly off as fast
   Object.assign(p, { presence: 1, x: s.x + 200, y: s.y, vx: 0, vy: 0 });
   assert.ok(until(w, () => !!p.held));
   w.damageShip(s, 999);
-  w.step([{}]); w.step([{}]);
+  w.step([{}]);
+  w.step([{}]);
   assert.deepEqual([claw.alive, p.alive, p.held], [false, true, undefined]);
   const orbit = orbitVelocity(w, p);
   assert.ok(speedOf(orbit) > 0 && Math.hypot(p.vx - orbit.vx, p.vy - orbit.vy) < 5, `${p.vx}, ${p.vy}`);
@@ -293,7 +398,8 @@ test('a power-up on a claw that is lost circles on, and does not fly off as fast
 /** A claw about to give its ship, with this much crew, the power-up it has brought home, as a mine goes off beside the ship: after the step. */
 function mineAsItArrives(crew: number, mineFirst: boolean, kind: 'crewShare' | 'shieldSeconds') {
   const { w, s, t, claw } = thrown('mine_layer');
-  const what = weightless.powerUps.kinds.find((k) => k[kind])!, p = spawnPowerUp(w, what)!;
+  const what = weightless.powerUps.kinds.find((k) => k[kind])!,
+    p = spawnPowerUp(w, what)!;
   Object.assign(p, { presence: 1, x: s.x + 300, y: s.y, vx: 0, vy: 0 });
   assert.ok(until(w, () => !!p.held));
   s.crew = crew;
@@ -301,13 +407,23 @@ function mineAsItArrives(crew: number, mineFirst: boolean, kind: 'crewShare' | '
   assert.ok(until(w, () => w.arena.distance(s, claw) <= radius)); // the next step gives it
   assert.ok(p.alive);
   const ab = ability(byId('mine_layer'), 'secondary', 'projectile');
-  const mine = spawnProjectile(w, t, { x: s.x, y: s.y - 60, angle: radians(0), speed: 0, ab: { ...ab, drift: undefined }, ability: ab });
+  const mine = spawnProjectile(w, t, {
+    x: s.x,
+    y: s.y - 60,
+    angle: radians(0),
+    speed: 0,
+    ab: { ...ab, drift: undefined },
+    ability: ab,
+  });
   mine.age = 5;
   if (mineFirst) w.projectiles.reverse();
   w.step([{}]);
   return { s, p, mine, what };
 }
-for (const [crew, left] of [[4, 0], [20, 14]]) {
+for (const [crew, left] of [
+  [4, 0],
+  [20, 14],
+]) {
   for (const mineFirst of [true, false]) {
     for (const kind of ['crewShare', 'shieldSeconds'] as const) {
       const gift = kind === 'crewShare' ? 'crew' : 'a shield';
@@ -322,7 +438,8 @@ for (const [crew, left] of [[4, 0], [20, 14]]) {
 }
 
 test('a claw with a rock and a power-up gives its ship the power-up at once, and then whirls the rock', () => {
-  const { w, s, claw } = thrown(), rock = rockAhead(w, s, 300);
+  const { w, s, claw } = thrown(),
+    rock = rockAhead(w, s, 300);
   assert.ok(until(w, () => !!rock.held));
   const p = spawnPowerUp(w, weightless.powerUps.kinds.find((k) => k.crewShare)!)!;
   Object.assign(p, { presence: 1, x: s.x + 180, y: s.y, vx: 0, vy: 0 });
@@ -333,7 +450,8 @@ test('a claw with a rock and a power-up gives its ship the power-up at once, and
 
 /** A claw that has had an enemy on its hook for a moment, and had a rock in it already. */
 function hooked() {
-  const d = thrown('zealot_lantern'), rock = rockAhead(d.w, d.s, 250);
+  const d = thrown('zealot_lantern'),
+    rock = rockAhead(d.w, d.s, 250);
   hook(d);
   run(d.w, 0.3);
   return { ...d, rock };
@@ -365,14 +483,16 @@ test('a claw lets go of a ship when its time is up, and then goes home', () => {
 
 test('a claw does not catch the same ship again on its way home', () => assert.equal(home().s.tether, null));
 
-test('what a claw carried while it held a ship is crushed when it gets home', () => assert.equal(home().rock.alive, false));
+test('what a claw carried while it held a ship is crushed when it gets home', () =>
+  assert.equal(home().rock.alive, false));
 
 test('a claw that is lost lets go of what it carries', () => {
   const { w, s, claw } = thrown();
   const rock = rockAhead(w, s, 150);
   assert.ok(until(w, () => !!rock.held));
   w.damageShip(s, 999);
-  w.step([{}]); w.step([{}]);
+  w.step([{}]);
+  w.step([{}]);
   assert.deepEqual([claw.alive, rock.alive, rock.held], [false, true, undefined]);
   assert.ok(rock.vx > 100, 'it flies on');
 });
@@ -381,7 +501,20 @@ test('a claw that a light wall destroys lets go of its rock', () => {
   const { w, s, t, claw } = thrown();
   const rock = rockAhead(w, s, 150);
   assert.ok(until(w, () => !!rock.held));
-  w.walls.push({ id: w.nextId++, kind: 'wall', owner: t, x: claw.x, y: claw.y, dx: 1, dy: 0, t: 9, duration: 9, damage: 5, color: '#fff', alive: true });
+  w.walls.push({
+    id: w.nextId++,
+    kind: 'wall',
+    owner: t,
+    x: claw.x,
+    y: claw.y,
+    dx: 1,
+    dy: 0,
+    t: 9,
+    duration: 9,
+    damage: 5,
+    color: '#fff',
+    alive: true,
+  });
   run(w, 0.05);
   assert.deepEqual([claw.alive, rock.held], [false, undefined]);
 });
@@ -395,7 +528,7 @@ test('a claw turns back at the central body', () => {
   assert.ok(until(w, () => !claw.alive));
 });
 
-test('an effector cannot turn a claw round: it is on its ship\'s chain', () => {
+test("an effector cannot turn a claw round: it is on its ship's chain", () => {
   const { w, s, t, claw } = thrown('polite_disagreement');
   Object.assign(t, { x: s.x + 200, y: s.y + 100, energy: 99 });
   assert.ok(w.useAbility(t, 'secondary'));
@@ -404,25 +537,38 @@ test('an effector cannot turn a claw round: it is on its ship\'s chain', () => {
 });
 
 test('nothing touches a claw that holds a ship, and it destroys nothing', () => {
-  const d = thrown('zealot_lantern'), { w, s, t, claw } = d;
+  const d = thrown('zealot_lantern'),
+    { w, s, t, claw } = d;
   hook(d);
   const missile = missileAt(w, t, claw.x, claw.y);
   w.collide();
   assert.ok(missile.alive);
   // Flak all over it, from both sides.
-  for (const owner of [s, t]) burstFlak(w, { ...missile, id: 0, owner, x: claw.x, y: claw.y, mult: 1, flak: { radius: 300, damage: 0, duration: 0.2 } });
+  for (const owner of [s, t])
+    burstFlak(w, {
+      ...missile,
+      id: 0,
+      owner,
+      x: claw.x,
+      y: claw.y,
+      mult: 1,
+      flak: { radius: 300, damage: 0, duration: 0.2 },
+    });
   run(w, 0.1);
   assert.deepEqual([claw.alive, claw.grip], [true, t]);
 });
 
 /** A rock that was whirling round a ship, just let go with the key, with where it was heading and the ship's energy before that. */
 function flung() {
-  const one = thrown('zealot_lantern'), { w, s, claw } = one;
+  const one = thrown('zealot_lantern'),
+    { w, s, claw } = one;
   const rock = rockAhead(w, s, 150);
   assert.ok(until(w, () => !!claw.whirl));
   run(w, 0.7);
   assert.ok(rock.held);
-  const energy = s.energy, id = rock.id, was = courseOf(rock);
+  const energy = s.energy,
+    id = rock.id,
+    was = courseOf(rock);
   w.step([{ secondary: true }]);
   return { ...one, rock, energy, id, was };
 }
@@ -430,11 +576,15 @@ function flung() {
 test('pressing the key again during the spins lets the rocks go', () => assert.equal(flung().rock.held, undefined));
 
 test('rocks let go by a claw fly off along the circle, as fast as anything may go', () => {
-  const { w, rock, was } = flung(), top = w.game.physics.absoluteMaxSpeed;
-  assert.ok(Math.abs(normAngle(courseOf(rock) - was)) < toRadians(degrees(15)) && Math.abs(speedOf(rock) - top) < 20, `${speedOf(rock)}`);
+  const { w, rock, was } = flung(),
+    top = w.game.physics.absoluteMaxSpeed;
+  assert.ok(
+    Math.abs(normAngle(courseOf(rock) - was)) < toRadians(degrees(15)) && Math.abs(speedOf(rock) - top) < 20,
+    `${speedOf(rock)}`,
+  );
 });
 
-test('letting a claw\'s rocks go is free', () => {
+test("letting a claw's rocks go is free", () => {
   const { s, energy } = flung();
   assert.ok(s.energy >= energy, `${s.energy} of ${energy}`);
 });
@@ -464,19 +614,26 @@ test('the claw goes round the ship as fast as it was reeled in', () => {
 test('a key that is still down from the throw does not let the rocks fly', () => {
   const { w, s, claw } = thrown();
   const rock = rockAhead(w, s, 150);
-  assert.ok((() => { for (let i = 0; i < 8 / w.dt && !claw.whirl; i++) w.step([{ secondary: true }]); return claw.whirl; })());
+  assert.ok(
+    (() => {
+      for (let i = 0; i < 8 / w.dt && !claw.whirl; i++) w.step([{ secondary: true }]);
+      return claw.whirl;
+    })(),
+  );
   run(w, 0.5, [{ secondary: true }]);
   assert.equal(rock.held?.by, claw.id);
 });
 
 /** A claw whirling one rock, and a way for either ship to put a deadly shot on the rock. */
 function oneWhirling() {
-  const one = thrown(), { w, s, claw } = one;
+  const one = thrown(),
+    { w, s, claw } = one;
   const rock = rockAhead(w, s, 150);
   assert.ok(until(w, () => !!claw.whirl));
   run(w, 0.5);
   const shoot = (owner: Ship) => {
-    owner.energy = 99; owner.cd.primary = 0;
+    owner.energy = 99;
+    owner.cd.primary = 0;
     const from = w.projectiles.length;
     assert.ok(w.useAbility(owner, 'primary'));
     const [p, ...rest] = w.projectiles.slice(from);
@@ -487,7 +644,7 @@ function oneWhirling() {
   return { ...one, rock, shoot };
 }
 
-test('a claw\'s own ship cannot shoot the rock it whirls', () => {
+test("a claw's own ship cannot shoot the rock it whirls", () => {
   const { s, rock, shoot } = oneWhirling();
   shoot(s);
   assert.equal(rock.alive, true);
@@ -511,10 +668,12 @@ test('a claw that catches a ship from behind slides round its hull, without a ju
   const { w, s, t, claw } = thrown('basilica_dreadnought');
   assert.ok(until(w, () => claw.returning));
   Object.assign(t, { x: s.x + 250, y: s.y });
-  let last = { x: claw.x, y: claw.y }, most = 0;
+  let last = { x: claw.x, y: claw.y },
+    most = 0;
   for (let i = 0; i < 2 / w.dt; i++) {
     w.step([{}]);
-    most = Math.max(most, w.arena.distance(last, claw)); last = { x: claw.x, y: claw.y };
+    most = Math.max(most, w.arena.distance(last, claw));
+    last = { x: claw.x, y: claw.y };
   }
   assert.equal(claw.grip, t);
   assert.ok(most < 20, `${most}`);
@@ -526,7 +685,8 @@ test('of two claws that touch a rock at once, the nearer has it, whoever threw f
     for (const o of first ? [t, s] : [s, t]) assert.ok(w.useAbility(o, 'secondary'));
     const of = (o: Ship) => w.projectiles.find((p) => p.owner === o)!;
     const rock = rockAhead(w, s, 120);
-    Object.assign(of(s), { x: rock.x - 15, y: rock.y }); Object.assign(of(t), { x: rock.x + 12, y: rock.y });
+    Object.assign(of(s), { x: rock.x - 15, y: rock.y });
+    Object.assign(of(t), { x: rock.x + 12, y: rock.y });
     w.collide();
     assert.equal(rock.held?.by, of(t).id);
   }
@@ -545,7 +705,10 @@ test('a claw passes a holo-field by its chance, and leaves alone what is still a
 
 test('without a returnSpeed a claw comes back as fast as it went out', () => {
   const tether = { duration: 1 };
-  const d = duel('scrap_krusha', 'red_marlin', { rules: weightless, aCfg: withAbility('scrap_krusha', 'secondary', { tether }) });
+  const d = duel('scrap_krusha', 'red_marlin', {
+    rules: weightless,
+    aCfg: withAbility('scrap_krusha', 'secondary', { tether }),
+  });
   d.t.y = -900;
   d.w.step([{ secondary: true }]);
   const [claw] = d.w.projectiles;
@@ -555,7 +718,8 @@ test('without a returnSpeed a claw comes back as fast as it went out', () => {
 });
 
 test('a saved world keeps the claw, its ship and its cargo', () => {
-  const d = thrown('zealot_lantern'), { w, s } = d;
+  const d = thrown('zealot_lantern'),
+    { w, s } = d;
   const rock = rockAhead(w, s, 250);
   const p = spawnPowerUp(w, weightless.powerUps.kinds.find((k) => k.crewShare)!)!;
   assert.ok(until(w, () => !!rock.held));
@@ -567,14 +731,29 @@ test('a saved world keeps the claw, its ship and its cargo', () => {
   loadWorld(copy, JSON.parse(JSON.stringify(saveWorld(w))));
   assert.equal(copy.projectiles[0].grip, copy.ships[1]);
   assert.deepEqual(copy.powerUps[0].held, p.held);
-  run(w, 5); run(copy, 5);
+  run(w, 5);
+  run(copy, 5);
   assert.equal(hashWorld(copy), hashWorld(w));
 });
 
 test('light walls leave alone the claw that holds a ship', () => {
-  const d = thrown('zealot_lantern'), { w, s, t, claw } = d;
+  const d = thrown('zealot_lantern'),
+    { w, s, t, claw } = d;
   hook(d);
-  w.walls.push({ id: w.nextId++, kind: 'wall', owner: { ...t, side: 8 } as Ship, x: claw.x, y: claw.y, dx: 1, dy: 0, t: 9, duration: 9, damage: 5, color: '#fff', alive: true });
+  w.walls.push({
+    id: w.nextId++,
+    kind: 'wall',
+    owner: { ...t, side: 8 } as Ship,
+    x: claw.x,
+    y: claw.y,
+    dx: 1,
+    dy: 0,
+    t: 9,
+    duration: 9,
+    damage: 5,
+    color: '#fff',
+    alive: true,
+  });
   s.alive = t.alive = false; // no ship to run into it instead
   w.collide();
   assert.deepEqual([claw.alive, w.walls[0].alive], [true, true]);
@@ -582,12 +761,20 @@ test('light walls leave alone the claw that holds a ship', () => {
 
 /** A claw that has whirled three rocks of one size for a second, and how close the closest two of them are. */
 function threeWhirling() {
-  const one = thrown(), { w, s, claw } = one;
+  const one = thrown(),
+    { w, s, claw } = one;
   assert.ok(until(w, () => claw.returning));
   const rocks = [rockAhead(w, s, 250, 18), rockAhead(w, s, 250, -18), rockAhead(w, s, 200, 5)];
   assert.ok(until(w, () => !!claw.whirl));
   run(w, 1);
-  const apart = () => Math.min(...[[0, 1], [0, 2], [1, 2]].map(([i, j]) => w.arena.distance(rocks[i], rocks[j])));
+  const apart = () =>
+    Math.min(
+      ...[
+        [0, 1],
+        [0, 2],
+        [1, 2],
+      ].map(([i, j]) => w.arena.distance(rocks[i], rocks[j])),
+    );
   return { ...one, rocks, apart };
 }
 
@@ -604,13 +791,16 @@ test('rocks of one size fly apart when let go', () => {
 });
 
 test('rocks of one size are crushed at the hull', () => {
-  const { w, s, claw } = threeWhirling(), gaps: number[] = [];
-  w.onEvent = (e) => { if (e.type === 'explosion') gaps.push(w.arena.distance(s, e) - s.r); };
+  const { w, s, claw } = threeWhirling(),
+    gaps: number[] = [];
+  w.onEvent = (e) => {
+    if (e.type === 'explosion') gaps.push(w.arena.distance(s, e) - s.r);
+  };
   assert.ok(until(w, () => !claw.alive));
   assert.ok(gaps.length === 3 && Math.max(...gaps) < 40, `${gaps}`);
 });
 
-test('rocks of different sizes on one claw don\'t bump into each other when let go', () => {
+test("rocks of different sizes on one claw don't bump into each other when let go", () => {
   for (let after = 0; after < 0.6; after += 0.05) {
     const { w, s, claw } = thrown();
     const rocks = [rockAhead(w, s, 300, 0, 12)];
@@ -620,14 +810,16 @@ test('rocks of different sizes on one claw don\'t bump into each other when let 
     run(w, 0.5 + after);
     assert.ok(rocks.every((a) => a.held));
     const bumps: string[] = [];
-    w.onEvent = (e) => { if (e.type === 'bump') bumps.push(JSON.stringify(e)); };
+    w.onEvent = (e) => {
+      if (e.type === 'bump') bumps.push(JSON.stringify(e));
+    };
     w.step([{ secondary: true }]);
     run(w, 0.15);
     assert.deepEqual(bumps, [], `${after}`);
   }
 });
 
-test('a rock let go across the arena\'s edge from the ship flies as fast as any other', () => {
+test("a rock let go across the arena's edge from the ship flies as fast as any other", () => {
   const { w, s, claw } = thrown();
   const rock = rockAhead(w, s, 150);
   assert.ok(until(w, () => !!claw.whirl));
@@ -637,14 +829,21 @@ test('a rock let go across the arena\'s edge from the ship flies as fast as any 
     w.step([{}]);
     if (Math.abs(rock.x - s.x) < 1000) continue;
     across++;
-    assert.ok(Math.abs(speedOf(rock) / w.arena.distance(rock, s) - toRadians(ability(s.cfg, 'secondary', 'projectile').tether!.spin!.degPerSecond)) < 0.5, `${speedOf(rock)}`);
+    assert.ok(
+      Math.abs(
+        speedOf(rock) / w.arena.distance(rock, s) -
+          toRadians(ability(s.cfg, 'secondary', 'projectile').tether!.spin!.degPerSecond),
+      ) < 0.5,
+      `${speedOf(rock)}`,
+    );
   }
   assert.ok(across > 10);
 });
 
 test('a claw that touches two ships at once takes the nearer', () => {
   for (const near of [1, 2]) {
-    const w = new World(weightless, ['scrap_krusha', 'red_marlin', 'red_marlin'].map(byId), { seed: 2 }), [s] = w.ships;
+    const w = new World(weightless, ['scrap_krusha', 'red_marlin', 'red_marlin'].map(byId), { seed: 2 }),
+      [s] = w.ships;
     Object.assign(s, { x: 0, y: 900, vx: 0, vy: 0 });
     assert.ok(w.useAbility(s, 'secondary'));
     const [claw] = w.projectiles;
@@ -669,15 +868,22 @@ test('what the jaws shut on keeps its place in them', () => {
   const { w, s, claw } = thrown();
   const rock = rockAhead(w, s, 300, 9);
   assert.ok(until(w, () => !!rock.held));
-  const inJaws = () => { const at = w.arena.bearing(claw, rock); return [normAngle(at - claw.angle), w.arena.distance(claw, rock)]; };
+  const inJaws = () => {
+    const at = w.arena.bearing(claw, rock);
+    return [normAngle(at - claw.angle), w.arena.distance(claw, rock)];
+  };
   const before = inJaws();
   s.vy = 250; // the chain swings round
-  let last = claw.angle, most = 0;
-  assert.ok(until(w, () => {
-    inJaws().forEach((x, i) => assert.ok(Math.abs(x - before[i]) < 1e-6, `${i}: ${x}, not ${before[i]}`));
-    most = Math.max(most, Math.abs(normAngle(claw.angle - last))); last = claw.angle;
-    return !!claw.whirl && claw.whirl.turned > 6;
-  }));
+  let last = claw.angle,
+    most = 0;
+  assert.ok(
+    until(w, () => {
+      inJaws().forEach((x, i) => assert.ok(Math.abs(x - before[i]) < 1e-6, `${i}: ${x}, not ${before[i]}`));
+      most = Math.max(most, Math.abs(normAngle(claw.angle - last)));
+      last = claw.angle;
+      return !!claw.whirl && claw.whirl.turned > 6;
+    }),
+  );
   assert.ok(most < 0.2, `no jump of the claw itself: ${most}`);
 });
 
@@ -686,12 +892,16 @@ test('a claw comes into line with its chain by and by when that is suddenly else
   rockAhead(w, s, 400);
   assert.ok(until(w, () => claw.returning));
   s.y += 300;
-  const off = () => Math.abs(normAngle(w.arena.bearing(s, claw) - claw.angle)), was = claw.angle;
+  const off = () => Math.abs(normAngle(w.arena.bearing(s, claw) - claw.angle)),
+    was = claw.angle;
   w.step([{}]);
   assert.ok(off() > 0.3 && Math.abs(normAngle(claw.angle - was)) < 0.12, `${off()}`);
   assert.ok(until(w, () => !!claw.whirl));
   run(w, 0.3);
-  while (claw.whirl) { w.step([{}]); assert.ok(off() < 1e-6, `${off()}`); }
+  while (claw.whirl) {
+    w.step([{}]);
+    assert.ok(off() < 1e-6, `${off()}`);
+  }
 });
 
 test('the claw goes round evenly however fast its ship flies', () => {
@@ -700,13 +910,21 @@ test('the claw goes round evenly however fast its ship flies', () => {
     rockAhead(w, s, 250);
     assert.ok(until(w, () => !!claw.whirl));
     w.step([{}]);
-    let at = w.arena.bearing(s, claw), round = 0;
+    let at = w.arena.bearing(s, claw),
+      round = 0;
     while (claw.whirl) {
       s.vx = vx;
       w.step([{}]);
-      const now = w.arena.bearing(s, claw), step = normAngle(now - at);
-      if (claw.whirl) assert.ok(Math.abs(step - toRadians(ability(s.cfg, 'secondary', 'projectile').tether!.spin!.degPerSecond) * w.dt) < 1e-6, `${step} at ${vx}`);
-      round += step; at = now;
+      const now = w.arena.bearing(s, claw),
+        step = normAngle(now - at);
+      if (claw.whirl)
+        assert.ok(
+          Math.abs(step - toRadians(ability(s.cfg, 'secondary', 'projectile').tether!.spin!.degPerSecond) * w.dt) <
+            1e-6,
+          `${step} at ${vx}`,
+        );
+      round += step;
+      at = now;
     }
     assert.ok(Math.abs(round - 3 * FULL_TURN) < 0.2, `${round}`);
   }
@@ -715,16 +933,24 @@ test('the claw goes round evenly however fast its ship flies', () => {
 test('a claw flies as fast and as far from a ship that flies after it as from one at rest', () => {
   const reach = (vx: number) => {
     const { w, s, claw } = thrown();
-    s.vx = claw.vx = vx; claw.vx += claw.speed;
+    s.vx = claw.vx = vx;
+    claw.vx += claw.speed;
     let far = 0;
-    assert.ok(until(w, () => { s.vx = vx; far = Math.max(far, w.arena.distance(s, claw)); return claw.returning; }));
+    assert.ok(
+      until(w, () => {
+        s.vx = vx;
+        far = Math.max(far, w.arena.distance(s, claw));
+        return claw.returning;
+      }),
+    );
     return far;
   };
   assert.ok(Math.abs(reach(260) - reach(0)) < 5, `${reach(260)}, not ${reach(0)}`);
 });
 
 test('what comes after the first rock hangs beside it', () => {
-  const { w, s, claw } = thrown(), first = rockAhead(w, s, 300, 5, 20);
+  const { w, s, claw } = thrown(),
+    first = rockAhead(w, s, 300, 5, 20);
   assert.ok(until(w, () => claw.returning));
   const later = rockAhead(w, s, 150, 2, 20);
   assert.ok(until(w, () => !!claw.whirl));

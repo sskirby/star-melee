@@ -28,8 +28,11 @@ export function forThese(tally: Tally, who: readonly string[]): Tally {
 }
 
 /** The tally after another match. `winner`: the place of who won it, or -1 for a draw. */
-export const withResult = ({ wins, draws, who }: Tally, winner: number): Tally =>
-  ({ wins: wins.map((n, i) => n + (i === winner ? 1 : 0)), draws: draws + (winner < 0 ? 1 : 0), who });
+export const withResult = ({ wins, draws, who }: Tally, winner: number): Tally => ({
+  wins: wins.map((n, i) => n + (i === winner ? 1 : 0)),
+  draws: draws + (winner < 0 ? 1 : 0),
+  who,
+});
 
 /** The numbers of a tally, as they travel online: each contender's wins, then the draws. */
 export const packTally = ({ wins, draws }: Tally): number[] => [...wins, draws];
@@ -44,5 +47,5 @@ export function unpackTally(sent: unknown, who: readonly string[]): Tally | null
 export function checkTally(saved: unknown): Tally {
   const { wins, draws, who } = (saved ?? {}) as { [K in keyof Tally]?: unknown };
   if (!Array.isArray(wins) || !Array.isArray(who) || !who.every((id) => typeof id === 'string')) return NO_TALLY;
-  return unpackTally([...wins as unknown[], draws], who) ?? NO_TALLY;
+  return unpackTally([...(wins as unknown[]), draws], who) ?? NO_TALLY;
 }

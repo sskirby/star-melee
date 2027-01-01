@@ -9,7 +9,12 @@ const job = (face: number) => ({ kind: 'planet', spec: { look: 'gas', clouds: 0 
 
 test('jobs done while wanted come back in order', async () => {
   assert.equal(workersRun(), false);
-  const all = await runWhileWanted(6, job, () => true), last = await runWhileWanted(1, () => job(5), () => true);
+  const all = await runWhileWanted(6, job, () => true),
+    last = await runWhileWanted(
+      1,
+      () => job(5),
+      () => true,
+    );
   assert.equal(all!.length, 6);
   assert.deepEqual(all![5], last![0]);
 });
@@ -17,6 +22,16 @@ test('jobs done while wanted come back in order', async () => {
 test('once the jobs are no longer wanted, no more are asked for', async () => {
   let asked = 0;
   const lines = clamp((navigator.hardwareConcurrency ?? 4) - 1, 1, 8);
-  assert.equal(await runWhileWanted(100, (i) => { asked++; return job(i % 6); }, () => asked < lines), null);
+  assert.equal(
+    await runWhileWanted(
+      100,
+      (i) => {
+        asked++;
+        return job(i % 6);
+      },
+      () => asked < lines,
+    ),
+    null,
+  );
   assert.equal(asked, lines);
 });

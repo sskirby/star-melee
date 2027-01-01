@@ -20,7 +20,11 @@ async function menu(options?: Parameters<typeof openGame>[0]): Promise<BareGame>
   return p;
 }
 /** The first fight of a run. `upgrades`: the only ones that it offers. */
-async function firstFight({ upgrades, ship = TALON, ...options }: Parameters<typeof openGame>[0] & { upgrades?: string[]; ship?: string } = {}): Promise<BareGame> {
+async function firstFight({
+  upgrades,
+  ship = TALON,
+  ...options
+}: Parameters<typeof openGame>[0] & { upgrades?: string[]; ship?: string } = {}): Promise<BareGame> {
   const p = await menu(options);
   if (upgrades) offerOnly(p, ...upgrades);
   p.game.choose(0, ship);
@@ -43,7 +47,8 @@ async function withSignature(): Promise<BareGame> {
 }
 /** The result of a run that was lost in the second fight, after a repair. `points`: what it was worth before that. */
 async function runOver(): Promise<BareGame & { points: number }> {
-  const p = await choosing(), { points } = p.game.gauntlet.run!;
+  const p = await choosing(),
+    { points } = p.game.gauntlet.run!;
   take(p, 'Repair');
   p.destroy(0);
   return Object.assign(p, { points });
@@ -51,7 +56,13 @@ async function runOver(): Promise<BareGame & { points: number }> {
 /** Five fights are won, and this was taken after each. */
 async function longRun(): Promise<BareGame> {
   const p = await firstFight({ upgrades: ['reactor', 'gyros'] });
-  for (const [crew, name] of [[12, 'Tuned reactor'], [3, 'Repair'], [12, 'Gyros'], [12, 'Tuned reactor'], [12, 'Gyros']] as const) {
+  for (const [crew, name] of [
+    [12, 'Tuned reactor'],
+    [3, 'Repair'],
+    [12, 'Gyros'],
+    [12, 'Tuned reactor'],
+    [12, 'Gyros'],
+  ] as const) {
     win(p, crew);
     take(p, name);
   }
@@ -85,11 +96,15 @@ const theirSpecial = (p: BareGame): string => p.game.world!.ships[1].cfg.seconda
 const offers = (p: BareGame) => p.all('data-offer').map(words);
 const highlighted = (p: BareGame) => p.all('data-offer').findIndex((html) => /class="[^"]*\bsel\b/.test(html));
 /** The best runs, as the menu or the result screen lists them. */
-const best = (p: BareGame) => p.all('aria-expanded').filter((b) => !b.includes('data-mode')).map(words);
+const best = (p: BareGame) =>
+  p
+    .all('aria-expanded')
+    .filter((b) => !b.includes('data-mode'))
+    .map(words);
 
 // ---------------------------------------------------------------- the menu
 
-test('the gauntlet\'s menu has one player, and says that there are no runs yet', async () => {
+test("the gauntlet's menu has one player, and says that there are no runs yet", async () => {
   const p = await menu();
   assert.equal(p.all('data-player').length, 1);
   p.assertSays('gauntlet', 'None yet');
@@ -102,8 +117,9 @@ test('the gauntlet has no hazards or special rules among its options, as each fi
   assert.deepEqual([p.shows('hazard-level'), p.shows('btn-arena')], [false, false]);
 });
 
-test('player 1\'s special key switches to today\'s run and back, never to a computer', async () => {
-  const p = await menu(), { game } = p;
+test("player 1's special key switches to today's run and back, never to a computer", async () => {
+  const p = await menu(),
+    { game } = p;
   p.press('KeyG');
   assert.ok(game.gauntlet.today);
   p.press('KeyG');
@@ -112,9 +128,16 @@ test('player 1\'s special key switches to today\'s run and back, never to a comp
   assert.equal(game.state, 'menu');
 });
 
-test('player 2\'s keys change nothing, but for the one that brings them in', async () => { // (that one: integration/gauntlet/coop.test.ts)
-  const p = await menu(), { game } = p, [, two] = game.config.controls.players;
-  const them = () => { const { ship, human } = game.picks[1]; return { ship, human }; }, before = them();
+test("player 2's keys change nothing, but for the one that brings them in", async () => {
+  // (that one: integration/gauntlet/coop.test.ts)
+  const p = await menu(),
+    { game } = p,
+    [, two] = game.config.controls.players;
+  const them = () => {
+      const { ship, human } = game.picks[1];
+      return { ship, human };
+    },
+    before = them();
   for (const key of [two.thrust, two.down!, two.down!, two.primary]) p.press(key);
   assert.deepEqual(them(), before);
 });
@@ -148,7 +171,14 @@ test('before the first upgrade is taken none are listed', async () => {
 
 test('a screen reader hears what the win brought, how the ship is and the offers', async () => {
   const p = await choosing();
-  p.assertSays('announcer', 'Stop 1 of 8 won. ', ' in all. ', ' pilot ', 'Talon Interceptor: 8 of 12 crew', ' Pick one: Repair');
+  p.assertSays(
+    'announcer',
+    'Stop 1 of 8 won. ',
+    ' in all. ',
+    ' pilot ',
+    'Talon Interceptor: 8 of 12 crew',
+    ' Pick one: Repair',
+  );
 });
 
 test('neither a fire key nor time takes a choice', async () => {
@@ -159,8 +189,10 @@ test('neither a fire key nor time takes a choice', async () => {
 });
 
 test('the last fight stands still and silent while the player chooses', async (t) => {
-  const p = await choosing(), { game } = p;
-  const places = () => game.world!.ships.map(({ x, y }) => [x, y]), before = places();
+  const p = await choosing(),
+    { game } = p;
+  const places = () => game.world!.ships.map(({ x, y }) => [x, y]),
+    before = places();
   const reset = t.mock.method(game.sound, 'reset');
   p.tick(1200);
   assert.deepEqual(places(), before);
@@ -176,7 +208,9 @@ test('the steering keys move the highlight', async () => {
 });
 
 test('Enter takes the highlighted choice', async () => {
-  const p = await choosing(), run = p.game.gauntlet.run!, [, second] = run.offers;
+  const p = await choosing(),
+    run = p.game.gauntlet.run!,
+    [, second] = run.offers;
   assert.ok('upgrade' in second);
   p.press('KeyD');
   p.press('Enter');
@@ -184,7 +218,9 @@ test('Enter takes the highlighted choice', async () => {
 });
 
 test('after the choice comes the fight that was announced', async () => {
-  const p = await choosing(), { game } = p, { opponents, points } = game.gauntlet.run!;
+  const p = await choosing(),
+    { game } = p,
+    { opponents, points } = game.gauntlet.run!;
   p.press('Enter');
   assert.equal(game.state, 'playing');
   assert.equal(game.world!.ships[1].cfg.id, opponents[1].id);
@@ -210,7 +246,9 @@ test('a repair brings back no more crew than the ship has room for', async () =>
 });
 
 test('a player who flies with Enter takes the highlighted choice with it', async () => {
-  const { players: [one, two] } = readJson('config/controls.json');
+  const {
+    players: [one, two],
+  } = readJson('config/controls.json');
   const p = await firstFight({ tweaks: { 'config/controls.json': { players: [{ ...one, thrust: 'Enter' }, two] } } });
   win(p);
   p.tickUntil(() => offers(p).length > 0, 1200);
@@ -226,14 +264,16 @@ test('a player who flies with Enter takes the highlighted choice with it', async
 const regen = (p: BareGame) => p.game.world!.ships[0].cfg.energy.regenPerSecond;
 
 test('an upgrade is on the ship in the next fight', async () => {
-  const p = await firstFight({ upgrades: ['reactor'] }), plain = regen(p);
+  const p = await firstFight({ upgrades: ['reactor'] }),
+    plain = regen(p);
   win(p);
   take(p, 'Tuned reactor');
   assert.equal(regen(p), plain * 1.25);
 });
 
 test('a new run starts without the upgrades of the last', async () => {
-  const p = await firstFight({ upgrades: ['reactor'] }), plain = regen(p);
+  const p = await firstFight({ upgrades: ['reactor'] }),
+    plain = regen(p);
   win(p);
   take(p, 'Tuned reactor');
   p.destroy(0);
@@ -256,15 +296,22 @@ test('an upgrade that changes how the ship plays is named with what the others c
 });
 
 test('a graft is on the ship in the next fight, under its own name', async () => {
-  const p = await firstFight(), special = theirSpecial(p);
+  const p = await firstFight(),
+    special = theirSpecial(p);
   win(p);
   take(p, special);
   assert.equal(p.game.world!.ships[0].cfg.secondary!.name, special);
 });
 
 test('a graft is named with what the upgrades come to, and only the last one', async () => {
-  const p = await firstFight({ upgrades: [] }), special = () => theirSpecial(p), had: string[] = [];
-  for (let i = 0; i < 2; i++) { had.push(special()); win(p, 5); take(p, had[i]); }
+  const p = await firstFight({ upgrades: [] }),
+    special = () => theirSpecial(p),
+    had: string[] = [];
+  for (let i = 0; i < 2; i++) {
+    had.push(special());
+    win(p, 5);
+    take(p, had[i]);
+  }
   win(p, 5);
   p.assertSays('announcer', `Your upgrades: ${had[1]}. In all: ${had[1].toLowerCase()}. Next:`);
 });
@@ -282,7 +329,8 @@ test('the list of best runs names a signature', async () => {
 });
 
 test('the list of best runs names a graft', async () => {
-  const p = await firstFight({ upgrades: [] }), special = theirSpecial(p);
+  const p = await firstFight({ upgrades: [] }),
+    special = theirSpecial(p);
   win(p, 5);
   take(p, special);
   p.destroy(0);
@@ -291,7 +339,9 @@ test('the list of best runs names a graft', async () => {
 
 test('a graft taken twice, with another between, is on the list of best runs without a number', async () => {
   const p = await firstFight();
-  p.game.gauntlet.run!.upgrades.push(...['red_marlin', 'chrome_raider', 'red_marlin'].map((id) => graftOf(p.game.shipById(id)!)!));
+  p.game.gauntlet.run!.upgrades.push(
+    ...['red_marlin', 'chrome_raider', 'red_marlin'].map((id) => graftOf(p.game.shipById(id)!)!),
+  );
   win(p, 5);
   p.game.gauntlet.choose(0);
   p.destroy(0);
@@ -300,22 +350,34 @@ test('a graft taken twice, with another between, is on the list of best runs wit
 
 test('between fights the upgrades are listed, with what they come to', async () => {
   const p = await firstFight({ upgrades: ['reactor', 'gyros'] });
-  for (const name of ['Tuned reactor', 'Gyros']) { win(p); take(p, name); }
+  for (const name of ['Tuned reactor', 'Gyros']) {
+    win(p);
+    take(p, name);
+  }
   win(p);
   p.assertSays('gauntlet-between', 'Tuned reactorGyrosenergy refill +25%, turning +25%');
 });
 
 test('an upgrade taken twice is listed once, and counts twice', async () => {
   const p = await firstFight({ upgrades: ['reactor', 'gyros'] });
-  for (const name of ['Tuned reactor', 'Gyros', 'Tuned reactor']) { win(p); take(p, name); }
+  for (const name of ['Tuned reactor', 'Gyros', 'Tuned reactor']) {
+    win(p);
+    take(p, name);
+  }
   win(p);
   p.assertSays('gauntlet-between', 'Tuned reactor ×2Gyrosenergy refill +56%, turning +25%');
-  p.assertSays('announcer', '. Your upgrades: Tuned reactor ×2, Gyros. In all: energy refill +56%, turning +25%. Next:');
+  p.assertSays(
+    'announcer',
+    '. Your upgrades: Tuned reactor ×2, Gyros. In all: energy refill +56%, turning +25%. Next:',
+  );
 });
 
 /** Take the only upgrade there is after each of some wins, and win once more. */
 function takeEachTime(p: BareGame, name: string, times: number): void {
-  for (let i = 0; i < times; i++) { win(p, 5); take(p, name); }
+  for (let i = 0; i < times; i++) {
+    win(p, 5);
+    take(p, name);
+  }
   win(p, 5);
 }
 
@@ -333,7 +395,9 @@ test('the energy shown as added is what the ship has, rounded each time', async 
 
 test('upgrades and what they add are listed on a browser without Map.groupBy (iOS 16) too', async (t) => {
   const { groupBy } = Map;
-  t.after(() => { Map.groupBy = groupBy; });
+  t.after(() => {
+    Map.groupBy = groupBy;
+  });
   (Map as { groupBy?: unknown }).groupBy = undefined;
   const p = await firstFight({ upgrades: ['bunks'] });
   takeEachTime(p, 'Extra bunks', 2);
@@ -343,7 +407,8 @@ test('upgrades and what they add are listed on a browser without Map.groupBy (iO
 // ---------------------------------------------------------------- the result
 
 test('a lost run says what it was worth', async () => {
-  const p = await runOver(), { points } = p;
+  const p = await runOver(),
+    { points } = p;
   assert.equal(p.title('over'), 'Run over');
   assert.equal(p.text('run-points'), `${points} points`);
   p.assertSays('over', 'Your best run yet!');
@@ -386,7 +451,8 @@ test('clearing the last fight wins the gauntlet', async () => {
 // ---------------------------------------------------------------- the best runs
 
 test('the menu lists a run by its ship, wins and points, on the next visit too', async () => {
-  const p = await runOver(), entry = `1Talon Interceptor1 of 8${p.points}`;
+  const p = await runOver(),
+    entry = `1Talon Interceptor1 of 8${p.points}`;
   p.press('Escape');
   assert.equal(best(p).length, 1);
   assert.ok(best(p)[0].startsWith(entry));
@@ -396,8 +462,12 @@ test('the menu lists a run by its ship, wins and points, on the next visit too',
 });
 
 test('each pick is saved with the run as it is made', async () => {
-  const { game } = await longRun(), { upgrades, repairs, won } = game.gauntlet.bestRuns[0];
-  assert.deepEqual({ upgrades, repairs, won }, { upgrades: ['reactor', 'gyros', 'reactor', 'gyros'], repairs: 1, won: 5 });
+  const { game } = await longRun(),
+    { upgrades, repairs, won } = game.gauntlet.bestRuns[0];
+  assert.deepEqual(
+    { upgrades, repairs, won },
+    { upgrades: ['reactor', 'gyros', 'reactor', 'gyros'], repairs: 1, won: 5 },
+  );
 });
 
 test('a run on the list says all that was picked in it', async () => {
@@ -433,7 +503,7 @@ test('runs with tweaked ships are not kept, which the menu and the result say', 
 
 // ---------------------------------------------------------------- leaving
 
-test('a tap on Escape between two fights doesn\'t leave the run', async () => {
+test("a tap on Escape between two fights doesn't leave the run", async () => {
   const p = await choosing();
   p.press('Escape');
   p.tick(90);
@@ -461,10 +531,14 @@ test('a duel after a run has nothing of it', async () => {
 });
 
 test('a gauntlet for one is not for an online room, which starts with a duel and has the one for two', async () => {
-  const p = await menu(), { game } = p;
+  const p = await menu(),
+    { game } = p;
   game.connectOnline({ send() {}, close() {} } as unknown as NetLink, 0, 'TEST');
   assert.equal(game.mode, 'duel');
-  assert.deepEqual(p.all('data-mode').map((tab) => tab.match(/data-mode="(\w+)"/)![1]), ['melee', 'gauntlet']);
+  assert.deepEqual(
+    p.all('data-mode').map((tab) => tab.match(/data-mode="(\w+)"/)![1]),
+    ['melee', 'gauntlet'],
+  );
   game.setMode('gauntlet');
   assert.ok(game.coop.isPicked); // (integration/online/gauntlet.test.ts)
 });
@@ -472,15 +546,27 @@ test('a gauntlet for one is not for an online room, which starts with a duel and
 // ---------------------------------------------------------------- how a fight is started
 
 test('each fight has the crew, pilot, hazards and seed the run says, whatever the menu was set to', async () => {
-  const p = await menu(), { game } = p;
+  const p = await menu(),
+    { game } = p;
   game.setArena({ hazards: 'high' });
   game.setHuman(0, false);
   for (const i of [0, 1]) game.setSkill(i, 'hard');
-  const seen: unknown[] = [], newWorld = game.newWorld.bind(game);
-  game.newWorld = (seats, seed, start) => { seen.push([seats.map(({ ship, ...seat }) => ({ id: ship.id, ...seat })), seed, start]); newWorld(seats, seed, start); };
+  const seen: unknown[] = [],
+    newWorld = game.newWorld.bind(game);
+  game.newWorld = (seats, seed, start) => {
+    seen.push([seats.map(({ ship, ...seat }) => ({ id: ship.id, ...seat })), seed, start]);
+    newWorld(seats, seed, start);
+  };
   game.startMatch({ seed: 21 });
   const run = game.gauntlet.run!;
-  const said = () => [[{ id: run.ship.id, crew: run.crew, human: true }, { id: run.fight.ship.id, skill: run.fight.skill }], run.fight.seed, { hazards: run.fight.hazards }];
+  const said = () => [
+    [
+      { id: run.ship.id, crew: run.crew, human: true },
+      { id: run.fight.ship.id, skill: run.fight.skill },
+    ],
+    run.fight.seed,
+    { hazards: run.fight.hazards },
+  ];
   const want = [said()];
   win(p, 4);
   game.gauntlet.choose(run.offers.findIndex((o) => 'upgrade' in o && !o.upgrade.multiply?.crew));
@@ -492,9 +578,14 @@ test('each fight has the crew, pilot, hazards and seed the run says, whatever th
 });
 
 test('a fight that failed to start can be tried again', async () => {
-  const p = await choosing(), { game } = p, { newWorld } = game;
+  const p = await choosing(),
+    { game } = p,
+    { newWorld } = game;
   p.press('KeyD');
-  game.newWorld = () => { game.newWorld = newWorld; throw new Error('once'); };
+  game.newWorld = () => {
+    game.newWorld = newWorld;
+    throw new Error('once');
+  };
   assert.throws(() => p.press('Enter'), /once/);
   game.render();
   assert.ok(offers(p)[0].startsWith('Carry on'));

@@ -62,16 +62,24 @@ export class Situation {
   }
 
   /** Is our weapon within `tolerance` of the aim point? */
-  aimedWithin(tolerance: number): boolean { return within(this.aimOff, tolerance); }
+  aimedWithin(tolerance: number): boolean {
+    return within(this.aimOff, tolerance);
+  }
 
   /** Is our nose within `tolerance` of pointing straight at the target? */
-  noseWithin(tolerance: number): boolean { return within(this.noseOff ?? radians(0), tolerance); }
+  noseWithin(tolerance: number): boolean {
+    return within(this.noseOff ?? radians(0), tolerance);
+  }
 
   /** Would we have to turn more than `angle` to bring our weapon onto the aim point? */
-  aimedBeyond(angle: number): boolean { return Math.abs(this.aimOff) > angle; }
+  aimedBeyond(angle: number): boolean {
+    return Math.abs(this.aimOff) > angle;
+  }
 
   /** Is the target more than `angle` away from dead ahead? */
-  noseBeyond(angle: number): boolean { return Math.abs(this.noseOff ?? 0) > angle; }
+  noseBeyond(angle: number): boolean {
+    return Math.abs(this.noseOff ?? 0) > angle;
+  }
 
   /**
    * How far off the aim can be and still hit something of `radius` at the

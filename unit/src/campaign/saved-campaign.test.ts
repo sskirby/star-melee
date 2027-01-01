@@ -18,11 +18,19 @@ import { readJson } from '../../support/helpers.ts';
 import { fromParts } from '../../../src/config/old-ark-parts.ts';
 
 const FOLDER = new URL('../../golden/campaigns/', import.meta.url);
-const loaded = loadConfig(readJson), { game, ships, gauntlet: { upgrades } } = loaded, rules = campaignRules(loaded);
+const loaded = loadConfig(readJson),
+  {
+    game,
+    ships,
+    gauntlet: { upgrades },
+  } = loaded,
+  rules = campaignRules(loaded);
 
 /** What is worth having an example of: everything that is saved, and each kind of battle. */
 const traits = (s: CampaignState): string[] => [
-  ...Object.entries(s).filter(([, value]) => value && (!Array.isArray(value) || value.length)).map(([key]) => key),
+  ...Object.entries(s)
+    .filter(([, value]) => value && (!Array.isArray(value) || value.length))
+    .map(([key]) => key),
   ...(s.battle ? [`battle: ${typeof s.battle === 'string' ? s.battle : Object.keys(s.battle)[0]}`] : []),
 ];
 /** Those of these campaigns that have something which none before them has. */
@@ -36,26 +44,54 @@ function withSomethingNew(all: readonly CampaignState[], known = new Set<string>
 
 /** Has a computer play three campaigns, and returns how they stood at every turn and battle. It wins all battles, some with the loss of a ship. (And one more: withRareMods.) */
 function playSome(): CampaignState[] {
-  const all: CampaignState[] = [], [first] = rules.starts, other = rules.starts.at(-1)!, lost = { ace: { name: 'Ann' }, blueprints: [ships[0].id], mods: ['bays'] };
-  for (const [seed, start, pilots, bold] of [[1, first, undefined, 5], [2, other, 2, 5], [3, first, undefined, Infinity]] as const) {
-    const c = Campaign.start(rules, ships, seed, upgrades, start, lost, bold === Infinity ? 'hard' : 'normal'), keep = () => { all.push(structuredClone(c.state)); };
+  const all: CampaignState[] = [],
+    [first] = rules.starts,
+    other = rules.starts.at(-1)!,
+    lost = { ace: { name: 'Ann' }, blueprints: [ships[0].id], mods: ['bays'] };
+  for (const [seed, start, pilots, bold] of [
+    [1, first, undefined, 5],
+    [2, other, 2, 5],
+    [3, first, undefined, Infinity],
+  ] as const) {
+    const c = Campaign.start(rules, ships, seed, upgrades, start, lost, bold === Infinity ? 'hard' : 'normal'),
+      keep = () => {
+        all.push(structuredClone(c.state));
+      };
     if (pilots) c.state.pilots = pilots;
     if (bold === Infinity) c.state.alarm = rules.alarm.max - 10; // so the flagship soon comes for it
     for (let turn = 0; turn < 30 && c.state.over === null; turn++) {
       keep();
-      playTurn(c, (battle) => {
-        keep();
-        const [[ours, theirs], ...rest] = brokenOff(battle);
-        return [[ours.map((crew, i) => (i === 0 && ours.length > 1 && c.state.battles % 3 === 0 ? 0 : crew)), theirs.map(() => 0)], ...rest];
-      }, bold);
+      playTurn(
+        c,
+        (battle) => {
+          keep();
+          const [[ours, theirs], ...rest] = brokenOff(battle);
+          return [
+            [
+              ours.map((crew, i) => (i === 0 && ours.length > 1 && c.state.battles % 3 === 0 ? 0 : crew)),
+              theirs.map(() => 0),
+            ],
+            ...rest,
+          ];
+        },
+        bold,
+      );
     }
   }
   return [...all, ...withRareMods()];
 }
 /** A campaign whose ark has jumped to the flagship, and lost, and has taken that back. */
 function withRareMods(): CampaignState[] {
-  const c = Campaign.start(rules, ships, 4, upgrades), all: CampaignState[] = [], keep = () => { all.push(structuredClone(c.state)); }, { flagship } = c.state;
-  c.state.mods = [{ id: 'wormhole', level: 1 }, { id: 'time', level: 1 }];
+  const c = Campaign.start(rules, ships, 4, upgrades),
+    all: CampaignState[] = [],
+    keep = () => {
+      all.push(structuredClone(c.state));
+    },
+    { flagship } = c.state;
+  c.state.mods = [
+    { id: 'wormhole', level: 1 },
+    { id: 'time', level: 1 },
+  ];
   c.state.seen.push(flagship.row * rules.map.width + flagship.col);
   c.jump(flagship);
   c.settle([c.state.fleet.map(() => 0), c.battle!.teamFleets[1].map((s) => s.crew)]);
@@ -68,11 +104,21 @@ function withRareMods(): CampaignState[] {
 const brokenOff = (battle: CampaignBattle) => howItWent(worldOf(game, battle));
 
 if (process.env.RECORD_CAMPAIGN) {
-  const [date, hash] = execFileSync('git', ['show', '-s', '--date=format:%Y-%m-%d-%H%M', '--format=%cd %h'], { encoding: 'utf8' }).trim().split(' ');
-  await writeFile(new URL(`${date}-${hash}.json`, FOLDER), `[\n${withSomethingNew(playSome()).map((s) => JSON.stringify(s)).join(',\n')}\n]\n`);
+  const [date, hash] = execFileSync('git', ['show', '-s', '--date=format:%Y-%m-%d-%H%M', '--format=%cd %h'], {
+    encoding: 'utf8',
+  })
+    .trim()
+    .split(' ');
+  await writeFile(
+    new URL(`${date}-${hash}.json`, FOLDER),
+    `[\n${withSomethingNew(playSome())
+      .map((s) => JSON.stringify(s))
+      .join(',\n')}\n]\n`,
+  );
 }
 const saves = new Map<string, CampaignState[]>();
-for (const file of (await readdir(FOLDER)).sort()) saves.set(file.replace('.json', ''), JSON.parse(await readFile(new URL(file, FOLDER), 'utf8')) as CampaignState[]);
+for (const file of (await readdir(FOLDER)).sort())
+  saves.set(file.replace('.json', ''), JSON.parse(await readFile(new URL(file, FOLDER), 'utf8')) as CampaignState[]);
 
 /** Loads a campaign as the game does when the page opens. */
 function load(state: CampaignState): Campaign {
@@ -99,7 +145,8 @@ for (const [release, states] of saves) {
     if (saved.battle) test(`${name} is still in it`, () => assert.ok(load(saved).battle));
 
     test(`${name} is the same when this release saves it and loads it again`, () => {
-      const c = load(saved), again = load(c.state);
+      const c = load(saved),
+        again = load(c.state);
       assert.deepEqual([again.state, again.battle], [c.state, c.battle]);
     });
   }
@@ -109,19 +156,59 @@ for (const [release, states] of saves) {
 type Optional = { [K in keyof CampaignState as object extends Pick<CampaignState, K> ? K : never]-?: CampaignState[K] };
 /** An example of each: this doesn't type-check until a new field has one too. */
 const EVERYTHING: Optional = {
-  swung: 1, busy: true, mods: [{ id: 'bays', level: 2 }], modOffers: [['guns', 'docks']], modDraws: 3, rareOffered: true, probed: [5], grows: true, sized: true, pilots: 2, waiting: [{ name: 'Ann', wins: 3, winsElsewhere: 1 }], fallen: { name: 'Bob', wins: 4 },
-  lastArk: { blueprints: [ships[0].id], mods: ['bays'] }, slowed: { moves: 1, until: 99 }, stuck: true, terrain: [], charted: [5], probes: { left: 1, next: 3, extra: 1 },
-  scans: { [ships.at(-1)!.id]: 1 }, improved: {}, offers: [upgrades.slice(0, 2).map((u) => u.id)], quests: [], called: ['gone'], factions: [], wrecked: [ships[0].id], hunt: { goal: { row: 1, col: 1 } }, home: { row: 1, col: 2 },
-  rebels: [ships[0].id], start: rules.starts[0].id, questsDone: 2, difficulty: 'easy', shipsLost: 4, acesLost: ['Cyd'], given: ['bay-2'], tweaked: true, odd: true, trail: { row: 2, col: 2 }, spotted: { row: 2, col: 3 }, tookBack: 3, jumped: 4,
-  get before() { return { ...PLAIN, battle: 'flagship' as const }; },
+  swung: 1,
+  busy: true,
+  mods: [{ id: 'bays', level: 2 }],
+  modOffers: [['guns', 'docks']],
+  modDraws: 3,
+  rareOffered: true,
+  probed: [5],
+  grows: true,
+  sized: true,
+  pilots: 2,
+  waiting: [{ name: 'Ann', wins: 3, winsElsewhere: 1 }],
+  fallen: { name: 'Bob', wins: 4 },
+  lastArk: { blueprints: [ships[0].id], mods: ['bays'] },
+  slowed: { moves: 1, until: 99 },
+  stuck: true,
+  terrain: [],
+  charted: [5],
+  probes: { left: 1, next: 3, extra: 1 },
+  scans: { [ships.at(-1)!.id]: 1 },
+  improved: {},
+  offers: [upgrades.slice(0, 2).map((u) => u.id)],
+  quests: [],
+  called: ['gone'],
+  factions: [],
+  wrecked: [ships[0].id],
+  hunt: { goal: { row: 1, col: 1 } },
+  home: { row: 1, col: 2 },
+  rebels: [ships[0].id],
+  start: rules.starts[0].id,
+  questsDone: 2,
+  difficulty: 'easy',
+  shipsLost: 4,
+  acesLost: ['Cyd'],
+  given: ['bay-2'],
+  tweaked: true,
+  odd: true,
+  trail: { row: 2, col: 2 },
+  spotted: { row: 2, col: 3 },
+  tookBack: 3,
+  jumped: 4,
+  get before() {
+    return { ...PLAIN, battle: 'flagship' as const };
+  },
 };
 const PLAIN = Campaign.start(rules, ships, 1, upgrades).state;
 
 for (const [key, value] of Object.entries(EVERYTHING)) {
-  test(`a campaign that has saved "${key}" loads with it`, () => assert.deepEqual(lostOf({ ...PLAIN, [key]: value }), []));
+  test(`a campaign that has saved "${key}" loads with it`, () =>
+    assert.deepEqual(lostOf({ ...PLAIN, [key]: value }), []));
 }
 for (const over of ['won', 'lost'] as const) {
-  test(`a campaign that was ${over} loads as one that is over`, () => assert.equal(load({ ...PLAIN, over }).state.over, over));
+  test(`a campaign that was ${over} loads as one that is over`, () =>
+    assert.equal(load({ ...PLAIN, over }).state.over, over));
 }
 
 test('a damaged ship is still damaged once the campaign is loaded', () => {
@@ -131,15 +218,19 @@ test('a damaged ship is still damaged once the campaign is loaded', () => {
 
 /** What of a saved campaign (its fields) is no longer there once it is loaded, but for what the rules in use change on purpose. */
 function lostOf(saved: CampaignState): string[] {
-  const c = load(saved), now = JSON.parse(JSON.stringify(c.state)) as CampaignState, was = structuredClone(saved);
+  const c = load(saved),
+    now = JSON.parse(JSON.stringify(c.state)) as CampaignState,
+    was = structuredClone(saved);
   // A ship that has less room for crew by now has lost some. One from before the larger ships had more may have got more.
-  const shipsOf = (s: CampaignState) => [...s.fleet, ...(s.quests ?? []).flatMap((q) => q.lent ?? q.entered ?? [])], full = c.allShips.map((ship) => c.builtAs(ship).crew);
+  const shipsOf = (s: CampaignState) => [...s.fleet, ...(s.quests ?? []).flatMap((q) => q.lent ?? q.entered ?? [])],
+    full = c.allShips.map((ship) => c.builtAs(ship).crew);
   for (const [i, ship] of shipsOf(was).entries()) {
     const { crew } = shipsOf(now)[i];
     if (saved.sized ? crew === Math.min(ship.crew, full[i]) : crew >= Math.min(ship.crew, full[i])) ship.crew = crew;
   }
   // Scans that are enough by now have become a blueprint.
-  for (const [id, n] of Object.entries(was.scans ?? {})) if (n >= rules.blueprints.scans && now.blueprints.includes(id)) delete was.scans![id];
+  for (const [id, n] of Object.entries(was.scans ?? {}))
+    if (n >= rules.blueprints.scans && now.blueprints.includes(id)) delete was.scans![id];
   asMods(was);
   return (Object.keys(was) as (keyof CampaignState)[]).filter((key) => !holds(now[key], was[key]));
 }
@@ -149,8 +240,15 @@ function asMods(was: CampaignState): void {
   const { refits, plans } = was as { refits?: string[]; plans?: string[] };
   if (refits) was.mods = fromParts(refits);
   if (plans?.length) was.modOffers = [fromParts(plans).map((m) => m.id)];
-  if (was.lastArk && 'refits' in was.lastArk) { was.lastArk.mods = fromParts(was.lastArk.refits as string[]).map((m) => m.id); delete was.lastArk.refits; }
-  for (const lot of was.places.flatMap(({ market }) => (market ? [...market.shop, market.deal] : []))) if (lot && 'refit' in lot.gives) { delete lot.gives.refit; lot.gives.mods = 1; }
+  if (was.lastArk && 'refits' in was.lastArk) {
+    was.lastArk.mods = fromParts(was.lastArk.refits as string[]).map((m) => m.id);
+    delete was.lastArk.refits;
+  }
+  for (const lot of was.places.flatMap(({ market }) => (market ? [...market.shop, market.deal] : [])))
+    if (lot && 'refit' in lot.gives) {
+      delete lot.gives.refit;
+      lot.gives.mods = 1;
+    }
   delete (was as { refits?: string[] }).refits;
   delete (was as { plans?: string[] }).plans;
 }
@@ -158,7 +256,12 @@ function asMods(was: CampaignState): void {
 /** Is all of `saved` still in `now`? There may be more. */
 function holds(now: unknown, saved: unknown): boolean {
   if (typeof saved !== 'object' || saved === null) return now === saved;
-  if (Array.isArray(saved) && saved.some((v) => typeof v === 'string')) return Array.isArray(now) && saved.every((v) => count(now, v) >= count(saved, v)); // (ids)
-  return typeof now === 'object' && now !== null && Object.entries(saved).every(([key, value]) => holds((now as Record<string, unknown>)[key], value));
+  if (Array.isArray(saved) && saved.some((v) => typeof v === 'string'))
+    return Array.isArray(now) && saved.every((v) => count(now, v) >= count(saved, v)); // (ids)
+  return (
+    typeof now === 'object' &&
+    now !== null &&
+    Object.entries(saved).every(([key, value]) => holds((now as Record<string, unknown>)[key], value))
+  );
 }
 const count = (list: readonly unknown[], one: unknown) => list.filter((v) => v === one).length;

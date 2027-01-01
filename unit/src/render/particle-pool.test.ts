@@ -5,7 +5,9 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { ParticlePool, type Particle } from '../../../src/render/particle-pool.ts';
 
-interface Dot extends Particle { name: string }
+interface Dot extends Particle {
+  name: string;
+}
 
 function pool(max: number, lives: number[]): ParticlePool<Dot> {
   const p = new ParticlePool<Dot>(max, () => ({ life: 0, x: 0, y: 0, name: '' }));
@@ -16,7 +18,9 @@ function pool(max: number, lives: number[]): ParticlePool<Dot> {
 /** Step the pool and return the names written, by place. */
 function step(p: ParticlePool<Dot>, dt: number): string[] {
   const written: string[] = [];
-  p.step(dt, (d, i) => { written[i] = d.name; });
+  p.step(dt, (d, i) => {
+    written[i] = d.name;
+  });
   return written;
 }
 
@@ -80,10 +84,16 @@ test('a batch uploads only its live particles', () => {
 });
 
 test('a batch is culled by where its particles are', () => {
-  const { geo, batch } = shownBatch(), s = geo.boundingSphere!;
+  const { geo, batch } = shownBatch(),
+    s = geo.boundingSphere!;
   assert.equal(batch.frustumCulled, true);
   // Survivors are at (0, 0), (10, -10) and (30, -30): the sphere holds them and their reach.
-  for (const [x, y] of [[0, 0], [10, -10], [30, -30]]) assert.ok(Math.hypot(x - s.center.x, y - s.center.y) + 5 <= s.radius + 1e-9);
+  for (const [x, y] of [
+    [0, 0],
+    [10, -10],
+    [30, -30],
+  ])
+    assert.ok(Math.hypot(x - s.center.x, y - s.center.y) + 5 <= s.radius + 1e-9);
   assert.ok(s.radius < 30, 'and is no bigger than it needs to be');
 });
 

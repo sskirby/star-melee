@@ -2,10 +2,20 @@
 import '../../support/chance.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { checkTally, forThese, matchesIn, NO_TALLY, packTally, unpackTally, withResult, type Tally } from '../../../src/match/tally.ts';
+import {
+  checkTally,
+  forThese,
+  matchesIn,
+  NO_TALLY,
+  packTally,
+  unpackTally,
+  withResult,
+  type Tally,
+} from '../../../src/match/tally.ts';
 
 /** The score once matches between these were won by the `winners` (their places, or -1 for a draw), after the matches `from`. */
-const played = (winners: number[], who: string[], from: Tally = NO_TALLY) => winners.reduce(withResult, forThese(from, who));
+const played = (winners: number[], who: string[], from: Tally = NO_TALLY) =>
+  winners.reduce(withResult, forThese(from, who));
 
 test('each match counts for its winner, or as a draw', () => {
   const tally = played([0, 1, 0, -1], ['a', 'b']);
@@ -35,21 +45,32 @@ test('computers, who have one name, keep their wins in their order', () => {
   assert.deepEqual(forThese(before, ['computer', 'a', 'computer']).wins, [1, 0, 2]);
 });
 
-for (const [what, who] of [['someone else is there', ['a', 'c']], ['a second one of the same name is there in place of another', ['a', 'a']], ['one more is there', ['a', 'b', 'c']], ['one is gone', ['a']]] as [string, string[]][]) {
+for (const [what, who] of [
+  ['someone else is there', ['a', 'c']],
+  ['a second one of the same name is there in place of another', ['a', 'a']],
+  ['one more is there', ['a', 'b', 'c']],
+  ['one is gone', ['a']],
+] as [string, string[]][]) {
   test(`the count starts again once a match begins and ${what}`, () => {
     const before = played([0, 0, -1], ['a', 'b']);
     assert.deepEqual(forThese(before, who), { wins: who.map(() => 0), draws: 0, who });
-    assert.equal(matchesIn(forThese(forThese(before, who), ['a', 'b'])), 0, 'for good, though nobody finished that match');
+    assert.equal(
+      matchesIn(forThese(forThese(before, who), ['a', 'b'])),
+      0,
+      'for good, though nobody finished that match',
+    );
   });
 }
 
 test('a tally sent online arrives as it was', () => {
-  const who = ['a', 'b', 'c'], tally = played([0, 1, 1, -1, 2], who);
+  const who = ['a', 'b', 'c'],
+    tally = played([0, 1, 1, -1, 2], who);
   assert.deepEqual(unpackTally(JSON.parse(JSON.stringify(packTally(tally))), who), tally);
 });
 
 test('nonsense sent online is not taken for a tally', () => {
-  for (const odd of [undefined, null, 'x', [], [1, 2], [1, 2, 3, 4], [1, -1, 0], [1, 0.5, 0], [1, '1', 0]]) assert.equal(unpackTally(odd, ['a', 'b']), null, JSON.stringify(odd));
+  for (const odd of [undefined, null, 'x', [], [1, 2], [1, 2, 3, 4], [1, -1, 0], [1, 0.5, 0], [1, '1', 0]])
+    assert.equal(unpackTally(odd, ['a', 'b']), null, JSON.stringify(odd));
 });
 
 test('a tally kept over a reload is read back as it was', () => {
@@ -58,5 +79,14 @@ test('a tally kept over a reload is read back as it was', () => {
 });
 
 test('nonsense that was kept for a tally is none', () => {
-  for (const odd of [undefined, null, 'x', {}, { wins: [1], draws: 0, who: [] }, { wins: [1], draws: 0, who: [5] }, { wins: [-1], draws: 0, who: ['a'] }]) assert.equal(checkTally(odd), NO_TALLY, JSON.stringify(odd));
+  for (const odd of [
+    undefined,
+    null,
+    'x',
+    {},
+    { wins: [1], draws: 0, who: [] },
+    { wins: [1], draws: 0, who: [5] },
+    { wins: [-1], draws: 0, who: ['a'] },
+  ])
+    assert.equal(checkTally(odd), NO_TALLY, JSON.stringify(odd));
 });

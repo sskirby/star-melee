@@ -13,9 +13,18 @@ import type { Radians } from '../../maths/angles.ts';
 import { radians } from '../../maths/angles.ts';
 
 /** What makes one cloud unlike the next: which part of the noise it shows, and how it is turned. */
-interface Look { color: THREE.Color; seed: number; turn: Radians }
+interface Look {
+  color: THREE.Color;
+  seed: number;
+  turn: Radians;
+}
 /** How it is now. `age`: in seconds, and not the match clock, so it looks the same at any point in a match. */
-interface Moment { age: number; fade: number; bloom: number; heat: number }
+interface Moment {
+  age: number;
+  fade: number;
+  bloom: number;
+  heat: number;
+}
 
 /** How many a batch has room for at first. It grows when more are there. */
 const ROOM = 64;
@@ -107,7 +116,11 @@ export class CloudBatch {
   private renderOrder: number;
   private z: number;
   /** x, y, half its width and its turn; its `Moment`; its colour and seed: four numbers each, for each cloud. */
-  private numbers: Record<'place' | 'moment' | 'look', Float32Array> = { place: new Float32Array(ROOM * 4), moment: new Float32Array(ROOM * 4), look: new Float32Array(ROOM * 4) };
+  private numbers: Record<'place' | 'moment' | 'look', Float32Array> = {
+    place: new Float32Array(ROOM * 4),
+    moment: new Float32Array(ROOM * 4),
+    look: new Float32Array(ROOM * 4),
+  };
   private box = new THREE.Box2();
   private at = new THREE.Vector2();
   private widest = 0;
@@ -127,11 +140,25 @@ export class CloudBatch {
 
   add(x: number, y: number, reach: number, { color, seed, turn }: Look, { age, fade, bloom, heat }: Moment): void {
     const i = this.live++ * 4;
-    if (i === this.numbers.place.length) this.numbers = { place: twice(this.numbers.place), moment: twice(this.numbers.moment), look: twice(this.numbers.look) };
+    if (i === this.numbers.place.length)
+      this.numbers = {
+        place: twice(this.numbers.place),
+        moment: twice(this.numbers.moment),
+        look: twice(this.numbers.look),
+      };
     const { place, moment, look } = this.numbers;
-    place[i] = x; place[i + 1] = y; place[i + 2] = reach; place[i + 3] = turn;
-    moment[i] = age; moment[i + 1] = fade; moment[i + 2] = bloom; moment[i + 3] = heat;
-    look[i] = color.r; look[i + 1] = color.g; look[i + 2] = color.b; look[i + 3] = seed;
+    place[i] = x;
+    place[i + 1] = y;
+    place[i + 2] = reach;
+    place[i + 3] = turn;
+    moment[i] = age;
+    moment[i + 1] = fade;
+    moment[i + 2] = bloom;
+    moment[i + 3] = heat;
+    look[i] = color.r;
+    look[i + 1] = color.g;
+    look[i + 2] = color.b;
+    look[i + 3] = seed;
     this.box.expandByPoint(this.at.set(x, y));
     this.widest = Math.max(this.widest, reach);
   }
@@ -140,7 +167,7 @@ export class CloudBatch {
     const { live } = this;
     if (this.mesh) this.mesh.visible = live > 0;
     if (!live) return;
-    const { geometry } = this.mesh ??= this.make();
+    const { geometry } = (this.mesh ??= this.make());
     if (geometry.attributes.place.array !== this.numbers.place) this.hold(geometry); // it has grown
     geometry.instanceCount = live;
     for (const name of ['place', 'moment', 'look']) {
@@ -149,7 +176,8 @@ export class CloudBatch {
       a.addUpdateRange(0, live * a.itemSize);
       a.needsUpdate = true;
     }
-    const { min, max } = this.box, sphere = geometry.boundingSphere ??= new THREE.Sphere();
+    const { min, max } = this.box,
+      sphere = (geometry.boundingSphere ??= new THREE.Sphere());
     sphere.center.set((min.x + max.x) / 2, (min.y + max.y) / 2, 0);
     sphere.radius = min.distanceTo(max) / 2 + this.widest * Math.SQRT2; // (out to a square's corners)
   }
@@ -160,12 +188,22 @@ export class CloudBatch {
   }
 
   private make(): NonNullable<CloudBatch['mesh']> {
-    const geometry = new THREE.InstancedBufferGeometry(), square = new THREE.PlaneGeometry(2, 2);
+    const geometry = new THREE.InstancedBufferGeometry(),
+      square = new THREE.PlaneGeometry(2, 2);
     geometry.setIndex(square.index);
     geometry.setAttribute('position', square.attributes.position);
     this.hold(geometry);
     const { fragmentShader, blending } = this;
-    const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader, transparent: true, depthWrite: false, blending }));
+    const mesh = new THREE.Mesh(
+      geometry,
+      new THREE.ShaderMaterial({
+        vertexShader: VERTEX,
+        fragmentShader,
+        transparent: true,
+        depthWrite: false,
+        blending,
+      }),
+    );
     mesh.renderOrder = this.renderOrder;
     mesh.position.z = this.z;
     this.root.add(mesh);
@@ -175,7 +213,8 @@ export class CloudBatch {
   /** Let the shape read the numbers there are now, in place of any it had. */
   private hold(geometry: THREE.InstancedBufferGeometry): void {
     geometry.dispose(); // (or three.js goes on with its copies of the old ones, and draws no more than they had)
-    for (const [name, array] of Object.entries(this.numbers)) geometry.setAttribute(name, new THREE.InstancedBufferAttribute(array, 4).setUsage(THREE.DynamicDrawUsage));
+    for (const [name, array] of Object.entries(this.numbers))
+      geometry.setAttribute(name, new THREE.InstancedBufferAttribute(array, 4).setUsage(THREE.DynamicDrawUsage));
   }
 }
 
@@ -207,27 +246,47 @@ export class Clouds {
     this.flames = new CloudBatch(root, FIRE, THREE.AdditiveBlending, 0, OVER_SHIPS);
   }
 
-  private get all(): CloudBatch[] { return [this.smoke, this.flash, this.flames]; }
+  private get all(): CloudBatch[] {
+    return [this.smoke, this.flash, this.flames];
+  }
 
   /** A new frame: none are there until they are added. */
-  begin(): void { for (const b of this.all) b.begin(); }
+  begin(): void {
+    for (const b of this.all) b.begin();
+  }
 
   /** All of this frame's have been added. */
-  end(): void { for (const b of this.all) b.end(); }
+  end(): void {
+    for (const b of this.all) b.end();
+  }
 
-  clear(): void { for (const b of this.all) b.clear(); }
+  clear(): void {
+    for (const b of this.all) b.clear();
+  }
 
   /** `id`: tells it from others. `age`: seconds since it burst. `life`: 0 then, 1 at its end. */
   flak(x: number, y: number, radius: number, color: THREE.Color, id: number, age: number, life: number): void {
-    const look = { color, seed: (id % 89) * 1.71, turn: radians((id % 13) * 0.48) }, reach = radius * FLAK_EXTENT;
+    const look = { color, seed: (id % 89) * 1.71, turn: radians((id % 13) * 0.48) },
+      reach = radius * FLAK_EXTENT;
     // Bursts to full size almost at once, then thins out and fades.
-    const moment = { age, fade: rampUp(1 - life, 0.45), bloom: 0.45 + 0.55 * rampUp(life, 0.1), heat: rampDown(life, 0.12) };
+    const moment = {
+      age,
+      fade: rampUp(1 - life, 0.45),
+      bloom: 0.45 + 0.55 * rampUp(life, 0.1),
+      heat: rampDown(life, 0.12),
+    };
     this.smoke.add(x, y, reach, look, moment);
     this.flash.add(x, y, reach, look, moment);
   }
 
   /** As with `flak`. */
   fire(x: number, y: number, radius: number, color: THREE.Color, id: number, age: number, life: number): void {
-    this.flames.add(x, y, radius * FIRE_EXTENT, { color, seed: (id % 97) * 1.37, turn: radians(0) }, { age, fade: 0.75 * rampUp(1 - life, 0.6), bloom: 1, heat: rampDown(life, 0.35) });
+    this.flames.add(
+      x,
+      y,
+      radius * FIRE_EXTENT,
+      { color, seed: (id % 97) * 1.37, turn: radians(0) },
+      { age, fade: 0.75 * rampUp(1 - life, 0.6), bloom: 1, heat: rampDown(life, 0.35) },
+    );
   }
 }

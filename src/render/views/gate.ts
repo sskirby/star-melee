@@ -23,5 +23,7 @@ export class GateView implements EntityView<Gate> {
     else this.portal.update(e.t, world.time);
   }
 
-  dispose(): void { freeTree(this.obj); }
+  dispose(): void {
+    freeTree(this.obj);
+  }
 }

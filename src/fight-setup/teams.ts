@@ -8,7 +8,10 @@ import type { TeamsConfig } from '../config/types.ts';
 import { chance } from '../maths/chance.ts';
 
 /** What team drawing needs to know about a ship. */
-export interface Scored { id: string; score: number }
+export interface Scored {
+  id: string;
+  score: number;
+}
 
 /** The most ships a team can have: what the other player accepts online (checkTeam). */
 export const MAX_TEAM_SHIPS = 64;
@@ -25,20 +28,36 @@ const MAX_DRAW_ATTEMPTS = 1000;
  * The order of the result is the order the ships fight in.
  * Returns ship ids.
  */
-export function drawTeam(ships: Scored[], budget: number, rules: Partial<TeamsConfig>, rng: () => number = chance): string[] {
+export function drawTeam(
+  ships: Scored[],
+  budget: number,
+  rules: Partial<TeamsConfig>,
+  rng: () => number = chance,
+): string[] {
   return redrawTeam(ships, budget, rules, { team: [], kept: [] }, rng).team;
 }
 
 /** A team, and the places in it, lowest first, of the ships that its player keeps when they draw a new one. */
-export interface KeptTeam { team: string[]; kept: number[] }
+export interface KeptTeam {
+  team: string[];
+  kept: number[];
+}
 
 /**
  * Draw a new team as drawTeam does, around the ships kept from the last one. Those stay in their places if any of the teams
  * tried has enough others to fill the ones before them. Under a smaller budget or other rules they may not all fit: then the last ones go.
  * A team that several fly for has at least one ship for each of them (`least`), if it has to with more than the budget (leastTeam).
  */
-export function redrawTeam(ships: Scored[], budget: number, rules: Partial<TeamsConfig>, from: KeptTeam, rng: () => number = chance, least = 1): KeptTeam {
-  const gap = rules.duplicateGap ?? 0, scoreOf = new Map(ships.map((s) => [s.id, s.score]));
+export function redrawTeam(
+  ships: Scored[],
+  budget: number,
+  rules: Partial<TeamsConfig>,
+  from: KeptTeam,
+  rng: () => number = chance,
+  least = 1,
+): KeptTeam {
+  const gap = rules.duplicateGap ?? 0,
+    scoreOf = new Map(ships.map((s) => [s.id, s.score]));
   const keep = from.kept.map((at) => ({ at, id: from.team[at] })).filter((k) => scoreOf.has(k.id));
   while (keep.reduce((sum, k) => sum + scoreOf.get(k.id)!, 0) > budget + 1e-9) keep.pop(); // (a hair over may only be how decimal scores add up: teamFits says)
   const ids = keep.map((k) => k.id);
@@ -47,7 +66,8 @@ export function redrawTeam(ships: Scored[], budget: number, rules: Partial<Teams
   const tried: (KeptTeam & { total: number })[] = [];
   for (let a = 0; a < attempts; a++) {
     let pool = rules.allowDuplicates ? ships.slice() : ships.filter((s) => !ids.includes(s.id));
-    const team: string[] = [], kept: number[] = [];
+    const team: string[] = [],
+      kept: number[] = [];
     let total = 0; // (of the team so far)
     while (team.length < MAX_TEAM_SHIPS) {
       const next = keep[kept.length];
@@ -58,7 +78,12 @@ export function redrawTeam(ships: Scored[], budget: number, rules: Partial<Teams
       const toCome = keep.slice(kept.length).map((k) => scoreOf.get(k.id)!);
       // (Those that have to come after this one and the kept ones cost this much at least.)
       const spare = Math.max(0, least - team.length - 1 - toCome.length) * cheapest;
-      const fits = next && next.at <= team.length ? [] : pool.filter((s) => toCome.reduce((sum, score) => sum + score, total + s.score) + spare <= budget && !near.has(s.id));
+      const fits =
+        next && next.at <= team.length
+          ? []
+          : pool.filter(
+              (s) => toCome.reduce((sum, score) => sum + score, total + s.score) + spare <= budget && !near.has(s.id),
+            );
       if (!fits.length) {
         if (!next) break;
         kept.push(team.length);
@@ -72,11 +97,14 @@ export function redrawTeam(ships: Scored[], budget: number, rules: Partial<Teams
       if (!rules.allowDuplicates) pool = pool.filter((x) => x !== s);
     }
     // (Kept ships can end up nearer to each other than two of a kind may be.)
-    if (least > 1 ? teamFits(team, budget, ships, rules, least) : !keep.length || teamFits(team, budget, ships, rules)) tried.push({ team, kept, total });
+    if (least > 1 ? teamFits(team, budget, ships, rules, least) : !keep.length || teamFits(team, budget, ships, rules))
+      tried.push({ team, kept, total });
   }
   if (!tried.length && !keep.length) return { team: leastTeam(ships, rules, least), kept: [] };
-  if (!tried.length) return redrawTeam(ships, budget, rules, { team: from.team, kept: keep.slice(0, -1).map((k) => k.at) }, rng, least);
-  const inPlace = tried.filter((t) => t.kept.every((at, i) => at === keep[i].at)), good = inPlace.length ? inPlace : tried;
+  if (!tried.length)
+    return redrawTeam(ships, budget, rules, { team: from.team, kept: keep.slice(0, -1).map((k) => k.at) }, rng, least);
+  const inPlace = tried.filter((t) => t.kept.every((at, i) => at === keep[i].at)),
+    good = inPlace.length ? inPlace : tried;
   // (The 1e-9 is for decimal scores: 16.1 - 14.1 comes out a hair over 2.)
   const fullest = Math.max(...good.map((t) => t.total));
   const { team, kept } = good.find((t) => fullest - t.total <= (rules.drawSlack ?? 0) + 1e-9)!;
@@ -87,7 +115,8 @@ export function redrawTeam(ships: Scored[], budget: number, rules: Partial<Teams
 
 /** The cheapest team of this many ships that the rules allow, for a budget that no other fits. (Where they leave too few kinds of ships, they repeat.) */
 function leastTeam(ships: Scored[], rules: Partial<TeamsConfig>, least: number): string[] {
-  const cheap = ships.slice().sort((a, b) => a.score - b.score), kinds = Math.min(cheap.length, rules.allowDuplicates ? (rules.duplicateGap ?? 0) + 1 : least);
+  const cheap = ships.slice().sort((a, b) => a.score - b.score),
+    kinds = Math.min(cheap.length, rules.allowDuplicates ? (rules.duplicateGap ?? 0) + 1 : least);
   return Array.from({ length: least }, (_, i) => cheap[i % kinds].id);
 }
 
@@ -100,7 +129,10 @@ export function teamScore(team: string[], shipById: (id: string) => Scored | und
 export const scoreText = (score: number): string => String(Number(score.toPrecision(12)));
 
 /** How a fight ended: each ship's crew (0 = destroyed). `failed`: the players (side 0) didn't do what their mission was, though they still have a ship. */
-export interface DuelResult { crew: number[]; failed?: true }
+export interface DuelResult {
+  crew: number[];
+  failed?: true;
+}
 
 /**
  * Read the result of a finished fight from its world: a ship that is alive,
@@ -111,7 +143,8 @@ export function resultOf(world: World): DuelResult {
   const crew = world.ships.map((s) => {
     if (!s.alive && !s.left) return 0;
     let c = s.crew;
-    for (const d of world.drones) if (d.alive && d.owner === s && d.ab.crewFromShip) c += Math.max(0, Math.round(d.crew));
+    for (const d of world.drones)
+      if (d.alive && d.owner === s && d.ab.crewFromShip) c += Math.max(0, Math.round(d.crew));
     return Math.min(s.crewMax, Math.max(1, c)); // (crewMax last: the other player refuses more than that, see checkDuelResult)
   });
   const failed = world.winner !== 0 && world.ships.some((s, i) => s.side === 0 && crew[i] > 0);
@@ -136,7 +169,13 @@ export function checkTeam(team: unknown, isShip: (id: string) => boolean, maxShi
  * only where the rules allow them.
  * `team` is ship ids, already checked with checkTeam. `least`: as in redrawTeam.
  */
-export function teamFits(team: string[], budget: number, ships: Scored[], rules: Partial<TeamsConfig>, least = 1): boolean {
+export function teamFits(
+  team: string[],
+  budget: number,
+  ships: Scored[],
+  rules: Partial<TeamsConfig>,
+  least = 1,
+): boolean {
   const byId = new Map(ships.map((s) => [s.id, s]));
   if (team.length < Math.max(1, least) || !team.every((id) => byId.has(id))) return false;
   if (least > 1 && String(team) === String(leastTeam(ships, rules, least))) return true;
@@ -155,5 +194,7 @@ export function teamFits(team: string[], budget: number, ships: Scored[], rules:
 export function checkDuelResult(msg: unknown, limits: { crewMax: number }[]): DuelResult | null {
   const { crew, failed } = (msg ?? {}) as { crew?: unknown; failed?: unknown };
   if (!Array.isArray(crew) || crew.length !== limits.length) return null;
-  return crew.every((v, i) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= limits[i].crewMax) ? { crew: crew.slice(), ...(failed === true && { failed }) } : null;
+  return crew.every((v, i) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= limits[i].crewMax)
+    ? { crew: crew.slice(), ...(failed === true && { failed }) }
+    : null;
 }

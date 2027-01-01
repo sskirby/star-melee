@@ -12,7 +12,9 @@ import { Emitter, JsonConnection } from '../../../unit/support/emitter.ts';
 /** PeerJS's DataConnection. */
 class FakeDataConnection extends JsonConnection {
   /** The type of every message sent on PeerJS's own channel, by any connection. */
-  static get sentTypes(): string[] { return (window.__fakeSentTypes ??= []); }
+  static get sentTypes(): string[] {
+    return (window.__fakeSentTypes ??= []);
+  }
   open = false;
   /**
    * Lose whatever is sent before the other side's first message comes, as Chromium now and then
@@ -24,8 +26,14 @@ class FakeDataConnection extends JsonConnection {
 
   use(dc: RTCDataChannel) {
     this.channel = dc;
-    dc.onopen = () => { this.open = true; this.emit('open'); };
-    dc.onmessage = (e) => { this.losesUntilHeard = false; this.emit('data', JSON.parse(e.data as string)); };
+    dc.onopen = () => {
+      this.open = true;
+      this.emit('open');
+    };
+    dc.onmessage = (e) => {
+      this.losesUntilHeard = false;
+      this.emit('data', JSON.parse(e.data as string));
+    };
     dc.onclose = () => this.emit('close');
   }
 
@@ -36,13 +44,17 @@ class FakeDataConnection extends JsonConnection {
     this.channel!.send(json);
   }
 
-  close() { this.peerConnection.close(); }
+  close() {
+    this.peerConnection.close();
+  }
 }
 
 /** PeerJS's Peer. */
 class FakePeer extends Emitter {
   /** The matchmaking server: every peer, by id. */
-  static get peers(): Map<string, FakePeer> { return (window.__fakePeers ??= new Map()); }
+  static get peers(): Map<string, FakePeer> {
+    return (window.__fakePeers ??= new Map());
+  }
   id: string;
   destroyed = false;
   disconnected = false;
@@ -56,13 +68,18 @@ class FakePeer extends Emitter {
 
   /** Call peer `to`: it hears of the call first, as with PeerJS, then the offer and answer go between them. */
   connect(to: string) {
-    const caller = new FakeDataConnection(), callee = new FakeDataConnection();
+    const caller = new FakeDataConnection(),
+      callee = new FakeDataConnection();
     const [a, b] = [caller.peerConnection, callee.peerConnection];
     caller.use(a.createDataChannel('peerjs', { ordered: true }));
     callee.losesUntilHeard = !!window.__fakeLosesUntilHeard;
     b.ondatachannel = (e) => callee.use(e.channel);
-    a.onicecandidate = (e) => { if (e.candidate) void b.addIceCandidate(e.candidate); };
-    b.onicecandidate = (e) => { if (e.candidate) void a.addIceCandidate(e.candidate); };
+    a.onicecandidate = (e) => {
+      if (e.candidate) void b.addIceCandidate(e.candidate);
+    };
+    b.onicecandidate = (e) => {
+      if (e.candidate) void a.addIceCandidate(e.candidate);
+    };
     setTimeout(async () => {
       FakePeer.peers.get(to)!.emit('connection', callee);
       // (Made first, then set, as PeerJS does: setLocalDescription() making its own now and then fails in a busy
@@ -75,7 +92,9 @@ class FakePeer extends Emitter {
     return caller;
   }
 
-  destroy() { this.destroyed = true; }
+  destroy() {
+    this.destroyed = true;
+  }
   reconnect() {}
 }
 

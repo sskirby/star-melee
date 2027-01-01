@@ -6,7 +6,9 @@ import { CHECK_SHIPS, HELD_BACK_SHIPS, PRACTICE_SHIPS } from './ships.ts';
 import { CHECKS, FIGHTS, MOST_ANSWERS } from './terms.ts';
 import { KEPT, MOST_AT_ONCE } from './tools.ts';
 
-export const brief = async (budget: number): Promise<string> => `You are building a pilot: a JavaScript program that flies a spaceship in duels in the game Star Melee. Build the best one you can.
+export const brief = async (
+  budget: number,
+): Promise<string> => `You are building a pilot: a JavaScript program that flies a spaceship in duels in the game Star Melee. Build the best one you can.
 
 You work on it by yourself, with tools: write and edit the program, have it fight, look into its fights second by second, compare two versions in the very same fights, and save versions. Nobody reads what you write besides, so there is nobody to ask or report to.
 

@@ -9,7 +9,8 @@ import { readJson } from '../../support/helpers.ts';
 import { battleTheme } from '../../../src/fight-setup/battle-setting.ts';
 import { beat, wayOutOpen } from '../sim/hold-out.set-up.ts';
 
-const loaded = loadConfig(readJson), { game } = loaded;
+const loaded = loadConfig(readJson),
+  { game } = loaded;
 /** Ends the fight's last moments. */
 const end = (w: World) => run(w, w.game.match.endDelay + 0.1);
 /** Puts this ship in front of the gate, flying into it. */
@@ -19,8 +20,12 @@ function fliesIn(w: World, i: number): void {
 }
 
 test('whoever reaches the way out has won, with the crew it has', () => {
-  const w = wayOutOpen(), { crew } = w.ships[0];
-  for (let i = 0; i < 600 && !w.ships[0].left; i++) { fliesIn(w, 0); w.step([]); }
+  const w = wayOutOpen(),
+    { crew } = w.ships[0];
+  for (let i = 0; i < 600 && !w.ships[0].left; i++) {
+    fliesIn(w, 0);
+    w.step([]);
+  }
   assert.ok(w.ships[0].left);
   beat(w, 1);
   end(w);
@@ -28,6 +33,7 @@ test('whoever reaches the way out has won, with the crew it has', () => {
 });
 
 test('a shower comes from outside, whatever the arena would have had', () => {
-  for (let seed = 1; seed < 9; seed++) assert.equal(battleTheme(game, 'normal', seed, { shower: true })?.asteroidField.layout, 'shower');
+  for (let seed = 1; seed < 9; seed++)
+    assert.equal(battleTheme(game, 'normal', seed, { shower: true })?.asteroidField.layout, 'shower');
   assert.equal(battleTheme(game, 'normal', 1, { shower: false, asteroids: 1 }), undefined);
 });

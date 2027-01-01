@@ -56,16 +56,27 @@ export interface LocalChoices extends MeleeChoices {
 /** The arena this browser last picked (the usual one the first time), and the hazards it last picked one by one, which are kept while a level is picked. */
 export function loadArena(): { arena: ArenaChoice; custom: CustomHazards } {
   let saved: any;
-  try { saved = JSON.parse(readKept(ARENA_KEY) ?? 'null'); } catch { saved = null; }
-  return { arena: checkArena(saved) ?? checkArena({ hazards: readKept(HAZARD_KEY) }) ?? { ...USUAL_ARENA }, custom: checkCustom(saved?.custom) ?? { ...NORMAL_CUSTOM } };
+  try {
+    saved = JSON.parse(readKept(ARENA_KEY) ?? 'null');
+  } catch {
+    saved = null;
+  }
+  return {
+    arena: checkArena(saved) ?? checkArena({ hazards: readKept(HAZARD_KEY) }) ?? { ...USUAL_ARENA },
+    custom: checkCustom(saved?.custom) ?? { ...NORMAL_CUSTOM },
+  };
 }
 
-export function saveArena(arena: ArenaChoice, custom: CustomHazards): void { keep(ARENA_KEY, JSON.stringify({ ...arena, custom })); }
+export function saveArena(arena: ArenaChoice, custom: CustomHazards): void {
+  keep(ARENA_KEY, JSON.stringify({ ...arena, custom }));
+}
 
 /** The name this browser's player gave themselves, or '' if none. */
 export const loadName = (): string => cleanName(readKept(NAME_KEY));
 
-export function saveName(name: string): void { keep(NAME_KEY, name); }
+export function saveName(name: string): void {
+  keep(NAME_KEY, name);
+}
 
 /** The best runs of the gauntlet played in this browser, best first. */
 export const loadBestRuns = (): RunRecord[] => parseRuns(readKept(RUNS_KEY));
@@ -78,7 +89,8 @@ export function saveBestRun(run: RunRecord, known: readonly RunRecord[]): RunRec
 }
 
 /** What each ship has come to in the gauntlet, in this browser. The runs still in the lists count too: they may be from before the records were kept. */
-export const loadShipRecords = (): ShipRecords => withRuns(parseShipRecords(readKept(SHIP_RECORDS_KEY)), [...loadBestRuns(), ...loadDayRuns().flatMap((d) => d.runs)]);
+export const loadShipRecords = (): ShipRecords =>
+  withRuns(parseShipRecords(readKept(SHIP_RECORDS_KEY)), [...loadBestRuns(), ...loadDayRuns().flatMap((d) => d.runs)]);
 
 /** The same once this run is counted, which is saved. `known`: as in saveBestRun. */
 export function saveShipRecord(run: RunRecord, known: ShipRecords): ShipRecords {
@@ -98,11 +110,15 @@ export function saveCoopRun(run: CoopRecord, known: readonly CoopRecord[]): Coop
 }
 
 /** The best runs of a day (src/leaderboard/day.ts) played in this browser, best first. */
-export interface DayRuns { day: number; runs: RunRecord[] }
+export interface DayRuns {
+  day: number;
+  runs: RunRecord[];
+}
 
 export function parseDayRuns(text: string | null): DayRuns[] {
-  return (parseList(text) as (Partial<Record<keyof DayRuns, unknown>> | null)[])
-    .flatMap((d) => (Number.isSafeInteger(d?.day) ? [{ day: d!.day as number, runs: parseRuns(JSON.stringify(d!.runs ?? null)) }] : []));
+  return (parseList(text) as (Partial<Record<keyof DayRuns, unknown>> | null)[]).flatMap((d) =>
+    Number.isSafeInteger(d?.day) ? [{ day: d!.day as number, runs: parseRuns(JSON.stringify(d!.runs ?? null)) }] : [],
+  );
 }
 
 /** The best runs of the last days played in this browser, the newest day first. */
@@ -110,36 +126,55 @@ export const loadDayRuns = (): DayRuns[] => parseDayRuns(readKept(DAY_RUNS_KEY))
 
 /** The same once this run is among its day's, which is saved. `known`: as in saveBestRun. */
 export function saveDayRun(day: number, run: RunRecord, known: readonly DayRuns[]): DayRuns[] {
-  const saved = loadDayRuns(), all = [...known, ...saved];
-  const days = [...new Set([day, ...all.map((d) => d.day)])].sort((a, b) => b - a).slice(0, DAYS_KEPT).map((d) => ({
-    day: d, runs: withAll(all.flatMap((o) => (o.day === d ? o.runs : [])), d === day ? run : undefined),
-  }));
+  const saved = loadDayRuns(),
+    all = [...known, ...saved];
+  const days = [...new Set([day, ...all.map((d) => d.day)])]
+    .sort((a, b) => b - a)
+    .slice(0, DAYS_KEPT)
+    .map((d) => ({
+      day: d,
+      runs: withAll(
+        all.flatMap((o) => (o.day === d ? o.runs : [])),
+        d === day ? run : undefined,
+      ),
+    }));
   keep(DAY_RUNS_KEY, JSON.stringify(days));
   return days;
 }
-const withAll = (runs: readonly RunRecord[], last?: RunRecord): RunRecord[] => [...runs, ...(last ? [last] : [])].reduce<RunRecord[]>(withRun, []);
+const withAll = (runs: readonly RunRecord[], last?: RunRecord): RunRecord[] =>
+  [...runs, ...(last ? [last] : [])].reduce<RunRecord[]>(withRun, []);
 
 /** Has this browser's player closed the "Add to Home Screen" hint? */
 export const homeHintClosed = (): boolean => readKept(HOME_HINT_KEY) === 'closed';
 
-export function saveHomeHintClosed(): void { keep(HOME_HINT_KEY, 'closed'); }
+export function saveHomeHintClosed(): void {
+  keep(HOME_HINT_KEY, 'closed');
+}
 
 /** Is this the first visit from this browser? From then on it isn't. Nor is it if anything of ours is saved from before this was, or if nothing can be saved, as then every visit would be. */
 export function firstVisit(): boolean {
   try {
     const first = !Object.keys(localStorage).some((key) => isOurs(key));
     return keep(VISITED_KEY, 'yes') && first;
-  } catch { return false; }
+  } catch {
+    return false;
+  }
 }
 
 /** The local choices as this browser last had them; whatever is missing or makes no sense is left out. */
 export const loadLocalChoices = (): LocalChoices => parseLocalChoices(readKept(LOCAL_KEY));
 
-export function saveLocalChoices(choices: LocalChoices): void { keep(LOCAL_KEY, JSON.stringify(choices)); }
+export function saveLocalChoices(choices: LocalChoices): void {
+  keep(LOCAL_KEY, JSON.stringify(choices));
+}
 
 export function parseLocalChoices(text: string | null): LocalChoices {
   let saved: any;
-  try { saved = JSON.parse(text ?? 'null'); } catch { saved = null; }
+  try {
+    saved = JSON.parse(text ?? 'null');
+  } catch {
+    saved = null;
+  }
   const players: unknown[] = Array.isArray(saved?.players) ? saved.players : [];
   return {
     ...(isMode(saved?.mode) ? { mode: saved.mode } : {}),
@@ -148,9 +183,13 @@ export function parseLocalChoices(text: string | null): LocalChoices {
     ...(saved?.together === true ? { together: true } : {}),
     ...(saved?.twoTeams === true ? { twoTeams: true } : {}),
     ...(saved?.pve === true ? { pve: true } : {}),
-    ...(typeof saved?.mission?.id === 'string' && isSkill(saved.mission.level) ? { mission: { id: saved.mission.id, level: saved.mission.level } } : {}),
+    ...(typeof saved?.mission?.id === 'string' && isSkill(saved.mission.level)
+      ? { mission: { id: saved.mission.id, level: saved.mission.level } }
+      : {}),
     ...(checkGoal(saved?.goal) && { goal: checkGoal(saved.goal)! }),
-    ...(Array.isArray(saved?.extras) && saved.extras.length === 2 && saved.extras.every(Number.isFinite) ? { extras: saved.extras.map(Math.round) } : {}),
+    ...(Array.isArray(saved?.extras) && saved.extras.length === 2 && saved.extras.every(Number.isFinite)
+      ? { extras: saved.extras.map(Math.round) }
+      : {}),
     players: players.map((p: any) => ({
       ...parsePilot(p),
       ...(typeof p?.ship === 'string' ? { ship: p.ship } : {}),
@@ -183,7 +222,9 @@ export function seatToken(code: string): string {
     try {
       const saved = JSON.parse(store().getItem(SEAT_KEY) ?? 'null') as { code?: unknown; token?: unknown } | null;
       if (saved?.code === code && typeof saved.token === 'string' && saved.token) return saved.token;
-    } catch { /* blocked, or not ours */ }
+    } catch {
+      /* blocked, or not ours */
+    }
   }
   return newId(16);
 }
@@ -198,7 +239,8 @@ export function rememberSeat(code: string, token: string): void {
 
 /** A host's room, to open again after a reload: its code, and the token of the guest it is kept for, if someone else could take the seat first. */
 export interface RoomToReopen {
-  code: string; token?: string;
+  code: string;
+  token?: string;
   /** What the reports call it (OnlineLog.room). */
   id?: string;
   /** What was played in it (OnlineSession.savedGame), if anything: unchecked. */
@@ -212,16 +254,36 @@ const REOPEN_WITHIN_MS = 60_000;
 
 /** This page closes, and if it is a reload its room should open again. False if the browser keeps nothing: then it can't. */
 export function saveRoomToReopen({ code, token, id, game }: RoomToReopen): boolean {
-  const save = (more: object) => keep(ROOM_KEY, JSON.stringify({ code, token, id, at: Date.now(), ...more }), 'sessionStorage');
+  const save = (more: object) =>
+    keep(ROOM_KEY, JSON.stringify({ code, token, id, at: Date.now(), ...more }), 'sessionStorage');
   return (game !== undefined && save({ game })) || save({}); // (a fight may be too big for the browser: then the room comes back without it)
 }
 
 /** The room this page should open again, if any. Asked once: the next reload opens the menu. */
 export function takeRoomToReopen(): RoomToReopen | null {
   try {
-    const saved = JSON.parse(sessionStorage.getItem(ROOM_KEY) ?? 'null') as { code?: unknown; token?: unknown; id?: unknown; at?: unknown; game?: unknown } | null;
+    const saved = JSON.parse(sessionStorage.getItem(ROOM_KEY) ?? 'null') as {
+      code?: unknown;
+      token?: unknown;
+      id?: unknown;
+      at?: unknown;
+      game?: unknown;
+    } | null;
     sessionStorage.removeItem(ROOM_KEY);
-    if (typeof saved?.code !== 'string' || !saved.code || typeof saved.at !== 'number' || Math.abs(Date.now() - saved.at) > REOPEN_WITHIN_MS) return null;
-    return { code: saved.code, ...(typeof saved.token === 'string' && saved.token && { token: saved.token }), ...(typeof saved.id === 'string' && { id: saved.id }), ...(saved.game !== undefined && { game: saved.game }) };
-  } catch { return null; }
+    if (
+      typeof saved?.code !== 'string' ||
+      !saved.code ||
+      typeof saved.at !== 'number' ||
+      Math.abs(Date.now() - saved.at) > REOPEN_WITHIN_MS
+    )
+      return null;
+    return {
+      code: saved.code,
+      ...(typeof saved.token === 'string' && saved.token && { token: saved.token }),
+      ...(typeof saved.id === 'string' && { id: saved.id }),
+      ...(saved.game !== undefined && { game: saved.game }),
+    };
+  } catch {
+    return null;
+  }
 }

@@ -43,18 +43,35 @@ type Amount = keyof typeof JUMPED;
 const AMOUNTS = Object.keys(JUMPED) as Amount[];
 
 /** Whatever of a thing is drawn part-way. (A chain has only a length, and a held beam from where it bounced that and an angle.) */
-interface Pose extends Partial<Record<Amount, number>> { x?: number; y?: number; angle?: Radians }
-interface Thing extends Pose { id?: number; vx?: number; vy?: number }
-interface Move { thing: Thing; before: Pose; now: Pose }
+interface Pose extends Partial<Record<Amount, number>> {
+  x?: number;
+  y?: number;
+  angle?: Radians;
+}
+interface Thing extends Pose {
+  id?: number;
+  vx?: number;
+  vy?: number;
+}
+interface Move {
+  thing: Thing;
+  before: Pose;
+  now: Pose;
+}
 
 function copyPose(to: Pose, from: Pose): void {
-  to.x = from.x; to.y = from.y; to.angle = from.angle;
+  to.x = from.x;
+  to.y = from.y;
+  to.angle = from.angle;
   for (const k of AMOUNTS) to[k] = from[k];
 }
 
 /** Put a thing back as it was, without giving it anything it doesn't have. */
 function restore(thing: Thing, now: Pose): void {
-  if (now.x !== undefined) { thing.x = now.x; thing.y = now.y; }
+  if (now.x !== undefined) {
+    thing.x = now.x;
+    thing.y = now.y;
+  }
   if (now.angle !== undefined) thing.angle = now.angle;
   for (const k of AMOUNTS) if (now[k] !== undefined) thing[k] = now[k];
 }
@@ -80,7 +97,10 @@ export class BetweenSteps {
     this.loads = world.loads;
     this.nextId = world.nextId;
     for (const thing of thingsIn(world)) this.add(thing);
-    if (world.bodyChange) { this.add(world.centralBody); this.add(world.bodyChange); }
+    if (world.bodyChange) {
+      this.add(world.centralBody);
+      this.add(world.bodyChange);
+    }
     for (const s of world.ships) {
       if (s.tether) this.add(s.tether);
       if (s.charging) this.add(s.charging); // (its glow grows with it)
@@ -89,7 +109,7 @@ export class BetweenSteps {
   }
 
   add(thing: Thing): Move {
-    const move = this.moves[this.count++] ??= { thing, before: {}, now: {} };
+    const move = (this.moves[this.count++] ??= { thing, before: {}, now: {} });
     move.thing = thing;
     copyPose(move.before, thing);
     return move;
@@ -104,31 +124,48 @@ export class BetweenSteps {
   }
 
   private drawAside(draw: () => void, drift: ReadonlyMap<number, Drift>): void {
-    const { ships, arena } = this.world, now = ships.map((s) => ({ x: s.x, y: s.y, angle: s.angle }));
+    const { ships, arena } = this.world,
+      now = ships.map((s) => ({ x: s.x, y: s.y, angle: s.angle }));
     for (const s of ships) {
       const d = drift.get(s.id);
       if (!d) continue;
       arena.place(s, s.x + d.x, s.y + d.y);
       s.angle = turned(s.angle, d.angle);
     }
-    try { draw(); } finally { ships.forEach((s, i) => { ({ x: s.x, y: s.y, angle: s.angle } = now[i]); }); }
+    try {
+      draw();
+    } finally {
+      ships.forEach((s, i) => {
+        ({ x: s.x, y: s.y, angle: s.angle } = now[i]);
+      });
+    }
   }
 
   private drawBetween(share: number, draw: () => void): void {
     const { world, moves } = this;
-    if (share >= 1 || !this.count || this.loads !== world.loads) { draw(); return; }
-    const known = this.count, { time, dt } = world;
+    if (share >= 1 || !this.count || this.loads !== world.loads) {
+      draw();
+      return;
+    }
+    const known = this.count,
+      { time, dt } = world;
     // What appeared during the step (a shot) came from a step's flight behind where it is, at the ship that is drawn there.
     for (const thing of thingsIn(world) as Thing[]) {
       if (thing.id! < this.nextId || !(thing.vx || thing.vy)) continue;
       const { before } = this.add(thing);
-      before.x = thing.x! - thing.vx! * dt; before.y = thing.y! - thing.vy! * dt;
+      before.x = thing.x! - thing.vx! * dt;
+      before.y = thing.y! - thing.vy! * dt;
     }
     const count = this.count;
     this.count = known;
-    for (let i = 0; i < count; i++) { copyPose(moves[i].now, moves[i].thing); this.pose(moves[i], share); }
+    for (let i = 0; i < count; i++) {
+      copyPose(moves[i].now, moves[i].thing);
+      this.pose(moves[i], share);
+    }
     world.time = time - (1 - share) * dt;
-    try { draw(); } finally {
+    try {
+      draw();
+    } finally {
       world.time = time;
       for (let i = 0; i < count; i++) restore(moves[i].thing, moves[i].now);
     }
@@ -136,8 +173,11 @@ export class BetweenSteps {
 
   pose({ thing, before, now }: Move, share: number): void {
     if (now.x !== undefined) {
-      const { arena, dt } = this.world, from = before as { x: number; y: number }, to = now as { x: number; y: number };
-      const dx = arena.dx(from, to), dy = arena.dy(from, to);
+      const { arena, dt } = this.world,
+        from = before as { x: number; y: number },
+        to = now as { x: number; y: number };
+      const dx = arena.dx(from, to),
+        dy = arena.dy(from, to);
       // (Something that has jumped is not where it was in any other way either.)
       if (Math.hypot(dx, dy) > PUSH + Math.hypot(thing.vx ?? 0, thing.vy ?? 0) * dt) return;
       if (dx || dy) arena.place(thing as typeof to, from.x + dx * share, from.y + dy * share);
@@ -147,11 +187,16 @@ export class BetweenSteps {
       if (turn && Math.abs(turn) <= FLIP) thing.angle = turned(before.angle, times(turn, share));
     }
     for (const k of AMOUNTS) {
-      const was = before[k], is = now[k];
+      const was = before[k],
+        is = now[k];
       if (was !== undefined && is !== undefined && was !== is && !JUMPED[k](was, is)) thing[k] = lerp(was, is, share);
     }
   }
 }
 
 /** How far from its place a ship is drawn. */
-export interface Drift { x: number; y: number; angle: Radians }
+export interface Drift {
+  x: number;
+  y: number;
+  angle: Radians;
+}

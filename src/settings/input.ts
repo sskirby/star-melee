@@ -48,7 +48,11 @@ export class Keyboard {
     this.use(controls);
     window.addEventListener('keydown', (e) => {
       const { gameKeys, ctrlIsShortcut, metaIsShortcut } = this;
-      if (this.captures(e)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+      if (this.captures(e)) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        return;
+      }
       if (e.code.startsWith('Meta')) this.heldEnter = null; // (a Mac doesn't say when it comes up with Cmd down)
       // Ctrl+F or Cmd+D is for the browser, not a press of F or D (unless a player flies with Ctrl or Cmd itself).
       if (e.code === 'AltRight') this.altGr = true;
@@ -57,9 +61,16 @@ export class Keyboard {
         return;
       }
       // So does Shift+F10, which opens a menu, and an F10 that an input method turns what is being typed into other letters with.
-      if (isFunctionKey(e.code) && (e.isComposing || e.keyCode === 229 || ((e.shiftKey || e.altKey) && e.code === this.settingsKey))) return;
+      if (
+        isFunctionKey(e.code) &&
+        (e.isComposing || e.keyCode === 229 || ((e.shiftKey || e.altKey) && e.code === this.settingsKey))
+      )
+        return;
       if (!e.repeat) this.spent.delete(e.code);
-      if (pressesButton(e)) { this.spent.add(e.code); return; }
+      if (pressesButton(e)) {
+        this.spent.add(e.code);
+        return;
+      }
       if (e.code === 'Tab' && fighting()) e.preventDefault();
       if (gameKeys.has(e.code) && !(e.target instanceof HTMLSelectElement)) e.preventDefault();
       if (this.spent.has(e.code)) return;
@@ -69,17 +80,30 @@ export class Keyboard {
     });
     window.addEventListener('keyup', (e) => {
       if (this.captured.delete(e.code)) e.preventDefault(); // or Space presses the button that has the focus
-      if (this.modifier === e.code) { this.modifier = null; if (this.capture?.wants()) this.capture.take(e.code); }
+      if (this.modifier === e.code) {
+        this.modifier = null;
+        if (this.capture?.wants()) this.capture.take(e.code);
+      }
       this.released.add(e.code);
       if (e.code === this.heldEnter) this.heldEnter = null;
       if (e.code === 'AltRight') this.altGr = false;
       for (const keys of [this.down, this.shortcutKeys, this.spent]) keys.delete(e.code);
       // Ctrl comes up with a flight key still down: from now on it flies.
-      if (e.code.startsWith('Control') && !e.ctrlKey) { for (const code of this.shortcutKeys) this.down.add(code); this.shortcutKeys.clear(); }
+      if (e.code.startsWith('Control') && !e.ctrlKey) {
+        for (const code of this.shortcutKeys) this.down.add(code);
+        this.shortcutKeys.clear();
+      }
       // Browsers on a Mac never say that a key came up while Cmd was down: take it that all did.
       if (e.code.startsWith('Meta') && this.metaIsShortcut) this.down.clear();
     });
-    window.addEventListener('blur', () => { this.modifier = this.heldEnter = null; this.altGr = false; this.captured.clear(); this.down.clear(); this.shortcutKeys.clear(); this.touch = []; });
+    window.addEventListener('blur', () => {
+      this.modifier = this.heldEnter = null;
+      this.altGr = false;
+      this.captured.clear();
+      this.down.clear();
+      this.shortcutKeys.clear();
+      this.touch = [];
+    });
   }
 
   /** Does this press go to `capture`? */
@@ -91,7 +115,8 @@ export class Keyboard {
     const modifier = /^(Control|Alt|Shift|Meta)/.test(code);
     if ((ctrlKey || metaKey) && !modifier) return false; // the browser's: Ctrl+R
     this.captured.add(code);
-    if (modifier) this.modifier = code; else this.capture.take(code);
+    if (modifier) this.modifier = code;
+    else this.capture.take(code);
     return true;
   }
 
@@ -99,7 +124,16 @@ export class Keyboard {
   use(controls: ControlsConfig): void {
     this.controls = controls;
     const { players, pause, mute, mode, replay, ark, retreat, settings } = controls;
-    const keys = [...players.flatMap((p) => boundKeys(p).map(([, key]) => key)), pause, mute, mode, replay, ark, retreat, settings].filter((k) => k !== undefined);
+    const keys = [
+      ...players.flatMap((p) => boundKeys(p).map(([, key]) => key)),
+      pause,
+      mute,
+      mode,
+      replay,
+      ark,
+      retreat,
+      settings,
+    ].filter((k) => k !== undefined);
     this.gameKeys = new Set([...keys, ...Object.values(ARROWS)]);
     const flown = players.some((p) => boundKeys(p).some(([, key]) => key === settings));
     this.settingsKey = settings && isFunctionKey(settings) && !flown ? settings : undefined;
@@ -112,15 +146,21 @@ export class Keyboard {
   /** The input object the simulation expects, for player `i`. */
   player(i: number): Input {
     const k = this.controls.players[i];
-    const d = this.down, t = this.touch[i] ?? {};
+    const d = this.down,
+      t = this.touch[i] ?? {};
     return {
-      thrust: d.has(k.thrust) || !!t.thrust, left: d.has(k.left) || !!t.left, right: d.has(k.right) || !!t.right,
-      primary: d.has(k.primary) || !!t.primary, secondary: d.has(k.secondary) || !!t.secondary,
+      thrust: d.has(k.thrust) || !!t.thrust,
+      left: d.has(k.left) || !!t.left,
+      right: d.has(k.right) || !!t.right,
+      primary: d.has(k.primary) || !!t.primary,
+      secondary: d.has(k.secondary) || !!t.secondary,
     };
   }
 
   /** Is this key down now? An unbound key (undefined) never is. */
-  isDown(code: string | undefined): boolean { return code !== undefined && this.down.has(code); }
+  isDown(code: string | undefined): boolean {
+    return code !== undefined && this.down.has(code);
+  }
 
   /** Was this key pressed since the last clearPressed()? Takes the press, so only one caller sees it. An unbound key (undefined) never is. */
   consume(code: string | undefined): boolean {
@@ -142,7 +182,9 @@ export class Keyboard {
   }
 
   /** Is the Enter that consumeEnter() took still held? */
-  get enterHeld(): boolean { return this.heldEnter !== null; }
+  get enterHeld(): boolean {
+    return this.heldEnter !== null;
+  }
 
   /** The same as consumeEnter() for a player's own key, on a screen that a fight may follow. */
   consumeForScreen(code: string): boolean {
@@ -152,7 +194,9 @@ export class Keyboard {
   }
 
   /** Does this key do what Enter does on the screens? */
-  isEnter(code: string): boolean { return this.enterKeys.includes(code); }
+  isEnter(code: string): boolean {
+    return this.enterKeys.includes(code);
+  }
 
   /**
    * Like consume(), but a held key also counts each time it repeats, at the
@@ -167,9 +211,16 @@ export class Keyboard {
   }
 
   /** Take it that this key was pressed and let go. */
-  tap(code: string): void { this.pressed.add(code); this.released.add(code); }
+  tap(code: string): void {
+    this.pressed.add(code);
+    this.released.add(code);
+  }
 
-  clearPressed() { this.pressed.clear(); this.released.clear(); this.typed.clear(); }
+  clearPressed() {
+    this.pressed.clear();
+    this.released.clear();
+    this.typed.clear();
+  }
 }
 
 /**
@@ -179,8 +230,12 @@ export class Keyboard {
  */
 export function watchLookAway(onAway: () => void): void {
   window.addEventListener('blur', onAway);
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') onAway(); });
-  window.matchMedia('(orientation: portrait) and (pointer: coarse)').addEventListener('change', (e) => { if (e.matches) onAway(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') onAway();
+  });
+  window.matchMedia('(orientation: portrait) and (pointer: coarse)').addEventListener('change', (e) => {
+    if (e.matches) onAway();
+  });
 }
 
 /**
@@ -193,17 +248,25 @@ export class BackGesture {
   private readonly onBack: () => void;
   private watcher: CloseWatcher | null = null;
 
-  constructor(onBack: () => void) { this.onBack = onBack; }
+  constructor(onBack: () => void) {
+    this.onBack = onBack;
+  }
 
   answer(on: boolean): void {
     if (on === !!this.watcher || !('CloseWatcher' in window)) return;
     if (on) this.watch();
-    else { this.watcher?.destroy(); this.watcher = null; }
+    else {
+      this.watcher?.destroy();
+      this.watcher = null;
+    }
   }
 
   private watch(): void {
     this.watcher = new CloseWatcher();
-    this.watcher.addEventListener('close', () => { this.watch(); this.onBack(); }); // (each is good for one Back)
+    this.watcher.addEventListener('close', () => {
+      this.watch();
+      this.onBack();
+    }); // (each is good for one Back)
   }
 }
 
@@ -212,14 +275,17 @@ export const HOLD_SECONDS = 1;
 
 /** Enter or Space on a button that has the focus presses that button, as Enter opens a link, so it is not a key press for the game. */
 const pressesButton = (e: KeyboardEvent): boolean =>
-  (e.target instanceof HTMLButtonElement || (e.target instanceof HTMLAnchorElement && e.code !== 'Space')) && ['Enter', 'NumpadEnter', 'Space'].includes(e.code);
+  (e.target instanceof HTMLButtonElement || (e.target instanceof HTMLAnchorElement && e.code !== 'Space')) &&
+  ['Enter', 'NumpadEnter', 'Space'].includes(e.code);
 
 /** F1, F10 and such, which type nothing: a text box leaves them to the game. */
 export const isFunctionKey = (code: string): boolean => /^F\d/.test(code);
 
 /** (The config editor's is an element that can be edited.) */
 export const isTextBox = (target: EventTarget | null): boolean =>
-  target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || (target instanceof HTMLElement && target.isContentEditable);
+  target instanceof HTMLInputElement ||
+  target instanceof HTMLTextAreaElement ||
+  (target instanceof HTMLElement && target.isContentEditable);
 
 /**
  * Calls `onChange(true)` when the player starts using a touch screen and
@@ -229,17 +295,38 @@ export const isTextBox = (target: EventTarget | null): boolean =>
  */
 export function watchTouch(onChange: (touch: boolean) => void): boolean {
   let touch = window.matchMedia('(pointer: coarse)').matches;
-  const set = (on: boolean) => { if (on !== touch) { touch = on; onChange(on); } };
-  window.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') set(true); }, { capture: true });
+  const set = (on: boolean) => {
+    if (on !== touch) {
+      touch = on;
+      onChange(on);
+    }
+  };
+  window.addEventListener(
+    'pointerdown',
+    (e) => {
+      if (e.pointerType === 'touch') set(true);
+    },
+    { capture: true },
+  );
   // Typing in a text box says nothing: a phone's on-screen keyboard sends key presses too.
-  window.addEventListener('keydown', (e) => { if (!isTextBox(e.target)) set(false); }, { capture: true });
+  window.addEventListener(
+    'keydown',
+    (e) => {
+      if (!isTextBox(e.target)) set(false);
+    },
+    { capture: true },
+  );
   // The first touch also asks for the whole screen.
   let asked = false; // once: a player who leaves full screen stays out, until they press its button
-  window.addEventListener('pointerup', (e) => {
-    if (asked || e.pointerType !== 'touch') return;
-    asked = true;
-    goFullScreen();
-  }, { capture: true });
+  window.addEventListener(
+    'pointerup',
+    (e) => {
+      if (asked || e.pointerType !== 'touch') return;
+      asked = true;
+      goFullScreen();
+    },
+    { capture: true },
+  );
   return touch;
 }
 
@@ -247,5 +334,11 @@ export function watchTouch(onChange: (touch: boolean) => void): boolean {
 const SWIPE_BACK = 12;
 /** Keeps Safari from leaving the page by a swipe back while that would lose something (`loses`). (Pointer events come all the same, and a `Button` clicks by itself then.) */
 export function refuseSwipesBack(loses: () => boolean): void {
-  window.addEventListener('touchstart', (e) => { if (loses() && Array.from(e.changedTouches).some((t) => t.clientX < SWIPE_BACK)) e.preventDefault(); }, { capture: true, passive: false });
+  window.addEventListener(
+    'touchstart',
+    (e) => {
+      if (loses() && Array.from(e.changedTouches).some((t) => t.clientX < SWIPE_BACK)) e.preventDefault();
+    },
+    { capture: true, passive: false },
+  );
 }

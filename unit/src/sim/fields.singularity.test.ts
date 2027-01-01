@@ -91,8 +91,14 @@ test('rocks, drones and power-ups that touch it are destroyed, and a rock leaves
 test('it stops shots, turns back those that bounce, and a bomb goes off on it', () => {
   const at = (patch: object) => {
     const { w, s, t } = scene();
-    t.x = 400; t.y = 400;
-    spawnProjectile(w, s, { x: 200, y: 400, angle: radians(0), ab: { ...CHARGE, well: undefined, speed: 400, damage: 1, lifetime: 3, radius: 3, ...patch } });
+    t.x = 400;
+    t.y = 400;
+    spawnProjectile(w, s, {
+      x: 200,
+      y: 400,
+      angle: radians(0),
+      ab: { ...CHARGE, well: undefined, speed: 400, damage: 1, lifetime: 3, radius: 3, ...patch },
+    });
     const [shot] = w.projectiles;
     run(w, 0.5);
     return { w, t, shot };
@@ -128,7 +134,16 @@ test('a claw that touches it goes home', () => {
 });
 
 test('a blink never lands in it, but beyond', () => {
-  const { w, s, well } = scene('teardrop_probe', { aCfg: withAbility('teardrop_probe', 'secondary', { type: 'blink', distance: 300, energyCost: 0, invulnerableTime: 0, pathDamage: 0, color: '#ffffff' }) });
+  const { w, s, well } = scene('teardrop_probe', {
+    aCfg: withAbility('teardrop_probe', 'secondary', {
+      type: 'blink',
+      distance: 300,
+      energyCost: 0,
+      invulnerableTime: 0,
+      pathDamage: 0,
+      color: '#ffffff',
+    }),
+  });
   w.useAbility(s, 'secondary');
   assert.ok(s.x > well.x + well.r + s.r, `landed at ${s.x}`);
 });
@@ -142,7 +157,10 @@ test('a drone on its way home flies round it', () => {
   assert.ok(d, 'it launched one');
   Object.assign(d, { x: well.x + 250, y: 400, vx: -d.ab.speed, vy: 0, returning: true });
   run(w, 3);
-  assert.equal(w.events.some((e) => e.type === 'dock' && e.id === t.id), true);
+  assert.equal(
+    w.events.some((e) => e.type === 'dock' && e.id === t.id),
+    true,
+  );
 });
 
 test('a well that opens as its charge runs out pulls every shot from the next step, whichever was fired first', () => {
@@ -160,7 +178,14 @@ test('a well that opens as its charge runs out pulls every shot from the next st
 
 test('the beams of platforms and flagships reach no further', () => {
   const { w } = scene();
-  const gun = { x: 0, y: 400, r: 10, angle: radians(0), spec: { range: 900 }, owner: { cfg: { flagship: { nose: { range: 900 } } } } };
+  const gun = {
+    x: 0,
+    y: 400,
+    r: 10,
+    angle: radians(0),
+    spec: { range: 900 },
+    owner: { cfg: { flagship: { nose: { range: 900 } } } },
+  };
   const reach = 300 - CORE - 10;
   assert.deepEqual([reachOf(w, gun as unknown as Platform), partReach(w, gun as unknown as Part)], [reach, reach]);
   w.wells.length = 0;
@@ -170,7 +195,12 @@ test('the beams of platforms and flagships reach no further', () => {
 test('lightning that strikes it arcs on from there, and the pilot knows', () => {
   const { w, s, t } = scene();
   Object.assign(t, { x: 200, y: 500 }); // (on the side that was struck)
-  const beam: BeamAbility = { ...ability(byId('psion_arbiter'), 'primary', 'beam'), range: 600, chain: { jumps: 1, range: 400 }, damage: 2 };
+  const beam: BeamAbility = {
+    ...ability(byId('psion_arbiter'), 'primary', 'beam'),
+    range: 600,
+    chain: { jumps: 1, range: 400 },
+    damage: 2,
+  };
   assert.equal(arcsOnTo(w, s, beam, radians(0), 3, t), true);
   // A sweep arcs on from it only once, also if it has been over the central body (-1) before.
   const hitSet = new Set([-1]);
@@ -183,7 +213,12 @@ test('lightning that strikes it arcs on from there, and the pilot knows', () => 
 });
 
 test('no mine is laid on it, and a shot that goes through rocks banks off it', () => {
-  const { w, s, well } = scene('iron_swarm', { aCfg: { ...byId('iron_swarm'), gear: { mineLayer: { every: 1, damage: 1, lifetime: 9, triggerRadius: 50 } } } as ShipConfig });
+  const { w, s, well } = scene('iron_swarm', {
+    aCfg: {
+      ...byId('iron_swarm'),
+      gear: { mineLayer: { every: 1, damage: 1, lifetime: 9, triggerRadius: 50 } },
+    } as ShipConfig,
+  });
   Object.assign(s, { x: well.x + s.r + 25, y: well.y });
   layMine(w, s);
   assert.equal(w.projectiles.length, 0);
@@ -191,14 +226,22 @@ test('no mine is laid on it, and a shot that goes through rocks banks off it', (
   layMine(w, s);
   assert.equal(w.projectiles.length, 1);
   const shot = { ...w.projectiles[0], banks: 1, pierces: true };
-  assert.deepEqual([banks(shot, well), banks(shot, w.spawnAsteroid({ x: 0, y: 0, vx: 0, vy: 0, r: 20 }))], [true, false]);
+  assert.deepEqual(
+    [banks(shot, well), banks(shot, w.spawnAsteroid({ x: 0, y: 0, vx: 0, vy: 0, r: 20 }))],
+    [true, false],
+  );
 });
 
 test('no jump lands on it: not behind an enemy, nor somewhere at random', () => {
   const { w, s, t, well } = scene('paradox_box');
   assert.equal(foldSpot(w, s, { x: well.x + 200, y: well.y }, radians(0), 200), null);
   // Where a random jump goes with these random numbers, it doesn't once a singularity is there.
-  const land = () => { w.rng.state = 7; Object.assign(s, { x: 0, y: 400 }); jump(w, s, { destination: 'random', color: '#ffffff' }, ability(byId('fold_navigator'), 'secondary', 'teleport')); return { x: s.x, y: s.y }; };
+  const land = () => {
+    w.rng.state = 7;
+    Object.assign(s, { x: 0, y: 400 });
+    jump(w, s, { destination: 'random', color: '#ffffff' }, ability(byId('fold_navigator'), 'secondary', 'teleport'));
+    return { x: s.x, y: s.y };
+  };
   const at = land();
   Object.assign(well, at);
   assert.ok(w.arena.distance(land(), at) > CORE + s.r);
@@ -207,7 +250,12 @@ test('no jump lands on it: not behind an enemy, nor somewhere at random', () => 
 
 test('no power-up arrives on it', () => {
   const { w, well } = scene();
-  const arrives = () => { w.rng.state = 7; w.powerUps.length = 0; const { x, y } = spawnPowerUp(w)!; return { x, y }; };
+  const arrives = () => {
+    w.rng.state = 7;
+    w.powerUps.length = 0;
+    const { x, y } = spawnPowerUp(w)!;
+    return { x, y };
+  };
   Object.assign(well, arrives());
   assert.ok(w.clearOfBodies(arrives(), w.game.powerUps.radius));
 });
@@ -242,8 +290,15 @@ test('a boarder let go between the central body and a singularity goes where the
   assert.ok(d.alive && w.clearOfBodies(d, d.r), `at ${d.x}, ${d.y}`);
 });
 
-test('a fighter on its way home round the central body doesn\'t dodge that into a singularity', () => {
-  for (const [dx, dy] of [[-250, 30], [-300, 30], [-200, 40], [-150, 50], [25, 125], [-100, 100]]) {
+test("a fighter on its way home round the central body doesn't dodge that into a singularity", () => {
+  for (const [dx, dy] of [
+    [-250, 30],
+    [-300, 30],
+    [-200, 40],
+    [-150, 50],
+    [25, 125],
+    [-100, 100],
+  ]) {
     const { w, s, t } = duel('bastion_carrier', 'dominion_wedge', { rules: weightless });
     Object.assign(t, { x: 2000, y: -1200 });
     Object.assign(s, { x: 600, y: 0 });
@@ -252,6 +307,9 @@ test('a fighter on its way home round the central body doesn\'t dodge that into 
     const [d] = w.drones;
     Object.assign(d, { x: -500, y: 2, vx: d.ab.speed, vy: 0, returning: true });
     run(w, 8);
-    assert.ok(w.events.some((e) => e.type === 'dock' && e.id === s.id), `${dx}, ${dy}`);
+    assert.ok(
+      w.events.some((e) => e.type === 'dock' && e.id === s.id),
+      `${dx}, ${dy}`,
+    );
   }
 });

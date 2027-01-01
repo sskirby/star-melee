@@ -13,26 +13,61 @@ import type { Ship } from '../src/sim/entities.ts';
 import type { CentralBodyKind, GameConfig, Input, ShipConfig, Slot, Skill } from '../src/config/types.ts';
 
 /** Somebody who flies: a guest pilot's code, or the game's own computer pilot. */
-export interface Entrant { name: string; code?: string; skill?: Skill; /** Never presses the key of this ability, whatever its pilot says: to see what the ability is worth to it. */ without?: Slot }
+export interface Entrant {
+  name: string;
+  code?: string;
+  skill?: Skill;
+  /** Never presses the key of this ability, whatever its pilot says: to see what the ability is worth to it. */
+  without?: Slot;
+}
 
 /** The computer pilots, which take part so that a rating means something. */
-export const COMPUTERS: readonly Entrant[] = (['easy', 'normal', 'hard'] as const).map((skill) => ({ name: `computer: ${skill}`, skill }));
+export const COMPUTERS: readonly Entrant[] = (['easy', 'normal', 'hard'] as const).map((skill) => ({
+  name: `computer: ${skill}`,
+  skill,
+}));
 
 /**
  * The ships that pilots are tried out in while they are written, and the ones they are rated in. Every kind of ability of
  * the second list is in the first, but no ship is in both: a pilot has to read what its ship does, not know it by heart.
  */
-export const PRACTICE_SHIPS = ['talon_interceptor', 'iron_swarm', 'tomb_scythe', 'shard_lattice', 'umbral_weaver', 'concord_explorer'] as const;
-export const RATED_SHIPS = ['torch_corvette', 'wraithsong_corsair', 'hive_kraken', 'teardrop_probe', 'polite_disagreement', 'psion_arbiter'] as const;
+export const PRACTICE_SHIPS = [
+  'talon_interceptor',
+  'iron_swarm',
+  'tomb_scythe',
+  'shard_lattice',
+  'umbral_weaver',
+  'concord_explorer',
+] as const;
+export const RATED_SHIPS = [
+  'torch_corvette',
+  'wraithsong_corsair',
+  'hive_kraken',
+  'teardrop_probe',
+  'polite_disagreement',
+  'psion_arbiter',
+] as const;
 
 /** A fight nobody has won by now is a draw. */
 export const MAX_SECONDS = LONGEST_FIGHT;
 
 /** The crew a ship had left, and what destroyed it, if anything did. */
-export interface End { crew: number; killer: Killer | null }
+export interface End {
+  crew: number;
+  killer: Killer | null;
+}
 
 /** One fight to fly: the entrants (their places in the list) in the order of their seats. Fights with the same `arena` are the same but for who sits where. */
-export interface Bout { seats: [number, number]; ship: string; /** What the second seat flies, if not the same. */ otherShip?: string; seed: number; arena: number; /** Keep what each pilot pressed. */ record?: boolean }
+export interface Bout {
+  seats: [number, number];
+  ship: string;
+  /** What the second seat flies, if not the same. */
+  otherShip?: string;
+  seed: number;
+  arena: number;
+  /** Keep what each pilot pressed. */
+  record?: boolean;
+}
 
 export interface Result extends Bout {
   /** What the first seat got: 1 for a win, 0 for a loss, a half for a draw. */
@@ -52,11 +87,13 @@ export interface Result extends Bout {
 export function pairsOf(ships: readonly string[]): [string, string][] {
   // As in a round robin: in each round every ship meets one other (or nobody, once, if there is an odd one), and for the
   // next round all but the first move up a place.
-  const [first, ...others] = ships.length % 2 ? [null, ...ships] : ships, pairs: [string, string][] = [];
+  const [first, ...others] = ships.length % 2 ? [null, ...ships] : ships,
+    pairs: [string, string][] = [];
   for (let round = 0; round < others.length; round++) {
     const circle = [first, ...others.slice(round), ...others.slice(0, round)];
     for (let n = 0; n < circle.length / 2; n++) {
-      const one = circle[n], other = circle.at(-1 - n)!;
+      const one = circle[n],
+        other = circle.at(-1 - n)!;
       if (one !== null) pairs.push([one, other]);
     }
   }
@@ -64,36 +101,83 @@ export function pairsOf(ships: readonly string[]): [string, string][] {
 }
 
 /** All fights of everybody against everybody else: `arenas` for each pair, each flown twice. The ships, or pairs of two kinds, take turns. */
-export function schedule(entrants: number, ships: readonly (string | readonly [string, string])[], arenas: number, seed: number): Bout[] {
+export function schedule(
+  entrants: number,
+  ships: readonly (string | readonly [string, string])[],
+  arenas: number,
+  seed: number,
+): Bout[] {
   const bouts: Bout[] = [];
-  for (let a = 0; a < entrants; a++) for (let b = a + 1; b < entrants; b++) {
-    // Every pair meets in the same arenas, so nobody gets easier ones.
-    for (let n = 0; n < arenas; n++) for (const seats of [[a, b], [b, a]] as const) {
-      const flown = ships[n % ships.length], [ship, otherShip] = typeof flown === 'string' ? [flown] : flown;
-      bouts.push({ seats: [...seats], ship, ...(otherShip !== undefined ? { otherShip } : {}), seed: (seed + n) >>> 0, arena: n });
+  for (let a = 0; a < entrants; a++)
+    for (let b = a + 1; b < entrants; b++) {
+      // Every pair meets in the same arenas, so nobody gets easier ones.
+      for (let n = 0; n < arenas; n++)
+        for (const seats of [
+          [a, b],
+          [b, a],
+        ] as const) {
+          const flown = ships[n % ships.length],
+            [ship, otherShip] = typeof flown === 'string' ? [flown] : flown;
+          bouts.push({
+            seats: [...seats],
+            ship,
+            ...(otherShip !== undefined ? { otherShip } : {}),
+            seed: (seed + n) >>> 0,
+            arena: n,
+          });
+        }
     }
-  }
   return bouts;
 }
 
 type Roster = Awaited<ReturnType<typeof loadRoster>>;
 
-export async function flyBout({ game, ships }: Roster, entrants: readonly Entrant[], bout: Bout, onThinking?: (seat: number | null) => void, seconds = MAX_SECONDS): Promise<Result> {
+export async function flyBout(
+  { game, ships }: Roster,
+  entrants: readonly Entrant[],
+  bout: Bout,
+  onThinking?: (seat: number | null) => void,
+  seconds = MAX_SECONDS,
+): Promise<Result> {
   const [ship, otherShip] = [bout.ship, bout.otherShip ?? bout.ship].map((id) => {
     const found = ships.find((s) => s.id === id);
     if (!found) throw new Error(`No such ship: ${id}`);
     return found;
   });
-  return { ...bout, ...await duel(game, [ship, otherShip], bout.seats.map((n) => entrants[n]), bout, seconds, onThinking) };
+  return {
+    ...bout,
+    ...(await duel(
+      game,
+      [ship, otherShip],
+      bout.seats.map((n) => entrants[n]),
+      bout,
+      seconds,
+      onThinking,
+    )),
+  };
 }
 
-const endOf = (s: Ship): End => ({ crew: Math.max(0, s.crew), killer: s.alive ? null : s.crashedInto?.what ?? 'combat' });
+const endOf = (s: Ship): End => ({
+  crew: Math.max(0, s.crew),
+  killer: s.alive ? null : (s.crashedInto?.what ?? 'combat'),
+});
 
-async function duel(game: GameConfig, ships: readonly ShipConfig[], seats: readonly Entrant[], { seed, record }: Bout, most: number, onThinking?: (seat: number | null) => void): Promise<Omit<Result, keyof Bout>> {
+async function duel(
+  game: GameConfig,
+  ships: readonly ShipConfig[],
+  seats: readonly Entrant[],
+  { seed, record }: Bout,
+  most: number,
+  onThinking?: (seat: number | null) => void,
+): Promise<Omit<Result, keyof Bout>> {
   const world = new World(game, ships, { seed });
-  const guests: (GuestPilot | null)[] = [], pilots: { update(): Input }[] = [];
+  const guests: (GuestPilot | null)[] = [],
+    pilots: { update(): Input }[] = [];
   for (const [n, { code, skill }] of seats.entries()) {
-    const guest = code === undefined ? null : await GuestPilot.board(world, n, code, { seconds: most, onThinking: (at) => onThinking?.(at ? n : null) });
+    const guest =
+      code === undefined
+        ? null
+        : await GuestPilot.board(world, n, code, { seconds: most, onThinking: (at) => onThinking?.(at ? n : null) });
     guests.push(guest);
     pilots.push(guest ?? new AIPilot(world, world.ships[n], skill));
   }
@@ -106,11 +190,15 @@ async function duel(game: GameConfig, ships: readonly ShipConfig[], seats: reado
     world.step(inputs);
     world.events.length = 0;
   }
-  const won = world.winners(), both = <T>(of: (g: GuestPilot | null) => T): [T, T] => [of(guests[0]), of(guests[1])];
+  const won = world.winners(),
+    both = <T>(of: (g: GuestPilot | null) => T): [T, T] => [of(guests[0]), of(guests[1])];
   return {
-    points: won.length ? (won.includes(0) ? 1 : 0) : 0.5, seconds: world.time, body: world.theme.centralBody.kind,
+    points: won.length ? (won.includes(0) ? 1 : 0) : 0.5,
+    seconds: world.time,
+    body: world.theme.centralBody.kind,
     ends: [endOf(world.ships[0]), endOf(world.ships[1])],
-    faults: both((g) => g?.faults ?? { count: 0, first: null, grounded: false }), logs: both((g) => g?.log() ?? []),
+    faults: both((g) => g?.faults ?? { count: 0, first: null, grounded: false }),
+    logs: both((g) => g?.log() ?? []),
     ...(record ? { keys: [packKeys(pressed[0]), packKeys(pressed[1])] } : {}),
   };
 }

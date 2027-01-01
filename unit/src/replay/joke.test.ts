@@ -15,8 +15,10 @@ function crash(share: number, cfg = game, seed = 1, ship = ships[0], speed = sha
   const w = new World(cfg, [ship, ships[1]], { seed });
   const s = w.ships[0];
   s.crew = 1;
-  s.x = w.centralBody.x - w.centralBody.r - s.r - 2; s.y = w.centralBody.y;
-  s.vx = speed; s.vy = 0;
+  s.x = w.centralBody.x - w.centralBody.r - s.r - 2;
+  s.y = w.centralBody.y;
+  s.vx = speed;
+  s.vy = 0;
   for (let i = 0; i < 30 && s.alive; i++) w.step([]);
   return w;
 }
@@ -47,14 +49,23 @@ test('a slow crash, a survivor or a ship shot down gets no joke', () => {
 });
 
 test('a crash at exactly the share of the top speed that it takes gets a joke', () => {
-  const at = (speed: number) => earnsJoke({ ship: 'A', maxSpeed: 400, crash: { what: 'asteroid', speed }, body: 'the planet' }, { ...game.jokes, topSpeedFraction: 0.5 });
+  const at = (speed: number) =>
+    earnsJoke(
+      { ship: 'A', maxSpeed: 400, crash: { what: 'asteroid', speed }, body: 'the planet' },
+      { ...game.jokes, topSpeedFraction: 0.5 },
+    );
   assert.deepEqual([at(199), at(200)], [false, true]);
 });
 
 test('jokes can be rewritten in config', () => {
   const w = crash(0.9);
-  assert.deepEqual(jokes(w, { ...game.jokes, centralBody: ['{ship} hit {body} at {speed}'], topSpeedFraction: 0.1 }), [`${w.ships[0].cfg.name} hit ${w.theme.centralBody.name} at ${Math.round(w.ships[0].crashedInto!.speed)}`]);
-  assert.ok(game.variety!.centralBodyTypes![0].names!.includes(w.theme.centralBody.name), 'the name comes from the rolled type');
+  assert.deepEqual(jokes(w, { ...game.jokes, centralBody: ['{ship} hit {body} at {speed}'], topSpeedFraction: 0.1 }), [
+    `${w.ships[0].cfg.name} hit ${w.theme.centralBody.name} at ${Math.round(w.ships[0].crashedInto!.speed)}`,
+  ]);
+  assert.ok(
+    game.variety!.centralBodyTypes![0].names!.includes(w.theme.centralBody.name),
+    'the name comes from the rolled type',
+  );
 });
 
 test('a joke calls a ship named "The ..." so once', () => {
@@ -65,16 +76,21 @@ test('a joke calls a ship named "The ..." so once', () => {
 test('a fatal asteroid crash gets a joke too', () => {
   const w = new World(game, [ships[0], ships[1]], { seed: 1 });
   const s = w.ships[0];
-  s.crew = 1; s.x = 600; s.y = 0; s.vx = 0.9 * s.cfg.maxSpeed; s.vy = 0;
+  s.crew = 1;
+  s.x = 600;
+  s.y = 0;
+  s.vx = 0.9 * s.cfg.maxSpeed;
+  s.vy = 0;
   w.spawnAsteroid({ x: 600 + s.r + 20, y: 0, vx: 0, vy: 0, r: 25 });
   w.step([]);
   assert.equal(s.crashedInto?.what, 'asteroid');
   assert.deepEqual(jokes(w, { ...game.jokes, asteroid: ['a rock'], centralBody: ['the planet'] }), ['a rock']);
 });
 
-test('the bar is half of each ship\'s own top speed, not one speed for all', () => {
+test("the bar is half of each ship's own top speed, not one speed for all", () => {
   const bySpeed = [...ships].sort((a, b) => a.maxSpeed - b.maxSpeed);
-  const slow = bySpeed[0], fast = bySpeed[bySpeed.length - 1];
+  const slow = bySpeed[0],
+    fast = bySpeed[bySpeed.length - 1];
   assert.ok(fast.maxSpeed > 2 * slow.maxSpeed, 'the roster has ships of very different top speeds');
   // The same crash speed: most of the slow ship's top speed, but under half of the fast one's.
   const speed = Math.max(0.7 * slow.maxSpeed, 0.6 * slow.maxSpeed + 40);

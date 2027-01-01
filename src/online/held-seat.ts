@@ -32,10 +32,14 @@ export class HeldSeat {
   }
 
   /** The guest has had all the time there was. */
-  get givenUp(): boolean { return performance.now() >= this.until; }
+  get givenUp(): boolean {
+    return performance.now() >= this.until;
+  }
 
   /** Seconds until then. */
-  get secondsLeft(): number { return Math.max(1, Math.ceil((this.until - performance.now()) / 1000)); }
+  get secondsLeft(): number {
+    return Math.max(1, Math.ceil((this.until - performance.now()) / 1000));
+  }
 
   /** This page has slept since `lastBeat`, when nobody could get in either. (Added once: a tab long out of sight may only get to look once a minute.) */
   slept(lastBeat: number): void {
@@ -53,6 +57,10 @@ export class HeldSeat {
   /** Why it is no use, or not known to be any, to wait for the guest, if so. `name`: what they are called. */
   noWayBack(name: string): string {
     const { goneFor } = this;
-    return !this.shutOut ? goneFor : goneFor ? `${goneFor} Nobody can join with your room code any more.` : `${name} lost the connection, and nobody can join with your room code any more.`;
+    return !this.shutOut
+      ? goneFor
+      : goneFor
+        ? `${goneFor} Nobody can join with your room code any more.`
+        : `${name} lost the connection, and nobody can join with your room code any more.`;
   }
 }

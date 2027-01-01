@@ -10,7 +10,10 @@ import type { Answer } from './models.ts';
 
 /** One round: what its author answered with. */
 export interface Round {
-  code: string | null; cut: Answer['cut']; dollars: number; written: number;
+  code: string | null;
+  cut: Answer['cut'];
+  dollars: number;
+  written: number;
   /** Once its code has been tried: whether it could be loaded and started, and wasn't disqualified. */
   flies?: boolean;
 }
@@ -35,10 +38,12 @@ export const authorOf = (e: Entry): Contestant | undefined => CONTESTANTS.find((
 export const isTooLong = (code: string): boolean => code.length > MAX_CODE;
 /** The round whose code counts: the last that isn't known to be unable to fly. If none of it can, the last there is. */
 export const countingRound = (e: Entry): Round | undefined =>
-  e.rounds.findLast((r) => r.code !== null && r.flies !== false && !isTooLong(r.code)) ?? e.rounds.findLast((r) => r.code !== null);
+  e.rounds.findLast((r) => r.code !== null && r.flies !== false && !isTooLong(r.code)) ??
+  e.rounds.findLast((r) => r.code !== null);
 export const codeOf = (e: Entry): string | null => countingRound(e)?.code ?? null;
 export const isDone = (e: Entry): boolean => e.rounds.length >= ROUNDS;
-export const spentOn = (entries: readonly Entry[]): number => entries.reduce((t, e) => t + e.lost + e.out + e.rounds.reduce((d, r) => d + r.dollars, 0), 0);
+export const spentOn = (entries: readonly Entry[]): number =>
+  entries.reduce((t, e) => t + e.lost + e.out + e.rounds.reduce((d, r) => d + r.dollars, 0), 0);
 
 export async function loadEntries(folder: string): Promise<Entry[]> {
   const files = (await readdir(folder)).filter((f) => f.endsWith('.json')).sort();
@@ -50,7 +55,8 @@ export async function saveEntry(folder: string, e: Entry): Promise<void> {
   const file = path.join(folder, `${e.name}.json`);
   await writeFile(`${file}.new`, JSON.stringify(e, null, 1));
   await rename(`${file}.new`, file);
-  const last = e.rounds.at(-1)?.code, now = codeOf(e);
+  const last = e.rounds.at(-1)?.code,
+    now = codeOf(e);
   if (last) await writeCode(path.join(folder, 'code'), `${e.name}-round-${e.rounds.length}.js`, last);
   // (Of an author who isn't done, too: a run that reaches its cap still has pilots to rate.)
   if (now) await writeCode(path.join(folder, 'final'), `${e.name}.js`, now);
@@ -63,16 +69,27 @@ async function writeCode(folder: string, name: string, code: string): Promise<vo
 
 /** Do this while nobody else asks for this run, or both would pay for the same answers. */
 export async function alone<T>(folder: string, what: () => Promise<T>): Promise<T> {
-  const lock = path.join(folder, 'asking'), mine = String(process.pid);
+  const lock = path.join(folder, 'asking'),
+    mine = String(process.pid);
   const other = await readFile(lock, 'utf8').catch(() => '');
-  if (other && isRunning(Number(other))) throw new Error(`somebody is asking for this run already (process ${other}). If not, delete ${lock}`);
+  if (other && isRunning(Number(other)))
+    throw new Error(`somebody is asking for this run already (process ${other}). If not, delete ${lock}`);
   if (other) await rm(lock, { force: true });
   await writeFile(lock, mine, { flag: 'wx' });
-  try { return await what(); } finally { await rm(lock, { force: true }); }
+  try {
+    return await what();
+  } finally {
+    await rm(lock, { force: true });
+  }
 }
 
 function isRunning(pid: number): boolean {
-  try { process.kill(pid, 0); return true; } catch (e) { return (e as { code?: string }).code === 'EPERM'; }
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return (e as { code?: string }).code === 'EPERM';
+  }
 }
 
 /** The program in an answer: the last block of code that makes a `think`. Null if there is none, or if the answer was cut off in the middle of a block. */
@@ -81,8 +98,15 @@ export function codeIn(answer: string, cut: Answer['cut'] = null): string | null
   let open: { fence: string; indent: number; lines: string[] } | null = null;
   for (const line of answer.split(/\r?\n/)) {
     const [, indent, fence, more] = /^(\s*)(`{3,}|~{3,})(.*)$/.exec(line) ?? [];
-    if (!open) { if (fence) open = { fence, indent: indent.length, lines: [] }; continue; }
-    if (fence?.startsWith(open.fence) && !more.trim()) { blocks.push(open.lines.join('\n')); open = null; continue; }
+    if (!open) {
+      if (fence) open = { fence, indent: indent.length, lines: [] };
+      continue;
+    }
+    if (fence?.startsWith(open.fence) && !more.trim()) {
+      blocks.push(open.lines.join('\n'));
+      open = null;
+      continue;
+    }
     // (A block in a list is set in, and so is each of its lines.)
     open.lines.push(line.slice(0, open.indent).trim() ? line : line.slice(open.indent));
   }

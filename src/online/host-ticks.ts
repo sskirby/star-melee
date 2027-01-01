@@ -25,7 +25,15 @@
 import { saveWorld, loadWorld, hashWorld, type WorldState } from '../sim/netstate.ts';
 import type { World } from '../sim/sim.ts';
 import { TooSlowError } from './flood.ts';
-import { CONTROL_BITS, ALL_BITS, PAUSE_BIT, RESUME_BIT, packInput, pauseFlip, unpackInput } from '../replay/packed-input.ts';
+import {
+  CONTROL_BITS,
+  ALL_BITS,
+  PAUSE_BIT,
+  RESUME_BIT,
+  packInput,
+  pauseFlip,
+  unpackInput,
+} from '../replay/packed-input.ts';
 import { SPECTATOR, type NetMessage, type Received } from './protocol.ts';
 import type { Difference } from '../replay/fight-report.ts';
 import type { DelayTuning, Input } from '../config/types.ts';
@@ -57,14 +65,21 @@ const FLUSHES_PER_TRY = 15;
  * How long resyncs may keep the page busy, in milliseconds: at most this much at once, and then this
  * share of the time. One usually takes a few: more means worlds made to be slow, or sent without end.
  */
-const RESYNC_MS = 2000, RESYNC_SHARE = 0.25;
-
+const RESYNC_MS = 2000,
+  RESYNC_SHARE = 0.25;
 
 /** Milliseconds of input delay as ticks, within the settings' limits. */
-export function delayTicksFor(ms: number, net: Pick<DelayTuning, 'minInputDelayMs' | 'maxInputDelayMs'>, dt: number): number {
+export function delayTicksFor(
+  ms: number,
+  net: Pick<DelayTuning, 'minInputDelayMs' | 'maxInputDelayMs'>,
+  dt: number,
+): number {
   const ticks = (of: number) => of / 1000 / dt;
   // (The limits to the nearest tick: a timestep of 0.008333 makes 50 ms a hair over 6 ticks.)
-  const t = Math.max(Math.round(ticks(net.minInputDelayMs)), Math.min(Math.round(ticks(net.maxInputDelayMs)), Math.ceil(ticks(ms))));
+  const t = Math.max(
+    Math.round(ticks(net.minInputDelayMs)),
+    Math.min(Math.round(ticks(net.maxInputDelayMs)), Math.ceil(ticks(ms))),
+  );
   return Math.max(1, Math.min(MAX_DELAY_TICKS, t));
 }
 
@@ -73,7 +88,11 @@ export function delayTicksFor(ms: number, net: Pick<DelayTuning, 'minInputDelayM
  * the host, and its keys take the other way back. The margin is for the frames messages wait to be sent and
  * read, and for jitter. After that it goes by how its keys fare (KeyTiming).
  */
-export function inputDelayFor(rttMs: number, net: Pick<DelayTuning, 'minInputDelayMs' | 'maxInputDelayMs' | 'delayMarginMs'>, dt: number): number {
+export function inputDelayFor(
+  rttMs: number,
+  net: Pick<DelayTuning, 'minInputDelayMs' | 'maxInputDelayMs' | 'delayMarginMs'>,
+  dt: number,
+): number {
   return delayTicksFor(rttMs + net.delayMarginMs, net, dt);
 }
 
@@ -86,7 +105,8 @@ const RECENT_WORDS = 30;
 const LAST_WORDS = 5;
 
 /** The value that `share` of `ticks` are at most. */
-const atMost = (ticks: readonly number[], share: number) => ticks.slice().sort((a, b) => a - b)[Math.floor((ticks.length - 1) * share)];
+const atMost = (ticks: readonly number[], share: number) =>
+  ticks.slice().sort((a, b) => a - b)[Math.floor((ticks.length - 1) * share)];
 
 /**
  * Guest: the input delay its keys need to reach the host in time, measured rather than worked out from the ping, so
@@ -174,7 +194,10 @@ class Guest {
   /** Nobody is there at all: the seat is the computer's for the whole match. */
   readonly computer: boolean;
 
-  constructor(player: number, computer: boolean) { this.player = player; this.computer = this.gone = computer; }
+  constructor(player: number, computer: boolean) {
+    this.player = player;
+    this.computer = this.gone = computer;
+  }
 
   /** Whatever we knew of it counts no more: it goes on from tick `n`. */
   startAt(n: number): void {
@@ -280,7 +303,23 @@ export class HostTicks {
   fed = 0;
 
   /** `computers`: the players that no guest will ever fly for: the host's `autopilot` does. */
-  constructor({ world, me, delayTicks, hashEvery, send, computers = [], countdown = 0 }: { world: World; me: number; delayTicks: number; hashEvery: number; send: Send; computers?: readonly number[]; countdown?: number }) {
+  constructor({
+    world,
+    me,
+    delayTicks,
+    hashEvery,
+    send,
+    computers = [],
+    countdown = 0,
+  }: {
+    world: World;
+    me: number;
+    delayTicks: number;
+    hashEvery: number;
+    send: Send;
+    computers?: readonly number[];
+    countdown?: number;
+  }) {
     this.countdown = this.goesAt = countdown;
     this.world = world;
     this.seed = world.seed;
@@ -295,19 +334,29 @@ export class HostTicks {
     this.own = me === 0 ? this.inputs[0] : new Map();
   }
 
-  get watching(): boolean { return this.me === SPECTATOR; }
+  get watching(): boolean {
+    return this.me === SPECTATOR;
+  }
 
   /** The world doesn't move in this tick: the match is paused, or counted down. */
-  get still(): boolean { return this.paused || this.tick < this.goesAt; }
+  get still(): boolean {
+    return this.paused || this.tick < this.goesAt;
+  }
 
   /** When the world moves again, as sent: never later than a countdown from tick `n`. */
-  private goesFrom(goes: unknown, n: number): number { return isInt(goes) ? Math.min(goes, n + this.countdown) : 0; }
+  private goesFrom(goes: unknown, n: number): number {
+    return isInt(goes) ? Math.min(goes, n + this.countdown) : 0;
+  }
 
   /** Host: ticks played without the keys of the guest whose keys fared worst. */
-  get lateTicks(): number { return Math.max(0, ...this.guests.map((g) => g.lateTicks)); }
+  get lateTicks(): number {
+    return Math.max(0, ...this.guests.map((g) => g.lateTicks));
+  }
 
   /** A player of this match, or -1: nobody. */
-  private playerOf(v: unknown): number { return isInt(v) && v >= 0 && v < this.players ? v : -1; }
+  private playerOf(v: unknown): number {
+    return isInt(v) && v >= 0 && v < this.players ? v : -1;
+  }
 
   /**
    * Go on from a match already under way: the world is at tick `n` (already loaded), paused or not (and `by` whom, as
@@ -329,10 +378,14 @@ export class HostTicks {
   }
 
   /** Host: this player's keys are not (or no more) its own: it has left, or a computer has its seat. */
-  isGone(player: number): boolean { return !!this.guests[player - 1]?.gone; }
+  isGone(player: number): boolean {
+    return !!this.guests[player - 1]?.gone;
+  }
 
   /** Host: the guests who hold up the match when it stands still: they are still to say their first word in it, or have long said nothing. */
-  get unheard(): number[] { return this.guests.filter((g) => !g.gone && (!g.begun || this.silent(g))).map((g) => g.player); }
+  get unheard(): number[] {
+    return this.guests.filter((g) => !g.gone && (!g.begun || this.silent(g))).map((g) => g.player);
+  }
 
   /** Host: play on without this guest, whose ship lets go of its keys (or goes to the `autopilot`). It is sent no more ticks, and what it still says is ignored. */
   leave(player: number): void {
@@ -355,22 +408,32 @@ export class HostTicks {
   }
 
   /** Guest or spectator: ticks the host has told us of that we haven't played yet. */
-  get backlog(): number { return this.fed - this.tick; }
+  get backlog(): number {
+    return this.fed - this.tick;
+  }
 
   /** Host: ticks played since the one a guest was at when last heard from. */
-  private aloneFor(g: Guest): number { return this.tick - g.lastRemoteTick; }
+  private aloneFor(g: Guest): number {
+    return this.tick - g.lastRemoteTick;
+  }
 
   /** Host: whether to deal with the guests one by one: the host of a match for two waits for its only one instead. */
   private readonly several: boolean;
 
   /** In ticks: how long the host plays on for a guest who says nothing. */
-  private get patience(): number { return Math.round(ALONE_SECONDS / this.world.dt); }
+  private get patience(): number {
+    return Math.round(ALONE_SECONDS / this.world.dt);
+  }
 
   /** Host: a guest who has not got on with the match lately. */
-  private silent(g: Guest): boolean { return this.aloneFor(g) >= this.patience; }
+  private silent(g: Guest): boolean {
+    return this.aloneFor(g) >= this.patience;
+  }
 
   /** Host: ...and one so far behind that with another tick we would no longer have all that it lacks. */
-  private tooFar(g: Guest): boolean { return this.aloneFor(g) >= HISTORY_TICKS - 1; }
+  private tooFar(g: Guest): boolean {
+    return this.aloneFor(g) >= HISTORY_TICKS - 1;
+  }
 
   /**
    * Host: whether to play on: every guest has begun the match, and one at least has got on with it lately. Or there is
@@ -380,13 +443,19 @@ export class HostTicks {
   get accompanied(): boolean {
     const here = this.guests.filter((g) => !g.gone);
     if (!here.length) return this.autopilot !== null;
-    return here.every((g) => g.begun) && here.some((g) => !this.tooFar(g) && (!this.silent(g) || g.theirsTo > this.tick || g.late !== 0));
+    return (
+      here.every((g) => g.begun) &&
+      here.some((g) => !this.tooFar(g) && (!this.silent(g) || g.theirsTo > this.tick || g.late !== 0))
+    );
   }
 
   /** Try to simulate one tick. `local` is this player's input right now. Returns false if it can't be yet: the host has not said how it went, or waits as every guest has gone silent. */
   advance(local: Input): boolean {
     if (this.me === 0) {
-      if (!this.accompanied) { for (const g of this.guests) g.owesAck = true; return false; } // (and asks for a word from them)
+      if (!this.accompanied) {
+        for (const g of this.guests) g.owesAck = true;
+        return false;
+      } // (and asks for a word from them)
       this.scheduleNext(local);
     } else {
       this.scheduleNext(local);
@@ -407,7 +476,10 @@ export class HostTicks {
     // After the delay shrinks, ticks up to t are already scheduled: this tick's keys wait for the next.
     const bits = packInput(local);
     this.skipped = next > t;
-    if (this.skipped) { this.waiting |= bits & ~(this.own.get(next - 1) ?? 0); return; }
+    if (this.skipped) {
+      this.waiting |= bits & ~(this.own.get(next - 1) ?? 0);
+      return;
+    }
     // After it grows, the keys held last carry on through the gap (without asking to pause again).
     const held = (this.own.get(next - 1) ?? 0) & CONTROL_BITS;
     for (; next < t; next++) this.schedule(next, held, now);
@@ -446,7 +518,7 @@ export class HostTicks {
   /** Host: a guest's page is out of sight: pause with the next tick, as if its request had come. */
   guestLooksAway(player = 1): void {
     const g = this.guests[player - 1];
-    if (!this.paused && !g.gone) g.late = g.late & CONTROL_BITS | PAUSE_BIT;
+    if (!this.paused && !g.gone) g.late = (g.late & CONTROL_BITS) | PAUSE_BIT;
   }
 
   /**
@@ -467,7 +539,8 @@ export class HostTicks {
 
   /** Host: decide on every player's input for this tick, with what is here. */
   settle(): void {
-    const t = this.tick, [mine] = this.inputs;
+    const t = this.tick,
+      [mine] = this.inputs;
     const ask = this.guests.every((g) => g.gone || t >= g.pauseFrom) ? this.takeRequest() : 0;
     mine.set(t, (mine.get(t) ?? 0) | ask);
     for (const g of this.guests) this.settleFor(g);
@@ -475,7 +548,8 @@ export class HostTicks {
 
   /** Host: ...and on a guest's. */
   private settleFor(g: Guest): void {
-    const t = this.tick, theirs = this.inputs[g.player];
+    const t = this.tick,
+      theirs = this.inputs[g.player];
     if (g.gone) {
       // (Something is there already if the match is paused in its name: pauseFor.)
       if (!theirs.has(t)) theirs.set(t, this.autopilot && !this.still ? packInput(this.autopilot(g.player)) : 0);
@@ -510,7 +584,8 @@ export class HostTicks {
     if (want > this.delayTicks) this.delayTicks = want;
     // Not while a skip from the last one is still to come (a stall would pile them up), nor
     // right after one (on a screen fast enough to play a tick a frame, no keys would go at all).
-    else if (want < this.delayTicks && this.scheduledTo <= this.tick + this.delayTicks && !this.skipped) this.delayTicks--;
+    else if (want < this.delayTicks && this.scheduledTo <= this.tick + this.delayTicks && !this.skipped)
+      this.delayTicks--;
   }
 
   /** `pausedFor`: the player in whose name the match is to be paused with it (pauseFor). */
@@ -543,7 +618,10 @@ export class HostTicks {
     if (this.tick % this.hashEvery === 0 && !this.replaying) {
       const h = hashWorld(this.world);
       if (this.me === 0) this.send({ type: 'hash', t: this.tick, h });
-      else { this.myHashes.set(this.tick, { h, step: this.flownTicks }); this.compareHashes(this.tick); }
+      else {
+        this.myHashes.set(this.tick, { h, step: this.flownTicks });
+        this.compareHashes(this.tick);
+      }
     }
     for (const g of behind) this.onLeftBehind(g.player);
   }
@@ -574,7 +652,8 @@ export class HostTicks {
       for (const g of this.guests) {
         if (g.gone || (g.acked >= this.tick && !g.owesAck)) continue;
         g.unsent++;
-        if (!this.several || g.owesAck || this.tick - g.keysCame < this.patience || g.unsent >= FLUSHES_PER_TRY) this.flushTo(g);
+        if (!this.several || g.owesAck || this.tick - g.keysCame < this.patience || g.unsent >= FLUSHES_PER_TRY)
+          this.flushTo(g);
       }
       return;
     }
@@ -588,7 +667,8 @@ export class HostTicks {
   private flushTo(g: Guest): void {
     g.owesAck = false;
     g.unsent = 0;
-    const b: number[] = [], to = this.several ? Math.min(this.tick, g.acked + TICKS_AT_ONCE) : this.tick;
+    const b: number[] = [],
+      to = this.several ? Math.min(this.tick, g.acked + TICKS_AT_ONCE) : this.tick;
     for (let t = g.acked; t < to; t++) for (const keys of this.inputs) b.push(keys.get(t)!);
     this.send({ type: 'ticks', w: this.seed, t: g.acked, b, ack: g.theirsTo, came: g.keysCame }, g.player);
   }
@@ -598,7 +678,8 @@ export class HostTicks {
     switch (msg.type) {
       case 'in': {
         // The guest's keys, for the host. Only whole tick numbers and input bit masks are taken from the other side.
-        const { t, b, ack, at } = msg, g = this.guests[from - 1];
+        const { t, b, ack, at } = msg,
+          g = this.guests[from - 1];
         if (!g || g.gone || !isInt(t) || !Array.isArray(b) || !isInt(ack) || !isInt(at)) return true;
         // Only for this duel: a late one from the last (it started from tick 0 too) would fill in
         // keys nobody pressed, and say it has our ticks when it doesn't, so we would stop sending them.
@@ -620,22 +701,39 @@ export class HostTicks {
       }
       case 'ticks': {
         // What the host has played, for a guest: every player's input, tick by tick.
-        const { t, b, ack, came } = msg, n = this.players;
-        if (this.me === 0 || this.watching || !isInt(t) || !Array.isArray(b) || b.length % n || !isInt(ack) || !isInt(came)) return true;
+        const { t, b, ack, came } = msg,
+          n = this.players;
+        if (
+          this.me === 0 ||
+          this.watching ||
+          !isInt(t) ||
+          !Array.isArray(b) ||
+          b.length % n ||
+          !isInt(ack) ||
+          !isInt(came)
+        )
+          return true;
         const to = t + b.length / n;
-        if (msg.w !== this.seed || ack > this.scheduledTo || t > this.fed || to > this.tick + HISTORY_TICKS) return true;
+        if (msg.w !== this.seed || ack > this.scheduledTo || t > this.fed || to > this.tick + HISTORY_TICKS)
+          return true;
         for (let i = this.fed - t; i < b.length / n; i++) this.takeTick(...b.slice(n * i, n * (i + 1)));
         this.owesAck = true;
         // How our keys fare: how far ahead the first of those that came since should have been scheduled to be just in
         // time (it waited longest). With none come, the next should already have been. (An older word says nothing new.)
-        const at = this.scheduledAt.get(this.acked), needed = ack > this.acked ? Math.min(came, to) : to;
-        if (this.timing && at !== undefined && ack >= this.acked && to >= this.fed) this.timing.add(needed - at + this.timing.behind, this.backlog);
-        for (; this.acked < ack; this.acked++) { this.own.delete(this.acked - HISTORY_TICKS); this.scheduledAt.delete(this.acked); }
+        const at = this.scheduledAt.get(this.acked),
+          needed = ack > this.acked ? Math.min(came, to) : to;
+        if (this.timing && at !== undefined && ack >= this.acked && to >= this.fed)
+          this.timing.add(needed - at + this.timing.behind, this.backlog);
+        for (; this.acked < ack; this.acked++) {
+          this.own.delete(this.acked - HISTORY_TICKS);
+          this.scheduledAt.delete(this.acked);
+        }
         return true;
       }
       case 'feed': {
         // Spectators only: every player's input, tick by tick, for ticks we haven't been fed yet.
-        const { t, b } = msg, n = this.players;
+        const { t, b } = msg,
+          n = this.players;
         if (!this.watching || !isInt(t) || !Array.isArray(b) || b.length % n) return true;
         if (t < this.tick - HISTORY_TICKS) return true;
         if (t + b.length / n > this.tick + 4 * HISTORY_TICKS) {
@@ -656,17 +754,35 @@ export class HostTicks {
         this.compareHashes(msg.t);
         return true;
       case 'resync':
-        if (this.guests[from - 1]?.gone === false) { this.flush(); this.send({ type: 'snap', n: this.tick, s: saveWorld(this.world), p: this.paused, by: this.pausedBy, goes: this.goesAt }, from); }
+        if (this.guests[from - 1]?.gone === false) {
+          this.flush();
+          this.send(
+            {
+              type: 'snap',
+              n: this.tick,
+              s: saveWorld(this.world),
+              p: this.paused,
+              by: this.pausedBy,
+              goes: this.goesAt,
+            },
+            from,
+          );
+        }
         return true;
       case 'snap': {
         // Only the guest (or a spectator) takes a snapshot, and only the one it asked for after a mismatch.
         const { n } = msg;
-        if (this.me === 0 || !this.awaitingSnapshot || this.pendingSnapshot || !msg.s || typeof msg.s !== 'object') return true;
+        if (this.me === 0 || !this.awaitingSnapshot || this.pendingSnapshot || !msg.s || typeof msg.s !== 'object')
+          return true;
         if (!isInt(n)) return true;
         // Never older than our input history, which the replay on top of it needs. The keys travel
         // on a channel of their own, so they can run on ahead of a snapshot held up on the way:
         // ask for a newer one, or we would never ask again (tla/HostTicks.Resync.cfg).
-        if (n < this.tick - HISTORY_TICKS + 1) { this.awaitingSnapshot = false; this.askForSnapshot(); return true; }
+        if (n < this.tick - HISTORY_TICKS + 1) {
+          this.awaitingSnapshot = false;
+          this.askForSnapshot();
+          return true;
+        }
         // Its state is checked as it loads (netstate.ts). A spectator schedules no input of its own,
         // so it jumps straight to a snapshot ahead of it, however far behind it has fallen; a guest
         // plays on to that tick first (it is told of the ticks up to there, now or soon).
@@ -681,12 +797,17 @@ export class HostTicks {
 
   /** Host: a guest's keys for the next tick we had none for. */
   private takeKeys(g: Guest, bits: number): void {
-    const t = g.theirsTo++, theirs = this.inputs[g.player];
-    if (t >= this.tick) { theirs.set(t, bits); return; }
+    const t = g.theirsTo++,
+      theirs = this.inputs[g.player];
+    if (t >= this.tick) {
+      theirs.set(t, bits);
+      return;
+    }
     // Too late: that tick was played as if they still held what they held before. What they pressed, however
     // briefly, counts with the next, and so does the latest of what they asked for.
     // (But not what it did in a long silence: a shot or a pause that nobody expects any more.)
-    const old = t < g.expired, asked = old ? 0 : bits & ~CONTROL_BITS;
+    const old = t < g.expired,
+      asked = old ? 0 : bits & ~CONTROL_BITS;
     if (!old) g.late = (asked ? g.late & CONTROL_BITS : g.late) | asked | (bits & CONTROL_BITS & ~g.held);
     g.held = bits & CONTROL_BITS;
     g.lapsed |= (theirs.get(this.tick - 1) ?? 0) & CONTROL_BITS & ~bits;
@@ -700,13 +821,20 @@ export class HostTicks {
 
   /** A tick close enough to ours to be honest: within the kept input history either way. */
   nearTick(t: unknown): t is number {
-    return typeof t === 'number' && Number.isInteger(t) && t >= this.tick - HISTORY_TICKS + 1 && t <= this.tick + HISTORY_TICKS;
+    return (
+      typeof t === 'number' &&
+      Number.isInteger(t) &&
+      t >= this.tick - HISTORY_TICKS + 1 &&
+      t <= this.tick + HISTORY_TICKS
+    );
   }
 
   compareHashes(t: number): void {
     if (!this.myHashes.has(t) || !this.hostHashes.has(t)) return;
-    const { h: ours, step } = this.myHashes.get(t)!, hosts = this.hostHashes.get(t)!;
-    this.myHashes.delete(t); this.hostHashes.delete(t);
+    const { h: ours, step } = this.myHashes.get(t)!,
+      hosts = this.hostHashes.get(t)!;
+    this.myHashes.delete(t);
+    this.hostHashes.delete(t);
     for (const k of this.myHashes.keys()) if (k < t) this.myHashes.delete(k);
     for (const k of this.hostHashes.keys()) if (k < t) this.hostHashes.delete(k);
     if (ours === hosts) return;
@@ -729,17 +857,23 @@ export class HostTicks {
   applySnapshot({ n, s, p, by, goes }: Snapshot): void {
     this.pendingSnapshot = null;
     this.awaitingSnapshot = false;
-    this.myHashes.clear(); this.hostHashes.clear();
+    this.myHashes.clear();
+    this.hostHashes.clear();
     this.resyncs++;
     const now = this.tick;
     const w = this.world;
     const began = performance.now();
     this.resyncLeft = Math.min(RESYNC_MS, this.resyncLeft + (began - this.resyncedAt) * RESYNC_SHARE);
-    const spend = () => { if (performance.now() - began > this.resyncLeft) throw new TooSlowError('worlds that take too long to catch up from'); };
-    const onEvent = w.onEvent, events = w.events.length;
+    const spend = () => {
+      if (performance.now() - began > this.resyncLeft)
+        throw new TooSlowError('worlds that take too long to catch up from');
+    };
+    const onEvent = w.onEvent,
+      events = w.events.length;
     w.onEvent = undefined;
     loadWorld(w, s);
-    const wasPaused = this.paused, wasBy = this.pausedBy;
+    const wasPaused = this.paused,
+      wasBy = this.pausedBy;
     this.paused = p === true;
     this.pausedBy = this.playerOf(by);
     this.goesAt = this.goesFrom(goes, n);
@@ -750,7 +884,10 @@ export class HostTicks {
       for (const m of this.inputs) for (const k of m.keys()) if (k < n) m.delete(k);
     }
     this.replaying = true;
-    while (this.tick < now) { this.stepOnce(); spend(); }
+    while (this.tick < now) {
+      this.stepOnce();
+      spend();
+    }
     this.replaying = false;
     this.resyncedAt = performance.now();
     this.resyncLeft -= this.resyncedAt - began;

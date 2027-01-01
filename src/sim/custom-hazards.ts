@@ -25,7 +25,16 @@ export type CustomHazards = { [K in CustomKey]: (typeof CUSTOM_CHOICES)[K][numbe
 export const CUSTOM_KEYS = Object.keys(CUSTOM_CHOICES) as CustomKey[];
 
 /** Everything as in a normal match, to start from. */
-export const NORMAL_CUSTOM: Readonly<CustomHazards> = { centre: 'any', size: 'any', layout: 'any', asteroids: 'normal', minefield: 'maybe', platforms: 'maybe', flares: 'normal', powerUps: 'normal' };
+export const NORMAL_CUSTOM: Readonly<CustomHazards> = {
+  centre: 'any',
+  size: 'any',
+  layout: 'any',
+  asteroids: 'normal',
+  minefield: 'maybe',
+  platforms: 'maybe',
+  flares: 'normal',
+  powerUps: 'normal',
+};
 
 /** These, checked, in an order of their own (so that the same ones read the same), or null if one makes no sense. */
 export function checkCustom(v: unknown): CustomHazards | null {
@@ -43,8 +52,10 @@ export function counts(key: CustomKey, { centre, asteroids }: CustomHazards): bo
 }
 
 /** `own`, with whatever is changed between `was` and `now`. */
-export const changedIn = (own: CustomHazards, was: CustomHazards, now: CustomHazards): CustomHazards =>
-  ({ ...own, ...Object.fromEntries(CUSTOM_KEYS.filter((key) => now[key] !== was[key]).map((key) => [key, now[key]])) });
+export const changedIn = (own: CustomHazards, was: CustomHazards, now: CustomHazards): CustomHazards => ({
+  ...own,
+  ...Object.fromEntries(CUSTOM_KEYS.filter((key) => now[key] !== was[key]).map((key) => [key, now[key]])),
+});
 
 /** Which third of the sizes a match can roll. */
 const THIRDS = { small: 0, medium: 1, large: 2 } as const;
@@ -52,11 +63,14 @@ const PLATFORMS = { none: 0, one: 1, two: 2 } as const;
 
 /** `game` with these hazards. */
 export function withCustomHazards(game: GameConfig, pick: CustomHazards): GameConfig {
-  const g = structuredClone(game), { variety: v, centralBody: cb, asteroids: a, powerUps, customHazards: by } = g;
+  const g = structuredClone(game),
+    { variety: v, centralBody: cb, asteroids: a, powerUps, customHazards: by } = g;
   const kinds = v.centralBodyTypes.filter((t) => (t.kind ?? 'planet') === pick.centre);
   if (kinds.length) v.centralBodyTypes = kinds;
   if (pick.size !== 'any') {
-    const [lo, hi] = v.centralBodyRadiusMultiplier, third = (hi - lo) / 3, n = THIRDS[pick.size];
+    const [lo, hi] = v.centralBodyRadiusMultiplier,
+      third = (hi - lo) / 3,
+      n = THIRDS[pick.size];
     v.centralBodyRadiusMultiplier = [lo + third * n, n === 2 ? hi : lo + third * (n + 1)];
   }
   if (pick.layout !== 'any') a.layout = pick.layout;
@@ -68,9 +82,13 @@ export function withCustomHazards(game: GameConfig, pick: CustomHazards): GameCo
   }
   if (cb.minefield && pick.minefield !== 'maybe') cb.minefield.share = pick.minefield === 'on' ? 1 : 0;
   if (cb.defensePlatforms && pick.platforms !== 'maybe') cb.defensePlatforms.perPlanet = PLATFORMS[pick.platforms];
-  if (pick.flares === 'off') { delete cb.solarFlares; delete cb.ionJets; }
-  else if (pick.flares !== 'normal') sooner(g, by.flareMultipliers[pick.flares]);
+  if (pick.flares === 'off') {
+    delete cb.solarFlares;
+    delete cb.ionJets;
+  } else if (pick.flares !== 'normal') sooner(g, by.flareMultipliers[pick.flares]);
   if (pick.powerUps === 'off') powerUps.enabled = false;
-  else if (pick.powerUps === 'many') for (const key of ['firstInterval', 'interval'] as const) powerUps[key] = powerUps[key].map((s) => s / by.powerUpMultiplier) as Range;
+  else if (pick.powerUps === 'many')
+    for (const key of ['firstInterval', 'interval'] as const)
+      powerUps[key] = powerUps[key].map((s) => s / by.powerUpMultiplier) as Range;
   return g;
 }

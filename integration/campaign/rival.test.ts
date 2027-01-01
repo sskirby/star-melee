@@ -9,10 +9,12 @@ import { actionsAt } from '../../src/campaign/campaign-words.ts';
 
 /** The real game with the ark at a captain: any place will do, as not every map has one. */
 async function atCaptain() {
-  const p = await openGame(), { game } = p;
+  const p = await openGame(),
+    { game } = p;
   game.setMode('campaign');
   setOut(game);
-  const c = game.campaign.run!, at = c.state.places.find((x) => !c.kindOf(x).moves && !c.kindOf(x).options.some((o) => o.quest))!;
+  const c = game.campaign.run!,
+    at = c.state.places.find((x) => !c.kindOf(x).moves && !c.kindOf(x).options.some((o) => o.quest))!;
   Object.assign(at, { kind: 'rival', name: 'Magpie', guards: [[], [], ['kharr_raptor']], visited: true });
   c.state.factions = []; // (whose space it is in is another matter)
   c.state.ark = { row: at.row, col: at.col };
@@ -23,7 +25,8 @@ async function atCaptain() {
 }
 
 test('the panel says who the captain is and what there is to do', async () => {
-  const { p } = await atCaptain(), facts = p.facts();
+  const { p } = await atCaptain(),
+    facts = p.facts();
   assert.equal(p.title('hex-info'), 'Magpie');
   assert.deepEqual(Object.keys(facts), ['Flies', 'Talk', 'Trade ships', 'Duel']);
   assert.ok(facts.Flies.startsWith('the Kharr Raptor: '));
@@ -40,7 +43,10 @@ test('talking is the first button, on Space', async () => {
 test('for a trade the panel asks which ship of the fleet goes', async () => {
   const { p, press } = await atCaptain();
   press('trade-ships');
-  p.assertSays('map-panel', 'Which ship do you give Magpie? It goes with its crew, and you get the Kharr Raptor, captain and all.');
+  p.assertSays(
+    'map-panel',
+    'Which ship do you give Magpie? It goes with its crew, and you get the Kharr Raptor, captain and all.',
+  );
   p.assertSays('announcer', 'Which ship do you give Magpie?', 'Your ships: Iron Swarm');
   assert.ok(p.shows('trade-ship-2'));
   assert.ok(!p.shows('trade-ship-3'), 'one button for each of the three');

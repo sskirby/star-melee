@@ -31,12 +31,17 @@ export class HitGlow {
   /** Seconds since a beam last hit. */
   private since = Infinity;
 
-  private get flash(): number { return this.bright * this.left; }
+  private get flash(): number {
+    return this.bright * this.left;
+  }
 
   /** `byBeam`: a beam did it, not a shot or a crash. */
   hit(damage: number, byBeam = false): void {
     const bright = lerp(LEAST, 1, rampUp(Math.max(0, damage - 1), FULL_DAMAGE - 1));
-    if (bright >= this.flash) { this.bright = bright; this.left = 1; }
+    if (bright >= this.flash) {
+      this.bright = bright;
+      this.left = 1;
+    }
     if (byBeam) this.since = 0;
     this.level = Math.max(this.flash, this.steady);
   }
@@ -56,7 +61,9 @@ export class HitFlash {
   private model: ShipModel;
   private cover?: { meshes: THREE.Mesh[]; mat: FxMaterial };
 
-  constructor(model: ShipModel) { this.model = model; }
+  constructor(model: ShipModel) {
+    this.model = model;
+  }
 
   hit(damage: number, byBeam: boolean): void {
     this.glow.hit(damage, byBeam);

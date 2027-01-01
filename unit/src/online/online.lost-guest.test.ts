@@ -6,10 +6,26 @@ import { PROTOCOL_VERSION, type Received } from '../../../src/online/protocol.ts
 import type { Release } from '../../../src/browser/release.ts';
 import { Replay } from '../../../src/replay/replay.ts';
 import type { TweakFiles } from '../../../src/config/types.ts';
-import { TWO, assertStarts, backAgain, crews, duelUnderway, endWithoutLastKeys, finish, hostSaves, inStep, standsStill, states, waitsForGuest, width, withToken } from './online-room.ts';
+import {
+  TWO,
+  assertStarts,
+  backAgain,
+  crews,
+  duelUnderway,
+  endWithoutLastKeys,
+  finish,
+  hostSaves,
+  inStep,
+  standsStill,
+  states,
+  waitsForGuest,
+  width,
+  withToken,
+} from './online-room.ts';
 
 /** What everyone shows of the fight. */
-const worlds = (r: Room) => r.all((g) => [g.online!.hostTicks!.tick, g.world!.time, crews(g), g.world!.ships.map((s) => [s.x, s.y, s.energy])]);
+const worlds = (r: Room) =>
+  r.all((g) => [g.online!.hostTicks!.tick, g.world!.time, crews(g), g.world!.ships.map((s) => [s.x, s.y, s.energy])]);
 
 /** A match in which the guest's ship is down to 3 crew, and whose guest's page then closed. */
 async function pageClosed(): Promise<Room> {
@@ -22,21 +38,24 @@ async function pageClosed(): Promise<Room> {
 }
 /** ...and is back, from a page of its own. `time`: how far the fight had got when it left. */
 async function reloaded() {
-  const r = await pageClosed(), { time } = r.host.world!;
+  const r = await pageClosed(),
+    { time } = r.host.world!;
   const back = await backAgain(r);
   return { r, back, time };
 }
 /** ...and has resumed it, thrusting, for four seconds. */
 async function goingOn() {
-  const match = await reloaded(), { r, back } = match;
+  const match = await reloaded(),
+    { r, back } = match;
   back.online!.hostTicks!.request = 'resume';
   back.held = { ...back.held, thrust: true };
   r.run(240);
   return match;
 }
 
-test('a host whose guest\'s page closes mid-match waits for them, and says for how long', async () => {
-  const r = await pageClosed(), host = r.host.online!;
+test("a host whose guest's page closes mid-match waits for them, and says for how long", async () => {
+  const r = await pageClosed(),
+    host = r.host.online!;
   assert.deepEqual([r.host.state, host.absence, host.givesUpIn, host.mayStopWaiting], ['playing', 'gone', 30, true]);
 });
 
@@ -45,27 +64,36 @@ test('the seat of a guest whose page closed mid-match is not free', async () => 
   assert.equal(r.hostLink.seatFree, false);
 });
 
-test('spectators hear that the guest\'s page closed', async () => {
+test("spectators hear that the guest's page closed", async () => {
   const r = await pageClosed();
   assert.equal(r.watchers[0].online!.absent, true);
 });
 
 test('the match stands still while the guest is away', async () => {
-  const r = await pageClosed(), { time } = r.host.world!;
-  for (let i = 0; i < 60; i++) { r.host.tick(1 / 60); r.settle(); }
+  const r = await pageClosed(),
+    { time } = r.host.world!;
+  for (let i = 0; i < 60; i++) {
+    r.host.tick(1 / 60);
+    r.settle();
+  }
   assert.equal(r.host.world!.time, time);
 });
 
 test('the wait for a lost guest counts down, with nobody taken to have gone quiet meanwhile', async () => {
-  const r = await pageClosed(), host = r.host.online!;
+  const r = await pageClosed(),
+    host = r.host.online!;
   r.pass(20);
   assert.equal(host.givesUpIn, 10);
   assert.equal(r.host.online, host);
 });
 
 test('a guest back from a page of its own gets the match where it stood', async () => {
-  const { r, back, time } = await reloaded(), host = r.host.online!;
-  assert.deepEqual([back.state, back.online!.matches, back.tracked, back.online!.resumed, host.resumed, r.watchers[0].online!.absent], ['playing', 1, 0, true, true, false]);
+  const { r, back, time } = await reloaded(),
+    host = r.host.online!;
+  assert.deepEqual(
+    [back.state, back.online!.matches, back.tracked, back.online!.resumed, host.resumed, r.watchers[0].online!.absent],
+    ['playing', 1, 0, true, true, false],
+  );
   assert.equal(back.world!.time, time);
 });
 
@@ -83,7 +111,7 @@ test('a guest who came back resumes the fight, which goes on in step', async () 
   inStep(r);
 });
 
-test('after a guest\'s return every screen shows the same fight', async () => {
+test("after a guest's return every screen shows the same fight", async () => {
   const { r, back } = await goingOn();
   r.host.online!.hostTicks!.request = 'pause';
   back.held = { ...back.held, thrust: false };
@@ -103,8 +131,13 @@ test('a match that a guest came back to ends, and a rematch begins', async () =>
   inStep(r);
 });
 
-test('a guest whose own config differs gets back into the match under the host\'s, though it says ready in the picker meanwhile', async () => {
-  const r = await withToken(async () => { const r = await room({ host: width(3000) }); r.ready(); r.run(30); return r; });
+test("a guest whose own config differs gets back into the match under the host's, though it says ready in the picker meanwhile", async () => {
+  const r = await withToken(async () => {
+    const r = await room({ host: width(3000) });
+    r.ready();
+    r.run(30);
+    return r;
+  });
   r.hostLink.drop();
   assert.equal(r.host.online!.absence, 'gone');
   const guest = await browser();
@@ -137,7 +170,10 @@ async function playedOutWithNewer(files: TweakFiles) {
   return { r, guest };
 }
 
-for (const [how, files] of [['', {}], [' and tweaks of its own', width(3100)]] as const) {
+for (const [how, files] of [
+  ['', {}],
+  [' and tweaks of its own', width(3100)],
+] as const) {
   test(`a guest who comes back with a newer release${how} plays the match to its end, and the result stays up`, async () => {
     const { r, guest } = await playedOutWithNewer(files);
     assert.deepEqual([r.host.state, guest.state], ['over', 'over']);
@@ -161,19 +197,26 @@ for (const [how, files] of [['', {}], [' and tweaks of its own', width(3100)]] a
 
     test(`${then} offers the host a reload that opens its room again`, async () => {
       const { r } = await readyForNext();
-      assertStarts(r.host.parted!.reason, "Your copy of the game is older than your opponent's. Reload the page ", ' which opens your room again');
+      assertStarts(
+        r.host.parted!.reason,
+        "Your copy of the game is older than your opponent's. Reload the page ",
+        ' which opens your room again',
+      );
       assert.deepEqual([r.host.parted!.reload, r.host.parted!.reopen], [true, { code: 'TEST', token: 'secret' }]);
     });
 
     test(`${then} tells the guest to ask the host to reload, and to wait for it`, async () => {
       const { guest } = await readyForNext();
-      assert.equal(guest.parted!.reason, "The host's copy of the game is older than yours. Ask them to reload the page.");
+      assert.equal(
+        guest.parted!.reason,
+        "The host's copy of the game is older than yours. Ask them to reload the page.",
+      );
       assert.deepEqual([guest.parted!.reload, guest.parted!.rejoin], [undefined, 'TEST']);
     });
   }
 }
 
-test('with two releases in the room after a match, the host can still save tweaks, and a guest who is back with the host\'s release can play on', async () => {
+test("with two releases in the room after a match, the host can still save tweaks, and a guest who is back with the host's release can play on", async () => {
   const r = await withToken();
   const comeBack = async (release: Release) => {
     r.guest.online!.close(true);
@@ -210,7 +253,10 @@ test('a guest who comes back with a release whose config files changed is told w
   const guest = await browser(width(3100));
   guest.release = TWO;
   const { readJson } = guest;
-  guest.readJson = (path) => ({ ...readJson(path), ...(path === 'config/game.json' && { arena: { width: 3100, height: 2700 } }) });
+  guest.readJson = (path) => ({
+    ...readJson(path),
+    ...(path === 'config/game.json' && { arena: { width: 3100, height: 2700 } }),
+  });
   r.rejoin(guest);
   r.settleTo(() => guest.left !== null, 'the guest gave up');
   assertStarts(guest.left!.reason, "The host's copy of the game is older than yours");
@@ -220,7 +266,7 @@ test('a guest who comes back with a release whose config files changed is told w
   assert.equal(r.host.parted!.reload, true);
 });
 
-test('between matches, even the guest\'s own browser can\'t watch with another release', async () => {
+test("between matches, even the guest's own browser can't watch with another release", async () => {
   const r = await withToken();
   finish(r);
   const tab = await browser();
@@ -230,7 +276,7 @@ test('between matches, even the guest\'s own browser can\'t watch with another r
   assertStarts(tab.left!.reason, "The host's copy of the game is older");
 });
 
-test('a guest who comes back with an older release that can\'t read the host\'s tweaks is offered a reload', async () => {
+test("a guest who comes back with an older release that can't read the host's tweaks is offered a reload", async () => {
   const r = await withToken();
   r.guest.online!.close(true);
   r.settle();
@@ -246,7 +292,11 @@ test('a guest who comes back with an older release that can\'t read the host\'s 
 
 /** The guest is back in the seat as the host has a second left to wait, and has yet to ask for the match. */
 async function backJustInTime() {
-  const r = await withToken(async () => { const r = await room(); r.ready(); return r; });
+  const r = await withToken(async () => {
+    const r = await room();
+    r.ready();
+    return r;
+  });
   r.hostLink.drop();
   r.pass(r.host.config.net.rejoinSeconds - 1);
   r.rejoin(await browser());
@@ -265,14 +315,22 @@ test('the wait for a guest no longer counts down once they are back in the seat'
 });
 
 test('the host of a duel, who only waits for a while, is not told that nobody can join any more', async () => {
-  const r = await withToken(async () => { const r = await room(); r.ready(); return r; });
+  const r = await withToken(async () => {
+    const r = await room();
+    r.ready();
+    return r;
+  });
   r.hostLink.drop();
   r.host.online!.codeDied();
   assert.equal(r.host.online!.noWayBack, '');
 });
 
 test('a guest lost several times, or at the very start of a match, or while it is paused, still gets it back', async () => {
-  const r = await withToken(async () => { const r = await room(); r.ready(); return r; });
+  const r = await withToken(async () => {
+    const r = await room();
+    r.ready();
+    return r;
+  });
   assert.equal(r.host.online!.hostTicks!.tick, 0);
   r.hostLink.drop();
   await backAgain(r);
@@ -292,7 +350,7 @@ test('a guest lost several times, or at the very start of a match, or while it i
   inStep(r);
 });
 
-test('a page out of sight as its player comes back, or as the other\'s is lost, keeps the match paused until both are there', async () => {
+test("a page out of sight as its player comes back, or as the other's is lost, keeps the match paused until both are there", async () => {
   const r = await withToken();
   r.host.hide();
   r.settle();
@@ -301,12 +359,24 @@ test('a page out of sight as its player comes back, or as the other\'s is lost, 
   guest.hidden = true;
   r.rejoin(guest);
   r.settleTo(() => r.host.online!.absence === null, 'the guest has the match');
-  assert.deepEqual([r.host.online!.away, guest.online!.away], [[true, true], [true, true]]);
+  assert.deepEqual(
+    [r.host.online!.away, guest.online!.away],
+    [
+      [true, true],
+      [true, true],
+    ],
+  );
   assert.deepEqual(r.host.notices.at(-1), 'Your opponent is back');
   r.host.hide(false);
   guest.hide(false);
   r.run(60);
-  assert.deepEqual([r.host.online!.away, guest.online!.away], [[false, false], [false, false]]);
+  assert.deepEqual(
+    [r.host.online!.away, guest.online!.away],
+    [
+      [false, false],
+      [false, false],
+    ],
+  );
   assert.ok(r.all((g) => g.online!.hostTicks!.paused).every(Boolean));
   r.host.online!.hostTicks!.request = 'resume';
   r.run(60);
@@ -367,7 +437,7 @@ test('a player who had switched away when the connection was lost is waited for 
   assert.equal(r.host.online!.givesUpIn, r.host.config.net.awaySeconds);
 });
 
-test('a guest who loses touch in the middle of a match joins again by itself, unless the host\'s ending is here already', async () => {
+test("a guest who loses touch in the middle of a match joins again by itself, unless the host's ending is here already", async () => {
   const r = await withToken();
   r.guestLink.loses = r.hostLink.loses = () => true; // (either way, and nobody is told)
   r.pass(11);
@@ -386,7 +456,7 @@ async function justSilent(): Promise<Room> {
   return r;
 }
 
-test('the guest\'s seat is not given to another tab of its browser while the guest is still there', async () => {
+test("the guest's seat is not given to another tab of its browser while the guest is still there", async () => {
   const r = await withToken();
   assert.equal(r.hostLink.onReturn(), false);
 });
@@ -424,7 +494,7 @@ test('a guest back a moment too soon with a newer release is sent to its seat to
   assert.deepEqual([r.host.online!.absence, updated.joining, updated.left?.reason], ['gone', 'TEST', undefined]);
 });
 
-test('someone else with a newer release is told that the host\'s is older, and not sent to the seat', async () => {
+test("someone else with a newer release is told that the host's is older, and not sent to the seat", async () => {
   const { other } = await backNewer();
   assert.equal(other.joining, null);
   assertStarts(other.left!.reason, "The host's copy of the game is older");
@@ -436,11 +506,16 @@ test('a match sent to a guest who has begun one, or without saying how many had 
   r.guest.online!.receive(JSON.parse(JSON.stringify(r.host.online!.matchMessage(true))) as Received);
   assert.equal(r.guest.online!.hostTicks, hostTicks);
   const s = await room();
-  const match = (change: object = {}) => s.guest.online!.receive({ ...JSON.parse(JSON.stringify(r.host.online!.matchMessage(true))) as Received, ...change } as Received);
+  const match = (change: object = {}) =>
+    s.guest.online!.receive({
+      ...(JSON.parse(JSON.stringify(r.host.online!.matchMessage(true))) as Received),
+      ...change,
+    } as Received);
   match();
   assert.equal(s.guest.state, 'menu', 'it was lost from none');
   s.guestLink.back = true;
-  for (const odd of [{ round: 'x' }, { round: 0 }, { n: 2 ** 53 }, { tally: undefined }, { tally: [1, 0, -1] }]) match(odd);
+  for (const odd of [{ round: 'x' }, { round: 0 }, { n: 2 ** 53 }, { tally: undefined }, { tally: [1, 0, -1] }])
+    match(odd);
   assert.equal(s.guest.state, 'menu');
   match();
   assert.equal(s.guest.state, 'playing');
@@ -474,7 +549,7 @@ test('the seat of a guest who is given up on is offered to nobody who came to wa
   assert.deepEqual([stranger.joining, stranger.online!.watching], [null, true]);
 });
 
-test('the host\'s recording runs through a guest\'s return, so its replay shows the whole fight', async () => {
+test("the host's recording runs through a guest's return, so its replay shows the whole fight", async () => {
   const r = await withToken();
   r.run(30);
   r.hostLink.drop();
@@ -483,10 +558,14 @@ test('the host\'s recording runs through a guest\'s return, so its replay shows 
   back.online!.hostTicks!.request = 'resume';
   back.held = { ...back.held, thrust: true };
   r.run(120);
-  const replay = new Replay(r.host.recording!), { world } = r.host;
+  const replay = new Replay(r.host.recording!),
+    { world } = r.host;
   while (!replay.over) replay.advance();
   assert.equal(replay.world.time, world!.time);
-  assert.deepEqual(replay.world.ships.map((s) => [s.x, s.y, s.angle, s.energy]), world!.ships.map((s) => [s.x, s.y, s.angle, s.energy]));
+  assert.deepEqual(
+    replay.world.ships.map((s) => [s.x, s.y, s.angle, s.energy]),
+    world!.ships.map((s) => [s.x, s.y, s.angle, s.energy]),
+  );
 });
 
 test('a host page that was asleep waits for a lost guest for as long as was left when it fell asleep', async () => {
@@ -508,7 +587,10 @@ test('a host page that was asleep waits for a lost guest for as long as was left
   s.pass(1);
   assert.equal(s.host.online!.givesUpIn, 30);
   // A tab that gets to look only once a minute still gives up.
-  for (let i = 0; i < 3; i++) { sleepThrough(60_000); s.pass(1); }
+  for (let i = 0; i < 3; i++) {
+    sleepThrough(60_000);
+    s.pass(1);
+  }
   assert.equal(s.host.online!.waiting, true);
 });
 
@@ -518,20 +600,30 @@ test('spectators hear that the guest is lost, also those who come during the wai
   const late = await browser();
   r.watch(late);
   r.settle();
-  assert.deepEqual(r.watchers.map((w) => w.online!.absent), [true, true]);
+  assert.deepEqual(
+    r.watchers.map((w) => w.online!.absent),
+    [true, true],
+  );
   await backAgain(r);
   r.run(20);
   r.watch(await browser()); // and one who comes only now
   r.settle();
-  assert.deepEqual(r.watchers.map((w) => [w.online!.absent, w.online!.resumed, w.online!.hostTicks!.paused]), Array(3).fill([false, true, true]));
+  assert.deepEqual(
+    r.watchers.map((w) => [w.online!.absent, w.online!.resumed, w.online!.hostTicks!.paused]),
+    Array(3).fill([false, true, true]),
+  );
   r.host.online!.hostTicks!.request = 'resume';
   r.run(30);
-  assert.deepEqual(r.watchers.map((w) => w.online!.resumed), [false, false, false]);
+  assert.deepEqual(
+    r.watchers.map((w) => w.online!.resumed),
+    [false, false, false],
+  );
 });
 
 test('a guest who comes back once the connection has slowed down starts with an input delay for that', async () => {
   const r = await withToken();
-  const host = r.host.online!, first = host.start!.delayTicks;
+  const host = r.host.online!,
+    first = host.start!.delayTicks;
   r.hostLink.drop();
   const back = await browser();
   r.rejoin(back);

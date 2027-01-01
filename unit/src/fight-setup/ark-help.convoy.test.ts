@@ -8,12 +8,15 @@ import { run } from '../sim/arena.ts';
 import { readJson } from '../../support/helpers.ts';
 import { battle, beat, until } from '../sim/convoy.set-up.ts';
 
-const loaded = loadConfig(readJson), campaign = campaignRules(loaded);
+const loaded = loadConfig(readJson),
+  campaign = campaignRules(loaded);
 
-test('the ark\'s volley is for a transport too, once it is the nearest', () => {
-  const { help } = campaign, w = battle(1);
+test("the ark's volley is for a transport too, once it is the nearest", () => {
+  const { help } = campaign,
+    w = battle(1);
   until(w, () => w.transports.length > 0);
-  const [t] = w.transports, [me, , foe] = w.ships;
+  const [t] = w.transports,
+    [me, , foe] = w.ships;
   beat(w, 2);
   w.arena.place(me, t.x, t.y - 400);
   w.arena.place(foe, t.x, t.y + 900);

@@ -23,12 +23,22 @@ export const NAV = (side: number) => (side > 0 ? '#ff3030' : '#30ff60');
 
 /** A thin glowing tube through points: seams, veins, circuit lines. */
 export function line(k: Toolkit, g: THREE.Object3D, pts: THREE.Vector3[], r: number, color: Color, k2 = 1.6) {
-  return k.mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), Math.max(8, pts.length * 8), r, 5), k.glow(color, k2), [0, 0, 0], g);
+  return k.mesh(
+    new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), Math.max(8, pts.length * 8), r, 5),
+    k.glow(color, k2),
+    [0, 0, 0],
+    g,
+  );
 }
 
 /** A gun barrel along +X (rotated by `angle` in the plane) starting at [x, y, z]. */
 export function barrel(k: Toolkit, g: THREE.Object3D, [x, y, z]: XYZ, len: number, r: number, angle = 0) {
-  const b = k.mesh(new THREE.CylinderGeometry(r, r * 1.15, len, 8), k.dark(), [x + Math.cos(angle) * len / 2, y + Math.sin(angle) * len / 2, z], g);
+  const b = k.mesh(
+    new THREE.CylinderGeometry(r, r * 1.15, len, 8),
+    k.dark(),
+    [x + (Math.cos(angle) * len) / 2, y + (Math.sin(angle) * len) / 2, z],
+    g,
+  );
   b.rotation.z = angle - PI / 2;
   return b;
 }

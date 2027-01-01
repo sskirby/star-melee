@@ -9,7 +9,8 @@ import type { Ability, FittedShip, GauntletUpgrade, ShipConfig, UpgradeStats } f
 export function combined(upgrades: readonly GauntletUpgrade[]): UpgradeStats {
   const all: UpgradeStats = {};
   for (const { multiply = {} } of upgrades) {
-    for (const stat of Object.keys(multiply) as (keyof UpgradeStats)[]) all[stat] = (all[stat] ?? 1) * (multiply[stat] ?? 1);
+    for (const stat of Object.keys(multiply) as (keyof UpgradeStats)[])
+      all[stat] = (all[stat] ?? 1) * (multiply[stat] ?? 1);
   }
   return all;
 }
@@ -17,13 +18,21 @@ export function combined(upgrades: readonly GauntletUpgrade[]): UpgradeStats {
 /** Whether an upgrade does what it says for this ship: a main gun to change, a shot to bounce, a special to leave mines with. */
 export function suits({ primary, secondary }: ShipConfig, { multiply, fit = {} }: GauntletUpgrade): boolean {
   if (fit.swing && !(primary && canSwing(primary))) return false; // or the cheaper gun would come without its price
-  return Object.keys(multiply ?? {}).some((stat) => stat !== 'primaryCost' || !!primary) || !!fit.hotExhaust || !!fit.ram || !!fit.swing
-    || (!!fit.bankShot && [primary, secondary].some((ab) => !!ab && canBank(ab)))
-    || (!!fit.mineLayer && !!secondary);
+  return (
+    Object.keys(multiply ?? {}).some((stat) => stat !== 'primaryCost' || !!primary) ||
+    !!fit.hotExhaust ||
+    !!fit.ram ||
+    !!fit.swing ||
+    (!!fit.bankShot && [primary, secondary].some((ab) => !!ab && canBank(ab))) ||
+    (!!fit.mineLayer && !!secondary)
+  );
 }
 
 /** A copy of the ship with an upgrade built in. */
-export function withUpgrade(ship: FittedShip, { multiply, fit }: Pick<GauntletUpgrade, 'multiply' | 'fit'>): FittedShip {
+export function withUpgrade(
+  ship: FittedShip,
+  { multiply, fit }: Pick<GauntletUpgrade, 'multiply' | 'fit'>,
+): FittedShip {
   const better = multiply ? upgraded(ship, multiply) : ship;
   return fit ? { ...better, gear: { ...better.gear, ...fit } } : better;
 }
@@ -35,18 +44,26 @@ export function upgraded(ship: FittedShip, m: UpgradeStats): FittedShip {
     ...ship,
     crew: crewed(ship.crew),
     ...(ship.crewMax !== undefined ? { crewMax: crewed(ship.crewMax) } : {}),
-    energy: { max: Math.round(ship.energy.max * (m.energy ?? 1)), regenPerSecond: ship.energy.regenPerSecond * (m.regen ?? 1) },
+    energy: {
+      max: Math.round(ship.energy.max * (m.energy ?? 1)),
+      regenPerSecond: ship.energy.regenPerSecond * (m.regen ?? 1),
+    },
     thrust: ship.thrust * (m.thrust ?? 1),
     maxSpeed: ship.maxSpeed * (m.maxSpeed ?? 1),
     turnRate: times(ship.turnRate, m.turnRate ?? 1),
   };
   for (const slot of ['primary', 'secondary'] as const) {
-    const ab = ship[slot], cost = (m.abilityCost ?? 1) * (slot === 'primary' ? m.primaryCost ?? 1 : 1);
+    const ab = ship[slot],
+      cost = (m.abilityCost ?? 1) * (slot === 'primary' ? (m.primaryCost ?? 1) : 1);
     if (ab && cost !== 1) copy[slot] = cheaper(ab, cost);
   }
   if (ship.flagship && m.abilityCost !== undefined) {
     const { nose, battery } = ship.flagship;
-    copy.flagship = { ...ship.flagship, nose: { ...nose, energyCost: nose.energyCost * m.abilityCost }, battery: { ...battery, energyCost: battery.energyCost * m.abilityCost } };
+    copy.flagship = {
+      ...ship.flagship,
+      nose: { ...nose, energyCost: nose.energyCost * m.abilityCost },
+      battery: { ...battery, energyCost: battery.energyCost * m.abilityCost },
+    };
   }
   return copy;
 }
@@ -59,8 +76,11 @@ function cheaper(ab: Ability, by: number): Ability {
   if (ab.type !== 'projectile') return { ...ab, energyCost };
   const { holdCharge, returns } = ab;
   return {
-    ...ab, energyCost,
-    ...(holdCharge?.drainPerSecond ? { holdCharge: { ...holdCharge, drainPerSecond: holdCharge.drainPerSecond * by } } : {}),
+    ...ab,
+    energyCost,
+    ...(holdCharge?.drainPerSecond
+      ? { holdCharge: { ...holdCharge, drainPerSecond: holdCharge.drainPerSecond * by } }
+      : {}),
     ...(returns?.refund ? { returns: { ...returns, refund: returns.refund * by } } : {}),
   };
 }

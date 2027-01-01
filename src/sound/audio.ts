@@ -13,26 +13,47 @@ import { clamp } from '../maths/util.ts';
 import type { Recipe, SoundSettings } from '../config/sound-recipe.ts';
 
 /** Something that is heard until it is over: what builds up to something, or jets that fire. Its event's name, where it is, and the seconds left. */
-interface Lasting { key: string; event: string; x: number; left: number }
+interface Lasting {
+  key: string;
+  event: string;
+  x: number;
+  left: number;
+}
 /** The sound of it: when that will have run its course (ctx time). */
-interface LastingSound { gain: GainNode; done: number }
+interface LastingSound {
+  gain: GainNode;
+  done: number;
+}
 
-const chargeKey = (ship: number, slot: Slot) => `charge:${ship}:${slot}`, spoolKey = (ship: number) => `spool:${ship}`;
+const chargeKey = (ship: number, slot: Slot) => `charge:${ship}:${slot}`,
+  spoolKey = (ship: number) => `spool:${ship}`;
 const hazardKey = (hazard: Hazard['type'], phase: Hazard['phase']) => `${phase}:${hazard}`;
 /** A flare warns, and then goes off with a bang that rings out. Jets warn, and roar for as long as they fire. */
-const hazardLasts = (hazard: Hazard['type'], phase: Hazard['phase']) => phase === 'warning' || (phase === 'firing' && hazard === 'jets');
+const hazardLasts = (hazard: Hazard['type'], phase: Hazard['phase']) =>
+  phase === 'warning' || (phase === 'firing' && hazard === 'jets');
 
 /** Shots that charge, jumps that spool up, flares and jets that give warning, jets that fire, and gates that open. */
 function* whatLasts(world: World): Generator<Lasting> {
   for (const { alive, id, x, charging, holdCharge, spool } of world.ships) {
     if (!alive) continue;
     if (charging) yield { key: chargeKey(id, charging.slot), event: 'charge', x, left: charging.t };
-    if (holdCharge) yield { key: chargeKey(id, holdCharge.slot), event: 'charge', x, left: holdCharge.ab.holdCharge!.maxTime - holdCharge.t };
+    if (holdCharge)
+      yield {
+        key: chargeKey(id, holdCharge.slot),
+        event: 'charge',
+        x,
+        left: holdCharge.ab.holdCharge!.maxTime - holdCharge.t,
+      };
     if (spool) yield { key: spoolKey(id), event: 'spool', x, left: spool.t };
   }
-  for (const h of world.hazards) if (hazardLasts(h.type, h.phase)) yield { key: hazardKey(h.type, h.phase), event: `hazard.${h.type}.${h.phase}`, x: h.x, left: h.t };
+  for (const h of world.hazards)
+    if (hazardLasts(h.type, h.phase))
+      yield { key: hazardKey(h.type, h.phase), event: `hazard.${h.type}.${h.phase}`, x: h.x, left: h.t };
   // (Those that go back to closed do so in silence: all of them once the fight is decided, or one whose side is leaving.)
-  if (world.endTimer === null) for (const g of world.gates) if (g.t > 0 && (g.exit || world.sides[g.player] !== world.leaving)) yield { key: `gate:${g.player}`, event: 'gate.opening', x: g.x, left: g.t };
+  if (world.endTimer === null)
+    for (const g of world.gates)
+      if (g.t > 0 && (g.exit || world.sides[g.player] !== world.leaving))
+        yield { key: `gate:${g.player}`, event: 'gate.opening', x: g.x, left: g.t };
 }
 /** Seconds such a sound takes to fade when it is cut short, and how near its end it counts as finished. */
 const LASTING_FADE = 0.05;
@@ -42,7 +63,12 @@ const LASTING_LEAST = 0.2;
 /** Seconds for everything to fade out as the fight is paused. */
 const PAUSE_FADE = 0.02;
 
-interface Loop { sources: AudioScheduledSourceNode[]; gain: GainNode; pan: StereoPannerNode; r: Recipe }
+interface Loop {
+  sources: AudioScheduledSourceNode[];
+  gain: GainNode;
+  pan: StereoPannerNode;
+  r: Recipe;
+}
 
 const MUTE_STORAGE_KEY = 'starMelee.muted';
 const VOLUME_STORAGE_KEY = 'starMelee.volume';
@@ -117,8 +143,14 @@ export class Sound {
       this.ctx = ctx;
       this.connect(ctx);
       ctx.addEventListener('statechange', () => {
-        if (this.paused && ctx.state === 'running') { this.asleep = true; this.sleep(); } // unlocked on the pause screen
-        if (this.ready && !this.chimed) { this.chimed = true; this.sample(); }
+        if (this.paused && ctx.state === 'running') {
+          this.asleep = true;
+          this.sleep();
+        } // unlocked on the pause screen
+        if (this.ready && !this.chimed) {
+          this.chimed = true;
+          this.sample();
+        }
         this.onChange?.();
       });
     }
@@ -136,7 +168,9 @@ export class Sound {
     this.applyVolume(true);
   }
 
-  get ready(): boolean { return !!this.ctx && (this.ctx.state === 'running' || this.asleep); }
+  get ready(): boolean {
+    return !!this.ctx && (this.ctx.state === 'running' || this.asleep);
+  }
 
   /**
    * Stop every sound where it is while the fight is paused, and go on from there with it, so that a flare's warning
@@ -179,7 +213,10 @@ export class Sound {
 
   /** Nothing is drawn while the page is hidden, so nothing else would stop an engine or a beam sounding. */
   pageHidden(): void {
-    if (!this.paused) { this.reset(); return; }
+    if (!this.paused) {
+      this.reset();
+      return;
+    }
     this.sleep(); // at once: timers run late on a hidden page
     this.aside?.ctx.suspend().catch(() => {});
   }
@@ -215,7 +252,9 @@ export class Sound {
   }
 
   /** The slider was taken hold of, by a pointer or by the keyboard. */
-  startVolume(): void { this.before = this.volume; }
+  startVolume(): void {
+    this.before = this.volume;
+  }
 
   /** The slider was let go, or a key moved it: save where it is, and let the player hear how loud that is. */
   settleVolume(): void {
@@ -227,11 +266,16 @@ export class Sound {
   /** The blip that says sound is on, and how loud. */
   sample(): void {
     const name = this.cfg.events.unlock;
-    if (!this.paused) { this.play(name); return; }
-    const recipe = name ? this.cfg.sounds[name] : undefined, AC = audioContextClass();
+    if (!this.paused) {
+      this.play(name);
+      return;
+    }
+    const recipe = name ? this.cfg.sounds[name] : undefined,
+      AC = audioContextClass();
     if (!recipe || this.muted || !this.cfg.enabled || !AC) return;
     if (!this.aside) {
-      const ctx = new AC(), master = ctx.createGain();
+      const ctx = new AC(),
+        master = ctx.createGain();
       master.connect(ctx.destination);
       this.aside = { ctx, master, synth: new Synth(ctx, master, this.cfg.master) };
     }
@@ -268,7 +312,10 @@ export class Sound {
     this.reset();
     // Left from the pause screen, the last fight's sounds must not go on in this one.
     // (Once a pause: a replay's timeline comes here on every frame of a drag, and making the echo again takes too long for that.)
-    if (this.paused && this.ctx && !this.dropped) { this.connect(this.ctx); this.dropped = true; }
+    if (this.paused && this.ctx && !this.dropped) {
+      this.connect(this.ctx);
+      this.dropped = true;
+    }
     this.watch.reset();
     this.ownSeats = ownSeats;
   }
@@ -300,17 +347,25 @@ export class Sound {
         const r = name ? this.cfg.sounds[name] : undefined;
         if (r?.loop && this.ctx) {
           // A looped sound for an ability (a flamethrower's roar) runs while the trigger keeps firing.
-          this.held.set(`${name}:${ship!.id}`, { name: name as string, ship: ship!.id, until: this.ctx.currentTime + (r.holdFor ?? 0.3) });
+          this.held.set(`${name}:${ship!.id}`, {
+            name: name as string,
+            ship: ship!.id,
+            until: this.ctx.currentTime + (r.holdFor ?? 0.3),
+          });
           return;
         }
         this.play(name, ship!.x);
         return;
       }
-      case 'over': return; // the game says when, and how it ended for the players here: see `result`
+      case 'over':
+        return; // the game says when, and how it ended for the players here: see `result`
       case 'refused':
-        for (const s of world.ships) if (s.id === ev.id && this.ownSeats.has(s.player)) this.play(ev2sound.refused, s.x);
+        for (const s of world.ships)
+          if (s.id === ev.id && this.ownSeats.has(s.player)) this.play(ev2sound.refused, s.x);
         return;
-      case 'charge': case 'spool': return; // these last: see `updateLasting`
+      case 'charge':
+      case 'spool':
+        return; // these last: see `updateLasting`
       case 'explosion': {
         // By what blew up ("explosion.ship", "explosion.asteroid"...), else plain "explosion".
         const key = `explosion.${ev.what}`;
@@ -326,25 +381,44 @@ export class Sound {
       case 'beam': {
         // Sweeping beams emit a beam event every step; per-sound minInterval keeps that sane.
         const ship = world.ships.find((s) => s.id === ev.owner);
-        const ab = ship && [ship.cfg.primary, ship.cfg.secondary].find((a) => a?.type === 'beam' && a.color === ev.color);
-        if (ab && ab.sound !== undefined) { this.play(ab.sound, ev.x); return; }
+        const ab =
+          ship && [ship.cfg.primary, ship.cfg.secondary].find((a) => a?.type === 'beam' && a.color === ev.color);
+        if (ab && ab.sound !== undefined) {
+          this.play(ab.sound, ev.x);
+          return;
+        }
         this.play(ev2sound.beam, ev.x);
         return;
       }
       case 'hazard': {
         // "hazard.flare.firing"... (What lasts: see `updateLasting`.)
-        if (!hazardLasts(ev.hazard, ev.phase)) this.play(ev2sound[`hazard.${ev.hazard}.${ev.phase}`], ev.x, { time: ev.time });
+        if (!hazardLasts(ev.hazard, ev.phase))
+          this.play(ev2sound[`hazard.${ev.hazard}.${ev.phase}`], ev.x, { time: ev.time });
         return;
       }
-      case 'gate': this.play(ev2sound['gate.arrived'], ev.x); return;
-      case 'fizzle': if (!ev.spent) this.play(ev2sound.fizzle, ev.x); return;
-      case 'powerUp': this.play(ev2sound[`powerUp.${ev.phase}`], ev.x); return;
-      case 'hit': case 'impact': case 'deflect': {
+      case 'gate':
+        this.play(ev2sound['gate.arrived'], ev.x);
+        return;
+      case 'fizzle':
+        if (!ev.spent) this.play(ev2sound.fizzle, ev.x);
+        return;
+      case 'powerUp':
+        this.play(ev2sound[`powerUp.${ev.phase}`], ev.x);
+        return;
+      case 'hit':
+      case 'impact':
+      case 'deflect': {
         // By weapon: "hit.<look>", then "hit.kinetic" / "hit.energy", then plain "hit".
         let x: number | undefined = ev.x;
         if (x === undefined && ev.type !== 'impact') x = world.ships.find((s) => s.id === ev.id)?.x;
         const shot = ev.type === 'hit' && ev.by && ev.by.look !== 'beam';
-        const k = shot && this.cfg.hitMaxVolumeDamage > 0 ? Math.min(1, this.cfg.hitMinVolume + (1 - this.cfg.hitMinVolume) * ev.amount / this.cfg.hitMaxVolumeDamage) : 1;
+        const k =
+          shot && this.cfg.hitMaxVolumeDamage > 0
+            ? Math.min(
+                1,
+                this.cfg.hitMinVolume + ((1 - this.cfg.hitMinVolume) * ev.amount) / this.cfg.hitMaxVolumeDamage,
+              )
+            : 1;
         this.play(this.weaponSound(ev.type, ev.by), x, { intensity: k });
         return;
       }
@@ -364,15 +438,21 @@ export class Sound {
   }
 
   /** Online, someone has joined this player's room. It plays in a hidden tab too, which is where the host often waits. */
-  joined(): void { this.play(this.cfg.events.joined); }
+  joined(): void {
+    this.play(this.cfg.events.joined);
+  }
 
   /** A campaign's ark has built a ship, which flies into its dock meanwhile (`Docks` in campaign-ui.tsx). */
-  built(): void { this.play(this.cfg.events.built); }
+  built(): void {
+    this.play(this.cfg.events.built);
+  }
 
   /** The sound for being struck by a weapon: the most specific of "<type>.<look>", "<type>.kinetic|energy", "<type>" in events. */
   weaponSound(type: string, by?: HitBy): string | false | null | undefined {
     const map = this.cfg.events;
-    if (by) for (const key of [`${type}.${by.look}`, `${type}.${by.kinetic ? 'kinetic' : 'energy'}`]) if (key in map) return map[key];
+    if (by)
+      for (const key of [`${type}.${by.look}`, `${type}.${by.kinetic ? 'kinetic' : 'energy'}`])
+        if (key in map) return map[key];
     return map[type];
   }
 
@@ -386,24 +466,41 @@ export class Sound {
   }
 
   /** Per-frame: continuous sounds (engines, tractor beams), shields that ran out, low crew, what lasts (see `updateLasting`), and the stereo listener. `told`: see ShipWatch.look. `pace`: how fast the fight is shown. */
-  update(world: World | null | undefined, view?: { x: number; width?: number }, told?: readonly Ship[], pace = 1): void {
+  update(
+    world: World | null | undefined,
+    view?: { x: number; width?: number },
+    told?: readonly Ship[],
+    pace = 1,
+  ): void {
     if (!world) return;
     const cues = this.watch.look(world.ships, told); // even while nothing can be heard, or old news would sound once it can
     if (!this.ready) return;
     this.letGo();
-    if (view) this.listener = { x: view.x, halfWidth: Math.max(200, (view.width || world.arena.width /* a window of no size has no width */) / 2), arena: world.arena };
-    for (const { cue, ship } of cues) if (cue !== 'lowCrew' || this.ownSeats.has(ship.player)) this.play(this.cfg.events[cue], ship.x);
+    if (view)
+      this.listener = {
+        x: view.x,
+        halfWidth: Math.max(200, (view.width || world.arena.width) /* a window of no size has no width */ / 2),
+        arena: world.arena,
+      };
+    for (const { cue, ship } of cues)
+      if (cue !== 'lowCrew' || this.ownSeats.has(ship.player)) this.play(this.cfg.events[cue], ship.x);
     const want = new Set<string>();
     for (const s of world.ships) {
       if (!s.alive) continue;
       const hidden = s.cloak > 0; // cloaked ships run silent
       if (s.thrusting && !hidden) want.add(this.loop('thrust', s));
-      if (s.channel) want.add(this.loop(s.channel.trail ? 'lightWall' : s.channel.damagePerSecond > 0 ? 'channelBeam' : 'tractor', s));
+      if (s.channel)
+        want.add(
+          this.loop(s.channel.trail ? 'lightWall' : s.channel.damagePerSecond > 0 ? 'channelBeam' : 'tractor', s),
+        );
     }
     const now = this.ctx?.currentTime ?? 0;
     for (const [key, h] of this.held) {
       const ship = world.ships.find((s) => s.id === h.ship);
-      if (!ship?.alive || now > h.until) { this.held.delete(key); continue; }
+      if (!ship?.alive || now > h.until) {
+        this.held.delete(key);
+        continue;
+      }
       want.add(this.loopSound(h.name, ship));
     }
     for (const key of [...this.loops.keys()]) if (!want.has(key)) this.stopLoop(key);
@@ -417,7 +514,8 @@ export class Sound {
    * their black hole, and plays out otherwise.
    */
   private updateLasting(world: World, pace: number): void {
-    const now = this.ctx!.currentTime, lasts = [...whatLasts(world)];
+    const now = this.ctx!.currentTime,
+      lasts = [...whatLasts(world)];
     // Slow motion goes on or off: what is under way would end too early or too late.
     if (pace !== this.pace) for (const [key, b] of this.lasting) if (now < b.done) this.stopLasting(key);
     this.pace = pace;
@@ -441,7 +539,8 @@ export class Sound {
     const b = this.lasting.get(key);
     if (!b) return;
     this.lasting.delete(key);
-    if (this.ctx && this.ctx.currentTime < b.done) b.gain.gain.setTargetAtTime(0, this.ctx.currentTime, LASTING_FADE / 3);
+    if (this.ctx && this.ctx.currentTime < b.done)
+      b.gain.gain.setTargetAtTime(0, this.ctx.currentTime, LASTING_FADE / 3);
   }
 
   // ---------------------------------------------------------------- playing
@@ -462,7 +561,10 @@ export class Sound {
   play(name: string | false | null | undefined, x?: number, ev: SoundContext = {}): PlayedSound | null {
     if (!name || !this.ctx || !this.synth || !this.ready || this.muted) return null;
     const recipe = this.cfg.sounds[name];
-    if (!recipe) { warnOnce(`Unknown sound "${name}" (add it to config/sound.json "sounds")`); return null; }
+    if (!recipe) {
+      warnOnce(`Unknown sound "${name}" (add it to config/sound.json "sounds")`);
+      return null;
+    }
     const now = this.ctx.currentTime;
     if (recipe.minInterval && now - (this.lastPlayed.get(name) ?? -1) < recipe.minInterval) return null;
     this.lastPlayed.set(name, now);
@@ -493,7 +595,9 @@ export class Sound {
     let l = this.loops.get(key);
     const now = ctx.currentTime;
     if (!l) {
-      const pitch = r.sizePitch ? (REFERENCE_RADIUS / Math.max(4, ship.cfg.radius || REFERENCE_RADIUS)) ** r.sizePitch : 1;
+      const pitch = r.sizePitch
+        ? (REFERENCE_RADIUS / Math.max(4, ship.cfg.radius || REFERENCE_RADIUS)) ** r.sizePitch
+        : 1;
       const { node, sources, pan } = this.synth.startLoop(r, now, pitch);
       l = { sources, gain: node, pan, r };
       this.loops.set(key, l);
@@ -521,7 +625,10 @@ export class Sound {
    * Render one sound offline, as the speakers would get it at full volume
    * (for the sound board and the tests). Loops play for `seconds`.
    */
-  async render(name: string, { seconds, time, intensity }: { seconds?: number; time?: number; intensity?: number } = {}): Promise<AudioBuffer> {
+  async render(
+    name: string,
+    { seconds, time, intensity }: { seconds?: number; time?: number; intensity?: number } = {},
+  ): Promise<AudioBuffer> {
     const r = this.cfg.sounds[name];
     if (!r) throw new Error(`Unknown sound "${name}"`);
     const rate = 44100;
@@ -549,7 +656,8 @@ function audioContextClass(): typeof AudioContext | undefined {
 const readMuted = (): boolean => readKept(MUTE_STORAGE_KEY) === '1';
 
 function readVolume(): number {
-  const saved = readKept(VOLUME_STORAGE_KEY), v = saved ? Number(saved) : NaN;
+  const saved = readKept(VOLUME_STORAGE_KEY),
+    v = saved ? Number(saved) : NaN;
   return Number.isFinite(v) ? clamp01(v) : 1;
 }
 

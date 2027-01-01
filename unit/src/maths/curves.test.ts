@@ -2,7 +2,18 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { approach, clamp01, drain, flicker, lerp, quickening, rampDown, rampUp, shareClosed, wave } from '../../../src/maths/curves.ts';
+import {
+  approach,
+  clamp01,
+  drain,
+  flicker,
+  lerp,
+  quickening,
+  rampDown,
+  rampUp,
+  shareClosed,
+  wave,
+} from '../../../src/maths/curves.ts';
 import { FULL_TURN } from '../../../src/maths/angles.ts';
 
 const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-9, `${a} is not ${b}`);
@@ -25,9 +36,9 @@ test('a ramp down falls in a straight line and then holds', () => {
 
 test('a wave swings between -1 and 1, once every full turn of rate times time', () => {
   near(wave(0, 3), 0);
-  near(wave(1, FULL_TURN / 4), 1);       // a quarter of the way round: the top of the swing
+  near(wave(1, FULL_TURN / 4), 1); // a quarter of the way round: the top of the swing
   near(wave(1, (FULL_TURN * 3) / 4), -1); // three quarters: the bottom
-  near(wave(0, 3, FULL_TURN / 4), 1);    // a phase starts it part-way through
+  near(wave(0, 3, FULL_TURN / 4), 1); // a phase starts it part-way through
   near(wave(2.5, 4), wave(2.5 + FULL_TURN / 4, 4)); // and it repeats
 });
 

@@ -8,7 +8,8 @@ import type { OnlineSession } from './online.ts';
 
 export interface OnlineGame extends MatchFlow {
   online: OnlineSession | null;
-  readonly lobby: Lobby & Pick<OnlineLobby, 'watched' | 'open' | 'seated' | 'comeBack' | 'comeBackBehind' | 'waitForReload'>;
+  readonly lobby: Lobby &
+    Pick<OnlineLobby, 'watched' | 'open' | 'seated' | 'comeBack' | 'comeBackBehind' | 'waitForReload'>;
   /** What this browser tells of its online games. */
   readonly onlineLog: OnlineLog;
 }

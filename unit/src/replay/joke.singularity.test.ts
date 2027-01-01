@@ -12,7 +12,11 @@ test('a fast fatal crash into one gets a joke, by a name of its own', () => {
   Object.assign(s, { x: well.x - 80 });
   run(w, 0.5);
   assert.equal(s.crashedInto?.what, 'singularity');
-  assert.deepEqual(jokes(w, { ...w.game.jokes, centralBody: ['{body} 1, {ship} 0.'] }), [`The singularity 1, ${s.cfg.name} 0.`]);
-  assert.deepEqual(jokes(w, { ...w.game.jokes, centralBody: ['{ship} met {body}. {body} won.'] }), [`${s.cfg.name} met the singularity. The singularity won.`]);
-  assert.deepEqual(jokes(w, { ...w.game.jokes, centralBody: [''] }), [''], 'an empty line of a mod\'s');
+  assert.deepEqual(jokes(w, { ...w.game.jokes, centralBody: ['{body} 1, {ship} 0.'] }), [
+    `The singularity 1, ${s.cfg.name} 0.`,
+  ]);
+  assert.deepEqual(jokes(w, { ...w.game.jokes, centralBody: ['{ship} met {body}. {body} won.'] }), [
+    `${s.cfg.name} met the singularity. The singularity won.`,
+  ]);
+  assert.deepEqual(jokes(w, { ...w.game.jokes, centralBody: [''] }), [''], "an empty line of a mod's");
 });

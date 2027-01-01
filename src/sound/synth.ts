@@ -9,13 +9,22 @@ import { clamp } from '../maths/util.ts';
 import type { Freq, NoiseColor, Voice, Recipe, Vary, MasterSettings } from '../config/sound-recipe.ts';
 
 /** Event fields a recipe can use: `time` for charge-ups, `intensity` scales the volume. */
-export type SoundContext = { time?: number; intensity?: number; /** Per-play filter factor (vary). */ filterK?: number };
+export type SoundContext = {
+  time?: number;
+  intensity?: number;
+  /** Per-play filter factor (vary). */
+  filterK?: number;
+};
 
 /** A source to start and stop, with where to start reading a noise buffer. */
 type Started = { node: AudioScheduledSourceNode; offset?: number };
 
 /** A one-shot sound under way: its volume, its output (dry and reverb both hang off it), and when it ends (ctx time). */
-export interface PlayedSound { gain: GainNode; out: StereoPannerNode; end: number }
+export interface PlayedSound {
+  gain: GainNode;
+  out: StereoPannerNode;
+  end: number;
+}
 
 const MAX_UNISON = 8;
 
@@ -77,7 +86,9 @@ export class Synth {
     ev = { ...ev, intensity: (ev.intensity ?? 1) * rnd(v.volume), filterK: rnd(v.filter) };
     let end = t0;
     if (r.sequence) {
-      r.sequence.forEach((part, i) => { end = Math.max(end, this.voice(part, gain, t0 + i * (r.step ?? 0.15), detune, ev)); });
+      r.sequence.forEach((part, i) => {
+        end = Math.max(end, this.voice(part, gain, t0 + i * (r.step ?? 0.15), detune, ev));
+      });
     } else {
       for (const part of r.layers ?? [r]) end = Math.max(end, this.voice(part, gain, t0, detune, ev));
     }
@@ -86,7 +97,7 @@ export class Synth {
 
   /** One layer, maybe repeated. Returns its end time. */
   voice(v: Voice, out: AudioNode, t0: number, detune: number, ev: SoundContext): number {
-    let dur = v.duration === 'time' ? Number(ev.time) || 0.5 : v.duration ?? 0.2;
+    let dur = v.duration === 'time' ? Number(ev.time) || 0.5 : (v.duration ?? 0.2);
     dur = Math.max(0.02, dur);
     const vol = (v.volume ?? 0.2) * (ev.intensity ?? 1);
     const rep = v.repeat;
@@ -106,7 +117,10 @@ export class Synth {
   note(v: Voice, out: AudioNode, t0: number, dur: number, vol: number, detune: number, fk = 1): number {
     const ctx = this.ctx;
     const attack = Math.min(v.attack ?? 0.005, dur / 2);
-    const hold = Math.min(Math.max(0, v.fadeOut === undefined ? v.hold ?? 0 : dur - attack - v.fadeOut), dur - attack - 0.01);
+    const hold = Math.min(
+      Math.max(0, v.fadeOut === undefined ? (v.hold ?? 0) : dur - attack - v.fadeOut),
+      dur - attack - 0.01,
+    );
     const t1 = t0 + dur;
     const { node, sources } = this.build(v, t0, t1, detune, 1, fk);
     const g = ctx.createGain();
@@ -117,7 +131,10 @@ export class Synth {
     g.gain.exponentialRampToValueAtTime(0.0001, t1);
     node.connect(g);
     this.place(g, v.pan).connect(out);
-    for (const s of sources) { begin(s, t0); s.node.stop(t1 + 0.02); }
+    for (const s of sources) {
+      begin(s, t0);
+      s.node.stop(t1 + 0.02);
+    }
     return t1;
   }
 
@@ -134,7 +151,14 @@ export class Synth {
    * filter and tremolo. `t1` undefined means it runs until stopped (loops);
    * `pitch` scales every frequency, `fk` the filter cutoffs (vary).
    */
-  build(v: Voice, t0: number, t1: number | undefined, detune: number, pitch: number, fk = 1): { node: AudioNode; sources: Started[] } {
+  build(
+    v: Voice,
+    t0: number,
+    t1: number | undefined,
+    detune: number,
+    pitch: number,
+    fk = 1,
+  ): { node: AudioNode; sources: Started[] } {
     const ctx = this.ctx;
     const sources: Started[] = [];
     const n = Math.max(1, Math.min(MAX_UNISON, Math.round(v.unison ?? 1)));
@@ -245,7 +269,14 @@ export class Synth {
     return osc;
   }
 
-  filter(f: NonNullable<Voice['filter']>, input: AudioNode, t0: number, t1: number | undefined, pitch: number, sources: Started[]): BiquadFilterNode {
+  filter(
+    f: NonNullable<Voice['filter']>,
+    input: AudioNode,
+    t0: number,
+    t1: number | undefined,
+    pitch: number,
+    sources: Started[],
+  ): BiquadFilterNode {
     const biquad = this.ctx.createBiquadFilter();
     biquad.type = f.type ?? 'lowpass';
     biquad.Q.value = f.q ?? 1;
@@ -264,7 +295,15 @@ export class Synth {
   }
 
   /** Ring modulation: the layer times an oscillator, blended with the dry layer by `mix`. */
-  ring(v: Voice, input: AudioNode, t0: number, t1: number | undefined, detune: number, pitch: number, sources: Started[]): AudioNode {
+  ring(
+    v: Voice,
+    input: AudioNode,
+    t0: number,
+    t1: number | undefined,
+    detune: number,
+    pitch: number,
+    sources: Started[],
+  ): AudioNode {
     const ctx = this.ctx;
     const r = v.ring!;
     const mix = clamp01(r.mix ?? 1);
@@ -289,7 +328,8 @@ export class Synth {
     const key = -b; // shares the shaper cache with drive curves (keys >= 0)
     let curve = this.shapers.get(key);
     if (!curve) {
-      const n = 4096, steps = 2 ** (b - 1);
+      const n = 4096,
+        steps = 2 ** (b - 1);
       curve = new Float32Array(n);
       for (let i = 0; i < n; i++) curve[i] = Math.round(((i / (n - 1)) * 2 - 1) * steps) / steps;
       this.shapers.set(key, curve);
@@ -316,7 +356,11 @@ export class Synth {
   }
 
   /** Start a held sound: every layer runs until stopped. `pitch` scales it (ship size). */
-  startLoop(r: Recipe, t0: number, pitch: number): { node: GainNode; sources: AudioScheduledSourceNode[]; pan: StereoPannerNode } {
+  startLoop(
+    r: Recipe,
+    t0: number,
+    pitch: number,
+  ): { node: GainNode; sources: AudioScheduledSourceNode[]; pan: StereoPannerNode } {
     const ctx = this.ctx;
     const pan = this.output(r, 0);
     const node = ctx.createGain();
@@ -329,7 +373,10 @@ export class Synth {
       g.gain.value = layer.volume ?? 0.1;
       out.connect(g);
       this.place(g, layer.pan).connect(node);
-      for (const s of sources) { begin(s, t0); all.push(s.node); }
+      for (const s of sources) {
+        begin(s, t0);
+        all.push(s.node);
+      }
     }
     return { node, sources: all, pan };
   }
@@ -338,20 +385,31 @@ export class Synth {
 /** Master bus: soften harsh highs, add body, keep stacked explosions from clipping. Returns its input. */
 function masterChain(ctx: BaseAudioContext, m: MasterSettings, dest: AudioNode): AudioNode {
   let tail: AudioNode = dest;
-  const chain = (node: AudioNode) => { node.connect(tail); tail = node; };
+  const chain = (node: AudioNode) => {
+    node.connect(tail);
+    tail = node;
+  };
   if (m.compressor) {
     const c = ctx.createDynamicsCompressor();
-    c.threshold.value = -14; c.knee.value = 12; c.ratio.value = 4; c.attack.value = 0.003; c.release.value = 0.2;
+    c.threshold.value = -14;
+    c.knee.value = 12;
+    c.ratio.value = 4;
+    c.attack.value = 0.003;
+    c.release.value = 0.2;
     chain(c);
   }
   if (m.bassBoost) {
     const shelf = ctx.createBiquadFilter();
-    shelf.type = 'lowshelf'; shelf.frequency.value = 200; shelf.gain.value = m.bassBoost;
+    shelf.type = 'lowshelf';
+    shelf.frequency.value = 200;
+    shelf.gain.value = m.bassBoost;
     chain(shelf);
   }
   if (m.lowpass) {
     const lp = ctx.createBiquadFilter();
-    lp.type = 'lowpass'; lp.frequency.value = m.lowpass; lp.Q.value = 0.5;
+    lp.type = 'lowpass';
+    lp.frequency.value = m.lowpass;
+    lp.Q.value = 0.5;
     chain(lp);
   }
   return tail;
@@ -360,9 +418,10 @@ function masterChain(ctx: BaseAudioContext, m: MasterSettings, dest: AudioNode):
 /** Seconds a one-shot recipe lasts, before its reverb tail. */
 export function recipeLength(r: Recipe, time = 0.5): number {
   const one = (v: Voice) => {
-    const dur = v.duration === 'time' ? time : v.duration ?? 0.2;
+    const dur = v.duration === 'time' ? time : (v.duration ?? 0.2);
     const rep = v.repeat;
-    const gaps = rep && (rep.count ?? 1) > 1 ? ((rep.count ?? 1) - 1) * (rep.every ?? 0.05) * (1 + (rep.jitter ?? 0)) : 0;
+    const gaps =
+      rep && (rep.count ?? 1) > 1 ? ((rep.count ?? 1) - 1) * (rep.every ?? 0.05) * (1 + (rep.jitter ?? 0)) : 0;
     return Math.max(0, v.delay ?? 0) + gaps + dur;
   };
   if (r.sequence) return Math.max(0, ...r.sequence.map((v, i) => i * (r.step ?? 0.15) + one(v)));
@@ -374,7 +433,9 @@ function begin(s: Started, t0: number): void {
   else s.node.start(t0);
 }
 
-function pair(v: Freq): [number, number] { return Array.isArray(v) ? [v[0], v[1] ?? v[0]] : [v, v]; }
+function pair(v: Freq): [number, number] {
+  return Array.isArray(v) ? [v[0], v[1] ?? v[0]] : [v, v];
+}
 
 /** When a sweep of `sweep` seconds starting at t0 ends: never after the layer does. */
 function sweepEnd(t0: number, t1: number | undefined, sweep: number | undefined): number | undefined {
@@ -391,15 +452,30 @@ function ramp(p: AudioParam, a: number, b: number, t0: number, t1: number | unde
 function makeNoise(ctx: BaseAudioContext): Record<NoiseColor, AudioBuffer> {
   const len = ctx.sampleRate * 2;
   const make = () => ctx.createBuffer(1, len, ctx.sampleRate);
-  const white = make(), pink = make(), brown = make();
-  const w = white.getChannelData(0), p = pink.getChannelData(0), br = brown.getChannelData(0);
-  let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0, last = 0;
+  const white = make(),
+    pink = make(),
+    brown = make();
+  const w = white.getChannelData(0),
+    p = pink.getChannelData(0),
+    br = brown.getChannelData(0);
+  let b0 = 0,
+    b1 = 0,
+    b2 = 0,
+    b3 = 0,
+    b4 = 0,
+    b5 = 0,
+    b6 = 0,
+    last = 0;
   for (let i = 0; i < len; i++) {
     const x = Math.random() * 2 - 1;
     w[i] = x;
     // Paul Kellet's pink filter.
-    b0 = 0.99886 * b0 + x * 0.0555179; b1 = 0.99332 * b1 + x * 0.0750759; b2 = 0.969 * b2 + x * 0.153852;
-    b3 = 0.8665 * b3 + x * 0.3104856; b4 = 0.55 * b4 + x * 0.5329522; b5 = -0.7616 * b5 - x * 0.016898;
+    b0 = 0.99886 * b0 + x * 0.0555179;
+    b1 = 0.99332 * b1 + x * 0.0750759;
+    b2 = 0.969 * b2 + x * 0.153852;
+    b3 = 0.8665 * b3 + x * 0.3104856;
+    b4 = 0.55 * b4 + x * 0.5329522;
+    b5 = -0.7616 * b5 - x * 0.016898;
     p[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + x * 0.5362) * 0.11;
     b6 = x * 0.115926;
     last = (last + 0.02 * x) / 1.02;

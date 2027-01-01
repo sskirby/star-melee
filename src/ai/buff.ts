@@ -27,7 +27,8 @@ const BOOST_DISTANCE = 600;
 const BOOST_AIM = fromDegrees(20);
 
 export const buff: AbilityRules<BuffAbility> = {
-  wasted: ({ ship: s }, ab, _, { guard, gap }) => !!ab.ramDamage && s.buff?.ab !== ab && guard > gap / Math.max(1, s.cfg.maxSpeed * ab.maxSpeedMultiplier),
+  wasted: ({ ship: s }, ab, _, { guard, gap }) =>
+    !!ab.ramDamage && s.buff?.ab !== ab && guard > gap / Math.max(1, s.cfg.maxSpeed * ab.maxSpeedMultiplier),
   want: (pilot, ab, sit, { affordable }) => wantBuff(pilot, ab, sit, affordable),
 };
 
@@ -36,7 +37,10 @@ function wantBuff(pilot: AIPilot, ab: BuffAbility, sit: Situation, affordable: b
   const s = pilot.ship;
   const { enemy, distance, danger } = sit;
   // Already charging: keep the prow on the enemy, whether or not another charge is ready.
-  if (ab.ramDamage && s.buff?.ab === ab) { sit.thrustOverride = sit.ramming = true; return false; }
+  if (ab.ramDamage && s.buff?.ab === ab) {
+    sit.thrustOverride = sit.ramming = true;
+    return false;
+  }
   // With too few of us left to live through a hard knock, charge them, with or without the energy for the boost.
   if (enemy && !danger && distance <= RAM_DISTANCE && lastChargePays(pilot, ab, enemy, sit)) {
     sit.thrustOverride = sit.ramming = true;
@@ -51,13 +55,28 @@ function wantBuff(pilot: AIPilot, ab: BuffAbility, sit: Situation, affordable: b
   }
   if (ab.evadeChance) return incoming(pilot, EVADE_WARNING) || (guardLeft(s) < EVADE_WARNING && beamOnMe(pilot));
   if (ab.zeroVelocity) return sit.fallingIntoBody(1);
-  if (danger) { sit.thrustOverride = true; return true; }
+  if (danger) {
+    sit.thrustOverride = true;
+    return true;
+  }
   return !!enemy && distance > BOOST_DISTANCE && sit.aimedWithin(BOOST_AIM);
 }
 
 /** Is it time to die ramming this enemy? Only if that takes them along, or as the last of our side, with no more to come; not while there is a power-up to fetch. */
 function lastChargePays(pilot: AIPilot, ab: BuffAbility, enemy: Ship, sit: Situation): boolean {
-  const w = pilot.world, s = pilot.ship;
-  if (!ab.kamikaze || s.crew > KAMIKAZE_CREW || sit.fetch || pilot.isTransport(enemy) || isGuarded(enemy) || s.side === w.tasked) return false;
-  return enemy.crew <= ab.kamikaze || !w.ships.some((o) => o.side === s.side && ((o !== s && o.alive) || shipsToCome(w, o) > 0));
+  const w = pilot.world,
+    s = pilot.ship;
+  if (
+    !ab.kamikaze ||
+    s.crew > KAMIKAZE_CREW ||
+    sit.fetch ||
+    pilot.isTransport(enemy) ||
+    isGuarded(enemy) ||
+    s.side === w.tasked
+  )
+    return false;
+  return (
+    enemy.crew <= ab.kamikaze ||
+    !w.ships.some((o) => o.side === s.side && ((o !== s && o.alive) || shipsToCome(w, o) > 0))
+  );
 }

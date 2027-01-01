@@ -17,11 +17,13 @@ const HIT_GLOW_TIME = 0.25;
 /** Out of the arena, toward the camera. */
 const UP = new THREE.Vector3(0, 0, 1);
 /** How brightly the cracks glow just after a hit, and in a rock about to break. */
-const HIT_HEAT = 2.2, WORN_HEAT = 1.1;
+const HIT_HEAT = 2.2,
+  WORN_HEAT = 1.1;
 
 /** The look of a rock that was never part of another. Seeded by its id, so it is the same every time. */
 export function rockLook(id: number, theme: Theme): RockLook {
-  const rng = makeRng(id * 7919), shade = 0.8 + rng() * 0.4;
+  const rng = makeRng(id * 7919),
+    shade = 0.8 + rng() * 0.4;
   return { kind: ROCKS[pickRock(rng())].kind, color: new THREE.Color(theme.asteroidColor).multiplyScalar(shade) };
 }
 
@@ -64,7 +66,9 @@ export class AsteroidView implements EntityView<Asteroid> {
     host.root.add(this.obj);
   }
 
-  get hull(): THREE.Object3D { return this.obj; }
+  get hull(): THREE.Object3D {
+    return this.obj;
+  }
 
   update(e: Asteroid, world: World, frameDt: number): void {
     const claw = e.held && world.projectiles.find((p) => p.id === e.held!.by);
@@ -78,7 +82,8 @@ export class AsteroidView implements EntityView<Asteroid> {
     }
     this.lastHp = e.hp;
     this.glow = drain(this.glow, frameDt);
-    const health = Math.max(0, e.hp / (e.maxHp ?? e.hp)), hit = this.glow / HIT_GLOW_TIME;
+    const health = Math.max(0, e.hp / (e.maxHp ?? e.hp)),
+      hit = this.glow / HIT_GLOW_TIME;
     const mat = this.obj.material;
     mat.color.copy(this.fullColor).multiplyScalar(lerp(0.65, 1, health) * (1 + hit));
     mat.emissiveIntensity = (1 - health) * WORN_HEAT + hit * HIT_HEAT;

@@ -23,7 +23,8 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 /** The room for each side of a joined picture, in pixels. */
-const WIDTH = 1280, HEIGHT = 720;
+const WIDTH = 1280,
+  HEIGHT = 720;
 /** Frames on a clip's sheet. */
 const FRAMES = 12;
 
@@ -39,7 +40,8 @@ function start(args: string[], options: { cwd?: string; env?: NodeJS.ProcessEnv 
 }
 
 const git = (...args: string[]) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8' }).trim();
-const ffmpeg = (...args: string[]) => execFileSync('ffmpeg', ['-y', '-loglevel', 'error', ...args], { stdio: ['ignore', 'inherit', 'inherit'] });
+const ffmpeg = (...args: string[]) =>
+  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', ...args], { stdio: ['ignore', 'inherit', 'inherit'] });
 
 /** Checks out the commit this branch left main at, in `folder`, ready to run. */
 function checkOutBefore(folder: string): void {
@@ -60,11 +62,12 @@ async function serve(folder: string): Promise<{ server: ChildProcess; url: strin
   const server = start(['tools/serve.ts', '--built', String(port)], { cwd: folder });
   let said = '';
   return new Promise((resolve, reject) => {
-    for (const stream of [server.stdout, server.stderr]) stream.on('data', (chunk) => {
-      said += chunk;
-      const url = /at (http:\/\/localhost:\d+\/)/.exec(said)?.[1];
-      if (url) resolve({ server, url });
-    });
+    for (const stream of [server.stdout, server.stderr])
+      stream.on('data', (chunk) => {
+        said += chunk;
+        const url = /at (http:\/\/localhost:\d+\/)/.exec(said)?.[1];
+        if (url) resolve({ server, url });
+      });
     server.on('error', reject);
     server.on('close', () => reject(new Error(`The game from before didn't start:\n${said}`)));
   });
@@ -75,12 +78,21 @@ export function check(script: string, side: 'before' | 'after', out: string, url
   const env = { ...process.env, VERIFY_OUT: path.join(out, side), VERIFY_SIDE: side, VERIFY_URL: url }; // (undefined leaves it out)
   const child = start([script], { env });
   let said = '';
-  for (const stream of [child.stdout, child.stderr]) stream.on('data', (chunk) => { said += chunk; });
+  for (const stream of [child.stdout, child.stderr])
+    stream.on('data', (chunk) => {
+      said += chunk;
+    });
   return new Promise((resolve, reject) => {
     child.on('error', reject);
     child.on('close', (code, signal) => {
-      if (code !== 0) return reject(new Error(`The check failed on the game ${side}${signal ? ` (${signal})` : ''}:\n${said.split('\n').slice(-20).join('\n')}`));
-      for (const line of said.split('\n')) if (line.trim() && !line.startsWith(path.join(out, side))) console.log(`${side}: ${line}`);
+      if (code !== 0)
+        return reject(
+          new Error(
+            `The check failed on the game ${side}${signal ? ` (${signal})` : ''}:\n${said.split('\n').slice(-20).join('\n')}`,
+          ),
+        );
+      for (const line of said.split('\n'))
+        if (line.trim() && !line.startsWith(path.join(out, side))) console.log(`${side}: ${line}`);
       resolve();
     });
   });
@@ -89,24 +101,41 @@ export function check(script: string, side: 'before' | 'after', out: string, url
 /** Joins the two sides' pictures of the same name, and prints what it made. */
 export function join(out: string): void {
   const pictures = (side: string) => (existsSync(path.join(out, side)) ? readdirSync(path.join(out, side)).sort() : []);
-  const before = pictures('before'), after = pictures('after');
-  if (!before.length && !after.length) throw new Error('The check saved no picture. If it gives openKit an `out`, take that away.');
+  const before = pictures('before'),
+    after = pictures('after');
+  if (!before.length && !after.length)
+    throw new Error('The check saved no picture. If it gives openKit an `out`, take that away.');
   const fit = `scale=${WIDTH}:${HEIGHT}:force_original_aspect_ratio=decrease`;
   for (const file of after.filter((f) => before.includes(f))) {
-    const joined = path.join(out, file), film = file.endsWith('.mp4');
-    ffmpeg('-i', path.join(out, 'before', file), '-i', path.join(out, 'after', file), '-filter_complex',
+    const joined = path.join(out, file),
+      film = file.endsWith('.mp4');
+    ffmpeg(
+      '-i',
+      path.join(out, 'before', file),
+      '-i',
+      path.join(out, 'after', file),
+      '-filter_complex',
       // Each as large as fits its room, at the top left of it.
       `[0]${fit},pad=${WIDTH}:${HEIGHT},pad=${WIDTH + 8}:${HEIGHT}:0:0:white[a];[1]${fit},pad=${WIDTH}:${HEIGHT}[b];[a][b]hstack`,
-      ...(film ? ['-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '20', '-movflags', '+faststart'] : ['-q:v', '3']), joined);
+      ...(film ? ['-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '20', '-movflags', '+faststart'] : ['-q:v', '3']),
+      joined,
+    );
     console.log(joined);
     if (!film) continue;
     const sheet = joined.replace(/\.mp4$/, '-frames.jpg');
-    const seconds = Number(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', joined], { encoding: 'utf8' }));
+    const seconds = Number(
+      execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', joined], {
+        encoding: 'utf8',
+      }),
+    );
     // Spread over the whole clip, in order from left to right and down.
     ffmpeg('-i', joined, '-vf', `fps=${FRAMES / seconds},scale=800:-2,tile=2x${FRAMES / 2}`, '-frames:v', '1', sheet);
     console.log(sheet);
   }
-  for (const [side, files, others] of [['before', before, after], ['after', after, before]] as const) {
+  for (const [side, files, others] of [
+    ['before', before, after],
+    ['after', after, before],
+  ] as const) {
     const alone = files.filter((f) => !others.includes(f));
     if (alone.length) console.log(`Only ${side}: ${alone.map((f) => path.join(out, side, f)).join(', ')}`);
   }
@@ -115,7 +144,8 @@ export function join(out: string): void {
 async function main(script: string): Promise<void> {
   const out = path.join(ROOT, '.verify', path.basename(script, '.ts'));
   rmSync(out, { recursive: true, force: true });
-  const temporary = mkdtempSync(path.join(tmpdir(), 'star-before-')), folder = path.join(temporary, 'game');
+  const temporary = mkdtempSync(path.join(tmpdir(), 'star-before-')),
+    folder = path.join(temporary, 'game');
   let server: ChildProcess | undefined;
   try {
     checkOutBefore(folder);
@@ -140,10 +170,11 @@ if (import.meta.main) {
     process.exit(1);
   }
   // Stopping what runs makes main() fail, and so tidy up.
-  for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => {
-    stopped = true;
-    for (const child of running) child.kill();
-  });
+  for (const signal of ['SIGINT', 'SIGTERM'] as const)
+    process.on(signal, () => {
+      stopped = true;
+      for (const child of running) child.kill();
+    });
   main(path.resolve(script)).catch((e: Error) => {
     console.error(e.message);
     process.exitCode = 1;

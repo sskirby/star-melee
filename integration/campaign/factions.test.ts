@@ -9,7 +9,9 @@ import { setOut } from '../support/campaign-game.ts';
 import { openGame } from '../support/bare-game.ts';
 import { readJson } from '../../unit/support/helpers.ts';
 
-const loaded = loadConfig(readJson), { ships } = loaded, shipped = campaignRules(loaded);
+const loaded = loadConfig(readJson),
+  { ships } = loaded,
+  shipped = campaignRules(loaded);
 const { steps } = shipped.factions;
 const ship = (id: string) => ships.find((s) => s.id === id);
 
@@ -17,10 +19,12 @@ const ship = (id: string) => ships.find((s) => s.id === id);
 
 /** The map of a campaign, where the first faction shares a small ship and then a middle one, but has no free homeworld. */
 async function trusted() {
-  const p = await openGame(), { game } = p;
+  const p = await openGame(),
+    { game } = p;
   game.setMode('campaign');
   setOut(game);
-  const c = game.campaign.run!, [f] = factionsOf(c);
+  const c = game.campaign.run!,
+    [f] = factionsOf(c);
   c.uncover(f.home);
   f.trust = steps.great;
   game.render();
@@ -38,7 +42,11 @@ test('the list of ships to choose from says what comes of it, and is read out to
   mode.showList('pick');
   assert.equal(p.title('map-panel'), name);
   p.assertSays('map-panel', 'The one you choose joins your fleet');
-  p.assertSays('announcer', `${name}: choose a ship. The one you choose joins your fleet`, ...shipPick(c)!.ships.map((s) => s.name));
+  p.assertSays(
+    'announcer',
+    `${name}: choose a ship. The one you choose joins your fleet`,
+    ...shipPick(c)!.ships.map((s) => s.name),
+  );
 });
 
 test('the choice can wait: Escape closes the list', async () => {
@@ -48,7 +56,7 @@ test('the choice can wait: Escape closes the list', async () => {
   assert.deepEqual([mode.list, f.step, p.shows('map-pick')], [null, 0, true]);
 });
 
-test('a ship that isn\'t on the list can\'t be chosen', async () => {
+test("a ship that isn't on the list can't be chosen", async () => {
   const { f, mode } = await trusted();
   mode.pickShip('no_such_ship');
   assert.equal(f.step, 0);
@@ -77,17 +85,25 @@ test('ships to build are listed from the cheapest to the dearest', async () => {
   const { p, c, mode } = await trusted();
   c.state.blueprints = ['hex_bloom', 'wraithsong_corsair', 'iron_swarm']; // (the corsair has the lower score of the first two)
   mode.showList('ships');
-  assert.deepEqual([...p.html('id="map-panel"').matchAll(/data-builds="(\w+)"/g)].map(([, id]) => id), ['iron_swarm', 'hex_bloom', 'wraithsong_corsair']);
+  assert.deepEqual(
+    [...p.html('id="map-panel"').matchAll(/data-builds="(\w+)"/g)].map(([, id]) => id),
+    ['iron_swarm', 'hex_bloom', 'wraithsong_corsair'],
+  );
 });
 
-for (const [id, size] of [['iron_swarm', []], ['tomb_scythe', ['Middle ship']], ['hive_kraken', ['Great ship']]] as const) {
+for (const [id, size] of [
+  ['iron_swarm', []],
+  ['tomb_scythe', ['Middle ship']],
+  ['hive_kraken', ['Great ship']],
+] as const) {
   test(`on the campaign's map, the card of any ${id} has its size and its stats there`, async () => {
-    const { p } = await trusted(), card = shipCard(p.game, id)!;
+    const { p } = await trusted(),
+      card = shipCard(p.game, id)!;
     assert.deepEqual(card, { ship: sized(shipped, ship(id)!), top: size });
   });
 }
 
-test('in a duel, a great ship\'s card is as plain as ever', async () => {
+test("in a duel, a great ship's card is as plain as ever", async () => {
   const { p } = await trusted();
   p.game.setMode('duel');
   assert.deepEqual(shipCard(p.game, 'hive_kraken'), { ship: ship('hive_kraken'), top: [] });

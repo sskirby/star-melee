@@ -110,7 +110,10 @@ export interface StormConfig {
 // ---------------------------------------------------------------- abilities
 
 export type StatusKind = 'invert' | 'scramble' | 'freeze' | 'shutdown';
-export interface StatusConfig { kind: StatusKind; duration: NonNegative }
+export interface StatusConfig {
+  kind: StatusKind;
+  duration: NonNegative;
+}
 
 /** Fields every ability has. */
 export interface AbilityBase {
@@ -153,9 +156,20 @@ import type { ImprobabilityAbility } from './abilities/improbability.ts';
 import type { SoundSettings } from './sound-recipe.ts';
 
 export type Ability =
-  | ProjectileAbility | BeamAbility | ChannelAbility | ShieldAbility | BlinkAbility | TeleportAbility
-  | RewindAbility | SummonAbility | BuffAbility | AreaAbility | CloakAbility | ManeuverAbility
-  | TransformAbility | ImprobabilityAbility;
+  | ProjectileAbility
+  | BeamAbility
+  | ChannelAbility
+  | ShieldAbility
+  | BlinkAbility
+  | TeleportAbility
+  | RewindAbility
+  | SummonAbility
+  | BuffAbility
+  | AreaAbility
+  | CloakAbility
+  | ManeuverAbility
+  | TransformAbility
+  | ImprobabilityAbility;
 export type AbilityType = Ability['type'];
 export type Slot = 'primary' | 'secondary';
 
@@ -171,7 +185,10 @@ export interface ModelConfig {
 }
 
 /** What a signature changes about an ability: any of its settings, for an ability of this type only. */
-export interface SignatureChange { type: AbilityType; [setting: string]: Json }
+export interface SignatureChange {
+  type: AbilityType;
+  [setting: string]: Json;
+}
 
 /** The improvement that only this ship can get, in the campaign and the gauntlet: something new that it can do. */
 export interface ShipSignature {
@@ -310,9 +327,20 @@ export interface CentralBodyType {
   asteroidColors?: Color[];
 }
 
-export interface CameraConfig { minViewHeight: Positive; maxViewHeight: Positive; margin: NonNegative; followSpeed: NonNegative; swingSpeed: Positive; zoomSpeed: Positive }
+export interface CameraConfig {
+  minViewHeight: Positive;
+  maxViewHeight: Positive;
+  margin: NonNegative;
+  followSpeed: NonNegative;
+  swingSpeed: Positive;
+  zoomSpeed: Positive;
+}
 
-export interface StartPosition { x: number; y: number; angle?: Degrees }
+export interface StartPosition {
+  x: number;
+  y: number;
+  angle?: Degrees;
+}
 
 /** What a skill level does to the computer pilot (see src/config/skill.ts). */
 export interface SkillLevel {
@@ -355,7 +383,12 @@ export interface GameConfig {
     damagePerSpeed: NonNegative;
     minDamage: NonNegative;
     /** Inside `radiusMultiplier` central-body radii, a ship that dives is pulled `fallMultiplier` x as hard, and its engine is stronger and may pass its top speed: `thrustMultiplier` x and up to `maxSpeedMultiplier` x at the surface, falling linearly to 1x at the edge. */
-    slingshot?: { radiusMultiplier: NonNegative; maxSpeedMultiplier: NonNegative; thrustMultiplier: NonNegative; fallMultiplier: NonNegative };
+    slingshot?: {
+      radiusMultiplier: NonNegative;
+      maxSpeedMultiplier: NonNegative;
+      thrustMultiplier: NonNegative;
+      fallMultiplier: NonNegative;
+    };
     /** Stars' flares. */
     solarFlares?: SolarFlareConfig;
     /** Black holes' jets. */
@@ -427,13 +460,28 @@ export interface GameConfig {
   /** The hazard levels picked on the menu (low, normal, high): each one's multiplier on the arena's hazards (see src/sim/hazard-level.ts). */
   hazardMultipliers: Record<'low' | 'normal' | 'high', NonNegative>;
   /** What the words for each hazard picked on its own come to (src/sim/custom-hazards.ts). */
-  customHazards: { asteroidMultipliers: Record<'few' | 'many' | 'packed', Positive>; flareMultipliers: Record<'rare' | 'often', Positive>; powerUpMultiplier: Positive };
+  customHazards: {
+    asteroidMultipliers: Record<'few' | 'many' | 'packed', Positive>;
+    flareMultipliers: Record<'rare' | 'often', Positive>;
+    powerUpMultiplier: Positive;
+  };
   /** The special rules to pick from for a fight (src/melee/arena-choice.ts). */
   arenaRules: ArenaRule[];
-  collisions: { restitution: NonNegative; damagePerSpeed: NonNegative; minDamageSpeed: NonNegative; asteroidDamagePerImpulse: NonNegative };
+  collisions: {
+    restitution: NonNegative;
+    damagePerSpeed: NonNegative;
+    minDamageSpeed: NonNegative;
+    asteroidDamagePerImpulse: NonNegative;
+  };
   jokes: JokesConfig;
   highlights: HighlightsConfig;
-  combat: { ownShotsHurt: boolean; projectileArmTime: NonNegative; repeatsPerSecond: Positive; secondaryRepeatsPerSecond: Positive; heldRestartSeconds: NonNegative };
+  combat: {
+    ownShotsHurt: boolean;
+    projectileArmTime: NonNegative;
+    repeatsPerSecond: Positive;
+    secondaryRepeatsPerSecond: Positive;
+    heldRestartSeconds: NonNegative;
+  };
   match: {
     /** @minItems 2 */
     startPositions: StartPosition[];
@@ -447,7 +495,12 @@ export interface GameConfig {
     endDelay: NonNegative;
     replaySeconds: Positive;
     /** How a player's next ship comes into a fight that goes on. */
-    gate: { waitSeconds: NonNegative; openSeconds: NonNegative; topSpeedFraction: NonNegative; guardSeconds: NonNegative };
+    gate: {
+      waitSeconds: NonNegative;
+      openSeconds: NonNegative;
+      topSpeedFraction: NonNegative;
+      guardSeconds: NonNegative;
+    };
   };
   ai: {
     aimErrorDegrees: Degrees;
@@ -574,7 +627,10 @@ export interface ControlsConfig {
 }
 
 /** The net.json settings that decide the input delay: the host's apply to both players (StartInfo.tune). */
-export type DelayTuning = Pick<NetConfig, 'adaptiveDelay' | 'minInputDelayMs' | 'maxInputDelayMs' | 'delayMarginMs' | 'delayWindowSeconds'>;
+export type DelayTuning = Pick<
+  NetConfig,
+  'adaptiveDelay' | 'minInputDelayMs' | 'maxInputDelayMs' | 'delayMarginMs' | 'delayWindowSeconds'
+>;
 
 export interface NetConfig {
   peerjs: Record<string, unknown>;
@@ -836,7 +892,12 @@ export interface CampaignGuards {
 }
 
 /** What something at a place brings. */
-export type PlaceGift = CampaignGoods & { blueprints?: Count; improvements?: Count; rareImprovements?: Count; mods?: Count };
+export type PlaceGift = CampaignGoods & {
+  blueprints?: Count;
+  improvements?: Count;
+  rareImprovements?: Count;
+  mods?: Count;
+};
 /** What stopping a whole convoy brings: ace pilots too. */
 export type ConvoyGift = PlaceGift & { aces?: Count };
 
@@ -993,7 +1054,13 @@ export interface FlagshipFit {
     turnRate: Degrees;
     /** @minimum 0 */
     aimTurnRate: Degrees;
-    aimSeconds: Positive; restSeconds: Positive; range: Positive; damage: NonNegative; width: Positive; energyCost: NonNegative; color: Color;
+    aimSeconds: Positive;
+    restSeconds: Positive;
+    range: Positive;
+    damage: NonNegative;
+    width: Positive;
+    energyCost: NonNegative;
+    color: Color;
   };
   battery: {
     every: Positive;
@@ -1001,7 +1068,11 @@ export interface FlagshipFit {
     shots: number;
     /** @minimum 0 @maximum 360 */
     spread: Degrees;
-    damage: NonNegative; speed: Positive; range: Positive; energyCost: NonNegative; color: Color;
+    damage: NonNegative;
+    speed: Positive;
+    range: Positive;
+    energyCost: NonNegative;
+    color: Color;
   };
   hangar: {
     every: Positive;
@@ -1009,16 +1080,23 @@ export interface FlagshipFit {
     count: number;
     /** @asType integer @minimum 1 @maximum 24 */
     maxActive: number;
-    crew: Positive; seconds: Positive; speed: Positive;
+    crew: Positive;
+    seconds: Positive;
+    speed: Positive;
     /** @minimum 0 */
     turnRate: Degrees;
-    damage: NonNegative; fireCooldown: Positive; color: Color;
+    damage: NonNegative;
+    fireCooldown: Positive;
+    color: Color;
   };
   crippled: { thrust: NonNegative; turnRate: NonNegative };
   rage: {
     /** @minimum 0 @maximum 1 */
     crewShare: number;
-    shieldSeconds: NonNegative; thrust: Positive; maxSpeed: Positive; ramDamage: NonNegative;
+    shieldSeconds: NonNegative;
+    thrust: Positive;
+    maxSpeed: Positive;
+    ramDamage: NonNegative;
   };
 }
 
@@ -1069,7 +1147,25 @@ export interface CampaignHelp {
 }
 
 /** How a place looks on the map. */
-export type PlaceLook = 'planet' | 'mine' | 'derelict' | 'wrecks' | 'station' | 'call' | 'patrol' | 'convoy' | 'gate' | 'shipyard' | 'listeningPost' | 'relay' | 'refugees' | 'nest' | 'market' | 'rival' | 'vault' | 'lastArk';
+export type PlaceLook =
+  | 'planet'
+  | 'mine'
+  | 'derelict'
+  | 'wrecks'
+  | 'station'
+  | 'call'
+  | 'patrol'
+  | 'convoy'
+  | 'gate'
+  | 'shipyard'
+  | 'listeningPost'
+  | 'relay'
+  | 'refugees'
+  | 'nest'
+  | 'market'
+  | 'rival'
+  | 'vault'
+  | 'lastArk';
 
 /** A kind of place on the campaign's map. */
 export interface CampaignPlace {
@@ -1174,7 +1270,6 @@ export interface CampaignTerrain {
   };
 }
 
-
 /** What a quest brings at its end. */
 export type CampaignGift = PlaceGift & {
   ship?: boolean;
@@ -1271,7 +1366,16 @@ export interface ArkModLevel {
   description: string;
   /** What it takes to raise the mod to this level. */
   metal?: NonNegative;
-  adds?: { moves?: Count; sight?: Count; signals?: Count; docks?: Count; probes?: Count; metal?: Count; wing?: Count; room?: Count };
+  adds?: {
+    moves?: Count;
+    sight?: Count;
+    signals?: Count;
+    docks?: Count;
+    probes?: Count;
+    metal?: Count;
+    wing?: Count;
+    room?: Count;
+  };
   atOnce?: boolean;
   /** @maximum 60 */
   guardSeconds?: Positive;
@@ -1367,7 +1471,10 @@ export interface CampaignStart {
 }
 
 /** A number of a mission or a goal in the melee: with one player on the team, and how much more for each other one. */
-export interface PerPlayer { one: NonNegative; more: NonNegative }
+export interface PerPlayer {
+  one: NonNegative;
+  more: NonNegative;
+}
 
 /** How hard a mission in the melee is at one of its three levels. */
 export interface MissionLevel {
@@ -1576,7 +1683,13 @@ export interface Config {
 export type ReadJson = (path: string) => any;
 
 /** One player's controls for one step, from a keyboard, the AI or the network. */
-export interface Input { thrust: boolean; left: boolean; right: boolean; primary: boolean; secondary: boolean }
+export interface Input {
+  thrust: boolean;
+  left: boolean;
+  right: boolean;
+  primary: boolean;
+  secondary: boolean;
+}
 
 /** Any parsed JSON value. Code that edits config generically (tweaks, migrations) works on these. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

@@ -54,23 +54,92 @@ export const LOOKS: Record<string, BeamStyle> = {
   // Default: a crisp laser with a white-hot core.
   laser: { glow: BEAM_GLOW.laser, core: 0.22, white: 0.85, life: 2, muzzle: 6, impact: 5 },
   // Starfleet-style phaser: a rippling core inside a thick glowing sheath.
-  phaser: { glow: BEAM_GLOW.phaser, core: 0.24, white: 0.7, ripple: [38, 900, 0.5], bands: [26, 700, 0.25], life: 2.2, muzzle: 8, impact: 6 },
+  phaser: {
+    glow: BEAM_GLOW.phaser,
+    core: 0.24,
+    white: 0.7,
+    ripple: [38, 900, 0.5],
+    bands: [26, 700, 0.25],
+    life: 2.2,
+    muzzle: 8,
+    impact: 6,
+  },
   // A pulsed lance: bright beads racing out to the target.
   pulsar: { glow: BEAM_GLOW.pulsar, core: 0.26, white: 0.8, bands: [30, 1400, 0.85], life: 2.2, muzzle: 6, impact: 6 },
   // Ion cannon: a heavy beam wrapped in rings of charge.
-  ion: { glow: BEAM_GLOW.ion, core: 0.24, white: 0.75, bands: [20, 900, 0.55], crackle: 0.25, life: 2.4, muzzle: 8, impact: 8, dust: 6 },
+  ion: {
+    glow: BEAM_GLOW.ion,
+    core: 0.24,
+    white: 0.75,
+    bands: [20, 900, 0.55],
+    crackle: 0.25,
+    life: 2.4,
+    muzzle: 8,
+    impact: 8,
+    dust: 6,
+  },
   // Flash rifle: an icy beam that sheds frost.
-  frost: { glow: BEAM_GLOW.frost, core: 0.2, white: 0.95, crackle: 0.35, life: 2.2, muzzle: 6, impact: 7, dust: 10, dustColor: '#f0fbff' },
+  frost: {
+    glow: BEAM_GLOW.frost,
+    core: 0.2,
+    white: 0.95,
+    crackle: 0.35,
+    life: 2.2,
+    muzzle: 6,
+    impact: 7,
+    dust: 10,
+    dustColor: '#f0fbff',
+  },
   // Point-of-View Gun: two strands twisting around a thin core.
-  helix: { glow: BEAM_GLOW.helix, core: 0.14, white: 0.8, strands: [2, 46, 30], life: 2.4, muzzle: 6, impact: 7, dust: 4, dustColor: '#ffd0f0' },
+  helix: {
+    glow: BEAM_GLOW.helix,
+    core: 0.14,
+    white: 0.8,
+    strands: [2, 46, 30],
+    life: 2.4,
+    muzzle: 6,
+    impact: 7,
+    dust: 4,
+    dustColor: '#ffd0f0',
+  },
   // Gauss flayer: crackling green energy, stripped matter flowing back to the ship.
-  gauss: { glow: BEAM_GLOW.gauss, core: 0.2, white: 0.6, bands: [18, -700, 0.6], crackle: 0.7, life: 2.4, muzzle: 6, impact: 7, dust: 8 },
+  gauss: {
+    glow: BEAM_GLOW.gauss,
+    core: 0.2,
+    white: 0.6,
+    bands: [18, -700, 0.6],
+    crackle: 0.7,
+    life: 2.4,
+    muzzle: 6,
+    impact: 7,
+    dust: 8,
+  },
   // Point-defense: quick, thin tracers.
   tracer: { glow: BEAM_GLOW.tracer, core: 0.24, white: 0.9, life: 1.3, muzzle: 4, impact: 3 },
   // Psionic arc: a forking lightning bolt that flickers.
-  lightning: { glow: BEAM_GLOW.lightning, core: 0.2, white: 0.9, crackle: 0.2, shape: 'lightning', life: 2.6, muzzle: 7, impact: 7 },
+  lightning: {
+    glow: BEAM_GLOW.lightning,
+    core: 0.2,
+    white: 0.9,
+    crackle: 0.2,
+    shape: 'lightning',
+    life: 2.6,
+    muzzle: 7,
+    impact: 7,
+  },
   // Siphon tendril: a living tendril that whips out and drinks crew back.
-  tendril: { glow: TENDRIL.glow, core: 0.4, white: 0.25, bands: [22, -260, 0.7], strands: [1, 30, 14], shape: 'tendril', life: 3, minLife: 0.34, muzzle: 4, impact: 5 },
+  tendril: {
+    glow: TENDRIL.glow,
+    core: 0.4,
+    white: 0.25,
+    bands: [22, -260, 0.7],
+    strands: [1, 30, 14],
+    shape: 'tendril',
+    life: 3,
+    minLife: 0.34,
+    muzzle: 4,
+    impact: 5,
+  },
   // Slicing beam: a blade whose afterglow paints the arc it swept.
   slice: { glow: BEAM_GLOW.slice, core: 0.07, white: 0.9, life: 2, minLife: 0.3, muzzle: 4, impact: 4, dim: 0.13 },
 };
@@ -134,18 +203,33 @@ type Uniforms = Record<string, THREE.IUniform>;
 export function beamMaterial(color: Color, style: Partial<BeamStyle> = {}): THREE.ShaderMaterial {
   const u: Uniforms = {
     uColor: { value: new THREE.Color(color) },
-    uOpacity: { value: 1 }, uCoreK: { value: 1 }, uGlow: { value: 0.6 },
-    uTime: { value: 0 }, uLen: { value: 1 }, uReach: { value: 1e9 }, uSScale: { value: 1 },
-    uCore: { value: style.core ?? 0.22 }, uWhite: { value: style.white ?? 0.8 }, uCrackle: { value: style.crackle ?? 0 },
-    uSeed: { value: Math.random() * 100 }, uEnds: { value: 1 },
+    uOpacity: { value: 1 },
+    uCoreK: { value: 1 },
+    uGlow: { value: 0.6 },
+    uTime: { value: 0 },
+    uLen: { value: 1 },
+    uReach: { value: 1e9 },
+    uSScale: { value: 1 },
+    uCore: { value: style.core ?? 0.22 },
+    uWhite: { value: style.white ?? 0.8 },
+    uCrackle: { value: style.crackle ?? 0 },
+    uSeed: { value: Math.random() * 100 },
+    uEnds: { value: 1 },
     uRipple: { value: new THREE.Vector3(...(style.ripple ?? [1, 0, 0])) },
     uBands: { value: new THREE.Vector3(...(style.bands ?? [1, 0, 0])) },
     uStrands: { value: new THREE.Vector3(...(style.strands ?? [0, 1, 0])) },
-    uWave: { value: 0 }, uWaveLen: { value: 60 }, uWaveSpeed: { value: 0 },
+    uWave: { value: 0 },
+    uWaveLen: { value: 60 },
+    uWaveSpeed: { value: 0 },
   };
   return new THREE.ShaderMaterial({
-    uniforms: u, vertexShader: VERTEX, fragmentShader: FRAGMENT,
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    uniforms: u,
+    vertexShader: VERTEX,
+    fragmentShader: FRAGMENT,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
   });
 }
 
@@ -155,10 +239,16 @@ export function ribbonGeometry(n: number): THREE.BufferGeometry {
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 6), 3));
   g.setAttribute('aS', new THREE.BufferAttribute(new Float32Array(n * 2), 1));
   const v = new Float32Array(n * 2);
-  for (let i = 0; i < n; i++) { v[i * 2] = -1; v[i * 2 + 1] = 1; }
+  for (let i = 0; i < n; i++) {
+    v[i * 2] = -1;
+    v[i * 2 + 1] = 1;
+  }
   g.setAttribute('aV', new THREE.BufferAttribute(v, 1));
   const idx: number[] = [];
-  for (let i = 0; i < n - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  for (let i = 0; i < n - 1; i++) {
+    const a = i * 2;
+    idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+  }
   g.setIndex(idx);
   return g;
 }
@@ -166,19 +256,25 @@ export function ribbonGeometry(n: number): THREE.BufferGeometry {
 /** Lay a ribbon along points [x0, y0, x1, y1, ...]; hw(s, total) is its half-width s units along. */
 export function layRibbon(g: THREE.BufferGeometry, pts: number[], hw: (s: number, total: number) => number): number {
   const n = pts.length / 2;
-  const pos = g.attributes.position as THREE.BufferAttribute, sa = g.attributes.aS as THREE.BufferAttribute;
+  const pos = g.attributes.position as THREE.BufferAttribute,
+    sa = g.attributes.aS as THREE.BufferAttribute;
   let total = 0;
   for (let i = 1; i < n; i++) total += Math.hypot(pts[i * 2] - pts[i * 2 - 2], pts[i * 2 + 1] - pts[i * 2 - 1]);
   let s = 0;
   for (let i = 0; i < n; i++) {
-    const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1);
-    let tx = pts[b * 2] - pts[a * 2], ty = pts[b * 2 + 1] - pts[a * 2 + 1];
-    const tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl;
+    const a = Math.max(0, i - 1),
+      b = Math.min(n - 1, i + 1);
+    let tx = pts[b * 2] - pts[a * 2],
+      ty = pts[b * 2 + 1] - pts[a * 2 + 1];
+    const tl = Math.hypot(tx, ty) || 1;
+    tx /= tl;
+    ty /= tl;
     if (i > 0) s += Math.hypot(pts[i * 2] - pts[i * 2 - 2], pts[i * 2 + 1] - pts[i * 2 - 1]);
     const w = hw(s, total);
     pos.setXYZ(i * 2, pts[i * 2] + ty * w, pts[i * 2 + 1] - tx * w, 0);
     pos.setXYZ(i * 2 + 1, pts[i * 2] - ty * w, pts[i * 2 + 1] + tx * w, 0);
-    sa.setX(i * 2, s); sa.setX(i * 2 + 1, s);
+    sa.setX(i * 2, s);
+    sa.setX(i * 2 + 1, s);
   }
   g.setDrawRange(0, (n - 1) * 6);
   pos.needsUpdate = sa.needsUpdate = true;
@@ -194,19 +290,34 @@ function straight(len: number, segs: number): number[] {
 
 /** A straight ribbon of `len`, then another of `len2` that turns off by `turn`, each in `segs` steps. The corner is there twice, so that both keep their width up to it. */
 function bent(len: number, turn: Radians, len2: number, segs: number): number[] {
-  const p = straight(len, segs), dx = Math.cos(turn), dy = Math.sin(turn);
+  const p = straight(len, segs),
+    dx = Math.cos(turn),
+    dy = Math.sin(turn);
   for (let i = 0; i <= segs; i++) p.push(len + (dx * len2 * i) / segs, (dy * len2 * i) / segs);
   return p;
 }
 
 /** A jagged bolt from (x0, y0) to (x1, y1) by midpoint displacement. */
-export function boltPath(x0: number, y0: number, x1: number, y1: number, rng: () => number, rough = 0.32, levels = 5): number[] {
+export function boltPath(
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  rng: () => number,
+  rough = 0.32,
+  levels = 5,
+): number[] {
   let pts = [x0, y0, x1, y1];
   for (let l = 0; l < levels; l++) {
     const next: number[] = [];
     for (let i = 0; i < pts.length - 2; i += 2) {
-      const ax = pts[i], ay = pts[i + 1], bx = pts[i + 2], by = pts[i + 3];
-      const dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy) || 1;
+      const ax = pts[i],
+        ay = pts[i + 1],
+        bx = pts[i + 2],
+        by = pts[i + 3];
+      const dx = bx - ax,
+        dy = by - ay,
+        len = Math.hypot(dx, dy) || 1;
       const off = (rng() - 0.5) * len * rough;
       next.push(ax, ay, (ax + bx) / 2 - (dy / len) * off, (ay + by) / 2 + (dx / len) * off);
     }
@@ -223,24 +334,56 @@ export interface FxHost {
   root: THREE.Object3D;
   sprite: THREE.Texture;
   rng: () => number;
-  particles: (x: number, y: number, count: number, color: Color, speed: number, life: number, vx?: number, vy?: number) => void;
+  particles: (
+    x: number,
+    y: number,
+    count: number,
+    color: Color,
+    speed: number,
+    life: number,
+    vx?: number,
+    vy?: number,
+  ) => void;
   arena: Arena;
   /** How long to draw a beam that the simulation ended after `length`, at the edge of the thing with the id `on`, so that it reaches it. */
   toHull: (on: number | null | undefined, x: number, y: number, angle: number, length: number) => number;
 }
 
 /** A short-lived effect, run by the renderer's effect list. */
-export interface BeamEffect { obj: THREE.Object3D; duration: number; update: (k: number) => void; dispose: () => void }
+export interface BeamEffect {
+  obj: THREE.Object3D;
+  duration: number;
+  update: (k: number) => void;
+  dispose: () => void;
+}
 
 /** The fields of a 'beam' event this needs. */
 /** How high above the arena a beam is drawn. */
 export const BEAM_HEIGHT = 6;
 
-export interface BeamShot { x: number; y: number; angle: number; length: number; color: Color; width: number; duration: number; look?: string; arc?: boolean; flash?: boolean }
-
+export interface BeamShot {
+  x: number;
+  y: number;
+  angle: number;
+  length: number;
+  color: Color;
+  width: number;
+  duration: number;
+  look?: string;
+  arc?: boolean;
+  flash?: boolean;
+}
 
 function flare(host: FxHost, color: Color, size: number): THREE.Sprite {
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: host.sprite, color: new THREE.Color(color).multiplyScalar(2.2), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+  const s = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: host.sprite,
+      color: new THREE.Color(color).multiplyScalar(2.2),
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    }),
+  );
   s.scale.setScalar(size);
   return s;
 }
@@ -270,31 +413,45 @@ export function instantBeam(host: FxHost, e: BeamShot): BeamEffect {
 
   if (style.shape === 'lightning') {
     // A main bolt and two forks, re-struck every few hundredths of a second.
-    const main = ribbon(33), forks = [ribbon(17), ribbon(17)];
+    const main = ribbon(33),
+      forks = [ribbon(17), ribbon(17)];
     let next = 0;
     relay = (t) => {
       if (t < next) return;
       next = t + 0.045;
       const p = boltPath(0, 0, len, 0, rng);
-      layRibbon(main, p, (s, total) => hw * (1 - BOLT_TAPER * s / total));
+      layRibbon(main, p, (s, total) => hw * (1 - (BOLT_TAPER * s) / total));
       forks.forEach((f, i) => {
         const at = Math.floor((0.25 + 0.45 * rng()) * 32) * 2;
-        const fx = p[at], fy = p[at + 1];
+        const fx = p[at],
+          fy = p[at + 1];
         const fl = (len - fx) * (0.3 + 0.3 * rng()) + 20;
         const fa = (i ? 1 : -1) * (0.35 + 0.45 * rng());
-        layRibbon(f, boltPath(fx, fy, fx + Math.cos(fa) * fl, fy + Math.sin(fa) * fl, rng, 0.4, 4), (s, total) => hw * 0.6 * (1 - s / total));
+        layRibbon(
+          f,
+          boltPath(fx, fy, fx + Math.cos(fa) * fl, fy + Math.sin(fa) * fl, rng, 0.4, 4),
+          (s, total) => hw * 0.6 * (1 - s / total),
+        );
       });
     };
   } else if (style.shape === 'tendril') {
     // Whips out, writhes, drinks, then snaps back to the ship.
     const geo = ribbon(48);
     // Its shape comes from beam-shape.ts, which also sets what the tendril hits.
-    layRibbon(geo, straight(len, 47), (s, total) => tendrilRibbon(e.width, s, total) * (0.85 + 0.15 * Math.sin(s * 0.45)));
+    layRibbon(
+      geo,
+      straight(len, 47),
+      (s, total) => tendrilRibbon(e.width, s, total) * (0.85 + 0.15 * Math.sin(s * 0.45)),
+    );
     u.uWave.value = tendrilWave(len);
     u.uWaveLen.value = Math.max(50, len * 0.55);
     u.uWaveSpeed.value = 22;
   } else {
-    layRibbon(ribbon(e.look === 'slice' || style.ripple || style.bands ? 24 : 2), straight(len, e.look === 'slice' || style.ripple || style.bands ? 23 : 1), () => hw);
+    layRibbon(
+      ribbon(e.look === 'slice' || style.ripple || style.bands ? 24 : 2),
+      straight(len, e.look === 'slice' || style.ripple || style.bands ? 23 : 1),
+      () => hw,
+    );
   }
 
   const muzzle = e.arc && !e.flash ? null : flare(host, e.color, e.width * style.muzzle);
@@ -307,7 +464,8 @@ export function instantBeam(host: FxHost, e: BeamShot): BeamEffect {
   const duration = Math.max(style.minLife ?? 0, e.duration * style.life);
   const dust = style.dust ?? 0;
   if (dust) {
-    const c = Math.cos(e.angle), sn = Math.sin(e.angle);
+    const c = Math.cos(e.angle),
+      sn = Math.sin(e.angle);
     for (let i = 0; i < dust; i++) {
       const d = len * rng();
       host.particles(e.x + c * d, e.y + sn * d, 1, style.dustColor ?? e.color, 40, 0.45);
@@ -317,7 +475,8 @@ export function instantBeam(host: FxHost, e: BeamShot): BeamEffect {
   const dim = style.dim ?? 1;
   const phase = rng();
   return {
-    obj: g, duration,
+    obj: g,
+    duration,
     update: (k) => {
       const t = k * duration;
       u.uTime.value = t;
@@ -335,7 +494,10 @@ export function instantBeam(host: FxHost, e: BeamShot): BeamEffect {
       }
       impact.material.opacity = (1 - k) ** 1.5 * Math.sqrt(dim);
       impact.scale.setScalar(e.width * style.impact * (1 + 0.6 * k) * (0.85 + 0.3 * flicker(t, phase)));
-      if (muzzle) { muzzle.material.opacity = (1 - k) ** 2 * Math.sqrt(dim); muzzle.scale.setScalar(e.width * style.muzzle * (1 - 0.5 * k)); }
+      if (muzzle) {
+        muzzle.material.opacity = (1 - k) ** 2 * Math.sqrt(dim);
+        muzzle.scale.setScalar(e.width * style.muzzle * (1 - 0.5 * k));
+      }
     },
     dispose: () => {
       for (const geo of geos) geo.dispose();
@@ -388,7 +550,10 @@ export class HeldBeam {
     this.look = key;
     const u = this.mat.uniforms;
     u.uColor.value.set(ab.color);
-    const knobs: Record<string, [core: number, white: number, crackle: number, ripple: number[], bands: number[], strands: number[], glow: number]> = {
+    const knobs: Record<
+      string,
+      [core: number, white: number, crackle: number, ripple: number[], bands: number[], strands: number[], glow: number]
+    > = {
       // Pulses of force running back toward the ship, inside a widening cone.
       tractor: [0.22, 0.1, 0, [1, 0, 0], [40, -240, 0.45], [0, 1, 0], 0.55],
       // Three slowly turning strands of web, slow ripples running out along them.
@@ -399,15 +564,27 @@ export class HeldBeam {
       phaser: [0.24, 0.7, 0, [38, 900, 0.5], [26, 700, 0.25], [0, 1, 0], 0.55],
     };
     const [core, white, crackle, ripple, bands, strands, glow] = lookUp(knobs, look) ?? knobs.tractor;
-    u.uCore.value = core; u.uWhite.value = white; u.uCrackle.value = crackle; u.uGlow.value = glow;
+    u.uCore.value = core;
+    u.uWhite.value = white;
+    u.uCrackle.value = crackle;
+    u.uGlow.value = glow;
     u.uRipple.value.set(ripple[0], ripple[1], ripple[2]);
     u.uBands.value.set(bands[0], bands[1], bands[2]);
     u.uStrands.value.set(strands[0], strands[1], strands[2]);
   }
 
   /** How long to draw its last leg, from (x, y), which the simulation ended after `length` on the thing `on`. */
-  private follow(on: number | null, bounced: boolean, x: number, y: number, angle: number, length: number, dt: number): number {
-    const extra = this.host.toHull(on, x, y, angle, length) - length, onto = `${on}:${bounced}`;
+  private follow(
+    on: number | null,
+    bounced: boolean,
+    x: number,
+    y: number,
+    angle: number,
+    length: number,
+    dt: number,
+  ): number {
+    const extra = this.host.toHull(on, x, y, angle, length) - length,
+      onto = `${on}:${bounced}`;
     this.extra = onto === this.onto ? approach(this.extra, extra, FOLLOW_RATE, dt) : extra;
     this.onto = onto;
     return Math.max(0, length + this.extra);
@@ -416,20 +593,30 @@ export class HeldBeam {
   update(s: Ship, time: number, dt: number): void {
     const ch = s.alive ? s.channel : null;
     this.group.visible = !!ch && !ch.trail;
-    if (!ch || ch.trail) { this.onto = undefined; return; }
+    if (!ch || ch.trail) {
+      this.onto = undefined;
+      return;
+    }
     this.setLook(ch);
     const u = this.mat.uniforms;
     u.uTime.value = time;
     const look = this.look!.split(':')[0];
     const color = ch.color;
-    let len: number, ang = s.angle, ox = s.x, oy = s.y, near: number, far: number, onward = 0;
+    let len: number,
+      ang = s.angle,
+      ox = s.x,
+      oy = s.y,
+      near: number,
+      far: number,
+      onward = 0;
     this.tip.visible = true;
     const bounce = ch.damagePerSecond > 0 ? s.channelBounce : null;
     this.corner.visible = !!bounce;
     if (ch.damagePerSecond > 0) {
       // Out from the hull to whatever it is burning.
       ang = turned(s.angle, s.channelAim);
-      ox += Math.cos(ang) * s.r; oy += Math.sin(ang) * s.r;
+      ox += Math.cos(ang) * s.r;
+      oy += Math.sin(ang) * s.r;
       // (One that bounces turns where it met the edge.)
       len = Math.max(1, bounce ? s.channelLength : this.follow(s.channelOn, false, ox, oy, ang, s.channelLength, dt));
       near = far = (ch.width ?? 4) * (lookUp(BEAM_GLOW, look) ?? BEAM_GLOW.projector);
@@ -439,14 +626,17 @@ export class HeldBeam {
       const end = { x: ox + Math.cos(ang) * len, y: oy + Math.sin(ang) * len };
       if (bounce) {
         onward = this.follow(bounce.on, true, end.x, end.y, bounce.angle, bounce.length, dt);
-        end.x += Math.cos(bounce.angle) * onward; end.y += Math.sin(bounce.angle) * onward;
+        end.x += Math.cos(bounce.angle) * onward;
+        end.y += Math.sin(bounce.angle) * onward;
       }
       this.host.particles(end.x, end.y, this.sparks.due(BURN_SPARK_RATE, dt), color, 80, 0.3);
     } else {
       const t = s.tractorTarget;
       if (t) {
-        const dx = this.host.arena.dx(s, t), dy = this.host.arena.dy(s, t);
-        len = Math.hypot(dx, dy); ang = angleOf(dx, dy);
+        const dx = this.host.arena.dx(s, t),
+          dy = this.host.arena.dy(s, t);
+        len = Math.hypot(dx, dy);
+        ang = angleOf(dx, dy);
       } else len = ch.range;
       this.tip.visible = !!t;
       near = look === 'web' ? 10 : 6;
@@ -464,13 +654,17 @@ export class HeldBeam {
     this.corner.scale.copy(this.muzzle.scale);
     u.uLen.value = len + onward;
     layRibbon(this.geo, path, (sAlong, total) => lerp(near, far, sAlong / Math.max(1, total)));
-    for (const f of [this.muzzle, this.tip, this.corner]) f.material.color.set(color).multiplyScalar(ch.damagePerSecond > 0 ? 1.4 : 0.8);
+    for (const f of [this.muzzle, this.tip, this.corner])
+      f.material.color.set(color).multiplyScalar(ch.damagePerSecond > 0 ? 1.4 : 0.8);
   }
 
   dispose(): void {
     this.host.root.remove(this.group);
-    this.geo.dispose(); freeMaterial(this.mat);
-    freeMaterial(this.muzzle.material); freeMaterial(this.tip.material); freeMaterial(this.corner.material);
+    this.geo.dispose();
+    freeMaterial(this.mat);
+    freeMaterial(this.muzzle.material);
+    freeMaterial(this.tip.material);
+    freeMaterial(this.corner.material);
   }
 }
 
@@ -490,9 +684,14 @@ export class KlawChain {
     // An oval link, long along x.
     const link = new THREE.TorusGeometry(1, 0.3, 6, 14);
     link.scale(4.3, 2.5, 2.5);
-    this.mesh = new THREE.InstancedMesh(link, new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#2c241c', roughness: 0.4, metalness: 0.75 }), KlawChain.MAX);
+    this.mesh = new THREE.InstancedMesh(
+      link,
+      new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#2c241c', roughness: 0.4, metalness: 0.75 }),
+      KlawChain.MAX,
+    );
     // Rust has got into some of them.
-    for (let i = 0; i < KlawChain.MAX; i++) this.mesh.setColorAt(i, new THREE.Color(i % 7 === 3 || i % 11 === 5 ? '#a8623a' : i % 2 ? '#a9a294' : '#cfc7b6'));
+    for (let i = 0; i < KlawChain.MAX; i++)
+      this.mesh.setColorAt(i, new THREE.Color(i % 7 === 3 || i % 11 === 5 ? '#a8623a' : i % 2 ? '#a9a294' : '#cfc7b6'));
     this.mesh.frustumCulled = false;
     this.mesh.visible = false;
     host.root.add(this.mesh);
@@ -500,29 +699,37 @@ export class KlawChain {
 
   /** `claw`: the ship's claw, while it is out. */
   update(s: Ship, claw: Projectile | undefined, time: number): void {
-    const tether = s.alive ? s.tether : null, end = claw ?? tether?.target;
+    const tether = s.alive ? s.tether : null,
+      end = claw ?? tether?.target;
     this.mesh.visible = s.alive && !!end;
     if (!this.mesh.visible || !end) return;
     const from = this.host.arena.pointFrom(s, s.angle, s.r * KlawChain.CRANE);
-    let dx = this.host.arena.dx(from, end), dy = this.host.arena.dy(from, end);
-    if (claw) { // up to the eye at its back
+    let dx = this.host.arena.dx(from, end),
+      dy = this.host.arena.dy(from, end);
+    if (claw) {
+      // up to the eye at its back
       const eye = claw.r * CLAW_SCALE * CLAW_EYE;
-      dx += Math.cos(claw.angle) * eye; dy += Math.sin(claw.angle) * eye;
+      dx += Math.cos(claw.angle) * eye;
+      dy += Math.sin(claw.angle) * eye;
     }
     const d = Math.hypot(dx, dy) || 1;
-    const ux = dx / d, uy = dy / d;
+    const ux = dx / d,
+      uy = dy / d;
     // Slack line bows out to one side (as much as its extra length allows); a taut one thrums.
     const slack = tether ? Math.max(0, tether.length - this.host.arena.distance(s, tether.target)) : 0;
     const bow = slack > 1 ? Math.min(d * 0.35, Math.sqrt(slack * d) * 0.45) : wave(time, 55) * 1.2;
     const snake = claw && !claw.returning ? Math.min(9, d * 0.04) : 0;
     const n = Math.min(KlawChain.MAX, Math.max(1, Math.round((d + slack * 0.5) / KlawChain.LINK)));
-    let px = from.x, py = from.y;
+    let px = from.x,
+      py = from.y;
     for (let i = 0; i < n; i++) {
       const k = (i + 0.5) / n;
       const side = bow * Math.sin(Math.PI * k) + snake * Math.sin(Math.PI * k) * wave(time, 26, -k * d * 0.03);
-      const x = from.x + dx * k - uy * side, y = from.y + dy * k + ux * side;
+      const x = from.x + dx * k - uy * side,
+        y = from.y + dy * k + ux * side;
       const a = i === 0 ? Math.atan2(dy, dx) : Math.atan2(y - py, x - px);
-      px = x; py = y;
+      px = x;
+      py = y;
       this.dummy.position.set(x, y, lerp(KlawChain.HEIGHT, claw ? CLAW_HEIGHT : 1.5, k));
       // Every other link turned on edge, like a real chain.
       // ('ZYX' turns the link about its own long axis first, then points it along the chain.)
@@ -548,7 +755,10 @@ export class WallSegment {
 
   constructor(host: FxHost, w: Wall) {
     // One unit strip shared by every segment, stretched to fit.
-    if (!WallSegment.geo) { WallSegment.geo = markShared(ribbonGeometry(2)); layRibbon(WallSegment.geo, [0, 0, 1, 0], () => 1); }
+    if (!WallSegment.geo) {
+      WallSegment.geo = markShared(ribbonGeometry(2));
+      layRibbon(WallSegment.geo, [0, 0, 1, 0], () => 1);
+    }
     const mat = beamMaterial(w.color, { core: 0.14, white: 0.45, crackle: 0 });
     mat.uniforms.uEnds.value = 0;
     mat.uniforms.uGlow.value = 0.35;
@@ -575,5 +785,7 @@ export class WallSegment {
     this.mesh.scale.y = 13 * (0.5 + 0.5 * dying);
   }
 
-  dispose(): void { freeMaterial(this.mesh.material); }
+  dispose(): void {
+    freeMaterial(this.mesh.material);
+  }
 }

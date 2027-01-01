@@ -6,7 +6,8 @@ import { both, nothing } from './quests.ts';
 import type { Campaign, Outcome, Place } from './campaign.ts';
 
 /** The option of a place that is a trial now. -1 if none is. */
-export const trialOf = (c: Campaign, place: Place): number => c.kindOf(place).options.findIndex((_, i) => c.isTrial(place, i));
+export const trialOf = (c: Campaign, place: Place): number =>
+  c.kindOf(place).options.findIndex((_, i) => c.isTrial(place, i));
 
 /** The trial is over. `gain`: what the option brings, for those who pass. */
 export const settleTrial = (c: Campaign, place: Place, passed: boolean, gain: () => Outcome): Outcome =>

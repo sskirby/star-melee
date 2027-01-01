@@ -7,7 +7,9 @@ import { PropView } from './props.ts';
 import type { Drone, Projectile, World } from '../../sim/sim.ts';
 
 /** How far each jaw swings out from its place when it gapes, when it holds something, and when it comes home empty, in radians. */
-const GAPE = 0.55, GRIP = 0.12, SHUT = -0.22;
+const GAPE = 0.55,
+  GRIP = 0.12,
+  SHUT = -0.22;
 /** How fast the jaws move: the share of the way they go each second (see `approach`). */
 const SNAP = 22;
 

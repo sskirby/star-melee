@@ -9,23 +9,45 @@ import { SKILLS } from '../../../src/config/skill.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { readJson } from '../../support/helpers.ts';
 import { lose, online, atTheKraken } from './missions.set-up.ts';
-const loaded = loadConfig(readJson), { missions: { list } } = loaded;
+const loaded = loadConfig(readJson),
+  {
+    missions: { list },
+  } = loaded;
 const sides = ({ seating }: MatchFlow) => seating.crowd.map((c) => c.side);
 const all = (r: Room) => r.all((g) => g);
-const ready = (r: Room) => { for (const g of all(r)) g.online!.setReady(); r.settle(); };
+const ready = (r: Room) => {
+  for (const g of all(r)) g.online!.setReady();
+  r.settle();
+};
 /** Notes what each page's world is like after every step: what it was for this one at that step. */
 function hashesOf(r: Room): (g: MatchFlow, tick: number) => string | number {
   const seen = new Map(all(r).map((g) => [g as MatchFlow, new Map<number, string | number>()]));
   for (const g of all(r)) {
-    const hostTicks = g.online!.hostTicks!, was = hostTicks.onTick;
-    hostTicks.onTick = (t, a, b) => { was?.(t, a, b); seen.get(g)!.set(t, hashWorld(hostTicks.world)); };
+    const hostTicks = g.online!.hostTicks!,
+      was = hostTicks.onTick;
+    hostTicks.onTick = (t, a, b) => {
+      was?.(t, a, b);
+      seen.get(g)!.set(t, hashWorld(hostTicks.world));
+    };
   }
-  return (g, tick) => { const hash = seen.get(g)!.get(tick); assert.ok(hash !== undefined, `step ${tick} was seen`); return hash; };
+  return (g, tick) => {
+    const hash = seen.get(g)!.get(tick);
+    assert.ok(hash !== undefined, `step ${tick} was seen`);
+    return hash;
+  };
 }
-const alike = (r: Room) => { for (const g of all(r)) assert.deepEqual([g.seating.sides, g.seating.mission, sides(g), g.seating.fleets.map((f) => f.team)], [r.host.seating.sides, r.host.seating.mission, sides(r.host), r.host.seating.fleets.map((f) => f.team)]); };
+const alike = (r: Room) => {
+  for (const g of all(r))
+    assert.deepEqual(
+      [g.seating.sides, g.seating.mission, sides(g), g.seating.fleets.map((f) => f.team)],
+      [r.host.seating.sides, r.host.seating.mission, sides(r.host), r.host.seating.fleets.map((f) => f.team)],
+    );
+};
 
 /** These browsers were never here before. */
-function nothingSaved(): void { globalThis.localStorage = { getItem: () => null, setItem() {} } as unknown as Storage; }
+function nothingSaved(): void {
+  globalThis.localStorage = { getItem: () => null, setItem() {} } as unknown as Storage;
+}
 
 test('online everyone follows a host who never picked a mission', async () => {
   nothingSaved();
@@ -35,7 +57,10 @@ test('online everyone follows a host who never picked a mission', async () => {
   r.settle();
   alike(r);
   ready(r);
-  assert.deepEqual(r.all((g) => g.state), ['playing', 'playing']);
+  assert.deepEqual(
+    r.all((g) => g.state),
+    ['playing', 'playing'],
+  );
 });
 
 test('online a guest who never picked a mission can ask for PvE', async () => {
@@ -57,7 +82,10 @@ test('online the other team keeps its extra budget while the room looks at PvE',
   const before = r.host.seating.fleets.map((f) => f.budget);
   r.host.seating.setSides('pve');
   r.host.seating.setSides('teams');
-  assert.deepEqual(r.host.seating.fleets.map((f) => f.budget), before);
+  assert.deepEqual(
+    r.host.seating.fleets.map((f) => f.budget),
+    before,
+  );
 });
 
 test('online two teams are as they were, also after a mission', async () => {
@@ -107,7 +135,7 @@ test('online another mission asks everyone again whether they are ready', async 
   assert.equal(r.host.seating.crowd[1].ready, false);
 });
 
-test('online a ready that crosses a change of the mission doesn\'t count', async () => {
+test("online a ready that crosses a change of the mission doesn't count", async () => {
   const r = await online(2);
   r.host.seating.setMission({ id: 'storm' });
   r.guest.online!.setReady();
@@ -133,9 +161,13 @@ for (const { id } of shipped.missions.list) {
   });
 }
 
-test('online the host\'s computer flies the enemies', async () => {
-  const r = await atTheKraken(), pressed = new Set<number>();
-  for (let i = 0; i < 120; i++) { r.run(1); for (const keys of r.guest.online!.hostTicks!.inputs[2].values()) pressed.add(keys); }
+test("online the host's computer flies the enemies", async () => {
+  const r = await atTheKraken(),
+    pressed = new Set<number>();
+  for (let i = 0; i < 120; i++) {
+    r.run(1);
+    for (const keys of r.guest.online!.hostTicks!.inputs[2].values()) pressed.add(keys);
+  }
   assert.ok(pressed.size > 1, `keys ${[...pressed]}`);
 });
 
@@ -143,11 +175,13 @@ test('online the enemies are no players', async () => {
   assert.deepEqual((await atTheKraken()).guest.people(), [0, 1]);
 });
 
-for (const level of SKILLS) test(`online the enemies of a mission on ${level} fly as well as its level says`, async () => {
-  const r = await atTheKraken(level), { skill } = list[1].levels[SKILLS.indexOf(level)];
-  r.run(10);
-  assert.equal(r.host.online!.melee!.pilots[2]!.skill, skill);
-});
+for (const level of SKILLS)
+  test(`online the enemies of a mission on ${level} fly as well as its level says`, async () => {
+    const r = await atTheKraken(level),
+      { skill } = list[1].levels[SKILLS.indexOf(level)];
+    r.run(10);
+    assert.equal(r.host.online!.melee!.pilots[2]!.skill, skill);
+  });
 
 test('online another mission is no rematch', async () => {
   const r = await atTheKraken();
@@ -175,9 +209,9 @@ for (const [what, file, tweak] of [
   });
 }
 
-test('online a guest\'s own tweaks to the missions are not in use', async () => {
+test("online a guest's own tweaks to the missions are not in use", async () => {
   const r = await room({ guest: { 'config/missions.json': { list: list.slice(1) } } });
-  r.settleTo(() => r.guest.online!.settled, 'the guest has the host\'s config');
+  r.settleTo(() => r.guest.online!.settled, "the guest has the host's config");
   r.host.setMode('melee');
   r.host.seating.setSides('pve');
   r.settle();
@@ -201,7 +235,10 @@ test('online who comes in the middle of a mission sees it as it is', async () =>
   r.settle();
   r.run(20);
   const g = all(r).at(-1)!;
-  assert.deepEqual([g.state, g.seating.sides, g.melee.mission?.id, g.world!.sides.join()], ['playing', 'pve', 'kraken', r.host.world!.sides.join()]);
+  assert.deepEqual(
+    [g.state, g.seating.sides, g.melee.mission?.id, g.world!.sides.join()],
+    ['playing', 'pve', 'kraken', r.host.world!.sides.join()],
+  );
 });
 
 test('online a mission that was won is so for everyone, and they can go again', async () => {
@@ -218,14 +255,42 @@ test('online a mission that was won is so for everyone, and they can go again', 
   for (const g of all(r)) assert.deepEqual([g.state, g.melee.mission?.id], ['playing', 'kraken']);
 });
 
-for (const [name, id, state] of [['a guest flies the mission that the host starts', 'kraken', 'playing'], ['a guest stays out of a mission that there isn\'t', 'x', 'menu']]) {
+for (const [name, id, state] of [
+  ['a guest flies the mission that the host starts', 'kraken', 'playing'],
+  ["a guest stays out of a mission that there isn't", 'x', 'menu'],
+]) {
   test(`online ${name}`, async () => {
     const r = await online(2);
-    r.guest.online!.receive({ type: 'match', start: { ...startOf(r), mission: { id, level: 'easy' } }, duels: [], n: 0, p: false, by: -1, goes: 0, ended: false, round: 1, tally: [0], you: 1 } as never);
+    r.guest.online!.receive({
+      type: 'match',
+      start: { ...startOf(r), mission: { id, level: 'easy' } },
+      duels: [],
+      n: 0,
+      p: false,
+      by: -1,
+      goes: 0,
+      ended: false,
+      round: 1,
+      tally: [0],
+      you: 1,
+    } as never);
     assert.equal(r.guest.state, state);
   });
 }
 function startOf(r: Room) {
-  const { pilotInfo } = r.host.online!.melee!, [{ team }] = r.host.seating.fleets, { net } = r.host.config;
-  return { seed: 1, mode: 'melee', ships: team.slice(0, 2), teams: [team], arena: r.host.arena, delayTicks: 3, tune: net, hashEvery: 60, countdown: 0, pilots: pilotInfo };
+  const { pilotInfo } = r.host.online!.melee!,
+    [{ team }] = r.host.seating.fleets,
+    { net } = r.host.config;
+  return {
+    seed: 1,
+    mode: 'melee',
+    ships: team.slice(0, 2),
+    teams: [team],
+    arena: r.host.arena,
+    delayTicks: 3,
+    tune: net,
+    hashEvery: 60,
+    countdown: 0,
+    pilots: pilotInfo,
+  };
 }

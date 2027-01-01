@@ -14,11 +14,15 @@ import { readJson } from '../../support/helpers.ts';
 import { battle, beside, atGate, beat } from '../sim/tug.set-up.ts';
 import { TOW_JOB, atWreck, theyTowed, changed } from './tug.set-up.ts';
 
-const loaded = loadConfig(readJson), { ships, game } = loaded, campaign = campaignRules(loaded), spec = campaign.tugs;
+const loaded = loadConfig(readJson),
+  { ships, game } = loaded,
+  campaign = campaignRules(loaded),
+  spec = campaign.tugs;
 const end = (w: World) => run(w, w.game.match.endDelay + 0.1);
 
 test('losing the ship that tows it lets it go for others to grab', () => {
-  const w = battle(), [a, , c] = w.ships;
+  const w = battle(),
+    [a, , c] = w.ships;
   beside(w, a);
   run(w, 0.1);
   w.arena.place(c, w.hulk.x + 100, w.hulk.y);
@@ -45,7 +49,16 @@ test('beating the others wins too, and once it is decided the wreck changes noth
 function wonTug() {
   const { c, y } = atWreck();
   c.act(0);
-  const metal = c.state.metal, count = c.state.fleet.length, came = c.settle([[8, 8, 8], [9, 9]], 3, true);
+  const metal = c.state.metal,
+    count = c.state.fleet.length,
+    came = c.settle(
+      [
+        [8, 8, 8],
+        [9, 9],
+      ],
+      3,
+      true,
+    );
   return { c, y, metal, count, came };
 }
 
@@ -86,16 +99,30 @@ test('a wreck that the others tow away is gone from the map', () => {
 test('if they tow it away as our last ship is lost, the ark falls back', () => {
   const { c, y } = atWreck();
   c.act(0);
-  c.settle([[0, 0, 0], [9, 9]], 3, false, 0, [], true);
+  c.settle(
+    [
+      [0, 0, 0],
+      [9, 9],
+    ],
+    3,
+    false,
+    0,
+    [],
+    true,
+  );
   assert.ok(hexDistance(c.state.ark, y) > 0);
   assert.equal(c.state.fleet.length, 0);
 });
 
 test('at a place no wreck falls, and what lies in wait in the terrain leaves it alone', () => {
-  const { c } = atWreck(changed({ tug: { falls: true } })), waits = campaign.terrain.find((t) => t.battle?.ambush)!;
+  const { c } = atWreck(changed({ tug: { falls: true } })),
+    waits = campaign.terrain.find((t) => t.battle?.ambush)!;
   c.state.terrain = [{ kind: waits.id, hexes: [{ ...c.state.ark }] }];
   c.act(0);
-  assert.deepEqual([c.battle!.tug, c.battle!.ambush, c.battle!.seats.some((s) => s.arrives)], [{ side: 0, spec }, undefined, false]);
+  assert.deepEqual(
+    [c.battle!.tug, c.battle!.ambush, c.battle!.seats.some((s) => s.arrives)],
+    [{ side: 0, spec }, undefined, false],
+  );
 });
 
 test('a tow job with a time to last, as a mod may have it, is about that, and is won by beating them too', () => {
@@ -105,7 +132,10 @@ test('a tow job with a time to last, as a mod may have it, is about that, and is
   c.state.quests = [TOW_JOB(c)];
   c.fightFor(questsOf(c)[0]);
   assert.equal(c.battle!.tug, undefined);
-  assert.deepEqual(c.settle([[8, 8, 8], [0]], 3, false).quests?.map((q) => q.how), ['done']);
+  assert.deepEqual(
+    c.settle([[8, 8, 8], [0]], 3, false).quests?.map((q) => q.how),
+    ['done'],
+  );
 });
 
 test('the tow job: find the ship, tow it out, and it is yours, or it is gone', () => {
@@ -118,13 +148,17 @@ test('the tow job: find the ship, tow it out, and it is yours, or it is gone', (
     assert.ok(stepOf(c, q).fight!.guards.tug!.falls);
     assert.ok(c.fightFor(q));
     assert.deepEqual(c.battle!.tug, { side: 0, spec, falls: true });
-    const n = c.state.fleet.length, came = c.settle([[8, 8, 8], saved ? [9] : [0]], 3, saved);
+    const n = c.state.fleet.length,
+      came = c.settle([[8, 8, 8], saved ? [9] : [0]], 3, saved);
     assert.equal(c.state.fleet.length, n + (saved ? 1 : 0), 'beating the guard is not enough');
-    assert.deepEqual(came.quests?.map((one) => one.how), [saved ? 'done' : 'failed']);
+    assert.deepEqual(
+      came.quests?.map((one) => one.how),
+      [saved ? 'done' : 'failed'],
+    );
   }
 });
 
-test('computers fly the campaign\'s own battle for it to its end', () => {
+test("computers fly the campaign's own battle for it to its end", () => {
   const { c } = atWreck();
   c.act(0);
   assert.ok(worldOf(game, c.battle!).hulks.length);

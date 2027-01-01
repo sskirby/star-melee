@@ -37,8 +37,14 @@ const ZONES = { flak: FlakView, fire: FireView, storm: StormView, tear: TearView
 const VIEWS: { [K in Thing['kind']]: Drawn<Extract<Thing, { kind: K }>> } = {
   ship: { view: (host, e) => new ShipView(host, e), from: (e) => [e.player, e.nth] },
   asteroid: { view: (host, e) => new AsteroidView(host, e), from: (e) => [e.r] },
-  projectile: { view: (host, e) => (e.look === 'claw' ? new ClawView(host, e) : new PropView(host, e)), from: (e) => [e.look, shotSize(e), launcherOf(e).id] },
-  drone: { view: (host, e) => (e.type === 'decoy' ? new DecoyView(host, e) : new PropView(host, e)), from: (e) => [e.type, e.r, launcherOf(e).id] },
+  projectile: {
+    view: (host, e) => (e.look === 'claw' ? new ClawView(host, e) : new PropView(host, e)),
+    from: (e) => [e.look, shotSize(e), launcherOf(e).id],
+  },
+  drone: {
+    view: (host, e) => (e.type === 'decoy' ? new DecoyView(host, e) : new PropView(host, e)),
+    from: (e) => [e.type, e.r, launcherOf(e).id],
+  },
   well: { view: (host, e) => new WellView(host, e), from: (e) => [e.color, e.radius, e.r] },
   zone: { view: (host, e) => new (ZONES[e.look] ?? StormView)(host, e), from: (e) => [e.look, e.color, e.radius] },
   wall: { view: (host, e) => new WallView(host, e), from: (e) => [e.color, e.dx, e.dy] },
@@ -54,7 +60,7 @@ const VIEWS: { [K in Thing['kind']]: Drawn<Extract<Thing, { kind: K }>> } = {
   ward: { view: (host, e) => new WardView(host, e), from: (e) => [e.r, e.look.id] },
 };
 /** How this thing is drawn: undefined for a kind that only another browser's world could hold. */
-const drawn = (e: Thing) => (Object.hasOwn(VIEWS, e.kind) ? VIEWS[e.kind] as Drawn<Thing> : undefined);
+const drawn = (e: Thing) => (Object.hasOwn(VIEWS, e.kind) ? (VIEWS[e.kind] as Drawn<Thing>) : undefined);
 
 /** Build the view for something that has just appeared. */
 export function makeView(host: ViewHost, e: Thing): EntityView<Thing> {
@@ -64,4 +70,4 @@ export function makeView(host: ViewHost, e: Thing): EntityView<Thing> {
 }
 
 /** What the view of `e` is built from (Drawn.from), to compare with another's. */
-export const builtFrom = (e: Thing): string => [e.kind, ...drawn(e)?.from(e) ?? []].join();
+export const builtFrom = (e: Thing): string => [e.kind, ...(drawn(e)?.from(e) ?? [])].join();

@@ -16,8 +16,26 @@ import type { CentralBodyKind } from '../../src/config/types.ts';
 Object.assign(globalThis, { ImageData: class {} });
 
 /** A melee whose first body is of one kind and the next of another, a moment after a ship was lost: the first such fight, after `skip` others. */
-async function afterLoss({ from = 'star', to = 'planet', armed = false, skip = 0 }: { from?: CentralBodyKind; to?: CentralBodyKind; armed?: boolean; skip?: number } = {}) {
-  const { game: k } = await openGame(armed ? { tweaks: { 'config/game.json': { centralBody: { minefield: { share: 1 }, defensePlatforms: { perPlanet: 2 } } } } } : {});
+async function afterLoss({
+  from = 'star',
+  to = 'planet',
+  armed = false,
+  skip = 0,
+}: {
+  from?: CentralBodyKind;
+  to?: CentralBodyKind;
+  armed?: boolean;
+  skip?: number;
+} = {}) {
+  const { game: k } = await openGame(
+    armed
+      ? {
+          tweaks: {
+            'config/game.json': { centralBody: { minefield: { share: 1 }, defensePlatforms: { perPlanet: 2 } } },
+          },
+        }
+      : {},
+  );
   k.setMode('melee');
   k.setArena({ changing: true });
   for (let seed = 1; ; seed++) {
@@ -29,11 +47,25 @@ async function afterLoss({ from = 'star', to = 'planet', armed = false, skip = 0
   k.startsIn = 0;
   k.setRendering(true);
   /** (Nobody else is lost meanwhile: made safe on every tick, as an ability that does so for a moment ends it.) */
-  const play = (seconds: number) => { for (let i = 0; i < Math.round(seconds * 60); i++) { for (const s of k.world!.ships) { s.invuln = 99; s.crew = Math.max(s.crew, 1); } k.tick(1 / 60); } };
+  const play = (seconds: number) => {
+    for (let i = 0; i < Math.round(seconds * 60); i++) {
+      for (const s of k.world!.ships) {
+        s.invuln = 99;
+        s.crew = Math.max(s.crew, 1);
+      }
+      k.tick(1 / 60);
+    }
+  };
   return { k, w: k.world!, r: k.renderer, play };
 }
 const linesOf = (v: CentralBodyView) => v.reveal.line.value / v.obj.scale.x / v.body.radius;
-const shadersOf = (v: CentralBodyView) => { const all: ShaderMaterial[] = []; v.obj.traverse((o) => { if (o instanceof Mesh && o.material instanceof ShaderMaterial) all.push(o.material); }); return all; };
+const shadersOf = (v: CentralBodyView) => {
+  const all: ShaderMaterial[] = [];
+  v.obj.traverse((o) => {
+    if (o instanceof Mesh && o.material instanceof ShaderMaterial) all.push(o.material);
+  });
+  return all;
+};
 
 test('halfway both bodies are there, on two sides of the same line', async () => {
   const { r, play } = await afterLoss();
@@ -43,11 +75,16 @@ test('halfway both bodies are there, on two sides of the same line', async () =>
   assert.ok(Math.abs(a - b) < 1e-6);
 });
 
-for (const [from, to] of [['star', 'planet'], ['planet', 'blackHole'], ['blackHole', 'star']] as const) test(`every part of both is cut off along the line (${from} to ${to})`, async () => {
-  const { r, play } = await afterLoss({ from, to });
-  play(1);
-  for (const v of r.bodies) for (const m of shadersOf(v)) assert.equal(m.uniforms.revealLine, v.reveal.line);
-});
+for (const [from, to] of [
+  ['star', 'planet'],
+  ['planet', 'blackHole'],
+  ['blackHole', 'star'],
+] as const)
+  test(`every part of both is cut off along the line (${from} to ${to})`, async () => {
+    const { r, play } = await afterLoss({ from, to });
+    play(1);
+    for (const v of r.bodies) for (const m of shadersOf(v)) assert.equal(m.uniforms.revealLine, v.reveal.line);
+  });
 
 test('halfway through the change, the line is at the middle of the body', async () => {
   const { k, w, r, play } = await afterLoss();
@@ -75,7 +112,8 @@ test('the old body is freed once it is gone', async () => {
 test('the rings of its pull fade as it goes', async () => {
   const { r, play } = await afterLoss();
   play(0.1);
-  const { material } = r.bodies[0].gravityRings.children[0] as Mesh<never, MeshBasicMaterial>, whole = material.opacity;
+  const { material } = r.bodies[0].gravityRings.children[0] as Mesh<never, MeshBasicMaterial>,
+    whole = material.opacity;
   play(1.4);
   assert.ok(material.opacity < whole * 0.7);
 });
@@ -91,10 +129,15 @@ test('sparks bounce off the body as big as it is at that moment', async () => {
 test('it grows and its line moves between two steps too', async () => {
   const { w, play } = await afterLoss();
   play(1);
-  const between = new BetweenSteps(w), before = [w.centralBody.r, w.bodyChange!.since];
+  const between = new BetweenSteps(w),
+    before = [w.centralBody.r, w.bodyChange!.since];
   w.step();
   const after = [w.centralBody.r, w.bodyChange!.since];
-  between.draw(0.5, () => [w.centralBody.r, w.bodyChange!.since].forEach((x, i) => assert.ok(Math.abs(x - (before[i] + after[i]) / 2) < 1e-9)));
+  between.draw(0.5, () =>
+    [w.centralBody.r, w.bodyChange!.since].forEach((x, i) =>
+      assert.ok(Math.abs(x - (before[i] + after[i]) / 2) < 1e-9),
+    ),
+  );
   assert.deepEqual([w.centralBody.r, w.bodyChange!.since], after);
 });
 
@@ -106,8 +149,12 @@ for (const what of ['mines', 'platforms'] as const) {
   const launched = async (seconds: number) => {
     const { w, r, play } = await afterLoss({ armed: true });
     play(seconds);
-    const [e] = w[what], { obj } = r.views.get(e.id)!, rings: Mesh<RingGeometry, MeshBasicMaterial>[] = [];
-    obj.traverse((o) => { if (o instanceof Mesh && o.geometry instanceof RingGeometry) rings.push(o); });
+    const [e] = w[what],
+      { obj } = r.views.get(e.id)!,
+      rings: Mesh<RingGeometry, MeshBasicMaterial>[] = [];
+    obj.traverse((o) => {
+      if (o instanceof Mesh && o.geometry instanceof RingGeometry) rings.push(o);
+    });
     return { e, r, obj, flame: obj.children.at(-1)!, ring: rings[0].material.opacity, play };
   };
 
@@ -140,11 +187,18 @@ for (const what of ['mines', 'platforms'] as const) {
   });
 
   test(`the sparks of ${what} come from the flame`, async () => {
-    const { e, r, obj, flame, play } = await launched(2.5), sparks: { x: number; y: number }[] = [];
-    r.spawnParticles = (x, y) => { sparks.push({ x: x - e.x, y: y - e.y }); };
+    const { e, r, obj, flame, play } = await launched(2.5),
+      sparks: { x: number; y: number }[] = [];
+    r.spawnParticles = (x, y) => {
+      sparks.push({ x: x - e.x, y: y - e.y });
+    };
     play(1 / 60);
-    const { x, y } = flame.position, size = obj.scale.x;
-    assert.ok(sparks.some((s) => Math.hypot(s.x - x * size, s.y - y * size) < 0.5), JSON.stringify(sparks));
+    const { x, y } = flame.position,
+      size = obj.scale.x;
+    assert.ok(
+      sparks.some((s) => Math.hypot(s.x - x * size, s.y - y * size) < 0.5),
+      JSON.stringify(sparks),
+    );
   });
 
   test(`the ring round ${what} is faint until they are armed`, async () => {
@@ -164,20 +218,25 @@ async function rocks(bend: boolean) {
 }
 
 test('a ring spreads as far as the asteroids have begun to bend', async () => {
-  const { w, r, play } = await rocks(true), ring = r.bendRing.obj;
+  const { w, r, play } = await rocks(true),
+    ring = r.bendRing.obj;
   play(0.5);
   assert.equal(ring.visible, true);
   assert.ok(Math.abs(ring.scale.x - waveReach(w)!) < 10, `${ring.scale.x}`);
 });
 
 test('it is faint, and fades as it goes', async () => {
-  const { r, play } = await rocks(true), { material } = r.bendRing.obj, near = material.opacity;
+  const { r, play } = await rocks(true),
+    { material } = r.bendRing.obj,
+    near = material.opacity;
   play(1);
   assert.ok(near < 0.25 && material.opacity < near * 0.8, `${near}, then ${material.opacity}`);
 });
 
 test('it goes on until it has reached every corner of the arena', async () => {
-  const { w, r, play } = await rocks(true), ring = r.bendRing.obj, all = w.arena.farthest / w.game.asteroids.bend.waveSpeed;
+  const { w, r, play } = await rocks(true),
+    ring = r.bendRing.obj,
+    all = w.arena.farthest / w.game.asteroids.bend.waveSpeed;
   play(all - 1);
   assert.equal(ring.visible, true);
   play(1);

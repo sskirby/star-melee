@@ -10,7 +10,9 @@ import { fail, readArguments } from './ask.ts';
 import { isDone, loadEntries, spentOn } from './entries.ts';
 
 const { folder } = await readArguments();
-const run = (file: string, given: string[], env?: NodeJS.ProcessEnv) => spawnSync(process.execPath, [fileURLToPath(new URL(file, import.meta.url)), ...given], { stdio: 'inherit', env }).status;
+const run = (file: string, given: string[], env?: NodeJS.ProcessEnv) =>
+  spawnSync(process.execPath, [fileURLToPath(new URL(file, import.meta.url)), ...given], { stdio: 'inherit', env })
+    .status;
 
 let left: number;
 do {
@@ -21,4 +23,6 @@ do {
   if (asked === 3) fail('Nobody answered. To go on, start it again');
   left = (await loadEntries(folder)).filter((e) => !isDone(e)).length;
 } while (left);
-console.log(`Done, for $${spentOn(await loadEntries(folder)).toFixed(2)}. The pilots are in ${folder}/final. To rate them: node pilots/run.ts ${folder}/final/*.js --rated`);
+console.log(
+  `Done, for $${spentOn(await loadEntries(folder)).toFixed(2)}. The pilots are in ${folder}/final. To rate them: node pilots/run.ts ${folder}/final/*.js --rated`,
+);

@@ -21,16 +21,29 @@ const BURNT_SHOT_SIZE = 22;
 /** The hazard a match's central body has, if any (stars flare, black holes jet). */
 export function makeHazard(world: World): Hazard | null {
   const kind = world.theme.centralBody.kind;
-  const cfg = kind === 'star' ? world.game.centralBody.solarFlares : kind === 'blackHole' ? world.game.centralBody.ionJets : undefined;
+  const cfg =
+    kind === 'star'
+      ? world.game.centralBody.solarFlares
+      : kind === 'blackHole'
+        ? world.game.centralBody.ionJets
+        : undefined;
   if (!cfg) return null;
   const calm = world.rng.range(cfg.interval[0], cfg.interval[1]);
   return {
-    id: world.nextId++, kind: 'hazard', type: kind === 'star' ? 'flare' : 'jets',
-    x: world.centralBody.x, y: world.centralBody.y,
-    phase: 'calm', t: calm, duration: calm,
+    id: world.nextId++,
+    kind: 'hazard',
+    type: kind === 'star' ? 'flare' : 'jets',
+    x: world.centralBody.x,
+    y: world.centralBody.y,
+    phase: 'calm',
+    t: calm,
+    duration: calm,
     // A flare picks its direction when it starts to build; the jets' axis starts anywhere and turns.
     angle: kind === 'star' ? radians(0) : normAngle(world.rng() * FULL_TURN),
-    front: 0, caught: [], color: cfg.color, alive: true,
+    front: 0,
+    caught: [],
+    color: cfg.color,
+    alive: true,
   };
 }
 
@@ -44,14 +57,19 @@ export function reachIn(arena: { width: number; height: number }, reach: number)
   return Math.min(reach, Math.min(arena.width, arena.height) / 2);
 }
 
-function flareConfig(world: World): SolarFlareConfig { return world.game.centralBody.solarFlares!; }
-function jetConfig(world: World): IonJetConfig { return world.game.centralBody.ionJets!; }
+function flareConfig(world: World): SolarFlareConfig {
+  return world.game.centralBody.solarFlares!;
+}
+function jetConfig(world: World): IonJetConfig {
+  return world.game.centralBody.ionJets!;
+}
 
 /** Move every hazard on by one step: phases, the flare's front, the jets' turning axis. */
 export function updateHazards(world: World): void {
   for (const h of world.hazards) {
     const cfg = h.type === 'flare' ? flareConfig(world) : jetConfig(world);
-    if (h.type === 'jets') h.angle = normAngle(turned(h.angle, turnIn(jetConfig(world).precessionDegreesPerSecond, world.dt)));
+    if (h.type === 'jets')
+      h.angle = normAngle(turned(h.angle, turnIn(jetConfig(world).precessionDegreesPerSecond, world.dt)));
     if (h.phase === 'firing' && h.type === 'jets') burnUp(world, h);
     if (h.phase === 'firing' && h.type === 'flare') {
       const f = flareConfig(world);
@@ -63,7 +81,10 @@ export function updateHazards(world: World): void {
     }
     h.t -= world.dt;
     if (h.t > 0) continue;
-    if (h.phase === 'firing') { calm(world, h); continue; }
+    if (h.phase === 'firing') {
+      calm(world, h);
+      continue;
+    }
     const phase = h.phase === 'calm' ? 'warning' : 'firing';
     if (phase === 'warning') {
       // A flare can erupt anywhere round the star; the jets keep to their axis.
@@ -73,9 +94,24 @@ export function updateHazards(world: World): void {
       h.front = world.centralBody.r;
       h.caught = [];
       // A flare lasts as long as its front takes to cross its reach.
-      setPhase(h, phase, h.type === 'jets' ? jetConfig(world).duration : (reachIn(world.arena, flareConfig(world).reach) - h.front) / flareConfig(world).speed);
+      setPhase(
+        h,
+        phase,
+        h.type === 'jets'
+          ? jetConfig(world).duration
+          : (reachIn(world.arena, flareConfig(world).reach) - h.front) / flareConfig(world).speed,
+      );
     }
-    world.emit({ type: 'hazard', hazard: h.type, phase, angle: h.angle, time: h.duration, x: h.x, y: h.y, color: h.color });
+    world.emit({
+      type: 'hazard',
+      hazard: h.type,
+      phase,
+      angle: h.angle,
+      time: h.duration,
+      x: h.x,
+      y: h.y,
+      color: h.color,
+    });
   }
 }
 
@@ -101,7 +137,8 @@ function catchInFlare(world: World, h: Hazard, f: SolarFlareConfig): void {
 
 /** Whether the front of an erupting flare is passing over `b`. */
 function inFlareFront(world: World, h: Hazard, b: Point & { r: number }): boolean {
-  const d = world.arena.distance(h, b), f = flareConfig(world);
+  const d = world.arena.distance(h, b),
+    f = flareConfig(world);
   const depth = Math.max(f.thickness, f.speed * world.dt); // at least as far as it moves in a step, so that it skips nothing
   return d + b.r >= h.front - depth && d - b.r <= h.front && inFlareWedge(world, h, b, b.r);
 }
@@ -111,11 +148,20 @@ function inFlareFront(world: World, h: Hazard, b: Point & { r: number }): boolea
  * or not, and every limpet on a hull. The bomb doesn't go off, so that a hazard hurts no ship. The crew aboard a drone is lost with it.
  */
 function burnUp(world: World, h: Hazard): void {
-  const caught = (b: Point & { r: number }) => (h.type === 'flare' ? inFlareFront(world, h, b) : inHazardPath(world, h, b, b.r));
+  const caught = (b: Point & { r: number }) =>
+    h.type === 'flare' ? inFlareFront(world, h, b) : inHazardPath(world, h, b, b.r);
   for (const p of world.projectiles) {
     if (!isLoose(p) || !p.shootable || !caught(p)) continue;
     p.alive = false;
-    world.emit({ type: 'explosion', x: p.x, y: p.y, size: BURNT_SHOT_SIZE, color: h.color, debris: true, what: 'shot' });
+    world.emit({
+      type: 'explosion',
+      x: p.x,
+      y: p.y,
+      size: BURNT_SHOT_SIZE,
+      color: h.color,
+      debris: true,
+      what: 'shot',
+    });
   }
   for (const d of world.drones) if (d.alive && caught(d)) killDrone(world, d, true);
   for (const s of world.ships) if (s.alive) dropLimpets(world, s, caught);
@@ -134,8 +180,13 @@ export function inFlareWedge(world: World, h: Hazard, p: Point, radius: number):
  * on every side, for a pilot who wants room to spare.
  */
 export function inHazardPath(world: World, h: Hazard, p: Point, radius: number, margin = 0): boolean {
-  if (h.type === 'flare') return world.arena.distance(h, p) - radius <= reachIn(world.arena, flareConfig(world).reach) + margin && inFlareWedge(world, h, p, radius + margin);
-  const j = jetConfig(world), reach = reachIn(world.arena, j.reach);
+  if (h.type === 'flare')
+    return (
+      world.arena.distance(h, p) - radius <= reachIn(world.arena, flareConfig(world).reach) + margin &&
+      inFlareWedge(world, h, p, radius + margin)
+    );
+  const j = jetConfig(world),
+    reach = reachIn(world.arena, j.reach);
   return jetRays(world, h).some((ray) => {
     const along = ray.along(p);
     return along > 0 && along - radius <= reach + margin && ray.aside(p) - radius <= j.width / 2 + margin;
@@ -155,7 +206,8 @@ function jetRays(world: World, h: Hazard): Ray[] {
 export function addJetPush(world: World, p: Point, acc: { ax: number; ay: number }): void {
   for (const h of world.hazards) {
     if (h.type !== 'jets' || h.phase !== 'firing') continue;
-    const j = jetConfig(world), reach = reachIn(world.arena, j.reach);
+    const j = jetConfig(world),
+      reach = reachIn(world.arena, j.reach);
     for (const ray of jetRays(world, h)) {
       const along = ray.along(p);
       if (along <= 0 || along >= reach || ray.aside(p) > j.width / 2) continue;

@@ -19,8 +19,12 @@ const IDLE = [unpackInput(0), unpackInput(0)];
 
 /** The game's renderer, as big as the box that its canvas is in. */
 class BoxedRenderer extends Renderer {
-  private get box(): HTMLElement { return this.canvas.parentElement!; }
-  override get windowHeight(): number { return this.box.clientHeight; }
+  private get box(): HTMLElement {
+    return this.canvas.parentElement!;
+  }
+  override get windowHeight(): number {
+    return this.box.clientHeight;
+  }
   override resize(): void {
     const { clientWidth: w, clientHeight: h } = this.box;
     if (!w || !h) return;
@@ -53,7 +57,9 @@ export class ArenaPlayer {
     this.renderer = new BoxedRenderer(canvas, config.game);
     const box = canvas.parentElement!;
     new ResizeObserver(() => this.renderer.resize()).observe(box);
-    new IntersectionObserver(([entry]) => { this.inSight = entry.isIntersecting; }).observe(box);
+    new IntersectionObserver(([entry]) => {
+      this.inSight = entry.isIntersecting;
+    }).observe(box);
   }
 
   /** Show this fight from its start. `skills`: how well each seat's computer pilot flies, if one flies there. */
@@ -70,7 +76,10 @@ export class ArenaPlayer {
 
   pause(): void {
     if (!this.replay) return;
-    if (this.ended) { this.seek(0); this.replay.paused = false; } else this.replay.paused = !this.replay.paused;
+    if (this.ended) {
+      this.seek(0);
+      this.replay.paused = false;
+    } else this.replay.paused = !this.replay.paused;
     this.onChange();
   }
 
@@ -82,7 +91,9 @@ export class ArenaPlayer {
   }
 
   /** The timeline was taken hold of, or let go. */
-  hold(held: boolean): void { if (this.replay) this.replay.held = held; }
+  hold(held: boolean): void {
+    if (this.replay) this.replay.held = held;
+  }
 
   /** Play from now on. */
   start(): void {
@@ -92,7 +103,10 @@ export class ArenaPlayer {
       if (this.inSight) this.tick(dt);
       requestAnimationFrame(frame);
     };
-    requestAnimationFrame((now) => { this.last = now; frame(now); });
+    requestAnimationFrame((now) => {
+      this.last = now;
+      frame(now);
+    });
   }
 
   /** `dt` seconds have passed. */
@@ -109,12 +123,16 @@ export class ArenaPlayer {
       replay.land((seconds) => renderer.runOn(world, seconds));
       renderer.updateCamera(world, 0, true);
       this.acc = this.since = 0;
-    } else if (replay.still) renderer.shake = 0; // (or it would shake on for as long as nothing passes)
+    } else if (replay.still)
+      renderer.shake = 0; // (or it would shake on for as long as nothing passes)
     else {
       this.acc += dt;
       for (; this.acc >= world.dt && this.since < AFTERMATH; this.acc -= world.dt) {
         if (!replay.over) replay.advance();
-        else if (this.ended) { world.step(IDLE); this.since += world.dt; }
+        else if (this.ended) {
+          world.step(IDLE);
+          this.since += world.dt;
+        }
       }
       if (this.since >= AFTERMATH) this.acc = world.dt; // (nothing moves any more: drawn where its last step took it)
       passed = dt; // (after the end too: the last explosion still fades)

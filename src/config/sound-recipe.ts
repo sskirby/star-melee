@@ -58,7 +58,13 @@ export interface Voice {
   /** Seconds the `freq` sweep takes (default: the whole layer), then it holds: a fast "pew" drop. */
   sweep?: Duration;
   /** `sweep`: seconds the cutoff sweep takes; `lfo`: cutoff wobble, `depth` in cents (1200 = an octave each way). */
-  filter?: { type?: BiquadFilterType; freq?: Freq; q?: Amount; sweep?: Duration; lfo?: { rate?: Amount; depth?: Amount } };
+  filter?: {
+    type?: BiquadFilterType;
+    freq?: Freq;
+    q?: Amount;
+    sweep?: Duration;
+    lfo?: { rate?: Amount; depth?: Amount };
+  };
   /** Ring modulation: multiply by an oscillator at `freq` (or `ratio` x the pitch); `mix` 0 to 1. Metallic, robotic, bell-like. */
   ring?: { freq?: Freq; ratio?: Amount; mix?: Amount; wave?: Wave };
   /** Bitcrush: round the wave to this many bits (2 is harsh, 6 is a light grit). */
@@ -128,7 +134,12 @@ export interface ReverbSettings {
   volume: Amount;
 }
 
-export interface MasterSettings { lowpass: Amount; bassBoost: Amount; compressor: boolean; reverb: ReverbSettings | false }
+export interface MasterSettings {
+  lowpass: Amount;
+  bassBoost: Amount;
+  compressor: boolean;
+  reverb: ReverbSettings | false;
+}
 
 /** config/sound.json. */
 export interface SoundSettings {

@@ -19,7 +19,10 @@ export function openGpu(options: THREE.WebGLRendererParameters): THREE.WebGLRend
   try {
     return reportShaders(new THREE.WebGLRenderer(options));
   } catch (cause) {
-    throw new NoWebGLError('This browser can\'t show 3D graphics (WebGL 2), which the game needs. Turn on hardware acceleration in the browser\'s settings and restart it, or try another browser.', { cause });
+    throw new NoWebGLError(
+      "This browser can't show 3D graphics (WebGL 2), which the game needs. Turn on hardware acceleration in the browser's settings and restart it, or try another browser.",
+      { cause },
+    );
   }
 }
 
@@ -34,8 +37,12 @@ function nameOf(gl: Gl): string {
 /** What the driver says of this shader if it doesn't compile: which it is, its words and the first line of code that they are about. */
 function faultOf(gl: Gl, shader: WebGLShader): string | null {
   if (gl.getShaderParameter(shader, gl.COMPILE_STATUS)) return null;
-  const code = gl.getShaderSource(shader) ?? '', says = gl.getShaderInfoLog(shader)?.trim() || 'The driver does not say why.';
-  const name = ['SHADER_TYPE', 'SHADER_NAME'].map((what) => new RegExp(`#define ${what} (.*)`).exec(code)?.[1]).filter(Boolean).join(' '); // (three.js writes them there)
+  const code = gl.getShaderSource(shader) ?? '',
+    says = gl.getShaderInfoLog(shader)?.trim() || 'The driver does not say why.';
+  const name = ['SHADER_TYPE', 'SHADER_NAME']
+    .map((what) => new RegExp(`#define ${what} (.*)`).exec(code)?.[1])
+    .filter(Boolean)
+    .join(' '); // (three.js writes them there)
   const line = Number(/ERROR: \d+:(\d+)/.exec(says)?.[1]);
   return `${name}: ${says.slice(0, MOST_WORDS)}${line ? `\nLine ${line}: ${code.split('\n')[line - 1]?.trim()}` : ''}`;
 }
@@ -45,7 +52,11 @@ const reported = new Set<string>();
 export function reportShaders(renderer: THREE.WebGLRenderer): THREE.WebGLRenderer {
   renderer.debug.onShaderError = (gl, program, vertex, fragment) => {
     if (gl.isContextLost()) return; // (then none compiles, and all are built again)
-    const fault = [vertex, fragment].map((s) => faultOf(gl, s)).filter(Boolean).join('\n') || `Not linked: ${gl.getProgramInfoLog(program)?.trim().slice(0, MOST_WORDS)}`;
+    const fault =
+      [vertex, fragment]
+        .map((s) => faultOf(gl, s))
+        .filter(Boolean)
+        .join('\n') || `Not linked: ${gl.getProgramInfoLog(program)?.trim().slice(0, MOST_WORDS)}`;
     const what = `A shader does not compile. ${fault}`;
     console.error(what);
     if (reported.has(what) || reported.size >= MOST_SHADERS) return;
@@ -95,6 +106,14 @@ export class GpuWatch {
   private readonly wait = (): void => {
     clearTimeout(this.timer);
     if (!this.isLost || document.hidden) return;
-    this.timer = setTimeout(() => reportError(new Error('The graphics card dropped the page, and the picture did not come back'), {}, 'picture-lost'), GIVE_UP_MS);
+    this.timer = setTimeout(
+      () =>
+        reportError(
+          new Error('The graphics card dropped the page, and the picture did not come back'),
+          {},
+          'picture-lost',
+        ),
+      GIVE_UP_MS,
+    );
   };
 }

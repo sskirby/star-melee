@@ -1,0 +1,15 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
+  "files": { "includes": ["**/*.ts", "**/*.tsx", "**/*.js", "!pilots/arena", "!pilots/workshop/rivals"] },
+  "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 120 },
+  "javascript": { "formatter": { "quoteStyle": "single" } },
+  "overrides": [
+    {
+      "includes": ["src/pages/shared/page-start.js"],
+      "javascript": { "formatter": { "trailingCommas": "none" } }
+    }
+  ],
+  "linter": { "enabled": false },
+  "assist": { "enabled": false }
+}

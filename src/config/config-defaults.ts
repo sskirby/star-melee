@@ -21,7 +21,7 @@ export const SHIP_DEFAULTS = {
 
 /** Each ability type's defaults (from its file in src/config/abilities/). */
 export const ABILITY_DEFAULTS = Object.fromEntries(ABILITY_TYPES.map((t) => [t, ABILITIES[t].defaults])) as {
-  [T in AbilityType]: Omit<Extract<Ability, { type: T }>, 'type'>
+  [T in AbilityType]: Omit<Extract<Ability, { type: T }>, 'type'>;
 };
 
 /** A bursting shot's shards. */

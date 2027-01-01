@@ -10,10 +10,25 @@ const signed = (n: number): string => `${n < 0 ? '−' : '+'}${Math.abs(n).toLoc
 export function pointsParts(run: GauntletRun): string {
   const { points } = run.gained;
   if (!points) return '';
-  const { ship, skill, stop: { kind, mission }, number } = run.fight, { win, skill: worth } = run.rules.points;
+  const {
+      ship,
+      skill,
+      stop: { kind, mission },
+      number,
+    } = run.fight,
+    { win, skill: worth } = run.rules.points;
   const pilot = Math.round(win * worth[skill]);
   // (The same sum as worthOf does without any crew left. What is on top of that is the crew's share.)
-  const unhurt = run.worthOf(number - 1, run.stop), odds = unhurt - pilot, crew = points - unhurt;
-  const what = kind === 'boss' ? 'boss' : mission ? 'mission' : ship.score > run.base.score ? 'stronger ship' : 'weaker ship';
-  return [`${SKILL_NAMES[skill]} pilot ${pilot.toLocaleString('en')}`, odds && `${what} ${signed(odds)}`, crew && `crew left ${signed(crew)}`].filter(Boolean).join(', ');
+  const unhurt = run.worthOf(number - 1, run.stop),
+    odds = unhurt - pilot,
+    crew = points - unhurt;
+  const what =
+    kind === 'boss' ? 'boss' : mission ? 'mission' : ship.score > run.base.score ? 'stronger ship' : 'weaker ship';
+  return [
+    `${SKILL_NAMES[skill]} pilot ${pilot.toLocaleString('en')}`,
+    odds && `${what} ${signed(odds)}`,
+    crew && `crew left ${signed(crew)}`,
+  ]
+    .filter(Boolean)
+    .join(', ');
 }

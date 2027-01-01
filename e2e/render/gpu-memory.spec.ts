@@ -22,7 +22,8 @@ test('geometries and textures stay level over many fights', async ({ page }) => 
     const k = window.starMelee;
     const out: { geometries: number; textures: number; deaths: number; removed: number }[] = [];
     for (let round = 0; round < 4; round++) {
-      let deaths = 0, removed = 0;
+      let deaths = 0,
+        removed = 0;
       for (const ships of fights) {
         k.startMatch({ ships, humans: [false, false], seed: 5 });
         let seen = new Set<number>();
@@ -56,7 +57,8 @@ test('geometries and textures stay level over many fights', async ({ page }) => 
   // the planet, shared shapes); the same fights again add nothing. Now and then the frame
   // that is counted has a passing effect in it, so one round may have a shape more: what is
   // never given back is still there in the round after.
-  const later = counts.slice(2), least = (of: 'geometries' | 'textures') => Math.min(...later.map((c) => c[of]));
+  const later = counts.slice(2),
+    least = (of: 'geometries' | 'textures') => Math.min(...later.map((c) => c[of]));
   expect({ geometries: least('geometries'), textures: least('textures') }, JSON.stringify(counts)).toEqual(counts[1]);
 });
 
@@ -68,7 +70,10 @@ test('starting the same fight again compiles no shaders', async ({ page }) => {
     w.compiles = 0;
     for (const C of [WebGLRenderingContext, WebGL2RenderingContext]) {
       const compile = C.prototype.compileShader;
-      C.prototype.compileShader = function (s) { w.compiles!++; compile.call(this, s); };
+      C.prototype.compileShader = function (s) {
+        w.compiles!++;
+        compile.call(this, s);
+      };
     }
   });
   await openGame(page);
@@ -77,7 +82,10 @@ test('starting the same fight again compiles no shaders', async ({ page }) => {
     const w = window as Window & { compiles?: number };
     const play = () => {
       k.startMatch({ ships, humans: [false, false], seed: 5 });
-      for (let i = 0; i < 60; i++) { k.setRendering(i % 4 === 0); k.tick(1 / 30); }
+      for (let i = 0; i < 60; i++) {
+        k.setRendering(i % 4 === 0);
+        k.tick(1 / 30);
+      }
     };
     play();
     const first = w.compiles!;
@@ -89,26 +97,34 @@ test('starting the same fight again compiles no shaders', async ({ page }) => {
 });
 
 /** Seeds whose matches have a planet, a star and a black hole in the middle, each with a sky of its own. */
-const lookSeeds = (page: Page) => page.evaluate(() => {
-  const k = window.starMelee;
-  return (['planet', 'star', 'blackHole'] as const).map((kind) => {
-    for (let seed = 1; seed < 500; seed++) {
-      k.startMatch({ ships: ['red_marlin', 'tomb_scythe'], humans: [true, true], seed });
-      if (k.world!.theme.centralBody.kind === kind) return seed;
-    }
-    throw new Error(`no seed under 500 has a ${kind}`);
+const lookSeeds = (page: Page) =>
+  page.evaluate(() => {
+    const k = window.starMelee;
+    return (['planet', 'star', 'blackHole'] as const).map((kind) => {
+      for (let seed = 1; seed < 500; seed++) {
+        k.startMatch({ ships: ['red_marlin', 'tomb_scythe'], humans: [true, true], seed });
+        if (k.world!.theme.centralBody.kind === kind) return seed;
+      }
+      throw new Error(`no seed under 500 has a ${kind}`);
+    });
   });
-});
 
 /** Start a match and draw it, wait for its sky and planet to come from the workers, draw them too, and count what the GPU holds. */
-async function drawnMatch(page: Page, seed: number, { rocks = true } = {}): Promise<{ geometries: number; textures: number }> {
-  await page.evaluate(([seed, rocks]) => {
-    const k = window.starMelee;
-    k.startMatch({ ships: ['red_marlin', 'tomb_scythe'], humans: [true, true], seed });
-    if (!rocks) k.world!.asteroids.length = 0; // (each shape of rock is kept for good from the first time it is seen, and every match shows others)
-    k.setRendering(true);
-    k.tick(1 / 60);
-  }, [seed, rocks] as const);
+async function drawnMatch(
+  page: Page,
+  seed: number,
+  { rocks = true } = {},
+): Promise<{ geometries: number; textures: number }> {
+  await page.evaluate(
+    ([seed, rocks]) => {
+      const k = window.starMelee;
+      k.startMatch({ ships: ['red_marlin', 'tomb_scythe'], humans: [true, true], seed });
+      if (!rocks) k.world!.asteroids.length = 0; // (each shape of rock is kept for good from the first time it is seen, and every match shows others)
+      k.setRendering(true);
+      k.tick(1 / 60);
+    },
+    [seed, rocks] as const,
+  );
   await page.waitForFunction(() => window.starMelee.renderer.texturesPending === 0, null, { timeout: 40_000 });
   return page.evaluate(() => {
     const k = window.starMelee;
@@ -135,10 +151,17 @@ test('a renderer that hands its canvas on leaves nothing of its own on the GPU',
   await plainPictures(page);
   // three.js doesn't count the buffers that hold where a batch's copies are, so count them all here.
   await page.addInitScript(() => {
-    const w = window as Window & { buffers?: number }, { createBuffer, deleteBuffer } = WebGL2RenderingContext.prototype;
+    const w = window as Window & { buffers?: number },
+      { createBuffer, deleteBuffer } = WebGL2RenderingContext.prototype;
     w.buffers = 0;
-    WebGL2RenderingContext.prototype.createBuffer = function () { w.buffers!++; return createBuffer.call(this); };
-    WebGL2RenderingContext.prototype.deleteBuffer = function (b) { w.buffers!--; deleteBuffer.call(this, b); };
+    WebGL2RenderingContext.prototype.createBuffer = function () {
+      w.buffers!++;
+      return createBuffer.call(this);
+    };
+    WebGL2RenderingContext.prototype.deleteBuffer = function (b) {
+      w.buffers!--;
+      deleteBuffer.call(this, b);
+    };
   });
   await openGame(page);
   const [seed] = await lookSeeds(page);
@@ -148,15 +171,38 @@ test('a renderer that hands its canvas on leaves nothing of its own on the GPU',
     counts.push({ ...held, buffers: await page.evaluate(() => (window as Window & { buffers?: number }).buffers) });
     // (What an online match with the host's own settings does.)
     await page.evaluate(() => {
-      const k = window.starMelee, old = k.renderer;
+      const k = window.starMelee,
+        old = k.renderer;
       old.flash(0, 0, 100, '#ffffff', 5); // (its simple shapes reach the GPU only once something is drawn with them)
       old.explosions.fireball(0, 0, 40, 12, 0, 0, 0);
       old.explosions.wave(0, 0, 100, '#ffffff', 5);
-      for (const look of ['flak', 'fire'] as const) k.world!.zones.push({ kind: 'zone', id: k.world!.nextId++, look, owner: k.world!.ships[0], x: 0, y: 0, vx: 0, vy: 0, radius: 50, dps: 0, damage: 0, shredsShots: false, t: 9, duration: 9, acc: {}, hit: {}, color: '#ffffff', alive: true });
-      const [rock] = k.world!.asteroids, { x, y } = k.world!.ships[0];
+      for (const look of ['flak', 'fire'] as const)
+        k.world!.zones.push({
+          kind: 'zone',
+          id: k.world!.nextId++,
+          look,
+          owner: k.world!.ships[0],
+          x: 0,
+          y: 0,
+          vx: 0,
+          vy: 0,
+          radius: 50,
+          dps: 0,
+          damage: 0,
+          shredsShots: false,
+          t: 9,
+          duration: 9,
+          acc: {},
+          hit: {},
+          color: '#ffffff',
+          alive: true,
+        });
+      const [rock] = k.world!.asteroids,
+        { x, y } = k.world!.ships[0];
       Object.assign(rock, { x, y }); // (in view)
       k.world!.damageAsteroid(rock, 99);
-      for (let i = 0; i < 10; i++) { // (the puffs appear a moment apart, each with one of a few pictures)
+      for (let i = 0; i < 10; i++) {
+        // (the puffs appear a moment apart, each with one of a few pictures)
         old.explosions.sparkBurst(0, 0, 20, 50, 0, 0);
         old.explosions.smokeAt(0, 0, 0, 0);
         k.tick(1 / 60);
@@ -172,36 +218,76 @@ test('a planet whose picture arrives after the next match has begun is never sho
   await plainPictures(page);
   await openGame(page);
   const [planet, star] = await lookSeeds(page);
-  const late = await page.evaluateHandle(([planet, star]) => {
-    const k = window.starMelee;
-    k.setRendering(true);
-    const begin = (seed: number) => { k.startMatch({ ships: ['red_marlin', 'tomb_scythe'], humans: [true, true], seed }); k.tick(1 / 60); };
-    begin(planet);
-    const { sky, centralBody } = k.renderer;
-    begin(star);
-    return { sky: sky!, body: centralBody! };
-  }, [planet, star]);
+  const late = await page.evaluateHandle(
+    ([planet, star]) => {
+      const k = window.starMelee;
+      k.setRendering(true);
+      const begin = (seed: number) => {
+        k.startMatch({ ships: ['red_marlin', 'tomb_scythe'], humans: [true, true], seed });
+        k.tick(1 / 60);
+      };
+      begin(planet);
+      const { sky, centralBody } = k.renderer;
+      begin(star);
+      return { sky: sky!, body: centralBody! };
+    },
+    [planet, star],
+  );
   await page.waitForFunction(() => window.starMelee.renderer.texturesPending === 0, null, { timeout: 40_000 });
-  expect(await late.evaluate(({ sky, body }) => ({ pictures: [sky.picture, ...sky.galaxies].filter((m) => m.visible).length, fading: sky.fadeIns.length, planet: body.planet!.obj.visible })))
-    .toEqual({ pictures: 0, fading: 0, planet: false });
+  expect(
+    await late.evaluate(({ sky, body }) => ({
+      pictures: [sky.picture, ...sky.galaxies].filter((m) => m.visible).length,
+      fading: sky.fadeIns.length,
+      planet: body.planet!.obj.visible,
+    })),
+  ).toEqual({ pictures: 0, fading: 0, planet: false });
 });
 
 test('the pictures of explosions are made once, and the next renderer goes on with them', async ({ page }) => {
   await noPixels(page);
   await plainPictures(page);
   await openGame(page);
-  const drawn = () => page.evaluate(() => { const k = window.starMelee; k.setRendering(true); k.tick(1 / 60); });
+  const drawn = () =>
+    page.evaluate(() => {
+      const k = window.starMelee;
+      k.setRendering(true);
+      k.tick(1 / 60);
+    });
   await drawn();
   await page.waitForFunction(() => window.starMelee.renderer.texturesPending === 0, null, { timeout: 40_000 });
   const first = await page.evaluateHandle(() => window.starMelee.renderer.explosions.pictures);
   const look = () => first.evaluate((p) => [...p.puffs, p.ring].map((t) => t.version));
   const made = await look();
   // Each puff has been blank and then given its picture, which is not see-through all over.
-  expect(await first.evaluate((p) => p.puffs.map((t) => t.version > 1 && (t.image.data as Uint8ClampedArray).some((v) => v > 100)))).toEqual([true, true, true]);
+  expect(
+    await first.evaluate((p) =>
+      p.puffs.map((t) => t.version > 1 && (t.image.data as Uint8ClampedArray).some((v) => v > 100)),
+    ),
+  ).toEqual([true, true, true]);
   // They are on the GPU already, not waiting for the first explosion.
-  expect(await first.evaluate((p) => p.puffs.map((t) => (window.starMelee.renderer.gl.properties.get(t) as { __version?: number }).__version === t.version))).toEqual([true, true, true]);
-  const freed = await first.evaluateHandle((p) => { const freed = { n: 0 }; for (const t of [...p.puffs, p.ring]) t.addEventListener('dispose', () => { freed.n++; }); return freed; });
-  await page.evaluate(() => { const k = window.starMelee; k.useGameConfig({ ...k.config, game: structuredClone(k.config.game) }); k.newWorld(k.config.ships.slice(0, 2).map((ship) => ({ ship })), 1); });
+  expect(
+    await first.evaluate((p) =>
+      p.puffs.map(
+        (t) => (window.starMelee.renderer.gl.properties.get(t) as { __version?: number }).__version === t.version,
+      ),
+    ),
+  ).toEqual([true, true, true]);
+  const freed = await first.evaluateHandle((p) => {
+    const freed = { n: 0 };
+    for (const t of [...p.puffs, p.ring])
+      t.addEventListener('dispose', () => {
+        freed.n++;
+      });
+    return freed;
+  });
+  await page.evaluate(() => {
+    const k = window.starMelee;
+    k.useGameConfig({ ...k.config, game: structuredClone(k.config.game) });
+    k.newWorld(
+      k.config.ships.slice(0, 2).map((ship) => ({ ship })),
+      1,
+    );
+  });
   await drawn();
   expect(await first.evaluate((p) => window.starMelee.renderer.explosions.pictures === p)).toBe(true);
   expect(await look()).toEqual(made);

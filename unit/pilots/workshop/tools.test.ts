@@ -11,11 +11,17 @@ const EVEN = '// strength 1';
 
 test('a check flies as many fights as it is said to cost', () => {
   let flown = 0;
-  return withBench(async (b) => {
-    b.state.code = EVEN;
-    await use(b, ['check', {}]);
-    assert.equal(flown, CHECK_FIGHTS);
-  }, (entrants, bouts, limits) => { flown += bouts.length; return madeUp()(entrants, bouts, limits); });
+  return withBench(
+    async (b) => {
+      b.state.code = EVEN;
+      await use(b, ['check', {}]);
+      assert.equal(flown, CHECK_FIGHTS);
+    },
+    (entrants, bouts, limits) => {
+      flown += bouts.length;
+      return madeUp()(entrants, bouts, limits);
+    },
+  );
 });
 
 const ASKS: [string, string, unknown, string][] = [
@@ -23,9 +29,11 @@ const ASKS: [string, string, unknown, string][] = [
   ['no input', 'fly', null, 'has to be an object'],
   ['a missing field', 'edit_program', { old: 'a' }, '`new` is missing'],
   ['an unknown field', 'fly', { arenas: 3 }, 'There is no `arenas` here'],
-  ['a ship held back', 'fly', { ships: [HELD_BACK_SHIPS[0]] }, 'can\'t have'],
+  ['a ship held back', 'fly', { ships: [HELD_BACK_SHIPS[0]] }, "can't have"],
   ['text for a number', 'fly', { fights: '48' }, 'has to be a number'],
   ['a number below 0', 'inspect_fight', { fight: -1 }, '0 or more'],
-  ['an ability that isn\'t one', 'compare', { a: 'v1', b: 'v1', b_without: 'third' }, 'one of primary, secondary'],
+  ["an ability that isn't one", 'compare', { a: 'v1', b: 'v1', b_without: 'third' }, 'one of primary, secondary'],
 ];
-for (const [what, tool, input, says] of ASKS) test(`a tool turns down ${what}`, () => assert.ok(wrongWith(tool, input)?.includes(says), String(wrongWith(tool, input))));
+for (const [what, tool, input, says] of ASKS)
+  test(`a tool turns down ${what}`, () =>
+    assert.ok(wrongWith(tool, input)?.includes(says), String(wrongWith(tool, input))));

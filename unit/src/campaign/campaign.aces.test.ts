@@ -14,15 +14,39 @@ import { equip } from './equipped.ts';
 import { hexesOf, type Hex } from '../../../src/maths/hex.ts';
 import type { CampaignGift, CampaignPlace } from '../../../src/config/types.ts';
 
-const loaded = loadConfig(readJson), { ships, game, gauntlet: { upgrades } } = loaded, shipped = campaignRules(loaded);
+const loaded = loadConfig(readJson),
+  {
+    ships,
+    game,
+    gauntlet: { upgrades },
+  } = loaded,
+  shipped = campaignRules(loaded);
 const say = (came: unknown) => outcomeText(came as Outcome, (id) => shipById(ships, id), []);
 const spot = (gives: CampaignGift = {}, guarded = false): CampaignPlace => ({
-  id: 'spot', look: 'wrecks', names: ['Spot'], description: '', count: 1, where: [0, 1], alarm: 0,
-  options: [{ name: 'Go', gives, ...(guarded ? { guards: { ships: [1, 1], score: [14, 14], skill: 'easy', hazards: 'low' } } : {}) }],
+  id: 'spot',
+  look: 'wrecks',
+  names: ['Spot'],
+  description: '',
+  count: 1,
+  where: [0, 1],
+  alarm: 0,
+  options: [
+    {
+      name: 'Go',
+      gives,
+      ...(guarded ? { guards: { ships: [1, 1], score: [14, 14], skill: 'easy', hazards: 'low' } } : {}),
+    },
+  ],
 });
 /** A campaign with the ark at its only place, and plenty of metal. */
 function at(places = [spot()], over: Partial<CampaignRules> = {}, seed = 1): Campaign {
-  const c = Campaign.start({ ...shipped, wing: 3, enemyWing: { two: 0, three: 0 }, dominion: ['iron_swarm'], terrain: [], places, ...over }, ships, seed, upgrades), { row, col } = c.state.places[0];
+  const c = Campaign.start(
+      { ...shipped, wing: 3, enemyWing: { two: 0, three: 0 }, dominion: ['iron_swarm'], terrain: [], places, ...over },
+      ships,
+      seed,
+      upgrades,
+    ),
+    { row, col } = c.state.places[0];
   Object.assign(c.state, { ark: { row, col }, metal: 500, crew: 100 });
   return c;
 }
@@ -30,26 +54,43 @@ const reload = (c: Campaign) => parseCampaign(JSON.stringify(c.state), c.rules, 
 /** Win a battle, with this much crew left. */
 function win(c: Campaign, crew = c.state.fleet.map((s) => s.crew), flew?: number): Outcome {
   Object.assign(c.state, { battle: { option: 0 }, acted: true });
-  c.state.places.splice(0, 1, { ...c.state.ark, kind: 'spot', name: 'Spot', held: false, visited: true, guards: [['iron_swarm']] });
+  c.state.places.splice(0, 1, {
+    ...c.state.ark,
+    kind: 'spot',
+    name: 'Spot',
+    held: false,
+    visited: true,
+    guards: [['iron_swarm']],
+  });
   return c.settle([crew, [0]], flew);
 }
 const guarded = () => at([spot({}, true)]);
 
 /** A campaign as it ships, with the ark on a place that so many ships guard, and a fleet of four. */
 function begun(col = 1, guards = 3, over: Partial<CampaignRules> = {}): Campaign {
-  const c = Campaign.start({ ...shipped, terrain: [], places: [spot({}, true)], ...over }, ships, 1, upgrades), [first] = c.state.fleet, [place] = c.state.places;
+  const c = Campaign.start({ ...shipped, terrain: [], places: [spot({}, true)], ...over }, ships, 1, upgrades),
+    [first] = c.state.fleet,
+    [place] = c.state.places;
   Object.assign(place, { row: 4, col, visited: true, guards: [Array(guards).fill('iron_swarm')] });
   Object.assign(c.state, { ark: { row: 4, col }, metal: 500, fleet: Array.from({ length: 4 }, () => ({ ...first })) });
   return c;
 }
 const sides = (c: Campaign): number[] => c.battle!.seats.filter((s) => !s.empty).map((s) => s.side);
 
-for (const [level, ours] of [[0, 1], [1, 2], [2, 3], [3, 3]] as const) {
+for (const [level, ours] of [
+  [0, 1],
+  [1, 2],
+  [2, 3],
+  [3, 3],
+] as const) {
   test(`with launch bays of level ${level}, ${ours} of the fleet fight at a time`, () => {
     const c = begun();
     if (level) equip(c, { bays: level });
     c.act(0);
-    assert.deepEqual([c.launches, c.wing.length, sides(c).filter((s) => !s).length, c.battle!.teamFleets[0].length], [ours, ours, ours, 4]);
+    assert.deepEqual(
+      [c.launches, c.wing.length, sides(c).filter((s) => !s).length, c.battle!.teamFleets[0].length],
+      [ours, ours, ours, 4],
+    );
   });
 }
 
@@ -71,7 +112,11 @@ function fightAt(c: Campaign): string {
   const [place] = c.state.places;
   return optionText(c, place, c.kindOf(place).options[0], 0);
 }
-for (const [col, theirs, says] of [[1, 1, '3 ships to beat'], [6, 2, '3 ships to beat'], [11, 3, '3 ships to beat']] as const) {
+for (const [col, theirs, says] of [
+  [1, 1, '3 ships to beat'],
+  [6, 2, '3 ships to beat'],
+  [11, 3, '3 ships to beat'],
+] as const) {
   test(`in column ${col} of the map, ${theirs} of the enemies' ships fight at a time`, () => {
     const c = begun(col);
     assert.ok(fightAt(c).endsWith(says), fightAt(c));
@@ -99,7 +144,10 @@ const saysAtOnce = (c: Campaign, h: Hex = c.state.ark): string => {
 /** That it is what the battle at the ark is like, once it is on. */
 function assertTrue(c: Campaign): void {
   const { atOnce } = hexInfo(c, c.state.ark, (id) => shipById(ships, id));
-  assert.deepEqual([atOnce!.ours, atOnce!.theirs], [0, 1].map((side) => sides(c).filter((s) => s === side).length));
+  assert.deepEqual(
+    [atOnce!.ours, atOnce!.theirs],
+    [0, 1].map((side) => sides(c).filter((s) => s === side).length),
+  );
 }
 
 for (const [col, guards, bays, says] of [
@@ -135,16 +183,17 @@ test('an ark with no ships is told only how many of the others fight', () => {
   assert.equal(saysAtOnce(c), 'All three fight at once');
 });
 
-test('three of the flagship\'s side fight at a time, wherever it is', () => {
+test("three of the flagship's side fight at a time, wherever it is", () => {
   const c = begun();
-  c.state.ark = { ...c.state.flagship = { row: 2, col: 3 } };
+  c.state.ark = { ...(c.state.flagship = { row: 2, col: 3 }) };
   assert.equal(saysAtOnce(c), 'Three of four fight at a time, against one of yours');
   c.attackFlagship();
   assertTrue(c);
 });
 
 test('ships that have caught the ark fight as many at a time as is usual where it is', () => {
-  const c = begun(1), [place] = c.state.places;
+  const c = begun(1),
+    [place] = c.state.places;
   c.state.ark = { row: 4, col: 6 };
   place.goal = { ...c.state.ark };
   c.state.battle = { caughtBy: { row: place.row, col: place.col } };
@@ -153,7 +202,18 @@ test('ships that have caught the ark fight as many at a time as is usual where i
 });
 
 test('guards of two battles at one place are not counted together', () => {
-  const [{ guards }] = spot({}, true).options, c = begun(1, 2, { places: [{ ...spot(), options: [{ name: 'One', guards }, { name: 'Other', guards }] }] });
+  const [{ guards }] = spot({}, true).options,
+    c = begun(1, 2, {
+      places: [
+        {
+          ...spot(),
+          options: [
+            { name: 'One', guards },
+            { name: 'Other', guards },
+          ],
+        },
+      ],
+    });
   c.state.places[0].guards = [['iron_swarm', 'iron_swarm'], ['iron_swarm']];
   assert.equal(saysAtOnce(c), '');
   c.state.places[0].guards[1] = [];
@@ -163,14 +223,26 @@ test('guards of two battles at one place are not counted together', () => {
 const PAIR = ['iron_swarm', 'iron_swarm'];
 
 test('options with the same guards are one battle', () => {
-  const [{ guards }] = spot({}, true).options, c = begun(1, 2, { places: [{ ...spot(), options: [{ name: 'One', guards }, { name: 'Other', guards: { ...guards!, same: true } }] }] });
+  const [{ guards }] = spot({}, true).options,
+    c = begun(1, 2, {
+      places: [
+        {
+          ...spot(),
+          options: [
+            { name: 'One', guards },
+            { name: 'Other', guards: { ...guards!, same: true } },
+          ],
+        },
+      ],
+    });
   c.state.places[0].guards = [PAIR, PAIR];
   assert.equal(saysAtOnce(c), 'One of two fights at a time, against one of yours');
 });
 
 /** The ark is where somebody may lie in wait, and somebody does. */
 function ambushed(): Campaign {
-  const [{ guards }] = spot({}, true).options, c = begun(1, 2, { places: [{ ...spot(), options: [{ name: 'Look', guards: { ...guards!, chance: 0.5 } }] }] });
+  const [{ guards }] = spot({}, true).options,
+    c = begun(1, 2, { places: [{ ...spot(), options: [{ name: 'Look', guards: { ...guards!, chance: 0.5 } }] }] });
   c.state.places[0].guards = [PAIR];
   return c;
 }
@@ -180,7 +252,18 @@ test('who may lie in wait stays a secret', () => {
 });
 
 test('who may lie in wait changes nothing about what is said of the guards in sight', () => {
-  const [{ guards }] = spot({}, true).options, c = begun(1, 2, { places: [{ ...spot(), options: [{ name: 'One', guards }, { name: 'Other', guards: { ...guards!, chance: 0.5 } }] }] });
+  const [{ guards }] = spot({}, true).options,
+    c = begun(1, 2, {
+      places: [
+        {
+          ...spot(),
+          options: [
+            { name: 'One', guards },
+            { name: 'Other', guards: { ...guards!, chance: 0.5 } },
+          ],
+        },
+      ],
+    });
   c.state.places[0].guards = [PAIR, PAIR];
   assert.equal(saysAtOnce(c), 'One of two fights at a time, against one of yours');
 });
@@ -188,22 +271,38 @@ test('who may lie in wait changes nothing about what is said of the guards in si
 test('once an ambush is on, the panel shows who it is', () => {
   const c = ambushed();
   c.act(0);
-  assert.deepEqual(hexInfo(c, c.state.ark, (id) => shipById(ships, id)).ships.map((s) => s.id), PAIR);
+  assert.deepEqual(
+    hexInfo(c, c.state.ark, (id) => shipById(ships, id)).ships.map((s) => s.id),
+    PAIR,
+  );
   assertTrue(c);
 });
 
 test('raiders fight as many at a time as is usual at the place they are headed for', () => {
-  const c = begun(6), [held] = c.state.places;
+  const c = begun(6),
+    [held] = c.state.places;
   held.held = true;
   held.guards = [[]];
-  const raiders: Place = { ...held, kind: c.rules.raids.by, held: false, col: 1, goal: { row: held.row, col: held.col }, raid: true, guards: [Array(3).fill('iron_swarm')] };
+  const raiders: Place = {
+    ...held,
+    kind: c.rules.raids.by,
+    held: false,
+    col: 1,
+    goal: { row: held.row, col: held.col },
+    raid: true,
+    guards: [Array(3).fill('iron_swarm')],
+  };
   c.rules.places.push(shipped.places.find((p) => p.id === c.rules.raids.by)!);
   c.state.places.push(raiders);
   assert.equal(saysAtOnce(c, held), 'Two of three fight at a time, against one of yours');
 });
 
 /** A quest to win a ship back from one other, at the ark. */
-const winBack = (c: Campaign) => { c.state.quests = [{ id: 'old-friends', ship: 'mire_leech', step: 1, at: { ...c.state.ark }, until: 9, guards: ['chrome_raider'] }]; };
+const winBack = (c: Campaign) => {
+  c.state.quests = [
+    { id: 'old-friends', ship: 'mire_leech', step: 1, at: { ...c.state.ark }, until: 9, guards: ['chrome_raider'] },
+  ];
+};
 
 test('the ship that a quest is about is one of those to fight', () => {
   const c = begun(1);
@@ -212,7 +311,7 @@ test('the ship that a quest is about is one of those to fight', () => {
   assert.equal(saysAtOnce(c), 'One of two fights at a time, against one of yours');
 });
 
-test('a quest\'s fight and that for the place it is at are not counted together', () => {
+test("a quest's fight and that for the place it is at are not counted together", () => {
   const c = begun(1);
   winBack(c);
   assert.equal(saysAtOnce(c), '');
@@ -224,12 +323,15 @@ test('the guards of a place are counted where a quest has nobody to fight', () =
   assert.equal(saysAtOnce(c), 'One of three fights at a time, against one of yours');
 });
 
-test('once a battle at a quest\'s hex is on, only who is in it is shown', () => {
+test("once a battle at a quest's hex is on, only who is in it is shown", () => {
   const c = begun(1);
   winBack(c);
   c.act(0);
   assert.equal(saysAtOnce(c), 'One of three fights at a time, against one of yours');
-  assert.deepEqual(hexInfo(c, c.state.ark, (id) => shipById(ships, id)).ships.map((s) => s.id), Array(3).fill('iron_swarm'));
+  assert.deepEqual(
+    hexInfo(c, c.state.ark, (id) => shipById(ships, id)).ships.map((s) => s.id),
+    Array(3).fill('iron_swarm'),
+  );
 });
 
 test('nothing is said of the guards of a place while a battle with nobody in it is on there', () => {
@@ -242,7 +344,11 @@ test('nothing is said of the guards of a place while a battle with nobody in it 
 
 test('a borrowed ship counts for a player who has none', () => {
   const c = begun(1);
-  Object.assign(c.state, { places: [], fleet: [], quests: [{ id: 'borrowed-wings', ship: 'mire_leech', step: 0, at: { ...c.state.ark }, until: 9, guards: PAIR }] });
+  Object.assign(c.state, {
+    places: [],
+    fleet: [],
+    quests: [{ id: 'borrowed-wings', ship: 'mire_leech', step: 0, at: { ...c.state.ark }, until: 9, guards: PAIR }],
+  });
   assert.equal(saysAtOnce(c), 'One of two fights at a time, against one of yours');
 });
 
@@ -250,7 +356,9 @@ test('in a quest with a borrowed ship only that one flies', () => {
   const c = begun(1);
   c.state.places = [];
   equip(c, { bays: 1 });
-  c.state.quests = [{ id: 'borrowed-wings', ship: 'mire_leech', step: 0, at: { ...c.state.ark }, until: 9, guards: PAIR }];
+  c.state.quests = [
+    { id: 'borrowed-wings', ship: 'mire_leech', step: 0, at: { ...c.state.ark }, until: 9, guards: PAIR },
+  ];
   assert.equal(saysAtOnce(c), 'One of two fights at a time, against one of yours');
   c.state.battle = { quest: 'borrowed-wings' };
   assertTrue(c);
@@ -258,14 +366,16 @@ test('in a quest with a borrowed ship only that one flies', () => {
 
 test('the flagship always has three ships fighting at a time', () => {
   const last = begun();
-  last.state.ark = { ...last.state.flagship = { row: 2, col: 3 } };
+  last.state.ark = { ...(last.state.flagship = { row: 2, col: 3 }) };
   last.attackFlagship();
   assert.equal(sides(last).filter((s) => s).length, 3);
 });
 
 /** The first ship of the fleet has won twelve battles, choosing the first perk at each rank. Returns what each rank brought. */
 function twelveWins() {
-  const c = begun(), [lead] = c.state.fleet, plain = c.builtAs(lead);
+  const c = begun(),
+    [lead] = c.state.fleet,
+    plain = c.builtAs(lead);
   const ranks: { wins: number; aces: unknown; said: string; offered: number; fresh: number }[] = [];
   for (let wins = 1; wins <= 12; wins++) {
     const place = { row: 4, col: 1, kind: 'spot', name: 'Spot', guards: [['iron_swarm']], held: false, visited: true };
@@ -275,7 +385,13 @@ function twelveWins() {
     const came = c.settle([[c.state.fleet[0].crew], [0]]) as Outcome;
     if (!came.aces) continue;
     const { perks } = c.newAce!;
-    ranks.push({ wins, aces: came.aces, said: say(came), offered: perks.length, fresh: perks.filter((p) => !c.perksOf(lead).includes(p)).length });
+    ranks.push({
+      wins,
+      aces: came.aces,
+      said: say(came),
+      offered: perks.length,
+      fresh: perks.filter((p) => !c.perksOf(lead).includes(p)).length,
+    });
     c.choosePerk(perks[0].id);
   }
   return { c, lead, plain, ranks };
@@ -283,26 +399,46 @@ function twelveWins() {
 
 test('a ship becomes an ace at three wins, and gets another perk at six and at ten', () => {
   const { c, lead, ranks } = twelveWins();
-  assert.deepEqual(ranks.map((r) => r.wins), [3, 6, 10]);
-  assert.deepEqual([c.perksOf(lead).length, new Set([lead.perk, ...lead.more!]).size, c.nextRank(lead)], [3, 3, undefined]);
+  assert.deepEqual(
+    ranks.map((r) => r.wins),
+    [3, 6, 10],
+  );
+  assert.deepEqual(
+    [c.perksOf(lead).length, new Set([lead.perk, ...lead.more!]).size, c.nextRank(lead)],
+    [3, 3, undefined],
+  );
 });
 
 test('the news of a later rank says how many battles the ace has won', () => {
-  const { lead, ranks } = twelveWins(), who = { id: lead.id, name: lead.name };
-  assert.deepEqual(ranks.map((r) => r.aces), [[who], [{ ...who, wins: 6 }], [{ ...who, wins: 10 }]]);
+  const { lead, ranks } = twelveWins(),
+    who = { id: lead.id, name: lead.name };
+  assert.deepEqual(
+    ranks.map((r) => r.aces),
+    [[who], [{ ...who, wins: 6 }], [{ ...who, wins: 10 }]],
+  );
 });
 
 test('the player reads that an ace has won enough for another perk', () => {
-  const { lead, ranks: [, six, ten] } = twelveWins();
+  const {
+    lead,
+    ranks: [, six, ten],
+  } = twelveWins();
   assert.ok(six.said.includes(`${lead.name} has won 6 battles, and gets another perk.`), six.said);
   assert.ok(ten.said.includes(`${lead.name} has won 10 battles, and gets another perk.`), ten.said);
 });
 
-test('at each rank an ace is offered three perks that it doesn\'t have', () => {
-  assert.deepEqual(twelveWins().ranks.map((r) => [r.offered, r.fresh]), [[3, 3], [3, 3], [3, 3]]);
+test("at each rank an ace is offered three perks that it doesn't have", () => {
+  assert.deepEqual(
+    twelveWins().ranks.map((r) => [r.offered, r.fresh]),
+    [
+      [3, 3],
+      [3, 3],
+      [3, 3],
+    ],
+  );
 });
 
-test('an ace\'s perks change how its ship is built', () => {
+test("an ace's perks change how its ship is built", () => {
   const { c, lead, plain } = twelveWins();
   assert.notDeepEqual({ ...c.builtAs(lead), name: '' }, { ...plain, name: '' });
 });
@@ -314,7 +450,10 @@ test('all the perks of an ace are kept with the campaign', () => {
 
 test('a kept campaign with an ace of an unknown perk is refused', () => {
   const { c, lead } = twelveWins();
-  assert.equal(parseCampaign(JSON.stringify({ ...c.state, fleet: [{ ...lead, more: ['nothing'] }] }), c.rules, ships, upgrades), null);
+  assert.equal(
+    parseCampaign(JSON.stringify({ ...c.state, fleet: [{ ...lead, more: ['nothing'] }] }), c.rules, ships, upgrades),
+    null,
+  );
 });
 
 /** A battle that this many aces of the first launch bay, one a battle, were lost in. Returns how many got home. */
@@ -323,7 +462,12 @@ function lost(pods: boolean, times: number): Outcome[] {
     const c = begun();
     c.state.seed = i;
     if (pods) equip(c, { school: 2 });
-    Object.assign(c.state.fleet[0], { name: 'Plan B', wins: 7, perk: shipped.aces.perks[0], more: [shipped.aces.perks[1]] });
+    Object.assign(c.state.fleet[0], {
+      name: 'Plan B',
+      wins: 7,
+      perk: shipped.aces.perks[0],
+      more: [shipped.aces.perks[1]],
+    });
     c.act(0);
     return c.settle([[0], [1, 1, 1]]) as Outcome;
   });
@@ -354,15 +498,21 @@ function podded(): Campaign {
 function noShipLeft() {
   const c = podded();
   c.state.fleet = [{ ...c.state.fleet[2] }];
-  c.state.places = [{ row: 4, col: 1, kind: 'spot', name: 'Spot', guards: [['iron_swarm']], held: false, visited: true }];
+  c.state.places = [
+    { row: 4, col: 1, kind: 'spot', name: 'Spot', guards: [['iron_swarm']], held: false, visited: true },
+  ];
   Object.assign(c.state, { ark: { row: 4, col: 1 }, acted: false });
   c.act(0);
   return { c, came: c.settle([[0], [1]]) };
 }
 
 test('an ace who got home takes over the ship without an ace that has won least', () => {
-  const c = podded(), { crew: _, id: __, ...pilot } = c.state.fleet[2];
-  assert.deepEqual([c.state.fleet.length, c.state.fleet[0].name, c.state.fleet[1].wins, pilot, c.state.waiting], [3, 'Last Word', 2, PLAN_B, undefined]);
+  const c = podded(),
+    { crew: _, id: __, ...pilot } = c.state.fleet[2];
+  assert.deepEqual(
+    [c.state.fleet.length, c.state.fleet[0].name, c.state.fleet[1].wins, pilot, c.state.waiting],
+    [3, 'Last Word', 2, PLAN_B, undefined],
+  );
 });
 
 test('an ace who got home waits if there is no ship without one', () => {
@@ -376,7 +526,10 @@ test('an ace who waits is kept with the campaign', () => {
   assert.deepEqual(reload(c)!.state, c.state);
 });
 
-for (const [what, waiting] of [['without a name', { wins: 7 }], ['with an unknown perk', { ...PLAN_B, perk: 'nothing' }]] as const) {
+for (const [what, waiting] of [
+  ['without a name', { wins: 7 }],
+  ['with an unknown perk', { ...PLAN_B, perk: 'nothing' }],
+] as const) {
   test(`a kept campaign with an ace waiting ${what} is refused`, () => {
     const { c } = noShipLeft();
     assert.equal(parseCampaign(JSON.stringify({ ...c.state, waiting: [waiting] }), c.rules, ships, upgrades), null);
@@ -391,12 +544,16 @@ test('an ace who waits boards the next ship that is built', () => {
   const kept = reload(noShipLeft().c)!;
   assert.ok(kept.build(kept.state.blueprints[0]));
   assert.match(say((kept.endTurn() as { came?: Outcome }).came), /^Plan B flies the .* now\.$/);
-  assert.deepEqual([kept.state.fleet[0].name, kept.state.fleet[0].more, kept.state.waiting], ['Plan B', PLAN_B.more, undefined]);
+  assert.deepEqual(
+    [kept.state.fleet[0].name, kept.state.fleet[0].more, kept.state.waiting],
+    ['Plan B', PLAN_B.more, undefined],
+  );
 });
 
 /** A fleet of these, in a battle against one ship, with pods that never fail. */
 function flying(fleet: Partial<FleetShip>[], mods: Record<string, number> = { school: 3, bays: 2 }): Campaign {
-  const c = begun(1, 1), [first] = c.state.fleet;
+  const c = begun(1, 1),
+    [first] = c.state.fleet;
   equip(c, mods);
   c.state.fleet = fleet.map((f) => ({ ...first, ...f }));
   c.act(0);
@@ -404,17 +561,32 @@ function flying(fleet: Partial<FleetShip>[], mods: Record<string, number> = { sc
 }
 
 test('who wins often enough in the battle that an ace is lost in is an ace too, and keeps the ship', () => {
-  const c = flying([{ name: 'Plan B', wins: 4 }, { wins: 1 }, { wins: 0 }, { wins: 0 }]), full = c.state.fleet[0].crew;
+  const c = flying([{ name: 'Plan B', wins: 4 }, { wins: 1 }, { wins: 0 }, { wins: 0 }]),
+    full = c.state.fleet[0].crew;
   const came = c.settle([[0, full, full], [0]]);
   assert.equal(came.aces!.length, 1);
-  assert.deepEqual(c.state.fleet.map((s) => [s.name, s.wins]), [[came.aces![0].name, 2], [undefined, 1], ['Plan B', 4]]);
+  assert.deepEqual(
+    c.state.fleet.map((s) => [s.name, s.wins]),
+    [
+      [came.aces![0].name, 2],
+      [undefined, 1],
+      ['Plan B', 4],
+    ],
+  );
 });
 
 test('two aces lost in one battle both get home, each with a name of their own, and nobody new gets the name of one who waits', () => {
-  const [a, b] = shipped.aces.names, c = flying([{ name: a, wins: 3 }, { name: b, wins: 3 }]);
+  const [a, b] = shipped.aces.names,
+    c = flying([
+      { name: a, wins: 3 },
+      { name: b, wins: 3 },
+    ]);
   c.state.waiting = [{ name: 'Before', wins: 5 }];
   assert.match(say(c.settle([[0, 0], [1]])), new RegExp(`${a} got home in a pod\\. ${b} got home in a pod\\.$`));
-  assert.deepEqual(c.state.waiting!.map((p) => p.name), ['Before', a, b]);
+  assert.deepEqual(
+    c.state.waiting!.map((p) => p.name),
+    ['Before', a, b],
+  );
   const few = flying([{ wins: 2 }]);
   few.rules.aces = { ...few.rules.aces, names: [a, b] };
   few.state.waiting = [{ name: b, wins: 3 }];
@@ -434,7 +606,8 @@ function boarded(): Campaign {
 const thin = upgrades.find((u) => u.id === 'stripped')!;
 /** An ace whose perk takes bunks away has boarded the only ship. `before`: crew aboard the ark, and on the ship. */
 function thinned() {
-  const c = begun(1, 1, { aces: { ...shipped.aces, perks: [thin.id] } }), before = c.state.crew;
+  const c = begun(1, 1, { aces: { ...shipped.aces, perks: [thin.id] } }),
+    before = c.state.crew;
   c.state.fleet = [c.state.fleet[0]];
   const had = c.state.fleet[0].crew;
   c.state.waiting = [{ name: 'Plan B', wins: 6, perk: thin.id, perks: [thin.id] }];
@@ -448,10 +621,15 @@ test('an ace brings no crew out of nowhere, and picks only perks that the new sh
   assert.ok(c.builtAs(c.state.fleet[0]).crew > concord.crew);
 });
 
-test('crew who have no bunk after an ace\'s perk go to the ark', () => {
-  const { c, before, had } = thinned(), [now] = c.state.fleet;
+test("crew who have no bunk after an ace's perk go to the ark", () => {
+  const { c, before, had } = thinned(),
+    [now] = c.state.fleet;
   assert.ok(now.crew < had);
-  assert.deepEqual([now.crew, now.crew + c.state.crew, now.perks], [c.builtAs(now).crew, had + before, undefined], 'and there is nothing left to pick');
+  assert.deepEqual(
+    [now.crew, now.crew + c.state.crew, now.perks],
+    [c.builtAs(now).crew, had + before, undefined],
+    'and there is nothing left to pick',
+  );
 });
 
 test('nobody boards once the campaign is over', () => {
@@ -476,7 +654,16 @@ test('an ace that has won enough for two more perks picks both, one after the ot
     assert.equal(c.perksOf(c.state.fleet[0]).length, n);
   }
   assert.equal(c.newAce, null);
-  assert.equal(at([spot()], { aces: { ...shipped.aces, ranks: [10, 6] } }).nextRank({ id: 'iron_swarm', crew: 1, name: 'A', wins: 4 }), 6, 'in any order');
+  assert.equal(
+    at([spot()], { aces: { ...shipped.aces, ranks: [10, 6] } }).nextRank({
+      id: 'iron_swarm',
+      crew: 1,
+      name: 'A',
+      wins: 4,
+    }),
+    6,
+    'in any order',
+  );
 });
 
 const WINS = shipped.aces.wins;
@@ -488,7 +675,10 @@ function nearlyAce(): Campaign {
 }
 /** The wing has won the battle that makes it aces. `perks`: what the first ship is offered. */
 function aces() {
-  const c = nearlyAce(), [ship] = c.state.fleet, came = win(c), { name, perks } = ship;
+  const c = nearlyAce(),
+    [ship] = c.state.fleet,
+    came = win(c),
+    { name, perks } = ship;
   return { c, ship, came, name, perks };
 }
 /** And the first ace has chosen a perk. */
@@ -499,7 +689,8 @@ function chosen() {
 }
 
 test('a ship is no ace before it has won enough battles', () => {
-  const c = guarded(), [ship] = c.state.fleet;
+  const c = guarded(),
+    [ship] = c.state.fleet;
   for (let i = 1; i < WINS; i++) assert.equal(win(c).aces, undefined);
   assert.equal(ship.wins, WINS - 1);
 });
@@ -537,7 +728,7 @@ test('the chosen perk makes the ace better, under its name', () => {
   assert.notDeepEqual(c.builtAs(ship), { ...c.builtOf(ship.id), name });
 });
 
-test('once an ace has chosen, it is the next one\'s turn', () => {
+test("once an ace has chosen, it is the next one's turn", () => {
   const { c, ship } = chosen();
   assert.notEqual(c.newAce!.ship, ship);
 });
@@ -550,23 +741,37 @@ test('only ships that fought count as winners, and only in a battle that is won'
   const c = guarded();
   c.state.fleet = ['iron_swarm', 'iron_swarm', 'iron_swarm', 'iron_swarm', 'iron_swarm'].map((id) => ({ id, crew: 8 }));
   win(c, [8, 0, 8, 8, 8], 4);
-  assert.deepEqual(c.state.fleet.map((s) => s.wins), [1, 1, 1, undefined], 'the one that came in for the one that was lost, but not the last');
+  assert.deepEqual(
+    c.state.fleet.map((s) => s.wins),
+    [1, 1, 1, undefined],
+    'the one that came in for the one that was lost, but not the last',
+  );
   Object.assign(c.state, { battle: { option: 0 } });
-  c.state.places.splice(0, 1, { ...c.state.ark, kind: 'spot', name: 'Spot', held: false, visited: true, guards: [['iron_swarm']] });
+  c.state.places.splice(0, 1, {
+    ...c.state.ark,
+    kind: 'spot',
+    name: 'Spot',
+    held: false,
+    visited: true,
+    guards: [['iron_swarm']],
+  });
   c.settle([[8, 8, 8, 8], [5]]);
   assert.equal(c.state.fleet[0].wins, 1, 'no win');
 });
 
 /** An ace one short of its crew has chosen more bunks. `more`: how many it has bunks for now. */
 function bunked() {
-  const c = guarded(), [ship] = c.state.fleet, full = c.builtOf(ship.id).crew;
+  const c = guarded(),
+    [ship] = c.state.fleet,
+    full = c.builtOf(ship.id).crew;
   Object.assign(ship, { wins: 3, name: 'Lucky Penny', perks: ['bunks'], crew: full - 1 });
   c.choosePerk('bunks');
   return { c, ship, full, more: c.builtAs(ship).crew };
 }
 /** The same ace in a battle. */
 function bunkedInBattle() {
-  const all = bunked(), { c } = all;
+  const all = bunked(),
+    { c } = all;
   Object.assign(c.state, { battle: { option: 0 } });
   c.state.places[0].guards = [['iron_swarm']];
   return all;
@@ -578,24 +783,30 @@ test('more bunks for an ace are full at once', () => {
   assert.deepEqual([ship.crew, c.shortOf(ship)], [more - 1, 1]);
 });
 
-test('an ace\'s crew in its new bunks is still there after a reload', () => {
+test("an ace's crew in its new bunks is still there after a reload", () => {
   const { c, more } = bunked();
   assert.equal(reload(c)!.state.fleet[0].crew, more - 1);
 });
 
 test('an ace fights under its name, with its perk', () => {
-  const { c, more } = bunkedInBattle(), [flown, other] = c.battle!.teamFleets[0];
-  assert.deepEqual([flown.name, flown.crew, flown.aboard, other.name], ['Lucky Penny', more, more - 1, 'Chrome Raider']);
+  const { c, more } = bunkedInBattle(),
+    [flown, other] = c.battle!.teamFleets[0];
+  assert.deepEqual(
+    [flown.name, flown.crew, flown.aboard, other.name],
+    ['Lucky Penny', more, more - 1, 'Chrome Raider'],
+  );
 });
 
 test('an ace is lost with its ship', () => {
-  const { c } = bunkedInBattle(), says = say(c.settle([[0, 5, 5], [1]]));
-  assert.ok(says.includes('You lost the Iron Swarm. Lucky Penny won\'t come home.'), says);
+  const { c } = bunkedInBattle(),
+    says = say(c.settle([[0, 5, 5], [1]]));
+  assert.ok(says.includes("You lost the Iron Swarm. Lucky Penny won't come home."), says);
   assert.ok(c.state.fleet.every((s) => s.name !== 'Lucky Penny'));
 });
 
 test('an improved blueprint is good for the aces of its kind too', () => {
-  const c = guarded(), [ship] = c.state.fleet;
+  const c = guarded(),
+    [ship] = c.state.fleet;
   Object.assign(ship, { name: 'Plan B', perk: 'bunks' });
   ship.crew = c.builtAs(ship).crew;
   c.state.offers = [['bunks']];
@@ -605,7 +816,9 @@ test('an improved blueprint is good for the aces of its kind too', () => {
 });
 
 test('an ace is lent last of its kind, and comes back as it was', () => {
-  const card = shipped.quests.list.find((q) => q.steps.some((s) => s.lend))!, c = at(), step = card.steps.findIndex((s) => s.lend);
+  const card = shipped.quests.list.find((q) => q.steps.some((s) => s.lend))!,
+    c = at(),
+    step = card.steps.findIndex((s) => s.lend);
   const ace: FleetShip = { id: 'iron_swarm', crew: 5, wins: 4, name: 'Old Grudge', perk: 'gyros' };
   c.state.fleet = [{ id: 'chrome_raider', crew: 9 }, { id: 'iron_swarm', crew: 8 }, { ...ace }];
   c.state.quests = [{ id: card.id, step, at: { ...c.state.ark }, until: 9 }];
@@ -621,8 +834,16 @@ test('an ace is lent last of its kind, and comes back as it was', () => {
 });
 
 test('nonsense about aces is refused', () => {
-  const c = at(), [ship] = c.state.fleet;
-  for (const over of [{ wins: -1 }, { wins: 'x' }, { name: 5 }, { perk: 'nothing' }, { perks: [] }, { perks: ['nothing'] }]) {
+  const c = at(),
+    [ship] = c.state.fleet;
+  for (const over of [
+    { wins: -1 },
+    { wins: 'x' },
+    { name: 5 },
+    { perk: 'nothing' },
+    { perks: [] },
+    { perks: ['nothing'] },
+  ]) {
     c.state.fleet[0] = { ...ship, ...over } as FleetShip;
     assert.equal(reload(c), null, JSON.stringify(over));
   }
@@ -633,9 +854,20 @@ test('a ship that never came in has not won: the next one of the fleet takes a w
   c.state.fleet = [1, 2, 3, 4].map(() => ({ id: 'iron_swarm', crew: 8, wins: 2 }));
   c.state.battle = { option: 0 };
   c.state.acted = true;
-  c.state.places.splice(0, 1, { ...c.state.ark, kind: 'spot', name: 'Spot', held: false, visited: true, guards: [['iron_swarm']] });
-  const w = worldOf(game, c.battle!), still = w.ships.map(() => ({}));
-  const kill = (i: number) => { w.ships[i].crew = 0; w.ships[i].alive = false; };
+  c.state.places.splice(0, 1, {
+    ...c.state.ark,
+    kind: 'spot',
+    name: 'Spot',
+    held: false,
+    visited: true,
+    guards: [['iron_swarm']],
+  });
+  const w = worldOf(game, c.battle!),
+    still = w.ships.map(() => ({}));
+  const kill = (i: number) => {
+    w.ships[i].crew = 0;
+    w.ships[i].alive = false;
+  };
   assert.equal(flewIn(w, 0), 3);
   kill(2);
   for (let i = 0; i < 60; i++) w.step(still as never);
@@ -643,22 +875,45 @@ test('a ship that never came in has not won: the next one of the fleet takes a w
   for (let i = 0; i < 400; i++) w.step(still as never);
   assert.equal(flewIn(w, 0), 4);
   win(c, [8, 8, 0, 8], 3);
-  assert.deepEqual(c.state.fleet.map((s) => [s.wins, !!s.name]), [[3, true], [3, true], [2, false]]);
+  assert.deepEqual(
+    c.state.fleet.map((s) => [s.wins, !!s.name]),
+    [
+      [3, true],
+      [3, true],
+      [2, false],
+    ],
+  );
 });
 
 /** A flight school has just come aboard for two ships with two wins each, and a third that is lent out. */
 function schooled() {
-  const card = shipped.quests.list.find((q) => q.steps.some((s) => s.lend))!, c = guarded();
-  c.state.fleet = [{ id: 'iron_swarm', crew: 8, wins: 2 }, { id: 'chrome_raider', crew: 9, wins: 2 }];
-  c.state.quests = [{ id: card.id, step: card.steps.findIndex((s) => s.lend), at: { row: 0, col: 0 }, until: 20, lent: { id: 'starwing_brawler', crew: 9, wins: 2, back: 9 } }];
+  const card = shipped.quests.list.find((q) => q.steps.some((s) => s.lend))!,
+    c = guarded();
+  c.state.fleet = [
+    { id: 'iron_swarm', crew: 8, wins: 2 },
+    { id: 'chrome_raider', crew: 9, wins: 2 },
+  ];
+  c.state.quests = [
+    {
+      id: card.id,
+      step: card.steps.findIndex((s) => s.lend),
+      at: { row: 0, col: 0 },
+      until: 20,
+      lent: { id: 'starwing_brawler', crew: 9, wins: 2, back: 9 },
+    },
+  ];
   c.state.modOffers = [['school']];
-  const came = pickMod(c, 'school') as Outcome, [a, b] = c.state.fleet;
+  const came = pickMod(c, 'school') as Outcome,
+    [a, b] = c.state.fleet;
   return { c, came, a, b, lent: questsOf(c)[0].lent! };
 }
 
 test('a flight school makes aces at once of those with enough wins, lent ones too, and all of them are told of', () => {
   const { came, a, b, lent } = schooled();
-  assert.deepEqual(came.aces!.map((s) => s.name), [a.name, b.name, lent.name]);
+  assert.deepEqual(
+    came.aces!.map((s) => s.name),
+    [a.name, b.name, lent.name],
+  );
   assert.ok(a.name && b.name && lent.name && new Set([a.name, b.name, lent.name]).size === 3);
 });
 
@@ -683,27 +938,51 @@ test('ships that have enough wins since a tweak asks for fewer are aces after th
 });
 
 test('a battle of a quest is a win too, with all that comes home from it', () => {
-  const card = shipped.quests.list.find((q) => q.steps[0].fight && !q.steps[0].fight.fly) ?? shipped.quests.list.find((q) => q.steps.some((s) => s.fight && !s.fight.fly))!, step = card.steps.findIndex((s) => s.fight && !s.fight.fly);
+  const card =
+      shipped.quests.list.find((q) => q.steps[0].fight && !q.steps[0].fight.fly) ??
+      shipped.quests.list.find((q) => q.steps.some((s) => s.fight && !s.fight.fly))!,
+    step = card.steps.findIndex((s) => s.fight && !s.fight.fly);
   const c = at([spot()]);
   equip(c, { sickbay: 1 });
-  c.state.fleet = [{ id: 'iron_swarm', crew: 8, wins: 2 }, { id: 'iron_swarm', crew: 8, wins: 2, name: 'Old Grudge' }, { id: 'iron_swarm', crew: 8 }];
-  c.state.quests = [{ id: card.id, step, at: { ...c.state.ark }, until: 9, ...(card.ship ? { ship: 'chrome_raider' } : {}), guards: ['iron_swarm'] }];
+  c.state.fleet = [
+    { id: 'iron_swarm', crew: 8, wins: 2 },
+    { id: 'iron_swarm', crew: 8, wins: 2, name: 'Old Grudge' },
+    { id: 'iron_swarm', crew: 8 },
+  ];
+  c.state.quests = [
+    {
+      id: card.id,
+      step,
+      at: { ...c.state.ark },
+      until: 9,
+      ...(card.ship ? { ship: 'chrome_raider' } : {}),
+      guards: ['iron_swarm'],
+    },
+  ];
   Object.assign(c.state, { battle: { quest: card.id }, acted: true });
   const came = c.settle([[6, 0, 8], c.battle!.teamFleets[1].map(() => 0)], 2);
   assert.deepEqual([came.aces!.length, came.gone, came.saved], [1, ['Old Grudge'], 5]);
-  assert.deepEqual(c.state.fleet.slice(0, 2).map((s) => s.wins), [3, undefined], 'nothing for the one that never came in');
+  assert.deepEqual(
+    c.state.fleet.slice(0, 2).map((s) => s.wins),
+    [3, undefined],
+    'nothing for the one that never came in',
+  );
 });
 
 test('an ace with more bunks keeps its crew after a battle, and people it took aboard go to the ark', () => {
-  const c = guarded(), [ship] = c.state.fleet;
+  const c = guarded(),
+    [ship] = c.state.fleet;
   Object.assign(ship, { name: 'Plan B', perk: 'bunks' });
-  const full = c.builtAs(ship).crew, { crew } = c.state;
+  const full = c.builtAs(ship).crew,
+    { crew } = c.state;
   win(c, [full + 2, 5, 5]);
   assert.deepEqual([ship.crew, c.state.crew], [full, crew + 2]);
 });
 
 test('a perk with fewer bunks sends the rest of the crew to the ark', () => {
-  const c = at(undefined, { aces: { ...shipped.aces, perks: ['stripped'] } }), [ship] = c.state.fleet, { crew } = c.state;
+  const c = at(undefined, { aces: { ...shipped.aces, perks: ['stripped'] } }),
+    [ship] = c.state.fleet,
+    { crew } = c.state;
   Object.assign(ship, { name: 'Plan B', perks: ['stripped'] });
   const had = ship.crew;
   assert.ok(c.choosePerk('stripped'));
@@ -714,7 +993,9 @@ test('a perk with fewer bunks sends the rest of the crew to the ark', () => {
 });
 
 test('a perk is offered to a ship that it does something for, comes on top of its blueprint, and waits for the battle to be over', () => {
-  const c = guarded(), [ship] = c.state.fleet, limit = upgrades.find((u) => u.id === 'gyros')!.limit;
+  const c = guarded(),
+    [ship] = c.state.fleet,
+    limit = upgrades.find((u) => u.id === 'gyros')!.limit;
   c.state.improved = { iron_swarm: Array(limit).fill('gyros') };
   Object.assign(ship, { name: 'Plan B', perks: ['gyros'] });
   const { turnRate } = c.builtAs(ship);
@@ -726,22 +1007,41 @@ test('a perk is offered to a ship that it does something for, comes on top of it
   assert.ok(c.builtAs(ship).turnRate > turnRate);
   // Loose cannon does nothing for a ship whose knives go round it.
   const odd = at([spot({}, true)], { aces: { ...shipped.aces, wins: 1, perks: ['swing'] } });
-  odd.state.fleet = [{ id: 'iron_swarm', crew: 8 }, { id: 'polite_disagreement', crew: 8 }];
+  odd.state.fleet = [
+    { id: 'iron_swarm', crew: 8 },
+    { id: 'polite_disagreement', crew: 8 },
+  ];
   win(odd);
-  assert.deepEqual(odd.state.fleet.map((s) => s.perks), [['swing'], undefined]);
+  assert.deepEqual(
+    odd.state.fleet.map((s) => s.perks),
+    [['swing'], undefined],
+  );
 });
 
 test('names: again when all are taken, never an empty one, and the kind of ship with none at all', () => {
-  const named = (names: string[]) => { const c = at([spot({}, true)], { aces: { ...shipped.aces, wins: 1, names } }); c.state.fleet = [1, 2].map(() => ({ id: 'iron_swarm', crew: 8 })); win(c); return c.state.fleet.map((s) => s.name); };
+  const named = (names: string[]) => {
+    const c = at([spot({}, true)], { aces: { ...shipped.aces, wins: 1, names } });
+    c.state.fleet = [1, 2].map(() => ({ id: 'iron_swarm', crew: 8 }));
+    win(c);
+    return c.state.fleet.map((s) => s.name);
+  };
   assert.deepEqual(named(['A']), ['A', 'A']);
   assert.deepEqual(named(['', 'A']), ['A', 'A']);
   assert.deepEqual(named(['']), ['Iron Swarm', 'Iron Swarm']);
 });
 
 test('the button to lend a ship says so when it is an ace that goes', () => {
-  const card = shipped.quests.list.find((q) => q.steps.some((s) => s.lend))!, c = at(), labels = () => actionsAt(c, c.state.ark).map((a) => a.label).filter((l) => l.startsWith('Lend'));
+  const card = shipped.quests.list.find((q) => q.steps.some((s) => s.lend))!,
+    c = at(),
+    labels = () =>
+      actionsAt(c, c.state.ark)
+        .map((a) => a.label)
+        .filter((l) => l.startsWith('Lend'));
   c.state.quests = [{ id: card.id, step: card.steps.findIndex((s) => s.lend), at: { ...c.state.ark }, until: 9 }];
-  c.state.fleet = [{ id: 'chrome_raider', crew: 9 }, { id: 'iron_swarm', crew: 8, name: 'Old Grudge' }];
+  c.state.fleet = [
+    { id: 'chrome_raider', crew: 9 },
+    { id: 'iron_swarm', crew: 8, name: 'Old Grudge' },
+  ];
   assert.deepEqual(labels(), ['Lend Old Grudge, the Iron Swarm', 'Lend the Chrome Raider']);
   c.state.fleet.push({ id: 'iron_swarm', crew: 8 });
   assert.ok(labels().includes('Lend the Iron Swarm'));

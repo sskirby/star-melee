@@ -3,7 +3,12 @@
 import { defineAbility } from './kind.ts';
 import type { AbilityBase, NonNegative } from '../types.ts';
 
-export interface CloakAbility extends AbilityBase { type: 'cloak'; duration: NonNegative; firstShotMultiplier: NonNegative; beamsPass: boolean }
+export interface CloakAbility extends AbilityBase {
+  type: 'cloak';
+  duration: NonNegative;
+  firstShotMultiplier: NonNegative;
+  beamsPass: boolean;
+}
 
 export const cloak = defineAbility<CloakAbility>({
   type: 'cloak',

@@ -8,17 +8,55 @@ import { pairsOf } from '../bouts.ts';
 
 /** All but those held back. Pilots are graded in pairs of these too, so that grades can be compared with those from before some were set aside. */
 const OTHERS = [
-  'talon_interceptor', 'basilica_dreadnought', 'bastion_carrier', 'chrome_raider', 'concord_explorer', 'dawnstar_battleship', 'dominion_wedge', 'formic_breaker',
-  'golden_improbability', 'grid_lightjet', 'iron_swarm', 'kharr_raptor', 'mire_leech', 'paradox_box', 'ragnarok_ark', 'red_marlin',
-  'scrap_krusha', 'shard_lattice', 'singularity_frigate', 'starwing_brawler', 'stasis_warden', 'tomb_scythe', 'umbral_weaver', 'variable_kestrel',
+  'talon_interceptor',
+  'basilica_dreadnought',
+  'bastion_carrier',
+  'chrome_raider',
+  'concord_explorer',
+  'dawnstar_battleship',
+  'dominion_wedge',
+  'formic_breaker',
+  'golden_improbability',
+  'grid_lightjet',
+  'iron_swarm',
+  'kharr_raptor',
+  'mire_leech',
+  'paradox_box',
+  'ragnarok_ark',
+  'red_marlin',
+  'scrap_krusha',
+  'shard_lattice',
+  'singularity_frigate',
+  'starwing_brawler',
+  'stasis_warden',
+  'tomb_scythe',
+  'umbral_weaver',
+  'variable_kestrel',
 ] as const;
 
-export const CHECK_SHIPS = ['grid_lightjet', 'iron_swarm', 'mire_leech', 'ragnarok_ark', 'red_marlin', 'scrap_krusha'] as const;
+export const CHECK_SHIPS = [
+  'grid_lightjet',
+  'iron_swarm',
+  'mire_leech',
+  'ragnarok_ark',
+  'red_marlin',
+  'scrap_krusha',
+] as const;
 export const PRACTICE_SHIPS: readonly string[] = OTHERS.filter((s) => !(CHECK_SHIPS as readonly string[]).includes(s));
 
 export const HELD_BACK_SHIPS = [
-  'torch_corvette', 'wraithsong_corsair', 'hive_kraken', 'teardrop_probe', 'polite_disagreement', 'psion_arbiter',
-  'fold_navigator', 'hex_bloom', 'nova_ascendant', 'ravager_hulk', 'veiled_crescent', 'zealot_lantern',
+  'torch_corvette',
+  'wraithsong_corsair',
+  'hive_kraken',
+  'teardrop_probe',
+  'polite_disagreement',
+  'psion_arbiter',
+  'fold_navigator',
+  'hex_bloom',
+  'nova_ascendant',
+  'ravager_hulk',
+  'veiled_crescent',
+  'zealot_lantern',
 ] as const;
 
 /** Every two of the practice ships, in the order in which fights go through them. */

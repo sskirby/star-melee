@@ -55,19 +55,38 @@ let here: Partial<Settings> = {};
 /** What the address asks for (?quality=low, ?fps), until the player sets it otherwise. */
 function asked(): Partial<Settings> {
   if (typeof location === 'undefined') return {};
-  const q = new URLSearchParams(location.search), quality = q.get('quality');
-  return { ...(quality ? { detail: quality === 'low' ? 'low' : 'high' } : {}), ...(q.has('fps') ? { frameRate: true } : {}) };
+  const q = new URLSearchParams(location.search),
+    quality = q.get('quality');
+  return {
+    ...(quality ? { detail: quality === 'low' ? 'low' : 'high' } : {}),
+    ...(q.has('fps') ? { frameRate: true } : {}),
+  };
 }
 let address = asked();
 
 /** What is set for whoever sets nothing. */
-const USUAL: Omit<Settings, 'cameraShake'> = { detail: 'auto', frameRate: false, shipGauges: true, shipMarks: 'auto', gravityRings: true, wayOut: true, jokes: true, highlights: true, keyLayout: 'any', customKeys: null, letters: 'auto' };
+const USUAL: Omit<Settings, 'cameraShake'> = {
+  detail: 'auto',
+  frameRate: false,
+  shipGauges: true,
+  shipMarks: 'auto',
+  gravityRings: true,
+  wayOut: true,
+  jokes: true,
+  highlights: true,
+  keyLayout: 'any',
+  customKeys: null,
+  letters: 'auto',
+};
 
 const worked = (): Settings => ({
   ...USUAL,
-  ...picked, ...address,
+  ...picked,
+  ...address,
   /** Unless the player says so, not for one whose system asks for less motion, which can change at any time. */
-  get cameraShake() { return picked.cameraShake ?? !lessMotion?.matches; },
+  get cameraShake() {
+    return picked.cameraShake ?? !lessMotion?.matches;
+  },
 });
 let now = worked();
 
@@ -76,9 +95,13 @@ export const settings = (): Readonly<Settings> => now;
 
 /** The settings that this player has otherwise than they come, for the reports. Of keys of their own, only that they have them. */
 export function changedSettings(): { [key: string]: string | boolean } {
-  const { customKeys: _, cameraShake, ...others } = now, usual: Record<string, unknown> = USUAL;
+  const { customKeys: _, cameraShake, ...others } = now,
+    usual: Record<string, unknown> = USUAL;
   const changed = Object.entries(others).filter(([key, value]) => value !== usual[key]);
-  return Object.fromEntries([...changed, ...(cameraShake !== !lessMotion?.matches ? [['cameraShake', cameraShake] as const] : [])]);
+  return Object.fromEntries([
+    ...changed,
+    ...(cameraShake !== !lessMotion?.matches ? [['cameraShake', cameraShake] as const] : []),
+  ]);
 }
 
 export function setSetting<K extends keyof Settings>(key: K, value: Settings[K]): void {
@@ -123,12 +146,27 @@ export function lowDetail(): boolean {
 /** What the player has set on the Settings page. */
 function loadSettings(): Partial<Settings> {
   let saved: any;
-  try { saved = JSON.parse(readKept(SETTINGS_KEY) ?? 'null'); } catch { saved = null; }
-  const shake = readKept(SHAKE_KEY), out: Partial<Settings> = shake === 'on' || shake === 'off' ? { cameraShake: shake === 'on' } : {};
+  try {
+    saved = JSON.parse(readKept(SETTINGS_KEY) ?? 'null');
+  } catch {
+    saved = null;
+  }
+  const shake = readKept(SHAKE_KEY),
+    out: Partial<Settings> = shake === 'on' || shake === 'off' ? { cameraShake: shake === 'on' } : {};
   saved = { jokes: saved?.roasts, ...saved }; // (they were called roasts until December 2026)
-  for (const key of ['cameraShake', 'frameRate', 'shipGauges', 'gravityRings', 'wayOut', 'jokes', 'highlights'] as const) if (typeof saved[key] === 'boolean') out[key] = saved[key];
+  for (const key of [
+    'cameraShake',
+    'frameRate',
+    'shipGauges',
+    'gravityRings',
+    'wayOut',
+    'jokes',
+    'highlights',
+  ] as const)
+    if (typeof saved[key] === 'boolean') out[key] = saved[key];
   if (['auto', 'high', 'low', 'battery'].includes(saved.detail)) out.detail = saved.detail;
-  if (typeof saved.shipMarks === 'boolean') out.shipMarks = saved.shipMarks ? 'on' : 'off'; // (as it was until the end of December 2026)
+  if (typeof saved.shipMarks === 'boolean')
+    out.shipMarks = saved.shipMarks ? 'on' : 'off'; // (as it was until the end of December 2026)
   else if (['auto', 'on', 'off'].includes(saved.shipMarks)) out.shipMarks = saved.shipMarks;
   if (isLetters(saved.letters)) out.letters = saved.letters;
   const own = checkKeys(saved.customKeys);

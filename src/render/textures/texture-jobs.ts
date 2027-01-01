@@ -9,7 +9,11 @@ import { clamp } from '../../maths/util.ts';
 
 export type { TextureJob, JobResult };
 
-interface Pending { job: TextureJob; resolve: (r: ReturnType<typeof runHere>) => void; reject: (e: Error) => void }
+interface Pending {
+  job: TextureJob;
+  resolve: (r: ReturnType<typeof runHere>) => void;
+  reject: (e: Error) => void;
+}
 
 /** Enough workers to use most cores, leaving one for the page. */
 const POOL_SIZE = clamp((globalThis.navigator?.hardwareConcurrency ?? 4) - 1, 1, 8);
@@ -36,7 +40,14 @@ function startWorkers(): Worker[] {
       const p = pending.get(e.data.id);
       if (!p) return;
       pending.delete(e.data.id);
-      if ('error' in e.data) p.reject(Object.assign(new Error(e.data.error), e.data.name && { name: e.data.name }, e.data.stack && { stack: e.data.stack }));
+      if ('error' in e.data)
+        p.reject(
+          Object.assign(
+            new Error(e.data.error),
+            e.data.name && { name: e.data.name },
+            e.data.stack && { stack: e.data.stack },
+          ),
+        );
       else p.resolve(e.data.result);
     };
     // A worker that fails to load: stop using workers, and do what was sent to them here.
@@ -44,7 +55,14 @@ function startWorkers(): Worker[] {
       e.preventDefault();
       const { message, filename, lineno, colno } = e; // (none of these if the file didn't come)
       const runs = message && !message.includes('SyntaxError'); // (or else the browser can't read it)
-      giveUp(message || 'the file did not load', runs ? Object.assign(new Error(message), { stack: `Error: ${message}\n    at worker (${filename}:${lineno}:${colno})` }) : undefined);
+      giveUp(
+        message || 'the file did not load',
+        runs
+          ? Object.assign(new Error(message), {
+              stack: `Error: ${message}\n    at worker (${filename}:${lineno}:${colno})`,
+            })
+          : undefined,
+      );
       for (const w of workers ?? []) w.terminate();
       workers = null;
       const stuck = [...pending.values()];
@@ -56,7 +74,11 @@ function startWorkers(): Worker[] {
 }
 
 function settleHere(p: Pending): void {
-  try { p.resolve(runHere(p.job)); } catch (err) { p.reject(err as Error); }
+  try {
+    p.resolve(runHere(p.job));
+  } catch (err) {
+    p.reject(err as Error);
+  }
 }
 
 let inFlight = 0;
@@ -73,9 +95,16 @@ function startJob<J extends TextureJob>(job: J): Promise<JobResult<J>> {
   return new Promise((resolve, reject) => {
     const p: Pending = { job, resolve: resolve as Pending['resolve'], reject };
     if (!broken) {
-      try { workers ??= startWorkers(); } catch (err) { giveUp(err); }
+      try {
+        workers ??= startWorkers();
+      } catch (err) {
+        giveUp(err);
+      }
     }
-    if (broken || !workers) { setTimeout(() => settleHere(p)); return; }
+    if (broken || !workers) {
+      setTimeout(() => settleHere(p));
+      return;
+    }
     const id = nextId++;
     pending.set(id, p);
     workers[turn++ % workers.length].postMessage({ id, job } satisfies JobRequest);
@@ -89,10 +118,19 @@ export const workersRun = (): boolean => !broken;
  * Run `count` jobs, only as many at once as there are workers, and stop once they are no longer `wanted` (null):
  * so what is asked for meanwhile, such as the next match's pictures, waits for a job or two, not for all of them.
  */
-export async function runWhileWanted<J extends TextureJob>(count: number, job: (i: number) => J, wanted: () => boolean): Promise<JobResult<J>[] | null> {
+export async function runWhileWanted<J extends TextureJob>(
+  count: number,
+  job: (i: number) => J,
+  wanted: () => boolean,
+): Promise<JobResult<J>[] | null> {
   const results: JobResult<J>[] = [];
   let next = 0;
-  const line = async () => { while (next < count && wanted()) { const i = next++; results[i] = await runJob(job(i)); } };
+  const line = async () => {
+    while (next < count && wanted()) {
+      const i = next++;
+      results[i] = await runJob(job(i));
+    }
+  };
   await Promise.all(Array.from({ length: Math.min(count, POOL_SIZE) }, line));
   return wanted() ? results : null;
 }
@@ -101,6 +139,13 @@ export async function runWhileWanted<J extends TextureJob>(count: number, job: (
 const BANDS = Math.min(POOL_SIZE, 4);
 
 /** Make a picture of `rows` rows in pieces: `job` makes rows y0 to y1. The pieces come back in order. */
-export function runBands<J extends TextureJob>(rows: number, job: (y0: number, y1: number) => J): Promise<JobResult<J>[]> {
-  return Promise.all(Array.from({ length: BANDS }, (_, b) => runJob(job(Math.round((b * rows) / BANDS), Math.round(((b + 1) * rows) / BANDS)))));
+export function runBands<J extends TextureJob>(
+  rows: number,
+  job: (y0: number, y1: number) => J,
+): Promise<JobResult<J>[]> {
+  return Promise.all(
+    Array.from({ length: BANDS }, (_, b) =>
+      runJob(job(Math.round((b * rows) / BANDS), Math.round(((b + 1) * rows) / BANDS))),
+    ),
+  );
 }

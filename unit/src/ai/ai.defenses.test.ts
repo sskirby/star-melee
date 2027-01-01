@@ -33,13 +33,16 @@ test('a computer pilot spares it those lasers also when about to fly into it', (
   assert.equal(aboutToHitOne().pilot.update().primary, false);
 });
 
-for (const [weapon, ship] of [['gun', 'chrome_raider'], ['beam', 'fold_navigator']]) {
+for (const [weapon, ship] of [
+  ['gun', 'chrome_raider'],
+  ['beam', 'fold_navigator'],
+]) {
   test(`a computer pilot fires a ${weapon} that it has to aim at one that it is about to fly into`, () => {
     assert.equal(aboutToHitOne('hard', ship).pilot.update().primary, true);
   });
 }
 
-test('an Easy pilot that holds its fire still fires those lasers at an enemy\'s platform that it is about to fly into', () => {
+test("an Easy pilot that holds its fire still fires those lasers at an enemy's platform that it is about to fly into", () => {
   const { w, s, p, pilot } = aboutToHitOne('easy');
   p.side = 1;
   w.energyUsed[s.player] = 15; // (three volleys, after which it holds its fire)
@@ -49,7 +52,8 @@ test('an Easy pilot that holds its fire still fires those lasers at an enemy\'s 
 test('a computer pilot in a nimble ship mostly gets out of its line', () => {
   let hits = 0;
   for (let k = 0; k < 8; k++) {
-    const { w, s, t, p } = guarded(1500), pilot = new AIPilot(w, s, 'hard');
+    const { w, s, t, p } = guarded(1500),
+      pilot = new AIPilot(w, s, 'hard');
     Object.assign(t, { x: -1500 });
     Object.assign(s, { x: p.x + 400, angle: radians((k * Math.PI) / 4) });
     while (p.rest === 0 && w.time < 10) w.step([pilot.update()]);

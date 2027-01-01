@@ -11,7 +11,10 @@ import * as fc from 'fast-check';
 const { PROPS_SEED = '20260101', PROPS_TIMES = '1', PROPS_PATH } = process.env;
 const seed = PROPS_SEED === 'random' ? Date.now() | 0 : Number(PROPS_SEED || NaN);
 const times = Number(PROPS_TIMES);
-if (!Number.isInteger(seed) || !(times > 0 && times < Infinity)) throw new Error(`PROPS_SEED=${PROPS_SEED} PROPS_TIMES=${PROPS_TIMES}: want a whole number (or random), and a number above 0`);
+if (!Number.isInteger(seed) || !(times > 0 && times < Infinity))
+  throw new Error(
+    `PROPS_SEED=${PROPS_SEED} PROPS_TIMES=${PROPS_TIMES}: want a whole number (or random), and a number above 0`,
+  );
 
 interface Options {
   /** How many random cases to try. */
@@ -30,27 +33,39 @@ const realTime = () => Number(process.hrtime.bigint()) / 1e9;
  * Check that `rule` holds (throws nothing) for every case `cases` makes. Return this from the test:
  * fast-check checks asynchronously, and a test that doesn't wait for it passes whatever it finds.
  */
-export async function check<T>(cases: fc.Arbitrary<T>, rule: (x: T) => void, { runs = 100, seconds = 20 }: Options = {}): Promise<void> {
-  let tried = 0, stopAt = Infinity;
-  await fc.assert(fc.property(cases, (x) => {
-    if (PROPS_PATH && tried) return; // (fast-check goes on to others once the case at the path passes)
-    if (realTime() > stopAt) return; // (no smaller case fails, as far as fast-check knows, so it stops)
-    tried++;
-    try {
-      rule(x);
-    } catch (e) {
-      // (fc.pre throws too, to skip a case)
-      if (stopAt === Infinity && !fc.PreconditionFailure.isFailure(e)) stopAt = realTime() + seconds;
-      throw e;
-    }
-  }), {
-    seed,
-    ...PROPS_PATH ? { path: PROPS_PATH, numRuns: 1, endOnFailure: true } : { numRuns: Math.ceil(runs * times) },
-  });
+export async function check<T>(
+  cases: fc.Arbitrary<T>,
+  rule: (x: T) => void,
+  { runs = 100, seconds = 20 }: Options = {},
+): Promise<void> {
+  let tried = 0,
+    stopAt = Infinity;
+  await fc.assert(
+    fc.property(cases, (x) => {
+      if (PROPS_PATH && tried) return; // (fast-check goes on to others once the case at the path passes)
+      if (realTime() > stopAt) return; // (no smaller case fails, as far as fast-check knows, so it stops)
+      tried++;
+      try {
+        rule(x);
+      } catch (e) {
+        // (fc.pre throws too, to skip a case)
+        if (stopAt === Infinity && !fc.PreconditionFailure.isFailure(e)) stopAt = realTime() + seconds;
+        throw e;
+      }
+    }),
+    {
+      seed,
+      ...(PROPS_PATH ? { path: PROPS_PATH, numRuns: 1, endOnFailure: true } : { numRuns: Math.ceil(runs * times) }),
+    },
+  );
   if (!tried) throw new Error(`PROPS_PATH=${PROPS_PATH} leads to no case`);
 }
 
 /** `arb` in one case of `n`, and undefined in the rest. (fc.option's `freq` is the other way round: how seldom it gives nothing.) */
 export function seldom<T>(arb: fc.Arbitrary<T>, n: number): fc.Arbitrary<T | undefined> {
-  return fc.oneof({ withCrossShrink: true }, { weight: n - 1, arbitrary: fc.constant(undefined) }, { weight: 1, arbitrary: arb });
+  return fc.oneof(
+    { withCrossShrink: true },
+    { weight: n - 1, arbitrary: fc.constant(undefined) },
+    { weight: 1, arbitrary: arb },
+  );
 }

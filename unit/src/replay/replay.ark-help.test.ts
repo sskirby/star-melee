@@ -12,14 +12,28 @@ import { loadConfig } from '../../../src/config/config.ts';
 import { byId, config } from '../sim/arena.ts';
 import { readJson } from '../../support/helpers.ts';
 
-const loaded = loadConfig(readJson), campaign = campaignRules(loaded), { help } = campaign;
-const A = byId('iron_swarm'), B = byId('chrome_raider'), C = byId('talon_interceptor');
+const loaded = loadConfig(readJson),
+  campaign = campaignRules(loaded),
+  { help } = campaign;
+const A = byId('iron_swarm'),
+  B = byId('chrome_raider'),
+  C = byId('talon_interceptor');
 
-test('a replay has the ark\'s help in it at the same moment, also after a jump back', () => {
+test("a replay has the ark's help in it at the same moment, also after a jump back", () => {
   for (const kind of HELP_KINDS) {
-    const options = { teamFleets: [[A, B, C, A], [B, B]] }, seats: Seat[] = [...teamSeats(options.teamFleets, [0, 0, 0, 1, 1, 0]).map((s, i) => ({ ...s, human: !i, empty: i === 5 })), { ship: B, side: 0, empty: true, turncoat: true }];
+    const options = {
+        teamFleets: [
+          [A, B, C, A],
+          [B, B],
+        ],
+      },
+      seats: Seat[] = [
+        ...teamSeats(options.teamFleets, [0, 0, 0, 1, 1, 0]).map((s, i) => ({ ...s, human: !i, empty: i === 5 })),
+        { ship: B, side: 0, empty: true, turncoat: true },
+      ];
     const setup = { game: config, seats, options, help };
-    const world = new World(config, seats, { ...options, seed: 7 }), recording = new Recording(setup, world);
+    const world = new World(config, seats, { ...options, seed: 7 }),
+      recording = new Recording(setup, world);
     const pilots = world.ships.map((s, i) => (i ? new AIPilot(world, s) : null));
     const play = (steps: number) => {
       for (let i = 0; i < steps; i++) {
@@ -32,8 +46,12 @@ test('a replay has the ark\'s help in it at the same moment, also after a jump b
     assert.ok(recording.call(kind));
     const called = recording.steps;
     play(400);
-    const end = hashWorld(world), replay = new Replay(recording);
-    const toEnd = () => { while (!replay.over) replay.advance(); return hashWorld(replay.world); };
+    const end = hashWorld(world),
+      replay = new Replay(recording);
+    const toEnd = () => {
+      while (!replay.over) replay.advance();
+      return hashWorld(replay.world);
+    };
     assert.equal(toEnd(), end, kind);
     for (const from of [called - 100, called + 100]) {
       replay.seek(from / recording.steps);

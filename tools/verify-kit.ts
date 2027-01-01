@@ -77,19 +77,40 @@ export interface Placement {
 }
 
 /** Draws the world as it stands, `scale` pixels to a CSS pixel, without time passing. */
-const draw = (page: Page, scale: number, closeUp?: StillOptions['closeUp']) => page.evaluate(([scale, closeUp]) => {
-  const k = window.starMelee, r = k.renderer;
-  // (resize() sets the ratio from maxPixelRatio; builds from before it did need it set by hand.)
-  if (r.gl.getPixelRatio() !== scale) { r.maxPixelRatio = scale; r.gl.setPixelRatio(scale); r.resize(); }
-  if (!closeUp) { k.tick(0); return; }
-  const { x, y } = k.world!.ships[closeUp.ship], was = { ...r.view };
-  Object.assign(r.view, { x, y, h: closeUp.height });
-  k.tick(0); // no time passes, so the camera stays where it was put
-  k.render(); // the pause screen leaves the ships clear, wherever they now are on the screen
-  Object.assign(r.view, was);
-}, [scale, closeUp] as const);
+const draw = (page: Page, scale: number, closeUp?: StillOptions['closeUp']) =>
+  page.evaluate(
+    ([scale, closeUp]) => {
+      const k = window.starMelee,
+        r = k.renderer;
+      // (resize() sets the ratio from maxPixelRatio; builds from before it did need it set by hand.)
+      if (r.gl.getPixelRatio() !== scale) {
+        r.maxPixelRatio = scale;
+        r.gl.setPixelRatio(scale);
+        r.resize();
+      }
+      if (!closeUp) {
+        k.tick(0);
+        return;
+      }
+      const { x, y } = k.world!.ships[closeUp.ship],
+        was = { ...r.view };
+      Object.assign(r.view, { x, y, h: closeUp.height });
+      k.tick(0); // no time passes, so the camera stays where it was put
+      k.render(); // the pause screen leaves the ships clear, wherever they now are on the screen
+      Object.assign(r.view, was);
+    },
+    [scale, closeUp] as const,
+  );
 
-export async function openKit({ url = process.env.VERIFY_URL, out = process.env.VERIFY_OUT ?? path.join(ROOT, '.verify/out'), tweaks, query, setUp, context, asAPlayer = process.env.VERIFY_SIDE !== 'before' }: KitOptions = {}) {
+export async function openKit({
+  url = process.env.VERIFY_URL,
+  out = process.env.VERIFY_OUT ?? path.join(ROOT, '.verify/out'),
+  tweaks,
+  query,
+  setUp,
+  context,
+  asAPlayer = process.env.VERIFY_SIDE !== 'before',
+}: KitOptions = {}) {
   mkdirSync(out, { recursive: true });
   let server: Awaited<ReturnType<typeof preview>> | undefined;
   if (!url) {
@@ -98,11 +119,16 @@ export async function openKit({ url = process.env.VERIFY_URL, out = process.env.
     url = server.resolvedUrls!.local[0];
   }
   // Software WebGL, so it draws the same with or without a GPU.
-  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'], env: FONTS_ENV });
+  const browser = await chromium.launch({
+    args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+    env: FONTS_ENV,
+  });
   const site = url.replace(/[?#].*$/, '').replace(/\/?$/, '/'); // (without a query of its own)
   if (asAPlayer) {
     const own = await browser.newContext({ viewport: { width: 640, height: 400 } }); // (small, as it is drawn by the CPU)
-    try { await playAsAPlayer(await own.newPage(), `${site}?quality=low`); } catch (e) {
+    try {
+      await playAsAPlayer(await own.newPage(), `${site}?quality=low`);
+    } catch (e) {
       await browser.close();
       await server?.close();
       throw e;
@@ -110,14 +136,29 @@ export async function openKit({ url = process.env.VERIFY_URL, out = process.env.
     await own.close();
     console.log('Played as a player does, on its own clock: the game starts, with sound, and a fight can be flown.');
   }
-  const page = await (await browser.newContext({ viewport: { width: 1280, height: 720 }, ...context, baseURL: url, deviceScaleFactor: STILL_SCALE })).newPage();
+  const page = await (
+    await browser.newContext({
+      viewport: { width: 1280, height: 720 },
+      ...context,
+      baseURL: url,
+      deviceScaleFactor: STILL_SCALE,
+    })
+  ).newPage();
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(m.text());
+  });
   await setUp?.(page);
   await openGame(page, { tweaks, site, query });
   // Always the same demo fight on the menu, whatever chance draws in the game before and after a change, so two stills of the menu compare.
-  await page.evaluate(() => { const k = window.starMelee; k.newWorld(k.config.ships.slice(0, 2).map((ship) => ({ ship })), 1); });
+  await page.evaluate(() => {
+    const k = window.starMelee;
+    k.newWorld(
+      k.config.ships.slice(0, 2).map((ship) => ({ ship })),
+      1,
+    );
+  });
   await step(0);
 
   let film: ((jpg: Buffer) => Promise<void>) | null = null;
@@ -128,13 +169,22 @@ export async function openKit({ url = process.env.VERIFY_URL, out = process.env.
    * workers), waits for them and has them there at once rather than fading in.
    */
   async function step(dt: number, drawn = false): Promise<void> {
-    const unfinished = await page.evaluate(([dt, drawn]) => {
-      const k = window.starMelee, r = k.renderer, { composer } = r;
-      const drawPicture = composer.render;
-      if (!drawn) composer.render = () => {};
-      try { k.tick(dt); } finally { composer.render = drawPicture; }
-      return r.texturesPending > 0 || (r.sky!.fadeIns ?? (r as unknown as Fading).fadeIns).length > 0;
-    }, [dt, drawn] as const);
+    const unfinished = await page.evaluate(
+      ([dt, drawn]) => {
+        const k = window.starMelee,
+          r = k.renderer,
+          { composer } = r;
+        const drawPicture = composer.render;
+        if (!drawn) composer.render = () => {};
+        try {
+          k.tick(dt);
+        } finally {
+          composer.render = drawPicture;
+        }
+        return r.texturesPending > 0 || (r.sky!.fadeIns ?? (r as unknown as Fading).fadeIns).length > 0;
+      },
+      [dt, drawn] as const,
+    );
     if (!unfinished) return;
     await page.waitForFunction(() => window.starMelee.renderer.texturesPending === 0, null, { timeout: 60_000 });
     await page.evaluate(() => {
@@ -155,7 +205,13 @@ export async function openKit({ url = process.env.VERIFY_URL, out = process.env.
 
     /** Put the ships somewhere (ship 0 first), with the camera on them. */
     async place(...ships: Placement[]): Promise<void> {
-      const at = ships.map(({ x, y, vx = 0, vy = 0, angle }) => ({ x, y, vx, vy, ...(angle === undefined ? {} : { angle: fromDegrees(angle) }) }));
+      const at = ships.map(({ x, y, vx = 0, vy = 0, angle }) => ({
+        x,
+        y,
+        vx,
+        vy,
+        ...(angle === undefined ? {} : { angle: fromDegrees(angle) }),
+      }));
       await page.evaluate((at) => {
         const k = window.starMelee;
         at.forEach((p, i) => Object.assign(k.world!.ships[i], p));
@@ -190,16 +246,49 @@ export async function openKit({ url = process.env.VERIFY_URL, out = process.env.
     /** Film everything `action` plays. */
     async clip(name: string, action: () => Promise<void>): Promise<void> {
       const file = path.join(out, `${name}.mp4`);
-      const ffmpeg = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', '-',
-        '-vf', 'pad=ceil(iw/2)*2:ceil(ih/2)*2', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '20', '-movflags', '+faststart', file], { stdio: ['pipe', 'inherit', 'inherit'] });
+      const ffmpeg = spawn(
+        'ffmpeg',
+        [
+          '-y',
+          '-loglevel',
+          'error',
+          '-f',
+          'image2pipe',
+          '-framerate',
+          String(FPS),
+          '-c:v',
+          'mjpeg',
+          '-i',
+          '-',
+          '-vf',
+          'pad=ceil(iw/2)*2:ceil(ih/2)*2',
+          '-c:v',
+          'libx264',
+          '-pix_fmt',
+          'yuv420p',
+          '-crf',
+          '20',
+          '-movflags',
+          '+faststart',
+          file,
+        ],
+        { stdio: ['pipe', 'inherit', 'inherit'] },
+      );
       const done = new Promise<void>((resolve, reject) => {
         ffmpeg.on('error', reject); // not installed
         ffmpeg.on('close', (code) => (code ? reject(new Error(`ffmpeg failed (${code})`)) : resolve()));
       });
       done.catch(() => {}); // thrown below, by whichever await meets it first
       ffmpeg.stdin.on('error', () => {}); // ffmpeg stopped early: `done` says why
-      film = async (jpg) => { if (!ffmpeg.stdin.write(jpg)) await Promise.race([new Promise((r) => ffmpeg.stdin.once('drain', r)), done]); };
-      try { await action(); } finally { film = null; ffmpeg.stdin.end(); }
+      film = async (jpg) => {
+        if (!ffmpeg.stdin.write(jpg)) await Promise.race([new Promise((r) => ffmpeg.stdin.once('drain', r)), done]);
+      };
+      try {
+        await action();
+      } finally {
+        film = null;
+        ffmpeg.stdin.end();
+      }
       await done;
       console.log(file);
     },

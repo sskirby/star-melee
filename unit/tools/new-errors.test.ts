@@ -4,12 +4,32 @@ import assert from 'node:assert/strict';
 import { newOnes, report, type Issue } from '../../tools/new-errors.ts';
 
 const NOW = Date.parse('2026-12-25T23:00:00Z');
-const issue = (shortId: string, more: Partial<Issue> = {}): Issue => ({ shortId, title: 'TypeError: no', count: '3', firstSeen: '2026-12-25T22:38:04Z', lastSeen: '2026-12-25T22:59:10Z', substatus: 'new', permalink: `https://sentry.example/${shortId}`, ...more });
+const issue = (shortId: string, more: Partial<Issue> = {}): Issue => ({
+  shortId,
+  title: 'TypeError: no',
+  count: '3',
+  firstSeen: '2026-12-25T22:38:04Z',
+  lastSeen: '2026-12-25T22:59:10Z',
+  substatus: 'new',
+  permalink: `https://sentry.example/${shortId}`,
+  ...more,
+});
 
 test('new errors are those met in the last day, for the first time or again after they were mended', () => {
   const old = '2026-12-22T02:47:49Z';
-  const found = newOnes([issue('A'), issue('B', { firstSeen: old, substatus: 'escalating' }), issue('C', { firstSeen: old, substatus: 'regressed' }), issue('D', { firstSeen: old, lastSeen: old, substatus: 'regressed' })], NOW);
-  assert.deepEqual(found.map((i) => i.shortId), ['A', 'C']);
+  const found = newOnes(
+    [
+      issue('A'),
+      issue('B', { firstSeen: old, substatus: 'escalating' }),
+      issue('C', { firstSeen: old, substatus: 'regressed' }),
+      issue('D', { firstSeen: old, lastSeen: old, substatus: 'regressed' }),
+    ],
+    NOW,
+  );
+  assert.deepEqual(
+    found.map((i) => i.shortId),
+    ['A', 'C'],
+  );
 });
 
 /** What is said when Sentry answers with these errors. */
@@ -44,8 +64,9 @@ for (const [answer, status, body] of [
   ['something other than a list', '200', '{}'],
   ['a list of nothing', '200', '[null]'],
   ['an endless status', 'x'.repeat(2000), ''],
-] as const) test(`when Sentry answers with ${answer}, it says that nobody looked, not that all is well`, () => {
-  const said = report(status, body, NOW);
-  assert.ok(said.startsWith('Nobody looked'), said);
-  assert.ok(said.length < 200);
-});
+] as const)
+  test(`when Sentry answers with ${answer}, it says that nobody looked, not that all is well`, () => {
+    const said = report(status, body, NOW);
+    assert.ok(said.startsWith('Nobody looked'), said);
+    assert.ok(said.length < 200);
+  });

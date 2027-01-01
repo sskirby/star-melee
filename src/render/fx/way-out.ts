@@ -46,10 +46,22 @@ export class WayOutArrow {
   /** `reach` is how far out the ship's gauges go, in arena units; `scale` is how many of those one unit of the mesh's parent is. */
   constructor(reach: number, scale: number) {
     const geometry = new THREE.PlaneGeometry(LENGTH / scale, 2).translate((reach + GAP + LENGTH / 2) / scale, 0, 0);
-    this.mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({
-      uniforms: { uColor: { value: new THREE.Color(TURN_THIS_WAY) }, uSize: { value: new THREE.Vector2(LENGTH, HALF_WIDTH) }, uTime: { value: 0 }, uAlpha: { value: 0 } },
-      vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, depthWrite: false, depthTest: false,
-    }));
+    this.mesh = new THREE.Mesh(
+      geometry,
+      new THREE.ShaderMaterial({
+        uniforms: {
+          uColor: { value: new THREE.Color(TURN_THIS_WAY) },
+          uSize: { value: new THREE.Vector2(LENGTH, HALF_WIDTH) },
+          uTime: { value: 0 },
+          uAlpha: { value: 0 },
+        },
+        vertexShader: VERTEX,
+        fragmentShader: FRAGMENT,
+        transparent: true,
+        depthWrite: false,
+        depthTest: false,
+      }),
+    );
     this.mesh.scale.y = HALF_WIDTH / scale;
     this.mesh.renderOrder = 10;
     this.mesh.visible = false;

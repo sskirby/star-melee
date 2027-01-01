@@ -10,12 +10,25 @@ const shown = (g: Game): boolean => g.mode === 'gauntlet' && !g.coop.isPicked &&
 export function RecordLine({ g, ship }: { g: Game; ship: string }) {
   const record = shown(g) ? g.gauntlet.shipRecords[ship] : undefined;
   if (!record) return null;
-  return <span className={cx('record ml-auto text-xs whitespace-nowrap tabular-nums phone:text-2xs', record.cleared ? 'font-semibold text-gold' : 'opacity-70')}>{record.cleared ? '✓ Cleared · ' : ''}Best {record.points.toLocaleString('en')}</span>;
+  return (
+    <span
+      className={cx(
+        'record ml-auto text-xs whitespace-nowrap tabular-nums phone:text-2xs',
+        record.cleared ? 'font-semibold text-gold' : 'opacity-70',
+      )}
+    >
+      {record.cleared ? '✓ Cleared · ' : ''}Best {record.points.toLocaleString('en')}
+    </span>
+  );
 }
 
 /** "7 of 36 cleared", once there is a record at all. */
 export function ClearedCount({ g, className }: { g: Game; className?: string }) {
   if (!shown(g) || !Object.keys(g.gauntlet.shipRecords).length) return null;
   const cleared = g.config.ships.filter((s) => g.gauntlet.shipRecords[s.id]?.cleared).length;
-  return <p className={cx('cleared-count text-xs whitespace-nowrap text-gold', className)}>{cleared} of {g.config.ships.length} cleared</p>;
+  return (
+    <p className={cx('cleared-count text-xs whitespace-nowrap text-gold', className)}>
+      {cleared} of {g.config.ships.length} cleared
+    </p>
+  );
 }

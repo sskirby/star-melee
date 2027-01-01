@@ -36,32 +36,68 @@ export type Service = 'leaderboard' | 'usage';
 export function exceptionOf(message: string, cause: unknown): object {
   const { name = 'Error', stack = '' } = cause instanceof Error ? cause : {};
   const frames = [...stack.matchAll(/^\s+at (?:async )?(?:(.+?) \()?(.+?):(\d+):(\d+)\)?$/gm)]
-    .map(([, fn, filename, lineno, colno]) => ({ function: fn ?? '?', filename, lineno: Number(lineno), colno: Number(colno), in_app: !filename.startsWith('node:') })).reverse();
+    .map(([, fn, filename, lineno, colno]) => ({
+      function: fn ?? '?',
+      filename,
+      lineno: Number(lineno),
+      colno: Number(colno),
+      in_app: !filename.startsWith('node:'),
+    }))
+    .reverse();
   const said = cause instanceof Error ? cause.message : String(cause);
   return { values: [{ type: name, value: `${message}: ${said}`, ...(frames.length && { stacktrace: { frames } }) }] };
 }
 
 /** What a report can say of its trouble. `cause`: the error behind it, for its stack. `release`: what runs: the commit of a job on GitHub, or the version of the service. `service`: whose trouble it is. */
-export interface About { service: Service; extra?: Record<string, unknown>; cause?: unknown; release?: string }
+export interface About {
+  service: Service;
+  extra?: Record<string, unknown>;
+  cause?: unknown;
+  release?: string;
+}
 
 /** Send a report. Never throws: a report that fails must not stop what it is about. */
-export async function report(trouble: Trouble, message: string, { service, extra = {}, cause, release = globalThis.process?.env.GITHUB_SHA }: About): Promise<void> {
+export async function report(
+  trouble: Trouble,
+  message: string,
+  { service, extra = {}, cause, release = globalThis.process?.env.GITHUB_SHA }: About,
+): Promise<void> {
   const { origin, username, pathname } = new URL(SENTRY_DSN);
-  const event = { level: 'error', environment: service, platform: cause === undefined ? 'other' : 'javascript', message, release, fingerprint: [service, trouble], tags: { trouble }, extra, ...(cause !== undefined && { exception: exceptionOf(message, cause) }) };
+  const event = {
+    level: 'error',
+    environment: service,
+    platform: cause === undefined ? 'other' : 'javascript',
+    message,
+    release,
+    fingerprint: [service, trouble],
+    tags: { trouble },
+    extra,
+    ...(cause !== undefined && { exception: exceptionOf(message, cause) }),
+  };
   try {
     const res = await fetch(`${origin}/api${pathname}/envelope/?sentry_version=7&sentry_key=${username}`, {
       method: 'POST',
-      body: [{ event_id: crypto.randomUUID().replaceAll('-', '') }, { type: 'event' }, event].map((part) => JSON.stringify(part)).join('\n'),
+      body: [{ event_id: crypto.randomUUID().replaceAll('-', '') }, { type: 'event' }, event]
+        .map((part) => JSON.stringify(part))
+        .join('\n'),
       signal: AbortSignal.timeout(10_000),
     });
     if (!res.ok) console.error(`Sentry did not take the report: ${res.status}`);
-  } catch (e) { console.error('Sentry did not take the report:', e); }
+  } catch (e) {
+    console.error('Sentry did not take the report:', e);
+  }
 }
 
 /** Which version of a service runs, and since when, as Cloudflare says (`version_metadata` in wrangler.json). */
-export interface Version { id: string; timestamp: string }
+export interface Version {
+  id: string;
+  timestamp: string;
+}
 /** What a report says of the version of the service that sent it. */
-export const running = (service: Service, version?: Version): About => ({ service, ...(version && { release: `${service}@${version.id}`, extra: { deployed_at: version.timestamp } }) });
+export const running = (service: Service, version?: Version): About => ({
+  service,
+  ...(version && { release: `${service}@${version.id}`, extra: { deployed_at: version.timestamp } }),
+});
 
 const REPORT_MS = 10 * 60_000;
 /** When this copy of a service last reported each trouble, by its database. (A faulty deploy can leave that out.) */

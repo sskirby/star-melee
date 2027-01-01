@@ -33,10 +33,12 @@ const TELEPORT_ENEMY_DISTANCE = 320;
 
 export const teleport: AbilityRules<TeleportAbility> = {
   // (The way back from a jump need leave no energy for a shot, and takes a new press as well.)
-  first: (pilot, ab, sit, { slot, other }) => (wayBackOf(pilot.world, pilot.ship, ab) ? !pilot.ship.prev[slot] && wantWayBack(pilot, sit, other) : undefined),
+  first: (pilot, ab, sit, { slot, other }) =>
+    wayBackOf(pilot.world, pilot.ship, ab) ? !pilot.ship.prev[slot] && wantWayBack(pilot, sit, other) : undefined,
   atTransport: (_, ab) => (ab.destination === 'behindEnemy' ? false : undefined),
   wasted: (_pilot, ab, _sit, { guard }) => ab.destination === 'behindEnemy' && guard > ab.spoolTime,
-  want: (pilot, ab, sit, { slot, affordable, other }) => affordable && !(ab.wayBack > 0 && pilot.ship.prev[slot]) && wantTeleport(pilot, ab, sit, other), // (one with a way back takes a new press)
+  want: (pilot, ab, sit, { slot, affordable, other }) =>
+    affordable && !(ab.wayBack > 0 && pilot.ship.prev[slot]) && wantTeleport(pilot, ab, sit, other), // (one with a way back takes a new press)
 };
 
 /** Teleport, with the energy for it: in behind a distant enemy, or away from trouble? `other` is our other ability. */
@@ -44,8 +46,14 @@ function wantTeleport(pilot: AIPilot, ab: TeleportAbility, sit: Situation, other
   const s = pilot.ship;
   const { enemy, distance, danger } = sit;
   if (ab.destination === 'behindEnemy') {
-    return pilot.world.time >= FOLD_HOLD_BACK && !!enemy && !danger && distance > Math.max(FOLD_MIN_DISTANCE, ab.behindDistance * FOLD_DRIFT_RANGES) && s.energy >= ab.energyCost + (other?.energyCost ?? 0) * FOLD_SHOTS_TO_SPARE
-      && foldsInWell(pilot, ab, enemy, sit.preferredRange);
+    return (
+      pilot.world.time >= FOLD_HOLD_BACK &&
+      !!enemy &&
+      !danger &&
+      distance > Math.max(FOLD_MIN_DISTANCE, ab.behindDistance * FOLD_DRIFT_RANGES) &&
+      s.energy >= ab.energyCost + (other?.energyCost ?? 0) * FOLD_SHOTS_TO_SPARE &&
+      foldsInWell(pilot, ab, enemy, sit.preferredRange)
+    );
   }
   if (sit.bodyDistance < sit.bodySafeDistance * TELEPORT_FALL_SHARE) return true;
   return !!enemy && s.crew < s.crewMax * TELEPORT_LOW_CREW && distance < TELEPORT_ENEMY_DISTANCE;
@@ -56,15 +64,29 @@ function wantTeleport(pilot: AIPilot, ab: TeleportAbility, sit: Situation, other
  * for a while, clear of the enemy and out of the central body? (A jump changes neither.) Counts on the enemy flying straight on while the drive spools up, and turning as it does now.
  */
 function foldsInWell(pilot: AIPilot, ab: TeleportAbility, enemy: Ship, preferredRange: number): boolean {
-  const w = pilot.world, s = pilot.ship;
+  const w = pilot.world,
+    s = pilot.ship;
   const then = { x: enemy.x, y: enemy.y };
   w.arena.shift(then, enemy.vx * ab.spoolTime, enemy.vy * ab.spoolTime);
   const facing = facingAfter(enemy, ab.spoolTime);
-  if (!within(normAngle(facing - s.angle), toRadians(times(s.cfg.turnRate, ab.spoolTime * statMultiplier(s, 'turnMultiplier'))) + FOLD_AIM)) return false; // we'd land with our nose off the enemy
+  if (
+    !within(
+      normAngle(facing - s.angle),
+      toRadians(times(s.cfg.turnRate, ab.spoolTime * statMultiplier(s, 'turnMultiplier'))) + FOLD_AIM,
+    )
+  )
+    return false; // we'd land with our nose off the enemy
   const landing = foldSpot(w, s, then, facing, ab.behindDistance);
   if (!landing) return false; // too near the central body: the jump would go somewhere random
-  const dx = w.arena.dx(landing, then), dy = w.arena.dy(landing, then), rvx = enemy.vx - s.vx, rvy = enemy.vy - s.vy;
-  if (separationAfter(dx, dy, rvx, rvy, FOLD_DRIFT_TIME) > Math.max(preferredRange, ab.behindDistance) * FOLD_DRIFT_RANGES) return false;
+  const dx = w.arena.dx(landing, then),
+    dy = w.arena.dy(landing, then),
+    rvx = enemy.vx - s.vx,
+    rvy = enemy.vy - s.vy;
+  if (
+    separationAfter(dx, dy, rvx, rvy, FOLD_DRIFT_TIME) >
+    Math.max(preferredRange, ab.behindDistance) * FOLD_DRIFT_RANGES
+  )
+    return false;
   const closest = clamp(timeOfClosestApproach(dx, dy, rvx, rvy), 0, FOLD_DRIFT_TIME);
   if (separationAfter(dx, dy, rvx, rvy, closest) < s.r + enemy.r) return false;
   return !pilot.fallsIn(0, landing);
@@ -73,7 +95,10 @@ function foldsInWell(pilot: AIPilot, ab: TeleportAbility, enemy: Ship, preferred
 /** Which way this enemy will face that many seconds from now, if it keeps turning as it does now. */
 export function facingAfter(enemy: Ship, seconds: number): Radians {
   const turning = Number(!!enemy.prev.left) - Number(!!enemy.prev.right);
-  return turned(enemy.angle, times(toRadians(enemy.cfg.turnRate), turning * statMultiplier(enemy, 'turnMultiplier') * seconds));
+  return turned(
+    enemy.angle,
+    times(toRadians(enemy.cfg.turnRate), turning * statMultiplier(enemy, 'turnMultiplier') * seconds),
+  );
 }
 
 /** Jump back to where we came from? Once there is no energy left to shoot with here, or if we fall. (The drive takes too long to get away from a shot.) */

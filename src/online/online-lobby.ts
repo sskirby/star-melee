@@ -32,15 +32,20 @@ const NOT_BACK = 'Could not get back into the game.';
  * has only so many seconds to connect: one that began as the old page closed gets no answer, and must not hold up the next.
  * After one that ran out of time they get as long as any join, for a connection that is slow to open.
  */
-const RELOAD_WAIT_SECONDS = 300, RELOAD_RETRY_MS = 2000, RELOAD_TRY_SECONDS = 8;
-const NOT_RELOADED = 'Could not get back into the host\'s room. Ask them for a new code.';
+const RELOAD_WAIT_SECONDS = 300,
+  RELOAD_RETRY_MS = 2000,
+  RELOAD_TRY_SECONDS = 8;
+const NOT_RELOADED = "Could not get back into the host's room. Ask them for a new code.";
 /** ...and a guest who can decide meanwhile to play on alone. */
 const TRYING = 'Trying to get back to them...';
 const NO_CODE = 'Type the room code your friend sees.';
 
 /** A join that is tried again until it works (or `until`, by performance.now()): in which room, how often (ms), and what the dialog says meanwhile. */
 interface Return {
-  code: string; until: number; every: number; why: string;
+  code: string;
+  until: number;
+  every: number;
+  why: string;
   /** Whether we wait for a host who reloads, rather than go back to a match we were lost from. */
   reload: boolean;
   /** Their page has closed, for good for all we know. */
@@ -120,10 +125,14 @@ export class OnlineLobby {
   /** The room that we last left while we only watched, without a seat (OnlineSession.close): whoever comes back to that by themselves doesn't ask for one. */
   watched = '';
 
-  constructor(game: OnlineGame) { this.game = game; }
+  constructor(game: OnlineGame) {
+    this.game = game;
+  }
 
   /** Host: our room that nobody has joined yet. */
-  get openRoom(): RoomToReopen | null { return this.pending && this.role === 'host' && this.code ? { code: this.code } : null; }
+  get openRoom(): RoomToReopen | null {
+    return this.pending && this.role === 'host' && this.code ? { code: this.code } : null;
+  }
 
   /** Show the dialog afresh (optionally joining a code straight away). */
   open(code?: string): void {
@@ -138,7 +147,16 @@ export class OnlineLobby {
   }
 
   private reset(code: string, roomToReopen: RoomToReopen | null = null): void {
-    Object.assign(this, { code: null, link: '', joinCode: code, linked: normalizeCode(code), status: '', error: false, roomToReopen, again: null });
+    Object.assign(this, {
+      code: null,
+      link: '',
+      joinCode: code,
+      linked: normalizeCode(code),
+      status: '',
+      error: false,
+      roomToReopen,
+      again: null,
+    });
   }
 
   /**
@@ -158,12 +176,26 @@ export class OnlineLobby {
    * only the code of another room ends that.
    */
   submit(): void {
-    const code = this.joinCode = normalizeCode(this.joinCode), want = this.game.config.net.roomCodeLength;
-    const { back } = this, waits = !!back?.reload, keeps = waits || !!(this.roomToReopen ?? this.again);
+    const code = (this.joinCode = normalizeCode(this.joinCode)),
+      want = this.game.config.net.roomCodeLength;
+    const { back } = this,
+      waits = !!back?.reload,
+      keeps = waits || !!(this.roomToReopen ?? this.again);
     const wrong = (why: string) => this.setStatus(waits ? `${why} ${back.why}` : why, true);
-    if (waits && code === normalizeCode(back.code)) { this.setStatus(back.why); void this.join(code, back); return; }
-    if (!code && keeps) { wrong(NO_CODE); return; }
-    if (!code || code.length === want || code === this.linked) { this.game.render(); void this.join(code); return; }
+    if (waits && code === normalizeCode(back.code)) {
+      this.setStatus(back.why);
+      void this.join(code, back);
+      return;
+    }
+    if (!code && keeps) {
+      wrong(NO_CODE);
+      return;
+    }
+    if (!code || code.length === want || code === this.linked) {
+      this.game.render();
+      void this.join(code);
+      return;
+    }
     if (!keeps && this.back) this.givesUp();
     if (!keeps) this.cancel(false); // whatever was still connecting would write over this
     wrong(`A room code has ${want} letters and digits.`);
@@ -192,14 +224,22 @@ export class OnlineLobby {
       this.again = null;
       this.showCode(code);
       if (again && code !== again.code) this.game.onlineLog.opens(); // (another room than before)
-      this.game.onlineLog.note('host', 'room-opened', { reason: !again ? 'new' : code === again.code ? 'after-reload' : 'after-reload-new-code' });
+      this.game.onlineLog.note('host', 'room-opened', {
+        reason: !again ? 'new' : code === again.code ? 'after-reload' : 'after-reload-new-code',
+      });
       if (again && code === again.code && this.game.reopenOnline(link, again)) {
         Object.assign(this, { pending: null, stage: null });
         countEvent('online/reopened/match');
         return;
       }
-      this.setStatus(!again || (code === again.code && !again.token) ? waiting(this.game) : code === again.code ? `Your room is open again, with the same code. Waiting for your ${otherIs(this.game)} to come back...`
-        : 'Your old room code could not be had again, so send your friend this one.', !!again && code !== again.code);
+      this.setStatus(
+        !again || (code === again.code && !again.token)
+          ? waiting(this.game)
+          : code === again.code
+            ? `Your room is open again, with the same code. Waiting for your ${otherIs(this.game)} to come back...`
+            : 'Your old room code could not be had again, so send your friend this one.',
+        !!again && code !== again.code,
+      );
       countEvent(again ? 'online/reopened' : 'online/hosting');
     } catch (err) {
       this.failed(link, err);
@@ -215,7 +255,9 @@ export class OnlineLobby {
   }
 
   /** Host, with the last fight still on screen: whether someone else can come. */
-  get roomNote(): string { return this.serverLost ? SERVER_LOST : 'Your room is still open.'; }
+  get roomNote(): string {
+    return this.serverLost ? SERVER_LOST : 'Your room is still open.';
+  }
 
   /** Host: the other player is gone (`reason` says how) but the room is still open: the dialog, once it comes up, waits for the next with the same code. */
   reopen(link: NetLink, code: string, reason: string, broker: BrokerState): void {
@@ -247,11 +289,20 @@ export class OnlineLobby {
   }
 
   private tryToReturn(code: string, seconds: number): void {
-    void this.join(code, { code, until: performance.now() + seconds * 1000, every: RETRY_MS, why: COMING_BACK, reload: false, trySeconds: Infinity });
+    void this.join(code, {
+      code,
+      until: performance.now() + seconds * 1000,
+      every: RETRY_MS,
+      why: COMING_BACK,
+      reload: false,
+      trySeconds: Infinity,
+    });
   }
 
   /** How that goes. */
-  get returnNote(): string { return this.back ? TRYING : this.status; }
+  get returnNote(): string {
+    return this.back ? TRYING : this.status;
+  }
 
   /** Guest or spectator: the host has to reload (`reason`), which opens this room again. Join it once it is there. */
   waitForHost(code: string, reason: string): void {
@@ -264,11 +315,24 @@ export class OnlineLobby {
   waitForReload(code: string, reason: string): void {
     this.game.dialogGrace = DIALOG_GRACE_SECONDS;
     this.show(code);
-    this.waitFor(code, `${reason} If that was a reload, you will rejoin automatically.`, this.game.config.net.rejoinSeconds, true);
+    this.waitFor(
+      code,
+      `${reason} If that was a reload, you will rejoin automatically.`,
+      this.game.config.net.rejoinSeconds,
+      true,
+    );
   }
 
   private waitFor(code: string, why: string, seconds: number, closed = false): void {
-    this.back = { code, until: performance.now() + seconds * 1000, every: RELOAD_RETRY_MS, why, reload: true, closed, trySeconds: RELOAD_TRY_SECONDS };
+    this.back = {
+      code,
+      until: performance.now() + seconds * 1000,
+      every: RELOAD_RETRY_MS,
+      why,
+      reload: true,
+      closed,
+      trySeconds: RELOAD_TRY_SECONDS,
+    };
     this.setStatus(why);
     this.retry(this.back); // (not at once: their page may still be saying goodbye)
   }
@@ -293,9 +357,14 @@ export class OnlineLobby {
     const link = this.newLink('join');
     this.back = back;
     if (!back && !returns) this.game.onlineLog.setsOut();
-    if (back) link.net = { ...link.net, connectTimeoutSeconds: Math.min(link.net.connectTimeoutSeconds, back.trySeconds) };
+    if (back)
+      link.net = { ...link.net, connectTimeoutSeconds: Math.min(link.net.connectTimeoutSeconds, back.trySeconds) };
     try {
-      const { code, role } = await link.join(raw, seatToken(normalizeCode(raw)), !!back && normalizeCode(raw) === this.watched);
+      const { code, role } = await link.join(
+        raw,
+        seatToken(normalizeCode(raw)),
+        !!back && normalizeCode(raw) === this.watched,
+      );
       if (this.pending !== link) return;
       if (role === 'play') this.seated(code, link.token);
       else rememberInvite(code);
@@ -325,13 +394,17 @@ export class OnlineLobby {
   }
 
   /** What a player who tries to get back into this room was there, for the usage service. */
-  private wasThere(code: string): 'spectator' | 'guest' { return normalizeCode(code) === this.watched ? 'spectator' : 'guest'; }
+  private wasThere(code: string): 'spectator' | 'guest' {
+    return normalizeCode(code) === this.watched ? 'spectator' : 'guest';
+  }
 
   /** Tell the usage service that the player gives up what is under way here, if anything is. `how`: if not by leaving. */
   givesUp(how?: string): void {
-    const { back, pending, role, game, code } = this, stage = role === 'host' && code ? 'waiting' : this.stage;
+    const { back, pending, role, game, code } = this,
+      stage = role === 'host' && code ? 'waiting' : this.stage;
     if (back) game.onlineLog.note(this.wasThere(back.code), 'not-back', { reason: how ?? 'given-up' });
-    else if (pending && stage && game.online?.link !== pending) game.onlineLog.note(role === 'host' ? 'host' : 'guest', 'connecting-given-up', { reason: how ?? stage });
+    else if (pending && stage && game.online?.link !== pending)
+      game.onlineLog.note(role === 'host' ? 'host' : 'guest', 'connecting-given-up', { reason: how ?? stage });
   }
 
   newLink(role: 'host' | 'join'): NetLink {
@@ -354,7 +427,9 @@ export class OnlineLobby {
     if (stage !== 'connect') return;
     this.slowTimer = setTimeout(() => {
       if (this.pending !== link || this.stage !== 'connect') return;
-      this.setStatus(`Still trying to reach the host. Some networks block direct connections; this gives up after ${this.game.config.net.connectTimeoutSeconds} seconds.`);
+      this.setStatus(
+        `Still trying to reach the host. Some networks block direct connections; this gives up after ${this.game.config.net.connectTimeoutSeconds} seconds.`,
+      );
     }, SLOW_CONNECT_SECONDS * 1000);
   }
 
@@ -370,7 +445,15 @@ export class OnlineLobby {
     this.serverLost = state === 'lost';
     if (state === 'lost') this.setStatus(SERVER_LOST, true);
     else if (state === 'back') this.setStatus(waiting(this.game));
-    else this.failed(link, new JoinError('server', 'lost', 'Lost touch with the matchmaking server, so your room code stopped working. Check your internet connection, then host again.'));
+    else
+      this.failed(
+        link,
+        new JoinError(
+          'server',
+          'lost',
+          'Lost touch with the matchmaking server, so your room code stopped working. Check your internet connection, then host again.',
+        ),
+      );
   }
 
   /**
@@ -382,8 +465,13 @@ export class OnlineLobby {
     if (this.pending !== link) return;
     countEvent(`online/knock-failed/${err.kind}`);
     this.game.onlineLog.note('host', 'knock-failed', { reason: err.kind });
-    this.setStatus('Someone tried to join, but their connection never opened: they may have given up, or their network blocks direct connections '
-      + '(another network, such as a phone hotspot, can help). Still waiting for your ' + otherIs(this.game) + '...', true);
+    this.setStatus(
+      'Someone tried to join, but their connection never opened: they may have given up, or their network blocks direct connections ' +
+        '(another network, such as a phone hotspot, can help). Still waiting for your ' +
+        otherIs(this.game) +
+        '...',
+      true,
+    );
   }
 
   connected(link: NetLink, me: number, code: string): void {
@@ -400,7 +488,8 @@ export class OnlineLobby {
     console.error(err);
     const e = joinError(this.stage ?? 'library', err);
     clearTimeout(this.slowTimer);
-    const { back } = this, final = FINAL_KINDS.includes(e.kind);
+    const { back } = this,
+      final = FINAL_KINDS.includes(e.kind);
     Object.assign(this, { pending: null, stage: null, code: null, link: '' });
     if (back && !final && performance.now() + back.every < back.until) {
       link.close();
@@ -417,19 +506,26 @@ export class OnlineLobby {
     if (e.kind === 'peer-unavailable') forgetInvite(); // the only failure that says the room is gone
     if (back?.reload && !final) {
       countEvent(back.closed ? 'online/host-closed' : 'online/not-reloaded');
-      this.game.onlineLog.note(this.wasThere(back.code), 'not-back', { reason: back.closed ? 'host-page-closed' : 'host-not-reloaded' });
+      this.game.onlineLog.note(this.wasThere(back.code), 'not-back', {
+        reason: back.closed ? 'host-page-closed' : 'host-not-reloaded',
+      });
       this.setStatus(NOT_RELOADED, true);
       return;
     }
     if (back && !final) {
       countEvent('online/not-back/join'); // no fault of the join: the host is gone, or out of reach
       this.game.onlineLog.note(this.wasThere(back.code), 'not-back', { reason: e.kind });
-      this.setStatus(e.kind === 'peer-unavailable' ? `${NOT_BACK} The host's game is gone.` : `${NOT_BACK} ${e.message}`, true);
+      this.setStatus(
+        e.kind === 'peer-unavailable' ? `${NOT_BACK} The host's game is gone.` : `${NOT_BACK} ${e.message}`,
+        true,
+      );
       return;
     }
     if (e.kind !== 'empty-code') {
       reportJoinFailure(this.role, e);
-      this.game.onlineLog.note(this.role === 'host' ? 'host' : 'guest', 'connecting-failed', { reason: `${e.stage}-${e.kind}` });
+      this.game.onlineLog.note(this.role === 'host' ? 'host' : 'guest', 'connecting-failed', {
+        reason: `${e.stage}-${e.kind}`,
+      });
     }
     this.setStatus(e.message, true);
   }

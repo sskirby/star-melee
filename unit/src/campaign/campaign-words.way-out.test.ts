@@ -9,7 +9,8 @@ import { run } from '../sim/arena.ts';
 import { readJson } from '../../support/helpers.ts';
 import { battle } from '../sim/way-out.set-up.ts';
 
-const loaded = loadConfig(readJson), campaign = campaignRules(loaded);
+const loaded = loadConfig(readJson),
+  campaign = campaignRules(loaded);
 
 test('what there was to do stays on the clock, as those that stay can still do it', () => {
   const w = battle({ holdOut: { side: 0, seconds: 20 } });

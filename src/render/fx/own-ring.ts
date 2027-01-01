@@ -40,13 +40,22 @@ export class OwnRing {
 
   /** `from` is how far out it starts, in arena units, as the shape takes them. */
   constructor(shape: RingShape, from: number, color: Color) {
-    this.mesh = new THREE.Mesh(shapedRing(shape, from, OWN_RING_WIDTH), new THREE.ShaderMaterial({
-      uniforms: {
-        color: { value: new THREE.Color(color) }, opacity: { value: BRIGHTNESS }, diamond: { value: shape.diamond ? 1 : 0 },
-        line: { value: shape.out(from + LINE) }, outer: { value: shape.out(from + OWN_RING_WIDTH) },
-      },
-      vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, depthWrite: false,
-    }));
+    this.mesh = new THREE.Mesh(
+      shapedRing(shape, from, OWN_RING_WIDTH),
+      new THREE.ShaderMaterial({
+        uniforms: {
+          color: { value: new THREE.Color(color) },
+          opacity: { value: BRIGHTNESS },
+          diamond: { value: shape.diamond ? 1 : 0 },
+          line: { value: shape.out(from + LINE) },
+          outer: { value: shape.out(from + OWN_RING_WIDTH) },
+        },
+        vertexShader: VERTEX,
+        fragmentShader: FRAGMENT,
+        transparent: true,
+        depthWrite: false,
+      }),
+    );
     this.mesh.position.z = -0.5;
   }
 

@@ -19,7 +19,8 @@ const NO_KEYS: Input = { thrust: false, left: false, right: false, primary: fals
  * go of the keys after so many wins, which soon ends the run.
  */
 function player(p: BareGame, wins: number): void {
-  let flying: World | null = null, pilot: AIPilot;
+  let flying: World | null = null,
+    pilot: AIPilot;
   p.game.humanInput = (): Input => {
     if (p.game.gauntlet.run && p.game.gauntlet.run.won >= wins) return NO_KEYS;
     const world = p.game.world!;
@@ -33,7 +34,8 @@ function player(p: BareGame, wins: number): void {
 
 /** Open the game as released, with somebody at the keys, who loses on purpose after `wins` wins. */
 export async function openReleased(wins = ENOUGH_WINS): Promise<BareGame> {
-  const p = await openGame(), { game } = p;
+  const p = await openGame(),
+    { game } = p;
   game.release = { id: RELEASE, at: 1, rules: rulesHash(game.config) };
   game.setMode('gauntlet');
   game.choose(0, 'nova_ascendant');

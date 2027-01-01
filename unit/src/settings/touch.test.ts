@@ -9,7 +9,8 @@ import { fromDegrees, normAngle } from '../../../src/maths/angles.ts';
 const steer = (angle: number, target: number, step: number) => steerToward(normAngle(target - angle), step);
 
 const size = { ringRadius: 80, thrustRadius: 40, deadzone: 10 };
-const thumbAt = (dx: number, dy: number) => readStick({ centre: { x: 100, y: 100 }, thumb: { x: 100 + dx, y: 100 + dy } }, size);
+const thumbAt = (dx: number, dy: number) =>
+  readStick({ centre: { x: 100, y: 100 }, thumb: { x: 100 + dx, y: 100 + dy } }, size);
 
 test('a thumb that rests near the centre neither aims nor thrusts', () => {
   assert.deepEqual(thumbAt(3, 4), { aim: null, thrust: false });
@@ -18,7 +19,7 @@ test('a thumb that rests near the centre neither aims nor thrusts', () => {
 test('the stick points where the thumb is (screen y down, arena y up)', () => {
   assert.ok(Math.abs(thumbAt(30, 0).aim!) < 1e-9);
   assert.ok(Math.abs(thumbAt(0, -60).aim! - Math.PI / 2) < 1e-9);
-  assert.ok(Math.abs(thumbAt(-50, 50).aim! - -3 * Math.PI / 4) < 1e-9);
+  assert.ok(Math.abs(thumbAt(-50, 50).aim! - (-3 * Math.PI) / 4) < 1e-9);
 });
 
 test('the stick thrusts once the thumb is past the inner ring', () => {
@@ -44,7 +45,7 @@ test('the ring follows a thumb dragged past it', () => {
   assert.deepEqual(readStick(draggedPast(), size), { aim: Math.PI / 2, thrust: true });
 });
 
-test('a thumb back at the ring\'s new centre coasts', () => {
+test("a thumb back at the ring's new centre coasts", () => {
   const back = dragStick(draggedPast(), { x: 50, y: -20 }, 80);
   assert.deepEqual(readStick(back, size), { aim: null, thrust: false });
 });
@@ -60,9 +61,14 @@ test('steering turns neither way within half a step of the heading', () => {
 });
 
 test('steering settles on the heading without rocking', () => {
-  for (const [from, to, rate] of [[0, 2, 240], [1, -2.5, 55], [-3, 3, 120]]) {
+  for (const [from, to, rate] of [
+    [0, 2, 240],
+    [1, -2.5, 55],
+    [-3, 3, 120],
+  ]) {
     const step = fromDegrees(rate) / 60;
-    let a = from, turns = 0;
+    let a = from,
+      turns = 0;
     for (let t = 0; t < 600; t++) {
       const k = steer(a, to, step);
       a = normAngle(a + ((k.left ? 1 : 0) - (k.right ? 1 : 0)) * step);
@@ -75,7 +81,8 @@ test('steering settles on the heading without rocking', () => {
 
 test('it turns no faster than holding the key would', () => {
   const step = fromDegrees(90) / 60;
-  let a = 0, ticks = 0;
+  let a = 0,
+    ticks = 0;
   while (Math.abs(normAngle(Math.PI / 2 - a)) > step / 2) {
     const k = steer(a, Math.PI / 2, step);
     a += ((k.left ? 1 : 0) - (k.right ? 1 : 0)) * step;

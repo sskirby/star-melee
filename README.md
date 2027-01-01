@@ -87,10 +87,11 @@ lists what the tests about those files don't notice (`tools/untested.ts`, with [
 Playwright (run `npx playwright install chromium` once first). `mise run
 typecheck` (or `npm run typecheck`) checks the TypeScript. `mise run lint` finds
 maths and colours written out by hand that have a name in the code, and with
-`--fix` rewrites the simple ones. `mise run explore`
+`--fix` rewrites the simple ones. `mise run format` lays out the code with
+[Biome](https://biomejs.dev). `mise run explore`
 tries the unit tests that use random cases on many new ones. `mise run tla`
 model-checks the online protocol (see `tla/README.md`). GitHub Actions runs the
-type check, `lint`, unit tests and browser tests on every PR, and the models when something
+type check, `lint`, the check of the format, unit tests and browser tests on every PR, and the models when something
 they are checked with changed. It deploys `main` to GitHub Pages, sends Sentry the source maps, and then plays the
 live site (`live/`).
 

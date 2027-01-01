@@ -12,7 +12,9 @@ export const KEPT = 'starMelee.campaign';
 /** Start this new campaign, and leave the ark's first mod: the map is up, with nothing in front of it. */
 export function setOut(game: BareGame['game'], seed = 7): void {
   game.campaign.startNew(seed);
-  game.campaign.onFleet((c) => { delete c.state.modOffers; }); // (what the map says stays)
+  game.campaign.onFleet((c) => {
+    delete c.state.modOffers;
+  }); // (what the map says stays)
   game.campaign.showList(null);
 }
 
@@ -23,7 +25,10 @@ const dealt = new Map<number | undefined, string>();
  * that is done once, and each game after the first goes on with what the first kept. `rare`: so many rare places.
  * (The player has unlocked every start before, so no news speaks of them: integration/campaign/starts.test.ts is about those.)
  */
-export async function campaign(options?: Parameters<typeof openGame>[0], rare?: number): Promise<{ p: BareGame; c: Campaign }> {
+export async function campaign(
+  options?: Parameters<typeof openGame>[0],
+  rare?: number,
+): Promise<{ p: BareGame; c: Campaign }> {
   const kept = dealt.get(rare);
   const p = await openGame({ ...options, saved: kept ? { [KEPT]: kept } : {} });
   p.game.campaign.record = { ...NO_RECORD, unlocked: p.game.config.campaign.starts.map((s) => s.id) };
@@ -63,7 +68,9 @@ export function play(p: BareGame, { game, ships, teams, gauntlet, campaign: rule
 /** Destroy these ships of the battle, and play on to its result. */
 export function lose(p: BareGame, ...ships: number[]): void {
   const world = p.game.world!;
-  world.ships.forEach((s, i) => { if (!ships.includes(i)) s.invuln = 99; }); // (from whatever is flying about)
+  world.ships.forEach((s, i) => {
+    if (!ships.includes(i)) s.invuln = 99;
+  }); // (from whatever is flying about)
   p.destroy(...ships);
 }
 /** Fail unless the element with this id begins with these words. */
@@ -74,13 +81,16 @@ export function assertStarts(p: BareGame, id: string, start: string): void {
 
 /** Space has been pressed at a planet with guards, and the battle for it is on. */
 export async function inPlanetBattle() {
-  const { p, c } = await campaign(), planet = arkAt(p, c, 'planet'), foes = planet.guards[0].length;
+  const { p, c } = await campaign(),
+    planet = arkAt(p, c, 'planet'),
+    foes = planet.guards[0].length;
   p.press('Space');
   return { p, c, planet, foes };
 }
 /** The result of the battle for a planet: won, with the second ship lost and the first left with 5 crew. */
 export async function planetWon() {
-  const s = await inPlanetBattle(), { p, planet } = s;
+  const s = await inPlanetBattle(),
+    { p, planet } = s;
   p.game.world!.ships[0].crew = 5;
   lose(p, 1, ...planet.guards[0].map((_, i) => 3 + i));
   return s;
@@ -95,7 +105,8 @@ export async function mapAfterTheWin() {
 
 /** At a station that a Mire Leech guards, which the ark has no blueprint of. */
 export async function atTheLeech() {
-  const { p, c } = await campaign(), station = arkAt(p, c, 'station');
+  const { p, c } = await campaign(),
+    station = arkAt(p, c, 'station');
   station.guards = [['mire_leech']];
   p.game.render();
   return { p, c };

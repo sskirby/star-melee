@@ -7,7 +7,11 @@ import type { Game } from '../../app/main.ts';
 import type { Color } from '../../config/types.ts';
 
 /** The result screen's headline. */
-export interface Result { title: string; sub: string; color?: Color }
+export interface Result {
+  title: string;
+  sub: string;
+  color?: Color;
+}
 
 /** The same for a screen reader. */
 export const headline = (r: Result | null): string => (r ? `${r.title}${/\W$/.test(r.title) ? '' : '.'} ${r.sub}` : '');

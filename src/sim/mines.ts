@@ -15,7 +15,10 @@ import type { EveryField, Mine } from './entities.ts';
 import type { MineConfig } from '../config/types.ts';
 
 /** How many mines there are. */
-export interface Minefield { count: number; spec: MineConfig }
+export interface Minefield {
+  count: number;
+  spec: MineConfig;
+}
 
 /** How far a mine may be from its even place on the way round, as a share of the gap between two. */
 const UNEVEN = 0.35;
@@ -26,8 +29,27 @@ const START_CLEARANCE = 110;
 export function placeMines(world: World, { count, spec }: Minefield, rng: () => number = world.rng): void {
   const first = rng() * FULL_TURN;
   for (let i = 0; i < count; i++) {
-    const orbit = radians(first + ((i + (rng() * 2 - 1) * UNEVEN) * FULL_TURN) / count), out = world.theme.centralBody.radius + spec.height + rng() * spec.width;
-    const m: EveryField<Mine> = { id: world.nextId++, kind: 'mine', side: NOBODY, spec, orbit, out, x: 0, y: 0, vx: 0, vy: 0, r: spec.radius, mass: 0, alive: true, hp: spec.hp, fuse: 0, presence: 1, leaving: undefined };
+    const orbit = radians(first + ((i + (rng() * 2 - 1) * UNEVEN) * FULL_TURN) / count),
+      out = world.theme.centralBody.radius + spec.height + rng() * spec.width;
+    const m: EveryField<Mine> = {
+      id: world.nextId++,
+      kind: 'mine',
+      side: NOBODY,
+      spec,
+      orbit,
+      out,
+      x: 0,
+      y: 0,
+      vx: 0,
+      vy: 0,
+      r: spec.radius,
+      mass: 0,
+      alive: true,
+      hp: spec.hp,
+      fuse: 0,
+      presence: 1,
+      leaving: undefined,
+    };
     placeInOrbit(world, m);
     if (world.ships.some((s) => world.arena.distance(m, s) < spec.trigger + s.r + START_CLEARANCE)) continue;
     if (world.asteroids.some((a) => world.arena.touching(m, a))) continue; // (it would go off at once)
@@ -43,15 +65,18 @@ const MINES_SEED = 0x2c1b3c6d;
 export function placePlanetMines(world: World, seed = world.seed): void {
   const cfg = world.game.centralBody.minefield;
   if (!cfg || world.theme.centralBody.kind !== 'planet') return;
-  const { share, count, ...spec } = cfg, draw = makeRng((seed ^ MINES_SEED) >>> 0);
+  const { share, count, ...spec } = cfg,
+    draw = makeRng((seed ^ MINES_SEED) >>> 0);
   if (draw() < share) placeMines(world, { count, spec }, draw);
 }
 
 /** Is a ship close enough to set it off? */
-const isSensed = (world: World, m: Mine): boolean => world.ships.some((s) => s.alive && world.arena.distance(m, s) < m.spec.trigger + s.r);
+const isSensed = (world: World, m: Mine): boolean =>
+  world.ships.some((s) => s.alive && world.arena.distance(m, s) < m.spec.trigger + s.r);
 
 export function updateMines(world: World): void {
-  const { dt, arena } = world, rocks = world.mines.length ? world.solidAsteroids() : [];
+  const { dt, arena } = world,
+    rocks = world.mines.length ? world.solidAsteroids() : [];
   for (const m of world.mines) {
     if (!m.alive) continue;
     m.orbit = turned(m.orbit, turnIn(m.spec.orbitSpeed, dt));
@@ -75,7 +100,11 @@ export function damageMine(world: World, m: Mine, amount: number): void {
 }
 
 function blowUp(world: World, m: Mine): void {
-  const { spec: { blast, damage: harm, color, fuseSeconds } } = m, { x, y } = m, near = (o: { x: number; y: number; r: number }) => world.arena.distance(m, o) < blast + o.r;
+  const {
+      spec: { blast, damage: harm, color, fuseSeconds },
+    } = m,
+    { x, y } = m,
+    near = (o: { x: number; y: number; r: number }) => world.arena.distance(m, o) < blast + o.r;
   m.alive = false;
   world.emit({ type: 'explosion', x, y, size: blast, color, debris: true, what: 'mine' });
   // (With the shots of the step, so that two ships in the same blast both feel it.)
@@ -84,5 +113,6 @@ function blowUp(world: World, m: Mine): void {
     for (const d of world.drones) if (isExposed(d) && near(d)) damage(world, d, harm, d.x, d.y);
   });
   if (world.endTimer !== null) return; // (nor does it set off others once the fight is decided)
-  for (const other of world.mines) if (other.alive && isWhole(other) && other.fuse <= 0 && near(other)) other.fuse = fuseSeconds;
+  for (const other of world.mines)
+    if (other.alive && isWhole(other) && other.fuse <= 0 && near(other)) other.fuse = fuseSeconds;
 }

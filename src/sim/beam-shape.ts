@@ -30,8 +30,18 @@ export function tendrilWave(len: number): number {
  * A held burning beam (look "projector") is drawn the same way.
  */
 export const BEAM_GLOW: Record<string, number> = {
-  laser: 3.2, phaser: 3.6, pulsar: 3.2, ion: 4, frost: 3.4, helix: 3.4, gauss: 3.6,
-  tracer: 2.6, lightning: 3.4, tendril: TENDRIL.glow, slice: 6, projector: 2.6,
+  laser: 3.2,
+  phaser: 3.6,
+  pulsar: 3.2,
+  ion: 4,
+  frost: 3.4,
+  helix: 3.4,
+  gauss: 3.6,
+  tracer: 2.6,
+  lightning: 3.4,
+  tendril: TENDRIL.glow,
+  slice: 6,
+  projector: 2.6,
 };
 
 /**

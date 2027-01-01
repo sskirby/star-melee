@@ -22,13 +22,19 @@ export class Rewatch {
   /** Those that the replay goes through now, which of them is on, and what shows the result after them. `again`: from the button on it. */
   reel: { clips: Highlight[]; at: number; then: () => void; again: boolean } | null = null;
 
-  constructor(g: Game) { this.g = g; }
+  constructor(g: Game) {
+    this.g = g;
+  }
 
   /** Nothing of the last fight is watched again any more. */
-  forget(): void { this.replay = this.reel = this.highlights = null; }
+  forget(): void {
+    this.replay = this.reel = this.highlights = null;
+  }
 
   /** The result screen can show the fight again. */
-  get possible(): boolean { return this.g.state === 'over' && !!this.g.recording?.complete; }
+  get possible(): boolean {
+    return this.g.state === 'over' && !!this.g.recording?.complete;
+  }
 
   /** Watch the end of the fight again. It starts within a few frames. */
   watch(): void {
@@ -48,7 +54,9 @@ export class Rewatch {
   }
 
   /** The result screen can show the highlights again. */
-  get hasHighlights(): boolean { return this.possible && !!this.highlights?.length; }
+  get hasHighlights(): boolean {
+    return this.possible && !!this.highlights?.length;
+  }
 
   /** Watch the highlights from the result screen, and come back to it. */
   watchHighlights(): void {
@@ -70,13 +78,25 @@ export class Rewatch {
   }
 
   /** The highlight that is on, or that comes as soon as the replay has got to it. */
-  get highlight(): Highlight | null { return this.reel?.clips[this.reel.at] ?? null; }
+  get highlight(): Highlight | null {
+    return this.reel?.clips[this.reel.at] ?? null;
+  }
 
   /** The moment of it that has just happened, whose line is told, if one has. */
-  get toldMoment(): Moment | null { return (!this.replay?.jumped && this.highlight?.moments.findLast((m) => m.at <= this.replay!.at)) || null; }
+  get toldMoment(): Moment | null {
+    return (!this.replay?.jumped && this.highlight?.moments.findLast((m) => m.at <= this.replay!.at)) || null;
+  }
 
   /** Whose ship the camera stays with in it: that of the moment to come, or else of the last. */
-  get seat(): number | null { return (this.highlight && (this.highlight.moments.find((m) => m.at + HIGHLIGHT_LINGER_STEPS > this.replay!.at) ?? this.highlight.moments.at(-1)))?.seat ?? null; }
+  get seat(): number | null {
+    return (
+      (
+        this.highlight &&
+        (this.highlight.moments.find((m) => m.at + HIGHLIGHT_LINGER_STEPS > this.replay!.at) ??
+          this.highlight.moments.at(-1))
+      )?.seat ?? null
+    );
+  }
 
   private playClip(at: number): void {
     const { reel, replay } = this;
@@ -113,7 +133,8 @@ export class Rewatch {
 
   /** Back to the result screen, as it was, or on to it from the highlights. */
   end(): void {
-    const { reel } = this, result = this.g.resultWorld;
+    const { reel } = this,
+      result = this.g.resultWorld;
     this.replay = this.g.resultWorld = this.reel = null;
     this.g.showHands(Infinity);
     if (reel) this.g.showOwn(); // (the camera has followed others)
@@ -143,7 +164,9 @@ export class Rewatch {
       replay.catchUp(REPLAY_CATCH_UP_MS);
       if (!replay.ready) return !!this.reel && this.g.world !== world; // the screen stays as it is until then (see Game.show), or the wrecks of the fight that has just ended drift on
       if (this.g.world !== world) {
-        world.onEvent = (ev, w) => { if (ev.type !== 'over') this.g.sound.onEvent(ev, w); };
+        world.onEvent = (ev, w) => {
+          if (ev.type !== 'over') this.g.sound.onEvent(ev, w);
+        };
         this.g.resultWorld = this.g.world;
         this.g.switchWorld(world);
         if (!this.reel) this.g.setOverlay('replay');
@@ -162,8 +185,10 @@ export class Rewatch {
     this.g.showHands(replay.at);
     const { reel, highlight } = this;
     if (reel) this.g.renderer.followed = this.seat;
-    if (reel && highlight && replay.at >= highlight.end && reel.at + 1 < reel.clips.length) { this.playClip(reel.at + 1); this.g.render(); }
-    else if (replay.over || (highlight && replay.at >= highlight.end)) this.end();
+    if (reel && highlight && replay.at >= highlight.end && reel.at + 1 < reel.clips.length) {
+      this.playClip(reel.at + 1);
+      this.g.render();
+    } else if (replay.over || (highlight && replay.at >= highlight.end)) this.end();
     return false;
   }
 }

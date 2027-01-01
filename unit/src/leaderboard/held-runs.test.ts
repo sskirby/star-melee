@@ -6,7 +6,9 @@ import assert from 'node:assert/strict';
 import { HeldRuns } from '../../../src/leaderboard/held-runs.ts';
 
 test('a list can be emptied in a storage where nothing works', (t) => {
-  const broken = () => { throw new Error('damaged'); };
+  const broken = () => {
+    throw new Error('damaged');
+  };
   storageIs(t, () => ({ getItem: broken, setItem: broken, removeItem: broken }));
   const list = new HeldRuns();
   list.write([]);

@@ -39,12 +39,18 @@ function picture(pixels: Uint8ClampedArray, colorSpace: THREE.ColorSpace = THREE
 /** Start making every rock now (in the workers), so they're ready by the first match, and hand their pictures to the GPU as they arrive, not in the middle of a fight. Until a rock is ready, it is a plain grey ball. */
 export function prepareRocks(gl?: THREE.WebGLRenderer): Rock[] {
   if (rocks) return rocks;
-  const ball = rockSphere(), balls = ballNormals();
-  const uv = new THREE.BufferAttribute(ball.uv, 2), fine = new THREE.Uint16BufferAttribute(ball.fine, 1), coarse = new THREE.Uint16BufferAttribute(ball.coarse, 1), chunk = new THREE.Uint16BufferAttribute(ball.chunk, 1);
+  const ball = rockSphere(),
+    balls = ballNormals();
+  const uv = new THREE.BufferAttribute(ball.uv, 2),
+    fine = new THREE.Uint16BufferAttribute(ball.fine, 1),
+    coarse = new THREE.Uint16BufferAttribute(ball.coarse, 1),
+    chunk = new THREE.Uint16BufferAttribute(ball.chunk, 1);
   // (The pictures say which way the surface faces. The shader only wants something here.)
   const facing = new THREE.BufferAttribute(ball.position, 3);
   const flat = (value: number) => new Uint8ClampedArray(ROCK_W * ROCK_H * 4).fill(value);
-  const grey = flat(150), dull = flat(255), cold = flat(0);
+  const grey = flat(150),
+    dull = flat(255),
+    cold = flat(0);
   for (let i = 2; i < dull.length; i += 4) dull[i] = 0; // no metal
   rocks = ROCKS.map((spec) => {
     const position = new THREE.BufferAttribute(ball.position.slice(), 3);
@@ -54,18 +60,29 @@ export function prepareRocks(gl?: THREE.WebGLRenderer): Rock[] {
       g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1);
       return g;
     };
-    const rock: Rock = { fine: shape(fine), coarse: shape(coarse), chunk: shape(chunk), map: picture(grey, THREE.SRGBColorSpace), normal: picture(balls), finish: picture(dull), heat: picture(cold, THREE.SRGBColorSpace) };
-    runJob({ kind: 'rock', rock: spec }).then((px) => {
-      position.array.set(px.position);
-      position.needsUpdate = true;
-      rock.fine.computeBoundingSphere();
-      for (const g of [rock.coarse, rock.chunk]) g.boundingSphere!.copy(rock.fine.boundingSphere!);
-      for (const layer of ['map', 'normal', 'finish', 'heat'] as const) {
-        rock[layer].image.data = px[layer];
-        rock[layer].needsUpdate = true;
-        gl?.initTexture(rock[layer]);
-      }
-    }, (err) => reportSurvived(`Could not make the ${spec.kind} rock`, err, 'picture-failed'));
+    const rock: Rock = {
+      fine: shape(fine),
+      coarse: shape(coarse),
+      chunk: shape(chunk),
+      map: picture(grey, THREE.SRGBColorSpace),
+      normal: picture(balls),
+      finish: picture(dull),
+      heat: picture(cold, THREE.SRGBColorSpace),
+    };
+    runJob({ kind: 'rock', rock: spec }).then(
+      (px) => {
+        position.array.set(px.position);
+        position.needsUpdate = true;
+        rock.fine.computeBoundingSphere();
+        for (const g of [rock.coarse, rock.chunk]) g.boundingSphere!.copy(rock.fine.boundingSphere!);
+        for (const layer of ['map', 'normal', 'finish', 'heat'] as const) {
+          rock[layer].image.data = px[layer];
+          rock[layer].needsUpdate = true;
+          gl?.initTexture(rock[layer]);
+        }
+      },
+      (err) => reportSurvived(`Could not make the ${spec.kind} rock`, err, 'picture-failed'),
+    );
     return rock;
   });
   return rocks;
@@ -74,19 +91,36 @@ export function prepareRocks(gl?: THREE.WebGLRenderer): Rock[] {
 /** A rock of radius 1, to be scaled to `radius`: number `which` of ROCKS (see pickRock), in this colour. Its cracks glow with `emissiveIntensity`, 0 to begin with. */
 export function buildRock(which: number, color: THREE.ColorRepresentation, radius: number): SolidMesh {
   const rock = prepareRocks()[which];
-  return new THREE.Mesh(radius >= FINE_RADIUS ? rock.fine : rock.coarse, new THREE.MeshStandardMaterial({
-    color: new THREE.Color(color).multiplyScalar(ROCK_BRIGHTEST),
-    map: rock.map, normalMap: rock.normal, normalMapType: THREE.ObjectSpaceNormalMap,
-    roughnessMap: rock.finish, metalnessMap: rock.finish, aoMap: rock.finish, roughness: 1, metalness: 1,
-    emissiveMap: rock.heat, emissive: '#ffffff', emissiveIntensity: 0,
-  }));
+  return new THREE.Mesh(
+    radius >= FINE_RADIUS ? rock.fine : rock.coarse,
+    new THREE.MeshStandardMaterial({
+      color: new THREE.Color(color).multiplyScalar(ROCK_BRIGHTEST),
+      map: rock.map,
+      normalMap: rock.normal,
+      normalMapType: THREE.ObjectSpaceNormalMap,
+      roughnessMap: rock.finish,
+      metalnessMap: rock.finish,
+      aoMap: rock.finish,
+      roughness: 1,
+      metalness: 1,
+      emissiveMap: rock.heat,
+      emissive: '#ffffff',
+      emissiveIntensity: 0,
+    }),
+  );
 }
 
 /** A batch of up to `max` small splinters of rock, each with a place and a colour of its own. */
 export function buildChunks(max: number): THREE.InstancedMesh {
   const rock = prepareRocks()[pickRock(0, 'shard')];
   // Broken faces, lit as they are turned. (three.js forgets how each copy is turned if a normal map in the rock's own space lights it.)
-  const material = new THREE.MeshStandardMaterial({ color: new THREE.Color('#ffffff').multiplyScalar(ROCK_BRIGHTEST), map: rock.map, roughness: 0.9, metalness: 0, flatShading: true });
+  const material = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#ffffff').multiplyScalar(ROCK_BRIGHTEST),
+    map: rock.map,
+    roughness: 0.9,
+    metalness: 0,
+    flatShading: true,
+  });
   const batch = new THREE.InstancedMesh(rock.chunk, material, max);
   batch.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3);
   return batch;

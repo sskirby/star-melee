@@ -10,18 +10,25 @@ import { readJson } from '../../support/helpers.ts';
 import { facing } from '../sim/flagship.set-up.ts';
 import { lastFight, told, rebelsHeld } from './flagship.set-up.ts';
 
-const loaded = loadConfig(readJson), { ships, gauntlet: { upgrades } } = loaded, campaign = campaignRules(loaded);
+const loaded = loadConfig(readJson),
+  {
+    ships,
+    gauntlet: { upgrades },
+  } = loaded,
+  campaign = campaignRules(loaded);
 
-test('the map says that the flagship\'s shield holds until its escorts are gone', () => {
-  const { c } = lastFight(), { text } = hexInfo(c, c.state.flagship, (id) => ships.find((s) => s.id === id));
+test("the map says that the flagship's shield holds until its escorts are gone", () => {
+  const { c } = lastFight(),
+    { text } = hexInfo(c, c.state.flagship, (id) => ships.find((s) => s.id === id));
   assert.ok(text.includes('shield holds until its escorts'), text);
 });
 
-test('the words don\'t speak of escorts or a shield that aren\'t there', () => {
+test("the words don't speak of escorts or a shield that aren't there", () => {
   const { w, e } = facing({ escort: true });
   damage(w, e, 1000, e.x, e.y);
   assert.equal(holdText(w), 'Shield down: shoot it apart', 'before the flagship takes notice');
-  const c = Campaign.start(campaign, ships, 3, upgrades), text = () => hexInfo(c, c.state.flagship, (id) => ships.find((s) => s.id === id)).text;
+  const c = Campaign.start(campaign, ships, 3, upgrades),
+    text = () => hexInfo(c, c.state.flagship, (id) => ships.find((s) => s.id === id)).text;
   assert.match(text(), /shield/);
   c.state.escorts = [];
   assert.doesNotMatch(text(), /shield/);

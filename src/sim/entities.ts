@@ -5,13 +5,45 @@
 import type { Radians } from '../maths/angles.ts';
 import type { PartName } from './flagship.ts';
 import type {
-  Ability, BeamAbility, BlinkAbility, BuffAbility, BurstConfig, ChannelAbility, Color, FittedShip, ProjectileAbility, Slot,
-  ImprobabilityAbility, RewindAbility, StatusKind, SummonAbility, TeleportAbility, TransformAbility, DroneType, LimpetConfig, ImprobableEffect, Input, PowerUpKind, PulseLook, PlatformConfig, ConvoyConfig, MineConfig, ShipConfig, TugConfig, WardConfig,
+  Ability,
+  BeamAbility,
+  BlinkAbility,
+  BuffAbility,
+  BurstConfig,
+  ChannelAbility,
+  Color,
+  FittedShip,
+  ProjectileAbility,
+  Slot,
+  ImprobabilityAbility,
+  RewindAbility,
+  StatusKind,
+  SummonAbility,
+  TeleportAbility,
+  TransformAbility,
+  DroneType,
+  LimpetConfig,
+  ImprobableEffect,
+  Input,
+  PowerUpKind,
+  PulseLook,
+  PlatformConfig,
+  ConvoyConfig,
+  MineConfig,
+  ShipConfig,
+  TugConfig,
+  WardConfig,
 } from '../config/types.ts';
 
 /** Anything with a place and a velocity. */
-export interface Point { x: number; y: number }
-export interface Moving extends Point { vx: number; vy: number }
+export interface Point {
+  x: number;
+  y: number;
+}
+export interface Moving extends Point {
+  vx: number;
+  vy: number;
+}
 
 /** A round body that collides. */
 export interface Body extends Moving {
@@ -22,7 +54,11 @@ export interface Body extends Moving {
   alive: boolean;
 }
 
-export interface CentralBody extends Moving { kind: 'centralBody'; r: number; mass: number }
+export interface CentralBody extends Moving {
+  kind: 'centralBody';
+  r: number;
+  mass: number;
+}
 
 /** What nothing moves or gets through: the central body, and the black hole in the middle of a singularity's well (World.solidBodies). */
 export type SolidBody = CentralBody | Well;
@@ -171,7 +207,12 @@ export interface Part extends Body {
 }
 
 /** How far a flagship's fight has got (src/sim/flagship.ts): its phase, the parts it has lost, and the seconds until its hangar launches again and until running into it hurts again. */
-export interface FlagshipState { phase: 1 | 2 | 3; lost: PartName[]; launch: number; ram: number }
+export interface FlagshipState {
+  phase: 1 | 2 | 3;
+  lost: PartName[];
+  launch: number;
+  ram: number;
+}
 
 /** Whose doing it is that a ship loses crew: a ship's, nobody's (a rock, a mine), or that of whoever's shot had left the corrosion on it (HitRecord.corrode). */
 export type HurtBy = Ship | 'corrosion' | null;
@@ -185,7 +226,13 @@ export interface HitRecord {
 }
 
 /** Damage over time (corrosion) eating a ship's hull. */
-export interface Dot { damage: number; left: number; interval: number; next: number; color: Color }
+export interface Dot {
+  damage: number;
+  left: number;
+  interval: number;
+  next: number;
+  color: Color;
+}
 
 /** A limpet clamped to a ship's hull (clampOn, src/sim/drones.ts). */
 export interface Limpet {
@@ -233,9 +280,19 @@ export interface Ship extends Body {
   /** A beam charging up, with `t` seconds to go: one that fires on release (firesOnRelease) is held at 0. */
   charging: { ab: BeamAbility; slot: Slot; t: number; mult?: number } | null;
   /** A sweeping beam: each target is hit once. */
-  sweep: { ab: BeamAbility; t: number; hit: Set<number>; mult: number; /** How far off its aim it goes, from a gun that swings. */ off?: Radians } | null;
+  sweep: {
+    ab: BeamAbility;
+    t: number;
+    hit: Set<number>;
+    mult: number;
+    /** How far off its aim it goes, from a gun that swings. */
+    off?: Radians;
+  } | null;
   /** A burst of shots under way in each slot: the volleys still to come, and the time to the next. */
-  salvo: Record<Slot, { ab: ProjectileAbility; left: number; t: number; mult: number; size: number; lifetime: number } | null>;
+  salvo: Record<
+    Slot,
+    { ab: ProjectileAbility; left: number; t: number; mult: number; size: number; lifetime: number } | null
+  >;
   /** A jump drive spooling, and where it goes `back` to if it is for the way back. */
   spool: { ab: TeleportAbility; t: number; back?: Point } | null;
   /** The ability being channelled this step (tractor beam, held beam, light wall). */
@@ -285,7 +342,12 @@ export interface Ship extends Body {
   heldShot: Record<Slot, boolean>;
   centralBodyHitCooldown: number;
   /** Set when a crash finished the ship off: what it hit and how fast (see src/replay/joke.ts). */
-  crashedInto: { what: 'centralBody' | 'singularity' | 'asteroid'; speed: number; /** What the central body was called, which may be another a moment later. */ name?: string } | null;
+  crashedInto: {
+    what: 'centralBody' | 'singularity' | 'asteroid';
+    speed: number;
+    /** What the central body was called, which may be another a moment later. */
+    name?: string;
+  } | null;
   /** Seconds since it was lost. */
   lostFor: number;
   /**
@@ -303,7 +365,13 @@ export interface Ship extends Body {
   muzzleIndex: number;
 }
 
-export interface Tether { target: Ship; t: number; reel: number; minLength: number; length: number }
+export interface Tether {
+  target: Ship;
+  t: number;
+  reel: number;
+  minLength: number;
+  length: number;
+}
 
 export interface Drone extends Body {
   kind: 'drone';
@@ -331,8 +399,11 @@ export interface Drone extends Body {
 }
 
 /** The settings a shot is made from: an ability, or a few fields for a burst shard or a drone's bolt. */
-export type ShotSpec = Pick<ProjectileAbility, 'damage' | 'radius' | 'lifetime' | 'color' | 'look' | 'gravity' | 'mass'>
-  & Partial<Omit<ProjectileAbility, 'type'>>;
+export type ShotSpec = Pick<
+  ProjectileAbility,
+  'damage' | 'radius' | 'lifetime' | 'color' | 'look' | 'gravity' | 'mass'
+> &
+  Partial<Omit<ProjectileAbility, 'type'>>;
 
 export interface Projectile extends Body {
   kind: 'projectile';
@@ -412,10 +483,18 @@ export interface Turns {
 }
 
 /** Where an explosion is, and how far it reaches. */
-export interface Blast extends Point { radius: number }
+export interface Blast extends Point {
+  radius: number;
+}
 
 /** A bomb with `chain` going off: its blasts so far and the next ones, whom it has hurt, and the wrecks it has set off (ids). */
-export interface ChainReaction { bomb: Projectile; blasts: Blast[]; next: Blast[]; hurt: Set<number>; set: Set<number> }
+export interface ChainReaction {
+  bomb: Projectile;
+  blasts: Blast[];
+  next: Blast[];
+  hurt: Set<number>;
+  set: Set<number>;
+}
 
 /** A short-lived pocket of gravity (singularity), with a black hole of radius `r` in the middle that things crash into as into the central body (0: none). */
 export interface Well extends Moving {
@@ -486,7 +565,13 @@ export interface Hazard extends Point {
 }
 
 /** A rock or power-up on a claw (src/sim/claw.ts): the claw's id and side, and how far it hangs ahead of the claw, along the chain, and aside. `firm`: the jaws shut on it, so it stays just there. */
-export interface Hold { by: number; side: number; x: number; y: number; firm?: boolean }
+export interface Hold {
+  by: number;
+  side: number;
+  x: number;
+  y: number;
+  firm?: boolean;
+}
 
 /** Something for the ships to fight over: whichever touches it first, or catches it with a claw, has it (src/sim/power-ups.ts). */
 export interface PowerUp extends Moving {
@@ -553,15 +638,28 @@ type ShipAt = At & { id: number };
 /** What struck something, so the sound can tell weapons apart: a shot's look and whether it has mass, or a beam or a blast. `beam`: the line of the beam that did it, up to there. */
 export type HitBy = { look: string; kinetic: boolean; beam?: BeamLine };
 /** A beam from where it left, this way and this far, and what it ended on, with where that was at the time. */
-export interface BeamLine extends Point { angle: Radians; length: number; on?: Point & { id: number } }
+export interface BeamLine extends Point {
+  angle: Radians;
+  length: number;
+  on?: Point & { id: number };
+}
 
 export type SimEvent =
-  | { type: 'ability'; id: number; slot: Slot; ability: Ability['type']; look?: string; charge?: number; /** One more volley of a burst that was fired before. */ goesOn?: true }
+  | {
+      type: 'ability';
+      id: number;
+      slot: Slot;
+      ability: Ability['type'];
+      look?: string;
+      charge?: number;
+      /** One more volley of a burst that was fired before. */
+      goesOn?: true;
+    }
   | { type: 'charge'; id: number; slot: Slot; time: number; color: Color }
   /** The pilot pressed an ability's key without the energy to pay for it. */
   | { type: 'refused'; id: number; slot: Slot }
-  | ({ type: 'buff'; id: number; color: Color })
-  | ({ type: 'drain' | 'launch' | 'catch' | 'cloak' | 'heal' | 'phase' | 'board'; } & ShipAt)
+  | { type: 'buff'; id: number; color: Color }
+  | ({ type: 'drain' | 'launch' | 'catch' | 'cloak' | 'heal' | 'phase' | 'board' } & ShipAt)
   | ({ type: 'status'; kind: StatusKind } & ShipAt)
   /** A star's flare or a black hole's jets start to build (warning) or let go (firing); `time` is how long that lasts. */
   | ({ type: 'hazard'; hazard: 'flare' | 'jets'; phase: 'warning' | 'firing'; angle: Radians; time: number } & At)
@@ -575,14 +673,47 @@ export type SimEvent =
   | ({ type: 'spool'; time: number } & ShipAt)
   | ({ type: 'improbable'; kind: ImprobableEffect } & ShipAt)
   /** A ship jumped from one place to another, or beamed a shot over; `by` is the ability that did it. */
-  | ({ type: 'blink'; fromX: number; fromY: number; by: BlinkAbility | TeleportAbility | RewindAbility | ImprobabilityAbility | ProjectileAbility } & ShipAt)
+  | ({
+      type: 'blink';
+      fromX: number;
+      fromY: number;
+      by: BlinkAbility | TeleportAbility | RewindAbility | ImprobabilityAbility | ProjectileAbility;
+    } & ShipAt)
   | ({ type: 'impact'; id?: number; by?: HitBy } & At)
   | ({ type: 'subvert' | 'collapse' } & At)
   | ({ type: 'zone' | 'well' | 'flak'; radius: number } & At)
   | ({ type: 'pulse'; radius: number; look: PulseLook } & At)
-  | ({ type: 'explosion'; size: number; debris?: boolean; what: ExplosionKind; id?: number; /** The asteroids that a broken one leaves. */ pieces?: number[]; /** How an asteroid was going, for its splinters. */ vx?: number; vy?: number } & At)
-  | ({ type: 'fizzle'; /** A shot, or a drone that is flung at a hull like one, whose time ran out with nothing to show for it: seen, but not heard. */ spent?: boolean; size?: number; debris?: boolean; what?: ExplosionKind } & At)
-  | ({ type: 'beam'; color: Color; width: number; duration: number; owner: number; arc?: boolean; /** With `arc`: there is a gun at its start, though no ship. */ flash?: boolean; look?: string } & BeamLine)
+  | ({
+      type: 'explosion';
+      size: number;
+      debris?: boolean;
+      what: ExplosionKind;
+      id?: number;
+      /** The asteroids that a broken one leaves. */
+      pieces?: number[];
+      /** How an asteroid was going, for its splinters. */
+      vx?: number;
+      vy?: number;
+    } & At)
+  | ({
+      type: 'fizzle';
+      /** A shot, or a drone that is flung at a hull like one, whose time ran out with nothing to show for it: seen, but not heard. */
+      spent?: boolean;
+      size?: number;
+      debris?: boolean;
+      what?: ExplosionKind;
+    } & At)
+  | ({
+      type: 'beam';
+      color: Color;
+      width: number;
+      duration: number;
+      owner: number;
+      arc?: boolean;
+      /** With `arc`: there is a gun at its start, though no ship. */
+      flash?: boolean;
+      look?: string;
+    } & BeamLine)
   | { type: 'decloak' | 'tether' | 'snap' | 'ram'; id: number; x: number; y: number }
   | { type: 'deflect'; id: number; x: number; y: number; by?: HitBy }
   | { type: 'hit'; id: number; x: number; y: number; amount: number; by?: HitBy }

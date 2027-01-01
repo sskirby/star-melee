@@ -17,9 +17,18 @@ export const spans: { op: string; attributes: Record<string, string | number> }[
 /** What the game left on the trail that goes with an error, oldest first. */
 export const trail: string[] = [];
 /** How the game set Sentry's library up. */
-export let options: { transport(options: object): typeof fetch; beforeBreadcrumb(crumb: object): object | null; beforeSend(event: object): { tags: Record<string, string>; contexts: Record<string, Record<string, string | number>> } };
+export let options: {
+  transport(options: object): typeof fetch;
+  beforeBreadcrumb(crumb: object): object | null;
+  beforeSend(event: object): {
+    tags: Record<string, string>;
+    contexts: Record<string, Record<string, string | number>>;
+  };
+};
 /** Forget all that was reported. */
-export function clearReports(): void { for (const list of [counted, errors, logs, sent, spans, trail]) list.length = 0; }
+export function clearReports(): void {
+  for (const list of [counted, errors, logs, sent, spans, trail]) list.length = 0;
+}
 
 // What the game uses of the page to report.
 Object.assign(globalThis, {
@@ -29,24 +38,54 @@ Object.assign(globalThis, {
   devicePixelRatio: 1,
   matchMedia: () => ({ matches: false }),
   /** GoatCounter is told by loading a picture. */
-  Image: class { set src(to: string) { counted.push(new URL(to).searchParams.get('p')!); } },
+  Image: class {
+    set src(to: string) {
+      counted.push(new URL(to).searchParams.get('p')!);
+    }
+  },
 });
 
 // What it uses of Sentry's library.
-export const init = (o: typeof options): void => { options = o; };
-export const addBreadcrumb = ({ message }: { message: string }): void => { trail.push(message); };
+export const init = (o: typeof options): void => {
+  options = o;
+};
+export const addBreadcrumb = ({ message }: { message: string }): void => {
+  trail.push(message);
+};
 /** What every report says of the device. */
-export const device: { tags: Record<string, string>; attributes: Record<string, string> } = { tags: {}, attributes: {} };
-export const setTags = (tags: Record<string, string>): void => { Object.assign(device.tags, tags); };
-export const getGlobalScope = () => ({ setAttributes(a: Record<string, string>): void { Object.assign(device.attributes, a); } });
+export const device: { tags: Record<string, string>; attributes: Record<string, string> } = {
+  tags: {},
+  attributes: {},
+};
+export const setTags = (tags: Record<string, string>): void => {
+  Object.assign(device.tags, tags);
+};
+export const getGlobalScope = () => ({
+  setAttributes(a: Record<string, string>): void {
+    Object.assign(device.attributes, a);
+  },
+});
 export const makeFetchTransport = (_: object, send: typeof fetch): typeof fetch => send;
 export const browserTracingIntegration = (): object => ({});
-export function captureException(err: Error, { tags = {}, fingerprint }: { tags?: Record<string, string>; fingerprint?: string[] } = {}): void { errors.push({ err, tags, ...(fingerprint && { fingerprint }) }); }
-const log = (line: string, attributes: Record<string, string>): void => { logs.push({ line, attributes }); };
+export function captureException(
+  err: Error,
+  { tags = {}, fingerprint }: { tags?: Record<string, string>; fingerprint?: string[] } = {},
+): void {
+  errors.push({ err, tags, ...(fingerprint && { fingerprint }) });
+}
+const log = (line: string, attributes: Record<string, string>): void => {
+  logs.push({ line, attributes });
+};
 export const logger = { warn: log };
-const measured = (name: string, value: number, { attributes }: { attributes: Record<string, string> }): void => { sent.push({ name, value, attributes }); };
+const measured = (name: string, value: number, { attributes }: { attributes: Record<string, string> }): void => {
+  sent.push({ name, value, attributes });
+};
 export const metrics = { count: measured };
-export const startInactiveSpan = (span: (typeof spans)[number]) => ({ end(): void { spans.push(span); } });
+export const startInactiveSpan = (span: (typeof spans)[number]) => ({
+  end(): void {
+    spans.push(span);
+  },
+});
 
 const { startErrorReporting } = await import('../../../../src/telemetry/telemetry.ts');
 /** The version of online play that every report says. */

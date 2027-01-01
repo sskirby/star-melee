@@ -13,14 +13,28 @@ import { readJson } from '../../support/helpers.ts';
 import { equip } from './equipped.ts';
 import type { CampaignPlace } from '../../../src/config/types.ts';
 
-const loaded = loadConfig(readJson), { ships, gauntlet: { upgrades } } = loaded, shipped = campaignRules(loaded);
-const TALK = 0, TRADE = 1, DUEL = 2;
+const loaded = loadConfig(readJson),
+  {
+    ships,
+    gauntlet: { upgrades },
+  } = loaded,
+  shipped = campaignRules(loaded);
+const TALK = 0,
+  TRADE = 1,
+  DUEL = 2;
 const shipById = (id: string) => ships.find((s) => s.id === id);
 
 /** The ark beside a rival captain, with a few mines on the map. */
 function beside(seed = 1): Campaign {
-  const rules = { ...structuredClone(shipped), terrain: [], places: shipped.places.filter((p) => ['mine', 'rival'].includes(p.id)).map((p) => ({ ...structuredClone(p), rare: false, count: p.id === 'rival' ? 1 : 8 })) };
-  const c = Campaign.start(rules, ships, seed, upgrades), { row, col } = rival(c);
+  const rules = {
+    ...structuredClone(shipped),
+    terrain: [],
+    places: shipped.places
+      .filter((p) => ['mine', 'rival'].includes(p.id))
+      .map((p) => ({ ...structuredClone(p), rare: false, count: p.id === 'rival' ? 1 : 8 })),
+  };
+  const c = Campaign.start(rules, ships, seed, upgrades),
+    { row, col } = rival(c);
   c.state.ark = c.state.from = c.freeHexes.find((h) => h.row === row && Math.abs(h.col - col) === 1)!;
   c.uncover(rival(c));
   return c;
@@ -28,20 +42,24 @@ function beside(seed = 1): Campaign {
 const rival = (c: Campaign) => c.state.places.find((p) => p.kind === 'rival')!;
 /** The same with the ark there. */
 function met(seed = 1): Campaign {
-  const c = beside(seed), { row, col } = rival(c);
+  const c = beside(seed),
+    { row, col } = rival(c);
   assert.ok(c.move({ row, col }));
   return c;
 }
 /** What the panel lists of the place under the ark, by its name in the list. */
 const factsHere = (c: Campaign): Record<string, string> => Object.fromEntries(hexInfo(c, c.state.ark, shipById).facts);
 const actionIds = (c: Campaign) => actionsAt(c, c.state.ark).map((a) => a.id);
-const uncoverAll = (c: Campaign) => { for (const p of c.state.places) c.uncover(p); };
+const uncoverAll = (c: Campaign) => {
+  for (const p of c.state.places) c.uncover(p);
+};
 const text = (c: Campaign, came: Parameters<typeof outcomeText>[0]) => outcomeText(came, shipById, c.rules.quests.list);
 
 // ---------------------------------------------------------------- who they are
 
 test('a captain is an ace with a perk, in the ship that guards the place', () => {
-  const c = met(), captain = captainOf(c, rival(c))!;
+  const c = met(),
+    captain = captainOf(c, rival(c))!;
   assert.equal(captain.name, rival(c).name);
   assert.equal(captain.id, rival(c).guards[DUEL][0]);
   assert.ok(c.winsForAce);
@@ -50,27 +68,38 @@ test('a captain is an ace with a perk, in the ship that guards the place', () =>
 });
 
 test('a captain is the same however often one looks, and after the campaign is loaded again', () => {
-  const c = met(), captain = captainOf(c, rival(c));
+  const c = met(),
+    captain = captainOf(c, rival(c));
   assert.deepEqual(captainOf(c, rival(c)), captain);
   const loaded = parseCampaign(JSON.stringify(c.state), c.rules, ships, upgrades)!;
   assert.deepEqual(captainOf(loaded, rival(c)), captain);
 });
 
 test('captains have different perks in different galaxies', () => {
-  const perks = Array.from({ length: 30 }, (_, seed) => { const c = beside(seed); return captainOf(c, rival(c))!.perk; });
+  const perks = Array.from({ length: 30 }, (_, seed) => {
+    const c = beside(seed);
+    return captainOf(c, rival(c))!.perk;
+  });
   assert.ok(new Set(perks).size > 2);
 });
 
 test('captains have different perks in different places of one galaxy', () => {
-  const c = met(), at = rival(c), perks = c.freeHexes.map(({ row, col }) => captainOf(c, { ...at, row, col })!.perk);
+  const c = met(),
+    at = rival(c),
+    perks = c.freeHexes.map(({ row, col }) => captainOf(c, { ...at, row, col })!.perk);
   assert.ok(new Set(perks).size > 1);
 });
 
-test('from afar one sees the captain\'s ship and that it is short of crew', () => {
-  const c = beside(), at = rival(c), { ships: there, facts, text: says } = hexInfo(c, at, shipById);
-  assert.deepEqual(there.map((s) => s.id), [at.guards[DUEL][0]]);
+test("from afar one sees the captain's ship and that it is short of crew", () => {
+  const c = beside(),
+    at = rival(c),
+    { ships: there, facts, text: says } = hexInfo(c, at, shipById);
+  assert.deepEqual(
+    there.map((s) => s.id),
+    [at.guards[DUEL][0]],
+  );
   assert.deepEqual(facts, [['Its crew', 'fewer than usual']], 'and not that anything can be done there');
-  assert.ok(says.includes('isn\'t the Dominion\'s'));
+  assert.ok(says.includes("isn't the Dominion's"));
   assert.equal(factOf(c, at), null, 'no danger is written over it');
 });
 
@@ -88,21 +117,26 @@ function talk(c: Campaign): Outcome {
 }
 
 test('a captain tells of the three nearest places that the player has not seen', () => {
-  const c = met(), three = placesToTell(c, 3), far = hexDistance(three[2], c.state.ark);
+  const c = met(),
+    three = placesToTell(c, 3),
+    far = hexDistance(three[2], c.state.ark);
   assert.equal(three.length, 3);
   const others = c.state.places.filter((p) => !c.isSeen(p) && !three.includes(p));
   assert.ok(others.every((p) => hexDistance(p, c.state.ark) >= far));
 });
 
 test('talking uncovers those places and no others', () => {
-  const c = met(), three = placesToTell(c, 3), others = c.state.places.filter((p) => !c.isSeen(p) && !three.includes(p));
+  const c = met(),
+    three = placesToTell(c, 3),
+    others = c.state.places.filter((p) => !c.isSeen(p) && !three.includes(p));
   talk(c);
   assert.ok(three.every((p) => c.isSeen(p) && c.isNoticed(p)));
   assert.ok(others.every((p) => !c.isSeen(p)));
 });
 
 test('after talking the captain is gone, and the ark has done its work of the turn', () => {
-  const c = met(), { name } = rival(c);
+  const c = met(),
+    { name } = rival(c);
   assert.equal(text(c, talk(c)), `${name} marked 3 places on your map, and flew on.`);
   assert.equal(rival(c), undefined);
   assert.equal(c.state.acted, true);
@@ -110,13 +144,15 @@ test('after talking the captain is gone, and the ark has done its work of the tu
 });
 
 test('one place that is left to tell of is one place', () => {
-  const c = met(), [, ...rest] = placesToTell(c, 99);
+  const c = met(),
+    [, ...rest] = placesToTell(c, 99);
   for (const p of rest) c.uncover(p);
   assert.ok(text(c, talk(c)).includes('marked a place on your map'));
 });
 
 test('the captain does not tell of those who move about', () => {
-  const c = met(), [near] = placesToTell(c, 1);
+  const c = met(),
+    [near] = placesToTell(c, 1);
   c.kindOf(near).moves = 1; // (every mine then does)
   assert.deepEqual(placesToTell(c, 3), []);
 });
@@ -125,13 +161,16 @@ test('with nothing left to tell there is no talking', () => {
   const c = met();
   uncoverAll(c);
   assert.deepEqual(actionIds(c), ['trade-ships', 'option-2']);
-  assert.ok(factsHere(c).Talk.includes('nothing that you don\'t'));
+  assert.ok(factsHere(c).Talk.includes("nothing that you don't"));
 });
 
 // ---------------------------------------------------------------- trading ships
 
 test('any ship of the fleet goes for theirs, which takes its place with a full crew', () => {
-  const c = met(), captain = captainOf(c, rival(c))!, { name } = rival(c), [first, second, third] = c.state.fleet;
+  const c = met(),
+    captain = captainOf(c, rival(c))!,
+    { name } = rival(c),
+    [first, second, third] = c.state.fleet;
   assert.ok(tradeShip(c, second));
   assert.deepEqual(c.state.fleet, [first, captain, third]);
   assert.equal(captain.crew, c.builtAs(captain).crew);
@@ -139,17 +178,24 @@ test('any ship of the fleet goes for theirs, which takes its place with a full c
 });
 
 test('a trade is told of with both ships', () => {
-  const c = met(), captain = captainOf(c, rival(c))!, { name } = rival(c), [, ours] = c.state.fleet;
+  const c = met(),
+    captain = captainOf(c, rival(c))!,
+    { name } = rival(c),
+    [, ours] = c.state.fleet;
   const came = tradeShip(c, ours)!;
-  assert.equal(text(c, came), `${name} flies for you now, and the ${shipById(ours.id)!.name} is theirs. The ${shipById(captain.id)!.name} is yours.`);
+  assert.equal(
+    text(c, came),
+    `${name} flies for you now, and the ${shipById(ours.id)!.name} is theirs. The ${shipById(captain.id)!.name} is yours.`,
+  );
 });
 
 test('the player has to say which ship goes', () => {
   assert.equal(met().act(TRADE), null);
 });
 
-test('a captain trades once, which is the ark\'s work of the turn', () => {
-  const c = met(), [first, second] = c.state.fleet;
+test("a captain trades once, which is the ark's work of the turn", () => {
+  const c = met(),
+    [first, second] = c.state.fleet;
   tradeShip(c, second);
   assert.equal(rival(c), undefined);
   assert.equal(shipTrade(c), null);
@@ -158,10 +204,12 @@ test('a captain trades once, which is the ark\'s work of the turn', () => {
 });
 
 test('with a hive mind, nobody is lost when the ace whose bunks the fleet had is traded away', () => {
-  const c = equip(met(2), { hive: 1 }), [ace, other] = c.state.fleet;
+  const c = equip(met(2), { hive: 1 }),
+    [ace, other] = c.state.fleet;
   Object.assign(ace, { name: 'Ann', perk: 'bunks', wins: 50 });
   for (const s of c.state.fleet) s.crew = c.builtAs(s).crew;
-  const { crew } = other, before = c.state.crew;
+  const { crew } = other,
+    before = c.state.crew;
   assert.notEqual(captainOf(c, rival(c))!.perk, 'bunks');
   tradeShip(c, ace);
   assert.ok(other.crew < crew);
@@ -170,7 +218,8 @@ test('with a hive mind, nobody is lost when the ace whose bunks the fleet had is
 });
 
 test('a trade brings the ship, not how to build it', () => {
-  const c = met(), captain = captainOf(c, rival(c))!;
+  const c = met(),
+    captain = captainOf(c, rival(c))!;
   tradeShip(c, c.state.fleet[1]);
   assert.ok(!c.state.blueprints.includes(captain.id));
 });
@@ -208,20 +257,27 @@ test('with a time core a duel that was lost can be taken back', () => {
   assert.ok(duelled(0, 9).canTakeBack);
 });
 
-test('one that was won can\'t', () => {
+test("one that was won can't", () => {
   assert.ok(!duelled(9, 0).canTakeBack);
 });
 
 // ---------------------------------------------------------------- the duel
 
-test('the duel is the first ship against theirs, without the ark\'s help', () => {
-  const c = met(), captain = captainOf(c, rival(c))!;
+test("the duel is the first ship against theirs, without the ark's help", () => {
+  const c = met(),
+    captain = captainOf(c, rival(c))!;
   assert.equal(c.act(DUEL), 'battle');
-  const { teamFleets: [ours, theirs], help } = c.battle!;
+  const {
+    teamFleets: [ours, theirs],
+    help,
+  } = c.battle!;
   assert.equal(ours.length, 1);
-  assert.deepEqual(theirs.map((s) => s.name), [shipById(captain.id)!.name]);
+  assert.deepEqual(
+    theirs.map((s) => s.name),
+    [shipById(captain.id)!.name],
+  );
   assert.equal(help, undefined);
-  assert.equal(foeName(c), rival(c).name, 'they are not the Dominion\'s');
+  assert.equal(foeName(c), rival(c).name, "they are not the Dominion's");
 });
 
 test('nobody can leave the duel, as the loser goes over to the winner', () => {
@@ -231,7 +287,9 @@ test('nobody can leave the duel, as the loser goes over to the winner', () => {
 });
 
 test('the captain fights with their perk and three quarters of a crew, but nothing that the ark has improved', () => {
-  const c = met(), captain = captainOf(c, rival(c))!, asJoined = c.builtAs(captain);
+  const c = met(),
+    captain = captainOf(c, rival(c))!,
+    asJoined = c.builtAs(captain);
   (c.state.improved ??= {})[captain.id] = ['reactor'];
   c.act(DUEL);
   const [, [theirs]] = c.battle!.teamFleets;
@@ -241,7 +299,10 @@ test('the captain fights with their perk and three quarters of a crew, but nothi
 
 /** The end of a duel with this much crew left on each side, and what is said of it. `there`: the ark is still where the captain was. */
 function duel(ours: number, theirs: number, fleet = 3) {
-  const c = met(), captain = captainOf(c, rival(c))!, { name, row, col } = rival(c), [first] = c.state.fleet;
+  const c = met(),
+    captain = captainOf(c, rival(c))!,
+    { name, row, col } = rival(c),
+    [first] = c.state.fleet;
   c.state.fleet.length = fleet;
   c.act(DUEL);
   const came = c.settle([[ours], [theirs]], 1);
@@ -287,19 +348,30 @@ test('if neither comes home and the ark has no other ship, it falls back', () =>
 });
 
 test('a ship lost in the duel is a wreck, unless the captain won it', () => {
-  const lost = duel(0, 0), taken = duel(0, 5);
+  const lost = duel(0, 0),
+    taken = duel(0, 5);
   assert.deepEqual(lost.c.state.wrecked, [lost.first.id]);
   assert.deepEqual(taken.c.state.wrecked, [], 'nobody else can have found it');
 });
 
 const WAYS: Record<string, (c: Campaign) => void> = {
-  talking: (c) => { c.act(TALK); },
-  trading: (c) => { tradeShip(c, c.state.fleet[0]); },
-  'a duel': (c) => { c.act(DUEL); c.settle([[4], [0]], 1); },
+  talking: (c) => {
+    c.act(TALK);
+  },
+  trading: (c) => {
+    tradeShip(c, c.state.fleet[0]);
+  },
+  'a duel': (c) => {
+    c.act(DUEL);
+    c.settle([[4], [0]], 1);
+  },
 };
 for (const [way, act] of Object.entries(WAYS)) {
   test(`${way} raises the alarm if captains do, and the Dominion knows where`, () => {
-    const c = metWith((k) => { k.alarm = 3; }), { alarm, ark } = c.state;
+    const c = metWith((k) => {
+        k.alarm = 3;
+      }),
+      { alarm, ark } = c.state;
     act(c);
     assert.equal(c.state.alarm, alarm + 3);
     assert.deepEqual(c.state.trail, ark);
@@ -320,7 +392,9 @@ const GUARDS = { score: [10, 20], skill: 'normal', hazards: 'low' };
 const CORVETTE = 'torch_corvette';
 
 test('a place whose duel is to hold out has no captain, but a battle like any other', () => {
-  const c = metWith((k) => { k.options[DUEL].guards!.holdOut = { seconds: 30, first: 5, every: 5 }; });
+  const c = metWith((k) => {
+    k.options[DUEL].guards!.holdOut = { seconds: 30, first: 5, every: 5 };
+  });
   assert.equal(captainOf(c, rival(c)), null);
   assert.equal(c.act(DUEL), 'battle');
   assert.equal(foeName(c), true, 'against the Dominion');
@@ -334,16 +408,24 @@ test('two ships in the duel are no captain', () => {
 });
 
 test('another option with `joins` is fought against its own guards', () => {
-  const c = metWith((k) => { k.options.push({ ...structuredClone(k.options[DUEL]), name: 'Raid' }); }), three = [CORVETTE, CORVETTE, CORVETTE];
+  const c = metWith((k) => {
+      k.options.push({ ...structuredClone(k.options[DUEL]), name: 'Raid' });
+    }),
+    three = [CORVETTE, CORVETTE, CORVETTE];
   rival(c).guards.push(three);
   assert.ok(factsHere(c).Raid.startsWith('3 ships to beat'));
   assert.equal(c.act(3), 'battle');
-  assert.deepEqual(c.battle!.teamFleets[1].map((s) => s.id), three);
-  assert.equal(foeName(c), true, 'they are the Dominion\'s');
+  assert.deepEqual(
+    c.battle!.teamFleets[1].map((s) => s.id),
+    three,
+  );
+  assert.equal(foeName(c), true, "they are the Dominion's");
 });
 
 test('talking can bring metal too, which is all there is once every place is known', () => {
-  const c = metWith((k) => { Object.assign(k.options[TALK], { gives: { metal: 20 } }); });
+  const c = metWith((k) => {
+    Object.assign(k.options[TALK], { gives: { metal: 20 } });
+  });
   assert.equal(factsHere(c).Talk, '20 metal and 3 places marked on your map');
   uncoverAll(c);
   assert.equal(factsHere(c).Talk, '20 metal');
@@ -351,7 +433,9 @@ test('talking can bring metal too, which is all there is once every place is kno
 });
 
 test('guards of the talk can be fought though there is nothing left to tell', () => {
-  const c = metWith((k) => { Object.assign(k.options[TALK], { guards: { ...GUARDS, ships: [2, 2] } }); });
+  const c = metWith((k) => {
+    Object.assign(k.options[TALK], { guards: { ...GUARDS, ships: [2, 2] } });
+  });
   rival(c).guards[TALK] = [CORVETTE, CORVETTE];
   uncoverAll(c);
   const [{ id, fights }] = actionsAt(c, c.state.ark);
@@ -360,27 +444,34 @@ test('guards of the talk can be fought though there is nothing left to tell', ()
 });
 
 test('a captain who stays after talking is not said to fly on', () => {
-  const c = metWith((k) => { k.options[TALK].holds = true; });
+  const c = metWith((k) => {
+    k.options[TALK].holds = true;
+  });
   assert.ok(text(c, talk(c)).endsWith('marked 3 places on your map.'));
 });
 
 test('of a convoy that got away nobody tells anything', () => {
-  const c = metWith((k) => { Object.assign(k.options[TALK], { guards: { ...GUARDS, ships: [1, 1], convoy: { transports: 3 } } }); });
+  const c = metWith((k) => {
+    Object.assign(k.options[TALK], { guards: { ...GUARDS, ships: [1, 1], convoy: { transports: 3 } } });
+  });
   rival(c).guards[TALK] = [CORVETTE];
   c.act(TALK);
-  const seen = c.state.seen.length, came = c.settle([[9, 9, 9], [5]], 3, true, 0);
+  const seen = c.state.seen.length,
+    came = c.settle([[9, 9, 9], [5]], 3, true, 0);
   assert.equal(came.told, undefined);
   assert.equal(c.state.seen.length, seen);
 });
 
 // ---------------------------------------------------------------- what the config's check says of a captain's options
 
-const kind = shipped.places.find((p) => p.id === 'rival')!, [talks, trades, fights] = kind.options;
+const kind = shipped.places.find((p) => p.id === 'rival')!,
+  [talks, trades, fights] = kind.options;
 const MARKET = shipped.places.find((p) => p.id === 'market')!.options.find((o) => o.market)!.market;
 
 /** What is said of a captain's place with these options: a line for each problem, from the number of the option on. */
 async function saidOf(options: unknown[], place = {}): Promise<string[]> {
-  const places = [...shipped.places.filter((p) => p.id !== 'rival'), { ...kind, options, ...place }], said: string[] = [];
+  const places = [...shipped.places.filter((p) => p.id !== 'rival'), { ...kind, options, ...place }],
+    said: string[] = [];
   loadConfig(tweakedReadJson(readJson, { 'config/campaign.json': { places } } as never), (problems) => {
     said.push(...problems.map(({ where, message }) => `${where.replace(/.*options/, '')} ${message}`));
   });
@@ -396,27 +487,38 @@ test('nothing is said of the captain as shipped', async () => {
 const JOINS_NEEDS = 'guards.joins needs a place without `moves`, `duel`';
 const ODD: [what: string, says: string, options: unknown[], place?: object][] = [
   ['a trade without a captain', '[1].trades does nothing without a captain', [talks, trades]],
-  ['a captain who isn\'t fought in a duel', `[0].${JOINS_NEEDS}`, [duelWith({ duel: false })]],
-  ['a captain who isn\'t always there', `[0].${JOINS_NEEDS}`, [duelWith({ chance: 0.5 })]],
+  ["a captain who isn't fought in a duel", `[0].${JOINS_NEEDS}`, [duelWith({ duel: false })]],
+  ["a captain who isn't always there", `[0].${JOINS_NEEDS}`, [duelWith({ chance: 0.5 })]],
   ['perhaps no ship for the captain', `[0].${JOINS_NEEDS}`, [duelWith({ ships: [0, 1] })]],
   ['perhaps two ships for the captain', `[0].${JOINS_NEEDS}`, [duelWith({ ships: [1, 2] })]],
   ['a captain to hold out against', `[0].${JOINS_NEEDS}`, [duelWith({ holdOut: { seconds: 30, first: 5, every: 5 } })]],
   ['a captain with a convoy', `[0].${JOINS_NEEDS}`, [duelWith({ convoy: { transports: 2 } })]],
   ['a captain with the guards of another option', `[0].${JOINS_NEEDS}`, [duelWith({ same: true })]],
   ['a captain who moves about', `[2].${JOINS_NEEDS}`, [talks, trades, fights], { moves: 1 }],
-  ['a captain whose guards another option shares', `[0].${JOINS_NEEDS}`, [fights, { ...duelWith({ joins: false, same: true }), name: 'Rob', gives: { metal: 9 } }]],
+  [
+    'a captain whose guards another option shares',
+    `[0].${JOINS_NEEDS}`,
+    [fights, { ...duelWith({ joins: false, same: true }), name: 'Rob', gives: { metal: 9 } }],
+  ],
   ['a second captain', '[1].guards.joins does nothing, as the place has a captain already', [fights, fights]],
   ['a trade that uncovers something', '[0].trades leaves no room', [{ ...trades, uncovers: 2 }, fights]],
   ['a trade that calms the alarm', '[0].trades leaves no room', [{ ...trades, calms: 2 }, fights]],
   ['a trade for a quest', '[0].trades leaves no room', [{ ...trades, quest: true }, fights]],
   ['a duel that gives something', '[0].guards.joins leaves no room', [{ ...fights, gives: { metal: 9 } }]],
-  ['a trade with guards', '[0].trades does nothing with guards', [{ ...trades, guards: duelWith({ joins: false }).guards }, fights]],
+  [
+    'a trade with guards',
+    '[0].trades does nothing with guards',
+    [{ ...trades, guards: duelWith({ joins: false }).guards }, fights],
+  ],
   ['a talk beside a quest', '[0].tells does nothing beside a quest', [{ ...talks, quest: true }]],
 ];
 for (const [what, says, options, place] of ODD) {
   test(`${what} is pointed out`, async () => {
     const said = await saidOf(options, place);
-    assert.ok(said.some((line) => line.startsWith(says)), said.join('\n'));
+    assert.ok(
+      said.some((line) => line.startsWith(says)),
+      said.join('\n'),
+    );
   });
 }
 

@@ -13,7 +13,10 @@ test.describe('on a phone', () => {
     await page.evaluate(() => window.starMelee.setMode('melee'));
     await page.locator('[data-mode="melee"]').tap();
     await page.locator('[data-level="custom"]').tap();
-    expect(await page.evaluate(() => typeof window.starMelee.arena.hazards), 'custom from now on, before anything is picked').toBe('object');
+    expect(
+      await page.evaluate(() => typeof window.starMelee.arena.hazards),
+      'custom from now on, before anything is picked',
+    ).toBe('object');
     await page.locator('[data-hazard="centre"] [data-choice="planet"]').tap();
     await page.locator('[data-hazard="platforms"] [data-choice="two"]').tap();
     await page.locator('#btn-arena-done').tap();
@@ -24,7 +27,12 @@ test.describe('on a phone', () => {
     await expect(page.locator('#arena')).toHaveCount(0);
     await page.locator('#btn-fight').tap();
     await expect(page.locator('#fight-rule')).toContainText('Slippery space');
-    expect(await page.evaluate(() => { const w = window.starMelee.world!; return [w.platforms.length, w.bodyChanges]; })).toEqual([2, true]);
+    expect(
+      await page.evaluate(() => {
+        const w = window.starMelee.world!;
+        return [w.platforms.length, w.bodyChanges];
+      }),
+    ).toEqual([2, true]);
   });
 });
 
@@ -44,8 +52,11 @@ test('on a computer Done has the focus, and the menu under the panel is out of r
 test('the lists of ships are where they were scrolled to, under the panel and after it', async ({ page }) => {
   await noPixels(page);
   await openGame(page);
-  const list = page.locator('.ships').first(), at = () => list.evaluate((el) => el.scrollTop);
-  await list.evaluate((el) => { el.scrollTop = 300; });
+  const list = page.locator('.ships').first(),
+    at = () => list.evaluate((el) => el.scrollTop);
+  await list.evaluate((el) => {
+    el.scrollTop = 300;
+  });
   await page.locator('[data-mode="melee"]').click();
   await page.locator('#btn-arena').click();
   expect(await at()).toBe(300);

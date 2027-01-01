@@ -36,13 +36,20 @@ export interface AbilityKind<A extends { type: string }> {
 
 /** The fields every ability has. */
 export const BASE_FIELDS: FieldDocs<AbilityBase> = {
-  name: { doc: 'The name shown on the ship\'s stat card.' },
+  name: { doc: "The name shown on the ship's stat card." },
   energyCost: { doc: 'Energy each use takes. A use that would leave less than zero does nothing.' },
   color: { doc: 'Main colour of its shots, beams and effects (#hex).' },
-  sound: { doc: 'Sound to play: a name from config/sound.json, or false for silence. Unset picks one from the ability type.' },
+  sound: {
+    doc: 'Sound to play: a name from config/sound.json, or false for silence. Unset picks one from the ability type.',
+  },
 };
 
-const STATUS_WORDS: Record<string, string> = { invert: 'Swaps their left/right', scramble: 'Swaps their left/right and abilities', freeze: 'Locks their helm', shutdown: 'Shuts them down' };
+const STATUS_WORDS: Record<string, string> = {
+  invert: 'Swaps their left/right',
+  scramble: 'Swaps their left/right and abilities',
+  freeze: 'Locks their helm',
+  shutdown: 'Shuts them down',
+};
 
 /** A status effect put on enemy ships it hits (shared by projectiles, beams and pulses). */
 export const STATUS_FIELD: FieldInfo<unknown, StatusConfig | undefined> = {
@@ -52,13 +59,18 @@ export const STATUS_FIELD: FieldInfo<unknown, StatusConfig | undefined> = {
 
 /** Effects multiplied onto the ship while a buff or a transformed mode is on. */
 export const MULTIPLIER_FIELDS = {
-  thrustMultiplier: { doc: 'Multiplies the ship\'s thrust.', label: 'Thrust ×' },
-  maxSpeedMultiplier: { doc: 'Multiplies the ship\'s top speed (under thrust).', label: 'Top speed ×' },
-  turnMultiplier: { doc: 'Multiplies the ship\'s turn rate.', label: 'Turn ×' },
-  damageMultiplier: { doc: 'Multiplies the damage of the ship\'s abilities.', label: 'Damage ×' },
+  thrustMultiplier: { doc: "Multiplies the ship's thrust.", label: 'Thrust ×' },
+  maxSpeedMultiplier: { doc: "Multiplies the ship's top speed (under thrust).", label: 'Top speed ×' },
+  turnMultiplier: { doc: "Multiplies the ship's turn rate.", label: 'Turn ×' },
+  damageMultiplier: { doc: "Multiplies the damage of the ship's abilities.", label: 'Damage ×' },
 } satisfies Record<string, FieldInfo<unknown, number | undefined>>;
 
 /** Fill in the bits every kind shares. */
-export function defineAbility<A extends AbilityBase & { type: string }>(kind: { type: A['type']; doc: string; defaults: Omit<A, 'type'>; fields: Omit<FieldDocs<A>, keyof AbilityBase> }): AbilityKind<A> {
+export function defineAbility<A extends AbilityBase & { type: string }>(kind: {
+  type: A['type'];
+  doc: string;
+  defaults: Omit<A, 'type'>;
+  fields: Omit<FieldDocs<A>, keyof AbilityBase>;
+}): AbilityKind<A> {
   return { ...kind, fields: { ...BASE_FIELDS, ...kind.fields } as unknown as FieldDocs<A> };
 }

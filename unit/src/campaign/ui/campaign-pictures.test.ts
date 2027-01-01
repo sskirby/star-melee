@@ -12,13 +12,24 @@ const PAINTS = ['fill', 'stroke', 'fillRect', 'drawImage'];
 
 /** How opaque each stroke, shape and picture of a drawing is, on a map that has set `alpha`. */
 function painted(draw: Draw, alpha = 1): number[] {
-  const seen: number[] = [], saved: number[] = [], state: Record<string, unknown> = { globalAlpha: alpha };
+  const seen: number[] = [],
+    saved: number[] = [],
+    state: Record<string, unknown> = { globalAlpha: alpha };
   const g = new Proxy(state, {
     get: (_, name: string) => {
       if (name in state) return state[name];
-      if (name === 'save') return () => { saved.push(state.globalAlpha as number); };
-      if (name === 'restore') return () => { state.globalAlpha = saved.pop(); };
-      if (PAINTS.includes(name)) return () => { seen.push(state.globalAlpha as number); };
+      if (name === 'save')
+        return () => {
+          saved.push(state.globalAlpha as number);
+        };
+      if (name === 'restore')
+        return () => {
+          state.globalAlpha = saved.pop();
+        };
+      if (PAINTS.includes(name))
+        return () => {
+          seen.push(state.globalAlpha as number);
+        };
       return () => ({ addColorStop() {} }); // (a gradient, for what makes one)
     },
   });
@@ -26,7 +37,8 @@ function painted(draw: Draw, alpha = 1): number[] {
   return seen;
 }
 
-const ship = { canvas: {} as HTMLCanvasElement }, wreck: Draw = (g) => brokenShip(g, ship, 0, 0, 20);
+const ship = { canvas: {} as HTMLCanvasElement },
+  wreck: Draw = (g) => brokenShip(g, ship, 0, 0, 20);
 
 test('a wreck is drawn as two halves of its ship, over a glow', () => assert.equal(painted(wreck).length, 3));
 

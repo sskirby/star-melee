@@ -10,7 +10,16 @@ import '../../support/chance.ts';
 
 test('a fight that is played again goes as it went', async () => {
   const seats = [{ name: 'a', code: await readFile('pilots/examples/hunter.js', 'utf8') }, COMPUTERS[1]];
-  const { results: [result] } = await flyAll(seats, [{ seats: [0, 1], ship: 'talon_interceptor', otherShip: 'golden_improbability', seed: 5, arena: 0, record: true }], { threads: 1 });
+  const {
+    results: [result],
+  } = await flyAll(
+    seats,
+    [{ seats: [0, 1], ship: 'talon_interceptor', otherShip: 'golden_improbability', seed: 5, arena: 0, record: true }],
+    { threads: 1 },
+  );
   const world = replay(loadRoster(), { result, seats }, () => {});
-  assert.deepEqual([world.time, ...world.ships.map((s) => Math.max(0, s.crew))], [result.seconds, ...result.ends.map((e) => e.crew)]);
+  assert.deepEqual(
+    [world.time, ...world.ships.map((s) => Math.max(0, s.crew))],
+    [result.seconds, ...result.ends.map((e) => e.crew)],
+  );
 });

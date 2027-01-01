@@ -4,7 +4,11 @@ import { readFileSync } from 'node:fs';
 
 export const fsRead = (path: string) => {
   let text: string;
-  try { text = readFileSync(new URL(`../../../${path}`, import.meta.url), 'utf8'); } catch { throw new Error(`Could not load ${path} (404)`); }
+  try {
+    text = readFileSync(new URL(`../../../${path}`, import.meta.url), 'utf8');
+  } catch {
+    throw new Error(`Could not load ${path} (404)`);
+  }
   return JSON.parse(text);
 };
 

@@ -35,11 +35,18 @@ export function drawMap({ fights, missions }: Pick<GauntletConfig, 'fights' | 'm
     return left.pop();
   };
   const map = fights.map(({ stops = ['ship'], boss }, i) => {
-    const last = i === fights.length - 1, kinds = i ? shuffled(stops, rng) : stops.slice(0, 1); // (a run begins with a fight, not with a choice)
+    const last = i === fights.length - 1,
+      kinds = i ? shuffled(stops, rng) : stops.slice(0, 1); // (a run begins with a fight, not with a choice)
     return kinds.map((kind, k): Stop => {
       const mission = kind === 'boss' ? boss : kind === 'mission' ? nextMission() : undefined;
       // (A mod may have a mission or a boss without saying which, or begin or end at a dock.)
-      return { kind: ((kind === 'boss' || kind === 'mission') && !mission) || (kind === 'dock' && (!i || last)) ? 'ship' : kind, ...(mission && { mission }), y: (k + 0.5) / kinds.length, to: [] };
+      return {
+        kind:
+          ((kind === 'boss' || kind === 'mission') && !mission) || (kind === 'dock' && (!i || last)) ? 'ship' : kind,
+        ...(mission && { mission }),
+        y: (k + 0.5) / kinds.length,
+        to: [],
+      };
     });
   });
   map.slice(0, -1).forEach((column, i) => lay(column, map[i + 1], rng));
@@ -53,9 +60,11 @@ export function drawMap({ fights, missions }: Pick<GauntletConfig, 'fights' | 'm
 function lay(from: readonly Stop[], to: readonly Stop[], rng: Rng): void {
   const steep = (i: number, k: number) => Math.abs(from[i].y - to[k].y);
   from[0].to.push(0);
-  for (let i = 0, k = 0; i < from.length - 1 || k < to.length - 1;) {
-    const leaves = i < from.length - 1 ? steep(i + 1, k) : Infinity, leads = k < to.length - 1 ? steep(i, k + 1) : Infinity;
-    if (Math.max(leaves, leads) > STEEPEST ? leaves < leads : rng() < 0.5) i++; else k++;
+  for (let i = 0, k = 0; i < from.length - 1 || k < to.length - 1; ) {
+    const leaves = i < from.length - 1 ? steep(i + 1, k) : Infinity,
+      leads = k < to.length - 1 ? steep(i, k + 1) : Infinity;
+    if (Math.max(leaves, leads) > STEEPEST ? leaves < leads : rng() < 0.5) i++;
+    else k++;
     from[i].to.push(k);
   }
 }
@@ -71,13 +80,24 @@ export function reachable(map: GauntletMap, since: number, from: number, at: num
  * The ships of the aces, `each` of them for every column: with the scores of what comes there, but none that comes in
  * another fight or is a player's own, while there are others. Drawn ship by ship, so that a new one in the game changes few of them.
  */
-export function drawAces(ships: readonly ShipConfig[], { fights }: { fights: readonly Pick<GauntletFight, 'score'>[] }, taken: readonly ShipConfig[], seed: number, each = 1): ShipConfig[][] {
+export function drawAces(
+  ships: readonly ShipConfig[],
+  { fights }: { fights: readonly Pick<GauntletFight, 'score'>[] },
+  taken: readonly ShipConfig[],
+  seed: number,
+  each = 1,
+): ShipConfig[][] {
   const used = new Set(taken.map((s) => s.id));
-  return fights.map(({ score: [min, max] }, i) => Array.from({ length: each }, () => {
-    const off = (s: ShipConfig) => Math.max(0, min - s.score, s.score - max), others = ships.filter((s) => !used.has(s.id)), pool = others.length ? others : ships;
-    const nearest = Math.min(...pool.map(off)), draw = (s: ShipConfig) => hashText(`${seed} ace ${i} ${s.id}`);
-    const [ace] = pool.filter((s) => off(s) === nearest).sort((a, b) => (draw(a) < draw(b) ? -1 : 1));
-    used.add(ace.id);
-    return ace;
-  }));
+  return fights.map(({ score: [min, max] }, i) =>
+    Array.from({ length: each }, () => {
+      const off = (s: ShipConfig) => Math.max(0, min - s.score, s.score - max),
+        others = ships.filter((s) => !used.has(s.id)),
+        pool = others.length ? others : ships;
+      const nearest = Math.min(...pool.map(off)),
+        draw = (s: ShipConfig) => hashText(`${seed} ace ${i} ${s.id}`);
+      const [ace] = pool.filter((s) => off(s) === nearest).sort((a, b) => (draw(a) < draw(b) ? -1 : 1));
+      used.add(ace.id);
+      return ace;
+    }),
+  );
 }

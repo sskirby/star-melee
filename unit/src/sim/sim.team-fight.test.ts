@@ -10,22 +10,49 @@ import { teams } from './team-fight.set-up.ts';
 
 const { waitSeconds } = config.match.gate;
 const [A, B, C, D, E] = ['chrome_raider', 'red_marlin', 'talon_interceptor', 'kharr_raptor', 'iron_swarm'].map(byId);
-const lose = (w: World, ...players: number[]) => { for (const i of players) { const s = w.ships[i]; s.shield = s.invuln = s.arriving = 0; w.damageShip(s, 1000); } };
+const lose = (w: World, ...players: number[]) => {
+  for (const i of players) {
+    const s = w.ships[i];
+    s.shield = s.invuln = s.arriving = 0;
+    w.damageShip(s, 1000);
+  }
+};
 const flying = (w: World) => w.ships.map((s) => (s.alive ? s.cfg.id : ''));
 
 test('partners start in the first ships of their team, on its side of the arena', () => {
   const w = teams([0, 1, 0, 1], [A, B, C], [D, E, C]);
-  assert.deepEqual(flying(w), [A, D, B, E].map((s) => s.id));
-  assert.deepEqual(w.ships.map((s) => [s.side, s.nth]), [[0, 0], [1, 0], [0, 1], [1, 1]]);
+  assert.deepEqual(
+    flying(w),
+    [A, D, B, E].map((s) => s.id),
+  );
+  assert.deepEqual(
+    w.ships.map((s) => [s.side, s.nth]),
+    [
+      [0, 0],
+      [1, 0],
+      [0, 1],
+      [1, 1],
+    ],
+  );
   // (Further out the same way, if a belt of rocks is there.)
-  for (const s of w.ships) { const at = config.match.teamStartPositions[TEAMS[s.side]][s.nth]; assert.ok(Math.abs(s.x * at.y - s.y * at.x) < 1 && s.x * at.x > 0, `${s.player} at ${s.x}, ${s.y}`); }
-  assert.deepEqual(w.ships.map((s) => s.x < 0), [true, false, true, false]);
+  for (const s of w.ships) {
+    const at = config.match.teamStartPositions[TEAMS[s.side]][s.nth];
+    assert.ok(Math.abs(s.x * at.y - s.y * at.x) < 1 && s.x * at.x > 0, `${s.player} at ${s.x}, ${s.y}`);
+  }
+  assert.deepEqual(
+    w.ships.map((s) => s.x < 0),
+    [true, false, true, false],
+  );
 });
 
 test('three against one start apart from each other, whoever they are', () => {
-  for (const sides of [[0, 0, 0, 1], [1, 1, 0, 1]]) {
+  for (const sides of [
+    [0, 0, 0, 1],
+    [1, 1, 0, 1],
+  ]) {
     const w = teams(sides, [A, B, C, D], [E, D, C, B]);
-    for (const s of w.ships) for (const o of w.ships) if (s !== o) assert.ok(w.arena.distance(s, o) > 300, `${s.player} and ${o.player}`);
+    for (const s of w.ships)
+      for (const o of w.ships) if (s !== o) assert.ok(w.arena.distance(s, o) > 300, `${s.player} and ${o.player}`);
   }
 });
 
@@ -34,13 +61,22 @@ test('whoever loses a ship flies the next that nobody of their team has flown', 
   lose(w, 1);
   assert.equal(shipAfter(w, w.ships[1]), C);
   run(w, waitSeconds + 0.1);
-  assert.deepEqual(flying(w), [A, C, A].map((s) => s.id));
+  assert.deepEqual(
+    flying(w),
+    [A, C, A].map((s) => s.id),
+  );
   lose(w, 1);
   run(w, waitSeconds + 0.1);
-  assert.deepEqual(flying(w), [A, D, A].map((s) => s.id));
+  assert.deepEqual(
+    flying(w),
+    [A, D, A].map((s) => s.id),
+  );
   lose(w, 0);
   run(w, waitSeconds + 0.1);
-  assert.deepEqual(flying(w), [E, D, A].map((s) => s.id));
+  assert.deepEqual(
+    flying(w),
+    [E, D, A].map((s) => s.id),
+  );
   assert.equal(shipsToCome(w, w.ships[0]), 0);
 });
 
@@ -49,14 +85,26 @@ test('of two partners who wait at once the first to lose theirs has the first sh
   lose(w, 1);
   run(w, 0.5);
   lose(w, 0);
-  assert.deepEqual([0, 1].map((i) => shipAfter(w, w.ships[i])), [D, C]);
-  assert.deepEqual([0, 1].map((i) => shipsToCome(w, w.ships[i])), [1, 2]);
+  assert.deepEqual(
+    [0, 1].map((i) => shipAfter(w, w.ships[i])),
+    [D, C],
+  );
+  assert.deepEqual(
+    [0, 1].map((i) => shipsToCome(w, w.ships[i])),
+    [1, 2],
+  );
   run(w, waitSeconds + 0.1);
-  assert.deepEqual(flying(w), [D, C, A].map((s) => s.id));
+  assert.deepEqual(
+    flying(w),
+    [D, C, A].map((s) => s.id),
+  );
   const both = teams([0, 0, 1], [A, B, C, D], [A, B]);
   lose(both, 1, 0);
   run(both, waitSeconds + 0.1);
-  assert.deepEqual(flying(both), [C, D, A].map((s) => s.id));
+  assert.deepEqual(
+    flying(both),
+    [C, D, A].map((s) => s.id),
+  );
 });
 
 test('with one ship left for two who wait, the other partner is out, and the fight goes on', () => {
@@ -85,8 +133,11 @@ test('the whole team wins, also who lost their last ship', () => {
   assert.deepEqual([draw.winner, draw.winners()], [-1, []]);
 });
 
-test('each player has a colour of their team\'s, as in the config', () => {
-  const { teamColors: { blue, orange }, playerColors } = config.render;
+test("each player has a colour of their team's, as in the config", () => {
+  const {
+    teamColors: { blue, orange },
+    playerColors,
+  } = config.render;
   assert.deepEqual(fightColors(teams([1, 0, 1, 1], [A], [B, C, D])), [orange[0], blue[0], orange[1], orange[2]]);
   assert.equal(new Set([...blue, ...orange]).size, 9);
   assert.equal(fightColors(new World(config, [A, B], { seed: 1 })), playerColors);

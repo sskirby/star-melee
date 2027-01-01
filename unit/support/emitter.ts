@@ -14,12 +14,21 @@ export class Emitter {
   }
 
   once(ev: string, fn: (arg?: unknown) => void) {
-    const wrapper = Object.assign((a?: unknown) => { this.off(ev, wrapper); fn(a); }, { fn });
+    const wrapper = Object.assign(
+      (a?: unknown) => {
+        this.off(ev, wrapper);
+        fn(a);
+      },
+      { fn },
+    );
     return this.on(ev, wrapper);
   }
 
   off(ev: string, fn: (arg?: unknown) => void) {
-    this.handlers.set(ev, (this.handlers.get(ev) ?? []).filter((f) => f !== fn && (f as { fn?: unknown }).fn !== fn));
+    this.handlers.set(
+      ev,
+      (this.handlers.get(ev) ?? []).filter((f) => f !== fn && (f as { fn?: unknown }).fn !== fn),
+    );
     return this;
   }
 

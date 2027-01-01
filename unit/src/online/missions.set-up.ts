@@ -4,7 +4,13 @@ import { World } from '../../../src/sim/sim.ts';
 import type { Skill } from '../../../src/config/types.ts';
 /** Nobody of this side is left, nor to come. */
 export function lose(w: World, side: number) {
-  for (const s of w.ships) if (s.side === side) { (w.fleets as unknown as unknown[][])[s.player].length = s.nth + 1; s.arriving = 0; s.crew = 0; s.alive = false; }
+  for (const s of w.ships)
+    if (s.side === side) {
+      (w.fleets as unknown as unknown[][])[s.player].length = s.nth + 1;
+      s.arriving = 0;
+      s.crew = 0;
+      s.alive = false;
+    }
 }
 
 /** A room of this many, where the host has picked PvE. */
@@ -19,7 +25,10 @@ export async function online(people: number): Promise<Room> {
   return r;
 }
 const all = (r: Room) => r.all((g) => g);
-const ready = (r: Room) => { for (const g of all(r)) g.online!.setReady(); r.settle(); };
+const ready = (r: Room) => {
+  for (const g of all(r)) g.online!.setReady();
+  r.settle();
+};
 
 /** Two people in the middle of a fight with the Kraken. */
 export async function atTheKraken(level: Skill = 'normal') {

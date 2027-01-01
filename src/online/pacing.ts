@@ -34,7 +34,9 @@ const MOST_HURRY = 0.1;
 const SPARE_SECONDS = 5;
 
 /** The match's own clock (OnlineGame): the seconds it has yet to play. */
-export interface Clock { acc: number }
+export interface Clock {
+  acc: number;
+}
 
 export class Pacing {
   /** Guest: how our keys have fared in this match. */
@@ -69,10 +71,14 @@ export class Pacing {
   /** As this frame began: the seconds our page had stood still for, and those we already owed. */
   #began = { asleep: 0, owed: 0 };
 
-  constructor(clock: Clock) { this.#clock = clock; }
+  constructor(clock: Clock) {
+    this.#clock = clock;
+  }
 
   /** Another match begins: how our keys fared in the last one says nothing. */
-  newMatch(): void { this.timing = new KeyTiming(); }
+  newMatch(): void {
+    this.timing = new KeyTiming();
+  }
 
   /** A fight begins, or goes on from where the host says it is. */
   newFight(): void {
@@ -85,7 +91,9 @@ export class Pacing {
   }
 
   /** The wait for the other side is over. */
-  goOn(): void { this.stalled = this.waitShown = 0; }
+  goOn(): void {
+    this.stalled = this.waitShown = 0;
+  }
 
   /** A frame of `dt` seconds in which the match waits for a guest who is gone. */
   standStill(dt: number, notice: number): void {
@@ -95,7 +103,8 @@ export class Pacing {
 
   /** A frame of `dt` seconds begins, in a match of ticks of `step` seconds. `window`: the seconds a guest's delay goes by. Gives the seconds our page stood still for before it. */
   begin(dt: number, step: number, me: number, window: number): number {
-    const clock = this.#clock, { asleep } = this;
+    const clock = this.#clock,
+      { asleep } = this;
     this.#began = { asleep, owed: clock.acc + this.#missed };
     // Don't bank more than this while waiting, or we'd fast-forward in a burst.
     clock.acc = Math.min(clock.acc + dt, OWED_SECONDS);
@@ -117,10 +126,14 @@ export class Pacing {
   }
 
   /** Is there time for another tick in this frame? */
-  due(step: number): boolean { return this.#clock.acc >= step || this.#missed >= step; }
+  due(step: number): boolean {
+    return this.#clock.acc >= step || this.#missed >= step;
+  }
 
   /** The next tick is about to be played, if the other side's keys are there. */
-  beforeTick(step: number): void { this.timing.catchingUp = this.#hiccup && this.#missed >= step; }
+  beforeTick(step: number): void {
+    this.timing.catchingUp = this.#hiccup && this.#missed >= step;
+  }
 
   /** It was: that much less to play. */
   afterTick(step: number): void {
@@ -130,7 +143,9 @@ export class Pacing {
 
   /** The frame has played `ticks`, and there are `backlog` more in hand. `waiting`: it had time for more, but the other side's word is late. */
   end(dt: number, step: number, ticks: number, backlog: number, waiting: boolean): void {
-    const { acc } = this.#clock, { asleep, owed } = this.#began, o = this.#owed;
+    const { acc } = this.#clock,
+      { asleep, owed } = this.#began,
+      o = this.#owed;
     // Our clock is the tick we are at and what we still owe. Where it did not go on by the time that went by, our keys go out later or sooner.
     this.timing.behind += (dt + asleep + owed - acc - this.#missed) / step - ticks;
     this.timing.owing = acc / step;
@@ -143,7 +158,9 @@ export class Pacing {
   }
 
   /** ...and whether the match stood still all through it. */
-  stood(still: boolean, dt: number): void { this.stalled = still ? this.stalled + dt : 0; }
+  stood(still: boolean, dt: number): void {
+    this.stalled = still ? this.stalled + dt : 0;
+  }
 
   /** Show that we wait once we have for `notice` seconds, and for a while after. */
   showWait(dt: number, notice: number): void {
@@ -162,13 +179,18 @@ export class Pacing {
   #dropOwed(step: number, dt: number, me: number, window: number): void {
     const o = this.#owed;
     // Nothing has come for a while: that is a stall, and what is owed for it is played once it ends.
-    if (this.stalled > STALL_SECONDS) { this.#owed = nothingOwed(); this.#hurry = 0; return; }
+    if (this.stalled > STALL_SECONDS) {
+      this.#owed = nothingOwed();
+      this.#hurry = 0;
+      return;
+    }
     o.seconds += dt;
     if (o.seconds < 1) return;
     this.#hurry = 0;
     if (me >= 1) this.#takeUpSlack(step, window);
-    if (o.seconds > o.frames * SLOW_FRAME) { /* keep it all */ }
-    else if (o.least >= step) this.#clock.acc -= o.least;
+    if (o.seconds > o.frames * SLOW_FRAME) {
+      /* keep it all */
+    } else if (o.least >= step) this.#clock.acc -= o.least;
     else {
       const late = o.waits.sort((a, b) => b - a)[Math.floor(o.frames * LATE_SHARE)] ?? 0;
       if (late) this.#hurry = -Math.min(late, MOST_HURRY);
@@ -184,7 +206,8 @@ export class Pacing {
    */
   #takeUpSlack(step: number, window: number): void {
     this.timing.secondOver(Math.max(1, window));
-    const { spare, seconds, frames } = this.#owed, slip = this.#spares.length ? spare - Math.max(...this.#spares) : 0;
+    const { spare, seconds, frames } = this.#owed,
+      slip = this.#spares.length ? spare - Math.max(...this.#spares) : 0;
     // (On a slow screen it goes up and down by as much as a frame.)
     if (this.#heldUp && slip >= Math.max(SLIP_TICKS, seconds / frames / step)) {
       this.#missed = Math.min(slip * step, MISSED_SECONDS);

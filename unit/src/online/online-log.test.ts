@@ -16,7 +16,8 @@ beforeEach(clearReports);
 /** Seconds that a fight stands still before it counts as stuck. */
 const STUCK = 15;
 const ROOM = newId();
-const inShort = (steps: readonly NotedStep[]) => steps.map((s) => (s.step_reason === 'not-applicable' ? s.step_name : `${s.step_name} (${s.step_reason})`));
+const inShort = (steps: readonly NotedStep[]) =>
+  steps.map((s) => (s.step_reason === 'not-applicable' ? s.step_name : `${s.step_name} (${s.step_reason})`));
 const steps = (g: FakeGame) => inShort(g.steps);
 
 /** A host whose room has an id, and a guest who has joined. */
@@ -35,7 +36,10 @@ async function dueling(): Promise<Room> {
 }
 /** Seconds of play go by, with the pings. */
 function play(r: Room, seconds: number): void {
-  for (let i = 0; i < seconds; i++) { wait(1000); r.run(60); }
+  for (let i = 0; i < seconds; i++) {
+    wait(1000);
+    r.run(60);
+  }
 }
 const onlyPings = (m: NetMessage) => m.type !== 'ping' && m.type !== 'pong';
 
@@ -56,22 +60,32 @@ test('that a guest joined is told once they hear the id of the room', () => {
   guest.note('guest', 'joined');
   assert.equal(told.length, 0);
   guest.isIn(ROOM);
-  assert.deepEqual(told.map((s) => [s.step_name, s.shared_online_room_id]), [['joined', ROOM]]);
+  assert.deepEqual(
+    told.map((s) => [s.step_name, s.shared_online_room_id]),
+    [['joined', ROOM]],
+  );
 });
 
 const NEVER_SAID: [string, (guest: OnlineLog) => void][] = [
   ['the host has an older copy, which says none', (g) => g.isIn(undefined)],
   ['the guest leaves before', (g) => g.note('guest', 'left')],
-  ['the guest goes to another room', (g) => { g.setsOut(); g.isIn(ROOM); }],
+  [
+    'the guest goes to another room',
+    (g) => {
+      g.setsOut();
+      g.isIn(ROOM);
+    },
+  ],
   ['the guest opens a room of their own', (g) => g.opens(ROOM)],
 ];
-for (const [why, goes] of NEVER_SAID) test(`that a guest joined is told without the room's id if ${why}`, () => {
-  const { log: guest, told } = log();
-  guest.setsOut();
-  guest.note('guest', 'joined');
-  goes(guest);
-  assert.deepEqual([told[0].step_name, told[0].shared_online_room_id], ['joined', null]);
-});
+for (const [why, goes] of NEVER_SAID)
+  test(`that a guest joined is told without the room's id if ${why}`, () => {
+    const { log: guest, told } = log();
+    guest.setsOut();
+    guest.note('guest', 'joined');
+    goes(guest);
+    assert.deepEqual([told[0].step_name, told[0].shared_online_room_id], ['joined', null]);
+  });
 
 test('a room that we never got into is not taken for the next one', () => {
   const { log: guest, told } = log();
@@ -83,13 +97,19 @@ test('a room that we never got into is not taken for the next one', () => {
 });
 
 const NO_IDS: [string, unknown][] = [
-  ['a missing id', undefined], ['a number', 7], ['a phrase', 'a room of my own'], ['a very long text', 'x'.repeat(5000)], ['an id with text after it', `${ROOM} and more`], ['an id with text before it', `more than ${ROOM}`],
+  ['a missing id', undefined],
+  ['a number', 7],
+  ['a phrase', 'a room of my own'],
+  ['a very long text', 'x'.repeat(5000)],
+  ['an id with text after it', `${ROOM} and more`],
+  ['an id with text before it', `more than ${ROOM}`],
 ];
-for (const [what, junk] of NO_IDS) test(`${what} from the host is not taken as a room id`, () => {
-  const { log: guest } = log();
-  guest.isIn(junk);
-  assert.equal(guest.room, null);
-});
+for (const [what, junk] of NO_IDS)
+  test(`${what} from the host is not taken as a room id`, () => {
+    const { log: guest } = log();
+    guest.isIn(junk);
+    assert.equal(guest.room, null);
+  });
 
 test('a room that is open again after a reload keeps its id', () => {
   const { log: host } = log();
@@ -110,7 +130,10 @@ test('a game that goes round in circles does not tell of it for ever', () => {
 
 test('a game that goes round in circles is an error, once', () => {
   inCircles();
-  assert.deepEqual(errors.map((e) => e.fingerprint), [['online-steps-too-many']]);
+  assert.deepEqual(
+    errors.map((e) => e.fingerprint),
+    [['online-steps-too-many']],
+  );
 });
 
 test('a page that stays open for days tells of all its steps', (t) => {
@@ -130,27 +153,39 @@ test('an hour after too many steps it tells of them again, and their numbers sho
   assert.equal(told.at(-1)!.step_number_in_visit, MOST_STEPS_AN_HOUR + 5);
 });
 
-test('another browser\'s version is kept only if it can be one of ours', () => {
-  const { log: host, told } = log(), id = 'a'.repeat(40);
-  for (const release of [{ id }, { id: 'Ann\'s copy' }, { id: `${id} and more` }, { id: 'my dev' }, null]) host.note('host', 'versions-differ', { release });
-  assert.deepEqual(told.map((s) => s.other_game_version), [id, 'unknown', 'unknown', 'unknown', 'unknown']);
+test("another browser's version is kept only if it can be one of ours", () => {
+  const { log: host, told } = log(),
+    id = 'a'.repeat(40);
+  for (const release of [{ id }, { id: "Ann's copy" }, { id: `${id} and more` }, { id: 'my dev' }, null])
+    host.note('host', 'versions-differ', { release });
+  assert.deepEqual(
+    told.map((s) => s.other_game_version),
+    [id, 'unknown', 'unknown', 'unknown', 'unknown'],
+  );
 });
 
 test('both sides tell of the same match', async () => {
   const r = await joined();
   r.ready();
-  const [host, guest] = [r.host, r.guest].map((g) => g.steps.find((s) => s.step_name === 'match-began')!.shared_online_match_id);
+  const [host, guest] = [r.host, r.guest].map(
+    (g) => g.steps.find((s) => s.step_name === 'match-began')!.shared_online_match_id,
+  );
   assert.ok(host);
   assert.equal(guest, host);
 });
 
-test('two versions that meet are told by both, each with the other\'s', async () => {
-  const [host, guest] = [await browser(), await browser()], [older, newer] = ['a'.repeat(40), 'b'.repeat(40)];
+test("two versions that meet are told by both, each with the other's", async () => {
+  const [host, guest] = [await browser(), await browser()],
+    [older, newer] = ['a'.repeat(40), 'b'.repeat(40)];
   host.release = { id: older, at: 1 };
   guest.release = { id: newer, at: 2 };
   new Room(host, guest).settle();
-  assert.deepEqual([host, guest].map((g) => g.steps.filter((s) => s.step_name === 'versions-differ').map((s) => [s.step_reason, s.other_game_version])),
-    [[['own-copy-older', newer]], [['own-copy-newer', older]]]);
+  assert.deepEqual(
+    [host, guest].map((g) =>
+      g.steps.filter((s) => s.step_name === 'versions-differ').map((s) => [s.step_reason, s.other_game_version]),
+    ),
+    [[['own-copy-older', newer]], [['own-copy-newer', older]]],
+  );
 });
 
 test('a guest who leaves says so, and the host that they did', async () => {
@@ -164,7 +199,10 @@ test('a connection that drops in a match is no goodbye', async () => {
   const r = await dueling();
   r.guestLink.token = r.hostLink.token = 'token';
   r.hostLink.drop();
-  assert.deepEqual([steps(r.guest), steps(r.host)], [['connection-lost (closed-in-match)', 'coming-back'], ['connection-lost (closed-in-match)']]);
+  assert.deepEqual(
+    [steps(r.guest), steps(r.host)],
+    [['connection-lost (closed-in-match)', 'coming-back'], ['connection-lost (closed-in-match)']],
+  );
 });
 
 test('a guest who says nothing any more is lost', async () => {
@@ -179,7 +217,14 @@ test('a fight that stands still while both are there is an error on both sides',
   r.hostLink.loses = r.guestLink.loses = onlyPings;
   play(r, 25);
   assert.deepEqual([steps(r.host), steps(r.guest)], [['stuck (fight)'], ['stuck (fight)']]);
-  assert.deepEqual(errors.map((e) => [e.err.message, e.tags.kind, e.fingerprint]), Array(2).fill(['An online fight stands still, though both players are connected', 'stuck-fight', ['online-stuck-fight']]));
+  assert.deepEqual(
+    errors.map((e) => [e.err.message, e.tags.kind, e.fingerprint]),
+    Array(2).fill([
+      'An online fight stands still, though both players are connected',
+      'stuck-fight',
+      ['online-stuck-fight'],
+    ]),
+  );
 });
 
 test('a fight that goes on after all is told too', async () => {
@@ -211,14 +256,18 @@ test('a fight that waits for a silent player is not stuck: their connection is b
   assert.deepEqual([steps(r.guest), errors.filter((e) => e.tags.role === 'join')], [[], []]);
 });
 
-for (const [who, other] of [['host', 'guest'], ['guest', 'host']] as const) test(`a ${who} who looked elsewhere for long and is back does not make the fight count as stuck`, async () => {
-  const r = await dueling();
-  r[who].hide();
-  r.play(STUCK + 5, 60, 0.02);
-  r[who].hide(false);
-  r.play(3, 60, 0.05);
-  assert.deepEqual([steps(r[other]), errors], [[], []]);
-});
+for (const [who, other] of [
+  ['host', 'guest'],
+  ['guest', 'host'],
+] as const)
+  test(`a ${who} who looked elsewhere for long and is back does not make the fight count as stuck`, async () => {
+    const r = await dueling();
+    r[who].hide();
+    r.play(STUCK + 5, 60, 0.02);
+    r[who].hide(false);
+    r.play(3, 60, 0.05);
+    assert.deepEqual([steps(r[other]), errors], [[], []]);
+  });
 
 /** A duel that a third person watches. */
 async function watched(): Promise<Room> {
@@ -248,7 +297,8 @@ test('a spectator does not take a fight that waits for a guest who looks elsewhe
 
 /** A melee of three that has begun, and what was told before is forgotten. `hears`: whether the others hear what the third does. */
 async function meleeOfThree({ hears = true } = {}): Promise<{ r: Room; third: RoomLink }> {
-  const r = await joined(), third = r.watch(await browser(), { token: 'third' });
+  const r = await joined(),
+    third = r.watch(await browser(), { token: 'third' });
   r.settle();
   r.host.setMode('melee');
   r.settle();
@@ -271,24 +321,42 @@ const GONE: [string, (r: Room, third: RoomLink) => void, string][] = [
   ['leaves', (r) => r.watchers[0].leaveOnline(), 'other-left (left-in-match)'],
   ['closes the page', (r) => r.watchers[0].online!.close(true), 'other-left (page-closed-in-match)'],
   ['loses the connection', (_, third) => third.drop(), 'connection-lost (closed-in-match)'],
-  ['falls silent', (r, third) => { third.loses = () => true; play(r, 40); }, 'connection-lost (silent-in-match)'],
-  ['sends far too much', (r, third) => { for (let i = 0; i < 20_000; i++) third.send({ type: 'ping', ts: i }); }, 'broke-down (flooded)'],
+  [
+    'falls silent',
+    (r, third) => {
+      third.loses = () => true;
+      play(r, 40);
+    },
+    'connection-lost (silent-in-match)',
+  ],
+  [
+    'sends far too much',
+    (r, third) => {
+      for (let i = 0; i < 20_000; i++) third.send({ type: 'ping', ts: i });
+    },
+    'broke-down (flooded)',
+  ],
 ];
-for (const [what, goes, told] of GONE) test(`a third player who ${what} is told by a melee's host as ${told}`, async () => {
-  const { r, third } = await meleeOfThree();
-  goes(r, third);
-  r.settle();
-  assert.deepEqual(steps(r.host), [told]);
-});
+for (const [what, goes, told] of GONE)
+  test(`a third player who ${what} is told by a melee's host as ${told}`, async () => {
+    const { r, third } = await meleeOfThree();
+    goes(r, third);
+    r.settle();
+    assert.deepEqual(steps(r.host), [told]);
+  });
 
 test("a melee's player who is back before the host noticed that they were lost tells that it goes on once they fly again", async () => {
-  const { r, third } = await meleeOfThree(), back = await browser();
+  const { r, third } = await meleeOfThree(),
+    back = await browser();
   third.loses = () => true; // their browser crashed
   r.watch(back, { token: 'third' });
   r.settle();
   third.drop();
   r.settle();
-  assert.deepEqual(back.steps.filter((s) => s.step_name === 'match-went-on').map((s) => s.browser_role), ['spectator', 'guest']);
+  assert.deepEqual(
+    back.steps.filter((s) => s.step_name === 'match-went-on').map((s) => s.browser_role),
+    ['spectator', 'guest'],
+  );
 });
 
 test('a pause is not a fight that is stuck, however long', async () => {
@@ -320,7 +388,10 @@ async function neverBegins(): Promise<Room> {
 test('a match that does not begin though both are ready is an error', async () => {
   const r = await neverBegins();
   r.pass(STUCK + 2);
-  assert.deepEqual([steps(r.host).at(-1), errors.map((e) => [e.err.message, e.tags.kind])], ['stuck (start)', [['An online match does not begin, though both players are ready', 'stuck-start']]]);
+  assert.deepEqual(
+    [steps(r.host).at(-1), errors.map((e) => [e.err.message, e.tags.kind])],
+    ['stuck (start)', [['An online match does not begin, though both players are ready', 'stuck-start']]],
+  );
 });
 
 test('a match that takes a moment to begin is not stuck', async () => {
@@ -345,18 +416,34 @@ test('a match that begins after all is told too', async () => {
 });
 
 const IN_ORDER: [string, (r: Room) => void][] = [
-  ['only one player is ready', (r) => { r.host.picks[1].ready = false; }],
-  ['the guest is gone', (r) => { r.host.online!.waiting = true; }],
-  ['two versions of the game are in the room', (r) => { r.host.online!.mixed = { id: 'b'.repeat(40), at: 2 }; }],
+  [
+    'only one player is ready',
+    (r) => {
+      r.host.picks[1].ready = false;
+    },
+  ],
+  [
+    'the guest is gone',
+    (r) => {
+      r.host.online!.waiting = true;
+    },
+  ],
+  [
+    'two versions of the game are in the room',
+    (r) => {
+      r.host.online!.mixed = { id: 'b'.repeat(40), at: 2 };
+    },
+  ],
 ];
-for (const [what, so] of IN_ORDER) test(`that no match begins is in order while ${what}`, async () => {
-  const r = await neverBegins();
-  so(r);
-  r.pass(30);
-  assert.equal(errors.length, 0);
-});
+for (const [what, so] of IN_ORDER)
+  test(`that no match begins is in order while ${what}`, async () => {
+    const r = await neverBegins();
+    so(r);
+    r.pass(30);
+    assert.equal(errors.length, 0);
+  });
 
-test('a guest whose config is not the host\'s after all is told as a connection that failed', async () => {
+test("a guest whose config is not the host's after all is told as a connection that failed", async () => {
   const r = await joined();
   r.guest.steps = [];
   r.guest.online!.useHostTweaks({ type: 'tweaks', files: {}, configVersion: 1, config: 'not-this-one' });
@@ -370,7 +457,12 @@ test('a guest does not judge that no match begins, as only the host can begin on
   assert.deepEqual(errors, []);
 });
 
-for (const [me, role] of [[0, 'host'], [1, 'guest'], [SPECTATOR, 'spectator']] as const) test(`player ${me} is told of as ${role}`, () => assert.equal(roleOf(me), role));
+for (const [me, role] of [
+  [0, 'host'],
+  [1, 'guest'],
+  [SPECTATOR, 'spectator'],
+] as const)
+  test(`player ${me} is told of as ${role}`, () => assert.equal(roleOf(me), role));
 
 test('a spectator tells of the room by the same id', async () => {
   const r = await watched();
@@ -401,7 +493,8 @@ test('a guest who is back in the match is told by both', async () => {
 });
 
 test('a host whose page reloaded tells once that the match goes on', async () => {
-  const r = await dueling(), host = await browser();
+  const r = await dueling(),
+    host = await browser();
   r.guestLink.token = r.hostLink.token = 'token';
   assert.equal(r.reload(host), true);
   assert.deepEqual(steps(host), []);
@@ -453,14 +546,15 @@ test('another player who sends far too much is told', async () => {
   assert.equal(steps(r.host)[0], 'broke-down (flooded)');
 });
 
-test('a world from the host that can\'t be played is told', async () => {
+test("a world from the host that can't be played is told", async () => {
   const r = await dueling();
   r.guest.online!.reportBadWorld(new Error('broken'), 'play');
   assert.deepEqual(steps(r.guest), ['broke-down (play)']);
 });
 
 test('a spectator who takes the free seat leaves to do so, and says that once', async () => {
-  const r = await watched(), [watcher] = r.watchers;
+  const r = await watched(),
+    [watcher] = r.watchers;
   watcher.lobby.open = () => {};
   watcher.online!.takeSeat();
   assert.deepEqual(steps(watcher), ['left (to-take-a-seat)']);
@@ -480,9 +574,14 @@ test('a spectator who goes is not told as a player who left', async () => {
   assert.deepEqual(steps(r.host), []);
 });
 
-test('a melee\'s player who looks away and back does not tell again that it goes on', async () => {
+test("a melee's player who looks away and back does not tell again that it goes on", async () => {
   const { r } = await meleeOfThree();
-  for (let i = 0; i < 2; i++) { r.guest.hide(); play(r, 2); r.guest.hide(false); play(r, 2); }
+  for (let i = 0; i < 2; i++) {
+    r.guest.hide();
+    play(r, 2);
+    r.guest.hide(false);
+    play(r, 2);
+  }
   assert.deepEqual(steps(r.guest), []);
 });
 
@@ -504,11 +603,21 @@ test('the steps of a game that goes wrong in many ways fit their columns', async
   r.settle();
   const told = [...r.host.steps, ...r.guest.steps];
   assert.ok(told.length > 5);
-  for (const step of told) for (const [column, check] of Object.entries(ONLINE_STEP)) assert.ok(check(step[column as keyof typeof ONLINE_STEP]), `${step.step_name}: ${column}`);
+  for (const step of told)
+    for (const [column, check] of Object.entries(ONLINE_STEP))
+      assert.ok(check(step[column as keyof typeof ONLINE_STEP]), `${step.step_name}: ${column}`);
 });
 
 /** The longest reasons, and those with a number of parts. */
 const REASONS = [
-  'stopped-waiting-between-matches', 'page-closed-between-matches', 'connect-browser-incompatible', 'server-server-error', 'hello-tweaks', 'after-reload-new-code', 'host-not-reloaded', 'to-take-a-seat',
+  'stopped-waiting-between-matches',
+  'page-closed-between-matches',
+  'connect-browser-incompatible',
+  'server-server-error',
+  'hello-tweaks',
+  'after-reload-new-code',
+  'host-not-reloaded',
+  'to-take-a-seat',
 ];
-for (const reason of REASONS) test(`the reason ${reason} fits its column`, () => assert.equal(ONLINE_STEP.step_reason(reason), true));
+for (const reason of REASONS)
+  test(`the reason ${reason} fits its column`, () => assert.equal(ONLINE_STEP.step_reason(reason), true));

@@ -124,8 +124,15 @@ export function starView(p: Theme['centralBody']): BodyView {
   const surface = new THREE.Mesh(
     new THREE.SphereGeometry(p.radius, 96, 64),
     new THREE.ShaderMaterial({
-      uniforms: { deep: { value: deep }, mid: { value: mid }, bright: { value: bright ?? mid }, spot: { value: spot ?? deep }, time },
-      vertexShader: STAR_VERTEX, fragmentShader: STAR_SURFACE,
+      uniforms: {
+        deep: { value: deep },
+        mid: { value: mid },
+        bright: { value: bright ?? mid },
+        spot: { value: spot ?? deep },
+        time,
+      },
+      vertexShader: STAR_VERTEX,
+      fragmentShader: STAR_SURFACE,
     }),
   );
   const tilt = new THREE.Group();
@@ -135,15 +142,28 @@ export function starView(p: Theme['centralBody']): BodyView {
   const corona = new THREE.Mesh(
     new THREE.PlaneGeometry(2, 2),
     new THREE.ShaderMaterial({
-      uniforms: { color: { value: new THREE.Color(p.atmosphereColor).multiplyScalar(0.6) }, time, inner: { value: 1 / CORONA } },
-      vertexShader: FLAT_VERTEX, fragmentShader: STAR_CORONA,
-      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      uniforms: {
+        color: { value: new THREE.Color(p.atmosphereColor).multiplyScalar(0.6) },
+        time,
+        inner: { value: 1 / CORONA },
+      },
+      vertexShader: FLAT_VERTEX,
+      fragmentShader: STAR_CORONA,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
     }),
   );
   corona.scale.setScalar(p.radius * CORONA);
   const obj = new THREE.Group();
   obj.add(corona, tilt);
-  return { obj, spin: surface, update: (t) => { time.value = t; } };
+  return {
+    obj,
+    spin: surface,
+    update: (t) => {
+      time.value = t;
+    },
+  };
 }
 
 // ------------------------------------------------------------------ black hole
@@ -190,26 +210,50 @@ export function blackHoleView(p: Theme['centralBody']): BodyView {
   const [hot, warm, cool, ring] = p.colors.map((c) => new THREE.Color(c));
   const time = { value: 0 };
   const horizon = { value: 1 / DISC };
-  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
-    uniforms: { horizon }, vertexShader: FLAT_VERTEX, fragmentShader: HOLE_SHADOW,
-    transparent: true, depthWrite: false,
-  }));
-  const disc = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
-    uniforms: {
-      inner: { value: hot.clone().lerp(warm, 0.3).multiplyScalar(0.9) }, outer: { value: (cool ?? warm).clone().multiplyScalar(0.6) },
-      ring: { value: (ring ?? hot).clone().multiplyScalar(1.2) }, time, horizon,
-    },
-    vertexShader: FLAT_VERTEX, fragmentShader: HOLE_DISC,
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-  }));
+  const shadow = new THREE.Mesh(
+    new THREE.PlaneGeometry(2, 2),
+    new THREE.ShaderMaterial({
+      uniforms: { horizon },
+      vertexShader: FLAT_VERTEX,
+      fragmentShader: HOLE_SHADOW,
+      transparent: true,
+      depthWrite: false,
+    }),
+  );
+  const disc = new THREE.Mesh(
+    new THREE.PlaneGeometry(2, 2),
+    new THREE.ShaderMaterial({
+      uniforms: {
+        inner: { value: hot.clone().lerp(warm, 0.3).multiplyScalar(0.9) },
+        outer: { value: (cool ?? warm).clone().multiplyScalar(0.6) },
+        ring: { value: (ring ?? hot).clone().multiplyScalar(1.2) },
+        time,
+        horizon,
+      },
+      vertexShader: FLAT_VERTEX,
+      fragmentShader: HOLE_DISC,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    }),
+  );
   shadow.renderOrder = 1;
   disc.renderOrder = 2;
   const flat = new THREE.Group();
   flat.add(shadow, disc);
   flat.scale.setScalar(p.radius * DISC);
   // The horizon itself: black, and solid, so it hides the disc behind it.
-  const hole = new THREE.Mesh(new THREE.SphereGeometry(p.radius, 64, 48), new THREE.ShaderMaterial({ vertexShader: FLAT_VERTEX, fragmentShader: HOLE }));
+  const hole = new THREE.Mesh(
+    new THREE.SphereGeometry(p.radius, 64, 48),
+    new THREE.ShaderMaterial({ vertexShader: FLAT_VERTEX, fragmentShader: HOLE }),
+  );
   const obj = new THREE.Group();
   obj.add(flat, hole);
-  return { obj, spin: hole, update: (t) => { time.value = t; } };
+  return {
+    obj,
+    spin: hole,
+    update: (t) => {
+      time.value = t;
+    },
+  };
 }

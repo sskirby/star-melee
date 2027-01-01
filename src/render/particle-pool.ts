@@ -6,7 +6,11 @@
 import * as THREE from 'three';
 
 /** What every particle has: seconds left to live, and where it is. */
-export interface Particle { life: number; x: number; y: number }
+export interface Particle {
+  life: number;
+  x: number;
+  y: number;
+}
 
 export class ParticlePool<P extends Particle> {
   /** Every place in the batch. The first `live` hold the particles alive now. */
@@ -15,7 +19,10 @@ export class ParticlePool<P extends Particle> {
   /** Which live particle a new one replaces once every place is taken. */
   private recycle = 0;
   /** The box around the live particles, from the last `step`. */
-  private minX = 0; private maxX = 0; private minY = 0; private maxY = 0;
+  private minX = 0;
+  private maxX = 0;
+  private minY = 0;
+  private maxY = 0;
 
   constructor(max: number, make: () => P) {
     this.items = Array.from({ length: max }, make);
@@ -80,7 +87,7 @@ export class ParticlePool<P extends Particle> {
       a.addUpdateRange(0, this.live * vertices * a.itemSize);
       a.needsUpdate = true;
     }
-    this.bound(geo.boundingSphere ??= new THREE.Sphere(), reach);
+    this.bound((geo.boundingSphere ??= new THREE.Sphere()), reach);
   }
 
   /** Set `sphere` round the live particles as of the last `step`, each reaching up to `reach` from its position. */

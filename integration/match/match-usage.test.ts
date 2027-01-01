@@ -22,7 +22,9 @@ type Options = Parameters<typeof openGame>[0];
 /** What this game says of each match from now on. */
 function sentBy(p: BareGame): SentMatch[] {
   const sent: SentMatch[] = [];
-  p.game.sendUsage = (match) => { sent.push(match); };
+  p.game.sendUsage = (match) => {
+    sent.push(match);
+  };
   setOwnShips(p.game.config.ships.map((s) => s.id)); // (as the page does)
   return sent;
 }
@@ -31,10 +33,12 @@ async function opened(options?: Options): Promise<{ p: BareGame; sent: SentMatch
   const p = await openGame(options);
   return { p, sent: sentBy(p) };
 }
-const EXPLORER = 'concord_explorer', TALON = 'talon_interceptor';
+const EXPLORER = 'concord_explorer',
+  TALON = 'talon_interceptor';
 /** A duel against the computer that has begun, between ships that were chosen. */
 async function duel(options?: Options) {
-  const o = await opened(options), { game } = o.p;
+  const o = await opened(options),
+    { game } = o.p;
   game.choose(0, EXPLORER);
   game.choose(1, TALON);
   game.startMatch();
@@ -62,7 +66,8 @@ function quit({ p, sent }: { p: BareGame; sent: SentMatch[] }): SentMatch {
   return sent[0];
 }
 /** Whether the service would take it. */
-const wrong = (match: SentMatch) => wrongInUsage({ is_trial: true, visit: {}, match }).filter((c) => !c.startsWith('visit.'));
+const wrong = (match: SentMatch) =>
+  wrongInUsage({ is_trial: true, visit: {}, match }).filter((c) => !c.startsWith('visit.'));
 const each = <K extends keyof FightShipRow>(ships: FightShipRow[], column: K) => ships.map((s) => s[column]);
 
 // ---------------------------------------------------------------- a duel
@@ -70,7 +75,10 @@ const each = <K extends keyof FightShipRow>(ships: FightShipRow[], column: K) =>
 test('a duel is sent once, when it ends', async () => {
   const { p, sent } = await wonDuel();
   p.game.quitMatch();
-  assert.deepEqual(sent.map((m) => m.was_finished), [true]);
+  assert.deepEqual(
+    sent.map((m) => m.was_finished),
+    [true],
+  );
 });
 
 test('nothing is sent before it ends', async () => {
@@ -87,17 +95,18 @@ test('a rematch is another match', async () => {
 });
 
 test('an error during a match has the id that the match is sent with', async () => {
-  const { p, sent } = await duel(), { match } = sentry.beforeSend({}).tags;
+  const { p, sent } = await duel(),
+    { match } = sentry.beforeSend({}).tags;
   p.destroy(0);
   assert.equal(match, sent[0].match_id);
 });
 
-test('an error on the result screen still has the match\'s id', async () => {
+test("an error on the result screen still has the match's id", async () => {
   const { match } = await wonDuel();
   assert.equal(sentry.beforeSend({}).tags.match, match.match_id);
 });
 
-test('an error while the result\'s replay plays has the match\'s id too', async () => {
+test("an error while the result's replay plays has the match's id too", async () => {
   const { p, match } = await wonDuel();
   p.game.rewatch.watch();
   p.tickUntil(() => !!p.game.resultWorld, 600);
@@ -110,16 +119,19 @@ test('an error back on the menu has no match', async () => {
   assert.ok(!('match' in sentry.beforeSend({}).tags));
 });
 
-test('an error as a rematch is set up does not have the last match\'s id', async () => {
+test("an error as a rematch is set up does not have the last match's id", async () => {
   const { p } = await wonDuel();
   let tags = {};
   const { resolveShips } = p.game;
-  p.game.resolveShips = () => { tags = sentry.beforeSend({}).tags; return resolveShips.call(p.game); };
+  p.game.resolveShips = () => {
+    tags = sentry.beforeSend({}).tags;
+    return resolveShips.call(p.game);
+  };
   p.game.startMatch();
   assert.ok('state' in tags && !('match' in tags), JSON.stringify(tags));
 });
 
-test('an error on the campaign\'s map does not have the last battle\'s id', async () => {
+test("an error on the campaign's map does not have the last battle's id", async () => {
   const { p } = await planetWon();
   p.game.startMatch();
   assert.equal(p.game.state, 'between');
@@ -127,7 +139,8 @@ test('an error on the campaign\'s map does not have the last battle\'s id', asyn
 });
 
 test('an error as the next fight of a gauntlet is built has the id of its match', async () => {
-  const { p } = await opened(), { game } = p;
+  const { p } = await opened(),
+    { game } = p;
   game.setMode('gauntlet');
   game.startMatch({ seed: 1 });
   const { id } = game.usage!;
@@ -137,18 +150,27 @@ test('an error as the next fight of a gauntlet is built has the id of its match'
 
 test('a duel says who played it, and that it is one', async () => {
   const { match: m } = await wonDuel();
-  assert.deepEqual([m.mode, m.melee_sides, m.browser_role, m.shared_online_match_id, m.human_count, m.computer_count], ['melee', 'duel', 'local', null, 1, 1]);
+  assert.deepEqual(
+    [m.mode, m.melee_sides, m.browser_role, m.shared_online_match_id, m.human_count, m.computer_count],
+    ['melee', 'duel', 'local', null, 1, 1],
+  );
 });
 
 test('options that a duel does not have are not applicable', async () => {
   const { match: m } = await wonDuel();
-  assert.deepEqual([m.team_goal, m.difficulty, m.fights[0].mission_id, m.fights[0].gauntlet_stop_kind], Array(4).fill('not-applicable'));
+  assert.deepEqual(
+    [m.team_goal, m.difficulty, m.fights[0].mission_id, m.fights[0].gauntlet_stop_kind],
+    Array(4).fill('not-applicable'),
+  );
 });
 
 test('each ship of a fight is told by its id and its score', async () => {
   const { p, ships } = await wonDuel();
   assert.deepEqual(each(ships, 'ship_id'), [EXPLORER, TALON]);
-  assert.deepEqual(each(ships, 'ship_score'), [EXPLORER, TALON].map((id) => p.game.ship(id).score));
+  assert.deepEqual(
+    each(ships, 'ship_score'),
+    [EXPLORER, TALON].map((id) => p.game.ship(id).score),
+  );
 });
 
 test('each ship of a fight says who flew it, a computer with its skill', async () => {
@@ -170,14 +192,23 @@ test('a fight that nobody survived is a draw for both', async () => {
 });
 
 test('each ship has the crew that it began and ended with, in percent', async () => {
-  const { p, sent } = await duel(), [me] = p.game.world!.ships;
+  const { p, sent } = await duel(),
+    [me] = p.game.world!.ships;
   Object.assign(me, { crew: me.cfg.crew / 4, invuln: 99 });
   p.destroy(1);
-  assert.deepEqual([each(sent[0].fights[0].ships, 'crew_percent_at_start'), each(sent[0].fights[0].ships, 'crew_percent_at_end')], [[100, 100], [25, 0]]);
+  assert.deepEqual(
+    [each(sent[0].fights[0].ships, 'crew_percent_at_start'), each(sent[0].fights[0].ships, 'crew_percent_at_end')],
+    [
+      [100, 100],
+      [25, 0],
+    ],
+  );
 });
 
 test('a ship is alive until it is destroyed, and no longer', async () => {
-  const o = await melee('free'), { p } = o, { world } = p.game;
+  const o = await melee('free'),
+    { p } = o,
+    { world } = p.game;
   p.tickUntil(() => world!.time > 3, 400);
   p.strike(1);
   p.tickUntil(() => world!.time > 9, 600);
@@ -194,15 +225,25 @@ test('a fight names what its arena is round', async () => {
 });
 
 test('the uses of both abilities are counted, by ship', async () => {
-  const { p, sent } = await opened(), { game } = p;
+  const { p, sent } = await opened(),
+    { game } = p;
   game.choose(0, TALON);
   game.startMatch();
-  const uses = { primary: 0, secondary: 0 }, me = game.world!.ships[0].id, on = game.world!.onEvent!;
-  game.world!.onEvent = (ev, w) => { if (ev.type === 'ability' && ev.id === me) uses[ev.slot]++; on(ev, w); };
+  const uses = { primary: 0, secondary: 0 },
+    me = game.world!.ships[0].id,
+    on = game.world!.onEvent!;
+  game.world!.onEvent = (ev, w) => {
+    if (ev.type === 'ability' && ev.id === me) uses[ev.slot]++;
+    on(ev, w);
+  };
   const { primary, secondary } = game.config.controls.players[0];
   p.tickUntil(() => game.startsIn <= 0, 200);
-  p.down(primary); p.tick(60); p.up(primary);
-  p.down(secondary); p.tick(60); p.up(secondary);
+  p.down(primary);
+  p.tick(60);
+  p.up(primary);
+  p.down(secondary);
+  p.tick(60);
+  p.up(secondary);
   game.quitMatch();
   const [mine] = sent[0].fights[0].ships;
   assert.ok(uses.primary > 0 && uses.secondary > 0, JSON.stringify(uses));
@@ -210,25 +251,38 @@ test('the uses of both abilities are counted, by ship', async () => {
 });
 
 test('an ability that is held on counts once each time', async () => {
-  const { p, sent } = await duel(), { game } = p, { primary } = game.config.controls.players[0]; // (the Explorer's Lance Beam)
+  const { p, sent } = await duel(),
+    { game } = p,
+    { primary } = game.config.controls.players[0]; // (the Explorer's Lance Beam)
   p.tickUntil(() => game.startsIn <= 0, 200);
-  for (let i = 0; i < 2; i++) { p.down(primary); p.tick(30); p.up(primary); p.tick(5); }
+  for (let i = 0; i < 2; i++) {
+    p.down(primary);
+    p.tick(30);
+    p.up(primary);
+    p.tick(5);
+  }
   game.quitMatch();
   assert.equal(sent[0].fights[0].ships[0].primary_ability_uses, 2);
 });
 
 test('a burst counts once, however many volleys it has', async () => {
-  const { p, sent } = await opened(), { game } = p, { primary } = game.config.controls.players[0];
+  const { p, sent } = await opened(),
+    { game } = p,
+    { primary } = game.config.controls.players[0];
   game.choose(0, 'torch_corvette');
   game.startMatch();
   p.tickUntil(() => game.startsIn <= 0, 200);
-  p.down(primary); p.tick(3); p.up(primary); p.tick(60);
+  p.down(primary);
+  p.tick(3);
+  p.up(primary);
+  p.tick(60);
   game.quitMatch();
   assert.equal(sent[0].fights[0].ships[0].primary_ability_uses, 1);
 });
 
 test('a ship that flew into something is told what that was', async () => {
-  const { p, sent } = await duel(), [me] = p.game.world!.ships;
+  const { p, sent } = await duel(),
+    [me] = p.game.world!.ships;
   p.tickUntil(() => p.game.startsIn <= 0, 200);
   p.game.world!.damageShip(me, 999, me.x, me.y, { what: 'asteroid', speed: 99 });
   p.tickUntil(() => sent.length > 0, 600);
@@ -236,7 +290,8 @@ test('a ship that flew into something is told what that was', async () => {
 });
 
 test('a ship that shot another down is named as what destroyed it', async () => {
-  const { p, sent } = await duel(), w = p.game.world!;
+  const { p, sent } = await duel(),
+    w = p.game.world!;
   w.damage(w.ships[1], 10_000, 0, 0, w.ships[0]);
   p.tickUntil(() => sent.length > 0, 600);
   assert.deepEqual(each(sent[0].fights[0].ships, 'destroyed_by'), ['nothing', EXPLORER]);
@@ -255,7 +310,10 @@ test('a duel is sent when the page closes', async () => {
   const { p, sent } = await duel();
   p.tick(120);
   p.leave();
-  assert.deepEqual(sent.map((m) => [m.was_finished, m.seconds_played]), [[false, 2]]);
+  assert.deepEqual(
+    sent.map((m) => [m.was_finished, m.seconds_played]),
+    [[false, 2]],
+  );
 });
 
 test('closing the page on a result sends nothing more', async () => {
@@ -265,14 +323,18 @@ test('closing the page on a result sends nothing more', async () => {
 });
 
 test('a gauntlet that Back brings back is told once, as it was when the page went', async () => {
-  const { p, sent } = await opened(), { game } = p;
+  const { p, sent } = await opened(),
+    { game } = p;
   game.setMode('gauntlet');
   game.startMatch();
   p.destroy(1);
   p.leave(true);
   while (game.state === 'between') game.gauntlet.choose(0);
   p.destroy(0);
-  assert.deepEqual(sent.map((m) => m.fights.length), [1]);
+  assert.deepEqual(
+    sent.map((m) => m.fights.length),
+    [1],
+  );
 });
 
 test('the menu, with its demo fight, is no match', async () => {
@@ -291,7 +353,8 @@ test('the hazards of the menu are sent as they are picked', async () => {
   assert.equal(quit(o).hazard_level, 'high');
 });
 
-test('a game without tweaks names none', async () => assert.deepEqual((await wonDuel()).match.tweaked_field_names_json, []));
+test('a game without tweaks names none', async () =>
+  assert.deepEqual((await wonDuel()).match.tweaked_field_names_json, []));
 
 test('tweaks are sent by the names of their fields, without their values', async () => {
   const { match } = await wonDuel({ tweaks: { 'config/game.json': { physics: { absoluteMaxSpeed: 899 } } } });
@@ -300,7 +363,10 @@ test('tweaks are sent by the names of their fields, without their values', async
 
 test('more tweaks than there is room for are cut off', async () => {
   const { p, sent } = await opened();
-  p.game.usageFromPage = () => ({ changed_settings_json: {}, tweaked_field_names_json: Array(400).fill('ships/concord_explorer.primary.damage') });
+  p.game.usageFromPage = () => ({
+    changed_settings_json: {},
+    tweaked_field_names_json: Array(400).fill('ships/concord_explorer.primary.damage'),
+  });
   p.game.startMatch();
   p.destroy(0);
   assert.deepEqual(wrong(sent[0]), []);
@@ -313,7 +379,13 @@ test('the names that players give their own ships are not sent', async () => {
   p.game.startMatch();
   p.destroy(0);
   const { ships } = sent.at(-1)!.fights[0];
-  assert.deepEqual([each(ships, 'ship_id'), each(ships, 'ship_score')], [['custom', TALON], [null, p.game.ship(TALON).score]]);
+  assert.deepEqual(
+    [each(ships, 'ship_id'), each(ships, 'ship_score')],
+    [
+      ['custom', TALON],
+      [null, p.game.ship(TALON).score],
+    ],
+  );
 });
 
 test('the special rule is sent', async () => {
@@ -324,7 +396,10 @@ test('the special rule is sent', async () => {
 });
 
 test('in a tweaked game, the name of a special rule is not sent', async () => {
-  const { game: { arenaRules } } = shipped, own = { ...arenaRules[0], id: 'my_secret' };
+  const {
+      game: { arenaRules },
+    } = shipped,
+    own = { ...arenaRules[0], id: 'my_secret' };
   const o = await opened({ tweaks: { 'config/game.json': { arenaRules: [...arenaRules, own] } as never } });
   o.p.game.setArena({ rule: 'my_secret' });
   o.p.game.startMatch();
@@ -338,12 +413,15 @@ test('a saved choice of a rule whose tweak is gone counts as none', async () => 
   assert.equal(quit(o).special_rule, 'none');
 });
 
-test('hazards of a player\'s own are sent as those that are not as usual', async () => {
+test("hazards of a player's own are sent as those that are not as usual", async () => {
   const o = await opened();
   o.p.game.setArena({ hazards: { ...NORMAL_CUSTOM, asteroids: 'many' } });
   o.p.game.startMatch();
   const m = quit(o);
-  assert.deepEqual([m.hazard_level, m.other_changed_options_json], ['custom', { customHazards: { asteroids: 'many' } }]);
+  assert.deepEqual(
+    [m.hazard_level, m.other_changed_options_json],
+    ['custom', { customHazards: { asteroids: 'many' } }],
+  );
 });
 
 test('a planet that changes is told of', async () => {
@@ -394,11 +472,15 @@ test('practice names no target, only the ship that is flown', async () => {
   p.game.startMatch();
   p.tick(60);
   p.game.quitMatch();
-  assert.deepEqual([sent[0].mode, sent[0].melee_sides, sent[0].computer_count, each(sent[0].fights[0].ships, 'ship_id')], ['practice', 'not-applicable', 0, [EXPLORER]]);
+  assert.deepEqual(
+    [sent[0].mode, sent[0].melee_sides, sent[0].computer_count, each(sent[0].fights[0].ships, 'ship_id')],
+    ['practice', 'not-applicable', 0, [EXPLORER]],
+  );
 });
 
 test('a ship that was swapped for another in practice was flown until then', async () => {
-  const o = await opened(), { p } = o;
+  const o = await opened(),
+    { p } = o;
   p.game.setTarget();
   p.game.startMatch();
   p.tickUntil(() => p.game.world!.time > 2, 400);
@@ -408,7 +490,8 @@ test('a ship that was swapped for another in practice was flown until then', asy
 });
 
 test('the service would take a very long practice, without its last ships', async () => {
-  const o = await opened(), { p } = o;
+  const o = await opened(),
+    { p } = o;
   p.game.setTarget();
   p.game.startMatch();
   for (let i = 0; i < 405; i++) p.press('KeyN');
@@ -417,24 +500,37 @@ test('the service would take a very long practice, without its last ships', asyn
 });
 
 test('a free-for-all has a seat for each player, on a team of its own', async () => {
-  const o = await melee('free'), seats = o.p.game.seating.crowd.length, m = quit(o), { ships } = m.fights[0];
+  const o = await melee('free'),
+    seats = o.p.game.seating.crowd.length,
+    m = quit(o),
+    { ships } = m.fights[0];
   assert.deepEqual([m.mode, m.melee_sides, m.human_count + m.computer_count], ['melee', 'free', seats]);
   assert.equal(new Set(each(ships, 'team_number')).size, seats);
 });
 
 test('the ship that a player gets after a loss is their second', async () => {
-  const o = await melee('free'), { p } = o;
+  const o = await melee('free'),
+    { p } = o;
   p.tickUntil(() => p.game.startsIn <= 0, 200);
   p.strike(1);
   p.tickUntil(() => !p.game.world!.ships[1].alive, 60);
   p.tickUntil(() => p.game.world!.ships[1].alive, 1200);
   const { ships } = quit(o).fights[0];
-  assert.deepEqual(ships.filter((s) => s.seat_number === 1).map((s) => [s.ship_number_in_seat, s.crew_percent_at_end > 0]), [[0, false], [1, true]]);
+  assert.deepEqual(
+    ships.filter((s) => s.seat_number === 1).map((s) => [s.ship_number_in_seat, s.crew_percent_at_end > 0]),
+    [
+      [0, false],
+      [1, true],
+    ],
+  );
 });
 
 test('two teams say what they fight for', async () => {
   const m = quit(await melee('teams'));
-  assert.deepEqual([m.melee_sides, m.team_goal, new Set(each(m.fights[0].ships, 'team_number')).size], ['teams', 'last', 2]);
+  assert.deepEqual(
+    [m.melee_sides, m.team_goal, new Set(each(m.fights[0].ships, 'team_number')).size],
+    ['teams', 'last', 2],
+  );
 });
 
 for (const kind of ['tug', 'convoy', 'tow'] as const) {
@@ -444,15 +540,21 @@ for (const kind of ['tug', 'convoy', 'tow'] as const) {
 }
 
 test('a mission whose ship to protect was destroyed is lost, not drawn', async () => {
-  const { p, sent } = await melee('pve', (g) => g.game.seating.setMission({ id: 'jump-ship' })), world = p.game.world!;
+  const { p, sent } = await melee('pve', (g) => g.game.seating.setMission({ id: 'jump-ship' })),
+    world = p.game.world!;
   world.wards = [];
   p.tickUntil(() => sent.length > 0, 900);
   assert.deepEqual([...new Set(each(sent[0].fights[0].ships, 'fight_result'))], ['lost']);
 });
 
 test('a mission against the computer says which, and how hard', async () => {
-  const o = await melee('pve'), { mission } = o.p.game.seating, m = quit(o);
-  assert.deepEqual([m.melee_sides, m.difficulty, m.fights[0].mission_id], ['pve', mission.level, o.p.game.melee.mission?.id ?? mission.id]);
+  const o = await melee('pve'),
+    { mission } = o.p.game.seating,
+    m = quit(o);
+  assert.deepEqual(
+    [m.melee_sides, m.difficulty, m.fights[0].mission_id],
+    ['pve', mission.level, o.p.game.melee.mission?.id ?? mission.id],
+  );
 });
 
 test('a fight that the computer flies alone says so', async () => {
@@ -463,20 +565,27 @@ test('a fight that the computer flies alone says so', async () => {
 });
 
 test('an upgrade is named from the fight after it was taken on', async () => {
-  const { p, sent } = await opened(), { game } = p;
+  const { p, sent } = await opened(),
+    { game } = p;
   game.setMode('gauntlet');
   game.startMatch();
   p.destroy(1);
-  const { offers } = game.gauntlet.run!, at = offers.findIndex((o) => 'upgrade' in o), taken = offers[at];
+  const { offers } = game.gauntlet.run!,
+    at = offers.findIndex((o) => 'upgrade' in o),
+    taken = offers[at];
   game.gauntlet.choose(at);
   while (game.state === 'between') game.gauntlet.choose(0);
   p.destroy(0);
   assert.ok('upgrade' in taken);
-  assert.deepEqual(sent[0].fights.map((f) => f.ships[0].upgrade_ids_json), [[], [taken.upgrade.id]]);
+  assert.deepEqual(
+    sent[0].fights.map((f) => f.ships[0].upgrade_ids_json),
+    [[], [taken.upgrade.id]],
+  );
 });
 
 test('a gauntlet says what each stop is', async () => {
-  const { p, sent } = await opened(), { game } = p;
+  const { p, sent } = await opened(),
+    { game } = p;
   game.setMode('gauntlet');
   game.startMatch();
   const { stop } = game.gauntlet.run!;
@@ -485,10 +594,12 @@ test('a gauntlet says what each stop is', async () => {
 });
 
 test('of several grafts, only the one that is on the ship is named', async () => {
-  const { p, sent } = await opened(), { game } = p;
+  const { p, sent } = await opened(),
+    { game } = p;
   game.setMode('gauntlet');
   game.startMatch();
-  const { run } = game.gauntlet, graft = (id: string) => graftOf(game.ship(id))!;
+  const { run } = game.gauntlet,
+    graft = (id: string) => graftOf(game.ship(id))!;
   run!.upgrades.push(graft('iron_swarm'), graft('chrome_raider'));
   p.destroy(1);
   while (game.state === 'between') game.gauntlet.choose(0);
@@ -498,7 +609,8 @@ test('of several grafts, only the one that is on the ship is named', async () =>
 });
 
 test('in a gauntlet for two as well, only the graft that is on the ship is named', async () => {
-  const o = await opened(), { game } = o.p;
+  const o = await opened(),
+    { game } = o.p;
   game.setMode('gauntlet');
   game.coop.setTogether(true);
   game.startMatch();
@@ -508,20 +620,26 @@ test('in a gauntlet for two as well, only the graft that is on the ship is named
 });
 
 test('the service would take a match with a graft', async () => {
-  const { p, sent } = await wonDuel(), [match] = sent;
+  const { p, sent } = await wonDuel(),
+    [match] = sent;
   match.fights[0].ships[0].upgrade_ids_json = [graftOf(p.game.ship('iron_swarm'))!.id];
   assert.deepEqual(wrong(match), []);
 });
 
 test('of a match with very many fights, the service gets the first hundred', async () => {
-  const { p, sent } = await duel(), { game } = p;
-  for (let i = 0; i < 101; i++) { game.newWorld([EXPLORER, TALON].map((id) => ({ ship: game.ship(id) }))); game.usage!.nextFight(); }
+  const { p, sent } = await duel(),
+    { game } = p;
+  for (let i = 0; i < 101; i++) {
+    game.newWorld([EXPLORER, TALON].map((id) => ({ ship: game.ship(id) })));
+    game.usage!.nextFight();
+  }
   game.quitMatch();
   assert.equal(sent[0].fights.length, 100);
 });
 
 test('a gauntlet for two has both players and their enemies in a fight', async () => {
-  const o = await opened(), { game } = o.p;
+  const o = await opened(),
+    { game } = o.p;
   game.setMode('gauntlet');
   game.coop.setTogether(true);
   game.choose(0, EXPLORER);
@@ -533,7 +651,9 @@ test('a gauntlet for two has both players and their enemies in a fight', async (
 });
 
 test('the ships of a campaign have their improvements', async () => {
-  const { p, c } = await campaign(), sent = sentBy(p), [first] = c.state.fleet;
+  const { p, c } = await campaign(),
+    sent = sentBy(p),
+    [first] = c.state.fleet;
   c.state.improved = { [first.id]: ['reactor'] };
   fightTheFlagship(p, c);
   p.game.quitMatch();
@@ -541,8 +661,9 @@ test('the ships of a campaign have their improvements', async () => {
   assert.deepEqual(ships.find((s) => s.team_number === 0 && s.ship_id === first.id)!.upgrade_ids_json, ['reactor']);
 });
 
-test('the Dominion\'s flagship has no score', async () => {
-  const { p, c } = await campaign(), sent = sentBy(p);
+test("the Dominion's flagship has no score", async () => {
+  const { p, c } = await campaign(),
+    sent = sentBy(p);
   fightTheFlagship(p, c);
   p.game.quitMatch();
   assert.equal(sent[0].fights[0].ships.find((s) => s.ship_id === 'flagship')!.ship_score, null);
@@ -550,7 +671,9 @@ test('the Dominion\'s flagship has no score', async () => {
 
 /** A battle with one enemy, which has half its crew left. Nobody was there to fly the player's ship for the first five seconds, and now the player does. */
 async function backAtTheKeys() {
-  const { p, c } = await campaign(), sent = sentBy(p), planet = arkAt(p, c, 'planet');
+  const { p, c } = await campaign(),
+    sent = sentBy(p),
+    planet = arkAt(p, c, 'planet');
   const theirs = shipped.ships.find((s) => !c.state.fleet.some((own) => own.id === s.id))!.id;
   planet.guards[0] = [theirs];
   c.state.improved = { [theirs]: ['reactor'] };
@@ -558,7 +681,8 @@ async function backAtTheKeys() {
   p.press('Space');
   const { people } = p.game;
   p.game.people = () => [];
-  const world = p.game.world!, enemy = world.ships.find((s) => s.side)!;
+  const world = p.game.world!,
+    enemy = world.ships.find((s) => s.side)!;
   p.game.startsIn = 0;
   for (const s of world.ships) s.invuln = 99;
   p.tick(300);
@@ -579,22 +703,32 @@ async function quitAfterTurncoat() {
   return { match: sent[0], ships, both: ships.filter((s) => s.ship_id === theirs) };
 }
 
-test('a ship that changes sides is told of once for each side', async () => assert.deepEqual(each((await quitAfterTurncoat()).both, 'team_number'), [1, 0]));
+test('a ship that changes sides is told of once for each side', async () =>
+  assert.deepEqual(each((await quitAfterTurncoat()).both, 'team_number'), [1, 0]));
 
 test('a ship that changes sides takes the crew along that it had then', async () => {
-  const { both: [before, after] } = await quitAfterTurncoat();
-  assert.deepEqual([before.crew_percent_at_start, before.crew_percent_at_end, after.crew_percent_at_start], [100, 50, 50]);
+  const {
+    both: [before, after],
+  } = await quitAfterTurncoat();
+  assert.deepEqual(
+    [before.crew_percent_at_start, before.crew_percent_at_end, after.crew_percent_at_start],
+    [100, 50, 50],
+  );
   assert.ok(after.crew_percent_at_end < 50);
 });
 
-test('a ship that came over does not have the improvements of the player\'s own', async () => assert.deepEqual(each((await quitAfterTurncoat()).both, 'upgrade_ids_json'), [[], []]));
+test("a ship that came over does not have the improvements of the player's own", async () =>
+  assert.deepEqual(each((await quitAfterTurncoat()).both, 'upgrade_ids_json'), [[], []]));
 
-test('who flew a ship for most of its time is told right after another changed sides too', async () => assert.equal((await quitAfterTurncoat()).ships[0].pilot_kind, 'computer-normal'));
+test('who flew a ship for most of its time is told right after another changed sides too', async () =>
+  assert.equal((await quitAfterTurncoat()).ships[0].pilot_kind, 'computer-normal'));
 
-test('the service would take a battle in which a ship changed sides', async () => assert.deepEqual(wrong((await quitAfterTurncoat()).match), []));
+test('the service would take a battle in which a ship changed sides', async () =>
+  assert.deepEqual(wrong((await quitAfterTurncoat()).match), []));
 
-test('a battle of the campaign is a match, with the campaign\'s difficulty', async () => {
-  const { p, c } = await campaign(), sent = sentBy(p);
+test("a battle of the campaign is a match, with the campaign's difficulty", async () => {
+  const { p, c } = await campaign(),
+    sent = sentBy(p);
   c.state.difficulty = 'hard';
   fightTheFlagship(p, c);
   p.tick(60);
@@ -604,22 +738,30 @@ test('a battle of the campaign is a match, with the campaign\'s difficulty', asy
 });
 
 test('a gauntlet is one match with a fight for each stop', async () => {
-  const { p, sent } = await opened(), { game } = p;
+  const { p, sent } = await opened(),
+    { game } = p;
   game.setMode('gauntlet');
   game.choose(0, EXPLORER);
   game.startMatch();
   p.destroy(1);
   while (game.state === 'between') game.gauntlet.choose(0); // (a repair or an upgrade, and the way on)
   p.destroy(0);
-  assert.deepEqual(sent.map((m) => [m.mode, m.was_finished, m.fights.map((f) => f.fight_number_in_match)]), [['gauntlet', true, [1, 2]]]);
-  assert.deepEqual(sent[0].fights.map((f) => f.ships[0].fight_result), ['won', 'lost']);
+  assert.deepEqual(
+    sent.map((m) => [m.mode, m.was_finished, m.fights.map((f) => f.fight_number_in_match)]),
+    [['gauntlet', true, [1, 2]]],
+  );
+  assert.deepEqual(
+    sent[0].fights.map((f) => f.ships[0].fight_result),
+    ['won', 'lost'],
+  );
 });
 
 // ---------------------------------------------------------------- the service takes it
 
 const STARTS: Record<string, () => Promise<{ p: BareGame; sent: SentMatch[] }>> = {
   'a battle of a campaign': async () => {
-    const { p, c } = await campaign(), sent = sentBy(p);
+    const { p, c } = await campaign(),
+      sent = sentBy(p);
     fightTheFlagship(p, c);
     return { p, sent };
   },

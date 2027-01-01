@@ -3,39 +3,91 @@ import { full } from '../telemetry/storage.set-up.ts'; // (first: see unit/src/t
 import '../../support/chance.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { loadBestRuns, parseLocalChoices, rememberSeat, saveBestRun, saveRoomToReopen, seatToken, takeRoomToReopen, firstVisit } from '../../../src/match/choices.ts';
+import {
+  loadBestRuns,
+  parseLocalChoices,
+  rememberSeat,
+  saveBestRun,
+  saveRoomToReopen,
+  seatToken,
+  takeRoomToReopen,
+  firstVisit,
+} from '../../../src/match/choices.ts';
 import { newId } from '../../../src/maths/util.ts';
 import { checkGoal } from '../../../src/melee/goals.ts';
 
 test('local choices read back as they were saved', () => {
-  const saved = { mode: 'melee' as const, players: [{ ship: 'a', human: true, skill: 'normal' as const, sort: 'name' as const }, { ship: 'random', human: false, skill: 'easy' as const }], crowd: [{ human: true, skill: 'normal' as const, budget: 60, side: 1 }] };
+  const saved = {
+    mode: 'melee' as const,
+    players: [
+      { ship: 'a', human: true, skill: 'normal' as const, sort: 'name' as const },
+      { ship: 'random', human: false, skill: 'easy' as const },
+    ],
+    crowd: [{ human: true, skill: 'normal' as const, budget: 60, side: 1 }],
+  };
   assert.deepEqual(parseLocalChoices(JSON.stringify(saved)), saved);
 });
 
 test('saved choices that make no sense are left out, and the rest kept', () => {
-  for (const text of [null, '', '[broken', 'null', '7', '"duel"', '[]', '{"mode":"race","players":{}}']) assert.deepEqual(parseLocalChoices(text), { players: [] }, String(text));
-  assert.deepEqual(parseLocalChoices('{"mode":"duel","players":[null,{"ship":5,"human":"no","skill":"godlike","budget":"60","sort":"luck"},{"ship":"b","budget":1e999}]}'),
-    { mode: 'duel', players: [{}, {}, { ship: 'b' }] });
+  for (const text of [null, '', '[broken', 'null', '7', '"duel"', '[]', '{"mode":"race","players":{}}'])
+    assert.deepEqual(parseLocalChoices(text), { players: [] }, String(text));
+  assert.deepEqual(
+    parseLocalChoices(
+      '{"mode":"duel","players":[null,{"ship":5,"human":"no","skill":"godlike","budget":"60","sort":"luck"},{"ship":"b","budget":1e999}]}',
+    ),
+    { mode: 'duel', players: [{}, {}, { ship: 'b' }] },
+  );
 });
 
 test('budgets saved with a fraction, before they had to be whole numbers, are rounded', () => {
-  assert.deepEqual(parseLocalChoices('{"extras":[10.4,-0.6],"crowd":[{"budget":60.4}]}'), { extras: [10, -1], players: [], crowd: [{ budget: 60 }] });
+  assert.deepEqual(parseLocalChoices('{"extras":[10.4,-0.6],"crowd":[{"budget":60.4}]}'), {
+    extras: [10, -1],
+    players: [],
+    crowd: [{ budget: 60 }],
+  });
 });
 
 test('a menu saved on a mode that is gone opens on the one a first visit does, with its players', () => {
-  assert.deepEqual(parseLocalChoices('{"mode":"team","players":[{"ship":"a","human":true},{"ship":"b","human":false}]}'), { players: [{ ship: 'a', human: true }, { ship: 'b', human: false }] });
+  assert.deepEqual(
+    parseLocalChoices('{"mode":"team","players":[{"ship":"a","human":true},{"ship":"b","human":false}]}'),
+    {
+      players: [
+        { ship: 'a', human: true },
+        { ship: 'b', human: false },
+      ],
+    },
+  );
 });
 
 test('a budget saved for a player of a duel, as older releases did, is not kept', () => {
-  assert.deepEqual(parseLocalChoices('{"mode":"duel","players":[{"ship":"a","budget":100}]}'), { mode: 'duel', players: [{ ship: 'a' }] });
+  assert.deepEqual(parseLocalChoices('{"mode":"duel","players":[{"ship":"a","budget":100}]}'), {
+    mode: 'duel',
+    players: [{ ship: 'a' }],
+  });
 });
 
-test('a tab asks for its own seat again, whichever room another tab plays in, and a new tab for the browser\'s last', () => {
-  const store = (kept: Map<string, string>) => ({ getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => { kept.set(k, v); } }) as Storage;
-  const browser = new Map<string, string>(), tabs = [new Map<string, string>(), new Map<string, string>(), new Map<string, string>()];
-  const inTab = (i: number) => { globalThis.localStorage = store(browser); globalThis.sessionStorage = store(tabs[i]); };
+test("a tab asks for its own seat again, whichever room another tab plays in, and a new tab for the browser's last", () => {
+  const store = (kept: Map<string, string>) =>
+    ({
+      getItem: (k: string) => kept.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        kept.set(k, v);
+      },
+    }) as Storage;
+  const browser = new Map<string, string>(),
+    tabs = [new Map<string, string>(), new Map<string, string>(), new Map<string, string>()];
+  const inTab = (i: number) => {
+    globalThis.localStorage = store(browser);
+    globalThis.sessionStorage = store(tabs[i]);
+  };
   /** What a page that was reloaded no longer has in memory. */
-  const forget = () => { const s = store(new Map()), { localStorage, sessionStorage } = globalThis; globalThis.localStorage = globalThis.sessionStorage = s; rememberSeat('OTHER', 'x'); Object.assign(globalThis, { localStorage, sessionStorage }); };
+  const forget = () => {
+    const s = store(new Map()),
+      { localStorage, sessionStorage } = globalThis;
+    globalThis.localStorage = globalThis.sessionStorage = s;
+    rememberSeat('OTHER', 'x');
+    Object.assign(globalThis, { localStorage, sessionStorage });
+  };
   inTab(0);
   rememberSeat('ROOMA', 'a');
   inTab(1);
@@ -50,7 +102,15 @@ test('a tab asks for its own seat again, whichever room another tab plays in, an
 
 test('the room to open again after a reload is asked for once, and only just after', (t) => {
   const kept = new Map<string, string>();
-  globalThis.sessionStorage = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => { kept.set(k, v); }, removeItem: (k: string) => { kept.delete(k); } } as Storage;
+  globalThis.sessionStorage = {
+    getItem: (k: string) => kept.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      kept.set(k, v);
+    },
+    removeItem: (k: string) => {
+      kept.delete(k);
+    },
+  } as Storage;
   let now = 1e12;
   t.mock.method(Date, 'now', () => now);
   assert.equal(takeRoomToReopen(), null);
@@ -73,8 +133,14 @@ test('the room to open again after a reload is asked for once, and only just aft
 function keepsUpTo(length: number) {
   const kept = new Map<string, string>();
   globalThis.sessionStorage = {
-    getItem: (k: string) => kept.get(k) ?? null, removeItem: (k: string) => { kept.delete(k); },
-    setItem: (k: string, v: string) => { if (v.length > length) throw new DOMException('full', 'QuotaExceededError'); kept.set(k, v); },
+    getItem: (k: string) => kept.get(k) ?? null,
+    removeItem: (k: string) => {
+      kept.delete(k);
+    },
+    setItem: (k: string, v: string) => {
+      if (v.length > length) throw new DOMException('full', 'QuotaExceededError');
+      kept.set(k, v);
+    },
   } as Storage;
 }
 
@@ -99,11 +165,18 @@ test('a browser that keeps nothing has no room to open again, and says so', () =
 test('a run joins the best runs another tab saved meanwhile, and those of this page when nothing can be stored', () => {
   const run = (at: number) => ({ at, ship: 'talon_interceptor', points: at, won: 1, of: 8, upgrades: [], repairs: 0 });
   const kept = new Map<string, string>();
-  globalThis.localStorage = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => { kept.set(k, v); } } as Storage;
+  globalThis.localStorage = {
+    getItem: (k: string) => kept.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      kept.set(k, v);
+    },
+  } as Storage;
   saveBestRun(run(1), []);
   assert.deepEqual(saveBestRun(run(2), []), [run(2), run(1)]);
   assert.deepEqual(loadBestRuns(), [run(2), run(1)]);
-  const blocked = () => { throw new Error('blocked'); };
+  const blocked = () => {
+    throw new Error('blocked');
+  };
   globalThis.localStorage = { getItem: blocked, setItem: blocked } as unknown as Storage;
   assert.deepEqual(saveBestRun(run(3), [run(2)]), [run(3), run(2)]);
 });
@@ -123,14 +196,19 @@ test('the menu remembers the gauntlet', () => {
   assert.equal(parseLocalChoices('{"mode":"golf"}').mode, undefined);
 });
 
-for (const [what, sent] of Object.entries({ 'an unknown kind': { kind: 'mad', attackers: 0 }, 'a third team': { kind: 'tug', attackers: 2 }, 'no team': { kind: 'convoy' }, nothing: null })) {
+for (const [what, sent] of Object.entries({
+  'an unknown kind': { kind: 'mad', attackers: 0 },
+  'a third team': { kind: 'tug', attackers: 2 },
+  'no team': { kind: 'convoy' },
+  nothing: null,
+})) {
   test(`a goal with ${what} is none`, () => {
     assert.equal(checkGoal(sent), null);
     assert.equal(parseLocalChoices(JSON.stringify({ goal: sent })).goal, undefined);
   });
 }
 
-test('it is no first visit if the browser can\'t remember it, as then every visit would be', (t) => {
+test("it is no first visit if the browser can't remember it, as then every visit would be", (t) => {
   full(t);
   assert.equal(firstVisit(), false);
 });

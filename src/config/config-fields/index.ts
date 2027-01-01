@@ -50,7 +50,8 @@ export function patternSegments(pattern: string): string[] {
 const matchesSegment = (seg: string, key: string | number) =>
   seg === '[]' ? typeof key === 'number' : typeof key === 'string' && (seg === '*' || seg === key);
 
-const matches = (segs: string[], path: JsonPath) => segs.length === path.length && segs.every((s, i) => matchesSegment(s, path[i]));
+const matches = (segs: string[], path: JsonPath) =>
+  segs.length === path.length && segs.every((s, i) => matchesSegment(s, path[i]));
 
 /** 'variety.centralBodyTypes[2].look' */
 export function pathLabel(path: JsonPath): string {
@@ -62,7 +63,8 @@ function patterns(docs: FileDocs): [string[], string][] {
   let list = compiled.get(docs);
   if (!list) {
     // Named keys before '*', so a field described on its own wins over the catch-all.
-    list = Object.entries(docs.fields).map(([p, doc]): [string[], string] => [patternSegments(p), doc])
+    list = Object.entries(docs.fields)
+      .map(([p, doc]): [string[], string] => [patternSegments(p), doc])
       .sort(([a], [b]) => a.filter((s) => s === '*').length - b.filter((s) => s === '*').length);
     compiled.set(docs, list);
   }
@@ -70,7 +72,8 @@ function patterns(docs: FileDocs): [string[], string][] {
 }
 
 /** Does a pattern start like `prefix`, and go deeper than it? */
-const extends_ = (segs: string[], prefix: JsonPath) => segs.length > prefix.length && prefix.every((k, i) => matchesSegment(segs[i], k));
+const extends_ = (segs: string[], prefix: JsonPath) =>
+  segs.length > prefix.length && prefix.every((k, i) => matchesSegment(segs[i], k));
 
 /**
  * What the field at `path` is for: its own description, or the nearest one
@@ -81,8 +84,12 @@ export function describeField(docs: FileDocs, path: JsonPath): { field: string; 
   const list = patterns(docs);
   for (let k = 0; k < path.length; k++) {
     if (typeof path[k] !== 'string') continue;
-    const parent = path.slice(0, k), here = path.slice(0, k + 1);
-    if (list.some(([segs]) => extends_(segs, parent)) && !list.some(([segs]) => matches(segs.slice(0, k + 1), here) && segs.length > k)) {
+    const parent = path.slice(0, k),
+      here = path.slice(0, k + 1);
+    if (
+      list.some(([segs]) => extends_(segs, parent)) &&
+      !list.some(([segs]) => matches(segs.slice(0, k + 1), here) && segs.length > k)
+    ) {
       return { field: pathLabel(here), doc: 'Not a setting the game knows: it ignores it.' };
     }
   }

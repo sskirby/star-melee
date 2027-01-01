@@ -25,7 +25,8 @@ import { reportSurvived } from '../../telemetry/telemetry.ts';
 /** Which way the sun is: as in src/render/render.ts, but lower, so more of the night side shows. */
 const SUN = new THREE.Vector3(-1, 1.15, 1.05).normalize();
 /** Where the rings start and end, in planet radii. */
-const RING_INNER = 1.32, RING_OUTER = 2.2;
+const RING_INNER = 1.32,
+  RING_OUTER = 2.2;
 /** How far the glow of the air reaches, in planet radii. */
 const AIR = 1.14;
 /** Pixels across the rings' picture, from the inner edge to the outer. */
@@ -172,26 +173,46 @@ const RING_SURFACE = /* glsl */ `
 
 /** The rings' picture: colour and thickness from the inner edge to the outer, in ringlets of every width with a few clear gaps. */
 export function ringPixels(colors: string[], seed: number): Uint8Array {
-  const rng = makeRng(seed + 400), out = new Uint8Array(RING_PIXELS * 4), at = (i: number) => new THREE.Color(colors[Math.min(i, colors.length - 1)]);
+  const rng = makeRng(seed + 400),
+    out = new Uint8Array(RING_PIXELS * 4),
+    at = (i: number) => new THREE.Color(colors[Math.min(i, colors.length - 1)]);
   const [dark, pale] = [at(2).lerp(at(0), 0.5), at(3).lerp(at(1), 0.45)];
   // Layers of steps, each finer and fainter than the last.
   const layers = [9, 27, 80, 240].map((n) => Array.from({ length: n + 1 }, () => rng()));
-  const gaps = [0.62 + rng() * 0.06, 0.2 + rng() * 0.2, 0.86 + rng() * 0.05].map((where, i) => ({ where, half: [0.028, 0.008, 0.007][i] }));
+  const gaps = [0.62 + rng() * 0.06, 0.2 + rng() * 0.2, 0.86 + rng() * 0.05].map((where, i) => ({
+    where,
+    half: [0.028, 0.008, 0.007][i],
+  }));
   const c = new THREE.Color();
   for (let i = 0; i < RING_PIXELS; i++) {
     const r = (i + 0.5) / RING_PIXELS;
     let v = 0;
-    layers.forEach((steps, l) => { const x = r * (steps.length - 1), k = Math.floor(x), f = x - k; v += (steps[k] + (steps[k + 1] - steps[k]) * f * f * (3 - 2 * f)) * [0.38, 0.27, 0.2, 0.15][l]; });
-    let thick = THREE.MathUtils.smoothstep(v, 0.24, 0.66) * THREE.MathUtils.smoothstep(r, 0, 0.12) * (1 - THREE.MathUtils.smoothstep(r, 0.94, 1));
+    layers.forEach((steps, l) => {
+      const x = r * (steps.length - 1),
+        k = Math.floor(x),
+        f = x - k;
+      v += (steps[k] + (steps[k + 1] - steps[k]) * f * f * (3 - 2 * f)) * [0.38, 0.27, 0.2, 0.15][l];
+    });
+    let thick =
+      THREE.MathUtils.smoothstep(v, 0.24, 0.66) *
+      THREE.MathUtils.smoothstep(r, 0, 0.12) *
+      (1 - THREE.MathUtils.smoothstep(r, 0.94, 1));
     for (const g of gaps) thick *= THREE.MathUtils.smoothstep(Math.abs(r - g.where), g.half * 0.5, g.half);
     c.copy(dark).lerp(pale, THREE.MathUtils.smoothstep(v, 0.3, 0.7));
-    out.set([c.r, c.g, c.b].map((x) => Math.min(1, x * 0.62) * 255), i * 4);
+    out.set(
+      [c.r, c.g, c.b].map((x) => Math.min(1, x * 0.62) * 255),
+      i * 4,
+    );
     out[i * 4 + 3] = thick * 0.7 * 255;
   }
   return out;
 }
 
-const freeAll = (t: PlanetTextures): void => { t.surface.dispose(); t.relief.dispose(); t.clouds?.dispose(); };
+const freeAll = (t: PlanetTextures): void => {
+  t.surface.dispose();
+  t.relief.dispose();
+  t.clouds?.dispose();
+};
 
 export class PlanetLook {
   /** Everything there is to see. Out of sight until the first pictures arrive from the workers (a moment at most). */
@@ -204,17 +225,33 @@ export class PlanetLook {
 
   constructor(p: Theme['centralBody'], lowPower: boolean) {
     const [glowFaint, glowBright] = glowColors(p);
-    const shared = { sun: { value: SUN }, radius: { value: p.radius } }, air = { value: new THREE.Color(p.atmosphereColor) };
+    const shared = { sun: { value: SUN }, radius: { value: p.radius } },
+      air = { value: new THREE.Color(p.atmosphereColor) };
     const rings = { value: null as THREE.Texture | null };
-    this.spin = new THREE.Mesh(new THREE.SphereGeometry(p.radius, 96, 64), new THREE.ShaderMaterial({
-      uniforms: {
-        ...shared, air, rings, surface: { value: null }, relief: { value: null }, clouds: { value: null },
-        cloudColor: { value: new THREE.Color(p.cloudColor ?? '#ffffff') }, glowFaint: { value: glowFaint }, glowBright: { value: glowBright },
-        time: { value: 0 }, drift: { value: 0 }, glow: { value: p.look === 'magma' ? (p.glow || 1) * 1.15 : 1 }, lava: { value: p.look === 'magma' ? 1 : 0 },
-        cloudy: { value: 0 }, ringed: { value: p.rings ? 1 : 0 },
-      },
-      vertexShader: VERTEX, fragmentShader: SURFACE,
-    }));
+    this.spin = new THREE.Mesh(
+      new THREE.SphereGeometry(p.radius, 96, 64),
+      new THREE.ShaderMaterial({
+        uniforms: {
+          ...shared,
+          air,
+          rings,
+          surface: { value: null },
+          relief: { value: null },
+          clouds: { value: null },
+          cloudColor: { value: new THREE.Color(p.cloudColor ?? '#ffffff') },
+          glowFaint: { value: glowFaint },
+          glowBright: { value: glowBright },
+          time: { value: 0 },
+          drift: { value: 0 },
+          glow: { value: p.look === 'magma' ? (p.glow || 1) * 1.15 : 1 },
+          lava: { value: p.look === 'magma' ? 1 : 0 },
+          cloudy: { value: 0 },
+          ringed: { value: p.rings ? 1 : 0 },
+        },
+        vertexShader: VERTEX,
+        fragmentShader: SURFACE,
+      }),
+    );
     this.obj.visible = false;
     // Each world leans its own way, always with its north a little towards the eye.
     const tilt = new THREE.Group();
@@ -223,23 +260,42 @@ export class PlanetLook {
     this.obj.add(tilt);
 
     if (p.rings) {
-      const map = rings.value = new THREE.DataTexture(ringPixels(p.colors, p.seed), RING_PIXELS, 1);
+      const map = (rings.value = new THREE.DataTexture(ringPixels(p.colors, p.seed), RING_PIXELS, 1));
       map.magFilter = map.minFilter = THREE.LinearFilter;
       map.needsUpdate = true;
       this.rings = map;
       const ring = new THREE.Mesh(
         new THREE.RingGeometry(p.radius * RING_INNER, p.radius * RING_OUTER, 128).rotateX(-Math.PI / 2),
-        new THREE.ShaderMaterial({ uniforms: { ...shared, rings }, vertexShader: RING_VERTEX, fragmentShader: RING_SURFACE, transparent: true, depthWrite: false, side: THREE.DoubleSide }),
+        new THREE.ShaderMaterial({
+          uniforms: { ...shared, rings },
+          vertexShader: RING_VERTEX,
+          fragmentShader: RING_SURFACE,
+          transparent: true,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+        }),
       );
       ring.renderOrder = -10; // before anything else see-through: smoke, sparks and glows keep no depth to hide the rings with
       tilt.add(ring);
     }
-    this.obj.add(new THREE.Mesh(new THREE.SphereGeometry(p.radius * AIR, 64, 48), new THREE.ShaderMaterial({
-      uniforms: { ...shared, air }, vertexShader: VERTEX, fragmentShader: HALO,
-      side: THREE.BackSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    })));
+    this.obj.add(
+      new THREE.Mesh(
+        new THREE.SphereGeometry(p.radius * AIR, 64, 48),
+        new THREE.ShaderMaterial({
+          uniforms: { ...shared, air },
+          vertexShader: VERTEX,
+          fragmentShader: HALO,
+          side: THREE.BackSide,
+          transparent: true,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+        }),
+      ),
+    );
 
-    this.paint(p, lowPower ? FACE_SIZE.low : FACE_SIZE.high).catch((err) => reportSurvived('Could not make the planet textures', err, 'picture-failed'));
+    this.paint(p, lowPower ? FACE_SIZE.low : FACE_SIZE.high).catch((err) =>
+      reportSurvived('Could not make the planet textures', err, 'picture-failed'),
+    );
   }
 
   /** Have the pictures made: a quick sketch, all of it asked for before the sky, then the full ones. */
@@ -249,9 +305,15 @@ export class PlanetLook {
       const full = workersRun() ? size : FACE_SIZE.low;
       const made = await (sketch ? planetTextures(p, full * SKETCH) : planetTextures(p, full, () => !this.disposed));
       if (!made) return;
-      if (this.disposed) { freeAll(made); return; } // a newer body replaced this one
-      const u = this.spin.material.uniforms, last = this.pictures;
-      u.surface.value = made.surface; u.relief.value = made.relief; u.clouds.value = made.clouds;
+      if (this.disposed) {
+        freeAll(made);
+        return;
+      } // a newer body replaced this one
+      const u = this.spin.material.uniforms,
+        last = this.pictures;
+      u.surface.value = made.surface;
+      u.relief.value = made.relief;
+      u.clouds.value = made.clouds;
       u.cloudy.value = made.clouds ? 1 : 0;
       this.pictures = made;
       this.obj.visible = true;

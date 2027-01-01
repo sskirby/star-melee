@@ -57,6 +57,11 @@ description = "Find maths and colours written out by hand that have a name in th
 depends = ["install"]
 run = "node tools/lint.ts"
 
+[tasks.format]
+description = "Lay out the code with Biome, by the settings in biome.json; only these files or folders, if any are named"
+depends = ["install"]
+run = "npx biome format --write"
+
 [tasks.simulate]
 description = "Run headless AI-vs-AI balance matches"
 run = "node tools/simulate.ts"

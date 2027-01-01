@@ -22,7 +22,8 @@ export interface Moment {
   looks: readonly unknown[];
 }
 
-const same = (a: readonly unknown[], b: readonly unknown[]): boolean => a.length === b.length && a.every((one, i) => Object.is(one, b[i]));
+const same = (a: readonly unknown[], b: readonly unknown[]): boolean =>
+  a.length === b.length && a.every((one, i) => Object.is(one, b[i]));
 
 export class DrawPace {
   /** Since the last picture. */
@@ -41,7 +42,15 @@ export class DrawPace {
     this.#passed += passed;
     if (this.#on && same(on, this.#on)) {
       if (this.#real < (1 - EARLY) / most) return null;
-      if (this.still && !passed && !arriving && !this.#arriving && same(looks, this.#looks) && this.#real < STILL_SECONDS) return null;
+      if (
+        this.still &&
+        !passed &&
+        !arriving &&
+        !this.#arriving &&
+        same(looks, this.#looks) &&
+        this.#real < STILL_SECONDS
+      )
+        return null;
     }
     const since = { real: this.#real, passed: this.#passed };
     this.still = !since.passed && same(looks, this.#looks);

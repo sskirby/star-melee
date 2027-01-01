@@ -21,41 +21,65 @@ import { withChange } from '../../src/config/config.ts';
 
 /** Ability name -> what should show on or around the ship shortly after it fires (a layer of its aura, or a passing effect). */
 const LOOKS: Record<string, string> = {
-  'Ramming Prow': 'ram', Afterburner: 'burn', 'Holo-field': 'holo', 'Gravitic Halt': 'halt', 'Jump Drive': 'jump', 'Fold Space': 'fold',
-  'Quantum Shielding': 'shield', Cloak: 'cloak and an effect', Rewind: 'an effect', 'Phase Shift': 'an effect', 'Strong-Interaction Dive': 'an effect',
-  'Vector Pivot': 'an effect', 'Variable Transform': 'an effect', 'Improbability Drive': 'an effect',
+  'Ramming Prow': 'ram',
+  Afterburner: 'burn',
+  'Holo-field': 'holo',
+  'Gravitic Halt': 'halt',
+  'Jump Drive': 'jump',
+  'Fold Space': 'fold',
+  'Quantum Shielding': 'shield',
+  Cloak: 'cloak and an effect',
+  Rewind: 'an effect',
+  'Phase Shift': 'an effect',
+  'Strong-Interaction Dive': 'an effect',
+  'Vector Pivot': 'an effect',
+  'Variable Transform': 'an effect',
+  'Improbability Drive': 'an effect',
 };
-for (const [name, look] of Object.entries(LOOKS)) test(`${name} draws its own look, and cleans up`, async () => {
-  const { game: k } = await openGame();
-  const cfg = k.config.ships.find((s) => s.primary?.name === name || s.secondary?.name === name)!;
-  const w = fight(k, [cfg.id, k.config.ships.find((s) => s.id !== cfg.id)!.id]), [s] = w.ships, fx = k.renderer.abilityFx;
-  play(k, 4, 10); // a little history for a rewind
-  use(w, s, cfg.primary?.name === name ? 'primary' : 'secondary');
-  play(k, 3, 20);
-  const layers = [...(fx.auras.get(s.id)?.layers ?? [])].filter(([, l]) => l.obj.visible).map(([key]) => key as string);
-  if (look.endsWith('an effect')) assert.ok(fx.transients.length > 0);
-  if (look !== 'an effect') assert.ok(layers.includes(look.split(' ')[0]), `${layers}`);
-  assert.equal(k.renderer.shipView(s.id)!.model.halo.visible, false, 'falls back to the plain halo ring');
-  play(k, 4, 2);
-  assert.equal(fx.transients.length, 0);
-});
+for (const [name, look] of Object.entries(LOOKS))
+  test(`${name} draws its own look, and cleans up`, async () => {
+    const { game: k } = await openGame();
+    const cfg = k.config.ships.find((s) => s.primary?.name === name || s.secondary?.name === name)!;
+    const w = fight(k, [cfg.id, k.config.ships.find((s) => s.id !== cfg.id)!.id]),
+      [s] = w.ships,
+      fx = k.renderer.abilityFx;
+    play(k, 4, 10); // a little history for a rewind
+    use(w, s, cfg.primary?.name === name ? 'primary' : 'secondary');
+    play(k, 3, 20);
+    const layers = [...(fx.auras.get(s.id)?.layers ?? [])]
+      .filter(([, l]) => l.obj.visible)
+      .map(([key]) => key as string);
+    if (look.endsWith('an effect')) assert.ok(fx.transients.length > 0);
+    if (look !== 'an effect') assert.ok(layers.includes(look.split(' ')[0]), `${layers}`);
+    assert.equal(k.renderer.shipView(s.id)!.model.halo.visible, false, 'falls back to the plain halo ring');
+    play(k, 4, 2);
+    assert.equal(fx.transients.length, 0);
+  });
 
 // Reversed controls (Point-of-View Gun), freeze (Flash Rifle), shutdown (Shutdown Field).
-for (const kind of ['invert', 'scramble', 'freeze', 'shutdown'] as const) test(`${kind} status draws its own look, not the plain halo ring`, async () => {
-  const { k, w, r } = await fighting(), [, s] = w.ships;
-  const look = () => [!!r.abilityFx.auras.get(s.id)?.layers.get(kind === 'scramble' ? 'invert' : kind)?.obj.visible, r.shipView(s.id)!.model.halo.visible];
-  s.status[kind] = 2.5;
-  k.tick(1 / 20);
-  assert.deepEqual(look(), [true, false]);
-  play(k, 70, 20); // runs out, then the look fades
-  assert.deepEqual(look(), [false, false]);
-});
+for (const kind of ['invert', 'scramble', 'freeze', 'shutdown'] as const)
+  test(`${kind} status draws its own look, not the plain halo ring`, async () => {
+    const { k, w, r } = await fighting(),
+      [, s] = w.ships;
+    const look = () => [
+      !!r.abilityFx.auras.get(s.id)?.layers.get(kind === 'scramble' ? 'invert' : kind)?.obj.visible,
+      r.shipView(s.id)!.model.halo.visible,
+    ];
+    s.status[kind] = 2.5;
+    k.tick(1 / 20);
+    assert.deepEqual(look(), [true, false]);
+    play(k, 70, 20); // runs out, then the look fades
+    assert.deepEqual(look(), [false, false]);
+  });
 
 /** Notes whether each blink was drawn in its own look (not the plain flash), and how many effects it left. */
 function watchBlinks(k: Game) {
-  const fx = k.renderer.abilityFx, blink = fx.blink.bind(fx), seen: { drawn: boolean; by: string; effects: number }[] = [];
+  const fx = k.renderer.abilityFx,
+    blink = fx.blink.bind(fx),
+    seen: { drawn: boolean; by: string; effects: number }[] = [];
   fx.blink = (e, world) => {
-    const before = fx.transients.length, drawn = blink(e, world);
+    const before = fx.transients.length,
+      drawn = blink(e, world);
     seen.push({ drawn, by: e.by.type, effects: fx.transients.length - before });
     return drawn;
   };
@@ -63,7 +87,9 @@ function watchBlinks(k: Game) {
 }
 
 test('a jump draws its burst even when the ship is firing as it lands', async () => {
-  const { k, w, r } = await fighting(['chrome_raider', 'bastion_carrier']), [s] = w.ships, blinks = watchBlinks(k);
+  const { k, w, r } = await fighting(['chrome_raider', 'bastion_carrier']),
+    [s] = w.ships,
+    blinks = watchBlinks(k);
   k.keys.player = (h: number) => (h === 0 ? { ...NO_KEYS, primary: true } : NO_KEYS);
   k.tick(1 / 60);
   s.energy = s.cfg.energy.max;
@@ -74,7 +100,9 @@ test('a jump draws its burst even when the ship is firing as it lands', async ()
   while (s.spool && s.spool.t > 1.5 / 60) k.tick(1 / 60);
   k.setRendering(true);
   let shots = 0;
-  w.onEvent = (e) => { if (e.type === 'ability' && e.slot === 'primary' && e.id === s.id) shots++; };
+  w.onEvent = (e) => {
+    if (e.type === 'ability' && e.slot === 'primary' && e.id === s.id) shots++;
+  };
   for (let i = 0; i < 3 && s.spool; i++) k.tick(1 / 60);
   assert.equal(shots, 1, 'it fired in the frame it landed');
   assert.equal(r.abilityFx.auras.get(s.id)?.shell?.look, 'shell', 'and its hull flashed');
@@ -84,19 +112,30 @@ test('a jump draws its burst even when the ship is firing as it lands', async ()
 test('an improbable swap draws a rainbow burst where each ship was and is', async () => {
   const { game: k } = await openGame();
   Object.assign(k.ship('golden_improbability').secondary!, { effects: [{ kind: 'swap', weight: 1 }] });
-  const w = fight(k, ['golden_improbability', 'bastion_carrier']), blinks = watchBlinks(k);
+  const w = fight(k, ['golden_improbability', 'bastion_carrier']),
+    blinks = watchBlinks(k);
   k.tick(1 / 60);
   use(w, w.ships[0], 'secondary');
   k.tick(1 / 60);
-  assert.deepEqual(blinks, [1, 2].map(() => ({ drawn: true, by: 'improbability', effects: 2 })));
+  assert.deepEqual(
+    blinks,
+    [1, 2].map(() => ({ drawn: true, by: 'improbability', effects: 2 })),
+  );
 });
 
 test('a drone named like something every object has is drawn as a fighter', async () => {
-  const { k, w, r } = await fighting(['bastion_carrier', 'talon_interceptor']), [s] = w.ships;
+  const { k, w, r } = await fighting(['bastion_carrier', 'talon_interceptor']),
+    [s] = w.ships;
   Object.assign(s.cfg.secondary!, { drone: 'constructor' });
   w.useAbility(s, 'secondary');
   k.tick(1 / 60);
-  assert.deepEqual(w.drones.map((d) => [d.type, r.views.has(d.id)]), [['constructor', true], ['constructor', true]]);
+  assert.deepEqual(
+    w.drones.map((d) => [d.type, r.views.has(d.id)]),
+    [
+      ['constructor', true],
+      ['constructor', true],
+    ],
+  );
 });
 
 test('the light wall that a ship lays as it flies is drawn', async () => {
@@ -111,7 +150,8 @@ async function about(kind: 'planet' | 'star' | 'blackHole') {
   const { game: k } = await openGame();
   // The first match seed that rolls this kind of central body.
   let seed = 1;
-  do k.startMatch({ ships: ['red_marlin', 'tomb_scythe'], humans: [true, true], seed }); while (k.world!.theme.centralBody.kind !== kind && seed++ < 500);
+  do k.startMatch({ ships: ['red_marlin', 'tomb_scythe'], humans: [true, true], seed });
+  while (k.world!.theme.centralBody.kind !== kind && seed++ < 500);
   const w = k.world!;
   assert.equal(w.theme.centralBody.kind, kind);
   k.setRendering(true);
@@ -119,27 +159,38 @@ async function about(kind: 'planet' | 'star' | 'blackHole') {
   return { w, r: k.renderer };
 }
 
-for (const [kind, look, hazards] of [['planet', 'no look of its own, and no hazard', []], ['star', 'a look of its own, and flares', ['flare']], ['blackHole', 'a look of its own, and jets', ['jets']]] as const) {
+for (const [kind, look, hazards] of [
+  ['planet', 'no look of its own, and no hazard', []],
+  ['star', 'a look of its own, and flares', ['flare']],
+  ['blackHole', 'a look of its own, and jets', ['jets']],
+] as const) {
   const fought = shared(() => about(kind));
   test(`a ${kind} has ${look}`, async () => {
     const { w, r } = await fought();
     assert.equal(!!r.centralBody!.look, kind !== 'planet');
-    assert.deepEqual(w.hazards.map((h) => h.type), hazards);
+    assert.deepEqual(
+      w.hazards.map((h) => h.type),
+      hazards,
+    );
   });
 
-  if (hazards.length) test(`the ${hazards[0]} of a ${kind} is drawn calm, as a warning and firing, and points where it will go`, async () => {
-    const { w, r } = await fought(), [h] = w.hazards, { u } = r.views.get(h.id) as unknown as { u: ShaderMaterial['uniforms'] };
-    for (const [i, phase] of (['calm', 'warning', 'firing'] as const).entries()) {
-      Object.assign(h, { phase, t: 2, duration: 2, front: w.centralBody.r + 100, angle: i });
-      r.render(w, 1 / 60);
-      assert.equal(u.phase.value, i, phase);
-      assert.equal(r.views.get(h.id)!.obj.rotation.z, i, 'it points where the hazard will go');
-    }
-  });
+  if (hazards.length)
+    test(`the ${hazards[0]} of a ${kind} is drawn calm, as a warning and firing, and points where it will go`, async () => {
+      const { w, r } = await fought(),
+        [h] = w.hazards,
+        { u } = r.views.get(h.id) as unknown as { u: ShaderMaterial['uniforms'] };
+      for (const [i, phase] of (['calm', 'warning', 'firing'] as const).entries()) {
+        Object.assign(h, { phase, t: 2, duration: 2, front: w.centralBody.r + 100, angle: i });
+        r.render(w, 1 / 60);
+        assert.equal(u.phase.value, i, phase);
+        assert.equal(r.views.get(h.id)!.obj.rotation.z, i, 'it points where the hazard will go');
+      }
+    });
 }
 
 test('the scene is still worked out after a change of rules, which makes another renderer', async () => {
-  const { game: k } = await openGame(), before = k.renderer;
+  const { game: k } = await openGame(),
+    before = k.renderer;
   k.rulesChanged();
   k.startMatch({ humans: [true, true], seed: 1 });
   k.setRendering(true);
@@ -155,21 +206,29 @@ async function sinking(tweaks?: TweakFiles) {
   k.setRendering(true);
   k.tick(1 / 60);
   const { ships } = k.world!;
-  ships.forEach((s, i) => Object.assign(s, { x: (i ? -1.4 : 1.4) * k.world!.centralBody.r, y: 0, vx: 0, vy: 0, angle: i ? Math.PI : 0 }));
+  ships.forEach((s, i) =>
+    Object.assign(s, { x: (i ? -1.4 : 1.4) * k.world!.centralBody.r, y: 0, vx: 0, vy: 0, angle: i ? Math.PI : 0 }),
+  );
   /** The colour of each ship's arrow, if it shows. */
-  const now = () => ships.map(({ id }) => {
-    const mesh = (k.renderer.views.get(id) as unknown as { arrow?: { mesh: Mesh<never, ShaderMaterial> } }).arrow?.mesh;
-    return mesh?.visible ? mesh.material.uniforms.uColor.value.getHexString() as string : null;
-  });
+  const now = () =>
+    ships.map(({ id }) => {
+      const mesh = (k.renderer.views.get(id) as unknown as { arrow?: { mesh: Mesh<never, ShaderMaterial> } }).arrow
+        ?.mesh;
+      return mesh?.visible ? (mesh.material.uniforms.uColor.value.getHexString() as string) : null;
+    });
   /** The same after a second of drawing, without time passing in the world. */
-  const later = () => { for (let i = 0; i < 60; i++) k.renderer.render(k.world, 1 / 60); return now(); };
+  const later = () => {
+    for (let i = 0; i < 60; i++) k.renderer.render(k.world, 1 / 60);
+    return now();
+  };
   return { k, s: ships[0], now, later };
 }
 
 const GREEN_ARROW = '4dff88';
 
-test('a player\'s ship stuck in the well gets an arrow, and the computer\'s does not', async () => {
-  const { later } = await sinking(), [turn, computer] = later();
+test("a player's ship stuck in the well gets an arrow, and the computer's does not", async () => {
+  const { later } = await sinking(),
+    [turn, computer] = later();
   assert.ok(turn);
   assert.equal(computer, null, 'only for people');
 });
@@ -226,13 +285,14 @@ test('the arrow can be turned off', async () => {
 
 /** A duel a frame in, and the first ship's gauges. */
 async function gauged() {
-  const { k, w, r } = await fighting(['red_marlin', 'bastion_carrier'], 5), [s] = w.ships;
+  const { k, w, r } = await fighting(['red_marlin', 'bastion_carrier'], 5),
+    [s] = w.ships;
   k.tick(1 / 60);
   const { model } = r.shipView(s.id)!;
   return { w, r, s, model, u: model.gauges!.mesh.material.uniforms };
 }
 
-test('the gauges show each ship\'s crew and energy', async () => {
+test("the gauges show each ship's crew and energy", async () => {
   const { w, r, s, u } = await gauged();
   const read = () => ({ crew: u.crew.value, energy: u.energy.value, opacity: u.opacity.value });
   assert.deepEqual(read(), { crew: 1, energy: 1, opacity: 1 });
@@ -242,12 +302,13 @@ test('the gauges show each ship\'s crew and energy', async () => {
   assert.deepEqual(read(), { crew: 0.5, energy: 0.25, opacity: 1 });
 });
 
-test('a cloaked ship\'s gauges are no brighter than its ring', async () => {
+test("a cloaked ship's gauges are no brighter than its ring", async () => {
   const { w, r, s, model, u } = await gauged();
   s.cloak = 1;
   for (let i = 0; i < 20; i++) {
     r.render(w, 1 / 60);
-    const gauge = u.fillOpacity.value * u.opacity.value, ring = (model.ring!.material as MeshBasicMaterial).opacity;
+    const gauge = u.fillOpacity.value * u.opacity.value,
+      ring = (model.ring!.material as MeshBasicMaterial).opacity;
     assert.ok(gauge <= ring + 1e-6, `${gauge}, and the ring ${ring}`);
   }
 });
@@ -256,7 +317,11 @@ test('the gauges are half as thick as the player ring, the same for every ship',
   const { k, w, r } = await fighting(['red_marlin', 'bastion_carrier'], 5);
   k.tick(1 / 60);
   const [a, b] = w.ships.map((s) => {
-    const { model } = r.shipView(s.id)!, width = (m: { geometry: unknown }) => { const { innerRadius, outerRadius } = (m.geometry as RingGeometry).parameters; return (outerRadius - innerRadius) * s.r; };
+    const { model } = r.shipView(s.id)!,
+      width = (m: { geometry: unknown }) => {
+        const { innerRadius, outerRadius } = (m.geometry as RingGeometry).parameters;
+        return (outerRadius - innerRadius) * s.r;
+      };
     near(width(model.gauges!.mesh), width(model.ring!) / 2, 1e-6);
     return width(model.gauges!.mesh);
   });
@@ -265,7 +330,10 @@ test('the gauges are half as thick as the player ring, the same for every ship',
 
 test('the gauges are there only if the player wants them', async () => {
   const { k, w, r } = await fighting(['red_marlin', 'bastion_carrier'], 5);
-  const seen = () => { k.tick(1 / 60); return w.ships.map((s) => r.shipView(s.id)!.model.gauges!.mesh.visible); };
+  const seen = () => {
+    k.tick(1 / 60);
+    return w.ships.map((s) => r.shipView(s.id)!.model.gauges!.mesh.visible);
+  };
   assert.deepEqual(seen(), [true, true]);
   k.changeSetting('shipGauges', false);
   assert.deepEqual(seen(), [false, false]);
@@ -299,13 +367,20 @@ const atLessDetail = shared(lessDetail);
 test('another detail in a paused fight makes a new renderer at once, on the same GPU, with the same seats and theme', async () => {
   const { k, w, before } = await atLessDetail();
   assert.notEqual(k.renderer, before.r);
-  assert.deepEqual([k.renderer.lowPower, k.renderer.gl === before.gl, [...k.renderer.ownSeats], k.renderer.theme === before.theme], [true, true, before.seats, true]);
+  assert.deepEqual(
+    [k.renderer.lowPower, k.renderer.gl === before.gl, [...k.renderer.ownSeats], k.renderer.theme === before.theme],
+    [true, true, before.seats, true],
+  );
   k.tick(1 / 60);
-  assert.ok(w.ships.every((s) => k.renderer.shipView(s.id)!.obj.visible), 'every ship is drawn');
+  assert.ok(
+    w.ships.every((s) => k.renderer.shipView(s.id)!.obj.visible),
+    'every ship is drawn',
+  );
 });
 
 test('after a change of detail nothing else needs a new renderer, and the fight goes on as it was', async () => {
-  const { k, w } = await atLessDetail(), now = k.renderer;
+  const { k, w } = await atLessDetail(),
+    now = k.renderer;
   k.changeSetting('detail', 'low');
   k.changeSetting('wayOut', false);
   assert.equal(k.renderer, now, 'nothing else needs a new one');
@@ -315,14 +390,19 @@ test('after a change of detail nothing else needs a new renderer, and the fight 
   assert.deepEqual([k.world === w, w.time > time], [true, true]);
 });
 
-test('pressing an ability without the energy blinks the energy arc of a ship flown here, not the computer\'s', async () => {
-  const { game: k } = await openGame(), r = k.renderer;
+test("pressing an ability without the energy blinks the energy arc of a ship flown here, not the computer's", async () => {
+  const { game: k } = await openGame(),
+    r = k.renderer;
   k.startMatch({ ships: ['bastion_carrier', 'bastion_carrier'], humans: [true, false], seed: 5 });
   k.setRendering(true);
   k.tick(1 / 60);
-  const w = k.world!, refused = () => w.ships.map((s) => r.shipView(s.id)!.model.gauges!.mesh.material.uniforms.refused.value as number);
+  const w = k.world!,
+    refused = () => w.ships.map((s) => r.shipView(s.id)!.model.gauges!.mesh.material.uniforms.refused.value as number);
   assert.deepEqual(refused(), [0, 0]);
-  for (const s of w.ships) { s.energy = 0; w.emit({ type: 'refused', id: s.id, slot: 'primary' }); }
+  for (const s of w.ships) {
+    s.energy = 0;
+    w.emit({ type: 'refused', id: s.id, slot: 'primary' });
+  }
   r.render(w, 1 / 60);
   const [mine, computers] = refused();
   assert.ok(mine > 0.9, `${mine}`);
@@ -332,12 +412,17 @@ test('pressing an ability without the energy blinks the energy arc of a ship flo
 });
 
 test('a ship under a held beam glows until the beam is let go, then goes dark at once', async () => {
-  const { k, w, r } = await fighting(['bastion_carrier', 'zealot_lantern'], 5), [a, b] = w.ships, key = k.config.controls.players[1].secondary;
+  const { k, w, r } = await fighting(['bastion_carrier', 'zealot_lantern'], 5),
+    [a, b] = w.ships,
+    key = k.config.controls.players[1].secondary;
   Object.assign(a, { x: -200, y: 700, vx: 0, vy: 0, angle: 0 });
   Object.assign(b, { x: 150, y: 700, vx: 0, vy: 0, angle: Math.PI });
   const level = () => r.shipView(a.id)!.hitFlash.glow.level;
   k.keys.down.add(key);
-  for (let i = 0; i < 60; i++) { k.tick(1 / 60); if (i >= 30) assert.ok(level() > 0.3, `frame ${i}: ${level()}`); }
+  for (let i = 0; i < 60; i++) {
+    k.tick(1 / 60);
+    if (i >= 30) assert.ok(level() > 0.3, `frame ${i}: ${level()}`);
+  }
   // Let go just after a hit, when the glow would otherwise wait for the next one.
   for (let i = 0, { crew } = a; i < 30 && a.crew === crew; i++) k.tick(1 / 60);
   k.keys.down.delete(key);
@@ -345,7 +430,7 @@ test('a ship under a held beam glows until the beam is let go, then goes dark at
   assert.equal(level(), 0);
 });
 
-test('a local pause shows only the players\' own ships when cloaked, not the computer\'s', async () => {
+test("a local pause shows only the players' own ships when cloaked, not the computer's", async () => {
   const { game: k } = await openGame();
   k.startMatch({ ships: ['red_marlin', 'bastion_carrier'], humans: [true, false], seed: 5 });
   assert.deepEqual([...k.playersShips()], [k.world!.ships[0].id]);
@@ -354,13 +439,19 @@ test('a local pause shows only the players\' own ships when cloaked, not the com
 /** A duel, a frame in, in which only the first ship has a battering ram, standing still. */
 async function rammer() {
   const { game: k } = await openGame();
-  const upgrade = k.config.gauntlet.upgrades.find((u) => u.fit?.ram)!, [a, b] = k.config.ships;
+  const upgrade = k.config.gauntlet.upgrades.find((u) => u.fit?.ram)!,
+    [a, b] = k.config.ships;
   k.newWorld(seated([withUpgrade(a, upgrade), b], { humans: [true, true] }), 2);
   k.setRendering(true);
   k.tick(1 / 60);
-  const [s, t] = k.world!.ships, { ram } = k.renderer.shipView(s.id)!, { uHalf, uK, uAlpha } = ram!.mesh.material.uniforms;
+  const [s, t] = k.world!.ships,
+    { ram } = k.renderer.shipView(s.id)!,
+    { uHalf, uK, uAlpha } = ram!.mesh.material.uniforms;
   /** How long its flames are, a frame on. */
-  const heat = () => { k.tick(1 / 60); return uK.value; };
+  const heat = () => {
+    k.tick(1 / 60);
+    return uK.value;
+  };
   s.vx = s.vy = 0;
   return { k, s, t, ram: ram!, upgrade, uHalf, uK, uAlpha, heat };
 }
@@ -393,11 +484,14 @@ test('a cloaked ship is not given away by its battering ram', async () => {
 });
 
 test('a ship that is gone leaves no exhaust or sparks behind, though its engine was on or it was shut down', async () => {
-  const { k, w, r } = await fighting(), [s] = w.ships;
+  const { k, w, r } = await fighting(),
+    [s] = w.ships;
   play(k, 1);
   const view = r.shipView(s.id)!;
   let puffs = 0;
-  view.exhaust = view.shutdownSparks = () => { puffs++; };
+  view.exhaust = view.shutdownSparks = () => {
+    puffs++;
+  };
   s.thrusting = true;
   view.update(s, w, 1 / 60);
   assert.equal(puffs, 2);
@@ -409,15 +503,18 @@ test('a ship that is gone leaves no exhaust or sparks behind, though its engine 
 
 test('a hot exhaust is drawn as fire, which goes out', async () => {
   const { game: k } = await openGame();
-  const upgrade = k.config.gauntlet.upgrades.find((u) => u.fit?.hotExhaust)!, [a, b] = k.config.ships;
+  const upgrade = k.config.gauntlet.upgrades.find((u) => u.fit?.hotExhaust)!,
+    [a, b] = k.config.ships;
   k.newWorld(seated([withUpgrade(a, upgrade), b], { humans: [true, true] }), 2);
   k.setRendering(true);
   const w = k.world!;
   for (let i = 0; i < 20; i++) w.step([{ thrust: true }]);
   k.tick(1 / 60);
-  const [z] = w.zones, view = k.renderer.views.get(z.id)!;
+  const [z] = w.zones,
+    view = k.renderer.views.get(z.id)!;
   assert.ok(view instanceof FireView);
-  const fade = () => k.renderer.clouds.flames.mesh!.geometry.attributes.moment.getY(0), lit = fade();
+  const fade = () => k.renderer.clouds.flames.mesh!.geometry.attributes.moment.getY(0),
+    lit = fade();
   assert.ok(lit > 0.5);
   z.t = z.duration * 0.1;
   k.tick(1 / 60);
@@ -429,7 +526,8 @@ test('a hot exhaust is drawn as fire, which goes out', async () => {
 
 /** A Bastion Carrier's first flak has burst, and is drawn. */
 async function flakBurst() {
-  const { game: k } = await openGame(), { ships } = k.config;
+  const { game: k } = await openGame(),
+    { ships } = k.config;
   k.newWorld(seated([shipById(ships, 'bastion_carrier'), ships[0]], { humans: [true, true] }), 2);
   k.setRendering(true);
   const w = k.world!;
@@ -439,28 +537,39 @@ async function flakBurst() {
 }
 
 test('flak bursts are drawn where they hang', async () => {
-  const { zones, clouds: { smoke, flash } } = await flakBurst(), { place } = smoke.mesh!.geometry.attributes;
+  const {
+      zones,
+      clouds: { smoke, flash },
+    } = await flakBurst(),
+    { place } = smoke.mesh!.geometry.attributes;
   near(place.getX(0), zones[0].x, 5);
   near(place.getY(0), zones[0].y, 5);
   assert.deepEqual([smoke.live, flash.live], [zones.length, zones.length]);
 });
 
 test('flak is gone when the renderer is made ready for the next fight', async () => {
-  const { k, clouds: { smoke, flash } } = await flakBurst();
+  const {
+    k,
+    clouds: { smoke, flash },
+  } = await flakBurst();
   k.renderer.reset();
   assert.deepEqual([smoke.mesh!.visible, flash.mesh!.visible], [false, false]);
 });
 
 test('a tear in spacetime is drawn where a pivot left it, rips open and closes', async () => {
-  const { game: k } = await openGame(), plain = shipById(k.config.ships, 'starwing_brawler'), brawler = withChange(plain, plain.signature!.change);
+  const { game: k } = await openGame(),
+    plain = shipById(k.config.ships, 'starwing_brawler'),
+    brawler = withChange(plain, plain.signature!.change);
   k.newWorld(seated([brawler, k.config.ships[0]], { humans: [true, true] }), 2);
   k.setRendering(true);
   const w = k.world!;
   w.useAbility(w.ships[0], 'secondary');
   k.tick(1 / 60);
-  const [z] = w.zones, view = k.renderer.views.get(z.id)!;
+  const [z] = w.zones,
+    view = k.renderer.views.get(z.id)!;
   assert.ok(view instanceof TearView);
-  const { open } = (view.obj as Mesh<never, ShaderMaterial>).material.uniforms, first = open.value;
+  const { open } = (view.obj as Mesh<never, ShaderMaterial>).material.uniforms,
+    first = open.value;
   play(k, 30);
   assert.ok(first < 0.2 && open.value > 0.99, `${first}, ${open.value}`);
   z.t = TEAR_CLOSES; // as when another takes its place
@@ -474,15 +583,20 @@ test('a tear in spacetime is drawn where a pivot left it, rips open and closes',
 });
 
 test('the way back from a fold is drawn where the ship was, its ring runs out, and it goes once it is used', async () => {
-  const { game: k } = await openGame(), plain = shipById(k.config.ships, 'fold_navigator'), fold = withChange(plain, plain.signature!.change);
+  const { game: k } = await openGame(),
+    plain = shipById(k.config.ships, 'fold_navigator'),
+    fold = withChange(plain, plain.signature!.change);
   k.newWorld(seated([fold, k.config.ships[0]], { humans: [true, true] }), 2);
   k.setRendering(true);
-  const w = k.world!, [s] = w.ships;
+  const w = k.world!,
+    [s] = w.ships;
   w.useAbility(s, 'secondary');
   while (s.spool) k.tick(1 / 60);
-  const [z] = w.zones, view = k.renderer.views.get(z.id)!;
+  const [z] = w.zones,
+    view = k.renderer.views.get(z.id)!;
   assert.ok(view instanceof FoldView);
-  const { left } = (view.obj as Mesh<never, ShaderMaterial>).material.uniforms, first = left.value;
+  const { left } = (view.obj as Mesh<never, ShaderMaterial>).material.uniforms,
+    first = left.value;
   play(k, 60);
   assert.ok(first > 0.95 && Math.abs(first - left.value - 1 / 3) < 0.03, `${first}, ${left.value}`);
   s.prev = {};
@@ -492,17 +606,22 @@ test('the way back from a fold is drawn where the ship was, its ring runs out, a
 });
 
 test('a boarding drone tows a pod for each captive, also in the colours of whoever turns it', async () => {
-  const { game: k } = await openGame(), hulk = k.config.ships.find((s) => s.id === 'ravager_hulk')!;
+  const { game: k } = await openGame(),
+    hulk = k.config.ships.find((s) => s.id === 'ravager_hulk')!;
   k.newWorld(seated([hulk, k.config.ships[0]], { humans: [true, true] }), 2);
   k.setRendering(true);
   const w = k.world!;
   w.useAbility(w.ships[0], 'secondary');
   k.tick(1 / 60);
-  const [d] = w.drones, view = k.renderer.views.get(d.id) as PropView, plain = view.obj.children.length, pods = () => view.obj.children.length - plain;
+  const [d] = w.drones,
+    view = k.renderer.views.get(d.id) as PropView,
+    plain = view.obj.children.length,
+    pods = () => view.obj.children.length - plain;
   d.captives = 2;
   k.tick(1 / 60);
   assert.equal(pods(), 2);
-  d.captives = 3; d.owner = w.ships[1];
+  d.captives = 3;
+  d.owner = w.ships[1];
   k.tick(1 / 60);
   assert.equal(pods(), 3);
   d.captives = 1; // as a snapshot may have it
@@ -512,32 +631,47 @@ test('a boarding drone tows a pod for each captive, also in the colours of whoev
 
 /** A ship with a shield on both sides has raised it. `layer`: what draws it, if anything does. */
 async function sideShielded() {
-  const { game: k } = await openGame(), plain = shipById(k.config.ships, 'variable_kestrel'), kestrel = withChange(plain, plain.signature!.change);
+  const { game: k } = await openGame(),
+    plain = shipById(k.config.ships, 'variable_kestrel'),
+    kestrel = withChange(plain, plain.signature!.change);
   k.newWorld(seated([kestrel, k.config.ships[0]], { humans: [true, true] }), 2);
   k.setRendering(true);
-  const w = k.world!, [s] = w.ships, layer = () => k.renderer.abilityFx.auras.get(s.id)?.layers.get('sideShield');
+  const w = k.world!,
+    [s] = w.ships,
+    layer = () => k.renderer.abilityFx.auras.get(s.id)?.layers.get('sideShield');
   k.tick(1 / 60);
   assert.equal(layer(), undefined);
   s.angle = 0 as typeof s.angle;
   w.useAbility(s, 'secondary');
   play(k, 30);
-  const { obj, mats: [{ uniforms }] } = layer()!;
+  const {
+    obj,
+    mats: [{ uniforms }],
+  } = layer()!;
   /** Take damage, and draw a frame. */
-  const hit = (damage: number) => { w.damageShip(s, damage, s.x + 5, s.y + 10); k.tick(1 / 60); };
+  const hit = (damage: number) => {
+    w.damageShip(s, damage, s.x + 5, s.y + 10);
+    k.tick(1 / 60);
+  };
   return { k, s, layer, obj, uniforms, hit, whole: uniforms.uAlpha.value as number };
 }
 
-test('a shield on both sides is drawn once it is raised, one half to the ship\'s left and one to its right', async () => {
+test("a shield on both sides is drawn once it is raised, one half to the ship's left and one to its right", async () => {
   const { k, s, obj, whole } = await sideShielded();
   assert.ok(obj.visible && whole > 1);
   // The middle of each half's shape, seen from the ship: straight to its left and right.
-  const ship = k.renderer.shipView(s.id)!.model.root, sides = obj.children.map((turn) => {
-    const mesh = turn.children[0] as Mesh, at = new Vector3(), middle = new Vector3(), { position } = mesh.geometry.attributes;
-    mesh.updateWorldMatrix(true, false);
-    for (let i = 0; i < position.count; i++) middle.add(at.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld));
-    ship.worldToLocal(middle.divideScalar(position.count));
-    return Math.atan2(middle.y, middle.x) / Math.PI;
-  });
+  const ship = k.renderer.shipView(s.id)!.model.root,
+    sides = obj.children.map((turn) => {
+      const mesh = turn.children[0] as Mesh,
+        at = new Vector3(),
+        middle = new Vector3(),
+        { position } = mesh.geometry.attributes;
+      mesh.updateWorldMatrix(true, false);
+      for (let i = 0; i < position.count; i++)
+        middle.add(at.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld));
+      ship.worldToLocal(middle.divideScalar(position.count));
+      return Math.atan2(middle.y, middle.x) / Math.PI;
+    });
   assert.ok(Math.abs(sides[0] - 0.5) < 0.02 && Math.abs(sides[1] + 0.5) < 0.02, sides.join());
 });
 
@@ -561,21 +695,40 @@ test('a shield on both sides goes when it is used up', async () => {
 
 /** Player 1 has lost a ship and has more to come, and the gate for the next one has just begun to open. `lost`: the ship that went. */
 async function gateOpening() {
-  const { game: k } = await openGame(), { ships, game: { match: { gate }, render } } = k.config;
+  const { game: k } = await openGame(),
+    {
+      ships,
+      game: {
+        match: { gate },
+        render,
+      },
+    } = k.config;
   k.startMatch({ ships: [ships[0].id, ships[1].id], humans: [true, true], seed: 2 });
   k.startsIn = 0; // (past the countdown)
   k.newWorld(seated([ships[0], ships[1]], { humans: [true, true], reserves: [[ships[2], ships[3]], []] }), 2);
   k.setRendering(true);
-  const w = k.world!, r = k.renderer;
+  const w = k.world!,
+    r = k.renderer;
   play(k, 1);
   const lost = w.ships[0].id;
   w.damageShip(w.ships[0], 1000);
   play(k, Math.ceil((gate.waitSeconds - gate.openSeconds + 0.1) * 60));
-  const [g] = w.gates, portal = r.views.get(g.id)!.obj as Mesh<never, ShaderMaterial>;
-  return { k, w, r, g, portal, uniforms: portal.material.uniforms, lost, next: ships[2], colour: render.playerColors[0] };
+  const [g] = w.gates,
+    portal = r.views.get(g.id)!.obj as Mesh<never, ShaderMaterial>;
+  return {
+    k,
+    w,
+    r,
+    g,
+    portal,
+    uniforms: portal.material.uniforms,
+    lost,
+    next: ships[2],
+    colour: render.playerColors[0],
+  };
 }
 
-test('a player\'s next ship gets a gate in their colour, which opens', async () => {
+test("a player's next ship gets a gate in their colour, which opens", async () => {
   const { k, g, portal, uniforms, colour } = await gateOpening();
   assert.equal(`#${uniforms.uColor.value.getHexString()}`, colour);
   near(portal.position.x, g.x, 1);
@@ -584,12 +737,13 @@ test('a player\'s next ship gets a gate in their colour, which opens', async () 
   assert.ok(early < uniforms.uOpen.value && uniforms.uOpen.value > 0.8, `${early}, then ${uniforms.uOpen.value}`);
 });
 
-test('a next ship comes out in place of the lost one, with the player\'s arrow and no start ring, and the gate closes', async () => {
+test("a next ship comes out in place of the lost one, with the player's arrow and no start ring, and the gate closes", async () => {
   const { k, w, r, g, next, lost } = await gateOpening();
   play(k, 90);
-  const [s] = w.ships, view = r.shipView(s.id)!;
+  const [s] = w.ships,
+    view = r.shipView(s.id)!;
   assert.equal(s.cfg, next);
-  assert.ok(view.obj.visible && view.arrow, 'drawn, and with the arrow that the player\'s ships have');
+  assert.ok(view.obj.visible && view.arrow, "drawn, and with the arrow that the player's ships have");
   assert.equal(r.shipView(lost), undefined);
   assert.equal(view.highlight?.mesh.visible, false);
   play(k, 60);
@@ -617,20 +771,29 @@ const BUILT_FROM: Record<string, object> = {
   hulk: { r: 1 },
   ward: { r: 1, look: { id: 'one' } },
 };
-const OTHER: Record<string, unknown> = { color: '#222222', look: 'storm', type: 'two', name: 'two', what: { type: 'two' }, spec: { color: '#222222' } };
+const OTHER: Record<string, unknown> = {
+  color: '#222222',
+  look: 'storm',
+  type: 'two',
+  name: 'two',
+  what: { type: 'two' },
+  spec: { color: '#222222' },
+};
 for (const [kind, of] of Object.entries(BUILT_FROM)) {
   for (const field of Object.keys(of)) {
     test(`a ${kind} with another ${field} needs another view`, async () => {
-      const { builtFrom } = await import('../../src/render/views/index.ts'), thing = { ...of, kind };
-      const other = kind === 'ward' && field === 'look' ? { id: 'two' } : OTHER[field] ?? 2;
+      const { builtFrom } = await import('../../src/render/views/index.ts'),
+        thing = { ...of, kind };
+      const other = kind === 'ward' && field === 'look' ? { id: 'two' } : (OTHER[field] ?? 2);
       assert.notEqual(builtFrom({ ...thing, [field]: other } as never), builtFrom(thing as never));
     });
   }
 }
 
-test('a view of a ship or a gate fits no other player\'s, nor their next ship', async () => {
+test("a view of a ship or a gate fits no other player's, nor their next ship", async () => {
   const { builtFrom } = await import('../../src/render/views/index.ts'); // (at the top, it would be loaded before there is a page, and paint pictures after all)
-  const w = duel('talon_interceptor', 'talon_interceptor').w, [s, t] = w.ships;
+  const w = duel('talon_interceptor', 'talon_interceptor').w,
+    [s, t] = w.ships;
   assert.notEqual(builtFrom(s), builtFrom(t));
   assert.notEqual(builtFrom(s), builtFrom({ ...s, nth: 1 }));
   const gate = { id: 9, kind: 'gate', x: 0, y: 0, r: 40, t: 1 } as const;
@@ -639,9 +802,13 @@ test('a view of a ship or a gate fits no other player\'s, nor their next ship', 
 
 /** A fight in which player 1 has two more of the third ship to come, with the first two ships' models ordered before it began (`built`). */
 async function withReserves() {
-  const p = await openGame(), k = p.game, { ships } = k.config, { shipYard } = k.renderer;
+  const p = await openGame(),
+    k = p.game,
+    { ships } = k.config,
+    { shipYard } = k.renderer;
   /** The ships whose models are built or ordered. */
-  const have = () => [...shipYard.ready, ...shipYard.waiting].map((m) => (JSON.parse(m.key) as [string])[0]).sort(), ids = (...of: number[]) => of.map((i) => ships[i].id).sort();
+  const have = () => [...shipYard.ready, ...shipYard.waiting].map((m) => (JSON.parse(m.key) as [string])[0]).sort(),
+    ids = (...of: number[]) => of.map((i) => ships[i].id).sort();
   k.startMatch({ ships: [ships[0].id, ships[1].id], humans: [true, true], seed: 2 });
   k.setRendering(true);
   shipYard.order([ships[0], ships[1]]);
@@ -655,7 +822,9 @@ async function withReserves() {
 }
 /** The first of the reserves has come, its model built ahead (`second`). */
 async function reserveCame() {
-  const f = await withReserves(), { k, ships, shipYard } = f, w = k.world!;
+  const f = await withReserves(),
+    { k, ships, shipYard } = f,
+    w = k.world!;
   play(k, 1);
   while (shipYard.buildNext());
   const second = shipYard.ready.find((m) => m.key.includes(ships[2].id))!.model;
@@ -664,7 +833,7 @@ async function reserveCame() {
   return { ...f, w, second };
 }
 
-test('in a fight with more ships to come, the next one is ordered ahead, and the first ones\' models are kept', async () => {
+test("in a fight with more ships to come, the next one is ordered ahead, and the first ones' models are kept", async () => {
   const { shipYard, have, ids } = await withReserves();
   assert.deepEqual(have(), ids(0, 1, 2));
   shipYard.stop();
@@ -692,24 +861,42 @@ test('the HUD names the next ship when it has come', async () => {
 
 /** A fight of this many ships of which some are far out of the view of the first player's camera. `pointed`: whose ships it points to. */
 async function scattered(n: number, maxViewHeight?: number) {
-  const { game: k } = await openGame(), { ships, game: { render: { camera } } } = k.config;
+  const { game: k } = await openGame(),
+    {
+      ships,
+      game: {
+        render: { camera },
+      },
+    } = k.config;
   k.startMatch({ ships: [ships[0].id, ships[1].id], humans: [true, true], seed: 2 });
   if (maxViewHeight !== undefined) camera.maxViewHeight = maxViewHeight;
   k.newWorld(seated(ships.slice(0, n), { humans: Array(n).fill(true) }), 2);
-  const w = k.world!, r = k.renderer;
+  const w = k.world!,
+    r = k.renderer;
   r.followed = 0;
-  [[-200, -850], [200, 850], [0, 50], [-500, 840]].slice(0, n).forEach(([x, y], i) => Object.assign(w.ships[i], { x, y }));
+  [
+    [-200, -850],
+    [200, 850],
+    [0, 50],
+    [-500, 840],
+  ]
+    .slice(0, n)
+    .forEach(([x, y], i) => Object.assign(w.ships[i], { x, y }));
   r.updateCamera(w, 0, true);
   return { w, r, maxViewHeight: camera.maxViewHeight, pointed: () => r.outOfView(w).map((p) => p.player) };
 }
 /** Two kinds of power-up, both out of view: one that nobody sent, and one that somebody did. */
 async function twoPowerUps() {
-  const f = await scattered(4), [own, sent] = [{ name: 'own' }, { name: 'sent' }] as PowerUpKind[];
-  f.w.powerUps = [{ what: own, x: 0, y: 900, r: 10 }, { what: sent, sent: true, x: 0, y: 900, r: 10 }] as PowerUp[];
+  const f = await scattered(4),
+    [own, sent] = [{ name: 'own' }, { name: 'sent' }] as PowerUpKind[];
+  f.w.powerUps = [
+    { what: own, x: 0, y: 900, r: 10 },
+    { what: sent, sent: true, x: 0, y: 900, r: 10 },
+  ] as PowerUp[];
   return { ...f, own, sent, shown: () => f.r.outOfView(f.w).flatMap((p) => p.what ?? []) };
 }
 
-test('the ships out of the player\'s view are pointed to', async () => {
+test("the ships out of the player's view are pointed to", async () => {
   const { r, maxViewHeight, pointed } = await scattered(4);
   assert.equal(r.view.h, maxViewHeight);
   assert.deepEqual(pointed(), [1, 3]);

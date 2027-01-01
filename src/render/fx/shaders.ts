@@ -56,7 +56,9 @@ export function plane(body: string, color: Color, extra: Record<string, THREE.IU
     vertexShader: /* glsl */ `varying vec2 vP; void main() { vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: /* glsl */ `
       uniform float uTime, uK, uAlpha; uniform vec3 uColor;
-      ${Object.keys(extra).map((k) => `uniform ${glslType(extra[k].value)} ${k};`).join('\n')}
+      ${Object.keys(extra)
+        .map((k) => `uniform ${glslType(extra[k].value)} ${k};`)
+        .join('\n')}
       varying vec2 vP;
       ${NOISE}
       void main() {
@@ -65,7 +67,10 @@ export function plane(body: string, color: Color, extra: Record<string, THREE.IU
         ${body}
         gl_FragColor = vec4(c.rgb * c.a * uAlpha, 1.0);
       }`,
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
   }) as FxMaterial;
   return new THREE.Mesh(quad, mat);
 }
@@ -141,7 +146,9 @@ export function hullMaterial(kind: HullLook, color: Color): FxMaterial {
         ${HULL_BODIES[kind]}
         gl_FragColor = vec4(c.rgb * c.a * uAlpha, 1.0);
       }`,
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
   }) as FxMaterial;
 }
 
@@ -155,7 +162,9 @@ export function markUncopied(model: ShipModel): void {
 export function coverHull(model: ShipModel, mat: FxMaterial): THREE.Mesh[] {
   markUncopied(model);
   const targets: THREE.Mesh[] = [];
-  model.body.traverse((o) => { if (o instanceof THREE.Mesh && !o.userData.fxSkip) targets.push(o); });
+  model.body.traverse((o) => {
+    if (o instanceof THREE.Mesh && !o.userData.fxSkip) targets.push(o);
+  });
   return targets.map((t) => {
     const m = new THREE.Mesh(t.geometry, mat);
     m.userData.fxSkip = true;
@@ -230,6 +239,8 @@ export function shieldMaterial(color: Color): FxMaterial {
         float a = 0.025 + line * (0.12 + 0.55 * sweep) + 0.8 * pow(f, 3.0) + 0.05 * cell * (1.0 - line) + uHit * 0.5;
         gl_FragColor = vec4(uColor * a * uAlpha * (1.0 + uHit), 1.0);
       }`,
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
   }) as FxMaterial;
 }

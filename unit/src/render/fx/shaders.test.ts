@@ -9,14 +9,18 @@ const SRC = new URL('../../../../src/', import.meta.url);
 /** Where `source` squares with `pow(x, 2.0)`: the line numbers. */
 function powSquares(source: string): number[] {
   const lines: number[] = [];
-  for (const m of source.matchAll(/(?<![.\w])pow\(/g)) { // (not Math.pow)
-    let depth = 1, comma = 0, i = m.index + m[0].length;
+  for (const m of source.matchAll(/(?<![.\w])pow\(/g)) {
+    // (not Math.pow)
+    let depth = 1,
+      comma = 0,
+      i = m.index + m[0].length;
     for (; depth && i < source.length; i++) {
       if (source[i] === '(') depth++;
       else if (source[i] === ')') depth--;
       else if (source[i] === ',' && depth === 1) comma = i;
     }
-    if (/^\s*2(\.0*)?\s*$/.test(source.slice(comma + 1, i - 1))) lines.push(source.slice(0, m.index).split('\n').length);
+    if (/^\s*2(\.0*)?\s*$/.test(source.slice(comma + 1, i - 1)))
+      lines.push(source.slice(0, m.index).split('\n').length);
   }
   return lines;
 }
@@ -41,6 +45,8 @@ test('no shader lets a fresnel term fall below 0', () => {
 test('no shader takes smooth noise straight from an angle, which leaves a seam where the angle starts again', () => {
   const straight = /\bfbm\(vec2\((?:th|a|swirl)\b/;
   assert.match('fbm(vec2(th * 6.0, time))', straight);
-  const found = readdirSync(new URL('render/fx/', SRC)).filter((f) => straight.test(readFileSync(new URL(`render/fx/${f}`, SRC), 'utf8')));
+  const found = readdirSync(new URL('render/fx/', SRC)).filter((f) =>
+    straight.test(readFileSync(new URL(`render/fx/${f}`, SRC), 'utf8')),
+  );
   assert.deepEqual(found, [], 'use fbmRound (src/render/fx/glsl.ts)');
 });

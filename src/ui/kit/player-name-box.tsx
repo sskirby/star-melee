@@ -29,7 +29,21 @@ function nameKey(e: KeyboardEvent<HTMLInputElement>, next?: () => HTMLElement | 
 }
 
 /** `next`: what gets the focus after Enter. `label`: what a screen reader calls the box. */
-export function PlayerNameBox({ g, id, className, label = 'Your name', placeholder = 'Your name', next }: { g: Game; id: string; className?: string; label?: string; placeholder?: string; next?: () => HTMLElement | null }) {
+export function PlayerNameBox({
+  g,
+  id,
+  className,
+  label = 'Your name',
+  placeholder = 'Your name',
+  next,
+}: {
+  g: Game;
+  id: string;
+  className?: string;
+  label?: string;
+  placeholder?: string;
+  next?: () => HTMLElement | null;
+}) {
   const [typed, setTyped] = useState(() => stillTyping()?.text ?? g.myName);
   const box = useRef<HTMLInputElement>(null);
   useLayoutEffect(() => {
@@ -41,13 +55,15 @@ export function PlayerNameBox({ g, id, className, label = 'Your name', placehold
       inUse = { text: el.value, typedAt };
     }
     // A box that goes says no blur. (A moment later: nothing can be drawn while this goes.)
-    return () => queueMicrotask(() => {
-      if (!document.activeElement?.matches('.name-box')) inUse = null;
-      g.online?.sayName();
-    });
+    return () =>
+      queueMicrotask(() => {
+        if (!document.activeElement?.matches('.name-box')) inUse = null;
+        g.online?.sayName();
+      });
   }, [g]);
   const change = (el: HTMLInputElement, composing: boolean) => {
-    if (!composing) { // (cutting short what an input method composes would double its letters)
+    if (!composing) {
+      // (cutting short what an input method composes would double its letters)
       const cursor = el.selectionStart ?? el.value.length;
       const { before, after } = typedName(el.value.slice(0, cursor), el.value.slice(cursor));
       if (before + after !== el.value) {
@@ -60,9 +76,28 @@ export function PlayerNameBox({ g, id, className, label = 'Your name', placehold
     g.setMyName(el.value);
   };
   return (
-    <TextInput ref={box} id={id} className={`name-box ${className ?? ''}`} aria-label={label} placeholder={placeholder} autoComplete="off" autoCapitalize="words" spellCheck="false" enterKeyHint="done" value={typed}
-               onChange={(e) => change(e.target, (e.nativeEvent as InputEvent).isComposing)} onKeyDown={(e) => nameKey(e, next)}
-               onCompositionEnd={(e) => change(e.currentTarget, false)}
-               onFocus={() => { inUse ??= { text: typed, typedAt: -Infinity }; }}
-               onBlur={() => { inUse = null; setTyped(g.myName); g.online?.sayName(); }} />);
+    <TextInput
+      ref={box}
+      id={id}
+      className={`name-box ${className ?? ''}`}
+      aria-label={label}
+      placeholder={placeholder}
+      autoComplete="off"
+      autoCapitalize="words"
+      spellCheck="false"
+      enterKeyHint="done"
+      value={typed}
+      onChange={(e) => change(e.target, (e.nativeEvent as InputEvent).isComposing)}
+      onKeyDown={(e) => nameKey(e, next)}
+      onCompositionEnd={(e) => change(e.currentTarget, false)}
+      onFocus={() => {
+        inUse ??= { text: typed, typedAt: -Infinity };
+      }}
+      onBlur={() => {
+        inUse = null;
+        setTyped(g.myName);
+        g.online?.sayName();
+      }}
+    />
+  );
 }

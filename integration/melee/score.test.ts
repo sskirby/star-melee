@@ -23,7 +23,8 @@ function loseAll(w: World, ...who: number[]): void {
 
 /** A melee with this many computers, on the menu. */
 async function menu({ computers = 2, teams = false } = {}): Promise<BareGame> {
-  const p = await openGame(), { game } = p;
+  const p = await openGame(),
+    { game } = p;
   game.setMode('melee');
   if (teams) game.seating.setSides('teams');
   while (game.seating.crowd.length <= computers) game.seating.addSeat('computer');
@@ -47,7 +48,10 @@ async function oneEach(): Promise<BareGame> {
 /** Two teams, of which blue won the first two of three melees. Player 1 is blue, with the second computer. */
 async function blueAhead(): Promise<BareGame> {
   const p = await menu({ teams: true });
-  assert.deepEqual(p.game.seating.crowd.map((s) => s.side), [0, 1, 0]);
+  assert.deepEqual(
+    p.game.seating.crowd.map((s) => s.side),
+    [0, 1, 0],
+  );
   play(p, 1);
   play(p, 1);
   play(p, 0, 2);
@@ -99,10 +103,14 @@ test('everyone in the score has the colour of their ship', async () => {
 });
 
 test('a team in the score has its own colour, whoever of the players is in it', async () => {
-  const p = await menu({ teams: true }), { blue, orange } = p.game.config.game.render.teamColors;
+  const p = await menu({ teams: true }),
+    { blue, orange } = p.game.config.game.render.teamColors;
   p.game.seating.switchSide(2);
   p.game.seating.switchSide(1);
-  assert.deepEqual(p.game.seating.crowd.map((s) => s.side), [0, 0, 1]);
+  assert.deepEqual(
+    p.game.seating.crowd.map((s) => s.side),
+    [0, 0, 1],
+  );
   play(p, 2);
   assert.deepEqual(colours(p), [blue[0], orange[0]]);
 });
@@ -239,7 +247,10 @@ test('online whoever watches has the score of a melee too', async () => {
 
 test('online two teams have a score each', async () => {
   const r = await online(4, { teams: true });
-  assert.deepEqual(r.host.seating.crowd.map((s) => s.side), [0, 1, 0, 1]);
+  assert.deepEqual(
+    r.host.seating.crowd.map((s) => s.side),
+    [0, 1, 0, 1],
+  );
   match(r, 1, 3);
   match(r, 1, 3);
   match(r, 0, 2);
@@ -269,7 +280,8 @@ test('online a melee that whoever came late sees the end of counts for them too'
 });
 
 test('online a player who is lost in a melee and comes back has its score, which goes on', async () => {
-  const r = await twoPlayed(), third = r.links.at(-1)!;
+  const r = await twoPlayed(),
+    third = r.links.at(-1)!;
   begin(r);
   third.drop();
   r.settle();
@@ -308,7 +320,10 @@ test('online the score of two teams goes on when the players of one sit in anoth
   await reload(r);
   r.watchers[1].seating.switchSide(3);
   r.settle();
-  assert.deepEqual(r.host.seating.crowd.map((s) => s.side), [0, 1, 1, 1]);
+  assert.deepEqual(
+    r.host.seating.crowd.map((s) => s.side),
+    [0, 1, 1, 1],
+  );
   match(r, 0);
   assert.deepEqual(scores(r), everyone(r, 0, 2, 0));
 });
@@ -337,7 +352,10 @@ test('online the score of two teams starts again when a player changes sides', a
   match(r, 1);
   r.watchers[0].seating.switchSide(2);
   r.settle();
-  assert.deepEqual(r.host.seating.crowd.map((s) => s.side), [0, 1, 1]);
+  assert.deepEqual(
+    r.host.seating.crowd.map((s) => s.side),
+    [0, 1, 1],
+  );
   match(r, 0);
   assert.deepEqual(scores(r), everyone(r, 0, 1, 0));
 });
@@ -347,7 +365,10 @@ for (const who of ['host', 'guest'] as const) {
     const r = await twoPlayed();
     r[who].setMode('duel');
     r.settle();
-    assert.deepEqual(all(r).map((g) => g.mode), ['duel', 'duel', 'duel']);
+    assert.deepEqual(
+      all(r).map((g) => g.mode),
+      ['duel', 'duel', 'duel'],
+    );
     r[who].setMode('melee');
     r.settle();
     match(r, 1, 2);
@@ -389,8 +410,9 @@ test('online a mission leaves the score of a melee as it was, for everyone', asy
   assert.deepEqual(scores(r), everyone(r, 2, 0, 1, 0));
 });
 
-test('online the score of a melee has the players\' names', async () => {
-  const p = await openGame(), other = await browser();
+test("online the score of a melee has the players' names", async () => {
+  const p = await openGame(),
+    other = await browser();
   p.game.myName = 'Ana';
   other.myName = 'Bo';
   const r = await meet<BareGame['game'], FakeGame>(p.game, other);

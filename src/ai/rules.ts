@@ -19,5 +19,18 @@ import { rewind } from './rewind.ts';
 import { cloak } from './cloak.ts';
 
 export const RULES: { readonly [T in AbilityType]: AbilityRules<Extract<Ability, { type: T }>> } = {
-  projectile, beam, channel, summon, blink, teleport, buff, area, maneuver, shield, transform, improbability, rewind, cloak,
+  projectile,
+  beam,
+  channel,
+  summon,
+  blink,
+  teleport,
+  buff,
+  area,
+  maneuver,
+  shield,
+  transform,
+  improbability,
+  rewind,
+  cloak,
 };

@@ -12,22 +12,31 @@ import { ability } from '../../support/helpers.ts';
 import { byId, game, ships, seated } from '../sim/arena.ts';
 import { allies, launched } from '../sim/sides.set-up.ts';
 
-test('in every ship\'s fights, who is a friend goes by the side and never by the player', () => {
+test("in every ship's fights, who is a friend goes by the side and never by the player", () => {
   // The same fight twice: once with players 1, 2 and 3 on sides 1, 1 and 2, and once with each ship's player number the same as its side.
   // Any rule or pilot that asked for the player instead would have the two go different ways.
   ships.forEach((cfg, i) => {
     const fight = (samePlayers: boolean) => {
-      const w = new World(game, seated([cfg, ships[(i + 13) % ships.length], ships[(i * 7 + 5) % ships.length]], { sides: [0, 0, 1] }), { seed: 100 + i });
+      const w = new World(
+        game,
+        seated([cfg, ships[(i + 13) % ships.length], ships[(i * 7 + 5) % ships.length]], { sides: [0, 0, 1] }),
+        { seed: 100 + i },
+      );
       w.ships.forEach((s, n) => {
         w.arena.place(s, -200 + n * 200, 700 + n * 60);
         if (samePlayers) s.player = s.side;
       });
       return { w, pilots: w.ships.map((s) => new AIPilot(w, s)) };
     };
-    const a = fight(false), b = fight(true);
+    const a = fight(false),
+      b = fight(true);
     for (let t = 0; t < 15 / a.w.dt; t++) {
       for (const { w, pilots } of [a, b]) {
-        for (const s of w.ships) if (s.alive) { s.energy = s.cfg.energy.max; s.crew = s.crewMax; } // so that it goes on
+        for (const s of w.ships)
+          if (s.alive) {
+            s.energy = s.cfg.energy.max;
+            s.crew = s.crewMax;
+          } // so that it goes on
         w.step(pilots.map((p) => p.update()));
         w.events.length = 0;
       }
@@ -36,9 +45,10 @@ test('in every ship\'s fights, who is a friend goes by the side and never by the
   });
 });
 
-test('a pilot is not wary of an ally\'s drones, or of its homing shots crossing the path of a bomb', () => {
+test("a pilot is not wary of an ally's drones, or of its homing shots crossing the path of a bomb", () => {
   for (const allied of [true, false]) {
-    const { w, s, other, drone } = launched('nova_ascendant', allied), pilot = new AIPilot(w, s);
+    const { w, s, other, drone } = launched('nova_ascendant', allied),
+      pilot = new AIPilot(w, s);
     w.projectiles = [];
     w.ships[2].angle = radians(w.arena.bearing(s, w.ships[2])); // facing away, so that its guns are no reason to hold the bomb
     Object.assign(drone, { x: s.x + 100, y: s.y });

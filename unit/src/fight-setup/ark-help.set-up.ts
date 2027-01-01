@@ -8,12 +8,17 @@ import { loadConfig } from '../../../src/config/config.ts';
 import { byId, run, weightless } from '../sim/arena.ts';
 import { readJson } from '../../support/helpers.ts';
 
-const loaded = loadConfig(readJson), campaign = campaignRules(loaded), { help } = campaign;
-const A = byId('iron_swarm'), B = byId('chrome_raider'), C = byId('talon_interceptor');
+const loaded = loadConfig(readJson),
+  campaign = campaignRules(loaded),
+  { help } = campaign;
+const A = byId('iron_swarm'),
+  B = byId('chrome_raider'),
+  C = byId('talon_interceptor');
 
 /** Ships of the ark against two of the Dominion, three seats at most on its side: a fourth ship is in reserve. */
 export function battle(ours = [A, B, C, A], rules = weightless) {
-  const teamFleets = [ours, [B, B]], seats: Seat[] = teamSeats(teamFleets, [...ours.slice(0, 3).map(() => 0), 1, 1]);
+  const teamFleets = [ours, [B, B]],
+    seats: Seat[] = teamSeats(teamFleets, [...ours.slice(0, 3).map(() => 0), 1, 1]);
   if (ours.length > 3) seats.push({ ship: ours[3], side: 0, empty: true });
   const w = new World(rules, seats, { seed: 2, teamFleets });
   for (const s of w.ships) s.invuln = 0;
@@ -22,7 +27,8 @@ export function battle(ours = [A, B, C, A], rules = weightless) {
 
 /** The fight has gone on for a while, and nobody has called the ship in reserve. */
 export function reserveWaiting() {
-  const w = battle(), spare = w.ships.at(-1)!;
+  const w = battle(),
+    spare = w.ships.at(-1)!;
   run(w, 8);
   return { w, spare };
 }

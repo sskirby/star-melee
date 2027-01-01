@@ -10,7 +10,8 @@ import { TWEAKS_KEY, TweakStore, exportTweaks, tweakedReadJson } from '../../../
 import type { Config, Json, TweakFiles } from '../../../src/config/types.ts';
 import { readJson, memoryStorage } from '../../support/helpers.ts';
 
-const TALON = 'config/ships/talon_interceptor.json', TEAMS = 'config/teams.json';
+const TALON = 'config/ships/talon_interceptor.json',
+  TEAMS = 'config/teams.json';
 
 /** The game's files, each read from the disk once. */
 const texts = new Map<string, string>();
@@ -26,17 +27,27 @@ class Browser {
   /** Some of the game's files as another release has them, in place of the real ones. */
   server: Record<string, () => Json> = {};
 
-  constructor(tweaks?: TweakFiles) { if (tweaks) this.put(tweaks); }
+  constructor(tweaks?: TweakFiles) {
+    if (tweaks) this.put(tweaks);
+  }
 
   /** Save these tweaks, as another tab does. */
-  put(tweaks: TweakFiles, configVersion = CONFIG_VERSION): void { this.saved.set(TWEAKS_KEY, exported(tweaks, configVersion)); }
+  put(tweaks: TweakFiles, configVersion = CONFIG_VERSION): void {
+    this.saved.set(TWEAKS_KEY, exported(tweaks, configVersion));
+  }
 
-  tweaks(): TweakFiles | null { return JSON.parse(this.saved.get(TWEAKS_KEY) ?? 'null')?.files ?? null; }
+  tweaks(): TweakFiles | null {
+    return JSON.parse(this.saved.get(TWEAKS_KEY) ?? 'null')?.files ?? null;
+  }
 
   /** The config that a page loaded now plays with. */
-  config(): Config { return loadConfig(tweakedReadJson((path) => this.read(path), new TweakStore(this.storage).load())); }
+  config(): Config {
+    return loadConfig(tweakedReadJson((path) => this.read(path), new TweakStore(this.storage).load()));
+  }
 
-  read(path: string): Json { return path in this.server ? this.server[path]() : shipped(path); }
+  read(path: string): Json {
+    return path in this.server ? this.server[path]() : shipped(path);
+  }
 
   /** A tab with the editor open on this file. */
   edit(path?: string): Tab {
@@ -57,18 +68,32 @@ class Tab {
 
   constructor(browser: Browser) {
     this.edits = new ConfigEdits({
-      view: { showFile: () => { this.shown = this.text; }, showStatus() {}, showFiles: (files) => { this.files = files; } },
+      view: {
+        showFile: () => {
+          this.shown = this.text;
+        },
+        showStatus() {},
+        showFiles: (files) => {
+          this.files = files;
+        },
+      },
       readJson: (path) => browser.read(path),
       ships: [],
       apply: () => 'Sent to your opponent and anyone watching.',
       isOpen: () => this.isOpen,
-      reload: () => { this.reloads++; },
+      reload: () => {
+        this.reloads++;
+      },
       store: new TweakStore(browser.storage),
     });
   }
 
-  get text(): string { return this.edits.text; }
-  get said(): string { return this.edits.said.text; }
+  get text(): string {
+    return this.edits.text;
+  }
+  get said(): string {
+    return this.edits.said.text;
+  }
 
   change(from: string | RegExp, to: string): void {
     const text = this.text.replace(from, to);
@@ -76,10 +101,16 @@ class Tab {
     this.edits.edit(text);
   }
 
-  crew(n: number): void { this.change(/"crew": \d+/, `"crew": ${n}`); }
-  mass(n: number): void { this.change(/"mass": [\d.]+/, `"mass": ${n}`); }
+  crew(n: number): void {
+    this.change(/"crew": \d+/, `"crew": ${n}`);
+  }
+  mass(n: number): void {
+    this.change(/"mass": [\d.]+/, `"mass": ${n}`);
+  }
 
-  save(accepted?: string[]): void { this.edits.save(accepted); }
+  save(accepted?: string[]): void {
+    this.edits.save(accepted);
+  }
 
   /** Save, which must load the page afresh: this tab's editor is gone. */
   saveAndReload(): void {
@@ -88,10 +119,13 @@ class Tab {
     assert.equal(this.reloads, 1);
   }
 
-  async import(text: string): Promise<void> { await this.edits.import(new Blob([text])); }
+  async import(text: string): Promise<void> {
+    await this.edits.import(new Blob([text]));
+  }
 }
 
-const exported = (files: TweakFiles, configVersion = CONFIG_VERSION): string => JSON.stringify(exportTweaks(files, configVersion));
+const exported = (files: TweakFiles, configVersion = CONFIG_VERSION): string =>
+  JSON.stringify(exportTweaks(files, configVersion));
 const ship = (config: Config, id: string) => config.ships.find((s) => s.id === id);
 /** The editor's line of news says each of these, in this order. */
 function assertSaid(tab: { said: string }, ...parts: string[]): void {
@@ -104,13 +138,21 @@ function assertSaid(tab: { said: string }, ...parts: string[]): void {
 }
 
 test('the editor lists every config file but the keys, which are on the Settings page', () => {
-  const tab = new Browser().edit(TALON), listed = new Set(tab.edits.fileList().map((f) => f.path));
-  const files = readdirSync('config').filter((name) => name.endsWith('.json')).map((name) => `config/${name}`);
-  assert.deepEqual(files.filter((path) => !listed.has(path)), ['config/controls.json']);
+  const tab = new Browser().edit(TALON),
+    listed = new Set(tab.edits.fileList().map((f) => f.path));
+  const files = readdirSync('config')
+    .filter((name) => name.endsWith('.json'))
+    .map((name) => `config/${name}`);
+  assert.deepEqual(
+    files.filter((path) => !listed.has(path)),
+    ['config/controls.json'],
+  );
 });
 
 test('invalid JSON and configs the game cannot load are refused', () => {
-  const b = new Browser(), tab = b.edit('config/game.json'), { text } = tab;
+  const b = new Browser(),
+    tab = b.edit('config/game.json'),
+    { text } = tab;
   tab.change('"width": 4800', '"width": 4800,,');
   tab.save();
   assert.ok(tab.said.includes('not valid JSON'), tab.said);
@@ -121,20 +163,22 @@ test('invalid JSON and configs the game cannot load are refused', () => {
   tab.edits.select('config/game.json');
   tab.edits.edit(text);
   tab.save();
-  assertSaid(tab, 'couldn\'t load this config', 'primary.type must be "projectile", ', ', not "bogus"');
+  assertSaid(tab, "couldn't load this config", 'primary.type must be "projectile", ', ', not "bogus"');
   assert.equal(b.tweaks(), null);
 });
 
 test('a null, which would be read as a removed field, is not saved', () => {
-  const b = new Browser(), tab = b.edit(TALON);
+  const b = new Browser(),
+    tab = b.edit(TALON);
   tab.change(/"crew": \d+/, '"crew": null');
   tab.save();
-  assert.ok(tab.said.includes('null values can\'t be saved (at crew)'), tab.said);
+  assert.ok(tab.said.includes("null values can't be saved (at crew)"), tab.said);
   assert.equal(b.tweaks(), null);
 });
 
 test('saving or importing a config with a section that is none is refused', async () => {
-  const b = new Browser(), tab = b.edit('config/game.json');
+  const b = new Browser(),
+    tab = b.edit('config/game.json');
   await tab.import(exported({ 'config/game.json': { render: 5 } }));
   assert.ok(tab.said.includes('render must be an object, not 5'), tab.said);
   tab.edits.edit(JSON.stringify({ ...JSON.parse(tab.text), match: [] }));
@@ -144,7 +188,8 @@ test('saving or importing a config with a section that is none is refused', asyn
 });
 
 test('saving numbers too big to fight with is refused', () => {
-  const b = new Browser(), tab = b.edit(TALON);
+  const b = new Browser(),
+    tab = b.edit(TALON);
   tab.edits.edit(JSON.stringify({ ...JSON.parse(tab.text), radius: 1e308 }));
   tab.save();
   assert.ok(tab.said.includes('radius is too big a number for the game'), tab.said);
@@ -152,23 +197,29 @@ test('saving numbers too big to fight with is refused', () => {
 });
 
 /** The Talon has a cloak for a special, for which its signature is not made. */
-const cloaked = (text: string): string => JSON.stringify({ ...JSON.parse(text), secondary: { type: 'cloak', name: 'Cloak', energyCost: 6, color: '#88ffcc' } });
+const cloaked = (text: string): string =>
+  JSON.stringify({ ...JSON.parse(text), secondary: { type: 'cloak', name: 'Cloak', energyCost: 6, color: '#88ffcc' } });
 
-test('a ship\'s special can be changed to another type without a question about its signature', () => {
+test("a ship's special can be changed to another type without a question about its signature", () => {
   const tab = new Browser().edit(TALON);
   tab.edits.edit(cloaked(tab.text));
   tab.saveAndReload();
 });
 
-test('a signature of the player\'s own that doesn\'t go with the ship is asked about', () => {
+test("a signature of the player's own that doesn't go with the ship is asked about", () => {
   const tab = new Browser().edit(TALON);
   tab.edits.edit(cloaked(tab.text.replace('Rock drill', 'Mine')));
   tab.save();
-  assert.ok(tab.said.startsWith('Not saved yet.') && tab.said.includes('signature is for an ability of the type "projectile"'), tab.said);
+  assert.ok(
+    tab.said.startsWith('Not saved yet.') && tab.said.includes('signature is for an ability of the type "projectile"'),
+    tab.said,
+  );
 });
 
 test('an import whose file has been read only after the editor closed changes nothing', async () => {
-  const b = new Browser(), tab = b.edit(TALON), imported = tab.import(exported({ [TALON]: { crew: 31 } }));
+  const b = new Browser(),
+    tab = b.edit(TALON),
+    imported = tab.import(exported({ [TALON]: { crew: 31 } }));
   tab.isOpen = false;
   await imported;
   assert.equal(b.tweaks(), null);
@@ -176,7 +227,8 @@ test('an import whose file has been read only after the editor closed changes no
 });
 
 test('an import and a reset both drop the edits made before them', async () => {
-  const b = new Browser(), tab = b.edit(TALON);
+  const b = new Browser(),
+    tab = b.edit(TALON);
   tab.edits.live = true;
   tab.crew(30);
   await tab.import(exported({ [TALON]: { crew: 31 } }));
@@ -190,7 +242,8 @@ test('an import and a reset both drop the edits made before them', async () => {
 });
 
 test('saving again before the page has reloaded adds to what was just saved', () => {
-  const b = new Browser(), tab = b.edit(TALON);
+  const b = new Browser(),
+    tab = b.edit(TALON);
   tab.crew(30);
   tab.save();
   assert.ok(tab.said.includes('Reloading'), tab.said);
@@ -202,8 +255,16 @@ test('saving again before the page has reloaded adds to what was just saved', ()
 });
 
 test('a save the browser has no room for says so, and the next one still works', (t) => {
-  const b = new Browser(), tab = b.edit(TALON);
-  t.mock.method(b.storage, 'setItem', () => { throw new Error('The quota has been exceeded.'); }, { times: 1 });
+  const b = new Browser(),
+    tab = b.edit(TALON);
+  t.mock.method(
+    b.storage,
+    'setItem',
+    () => {
+      throw new Error('The quota has been exceeded.');
+    },
+    { times: 1 },
+  );
   tab.crew(30);
   tab.save();
   assert.ok(tab.said.includes('quota'), tab.said);
@@ -215,13 +276,15 @@ const MISSPELT = { [TALON]: { thurst: 300 } };
 const SAYS_MISSPELT = 'talon_interceptor.json: thurst is not a setting the game knows (did you mean "thrust"?)';
 /** A friend's tweaks with a misspelt setting were imported. */
 async function misspeltImported() {
-  const b = new Browser(), tab = b.edit(TALON);
+  const b = new Browser(),
+    tab = b.edit(TALON);
   await tab.import(exported(MISSPELT));
   return { b, tab };
 }
 
 test('a misspelt setting is asked about before it is saved', () => {
-  const b = new Browser(), tab = b.edit(TALON);
+  const b = new Browser(),
+    tab = b.edit(TALON);
   tab.edits.edit(JSON.stringify({ ...JSON.parse(tab.text), ...MISSPELT[TALON] }));
   tab.save();
   assert.ok(tab.said.includes(SAYS_MISSPELT), tab.said);
@@ -236,7 +299,8 @@ test('a misspelt setting is let in on import, and pointed out', async () => {
 });
 
 test('a misspelt setting does not get in the way of saving another file', async () => {
-  const { b } = await misspeltImported(), next = b.edit(TEAMS);
+  const { b } = await misspeltImported(),
+    next = b.edit(TEAMS);
   next.change('"budgetStep": 5', '"budgetStep": 10');
   next.saveAndReload();
   assert.deepEqual(b.tweaks(), { ...MISSPELT, [TEAMS]: { budgetStep: 10 } });
@@ -245,7 +309,8 @@ test('a misspelt setting does not get in the way of saving another file', async 
 const CONTROLS = 'config/controls.json';
 /** A save was asked for with one mistake that the game can live with: a key that does not exist. */
 function oneMistake() {
-  const b = new Browser(), tab = b.edit(CONTROLS);
+  const b = new Browser(),
+    tab = b.edit(CONTROLS);
   tab.change('"Escape"', '"Esc"');
   tab.save();
   return { b, tab };
@@ -259,7 +324,8 @@ function twoMistakes() {
 }
 /** Those two were accepted, with a third made since. */
 function threeMistakes() {
-  const all = twoMistakes(), { tab } = all;
+  const all = twoMistakes(),
+    { tab } = all;
   tab.change('"KeyW"', '"KeyA"');
   tab.save(tab.edits.doubts);
   return all;
@@ -298,7 +364,9 @@ test('accepting the last mistake too saves them all', () => {
 });
 
 test('a save keeps what another tab saved since the editor opened', () => {
-  const b = new Browser(), tab = b.edit(TALON), other = b.edit(TEAMS);
+  const b = new Browser(),
+    tab = b.edit(TALON),
+    other = b.edit(TEAMS);
   other.change(/"defaultBudget": \d+/, '"defaultBudget": 41');
   other.saveAndReload();
   tab.crew(30);
@@ -308,13 +376,15 @@ test('a save keeps what another tab saved since the editor opened', () => {
 
 /** The editor is open, and then another tab, with a newer version of the game, saves. `newer`: what it saved. */
 function newerSaved() {
-  const b = new Browser({ [TALON]: { crew: 20 } }), tab = b.edit(TALON);
+  const b = new Browser({ [TALON]: { crew: 20 } }),
+    tab = b.edit(TALON);
   b.put({ [TALON]: { crew: 40 } }, CONFIG_VERSION + 1);
   return { b, tab, newer: b.saved.get(TWEAKS_KEY) };
 }
 
 test('tweaks made for a newer version of the game are not imported, and those saved stay', async () => {
-  const b = new Browser({ [TALON]: { crew: 20 } }), tab = b.edit(TALON);
+  const b = new Browser({ [TALON]: { crew: 20 } }),
+    tab = b.edit(TALON);
   await tab.import(exported({ [TALON]: { crew: 40 } }, CONFIG_VERSION + 1));
   assert.ok(tab.said.includes('made for a newer version'), tab.said);
   assert.deepEqual(b.tweaks(), { [TALON]: { crew: 20 } });
@@ -336,7 +406,7 @@ test('tweaks that a newer version of the game saved are not imported over', asyn
   assert.equal(b.saved.get(TWEAKS_KEY), newer);
 });
 
-test('tweaks that a newer version of the game saved can\'t be exported here', () => {
+test("tweaks that a newer version of the game saved can't be exported here", () => {
   const { b, tab, newer } = newerSaved();
   assert.equal(tab.edits.export(), null);
   assert.ok(tab.said.includes('only that version can export them'), tab.said);
@@ -344,7 +414,8 @@ test('tweaks that a newer version of the game saved can\'t be exported here', ()
 });
 
 test('importing tweaks from an older version says what they lost, before playing with the rest', async () => {
-  const b = new Browser(), tab = b.edit(TALON);
+  const b = new Browser(),
+    tab = b.edit(TALON);
   tab.crew(99); // the import takes the place of this too
   // (Version 2 dropped roasts.minSpeed.)
   await tab.import(exported({ 'config/game.json': { roasts: { minSpeed: 5 } }, [TALON]: { crew: 30 } }, 1));
@@ -364,10 +435,21 @@ function opened() {
 function importing(crew = 30, { b, tab } = opened()) {
   const file = new Blob([exported({ [TALON]: { crew } })]);
   let come = () => {};
-  const text = new Promise<string>((resolve) => { come = () => { void Blob.prototype.text.call(file).then(resolve); }; });
+  const text = new Promise<string>((resolve) => {
+    come = () => {
+      void Blob.prototype.text.call(file).then(resolve);
+    };
+  });
   file.text = () => text;
   const done = tab.edits.import(file);
-  return { b, tab, read: () => { come(); return done; } };
+  return {
+    b,
+    tab,
+    read: () => {
+      come();
+      return done;
+    },
+  };
 }
 
 test('what is typed while an import is being read is kept, and the import is not made', async () => {
@@ -389,14 +471,16 @@ test('a save has to wait for an import that is being read, which its reload woul
 });
 
 test('of two imports being read at once the last one picked counts, whichever is read first', async () => {
-  const first = importing(30), last = importing(31, first);
+  const first = importing(30),
+    last = importing(31, first);
   await last.read();
   await first.read();
   assert.deepEqual(first.b.tweaks(), { [TALON]: { crew: 31 } });
 });
 
 test('a save still waits for the second of two imports once the first has been read', async () => {
-  const first = importing(30), last = importing(31, first);
+  const first = importing(30),
+    last = importing(31, first);
   await first.read();
   first.tab.save();
   assertSaid(first.tab, 'Still reading the file');
@@ -412,8 +496,9 @@ test('a reset while an import is being read calls the import off', async () => {
   assert.equal(b.tweaks(), null);
 });
 
-test('a file that can\'t be read is not imported, and saving works again', async () => {
-  const tab = new Browser().edit(TALON), file = new Blob();
+test("a file that can't be read is not imported, and saving works again", async () => {
+  const tab = new Browser().edit(TALON),
+    file = new Blob();
   file.text = () => Promise.reject(new Error('The file is gone.'));
   await tab.edits.import(file);
   assert.equal(tab.said, 'The file is gone.');
@@ -422,12 +507,16 @@ test('a file that can\'t be read is not imported, and saving works again', async
 });
 
 test('a setting the game needs comes back when it is deleted, and one it can do without stays out', () => {
-  const b = new Browser(), tab = b.edit('config/game.json');
-  const { render: { starCount }, ...game } = JSON.parse(tab.text);
+  const b = new Browser(),
+    tab = b.edit('config/game.json');
+  const {
+    render: { starCount },
+    ...game
+  } = JSON.parse(tab.text);
   tab.edits.edit(JSON.stringify({ ...game, centralBody: { ...game.centralBody, solarFlares: undefined }, render: {} }));
   tab.saveAndReload();
   assert.deepEqual(b.tweaks(), { 'config/game.json': { centralBody: { solarFlares: null } } });
-  const now = (b.config()).game;
+  const now = b.config().game;
   assert.equal(now.render.starCount, starCount);
   assert.equal(now.centralBody.solarFlares, undefined);
 });
@@ -435,7 +524,8 @@ test('a setting the game needs comes back when it is deleted, and one it can do 
 const LATER = 'zealot_lantern';
 /** A player copied a ship, in a version of the game that did not have `LATER` yet. */
 function copiedEarlier() {
-  const all = shipped(SHIP_LIST), b = new Browser();
+  const all = shipped(SHIP_LIST),
+    b = new Browser();
   b.server[SHIP_LIST] = () => ({ ships: all.ships.filter((id: string) => id !== LATER) });
   const tab = b.edit(TALON);
   assert.ok(tab.edits.copyShip('mine'));
@@ -464,7 +554,9 @@ test('in the editor the ship list with a copied ship is a list like any other', 
 });
 
 test('ships added in two tabs are both kept in the ship list', () => {
-  const b = new Browser(), tab = b.edit(TALON), other = b.edit(TALON);
+  const b = new Browser(),
+    tab = b.edit(TALON),
+    other = b.edit(TALON);
   tab.edits.copyShip('mine'); // one tab's list is drafted before the other saves, and then saved after
   other.edits.copyShip('theirs');
   other.saveAndReload();
@@ -475,11 +567,15 @@ test('ships added in two tabs are both kept in the ship list', () => {
 });
 
 test('a ship taken off the list by hand stays off after a save that could not be applied', () => {
-  const b = new Browser(), tab = b.edit(TALON), { apply } = tab.edits;
+  const b = new Browser(),
+    tab = b.edit(TALON),
+    { apply } = tab.edits;
   tab.edits.live = true;
   tab.edits.copyShip('mine');
   tab.edits.select(SHIP_LIST);
-  tab.edits.apply = () => { throw new Error('It could not be sent.'); };
+  tab.edits.apply = () => {
+    throw new Error('It could not be sent.');
+  };
   tab.save();
   assert.equal(tab.said, 'It could not be sent.');
   assert.deepEqual(b.tweaks()?.[SHIP_LIST], { ships: { added: ['mine'] } });
@@ -490,7 +586,8 @@ test('a ship taken off the list by hand stays off after a save that could not be
 });
 
 test("a ship another tab added and took away again doesn't stop this one saving", () => {
-  const b = new Browser(), tab = b.edit(TALON);
+  const b = new Browser(),
+    tab = b.edit(TALON);
   tab.edits.copyShip('mine');
   const other = b.edit(TALON);
   other.edits.copyShip('theirs');
@@ -506,7 +603,8 @@ test("a ship another tab added and took away again doesn't stop this one saving"
 });
 
 test("another tab's ship can be deleted here", () => {
-  const b = new Browser(), tab = b.edit(TALON);
+  const b = new Browser(),
+    tab = b.edit(TALON);
   tab.edits.copyShip('mine');
   const other = b.edit(TALON);
   other.edits.copyShip('theirs');
@@ -519,9 +617,14 @@ test("another tab's ship can be deleted here", () => {
   assert.equal(ship(config, 'theirs'), undefined);
 });
 
-for (const [what, list, says] of [['that is empty', '', 'it has no "ships" list'], ['without a list of ships', '{}', 'it has no "ships" list'], ['that is not JSON', '{,', 'JSON']] as const) {
+for (const [what, list, says] of [
+  ['that is empty', '', 'it has no "ships" list'],
+  ['without a list of ships', '{}', 'it has no "ships" list'],
+  ['that is not JSON', '{,', 'JSON'],
+] as const) {
   test(`a ship list ${what} is pointed out by Copy ship and Delete ship, which change nothing`, () => {
-    const b = new Browser(), tab = b.edit(TALON);
+    const b = new Browser(),
+      tab = b.edit(TALON);
     tab.edits.copyShip('mine');
     const mine = tab.text;
     tab.edits.select(SHIP_LIST);
@@ -546,7 +649,8 @@ function assertTaken(tab: Tab, id: string): void {
 }
 /** A ship was copied as "my_talon" and changed, but not saved. */
 function copiedMine() {
-  const b = new Browser(), tab = b.edit(TALON);
+  const b = new Browser(),
+    tab = b.edit(TALON);
   assert.ok(tab.edits.copyShip('my_talon'));
   assert.equal(tab.edits.current, MINE);
   tab.crew(30);
@@ -581,9 +685,13 @@ test('after Delete ship the editor shows the ship list', () => {
   assert.equal(tab.edits.current, SHIP_LIST);
 });
 
-for (const [what, text, says] of [['a null', '{ "budgetStep": null }', 'null values can\'t be saved'], ['nothing', '', 'can\'t be empty. Use Restore default instead.']] as const) {
+for (const [what, text, says] of [
+  ['a null', '{ "budgetStep": null }', "null values can't be saved"],
+  ['nothing', '', "can't be empty. Use Restore default instead."],
+] as const) {
   test(`a file of the game's own with ${what} in it is not saved, and the editor goes to it`, () => {
-    const b = new Browser(), tab = b.edit(TEAMS);
+    const b = new Browser(),
+      tab = b.edit(TEAMS);
     tab.edits.edit(text);
     tab.edits.select(TALON);
     tab.save();
@@ -593,7 +701,7 @@ for (const [what, text, says] of [['a null', '{ "budgetStep": null }', 'null val
   });
 }
 
-test('the editor still lists the game\'s files when the saved ship list is no list, so that it can be mended', () => {
+test("the editor still lists the game's files when the saved ship list is no list, so that it can be mended", () => {
   const b = new Browser();
   b.put({ [SHIP_LIST]: { ships: 5 } });
   const tab = b.edit(TEAMS);
@@ -633,15 +741,19 @@ test('once a ship is deleted, its id is free', () => {
 });
 
 test('a ship cannot be copied under the id of one another tab has saved since the editor opened', () => {
-  const b = new Browser(), tab = b.edit(TALON);
+  const b = new Browser(),
+    tab = b.edit(TALON);
   b.put({ 'config/ships/theirs.json': { id: 'theirs' } });
   assertTaken(tab, 'theirs');
 });
 
 test('Copy ship and the field help go by the text that is shown, also when what was saved could not be applied', () => {
-  const b = new Browser(), tab = b.edit(TALON);
+  const b = new Browser(),
+    tab = b.edit(TALON);
   tab.edits.live = true;
-  tab.edits.apply = () => { throw new Error('No answer.'); };
+  tab.edits.apply = () => {
+    throw new Error('No answer.');
+  };
   tab.change('{', '{\n  "note": "a line more, so that every field moves down",');
   tab.crew(30);
   tab.save(); // (which asks about the note)

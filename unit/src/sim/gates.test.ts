@@ -14,12 +14,15 @@ import { byId, calm, config, run, ships, weightless, seated } from './arena.ts';
 import { four, lose } from './gates.set-up.ts';
 
 const { waitSeconds, openSeconds, topSpeedFraction, guardSeconds } = config.match.gate;
-const RAIDER = byId('chrome_raider'), MARLIN = byId('red_marlin'), TALON = byId('talon_interceptor');
+const RAIDER = byId('chrome_raider'),
+  MARLIN = byId('red_marlin'),
+  TALON = byId('talon_interceptor');
 const copy = (state: WorldState): WorldState => JSON.parse(JSON.stringify(state));
 
 /** Player 2 has lost a ship, and the gate for the next one has just opened. */
 function gateOpen() {
-  const w = four(), lost = w.ships[1];
+  const w = four(),
+    lost = w.ships[1];
   lose(w, 1);
   run(w, waitSeconds - openSeconds + 0.05);
   const [gate] = w.gates;
@@ -27,13 +30,15 @@ function gateOpen() {
 }
 /** The same once the next ship has come through it. */
 function shotOut() {
-  const one = gateOpen(), { w, lost } = one;
+  const one = gateOpen(),
+    { w, lost } = one;
   while (w.ships[1] === lost) w.step([]);
   return { ...one, s: w.ships[1] };
 }
 
 test('a player who loses a ship sees a gate open for the next one a while later', () => {
-  const w = four(), lost = w.ships[1];
+  const w = four(),
+    lost = w.ships[1];
   lose(w, 1);
   run(w, waitSeconds - openSeconds - 0.05);
   assert.deepEqual([w.gates.length, w.ships[1]], [0, lost]);
@@ -49,9 +54,12 @@ test('the next ship comes through its gate only once everyone has seen that open
   assert.ok(Math.abs(w.time - waitSeconds) < 0.03, `it came after ${w.time} s`);
 });
 
-test('the player\'s next ship comes out of the gate, fresh', () => {
+test("the player's next ship comes out of the gate, fresh", () => {
   const { s, x, y } = shotOut();
-  assert.deepEqual([s.x, s.y, s.cfg, s.nth, s.player, s.side, s.alive, s.crew], [x, y, MARLIN, 1, 1, 1, true, MARLIN.crew]);
+  assert.deepEqual(
+    [s.x, s.y, s.cfg, s.nth, s.player, s.side, s.alive, s.crew],
+    [x, y, MARLIN, 1, 1, 1, true, MARLIN.crew],
+  );
 });
 
 test('a ship shoots out of its gate facing the nearest enemy', () => {
@@ -77,17 +85,25 @@ test('each ship comes out of its gate at the same share of its own top speed, wh
   const [slow, fast] = ['stasis_warden', 'grid_lightjet'].map(byId);
   assert.notEqual(slow.maxSpeed, fast.maxSpeed);
   for (const share of [0.5, 1.2, 0]) {
-    const rules = { ...weightless, match: { ...weightless.match, gate: { ...weightless.match.gate, topSpeedFraction: share } } };
+    const rules = {
+      ...weightless,
+      match: { ...weightless.match, gate: { ...weightless.match.gate, topSpeedFraction: share } },
+    };
     const w = four([[slow], [fast], [MARLIN], [MARLIN]], rules);
-    lose(w, 0); lose(w, 1);
+    lose(w, 0);
+    lose(w, 1);
     while (!w.ships[0].alive) w.step([]);
-    for (const s of w.ships.slice(0, 2)) assert.ok(Math.abs(speedOf(s) - s.cfg.maxSpeed * share) < 1e-9, `${s.cfg.id} at ${speedOf(s)}`);
+    for (const s of w.ships.slice(0, 2))
+      assert.ok(Math.abs(speedOf(s) - s.cfg.maxSpeed * share) < 1e-9, `${s.cfg.id} at ${speedOf(s)}`);
   }
 });
 
 test('everyone is told when a ship shoots out of its gate', () => {
-  const w = four(), told: SimEvent[] = [];
-  w.onEvent = (ev) => { if (ev.type === 'gate') told.push(ev); };
+  const w = four(),
+    told: SimEvent[] = [];
+  w.onEvent = (ev) => {
+    if (ev.type === 'gate') told.push(ev);
+  };
   lose(w, 1);
   run(w, waitSeconds - 0.1);
   assert.equal(told.length, 0);
@@ -102,14 +118,16 @@ test('its keys fly the new ship, and nothing the lost one had is left on it', ()
   w.ships[0].status.shutdown = 99;
   lose(w, 0);
   run(w, waitSeconds + 0.05);
-  const [s] = w.ships, { angle } = s;
+  const [s] = w.ships,
+    { angle } = s;
   assert.deepEqual([s.energy, s.dots, s.status.shutdown], [MARLIN.energy.max, [], 0]);
   run(w, 0.2, [{ left: true }]);
   assert.ok(normAngle(s.angle - angle) > 0.1);
 });
 
 test('a key that is held through the wait has not been pressed for the new ship', () => {
-  const w = four([[byId('variable_kestrel')], [], [], []]), held = [{ secondary: true }];
+  const w = four([[byId('variable_kestrel')], [], [], []]),
+    held = [{ secondary: true }];
   run(w, 0.1, held);
   lose(w, 0);
   run(w, waitSeconds + 0.3, held);
@@ -120,33 +138,58 @@ test('a key that is held through the wait has not been pressed for the new ship'
 });
 
 test('with no enemy in sight the new ship flies round the central body: not into it, and not at a cloaked enemy, which would give it away', () => {
-  for (const [what, hide] of [['cloaked', (w: World) => { w.ships[1].cloak = 99; }], ['lost too', (w: World) => { run(w, 0.5); lose(w, 1); }]] as const) {
+  for (const [what, hide] of [
+    [
+      'cloaked',
+      (w: World) => {
+        w.ships[1].cloak = 99;
+      },
+    ],
+    [
+      'lost too',
+      (w: World) => {
+        run(w, 0.5);
+        lose(w, 1);
+      },
+    ],
+  ] as const) {
     const w = new World(weightless, seated([TALON, RAIDER], { reserves: [[MARLIN], [MARLIN]] }), { seed: 3 });
     lose(w, 0);
     hide(w);
     while (!w.ships[0].alive) w.step([]);
-    const [s] = w.ships, round = normAngle(s.angle - w.arena.bearing(w.centralBody, s));
+    const [s] = w.ships,
+      round = normAngle(s.angle - w.arena.bearing(w.centralBody, s));
     assert.ok(Math.abs(round - Math.PI / 2) < 1e-9, `${what}: ${round}`);
   }
 });
 
 test('of two ships that arrive together, each comes out at the other', () => {
   const w = new World(weightless, seated([TALON, RAIDER], { reserves: [[MARLIN], [MARLIN]] }), { seed: 3 });
-  lose(w, 0); lose(w, 1);
+  lose(w, 0);
+  lose(w, 1);
   while (!w.ships[0].alive) w.step([]);
   const [a, b] = w.ships;
-  for (const [s, other] of [[a, b], [b, a]]) assert.ok(Math.abs(normAngle(s.angle - w.arena.bearing(s, other))) < 1e-9);
+  for (const [s, other] of [
+    [a, b],
+    [b, a],
+  ])
+    assert.ok(Math.abs(normAngle(s.angle - w.arena.bearing(s, other))) < 1e-9);
 });
 
 test('a gate that opens as other ships arrive keeps away from where those are going', () => {
   // (Seeds with which it came out right in their way: with the ship in a seat before or after the gate's, and with two that turn to each other.)
-  for (const [seed, first, second] of [[144, [0], 1], [637, [1], 0], [1824, [0, 2], 1]] as const) {
+  for (const [seed, first, second] of [
+    [144, [0], 1],
+    [637, [1], 0],
+    [1824, [0, 2], 1],
+  ] as const) {
     const w = four(undefined, weightless, { seed });
     for (const seat of first) lose(w, seat);
     for (let i = 0; i < Math.round(openSeconds / w.dt); i++) w.step([]);
     lose(w, second);
     while (!w.ships[first[0]].alive) w.step([]);
-    const opened = w.gates.find((g) => g.player === second)!, s = w.ships[first[0]];
+    const opened = w.gates.find((g) => g.player === second)!,
+      s = w.ships[first[0]];
     assert.ok(w.arena.distance(opened, { x: s.x + s.vx, y: s.y + s.vy }) > 450, `seed ${seed}`);
   }
 });
@@ -164,19 +207,27 @@ test('a ship lost again as its gate still closes waits as long for the next', ()
 });
 
 test('with nowhere clear left, the gate opens at the place furthest from the other ships', () => {
-  const small = { ...weightless, arena: { ...weightless.arena, width: 1200, height: 900 } }, w = four(undefined, small);
+  const small = { ...weightless, arena: { ...weightless.arena, width: 1200, height: 900 } },
+    w = four(undefined, small);
   lose(w, 1);
-  const at = [[0, 440], [0, 0], [590, 0], [590, 440]];
+  const at = [
+    [0, 440],
+    [0, 0],
+    [590, 0],
+    [590, 440],
+  ];
   w.ships.forEach((s, i) => Object.assign(s, { x: at[i][0], y: at[i][1], vx: 0, vy: 0 }));
   run(w, waitSeconds - openSeconds + 0.05);
   const [gate] = w.gates;
   assert.ok(gate && w.arena.distance(gate, w.centralBody) > w.centralBody.r + 300);
-  const room = (at: { x: number; y: number }) => Math.min(...w.ships.filter((s) => s.alive).map((s) => w.arena.distance(at, s)));
+  const room = (at: { x: number; y: number }) =>
+    Math.min(...w.ships.filter((s) => s.alive).map((s) => w.arena.distance(at, s)));
   let most = 0;
-  for (let u = 0; u < 1; u += 0.02) for (let v = 0; v < 1; v += 0.02) {
-    const at = w.arena.pointAt(u, v);
-    if (w.arena.distance(at, w.centralBody) > w.centralBody.r + 330) most = Math.max(most, room(at));
-  }
+  for (let u = 0; u < 1; u += 0.02)
+    for (let v = 0; v < 1; v += 0.02) {
+      const at = w.arena.pointAt(u, v);
+      if (w.arena.distance(at, w.centralBody) > w.centralBody.r + 330) most = Math.max(most, room(at));
+    }
   assert.ok(most < 500, 'nowhere is clear');
   assert.ok(room(gate) > most * 0.9, `${room(gate)} from the nearest ship, of ${most}`);
 });
@@ -188,15 +239,23 @@ test('in an arena too small to keep away from the central body the gate still op
   assert.ok(w.arena.distance(w.gates[0], w.centralBody) > w.centralBody.r + w.gates[0].r);
 });
 
-test('where it opens hangs only on the match and the ship: a guest\'s guess at the fight has it in the same place', () => {
+test("where it opens hangs only on the match and the ship: a guest's guess at the fight has it in the same place", () => {
   const [a, b] = [four(), four()];
   b.rng(); // (its random numbers have gone another way)
-  for (const w of [a, b]) { lose(w, 2); run(w, waitSeconds - openSeconds + 0.1); }
+  for (const w of [a, b]) {
+    lose(w, 2);
+    run(w, waitSeconds - openSeconds + 0.1);
+  }
   assert.deepEqual([a.gates[0].x, a.gates[0].y], [b.gates[0].x, b.gates[0].y]);
 });
 
-test('a new ship can\'t be hurt for a moment, or until it uses an ability', () => {
-  const arrived = () => { const w = four(); lose(w, 0); run(w, waitSeconds + 0.05); return { w, s: w.ships[0] }; };
+test("a new ship can't be hurt for a moment, or until it uses an ability", () => {
+  const arrived = () => {
+    const w = four();
+    lose(w, 0);
+    run(w, waitSeconds + 0.05);
+    return { w, s: w.ships[0] };
+  };
   const { w, s } = arrived();
   run(w, guardSeconds - 0.15);
   w.damageShip(s, 3);
@@ -209,18 +268,24 @@ test('a new ship can\'t be hurt for a moment, or until it uses an ability', () =
   b.s.energy = 0;
   b.w.useAbility(b.s, 'secondary');
   b.w.damageShip(b.s, 3);
-  assert.equal(b.s.crew, b.s.crewMax, 'one it hasn\'t the energy for doesn\'t count');
+  assert.equal(b.s.crew, b.s.crewMax, "one it hasn't the energy for doesn't count");
   b.s.energy = b.s.cfg.energy.max;
   b.w.useAbility(b.s, 'secondary');
   b.w.damageShip(b.s, 3);
   assert.equal(b.s.crew, b.s.crewMax - 3);
 });
 
-test('holding a beam ends that moment too, and corrosion doesn\'t stick before', () => {
+test("holding a beam ends that moment too, and corrosion doesn't stick before", () => {
   const w = four([[byId('zealot_lantern')], [], [], []]);
   lose(w, 0);
   run(w, waitSeconds + 0.05);
-  const [s, other] = w.ships, shot = spawnProjectile(w, other, { x: 0, y: 900, angle: radians(0), ab: ability(TALON, 'secondary', 'projectile') });
+  const [s, other] = w.ships,
+    shot = spawnProjectile(w, other, {
+      x: 0,
+      y: 900,
+      angle: radians(0),
+      ab: ability(TALON, 'secondary', 'projectile'),
+    });
   shot.corrode = { damage: 1, ticks: 3, interval: 1 };
   afflict(w, s, shot);
   assert.equal(s.dots.length, 0);
@@ -231,11 +296,20 @@ test('holding a beam ends that moment too, and corrosion doesn\'t stick before',
   assert.equal(s.dots.length, 1);
 });
 
-test('a player\'s next ship fights for the same side', () => {
+test("a player's next ship fights for the same side", () => {
   const w = four(undefined, weightless, { sides: [0, 0, 1, 1] });
-  lose(w, 1); lose(w, 2);
+  lose(w, 1);
+  lose(w, 2);
   run(w, waitSeconds + 0.1);
-  assert.deepEqual(w.ships.map((s) => [s.nth, s.side]), [[0, 0], [1, 0], [1, 1], [0, 1]]);
+  assert.deepEqual(
+    w.ships.map((s) => [s.nth, s.side]),
+    [
+      [0, 0],
+      [1, 0],
+      [1, 1],
+      [0, 1],
+    ],
+  );
 });
 
 /** One against three, with only the one having a second ship, which has come through its gate. */
@@ -256,7 +330,8 @@ test('a side with a ship still to come is not out', () => {
 
 test('a player with no more ships gets no gate, and their side fights on with its others', () => {
   const w = oneAgainstThree();
-  lose(w, 1); lose(w, 2);
+  lose(w, 1);
+  lose(w, 2);
   run(w, 5);
   assert.deepEqual([w.gates.length, w.endTimer], [0, null]);
 });
@@ -275,7 +350,8 @@ function wonWithAGateOpen() {
   run(w, waitSeconds + 0.1);
   lose(w, 1);
   run(w, waitSeconds - 0.5);
-  const opening = w.gates.find((g) => g.t > 0)!, { t } = opening;
+  const opening = w.gates.find((g) => g.t > 0)!,
+    { t } = opening;
   lose(w, 0);
   run(w, 0.1);
   return { w, opening, t };
@@ -302,29 +378,63 @@ test('without more ships, a fight is what it was', () => {
 });
 
 test('a shot outlives the ship that fired it, in a copy of the world too', () => {
-  const w = four(), [owner] = w.ships;
-  const shot = spawnProjectile(w, owner, { x: 0, y: 900, angle: radians(0), ab: { ...ability(TALON, 'secondary', 'projectile'), homing: undefined, speed: 0, lifetime: 30 } });
+  const w = four(),
+    [owner] = w.ships;
+  const shot = spawnProjectile(w, owner, {
+    x: 0,
+    y: 900,
+    angle: radians(0),
+    ab: { ...ability(TALON, 'secondary', 'projectile'), homing: undefined, speed: 0, lifetime: 30 },
+  });
   lose(w, 0);
   run(w, waitSeconds + 0.1);
   assert.ok(shot.alive && !w.ships.includes(owner));
   const other = four();
   loadWorld(other, copy(saveWorld(w)));
-  assert.deepEqual([other.projectiles[0].owner.id, other.projectiles[0].owner.cfg, other.ships[0].cfg], [owner.id, TALON, MARLIN]);
+  assert.deepEqual(
+    [other.projectiles[0].owner.id, other.projectiles[0].owner.cfg, other.ships[0].cfg],
+    [owner.id, TALON, MARLIN],
+  );
 });
 
 test('a saved world with a ship or a gate that nobody has is refused', () => {
   const w = four();
   lose(w, 0);
   run(w, waitSeconds - 0.5);
-  const saved = saveWorld(w), broken = (change: (s: WorldState) => void) => { const s = copy(saved); change(s); return () => loadWorld(four(), s); };
+  const saved = saveWorld(w),
+    broken = (change: (s: WorldState) => void) => {
+      const s = copy(saved);
+      change(s);
+      return () => loadWorld(four(), s);
+    };
   assert.doesNotThrow(broken(() => {}));
-  for (const nth of [2, -1, 'length', 0.5, undefined]) assert.throws(broken((s) => { s.ships[1].nth = nth; }), /a ship nobody brought/, `${nth}`);
-  for (const player of [4, -1, 'length']) assert.throws(broken((s) => { s.gates[0].player = player; }), /a gate for nobody/, `${player}`);
-  assert.throws(broken((s) => { delete s.gates; }), /without its lists/);
+  for (const nth of [2, -1, 'length', 0.5, undefined])
+    assert.throws(
+      broken((s) => {
+        s.ships[1].nth = nth;
+      }),
+      /a ship nobody brought/,
+      `${nth}`,
+    );
+  for (const player of [4, -1, 'length'])
+    assert.throws(
+      broken((s) => {
+        s.gates[0].player = player;
+      }),
+      /a gate for nobody/,
+      `${player}`,
+    );
+  assert.throws(
+    broken((s) => {
+      delete s.gates;
+    }),
+    /without its lists/,
+  );
 });
 
 test('gates count among the things in a world, and in its fingerprint', () => {
-  const w = four(), bodies = w.bodies();
+  const w = four(),
+    bodies = w.bodies();
   lose(w, 0);
   run(w, waitSeconds - openSeconds + 0.1);
   assert.equal(w.bodies(), bodies + 1);
@@ -334,7 +444,9 @@ test('gates count among the things in a world, and in its fingerprint', () => {
 });
 
 test('the camera leaves a wreck behind once the fight goes on, and holds a gate that is opening', () => {
-  const w = four(), ids = () => framed(w).map((f) => f.id), [first, lost] = w.ships;
+  const w = four(),
+    ids = () => framed(w).map((f) => f.id),
+    [first, lost] = w.ships;
   lose(w, 1);
   run(w, 1);
   assert.ok(ids().includes(lost.id), 'its explosion is still seen');
@@ -348,11 +460,15 @@ test('the camera leaves a wreck behind once the fight goes on, and holds a gate 
   run(end, 3);
   lose(end, 3);
   run(end, 2);
-  assert.deepEqual(framed(end).map((f) => f.id), [first.id, end.ships[3].id]);
+  assert.deepEqual(
+    framed(end).map((f) => f.id),
+    [first.id, end.ships[3].id],
+  );
 });
 
 test('a cloaked enemy, however near, does not hide the others from who looks for the nearest', () => {
-  const w = four(), [me, near, far, further] = w.ships;
+  const w = four(),
+    [me, near, far, further] = w.ships;
   [me, near, far, further].forEach((s, i) => Object.assign(s, { x: i * 300 - 600, y: 900 }));
   assert.equal(w.enemyOf(me), near);
   near.cloak = 5;
@@ -367,14 +483,21 @@ test('in an endless fight whoever is lost comes back in the same ship, however o
     lose(w, 0);
     lose(w, 1);
     run(w, waitSeconds + 0.1);
-    assert.deepEqual(w.ships.map((s) => [s.cfg, s.alive, s.nth]), [[TALON, true, n], [RAIDER, true, n]]);
+    assert.deepEqual(
+      w.ships.map((s) => [s.cfg, s.alive, s.nth]),
+      [
+        [TALON, true, n],
+        [RAIDER, true, n],
+      ],
+    );
   }
   assert.deepEqual([w.over, w.endTimer], [false, null]);
 });
 
 /** A carrier with its drones out that has just been swapped for another ship, in an endless fight, and where and what it was. */
 function swapped() {
-  const carrier = ships.find((c) => c.primary?.type === 'summon' || c.secondary?.type === 'summon')!, slot = carrier.primary?.type === 'summon' ? 'primary' : 'secondary';
+  const carrier = ships.find((c) => c.primary?.type === 'summon' || c.secondary?.type === 'summon')!,
+    slot = carrier.primary?.type === 'summon' ? 'primary' : 'secondary';
   const w = new World(weightless, [carrier, RAIDER], { seed: 3, endless: true });
   w.useAbility(w.ships[0], slot);
   run(w, 0.5);
@@ -423,10 +546,12 @@ test('a ship swapped while its player waits for the gate is the one that comes t
 });
 
 test('in an endless fight a new ship sets off on an orbit, as at the start: nobody may be there to brake it', () => {
-  const w = new World(calm, [TALON, RAIDER], { seed: 3, endless: true }), start = speedOf(w.ships[1]);
+  const w = new World(calm, [TALON, RAIDER], { seed: 3, endless: true }),
+    start = speedOf(w.ships[1]);
   lose(w, 1);
   while (!w.ships[1].alive) w.step([]);
-  const s = w.ships[1], out = w.arena.distance(s, w.centralBody);
+  const s = w.ships[1],
+    out = w.arena.distance(s, w.centralBody);
   assert.ok(start > 0);
   // (It has been pulled at for a part of a step at most.)
   assert.ok(Math.abs(speedOf(s) - Math.sqrt(w.GM / out)) < 1, `${speedOf(s)} at ${out}`);
@@ -438,7 +563,8 @@ test('a gate that is open already fits the ship swapped in for the one it opened
   const w = new World(weightless, [byId('iron_swarm'), RAIDER], { seed: 3, endless: true });
   lose(w, 0);
   run(w, waitSeconds - 0.5);
-  const [{ id, r, x, y, t }] = w.gates, wedge = byId('dominion_wedge');
+  const [{ id, r, x, y, t }] = w.gates,
+    wedge = byId('dominion_wedge');
   swapShip(w, 0, wedge);
   assert.equal(w.gates.length, 1);
   const [gate] = w.gates;
@@ -447,9 +573,14 @@ test('a gate that is open already fits the ship swapped in for the one it opened
 });
 
 test('in an endless fight mines go with the ship that laid them, swapped or lost', () => {
-  const leech = byId('mine_layer'), slot = leech.primary?.type === 'projectile' && !leech.primary.lifetime ? 'primary' : 'secondary';
+  const leech = byId('mine_layer'),
+    slot = leech.primary?.type === 'projectile' && !leech.primary.lifetime ? 'primary' : 'secondary';
   const w = new World(weightless, [leech, RAIDER], { seed: 3, endless: true });
-  const lay = () => { w.useAbility(w.ships[0], slot); run(w, 0.1); return w.projectiles.filter((p) => p.alive).length; };
+  const lay = () => {
+    w.useAbility(w.ships[0], slot);
+    run(w, 0.1);
+    return w.projectiles.filter((p) => p.alive).length;
+  };
   assert.equal(lay(), 1);
   swapShip(w, 0, leech);
   run(w, 0.1);
@@ -465,10 +596,22 @@ test('no gate opens on a singularity', () => {
     const w = four();
     lose(w, 1);
     run(w, waitSeconds - openSeconds - 0.05);
-    if (hole) { openWell(w, spawnProjectile(w, w.ships[0], { ...hole, angle: radians(0), speed: 0, ab: ability(byId('singularity_frigate'), 'secondary', 'projectile') })); w.wells[0].GM = 0; }
+    if (hole) {
+      openWell(
+        w,
+        spawnProjectile(w, w.ships[0], {
+          ...hole,
+          angle: radians(0),
+          speed: 0,
+          ab: ability(byId('singularity_frigate'), 'secondary', 'projectile'),
+        }),
+      );
+      w.wells[0].GM = 0;
+    }
     run(w, 0.1);
     return { w, x: w.gates[0].x, y: w.gates[0].y };
   };
-  const { x, y } = opensAt(), other = opensAt({ x, y });
+  const { x, y } = opensAt(),
+    other = opensAt({ x, y });
   assert.ok(other.w.clearOfBodies(other, MARLIN.radius), `${other.x}, ${other.y}`);
 });

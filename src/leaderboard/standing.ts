@@ -4,7 +4,13 @@
 import { LISTED, type ShownRun } from './sent-run.ts';
 
 /** A line of the list around the place: `mine` is the run that was just finished. */
-export interface Neighbour { place: number; name: string; ship: string; points: number; mine: boolean }
+export interface Neighbour {
+  place: number;
+  name: string;
+  ship: string;
+  points: number;
+  mine: boolean;
+}
 
 export type Standing =
   /** It would be on the list, between these. */
@@ -18,7 +24,12 @@ export type Standing =
  * `runs`: the list as it was when the run ended, best first. `run`: the one just finished.
  * `daily`: a day's list, on which only a name's best run stands; `name`: this player's, or ''.
  */
-export function standingOf(runs: readonly ShownRun[], run: { ship: string; points: number }, daily: boolean, name: string): Standing {
+export function standingOf(
+  runs: readonly ShownRun[],
+  run: { ship: string; points: number },
+  daily: boolean,
+  name: string,
+): Standing {
   // (As the service tells players apart, whoever's browser a run came from.)
   const own = (r: ShownRun) => !!name && folded(r.name) === folded(name);
   let others = runs;
@@ -28,14 +39,24 @@ export function standingOf(runs: readonly ShownRun[], run: { ship: string; point
     others = others.filter((r) => !own(r));
   }
   // (Of equals, the one that came first stands higher.)
-  const above = others.filter((r) => r.points >= run.points).length, place = above + 1;
+  const above = others.filter((r) => r.points >= run.points).length,
+    place = above + 1;
   if (place > LISTED) return { short: others[LISTED - 1].points + 1 - run.points };
-  const row = (r: ShownRun, at: number): Neighbour => ({ place: at, name: r.name, ship: r.ship, points: r.points, mine: false });
-  return { place, rows: [
-    ...(above ? [row(others[above - 1], above)] : []),
-    { place, name, ship: run.ship, points: run.points, mine: true },
-    ...(others[above] && place < LISTED ? [row(others[above], place + 1)] : []),
-  ] };
+  const row = (r: ShownRun, at: number): Neighbour => ({
+    place: at,
+    name: r.name,
+    ship: r.ship,
+    points: r.points,
+    mine: false,
+  });
+  return {
+    place,
+    rows: [
+      ...(above ? [row(others[above - 1], above)] : []),
+      { place, name, ship: run.ship, points: run.points, mine: true },
+      ...(others[above] && place < LISTED ? [row(others[above], place + 1)] : []),
+    ],
+  };
 }
 
 /** A name as the service's database compares them: it takes only the ASCII letters for the same in either case. */
@@ -43,6 +64,7 @@ const folded = (name: string): string => name.replace(/[A-Z]+/g, (letters) => le
 
 /** 1st, 2nd, 3rd, 4th... */
 export function ordinal(n: number): string {
-  const tens = n % 100, ones = n % 10;
-  return `${n}${tens > 10 && tens < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][ones] ?? 'th'}`;
+  const tens = n % 100,
+    ones = n % 10;
+  return `${n}${tens > 10 && tens < 14 ? 'th' : (['th', 'st', 'nd', 'rd'][ones] ?? 'th')}`;
 }

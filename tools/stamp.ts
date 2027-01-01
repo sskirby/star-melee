@@ -34,7 +34,8 @@ export type Stamp = keyof typeof WORDS;
 const start = (stamp: Stamp) => `**${WORDS[stamp]}** at `;
 
 /** Whether a line is a stamp of this kind, for any commit. */
-const isStamp = (line: string, stamp: Stamp) => line.startsWith(start(stamp)) && /^[0-9a-f]{40}: /.test(line.slice(start(stamp).length));
+const isStamp = (line: string, stamp: Stamp) =>
+  line.startsWith(start(stamp)) && /^[0-9a-f]{40}: /.test(line.slice(start(stamp).length));
 
 /** Whether a PR description has this stamp for this commit. */
 export function hasStamp(body: string, stamp: Stamp, commit: string): boolean {
@@ -43,18 +44,26 @@ export function hasStamp(body: string, stamp: Stamp, commit: string): boolean {
 
 /** The commit that both stamps of a PR description are for, if they are for the same one. */
 export function stampedCommit(body: string): string | undefined {
-  const at = body.split(/\r?\n/).find((line) => isStamp(line, 'review'))?.slice(start('review').length).slice(0, 40);
+  const at = body
+    .split(/\r?\n/)
+    .find((line) => isStamp(line, 'review'))
+    ?.slice(start('review').length)
+    .slice(0, 40);
   return at && hasStamp(body, 'verify', at) ? at : undefined;
 }
 
 /** The commit (its first digits) that a PR's stamps were given for, if the merge queue made its last commit, `head`, by rebasing that. */
 export const stampedBefore = (body: string, head: string): string | undefined =>
-  body.split(/\r?\n/).find((line) => line.startsWith(`${start('review')}${head}: `))?.match(/ \(Done at ([0-9a-f]{7}); since then the merge queue /)?.[1];
+  body
+    .split(/\r?\n/)
+    .find((line) => line.startsWith(`${start('review')}${head}: `))
+    ?.match(/ \(Done at ([0-9a-f]{7}); since then the merge queue /)?.[1];
 
 /** The description with this stamp, in place of an older one of its kind or as a new paragraph at the top. */
 export function withStamp(body: string, stamp: Stamp, commit: string, note: string): string {
   const stamped = `${start(stamp)}${commit}: ${note.replace(/\s+/g, ' ').trim()}`;
-  const lines = body.split(/\r?\n/), old = lines.findIndex((line) => isStamp(line, stamp));
+  const lines = body.split(/\r?\n/),
+    old = lines.findIndex((line) => isStamp(line, stamp));
   if (old < 0) return `${stamped}\n\n${body}`;
   lines[old] = stamped;
   return lines.join('\n');
@@ -70,9 +79,18 @@ export function carried(body: string, from: string, to: string, main: string, se
     const line = body.split(/\r?\n/).find((l) => l.startsWith(`${start(stamp)}${from}: `));
     if (line === undefined) continue;
     // Of a stamp that has moved before, the commit it was first given for stays, and so does what was settled then.
-    const [, note, at, before = ''] = /^(.*?)(?: \(Done at ([0-9a-f]{7}); since then the merge queue brought in main, up to [0-9a-f]{7}(.*)\.\))?$/.exec(line.slice(start(stamp).length + from.length + 2))!;
-    const about = (s: string) => s.split(' is ')[0], kept = before.split('; ').filter((s) => s && !settled.some((n) => about(n) === about(s)));
-    out = withStamp(out, stamp, to, `${note} (Done at ${at ?? from.slice(0, 7)}; since then the merge queue brought in main, up to ${main.slice(0, 7)}${[...kept, ...settled].map((s) => `; ${s}`).join('')}.)`);
+    const [, note, at, before = ''] =
+      /^(.*?)(?: \(Done at ([0-9a-f]{7}); since then the merge queue brought in main, up to [0-9a-f]{7}(.*)\.\))?$/.exec(
+        line.slice(start(stamp).length + from.length + 2),
+      )!;
+    const about = (s: string) => s.split(' is ')[0],
+      kept = before.split('; ').filter((s) => s && !settled.some((n) => about(n) === about(s)));
+    out = withStamp(
+      out,
+      stamp,
+      to,
+      `${note} (Done at ${at ?? from.slice(0, 7)}; since then the merge queue brought in main, up to ${main.slice(0, 7)}${[...kept, ...settled].map((s) => `; ${s}`).join('')}.)`,
+    );
   }
   return out;
 }
@@ -81,24 +99,34 @@ export function carried(body: string, from: string, to: string, main: string, se
 export function missing(body: string, commit: string, reviews: Review[]): string[] {
   const out: string[] = [];
   if (!reviews.some(isReview)) out.push('no review that starts "Adversarial review"');
-  for (const stamp of ['review', 'verify'] as const) if (!hasStamp(body, stamp, commit)) out.push(`no "${WORDS[stamp]}" stamp for ${commit.slice(0, 7)}`);
+  for (const stamp of ['review', 'verify'] as const)
+    if (!hasStamp(body, stamp, commit)) out.push(`no "${WORDS[stamp]}" stamp for ${commit.slice(0, 7)}`);
   return out;
 }
 
 /** The status that shows this on the commit. GitHub takes at most 140 characters of description. */
 export const statusFor = (lacks: string[]): { state: 'success' | 'pending'; description: string } =>
-  lacks.length ? { state: 'pending', description: `Waiting: ${lacks.join('; ')}` } : { state: 'success', description: 'Both stamps are there' };
+  lacks.length
+    ? { state: 'pending', description: `Waiting: ${lacks.join('; ')}` }
+    : { state: 'success', description: 'Both stamps are there' };
 
 /** Something posted on GitHub, and what its author is to the repository. */
-export interface Review { body: string; author_association: string }
+export interface Review {
+  body: string;
+  author_association: string;
+}
 
 /** Whether whoever wrote this belongs to the project: anyone can open a PR here and post on it. */
-export const byUs = (x: { author_association: string }): boolean => ['OWNER', 'MEMBER', 'COLLABORATOR'].includes(x.author_association);
+export const byUs = (x: { author_association: string }): boolean =>
+  ['OWNER', 'MEMBER', 'COLLABORATOR'].includes(x.author_association);
 
 /** Whether a review posted on a PR is one of /adversarial-review's. */
-export function isReview(r: Review): boolean { return byUs(r) && /^\W*adversarial review/i.test(r.body); }
+export function isReview(r: Review): boolean {
+  return byUs(r) && /^\W*adversarial review/i.test(r.body);
+}
 
-const run = (cmd: string, ...args: string[]): string => execFileSync(cmd, args, { ...(cmd === 'gh' && GH_FROM), encoding: 'utf8' }).trim();
+const run = (cmd: string, ...args: string[]): string =>
+  execFileSync(cmd, args, { ...(cmd === 'gh' && GH_FROM), encoding: 'utf8' }).trim();
 
 function fail(why: string): never {
   console.error(why);
@@ -108,19 +136,39 @@ function fail(why: string): never {
 function main([what, number, ...words]: string[]): void {
   const note = words.join(' ').trim();
   if (!/^\d+$/.test(number ?? '') || !(what === 'check' || ((what === 'review' || what === 'verify') && note))) {
-    fail('Usage: node tools/stamp.ts review|verify <PR number> "<what came of it, in a line>"\n       node tools/stamp.ts check <PR number> [--report]');
+    fail(
+      'Usage: node tools/stamp.ts review|verify <PR number> "<what came of it, in a line>"\n       node tools/stamp.ts check <PR number> [--report]',
+    );
   }
-  const pr = JSON.parse(run('gh', 'api', `${PULLS}/${number}`)) as { head: { sha: string }; body: string | null; author_association: string };
-  const commit = pr.head.sha, body = pr.body ?? '';
+  const pr = JSON.parse(run('gh', 'api', `${PULLS}/${number}`)) as {
+    head: { sha: string };
+    body: string | null;
+    author_association: string;
+  };
+  const commit = pr.head.sha,
+    body = pr.body ?? '';
   const reviews = JSON.parse(run('gh', 'api', `${PULLS}/${number}/reviews?per_page=100`)) as Review[];
 
   if (what === 'check') {
     // Whoever opened a PR can write anything in its description, stamps included.
-    if (!byUs(pr)) fail('This PR comes from outside the project, so its stamps prove nothing: the owner decides about it.');
+    if (!byUs(pr))
+      fail('This PR comes from outside the project, so its stamps prove nothing: the owner decides about it.');
     const lacks = missing(body, commit, reviews);
     if (note === '--report') {
       const { state, description } = statusFor(lacks);
-      run('gh', 'api', '-X', 'POST', `${REPO}/statuses/${commit}`, '-f', `context=${STAMPS}`, '-f', `state=${state}`, '-f', `description=${description}`);
+      run(
+        'gh',
+        'api',
+        '-X',
+        'POST',
+        `${REPO}/statuses/${commit}`,
+        '-f',
+        `context=${STAMPS}`,
+        '-f',
+        `state=${state}`,
+        '-f',
+        `description=${description}`,
+      );
       console.log(`${commit.slice(0, 7)}: ${state}. ${description}.`);
       return;
     }
@@ -132,10 +180,15 @@ function main([what, number, ...words]: string[]): void {
   // The stamp is for what is on GitHub, so that has to be what was looked at here.
   if (run('git', 'status', '--porcelain')) fail('There are uncommitted changes here: commit and push them first.');
   const here = run('git', 'rev-parse', 'HEAD');
-  if (here !== commit) fail(`The PR's last commit is ${commit.slice(0, 7)}, but ${here.slice(0, 7)} is checked out here: push, or git pull --rebase, first.`);
-  if (stamp === 'review' && !reviews.some(isReview)) fail('No review that starts with "Adversarial review" is posted on the PR (/adversarial-review, step 4).');
+  if (here !== commit)
+    fail(
+      `The PR's last commit is ${commit.slice(0, 7)}, but ${here.slice(0, 7)} is checked out here: push, or git pull --rebase, first.`,
+    );
+  if (stamp === 'review' && !reviews.some(isReview))
+    fail('No review that starts with "Adversarial review" is posted on the PR (/adversarial-review, step 4).');
   const stamped = withStamp(body, stamp, commit, note);
-  if (stamped === body) fail('The description already has exactly this stamp. To repeat the check, word the stamp differently.');
+  if (stamped === body)
+    fail('The description already has exactly this stamp. To repeat the check, word the stamp differently.');
   run('gh', 'api', '-X', 'PATCH', `${PULLS}/${number}`, '-f', `body=${stamped}`);
   console.log(`Stamped ${commit.slice(0, 7)}: ${WORDS[stamp].toLowerCase()}.`);
 }

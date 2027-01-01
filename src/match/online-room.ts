@@ -16,18 +16,32 @@ export type BrokerState = 'lost' | 'back' | 'gone';
 export const DIALOG_GRACE_SECONDS = 1;
 
 /** The connection to the other browser (Channel, src/online/net.ts). Here it is only passed on. */
-export interface Link { send(msg: never): void; close(): void; onMessage(msg: never): void; onClose(): void }
+export interface Link {
+  send(msg: never): void;
+  close(): void;
+  onMessage(msg: never): void;
+  onClose(): void;
+}
 
 /** The ticks of the fight, the same on every screen (HostTicks). */
-interface FightTicks { request: 'pause' | 'resume' | null; flush(): void }
+interface FightTicks {
+  request: 'pause' | 'resume' | null;
+  flush(): void;
+}
 
 /** An online game that we are in. What each of these is: OnlineSession (src/online/online.ts). */
 export interface OnlineRoom extends SeatingRoom {
   readonly link: Link;
   readonly code: string;
   readonly flies: number;
-  readonly melee: SeatingRoom['melee'] & { readonly seatIds: string[] } | null;
-  readonly gauntlet: { readonly alone: boolean; readonly wingman: number | null; choose(index: number): void; inputsAlone(): Input[]; fightOver(run: CoopRun): void };
+  readonly melee: (SeatingRoom['melee'] & { readonly seatIds: string[] }) | null;
+  readonly gauntlet: {
+    readonly alone: boolean;
+    readonly wingman: number | null;
+    choose(index: number): void;
+    inputsAlone(): Input[];
+    fightOver(run: CoopRun): void;
+  };
   readonly work: { run<T>(part: () => T): T; check(): void };
   readonly pace: { readonly waitShown: number };
   readonly start?: { readonly countdown: number; readonly pilots?: readonly { readonly human: boolean }[] };
@@ -41,7 +55,12 @@ export interface OnlineRoom extends SeatingRoom {
   readonly gone: boolean;
   readonly closed: boolean;
   hostTicks: FightTicks | null;
-  ahead: { readonly truth: World; readonly world: World; coast(dt: number, check: () => void): void; confirmed(ev: SimEvent): void } | null;
+  ahead: {
+    readonly truth: World;
+    readonly world: World;
+    coast(dt: number, check: () => void): void;
+    confirmed(ev: SimEvent): void;
+  } | null;
   meleeNext: boolean;
   hostTweaks?: number;
   begin(): void;

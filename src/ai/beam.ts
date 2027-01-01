@@ -28,20 +28,34 @@ export const beam: AbilityRules<BeamAbility> = {
 
 /** Fire a beam? */
 function wantBeam(pilot: AIPilot, ab: BeamAbility, sit: Situation, affordable: boolean): boolean {
-  const w = pilot.world, s = pilot.ship;
+  const w = pilot.world,
+    s = pilot.ship;
   const { enemy, target } = sit;
   if (ab.firesOnRelease) return wantHeldBeam(pilot, ab, sit, affordable);
   if (ab.autoAim) {
     // (Asteroids alone aren't worth the energy: one that we would hit is for avoidAsteroids, which fires only at one ahead.
     // The one to keep off a ship that we protect is: that is our `enemy` then. A mine that would catch us in its blast isn't,
     // nor is a platform that is nobody's: it fires at the enemy too.)
-    const targets = affordable ? w.autoTargets(s, ab).filter((t) => (t.kind !== 'asteroid' || t.id === enemy?.id) && !(t.kind === 'platform' && isNeutral(t)) && !(t.kind === 'mine' && w.arena.distance(s, t) <= t.spec.blast + s.r) && !stopsOnBody(w, s, ab.range, w.arena.bearing(s, t), t)) : [];
+    const targets = affordable
+      ? w
+          .autoTargets(s, ab)
+          .filter(
+            (t) =>
+              (t.kind !== 'asteroid' || t.id === enemy?.id) &&
+              !(t.kind === 'platform' && isNeutral(t)) &&
+              !(t.kind === 'mine' && w.arena.distance(s, t) <= t.spec.blast + s.r) &&
+              !stopsOnBody(w, s, ab.range, w.arena.bearing(s, t), t),
+          )
+      : [];
     // Beams for every shot cost the same for one as for ten, so they wait until a shot is about to hit, or is nearly close enough for its blast to.
     // Not for a mine, which may never come nearer, nor with a drone about: either way, the shots in range keep them off the enemy.
     if (ab.everyShot && targets[0]?.kind === 'projectile') {
       const shots = targets.filter((t) => t.kind === 'projectile');
-      return incoming(pilot, EVERY_SHOT_WARNING, shots) || shots.some((p) => p.triggerRadius > 0)
-        || w.drones.some((d) => isExposed(d) && d.owner.side !== s.side && w.arena.distance(s, d) - d.r <= ab.range);
+      return (
+        incoming(pilot, EVERY_SHOT_WARNING, shots) ||
+        shots.some((p) => p.triggerRadius > 0) ||
+        w.drones.some((d) => isExposed(d) && d.owner.side !== s.side && w.arena.distance(s, d) - d.r <= ab.range)
+      );
     }
     return targets.length > 0;
   }
@@ -53,27 +67,50 @@ function wantBeam(pilot: AIPilot, ab: BeamAbility, sit: Situation, affordable: b
 }
 
 /** A battery-draining superweapon waits for a full-ish battery. */
-function hasSuperweaponEnergy(pilot: AIPilot, ab: BeamAbility): boolean { return !ab.scalesWithEnergy || pilot.ship.energy >= pilot.ship.cfg.energy.max * pilot.cfg.superweaponCharge; }
+function hasSuperweaponEnergy(pilot: AIPilot, ab: BeamAbility): boolean {
+  return !ab.scalesWithEnergy || pilot.ship.energy >= pilot.ship.cfg.energy.max * pilot.cfg.superweaponCharge;
+}
 
 /** Start charging, or go on holding, a beam that fires when its key is let go? */
 function wantHeldBeam(pilot: AIPilot, ab: BeamAbility, sit: Situation, affordable: boolean): boolean {
-  const { charging } = pilot.ship, { enemy, target, distance } = sit;
+  const { charging } = pilot.ship,
+    { enemy, target, distance } = sit;
   // Once it is charged, hold it until it would hit, and not a shield.
-  if (charging?.ab === ab) return charging.t > 0 || !enemy || !target || (target === enemy && (guardLeft(enemy) > 0 || lightPasses(enemy))) || !wouldHit(pilot, ab, sit, target);
-  return affordable && !!enemy && hasSuperweaponEnergy(pilot, ab) && distance < ab.range * CHARGE_START_RANGES && sit.aimedWithin(CHARGE_START_AIM);
+  if (charging?.ab === ab)
+    return (
+      charging.t > 0 ||
+      !enemy ||
+      !target ||
+      (target === enemy && (guardLeft(enemy) > 0 || lightPasses(enemy))) ||
+      !wouldHit(pilot, ab, sit, target)
+    );
+  return (
+    affordable &&
+    !!enemy &&
+    hasSuperweaponEnergy(pilot, ab) &&
+    distance < ab.range * CHARGE_START_RANGES &&
+    sit.aimedWithin(CHARGE_START_AIM)
+  );
 }
 
 /** Would this beam, fired now, hit our target? */
 function wouldHit(pilot: AIPilot, ab: BeamAbility, sit: Situation, target: Target): boolean {
-  const w = pilot.world, s = pilot.ship, { distance } = sit;
+  const w = pilot.world,
+    s = pilot.ship,
+    { distance } = sit;
   const reach = beamReach(ab.look, ab.width ?? 3, distance - s.r, ab.range); // a tendril's writhing band is wider than its line
-  const tolerance = ab.sweepArc ? toRadians(degrees(ab.sweepArc / 2)) : sit.hitTolerance(pilot.minimumAim.beam, sit.enemy!.r + reach);
+  const tolerance = ab.sweepArc
+    ? toRadians(degrees(ab.sweepArc / 2))
+    : sit.hitTolerance(pilot.minimumAim.beam, sit.enemy!.r + reach);
   const hidden = ab.sweepArc ? behindBody(w, s, ab.range, target) : stopsOnBody(w, s, ab.range, s.angle, target);
   return distance < abilityRange(pilot.ship, ab) + sit.enemy!.r && sit.aimedWithin(tolerance) && !hidden;
 }
 
 /** Does this enemy have a drone or a shot near enough for lightning to arc on to from it? */
 function arcsOnFrom(pilot: AIPilot, enemy: Ship, range: number): boolean {
-  const w = pilot.world, s = pilot.ship;
-  return [...w.drones.filter(isExposed), ...w.projectiles.filter(isLoose)].some((e) => e.owner.side !== s.side && arcGap(w, enemy, e) < range);
+  const w = pilot.world,
+    s = pilot.ship;
+  return [...w.drones.filter(isExposed), ...w.projectiles.filter(isLoose)].some(
+    (e) => e.owner.side !== s.side && arcGap(w, enemy, e) < range,
+  );
 }

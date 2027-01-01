@@ -31,45 +31,95 @@ const fail = (message: string): never => {
 
 function readArguments() {
   try {
-    return parseArgs({ allowPositionals: true, options: { arenas: { type: 'string', default: '24' }, seed: { type: 'string' }, threads: { type: 'string', default: String(availableParallelism()) }, rated: { type: 'boolean', default: false }, mixed: { type: 'boolean', default: false }, logs: { type: 'boolean', default: false }, save: { type: 'string' } } });
-  } catch (e) { return fail((e as Error).message); }
+    return parseArgs({
+      allowPositionals: true,
+      options: {
+        arenas: { type: 'string', default: '24' },
+        seed: { type: 'string' },
+        threads: { type: 'string', default: String(availableParallelism()) },
+        rated: { type: 'boolean', default: false },
+        mixed: { type: 'boolean', default: false },
+        logs: { type: 'boolean', default: false },
+        save: { type: 'string' },
+      },
+    });
+  } catch (e) {
+    return fail((e as Error).message);
+  }
 }
 const { values, positionals } = readArguments();
 const wholeNumber = (name: 'arenas' | 'seed' | 'threads', least: number): number => {
-  const text = values[name] ?? '', n = Number(text);
-  return /^\d+$/.test(text) && Number.isSafeInteger(n) && n >= least ? n : fail(`--${name} must be a whole number, ${least} or more, not "${text}"`);
+  const text = values[name] ?? '',
+    n = Number(text);
+  return /^\d+$/.test(text) && Number.isSafeInteger(n) && n >= least
+    ? n
+    : fail(`--${name} must be a whole number, ${least} or more, not "${text}"`);
 };
-const arenas = wholeNumber('arenas', 1), seed = values.seed !== undefined ? wholeNumber('seed', 0) : values.rated ? randomInt(2 ** 32) : 1000, threads = wholeNumber('threads', 1);
+const arenas = wholeNumber('arenas', 1),
+  seed = values.seed !== undefined ? wholeNumber('seed', 0) : values.rated ? randomInt(2 ** 32) : 1000,
+  threads = wholeNumber('threads', 1);
 if (!positionals.length) fail('Which pilots? Give the files with their code, such as pilots/examples/hunter.js');
 
-const guests = await Promise.all(positionals.map(async (file): Promise<Entrant> => {
-  const short = (f: string) => path.basename(f, '.js');
-  // (By its whole path if another file has the same name.)
-  const name = positionals.filter((f) => short(f) === short(file)).length > 1 ? file : short(file);
-  try { return { name, code: await readFile(file, 'utf8') }; } catch (e) { return fail(`Can't read ${file}: ${(e as Error).message}`); }
-}));
-const entrants = [...guests, ...COMPUTERS], normal = entrants.findIndex((e) => e.skill === 'normal');
+const guests = await Promise.all(
+  positionals.map(async (file): Promise<Entrant> => {
+    const short = (f: string) => path.basename(f, '.js');
+    // (By its whole path if another file has the same name.)
+    const name = positionals.filter((f) => short(f) === short(file)).length > 1 ? file : short(file);
+    try {
+      return { name, code: await readFile(file, 'utf8') };
+    } catch (e) {
+      return fail(`Can't read ${file}: ${(e as Error).message}`);
+    }
+  }),
+);
+const entrants = [...guests, ...COMPUTERS],
+  normal = entrants.findIndex((e) => e.skill === 'normal');
 const ships = values.rated ? RATED_SHIPS : PRACTICE_SHIPS;
-const { results, disqualified } = await flyAll(entrants, schedule(entrants.length, values.mixed ? pairsOf(ships) : ships, arenas, seed), { threads });
+const { results, disqualified } = await flyAll(
+  entrants,
+  schedule(entrants.length, values.mixed ? pairsOf(ships) : ships, arenas, seed),
+  { threads },
+);
 
 const wide = Math.max(...entrants.map((e) => e.name.length));
-console.log(`${results.length} fights, with seed ${seed}, in ${[...new Set(results.map((r) => (r.otherShip ? `${r.ship} against ${r.otherShip}` : r.ship)))].join(', ')}. The computer pilot at Normal is rated 1000.\n\n${'pilot'.padEnd(wide)}  rating  95% between    points  fights  faults`);
+console.log(
+  `${results.length} fights, with seed ${seed}, in ${[...new Set(results.map((r) => (r.otherShip ? `${r.ship} against ${r.otherShip}` : r.ship)))].join(', ')}. The computer pilot at Normal is rated 1000.\n\n${'pilot'.padEnd(wide)}  rating  95% between    points  fights  faults`,
+);
 const ratings = rate(results, normal);
 for (const { entrant, rating, low, high, share, fights } of ratings) {
-  const faults = results.reduce((t, r) => t + (r.seats.includes(entrant) ? r.faults[r.seats.indexOf(entrant)].count : 0), 0);
-  console.log(`${entrants[entrant].name.padEnd(wide)}  ${rating.toFixed(0).padStart(6)}  ${`${low.toFixed(0)} - ${high.toFixed(0)}`.padStart(11)}  ${`${(share * 100).toFixed(0)}%`.padStart(8)}  ${String(fights).padStart(6)}  ${String(faults).padStart(6)}`);
+  const faults = results.reduce(
+    (t, r) => t + (r.seats.includes(entrant) ? r.faults[r.seats.indexOf(entrant)].count : 0),
+    0,
+  );
+  console.log(
+    `${entrants[entrant].name.padEnd(wide)}  ${rating.toFixed(0).padStart(6)}  ${`${low.toFixed(0)} - ${high.toFixed(0)}`.padStart(11)}  ${`${(share * 100).toFixed(0)}%`.padStart(8)}  ${String(fights).padStart(6)}  ${String(faults).padStart(6)}`,
+  );
 }
 for (const n of disqualified) console.log(`${entrants[n].name}: disqualified, as its code took far too long`);
 for (const [n, { name }] of guests.entries()) {
-  const mine = results.filter((r) => r.seats.includes(n)), at = (r: (typeof mine)[number]) => r.seats.indexOf(n);
+  const mine = results.filter((r) => r.seats.includes(n)),
+    at = (r: (typeof mine)[number]) => r.seats.indexOf(n);
   const bad = mine.find((r) => r.faults[at(r)].first);
   if (bad) console.log(`\n${name} went wrong, ${bad.faults[at(bad)].first}`);
-  if (values.logs && mine[0]) console.log(`\n${name} logged, against ${entrants[mine[0].seats[1 - at(mine[0])]].name}:\n${mine[0].logs[at(mine[0])].join('\n')}`);
+  if (values.logs && mine[0])
+    console.log(
+      `\n${name} logged, against ${entrants[mine[0].seats[1 - at(mine[0])]].name}:\n${mine[0].logs[at(mine[0])].join('\n')}`,
+    );
 }
 if (values.save) {
   const saved: SavedRatings = {
-    date: new Date().toISOString().slice(0, 10), balance: balanceOf(fileURLToPath(new URL('..', import.meta.url))), seed, fights: results.length, ...(values.mixed ? { mixed: true } : {}),
-    ratings: ratings.map(({ entrant, rating, low, high, share }) => ({ id: entrants[entrant].name, rating: Math.round(rating), low: Math.round(low), high: Math.round(high), share: Number(share.toFixed(3)) })),
+    date: new Date().toISOString().slice(0, 10),
+    balance: balanceOf(fileURLToPath(new URL('..', import.meta.url))),
+    seed,
+    fights: results.length,
+    ...(values.mixed ? { mixed: true } : {}),
+    ratings: ratings.map(({ entrant, rating, low, high, share }) => ({
+      id: entrants[entrant].name,
+      rating: Math.round(rating),
+      low: Math.round(low),
+      high: Math.round(high),
+      share: Number(share.toFixed(3)),
+    })),
   };
   await writeFile(values.save, `${JSON.stringify(saved, null, 2)}\n`);
 }

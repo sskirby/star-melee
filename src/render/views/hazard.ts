@@ -148,12 +148,18 @@ export class HazardView implements EntityView<Hazard> {
   reach: number;
 
   constructor(host: ViewHost, e: Hazard) {
-    const body = host.game.centralBody, radius = host.theme.centralBody.radius;
-    const flare = e.type === 'flare' ? body.solarFlares! : null, jets = e.type === 'jets' ? body.ionJets! : null;
+    const body = host.game.centralBody,
+      radius = host.theme.centralBody.radius;
+    const flare = e.type === 'flare' ? body.solarFlares! : null,
+      jets = e.type === 'jets' ? body.ionJets! : null;
     this.reach = reachIn(host.game.arena, flare?.reach ?? jets!.reach);
     this.u = {
       color: { value: new THREE.Color(e.color).multiplyScalar(1.3) },
-      time: { value: 0 }, phase: { value: 0 }, k: { value: 0 }, beat: { value: 0 }, front: { value: 0 },
+      time: { value: 0 },
+      phase: { value: 0 },
+      k: { value: 0 },
+      beat: { value: 0 },
+      front: { value: 0 },
       thick: { value: (flare?.thickness ?? 0) / this.reach },
       halfAngle: { value: flare ? toRadians(flare.spreadDegrees) / 2 : 0 },
       halfWidth: { value: (jets?.width ?? 0) / 2 / this.reach },
@@ -161,10 +167,17 @@ export class HazardView implements EntityView<Hazard> {
       // About two units wide, whatever the reach.
       line: { value: 2.5 / this.reach },
     };
-    this.obj = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
-      uniforms: this.u, vertexShader: VERTEX, fragmentShader: flare ? FLARE : JETS,
-      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    }));
+    this.obj = new THREE.Mesh(
+      new THREE.PlaneGeometry(2, 2),
+      new THREE.ShaderMaterial({
+        uniforms: this.u,
+        vertexShader: VERTEX,
+        fragmentShader: flare ? FLARE : JETS,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      }),
+    );
     this.obj.scale.setScalar(this.reach);
     this.obj.renderOrder = 3;
     host.root.add(this.obj);
@@ -174,15 +187,21 @@ export class HazardView implements EntityView<Hazard> {
     const u = this.u;
     u.time.value = world.time;
     u.phase.value = PHASE[e.phase];
-    u.k.value = e.phase === 'firing' && e.type === 'flare'
-      ? clamp01((e.front - world.centralBody.r) / (this.reach - world.centralBody.r))
-      : clamp01(1 - e.t / Math.max(e.duration, 1e-6));
-    u.beat.value = e.phase === 'warning' ? quickening(e.duration - e.t, Math.max(e.duration, 1e-6), WARNING_BEATS.start, WARNING_BEATS.end) : 0;
+    u.k.value =
+      e.phase === 'firing' && e.type === 'flare'
+        ? clamp01((e.front - world.centralBody.r) / (this.reach - world.centralBody.r))
+        : clamp01(1 - e.t / Math.max(e.duration, 1e-6));
+    u.beat.value =
+      e.phase === 'warning'
+        ? quickening(e.duration - e.t, Math.max(e.duration, 1e-6), WARNING_BEATS.start, WARNING_BEATS.end)
+        : 0;
     u.front.value = e.front / this.reach;
     // The body's own size comes from the match (the theme the view was built with may be the menu's).
     u.inner.value = world.centralBody.r / this.reach;
     this.obj.rotation.z = e.angle;
   }
 
-  dispose(): void { freeTree(this.obj); }
+  dispose(): void {
+    freeTree(this.obj);
+  }
 }

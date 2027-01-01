@@ -1,7 +1,16 @@
 // When the computer pilot fires, holds and lets go of a projectile weapon.
 
 import { clamp } from '../maths/util.ts';
-import { degrees, fromDegrees, normAngle, QUARTER_TURN, toRadians, within, type Degrees, type Radians } from '../maths/angles.ts';
+import {
+  degrees,
+  fromDegrees,
+  normAngle,
+  QUARTER_TURN,
+  toRadians,
+  within,
+  type Degrees,
+  type Radians,
+} from '../maths/angles.ts';
 import type { Ship, Point, Projectile } from '../sim/sim.ts';
 import type { Ability, ProjectileAbility, Slot } from '../config/types.ts';
 import type { Moving } from '../sim/entities.ts';
@@ -16,7 +25,17 @@ import { flyOn, shotLifetime } from '../sim/ships.ts';
 import { cos, hypot, sin } from '../maths/trig.ts';
 import type { AbilityRules } from './rule.ts';
 import type { Situation } from './situation.ts';
-import { CHARGE_START_RANGES, CHARGE_START_AIM, lasts, guardLeft, tripsFrom, burns, isBeam, dogfightDistance, abilityRange } from './weapons.ts';
+import {
+  CHARGE_START_RANGES,
+  CHARGE_START_AIM,
+  lasts,
+  guardLeft,
+  tripsFrom,
+  burns,
+  isBeam,
+  dogfightDistance,
+  abilityRange,
+} from './weapons.ts';
 import { hostileWithin, steers } from './threats.ts';
 import type { AIPilot } from './ai.ts';
 
@@ -61,7 +80,9 @@ const SPREAD_TOLERANCE_SHARE = 0.4;
 export const projectile: AbilityRules<ProjectileAbility> = {
   first: (pilot, ab, _, { slot, affordable }) => {
     const { ship: s, world: w } = pilot;
-    return ab.flakAtHome && !inRange(w, s, w.enemyOf(s), ab.range ?? 0) ? affordable && !s.prev[slot] && wantFlak(pilot, s.r + ab.flakAtHome * FLAK_SHARE) : undefined;
+    return ab.flakAtHome && !inRange(w, s, w.enemyOf(s), ab.range ?? 0)
+      ? affordable && !s.prev[slot] && wantFlak(pilot, s.r + ab.flakAtHome * FLAK_SHARE)
+      : undefined;
   },
   atTransport: (_, ab) => (ab.tether || ab.spawnAt === 'enemy' ? false : undefined),
   wasted: (pilot, ab, sit, { slot, guard, gap }) => {
@@ -79,7 +100,8 @@ export const projectile: AbilityRules<ProjectileAbility> = {
 
 /** Fire (or keep holding) a projectile weapon? */
 function wantShot(pilot: AIPilot, slot: Slot, ab: ProjectileAbility, sit: Situation, affordable: boolean): boolean {
-  const w = pilot.world, s = pilot.ship;
+  const w = pilot.world,
+    s = pilot.ship;
   const { enemy, distance } = sit;
   const range = abilityRange(s, ab);
   if (ab.holdCharge) {
@@ -88,7 +110,12 @@ function wantShot(pilot: AIPilot, slot: Slot, ab: ProjectileAbility, sit: Situat
       // Keep charging until it's worth it, then let go once lined up.
       if (!enemy) return false;
       const charged = charge.t / ab.holdCharge.maxTime;
-      return !(charged >= CHARGED_ENOUGH && sit.aimedWithin(sit.hitTolerance(pilot.minimumAim.chargedShot, enemy.r)) && distance < range && !stoppedByShield(pilot, ab, sit));
+      return !(
+        charged >= CHARGED_ENOUGH &&
+        sit.aimedWithin(sit.hitTolerance(pilot.minimumAim.chargedShot, enemy.r)) &&
+        distance < range &&
+        !stoppedByShield(pilot, ab, sit)
+      );
     }
     if (s.heldShot[slot]) return false;
     return affordable && !!enemy && distance < range * CHARGE_START_RANGES && sit.aimedWithin(CHARGE_START_AIM);
@@ -113,10 +140,17 @@ function wantShot(pilot: AIPilot, slot: Slot, ab: ProjectileAbility, sit: Situat
     return hostileWithin(pilot, range + WIDE_SHOT_MARGIN) || distance < range + enemy.r;
   }
   // A storm needn't hit: it is enough that it opens over the target.
-  const size = ab.zone ? enemy.r + ab.zone.radius * STORM_OPEN_SHARE : enemy.r, off = ab.zone && sit.stormOff !== undefined ? sit.stormOff : shotOff(pilot, ab, sit);
-  const tolerance = ab.homing ? HOMING_AIM : sit.hitTolerance(pilot.minimumAim.shot, size) + toRadians(ab.spread ?? degrees(0)) * SPREAD_TOLERANCE_SHARE;
+  const size = ab.zone ? enemy.r + ab.zone.radius * STORM_OPEN_SHARE : enemy.r,
+    off = ab.zone && sit.stormOff !== undefined ? sit.stormOff : shotOff(pilot, ab, sit);
+  const tolerance = ab.homing
+    ? HOMING_AIM
+    : sit.hitTolerance(pilot.minimumAim.shot, size) + toRadians(ab.spread ?? degrees(0)) * SPREAD_TOLERANCE_SHARE;
   if (hitsHarderSoon(pilot, distance) && s.energy < s.cfg.energy.max) return false; // the energy is worth more there, unless the battery is full
-  return distance < range && (within(off, tolerance) || (!!ab.aimsItself && enemy.cloak <= 0) || willTrip(pilot, ab, enemy)) && !bombsUs(pilot, ab, enemy);
+  return (
+    distance < range &&
+    (within(off, tolerance) || (!!ab.aimsItself && enemy.cloak <= 0) || willTrip(pilot, ab, enemy)) &&
+    !bombsUs(pilot, ab, enemy)
+  );
 }
 
 /**
@@ -132,14 +166,30 @@ export function reached(pilot: AIPilot, shot: Projectile, ab: ProjectileAbility,
   // (One that opens a well should hit: it does its damage then, and opens there anyway.)
   if (!ab.well && arena.distance(shot, target) <= near + target.r) return true;
   // (Past it: as near as it will come, if both keep drifting as they do now.)
-  const past = timeOfClosestApproach(arena.dx(shot, target), arena.dy(shot, target), target.vx - shot.vx, target.vy - shot.vy) <= 0;
+  const past =
+    timeOfClosestApproach(arena.dx(shot, target), arena.dy(shot, target), target.vx - shot.vx, target.vy - shot.vy) <=
+    0;
   // (Nor is a well past an enemy that draws away ahead of it: it would open on our own nose.)
-  return ab.well ? past && !within(normAngle(arena.bearing(shot, target) - courseOf(shot)), QUARTER_TURN) : !!ab.zone && past;
+  return ab.well
+    ? past && !within(normAngle(arena.bearing(shot, target) - courseOf(shot)), QUARTER_TURN)
+    : !!ab.zone && past;
 }
 
 /** Does this pilot lead with this gun by itself, whatever its nose is turned for? Only at a level that leads exactly, and for a gun that has to be pointed. (A storm's lead is every level's: Situation.stormOff.) */
 export function hasOwnLead(pilot: AIPilot, ab: Ability | undefined): ab is ProjectileAbility {
-  return pilot.level.leadsExactly && ab?.type === 'projectile' && !ab.homing && !ab.sides?.length && !ab.holdCharge && !ab.zone && !ab.orbit && !ab.aimsItself && !ab.triggerRadius && ab.spawnAt !== 'enemy' && !goesAllRound(ab);
+  return (
+    pilot.level.leadsExactly &&
+    ab?.type === 'projectile' &&
+    !ab.homing &&
+    !ab.sides?.length &&
+    !ab.holdCharge &&
+    !ab.zone &&
+    !ab.orbit &&
+    !ab.aimsItself &&
+    !ab.triggerRadius &&
+    ab.spawnAt !== 'enemy' &&
+    !goesAllRound(ab)
+  );
 }
 
 /** How far this gun is from where it should point: from its own lead, as its shots may be slower or faster than those of the weapon that the nose is turned for, or else from that one's. */
@@ -149,7 +199,8 @@ function shotOff(pilot: AIPilot, ab: ProjectileAbility, sit: Situation): Radians
 
 /** Are we on our way in, to change there to a mode that hits harder? */
 function hitsHarderSoon(pilot: AIPilot, distance: number): boolean {
-  const s = pilot.ship, change = abilityOfType(s.cfg, 'transform');
+  const s = pilot.ship,
+    change = abilityOfType(s.cfg, 'transform');
   return !!change && !s.mode && change.damageMultiplier > 1 && distance >= dogfightDistance(s);
 }
 
@@ -157,9 +208,13 @@ function hitsHarderSoon(pilot: AIPilot, distance: number): boolean {
 function rockWouldHit(pilot: AIPilot, ab: ProjectileAbility, enemy: Ship | null): boolean {
   if (!enemy || enemy.cloak > 0) return false;
   const w = pilot.world;
-  const rocks = whirledRocks(w, pilot.ship, ab), slowed = letGoShare(w, rocks);
+  const rocks = whirledRocks(w, pilot.ship, ab),
+    slowed = letGoShare(w, rocks);
   return rocks.some((a) => {
-    const dx = w.arena.dx(a, enemy), dy = w.arena.dy(a, enemy), rvx = enemy.vx - a.vx * slowed, rvy = enemy.vy - a.vy * slowed;
+    const dx = w.arena.dx(a, enemy),
+      dy = w.arena.dy(a, enemy),
+      rvx = enemy.vx - a.vx * slowed,
+      rvy = enemy.vy - a.vy * slowed;
     const t = timeOfClosestApproach(dx, dy, rvx, rvy);
     return t > 0 && t < ROCK_FLIGHT_MAX && separationAfter(dx, dy, rvx, rvy, t) < (a.r + enemy.r) * ROCK_AIM;
   });
@@ -169,23 +224,36 @@ function rockWouldHit(pilot: AIPilot, ab: ProjectileAbility, enemy: Ship | null)
 export function willTrip(pilot: AIPilot, ab: ProjectileAbility, enemy: Ship): boolean {
   const near = proximityOf(ab);
   if (!near || ab.homing || ab.drift) return false;
-  const w = pilot.world, s = pilot.ship, { arena } = w, step = BOMB_FORECAST_STEP;
-  const bomb = thrownNow(pilot, ab), us = { x: s.x, y: s.y, vx: s.vx, vy: s.vy }, them = { x: enemy.x, y: enemy.y, vx: enemy.vx, vy: enemy.vy }, falls = !pilot.isTransport(enemy);
+  const w = pilot.world,
+    s = pilot.ship,
+    { arena } = w,
+    step = BOMB_FORECAST_STEP;
+  const bomb = thrownNow(pilot, ab),
+    us = { x: s.x, y: s.y, vx: s.vx, vy: s.vy },
+    them = { x: enemy.x, y: enemy.y, vx: enemy.vx, vy: enemy.vy },
+    falls = !pilot.isTransport(enemy);
   for (let t = step; t < Math.min(shotLifetime(s, ab) || Infinity, BOMB_LOOK_AHEAD_MAX); t += step) {
     w.integrate(bomb, ab.gravity, step);
     flyOn(w, us, true, step);
     flyOn(w, them, falls, step);
     if (w.solidBodies().some((b) => lasts(b, t) && arena.touching({ ...bomb, r: ab.radius }, b))) return false;
     const clear = !ab.explode!.hurtsOwner || arena.distance(bomb, us) > ab.explode!.radius + s.r;
-    if (clear && t > w.game.combat.projectileArmTime && arena.distance(bomb, them) < (near + enemy.r) * TRIP_AIM) return true;
+    if (clear && t > w.game.combat.projectileArmTime && arena.distance(bomb, them) < (near + enemy.r) * TRIP_AIM)
+      return true;
   }
   return false;
 }
 
 /** Where a shot fired now would start, and how fast. (Takes it to leave the nose, straight ahead.) */
 function thrownNow(pilot: AIPilot, ab: ProjectileAbility): Moving & { speed: number } {
-  const s = pilot.ship, ownSpeed = ab.inheritVelocity ? ab.inheritFraction ?? 1 : 0;
-  return { ...pilot.world.arena.pointFrom(s, s.angle, s.r), vx: s.vx * ownSpeed + cos(s.angle) * ab.speed, vy: s.vy * ownSpeed + sin(s.angle) * ab.speed, speed: ab.speed };
+  const s = pilot.ship,
+    ownSpeed = ab.inheritVelocity ? (ab.inheritFraction ?? 1) : 0;
+  return {
+    ...pilot.world.arena.pointFrom(s, s.angle, s.r),
+    vx: s.vx * ownSpeed + cos(s.angle) * ab.speed,
+    vy: s.vy * ownSpeed + sin(s.angle) * ab.speed,
+    speed: ab.speed,
+  };
 }
 
 /**
@@ -195,22 +263,47 @@ function thrownNow(pilot: AIPilot, ab: ProjectileAbility): Moving & { speed: num
  */
 export function bombsUs(pilot: AIPilot, ab: ProjectileAbility, enemy: Ship): boolean {
   if (!ab.explode?.hurtsOwner) return false;
-  const w = pilot.world, s = pilot.ship, { arena } = w;
+  const w = pilot.world,
+    s = pilot.ship,
+    { arena } = w;
   const theirs = (b: { owner: Ship }) => b.owner.side !== s.side;
   const canBeShot = ab.shootable || ab.stoppedByShots;
-  const shots = w.projectiles.filter((p) => isLoose(p) && theirs(p) && (canBeShot || p.destroysProjectiles || (!ab.fuse && (p.shootable || p.stoppedByShots))));
+  const shots = w.projectiles.filter(
+    (p) =>
+      isLoose(p) &&
+      theirs(p) &&
+      (canBeShot || p.destroysProjectiles || (!ab.fuse && (p.shootable || p.stoppedByShots))),
+  );
   // A shot that steers comes for us, so it crosses the bomb's path.
-  if (shots.some(steers) || pilot.visibleEnemies().some((e) => gunsBear(pilot, e, e === enemy ? undefined : arena.distance(s, e) - ab.explode!.radius, !canBeShot))) return true;
+  if (
+    shots.some(steers) ||
+    pilot
+      .visibleEnemies()
+      .some((e) => gunsBear(pilot, e, e === enemy ? undefined : arena.distance(s, e) - ab.explode!.radius, !canBeShot))
+  )
+    return true;
 
   const bomb = thrownNow(pilot, ab);
   const us = { x: s.x, y: s.y, vx: s.vx, vy: s.vy };
-  const drifting = (b: Moving & { speed?: number }, r: number, falls: boolean, left = Infinity, ship = false) => ({ speed: b.speed, x: b.x, y: b.y, vx: b.vx, vy: b.vy, reach: r + ab.radius, falls, left, ship });
+  const drifting = (b: Moving & { speed?: number }, r: number, falls: boolean, left = Infinity, ship = false) => ({
+    speed: b.speed,
+    x: b.x,
+    y: b.y,
+    vx: b.vx,
+    vy: b.vy,
+    reach: r + ab.radius,
+    falls,
+    left,
+    ship,
+  });
   const inTheWay = [
     ...w.solidBodies().map((b) => drifting(b, b.r, false, b.kind === 'well' ? b.t : Infinity)),
     ...shots.map((p) => drifting(p, p.r + SHOT_TOUCH_ROOM, p.gravity, p.lifetime ? p.lifetime - p.age : Infinity)),
     ...w.zones.filter((z) => z.shredsShots && theirs(z)).map((z) => drifting(z, z.radius, false, z.t)),
     // A bomb on a timer flies on through these.
-    ...(ab.fuse ? [] : w.hostileTargets(s)).map((b) => drifting(b, b.r, b.kind === 'ship' || (b.kind === 'drone' && b.type === 'decoy'), Infinity, b.kind === 'ship')), // other drones fly
+    ...(ab.fuse ? [] : w.hostileTargets(s)).map((b) =>
+      drifting(b, b.r, b.kind === 'ship' || (b.kind === 'drone' && b.type === 'decoy'), Infinity, b.kind === 'ship'),
+    ), // other drones fly
     ...(ab.fuse ? [] : w.solidAsteroids()).map((a) => drifting(a, a.r, true)),
   ];
   const walls = w.walls.filter(theirs);
@@ -218,15 +311,23 @@ export function bombsUs(pilot: AIPilot, ab: ProjectileAbility, enemy: Ship): boo
   /** Do they touch within the next step? (A fast shot can be past it by the end of one.) */
   const meets = (b: (typeof inTheWay)[number], t: number) => {
     if (t > b.left) return false;
-    const dx = arena.dx(bomb, b), dy = arena.dy(bomb, b), rvx = b.vx - bomb.vx, rvy = b.vy - bomb.vy;
+    const dx = arena.dx(bomb, b),
+      dy = arena.dy(bomb, b),
+      rvx = b.vx - bomb.vx,
+      rvy = b.vy - bomb.vy;
     return separationAfter(dx, dy, rvx, rvy, clamp(timeOfClosestApproach(dx, dy, rvx, rvy), 0, step)) < b.reach;
   };
   const lookAhead = Math.min(shotLifetime(s, ab), BOMB_LOOK_AHEAD_MAX);
   for (let t = 0, stopped = false; t < lookAhead && !stopped; t += step) {
-    stopped = inTheWay.some((b) => meets(b, t)) || walls.some((wall) => t <= wall.t && wallDist(w, wall, bomb) < ab.radius + SHOT_TOUCH_ROOM);
+    stopped =
+      inTheWay.some((b) => meets(b, t)) ||
+      walls.some((wall) => t <= wall.t && wallDist(w, wall, bomb) < ab.radius + SHOT_TOUCH_ROOM);
     w.integrate(bomb, ab.gravity, step);
     flyOn(w, us, true, step);
-    for (const b of inTheWay) { if (b.ship) flyOn(w, b, b.falls, step); else w.integrate(b, b.falls, step); }
+    for (const b of inTheWay) {
+      if (b.ship) flyOn(w, b, b.falls, step);
+      else w.integrate(b, b.falls, step);
+    }
   }
   return arena.distance(bomb, us) < ab.explode.radius + s.r + OWN_BLAST_ROOM;
 }
@@ -235,9 +336,10 @@ export function bombsUs(pilot: AIPilot, ab: ProjectileAbility, enemy: Ship): boo
 function gunsBear(pilot: AIPilot, enemy: Ship, distance?: number, beamsOnly = false): boolean {
   const offNose = normAngle(pilot.world.arena.bearing(enemy, pilot.ship) - enemy.angle);
   const bears = (side: Degrees) => within(normAngle(offNose - toRadians(side)), GUNS_AWAY);
-  return ([enemy.cfg.primary, enemy.cfg.secondary]).some((ab) => {
+  return [enemy.cfg.primary, enemy.cfg.secondary].some((ab) => {
     if (beamsOnly && !isBeam(ab) && !burns(ab)) return false;
-    if (distance !== undefined && (ab?.type === 'area' ? ab.radius : abilityRange(enemy, ab) || -Infinity) < distance) return false;
+    if (distance !== undefined && (ab?.type === 'area' ? ab.radius : abilityRange(enemy, ab) || -Infinity) < distance)
+      return false;
     if (ab?.type === 'beam' && ab.autoAim) return true;
     if (ab?.type === 'area' && ab.subvert) return true; // it turns the bomb round
     if (ab?.type === 'projectile' && goesAllRound(ab)) return true;
@@ -247,8 +349,13 @@ function gunsBear(pilot: AIPilot, enemy: Ship, distance?: number, beamsOnly = fa
 
 /** Is there a shot or drone this near to clear away? (Not a claw: that is on its ship's chain.) */
 function wantFlak(pilot: AIPilot, within: number): boolean {
-  const w = pilot.world, s = pilot.ship, near = (e: Point) => w.arena.distance(s, e) < within;
-  return w.projectiles.some((p) => isLoose(p) && !p.tether && p.owner.side !== s.side && near(p)) || w.drones.some((d) => isExposed(d) && d.owner.side !== s.side && near(d));
+  const w = pilot.world,
+    s = pilot.ship,
+    near = (e: Point) => w.arena.distance(s, e) < within;
+  return (
+    w.projectiles.some((p) => isLoose(p) && !p.tether && p.owner.side !== s.side && near(p)) ||
+    w.drones.some((d) => isExposed(d) && d.owner.side !== s.side && near(d))
+  );
 }
 
 /** Would a shot at our target, this many seconds from now, do its harm while the enemy's shield is still up? (Not if we aim at a decoy.) */
@@ -256,7 +363,11 @@ function stoppedByShield(pilot: AIPilot, ab: ProjectileAbility, sit: Situation, 
   const { enemy, target } = sit;
   if (!enemy || ab.tether || ab.well) return false;
   // A bomb on a timer goes off at the end of it, whatever it meets.
-  if (ab.fuse || ab.spawnAt === 'enemy') return (target === enemy || ab.spawnAt === 'enemy') && guardLeft(enemy) > wait + (shotLifetime(pilot.ship, ab) || Infinity);
+  if (ab.fuse || ab.spawnAt === 'enemy')
+    return (
+      (target === enemy || ab.spawnAt === 'enemy') &&
+      guardLeft(enemy) > wait + (shotLifetime(pilot.ship, ab) || Infinity)
+    );
   return target === enemy && guardLeft(enemy) > wait + flightTime(pilot, ab, enemy);
 }
 
@@ -271,11 +382,15 @@ export function flightTime(pilot: AIPilot, ab: ProjectileAbility, enemy: Ship): 
 
 /** How long until a shot fired straight at this enemy is this near its hull. */
 function timeToReach(pilot: AIPilot, ab: ProjectileAbility, enemy: Ship, near: number): number {
-  const { arena } = pilot.world, s = pilot.ship;
-  const dx = arena.dx(s, enemy), dy = arena.dy(s, enemy), distance = Math.max(1, hypot(dx, dy));
+  const { arena } = pilot.world,
+    s = pilot.ship;
+  const dx = arena.dx(s, enemy),
+    dy = arena.dy(s, enemy),
+    distance = Math.max(1, hypot(dx, dy));
   const gap = Math.max(0, distance - s.r - enemy.r - near);
   const fleeing = speedToward(enemy.vx, enemy.vy, dx, dy, distance);
-  const launch = ab.speed + (ab.inheritVelocity ? speedToward(s.vx, s.vy, dx, dy, distance) * (ab.inheritFraction ?? 1) : 0);
+  const launch =
+    ab.speed + (ab.inheritVelocity ? speedToward(s.vx, s.vy, dx, dy, distance) * (ab.inheritFraction ?? 1) : 0);
   const engine = ab.homing ?? ab.drift;
   const start = ab.homing ? Math.min(launch, ab.homing.maxSpeed) : launch; // (a mine may start faster than its engine could push it)
   if (!engine || engine.acceleration <= 0 || start >= engine.maxSpeed) return gap / Math.max(1, start - fleeing);

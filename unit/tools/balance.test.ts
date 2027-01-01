@@ -8,9 +8,15 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { balanceOf } from '../../tools/balance.ts';
 
-const root = mkdtempSync(path.join(os.tmpdir(), 'star-balance-')), repo = path.join(root, 'repo');
+const root = mkdtempSync(path.join(os.tmpdir(), 'star-balance-')),
+  repo = path.join(root, 'repo');
 after(() => rmSync(root, { recursive: true, force: true }));
-const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...args], { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+const git = (...args: string[]) =>
+  execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...args], {
+    cwd: repo,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  }).trim();
 function commit(files: Record<string, unknown>): string {
   for (const [file, holds] of Object.entries(files)) {
     mkdirSync(path.dirname(path.join(repo, file)), { recursive: true });
@@ -20,14 +26,21 @@ function commit(files: Record<string, unknown>): string {
   git('commit', '-qm', 'x');
   return git('rev-parse', 'HEAD');
 }
-const SHIP = 'config/ships/a.json', GAME = 'config/game.json', FIGHTS = 'unit/golden/replays.json';
-const ship = { name: 'A', crew: 5, primary: { damage: 1, color: '#fff' } }, game = { arena: { width: 5 }, render: { bloom: 1 } };
+const SHIP = 'config/ships/a.json',
+  GAME = 'config/game.json',
+  FIGHTS = 'unit/golden/replays.json';
+const ship = { name: 'A', crew: 5, primary: { damage: 1, color: '#fff' } },
+  game = { arena: { width: 5 }, render: { bloom: 1 } };
 mkdirSync(repo);
 git('init', '-q', '-b', 'main');
 const first = commit({ [SHIP]: ship, [GAME]: game, 'config/gauntlet.json': { choices: 3 }, [FIGHTS]: '1' });
 const version = (at = 'HEAD') => balanceOf(repo, at, first);
 /** What this commit adds to the version. */
-const adds = (files: Record<string, unknown>) => { const was = version()!; commit(files); return version()! - was; };
+const adds = (files: Record<string, unknown>) => {
+  const was = version()!;
+  commit(files);
+  return version()! - was;
+};
 
 // One test for them all: counting the version runs git over the whole history, for a second or more at a time.
 test('the balance version goes up with each commit that changes the fights or the points, and with no other', () => {
@@ -35,7 +48,11 @@ test('the balance version goes up with each commit that changes the fights or th
   const shown = commit({ [FIGHTS]: '2' });
   assert.equal(version(), 1, 'the first change is the one that brought the version');
   assert.equal(adds({ 'src/ui/ui.tsx': 'x' }), 0);
-  assert.equal(adds({ [SHIP]: { ...ship, primary: { damage: 2, color: '#fff' } }, [FIGHTS]: '3' }), 1, 'one commit, one version');
+  assert.equal(
+    adds({ [SHIP]: { ...ship, primary: { damage: 2, color: '#fff' } }, [FIGHTS]: '3' }),
+    1,
+    'one commit, one version',
+  );
   const later = git('rev-parse', 'HEAD');
   assert.equal(adds({ [GAME]: { ...game, arena: { width: 6 } } }), 1);
   assert.equal(adds({ 'config/gauntlet.json': { choices: 4 } }), 1);
@@ -49,9 +66,38 @@ test('the balance version goes up with each commit that changes the fights or th
 });
 
 test('what is only seen, heard or read is no change of the balance', () => {
-  const looks = ['$schema', 'name', 'inspiration', 'role', 'description', 'icon', 'model', 'color', 'sound', 'shellScale', 'render', 'jokes', 'highlights', 'replaySeconds',
-    'names', 'palettes', 'nebulaPalettes', 'atmosphereColors', 'asteroidColors', 'cloudColor', 'clouds', 'land', 'iceCaps', 'glow', 'rings', 'rotationSpeed', 'towedCrew'];
-  const all = (value: number) => ({ [GAME]: { ...game, variety: { types: [Object.fromEntries(looks.map((key) => [key, value]))] } } });
+  const looks = [
+    '$schema',
+    'name',
+    'inspiration',
+    'role',
+    'description',
+    'icon',
+    'model',
+    'color',
+    'sound',
+    'shellScale',
+    'render',
+    'jokes',
+    'highlights',
+    'replaySeconds',
+    'names',
+    'palettes',
+    'nebulaPalettes',
+    'atmosphereColors',
+    'asteroidColors',
+    'cloudColor',
+    'clouds',
+    'land',
+    'iceCaps',
+    'glow',
+    'rings',
+    'rotationSpeed',
+    'towedCrew',
+  ];
+  const all = (value: number) => ({
+    [GAME]: { ...game, variety: { types: [Object.fromEntries(looks.map((key) => [key, value]))] } },
+  });
   assert.equal(adds(all(1)), 1, 'there is a kind of body');
   assert.equal(adds(all(2)), 0);
 });
@@ -65,35 +111,48 @@ test('a setting that only got a new name is no change of the balance', () => {
 
 // One test for these too: every count runs git over the whole history.
 test('a signature counts once a gauntlet can offer it, and the rest of the campaign never does', () => {
-  const campaign = (damage: number, rest = 1) => ({ 'config/campaign.json': { signatures: [{ ship: 'a', name: `A${rest}`, change: { damage } }], places: rest } });
+  const campaign = (damage: number, rest = 1) => ({
+    'config/campaign.json': { signatures: [{ ship: 'a', name: `A${rest}`, change: { damage } }], places: rest },
+  });
   assert.equal(adds(campaign(1)), 0);
   assert.equal(adds(campaign(2)), 0, 'no gauntlet has it yet');
   assert.equal(adds({ 'src/fight-setup/improvements.ts': 'x' }), 0);
   assert.equal(adds({ 'src/improvements.ts': 'x' }), 0, 'where it was before src/ had directories');
   assert.equal(adds({ 'config/gauntlet.json': { choices: 4, signature: 0.3 } }), 1);
   assert.equal(adds(campaign(3)), 1);
-  assert.equal(adds(campaign(3, 2)), 0, 'its name, and the galaxy\'s places');
+  assert.equal(adds(campaign(3, 2)), 0, "its name, and the galaxy's places");
   assert.equal(adds({ 'src/fight-setup/improvements.ts': 'y' }), 1);
 });
 
 // (One test, as above.)
 test('a mission counts once a gauntlet has a map, and so do the flagship and the gate of the campaign', () => {
-  const missions = (seconds: number, name = 'A', tow = 1) => ({ 'config/missions.json': { list: [{ id: 'storm', name, text: name, foe: name, seconds }], goals: { tow } } });
+  const missions = (seconds: number, name = 'A', tow = 1) => ({
+    'config/missions.json': { list: [{ id: 'storm', name, text: name, foe: name, seconds }], goals: { tow } },
+  });
   const campaign = (hp: number, places = 1) => ({ 'config/campaign.json': { flagship: { hp }, places } });
   commit({ ...missions(1), ...campaign(1) });
-  assert.equal(adds({ ...missions(2), ...campaign(2), 'src/gauntlet/gauntlet-map.ts': 'x', 'src/gauntlet-map.ts': 'x' }), 0, 'no gauntlet has them yet');
+  assert.equal(
+    adds({ ...missions(2), ...campaign(2), 'src/gauntlet/gauntlet-map.ts': 'x', 'src/gauntlet-map.ts': 'x' }),
+    0,
+    'no gauntlet has them yet',
+  );
   assert.equal(adds({ 'config/gauntlet.json': { choices: 4, signature: 0.3, missions: [] } }), 1);
   assert.equal(adds(missions(3)), 1);
   assert.equal(adds(missions(3, 'B')), 0, 'its name and words');
   assert.equal(adds(missions(3, 'B', 2)), 0, 'the goals of a melee');
   assert.equal(adds(campaign(3)), 1);
-  assert.equal(adds(campaign(3, 2)), 0, 'the galaxy\'s places');
+  assert.equal(adds(campaign(3, 2)), 0, "the galaxy's places");
   assert.equal(adds({ 'src/gauntlet/gauntlet-map.ts': 'y' }), 1);
 });
 
 /** The files of code that count, at their places before src/ had directories, and now. */
-const MOVED = [['src/gauntlet.ts', 'src/gauntlet/gauntlet.ts'], ['src/gauntlet-map.ts', 'src/gauntlet/gauntlet-map.ts'], ['src/gauntlet-fights.ts', 'src/gauntlet/gauntlet-fights.ts'],
-  ['src/upgrades.ts', 'src/fight-setup/upgrades.ts'], ['src/improvements.ts', 'src/fight-setup/improvements.ts']];
+const MOVED = [
+  ['src/gauntlet.ts', 'src/gauntlet/gauntlet.ts'],
+  ['src/gauntlet-map.ts', 'src/gauntlet/gauntlet-map.ts'],
+  ['src/gauntlet-fights.ts', 'src/gauntlet/gauntlet-fights.ts'],
+  ['src/upgrades.ts', 'src/fight-setup/upgrades.ts'],
+  ['src/improvements.ts', 'src/fight-setup/improvements.ts'],
+];
 /** Moves them all in one commit, from holding `was` to holding `is`, with `more` files changed, and gives what that adds. */
 function addedByMove(was: string, is: string, more: Record<string, string> = {}): number {
   git('rm', '-qr', '--ignore-unmatch', ...MOVED.flat());
@@ -103,7 +162,8 @@ function addedByMove(was: string, is: string, more: Record<string, string> = {})
   commit({ ...Object.fromEntries(MOVED.map(([, now]) => [now, is])), ...more });
   return version()! - before;
 }
-const CODE = "// See src/a.ts.\nimport { a } from './a.ts';\nconst rule = 1;\nconst id = 2;\n", ELSEWHERE = "// See src/b/a.ts.\nimport { a } from '../b/a.ts';\nconst rule = 1;\nconst id = 2;\n";
+const CODE = "// See src/a.ts.\nimport { a } from './a.ts';\nconst rule = 1;\nconst id = 2;\n",
+  ELSEWHERE = "// See src/b/a.ts.\nimport { a } from '../b/a.ts';\nconst rule = 1;\nconst id = 2;\n";
 
 // (One test, as above.)
 test('code that moves to a directory is a change of the balance only if a rule in it changes too', () => {
@@ -116,9 +176,13 @@ test('code that moves to a directory is a change of the balance only if a rule i
 });
 
 /** The formatter's settings and version, and another library's, before the commit that is looked at. */
-const ALONG = { 'biome.json': '{ "lineWidth": 100 }', 'package.json': '{\n"@biomejs/biome": "1.0.0",\n"three": "1.0.0"\n}' };
+const ALONG = {
+  'biome.json': '{ "lineWidth": 100 }',
+  'package.json': '{\n"@biomejs/biome": "1.0.0",\n"three": "1.0.0"\n}',
+};
 const NEW_SETTINGS = { 'biome.json': '{ "lineWidth": 120 }' };
-const NEW_FORMATTER = { 'package.json': ALONG['package.json'].replace('biome": "1', 'biome": "2') }, NEW_LIBRARY = { 'package.json': ALONG['package.json'].replace('three": "1', 'three": "2') };
+const NEW_FORMATTER = { 'package.json': ALONG['package.json'].replace('biome": "1', 'biome": "2') },
+  NEW_LIBRARY = { 'package.json': ALONG['package.json'].replace('three": "1', 'three": "2') };
 /** What a commit adds to the version that takes a rule's code from `was` to `is`, along with these other files. */
 function addedByCode(was: string, is: string, along: Record<string, unknown> = {}): number {
   const RULES = 'src/gauntlet/gauntlet.ts';
@@ -129,19 +193,26 @@ function addedByCode(was: string, is: string, along: Record<string, unknown> = {
   return balanceOf(repo, 'HEAD', before)! - 1;
 }
 const PACKED = 'type A = 1 | 2;\nconst worth = (n) => { return n && f(1, 2) };\n';
-const LAID_OUT = 'type A =\n  | 1\n  | 2;\nconst worth = (n) => {\n  return (\n    n &&\n    f(\n      1,\n      2,\n    )\n  );\n};\n';
+const LAID_OUT =
+  'type A =\n  | 1\n  | 2;\nconst worth = (n) => {\n  return (\n    n &&\n    f(\n      1,\n      2,\n    )\n  );\n};\n';
 
-test('code laid out anew by other settings of the formatter is no change of the balance', () => assert.equal(addedByCode(PACKED, LAID_OUT, NEW_SETTINGS), 0));
+test('code laid out anew by other settings of the formatter is no change of the balance', () =>
+  assert.equal(addedByCode(PACKED, LAID_OUT, NEW_SETTINGS), 0));
 
-test('code laid out anew by another version of the formatter is no change of the balance', () => assert.equal(addedByCode(PACKED, LAID_OUT, NEW_FORMATTER), 0));
+test('code laid out anew by another version of the formatter is no change of the balance', () =>
+  assert.equal(addedByCode(PACKED, LAID_OUT, NEW_FORMATTER), 0));
 
-test('a rule that changes along with the formatter counts', () => assert.equal(addedByCode(PACKED, LAID_OUT.replace('1,', '3,'), NEW_SETTINGS), 1));
+test('a rule that changes along with the formatter counts', () =>
+  assert.equal(addedByCode(PACKED, LAID_OUT.replace('1,', '3,'), NEW_SETTINGS), 1));
 
-const SUM = 'const sum = (a + b) * c;\n', OTHER_SUM = 'const sum = a + b * c;\n';
+const SUM = 'const sum = (a + b) * c;\n',
+  OTHER_SUM = 'const sum = a + b * c;\n';
 
-test('brackets that change a sum count while the formatter stays the same', () => assert.equal(addedByCode(SUM, OTHER_SUM), 1));
+test('brackets that change a sum count while the formatter stays the same', () =>
+  assert.equal(addedByCode(SUM, OTHER_SUM), 1));
 
-test('brackets that change a sum count when only another library is new', () => assert.equal(addedByCode(SUM, OTHER_SUM, NEW_LIBRARY), 1));
+test('brackets that change a sum count when only another library is new', () =>
+  assert.equal(addedByCode(SUM, OTHER_SUM, NEW_LIBRARY), 1));
 
 test('a branch merged with all its commits is one change', () => {
   const was = version()!;
@@ -162,23 +233,29 @@ test('without the whole history there is no version, rather than a wrong one', (
   assert.equal(balanceOf(root, 'HEAD', first), null, 'no repository');
 });
 
-test('a git that doesn\'t get to answer gives no verdict, rather than no version', () => {
-  const bin = path.join(root, 'bin'), fake = path.join(bin, 'git'), { PATH } = process.env;
+test("a git that doesn't get to answer gives no verdict, rather than no version", () => {
+  const bin = path.join(root, 'bin'),
+    fake = path.join(bin, 'git'),
+    { PATH } = process.env;
   mkdirSync(bin);
   try {
     writeFileSync(fake, '#!/bin/sh\nkill -9 $$\n', { mode: 0o755 });
     process.env.PATH = bin;
     assert.throws(() => version(), { signal: 'SIGKILL' }, 'stopped');
     chmodSync(fake, 0o644);
-    assert.throws(() => version(), /EACCES/, 'it couldn\'t start');
+    assert.throws(() => version(), /EACCES/, "it couldn't start");
     rmSync(fake);
     assert.equal(version(), null, 'without git there is nothing to ask again');
-  } finally { process.env.PATH = PATH; }
+  } finally {
+    process.env.PATH = PATH;
+  }
 });
 
 test('a copy of the game knows the version it was built with', async () => {
   Object.assign(globalThis, { __BALANCE__: 7 });
-  const built = await import(`../../src/browser/release.ts?${'built'}`) as typeof import('../../src/browser/release.ts');
+  const built = (await import(
+    `../../src/browser/release.ts?${'built'}`
+  )) as typeof import('../../src/browser/release.ts');
   delete (globalThis as { __BALANCE__?: number }).__BALANCE__;
   assert.equal(built.BALANCE, 7);
 });

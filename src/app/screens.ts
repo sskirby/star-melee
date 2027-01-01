@@ -22,4 +22,7 @@ export interface Hud {
 }
 
 /** Makes both for a game that is about to start. */
-export interface Screens { menus(game: Game): Ui; hud(game: Game): Hud }
+export interface Screens {
+  menus(game: Game): Ui;
+  hud(game: Game): Hud;
+}

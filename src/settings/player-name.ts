@@ -11,7 +11,23 @@ const MOST_READ = 200;
 /** Spaces of every kind, line breaks and tabs. */
 const SPACES = /\s+/gu;
 /** Scripts in which a joiner between two letters changes how they are written. */
-const JOINING = ['Arabic', 'Syriac', 'Devanagari', 'Bengali', 'Gurmukhi', 'Gujarati', 'Oriya', 'Tamil', 'Telugu', 'Kannada', 'Malayalam', 'Sinhala', 'Khmer'].map((s) => `\\p{Script=${s}}`).join('');
+const JOINING = [
+  'Arabic',
+  'Syriac',
+  'Devanagari',
+  'Bengali',
+  'Gurmukhi',
+  'Gujarati',
+  'Oriya',
+  'Tamil',
+  'Telugu',
+  'Kannada',
+  'Malayalam',
+  'Sinhala',
+  'Khmer',
+]
+  .map((s) => `\\p{Script=${s}}`)
+  .join('');
 /** An emoji, with its skin tone and what makes it a coloured picture. */
 const EMOJI = '\\p{Extended_Pictographic}[\\uFE0F\\p{Emoji_Modifier}]*';
 /**
@@ -19,11 +35,17 @@ const EMOJI = '\\p{Extended_Pictographic}[\\uFE0F\\p{Emoji_Modifier}]*';
  * character, blanks that don't count as spaces, and those with no meaning outside one font. The first group is what to
  * keep of them: joiners and the like where they belong. (No lookbehind, which older iPhones can't read.)
  */
-const UNSEEN = new RegExp(`(${EMOJI}\\u200D(?=\\p{Extended_Pictographic})|${EMOJI}|[0-9#*]\\uFE0F(?=\\u20E3)|[${JOINING}][\\u064B-\\u0655]?[\\u200C\\u200D](?=\\p{L}))|[\\p{Cc}\\p{Cf}\\p{Cs}\\p{Co}\\p{Default_Ignorable_Code_Point}\\u2800\\u{1D159}]`, 'gu');
+const UNSEEN = new RegExp(
+  `(${EMOJI}\\u200D(?=\\p{Extended_Pictographic})|${EMOJI}|[0-9#*]\\uFE0F(?=\\u20E3)|[${JOINING}][\\u064B-\\u0655]?[\\u200C\\u200D](?=\\p{L}))|[\\p{Cc}\\p{Cf}\\p{Cs}\\p{Co}\\p{Default_Ignorable_Code_Point}\\u2800\\u{1D159}]`,
+  'gu',
+);
 /** Accents piled on one letter, past the four that Burmese and Tibetan need: they would reach over the lines above. */
 const PILED = /(\p{M}{4})\p{M}+/gu;
 /** What must not be cut in two: a flag, an emoji of several, a letter with its marks. */
-const WHOLE = new RegExp(`\\p{Regional_Indicator}{2}|${EMOJI}(?:\\u200D${EMOJI})*|\\P{M}?[\\p{M}\\u200C\\u200D]*`, 'gu');
+const WHOLE = new RegExp(
+  `\\p{Regional_Indicator}{2}|${EMOJI}(?:\\u200D${EMOJI})*|\\P{M}?[\\p{M}\\u200C\\u200D]*`,
+  'gu',
+);
 const SEEN = /[\p{L}\p{N}\p{P}\p{S}]/u;
 /** What the game itself calls players ("You wins!" would read oddly). */
 const TAKEN = /^(you|(player|p) ?\d)$/i;
@@ -41,7 +63,12 @@ function start(text: string, most: number): string {
 }
 
 function tidy(text: string): string {
-  const seen = text.normalize('NFC').replace(SPACES, ' ').replace(UNSEEN, (_, kept?: string) => kept ?? '').normalize('NFC').replace(PILED, '$1');
+  const seen = text
+    .normalize('NFC')
+    .replace(SPACES, ' ')
+    .replace(UNSEEN, (_, kept?: string) => kept ?? '')
+    .normalize('NFC')
+    .replace(PILED, '$1');
   return start(seen.replace(SPACES, ' ').trim(), MAX_NAME).replace(/[\s\u200C\u200D]+$/u, '');
 }
 

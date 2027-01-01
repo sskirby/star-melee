@@ -12,21 +12,22 @@ import { battle } from '../sim/turncoat.set-up.ts';
 import { turned } from '../fight-setup/turncoat.set-up.ts';
 
 const loaded = loadConfig(readJson);
-const B = byId('chrome_raider'), C = byId('talon_interceptor');
+const B = byId('chrome_raider'),
+  C = byId('talon_interceptor');
 
-test('the flagship doesn\'t listen', () => {
+test("the flagship doesn't listen", () => {
   const w = battle([Campaign.start(campaignRules(loaded), loaded.ships, 1, loaded.gauntlet.upgrades).flagship, C]);
   assert.ok(w.ships[2].flagship);
   Object.assign(w.ships[3], { alive: false, crew: 0 });
   assert.ok(!canHelp(w, 'turncoat'));
 });
 
-test('for the enemy\'s fleet it is lost', () => {
+test("for the enemy's fleet it is lost", () => {
   const { w } = turned();
   assert.deepEqual(crewLeft(w, 1), [0, w.ships[3].crew, B.crew]);
 });
 
-test('it is none of the ark\'s fleet', () => {
+test("it is none of the ark's fleet", () => {
   const { w } = turned();
   assert.deepEqual([flewIn(w, 0), crewLeft(w, 0).length], [2, 2]);
 });

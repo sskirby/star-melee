@@ -13,13 +13,15 @@ const DAY_MS = 24 * 60 * 60_000;
 /** Visits are this many days old at most, by `age`: 0, 1, 2... The last is all that is older. */
 export const AGES = [7, 30, 90, Infinity] as const;
 /** How many balance versions are told apart, from the newest that has so many visits: a single made-up one doesn't count. The others are 0. */
-const VERSIONS = 6, ENOUGH_VISITS = 5;
+const VERSIONS = 6,
+  ENOUGH_VISITS = 5;
 /** How many days have a count of their own, today (UTC) included. */
 export const DAYS = 14;
 /** The most rows of one kind, those with the most behind them first: more than there are of ships in every slice that comes up. (Made-up messages could bring any number of names, and a row of the database holds 2 MB.) */
 export const MOST_ROWS = 4500;
 /** The most characters of a name, and of what an option or setting was set to. */
-const LONGEST_NAME = 40, LONGEST_VALUE = 24;
+const LONGEST_NAME = 40,
+  LONGEST_VALUE = 24;
 
 /** What picking on the page goes by. (1 and 0 are yes and no.) */
 export interface Slice {
@@ -32,13 +34,28 @@ export interface Slice {
 export interface Totals {
   counted_at: number;
   /** `played`: visits with a match. `browser_matches`: matches, an online one for each player's browser. The last three leave practice out: visits with a match, with one that ended, and with two or more. */
-  visits: (Slice & { visits: number; played: number; browser_matches: number; started: number; finished: number; again: number })[];
+  visits: (Slice & {
+    visits: number;
+    played: number;
+    browser_matches: number;
+    started: number;
+    finished: number;
+    again: number;
+  })[];
   /** `day`: counted from 1970. Whatever the age. */
   days: (Omit<Slice, 'age'> & { day: number; visits: number })[];
   /** `seconds`: every player's own, online. */
   modes: (Slice & { mode: string; melee_sides: string; matches: number; seconds: number })[];
   /** Duels of one person's ship against another's by the game's own rules. `scores`: its scores in those fights, added up, and `opponent_scores` those of the ships it met. */
-  ships: (Slice & { ship_id: string; fights: number; won: number; drawn: number; scores: number; opponent_scores: number; visits: number })[];
+  ships: (Slice & {
+    ship_id: string;
+    fights: number;
+    won: number;
+    drawn: number;
+    scores: number;
+    opponent_scores: number;
+    visits: number;
+  })[];
   /** Fights of people, `unused` without the special. */
   specials: (Slice & { ship_id: string; fights: number; unused: number })[];
   /** Visits with a match that could have the option, and those with one that did not leave it as usual. */
@@ -56,16 +73,34 @@ export type OnlineTrouble = 'versions' | 'lost' | 'connecting' | 'stuck' | 'brok
 export const OPTIONS = {
   special_rule: { usual: 'none', sql: "CASE m.mode WHEN 'melee' THEN m.special_rule END" },
   hazards: { usual: 'normal', sql: "CASE m.mode WHEN 'melee' THEN m.hazard_level END" },
-  changing_centre: { usual: 'off', sql: "CASE WHEN m.melee_sides = 'free' OR m.team_goal = 'last' THEN iif(m.has_changing_central_body, 'on', 'off') END" },
+  changing_centre: {
+    usual: 'off',
+    sql: "CASE WHEN m.melee_sides = 'free' OR m.team_goal = 'last' THEN iif(m.has_changing_central_body, 'on', 'off') END",
+  },
   team_goal: { usual: 'last', sql: "CASE m.melee_sides WHEN 'teams' THEN m.team_goal END" },
   mission_level: { usual: 'normal', sql: "CASE m.melee_sides WHEN 'pve' THEN m.difficulty END" },
   campaign_difficulty: { usual: 'normal', sql: "CASE m.mode WHEN 'campaign' THEN m.difficulty END" },
-  computer_level: { usual: 'normal', sql: `CASE WHEN m.mode = 'melee' AND m.melee_sides <> 'pve' THEN (SELECT iif(MIN(s.pilot_kind) = MAX(s.pilot_kind), substr(MIN(s.pilot_kind), 10), 'mixed')
-    FROM fight_ships s WHERE s.fight_id = m.match_id || '/1' AND s.pilot_kind <> 'human' HAVING COUNT(*) > 0) END` },
-  budgets: { usual: 'off', sql: "CASE m.melee_sides WHEN 'free' THEN iif(m.other_changed_options_json ->> 'budgets' IS NULL, 'off', 'on') END" },
-  extra_points: { usual: 'off', sql: "CASE m.melee_sides WHEN 'teams' THEN iif(m.other_changed_options_json ->> 'extraPoints' IS NULL, 'off', 'on') END" },
-  ships_kept: { usual: 'off', sql: "CASE WHEN m.melee_sides IN ('free', 'teams', 'pve') THEN iif(m.other_changed_options_json ->> 'shipsKept' IS NULL, 'off', 'on') END" },
-  daily_run: { usual: 'off', sql: "CASE m.mode WHEN 'gauntlet' THEN iif(m.other_changed_options_json ->> 'dailyRun' IS NULL, 'off', 'on') END" },
+  computer_level: {
+    usual: 'normal',
+    sql: `CASE WHEN m.mode = 'melee' AND m.melee_sides <> 'pve' THEN (SELECT iif(MIN(s.pilot_kind) = MAX(s.pilot_kind), substr(MIN(s.pilot_kind), 10), 'mixed')
+    FROM fight_ships s WHERE s.fight_id = m.match_id || '/1' AND s.pilot_kind <> 'human' HAVING COUNT(*) > 0) END`,
+  },
+  budgets: {
+    usual: 'off',
+    sql: "CASE m.melee_sides WHEN 'free' THEN iif(m.other_changed_options_json ->> 'budgets' IS NULL, 'off', 'on') END",
+  },
+  extra_points: {
+    usual: 'off',
+    sql: "CASE m.melee_sides WHEN 'teams' THEN iif(m.other_changed_options_json ->> 'extraPoints' IS NULL, 'off', 'on') END",
+  },
+  ships_kept: {
+    usual: 'off',
+    sql: "CASE WHEN m.melee_sides IN ('free', 'teams', 'pve') THEN iif(m.other_changed_options_json ->> 'shipsKept' IS NULL, 'off', 'on') END",
+  },
+  daily_run: {
+    usual: 'off',
+    sql: "CASE m.mode WHEN 'gauntlet' THEN iif(m.other_changed_options_json ->> 'dailyRun' IS NULL, 'off', 'on') END",
+  },
   tweaks: { usual: 'off', sql: "iif(m.tweaked_field_names_json = '[]', 'off', 'on')" },
 } as const satisfies Record<string, { usual: string; sql: string }>;
 export type Option = keyof typeof OPTIONS;
@@ -74,16 +109,23 @@ const SLICE = 'age, balance_version, is_new, has_touch_screen';
 /** Which visits count. */
 const COUNTING = "page_name = 'game' AND browser <> 'headless-chrome'";
 /** The visits that count, each with its slice. ?1: the time now. */
-const VISITS = `v AS (SELECT visit_id, opened_at, CASE ${AGES.slice(0, -1).map((days, i) => `WHEN opened_at > ?1 - ${days * DAY_MS} THEN ${i}`).join(' ')} ELSE ${AGES.length - 1} END AS age,
+const VISITS = `v AS (SELECT visit_id, opened_at, CASE ${AGES.slice(0, -1)
+  .map((days, i) => `WHEN opened_at > ?1 - ${days * DAY_MS} THEN ${i}`)
+  .join(' ')} ELSE ${AGES.length - 1} END AS age,
     iif(balance_version IN (SELECT balance_version FROM visits WHERE ${COUNTING} GROUP BY 1 HAVING COUNT(*) >= ${ENOUGH_VISITS} ORDER BY balance_version DESC LIMIT ${VERSIONS}), balance_version, 0) AS balance_version,
     CASE matches_played_before_at_least WHEN -1 THEN NULL ELSE matches_played_before_at_least = 0 END AS is_new, has_touch_screen
   FROM visits WHERE ${COUNTING})`;
 /** Everyone's matches but those of whoever only watched. An online one is here for each player's browser: `game` is the same for all of them. */
-const PLAYED = "m AS (SELECT *, COALESCE(shared_online_match_id, match_id) AS game FROM matches WHERE browser_role NOT IN ('spectator', 'watching'))"; // ('watching': the oldest rows, README.md)
+const PLAYED =
+  "m AS (SELECT *, COALESCE(shared_online_match_id, match_id) AS game FROM matches WHERE browser_role NOT IN ('spectator', 'watching'))"; // ('watching': the oldest rows, README.md)
 const USUAL = `json('${JSON.stringify(Object.fromEntries(Object.entries(OPTIONS).map(([name, { usual }]) => [name, usual])))}')`;
 /** The options of each match, as whoever set them up had them, and everyone's settings. */
 const PICKS = `picks AS (
-    SELECT m.visit_id, o.key AS option, o.value, o.value <> ${USUAL} ->> o.key AS changed FROM m, json_each(json_object(${Object.entries(OPTIONS).map(([name, { sql }]) => `'${name}', ${sql}`).join(', ')})) o
+    SELECT m.visit_id, o.key AS option, o.value, o.value <> ${USUAL} ->> o.key AS changed FROM m, json_each(json_object(${Object.entries(
+      OPTIONS,
+    )
+      .map(([name, { sql }]) => `'${name}', ${sql}`)
+      .join(', ')})) o
       WHERE m.mode <> 'practice' AND m.browser_role <> 'guest' AND o.value IS NOT NULL
     UNION ALL SELECT m.visit_id, 'setting.' || substr(s.key, 1, ${LONGEST_NAME}), s.value, 1 FROM m, json_each(m.changed_settings_json) s WHERE s.type NOT IN ('array', 'object'))`;
 
@@ -148,38 +190,78 @@ export const MOST_TO_COUNT = 125_000;
 const keptFor = (rowsRead: number): number => Math.max(HOUR_MS, (rowsRead / MOST_READ_A_DAY) * DAY_MS);
 
 /** The totals as they are kept and sent: each part's columns are named once, as there may be thousands of rows. */
-export type PackedTotals = { counted_at: number } & Record<keyof typeof COUNTS, { columns: string[]; rows: unknown[][] }>;
+export type PackedTotals = { counted_at: number } & Record<
+  keyof typeof COUNTS,
+  { columns: string[]; rows: unknown[][] }
+>;
 const packed = (rows: object[]) => ({ columns: Object.keys(rows[0] ?? {}), rows: rows.map((r) => Object.values(r)) });
 export function unpacked({ counted_at, ...parts }: PackedTotals): Totals {
-  const rowsOf = ({ columns, rows }: PackedTotals['visits']) => rows.map((values) => Object.fromEntries(columns.map((c, i) => [c, values[i]])));
+  const rowsOf = ({ columns, rows }: PackedTotals['visits']) =>
+    rows.map((values) => Object.fromEntries(columns.map((c, i) => [c, values[i]])));
   const none = Object.fromEntries(Object.keys(COUNTS).map((name) => [name, []])); // (a service older than this page doesn't send every part)
-  return { counted_at, ...none, ...Object.fromEntries(Object.entries(parts).map(([name, part]) => [name, rowsOf(part)])) } as unknown as Totals;
+  return {
+    counted_at,
+    ...none,
+    ...Object.fromEntries(Object.entries(parts).map(([name, part]) => [name, rowsOf(part)])),
+  } as unknown as Totals;
 }
 
 /**
  * The PackedTotals, as JSON: those that were kept, or new ones. Null: there are none, and too many rows to count.
  * `trouble` tells the owner what is wrong with them all the same.
  */
-export async function totalsJson(db: Database, now: number, trouble: (what: 'too-much-to-count' | 'totals-not-kept', cause?: unknown) => void): Promise<string | null> {
-  const [{ results: [kept] }, { results: [{ total }] }] = await db.batch<{ counted_at: number; rows_read: number; totals_json: string; total: number }>([
-    db.prepare('SELECT * FROM kept_totals WHERE totals_shape = ?').bind(SHAPE), db.prepare('SELECT TOTAL(row_count) AS total FROM rows_written_by_day'),
+export async function totalsJson(
+  db: Database,
+  now: number,
+  trouble: (what: 'too-much-to-count' | 'totals-not-kept', cause?: unknown) => void,
+): Promise<string | null> {
+  const [
+    {
+      results: [kept],
+    },
+    {
+      results: [{ total }],
+    },
+  ] = await db.batch<{ counted_at: number; rows_read: number; totals_json: string; total: number }>([
+    db.prepare('SELECT * FROM kept_totals WHERE totals_shape = ?').bind(SHAPE),
+    db.prepare('SELECT TOTAL(row_count) AS total FROM rows_written_by_day'),
   ]);
   if (kept && now < kept.counted_at + keptFor(kept.rows_read)) return kept.totals_json;
   if (total > MOST_TO_COUNT) {
     trouble('too-much-to-count');
     return kept?.totals_json ?? null;
   }
-  if (kept) { // (Of several who ask at once, one counts, and the others get the older ones. So does whoever asks after a count that broke down.)
-    const [{ results: [mine] }] = await db.batch([db.prepare('UPDATE kept_totals SET counted_at = ? WHERE totals_shape = ? AND counted_at = ? RETURNING 1').bind(now, SHAPE, kept.counted_at)]);
+  if (kept) {
+    // (Of several who ask at once, one counts, and the others get the older ones. So does whoever asks after a count that broke down.)
+    const [
+      {
+        results: [mine],
+      },
+    ] = await db.batch([
+      db
+        .prepare('UPDATE kept_totals SET counted_at = ? WHERE totals_shape = ? AND counted_at = ? RETURNING 1')
+        .bind(now, SHAPE, kept.counted_at),
+    ]);
     if (!mine) return kept.totals_json;
   }
   const names = Object.keys(COUNTS) as (keyof typeof COUNTS)[];
-  const counted = await db.batch<object>(names.map((name) => db.prepare(`${COUNTS[name]} LIMIT ${MOST_ROWS}`).bind(now)));
-  const json = JSON.stringify({ counted_at: now, ...Object.fromEntries(names.map((name, i) => [name, packed(counted[i].results)])) });
+  const counted = await db.batch<object>(
+    names.map((name) => db.prepare(`${COUNTS[name]} LIMIT ${MOST_ROWS}`).bind(now)),
+  );
+  const json = JSON.stringify({
+    counted_at: now,
+    ...Object.fromEntries(names.map((name, i) => [name, packed(counted[i].results)])),
+  });
   const rowsRead = counted.reduce((sum, { meta }) => sum + meta.rows_read, 0);
   try {
-    await db.batch([db.prepare(`INSERT INTO kept_totals (totals_shape, counted_at, rows_read, totals_json) VALUES (?, ?, ?, ?)
-      ON CONFLICT (totals_shape) DO UPDATE SET counted_at = excluded.counted_at, rows_read = excluded.rows_read, totals_json = excluded.totals_json`).bind(SHAPE, now, rowsRead, json)]);
-  } catch (cause) { trouble('totals-not-kept', cause); }
+    await db.batch([
+      db
+        .prepare(`INSERT INTO kept_totals (totals_shape, counted_at, rows_read, totals_json) VALUES (?, ?, ?, ?)
+      ON CONFLICT (totals_shape) DO UPDATE SET counted_at = excluded.counted_at, rows_read = excluded.rows_read, totals_json = excluded.totals_json`)
+        .bind(SHAPE, now, rowsRead, json),
+    ]);
+  } catch (cause) {
+    trouble('totals-not-kept', cause);
+  }
   return json;
 }

@@ -12,9 +12,25 @@ import { makeRng, hashText } from '../maths/util.ts';
 import { aceSkill, stopFight, type StopFight, type StopRules } from './gauntlet-fights.ts';
 import { drawAces, drawMap, type GauntletMap, type Stop } from './gauntlet-map.ts';
 import { drawOpponents } from './opponents.ts';
-import { canGraft, graftId, graftOf, improved, signatureId, signatureOf, type Fitting } from '../fight-setup/improvements.ts';
+import {
+  canGraft,
+  graftId,
+  graftOf,
+  improved,
+  signatureId,
+  signatureOf,
+  type Fitting,
+} from '../fight-setup/improvements.ts';
 import { suits } from '../fight-setup/upgrades.ts';
-import type { Config, FittedShip, GauntletConfig, GauntletFight, ShipConfig, StopKind, Skill } from '../config/types.ts';
+import type {
+  Config,
+  FittedShip,
+  GauntletConfig,
+  GauntletFight,
+  ShipConfig,
+  StopKind,
+  Skill,
+} from '../config/types.ts';
 import { rampUp } from '../maths/curves.ts';
 
 /** What a win offers: crew back, or an upgrade. That may be the ship's signature, or the special of the ship just beaten in place of its own. */
@@ -70,7 +86,13 @@ export class GauntletRun {
   lost = false;
 
   /** `opponents`: the ships that come, if they are not to be drawn (the daily run). `shared`: the map of a run for two, and the aces for this one of them. */
-  constructor(ship: ShipConfig, config: RunConfig, seed: number, opponents?: readonly ShipConfig[], shared?: { map: GauntletMap; aces: readonly ShipConfig[] }) {
+  constructor(
+    ship: ShipConfig,
+    config: RunConfig,
+    seed: number,
+    opponents?: readonly ShipConfig[],
+    shared?: { map: GauntletMap; aces: readonly ShipConfig[] },
+  ) {
     const { ships, gauntlet: rules } = config;
     this.seed = seed >>> 0;
     this.rules = rules;
@@ -83,57 +105,92 @@ export class GauntletRun {
     this.aces = shared?.aces ?? drawAces(ships, { fights }, [ship, ...this.opponents], this.seed).map(([ace]) => ace);
   }
 
-  get length(): number { return Math.min(this.rules.fights.length, this.opponents.length); }
+  get length(): number {
+    return Math.min(this.rules.fights.length, this.opponents.length);
+  }
   /** The upgrades that are on the ship now: of several grafts only the last. */
   get fitted(): readonly Fitting[] {
     const last = this.upgrades.findLastIndex((u) => u.graft);
     return this.upgrades.filter((u, i) => !u.graft || i === last);
   }
   /** Every stop is behind it. */
-  get cleared(): boolean { return this.won >= this.length; }
-  get over(): boolean { return this.lost || this.cleared; }
+  get cleared(): boolean {
+    return this.won >= this.length;
+  }
+  get over(): boolean {
+    return this.lost || this.cleared;
+  }
   /** There is something to pick before the next fight: an offer, or the way. */
-  get choosing(): boolean { return this.offers.length > 0 || this.ways.length > 0; }
+  get choosing(): boolean {
+    return this.offers.length > 0 || this.ways.length > 0;
+  }
   /** The column of the stop it is at, or was at last while the way on isn't picked. */
-  private get at(): number { return Math.min(this.won, this.path.length - 1, this.length - 1); }
+  private get at(): number {
+    return Math.min(this.won, this.path.length - 1, this.length - 1);
+  }
   /** That stop. */
-  get stop(): Stop { return this.map[this.at][this.path[this.at]]; }
+  get stop(): Stop {
+    return this.map[this.at][this.path[this.at]];
+  }
   /** Where it goes next, if there is no choice of that: the stop it flies to, or the only one that a way leads to from here. */
   get next(): Stop | null {
     if (this.over) return null;
-    const { to } = this.map[Math.max(0, this.won - 1)][this.path[Math.max(0, this.won - 1)]], place = this.path[this.won] ?? (to.length === 1 ? to[0] : undefined);
+    const { to } = this.map[Math.max(0, this.won - 1)][this.path[Math.max(0, this.won - 1)]],
+      place = this.path[this.won] ?? (to.length === 1 ? to[0] : undefined);
     return place === undefined ? null : this.map[this.won][place];
   }
 
   /** Who comes to a stop of this column, and how good a pilot. */
   foeAt(column: number, kind: StopKind): { ship: ShipConfig; skill: Skill } {
     const { skill } = this.rules.fights[column];
-    return kind === 'ace' ? { ship: this.aces[column], skill: aceSkill(skill) } : { ship: this.opponents[column], skill };
+    return kind === 'ace'
+      ? { ship: this.aces[column], skill: aceSkill(skill) }
+      : { ship: this.opponents[column], skill };
   }
 
   /** The fight at that stop. */
-  get fight(): RunFight { return this.fightAt(this.at, this.stop); }
+  get fight(): RunFight {
+    return this.fightAt(this.at, this.stop);
+  }
   /** The fight at a stop of this column. */
   fightAt(at: number, stop: Stop): RunFight {
-    return { ...this.rules.fights[at], ...this.foeAt(at, stop.kind), stop, seed: (this.seed + (at + 1) * SEED_STEP) >>> 0, number: at + 1 };
+    return {
+      ...this.rules.fights[at],
+      ...this.foeAt(at, stop.kind),
+      stop,
+      seed: (this.seed + (at + 1) * SEED_STEP) >>> 0,
+      number: at + 1,
+    };
   }
 
   /** What that fight is started with, the player's seat first. */
-  get start(): StopFight { return this.startOf(this.fight); }
-  private startOf({ ship, stop, ...fight }: RunFight): StopFight { return stopFight(this.config, stop, { ...fight, ours: [this], foes: [ship] }); }
+  get start(): StopFight {
+    return this.startOf(this.fight);
+  }
+  private startOf({ ship, stop, ...fight }: RunFight): StopFight {
+    return stopFight(this.config, stop, { ...fight, ours: [this], foes: [ship] });
+  }
 
   /** The stops that may be next: those to choose from, or the only one there is a way to. */
-  get nextStops(): Stop[] { return this.ways.length ? this.ways.map((k) => this.map[this.won][k]) : this.next ? [this.next] : []; }
+  get nextStops(): Stop[] {
+    return this.ways.length ? this.ways.map((k) => this.map[this.won][k]) : this.next ? [this.next] : [];
+  }
   /** How each fight that may be next is started. */
-  get nextStarts(): StopFight[] { return this.nextStops.filter((s) => s.kind !== 'dock').map((s) => this.startOf(this.fightAt(this.won, s))); }
+  get nextStarts(): StopFight[] {
+    return this.nextStops.filter((s) => s.kind !== 'dock').map((s) => this.startOf(this.fightAt(this.won, s)));
+  }
 
   /** The fight is over, with this much crew left: 0 if the ship is lost, and with it the run, even if it took the other along. `done`: false for a mission that failed, which brings nothing, but for the crew that comes back to a ship that was `towed` home, or it could hardly fly on. */
   record(crewLeft: number, done = true, towed = false): void {
     if (this.over || this.choosing) return;
     this.crew = crewLeft;
-    if (crewLeft <= 0) { this.lost = true; return; }
+    if (crewLeft <= 0) {
+      this.lost = true;
+      return;
+    }
     this.failed = !done;
-    const points = done ? this.worth(crewLeft) : 0, { kind } = this.stop;
+    const points = done ? this.worth(crewLeft) : 0,
+      { kind } = this.stop;
     this.points += points;
     this.won++;
     this.gained = { points, crew: this.cleared || !(done || towed) ? 0 : this.heal(this.rules.crewBackPerWin) };
@@ -144,7 +201,10 @@ export class GauntletRun {
 
   /** On to what comes next: something more to pick, the choice of a way, or the only stop there is a way to. */
   private goOn(): void {
-    if (this.picksLeft) { this.offers = this.drawOffers(); return; }
+    if (this.picksLeft) {
+      this.offers = this.drawOffers();
+      return;
+    }
     const { to } = this.stop;
     // (With nothing won there is nothing else to stop for, so then the way is always picked, if there is only one too.)
     if (to.length > 1 || this.failed || this.stop.kind === 'dock') this.ways = to;
@@ -163,20 +223,27 @@ export class GauntletRun {
   }
 
   /** What winning this fight with `crewLeft` is worth. Upgrades don't count against the ship. */
-  private worth(crewLeft: number): number { return this.worthOf(this.at, this.stop, rampUp(crewLeft, this.ship.crew)); }
+  private worth(crewLeft: number): number {
+    return this.worthOf(this.at, this.stop, rampUp(crewLeft, this.ship.crew));
+  }
 
   /** What it is worth to win at a stop of this column, with such a share of the crew left. */
   worthOf(column: number, stop: Stop, share = 0): number {
-    const { win, skill: worth, crewLeft: bonus } = this.rules.points, { ship, skill } = this.foeAt(column, stop.kind);
+    const { win, skill: worth, crewLeft: bonus } = this.rules.points,
+      { ship, skill } = this.foeAt(column, stop.kind);
     // (Scores can be 0 in a mod.)
     const odds = Math.max(1, stop.mission?.worth ?? ship.score) / Math.max(1, this.base.score);
     return Math.round(win * worth[skill] * odds * (1 + bonus * share));
   }
 
   /** How much crew a dock would bring back now. */
-  get dockCrew(): number { return this.missing(this.rules.dock); }
+  get dockCrew(): number {
+    return this.missing(this.rules.dock);
+  }
   /** Can it still win its signature? */
-  get maySign(): boolean { return this.signature !== null; }
+  get maySign(): boolean {
+    return this.signature !== null;
+  }
 
   /** How much crew this share of the full crew would bring back now. */
   private missing(share: number): number {
@@ -191,15 +258,26 @@ export class GauntletRun {
 
   /** The upgrades come in an order of their own for each seed, whatever was picked before or is new in the game: players with the same seed are offered the same, but for what they can't take any more. */
   private drawOffers(): Offer[] {
-    const { fight: { stop, seed: fightSeed } } = this, seed = ((fightSeed ^ OFFER_SEED) >>> 0) + (stop.kind === 'dock' ? 0 : this.rules.picks[stop.kind] - this.picksLeft);
+    const {
+        fight: { stop, seed: fightSeed },
+      } = this,
+      seed =
+        ((fightSeed ^ OFFER_SEED) >>> 0) + (stop.kind === 'dock' ? 0 : this.rules.picks[stop.kind] - this.picksLeft);
     const draw = (what: string): number => makeRng(parseInt(hashText(`${seed} ${what}`), 16))();
     const place = new Map(this.rules.upgrades.map((u) => [u, draw(u.id)]));
-    const pool = this.rules.upgrades.filter((u) => this.upgrades.filter((taken) => taken.id === u.id).length < u.limit && suits(this.ship, u)).sort((a, b) => place.get(a)! - place.get(b)!);
+    const pool = this.rules.upgrades
+      .filter((u) => this.upgrades.filter((taken) => taken.id === u.id).length < u.limit && suits(this.ship, u))
+      .sort((a, b) => place.get(a)! - place.get(b)!);
     const repair = this.missing(this.rules.repair);
     const offers: Offer[] = repair ? [{ repair }] : [];
-    const signature = stop.kind === 'mission' || draw('signature:') < this.rules.signature ? this.signature : null, { beaten } = this;
+    const signature = stop.kind === 'mission' || draw('signature:') < this.rules.signature ? this.signature : null,
+      { beaten } = this;
     const graft = beaten && draw('graft:') < this.rules.graft ? this.graftOf(beaten) : null;
-    offers.push(...[...(signature ? [signature] : []), ...pool].slice(0, Math.max(0, this.rules.choices - offers.length)).map((upgrade) => ({ upgrade })));
+    offers.push(
+      ...[...(signature ? [signature] : []), ...pool]
+        .slice(0, Math.max(0, this.rules.choices - offers.length))
+        .map((upgrade) => ({ upgrade })),
+    );
     // (Nothing left to offer: the run still has to go on, and nobody has to take the graft.)
     if (!offers.length) offers.push({ repair: 0 });
     return graft ? [...offers, { upgrade: graft }] : offers;
@@ -207,13 +285,16 @@ export class GauntletRun {
 
   /** The ship's signature, if it can still have that: not if it changes a special that a graft has replaced. */
   private get signature(): Fitting | null {
-    const own = signatureOf(this.base), { fitted } = this;
+    const own = signatureOf(this.base),
+      { fitted } = this;
     return own && !fitted.some((u) => u.signature || (u.graft && own.signature!.change.secondary)) ? own : null;
   }
 
   /** The ship that was beaten at the last stop, whose special can be had: none in a mission, but a boss that is a ship grown huge. */
   private get beaten(): ShipConfig | undefined {
-    const { stop, ship } = this.fight, { list } = this.config.missions, { ships } = this.config;
+    const { stop, ship } = this.fight,
+      { list } = this.config.missions,
+      { ships } = this.config;
     if (stop.kind !== 'boss') return stop.mission ? undefined : ship;
     const monster = list.find((m) => m.id === stop.mission!.id)?.monster;
     return monster && ships.find((s) => s.id === monster.ship);
@@ -221,14 +302,22 @@ export class GauntletRun {
 
   /** The special of the ship just beaten, in place of the one there is now, a graft too. Null if that is no use to this ship, or its signature needs its own special. */
   private graftOf(beaten: ShipConfig): Fitting | null {
-    const one = graftOf(beaten, this.config.campaign.blueprints.grafts.does[beaten.id]), others = this.fitted.filter((u) => !u.graft);
-    if (!one || this.fitted.some((u) => u.id === one.id) || others.some((u) => u.signature?.change.secondary) || !canGraft(this.base, others, one)) return null;
+    const one = graftOf(beaten, this.config.campaign.blueprints.grafts.does[beaten.id]),
+      others = this.fitted.filter((u) => !u.graft);
+    if (
+      !one ||
+      this.fitted.some((u) => u.id === one.id) ||
+      others.some((u) => u.signature?.change.secondary) ||
+      !canGraft(this.base, others, one)
+    )
+      return null;
     return { ...one, description: `${one.description}In place of your ${this.ship.secondary!.name || 'special'}` };
   }
 
   /** Take one of the offers, or one of the ways if there are none, and go on. Returns whether there was one to take. */
   take(index: number): boolean {
-    const offer = this.offers[index], way = this.offers.length ? undefined : this.ways[index];
+    const offer = this.offers[index],
+      way = this.offers.length ? undefined : this.ways[index];
     if (!offer && way === undefined) return false;
     this.picks.push(index);
     if (offer) this.accept(offer);
@@ -254,13 +343,30 @@ export class GauntletRun {
 }
 
 /** The upgrade that a list of best runs calls this, if there still is one. */
-export function upgradeById({ ships, gauntlet }: Pick<RunConfig, 'ships' | 'gauntlet'>, id: string): Fitting | undefined {
-  const signed = ships.find((s) => signatureId(s.id) === id), from = ships.find((s) => graftId(s.id) === id);
-  return gauntlet.upgrades.find((u) => u.id === id) ?? (signed ? signatureOf(signed) : from && graftOf(from)) ?? undefined;
+export function upgradeById(
+  { ships, gauntlet }: Pick<RunConfig, 'ships' | 'gauntlet'>,
+  id: string,
+): Fitting | undefined {
+  const signed = ships.find((s) => signatureId(s.id) === id),
+    from = ships.find((s) => graftId(s.id) === id);
+  return (
+    gauntlet.upgrades.find((u) => u.id === id) ?? (signed ? signatureOf(signed) : from && graftOf(from)) ?? undefined
+  );
 }
 
 /** Tells whether two configs have the same gauntlet: its rules, the game's and the ships' (their signatures too), the grafts, the missions and what they take from the campaign. */
-export const rulesHash = ({ game, ships, gauntlet, missions, campaign: { blueprints: { grafts }, flagship, retreat } }: RunConfig & Pick<Config, 'game'>): string => hashText(JSON.stringify({ game, ships, gauntlet, missions, grafts, flagship, retreat }));
+export const rulesHash = ({
+  game,
+  ships,
+  gauntlet,
+  missions,
+  campaign: {
+    blueprints: { grafts },
+    flagship,
+    retreat,
+  },
+}: RunConfig & Pick<Config, 'game'>): string =>
+  hashText(JSON.stringify({ game, ships, gauntlet, missions, grafts, flagship, retreat }));
 
 // ---------------------------------------------------------------- best runs
 
@@ -285,16 +391,37 @@ export const BEST_RUNS = 10;
 
 /** The list with this run in it, best first, in place of what it said of the same run before. */
 export function withRun(runs: readonly RunRecord[], run: RunRecord): RunRecord[] {
-  return [...runs.filter((r) => r.at !== run.at), run].sort((a, b) => b.points - a.points || a.at - b.at).slice(0, BEST_RUNS);
+  return [...runs.filter((r) => r.at !== run.at), run]
+    .sort((a, b) => b.points - a.points || a.at - b.at)
+    .slice(0, BEST_RUNS);
 }
 
 /** The runs in a saved list, without whatever makes no sense in it. */
 export function parseRuns(text: string | null): RunRecord[] {
   let saved: unknown;
-  try { saved = JSON.parse(text ?? 'null'); } catch { saved = null; }
+  try {
+    saved = JSON.parse(text ?? 'null');
+  } catch {
+    saved = null;
+  }
   if (!Array.isArray(saved)) return [];
   const count = (n: unknown): n is number => Number.isSafeInteger(n) && (n as number) >= 0;
   const ids = (list: unknown): list is string[] => Array.isArray(list) && list.every((id) => typeof id === 'string');
-  return saved.flatMap((r: Partial<RunRecord> | null) => (r && typeof r.ship === 'string' && count(r.at) && count(r.points) && count(r.won) && count(r.of)
-    ? [{ at: r.at, ship: r.ship, points: r.points, won: r.won, of: r.of, upgrades: ids(r.upgrades) ? r.upgrades : [], repairs: count(r.repairs) ? r.repairs : 0 }] : [])).reduce<RunRecord[]>(withRun, []);
+  return saved
+    .flatMap((r: Partial<RunRecord> | null) =>
+      r && typeof r.ship === 'string' && count(r.at) && count(r.points) && count(r.won) && count(r.of)
+        ? [
+            {
+              at: r.at,
+              ship: r.ship,
+              points: r.points,
+              won: r.won,
+              of: r.of,
+              upgrades: ids(r.upgrades) ? r.upgrades : [],
+              repairs: count(r.repairs) ? r.repairs : 0,
+            },
+          ]
+        : [],
+    )
+    .reduce<RunRecord[]>(withRun, []);
 }

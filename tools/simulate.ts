@@ -30,7 +30,15 @@ const fail = (message: string): never => {
 
 function readArguments() {
   try {
-    return parseArgs({ allowPositionals: true, options: { seed: { type: 'string', default: '1000' }, threads: { type: 'string', default: String(availableParallelism()) }, 'against-all': { type: 'boolean', default: false }, pairings: { type: 'boolean', default: false } } });
+    return parseArgs({
+      allowPositionals: true,
+      options: {
+        seed: { type: 'string', default: '1000' },
+        threads: { type: 'string', default: String(availableParallelism()) },
+        'against-all': { type: 'boolean', default: false },
+        pairings: { type: 'boolean', default: false },
+      },
+    });
   } catch (e) {
     return fail((e as Error).message);
   }
@@ -39,7 +47,9 @@ const { values, positionals } = readArguments();
 
 function wholeNumber(text: string, what: string, least: number): number {
   const n = Number(text);
-  return /^\d+$/.test(text) && Number.isSafeInteger(n) && n >= least ? n : fail(`${what} must be a whole number, ${least} or more, not "${text}"`);
+  return /^\d+$/.test(text) && Number.isSafeInteger(n) && n >= least
+    ? n
+    : fail(`${what} must be a whole number, ${least} or more, not "${text}"`);
 }
 
 // The number of fights comes first and may be left out; everything else is a ship.
@@ -67,22 +77,41 @@ for (let i = 0; i < ships.length; i++) {
 
 /** Fly every pairing, spread over the threads; returns each pairing's fights. */
 async function flyAll(): Promise<Fight[][]> {
-  const batches: Batch[] = pairings.flatMap((pairing) => Array.from({ length: Math.ceil(fights / BATCH) }, (_, n) => (
-    { pairing, from: n * BATCH, to: Math.min(fights, (n + 1) * BATCH) })));
+  const batches: Batch[] = pairings.flatMap((pairing) =>
+    Array.from({ length: Math.ceil(fights / BATCH) }, (_, n) => ({
+      pairing,
+      from: n * BATCH,
+      to: Math.min(fights, (n + 1) * BATCH),
+    })),
+  );
   const flown: Fight[][] = [];
   let next = 0;
-  await Promise.all(Array.from({ length: Math.min(threads, batches.length) }, () => new Promise<void>((resolve, reject) => {
-    const worker = new Worker(new URL('./fight-worker.ts', import.meta.url), { workerData: { seed } satisfies Orders });
-    let at = -1;
-    const more = () => {
-      at = next++;
-      if (at < batches.length) worker.postMessage(batches[at]);
-      else { resolve(); void worker.terminate(); }
-    };
-    worker.on('message', (done: Fight[]) => { flown[at] = done; more(); });
-    worker.on('error', reject);
-    more();
-  })));
+  await Promise.all(
+    Array.from(
+      { length: Math.min(threads, batches.length) },
+      () =>
+        new Promise<void>((resolve, reject) => {
+          const worker = new Worker(new URL('./fight-worker.ts', import.meta.url), {
+            workerData: { seed } satisfies Orders,
+          });
+          let at = -1;
+          const more = () => {
+            at = next++;
+            if (at < batches.length) worker.postMessage(batches[at]);
+            else {
+              resolve();
+              void worker.terminate();
+            }
+          };
+          worker.on('message', (done: Fight[]) => {
+            flown[at] = done;
+            more();
+          });
+          worker.on('error', reject);
+          more();
+        }),
+    ),
+  );
   return pairings.map((pairing) => flown.filter((_, n) => batches[n].pairing === pairing).flat());
 }
 
@@ -91,39 +120,93 @@ const percent = (share: number | null) => (share === null ? '-' : (share * 100).
 /** Lay out rows under their headings: the first column to the left, numbers to the right. */
 function table(rows: string[][]): string {
   const widths = rows[0].map((_, c) => Math.max(...rows.map((r) => r[c].length)));
-  return rows.map((r) => r.map((cell, c) => (c ? cell.padStart(widths[c]) : cell.padEnd(widths[c]))).join('  ').trimEnd()).join('\n');
+  return rows
+    .map((r) =>
+      r
+        .map((cell, c) => (c ? cell.padStart(widths[c]) : cell.padEnd(widths[c])))
+        .join('  ')
+        .trimEnd(),
+    )
+    .join('\n');
 }
 
 // Someone who reads only the first lines (`| head`) closes the pipe: not an error.
-process.stdout.on('error', (e: NodeJS.ErrnoException) => { if (e.code !== 'EPIPE') throw e; });
+process.stdout.on('error', (e: NodeJS.ErrnoException) => {
+  if (e.code !== 'EPIPE') throw e;
+});
 
 const flown = await flyAll();
 console.log(`${fights} fights per pairing, computer against computer, sides alternate, seed ${seed}\n`);
 
 if (!wholeRoster || values.pairings) {
-  console.log(table([['pairing', 'wins', 'wins', 'draws', 'seconds'], ...pairings.map(([i, j], n) => {
-    const wins = (id: string) => flown[n].filter((f) => f.sides.some((s) => s.ship === id && s.won)).length;
-    // With one ship chosen, it comes first in every row.
-    const [a, b] = (chosen.includes(ships[i]) ? [ships[i], ships[j]] : [ships[j], ships[i]]).map((s) => s.id);
-    return [`${a} vs ${b}`, String(wins(a)), String(wins(b)), String(fights - wins(a) - wins(b)), (flown[n].reduce((t, f) => t + f.seconds, 0) / fights).toFixed(1)];
-  })]) + '\n');
+  console.log(
+    table([
+      ['pairing', 'wins', 'wins', 'draws', 'seconds'],
+      ...pairings.map(([i, j], n) => {
+        const wins = (id: string) => flown[n].filter((f) => f.sides.some((s) => s.ship === id && s.won)).length;
+        // With one ship chosen, it comes first in every row.
+        const [a, b] = (chosen.includes(ships[i]) ? [ships[i], ships[j]] : [ships[j], ships[i]]).map((s) => s.id);
+        return [
+          `${a} vs ${b}`,
+          String(wins(a)),
+          String(wins(b)),
+          String(fights - wins(a) - wins(b)),
+          (flown[n].reduce((t, f) => t + f.seconds, 0) / fights).toFixed(1),
+        ];
+      }),
+    ]) + '\n',
+  );
 }
 
 const all = flown.flat();
 const records = chosen.map((s) => ({ ...recordOf(s.id, all), score: s.score })).sort((a, b) => b.winRate - a.winRate);
 const line = wholeRoster ? fitScores(records) : againstAll ? ROSTER_LINE : null;
 const row = (r: ShipRecord & { score: number }) => [
-  r.ship, percent(r.winRate), percent(r.error), String(r.score), line ? scoreAt(line, r.winRate).toFixed(1) : '-', percent(r.draws),
-  percent(r.killedBy.centralBody), percent(r.killedBy.singularity), percent(r.killedBy.asteroid), percent(r.killedBy.combat),
-  percent(r.winRateAt.planet), percent(r.winRateAt.star), percent(r.winRateAt.blackHole),
-  percent(r.specialUnused), r.seconds.toFixed(0),
+  r.ship,
+  percent(r.winRate),
+  percent(r.error),
+  String(r.score),
+  line ? scoreAt(line, r.winRate).toFixed(1) : '-',
+  percent(r.draws),
+  percent(r.killedBy.centralBody),
+  percent(r.killedBy.singularity),
+  percent(r.killedBy.asteroid),
+  percent(r.killedBy.combat),
+  percent(r.winRateAt.planet),
+  percent(r.winRateAt.star),
+  percent(r.winRateAt.blackHole),
+  percent(r.specialUnused),
+  r.seconds.toFixed(0),
 ];
-console.log(table([['ship', 'win %', '+-', 'score', 'fits', 'draw %', 'died: body', 'singularity', 'rock', 'combat', 'win %: planet', 'star', 'black hole', 'special unused', 'seconds'], ...records.map(row)]));
+console.log(
+  table([
+    [
+      'ship',
+      'win %',
+      '+-',
+      'score',
+      'fits',
+      'draw %',
+      'died: body',
+      'singularity',
+      'rock',
+      'combat',
+      'win %: planet',
+      'star',
+      'black hole',
+      'special unused',
+      'seconds',
+    ],
+    ...records.map(row),
+  ]),
+);
 console.log(`
 +- is one standard error of the win rate. Deaths are the % of its fights in which the ship
 died, by flying into the central body, a singularity or an asteroid, or in the fighting. If both ships
 die the fight is a draw. "special unused" is the % of its fights in which it never used
 its special.`);
 if (line) {
-  console.log(`"fits" is the score that goes with the win rate: ${line.base.toFixed(1)} + ${line.perWin.toFixed(1)} x win rate, ${wholeRoster ? 'fitted to this run' : 'as when the scores were last set (ROSTER_LINE in src/pages/shared/score-line.ts)'}.`);
+  console.log(
+    `"fits" is the score that goes with the win rate: ${line.base.toFixed(1)} + ${line.perWin.toFixed(1)} x win rate, ${wholeRoster ? 'fitted to this run' : 'as when the scores were last set (ROSTER_LINE in src/pages/shared/score-line.ts)'}.`,
+  );
 }

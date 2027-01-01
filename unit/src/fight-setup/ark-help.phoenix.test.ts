@@ -6,7 +6,9 @@ import { World } from '../../../src/sim/sim.ts';
 import { byId, run } from '../sim/arena.ts';
 import { battle, lose } from '../sim/phoenix.set-up.ts';
 
-const A = byId('iron_swarm'), B = byId('chrome_raider'), C = byId('talon_interceptor');
+const A = byId('iron_swarm'),
+  B = byId('chrome_raider'),
+  C = byId('talon_interceptor');
 const untilNext = (w: World) => run(w, w.game.match.gate.waitSeconds + 0.1);
 
 test('guns that avenge lost ships avenge it once, though it is back', () => {

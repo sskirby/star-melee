@@ -13,12 +13,20 @@ const { HazardScene, hasHazard } = await import('../../../src/render/miniature.t
 const config = loadConfig(readJson);
 const DT = 1 / 60;
 /** Plays until the hazard has let go this many seconds ago. */
-function playTo(s: Scene, since: number): void { while (s.since < since) assert.equal(s.play(DT), false); }
+function playTo(s: Scene, since: number): void {
+  while (s.since < since) assert.equal(s.play(DT), false);
+}
 
 for (const hazard of ['flare', 'jets'] as const) {
   /** The picture of this hazard, played until it has let go this many seconds ago (below 0: that long before it does). */
   const scene = (since?: number) => {
-    const s = new HazardScene(config, hazard), first = s.world, [ship] = first.ships, { hazards: [h], centralBody: body } = first;
+    const s = new HazardScene(config, hazard),
+      first = s.world,
+      [ship] = first.ships,
+      {
+        hazards: [h],
+        centralBody: body,
+      } = first;
     if (since !== undefined) playTo(s, since);
     return { s, first, ship, h, body };
   };
@@ -37,7 +45,8 @@ for (const hazard of ['flare', 'jets'] as const) {
   });
 
   test(`a ship that the ${hazard} catches ${hazard === 'flare' ? 'loses its engine' : 'is flung away'}, and lives`, () => {
-    const { s, ship } = scene(-0.1), { x } = ship;
+    const { s, ship } = scene(-0.1),
+      { x } = ship;
     playTo(s, 0.6);
     if (hazard === 'flare') {
       assert.ok(ship.status.shutdown > 0);
@@ -68,21 +77,47 @@ test('the jets meet the ship however fast they turn', () => {
   for (const speed of [-20, 0, 40]) {
     const c = structuredClone(config);
     c.game.centralBody.ionJets!.precessionDegreesPerSecond = degrees(speed);
-    const s = new HazardScene(c, 'jets'), [ship] = s.world.ships, { x } = ship;
+    const s = new HazardScene(c, 'jets'),
+      [ship] = s.world.ships,
+      { x } = ship;
     playTo(s, 0.6);
     assert.ok(ship.x > x + 100, `${speed} degrees a second`);
   }
 });
 
 test('a game without a hazard has no picture of it', () => {
-  const has = (change: (c: Config) => void) => (['flare', 'jets'] as const).map((hazard) => {
-    const c = structuredClone(config);
-    change(c);
-    return hasHazard(c, hazard);
-  });
-  assert.deepEqual(has(() => {}), [true, true]);
-  assert.deepEqual(has((c) => { delete c.game.centralBody.solarFlares; }), [false, true]);
-  assert.deepEqual(has((c) => { c.game.variety.centralBodyTypes = c.game.variety.centralBodyTypes.filter((t) => t.kind !== 'blackHole'); }), [true, false]);
-  assert.deepEqual(has((c) => { for (const t of c.game.variety.centralBodyTypes) if (t.kind === 'star') t.weight = 0; }), [false, true]);
-  assert.deepEqual(has((c) => { c.game.variety.centralBodyTypes = []; }), [false, false]);
+  const has = (change: (c: Config) => void) =>
+    (['flare', 'jets'] as const).map((hazard) => {
+      const c = structuredClone(config);
+      change(c);
+      return hasHazard(c, hazard);
+    });
+  assert.deepEqual(
+    has(() => {}),
+    [true, true],
+  );
+  assert.deepEqual(
+    has((c) => {
+      delete c.game.centralBody.solarFlares;
+    }),
+    [false, true],
+  );
+  assert.deepEqual(
+    has((c) => {
+      c.game.variety.centralBodyTypes = c.game.variety.centralBodyTypes.filter((t) => t.kind !== 'blackHole');
+    }),
+    [true, false],
+  );
+  assert.deepEqual(
+    has((c) => {
+      for (const t of c.game.variety.centralBodyTypes) if (t.kind === 'star') t.weight = 0;
+    }),
+    [false, true],
+  );
+  assert.deepEqual(
+    has((c) => {
+      c.game.variety.centralBodyTypes = [];
+    }),
+    [false, false],
+  );
 });

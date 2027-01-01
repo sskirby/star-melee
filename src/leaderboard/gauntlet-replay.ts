@@ -13,10 +13,20 @@ import { resultOf } from '../fight-setup/teams.ts';
 import type { Config } from '../config/types.ts';
 
 /** What a run came to. */
-export interface PlayedRun { season: number; points: number; won: number; of: number; upgrades: string[]; repairs: number }
+export interface PlayedRun {
+  season: number;
+  points: number;
+  won: number;
+  of: number;
+  upgrades: string[];
+  repairs: number;
+}
 
 /** Play it again. Throws if it can't have been played like this to its end. `of`: what everyone flew on its day, for a daily run. */
-export function playRun(config: RunConfig & Pick<Config, 'game'>, { ship: id, seed, picks, keys: text, day, of }: SentRun & { of?: DayRun }): PlayedRun {
+export function playRun(
+  config: RunConfig & Pick<Config, 'game'>,
+  { ship: id, seed, picks, keys: text, day, of }: SentRun & { of?: DayRun },
+): PlayedRun {
   const find = (id: string) => {
     const ship = config.ships.find((s) => s.id === id);
     if (!ship) throw new Error('no such ship');
@@ -24,14 +34,18 @@ export function playRun(config: RunConfig & Pick<Config, 'game'>, { ship: id, se
   };
   const ship = find(id);
   if (day !== undefined && (of?.day !== day || of.ship !== id)) throw new Error('not the run of that day');
-  const keys = readKeys(text, MAX_RUN_STEPS), run = new GauntletRun(ship, config, of?.seed ?? seed, of?.opponents.map(find));
-  let step = 0, picked = 0;
+  const keys = readKeys(text, MAX_RUN_STEPS),
+    run = new GauntletRun(ship, config, of?.seed ?? seed, of?.opponents.map(find));
+  let step = 0,
+    picked = 0;
   while (!run.over) {
     if (run.choosing) {
       if (!run.take(picks[picked++])) throw new Error('a choice that was not offered');
       continue;
     }
-    const { start } = run, world = stopWorld(config.game, start), pilots = world.ships.slice(1).map((s) => new AIPilot(world, s, start.seats[s.player].skill));
+    const { start } = run,
+      world = stopWorld(config.game, start),
+      pilots = world.ships.slice(1).map((s) => new AIPilot(world, s, start.seats[s.player].skill));
     while (!world.over) {
       if (step >= keys.length) throw new Error('the keys end before the run does');
       world.step([unpackInput(keys[step++]), ...pilots.map((p) => p.update())]);
@@ -41,5 +55,12 @@ export function playRun(config: RunConfig & Pick<Config, 'game'>, { ship: id, se
     run.record(crew[0], !failed);
   }
   if (step < keys.length || picked < picks.length) throw new Error('the run ends before its keys or choices do');
-  return { season: SEASON, points: run.points, won: run.won, of: run.length, upgrades: run.upgrades.map((u) => u.id), repairs: run.repairs };
+  return {
+    season: SEASON,
+    points: run.points,
+    won: run.won,
+    of: run.length,
+    upgrades: run.upgrades.map((u) => u.id),
+    repairs: run.repairs,
+  };
 }

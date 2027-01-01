@@ -11,10 +11,26 @@ import type { NetMessage } from '../../../src/online/protocol.ts';
 import type { Input } from '../../../src/config/types.ts';
 import { calm, ships } from '../sim/arena.ts';
 
-const keys = (held: Partial<Input> = {}): Input => ({ thrust: false, left: false, right: false, primary: false, secondary: false, ...held });
-const THRUST = 1, LEFT = 2, FIRE = 8, PAUSE = 32, RESUME = 64;
+const keys = (held: Partial<Input> = {}): Input => ({
+  thrust: false,
+  left: false,
+  right: false,
+  primary: false,
+  secondary: false,
+  ...held,
+});
+const THRUST = 1,
+  LEFT = 2,
+  FIRE = 8,
+  PAUSE = 32,
+  RESUME = 64;
 const wire = <T>(m: T): T => JSON.parse(JSON.stringify(m)) as T;
-const fight = (players: number) => new World(calm, [2, 5, 7, 11].slice(0, players).map((i) => ships[i]), { seed: 7 });
+const fight = (players: number) =>
+  new World(
+    calm,
+    [2, 5, 7, 11].slice(0, players).map((i) => ships[i]),
+    { seed: 7 },
+  );
 
 /** The host and its guests, with nothing lost and `way` frames on the way to or from each. A frame plays two ticks. */
 function company(players: number, way: (guest: number) => number = () => 2) {
@@ -25,19 +41,33 @@ function company(players: number, way: (guest: number) => number = () => 2) {
   const held = mail.map(() => keys());
   /** Players whose page stands still: they neither play nor say a word. */
   const still = new Set<number>();
-  const sides = mail.map((_, me) => new HostTicks({ world: fight(players), me, delayTicks: 8, hashEvery: 60, send: (m, to) => {
-    for (const p of me ? [0] : to ? [to] : mail.keys()) if (p !== me) { mail[p].push({ at: frame + way(me || p), from: me, m: wire(m) }); if (!me) sent[p].push(m.type); }
-  } }));
+  const sides = mail.map(
+    (_, me) =>
+      new HostTicks({
+        world: fight(players),
+        me,
+        delayTicks: 8,
+        hashEvery: 60,
+        send: (m, to) => {
+          for (const p of me ? [0] : to ? [to] : mail.keys())
+            if (p !== me) {
+              mail[p].push({ at: frame + way(me || p), from: me, m: wire(m) });
+              if (!me) sent[p].push(m.type);
+            }
+        },
+      }),
+  );
   const play = (seconds: number) => {
-    for (let f = 0; f < seconds * 60; f++, frame++) sides.forEach((side, me) => {
-      if (still.has(me)) return;
-      const due = mail[me].filter((letter) => letter.at <= frame);
-      mail[me] = mail[me].filter((letter) => letter.at > frame);
-      for (const { m, from } of due) side.receive(m, from);
-      for (let i = 0; i < 2; i++) side.advance(held[me]);
-      while (me && side.backlog > 16) side.advance(held[me]); // it catches up, as in OnlineSession.step
-      side.flush();
-    });
+    for (let f = 0; f < seconds * 60; f++, frame++)
+      sides.forEach((side, me) => {
+        if (still.has(me)) return;
+        const due = mail[me].filter((letter) => letter.at <= frame);
+        mail[me] = mail[me].filter((letter) => letter.at > frame);
+        for (const { m, from } of due) side.receive(m, from);
+        for (let i = 0; i < 2; i++) side.advance(held[me]);
+        while (me && side.backlog > 16) side.advance(held[me]); // it catches up, as in OnlineSession.step
+        side.flush();
+      });
   };
   /** Every tick's keys, as the host played them. */
   const played: number[][] = [];
@@ -47,10 +77,13 @@ function company(players: number, way: (guest: number) => number = () => 2) {
 /** Whether a guest's fight has gone as the host's, up to where the guest is. */
 function sameAsHost(host: HostTicks, guest: HostTicks) {
   const behind = guest.tick;
-  while (guest.tick < host.tick) { // (all it lacks is on the way)
+  while (guest.tick < host.tick) {
+    // (all it lacks is on the way)
     host.guests[guest.me - 1].owesAck = true;
     const send = host.send;
-    host.send = (m, to) => { if (to === guest.me) guest.receive(wire(m)); };
+    host.send = (m, to) => {
+      if (to === guest.me) guest.receive(wire(m));
+    };
     host.flush();
     host.send = send;
     while (guest.backlog) assert.ok(guest.advance(keys()));
@@ -59,17 +92,20 @@ function sameAsHost(host: HostTicks, guest: HostTicks) {
   assert.equal(hashWorld(guest.world), hashWorld(host.world));
 }
 
-for (const players of [2, 3, 4]) test(`a match of ${players}: everybody's keys steer their own ship, on every screen`, () => {
-  const { host, sides, held, play, played } = company(players);
-  sides.forEach((_, p) => { held[p] = keys(p % 2 ? { left: true } : { thrust: true, right: p > 1 }); });
-  play(3);
-  assert.deepEqual(played.at(-1), held.map(packInput));
-  for (const guest of sides.slice(1)) {
-    assert.ok(host.tick - guest.tick < 20, `player ${guest.me + 1} is ${host.tick - guest.tick} ticks behind`);
-    assert.equal(guest.resyncs, 0);
-    sameAsHost(host, guest);
-  }
-});
+for (const players of [2, 3, 4])
+  test(`a match of ${players}: everybody's keys steer their own ship, on every screen`, () => {
+    const { host, sides, held, play, played } = company(players);
+    sides.forEach((_, p) => {
+      held[p] = keys(p % 2 ? { left: true } : { thrust: true, right: p > 1 });
+    });
+    play(3);
+    assert.deepEqual(played.at(-1), held.map(packInput));
+    for (const guest of sides.slice(1)) {
+      assert.ok(host.tick - guest.tick < 20, `player ${guest.me + 1} is ${host.tick - guest.tick} ticks behind`);
+      assert.equal(guest.resyncs, 0);
+      sameAsHost(host, guest);
+    }
+  });
 
 test('the match begins once every guest is in it', () => {
   const { host, still, play } = company(3);
@@ -122,7 +158,8 @@ test('with every guest silent, the host waits', () => {
 
 /** A match of three, one of whose guests, thrusting, fell silent 9.5 seconds ago. `left`: who the host has left behind. */
 function silentGuest() {
-  const match = company(3), { host, held, still, play } = match;
+  const match = company(3),
+    { host, held, still, play } = match;
   held[2] = keys({ thrust: true });
   play(1);
   const left: number[] = [];
@@ -133,7 +170,8 @@ function silentGuest() {
 }
 /** ...until the host left it behind. `sent[2]` has what it was sent since. */
 function leftBehind() {
-  const match = silentGuest(), { sent, play } = match;
+  const match = silentGuest(),
+    { sent, play } = match;
   play(1);
   sent[2].length = 0;
   play(1);
@@ -141,9 +179,20 @@ function leftBehind() {
 }
 /** ...and then it was heard from after all. */
 function heardFromAgain() {
-  const match = leftBehind(), { host, play } = match;
+  const match = leftBehind(),
+    { host, play } = match;
   const { tick } = host;
-  host.receive({ type: 'in', w: host.seed, t: host.guests[1].theirsTo, b: Array(host.tick - host.guests[1].theirsTo + 100).fill(THRUST), at: tick, ack: tick }, 2);
+  host.receive(
+    {
+      type: 'in',
+      w: host.seed,
+      t: host.guests[1].theirsTo,
+      b: Array(host.tick - host.guests[1].theirsTo + 100).fill(THRUST),
+      at: tick,
+      ack: tick,
+    },
+    2,
+  );
   host.receive({ type: 'resync' }, 2);
   host.guestLooksAway(2);
   play(0.5);
@@ -151,8 +200,15 @@ function heardFromAgain() {
 }
 /** ...and joined again, with the world as it was by then, and played for two seconds. `from`: the host's tick as it joined. */
 function joinedAgain() {
-  const match = heardFromAgain(), { host, sides, still, play, mail } = match;
-  const back = sides[2] = new HostTicks({ world: fight(3), me: 2, delayTicks: 8, hashEvery: 60, send: sides[2].send });
+  const match = heardFromAgain(),
+    { host, sides, still, play, mail } = match;
+  const back = (sides[2] = new HostTicks({
+    world: fight(3),
+    me: 2,
+    delayTicks: 8,
+    hashEvery: 60,
+    send: sides[2].send,
+  }));
   mail[2].length = 0;
   loadWorld(back.world, wire(saveWorld(host.world)));
   back.startAt(host.tick, host.paused, host.pausedBy, host.goesAt);
@@ -177,7 +233,10 @@ test('a guest left behind is sent no more ticks', () => {
 
 test('a guest left behind is not listened to', () => {
   const { host, played, sent, tick } = heardFromAgain();
-  assert.deepEqual([host.guests[1].theirsTo < tick, host.paused, played.at(-1)![2], sent[2].includes('snap')], [true, false, 0, false]);
+  assert.deepEqual(
+    [host.guests[1].theirsTo < tick, host.paused, played.at(-1)![2], sent[2].includes('snap')],
+    [true, false, 0, false],
+  );
 });
 
 test('a guest left behind who joins again plays on with the others, in step, and nobody waits for it', () => {
@@ -193,21 +252,33 @@ test('any player can pause for all, and everybody knows who it was', () => {
   play(1);
   sides[3].request = 'pause';
   play(0.5);
-  assert.deepEqual(sides.map((s) => [s.paused, s.pausedBy]), sides.map(() => [true, 3]));
+  assert.deepEqual(
+    sides.map((s) => [s.paused, s.pausedBy]),
+    sides.map(() => [true, 3]),
+  );
   sides[1].request = 'resume';
   play(0.5);
-  assert.deepEqual(sides.map((s) => [s.paused, s.pausedBy]), sides.map(() => [false, 1]));
+  assert.deepEqual(
+    sides.map((s) => [s.paused, s.pausedBy]),
+    sides.map(() => [false, 1]),
+  );
   host.guestLooksAway(2);
   play(0.5);
-  assert.deepEqual(sides.map((s) => [s.paused, s.pausedBy]), sides.map(() => [true, 2]));
+  assert.deepEqual(
+    sides.map((s) => [s.paused, s.pausedBy]),
+    sides.map(() => [true, 2]),
+  );
 });
 
-test('a guest whose fight has gone another way gets the host\'s world, and nobody else does', () => {
+test("a guest whose fight has gone another way gets the host's world, and nobody else does", () => {
   const { host, sides, play, sent } = company(3);
   play(1);
   sides[2].world.ships[0].x += 0.001;
   play(2);
-  assert.deepEqual(sides.map((s) => s.resyncs), [0, 0, 1]);
+  assert.deepEqual(
+    sides.map((s) => s.resyncs),
+    [0, 0, 1],
+  );
   assert.deepEqual([sent[1].includes('snap'), sent[2].filter((t) => t === 'snap').length], [false, 1]);
   sameAsHost(host, sides[2]);
 });
@@ -215,7 +286,13 @@ test('a guest whose fight has gone another way gets the host\'s world, and nobod
 test('a spectator is fed the keys of all four', () => {
   const { host, held, play } = company(4);
   held[3] = keys({ thrust: true });
-  const watcher = new HostTicks({ world: fight(4), me: SPECTATOR, delayTicks: 8, hashEvery: 60, send: () => assert.fail('it asked for something') });
+  const watcher = new HostTicks({
+    world: fight(4),
+    me: SPECTATOR,
+    delayTicks: 8,
+    hashEvery: 60,
+    send: () => assert.fail('it asked for something'),
+  });
   watcher.startAt(0, false, -1, 0);
   host.onTick = (t, ...b) => watcher.receive({ type: 'feed', t, b });
   play(1);
@@ -225,17 +302,31 @@ test('a spectator is fed the keys of all four', () => {
   assert.equal(hashWorld(watcher.world), hashWorld(host.world));
 });
 
-test('what a guest sees ahead of the host\'s word goes by the keys of all the others', () => {
+test("what a guest sees ahead of the host's word goes by the keys of all the others", () => {
   const { sides, held, play } = company(4, () => 5);
   held[1] = keys({ left: true });
   held[3] = keys({ thrust: true, right: true });
   play(1);
-  const me = sides[2], ahead = new Foresight(me, fight(4), () => {});
+  const me = sides[2],
+    ahead = new Foresight(me, fight(4), () => {});
   const places = (w: World) => w.ships.map((s) => [s.x, s.y, s.angle, s.energy]);
   const guesses = new Map<number, number[][]>();
   let compared = 0;
-  me.onTick = (t) => { const guess = guesses.get(t); if (guess) { compared++; assert.deepEqual(places(me.world), guess, `tick ${t}`); } };
-  const seen = (seconds: number) => { for (let f = 0; f < seconds * 60; f++) { ahead.check(); play(1 / 60); ahead.step(1 / 60); guesses.set(ahead.tick, places(ahead.world)); } };
+  me.onTick = (t) => {
+    const guess = guesses.get(t);
+    if (guess) {
+      compared++;
+      assert.deepEqual(places(me.world), guess, `tick ${t}`);
+    }
+  };
+  const seen = (seconds: number) => {
+    for (let f = 0; f < seconds * 60; f++) {
+      ahead.check();
+      play(1 / 60);
+      ahead.step(1 / 60);
+      guesses.set(ahead.tick, places(ahead.world));
+    }
+  };
   seen(0.2); // (it finds its pace)
   const { revisions } = ahead;
   seen(1);
@@ -251,25 +342,51 @@ test('what a guest sees ahead of the host\'s word goes by the keys of all the ot
 
 /** The host of `players`, with guests who say what the test has them say: by default, each frame, that they are with it and hold these keys. */
 function hosting(players: number) {
-  const sent: { m: NetMessage; to?: number }[] = [], played: number[][] = [], ticks: number[] = [];
-  const h = new HostTicks({ world: fight(players), me: 0, delayTicks: 4, hashEvery: 1e6, send: (m, to) => { sent.push({ m, to }); } });
-  h.onTick = (t, ...all) => { ticks.push(t); played.push(all); };
-  const hear = (from: number, b: number[], at = h.tick) => h.receive({ type: 'in', w: h.seed, t: h.guests[from - 1].theirsTo, b, at, ack: h.tick }, from);
+  const sent: { m: NetMessage; to?: number }[] = [],
+    played: number[][] = [],
+    ticks: number[] = [];
+  const h = new HostTicks({
+    world: fight(players),
+    me: 0,
+    delayTicks: 4,
+    hashEvery: 1e6,
+    send: (m, to) => {
+      sent.push({ m, to });
+    },
+  });
+  h.onTick = (t, ...all) => {
+    ticks.push(t);
+    played.push(all);
+  };
+  const hear = (from: number, b: number[], at = h.tick) =>
+    h.receive({ type: 'in', w: h.seed, t: h.guests[from - 1].theirsTo, b, at, ack: h.tick }, from);
   /** A guest's keys, all the same, for every tick up to the one the host plays next. */
-  const upToNow = (from: number, bits: number) => hear(from, Array(Math.max(0, h.tick + 1 - h.guests[from - 1].theirsTo)).fill(bits));
-  const play = (ticks: number, each: () => void = () => upToNow(1, 0)) => { for (let i = 0; i < ticks; i++) { each(); assert.ok(h.advance(keys()), `stuck at ${h.tick}`); } };
+  const upToNow = (from: number, bits: number) =>
+    hear(from, Array(Math.max(0, h.tick + 1 - h.guests[from - 1].theirsTo)).fill(bits));
+  const play = (ticks: number, each: () => void = () => upToNow(1, 0)) => {
+    for (let i = 0; i < ticks; i++) {
+      each();
+      assert.ok(h.advance(keys()), `stuck at ${h.tick}`);
+    }
+  };
   for (let p = 1; p < players; p++) hear(p, [0]);
   return { h, sent, played, ticks, hear, upToNow, play };
 }
 
-for (const [how, pause] of [['pauseNow', (h: HostTicks) => h.pauseNow()], ['pauseFor', (h: HostTicks) => h.pauseFor(2)]] as const) {
+for (const [how, pause] of [
+  ['pauseNow', (h: HostTicks) => h.pauseNow()],
+  ['pauseFor', (h: HostTicks) => h.pauseFor(2)],
+] as const) {
   test(`the match can be paused (${how}) at the moment a guest is left behind, and no tick is played twice`, () => {
     const { h, ticks, play } = hosting(3);
     h.onLeftBehind = () => pause(h);
     play(1300);
     assert.equal(h.guests[1].gone, true);
     assert.equal(h.paused, true);
-    assert.deepEqual(ticks, ticks.map((_, i) => i));
+    assert.deepEqual(
+      ticks,
+      ticks.map((_, i) => i),
+    );
   });
 }
 
@@ -301,7 +418,10 @@ test('what a guest pressed or asked for over a second ago counts no more, but wh
   hear(2, [PAUSE, FIRE, 0]);
   hear(2, Array(h.tick - h.guests[1].theirsTo).fill(LEFT));
   play(3);
-  assert.deepEqual(played.slice(-3).map((all) => all[2]), [LEFT, LEFT, LEFT]);
+  assert.deepEqual(
+    played.slice(-3).map((all) => all[2]),
+    [LEFT, LEFT, LEFT],
+  );
   assert.equal(h.paused, false);
   play(60);
   hear(2, [LEFT | FIRE, LEFT | PAUSE]);
@@ -330,13 +450,18 @@ test('a guest on a very slow link can still pause, and is never left behind for 
 
 test('a guest far behind is sent little at a time, seldom while it is silent, and gets it all once it is back', () => {
   const { h, sent, upToNow, play } = hosting(4);
-  play(1100, () => { upToNow(1, 0); upToNow(3, 0); h.flush(); });
+  play(1100, () => {
+    upToNow(1, 0);
+    upToNow(3, 0);
+    h.flush();
+  });
   const mine = () => sent.filter(({ m, to }) => m.type === 'ticks' && to === 2);
   sent.length = 0;
   for (let i = 0; i < 60; i++) h.flush(); // the match is over, say: nobody plays any more
   assert.ok(mine().length >= 2 && mine().length <= 6, `sent ${mine().length} times in a second`);
   assert.ok(Math.max(...sent.map(({ m }) => JSON.stringify(m).length)) < 6000);
-  let fed = 0, rounds = 0;
+  let fed = 0,
+    rounds = 0;
   while (fed < h.tick && ++rounds < 10) {
     sent.length = 0;
     h.receive({ type: 'in', w: h.seed, t: h.guests[1].theirsTo, b: [0], at: fed, ack: fed }, 2);
@@ -347,7 +472,7 @@ test('a guest far behind is sent little at a time, seldom while it is silent, an
   assert.equal(fed, h.tick);
 });
 
-test('the host\'s pause as its page is back comes after the keys of every guest, but does not wait for one who leaves', () => {
+test("the host's pause as its page is back comes after the keys of every guest, but does not wait for one who leaves", () => {
   for (const leaves of [false, true]) {
     const { h, hear, upToNow, play } = hosting(3);
     play(10);
@@ -386,19 +511,28 @@ test('nobody waits for the first word of a guest who is back, nor plays what it 
 test('a host that waits asks every guest for a word', () => {
   const { h, sent, hear, play } = hosting(3);
   play(100);
-  hear(1, []); hear(2, []); // they have it all...
-  while (h.advance(keys())) { /* ...and go silent */ }
+  hear(1, []);
+  hear(2, []); // they have it all...
+  while (h.advance(keys())) {
+    /* ...and go silent */
+  }
   for (const g of h.guests) g.acked = h.tick;
   sent.length = 0;
   assert.equal(h.advance(keys()), false);
   h.flush();
-  assert.deepEqual(sent.map(({ to }) => to), [1, 2]);
+  assert.deepEqual(
+    sent.map(({ to }) => to),
+    [1, 2],
+  );
 });
 
 test('ticks without keys are counted for the guest who fares worst', () => {
   const { h, upToNow, play } = hosting(3);
   play(100, () => upToNow(1, 0));
-  assert.deepEqual(h.guests.map((g) => g.lateTicks), [0, 99]);
+  assert.deepEqual(
+    h.guests.map((g) => g.lateTicks),
+    [0, 99],
+  );
   assert.equal(h.lateTicks, 99);
 });
 
@@ -411,7 +545,9 @@ test('in a duel the guest holds its keys however long nothing new comes, and is 
   h.onLeftBehind = () => assert.fail('left behind');
   const from = h.tick;
   hear(1, Array(2000).fill(0), from); // far ahead, and then silence
-  while (h.advance(keys())) { /* on */ }
+  while (h.advance(keys())) {
+    /* on */
+  }
   assert.equal(h.tick - from, 1199);
   assert.equal(h.guests[0].gone, false);
 });

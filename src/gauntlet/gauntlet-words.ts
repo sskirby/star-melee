@@ -8,7 +8,10 @@ export const gauntletIntro = (fights: number): string =>
 
 /** How a run of it goes, at more length. */
 export const gauntletHelp = (fights: number): string =>
-  (fights === 1 ? 'One computer ship. ' : `Find your way over a map of ${fights} ever harder stops: ships, aces, missions, bosses and a dock. Crew carries over, and each win brings a repair, a lasting upgrade or the special of the ship you beat. `) + POINTS;
+  (fights === 1
+    ? 'One computer ship. '
+    : `Find your way over a map of ${fights} ever harder stops: ships, aces, missions, bosses and a dock. Crew carries over, and each win brings a repair, a lasting upgrade or the special of the ship you beat. `) +
+  POINTS;
 
 /** How it goes for two (src/gauntlet/coop.ts), over so many stops. */
 export const coopHelp = (fights: number): string =>
@@ -16,4 +19,5 @@ export const coopHelp = (fights: number): string =>
   'A ship that is lost is towed home if its partner wins. With both lost, the run is over.';
 
 /** How the daily run differs (src/leaderboard/day.ts). */
-export const DAILY_HELP = 'Everyone flies the same ship today, over the same map, against the same opponents and with the same upgrades to pick from. Fly it as often as you like: your best run counts.';
+export const DAILY_HELP =
+  'Everyone flies the same ship today, over the same map, against the same opponents and with the same upgrades to pick from. Fly it as often as you like: your best run counts.';

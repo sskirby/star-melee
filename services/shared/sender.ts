@@ -4,6 +4,11 @@
 export function senderOf(address: string): string {
   if (!address.includes(':')) return address;
   const [start, end] = address.split('::').map((part) => (part ? part.split(':') : []));
-  const groups = end ? [...start, ...Array<string>(Math.max(0, 8 - start.length - end.length)).fill('0'), ...end] : start;
-  return groups.slice(0, 4).map((g) => parseInt(g, 16).toString(16)).join(':');
+  const groups = end
+    ? [...start, ...Array<string>(Math.max(0, 8 - start.length - end.length)).fill('0'), ...end]
+    : start;
+  return groups
+    .slice(0, 4)
+    .map((g) => parseInt(g, 16).toString(16))
+    .join(':');
 }

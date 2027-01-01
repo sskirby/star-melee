@@ -6,23 +6,46 @@ import { hashWorld } from '../../../src/sim/netstate.ts';
 import { Recording, Replay } from '../../../src/replay/replay.ts';
 import { World } from '../../../src/sim/sim.ts';
 import { byId, calm } from '../sim/arena.ts';
-const A = byId('iron_swarm'), B = byId('chrome_raider'), C = byId('talon_interceptor');
+const A = byId('iron_swarm'),
+  B = byId('chrome_raider'),
+  C = byId('talon_interceptor');
 
 const SIDES = [0, 0, 1, 1];
 
 test('it plays the same in a replay, also after going back in it', () => {
-  const options = { teamFleets: [[A, B], [B, C]], holdOut: { side: 0, seconds: 8 } };
-  const setup = { game: calm, seats: teamSeats(options.teamFleets, SIDES).map((s, i) => ({ ...s, human: true, arrives: [0, 0, 2, 5][i] })), options };
-  const w = new World(calm, setup.seats, { ...options, seed: 4 }), recording = new Recording(setup, w), hashes: number[] = [];
+  const options = {
+    teamFleets: [
+      [A, B],
+      [B, C],
+    ],
+    holdOut: { side: 0, seconds: 8 },
+  };
+  const setup = {
+    game: calm,
+    seats: teamSeats(options.teamFleets, SIDES).map((s, i) => ({ ...s, human: true, arrives: [0, 0, 2, 5][i] })),
+    options,
+  };
+  const w = new World(calm, setup.seats, { ...options, seed: 4 }),
+    recording = new Recording(setup, w),
+    hashes: number[] = [];
   while (!w.over && w.time < 20) {
-    const inputs = w.ships.map((_, i) => ({ left: i === 0, right: false, thrust: hashes.length % 90 < 30, primary: true, secondary: false }));
+    const inputs = w.ships.map((_, i) => ({
+      left: i === 0,
+      right: false,
+      thrust: hashes.length % 90 < 30,
+      primary: true,
+      secondary: false,
+    }));
     recording.addInputs(inputs);
     w.step(inputs);
     hashes.push(hashWorld(w));
   }
   assert.ok(w.held);
   const replay = new Replay(recording);
-  const toEnd = () => { while (!replay.over) replay.advance(); return hashWorld(replay.world); };
+  const toEnd = () => {
+    while (!replay.over) replay.advance();
+    return hashWorld(replay.world);
+  };
   assert.equal(toEnd(), hashes.at(-1));
   for (const from of [60, hashes.length - 40]) {
     replay.seek(from / recording.steps);

@@ -24,9 +24,14 @@ export const practiceName = (g: Game, i: number): string => (g.practice.on ? ['Y
 /** The seconds stand this far on from their arrow, in CSS pixels. */
 const BY_ARROW = 26;
 /** All on the screen that pointers keep clear of. */
-const keptClear = (): DOMRect[] => [...document.querySelectorAll('[data-keep-clear]')].map((el) => el.getBoundingClientRect()).filter((box) => box.width > 0);
+const keptClear = (): DOMRect[] =>
+  [...document.querySelectorAll('[data-keep-clear]')]
+    .map((el) => el.getBoundingClientRect())
+    .filter((box) => box.width > 0);
 /** Change what an element says, only when that is something new. */
-const setText = (el: Element | null, text: string): void => { if (el && el.textContent !== text) el.textContent = text; };
+const setText = (el: Element | null, text: string): void => {
+  if (el && el.textContent !== text) el.textContent = text;
+};
 
 /** How long what a hit took stays on a crew bar, pale, before it drains, in seconds... */
 const PALE_HOLD = 0.5;
@@ -36,7 +41,14 @@ const PALE_DRAIN = 2;
 const MOST_STEP = 0.25;
 
 /** The pale part of a crew bar, as of the last frame: it reaches `pale` crew, and the ship in the box had `crew`. */
-export interface CrewTrail { ship: Ship; time: number; crew: number; pale: number; hitAt: number; newestDrone: number }
+export interface CrewTrail {
+  ship: Ship;
+  time: number;
+  crew: number;
+  pale: number;
+  hitAt: number;
+  newestDrone: number;
+}
 
 /**
  * The pale part of a crew bar this frame, which shows what hits took. It goes by the time of the fight, so it waits out a
@@ -44,24 +56,38 @@ export interface CrewTrail { ship: Ship; time: number; crew: number; pale: numbe
  */
 export function followCrew(was: CrewTrail | undefined, ship: Ship, world: Pick<World, 'time' | 'drones'>): CrewTrail {
   const own = world.drones.filter((d) => (d.launcher ?? d.owner) === ship && d.ab.crewFromShip);
-  const { time } = world, { crew } = ship, dt = was ? time - was.time : 0;
+  const { time } = world,
+    { crew } = ship,
+    dt = was ? time - was.time : 0;
   const newestDrone = own.reduce((id, d) => Math.max(id, d.id), 0);
-  if (!was || was.ship !== ship || dt < 0 || dt > MOST_STEP) return { ship, time, crew, pale: crew, hitAt: -Infinity, newestDrone };
+  if (!was || was.ship !== ship || dt < 0 || dt > MOST_STEP)
+    return { ship, time, crew, pale: crew, hitAt: -Infinity, newestDrone };
   const sent = own.reduce((sum, d) => (d.id > was.newestDrone ? sum + d.ab.droneCrew! : sum), 0);
   const hitAt = crew < was.crew - sent ? time : was.hitAt;
   const drained = time - hitAt > PALE_HOLD ? ship.cfg.crew * PALE_DRAIN * dt : 0;
-  return { ship, time, crew, pale: Math.max(crew, was.pale - sent - drained), hitAt, newestDrone: Math.max(newestDrone, was.newestDrone) };
+  return {
+    ship,
+    time,
+    crew,
+    pale: Math.max(crew, was.pale - sent - drained),
+    hitAt,
+    newestDrone: Math.max(newestDrone, was.newestDrone),
+  };
 }
 
 /** An ability's name in the HUD, or which key it is on if it has none. */
-export const abilityName = (ship: ShipConfig | null | undefined, slot: Slot): string => ship?.[slot]?.name || (slot === 'primary' ? 'Primary' : 'Special');
+export const abilityName = (ship: ShipConfig | null | undefined, slot: Slot): string =>
+  ship?.[slot]?.name || (slot === 'primary' ? 'Primary' : 'Special');
 /** ...and on its button by touch. */
-export const buttonName = (ship: ShipConfig | null | undefined, slot: Slot): string => ship?.[slot]?.name || (slot === 'primary' ? 'Fire' : 'Special');
+export const buttonName = (ship: ShipConfig | null | undefined, slot: Slot): string =>
+  ship?.[slot]?.name || (slot === 'primary' ? 'Fire' : 'Special');
 
 /** What the HUD calls an ability that has its ship in one of two modes, and what its button by touch says. Undefined for other abilities, whose names stay as they were drawn. */
 export function modeNames(s: Ship, slot: Slot): { label: string; button: string } | undefined {
   const mode = modeToTell(s, slot);
-  return mode === undefined ? undefined : { label: `${abilityName(s.cfg, slot)}${mode && `: ${mode}`}`, button: mode || buttonName(s.cfg, slot) };
+  return mode === undefined
+    ? undefined
+    : { label: `${abilityName(s.cfg, slot)}${mode && `: ${mode}`}`, button: mode || buttonName(s.cfg, slot) };
 }
 
 /** Writes into the HUD what changes every frame. */
@@ -74,10 +100,15 @@ export class HudUpdates implements Hud {
   /** Where that hint was moved to. */
   private hintSpot: Box | null = null;
 
-  constructor(g: Game) { this.g = g; }
+  constructor(g: Game) {
+    this.g = g;
+  }
 
   update() {
-    if (settings().frameRate) { const el = document.getElementById('fps'); if (el) el.textContent = this.g.fps.text; }
+    if (settings().frameRate) {
+      const el = document.getElementById('fps');
+      if (el) el.textContent = this.g.fps.text;
+    }
     if (!this.g.world || this.g.state === 'menu') return;
     this.updatePanels(); // (these two first: they measure the page, which is slow after a change to it)
     this.updateTouch();
@@ -86,9 +117,10 @@ export class HudUpdates implements Hud {
       const p = document.querySelector(`#hud .p${i}`);
       if (!p) return;
       const part = (sel: string) => p.querySelector<HTMLElement>(sel)!; // drawn by hud-ui.tsx
-      const crewLeft = s.crew / s.cfg.crew, width = `${100 * crewLeft}%`;
+      const crewLeft = s.crew / s.cfg.crew,
+        width = `${100 * crewLeft}%`;
       part('.crew .fill').style.width = width;
-      const trail = this.trails[i] = followCrew(this.trails[i], s, this.g.world!);
+      const trail = (this.trails[i] = followCrew(this.trails[i], s, this.g.world!));
       part('.crew .lost').style.width = `${(100 * trail.pale) / s.cfg.crew}%`;
       part('.crew').toggleAttribute('data-low', s.alive && isLowCrew(crewLeft));
       part('.crew .label').textContent = `Crew ${s.crew}`;
@@ -97,11 +129,17 @@ export class HudUpdates implements Hud {
       part('.energy .label').textContent = `Energy ${Math.floor(energy)}`;
       const boost = part('.boost');
       boost.hidden = !s.alive || !s.boost;
-      if (s.boost) { boost.textContent = `${s.boost.what.name} ${Math.ceil(s.boost.t)}`; boost.style.color = s.boost.what.color; }
+      if (s.boost) {
+        boost.textContent = `${s.boost.what.name} ${Math.ceil(s.boost.t)}`;
+        boost.style.color = s.boost.what.color;
+      }
       p.classList.toggle('dead', !s.alive);
     });
     const holdClock = document.getElementById('hold-clock');
-    if (holdClock) { holdClock.textContent = this.g.clockText; holdClock.hidden = !holdClock.textContent; }
+    if (holdClock) {
+      holdClock.textContent = this.g.clockText;
+      holdClock.hidden = !holdClock.textContent;
+    }
     this.updatePointers();
     this.updateRocks();
     const timeline = this.g.rewatch.replay && document.querySelector<HTMLInputElement>('#replay-timeline');
@@ -121,17 +159,24 @@ export class HudUpdates implements Hud {
     const panels = [...document.querySelectorAll('#hud [data-panel]')];
     if (!panels.length) return;
     // (A cloaked ship doesn't count, so as not to give it away, unless it is that of the one player at this screen, who sees it.)
-    const here = this.g.playersHere(), seen = new Set([...this.g.renderer.revealCloaked, ...(here.length === 1 ? [world.ships[here[0]]?.id] : [])]);
+    const here = this.g.playersHere(),
+      seen = new Set([...this.g.renderer.revealCloaked, ...(here.length === 1 ? [world.ships[here[0]]?.id] : [])]);
     const ships = this.g.renderer.shipSpots(world, seen);
-    const behind = panels.map((panel) => { const box = panel.getBoundingClientRect(); return ships.some((ship) => circleMeetsBox(ship, box)); });
+    const behind = panels.map((panel) => {
+      const box = panel.getBoundingClientRect();
+      return ships.some((ship) => circleMeetsBox(ship, box));
+    });
     panels.forEach((panel, i) => panel.toggleAttribute('data-behind', behind[i]));
   }
 
   /** Show which way a power-up, a transport, a wreck or a gate is that is out of view, and each ship (EdgePointers in hud-ui.tsx), clear of what is marked `data-keep-clear`. */
   updatePointers() {
-    const world = this.g.shown, out = world ? this.g.renderer.outOfView(world) : [], pointers: { el: HTMLElement; way: Point }[] = [];
+    const world = this.g.shown,
+      out = world ? this.g.renderer.outOfView(world) : [],
+      pointers: { el: HTMLElement; way: Point }[] = [];
     const fill = (id: string, at: (typeof out)[number] | undefined, color = '', name = '') => {
-      const el = document.getElementById(id), way = at?.way;
+      const el = document.getElementById(id),
+        way = at?.way;
       if (!el) return;
       el.hidden = !way;
       if (!way) return;
@@ -141,18 +186,36 @@ export class HudUpdates implements Hud {
       el.querySelector<HTMLElement>('.arrow')!.style.transform = `rotate(${angleOf(way.x, way.y)}rad)`;
       pointers.push({ el, way });
     };
-    const sent = out.find((p) => p.what), transport = out.find((p) => p.transport), wayOut = out.find((p) => p.wayOut !== undefined), goal = out.find((p) => p.goal !== undefined), wreck = out.find((p) => p.wreck), ward = out.find((p) => p.ward);
+    const sent = out.find((p) => p.what),
+      transport = out.find((p) => p.transport),
+      wayOut = out.find((p) => p.wayOut !== undefined),
+      goal = out.find((p) => p.goal !== undefined),
+      wreck = out.find((p) => p.wreck),
+      ward = out.find((p) => p.ward);
     fill('power-up-pointer', sent, sent?.what!.color, sent?.what!.name);
     fill('transport-pointer', transport, transport?.transport, 'Transport');
     fill('gate-pointer', wayOut ?? goal, this.g.colors[wayOut?.wayOut ?? goal?.goal ?? 0], 'Gate');
     fill('wreck-pointer', wreck, wreck?.wreck, 'Wreck');
     fill('ward-pointer', ward, ward?.ward, 'Ship to protect');
-    world?.ships.forEach((_, i) => fill(`ship-pointer-${i}`, out.find((p) => p.player === i), this.g.colors[i], this.pointerName(i)));
+    world?.ships.forEach((_, i) =>
+      fill(
+        `ship-pointer-${i}`,
+        out.find((p) => p.player === i),
+        this.g.colors[i],
+        this.pointerName(i),
+      ),
+    );
     if (!pointers.length) return;
     // Measure everything first and move the pointers after, so that the page is laid out once.
     const taken = keptClear();
-    const spots = placePointers(pointers.map(({ el, way }) => ({ way, width: el.offsetWidth, height: el.offsetHeight })), { width: window.innerWidth, height: window.innerHeight }, taken);
-    pointers.forEach(({ el }, i) => { el.style.transform = `translate(${spots[i].x}px, ${spots[i].y}px) translate(-50%, -50%)`; });
+    const spots = placePointers(
+      pointers.map(({ el, way }) => ({ way, width: el.offsetWidth, height: el.offsetHeight })),
+      { width: window.innerWidth, height: window.innerHeight },
+      taken,
+    );
+    pointers.forEach(({ el }, i) => {
+      el.style.transform = `translate(${spots[i].x}px, ${spots[i].y}px) translate(-50%, -50%)`;
+    });
   }
 
   /** The seconds that each rock takes to hit the ship that is being protected, and an arrow where its path comes into view (RockMarks in hud-ui.tsx). */
@@ -164,7 +227,8 @@ export class HudUpdates implements Hud {
       const mark = marks[i];
       el.hidden = !mark;
       if (!mark) return;
-      const { x, y, way, seconds } = mark, [arrow, text] = el.querySelectorAll<HTMLElement>('span');
+      const { x, y, way, seconds } = mark,
+        [arrow, text] = el.querySelectorAll<HTMLElement>('span');
       el.style.color = `hsl(${markHue(seconds)} 100% 60%)`;
       el.style.transform = `translate(${x}px, ${y}px)`;
       arrow.hidden = way === null;
@@ -176,7 +240,9 @@ export class HudUpdates implements Hud {
   }
 
   /** What to call player i in the little room there is at the edge of the screen. */
-  pointerName(i: number): string { return practiceName(this.g, i) || (i === this.g.you ? 'You' : this.g.fightNames[i] || `P${this.g.playerAt(i) + 1}`); }
+  pointerName(i: number): string {
+    return practiceName(this.g, i) || (i === this.g.you ? 'You' : this.g.fightNames[i] || `P${this.g.playerAt(i) + 1}`);
+  }
 
   /** Dim the HUD's label of each ability there isn't the energy for (AbilityLabel in hud-ui.tsx). */
   updateLabels() {
@@ -185,7 +251,8 @@ export class HudUpdates implements Hud {
     for (const label of document.querySelectorAll<HTMLElement>('#hud .ability')) {
       const s = world.ships[Number(label.dataset.player)];
       if (!s) continue;
-      const slot = label.dataset.slot as Slot, names = modeNames(s, slot);
+      const slot = label.dataset.slot as Slot,
+        names = modeNames(s, slot);
       label.toggleAttribute('data-no-energy', !isPowered(world, s, slot));
       // (Without a mode to tell too: the ship before may have had one, and React only looks at what it wrote itself.)
       if (names) setText(label.querySelector('.name'), names.label);
@@ -200,11 +267,20 @@ export class HudUpdates implements Hud {
     const moved = this.stickUsed ? null : this.hintSpot;
     // (Where it belongs: `offset...` leave a move out.)
     const area = rest.offsetParent!.getBoundingClientRect();
-    const home: Box = { left: area.left + rest.offsetLeft, top: area.top + rest.offsetTop, width: rest.offsetWidth, height: rest.offsetHeight };
+    const home: Box = {
+      left: area.left + rest.offsetLeft,
+      top: area.top + rest.offsetTop,
+      width: rest.offsetWidth,
+      height: rest.offsetHeight,
+    };
     // (A cloaked ship of another doesn't count, so as not to give it away: at this screen only your own is always seen.)
     const ships = this.g.renderer.shipSpots(world, new Set([own.id]));
     // (The hint itself keeps off the ships' boxes, the ping and the frame rate, which say that others keep clear of them.)
-    const spot = this.stickUsed ? (ships.some((ship) => circleMeetsBox(ship, home)) ? null : home) : clearSpot(home, ships, keptClear(), { width: innerWidth, height: innerHeight }, moved);
+    const spot = this.stickUsed
+      ? ships.some((ship) => circleMeetsBox(ship, home))
+        ? null
+        : home
+      : clearSpot(home, ships, keptClear(), { width: innerWidth, height: innerHeight }, moved);
     this.hintSpot = spot;
     rest.toggleAttribute('data-over-ship', !spot);
     rest.style.translate = spot ? `${spot.left - home.left}px ${spot.top - home.top}px` : '';
@@ -212,12 +288,14 @@ export class HudUpdates implements Hud {
 
   /** Dim each on-screen ability button there isn't the energy for, name the mode on one that switches between two, and keep the resting stick clear of the ships (see touch-ui.tsx). */
   updateTouch() {
-    const world = this.g.shown, s = world?.ships[this.g.playersHere()[0]];
+    const world = this.g.shown,
+      s = world?.ships[this.g.playersHere()[0]];
     if (!world || !s) return;
     const rest = document.getElementById('touch-rest');
     if (rest) this.placeStickHint(rest, world, s);
     for (const slot of ['primary', 'secondary'] as const) {
-      const button = document.getElementById(`touch-${slot}`), names = modeNames(s, slot);
+      const button = document.getElementById(`touch-${slot}`),
+        names = modeNames(s, slot);
       button?.setAttribute('aria-disabled', String(!isPowered(world, s, slot)));
       if (names) setText(button, names.button);
     }

@@ -6,7 +6,9 @@ import { byId, run } from '../sim/arena.ts';
 import { quiet, facing } from '../sim/flagship.set-up.ts';
 
 test('a part destroyed by a ram is the doing of the ship that rammed it', () => {
-  const { w, s, b, part } = facing({ mine: byId('basilica_dreadnought'), change: { crewPerPart: 999 } }), nose = part('nose'), log = new FightLog(w);
+  const { w, s, b, part } = facing({ mine: byId('basilica_dreadnought'), change: { crewPerPart: 999 } }),
+    nose = part('nose'),
+    log = new FightLog(w);
   quiet(w);
   b.invuln = 0;
   nose.hp = 1;

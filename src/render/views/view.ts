@@ -35,7 +35,10 @@ export interface EntityView<E> {
 }
 
 /** What a piece of a broken asteroid has from the rock it came from. */
-export interface RockLook { kind: RockKind; color: THREE.Color }
+export interface RockLook {
+  kind: RockKind;
+  color: THREE.Color;
+}
 
 /** What a view needs from the renderer to build and animate itself. */
 export interface ViewHost {
@@ -56,7 +59,16 @@ export interface ViewHost {
   /** The renderer's own random numbers (never the simulation's). */
   rng: () => number;
   /** Set `count` sparks flying. For a steady stream, ask an `Emission` (src/render/emission.ts) how many are due this frame. */
-  spawnParticles(x: number, y: number, count: number, color: Color, speed: number, life: number, baseVx?: number, baseVy?: number): void;
+  spawnParticles(
+    x: number,
+    y: number,
+    count: number,
+    color: Color,
+    speed: number,
+    life: number,
+    baseVx?: number,
+    baseVy?: number,
+  ): void;
   /** A shared material for this colour: `glow` adds light, `solid` is lit metal. */
   material(color: Color, kind: 'glow' | 'solid'): THREE.Material;
   /** Ships drawn in full although cloaked: a player's own, while a local match is paused, so they can find it. */
@@ -101,4 +113,9 @@ export type SolidMesh = THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMater
 export const hot = (c: THREE.ColorRepresentation, k = 2.5) => new THREE.Color(c).multiplyScalar(k);
 
 /** The colour of each status effect's sparks, wherever they are drawn. */
-export const STATUS_COLORS: Record<StatusKind, Color> = { shutdown: '#9fd8ff', freeze: '#d8f4ff', invert: '#ff7ad8', scramble: '#ff7ad8' };
+export const STATUS_COLORS: Record<StatusKind, Color> = {
+  shutdown: '#9fd8ff',
+  freeze: '#d8f4ff',
+  invert: '#ff7ad8',
+  scramble: '#ff7ad8',
+};

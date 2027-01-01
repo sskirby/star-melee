@@ -8,9 +8,17 @@ export class FakeChannel extends EventTarget {
   readyState: RTCDataChannelState = 'connecting';
   bufferedAmount = 0;
   sent: string[] = [];
-  send(m: string): void { this.sent.push(m); }
-  opens(): void { this.readyState = 'open'; this.dispatchEvent(new Event('open')); }
-  closes(): void { this.readyState = 'closed'; this.dispatchEvent(new Event('close')); }
+  send(m: string): void {
+    this.sent.push(m);
+  }
+  opens(): void {
+    this.readyState = 'open';
+    this.dispatchEvent(new Event('open'));
+  }
+  closes(): void {
+    this.readyState = 'closed';
+    this.dispatchEvent(new Event('close'));
+  }
 }
 
 export class FakeConn extends JsonConnection {
@@ -18,10 +26,21 @@ export class FakeConn extends JsonConnection {
   sent: unknown[] = [];
   keys: FakeChannel | null = null;
   peerConnection = { createDataChannel: () => (this.keys = new FakeChannel()) };
-  send(m: unknown): void { if (this.encode(m) !== null) this.sent.push(m); }
-  close(): void { if (this.open) { this.open = false; this.emit('close'); } }
+  send(m: unknown): void {
+    if (this.encode(m) !== null) this.sent.push(m);
+  }
+  close(): void {
+    if (this.open) {
+      this.open = false;
+      this.emit('close');
+    }
+  }
   /** The connection gets through: PeerJS's channel, and the keys channel beside it. */
-  opens(): void { this.open = true; this.emit('open'); this.keys?.opens(); }
+  opens(): void {
+    this.open = true;
+    this.emit('open');
+    this.keys?.opens();
+  }
 }
 
 export class FakePeer extends Emitter {
@@ -53,7 +72,10 @@ export class FakePeer extends Emitter {
     this.destroyed = true;
     this.emit('close');
   }
-  reconnect(): void { this.disconnected = false; this.reconnects++; }
+  reconnect(): void {
+    this.disconnected = false;
+    this.reconnects++;
+  }
   /** The link to the matchmaking server drops: PeerJS reports a network error, then disconnects. */
   drop(): void {
     this.emit('error', { type: 'network', message: 'Lost connection to server.' });

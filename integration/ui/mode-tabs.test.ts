@@ -12,21 +12,75 @@ for (const [what, says, set] of [
   ['a duel', 'Melee▾Duel', () => {}],
   ['a duel with a special rule', 'Melee▾Duel · Special', (g) => g.setArena({ rule: 'slippery' })],
   ['a melee of everyone for themselves', 'Melee▾Free for all', (g) => g.setMode('melee')],
-  ['a melee with more hazards', 'Melee▾Free for all · High', (g) => { g.setMode('melee'); g.setArena({ hazards: 'high' }); }],
-  ['a melee with a goal and a special rule', 'Melee▾Two teams · Convoy · Special', (g) => { g.setMode('melee'); g.seating.setSides('teams'); g.seating.setGoal({ kind: 'convoy' }); g.setArena({ rule: 'slippery' }); }],
-  ['a melee whose centre changes', 'Melee▾Free for all · Changing', (g) => { g.setMode('melee'); g.setArena({ changing: true }); }],
-  ['a melee against a mission', 'Melee▾PvE', (g) => { g.setMode('melee'); g.seating.setSides('pve'); }],
-  ['a melee of two teams, with its goal', 'Melee▾Two teams · Convoy', (g) => { g.setMode('melee'); g.seating.setSides('teams'); g.seating.setGoal({ kind: 'convoy' }); }],
+  [
+    'a melee with more hazards',
+    'Melee▾Free for all · High',
+    (g) => {
+      g.setMode('melee');
+      g.setArena({ hazards: 'high' });
+    },
+  ],
+  [
+    'a melee with a goal and a special rule',
+    'Melee▾Two teams · Convoy · Special',
+    (g) => {
+      g.setMode('melee');
+      g.seating.setSides('teams');
+      g.seating.setGoal({ kind: 'convoy' });
+      g.setArena({ rule: 'slippery' });
+    },
+  ],
+  [
+    'a melee whose centre changes',
+    'Melee▾Free for all · Changing',
+    (g) => {
+      g.setMode('melee');
+      g.setArena({ changing: true });
+    },
+  ],
+  [
+    'a melee against a mission',
+    'Melee▾PvE',
+    (g) => {
+      g.setMode('melee');
+      g.seating.setSides('pve');
+    },
+  ],
+  [
+    'a melee of two teams, with its goal',
+    'Melee▾Two teams · Convoy',
+    (g) => {
+      g.setMode('melee');
+      g.seating.setSides('teams');
+      g.seating.setGoal({ kind: 'convoy' });
+    },
+  ],
   ['a melee of two teams, the last of which wins', 'Melee▾Two teams', (g) => g.pickSides('teams')],
-  ['a duel after two teams with a goal', 'Melee▾Duel', (g) => { g.pickSides('teams'); g.seating.setGoal({ kind: 'convoy' }); g.pickSides('duel'); }],
+  [
+    'a duel after two teams with a goal',
+    'Melee▾Duel',
+    (g) => {
+      g.pickSides('teams');
+      g.seating.setGoal({ kind: 'convoy' });
+      g.pickSides('duel');
+    },
+  ],
   ['a gauntlet for one', 'Gauntlet▾One player', (g) => g.setMode('gauntlet')],
-  ['a gauntlet for two', 'Gauntlet▾Two players', (g) => { g.setMode('gauntlet'); g.coop.setTogether(true); }],
+  [
+    'a gauntlet for two',
+    'Gauntlet▾Two players',
+    (g) => {
+      g.setMode('gauntlet');
+      g.coop.setTogether(true);
+    },
+  ],
   ['a campaign, which has no options', 'Campaign', (g) => g.setMode('campaign')],
-] satisfies Case[]) test(`the tab says what is picked for ${what}`, async () => {
-  const p = await openGame();
-  set(p.game);
-  assert.equal(tabOn(p), says);
-});
+] satisfies Case[])
+  test(`the tab says what is picked for ${what}`, async () => {
+    const p = await openGame();
+    set(p.game);
+    assert.equal(tabOn(p), says);
+  });
 
 test('the tab of a gauntlet online has nothing to open, as that is always for two', async () => {
   const p = await openGame();
@@ -43,10 +97,16 @@ async function open() {
   return p;
 }
 
-test('the options are closed at first', async () => { assert.ok(!(await openGame()).shows('mode-options')); });
+test('the options are closed at first', async () => {
+  assert.ok(!(await openGame()).shows('mode-options'));
+});
 
 /** Are the words about the mode on the menu itself hidden? */
-const introHidden = (p: BareGame) => p.html('id="menu"').match(/<p class="intro[^"]*"/)![0].includes('invisible');
+const introHidden = (p: BareGame) =>
+  p
+    .html('id="menu"')
+    .match(/<p class="intro[^"]*"/)![0]
+    .includes('invisible');
 
 test('the words about the mode are on the menu while the options are closed', async () => {
   assert.equal(introHidden(await openGame()), false);
@@ -70,7 +130,8 @@ test('the options of a duel say what it is about, as another pick of sides chang
 });
 
 /** The sides whose button is pressed, of all there are. */
-const sidesShown = (p: BareGame) => p.all('data-sides').map((b) => (b.includes('aria-pressed="true"') ? `(${words(b)})` : words(b)));
+const sidesShown = (p: BareGame) =>
+  p.all('data-sides').map((b) => (b.includes('aria-pressed="true"') ? `(${words(b)})` : words(b)));
 
 test('a duel is one of the sides of a melee', async () => {
   assert.deepEqual(sidesShown(await open()), ['(Duel)', 'Free for all', 'Two teams', 'PvE']);
@@ -141,7 +202,7 @@ test('Esc closes the options', async () => {
   assert.ok(!p.shows('mode-options'));
 });
 
-test('another mode\'s tab comes up with its options closed', async () => {
+test("another mode's tab comes up with its options closed", async () => {
   const p = await open();
   p.game.setMode('gauntlet');
   assert.ok(!p.shows('mode-options'));

@@ -12,8 +12,12 @@ import { arkAt, assertStarts, campaign, haveMoved, lose, onScreen } from '../sup
 const { keptCampaignNews } = await import('../../src/campaign/ui/campaign-ui.tsx'); // (which only bare-game.ts makes Node able to read)
 
 /** At a call for this quest, which the ark has not answered. `emptyAround`: with no terrain, which would be told too. */
-async function atCall(quest: { id: string; ship?: string; target?: { row: number; col: number } }, { emptyAround = false } = {}) {
-  const { p, c } = await campaign(), call = arkAt(p, c, 'call');
+async function atCall(
+  quest: { id: string; ship?: string; target?: { row: number; col: number } },
+  { emptyAround = false } = {},
+) {
+  const { p, c } = await campaign(),
+    call = arkAt(p, c, 'call');
   if (emptyAround) c.state.terrain = [];
   call.quest = quest;
   p.game.render();
@@ -28,7 +32,8 @@ async function smuggling() {
 }
 /** The ark has brought the cargo to the buyer. */
 async function atTheBuyer() {
-  const s = await smuggling(), { p, c, q } = s;
+  const s = await smuggling(),
+    { p, c, q } = s;
   p.game.campaign.pointAt(q.at);
   Object.assign(c.state, { ark: { row: q.at.row, col: q.at.col - 1 }, moved: 0, acted: false });
   p.game.render();
@@ -45,18 +50,18 @@ async function lastTurnAtTheBuyer() {
 
 test('the panel tells what a call asks and how long there is, to a screen reader too', async () => {
   const { p } = await atCall({ id: 'smugglers-run' });
-  p.assertSays('hex-info', 'Smuggler\'s run', 'Take this across for me', 'Time5 turns');
+  p.assertSays('hex-info', "Smuggler's run", 'Take this across for me', 'Time5 turns');
   p.assertSays('announcer', 'Time: 5 turns');
 });
 
 test('Space takes a quest on', async () => {
   const { p } = await smuggling();
-  p.assertSays('announcer', 'Smuggler\'s run: taken on.');
+  p.assertSays('announcer', "Smuggler's run: taken on.");
 });
 
 test('the list of quests says what to do next, and how long is left', async () => {
   const { p } = await smuggling();
-  p.assertSays('quests', 'Your quests, 1 of 2Smuggler\'s run5 turns leftBring the cargo across');
+  p.assertSays('quests', "Your quests, 1 of 2Smuggler's run5 turns leftBring the cargo across");
 });
 
 test('once a quest is taken on, the ark can go on', async () => {
@@ -68,7 +73,7 @@ test('once a quest is taken on, the ark can go on', async () => {
 test('the hex that a quest leads to says what to do there', async () => {
   const { p, q } = await smuggling();
   p.game.campaign.pointAt(q.at);
-  assertStarts(p, 'hex-info', 'Smuggler\'s runBring the cargo across');
+  assertStarts(p, 'hex-info', "Smuggler's runBring the cargo across");
 });
 
 test('where a quest ends, the panel says in which ways, to a screen reader too', async () => {
@@ -83,7 +88,8 @@ test('the list of quests warns of the last turn', async () => {
 });
 
 test('handing the cargo over pays, and ends the quest', async () => {
-  const { p, c } = await lastTurnAtTheBuyer(), { metal } = c.state;
+  const { p, c } = await lastTurnAtTheBuyer(),
+    { metal } = c.state;
   p.press('Space');
   assert.deepEqual([c.state.metal, c.state.quests], [metal + 80, []]);
 });
@@ -91,16 +97,19 @@ test('handing the cargo over pays, and ends the quest', async () => {
 test('the news tells what came of a quest, and the list of quests is gone', async () => {
   const { p } = await lastTurnAtTheBuyer();
   p.press('Space');
-  assert.equal(p.text('map-news'), 'Smuggler\'s run: done. You got 80 metal.');
+  assert.equal(p.text('map-news'), "Smuggler's run: done. You got 80 metal.");
   assert.ok(!onScreen(p, 'quests'));
 });
 
 /** The egg has been taken, and the Kraken that comes for it is all there is on the map, beside a black hole that hides it. */
 async function krakenComing() {
-  const { p, c } = await campaign(), call = arkAt(p, c, 'call');
+  const { p, c } = await campaign(),
+    call = arkAt(p, c, 'call');
   c.state.places = [call];
   Object.assign(c.state, { alarm: 0, noticed: [] });
-  c.state.terrain = [{ kind: 'black-hole', hexes: [{ row: call.row, col: call.col > 6 ? call.col - 5 : call.col + 5 }] }];
+  c.state.terrain = [
+    { kind: 'black-hole', hexes: [{ row: call.row, col: call.col > 6 ? call.col - 5 : call.col + 5 }] },
+  ];
   call.quest = { id: 'egg', ship: 'hive_kraken' };
   p.game.render();
   p.press('Space');
@@ -109,7 +118,8 @@ async function krakenComing() {
 }
 /** The Kraken is beside the ark. `away` is the campaign as it is, to put back. */
 async function krakenBeside() {
-  const s = await krakenComing(), { c, kraken } = s;
+  const s = await krakenComing(),
+    { c, kraken } = s;
   Object.assign(kraken, { row: c.state.ark.row, col: c.state.ark.col + 1 });
   return { ...s, at: { row: kraken.row, col: kraken.col }, away: structuredClone(c.state) };
 }
@@ -153,7 +163,10 @@ test('a Kraken that catches the ark has its name in the news', async () => {
 
 test('the battle with a Kraken calls it by its name', async () => {
   const { p, kraken } = await fightingTheKraken();
-  assert.deepEqual(p.game.world!.ships.map((_, i) => p.game.playerName(i)), ['You', 'Wing 2', 'Wing 3', kraken.name]);
+  assert.deepEqual(
+    p.game.world!.ships.map((_, i) => p.game.playerName(i)),
+    ['You', 'Wing 2', 'Wing 3', kraken.name],
+  );
 });
 
 test('the result of a battle with a Kraken lists its side by its name, not as the Dominion', async () => {
@@ -186,8 +199,11 @@ async function cargoHeld() {
 }
 /** A patrol has caught the ark that has the cargo. `rule` was the next battle's before it did. */
 async function caughtWithCargo() {
-  const s = await cargoHeld(), { p, c } = s;
-  const patrol = c.state.places.find((x) => c.kindOf(x).id === 'patrol')!, { row, col } = c.state.ark, rule = oddityOf(c)!;
+  const s = await cargoHeld(),
+    { p, c } = s;
+  const patrol = c.state.places.find((x) => c.kindOf(x).id === 'patrol')!,
+    { row, col } = c.state.ark,
+    rule = oddityOf(c)!;
   c.state.places = [{ ...patrol, row, col: col + 1, goal: { row, col } }];
   p.game.campaign.onMap((x) => x.endTurn());
   return { ...s, patrol, row, col, rule };
@@ -230,7 +246,15 @@ test('a screen reader hears the odd rule too', async () => {
 test('who runs into ships unseen reads the odd rule too', async () => {
   const { p, c, cargo, patrol, row, col } = await caughtWithCargo();
   c.settle([c.state.fleet.map((s) => s.crew), [1]]);
-  Object.assign(c.state, { quests: [{ ...cargo, step: 0, held: c.state.turn + 2 }], seen: [], noticed: [], moved: 0, acted: false, ark: { row, col }, places: [{ ...patrol, row, col: col + 1 }] });
+  Object.assign(c.state, {
+    quests: [{ ...cargo, step: 0, held: c.state.turn + 2 }],
+    seen: [],
+    noticed: [],
+    moved: 0,
+    acted: false,
+    ark: { row, col },
+    places: [{ ...patrol, row, col: col + 1 }],
+  });
   p.game.campaign.onMap((x) => x.move({ row, col: col + 1 }));
   assert.ok(c.state.battle && !caughtBy(c));
   assertStarts(p, 'hex-info', 'Patrol');
@@ -256,7 +280,8 @@ async function enteredTournament() {
 }
 /** The first duel is won, and left the ship with 3 of its crew. */
 async function secondRound() {
-  const s = await enteredTournament(), { p, c, q } = s;
+  const s = await enteredTournament(),
+    { p, c, q } = s;
   assert.equal(c.fightFor(q), true);
   p.game.campaign.news = c.settle([[3], [0]], 1);
   p.game.render();
@@ -264,15 +289,19 @@ async function secondRound() {
 }
 /** As above, with no other ship left, and a patrol where the next duel is. `raider` and `brawler` are those that were left, and `places` what was on the map. */
 async function onlyTheShipInIt() {
-  const s = await secondRound(), { p, c, q } = s;
-  const [raider, brawler] = c.state.fleet, patrol = { ...c.state.places.find((x) => c.kindOf(x).id === 'patrol')!, row: q.at.row, col: q.at.col }, places = c.state.places;
+  const s = await secondRound(),
+    { p, c, q } = s;
+  const [raider, brawler] = c.state.fleet,
+    patrol = { ...c.state.places.find((x) => c.kindOf(x).id === 'patrol')!, row: q.at.row, col: q.at.col },
+    places = c.state.places;
   Object.assign(c.state, { fleet: [], places: [...places, patrol], acted: false });
   p.game.render();
   return { ...s, raider, brawler, places };
 }
 /** The second duel is on, with the fleet back and the ship in the tournament called Plan B. */
 async function duellingPlanB() {
-  const s = await onlyTheShipInIt(), { p, c, q, raider, brawler, places } = s;
+  const s = await onlyTheShipInIt(),
+    { p, c, q, raider, brawler, places } = s;
   c.state.fleet = [raider, brawler];
   c.state.places = places;
   Object.assign(q.entered!, { name: 'Plan B' });
@@ -338,7 +367,11 @@ test('between two rounds the player may walk away with the ship', async () => {
 
 test('the news tells how many rounds of the tournament are won', async () => {
   const { c, q } = await secondRound();
-  const words = outcomeText({ ...nothing(), quests: [{ id: q.id, how: 'next', rounds: { won: 1, of: 3 } }] }, () => undefined, c.rules.quests.list);
+  const words = outcomeText(
+    { ...nothing(), quests: [{ id: q.id, how: 'next', rounds: { won: 1, of: 3 } }] },
+    () => undefined,
+    c.rules.quests.list,
+  );
   assert.ok(words.includes('The tournament: round 1 of 3 is won.'), words);
 });
 
@@ -377,12 +410,16 @@ test('walking away brings the ship back, and a captain who waited for one gets i
   for (const f of c.state.fleet) f.name = 'Taken';
   c.state.waiting = [{ name: 'Last Word', wins: 5 }];
   p.game.campaign.onMap((x) => walkAway(x, x.state.quests![0]));
-  p.assertSays('map-news', 'The tournament: you walked away. The Iron Swarm is back. Last Word flies the Iron Swarm now.');
+  p.assertSays(
+    'map-news',
+    'The tournament: you walked away. The Iron Swarm is back. Last Word flies the Iron Swarm now.',
+  );
 });
 
 type Hex = { row: number; col: number };
 /** Whether a reading here could say different things for the hexes that the signal could come from. */
-const tells = (c: Campaign, h: Hex) => new Set(couldBe(c, c.state.quests![0]).map((one) => hexDistance(one, h))).size > 1;
+const tells = (c: Campaign, h: Hex) =>
+  new Set(couldBe(c, c.state.quests![0]).map((one) => hexDistance(one, h))).size > 1;
 /** The ghost signal has been taken on, with its first reading. */
 async function ghostSignal() {
   const s = await atCall({ id: 'ghost-signal' });
@@ -392,12 +429,15 @@ async function ghostSignal() {
 }
 /** The ark has moved to where another reading would tell more, but would not settle it. */
 async function movedForAnother() {
-  const s = await ghostSignal(), { p, c, q } = s;
+  const s = await ghostSignal(),
+    { p, c, q } = s;
   c.state.places = [];
   c.state.noticed = [];
   const leaves = (h: Hex) => couldBe(c, q).filter((one) => hexDistance(one, h) === hexDistance(q.signal!, h)).length; // (more than one)
   q.signal = couldBe(c, q)[2];
-  const to = c.hexes.find((h) => c.canMove(h) && tells(c, h) && leaves(h) > 1 && !couldBe(c, q).some((one) => sameHex(one, h)))!;
+  const to = c.hexes.find(
+    (h) => c.canMove(h) && tells(c, h) && leaves(h) > 1 && !couldBe(c, q).some((one) => sameHex(one, h)),
+  )!;
   p.game.campaign.onMap((x) => x.move(to));
   p.game.render(); // (the panel follows the ark)
   return s;
@@ -442,7 +482,10 @@ test('Space takes another reading of a signal', async () => {
 
 test('the news tells what a new reading says', async () => {
   const { p } = await secondReading();
-  assert.match(p.text('map-news'), /Ghost signal: it is \d hexes? away, and could come from (only one hex|\d+ hexes)\./);
+  assert.match(
+    p.text('map-news'),
+    /Ghost signal: it is \d hexes? away, and could come from (only one hex|\d+ hexes)\./,
+  );
 });
 
 test('once the readings leave one hex, the panel says that the signal has to come from there', async () => {
@@ -456,9 +499,12 @@ test('once the readings leave one hex, the panel says that the signal has to com
 
 /** The signal has been taken on, and the ark is at one end of a way through, where another reading would tell more. */
 async function signalByAWayThrough() {
-  const s = await ghostSignal(), { p, c, q } = s;
+  const s = await ghostSignal(),
+    { p, c, q } = s;
   Object.assign(c.state, { places: [], noticed: [] });
-  const [here, there] = c.hexes.filter((h) => tells(c, h) && !couldBe(c, q).some((one) => sameHex(one, h)) && !sameHex(h, c.state.flagship));
+  const [here, there] = c.hexes.filter(
+    (h) => tells(c, h) && !couldBe(c, q).some((one) => sameHex(one, h)) && !sameHex(h, c.state.flagship),
+  );
   c.state.terrain = [{ kind: c.rules.terrain.find((t) => t.leads)!.id, hexes: [here, there] }];
   Object.assign(c.state, { ark: here, from: here, moved: 0, acted: false });
   for (const h of [here, there]) c.uncover(h);
@@ -481,24 +527,42 @@ test('while the ark is caught, the list of quests does not say where to read fro
 });
 
 test('two signals at once are told apart', async () => {
-  const { p, c } = await campaign(), one = c.rules.quests.list.find((q) => q.id === 'ghost-signal')!;
+  const { p, c } = await campaign(),
+    one = c.rules.quests.list.find((q) => q.id === 'ghost-signal')!;
   c.rules.quests.list.push({ ...one, id: 'second', name: 'Second signal' });
   try {
     Object.assign(c.state, { places: [], noticed: [], terrain: [] });
     for (const id of ['ghost-signal', 'second']) takeOn(c, { id }, c.state.ark);
     p.game.campaign.pointAt(c.state.ark);
     p.game.render();
-    assert.match(p.text('hex-info'), /Signal ?Ghost signal: \d hexes away from here\. Second signal: \d hexes away from here/);
-    const to = c.hexes.find((h) => c.canMove(h) && c.state.quests!.every((q) => !couldBe(c, q).some((a) => sameHex(a, h)) && new Set(couldBe(c, q).map((a) => hexDistance(a, h))).size > 1))!;
+    assert.match(
+      p.text('hex-info'),
+      /Signal ?Ghost signal: \d hexes away from here\. Second signal: \d hexes away from here/,
+    );
+    const to = c.hexes.find(
+      (h) =>
+        c.canMove(h) &&
+        c.state.quests!.every(
+          (q) =>
+            !couldBe(c, q).some((a) => sameHex(a, h)) && new Set(couldBe(c, q).map((a) => hexDistance(a, h))).size > 1,
+        ),
+    )!;
     p.game.campaign.onMap((x) => x.move(to));
     p.game.render();
-    assert.deepEqual(p.buttons('map-panel').slice(0, 2), ['Take a reading: Ghost signal (Space)', 'Take a reading: Second signal']);
-  } finally { c.rules.quests.list.pop(); }
+    assert.deepEqual(p.buttons('map-panel').slice(0, 2), [
+      'Take a reading: Ghost signal (Space)',
+      'Take a reading: Second signal',
+    ]);
+  } finally {
+    c.rules.quests.list.pop();
+  }
 });
 
 /** At the call to lend a ship, against the guards of a planet. `mine` is the first ship of the fleet. */
 async function freighterCall() {
-  const { p, c } = await campaign(), call = arkAt(p, c, 'call'), planet = c.state.places.find((x) => c.kindOf(x).look === 'planet')!;
+  const { p, c } = await campaign(),
+    call = arkAt(p, c, 'call'),
+    planet = c.state.places.find((x) => c.kindOf(x).look === 'planet')!;
   c.state.terrain = []; // (what else is there would be told too)
   call.quest = { id: 'trojan-freighter', target: { row: planet.row, col: planet.col } };
   const [mine] = c.state.fleet;
@@ -507,7 +571,8 @@ async function freighterCall() {
 }
 /** Taken on, with only one ship left to lend. */
 async function oneShipToLend() {
-  const s = await freighterCall(), { p, c, mine } = s;
+  const s = await freighterCall(),
+    { p, c, mine } = s;
   p.press('Space');
   c.state.fleet = [mine];
   p.game.render();
@@ -529,7 +594,10 @@ async function shipLent() {
 /** Three turns later. */
 async function shipBack() {
   const s = await shipLent();
-  for (let i = 0; i < 3; i++) { s.c.state.places = s.c.state.places.filter((x) => !s.c.kindOf(x).moves); s.p.game.campaign.onMap((x) => x.endTurn()); }
+  for (let i = 0; i < 3; i++) {
+    s.c.state.places = s.c.state.places.filter((x) => !s.c.kindOf(x).moves);
+    s.p.game.campaign.onMap((x) => x.endTurn());
+  }
   return s;
 }
 
@@ -538,9 +606,9 @@ test('the call to lend a ship says where the food goes', async () => {
   p.assertSays('hex-info', `We carry food to ${planet.name}`);
 });
 
-test('the last ship can\'t be lent', async () => {
+test("the last ship can't be lent", async () => {
   const { p } = await oneShipToLend();
-  p.assertSays('campaign', 'You can\'t lend your last ship');
+  p.assertSays('campaign', "You can't lend your last ship");
   p.assertNeverSays('campaign', 'Lend the');
 });
 
@@ -566,7 +634,10 @@ test('there is nothing to do at the call while the ship is away', async () => {
 
 test('a ship that was lent comes back, and the news says that those it was lent against are short of crew', async () => {
   const { p, planet } = await shipBack();
-  p.assertSays('map-news', `Trojan freighter: done. The Chrome Raider is back. Those who guard ${planet.name} are short of crew now.`);
+  p.assertSays(
+    'map-news',
+    `Trojan freighter: done. The Chrome Raider is back. Those who guard ${planet.name} are short of crew now.`,
+  );
 });
 
 test('the panel of a planet says that its guards are short of crew', async () => {
@@ -606,7 +677,9 @@ test('losing the battle of a quest is told on its result', async () => {
 });
 
 test('a quest whose battle nobody comes home from has failed, and the ark falls back', async () => {
-  const { p, c } = await campaign(), call = arkAt(p, c, 'call'), ships = c.state.fleet.length;
+  const { p, c } = await campaign(),
+    call = arkAt(p, c, 'call'),
+    ships = c.state.fleet.length;
   call.quest = { id: 'borrowed-wings', ship: 'mire_leech' };
   p.press('Space');
   p.press('Space');
@@ -618,8 +691,16 @@ test('a quest whose battle nobody comes home from has failed, and the ark falls 
 
 /** The ship to win back is where a patrol is, and the ark is far off, with the cursor on that hex. */
 async function oldFriendsAtAPatrol() {
-  const { p, c } = await campaign(), patrol = arkAt(p, c, 'patrol');
-  const quest = { id: 'old-friends', ship: 'mire_leech', step: 1, at: { row: patrol.row, col: patrol.col }, until: 9, guards: ['iron_swarm'] };
+  const { p, c } = await campaign(),
+    patrol = arkAt(p, c, 'patrol');
+  const quest = {
+    id: 'old-friends',
+    ship: 'mire_leech',
+    step: 1,
+    at: { row: patrol.row, col: patrol.col },
+    until: 9,
+    guards: ['iron_swarm'],
+  };
   c.state.quests = [quest];
   c.state.ark = { row: 0, col: 0 };
   p.game.campaign.pointAt(quest.at);
@@ -627,7 +708,8 @@ async function oldFriendsAtAPatrol() {
 }
 /** The ark is at that hex, and the patrol is still there. */
 async function thereWithThePatrol() {
-  const s = await oldFriendsAtAPatrol(), { p, c, quest } = s;
+  const s = await oldFriendsAtAPatrol(),
+    { p, c, quest } = s;
   c.state.seen = [];
   p.game.render();
   Object.assign(c.state, { ark: quest.at, seen: [quest.at.row * c.rules.map.width + quest.at.col] });
@@ -636,7 +718,8 @@ async function thereWithThePatrol() {
 }
 /** The patrol is gone. */
 async function thereAlone() {
-  const s = await thereWithThePatrol(), { p, c, patrol, quest } = s;
+  const s = await thereWithThePatrol(),
+    { p, c, patrol, quest } = s;
   c.state.ark = { row: 0, col: 0 };
   c.state.places = c.state.places.filter((x) => x !== patrol);
   c.state.ark = quest.at;
@@ -649,7 +732,7 @@ test('a patrol in sight at the hex of a quest is what the panel tells of', async
   assertStarts(p, 'hex-info', 'Patrol');
 });
 
-test('ships that the player can\'t see are a secret: the panel tells of the quest', async () => {
+test("ships that the player can't see are a secret: the panel tells of the quest", async () => {
   const { p, c } = await oldFriendsAtAPatrol();
   c.state.seen = [];
   p.game.render();
@@ -668,7 +751,7 @@ test('with the patrol gone, the ship can be won back', async () => {
   assert.equal(p.text('map-quest-old-friends'), 'Win it back (Space)');
 });
 
-test('without a ship, the panel says that a quest\'s battle takes one', async () => {
+test("without a ship, the panel says that a quest's battle takes one", async () => {
   const { p, c } = await thereAlone();
   c.state.fleet = [];
   p.game.render();
@@ -676,7 +759,8 @@ test('without a ship, the panel says that a quest\'s battle takes one', async ()
 });
 
 test('what an unvisited call is about stays a secret', async () => {
-  const { p, c } = await campaign(), call = arkAt(p, c, 'call');
+  const { p, c } = await campaign(),
+    call = arkAt(p, c, 'call');
   call.quest = { id: 'lifeboat' };
   call.visited = false;
   c.state.ark = { row: call.row, col: call.col - 1 };
@@ -686,7 +770,8 @@ test('what an unvisited call is about stays a secret', async () => {
 
 /** The last duel is next, with more ships in the fleet than the ark has docks. */
 async function lastDuel() {
-  const { p, c } = await campaign(), patrol = arkAt(p, c, 'patrol');
+  const { p, c } = await campaign(),
+    patrol = arkAt(p, c, 'patrol');
   c.state.places = c.state.places.filter((x) => x !== patrol);
   c.state.fleet = Array.from({ length: c.rules.ark.docks + 2 }, () => ({ id: 'iron_swarm', crew: 5 }));
   c.state.quests = [{ id: 'last-duel', ship: 'kharr_raptor', step: 1, at: { ...c.state.ark }, until: 9, guards: [] }];
@@ -694,7 +779,7 @@ async function lastDuel() {
   return { p, c };
 }
 
-test('docks don\'t keep a ship away: a fleet can have more ships than the ark has docks', async () => {
+test("docks don't keep a ship away: a fleet can have more ships than the ark has docks", async () => {
   const { p, c } = await lastDuel();
   p.assertSays('fleet', `Your fleet, ${c.rules.ark.docks + 2} ships, ${c.rules.ark.docks} docks`);
 });
@@ -709,13 +794,24 @@ test('a duel that is won is won, even if both ships are gone', async () => {
   assert.equal(c.state.quests![0].step, 2);
 });
 
-test('names stand in all of a quest\'s texts and buttons', async () => {
-  const { p, c } = await campaign(), call = arkAt(p, c, 'call'), planet = c.state.places.find((x) => c.kindOf(x).look === 'planet')!, card = c.rules.quests.list.find((q) => q.id === 'last-duel')!;
+test("names stand in all of a quest's texts and buttons", async () => {
+  const { p, c } = await campaign(),
+    call = arkAt(p, c, 'call'),
+    planet = c.state.places.find((x) => c.kindOf(x).look === 'planet')!,
+    card = c.rules.quests.list.find((q) => q.id === 'last-duel')!;
   c.state.terrain = []; // (what else is there would be told too)
   card.steps[1].fight!.name = 'Win the {ship} at {place}';
   card.steps[2].choose![0].name = 'Give the {ship} to {place}';
   card.failed = 'The {ship} has left {place}.';
-  const q = { id: 'last-duel', ship: 'kharr_raptor', target: { row: planet.row, col: planet.col }, step: 1, at: { row: call.row, col: call.col }, until: c.state.turn, guards: [] };
+  const q = {
+    id: 'last-duel',
+    ship: 'kharr_raptor',
+    target: { row: planet.row, col: planet.col },
+    step: 1,
+    at: { row: call.row, col: call.col },
+    until: c.state.turn,
+    guards: [],
+  };
   c.state.quests = [q];
   p.game.render();
   assert.equal(p.text('map-quest-last-duel'), `Win the Kharr Raptor at ${planet.name} (Space)`);
@@ -727,16 +823,22 @@ test('names stand in all of a quest\'s texts and buttons', async () => {
 });
 
 test('with two quests already, a call says that the ark can take on no more', async () => {
-  const { p, c } = await campaign(), call = arkAt(p, c, 'call'), quest = { step: 0, at: { row: 0, col: 0 }, until: 9 };
+  const { p, c } = await campaign(),
+    call = arkAt(p, c, 'call'),
+    quest = { step: 0, at: { row: 0, col: 0 }, until: 9 };
   call.quest = { id: 'lifeboat' };
-  c.state.quests = [{ ...quest, id: 'smugglers-run' }, { ...quest, id: 'old-friends', ship: 'mire_leech' }];
+  c.state.quests = [
+    { ...quest, id: 'smugglers-run' },
+    { ...quest, id: 'old-friends', ship: 'mire_leech' },
+  ];
   haveMoved(p, c);
   p.assertSays('campaign', 'You have 2 quests already');
   assert.equal(p.text('map-end'), 'End turn (Enter)');
 });
 
 test('a call that is over says that nobody is calling any more', async () => {
-  const { p, c } = await campaign(), call = arkAt(p, c, 'call');
+  const { p, c } = await campaign(),
+    call = arkAt(p, c, 'call');
   delete call.quest;
   haveMoved(p, c);
   p.assertSays('hex-info', 'Nobody is calling any more');

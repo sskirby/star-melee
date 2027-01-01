@@ -7,10 +7,12 @@ import type { Ship } from '../../../src/sim/entities.ts';
 import { normAngle, radians } from '../../../src/maths/angles.ts';
 import { byId, calm } from '../sim/arena.ts';
 import { battle } from '../sim/way-out.set-up.ts';
-const A = byId('iron_swarm'), B = byId('chrome_raider');
+const A = byId('iron_swarm'),
+  B = byId('chrome_raider');
 
 test('computer pilots of that side fly to it, and those of the other go on fighting', () => {
-  const w = battle({}, calm), pilots = w.ships.map((s) => new AIPilot(w, s));
+  const w = battle({}, calm),
+    pilots = w.ships.map((s) => new AIPilot(w, s));
   callWayOut(w, 0);
   for (const s of w.ships) s.invuln = 99;
   while (!w.over && w.time < 40) w.step(pilots.map((p) => p.update()));
@@ -18,10 +20,22 @@ test('computer pilots of that side fly to it, and those of the other go on fight
 });
 
 test('a pilot that is leaving neither turns to ram an enemy nor jumps to behind one', () => {
-  const D = byId('basilica_dreadnought'), F = byId('fold_navigator'), w = battle({ teamFleets: [[D, F], [B, A]] }), [d, f, foe] = w.ships;
+  const D = byId('basilica_dreadnought'),
+    F = byId('fold_navigator'),
+    w = battle({
+      teamFleets: [
+        [D, F],
+        [B, A],
+      ],
+    }),
+    [d, f, foe] = w.ships;
   callWayOut(w, 0);
   const gate = wayOutOf(w, 0)!;
-  for (const s of [d, f]) { const at = w.arena.pointFrom(gate, radians(0), 900 + s.player * 300); w.arena.place(s, at.x, at.y); Object.assign(s, { angle: w.arena.bearing(s, gate), vx: 0, vy: 0, energy: s.cfg.energy.max }); }
+  for (const s of [d, f]) {
+    const at = w.arena.pointFrom(gate, radians(0), 900 + s.player * 300);
+    w.arena.place(s, at.x, at.y);
+    Object.assign(s, { angle: w.arena.bearing(s, gate), vx: 0, vy: 0, energy: s.cfg.energy.max });
+  }
   const behind = w.arena.pointFrom(d, radians(0), 150);
   w.arena.place(foe, behind.x, behind.y);
   const slot = (s: Ship, type: string) => (s.cfg.primary?.type === type ? 'primary' : 'secondary');
@@ -39,7 +53,13 @@ test('a pilot that is leaving neither turns to ram an enemy nor jumps to behind 
 
 test('nor does it jump when it would have, with an enemy in sight that looks away', () => {
   const jumps = (leaving: boolean) => {
-    const w = battle({ teamFleets: [[byId('fold_navigator'), B], [B, A]] }), [f, , foe, other] = w.ships;
+    const w = battle({
+        teamFleets: [
+          [byId('fold_navigator'), B],
+          [B, A],
+        ],
+      }),
+      [f, , foe, other] = w.ships;
     w.time = 10;
     other.alive = false;
     if (leaving) callWayOut(w, 0);

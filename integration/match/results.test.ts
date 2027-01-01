@@ -7,7 +7,8 @@ import { openGame, words, type BareGame } from '../support/bare-game.ts';
 /** The title of a screen. */
 const heading = (p: BareGame, id: string) => words(p.html(`id="${id}"`).match(/<h1.*?<\/h1>/)![0]);
 /** Start a duel between the first two ships. */
-const duel = ({ game }: BareGame, humans: boolean[]) => game.startMatch({ ships: game.config.ships.slice(0, 2).map((s) => s.id), humans, seed: 1 });
+const duel = ({ game }: BareGame, humans: boolean[]) =>
+  game.startMatch({ ships: game.config.ships.slice(0, 2).map((s) => s.id), humans, seed: 1 });
 /** The title of the result screen and the score on it. */
 const result = (p: BareGame) => [heading(p, 'over'), p.text('tally')];
 
@@ -34,7 +35,8 @@ async function oneAllAndADraw() {
 }
 /** The same after a win with another ship. */
 async function twoOneAndADraw() {
-  const p = await oneAllAndADraw(), { game } = p;
+  const p = await oneAllAndADraw(),
+    { game } = p;
   game.showMenu();
   game.choose(1, game.config.ships[5].id);
   game.startMatch();
@@ -64,17 +66,22 @@ test('a match with another ship keeps the score', async () => {
 });
 
 test('watching the replay is no reason to read the score out again, or to change it', async () => {
-  const p = await twoOneAndADraw(), { game } = p;
+  const p = await twoOneAndADraw(),
+    { game } = p;
   game.rewatch.watch();
-  p.tickUntil(() => { p.assertSays('announcer', SCORE); return game.overlay === 'replay'; }, 500); // it never goes away
+  p.tickUntil(() => {
+    p.assertSays('announcer', SCORE);
+    return game.overlay === 'replay';
+  }, 500); // it never goes away
   p.assertSays('announcer', SCORE);
   game.rewatch.end();
   assert.equal(p.text('tally'), 'You 2 – 1 The computer, 1 draw');
   p.assertSays('announcer', SCORE);
 });
 
-test('a friend in the computer\'s seat is someone else to play, with a score of their own', async () => {
-  const p = await twoOneAndADraw(), { game } = p;
+test("a friend in the computer's seat is someone else to play, with a score of their own", async () => {
+  const p = await twoOneAndADraw(),
+    { game } = p;
   game.showMenu();
   game.setHuman(1, true);
   game.startMatch();
@@ -83,9 +90,11 @@ test('a friend in the computer\'s seat is someone else to play, with a score of 
 });
 
 test('the result screen counts boarders still on their way home', async () => {
-  const p = await openGame(), { game } = p;
+  const p = await openGame(),
+    { game } = p;
   game.startMatch({ ships: ['ravager_hulk', 'dominion_wedge'], humans: [true, true], seed: 1 });
-  const world = game.world!, [s] = world.ships;
+  const world = game.world!,
+    [s] = world.ships;
   s.energy = s.cfg.energy.max;
   world.useAbility(s, 'secondary');
   // Too far away to be back before the result.
@@ -112,7 +121,12 @@ test('ships that destroy each other end a duel in a draw', async () => {
 
 /** A person fights the computer, with keys held, until the result shows. */
 function fight(p: BareGame): void {
-  p.game.startMatch({ ships: ['talon_interceptor', 'bastion_carrier'], humans: [true, false], skills: ['normal', 'hard'], seed: 5 });
+  p.game.startMatch({
+    ships: ['talon_interceptor', 'bastion_carrier'],
+    humans: [true, false],
+    skills: ['normal', 'hard'],
+    seed: 5,
+  });
   p.down('KeyF');
   p.down('KeyA');
   p.tick(40);
@@ -162,7 +176,8 @@ test('Esc stops a replay that may still be getting ready', async () => {
 });
 
 test('a rematch after a replay ends it', async () => {
-  const p = await replaying(), { game } = p;
+  const p = await replaying(),
+    { game } = p;
   p.press('Escape');
   p.press('Enter');
   assert.deepEqual([game.state, game.rewatch.replay], ['playing', null]);
@@ -220,7 +235,8 @@ test('R on the result screen watches the replay', async () => {
 });
 
 test('R does not start over a replay that is on, and Esc still goes back to the result', async () => {
-  const p = await watchingByKey(), started = p.game.rewatch.replay;
+  const p = await watchingByKey(),
+    started = p.game.rewatch.replay;
   p.press('KeyR');
   assert.equal(p.game.rewatch.replay, started);
   p.press('Escape');
@@ -229,8 +245,18 @@ test('R does not start over a replay that is on, and Esc still goes back to the 
 
 // (As where tweaks saved before this key was one give R to something else.)
 for (const [use, change] of [
-  ['mute', (controls: BareGame['game']['config']['controls']) => { controls.mute = 'KeyR'; }],
-  ['primary', (controls: BareGame['game']['config']['controls']) => { controls.players[1].primary = 'KeyR'; }],
+  [
+    'mute',
+    (controls: BareGame['game']['config']['controls']) => {
+      controls.mute = 'KeyR';
+    },
+  ],
+  [
+    'primary',
+    (controls: BareGame['game']['config']['controls']) => {
+      controls.players[1].primary = 'KeyR';
+    },
+  ],
 ] as const) {
   test(`where R is the ${use} key, it does not watch the replay, and the button does not name it`, async () => {
     const p = await resultOfFight();
@@ -243,7 +269,8 @@ for (const [use, change] of [
 }
 
 test('until it shows, a replay is not started over by another click, nor paused by its keys', async () => {
-  const p = await openGame(), { game } = p;
+  const p = await openGame(),
+    { game } = p;
   fight(p);
   game.rewatch.watch();
   const replay = game.rewatch.replay!;
@@ -257,11 +284,19 @@ test('until it shows, a replay is not started over by another click, nor paused 
 
 // Online, the other player's "ready" or the host's tweaks do these.
 for (const [what, end] of [
-  ['a match that starts', (game: BareGame['game']) => game.startMatch({ ships: ['talon_interceptor', 'bastion_carrier'], seed: 5 })],
-  ['a change of the rules', (game: BareGame['game']) => game.useGameConfig({ ...game.config, game: { ...game.config.game } })],
+  [
+    'a match that starts',
+    (game: BareGame['game']) => game.startMatch({ ships: ['talon_interceptor', 'bastion_carrier'], seed: 5 }),
+  ],
+  [
+    'a change of the rules',
+    (game: BareGame['game']) => game.useGameConfig({ ...game.config, game: { ...game.config.game } }),
+  ],
 ] as const) {
   test(`${what} during a replay ends it`, async () => {
-    const p = await replaying(), { game } = p, old = game.world;
+    const p = await replaying(),
+      { game } = p,
+      old = game.world;
     end(game);
     assert.deepEqual([game.rewatch.replay, game.resultWorld, !!game.recording?.complete], [null, null, false]);
     assert.notEqual(game.world, old);
@@ -269,16 +304,20 @@ for (const [what, end] of [
   });
 }
 
-test('a replay\'s sounds are told when it goes into slow motion and back', async () => {
-  const p = await openGame(), { game } = p, paces = new Set<number | undefined>();
+test("a replay's sounds are told when it goes into slow motion and back", async () => {
+  const p = await openGame(),
+    { game } = p,
+    paces = new Set<number | undefined>();
   fight(p);
   watch(p);
-  game.sound.update = (_world, _view, _told, pace) => { paces.add(pace); };
+  game.sound.update = (_world, _view, _told, pace) => {
+    paces.add(pace);
+  };
   for (const pace of [1, 0.5, 1]) {
     const { time } = game.world!;
     p.tick(5);
     assert.deepEqual([...paces], [pace]);
-    assert.ok(Math.abs(game.world!.time - time - 5 / 60 * pace) < 0.02, 'as fast as it is shown');
+    assert.ok(Math.abs(game.world!.time - time - (5 / 60) * pace) < 0.02, 'as fast as it is shown');
     paces.clear();
     p.press('KeyH');
     paces.clear();

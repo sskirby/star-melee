@@ -12,7 +12,8 @@ const { MELEE_SCREENS } = await import('../../src/melee/ui/melee-ui.tsx'); // (o
 
 /** Player 1 with a computer against another, in the menu for two teams, with the options open. */
 async function twoTeams(options: Parameters<typeof openGame>[0] = {}) {
-  const p = await openGame(options), { game } = p;
+  const p = await openGame(options),
+    { game } = p;
   game.setMode('melee');
   game.seating.setSides('teams');
   game.showOptions(true);
@@ -25,26 +26,34 @@ test('two teams have a goal to pick', async () => {
   assert.deepEqual(buttons((await twoTeams()).p), ['Last team', 'Tug of war', 'Convoy', 'Tow job']);
 });
 
-for (const sides of ['free', 'pve'] as const) test(`there is no goal to pick with ${sides} for the sides`, async () => {
-  const { p, game } = await twoTeams();
-  game.seating.setSides(sides);
-  assert.deepEqual(buttons(p), []);
-});
+for (const sides of ['free', 'pve'] as const)
+  test(`there is no goal to pick with ${sides} for the sides`, async () => {
+    const { p, game } = await twoTeams();
+    game.seating.setSides(sides);
+    assert.deepEqual(buttons(p), []);
+  });
 
 test('only the goal that was picked looks so', async () => {
   const { p, game } = await twoTeams();
   game.seating.setGoal({ kind: 'tug' });
-  assert.deepEqual(p.all('data-goal="').map((b) => b.includes('aria-pressed="true"')), [false, true, false, false]);
+  assert.deepEqual(
+    p.all('data-goal="').map((b) => b.includes('aria-pressed="true"')),
+    [false, true, false, false],
+  );
 });
 
 /** What the Swap button is called for screen readers. */
 const swap = (p: BareGame) => p.all('swap-roles')[0]?.match(/aria-label="([^"]*)"/)?.[1];
 
-for (const [attackers, says] of [[0, 'Let the orange team attack'], [1, 'Let the blue team attack']] as const) test(`the Swap button says: ${says}`, async () => {
-  const { p, game } = await twoTeams();
-  game.seating.setGoal({ kind: 'convoy', attackers });
-  assert.equal(swap(p), says);
-});
+for (const [attackers, says] of [
+  [0, 'Let the orange team attack'],
+  [1, 'Let the blue team attack'],
+] as const)
+  test(`the Swap button says: ${says}`, async () => {
+    const { p, game } = await twoTeams();
+    game.seating.setGoal({ kind: 'convoy', attackers });
+    assert.equal(swap(p), says);
+  });
 
 test('someone who watches can pick no goal, nor swap', async () => {
   const { p, game } = await twoTeams();
@@ -58,7 +67,8 @@ test('someone who watches can pick no goal, nor swap', async () => {
 });
 
 test('the goal is announced to screen readers, the usual one too', async () => {
-  const { p, game } = await twoTeams(), news = () => MELEE_SCREENS.menuNews(game as never).goal;
+  const { p, game } = await twoTeams(),
+    news = () => MELEE_SCREENS.menuNews(game as never).goal;
   assert.equal(news(), 'Goal: Last team.');
   game.seating.setGoal({ kind: 'convoy', attackers: 1 });
   assert.equal(news(), 'Goal: Convoy. The orange team attacks.');
@@ -143,7 +153,9 @@ async function flown(goal: Partial<GoalChoice>) {
   for (const s of game.world!.ships) s.invuln = 9999;
   return { p, game, w: game.world! };
 }
-function toTheEnd({ p, game }: { p: BareGame; game: MatchFlow }) { p.tickUntil(() => game.state === 'over', 600); }
+function toTheEnd({ p, game }: { p: BareGame; game: MatchFlow }) {
+  p.tickUntil(() => game.state === 'over', 600);
+}
 
 test('a fight for the last team flying has neither a wreck nor a convoy', async () => {
   const { w } = await flown({ kind: 'last' });
@@ -185,15 +197,22 @@ test('the goal of a melee is gone once another fight begins', async () => {
   assert.equal(game.melee.goal, null);
 });
 
-for (const attackers of [0, 1]) for (const [saved, says] of [[true, '2 wrecks saved, 1 burned up'], [false, '2 wrecks burned up, 1 saved']] as const) test(`the result says how a tow job ended, side ${attackers} attacking: ${says}`, async () => {
-  const f = await flown({ kind: 'tow', attackers }), defenders = 1 - attackers;
-  burn(f.w);
-  towIn(f.w, defenders);
-  if (saved) towIn(f.w, defenders); else burn(f.w);
-  toTheEnd(f);
-  assert.equal(f.w.winner, saved ? defenders : attackers);
-  f.p.assertSays('over', says);
-});
+for (const attackers of [0, 1])
+  for (const [saved, says] of [
+    [true, '2 wrecks saved, 1 burned up'],
+    [false, '2 wrecks burned up, 1 saved'],
+  ] as const)
+    test(`the result says how a tow job ended, side ${attackers} attacking: ${says}`, async () => {
+      const f = await flown({ kind: 'tow', attackers }),
+        defenders = 1 - attackers;
+      burn(f.w);
+      towIn(f.w, defenders);
+      if (saved) towIn(f.w, defenders);
+      else burn(f.w);
+      toTheEnd(f);
+      assert.equal(f.w.winner, saved ? defenders : attackers);
+      f.p.assertSays('over', says);
+    });
 
 test('the result says that the wrecks won it', async () => {
   const f = await flown({ kind: 'tug' });
@@ -203,17 +222,29 @@ test('the result says that the wrecks won it', async () => {
   f.p.assertSays('over', '2 wrecks towed in, against 1');
 });
 
-for (const [side, result] of [[0, '3 of 5 transports stopped'], [1, '3 of 5 transports got away']] as const) test(`the result says: ${result}`, async () => {
-  const f = await flown({ kind: 'convoy' }), [c] = f.w.convoys;
-  if (side === 0) c.caught = 3; else c.away = 3;
-  toTheEnd(f);
-  f.p.assertSays('over', result);
-  assert.equal(f.w.winner, side);
-});
+for (const [side, result] of [
+  [0, '3 of 5 transports stopped'],
+  [1, '3 of 5 transports got away'],
+] as const)
+  test(`the result says: ${result}`, async () => {
+    const f = await flown({ kind: 'convoy' }),
+      [c] = f.w.convoys;
+    if (side === 0) c.caught = 3;
+    else c.away = 3;
+    toTheEnd(f);
+    f.p.assertSays('over', result);
+    assert.equal(f.w.winner, side);
+  });
 
 test('the result counts the ships left where the goal decided nothing', async () => {
   const f = await flown({ kind: 'tug' });
-  for (const s of f.w.ships) if (s.side === 1) { (f.w.fleets as unknown as unknown[][])[s.player].length = 1; s.arriving = 0; s.crew = 0; s.alive = false; }
+  for (const s of f.w.ships)
+    if (s.side === 1) {
+      (f.w.fleets as unknown as unknown[][])[s.player].length = 1;
+      s.arriving = 0;
+      s.crew = 0;
+      s.alive = false;
+    }
   toTheEnd(f);
   f.p.assertSays('over', 'left');
   f.p.assertNeverSays('over', 'towed in');

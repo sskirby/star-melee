@@ -11,7 +11,8 @@ import { equip } from '../../unit/src/campaign/equipped.ts';
 
 /** The battle for a planet is on, for an ark with these mods. */
 async function battleWith(mods: Record<string, number>) {
-  const { p, c } = await campaign(), planet = arkAt(p, c, 'planet');
+  const { p, c } = await campaign(),
+    planet = arkAt(p, c, 'planet');
   equip(c, mods);
   p.press('Space');
   return { p, c, planet, world: p.game.world! };
@@ -46,7 +47,7 @@ test('a rare mod that is aboard says so', async () => {
   p.assertSays('mods', 'Phoenix core', 'Rare');
 });
 
-test('the ark\'s list says that its time core is ready', async () => {
+test("the ark's list says that its time core is ready", async () => {
   const { p, c } = await campaign();
   equip(c, { time: 1 });
   p.game.campaign.showList('ark');
@@ -61,7 +62,8 @@ test('the turncoat codes have a button and the number after those of the others'
 });
 
 test('4 has an enemy ship fight for the player, under a name that says so', async () => {
-  const { p, world } = await battleWith({ bays: 2, codes: 1 }), seat = world.seats.findIndex((s) => s.turncoat);
+  const { p, world } = await battleWith({ bays: 2, codes: 1 }),
+    seat = world.seats.findIndex((s) => s.turncoat);
   p.game.startsIn = 0;
   for (const s of world.ships) s.invuln = 99;
   p.press('KeyE');
@@ -72,13 +74,18 @@ test('4 has an enemy ship fight for the player, under a name that says so', asyn
 });
 
 /** The player had as many ships as could fly against these (one without launch bays), and has called the codes: the first of them came over, to `seat`. Nothing hurts anyone. */
-async function cameOver(mods: Record<string, number> = { codes: 1 }, guards = ['iron_swarm', 'chrome_raider', 'talon_interceptor']) {
-  const { p, c } = await campaign(), planet = arkAt(p, c, 'planet');
+async function cameOver(
+  mods: Record<string, number> = { codes: 1 },
+  guards = ['iron_swarm', 'chrome_raider', 'talon_interceptor'],
+) {
+  const { p, c } = await campaign(),
+    planet = arkAt(p, c, 'planet');
   planet.guards[0] = guards;
   equip(c, mods);
   c.state.fleet.splice(c.launches);
   p.press('Space');
-  const world = p.game.world!, seat = world.seats.findIndex((s) => s.turncoat);
+  const world = p.game.world!,
+    seat = world.seats.findIndex((s) => s.turncoat);
   p.game.startsIn = 0;
   for (const s of world.ships) s.invuln = 99;
   p.press('KeyE');
@@ -109,16 +116,21 @@ test('nobody got away if only the one that came over did', async () => {
   p.assertSays('over', 'Battle lost');
 });
 
-test('the ark can\'t be called for its codes once only the flagship is left', async () => {
+test("the ark can't be called for its codes once only the flagship is left", async () => {
   const { p, c } = await campaign();
   equip(c, { codes: 1 });
   Object.assign(c.state, { ark: { ...c.state.flagship }, moved: 0, acted: false });
   p.game.campaign.onMap((x) => x.attackFlagship());
-  const world = p.game.world!, escorts = () => world.ships.flatMap((s, i) => (s.side && s.alive && !s.flagship ? [i] : []));
+  const world = p.game.world!,
+    escorts = () => world.ships.flatMap((s, i) => (s.side && s.alive && !s.flagship ? [i] : []));
   p.game.startsIn = 0;
   p.tick(1);
   assert.ok(p.game.campaign.mayAskArk);
-  p.tickUntil(() => { for (const s of world.ships) s.invuln = 99; p.strike(...escorts()); return !hasTurnable(world); }, 3000);
+  p.tickUntil(() => {
+    for (const s of world.ships) s.invuln = 99;
+    p.strike(...escorts());
+    return !hasTurnable(world);
+  }, 3000);
   assert.ok(world.ships.some((s) => s.flagship && s.alive) && world.endTimer === null);
   assert.ok(!p.game.campaign.mayAskArk);
 });
@@ -133,14 +145,17 @@ test('there is no retreat while only the one that came over is there', async () 
 
 /** With a phoenix core, the first of the player's two ships was lost, and is on its way back. */
 async function onItsWay() {
-  const { p, c } = await campaign(), planet = arkAt(p, c, 'planet');
+  const { p, c } = await campaign(),
+    planet = arkAt(p, c, 'planet');
   planet.guards[0] = ['chrome_raider'];
   c.state.fleet.splice(2);
   equip(c, { phoenix: 1 });
   p.press('Space');
   p.game.startsIn = 0;
   Object.assign(p.game.world!, { wayOut: undefined }); // (the button to retreat would have the screen drawn again as it goes)
-  p.game.world!.ships.forEach((s) => { s.invuln = 99; });
+  p.game.world!.ships.forEach((s) => {
+    s.invuln = 99;
+  });
   p.tick(2);
   p.strike(0);
   p.tick(2);
@@ -155,7 +170,8 @@ test('a ship on its way back is among those still to come', async () => {
 });
 
 /** The ships that the result lists as lost. */
-const struckOut = (p: BareGame) => [...p.html('id="over"').matchAll(/<li [^>]*line-through[^>]*>(.*?)<\/li>/g)].map(([, ship]) => ship);
+const struckOut = (p: BareGame) =>
+  [...p.html('id="over"').matchAll(/<li [^>]*line-through[^>]*>(.*?)<\/li>/g)].map(([, ship]) => ship);
 
 test('a ship that was on its way back when the battle was won is not struck out', async () => {
   const p = await onItsWay();
@@ -189,13 +205,19 @@ async function reloaded(p: BareGame): Promise<BareGame> {
 
 test('a campaign that was lost with its battle can be taken back from the menu, also after a reload', async () => {
   const p = await reloaded(await arkLost());
-  p.assertSays('campaign-panel', 'A new campaign', 'The ark was lost, but its time core still works.', 'Take back the lost battle');
+  p.assertSays(
+    'campaign-panel',
+    'A new campaign',
+    'The ark was lost, but its time core still works.',
+    'Take back the lost battle',
+  );
   p.game.campaign.takeBack();
   assert.deepEqual([p.game.state, p.game.campaign.run!.state.battle], ['playing', 'flagship']);
 });
 
 test('a lost campaign is not taken back from the menu over one that began in another tab', async () => {
-  const p = await reloaded(await arkLost()), lost = p.page.localStorage.getItem(KEPT)!;
+  const p = await reloaded(await arkLost()),
+    lost = p.page.localStorage.getItem(KEPT)!;
   p.page.localStorage.setItem(KEPT, JSON.stringify({ ...JSON.parse(lost), over: null, turn: 30 }));
   p.game.campaign.takeBack();
   assert.deepEqual([p.game.state, p.game.campaign.kept!.state.turn], ['menu', 30]);
@@ -208,7 +230,8 @@ test('what is kept after a battle was taken back is the battle that is on', asyn
 });
 
 test('what the player does after a lost battle unlocks nothing while it can be taken back', async () => {
-  const { p, c } = await battleLost(), { campaign: mode } = p.game;
+  const { p, c } = await battleLost(),
+    { campaign: mode } = p.game;
   mode.record = NO_RECORD;
   new StartsStore().save(NO_RECORD);
   c.state.metal = 9999;

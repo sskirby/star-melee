@@ -11,7 +11,8 @@ export const canGoFullScreen = (): boolean => document.fullscreenEnabled && !doc
 /** Ask for the whole screen, held sideways, where the browser allows it (Android and iPads). Only in answer to a tap. */
 export function goFullScreen(): void {
   if (!canGoFullScreen()) return;
-  document.documentElement.requestFullscreen({ navigationUI: 'hide' })
+  document.documentElement
+    .requestFullscreen({ navigationUI: 'hide' })
     .then(() => (screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> }).lock?.('landscape'))
     .catch(() => {}); // refused or unsupported: play in the page as it is
 }
@@ -35,11 +36,17 @@ export function stopZoom(): void {
   const view = window.visualViewport;
   // Both: a pinch that brings the page back must not go on to zoom it in again. A Mac's trackpad sends these events too, and may zoom.
   for (const type of ['gesturestart', 'gesturechange']) {
-    document.addEventListener(type, (e) => {
-      if (!zoomed() && window.matchMedia('(pointer: coarse)').matches) e.preventDefault();
-    }, { passive: false });
+    document.addEventListener(
+      type,
+      (e) => {
+        if (!zoomed() && window.matchMedia('(pointer: coarse)').matches) e.preventDefault();
+      },
+      { passive: false },
+    );
   }
-  const mark = () => { document.documentElement.classList.toggle('zoomed', zoomed()); };
+  const mark = () => {
+    document.documentElement.classList.toggle('zoomed', zoomed());
+  };
   view?.addEventListener('resize', mark);
   window.addEventListener('resize', mark); // (a turned phone may tell of the page's new width last)
   mark(); // (a page that was reloaded can start zoomed in)
@@ -57,7 +64,10 @@ const ADDS_TO_HOME_SCREEN = /(Version|CriOS|FxiOS|EdgiOS)\/\S+ .*Safari/;
 
 /** Is this an iPhone, where only a home screen icon opens a page full screen, in a browser that can make one? */
 export const needsHomeScreen = (): boolean =>
-  /iPhone|iPod/.test(navigator.userAgent) && ADDS_TO_HOME_SCREEN.test(navigator.userAgent) && !document.fullscreenEnabled && !installed();
+  /iPhone|iPod/.test(navigator.userAgent) &&
+  ADDS_TO_HOME_SCREEN.test(navigator.userAgent) &&
+  !document.fullscreenEnabled &&
+  !installed();
 
 /** Safari itself: others have more than this in their names, some of them a Version too. */
 const SAFARI = /\(KHTML, like Gecko\) Version\/(\d+)\S* Mobile\/\S+ Safari\/\S+$/;
@@ -74,9 +84,13 @@ export class ScreenLight {
 
   constructor() {
     // The browser lets the screen sleep again whenever the page is hidden.
-    document.addEventListener('visibilitychange', () => { void this.update(); });
+    document.addEventListener('visibilitychange', () => {
+      void this.update();
+    });
     // Safari refuses unless the page was just tapped, so a spectator who came by a link gets it with their first tap.
-    window.addEventListener('pointerup', () => { if (this.wanted) void this.update(); });
+    window.addEventListener('pointerup', () => {
+      if (this.wanted) void this.update();
+    });
   }
 
   keepOn(on: boolean): void {
@@ -92,9 +106,19 @@ export class ScreenLight {
       await lock?.release();
       return;
     }
-    if (this.asking || (this.lock && !this.lock.released) || document.visibilityState === 'hidden' || !('wakeLock' in navigator)) return;
+    if (
+      this.asking ||
+      (this.lock && !this.lock.released) ||
+      document.visibilityState === 'hidden' ||
+      !('wakeLock' in navigator)
+    )
+      return;
     this.asking = true;
-    try { this.lock = await navigator.wakeLock.request('screen'); } catch { /* refused (a low battery): the screen sleeps as usual */ }
+    try {
+      this.lock = await navigator.wakeLock.request('screen');
+    } catch {
+      /* refused (a low battery): the screen sleeps as usual */
+    }
     this.asking = false;
     if (!this.wanted) await this.update(); // let go while asking
   }

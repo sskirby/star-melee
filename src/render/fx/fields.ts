@@ -52,10 +52,18 @@ const VERTEX = /* glsl */ `
   void main() { vUv = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
 `;
 
-function shader(fragment: string, uniforms: Record<string, THREE.IUniform>, blending: THREE.Blending = THREE.AdditiveBlending): THREE.ShaderMaterial {
+function shader(
+  fragment: string,
+  uniforms: Record<string, THREE.IUniform>,
+  blending: THREE.Blending = THREE.AdditiveBlending,
+): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
-    uniforms, vertexShader: VERTEX, fragmentShader: fragment,
-    transparent: true, depthWrite: false, blending,
+    uniforms,
+    vertexShader: VERTEX,
+    fragmentShader: fragment,
+    transparent: true,
+    depthWrite: false,
+    blending,
   });
 }
 
@@ -114,8 +122,14 @@ export function wellView(color: THREE.ColorRepresentation, radius: number, core 
   const fade = { value: 0 };
   const time = { value: 0 };
   const g = new THREE.Group();
-  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), shader(WELL_SHADOW, { horizon, fade }, THREE.NormalBlending));
-  const disc = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), shader(WELL_DISC, { color: { value: new THREE.Color(color) }, time, horizon, fade }));
+  const shadow = new THREE.Mesh(
+    new THREE.PlaneGeometry(2, 2),
+    shader(WELL_SHADOW, { horizon, fade }, THREE.NormalBlending),
+  );
+  const disc = new THREE.Mesh(
+    new THREE.PlaneGeometry(2, 2),
+    shader(WELL_DISC, { color: { value: new THREE.Color(color) }, time, horizon, fade }),
+  );
   shadow.renderOrder = 1;
   disc.renderOrder = 2;
   g.add(shadow, disc);
@@ -126,7 +140,8 @@ export function wellView(color: THREE.ColorRepresentation, radius: number, core 
     update(t, life) {
       time.value = t;
       // Opens fast, holds, then the disc spins down and the hole shrinks away.
-      const open = rampUp(life, 0.06), close = rampUp(1 - life, 0.08);
+      const open = rampUp(life, 0.06),
+        close = rampUp(1 - life, 0.08);
       fade.value = Math.min(open, close);
       const s = Math.min(1, 0.35 + 0.65 * open) * (0.4 + 0.6 * close);
       g.scale.setScalar(extent * s);
@@ -164,29 +179,43 @@ const STORM = /* glsl */ `
   }
 `;
 
-interface Bolt { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; t: number; life: number }
+interface Bolt {
+  mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  t: number;
+  life: number;
+}
 
 export function stormView(color: THREE.ColorRepresentation, radius: number, seed: number): FieldView {
   const rng: Rng = makeRng(seed * 977 + 3);
   const u = {
-    color: { value: new THREE.Color(color) }, time: { value: 0 }, fade: { value: 0 },
-    flash: { value: 0 }, flashAt: { value: new THREE.Vector2() }, seed: { value: (seed % 97) * 1.37 },
+    color: { value: new THREE.Color(color) },
+    time: { value: 0 },
+    fade: { value: 0 },
+    flash: { value: 0 },
+    flashAt: { value: new THREE.Vector2() },
+    seed: { value: (seed % 97) * 1.37 },
   };
   const g = new THREE.Group();
   const cloud = new THREE.Mesh(new THREE.PlaneGeometry(2 * radius, 2 * radius), shader(STORM, u));
   g.add(cloud);
   const boltColor = new THREE.Color(color).lerp(new THREE.Color('#ffffff'), 0.55);
   const bolts: Bolt[] = [];
-  let last = 0, flash = 0;
+  let last = 0,
+    flash = 0;
   g.position.z = 1;
 
   function strike(): void {
     // From somewhere in the storm to somewhere else, sometimes out to the rim.
-    const a0 = rng() * FULL_TURN, d0 = radius * Math.sqrt(rng()) * 0.8;
-    const a1 = a0 + (rng() - 0.5) * 2.5, d1 = radius * (0.3 + 0.65 * rng());
+    const a0 = rng() * FULL_TURN,
+      d0 = radius * Math.sqrt(rng()) * 0.8;
+    const a1 = a0 + (rng() - 0.5) * 2.5,
+      d1 = radius * (0.3 + 0.65 * rng());
     const from: [number, number] = [Math.cos(a0) * d0, Math.sin(a0) * d0];
     const to: [number, number] = [Math.cos(a1) * d1, Math.sin(a1) * d1];
-    const mesh = new THREE.Mesh(boltGeometry(rng, from, to, { width: 3 + rng() * 2, branch: 0.2 }), boltMaterial(boltColor, 3.2));
+    const mesh = new THREE.Mesh(
+      boltGeometry(rng, from, to, { width: 3 + rng() * 2, branch: 0.2 }),
+      boltMaterial(boltColor, 3.2),
+    );
     mesh.position.z = 2;
     g.add(mesh);
     bolts.push({ mesh, t: 0, life: 0.07 + rng() * 0.1 });
@@ -200,7 +229,8 @@ export function stormView(color: THREE.ColorRepresentation, radius: number, seed
       const dt = clamp(t - last, 0, 0.1);
       last = t;
       u.time.value = t;
-      const open = rampUp(life, 0.08), close = rampUp(1 - life, 0.12);
+      const open = rampUp(life, 0.08),
+        close = rampUp(1 - life, 0.12);
       u.fade.value = Math.min(open, close);
       g.scale.setScalar(0.5 + 0.5 * Math.min(open, 1) * (0.6 + 0.4 * close));
       if (close > 0.3 && rng() < dt * 18) strike();
@@ -210,7 +240,12 @@ export function stormView(color: THREE.ColorRepresentation, radius: number, seed
         const b = bolts[i];
         b.t += dt;
         b.mesh.material.opacity = rampDown(b.t, b.life) * (0.6 + 0.4 * flicker(t, b.life));
-        if (b.t >= b.life) { g.remove(b.mesh); b.mesh.geometry.dispose(); freeMaterial(b.mesh.material); bolts.splice(i, 1); }
+        if (b.t >= b.life) {
+          g.remove(b.mesh);
+          b.mesh.geometry.dispose();
+          freeMaterial(b.mesh.material);
+          bolts.splice(i, 1);
+        }
       }
     },
     dispose: () => freeTree(g),
@@ -250,7 +285,12 @@ const TEAR = /* glsl */ `
 
 /** `duration`: how long the whole of its life is, as it opens and closes in the same time however long that is. */
 export function tearView(color: THREE.ColorRepresentation, radius: number, seed: number, duration: number): FieldView {
-  const u = { color: { value: new THREE.Color(color) }, time: { value: 0 }, open: { value: 0 }, seed: { value: (seed % 97) * 1.37 } };
+  const u = {
+    color: { value: new THREE.Color(color) },
+    time: { value: 0 },
+    open: { value: 0 },
+    seed: { value: (seed % 97) * 1.37 },
+  };
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2 * radius, 2 * radius), shader(TEAR, u));
   mesh.rotation.z = (seed % 13) * 0.48;
   mesh.position.z = 1;
@@ -358,7 +398,19 @@ const PULSE = /* glsl */ `
 
 const LOOKS: Record<PulseLook, number> = { deflector: 0, emp: 1, glyphs: 2, plain: 3 };
 
-interface Pulse { obj: THREE.Group; u: { k: THREE.IUniform<number>; time: THREE.IUniform<number> }; t: number; duration: number; arcs: Emission; bolts: Bolt[]; look: PulseLook; x: number; y: number; radius: number; color: THREE.Color }
+interface Pulse {
+  obj: THREE.Group;
+  u: { k: THREE.IUniform<number>; time: THREE.IUniform<number> };
+  t: number;
+  duration: number;
+  arcs: Emission;
+  bolts: Bolt[];
+  look: PulseLook;
+  x: number;
+  y: number;
+  radius: number;
+  color: THREE.Color;
+}
 
 /** How many arcs of lightning an EMP throws out per second, while it spreads. */
 const EMP_ARC_RATE = 45;
@@ -382,7 +434,19 @@ export class Pulses {
     obj.add(new THREE.Mesh(new THREE.PlaneGeometry(2 * radius, 2 * radius), shader(PULSE, u)));
     obj.position.set(x, y, 4);
     this.root.add(obj);
-    this.list.push({ obj, u, t: 0, duration: look === 'glyphs' ? 0.7 : 0.5, arcs: new Emission(), bolts: [], look, x, y, radius, color: c });
+    this.list.push({
+      obj,
+      u,
+      t: 0,
+      duration: look === 'glyphs' ? 0.7 : 0.5,
+      arcs: new Emission(),
+      bolts: [],
+      look,
+      x,
+      y,
+      radius,
+      color: c,
+    });
   }
 
   update(dt: number): void {
@@ -399,9 +463,18 @@ export class Pulses {
         const b = p.bolts[j];
         b.t += dt;
         b.mesh.material.opacity = rampDown(b.t, b.life);
-        if (b.t >= b.life) { p.obj.remove(b.mesh); b.mesh.geometry.dispose(); freeMaterial(b.mesh.material); p.bolts.splice(j, 1); }
+        if (b.t >= b.life) {
+          p.obj.remove(b.mesh);
+          b.mesh.geometry.dispose();
+          freeMaterial(b.mesh.material);
+          p.bolts.splice(j, 1);
+        }
       }
-      if (k >= 1) { this.root.remove(p.obj); freeTree(p.obj); this.list.splice(i, 1); }
+      if (k >= 1) {
+        this.root.remove(p.obj);
+        freeTree(p.obj);
+        this.list.splice(i, 1);
+      }
     }
   }
 
@@ -410,15 +483,24 @@ export class Pulses {
     const a = this.rng() * FULL_TURN;
     const reach = p.radius * Math.max(0.15, p.u.k.value);
     const from: [number, number] = [Math.cos(a) * reach * 0.1, Math.sin(a) * reach * 0.1];
-    const to: [number, number] = [Math.cos(a + (this.rng() - 0.5) * 0.6) * reach, Math.sin(a + (this.rng() - 0.5) * 0.6) * reach];
-    const mesh = new THREE.Mesh(boltGeometry(this.rng, from, to, { width: 2.4, jag: 0.28, branch: 0.2 }), boltMaterial(p.color.clone().lerp(new THREE.Color('#ffffff'), 0.5), 3));
+    const to: [number, number] = [
+      Math.cos(a + (this.rng() - 0.5) * 0.6) * reach,
+      Math.sin(a + (this.rng() - 0.5) * 0.6) * reach,
+    ];
+    const mesh = new THREE.Mesh(
+      boltGeometry(this.rng, from, to, { width: 2.4, jag: 0.28, branch: 0.2 }),
+      boltMaterial(p.color.clone().lerp(new THREE.Color('#ffffff'), 0.5), 3),
+    );
     mesh.position.z = 1;
     p.obj.add(mesh);
     p.bolts.push({ mesh, t: 0, life: 0.08 + this.rng() * 0.06 });
   }
 
   clear(): void {
-    for (const p of this.list) { this.root.remove(p.obj); freeTree(p.obj); }
+    for (const p of this.list) {
+      this.root.remove(p.obj);
+      freeTree(p.obj);
+    }
     this.list = [];
   }
 }

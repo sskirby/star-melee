@@ -42,7 +42,9 @@ export class DecoyView implements EntityView<Drone> {
 
   /** (Its shapes are the ship's: only the materials are its own.) */
   dispose(): void {
-    this.obj.traverse((o) => { if (o instanceof THREE.Mesh) freeMaterial(o.material); });
+    this.obj.traverse((o) => {
+      if (o instanceof THREE.Mesh) freeMaterial(o.material);
+    });
   }
 }
 
@@ -85,11 +87,14 @@ export class PropView implements EntityView<Drone | Projectile> {
     return showsOwner(e) ? this.playerColor(e) : undefined;
   }
 
-  playerColor(e: Drone | Projectile): Color { return this.host.colors[e.owner.player] ?? '#ffffff'; }
+  playerColor(e: Drone | Projectile): Color {
+    return this.host.colors[e.owner.player] ?? '#ffffff';
+  }
 
   /** The meshes for `e`, added to the scene. Sets `moving` to match. */
   make(e: Drone | Projectile): THREE.Object3D {
-    const { host } = this, hull = launcherOf(e).cfg.model;
+    const { host } = this,
+      hull = launcherOf(e).cfg.model;
     let made: THREE.Object3D;
     if (e.kind === 'drone') {
       const { obj, anim } = buildDrone(e.type, this.playerColor(e), hull);
@@ -136,7 +141,10 @@ export class PropView implements EntityView<Drone | Projectile> {
 
   /** Hang a pod behind the drone for each of its captives. */
   tow(captives: number): void {
-    while (this.pods > captives) { this.obj.remove(this.obj.children.at(-1)!); this.pods--; } // (their shape and material are the renderer's)
+    while (this.pods > captives) {
+      this.obj.remove(this.obj.children.at(-1)!);
+      this.pods--;
+    } // (their shape and material are the renderer's)
     for (; this.pods < captives; this.pods++) {
       const pod = new THREE.Mesh(this.host.geo.bolt, this.host.material(CAPTIVE_COLOR, 'glow'));
       pod.position.x = -1.9 - this.pods * 0.95;
@@ -159,5 +167,7 @@ export class PropView implements EntityView<Drone | Projectile> {
   }
 
   /** Frees nothing as things stand: a model's parts are its cached original's, and a bolt's are the renderer's. */
-  dispose(): void { freeTree(this.obj); }
+  dispose(): void {
+    freeTree(this.obj);
+  }
 }

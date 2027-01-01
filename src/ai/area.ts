@@ -35,22 +35,38 @@ function wantArea(pilot: AIPilot, ab: AreaAbility, sit: Situation): boolean {
   const { enemy, distance } = sit;
   if (ab.status) {
     const { kind } = ab.status; // (measured to the ships themselves: `distance` may be to a decoy, on which it is lost)
-    return pilot.visibleEnemies().some((e) => e.status[kind] <= 0 && (ab.push > 0 || !isGuarded(e)) && pilot.world.arena.distance(s, e) < ab.radius * AREA_STATUS_REACH + e.r);
+    return pilot
+      .visibleEnemies()
+      .some(
+        (e) =>
+          e.status[kind] <= 0 &&
+          (ab.push > 0 || !isGuarded(e)) &&
+          pilot.world.arena.distance(s, e) < ab.radius * AREA_STATUS_REACH + e.r,
+      );
   }
   if (ab.throwsKnives && enemy && s.energy >= s.cfg.energy.max * KNIFE_ENERGY && wantKnives(pilot, enemy)) return true;
   // Turning shots around is worth it behind a shield too; clearing them away isn't.
   const threats = threatsWithin(pilot, ab.radius, ab.subvert);
   if (threats >= (ab.subvert && !(ab.throwsKnives && circlingKnives(pilot).length) ? 1 : AREA_THREATS)) return true;
-  return (!ab.subvert || ab.push > 0) && !!enemy && !pilot.isTransport(enemy) && distance < ab.radius * AREA_PUSH_REACH + enemy.r;
+  return (
+    (!ab.subvert || ab.push > 0) &&
+    !!enemy &&
+    !pilot.isTransport(enemy) &&
+    distance < ab.radius * AREA_PUSH_REACH + enemy.r
+  );
 }
 
 /** The knives that circle our ship. */
-const circlingKnives = ({ world, ship }: AIPilot): Projectile[] => world.projectiles.filter((p) => p.alive && p.owner === ship && p.orbit && !p.launched);
+const circlingKnives = ({ world, ship }: AIPilot): Projectile[] =>
+  world.projectiles.filter((p) => p.alive && p.owner === ship && p.orbit && !p.launched);
 
 /** Are enough knives circling us, and the enemy near enough for them to get to but not for them to go by themselves, to throw them all at once? */
 function wantKnives(pilot: AIPilot, enemy: Ship): boolean {
-  const w = pilot.world, s = pilot.ship, knives = circlingKnives(pilot);
+  const w = pilot.world,
+    s = pilot.ship,
+    knives = circlingKnives(pilot);
   if (knives.length < KNIVES_TO_THROW || enemy.cloak > 0 || isGuarded(enemy)) return false;
-  const { orbit, speed } = knives[0], gap = w.arena.distance(s, enemy);
+  const { orbit, speed } = knives[0],
+    gap = w.arena.distance(s, enemy);
   return gap > orbit!.strikeRange && gap < speed * (orbit!.strikeTime || Infinity) * KNIFE_REACH;
 }

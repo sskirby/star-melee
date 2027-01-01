@@ -14,7 +14,10 @@ import type { Drone, Moving, Point, Projectile, Ship, Target, Wall, Zone } from 
 export function collapseSpentWells(world: World): void {
   for (const w of world.wells) {
     w.t -= world.dt;
-    if (w.t <= 0) { w.alive = false; world.emit({ type: 'collapse', x: w.x, y: w.y, color: w.color }); }
+    if (w.t <= 0) {
+      w.alive = false;
+      world.emit({ type: 'collapse', x: w.x, y: w.y, color: w.color });
+    }
   }
   world.wells = living(world.wells);
 }
@@ -30,12 +33,19 @@ export function fadeSpentWalls(world: World): void {
 export function updateZones(world: World): void {
   for (const z of world.zones) {
     z.t -= world.dt;
-    if (z.t <= 0 || (z.look === 'fold' && !z.owner.alive)) { z.alive = false; continue; }
-    if (z.look === 'fire') { scorch(world, z); continue; }
+    if (z.t <= 0 || (z.look === 'fold' && !z.owner.alive)) {
+      z.alive = false;
+      continue;
+    }
+    if (z.look === 'fire') {
+      scorch(world, z);
+      continue;
+    }
     if (z.damage || z.shredsShots) flakHits(world, z);
     if (!z.dps) continue;
     for (const t of within(world, z)) {
-      const id = hullId(t)!, acc = (z.acc[id] ?? 0) + z.dps * world.dt;
+      const id = hullId(t)!,
+        acc = (z.acc[id] ?? 0) + z.dps * world.dt;
       const whole = Math.floor(acc);
       z.acc[id] = acc - whole;
       if (whole > 0) damage(world, t, whole, t.x, t.y, z.owner);
@@ -45,7 +55,12 @@ export function updateZones(world: World): void {
 }
 
 /** The enemy things in this field: of a flagship, only what is nearest to its middle. */
-const within = (world: World, z: Zone): Target[] => oncePerHull(world, z, world.hostileTargets(z.owner).filter((t) => world.arena.distance(z, t) <= z.radius + t.r));
+const within = (world: World, z: Zone): Target[] =>
+  oncePerHull(
+    world,
+    z,
+    world.hostileTargets(z.owner).filter((t) => world.arena.distance(z, t) <= z.radius + t.r),
+  );
 
 /**
  * A flak cloud's shrapnel: each enemy ship, drone and rock touching it is hit
@@ -66,7 +81,8 @@ export function flakHits(world: World, z: Zone): void {
   }
   if (z.shredsShots) {
     for (const q of world.projectiles) {
-      if (isLoose(q) && q.owner.side !== z.owner.side && world.arena.distance(z, q) <= z.radius + q.r) shootDown(world, q);
+      if (isLoose(q) && q.owner.side !== z.owner.side && world.arena.distance(z, q) <= z.radius + q.r)
+        shootDown(world, q);
     }
   }
 }
@@ -95,9 +111,25 @@ export function tearOpen(world: World, s: Ship, tear: TearConfig): void {
   const open = world.zones.filter((z) => z.pace !== undefined && z.owner === s && z.t > TEAR_CLOSES);
   for (const z of open.slice(0, Math.max(0, open.length + 1 - tear.most))) z.t = TEAR_CLOSES;
   world.add(world.zones, {
-    id: world.nextId++, kind: 'zone', owner: s, x: s.x, y: s.y, vx: 0, vy: 0,
-    look: 'tear', radius: tear.radius, dps: 0, damage: 0, shredsShots: false, pace: tear.pace,
-    t: tear.duration, duration: tear.duration, acc: {}, hit: {}, color: tear.color, alive: true,
+    id: world.nextId++,
+    kind: 'zone',
+    owner: s,
+    x: s.x,
+    y: s.y,
+    vx: 0,
+    vy: 0,
+    look: 'tear',
+    radius: tear.radius,
+    dps: 0,
+    damage: 0,
+    shredsShots: false,
+    pace: tear.pace,
+    t: tear.duration,
+    duration: tear.duration,
+    acc: {},
+    hit: {},
+    color: tear.color,
+    alive: true,
   });
 }
 
@@ -105,15 +137,31 @@ export function tearOpen(world: World, s: Ship, tear: TearConfig): void {
 const WAY_BACK_SIZE = 1.5;
 
 /** The place that this ship may still jump back to with this ability (wayBack), if there is one. */
-export const wayBackOf = (world: World, s: Ship, ab: TeleportAbility): Zone | undefined => (ab.wayBack > 0 ? world.zones.find((z) => z.alive && z.look === 'fold' && z.owner === s) : undefined);
+export const wayBackOf = (world: World, s: Ship, ab: TeleportAbility): Zone | undefined =>
+  ab.wayBack > 0 ? world.zones.find((z) => z.alive && z.look === 'fold' && z.owner === s) : undefined;
 
 /** Leave a way back open here for a while, in place of any other. */
 export function openWayBack(world: World, s: Ship, at: Point, ab: TeleportAbility): void {
   for (const z of world.zones) if (z.look === 'fold' && z.owner === s) z.alive = false;
   world.add(world.zones, {
-    id: world.nextId++, kind: 'zone', owner: s, x: at.x, y: at.y, vx: 0, vy: 0,
-    look: 'fold', radius: s.r * WAY_BACK_SIZE, dps: 0, damage: 0, shredsShots: false,
-    t: ab.wayBack, duration: ab.wayBack, acc: {}, hit: {}, color: ab.color, alive: true,
+    id: world.nextId++,
+    kind: 'zone',
+    owner: s,
+    x: at.x,
+    y: at.y,
+    vx: 0,
+    vy: 0,
+    look: 'fold',
+    radius: s.r * WAY_BACK_SIZE,
+    dps: 0,
+    damage: 0,
+    shredsShots: false,
+    t: ab.wayBack,
+    duration: ab.wayBack,
+    acc: {},
+    hit: {},
+    color: ab.color,
+    alive: true,
   });
 }
 
@@ -124,7 +172,9 @@ export function paceOf(world: World, e: Moving & { kind?: string }): number {
   if (e.kind !== 'ship' && e.kind !== 'projectile' && e.kind !== 'drone') return pace;
   const side = e.kind === 'ship' ? (e as Ship).side : (e as Projectile | Drone).owner?.side;
   if (side === undefined) return pace; // a forecast's stand-in
-  for (const z of world.zones) if (z.pace !== undefined && z.pace < pace && z.owner.side !== side && world.arena.distance(z, e) <= z.radius) pace = z.pace;
+  for (const z of world.zones)
+    if (z.pace !== undefined && z.pace < pace && z.owner.side !== side && world.arena.distance(z, e) <= z.radius)
+      pace = z.pace;
   return pace;
 }
 
@@ -167,7 +217,8 @@ export function collideWalls(world: World): void {
     for (const d of structures(world)) {
       if (!d.alive || d.side === w.owner.side || wallDist(world, w, d) > d.r) continue;
       w.alive = false;
-      if (d.kind === 'part') { // (a hull flies through a wall like any other ship)
+      if (d.kind === 'part') {
+        // (a hull flies through a wall like any other ship)
         if (d.owner.wallHitCooldown > 0) break;
         d.owner.wallHitCooldown = WALL_HIT_EVERY;
       }

@@ -12,12 +12,14 @@ import { withPlatforms, guarded } from './defenses.set-up.ts';
 const shipped = config.centralBody.defensePlatforms!;
 const pair = [byId('iron_swarm'), byId('chrome_raider')];
 /** How many platforms each of these many matches has. */
-const counts = (game: GameConfig, matches: number, opts = {}) => Array.from({ length: matches }, (_, seed) => new World(game, pair, { seed, ...opts }).platforms.length);
+const counts = (game: GameConfig, matches: number, opts = {}) =>
+  Array.from({ length: matches }, (_, seed) => new World(game, pair, { seed, ...opts }).platforms.length);
 /** Long enough to aim once and fire. */
 const ONE_SHOT = shipped.aimSeconds + 0.2;
 
 test('about every second planet has a platform', () => {
-  const all = counts(oneBody(config), 400), share = all.filter((n) => n === 1).length / all.length;
+  const all = counts(oneBody(config), 400),
+    share = all.filter((n) => n === 1).length / all.length;
   assert.ok(share > 0.42 && share < 0.58, `${share}`);
   assert.equal(Math.max(...all), 1);
 });
@@ -27,7 +29,9 @@ test('every planet has one at high hazards', () => {
 });
 
 for (const type of ['star', 'blackHole']) {
-  test(`a ${type} has none`, () => { assert.equal(Math.max(...counts(withPlatforms(oneBody(config, type), { perPlanet: 2 }), 10)), 0); });
+  test(`a ${type} has none`, () => {
+    assert.equal(Math.max(...counts(withPlatforms(oneBody(config, type), { perPlanet: 2 }), 10)), 0);
+  });
 }
 
 test('one and a half on average is one or two', () => {
@@ -38,14 +42,17 @@ test('there are none in an endless fight, such as practice', () => {
   assert.equal(Math.max(...counts(withPlatforms(weightless, { perPlanet: 1 }), 5, { endless: true })), 0);
 });
 
-test('whether there is one doesn\'t change the match\'s other draws', () => {
-  const drawn = (perPlanet: number) => new World(withPlatforms(oneBody(config), { perPlanet }), pair, { seed: 4 }).rng();
+test("whether there is one doesn't change the match's other draws", () => {
+  const drawn = (perPlanet: number) =>
+    new World(withPlatforms(oneBody(config), { perPlanet }), pair, { seed: 4 }).rng();
   assert.equal(drawn(1), drawn(0));
 });
 
 for (const [i, player] of ['the first', 'the second'].entries()) {
   test(`it hurts ${player} player's ship if that stays in its line`, () => {
-    const { w, p } = guarded(300), near = w.ships[i], far = w.ships[1 - i];
+    const { w, p } = guarded(300),
+      near = w.ships[i],
+      far = w.ships[1 - i];
     Object.assign(near, { x: p.x + 300, y: p.y });
     Object.assign(far, { x: -1500, y: 0 });
     hold(w, ONE_SHOT, [{}], ...w.ships);
@@ -53,7 +60,8 @@ for (const [i, player] of ['the first', 'the second'].entries()) {
   });
 
   test(`${player} player can shoot it down`, () => {
-    const { w, p } = guarded(300), s = w.ships[i];
+    const { w, p } = guarded(300),
+      s = w.ships[i];
     assert.ok(w.hostileTargets(s).includes(p));
     damage(w, p, shipped.hp, p.x, p.y, s);
     run(w, 0.1);
@@ -89,7 +97,8 @@ test('it holds its fire once the fight is decided', () => {
 });
 
 test('it goes along in a snapshot', () => {
-  const { w } = guarded(300), copy = new World(weightless, pair, { seed: 2 });
+  const { w } = guarded(300),
+    copy = new World(weightless, pair, { seed: 2 });
   run(w, 0.5);
   loadWorld(copy, JSON.parse(JSON.stringify(saveWorld(w))));
   for (const world of [w, copy]) run(world, 3);

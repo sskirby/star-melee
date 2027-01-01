@@ -16,10 +16,13 @@ test('pilots practise against the computer pilots alone, in new arenas every rou
   assert.ok(!two.some((b) => seeds.has(b.seed)));
 });
 
-test('an author hears that its pilot was disqualified', () => withFolder(async (folder) => {
-  await enter(folder, [opus.id], 1);
-  await askAll(folder, 100, async () => says(program('function think() { [].indexOf.call({ length: 2 ** 53 - 1 }, 1); }')));
-  await practise(folder, { ...BRIEFLY, patience: 500 });
-  const told = JSON.stringify((await loadEntries(folder))[0].messages.at(-1));
-  assert.ok(told.includes('was disqualified: its code ran for far too long'), told);
-}));
+test('an author hears that its pilot was disqualified', () =>
+  withFolder(async (folder) => {
+    await enter(folder, [opus.id], 1);
+    await askAll(folder, 100, async () =>
+      says(program('function think() { [].indexOf.call({ length: 2 ** 53 - 1 }, 1); }')),
+    );
+    await practise(folder, { ...BRIEFLY, patience: 500 });
+    const told = JSON.stringify((await loadEntries(folder))[0].messages.at(-1));
+    assert.ok(told.includes('was disqualified: its code ran for far too long'), told);
+  }));

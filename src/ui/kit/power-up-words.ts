@@ -11,18 +11,28 @@ const percent = (share: number): string => `${short(share * 100)}%`;
 
 /** What each multiplier multiplies. */
 const MULTIPLIED = [
-  ['regenMultiplier', 'energy refill'], ['thrustMultiplier', 'thrust'], ['maxSpeedMultiplier', 'top speed'],
-  ['turnMultiplier', 'turning'], ['damageMultiplier', 'damage from shots and beams (not drones)'],
+  ['regenMultiplier', 'energy refill'],
+  ['thrustMultiplier', 'thrust'],
+  ['maxSpeedMultiplier', 'top speed'],
+  ['turnMultiplier', 'turning'],
+  ['damageMultiplier', 'damage from shots and beams (not drones)'],
 ] as const satisfies [keyof PowerUpKind, string][];
 
 /** What a power-up does for the ship that takes it, in a sentence or two (`take`, src/sim/power-ups.ts). */
 export function powerUpEffect(what: PowerUpKind): string {
-  const { crewShare, energyShare, shieldSeconds } = what, lasts = what.seconds || shieldSeconds;
-  const more = MULTIPLIED.flatMap(([key, of]) => (short(what[key] ?? 1) === '1' ? [] : [`${short(what[key] ?? 1)}× ${of}`]));
-  return [
-    crewShare && `Gives back ${percent(crewShare)} of a full crew.`,
-    energyShare && (energyShare >= 1 ? 'Fills your battery.' : `Gives ${percent(energyShare)} of a full battery.`),
-    shieldSeconds && `Stops all damage and solar flares for ${seconds(shieldSeconds)}.`,
-    lasts && more.length > 0 && `${listed(more)} for ${seconds(lasts)}.`,
-  ].filter(Boolean).join(' ') || 'Does nothing.';
+  const { crewShare, energyShare, shieldSeconds } = what,
+    lasts = what.seconds || shieldSeconds;
+  const more = MULTIPLIED.flatMap(([key, of]) =>
+    short(what[key] ?? 1) === '1' ? [] : [`${short(what[key] ?? 1)}× ${of}`],
+  );
+  return (
+    [
+      crewShare && `Gives back ${percent(crewShare)} of a full crew.`,
+      energyShare && (energyShare >= 1 ? 'Fills your battery.' : `Gives ${percent(energyShare)} of a full battery.`),
+      shieldSeconds && `Stops all damage and solar flares for ${seconds(shieldSeconds)}.`,
+      lasts && more.length > 0 && `${listed(more)} for ${seconds(lasts)}.`,
+    ]
+      .filter(Boolean)
+      .join(' ') || 'Does nothing.'
+  );
 }

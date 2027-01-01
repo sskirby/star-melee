@@ -49,20 +49,38 @@ if (java.error) {
 }
 
 const only = process.argv.slice(2);
-const models = readdirSync(SPEC).filter((f) => f.endsWith('.cfg')).map((f) => f.slice(0, -4))
-  .filter((m) => !only.length || only.some((o) => m === o || m.startsWith(`${o}.`))).sort();
-if (!models.length) { console.error(`No model ${only.join(', ')} in tla/.`); process.exit(1); }
+const models = readdirSync(SPEC)
+  .filter((f) => f.endsWith('.cfg'))
+  .map((f) => f.slice(0, -4))
+  .filter((m) => !only.length || only.some((o) => m === o || m.startsWith(`${o}.`)))
+  .sort();
+if (!models.length) {
+  console.error(`No model ${only.join(', ')} in tla/.`);
+  process.exit(1);
+}
 
 const tools = await jar();
 let failed = 0;
 for (const model of models) {
   const meta = mkdtempSync(join(tmpdir(), 'tlc-'));
   const start = performance.now();
-  const run = spawnSync('java', [
-    '-XX:+UseParallelGC', '-cp', tools, 'tlc2.TLC',
-    '-config', join(SPEC, `${model}.cfg`), '-workers', 'auto', '-metadir', meta,
-    join(SPEC, `${model.split('.')[0]}.tla`),
-  ], { cwd: SPEC, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
+  const run = spawnSync(
+    'java',
+    [
+      '-XX:+UseParallelGC',
+      '-cp',
+      tools,
+      'tlc2.TLC',
+      '-config',
+      join(SPEC, `${model}.cfg`),
+      '-workers',
+      'auto',
+      '-metadir',
+      meta,
+      join(SPEC, `${model.split('.')[0]}.tla`),
+    ],
+    { cwd: SPEC, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 },
+  );
   rmSync(meta, { recursive: true, force: true });
   const out = `${run.stdout}${run.stderr}`;
   const states = [...out.matchAll(/([\d,]+) distinct states found/g)].at(-1)?.[1] ?? '?';

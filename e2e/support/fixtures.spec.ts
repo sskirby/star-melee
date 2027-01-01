@@ -6,16 +6,21 @@ test('noPixels leaves the GPU no clearing or copying to do', async ({ page }) =>
   await noPixels(page);
   await page.goto('about:blank');
   const red = await page.evaluate(() => {
-    const gl = document.createElement('canvas').getContext('webgl2')!, px = new Uint8Array(4);
+    const gl = document.createElement('canvas').getContext('webgl2')!,
+      px = new Uint8Array(4);
     const target = () => {
-      const f = gl.createFramebuffer(), b = gl.createRenderbuffer();
+      const f = gl.createFramebuffer(),
+        b = gl.createRenderbuffer();
       gl.bindFramebuffer(gl.FRAMEBUFFER, f);
       gl.bindRenderbuffer(gl.RENDERBUFFER, b);
       gl.renderbufferStorage(gl.RENDERBUFFER, gl.RGBA8, 1, 1);
       gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, b);
       return f;
     };
-    const read = () => { gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return px[0]; };
+    const read = () => {
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      return px[0];
+    };
     // A red clear does nothing.
     target();
     gl.clearColor(1, 0, 0, 1);
@@ -24,7 +29,8 @@ test('noPixels leaves the GPU no clearing or copying to do', async ({ page }) =>
     // Nor does a copy from a buffer made red another way.
     const from = target();
     gl.clearBufferfv(gl.COLOR, 0, [1, 0, 0, 1]);
-    const source = read(), to = target();
+    const source = read(),
+      to = target();
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, from);
     gl.blitFramebuffer(0, 0, 1, 1, 0, 0, 1, 1, gl.COLOR_BUFFER_BIT, gl.NEAREST);
     gl.bindFramebuffer(gl.FRAMEBUFFER, to);
@@ -40,7 +46,12 @@ const widthIn = async (page: Page, family: string) => {
 };
 
 // Without it, a layout that fits where it was made is cut off on CI. (A Mac's browser takes no fonts from tools/fonts.conf.)
-for (const [family, font, width] of [['system-ui', 'DejaVu Sans', 855.7], ['Arial', 'DejaVu Sans', 855.7], ['ui-monospace', 'DejaVu Sans Mono', 963.3], ['monospace', 'DejaVu Sans Mono', 963.3]] as const) {
+for (const [family, font, width] of [
+  ['system-ui', 'DejaVu Sans', 855.7],
+  ['Arial', 'DejaVu Sans', 855.7],
+  ['ui-monospace', 'DejaVu Sans Mono', 963.3],
+  ['monospace', 'DejaVu Sans Mono', 963.3],
+] as const) {
   test(`${family} is ${font} on every Linux machine that runs these tests`, async ({ page }) => {
     test.skip(process.platform !== 'linux');
     expect(await widthIn(page, family)).toBeCloseTo(width, 0);
@@ -48,15 +59,20 @@ for (const [family, font, width] of [['system-ui', 'DejaVu Sans', 855.7], ['Aria
 }
 
 /** What this page draws by chance, and its next room code or token. */
-const draws = (page: Page) => page.evaluate(() => {
-  const numbers = (n: number) => [...crypto.getRandomValues(new Uint32Array(n))];
-  return { chance: [Math.random(), Math.random()], seed: numbers(1), code: numbers(5) };
-});
+const draws = (page: Page) =>
+  page.evaluate(() => {
+    const numbers = (n: number) => [...crypto.getRandomValues(new Uint32Array(n))];
+    return { chance: [Math.random(), Math.random()], seed: numbers(1), code: numbers(5) };
+  });
 
-test('chance gives every page the same numbers, also once it is loaded again, but no two the same room code', async ({ page, context }) => {
+test('chance gives every page the same numbers, also once it is loaded again, but no two the same room code', async ({
+  page,
+  context,
+}) => {
   const file = '/arena-fights.json'; // (no game there, which would draw too)
   await page.goto(file);
-  const first = await draws(page), other = await context.newPage();
+  const first = await draws(page),
+    other = await context.newPage();
   await page.reload();
   await other.goto(file);
   for (const again of [await draws(page), await draws(other)]) {
@@ -79,15 +95,18 @@ test('the teams that the game draws are the same each time it is opened', async 
   expect(first[0]).not.toBe(first[1]);
 });
 
-test('a fight has the same seed however much was drawn for the looks before it, as models are built on a timer', async ({ page }) => {
+test('a fight has the same seed however much was drawn for the looks before it, as models are built on a timer', async ({
+  page,
+}) => {
   await openGame(page);
-  const seeds = (looks: number) => page.evaluate((looks) => {
-    const k = window.starMelee;
-    k.setRendering(false);
-    for (let i = 0; i < looks; i++) Math.random();
-    k.startMatch();
-    return [k.world!.seed, crypto.getRandomValues(new Uint32Array(1))[0]]; // (the second as for a match online)
-  }, looks);
+  const seeds = (looks: number) =>
+    page.evaluate((looks) => {
+      const k = window.starMelee;
+      k.setRendering(false);
+      for (let i = 0; i < looks; i++) Math.random();
+      k.startMatch();
+      return [k.world!.seed, crypto.getRandomValues(new Uint32Array(1))[0]]; // (the second as for a match online)
+    }, looks);
   const first = await seeds(0);
   await page.reload();
   await waitForGame(page);
@@ -99,10 +118,12 @@ test('tickUntil plays on until it is so', async ({ page }) => {
   await page.evaluate(() => {
     const k = window.starMelee;
     Object.assign(window, { played: 0 });
-    k.tick = () => { (window as unknown as { played: number }).played++; };
+    k.tick = () => {
+      (window as unknown as { played: number }).played++;
+    };
   });
   const played = () => page.evaluate(() => (window as unknown as { played: number }).played);
-  await tickUntil(page, async () => await played() > 12, { step: 5 });
+  await tickUntil(page, async () => (await played()) > 12, { step: 5 });
   expect(await played()).toBe(15);
 });
 

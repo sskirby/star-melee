@@ -43,7 +43,8 @@ export function placeAsteroid(world: World, r: number, when: 'start' | 'later'):
   const belt = world.game.asteroids.layouts.belt;
   if (!belt) return showerStart(world, r); // the theme only rolls a belt when there is one
   const rng = world.rng;
-  let x = 0, y = 0;
+  let x = 0,
+    y = 0;
   // Pick a spot in the belt's ring, clear of the ships and the other rocks.
   for (let tries = 0; tries < PLACE_TRIES; tries++) {
     const dist = field.radius + (rng() - 0.5) * belt.width;
@@ -53,7 +54,8 @@ export function placeAsteroid(world: World, r: number, when: 'start' | 'later'):
     if (clearSpot(world, { x, y, r })) break;
   }
   // On a near-circular orbit, all the same way round.
-  const dx = x - world.centralBody.x, dy = y - world.centralBody.y;
+  const dx = x - world.centralBody.x,
+    dy = y - world.centralBody.y;
   const d = hypot(dx, dy);
   const v = Math.sqrt(world.GM / d) * rng.range(belt.orbitalFraction[0], belt.orbitalFraction[1]);
   return { x, y, vx: (-dy / d) * v * field.turn, vy: (dx / d) * v * field.turn };
@@ -78,13 +80,17 @@ export function startClearOfBelt(world: World, p: Point, r: number): Point {
   const reach = beltReach(world);
   if (!reach) return p;
   const { arena, centralBody: body } = world;
-  const d = arena.distance(body, p), bearing = arena.bearing(body, p);
+  const d = arena.distance(body, p),
+    bearing = arena.bearing(body, p);
   if (d - r >= reach.outer + START_CLEARANCE || d + r <= reach.inner - START_CLEARANCE) return p;
-  const inside = reach.inner - START_CLEARANCE - r, outside = reach.outer + START_CLEARANCE + r;
+  const inside = reach.inner - START_CLEARANCE - r,
+    outside = reach.outer + START_CLEARANCE + r;
   const choices = [
     { at: inside, fits: inside >= body.r * START_MIN_BODY_RADII + r },
     { at: outside, fits: outside <= arena.toEdge(body, bearing) / 2 },
-  ].filter((c) => c.fits).sort((a, b) => Math.abs(a.at - d) - Math.abs(b.at - d));
+  ]
+    .filter((c) => c.fits)
+    .sort((a, b) => Math.abs(a.at - d) - Math.abs(b.at - d));
   // Neither fits (only in a tweaked config): inside if that is clear of the central body, else where configured.
   const at = choices[0]?.at ?? (inside > body.r + r ? inside : d);
   return arena.pointFrom(body, bearing, at);
@@ -93,9 +99,11 @@ export function startClearOfBelt(world: World, p: Point, r: number): Point {
 /** Whether a new rock here would be clear of the ships, one to protect too, and of the other rocks, also once it has grown in, if it flies at this `speed`. */
 function clearSpot(world: World, rock: Point & { r: number }, speed = 0): boolean {
   const clearance = Math.max(SHIP_CLEARANCE, rock.r + speed * FADE + ROCK_CLEARANCE);
-  return world.ships.every((s) => !s.alive || world.arena.distance(s, rock) > clearance + s.r)
-    && world.wards.every((w) => world.arena.distance(w, rock) > clearance + w.r)
-    && world.asteroids.every((a) => !a.alive || !world.arena.touching(rock, a, ROCK_CLEARANCE));
+  return (
+    world.ships.every((s) => !s.alive || world.arena.distance(s, rock) > clearance + s.r) &&
+    world.wards.every((w) => world.arena.distance(w, rock) > clearance + w.r) &&
+    world.asteroids.every((a) => !a.alive || !world.arena.touching(rock, a, ROCK_CLEARANCE))
+  );
 }
 
 /** A shower rock's velocity: the shower's heading, strayed by up to its spread, at a speed in its range. */
@@ -127,7 +135,8 @@ function showerStart(world: World, r: number): Moving {
  */
 function showerEntry(world: World, r: number): Moving {
   const v = showerVelocity(world);
-  let p: Point = { x: 0, y: 0 }, clear: Point | null = null;
+  let p: Point = { x: 0, y: 0 },
+    clear: Point | null = null;
   for (let tries = 0; tries < PLACE_TRIES; tries++) {
     p = world.arena.entryPoint(v.vx, v.vy, world.rng(), world.rng());
     const rock = { ...p, r };
@@ -172,7 +181,8 @@ export function moveAsteroids(world: World): void {
   }
   // Each rock that passed through makes way for a new one upwind, at once
   // (unless fragments already make up the number).
-  for (; arriving > 0 && inPlay(world) + world.asteroidRespawnTimers.length < rocksWanted(world); arriving--) arrive(world);
+  for (; arriving > 0 && inPlay(world) + world.asteroidRespawnTimers.length < rocksWanted(world); arriving--)
+    arrive(world);
 }
 
 /** How many times as much of something there is by now, in a storm that has `most` times as much at its worst: 1 without one. */
@@ -188,7 +198,9 @@ function rocksWanted(world: World): number {
 
 /** The radius of the next rock to arrive if it is one of a storm's boulders, or null. */
 export function boulderRadius({ theme: { storm }, time, rng }: World): number | null {
-  return storm && rng() < storm.boulders.share * rampUp(time, storm.seconds) ? rng.range(...storm.boulders.radius) : null;
+  return storm && rng() < storm.boulders.share * rampUp(time, storm.seconds)
+    ? rng.range(...storm.boulders.radius)
+    : null;
 }
 
 /** Rocks that count toward the match's number: alive, not on their way out of a shower, and not sent besides the others. */
@@ -207,9 +219,12 @@ function arrive(world: World): void {
 export function updateAsteroidSupply(world: World): void {
   const cfg = world.game.asteroids;
   if (!cfg.respawn) return;
-  const pending = world.asteroidRespawnTimers.length, wanted = rocksWanted(world), delay = cfg.respawnDelay / worse(world, world.theme.storm?.asteroids);
+  const pending = world.asteroidRespawnTimers.length,
+    wanted = rocksWanted(world),
+    delay = cfg.respawnDelay / worse(world, world.theme.storm?.asteroids);
   for (let i = inPlay(world) + pending; i < wanted; i++) world.add(world.asteroidRespawnTimers, delay);
-  const timers = world.asteroidRespawnTimers.map((t) => t - world.dt), waiting = timers.filter((t) => t > 0);
+  const timers = world.asteroidRespawnTimers.map((t) => t - world.dt),
+    waiting = timers.filter((t) => t > 0);
   world.asteroidRespawnTimers = waiting;
   for (let due = timers.length - waiting.length; due > 0 && inPlay(world) < wanted; due--) arrive(world);
 }

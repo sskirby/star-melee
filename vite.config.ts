@@ -26,8 +26,14 @@ const pageStart = (): Plugin => ({
   async transformIndexHtml(html) {
     const { SENTRY_DSN } = await load<typeof import('./src/telemetry/sentry-dsn.ts')>('telemetry/sentry-dsn.ts');
     const { origin, username, pathname } = new URL(SENTRY_DSN);
-    const to = { envelope: `${origin}/api${pathname}/envelope/?sentry_version=7&sentry_key=${username}`, release: process.env.GITHUB_SHA ?? 'dev', liveHost: 'sskirby.github.io' };
-    const script = readFileSync(path.join(root, 'src/pages/shared/page-start.js'), 'utf8').replace(/^\s*(\/\/|\/\*\*).*\n/gm, '').replace('REPORT_TO', () => JSON.stringify(to)); // (without the comments)
+    const to = {
+      envelope: `${origin}/api${pathname}/envelope/?sentry_version=7&sentry_key=${username}`,
+      release: process.env.GITHUB_SHA ?? 'dev',
+      liveHost: 'sskirby.github.io',
+    };
+    const script = readFileSync(path.join(root, 'src/pages/shared/page-start.js'), 'utf8')
+      .replace(/^\s*(\/\/|\/\*\*).*\n/gm, '')
+      .replace('REPORT_TO', () => JSON.stringify(to)); // (without the comments)
     return html.replace('<meta charset="utf-8">', (charset) => `${charset}\n  <script>\n${script}  </script>`);
   },
 });
@@ -53,13 +59,29 @@ const sidePages = (): Plugin => {
   return {
     name: 'side-pages',
     apply: 'build',
-    configResolved(config) { into = config.build; ({ define } = config); },
+    configResolved(config) {
+      into = config.build;
+      ({ define } = config);
+    },
     async closeBundle(error) {
       if (error || !into.write) return; // (a build that writes nothing, as the tests')
       const { outDir, sourcemap } = into;
       await build({
-        configFile: false, root, base: './', publicDir: false, logLevel: 'warn', define, plugins: [pageStart()],
-        build: { outDir, emptyOutDir: false, assetsDir: 'tools/assets', sourcemap, chunkSizeWarningLimit: 2000, rolldownOptions: { input: ['tools/ship-gallery.html', 'tools/sound-board.html', 'tools/usage.html'] } },
+        configFile: false,
+        root,
+        base: './',
+        publicDir: false,
+        logLevel: 'warn',
+        define,
+        plugins: [pageStart()],
+        build: {
+          outDir,
+          emptyOutDir: false,
+          assetsDir: 'tools/assets',
+          sourcemap,
+          chunkSizeWarningLimit: 2000,
+          rolldownOptions: { input: ['tools/ship-gallery.html', 'tools/sound-board.html', 'tools/usage.html'] },
+        },
       });
     },
   };
@@ -80,14 +102,24 @@ export default defineConfig({
     // changes only the game. (three.js's gets a new one when the game uses more or less of it: it holds only what is used.
     // PeerJS, loaded later, has a file of its own as it is, which shares nothing with the game's. Sentry's is not named after it: ad blockers
     // stop files by such names, and the game would not start.)
-    rolldownOptions: { input: ['index.html', 'arena.html'], output: { codeSplitting: { groups: [
-      { name: 'three', test: /[\\/]node_modules[\\/]three[\\/]/ },
-      { name: 'react', test: /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
-      { name: 'support', test: /[\\/]node_modules[\\/](@sentry|web-vitals)[\\/]/ },
-      { name: 'config', test: /[\\/]config[\\/].*\.json$/ },
-      // (Loaded only with the config editor.)
-      { name: 'codemirror', test: /[\\/]node_modules[\\/](@codemirror|@lezer|@marijn|crelt|style-mod|w3c-keyname)[\\/]/ },
-    ] } } },
+    rolldownOptions: {
+      input: ['index.html', 'arena.html'],
+      output: {
+        codeSplitting: {
+          groups: [
+            { name: 'three', test: /[\\/]node_modules[\\/]three[\\/]/ },
+            { name: 'react', test: /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
+            { name: 'support', test: /[\\/]node_modules[\\/](@sentry|web-vitals)[\\/]/ },
+            { name: 'config', test: /[\\/]config[\\/].*\.json$/ },
+            // (Loaded only with the config editor.)
+            {
+              name: 'codemirror',
+              test: /[\\/]node_modules[\\/](@codemirror|@lezer|@marijn|crelt|style-mod|w3c-keyname)[\\/]/,
+            },
+          ],
+        },
+      },
+    },
   },
   server: {
     // A reload shows what is on disk, also in the pages of tools/, which fetch config/.
@@ -95,7 +127,12 @@ export default defineConfig({
   },
   // The commit this build is made from, and when: which release a page runs (src/browser/release.ts).
   // (Only a release counts its balance version, for the leaderboard: that takes seconds of git, which every start of a server would wait for.)
-  define: { __RELEASE__: JSON.stringify(RELEASE.id), __BUILT__: String(RELEASE.at), __RULES__: JSON.stringify(await releaseRules()), __BALANCE__: JSON.stringify(process.env.GITHUB_SHA ? balanceOf(root) : null) },
+  define: {
+    __RELEASE__: JSON.stringify(RELEASE.id),
+    __BUILT__: String(RELEASE.at),
+    __RULES__: JSON.stringify(await releaseRules()),
+    __BALANCE__: JSON.stringify(process.env.GITHUB_SHA ? balanceOf(root) : null),
+  },
   // Tailwind writes the CSS for the utility classes the UI uses (styles.css imports it).
   plugins: [tailwindcss(), pageStart(), releaseName(), sidePages()],
 });

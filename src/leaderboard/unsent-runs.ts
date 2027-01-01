@@ -27,7 +27,7 @@ export interface UnsentRun {
   over?: Over;
 }
 const OVER = ['old', 'refused', 'late'] as const;
-export type Over = typeof OVER[number];
+export type Over = (typeof OVER)[number];
 
 /** Are these the same run? (As the service tells them apart.) */
 export const sameRun = (a: SentRun, b: SentRun): boolean => a.seed === b.seed && a.ship === b.ship;
@@ -35,32 +35,65 @@ export const sameRun = (a: SentRun, b: SentRun): boolean => a.seed === b.seed &&
 /** The runs in what was saved, without anything that makes no sense. */
 export function parseUnsent(text: string | null): UnsentRun[] {
   return (parseList(text) as (Partial<Record<keyof UnsentRun, unknown>> | null)[]).flatMap((s) => {
-    const run = asSentRun(s?.run), name = cleanName(s?.name), tries = Number.isSafeInteger(s?.tries) ? Math.max(0, s!.tries as number) : 0;
-    return run && name && Number.isFinite(s!.at) ? [{ run, name, at: s!.at as number, tries, ...(Number.isSafeInteger(s!.excused) && { excused: s!.excused as number }), ...(s!.badName === true && { badName: true as const }), ...(OVER.includes(s!.over as Over) && { over: s!.over as Over }) }] : [];
+    const run = asSentRun(s?.run),
+      name = cleanName(s?.name),
+      tries = Number.isSafeInteger(s?.tries) ? Math.max(0, s!.tries as number) : 0;
+    return run && name && Number.isFinite(s!.at)
+      ? [
+          {
+            run,
+            name,
+            at: s!.at as number,
+            tries,
+            ...(Number.isSafeInteger(s!.excused) && { excused: s!.excused as number }),
+            ...(s!.badName === true && { badName: true as const }),
+            ...(OVER.includes(s!.over as Over) && { over: s!.over as Over }),
+          },
+        ]
+      : [];
   });
 }
 
 export class UnsentRuns extends SavedList<UnsentRun> {
-  constructor() { super('starMelee.unsentRuns', parseUnsent, (a, b) => sameRun(a.run, b.run)); }
+  constructor() {
+    super('starMelee.unsentRuns', parseUnsent, (a, b) => sameRun(a.run, b.run));
+  }
 
   /** Those that are still to be sent. */
-  get waiting(): readonly UnsentRun[] { return this.all.filter((u) => !u.over); }
+  get waiting(): readonly UnsentRun[] {
+    return this.all.filter((u) => !u.over);
+  }
 
   /** This run as it is now, unless it is gone. */
-  find(run: SentRun): UnsentRun | undefined { return this.read().find((u) => sameRun(u.run, run)); }
+  find(run: SentRun): UnsentRun | undefined {
+    return this.read().find((u) => sameRun(u.run, run));
+  }
 
   /** Keep a run until it arrives. One that is there already gets this name. `at`: when it was first meant to go, if not now. */
   add(run: SentRun, name: string, at = Date.now()): UnsentRun {
-    const before = this.find(run), unsent = { run, name, at: before?.at ?? at, tries: before?.tries ?? 0, ...(before?.excused && { excused: before.excused }) };
+    const before = this.find(run),
+      unsent = {
+        run,
+        name,
+        at: before?.at ?? at,
+        tries: before?.tries ?? 0,
+        ...(before?.excused && { excused: before.excused }),
+      };
     this.write(before ? this.all.map((u) => (u === before ? unsent : u)) : [...this.all, unsent]);
     return unsent;
   }
 
   /** Something about a run changed, if it is still there. */
-  change(run: SentRun, to: Partial<UnsentRun>): void { this.write(this.read().map((u) => (sameRun(u.run, run) ? { ...u, ...to } : u))); }
+  change(run: SentRun, to: Partial<UnsentRun>): void {
+    this.write(this.read().map((u) => (sameRun(u.run, run) ? { ...u, ...to } : u)));
+  }
 
-  remove(run: SentRun): void { this.write(this.read().filter((u) => !sameRun(u.run, run))); }
+  remove(run: SentRun): void {
+    this.write(this.read().filter((u) => !sameRun(u.run, run)));
+  }
 
   /** The player has read what became of the runs that are done with. */
-  forgetOver(): void { this.write(this.read().filter((u) => !u.over)); }
+  forgetOver(): void {
+    this.write(this.read().filter((u) => !u.over));
+  }
 }

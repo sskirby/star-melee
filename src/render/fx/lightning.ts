@@ -29,8 +29,11 @@ export function jaggedPath(rng: Rng, a: Pt, b: Pt, jag = 0.22, detail = 5): Pt[]
   for (let d = 0; d < detail; d++) {
     const next: Pt[] = [pts[0]];
     for (let i = 1; i < pts.length; i++) {
-      const p = pts[i - 1], q = pts[i];
-      const dx = q[0] - p[0], dy = q[1] - p[1], len = Math.hypot(dx, dy) || 1;
+      const p = pts[i - 1],
+        q = pts[i];
+      const dx = q[0] - p[0],
+        dy = q[1] - p[1],
+        len = Math.hypot(dx, dy) || 1;
       const off = (rng() - 0.5) * spread;
       next.push([(p[0] + q[0]) / 2 - (dy / len) * off, (p[1] + q[1]) / 2 + (dx / len) * off], q);
     }
@@ -44,14 +47,22 @@ export function jaggedPath(rng: Rng, a: Pt, b: Pt, jag = 0.22, detail = 5): Pt[]
 function strip(pos: number[], pts: Pt[], w0: number, w1: number): void {
   const n = pts.length;
   for (let i = 1; i < n; i++) {
-    const [x0, y0] = pts[i - 1], [x1, y1] = pts[i];
-    const dx = x1 - x0, dy = y1 - y0, len = Math.hypot(dx, dy) || 1;
-    const nx = -dy / len, ny = dx / len;
-    const wa = lerp(w0, w1, (i - 1) / (n - 1)) / 2, wb = lerp(w0, w1, i / (n - 1)) / 2;
+    const [x0, y0] = pts[i - 1],
+      [x1, y1] = pts[i];
+    const dx = x1 - x0,
+      dy = y1 - y0,
+      len = Math.hypot(dx, dy) || 1;
+    const nx = -dy / len,
+      ny = dx / len;
+    const wa = lerp(w0, w1, (i - 1) / (n - 1)) / 2,
+      wb = lerp(w0, w1, i / (n - 1)) / 2;
     // Overlap each quad a little past its joint so bends don't show gaps.
-    const ex = (dx / len) * wa * 0.5, ey = (dy / len) * wa * 0.5;
-    const a = [x0 - ex + nx * wa, y0 - ey + ny * wa], b = [x0 - ex - nx * wa, y0 - ey - ny * wa];
-    const c = [x1 + ex + nx * wb, y1 + ey + ny * wb], d = [x1 + ex - nx * wb, y1 + ey - ny * wb];
+    const ex = (dx / len) * wa * 0.5,
+      ey = (dy / len) * wa * 0.5;
+    const a = [x0 - ex + nx * wa, y0 - ey + ny * wa],
+      b = [x0 - ex - nx * wa, y0 - ey - ny * wa];
+    const c = [x1 + ex + nx * wb, y1 + ey + ny * wb],
+      d = [x1 + ex - nx * wb, y1 + ey - ny * wb];
     pos.push(a[0], a[1], 0, b[0], b[1], 0, c[0], c[1], 0, b[0], b[1], 0, d[0], d[1], 0, c[0], c[1], 0);
   }
 }
@@ -69,7 +80,13 @@ export function boltGeometry(rng: Rng, a: Pt, b: Pt, opts: BoltOptions = {}): TH
     const [x, y] = main[i];
     const dir = Math.atan2(main[i + 1][1] - y, main[i + 1][0] - x) + (rng() < 0.5 ? -1 : 1) * (0.4 + rng() * 0.6);
     const bl = len * (0.12 + rng() * 0.2);
-    const sub = jaggedPath(rng, [x, y], [x + Math.cos(dir) * bl, y + Math.sin(dir) * bl], jag * 1.2, Math.max(2, detail - 2));
+    const sub = jaggedPath(
+      rng,
+      [x, y],
+      [x + Math.cos(dir) * bl, y + Math.sin(dir) * bl],
+      jag * 1.2,
+      Math.max(2, detail - 2),
+    );
     strip(pos, sub, width * 0.5, width * 0.15);
   }
   const g = new THREE.BufferGeometry();
@@ -81,6 +98,9 @@ export function boltGeometry(rng: Rng, a: Pt, b: Pt, opts: BoltOptions = {}): TH
 export function boltMaterial(color: THREE.ColorRepresentation, brightness = 3): THREE.MeshBasicMaterial {
   return new THREE.MeshBasicMaterial({
     color: new THREE.Color(color).multiplyScalar(brightness),
-    transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
   });
 }

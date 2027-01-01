@@ -6,7 +6,8 @@ import { battle } from '../sim/turncoat.set-up.ts';
 import { turned } from '../fight-setup/turncoat.set-up.ts';
 
 test('it is not told as a lost ship when the fight is shown again', () => {
-  const w = battle(), log = new FightLog(w);
+  const w = battle(),
+    log = new FightLog(w);
   turned(w);
   log.look(1);
   assert.deepEqual(log.losses, []);

@@ -17,7 +17,12 @@ export function oneBody<G extends GameConfig>(game: G, type = 'terran'): G {
 /** Most tests want one plain planet of the configured size, not a random match look, and always the same asteroid layout (a belt). */
 export const game = oneBody({ ...config, asteroids: { ...config.asteroids, layout: 'belt' as const } });
 /** No asteroids, power-ups, defense platforms or mines. */
-export const calm = { ...game, centralBody: { ...game.centralBody, defensePlatforms: undefined, minefield: undefined }, asteroids: { ...game.asteroids, count: [0, 0] as [number, number] }, powerUps: { ...game.powerUps, enabled: false } };
+export const calm = {
+  ...game,
+  centralBody: { ...game.centralBody, defensePlatforms: undefined, minefield: undefined },
+  asteroids: { ...game.asteroids, count: [0, 0] as [number, number] },
+  powerUps: { ...game.powerUps, enabled: false },
+};
 /** No asteroids, and ships start at rest instead of in orbit. */
 export const still = { ...calm, match: { ...calm.match, startOrbiting: false } };
 
@@ -26,10 +31,28 @@ export const still = { ...calm, match: { ...calm.match, startOrbiting: false } }
  * lays, but for the Mine layer upgrade), but mods can.
  */
 const mineLayer: ShipConfig = {
-  ...shipById(ships, 'mire_leech'), id: 'mine_layer', name: 'Mine Layer',
+  ...shipById(ships, 'mire_leech'),
+  id: 'mine_layer',
+  name: 'Mine Layer',
   secondary: {
-    name: 'Spore Mine', type: 'projectile', energyCost: 8, color: '#c8ff5a', speed: 0, inheritVelocity: true, inheritFraction: 0.8, muzzles: [{ x: -36, y: 0 }], damage: 6, lifetime: 0, radius: 7, mass: 2.4,
-    gravity: true, drift: { acceleration: 200, maxSpeed: 150 }, look: 'mine', shootable: true, triggerRadius: 80, maxActive: 5,
+    name: 'Spore Mine',
+    type: 'projectile',
+    energyCost: 8,
+    color: '#c8ff5a',
+    speed: 0,
+    inheritVelocity: true,
+    inheritFraction: 0.8,
+    muzzles: [{ x: -36, y: 0 }],
+    damage: 6,
+    lifetime: 0,
+    radius: 7,
+    mass: 2.4,
+    gravity: true,
+    drift: { acceleration: 200, maxSpeed: 150 },
+    look: 'mine',
+    shootable: true,
+    triggerRadius: 80,
+    maxActive: 5,
   },
 };
 
@@ -39,32 +62,68 @@ export const byId = (id: string) => (id === mineLayer.id ? mineLayer : shipById(
 export const weightless = { ...still, physics: { ...still.physics, gravitationalConstant: 0 } };
 
 /** A list for each thing to say of a seat, in the order of the ships. */
-interface PerSeat { humans?: readonly boolean[]; skills?: readonly Skill[]; sides?: readonly number[]; crew?: readonly (number | null)[]; reserves?: readonly (readonly ShipConfig[])[]; arrivals?: readonly number[] }
+interface PerSeat {
+  humans?: readonly boolean[];
+  skills?: readonly Skill[];
+  sides?: readonly number[];
+  crew?: readonly (number | null)[];
+  reserves?: readonly (readonly ShipConfig[])[];
+  arrivals?: readonly number[];
+}
 
 /** Seats for these ships. */
-export const seated = (ships: readonly FittedShip[], { humans, skills, sides, crew, reserves, arrivals }: PerSeat = {}): Seat[] =>
-  ships.map((ship, i) => ({ ship, human: humans?.[i], skill: skills?.[i], side: sides?.[i], crew: crew?.[i], reserves: reserves?.[i], arrives: arrivals?.[i] }));
+export const seated = (
+  ships: readonly FittedShip[],
+  { humans, skills, sides, crew, reserves, arrivals }: PerSeat = {},
+): Seat[] =>
+  ships.map((ship, i) => ({
+    ship,
+    human: humans?.[i],
+    skill: skills?.[i],
+    side: sides?.[i],
+    crew: crew?.[i],
+    reserves: reserves?.[i],
+    arrives: arrivals?.[i],
+  }));
 
 /** Two ships side by side above the planet, at rest and facing right, 250 apart. `rules` is the game config they fight under. */
-export function duel(a: string, b: string, { aCfg = byId(a), bCfg = byId(b), rules = still }: { aCfg?: ShipConfig; bCfg?: ShipConfig; rules?: GameConfig } = {}) {
+export function duel(
+  a: string,
+  b: string,
+  { aCfg = byId(a), bCfg = byId(b), rules = still }: { aCfg?: ShipConfig; bCfg?: ShipConfig; rules?: GameConfig } = {},
+) {
   const w = new World(rules, [aCfg, bCfg], { seed: 2 });
   const [s, t] = w.ships;
-  s.x = 0; s.y = 400; s.vx = s.vy = 0; s.angle = radians(0);
-  t.x = 250; t.y = 400; t.vx = t.vy = 0; t.angle = radians(0);
+  s.x = 0;
+  s.y = 400;
+  s.vx = s.vy = 0;
+  s.angle = radians(0);
+  t.x = 250;
+  t.y = 400;
+  t.vx = t.vy = 0;
+  t.angle = radians(0);
   return { w, s, t };
 }
 
 /** Steps the world for a while with the same input every step. */
-export const run = (w: World, seconds: number, input: Partial<Input>[] = [{}]) => { for (let i = 0; i < seconds / w.dt; i++) w.step(input); };
+export const run = (w: World, seconds: number, input: Partial<Input>[] = [{}]) => {
+  for (let i = 0; i < seconds / w.dt; i++) w.step(input);
+};
 
 /** Steps the world while pinning entities in place (no gravity drift). */
 export const hold = (w: World, seconds: number, input: Partial<Input>[], ...pinned: Entity[]) => {
   for (let i = 0; i < seconds / w.dt; i++) {
     const at = pinned.map((e) => [e.x, e.y] as const);
     w.step(input);
-    pinned.forEach((e, k) => { [e.x, e.y] = at[k]; if ('vx' in e) e.vx = e.vy = 0; });
+    pinned.forEach((e, k) => {
+      [e.x, e.y] = at[k];
+      if ('vx' in e) e.vx = e.vy = 0;
+    });
   }
 };
 
 /** A ship's config with some fields of one ability changed. */
-export const withAbility = (id: string, slot: Slot, patch: object): ShipConfig => ({ ...byId(id), [slot]: { ...byId(id)[slot], ...patch } as Ability });
+export const withAbility = (id: string, slot: Slot, patch: object): ShipConfig => ({
+  ...byId(id),
+  [slot]: { ...byId(id)[slot], ...patch } as Ability,
+});

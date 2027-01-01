@@ -7,7 +7,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { hasStamp, missing, statusFor, withStamp } from '../../tools/stamp.ts';
 
-const A = 'a'.repeat(40), B = 'b'.repeat(40);
+const A = 'a'.repeat(40),
+  B = 'b'.repeat(40);
 const review = (body: string, author_association = 'OWNER') => ({ body, author_association });
 const REVIEWS = [review('Looks nice'), review('Adversarial review: 7 findings, 4 survived.')];
 
@@ -40,20 +41,24 @@ test('a stamp replaces no line that a person wrote', () => {
   assert.ok(withStamp(body, 'verify', A, 'Played it').endsWith(body));
 });
 
-const reviewed = withStamp('', 'review', A, '4 fixed'), both = withStamp(reviewed, 'verify', A, 'Played it');
+const reviewed = withStamp('', 'review', A, '4 fixed'),
+  both = withStamp(reviewed, 'verify', A, 'Played it');
 
-test('a commit is ready with both stamps and the review they speak of', () => assert.deepEqual(missing(both, A, REVIEWS), []));
+test('a commit is ready with both stamps and the review they speak of', () =>
+  assert.deepEqual(missing(both, A, REVIEWS), []));
 
-test('the stamps of one commit do not make the next one ready', () => assert.equal(missing(both, B, REVIEWS).length, 2));
+test('the stamps of one commit do not make the next one ready', () =>
+  assert.equal(missing(both, B, REVIEWS).length, 2));
 
 for (const [without, body, reviews, first] of [
   ['the "Verified" stamp', reviewed, REVIEWS, 'no "Verified" stamp'],
   ['the review', both, [review('Looks nice')], 'no review'],
   ['a review by the owner (anyone can post one)', both, [review('Adversarial review: fine', 'NONE')], 'no review'],
-] as const) test(`a commit is not ready without ${without}`, () => {
-  const said = missing(body, A, [...reviews]).join();
-  assert.ok(said.startsWith(first), said);
-});
+] as const)
+  test(`a commit is not ready without ${without}`, () => {
+    const said = missing(body, A, [...reviews]).join();
+    assert.ok(said.startsWith(first), said);
+  });
 
 test('a commit without its stamps shows as waiting for them, not as failed', () => {
   const none = statusFor(missing('', A, []));
@@ -67,30 +72,51 @@ test('a commit without its stamps shows as waiting for them, not as failed', () 
  * Runs the check on a PR with this description, with a stand-in for `gh`. Returns whether it passed, and what it posted.
  */
 function checkPr(body: string, ...flags: string[]) {
-  const folder = mkdtempSync(path.join(tmpdir(), 'star-stamp-')), asked = path.join(folder, 'posted');
+  const folder = mkdtempSync(path.join(tmpdir(), 'star-stamp-')),
+    asked = path.join(folder, 'posted');
   try {
-    writeFileSync(path.join(folder, 'gh'), `#!${process.execPath}
+    writeFileSync(
+      path.join(folder, 'gh'),
+      `#!${process.execPath}
 const args = process.argv.slice(2), url = args.find((a) => a.startsWith('repos/'));
 if (require('path').basename(process.cwd()) !== 'tools') process.exit(1); // (the real one finds the repository from there)
 if (args.includes('POST')) require('fs').writeFileSync(${JSON.stringify(asked)}, args.join('\\n'));
 else console.log(JSON.stringify(url.includes('/reviews') ? ${JSON.stringify(REVIEWS)} : { head: { sha: '${A}' }, body: ${JSON.stringify(body)}, author_association: 'OWNER' }));
-`, { mode: 0o755 });
-    const { status } = spawnSync(process.execPath, [fileURLToPath(new URL('../../tools/stamp.ts', import.meta.url)), 'check', '7', ...flags], { cwd: folder, env: { ...process.env, PATH: `${folder}${path.delimiter}${process.env.PATH}` } });
+`,
+      { mode: 0o755 },
+    );
+    const { status } = spawnSync(
+      process.execPath,
+      [fileURLToPath(new URL('../../tools/stamp.ts', import.meta.url)), 'check', '7', ...flags],
+      { cwd: folder, env: { ...process.env, PATH: `${folder}${path.delimiter}${process.env.PATH}` } },
+    );
     let posted: string[] = [];
-    try { posted = readFileSync(asked, 'utf8').split('\n'); } catch { /* nothing was */ }
+    try {
+      posted = readFileSync(asked, 'utf8').split('\n');
+    } catch {
+      /* nothing was */
+    }
     return { passed: status === 0, posted };
-  } finally { rmSync(folder, { recursive: true, force: true }); }
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
 }
 const stamped = withStamp(withStamp('', 'review', A, '4 fixed'), 'verify', A, 'Played it');
 
-for (const [what, body, state] of [['lacks its stamps', '', 'pending'], ['has them', stamped, 'success']]) {
+for (const [what, body, state] of [
+  ['lacks its stamps', '', 'pending'],
+  ['has them', stamped, 'success'],
+]) {
   test(`check --report passes, and sets the check to ${state} on a commit that ${what}`, () => {
     const { passed, posted } = checkPr(body, '--report');
     assert.ok(passed);
-    for (const arg of [`repos/{owner}/{repo}/statuses/${A}`, 'context=Reviewed and verified', `state=${state}`]) assert.ok(posted.includes(arg), `${arg} in ${posted}`);
+    for (const arg of [`repos/{owner}/{repo}/statuses/${A}`, 'context=Reviewed and verified', `state=${state}`])
+      assert.ok(posted.includes(arg), `${arg} in ${posted}`);
   });
 }
 
-test('check without --report fails on a commit that lacks its stamps, and posts nothing', () => assert.deepEqual(checkPr(''), { passed: false, posted: [] }));
+test('check without --report fails on a commit that lacks its stamps, and posts nothing', () =>
+  assert.deepEqual(checkPr(''), { passed: false, posted: [] }));
 
-test('check without --report passes on a commit that has its stamps, and posts nothing', () => assert.deepEqual(checkPr(stamped), { passed: true, posted: [] }));
+test('check without --report passes on a commit that has its stamps, and posts nothing', () =>
+  assert.deepEqual(checkPr(stamped), { passed: true, posted: [] }));
