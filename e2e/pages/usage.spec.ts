@@ -70,7 +70,7 @@ test('the usage page shows the totals, and those of what is picked', async ({ pa
   await expect(page.locator('.kpis')).toContainText('234visits');
   await expect(page.locator('#ships .row').first()).toContainText('Iron Swarm');
   await page.getByRole('button', { name: 'Show all 13 ships' }).click();
-  await expect(page.locator('#ships .row:not(.axis)')).toHaveCount(13);
+  await expect(page.locator('#ships .row')).toHaveCount(13);
   await page.getByLabel('Players').selectOption('never played before');
   await expect(page.locator('.kpis')).toContainText('0visits');
   await page.getByLabel('Players').selectOption('everyone');
@@ -94,6 +94,28 @@ test('every part of the usage page has its numbers', async ({ page }) => {
   await openPage(page);
   await signIn(page);
   for (const [id, words] of Object.entries(SAYS)) await expect(page.locator(`#${id}`)).toContainText(words);
+});
+
+test('the charts of the usage page are drawn to their numbers', async ({ page }) => {
+  // (one test: opening the page takes a second)
+  await openPage(page);
+  await signIn(page);
+  const size = async (selector: string, i = 0) => (await page.locator(selector).nth(i).boundingBox())!;
+  /** How far along the first ship's plot the middle of a mark is, in percent. */
+  const along = async (mark: number) => {
+    const plot = await size('#ships .row > div'),
+      { x, width } = await size('#ships .row > div > div', mark);
+    return (100 * (x + width / 2 - plot.x)) / plot.width;
+  };
+  const [range, predicted, won] = [0, 1, 2];
+  expect(await along(won)).toBeCloseTo(83.3, 0);
+  expect(await along(predicted)).toBeCloseTo(50, 0);
+  expect(Math.abs((await along(range)) - 83.3)).toBeLessThan(5);
+  expect((await size('#specials u')).width / (await size('#specials div:has(> u)')).width).toBeCloseTo(0.75, 2);
+  const online = '#online [aria-hidden] > div';
+  expect((await size(online, 0)).width).toBeGreaterThan(2 * (await size(online, 2)).width);
+  const day = (await size('#days u', 13)).height; // (the last is the busiest)
+  expect(day).toBe(118);
 });
 
 test('on a phone, the online games that a trouble spoiled are red, beside those it did not', async ({ page }) => {

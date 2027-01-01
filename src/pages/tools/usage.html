@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="scheme-dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -8,57 +8,10 @@
   <link rel="icon" href="../icon.svg?v=3" type="image/svg+xml">
   <!-- How the game is played: how the ships do against their scores, which options get used, and who plays. The numbers are
        the usage service's totals (services/usage/README.md), worked out in src/pages/shared/usage-figures.ts and shown by src/pages/tools/usage.tsx. -->
-  <style>
-    :root{color-scheme:dark;--bg:#070b16;--panel:#0d1424;--line:#263050;--ink:#dfe6f3;--dim:#9aa8c4;--blue:#5fa8ff;--gold:#ffd166;--track:#19233b}
-    *{box-sizing:border-box;min-width:0}
-    body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 'Inter Variable',system-ui,sans-serif;overflow-x:clip}
-    main{max-width:1200px;margin:auto;padding:28px 20px 64px}
-    h1{font-size:clamp(28px,4vw,42px);line-height:1.08;margin:0 0 10px;text-wrap:balance}
-    h2{font-size:21px;line-height:1.25;margin:0 0 4px}
-    p{margin:0;max-width:68ch}.dim{color:var(--dim);font-size:14px}
-    header{display:grid;gap:14px;margin-bottom:26px}
-    .filters{display:flex;flex-wrap:wrap;gap:8px}
-    .filters label{display:flex;align-items:center;gap:6px;border:1px solid #3a4560;border-radius:8px;padding-left:12px;font-size:14px;background:#121a2b}
-    .filters select{font:inherit;font-weight:600;color:var(--ink);background:#121a2b;border:0;border-radius:8px;min-height:42px;padding:0 10px 0 4px;cursor:pointer}
-    .filters label:focus-within{outline:2px solid #9fc3ff;outline-offset:2px}.filters select:focus{outline:none}
-    .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-block:1px solid var(--line);margin:0 0 30px}
-    .kpis div{padding:14px 16px 14px 0}.kpis strong{display:block;font-size:30px;line-height:1.1}
-    section{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:22px;margin-bottom:18px}
-    .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
-    .key{display:flex;flex-wrap:wrap;gap:6px 20px;margin:14px 0 6px;font-size:14px;color:var(--dim)}
-    .key i{display:inline-block;vertical-align:middle;margin-right:7px}
-    .row{display:grid;grid-template-columns:170px minmax(0,1fr) 190px;gap:14px;align-items:center;min-height:30px;border-radius:6px}
-    .row:hover,.row:focus-visible{background:#152038;outline:none}
-    .row>:last-child{font-size:14px;color:var(--dim);font-variant-numeric:tabular-nums}.row b{color:var(--ink)}
-    .plot{position:relative;height:30px;background:linear-gradient(#2c3858,#2c3858) 50%/1px 100% no-repeat}
-    .whisk{position:absolute;top:14px;height:2px;background:#35598c}
-    .dot{position:absolute;top:9px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:var(--blue);box-shadow:0 0 0 2px var(--panel)}
-    .tick{position:absolute;top:6px;width:3px;height:18px;margin-left:-1.5px;border-radius:2px;background:var(--gold)}
-    .axis .plot{height:20px;background:none;font-size:13px;color:var(--dim)}.axis .plot span{position:absolute;transform:translateX(-50%)}
-    .axis .plot span:first-child{transform:none}.axis .plot span:last-child{transform:translateX(-100%)}
-    button{font:inherit;font-size:15px;color:var(--ink);background:#121a2b;border:1px solid #3a4560;border-radius:8px;min-height:44px;padding:0 16px;margin-top:14px;cursor:pointer}
-    button:hover{border-color:#7d8fb8}button:focus-visible{outline:2px solid #9fc3ff;outline-offset:2px}
-    .bar{display:grid;grid-template-columns:150px minmax(0,1fr) 76px;gap:12px;align-items:center;margin-top:10px;font-size:15px}
-    .bar u{display:block;height:16px;background:var(--blue);border-radius:0 4px 4px 0}.bar em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums}
-    .days{display:flex;align-items:flex-end;gap:6px;height:170px;margin-top:16px}
-    .days div{flex:1;text-align:center;font-size:13px;color:var(--dim)}.days u{display:block;background:var(--blue);border-radius:4px 4px 0 0;margin:2px auto 5px;max-width:34px}
-    .days b{color:var(--ink);font-weight:600}
-    table{width:100%;border-collapse:collapse;margin-top:14px;font-size:15px}
-    th{text-align:start;font-weight:600;color:var(--dim);font-size:14px}th,td{padding:10px 12px 10px 0;border-bottom:1px solid #1f2a45;vertical-align:top}
-    td.n,th.n{text-align:end;font-variant-numeric:tabular-nums;width:110px}td:last-child{width:390px}
-    .far{color:var(--gold)}td.n.spoiled{color:#ff8a7a;font-weight:600}
-    .share{display:flex;gap:2px;margin-top:16px;border-radius:6px;overflow:hidden}.share div{flex-basis:28px;color:#0b1120;font-weight:700;font-size:15px;line-height:34px;text-align:center}
-    .well{background:var(--blue)}.so-so{background:var(--gold)}.wrong{background:#ff8a7a}#online .key i{width:12px;height:12px;border-radius:3px}#online td:last-child{width:110px}
-    .bad::before{content:"▼ ";color:var(--gold)}.ok::before{content:"✓ ";color:#7ee0b5}.wait::before{content:"… ";color:var(--dim)}
-    .sign-in{max-width:360px;margin:12vh auto 0;display:grid;gap:12px}.sign-in label{display:grid;gap:6px}.sign-in input{font:inherit;color:var(--ink);background:#121a2b;border:1px solid #3a4560;border-radius:8px;min-height:44px;padding:0 12px}.sign-in input:focus-visible{outline:2px solid #9fc3ff;outline-offset:2px}.sign-in button{margin:0}
-    @media(max-width:760px){.two{grid-template-columns:minmax(0,1fr);gap:0}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}main{padding-inline:14px}section{padding:16px}
-    .row{grid-template-columns:minmax(0,1fr) auto;gap:0 10px;padding:4px 0}.row .plot{grid-column:1/-1;grid-row:2}.axis>:not(.plot){display:none}.bar{grid-template-columns:112px minmax(0,1fr) 62px}
-    thead{display:none}tr{display:grid;grid-template-columns:1fr 1fr;padding:10px 0;border-bottom:1px solid #1f2a45}td{border:0;padding:2px 0}td:first-child,td:last-child{grid-column:1/-1;width:auto}td.n{text-align:start;width:auto;color:var(--dim)}td.n::after{content:" " attr(data-l)}#online td:last-child{grid-column:auto;width:auto}
-    .days{gap:3px}}
-  </style>
+  <link rel="stylesheet" href="tools.css">
 </head>
-<body>
-  <main id="usage"><p>Loading...</p></main>
+<body class="overflow-x-clip bg-usage-page font-inter text-[16px] text-ink">
+  <main id="usage" class="mx-auto max-w-[1200px] px-5 pt-7 pb-16 **:min-w-0 slim:px-3.5"><p>Loading...</p></main>
   <script type="module" src="usage.tsx"></script>
 </body>
 </html>

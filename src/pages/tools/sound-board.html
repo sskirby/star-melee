@@ -11,32 +11,16 @@
        site, "Compare with default" plays the game's own where a tweak changes it.
        Sounds play centred at full volume (masterVolume and menuVolume aside);
        held loops play for 1.5 s, charge-ups, and jets that fire, for 1 s. -->
-  <style>
-    html, body { margin: 0; background: #020309; color: #cfd8ea; font: 13px system-ui, sans-serif; }
-    header { flex-wrap: wrap; position: sticky; top: 0; background: #0a0f1ecc; backdrop-filter: blur(4px); padding: 10px 16px; display: flex; gap: 12px; align-items: center; border-bottom: 1px solid #23304d; z-index: 1; }
-    h1 { font-size: 16px; margin: 0 12px 0 0; color: #f2c14e; }
-    button { background: #15203a; color: #cfd8ea; border: 1px solid #2c3d63; border-radius: 4px; padding: 4px 10px; cursor: pointer; font: inherit; }
-    button:hover { border-color: #f2c14e; }
-    main { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; padding: 16px; }
-    .card { display: flex; flex-direction: column; background: #0c1326; border: 1px solid #1d2944; border-radius: 6px; padding: 8px 10px; }
-    .card .name { font-weight: 600; color: #e8eefc; }
-    .card .when { font-size: 12px; margin-top: 2px; }
-    .card .uses { color: #7d8db0; font-size: 11px; min-height: 14px; margin: 2px 0 auto; padding-bottom: 6px; overflow-wrap: anywhere; }
-    .card canvas { width: 100%; height: 36px; display: block; background: #060a16; border-radius: 3px; }
-    .card .row { display: flex; gap: 6px; align-items: center; margin-top: 6px; }
-    .card .stats { margin-left: auto; color: #7d8db0; font-size: 11px; }
-    .card.playing { border-color: #f2c14e; }
-    .muted { color: #7d8db0; }
-  </style>
+  <link rel="stylesheet" href="tools.css">
 </head>
-<body>
-  <header>
-    <h1>Sound board</h1>
-    <button id="reload">Reload recipes</button>
-    <button id="all">Play all</button>
-    <span id="status" class="muted"></span>
+<body class="bg-night font-device text-sm leading-[normal] text-starlight">
+  <header class="sticky top-0 z-1 flex flex-wrap items-center gap-3 border-b border-board-bar-line bg-board-bar px-4 py-2.5 backdrop-blur-xs">
+    <h1 class="mr-3 text-[16px] font-bold text-board-gold">Sound board</h1>
+    <button id="reload" class="board-button">Reload recipes</button>
+    <button id="all" class="board-button">Play all</button>
+    <span id="status" class="text-board-quiet"></span>
   </header>
-  <main id="board"></main>
+  <main id="board" class="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-2.5 p-4"></main>
   <script type="module" src="sound-board.ts"></script>
 </body>
 </html>

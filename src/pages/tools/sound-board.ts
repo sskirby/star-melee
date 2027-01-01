@@ -135,24 +135,28 @@ function build(): void {
   const when = whenPlayed(mine, config.ships);
   for (const name of Object.keys(mine.cfg.sounds)) {
     const card = document.createElement('div');
-    card.className = 'card';
+    card.className =
+      'card flex flex-col rounded-md border border-board-line bg-board-card px-2.5 py-2 [&.playing]:border-board-gold';
     card.dataset.name = name;
     const title = document.createElement('div');
-    title.className = 'name';
+    title.className = 'font-semibold text-board-name';
     title.textContent = name + (mine.cfg.sounds[name].loop ? ' (loop)' : '');
     const told = document.createElement('div');
-    told.className = 'when';
+    told.className = 'when mt-0.5 text-xs';
     told.textContent = when[name];
     const used = document.createElement('div');
-    used.className = 'uses';
+    used.className = 'mt-0.5 mb-auto min-h-5 pb-1.5 text-2xs wrap-anywhere text-board-quiet';
     used.textContent = (uses[name] ?? []).join(', ');
     const canvas = document.createElement('canvas');
+    canvas.className = 'h-9 w-full rounded-[3px] bg-board-wave';
     const row = document.createElement('div');
-    row.className = 'row';
+    row.className = 'mt-1.5 flex items-center gap-1.5';
     const playBtn = document.createElement('button');
+    playBtn.className = 'board-button';
     playBtn.textContent = 'Play';
     playBtn.addEventListener('click', () => play(mine, name, card));
     const otherBtn = document.createElement('button');
+    otherBtn.className = 'board-button';
     otherBtn.textContent = `Compare with ${other}`;
     otherBtn.title =
       other === 'main'
@@ -167,7 +171,7 @@ function build(): void {
       }
     });
     const st = document.createElement('span');
-    st.className = 'stats';
+    st.className = 'stats ml-auto text-2xs text-board-quiet';
     row.append(playBtn);
     // (A sound that a tweak added has nothing to be compared with.)
     if (

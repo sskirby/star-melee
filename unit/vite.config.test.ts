@@ -177,9 +177,9 @@ test('what the page loads at the start leaves out the config editor, with the no
 const NEEDS = {
   'index.html': ['/index.ts', '/shared/styles.css'],
   'arena.html': ['/arena.tsx', '/shared/styles.css'],
-  'tools/ship-gallery.html': ['/tools/ship-gallery.ts'],
-  'tools/sound-board.html': ['/tools/sound-board.ts'],
-  'tools/usage.html': ['/tools/usage.tsx'],
+  'tools/ship-gallery.html': ['/tools/ship-gallery.ts', '/tools/tools.css'],
+  'tools/sound-board.html': ['/tools/sound-board.ts', '/tools/tools.css'],
+  'tools/usage.html': ['/tools/usage.tsx', '/tools/tools.css'],
 };
 const PAGES = Object.keys(NEEDS);
 /** The whole site, in a folder of its own. */
@@ -223,6 +223,13 @@ test("the game's page says which release it is, as its code has it", async () =>
 test('the hull gallery and the sound board know the build that they are in, without which none of their code runs', async () => {
   const code = scriptsIn(path.join(await site(), 'tools/assets'));
   assert.deepEqual(code.match(/__(RELEASE|BUILT|RULES|BALANCE)__/g), null);
+});
+
+test('the tool pages show a tap as they show the mouse, which Tailwind leaves out by itself', async () => {
+  const folder = path.join(await site(), 'tools/assets'),
+    css = readdirSync(folder).filter((f) => f.endsWith('.css'));
+  const styles = css.map((f) => readFileSync(path.join(folder, f), 'utf8')).join('');
+  assert.ok(styles.includes(':hover') && !styles.includes('(hover:hover)'));
 });
 
 test('no file that the game needs has a name that ad blockers stop', async () => {

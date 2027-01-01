@@ -24,6 +24,19 @@ test('the title and "Loading" show until the code has arrived', async ({ page })
   await expect(page.locator('#loading')).toHaveCount(0);
 });
 
+test.describe('without JavaScript', () => {
+  test.use({ javaScriptEnabled: false });
+  for (const [address, name] of [
+    ['./', 'game'],
+    ['arena.html', 'pilot arena'],
+  ])
+    test(`the ${name}'s page says that it needs it, and not that it is loading`, async ({ page }) => {
+      await page.goto(address);
+      await expect(page.locator('noscript p')).toContainText('needs JavaScript');
+      await expect(page.locator('#loading-wait')).toBeHidden();
+    });
+});
+
 /** How wide some words are drawn on the page, in this font, or the page's own. */
 const widthOfWords = (page: Page, family: string) =>
   page.evaluate((family) => {

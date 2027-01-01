@@ -7,7 +7,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { filesToLint, fixed, LAYERS, lint, themeColors } from '../../tools/lint.ts';
+import { colorsFor, filesToLint, fixed, LAYERS, lint, themeColors } from '../../tools/lint.ts';
 
 const COLORS = themeColors('@theme {\n  --color-white: #fff;\n  --color-gold: #ffd27a; /* notes */\n}');
 /** The rules that a file of `src/` breaks. */
@@ -199,12 +199,22 @@ for (const words of [
   test(`no colour is seen in ${words}`, () => assert.deepEqual(broken(`<b className="${words}" />`, 'src/x.tsx'), []));
 }
 
-test('the colours of styles.css are known by name', () => {
-  assert.equal(
-    themeColors(readFileSync(new URL('../../src/pages/shared/styles.css', import.meta.url), 'utf8')).get('#ffd27a'),
-    'gold',
+test('a colour is seen in the classes of the .ts file of a tool page', () =>
+  assert.deepEqual(broken(`card.className = 'text-[#f2c14e]';`, 'src/pages/tools/x.ts'), ['color']));
+
+test('the colours of the theme are known by name', () =>
+  assert.equal(colorsFor('src/ui/x.tsx').get('#ffd27a'), 'gold'));
+
+test('on a tool page, its own colours are known too, and come first', () => {
+  const colors = colorsFor('src/pages/tools/x.ts');
+  assert.deepEqual(
+    ['#ffd27a', '#f2c14e', '#7ee0b5'].map((hex) => colors.get(hex)),
+    ['gold', 'board-gold', 'usage-good'], // (the last is `openai` elsewhere)
   );
 });
+
+test("a tool page's colours are unknown elsewhere", () =>
+  assert.equal(colorsFor('src/ui/x.tsx').get('#f2c14e'), undefined));
 
 // ---- Allowing one ----
 

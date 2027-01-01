@@ -1,12 +1,14 @@
 /* Page-wide styles. The menus, overlays and HUD (the .tsx files in src/) are styled with
-   Tailwind utility classes in their markup; this file holds the theme those
-   classes use, the base element styles, and the config editor's CSS. */
+   Tailwind utility classes in their markup; this file holds the base element
+   styles and the config editor's CSS, and theme.css the colours, sizes and animations those classes name. */
 @import "tailwindcss" source(none);
+@import "./theme.css";
 /* The letters of the game and the pilot arena's page: the same on every device, so that a layout that fits in our tests fits for players.
    A player's name in Greek or Cyrillic has a file of its own, fetched when there is one. The device's font draws what Inter lacks (✕, ⇄).
    Its licence, which goes with it: public/inter-license.txt. */
 @import "@fontsource-variable/inter/wght.css";
 @source "../../**/*.tsx";
+@source not "../tools"; /* (its pages have tools.css, which the game's players never load) */
 @source "../index.html";
 @source "../arena.html";
 /* Words in the code that only look like class names. */
@@ -20,95 +22,6 @@
 @custom-variant phone (@media (pointer: coarse) and (max-height: 500px));
 /* A window (not a phone) with little room for two columns side by side. */
 @custom-variant narrow (@media (max-width: 660px) and (not ((pointer: coarse) and (max-height: 500px))));
-@theme {
-  /* Only the game's own colours, so bg-*, text-* and border-* name these. */
-  --color-*: initial;
-  --color-black: #000;
-  --color-white: #fff;
-  --color-ink: #dfe6f3;          /* text */
-  --color-line: #263050;         /* panel and card borders */
-  --color-rule: #1a2238;         /* thin dividers */
-  --color-edge: #3a4560;         /* button and input borders */
-  --color-edge-hover: #7d8fb8;
-  --color-focus: #9fc3ff;        /* the button the keyboard is on */
-  --color-card-hover: #55658f;
-  --color-btn: #121a2b;
-  --color-accent: #1f3b66;       /* big buttons, selected file */
-  --color-accent-edge: #4f7fc4;
-  --color-chip: #1a2133;         /* code, tooltips */
-  --color-track: #10182a;        /* HUD bars */
-  --color-crew: #5fd68a;         /* bright ends of the HUD bars */
-  --color-energy: #5fa8ff;
-  --color-crew-start: #2f9e5a;   /* and their dark ends */
-  --color-energy-start: #2a5fb8;
-  --color-field: #0b1120;        /* text inputs */
-  --color-anthropic: #ff9a6b;    /* the makers of the pilots in the arena's chart */
-  --color-openai: #7ee0b5;
-  --color-google: #8fb4ff;
-  --color-computer: #8a94ad;
-  --color-rock: #a29a8e;         /* on the map of the custom hazards: asteroids, */
-  --color-ember: #ff9b3d;        /* mines and flares, */
-  --color-jet: #8f7bff;          /* and a black hole's jets */
-  --color-stop-ship: #9fb2d4;    /* on the map of a gauntlet: a fight, */
-  --color-stop-ace: #ff7a5c;     /* an ace, */
-  --color-stop-boss: #ff6b95;    /* a boss */
-  --color-stop-way: #5a6c8f;     /* and the ways between them */
-  --color-gold: #ffd27a;         /* notes, online status, headings */
-  --color-logo: #ff7a59;         /* the second word of the game's name, */
-  --color-logo-glow: #ff5533;    /* the light around it, */
-  --color-star-glow: #3d7bff;    /* and around the first */
-  --color-code-glow: #ff9a3a;    /* around a room code */
-  --color-outline: #050812;      /* around small words over the arena */
-  --color-error: #ff8a8a;
-  --color-muted: #ff6b6b;
-  --color-danger: #803030;
-  --color-toast: #2a1414;
-  --color-fatal: #1a0d0d;
-  --color-veil: rgb(2 4 12);     /* overlay backdrops */
-  --color-space: rgb(5 10 20);   /* HUD panels */
-  --color-panel: rgb(10 16 30);  /* player columns, team lists */
-  --color-sheet: rgb(8 12 24);   /* ship stat card */
-
-  /* Font sizes in px, as the design was drawn. No line heights: text keeps the page's 1.4. */
-  --text-*: initial;
-  --text-2xs: 11px;
-  --text-xs: 12px;
-  --text-sm: 13px;
-  --text-md: 15px;
-  --text-lg: 18px;
-  --text-xl: 20px;
-  --text-2xl: 22px;
-  --text-3xl: 26px;
-  --text-4xl: 42px;
-  --text-5xl: 54px;
-
-  --animate-nudge: nudge 1.6s ease-in-out infinite;
-  @keyframes nudge { 50% { opacity: 0.55; } }
-
-  /* The countdown to a fight (StartCountdown in src/ui/ui.tsx): --dx, --dy lead from where a number comes to rest to the ship, --turn from the ship to there. */
-  --ease-launch: cubic-bezier(0.2, 0.75, 0.35, 1); /* (written out again in the keyframes, where Chrome doesn't take a name) */
-  --animate-launch: launch 1s both;
-  --animate-launch-go: launch-go 0.8s both;
-  --animate-launch-ghost: launch-ghost 0.36s var(--ease-launch);
-  --animate-launch-beam: launch-beam 0.55s ease-out;
-  --animate-launch-ring: launch-ring 0.45s var(--ease-launch);
-  --animate-launch-wave: launch-ring 0.7s var(--ease-launch);
-  @keyframes launch {
-    0% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0.05); animation-timing-function: cubic-bezier(0.2, 0.75, 0.35, 1); }
-    6% { opacity: 1; }
-    36%, 68% { opacity: 1; transform: none; animation-timing-function: ease-in; }
-    93%, 100% { opacity: 0; transform: scale(1.35); }
-  }
-  @keyframes launch-go {
-    0% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0.05); animation-timing-function: cubic-bezier(0.2, 0.75, 0.35, 1); }
-    8% { opacity: 1; }
-    45%, 62% { opacity: 1; transform: none; animation-timing-function: ease-in; }
-    100% { opacity: 0; transform: scale(1.5); }
-  }
-  @keyframes launch-ghost { from { opacity: 0.45; transform: translate(var(--dx), var(--dy)) scale(0.05); } to { opacity: 0; transform: none; } }
-  @keyframes launch-beam { from { opacity: 0.7; transform: rotate(var(--turn)) scale(0, 0.2); } 55% { opacity: 0.5; transform: rotate(var(--turn)); } to { opacity: 0; transform: rotate(var(--turn)); } }
-  @keyframes launch-ring { from { opacity: 0.85; transform: scale(0.1); } to { opacity: 0; transform: none; } }
-}
 
 /* Inter has only two of the four arrows, which name keys: all four from one font of the device, if it has Arial (Android doesn't). */
 @font-face { font-family: "Arrows"; src: local("Arial"), local("DejaVu Sans"); unicode-range: U+2190-2193; }

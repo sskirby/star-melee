@@ -189,6 +189,8 @@ const models = items.map((item) => {
   holder.add(item.root);
   scene.add(holder);
   const label = document.createElement('div');
+  label.className =
+    'pointer-events-none absolute -translate-x-1/2 text-center leading-[1.2] whitespace-pre-line opacity-80';
   label.textContent = item.name;
   $('#labels').appendChild(label);
   return { item, holder, label };
@@ -309,11 +311,15 @@ function shipAt(px: number, py: number): (typeof models)[number] | null {
   return best;
 }
 
+/** How the link and the buttons at the top look. */
+const TOP_BUTTON = 'touch-manipulation px-3.5 py-3 leading-5 opacity-80 hover:opacity-100';
+
 if (params.get('only')) {
   const q = new URLSearchParams(location.search);
   q.delete('only');
   const back = document.createElement('a');
   back.id = 'back';
+  back.className = `${TOP_BUTTON} absolute top-0 left-0`;
   back.href = `?${q}`;
   back.textContent = '← All ships';
   document.body.appendChild(back);
@@ -339,11 +345,13 @@ if (models.length === 1 && models[0].item.id) {
   };
   const buttons = document.createElement('div');
   buttons.id = 'step';
+  buttons.className = 'absolute top-0 right-0';
   for (const [text, step] of [
     ['← Previous ship', -1],
     ['Next ship →', 1],
   ] as const) {
     const button = document.createElement('button');
+    button.className = `${TOP_BUTTON} cursor-pointer`;
     button.textContent = text;
     button.addEventListener('click', () => stepShip(step));
     buttons.appendChild(button);

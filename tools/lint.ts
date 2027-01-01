@@ -96,7 +96,8 @@ export const RULES = {
     'import no other test, and nothing from higher up or from another area: a unit test only what the file it is about may (LAYERS in tools/lint.ts), and no test a helper of a slower kind. More: "Where tests go" in CLAUDE.md',
   'test-name':
     'put a unit test at the path of the file it is about, with its subject after a dot if it has several: unit/src/sim/claw.test.ts or claw.chain.test.ts for src/sim/claw.ts',
-  color: 'name the colour in @theme in styles.css, and write that: text-gold, or var(--color-gold) inside brackets',
+  color:
+    'name the colour in theme.css (or tools.css, if only the pages in src/pages/tools/ use it), and write that: text-gold, or var(--color-gold) inside brackets',
 } as const;
 export type Rule = keyof typeof RULES;
 
@@ -412,12 +413,15 @@ function checkWaits(program: Node, report: Report): void {
   });
 }
 
-/** The names of the colours in the theme of styles.css, by their value. */
+/** The names of the colours in the theme (src/pages/shared/theme.css), by their value. */
 export function themeColors(css: string): Map<string, string> {
   return new Map([...css.matchAll(/^\s*--color-([\w-]+): (#[0-9a-f]+);/gim)].map(([, name, hex]) => [long(hex), name]));
 }
 /** `#ABC` as `#aabbcc`. */
 const long = (hex: string): string => (hex.length === 4 ? hex.replace(/[^#]/g, '$&$&') : hex).toLowerCase();
+
+/** Pages that have classes in .ts files too, and colours of their own. */
+const TOOL_PAGES = 'src/pages/tools/';
 
 /** A class name with something in brackets: `text-[#ff7a59]`, `[text-shadow:0_0_4px_#000]`. Not brackets that say when it counts, as in `[&_#fade]:hidden`. */
 const BRACKETS = /(?:(?<=-)\[|(?<![^\s"'`:!])\[[\w-]+:)[^\]\s]*\](?!:)/g;
@@ -551,7 +555,7 @@ function findings(file: string, source: string, colors: Map<string, string>, pro
   walk(program, (n) => {
     if (file.startsWith('src/')) checkLayers(file, n, report);
     if (
-      file.endsWith('.tsx') &&
+      (file.endsWith('.tsx') || file.startsWith(TOOL_PAGES)) &&
       ((n.type === 'Literal' && typeof n.value === 'string') || n.type === 'TemplateElement')
     )
       checkClasses(source.slice(n.start, n.end), n.start, colors, report);
@@ -744,6 +748,12 @@ export function filesToLint(named: string[] = []): string[] {
     .sort();
 }
 
+const colorsIn = (sheet: string) => themeColors(readFileSync(join(ROOT, sheet), 'utf8'));
+const SHARED = colorsIn('src/pages/shared/theme.css'),
+  WITH_TOOLS = new Map([...SHARED, ...colorsIn(`${TOOL_PAGES}tools.css`)]);
+/** The names of the colours that the classes in a file can use. */
+export const colorsFor = (file: string) => (file.startsWith(TOOL_PAGES) ? WITH_TOOLS : SHARED);
+
 function main(): void {
   const { values, positionals } = parseArgs({ options: { fix: { type: 'boolean' } }, allowPositionals: true });
   const wrong = positionals.filter((p) => !existsSync(p) || (statSync(p).isFile() && !/\.(tsx?|html)$/.test(p)));
@@ -753,11 +763,11 @@ function main(): void {
     return;
   }
   const files = filesToLint(positionals);
-  const colors = themeColors(readFileSync(join(ROOT, 'src/pages/shared/styles.css'), 'utf8'));
   let count = 0,
     fixable = 0,
     rewritten = 0;
   for (const file of files) {
+    const colors = colorsFor(file);
     let source = readFileSync(join(ROOT, file), 'utf8'),
       faults: Fault[];
     try {
