@@ -181,7 +181,7 @@ for (const [what, id, input, more, seconds] of USES) {
 
   test(`the energy of ${what} is counted in full, but for what comes back`, () => {
     const { cameBack, mayComeBack } = used(id, input, seconds);
-    assert.ok(cameBack > -1e-6 && cameBack <= mayComeBack + 1e-6, `${cameBack} came back`);
+    assert.ok(cameBack > -1e-9 && cameBack <= mayComeBack + 1e-6, `${cameBack} came back`);
   });
 }
 

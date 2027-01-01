@@ -103,14 +103,22 @@ test('the computer Ravager Hulk finishes turning its gun to an enemy, even if th
 
 test('the computer Ravager Hulk does not go on with a turn that it has no memory of', () => {
   const { w, s, pilot, turns } = hulkPilot();
-  turns(10, 150);
+  assert.deepEqual(turns(10, 150), LEFT, 'it begins to turn round');
   pilot.remember(new AIPilot(w, s).memory());
   assert.deepEqual(turns(40, 0), RIGHT);
 });
 
+test('the computer Ravager Hulk can begin a turn again that it has no memory of', () => {
+  const { w, s, pilot, turns } = hulkPilot();
+  assert.deepEqual(turns(10, 150), LEFT, 'it begins to turn round');
+  pilot.remember(new AIPilot(w, s).memory());
+  assert.deepEqual(turns(40, 0), RIGHT, 'forgotten');
+  assert.deepEqual(turns(10, 150), LEFT);
+});
+
 test('the computer Ravager Hulk may fly nose first again once it has been round', () => {
   const { turns } = hulkPilot();
-  turns(10, 150);
+  assert.deepEqual(turns(10, 150), LEFT, 'it begins to turn round');
   turns(180, 0);
   assert.deepEqual(turns(140, 0), RIGHT);
 });

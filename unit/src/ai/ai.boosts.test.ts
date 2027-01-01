@@ -43,7 +43,7 @@ test('a Guardian leads an enemy only as far as its shots fly, a Fighter further'
     both(enemyAt(800), enemyRising(200), ...setups)(at);
     return new AIPilot(at.w, at.s).leadFor(at.s.cfg.primary, at.t);
   };
-  // (800 away and rising at 200, the enemy is 14.036 degrees up after the Fighter's 1 s, and 7.829 after the Guardian's 0.55 s.)
+  // (800 away and rising at 200, the enemy is 14.036243 degrees up after the Fighter's 1 s, and 7.829076 after the Guardian's 0.55 s.)
   const further = toDegrees(radians(lead() - lead(asGuardian)));
-  assert.ok(Math.abs(further - 6.207) < 0.001, `${further}`);
+  assert.ok(Math.abs(further - 6.207167) < 5e-5, `${further}`);
 });
