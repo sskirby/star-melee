@@ -15,11 +15,13 @@ export function combined(upgrades: readonly GauntletUpgrade[]): UpgradeStats {
   return all;
 }
 
-/** Whether an upgrade does what it says for this ship: a main gun to change, a shot to bounce, a special to leave mines with. */
+/** Whether an upgrade does what it says for this ship: a main gun to change, one that reaches somewhere, a shot to bounce, a special to leave mines with. */
 export function suits({ primary, secondary }: ShipConfig, { multiply, fit = {} }: GauntletUpgrade): boolean {
   if (fit.swing && !(primary && canSwing(primary))) return false; // or the cheaper gun would come without its price
   return (
-    Object.keys(multiply ?? {}).some((stat) => stat !== 'primaryCost' || !!primary) ||
+    Object.keys(multiply ?? {}).some((stat) =>
+      stat === 'primaryRange' ? !!primary && longer(primary, 2) !== primary : stat !== 'primaryCost' || !!primary,
+    ) ||
     !!fit.hotExhaust ||
     !!fit.ram ||
     !!fit.swing ||
@@ -57,6 +59,7 @@ export function upgraded(ship: FittedShip, m: UpgradeStats): FittedShip {
       cost = (m.abilityCost ?? 1) * (slot === 'primary' ? (m.primaryCost ?? 1) : 1);
     if (ab && cost !== 1) copy[slot] = cheaper(ab, cost);
   }
+  if (copy.primary && m.primaryRange) copy.primary = longer(copy.primary, m.primaryRange);
   if (ship.flagship && m.abilityCost !== undefined) {
     const { nose, battery } = ship.flagship;
     copy.flagship = {
@@ -82,5 +85,27 @@ function cheaper(ab: Ability, by: number): Ability {
       ? { holdCharge: { ...holdCharge, drainPerSecond: holdCharge.drainPerSecond * by } }
       : {}),
     ...(returns?.refund ? { returns: { ...returns, refund: returns.refund * by } } : {}),
+  };
+}
+
+/** The ability with its reach multiplied: how far a beam goes, how long a shot flies, and how near an enemy a circling knife strikes at. */
+function longer(ab: Ability, by: number): Ability {
+  if (ab.type === 'beam' || ab.type === 'channel') return { ...ab, range: ab.range * by };
+  if (ab.type !== 'projectile') return ab;
+  const { orbit, returns, range, lifetime } = ab;
+  if (orbit)
+    return {
+      ...ab,
+      orbit: {
+        ...orbit,
+        strikeRange: orbit.strikeRange * by,
+        ...(orbit.strikeTime ? { strikeTime: orbit.strikeTime * by } : {}),
+      },
+    };
+  return {
+    ...ab,
+    lifetime: lifetime * by,
+    ...(returns ? { returns: { ...returns, after: returns.after * by } } : {}),
+    ...(range ? { range: range * by } : {}),
   };
 }

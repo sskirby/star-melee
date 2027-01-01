@@ -169,7 +169,8 @@ import type { MatchMode } from '../config/modes.ts';
 // 148: what is all there has a presence of 1, not none, and what has risen from a new central body is there at once, whatever is in its place
 // 149: the host's hello says what the reports call its room
 // 150: the computer pilot rams only when it forecasts that the charge will hit
-export const PROTOCOL_VERSION = 150;
+// 151: the gauntlet offers the long barrel, which makes the main gun reach further
+export const PROTOCOL_VERSION = 151;
 
 /** One of the two players, by number. */
 export const isPlayer = (v: unknown): v is 0 | 1 => v === 0 || v === 1;

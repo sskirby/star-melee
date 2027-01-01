@@ -1324,6 +1324,9 @@
     },
     "primaryCost": {
      "$ref": "#/definitions/Positive"
+    },
+    "primaryRange": {
+     "$ref": "#/definitions/Positive"
     }
    },
    "additionalProperties": false,
@@ -1601,6 +1604,9 @@
        "$ref": "#/definitions/Positive"
       },
       "primaryCost": {
+       "$ref": "#/definitions/Positive"
+      },
+      "primaryRange": {
        "$ref": "#/definitions/Positive"
       }
      },

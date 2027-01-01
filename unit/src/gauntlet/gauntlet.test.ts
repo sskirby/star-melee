@@ -465,10 +465,10 @@ test('a ship that only lays mines is offered nothing for a gun that would do not
   assert.deepEqual(useless, ['bank', 'mines']);
 });
 
-test('a ship without a gun has nothing to swing', () => {
+test('a ship without a main gun is offered nothing that is only for one', () => {
   assert.deepEqual(
     gauntlet.upgrades.filter((u) => !suits({ ...talon, primary: undefined }, u)).map((u) => u.id),
-    ['swing'],
+    ['barrel', 'swing'],
   );
 });
 

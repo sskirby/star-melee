@@ -687,6 +687,7 @@ export interface UpgradeStats {
   turnRate?: Positive;
   abilityCost?: Positive;
   primaryCost?: Positive;
+  primaryRange?: Positive;
 }
 
 /** game.json arenaRules[]: a rule for every ship of a fight. (Crew and battery stay as they are.) */
@@ -1233,7 +1234,7 @@ export interface CampaignFaction {
 export interface CampaignSize {
   metal: Positive;
   /** (What abilities cost isn't among them: a graft would bring its own.) */
-  multiply: Omit<UpgradeStats, 'abilityCost' | 'primaryCost'>;
+  multiply: Omit<UpgradeStats, 'abilityCost' | 'primaryCost' | 'primaryRange'>;
   dominion: ShipId[];
 }
 
