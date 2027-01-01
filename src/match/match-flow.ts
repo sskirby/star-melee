@@ -1167,7 +1167,7 @@ export abstract class MatchFlow {
     const all = this.countdownSeconds;
     if (!all) return;
     if (seconds > this.startsIn) this.readyKeys.startAfresh(); // (it starts anew)
-    if (seconds > 0 || this.startsIn > 0) this.waited = all - seconds - this.shown!.time;
+    if (seconds > 0) this.waited = all - seconds - this.shown!.time; // (not once it is over, which may be early)
     this.startsIn = seconds;
   }
 
@@ -1278,22 +1278,26 @@ export abstract class MatchFlow {
   /** The countdown to the fight goes on by `dt` seconds, or ends at once if everyone is ready, and then the "Go!", if there is one. */
   private countDown(dt: number): void {
     if (this.state !== 'playing' || this.startsIn <= -GO_SECONDS) return;
-    const ready = this.startsIn > 0 && this.readyKeys.areReady(this.countedIn());
+    const ready = this.startsIn > 0 && this.readyKeys.areReady(this.playersToCountIn());
     this.goesOnIn(ready ? 0 : this.startsIn - dt);
   }
 
   /** What the players here press while it counts down, which may make them ready. (Online the host goes by the keys it is sent: HostTicks.) */
   private noteReadyKeys(): void {
     if (!this.countdown || this.startsIn <= 0) return;
-    for (const ship of this.countedIn()) this.readyKeys.note(ship, packInput(this.inputHere(ship)));
+    const online = this.online?.hostTicks?.readyKeys;
+    for (const ship of this.playersToCountIn()) {
+      this.readyKeys.note(ship, packInput(this.inputHere(ship)));
+      if (online) this.readyKeys.addFrom(online, ship); // (what they pressed as the last of a pause was still on this screen)
+    }
   }
 
   /** The players here who have a ship to begin with: the countdown is for them. */
-  private countedIn(): number[] {
+  private playersToCountIn(): number[] {
     return this.playersHere().filter((i) => this.shown!.ships[i].alive);
   }
 
-  /** Whether the player here who flies this ship has skipped what is left of the countdown. */
+  /** Whether the player here who flies this ship is ready, while the countdown still goes on. */
   readyInCountdown(ship: number): boolean {
     return this.startsIn > 0 && this.readyKeys.isReady(ship);
   }

@@ -8,7 +8,7 @@ import { Fight } from '../../../src/sim/fight.ts';
 import { calm, ships } from '../sim/arena.ts';
 import type { FakeGame } from './fakes/game.ts';
 import type { Input } from '../../../src/config/types.ts';
-import { START_BIT } from '../../../src/replay/packed-input.ts';
+import { packInput, START_BIT } from '../../../src/replay/packed-input.ts';
 
 const NONE: Input = { thrust: false, left: false, right: false, primary: false, secondary: false },
   ONE_OF_EACH: Input = { ...NONE, left: true, primary: true };
@@ -63,7 +63,7 @@ test('both can skip the countdown after a pause too', async () => {
   assert.ok(Math.min(...times(r)) > paused);
 });
 
-test('what both pressed before a pause skips nothing after it', async () => {
+test('what the guest pressed before a pause does not count after it', async () => {
   const r = await countingDown();
   skip(r.guest);
   r.run(20);
@@ -105,6 +105,77 @@ test('the host waits for no computer to skip the countdown', () => {
     countdown: 360,
   });
   host.autopilot = () => NONE;
-  for (let i = 0; i < 4; i++) host.advance(ONE_OF_EACH);
+  for (const held of [NONE, NONE, ONE_OF_EACH, ONE_OF_EACH]) host.advance(held);
   assert.ok(host.world.time > 0);
+});
+
+/** The host of a fight of three that counts down, with the other two in it and every key let go. */
+function hostOfThree() {
+  const host = new HostTicks({
+    world: new Fight(calm, [ships[2], ships[5], ships[7]], { seed: 7 }),
+    me: 0,
+    delayTicks: 1,
+    hashEvery: 60,
+    send: () => {},
+    countdown: 360,
+  });
+  /** A tick goes by in which these players, or all, hold one key of each hand. */
+  const hold = (...players: number[]) => {
+    const held = (p: number) => (players.includes(p) ? ONE_OF_EACH : NONE);
+    for (const g of host.guests) {
+      g.begun = true;
+      g.lastRemoteTick = host.tick;
+      host.inputs[g.player].set(host.tick, packInput(held(g.player)));
+    }
+    host.advance(held(0));
+  };
+  hold();
+  hold();
+  return { host, hold };
+}
+
+test('the host waits for no player whose ship is lost to skip the countdown', () => {
+  const { host, hold } = hostOfThree();
+  host.world.ships[2].alive = false;
+  hold(0, 1);
+  hold(0, 1);
+  assert.ok(host.goesAt <= host.tick);
+});
+
+test('a player who left and is back in the same countdown is no longer ready', () => {
+  const { host, hold } = hostOfThree();
+  hold(1);
+  hold();
+  host.leave(1);
+  host.rejoin(1);
+  hold(0, 2);
+  hold(0, 2);
+  assert.ok(host.goesAt > host.tick);
+});
+
+test('a guest who pressed a key with each hand while their screen still showed the pause sees that they are ready', async () => {
+  const r = await countingDown();
+  r.run(240);
+  pause(r.host);
+  r.run(20);
+  resume(r.host);
+  r.play(0.5, 60, 0.15, () => {
+    const { tick, goesAt } = r.host.online!.hostTicks!,
+      since = goesAt && tick - (goesAt - 360);
+    r.guest.held = since > 5 && since < 16 ? ONE_OF_EACH : NONE;
+  });
+  assert.ok(r.host.online!.hostTicks!.readyKeys.isReady(1));
+  assert.ok(r.guest.readyInCountdown(1));
+});
+
+test('a guest who was ready before a pause is no longer ready in the countdown after it', async () => {
+  const r = await countingDown();
+  skip(r.guest);
+  r.run(20);
+  r.guest.held = NONE;
+  pause(r.host);
+  r.run(20);
+  resume(r.host);
+  r.run(20);
+  assert.equal(r.guest.readyInCountdown(1), false);
 });

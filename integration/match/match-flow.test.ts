@@ -618,6 +618,7 @@ test('a player who is alone skips the countdown by pressing a key with each hand
 
 test('the two keys that skip a countdown may come one after the other', async () => {
   const p = await duel([true, false]);
+  p.tick(2);
   p.holdFor('KeyA', 3);
   p.holdFor('KeyG', 3);
   assert.ok(p.game.world!.time > 0);
@@ -635,6 +636,7 @@ for (const keys of [
 
 test('of two at one keyboard, the one who skips their countdown is ready, and the other is still counted in', async () => {
   const p = await duel();
+  p.tick(2);
   p.down('KeyW');
   p.down('KeyF');
   p.tick(2);
@@ -643,12 +645,34 @@ test('of two at one keyboard, the one who skips their countdown is ready, and th
 
 test('the fight of two at one keyboard starts early once both have skipped their countdowns', async () => {
   const p = await duel();
+  p.tick(2);
   for (const key of ['KeyW', 'KeyF', 'KeyJ', 'Quote']) p.holdFor(key, 2);
   assert.ok(p.game.world!.time > 0);
 });
 
+test('keys still held from before a pause skip nothing of the countdown after it', async () => {
+  const p = await duel([true, false]);
+  p.tick(240);
+  p.down('KeyW');
+  p.down('KeyF');
+  p.tick(2);
+  p.pauseAndGoOn();
+  assertCountsDown(p, [0]);
+});
+
+test('the clock of the start ring does not jump as a countdown is skipped', async () => {
+  const p = await duel([true, false]),
+    age = () => p.game.waited + p.game.world!.time;
+  p.tick(30);
+  p.down('KeyW');
+  p.down('KeyF');
+  p.tick(3);
+  assert.ok(age() < 0.6, `${age()} s`);
+});
+
 test('keys pressed before a pause skip nothing of the countdown after it', async () => {
   const p = await duel();
+  p.tick(2);
   p.holdFor('KeyW', 2);
   p.holdFor('KeyF', 2);
   p.press('Escape');

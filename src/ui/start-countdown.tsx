@@ -20,10 +20,20 @@ const LAUNCHED_NUMBER =
   'absolute -translate-1/2 bg-linear-to-b from-white from-20% via-[color-mix(in_srgb,var(--pc),white_45%)] via-55% to-(--pc) to-85% bg-clip-text font-black whitespace-nowrap text-transparent phone:top-[40%]';
 
 /** Where its middle comes to rest, and its size: in the middle of the screen, or for two at one keyboard one on each side, below their cards even if both are on the left. */
-const LAUNCHED_ALONE = 'top-[max(40%,min(285px,83%))] left-1/2 text-[min(230px,18vw,30vh)]/none';
-const LAUNCHED_PAIR = ['left-[35%]', 'left-[65%]'].map(
-  (left) => `top-[max(40%,min(330px,83%))] ${left} text-[min(180px,13vw,30vh)]/none`,
-);
+interface Rest {
+  place: string;
+  size: string;
+}
+const LAUNCHED_ALONE: Rest = {
+  place: 'top-[max(40%,min(285px,83%))] left-1/2',
+  size: 'text-[min(230px,18vw,30vh)]/none',
+};
+const LAUNCHED_PAIR: Rest[] = ['left-[35%]', 'left-[65%]'].map((left) => ({
+  place: `top-[max(40%,min(330px,83%))] ${left}`,
+  size: 'text-[min(180px,13vw,30vh)]/none',
+}));
+/** ...and the size of the word that takes its place once the player is ready. */
+const READY_SIZE = 'text-[min(72px,5vw,12vh)]/none';
 
 /** Is the one to the right of the other, and not just above or below it? */
 const isRightOf = (one: Spot, other: Spot): boolean =>
@@ -72,7 +82,7 @@ function wayOfLaunch(ship: Point, rest: Point): Record<`--${string}`, string> {
  * One player's numbers: each shoots out of their ship, along a beam and with a trail, and fades out where it stops (`at`). With Go! a wave
  * spreads from the ship. Once the player is ready, it says so instead. With reduced motion, until the ship has been drawn, or for nobody's ship (null), they are only there.
  */
-function Launch({ g, p, at }: GameProps & { p: number | null; at: string }) {
+function Launch({ g, p, at }: GameProps & { p: number | null; at: Rest }) {
   const ready = p !== null && g.readyInCountdown(p),
     text = ready ? 'Ready' : g.countdown,
     box = useRef<HTMLDivElement>(null),
@@ -106,7 +116,8 @@ function Launch({ g, p, at }: GameProps & { p: number | null; at: string }) {
                 data-text={text}
                 className={cx(
                   LAUNCHED_NUMBER,
-                  at,
+                  at.place,
+                  at.size,
                   'opacity-0 before:content-[attr(data-text)] motion-safe:animate-launch-ghost',
                 )}
                 style={{ animationDelay: `${n * 18}ms` }}
@@ -119,8 +130,8 @@ function Launch({ g, p, at }: GameProps & { p: number | null; at: string }) {
           data-number
           className={cx(
             LAUNCHED_NUMBER,
-            at,
-            ready && 'scale-40',
+            at.place,
+            ready ? READY_SIZE : at.size,
             'drop-shadow-[0_0_14px_var(--pc)]',
             launched && 'launched',
             launched && (go ? 'motion-safe:animate-launch-go' : 'motion-safe:animate-launch'),
@@ -189,12 +200,12 @@ function KeyCap({ g, p, action }: PlayerProps & { action: keyof PlayerKeys & key
 
 /** Put each player's keys by their ship, clear of the HUD's cards, the numbers, the other ships here and each other. */
 function placeKeys(g: Game, countdown: HTMLElement): void {
-  const window = { width: countdown.offsetWidth, height: countdown.offsetHeight },
+  const arena = { width: countdown.offsetWidth, height: countdown.offsetHeight },
     ships = g.playersHere().flatMap((p) => g.launchSpot(p) ?? []),
     taken: Box[] = [...keptClear(), ...numbersAtRest(countdown), ...ships.map(boxAround)];
   for (const keys of countdown.querySelectorAll<HTMLElement>('[data-ship-keys]')) {
     const size = { width: keys.offsetWidth, height: keys.offsetHeight },
-      place = placeBesideShip(size, g.launchSpot(Number(keys.dataset.shipKeys))!, window, taken);
+      place = placeBesideShip(size, g.launchSpot(Number(keys.dataset.shipKeys))!, arena, taken);
     keys.style.left = `${place.left}px`;
     keys.style.top = `${place.top}px`;
     taken.push(place);

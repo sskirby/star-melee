@@ -1481,12 +1481,12 @@ export class Game extends MatchFlow {
     ].join('|');
   }
 
-  /** What it says, the keys that each player here has pressed in it, and whether their ship has been drawn yet, which the keys are by. */
+  /** What it says, the keys that each player here has pressed in it, and where their ship is drawn, which the keys are by. */
   private countdownLooks(): string {
-    const players = this.playersHere().map((i) => [
-      !!this.launchSpot(i),
-      ...Object.values(this.readyKeys.pressedFor(i)),
-    ]);
+    const players = this.playersHere().map((i) => {
+      const spot = this.launchSpot(i);
+      return [spot && [Math.round(spot.x), Math.round(spot.y)], ...Object.values(this.readyKeys.pressedFor(i))];
+    });
     return [this.countdown, ...players].join();
   }
 

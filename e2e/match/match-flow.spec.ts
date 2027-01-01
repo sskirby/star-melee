@@ -430,8 +430,9 @@ test("in the countdown each player's keys are by their ship, the flying ones in 
 }) => {
   await noPixels(page);
   await openGame(page, { countdown: true });
-  await page.setViewportSize({ width: 1024, height: 650 });
   await startMatch(page, { ships: ['talon_interceptor', 'bastion_carrier'], humans: [true, true], seed: 5 });
+  await drawCountdown(page);
+  await page.setViewportSize({ width: 1024, height: 650 }); // (they move along)
   await drawCountdown(page);
   expect(await faultsOfTheKeys(page)).toBe(0);
   const [w, a, d] = await Promise.all(
@@ -439,4 +440,17 @@ test("in the countdown each player's keys are by their ship, the flying ones in 
   );
   expect(w.x).toBeCloseTo((a.x + d.x) / 2, 0);
   expect([w.y < a.y, a.y === d.y]).toEqual([true, true]);
+});
+
+test('"Ready" keeps no more room clear than it takes', async ({ page }) => {
+  await noPixels(page);
+  await openGame(page, { countdown: true });
+  await startMatch(page, { ships: ['talon_interceptor', 'bastion_carrier'], humans: [true, true], seed: 5 });
+  await drawCountdown(page);
+  for (const key of ['KeyA', 'KeyF']) await page.keyboard.down(key);
+  await drawCountdown(page);
+  const ready = page.locator('[data-number]').first();
+  await expect(ready).toHaveText('Ready');
+  const room = await ready.evaluate((el: HTMLElement) => el.offsetWidth);
+  expect((await ready.boundingBox())!.width).toBeCloseTo(room, -1);
 });
