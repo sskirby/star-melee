@@ -57,7 +57,7 @@ test('nor does the wreckage of a ship', async () => {
   const { explosions } = renderer;
   const hull = new THREE.Mesh(new THREE.BoxGeometry(20, 20, 20), new THREE.MeshStandardMaterial());
   hull.position.set(x, y, 0);
-  explosions.ship(x, y, 80, '#ffffff', hull, 600, 0);
+  explosions.ship({ x, y }, 80, '#ffffff', hull, { vx: 600, vy: 0 });
   assert.ok(explosions.debris.length > 5 && explosions.pending.length > 0 && explosions.sparks.live > 0);
   for (let i = 0; i < 90; i++) {
     explosions.update(1 / 60);
@@ -96,7 +96,7 @@ test('a big slab of hull bounces by its middle, wherever its shape is drawn, and
   const shape = new THREE.BoxGeometry(60, 60, 10).translate(50, 0, 0),
     hull = new THREE.Mesh(shape, new THREE.MeshStandardMaterial());
   hull.position.set(x - 50, y, 0);
-  explosions.ship(x, y, 80, '#ffffff', hull, 600, 0);
+  explosions.ship({ x, y }, 80, '#ffffff', hull, { vx: 600, vy: 0 });
   const slab = explosions.debris.find((d) => d.obj.geometry === shape)!,
     { radius } = shape.boundingSphere!;
   const deepest = deepestOfItsMiddle(explosions, slab, deep);

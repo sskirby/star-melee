@@ -192,8 +192,8 @@ test('a damaged drone returns only the crew that survived', () => {
   const crew = ability(c.cfg, 'secondary', 'summon').droneCrew;
   w.useAbility(c, 'secondary');
   const [d1, d2] = w.drones as [Drone, Drone];
-  w.damage(d1, 1, d1.x, d1.y); // one hand lost
-  w.damage(d2, 99, d2.x, d2.y); // shot down
+  w.damage(d1, 1); // one hand lost
+  w.damage(d2, 99); // shot down
   assert.equal(d2.alive, false);
   flyHome(w, c);
   assert.equal(c.crew, before - crew * 2 + (crew - 1));

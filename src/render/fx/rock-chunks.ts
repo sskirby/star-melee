@@ -2,6 +2,8 @@
 // and crumbling to nothing. For the eye only (the fragments that can still hit
 // a ship are asteroids themselves). All of them are one batch.
 
+import type { Point } from '../../sim/space/motion.ts';
+import type { Velocity } from '../particle-pool.ts';
 import * as THREE from 'three';
 import { buildChunks } from '../models/rocks.ts';
 import { ParticlePool, sendFirst, type Particle } from '../particle-pool.ts';
@@ -59,8 +61,8 @@ export class RockChunks {
     this.ground = ground;
   }
 
-  /** Break up a rock `size` across that was moving at (vx, vy). */
-  burst(x: number, y: number, size: number, color: THREE.Color, vx: number, vy: number): void {
+  /** Break up a rock `size` across. */
+  burst({ x, y }: Point, size: number, color: THREE.Color, { vx, vy }: Velocity): void {
     if (!this.batch) this.root.add((this.batch = buildChunks(MAX_CHUNKS)));
     const rng = this.rng;
     for (let i = 0; i < PER_ROCK; i++) {

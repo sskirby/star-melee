@@ -154,7 +154,7 @@ function doAbility(world: World, s: Ship, aims: Body[], slot: Slot, ab: Ability,
   if (slot === 'secondary') layMine(world, s); // (first, as a jump leaves it where the ship was)
   switch (ab.type) {
     case 'projectile':
-      fireGun(world, s, ab, slot, mult);
+      fireGun(world, s, ab, slot, { mult });
       break;
     case 'beam':
       startBeam(world, s, aims, ab, slot, mult);

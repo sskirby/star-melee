@@ -3,6 +3,8 @@
 // those are stepped, sent to the GPU and drawn: most of the time that is a few
 // dozen out of thousands of places.
 
+import type { Color } from '../config/types.ts';
+import type { Moving, Point } from '../sim/space/motion.ts';
 import * as THREE from 'three';
 
 /** What every particle has: seconds left to live, and where it is. */
@@ -98,3 +100,17 @@ export class ParticlePool<P extends Particle> {
     sphere.radius = Math.hypot(this.maxX - this.minX, this.maxY - this.minY) / 2 + reach;
   }
 }
+
+/** The speed of what sparks or smoke come off, which they fly on with. */
+export type Velocity = Pick<Moving, 'vx' | 'vy'>;
+export const STILL: Velocity = { vx: 0, vy: 0 };
+
+/** Sets `count` sparks flying from a place, every way, at up to this speed and for up to this many seconds. */
+export type SpawnParticles = (
+  at: Point,
+  count: number,
+  color: Color,
+  speed: number,
+  life: number,
+  drift?: Velocity,
+) => void;

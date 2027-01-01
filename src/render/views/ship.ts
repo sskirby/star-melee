@@ -536,8 +536,7 @@ export class ShipView implements EntityView<Ship> {
     const { rng } = this.host;
     for (let n = this.sparks.due(SHUTDOWN_SPARK_RATE, dt); n > 0; n--)
       this.host.spawnParticles(
-        e.x + (rng() - 0.5) * e.r,
-        e.y + (rng() - 0.5) * e.r,
+        { x: e.x + (rng() - 0.5) * e.r, y: e.y + (rng() - 0.5) * e.r },
         1,
         STATUS_COLORS.shutdown,
         120,
@@ -554,7 +553,10 @@ export class ShipView implements EntityView<Ship> {
     const back = e.cfg.flagship ? e.cfg.flagship.size * STERN : e.r * 1.1,
       tailX = e.x - noseX * back,
       tailY = e.y - noseY * back;
-    this.host.spawnParticles(tailX, tailY, puffs, e.cfg.model.engine, 30, 0.35, -noseX * 80 + e.vx, -noseY * 80 + e.vy);
+    this.host.spawnParticles({ x: tailX, y: tailY }, puffs, e.cfg.model.engine, 30, 0.35, {
+      vx: -noseX * 80 + e.vx,
+      vy: -noseY * 80 + e.vy,
+    });
   }
 
   dispose(): void {

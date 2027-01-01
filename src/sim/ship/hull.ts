@@ -2,7 +2,7 @@
 
 import { QUARTER_TURN, normAngle, times, toRadians, turned, within } from '../../maths/angles.ts';
 import { shipLost } from '../world/central-body.ts';
-import type { HitBy, HurtBy, Ship } from '../world/entities.ts';
+import type { Hit, Ship } from '../world/entities.ts';
 import { convoyWonBy } from '../world/task.ts';
 import type { World } from '../world/world.ts';
 import { decloak, endSalvos } from './status.ts';
@@ -15,23 +15,10 @@ export function evades(world: World, t: Ship, x: number, y: number): boolean {
   return true;
 }
 
-/**
- * `crash`: set when the damage is from flying into something, so a fatal crash can get a joke.
- * `by`: the weapon, so the hit sounds like it.
- * `past`: it gets round any shield on one side of the hull, as a blast does, or is done by boarders who are inside.
- * `from`: whose doing it is, for the record (World.record); null: nobody's.
- */
-export function damageShip(
-  world: World,
-  s: Ship,
-  amount: number,
-  x = s.x,
-  y = s.y,
-  crash: Ship['crashedInto'] = null,
-  by?: HitBy,
-  past = false,
-  from: HurtBy = null,
-): void {
+/** A ship loses as many crew as the hit does damage, but for what its shields stop, and its life with the last of them. */
+export function damageShip(world: World, s: Ship, amount: number, hit: Hit = {}): void {
+  const { x, y } = hit.at ?? s,
+    { by, from = null, past = false, crash = null } = hit;
   if (!s.alive || amount <= 0) return;
   if (hasWon(world, s)) return; // (it has done what it came for: nothing takes that away in the fight's last moments)
   if (isGuarded(s)) {

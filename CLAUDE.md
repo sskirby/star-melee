@@ -95,7 +95,7 @@ Above them all, in `src/sim/` itself: `Fight`, saved worlds (`netstate.ts`) and 
 | `encounters/` | Everything that meets: bumps, projectiles that hit, and damage to any kind of thing |
 
 A function lives with its subject, which comes first after the world: **the world, its subject, whoever else is involved, then settings and numbers** (`afflict(world, p, s)`). Whose doing it was, if that is only for the record, comes last.
-Its subject is whoever acts, if one does something to another; the one it happens to, if anything could be the cause (`damageShip(world, s, amount, ..., from)`); and whoever makes it, for
+Its subject is whoever acts, if one does something to another; the one it happens to, if anything could be the cause (`damageShip(world, s, amount, { from })`); and whoever makes it, for
 what makes something new, which lives with what it makes (`spawnProjectile(world, owner, ...)`, in `projectile/`), or with what leaves it behind (`projectile/payloads.ts`, `abilities/gear.ts`).
 
 ### Where new code goes
@@ -217,7 +217,7 @@ CI runs these on every PR, except where noted. In a new checkout, run `mise run 
 
 - `mise run typecheck`
 - `mise run lint`: maths and colours written out by hand, tests that wait for time to pass, imports from a higher layer of `src/`, and tests whose imports, or a unit test's name, go against "Where tests go" (`tools/lint.ts`).
-  Also files of more than 1,500 lines (those in its `TOO_LONG` are to be split: take one off once it is, and add none), and, by Biome (`biome.json`), a parameter that is given another value, what is never used, a ternary inside another and a negation with an else. (The campaign is left out of these two
+  Also files of more than 1,500 lines (those in its `TOO_LONG` are to be split: take one off once it is, and add none), and, by Biome (`biome.json`), a parameter that is given another value, what is never used, a ternary inside another, a negation with an else, more than six parameters (but in models and textures) and a function of more than 60 lines (but in tests, models and textures). (The campaign is left out of these four
   in `biome.json` only until its own are unfolded: add none.)
 - `mise run format`: [Biome](https://biomejs.dev) lays out the code (Prettier's style, 120 characters, single quotes: `biome.json`). Run it before each commit; CI only checks.
   It leaves the length of comments and strings to you. Pilots written by AI models stay as they came.

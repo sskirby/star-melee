@@ -247,7 +247,7 @@ test('the replay can be watched after them', async () => {
 
 /** This seat's ship is hit as hard as by a fall onto the planet. */
 function crashIntoThePlanet(w: NonNullable<BareGame['game']['world']>, seat: number): void {
-  w.damageShip(w.ships[seat], 999, 0, 0, { what: 'centralBody', speed: 9999 });
+  w.damageShip(w.ships[seat], 999, { at: { x: 0, y: 0 }, crash: { what: 'centralBody', speed: 9999 } });
 }
 
 /** A melee with three computers in which these seats' ships crash one after another, `apart` frames apart, and which computer 1 has then won. (By hand, so not in the replay.) */

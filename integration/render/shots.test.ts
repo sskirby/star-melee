@@ -471,7 +471,7 @@ for (const what of ['hit', 'deflect', 'impact'] as const)
       tip = obj.localToWorld(obj.children.at(-1)!.position.clone()),
       { hull } = r.shipView(t.id)!;
     assert.ok(covers(hull, tip.x + 1, tip.y) && !covers(hull, tip.x - 1, tip.y), `ends at ${tip.x}`);
-    const sparks = mock.calls.map((call) => call.arguments[0]);
+    const sparks = mock.calls.map((call) => call.arguments[0].x);
     assert.equal(sparks.filter((x) => Math.abs(x - tip.x) < 0.1).length, 2, `${sparks}`);
   });
 

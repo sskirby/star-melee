@@ -434,37 +434,7 @@ function ShipList({ g, i }: PlayerProps) {
   }, [pick.ship, pick.sort, pick.filter]);
   return (
     <div className={cx('flex flex-col gap-2', LIST_HEIGHT)}>
-      {/* (A tablet's keyboard can leave the page as low as a phone's. Then the row must not go while someone uses it, or it takes the box away, or moves the list under a tap: most tablets are wider than 960 px, and the rest keep it for a box in use.) */}
-      <div
-        className={cx(
-          'find-row flex items-center gap-2',
-          !isFilter(pick.filter) && 'phone:max-[960px]:not-focus-within:[display:none]',
-        )}
-      >
-        <TextInput
-          type="search"
-          className="find w-0 flex-1 py-[3px] narrow:px-1.5"
-          placeholder="Find a ship"
-          aria-label={`Find a ship for player ${i + 1}`}
-          autoComplete="off"
-          spellCheck="false"
-          maxLength={40}
-          value={pick.filter}
-          onFocus={() => {
-            if (isFilter(pick.filter)) showFirst();
-          }}
-          onChange={(e) => g.setFilter(i, e.target.value)}
-          onKeyDown={(e) => filterKey(g, i, e)}
-        />
-        <span className="text-xs opacity-75 max-[700px]:hidden">Sort</span>
-        <div className="sort flex text-xs [&>button]:px-2 [&>button]:py-1 narrow:[&>button]:px-1.5">
-          {SHIP_SORTS.map((sort) => (
-            <SwitchButton key={sort} data-sort={sort} pressed={pick.sort === sort} onClick={() => g.setSort(i, sort)}>
-              {sort[0].toUpperCase() + sort.slice(1)}
-            </SwitchButton>
-          ))}
-        </div>
-      </div>
+      <FindRow g={g} i={i} showFirst={showFirst} />
       <CardList ref={ships} className="ships min-h-0 flex-1">
         {ids.map((id) => {
           const sel = id === pick.ship;
@@ -494,6 +464,44 @@ function ShipList({ g, i }: PlayerProps) {
     </div>
   );
 }
+
+/** The filter box and the ways to sort. */
+const FindRow = ({ g, i, showFirst }: PlayerProps & { showFirst: () => void }) => {
+  const pick = g.picks[i];
+  // A tablet's keyboard can leave the page as low as a phone's. Then the row must not go while someone uses it, or it takes the box away, or moves the list under a tap: most tablets are wider than 960 px, and the rest keep it for a box in use.
+  return (
+    <div
+      className={cx(
+        'find-row flex items-center gap-2',
+        !isFilter(pick.filter) && 'phone:max-[960px]:not-focus-within:[display:none]',
+      )}
+    >
+      <TextInput
+        type="search"
+        className="find w-0 flex-1 py-[3px] narrow:px-1.5"
+        placeholder="Find a ship"
+        aria-label={`Find a ship for player ${i + 1}`}
+        autoComplete="off"
+        spellCheck="false"
+        maxLength={40}
+        value={pick.filter}
+        onFocus={() => {
+          if (isFilter(pick.filter)) showFirst();
+        }}
+        onChange={(e) => g.setFilter(i, e.target.value)}
+        onKeyDown={(e) => filterKey(g, i, e)}
+      />
+      <span className="text-xs opacity-75 max-[700px]:hidden">Sort</span>
+      <div className="sort flex text-xs [&>button]:px-2 [&>button]:py-1 narrow:[&>button]:px-1.5">
+        {SHIP_SORTS.map((sort) => (
+          <SwitchButton key={sort} data-sort={sort} pressed={pick.sort === sort} onClick={() => g.setSort(i, sort)}>
+            {sort[0].toUpperCase() + sort.slice(1)}
+          </SwitchButton>
+        ))}
+      </div>
+    </div>
+  );
+};
 
 /** Typing in a filter box presses none of the game's keys. Enter picks the first ship found, and Esc shows them all again; both leave the box. */
 function filterKey(g: Game, i: number, e: ReactKeyboardEvent<HTMLInputElement>) {

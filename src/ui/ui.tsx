@@ -1563,11 +1563,6 @@ function Online({ g }: GameProps) {
   // A phone's keyboard covers the lower half or more of the screen, and the page can't count on being moved out of
   // its way. So while the code is typed the dialog scrolls the box to the top (the spacer at its end gives the room).
   const [typing, setTyping] = useState(false);
-  const box = useRef<HTMLInputElement>(null),
-    down = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useLayoutEffect(() => {
-    if (typing) box.current?.scrollIntoView({ block: 'start' });
-  }, [typing]);
   // A box that goes (hosting went through while it had the focus) says no blur.
   if (typing && u.code) setTyping(false);
   const reopening = u.again && u.pending; // (our room from before a reload)
@@ -1577,75 +1572,7 @@ function Online({ g }: GameProps) {
       <label className="flex shrink-0 items-center gap-2">
         Your name <PlayerNameBox g={g} id="lobby-name" className="w-[190px]" placeholder="Optional" />
       </label>
-      {u.code ? (
-        <RoomCode g={g} />
-      ) : (
-        !reopening && (
-          <div className="flex flex-col items-center gap-2.5">
-            {u.roomToReopen ? (
-              <Button
-                key="reload"
-                id="btn-lobby-reload"
-                big
-                autoFocus={g.dialogGrace <= 0}
-                onClick={() => location.reload()}
-              >
-                Reload
-              </Button>
-            ) : (
-              !u.back?.reload && (
-                <Button key="host" id="btn-host" big autoFocus={!u.joinCode} onClick={() => u.host()}>
-                  Host a game
-                </Button>
-              )
-            )}
-            <p className="m-0 mt-1.5 opacity-70">
-              {u.back?.reload ? 'Or join with another code' : "or join a friend's game"}
-            </p>
-            <form
-              id="online-join"
-              tabIndex={-1}
-              className="flex gap-2 outline-none"
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (typing) e.currentTarget.focus(); /* a phone's keyboard goes, which would cover what comes of it */
-                u.submit();
-              }}
-              // Whoever types on after that has a keyboard of their own: it goes in the box, and presses none of the game's keys.
-              onKeyDown={(e) => {
-                if (e.target !== e.currentTarget || !types(e)) return;
-                e.stopPropagation();
-                if (!e.repeat) box.current?.focus(); // (a return key still held would send the code over and over)
-              }}
-            >
-              <TextInput
-                id="join-code"
-                ref={box}
-                data-typing={typing || undefined}
-                className="w-[150px] scroll-mt-2 text-center tracking-[3px] uppercase"
-                placeholder="Room code"
-                autoComplete="off"
-                spellCheck="false"
-                value={u.joinCode}
-                onChange={(e) => u.setJoinCode(e.target.value)}
-                onFocus={() => {
-                  clearTimeout(down.current);
-                  setTyping(window.matchMedia('(pointer: coarse)').matches);
-                }}
-                // Not at once: a tap on Join or Cancel takes the focus first, and its button must not move from under the finger.
-                onBlur={() => {
-                  down.current = setTimeout(() => setTyping(false), 300);
-                }}
-                onKeyDown={(e) => {
-                  if (e.code !== 'Escape' && !isFunctionKey(e.code))
-                    e.stopPropagation(); /* typing a code must not press the game's keys; Esc still cancels */
-                }}
-              />
-              <Button type="submit">Join</Button>
-            </form>
-          </div>
-        )
-      )}
+      {u.code ? <RoomCode g={g} /> : !reopening && <HostOrJoin g={g} typing={typing} setTyping={setTyping} />}
       <p
         id="online-status"
         className={cx(
@@ -1665,6 +1592,88 @@ function Online({ g }: GameProps) {
       </KeyButton>
       {typing && <div className="h-full shrink-0" />}
     </Overlay>
+  );
+}
+
+interface TypingProps extends GameProps {
+  /** Whether a room code is being typed on a phone. */
+  typing: boolean;
+  setTyping: (typing: boolean) => void;
+}
+
+/** The ways into a room: one of our own (or ours from before, by a reload), or a friend's by its code. */
+function HostOrJoin({ g, typing, setTyping }: TypingProps) {
+  const u = g.lobby;
+  return (
+    <div className="flex flex-col items-center gap-2.5">
+      {u.roomToReopen ? (
+        <Button key="reload" id="btn-lobby-reload" big autoFocus={g.dialogGrace <= 0} onClick={() => location.reload()}>
+          Reload
+        </Button>
+      ) : (
+        !u.back?.reload && (
+          <Button key="host" id="btn-host" big autoFocus={!u.joinCode} onClick={() => u.host()}>
+            Host a game
+          </Button>
+        )
+      )}
+      <p className="m-0 mt-1.5 opacity-70">
+        {u.back?.reload ? 'Or join with another code' : "or join a friend's game"}
+      </p>
+      <JoinForm g={g} typing={typing} setTyping={setTyping} />
+    </div>
+  );
+}
+
+function JoinForm({ g, typing, setTyping }: TypingProps) {
+  const u = g.lobby;
+  const box = useRef<HTMLInputElement>(null),
+    down = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useLayoutEffect(() => {
+    if (typing) box.current?.scrollIntoView({ block: 'start' });
+  }, [typing]);
+  return (
+    <form
+      id="online-join"
+      tabIndex={-1}
+      className="flex gap-2 outline-none"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (typing) e.currentTarget.focus(); /* a phone's keyboard goes, which would cover what comes of it */
+        u.submit();
+      }}
+      // Whoever types on after that has a keyboard of their own: it goes in the box, and presses none of the game's keys.
+      onKeyDown={(e) => {
+        if (e.target !== e.currentTarget || !types(e)) return;
+        e.stopPropagation();
+        if (!e.repeat) box.current?.focus(); // (a return key still held would send the code over and over)
+      }}
+    >
+      <TextInput
+        id="join-code"
+        ref={box}
+        data-typing={typing || undefined}
+        className="w-[150px] scroll-mt-2 text-center tracking-[3px] uppercase"
+        placeholder="Room code"
+        autoComplete="off"
+        spellCheck="false"
+        value={u.joinCode}
+        onChange={(e) => u.setJoinCode(e.target.value)}
+        onFocus={() => {
+          clearTimeout(down.current);
+          setTyping(window.matchMedia('(pointer: coarse)').matches);
+        }}
+        // Not at once: a tap on Join or Cancel takes the focus first, and its button must not move from under the finger.
+        onBlur={() => {
+          down.current = setTimeout(() => setTyping(false), 300);
+        }}
+        onKeyDown={(e) => {
+          if (e.code !== 'Escape' && !isFunctionKey(e.code))
+            e.stopPropagation(); /* typing a code must not press the game's keys; Esc still cancels */
+        }}
+      />
+      <Button type="submit">Join</Button>
+    </form>
   );
 }
 

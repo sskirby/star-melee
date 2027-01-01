@@ -19,7 +19,7 @@ import type {
   Drone,
   Gate,
   Hazard,
-  HitBy,
+  Hit,
   HitRecord,
   Wreck,
   Mine,
@@ -283,7 +283,7 @@ export abstract class World {
   }
 
   /** Hurt a ship, drone, platform, transport, mine or part of a flagship: `damage` (src/sim/encounters/damage.ts), which knows them all. */
-  abstract damage(t: Target, amount: number, x?: number, y?: number, source?: Ship, by?: HitBy, past?: boolean): void;
+  abstract damage(t: Target, amount: number, hit?: Hit): void;
 
   /** A ship pays for an ability. One that has just come through a gate can be hurt from then on. */
   useEnergy(s: Ship, amount: number): void {

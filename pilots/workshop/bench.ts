@@ -131,15 +131,10 @@ export class Workbench {
       throw new Error(
         `${name} was begun before ships were set aside for checks, so it can't be gone on with. Take a new folder`,
       );
-    return new Workbench(
-      folder,
-      name,
-      limits,
-      flyBouts,
-      state,
-      Object.fromEntries(await Promise.all(RIVALS.map(async (r) => [r, await codeOf(r)]))),
-      loadRoster(),
-    );
+    return new Workbench(folder, name, limits, flyBouts, state, {
+      rivals: Object.fromEntries(await Promise.all(RIVALS.map(async (r) => [r, await codeOf(r)]))),
+      roster: loadRoster(),
+    });
   }
 
   private constructor(
@@ -148,8 +143,7 @@ export class Workbench {
     limits: Limits,
     flyBouts: typeof flyAll,
     state: Bench,
-    rivals: Record<string, string>,
-    roster: Workbench['roster'],
+    { rivals, roster }: { rivals: Workbench['rivals']; roster: Workbench['roster'] },
   ) {
     this.folder = folder;
     this.name = name;

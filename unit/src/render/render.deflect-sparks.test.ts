@@ -11,7 +11,7 @@ function sparkColors(ship: { cfg: object; shield?: number }): unknown[] {
   const colors: unknown[] = [];
   const renderer = Object.assign(Object.create(Renderer.prototype) as Renderer, {
     abilityFx: { handleEvents: () => {} },
-    spawnParticles: (_x: number, _y: number, _n: number, color: unknown) => colors.push(color),
+    spawnParticles: (_at: object, _count: number, color: unknown) => colors.push(color),
   });
   const world = { ships: [{ id: 1, ...ship }] } as unknown as Fight;
   renderer.handleEvents([{ type: 'deflect', id: 1, x: 0, y: 0 } as SimEvent], world);

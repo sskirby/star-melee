@@ -14,19 +14,18 @@ import { arcs } from './arcs.ts';
 import { beamHits, fromNose, sideOf, touches } from './beam.ts';
 import type { BeamHit, BeamTarget } from './beam.ts';
 
-/** Would a chain beam, fired now this way and `width` wide, arc on to `target` from whatever it hits first? It passes the projectiles that the beams it goes with have `hit`, and ends on an asteroid that they have. */
+/** Would a chain beam, fired now this way, arc on to `target` from whatever it hits first? It passes the projectiles that the beams it goes with have `hit`, and ends on an asteroid that they have. */
 export function arcsOnTo(
   world: World,
   s: Ship,
   target: Point & { id: number },
   ab: BeamAbility,
   angle: Radians,
-  width: number,
   hit: ReadonlySet<number> = new Set(),
 ): boolean {
   if (!ab.chain) return false;
   const ray = fromNose(world, s, angle),
-    hits = beamHits(world, s, ab, ray, width).filter(({ t }) => stillInWay(t, hit, ab)),
+    hits = beamHits(world, s, ab, ray, ab.width).filter(({ t }) => stillInWay(t, hit, ab)),
     first = hits[0];
   const isTarget = (t: object) => 'id' in t && t.id === target.id; // (the pilot has a stand-in for a transport)
   if (!first || isTarget(first.t) || (!isSolidBody(first.t) && hit.has(hullId(first.t)!))) return false;

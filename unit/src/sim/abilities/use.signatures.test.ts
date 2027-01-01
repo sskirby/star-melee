@@ -400,7 +400,7 @@ function hitFromTheSide() {
   const { w, s } = duel('variable_kestrel', 'dominion_wedge', { aCfg: signed('variable_kestrel'), rules: weightless });
   const hit = () => {
     const crew = s.crew;
-    damageShip(w, s, 2, s.x, s.y + 10);
+    damageShip(w, s, 2, { at: { x: s.x, y: s.y + 10 } });
     return crew - s.crew;
   };
   const change = () => useAgain(w, s, 'secondary', 20);

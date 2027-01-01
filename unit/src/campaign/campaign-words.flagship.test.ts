@@ -24,7 +24,7 @@ test("the map says that the flagship's shield holds until its escorts are gone",
 
 test("the words over the fight don't speak of a shield once the escort is beaten", () => {
   const { w, e } = facing({ escort: true });
-  damage(w, e, 1000, e.x, e.y);
+  damage(w, e, 1000);
   assert.equal(holdText(w), 'Shield down: shoot it apart', 'before the flagship takes notice');
 });
 

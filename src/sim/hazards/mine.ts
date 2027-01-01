@@ -128,8 +128,8 @@ const inBlast = (world: World, m: Mine, o: { x: number; y: number; r: number }):
 /** Every ship and drone near a mine that blows up feels it. */
 function hurtByBlast(world: World, m: Mine): void {
   const harm = m.spec.damage;
-  for (const s of world.ships) if (s.alive && inBlast(world, m, s)) world.damage(s, harm, s.x, s.y);
-  for (const d of world.drones) if (isExposed(d) && inBlast(world, m, d)) world.damage(d, harm, d.x, d.y);
+  for (const s of world.ships) if (s.alive && inBlast(world, m, s)) world.damage(s, harm);
+  for (const d of world.drones) if (isExposed(d) && inBlast(world, m, d)) world.damage(d, harm);
 }
 
 /** The other mines in the blast are set off too. */

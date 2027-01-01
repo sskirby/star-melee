@@ -36,7 +36,7 @@ async function playingWithLag(lag: number, seconds = 15): Promise<Room> {
 }
 /** On screens of 60 frames a second, while `stands` says which page stands still. */
 function playStalled(r: Room, seconds: number, lag: number, stands: Stands): void {
-  r.play(seconds, 60, lag, () => {}, 1, 1, stands);
+  r.play(seconds, 60, lag, () => {}, { stands });
 }
 
 /** For `seconds`, a part of a big message arrives at each of these ends every second, and nothing whole. */
@@ -224,9 +224,7 @@ test("a host whose page stands still again and again costs the guest's keys no m
     () => {
       longest = Math.max(longest, r.guest.online!.hostTicks!.delayTicks);
     },
-    1,
-    1,
-    stallsAgainAndAgain(0),
+    { stands: stallsAgainAndAgain(0) },
   );
   assert.ok(longest <= before + 4, `${before} ticks before, then up to ${longest}`);
 });
@@ -274,7 +272,7 @@ async function settledOnScreens(rate: number, guestFrames: number, hostFrames: n
   const r = await room();
   bothPressReady(r);
   const play = (seconds: number, seen?: () => void, stands?: Stands) =>
-    r.play(seconds, rate, 0.04, seen, guestFrames, hostFrames, stands);
+    r.play(seconds, rate, 0.04, seen, { guestFrames, hostFrames, stands });
   play(12);
   const host = r.host.online!.hostTicks!,
     guest = r.guest.online!.hostTicks!,
@@ -328,9 +326,7 @@ for (const [how, slow, stands] of [
       () => {
         if (r.guest.online!.hostTicks) behind.push(r.host.online!.hostTicks!.tick - r.guest.online!.hostTicks.tick);
       },
-      slow,
-      1,
-      stands,
+      { guestFrames: slow, stands },
     );
     const usual = usualLately(behind);
     assert.ok(usual <= 20 + slowed / 2, `usually ${usual} ticks behind the host`);
@@ -339,7 +335,7 @@ for (const [how, slow, stands] of [
       `a delay of ${r.guest.online!.hostTicks!.delayTicks} ticks`,
     );
     const { lateTicks } = r.host.online!.hostTicks!;
-    r.play(10, 60, 0.015, () => {}, slow);
+    r.play(10, 60, 0.015, () => {}, { guestFrames: slow });
     assert.ok(
       r.host.online!.hostTicks!.lateTicks - lateTicks < 24,
       `${r.host.online!.hostTicks!.lateTicks - lateTicks} of 1200 ticks without its keys`,
@@ -425,8 +421,7 @@ for (const [what, slow, lag, slowHost] of [
         ticks.push(r.host.online!.hostTicks?.tick ?? 0);
         guestTicks.push(r.guest.online!.hostTicks?.tick ?? 0);
       },
-      slow,
-      slowHost,
+      { guestFrames: slow, hostFrames: slowHost },
     );
     const played = (ticks.at(-1)! - ticks[ticks.length / 2]) * shipped.game.physics.timestep;
     // A guest's own screen shows the fight moving in every frame, when only the other side is slow.

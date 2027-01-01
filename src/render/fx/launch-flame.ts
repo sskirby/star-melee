@@ -49,6 +49,6 @@ export class LaunchFlame {
       size = this.obj.parent!.scale.x;
     this.obj.position.set(x, y, 0);
     this.obj.scale.setScalar(e.r * FLAME);
-    if (count) this.host.spawnParticles(e.x + x * size, e.y + y * size, count, COLOR, SPREAD, LASTS);
+    if (count) this.host.spawnParticles({ x: e.x + x * size, y: e.y + y * size }, count, COLOR, SPREAD, LASTS);
   }
 }

@@ -233,7 +233,7 @@ function shipsJustJumped(k: Game): void {
   const w = k.world!;
   Object.assign(w.ships[0], { x: -600, y: 900, vx: 800, vy: 0 });
   Object.assign(w.ships[1], { x: 600, y: 900, vx: -800, vy: 0 });
-  k.renderer.updateCamera(w, 0, true);
+  k.renderer.updateCamera(w, 'at once');
 }
 
 /** The host has asked for a pause, which takes effect this many ticks from now. */

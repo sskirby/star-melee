@@ -285,7 +285,7 @@ test('a mine that blows up once the fight is decided sets off no other', () => {
     [, loser] = w.ships;
   Object.assign(next, { orbit: m.orbit, out: m.out + spec.blast - 10 });
   m.fuse = 0.1;
-  damage(w, loser, 1000, loser.x, loser.y);
+  damage(w, loser, 1000);
   run(w, 1);
   assert.deepEqual([w.mines.length, w.mines[0].fuse], [1, 0]);
 });

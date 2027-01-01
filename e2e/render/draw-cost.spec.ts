@@ -121,7 +121,7 @@ const bringTheShipsToTheMiddle = (page: Page) =>
       s.y = 200;
       s.vx = s.vy = 0;
     });
-    k.renderer.updateCamera(k.world, 0, true);
+    k.renderer.updateCamera(k.world, 'at once');
   });
 
 /** With particles of every kind where the ships are, draw a frame: for each copy of the arena, whether it is the `middle` one
@@ -132,9 +132,9 @@ const drawCallsByCopy = (page: Page) =>
       r = k.renderer,
       gl = r.gl;
     // Every kind of particle, where the ships are.
-    r.spawnParticles(0, 200, 50, '#ffffff', 10, 5);
-    r.explosions.sparkBurst(0, 200, 50, 10, 0, 0);
-    r.explosions.smokeAt(0, 200, 0, 0);
+    r.spawnParticles({ x: 0, y: 200 }, 50, '#ffffff', 10, 5);
+    r.explosions.sparkBurst({ x: 0, y: 200 }, 50, 10);
+    r.explosions.smokeAt({ x: 0, y: 200 }, { vx: 0, vy: 0 });
     r.render(k.world, 1 / 60);
     gl.info.autoReset = false;
     const out: { middle: boolean; calls: number }[] = [];
@@ -201,7 +201,7 @@ const drawShipsEitherSideOfTheEdge = (page: Page) =>
       s.thrusting = false;
     });
     r.pool.clear(); // (one batch draws the exhaust of both ships, so it is in view from every copy between them)
-    r.updateCamera(k.world, 0, true);
+    r.updateCamera(k.world, 'at once');
     r.render(k.world, 1 / 60);
     gl.info.autoReset = false;
     const out: number[] = [];
@@ -260,8 +260,8 @@ const particlesSent = (page: Page) =>
       sparks: r.explosions.sparkLines.visible,
       smoke: r.explosions.smokePoints.visible,
     };
-    r.spawnParticles(100, 100, 30, '#ffffff', 10, 5);
-    r.explosions.sparkBurst(100, 100, 20, 10, 0, 0);
+    r.spawnParticles({ x: 100, y: 100 }, 30, '#ffffff', 10, 5);
+    r.explosions.sparkBurst({ x: 100, y: 100 }, 20, 10);
     r.render(null, 1 / 60); // (the first drawn frame makes the GPU's buffers, whole)
     // How many numbers each upload to the GPU carries, over one more frame.
     const numbersUploaded = (during: () => void) => {
@@ -339,7 +339,7 @@ const lookFromEveryCorner = (page: Page) =>
           s.x = sx * (r.arena.width / 2 - 1);
           s.y = sy * (r.arena.height / 2 - 1);
         });
-        r.updateCamera(k.world, 0, true);
+        r.updateCamera(k.world, 'at once');
         r.render(k.world, 0);
         r.bgCamera.updateMatrixWorld();
         sky.picture.updateWorldMatrix(true, false);
@@ -379,7 +379,7 @@ const heightAfterWindowsWithoutAShape = (page: Page) =>
       r.updateCamera(k.world, 1 / 60);
     }
     r.aspect = aspect;
-    r.updateCamera(k.world, 0, true);
+    r.updateCamera(k.world, 'at once');
     return r.view.h;
   });
 
@@ -426,7 +426,7 @@ const starsAndEdges = (page: Page) =>
         s.x = x;
         s.y = y;
       });
-      r.updateCamera(k.world, 0, true);
+      r.updateCamera(k.world, 'at once');
       r.render(k.world, 0);
       r.bgCamera.updateMatrixWorld();
       return r.bgCamera.position.toArray();
@@ -644,7 +644,7 @@ const brightnessOfAShipAndOfSpace = (page: Page) =>
       s.vx = s.vy = 0;
       s.angle = 0 as typeof s.angle;
     });
-    r.updateCamera(k.world, 0, true);
+    r.updateCamera(k.world, 'at once');
     r.shake = 0;
     const draw = () => {
       r.render(k.world, 0);
@@ -918,8 +918,8 @@ const makeTheMostOfEverything = (page: Page) =>
     k.startMatch({ ships: ['red_marlin', 'bastion_carrier'], humans: [false, false], seed: 5 });
     k.setRendering(true);
     k.tick(1 / 60);
-    r.spawnParticles(0, 0, 1e9, '#ffffff', 10, 5);
-    r.explosions.ship(0, 0, 50, '#ffffff', null);
+    r.spawnParticles({ x: 0, y: 0 }, 1e9, '#ffffff', 10, 5);
+    r.explosions.ship({ x: 0, y: 0 }, 50, '#ffffff', null);
     return { particles: r.pool.live, puffs: r.explosions.sprites.length, blasts: r.explosions.pending.length };
   });
 
@@ -1021,7 +1021,7 @@ async function startFlash(page: Page): Promise<void> {
   await startFight(page, { seen: false });
   await page.evaluate(() => {
     const { renderer: r } = window.starMelee;
-    r.flash(r.view.x, r.view.y, 200, '#ffffff', 9);
+    r.flash(r.view, 200, '#ffffff', 9);
     window.unpainted(() => r.composer.render(0));
   });
 }

@@ -90,7 +90,7 @@ const whatTheRingsChange = (page: Page) =>
     // Smoke, sparks and glows keep no depth to hide the rings with, so they have to be drawn after them.
     const firstDrawnAt = (place: { x: number; y: number }) => {
       const order: string[] = [];
-      r.spawnParticles(place.x, place.y, 5, '#ffffff', 0, 9);
+      r.spawnParticles(place, 5, '#ffffff', 0, 9);
       ring.onBeforeRender = () => {
         order.push('rings');
       };

@@ -152,7 +152,7 @@ test('a cloaked ship that is shut down throws no sparks', async (t) => {
       s.status.shutdown = 2;
       k.tick(1 / 20);
     }
-    return mock.calls.some((call) => call.arguments[3] === STATUS_COLORS.shutdown);
+    return mock.calls.some((call) => call.arguments[2] === STATUS_COLORS.shutdown);
   };
   assert.equal(shudder(), true);
   s.cloak = 99;
@@ -803,7 +803,7 @@ async function sideShielded() {
   } = layer()!;
   /** Take damage, and draw a frame. */
   const hit = (damage: number) => {
-    w.damageShip(s, damage, s.x + 5, s.y + 10);
+    w.damageShip(s, damage, { at: { x: s.x + 5, y: s.y + 10 } });
     k.tick(1 / 60);
   };
   return { k, s, layer, obj, uniforms, hit, whole: uniforms.uAlpha.value as number };
@@ -1040,7 +1040,7 @@ async function scattered(n: number, maxViewHeight?: number) {
     r = k.renderer;
   r.followed = 0;
   SCATTERED.slice(0, n).forEach(([x, y], i) => Object.assign(w.ships[i], { x, y }));
-  r.updateCamera(w, 0, true);
+  r.updateCamera(w, 'at once');
   return { w, r, maxViewHeight: camera.maxViewHeight, pointed: () => r.outOfView(w).map((p) => p.player) };
 }
 /** Two kinds of power-up, both out of view: one that nobody sent, and one that somebody did. */
@@ -1101,7 +1101,7 @@ test('a lost ship is not pointed to', async () => {
 test('two people at one screen see everyone, however far apart', async () => {
   const { w, r, maxViewHeight } = await scattered(4);
   r.followed = null;
-  r.updateCamera(w, 0, true);
+  r.updateCamera(w, 'at once');
   assert.ok(r.view.h > maxViewHeight);
 });
 

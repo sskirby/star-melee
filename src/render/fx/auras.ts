@@ -29,20 +29,17 @@ import type { Arena } from '../../sim/space/arena.ts';
 import { abilityOfType } from '../../config/abilities/index.ts';
 import { angleOf, degrees, FULL_TURN, toRadians, type Radians } from '../../maths/angles.ts';
 import { clamp01, rampUp, wave, approach, drain } from '../../maths/curves.ts';
-import { speedOf } from '../../sim/space/motion.ts';
+import { speedOf, type Point } from '../../sim/space/motion.ts';
+import type { SpawnParticles } from '../particle-pool.ts';
 import { Emission } from '../emission.ts';
 import { STATUS_COLORS } from '../views/view.ts';
 
-type SpawnParticles = (
-  x: number,
-  y: number,
-  count: number,
-  color: Color,
-  speed: number,
-  life: number,
-  baseVx?: number,
-  baseVy?: number,
-) => void;
+/** What the looks around a ship go by as they are drawn: the time, how long since they last were, and whether the ship is cloaked and not to be given away. */
+interface Showing {
+  t: number;
+  dt: number;
+  hidden: boolean;
+}
 type EventOf<T extends SimEvent['type']> = Extract<SimEvent, { type: T }>;
 type BlinkEvent = EventOf<'blink'>;
 
@@ -448,16 +445,13 @@ export class AbilityFx {
   planeAt(
     body: string,
     color: Color,
-    x: number,
-    y: number,
+    { x, y }: Point,
     size: number,
     dur: number,
     extra: Record<string, THREE.IUniform> = {},
-    angle = 0,
   ): FxMesh {
     const m = plane(body, color, extra);
     m.position.set(x, y, 7);
-    m.rotation.z = angle;
     m.scale.setScalar(size);
     this.add(this.root, m, [m.material], dur, (k, dt) => playOn(m.material, k, dt));
     return m;
@@ -486,9 +480,9 @@ export class AbilityFx {
   private bloomImprobability(e: EventOf<'improbable'>, world: World): void {
     const s = shipOf(world, e.id),
       aura = this.auras.get(e.id);
-    this.planeAt(KALEIDO, e.color, e.x, e.y, 150, 1.0);
+    this.planeAt(KALEIDO, e.color, e, 150, 1.0);
     if (aura) this.flashHull(aura, 'rainbow', e.color, 0.8);
-    if (s) this.spawn(s.x, s.y, 24, e.color, 120, 0.6);
+    if (s) this.spawn(s, 24, e.color, 120, 0.6);
   }
 
   /** What an ability that turns, stops or changes its ship looks like as it is used. */
@@ -542,8 +536,8 @@ export class AbilityFx {
 
     switch (cause.type) {
       case 'improbability':
-        this.planeAt(KALEIDO, e.color, e.fromX, e.fromY, size * 3, 0.7);
-        this.planeAt(KALEIDO, e.color, e.x, e.y, size * 3, 0.8);
+        this.planeAt(KALEIDO, e.color, { x: e.fromX, y: e.fromY }, size * 3, 0.7);
+        this.planeAt(KALEIDO, e.color, e, size * 3, 0.8);
         return true;
       case 'teleport':
         if (spoolLook(cause) === 'fold') this.foldSpace(e, size);
@@ -561,14 +555,14 @@ export class AbilityFx {
 
   /** Space folds shut behind the ship and unfolds where it comes out. */
   private foldSpace(e: BlinkEvent, size: number): void {
-    const a = this.planeAt(FOLD, e.color, e.fromX, e.fromY, size * 4, 0.5);
+    const a = this.planeAt(FOLD, e.color, { x: e.fromX, y: e.fromY }, size * 4, 0.5);
     a.material.uniforms.uK.value = 1;
     this.retick(a, (k) => {
       a.material.uniforms.uK.value = 1;
       a.scale.setScalar(size * 4 * (1 - k * 0.9));
       a.material.uniforms.uAlpha.value = 1 - k * k;
     });
-    const b = this.planeAt(FOLD, e.color, e.x, e.y, size * 4, 0.6);
+    const b = this.planeAt(FOLD, e.color, e, size * 4, 0.6);
     this.retick(b, (k) => {
       b.material.uniforms.uK.value = 1 - k;
       b.scale.setScalar(size * (0.5 + 3.5 * k));
@@ -578,8 +572,8 @@ export class AbilityFx {
 
   /** A jump: one bubble collapses where the ship was, and another bursts open where it is. */
   private burstBubbles(aura: Aura, e: BlinkEvent, size: number): void {
-    this.planeAt(BURST, e.color, e.fromX, e.fromY, size * 3, 0.3, { uDir: { value: -1 } });
-    this.planeAt(BURST, e.color, e.x, e.y, size * 4, 0.45, { uDir: { value: 1 } });
+    this.planeAt(BURST, e.color, { x: e.fromX, y: e.fromY }, size * 3, 0.3, { uDir: { value: -1 } });
+    this.planeAt(BURST, e.color, e, size * 4, 0.45, { uDir: { value: 1 } });
     this.flashHull(aura, 'shell', e.color, 0.35);
   }
 
@@ -600,7 +594,7 @@ export class AbilityFx {
         mat.uniforms.uAlpha.value = (1 - k) * (0.15 + 0.35 * f);
       });
     }
-    const arrival = this.planeAt(BURST, e.color, e.x, e.y, size * 3, 0.35, { uDir: { value: 1 } });
+    const arrival = this.planeAt(BURST, e.color, e, size * 3, 0.35, { uDir: { value: 1 } });
     arrival.material.uniforms.uAlpha.value = 0.6;
   }
 
@@ -612,11 +606,11 @@ export class AbilityFx {
       playOn(mat, k, dt);
       g.scale.setScalar(size * (1 - 0.4 * k));
     });
-    const across = s.angle + Math.PI / 2;
-    this.planeAt(RIFT, e.color, e.fromX, e.fromY, size * 2.4, 0.5, {}, across + Math.PI / 2);
-    this.planeAt(RIFT, e.color, e.x, e.y, size * 2.4, 0.55, {}, across + Math.PI / 2);
+    const out = this.planeAt(RIFT, e.color, { x: e.fromX, y: e.fromY }, size * 2.4, 0.5),
+      back = this.planeAt(RIFT, e.color, e, size * 2.4, 0.55);
+    for (const tear of [out, back]) tear.rotation.z = s.angle + Math.PI;
     this.flashHull(aura, 'dissolve', e.color, 0.45);
-    this.spawn(e.fromX, e.fromY, 24, e.color, 60, 0.7);
+    this.spawn({ x: e.fromX, y: e.fromY }, 24, e.color, 60, 0.7);
   }
 
   /** Swap a transient's per-frame update for another. */
@@ -640,9 +634,9 @@ export class AbilityFx {
     // i = n is the present, i = 1 is nearest the landing spot.
     for (let i = 1; i <= n; i++) this.fadeBack(aura, path[Math.round((i / n) * (path.length - 1))], i, n, color);
     // A trail of sparks along the whole path.
-    for (let i = 0; i < path.length; i += 2) this.spawn(path[i].x, path[i].y, 2, color, 20, 0.6);
-    this.planeAt(DIAL, color, e.x, e.y, size * 2.2, 0.7);
-    this.planeAt(BURST, color, e.fromX, e.fromY, size * 2.2, 0.3, { uDir: { value: -1 } });
+    for (let i = 0; i < path.length; i += 2) this.spawn(path[i], 2, color, 20, 0.6);
+    this.planeAt(DIAL, color, e, size * 2.2, 0.7);
+    this.planeAt(BURST, color, { x: e.fromX, y: e.fromY }, size * 2.2, 0.3, { uDir: { value: -1 } });
   }
 
   /** Afterimage `i` of the `n` of a rewind, where the ship was `at`: the present fades first. */
@@ -671,7 +665,7 @@ export class AbilityFx {
       sn = Math.sin(s.angle);
     const x = s.x + c * along * size,
       y = s.y + sn * along * size;
-    this.spawn(x, y, 10, '#e8f0ff', 30, 0.3, s.vx + -sn * way * 160, s.vy + c * way * 160);
+    this.spawn({ x, y }, 10, '#e8f0ff', 30, 0.3, { vx: s.vx + -sn * way * 160, vy: s.vy + c * way * 160 });
   }
 
   /** Course reversal without turning: a shock front off the old course, and thrusters blasting back along it. */
@@ -679,7 +673,8 @@ export class AbilityFx {
     const size = aura.model.root.scale.x,
       moves = speedOf(s) > 0;
     // The ship already flies its new course, so the old one points the other way.
-    this.planeAt(BRAKE, color, s.x, s.y, size * 2.4, 0.35, {}, moves ? angleOf(-s.vx, -s.vy) : s.angle);
+    const brake = this.planeAt(BRAKE, color, s, size * 2.4, 0.35);
+    brake.rotation.z = moves ? angleOf(-s.vx, -s.vy) : s.angle;
     if (moves) for (const side of [-1, 1]) this.fireRetro(s, size, side);
   }
 
@@ -690,7 +685,7 @@ export class AbilityFx {
       uy = -s.vy / speed;
     const x = s.x + uy * side * size * 0.7,
       y = s.y - ux * side * size * 0.7;
-    this.spawn(x, y, 10, '#e8f0ff', 40, 0.35, s.vx + ux * 240, s.vy + uy * 240);
+    this.spawn({ x, y }, 10, '#e8f0ff', 40, 0.35, { vx: s.vx + ux * 240, vy: s.vy + uy * 240 });
   }
 
   // ---------------------------------------------------------------- per frame
@@ -724,10 +719,8 @@ export class AbilityFx {
     aura: Aura,
     e: Ship,
     kind: StatusKind,
-    t: number,
-    dt: number,
+    { t, dt, hidden }: Showing,
     rate: number,
-    hidden: boolean,
     make: () => Omit<Layer, 'level'>,
   ): Layer | null {
     const told = !(kind === 'invert' && e.status?.scramble > 0); // a scramble reverses the helm too
@@ -757,11 +750,11 @@ export class AbilityFx {
   }
 
   /** The look of each status effect, none like another. A cloaked ship that isn't revealed shows none, which would give it away. */
-  private showStatuses(aura: Aura, e: Ship, t: number, dt: number, hidden: boolean): void {
-    this.showReversed(aura, e, t, dt, hidden);
-    this.showScrambled(aura, e, t, dt, hidden);
-    this.showFrozen(aura, e, t, dt, hidden);
-    this.showShutDown(aura, e, t, dt, hidden);
+  private showStatuses(aura: Aura, e: Ship, showing: Showing): void {
+    this.showReversed(aura, e, showing);
+    this.showScrambled(aura, e, showing);
+    this.showFrozen(aura, e, showing);
+    this.showShutDown(aura, e, showing);
   }
 
   /** Copies of the hull on top of it, one in each colour. */
@@ -780,23 +773,23 @@ export class AbilityFx {
   }
 
   /** Controls reversed: a ghost of the hull rolls over and over, as if the ship were mirrored. */
-  private showReversed(aura: Aura, e: Ship, t: number, dt: number, hidden: boolean): void {
-    const flip = this.status(aura, e, 'invert', t, dt, 14, hidden, () => {
+  private showReversed(aura: Aura, e: Ship, showing: Showing): void {
+    const flip = this.status(aura, e, 'invert', showing, 14, () => {
       const made = this.layCopies(aura.model, 'shell', [STATUS_COLORS.invert]);
       made.mats[0].uniforms.uColor.value.multiplyScalar(GHOST_GLOW);
       return made;
     });
     if (flip)
       for (const ghost of flip.obj.children)
-        ghost.scale.set(FLIP_SIZE, FLIP_SIZE * wave(t, FLIP_RATE, Math.PI / 2), FLIP_SIZE);
+        ghost.scale.set(FLIP_SIZE, FLIP_SIZE * wave(showing.t, FLIP_RATE, Math.PI / 2), FLIP_SIZE);
   }
 
   /** Scrambled: the picture tears, and two copies of the hull jump about. */
-  private showScrambled(aura: Aura, e: Ship, t: number, dt: number, hidden: boolean): void {
-    const torn = this.status(aura, e, 'scramble', t, dt, 14, hidden, () =>
+  private showScrambled(aura: Aura, e: Ship, showing: Showing): void {
+    const torn = this.status(aura, e, 'scramble', showing, 14, () =>
       this.layCopies(aura.model, 'shell', GLITCH_COLORS),
     );
-    const glitch = Math.floor(t * GLITCH_RATE);
+    const glitch = Math.floor(showing.t * GLITCH_RATE);
     if (!torn || aura.glitch === glitch) return;
     aura.glitch = glitch;
     for (const copy of torn.obj.children)
@@ -804,14 +797,14 @@ export class AbilityFx {
   }
 
   /** Frozen: frost creeps over the hull, and icicles bristle out round it. */
-  private showFrozen(aura: Aura, e: Ship, t: number, dt: number, hidden: boolean): void {
-    const ice = this.status(aura, e, 'freeze', t, dt, 7, hidden, () => this.iceOver(aura.model));
+  private showFrozen(aura: Aura, e: Ship, showing: Showing): void {
+    const ice = this.status(aura, e, 'freeze', showing, 7, () => this.iceOver(aura.model));
     if (!ice) return;
     ice.mats[1].uniforms.uK.value = ice.level; // the frost grows in as the layer fades in, and shrinks as it fades out
     const spikes = ice.obj.children[0];
     spikes.scale.setScalar(2.5 * (0.6 + 0.4 * ice.level));
     spikes.rotation.z = -e.angle; // level on screen, however the ship came to be facing
-    if (e.status.freeze > 0) this.shedIceDust(aura, e, dt);
+    if (e.status.freeze > 0) this.shedIceDust(aura, e, showing.dt);
   }
 
   private iceOver(model: AuraModel): Omit<Layer, 'level'> {
@@ -834,13 +827,13 @@ export class AbilityFx {
       const a = Math.random() * FULL_TURN,
         x = e.x + Math.cos(a) * r * 0.8,
         y = e.y + Math.sin(a) * r * 0.8;
-      this.spawn(x, y, 1, STATUS_COLORS.freeze, 25, 0.5, e.vx, e.vy);
+      this.spawn({ x, y }, 1, STATUS_COLORS.freeze, 25, 0.5, e);
     }
   }
 
   /** Shut down: the hull goes dark, and arcs sputter on it (the renderer adds the sparks). */
-  private showShutDown(aura: Aura, e: Ship, t: number, dt: number, hidden: boolean): void {
-    const dark = this.status(aura, e, 'shutdown', t, dt, 18, hidden, () => {
+  private showShutDown(aura: Aura, e: Ship, showing: Showing): void {
+    const dark = this.status(aura, e, 'shutdown', showing, 18, () => {
       const paint = hullMaterial('dead', '#0a0a10');
       aura.blackout = coverHull(aura.model, paint);
       // In step with each mesh it covers, some of which are drawn late, and under the flash of a hit.
@@ -870,9 +863,9 @@ export class AbilityFx {
     this.showBurn(aura, e, look === 'burn', t, dt);
     this.showHolo(aura, e, look === 'holo', t, dt);
     this.showHalt(aura, e, look === 'halt', t, dt);
-    this.showStatuses(aura, e, t, dt, hidden);
+    this.showStatuses(aura, e, { t, dt, hidden });
     this.showSpool(aura, e, t, dt);
-    this.showShield(aura, e, t, dt, hidden);
+    this.showShield(aura, e, { t, dt, hidden });
     this.showSideShields(aura, e, t, dt);
     this.showCloakHaze(aura, e, t, dt, revealed);
     this.fadeHullFlash(aura, t, dt);
@@ -925,7 +918,10 @@ export class AbilityFx {
       side = Math.random() < 0.5 ? 1 : -1;
     const x = e.x + (c * 1.0 - sn * 0.8 * side) * r,
       y = e.y + (sn * 1.0 + c * 0.8 * side) * r;
-    this.spawn(x, y, 1, color, 40, 0.35, e.vx - c * 120 - sn * side * 60, e.vy - sn * 120 + c * side * 60);
+    this.spawn({ x, y }, 1, color, 40, 0.35, {
+      vx: e.vx - c * 120 - sn * side * 60,
+      vy: e.vy - sn * 120 + c * side * 60,
+    });
   }
 
   /** Afterburner: longer flames with shock diamonds in them. */
@@ -1010,12 +1006,12 @@ export class AbilityFx {
         v = d / 0.35;
       const x = e.x + Math.cos(a) * d,
         y = e.y + Math.sin(a) * d;
-      this.spawn(x, y, 1, color, 5, 0.3, e.vx - Math.cos(a) * v, e.vy - Math.sin(a) * v);
+      this.spawn({ x, y }, 1, color, 5, 0.3, { vx: e.vx - Math.cos(a) * v, vy: e.vy - Math.sin(a) * v });
     }
   }
 
   /** Shield: a hex-lattice bubble that pops up, flickers as it runs out, and flares when hit. */
-  private showShield(aura: Aura, e: Ship, t: number, dt: number, hidden: boolean): void {
+  private showShield(aura: Aura, e: Ship, { t, dt, hidden }: Showing): void {
     const { model } = aura,
       up = e.alive && e.shield > 0;
     model.shield.visible = false;

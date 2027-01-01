@@ -14,6 +14,8 @@ const loaded = loadConfig(readJson),
 const NO_ROCKS = { rocks: { ...spec.rocks, first: 999 } };
 type Box = { left: number; top: number; width: number; height: number };
 
+const WINDOW = { width: 1600, height: 900, taken: [] };
+
 /** A rock flies at the ship from far off. `spot`: where its seconds go in a view this high (`h`), around the ship. */
 function marked() {
   const w = fight({ change: NO_ROCKS }),
@@ -22,7 +24,7 @@ function marked() {
     a = rockAt(w, 1000),
     [one] = incoming(w),
     view = (h: number, x = e.x, y = e.y) => ({ x, y, h });
-  const spot = (h: number, taken: Box[] = []) => markSpot(arena, view(h), one, 1600, 900, taken)!;
+  const spot = (h: number, taken: Box[] = []) => markSpot(arena, view(h), one, { ...WINDOW, taken })!;
   return { arena, e, a, one, view, spot };
 }
 
@@ -58,7 +60,7 @@ test('the seconds move further in if something is there on the page', () => {
 test('a rock of whose path nothing is in view has no seconds', () => {
   const { arena, e, a, one, view } = marked();
   assert.equal(
-    markSpot(arena, view(400, e.x - arena.dx(e, a) * 1.2, e.y - arena.dy(e, a) * 1.2 + 600), one, 1600, 900),
+    markSpot(arena, view(400, e.x - arena.dx(e, a) * 1.2, e.y - arena.dy(e, a) * 1.2 + 600), one, WINDOW),
     null,
   );
 });
@@ -79,9 +81,7 @@ function screen() {
       arena,
       view,
       { asteroid: rock, seconds: 5, path: points.map(([x, y]) => at(x, y)) },
-      1600,
-      900,
-      taken,
+      { ...WINDOW, taken },
       sides,
     );
   return { mark };
@@ -184,7 +184,7 @@ function together(...paths: [number, number][][]) {
       seconds: 5,
       path: path.map(([x, y]) => ({ x: x - 800, y: 450 - y })),
     }));
-  return markSpots(w.arena, { x: 0, y: 0, h: 900 }, rocks, 1600, 900, [CLOCK], new WeakMap());
+  return markSpots(w.arena, { x: 0, y: 0, h: 900 }, rocks, { ...WINDOW, taken: [CLOCK] }, new WeakMap());
 }
 
 test('an arrow stays at the edge where its path comes in, whatever other seconds are on that path', () => {

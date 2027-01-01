@@ -6,6 +6,7 @@
 //    puff of grey smoke, glinting with shrapnel while it hangs.
 //  - fire: a lick of the burning trail a hot exhaust leaves.
 
+import type { Point } from '../../sim/space/motion.ts';
 import * as THREE from 'three';
 import { NOISE } from './fields.ts';
 import { sendFirst } from '../particle-pool.ts';
@@ -18,6 +19,12 @@ interface Look {
   color: THREE.Color;
   seed: number;
   turn: Radians;
+}
+/** Where a cloud is, and how large. */
+interface Cloud extends Point {
+  radius: number;
+  /** Tells it from others. */
+  id: number;
 }
 /** How it is now. `age`: in seconds, and not the match clock, so it looks the same at any point in a match. */
 interface Moment {
@@ -261,8 +268,8 @@ export class Clouds {
     for (const b of this.all) b.clear();
   }
 
-  /** `id`: tells it from others. `age`: seconds since it burst. `life`: 0 then, 1 at its end. */
-  flak(x: number, y: number, radius: number, color: THREE.Color, id: number, age: number, life: number): void {
+  /** `age`: seconds since it burst. `life`: 0 then, 1 at its end. */
+  flak({ x, y, radius, id }: Cloud, color: THREE.Color, age: number, life: number): void {
     const look = { color, seed: (id % 89) * 1.71, turn: radians((id % 13) * 0.48) },
       reach = radius * FLAK_EXTENT;
     // Bursts to full size almost at once, then thins out and fades.
@@ -277,7 +284,7 @@ export class Clouds {
   }
 
   /** As with `flak`. */
-  fire(x: number, y: number, radius: number, color: THREE.Color, id: number, age: number, life: number): void {
+  fire({ x, y, radius, id }: Cloud, color: THREE.Color, age: number, life: number): void {
     this.flames.add(
       x,
       y,

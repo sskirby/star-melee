@@ -48,7 +48,13 @@ async function flyRound(
     const version = e.rounds.indexOf(countingRound(e)!) + 1;
     e.messages.push({
       role: 'user',
-      content: report(e.rounds.at(-1)!, round, mine, me, (n) => everybody[n].name, disqualified.includes(me), version),
+      content: report(e.rounds.at(-1)!, round, {
+        results: mine,
+        pilot: me,
+        foe: (n) => everybody[n].name,
+        disqualified: disqualified.includes(me),
+        flown: version,
+      }),
     });
     noteWhetherItFlies(e, mine, me, disqualified);
     e.asked = true;

@@ -2,7 +2,7 @@
 // pick, and the ratings. The fight itself: src/pages/shared/arena-player.ts.
 
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ARENA_PILOTS, RATED, WATCHED, type ArenaPilot } from '../ai/arena-results.ts';
 import { ArenaPlayer } from './shared/arena-player.ts';
@@ -84,37 +84,11 @@ function Page({
 }) {
   const [pair, setPair] = useState(() => asked(fights)),
     [turn, setTurn] = useState(0);
-  const [, redraw] = useReducer((n: number) => n + 1, 0);
-  const player = useRef<ArenaPlayer>(null),
-    canvas = useRef<HTMLCanvasElement>(null),
+  const canvas = useRef<HTMLCanvasElement>(null),
     stage = useRef<HTMLDivElement>(null);
   const theirs = between(fights, pair),
     fight = theirs[turn % theirs.length];
-
-  useLayoutEffect(() => {
-    let p: ArenaPlayer;
-    try {
-      p = new ArenaPlayer(canvas.current!, config);
-    } catch (err) {
-      fail(err);
-      return;
-    } // (no WebGL. What an effect throws, nobody else catches.)
-    player.current = window.arenaPlayer = p;
-    p.onChange = redraw;
-    p.onFrame = () => showFrame(p, stage.current!, p.fight!.seats[0] === wanted.current[0]);
-    p.start();
-  }, [config, fail]);
-  // (Whoever is picked on the left is on the left, wherever they sit in the fight.)
-  const wanted = useRef(pair);
-  useEffect(() => {
-    wanted.current = pair;
-    const calm = turn === 0 && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    player.current?.show(
-      fight,
-      fight.seats.map((id) => pilot(id).skill),
-      calm,
-    );
-  }, [fight, pair, turn]);
+  const player = useArenaPlayer({ canvas, stage, config, fail }, { fight, pair, calmly: turn === 0 });
 
   const watch = (next: Pair, scroll = false) => {
     setPair(next);
@@ -129,38 +103,19 @@ function Page({
   const { playerColors } = config.game.render,
     seatOf = (side: number) => (fight.seats[0] === pair[0] ? side : 1 - side);
   const colors = [0, 1].map((side) => playerColors[seatOf(side)]);
-  const { current: p } = player,
-    ship = config.ships.find((s) => s.id === fight.ship)!;
+  const ship = config.ships.find((s) => s.id === fight.ship)!;
   return (
     <main className="mx-auto max-w-6xl px-4 pb-16">
       <Header />
-      {/* (On an upright phone the names and buttons are above and below the arena: over it, they would hide the ships.) */}
-      <div
-        ref={stage}
-        id="stage"
-        className="relative w-full overflow-hidden rounded-lg border border-line bg-black max-sm:flex max-sm:flex-wrap sm:aspect-video sm:max-h-[74vh]"
-      >
-        <div className="relative w-full max-sm:order-1 max-sm:aspect-4/3 max-sm:max-h-[60vh] sm:absolute sm:inset-0">
-          <canvas
-            ref={canvas}
-            className="absolute inset-0 block"
-            aria-label={`${pilot(pair[0]).name} against ${pilot(pair[1]).name}, both in ${ship.name}`}
-            role="img"
-          />
-          {p?.ended && (
-            <p
-              id="outcome"
-              className="pointer-events-none absolute inset-x-0 top-1/2 m-0 -translate-y-1/2 text-center text-3xl font-bold [text-shadow:0_2px_12px_var(--color-black)]"
-            >
-              {outcome(p.winner, fight)}
-            </p>
-          )}
-        </div>
-        {[0, 1].map((side) => (
-          <PilotCard key={side} id={pair[side]} side={side} seat={seatOf(side)} color={colors[side]} />
-        ))}
-        <Controls player={p} fight={fight} />
-      </div>
+      <Stage
+        player={player}
+        fight={fight}
+        pair={pair}
+        ship={ship.name}
+        seatOf={seatOf}
+        colors={colors}
+        refs={{ canvas, stage }}
+      />
       <div className="grid gap-x-10 gap-y-8 pt-7 md:grid-cols-[3fr_2fr]">
         <section>
           <h1 className="m-0 mb-2.5 text-4xl leading-tight max-sm:text-3xl">AI models wrote these pilots</h1>
@@ -188,6 +143,95 @@ function Page({
       />
     </main>
   );
+}
+
+/** The arena with the fight in it, and its pilots and buttons round it. */
+const Stage = ({
+  player,
+  fight,
+  pair,
+  ship,
+  seatOf,
+  colors,
+  refs,
+}: {
+  player: ArenaPlayer | null;
+  fight: SavedFight;
+  pair: Pair;
+  ship: string;
+  seatOf: (side: number) => number;
+  colors: string[];
+  refs: Pick<PlayedIn, 'canvas' | 'stage'>;
+}) => (
+  // (On an upright phone the names and buttons are above and below the arena: over it, they would hide the ships.)
+  <div
+    ref={refs.stage}
+    id="stage"
+    className="relative w-full overflow-hidden rounded-lg border border-line bg-black max-sm:flex max-sm:flex-wrap sm:aspect-video sm:max-h-[74vh]"
+  >
+    <div className="relative w-full max-sm:order-1 max-sm:aspect-4/3 max-sm:max-h-[60vh] sm:absolute sm:inset-0">
+      <canvas
+        ref={refs.canvas}
+        className="absolute inset-0 block"
+        aria-label={`${pilot(pair[0]).name} against ${pilot(pair[1]).name}, both in ${ship}`}
+        role="img"
+      />
+      {player?.ended && (
+        <p
+          id="outcome"
+          className="pointer-events-none absolute inset-x-0 top-1/2 m-0 -translate-y-1/2 text-center text-3xl font-bold [text-shadow:0_2px_12px_var(--color-black)]"
+        >
+          {outcome(player.winner, fight)}
+        </p>
+      )}
+    </div>
+    {[0, 1].map((side) => (
+      <PilotCard key={side} id={pair[side]} side={side} seat={seatOf(side)} color={colors[side]} />
+    ))}
+    <Controls player={player} fight={fight} />
+  </div>
+);
+
+interface PlayedIn {
+  canvas: RefObject<HTMLCanvasElement | null>;
+  stage: RefObject<HTMLDivElement | null>;
+  config: Config;
+  /** Is told why there can be no player. */
+  fail: (err: unknown) => void;
+}
+
+/** What plays the fights on the page. It shows this `fight` of a `pair`: `calmly`, with its first picture standing still for whoever wants little to move. */
+function useArenaPlayer(
+  { canvas, stage, config, fail }: PlayedIn,
+  { fight, pair, calmly }: { fight: SavedFight; pair: Pair; calmly: boolean },
+): ArenaPlayer | null {
+  const [, redraw] = useReducer((n: number) => n + 1, 0);
+  const player = useRef<ArenaPlayer>(null);
+  useLayoutEffect(() => {
+    let p: ArenaPlayer;
+    try {
+      p = new ArenaPlayer(canvas.current!, config);
+    } catch (err) {
+      fail(err);
+      return;
+    } // (no WebGL. What an effect throws, nobody else catches.)
+    player.current = window.arenaPlayer = p;
+    p.onChange = redraw;
+    p.onFrame = () => showFrame(p, stage.current!, p.fight!.seats[0] === wanted.current[0]);
+    p.start();
+  }, [config, fail]);
+  // (Whoever is picked on the left is on the left, wherever they sit in the fight.)
+  const wanted = useRef(pair);
+  useEffect(() => {
+    wanted.current = pair;
+    const calm = calmly && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    player.current?.show(
+      fight,
+      fight.seats.map((id) => pilot(id).skill),
+      calm,
+    );
+  }, [fight, pair, calmly]);
+  return player.current;
 }
 
 /** Over the arena, the name of a pilot and how their ship does. `seat`: theirs in the fight. */

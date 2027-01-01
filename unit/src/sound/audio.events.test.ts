@@ -298,7 +298,7 @@ test('a missile that burns up in a flare has a sound of its own', () => {
 /** How long the synth makes a layer that lasts "time", for an event with this much time left. */
 const timeLayerLasts = (time: number): number =>
   Synth.prototype.voice.call(
-    { note: (_v: unknown, _out: unknown, t0: number, dur: number) => t0 + dur } as unknown as Synth,
+    { note: (_v: unknown, _out: unknown, tone: { t0: number; dur: number }) => tone.t0 + tone.dur } as unknown as Synth,
     { duration: 'time' },
     null as never,
     0,
@@ -344,7 +344,8 @@ function fadesFrom(layer: Voice, dur: number): number {
   };
   const node = { gain, connect: (to: unknown) => to };
   const synth = { ctx: { createGain: () => node }, build: () => ({ node, sources: [] }), place: () => node };
-  Synth.prototype.note.call(synth as unknown as Synth, layer, node as unknown as AudioNode, 0, dur, 1, 0);
+  const how = { t0: 0, dur, vol: 1, detune: 0, filterK: 1 };
+  Synth.prototype.note.call(synth as unknown as Synth, layer, node as unknown as AudioNode, how);
   return full;
 }
 const roar = shipped.sounds!.jetBlast.layers!,

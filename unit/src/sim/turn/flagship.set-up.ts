@@ -73,7 +73,7 @@ export function facing({
   return { w, s, b, e, part: (name: PartName) => w.parts.find((p) => p.name === name)! };
 }
 export const beat = (w: Fight, ship: Fight['ships'][number]) => {
-  damage(w, ship, 1000, ship.x, ship.y);
+  damage(w, ship, 1000);
   w.step([{}]);
 };
 

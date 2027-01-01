@@ -100,23 +100,17 @@ export function kick(e: Moving, nx: number, ny: number, amount: number): void {
   e.vy += ny * amount;
 }
 
-/**
- * Move two bodies `distance` further apart along (nx, ny), which points from a
- * to b: a goes back by its share of the distance and b forward by its own.
- * A negative distance draws them together.
- */
+/** Move two bodies further apart by (dx, dy), which points from a to b: a goes back by its share of it and b forward by its own. If it points from b to a, it draws them together. */
 export function moveApart(
   arena: Arena,
   a: Moving,
   b: Moving,
-  nx: number,
-  ny: number,
-  distance: number,
-  shareA: number,
-  shareB: number,
+  dx: number,
+  dy: number,
+  [shareA, shareB]: readonly [number, number],
 ): void {
-  arena.shift(a, -nx * distance * shareA, -ny * distance * shareA);
-  arena.shift(b, nx * distance * shareB, ny * distance * shareB);
+  arena.shift(a, -dx * shareA, -dy * shareA);
+  arena.shift(b, dx * shareB, dy * shareB);
 }
 
 /**

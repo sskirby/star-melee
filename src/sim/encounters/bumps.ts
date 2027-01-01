@@ -59,16 +59,12 @@ function crashOnSolidBody(world: World, s: Ship, body: SolidBody, speed: number)
   const pl = world.game.centralBody;
   s.centralBodyHitCooldown = 0.4;
   if (body.kind === 'centralBody' && isChanging(world)) return; // (the body may have grown into it)
-  damageShip(
-    world,
-    s,
-    Math.max(pl.minDamage, Math.round(speed * pl.damagePerSpeed)),
-    s.x,
-    s.y,
-    body.kind === 'well'
-      ? { what: 'singularity', speed }
-      : { what: 'centralBody', speed, name: world.theme.centralBody.name },
-  );
+  damageShip(world, s, Math.max(pl.minDamage, Math.round(speed * pl.damagePerSpeed)), {
+    crash:
+      body.kind === 'well'
+        ? { what: 'singularity', speed }
+        : { what: 'centralBody', speed, name: world.theme.centralBody.name },
+  });
   world.emit({ type: 'impact', x: s.x, y: s.y, color: '#ffffff' });
 }
 
@@ -93,13 +89,13 @@ function ramShip(world: World, s: Ship, other: Ship, amount: number): void {
 function lastBlow(world: World, s: Ship, other: Ship): void {
   const amount = s.alive ? 0 : Math.max(0, ...abilitiesOfType(s.cfg, 'buff').map((ab) => ab.kamikaze));
   if (!amount || !other.alive) return;
-  damageShip(world, other, amount, s.x, s.y, null, BLAST, true, s);
+  damageShip(world, other, amount, { at: s, by: BLAST, from: s, past: true });
   world.emit({ type: 'ram', id: s.id, x: other.x, y: other.y });
 }
 
 /** What a ship loses by running into another (or a platform, which is nobody's). */
 const knock = (world: World, s: Ship, amount: number, from: Ship | null): void =>
-  damageShip(world, s, amount, s.x, s.y, null, undefined, false, from);
+  damageShip(world, s, amount, { from });
 
 /** Ships bump each other; a ramming buff deals its damage and is spent. */
 export function shipsBump(world: World, ships: Ship[]): void {
@@ -180,7 +176,7 @@ export function asteroidsBump(world: World, ships: Ship[], asteroids: Asteroid[]
       if (ram && sp >= world.game.collisions.minDamageSpeed)
         damageAsteroid(world, a, ram + dmg); // a ramming prow smashes asteroids unharmed
       else if (dmg) {
-        if (!taken) damageShip(world, s, dmg, s.x, s.y, { what: 'asteroid', speed: sp });
+        if (!taken) damageShip(world, s, dmg, { crash: { what: 'asteroid', speed: sp } });
         damageAsteroid(world, a, dmg);
       }
     }
@@ -239,7 +235,7 @@ function shipHitsStructure(world: World, s: Ship, p: Platform | Transport | Part
   if (!dmg) return;
   const ram = s.side === p.side ? 0 : ramDamage(world, s, p);
   if (ram) {
-    world.damage(p, ram + dmg, p.x, p.y, s);
+    world.damage(p, ram + dmg, { from: s });
     spendRam(s);
     world.emit({ type: 'ram', id: s.id, x: p.x, y: p.y });
   } else if (!by) knock(world, s, dmg, null);
@@ -266,7 +262,7 @@ export function dronesBump(world: World, asteroids: Asteroid[]): void {
     const at = rammedTransport(world, d);
     if (at) {
       destroyDrone(world, d, true);
-      world.damage(at, d.ab.damage, d.x, d.y, d.owner);
+      world.damage(at, d.ab.damage, { at: d, from: d.owner });
       continue;
     }
     for (const a of inTheWay)

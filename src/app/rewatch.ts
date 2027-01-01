@@ -172,7 +172,7 @@ export class Rewatch {
     this.g.acc = 0;
     this.g.showHands(replay.at);
     if (this.reel) this.g.renderer.followed = this.seat;
-    this.g.renderer.updateCamera(world, 0, true);
+    this.g.renderer.updateCamera(world, 'at once');
     if (!this.reel && !replay.held) this.waitAtEnd();
     return false;
   }

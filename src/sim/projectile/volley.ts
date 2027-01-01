@@ -76,27 +76,31 @@ function toEnemy(world: World, s: Ship): Radians {
   return t ? world.arena.bearing(s, t) : s.angle;
 }
 
-/** Fire one volley. `volleysBefore` counts those of its salvo before this one. */
-export function fireProjectiles(
-  world: World,
-  s: Ship,
-  ab: ProjectileAbility,
-  mult = 1,
-  size = 1,
-  volleysBefore = 0,
-  lifetime = projectileLifetime(s, ab),
-): void {
+/** How the projectiles of a volley differ from what the ability says. */
+interface Volley {
+  /** Damage multiplier. */
+  mult: number;
+  /** How many times as big as usual. */
+  size: number;
+  /** Seconds they fly. */
+  lifetime: number;
+  /** How many volleys of its salvo came before this one. */
+  volleysBefore: number;
+}
+
+/** Fire one volley. */
+export function fireProjectiles(world: World, s: Ship, ab: ProjectileAbility, how: Partial<Volley> = {}): void {
+  const volley: Volley = { mult: 1, size: 1, lifetime: projectileLifetime(s, ab), volleysBefore: 0, ...how };
   if (ab.spawnAt === 'enemy') {
-    beamIn(world, s, ab, mult, lifetime);
+    beamIn(world, s, ab, volley.mult, volley.lifetime);
     return;
   }
   if (ab.orbit) {
-    sendCircling(world, s, ab, mult, lifetime);
+    sendCircling(world, s, ab, volley.mult, volley.lifetime);
     return;
   }
   const projectiles: Projectile[] = [];
-  for (const launch of layOutVolley(world, s, ab, mult, size, volleysBefore, lifetime))
-    projectiles.push(spawnProjectile(world, s, launch));
+  for (const launch of layOutVolley(world, s, ab, volley)) projectiles.push(spawnProjectile(world, s, launch));
   if (ab.recoil && ab.mass) recoil(world, s, projectiles, ab);
 }
 
@@ -125,10 +129,7 @@ function* layOutVolley(
   world: World,
   s: Ship,
   ab: ProjectileAbility,
-  mult: number,
-  size: number,
-  volleysBefore: number,
-  lifetime: number,
+  { mult, size, lifetime, volleysBefore }: Volley,
 ): Generator<ProjectileLaunch> {
   const swivel = swivelled(s, ab, volleysBefore);
   const ahead = ab.aimsItself ? toEnemy(world, s) : s.angle;

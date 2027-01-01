@@ -14,7 +14,7 @@ import { applyStatus } from '../ship/status.ts';
 import { shootDown } from '../projectile/hits.ts';
 import { destroyDrone } from '../drone/drone.ts';
 import { BEAM, solidBodyBetween, hostileProjectiles } from './beam.ts';
-import type { ArcSource, BeamSpec } from './beam.ts';
+import type { ArcSource, BeamSpec, Stretch } from './beam.ts';
 
 /** How far lightning leaps from one thing to another: from hull to hull. */
 export const arcGap = (world: World, from: Point & { r: number }, to: Point & { r: number }): number =>
@@ -31,8 +31,7 @@ export function chainArc(
   from: ArcSource,
   ab: BeamSpec,
   dmg: number,
-  met: Set<number>,
-  dodged: ReadonlySet<number>,
+  { met, dodged }: Pick<Stretch, 'met' | 'dodged'>,
 ): void {
   let last: Point = from;
   for (const next of arcs(world, s, from, ab.chain!, [...dodged, ...met])) {
@@ -72,7 +71,7 @@ function strikeByArc(world: World, s: Ship, hit: Target | Asteroid | Projectile,
       if (hit.alive) destroyDrone(world, hit, true);
     } else if (hit.kind === 'asteroid') damageAsteroid(world, hit, dmg);
     else {
-      world.damage(hit, dmg, x, y, s, BEAM);
+      world.damage(hit, dmg, { at: { x, y }, by: BEAM, from: s });
       applyStatus(world, hit, ab.status, ab.color);
     }
   });

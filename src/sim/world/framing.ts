@@ -241,9 +241,12 @@ function noFasterPast(along: Point, step: Point, most: number): Point {
   return { x: along.x + past.x, y: along.y + past.y };
 }
 
+/** The seconds in which a view eases toward what it should show, or that it gets there at once. */
+export type Elapsed = number | 'at once';
+
 /**
- * Ease a camera's view `dt` seconds toward these ships (framed), or, with
- * none, toward the whole arena where it is: all the way at once when `snap`.
+ * Ease a camera's view toward these ships (framed), or, with
+ * none, toward the whole arena where it is.
  * The view's centre is kept inside the arena.
  *
  * The centre moves along with the ships, and past them no faster than cam.swingSpeed: when the short way between them
@@ -257,8 +260,7 @@ export function follow(
   ships: readonly Framed[],
   cam: CameraConfig,
   aspect: number,
-  dt: number,
-  snap = false,
+  dt: Elapsed,
 ): void {
   if (Number.isNaN(aspect)) return; // a window of no size has nothing to show, and the view could never ease back from it
   let { shiftX = 0, shiftY = 0 } = view;
@@ -270,16 +272,16 @@ export function follow(
     shiftY: 0,
     ways: undefined,
   };
-  const k = snap ? 1 : shareClosed(cam.followSpeed, dt);
+  const k = shareMoved(cam, dt);
   let step = { x: arena.shortX(frame.x - middle.x) * k, y: arena.shortY(frame.y - middle.y) * k };
-  if (!snap && k) step = noFasterPast(drift(arena, view.places ?? [], ships, dt), step, cam.swingSpeed * dt);
+  if (dt !== 'at once' && k) step = noFasterPast(drift(arena, view.places ?? [], ships, dt), step, cam.swingSpeed * dt);
   shiftX += (frame.shiftX - shiftX) * k;
   shiftY += (frame.shiftY - shiftY) * k;
   // Keep the camera centre inside the arena so the nine copies always cover the view.
   view.x = arena.shortX(middle.x + step.x + shiftX);
   view.y = arena.shortY(middle.y + step.y + shiftY);
   // (The same rule for every window shape, or one could see past the views of Sight.)
-  if (snap || !view.h) view.h = frame.height;
+  if (dt === 'at once' || !view.h) view.h = frame.height;
   else {
     const hold = heightToHold(arena, view, ships, cam, aspect);
     view.h = Math.min(
@@ -293,17 +295,20 @@ export function follow(
   view.places = ships.filter((s) => s.alive).map(({ id, x, y }) => ({ id, x, y }));
 }
 
+/** How much of the way to what it follows a camera goes. */
+const shareMoved = (cam: CameraConfig, dt: Elapsed): number =>
+  dt === 'at once' ? 1 : shareClosed(cam.followSpeed, dt);
+
 /** Ease a player's camera toward the ships of a world: round the arena the same way as the simulation's own cameras (World.sight). */
 export function followWorld(
   view: View,
   world: FramedWorld & Pick<World, 'arena' | 'sight'>,
   cam: CameraConfig,
   aspect: number,
-  dt: number,
-  snap = false,
+  dt: Elapsed,
 ): void {
   view.ways = world.sight.wide.ways;
-  follow(view, world.arena, framed(world), cam, aspect, dt, snap);
+  follow(view, world.arena, framed(world), cam, aspect, dt);
 }
 
 /** How much faster than cam.swingSpeed a player's view in a duel is shifted off the view of everyone to keep their ship in it, on a window too small for both ships. */
@@ -362,22 +367,20 @@ export class OwnView implements View {
   private mine: (Place & { jumped: boolean }) | undefined;
 
   /**
-   * Look at `all`, staying with `own` (nothing, for one who only watches: then it is all of it). In a duel (no `crowd`) it is
+   * Look at the view of everyone (`all`), staying with the player's `own` ship (nothing, for one who only watches: then it is all of it). In a duel (no `crowd`) it is
    * all of it too, but shifted as far as it takes to have `own` in it, where the window is too small for both.
    */
   update(
-    all: View,
+    { all, own, crowd = true }: { all: View; own: (Point & { id: number; r: number }) | undefined; crowd?: boolean },
     arena: Arena,
-    own: (Point & { id: number; r: number }) | undefined,
     cam: CameraConfig,
     aspect: number,
-    dt: number,
-    snap = false,
-    crowd = true,
+    dt: Elapsed,
   ): void {
     if (Number.isNaN(aspect)) return; // (as in `follow`)
     const ship = crowd ? own : undefined,
-      k = snap ? 1 : shareClosed(cam.followSpeed, dt),
+      snap = dt === 'at once',
+      k = shareMoved(cam, dt),
       height = ship ? Math.min(all.h, cam.maxViewHeight) : all.h;
     const same = !snap && ship?.id === this.held;
     if (snap || !this.h) this.h = height;
@@ -470,21 +473,20 @@ export interface Sight {
 /** Views for a fight that is just starting, snapped onto the ships as the camera is. */
 export function newSight(arena: Arena, ships: readonly Framed[], cam: CameraConfig): Sight {
   const sight = { wide: { x: 0, y: 0, h: 0 }, square: { x: 0, y: 0, h: 0 } };
-  followSight(sight, arena, ships, cam, 0, true);
+  followSight(sight, arena, ships, cam, 'at once');
   return sight;
 }
 
-/** Ease the views `dt` seconds toward these ships (framed), as the players' cameras do. */
+/** Ease the views toward these ships (framed), as the players' cameras do. */
 export function followSight(
   sight: Sight,
   arena: Arena,
   ships: readonly Framed[],
   cam: CameraConfig,
-  dt: number,
-  snap = false,
+  dt: Elapsed,
 ): void {
-  follow(sight.wide, arena, ships, cam, WIDEST, dt, snap);
-  follow(sight.square, arena, ships, cam, SQUAREST, dt, snap);
+  follow(sight.wide, arena, ships, cam, WIDEST, dt);
+  follow(sight.square, arena, ships, cam, SQUAREST, dt);
 }
 
 /**

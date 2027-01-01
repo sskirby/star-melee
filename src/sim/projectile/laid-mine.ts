@@ -17,5 +17,5 @@ export function setOffMine(world: World, p: Projectile): void {
   p.alive = false;
   world.emit({ type: 'explosion', x: p.x, y: p.y, size: p.triggerRadius, color: p.color, debris: true, what: 'mine' });
   const caught = world.hostileTargets(p.owner).filter((u) => world.arena.distance(p, u) < p.triggerRadius + u.r);
-  for (const u of oncePerHull(world, p, caught)) world.damage(u, p.damage, p.x, p.y, p.owner, undefined, true);
+  for (const u of oncePerHull(world, p, caught)) world.damage(u, p.damage, { at: p, from: p.owner, past: true });
 }

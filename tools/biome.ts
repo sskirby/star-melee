@@ -8,6 +8,7 @@ const BIOME = fileURLToPath(new URL('../node_modules/@biomejs/biome/bin/biome', 
 
 /** What to do about each rule that is on. One without a line here is reported in Biome's words. */
 const ADVICE: Record<string, string> = {
+  noExcessiveLinesPerFunction: 'more than 60 lines: give a step of it a function with a name that says what it does',
   noParameterAssign: 'give the new value a name of its own: a parameter keeps what the caller gave',
   noNestedTernary: 'write an early return in a function with a name, or name the inner choice first',
   noNegationElse: 'put the positive case first',
@@ -15,6 +16,7 @@ const ADVICE: Record<string, string> = {
     'take out the parameter, or start its name with _ if what calls the function needs it there',
   noUnusedImports: 'take out the import, which nothing uses',
   noUnusedVariables: 'take it out, as nothing uses it',
+  useMaxParams: 'more than six parameters: give those that belong together a type of their own',
 };
 
 export interface BiomeFault {

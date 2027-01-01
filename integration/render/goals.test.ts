@@ -91,7 +91,7 @@ async function wreck() {
   unhurt(w.ships);
   play(k, 1);
   const view = k.renderer.views.get(h.id) as WreckView,
-    look = () => k.renderer.updateCamera(w, 1, true),
+    look = () => k.renderer.updateCamera(w, 'at once'),
     gates = w.gates.map((g) => (k.renderer.views.get(g.id) as GateView).portal.mesh);
   return { k, w, h, me, other, pointed, view, look, gates };
 }
@@ -182,7 +182,7 @@ async function twoTransports() {
   assert.equal(w.transports.length, 2);
   const look = (x: number, y: number) => {
     for (const s of w.ships) put(s, x, y);
-    k.renderer.updateCamera(w, 1, true);
+    k.renderer.updateCamera(w, 'at once');
   };
   return { w, look, pointed, color: missions.convoys.color };
 }
@@ -269,7 +269,7 @@ async function flagship() {
   const viewOf = (id: number) => k.renderer.views.get(id)!,
     hull = () => shownMeshes(k.renderer.shipView(boss.id)!.hull);
   const flames = () => k.renderer.shipView(boss.id)!.model.flames.filter((f) => f.visible).length;
-  const shootOff = (name: string) => damage(w, part(name), 1000, boss.x, boss.y);
+  const shootOff = (name: string) => damage(w, part(name), 1000, { at: boss });
   return { p, k, w, boss, part, viewOf, hull, flames, shootOff, guarded: shownMeshes(viewOf(part('port').id).obj) };
 }
 const shieldUp = shared(flagship);
@@ -294,7 +294,7 @@ test("while the flagship's shield is up, the HUD says to beat its escorts, and a
   const { p, k, w, boss, part } = await shieldUp(),
     port = part('port');
   p.assertStarts('hold-clock', 'Shielded: beat its');
-  damage(w, port, 1, port.x, port.y);
+  damage(w, port, 1);
   k.renderer.abilityFx.handleEvents(w.events, w);
   const flare = k.renderer.abilityFx.auras.get(boss.id)!.layers.get('shield')!.mats[0].uniforms.uHit.value as number;
   assert.ok(flare > 0 && flare < 0.5, `${flare}`);
@@ -325,7 +325,7 @@ test('a part of the flagship that is shot off is gone from its hull, with its fl
     whole = hull();
   const girders = () => k.renderer.shipView(boss.id)!.hull.getObjectByName('girders')!.visible;
   assert.equal(flames(), 3);
-  damage(w, port, 1000, port.x, port.y);
+  damage(w, port, 1000);
   shootOff('engines');
   play(k, 2);
   assert.notEqual(hull(), whole);

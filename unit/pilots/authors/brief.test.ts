@@ -53,26 +53,22 @@ const fight = (seats: [number, number], points: number): Result => ({
 });
 /** The report to an author whose last answer was cut off, on a pilot that was disqualified: it sat first in one fight and second in the other. */
 const afterACutOffAnswer = () =>
-  report(
-    { code: null, cut: 'length', dollars: 0, written: 64_000 },
-    2,
-    [fight([0, 1], 1), fight([1, 0], 1)],
-    0,
-    () => 'easy',
-    true,
-    1,
-  );
+  report({ code: null, cut: 'length', dollars: 0, written: 64_000 }, 2, {
+    results: [fight([0, 1], 1), fight([1, 0], 1)],
+    pilot: 0,
+    foe: () => 'easy',
+    disqualified: true,
+    flown: 1,
+  });
 /** The report on a pilot that sat second, and whose code couldn't be loaded in the fight. */
 function withFaults(): string {
   const [bad, log] = [{ count: 1, first: 'at 0.0 s: oh', grounded: true }, ['mine']];
-  return report(
-    { code: 'x', cut: null, dollars: 0, written: 0 },
-    1,
-    [{ ...fight([1, 0], 1), faults: [NO_FAULTS, bad], logs: [['theirs'], log] }],
-    0,
-    () => 'easy',
-    false,
-  );
+  return report({ code: 'x', cut: null, dollars: 0, written: 0 }, 1, {
+    results: [{ ...fight([1, 0], 1), faults: [NO_FAULTS, bad], logs: [['theirs'], log] }],
+    pilot: 0,
+    foe: () => 'easy',
+    disqualified: false,
+  });
 }
 
 test('a report says when the last answer was cut off and its round lost, and whose fights it tells of', () => {
@@ -115,6 +111,7 @@ test("a report has nothing of the enemy's log, and no word of disqualification w
   assert.doesNotMatch(withFaults(), /theirs|disqualified/));
 
 test('a report says when an answer was refused', () => {
-  const said = report({ code: null, cut: 'refused', dollars: 0, written: 0 }, 1, [], 0, () => '', false);
+  const nothingFlown = { results: [], pilot: 0, foe: () => '', disqualified: false },
+    said = report({ code: null, cut: 'refused', dollars: 0, written: 0 }, 1, nothingFlown);
   assert.ok(said.includes('was refused. The round is lost.\n'), said);
 });

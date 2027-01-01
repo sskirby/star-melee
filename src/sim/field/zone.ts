@@ -30,7 +30,7 @@ function wearDown(world: World, z: Zone): void {
       acc = (z.acc[id] ?? 0) + z.dps * world.dt;
     const whole = Math.floor(acc);
     z.acc[id] = acc - whole;
-    if (whole > 0) world.damage(t, whole, t.x, t.y, z.owner);
+    if (whole > 0) world.damage(t, whole, { from: z.owner });
   }
 }
 
@@ -46,7 +46,7 @@ export function scorch(world: World, z: Zone): void {
       s.burnCooldown = BURN_EVERY;
     } else if (z.hit[t.id]) continue;
     z.hit[t.id] = true;
-    world.damage(t, z.damage, t.x, t.y, z.owner, FIRE);
+    world.damage(t, z.damage, { by: FIRE, from: z.owner });
   }
 }
 

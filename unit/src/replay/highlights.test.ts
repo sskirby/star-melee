@@ -106,7 +106,7 @@ function won(
   const { w, s, t } = duel('talon_interceptor', 'bastion_carrier'),
     log = new FightLog(w);
   s.crew = Math.max(1, Math.round(crewShare * s.crewMax));
-  w.damageShip(t, 999, t.x, t.y, null, s);
+  w.damageShip(t, 999, { from: s });
   const story = wonNow(w, log);
   story.losses[0].dealt = 30; // (or it would be a one-sided loss)
   set(w);
@@ -283,7 +283,7 @@ test('the crew that is out in boarding pods counts for a close call, as it does 
     log = new FightLog(w);
   boardersOut(w, s, t);
   s.crew = 1;
-  w.damageShip(t, 999, t.x, t.y, null, s);
+  w.damageShip(t, 999, { from: s });
   const story = wonNow(w, log);
   story.losses[0].dealt = 30;
   assert.deepEqual(kinds(story), []);
@@ -448,7 +448,7 @@ test('a ship that the host of an online match still had alive was not lost', () 
 
 test('a ship that the host of an online match lost in another way is noted as the host has it', () => {
   const { w, s, t, log } = logged();
-  w.damageShip(t, 999, t.x, t.y, null, s);
+  w.damageShip(t, 999, { from: s });
   log.look(2);
   t.crashedInto = { what: 'asteroid', speed: 400 };
   log.look(3);
@@ -480,9 +480,9 @@ test("the shot that destroys a ship is its owner's, from where the owner is", ()
 
 test('what ships cost each other is added up', () => {
   const { w, s, t, log } = logged();
-  w.damageShip(s, 3, s.x, s.y, null, t);
-  w.damageShip(t, 5, t.x, t.y, null, s);
-  w.damageShip(t, 999, t.x, t.y, null, s);
+  w.damageShip(s, 3, { from: t });
+  w.damageShip(t, 5, { from: s });
+  w.damageShip(t, 999, { from: s });
   log.look(1);
   assert.deepEqual([log.losses[0].dealt, log.losses[0].taken], [3, t.crewMax]);
 });
@@ -506,7 +506,7 @@ function corroded() {
 
 test('corrosion is the doing of whoever left it, not of whoever hit the ship last', () => {
   const { w, bloom, t, talon, log } = corroded();
-  w.damageShip(t, 1, t.x, t.y, null, talon);
+  w.damageShip(t, 1, { from: talon });
   t.crew = 1;
   hold(w, 3, [{}], bloom, t, talon);
   log.look(1);
@@ -529,7 +529,7 @@ test('a plain shot that hits a corroded ship does not take over the corrosion', 
 
 test("a mine or a crash is nobody's doing, even after an enemy's hit", () => {
   const { w, s, t, log } = logged();
-  w.damageShip(t, 1, t.x, t.y, null, s);
+  w.damageShip(t, 1, { from: s });
   w.damageShip(t, 999);
   log.look(1);
   assert.equal(log.losses[0].killer, null);
@@ -554,7 +554,7 @@ test('ships that ram each other to death have destroyed each other', () => {
 test('of two hits on one step, the kill is that of the one that took the last crew', () => {
   const { w, s, t, log } = logged();
   together(w, () => {
-    w.damageShip(t, 999, t.x, t.y, null, s);
+    w.damageShip(t, 999, { from: s });
     w.damageShip(t, 999);
   });
   log.look(1);
@@ -568,16 +568,16 @@ test('a hit by a partner is no kill', () => {
       { seed: 2 },
     ),
     log = new FightLog(w);
-  w.damageShip(w.ships[2], 999, 0, 0, null, w.ships[0]);
+  w.damageShip(w.ships[2], 999, { at: { x: 0, y: 0 }, from: w.ships[0] });
   log.look(1);
   assert.equal(log.losses[0].killer, null);
 });
 
 test('what a lost ship had fired still counts for it', () => {
   const { w, s, t, log } = logged();
-  w.damageShip(t, 999, t.x, t.y, null, s);
+  w.damageShip(t, 999, { from: s });
   log.look(1);
-  w.damageShip(s, 6, s.x, s.y, null, t);
+  w.damageShip(s, 6, { from: t });
   log.look(2);
   assert.equal(log.losses[0].dealt, 6);
 });
@@ -646,7 +646,7 @@ function noseOfAFlagship(t: Ship): Part {
 test('what a part of a flagship costs it is the doing of whoever destroyed the part', () => {
   const { w, s, t, log } = logged();
   const part = noseOfAFlagship(t);
-  damage(w, part, 5, t.x, t.y, s);
+  damage(w, part, 5, { at: t, from: s });
   log.look(1);
   assert.equal(log.losses[0]?.killer?.id, s.id);
 });
