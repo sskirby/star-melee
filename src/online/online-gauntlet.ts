@@ -9,7 +9,7 @@
 // a guest whose host is gone plays on alone, as the match lives with the host's page.
 
 import type { AIPilot } from '../ai/ai.ts';
-import { pilotsApart, type CoopRun } from '../gauntlet/coop.ts';
+import { pilotsApart, WINGMAN, type CoopRun } from '../gauntlet/coop.ts';
 import type { HostTicks } from './host-ticks.ts';
 import type { OnlineGame } from './online-game.ts';
 import type { Channel } from './net.ts';
@@ -22,9 +22,6 @@ import { countEvent } from '../telemetry/telemetry.ts';
 import { checkDuelResult, resultOf, type DuelResult } from '../fight-setup/teams.ts';
 import type { Input } from '../config/types.ts';
 import { isInt } from '../maths/util.ts';
-
-/** What the ship of a player who is gone is called while the computer flies it. */
-const WINGMAN = 'Computer wingman';
 
 /** Each session has one, though it may never play a gauntlet. */
 /** How long the host waits for the guest's page to say that it has the secret of a finished run, in ms. */

@@ -54,11 +54,15 @@ export function playCoopRun(
     if (!found) throw new Error('no such ship');
     return found;
   };
-  const held = [keys, partner.keys].map((text) => readKeys(text, MAX_RUN_STEPS)),
+  const { computer } = partner,
+    held = (computer ? [keys] : [keys, partner.keys]).map((text) => readKeys(text, MAX_RUN_STEPS)),
     chosen = [picks, partner.picks],
-    run = new CoopRun([ship, partner.ship].map(find), config, of?.seed ?? seed, of?.opponents.map(find));
+    run = new CoopRun([ship, partner.ship].map(find), config, of?.seed ?? seed, {
+      pairs: of?.opponents.map(find),
+      wingman: computer,
+    });
   const [{ length: steps }] = held;
-  if (held[1].length !== steps) throw new Error('the keys of one go on after those of the other');
+  if (held.some((of) => of.length !== steps)) throw new Error('the keys of one go on after those of the other');
   let step = 0,
     picked = 0;
   while (!run.over) {
@@ -80,6 +84,6 @@ export function playCoopRun(
     of: run.length,
     upgrades: own.upgrades,
     repairs: own.repairs,
-    partner: theirs,
+    partner: { ...theirs, ...(computer && { computer }) },
   };
 }

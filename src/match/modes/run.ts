@@ -183,10 +183,10 @@ export abstract class RunMode<
   protected crowdOf({ seats, teamFleets }: StopFight): PlayerPick[] | null {
     const { game } = this;
     return teamFleets
-      ? seats.map(({ side = 0, skill = 'normal' }) => ({
+      ? seats.map(({ side = 0, human = !side, skill = 'normal' }) => ({
           ...game.firstChoice(1),
           side,
-          human: !side,
+          human,
           skill,
           team: teamFleets[side].map((s) => s.id),
           filter: '',

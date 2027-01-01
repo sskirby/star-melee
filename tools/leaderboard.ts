@@ -18,6 +18,7 @@ import { appendFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmS
 import os from 'node:os';
 import path from 'node:path';
 import { asSentRun, type SentRun } from '../src/leaderboard/sent-run.ts';
+import { isSkill } from '../src/config/skill.ts';
 import type { PlayedRun } from '../src/leaderboard/gauntlet-replay.ts';
 import type { DayRun } from '../src/leaderboard/day.ts';
 import { ERASE } from '../services/leaderboard/erase.ts';
@@ -150,7 +151,12 @@ export function readVerdicts(text: string): Checked[] {
       !(v.balance === null || count(v.balance))
     )
       throw new Error(`a verdict that makes no sense, on run ${v.id}`);
-    const theirs = partner && { ship: partner.ship, upgrades: partner.upgrades, repairs: partner.repairs };
+    const theirs = partner && {
+      ship: partner.ship,
+      upgrades: partner.upgrades,
+      repairs: partner.repairs,
+      ...(isSkill(partner.computer) && { computer: partner.computer }),
+    };
     return {
       id: v.id,
       played: { season, points, won, of, upgrades, repairs, ...(theirs && { partner: theirs }) },

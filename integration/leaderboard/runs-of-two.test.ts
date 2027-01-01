@@ -443,6 +443,37 @@ test("today's run for two is counted", async () => {
   assert.ok(counted.includes('gauntlet/coop-daily'));
 });
 
+/** Today's run, with a computer as wingman who flies it on Hard. */
+async function todayWithWingman(): Promise<BareGame> {
+  const p = await menuForTwo();
+  p.game.coop.addWingman();
+  p.game.setSkill(1, 'hard');
+  await pickToday(p);
+  return p;
+}
+
+test("a computer wingman flies today's run as well as was picked", async () => {
+  const { game } = await todayWithWingman();
+  game.startMatch();
+  const [, wingman] = game.controllers;
+  assert.ok('ai' in wingman);
+  assert.equal(wingman.ai.skill, 'hard');
+});
+
+test("today's run with a wingman is counted apart from that of two people", async () => {
+  const p = await todayWithWingman();
+  p.game.startMatch();
+  assert.deepEqual(
+    counted.filter((name) => name.endsWith('-daily')),
+    ['gauntlet/wingman-daily'],
+  );
+});
+
+test("a screen reader hears that a computer flies the second ship of today's run", async () => {
+  const p = await todayWithWingman();
+  p.assertSays('announcer', 'player 1 flies the', 'a computer wingman (Hard) flies the');
+});
+
 /** This player's tweaks give a run this many fights. */
 function tweakFights({ game }: BareGame, count: number): void {
   const { fights } = game.config.gauntlet;

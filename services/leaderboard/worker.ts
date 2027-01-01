@@ -460,7 +460,7 @@ async function take(request: Request, env: Env, context: Context): Promise<Respo
   const run = asSentRun(sent);
   if (!run) return refuse(400, 'not-a-run');
   const { name: typed, beside, secret } = sent as { name?: unknown; beside?: unknown; secret?: unknown },
-    name = namesTyped(typed, run.partner && beside);
+    name = namesTyped(typed, run.partner && !run.partner.computer && beside);
   if (!name) return refuse(400, 'name');
   if (run.day !== undefined) {
     const refusal = await refusalOfDayRun(env, run, run.day);
@@ -475,10 +475,13 @@ async function take(request: Request, env: Env, context: Context): Promise<Respo
   return answer(202, { taken: true, deletable: !!entry.hash });
 }
 
+/** Whether a second player has a name on a run, which a computer hasn't. */
+const BESIDE = `(partner IS NOT NULL AND partner ->> '$.computer' IS NULL)`;
+
 /** The run on the list that was sent with the secret of this hash. `rude`: the name it would get now was found rude on it. */
 const listedRun = (env: Env, hash: string, alone: string, both: string) =>
   env.DB.prepare(
-    `SELECT name, day, lower(refused) IS lower(CASE WHEN partner IS NULL THEN ?2 ELSE ?3 END) AS rude, partner IS NOT NULL AS two FROM runs WHERE status = 'shown' AND secret_hash = ?1`,
+    `SELECT name, day, lower(refused) IS lower(CASE WHEN ${BESIDE} THEN ?3 ELSE ?2 END) AS rude, ${BESIDE} AS two FROM runs WHERE status = 'shown' AND secret_hash = ?1`,
   )
     .bind(hash, alone, both)
     .first<{ name: string; day: number | null; rude: number; two: number }>();

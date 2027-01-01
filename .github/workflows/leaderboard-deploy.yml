@@ -11,6 +11,7 @@ on:
       - services/shared/**
       - services/package-lock.json # the wrangler that deploys it
       - tools/cloudflare.ts
+      - src/config/skill.ts
       - src/leaderboard/sent-run.ts
       - src/leaderboard/day.ts
       - src/gauntlet/opponents.ts

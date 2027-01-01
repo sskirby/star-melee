@@ -11,7 +11,7 @@ import { playCoopRun } from './coop-replay.ts';
 import type { DayRun } from './day.ts';
 import { MAX_RUN_STEPS, SEASON, type SentRun } from './sent-run.ts';
 import { resultOf } from '../fight-setup/teams.ts';
-import type { Config } from '../config/types.ts';
+import type { Config, Skill } from '../config/types.ts';
 
 /** What a run came to. */
 export interface PlayedRun {
@@ -22,7 +22,7 @@ export interface PlayedRun {
   upgrades: string[];
   repairs: number;
   /** What player 2 flew and picked, in a run of two. */
-  partner?: { ship: string; upgrades: string[]; repairs: number };
+  partner?: { ship: string; upgrades: string[]; repairs: number; computer?: Skill };
 }
 
 /** Fly the fight that the run has come to, by the keys from `step` on. Returns where those of the next one begin. */

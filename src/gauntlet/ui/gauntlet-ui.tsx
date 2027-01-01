@@ -38,7 +38,7 @@ import {
 import { scrollToShow } from '../../ui/kit/ui-layout.ts';
 import { dayName } from '../../leaderboard/day.ts';
 import type { Daily, DayList } from '../../leaderboard/daily.ts';
-import type { CoopRecord, CoopRun } from '../coop.ts';
+import { WINGMAN, type CoopRecord, type CoopRun } from '../coop.ts';
 import { upgradeById, type GauntletRun, type Offer, type RunRecord } from '../gauntlet.ts';
 import type { Fitting } from '../../fight-setup/improvements.ts';
 import { pointsParts } from '../gauntlet-points.ts';
@@ -55,7 +55,7 @@ import {
   type Sending,
 } from '../../leaderboard/leaderboard.ts';
 import { isRude, nameToShow } from '../../leaderboard/rude-names.ts';
-import { LISTED, SEASON, SEASON_NEWS, type ShownRun } from '../../leaderboard/sent-run.ts';
+import { besideAI, LISTED, SEASON, SEASON_NEWS, type ShownRun } from '../../leaderboard/sent-run.ts';
 import type { Over } from '../../leaderboard/unsent-runs.ts';
 import type { GauntletMission, ShipConfig, UpgradeStats } from '../../config/types.ts';
 import { missionText, RunMap, stopColor, stopText } from './gauntlet-map-ui.tsx';
@@ -64,7 +64,7 @@ import type { Game } from '../../app/main.ts';
 import type { Act } from '../../match/screen-keys.ts';
 import { LeaveRun, runNote } from '../../ui/kit/between-ui.tsx';
 import type { ModeScreens, Result } from '../../ui/kit/mode-ui.ts';
-import { LIST_HEIGHT, OpenSeats, pickNews, PlayerColumn, SHIP_TAP_HINT } from '../../ui/kit/picker-ui.tsx';
+import { LIST_HEIGHT, OpenSeats, pickNews, PlayerColumn, SHIP_TAP_HINT, SkillPicker } from '../../ui/kit/picker-ui.tsx';
 import { RecordLine } from '../../ui/kit/ship-record-ui.tsx';
 import { DAILY_HELP, gauntletIntro } from '../gauntlet-words.ts';
 import { RAID } from '../../config/reserved-ids.ts';
@@ -127,9 +127,10 @@ export function todaysNews(g: Game): string {
   const { todays } = g.runMode;
   if (!todays) return notToday(g, g.runMode);
   const { ships, ahead } = todays,
+    { wingmanPicked: wingman } = g.coop,
     who =
       ships.length > 1
-        ? `${ships.map((s, i) => `${g.online ? (i === g.online.me ? 'you' : g.online.nameOf(i)) : `player ${i + 1}`} ${i === g.online?.me ? 'fly' : 'flies'} the ${s.name}`).join(', ')}`
+        ? `${ships.map((s, i) => `${g.online ? (i === g.online.me ? 'you' : g.online.nameOf(i)) : i && wingman ? `a computer wingman (${SKILL_NAMES[wingman]})` : `player ${i + 1}`} ${i === g.online?.me ? 'fly' : 'flies'} the ${s.name}`).join(', ')}`
         : `you fly the ${ships[0].name}`;
   return `Today's run: ${who}. The map: ${ahead.map.map((column, i) => column.map((stop) => stopText(g.config, runsOf(ahead), i, stop).title).join(' or ')).join(', then ')}.`;
 }
@@ -165,7 +166,7 @@ export const SeatName = ({ g, i, className }: GameProps & { i: number; className
 
 /** What is said if that can't be shown there. */
 export const seatNameRefused = (g: Game, i: number): ReactNode =>
-  isRude(i ? g.coop.partnerName : g.myName) ? (
+  isRude(i ? (g.coop.wingmanPicked ? '' : g.coop.partnerName) : g.myName) ? (
     <span role="status" className="name-refused text-gold">
       This name can't go on the leaderboard
     </span>
@@ -199,10 +200,19 @@ export function TodaysShips({ g, className }: GameProps & { className: string })
             {g.coop.isPicked && !online ? (
               <>
                 <Detail className="flex items-center gap-2">
-                  Player {i + 1}
-                  <span data-no-tip className="flex min-w-0 flex-1">
-                    <SeatName g={g} i={i} className="h-7" />
-                  </span>
+                  {i && g.coop.wingmanPicked ? (
+                    <>
+                      {WINGMAN}
+                      <SkillPicker g={g} i={i} hidden={false} bare />
+                    </>
+                  ) : (
+                    <>
+                      Player {i + 1}
+                      <span data-no-tip className="flex min-w-0 flex-1">
+                        <SeatName g={g} i={i} className="h-7" />
+                      </span>
+                    </>
+                  )}
                   {i > 0 && <RemovePlayer2 g={g} />}
                 </Detail>
                 {/* (Its line is always there, so that the cards below don't move.) */}
@@ -783,13 +793,14 @@ export function RunList<
                   {r.standIn && isMine && !g.gauntlet.leaderboard.isRenaming(r) && <StandInMark />}
                   {r.name && (
                     <>
-                      <bdi className="by font-bold">{r.name}</bdi>{' '}
+                      <bdi className="by font-bold">{`${r.name}${besideAI(r.partner)}`}</bdi>{' '}
                     </>
                   )}
                   {!sameShip && (
                     <span className={cx(r.name && 'text-xs', r.name && !old && 'opacity-70')}>
                       {shipName(r)}
                       {r.partner && <> &amp; {shipName({ ship: r.partner.ship })}</>}
+                      {!r.name && besideAI(r.partner)}
                     </span>
                   )}
                   {version(
@@ -806,7 +817,14 @@ export function RunList<
                 </span>
               </span>
               {open === r.id && <Picks g={g} run={r} who={r.partner && 'Player 1'} unknown={unknownUpgrade(r)} />}
-              {open === r.id && r.partner && <Picks g={g} run={r.partner} who="Player 2" unknown={unknownUpgrade(r)} />}
+              {open === r.id && r.partner && (
+                <Picks
+                  g={g}
+                  run={r.partner}
+                  who={r.partner.computer ? WINGMAN : 'Player 2'}
+                  unknown={unknownUpgrade(r)}
+                />
+              )}
             </Button>
             {open === r.id && isMine && <RenameRun g={g} run={r} />}
           </li>
@@ -1008,13 +1026,14 @@ export function pickText({ rules, stop: { kind }, picksLeft, ways }: GauntletRun
 }
 const wonSub = (gained: number, points: number): string =>
   `+${pointsText(gained)}, ${points.toLocaleString('en')} in all`;
-/** How the ship is after a fight. One that steals crew may have more than its full number. */
-export function crewLine({ crew, ship, gained }: GauntletRun): string {
+/** How the ship is after a fight. One that steals crew may have more than its full number. `towed`: say that it was lost, rather than who came back. */
+export function crewLine({ crew, ship, gained }: GauntletRun, towed = false): string {
   const aboard =
     crew > ship.crew
       ? `${crew} crew, ${crew - ship.crew} more than its usual ${ship.crew}`
       : `${crew} of ${ship.crew} crew`;
-  return `${ship.name}: ${aboard}${gained.crew ? `, ${gained.crew} of them just back` : ''}.`;
+  const since = towed ? ', towed home' : gained.crew ? `, ${gained.crew} of them just back` : '';
+  return `${ship.name}: ${aboard}${since}.`;
 }
 /** Where the run goes after this pick, if that isn't open yet. */
 export function nextText(
@@ -1779,8 +1798,8 @@ const OpenSeat = ({ g, className }: GameProps & { className?: string }) => (
     title="1 open seat"
     note={
       g.touchOnly
-        ? 'For a friend on a device of their own, to fly the gauntlet side by side'
-        : 'For someone at this keyboard, to fly the gauntlet side by side'
+        ? 'For a computer wingman, or a friend on a device of their own, to fly the gauntlet side by side'
+        : 'For a computer wingman, or someone at this keyboard, to fly the gauntlet side by side'
     }
     className={
       className ?? cx('w-[380px] narrow:min-w-0 phone:min-w-0 phone:flex-1', !g.touchUi && COLUMN_BESIDE_CARDS)
@@ -1795,6 +1814,9 @@ const OpenSeat = ({ g, className }: GameProps & { className?: string }) => (
         Add player 2
       </KeyButton>
     )}
+    <Button id="btn-add-wingman" ref={handOn} onClick={() => g.coop.addWingman()}>
+      Add computer
+    </Button>
   </OpenSeats>
 );
 
@@ -1805,8 +1827,8 @@ export const RemovePlayer2 = ({ g }: GameProps) =>
       id="btn-remove-player"
       ref={handOn}
       className="ml-auto px-2 py-0.5 text-xs"
-      aria-label="Remove player 2"
-      title="Remove this player"
+      aria-label={g.coop.wingmanPicked ? 'Remove the wingman' : 'Remove player 2'}
+      title={g.coop.wingmanPicked ? 'Remove the wingman' : 'Remove this player'}
       onClick={() => g.coop.setTogether(false)}
     >
       ✕

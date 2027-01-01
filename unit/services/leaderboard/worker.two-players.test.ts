@@ -109,6 +109,52 @@ test('a run of two that is taken off loses both sides of it', async () => {
   assert.deepEqual({ ...row }, { name: '', partner: null, partner_result: null });
 });
 
+/** What player 1 sends who had a computer as wingman. */
+const WITH_WINGMAN = { ...RUN, partner: { ...PARTNER, keys: '', computer: 'easy' as const } };
+
+test('the check hears how well a wingman flew', async () => {
+  const s = service();
+  await s.post({ ...WITH_WINGMAN, name: 'Ann' });
+  assert.deepEqual((await take(s.query, Date.now()))[0].partner, WITH_WINGMAN.partner);
+});
+
+test('the list of runs of two says how well a wingman flew', async () => {
+  const s = service();
+  await s.post({ ...WITH_WINGMAN, name: 'Ann' });
+  const verdict = passes(1) as Extract<Checked, { played: unknown }>,
+    partner = { ...RESULT, computer: 'easy' as const };
+  await save(s.query, readVerdicts(JSON.stringify([{ ...verdict, played: { ...verdict.played, partner } }])));
+  const { runs } = (await s.ask(`/runs?season=${SEASON}&players=2`)).body as { runs: ShownRun[] };
+  assert.deepEqual(
+    runs.map((r) => [r.name, r.partner]),
+    [['Ann', partner]],
+  );
+});
+
+test('a wingman has no name that could go on the list', async () => {
+  const s = service();
+  await s.post({ ...WITH_WINGMAN, name: 'Ann', beside: 'Ben' });
+  assert.equal((await s.query('SELECT name FROM runs'))[0].name, 'Ann');
+});
+
+test('a run with a wingman gets no second name by being renamed', async () => {
+  const s = service(),
+    secret = 'c'.repeat(32);
+  await s.post({ ...WITH_WINGMAN, name: 'Ann', secret });
+  await save(s.query, [passesForTwo(1)]);
+  await s.ask('/runs/rename', { method: 'POST', body: JSON.stringify({ secret, name: 'Cleo', beside: 'Ben' }) });
+  assert.equal((await s.query('SELECT wanted FROM runs'))[0].wanted, 'Cleo');
+});
+
+test('a verdict with a level that there is not says nothing of it', () => {
+  const verdict = passesForTwo(1) as Extract<Checked, { played: unknown }>,
+    partner = { ...RESULT, computer: 'superb' },
+    [read] = readVerdicts(
+      JSON.stringify([{ ...verdict, played: { ...verdict.played, partner } }]),
+    ) as (typeof verdict)[];
+  assert.equal(read.played.partner!.computer, undefined);
+});
+
 // ---------------------------------------------------------------- the run of a day
 
 const NOON = Date.UTC(2026, 11, 24, 17),

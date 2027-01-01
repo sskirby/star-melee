@@ -420,6 +420,9 @@ down keys and settles it with their fire key, and it goes on once both have. The
 while its partner's isn't is towed home with about a quarter of its crew (`towedCrew` and `crewBackPerWin`). With both lost the run is over. The two have one score, the points of both together, and best
 runs, a daily run (the same two ships for everyone) and leaderboards of their own. On a touch screen without a keyboard they need a device each, online.
 
+**A computer wingman** can take that seat instead, also on a touch screen: press **Add computer**, and pick its ship and how well it flies (Easy, Normal or Hard). You pick the repairs and upgrades of both ships: left and right go from one to the other, up and down through what each is offered, and your fire key or Enter settles it
+(on a phone, tap, and a button leads to the other ship). It flies the way that you pick. These runs go on the lists for two, as "Ann + Easy AI". Online there is none to add.
+
 **Online** the gauntlet is always the one for two: pick it in the room, and each flies from their own device, by keys or touch, and picks their own repairs and upgrades. Either player can switch to today's run. The host's browser sends the run to the leaderboard, under both names, and either player can rename or delete it there. It can't be sent if the host's page was reloaded halfway.
 If the other player loses the connection or leaves, the run waits for them for as long as you like. You can also carry on with a computer wingman, who flies and picks for them, or end the run.
 A guest who comes back gets their ship back, also from the computer. A guest whose host is gone carries on alone.
