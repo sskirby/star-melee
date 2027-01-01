@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { campaignRules, type CampaignRules } from '../../../src/config/campaign-rules.ts';
-import { howItWent } from '../../../src/campaign/campaign-fight.ts';
+import { fightEndOf } from '../../../src/campaign/fight-end.ts';
 import { fightResult, holdText } from '../../../src/campaign/campaign-words.ts';
 import { hasFoes, questsOf } from '../../../src/campaign/quests.ts';
 import { incoming, wardLost } from '../../../src/sim/missions/ward.ts';
@@ -11,7 +11,7 @@ import { byId, until } from '../sim/arena.ts';
 import { readJson } from '../../support/helpers.ts';
 import { fight, rockAt } from '../sim/missions/ward.set-up.ts';
 import { atIt } from './ward.set-up.ts';
-import { endFight } from './fight-end.set-up.ts';
+import { endFight, WON } from './fight-end.set-up.ts';
 import { reload } from './state.set-up.ts';
 
 const loaded = loadConfig(readJson),
@@ -31,7 +31,14 @@ test('when its drive is ready it jumps away and the fight is won, also with nobo
   assert.deepEqual([w.wards.length, wardLost(w), gone.includes('gate'), holdText(w)], [0, false, true, '']);
   until(w, () => w.over);
   assert.equal(w.winner, 0);
-  assert.deepEqual(howItWent(w), [[[A.crew], []], 1, true, undefined, [], false]);
+  assert.deepEqual(fightEndOf(w), {
+    crew: { ours: [A.crew], theirs: [] },
+    flew: 1,
+    rebels: [],
+    winner: 'us',
+    gotAway: false,
+    task: { kind: 'ward', safe: true },
+  });
 });
 
 test('if it is destroyed the fight is lost, though our ships are there and the time runs out during the end', () => {
@@ -41,7 +48,9 @@ test('if it is destroyed the fight is lost, though our ships are there and the t
   assert.ok(wardLost(w));
   assert.deepEqual(incoming(w), []);
   until(w, () => w.over);
-  assert.deepEqual([w.winner, w.held, howItWent(w)[2]], [-1, false, false]);
+  assert.deepEqual([w.winner, w.held], [-1, false]);
+  const { winner, task } = fightEndOf(w);
+  assert.deepEqual([winner, task], ['them', { kind: 'ward', safe: false }]);
 });
 
 /** The ark is at the quest, and its fight has begun. */
@@ -68,13 +77,17 @@ for (const [saved, how, title] of [
 ] as const) {
   test(`the quest is ${how} when the ship is ${saved ? 'saved' : 'destroyed'}`, () => {
     const { c, metal } = coldStart(),
-      came = endFight(c, { ours: [8, 8, 8], theirs: [], flew: 3, held: saved });
+      task = { kind: 'ward', safe: saved } as const,
+      came = endFight(c, { ours: [8, 8, 8], theirs: [], flew: 3, task });
     assert.deepEqual(
       came.quests!.map((one) => one.how),
       [how],
     );
     assert.equal(c.state.metal > metal, saved);
-    assert.equal(fightResult(c, saved ? 'won' : 'lost', saved, false, !saved, false, null, saved).title, title);
+    assert.equal(
+      fightResult(c, { ...WON, winner: saved ? 'us' : 'them', task }, how === 'done' ? 'won' : 'failed').title,
+      title,
+    );
   });
 }
 

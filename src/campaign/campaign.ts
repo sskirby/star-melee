@@ -56,6 +56,7 @@ import {
   type TrustNews,
 } from './factions.ts';
 import { planFight, type CampaignFight, foeName, settled, shareGuards } from './campaign-fight.ts';
+import type { FightEnd } from './fight-end.ts';
 import { aim, dominionMoves, type DominionNews, type Hunter } from './dominion.ts';
 import { openStalls, stallsFit, type Stalls } from './market.ts';
 import { startOf } from './campaign-starts.ts';
@@ -1274,18 +1275,11 @@ export class Campaign {
     return Object.assign({}, ...[...beside, ...this.terrainAt(ark)].map((t) => t.fight ?? {}));
   }
 
-  /** The fight is over, with this much crew left in each ship of both sides (`crewLeft`), after this many of ours came in (`flewIn`). `held`: ours lasted, or the convoy is through, whoever of theirs is left. `stopped`: how many of its transports ours have stopped. `rebels`: those who are left (ids). `taken`: the others have towed the wreck away. Returns what came of it. */
-  settle(
-    crew: readonly (readonly number[])[],
-    flew = this.launches,
-    held = false,
-    stopped = 0,
-    rebels = this.rebels,
-    taken = false,
-  ): Outcome {
+  /** The fight is over, and ended like this. Returns what came of it. */
+  settle(end: FightEnd): Outcome {
     const { state } = this,
       before = this.takeBackWait === null ? structuredClone(state) : undefined;
-    const came = both(settled(this, crew, flew, held, stopped, rebels, taken), this.board())!; // (once all that came of it is in the fleet)
+    const came = both(settled(this, end), this.board())!; // (once all that came of it is in the fleet)
     if (came.lostFight && before) state.before = before;
     this.allSettleIn();
     return came;

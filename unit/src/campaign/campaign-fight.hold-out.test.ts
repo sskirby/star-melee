@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { teamSeats } from '../../../src/sim/world/seats.ts';
 import { Campaign } from '../../../src/campaign/campaign.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
-import { crewLeft, flewIn } from '../../../src/campaign/campaign-fight.ts';
+import { crewLeft, flewIn } from '../../../src/campaign/fight-end.ts';
 import { holdText } from '../../../src/campaign/campaign-words.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { Fight } from '../../../src/sim/fight.ts';
@@ -130,7 +130,11 @@ for (const [held, left, what] of [
   test(`Shower season ${what}`, () => {
     const c = showerSeason(),
       { crew } = c.state,
-      came = endFight(c, { ours: held ? crews(c) : noneLeft(c), theirs: [left], held });
+      came = endFight(c, {
+        ours: held ? crews(c) : noneLeft(c),
+        theirs: [left],
+        task: { kind: held ? 'lasted' : 'none' },
+      });
     assert.deepEqual([came.won ?? false, c.state.crew - crew >= shower.gives!.crew!], [held, held]);
     assert.equal(c.state.quests!.length, 0);
   });

@@ -7,6 +7,7 @@ import { loadConfig } from '../../../src/config/config.ts';
 import { readJson } from '../../support/helpers.ts';
 import { atWreck, theyTowed, changed } from './tug.set-up.ts';
 import { told, infoAt } from './words.set-up.ts';
+import { LOST } from './fight-end.set-up.ts';
 
 const loaded = loadConfig(readJson),
   campaign = campaignRules(loaded),
@@ -26,7 +27,7 @@ test('the player reads that the Dominion has towed the wreck away', () => {
   const { c, y, came } = theyTowed(),
     says = told(came);
   assert.ok(says.includes(`The Dominion has towed ${y.name} away`), says);
-  assert.equal(fightResult(c, 'lost', true, false, false, false, 1).title, 'They got the wreck');
+  assert.equal(fightResult(c, { ...LOST, task: { kind: 'wreck', to: 'them' } }).title, 'They got the wreck');
 });
 
 test('the panel tells of the wreck only if it is sure that somebody is after it, and nothing else is the twist', () => {

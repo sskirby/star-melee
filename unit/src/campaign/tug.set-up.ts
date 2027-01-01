@@ -38,7 +38,7 @@ export function theyTowed() {
   const { c, y } = atWreck();
   c.act(0);
   const { metal, ark } = c.state,
-    came = endFight(c, { ours: [8, 8, 8], theirs: [9, 9], flew: 3, taken: true });
+    came = endFight(c, { ours: [8, 8, 8], theirs: [9, 9], flew: 3, task: { kind: 'wreck', to: 'them' } });
   return { c, y, metal, ark, came };
 }
 

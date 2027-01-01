@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { nextInReserve } from '../../../src/fight-setup/ark-help.ts';
 import { Campaign } from '../../../src/campaign/campaign.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
-import { crewLeft, flewIn } from '../../../src/campaign/campaign-fight.ts';
+import { crewLeft, flewIn } from '../../../src/campaign/fight-end.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { byId } from '../sim/arena.ts';
 import { readJson } from '../../support/helpers.ts';

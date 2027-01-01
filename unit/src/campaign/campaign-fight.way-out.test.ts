@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Campaign } from '../../../src/campaign/campaign.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
-import { crewLeft, flewIn } from '../../../src/campaign/campaign-fight.ts';
+import { crewLeft, flewIn } from '../../../src/campaign/fight-end.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { Fight } from '../../../src/sim/fight.ts';
 import { callWayOut, stillHere, wayOutOf } from '../../../src/sim/gates/way-out.ts';

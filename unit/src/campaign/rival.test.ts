@@ -11,7 +11,7 @@ import { captainOf, placesToTell, shipTrade, tradeShip } from '../../../src/camp
 import { tweakedReadJson } from '../../../src/config/tweaks.ts';
 import { readJson, shipById } from '../../support/helpers.ts';
 import { equip } from './equipped.ts';
-import { endFight } from './fight-end.set-up.ts';
+import { endFight, convoyOver } from './fight-end.set-up.ts';
 import { reload, placeOf } from './state.set-up.ts';
 import type { CampaignPlace } from '../../../src/config/types.ts';
 import { told, infoAt, factsAt } from './words.set-up.ts';
@@ -408,7 +408,7 @@ test('a place whose duel is to hold out has no captain, but a fight like any oth
   assert.equal(captainOf(c, rival(c)), null);
   assert.equal(c.act(DUEL), 'fight');
   assert.equal(foeName(c), true, 'against the Dominion');
-  assert.equal(endFight(c, { ours: [9], theirs: [5], flew: 1, held: true }).rival, undefined);
+  assert.equal(endFight(c, { ours: [9], theirs: [5], flew: 1, task: { kind: 'lasted' } }).rival, undefined);
 });
 
 test('two ships in the duel are no captain', () => {
@@ -467,7 +467,7 @@ test('of a convoy that got away nobody tells anything', () => {
   rival(c).guards[TALK] = [CORVETTE];
   c.act(TALK);
   const seen = c.state.seen.length,
-    came = endFight(c, { ours: [9, 9, 9], theirs: [5], flew: 3, held: true, stopped: 0 });
+    came = endFight(c, { ours: [9, 9, 9], theirs: [5], flew: 3, task: convoyOver(0) });
   assert.equal(came.told, undefined);
   assert.equal(c.state.seen.length, seen);
 });

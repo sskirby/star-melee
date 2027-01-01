@@ -4,7 +4,8 @@ import { AIPilot } from '../../../src/ai/ai.ts';
 import { avengesNow, crewCallsFor, sendHelp, withoutCall } from '../../../src/fight-setup/ark-help.ts';
 import { modChoices, modsAboard, pickMod, raiseMod, skipMods } from '../../../src/campaign/ark-mods.ts';
 import type { Campaign } from '../../../src/campaign/campaign.ts';
-import { type CampaignFight, howItWent } from '../../../src/campaign/campaign-fight.ts';
+import type { CampaignFight } from '../../../src/campaign/campaign-fight.ts';
+import { type FightEnd, fightEndOf } from '../../../src/campaign/fight-end.ts';
 import { hexDistance, hexesOf, sameHex, type Hex } from '../../../src/maths/hex.ts';
 import {
   canHear,
@@ -47,7 +48,7 @@ export const worldOf = (
   });
 
 /** Fly a fight with computers on both sides, and return the crew that is left, and how many of the first side came in. */
-export function flyFight(game: GameConfig, fight: CampaignFight): Ending {
+export function flyFight(game: GameConfig, fight: CampaignFight): FightEnd {
   const world = worldOf(game, fight),
     pilots = world.ships.map((s, i) => new AIPilot(world, s, fight.seats[i].skill));
   let { help } = fight,
@@ -58,11 +59,10 @@ export function flyFight(game: GameConfig, fight: CampaignFight): Ending {
     if (fight.help && avengesNow(world, fight.help, avenged) && sendHelp(world, 'volley', fight.help)) avenged++;
     world.step(pilots.map((p) => p.update()));
   }
-  return howItWent(world);
+  return fightEndOf(world);
 }
 
-type Ending = ReturnType<typeof howItWent>;
-type Fly = (fight: CampaignFight) => Ending;
+type Fly = (fight: CampaignFight) => FightEnd;
 
 /** How far each hex is from a goal, as far as a player can see: around stars and black holes, and better not through rocks. */
 function wayFrom(c: Campaign, goal: Hex): (h: Hex) => number {
@@ -155,7 +155,7 @@ function buildShips(c: Campaign): void {
 /** Flies every fight that is on. */
 function fightOn(c: Campaign, fly: Fly): void {
   while (c.fight) {
-    c.settle(...fly(c.fight));
+    c.settle(fly(c.fight));
     if (c.canTakeBack) c.takeBack();
   }
 }

@@ -31,5 +31,5 @@ export function there(guards: string[], over: Partial<CampaignGuards> = {}): Cam
 export function heldStation() {
   const c = there([C.id, B.id]);
   c.act(0);
-  return { c, came: endFight(c, { theirs: [0, B.crew], flew: 2, held: true }) };
+  return { c, came: endFight(c, { theirs: [0, B.crew], flew: 2, task: { kind: 'lasted' } }) };
 }

@@ -1,7 +1,7 @@
 // What the campaign makes of ships that come back once (src/campaign/campaign-fight.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { crewLeft, flewIn } from '../../../src/campaign/campaign-fight.ts';
+import { crewLeft, flewIn } from '../../../src/campaign/fight-end.ts';
 import { byId } from '../sim/arena.ts';
 import { fight, lose, back } from '../sim/gates/phoenix.set-up.ts';
 

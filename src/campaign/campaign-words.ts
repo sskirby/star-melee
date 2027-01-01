@@ -70,6 +70,7 @@ import {
 } from './campaign.ts';
 import { isForOnePlayer, levelOf, modChoices, modsAboard, pairsOf, slotsOf, switchedOffBy } from './ark-mods.ts';
 import { caughtBy, surprise } from './campaign-fight.ts';
+import type { FightEnd, Who } from './fight-end.ts';
 import { type DominionNews, type Mover, raidersOf, turnsOf } from './dominion.ts';
 import { doneOf, startOf, type StartsRecord } from './campaign-starts.ts';
 import { SKILL_NAMES } from '../config/skill.ts';
@@ -1387,55 +1388,58 @@ function rivalText({ name, how, gave }: RivalNews, names: (ids: string[]) => str
 /** How many ships the ark has, with one that waits for the next round of a quest's, but not those that are lent. */
 export const shipsLeft = (c: Campaign): number => c.state.fleet.length + questsOf(c).filter((q) => q.entered).length;
 
+/** The headline of a result, and the line below it. */
+interface Headline {
+  title: string;
+  sub: string;
+}
+
 /** How a trial went, for the headline of its result. */
-export const trialResult = (passed: boolean): { title: string; sub: string } => ({
+export const trialResult = (passed: boolean): Headline => ({
   title: passed ? 'Trial passed' : 'Trial failed',
   sub: 'None of your ships was at stake.',
 });
 
-/** How a fight went, for the headline of its result. `questLost`: it was the fight of a quest, which has failed. `saved`: whether the ship to protect is, or null if there was none, or it is still there but ours aren't. */
-export function fightResult(
-  c: Campaign,
-  went: 'won' | 'lost' | 'drawn',
-  held = false,
-  convoy = false,
-  questLost = false,
-  retreated = false,
-  towed: number | null = null,
-  saved: boolean | null = null,
-): { title: string; sub: string } {
-  const { over, fleet } = c.state,
-    left = shipsLeft(c);
-  if (over === 'won') return { title: 'The galaxy is free!', sub: 'The flagship is beaten.' };
-  if (over === 'lost') return { title: 'The ark is lost', sub: 'The flagship finished it.' };
-  if (retreated) return { title: 'You got away', sub: `${shipsText(left)} left. The ark falls back.` };
-  if (saved !== null && (saved || left))
-    return {
-      title: saved ? 'It got away safely' : 'The ship was destroyed',
-      sub: `${shipsText(left)} left.${saved ? '' : ' The ark falls back.'}`,
-    };
-  if (towed !== null)
-    return {
-      title: wreckTitle(towed, went === 'won'),
-      sub: `${shipsText(left)} left.${towed < 0 ? ' The ark falls back.' : ''}`,
-    };
-  if (held && convoy)
-    return { title: went === 'won' ? 'Convoy stopped' : 'The convoy got away', sub: `${shipsText(left)} left.` };
-  if (went === 'won') return { title: held ? 'You held out' : 'Fight won', sub: `${shipsText(left)} left.` };
-  if (went === 'drawn' && fleet.length && !convoy && !questLost)
-    return { title: 'Neither came home', sub: `${shipsText(left)} left.` }; // (a duel for a place: nobody guards it any more)
+/** How a campaign that is over ended, for the headline of the result. */
+export const overResult = (over: 'won' | 'lost'): Headline =>
+  over === 'won'
+    ? { title: 'The galaxy is free!', sub: 'The flagship is beaten.' }
+    : { title: 'The ark is lost', sub: 'The flagship finished it.' };
+
+/** What the fight of a quest did for it, if it was one. */
+export type QuestEnd = 'won' | 'failed' | undefined;
+/** Is this a fight that the player won? (A quest may ask for something else than to beat the others.) */
+export const wasWon = ({ winner }: FightEnd, quest?: QuestEnd): boolean => quest === 'won' || winner === 'us';
+
+/** How a fight went, for the headline of its result. */
+export function fightResult(c: Campaign, end: FightEnd, quest?: QuestEnd): Headline {
+  const { winner, gotAway, task } = end,
+    won = wasWon(end, quest),
+    left = `${shipsText(shipsLeft(c))} left.`;
+  if (gotAway && !won) return { title: 'You got away', sub: `${left} ${FALLS_BACK}` };
+  if (task.kind === 'ward')
+    return task.safe
+      ? { title: 'It got away safely', sub: left }
+      : { title: 'The ship was destroyed', sub: shipsLeft(c) ? `${left} ${FALLS_BACK}` : NONE_LEFT };
+  if (task.kind === 'wreck')
+    return { title: WRECK_TITLES[task.to], sub: task.to === 'nobody' ? `${left} ${FALLS_BACK}` : left };
+  if (task.kind === 'convoy' && task.over) return { title: won ? 'Convoy stopped' : 'The convoy got away', sub: left };
+  if (won) return { title: task.kind === 'lasted' ? 'You held out' : 'Fight won', sub: left };
+  if (winner === 'nobody' && c.state.fleet.length && task.kind !== 'convoy' && quest !== 'failed')
+    return { title: 'Neither came home', sub: left }; // (a duel for a place: nobody guards it any more)
   return {
-    title: saved === false ? 'The ship was destroyed' : went === 'drawn' ? 'Nobody is left' : 'Fight lost',
-    sub: left ? 'The ark falls back.' : 'The ark falls back, without a ship left. Build more.',
+    title: winner === 'nobody' ? 'Nobody is left' : 'Fight lost',
+    sub: shipsLeft(c) ? FALLS_BACK : NONE_LEFT,
   };
 }
-
-/** What became of a wreck that both sides were after. `towed`: the side that got it, or less than 0 for neither. */
-function wreckTitle(towed: number, won: boolean): string {
-  if (towed < 0) return 'It burned up';
-  if (towed > 0) return 'They got the wreck';
-  return won ? 'Towed away' : 'Fight lost';
-}
+const FALLS_BACK = 'The ark falls back.',
+  NONE_LEFT = 'The ark falls back, without a ship left. Build more.';
+/** What became of a wreck that both sides were after, by who got it. */
+const WRECK_TITLES: Record<Who, string> = {
+  us: 'Towed away',
+  them: 'They got the wreck',
+  nobody: 'It burned up',
+};
 
 /** The most names that a line of the recap has room for. */
 const MOST_NAMES = 5;

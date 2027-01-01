@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { Campaign, type FleetShip, type Outcome, type Place } from '../../../src/campaign/campaign.ts';
 import { campaignRules, type CampaignRules } from '../../../src/config/campaign-rules.ts';
 import { pickMod } from '../../../src/campaign/ark-mods.ts';
-import { flewIn } from '../../../src/campaign/campaign-fight.ts';
+import { flewIn } from '../../../src/campaign/fight-end.ts';
 import { actionsAt, atOnceText, optionText } from '../../../src/campaign/campaign-words.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { lend, nextTurn, questsOf } from '../../../src/campaign/quests.ts';

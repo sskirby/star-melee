@@ -1,32 +1,46 @@
 // How fights of the campaign end, in the tests.
 import type { Campaign, Outcome } from '../../../src/campaign/campaign.ts';
+import type { FightEnd, TaskEnd } from '../../../src/campaign/fight-end.ts';
 
 /** The crew of each of the ark's ships. */
 export const crews = (c: Campaign): number[] => c.state.fleet.map((s) => s.crew);
 
-/** How a fight ended. What is left out is as it is for `Campaign.settle`. */
-interface FightEnd {
+/** What a test says of the end of a fight that the campaign settles. */
+interface Settled {
   /** The crew left in each of the ark's ships that flew: all they had, if left out. */
   ours?: readonly number[];
   /** The crew left in each of the other side's. */
   theirs: readonly number[];
-  /** How many of ours came in. */
+  /** How many of ours came in: as many as start, if left out. */
   flew?: number;
-  /** Whether those who held out, escorted or stopped something did it. */
-  held?: boolean;
-  /** How many transports were stopped. */
-  stopped?: number;
-  /** The ids of the rebels' ships that are left: all of them, if left out. */
+  /** The rebels (ids) who are left: all of them, if left out. */
   rebels?: string[];
-  /** Whether the other side towed the wreck away. */
-  taken?: boolean;
+  /** What became of what there was to do besides beating the others: nothing, if left out. */
+  task?: TaskEnd;
 }
 
-/** The fight that is on ends like this. */
+/** The fight that is on ends like this. (What only its headline is about is left as it is.) */
 export const endFight = (
   c: Campaign,
-  { ours = crews(c), theirs, flew, held, stopped, rebels, taken }: FightEnd,
-): Outcome => c.settle([ours, theirs], flew, held, stopped, rebels, taken);
+  { ours = crews(c), theirs, flew = c.launches, rebels = c.rebels, task }: Settled,
+): Outcome => c.settle({ ...WON, crew: { ours, theirs }, flew, rebels, ...(task ? { task } : {}) });
+
+/** We have beaten everybody, and there was nothing else to do: for the headline of a fight, with what is different in it. */
+export const WON: FightEnd = {
+  crew: { ours: [], theirs: [] },
+  flew: 1,
+  rebels: [],
+  winner: 'us',
+  gotAway: false,
+  task: { kind: 'none' },
+};
+export const LOST: FightEnd = { ...WON, winner: 'them' };
+export const DRAWN: FightEnd = { ...WON, winner: 'nobody' };
+
+/** A convoy is through, but for so many transports that were stopped. */
+export const convoyOver = (stopped: number): TaskEnd => ({ kind: 'convoy', stopped, over: true });
+/** So many transports of a convoy were stopped before our last ship was lost. */
+export const convoyLeft = (stopped: number): TaskEnd => ({ kind: 'convoy', stopped, over: false });
 
 /** The other side of the fight that is on, each ship of it with this much crew. */
 export const foesWith = (c: Campaign, crew: number): number[] => c.fight!.teamFleets[1].map(() => crew);
