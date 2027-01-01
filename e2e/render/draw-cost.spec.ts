@@ -207,7 +207,7 @@ test('a ship, walls, beams and a chain at the edge of the arena still show acros
     const k = window.starMelee;
     k.setManual(true);
     // The first ship is by the left edge: its held beam points out over it.
-    k.world!.ships[0].angle = Math.PI as (typeof k.world.ships)[number]['angle'];
+    k.world!.ships[0].angle = Math.PI as import('../../src/maths/angles.ts').Radians;
     return k.renderer.arena.width / 2;
   });
   await lightUp(page, [
