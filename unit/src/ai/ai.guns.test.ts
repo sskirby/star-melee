@@ -1,9 +1,10 @@
 // When the computer pilot fires its guns. As all tables of decisions: for each ability, a position where the pilot must press the
 // button and one where it must not. Whole fights: unit/src/ai/ai.fights.test.ts.
-import { byId } from '../sim/arena.ts';
+import { byId, withAbility } from '../sim/arena.ts';
 import { test } from 'node:test';
 import { GUN_ROWS } from './guns.set-up.ts';
-import { both, checkRow, decide, enemyAt, enemyRising, facing, rowName, type Setup } from './ai.set-up.ts';
+import { both, checkRow, decide, enemyAt, enemyRising, facing, firesUpTo, rowName, type Setup } from './ai.set-up.ts';
+import type { FittedShip } from '../../../src/config/types.ts';
 import assert from 'node:assert/strict';
 import { angleOf, toDegrees } from '../../../src/maths/angles.ts';
 
@@ -42,14 +43,16 @@ test('the computer holds its railgun until an enemy is near enough to be worth t
   assert.equal(fires(2000), false);
 });
 
-test('the computer fires no shot of its main gun from further than the longest that its ship is given', () => {
-  const ship = { ...byId('singularity_frigate'), ai: { preferredRange: 450, longestShot: 400 } };
-  const fires = (distance: number) => decide(enemyAt(distance), ship).primary;
-  assert.equal(fires(390), true);
-  assert.equal(fires(410), false);
+/** A ship that saves its long shots, whose main gun is worth firing from 1190. */
+const savesLongShots: FittedShip = {
+  ...withAbility('kharr_raptor', 'primary', { speed: 700, lifetime: 2 }),
+  ai: { preferredRange: 400, savesLongShots: true },
+};
+
+test('the computer in a ship that saves its long shots fires from no further once an upgrade has lengthened the gun', () => {
+  assert.equal(firesUpTo({ ...savesLongShots, rangeGained: 2 }), 590);
 });
 
-test('the longest shot of its main gun does not hold back the special of a ship', () => {
-  const ship = { ...byId('torch_corvette'), ai: { preferredRange: 150, longestShot: 400 } };
-  assert.equal(decide(enemyAt(1000), ship).secondary, true);
+test('the computer in a ship that saves its long shots fires from as far as a gun reaches that came so', () => {
+  assert.equal(firesUpTo(savesLongShots), 1180);
 });

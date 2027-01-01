@@ -38,6 +38,7 @@ import {
   isBeam,
   dogfightDistance,
   abilityRange,
+  abilityReach,
 } from './weapons.ts';
 import { hostileWithin, steers } from './threats.ts';
 import type { AIPilot } from './ai.ts';
@@ -383,7 +384,7 @@ function gunsBear(pilot: AIPilot, enemy: Ship, distance?: number, beamsOnly = fa
   const bears = (side: Degrees) => within(normAngle(offNose - toRadians(side)), GUNS_AWAY);
   return [enemy.cfg.primary, enemy.cfg.secondary].some((ab) => {
     if (beamsOnly && !isBeam(ab) && !burns(ab)) return false;
-    if (distance !== undefined && (ab?.type === 'area' ? ab.radius : abilityRange(enemy, ab) || -Infinity) < distance)
+    if (distance !== undefined && (ab?.type === 'area' ? ab.radius : abilityReach(enemy, ab) || -Infinity) < distance)
       return false;
     if (ab?.type === 'beam' && ab.autoAim) return true;
     if (ab?.type === 'area' && ab.subvert) return true; // it turns the bomb round

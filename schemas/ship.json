@@ -65,8 +65,8 @@
     "preferredRange": {
      "$ref": "#/definitions/NonNegative"
     },
-    "longestShot": {
-     "$ref": "#/definitions/Positive"
+    "savesLongShots": {
+     "type": "boolean"
     }
    },
    "additionalProperties": false,

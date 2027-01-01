@@ -9,6 +9,7 @@ import {
   type DroneType,
   type Input,
   type PowerUpKind,
+  type FittedShip,
   type ShipConfig,
   type Slot,
 } from '../../../src/config/types.ts';
@@ -33,7 +34,7 @@ export interface Scene {
 export type Setup = (scene: Scene) => void;
 
 /** The pilot's ship far above the central body, at rest and facing right, with an enemy at rest 500 to its right facing away. */
-export function scene(cfg: ShipConfig, foe = 'dominion_wedge'): Scene {
+export function scene(cfg: FittedShip, foe = 'dominion_wedge'): Scene {
   const w = new Fight(exact, [cfg, byId(foe)], { seed: 2 });
   w.time = 10; // past the start, when a pilot may hold back
   const [s, t] = w.ships;
@@ -45,11 +46,17 @@ export function scene(cfg: ShipConfig, foe = 'dominion_wedge'): Scene {
 export const think = ({ w, s }: Scene): Input => new AIPilot(w, s).think();
 
 /** What the pilot of this ship does in that position. */
-export function decide(setup: Setup, ship: ShipConfig = byId('starwing_brawler')): Input {
+export function decide(setup: Setup, ship: FittedShip = byId('starwing_brawler')): Input {
   const at = scene(ship);
   setup(at);
   return think(at);
 }
+
+/** The furthest off, in steps of 10, that the computer in this ship fires its main gun at an enemy in front of it. */
+export const firesUpTo = (ship: FittedShip): number =>
+  Math.max(
+    ...Array.from({ length: 200 }, (_, i) => i * 10).filter((d) => d >= 100 && decide(enemyAt(d), ship).primary),
+  );
 
 const campaign = campaignRules(loadConfig(readJson));
 

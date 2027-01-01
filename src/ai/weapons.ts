@@ -21,7 +21,7 @@ export const CHARGE_START_RANGES = 1.3;
 export const CHARGE_START_AIM = fromDegrees(60);
 /** How much of the way a plain shot could fly in its lifetime we count as its range: at the very end a target has had time to move. */
 const SHOT_RANGE_SHARE = 0.85;
-/** Nor do we fire a plain shot from further than this, however far it flies: about 3 in 100 would hit, and the energy is missed when the fight gets close. (A ship can have a limit of its own for its main gun: `ai.longestShot`.) */
+/** Nor do we fire a plain shot from further than this, however far it flies: about 3 in 100 would hit, and the energy is missed when the fight gets close. */
 const PLAIN_SHOT_REACH = 1200;
 /** A homing or returning shot is worth firing from this many times as far as it flies (a returning one, before it turns back). */
 const LONG_SHOT_RANGES = 1.3;
@@ -92,18 +92,24 @@ export const preferredRange = (s: Ship): number => s.cfg.ai?.preferredRange ?? D
 /** Within this, a ship that can change its mode changes to the one for dogfights. */
 export const dogfightDistance = (s: Ship): number => preferredRange(s) * DOGFIGHT_RANGES;
 
-/** How far this ship, in the mode it is in, reaches with an ability. */
-export function abilityRange(s: Ship, ab: Ability | undefined): number {
+/** From how far off this ship, in the mode it is in, uses an ability: as far as it reaches, or as it did before an upgrade if the ship saves its long shots. */
+export const abilityRange = (s: Ship, ab: Ability | undefined): number =>
+  abilityReach(s, ab, (ab === s.cfg.primary && s.cfg.ai?.savesLongShots && s.cfg.rangeGained) || 1);
+
+/** How far this ship, in the mode it is in, reaches with an ability, or would if an upgrade had not had it reach this many times as far. */
+export function abilityReach(s: Ship, ab: Ability | undefined, without = 1): number {
   if (!ab) return 0;
-  if (ab.type === 'beam' || ab.type === 'channel') return ab.range;
-  return ab.type === 'projectile' ? shotReach(s, ab) : 0;
+  if (ab.type === 'beam' || ab.type === 'channel') return ab.range / without;
+  return ab.type === 'projectile' ? shotReach(s, ab, without) : 0;
 }
 
 /** From how far off a shot of this ship is worth firing. */
-function shotReach(s: Ship, ab: ProjectileAbility): number {
-  if (ab.returns) return ab.speed * ab.returns.after * LONG_SHOT_RANGES;
-  const reach = ab.speed * projectileLifetime(s, ab);
-  const longest = (ab === s.cfg.primary && s.cfg.ai?.longestShot) || PLAIN_SHOT_REACH;
+function shotReach(s: Ship, ab: ProjectileAbility, without: number): number {
+  if (ab.returns) return ab.speed * (ab.returns.after / without) * LONG_SHOT_RANGES;
+  const reach = ab.speed * (projectileLifetime(s, ab) / without);
   // A flak shell's cloud reaches past where the shell bursts.
-  return (ab.homing ? reach * LONG_SHOT_RANGES : Math.min(reach * SHOT_RANGE_SHARE, longest)) + (ab.flak?.radius ?? 0);
+  return (
+    (ab.homing ? reach * LONG_SHOT_RANGES : Math.min(reach * SHOT_RANGE_SHARE, PLAIN_SHOT_REACH)) +
+    (ab.flak?.radius ?? 0)
+  );
 }

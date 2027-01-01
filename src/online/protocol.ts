@@ -173,7 +173,7 @@ import type { MatchMode } from '../config/modes.ts';
 // 151: the gauntlet offers the long barrel, which makes the main gun reach further
 // 152: the host gives the guest the secret of a gauntlet run that it sent to the leaderboard, and today's run can be picked for two
 // 153: a saved world has wrecks (not hulks), a ship that flewOff or changedSides (not left, turned), how far a transport has travelled (not gone), and the heldProjectile of a key (not heldShot)
-// 154: the computer pilot fires the main gun of a ship with an `ai.longestShot` from no further than that, which counts once it has a long barrel
+// 154: the computer pilot fires the main gun of a ship that savesLongShots from no further with a long barrel than without, and a ship has its rangeGained
 export const PROTOCOL_VERSION = 154;
 
 /** One of the two players, by number. */

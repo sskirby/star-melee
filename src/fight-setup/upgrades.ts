@@ -59,7 +59,10 @@ export function upgraded(ship: FittedShip, m: UpgradeStats): FittedShip {
       cost = (m.abilityCost ?? 1) * (slot === 'primary' ? (m.primaryCost ?? 1) : 1);
     if (ab && cost !== 1) copy[slot] = cheaper(ab, cost);
   }
-  if (copy.primary && m.primaryRange) copy.primary = longer(copy.primary, m.primaryRange);
+  if (copy.primary && m.primaryRange) {
+    copy.primary = longer(copy.primary, m.primaryRange);
+    copy.rangeGained = (ship.rangeGained ?? 1) * m.primaryRange;
+  }
   if (ship.flagship && m.abilityCost !== undefined) {
     const { nose, battery } = ship.flagship;
     copy.flagship = {
