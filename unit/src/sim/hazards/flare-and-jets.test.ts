@@ -562,7 +562,7 @@ for (const kind of ['star', 'blackHole'] as const) {
     assert.deepEqual([mine.alive, missile.alive], [false, false]);
     assert.deepEqual(
       burnt.map((e) => e.what),
-      ['shot', 'shot'],
+      ['projectile', 'projectile'],
       'each is seen to burn up',
     );
   });
