@@ -278,6 +278,8 @@ export function layRibbon(g: THREE.BufferGeometry, pts: number[], hw: (s: number
   }
   g.setDrawRange(0, (n - 1) * 6);
   pos.needsUpdate = sa.needsUpdate = true;
+  // So that a copy of the arena that the ribbon isn't in view of doesn't draw it.
+  g.computeBoundingSphere();
   return total;
 }
 
@@ -403,9 +405,7 @@ export function instantBeam(host: FxHost, e: BeamShot): BeamEffect {
   const ribbon = (n: number) => {
     const geo = ribbonGeometry(n);
     geos.push(geo);
-    const m = new THREE.Mesh(geo, mat);
-    m.frustumCulled = false;
-    g.add(m);
+    g.add(new THREE.Mesh(geo, mat));
     return geo;
   };
   const rng = host.rng;
@@ -444,6 +444,8 @@ export function instantBeam(host: FxHost, e: BeamShot): BeamEffect {
       (s, total) => tendrilRibbon(e.width, s, total) * (0.85 + 0.15 * Math.sin(s * 0.45)),
     );
     u.uWave.value = tendrilWave(len);
+    // The shader swings it that far to either side of where it was laid.
+    geo.boundingSphere!.radius += u.uWave.value;
     u.uWaveLen.value = Math.max(50, len * 0.55);
     u.uWaveSpeed.value = 22;
   } else {
@@ -533,7 +535,6 @@ export class HeldBeam {
   constructor(host: FxHost) {
     this.host = host;
     const m = new THREE.Mesh(this.geo, this.mat);
-    m.frustumCulled = false;
     this.muzzle = flare(host, '#ffffff', 10);
     this.tip = flare(host, '#ffffff', 10);
     this.corner = flare(host, '#ffffff', 10);
@@ -692,7 +693,6 @@ export class KlawChain {
     // Rust has got into some of them.
     for (let i = 0; i < KlawChain.MAX; i++)
       this.mesh.setColorAt(i, new THREE.Color(i % 7 === 3 || i % 11 === 5 ? '#a8623a' : i % 2 ? '#a9a294' : '#cfc7b6'));
-    this.mesh.frustumCulled = false;
     this.mesh.visible = false;
     host.root.add(this.mesh);
   }
@@ -739,6 +739,7 @@ export class KlawChain {
     }
     this.mesh.count = n;
     this.mesh.instanceMatrix.needsUpdate = true;
+    this.mesh.computeBoundingSphere(); // (three.js would keep the one it worked out for where the links were first)
   }
 
   dispose(): void {
@@ -763,7 +764,6 @@ export class WallSegment {
     mat.uniforms.uEnds.value = 0;
     mat.uniforms.uGlow.value = 0.35;
     this.mesh = new THREE.Mesh(WallSegment.geo, mat);
-    this.mesh.frustumCulled = false;
     const len = Math.hypot(w.dx, w.dy);
     this.mesh.rotation.z = Math.atan2(w.dy, w.dx);
     this.mesh.scale.set(len, 13, 1);
