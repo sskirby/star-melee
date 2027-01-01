@@ -673,7 +673,8 @@ test('Undo takes back Restore default, but not the opening of a file', async ({ 
   expect(await editorText(page)).toBe(tweaked);
 });
 
-test('unsaved changes: Close and Esc have to be held, and the changes are gone for good', async ({ page }) => {
+/** The editor is open on a file with a space typed into it. Returns its text before that, and the Close button. */
+async function unsavedSpace(page: Page) {
   await openGame(page);
   await openEditor(page, TALON);
   const close = page.locator('#tweaks .btn-close'),
@@ -682,17 +683,37 @@ test('unsaved changes: Close and Esc have to be held, and the changes are gone f
   await page.locator('#tweaks .cm-content').click();
   await page.keyboard.type(' ');
   await expect(close).toHaveText('Close (hold Esc)');
+  return { close, before };
+}
+
+test('a tap on Esc or Close keeps the editor open while it has unsaved changes', async ({ page }) => {
+  const { close } = await unsavedSpace(page);
   await close.click();
   await page.keyboard.press('Escape');
-  await tick(page);
+  await tick(page, 70); // (longer than a hold takes)
   await expect(page.locator('#tweaks')).toBeVisible();
+});
+
+test('Undo does not bring back changes that the editor was closed on', async ({ page }) => {
+  const { close, before } = await unsavedSpace(page);
   await hold(page, close);
   await expect(page.locator('#tweaks')).toBeHidden();
   await page.click('#btn-tweaks');
   await selectFile(page, TALON);
   await undoInText(page);
   expect(await editorText(page)).toBe(before);
-  await expect(close).toHaveText('Close (Esc)');
+});
+
+test('Close is as wide with unsaved changes as without', async ({ page }) => {
+  await openGame(page);
+  await openEditor(page, TALON);
+  const close = page.locator('#tweaks .btn-close'),
+    width = async () => (await close.boundingBox())!.width,
+    before = await width();
+  await page.locator('#tweaks .cm-content').click();
+  await page.keyboard.type(' ');
+  await expect(close).toHaveText('Close (hold Esc)');
+  expect(await width()).toBe(before);
 });
 
 test('the browser asks before it leaves the page only with unsaved changes', async ({ page }) => {

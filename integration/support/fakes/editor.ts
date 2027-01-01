@@ -18,6 +18,10 @@ class FakeEditor {
     });
   }
 
+  saveFor(live: boolean): void {
+    this.edits.live = live;
+  }
+
   open(): void {
     this.edits.open();
   }

@@ -60,8 +60,8 @@ test('changes that were not saved are gone once the editor is closed', async () 
   assert.deepEqual([edits.drafts.size, edits.text === '{}'], [0, false]);
 });
 
-test('changes that were not saved are gone once another screen takes the place of the editor', async () => {
+test('a fight that begins all the same closes the editor, without the changes', async () => {
   const { game, edits } = await unsaved();
-  game.lobby.open();
-  assert.equal(edits.drafts.size, 0);
+  game.startMatch({ ships: ['talon_interceptor', 'bastion_carrier'], humans: [true, true], seed: 1 });
+  assert.deepEqual([game.overlay, edits.drafts.size], [null, 0]);
 });

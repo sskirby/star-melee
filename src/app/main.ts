@@ -185,6 +185,9 @@ export class Game extends MatchFlow {
   redraw = false;
   /** A frame failed while the config editor was open: says so, once the player has finished there. */
   stoppedBehindEditor?: () => void;
+  /** The screen that the game has gone to meanwhile, while the config editor stays open for its unsaved changes, and what it has to say there. */
+  behindEditor: Overlay = null;
+  toastBehindEditor?: () => void;
   /** The page that the config editor was opened from, the settings, to go back to. */
   private editorFrom: Game['sidePage'] = null;
   manual = false;
@@ -255,7 +258,7 @@ export class Game extends MatchFlow {
       if (this.touchUi && !document.fullscreenElement) this.lookedAway(); // Android's first Back in a browser only ends full screen
     });
     watchLookAway(() => this.lookedAway());
-    refuseSwipesBack(() => this.leavingLoses);
+    refuseSwipesBack(() => this.leavingLoses || this.editsUnsaved);
     this.sound = new Sound(config.sound);
     this.lobby = new OnlineLobby(this);
     this.hud = screens.hud(this);
@@ -293,6 +296,7 @@ export class Game extends MatchFlow {
 
   /** Redraw the menus, overlays and HUD frame from the game's state (see ui.tsx). */
   render() {
+    this.editor?.saveFor(!!this.online);
     this.ui.render();
     this.orderShips();
     this.screenLight.keepOn(this.spectating || (this.lobby.role === 'host' && !!this.lobby.pending));
@@ -469,6 +473,12 @@ export class Game extends MatchFlow {
   }
 
   setOverlay(name: Overlay): void {
+    if (this.editorStays && name !== 'tweaks') {
+      this.behindEditor = name;
+      this.render();
+      return;
+    }
+    this.behindEditor = null;
     if (name !== 'tweaks') this.editor?.edits.discard();
     $('#tweaks').hidden = name !== 'tweaks' || !this.editor; // the config editor is drawn by editor.ts, not ui.tsx (but for LoadingEditor and the buttons to hold)
     if (name === 'pause') this.renderer.revealCloaked = this.playersShips(); // for the pause screen's first look, before the next frame
@@ -506,7 +516,6 @@ export class Game extends MatchFlow {
   }
 
   private showEditor(editor: ConfigEditor): void {
-    editor.edits.live = !!this.online;
     editor.open();
   }
 
@@ -543,14 +552,14 @@ export class Game extends MatchFlow {
 
   /** Close the editor, without what isn't saved, or stop waiting for it. */
   closeEditor(): void {
-    const stop = this.stoppedBehindEditor;
+    const { stoppedBehindEditor: stop, behindEditor: behind, toastBehindEditor: toast } = this;
+    this.stoppedBehindEditor = this.toastBehindEditor = undefined;
+    this.behindEditor = null;
+    this.editor?.edits.discard();
     if (stop) {
-      this.stoppedBehindEditor = undefined;
-      this.editor!.edits.discard();
       $('#tweaks').hidden = true;
       stop();
-    } else if (this.online?.waiting)
-      this.waitForNext(); // (the guest left meanwhile)
+    } else if (behind && behind !== 'menu') this.showUnasked(behind);
     else {
       const { leaderboard } = this.gauntlet,
         { leftAt } = leaderboard;
@@ -558,6 +567,12 @@ export class Game extends MatchFlow {
       this.openSidePage(this.editorFrom); // (null: it was opened from the menu itself)
       if (this.editorFrom) leaderboard.leftAt = leftAt; // (the way back from there is still to that run)
     }
+    toast?.();
+  }
+
+  /** Does the config editor stay open when the game itself goes to another screen, as an online guest leaves? That comes up once it closes. (Not for a fight, which goes on without this player.) */
+  private get editorStays(): boolean {
+    return this.state === 'menu' && (this.editsUnsaved || !!this.stoppedBehindEditor);
   }
 
   /** Is the config editor open, with changes that closing it would lose? */
@@ -584,11 +599,12 @@ export class Game extends MatchFlow {
     };
     this.useGameConfig(this.ownConfig);
     if (this.editor) this.editor.edits.ships = loaded.ships;
+    const { waiting, otherIs } = this.online!;
     this.online!.configChanged();
     // Sounds and connection settings are set up once, as the page loads.
     const later = (['sound', 'net'] as const).some((k) => JSON.stringify(loaded[k]) !== JSON.stringify(this.config[k]));
     return (
-      `Sent to your ${this.online!.otherIs} and anyone watching.` +
+      (waiting ? 'Whoever joins you plays with them.' : `Sent to your ${otherIs} and anyone watching.`) +
       (later ? ' Changes to sound or online play take effect when you next load the page.' : '')
     );
   }
@@ -1500,6 +1516,10 @@ export class Game extends MatchFlow {
   }
 
   toast(text: string, ms = 6000, offerReload = false): void {
+    if (this.behindEditor) {
+      this.toastBehindEditor = () => this.toast(text, ms, offerReload); // (the editor would cover it)
+      return;
+    }
     this.toastText = text;
     this.toastAction = offerReload ? { label: 'Reload', run: () => location.reload() } : null;
     this.render();

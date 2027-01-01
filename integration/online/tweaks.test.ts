@@ -230,6 +230,59 @@ test('a guest who leaves does not close the editor under a host with unsaved cha
   assert.deepEqual([game.overlay, game.editsUnsaved], ['tweaks', true]);
 });
 
+test('the spectators hear at once of a guest who leaves a host with unsaved changes', async () => {
+  const { r, watcher, p } = await editing();
+  write(p, (talon) => ({ ...talon, crew: 30 }));
+  r.guest.leaveOnline();
+  r.settle();
+  assert.equal(p.game.overlay, 'tweaks');
+  assert.ok(watcher.toastText!.startsWith('The other player left.'), watcher.toastText!);
+});
+
+test('the online dialog that comes up as the editor closes takes no second Esc right away', async () => {
+  const { p, game } = await guestLeavesWhileHostEdits();
+  p.tick(60);
+  game.closeEditor();
+  p.press('Escape');
+  assert.equal(game.overlay, 'online');
+});
+
+test('a save with nobody in the room does not say that it went to an opponent', async () => {
+  const { game } = await guestLeavesWhileHostEdits();
+  game.editor!.edits.save();
+  assert.equal(game.editor!.edits.said.text, 'Saved. Whoever joins you plays with them.');
+});
+
+/** The host's room is gone for good, as the guest leaves and its code no longer works. */
+async function roomGoneWhileHostEdits() {
+  const { p, r } = await hosting();
+  openTalon(p);
+  write(p, (talon) => ({ ...talon, crew: 30 }));
+  r.hostLink.broker = 'gone';
+  r.guest.leaveOnline();
+  r.settle();
+  return { p, game: p.game };
+}
+
+test('a room that ends does not close the editor under a host with unsaved changes', async () => {
+  const { game } = await roomGoneWhileHostEdits();
+  assert.deepEqual([game.online, game.overlay, game.editsUnsaved], [null, 'tweaks', true]);
+});
+
+test('why the room ended is told once the editor closes', async () => {
+  const { p, game } = await roomGoneWhileHostEdits();
+  assert.equal(game.toastText, null);
+  game.closeEditor();
+  p.assertSays('toast', 'Your room code has stopped working too');
+});
+
+test('a host whose room is gone saves as anyone does who is not online: with a reload', async () => {
+  const { p, game } = await roomGoneWhileHostEdits();
+  assert.equal(game.editor!.edits.saveName, 'Save & reload');
+  game.editor!.edits.save();
+  assert.equal(reloads(p), 1);
+});
+
 test('a host whose guest left meanwhile waits for the next one once the editor closes', async () => {
   const { game } = await guestLeavesWhileHostEdits();
   game.closeEditor();

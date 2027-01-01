@@ -228,9 +228,15 @@ export class ConfigEditor implements EditsView {
 
   open(): void {
     this.root.hidden = false;
-    for (const el of this.root.querySelectorAll('.save-name')) el.textContent = this.edits.saveName;
     $(this.root, '.path').textContent = ''; // (the text comes afresh: undo doesn't bring back what was discarded)
     this.edits.open();
+  }
+
+  /** Saving applies the tweaks right away (`live`, for an online host), or reloads the page. */
+  saveFor(live: boolean): void {
+    if (this.edits.live === live) return;
+    this.edits.live = live;
+    for (const el of this.root.querySelectorAll('.save-name')) el.textContent = this.edits.saveName;
   }
 
   showFiles(files: ListedFile[]): void {

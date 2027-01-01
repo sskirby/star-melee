@@ -383,7 +383,7 @@ export function App({ g }: GameProps) {
             g={g}
             action="closeEditor"
             atOnce={g.editsUnsaved ? undefined : g.acts.closeEditor}
-            className="btn-close"
+            className="btn-close min-w-32 phone:min-w-0"
           >
             Close
           </HoldButton>,

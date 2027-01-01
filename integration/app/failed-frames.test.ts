@@ -216,6 +216,12 @@ test('a game that stops behind the config editor says so only once that closes',
   assert.deepEqual(stopped, ['frame test error']);
 });
 
+test('once the editor of a stopped game is closed, no unsaved change is left to ask about', async () => {
+  const { k } = await stoppedBehindEditor();
+  k.closeEditor();
+  assert.equal(k.editor!.edits.unsaved, false);
+});
+
 test('the editor of a stopped game still closes by holding Close', async () => {
   const { k, stopped, answer } = await stoppedBehindEditor();
   k.holdButton('closeEditor');
