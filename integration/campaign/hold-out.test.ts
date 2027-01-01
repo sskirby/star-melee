@@ -1,4 +1,4 @@
-// A battle to hold out in, in the real game: the clock, and the result.
+// A fight to hold out in, in the real game: the clock, and the result.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { campaignRules } from '../../src/config/campaign-rules.ts';
@@ -49,7 +49,7 @@ test('the clock counts down over the fight, and the result strikes out only the 
   assert.deepEqual(struckOut(p), [A.name]);
 });
 
-/** The real game in the battle of Shower season, with this many ships of the Dominion. */
+/** The real game in the fight of Shower season, with this many ships of the Dominion. */
 async function shower(theirs: number) {
   const { p, c } = await onNewMap(2),
     { state } = wellEquipped(c),

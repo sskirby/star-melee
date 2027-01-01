@@ -6,7 +6,7 @@ import { arrive, choose, lend, lookAt, takeOn } from '../../../src/campaign/ques
 import { shipById } from '../../support/helpers.ts';
 import type { CampaignQuest } from '../../../src/config/types.ts';
 import { arkAt, arkBeside } from './ark.set-up.ts';
-import { crews, endBattle, foesWith, noneLeft } from './battle-end.set-up.ts';
+import { crews, endFight, foesWith, noneLeft } from './fight-end.set-up.ts';
 import { answerCall, callOf, go, on, places, shipped, ships, start, step, upgrades } from './quests.set-up.ts';
 
 for (const alive of [true, false]) {
@@ -15,10 +15,10 @@ for (const alive of [true, false]) {
       before = crews(c);
     c.fightFor(q);
     assert.deepEqual(
-      c.battle!.teamFleets[0].map((s) => s.id),
+      c.fight!.teamFleets[0].map((s) => s.id),
       ['mire_leech'],
     );
-    const came = endBattle(c, { ours: [alive ? 4 : 0], theirs: foesWith(c, 0) });
+    const came = endFight(c, { ours: [alive ? 4 : 0], theirs: foesWith(c, 0) });
     assert.deepEqual([came.joined, came.lost, c.state.quests], [alive ? ['mire_leech'] : undefined, [], []]);
     assert.deepEqual(crews(c), alive ? [...before, 4] : before);
     assert.equal(came.quests![0].how, alive ? 'done' : 'failed');
@@ -34,9 +34,9 @@ test('old friends: the last ship that was lost, as its blueprint makes it, is wo
   const at = { c, q: c.state.quests![0] };
   go(at);
   c.fightFor(at.q);
-  const [, [foe, ...others]] = c.battle!.teamFleets;
+  const [, [foe, ...others]] = c.fight!.teamFleets;
   assert.deepEqual([foe.id, foe.crew > shipById(ships, 'iron_swarm').crew, others.length], ['iron_swarm', true, 1]);
-  const came = endBattle(c, { theirs: [0, 0] });
+  const came = endFight(c, { theirs: [0, 0] });
   assert.deepEqual([came.joined, crews(c).at(-1)], [['iron_swarm'], foe.crew]);
 });
 
@@ -102,7 +102,7 @@ const perCrew = (() => {
 })();
 const inMetal = ({ metal = 0, crew = 0 }: { metal?: number; crew?: number }) => metal + crew * perCrew;
 const price = (what: 'blueprint' | 'mods') => inMetal(market.shop.goods.find((lot) => lot.gives[what])!.takes);
-/** What one of each thing that a quest gives is worth. Everything in metal: at the smugglers' prices, with an improvement at what a patrol pays (it takes a battle to save the scientists) and a rare one at two. A ship is worth its cost. */
+/** What one of each thing that a quest gives is worth. Everything in metal: at the smugglers' prices, with an improvement at what a patrol pays (it takes a fight to save the scientists) and a rare one at two. A ship is worth its cost. */
 const WORTH: Record<string, number> = {
   metal: 1,
   crew: perCrew,
@@ -133,8 +133,8 @@ function worthOf(id: string, gives: object, cheapestShip: number): number {
   }, 0);
 }
 
-test('every quest pays more than a battle does, however it ends, as it takes several turns', () => {
-  const battle = patrol + price('blueprint') / shipped.blueprints.scans; // (and a scan)
+test('every quest pays more than a fight does, however it ends, as it takes several turns', () => {
+  const fight = patrol + price('blueprint') / shipped.blueprints.scans; // (and a scan)
   for (const card of shipped.quests.list) {
     const { id, steps, gives } = card,
       cheapest = cheapestOf(card);
@@ -142,7 +142,7 @@ test('every quest pays more than a battle does, however it ends, as it takes sev
       costs = steps.reduce((n, { give }) => n + (give ? inMetal(give) : 0), 0);
     for (const g of endings.length ? endings : [gives!]) {
       const worth = worthOf(id, g, cheapest) - costs;
-      assert.ok(worth > battle, `${id} pays ${worth.toFixed()} for ${JSON.stringify(g)}, and a battle ${battle}`);
+      assert.ok(worth > fight, `${id} pays ${worth.toFixed()} for ${JSON.stringify(g)}, and a fight ${fight}`);
     }
   }
 });
@@ -189,14 +189,14 @@ function fleeFromPatrol(c: Campaign, rules: Campaign['rules'], quests: Campaign[
       noticed: [],
       ark: { row: 4, col: 5 },
       quests,
-      battle: { caughtBy: { row: 4, col: 6 } },
+      fight: { caughtBy: { row: 4, col: 6 } },
     },
     upgrades,
   );
-  return { came: endBattle(d, { ours: noneLeft(d), theirs: [5] }), to: d.state.ark };
+  return { came: endFight(d, { ours: noneLeft(d), theirs: [5] }), to: d.state.ark };
 }
 
-test('a quest that ends with going somewhere also does as the ark gets there fleeing from a battle', () => {
+test('a quest that ends with going somewhere also does as the ark gets there fleeing from a fight', () => {
   const { c, rules } = aMoveFromArriving();
   const flee = (quests: typeof c.state.quests) => fleeFromPatrol(c, rules, quests);
   assert.equal(flee([{ ...c.state.quests![0], at: flee([]).to }]).came.metal, 9);

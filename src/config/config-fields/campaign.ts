@@ -12,7 +12,7 @@ export const CAMPAIGN_DOCS: FileDocs = {
     'map.spacing': 'The least number of hexes from one place to the next, where there is room.',
     'map.rare': 'How many kinds of rare places (places[].rare) it has.',
     'map.worlds':
-      'How many of the kinds of places that weaken the flagship (places[].weakens and places[].lastBattle) it has.',
+      'How many of the kinds of places that weaken the flagship (places[].weakens and places[].finalFight) it has.',
     ark: 'What the ark can do.',
     'ark.ship': 'The ship whose hull it has, on the map.',
     'ark.moves': 'How many hexes it can go in a turn.',
@@ -50,13 +50,13 @@ export const CAMPAIGN_DOCS: FileDocs = {
     'starts[].unlock.text': 'What the player reads about that, such as "Finish a quest".',
     wing: 'How many of your ships fight at the same time, before the ark has more launch bays (arkMods.list[].levels[].adds.wing). The others wait in reserve. With two players there are always at least two, and never more than three.',
     enemyWing:
-      'How many ships the enemies have in a battle at a time: one near the left edge of the map, and more further to the right. The flagship always has three.',
+      'How many ships the enemies have in a fight at a time: one near the left edge of the map, and more further to the right. The flagship always has three.',
     'enemyWing.two': 'How far across the map (0 is the left edge, 1 the right) they begin to have two.',
     'enemyWing.three': 'How far across the map they begin to have three.',
     retreat:
-      'Leaving a battle, once in each: a gate opens some way off, and the ships that reach it get away. The reserve stays at home, and the ark falls back. Not in a duel with a captain (`joins`) or a trial (`lends`).',
+      'Leaving a fight, once in each: a gate opens some way off, and the ships that reach it get away. The reserve stays at home, and the ark falls back. Not in a duel with a captain (`joins`) or a trial (`lends`).',
     'retreat.away': "How far from the ark's first ship the gate is.",
-    'retreat.openSeconds': 'How long it takes to open. Then it stands open until the battle is over.',
+    'retreat.openSeconds': 'How long it takes to open. Then it stands open until the fight is over.',
     'retreat.radius': 'How big it is.',
     countdown:
       "How many seconds are counted down before a fight that you fly begins, and before it goes on after a pause, to get your fingers to its keys (0: at once). That goes for every mode, not just the campaign. Online it is the host's that counts, for everyone. There is none if your crew, or only computers, fly.",
@@ -107,14 +107,14 @@ export const CAMPAIGN_DOCS: FileDocs = {
     'terrain[].keepsOut': "Patrols go around it. Raiders on their way to a place don't.",
     'terrain[].drifts':
       'How many hexes it goes every turn, to the left or to the right. Nothing for what blocks or leads elsewhere. Once it is off the map it comes in on the other side.',
-    'terrain[].battle':
-      'What battles are like in it, and beside it if nobody can stay in it (`blocks`, `leads`). As anywhere else, if left out.',
-    'terrain[].battle.body': 'What they are fought around: a "star", a "blackHole" or a "planet".',
-    'terrain[].battle.asteroids': 'Multiplies how many asteroids there are.',
-    'terrain[].battle.regen': 'Multiplies how fast energy comes back, for every ship.',
-    'terrain[].battle.ambush':
-      'Every battle for a place is an ambush (`ambushes`), unless it has platforms, mines, a convoy, a wreck to tow or a time to hold out.',
-    'terrain[].battle.hazards':
+    'terrain[].fight':
+      'What fights are like in it, and beside it if nobody can stay in it (`blocks`, `leads`). As anywhere else, if left out.',
+    'terrain[].fight.body': 'What they are fought around: a "star", a "blackHole" or a "planet".',
+    'terrain[].fight.asteroids': 'Multiplies how many asteroids there are.',
+    'terrain[].fight.regen': 'Multiplies how fast energy comes back, for every ship.',
+    'terrain[].fight.ambush':
+      'Every fight for a place is an ambush (`ambushes`), unless it has platforms, mines, a convoy, a wreck to tow or a time to hold out.',
+    'terrain[].fight.hazards':
       'How many hazards there are, in place of what the guards say: "low", "normal" or "high".',
     blueprints: 'How the ark learns to build ships, and builds them better.',
     'blueprints.scans': 'How many ships of a kind have to be beaten before the ark can build it: each gives one scan.',
@@ -149,7 +149,7 @@ export const CAMPAIGN_DOCS: FileDocs = {
       'The mods of the ark. Each takes one of its slots and has a few levels. Nobody sells them one by one: now and then the player picks one of a few, for the first time as the campaign begins, and metal raises their levels.',
     'arkMods.slots': 'How many mods the ark has room for.',
     'arkMods.slots.start':
-      'At first. There is one more for each Dominion world that is free (a place with `weakens` or `lastBattle`).',
+      'At first. There is one more for each Dominion world that is free (a place with `weakens` or `finalFight`).',
     'arkMods.slots.most': 'With all of those worlds.',
     'arkMods.choices': 'How many there are to pick from.',
     'arkMods.instead': 'The metal for whoever takes none of them.',
@@ -187,14 +187,14 @@ export const CAMPAIGN_DOCS: FileDocs = {
       'A ship of the fleet that is lost has the next one in its place at once: its gate opens without the usual wait (game.json match.gate.waitSeconds).',
     'arkMods.list[].levels[].guardSeconds':
       'For how many seconds nothing hurts a ship of the fleet that has come through a gate, in place of game.json match.gate.guardSeconds.',
-    'arkMods.list[].levels[].help': 'What the ark can do in a battle when you call it (help).',
+    'arkMods.list[].levels[].help': 'What the ark can do in a fight when you call it (help).',
     'arkMods.list[].levels[].help.kind':
-      '"crate", "volley", "reserve", the next ship of the reserve early, or "turncoat": the nearest enemy ship but the flagship fights for you from then on, until it is lost or the battle over. For the enemies it is as good as lost.',
-    'arkMods.list[].levels[].help.calls': 'How often in a battle.',
+      '"crate", "volley", "reserve", the next ship of the reserve early, or "turncoat": the nearest enemy ship but the flagship fights for you from then on, until it is lost or the fight over. For the enemies it is as good as lost.',
+    'arkMods.list[].levels[].help.calls': 'How often in a fight.',
     'arkMods.list[].levels[].help.damage': 'Multiplies the damage of a volley (help.volley.damage).',
     'arkMods.list[].levels[].help.forLosses':
       'The ark fires a volley by itself for each ship of the fleet that is lost, on top of those that you call for.',
-    'arkMods.list[].levels[].help.energy': 'A crate fills the energy of all your ships in the battle, too.',
+    'arkMods.list[].levels[].help.energy': 'A crate fills the energy of all your ships in the fight, too.',
     'arkMods.list[].levels[].lone':
       'What it does for the ships of the fleet. It is meant for one that fights alone: `offWith` has the mods that put others beside it.',
     'arkMods.list[].levels[].lone.multiply':
@@ -204,7 +204,7 @@ export const CAMPAIGN_DOCS: FileDocs = {
     'arkMods.list[].levels[].shipMetal': 'Multiplies the metal that building a ship takes.',
     'arkMods.list[].levels[].movesOn': 'The ark can still move in a turn in which it has done something at a place.',
     'arkMods.list[].levels[].fewerProbed':
-      'How many ships fewer the enemies have in a battle at a time, but always one, on a hex that a probe has crossed.',
+      'How many ships fewer the enemies have in a fight at a time, but always one, on a hex that a probe has crossed.',
     'arkMods.list[].levels[].unseen':
       "The Dominion's ships see the ark from this many hexes less, but always from beside it (patrols.sight).",
     'arkMods.list[].levels[].alarm': 'Multiplies how much the alarm rises by itself every turn.',
@@ -213,26 +213,26 @@ export const CAMPAIGN_DOCS: FileDocs = {
     'arkMods.list[].levels[].soonerAces': 'How many wins less a ship needs to be an ace, but always one.',
     'arkMods.list[].levels[].pods':
       'How likely an ace whose ship is lost is to get home (0.5 is every other time). They keep their name, wins and perks, and take over a ship without an ace.',
-    'arkMods.list[].levels[].saves': 'The part of the crew lost in a battle that comes back to the ark (0.5 is half).',
+    'arkMods.list[].levels[].saves': 'The part of the crew lost in a fight that comes back to the ark (0.5 is half).',
     'arkMods.list[].levels[].recruits':
       'The part of a full crew of every ship that is beaten that joins the ark (0.2 is a fifth).',
     'arkMods.list[].levels[].scrap':
       'The part of the metal it takes to build a ship that comes back when it is lost (0.5 is half).',
     'arkMods.list[].levels[].tows':
-      'How likely a battle that is won is to bring home one of the ships that were beaten, with half a crew, if a dock is free (0.25 is one in four).',
+      'How likely a fight that is won is to bring home one of the ships that were beaten, with half a crew, if a dock is free (0.25 is one in four).',
     'arkMods.list[].levels[].phoenix':
-      'The first ship of the fleet that is lost in a battle comes back through a gate, with this much of its crew (0.5 is half). Not in a duel.',
+      'The first ship of the fleet that is lost in a fight comes back through a gate, with this much of its crew (0.5 is half). Not in a duel.',
     'arkMods.list[].levels[].sharesPerk':
       'The first perk of the ace with the most wins counts for every ship of the fleet that it suits and that has not got it.',
     'arkMods.list[].levels[].takesBack':
-      'A battle that was lost can be taken back until the turn ends, and flown again: once in this many turns.',
+      'A fight that was lost can be taken back until the turn ends, and flown again: once in this many turns.',
     'arkMods.list[].levels[].jumps': 'The ark can jump to any hex that is uncovered: once in this many turns.',
     'arkMods.pairs': 'Mods that go well together, for the player to read.',
     'arkMods.pairs[].needs': 'Which ones (their `id`), and from which level.',
     'arkMods.pairs[].needs.*': 'The level that the mod with this id has to have.',
     'arkMods.pairs[].text': 'Why.',
     platforms:
-      'Armed platforms that circle a world and fight for the guards of the Dominion (places[].options[].guards.platforms). They aim for a while, along a line that all can see, and then fire a heavy beam. A battle is won without beating them.',
+      'Armed platforms that circle a world and fight for the guards of the Dominion (places[].options[].guards.platforms). They aim for a while, along a line that all can see, and then fire a heavy beam. A fight is won without beating them.',
     'platforms.radius': 'How big one is.',
     'platforms.hp': 'How much damage it takes.',
     'platforms.height': 'How far above the surface they circle.',
@@ -258,11 +258,11 @@ export const CAMPAIGN_DOCS: FileDocs = {
     'mines.blast': 'How far the blast reaches. It sets off other mines, too.',
     'mines.damage': 'Crew that it costs each ship in the blast. An asteroid that hit it loses as many hit points.',
     'mines.color': 'Colour of its lights.',
-    ambushes: 'How ships that lie in wait come in (places[].options[].guards.ambush, terrain[].battle.ambush).',
+    ambushes: 'How ships that lie in wait come in (places[].options[].guards.ambush, terrain[].fight.ambush).',
     'ambushes.after': 'After how many seconds they come.',
     'ambushes.warning': 'How many of those their gates are open for everyone to see before that.',
     'ambushes.away': "How far from the ark's first ship the gates are, at least.",
-    help: 'What the ark can do for your ships when you call it in a battle, once it has the mods for that (arkMods.list[].levels[].help).',
+    help: 'What the ark can do for your ships when you call it in a fight, once it has the mods for that (arkMods.list[].levels[].help).',
     'help.crate': 'A crate that appears by your ship. Whoever touches it first has it.',
     'help.crate.name': 'What it is called.',
     'help.crate.crewShare': 'How much crew it gives, as a share of a full crew.',
@@ -279,8 +279,8 @@ export const CAMPAIGN_DOCS: FileDocs = {
     'help.volley.seconds': 'How long they fly.',
     'help.volley.radius': 'How big one is.',
     'help.volley.color': 'Their colour.',
-    aces: 'Ships of the fleet that have won battles, and get a name and a perk of their own for it.',
-    'aces.wins': 'How many battles a ship has to win, and to come home from.',
+    aces: 'Ships of the fleet that have won fights, and get a name and a perk of their own for it.',
+    'aces.wins': 'How many fights a ship has to win, and to come home from.',
     'aces.ranks': 'At how many wins an ace gets another perk, in order.',
     'aces.choices': 'How many perks there are to choose from.',
     'aces.names': 'The names that they get.',
@@ -289,9 +289,9 @@ export const CAMPAIGN_DOCS: FileDocs = {
     quests: 'Short jobs for the ark, which calls on the map lead to (places[].options[].quest).',
     'quests.carried': 'How many the player can have at once.',
     'quests.oddities':
-      'Odd rules, for battles while a quest with `odd` is on. They take turns, in an order that is different in each campaign. They go for both sides.',
+      'Odd rules, for fights while a quest with `odd` is on. They take turns, in an order that is different in each campaign. They go for both sides.',
     'quests.oddities[].name': 'What it is called.',
-    'quests.oddities[].text': 'What the player reads about it before the battle.',
+    'quests.oddities[].text': 'What the player reads about it before the fight.',
     'quests.oddities[].multiply': 'What the stats of every ship are multiplied by.',
     'quests.oddities[].multiply.*': 'Multiplies this stat.',
     'quests.oddities[].setting':
@@ -310,7 +310,7 @@ export const CAMPAIGN_DOCS: FileDocs = {
     'quests.list[].turns':
       'How many turns there are for it. A ship that is lent, or something to hold on to, has as long as it takes.',
     'quests.list[].hunted': 'Every patrol knows where the ark is until the quest is over.',
-    'quests.list[].odd': 'Every battle has one of the `oddities` until the quest is over.',
+    'quests.list[].odd': 'Every fight has one of the `oddities` until the quest is over.',
     'quests.list[].chased':
       'Others come up near the ark as the quest is taken on and while it lasts, and go after it wherever it hides. If they beat it, or find it without a ship, the quest is over.',
     'quests.list[].chased.by': 'Who comes: the `id` of one of the places, one with `moves` and guards.',
@@ -329,12 +329,12 @@ export const CAMPAIGN_DOCS: FileDocs = {
     'quests.list[].steps[].give.name': 'What the player reads on its button, in front of what it takes.',
     'quests.list[].steps[].give.metal': 'How much metal.',
     'quests.list[].steps[].give.crew': 'How many of the crew aboard the ark.',
-    'quests.list[].steps[].fight': 'Win a battle.',
+    'quests.list[].steps[].fight': 'Win a fight.',
     'quests.list[].steps[].fight.name': 'What the player reads on its button.',
     'quests.list[].steps[].fight.foe': 'What the others are called, after "The". The Dominion, if left out.',
     'quests.list[].steps[].fight.guards': 'Who has to be beaten.',
     'quests.list[].steps[].fight.guards.chance':
-      'How likely it is that they are there (0 to 1). Always, if left out. With nobody there the step is done without a battle.',
+      'How likely it is that they are there (0 to 1). Always, if left out. With nobody there the step is done without a fight.',
     'quests.list[].steps[].fight.guards.ships':
       '[how many there are while nobody is alarmed, how many when the alarm is full].',
     'quests.list[].steps[].fight.guards.score': '[min, max] balance score of each.',
@@ -342,9 +342,9 @@ export const CAMPAIGN_DOCS: FileDocs = {
       'The ships (ids) that they are drawn from. Those of the `dominion`, if left out.',
     'quests.list[].steps[].fight.guards.skill': 'How well computers fly them: "easy", "normal" or "hard".',
     'quests.list[].steps[].fight.guards.hazards':
-      'How many hazards and rocks the battle has: "low", "normal" or "high".',
+      'How many hazards and rocks the fight has: "low", "normal" or "high".',
     'quests.list[].steps[].fight.guards.holdOut':
-      'The battle is won by lasting for a while: the guards come in one after another, and those who are left fly off when the time is up. Beating them all wins too. An ordinary battle, if left out.',
+      'The fight is won by lasting for a while: the guards come in one after another, and those who are left fly off when the time is up. Beating them all wins too. An ordinary fight, if left out.',
     'quests.list[].steps[].fight.guards.holdOut.seconds': 'How long to last.',
     'quests.list[].steps[].fight.guards.holdOut.first':
       'After how many seconds the first of them comes. 0: it is there from the start.',
@@ -355,17 +355,17 @@ export const CAMPAIGN_DOCS: FileDocs = {
     'quests.list[].steps[].fight.guards.ambush':
       "They lie in wait: they come in after a while, through gates on both sides of the ark's ships (`ambushes`). Not with `holdOut`, a convoy or `tug`.",
     'quests.list[].steps[].fight.guards.tug':
-      'The battle is about a wreck (missions.json `tugs`): a ship hooks it on a line and tows it to a gate. Not with `holdOut` or a convoy.',
+      'The fight is about a wreck (missions.json `tugs`): a ship hooks it on a line and tows it to a gate. Not with `holdOut` or a convoy.',
     'quests.list[].steps[].fight.guards.tug.falls':
-      "The wreck comes down on the central body, and only the player is after it: beating the guards doesn't end the battle. Otherwise each side has a gate, and the wreck is whose gate it goes through. Beating the others wins too.",
+      "The wreck comes down on the central body, and only the player is after it: beating the guards doesn't end the fight. Otherwise each side has a gate, and the wreck is whose gate it goes through. Beating the others wins too.",
     'quests.list[].steps[].fight.guards.ward':
-      'There is a ship to protect (missions.json `wards`): rocks are on their way to it, and the battle is lost if it is. Needs `holdOut` with `toTheEnd`, which says how long. There may be no guards at all.',
+      'There is a ship to protect (missions.json `wards`): rocks are on their way to it, and the fight is lost if it is. Needs `holdOut` with `toTheEnd`, which says how long. There may be no guards at all.',
     'quests.list[].steps[].fight.guards.setting': 'What is special about the arena.',
     'quests.list[].steps[].fight.guards.setting.shower': 'The rocks fly in from outside, all one way.',
     'quests.list[].steps[].fight.guards.setting.asteroids': 'How many times as many rocks there are.',
     'quests.list[].steps[].fight.guards.setting.powerUps': 'How many times as often power-ups come.',
     'quests.list[].steps[].fight.guards.setting.storm':
-      'A shower that gets worse, evenly, from the start of the battle: more rocks, faster ones, and boulders among them. Leave it out for rocks that stay as they are.',
+      'A shower that gets worse, evenly, from the start of the fight: more rocks, faster ones, and boulders among them. Leave it out for rocks that stay as they are.',
     'quests.list[].steps[].fight.guards.setting.storm.seconds':
       'How many seconds until it is at its worst. It stays so from then on.',
     'quests.list[].steps[].fight.guards.setting.storm.asteroids':
@@ -381,8 +381,8 @@ export const CAMPAIGN_DOCS: FileDocs = {
     'quests.list[].steps[].fight.fly':
       'Who fights for the ark: only the "first" ship of the fleet, or only the "ship" that the quest is about. All of the fleet, if left out.',
     'quests.list[].steps[].fight.rounds':
-      'More battles after the first, one by one, for the same ship: it gets no new crew between them, but the player can walk away with it. Only with `fly` "first". One battle, if left out.',
-    'quests.list[].steps[].fight.rounds[].score': '[min, max] balance score of those to beat in this one.',
+      'More rounds after the first, each a fight of its own, for the same ship: it gets no new crew between them, but the player can walk away with it. Only with `fly` "first". One round, if left out.',
+    'quests.list[].steps[].fight.rounds[].score': '[min, max] balance score of those to beat in this round.',
     'quests.list[].steps[].fight.rounds[].skill': 'How well computers fly them: "easy", "normal" or "hard".',
     'quests.list[].steps[].lend': 'Lend a ship for this many turns.',
     'quests.list[].steps[].hold': 'Keep something aboard for this many turns, wherever the ark goes.',
@@ -393,8 +393,8 @@ export const CAMPAIGN_DOCS: FileDocs = {
     'quests.list[].steps[].choose[].gives.*': 'See `gives` of a quest.',
     'quests.list[].gives': "What it brings after the last step, if that isn't `choose`.",
     'quests.list[].gives.*':
-      "`metal`, `crew`, `blueprints` of ships that can't be built yet and `improvements` and picks of `mods` for the ark, as many as it says; with `ship` the ship that the quest is about joins the fleet; with `blueprint` that ship can be built, or another if it already can; `weakens` is how much of their crew the guards of the nearest place that can be held have in their next battle (0.5 is half); `alarm` is how much the alarm rises.",
-    'quests.list[].failed': 'What the player reads if the time is up or the battle is lost.',
+      "`metal`, `crew`, `blueprints` of ships that can't be built yet and `improvements` and picks of `mods` for the ark, as many as it says; with `ship` the ship that the quest is about joins the fleet; with `blueprint` that ship can be built, or another if it already can; `weakens` is how much of their crew the guards of the nearest place that can be held have in their next fight (0.5 is half); `alarm` is how much the alarm rises.",
+    'quests.list[].failed': 'What the player reads if the time is up or the fight is lost.',
     dominion: 'The ships the Dominion flies.',
     sizes:
       "Middle and great ships are stronger in the campaign than anywhere else, whoever flies them, and dearer to build. Which those are, `factions.list[].ships` says, and for the Dominion's own the lists here. All others are small, and as they always are.",
@@ -420,8 +420,8 @@ export const CAMPAIGN_DOCS: FileDocs = {
     'factions.steps.middle': 'For a middle one.',
     'factions.steps.great': 'For a great one, which also takes that their homeworld is free.',
     'factions.trust': 'What earns trust.',
-    'factions.trust.battle':
-      "A battle won in their space, or their homeworld freed again. The battle of a quest, a trial or a duel doesn't count.",
+    'factions.trust.fight':
+      "A fight won in their space, or their homeworld freed again. The fight of a quest, a trial or a duel doesn't count.",
     'factions.trust.quest': 'A quest done that was called for in their space.',
     'factions.trust.home': 'Their homeworld freed for the first time.',
     'factions.trust.homeLost': 'What it costs if the Dominion takes their homeworld back.',
@@ -441,9 +441,9 @@ export const CAMPAIGN_DOCS: FileDocs = {
     flagship: "The Dominion's flagship. Beating it wins the campaign. A mission of the melee has it too.",
     'flagship.ship': 'The ship it is a stronger copy of.',
     'flagship.moves': 'How many hexes a turn it goes once the alarm is full.',
-    'flagship.name': 'What it is called in battle.',
+    'flagship.name': 'What it is called in a fight.',
     'flagship.fit':
-      'What makes it more than a big ship: a hull in parts, each with armour and guns of its own, and a battle in three phases. First it is behind its shield for as long as it has escorts, and only its nose gun fires. Then the shield is down, and all its guns fire. Badly damaged, it launches fighters and tries to ram.',
+      'What makes it more than a big ship: a hull in parts, each with armour and guns of its own, and a fight in three phases. First it is behind its shield for as long as it has escorts, and only its nose gun fires. Then the shield is down, and all its guns fire. Badly damaged, it launches fighters and tries to ram.',
     'flagship.fit.size': 'How big its hull is: the nose is 1.25 times this far from the middle.',
     'flagship.fit.radius': 'How big its middle is, which is hit when no part is in the way.',
     'flagship.fit.mass': 'How heavy it is.',
@@ -504,7 +504,7 @@ export const CAMPAIGN_DOCS: FileDocs = {
     'flagship.escorts.ships': 'How many ships: a random number between these two.',
     'flagship.escorts.score': '[min, max] balance score of each.',
     'flagship.escorts.skill': 'How well computers fly them, and the flagship: "easy", "normal" or "hard".',
-    'flagship.escorts.hazards': 'How many hazards the last battle has: "low", "normal" or "high".',
+    'flagship.escorts.hazards': 'How many hazards the final fight has: "low", "normal" or "high".',
     places: 'The kinds of places on the map.',
     'places[].id': 'A name for the game to tell it by: every kind needs its own.',
     'places[].look':
@@ -540,12 +540,12 @@ export const CAMPAIGN_DOCS: FileDocs = {
     'places[].options[].guards.same':
       "They are the very ships that guard the option before this one: beating them for one is beating them for both. Their number, `score`, `from` and `chance` are that option's.",
     'places[].options[].guards.skill': 'How well computers fly them: "easy", "normal" or "hard".',
-    'places[].options[].guards.hazards': 'How many hazards and rocks the battle has: "low", "normal" or "high".',
+    'places[].options[].guards.hazards': 'How many hazards and rocks the fight has: "low", "normal" or "high".',
     'places[].options[].guards.platforms':
       'How many armed platforms circle the planet and fight on their side (`platforms`). None, if left out.',
     'places[].options[].guards.mines': 'How many mines circle the planet (`mines`). None, if left out.',
     'places[].options[].guards.holdOut':
-      'The battle is won by lasting for a while: the guards come in one after another, and those who are left fly off when the time is up. Beating them all wins too. An ordinary battle, if left out.',
+      'The fight is won by lasting for a while: the guards come in one after another, and those who are left fly off when the time is up. Beating them all wins too. An ordinary fight, if left out.',
     'places[].options[].guards.holdOut.seconds': 'How long to last.',
     'places[].options[].guards.holdOut.first':
       'After how many seconds the first of them comes. 0: it is there from the start.',
@@ -554,7 +554,7 @@ export const CAMPAIGN_DOCS: FileDocs = {
     'places[].options[].guards.holdOut.toTheEnd':
       'It goes on until the time is up, even with none of them left. Otherwise beating them all wins it.',
     'places[].options[].guards.convoy':
-      "They escort transports (missions.json `convoys`) that nobody can hurt anyone with. The battle is about those: it is over once each has been stopped or has got away, and beating the escort doesn't end it. What the option `gives` is for each one that is stopped, also if no ship of the fleet is left at the end. An ordinary battle, if left out.",
+      "They escort transports (missions.json `convoys`) that nobody can hurt anyone with. The fight is about those: it is over once each has been stopped or has got away, and beating the escort doesn't end it. What the option `gives` is for each one that is stopped, also if no ship of the fleet is left at the end. An ordinary fight, if left out.",
     'places[].options[].guards.convoy.transports': 'How many transports.',
     'places[].options[].guards.convoy.all':
       'What there is on top for stopping them all, as in `gives`. Nothing, if left out.',
@@ -562,7 +562,7 @@ export const CAMPAIGN_DOCS: FileDocs = {
     'places[].options[].guards.ambush':
       "They lie in wait: they come in after a while, through gates on both sides of the ark's ships (`ambushes`). Not with `holdOut`, a convoy or `tug`.",
     'places[].options[].guards.tug':
-      'The battle is about a wreck (missions.json `tugs`): a ship hooks it on a line and tows it to a gate. Not with `holdOut` or a convoy.',
+      'The fight is about a wreck (missions.json `tugs`): a ship hooks it on a line and tows it to a gate. Not with `holdOut` or a convoy.',
     'places[].options[].guards.tug.falls':
       'Does nothing at a place, only in a quest: there each side has a gate, and the wreck is whose gate it goes through. Beating the others wins too.',
     'places[].options[].guards.setting': 'What is special about the arena.',
@@ -621,7 +621,7 @@ export const CAMPAIGN_DOCS: FileDocs = {
     'places[].eachTurn.crew': 'People who come aboard the ark.',
     'places[].alarm': 'How much the alarm rises when something is done there.',
     'places[].moves':
-      "How many hexes it goes each turn, for ships that go about. It stays where it is if left out. The ark can't go past them: moving onto them starts the battle of the first of their options that has guards.",
+      "How many hexes it goes each turn, for ships that go about. It stays where it is if left out. The ark can't go past them: moving onto them starts the fight of the first of their options that has guards.",
     'places[].peaceful':
       'They look for nobody: they neither tell where the ark is nor attack it, and wait if it is in their way. The ark can still attack them.',
     'places[].gate':
@@ -633,14 +633,14 @@ export const CAMPAIGN_DOCS: FileDocs = {
     'places[].weakens':
       "What the flagship's stats are multiplied by while you hold the place. Below 1 makes it weaker.",
     'places[].weakens.*': 'Multiplies this stat of the flagship.',
-    'places[].lastBattle': 'What else is different in the battle against the flagship while you hold the place.',
-    'places[].lastBattle.fewerEscorts': 'So many of its escorts stay away.',
-    'places[].lastBattle.noShield': "Its shield doesn't come back when it is badly damaged.",
-    'places[].lastBattle.rebels':
+    'places[].finalFight': 'What else is different in the fight against the flagship while you hold the place.',
+    'places[].finalFight.fewerEscorts': 'So many of its escorts stay away.',
+    'places[].finalFight.noShield': "Its shield doesn't come back when it is badly damaged.",
+    'places[].finalFight.rebels':
       'Two rebel ships fight on your side, one at a time: the second comes when the first is destroyed. Those that are destroyed are gone for good.',
-    'places[].lastBattle.rebels.score':
+    'places[].finalFight.rebels.score':
       '[min, max] balance score of each. They are two different ships of others than the Dominion, if there are as many.',
-    'places[].lastBattle.rebels.crew': 'The share of its full crew that each comes with (up to 1).',
-    'places[].lastBattle.rebels.skill': 'How well computers fly them: "easy", "normal" or "hard".',
+    'places[].finalFight.rebels.crew': 'The share of its full crew that each comes with (up to 1).',
+    'places[].finalFight.rebels.skill': 'How well computers fly them: "easy", "normal" or "hard".',
   },
 };

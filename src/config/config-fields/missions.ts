@@ -4,7 +4,7 @@ import type { FileDocs } from './index.ts';
 
 export const MISSIONS_DOCS: FileDocs = {
   about:
-    "What a fight can be about besides the last one flying: the missions of a melee with PvE picked, the goals of one between two teams, and the convoys, wrecks and ships to protect that those have. The campaign's battles have the same convoys, wrecks and ships to protect.",
+    "What a fight can be about besides the last one flying: the missions of a melee with PvE picked, the goals of one between two teams, and the convoys, wrecks and ships to protect that those have. The campaign's fights have the same convoys, wrecks and ships to protect.",
   fields: {
     list: "The missions of a melee with PvE picked, where everyone is on one team. The flagship is the campaign's (campaign.json `flagship`).",
     'list[].id': 'A name for the game to tell it by: every mission needs its own.',

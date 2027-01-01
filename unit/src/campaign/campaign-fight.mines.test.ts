@@ -1,4 +1,4 @@
-// Mines in the battles of a campaign (src/campaign/campaign-battle.ts).
+// Mines in the fights of a campaign (src/campaign/campaign-fight.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Campaign } from '../../../src/campaign/campaign.ts';
@@ -33,7 +33,7 @@ test('none is laid where a ship starts, not even with the ships in the belt', ()
   for (let seed = 1; seed <= 40; seed++) {
     const { c } = atColony(seed, ['iron_swarm', 'chrome_raider']);
     c.act(0);
-    const w = worldOf(game, c.battle!);
+    const w = worldOf(game, c.fight!);
     if (w.mines.length < 16) inBelt++;
     assert.ok(w.mines.length >= 6, `${seed}: ${w.mines.length}`);
     run(w, 1);
@@ -49,7 +49,7 @@ test('none is laid where a ship starts, not even with the ships in the belt', ()
 test('colonies have mines in place of platforms', () => {
   const { c } = atColony(1, ['iron_swarm']);
   c.act(0);
-  assert.deepEqual([c.battle!.mines?.count, c.battle!.platforms], [16, undefined]);
+  assert.deepEqual([c.fight!.mines?.count, c.fight!.platforms], [16, undefined]);
 });
 
 test('the panel says that a colony has a minefield while it is guarded', () => {

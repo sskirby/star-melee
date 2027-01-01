@@ -1,4 +1,4 @@
-// Campaigns at their last battle, for the tests of it.
+// Campaigns at their final fight, for the tests of it.
 import assert from 'node:assert/strict';
 import { Campaign } from '../../../src/campaign/campaign.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
@@ -18,19 +18,19 @@ const loaded = loadConfig(readJson),
   } = loaded,
   campaign = campaignRules(loaded);
 
-/** The campaign's last battle, one step in. */
-export function lastFight() {
+/** The campaign's final fight, one step in. */
+export function inFinalFight() {
   const c = wellEquipped(Campaign.start(campaign, ships, 3, upgrades));
   arkAt(c, c.state.flagship);
   assert.ok(c.attackFlagship());
-  const w = worldOf(game, c.battle!);
+  const w = worldOf(game, c.fight!);
   w.step([{}]);
   const [b, ...escorts] = w.ships.filter((s) => s.side === 1);
   return { c, w, b, escorts };
 }
 
-/** A campaign just before the last battle, with a fleet of so many, that holds these worlds. */
-export function lastBattle(held: string[], fleet = 3) {
+/** A campaign just before the final fight, with a fleet of so many, that holds these worlds. */
+export function beforeFinalFight(held: string[], fleet = 3) {
   const c = wellEquipped(Campaign.start({ ...campaign, map: { ...campaign.map, worlds: 9 } }, ships, 3, upgrades));
   for (const p of c.state.places) p.held = held.includes(p.kind);
   c.state.fleet = Array.from({ length: fleet }, () => ({
@@ -45,8 +45,8 @@ export const ofFlagship = (c: Campaign) => infoAt(c, c.state.flagship);
 /** What it says of those who will help the ark, if any will. */
 export const onYourSide = (c: Campaign) => ofFlagship(c).facts.find(([name]) => name === 'On your side');
 
-/** The last battle of a campaign in which the rebel world is held is ahead. */
+/** The final fight of a campaign in which the rebel world is held is ahead. */
 export function rebelsHeld() {
-  const c = lastBattle(['rebel-world']);
+  const c = beforeFinalFight(['rebel-world']);
   return { c, rebels: c.rebels };
 }

@@ -3,13 +3,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Campaign } from '../../../src/campaign/campaign.ts';
 import { campaignRules, type CampaignRules } from '../../../src/config/campaign-rules.ts';
-import { foeName } from '../../../src/campaign/campaign-battle.ts';
+import { foeName } from '../../../src/campaign/campaign-fight.ts';
 import { actionsAt, factOf, goodsText } from '../../../src/campaign/campaign-words.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { tweakedReadJson } from '../../../src/config/tweaks.ts';
 import { sized } from '../../../src/campaign/factions.ts';
 import { readJson, unsigned } from '../../support/helpers.ts';
-import { endBattle } from './battle-end.set-up.ts';
+import { endFight } from './fight-end.set-up.ts';
 import { reload, placeOf } from './state.set-up.ts';
 import { equip } from './equipped.ts';
 import type { CampaignPlace } from '../../../src/config/types.ts';
@@ -48,14 +48,14 @@ function atVault(change?: Change, from = ships): Campaign {
 const vault = (c: Campaign) => placeOf(c, 'vault');
 /** The trial that is on ends with this much crew left in the ship of each side. */
 const endTrial = (c: Campaign, ours: number, theirs: number) =>
-  endBattle(c, { ours: [ours], theirs: [theirs], flew: 1 });
+  endFight(c, { ours: [ours], theirs: [theirs], flew: 1 });
 
 /** The trial, ended with this much crew left on each side. */
 function tried(ours: number, theirs: number, change?: Change, from = ships) {
   const c = atVault(change, from),
     before = structuredClone(c.state),
     [id] = vault(c).guards[0];
-  assert.equal(c.act(0), 'battle');
+  assert.equal(c.act(0), 'fight');
   return { c, before, id, came: endTrial(c, ours, theirs) };
 }
 
@@ -67,14 +67,14 @@ function onTrial() {
   c.state.fleet[0].id = id;
   c.state.fleet[0].crew = 1;
   c.act(0);
-  return { c, id, battle: c.battle! };
+  return { c, id, fight: c.fight! };
 }
 
 test('the player is lent the same ship as the enemy flies, whatever the ark has', () => {
   const {
     c,
     id,
-    battle: {
+    fight: {
       teamFleets: [ours, theirs],
       seats,
       help,
@@ -85,8 +85,8 @@ test('the player is lent the same ship as the enemy flies, whatever the ark has'
 });
 
 test('nobody leaves a trial', () => {
-  const { battle } = onTrial();
-  assert.equal(battle.wayOut, undefined);
+  const { fight } = onTrial();
+  assert.equal(fight.wayOut, undefined);
 });
 
 test("the other side of a trial is not the Dominion's", () => {
@@ -96,7 +96,7 @@ test("the other side of a trial is not the Dominion's", () => {
 
 test('a trial is still on after a reload', () => {
   const { c } = onTrial();
-  assert.deepEqual(reload(c)!.battle, c.battle);
+  assert.deepEqual(reload(c)!.fight, c.fight);
 });
 
 test('with a time core a trial that was failed can be taken back', () => {
@@ -204,7 +204,7 @@ function shipless() {
 /** And on trial. */
 function shiplessOnTrial() {
   const c = shipless();
-  assert.equal(c.act(0), 'battle');
+  assert.equal(c.act(0), 'fight');
   return c;
 }
 
@@ -214,13 +214,13 @@ test('without a ship of its own the ark can take the trial', () => {
     actionsAt(c, c.state.ark).map((a) => [a.id, a.fights]),
     [['option-0', true]],
   );
-  assert.equal(c.act(0), 'battle');
-  assert.equal(c.battle!.teamFleets[0].length, 1);
+  assert.equal(c.act(0), 'fight');
+  assert.equal(c.fight!.teamFleets[0].length, 1);
 });
 
 test('an ark without ships can go on with its trial later', () => {
   const c = shiplessOnTrial();
-  assert.deepEqual(reload(c)?.battle, c.battle);
+  assert.deepEqual(reload(c)?.fight, c.fight);
 });
 
 test("a kept trial can't have anybody else in it", () => {
@@ -254,11 +254,11 @@ test('an upgrade that somebody took out of the campaign does not come back at a 
   );
 });
 
-test('more than one ship there is a battle for the fleet', () => {
+test('more than one ship there is a fight for the fleet', () => {
   const c = atVault();
   vault(c).guards[0].push('iron_swarm');
   c.act(0);
-  assert.deepEqual([c.battle!.teamFleets[0].length, foeName(c)], [3, true]);
+  assert.deepEqual([c.fight!.teamFleets[0].length, foeName(c)], [3, true]);
 });
 
 test('the scan of the ship that was beaten is in the news', () => {
@@ -300,7 +300,7 @@ test('whoever weakens the guards of the place leaves the trial as it was', () =>
   c.act(0);
   const {
     teamFleets: [ours, theirs],
-  } = c.battle!;
+  } = c.fight!;
   assert.deepEqual(ours, theirs);
 });
 
@@ -368,13 +368,13 @@ for (const [what, guards, place = {}, does = {}] of [
   });
 }
 
-test('a trial that makes no sense is a battle like any other', () => {
+test('a trial that makes no sense is a fight like any other', () => {
   const c = atVault((_, k) => {
     k.options[0].guards!.holdOut = { seconds: 30, first: 5, every: 5 };
   });
   c.act(0);
   assert.deepEqual(
-    [c.battle!.teamFleets[0].map((s) => s.id), foeName(c)],
+    [c.fight!.teamFleets[0].map((s) => s.id), foeName(c)],
     [c.state.fleet.slice(0, 1).map((s) => s.id), true],
   );
 });

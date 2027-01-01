@@ -232,8 +232,8 @@ function trust(c: Campaign, f: FactionState | undefined, by: number): Outcome | 
   );
 }
 
-/** A battle is won in somebody's space. (Freeing a homeworld counts by itself, and so does a quest.) */
-export const wonAt = (c: Campaign, at: Hex): Outcome | null => trust(c, ownerOf(c, at), c.rules.factions.trust.battle);
+/** A fight is won in somebody's space. (Freeing a homeworld counts by itself, and so does a quest.) */
+export const wonAt = (c: Campaign, at: Hex): Outcome | null => trust(c, ownerOf(c, at), c.rules.factions.trust.fight);
 
 /** A quest is done that this faction (id) called for. */
 export const helped = (c: Campaign, id: string | undefined): Outcome | null =>
@@ -243,14 +243,14 @@ export const helped = (c: Campaign, id: string | undefined): Outcome | null =>
     c.rules.factions.trust.quest,
   );
 
-/** A place is the ark's now. If that frees a homeworld, that is worth most the first time, and later no more than a battle, so that nobody gains by losing it. */
+/** A place is the ark's now. If that frees a homeworld, that is worth most the first time, and later no more than a fight, so that nobody gains by losing it. */
 export function freed(c: Campaign, place: Place): Outcome | null {
   const f = isHome(c, place) && factionsOf(c).find((one) => sameHex(one.home, place)),
-    { home, battle } = c.rules.factions.trust;
+    { home, fight } = c.rules.factions.trust;
   if (!f) return null;
   const first = !f.freed;
   f.freed = true;
-  return trust(c, f, first ? home : battle) ?? takeSteps(c, f);
+  return trust(c, f, first ? home : fight) ?? takeSteps(c, f);
 }
 
 /** The Dominion has taken a place back. */

@@ -1,4 +1,4 @@
-// Which battles of the campaign have an ambush, or more power-ups (src/campaign/campaign-battle.ts).
+// Which fights of the campaign have an ambush, or more power-ups (src/campaign/campaign-fight.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Campaign } from '../../../src/campaign/campaign.ts';
@@ -8,7 +8,7 @@ import { Fight } from '../../../src/sim/fight.ts';
 import { powerUpWait } from '../../../src/sim/hazards/power-up.ts';
 import { byId, calm } from '../sim/arena.ts';
 import { readJson } from '../../support/helpers.ts';
-import { battleTheme } from '../../../src/fight-setup/battle-setting.ts';
+import { fightTheme } from '../../../src/fight-setup/fight-setting.ts';
 import { arkAt } from './ark.set-up.ts';
 import { onlyPlace } from './state.set-up.ts';
 
@@ -37,7 +37,7 @@ function there(id: string, terrain?: string, change: (rules: CampaignRules) => v
 }
 const fight = (c: Campaign) => {
   c.act(c.kindOf(c.state.places[0]).options.findIndex((o) => o.guards));
-  return c.battle!;
+  return c.fight!;
 };
 
 for (const [id, terrain, waits] of [
@@ -76,26 +76,26 @@ test('a duel in a nebula has no ambush', () => {
   assert.equal(fight(post).ambush, undefined, 'a duel is as it is');
 });
 
-test('the last battle has no ambush, also in a nebula', () => {
+test('the final fight has no ambush, also in a nebula', () => {
   const c = there('mine', 'nebula');
   arkAt(c, c.state.flagship);
   c.state.terrain![0].hexes.push({ ...c.state.flagship });
   assert.ok(c.attackFlagship());
-  assert.deepEqual([c.battle!.ambush, c.battle!.seats.some((s) => s.arrives)], [undefined, false]);
+  assert.deepEqual([c.fight!.ambush, c.fight!.seats.some((s) => s.arrives)], [undefined, false]);
 });
 
-/** How long it takes for a power-up to come, in a battle whose setting asks for this many times as many. */
+/** How long it takes for a power-up to come, in a fight whose setting asks for this many times as many. */
 const powerUpWaitWith = (powerUps?: number) =>
-  powerUpWait(new Fight(calm, [A, B], { seed: 5, theme: battleTheme(calm, 'normal', 5, { powerUps, asteroids: 2 }) }));
+  powerUpWait(new Fight(calm, [A, B], { seed: 5, theme: fightTheme(calm, 'normal', 5, { powerUps, asteroids: 2 }) }));
 
-test('a battle at a shipyard is set to have twice the power-ups, and one elsewhere is not', () => {
+test('a fight at a shipyard is set to have twice the power-ups, and one elsewhere is not', () => {
   const yard = fight(there('shipyard')),
     mine = fight(there('mine'));
   assert.equal(yard.setting?.powerUps, 2);
   assert.equal(mine.setting?.powerUps, undefined);
 });
 
-test('power-ups come as many times as often as the setting of a battle says', () => {
+test('power-ups come as many times as often as the setting of a fight says', () => {
   assert.equal(powerUpWaitWith(2), powerUpWaitWith() / 2);
-  assert.equal(battleTheme(calm, 'normal', 5, { powerUps: 3 })?.powerUps, 3);
+  assert.equal(fightTheme(calm, 'normal', 5, { powerUps: 3 })?.powerUps, 3);
 });

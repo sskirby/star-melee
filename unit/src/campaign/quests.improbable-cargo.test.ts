@@ -1,4 +1,4 @@
-// The campaign's quests (src/campaign/quests.ts): the improbable cargo, and the odd rules that it brings to battles.
+// The campaign's quests (src/campaign/quests.ts): the improbable cargo, and the odd rules that it brings to fights.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Campaign } from '../../../src/campaign/campaign.ts';
@@ -13,8 +13,8 @@ const { oddities } = shipped.quests;
 /** The improbable cargo is aboard. */
 const cargo = () => on('improbable-cargo', { ship: 'golden_improbability' });
 type Oddity = NonNullable<ReturnType<typeof oddityOf>>;
-/** With the cargo, the ark has attacked the mine once for each odd rule. `each` looks at every battle. */
-function oddBattles(each: (c: Campaign, next: Oddity) => void = () => {}) {
+/** With the cargo, the ark has attacked the mine once for each odd rule. `each` looks at every fight. */
+function oddFights(each: (c: Campaign, next: Oddity) => void = () => {}) {
   const at = cargo(),
     { c } = at,
     seen: string[] = [];
@@ -23,16 +23,16 @@ function oddBattles(each: (c: Campaign, next: Oddity) => void = () => {}) {
     const next = oddityOf(c)!;
     seen.push(next.name);
     Object.assign(c.state, { acted: false });
-    assert.equal(c.act(0), 'battle');
+    assert.equal(c.act(0), 'fight');
     each(c, next);
-    c.state.battle = null;
+    c.state.fight = null;
   }
   return { ...at, seen };
 }
 
 /** Then the places were gone, and two turns passed. */
-function oddBattlesOver() {
-  const all = oddBattles(),
+function oddFightsOver() {
+  const all = oddFights(),
     { c } = all;
   c.state.places = [];
   c.endTurn();
@@ -45,14 +45,14 @@ test('improbable cargo: there is nothing to do for it anywhere', () => {
   assert.deepEqual([questsHere(c), hasSpot(q)], [[], false]);
 });
 
-test('improbable cargo: a battle has the odd rule that was foretold', () => {
-  oddBattles((c, next) => assert.equal(oddityOf(c), next));
+test('improbable cargo: a fight has the odd rule that was foretold', () => {
+  oddFights((c, next) => assert.equal(oddityOf(c), next));
 });
 
 test('improbable cargo: an odd rule holds for both sides', () => {
   const plain = (id: string) => shipById(ships, id);
-  oddBattles((c, { multiply = {}, setting, name }) => {
-    for (const fleet of c.battle!.teamFleets)
+  oddFights((c, { multiply = {}, setting, name }) => {
+    for (const fleet of c.fight!.teamFleets)
       for (const s of fleet) {
         assert.deepEqual(
           [s.thrust, s.energy.regenPerSecond, s.crew],
@@ -64,24 +64,24 @@ test('improbable cargo: an odd rule holds for both sides', () => {
           name,
         );
       }
-    if (setting) assert.deepEqual({ ...c.battle!.setting, ...setting }, c.battle!.setting);
+    if (setting) assert.deepEqual({ ...c.fight!.setting, ...setting }, c.fight!.setting);
   });
 });
 
-test('improbable cargo: a campaign can be kept during an odd battle', () => {
-  oddBattles((c) => assert.ok(reload(c)));
+test('improbable cargo: a campaign can be kept during an odd fight', () => {
+  oddFights((c) => assert.ok(reload(c)));
 });
 
-test('improbable cargo: each battle has a different odd rule', () => {
-  assert.deepEqual(oddBattles().seen.sort(), oddities.map((o) => o.name).sort());
+test('improbable cargo: each fight has a different odd rule', () => {
+  assert.deepEqual(oddFights().seen.sort(), oddities.map((o) => o.name).sort());
 });
 
-test('improbable cargo: after those battles there is still nothing to do for it', () => {
-  assert.deepEqual(questsHere(oddBattles().c), []);
+test('improbable cargo: after those fights there is still nothing to do for it', () => {
+  assert.deepEqual(questsHere(oddFights().c), []);
 });
 
 test('improbable cargo: held for 3 turns, it pays off, and the odd rules are over', () => {
-  const { c, q } = oddBattlesOver();
+  const { c, q } = oddFightsOver();
   assert.equal(q.held, c.state.turn + 1);
   assert.deepEqual(cameOfTurn(c), {
     ...nothing(),
@@ -92,7 +92,7 @@ test('improbable cargo: held for 3 turns, it pays off, and the odd rules are ove
   assert.equal(oddityOf(c), null);
 });
 
-/** A campaign with something odd aboard for 3 turns, whose next battle has this rule. */
+/** A campaign with something odd aboard for 3 turns, whose next fight has this rule. */
 function oddly(name: string, seed = 1) {
   const card: CampaignQuest = {
     ...shipped.quests.list.find((q) => q.id === 'improbable-cargo')!,
@@ -124,40 +124,40 @@ test('an odd quest is done on its last turn, though a patrol catches the ark', (
   assert.deepEqual([c.state.quests, oddityOf(c)], [[], next]);
 });
 
-test('the battle that ends the last turn of an odd quest still has the rule that was foretold', () => {
-  const fliers = caughtOnLastTurn().c.battle!.teamFleets.flat();
+test('the fight that ends the last turn of an odd quest still has the rule that was foretold', () => {
+  const fliers = caughtOnLastTurn().c.fight!.teamFleets.flat();
   assert.ok(fliers.length);
   for (const s of fliers) assert.equal(s.thrust, shipById(ships, s.id).thrust * 2);
 });
 
-test('that odd battle is kept with the campaign', () => {
+test('that odd fight is kept with the campaign', () => {
   const { c } = caughtOnLastTurn();
-  assert.deepEqual(reload(c)!.battle, c.battle);
+  assert.deepEqual(reload(c)!.fight, c.fight);
   assert.equal(reload(c, { odd: 'very' }), null);
 });
 
-test('the battle after the last odd one has no odd rule', () => {
+test('the fight after the last odd one has no odd rule', () => {
   const { c } = caughtOnLastTurn();
   win(c);
   assert.deepEqual([oddityOf(c), c.state.odd], [null, undefined]);
 });
 
-/** The battle for the mine, with this odd rule and this terrain on its hex. */
-function oddBattleIn(name: string, kind: string) {
+/** The fight for the mine, with this odd rule and this terrain on its hex. */
+function oddFightIn(name: string, kind: string) {
   const { c, mine } = oddly(name);
   arkAt(c, mine);
   Object.assign(c.state, { acted: false, busy: false, terrain: [{ kind, hexes: [{ row: mine.row, col: mine.col }] }] });
-  assert.equal(c.act(0), 'battle');
-  return c.battle!;
+  assert.equal(c.act(0), 'fight');
+  return c.fight!;
 }
 
-test('an odd rule comes before what the terrain makes of a battle', () => {
-  assert.equal(oddBattleIn('Wrong planet', 'star').setting!.body, 'blackHole');
-  assert.equal(oddBattleIn('Raining rocks', 'star').setting!.body, 'star');
+test('an odd rule comes before what the terrain makes of a fight', () => {
+  assert.equal(oddFightIn('Wrong planet', 'star').setting!.body, 'blackHole');
+  assert.equal(oddFightIn('Raining rocks', 'star').setting!.body, 'star');
 });
 
 test('the energy of a storm counts beside an odd rule for energy', () => {
-  for (const s of oddBattleIn('Bottomless batteries', 'storm').teamFleets.flat())
+  for (const s of oddFightIn('Bottomless batteries', 'storm').teamFleets.flat())
     assert.equal(s.energy.regenPerSecond, shipById(ships, s.id).energy.regenPerSecond * 0.5 * 3);
 });
 
@@ -178,7 +178,7 @@ test('odd rules come in another order in another campaign', () => {
     const { c } = oddly('Slippery space', seed);
     return shipped.quests.oddities
       .map((_, i) => {
-        c.state.battles = i;
+        c.state.fights = i;
         return oddityOf(c)!.name;
       })
       .join();

@@ -234,7 +234,7 @@ file does (the tweaks editor shows the same note for the field under the cursor)
 - `config/teams.json`: the budgets of a melee's teams, and how they are drawn (see [Melee](#melee)).
 - `config/gauntlet.json`: the gauntlet's fights, upgrades and points (see [Gauntlet](#gauntlet)).
 - `config/campaign.json`: the campaign's map, places, flagship and what things cost. (See [Campaign](#campaign).)
-- `config/missions.json`: the missions and goals of a [melee](#melee), and the convoys, wrecks to tow and ships to protect that they and the campaign's battles have.
+- `config/missions.json`: the missions and goals of a [melee](#melee), and the convoys, wrecks to tow and ships to protect that they and the campaign's fights have.
 - `config/sound.json`: sound effects (see [Sound](#sound)).
 - `config/ships/index.json`: which ships appear in the picker.
 - `config/ships/<id>.json`: one file per ship.
@@ -444,7 +444,7 @@ campaign has a new map. It is saved in the browser after every step, and goes on
 
 You pick how to set off. At first there is one way, with three small ships. The others begin with other ships or with mods in the ark's slots, and each
 has a weak side too: little metal, few ships, or an alarm that has begun to rise. You unlock them by what you do in a campaign, also in
-one that you lose, such as winning five battles with one ship or finishing a quest; the menu says what each asks for and how far you have come. That is kept
+one that you lose, such as winning five fights with one ship or finishing a quest; the menu says what each asks for and how far you have come. That is kept
 in the browser. With tweaks to the rules or ships in use, nothing is unlocked. The ways to set off are `start` and `starts` in `config/campaign.json`.
 
 Five of them have a faction behind them, one for each faction. You get three of its ships and no metal, and its homeworld is on the map from the
@@ -456,11 +456,11 @@ rises half as fast again (`difficulty` in `config/campaign.json`). Wins on any o
 - **The map** is dark where the ark hasn't been. A **?** is a signal: something is there. Click a hex, or move over the map with your flying keys, to read what
   is known of it: who guards a place you can see from afar, what it gives only once the ark has been there. Space or the big button does what can be done there, and Enter ends the turn: while the ark could still move, or do something where it is, only holding Enter or the End turn button does. The ark goes a few hexes a turn and works at one place a turn.
 - **Terrain** lies between the places. The ark swings past a star for more hexes, comes out of another black hole than it went in, feels its way through asteroid belts, and hides from the Dominion in
-  nebulas and in the ion storm that drifts across the map. Lie low in a nebula for a whole turn and the alarm falls. Battles there have flares, jets, more rocks or less energy. The Dominion's patrols go in at one gate and
+  nebulas and in the ion storm that drifts across the map. Lie low in a nebula for a whole turn and the alarm falls. Fights there have flares, jets, more rocks or less energy. The Dominion's patrols go in at one gate and
   come out at the other, until you capture one: then the ark does. A **probe** uncovers a straight line of hexes until it hits something, and the ark builds a new one every few turns.
 - **Metal and crew** pay for ships. Hold a ship's Build button for a second to build it. Where the ark has too few people for a full crew, it flies with those there are, and you can send it more later. Wrecks, derelicts and mines hold some, and a planet or mine that you take from its guards brings more every turn. Every ship of the Dominion that you
   destroy gives a **scan** of it, and two scans of a kind are a blueprint to build it from. Derelicts have whole blueprints aboard.
-- **Factions** hold most of the galaxy: three of five in each one, every one with the space around its homeworld, which the map shows in their colour. Win battles there, finish calls for help that you heard there and free their
+- **Factions** hold most of the galaxy: three of five in each one, every one with the space around its homeworld, which the map shows in their colour. Win fights there, finish calls for help that you heard there and free their
   homeworld, and they trust you more. At three steps of trust they share a ship, a small one first, then a middle one, and a great one once their homeworld is free. You choose which, wherever the ark is, and can build it from then on; the first one
   joins your fleet. If the Dominion takes their homeworld back, they trust you a little less. Plans that you find in their space are of their ships.
 - **Improvements** come from research stations. Pick one of three, and the blueprint that gets it: every ship of that kind has it from then on, those in your
@@ -468,9 +468,9 @@ rises half as fast again (`difficulty` in `config/campaign.json`). Wins on any o
 - **The ark's mods** make your campaign unlike the one before. The ark has three slots, and two more with the Dominion's worlds freed. Before the first turn you pick one of three mods, for nothing, or take a little metal in place of them. More
   come from the Dominion's worlds, old shipyards, the smugglers' market and the tournament. Each has three levels, and metal raises it at any time (the **Improve the ark** button): launch bays, a dry dock, main guns, a faster drive, stealth plating, a salvage yard and others.
   Some go well together, which the list says, and some switch each other off: the **champion's cradle** makes ships that fight one at a time stronger, and does nothing beside launch bays or a scramble, nor for two players. Hold **Take out** to free a slot: the mod is gone, and half of what its levels cost comes back.
-  In half of all campaigns, one of the three is **rare**, the first time that you find a mod on the right half of the map (your last ark's wreck has none): it has a single level, and changes a rule. A **phoenix core** brings back the first ship you lose in a battle, with half its crew. **Turncoat codes** make the nearest enemy ship fight for you, once in a battle.
-  A **hive mind** gives the first perk of your best ace to the whole fleet. A **time core** takes back a battle you lost, before the turn ends, once every ten turns. A **wormhole drive** jumps to any hex you have uncovered, once every five turns. A **graft lab** gives every blueprint room for a fourth improvement.
-- **The ark helps** in the battles that you fly, with what you have the mods for, each once or twice. E, or the button, shows what it can do while the fight goes on: a repair crate beside your ship, a volley that flies past you at the nearest enemy,
+  In half of all campaigns, one of the three is **rare**, the first time that you find a mod on the right half of the map (your last ark's wreck has none): it has a single level, and changes a rule. A **phoenix core** brings back the first ship you lose in a fight, with half its crew. **Turncoat codes** make the nearest enemy ship fight for you, once in a fight.
+  A **hive mind** gives the first perk of your best ace to the whole fleet. A **time core** takes back a fight you lost, before the turn ends, once every ten turns. A **wormhole drive** jumps to any hex you have uncovered, once every five turns. A **graft lab** gives every blueprint room for a fourth improvement.
+- **The ark helps** in the fights that you fly, with what you have the mods for, each once or twice. E, or the button, shows what it can do while the fight goes on: a repair crate beside your ship, a volley that flies past you at the nearest enemy,
   the next ship of your reserve early, as one more than your launch bays let fight, or an enemy ship that comes over to you. A crew that flies by itself uses the codes, or a crate, or what else you have, when your lead ship has lost half its people. In a duel that a quest asks for, you are on your own.
 - **Relay stations** pass on every report about you. Knock one out, and the alarm falls by 3.
 - **Rare places** are different in every galaxy, which has only some of them. A **listening post** is won in a duel, your first ship against theirs: it uncovers all that lies around it, and while you hold it you hear
@@ -483,23 +483,23 @@ rises half as fast again (`difficulty` in `config/campaign.json`). Wins on any o
   for a blueprint: a signature that only its ship can have, or another that changes how a ship plays. Fail, and it shuts for good.
 - **Your last ark** is somewhere on the map if you lost the campaign before this one, broken, in the place of a field of wrecks. Drive the scavengers off, and save one thing from it: its best ace with their first perk, the plans of the best ship
   that you can't build yet, or one of its mods. If it had none of these, there is still its metal. It is there for that one campaign, and only after a loss.
-- **Aces** are ships that have been in three battles you won. They get a name of their own, and you pick one of three perks for them, another at six wins and a third at ten.
+- **Aces** are ships that have been in three fights you won. They get a name of their own, and you pick one of three perks for them, another at six wins and a third at ten.
   All that is lost with the ship, unless the ark's **flight school** gives them escape pods: then an ace has an even chance to get home, or always does at its highest level, and takes over a ship without one.
 - **Quests** come from calls for help on the map. Go there to hear what it is about, and take it on if you like: a hex to reach, a duel, a ship to lend, a choice at the end.
   You can have two at a time, and each has to be done within a few turns. Its hex is marked **!** on the map.
-- **Battles** begin with one ship of your fleet at a time, the first of it, which you fly yourself unless you leave it to your crew. **Launch bays**, one of the ark's mods,
-  let two and then three fight side by side. So it is with the Dominion: it has one ship at a time in battle near where you set off, two further on, and three towards the far side. The rest of the fleet comes in as ships are lost. A ship that is lost is gone, and crew stays lost until you send more from the ark.
+- **Fights** begin with one ship of your fleet at a time, the first of it, which you fly yourself unless you leave it to your crew. **Launch bays**, one of the ark's mods,
+  let two and then three fight side by side. So it is with the Dominion: it has one ship at a time in a fight near where you set off, two further on, and three towards the far side. The rest of the fleet comes in as ships are lost. A ship that is lost is gone, and crew stays lost until you send more from the ark.
   Two **beam platforms** circle most of the Dominion's planets. Each draws a line at one of your ships for a second and then fires down it, so fly out of the line. Shoot them down or leave them: only the ships have to be beaten.
   At a research station you only have to **hold out**: the Dominion's ships come in one after the other through gates, and once the clock at the top has run out, those that are left fly off. Beating them all wins it too.
   If your ship is lost and there is none in reserve for you, you take over one that the crew flies. It flies on until the ship is out of danger, such as a fall into the planet, and then the fight stands still for a countdown.
-  A battle that you leave halfway begins again.
+  A fight that you leave halfway begins again.
 - **Two can fly**: with **Two fly** under the fleet, a second player at the same keyboard flies along with the keys of player 2, and the P1 and P2 buttons say who has which ship. The fleet, the metal and the map stay shared. In a duel, which is for one ship, only player 1 flies. Two ships fight at a time then, also without launch bays. Either of you can call the ark or a retreat, for both.
 - **The Dominion moves too.** Its patrols go one hex a turn. Where the map is uncovered you see them, and dots show where they are headed. With more alarm, raiders
   set out to take back places you hold, and later the patrols come for the ark. If they catch it, you have to fight them. Meet raiders on their way, or be at the place with your fleet.
-  The ark can't slip past any of these ships either, nor past the flagship: moving onto them starts a battle, and without a ship in your fleet it can't go there at all.
+  The ark can't slip past any of these ships either, nor past the flagship: moving onto them starts a fight, and without a ship in your fleet it can't go there at all.
 - **The flagship** waits at the far side with far more crew and energy than any other ship. Some planets weaken it once they are free. The **alarm** rises a little every
   turn, and more for most places you take: once the ark has been to one, its panel says by how much. Marks on the alarm's bar show from when raiders and patrols come. When it is full, the flagship leaves home, one hex a turn, and all patrols with it: they go where the Dominion last saw the ark, and then look elsewhere.
-  You can go on as before, for as long as you keep out of their way. Dots show where the flagship is headed. If it catches the ark, or you attack it, that is the last battle, and
+  You can go on as before, for as long as you keep out of their way. Dots show where the flagship is headed. If it catches the ark, or you attack it, that is the final fight, and
   the ark is lost if your whole fleet is. It never goes home again, even if the alarm falls. Won or lost, the result sums up the whole campaign, beside the map as it was at the end.
 
 A campaign that doesn't fit your tweaks any more, such as one with a ship you took out, stays kept until you undo them or give it up.

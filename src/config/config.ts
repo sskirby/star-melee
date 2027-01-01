@@ -468,19 +468,19 @@ const uselessOptions = (campaign: CampaignConfig): Problem[] =>
     if (tells && quest) say('tells', 'does nothing beside a quest');
   });
 
-/** What a battle with guards can be about besides beating them, where that does nothing. */
+/** What a fight with guards can be about besides beating them, where that does nothing. */
 const uselessTwists = (campaign: CampaignConfig): Problem[] =>
   checkOptions(campaign, ({ options }, k, say) => {
     const { guards } = options[k];
     if (!guards) return;
     const { convoy, holdOut, tug, ambush } = guards;
-    if (convoy && holdOut) say('guards.holdOut', 'does nothing with a convoy, which is what the battle is about');
+    if (convoy && holdOut) say('guards.holdOut', 'does nothing with a convoy, which is what the fight is about');
     if (guards.ward) say('guards.ward', 'does nothing at a place, only in a quest');
     if (tug?.falls) say('guards.tug.falls', 'does nothing at a place, only in a quest');
     const other = convoy ? 'a convoy' : holdOut ? 'holdOut' : undefined;
-    if (tug && other) say('guards.tug', `does nothing with ${other}: a battle has one twist at a time`);
+    if (tug && other) say('guards.tug', `does nothing with ${other}: a fight has one twist at a time`);
     if (ambush && (other || tug))
-      say('guards.ambush', `does nothing with ${other ?? 'tug'}: a battle has one twist at a time`);
+      say('guards.ambush', `does nothing with ${other ?? 'tug'}: a fight has one twist at a time`);
     if (guards.same && !options[k - 1]?.guards)
       say('guards.same', 'does nothing, as there is no option with guards before it');
   });
@@ -627,7 +627,7 @@ function checkChasers({ places }: CampaignConfig, by: string, say: Say): void {
     say('chased.by', `is "${by}", which is not a place with moves and guards, so nobody comes`);
 }
 
-/** One step of a quest: where it leads, what there is to do, and the battle. */
+/** One step of a quest: where it leads, what there is to do, and the fight. */
 function checkStep({ terrain: kinds }: CampaignConfig, step: CampaignStep, say: Say): void {
   const { terrain } = step.go ?? {},
     lies = kinds.find((t) => t.id === terrain);
@@ -645,9 +645,9 @@ function checkQuestFight({ rounds, fly, guards }: NonNullable<CampaignStep['figh
   const { holdOut, tug, ambush, ward } = guards;
   if (ward && !holdOut?.toTheEnd)
     say('.fight.guards.ward', 'needs holdOut with toTheEnd, or there is no ship to protect');
-  if (tug && holdOut) say('.fight.guards.tug', 'does nothing with holdOut: a battle has one twist at a time');
+  if (tug && holdOut) say('.fight.guards.tug', 'does nothing with holdOut: a fight has one twist at a time');
   if (ambush && (holdOut || tug))
-    say('.fight.guards.ambush', `does nothing with ${holdOut ? 'holdOut' : 'tug'}: a battle has one twist at a time`);
+    say('.fight.guards.ambush', `does nothing with ${holdOut ? 'holdOut' : 'tug'}: a fight has one twist at a time`);
 }
 
 /** Factions that share an id, and steps to their trust in the wrong order. */

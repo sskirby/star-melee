@@ -1,6 +1,6 @@
 // What config/campaign.json means by itself, before there is a campaign: which of its terrain, places, quests and starts are of a kind that
 // has rules of its own. The check of the config (src/config/config.ts) asks this, and so does the campaign (src/campaign/campaign.ts).
-// And all of the config that a campaign goes by, `campaignRules`: what some battles are about is in config/missions.json.
+// And all of the config that a campaign goes by, `campaignRules`: what some fights are about is in config/missions.json.
 
 import type {
   CampaignConfig,
@@ -12,7 +12,7 @@ import type {
   Config,
 } from './types.ts';
 
-/** What a campaign goes by: its own config, and what some of its battles are about, which it shares with the melee (config/missions.json). */
+/** What a campaign goes by: its own config, and what some of its fights are about, which it shares with the melee (config/missions.json). */
 export type CampaignRules = CampaignConfig & Pick<Config['missions'], 'convoys' | 'tugs' | 'wards'>;
 export const campaignRules = ({
   campaign,

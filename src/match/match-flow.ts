@@ -77,7 +77,7 @@ import type { Act } from './screen-keys.ts';
 import { chance, newSeed } from '../maths/chance.ts';
 import { readShipped } from '../config/shipped-config.ts';
 import { RANDOM_SHIP, SURPRISE } from '../config/reserved-ids.ts';
-import { battleTheme, hazardsWith, type BattleSetting } from '../fight-setup/battle-setting.ts';
+import { fightTheme, hazardsWith, type FightSetting } from '../fight-setup/fight-setting.ts';
 
 /**
  * What takes holding a button (HoldButton) or its key, as it can't be undone: build a ship (its id) in a campaign, leave a gauntlet run (also from the pause screen) or a campaign's map, leave an online fight by the status line (`hangUp`, apart from 'leave' as both buttons may be on a screen), give up on a silent opponent, as the host of a match that stands still, delete this browser's runs from the leaderboard, give up a campaign for a new one, end a
@@ -143,8 +143,8 @@ export type GameFiles = Pick<Config, 'game' | 'ships' | 'teams'> &
 export interface FightStart extends Omit<WorldOptions, 'seed' | 'hazardLevel' | 'theme' | 'endless' | 'maxThings'> {
   /** (Default: as the menu has them, with its special rule.) */
   hazards?: HazardLevel;
-  /** What is special about the arena, in a battle of the campaign, and what the ark's help does. */
-  setting?: BattleSetting;
+  /** What is special about the arena, in a fight of the campaign, and what the ark's help does. */
+  setting?: FightSetting;
   help?: ArkHelp;
   /** The practice range: it never ends, and whoever isn't a person is a target. */
   practice?: boolean;
@@ -250,7 +250,7 @@ export abstract class MatchFlow {
   matchStats: MatchStats | null = null;
   /** What is being pressed in this world's fight, to watch it again. */
   recording: Recording | null = null;
-  /** The battle between computers behind the menu: the last one there was. */
+  /** The fight between computers behind the menu: the last one there was. */
   demo: Fight | null = null;
   /** What made this world, to make another like it. */
   setup: FightSetup | null = null;
@@ -304,7 +304,7 @@ export abstract class MatchFlow {
     const ahead = this.online?.ahead;
     return ahead && ahead.truth === this.world ? ahead.world : this.world;
   }
-  /** What stands over the fight, if it is about more than beating the others: a goal, a mission or a battle of the campaign. */
+  /** What stands over the fight, if it is about more than beating the others: a goal, a mission or a fight of the campaign. */
   get clockText(): string {
     const { shown } = this;
     const here = this.playersHere();
@@ -977,7 +977,7 @@ export abstract class MatchFlow {
     const { seats, teamFleets } = this.fightRule
       ? underRule(this.fightRule, seated, rules.teamFleets)
       : { seats: seated, teamFleets: rules.teamFleets };
-    const theme = battleTheme(this.config.game, hazardLevel, seed, setting);
+    const theme = fightTheme(this.config.game, hazardLevel, seed, setting);
     return {
       game: this.config.game,
       seats,
@@ -1020,7 +1020,7 @@ export abstract class MatchFlow {
     return practice ? { target: true } : { ai: new AIPilot(world, ship, skill) };
   }
 
-  /** AI vs AI battle playing behind the menu. */
+  /** AI vs AI fight playing behind the menu. */
   startDemo() {
     const start = () => {
       this.state = 'menu';

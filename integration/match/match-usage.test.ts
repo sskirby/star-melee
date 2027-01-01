@@ -149,7 +149,7 @@ test("an error as a rematch is set up does not have the last match's id", async 
   assert.ok('state' in tags && !('match' in tags), JSON.stringify(tags));
 });
 
-test("an error on the campaign's map does not have the last battle's id", async () => {
+test("an error on the campaign's map does not have the last fight's id", async () => {
   const { p } = await planetWon();
   p.game.startMatch();
   assert.equal(p.game.state, 'between');
@@ -733,7 +733,7 @@ function tickWithNobodyThere(p: BareGame, frames: number): void {
   p.tick(frames);
   p.game.people = people;
 }
-/** A battle with one enemy, which has half its crew left. Nobody was there to fly the player's ship for the first five seconds, and now the player does. */
+/** A fight with one enemy, which has half its crew left. Nobody was there to fly the player's ship for the first five seconds, and now the player does. */
 async function backAtTheKeys() {
   const { p, c } = await campaign(),
     sent = sentBy(p),
@@ -751,7 +751,7 @@ async function backAtTheKeys() {
   enemy.crew = enemy.cfg.crew / 2;
   return { p, sent, enemy, theirs };
 }
-/** That enemy came over to the player's side, and the battle was quit when it had one left of its crew: what was sent, and its rows from before and after. */
+/** That enemy came over to the player's side, and the fight was quit when it had one left of its crew: what was sent, and its rows from before and after. */
 async function quitAfterTurncoat() {
   const { p, sent, enemy, theirs } = await backAtTheKeys();
   p.press('KeyE');
@@ -784,10 +784,10 @@ test("a ship that came over does not have the improvements of the player's own",
 test('who flew a ship for most of its time is told right after another changed sides too', async () =>
   assert.equal((await quitAfterTurncoat()).ships[0].pilot_kind, 'computer-normal'));
 
-test('the service would take a battle in which a ship changed sides', async () =>
+test('the service would take a fight in which a ship changed sides', async () =>
   assert.deepEqual(wrong((await quitAfterTurncoat()).match), []));
 
-test("a battle of the campaign is a match, with the campaign's difficulty", async () => {
+test("a fight of the campaign is a match, with the campaign's difficulty", async () => {
   const { p, c } = await campaign(),
     sent = sentBy(p);
   c.state.difficulty = 'hard';
@@ -820,7 +820,7 @@ test('a gauntlet is one match with a fight for each stop', async () => {
 // ---------------------------------------------------------------- the service takes it
 
 const STARTS: Record<string, () => Promise<{ p: BareGame; sent: SentMatch[] }>> = {
-  'a battle of a campaign': async () => {
+  'a fight of a campaign': async () => {
     const { p, c } = await campaign(),
       sent = sentBy(p);
     fightTheFlagship(p, c);
@@ -828,7 +828,7 @@ const STARTS: Record<string, () => Promise<{ p: BareGame; sent: SentMatch[] }>> 
   },
   'a duel': duel,
   'a free-for-all': () => melee('free'),
-  'a battle of two teams': () => melee('teams'),
+  'a fight of two teams': () => melee('teams'),
   'a mission against the computer': () => melee('pve'),
   'a gauntlet': async () => {
     const o = await opened();

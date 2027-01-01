@@ -5,7 +5,7 @@ import { Campaign } from '../../../src/campaign/campaign.ts';
 import { sameHex } from '../../../src/maths/hex.ts';
 import type { CampaignGuards } from '../../../src/config/types.ts';
 import { arkAt } from './ark.set-up.ts';
-import { endBattle, noneLeft } from './battle-end.set-up.ts';
+import { endFight, noneLeft } from './fight-end.set-up.ts';
 import { attacksFlagship, guards, place, rules, shipped, ships, there } from './campaign.set-up.ts';
 
 test('each place that weakens the flagship does so while it is held', () => {
@@ -21,7 +21,7 @@ test('the flagship beaten wins the campaign, even if an escort outlives the whol
   const c = there();
   c.state.escorts = ['iron_swarm'];
   attacksFlagship(c);
-  endBattle(c, { ours: noneLeft(c), theirs: [0, 5] });
+  endFight(c, { ours: noneLeft(c), theirs: [0, 5] });
   assert.equal(c.state.over, 'won');
 });
 
@@ -35,7 +35,7 @@ test('the flagship has any number of escorts between the least and the most', ()
 /** An early attack on the flagship that was lost, after one of its escorts was beaten. */
 function attackFailed() {
   const c = attacksFlagship(Campaign.start(rules(), ships, 1));
-  endBattle(c, { ours: [0, 0], theirs: [50, 0, 3] });
+  endFight(c, { ours: [0, 0], theirs: [50, 0, 3] });
   return c;
 }
 /** A second attack, with a new ship, that beats all that is left. */
@@ -45,7 +45,7 @@ function flagshipBeaten() {
   arkAt(c, c.state.flagship);
   c.endTurn();
   assert.ok(c.attackFlagship());
-  endBattle(c, { ours: [1], theirs: [0, 0] });
+  endFight(c, { ours: [1], theirs: [0, 0] });
   return c;
 }
 

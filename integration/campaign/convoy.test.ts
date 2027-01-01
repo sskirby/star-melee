@@ -1,8 +1,8 @@
-// A battle with a convoy in the real game: the count, and the result.
+// A fight with a convoy in the real game: the count, and the result.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Fight } from '../../src/sim/fight.ts';
-import { battleAt, onNewMap, tickUnhurt } from '../support/campaign-game.ts';
+import { fightAt, onNewMap, tickUnhurt } from '../support/campaign-game.ts';
 import { byId } from '../../unit/src/sim/arena.ts';
 import { stop } from '../../unit/src/sim/missions/convoy.set-up.ts';
 const A = byId('iron_swarm');
@@ -12,7 +12,7 @@ const A = byId('iron_swarm');
 /** The real game, in a fight with a convoy that one ship escorts. */
 async function convoyFight() {
   const { p, c } = await onNewMap(2);
-  battleAt(p, c, 'convoy', { guards: [A.id] });
+  fightAt(p, c, 'convoy', { guards: [A.id] });
   p.tick(1);
   return p;
 }

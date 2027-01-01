@@ -9,7 +9,7 @@ import type { Ship } from '../../../src/sim/world/entities.ts';
 import type { ShipConfig } from '../../../src/config/types.ts';
 import { ability, readJson } from '../../support/helpers.ts';
 import { fromDegrees, radians, turned } from '../../../src/maths/angles.ts';
-import { battle, towedByFoe } from '../sim/missions/tug.set-up.ts';
+import { fight, towedByFoe } from '../sim/missions/tug.set-up.ts';
 
 const loaded = loadConfig(readJson),
   { game } = loaded;
@@ -21,7 +21,7 @@ function tenFights() {
   const by = [0, 0],
     hooks: number[] = [];
   for (let seed = 1; seed <= 10; seed++) {
-    const w = battle({ rules: game, seed }),
+    const w = fight({ rules: game, seed }),
       pilots = w.ships.map((s) => new AIPilot(w, s, 'normal'));
     let first = 0;
     while (!w.over && w.time < 90) {
@@ -79,7 +79,7 @@ test("a computer doesn't fetch a wreck that an enemy tows", () => {
 
 /** Whether the wreck, which starts beyond the central body this far above its middle, is towed home by this ship's computer. */
 function towsHomeRound(cfg: ShipConfig, up: number): number | null {
-  const w = battle({
+  const w = fight({
       falls: true,
       rules: calm,
       teamFleets: [
@@ -109,13 +109,13 @@ for (const [cfg, where, up] of [
 }
 
 /** Flies the ships until somebody has the wreck home, or for so long: only `pilot`'s ship is flown. */
-function towAlone(w: ReturnType<typeof battle>, pilot: AIPilot, done: () => boolean) {
+function towAlone(w: ReturnType<typeof fight>, pilot: AIPilot, done: () => boolean) {
   while (!done()) w.step(w.ships.map((one) => (one === pilot.ship ? pilot.update() : {})));
 }
 
 /** Which side the wreck counts for when a computer of `side` tows it from this far short of the others' gate, drifting so. */
 function towedPastTheirGate(side: number, y: number, [vx, vy]: [number, number]): number | null {
-  const w = battle({ rules: calm }),
+  const w = fight({ rules: calm }),
     s = w.ships[side * 2],
     pilot = new AIPilot(w, s, 'normal'),
     bad = goalOf(w, 1 - side)!,
@@ -144,7 +144,7 @@ for (const side of [0, 1])
 
 /** How long it takes a computer to tow the wreck home, from so far beside the gate of `side`, and at what speed away from the middle. */
 function secondsHome(side: number, [out, y]: [number, number], speed = 0): number {
-  const w = battle({ rules: calm }),
+  const w = fight({ rules: calm }),
     [s] = w.ships,
     pilot = new AIPilot(w, s, 'normal'),
     g = goalOf(w, side)!,
@@ -189,7 +189,7 @@ test('a computer brings the wreck straight home from close to the gate of the ot
 
 /** A computer of ours on an orbit round the central body, with the wreck on its line on a like one, further out. */
 function towingOnAnOrbit() {
-  const w = battle({ falls: true, rules: calm }),
+  const w = fight({ falls: true, rules: calm }),
     { wreck: h, centralBody: body, arena } = w,
     [s] = w.ships,
     pilot = new AIPilot(w, s, 'normal');
@@ -229,7 +229,7 @@ test('a computer foresees that it has less of a push with the wreck behind it', 
 
 /** The wreck is free, with one of ours 500 behind it on its orbit and the other 900 behind. */
 function nearAndFar() {
-  const w = battle({ rules: calm }),
+  const w = fight({ rules: calm }),
     { wreck: h } = w,
     [near, far] = w.ships;
   w.arena.place(near, h.x - Math.sign(h.vx) * 500, h.y);
@@ -251,7 +251,7 @@ test('a computer meets the wreck further on along its orbit', () => {
 
 /** The wreck is free. A person on our side is this far from it, at rest, and the computer is twice as far. */
 function partnerNearer(gap: number) {
-  const w = battle({ rules: calm, people: [0] }),
+  const w = fight({ rules: calm, people: [0] }),
     { wreck: h } = w,
     [partner, s] = w.ships,
     side = -Math.sign(h.vx);

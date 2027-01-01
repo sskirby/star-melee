@@ -28,6 +28,11 @@ async function trusted() {
   return { p, c, f, mode: game.campaign, name: factionCard(c, f.id).name };
 }
 
+test('the panel says how to earn trust', async () => {
+  const { p } = await trusted();
+  p.assertSays('trust', 'Win fights in their space', 'finish calls for help', 'free their homeworld');
+});
+
 test('the panel says who trusts the ark, and has a button for the ship to choose', async () => {
   const { p, name } = await trusted();
   p.assertSays('trust', 'Who trusts you', name, '○○○', 'Trust 7', 'They will share a ship with you now.');

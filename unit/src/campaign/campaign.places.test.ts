@@ -5,7 +5,7 @@ import { Campaign } from '../../../src/campaign/campaign.ts';
 import { optionText, outcomeText } from '../../../src/campaign/campaign-words.ts';
 import { hexDistance, hexesOf, type Hex } from '../../../src/maths/hex.ts';
 import { arkAt } from './ark.set-up.ts';
-import { endBattle, foesWith } from './battle-end.set-up.ts';
+import { endFight, foesWith } from './fight-end.set-up.ts';
 import { cameOfAct, endTurns, guards, place, readBack, rules, shipped, ships, there } from './campaign.set-up.ts';
 
 test('a place that nobody guards gives what it has once, raises the alarm and ends the moves of the turn', () => {
@@ -53,7 +53,7 @@ test('blueprints are of ships that are new: first those that were beaten', () =>
     places: [place({ options: [{ name: 'Fight', guards: { ...guards, score: [23, 23] }, gives: { blueprints: 2 } }] })],
   });
   c.act(0);
-  const { blueprints } = endBattle(c, { theirs: [0] });
+  const { blueprints } = endFight(c, { theirs: [0] });
   assert.equal(blueprints[0], 'tomb_scythe');
   assert.equal(new Set([...blueprints, 'iron_swarm', 'chrome_raider']).size, 4);
   assert.deepEqual(c.state.blueprints, ['iron_swarm', 'chrome_raider', ...blueprints]);
@@ -65,7 +65,7 @@ test('a place can uncover all that lies around it, and what is there is noticed 
   c.state.seen = [];
   c.state.noticed = [];
   const came = c.act(0);
-  assert.ok(came && came !== 'battle' && came.uncovered);
+  assert.ok(came && came !== 'fight' && came.uncovered);
   for (const h of hexesOf(shipped.map)) assert.equal(c.isSeen(h), hexDistance(h, ark) <= 3);
   for (const p of c.state.places) assert.equal(c.isNoticed(p), hexDistance(p, ark) <= 3);
 });
@@ -81,7 +81,7 @@ function relayBeaten() {
   Object.assign(c.state, { alarm: 10, hunt: { goal: null } });
   const hunt = c.state.hunt;
   c.act(0);
-  const came = endBattle(c, {
+  const came = endFight(c, {
     ours: c.state.fleet.map(() => 5),
     theirs: foesWith(c, 0),
   });
@@ -126,7 +126,7 @@ test('the alarm does not fall where the guards were not beaten', () => {
   });
   c.state.alarm = 5;
   c.act(0);
-  const came = endBattle(c, { ours: [8, 12], theirs: [3], flew: 2, held: true, stopped: 0 });
+  const came = endFight(c, { ours: [8, 12], theirs: [3], flew: 2, held: true, stopped: 0 });
   assert.deepEqual([came.calmed, c.state.alarm], [undefined, 5]);
 });
 

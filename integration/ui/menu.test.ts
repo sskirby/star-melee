@@ -220,7 +220,7 @@ for (const mode of ['duel', 'melee', 'gauntlet'] as const)
   test(`the ${mode} menu leaves out how to fly`, async () => {
     const p = await openGame();
     p.game.setMode(mode);
-    p.assertNeverSays('menu', 'In battle', 'Esc pauses', 'toggles sound', 'changes ships and rules');
+    p.assertNeverSays('menu', 'In a fight', 'Esc pauses', 'toggles sound', 'changes ships and rules');
   });
 
 test("the gauntlet's menu says how a gauntlet goes", async () => {

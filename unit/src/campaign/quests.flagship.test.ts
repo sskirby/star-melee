@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Campaign, type Outcome } from '../../../src/campaign/campaign.ts';
 import { lend } from '../../../src/campaign/quests.ts';
-import { crews, endBattle, foesWith, noneLeft } from './battle-end.set-up.ts';
+import { crews, endFight, foesWith, noneLeft } from './fight-end.set-up.ts';
 import { reload } from './state.set-up.ts';
 import { entered, on, round } from './quests.set-up.ts';
 import { told } from './words.set-up.ts';
@@ -49,9 +49,9 @@ function shipStillAway() {
 }
 
 /** The flagship catches the ark, and every ship that is there is lost. */
-const lostBattle = (c: Campaign) => {
+const lostFight = (c: Campaign) => {
   c.endTurn();
-  return endBattle(c, { ours: noneLeft(c), theirs: foesWith(c, 9) });
+  return endFight(c, { ours: noneLeft(c), theirs: foesWith(c, 9) });
 };
 
 test('the last ship is back from a quest when the flagship catches the ark', () => {
@@ -73,14 +73,14 @@ test('a campaign can be kept after the flagship has called a quest off', () => {
 
 test("the campaign isn't lost while a ship is still away", () => {
   const c = shipStillAway();
-  lostBattle(c);
+  lostFight(c);
   assert.deepEqual([c.state.over, c.state.fleet], [null, []]);
 });
 
 test('the campaign is lost once that ship is lost too', () => {
   const c = shipStillAway();
-  lostBattle(c);
+  lostFight(c);
   flagshipNear(c);
-  lostBattle(c);
+  lostFight(c);
   assert.equal(c.state.over, 'lost');
 });

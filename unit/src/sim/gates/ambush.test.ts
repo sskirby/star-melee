@@ -17,7 +17,7 @@ const A = byId('iron_swarm'),
   SIDES = [0, 0, 1, 1];
 
 /** Two ships with nobody else in sight, and three of the others in wait, for whom there are two seats. */
-function battle(seed = 1, rules = weightless): Fight {
+function fight(seed = 1, rules = weightless): Fight {
   const teamFleets = [
       [A, B],
       [B, A, B],
@@ -33,7 +33,7 @@ function battle(seed = 1, rules = weightless): Fight {
 
 /** A moment before the gates of the ambush are due. */
 function waiting(seed: number): Fight {
-  const w = battle(seed);
+  const w = fight(seed);
   run(w, spec.after - spec.warning - 0.1);
   return w;
 }
@@ -100,7 +100,7 @@ test('once the warning is over, the ships in wait come through', () => {
 });
 
 test('the ship after them comes in as in any fight', () => {
-  const w = battle();
+  const w = fight();
   run(w, spec.after + 1);
   destroy(w, w.ships[2]);
   const { waitSeconds, openSeconds } = w.game.match.gate;
@@ -114,7 +114,7 @@ test('the ship after them comes in as in any fight', () => {
 });
 
 test('a gate that is still opening closes again if the fight is decided', () => {
-  const w = battle();
+  const w = fight();
   run(w, spec.after - 2);
   w.gates.forEach((g) => {
     assert.ok(g.t > w.game.match.gate.openSeconds, 'longer than any other gate is open');
@@ -127,8 +127,8 @@ test('a gate that is still opening closes again if the fight is decided', () => 
 });
 
 test('it plays the same from a snapshot taken while the gates open', () => {
-  const w = battle(3, calm),
-    other = battle(3, calm);
+  const w = fight(3, calm),
+    other = fight(3, calm);
   run(w, spec.after - 1);
   assert.equal(w.gates.length, 2);
   sendWorld(w, other);

@@ -9,7 +9,7 @@ import type { CampaignQuest } from '../../../src/config/types.ts';
 import type { Hex } from '../../../src/maths/hex.ts';
 import { readJson } from '../../support/helpers.ts';
 import { arkBeside } from './ark.set-up.ts';
-import { endBattle, foesWith } from './battle-end.set-up.ts';
+import { endFight, foesWith } from './fight-end.set-up.ts';
 import { placeOf } from './state.set-up.ts';
 
 const loaded = loadConfig(readJson);
@@ -42,7 +42,7 @@ export const callOf = (c: Campaign) => placeOf(c, 'call');
 
 // ---------------------------------------------------------------- where the ark is
 
-/** The ark is there, and has been since the turn began: a battle lost would have it fall back there. */
+/** The ark is there, and has been since the turn began: a fight lost would have it fall back there. */
 export function arkStays(c: Campaign, { row, col }: Hex): void {
   c.state.ark = c.state.from = { row, col };
 }
@@ -130,13 +130,13 @@ export function onCard(
 /** A change to what is kept, as the name of a test says it. */
 export const written = (change: object) => JSON.stringify(change, (_, value) => (value === undefined ? 'none' : value));
 
-// ---------------------------------------------------------------- turns, battles and news
+// ---------------------------------------------------------------- turns, fights and news
 
-/** The battle is won, with no ship of ours the worse for it. */
-export const win = (c: Campaign): Outcome => endBattle(c, { theirs: foesWith(c, 0) });
-/** The next battle has the odd rule of this name. */
+/** The fight is won, with no ship of ours the worse for it. */
+export const win = (c: Campaign): Outcome => endFight(c, { theirs: foesWith(c, 0) });
+/** The next fight has the odd rule of this name. */
 export function foretell(c: Campaign, name: string): void {
-  while (oddityOf(c)!.name !== name) c.state.battles++;
+  while (oddityOf(c)!.name !== name) c.state.fights++;
 }
 
 // ---------------------------------------------------------------- the tournament
@@ -151,5 +151,5 @@ export function entered() {
 /** Fly the next round, and come out of it with this much crew. */
 export function round({ c, q }: { c: Campaign; q: QuestState }, crew: number, theirs = 0): Outcome {
   assert.equal(c.fightFor(q), true);
-  return endBattle(c, { ours: [crew], theirs: [theirs], flew: 1 });
+  return endFight(c, { ours: [crew], theirs: [theirs], flew: 1 });
 }

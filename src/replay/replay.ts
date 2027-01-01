@@ -19,7 +19,7 @@ export interface FightSetup {
   game: GameConfig;
   seats: Seat[];
   options: Omit<WorldOptions, 'seed'>;
-  /** What the ark's help does, in a battle of the campaign. */
+  /** What the ark's help does, in a fight of the campaign. */
   help?: ArkHelp;
 }
 

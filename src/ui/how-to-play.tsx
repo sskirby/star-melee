@@ -14,7 +14,7 @@ import { cx, Key, playerColor, Section, SwitchButton } from './kit/ui-kit.tsx';
 import type { Game } from '../app/main.ts';
 import { gauntletHelp, DAILY_HELP } from '../gauntlet/gauntlet-words.ts';
 
-/** What a new player can't read off the campaign's own screens (src/campaign/campaign.ts): what wins and loses it, and what lasts from one battle to the next. */
+/** What a new player can't read off the campaign's own screens (src/campaign/campaign.ts): what wins and loses it, and what lasts from one fight to the next. */
 const CAMPAIGN_HELP: { title: string; rules: ReactNode[] }[] = [
   {
     title: 'Winning',
@@ -31,18 +31,18 @@ const CAMPAIGN_HELP: { title: string; rules: ReactNode[] }[] = [
     title: 'Your fleet',
     rules: [
       'Beat two ships of a kind, and you can build your own.',
-      'Crew lost in battle stays lost until you send more from the ark.',
+      'Crew lost in a fight stays lost until you send more from the ark.',
       'A destroyed ship is lost. Build another to replace it.',
     ],
   },
   {
-    title: 'Battles',
+    title: 'Fights',
     rules: [
       'You fly the first ship of your fleet. The next comes in when it is lost.',
       <>
         <b>Launch bays</b> let two, then three fight side by side. Far from your start, the Dominion does so too.
       </>,
-      'Lose a battle or retreat, and the campaign goes on. You lose it only if the flagship, once it hunts you, beats your last ship or finds you with none.',
+      'Lose a fight or retreat, and the campaign goes on. You lose it only if the flagship, once it hunts you, beats your last ship or finds you with none.',
     ],
   },
 ];

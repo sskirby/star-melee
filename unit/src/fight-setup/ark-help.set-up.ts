@@ -1,4 +1,4 @@
-// Battles in which the ark can help, for the tests of it.
+// Fights in which the ark can help, for the tests of it.
 import assert from 'node:assert/strict';
 import { teamSeats, type Seat } from '../../../src/sim/world/seats.ts';
 import { sendHelp } from '../../../src/fight-setup/ark-help.ts';
@@ -16,7 +16,7 @@ const A = byId('iron_swarm'),
   C = byId('talon_interceptor');
 
 /** Ships of the ark against two of the Dominion, three seats at most on its side: a fourth ship is in reserve. */
-export function battle(ours = [A, B, C, A], rules = weightless) {
+export function fight(ours = [A, B, C, A], rules = weightless) {
   const teamFleets = [ours, [B, B]],
     seats: Seat[] = teamSeats(teamFleets, [...ours.slice(0, 3).map(() => 0), 1, 1]);
   if (ours.length > 3) seats.push({ ship: ours[3], side: 0, empty: true });
@@ -27,7 +27,7 @@ export function battle(ours = [A, B, C, A], rules = weightless) {
 
 /** The fight has gone on for a while, and nobody has called the ship in reserve. */
 export function reserveWaiting() {
-  const w = battle(),
+  const w = fight(),
     spare = w.ships.at(-1)!;
   run(w, 8);
   return { w, spare };

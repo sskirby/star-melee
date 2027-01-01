@@ -18,7 +18,7 @@ export interface AmbushPlan {
   spec: AmbushConfig;
 }
 
-/** The transports of one side. `wins`: how many of them the others have to stop to win (default: as many as they can, src/campaign/campaign-battle.ts). */
+/** The transports of one side. `wins`: how many of them the others have to stop to win (default: as many as they can, src/campaign/campaign-fight.ts). */
 export interface ConvoyPlan {
   side: number;
   count: number;

@@ -4,7 +4,7 @@ import { AIPilot } from '../../../src/ai/ai.ts';
 import { avengesNow, crewCallsFor, sendHelp, withoutCall } from '../../../src/fight-setup/ark-help.ts';
 import { modChoices, modsAboard, pickMod, raiseMod, skipMods } from '../../../src/campaign/ark-mods.ts';
 import type { Campaign } from '../../../src/campaign/campaign.ts';
-import { type CampaignBattle, howItWent } from '../../../src/campaign/campaign-battle.ts';
+import { type CampaignFight, howItWent } from '../../../src/campaign/campaign-fight.ts';
 import { hexDistance, hexesOf, sameHex, type Hex } from '../../../src/maths/hex.ts';
 import {
   canHear,
@@ -21,28 +21,15 @@ import {
 import { pickShip, shipPick } from '../../../src/campaign/factions.ts';
 import { Fight } from '../../../src/sim/fight.ts';
 import type { GameConfig } from '../../../src/config/types.ts';
-import { battleTheme } from '../../../src/fight-setup/battle-setting.ts';
+import { fightTheme } from '../../../src/fight-setup/fight-setting.ts';
 
-/** A battle nobody has won by now is stopped as it stands. */
+/** A fight nobody has won by now is stopped as it stands. */
 const MAX_SECONDS = 300;
 
-/** The world a battle is flown in. */
+/** The world a fight is flown in. */
 export const worldOf = (
   game: GameConfig,
-  {
-    seats,
-    teamFleets,
-    seed,
-    hazards,
-    setting,
-    platforms,
-    mines,
-    convoy,
-    ambush,
-    tug,
-    holdOut,
-    phoenix,
-  }: CampaignBattle,
+  { seats, teamFleets, seed, hazards, setting, platforms, mines, convoy, ambush, tug, holdOut, phoenix }: CampaignFight,
 ): Fight =>
   new Fight(game, seats, {
     teamFleets,
@@ -56,26 +43,26 @@ export const worldOf = (
     holdOut,
     phoenix,
     defenses: false,
-    theme: battleTheme(game, hazards, seed, setting),
+    theme: fightTheme(game, hazards, seed, setting),
   });
 
-/** Fly a battle with computers on both sides, and return the crew that is left, and how many of the first side came in. */
-export function flyBattle(game: GameConfig, battle: CampaignBattle): Battle {
-  const world = worldOf(game, battle),
-    pilots = world.ships.map((s, i) => new AIPilot(world, s, battle.seats[i].skill));
-  let { help } = battle,
+/** Fly a fight with computers on both sides, and return the crew that is left, and how many of the first side came in. */
+export function flyFight(game: GameConfig, fight: CampaignFight): Ending {
+  const world = worldOf(game, fight),
+    pilots = world.ships.map((s, i) => new AIPilot(world, s, fight.seats[i].skill));
+  let { help } = fight,
     avenged = 0;
   while (!world.over && world.time < MAX_SECONDS) {
     const kind = help && crewCallsFor(world, help);
     if (kind && sendHelp(world, kind, help!)) help = withoutCall(help!, kind);
-    if (battle.help && avengesNow(world, battle.help, avenged) && sendHelp(world, 'volley', battle.help)) avenged++;
+    if (fight.help && avengesNow(world, fight.help, avenged) && sendHelp(world, 'volley', fight.help)) avenged++;
     world.step(pilots.map((p) => p.update()));
   }
   return howItWent(world);
 }
 
-type Battle = ReturnType<typeof howItWent>;
-type Fly = (battle: CampaignBattle) => Battle;
+type Ending = ReturnType<typeof howItWent>;
+type Fly = (fight: CampaignFight) => Ending;
 
 /** How far each hex is from a goal, as far as a player can see: around stars and black holes, and better not through rocks. */
 function wayFrom(c: Campaign, goal: Hex): (h: Hex) => number {
@@ -165,10 +152,10 @@ function buildShips(c: Campaign): void {
   }
 }
 
-/** Flies every battle that is on. */
+/** Flies every fight that is on. */
 function fightOn(c: Campaign, fly: Fly): void {
-  while (c.battle) {
-    c.settle(...fly(c.battle));
+  while (c.fight) {
+    c.settle(...fly(c.fight));
     if (c.canTakeBack) c.takeBack();
   }
 }

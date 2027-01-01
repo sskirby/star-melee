@@ -2,16 +2,16 @@
 // In the real game (integration/support/campaign-game.ts). Its rules: unit/src/campaign/. Drawing, layout and clicks: e2e/campaign/campaign.spec.ts.
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
-import { battleResult, outcomeText } from '../../src/campaign/campaign-words.ts';
+import { fightResult, outcomeText } from '../../src/campaign/campaign-words.ts';
 import { hexDistance, sameHex } from '../../src/maths/hex.ts';
 import { takeOn, couldBe, lookAt, nothing, oddityOf, stepOf, walkAway } from '../../src/campaign/quests.ts';
 import type { Campaign, Outcome } from '../../src/campaign/campaign.ts';
 import type { QuestState } from '../../src/campaign/quests.ts';
-import { caughtBy } from '../../src/campaign/campaign-battle.ts';
+import { caughtBy } from '../../src/campaign/campaign-fight.ts';
 import type { BareGame } from '../support/bare-game.ts';
 import { arkAt, campaign, haveMoved, lose, onScreen, seeOnly, timesSaid } from '../support/campaign-game.ts';
 import { arkBeside } from '../../unit/src/campaign/ark.set-up.ts';
-import { endBattle } from '../../unit/src/campaign/battle-end.set-up.ts';
+import { endFight } from '../../unit/src/campaign/fight-end.set-up.ts';
 import { placeOf } from '../../unit/src/campaign/state.set-up.ts';
 
 const { keptCampaignNews } = await import('../../src/campaign/ui/campaign-ui.tsx'); // (which only bare-game.ts makes Node able to read)
@@ -128,7 +128,7 @@ async function krakenBeside() {
   Object.assign(kraken, { row: c.state.ark.row, col: c.state.ark.col + 1 });
   return { ...s, at: { row: kraken.row, col: kraken.col }, away: structuredClone(c.state) };
 }
-/** It has caught the ark, and the battle with it is on. */
+/** It has caught the ark, and the fight with it is on. */
 async function fightingTheKraken() {
   const s = await krakenBeside();
   s.p.game.campaign.onMap((x) => x.endTurn());
@@ -166,7 +166,7 @@ test('a Kraken that catches the ark has its name in the news', async () => {
   assert.equal(p.text('map-news'), `The ${kraken.name} has caught the ark!`);
 });
 
-test('the battle with a Kraken calls it by its name', async () => {
+test('the fight with a Kraken calls it by its name', async () => {
   const { p, kraken } = await fightingTheKraken();
   assert.deepEqual(
     p.game.world!.ships.map((_, i) => p.game.playerName(i)),
@@ -174,7 +174,7 @@ test('the battle with a Kraken calls it by its name', async () => {
   );
 });
 
-test('the result of a battle with a Kraken lists its side by its name, not as the Dominion', async () => {
+test('the result of a fight with a Kraken lists its side by its name, not as the Dominion', async () => {
   const { p, kraken } = await fightingTheKraken();
   lose(p, 3);
   p.assertSays('over', 'Your fleet', `The ${kraken.name}`);
@@ -188,7 +188,7 @@ test('a Kraken that sets out later is told of as the turn begins', async () => {
   assert.match(p.text('map-news'), /^The \w+ Kraken is after the ark!$/);
 });
 
-/** The improbable cargo is aboard, and every battle has an odd rule. */
+/** The improbable cargo is aboard, and every fight has an odd rule. */
 async function improbableCargo() {
   const s = await atCall({ id: 'improbable-cargo', ship: 'golden_improbability' }, { emptyAround: true });
   s.p.press('Space');
@@ -202,7 +202,7 @@ async function cargoHeld() {
   s.p.game.render();
   return s;
 }
-/** A patrol has caught the ark that has the cargo. `rule` was the next battle's before it did. */
+/** A patrol has caught the ark that has the cargo. `rule` was the next fight's before it did. */
 async function caughtWithCargo() {
   const s = await cargoHeld(),
     { p, c } = s;
@@ -214,9 +214,9 @@ async function caughtWithCargo() {
   return { ...s, patrol, row, col, rule };
 }
 
-test('a quest that brings an odd rule says which the next battle has', async () => {
+test('a quest that brings an odd rule says which the next fight has', async () => {
   const { p, c } = await improbableCargo();
-  p.assertSays('quests', '3 turns leftKeep the cargo aboard', `Next battle: ${oddityOf(c)!.name}.`);
+  p.assertSays('quests', '3 turns leftKeep the cargo aboard', `Next fight: ${oddityOf(c)!.name}.`);
 });
 
 test('a quest that is only to be kept leaves the hex of the call empty space', async () => {
@@ -228,7 +228,7 @@ test('other quests say nothing of an odd rule', async () => {
   const { p, c } = await improbableCargo();
   c.state.quests!.push({ id: 'smugglers-run', step: 0, at: { row: 0, col: 0 }, until: 9 });
   p.game.render();
-  assert.equal(timesSaid(p, 'quests', 'Next battle'), 1);
+  assert.equal(timesSaid(p, 'quests', 'Next fight'), 1);
 });
 
 test('the last turn of a quest that only has to be held out is no reason to hurry', async () => {
@@ -248,11 +248,11 @@ test('a screen reader hears the odd rule too', async () => {
   p.assertSays('announcer', `Odd rule: ${rule.name}.`);
 });
 
-/** The battle is over, and a turn later the cargo is still aboard when the ark runs into a patrol that nobody has seen. */
+/** The fight is over, and a turn later the cargo is still aboard when the ark runs into a patrol that nobody has seen. */
 async function ranIntoAPatrol() {
   const s = await caughtWithCargo(),
     { p, c, cargo, patrol, row, col } = s;
-  endBattle(c, { theirs: [1] });
+  endFight(c, { theirs: [1] });
   Object.assign(c.state, {
     quests: [{ ...cargo, step: 0, held: c.state.turn + 2 }],
     seen: [],
@@ -268,7 +268,7 @@ async function ranIntoAPatrol() {
 
 test('who runs into ships unseen reads the odd rule too', async () => {
   const { p, c } = await ranIntoAPatrol();
-  assert.ok(c.state.battle && !caughtBy(c));
+  assert.ok(c.state.fight && !caughtBy(c));
   p.assertStarts('hex-info', 'Patrol');
   p.assertSays('hex-info', 'Patrol', `Odd rule${oddityOf(c)!.name}`);
 });
@@ -295,7 +295,7 @@ async function secondRound() {
   const s = await enteredTournament(),
     { p, c, q } = s;
   assert.equal(c.fightFor(q), true);
-  p.game.campaign.news = endBattle(c, { ours: [3], theirs: [0], flew: 1 });
+  p.game.campaign.news = endFight(c, { ours: [3], theirs: [0], flew: 1 });
   p.game.render();
   return s;
 }
@@ -392,7 +392,7 @@ test('the news tells how many rounds of the tournament are won', async () => {
 
 test('a duel of the tournament leaves the rest of the fleet as it was', async () => {
   const { c } = await secondRound();
-  assert.equal(battleResult(c, 'won').sub, '3 ships left.');
+  assert.equal(fightResult(c, 'won').sub, '3 ships left.');
 });
 
 test('a ship that is in the tournament counts, with no other left', async () => {
@@ -403,8 +403,8 @@ test('a ship that is in the tournament counts, with no other left', async () => 
 
 test('a duel lost with no other ship makes the ark fall back', async () => {
   const { c } = await onlyTheShipInIt();
-  assert.equal(battleResult(c, 'lost').sub, 'The ark falls back.');
-  assert.deepEqual(battleResult(c, 'drawn'), { title: 'Nobody is left', sub: 'The ark falls back.' });
+  assert.equal(fightResult(c, 'lost').sub, 'The ark falls back.');
+  assert.deepEqual(fightResult(c, 'drawn'), { title: 'Nobody is left', sub: 'The ark falls back.' });
 });
 
 /** What the menu says of a campaign that is kept. */
@@ -423,7 +423,7 @@ test('during a duel of the tournament the panel tells the ship by its name', asy
 
 test('walking away brings the ship back, and a captain who waited for one gets it at once', async () => {
   const { p, c, q } = await duellingPlanB();
-  p.game.campaign.news = endBattle(c, { ours: [2], theirs: [0], flew: 1 });
+  p.game.campaign.news = endFight(c, { ours: [2], theirs: [0], flew: 1 });
   delete q.entered!.name;
   for (const f of c.state.fleet) f.name = 'Taken';
   c.state.waiting = [{ name: 'Last Word', wins: 5 }];
@@ -543,7 +543,7 @@ test('beside a way through, Space goes through rather than take a reading', asyn
 
 test('while the ark is caught, the list of quests does not say where to read from', async () => {
   const { p, c } = await signalByAWayThrough();
-  c.state.battle = 'flagship';
+  c.state.fight = 'flagship';
   p.game.render();
   p.assertSays('quests', 'reading so far');
   p.assertNeverSays('quests', 'as far from here');
@@ -649,7 +649,7 @@ test('with two ships, there is a button to lend one', async () => {
 
 test('a ship that is away is not counted among those left', async () => {
   const { c } = await shipLent();
-  assert.equal(battleResult(c, 'won').sub, '1 ship left.');
+  assert.equal(fightResult(c, 'won').sub, '1 ship left.');
 });
 
 test('the list of quests says which ship is away, and for how long', async () => {
@@ -692,21 +692,21 @@ test('the call for borrowed wings says which ship', async () => {
   p.assertSays('hex-info', 'coming for our Mire Leech');
 });
 
-test('the battle of a quest is flown from the map, also without a ship of its own', async () => {
+test('the fight of a quest is flown from the map, also without a ship of its own', async () => {
   const { p } = await borrowedWings();
   assert.equal(p.text('map-quest-borrowed-wings'), 'Fly it (Space)');
   p.press('Space');
   assert.equal(p.game.world!.ships[0].cfg.id, 'mire_leech');
 });
 
-test('losing the battle of a quest is told on its result', async () => {
+test('losing the fight of a quest is told on its result', async () => {
   const { p } = await borrowedWings();
   p.press('Space');
   lose(p, 0);
   p.assertSays('over', 'Borrowed wings: The Mire Leech is gone.');
 });
 
-test('a quest whose battle nobody comes home from has failed, and the ark falls back', async () => {
+test('a quest whose fight nobody comes home from has failed, and the ark falls back', async () => {
   const { p, c } = await campaign(),
     call = arkAt(p, c, 'call'),
     ships = c.state.fleet.length;
@@ -782,7 +782,7 @@ test('with the patrol gone, the ship can be won back', async () => {
   assert.equal(p.text('map-quest-old-friends'), 'Win it back (Space)');
 });
 
-test("without a ship, the panel says that a quest's battle takes one", async () => {
+test("without a ship, the panel says that a quest's fight takes one", async () => {
   const { p, c } = await thereAlone();
   c.state.fleet = [];
   p.game.render();
@@ -823,7 +823,7 @@ test('a duel that is won is won, even if both ships are gone', async () => {
   p.press('Space');
   lose(p, 0, 1);
   assert.deepEqual(p.game.world!.winners(), []);
-  p.assertSays('over', 'Battle won');
+  p.assertSays('over', 'Fight won');
   assert.ok(inTheColourOfAWin(p), 'in the colour of a win');
   assert.equal(c.state.quests![0].step, 2);
 });
@@ -851,7 +851,7 @@ async function namingQuest() {
   p.game.render();
   return { p, c, q, planet };
 }
-/** And its battle is done with: there is a choice to make. */
+/** And its fight is done with: there is a choice to make. */
 async function choiceToName() {
   const s = await namingQuest();
   s.q.step = 2;
@@ -859,7 +859,7 @@ async function choiceToName() {
   return s;
 }
 
-test("names stand in the button of a quest's battle", async () => {
+test("names stand in the button of a quest's fight", async () => {
   const { p, planet } = await namingQuest();
   assert.equal(p.text('map-quest-last-duel'), `Win the Kharr Raptor at ${planet.name} (Space)`);
 });

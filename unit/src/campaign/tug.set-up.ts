@@ -4,7 +4,7 @@ import { campaignRules } from '../../../src/config/campaign-rules.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { readJson } from '../../support/helpers.ts';
 import { arkAt } from './ark.set-up.ts';
-import { endBattle } from './battle-end.set-up.ts';
+import { endFight } from './fight-end.set-up.ts';
 import { wellEquipped } from './equipped.ts';
 import { placeOf } from './state.set-up.ts';
 
@@ -38,7 +38,7 @@ export function theyTowed() {
   const { c, y } = atWreck();
   c.act(0);
   const { metal, ark } = c.state,
-    came = endBattle(c, { ours: [8, 8, 8], theirs: [9, 9], flew: 3, taken: true });
+    came = endFight(c, { ours: [8, 8, 8], theirs: [9, 9], flew: 3, taken: true });
   return { c, y, metal, ark, came };
 }
 

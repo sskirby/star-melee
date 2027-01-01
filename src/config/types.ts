@@ -1131,7 +1131,7 @@ export interface WayOutConfig {
   radius: Positive;
 }
 
-/** What the ark can do for its ships in a battle, once (src/fight-setup/ark-help.ts). */
+/** What the ark can do for its ships in a fight, once (src/fight-setup/ark-help.ts). */
 export interface CampaignHelp {
   crate: { name: string; crewShare: NonNegative; seconds: Positive; color: Color };
   volley: {
@@ -1200,7 +1200,7 @@ export interface CampaignPlace {
   eachTurn?: CampaignGoods;
   alarm: NonNegative;
   weakens?: UpgradeStats;
-  lastBattle?: {
+  finalFight?: {
     fewerEscorts?: Count;
     noShield?: boolean;
     rebels?: {
@@ -1264,7 +1264,7 @@ export interface CampaignTerrain {
   calms?: NonNegative;
   keepsOut?: boolean;
   drifts?: Count;
-  battle?: {
+  fight?: {
     body?: CentralBodyKind;
     asteroids?: Positive;
     regen?: Positive;
@@ -1282,7 +1282,7 @@ export type CampaignGift = PlaceGift & {
   alarm?: NonNegative;
 };
 
-/** An odd rule that battles have while a quest is on: what it does to every ship on both sides, and to the arena. */
+/** An odd rule that fights have while a quest is on: what it does to every ship on both sides, and to the arena. */
 export interface CampaignOddity {
   name: string;
   text: string;
@@ -1303,7 +1303,7 @@ export interface CampaignStep {
     ship?: boolean;
     fly?: 'first' | 'ship';
     /**
-     * What is different about the guards of each battle after the first.
+     * What is different about the guards of each round after the first.
      * @minItems 1
      */
     rounds?: { score: NonNegativeRange; skill: CampaignGuards['skill'] }[];
@@ -1334,7 +1334,7 @@ export interface CampaignQuest {
   /** @asType integer @minimum 1 */
   turns: number;
   hunted?: boolean;
-  /** Battles have one of `quests.oddities` while it is on. */
+  /** Fights have one of `quests.oddities` while it is on. */
   odd?: boolean;
   /** Which kind of place (id) comes after the ark, and after how many turns another one does. */
   chased?: {
@@ -1611,7 +1611,7 @@ export interface CampaignConfig {
     reach: Count;
     apart: Count;
     steps: { small: Positive; middle: Positive; great: Positive };
-    trust: { battle: Count; quest: Count; home: Count; homeLost: Count };
+    trust: { fight: Count; quest: Count; home: Count; homeLost: Count };
     wary: Count;
     list: CampaignFaction[];
   };

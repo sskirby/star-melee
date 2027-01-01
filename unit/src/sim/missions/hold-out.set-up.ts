@@ -1,4 +1,4 @@
-// Battles that are won by lasting, for the tests of them.
+// Fights that are won by lasting, for the tests of them.
 import { campaignRules } from '../../../../src/config/campaign-rules.ts';
 import { loadConfig } from '../../../../src/config/config.ts';
 import { starters } from '../../../../src/sim/world/sides.ts';
@@ -15,7 +15,7 @@ const A = byId('iron_swarm'),
 
 const SIDES = [0, 0, 1, 1];
 /** Two ships that have to last ten seconds, against two that come in after `arrivals`. */
-export function battle({
+export function fight({
   arrivals = [0, 0, 0, 5],
   theirs = [B, C],
   ...holdOut
@@ -33,7 +33,7 @@ export function battle({
 
 /** A moment before the time is up. */
 export function lastMoments(): Fight {
-  const w = battle();
+  const w = fight();
   run(w, 9.8);
   return w;
 }
@@ -53,9 +53,9 @@ export function heldOut(): Fight {
 
 // ---------------------------------------------------------------- with a way out to reach
 
-/** The same battle, but whoever lasts has to leave through a gate then: the time is just up. */
+/** The same fight, but whoever lasts has to leave through a gate then: the time is just up. */
 export function wayOutOpen(): Fight {
-  const w = battle({ arrivals: [0, 0, 0, 0], exit: true });
+  const w = fight({ arrivals: [0, 0, 0, 0], exit: true });
   run(w, 10.1);
   return w;
 }

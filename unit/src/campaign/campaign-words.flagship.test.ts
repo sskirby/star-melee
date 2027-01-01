@@ -1,4 +1,4 @@
-// What the player reads of the last battle (src/campaign/campaign-words.ts).
+// What the player reads of the final fight (src/campaign/campaign-words.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Campaign } from '../../../src/campaign/campaign.ts';
@@ -8,7 +8,7 @@ import { loadConfig } from '../../../src/config/config.ts';
 import { damage } from '../../../src/sim/encounters/damage.ts';
 import { readJson } from '../../support/helpers.ts';
 import { facing } from '../sim/turn/flagship.set-up.ts';
-import { lastFight, ofFlagship, rebelsHeld, onYourSide } from './flagship.set-up.ts';
+import { inFinalFight, ofFlagship, rebelsHeld, onYourSide } from './flagship.set-up.ts';
 
 const loaded = loadConfig(readJson),
   {
@@ -18,7 +18,7 @@ const loaded = loadConfig(readJson),
   campaign = campaignRules(loaded);
 
 test("the map says that the flagship's shield holds until its escorts are gone", () => {
-  const { text } = ofFlagship(lastFight().c);
+  const { text } = ofFlagship(inFinalFight().c);
   assert.ok(text.includes('shield holds until its escorts'), text);
 });
 

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { questsOf } from '../../src/campaign/quests.ts';
 import { Fight } from '../../src/sim/fight.ts';
 import type { Wreck } from '../../src/sim/world/entities.ts';
-import { battleAt, onNewMap } from '../support/campaign-game.ts';
+import { fightAt, onNewMap } from '../support/campaign-game.ts';
 import type { BareGame } from '../support/bare-game.ts';
 import { atGate } from '../../unit/src/sim/missions/tug.set-up.ts';
 import { TOW_JOB } from '../../unit/src/campaign/tug.set-up.ts';
@@ -26,7 +26,7 @@ function wreckIntoThePlanet(w: Fight): void {
   const body = w.centralBody;
   w.arena.place(w.wrecks[0], body.x + body.r, body.y);
 }
-/** Play on until the battle is decided, for six seconds at the most. */
+/** Play on until the fight is decided, for six seconds at the most. */
 function playToTheResult(p: BareGame): void {
   p.tickUntil(() => p.game.state !== 'playing', 360);
   assert.equal(p.game.state, 'over');
@@ -38,7 +38,7 @@ for (const [side, what, says] of [
 ] as const) {
   test(`in the game: ${what} is gone from the map`, async () => {
     const { p, c, g } = await withATowJob(),
-      { at, world } = battleAt(p, c, 'tug');
+      { at, world } = fightAt(p, c, 'tug');
     wreckAtGate(world, side);
     playToTheResult(p);
     assert.match(p.text('over'), says);

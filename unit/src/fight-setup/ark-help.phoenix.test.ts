@@ -3,22 +3,22 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { shipsDown } from '../../../src/fight-setup/ark-help.ts';
 import { byId } from '../sim/arena.ts';
-import { battle, lose, untilNext } from '../sim/gates/phoenix.set-up.ts';
+import { fight, lose, untilNext } from '../sim/gates/phoenix.set-up.ts';
 
 const A = byId('iron_swarm'),
   B = byId('chrome_raider'),
   C = byId('talon_interceptor');
 
 test('guns that avenge lost ships avenge it once, though it is back', () => {
-  const w = battle();
+  const w = fight();
   lose(w);
   assert.equal(shipsDown(w), 1);
   untilNext(w);
   assert.equal(shipsDown(w), 1);
 });
 
-test('they avenge it once, also with a partner in the battle', () => {
-  const w = battle([A, C, B], 2);
+test('they avenge it once, also with a partner in the fight', () => {
+  const w = fight([A, C, B], 2);
   lose(w);
   assert.equal(shipsDown(w), 1);
 });

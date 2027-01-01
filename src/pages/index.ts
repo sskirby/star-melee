@@ -68,7 +68,7 @@ async function boot() {
       { files: tweaks, tweaked, tweaksOff, saved: Object.keys(saved).length },
     );
     sayWhatIsWrong(game, store, tweaked ? problems : []);
-    // Show the menu before building the demo battle behind it (ship models,
+    // Show the menu before building the demo fight behind it (ship models,
     // sky and central-body textures, shaders), which keeps the page busy for a while.
     clearStarting(); // (a tab in the background may wait here for long, and be closed)
     // (A host who reloaded is waited for, whether they look at the page or not.)

@@ -8,7 +8,7 @@ import { CAMPAIGN, shippedCampaign } from './tweaks.set-up.ts';
 /** The game's config as shipped. */
 const shipped = load({});
 
-/** The places of campaign.json, with the convoy's battle one to hold out in too. */
+/** The places of campaign.json, with the convoy's fight one to hold out in too. */
 function convoyToHoldOut() {
   const { places } = fsRead('config/campaign.json') as { places: { id: string; options: { guards?: object }[] }[] },
     at = places.findIndex((p) => p.id === 'convoy');
@@ -21,7 +21,7 @@ function convoyToHoldOut() {
   return places;
 }
 
-test('a battle of the campaign to hold out in is said not to go with a convoy', () => {
+test('a fight of the campaign to hold out in is said not to go with a convoy', () => {
   assertPointsOut(
     { 'config/campaign.json': { places: convoyToHoldOut() } },
     'guards.holdOut does nothing with a convoy',

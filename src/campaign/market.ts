@@ -37,7 +37,7 @@ const SEEDS = { goods: 0x3a7, ships: 0x3b9, deals: 0xdea1, dealShips: 0xdeb3 };
 const marketAt = (c: Campaign, place: Place): CampaignMarket | undefined =>
   c.kindOf(place).options.find((o) => o.market)?.market;
 
-/** The market that the ark is at, while it can trade: also after its work for the turn, but not in a battle. */
+/** The market that the ark is at, while it can trade: also after its work for the turn, but not in a fight. */
 export function marketOf(c: Campaign): { place: Place; rules: CampaignMarket; stalls: Stalls } | null {
   const place = c.here,
     rules = place && marketAt(c, place);

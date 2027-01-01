@@ -142,7 +142,7 @@ const BUSY: Record<string, (p: BareGame) => void> = {
   'with a notice up that nobody may have read': (p) => p.game.toast('Your opponent left the game.'),
   'with a start picked for the next campaign': (p) => p.game.campaign.pickStart('any'),
   'with a difficulty picked for the next campaign': (p) => p.game.campaign.pickDifficulty('hard'),
-  "while the ark's crew is to fly the battles": (p) => {
+  "while the ark's crew is to fly the fights": (p) => {
     p.game.campaign.crewFlies = true;
   },
   'before the game is up': (p) => {

@@ -106,7 +106,7 @@ function leaveHelpless(c: Campaign): void {
   });
 }
 /**
- * A turn has just ended with the flagship catching an ark that has no ship. A duel and a battle of this campaign came before.
+ * A turn has just ended with the flagship catching an ark that has no ship. A duel and a fight of this campaign came before.
  * `heard` are the sounds of results since, and `sceneResets` how often the scene was cleared at the end of that turn.
  */
 async function arkLost() {
@@ -114,7 +114,7 @@ async function arkLost() {
     results = mock.method(p.game, 'playResult', () => {}).mock,
     heard = () => results.calls.map((call) => call.arguments[0]);
   p.game.tally = withResult(forThese(NO_TALLY, ['a', 'b']), 0); // a duel before the campaign
-  arkAt(p, c, 'planet'); // a battle before it, which isn't what the result is about
+  arkAt(p, c, 'planet'); // a fight before it, which isn't what the result is about
   p.press('Space');
   lose(p, ...p.game.world!.ships.keys());
   pressWhenReady(p);
@@ -126,7 +126,7 @@ async function arkLost() {
   return { p, heard, sceneResets };
 }
 
-test('an ark with no ship left that the flagship catches is lost without a battle', async () => {
+test('an ark with no ship left that the flagship catches is lost without a fight', async () => {
   const { p } = await arkLost();
   p.assertStarts('over', 'The ark is lostThe flagship finished it.');
   assert.doesNotMatch(p.text('over'), /Your fleet|Watch replay/);
@@ -134,7 +134,7 @@ test('an ark with no ship left that the flagship catches is lost without a battl
   p.tick(60);
 });
 
-test('the ships of the last battle are gone from behind the result of a lost ark', async () => {
+test('the ships of the final fight are gone from behind the result of a lost ark', async () => {
   const { sceneResets } = await arkLost();
   assert.ok(sceneResets() > 0);
 });

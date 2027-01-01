@@ -69,7 +69,7 @@ import {
   type Scanned,
 } from './campaign.ts';
 import { isForOnePlayer, levelOf, modChoices, modsAboard, pairsOf, slotsOf, switchedOffBy } from './ark-mods.ts';
-import { caughtBy, surprise } from './campaign-battle.ts';
+import { caughtBy, surprise } from './campaign-fight.ts';
 import { type DominionNews, type Mover, raidersOf, turnsOf } from './dominion.ts';
 import { doneOf, startOf, type StartsRecord } from './campaign-starts.ts';
 import { SKILL_NAMES } from '../config/skill.ts';
@@ -415,8 +415,8 @@ function crewFacts(c: Campaign, place: Place): [string, string][] {
     : [];
 }
 
-/** What there is to know about the battle for a place besides who is there. */
-const battleFacts = (c: Campaign, place: Place): [string, string][] => [
+/** What there is to know about the fight for a place besides who is there. */
+const fightFacts = (c: Campaign, place: Place): [string, string][] => [
   ...unseenFacts(c, place),
   ...duelFacts(c, place),
   ...crewFacts(c, place),
@@ -504,7 +504,7 @@ export interface AtOnce {
   ours: number;
 }
 
-/** How many fight at a time in a battle at a hex against this many ships. Nothing for one ship, which needs no words. */
+/** How many fight at a time at a hex against this many ships. Nothing for one ship, which needs no words. */
 function atOnce(
   c: Campaign,
   at: Hex,
@@ -514,11 +514,11 @@ function atOnce(
 ): Pick<HexInfo, 'atOnce'> {
   return ships > 1 ? { atOnce: { theirs: Math.min(ships, most), ours } } : {};
 }
-/** The same for the guards of a place, unless they are of several battles. */
+/** The same for the guards of a place, unless they are of several fights. */
 function guardsAtOnce(c: Campaign, place: Place, at: Hex = place): Pick<HexInfo, 'atOnce'> {
   const { options } = c.kindOf(place),
-    battles = guardedOptions(c, place).filter((i) => guardsOwner(options, i) === i);
-  return battles.length === 1 ? atOnce(c, at, guardsOf(c, place).length) : {};
+    fights = guardedOptions(c, place).filter((i) => guardsOwner(options, i) === i);
+  return fights.length === 1 ? atOnce(c, at, guardsOf(c, place).length) : {};
 }
 
 const COUNTS = ['none', 'one', 'two', 'three', 'four', 'five', 'six'];
@@ -623,23 +623,23 @@ export function signalText(c: Campaign, q: QuestState): string {
   return `${counted(taken, 'reading')} so far. ${left}${noUse}`;
 }
 
-/** What the odd rule of a battle stands under. */
+/** What the odd rule of a fight stands under. */
 export const ODD = 'Odd rule';
-/** The odd rule of the battle that is on. */
+/** The odd rule of the fight that is on. */
 function oddFacts(c: Campaign): [string, string][] {
   const odd = oddityOf(c);
   return odd ? [[ODD, `${odd.name}. ${odd.text}`]] : [];
 }
 
-/** Who is in the battle that is on, and how many fight at a time: known by then, whoever else is at that hex. (The flagship's panel has its ships.) */
-function battleShips(
+/** Who is in the fight that is on, and how many fight at a time: known by then, whoever else is at that hex. (The flagship's panel has its ships.) */
+function fightShips(
   c: Campaign,
   shipById: (id: string) => ShipConfig | undefined,
 ): Pick<HexInfo, 'ships' | 'atOnce'> | undefined {
-  const { battle } = c;
-  if (!battle || c.state.battle === 'flagship') return undefined;
-  const theirs = battle.teamFleets[1],
-    seats = battle.seats.filter((s) => !s.empty),
+  const { fight } = c;
+  if (!fight || c.state.fight === 'flagship') return undefined;
+  const theirs = fight.teamFleets[1],
+    seats = fight.seats.filter((s) => !s.empty),
     fly = (side: number) => seats.filter((s) => s.side === side).length;
   return {
     ships: theirs.flatMap((s) => shipById(s.id) ?? []),
@@ -648,13 +648,13 @@ function battleShips(
   };
 }
 
-/** What the player knows of a hex. If a battle is on there, its odd rule comes first. */
+/** What the player knows of a hex. If a fight is on there, its odd rule comes first. */
 export function hexInfo(c: Campaign, at: Hex, shipById: (id: string) => ShipConfig | undefined): HexInfo {
   const info = knownOf(c, at, shipById),
-    on = !!c.state.battle && sameHex(at, c.state.ark);
+    on = !!c.state.fight && sameHex(at, c.state.ark);
   return {
     ...info,
-    ...(on ? battleShips(c, shipById) : {}),
+    ...(on ? fightShips(c, shipById) : {}),
     facts: [...(on ? oddFacts(c) : []), ...signalFacts(c, at), ...spaceFacts(c, at), ...info.facts],
   };
 }
@@ -690,11 +690,11 @@ export const inSentence = (name: string): string => name.replace(/^The /, 'the '
 export function trustText({
   rules: {
     factions: {
-      trust: { battle, quest, home },
+      trust: { fight, quest, home },
     },
   },
 }: Campaign): string {
-  return `Win battles in their space (+${battle}), finish calls for help heard there (+${quest}) and free their homeworld (+${home}).`;
+  return `Win fights in their space (+${fight}), finish calls for help heard there (+${quest}) and free their homeworld (+${home}).`;
 }
 
 /** What there is at a hex, as far as the player knows. */
@@ -703,7 +703,7 @@ function knownOf(c: Campaign, at: Hex, shipById: (id: string) => ShipConfig | un
     place = c.placeAt(at),
     seen = c.isSeen(at);
   if (caughtBy(c) && sameHex(at, state.ark)) return caughtInfo(c, at);
-  const caught = state.battle === 'flagship' && !sameHex(state.ark, state.flagship) && sameHex(at, state.ark);
+  const caught = state.fight === 'flagship' && !sameHex(state.ark, state.flagship) && sameHex(at, state.ark);
   if (caught || sameHex(at, state.flagship)) return flagshipInfo(c, at, caught, shipById);
   const quest = questsOf(c).find((q) => hasSpot(q) && sameHex(q.at, at));
   // (Ships that are on its hex come first from afar, and once the ark is there what there is to do.)
@@ -767,11 +767,11 @@ function flagshipInfo(
   };
 }
 
-/** How many fight at a time for a quest at a hex. `there`: the place there, if its guards are to be seen. Nothing if they and the quest's foes are of two battles. */
+/** How many fight at a time for a quest at a hex. `there`: the place there, if its guards are to be seen. Nothing if they and the quest's foes are of two fights. */
 function questAtOnce(c: Campaign, quest: QuestState, at: Hex, there: Place | null): Pick<HexInfo, 'atOnce'> {
   const { fight } = stepOf(c, quest),
     foes = (fight?.ship ? 1 : 0) + (quest.guards?.length ?? 0),
-    others = there ? guardsOf(c, there).length : 0; // (who are of another battle)
+    others = there ? guardsOf(c, there).length : 0; // (who are of another fight)
   if (!others) return atOnce(c, at, foes, undefined, fight?.fly ? 1 : undefined);
   return foes ? {} : guardsAtOnce(c, there!);
 }
@@ -843,7 +843,7 @@ function placeInfo(c: Campaign, place: Place, shipById: (id: string) => ShipConf
     return {
       title: place.name,
       text: kind.fromAfar ?? 'Nobody aboard knows what is there to find.',
-      facts: [...headedFacts(c, place), ...battleFacts(c, place), ...terrainFacts(c, place)],
+      facts: [...headedFacts(c, place), ...fightFacts(c, place), ...terrainFacts(c, place)],
       ships: shipsNamed(guardsOf(c, place), shipById),
       ...guardsAtOnce(c, place),
     };
@@ -853,7 +853,7 @@ function placeInfo(c: Campaign, place: Place, shipById: (id: string) => ShipConf
     text: kind.description,
     facts: [
       ...workFacts(c, place),
-      ...battleFacts(c, place),
+      ...fightFacts(c, place),
       ...hearsFacts(c, place),
       ...alarmFacts(c, place),
       ...(each ? [['Then every turn', each] as [string, string]] : []),
@@ -868,17 +868,17 @@ function placeInfo(c: Campaign, place: Place, shipById: (id: string) => ShipConf
 export interface MapAction {
   id: string;
   label: string;
-  /** Leads to a battle, at once. */
+  /** Leads to a fight, at once. */
   fights?: boolean;
   /** Opens this list, and does nothing to the campaign (CampaignMode.doOnMap). */
   opens?: 'market' | 'rival';
   run: (c: Campaign) => unknown;
 }
 
-/** The battle that was just lost is on again (CampaignMode.takeBack). */
+/** The fight that was just lost is on again (CampaignMode.takeBack). */
 export const TAKE_BACK: MapAction = {
   id: 'take-back',
-  label: 'Take back the lost battle',
+  label: 'Take back the lost fight',
   fights: true,
   run: (c) => c.takeBack(),
 };
@@ -895,8 +895,8 @@ export function actionsAt(c: Campaign, at: Hex, probing = false): MapAction[] {
   const { state } = c,
     here = sameHex(at, state.ark);
   if (state.over) return [];
-  if (state.battle)
-    return [{ id: 'battle', label: caughtBy(c) ? 'Fight them off' : 'Fly the battle', fights: true, run: () => null }];
+  if (state.fight)
+    return [{ id: 'fight', label: caughtBy(c) ? 'Fight them off' : 'Start the fight', fights: true, run: () => null }];
   if (probing)
     return here || !c.canProbe
       ? []
@@ -978,7 +978,7 @@ function readingActions(c: Campaign): MapAction[] {
 /** How far a fight of several rounds is, and how the ship is that flies them. */
 function roundFacts(c: Campaign, q: QuestState): [string, string][] {
   const of = roundsOf(c, q),
-    ship = q.entered ?? c.state.fleet[0]; // (which is the one that is in it, while the battle is on)
+    ship = q.entered ?? c.state.fleet[0]; // (which is the one that is in it, while the fight is on)
   if (of === 1) return [];
   return [
     ['Round', `${(q.won ?? 0) + 1} of ${of}`],
@@ -1096,7 +1096,7 @@ export function marketNews(c: Campaign): string {
 }
 
 export const END_TURN: MapAction = { id: 'end', label: 'End turn', run: (c) => c.endTurn() };
-export const mayEndTurn = (c: Campaign): boolean => !c.state.battle && !c.state.over;
+export const mayEndTurn = (c: Campaign): boolean => !c.state.fight && !c.state.over;
 /** Could the ark still move this turn, or do something where it is, other than trade? Then ending the turn takes holding the button, so that nobody skips it by mistake. (Not for a probe or a jump that is ready: it still is in the next turn.) */
 export const hasWorkLeft = (c: Campaign): boolean =>
   mayEndTurn(c) && (c.reach.size > 0 || actionsAt(c, c.state.ark).some((a) => a.opens !== 'market'));
@@ -1145,7 +1145,7 @@ export function whyNot(c: Campaign, at: Hex): string {
     return "You can't lend your last ship. Build another first.";
   if (c.options.some((o) => o.quest) && c.here!.quest && here && handsFull(c))
     return `You have ${c.rules.quests.carried} quests already, and that is as many as the ark can take on.`;
-  if (state.battle || state.over || actionsAt(c, at).length) return '';
+  if (state.fight || state.over || actionsAt(c, at).length) return '';
   if (state.acted && !c.movesLeft) return 'The ark has done its work for this turn.';
   if (here) return '';
   if (c.isSeen(at) && c.terrainAt(at).some((t) => t.blocks)) return ''; // (which says so)
@@ -1312,7 +1312,7 @@ function goodsNews(
 
 const signed = (n: number): string => `${n > 0 ? '+' : '−'}${Math.abs(n)}`;
 
-/** Who was lost in a battle, and what the ark's mods made of that. */
+/** Who was lost in a fight, and what the ark's mods made of that. */
 const lossNews = ({ lost, gone = [], saved, recruits, scrap }: Outcome, names: (ids: string[]) => string): Said[] => [
   lost.length > 0 && `You lost the ${names(lost)}.`,
   gone.length > 0 && `${listed(gone)} won't come home.`,
@@ -1329,7 +1329,7 @@ function aceNews(
   const hasShip = (name: string) => boarded.some((b) => b.name === name);
   return [
     ...aces.map(({ id, name, wins }) =>
-      wins ? `${name} has won ${wins} battles, and gets another perk.` : `The ${names([id])} is an ace now: ${name}.`,
+      wins ? `${name} has won ${wins} fights, and gets another perk.` : `The ${names([id])} is an ace now: ${name}.`,
     ),
     found && `${found} was in the wreck, alive.${hasShip(found) ? '' : ' They wait for a ship without an ace.'}`,
     ...gotOut.filter((name) => !hasShip(name)).map((name) => `${name} got home in a pod.`),
@@ -1393,8 +1393,8 @@ export const trialResult = (passed: boolean): { title: string; sub: string } => 
   sub: 'None of your ships was at stake.',
 });
 
-/** How a battle went, for the headline of its result. `questLost`: it was the battle of a quest, which has failed. `saved`: whether the ship to protect is, or null if there was none, or it is still there but ours aren't. */
-export function battleResult(
+/** How a fight went, for the headline of its result. `questLost`: it was the fight of a quest, which has failed. `saved`: whether the ship to protect is, or null if there was none, or it is still there but ours aren't. */
+export function fightResult(
   c: Campaign,
   went: 'won' | 'lost' | 'drawn',
   held = false,
@@ -1421,11 +1421,11 @@ export function battleResult(
     };
   if (held && convoy)
     return { title: went === 'won' ? 'Convoy stopped' : 'The convoy got away', sub: `${shipsText(left)} left.` };
-  if (went === 'won') return { title: held ? 'You held out' : 'Battle won', sub: `${shipsText(left)} left.` };
+  if (went === 'won') return { title: held ? 'You held out' : 'Fight won', sub: `${shipsText(left)} left.` };
   if (went === 'drawn' && fleet.length && !convoy && !questLost)
     return { title: 'Neither came home', sub: `${shipsText(left)} left.` }; // (a duel for a place: nobody guards it any more)
   return {
-    title: saved === false ? 'The ship was destroyed' : went === 'drawn' ? 'Nobody is left' : 'Battle lost',
+    title: saved === false ? 'The ship was destroyed' : went === 'drawn' ? 'Nobody is left' : 'Fight lost',
     sub: left ? 'The ark falls back.' : 'The ark falls back, without a ship left. Build more.',
   };
 }
@@ -1434,7 +1434,7 @@ export function battleResult(
 function wreckTitle(towed: number, won: boolean): string {
   if (towed < 0) return 'It burned up';
   if (towed > 0) return 'They got the wreck';
-  return won ? 'Towed away' : 'Battle lost';
+  return won ? 'Towed away' : 'Fight lost';
 }
 
 /** The most names that a line of the recap has room for. */
@@ -1465,7 +1465,7 @@ function againstFewest({ turn, over }: Campaign['state'], fewestBefore: number |
 export function recapFacts(c: Campaign, fewestBefore?: number): [string, string][] {
   const { state } = c,
     { turn, places, acesLost = [] } = state;
-  const worlds = places.filter((p) => c.kindOf(p).weakens || c.kindOf(p).lastBattle),
+  const worlds = places.filter((p) => c.kindOf(p).weakens || c.kindOf(p).finalFight),
     aces = aceNames(c),
     trust = trustWon(c),
     beaten = againstFewest(state, fewestBefore);
@@ -1473,7 +1473,7 @@ export function recapFacts(c: Campaign, fewestBefore?: number): [string, string]
     [
       ['Set off as', `${startOf(c.rules, state.start).name}, on ${SKILL_NAMES[state.difficulty ?? 'normal']}`],
       ['Turns', `${turn}${beaten}`],
-      ['Battles', String(state.battles)],
+      ['Fights', String(state.fights)],
       ['Dominion worlds freed', worlds.length && `${worlds.filter((p) => p.held).length} of ${worlds.length}`],
       ['Trust won', listed(trust)],
       ['Quests finished', state.questsDone && String(state.questsDone)],
@@ -1484,13 +1484,13 @@ export function recapFacts(c: Campaign, fewestBefore?: number): [string, string]
   ).flatMap(([what, is]) => (is ? [[what, is]] : []));
 }
 
-/** The odd rule of the next battle, in words, for a quest that has them. */
+/** The odd rule of the next fight, in words, for a quest that has them. */
 export function oddText(c: Campaign): string {
   const odd = oddityOf(c);
-  return odd ? `Next battle: ${odd.name}. ${odd.text}` : '';
+  return odd ? `Next fight: ${odd.name}. ${odd.text}` : '';
 }
 
-/** What stands over a battle that is about more than beating the others, or that ours are leaving, on a line each. '' in any other, or once it is decided. `here`: who plays on this screen. */
+/** What stands over a fight that is about more than beating the others, or that ours are leaving, on a line each. '' in any other, or once it is decided. `here`: who plays on this screen. */
 export const holdText = (world: World | null | undefined, here: readonly number[] = [0]): string =>
   [world && world.leaving !== null && wayOutText(world), goalText(world, here)].filter(Boolean).join('\n');
 
@@ -1531,7 +1531,7 @@ function wayOutText(world: World): string {
   return gate.t > 0 ? `Gate opens in ${Math.ceil(gate.t)} s` : `Into the gate: ${here} to go`;
 }
 
-/** What to do about the flagship in this phase of its battle, if it is there. */
+/** What to do about the flagship in this phase of its fight, if it is there. */
 function flagshipText(world: World | null | undefined): string {
   const boss = world?.ships.find((s) => s.flagship);
   if (!world || !boss?.alive || world.endTimer !== null) return '';

@@ -1,4 +1,4 @@
-// The ark's turncoat codes (src/fight-setup/ark-help.ts, src/sim/gates/turncoat.ts): an enemy ship that fights for the ark's side from the middle of a battle on.
+// The ark's turncoat codes (src/fight-setup/ark-help.ts, src/sim/gates/turncoat.ts): an enemy ship that fights for the ark's side from the middle of a fight on.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { AIPilot } from '../../../src/ai/ai.ts';
@@ -13,7 +13,7 @@ import { byId, hold, run, weightless } from '../sim/arena.ts';
 import { readJson } from '../../support/helpers.ts';
 import type { Ship } from '../../../src/sim/world/entities.ts';
 import { speedOf } from '../../../src/sim/space/motion.ts';
-import { battle } from '../sim/gates/turncoat.set-up.ts';
+import { fight } from '../sim/gates/turncoat.set-up.ts';
 import { turned } from './turncoat.set-up.ts';
 
 const loaded = loadConfig(readJson),
@@ -43,7 +43,7 @@ function droneOn(w: Fight, owner: Ship, attached: Ship, { crewFromShip }: { crew
 const lineTo = (target: Ship) => ({ target, t: 5, reel: 0, minLength: 50, length: 600 });
 
 test("the nearest enemy ship fights for the ark's side from then on", () => {
-  const w = battle(),
+  const w = fight(),
     [ours, , , near] = w.ships;
   Object.assign(near, { x: ours.x + 300, y: ours.y });
   assert.ok(sendHelp(w, 'turncoat', help));
@@ -52,7 +52,7 @@ test("the nearest enemy ship fights for the ark's side from then on", () => {
 });
 
 test('it goes on where it is, with the crew it has left', () => {
-  const w = battle(),
+  const w = fight(),
     [, , near] = w.ships;
   Object.assign(near, { crew: 3, vx: 40 });
   turned(w);
@@ -65,13 +65,13 @@ test("its new friends don't shoot at it, nor it at them", () => {
 });
 
 test("a cloaked ship doesn't hear the codes: the next one does", () => {
-  const w = battle(),
+  const w = fight(),
     [, , near, far] = w.ships;
   near.cloak = 5;
   assert.equal(turned(w).w.ships[TURNED], far);
 });
 
-test('only one ship comes over in a battle', () => {
+test('only one ship comes over in a fight', () => {
   const { w } = turned();
   assert.ok(!canHelp(w, 'turncoat'));
 });
@@ -90,15 +90,15 @@ test('nobody comes in for it once it is lost', () => {
   assert.ok(!w.ships[TURNED].alive);
 });
 
-test('a battle is won once the last enemy comes over', () => {
-  const w = battle([B, C]);
+test('a fight is won once the last enemy comes over', () => {
+  const w = fight([B, C]);
   lost(w.ships[3]);
   turned(w);
   assert.deepEqual(w.sidesLeft(), [0]);
 });
 
 test('its seat is no place for a ship of the reserve', () => {
-  assert.equal(nextInReserve(battle()), undefined);
+  assert.equal(nextInReserve(fight()), undefined);
 });
 
 test('a side with nobody but one that came over has lost', () => {
@@ -115,7 +115,7 @@ test("it doesn't get out for a fleet that has to reach its gate", () => {
 });
 
 test('it is another ship to whoever looks, so that its colours and its pilot are new', () => {
-  const w = battle(),
+  const w = fight(),
     { id } = w.ships[2];
   assert.notEqual(turned(w).turned.id, id);
 });
@@ -143,7 +143,7 @@ const MIDDLE: Record<string, { before: Partial<Ship>; after: Partial<Ship> }> = 
 };
 for (const [what, { before, after }] of Object.entries(MIDDLE)) {
   test(`${what} ends as it comes over`, () => {
-    const w = battle(),
+    const w = fight(),
       [, , near] = w.ships;
     Object.assign(near, before);
     turned(w);
@@ -152,7 +152,7 @@ for (const [what, { before, after }] of Object.entries(MIDDLE)) {
 }
 
 test("a new friend's tractor beam lets go of it", () => {
-  const w = battle(),
+  const w = fight(),
     [ours, , near] = w.ships;
   ours.tractorTarget = near;
   turned(w);
@@ -164,7 +164,7 @@ for (const [who, by] of [
   ['its own claw lets go of a new friend', 2],
 ] as const) {
   test(who, () => {
-    const w = battle(),
+    const w = fight(),
       claw = clawOf(w, w.ships[by], w.ships[2 - by]);
     turned(w);
     assert.equal(claw.grip, null);
@@ -172,7 +172,7 @@ for (const [who, by] of [
 }
 
 test('rocks on its chain are for its new side', () => {
-  const w = battle(),
+  const w = fight(),
     claw = clawOf(w, w.ships[2]),
     rock = { alive: true, held: { by: claw.id, side: 1, x: 0, y: 0 } };
   w.asteroids.push(rock as unknown as Fight['asteroids'][number]);
@@ -181,7 +181,7 @@ test('rocks on its chain are for its new side', () => {
 });
 
 test('one that tows a wreck lets go of it, and turns as fast as ever', () => {
-  const w = battle([B, C, B], { tug: { side: 0, spec: campaignRules(loaded).tugs } }),
+  const w = fight([B, C, B], { tug: { side: 0, spec: campaignRules(loaded).tugs } }),
     [, , near] = w.ships,
     [wreck] = w.wrecks;
   Object.assign(wreck, { x: near.x + 40, y: near.y, vx: 0, vy: 0 });
@@ -192,7 +192,7 @@ test('one that tows a wreck lets go of it, and turns as fast as ever', () => {
 });
 
 test('a line between it and a new friend is cut', () => {
-  const w = battle(),
+  const w = fight(),
     [ours, , near] = w.ships;
   ours.tether = lineTo(near);
   turned(w);
@@ -200,7 +200,7 @@ test('a line between it and a new friend is cut', () => {
 });
 
 test('a line and a tractor beam between two others hold on', () => {
-  const w = battle(),
+  const w = fight(),
     [ours, , , far] = w.ships,
     line = lineTo(far);
   Object.assign(ours, { tether: line, tractorTarget: far });
@@ -234,7 +234,7 @@ test('a leech of its new friends is gone', () => {
 });
 
 test('a leech on another ship holds on', () => {
-  const w = battle(),
+  const w = fight(),
     [ours, , , far] = w.ships,
     leech = droneOn(w, ours, far, { crewFromShip: false });
   turned(w);
@@ -243,7 +243,7 @@ test('a leech on another ship holds on', () => {
 
 /** Five seconds after a ship came over, with a pilot in every seat, and whether that of its old seat has pressed any key since the next ship came. */
 function flownOn(): { turned: Ship; flies: boolean } {
-  const w = battle(),
+  const w = fight(),
     pilots = w.ships.map((s) => new AIPilot(w, s)),
     { turned: s } = turned(w);
   let flies = false;
@@ -263,9 +263,9 @@ test("the pilot of its old seat flies the enemy's next ship", () => {
   assert.ok(flownOn().flies);
 });
 
-test('a saved battle goes on the same, after a ship came over', () => {
+test('a saved fight goes on the same, after a ship came over', () => {
   const { w } = turned(),
-    other = battle(),
+    other = fight(),
     play = (one: Fight) => {
       hold(one, 6, [{ thrust: true }, {}, { thrust: true }, {}, { left: true }], ...one.ships);
       return hashWorld(one);
@@ -275,7 +275,7 @@ test('a saved battle goes on the same, after a ship came over', () => {
 });
 
 test('a crew that flies by itself uses the codes before anything else', () => {
-  const w = battle(),
+  const w = fight(),
     [s] = w.ships;
   s.crew = 1;
   assert.equal(crewCallsFor(w, { ...help, calls: { crate: 1, turncoat: 1 } }), 'turncoat');

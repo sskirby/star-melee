@@ -73,5 +73,5 @@ test('the result of a lost campaign says that its ark can be found on the next m
   p.press('Space');
   p.destroy(0);
   assert.equal(state.over, 'lost');
-  p.assertSays('battle-news', 'What is left of your ark will be on your next map.');
+  p.assertSays('fight-news', 'What is left of your ark will be on your next map.');
 });

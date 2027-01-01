@@ -1179,7 +1179,7 @@ for (const device of ['computer', 'touch'] as const)
           { id: 'codes', level: 1 },
         ],
       );
-    /** The battle that is on has one ship a side, and the same help from the ark. */
+    /** The fight that is on has one ship a side, and the same help from the ark. */
     const makeItADuel = (page: Page) =>
       page.evaluate(() => {
         const g = window.starMelee,
@@ -1199,8 +1199,8 @@ for (const device of ['computer', 'touch'] as const)
         for (const s of g.world!.ships) s.invuln = 999;
         g.tick(1 / 60);
       });
-    /** The battle, then asking the ark, then paused. It goes on afterwards. */
-    const lookAtBattle = async (page: Page, what: string) => {
+    /** The fight, then asking the ark, then paused. It goes on afterwards. */
+    const lookAtCampaignFight = async (page: Page, what: string) => {
       await expect(page.locator('#ark-bar button').first()).toBeVisible();
       await look(page, what);
       await page.evaluate(() => {
@@ -1287,7 +1287,7 @@ for (const device of ['computer', 'touch'] as const)
         while (fleet.length < 24) fleet.push({ ...fleet[0] });
         g.showMenu();
       });
-    /** The campaign that the menu keeps is lost, with a battle to take back. */
+    /** The campaign that the menu keeps is lost, with a fight to take back. */
     const loseKeptCampaign = (page: Page) =>
       page.evaluate(() => {
         const g = window.starMelee,
@@ -1350,13 +1350,13 @@ for (const device of ['computer', 'touch'] as const)
         });
         g.render();
       });
-    /** The whole fleet is lost in battle, and there is a battle to take back. */
+    /** The whole fleet is lost in a fight, and there is a fight to take back. */
     const loseFleet = (page: Page) =>
       page.evaluate(() => {
         const g = window.starMelee,
           { state } = g.campaign.run!;
         Object.assign(state, {
-          battle: null,
+          fight: null,
           fleet: [],
           before: structuredClone(state),
           mods: [{ id: 'time', level: 1 }],
@@ -1372,9 +1372,9 @@ for (const device of ['computer', 'touch'] as const)
           long = [...g.config.ships].sort((a, b) => b.name.length - a.name.length)[0].id;
         Object.assign(state, {
           over: 'won',
-          battle: null,
+          fight: null,
           turn: 100,
-          battles: 100,
+          fights: 100,
           difficulty: 'normal',
           questsDone: 10,
           shipsLost: 100,
@@ -1386,7 +1386,7 @@ for (const device of ['computer', 'touch'] as const)
         g.campaign.unlockedNow = g.config.campaign.starts.slice(0, 5);
         g.showResult();
       });
-    /** Put a clock up over the battle, and look at it. */
+    /** Put a clock up over the fight, and look at it. */
     const lookAtClock = (page: Page, what: string, putUp: (page: Page) => Promise<void>) =>
       test.step(what, async () => {
         await putUp(page);
@@ -1413,16 +1413,16 @@ for (const device of ['computer', 'touch'] as const)
       await look(page, 'the menu with a large fleet', { fits: 'but on phones' });
       await loseKeptCampaign(page);
       await expect(page.locator('#btn-take-back')).toBeVisible();
-      await look(page, 'the menu after a lost battle that can be taken back', { fits: 'but on phones' });
-      // Battles: against the flagship (three a side), and a duel, with the longest names there are.
+      await look(page, 'the menu after a lost fight that can be taken back', { fits: 'but on phones' });
+      // Fights: against the flagship (three a side), and a duel, with the longest names there are.
       await attackFlagship(page);
       await fightOn(page);
-      await lookAtBattle(page, 'a battle, three a side');
+      await lookAtCampaignFight(page, 'a fight, three a side');
       await attackFlagship(page);
       await makeItADuel(page);
       await fightOn(page);
-      await lookAtBattle(page, 'a battle, one a side');
-      // As in the other kinds of battle: each with the longest that its clock says.
+      await lookAtCampaignFight(page, 'a fight, one a side');
+      // As in the other kinds of fight: each with the longest that its clock says.
       await lookAtClock(page, 'holding out', holdOut);
       await lookAtClock(page, 'taking over a ship', takeOverShip);
       await lookAtClock(page, 'a convoy', showConvoyAlone);
@@ -1430,7 +1430,7 @@ for (const device of ['computer', 'touch'] as const)
       await lookAtClock(page, 'a wreck', fightOverWreck);
       await loseFleet(page);
       await expect(page.locator('#btn-take-back')).toBeVisible();
-      await look(page, 'a lost battle to take back');
+      await look(page, 'a lost fight to take back');
       await winWithMostToTell(page);
       await expect(page.locator('#campaign-recap')).toBeVisible();
       await look(page, 'the end of the campaign');

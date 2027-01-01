@@ -9,7 +9,7 @@ import type { Input } from '../../../src/config/types.ts';
 import type { Fight } from '../../../src/sim/fight.ts';
 import { byId } from '../sim/arena.ts';
 import { readJson } from '../../support/helpers.ts';
-import { battle, rockAt } from '../sim/missions/ward.set-up.ts';
+import { fight, rockAt } from '../sim/missions/ward.set-up.ts';
 
 const loaded = loadConfig(readJson),
   campaign = campaignRules(loaded),
@@ -19,7 +19,7 @@ const NO_ROCKS = { rocks: { ...spec.rocks, first: 999 } };
 
 /** Three ships of ours beside the one that rocks fly at. */
 const shower = (seed: number) =>
-  battle({ seed, fleet: ['iron_swarm', 'chrome_raider', 'starwing_brawler'].map(byId), change: { hp: 1e6 } });
+  fight({ seed, fleet: ['iron_swarm', 'chrome_raider', 'starwing_brawler'].map(byId), change: { hp: 1e6 } });
 
 /** The damage that 45 seconds of rocks do to the ship, while the others press these keys. */
 function damageAfter(w: Fight, keys: () => Partial<Input>[]): number {
@@ -52,7 +52,7 @@ test('computer pilots keep rocks off it: far fewer reach it than with nobody the
 });
 
 test('a pilot whose lasers aim themselves fires them at a rock on its way to the ship', () => {
-  const w = battle({ fleet: [byId('nova_ascendant')], change: NO_ROCKS }),
+  const w = fight({ fleet: [byId('nova_ascendant')], change: NO_ROCKS }),
     [s] = w.ships,
     [e] = w.wards,
     pilot = new AIPilot(w, s);
@@ -68,7 +68,7 @@ test('a pilot whose lasers aim themselves fires them at a rock on its way to the
 
 /** Two computer pilots and the ship they protect, with no rocks but those a test sends, and the way out from the central body. */
 function pairOfGuards() {
-  const w = battle({ fleet: [A, A], change: NO_ROCKS }),
+  const w = fight({ fleet: [A, A], change: NO_ROCKS }),
     [e] = w.wards,
     [a, b] = w.ships,
     [p, q] = w.ships.map((s) => new AIPilot(w, s, 'normal')),
@@ -96,7 +96,7 @@ test('a pilot with no rock to go for comes back to the ship', () => {
 });
 
 test('pilots treat a rock as a thing to shoot, not as a crew to trick', () => {
-  const w = battle({ change: NO_ROCKS }),
+  const w = fight({ change: NO_ROCKS }),
     pilot = new AIPilot(w, w.ships[0], 'normal');
   rockAt(w, 500);
   assert.ok(pilot.isTransport(pilot.rockToStop()!));

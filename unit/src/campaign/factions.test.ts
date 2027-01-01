@@ -27,7 +27,7 @@ import { advance, both, cardOf, fail, questsOf, takeOn } from '../../../src/camp
 import { readJson, shipById } from '../../support/helpers.ts';
 import { equip, wellEquipped } from './equipped.ts';
 import { arkAt } from './ark.set-up.ts';
-import { crews, endBattle, noneLeft } from './battle-end.set-up.ts';
+import { crews, endFight, noneLeft } from './fight-end.set-up.ts';
 import { upgraded } from '../../../src/fight-setup/upgrades.ts';
 import type { CampaignFaction } from '../../../src/config/types.ts';
 import { told, infoAt } from './words.set-up.ts';
@@ -60,14 +60,14 @@ function win(c: Campaign, at: Hex): Outcome {
   Object.assign(c.state, { moved: 0, acted: false });
   place.visited = true;
   if (!place.guards[0].length) place.guards[0] = ['iron_swarm'];
-  assert.equal(c.act(0), 'battle');
-  return endBattle(c, { ours: crews(c).slice(0, c.launches), theirs: place.guards[0].map(() => 0) });
+  assert.equal(c.act(0), 'fight');
+  return endFight(c, { ours: crews(c).slice(0, c.launches), theirs: place.guards[0].map(() => 0) });
 }
 /** The ark attacks the place there. */
 function attack(c: Campaign, at: Hex): void {
   arkAt(c, at);
   c.state.acted = false;
-  assert.equal(c.act(0), 'battle');
+  assert.equal(c.act(0), 'fight');
 }
 /** A mine of the Dominion's there, with one ship to guard it. */
 function addMine(c: Campaign, at: Hex): void {
@@ -132,12 +132,12 @@ test("every ship is a faction's or the Dominion's, once", () => {
   for (const f of list) for (const size of SIZES) assert.ok(f.ships[size].length, `${f.id} has a ${size} ship`);
 });
 
-test('a battle won in their space earns trust', () => {
+test('a fight won in their space earns trust', () => {
   const c = galaxy(),
     came = win(c, mineOf(c, factionsOf(c)[0]));
   assert.deepEqual(
     [came.trust, came.toPick],
-    [[{ name: 'The Free Captains', by: trust.battle, now: trust.battle }], ['The Free Captains']],
+    [[{ name: 'The Free Captains', by: trust.fight, now: trust.fight }], ['The Free Captains']],
   );
   assert.ok(
     told(came).endsWith(
@@ -183,14 +183,14 @@ test('the ship that joins an ark with a cradle has crew for its larger bunks', (
   assert.equal(c.shortOf(c.state.fleet.at(-1)!), 0);
 });
 
-test('a battle lost earns nothing', () => {
+test('a fight lost earns nothing', () => {
   const c = galaxy(),
     [f] = factionsOf(c);
   attack(c, mineOf(c, f));
-  assert.equal(endBattle(c, { ours: noneLeft(c), theirs: [5] }).trust, undefined);
+  assert.equal(endFight(c, { ours: noneLeft(c), theirs: [5] }).trust, undefined);
 });
 
-test("a battle won in nobody's space earns nothing", () => {
+test("a fight won in nobody's space earns nothing", () => {
   const wild = galaxy(),
     nobodys = wild.hexes.find((h) => !ownerOf(wild, h) && !wild.placeAt(h))!;
   addMine(wild, nobodys);
@@ -204,17 +204,17 @@ test('where they have one ship of a size it is given at once, and later ones are
     n = c.state.fleet.length;
   const came = win(c, mineOf(c, brood));
   assert.deepEqual([came.blueprints, came.joined, came.toPick], [['mire_leech'], ['mire_leech'], undefined]);
-  brood.trust = steps.middle - trust.battle;
+  brood.trust = steps.middle - trust.fight;
   assert.deepEqual(win(c, mineOf(c, brood)).toPick, ['The Brood']);
   const pick = pickShip(c, 'hex_bloom')!;
   assert.deepEqual([pick.blueprints, pick.joined, c.state.fleet.length], [['hex_bloom'], undefined, n + 1]);
 });
 
-test('freeing a homeworld earns more trust than another battle', () => {
+test('freeing a homeworld earns more trust than another fight', () => {
   const c = galaxy(),
     [f] = factionsOf(c);
   assert.deepEqual(win(c, f.home).trust, [{ name: 'The Free Captains', by: trust.home, now: trust.home }]);
-  assert.ok(trust.home > trust.battle);
+  assert.ok(trust.home > trust.fight);
   assert.ok(holdsHome(c, f) && f.freed);
 });
 
@@ -252,7 +252,7 @@ test('the player is told of a lost homeworld, and of the trust that it cost', ()
 
 test('nobody gains by losing a homeworld and freeing it again', () => {
   const { c, f } = homeTakenBack();
-  assert.equal(win(c, f.home).trust![0].by, trust.battle);
+  assert.equal(win(c, f.home).trust![0].by, trust.fight);
   assert.ok(f.trust <= trust.home);
 });
 
@@ -342,7 +342,7 @@ function convoyFight(stopped: number) {
   Object.assign(convoy, at, { visited: true, guards: [['iron_swarm']] });
   c.state.from = at;
   attack(c, at);
-  return { f, came: endBattle(c, { ours: [5, 5, 5], theirs: [5], flew: 1, held: true, stopped }) };
+  return { f, came: endFight(c, { ours: [5, 5, 5], theirs: [5], flew: 1, held: true, stopped }) };
 }
 
 for (const [what, stopped] of [
@@ -434,7 +434,7 @@ test('the player learns of a faction by coming upon its space, and what a hex sa
   );
 });
 
-test('there is nothing to choose while a battle is on', () => {
+test('there is nothing to choose while a fight is on', () => {
   const c = galaxy(),
     [f] = factionsOf(c);
   f.trust = 1;
@@ -518,7 +518,7 @@ test("a tweak is told of factions with the same id, steps out of order and ships
   );
 });
 
-test('the odd rule of a battle is told before whose space it is in', () => {
+test('the odd rule of a fight is told before whose space it is in', () => {
   const c = galaxy(),
     [f] = factionsOf(c),
     at = mineOf(c, f);
@@ -578,7 +578,7 @@ test("the ships that the Dominion flies are as strong for their size as the play
   c.placeAt(at)!.guards[0] = ['basilica_dreadnought'];
   attack(c, at);
   assert.deepEqual(
-    c.battle!.teamFleets[1].map((s) => s.crew),
+    c.fight!.teamFleets[1].map((s) => s.crew),
     [c.builtOf('basilica_dreadnought').crew],
   );
 });

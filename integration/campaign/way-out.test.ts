@@ -1,10 +1,10 @@
-// Leaving a battle of the campaign in the real game: the key, the gate and the result.
+// Leaving a fight of the campaign in the real game: the key, the gate and the result.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { campaignRules } from '../../src/config/campaign-rules.ts';
 import { loadConfig } from '../../src/config/config.ts';
 import { wayOutOf } from '../../src/sim/gates/way-out.ts';
-import { battleAt, makeRebel, onNewMap, ourSeats, theirSeats } from '../support/campaign-game.ts';
+import { fightAt, makeRebel, onNewMap, ourSeats, theirSeats } from '../support/campaign-game.ts';
 import { destroy, unhurt } from '../../unit/src/sim/arena.ts';
 import { byId } from '../../unit/src/sim/arena.ts';
 import { openGame, type BareGame } from '../support/bare-game.ts';
@@ -19,10 +19,10 @@ const loaded = loadConfig(readJson),
 const A = byId('iron_swarm'),
   B = byId('chrome_raider');
 
-/** The real game in a battle of a campaign, just begun. */
+/** The real game in a fight of a campaign, just begun. */
 async function flown(crewFlies = false, tweak: object = {}) {
   const { p, c } = await onNewMap(7, { tweaks: { 'config/campaign.json': tweak } }),
-    { world } = battleAt(p, wellEquipped(c), 'mine', { guards: [A.id, B.id], crewFlies });
+    { world } = fightAt(p, wellEquipped(c), 'mine', { guards: [A.id, B.id], crewFlies });
   unhurt(world.ships);
   p.tick();
   return { p, c, world };
@@ -114,7 +114,7 @@ test('those that stay can win it, and then it is no retreat', async () => {
   assert.ok(a.flewOff);
   shootDown(world, theirSeats(p));
   p.tick(60 * 4);
-  assert.match(p.text('over'), /Battle won/);
+  assert.match(p.text('over'), /Fight won/);
 });
 
 /** All three transports of a convoy of theirs have got through. */
@@ -160,7 +160,7 @@ test("the key works with the ark's list open, which goes as it is in the place o
   assert.doesNotMatch(p.text('ark-bar'), /No reserve left/);
 });
 
-test('called for in vain: with every ship lost on the way, the battle is lost like any other', async () => {
+test('called for in vain: with every ship lost on the way, the fight is lost like any other', async () => {
   const { p, world } = await flown();
   p.game.campaign.retreat();
   shootDown(world, ourSeats(p));
@@ -178,7 +178,7 @@ test('a pause lets go of the retreat key', async () => {
   assert.equal(world.leaving, null);
 });
 
-test('there is no retreat before the battle has begun', async () => {
+test('there is no retreat before the fight has begun', async () => {
   const { p } = await flown();
   p.game.startsIn = 2;
   p.game.render();

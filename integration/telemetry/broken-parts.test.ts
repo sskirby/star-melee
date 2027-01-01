@@ -91,7 +91,7 @@ test("a fight that is over is still the player's, as in the result or between tw
   assert.ok('in_fight' in said().contexts.game);
 });
 
-test("a battle behind the menu that can't be set up is not taken for the player's either", async () => {
+test("a fight behind the menu that can't be set up is not taken for the player's either", async () => {
   const { game } = await openGame();
   game.startMatch({ seed: 1 });
   Object.assign(game, {

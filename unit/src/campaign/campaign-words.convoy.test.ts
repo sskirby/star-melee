@@ -8,9 +8,9 @@ import { campaignRules } from '../../../src/config/campaign-rules.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { readJson } from '../../support/helpers.ts';
 import { until } from '../sim/arena.ts';
-import { battle, stop } from '../sim/missions/convoy.set-up.ts';
+import { fight, stop } from '../sim/missions/convoy.set-up.ts';
 import { arkAt } from './ark.set-up.ts';
-import { endBattle } from './battle-end.set-up.ts';
+import { endFight } from './fight-end.set-up.ts';
 import { told, infoAt } from './words.set-up.ts';
 
 const loaded = loadConfig(readJson),
@@ -32,7 +32,7 @@ test("a convoy that is headed for the hex where the ark is, or was, isn't said t
 });
 
 test('the text over the fight counts them, until it is over', () => {
-  const w = battle();
+  const w = fight();
   assert.equal(holdText(w), '3 transports to stop');
   until(w, () => w.transports.length > 0);
   stop(w);
@@ -92,7 +92,7 @@ test('the player hears of an ace pilot who finds no ship without one', () => {
   const c = there();
   for (const s of c.state.fleet) s.name = 'Ace';
   c.act(0);
-  const came = endBattle(c, { theirs: [0, 0], flew: 2, held: true, stopped: transports }),
+  const came = endFight(c, { theirs: [0, 0], flew: 2, held: true, stopped: transports }),
     says = told(came);
   assert.ok(says.endsWith('An ace pilot was aboard, but you have no ship without one.'), says);
 });

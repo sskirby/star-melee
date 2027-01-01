@@ -174,9 +174,9 @@ test('a pick that is put off stays put off while the player sees to the fleet', 
   assert.equal(p.game.campaign.list, null);
 });
 
-test("a campaign that goes on in a battle doesn't open the ark's list, though there is a mod to pick", async () => {
+test("a campaign that goes on in a fight doesn't open the ark's list, though there is a mod to pick", async () => {
   const { p, c } = await arkList({ docks: 1 }, ['guns', 'crates', 'drive']);
-  c.state.battle = 'flagship';
+  c.state.fight = 'flagship';
   storeCampaign(c.state); // (as a page that was closed in it left it)
   p.game.showMenu();
   p.game.campaign.start();

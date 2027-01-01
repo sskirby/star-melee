@@ -1,4 +1,4 @@
-// The battles that a campaign has for the Dominion's places, for the tests of their platforms.
+// The fights that a campaign has for the Dominion's places, for the tests of their platforms.
 import assert from 'node:assert/strict';
 import { Campaign } from '../../../src/campaign/campaign.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
@@ -15,8 +15,8 @@ const loaded = loadConfig(readJson),
   } = loaded,
   campaign = campaignRules(loaded);
 
-/** Every battle that the campaign has for a place of the Dominion's: the campaign as the fight begins, the choice that led to it, and its world. */
-export function* everyGuardedBattle() {
+/** Every fight that the campaign has for a place of the Dominion's: the campaign as the fight begins, the choice that led to it, and its world. */
+export function* everyGuardedFight() {
   for (const kind of campaign.places)
     for (const [option, o] of kind.options.entries()) {
       if (!o.guards) continue;
@@ -27,11 +27,11 @@ export function* everyGuardedBattle() {
       c.state.places[at].visited = true;
       c.uncover(c.state.ark);
       c.act(option);
-      if (c.battle) yield { c, at, option, kind, platforms: o.guards.platforms, w: worldOf(game, c.battle) };
+      if (c.fight) yield { c, at, option, kind, platforms: o.guards.platforms, w: worldOf(game, c.fight) };
     }
 }
-export function guardedBattles() {
-  const all = [...everyGuardedBattle()];
-  assert.ok(all.length >= 5, `${all.length} battles`);
+export function guardedFights() {
+  const all = [...everyGuardedFight()];
+  assert.ok(all.length >= 5, `${all.length} fights`);
   return all;
 }

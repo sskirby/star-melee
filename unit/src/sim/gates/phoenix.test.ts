@@ -1,4 +1,4 @@
-// The ark's phoenix core (src/sim/gates/phoenix.ts): the first ship of a side that is lost in a battle comes back.
+// The ark's phoenix core (src/sim/gates/phoenix.ts): the first ship of a side that is lost in a fight comes back.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { hashWorld, loadWorld, saveWorld } from '../../../../src/sim/netstate.ts';
@@ -6,7 +6,7 @@ import { shipAfter } from '../../../../src/sim/gates/gates.ts';
 import { shipsToCome } from '../../../../src/sim/world/fleets.ts';
 import { Fight } from '../../../../src/sim/fight.ts';
 import { byId, hold } from '../arena.ts';
-import { battle, lose, back, untilNext } from './phoenix.set-up.ts';
+import { fight, lose, back, untilNext } from './phoenix.set-up.ts';
 
 const A = byId('iron_swarm'),
   B = byId('chrome_raider'),
@@ -25,7 +25,7 @@ test('a ship that has room for more than its crew comes back with half of that c
 });
 
 test('it comes back even if there is no other ship left', () => {
-  const w = battle([A]);
+  const w = fight([A]);
   lose(w);
   assert.ok(!w.over && w.endTimer === null);
   untilNext(w);
@@ -47,7 +47,7 @@ test('the rest of the fleet comes after it', () => {
 });
 
 test('a partner that is lost meanwhile gets the next ship of the fleet', () => {
-  const w = battle([A, C, B], 2);
+  const w = fight([A, C, B], 2);
   lose(w);
   lose(w, 1);
   untilNext(w);
@@ -58,7 +58,7 @@ test('a partner that is lost meanwhile gets the next ship of the fleet', () => {
 });
 
 test('while it is on its way, a partner that is lost has the rest of the fleet to come', () => {
-  const w = battle([A, C, B], 2);
+  const w = fight([A, C, B], 2);
   lose(w);
   lose(w, 1);
   assert.deepEqual([shipAfter(w, w.ships[1])?.id, shipsToCome(w, w.ships[1])], [B.id, 1]);
@@ -66,7 +66,7 @@ test('while it is on its way, a partner that is lost has the rest of the fleet t
 
 for (const guest of ['joins', 'turncoat'] as const) {
   test(`a ship that is none of the fleet (${guest}) doesn't come back`, () => {
-    const w = battle([A, C, C], 2);
+    const w = fight([A, C, C], 2);
     Object.assign(w.seats[0], { [guest]: true });
     lose(w);
     assert.ok(!w.ships[0].returns && !w.risen);
@@ -74,21 +74,21 @@ for (const guest of ['joins', 'turncoat'] as const) {
 }
 
 test("a ship that got away doesn't come back", () => {
-  const w = battle();
+  const w = fight();
   w.ships[0].flewOff = true;
   lose(w);
   assert.ok(!w.ships[0].returns && !w.risen);
 });
 
 test("the enemy's ships don't come back", () => {
-  const w = battle();
+  const w = fight();
   lose(w, 1);
   assert.ok(!w.ships[1].returns && !w.risen);
 });
 
-test('a saved battle goes on the same, with a ship on its way back', () => {
-  const w = battle(),
-    other = battle(),
+test('a saved fight goes on the same, with a ship on its way back', () => {
+  const w = fight(),
+    other = fight(),
     play = (one: Fight) => {
       hold(one, 6, [{ thrust: true }, { left: true }], ...one.ships);
       return hashWorld(one);

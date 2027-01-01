@@ -35,14 +35,14 @@ const begin = (difficulty?: Skill, seed = 7) =>
 
 // ---------------------------------------------------------------- what it changes
 
-/** Who flies in the battle for a place whose guards are normal pilots. */
+/** Who flies in the fight for a place whose guards are normal pilots. */
 function pilots(difficulty: Skill, guards: Skill = 'normal') {
   const c = Campaign.start(structuredClone(rules), ships, 7, upgrades, undefined, undefined, difficulty),
     place = c.state.places.find((p) => p.guards[0]?.length)!;
   c.kindOf(place).options[0].guards!.skill = guards;
   arkAt(c, place);
-  c.state.battle = { option: 0 };
-  return c.battle!.seats;
+  c.state.fight = { option: 0 };
+  return c.fight!.seats;
 }
 /** The skills that the pilots of a side have, each once. */
 const skills = (seats: ReturnType<typeof pilots>, side: number) => [
@@ -69,8 +69,8 @@ for (const difficulty of SKILLS) {
 
 test('the flagship is flown worse on easy', () => {
   const c = begin('easy');
-  c.state.battle = 'flagship';
-  assert.deepEqual(skills(c.battle!.seats, 1), ['easy']);
+  c.state.fight = 'flagship';
+  assert.deepEqual(skills(c.fight!.seats, 1), ['easy']);
 });
 
 /** How much the alarm rises in a turn. */

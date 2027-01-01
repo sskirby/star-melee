@@ -1,4 +1,4 @@
-// Leaving a battle, in a replay (src/replay/replay.ts).
+// Leaving a fight, in a replay (src/replay/replay.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { teamSeats } from '../../../src/sim/world/seats.ts';
@@ -11,7 +11,7 @@ import { Fight } from '../../../src/sim/fight.ts';
 import { wayOutOf } from '../../../src/sim/gates/way-out.ts';
 import { byId, calm, sendWorld } from '../sim/arena.ts';
 import { readJson } from '../../support/helpers.ts';
-import { battle } from '../sim/gates/way-out.set-up.ts';
+import { fight } from '../sim/gates/way-out.set-up.ts';
 
 const loaded = loadConfig(readJson),
   campaign = campaignRules(loaded);
@@ -56,12 +56,12 @@ test('a replay calls the way out at the same moment', () => {
 
 test('a snapshot has the way out', () => {
   const { world } = recorded(),
-    other = battle();
+    other = fight();
   sendWorld(world, other);
   assert.deepEqual([other.leaving, wayOutOf(other, 0)], [0, wayOutOf(world, 0)]);
 });
 
 test('a snapshot with a side that cannot be leaving is refused', () => {
   const saved = saveWorld(recorded().world);
-  assert.throws(() => loadWorld(battle(), { ...saved, leaving: 7 }), /leaves/);
+  assert.throws(() => loadWorld(fight(), { ...saved, leaving: 7 }), /leaves/);
 });

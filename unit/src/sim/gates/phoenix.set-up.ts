@@ -8,7 +8,7 @@ const A = byId('iron_swarm'),
   C = byId('talon_interceptor');
 
 /** Ships of a side with a phoenix core, `wing` of them at once, against two that nothing hurts. */
-export function battle(ours = [A, C, C], wing = 1): Fight {
+export function fight(ours = [A, C, C], wing = 1): Fight {
   const teamFleets = [ours, [B, B]],
     w = new Fight(weightless, teamSeats(teamFleets, [...Array<number>(wing).fill(0), 1]), {
       seed: 2,
@@ -27,7 +27,7 @@ export const lose = (w: Fight, seat = 0) => {
 export const untilNext = (w: Fight) => run(w, w.game.match.gate.waitSeconds + 0.1);
 /** The first ship was lost, and is back. */
 export function back(ours?: (typeof A)[], wing?: number): Fight {
-  const w = battle(ours, wing);
+  const w = fight(ours, wing);
   lose(w);
   untilNext(w);
   return w;

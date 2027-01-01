@@ -8,7 +8,7 @@ import { run, until, lose } from '../sim/arena.ts';
 import { readJson } from '../../support/helpers.ts';
 import type { Fight } from '../../../src/sim/fight.ts';
 import type { Ship, Transport } from '../../../src/sim/world/entities.ts';
-import { battle } from '../sim/missions/convoy.set-up.ts';
+import { fight } from '../sim/missions/convoy.set-up.ts';
 
 const loaded = loadConfig(readJson),
   campaign = campaignRules(loaded);
@@ -22,7 +22,7 @@ function nearerThanTheEnemy(w: Fight, t: Transport, me: Ship, foe: Ship) {
 
 test("the ark's volley is for a transport too, once it is the nearest", () => {
   const { help } = campaign,
-    w = battle(1);
+    w = fight(1);
   until(w, () => w.transports.length > 0);
   const [t] = w.transports,
     [me, , foe] = w.ships;

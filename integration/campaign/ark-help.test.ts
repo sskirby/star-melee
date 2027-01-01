@@ -1,4 +1,4 @@
-// Calling the ark for help in a battle: the button, its keys, and what the screen says.
+// Calling the ark for help in a fight: the button, its keys, and what the screen says.
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { nextInReserve, sendHelp } from '../../src/fight-setup/ark-help.ts';
@@ -18,7 +18,7 @@ const loaded = loadConfig(readJson),
   campaign = campaignRules(loaded),
   { help } = campaign;
 
-/** The real game in a battle with the Dominion's flagship, which the player flies, or the crew does. */
+/** The real game in a fight with the Dominion's flagship, which the player flies, or the crew does. */
 async function flown({
   fleet = 4,
   crewFlies = false,
@@ -132,7 +132,7 @@ test('the ark has no ship to send when all of them are in the fight', async () =
   assert.ok(world.projectiles.length >= help.volley.rows * help.volley.shells);
 });
 
-/** The player has called the ark by touch, in a battle whose repair crate is named otherwise. */
+/** The player has called the ark by touch, in a fight whose repair crate is named otherwise. */
 async function askedByTouch() {
   const { p, world } = await flown();
   p.game.touchUi = true;
@@ -205,7 +205,7 @@ test('the key of what the ark has sends it', async () => {
   assert.equal(p.game.campaign.help, 'used');
 });
 
-/** With the best main guns, a ship of the ark's has just been lost in the battle that is on. Returns how many volleys the ark then fires in the next seconds. */
+/** With the best main guns, a ship of the ark's has just been lost in the fight that is on. Returns how many volleys the ark then fires in the next seconds. */
 function volleysForALoss(t: TestContext, p: BareGame): number {
   const { mock } = t.mock.method(p.game.recording!, 'call');
   p.strike(0);
@@ -223,18 +223,18 @@ test("lesser main guns don't fire by themselves for a ship that is lost", async 
   assert.equal(volleysForALoss(t, p), 0);
 });
 
-/** The battle is left for the menu, and begun again from the map. */
+/** The fight is left for the menu, and begun again from the map. */
 function beginAgain(p: BareGame): void {
   const { campaign: mode } = p.game;
   p.game.showMenu();
   mode.start();
-  mode.startBattle(false); // (which begins again)
+  mode.startFight(false); // (which begins again)
   p.game.startsIn = 0;
   unhurt(p.game.world!.ships);
   p.tick();
 }
 
-test('the best main guns do so again once a battle is begun again', async (t) => {
+test('the best main guns do so again once a fight is begun again', async (t) => {
   const { p } = await flown({ mods: { guns: 3 } });
   volleysForALoss(t, p);
   beginAgain(p);
@@ -287,23 +287,23 @@ test("the ark's buttons go once the fight is decided", async () => {
   assert.ok(!p.shows('ark-bar'));
 });
 
-/** A volley was called, and the battle was then left and begun again. */
-async function nextBattle() {
+/** A volley was called, and the fight was then left and begun again. */
+async function nextFight() {
   const { p } = await asked();
   p.press('Digit2');
   p.game.quitMatch();
   p.game.startMatch();
-  p.game.campaign.startBattle();
+  p.game.campaign.startFight();
   return p;
 }
 
-test('the next battle has no old call', async () => {
-  const p = await nextBattle();
+test('the next fight has no old call', async () => {
+  const p = await nextFight();
   assert.equal(p.game.campaign.help, 'ready');
 });
 
 test('other fights have no ark', async () => {
-  const p = await nextBattle();
+  const p = await nextFight();
   p.game.quitMatch();
   p.game.setMode('duel');
   p.game.startMatch();
@@ -458,7 +458,7 @@ for (const [who, taking] of TAKEN) {
   });
 }
 
-/** The keys for what the ark can do, in a battle with some keys changed. */
+/** The keys for what the ark can do, in a fight with some keys changed. */
 async function helpKeysWith(
   change: (one: PlayerKeys, two: PlayerKeys) => Partial<ControlsConfig>,
 ): Promise<(string | undefined)[]> {

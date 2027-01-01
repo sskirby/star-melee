@@ -14,15 +14,15 @@ const A = byId('iron_swarm'),
 const SIDES = [0, 0, 1];
 
 /** Two ships after a convoy of side 1, with one ship to escort it. Nobody is hurt, unless they are to be. */
-export function battle(count = 3, { seed = 2, theirs = [B], ours = [A, B], spec = campaign.convoys } = {}): Fight {
+export function fight(count = 3, { seed = 2, theirs = [B], ours = [A, B], spec = campaign.convoys } = {}): Fight {
   const teamFleets = [ours, theirs],
     w = new Fight(weightless, teamSeats(teamFleets, SIDES), { seed, teamFleets, convoy: { side: 1, count, spec } });
   unhurt(w.ships);
   return w;
 }
 /** The first transport has just come in. */
-export function firstIn(count = 3, options?: Parameters<typeof battle>[1]): Fight {
-  const w = battle(count, options);
+export function firstIn(count = 3, options?: Parameters<typeof fight>[1]): Fight {
+  const w = fight(count, options);
   until(w, () => w.transports.length > 0);
   return w;
 }

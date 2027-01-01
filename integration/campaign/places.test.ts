@@ -449,12 +449,12 @@ test('the panel tells what a listening post gives, and that it is fought for in 
 test('only the first ship of the fleet fights for a listening post, without help from the ark', async () => {
   const { p, c } = await atAPost();
   p.press('Space');
-  assert.deepEqual([c.battle!.teamFleets[0].length, p.game.setup!.help], [1, undefined]);
+  assert.deepEqual([c.fight!.teamFleets[0].length, p.game.setup!.help], [1, undefined]);
 });
 
 test('winning a listening post holds it, uncovers what lies around it and leaves the rest of the fleet', async () => {
   const { p, c, post } = await postWon();
-  p.assertSays('battle-news', 'What lies around here is on the map now.');
+  p.assertSays('fight-news', 'What lies around here is on the map now.');
   assert.ok(post.held);
   assert.equal(c.state.fleet.length, 3);
 });
@@ -521,7 +521,7 @@ test('at a nest there are two things to fight the beast for', async () => {
   );
 });
 
-test('the beast of a nest has a fifth more crew in battle than one that the ark builds', async () => {
+test('the beast of a nest has a fifth more crew in a fight than one that the ark builds', async () => {
   const { p, c, beast } = await fightingForAnEgg();
   assert.equal(p.game.world!.ships[beast].crew, Math.round(1.2 * c.builtOf('hive_kraken').crew));
 });
@@ -530,7 +530,7 @@ test('taking an egg from the nest gives the blueprint, and the nest is gone', as
   const { p, c, nest, beast } = await fightingForAnEgg();
   p.game.startsIn = 0;
   lose(p, beast);
-  p.assertSays('battle-news', 'You can now build the Hive Kraken.');
+  p.assertSays('fight-news', 'You can now build the Hive Kraken.');
   assert.ok(!c.state.places.includes(nest));
 });
 

@@ -250,11 +250,11 @@ function tellingHex(c: Campaign, q: QuestState): Hex {
   )!;
 }
 
-test('no reading while a battle is on', () => {
+test('no reading while a fight is on', () => {
   const { c, q, at } = tracking();
   at(tellingHex(c, q));
   assert.deepEqual(canHear(c), [q]);
-  c.state.battle = 'flagship';
+  c.state.fight = 'flagship';
   assert.deepEqual(canHear(c), []);
 });
 

@@ -29,8 +29,8 @@ test('the distance between hexes is the number of steps between neighbours', () 
 const kindOf = (id: string) => shipped.places.find((k) => k.id === id)!;
 /** Does this kind of shipped place weaken the flagship? */
 const weakens = (id: string) => {
-  const { weakens, lastBattle } = kindOf(id);
-  return !!weakens || !!lastBattle;
+  const { weakens, finalFight } = kindOf(id);
+  return !!weakens || !!finalFight;
 };
 /** How many different kinds of places on this map are so. */
 const kindsThatAre = (state: CampaignState, so: (id: string) => unknown) =>
@@ -164,7 +164,7 @@ test('of the worlds that weaken the flagship each map has a few, not always the 
         places: [
           place(),
           ...['a', 'b', 'c'].map((id) => place({ id, weakens: { crew: 0.9 } })),
-          place({ id: 'd', lastBattle: { noShield: true } }),
+          place({ id: 'd', finalFight: { noShield: true } }),
         ],
       }),
       ships,

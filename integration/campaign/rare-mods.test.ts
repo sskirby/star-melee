@@ -1,4 +1,4 @@
-// The ark's rare mods in the real game: how the ark's list shows them, a ship that is turned in a battle, taking a battle back and jumping on the map.
+// The ark's rare mods in the real game: how the ark's list shows them, a ship that is turned in a fight, taking a fight back and jumping on the map.
 // What they do: unit/src/campaign/ark-mods.rare.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -12,7 +12,7 @@ import {
   fightTheFlagship,
   gotOut,
   haveMoved,
-  inPlanetBattle,
+  inPlanetFight,
   keptState,
   lose,
   ourSeats,
@@ -25,17 +25,17 @@ import { unhurt } from '../../unit/src/sim/arena.ts';
 import type { Fight } from '../../src/sim/fight.ts';
 import { equip } from '../../unit/src/campaign/equipped.ts';
 
-/** The battle for a planet is on, for an ark with these mods. */
-async function battleWith(mods: Record<string, number>) {
+/** The fight for a planet is on, for an ark with these mods. */
+async function fightWith(mods: Record<string, number>) {
   const { p, c } = await campaign(),
     planet = arkAt(p, c, 'planet');
   equip(c, mods);
   p.press('Space');
   return { p, c, planet, world: p.game.world! };
 }
-/** That battle was lost, by an ark with a time core, and its result is up. */
-async function battleLost(mods: Record<string, number> = { bays: 2, time: 1 }) {
-  const s = await battleWith(mods);
+/** That fight was lost, by an ark with a time core, and its result is up. */
+async function fightLost(mods: Record<string, number> = { bays: 2, time: 1 }) {
+  const s = await fightWith(mods);
   lose(s.p, ...ourSeats(s.p));
   return s;
 }
@@ -74,13 +74,13 @@ test("the ark's list says that its time core is ready", async () => {
 });
 
 test('the turncoat codes have a button and the number after those of the others', async () => {
-  const { p } = await battleWith({ bays: 2, codes: 1, guns: 1 });
+  const { p } = await fightWith({ bays: 2, codes: 1, guns: 1 });
   p.game.startsIn = 0;
   p.press('KeyE');
   assert.equal(p.text('btn-help-turncoat'), 'Turncoat (4)');
 });
 
-/** The battle has begun, nothing hurts anyone, and the player asks the ark for its turncoat codes. */
+/** The fight has begun, nothing hurts anyone, and the player asks the ark for its turncoat codes. */
 function callTheCodes(p: BareGame, world: Fight): void {
   p.game.startsIn = 0;
   unhurt(world.ships);
@@ -89,7 +89,7 @@ function callTheCodes(p: BareGame, world: Fight): void {
 }
 
 test('4 has an enemy ship fight for the player, under a name that says so', async () => {
-  const { p, world } = await battleWith({ bays: 2, codes: 1 }),
+  const { p, world } = await fightWith({ bays: 2, codes: 1 }),
     seat = world.seats.findIndex((s) => s.turncoat);
   callTheCodes(p, world);
   assert.ok(world.ships[seat].alive);
@@ -123,17 +123,17 @@ test('a player whose ship is lost takes over one of the fleet, not the one that 
   assert.deepEqual(p.game.playersHere(), [1]);
 });
 
-test('a battle in which only the one that came over is left is lost', async () => {
+test('a fight in which only the one that came over is left is lost', async () => {
   const { p } = await cameOver();
   p.destroy(0);
-  p.assertSays('over', 'Battle lost');
+  p.assertSays('over', 'Fight lost');
 });
 
 test('nobody got away if only the one that came over did', async () => {
   const { p, world, seat } = await cameOver();
   gotOut(world.ships[seat]);
   p.destroy(0);
-  p.assertSays('over', 'Battle lost');
+  p.assertSays('over', 'Fight lost');
 });
 
 /** The seats of the flagship's escorts that are in the fight. */
@@ -197,19 +197,19 @@ test('a ship on its way back is among those still to come', async () => {
 const struckOut = (p: BareGame) =>
   [...p.html('id="over"').matchAll(/<li [^>]*line-through[^>]*>(.*?)<\/li>/g)].map(([, ship]) => ship);
 
-test('a ship that was on its way back when the battle was won is not struck out', async () => {
+test('a ship that was on its way back when the fight was won is not struck out', async () => {
   const p = await onItsWay();
   p.destroy(1);
-  p.assertSays('over', 'Battle won', '2 ships left.');
+  p.assertSays('over', 'Fight won', '2 ships left.');
   assert.deepEqual(struckOut(p), ['Chrome Raider']);
 });
 
-test('the result of a lost battle has a button to take it back', async () => {
-  const { p } = await battleLost();
+test('the result of a lost fight has a button to take it back', async () => {
+  const { p } = await fightLost();
   assert.ok(p.shows('btn-take-back'));
 });
 
-/** The ark, with a time core and one ship, was lost with the battle for the flagship. */
+/** The ark, with a time core and one ship, was lost with the fight for the flagship. */
 async function arkLost() {
   const { p, c } = await campaign();
   equip(c, { time: 1 });
@@ -227,16 +227,16 @@ async function reloaded(p: BareGame): Promise<BareGame> {
   return page;
 }
 
-test('a campaign that was lost with its battle can be taken back from the menu, also after a reload', async () => {
+test('a campaign that was lost with its fight can be taken back from the menu, also after a reload', async () => {
   const p = await reloaded(await arkLost());
   p.assertSays(
     'campaign-panel',
     'A new campaign',
     'The ark was lost, but its time core still works.',
-    'Take back the lost battle',
+    'Take back the lost fight',
   );
   p.game.campaign.takeBack();
-  assert.deepEqual([p.game.state, p.game.campaign.run!.state.battle], ['playing', 'flagship']);
+  assert.deepEqual([p.game.state, p.game.campaign.run!.state.fight], ['playing', 'flagship']);
 });
 
 test('a lost campaign is not taken back from the menu over one that began in another tab', async () => {
@@ -246,14 +246,14 @@ test('a lost campaign is not taken back from the menu over one that began in ano
   assert.deepEqual([p.game.state, p.game.campaign.kept!.state.turn], ['menu', 30]);
 });
 
-test('what is kept after a battle was taken back is the battle that is on', async () => {
-  const { p } = await battleLost();
+test('what is kept after a fight was taken back is the fight that is on', async () => {
+  const { p } = await fightLost();
   p.game.campaign.takeBack();
-  assert.ok((await reloaded(p)).game.campaign.kept!.state.battle);
+  assert.ok((await reloaded(p)).game.campaign.kept!.state.fight);
 });
 
-test('what the player does after a lost battle unlocks nothing while it can be taken back', async () => {
-  const { p, c } = await battleLost(),
+test('what the player does after a lost fight unlocks nothing while it can be taken back', async () => {
+  const { p, c } = await fightLost(),
     { campaign: mode } = p.game;
   mode.record = NO_RECORD;
   new StartsStore().save(NO_RECORD);
@@ -267,22 +267,22 @@ test('what the player does after a lost battle unlocks nothing while it can be t
 });
 
 test('without a time core it has none', async () => {
-  const { p } = await battleLost({ bays: 2 });
+  const { p } = await fightLost({ bays: 2 });
   assert.ok(!p.shows('btn-take-back'));
 });
 
-test('taking a battle back begins it again', async () => {
-  const { p, c, world } = await battleLost();
+test('taking a fight back begins it again', async () => {
+  const { p, c, world } = await fightLost();
   p.game.campaign.takeBack();
   assert.equal(p.game.state, 'playing');
   assert.notEqual(p.game.world, world);
-  assert.ok(c.battle);
+  assert.ok(c.fight);
 });
 
-test('a battle that was lost can still be taken back from the map', async () => {
-  const { p } = await battleLost();
+test('a fight that was lost can still be taken back from the map', async () => {
+  const { p } = await fightLost();
   pressWhenReady(p);
-  p.assertSays('map-panel', 'Take back the lost battle');
+  p.assertSays('map-panel', 'Take back the lost fight');
 });
 
 test('the ark jumps to the hex that the player looks at', async () => {
@@ -296,7 +296,7 @@ test('the ark jumps to the hex that the player looks at', async () => {
   assert.ok(sameHex(c.state.ark, to));
 });
 
-test('a jump to ships that the player knows of begins the battle at once', async () => {
+test('a jump to ships that the player knows of begins the fight at once', async () => {
   const { p, c } = await campaign();
   equip(c, { wormhole: 1 });
   arkAt(p, c, 'planet');
@@ -307,8 +307,8 @@ test('a jump to ships that the player knows of begins the battle at once', async
   assert.equal(p.game.state, 'playing');
 });
 
-test('a won battle is not taken back', async () => {
-  const { p, c } = await inPlanetBattle();
+test('a won fight is not taken back', async () => {
+  const { p, c } = await inPlanetFight();
   equip(c, { bays: 2, time: 1 });
   lose(p, ...theirSeats(p));
   assert.ok(!p.shows('btn-take-back'));

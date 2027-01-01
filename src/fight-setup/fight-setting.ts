@@ -1,11 +1,11 @@
-// What the surroundings of a battle make of its arena: the terrain it is fought in (src/campaign/terrain.ts), or a mission.
+// What the surroundings of a fight make of its arena: the terrain it is fought in (src/campaign/terrain.ts), or a mission.
 
 import { hazardMultiplier, MOST_ASTEROIDS, withHazardLevel, type Hazards } from '../sim/world/hazard-level.ts';
 import { rollTheme, type Theme } from '../sim/world/theme.ts';
 import type { CampaignTerrain, GameConfig, StormConfig } from '../config/types.ts';
 
-/** What the terrain around a battle makes of its arena. */
-export type BattleSetting = Pick<NonNullable<CampaignTerrain['battle']>, 'body' | 'asteroids'> & {
+/** What the terrain around a fight makes of its arena. */
+export type FightSetting = Pick<NonNullable<CampaignTerrain['fight']>, 'body' | 'asteroids'> & {
   /** The rocks fly in from outside, all one way. */
   shower?: boolean;
   /** Power-ups come this many times as often. */
@@ -14,18 +14,18 @@ export type BattleSetting = Pick<NonNullable<CampaignTerrain['battle']>, 'body' 
   storm?: StormConfig;
 };
 
-/** Hazards picked one by one, without what goes against the battle: a storm has rocks of its own, and it is round the body it needs. */
-export const hazardsWith = (hazards: Hazards, { body, storm }: BattleSetting = {}): Hazards =>
+/** Hazards picked one by one, without what goes against the fight: a storm has rocks of its own, and it is round the body it needs. */
+export const hazardsWith = (hazards: Hazards, { body, storm }: FightSetting = {}): Hazards =>
   typeof hazards === 'object'
     ? { ...hazards, ...(body && { centre: body }), ...(storm && { asteroids: 'normal' }) }
     : hazards;
 
-/** The arena of a battle in terrain: the same as anywhere (rollTheme), but around a star or a black hole, or with more asteroids or power-ups. Undefined if there is nothing special about it. */
-export function battleTheme(
+/** The arena of a fight in terrain: the same as anywhere (rollTheme), but around a star or a black hole, or with more asteroids or power-ups. Undefined if there is nothing special about it. */
+export function fightTheme(
   game: GameConfig,
   hazards: Hazards,
   seed: number,
-  { body, asteroids = 1, shower, powerUps = 1, storm }: BattleSetting = {},
+  { body, asteroids = 1, shower, powerUps = 1, storm }: FightSetting = {},
 ): Theme | undefined {
   if (!body && asteroids === 1 && !shower && powerUps === 1 && !storm) return undefined;
   const { variety, asteroids: rocks, ...rest } = withHazardLevel(game, hazards),

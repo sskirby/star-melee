@@ -5,7 +5,7 @@ import { Campaign, parseCampaign } from '../../../src/campaign/campaign.ts';
 import { improved } from '../../../src/fight-setup/improvements.ts';
 import { unsigned } from '../../support/helpers.ts';
 import { arkAt } from './ark.set-up.ts';
-import { endBattle } from './battle-end.set-up.ts';
+import { endFight } from './fight-end.set-up.ts';
 import {
   atStation,
   attacksFlagship,
@@ -39,7 +39,7 @@ const facing = (ids: string[], over: Parameters<typeof there>[0] = {}) => {
 
 test('each ship that is beaten gives a scan', () => {
   const c = facing([LEECH]);
-  assert.deepEqual(endBattle(c, { theirs: [0] }), {
+  assert.deepEqual(endFight(c, { theirs: [0] }), {
     metal: 0,
     crew: 0,
     blueprints: [],
@@ -58,9 +58,9 @@ function fightNext(c: Campaign, ids: string[]): void {
 
 test('enough scans of a ship give its blueprint', () => {
   const c = facing([LEECH]);
-  endBattle(c, { theirs: [0] });
+  endFight(c, { theirs: [0] });
   fightNext(c, [LEECH, 'tomb_scythe', 'iron_swarm']);
-  const { blueprints, scanned } = endBattle(c, { theirs: [0, 0, 0] });
+  const { blueprints, scanned } = endFight(c, { theirs: [0, 0, 0] });
   assert.deepEqual(
     [blueprints, scanned],
     [[LEECH], [{ id: 'tomb_scythe', has: 1, needs: 2 }]],
@@ -69,9 +69,9 @@ test('enough scans of a ship give its blueprint', () => {
   assert.deepEqual([c.scansOf(LEECH), c.scansOf('iron_swarm'), c.state.scans], [null, null, { tomb_scythe: 1 }]);
 });
 
-test('two of a kind beaten in one battle are two scans, also in a battle that is lost', () => {
+test('two of a kind beaten in one fight are two scans, also in a fight that is lost', () => {
   const c = facing([LEECH, 'tomb_scythe', LEECH]);
-  assert.deepEqual(endBattle(c, { ours: [0, 0], theirs: [0, 5, 0] }).blueprints, [LEECH]);
+  assert.deepEqual(endFight(c, { ours: [0, 0], theirs: [0, 5, 0] }).blueprints, [LEECH]);
   assert.equal(c.scansOf('tomb_scythe')!.has, 0, 'that one got away');
 });
 
@@ -80,7 +80,7 @@ test("the flagship's escorts give scans, and the flagship itself doesn't", () =>
   c.state.escorts = [LEECH, 'tomb_scythe'];
   attacksFlagship(c);
   assert.deepEqual(
-    endBattle(c, { ours: [5, 0], theirs: [9, 0, 9] }).scanned?.map((s) => s.id),
+    endFight(c, { ours: [5, 0], theirs: [9, 0, 9] }).scanned?.map((s) => s.id),
     [LEECH],
   );
 });
@@ -88,7 +88,7 @@ test("the flagship's escorts give scans, and the flagship itself doesn't", () =>
 test("a derelict's blueprint is another than the one its guard's second scan makes", () => {
   const c = facing([LEECH], { places: [place({ options: [{ name: 'Fight', guards, gives: { blueprints: 1 } }] })] });
   c.state.scans = { [LEECH]: 1 };
-  const { blueprints, scanned } = endBattle(c, { theirs: [0] });
+  const { blueprints, scanned } = endFight(c, { theirs: [0] });
   assert.deepEqual([blueprints.length, new Set(blueprints).size, blueprints[0], scanned], [2, 2, LEECH, undefined]);
 });
 
@@ -108,12 +108,12 @@ for (const [what, flagship] of [
     const c = there();
     Object.assign(c.state, { alarm: c.rules.alarm.max, escorts: [LEECH, LEECH] });
     attacksFlagship(c);
-    assert.deepEqual(endBattle(c, { ours: [0, 0], theirs: [flagship, 0, 0] }), {
+    assert.deepEqual(endFight(c, { ours: [0, 0], theirs: [flagship, 0, 0] }), {
       metal: 0,
       crew: 0,
       blueprints: [],
       lost: ['iron_swarm', 'chrome_raider'],
-      ...(flagship ? { lostBattle: true } : {}),
+      ...(flagship ? { lostFight: true } : {}),
     });
     assert.ok(c.state.over);
   });
@@ -121,7 +121,7 @@ for (const [what, flagship] of [
 
 test('a blueprint found otherwise makes its scans useless', () => {
   const c = facing([LEECH], { dominion: [LEECH] });
-  endBattle(c, { theirs: [0] });
+  endFight(c, { theirs: [0] });
   c.state.blueprints.push(LEECH);
   assert.equal(c.scansOf(LEECH), null);
   c.tidy();
@@ -236,16 +236,16 @@ test('a ship that is built later has the improvement too', () => {
   assert.equal(c.wing[0].crew, swarm.crew + more);
 });
 
-/** The improved ship is in battle with the flagship. */
-function bunksInBattle() {
+/** The improved ship is in a fight with the flagship. */
+function bunksInFight() {
   const s = bunksTaken();
   attacksFlagship(s.c);
   return s;
 }
 
-test('an improved ship is improved in battle', () => {
-  const { c, more } = bunksInBattle();
-  assert.equal(c.battle!.teamFleets[0][0].crew, swarm.crew + more);
+test('an improved ship is improved in a fight', () => {
+  const { c, more } = bunksInFight();
+  assert.equal(c.fight!.teamFleets[0][0].crew, swarm.crew + more);
 });
 
 test('once one improvement of a choice is taken, the others are gone', () => {
@@ -254,7 +254,7 @@ test('once one improvement of a choice is taken, the others are gone', () => {
 });
 
 test('a kept campaign may have more crew in a ship than an ordinary one holds', () => {
-  const { c } = bunksInBattle();
+  const { c } = bunksInFight();
   assert.ok(readUpgraded(c));
 });
 
@@ -279,28 +279,28 @@ test('an improved ship has its extra crew after a reload', () => {
   assert.equal(readUpgraded(c)!.state.fleet[0].crew, full);
 });
 
-test('no improvement can be taken in the middle of a battle', () => {
+test('no improvement can be taken in the middle of a fight', () => {
   const { c } = bunked();
   attacksFlagship(c);
   c.state.offers = [['gyros']];
-  assert.ok(!c.canImprove('iron_swarm', 'gyros'), 'not in the middle of a battle');
+  assert.ok(!c.canImprove('iron_swarm', 'gyros'), 'not in the middle of a fight');
 });
 
-/** The same ship is back from a battle with the flagship that was not won. */
-function backFromBattle() {
+/** The same ship is back from a fight with the flagship that was not won. */
+function backFromFight() {
   const s = bunked();
   attacksFlagship(s.c);
-  endBattle(s.c, { ours: [s.full, 1], theirs: s.c.battle!.teamFleets[1].map(() => 9) });
+  endFight(s.c, { ours: [s.full, 1], theirs: s.c.fight!.teamFleets[1].map(() => 9) });
   return s;
 }
 
-test('an improved ship keeps its extra crew after a battle', () => {
-  const { c, full } = backFromBattle();
+test('an improved ship keeps its extra crew after a fight', () => {
+  const { c, full } = backFromFight();
   assert.equal(c.state.fleet[0].crew, full);
 });
 
 test('an improved ship is refilled to its extra crew', () => {
-  const { c, full } = backFromBattle();
+  const { c, full } = backFromFight();
   c.state.fleet[0].crew = 1;
   c.fill(c.state.fleet[0]);
   assert.equal(c.state.fleet[0].crew, full);

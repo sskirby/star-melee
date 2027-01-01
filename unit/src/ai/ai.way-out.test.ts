@@ -1,16 +1,16 @@
-// How computer pilots leave a battle (src/ai/).
+// How computer pilots leave a fight (src/ai/).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { callWayOut, wayOutOf } from '../../../src/sim/gates/way-out.ts';
 import { AIPilot } from '../../../src/ai/ai.ts';
 import { normAngle, radians } from '../../../src/maths/angles.ts';
 import { byId, calm, put } from '../sim/arena.ts';
-import { battle } from '../sim/gates/way-out.set-up.ts';
+import { fight } from '../sim/gates/way-out.set-up.ts';
 const A = byId('iron_swarm'),
   B = byId('chrome_raider');
 
 test('computer pilots of that side fly to it, and those of the other go on fighting', () => {
-  const w = battle({}, calm),
+  const w = fight({}, calm),
     pilots = w.ships.map((s) => new AIPilot(w, s));
   callWayOut(w, 0);
   for (const s of w.ships) s.invuln = 99;
@@ -23,7 +23,7 @@ test('computer pilots of that side fly to it, and those of the other go on fight
  * the Dreadnought: how far that one was from the gate before and is after, and whether the Navigator pressed to jump.
  */
 function fleeing() {
-  const w = battle({
+  const w = fight({
       teamFleets: [
         [byId('basilica_dreadnought'), byId('fold_navigator')],
         [B, A],
@@ -63,7 +63,7 @@ test('a pilot that is leaving does not jump to behind an enemy', () => {
 
 /** A Fold Navigator and a partner against one enemy. */
 function navigatorAgainstOne() {
-  const w = battle({
+  const w = fight({
     teamFleets: [
       [byId('fold_navigator'), B],
       [B, A],
@@ -75,7 +75,7 @@ function navigatorAgainstOne() {
 }
 
 /** Does the Navigator's pilot press to jump, with the enemy in sight and looking away? */
-function jumps(w: ReturnType<typeof battle>) {
+function jumps(w: ReturnType<typeof fight>) {
   const [f, , foe] = w.ships;
   put(f, -400, 1100, { angle: radians(0), energy: f.cfg.energy.max });
   put(foe, 400, 1100, { angle: radians(0), invuln: 0 });

@@ -44,7 +44,7 @@ export const levelOf = (c: Campaign, id: string): number => modsAboard(c).find((
 /** The mods aboard that switch this one off, or would. */
 export const switchedOffBy = (c: Campaign, { offWith = [] }: ArkMod): ArkMod[] =>
   modsAboard(c).flatMap(({ mod }) => (offWith.includes(mod.id) ? [mod] : []));
-/** Is this a mod for ships that fight one at a time, while there are always two or more in a battle, as with two players? */
+/** Is this a mod for ships that fight one at a time, while there are always two or more in a fight, as with two players? */
 export const isForOnePlayer = (c: Campaign, { levels: [{ lone }] }: ArkMod): boolean =>
   !!lone && Math.max(c.rules.wing, c.pilots) > 1;
 /** What the mods aboard do, but for those that another one switches off, or a second player. */
@@ -88,14 +88,14 @@ function isRareDue(c: Campaign): boolean {
 }
 export const hasModsToOffer = (c: Campaign): boolean => openMods(c).some((m) => !m.rare);
 
-/** Does a mod make a difference in every battle? */
-const isForBattles = ({ levels: [{ adds, help, lone, phoenix }] }: ArkMod): boolean =>
+/** Does a mod make a difference in every fight? */
+const isForFights = ({ levels: [{ adds, help, lone, phoenix }] }: ArkMod): boolean =>
   !!adds?.wing || !!help || !!lone || !!phoenix;
 
-const hasModForBattles = (c: Campaign): boolean =>
-  modsAboard(c).some(({ mod }) => isForBattles(mod) && !isForOnePlayer(c, mod));
+const hasModForFights = (c: Campaign): boolean =>
+  modsAboard(c).some(({ mod }) => isForFights(mod) && !isForOnePlayer(c, mod));
 
-/** Let the player pick one of a few, so many times. As long as the ark has none that is for battles, one of them is, also for two players. Once in some campaigns, one is rare. Returns whether there is anything to pick. */
+/** Let the player pick one of a few, so many times. As long as the ark has none that is for fights, one of them is, also for two players. Once in some campaigns, one is rare. Returns whether there is anything to pick. */
 export function offerMods(c: Campaign, count = 1): boolean {
   const { state } = c,
     rng = c.rngFor(MOD_SEED + (state.modDraws ?? 0));
@@ -111,7 +111,7 @@ function drawModOffer(c: Campaign, rng: Rng): string[] {
   const { choices } = c.rules.arkMods,
     all = shuffled(openMods(c), rng),
     open = all.filter((m) => !m.rare),
-    first = hasModForBattles(c) ? undefined : open.find((m) => isForBattles(m) && !m.levels[0].lone);
+    first = hasModForFights(c) ? undefined : open.find((m) => isForFights(m) && !m.levels[0].lone);
   const rare = choices > (first ? 1 : 0) && isRareDue(c) ? all.filter((m) => m.rare).slice(0, 1) : [];
   if (rare.length) c.state.rareOffered = true;
   const drawn = [...(first ? [first] : []), ...rare, ...open.filter((m) => m !== first)];

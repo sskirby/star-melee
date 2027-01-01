@@ -50,7 +50,7 @@ const BAYS = startBy('bays'),
   TOLD = `You unlocked a new start for your next campaigns: ${BAYS.name}.`;
 /** The player presses the big button of the menu. */
 const setOff = (p: BareGame) => pressWhenReady(p);
-/** The campaign's last battle is won, and its result is on the screen. */
+/** The campaign's final fight is won, and its result is on the screen. */
 async function won(record?: Partial<StartsRecord>): Promise<BareGame> {
   const p = await onMap(record),
     { game } = p,
@@ -284,10 +284,10 @@ test('a campaign that is won counts for its start', async () => {
   assert.deepEqual(kept().wins, { [FIRST_START]: { normal: 1 } });
 });
 
-test('a start that the last battle unlocks is on the result screen, and read out', async () => {
+test('a start that the final fight unlocks is on the result screen, and read out', async () => {
   const p = await won({ wins: { 'wing-leaders': { normal: 30 }, deserters: { easy: 20 } } }),
     told = 'You unlocked a new start for your next campaigns: One small ship.';
-  p.assertSays('battle-news', told);
+  p.assertSays('fight-news', told);
   p.assertSays('announcer', told);
 });
 

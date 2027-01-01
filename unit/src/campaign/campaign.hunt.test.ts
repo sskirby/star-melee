@@ -1,10 +1,10 @@
 // The flagship of a campaign hunting the ark (src/campaign/campaign.ts and dominion.ts), once the alarm is full.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { caughtBy } from '../../../src/campaign/campaign-battle.ts';
+import { caughtBy } from '../../../src/campaign/campaign-fight.ts';
 import { turnsOf, wayOf } from '../../../src/campaign/dominion.ts';
 import { hexDistance, sameHex, type Hex } from '../../../src/maths/hex.ts';
-import { endBattle } from './battle-end.set-up.ts';
+import { endFight } from './fight-end.set-up.ts';
 import { endTurns, galaxy, neighboursOf, readBack, shipped, spot, turnNews } from './campaign.set-up.ts';
 
 const FULL = shipped.alarm.max;
@@ -105,17 +105,17 @@ function caughtByFlagship(fleet = 2) {
   return { c, news: turnNews(c) };
 }
 
-test('the flagship that catches the ark begins the last battle', () => {
+test('the flagship that catches the ark begins the final fight', () => {
   const { c, news } = caughtByFlagship();
-  assert.deepEqual([news.caught, c.state.battle], ['flagship', 'flagship']);
-  assert.ok(readBack(c)!.battle);
+  assert.deepEqual([news.caught, c.state.fight], ['flagship', 'flagship']);
+  assert.ok(readBack(c)!.fight);
 });
 
-test('a fleet can get away from the last battle, away from the flagship', () => {
+test('a fleet can get away from the final fight, away from the flagship', () => {
   const { c } = caughtByFlagship(),
     { ark } = c.state;
-  endBattle(c, { ours: [3, 0], theirs: [50, 0, 0] });
-  assert.deepEqual([c.state.over, c.state.battle, c.movesLeft], [null, null, 2]);
+  endFight(c, { ours: [3, 0], theirs: [50, 0, 0] });
+  assert.deepEqual([c.state.over, c.state.fight, c.movesLeft], [null, null, 2]);
   assert.ok(!sameHex(c.state.ark, ark) && hexDistance(c.state.ark, c.state.flagship) === 2, 'away from it');
 });
 
@@ -123,16 +123,16 @@ for (const [over, theirs] of [
   ['lost', [50, 0, 0]],
   ['won', [0, 5, 5]],
 ] as const) {
-  test(`the last battle can be ${over}`, () => {
+  test(`the final fight can be ${over}`, () => {
     const { c } = caughtByFlagship();
-    endBattle(c, { ours: [0, 0], theirs });
-    assert.deepEqual([c.state.over, c.state.battle], [over, null]);
+    endFight(c, { ours: [0, 0], theirs });
+    assert.deepEqual([c.state.over, c.state.fight], [over, null]);
   });
 }
 
 test('an ark with no ships that the flagship catches has lost', () => {
   const { c } = caughtByFlagship(0);
-  assert.deepEqual([c.state.over, c.state.battle], ['lost', null]);
+  assert.deepEqual([c.state.over, c.state.fight], ['lost', null]);
 });
 
 test('the flagship passes an ark that is hidden', () => {
@@ -148,7 +148,7 @@ test('the flagship passes an ark that is hidden', () => {
   assert.ok(c.canAttackFlagship, 'though the ark can attack it there');
 });
 
-test('the flagship waits while another battle is on', () => {
+test('the flagship waits while another fight is on', () => {
   const c = galaxy([{ row: 4, col: 1, goal: { row: 4, col: 2 } }], huntingBeside());
   c.endTurn();
   assert.deepEqual([caughtBy(c), spot(c.state.flagship)], [c.state.places[0], [4, 3]]);
@@ -161,7 +161,7 @@ for (const [where, flagship] of [
   test(`a fleet that comes home from an attack on the flagship ${where} has a turn to get away`, () => {
     const c = galaxy([], { ...headedFor(2), flagship: { ...flagship } });
     assert.ok(c.move(flagship));
-    endBattle(c, { ours: [3, 0], theirs: [50, 0, 0] });
+    endFight(c, { ours: [3, 0], theirs: [50, 0, 0] });
     assert.ok(hexDistance(c.state.ark, c.state.flagship) >= 2);
     assert.equal(turnNews(c).caught, false);
     assert.equal(c.movesLeft, 2);

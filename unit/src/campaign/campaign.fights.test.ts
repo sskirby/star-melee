@@ -1,13 +1,13 @@
-// The battles of a campaign (src/campaign/campaign.ts): who fights in them, and what comes of them.
+// The fights of a campaign (src/campaign/campaign.ts): who fights in them, and what comes of them.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { crewLeft } from '../../../src/campaign/campaign-battle.ts';
+import { crewLeft } from '../../../src/campaign/campaign-fight.ts';
 import { hexDistance, hexesOf, type Hex } from '../../../src/maths/hex.ts';
 import type { CampaignGuards, PlaceGuards } from '../../../src/config/types.ts';
 import { Fight } from '../../../src/sim/fight.ts';
 import { calm, destroy, run, seated } from '../sim/arena.ts';
 import { arkAt } from './ark.set-up.ts';
-import { endBattle } from './battle-end.set-up.ts';
+import { endFight } from './fight-end.set-up.ts';
 import { worldOf } from './campaign-player.ts';
 import {
   game,
@@ -22,16 +22,16 @@ import {
   turnNews,
 } from './campaign.set-up.ts';
 
-/** A battle against two guards, with the second ship of the fleet down to 5 crew. */
+/** A fight against two guards, with the second ship of the fleet down to 5 crew. */
 function fighting() {
   const c = there({ places: [guarded()] });
   c.state.fleet[1].crew = 5;
-  assert.equal(c.act(0), 'battle');
+  assert.equal(c.act(0), 'fight');
   return c;
 }
 
-test('a battle has the fleet on one side and the guards on the other', () => {
-  const { seats } = fighting().battle!;
+test('a fight has the fleet on one side and the guards on the other', () => {
+  const { seats } = fighting().fight!;
   assert.deepEqual(
     seats.map((s) => [s.ship.id, s.side, s.skill]),
     [
@@ -43,19 +43,19 @@ test('a battle has the fleet on one side and the guards on the other', () => {
   );
 });
 
-test('a battle starts with the crew that each ship of the fleet has', () => {
+test('a fight starts with the crew that each ship of the fleet has', () => {
   const c = fighting();
   assert.deepEqual(
-    c.battle!.teamFleets[0].map((s) => s.aboard),
+    c.fight!.teamFleets[0].map((s) => s.aboard),
     [8, 5],
   );
   assert.deepEqual(
-    worldOf(game, c.battle!).ships.map((s) => s.crew),
+    worldOf(game, c.fight!).ships.map((s) => s.crew),
     [8, 5, 8, 8],
   );
 });
 
-test('nothing else can be done until a battle is settled', () => {
+test('nothing else can be done until a fight is settled', () => {
   const c = fighting();
   assert.deepEqual(
     [c.endTurn(), c.canBuild('iron_swarm'), c.fillAll(), c.movesLeft, c.act(0)],
@@ -63,9 +63,9 @@ test('nothing else can be done until a battle is settled', () => {
   );
 });
 
-test('a battle is the same whenever it is asked for', () => {
+test('a fight is the same whenever it is asked for', () => {
   const c = fighting();
-  assert.deepEqual(c.battle, c.battle);
+  assert.deepEqual(c.fight, c.fight);
 });
 
 test('in a duel the first ship of the fleet fights alone, without help from the ark', () => {
@@ -73,12 +73,12 @@ test('in a duel the first ship of the fleet fights alone, without help from the 
     places: [place({ options: [{ name: 'Fight', guards: { ...guards, duel: true }, holds: true }] })],
   });
   c.act(0);
-  const { teamFleets, seats, help } = c.battle!;
+  const { teamFleets, seats, help } = c.fight!;
   assert.deepEqual(
     [teamFleets.map((f) => f.map((s) => s.id)), seats.map((s) => s.side), help],
     [[['iron_swarm'], ['iron_swarm']], [0, 1], undefined],
   );
-  endBattle(c, { ours: [0], theirs: [5] });
+  endFight(c, { ours: [0], theirs: [5] });
   assert.deepEqual(c.state.fleet, [{ id: 'chrome_raider', crew: raider.crew }], 'the others are as they were');
   assert.equal(c.state.places[0].guards[0].length, 1);
 });
@@ -106,7 +106,7 @@ test('raiders who took back a place that was won in a duel are fought by the who
   });
   const [post, party] = c.state.places;
   c.act(0);
-  endBattle(c, { ours: [8], theirs: [0] });
+  endFight(c, { ours: [8], theirs: [0] });
   aboutToRaid(c, party, post);
   assert.deepEqual(turnNews(c).taken, [post.name]);
   assert.deepEqual(
@@ -114,8 +114,8 @@ test('raiders who took back a place that was won in a duel are fought by the who
     [2, 2],
   );
   arkAt(c, post);
-  assert.equal(c.act(1), 'battle');
-  assert.deepEqual([c.battle!.seats.map((s) => s.side), !!c.battle!.help], [[0, 0, 1, 1], true]);
+  assert.equal(c.act(1), 'fight');
+  assert.deepEqual([c.fight!.seats.map((s) => s.side), !!c.fight!.help], [[0, 0, 1, 1], true]);
 });
 
 test('a convoy that got away uncovers nothing and slows nobody', () => {
@@ -135,7 +135,7 @@ test('a convoy that got away uncovers nothing and slows nobody', () => {
     }),
     seen = c.state.seen.length;
   c.act(0);
-  const came = endBattle(c, { ours: [8, 12], theirs: [3], flew: 2, held: true, stopped: 0 });
+  const came = endFight(c, { ours: [8, 12], theirs: [3], flew: 2, held: true, stopped: 0 });
   assert.deepEqual([came.uncovered, came.slowed, c.slowed], [undefined, undefined, null]);
   assert.equal(c.state.seen.length, seen);
 });
@@ -153,7 +153,7 @@ test("guards can be of other ships than the Dominion's, and stronger than they a
   assert.deepEqual(c.state.places[0].guards, [['hive_kraken']]);
   c.state.places[0].weak = 0.5;
   c.act(0);
-  const [beast] = c.battle!.teamFleets[1],
+  const [beast] = c.fight!.teamFleets[1],
     { crew } = c.builtOf('hive_kraken');
   assert.deepEqual([beast.crew, beast.crewMax, beast.aboard], [crew * 2, crew * 2, crew]);
 });
@@ -177,12 +177,12 @@ test('two things to do with the same guards: who beats them for one has beaten t
   assert.deepEqual(spot.guards[1], spot.guards[0]);
   const [, left] = spot.guards[0];
   c.act(1);
-  endBattle(c, { ours: [0, 3], theirs: [0, 5] });
+  endFight(c, { ours: [0, 3], theirs: [0, 5] });
   assert.deepEqual(spot.guards, [[left], [left], third]);
   arkAt(c, spot);
   c.endTurn();
-  assert.equal(c.act(0), 'battle');
-  assert.equal(endBattle(c, { ours: [3], theirs: [0] }).metal, 7);
+  assert.equal(c.act(0), 'fight');
+  assert.equal(endFight(c, { ours: [3], theirs: [0] }).metal, 7);
 });
 
 test('at most three of a side fight at once', () => {
@@ -191,18 +191,18 @@ test('at most three of a side fight at once', () => {
     start: { ...shipped.start, metal: 0, crew: 0, ships: Array(5).fill('iron_swarm') },
   });
   c.act(0);
-  assert.deepEqual([c.battle!.seats.map((s) => s.side), c.battle!.teamFleets[0].length], [[0, 0, 0, 1, 1, 0], 5]);
+  assert.deepEqual([c.fight!.seats.map((s) => s.side), c.fight!.teamFleets[0].length], [[0, 0, 0, 1, 1, 0], 5]);
   assert.deepEqual(
-    c.battle!.seats.map((s) => !!s.empty),
+    c.fight!.seats.map((s) => !!s.empty),
     [false, false, false, false, false, true],
     'the last seat is for a ship that the ark sends in early',
   );
 });
 
-test('a battle that is won gives what the place has, and the ships keep the crew they have left', () => {
+test('a fight that is won gives what the place has, and the ships keep the crew they have left', () => {
   const c = there({ places: [guarded()] });
   c.act(0);
-  assert.deepEqual(endBattle(c, { ours: [0, 4], theirs: [0, 0] }), {
+  assert.deepEqual(endFight(c, { ours: [0, 4], theirs: [0, 0] }), {
     metal: 7,
     crew: 0,
     blueprints: [],
@@ -210,14 +210,14 @@ test('a battle that is won gives what the place has, and the ships keep the crew
   });
   assert.deepEqual(c.state.fleet, [{ id: 'chrome_raider', crew: 4, wins: 1 }]);
   assert.ok(c.state.places[0].held);
-  assert.throws(() => endBattle(c, { ours: [1], theirs: [0] }), /no battle/);
+  assert.throws(() => endFight(c, { ours: [1], theirs: [0] }), /no fight/);
 });
 
-test('after a battle that is not won the ark falls back, and the guards who are left are still there', () => {
+test('after a fight that is not won the ark falls back, and the guards who are left are still there', () => {
   const c = there({ places: [guarded()] }),
     from = c.state.from;
   c.act(0);
-  endBattle(c, { ours: [0, 0], theirs: [3, 0] });
+  endFight(c, { ours: [0, 0], theirs: [3, 0] });
   assert.deepEqual([c.state.ark, c.state.fleet, c.state.over], [from, [], null]);
   assert.ok(!c.state.places[0].held);
   assert.equal(c.state.places[0].guards[0].length, 1);
@@ -229,7 +229,7 @@ test('after a battle that is not won the ark falls back, and the guards who are 
 test('if both sides are gone nobody guards the place any more', () => {
   const c = there({ places: [guarded()] });
   c.act(0);
-  endBattle(c, { ours: [0, 0], theirs: [0, 0] });
+  endFight(c, { ours: [0, 0], theirs: [0, 0] });
   assert.ok(!c.state.places[0].held);
   c.endTurn();
   arkAt(c, c.state.places[0]);
@@ -239,7 +239,7 @@ test('if both sides are gone nobody guards the place any more', () => {
 test('crew taken from others goes to the ark if the ship has no place for them', () => {
   const c = there({ places: [guarded()] });
   c.act(0);
-  assert.equal(endBattle(c, { ours: [11, 4], theirs: [0, 0] }).crew, 3);
+  assert.equal(endFight(c, { ours: [11, 4], theirs: [0, 0] }).crew, 3);
   assert.deepEqual([c.state.crew, c.state.fleet[0].crew], [63, 8]);
 });
 

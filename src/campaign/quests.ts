@@ -1,6 +1,6 @@
 // The campaign's quests: short jobs that a call for help on the map leads to, each a card in config/campaign.json
 // (quests.list) of up to three steps. Here is what becomes of the cards the player has taken on, which are in the
-// campaign's state; `Campaign` (src/campaign/campaign.ts) has the map and the fleet, and asks here, as do the battles (src/campaign/campaign-battle.ts).
+// campaign's state; `Campaign` (src/campaign/campaign.ts) has the map and the fleet, and asks here, as do the fights (src/campaign/campaign-fight.ts).
 //
 // A step is one of seven kinds: `go` to a hex, or to terrain of a kind, or `track` down one that isn't on the map, which are over on arrival; `give` something, `fight`, `lend` a ship or `choose` an ending,
 // all at the hex where the quest is (a fight may be several `rounds`, for one ship that stays there between them); `hold` on to something for some turns, wherever the ark goes. After the last step comes what the card `gives`. To add a kind: `CampaignStep`
@@ -107,15 +107,15 @@ export function lookAt(c: Campaign, q: QuestState): Hex {
   return q.held === undefined ? q.at : ark;
 }
 
-/** Does one of the quests make battles odd? */
+/** Does one of the quests make fights odd? */
 export const hasOdd = (c: Campaign): boolean => questsOf(c).some((q) => cardOf(c, q.id).odd);
 
-/** The odd rule of the battle that is on, or of the next one. Null if there is no quest that makes them odd. They take turns, in an order that is this campaign's own. */
+/** The odd rule of the fight that is on, or of the next one. Null if there is no quest that makes them odd. They take turns, in an order that is this campaign's own. */
 export function oddityOf(c: Campaign): CampaignOddity | null {
-  const { seed, battle, battles, odd } = c.state,
+  const { seed, fight, fights, odd } = c.state,
     { oddities } = c.rules.quests;
-  if (!oddities.length || !(hasOdd(c) || (battle && odd))) return null;
-  return shuffled(oddities, makeRng((seed ^ ODD_SEED) >>> 0))[(battle ? battles - 1 : battles) % oddities.length];
+  if (!oddities.length || !(hasOdd(c) || (fight && odd))) return null;
+  return shuffled(oddities, makeRng((seed ^ ODD_SEED) >>> 0))[(fight ? fights - 1 : fights) % oddities.length];
 }
 
 /** Could a quest weaken this place: can it be held, and does it still have guards? */
@@ -306,12 +306,12 @@ export function takeReading(c: Campaign, q: QuestState): Outcome | null {
   };
 }
 
-/** What the config says of those to beat in the battle that is next: each round may have others. */
+/** What the config says of those to beat in the round that is next: each may have others. */
 export function guardsNow(c: Campaign, q: QuestState): CampaignGuards {
   const { guards, rounds = [] } = stepOf(c, q).fight!;
   return q.won ? { ...guards, ...rounds[q.won - 1] } : guards;
 }
-/** How many battles its fight is. */
+/** How many rounds its fight has. */
 export const roundsOf = (c: Campaign, q: QuestState): number => 1 + (stepOf(c, q).fight?.rounds?.length ?? 0);
 
 /** A round of its fight is won, and there are more: the ship, the first of the fleet, stays for them as it is. */
@@ -322,7 +322,7 @@ function nextRound(c: Campaign, q: QuestState): Outcome {
   return { ...nothing(), quests: [{ id: q.id, how: 'next', rounds: { won: q.won, of: roundsOf(c, q) } }] };
 }
 
-/** A battle of a quest is won: on to its next round, or that step is done. */
+/** A round of a quest's fight is won: on to its next round, or that step is done. */
 export const winQuest = (c: Campaign, q: QuestState): Outcome | null =>
   (q.won ?? 0) + 1 < roundsOf(c, q) ? nextRound(c, q) : advance(c, q);
 
@@ -542,7 +542,7 @@ export function choose(c: Campaign, q: QuestState, ending: number): Outcome | nu
   return advance(c, q, endings[ending].gives);
 }
 
-/** Is a ship of the fleet missing for the battle of a quest that is next, or that comes once the player has given something? */
+/** Is a ship of the fleet missing for the fight of a quest that is next, or that comes once the player has given something? */
 export function lacksShip(c: Campaign, q: QuestState): boolean {
   const { fight = stepOf(c, q).give && cardOf(c, q.id).steps[q.step + 1]?.fight } = stepOf(c, q);
   return !!fight && fight.fly !== 'ship' && !q.entered && !c.state.fleet.length;
@@ -565,13 +565,13 @@ export function giveFor(c: Campaign, q: QuestState): Outcome | null {
   return advance(c, q);
 }
 
-/** Is there anybody to beat in the battle of a quest? The guards of a card may be there only at times. */
+/** Is there anybody to beat in the fight of a quest? The guards of a card may be there only at times. */
 export const hasFoes = (c: Campaign, q: QuestState): boolean => {
   const { fight } = stepOf(c, q);
   return !!fight?.ship || !!fight?.guards.ward || !!q.guards?.length;
 };
 
-/** Can the battle of a quest begin now? The later rounds of a fight are no more work for the ark than the first. */
+/** Can the fight of a quest begin now? The later rounds of a fight are no more work for the ark than the first. */
 export function mayFight(c: Campaign, q: QuestState): boolean {
   const { fight } = stepOf(c, q);
   return c.canDoQuests && (!c.state.acted || !!q.won) && questsHere(c).includes(q) && !!fight && !lacksShip(c, q);

@@ -1,18 +1,18 @@
-// What the campaign makes of ships that leave a battle (src/campaign/campaign-battle.ts): who got away, and what the player reads.
+// What the campaign makes of ships that leave a fight (src/campaign/campaign-fight.ts): who got away, and what the player reads.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Campaign } from '../../../src/campaign/campaign.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
-import { crewLeft, flewIn } from '../../../src/campaign/campaign-battle.ts';
+import { crewLeft, flewIn } from '../../../src/campaign/campaign-fight.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { Fight } from '../../../src/sim/fight.ts';
 import { callWayOut, stillHere, wayOutOf } from '../../../src/sim/gates/way-out.ts';
 import { holdText } from '../../../src/campaign/campaign-words.ts';
 import { byId, destroy, run, playOut } from '../sim/arena.ts';
 import { arkAt } from './ark.set-up.ts';
-import { crews, endBattle } from './battle-end.set-up.ts';
+import { crews, endFight } from './fight-end.set-up.ts';
 import { readJson } from '../../support/helpers.ts';
-import { battle, into, openWayOut, oneAway, bothAway, fightLeft, calledOff } from '../sim/gates/way-out.set-up.ts';
+import { fight, into, openWayOut, oneAway, bothAway, fightLeft, calledOff } from '../sim/gates/way-out.set-up.ts';
 
 const loaded = loadConfig(readJson),
   { ships } = loaded,
@@ -23,7 +23,7 @@ const A = byId('iron_swarm'),
 
 /** The first ship waits at the gate, a moment before it opens. */
 function atClosedGate(): Fight {
-  const w = battle();
+  const w = fight();
   callWayOut(w, 0);
   into(w, w.ships[0]);
   run(w, openSeconds - 0.1);
@@ -61,7 +61,7 @@ test('ships that get away keep the crew they had, and those in reserve stay at h
 });
 
 test('no enemy gets through the way out', () => {
-  const w = openWayOut(battle()),
+  const w = openWayOut(fight()),
     c = w.ships[2];
   w.arena.place(c, wayOutOf(w, 0)!.x, wayOutOf(w, 0)!.y);
   run(w, 0.05);
@@ -69,7 +69,7 @@ test('no enemy gets through the way out', () => {
 });
 
 test('who is shot down on the way out is lost', () => {
-  const w = openWayOut(battle()),
+  const w = openWayOut(fight()),
     [a, b] = w.ships;
   into(w, a);
   destroy(w, b);
@@ -82,7 +82,7 @@ test('the ships that never came in stay with the fleet', () => {
 });
 
 /**
- * The ark's ships have left the battle at a mine: one had lost 2 crew, and they had beaten one of the three who guard it.
+ * The ark's ships have left the fight at a mine: one had lost 2 crew, and they had beaten one of the three who guard it.
  * `from`: where the ark came from. `left`: the crew that each of its ships had then.
  */
 function leftMine() {
@@ -95,16 +95,16 @@ function leftMine() {
   c.act(0);
   const [first, ...others] = crews(c),
     left = [first - 2, ...others];
-  const came = endBattle(c, { ours: left, theirs: [0, 5, B.crew] });
+  const came = endFight(c, { ours: left, theirs: [0, 5, B.crew] });
   return { c, p, from, came, left };
 }
 
-test('the ark falls back from a battle that was left', () => {
+test('the ark falls back from a fight that was left', () => {
   const { c, p, from } = leftMine();
   assert.deepEqual([c.state.ark, p.held], [from, false]);
 });
 
-test('ships that left a battle keep the crew they had', () => {
+test('ships that left a fight keep the crew they had', () => {
   const { c, came, left } = leftMine();
   assert.deepEqual([came.lost, crews(c)], [[], left]);
 });

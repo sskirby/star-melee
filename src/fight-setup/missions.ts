@@ -22,7 +22,7 @@ import type {
 } from '../config/types.ts';
 import { upgraded } from './upgrades.ts';
 import { makeRng, shuffled } from '../maths/util.ts';
-import type { BattleSetting } from './battle-setting.ts';
+import type { FightSetting } from './fight-setting.ts';
 
 /** Which mission, and how hard it is. */
 export interface MissionChoice {
@@ -34,7 +34,7 @@ export interface MissionChoice {
 export interface MissionFight extends Pick<WorldOptions, 'holdOut' | 'ward'> {
   seats: (Seat & { side: number })[];
   teamFleets: FittedShip[][];
-  setting?: BattleSetting;
+  setting?: FightSetting;
 }
 
 /** The side that the players are on, and that of whatever they are up against. */
@@ -173,7 +173,7 @@ function missionSeats(
 }
 
 /** The storm of a mission, with this many times its rocks. */
-const worseStorm = ({ storm }: MissionConfig, rocks: number): Pick<BattleSetting, 'storm'> =>
+const worseStorm = ({ storm }: MissionConfig, rocks: number): Pick<FightSetting, 'storm'> =>
   storm ? { storm: { ...storm, asteroids: storm.asteroids * rocks } } : {};
 
 /** The ship to protect, with rocks that come this many times as often. */

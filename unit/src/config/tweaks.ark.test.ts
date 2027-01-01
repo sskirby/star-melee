@@ -14,7 +14,7 @@ const partsAfter = (nth: number, refits: Json[]) =>
   ).refits;
 const DOCKS = { id: 'docks', metal: 15 };
 
-test("migration 42: a tweaked list of the ark's parts gets the launch bays and the help in a battle", () => {
+test("migration 42: a tweaked list of the ark's parts gets the launch bays and the help in a fight", () => {
   assert.deepEqual(
     partsAfter(42, []).map((r) => r.id),
     ['bay-2', 'bay-3', 'crates', 'guns', 'scramble', 'standby'],

@@ -1,4 +1,4 @@
-// A battle that is won by lasting, in a replay (src/replay/replay.ts).
+// A fight that is won by lasting, in a replay (src/replay/replay.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { teamSeats } from '../../../src/sim/world/seats.ts';
@@ -13,7 +13,7 @@ const A = byId('iron_swarm'),
 
 const SIDES = [0, 0, 1, 1];
 
-/** A battle that is won by lasting eight seconds, flown and recorded, with the world's fingerprint after every step. */
+/** A fight that is won by lasting eight seconds, flown and recorded, with the world's fingerprint after every step. */
 function recordedHoldOut() {
   const options = {
     teamFleets: [

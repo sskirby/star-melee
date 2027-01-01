@@ -36,8 +36,8 @@ for (const [what, over] of [
   ['the same quest twice', (q: QuestState) => ({ quests: [q, q] })],
   ['a number among the quests called for', () => ({ called: [3] })],
   ['an unknown ship among the wrecks', () => ({ wrecked: ['nobody'] })],
-  ["a battle of a quest that isn't at a fight", () => ({ battle: { quest: 'last-duel' } })],
-  ['a battle of an unknown quest', () => ({ battle: { quest: 'nothing' } })],
+  ['a fight of a quest whose step has none', () => ({ fight: { quest: 'last-duel' } })],
+  ['a fight of an unknown quest', () => ({ fight: { quest: 'nothing' } })],
 ] as const) {
   test(`a kept campaign with ${what} is refused`, () => {
     const { c, q } = lastDuel();
@@ -68,13 +68,13 @@ test('a kept quest is refused if its card now needs a ship that the quest is not
   assert.equal(parse([{ ...card, steps: [{ ...step, fight: { name: 'Go', ship: true, guards } }] }]), null);
 });
 
-test("a kept campaign in a quest's battle is refused if nobody can fight it", () => {
+test("a kept campaign in a quest's fight is refused if nobody can fight it", () => {
   const { c, q, parse } = underWay();
-  c.state.battle = { quest: 'own' };
+  c.state.fight = { quest: 'own' };
   assert.ok(parse());
   c.state.fleet = [];
   assert.equal(parse(), null);
-  c.state.battle = null;
+  c.state.fight = null;
   assert.equal(c.fightFor(q), false);
 });
 

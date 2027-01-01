@@ -1,4 +1,4 @@
-// Campaigns at a station that is attacked, for the tests of battles that are won by lasting.
+// Campaigns at a station that is attacked, for the tests of fights that are won by lasting.
 import { Campaign } from '../../../src/campaign/campaign.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
 import { loadConfig } from '../../../src/config/config.ts';
@@ -6,7 +6,7 @@ import type { CampaignGuards } from '../../../src/config/types.ts';
 import { byId } from '../sim/arena.ts';
 import { readJson } from '../../support/helpers.ts';
 import { arkAt } from './ark.set-up.ts';
-import { endBattle } from './battle-end.set-up.ts';
+import { endFight } from './fight-end.set-up.ts';
 import { wellEquipped } from './equipped.ts';
 import { onlyPlace } from './state.set-up.ts';
 
@@ -27,9 +27,9 @@ export function there(guards: string[], over: Partial<CampaignGuards> = {}): Cam
   p.guards = [guards];
   return c;
 }
-/** The station's battle was held, with one of the two enemies beaten. */
+/** The station's fight was held, with one of the two enemies beaten. */
 export function heldStation() {
   const c = there([C.id, B.id]);
   c.act(0);
-  return { c, came: endBattle(c, { theirs: [0, B.crew], flew: 2, held: true }) };
+  return { c, came: endFight(c, { theirs: [0, B.crew], flew: 2, held: true }) };
 }

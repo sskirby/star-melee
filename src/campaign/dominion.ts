@@ -5,7 +5,7 @@
 import { hexDistance, sameHex, type Hex } from '../maths/hex.ts';
 import { guardsFor, type Campaign, type Outcome, type Place } from './campaign.ts';
 import { workingOf } from './ark-mods.ts';
-import { foeName } from './campaign-battle.ts';
+import { foeName } from './campaign-fight.ts';
 import { lostHome } from './factions.ts';
 import { both, cardOf, fail, loseTo, nothing, questsOf, sendChasers } from './quests.ts';
 import { shuffled } from '../maths/util.ts';
@@ -22,7 +22,7 @@ export interface DominionNews {
   taken: string[];
   /** Raiders that came into sight: the name of the place they are headed for, and in how many turns they get there. */
   raids: { place: string; turns: number }[];
-  /** Ships of the Dominion have caught the ark: a battle is on. With their name, if they aren't the Dominion's or it is the flagship. */
+  /** Ships of the Dominion have caught the ark: a fight is on. With their name, if they aren't the Dominion's or it is the flagship. */
   caught: boolean | string;
   /** The flagship has left home. */
   hunt?: boolean;
@@ -110,14 +110,14 @@ export function dominionMoves(c: Campaign): DominionNews {
   let came: Outcome | null = null;
   for (const p of c.patrols) if (state.places.includes(p)) came = both(came, patrolMoves(c, p, news.taken)); // (not if it was called off by what another did)
   came = both(came, flagshipMoves(c));
-  if (!state.battle) came = both(came, c.drift()); // (a battle is fought where it began)
+  if (!state.fight) came = both(came, c.drift()); // (a fight is fought where it began)
   sendRaiders(c);
-  const chasers = state.battle ? [] : sendChasers(c);
+  const chasers = state.fight ? [] : sendChasers(c);
   if (chasers.length) news.chasers = chasers;
   if (came) news.came = came;
   if (c.hunted && !state.hunt) news.hunt = true;
   aim(c);
-  news.caught = state.battle === 'flagship' ? 'flagship' : !!state.battle && foeName(c);
+  news.caught = state.fight === 'flagship' ? 'flagship' : !!state.fight && foeName(c);
   news.raids = raidsInSight(c, known);
   return news;
 }
@@ -131,7 +131,7 @@ function patrolMoves(c: Campaign, p: Place, taken: string[]): Outcome | null {
       meets = meetsArk(c, p, next);
     if (peaceful && next && sameHex(next, state.ark)) return null; // (they wait for it to go away)
     if (meets && !peaceful && state.fleet.length) {
-      if (!state.battle) c.begin({ caughtBy: { row: p.row, col: p.col } });
+      if (!state.fight) c.begin({ caughtBy: { row: p.row, col: p.col } });
       return null;
     }
     // (An ark without ships gets out of their way, and nobody is there to stop them.)
@@ -168,20 +168,20 @@ function raidsInSight(c: Campaign, known: readonly Place[]): DominionNews['raids
     .map((p) => ({ place: c.placeAt(p.goal!)!.name, turns: turnsOf(c, p) }));
 }
 
-/** The flagship goes after the ark. If it catches it, that is the last battle, or the end. Returns what came of quests. */
+/** The flagship goes after the ark. If it catches it, that is the final fight, or the end. Returns what came of quests. */
 function flagshipMoves(c: Campaign): Outcome | null {
   const { state, hidden } = c;
   for (let left = c.rules.flagship.moves; left > 0 && c.hunter; left--) {
     const next = wayOf(c, c.hunter)[0],
       meets = [state.flagship, next].some((h) => h && sameHex(h, state.ark));
-    if (meets && !hidden) return state.battle ? null : flagshipCatchesArk(c); // (it waits its turn)
+    if (meets && !hidden) return state.fight ? null : flagshipCatchesArk(c); // (it waits its turn)
     if (!next || c.isTaken(next)) return null;
     Object.assign(state.flagship, { row: next.row, col: next.col });
   }
   return null;
 }
 
-/** The last battle begins, or it is the end if there is no ship left to fly it. Returns what came of quests: ships that are away for them come back if there is no other. */
+/** The final fight begins, or it is the end if there is no ship left to fly it. Returns what came of quests: ships that are away for them come back if there is no other. */
 function flagshipCatchesArk(c: Campaign): Outcome | null {
   const { state } = c,
     quests = state.fleet.length

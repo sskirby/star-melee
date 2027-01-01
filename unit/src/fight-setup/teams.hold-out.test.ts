@@ -1,4 +1,4 @@
-// Who has won a battle that is won by lasting (src/fight-setup/teams.ts).
+// Who has won a fight that is won by lasting (src/fight-setup/teams.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadConfig } from '../../../src/config/config.ts';
@@ -6,7 +6,7 @@ import { Fight } from '../../../src/sim/fight.ts';
 import { resultOf } from '../../../src/fight-setup/teams.ts';
 import { put, lose, playOut } from '../sim/arena.ts';
 import { readJson } from '../../support/helpers.ts';
-import { battleTheme } from '../../../src/fight-setup/battle-setting.ts';
+import { fightTheme } from '../../../src/fight-setup/fight-setting.ts';
 import { wayOutOpen } from '../sim/missions/hold-out.set-up.ts';
 
 const loaded = loadConfig(readJson),
@@ -32,9 +32,9 @@ test('whoever reaches the way out has won, with the crew it has', () => {
 
 test('a shower comes from outside, whatever the arena would have had', () => {
   for (let seed = 1; seed < 9; seed++)
-    assert.equal(battleTheme(game, 'normal', seed, { shower: true })?.asteroidField.layout, 'shower');
+    assert.equal(fightTheme(game, 'normal', seed, { shower: true })?.asteroidField.layout, 'shower');
 });
 
-test('a battle with no shower and no more rocks than usual has no theme of its own', () => {
-  assert.equal(battleTheme(game, 'normal', 1, { shower: false, asteroids: 1 }), undefined);
+test('a fight with no shower and no more rocks than usual has no theme of its own', () => {
+  assert.equal(fightTheme(game, 'normal', 1, { shower: false, asteroids: 1 }), undefined);
 });
