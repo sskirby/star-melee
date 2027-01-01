@@ -42,6 +42,11 @@ export function updateGear(world: World, s: Ship): void {
   g.fire = drain(g.fire, world.dt);
   if (!fire || !s.thrusting || g.fire > 0) return;
   g.fire = fire.every;
+  leaveFire(world, s, fire);
+}
+
+/** A patch of burning exhaust is left behind the ship, where it stays until it has burnt out. */
+function leaveFire(world: World, s: Ship, fire: NonNullable<Gear['hotExhaust']>): void {
   const at = behind(world, s, fire.radius);
   world.add(world.zones, {
     id: world.nextId++,
@@ -193,11 +198,14 @@ export function eatRocks(world: World, ships: readonly Ship[], rocks: readonly A
   if (!hungry.length) return;
   for (const rock of rocks) {
     const eaters = hungry.filter((s) => rock.alive && world.arena.touching(s, rock) && bites(world, s, rock));
-    for (const s of eaters) {
-      const crew = Math.round(clamp(Math.ceil(rock.hp) * s.cfg.gear!.maw!.crew, 0, s.crewMax - s.crew));
-      s.crew += crew;
-      world.emit({ type: 'dock', id: s.id, x: rock.x, y: rock.y, crew, color: MAW_COLOR });
-    }
+    for (const s of eaters) swallow(world, s, rock);
     if (eaters.length) destroyAsteroid(world, rock, false);
   }
+}
+
+/** The ship gets crew back for a rock that it eats, as many as it has lost at most. */
+function swallow(world: World, s: Ship, rock: Asteroid): void {
+  const crew = Math.round(clamp(Math.ceil(rock.hp) * s.cfg.gear!.maw!.crew, 0, s.crewMax - s.crew));
+  s.crew += crew;
+  world.emit({ type: 'dock', id: s.id, x: rock.x, y: rock.y, crew, color: MAW_COLOR });
 }

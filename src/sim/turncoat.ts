@@ -14,11 +14,10 @@ const COLOR = '#ffd27a';
 export const turncoatSeat = (world: World, side: number): number =>
   world.ships.findIndex((s) => s.side === side && s.onCall === 'free' && !!world.seats[s.player].turncoat);
 
-/** This ship fights for the other side from now on, whose `seat` it takes. */
-export function turnCoat(world: World, s: Ship, seat: number): void {
-  const { player: was, side: left, id, x, y, vx, vy, angle } = s;
-  // What the others see of it: a ship of theirs that is gone.
-  const gone = Object.assign(world.makeShip(s.cfg, was, undefined, left), {
+/** What the others see of it: a ship of theirs that is gone. */
+function leftBehind(world: World, s: Ship): Ship {
+  const { player, side, x, y, vx, vy, angle } = s;
+  return Object.assign(world.makeShip(s.cfg, player, undefined, side), {
     nth: s.nth,
     x,
     y,
@@ -30,20 +29,41 @@ export function turnCoat(world: World, s: Ship, seat: number): void {
     alive: false,
     turned: true,
   });
-  // It lets go of everything but the rocks on its own chain, and so does whoever had a hold on it. (A limpet has no side: it is a part of the hull.)
+}
+
+/** Whatever the ship is doing is over, and whatever was done to it. */
+function shedAll(s: Ship): void {
   endAll(s);
   s.holdCharge = s.tether = null;
   s.dots = [];
   s.status = { invert: 0, scramble: 0, freeze: 0, shutdown: 0 };
+}
+
+/** The rocks and power-ups on the ship's own chain come over to `side` with it. */
+function bringCargo(world: World, s: Ship, side: number): void {
+  for (const c of everyCargo(world))
+    if (c.held && world.projectiles.some((p) => p.id === c.held!.by && p.owner === s)) c.held.side = side;
+}
+
+/** Nothing holds on to the ship any more, by beam, line or claw, and it holds on to no ship or wreck. */
+function breakHolds(world: World, s: Ship): void {
   for (const o of world.ships) {
     if (o.tractorTarget === s) o.tractorTarget = o.channel = null;
     if (o.tether?.target === s) o.tether = null;
   }
-  for (const c of everyCargo(world))
-    if (c.held && world.projectiles.some((p) => p.id === c.held!.by && p.owner === s)) c.held.side = world.sides[seat];
   for (const p of world.projectiles) if (p.grip === s || (p.grip && p.owner === s)) p.grip = null;
-  for (const h of world.hulks) if (h.by === id) h.by = null;
+  for (const h of world.hulks) if (h.by === s.id) h.by = null;
   s.towing = undefined;
+}
+
+/** This ship fights for the other side from now on, whose `seat` it takes. */
+export function turnCoat(world: World, s: Ship, seat: number): void {
+  const { player: was, x, y } = s;
+  const gone = leftBehind(world, s);
+  // It lets go of everything but the rocks on its own chain, and so does whoever had a hold on it. (A limpet has no side: it is a part of the hull.)
+  shedAll(s);
+  bringCargo(world, s, world.sides[seat]);
+  breakHolds(world, s);
   // (With another id it is drawn afresh, in its new colours, and its new pilot knows it for another ship.)
   Object.assign(s, { player: seat, side: world.sides[seat], id: world.nextId++ });
   world.ships[was] = gone;

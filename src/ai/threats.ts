@@ -156,7 +156,7 @@ function beamBears(pilot: AIPilot, enemy: Ship, beam: BeamAbility | ChannelAbili
   const { arena } = pilot.world,
     s = pilot.ship;
   const toUs = arena.bearing(enemy, s);
-  const width = beam.width * Math.sqrt(enemy.charging?.ab === beam ? (enemy.charging.mult ?? 1) : 1); // the whole battery makes it wider, as in `updateOngoing`
+  const width = beam.width * Math.sqrt(enemy.charging?.ab === beam ? (enemy.charging.mult ?? 1) : 1); // the whole battery makes it wider, as in `fireChargedBeam`
   const touch = s.r + beamReach(beam.look, width, distance - enemy.r, beam.range);
   const hull = angularRadius(touch, Math.sqrt(Math.max(0, distance * distance - touch * touch))); // to the line that just touches us
   const instant = isBeam(beam) && beam.chargeTime <= 0 ? beam : null;

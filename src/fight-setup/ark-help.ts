@@ -94,73 +94,64 @@ export function sendHelp(world: World, kind: HelpKind, help: ArkHelp, seat?: num
   const ship = helped(world, seat)!;
   if (kind === 'crate') {
     sendCrate(world, ship, help.crate);
-    if (help.energy)
-      for (const s of world.ships) if (s.alive && s.side === ARKS) s.energy = Math.max(s.energy, s.cfg.energy.max);
+    if (help.energy) rechargeArk(world);
   } else if (kind === 'turncoat') turnCoat(world, turnable(world, ship)!, turncoatSeat(world, ARKS));
   else if (kind === 'volley') sendVolley(world, ship, help.volley);
-  else {
-    const seat = spareSeat(world)!,
-      { openSeconds } = world.game.match.gate;
-    // (Its gate opens at once, unless partners whose ships were lost are still waiting for theirs, which come before it.)
-    seat.lostFor = Math.min(
-      Math.max(0, waitOf(world, seat) - openSeconds),
-      ...partnersOf(world, seat)
-        .filter((s) => !s.alive && !s.onCall)
-        .map((s) => s.lostFor),
-    );
-    seat.onCall = 'called';
-  }
+  else callReserve(world);
   return true;
+}
+
+/** All of the ark's ships get a full battery. */
+function rechargeArk(world: World): void {
+  for (const s of world.ships) if (s.alive && s.side === ARKS) s.energy = Math.max(s.energy, s.cfg.energy.max);
+}
+
+/** The ship of the reserve that would come next comes in early, in the spare seat. */
+function callReserve(world: World): void {
+  const seat = spareSeat(world)!,
+    { openSeconds } = world.game.match.gate;
+  // (Its gate opens at once, unless partners whose ships were lost are still waiting for theirs, which come before it.)
+  seat.lostFor = Math.min(
+    Math.max(0, waitOf(world, seat) - openSeconds),
+    ...partnersOf(world, seat)
+      .filter((s) => !s.alive && !s.onCall)
+      .map((s) => s.lostFor),
+  );
+  seat.onCall = 'called';
 }
 
 /** How many of the ark's own ships have been lost in this battle so far. */
 export function shipsDown(world: World): number {
   const own = partnersOf(world, world.ships.find((s) => s.side === ARKS)!);
-  // (One that has come back was lost all the same.)
-  return (
-    1 +
-    lastFlown(own) -
-    own.filter((s) => !s.onCall && (s.alive || s.left)).length +
-    (world.risen && !own.some((s) => s.returns) ? 1 : 0)
-  );
+  const notLost = own.filter((s) => !s.onCall && (s.alive || s.left)).length,
+    // (One that has come back was lost all the same.)
+    cameBack = world.risen && !own.some((s) => s.returns) ? 1 : 0;
+  return 1 + lastFlown(own) - notLost + cameBack;
 }
 /** Should the ark fire by itself now, after this many volleys that it did fire for lost ships? It waits until there is a ship of its own to fire past. */
 export const avengesNow = (world: World, help: ArkHelp, fired: number): boolean =>
   !!help.avenges && hasHelp(help, 'volley') && fired < shipsDown(world) && canHelp(world, 'volley');
 
+/** Is what the ark sent last still under way? A crate, a ship, or shells, which nothing but their look tells from a ship's own. */
+const helpUnderWay = (world: World, help: ArkHelp): boolean =>
+  world.powerUps.some((p) => p.alive && p.sent) ||
+  world.ships.some((s) => s.side === ARKS && s.onCall === 'called') ||
+  world.projectiles.some((p) => p.alive && p.owner.side === ARKS && p.color === help.volley.color);
+
 const CREW_ASKS: readonly HelpKind[] = ['turncoat', 'crate', 'reserve', 'volley'];
 /** What a crew that flies by itself calls for now, once the ship in front has lost half its people: the codes or a crate if the ark has any, or else what it has, and one thing at a time. */
 export function crewCallsFor(world: World, help: ArkHelp): HelpKind | null {
   const [ship] = world.ships;
-  if (!ship.alive || ship.crew > ship.crewMax / 2) return null;
-  // (What it sent last is still under way: a crate, a ship, or shells, which nothing but their look tells from a ship's own.)
-  if (
-    world.powerUps.some((p) => p.alive && p.sent) ||
-    world.ships.some((s) => s.side === ARKS && s.onCall === 'called') ||
-    world.projectiles.some((p) => p.alive && p.owner.side === ARKS && p.color === help.volley.color)
-  )
-    return null;
+  if (!ship.alive || ship.crew > ship.crewMax / 2 || helpUnderWay(world, help)) return null;
   return CREW_ASKS.find((kind) => hasHelp(help, kind) && canHelp(world, kind)) ?? null;
 }
 
 /** A repair crate drifts in ahead of the ship, or to a side of it if the central body or a singularity is there. */
 function sendCrate(world: World, s: Ship, { name, crewShare, color, seconds }: CampaignHelp['crate']): void {
-  const { arena, centralBody } = world,
-    { radius } = world.game.powerUps;
-  const clear = (at: Point) => world.clearOfBodies(at, radius + CRATE_ROOM);
-  const spots = [
-    s.angle,
-    turned(s.angle, QUARTER_TURN),
-    turned(s.angle, HALF_TURN),
-    normAngle(s.angle - QUARTER_TURN),
-  ].map((way) => arena.pointFrom(s, way, s.r + CRATE_AWAY));
-  const { x, y } = spots.find(clear) ?? arena.pointFrom(s, arena.bearing(centralBody, s), s.r + CRATE_AWAY);
+  const { radius } = world.game.powerUps;
+  const { x, y } = crateSpot(world, s);
   const what = { name, weight: 1, color, crewShare };
-  // It keeps up with the ship, unless that is on its way into the central body: then it circles that, as others do.
-  const falls =
-    arena.distanceToSegment(centralBody, { x, y }, s.vx * CRATE_FALL, s.vy * CRATE_FALL) <
-    centralBody.r + radius + CRATE_ROOM;
-  const { vx, vy } = falls ? orbitVelocity(world, { x, y }) : s;
+  const { vx, vy } = crateVelocity(world, s, { x, y });
   const crate: EveryField<PowerUp> = {
     id: world.nextId++,
     kind: 'powerUp',
@@ -179,6 +170,30 @@ function sendCrate(world: World, s: Ship, { name, crewShare, color, seconds }: C
   };
   world.add(world.powerUps, crate);
   world.emit({ type: 'powerUp', phase: 'arriving', x, y, color });
+}
+
+/** Where the crate for a ship appears: the first clear place ahead of it, to its left, behind or to its right, or else away from the central body. */
+function crateSpot(world: World, s: Ship): Point {
+  const { arena, centralBody } = world,
+    { radius } = world.game.powerUps;
+  const clear = (at: Point) => world.clearOfBodies(at, radius + CRATE_ROOM);
+  const spots = [
+    s.angle,
+    turned(s.angle, QUARTER_TURN),
+    turned(s.angle, HALF_TURN),
+    normAngle(s.angle - QUARTER_TURN),
+  ].map((way) => arena.pointFrom(s, way, s.r + CRATE_AWAY));
+  return spots.find(clear) ?? arena.pointFrom(s, arena.bearing(centralBody, s), s.r + CRATE_AWAY);
+}
+
+/** A crate keeps up with the ship it is for, unless that is on its way into the central body: then it circles that, as others do. */
+function crateVelocity(world: World, s: Ship, at: Point): { vx: number; vy: number } {
+  const { arena, centralBody } = world,
+    { radius } = world.game.powerUps;
+  const falls =
+    arena.distanceToSegment(centralBody, at, s.vx * CRATE_FALL, s.vy * CRATE_FALL) <
+    centralBody.r + radius + CRATE_ROOM;
+  return falls ? orbitVelocity(world, at) : s;
 }
 
 /** Rows of shells from behind the ship, side by side, all headed the way of its nearest enemy. */
@@ -202,10 +217,7 @@ function sendVolley(
         room = centralBody.r + radius + 1,
         off = Math.abs(aside - bodyAside);
       // (One with the central body in its way to the ship starts on this side of that.)
-      const back = Math.min(
-        behind + row * spacing,
-        bodyBack > 0 && off < room ? Math.max(0, bodyBack - Math.sqrt(room * room - off * off)) : Infinity,
-      );
+      const back = Math.min(behind + row * spacing, furthestBack(bodyBack, off, room));
       spawnProjectile(world, s, {
         x: s.x - ahead.x * back - ahead.y * aside,
         y: s.y - ahead.y * back + ahead.x * aside,
@@ -218,3 +230,10 @@ function sendVolley(
   }
   world.emit({ type: 'launch', id: s.id, x: s.x, y: s.y, color });
 }
+
+/**
+ * How far behind the ship a shell can start at most, with the central body `bodyBack` behind the ship: this side of it,
+ * if the shell would pass its middle `off` to the side, nearer than the `room` it needs.
+ */
+const furthestBack = (bodyBack: number, off: number, room: number): number =>
+  bodyBack > 0 && off < room ? Math.max(0, bodyBack - Math.sqrt(room * room - off * off)) : Infinity;

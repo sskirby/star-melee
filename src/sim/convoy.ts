@@ -64,7 +64,8 @@ export const toGetAway = ({ count, wins = 0 }: Convoy): number => count - wins +
 export function convoyWonBy(world: World): number | undefined {
   const [c] = world.convoys;
   if (!c?.wins) return undefined;
-  return c.caught >= c.wins ? huntersOf(world, c) : c.away >= toGetAway(c) ? c.side : undefined;
+  if (c.caught >= c.wins) return huntersOf(world, c);
+  return c.away >= toGetAway(c) ? c.side : undefined;
 }
 
 export function updateConvoys(world: World): void {
@@ -138,10 +139,16 @@ export function damageTransport(world: World, t: Transport, amount: number): voi
   world.add(world.gates, { id: world.nextId++, kind: 'gate', player, x: t.x, y: t.y, r: t.r * SIZE, t: 0 });
 }
 
+/** The side that stays now that the convoy is done with, or undefined while it isn't: between two teams the one that won, else those who were after it. */
+function whoStays(world: World, c: Convoy): number | undefined {
+  if (c.wins) return convoyWonBy(world);
+  return underWay(c) > 0 ? undefined : huntersOf(world, c);
+}
+
 /** Once no transport is left to stop, and somebody is left of those who were after them, the escort leaves. Between two teams, whoever has lost does. */
 export function convoyThrough(world: World): void {
   const [c] = world.convoys;
   if (!c || world.held || world.endTimer !== null) return;
-  const stays = c.wins ? convoyWonBy(world) : underWay(c) > 0 ? undefined : huntersOf(world, c);
+  const stays = whoStays(world, c);
   if (stays !== undefined && world.sidesLeft().includes(stays)) flyOff(world, stays);
 }

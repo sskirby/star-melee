@@ -2,7 +2,7 @@
 // for all to see, and the first ships of that side come through (Seat.arrives says when). Those after them come
 // in anywhere, as in other fights (src/sim/gates.ts, which opens the gates).
 
-import { HALF_TURN, radians, toRadians, turned } from '../maths/angles.ts';
+import { degrees, HALF_TURN, radians, toRadians, turned } from '../maths/angles.ts';
 import type { World } from './sim.ts';
 import type { Point, Ship } from './entities.ts';
 import type { AmbushConfig } from '../config/types.ts';
@@ -15,7 +15,7 @@ export interface AmbushPlan {
 }
 
 /** How far off to the left or the right a gate may be, up or down: not straight above or below, where the screen has less room. */
-const SLANT = toRadians(35 as Parameters<typeof toRadians>[0]);
+const SLANT = toRadians(degrees(35));
 /** How much further away a gate may be than `away`, as a share of that. */
 const FURTHER = 0.25;
 

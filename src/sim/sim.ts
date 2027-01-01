@@ -17,18 +17,18 @@ import { fireBeam, autoTargets } from './beams.ts';
 import { collide } from './collisions.ts';
 import { damage, damageShip, damageAsteroid, together } from './damage.ts';
 import { followSight, framed, newSight, type Sight } from './framing.ts';
-import { boulderRadius, moveAsteroids, placeAsteroid, startClearOfBelt, updateAsteroidSupply } from './asteroids.ts';
+import { boulderRadius, moveAsteroids, placeAsteroid, replaceLostRocks, startClearOfBelt } from './asteroids.ts';
 import { lureOf, quarryOf, updateDrone, leechesDrain, regrip } from './drones.ts';
 import { endParts, isBehindEscorts, moveParts, updateFlagships } from './flagship.ts';
 import { placeMines, placePlanetMines, updateMines, type Minefield } from './mines.ts';
-import { placeDefenses, placePlatforms, structures, updatePlatforms, type PlatformGuard } from './platforms.ts';
-import { collapseSpentWells, fadeSpentWalls, paceOf, updateZones } from './fields.ts';
-import { addJetPush, makeHazard, updateHazards } from './hazards.ts';
-import { shipsToCome, updateGates } from './gates.ts';
-import { updateBend } from './bend.ts';
+import { orbitAndFirePlatforms, placeDefenses, placePlatforms, structures, type PlatformGuard } from './platforms.ts';
+import { collapseSpentWells, fadeSpentWalls, paceOf, zonesTakeEffect } from './fields.ts';
+import { addJetPush, advanceHazards, makeHazard } from './hazards.ts';
+import { bringShipsThroughGates, shipsToCome } from './gates.ts';
+import { bendRocks } from './bend.ts';
 import { updateBodyChange, type BodyChange } from './new-body.ts';
 import type { AmbushPlan } from './ambush.ts';
-import { placeTug, updateTug, type TugPlan } from './tug.ts';
+import { placeTug, towWrecks, type TugPlan } from './tug.ts';
 import { convoyThrough, convoyWonBy, huntersOf, placeConvoy, updateConvoys, type ConvoyPlan } from './convoy.ts';
 import type { PhoenixPlan } from './phoenix.ts';
 import { placeWard, updateWards, wardLost, type WardPlan } from './ward.ts';
@@ -612,8 +612,8 @@ export class World {
     this.time += this.dt;
 
     collapseSpentWells(this);
-    if (this.zones.length) together(this, () => updateZones(this));
-    updateHazards(this);
+    if (this.zones.length) together(this, () => zonesTakeEffect(this));
+    advanceHazards(this);
     fadeSpentWalls(this);
 
     takeTurns(this, inputs);
@@ -628,14 +628,14 @@ export class World {
         for (const d of this.drones) if (d.alive) updateDrone(this, d);
         leechesDrain(this);
       });
-    if (this.platforms.length) together(this, () => updatePlatforms(this));
+    if (this.platforms.length) together(this, () => orbitAndFirePlatforms(this));
     if (this.mines.length) together(this, () => updateMines(this));
     updateConvoys(this);
     followSight(this.sight, this.arena, framed(this), this.camera, this.dt);
     moveAsteroids(this);
     updatePowerUps(this);
     for (const s of this.ships) if (s.tether) updateTether(this, s);
-    updateTug(this);
+    towWrecks(this);
     updateWards(this);
     moveClaws(this);
 
@@ -645,10 +645,10 @@ export class World {
     endParts(this);
 
     this.removeDead();
-    updateAsteroidSupply(this);
+    replaceLostRocks(this);
     updateBodyChange(this);
-    updateBend(this);
-    updateGates(this);
+    bendRocks(this);
+    bringShipsThroughGates(this);
     this.checkEnd();
   }
 

@@ -7,7 +7,7 @@ import { hypot } from '../../../src/maths/trig.ts';
 import { courseOf, speedOf } from '../../../src/sim/motion.ts';
 import { normAngle, radians, within } from '../../../src/maths/angles.ts';
 import { hashWorld } from '../../../src/sim/netstate.ts';
-import { bendTo, updateBend } from '../../../src/sim/bend.ts';
+import { bendTo, bendRocks } from '../../../src/sim/bend.ts';
 import { damageAsteroid } from '../../../src/sim/damage.ts';
 import type { AsteroidLayout } from '../../../src/config/types.ts';
 import type { Asteroid } from '../../../src/sim/entities.ts';
@@ -218,7 +218,7 @@ function flyingTheNewWay(w: World, a: Asteroid, speed: number) {
 function steerUntilLetGo(w: World, a: Asteroid) {
   for (let t = 0; a.bending; t += w.dt) {
     assert.ok(t < 20, 'it is never let go');
-    updateBend(w);
+    bendRocks(w);
     w.time += w.dt;
   }
 }
@@ -258,7 +258,7 @@ test('a rock is let go once it flies the new way, and after that nothing steers 
   w.GM = 0;
   w.asteroids = [a];
   w.time++; // (whatever the wave still does, it has long passed)
-  updateBend(w);
+  bendRocks(w);
   assert.deepEqual(velocityOf(a), was);
 });
 
@@ -279,7 +279,7 @@ test('a rock that a claw has caught is steered no more, so that it flies where i
   const w = changing('belt', 'shower'),
     [a] = w.asteroids;
   a.held = { by: -1, side: 0, x: 0, y: 0 };
-  updateBend(w);
+  bendRocks(w);
   assert.equal(a.bending, undefined);
 });
 

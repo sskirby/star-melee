@@ -110,19 +110,26 @@ function jump(world: World, w: Ward): void {
 /** One more rock on its way, from out of sight if there is such a way, aimed so that gravity brings it there. */
 function sendRock(world: World, w: Ward): boolean {
   if (world.asteroids.length >= MOST_ASTEROIDS) return false;
-  const { arena, rng } = world,
-    { away, speed, radius, boulders } = w.spec.rocks;
+  const { rng } = world,
+    { speed, radius, boulders } = w.spec.rocks;
   const r = rng.range(...(rng() < boulders.share ? boulders.radius : radius)),
     pace = rng.range(...speed);
-  const from = Array.from({ length: PLACES }, () => arena.pointFrom(w, radians(rng() * FULL_TURN), away)),
-    hidden = from.filter((p) => unseen(world, { ...p, r }));
-  for (const p of [...hidden, ...from.filter((one) => !hidden.includes(one))].slice(0, TRIES)) {
+  for (const p of placesToTry(world, w, r)) {
     const at = aimed(world, w, p, r, pace);
     if (!at) continue;
     Object.assign(world.spawnAsteroid({ ...at, r }), { presence: 0, sent: true });
     return true;
   }
   return false;
+}
+
+/** Places, as far from the ward as rocks come from, to try a rock of radius `r` from: those out of sight first. */
+function placesToTry(world: World, w: Ward, r: number): Point[] {
+  const { arena, rng } = world,
+    { away } = w.spec.rocks;
+  const from = Array.from({ length: PLACES }, () => arena.pointFrom(w, radians(rng() * FULL_TURN), away)),
+    hidden = from.filter((p) => unseen(world, { ...p, r }));
+  return [...hidden, ...from.filter((one) => !hidden.includes(one))].slice(0, TRIES);
 }
 
 /** How a rock has to fly from here to hit the ward, or null if none of the ways tried does. */
@@ -174,13 +181,15 @@ function forecast(
   return { hits: false, path, seconds: LOOK_AHEAD, miss };
 }
 
+/** In the same place, going the same way at the same speed. */
+const sameFlight = (a: Moving, b: Moving): boolean => a.x === b.x && a.y === b.y && a.vx === b.vx && a.vy === b.vy;
+
 /** The forecast of each rock, for as long as nothing has changed it: every computer pilot asks for the same ones. */
 const known = new WeakMap<Asteroid, { of: Moving; w: Ward; found: Incoming | null }>();
 function foreseen(world: World, w: Ward, rock: Asteroid): Incoming | null {
   const { x, y, vx, vy } = rock,
     last = known.get(rock);
-  if (last && last.w === w && last.of.x === x && last.of.y === y && last.of.vx === vx && last.of.vy === vy)
-    return last.found;
+  if (last?.w === w && sameFlight(last.of, rock)) return last.found;
   const { hits, seconds, path } = forecast(world, w, rock),
     found = hits ? { rock, seconds, path } : null;
   if (!world.wells.length) known.set(rock, { of: { x, y, vx, vy }, w, found }); // (singularities move, and so what they do to it changes)

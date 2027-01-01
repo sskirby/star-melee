@@ -30,7 +30,8 @@ export function fadeSpentWalls(world: World): void {
   }
 }
 
-export function updateZones(world: World): void {
+/** Lingering areas run down, and do their harm to what is in them. */
+export function zonesTakeEffect(world: World): void {
   for (const z of world.zones) {
     z.t -= world.dt;
     if (z.t <= 0 || (z.look === 'fold' && !z.owner.alive)) {
@@ -42,16 +43,20 @@ export function updateZones(world: World): void {
       continue;
     }
     if (z.damage || z.shredsShots) flakHits(world, z);
-    if (!z.dps) continue;
-    for (const t of within(world, z)) {
-      const id = hullId(t)!,
-        acc = (z.acc[id] ?? 0) + z.dps * world.dt;
-      const whole = Math.floor(acc);
-      z.acc[id] = acc - whole;
-      if (whole > 0) damage(world, t, whole, t.x, t.y, z.owner);
-    }
+    if (z.dps) wearDown(world, z);
   }
   world.zones = world.zones.filter((z) => z.alive);
+}
+
+/** A field's damage per second, done to all in it a whole point at a time: `acc` keeps the rest for each. */
+function wearDown(world: World, z: Zone): void {
+  for (const t of within(world, z)) {
+    const id = hullId(t)!,
+      acc = (z.acc[id] ?? 0) + z.dps * world.dt;
+    const whole = Math.floor(acc);
+    z.acc[id] = acc - whole;
+    if (whole > 0) damage(world, t, whole, t.x, t.y, z.owner);
+  }
 }
 
 /** The enemy things in this field: of a flagship, only what is nearest to its middle. */
@@ -188,42 +193,56 @@ const WALL_HIT_EVERY = 0.4;
 
 export function collideWalls(world: World): void {
   for (const w of world.walls) {
-    if (!w.alive) continue;
-    for (const s of world.ships) {
-      if (!s.alive || s.side === w.owner.side || wallDist(world, w, s) > s.r) continue;
-      w.alive = false;
-      if (s.wallHitCooldown > 0) break;
-      s.wallHitCooldown = WALL_HIT_EVERY;
-      const at = world.arena.nearestOnSegment(s, w, w.dx, w.dy);
-      damageShip(world, s, w.damage, at.x, at.y, null, undefined, false, w.owner);
-      world.emit({ type: 'impact', x: s.x, y: s.y, color: w.color });
-      break;
+    if (w.alive) breakOnShip(world, w);
+    if (w.alive) breakOnShot(world, w);
+    if (w.alive) breakOnDrone(world, w);
+    if (w.alive) breakOnStructure(world, w);
+  }
+}
+
+/** An enemy ship that flies into a wall breaks it, and loses crew unless a wall has just hit it. */
+function breakOnShip(world: World, w: Wall): void {
+  for (const s of world.ships) {
+    if (!s.alive || s.side === w.owner.side || wallDist(world, w, s) > s.r) continue;
+    w.alive = false;
+    if (s.wallHitCooldown > 0) return;
+    s.wallHitCooldown = WALL_HIT_EVERY;
+    const at = world.arena.nearestOnSegment(s, w, w.dx, w.dy);
+    damageShip(world, s, w.damage, at.x, at.y, null, undefined, false, w.owner);
+    world.emit({ type: 'impact', x: s.x, y: s.y, color: w.color });
+    return;
+  }
+}
+
+function breakOnShot(world: World, w: Wall): void {
+  for (const p of world.projectiles) {
+    if (!isLoose(p) || p.owner.side === w.owner.side || wallDist(world, w, p) > p.r + 2) continue;
+    w.alive = false;
+    shootDown(world, p);
+    return;
+  }
+}
+
+function breakOnDrone(world: World, w: Wall): void {
+  for (const d of world.drones) {
+    if (!isExposed(d) || d.owner.side === w.owner.side || wallDist(world, w, d) > d.r) continue;
+    w.alive = false;
+    damage(world, d, w.damage, d.x, d.y, w.owner);
+    return;
+  }
+}
+
+/** A platform, or a part of a flagship, that a wall runs into. */
+function breakOnStructure(world: World, w: Wall): void {
+  for (const d of structures(world)) {
+    if (!d.alive || d.side === w.owner.side || wallDist(world, w, d) > d.r) continue;
+    w.alive = false;
+    if (d.kind === 'part') {
+      // (a hull flies through a wall like any other ship)
+      if (d.owner.wallHitCooldown > 0) return;
+      d.owner.wallHitCooldown = WALL_HIT_EVERY;
     }
-    if (!w.alive) continue;
-    for (const p of world.projectiles) {
-      if (!isLoose(p) || p.owner.side === w.owner.side || wallDist(world, w, p) > p.r + 2) continue;
-      w.alive = false;
-      shootDown(world, p);
-      break;
-    }
-    if (!w.alive) continue;
-    for (const d of world.drones) {
-      if (!isExposed(d) || d.owner.side === w.owner.side || wallDist(world, w, d) > d.r) continue;
-      w.alive = false;
-      damage(world, d, w.damage, d.x, d.y, w.owner);
-      break;
-    }
-    if (!w.alive) continue;
-    for (const d of structures(world)) {
-      if (!d.alive || d.side === w.owner.side || wallDist(world, w, d) > d.r) continue;
-      w.alive = false;
-      if (d.kind === 'part') {
-        // (a hull flies through a wall like any other ship)
-        if (d.owner.wallHitCooldown > 0) break;
-        d.owner.wallHitCooldown = WALL_HIT_EVERY;
-      }
-      damage(world, d, w.damage, d.x, d.y, w.owner);
-      break;
-    }
+    damage(world, d, w.damage, d.x, d.y, w.owner);
+    return;
   }
 }

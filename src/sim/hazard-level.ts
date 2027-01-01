@@ -46,24 +46,36 @@ export function withHazardLevel(game: GameConfig, level: Hazards): GameConfig {
   const m = hazardMultiplier(game, level);
   if (m === 1) return game;
   const g = structuredClone(game);
-  const v = g.variety;
-  // Only the kinds that have a hazard: planets keep their weight.
-  for (const t of v.centralBodyTypes) if (t.kind === 'star' || t.kind === 'blackHole') t.weight = (t.weight ?? 1) * m;
+  favourHazardBodies(g.variety, m);
+  growCentralBody(g.variety, m);
+  sooner(g, m);
+  addDefenses(g.centralBody, m);
+  scaleAsteroids(g.asteroids, m);
+  return g;
+}
+
+/** Stars and black holes come up `m` times as often: only the kinds that have a hazard, so planets keep their weight. */
+function favourHazardBodies({ centralBodyTypes }: GameConfig['variety'], m: number): void {
+  for (const t of centralBodyTypes) if (t.kind === 'star' || t.kind === 'blackHole') t.weight = (t.weight ?? 1) * m;
+}
+
+function growCentralBody(v: GameConfig['variety'], m: number): void {
   // Only how far the range reaches past 1x, and by the square root: a 2x size
   // would be 8x the pull, and even 1.5x is more than the slowest ships can climb out of.
   const [lo, hi] = v.centralBodyRadiusMultiplier;
   if (hi > 1) v.centralBodyRadiusMultiplier = [lo, Math.max(lo, 1 + (hi - 1) * Math.sqrt(m))];
-  sooner(g, m);
-  const cb = g.centralBody;
-  if (cb.defensePlatforms) cb.defensePlatforms.perPlanet = Math.min(MOST_PLATFORMS, cb.defensePlatforms.perPlanet * m);
-  if (cb.minefield) cb.minefield.share = Math.min(1, cb.minefield.share * m);
-  const a = g.asteroids;
-  a.count = [
-    Math.min(MOST_ASTEROIDS, Math.round(a.count[0] * m)),
-    Math.min(MOST_ASTEROIDS, Math.round(a.count[1] * m)),
-  ];
+}
+
+/** More planets get a defense platform or a minefield. */
+function addDefenses({ defensePlatforms, minefield }: GameConfig['centralBody'], m: number): void {
+  if (defensePlatforms) defensePlatforms.perPlanet = Math.min(MOST_PLATFORMS, defensePlatforms.perPlanet * m);
+  if (minefield) minefield.share = Math.min(1, minefield.share * m);
+}
+
+/** `m` times as many asteroids, which come back as much sooner. */
+export function scaleAsteroids(a: GameConfig['asteroids'], m: number): void {
+  a.count = a.count.map((n) => Math.min(MOST_ASTEROIDS, Math.round(n * m))) as Range;
   a.respawnDelay /= m;
-  return g;
 }
 
 /** Make this config's flares and jets come `m` times as often. */

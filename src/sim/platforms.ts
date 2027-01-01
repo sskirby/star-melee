@@ -3,9 +3,19 @@
 // gun on the nearest enemy, draw an aiming line for a while, and then fire a heavy beam down it. Shooting them down
 // stops that, but doesn't win a fight: only ships count. Nobody flies them, and nothing pushes them off their way.
 
-import { FULL_TURN, degrees, fromDegrees, normAngle, radians, times, turned, turnIn, within } from '../maths/angles.ts';
+import {
+  FULL_TURN,
+  degrees,
+  fromDegrees,
+  normAngle,
+  radians,
+  turned,
+  turnIn,
+  within,
+  type Radians,
+} from '../maths/angles.ts';
 import { drain } from '../maths/curves.ts';
-import { courseOf } from './motion.ts';
+import { courseOf, turnToward } from './motion.ts';
 import { makeRng } from '../maths/util.ts';
 import { Ray } from './ray.ts';
 import { cos, sin } from '../maths/trig.ts';
@@ -13,7 +23,7 @@ import { shootAlong } from './beams.ts';
 import { placeInOrbit } from './launch.ts';
 import { clearLength, isCloaked, isWhole, NOBODY } from './common.ts';
 import type { World } from './sim.ts';
-import type { EveryField, Mine, Part, Platform, Transport } from './entities.ts';
+import type { EveryField, Mine, Part, Platform, Ship, Transport } from './entities.ts';
 import type { PlatformConfig } from '../config/types.ts';
 
 /** Platforms for one side of a fight. */
@@ -120,17 +130,15 @@ export const aimingLine = (world: World, p: Platform): Ray =>
 /** On its way up or down it turns its nose the way it goes. */
 function faceWay(p: Platform, dt: number): void {
   if (!p.vx && !p.vy) return;
-  const off = normAngle(courseOf(p) - p.angle),
-    most = turnIn(LEAN, dt);
-  p.angle = turned(p.angle, within(off, most) ? off : times(most, Math.sign(off)));
+  p.angle = turnToward(p.angle, courseOf(p), turnIn(LEAN, dt));
 }
 
-export function updatePlatforms(world: World): void {
+/** Every platform goes on round its orbit, turns its gun on an enemy, aims and fires. */
+export function orbitAndFirePlatforms(world: World): void {
   const { dt } = world;
   for (const p of world.platforms) {
     if (!p.alive) continue;
-    p.orbit = turned(p.orbit, turnIn(p.spec.orbitSpeed, dt));
-    placeInOrbit(world, p);
+    goRound(world, p);
     if (!isWhole(p)) {
       p.aim = 0;
       faceWay(p, dt);
@@ -142,26 +150,40 @@ export function updatePlatforms(world: World): void {
       p.aim = 0;
       continue;
     }
-    const off = normAngle(world.arena.bearing(p, foe) - p.angle),
-      most = turnIn(p.aim > 0 ? p.spec.aimTurnRate : p.spec.turnRate, dt);
-    p.angle = turned(p.angle, within(off, most) ? off : times(most, Math.sign(off)));
-    if (p.aim > 0) {
-      p.aim = drain(p.aim, dt);
-      if (p.aim > 0) continue;
-      p.rest = p.spec.restSeconds;
-      const { damage, range, width, color } = p.spec;
-      shootAlong(world, p, { damage, range, width, color, look: 'ion', pierces: false }, aimingLine(world, p), p.angle);
-      continue;
-    }
-    p.rest = drain(p.rest, dt);
-    if (
-      p.rest <= 0 &&
-      within(off, ON_TARGET) &&
-      world.arena.distance(p, foe) < p.spec.range &&
-      reachOf(world, p) > world.arena.distance(p, foe) - foe.r - p.r /* (from the muzzle) */
-    )
-      p.aim = p.spec.aimSeconds;
+    const off = turnGun(world, p, foe);
+    if (p.aim > 0) holdAim(world, p);
+    else restThenAim(world, p, foe, off);
   }
+}
+
+function goRound(world: World, p: Platform): void {
+  p.orbit = turned(p.orbit, turnIn(p.spec.orbitSpeed, world.dt));
+  placeInOrbit(world, p);
+}
+
+/** Turn the gun toward an enemy, slower while it aims. Returns how far off it was. */
+function turnGun(world: World, p: Platform, foe: Ship): Radians {
+  const want = world.arena.bearing(p, foe),
+    off = normAngle(want - p.angle);
+  p.angle = turnToward(p.angle, want, turnIn(p.aim > 0 ? p.spec.aimTurnRate : p.spec.turnRate, world.dt));
+  return off;
+}
+
+/** The aiming line shows for a while, and then the beam goes down it. */
+function holdAim(world: World, p: Platform): void {
+  p.aim = drain(p.aim, world.dt);
+  if (p.aim > 0) return;
+  p.rest = p.spec.restSeconds;
+  const { damage, range, width, color } = p.spec;
+  shootAlong(world, p, { damage, range, width, color, look: 'ion', pierces: false }, aimingLine(world, p), p.angle);
+}
+
+/** Once rested, on target and within reach of the enemy, it starts to aim. `off`: how far its gun was from the enemy. */
+function restThenAim(world: World, p: Platform, foe: Ship, off: Radians): void {
+  p.rest = drain(p.rest, world.dt);
+  if (p.rest > 0 || !within(off, ON_TARGET)) return;
+  const d = world.arena.distance(p, foe);
+  if (d < p.spec.range && reachOf(world, p) > d - foe.r - p.r /* (from the muzzle) */) p.aim = p.spec.aimSeconds;
 }
 
 /** Those that are all there: not rising or falling (src/sim/new-body.ts). */

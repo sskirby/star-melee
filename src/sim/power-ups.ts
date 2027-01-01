@@ -16,6 +16,7 @@ import type { EveryField, PowerUp, Point, Ship } from './entities.ts';
 import { pullPerDistance } from './motion.ts';
 import { hypot } from '../maths/trig.ts';
 import { isWhole } from './common.ts';
+import { drawByWeight } from '../maths/util.ts';
 
 /** Places round the orbit to choose from: the one nearest to being as far from one ship as from the other is taken. */
 const PLACES = 32;
@@ -33,34 +34,48 @@ export function updatePowerUps(world: World): void {
     { dt } = world;
   for (const p of world.powerUps) {
     if (!p.alive || p.held) continue; // a claw has brought it home, or is about to (src/sim/claw.ts)
-    easePull(world, p);
-    world.integrate(p, true);
-    const whole = isWhole(p);
-    if (whole) drawIn(world, p);
-    if (!whole) {
-      p.presence = cfg.arrivalSeconds > 0 ? Math.min(1, p.presence + dt / cfg.arrivalSeconds) : 1;
-    } else {
-      const taker = whoTakes(world, p);
-      if (taker) {
-        take(world, p, taker);
-        continue;
-      }
-      p.t -= dt;
-    }
-    if (p.t <= 0 || !world.clearOfBodies(p, p.r)) {
-      p.alive = false;
-      world.emit({ type: 'powerUp', phase: 'gone', x: p.x, y: p.y, color: p.what.color });
-    }
+    driftPowerUp(world, p);
   }
-  const gone = world.powerUps.filter((p) => !p.alive);
-  if (gone.length) world.powerUps = world.powerUps.filter((p) => p.alive);
-  if (gone.some((p) => !p.sent)) {
-    world.powerUpTimer = powerUpWait(world);
-  }
+  if (clearGone(world)) world.powerUpTimer = powerUpWait(world);
   // (Once a ship is lost there is nothing left to fight over.)
   if (!cfg.enabled || world.powerUps.some((p) => !p.sent) || world.endTimer !== null) return;
   world.powerUpTimer -= dt;
   if (world.powerUpTimer <= 0) spawnPowerUp(world);
+}
+
+/** A power-up flies on for a step: still arriving, or there for the taking until its time is up. */
+function driftPowerUp(world: World, p: PowerUp): void {
+  easePull(world, p);
+  world.integrate(p, true);
+  const whole = isWhole(p);
+  if (whole) drawIn(world, p);
+  if (!whole) {
+    arrive(world, p);
+  } else {
+    const taker = whoTakes(world, p);
+    if (taker) {
+      take(world, p, taker);
+      return;
+    }
+    p.t -= world.dt;
+  }
+  if (p.t <= 0 || !world.clearOfBodies(p, p.r)) {
+    p.alive = false;
+    world.emit({ type: 'powerUp', phase: 'gone', x: p.x, y: p.y, color: p.what.color });
+  }
+}
+
+/** One that is on its way in is a step further there. */
+function arrive(world: World, p: PowerUp): void {
+  const { arrivalSeconds } = world.game.powerUps;
+  p.presence = arrivalSeconds > 0 ? Math.min(1, p.presence + world.dt / arrivalSeconds) : 1;
+}
+
+/** Take the ones that are gone off the list. True if one of them was the world's own, so that the wait for the next starts. */
+function clearGone(world: World): boolean {
+  const gone = world.powerUps.filter((p) => !p.alive);
+  if (gone.length) world.powerUps = world.powerUps.filter((p) => p.alive);
+  return gone.some((p) => !p.sent);
 }
 
 /**
@@ -144,10 +159,8 @@ export function spawnPowerUp(world: World, what: PowerUpKind | null = rollKind(w
 
 function rollKind(world: World): PowerUpKind | null {
   const { kinds } = world.game.powerUps;
-  const total = kinds.reduce((sum, k) => sum + k.weight, 0);
-  if (!(total > 0)) return null;
-  let roll = world.rng() * total;
-  return kinds.find((k) => (roll -= k.weight) < 0) ?? kinds.findLast((k) => k.weight > 0)!;
+  const given = kinds.filter((k) => k.weight > 0);
+  return given.length ? drawByWeight(world.rng, given, (k) => k.weight) : null;
 }
 
 /** Somewhere `distance` from the central body, about as far from every ship, and not on a singularity (if there is anywhere else). */

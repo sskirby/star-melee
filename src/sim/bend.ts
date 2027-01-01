@@ -21,13 +21,9 @@ const ORBIT = 0.25;
 /** Once a rock's velocity is this close to the new one it is let go. */
 const THERE = 4;
 
-/** The rocks start to go over to this field. A belt turns the way most of them go round the body already, or those would have to stop and turn back, and fall in. */
+/** The rocks start to go over to this field. */
 export function bendTo(world: World, field: AsteroidField): void {
-  const around = world.asteroids.reduce((sum, a) => sum + Math.sign(wayRound(world, a).along), 0);
-  world.theme = {
-    ...world.theme,
-    asteroidField: field.layout === 'belt' && around ? { ...field, turn: around > 0 ? 1 : -1 } : field,
-  };
+  world.theme = { ...world.theme, asteroidField: turnedWithRocks(world, field) };
   world.bendingSince = null;
   for (const a of world.asteroids) {
     if (a.sent) continue;
@@ -35,6 +31,12 @@ export function bendTo(world: World, field: AsteroidField): void {
     world.bendingSince = world.time;
     a.lapped = undefined; // (or a rock of a shower would leave a belt)
   }
+}
+
+/** A belt turns the way most rocks go round the body already, or those would have to stop and turn back, and fall in. */
+function turnedWithRocks(world: World, field: AsteroidField): AsteroidField {
+  const around = world.asteroids.reduce((sum, a) => sum + Math.sign(wayRound(world, a).along), 0);
+  return field.layout === 'belt' && around ? { ...field, turn: around > 0 ? 1 : -1 } : field;
 }
 
 /** How fast a rock goes round the body (above 0: counter-clockwise) and away from it. */
@@ -56,7 +58,8 @@ export function isCircling(world: World, a: Asteroid, GM: number): boolean {
 export const waveReach = ({ bendingSince, time, game }: World): number | null =>
   bendingSince === null ? null : (time - bendingSince) * game.asteroids.bend.waveSpeed;
 
-export function updateBend(world: World): void {
+/** A step of the wave: the rocks that it has passed are steered toward their new way. */
+export function bendRocks(world: World): void {
   const reach = waveReach(world);
   if (reach === null) return;
   const { arena, centralBody: body, dt } = world,
@@ -71,20 +74,25 @@ export function updateBend(world: World): void {
     }
     left = true;
     if (a.leaving || arena.distance(body, a) > reach || staysInOrbit(world, a)) continue;
-    const to = velocityIn(world, a),
-      x = to.vx - a.vx,
-      y = to.vy - a.vy,
-      off = hypot(x, y);
-    if (off < THERE && to.home) {
-      a.bending = undefined;
-      continue;
-    }
-    const step = off > 0 ? Math.min(most, off * EAGER * dt) / off : 0;
-    a.vx += x * step;
-    a.vy += y * step;
+    steerRock(world, a, most);
   }
   // (The wave is seen until it has been everywhere.)
   if (!left && reach > arena.farthest) world.bendingSince = null;
+}
+
+/** A rock turns toward the velocity it should have, by at most `most`, and is let go once it is where it belongs. */
+function steerRock(world: World, a: Asteroid, most: number): void {
+  const to = velocityIn(world, a),
+    x = to.vx - a.vx,
+    y = to.vy - a.vy,
+    off = hypot(x, y);
+  if (off < THERE && to.home) {
+    a.bending = undefined;
+    return;
+  }
+  const step = off > 0 ? Math.min(most, off * EAGER * world.dt) / off : 0;
+  a.vx += x * step;
+  a.vy += y * step;
 }
 
 /** Whether a rock that is to leave its belt had better go round further first. */

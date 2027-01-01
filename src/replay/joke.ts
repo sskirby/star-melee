@@ -51,9 +51,9 @@ export function joke(loss: Loss, cfg: JokesConfig, seed: number, n = 0): string 
   const line = pickLine(cfg[crash.what === 'singularity' ? 'centralBody' : crash.what], n, seed);
   if (line === undefined) return null;
   const body = crash.what === 'singularity' ? SINGULARITY : loss.body;
-  const capital = line.replace(
-    /(^|[.!?] )\{body\}/g,
-    (_, before: string) => before + body[0].toUpperCase() + body.slice(1),
-  ); // (it starts a sentence)
-  return filled(capital, { ship: loss.ship, body, speed: Math.round(crash.speed) });
+  return filled(startingSentences(line, body), { ship: loss.ship, body, speed: Math.round(crash.speed) });
 }
+
+/** The line with `{body}` already filled in where it starts a sentence, with a capital. */
+const startingSentences = (line: string, body: string): string =>
+  line.replace(/(^|[.!?] )\{body\}/g, (_, before: string) => before + body[0].toUpperCase() + body.slice(1));

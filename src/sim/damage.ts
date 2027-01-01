@@ -82,15 +82,13 @@ export function damageShip(
   from: HurtBy = null,
 ): void {
   if (!s.alive || amount <= 0) return;
-  if (world.held && s.side === (world.towedBy ?? convoyWonBy(world) ?? world.tasked)) return; // (it has done what it came for: nothing takes that away in the fight's last moments)
+  if (hasWon(world, s)) return; // (it has done what it came for: nothing takes that away in the fight's last moments)
   if (isGuarded(s)) {
     world.emit({ type: 'deflect', id: s.id, x, y, by });
     return;
   }
   if (!past && sideShieldStops(world, s, x, y)) {
-    const soaked = Math.min(s.sideShield!, Math.round(amount));
-    s.sideShield! -= soaked;
-    amount -= soaked;
+    amount -= soakOnSide(s, amount);
     world.emit({ type: 'deflect', id: s.id, x, y, by });
     if (Math.round(amount) <= 0) return;
   }
@@ -100,6 +98,22 @@ export function damageShip(
   world.emit({ type: 'hit', id: s.id, x, y, amount, by });
   if (s.cloak > 0) decloak(world, s);
   if (s.crew > 0) return;
+  loseLastCrew(world, s, crash);
+}
+
+/** Is the fight held open with this ship's side as the one that has done its task? */
+const hasWon = (world: World, s: Ship): boolean =>
+  world.held && s.side === (world.towedBy ?? convoyWonBy(world) ?? world.tasked);
+
+/** The shield on a side takes as much of a hit as it has left. Says how much that was. */
+function soakOnSide(s: Ship, amount: number): number {
+  const soaked = Math.min(s.sideShield!, Math.round(amount));
+  s.sideShield! -= soaked;
+  return soaked;
+}
+
+/** A ship with no crew left is destroyed: at once or, while things happen together, once all have had their go. */
+function loseLastCrew(world: World, s: Ship, crash: Ship['crashedInto']): void {
   world.turns?.wrecks.add(s);
   if (world.spares) {
     world.spared = true;
@@ -209,22 +223,25 @@ export function destroyAsteroid(world: World, a: Asteroid, canSplit: boolean): v
     vy: a.vy,
   });
   const cfg = world.game.asteroids;
-  if (canSplit && a.r >= cfg.splitMinRadius && cfg.fragments > 0) {
-    const n = cfg.fragments;
-    const r = a.r * Math.sqrt(1 / n) * 0.9;
-    const base = world.rng() * FULL_TURN;
-    for (let i = 0; i < n; i++) {
-      const th = radians(base + (i * FULL_TURN) / n);
-      const kick = 40 + world.rng() * 40;
-      const piece = world.spawnAsteroid({
-        r,
-        ...world.arena.pointFrom(a, th, r),
-        vx: a.vx + cos(th) * kick,
-        vy: a.vy + sin(th) * kick,
-      });
-      if (a.sent) piece.sent = true;
-      if (a.bending) piece.bending = true;
-      pieces.push(piece.id);
-    }
+  if (canSplit && a.r >= cfg.splitMinRadius && cfg.fragments > 0) breakUp(world, a, pieces);
+}
+
+/** A rock flies apart into smaller ones, all round, and their ids go into `pieces`. */
+function breakUp(world: World, a: Asteroid, pieces: number[]): void {
+  const n = world.game.asteroids.fragments;
+  const r = a.r * Math.sqrt(1 / n) * 0.9;
+  const base = world.rng() * FULL_TURN;
+  for (let i = 0; i < n; i++) {
+    const th = radians(base + (i * FULL_TURN) / n);
+    const kick = 40 + world.rng() * 40;
+    const piece = world.spawnAsteroid({
+      r,
+      ...world.arena.pointFrom(a, th, r),
+      vx: a.vx + cos(th) * kick,
+      vy: a.vy + sin(th) * kick,
+    });
+    if (a.sent) piece.sent = true;
+    if (a.bending) piece.bending = true;
+    pieces.push(piece.id);
   }
 }

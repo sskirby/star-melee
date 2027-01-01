@@ -75,21 +75,23 @@ class Writer {
     if (Array.isArray(value)) return value.map((v) => this.write(v));
     if (!isObject(value)) return value as Plain;
     const base = 'primary' in value && this.own.find((s) => s.id === value.id);
-    if (!base) return this.fields(value);
-    let n = this.known.get(value);
+    return base ? { $ship: this.shipNumber(value, base) } : this.fields(value);
+  }
+
+  /** The place of this ship among those written, which it gets the first time: `base` is the game's own. */
+  private shipNumber(ship: Fields, base: ShipConfig): number {
+    let n = this.known.get(ship);
     if (n === undefined) {
-      this.known.set(value, (n = this.ships.push(null) - 1));
+      this.known.set(ship, (n = this.ships.push(null) - 1));
       this.ships[n] =
-        value === (base as unknown)
+        ship === (base as unknown)
           ? { id: base.id }
           : {
               id: base.id,
-              patch: this.fields(
-                patchOf(base as unknown as Fields, { ...value, name: base.name }) as unknown as Fields,
-              ),
+              patch: this.fields(patchOf(base as unknown as Fields, { ...ship, name: base.name }) as unknown as Fields),
             };
     }
-    return { $ship: n };
+    return n;
   }
 
   private fields(value: Fields): Plain {
@@ -159,6 +161,13 @@ interface Written {
   differs?: Difference;
 }
 
+/** A ship's packed keys as a KeyLog's text, without what it asked of the match. */
+function controlsText(steps: Iterable<number>): string {
+  const log = new KeyLog();
+  for (const k of steps) log.add(k & CONTROL_BITS);
+  return log.text();
+}
+
 /** The fight as a text, or why there is none. */
 export function writeFight(
   recording: Recording,
@@ -170,11 +179,7 @@ export function writeFight(
     writer = new Writer(ships);
   const setup = writer.write({ seats: seats.map((s) => ({ ...s, name: undefined })), options, help });
   const { keys, calls, handed } = recording.taken();
-  const logs = keys.map((steps) => {
-    const log = new KeyLog();
-    for (const k of steps) log.add(k & CONTROL_BITS);
-    return log.text();
-  });
+  const logs = keys.map(controlsText);
   const written: Written = {
     seed: recording.world.seed,
     setup,
