@@ -1,6 +1,6 @@
 // Which names the shared leaderboard refuses at once: those with a word in them that is rude whatever it stands next to. The
-// game says so while a name is typed, and the service (services/leaderboard/worker.ts) looks again. A word that also has a harmless meaning isn't
-// here, as Claude judges every name before the list shows it (tools/leaderboard-names.ts). Like src/settings/player-name.ts, it needs no page.
+// game says so while a name is typed, and the service (services/leaderboard/cloudflare/worker.ts) looks again. A word that also has a harmless meaning isn't
+// here, as Claude judges every name before the list shows it (services/leaderboard/github-actions/rude-names/check.ts). Like src/settings/player-name.ts, it needs no page.
 
 import { cleanName } from '../settings/player-name.ts';
 

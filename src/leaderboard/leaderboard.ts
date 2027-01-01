@@ -1,5 +1,5 @@
 // The shared gauntlet leaderboard, as the game sees it: the list of each season, and how sending a run to it goes. The service
-// it asks is services/leaderboard/worker.ts. The game goes on as ever if that can't be reached: a run that was sent is
+// it asks is services/leaderboard/cloudflare/worker.ts. The game goes on as ever if that can't be reached: a run that was sent is
 // kept (src/leaderboard/unsent-runs.ts) and tried again, on later visits too, until it has arrived. The player can delete all
 // they sent from this browser, with the secrets it kept of them (src/leaderboard/sent-runs.ts).
 
@@ -20,7 +20,7 @@ import { namesIn, SentRuns, type SecretOfRun } from './sent-runs.ts';
 import { countEvent, reportError, reportPlayerProblem } from '../telemetry/telemetry.ts';
 import { sameRun, UnsentRuns, type Over, type UnsentRun } from './unsent-runs.ts';
 
-/** Where the service is: its name in services/leaderboard/wrangler.json, at the account's address. */
+/** Where the service is: its name in services/leaderboard/cloudflare/wrangler.json, at the account's address. */
 export const LEADERBOARD_URL = 'https://star-melee-leaderboard.sskirby-melee.workers.dev/runs';
 /** How long to wait for an answer. */
 const GIVE_UP_MS = 15_000;
@@ -36,7 +36,7 @@ const TOLD_MS = 6_000;
 const OLD_LIST_MS = 90_000;
 /** After this many failed tries, the player gets a button. */
 export const TRIES_ALONE = 3;
-/** The leaderboard refuses runs of a release that was replaced longer ago than this (OLD_RELEASE_DAYS, tools/leaderboard.ts). */
+/** The leaderboard refuses runs of a release that was replaced longer ago than this (OLD_RELEASE_DAYS, services/leaderboard/github-actions/runs.ts). */
 const TOO_OLD_MS = 7 * 24 * 60 * 60_000;
 
 /** How sending the run on screen goes: not sent, on its way, taken, or why it wasn't ('down': no answer that makes sense; 'nameless': there was no name to send it under). */

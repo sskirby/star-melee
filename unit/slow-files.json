@@ -54,7 +54,7 @@
  "integration/campaign/fleet.test.ts": 6,
  "unit/tools/pr.test.ts": 6,
  "unit/src/render/models/place-models.test.ts": 6,
- "unit/evals/run.test.ts": 6,
+ "unit/services/leaderboard/github-actions/rude-names/evals/run.test.ts": 6,
  "integration/melee/screens.test.ts": 6,
  "unit/src/campaign/saved-campaign.test.ts": 6,
  "integration/match/results.test.ts": 6,

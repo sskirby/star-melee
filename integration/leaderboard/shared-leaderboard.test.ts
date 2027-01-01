@@ -1,4 +1,4 @@
-// The shared leaderboard on the gauntlet's screens (src/leaderboard/leaderboard.ts, src/gauntlet/ui/gauntlet-ui.tsx), in the real game. (Its service: unit/services/leaderboard/worker.test.ts.)
+// The shared leaderboard on the gauntlet's screens (src/leaderboard/leaderboard.ts, src/gauntlet/ui/gauntlet-ui.tsx), in the real game. (Its service: unit/services/leaderboard/cloudflare/worker.test.ts.)
 import { afterEach, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { clearReports, errors, logs } from '../../unit/src/telemetry/fakes/reports.ts'; // (first: see there)

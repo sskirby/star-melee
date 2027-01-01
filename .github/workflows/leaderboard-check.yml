@@ -3,12 +3,14 @@ name: Check the leaderboard's runs
 # Plays the gauntlet runs that players sent again, each with the release it was played on, and puts those that came to
 # the same points on the shared leaderboard (services/leaderboard/README.md). Does nothing until the account is set up (services/README.md).
 #
+# Its code: services/leaderboard/github-actions/, and for the names rude-names/ in there.
+#
 # Three jobs, because the runs come from strangers: `replay` works on them and never has the token, and the two that
 # have it never play a run. The check is red only when something is wrong with the check: a run
 # whose replay breaks down is saved as such, and the owner hears of both through Sentry.
 #
 # `save` also has Claude judge the names of the runs it puts on the list, and new ones that players chose. Claude knows this job by
-# the token that GitHub gives it, as in evals.yml, and it has a service account and a workspace of its own. If Claude can't be asked, the
+# the token that GitHub gives it, as in leaderboard-rude-names-evals.yml, and it has a service account and a workspace of its own. If Claude can't be asked, the
 # runs go on the list all the same.
 
 on:
@@ -35,7 +37,7 @@ jobs:
       - uses: jdx/mise-action@c37c93293d6b742fc901e1406b8f764f6fb19dac # v2.4.4: Node version from mise.toml
         with: { version: 2026.12.11 }
       - id: fetch
-        run: node tools/leaderboard.ts fetch runs.json
+        run: node services/leaderboard/github-actions/runs.ts fetch runs.json
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
@@ -50,7 +52,7 @@ jobs:
     needs: fetch
     if: needs.fetch.outputs.runs != '0'
     runs-on: ubuntu-latest
-    timeout-minutes: 90 # (tools/leaderboard.ts starts no replay after 40)
+    timeout-minutes: 90 # (services/leaderboard/github-actions/runs.ts starts no replay after 40)
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -62,7 +64,7 @@ jobs:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: runs
-      - run: node tools/leaderboard.ts replay runs.json verdicts.json
+      - run: node services/leaderboard/github-actions/runs.ts replay runs.json verdicts.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: verdicts
@@ -88,18 +90,21 @@ jobs:
           name: verdicts
       # The names first, so that nobody sees a rude one. Whatever goes wrong with them holds up no run.
       - id: names
+        name: 'rude-names: settle the names that were judged before'
         continue-on-error: true
         timeout-minutes: 1
-        run: node tools/leaderboard-names.ts known verdicts.json
+        run: node services/leaderboard/github-actions/rude-names/check.ts known verdicts.json
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
       - id: library
+        name: 'rude-names: install the library that asks Claude'
         if: steps.names.outcome == 'success' && steps.names.outputs.left != '0'
         continue-on-error: true
         timeout-minutes: 2
         run: npm ci --ignore-scripts
       - id: ask
+        name: 'rude-names: ask Claude about the others'
         if: steps.library.outcome == 'success'
         continue-on-error: true
         timeout-minutes: 3
@@ -118,16 +123,17 @@ jobs:
           curl -sSf --retry 3 -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://api.anthropic.com" |
             jq -er .value > "$ANTHROPIC_IDENTITY_TOKEN_FILE"
           echo "::add-mask::$(cat "$ANTHROPIC_IDENTITY_TOKEN_FILE")" # (or an error that repeats it would show it in this log)
-          node tools/leaderboard-names.ts ask verdicts.json
+          node services/leaderboard/github-actions/rude-names/check.ts ask verdicts.json
       - if: contains(steps.*.outcome, 'failure')
+        name: 'rude-names: tell the owner if that went wrong'
         continue-on-error: true
         timeout-minutes: 1
-        run: node tools/leaderboard-names.ts failed verdicts.json
+        run: node services/leaderboard/github-actions/rude-names/check.ts failed verdicts.json
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
       - if: needs.fetch.outputs.runs != '0'
-        run: node tools/leaderboard.ts save verdicts.json
+        run: node services/leaderboard/github-actions/runs.ts save verdicts.json
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
@@ -141,4 +147,4 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: jdx/mise-action@c37c93293d6b742fc901e1406b8f764f6fb19dac # v2.4.4: Node version from mise.toml
         with: { version: 2026.12.11 }
-      - run: node tools/leaderboard.ts failed
+      - run: node services/leaderboard/github-actions/runs.ts failed

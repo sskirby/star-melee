@@ -1,5 +1,5 @@
 // The shared lists of runs of two in the real game: their menu, today's run for two, and what is sent, renamed and deleted, at one keyboard and online.
-// (That a run comes to the same when it is played again: coop-replay.test.ts. The service: unit/services/leaderboard/worker.two-players.test.ts.)
+// (That a run comes to the same when it is played again: coop-replay.test.ts. The service: unit/services/leaderboard/cloudflare/worker.two-players.test.ts.)
 import { clearReports, counted } from '../../unit/src/telemetry/fakes/reports.ts'; // (first: see there)
 import { afterEach, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';

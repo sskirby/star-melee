@@ -1,5 +1,5 @@
 // The daily run, as the game sees it: what everyone flies today, and the lists of the last days. The leaderboard's
-// service draws the runs and says which day it is (services/leaderboard/worker.ts), so a player's clock may be wrong.
+// service draws the runs and says which day it is (services/leaderboard/cloudflare/worker.ts), so a player's clock may be wrong.
 
 import { firstKept, type DayRun } from './day.ts';
 import {

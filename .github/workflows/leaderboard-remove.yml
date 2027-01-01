@@ -1,6 +1,7 @@
 name: Remove a leaderboard entry
 
 # Takes an entry off the shared gauntlet leaderboard: Run workflow, with the name and points as the list shows them.
+# Its code: services/leaderboard/github-actions/runs.ts.
 
 on:
   workflow_dispatch:
@@ -24,7 +25,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: jdx/mise-action@c37c93293d6b742fc901e1406b8f764f6fb19dac # v2.4.4: Node version from mise.toml
         with: { version: 2026.12.11 }
-      - run: node tools/leaderboard.ts remove
+      - run: node services/leaderboard/github-actions/runs.ts remove
         env: # (Not the name and points, as anyone can read the log: the command gets them from GitHub's file on what started it.)
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}

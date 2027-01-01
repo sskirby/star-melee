@@ -4,7 +4,7 @@
 import { counted } from '../../maths/util.ts';
 import { useState, type ComponentProps, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { unpacked, type PackedTotals, type Totals } from '../../../services/usage/totals.ts';
+import { unpacked, type PackedTotals, type Totals } from '../../../services/usage/cloudflare/totals.ts';
 import { loadConfig } from '../../config/config.ts';
 import { readShipped } from '../../config/shipped-config.ts';
 import { browserStorage, forget, keep } from '../../browser/storage.ts';

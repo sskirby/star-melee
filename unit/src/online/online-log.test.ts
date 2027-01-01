@@ -1,5 +1,5 @@
 // What the browsers in an online room tell the usage service of how it goes (src/online/online-log.ts), and that a game that is stuck is reported.
-// How it is sent: unit/src/app/usage-sender.test.ts. That the service keeps it: unit/services/usage/worker.test.ts.
+// How it is sent: unit/src/app/usage-sender.test.ts. That the service keeps it: unit/services/usage/cloudflare/worker.test.ts.
 import '../../support/chance.ts';
 import { clearReports, counted, errors } from '../telemetry/fakes/reports.ts'; // (first: see there)
 import { beforeEach, test } from 'node:test';

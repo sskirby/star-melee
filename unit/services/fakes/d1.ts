@@ -1,9 +1,12 @@
 // Cloudflare's D1 database for the unit tests: SQLite, which it is too, with the tables of one of our services.
 import { readdirSync, readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import type { Database } from '../../../services/leaderboard/worker.ts';
-import type { Database as UsageDatabase, Statement as UsageStatement } from '../../../services/usage/worker.ts';
-import type { Query } from '../../../tools/cloudflare.ts';
+import type { Database } from '../../../services/leaderboard/cloudflare/worker.ts';
+import type {
+  Database as UsageDatabase,
+  Statement as UsageStatement,
+} from '../../../services/usage/cloudflare/worker.ts';
+import type { Query } from '../../../services/shared/cloudflare.ts';
 
 /** What is done to a database before a migration. */
 interface Earlier {
@@ -14,7 +17,7 @@ interface Earlier {
 /** An empty database of the service in this folder of services/, and as GitHub's jobs ask it (`query`). */
 function tables(folder: string, earlier: Earlier = {}): { sqlite: DatabaseSync; query: Query } {
   const sqlite = new DatabaseSync(':memory:'),
-    migrations = new URL(`../../../services/${folder}/migrations/`, import.meta.url);
+    migrations = new URL(`../../../services/${folder}/cloudflare/migrations/`, import.meta.url);
   for (const file of readdirSync(migrations).sort()) {
     if (file === earlier.before) sqlite.exec(earlier.sql!);
     sqlite.exec(readFileSync(new URL(file, migrations), 'utf8'));

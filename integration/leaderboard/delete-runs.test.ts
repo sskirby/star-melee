@@ -1,5 +1,5 @@
 // Deleting the runs that were sent to the shared leaderboard from this browser (src/leaderboard/sent-runs.ts, src/leaderboard/leaderboard.ts,
-// src/gauntlet/ui/gauntlet-ui.tsx). What the service does then: unit/services/leaderboard/worker.test.ts. Holding the button: e2e/gauntlet/gauntlet.spec.ts.
+// src/gauntlet/ui/gauntlet-ui.tsx). What the service does then: unit/services/leaderboard/cloudflare/worker.test.ts. Holding the button: e2e/gauntlet/gauntlet.spec.ts.
 import { clearReports, counted, errors, logs } from '../../unit/src/telemetry/fakes/reports.ts'; // (first: see there)
 import { afterEach, beforeEach, mock, test } from 'node:test';
 import assert from 'node:assert/strict';
