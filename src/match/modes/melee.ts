@@ -114,11 +114,11 @@ export class MeleeMode extends GameMode {
   get grounded(): boolean {
     const { game } = this,
       { world } = game;
-    return this.on && !game.online && game.state === 'playing' && !!world && this.allOut(world);
+    return this.on && !game.online && game.state === 'playing' && !!world && this.haveAllLost(world);
   }
 
   /** Whether there is anyone who flies here, and none of them has a ship left. */
-  private allOut(world: World): boolean {
+  private haveAllLost(world: World): boolean {
     const here = this.game.playersHere();
     return here.length > 0 && here.every((i) => isOut(world, world.ships[i]));
   }
@@ -180,7 +180,7 @@ export class MeleeMode extends GameMode {
     if (!online || online.me === 0) this.countEnding(world); // (once for everyone who plays online)
     super.fightOver(result);
     // (Enter was offered to go to this result: one meant for that may come just after, or once too often.)
-    if (!online && this.allOut(world)) game.resultGrace = DIALOG_GRACE_SECONDS;
+    if (!online && this.haveAllLost(world)) game.resultGrace = DIALOG_GRACE_SECONDS;
   }
 
   /** Count how the mission or the goal went. */

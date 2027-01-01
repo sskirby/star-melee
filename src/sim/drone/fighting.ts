@@ -7,7 +7,7 @@ import { aimAgainstDrift, courseOf, setCourse, speedOf, speedToward, turnToward 
 import { isCloaked, isExposed, isLoose, paceOf } from '../world/bodies.ts';
 import type { Drone, Projectile, SolidBody, Target } from '../world/entities.ts';
 import type { World } from '../world/world.ts';
-import { quarryOf } from '../ship/targets.ts';
+import { homingTargetOf } from '../ship/targets.ts';
 import { spawnProjectile } from '../projectile/projectile.ts';
 import { circling, clearOfSolidBody, roundSolidBodies } from './flying.ts';
 
@@ -73,7 +73,7 @@ export function guard(world: World, d: Drone): void {
     turn = turnIn(d.ab.turnRate, world.dt);
   const heading =
     clearOfSolidBody(world, d, speed) ?? turnToward(courseOf(d), roundSolidBodies(world, d, tx, ty), turn);
-  const threat = nearestThreat(world, d) ?? quarryOf(world, home, d);
+  const threat = nearestThreat(world, d) ?? homingTargetOf(world, home, d);
   if (threat && !isCloaked(threat)) shootAt(world, d, threat, { lead: true });
   setCourse(d, heading, speed);
   d.angle = heading;

@@ -87,13 +87,13 @@ export function offerMods(c: Campaign, count = 1): boolean {
     rng = c.rngFor(MOD_SEED + (state.modDraws ?? 0));
   state.modDraws = (state.modDraws ?? 0) + 1;
   for (let i = 0; i < count && hasModsToOffer(c); i++) {
-    const drawn = drawModOffer(c, rng);
+    const drawn = rollModOffer(c, rng);
     (state.modOffers ??= []).push(drawn);
   }
   return count > 0 && !!state.modOffers?.length;
 }
 /** The mods (ids) of one offer, and one more than there is to pick from, in case one of them is of no use by then. */
-function drawModOffer(c: Campaign, rng: Rng): string[] {
+function rollModOffer(c: Campaign, rng: Rng): string[] {
   const { choices } = c.rules.arkMods,
     all = shuffled(openMods(c), rng),
     open = all.filter((m) => !m.rare),

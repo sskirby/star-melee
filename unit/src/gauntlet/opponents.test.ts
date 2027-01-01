@@ -1,7 +1,7 @@
 import '../../support/chance.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { drawPairs } from '../../../src/gauntlet/opponents.ts';
+import { rollPairs } from '../../../src/gauntlet/opponents.ts';
 import { makeRng } from '../../../src/maths/util.ts';
 
 const SHIPS = Array.from({ length: 12 }, (_, i) => ({ id: `ship ${i}`, score: 10 + Math.floor(i / 4) }));
@@ -9,7 +9,7 @@ const FIGHTS = [10, 11, 12].map((score) => ({ score: [score, score] as [number, 
 
 /** Who comes for the players of ships 0 and 5, as chance has it in twenty runs. */
 const MINE = [SHIPS[0], SHIPS[5]];
-const RUNS = Array.from({ length: 20 }, (_, seed) => drawPairs(MINE, SHIPS, FIGHTS, makeRng(seed)));
+const RUNS = Array.from({ length: 20 }, (_, seed) => rollPairs(MINE, SHIPS, FIGHTS, makeRng(seed)));
 
 test('a run of two brings two ships with the right score to each fight', () => {
   for (const pairs of RUNS)

@@ -7,8 +7,8 @@
 
 import { GauntletRun, parseRuns, withRun, type Offer, type RunConfig, type RunRecord } from './gauntlet.ts';
 import { stopFight, type StopFight } from './gauntlet-fights.ts';
-import { drawAces, drawMap, type GauntletMap, type Stop } from './gauntlet-map.ts';
-import { drawPairs } from './opponents.ts';
+import { rollAces, rollMap, type GauntletMap, type Stop } from './gauntlet-map.ts';
+import { rollPairs } from './opponents.ts';
 import { AIPilot } from '../ai/ai.ts';
 import type { World } from '../sim/world/world.ts';
 import { makeRng, hashText } from '../maths/util.ts';
@@ -55,7 +55,7 @@ export class CoopRun {
   readonly wingman: Skill | undefined;
   private readonly config: RunConfig;
 
-  /** `pairs`: who comes, two to a fight, if that is settled already (the run of a day). Otherwise they are drawn (drawPairs). */
+  /** `pairs`: who comes, two to a fight, if that is settled already (the run of a day). Otherwise they are rolled (rollPairs). */
   constructor(
     [a, b]: readonly ShipConfig[],
     config: RunConfig,
@@ -65,10 +65,10 @@ export class CoopRun {
     const { ships, gauntlet: rules } = config;
     this.config = config;
     this.wingman = wingman;
-    pairs ??= drawPairs([a, b], ships, rules.fights, makeRng(seed >>> 0));
+    pairs ??= rollPairs([a, b], ships, rules.fights, makeRng(seed >>> 0));
     const fights = rules.fights.slice(0, pairs.length / 2), // (as in a run of one: GauntletRun)
-      map = drawMap({ ...rules, fights }, seed >>> 0),
-      aces = drawAces(ships, { fights }, [a, b, ...pairs], seed >>> 0, 2);
+      map = rollMap({ ...rules, fights }, seed >>> 0),
+      aces = rollAces(ships, { fights }, [a, b, ...pairs], seed >>> 0, 2);
     // (The seeds differ, or both would be offered the same.)
     const run = (ship: ShipConfig, i: number) =>
       new GauntletRun(
@@ -165,14 +165,14 @@ export class CoopRun {
   }
 
   /** The fight is over, with this much crew left on each player's ship: 0 if it is lost. With both lost the run is, even if they took the others along. `failed`: their mission. */
-  record(crewLeft: readonly number[], { failed }: { failed?: boolean } = {}): void {
+  finishFight(crewLeft: readonly number[], { failed }: { failed?: boolean } = {}): void {
     if (this.over || this.choosing) return;
     const lost = this.runs.map((_, i) => crewLeft[i] <= 0),
       all = lost.every(Boolean);
     this.towed = lost.map((gone) => gone && !all);
     this.runs.forEach((r, i) => {
       const towed = this.towed[i];
-      r.record(towed ? crewOnceTowed(r) : crewLeft[i], { failed, towed });
+      r.finishFight(towed ? crewOnceTowed(r) : crewLeft[i], { failed, towed });
     });
   }
 
@@ -205,7 +205,7 @@ export class CoopRun {
     this.picked[i] = null;
   }
 
-  /** Each gets what they have settled on, once both have: which those were. Of two ways it is one, drawn by the seed: the same on every screen. Null before that. */
+  /** Each gets what they have settled on, once both have: which those were. Of two ways it is one, rolled by the seed: the same on every screen. Null before that. */
   take(): [number, number] | null {
     const [a, b] = this.picked;
     if (a === null || b === null) return null;

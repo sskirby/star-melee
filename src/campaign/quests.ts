@@ -149,7 +149,7 @@ const hasPrize = (c: Campaign, card: CampaignQuest): boolean => {
 const needsTarget = (card: CampaignQuest): boolean => gifts(card).some((g) => g.weakens);
 
 /** The quest that a call the ark has just come to is about: one that nobody has called for yet. Undefined if there is none left. */
-export function drawQuest(c: Campaign): Call | undefined {
+export function rollQuest(c: Campaign): Call | undefined {
   const { state, rules } = c,
     used = [...(state.called ?? []), ...state.places.map((p) => p.quest?.id)];
   const card = c.shuffle(
@@ -159,7 +159,7 @@ export function drawQuest(c: Campaign): Call | undefined {
     QUEST_SEED,
   )[0];
   if (!card) return undefined;
-  const ship = drawShip(c, card),
+  const ship = rollShip(c, card),
     target = needsTarget(card) ? targetOf(c) : undefined;
   return {
     id: card.id,
@@ -202,7 +202,7 @@ function hasShip(c: Campaign, { ship, score }: CampaignQuest): boolean {
 }
 
 /** That ship (id). */
-function drawShip(c: Campaign, { ship, score }: CampaignQuest): string | undefined {
+function rollShip(c: Campaign, { ship, score }: CampaignQuest): string | undefined {
   if (ship === 'lost') return c.state.wrecked!.at(-1);
   return ship === 'new' ? c.shuffle(c.newShips(score), QUEST_SEED)[0].id : ship;
 }
@@ -240,14 +240,14 @@ function begin(c: Campaign, q: QuestState): void {
     q.until += hold; // (the steps after it have the time that was left)
   }
   if (go) {
-    q.at = drawSpot(c, q, go);
+    q.at = rollSpot(c, q, go);
     if (go.terrain) c.uncover(q.at);
-  } else if (track) hideSignal(c, q, drawSpot(c, q, track));
-  if (fight) q.guards = c.drawGuards(guardsNow(c, q), QUEST_SEED);
+  } else if (track) hideSignal(c, q, rollSpot(c, q, track));
+  if (fight) q.guards = c.rollGuards(guardsNow(c, q), QUEST_SEED);
 }
 
 /** Where a step goes on: on a free hex, or the nearest with the right terrain, as far from the ark as it says, or else as near to that as there is. */
-function drawSpot(
+function rollSpot(
   c: Campaign,
   q: QuestState,
   { distance: [least, most], terrain }: NonNullable<CampaignStep['go']>,
@@ -323,7 +323,7 @@ export const winQuest = (c: Campaign, q: QuestState): Outcome | null =>
 function nextRound(c: Campaign, q: QuestState): Outcome {
   q.won = (q.won ?? 0) + 1;
   q.entered = c.state.fleet.shift()!;
-  q.guards = c.drawGuards(guardsNow(c, q), QUEST_SEED + q.won); // (not the same ship again)
+  q.guards = c.rollGuards(guardsNow(c, q), QUEST_SEED + q.won); // (not the same ship again)
   return { ...nothing(), quests: [{ id: q.id, how: 'next', rounds: { won: q.won, of: roundsOf(c, q) } }] };
 }
 
@@ -482,10 +482,10 @@ function sendAfter(c: Campaign, q: QuestState): string | undefined {
     { chased } = cardOf(c, q.id),
     kind = rules.places.find((p) => p.id === chased!.by);
   if (!kind?.moves) return undefined;
-  const guards = kind.options.map((o) => (o.guards ? c.drawGuards(o.guards, QUEST_SEED) : [])),
-    at = drawHexToComeUp(c, q.signal ? lookAt(c, q) : q.at);
+  const guards = kind.options.map((o) => (o.guards ? c.rollGuards(o.guards, QUEST_SEED) : [])),
+    at = rollHexToComeUp(c, q.signal ? lookAt(c, q) : q.at);
   if (!at || !guards.some((g) => g.length)) return undefined;
-  const name = drawName(c, kind);
+  const name = rollName(c, kind);
   state.places.push({
     row: at.row,
     col: at.col,
@@ -500,14 +500,14 @@ function sendAfter(c: Campaign, q: QuestState): string | undefined {
   return name;
 }
 /** A free hex CHASED_FROM the ark, or as near to that as there is, and of those the one nearest to where the quest goes on (`to`). */
-function drawHexToComeUp(c: Campaign, to: Hex): Hex | undefined {
+function rollHexToComeUp(c: Campaign, to: Hex): Hex | undefined {
   const { ark } = c.state,
     off = (h: Hex) => Math.abs(hexDistance(h, ark) - CHASED_FROM);
   const open = c.freeHexes.filter((h) => !sameHex(h, ark) && !c.keepsOut(h));
   return c.shuffle(open, QUEST_SEED).sort((a, b) => off(a) - off(b) || hexDistance(a, to) - hexDistance(b, to))[0];
 }
 /** A name for another place of this kind: one that none on the map has, if there is one. */
-function drawName(c: Campaign, { id, names }: CampaignPlace): string {
+function rollName(c: Campaign, { id, names }: CampaignPlace): string {
   const taken = c.state.places.filter((p) => p.kind === id).map((p) => p.name),
     drawn = c.shuffle(names, QUEST_SEED);
   return drawn.find((n) => !taken.includes(n)) ?? drawn[0];

@@ -4,7 +4,7 @@ import { angleOf, normAngle, toRadians, turnIn } from '../../maths/angles.ts';
 import { cos, sin } from '../../maths/trig.ts';
 import type { Projectile, Target } from '../world/entities.ts';
 import type { World } from '../world/world.ts';
-import { visibleQuarry } from '../ship/targets.ts';
+import { visibleHomingTarget } from '../ship/targets.ts';
 import { loseProjectile } from './projectile.ts';
 
 /**
@@ -19,7 +19,7 @@ export function orbitProjectile(world: World, p: Projectile): void {
     return;
   }
   goRoundShip(world, p);
-  const t = visibleQuarry(world, o, p);
+  const t = visibleHomingTarget(world, o, p);
   if (t && world.arena.distance(p, t) <= p.orbit!.strikeRange) strikeAt(world, p, t);
 }
 

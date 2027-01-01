@@ -24,7 +24,7 @@ const TERRAIN_SEED = 0x7e2a;
 const CLEAR = 2;
 
 /** Lay the config's terrain around what is on the map already. */
-export function drawTerrain(
+export function rollTerrain(
   { terrain, map }: CampaignConfig,
   taken: readonly Hex[],
   ark: Hex,

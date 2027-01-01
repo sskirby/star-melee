@@ -26,8 +26,8 @@ const MAP_SEED = 0x3a97;
 /** A way leads to a stop at most this much higher or lower, if there is a choice. */
 const STEEPEST = 0.5;
 
-/** The map of a run: which kinds there are in each column is in the config, and where they lie, the ways and the missions are drawn. */
-export function drawMap({ fights, missions }: Pick<GauntletConfig, 'fights' | 'missions'>, seed: number): GauntletMap {
+/** The map of a run: which kinds there are in each column is in the config, and where they lie, the ways and the missions are rolled. */
+export function rollMap({ fights, missions }: Pick<GauntletConfig, 'fights' | 'missions'>, seed: number): GauntletMap {
   const rng = makeRng((seed ^ MAP_SEED) >>> 0),
     nextMission = missionsInTurn(missions, rng);
   const map = fights.map(({ stops = ['ship'], boss }, i) => {
@@ -68,7 +68,7 @@ function isPossible(kind: StopKind, mission: GauntletMission | undefined, isEnd:
 
 /**
  * Lay the ways from one column to the next. From the top down: after each way, the next one leaves the stop below or leads to the
- * one below, which of the two is drawn unless one is too steep. So each stop has a way to it and one that leads on, and none cross.
+ * one below, which of the two is rolled unless one is too steep. So each stop has a way to it and one that leads on, and none cross.
  */
 function lay(from: readonly Stop[], to: readonly Stop[], rng: Rng): void {
   const steep = (i: number, k: number) => Math.abs(from[i].y - to[k].y);
@@ -93,7 +93,7 @@ export function reachable(map: GauntletMap, since: number, from: number, at: num
  * The ships of the aces, `each` of them for every column: with the scores of what comes there, but none that comes in
  * another fight or is a player's own, while there are others. Drawn ship by ship, so that a new one in the game changes few of them.
  */
-export function drawAces(
+export function rollAces(
   ships: readonly ShipConfig[],
   { fights }: { fights: readonly Pick<GauntletFight, 'score'>[] },
   taken: readonly ShipConfig[],

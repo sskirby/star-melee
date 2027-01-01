@@ -60,7 +60,7 @@ test('each fight brings another ship, with a score in its range, and never your 
 const offered = (picks: number[], crew = 3) => {
   const run = start();
   return picks.map((pick) => {
-    run.record(crew);
+    run.finishFight(crew);
     const got = names(run);
     run.take(pick);
     return got;
@@ -78,7 +78,7 @@ test('the crew left changes what is offered', () => {
 test('the same seed brings the same opponents and fights, however the run is played', () => {
   const a = start(),
     b = start();
-  for (const run of [a, b]) run.record(3);
+  for (const run of [a, b]) run.finishFight(3);
   a.take(0);
   b.take(1);
   assert.deepEqual(a.opponents, b.opponents);
@@ -95,7 +95,7 @@ function fightSeeds(): number[] {
     seeds: number[] = [];
   while (!run.over) {
     seeds.push(run.fight.seed);
-    run.record(12);
+    run.finishFight(12);
     run.take(0);
   }
   return seeds;
@@ -136,7 +136,7 @@ test('your own ship comes to fight if it is the only one there is', () => {
 function hurt() {
   const run = start(talon, { crewBackPerWin: 0.25, repair: 0.5 });
   assert.equal(run.crew, 12);
-  run.record(2);
+  run.finishFight(2);
   return run;
 }
 
@@ -164,7 +164,7 @@ test('a win brings one pick only', () => {
 function wholeAgain() {
   const run = hurt();
   run.take(0);
-  run.record(11);
+  run.finishFight(11);
   return run;
 }
 
@@ -181,25 +181,25 @@ test('a ship with all its crew is offered no repair', () => {
 test('crew stolen past the full number is kept', () => {
   const leech = shipById(ships, 'mire_leech');
   const run = start(leech);
-  run.record(leech.crewMax!);
+  run.finishFight(leech.crewMax!);
   assert.equal(run.crew, leech.crewMax);
   assert.equal(run.gained.crew, 0);
 });
 
 test("less room for crew costs a ship with stolen crew no more than its new hull can't hold", () => {
   const run = start(shipById(ships, 'mire_leech'), { upgrades: [upgrade('less', { crew: 0.85 })] });
-  run.record(30);
+  run.finishFight(30);
   takeOffer(run, 'less');
   assert.deepEqual([run.ship.crew, run.ship.crewMax, run.crew], [17, 26, 26]);
 });
 
 test('losing the ship ends the run, and the points stay', () => {
   const run = start();
-  run.record(12);
+  run.finishFight(12);
   const { points } = run;
   assert.ok(points > 0);
   run.take(0);
-  run.record(0);
+  run.finishFight(0);
   assert.ok(run.over && run.lost && !run.cleared);
   assert.equal(run.points, points);
   assert.equal(run.won, 1);
@@ -210,7 +210,7 @@ test('losing the ship ends the run, and the points stay', () => {
 function allWon() {
   const run = start();
   for (let i = 0; i < gauntlet.fights.length; i++) {
-    run.record(5);
+    run.finishFight(5);
     run.take(0);
   }
   return run;
@@ -221,7 +221,7 @@ test('winning every fight clears the gauntlet', () => {
   assert.ok(run.cleared && run.over && !run.lost);
   assert.deepEqual(run.offers, []);
   const { points } = run;
-  run.record(5);
+  run.finishFight(5);
   assert.equal(run.points, points, 'nothing after the end counts');
 });
 
@@ -234,7 +234,7 @@ const worth = ({ score = 20, crew = 12, skill = 'easy' as 'easy' | 'hard', foeSc
     points: { win: 100, crewLeft: 0.5, skill: { easy: 1, normal: 2, hard: 3 } },
   };
   const run = new GauntletRun({ ...talon, score }, { ...config, ships: [foe], gauntlet: rules }, 1);
-  run.record(crew);
+  run.finishFight(crew);
   return run.points;
 };
 for (const [name, of, points] of [
@@ -258,7 +258,7 @@ function cleared() {
   const taken: string[] = [],
     offers: string[][] = [];
   while (!run.over) {
-    run.record(12);
+    run.finishFight(12);
     offers.push(names(run));
     if (run.over) break;
     taken.push(names(run)[0]);
@@ -291,7 +291,7 @@ test('the upgrades taken are built into the ship flown, not into the one picked'
 /** A run that won its first fight with this much crew left, and took an upgrade that gives it this many times the crew. */
 function withCrewTimes(times: number, left: number): GauntletRun {
   const run = start(talon, { crewBackPerWin: 0, upgrades: [upgrade('crew', { crew: times })] });
-  run.record(left);
+  run.finishFight(left);
   takeOffer(run, 'crew');
   return run;
 }
@@ -538,7 +538,7 @@ for (const [what, primary] of [
 test('a run offers none of the upgrades that would do nothing for its ship', () => {
   const bare = layer();
   const run = start(bare, { signature: 0, graft: 0, choices: 6, upgrades: gauntlet.upgrades.filter((u) => u.fit) }, 1);
-  run.record(bare.crew);
+  run.finishFight(bare.crew);
   assert.deepEqual(names(run).sort(), ['exhaust', 'ram', 'swing']);
 });
 
@@ -552,13 +552,13 @@ function beaten(ship: ShipConfig, foes: string[], rules: Partial<GauntletConfig>
     5,
     foes.map((id) => shipById(ships, id)),
   );
-  run.record(ship.crew);
+  run.finishFight(ship.crew);
   return run;
 }
 /** Take this upgrade, and win the next fight. */
 function takeAndWin(run: GauntletRun, id: string): void {
   assert.ok(takeOffer(run, id), `${id} among ${names(run)}`);
-  run.record(run.ship.crew);
+  run.finishFight(run.ship.crew);
 }
 const FOES = ['chrome_raider', 'red_marlin', 'kharr_raptor', 'umbral_weaver', 'hex_bloom'];
 const swarm = shipById(ships, 'iron_swarm');
@@ -699,7 +699,7 @@ test('a signature of the main gun and a graft go together, whichever comes first
 const offeredBySeed = () =>
   Array.from({ length: 40 }, (_, seed) => {
     const run = start(swarm, { signature: 0.5, graft: 0.5, upgrades: [] }, seed);
-    run.record(swarm.crew);
+    run.finishFight(swarm.crew);
     return names(run).join();
   });
 

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   checkFleets,
-  drawFleet,
+  rollFleet,
   fitFleets,
   keptOf,
   sideBudget,
@@ -102,7 +102,7 @@ test('a team that has too few ships for its players gets more', () => {
 /** A drawn fleet, of which the first two ships are then kept. */
 function twoKept(): SideFleet {
   const fleet: SideFleet = { budget: 2 * usual, team: [], extra: 0 };
-  drawFleet(fleet, ships, rules, 2);
+  rollFleet(fleet, ships, rules, 2);
   toggleKept(fleet, 1);
   toggleKept(fleet, 0);
   return fleet;
@@ -111,7 +111,7 @@ function twoKept(): SideFleet {
 test('a new draw leaves the ships that are kept, until they are let go', () => {
   const fleet = twoKept();
   const [first, second] = fleet.team;
-  for (let i = 0; i < 10; i++) drawFleet(fleet, ships, rules, 2);
+  for (let i = 0; i < 10; i++) rollFleet(fleet, ships, rules, 2);
   assert.deepEqual(fleet.team.slice(0, 2), [first, second]);
   assert.deepEqual(keptOf(fleet), [0, 1]);
   toggleKept(fleet, 0);

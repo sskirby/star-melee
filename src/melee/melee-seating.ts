@@ -4,7 +4,7 @@
 // How the fight starts from it: src/match/modes/melee.ts, and online src/online/online.ts (maybeStart, beginMatch). The menu's columns: src/melee/ui/melee-ui.tsx. How fleets are drawn and priced: src/melee/fleets.ts.
 
 import {
-  drawFleet,
+  rollFleet,
   fitFleets,
   keptOf,
   sideBudget,
@@ -160,7 +160,7 @@ export class MeleeSeating {
     this.settleTeams();
   }
 
-  /** Other rules or ships are in use: whatever doesn't fit them is drawn again. */
+  /** Other rules or ships are in use: whatever doesn't fit them is rolled again. */
   configChanged(): void {
     const { online } = this.game;
     for (const p of this.crowd) this.refit(p, online ? p.budget : (p.chosen ?? this.usualBudget));
@@ -361,14 +361,14 @@ export class MeleeSeating {
 
   // ---------------------------------------------------------------- a team's ships
 
-  /** Draw new ships for a team, around those that are kept. Online its players ask the host for it. */
+  /** Roll new ships for a team, around those that are kept. Online its players ask the host for it. */
   redrawSide(side: number): void {
     if (!this.inTeams || !this.mayDraw(side)) return;
     if (this.hostToAsk) {
       this.hostToAsk.askFleet('draw');
       return;
     }
-    this.drawSide(side);
+    this.rollSide(side);
   }
 
   /** Keep the ship at this place of a team's list, or let go of it again. */
@@ -392,8 +392,8 @@ export class MeleeSeating {
   }
 
   /** What the three above do, here or for a guest who asked the host. */
-  drawSide(side: number): void {
-    drawFleet(this.fleets[side], this.game.config.ships, this.game.config.teams, sideSizes(this.crowd)[side]);
+  rollSide(side: number): void {
+    rollFleet(this.fleets[side], this.game.config.ships, this.game.config.teams, sideSizes(this.crowd)[side]);
     this.unready(side);
     this.fleetsChanged();
   }
@@ -472,9 +472,9 @@ export class MeleeSeating {
     this.game.pickChanged(this.game.picks[i]);
   }
 
-  /** Draw a new random team that fits this player's budget, around the ships they keep. */
+  /** Roll a new random team that fits this player's budget, around the ships they keep. */
   rollTeam(pick: PlayerPick): void {
-    drawFleet(pick, this.game.config.ships, this.game.config.teams);
+    rollFleet(pick, this.game.config.ships, this.game.config.teams);
   }
 
   /** Teams are drawn from these ships under these budget rules: draw this one again if it no longer fits. */
@@ -493,7 +493,7 @@ export class MeleeSeating {
     return keptOf(fleet);
   }
 
-  /** Keep the ship at place `at` of player i's team when a new one is drawn, or let go of it again. */
+  /** Keep the ship at place `at` of player i's team when a new one is rolled, or let go of it again. */
   toggleKeep(i: number, at: number): void {
     if (!this.mayKeep(i)) return;
     const pick = this.game.picks[i];

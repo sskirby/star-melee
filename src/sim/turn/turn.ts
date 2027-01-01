@@ -17,7 +17,7 @@ import { channel } from '../abilities/channel.ts';
 import { advanceGear } from '../abilities/gear.ts';
 import { chargeProjectile, continueSalvo } from '../abilities/projectile.ts';
 import { jump, jumpBack } from '../abilities/teleport.ts';
-import { isSwitchedOn, justPressed, release, useAbility } from '../abilities/use.ts';
+import { changesShip, justPressed, release, useAbility } from '../abilities/use.ts';
 
 type Keys = Readonly<Partial<Input>>;
 
@@ -127,7 +127,7 @@ function switchOn(world: World, s: Ship, keys: Keys): void {
   let used: Ability['type'] | null = null;
   for (const slot of SLOTS) {
     const ab = s.cfg[slot];
-    if (!ab || !input[slot] || !isSwitchedOn(ab) || waitsForShot(s, slot, input) || rulesOut(used, ab.type)) continue;
+    if (!ab || !input[slot] || !changesShip(ab) || waitsForShot(s, slot, input) || rulesOut(used, ab.type)) continue;
     if (landed && ab.type === 'teleport' && ab.wayBack > 0) continue; // (its way back only opens, or closes, at the end of this step)
     if (useAbility(world, s, slot, justPressed(s, slot))) used = ab.type;
   }
@@ -159,7 +159,7 @@ function waitsForShot(s: Ship, slot: Slot, input: Keys): boolean {
   const ab = s.cfg[slot]!,
     other: Slot = slot === 'primary' ? 'secondary' : 'primary',
     gun = s.cfg[other];
-  return ab.type !== 'shield' && ab.type !== 'buff' && !!gun && !isSwitchedOn(gun) && !!input[other];
+  return ab.type !== 'shield' && ab.type !== 'buff' && !!gun && !changesShip(gun) && !!input[other];
 }
 
 /** The last part: everything that does something to others. */
@@ -171,7 +171,7 @@ function attack(world: World, s: Ship, keys: Keys): void {
   for (const slot of SLOTS) {
     const ab = s.cfg[slot];
     if (!ab) continue;
-    if (isSwitchedOn(ab)) {
+    if (changesShip(ab)) {
       if (input[slot] && waitsForShot(s, slot, input)) after = { slot, pressed: justPressed(s, slot) };
       continue;
     }

@@ -56,7 +56,7 @@ test('a decoy does not keep the computer from its Kamikaze', () => {
   const { w, s, t } = beforeKamikaze(0);
   w.useAbility(t, 'secondary');
   w.arena.place(w.drones[0], 0, 550);
-  assert.equal(w.lureOf(s), w.drones[0], 'its guns are for the decoy');
+  assert.equal(w.aimTargetOf(s), w.drones[0], 'its guns are for the decoy');
   const { right, thrust, secondary } = new AIPilot(w, s).update();
   assert.deepEqual({ right, thrust, secondary }, { right: false, thrust: true, secondary: true });
 });

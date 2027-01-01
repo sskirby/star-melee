@@ -28,13 +28,13 @@ const MAX_DRAW_ATTEMPTS = 1000;
  * The order of the result is the order the ships fight in.
  * Returns ship ids.
  */
-export function drawTeam(
+export function rollTeam(
   ships: Scored[],
   budget: number,
   rules: Partial<TeamsConfig>,
   rng: () => number = chance,
 ): string[] {
-  return redrawTeam(ships, budget, rules, { team: [], kept: [] }, rng).team;
+  return rerollTeam(ships, budget, rules, { team: [], kept: [] }, rng).team;
 }
 
 /** A team, and the places in it, lowest first, of the ships that its player keeps when they draw a new one. */
@@ -44,11 +44,11 @@ export interface KeptTeam {
 }
 
 /**
- * Draw a new team as drawTeam does, around the ships kept from the last one. Those stay in their places if any of the teams
+ * Roll a new team as rollTeam does, around the ships kept from the last one. Those stay in their places if any of the teams
  * tried has enough others to fill the ones before them. Under a smaller budget or other rules they may not all fit: then the last ones go.
  * A team that several fly for has at least one ship for each of them (`least`), if it has to with more than the budget (leastTeam).
  */
-export function redrawTeam(
+export function rerollTeam(
   ships: Scored[],
   budget: number,
   rules: Partial<TeamsConfig>,
@@ -59,10 +59,10 @@ export function redrawTeam(
   const scoreOf = new Map(ships.map((s) => [s.id, s.score])),
     keep = affordable(from, budget, scoreOf);
   const draw: Draw = { ships, budget, rules, least, keep, scoreOf, cheapest: Math.min(...ships.map((s) => s.score)) };
-  const tried = drawSome(draw, rng);
+  const tried = rollSome(draw, rng);
   if (!tried.length && !keep.length) return { team: leastTeam(ships, rules, least), kept: [] };
   if (!tried.length)
-    return redrawTeam(ships, budget, rules, { team: from.team, kept: keep.slice(0, -1).map((k) => k.at) }, rng, least);
+    return rerollTeam(ships, budget, rules, { team: from.team, kept: keep.slice(0, -1).map((k) => k.at) }, rng, least);
   const inPlace = tried.filter((t) => t.kept.every((at, i) => at === keep[i].at)),
     { team, kept } = firstFullEnough(inPlace.length ? inPlace : tried, rules.drawSlack ?? 0);
   // A budget below the cheapest ship still gets one ship: a team can't be empty.
@@ -76,7 +76,7 @@ interface Kept {
   id: string;
 }
 
-/** What a team is drawn from, and by. */
+/** What a team is rolled from, and by. */
 interface Draw {
   ships: readonly Scored[];
   budget: number;
@@ -102,11 +102,11 @@ function affordable({ team, kept }: KeptTeam, budget: number, scoreOf: ReadonlyM
 const cheapestOf = (ships: readonly Scored[]): Scored => ships.reduce((a, b) => (b.score < a.score ? b : a));
 
 /** The teams that came out of as many tries as the rules ask for, without those that they don't allow. */
-function drawSome(draw: Draw, rng: () => number): DrawnTeam[] {
+function rollSome(draw: Draw, rng: () => number): DrawnTeam[] {
   const attempts = Math.min(MAX_DRAW_ATTEMPTS, Math.max(1, draw.rules.drawAttempts ?? 1)),
     tried: DrawnTeam[] = [];
   for (let a = 0; a < attempts; a++) {
-    const drawn = drawOnce(draw, rng);
+    const drawn = rollOnce(draw, rng);
     if (isAllowed(draw, drawn)) tried.push(drawn);
   }
   return tried;
@@ -119,7 +119,7 @@ function isAllowed({ ships, budget, rules, least, keep }: Draw, { team }: DrawnT
 }
 
 /** One try at a team: ships at random round those that are kept, until no other fits. */
-function drawOnce(draw: Draw, rng: () => number): DrawnTeam {
+function rollOnce(draw: Draw, rng: () => number): DrawnTeam {
   const { ships, rules, keep, scoreOf } = draw,
     drawn: DrawnTeam = { team: [], kept: [], total: 0 };
   let pool = rules.allowDuplicates ? ships : ships.filter((s) => !keep.some((k) => k.id === s.id));
@@ -215,12 +215,12 @@ export function checkTeam(team: unknown, isShip: (id: string) => boolean, maxShi
 }
 
 /**
- * Could `drawTeam` have drawn this team for this budget under these rules?
+ * Could `rollTeam` have drawn this team for this budget under these rules?
  * Online, the other player's team must pass this, so a modified client can't
  * field a team worth more than its budget: scores add up to at most `budget`
  * (or a lone cheapest ship, when the budget is below every ship), and repeats
  * only where the rules allow them.
- * `team` is ship ids, already checked with checkTeam. `least`: as in redrawTeam.
+ * `team` is ship ids, already checked with checkTeam. `least`: as in rerollTeam.
  */
 export function teamFits(
   team: string[],

@@ -7,15 +7,15 @@ import { afterTurns } from '../world/turns.ts';
 import type { World } from '../world/world.ts';
 import { statMultiplier } from '../ship/engine.ts';
 import { endCloak } from '../ship/status.ts';
-import { visibleQuarry } from '../ship/targets.ts';
+import { visibleHomingTarget } from '../ship/targets.ts';
 import { strikeAt } from '../projectile/circling.ts';
 import { fireProjectiles, projectileLifetime } from '../projectile/volley.ts';
 import { destroyDrone } from '../drone/drone.ts';
 import { inRange } from '../beam/targets.ts';
 import { isWithin } from './area.ts';
 import { layMine } from './gear.ts';
-import { allOut } from './summon.ts';
-import { isBusy, spend } from './use.ts';
+import { hasMaxActive } from './summon.ts';
+import { isBusy, tryPay } from './use.ts';
 
 type HoldCharge = NonNullable<ProjectileAbility['holdCharge']>;
 
@@ -64,8 +64,9 @@ function fireCharged(world: World, s: Ship, ab: ProjectileAbility, slot: Slot, c
 
 /** The key went down: the press is paid for, and the projectile starts to charge, if the ship can fire it now. */
 function startCharge(world: World, s: Ship, ab: ProjectileAbility, slot: Slot): void {
-  if (s.heldProjectile[slot] || isBusy(s) || s.salvo[slot] || allOut(world, s, ab) || !hasTarget(world, s, ab)) return;
-  if (!spend(world, s, slot, ab)) return;
+  if (s.heldProjectile[slot] || isBusy(s) || s.salvo[slot] || hasMaxActive(world, s, ab) || !hasTarget(world, s, ab))
+    return;
+  if (!tryPay(world, s, slot, ab)) return;
   s.heldProjectile[slot] = true; // (A cloak stays on while it charges: letting go is the attack.)
   s.holdCharge = { ab, slot, t: 0 };
   world.emit({ type: 'charge', id: s.id, slot, time: ab.holdCharge!.maxTime, color: ab.color });
@@ -100,7 +101,7 @@ export function continueSalvo(world: World, s: Ship, slot: Slot): void {
   const { ab } = salvo;
   salvo.t -= world.dt;
   while (salvo.left > 0 && salvo.t <= 0) {
-    if (allOut(world, s, ab) || !hasTarget(world, s, ab)) {
+    if (hasMaxActive(world, s, ab) || !hasTarget(world, s, ab)) {
       salvo.left = 0;
       break;
     }
@@ -116,7 +117,7 @@ export function continueSalvo(world: World, s: Ship, slot: Slot): void {
 
 /** A projectile for an enemy that is out of range goes off beside the ship instead (flakAtHome): that destroys the enemy projectiles and drones near it, but not those on its hull. Returns whether it did. */
 export function flakAtHome(world: World, s: Ship, slot: Slot, ab: ProjectileAbility): boolean {
-  if (!ab.flakAtHome || !spend(world, s, slot, ab)) return false;
+  if (!ab.flakAtHome || !tryPay(world, s, slot, ab)) return false;
   const radius = s.r + ab.flakAtHome;
   if (slot === 'secondary') layMine(world, s);
   world.emit({ type: 'pulse', x: s.x, y: s.y, radius, color: ab.color, look: 'plain' });
@@ -141,7 +142,7 @@ function shredNear(world: World, s: Ship, radius: number): void {
 export function throwKnives(world: World, s: Ship): void {
   for (const p of world.projectiles) {
     if (!p.alive || p.owner !== s || !p.orbit || p.launched) continue;
-    const t = visibleQuarry(world, s, p);
+    const t = visibleHomingTarget(world, s, p);
     if (t) strikeAt(world, p, t);
   }
 }

@@ -733,7 +733,7 @@ function secondRoundHere(c: Campaign) {
     quests: [{ id: 'tournament', step: 1, at, until: 99 }],
   });
   const [q] = c.state.quests!;
-  q.guards = c.drawGuards(guardsNow(c, q), 5);
+  q.guards = c.rollGuards(guardsNow(c, q), 5);
   return q;
 }
 

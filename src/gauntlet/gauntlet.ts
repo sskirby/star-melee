@@ -10,8 +10,8 @@
 
 import { makeRng, hashText } from '../maths/util.ts';
 import { aceSkill, stopFight, type StopFight, type StopRules } from './gauntlet-fights.ts';
-import { drawAces, drawMap, type GauntletMap, type Stop } from './gauntlet-map.ts';
-import { drawOpponents } from './opponents.ts';
+import { rollAces, rollMap, type GauntletMap, type Stop } from './gauntlet-map.ts';
+import { rollOpponents } from './opponents.ts';
 import {
   canGraft,
   graftId,
@@ -103,10 +103,10 @@ export class GauntletRun {
     this.config = config;
     this.base = this.ship = ship;
     this.crew = ship.crew;
-    this.opponents = opponents ?? drawOpponents(ship, ships, rules.fights, makeRng(this.seed));
+    this.opponents = opponents ?? rollOpponents(ship, ships, rules.fights, makeRng(this.seed));
     const fights = rules.fights.slice(0, this.opponents.length); // (of a daily run with more fights than the day has ships)
-    this.map = shared?.map ?? drawMap({ ...rules, fights }, this.seed);
-    this.aces = shared?.aces ?? drawAces(ships, { fights }, [ship, ...this.opponents], this.seed).map(([ace]) => ace);
+    this.map = shared?.map ?? rollMap({ ...rules, fights }, this.seed);
+    this.aces = shared?.aces ?? rollAces(ships, { fights }, [ship, ...this.opponents], this.seed).map(([ace]) => ace);
   }
 
   get length(): number {
@@ -187,7 +187,7 @@ export class GauntletRun {
   }
 
   /** The fight is over, with this much crew left: 0 if the ship is lost, and with it the run, even if it took the other along. `failed`: its mission, which then brings nothing, but for the crew that comes back to a ship that was `towed` home, or it could hardly fly on. */
-  record(crewLeft: number, { failed = false, towed = false }: { failed?: boolean; towed?: boolean } = {}): void {
+  finishFight(crewLeft: number, { failed = false, towed = false }: { failed?: boolean; towed?: boolean } = {}): void {
     if (this.over || this.choosing) return;
     this.crew = crewLeft;
     if (crewLeft <= 0) {
@@ -208,7 +208,7 @@ export class GauntletRun {
   /** On to what comes next: something more to pick, the choice of a way, or the only stop there is a way to. */
   private goOn(): void {
     if (this.picksLeft) {
-      this.offers = this.drawOffers();
+      this.offers = this.rollOffers();
       return;
     }
     const { to } = this.stop;
@@ -263,7 +263,7 @@ export class GauntletRun {
   }
 
   /** What there is to pick after this win: crew back if any is missing, then upgrades, and a graft besides. */
-  private drawOffers(): Offer[] {
+  private rollOffers(): Offer[] {
     const draw = this.offerDraws(),
       repair = this.missing(this.rules.repair),
       graft = this.offeredGraft(draw);
@@ -287,7 +287,7 @@ export class GauntletRun {
     return (what) => makeRng(parseInt(hashText(`${seed} ${what}`), 16))();
   }
 
-  /** What may be offered, the first of it first: the signature if it is drawn, then the upgrades that the ship can still take. */
+  /** What may be offered, the first of it first: the signature if it is rolled, then the upgrades that the ship can still take. */
   private offeredUpgrades(draw: Draw): Fitting[] {
     const signature = this.offeredSignature(draw),
       upgrades = this.inDrawnOrder(draw).filter((u) => this.canTake(u));
@@ -306,7 +306,7 @@ export class GauntletRun {
     return taken < upgrade.limit && suits(this.ship, upgrade);
   }
 
-  /** The ship's signature, if it can still have that and it is drawn. A mission always offers it. */
+  /** The ship's signature, if it can still have that and it is rolled. A mission always offers it. */
   private offeredSignature(draw: Draw): Fitting | null {
     const isOffered = this.stop.kind === 'mission' || draw('signature:') < this.rules.signature;
     return isOffered ? this.signature : null;

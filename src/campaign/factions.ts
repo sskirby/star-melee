@@ -83,7 +83,7 @@ export function settleFactions(
   patron?: string,
 ): FactionState[] {
   const rng = makeRng((seed ^ FACTION_SEED) >>> 0),
-    there = drawFactions(factions.list, patron, rng);
+    there = rollFactions(factions.list, patron, rng);
   return places
     .filter((p) => kinds.find((k) => k.id === p.kind)!.homeworld)
     .slice(0, there.length)
@@ -98,7 +98,7 @@ export function settleFactions(
     });
 }
 /** The factions in the order that they get a homeworld: the patron first. (Of those with the same id, only the first.) */
-function drawFactions(list: readonly CampaignFaction[], patron: string | undefined, rng: Rng): CampaignFaction[] {
+function rollFactions(list: readonly CampaignFaction[], patron: string | undefined, rng: Rng): CampaignFaction[] {
   const drawn = shuffled(
     list.filter((f, i) => list.findIndex((one) => one.id === f.id) === i),
     rng,

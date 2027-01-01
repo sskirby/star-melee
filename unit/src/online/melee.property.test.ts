@@ -142,7 +142,7 @@ class Party {
       if (!moved)
         for (const g of this.here)
           if (g.online!.newestView) {
-            g.online!.showNewestView();
+            g.online!.showPendingView();
             moved = true;
           }
     }

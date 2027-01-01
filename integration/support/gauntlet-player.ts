@@ -80,10 +80,10 @@ export function withAMissionToFail({ game }: BareGame): void {
 /** Fly runs, each from the next seed, until one of them fails a mission. */
 export function flyUntilAMissionFails(t: TestContext, fly: (seed: number) => void): void {
   let failed = false;
-  const { record } = GauntletRun.prototype;
+  const { finishFight: record } = GauntletRun.prototype;
   const recorded = t.mock.method(
     GauntletRun.prototype,
-    'record',
+    'finishFight',
     function (this: GauntletRun, ...ended: Parameters<typeof record>) {
       record.apply(this, ended);
       failed ||= this.failed;

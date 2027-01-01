@@ -18,7 +18,7 @@ import { endParts, moveParts } from './ship/flagship-hull.ts';
 import { damageShip } from './ship/hull.ts';
 import { regrip } from './ship/limpets.ts';
 import { makeShip } from './ship/new-ship.ts';
-import { lureOf, quarryOf } from './ship/targets.ts';
+import { aimTargetOf, homingTargetOf } from './ship/targets.ts';
 import { reelTether } from './ship/tether.ts';
 import { advanceProjectile } from './projectile/projectile.ts';
 import { leechesDrain } from './drone/boarding.ts';
@@ -188,11 +188,11 @@ export class Fight extends World {
   autoTargets(s: Ship, ab: BeamAbility): (Projectile | Target | Asteroid)[] {
     return autoTargets(this, s, ab);
   }
-  lureOf(owner: Ship, from: Point = owner): Target | null {
-    return lureOf(this, owner, from);
+  aimTargetOf(owner: Ship, from: Point = owner): Target | null {
+    return aimTargetOf(this, owner, from);
   }
-  quarryOf(owner: Ship, from: Point, shipsOnly = false): Target | null {
-    return quarryOf(this, owner, from, shipsOnly);
+  homingTargetOf(owner: Ship, from: Point, shipsOnly = false): Target | null {
+    return homingTargetOf(this, owner, from, shipsOnly);
   }
   damage(t: Target, amount: number, hit?: Hit): void {
     damage(this, t, amount, hit);

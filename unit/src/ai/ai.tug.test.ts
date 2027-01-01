@@ -46,7 +46,7 @@ test('computers fetch the wreck and tow it home', () => {
 
 test('a computer goes for the enemy that tows the wreck, before one that is nearer', () => {
   const { w, a, c } = towedByEnemy();
-  assert.equal(new AIPilot(w, a, 'normal').thief(), c);
+  assert.equal(new AIPilot(w, a, 'normal').wreckThief(), c);
 });
 
 for (const [ship, what, reach] of [
@@ -69,7 +69,7 @@ for (const [ship, what, reach] of [
 
 test("a computer doesn't go for one of its own side that tows the wreck", () => {
   const { w, d } = towedByEnemy();
-  assert.equal(new AIPilot(w, d, 'normal').thief(), null);
+  assert.equal(new AIPilot(w, d, 'normal').wreckThief(), null);
 });
 
 test("a computer doesn't fetch a wreck that an enemy tows", () => {

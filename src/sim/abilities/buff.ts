@@ -25,7 +25,7 @@ const REVEALS: Readonly<Record<AbilityType, boolean>> = {
 };
 
 /** How many times as hard the ability just paid for hits. An attack takes the cloak off, and a beam that scales with energy takes the rest of the battery. */
-export function strengthenAttack(world: World, s: Ship, ab: Ability): number {
+export function commitToAttack(world: World, s: Ship, ab: Ability): number {
   // Attacking reveals a cloaked ship; the first shot hits harder.
   let mult = 1;
   const fires = !(ab.type === 'beam' && ab.firesOnRelease); // (or only starts to charge: see chargeBeam)

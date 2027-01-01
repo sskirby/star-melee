@@ -9,7 +9,7 @@ import type { World } from '../world/world.ts';
  * Is this a beam that takes its energy evenly over the charge, so that a short one costs little? One that pours
  * the whole battery in (scalesWithEnergy) does that as its key goes down.
  */
-export const paysByCharge = (ab: Ability): ab is BeamAbility =>
+export const paysWhileCharging = (ab: Ability): ab is BeamAbility =>
   ab.type === 'beam' && ab.firesOnRelease && ab.chargeTime > 0 && !ab.scalesWithEnergy;
 
 /** A beam that pays as it charges needs the energy for this many seconds of that to start. */
@@ -22,7 +22,7 @@ export function refuse(world: World, s: Ship, slot: Slot, { pressed }: { pressed
 
 /** Is there the energy to use this ability now? For a held one, enough to run for a moment (TOO_SHORT, SHORT_CHARGE). */
 export function hasEnergyFor(s: Ship, ab: Ability): boolean {
-  if (paysByCharge(ab)) return s.energy >= ab.energyCost * rampUp(SHORT_CHARGE, ab.chargeTime);
+  if (paysWhileCharging(ab)) return s.energy >= ab.energyCost * rampUp(SHORT_CHARGE, ab.chargeTime);
   return s.energy >= (ab.type === 'channel' ? ab.drainPerSecond * TOO_SHORT : ab.energyCost);
 }
 

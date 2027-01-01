@@ -9,7 +9,7 @@ import { check } from '../../support/property.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { CoopRun } from '../../../src/gauntlet/coop.ts';
 import { stopWorld } from '../../../src/gauntlet/gauntlet-fights.ts';
-import { drawMap, reachable, type GauntletMap } from '../../../src/gauntlet/gauntlet-map.ts';
+import { rollMap, reachable, type GauntletMap } from '../../../src/gauntlet/gauntlet-map.ts';
 import { GauntletRun, type RunConfig } from '../../../src/gauntlet/gauntlet.ts';
 import { resultOf } from '../../../src/fight-setup/teams.ts';
 import type { GauntletConfig, GauntletMission, StopKind } from '../../../src/config/types.ts';
@@ -32,7 +32,7 @@ const anyMap = fc
     seed: fc.nat(),
   })
   .map(({ columns, seed }) =>
-    drawMap({ fights: columns.map((stops) => ({ ...gauntlet.fights[3], stops })), missions: gauntlet.missions }, seed),
+    rollMap({ fights: columns.map((stops) => ({ ...gauntlet.fights[3], stops })), missions: gauntlet.missions }, seed),
   );
 
 test('every stop of a map has a way to it, and one that leads on', () =>
@@ -62,7 +62,7 @@ test('a map can be finished: its last stop is no dock', () =>
     assert.ok(map.at(-1)!.every((stop) => stop.kind !== 'dock'));
   }));
 
-const mapOf = (seed: number, rules: Partial<GauntletConfig> = {}) => drawMap({ ...gauntlet, ...rules }, seed);
+const mapOf = (seed: number, rules: Partial<GauntletConfig> = {}) => rollMap({ ...gauntlet, ...rules }, seed);
 
 test('the same seed draws the same map', () => {
   assert.deepEqual(mapOf(5), mapOf(5));
@@ -82,7 +82,7 @@ test('a run begins with a fight, whatever else its first column has', () => {
 
 test("a run doesn't begin at a dock", () => {
   const fights = gauntlet.fights.map((f) => ({ ...f, stops: ['dock' as const] }));
-  assert.equal(drawMap({ ...gauntlet, fights }, 5)[0][0].kind, 'ship');
+  assert.equal(rollMap({ ...gauntlet, fights }, 5)[0][0].kind, 'ship');
 });
 
 /** A run of three fights, each with a ship or a dock, on a day with two opponents only. */
@@ -161,7 +161,7 @@ function runTo(
 /** ...at that stop, with this much crew left of 12. */
 function at(stop: StopKind, options?: Parameters<typeof runTo>[1], crew = 5): GauntletRun {
   const { run } = runTo(stop, options);
-  run.record(crew);
+  run.finishFight(crew);
   run.take(1); // (past the repair)
   if (run.ways.length) run.take(0);
   return run;
@@ -171,7 +171,7 @@ const KRAKEN = gauntlet.fights[3].boss!,
 
 test('a win that leaves only one way goes that way by itself', () => {
   const { run } = runTo('ace');
-  run.record(5);
+  run.finishFight(5);
   assert.equal(run.next!.kind, 'ace', 'it is known before the pick');
   run.take(0);
   assert.ok(!run.choosing);
@@ -180,7 +180,7 @@ test('a win that leaves only one way goes that way by itself', () => {
 
 test('where the ways part, the upgrade comes first and then the choice of the way', () => {
   const { run } = runTo('ship', { ways: ['ship', 'ship'] });
-  run.record(5);
+  run.finishFight(5);
   assert.deepEqual([run.offers.length > 0, run.ways, run.next], [true, [], null]);
   run.take(1);
   assert.deepEqual([run.offers, run.ways], [[], [0, 1]]);
@@ -190,7 +190,7 @@ test('where the ways part, the upgrade comes first and then the choice of the wa
 
 test("no way can be picked that isn't there", () => {
   const { run } = runTo('ship', { ways: ['ship', 'ship'] });
-  run.record(5);
+  run.finishFight(5);
   run.take(1);
   assert.equal(run.take(2), false);
   assert.deepEqual([run.ways, run.picks], [[0, 1], [1]]);
@@ -215,7 +215,7 @@ for (const [kind, boss] of [['ace'], ['boss', KRAKEN]] as const) {
   test(`beating the ${kind} brings two upgrades, one after the other`, () => {
     const run = at(kind, { boss }),
       had = run.upgrades.length;
-    run.record(12);
+    run.finishFight(12);
     assert.equal(run.picksLeft, 2);
     run.take(0);
     assert.equal(run.picksLeft, 1);
@@ -226,7 +226,7 @@ for (const [kind, boss] of [['ace'], ['boss', KRAKEN]] as const) {
 
 test('the second of two picks offers something else than the first', () => {
   const run = at('ace');
-  run.record(12);
+  run.finishFight(12);
   const first = run.offers;
   run.take(0);
   assert.notDeepEqual(run.offers, first);
@@ -234,7 +234,7 @@ test('the second of two picks offers something else than the first', () => {
 
 test('beating the Kraken offers its special', () => {
   const run = at('boss', { boss: KRAKEN, more: { graft: 1 } });
-  run.record(5);
+  run.finishFight(5);
   assert.ok(
     run.offers.some((o) => 'upgrade' in o && o.upgrade.id === 'graft:hive_kraken'),
     JSON.stringify(run.offers),
@@ -244,7 +244,7 @@ test('beating the Kraken offers its special', () => {
 test("a mission offers the ship's signature, however rare that is elsewhere", () => {
   const run = at('mission');
   assert.ok(run.maySign);
-  run.record(5);
+  run.finishFight(5);
   assert.ok(run.offers.some((o) => 'upgrade' in o && o.upgrade.signature));
 });
 
@@ -252,7 +252,7 @@ test('a mission is worth what the config says, whoever would have come', () => {
   const run = at('mission'),
     { points } = run,
     { worth } = gauntlet.missions.find((m) => m.id === 'storm')!;
-  run.record(12);
+  run.finishFight(12);
   assert.equal(
     run.points - points,
     Math.round(
@@ -266,7 +266,7 @@ function missionFailed() {
   const run = at('mission'),
     { points } = run,
     upgrades = run.upgrades.length;
-  run.record(3, { failed: true });
+  run.finishFight(3, { failed: true });
   return { run, points, upgrades };
 }
 
@@ -287,14 +287,14 @@ test('the run goes on after a failed mission', () => {
 
 test('a mission in which the ship is lost ends the run', () => {
   const run = at('mission');
-  run.record(0, { failed: true });
+  run.finishFight(0, { failed: true });
   assert.ok(run.lost && run.over);
 });
 
 /** A run with 1 crew left that has just come to a dock, and the points that it had on its way there. */
 function docked() {
   const { run } = runTo('dock', { more: { crewBackPerWin: 0 } });
-  run.record(1);
+  run.finishFight(1);
   const { points } = run;
   run.take(1);
   return { run, points };
@@ -321,7 +321,7 @@ test('a dock has no fight and no offers, only the way on', () => {
 
 test('a dock counts as a stop that is behind the ship', () => {
   const { run } = runTo('dock');
-  run.record(2);
+  run.finishFight(2);
   run.take(1);
   assert.equal(run.won, 2);
 });
@@ -383,7 +383,7 @@ test('a mission that is no longer in the config is a plain fight', () => {
   const { rules } = runTo('mission'),
     gone = { ...rules, missions: { ...rules.missions, list: [] } },
     run = new GauntletRun(talon, gone, 5);
-  run.record(5);
+  run.finishFight(5);
   run.take(1);
   assert.deepEqual(
     run.start.seats.map((s) => s.ship.id),
@@ -429,7 +429,7 @@ function twoWays(seed = 5): CoopRun {
     },
   };
   const run = new CoopRun([concord, talon], rules, seed);
-  run.record([9, 9]);
+  run.finishFight([9, 9]);
   pickBoth(run);
   return run;
 }
@@ -476,7 +476,7 @@ test("the two who can't agree go the same way whenever the run is played again",
 /** A run for two at that stop, after a first fight that both came through and took the second offer. */
 function atForTwo(...args: Parameters<typeof runTo>): CoopRun {
   const run = new CoopRun([concord, talon], runTo(...args).rules, 5);
-  run.record([9, 9]);
+  run.finishFight([9, 9]);
   pickBoth(run, 1, 1);
   return run;
 }
@@ -484,14 +484,14 @@ function atForTwo(...args: Parameters<typeof runTo>): CoopRun {
 test('a mission failed by two brings neither anything', () => {
   const run = atForTwo('mission'),
     { points } = run;
-  run.record([5, 0], { failed: true });
+  run.finishFight([5, 0], { failed: true });
   assert.deepEqual([run.points, run.failed, run.towed, run.ways, run.over], [points, true, [false, true], [0], false]);
 });
 
 test('a ship that is towed home from a failed mission has as much crew as from one that was won', () => {
   const crew = [false, true].map((failed) => {
     const run = new CoopRun([concord, talon], config, 5);
-    run.record([9, 0], { failed });
+    run.finishFight([9, 0], { failed });
     return run.runs[1].crew;
   });
   assert.deepEqual(crew, [4, 4]);

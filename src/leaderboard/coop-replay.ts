@@ -84,7 +84,7 @@ function playCoopFight(
     world.drainEvents();
   }
   const { crew, failed } = resultOf(world);
-  run.record(crew, { failed });
+  run.finishFight(crew, { failed });
   return step;
 }
 

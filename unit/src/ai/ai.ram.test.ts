@@ -42,7 +42,7 @@ function besideDecoy(distance: number): Scene {
   enemyAt(distance)(at);
   w.useAbility(t, 'secondary');
   w.arena.placeFrom(w.drones[0], s, fromDegrees(90), 250);
-  assert.equal(w.lureOf(s), w.drones[0]);
+  assert.equal(w.aimTargetOf(s), w.drones[0]);
   return at;
 }
 

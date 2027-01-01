@@ -111,7 +111,7 @@ function replayRun(i: number): void {
     flyToEnd(world, pilots);
     ends.push(hashWorld(world));
     const { crew, failed } = resultOf(world);
-    run.record(crew[0], { failed });
+    run.finishFight(crew[0], { failed });
   }
   out.hashes[`gauntlet: ${ships[i].id}`] = Number.parseInt(hashText(JSON.stringify([ends, run.points, run.crew])), 16);
 }

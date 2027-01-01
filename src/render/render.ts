@@ -782,7 +782,7 @@ export class Renderer {
     const ship = () => world.ships.find((s) => 'id' in e && s.id === e.id);
     switch (e.type) {
       case 'explosion':
-        this.explode(e.what === 'drone' ? { ...e, ...this.seatedAt(e, world) } : e, world);
+        this.explode(e.what === 'drone' ? { ...e, ...this.whereLastDrawn(e, world) } : e, world);
         break;
       case 'hit':
         this.spawnParticles(this.struckAt(e), 10 + e.amount * 6, '#ffcf8a', 120, 0.45);
@@ -801,7 +801,7 @@ export class Renderer {
         this.spawnParticles(this.struckAt(e), 8, e.color, 80, 0.35);
         break;
       case 'fizzle':
-        this.spawnParticles(this.seatedAt(e, world), 3, e.color, 30, 0.25);
+        this.spawnParticles(this.whereLastDrawn(e, world), 3, e.color, 30, 0.25);
         break;
       case 'transform':
         this.spawnParticles(e, 26, e.color, 120, 0.35, ship());
@@ -820,7 +820,7 @@ export class Renderer {
   }
 
   /** Where to show the end of a drone or limpet: where it was last drawn on a ship's hull, if it was on one. */
-  private seatedAt({ id, x, y }: { id?: number; x: number; y: number }, world: World): Point {
+  private whereLastDrawn({ id, x, y }: { id?: number; x: number; y: number }, world: World): Point {
     for (const s of world.ships) {
       const at = id === undefined ? undefined : this.shipView(s.id)?.seats.placeOf(id);
       if (at) return this.root.worldToLocal(at);

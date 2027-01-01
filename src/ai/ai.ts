@@ -8,7 +8,7 @@
 // When it uses each type of ability: src/ai/<type>.ts. What it sees coming: src/ai/threats.ts.
 
 import { autoTargets } from '../sim/beam/targets.ts';
-import { lureOf } from '../sim/ship/targets.ts';
+import { aimTargetOf } from '../sim/ship/targets.ts';
 import { clamp, type Rng } from '../maths/util.ts';
 import {
   angleOf,
@@ -385,14 +385,14 @@ export class AIPilot {
 
     const ward = w.wards.find((one) => one.side === s.side),
       rock = ward ? this.rockToStop() : null;
-    const enemy = this.thief() ?? this.transportToStop() ?? rock ?? this.visibleEnemy();
+    const enemy = this.wreckThief() ?? this.transportToStop() ?? rock ?? this.visibleEnemy();
     const sit = new Situation(enemy);
-    this.watch(sit, w.centralBody);
+    this.keepClearOf(sit, w.centralBody);
     const steer: Steering = { heading: null, thrust: false };
 
     const wayOut = s.side === w.leaving ? wayOutOf(w, s.side) : undefined,
-      goal = wayOut ?? this.errand(sit);
-    const atRock = this.keepClear(sit, steer);
+      goal = wayOut ?? this.placeToGo(sit);
+    const atRock = this.avoidDangers(sit, steer);
     if (isBehindEscorts(s)) {
       if (!sit.danger) this.cruise(sit, steer);
     } // (it leaves the fight to them)
@@ -404,8 +404,8 @@ export class AIPilot {
     } else if (!goal && !sit.danger && ward) this.standBy(ward, rock, sit, steer);
 
     this.pressAbilityKeys(out, sit, atRock);
-    if (wayOut && !sit.danger) dontFoldBackIn(s, out);
-    letHarderBurnRun(s, out);
+    if (wayOut && !sit.danger) dontTeleportToEnemy(s, out);
+    preferStrongerBurn(s, out);
     if (s.flagship && enemy) this.flyFlagship(s.flagship, sit, steer, enemy);
     if (sit.thrustOverride) steer.thrust = true;
     if (sit.ramHeading !== null && !wayOut && !sit.fromBody()) steer.heading = sit.ramHeading; // unless we'd ram the central body or a singularity
@@ -416,14 +416,14 @@ export class AIPilot {
   }
 
   /** Where it has to go, if anywhere, while its side isn't leaving: home with the wreck it tows, or to fetch something (`sit.fetch`). */
-  private errand(sit: Situation): Point | null {
+  private placeToGo(sit: Situation): Point | null {
     const wreck = this.wreckToFetch(),
       haul = wreck ? null : this.haulTo();
     return haul ?? (sit.fetch = wreck ?? this.powerUpToFetch() ?? this.rockToEat());
   }
 
   /** Steer clear of whatever we are about to hit, or that is about to hit us, the worst first. Returns whether to fire the main weapon at it. */
-  private keepClear(sit: Situation, steer: Steering): boolean {
+  private avoidDangers(sit: Situation, steer: Steering): boolean {
     this.avoidCentralBody(sit, steer);
     if (!sit.danger) this.avoidSingularities(sit, steer);
     if (!sit.danger) this.avoidHazards(sit, steer);
@@ -550,7 +550,7 @@ export class AIPilot {
   }
 
   /** The enemy that has the wreck on its line, if we can see it: that one before any other. */
-  thief(): Ship | null {
+  wreckThief(): Ship | null {
     const w = this.world,
       [tower] = w.wrecks.flatMap((h) => towerOf(w, h) ?? []);
     return tower && tower.side !== this.ship.side && this.sees(tower) ? tower : null;
@@ -707,7 +707,7 @@ export class AIPilot {
   }
 
   /** This is the body to keep clear of. */
-  watch(sit: Situation, body: SolidBody): void {
+  keepClearOf(sit: Situation, body: SolidBody): void {
     const { arena } = this.world;
     sit.body = body;
     sit.bodyDx = arena.dx(this.ship, body);
@@ -732,7 +732,7 @@ export class AIPilot {
     if (!this.world.wells.length) return;
     const hole = this.fallsInto();
     if (hole?.kind !== 'well') return;
-    this.watch(sit, hole);
+    this.keepClearOf(sit, hole);
     this.leave(sit, steer);
   }
 
@@ -931,7 +931,7 @@ export class AIPilot {
     const w = this.world,
       s = this.ship;
     // A decoy that looks closer than the real ship draws our aim.
-    const lure = lureOf(w, s);
+    const lure = aimTargetOf(w, s);
     const target = lure?.kind === 'drone' ? lure : enemy;
     const dx = w.arena.dx(s, target),
       dy = w.arena.dy(s, target);
@@ -1184,7 +1184,7 @@ export class AIPilot {
       rules = RULES[ab.type] as AbilityRules<Ability>;
     const first = rules.first?.(this, ab, sit, press);
     if (first !== undefined) return first;
-    if (affordable && this.burnsAtOnce(ab)) return false;
+    if (affordable && this.wouldBurnInJets(ab)) return false;
     if (this.wastedOnShield(slot, ab, sit)) return false;
     return (
       (enemy && this.isTransport(enemy) ? rules.atTransport?.(this, ab, press) : undefined) ??
@@ -1221,7 +1221,7 @@ export class AIPilot {
   }
 
   /** Would what this launches appear in a firing ion jet, which burns it up? (A flare is past too soon to wait for.) */
-  burnsAtOnce(ab: Ability): boolean {
+  wouldBurnInJets(ab: Ability): boolean {
     const w = this.world,
       s = this.ship;
     if (!(ab.type === 'summon' || (ab.type === 'projectile' && ab.shootable))) return false;
@@ -1236,7 +1236,7 @@ export class AIPilot {
 const beamNeedsNose = (s: Ship): boolean => (!!s.charging && !isHeldReady(s.charging)) || !!s.sweep;
 
 /** A jump to behind the enemy is no way to leave. */
-function dontFoldBackIn(s: Ship, out: Input): void {
+function dontTeleportToEnemy(s: Ship, out: Input): void {
   for (const slot of SLOTS) {
     const ab = s.cfg[slot];
     if (ab?.type === 'teleport' && ab.destination === 'behindEnemy') out[slot] = false;
@@ -1244,7 +1244,7 @@ function dontFoldBackIn(s: Ship, out: Input): void {
 }
 
 /** Of two held abilities the primary's runs, so let go of it for a secondary that burns more. */
-function letHarderBurnRun(s: Ship, out: Input): void {
+function preferStrongerBurn(s: Ship, out: Input): void {
   const { primary, secondary } = s.cfg;
   if (
     out.secondary &&

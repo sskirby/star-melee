@@ -275,7 +275,7 @@ export class Room<H extends Player = FakeGame, G extends Player = FakeGame, W ex
       if (!moved)
         for (const g of [this.guest, ...this.watchers])
           if (g.online?.newestView) {
-            g.online.showNewestView();
+            g.online.showPendingView();
             moved = true;
           }
     }

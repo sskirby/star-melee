@@ -1,7 +1,7 @@
 // The two teams of a melee before they fight: who is on which side, and each side's one fleet of ships, which its players
 // take turns to fly. MeleeSeating holds them (`crowd`, `fleets`), and says who may change what.
 
-import { redrawTeam, teamFits, type KeptTeam } from '../fight-setup/teams.ts';
+import { rerollTeam, teamFits, type KeptTeam } from '../fight-setup/teams.ts';
 import { TEAMS } from '../sim/world/sides.ts';
 import type { ShipConfig, TeamsConfig } from '../config/types.ts';
 import { isInt, isNum } from '../maths/util.ts';
@@ -10,7 +10,7 @@ import { isInt, isNum } from '../maths/util.ts';
 export interface Fleet {
   budget: number;
   team: string[];
-  /** Which ships of the team stay when a new one is drawn, by their places. Counts only for the team it was said of (`of`): keptOf. */
+  /** Which ships of the team stay when a new one is rolled, by their places. Counts only for the team it was said of (`of`): keptOf. */
   keep?: { of: string; places: number[] };
 }
 
@@ -25,7 +25,7 @@ interface Seated {
   side?: number;
 }
 
-/** The places in this team of the ships that stay when it is drawn again, lowest first. */
+/** The places in this team of the ships that stay when it is rolled again, lowest first. */
 export const keptOf = ({ keep, team }: Fleet): number[] => (keep?.of === String(team) ? keep.places : []);
 
 /** Keep the ship at this place, or let go of it again: whichever it isn't, unless it is said. */
@@ -34,10 +34,10 @@ export function toggleKept(fleet: Fleet, at: number, keep = !keptOf(fleet).inclu
   fleet.keep = { of: String(fleet.team), places: keep ? [...others, at].sort((a, b) => a - b) : others };
 }
 
-/** Draw a new random team that fits the budget, around the ships that are kept, with at least one ship for each of `players`. */
-export function drawFleet(fleet: Fleet, ships: ShipConfig[], rules: TeamsConfig, players = 1): void {
+/** Roll a new random team that fits the budget, around the ships that are kept, with at least one ship for each of `players`. */
+export function rollFleet(fleet: Fleet, ships: ShipConfig[], rules: TeamsConfig, players = 1): void {
   const from: KeptTeam = { team: fleet.team, kept: keptOf(fleet) },
-    { team, kept } = redrawTeam(ships, fleet.budget, rules, from, undefined, players);
+    { team, kept } = rerollTeam(ships, fleet.budget, rules, from, undefined, players);
   fleet.team = team;
   fleet.keep = { of: String(team), places: kept };
 }
@@ -103,7 +103,7 @@ export function fitFleets(
       budget = sideBudget(crowd, side, extra, rules);
     if (budget === old.budget && teamFits(old.team, budget, ships, rules, sizes[side])) return old;
     const fleet: SideFleet = { team: old.team, keep: old.keep, extra, budget };
-    drawFleet(fleet, ships, rules, sizes[side]);
+    rollFleet(fleet, ships, rules, sizes[side]);
     return fleet;
   });
 }

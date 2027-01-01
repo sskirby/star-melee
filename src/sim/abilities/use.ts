@@ -8,22 +8,22 @@ import { countActive, isLoose, isOwn } from '../world/bodies.ts';
 import type { Body, Ship } from '../world/entities.ts';
 import { afterTurns } from '../world/turns.ts';
 import type { World } from '../world/world.ts';
-import { hasEnergyFor, paysByCharge, refuse } from '../ship/energy.ts';
+import { hasEnergyFor, paysWhileCharging, refuse } from '../ship/energy.ts';
 import { runOut } from '../projectile/projectile.ts';
 import { wayBackOf } from '../field/tear.ts';
 import { autoTargets } from '../beam/targets.ts';
-import { letFly, whirledAsteroids } from '../claw/cargo.ts';
+import { releaseWhirled, whirledAsteroids } from '../claw/cargo.ts';
 import { pulse } from './area.ts';
 import { startBeam } from './beam.ts';
 import { blink } from './blink.ts';
-import { strengthenAttack, startBuff } from './buff.ts';
+import { commitToAttack, startBuff } from './buff.ts';
 import { cloak } from './cloak.ts';
 import { layMine } from './gear.ts';
 import { improbable } from './improbability.ts';
 import { maneuver } from './maneuver.ts';
 import { fireGun, flakAtHome, hasTarget } from './projectile.ts';
 import { rewind } from './rewind.ts';
-import { allOut, canRecall, recall, shortOfHands, summon } from './summon.ts';
+import { hasMaxActive, canRecall, recall, shortOfHands, summon } from './summon.ts';
 import { spoolBack, spoolUp } from './teleport.ts';
 import { transform } from './transform.ts';
 
@@ -39,7 +39,7 @@ export function isPowered(world: World, s: Ship, slot: Slot): boolean {
   const ab = s.cfg[slot];
   if (!ab || isUnderWay(s, slot, ab) || hasMoreToDo(world, s, slot, ab)) return true;
   if (s.prev[slot] && s.ranDry[slot]) return false;
-  return paysByCharge(ab) ? s.energy >= ab.energyCost : hasEnergyFor(s, ab);
+  return paysWhileCharging(ab) ? s.energy >= ab.energyCost : hasEnergyFor(s, ab);
 }
 
 /** Is this held ability running, or a projectile or beam charging under its key? */
@@ -62,13 +62,13 @@ export function modeToTell(s: Ship, slot: Slot): string | undefined {
 }
 
 /** Pay for an ability. False if it can't be used yet, or there isn't the energy. */
-export function spend(world: World, s: Ship, slot: Slot, ab: Ability, pressed = justPressed(s, slot)): boolean {
+export function tryPay(world: World, s: Ship, slot: Slot, ab: Ability, pressed = justPressed(s, slot)): boolean {
   if (!hasEnergyFor(s, ab)) {
     refuse(world, s, slot, { pressed });
     return false;
   }
   if (s.cd[slot] > 0) return false;
-  if (!paysByCharge(ab)) world.useEnergy(s, ab.energyCost); // (else see chargeBeam)
+  if (!paysWhileCharging(ab)) world.useEnergy(s, ab.energyCost); // (else see chargeBeam)
   // A transformation flips once per press, so it needs no slower rate to keep one press from
   // using it twice, and a quick second press to flip back should count.
   s.cd[slot] = world.repeatInterval[ab.type === 'transform' ? 'primary' : slot];
@@ -83,7 +83,7 @@ export function useAbility(world: World, s: Ship, slot: Slot, pressed = true): b
   if (s.charging && (s.charging.slot === slot || ab.type === 'beam')) return false; // one beam at a time
 
   // One that ran the battery dry waits for a new press, or for the energy to charge all the way.
-  if (paysByCharge(ab)) {
+  if (paysWhileCharging(ab)) {
     if (pressed || s.energy >= ab.energyCost) s.ranDry[slot] = false;
     if (s.ranDry[slot]) return false;
   }
@@ -92,7 +92,7 @@ export function useAbility(world: World, s: Ship, slot: Slot, pressed = true): b
   // again only once the current one has run out.
   if (isStillRunning(s, slot, ab)) return false;
   if (ab.type === 'projectile' && ab.tether) {
-    if (pressed && letFly(world, s, ab)) return true;
+    if (pressed && releaseWhirled(world, s, ab)) return true;
     if (s.tether) return false;
   }
   if (ab.type === 'teleport') {
@@ -108,7 +108,7 @@ export function useAbility(world: World, s: Ship, slot: Slot, pressed = true): b
     if (pressed) recall(world, s, ab);
     return pressed;
   }
-  if ((ab.type === 'projectile' || ab.type === 'summon') && allOut(world, s, ab)) return false;
+  if ((ab.type === 'projectile' || ab.type === 'summon') && hasMaxActive(world, s, ab)) return false;
   // Crewed drones take their crew from the ship, and a ship won't launch its last hands.
   if (ab.type === 'summon' && shortOfHands(world, s, ab)) return false;
   // A transformation flips once per press; holding the key doesn't flicker it.
@@ -120,15 +120,15 @@ export function useAbility(world: World, s: Ship, slot: Slot, pressed = true): b
     aims = autoTargets(world, s, ab);
     if (!aims.length) return false;
   }
-  if (!spend(world, s, slot, ab, pressed)) return false;
+  if (!tryPay(world, s, slot, ab, pressed)) return false;
 
-  const mult = strengthenAttack(world, s, ab);
+  const mult = commitToAttack(world, s, ab);
 
   // What changes the ship waits for the others to switch theirs on. (An improbability sees to that itself.)
   const use = () => {
     doAbility(world, s, aims, slot, ab, mult);
   };
-  if (isSwitchedOn(ab) && ab.type !== 'improbability') afterTurns(world, use);
+  if (changesShip(ab) && ab.type !== 'improbability') afterTurns(world, use);
   else use();
   return true;
 }
@@ -144,7 +144,7 @@ function isStillRunning(s: Ship, slot: Slot, ab: Ability): boolean {
 }
 
 /** Does this type of ability change the ship itself, or where it is? */
-const SWITCHED_ON: Readonly<Record<AbilityType, boolean>> = {
+const CHANGES_SHIP: Readonly<Record<AbilityType, boolean>> = {
   projectile: false,
   beam: false,
   channel: false,
@@ -162,7 +162,7 @@ const SWITCHED_ON: Readonly<Record<AbilityType, boolean>> = {
 };
 
 /** Abilities that change the ship itself, or where it is: they come before every ship's attacks (see takeTurns). */
-export const isSwitchedOn = (ab: Ability): boolean => SWITCHED_ON[ab.type];
+export const changesShip = (ab: Ability): boolean => CHANGES_SHIP[ab.type];
 
 /** What an ability does, once it is paid for. `aims`: what an auto-aimed beam locked on to. */
 function doAbility(world: World, s: Ship, aims: Body[], slot: Slot, ab: Ability, mult: number): void {

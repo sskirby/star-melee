@@ -160,7 +160,7 @@ what makes something new, which lives with what it makes (`spawnProjectile(world
 Somebody should follow a function without opening what it calls. The review holds new and changed code outside the tests to this (tests have rules of their own, below):
 
 - **One level of abstraction:** a function either lists named steps or does the work of one step. What decides which effect an event gets doesn't also work out a spark's speed.
-- **A name says what happens, and all of it:** `replaceLostAsteroids`, not `updateAsteroids`. If a function does something its name doesn't say (`spend`, which also refuses), rename or split it.
+- **A name says what happens, and all of it:** `replaceLostAsteroids`, not `updateAsteroids`. If a function does something its name doesn't say (`pay`, which also refuses), rename or split it.
   A comment that has to explain a name asks for a better one.
 - **A step gets a function of its own when its name says more than its code.** If readers have to open it to know what it does, mend the name or put the code back.
 - **Don't bury the lede:** the caller comes first and its steps below it, in the order it calls them, so that a file reads from the top down. What a file is for comes before its helpers. A function that several others use may stand anywhere. `mise run lint --fix` moves those that only one uses.
