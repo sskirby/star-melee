@@ -95,7 +95,8 @@ A full review has these two, neither shown the other's findings:
    does no other test catch them (it ran only the tests it names)? Those are findings, one for each piece of code, marked "from the list". The rest is dropped without a word. By hand it undoes
    what the tool never tries: numbers, words, plain assignments and calls, lines that were only taken out, an expression of which only a part changed,
    config, what the browser tests cover, and files that no test is about.
-   It also holds every new or changed test in `unit/` and `integration/` against "Tests that are easy to read" in `CLAUDE.md`.
+   It also holds every new or changed test in `unit/` and `integration/` against "Tests that are easy to read" in `CLAUDE.md`,
+   and every new or changed function against "Code that reads well": it reads the function alone, says what each call in it does, and then looks. A wrong guess is a finding about the name.
 
 A small one has only the second, on Sonnet.
 
@@ -105,6 +106,8 @@ the instructions cold, and checks each command and claim against the repository.
 Ask each for: the file and line, what goes wrong, the exact steps or inputs that cause it, and whether
 `main` does it too. Older bugs count. Matters of taste don't, but a test that breaks a rule of "Tests that are easy to read" is a finding:
 which rule, and how to split or name it instead. One finding for each test file is enough.
+So is code the PR adds or changes that breaks a rule of "Code that reads well" in `CLAUDE.md` or uses a word against `.claude/rules/words.md`: which rule, and what to
+write instead. One finding for each function is enough, and none for code the PR only moves.
 Ask them to report everything they believe is real and leave the weeding to step 3.
 
 ## 3. Challenge
@@ -175,7 +178,7 @@ For each finding that stands:
    For findings in the review's body, post one comment on the PR that says the same for each
    (`gh api 'repos/{owner}/{repo}/issues/<number>/comments' -f body=...`).
 
-- A test that is hard to read is rewritten, with every check it made kept; that needs no test of its own.
+- A test that is hard to read is rewritten, with every check it made kept; that needs no test of its own. Nor does a better name, or code that is only rearranged.
 - A mistake in prose has nothing to test: fix it and say so in the reply. If a wrong
   command or list could be checked by a test, write the test.
 - A bug that was **already on `main`** doesn't have to be fixed here if the fix is difficult or complex, would

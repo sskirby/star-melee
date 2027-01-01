@@ -1,0 +1,40 @@
+---
+paths:
+  - "src/**"
+  - "unit/src/**"
+---
+
+# One word, one meaning
+
+Within an area a word means one thing, and a thing has one word, in names and in comments. Another area may use the word for something else, where the context leaves no doubt
+(to draw is to put on the screen in `src/render/`). A new word for something that has one is a fault, and so is an old word with a second meaning. When you settle on one, add it here.
+
+Words that stay as they are, also where the lists say otherwise: fields of `config/`, as players' tweaks name them (`everyShot`, `piercesRocks`), what copies such a field, the kinds of
+events that the config is looked up by (`explosion.shot`), and what pilots written by others see (`pilots/PILOTS.md`).
+
+## The simulation (`src/sim/`)
+
+| Write | For | Not |
+|---|---|---|
+| asteroid | What drifts and breaks | rock |
+| projectile | What a weapon fires and is then in the world | shot, which is the act of firing ("its own shot", "shot down", "bank shot") |
+| thing | Anything in the world (`thingCount`) | body |
+| body | Anything round that collides (`Body`) | |
+| solid body | The central body or a singularity: what stops ships and projectiles. An asteroid isn't one | body |
+| zone | A lingering area: a storm, a light wall, a tear, a fold | field, which is the asteroid field |
+| wreck | A ship that is lost, or that is towed | hulk |
+| enemy | Whoever is on another side | foe |
+| fight | From the first step to the result | match or battle, which can be several |
+| roll | To pick by chance (`rollByWeight`) | draw |
+| salvo | Several volleys by one press | burst, round |
+| burst | What a projectile does that breaks into others | |
+| destroy | To end a drone, a limpet or a projectile | kill, drop |
+| subvert | To take over an enemy's projectiles and drones | turn |
+| half width | How wide a beam is to each side | reach, which is how far it gets |
+
+## Drawing (`src/render/`)
+
+| Write | For | Not |
+|---|---|---|
+| scene | A three.js `Scene` | A staged fight, which is a scenario |
+| draw | To put on the screen, or a function that does | To move the picture on (`withWorldAt`), or settings (`quality`) |
