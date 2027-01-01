@@ -22,7 +22,7 @@ function twoGates(seed: number) {
 }
 
 /** What is too near to a gate of this world, by how much room each kind of thing needs from its middle. */
-function tooNearGates({ arena, centralBody, asteroids, ships, gates }: World): string[] {
+function tooNearGates({ arena, centralBody, asteroids, ships, gates }: Fight): string[] {
   const things = [
     { what: 'the central body', at: centralBody, room: centralBody.r + 300 },
     ...asteroids.map((r) => ({ what: 'a rock', at: r, room: r.r + 80 })),
@@ -59,7 +59,7 @@ function fourFleets() {
 type Fleets = ReturnType<typeof fourFleets>;
 
 /** Which ships are there, and how many gates. */
-const whoIsThere = (w: World) => [...w.ships.map((s) => `${s.nth}${s.alive}`), w.gates.length].join();
+const whoIsThere = (w: Fight) => [...w.ships.map((s) => `${s.nth}${s.alive}`), w.gates.length].join();
 
 /** Plays the fight and its copy on by the same keys until other ships or gates are there, or for 400 steps: they stay the same. */
 function playOnAlike(a: Fleets, b: Fleets): void {

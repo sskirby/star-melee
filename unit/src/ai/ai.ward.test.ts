@@ -6,7 +6,7 @@ import { AIPilot } from '../../../src/ai/ai.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import type { Input } from '../../../src/config/types.ts';
-import type { World } from '../../../src/sim/sim.ts';
+import type { Fight } from '../../../src/sim/fight.ts';
 import { byId } from '../sim/arena.ts';
 import { readJson } from '../../support/helpers.ts';
 import { battle, rockAt } from '../sim/ward.set-up.ts';
@@ -22,7 +22,7 @@ const shower = (seed: number) =>
   battle({ seed, fleet: ['iron_swarm', 'chrome_raider', 'starwing_brawler'].map(byId), change: { hp: 1e6 } });
 
 /** The damage that 45 seconds of rocks do to the ship, while the others press these keys. */
-function damageAfter(w: World, keys: () => Partial<Input>[]): number {
+function damageAfter(w: Fight, keys: () => Partial<Input>[]): number {
   const [e] = w.wards;
   while (w.time < 45) w.step(keys());
   return e.maxHp - e.hp;

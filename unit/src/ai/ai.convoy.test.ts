@@ -44,7 +44,7 @@ function belowTransport(cfg: ShipConfig, side: 0 | 1): Fight {
 }
 
 /** Is the transport hurt within 15 seconds in which the ships press these keys? */
-function isTransportHurt(w: World, keys: () => Partial<Input>[]): boolean {
+function isTransportHurt(w: Fight, keys: () => Partial<Input>[]): boolean {
   const [t] = w.transports;
   for (let k = 0; k < 120 * 15 && t.hp === 1000; k++) w.step(keys());
   return t.hp < 1000;
@@ -164,7 +164,7 @@ const twoShotsBeside: Beside = (w, me) => {
 };
 
 /** Does the pilot of this ship press its secondary with this place so far in front of it (or, if negative, behind)? */
-function usesOn({ x, y }: Point, away: number, { w, me }: { w: World; me: Ship }, more: Beside): boolean {
+function usesOn({ x, y }: Point, away: number, { w, me }: { w: Fight; me: Ship }, more: Beside): boolean {
   w.time = 9;
   w.arena.place(me, x - away, y);
   Object.assign(me, { angle: 0, energy: me.cfg.energy.max, invuln: 0 });

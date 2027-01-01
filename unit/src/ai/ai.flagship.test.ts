@@ -26,16 +26,16 @@ function fightStarts() {
   return { w, s, b, escort, pilot: new AIPilot(w, b, 'hard') };
 }
 
-type Fight = ReturnType<typeof fightStarts>;
+type FlagshipFight = ReturnType<typeof fightStarts>;
 
-function escortBeaten(): Fight {
+function escortBeaten(): FlagshipFight {
   const at = fightStarts();
   beat(at.w, at.escort);
   return at;
 }
 
 /** Plays a step on, and puts the flagship at the right of the planet, pointing right, with this much of its shield. */
-function inPlace(at: Fight, shield: number): Fight {
+function inPlace(at: FlagshipFight, shield: number): FlagshipFight {
   at.w.step([{}]);
   put(at.b, 700, 0, { angle: radians(0), shield });
   return at;
@@ -44,7 +44,7 @@ function inPlace(at: Fight, shield: number): Fight {
 /** The three phases of the flagship's fight. */
 const behindItsEscort = () => inPlace(fightStarts(), 1);
 const open = () => inPlace(escortBeaten(), 0);
-function desperate(): Fight {
+function desperate(): FlagshipFight {
   const at = escortBeaten();
   at.b.crew = 10;
   return inPlace(at, 0);
@@ -54,7 +54,7 @@ function desperate(): Fight {
  * The pilot flies the flagship for so many steps, its battery kept full, with our ship whole and at rest wherever `place` has
  * it at each. How often it fired and burned, how near its nose came to our ship, and how far from it the flagship ended.
  */
-function flown({ w, s, b, pilot }: Fight, steps: number, place: () => Point) {
+function flown({ w, s, b, pilot }: FlagshipFight, steps: number, place: () => Point) {
   let fired = 0,
     thrust = 0,
     nearestOff = Infinity;
@@ -72,7 +72,7 @@ function flown({ w, s, b, pilot }: Fight, steps: number, place: () => Point) {
 }
 
 /** Three seconds of the flagship with our ship kept right in front of its nose. */
-function withEnemyAhead(at: Fight) {
+function withEnemyAhead(at: FlagshipFight) {
   return flown(at, 180, () => at.w.arena.pointFrom(at.b, at.b.angle, 345));
 }
 
