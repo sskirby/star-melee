@@ -88,11 +88,15 @@ function cheaper(ab: Ability, by: number): Ability {
   };
 }
 
-/** The ability with its reach multiplied: how far a beam goes, how long a shot flies, and how near an enemy a circling knife strikes at. */
+/**
+ * The ability with its reach multiplied: how far a beam goes, how long a shot flies, how near an enemy a circling knife strikes
+ * at, or how far off a shot can appear at the enemy. The same one if it has no reach, such as a mine or a shot that flies for ever.
+ */
 function longer(ab: Ability, by: number): Ability {
-  if (ab.type === 'beam' || ab.type === 'channel') return { ...ab, range: ab.range * by };
+  if (ab.type === 'beam' || (ab.type === 'channel' && !ab.trail)) return { ...ab, range: ab.range * by };
   if (ab.type !== 'projectile') return ab;
   const { orbit, returns, range, lifetime } = ab;
+  if (ab.spawnAt === 'enemy') return range ? { ...ab, range: range * by } : ab; // (its lifetime is its fuse)
   if (orbit)
     return {
       ...ab,
@@ -102,10 +106,10 @@ function longer(ab: Ability, by: number): Ability {
         ...(orbit.strikeTime ? { strikeTime: orbit.strikeTime * by } : {}),
       },
     };
+  if (!ab.speed || !(lifetime || returns)) return ab;
   return {
     ...ab,
     lifetime: lifetime * by,
     ...(returns ? { returns: { ...returns, after: returns.after * by } } : {}),
-    ...(range ? { range: range * by } : {}),
   };
 }

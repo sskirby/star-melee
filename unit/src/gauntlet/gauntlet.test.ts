@@ -462,7 +462,7 @@ test('every shipped upgrade suits every ship, but for the swing of a gun with no
 
 test('a ship that only lays mines is offered nothing for a gun that would do nothing for it', () => {
   const useless = gauntlet.upgrades.filter((u) => !suits(layer(), u)).map((u) => u.id);
-  assert.deepEqual(useless, ['bank', 'mines']);
+  assert.deepEqual(useless, ['barrel', 'bank', 'mines']);
 });
 
 test('a ship without a main gun is offered nothing that is only for one', () => {
