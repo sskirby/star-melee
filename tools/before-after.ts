@@ -98,6 +98,38 @@ export function check(script: string, side: 'before' | 'after', out: string, url
   });
 }
 
+/** One picture or clip of the two sides' of this name, the one before on the left. Returns its path. */
+function sideBySide(out: string, file: string): string {
+  const joined = path.join(out, file),
+    film = file.endsWith('.mp4');
+  const fit = `scale=${WIDTH}:${HEIGHT}:force_original_aspect_ratio=decrease`;
+  ffmpeg(
+    '-i',
+    path.join(out, 'before', file),
+    '-i',
+    path.join(out, 'after', file),
+    '-filter_complex',
+    // Each as large as fits its room, at the top left of it.
+    `[0]${fit},pad=${WIDTH}:${HEIGHT},pad=${WIDTH + 8}:${HEIGHT}:0:0:white[a];[1]${fit},pad=${WIDTH}:${HEIGHT}[b];[a][b]hstack`,
+    ...(film ? ['-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '20', '-movflags', '+faststart'] : ['-q:v', '3']),
+    joined,
+  );
+  return joined;
+}
+
+/** A sheet of stills from a clip, beside it. Returns its path. */
+function frameSheet(clip: string): string {
+  const sheet = clip.replace(/\.mp4$/, '-frames.jpg');
+  const seconds = Number(
+    execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', clip], {
+      encoding: 'utf8',
+    }),
+  );
+  // Spread over the whole clip, in order from left to right and down.
+  ffmpeg('-i', clip, '-vf', `fps=${FRAMES / seconds},scale=800:-2,tile=2x${FRAMES / 2}`, '-frames:v', '1', sheet);
+  return sheet;
+}
+
 /** Joins the two sides' pictures of the same name, and prints what it made. */
 export function join(out: string): void {
   const pictures = (side: string) => (existsSync(path.join(out, side)) ? readdirSync(path.join(out, side)).sort() : []);
@@ -105,32 +137,10 @@ export function join(out: string): void {
     after = pictures('after');
   if (!before.length && !after.length)
     throw new Error('The check saved no picture. If it gives openKit an `out`, take that away.');
-  const fit = `scale=${WIDTH}:${HEIGHT}:force_original_aspect_ratio=decrease`;
   for (const file of after.filter((f) => before.includes(f))) {
-    const joined = path.join(out, file),
-      film = file.endsWith('.mp4');
-    ffmpeg(
-      '-i',
-      path.join(out, 'before', file),
-      '-i',
-      path.join(out, 'after', file),
-      '-filter_complex',
-      // Each as large as fits its room, at the top left of it.
-      `[0]${fit},pad=${WIDTH}:${HEIGHT},pad=${WIDTH + 8}:${HEIGHT}:0:0:white[a];[1]${fit},pad=${WIDTH}:${HEIGHT}[b];[a][b]hstack`,
-      ...(film ? ['-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '20', '-movflags', '+faststart'] : ['-q:v', '3']),
-      joined,
-    );
+    const joined = sideBySide(out, file);
     console.log(joined);
-    if (!film) continue;
-    const sheet = joined.replace(/\.mp4$/, '-frames.jpg');
-    const seconds = Number(
-      execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', joined], {
-        encoding: 'utf8',
-      }),
-    );
-    // Spread over the whole clip, in order from left to right and down.
-    ffmpeg('-i', joined, '-vf', `fps=${FRAMES / seconds},scale=800:-2,tile=2x${FRAMES / 2}`, '-frames:v', '1', sheet);
-    console.log(sheet);
+    if (file.endsWith('.mp4')) console.log(frameSheet(joined));
   }
   for (const [side, files, others] of [
     ['before', before, after],

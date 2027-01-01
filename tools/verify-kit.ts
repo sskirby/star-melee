@@ -22,8 +22,8 @@ import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
-import type { BrowserContextOptions, Locator, Page } from '@playwright/test';
-import { build, preview } from 'vite';
+import type { Browser, BrowserContextOptions, Locator, Page } from '@playwright/test';
+import { build, preview, type PreviewServer } from 'vite';
 import { FONTS_ENV } from './fonts.ts';
 import { openGame } from '../e2e/support/fixtures.ts';
 import { playAsAPlayer } from '../live/as-a-player.ts';
@@ -102,6 +102,120 @@ const draw = (page: Page, scale: number, closeUp?: StillOptions['closeUp']) =>
     [scale, closeUp] as const,
   );
 
+/** Builds this checkout and serves it, on a port of its own. */
+async function serveBuild() {
+  const configFile = path.join(ROOT, 'vite.config.ts');
+  await build({ configFile, logLevel: 'warn' });
+  return preview({ configFile, preview: { port: 0, host: '127.0.0.1' } });
+}
+
+/** Plays the game once in a page of its own. If that fails, so does the check, with nothing left running. */
+async function playOnceAsAPlayer(browser: Browser, site: string, server: PreviewServer | undefined): Promise<void> {
+  const own = await browser.newContext({ viewport: { width: 640, height: 400 } }); // (small, as it is drawn by the CPU)
+  try {
+    await playAsAPlayer(await own.newPage(), `${site}?quality=low`);
+  } catch (e) {
+    await browser.close();
+    await server?.close();
+    throw e;
+  }
+  await own.close();
+  console.log('Played as a player does, on its own clock: the game starts, with sound, and a fight can be flown.');
+}
+
+/** The errors that the page reports from now on, as they come. */
+function errorsOf(page: Page): string[] {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(m.text());
+  });
+  return errors;
+}
+
+/** Always the same demo fight on the menu, whatever chance draws in the game before and after a change, so two stills of the menu compare. */
+const showSameDemoFight = (page: Page) =>
+  page.evaluate(() => {
+    const k = window.starMelee;
+    k.newWorld(
+      k.config.ships.slice(0, 2).map((ship) => ({ ship })),
+      1,
+    );
+  });
+
+/**
+ * One tick of `dt` seconds. Everything but the drawing itself is done when it isn't `drawn`, so sparks, explosions
+ * and the camera are where they would be. If it brought a new sky or planet (each match has its own, made in
+ * workers), waits for them and has them there at once rather than fading in.
+ */
+async function step(page: Page, dt: number, drawn = false): Promise<void> {
+  const unfinished = await page.evaluate(
+    ([dt, drawn]) => {
+      const k = window.starMelee,
+        r = k.renderer,
+        { composer } = r;
+      const drawPicture = composer.render;
+      if (!drawn) composer.render = () => {};
+      try {
+        k.tick(dt);
+      } finally {
+        composer.render = drawPicture;
+      }
+      return r.texturesPending > 0 || (r.sky!.fadeIns ?? (r as unknown as Fading).fadeIns).length > 0;
+    },
+    [dt, drawn] as const,
+  );
+  if (!unfinished) return;
+  await page.waitForFunction(() => window.starMelee.renderer.texturesPending === 0, null, { timeout: 60_000 });
+  await page.evaluate(() => {
+    const r = window.starMelee.renderer;
+    for (const f of r.sky!.fadeIns ?? (r as unknown as Fading).fadeIns) f.t = 1;
+  });
+  await draw(page, 1);
+}
+
+/** An mp4 at `file` of the frames that it is given. `done` once it is written, after `end`. */
+function startFilm(file: string) {
+  const ffmpeg = spawn(
+    'ffmpeg',
+    [
+      '-y',
+      '-loglevel',
+      'error',
+      '-f',
+      'image2pipe',
+      '-framerate',
+      String(FPS),
+      '-c:v',
+      'mjpeg',
+      '-i',
+      '-',
+      '-vf',
+      'pad=ceil(iw/2)*2:ceil(ih/2)*2',
+      '-c:v',
+      'libx264',
+      '-pix_fmt',
+      'yuv420p',
+      '-crf',
+      '20',
+      '-movflags',
+      '+faststart',
+      file,
+    ],
+    { stdio: ['pipe', 'inherit', 'inherit'] },
+  );
+  const done = new Promise<void>((resolve, reject) => {
+    ffmpeg.on('error', reject); // not installed
+    ffmpeg.on('close', (code) => (code ? reject(new Error(`ffmpeg failed (${code})`)) : resolve()));
+  });
+  done.catch(() => {}); // thrown by the clip, by whichever await meets it first
+  ffmpeg.stdin.on('error', () => {}); // ffmpeg stopped early: `done` says why
+  const add = async (jpg: Buffer) => {
+    if (!ffmpeg.stdin.write(jpg)) await Promise.race([new Promise((r) => ffmpeg.stdin.once('drain', r)), done]);
+  };
+  return { add, end: () => ffmpeg.stdin.end(), done };
+}
+
 export async function openKit({
   url = process.env.VERIFY_URL,
   out = process.env.VERIFY_OUT ?? path.join(ROOT, '.verify/out'),
@@ -112,11 +226,9 @@ export async function openKit({
   asAPlayer = process.env.VERIFY_SIDE !== 'before',
 }: KitOptions = {}) {
   mkdirSync(out, { recursive: true });
-  let server: Awaited<ReturnType<typeof preview>> | undefined;
+  let server: PreviewServer | undefined;
   if (!url) {
-    const configFile = path.join(ROOT, 'vite.config.ts');
-    await build({ configFile, logLevel: 'warn' });
-    server = await preview({ configFile, preview: { port: 0, host: '127.0.0.1' } });
+    server = await serveBuild();
     url = server.resolvedUrls!.local[0];
   }
   // Software WebGL, so it draws the same with or without a GPU.
@@ -125,18 +237,7 @@ export async function openKit({
     env: FONTS_ENV,
   });
   const site = url.replace(/[?#].*$/, '').replace(/\/?$/, '/'); // (without a query of its own)
-  if (asAPlayer) {
-    const own = await browser.newContext({ viewport: { width: 640, height: 400 } }); // (small, as it is drawn by the CPU)
-    try {
-      await playAsAPlayer(await own.newPage(), `${site}?quality=low`);
-    } catch (e) {
-      await browser.close();
-      await server?.close();
-      throw e;
-    }
-    await own.close();
-    console.log('Played as a player does, on its own clock: the game starts, with sound, and a fight can be flown.');
-  }
+  if (asAPlayer) await playOnceAsAPlayer(browser, site, server);
   const page = await (
     await browser.newContext({
       viewport: { width: 1280, height: 720 },
@@ -145,55 +246,13 @@ export async function openKit({
       deviceScaleFactor: STILL_SCALE,
     })
   ).newPage();
-  const errors: string[] = [];
-  page.on('pageerror', (e) => errors.push(e.message));
-  page.on('console', (m) => {
-    if (m.type() === 'error') errors.push(m.text());
-  });
+  const errors = errorsOf(page);
   await setUp?.(page);
   await openGame(page, { tweaks, site, query });
-  // Always the same demo fight on the menu, whatever chance draws in the game before and after a change, so two stills of the menu compare.
-  await page.evaluate(() => {
-    const k = window.starMelee;
-    k.newWorld(
-      k.config.ships.slice(0, 2).map((ship) => ({ ship })),
-      1,
-    );
-  });
-  await step(0);
+  await showSameDemoFight(page);
+  await step(page, 0);
 
   let film: ((jpg: Buffer) => Promise<void>) | null = null;
-
-  /**
-   * One tick of `dt` seconds. Everything but the drawing itself is done when it isn't `drawn`, so sparks, explosions
-   * and the camera are where they would be. If it brought a new sky or planet (each match has its own, made in
-   * workers), waits for them and has them there at once rather than fading in.
-   */
-  async function step(dt: number, drawn = false): Promise<void> {
-    const unfinished = await page.evaluate(
-      ([dt, drawn]) => {
-        const k = window.starMelee,
-          r = k.renderer,
-          { composer } = r;
-        const drawPicture = composer.render;
-        if (!drawn) composer.render = () => {};
-        try {
-          k.tick(dt);
-        } finally {
-          composer.render = drawPicture;
-        }
-        return r.texturesPending > 0 || (r.sky!.fadeIns ?? (r as unknown as Fading).fadeIns).length > 0;
-      },
-      [dt, drawn] as const,
-    );
-    if (!unfinished) return;
-    await page.waitForFunction(() => window.starMelee.renderer.texturesPending === 0, null, { timeout: 60_000 });
-    await page.evaluate(() => {
-      const r = window.starMelee.renderer;
-      for (const f of r.sky!.fadeIns ?? (r as unknown as Fading).fadeIns) f.t = 1;
-    });
-    await draw(page, 1);
-  }
 
   const kit = {
     page,
@@ -201,7 +260,7 @@ export async function openKit({
     /** Start a match with these ships; the same seed gives the same arena and, between computers, the same fight. */
     async startMatch(match: NonNullable<Parameters<Game['startMatch']>[0]>): Promise<void> {
       await page.evaluate((m) => window.starMelee.startMatch(m), match);
-      await step(0);
+      await step(page, 0);
     },
 
     /** Put the ships somewhere (ship 0 first), with the camera on them. */
@@ -224,7 +283,7 @@ export async function openKit({
     async play(seconds: number, hold: string[] = []): Promise<void> {
       for (const key of hold) await page.keyboard.down(key);
       for (let i = Math.round(seconds * FPS); i > 0; i--) {
-        await step(1 / FPS, !!film);
+        await step(page, 1 / FPS, !!film);
         await film?.(await page.screenshot({ type: 'jpeg', quality: 90, scale: 'css' }));
       }
       for (const key of hold) await page.keyboard.up(key);
@@ -236,7 +295,7 @@ export async function openKit({
     /** Save a picture of the page as it is now, HUD and menus included. */
     async still(name: string, { of, closeUp }: StillOptions = {}): Promise<void> {
       const file = path.join(out, `${name}.jpg`);
-      await step(0); // a click may have started a match
+      await step(page, 0); // a click may have started a match
       await draw(page, STILL_SCALE, closeUp);
       await (of ?? page).screenshot({ path: file, type: 'jpeg', quality: 90 });
       await draw(page, 1);
@@ -247,50 +306,15 @@ export async function openKit({
     /** Film everything `action` plays. */
     async clip(name: string, action: () => Promise<void>): Promise<void> {
       const file = path.join(out, `${name}.mp4`);
-      const ffmpeg = spawn(
-        'ffmpeg',
-        [
-          '-y',
-          '-loglevel',
-          'error',
-          '-f',
-          'image2pipe',
-          '-framerate',
-          String(FPS),
-          '-c:v',
-          'mjpeg',
-          '-i',
-          '-',
-          '-vf',
-          'pad=ceil(iw/2)*2:ceil(ih/2)*2',
-          '-c:v',
-          'libx264',
-          '-pix_fmt',
-          'yuv420p',
-          '-crf',
-          '20',
-          '-movflags',
-          '+faststart',
-          file,
-        ],
-        { stdio: ['pipe', 'inherit', 'inherit'] },
-      );
-      const done = new Promise<void>((resolve, reject) => {
-        ffmpeg.on('error', reject); // not installed
-        ffmpeg.on('close', (code) => (code ? reject(new Error(`ffmpeg failed (${code})`)) : resolve()));
-      });
-      done.catch(() => {}); // thrown below, by whichever await meets it first
-      ffmpeg.stdin.on('error', () => {}); // ffmpeg stopped early: `done` says why
-      film = async (jpg) => {
-        if (!ffmpeg.stdin.write(jpg)) await Promise.race([new Promise((r) => ffmpeg.stdin.once('drain', r)), done]);
-      };
+      const filming = startFilm(file);
+      film = filming.add;
       try {
         await action();
       } finally {
         film = null;
-        ffmpeg.stdin.end();
+        filming.end();
       }
-      await done;
+      await filming.done;
       console.log(file);
     },
 

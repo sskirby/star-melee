@@ -124,6 +124,13 @@ function mergedSince(since: number): Pull[] {
   }
 }
 
+/** The records of the pull requests that were merged since then. */
+const recordsSince = (since: number) =>
+  mergedSince(since).flatMap(({ number, body }) => {
+    const record = recordOf(body ?? '');
+    return record ? [{ number, record }] : [];
+  });
+
 function main(): void {
   const {
     values,
@@ -138,15 +145,7 @@ function main(): void {
     },
   });
   if (what === 'sum' && Number(values.days) > 0) {
-    const pulls = mergedSince(Date.now() - Number(values.days) * 864e5);
-    console.log(
-      sumOf(
-        pulls.flatMap(({ number, body }) => {
-          const record = recordOf(body ?? '');
-          return record ? [{ number, record }] : [];
-        }),
-      ),
-    );
+    console.log(sumOf(recordsSince(Date.now() - Number(values.days) * 864e5)));
     return;
   }
   const [findings, valid, missed] = [values.findings, values.valid, values.missed].map((n) =>

@@ -75,42 +75,46 @@ for (let i = 0; i < ships.length; i++) {
   }
 }
 
-/** Fly every pairing, spread over the threads; returns each pairing's fights. */
-async function flyAll(): Promise<FightResult[][]> {
-  const batches: Batch[] = pairings.flatMap((pairing) =>
+/** Each pairing's fights, cut into pieces that a thread flies in one go. */
+const batchesOf = (): Batch[] =>
+  pairings.flatMap((pairing) =>
     Array.from({ length: Math.ceil(fights / BATCH) }, (_, n) => ({
       pairing,
       from: n * BATCH,
       to: Math.min(fights, (n + 1) * BATCH),
     })),
   );
+
+/** A thread that flies the batches that `take` gives it, one after another, until there are none. */
+const flyOnThread = (batches: readonly Batch[], take: () => number, flown: FightResult[][]): Promise<void> =>
+  new Promise<void>((resolve, reject) => {
+    const worker = new Worker(new URL('./fight-worker.ts', import.meta.url), {
+      workerData: { seed } satisfies Orders,
+    });
+    let at = -1;
+    const more = () => {
+      at = take();
+      if (at < batches.length) worker.postMessage(batches[at]);
+      else {
+        resolve();
+        void worker.terminate();
+      }
+    };
+    worker.on('message', (done: FightResult[]) => {
+      flown[at] = done;
+      more();
+    });
+    worker.on('error', reject);
+    more();
+  });
+
+/** Fly every pairing, spread over the threads; returns each pairing's fights. */
+async function flyAll(): Promise<FightResult[][]> {
+  const batches = batchesOf();
   const flown: FightResult[][] = [];
   let next = 0;
   await Promise.all(
-    Array.from(
-      { length: Math.min(threads, batches.length) },
-      () =>
-        new Promise<void>((resolve, reject) => {
-          const worker = new Worker(new URL('./fight-worker.ts', import.meta.url), {
-            workerData: { seed } satisfies Orders,
-          });
-          let at = -1;
-          const more = () => {
-            at = next++;
-            if (at < batches.length) worker.postMessage(batches[at]);
-            else {
-              resolve();
-              void worker.terminate();
-            }
-          };
-          worker.on('message', (done: FightResult[]) => {
-            flown[at] = done;
-            more();
-          });
-          worker.on('error', reject);
-          more();
-        }),
-    ),
+    Array.from({ length: Math.min(threads, batches.length) }, () => flyOnThread(batches, () => next++, flown)),
   );
   return pairings.map((pairing) => flown.filter((_, n) => batches[n].pairing === pairing).flat());
 }
