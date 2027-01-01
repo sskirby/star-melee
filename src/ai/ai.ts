@@ -62,7 +62,7 @@ import { inHazardPath } from '../sim/hazards.ts';
 import { burnEngine, flyOn, shotLifetime, statMultiplier } from '../sim/ships.ts';
 import { cos, hypot, sin } from '../maths/trig.ts';
 import type { Press, AbilityRules } from './rule.ts';
-import { DEFAULT_PREFERRED_RANGE, type Steering, Situation } from './situation.ts';
+import { DEFAULT_PREFERRED_RANGE, type Steering, Situation, THRUST_CONE } from './situation.ts';
 import {
   lasts,
   guardLeft,
@@ -75,6 +75,7 @@ import {
   shotCost,
   abilityRange,
 } from './weapons.ts';
+import { chargeHeading } from './buff.ts';
 import { canHold } from './channel.ts';
 import { hasOwnLead } from './projectile.ts';
 import { facingAfter } from './teleport.ts';
@@ -205,8 +206,6 @@ const WHIRL_REACTION = 0.5;
 const CRUISE_ORBIT_SPEED = 0.9;
 /** Don't bother turning for less than this. */
 const STEERING_DEAD_ZONE = fromDegrees(3);
-/** Thrust only when pointing this near the way we want to go. */
-const THRUST_CONE = fromDegrees(70);
 
 /** What a pilot carries from one step to the next. A field added to that belongs here, or replays drift after a jump. */
 export type PilotMemory = Pick<
@@ -433,7 +432,7 @@ export class AIPilot {
       out.primary = false;
     if (s.flagship && enemy) this.flyFlagship(s.flagship, sit, steer, enemy);
     if (sit.thrustOverride) steer.thrust = true;
-    if (sit.ramming && enemy && !wayOut && !sit.fromBody()) steer.heading = w.arena.bearing(s, enemy); // point the prow at them, unless we'd ram the central body or a singularity
+    if (sit.ramHeading !== null && !wayOut && !sit.fromBody()) steer.heading = sit.ramHeading; // unless we'd ram the central body or a singularity
 
     // A fold keeps our facing and drift: from the moment we press it, turn the way the enemy will face, and catch up with them that way.
     const goesBack =
@@ -466,17 +465,7 @@ export class AIPilot {
   /** What is special about flying the flagship: once it is desperate it goes straight for the enemy, to run into them. */
   flyFlagship({ phase }: FlagshipState, sit: Situation, steer: Steering, enemy: Ship): void {
     if (phase !== 3 || sit.danger) return;
-    const s = this.ship,
-      w = this.world,
-      dx = w.arena.dx(s, enemy),
-      dy = w.arena.dy(s, enemy);
-    steer.heading = aimAgainstDrift(
-      dx,
-      dy,
-      s.vx - enemy.vx,
-      s.vy - enemy.vy,
-      s.cfg.maxSpeed * statMultiplier(s, 'maxSpeedMultiplier'),
-    );
+    steer.heading = chargeHeading(this.world, this.ship, enemy);
     steer.thrust = true;
   }
 

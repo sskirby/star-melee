@@ -1,11 +1,14 @@
 // What the computer pilot (src/ai/ai.ts) has worked out about this moment, which its rules for each ability read.
 
-import { angularRadius, HALF_TURN, radians, within, type Radians } from '../maths/angles.ts';
+import { angularRadius, fromDegrees, HALF_TURN, radians, within, type Radians } from '../maths/angles.ts';
 import type { Ship, Point, Target } from '../sim/sim.ts';
 import type { SolidBody } from '../sim/entities.ts';
 
 /** Fighting distance for a ship whose config doesn't give one. */
 export const DEFAULT_PREFERRED_RANGE = 250;
+
+/** Thrust only when pointing this near the way we want to go. */
+export const THRUST_CONE = fromDegrees(70);
 
 /** Where the pilot wants to point, and whether it wants the engine on. */
 export interface Steering {
@@ -54,8 +57,8 @@ export class Situation {
   fetch: Point | null = null;
   /** An ability wants the engine on whatever else is going on. */
   thrustOverride = false;
-  /** An ability wants our prow pointed straight at the enemy. */
-  ramming = false;
+  /** Which way a ram wants our prow pointed; null while we aren't ramming. */
+  ramHeading: Radians | null = null;
 
   constructor(enemy: Ship | null) {
     this.enemy = enemy;

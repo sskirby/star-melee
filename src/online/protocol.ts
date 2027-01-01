@@ -168,7 +168,8 @@ import type { MatchMode } from '../config/modes.ts';
 // 147: what sits on a part of a flagship that is shot off moves to what is left of the hull, and a boarder comes off the hull clear of it beside the central body too
 // 148: what is all there has a presence of 1, not none, and what has risen from a new central body is there at once, whatever is in its place
 // 149: the host's hello says what the reports call its room
-export const PROTOCOL_VERSION = 149;
+// 150: the computer pilot rams only when it forecasts that the charge will hit
+export const PROTOCOL_VERSION = 150;
 
 /** One of the two players, by number. */
 export const isPlayer = (v: unknown): v is 0 | 1 => v === 0 || v === 1;

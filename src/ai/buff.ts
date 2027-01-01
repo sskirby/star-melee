@@ -1,12 +1,15 @@
 // When the computer pilot starts a buff: a ram, an evasive field, a dead stop or a boost.
 
-import { fromDegrees } from '../maths/angles.ts';
-import type { Ship } from '../sim/sim.ts';
+import { fromDegrees, normAngle, times, turnIn, within, type Radians } from '../maths/angles.ts';
+import type { Ship, Target, World } from '../sim/sim.ts';
 import type { BuffAbility } from '../config/types.ts';
+import type { Moving } from '../sim/entities.ts';
 import { shipsToCome } from '../sim/gates.ts';
 import { isGuarded } from '../sim/damage.ts';
+import { aimAgainstDrift, speedAlong, turnToward } from '../sim/motion.ts';
+import { burnEngine, flyOn, statMultiplier } from '../sim/ships.ts';
 import type { AbilityRules } from './rule.ts';
-import type { Situation } from './situation.ts';
+import { THRUST_CONE, type Situation } from './situation.ts';
 import { guardLeft } from './weapons.ts';
 import { beamOnMe, incoming } from './threats.ts';
 import type { AIPilot } from './ai.ts';
@@ -15,12 +18,12 @@ import type { AIPilot } from './ai.ts';
 const EVADE_WARNING = 0.4;
 /** With no more of us than this left, a hard knock is the end of us, so we may as well make it count. */
 const KAMIKAZE_CREW = 3;
-/** Ram an enemy within this distance: from further off the charge runs out first. */
+/** Ram an enemy within this distance: from further off they have time to turn away, however well the charge is aimed. */
 const RAM_DISTANCE = 520;
-/** Line up the prow for a ram only with this much more energy than it costs... */
-const RAM_SPARE_ENERGY = 4;
-/** ...and charge once it is this near to pointing at them. */
-const RAM_AIM = fromDegrees(12);
+/** Step of the forecast of a charge: coarser than the simulation's own, which would be slow. */
+const RAM_FORECAST_STEP = 0.05;
+/** In a last charge: start the boost once the prow is this near to pointing at them. */
+const KAMIKAZE_AIM = fromDegrees(12);
 /** Use a boost to catch an enemy further off than this... */
 const BOOST_DISTANCE = 600;
 /** ...when pointing this near the aim. */
@@ -35,23 +38,25 @@ export const buff: AbilityRules<BuffAbility> = {
 /** Start a buff (a ram, an evasive field, a dead stop or a boost)? Also steers a ram, through `sit`. */
 function wantBuff(pilot: AIPilot, ab: BuffAbility, sit: Situation, affordable: boolean): boolean {
   const s = pilot.ship;
-  const { enemy, distance, danger } = sit;
-  // Already charging: keep the prow on the enemy, whether or not another charge is ready.
+  const { enemy, target, distance, danger } = sit;
+  // Already charging: keep the prow on where we'd meet them, whether or not another charge is ready.
   if (ab.ramDamage && s.buff?.ab === ab) {
-    sit.thrustOverride = sit.ramming = true;
+    sit.thrustOverride = true;
+    if (target) sit.ramHeading = chargeHeading(pilot.world, s, target);
     return false;
   }
   // With too few of us left to live through a hard knock, charge them, with or without the energy for the boost.
   if (enemy && !danger && distance <= RAM_DISTANCE && lastChargePays(pilot, ab, enemy, sit)) {
-    sit.thrustOverride = sit.ramming = true;
-    return affordable && sit.noseWithin(RAM_AIM);
+    sit.thrustOverride = true;
+    sit.ramHeading = pilot.world.arena.bearing(s, enemy);
+    return affordable && sit.noseWithin(KAMIKAZE_AIM);
   }
   if (!affordable) return false;
   if (ab.ramDamage) {
-    // Line up the prow first (only when there's energy to spare), then charge.
-    if (!enemy || danger || distance > RAM_DISTANCE) return false;
-    if (s.energy >= ab.energyCost + RAM_SPARE_ENERGY) sit.ramming = true;
-    return sit.noseWithin(RAM_AIM);
+    if (!target || danger || distance > RAM_DISTANCE || !chargeLands(pilot.world, s, ab, target)) return false;
+    sit.thrustOverride = true;
+    sit.ramHeading = chargeHeading(pilot.world, s, target);
+    return true;
   }
   if (ab.evadeChance) return incoming(pilot, EVADE_WARNING) || (guardLeft(s) < EVADE_WARNING && beamOnMe(pilot));
   if (ab.zeroVelocity) return sit.fallingIntoBody(1);
@@ -60,6 +65,39 @@ function wantBuff(pilot: AIPilot, ab: BuffAbility, sit: Situation, affordable: b
     return true;
   }
   return !!enemy && distance > BOOST_DISTANCE && sit.aimedWithin(BOOST_AIM);
+}
+
+/** Which way a ship that burns at full speed has to point to run into a target that flies straight on: into its own drift. */
+export function chargeHeading({ arena }: World, s: Ship, target: Moving): Radians {
+  return aimAgainstDrift(
+    arena.dx(s, target),
+    arena.dy(s, target),
+    s.vx - target.vx,
+    s.vy - target.vy,
+    s.cfg.maxSpeed * statMultiplier(s, 'maxSpeedMultiplier'),
+  );
+}
+
+/** Would a charge that starts now, the turn to them included, hit this target hard enough to hurt before it runs out, if they only coast? */
+function chargeLands(w: World, s: Ship, ab: BuffAbility, target: Target): boolean {
+  const us: Ship = { ...s, buff: { ab, t: ab.duration } },
+    { x, y, vx, vy, r } = target,
+    them = { x, y, vx, vy, r };
+  const turn = turnIn(times(s.cfg.turnRate, statMultiplier(us, 'turnMultiplier')), RAM_FORECAST_STEP),
+    solid = w.solidBodies();
+  for (let t = 0; t < ab.duration; t += RAM_FORECAST_STEP) {
+    const heading = chargeHeading(w, us, them);
+    us.angle = turnToward(us.angle, heading, turn);
+    if (within(normAngle(heading - us.angle), THRUST_CONE)) burnEngine(w, us, us, RAM_FORECAST_STEP);
+    flyOn(w, us, !ab.ignoreGravity, RAM_FORECAST_STEP);
+    flyOn(w, them, true, RAM_FORECAST_STEP);
+    if (solid.some((b) => w.arena.touching(us, b))) return false;
+    if (!w.arena.touching(us, them)) continue;
+    const apart = w.arena.distance(us, them) || 1;
+    const closing = speedAlong(us, them, w.arena.dx(us, them) / apart, w.arena.dy(us, them) / apart);
+    return closing >= w.game.collisions.minDamageSpeed;
+  }
+  return false;
 }
 
 /** Is it time to die ramming this enemy? Only if that takes them along, or as the last of our side, with no more to come; not while there is a power-up to fetch. */
