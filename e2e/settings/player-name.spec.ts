@@ -118,9 +118,8 @@ test('a name typed before or after joining reaches the opponent, and typing it p
   expect(await page.evaluate(() => !!window.starMelee.online)).toBe(true);
 });
 
-test("player 2 types their name over their ships, which presses no keys of the game and leaves player 1's alone", async ({
-  page,
-}) => {
+/** The gauntlet's menu with two players at this keyboard. */
+const menuForTwo = async (page: Page) => {
   await noPixels(page);
   await openGame(page);
   await page.evaluate(() => {
@@ -128,18 +127,54 @@ test("player 2 types their name over their ships, which presses no keys of the g
     g.setMode('gauntlet');
     g.coop.setTogether(true);
   });
-  const before = await pickerAndGame(page),
-    ship = await page.evaluate(() => window.starMelee.picks[1].ship);
-  await page.getByLabel("Player 1's name").pressSequentially('Sean');
+};
+
+test('typing the name of player 2 presses no keys of the game', async ({ page }) => {
+  await menuForTwo(page);
+  const ships = () =>
+      page.evaluate(() => [...window.starMelee.picks.map((p) => p.ship), window.starMelee.coop.together]),
+    before = [await pickerAndGame(page), await ships()];
   await page.getByLabel("Player 2's name").pressSequentially("Kim ;'Gimli");
   await page.keyboard.press('Enter');
-  expect(await pickerAndGame(page)).toEqual(before);
-  expect(
-    await page.evaluate(() => {
-      const g = window.starMelee;
-      return [g.picks[1].ship, g.coop.together, g.myName, g.coop.partnerName];
+  expect([await pickerAndGame(page), await ships()]).toEqual(before);
+});
+
+test('each of two players at one keyboard has their own name in their box once they have left it', async ({ page }) => {
+  await menuForTwo(page);
+  const [one, two] = [1, 2].map((i) => page.getByLabel(`Player ${i}'s name`));
+  await one.pressSequentially('Sean');
+  await two.pressSequentially('Ben');
+  await page.keyboard.press('Enter');
+  await expect(one).toHaveValue('Sean');
+  await expect(two).toHaveValue('Ben');
+});
+
+test('a name changed elsewhere is in the box on the menu too', async ({ page }) => {
+  await menuForTwo(page);
+  const box = page.getByLabel("Player 1's name");
+  await box.pressSequentially('Sean');
+  await page.keyboard.press('Enter');
+  await page.evaluate(() => window.starMelee.setMyName('Cleo')); // (as from the leaderboard over it)
+  await expect(box).toHaveValue('Cleo');
+});
+
+test('leaving the box on the menu sends the runs that waited for a name', async ({ page }) => {
+  await menuForTwo(page);
+  await page.evaluate(() =>
+    window.starMelee.gauntlet.leaderboard.hold({
+      release: 'a'.repeat(40),
+      ship: 'talon_interceptor',
+      seed: 1,
+      picks: [0],
+      keys: 'AAAA',
+      points: 9,
     }),
-  ).toEqual([ship, true, 'Sean', "Kim ;'Gimli"]);
+  );
+  const held = () => page.evaluate(() => window.starMelee.gauntlet.leaderboard.held.read().length);
+  await page.getByLabel("Player 1's name").pressSequentially('Sean');
+  expect(await held()).toBe(1); // (it may be half typed)
+  await page.keyboard.press('Enter');
+  expect(await held()).toBe(0);
 });
 
 test('a player still typing as the opponent joins goes on in the picker, and one still typing as the match starts is heard all the same', async ({

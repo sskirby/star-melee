@@ -466,20 +466,74 @@ test('a finished run of two sends itself, and its place is told', async () => {
   p.assertSays('over', 'That would be ', ' this season.', 'This run · Nova Ascendant & Concord Explorer');
 });
 
-test('a run at one keyboard goes under both names that were typed on the menu', async () => {
+/** Sean and Ben have flown a run at one keyboard, which was sent by itself. */
+async function flownBySeanAndBen(): Promise<BareGame> {
   const p = await openForTwo(1);
   p.game.setMyName('Sean');
   p.game.coop.setPartnerName('Ben');
   flyCoopRun(p);
   await settled(p);
-  assert.deepEqual(names(), [['Sean', 'Ben']]);
-});
-
-test("a run held for player 1's name keeps player 2's, as it was when the run began", async () => {
+  return p;
+}
+/** Ben has flown one with a player 1 who has no name, so that it is held. */
+async function heldWithBen(): Promise<BareGame> {
   const p = await openForTwo(1);
   p.game.coop.setPartnerName('Ben');
   flyCoopRun(p);
-  p.game.coop.setPartnerName('Zed');
+  await settled(p);
+  return p;
+}
+
+test('a run at one keyboard goes under both names that were typed on the menu', async () => {
+  await flownBySeanAndBen();
+  assert.deepEqual(names(), [['Sean', 'Ben']]);
+});
+
+test("a run keeps player 2's name from when it began", async () => {
+  const p = await openForTwo(1),
+    { coop } = p.game;
+  p.game.setMyName('Sean');
+  coop.setPartnerName('Ben');
+  const { save } = coop;
+  coop.save = (run) => {
+    coop.setPartnerName('Zed'); // (while it is still on)
+    save.call(coop, run);
+  };
+  flyCoopRun(p);
+  await settled(p);
+  assert.deepEqual(names(), [['Sean', 'Ben']]);
+});
+
+test("a run held for player 1's name has player 2's once it goes", async () => {
+  const p = await heldWithBen();
+  p.game.setMyName('Sean');
+  p.game.coop.send();
+  await settled(p);
+  assert.deepEqual(names(), [['Sean', 'Ben']]);
+});
+
+test("a run held for player 1's name has player 2's after a reload too", async (t) => {
+  const { page } = await heldWithBen(),
+    p = await openGame({ saved: page.localStorage.all() });
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  p.game.setMyName('Sean');
+  p.game.gauntlet.nameGiven();
+  t.mock.timers.tick(3_000);
+  t.mock.timers.reset();
+  await settled(p);
+  assert.deepEqual(names(), [['Sean', 'Ben']]);
+});
+
+test("a run that is only held doesn't count as sent", async () => {
+  const p = await heldWithBen();
+  assert.equal(p.game.gauntlet.leaderboard.sent.wanted.length, 0);
+});
+
+test("a held run has player 2's name after another tab deleted the runs", async () => {
+  const p = await heldWithBen(),
+    { sent: secrets, held } = p.game.gauntlet.leaderboard;
+  secrets.write([]);
+  held.write([]);
   p.game.setMyName('Sean');
   p.game.coop.send();
   await settled(p);
@@ -501,21 +555,63 @@ test("player 2's name is remembered", async () => {
   assert.equal(again.game.coop.partnerName, 'Ben');
 });
 
-test('a name that the leaderboard would refuse is said to be one, in the column of its player', async () => {
-  const p = await openForTwo(1);
-  p.assertNeverSays('players', "can't go on the leaderboard");
-  p.game.coop.setPartnerName('fuck');
-  p.assertSays('players', 'Player 2', "This name can't go on the leaderboard");
-});
+const REFUSED = "This name can't go on the leaderboard";
+/** What the menu says in the column, or today's card, of each player. */
+const saysOf = (p: BareGame): [string, string] => {
+  const [one, two] = p.text('players').split('Player 2');
+  return [one, two];
+};
 
-test('both players have a box for their name over their ships', async () => {
+test('names that the leaderboard takes are not said to be refused', async () => {
   const p = await menuForTwo();
-  assert.deepEqual([p.shows('seat-name-0'), p.shows('seat-name-1')], [true, true]);
+  p.game.setMyName('Sean');
+  p.game.coop.setPartnerName('Ben');
+  p.assertNeverSays('players', REFUSED);
 });
 
-test("both players have a box for their name on today's run", async () => {
+for (const [menu, open] of [
+  ['a custom run', menuForTwo],
+  ["today's run", todayForTwo],
+] as const) {
+  test(`on the menu of ${menu}, a name of player 1's that the leaderboard would refuse is said to be one`, async () => {
+    const p = await open();
+    p.game.setMyName('fuck');
+    assert.deepEqual(
+      saysOf(p).map((said) => said.includes(REFUSED)),
+      [true, false],
+    );
+  });
+
+  test(`on the menu of ${menu}, so is one of player 2's`, async () => {
+    const p = await open();
+    p.game.coop.setPartnerName('fuck');
+    assert.deepEqual(
+      saysOf(p).map((said) => said.includes(REFUSED)),
+      [false, true],
+    );
+  });
+
+  test(`on the menu of ${menu}, each player has one box, with their own name`, async () => {
+    const p = await open();
+    p.game.setMyName('Sean');
+    p.game.coop.setPartnerName('Ben');
+    assert.deepEqual(
+      [0, 1].map((i) => p.all(`id="seat-name-${i}"`).map((box) => /value="(.*?)"/.exec(box)?.[1])),
+      [['Sean'], ['Ben']],
+    );
+  });
+}
+
+test('a refused name is said to be one by touch too', async () => {
+  const p = await menuForTwo();
+  p.game.touchUi = true;
+  p.game.coop.setPartnerName('fuck');
+  p.assertSays('players', 'Player 2', REFUSED);
+});
+
+test("on today's run only player 2's seat can be emptied", async () => {
   const p = await todayForTwo();
-  assert.deepEqual([p.shows('seat-name-0'), p.shows('seat-name-1')], [true, true]);
+  assert.equal(p.all('id="btn-remove-player"').length, 1);
 });
 
 test('online the menu has no box for the name of player 2', async () => {
@@ -656,20 +752,50 @@ async function renamedBy(who: 'Ann' | 'Ben', now: string, name = 'Ann & Ben') {
   return { p, line };
 }
 
+/** The run of Sean and Ben as the list has it, so that it can be renamed. */
+async function listedOfSeanAndBen(): Promise<{ p: BareGame; run: ShownRun }> {
+  const p = await flownBySeanAndBen(),
+    run = { ...SHOWN, name: 'Sean & Ben', mark: (await hashOf(sent[0].secret)).slice(0, MARK_LENGTH) };
+  return { p, run };
+}
+
 test("player 1's later name leaves player 2's on a run from one keyboard", async () => {
-  const p = await openForTwo(1);
-  p.game.setMyName('Sean');
-  p.game.coop.setPartnerName('Ben');
-  flyCoopRun(p);
-  await settled(p);
+  const { p, run } = await listedOfSeanAndBen();
   p.game.setMyName('Cleo');
-  await p.game.gauntlet.leaderboard.open(true); // (which finds out which runs are this browser's)
-  await p.game.gauntlet.rename({
-    ...SHOWN,
-    name: 'Sean & Ben',
-    mark: (await hashOf(sent[0].secret)).slice(0, MARK_LENGTH),
-  });
+  await p.game.gauntlet.rename(run);
   assert.deepEqual([renames[0].name, renames[0].beside], ['Cleo', 'Ben']);
+});
+
+test("player 2's later name goes on a run from one keyboard too", async () => {
+  const { p, run } = await listedOfSeanAndBen();
+  p.game.coop.setPartnerName('Zed');
+  await p.game.gauntlet.rename(run);
+  assert.deepEqual([renames[0].name, renames[0].beside], ['Sean', 'Zed']);
+});
+
+test("player 2's name stays on a sent run while their box is empty", async () => {
+  const { p, run } = await listedOfSeanAndBen();
+  p.game.coop.setPartnerName('');
+  p.game.setMyName('Cleo');
+  await p.game.gauntlet.rename(run);
+  assert.deepEqual([renames[0].name, renames[0].beside], ['Cleo', 'Ben']);
+});
+
+test('a run from one keyboard whose names were refused says where player 2 changes theirs', async () => {
+  const { p, run } = await listedOfSeanAndBen();
+  listed = [{ ...run, name: 'Pilot 1234', standIn: true }];
+  await p.game.gauntlet.leaderboard.open(true);
+  const line = words(
+    htmlOf(RunList<ShownRun>, { g: p.game, className: '', runs: listed, first: run.id, marked: () => true } as never),
+  );
+  assert.ok(line.includes("Player 2's name is changed on the menu for two."), line);
+});
+
+test("player 2 at this keyboard has no say in a guest's name on a run online", async () => {
+  const { p } = await renamedBy('Ann', 'Cleo');
+  p.game.coop.setPartnerName('Zed');
+  await p.game.gauntlet.rename(listed[0]);
+  assert.deepEqual([renames[1].name, renames[1].beside], ['Cleo', 'Ben']);
 });
 
 test('the host of a shared run may give it their new name, and the other name stays', async () => {

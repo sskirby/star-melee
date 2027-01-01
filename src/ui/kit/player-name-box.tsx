@@ -48,8 +48,9 @@ export function PlayerNameBox({
   next?: () => HTMLElement | null;
   second?: boolean;
 }) {
-  const nameNow = () => (second ? g.coop.partnerName : g.myName);
-  const [typed, setTyped] = useState(() => stillTyping(second)?.text ?? nameNow());
+  const name = second ? g.coop.partnerName : g.myName;
+  /** What is in the box while it has the focus. Else it has the name, which may be changed elsewhere. */
+  const [typed, setTyped] = useState(() => stillTyping(second)?.text ?? null);
   const box = useRef<HTMLInputElement>(null);
   useLayoutEffect(() => {
     const el = box.current!;
@@ -92,16 +93,18 @@ export function PlayerNameBox({
       autoCapitalize="words"
       spellCheck="false"
       enterKeyHint="done"
-      value={typed}
+      value={typed ?? name}
       onChange={(e) => change(e.target, (e.nativeEvent as InputEvent).isComposing)}
       onKeyDown={(e) => nameKey(e, next)}
       onCompositionEnd={(e) => change(e.currentTarget, false)}
       onFocus={() => {
-        inUse ??= { text: typed, typedAt: -Infinity, second };
+        inUse ??= { text: typed ?? name, typedAt: -Infinity, second };
+        setTyped(inUse.text);
       }}
       onBlur={() => {
         inUse = null;
-        setTyped(nameNow());
+        setTyped(null);
+        if (g.overlay === 'menu') g.gauntlet.nameGiven();
         g.online?.sayName();
       }}
     />

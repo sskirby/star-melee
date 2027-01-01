@@ -115,6 +115,11 @@ export abstract class RunMode<
   /** Done once that is known for sure. */
   protected shared?: Promise<void>;
 
+  /** What player 2 was called, of a run at one keyboard. (Online their own page has a say in it.) */
+  private get partner(): string | undefined {
+    return this.shared ? undefined : this.beside;
+  }
+
   /** Another run begins. */
   protected nothingSent(): void {
     this.toSend = this.listThen = null;
@@ -145,7 +150,7 @@ export abstract class RunMode<
     game.showResult();
     if (!run) return;
     if (game.myName) this.send(true);
-    else game.gauntlet.leaderboard.hold(run);
+    else game.gauntlet.leaderboard.hold(run, this.partner);
     void this.lookUp(run);
   }
 
@@ -162,7 +167,8 @@ export abstract class RunMode<
   /** Send the finished run to the shared leaderboard, under this player's name. It goes `byItself` if they have one as it ends. */
   send(byItself = false): void {
     const { game } = this;
-    if (this.toSend) void game.gauntlet.leaderboard.send(this.toSend, game.myName, byItself, this.shared);
+    const { shared, partner } = this;
+    if (this.toSend) void game.gauntlet.leaderboard.send(this.toSend, game.myName, { byItself, shared, partner });
   }
 
   // (Its button is on the gauntlet's menu, whether for one or two.)

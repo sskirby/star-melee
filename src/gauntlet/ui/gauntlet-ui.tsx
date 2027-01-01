@@ -54,7 +54,7 @@ import {
   type Renaming,
   type Sending,
 } from '../../leaderboard/leaderboard.ts';
-import { isRude } from '../../leaderboard/rude-names.ts';
+import { isRude, nameToShow } from '../../leaderboard/rude-names.ts';
 import { LISTED, SEASON, SEASON_NEWS, type ShownRun } from '../../leaderboard/sent-run.ts';
 import type { Over } from '../../leaderboard/unsent-runs.ts';
 import type { GauntletMission, ShipConfig, UpgradeStats } from '../../config/types.ts';
@@ -200,10 +200,13 @@ export function TodaysShips({ g, className }: GameProps & { className: string })
               <>
                 <Detail className="flex items-center gap-2">
                   Player {i + 1}
-                  <SeatName g={g} i={i} className="h-7" />
+                  <span data-no-tip className="flex min-w-0 flex-1">
+                    <SeatName g={g} i={i} className="h-7" />
+                  </span>
                   {i > 0 && <RemovePlayer2 g={g} />}
                 </Detail>
-                {seatNameRefused(g, i) && <Detail>{seatNameRefused(g, i)}</Detail>}
+                {/* (Its line is always there, so that the cards below don't move.) */}
+                <Detail>{seatNameRefused(g, i) ?? '\u00a0'}</Detail>
               </>
             ) : (
               <Detail>{online ? pilotOf(online, i) : 'Everyone flies this ship today'}</Detail>
@@ -839,7 +842,7 @@ function RenameRun({
     { renaming } = leaderboard,
     { ref, left } = useFocusAfter(),
     name = g.myName,
-    called = leaderboard.calledWith(run, name);
+    called = leaderboard.calledWith(run, name, nameToShow(g.coop.partnerName) ?? '');
   const busy = renaming?.how === 'renaming',
     how =
       renaming && renaming.id === run.id && renaming.name === name && !busy
@@ -879,6 +882,7 @@ function RenameRun({
             : refused
               ? NOT_RENAMED.name
               : 'This name is a placeholder, as the one on this run looked rude.'}
+          {leaderboard.flownHere(run) && " Player 2's name is changed on the menu for two."}
         </span>
       )}
       {/* (Never `disabled`: see SendRun.) */}

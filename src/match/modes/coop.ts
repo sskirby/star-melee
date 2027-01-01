@@ -250,7 +250,7 @@ export class CoopMode extends RunMode<CoopRun> {
   }
 
   /**
-   * At one keyboard it goes under both names as they were when the run began. Online the host sends it, under the name of the guest who has flown it to its end too, as soon as their page says that it has the means to take
+   * At one keyboard player 2's name is known since the run began (`start`). Online the host sends it, under the name of the guest who has flown it to its end too, as soon as their page says that it has the means to take
    * that off again. (So it is shared now, while they are there, even if the host has no name to send it under yet.)
    */
   protected override sendEnded(run: SentRun | null): void {
@@ -264,9 +264,6 @@ export class CoopMode extends RunMode<CoopRun> {
         if (theyHaveIt) sent.nameBeside(secret, guest);
         else if (this.toSend === run) this.beside = '';
       });
-    } else if (run && this.beside) {
-      const { sent } = gauntlet.leaderboard;
-      sent.nameBeside(sent.secretOf(run).secret, this.beside);
     }
     super.sendEnded(run);
   }
