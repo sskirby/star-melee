@@ -6,12 +6,12 @@ import { HostTicks } from '../../../src/online/host-ticks.ts';
 import { packInput } from '../../../src/replay/packed-input.ts';
 import { SPECTATOR } from '../../../src/online/protocol.ts';
 import { hashWorld, loadWorld, saveWorld } from '../../../src/sim/netstate.ts';
-import { World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 import type { NetMessage } from '../../../src/online/protocol.ts';
 import { calm, ships } from '../sim/arena.ts';
 import { keys, THRUST, LEFT, FIRE, PAUSE, RESUME, wire, untilItWaits } from './host-ticks.set-up.ts';
 const fight = (players: number) =>
-  new World(
+  new Fight(
     calm,
     [2, 5, 7, 11].slice(0, players).map((i) => ships[i]),
     { seed: 7 },
@@ -291,7 +291,7 @@ test('a spectator is fed the keys of all four', () => {
  */
 function foreseeing(me: HostTicks, play: (seconds: number) => void) {
   const ahead = new Foresight(me, fight(4), () => {});
-  const places = (w: World) => w.ships.map((s) => [s.x, s.y, s.angle, s.energy]);
+  const places = (w: Fight) => w.ships.map((s) => [s.x, s.y, s.angle, s.energy]);
   const guesses = new Map<number, number[][]>();
   let compared = 0;
   me.onTick = (t) => {

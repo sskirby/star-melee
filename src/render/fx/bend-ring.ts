@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { clamp01 } from '../../maths/curves.ts';
 import { waveReach } from '../../sim/bend.ts';
-import type { World } from '../../sim/sim.ts';
+import type { World } from '../../sim/world.ts';
 
 const COLOR = '#ffd9a0',
   OPACITY = 0.18;

@@ -6,7 +6,7 @@ import { MAX_JOINED_CHARS, PART_CHARS, PartJoiner, inParts } from '../../../src/
 import { NetLink } from '../../../src/online/net.ts';
 import { HostTicks } from '../../../src/online/host-ticks.ts';
 import { hashWorld, saveWorld } from '../../../src/sim/netstate.ts';
-import { World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 import type { Peer as PeerType } from 'peerjs';
 import type { NetMessage } from '../../../src/online/protocol.ts';
 import { readJson, randomInputs } from '../../support/helpers.ts';
@@ -173,10 +173,10 @@ test('no error is passed on once we have hung up', async () => {
 });
 
 /** A Paradox Box mirror match: each carries a trail of where it has been, so its saved world is over PeerJS's limit. */
-const paradoxMirror = () => new World(config, [byId('paradox_box'), byId('paradox_box')], { seed: 3 });
+const paradoxMirror = () => new Fight(config, [byId('paradox_box'), byId('paradox_box')], { seed: 3 });
 
 /** ...after this many steps of both players pressing keys at random. */
-function mirrorAfter(steps: number): World {
+function mirrorAfter(steps: number): Fight {
   const w = paradoxMirror();
   const inputs = [randomInputs(1), randomInputs(2)];
   for (let i = 0; i < steps; i++) w.step(inputs.map((next) => next()));

@@ -6,7 +6,7 @@ import { escortsLeft } from '../sim/flagship.ts';
 import { secondsToHold } from '../sim/hold-out.ts';
 import { towerOf } from '../sim/tug.ts';
 import { stillHere, wayOutOf } from '../sim/way-out.ts';
-import type { Hulk, World } from '../sim/sim.ts';
+import type { Hulk, World } from '../sim/world.ts';
 import { hexDistance, sameHex, type Hex } from '../maths/hex.ts';
 import {
   canHear,

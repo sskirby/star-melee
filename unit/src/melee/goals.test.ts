@@ -11,7 +11,7 @@ import { teamSeats } from '../../../src/sim/seats.ts';
 import { damageTransport } from '../../../src/sim/convoy.ts';
 import { damageShip } from '../../../src/sim/damage.ts';
 import { goalOf } from '../../../src/sim/tug.ts';
-import { World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 import type { Ship } from '../../../src/sim/entities.ts';
 import { towIn, burn } from './goals.set-up.ts';
 const { missions } = loadConfig(readJson),
@@ -22,12 +22,12 @@ const TUG: GoalChoice = { kind: 'tug', attackers: 0 },
   TOW: GoalChoice = { kind: 'tow', attackers: 0 };
 
 /** Two teams, with two ships each, fight about this. Nobody is hurt, unless they are to be. */
-function fight(goal: GoalChoice, sides = [0, 0, 1, 1]): World {
+function fight(goal: GoalChoice, sides = [0, 0, 1, 1]): Fight {
   const teamFleets = [
       [A, B],
       [B, A],
     ],
-    w = new World(weightless, teamSeats(teamFleets, sides), {
+    w = new Fight(weightless, teamSeats(teamFleets, sides), {
       seed: 2,
       teamFleets,
       ...goalFight(missions, goal, sides),
@@ -36,33 +36,33 @@ function fight(goal: GoalChoice, sides = [0, 0, 1, 1]): World {
   return w;
 }
 /** The next transport comes, and is stopped... */
-function stopOne(w: World): void {
+function stopOne(w: Fight): void {
   nextComes(w);
   damageTransport(w, w.transports[0], 1e6);
   run(w, 0.02);
 }
 /** ...or gets away. */
-function letThrough(w: World): void {
+function letThrough(w: Fight): void {
   nextComes(w);
   w.transports[0].gone = 1e6;
   run(w, 0.02);
 }
-function nextComes(w: World): void {
+function nextComes(w: Fight): void {
   w.convoys[0].t = 0;
   run(w, 0.02);
   assert.equal(w.transports.length, 1);
 }
 /** All ships of a side are lost. */
-function lose(w: World, side: number): void {
+function lose(w: Fight, side: number): void {
   for (const s of w.ships)
     if (s.side === side) {
       s.invuln = 0;
       damageShip(w, s, 999);
     }
 }
-const end = (w: World) => run(w, w.game.match.endDelay + 0.1);
+const end = (w: Fight) => run(w, w.game.match.endDelay + 0.1);
 /** The ship comes up behind the wreck, close enough to hook it. */
-function reachesWreck(w: World, ship: Ship): void {
+function reachesWreck(w: Fight, ship: Ship): void {
   const [wreck] = w.hulks;
   w.arena.place(ship, wreck.x - 80, wreck.y);
   run(w, 0.02);
@@ -328,11 +328,11 @@ for (const towed of [undefined, [7]])
 // ---------------------------------------------------------------- what stands over the fight
 
 /** This ship has the wreck on its hook. */
-const hasWreck = (w: World, ship: Ship) => {
+const hasWreck = (w: Fight, ship: Ship) => {
   w.hulks[0].by = ship.id;
 };
 /** What stands over it for these players, all on this side. */
-const says = (w: World, own: number | null, ...here: number[]) => goalText(w, own, here).split('\n');
+const says = (w: Fight, own: number | null, ...here: number[]) => goalText(w, own, here).split('\n');
 
 test('the score of the tug of war stands over it', () => {
   const w = fight(TUG);

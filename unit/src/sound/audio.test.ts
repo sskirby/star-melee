@@ -7,7 +7,7 @@ import { recipeLength } from '../../../src/sound/synth.ts';
 import { fakeSound, hearSteps, openingGate, soundConfig } from './fakes/synth.ts';
 import { near } from '../../support/helpers.ts';
 import { byId, calm, config, duel, oneBody, run, weightless, withAbility, seated } from '../sim/arena.ts';
-import { World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 import { callWayOut } from '../../../src/sim/way-out.ts';
 import type { BeamAbility, Input, TeleportAbility } from '../../../src/config/types.ts';
 
@@ -33,7 +33,7 @@ for (const [what, event, shot, sound] of [
 function heard(a: string, b: string, aCfg = byId(a)) {
   const { w, s, t } = duel(a, b, { aCfg });
   const { sound, synth, clock } = fakeSound({ events: { charge: 'whine', spool: 'whine' }, sounds: { whine: {} } });
-  w.onEvent = (ev, world: World) => sound.onEvent(ev, world);
+  w.onEvent = (ev, world) => sound.onEvent(ev, world);
   const play = (seconds: number, input: Partial<Input> = {}) =>
     hearSteps(w, sound, clock, Math.ceil(seconds / w.dt), [input]);
   return { w, s, t, sound, synth, clock, play };
@@ -92,7 +92,7 @@ for (const [what, lose] of [
   });
 
 /** This fight, heard only as its gates open. */
-function hearingGates(w: World) {
+function hearingGates(w: Fight) {
   const { sound, synth, clock } = fakeSound({ events: { 'gate.opening': 'whirl' }, sounds: { whirl: {} } });
   const play = (seconds: number) => hearSteps(w, sound, clock, Math.round(seconds / w.dt));
   return { sound, synth, play };
@@ -102,7 +102,7 @@ function hearingGates(w: World) {
 function gates(openSeconds = config.match.gate.openSeconds) {
   const { waitSeconds } = config.match.gate,
     rules = { ...weightless, match: { ...weightless.match, gate: { ...config.match.gate, openSeconds } } };
-  const w = new World(
+  const w = new Fight(
     rules,
     seated(['talon_interceptor', 'chrome_raider', 'talon_interceptor', 'chrome_raider'].map(byId), {
       reserves: [0, 1, 2, 3].map(() => [byId('red_marlin')]),
@@ -122,7 +122,7 @@ function fleetsWithAWayOut() {
       [A, B, B],
       [B, A],
     ];
-  const w = new World(weightless, seated([A, B, B, A], { sides }), {
+  const w = new Fight(weightless, seated([A, B, B, A], { sides }), {
     seed: 3,
     teamFleets,
     wayOut: { away: 900, openSeconds: 1.5, radius: 60 },
@@ -234,7 +234,7 @@ const buildUps = (['charge', 'held charge', 'spool', 'flare', 'jets', 'firing je
     const game = hazard
       ? oneBody({ ...calm, variety: config.variety }, what === 'flare' ? 'star' : 'blackHole')
       : weightless;
-    const w = new World(game, ['veiled_crescent', 'red_marlin', 'chrome_raider'].map(byId), { seed: 3 });
+    const w = new Fight(game, ['veiled_crescent', 'red_marlin', 'chrome_raider'].map(byId), { seed: 3 });
     const [beam, shot, jump] = w.ships;
     for (const s of w.ships) s.energy = s.cfg.energy.max;
     const { sound, synth, clock } = fakeSound({
@@ -245,7 +245,7 @@ const buildUps = (['charge', 'held charge', 'spool', 'flare', 'jets', 'firing je
       ),
       sounds: { whine: {} },
     });
-    w.onEvent = (ev, world: World) => sound.onEvent(ev, world);
+    w.onEvent = (ev, world) => sound.onEvent(ev, world);
     const pressing = [
       { primary: what === 'charge' },
       { primary: what === 'held charge' },
@@ -619,12 +619,12 @@ test('the sound of a flare going off can last as long as the flare', () => {
 function lastJets(phase: 'warning' | 'firing') {
   const game = oneBody({ ...calm, variety: config.variety }, 'blackHole'),
     ship = byId('talon_interceptor');
-  const w = new World(game, seated([ship, ship], { reserves: [[ship], [ship]] }), { seed: 3, bodyChanges: true });
+  const w = new Fight(game, seated([ship, ship], { reserves: [[ship], [ship]] }), { seed: 3, bodyChanges: true });
   const { sound, synth, clock } = fakeSound({
     events: { 'hazard.jets.warning': 'whine', 'hazard.jets.firing': 'roar' },
     sounds: { whine: {}, roar: {} },
   });
-  w.onEvent = (ev, world: World) => sound.onEvent(ev, world);
+  w.onEvent = (ev, world) => sound.onEvent(ev, world);
   Object.assign(w.hazards[0], { phase, t: 9, duration: 9 });
   w.damageShip(w.ships[0], 9999);
   const step = () => hearSteps(w, sound, clock, 1);

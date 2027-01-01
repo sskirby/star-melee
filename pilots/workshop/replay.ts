@@ -8,7 +8,7 @@ import { unpackInput } from '../../src/replay/packed-input.ts';
 import { speedOf } from '../../src/sim/motion.ts';
 import { pilotView } from '../pilot-view.ts';
 import { unpackKeys } from '../../src/replay/saved-fight.ts';
-import { World } from '../../src/sim/sim.ts';
+import { Fight } from '../../src/sim/fight.ts';
 import type { Input } from '../../src/config/types.ts';
 import type { loadRoster } from '../../tools/fights.ts';
 import { MAX_SECONDS, type Entrant, type Result } from '../bouts.ts';
@@ -25,10 +25,10 @@ export interface Flight {
 export function replay(
   { game, ships }: Roster,
   { result, seats }: Flight,
-  look: (world: World, inputs: Input[], after: () => SimEvent[]) => boolean | void,
-): World {
+  look: (world: Fight, inputs: Input[], after: () => SimEvent[]) => boolean | void,
+): Fight {
   const config = (id: string) => ships.find((s) => s.id === id)!;
-  const world = new World(game, [config(result.ship), config(result.otherShip ?? result.ship)], { seed: result.seed });
+  const world = new Fight(game, [config(result.ship), config(result.otherShip ?? result.ship)], { seed: result.seed });
   // (A computer pilot flies again: it draws from the world's random numbers.)
   const pilots = seats.map((s, n) => (s.skill ? new AIPilot(world, world.ships[n], s.skill) : null)),
     keys = result.keys!.map(unpackKeys);

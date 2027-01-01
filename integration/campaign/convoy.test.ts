@@ -1,13 +1,13 @@
 // A battle with a convoy in the real game: the count, and the result.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { World } from '../../src/sim/sim.ts';
+import { Fight } from '../../src/sim/fight.ts';
 import { damageTransport } from '../../src/sim/convoy.ts';
 import { setOut } from '../support/campaign-game.ts';
 import { byId } from '../../unit/src/sim/arena.ts';
 import { openGame } from '../support/bare-game.ts';
 const A = byId('iron_swarm');
-const stop = (w: World) => damageTransport(w, w.transports[0], 1e6);
+const stop = (w: Fight) => damageTransport(w, w.transports[0], 1e6);
 
 // ---------------------------------------------------------------- on the screen
 

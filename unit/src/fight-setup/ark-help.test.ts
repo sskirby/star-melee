@@ -6,7 +6,7 @@ import { AIPilot } from '../../../src/ai/ai.ts';
 import { degrees, toRadians } from '../../../src/maths/angles.ts';
 import { canHelp, crewCallsFor, nextInReserve, sendHelp, type HelpKind } from '../../../src/fight-setup/ark-help.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
-import { World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { framed } from '../../../src/sim/framing.ts';
 import { controlsFor } from '../../../src/settings/key-layouts.ts';
@@ -185,7 +185,7 @@ test('a crew that may call twice waits with the second crate until the first is 
 /** The ark's help, with only these kinds of it. */
 const only = (...kinds: HelpKind[]) => ({ ...help, calls: Object.fromEntries(kinds.map((kind) => [kind, 1])) });
 /** A battle in which the first ship is nearly lost. */
-function nearlyLost(fleet?: (typeof A)[]): World {
+function nearlyLost(fleet?: (typeof A)[]): Fight {
   const w = battle(fleet);
   w.ships[0].crew = 1;
   return w;
@@ -210,7 +210,7 @@ test('the crew calls for nothing while a ship that was sent is on its way', () =
 });
 
 /** The same, with one of the enemies still to come. */
-function enemyToCome(): World {
+function enemyToCome(): Fight {
   const w = nearlyLost();
   w.ships.find((s) => s.side)!.onCall = 'called';
   return w;
@@ -386,7 +386,7 @@ test('a tweak that takes E for a special is no problem to report', () => {
 });
 
 /** A singularity that ship `s` has opened at this place. */
-function singularityAt(w: World, s: Ship, at: { x: number; y: number }) {
+function singularityAt(w: Fight, s: Ship, at: { x: number; y: number }) {
   const ab = ability(byId('singularity_frigate'), 'secondary', 'projectile');
   openWell(w, spawnProjectile(w, s, { ...at, angle: s.angle, speed: 0, ab }));
 }

@@ -2,7 +2,8 @@
 import { teamSeats } from '../../../src/sim/seats.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
 import { loadConfig } from '../../../src/config/config.ts';
-import { World, type WorldOptions } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
+import type { WorldOptions } from '../../../src/sim/world.ts';
 import { goalOf } from '../../../src/sim/tug.ts';
 import type { Hulk, Ship } from '../../../src/sim/entities.ts';
 import type { GameConfig, ShipConfig } from '../../../src/config/types.ts';
@@ -33,8 +34,8 @@ export function battle({
   people?: number[];
   rules?: GameConfig;
   teamFleets?: ShipConfig[][];
-} = {}): World & { hulk: Hulk } {
-  const w = new World(
+} = {}): Fight & { hulk: Hulk } {
+  const w = new Fight(
     rules,
     teamSeats(teamFleets, SIDES).map((seat, i) => ({ ...seat, human: people.includes(i) })),
     { seed, teamFleets, tug: { side: 0, spec, ...(falls ? { falls } : {}) }, ...more },
@@ -43,13 +44,13 @@ export function battle({
   return Object.assign(w, { hulk: w.hulks[0] });
 }
 /** Put a ship this far to the left of the wreck, both at rest. */
-export function beside(w: World & { hulk: Hulk }, s: Ship, off = 80): void {
+export function beside(w: Fight & { hulk: Hulk }, s: Ship, off = 80): void {
   w.arena.place(s, w.hulk.x - off, w.hulk.y);
   Object.assign(s, { vx: 0, vy: 0 });
   Object.assign(w.hulk, { vx: 0, vy: 0 });
 }
 /** Put the wreck just outside the gate of a side, on its way in. */
-export function atGate(w: World & { hulk: Hulk }, side: number): void {
+export function atGate(w: Fight & { hulk: Hulk }, side: number): void {
   const g = goalOf(w, side)!;
   w.arena.place(w.hulk, g.x, g.y - g.r - 5);
   Object.assign(w.hulk, { vx: 0, vy: 200 });

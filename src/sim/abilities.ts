@@ -1,6 +1,7 @@
 // Using abilities: what pressing, holding and releasing a key does for each
 // ability type. What the abilities are and their settings: src/config/abilities/.
 
+import { spawnAsteroid } from './asteroids.ts';
 import { degrees, HALF_TURN, normAngle, radians, toRadians, turned, type Radians } from '../maths/angles.ts';
 import { courseOf, kick, setCourse, speedOf, turnCourse } from './motion.ts';
 import { Ray } from './ray.ts';
@@ -12,13 +13,13 @@ import { shotLifetime, statMultiplier, applyStatus, decloak, justPressed } from 
 import { fireProjectiles, runOut, shootDown, strikeAt } from './projectiles.ts';
 import { layMine, swing } from './gear.ts';
 import { fireBeam, inRange, autoTargets, trackedTarget, HELD_LOOK } from './beams.ts';
-import { damage, damageAsteroid } from './damage.ts';
+import { damageAsteroid } from './damage.ts';
 import { killDrone, visibleQuarry } from './drones.ts';
 import { openWayBack, tearOpen, wayBackOf } from './fields.ts';
 import { hullId } from './flagship.ts';
 import { TRANSFORMING_HULL } from '../config/hull-names.ts';
 import { cos, exp, hypot, sin } from '../maths/trig.ts';
-import type { World } from './sim.ts';
+import type { World } from './world.ts';
 import type {
   Ability,
   AreaAbility,
@@ -722,7 +723,7 @@ function dropWhale(world: World, t: Ship, ab: ImprobabilityAbility): boolean {
     r = ab.whaleRadius ?? 40;
   const at = world.arena.pointFrom(t, dir, d);
   if (!world.clearOfBodies(at, r + 20)) return false;
-  world.spawnAsteroid({ ...at, r, vx: t.vx - cos(dir) * 120, vy: t.vy - sin(dir) * 120 });
+  spawnAsteroid(world, { ...at, r, vx: t.vx - cos(dir) * 120, vy: t.vy - sin(dir) * 120 });
   return true;
 }
 
@@ -816,7 +817,7 @@ function dive(world: World, s: Ship, ab: BlinkAbility, path: Ray, distance: numb
     afterTurns(world, () => {
       if (t.kind === 'projectile') shootDown(world, t, hx, hy);
       else if (t.kind === 'asteroid') damageAsteroid(world, t, ab.pathDamage);
-      else damage(world, t, ab.pathDamage, hx, hy, s);
+      else world.damage(t, ab.pathDamage, hx, hy, s);
     });
   }
 }

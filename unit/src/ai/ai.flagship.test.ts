@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { AIPilot } from '../../../src/ai/ai.ts';
 import { normAngle, radians } from '../../../src/maths/angles.ts';
-import { World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 import { type Point } from '../../../src/sim/entities.ts';
 import { byId, put, weightless, seated } from '../sim/arena.ts';
 import { bigShip, beat } from '../sim/flagship.set-up.ts';
@@ -15,7 +15,7 @@ const shipped = bigShip();
  * phase of its fight: 1 behind its escort, 2 open, 3 desperate.
  */
 function flagshipInPhase(phase: 1 | 2 | 3) {
-  const w = new World(
+  const w = new Fight(
       weightless,
       seated([byId('concord_explorer'), shipped, byId('chrome_raider')], { sides: [0, 1, 1] }),
       { seed: 2 },

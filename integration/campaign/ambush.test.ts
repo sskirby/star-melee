@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { radians } from '../../src/maths/angles.ts';
 import { campaignRules } from '../../src/config/campaign-rules.ts';
 import { loadConfig } from '../../src/config/config.ts';
-import type { Gate } from '../../src/sim/sim.ts';
+import type { Gate } from '../../src/sim/world.ts';
 import { GateView } from '../../src/render/views/gate.ts';
 import type { ViewHost } from '../../src/render/views/view.ts';
 import { setOut } from '../support/campaign-game.ts';

@@ -73,7 +73,8 @@ import { saveWorld, loadWorld } from '../sim/netstate.ts';
 import { Foresight } from './foresight.ts';
 import { Pacing } from './pacing.ts';
 import { FloodGuard, TooSlowError, WorkBudget } from './flood.ts';
-import { World, WorldFullError } from '../sim/sim.ts';
+import { Fight } from '../sim/fight.ts';
+import { WorldFullError, type World } from '../sim/world.ts';
 import { starters, TEAMS } from '../sim/sides.ts';
 import { playerIds, seatNames } from '../sim/seats.ts';
 import { resultOf } from '../fight-setup/teams.ts';
@@ -2568,7 +2569,7 @@ export class OnlineSession {
     if (this.me >= 1) {
       this.hostTicks.timing = this.pace.timing;
       const { game, seats, options } = g.setup!;
-      this.ahead = new Foresight(this.hostTicks, new World(game, seats, { ...options, seed: world.seed }), (ev, w) =>
+      this.ahead = new Foresight(this.hostTicks, new Fight(game, seats, { ...options, seed: world.seed }), (ev, w) =>
         g.happened(ev, w),
       );
     }

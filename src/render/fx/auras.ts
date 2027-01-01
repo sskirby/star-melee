@@ -23,7 +23,7 @@ import {
   type HullLook,
 } from './shaders.ts';
 import type { ShipModel } from '../models/models.ts';
-import type { World, SimEvent, Ship } from '../../sim/sim.ts';
+import type { World, SimEvent, Ship } from '../../sim/world.ts';
 import type { BuffAbility, Color, StatusKind, TeleportAbility } from '../../config/types.ts';
 import type { Arena } from '../../sim/arena.ts';
 import { abilityOfType } from '../../config/abilities/index.ts';

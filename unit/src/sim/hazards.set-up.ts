@@ -1,5 +1,5 @@
 // Arenas with hazards, for the tests of them.
-import { World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 import { degrees, radians } from '../../../src/maths/angles.ts';
 import { byId, calm, config, oneBody, put } from './arena.ts';
 import type { CentralBodyKind, GameConfig, IonJetConfig } from '../../../src/config/types.ts';
@@ -18,7 +18,7 @@ const jets = calm.centralBody.ionJets!;
 export function around(kind: CentralBodyKind | GameConfig, ...at: [number, number][]) {
   const game = typeof kind === 'string' ? weightless(kind) : kind;
   const cfgs = at.map(() => byId('red_marlin'));
-  const w = new World(game, cfgs, { seed: 3 });
+  const w = new Fight(game, cfgs, { seed: 3 });
   at.forEach(([x, y], i) => put(w.ships[i], x, y, { angle: radians(Math.PI / 2) }));
   const h = w.hazards[0];
   const warning = w.hazards[0].type === 'flare' ? flares.warning : jets.warning;
@@ -35,7 +35,7 @@ export function holdingJets(game = weightless('blackHole'), more: Partial<IonJet
 /** A kind of central body whose hazard is firing along +x and stays there, and an enemy pair well out of its way. */
 export function firing(kind: 'star' | 'blackHole', a: string, b = 'red_marlin') {
   const game = holdingJets(weightless(kind));
-  const w = new World(game, [byId(a), byId(b)], { seed: 3 });
+  const w = new Fight(game, [byId(a), byId(b)], { seed: 3 });
   put(w.ships[0], 0, 700, { angle: radians(Math.PI / 2) });
   put(w.ships[1], 0, -700, { angle: radians(Math.PI / 2) });
   const h = Object.assign(w.hazards[0], {

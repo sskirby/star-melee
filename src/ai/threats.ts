@@ -1,7 +1,8 @@
 // What the computer pilot sees coming at its ship: shots, bombs, drones and beams.
 
+import { autoTargets } from '../sim/beams.ts';
 import { angularRadius, degrees, fromDegrees, normAngle, toRadians, within } from '../maths/angles.ts';
-import type { Ship, Projectile } from '../sim/sim.ts';
+import type { Ship, Projectile } from '../sim/world.ts';
 import type { BeamAbility, ChannelAbility } from '../config/types.ts';
 import { beamReach } from '../sim/beam-shape.ts';
 import { courseOf, separationAfter, speedOf, speedToward, timeOfClosestApproach } from '../sim/motion.ts';
@@ -131,7 +132,7 @@ function behindAShip(pilot: AIPilot, enemy: Ship, distance: number): boolean {
 function lightningFinds(pilot: AIPilot, enemy: Ship, beam: BeamAbility): boolean {
   const w = pilot.world;
   if (beam.autoAim && !beam.sweepArc && beam.chargeTime <= 0) {
-    const targets = w.autoTargets(enemy, beam);
+    const targets = autoTargets(w, enemy, beam);
     return targets.some((target, i) =>
       arcsOnTo(
         w,
@@ -161,13 +162,11 @@ function beamBears(pilot: AIPilot, enemy: Ship, beam: BeamAbility | ChannelAbili
   const hull = angularRadius(touch, Math.sqrt(Math.max(0, distance * distance - touch * touch))); // to the line that just touches us
   const instant = isBeam(beam) && beam.chargeTime <= 0 ? beam : null;
   if (instant?.autoAim && !instant.sweepArc) {
-    return pilot.world
-      .autoTargets(enemy, instant)
-      .some(
-        (target) =>
-          target === s ||
-          (arena.distance(enemy, target) > distance && within(normAngle(arena.bearing(enemy, target) - toUs), hull)),
-      );
+    return autoTargets(pilot.world, enemy, instant).some(
+      (target) =>
+        target === s ||
+        (arena.distance(enemy, target) > distance && within(normAngle(arena.bearing(enemy, target) - toUs), hull)),
+    );
   }
   const tracked = beam.type === 'channel' ? trackedTarget(pilot.world, enemy, beam) : null;
   if (tracked) return tracked.target === s || within(normAngle(toUs - enemy.angle - tracked.aim), hull);

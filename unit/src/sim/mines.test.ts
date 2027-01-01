@@ -5,7 +5,8 @@ import { radians } from '../../../src/maths/angles.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { hashWorld } from '../../../src/sim/netstate.ts';
-import { World, type Mine, type Ship } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
+import type { Mine, Ship } from '../../../src/sim/world.ts';
 import { damage } from '../../../src/sim/damage.ts';
 import { advanceMines } from '../../../src/sim/mines.ts';
 import type { Count, MineConfig } from '../../../src/config/types.ts';
@@ -110,7 +111,7 @@ function moveBeside(mine: Mine, other: Mine, gap: number): void {
 }
 
 /** Fires a straight beam of 500 from this ship to its right. */
-function fireToTheRight(w: World, ship: Ship): void {
+function fireToTheRight(w: Fight, ship: Ship): void {
   const beam = { ...ability(byId('psion_arbiter'), 'primary', 'beam'), range: 500, chain: undefined };
   w.fireBeam(ship, beam, radians(0));
 }
@@ -168,7 +169,7 @@ function launched(carrier: string) {
 }
 
 /** Lets this mine's fuse run out in one step. */
-function blowUp(w: World, mine: Mine): void {
+function blowUp(w: Fight, mine: Mine): void {
   mine.fuse = w.dt / 2;
   run(w, w.dt);
 }
@@ -255,7 +256,7 @@ test('none is laid on a rock', () => {
   const rocky = { ...weightless, asteroids: { ...weightless.asteroids, count: [60, 60] as [Count, Count] } };
   let laid = 0;
   for (let seed = 1; seed <= 20; seed++) {
-    const w = new World(rocky, [byId('chrome_raider'), byId('dominion_wedge')], { seed, mines: { count: 16, spec } });
+    const w = new Fight(rocky, [byId('chrome_raider'), byId('dominion_wedge')], { seed, mines: { count: 16, spec } });
     assert.ok(w.asteroids.length > 40);
     assert.ok(
       w.mines.every((m) => !w.asteroids.some((a) => w.arena.touching(m, a))),

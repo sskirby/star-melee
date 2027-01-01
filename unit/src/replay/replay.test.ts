@@ -7,7 +7,7 @@ import { hashWorld, loadWorld, saveWorld, type WorldState } from '../../../src/s
 import { assertPlaysOnAs, jumpTo, playToEnd, stepRecorded } from './replay.set-up.ts';
 import { near } from '../../support/helpers.ts';
 import { Recording, Replay } from '../../../src/replay/replay.ts';
-import { World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 import type { Seat } from '../../../src/sim/seats.ts';
 
 /** A fight in which player 1 thrusts for `seconds` and then player 2's ship is lost. */
@@ -17,7 +17,7 @@ function fight(seconds: number) {
     seats: seated([byId('bastion_carrier'), byId('talon_interceptor')], { humans: [true, true] }),
     options: {},
   };
-  const world = new World(still, setup.seats, { seed: 2 });
+  const world = new Fight(still, setup.seats, { seed: 2 });
   const recording = new Recording(setup, world);
   const step = () => stepRecorded(recording, world, [{ thrust: true }, {}]);
   for (let i = 0; i < Math.round(seconds / world.dt); i++) step();
@@ -155,7 +155,7 @@ function flownByPilots() {
     { ship: byId('bastion_carrier'), skill: 'easy', reserves: [byId('talon_interceptor')] },
   ];
   const setup = { game: config, seats, options: {} };
-  const world = new World(config, seats, { seed: 3 });
+  const world = new Fight(config, seats, { seed: 3 });
   const pilots = world.ships.map((s) => new AIPilot(world, s, 'easy'));
   const recording = new Recording(setup, world);
   const first = plainFields(pilots[0]),

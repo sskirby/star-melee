@@ -12,7 +12,7 @@ import { AimingLine } from '../fx/aiming-line.ts';
 import { kit } from '../models/models.ts';
 import { isPartGuarded, partReach, PARTS } from '../../sim/flagship.ts';
 import { hot, type EntityView, type ViewHost } from './view.ts';
-import type { Part, World } from '../../sim/sim.ts';
+import type { Part, World } from '../../sim/world.ts';
 
 /** The bar, in arena units. */
 const BAR = { width: 46, height: 5 };

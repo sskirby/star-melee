@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { ability } from '../../support/helpers.ts';
 import { destroy, duel, hold } from './arena.ts';
 import type { ShipConfig } from '../../../src/config/types.ts';
-import type { Drone, Ship, World } from '../../../src/sim/sim.ts';
+import type { Fight } from '../../../src/sim/fight.ts';
+import type { Drone, Ship } from '../../../src/sim/world.ts';
 
 /** A Ravager Hulk that has just sent its boarders at an enemy 400 to its right. `crew` is what it had. */
 export function boardersSent({ aCfg, crew }: { aCfg?: ShipConfig; crew?: number } = {}) {
@@ -34,7 +35,7 @@ export function boardersOffAWreck() {
 }
 
 /** The ship launches the drones of its secondary, of which one is kept. */
-export function oneDrone(w: World, s: Ship): Drone {
+export function oneDrone(w: Fight, s: Ship): Drone {
   w.useAbility(s, 'secondary');
   w.drones.length = 1;
   return w.drones[0];

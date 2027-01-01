@@ -9,7 +9,7 @@ import { cos, sin } from '../maths/trig.ts';
 import { drain } from '../maths/curves.ts';
 import { SIZE } from './gates.ts';
 import { flyOff } from './hold-out.ts';
-import type { World } from './sim.ts';
+import type { World } from './world.ts';
 import type { Convoy, Point, Transport } from './entities.ts';
 import type { ConvoyConfig } from '../config/types.ts';
 

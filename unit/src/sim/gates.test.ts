@@ -1,7 +1,7 @@
 // Players who bring several ships: the next one comes through a gate once one is lost (src/sim/gates.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 import { framed } from '../../../src/sim/framing.ts';
 import { hashWorld, loadWorld, saveWorld, type WorldState } from '../../../src/sim/netstate.ts';
 import { CLOSING_SECONDS, isOut, swapShip } from '../../../src/sim/gates.ts';
@@ -18,17 +18,17 @@ const { waitSeconds, openSeconds, topSpeedFraction, guardSeconds } = config.matc
 const copy = (state: WorldState): WorldState => JSON.parse(JSON.stringify(state));
 
 /** Plays on until the next ship in this seat has come through its gate, with no keys pressed. Returns that ship. */
-function arrival(w: World, seat: number): Ship {
+function arrival(w: Fight, seat: number): Ship {
   const lost = w.ships[seat];
   until(w, () => w.ships[seat] !== lost, 8, []);
   return w.ships[seat];
 }
 
 /** How far a ship's nose is from pointing at this, in radians. */
-const noseOff = (w: World, s: Ship, at: Point) => normAngle(s.angle - w.arena.bearing(s, at));
+const noseOff = (w: Fight, s: Ship, at: Point) => normAngle(s.angle - w.arena.bearing(s, at));
 
 /** How far a ship's nose is turned from the way straight out from the central body, in radians. */
-const turnedFromOutward = (w: World, s: Ship) => normAngle(s.angle - w.arena.bearing(w.centralBody, s));
+const turnedFromOutward = (w: Fight, s: Ship) => normAngle(s.angle - w.arena.bearing(w.centralBody, s));
 
 /** Player 2 has lost a ship, and the gate for the next one has just opened. */
 function gateOpen() {
@@ -149,7 +149,7 @@ test('a key that is held through the wait has not been pressed for the new ship'
 
 /** One against one, both with a ship to come, and the first ship lost. */
 function duelWithSpares() {
-  const w = new World(weightless, seated([TALON, RAIDER], { reserves: [[MARLIN], [MARLIN]] }), { seed: 3 });
+  const w = new Fight(weightless, seated([TALON, RAIDER], { reserves: [[MARLIN], [MARLIN]] }), { seed: 3 });
   lose(w, 0);
   return w;
 }
@@ -158,13 +158,13 @@ const NOBODY_TO_SEE = [
   {
     enemy: 'cloaked',
     // (To turn to it would give it away.)
-    hide: (w: World) => {
+    hide: (w: Fight) => {
       w.ships[1].cloak = 99;
     },
   },
   {
     enemy: 'lost too',
-    hide: (w: World) => {
+    hide: (w: Fight) => {
       run(w, 0.5);
       lose(w, 1);
     },
@@ -187,7 +187,7 @@ test('of two ships that arrive together, each comes out at the other', () => {
 });
 
 /** Plays the number of steps that a gate takes to open, with no keys pressed. */
-function whileAGateOpens(w: World): void {
+function whileAGateOpens(w: Fight): void {
   for (let i = 0; i < Math.round(openSeconds / w.dt); i++) w.step([]);
 }
 
@@ -220,10 +220,10 @@ test('a ship lost again as its gate still closes waits as long for the next', ()
 });
 
 /** How far it is from here to the nearest ship. */
-const roomAt = (w: World, at: Point) => Math.min(...w.ships.filter((s) => s.alive).map((s) => w.arena.distance(at, s)));
+const roomAt = (w: Fight, at: Point) => Math.min(...w.ships.filter((s) => s.alive).map((s) => w.arena.distance(at, s)));
 
 /** The most room that any place has which is far enough from the central body for a gate. */
-function mostRoom(w: World): number {
+function mostRoom(w: Fight): number {
   let most = 0;
   for (let u = 0; u < 1; u += 0.02)
     for (let v = 0; v < 1; v += 0.02) {
@@ -393,7 +393,7 @@ function wonWithAGateOpen() {
 }
 
 /** The ids of what the camera holds in view. */
-const inView = (w: World) => framed(w).map((f) => f.id);
+const inView = (w: Fight) => framed(w).map((f) => f.id);
 
 test('an open gate goes back to closed when the fight is over', () => {
   const { opening, t } = wonWithAGateOpen();
@@ -412,7 +412,7 @@ test('nobody comes through a gate after the fight is over', () => {
 });
 
 test('without more ships, a fight is what it was', () => {
-  const w = new World(calm, [TALON, RAIDER], { seed: 1 });
+  const w = new Fight(calm, [TALON, RAIDER], { seed: 1 });
   lose(w, 1);
   run(w, 0.02);
   assert.equal(w.endTimer !== null, true);
@@ -421,7 +421,7 @@ test('without more ships, a fight is what it was', () => {
 });
 
 /** A shot of `owner`'s that hangs where it is for half a minute, homing on nobody. */
-const lingeringShot = (w: World, owner: Ship) =>
+const lingeringShot = (w: Fight, owner: Ship) =>
   spawnProjectile(w, owner, {
     x: 0,
     y: 900,
@@ -572,7 +572,7 @@ test('a cloaked enemy, however near, does not hide the others from who looks for
 });
 
 test('in an endless fight whoever is lost comes back in the same ship, however often, and it is never over', () => {
-  const w = new World(weightless, [TALON, RAIDER], { seed: 3, endless: true });
+  const w = new Fight(weightless, [TALON, RAIDER], { seed: 3, endless: true });
   for (let n = 1; n <= 3; n++) {
     lose(w, 0);
     lose(w, 1);
@@ -592,7 +592,7 @@ test('in an endless fight whoever is lost comes back in the same ship, however o
 function swapped() {
   const carrier = ships.find((c) => c.primary?.type === 'summon' || c.secondary?.type === 'summon')!,
     slot = carrier.primary?.type === 'summon' ? 'primary' : 'secondary';
-  const w = new World(weightless, [carrier, RAIDER], { seed: 3, endless: true });
+  const w = new Fight(weightless, [carrier, RAIDER], { seed: 3, endless: true });
   w.useAbility(w.ships[0], slot);
   run(w, 0.5);
   assert.ok(w.drones.length > 0);
@@ -632,7 +632,7 @@ for (const [when, wait] of [
   ['as their gate is open', waitSeconds - 0.2],
 ] as const)
   test(`a ship swapped while its player waits, ${when}, is the one that comes through it`, () => {
-    const w = new World(weightless, [TALON, RAIDER], { seed: 3, endless: true });
+    const w = new Fight(weightless, [TALON, RAIDER], { seed: 3, endless: true });
     lose(w, 0);
     run(w, wait);
     swapShip(w, 0, MARLIN);
@@ -643,7 +643,7 @@ for (const [when, wait] of [
 
 /** An endless fight in which player 2 has lost a ship, and the next has just set off. `start`: how fast the first one was. */
 function backInOrbit() {
-  const w = new World(calm, [TALON, RAIDER], { seed: 3, endless: true }),
+  const w = new Fight(calm, [TALON, RAIDER], { seed: 3, endless: true }),
     start = speedOf(w.ships[1]);
   lose(w, 1);
   const s = arrival(w, 1);
@@ -665,7 +665,7 @@ test('in an endless fight a new ship stays on the orbit it sets off on', () => {
 });
 
 test('a gate that is open already fits the ship swapped in for the one it opened for', () => {
-  const w = new World(weightless, [byId('iron_swarm'), RAIDER], { seed: 3, endless: true });
+  const w = new Fight(weightless, [byId('iron_swarm'), RAIDER], { seed: 3, endless: true });
   lose(w, 0);
   run(w, waitSeconds - 0.5);
   const [{ id, r, x, y, t }] = w.gates,
@@ -681,7 +681,7 @@ test('a gate that is open already fits the ship swapped in for the one it opened
 function mineLayingFight() {
   const leech = byId('mine_layer'),
     slot = leech.primary?.type === 'projectile' && !leech.primary.lifetime ? 'primary' : 'secondary';
-  const w = new World(weightless, [leech, RAIDER], { seed: 3, endless: true });
+  const w = new Fight(weightless, [leech, RAIDER], { seed: 3, endless: true });
   const lay = () => {
     w.useAbility(w.ships[0], slot);
     run(w, 0.1);

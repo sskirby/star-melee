@@ -10,7 +10,8 @@ import * as THREE from 'three';
 import { radians, times, turnIn } from '../maths/angles.ts';
 import { EARLY } from './draw-pace.ts';
 import { Renderer } from './render.ts';
-import { World } from '../sim/sim.ts';
+import { Fight } from '../sim/fight.ts';
+import type { World } from '../sim/world.ts';
 import type { Config, FittedShip, GameConfig } from '../config/types.ts';
 
 export type MiniatureHazard = 'flare' | 'jets';
@@ -77,7 +78,7 @@ export class HazardScenario {
   readonly game: GameConfig;
   readonly hazard: MiniatureHazard;
   private ship: FittedShip;
-  world!: World;
+  world!: Fight;
   /** Seconds since the hazard let go, below 0 before that. */
   since!: number;
   /** Time passed that the world has not been stepped for yet. */
@@ -93,7 +94,7 @@ export class HazardScenario {
   }
 
   private restart(): void {
-    this.world = new World(this.game, [this.ship], { seed: STAGED[this.hazard].seed, endless: true });
+    this.world = new Fight(this.game, [this.ship], { seed: STAGED[this.hazard].seed, endless: true });
     const {
       hazards: [h],
       ships: [s],

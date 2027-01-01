@@ -8,9 +8,9 @@ import { FULL_TURN, radians, turned, turnIn, type Radians } from '../maths/angle
 import { drain } from '../maths/curves.ts';
 import { makeRng } from '../maths/util.ts';
 import { afterTurns, isExposed, isWhole, NOBODY } from './common.ts';
-import { damage, damageAsteroid } from './damage.ts';
+import { damageAsteroid } from './damage.ts';
 import { placeInOrbit } from './launch.ts';
-import type { World } from './sim.ts';
+import type { World } from './world.ts';
 import type { EveryField, Mine } from './entities.ts';
 import type { MineConfig } from '../config/types.ts';
 
@@ -131,8 +131,8 @@ const inBlast = (world: World, m: Mine, o: { x: number; y: number; r: number }):
 /** Every ship and drone near a mine that blows up feels it. */
 function hurtByBlast(world: World, m: Mine): void {
   const harm = m.spec.damage;
-  for (const s of world.ships) if (s.alive && inBlast(world, m, s)) damage(world, s, harm, s.x, s.y);
-  for (const d of world.drones) if (isExposed(d) && inBlast(world, m, d)) damage(world, d, harm, d.x, d.y);
+  for (const s of world.ships) if (s.alive && inBlast(world, m, s)) world.damage(s, harm, s.x, s.y);
+  for (const d of world.drones) if (isExposed(d) && inBlast(world, m, d)) world.damage(d, harm, d.x, d.y);
 }
 
 /** The other mines in the blast are set off too. */

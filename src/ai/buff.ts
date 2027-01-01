@@ -1,7 +1,7 @@
 // When the computer pilot starts a buff: a ram, an evasive field, a dead stop or a boost.
 
 import { fromDegrees, normAngle, times, turnIn, within, type Radians } from '../maths/angles.ts';
-import type { Ship, World } from '../sim/sim.ts';
+import type { Ship, World } from '../sim/world.ts';
 import type { BuffAbility } from '../config/types.ts';
 import type { Moving } from '../sim/entities.ts';
 import { shipsToCome } from '../sim/gates.ts';

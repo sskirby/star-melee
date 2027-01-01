@@ -3,7 +3,7 @@
 import type * as THREE from 'three';
 import { freeTree } from '../dispose.ts';
 import { PowerUpMedallion } from '../fx/power-up.ts';
-import type { PowerUp } from '../../sim/sim.ts';
+import type { PowerUp } from '../../sim/world.ts';
 import type { EntityView, ViewHost } from './view.ts';
 
 export class PowerUpView implements EntityView<PowerUp> {

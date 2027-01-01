@@ -22,7 +22,7 @@ import { radians, times, toRadians } from '../src/maths/angles.ts';
 import { clamp } from '../src/maths/util.ts';
 import { statMultiplier } from '../src/sim/ships.ts';
 import { matchInfo, pilotView, type PilotOrders } from './pilot-view.ts';
-import type { World } from '../src/sim/sim.ts';
+import type { World } from '../src/sim/world.ts';
 import type { Input } from '../src/config/types.ts';
 
 /** A pilot decides every so many steps of the world: ten times a second, about as often as the computer pilot. */

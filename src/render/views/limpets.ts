@@ -3,7 +3,7 @@
 
 import * as THREE from 'three';
 import { animateParts, buildDrone, EXHAUST } from '../models/props.ts';
-import type { Limpet, Ship } from '../../sim/sim.ts';
+import type { Limpet, Ship } from '../../sim/world.ts';
 import type { ViewHost } from './view.ts';
 import type { HullSeats } from './hull-seats.ts';
 

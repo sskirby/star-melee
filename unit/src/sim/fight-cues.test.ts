@@ -7,7 +7,8 @@ import { resultCue, ShipWatch } from '../../../src/sim/fight-cues.ts';
 import { isPowered } from '../../../src/sim/abilities.ts';
 import { duel, run, eventsOf, weightless } from './arena.ts';
 import type { Input } from '../../../src/config/types.ts';
-import type { Ship, World } from '../../../src/sim/sim.ts';
+import type { Fight } from '../../../src/sim/fight.ts';
+import type { Ship } from '../../../src/sim/world.ts';
 
 /** A duel with the means to hold keys of the first ship, and to tell which of its presses were refused. */
 function refusals(id: string) {
@@ -88,7 +89,7 @@ test('a key held down through a shutdown is not a new press', () => {
 });
 
 /** A watch on a ship that notes down every cue it gives, looking after every step that is played. */
-function watched(w: World, s: Ship) {
+function watched(w: Fight, s: Ship) {
   const watch = new ShipWatch(),
     cues: string[] = [];
   const play = (seconds: number, input: Partial<Input>) => {

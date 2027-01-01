@@ -22,13 +22,13 @@ import { hullId, oncePerHull } from './flagship.ts';
 import { visibleQuarry } from './drones.ts';
 import { bankOff, banks, canBank, swing } from './gear.ts';
 import { countActive } from './abilities.ts';
-import { returnClaw } from './claw.ts';
 import { flakHits, paceOf } from './fields.ts';
-import { damage, damageShip, damageAsteroid, destroyAsteroid, isGuarded, shotBy, together, BLAST } from './damage.ts';
+import { damageShip, damageAsteroid, destroyAsteroid, isGuarded, shotBy, BLAST } from './damage.ts';
+import { together } from './turns.ts';
 import { structures } from './platforms.ts';
 import { cos, hypot, sin } from '../maths/trig.ts';
 import { proximityOf, volleyGroups } from '../config/abilities/projectile.ts';
-import type { World } from './sim.ts';
+import type { World } from './world.ts';
 import type { ProjectileAbility } from '../config/types.ts';
 import type {
   Blast,
@@ -45,18 +45,15 @@ import type {
 } from './entities.ts';
 import { rampDown } from '../maths/curves.ts';
 
-/** One step in the life of a shot. */
+/** One step in the life of a shot, but for a claw (advanceClaw, claw.ts). */
 export function advanceProjectile(world: World, p: Projectile): void {
   p.age += world.dt;
-  if (p.tether && (!p.owner.alive || isTimeUp(p))) p.returning = true; // a claw doesn't burst or fade at the end of its time: it goes home
-  if (p.tether && p.returning) {
-    returnClaw(world, p);
-    return;
-  }
-  if (isTimeUp(p)) {
-    runOut(world, p);
-    return;
-  }
+  if (isTimeUp(p)) runOut(world, p);
+  else flyShot(world, p);
+}
+
+/** A shot whose time isn't up goes on, by whatever steers it, and goes off if it meets what sets it off. */
+export function flyShot(world: World, p: Projectile): void {
   if (p.orbit && !p.launched) {
     orbitProjectile(world, p);
     return;
@@ -74,7 +71,7 @@ export function advanceProjectile(world: World, p: Projectile): void {
 }
 
 /** Has it flown for as long as it may? A lifetime of 0 lasts until something destroys it. */
-const isTimeUp = (p: Projectile): boolean => p.lifetime > 0 && p.age >= p.lifetime;
+export const isTimeUp = (p: Projectile): boolean => p.lifetime > 0 && p.age >= p.lifetime;
 
 /** A thrown disc turns back to the hand that threw it, and is caught there. */
 function flyBack(world: World, p: Projectile): void {
@@ -163,7 +160,7 @@ export function setOffMine(world: World, p: Projectile): void {
   p.alive = false;
   world.emit({ type: 'explosion', x: p.x, y: p.y, size: p.triggerRadius, color: p.color, debris: true, what: 'mine' });
   const caught = world.hostileTargets(p.owner).filter((u) => world.arena.distance(p, u) < p.triggerRadius + u.r);
-  for (const u of oncePerHull(world, p, caught)) damage(world, u, p.damage, p.x, p.y, p.owner, undefined, true);
+  for (const u of oncePerHull(world, p, caught)) world.damage(u, p.damage, p.x, p.y, p.owner, undefined, true);
 }
 
 /** Is an enemy near enough to set off this bomb's proximity trigger? */
@@ -560,8 +557,8 @@ export function goOff(world: World, p: Projectile): void {
   if (!p.explode) afterTurns(world, () => burstFlak(world, p));
   else if (!p.explode.chain)
     afterTurns(world, () => blast(world, p, { x: p.x, y: p.y, radius: p.explode!.radius }, new Set()));
-  else if (world.turns) startChain(world.turns, p);
-  else together(world, () => startChain(world.turns!, p));
+  else if (world.turns) startChain(world, world.turns, p);
+  else together(world, () => startChain(world, world.turns!, p));
 }
 
 /**
@@ -600,7 +597,7 @@ function blast(world: World, p: Projectile, at: Blast, hurt: Set<number>): void 
   for (const d of world.drones) {
     if (isExposed(d) && !hurt.has(d.id) && d.owner.side !== owner.side && inBlast(world, at, d)) {
       hurt.add(d.id);
-      damage(world, d, dmg, d.x, d.y, owner, BLAST);
+      world.damage(d, dmg, d.x, d.y, owner, BLAST);
     }
   }
   for (const d of structures(world)) {
@@ -614,7 +611,7 @@ function blast(world: World, p: Projectile, at: Blast, hurt: Set<number>): void 
       continue;
     hurt.add(hullId(d)!);
     if (d.kind === 'part') shove(d.owner);
-    damage(world, d, dmg, d.x, d.y, owner, BLAST);
+    world.damage(d, dmg, d.x, d.y, owner, BLAST);
   }
   for (const q of world.projectiles) {
     if (!isLoose(q) || q === p || q.owner.side === owner.side || !inBlast(world, at, q)) continue;
@@ -635,8 +632,9 @@ function blast(world: World, p: Projectile, at: Blast, hurt: Set<number>): void 
 
 const inBlast = (world: World, at: Blast, e: Body): boolean => world.arena.distance(at, e) < at.radius + e.r;
 
-/** A bomb with `chain` goes off, once everything else in this round has hit (settle, damage.ts). */
-function startChain(turns: Turns, p: Projectile): void {
+/** A bomb with `chain` goes off, once everything else in this round has hit (settle, turns.ts). */
+function startChain(world: World, turns: Turns, p: Projectile): void {
+  turns.spreadChains = () => spreadChains(world, turns);
   turns.chains.push({
     bomb: p,
     next: [{ x: p.x, y: p.y, radius: p.explode!.radius }],
@@ -652,7 +650,7 @@ function startChain(turns: Turns, p: Projectile): void {
  * turns. (Which came first is chance.) It is as big as the bomb's own, or for a rock its size times radiusPerSize if that is
  * bigger. However many of them reach a ship or drone, one bomb hurts it once.
  */
-export function spreadChains(world: World, turns: Turns): void {
+function spreadChains(world: World, turns: Turns): void {
   do {
     for (const c of turns.chains) {
       for (const b of c.next) blast(world, c.bomb, b, c.hurt);

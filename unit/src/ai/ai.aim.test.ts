@@ -1,5 +1,5 @@
 // Where the computer pilot points, and how exactly.
-import { World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 import { byId, config, put, still } from '../sim/arena.ts';
 import { AIPilot } from '../../../src/ai/ai.ts';
 import { test } from 'node:test';
@@ -22,7 +22,7 @@ import { ability } from '../../support/helpers.ts';
 
 /** How far off a pilot aims, each of this many times that it thinks anew. */
 function aimErrors(times: number): number[] {
-  const w = new World(still, [byId('iron_swarm'), byId('dominion_wedge')], { seed: 2 });
+  const w = new Fight(still, [byId('iron_swarm'), byId('dominion_wedge')], { seed: 2 });
   const shaky = new AIPilot(w, w.ships[0]);
   return Array.from({ length: times }, () => {
     shaky.thinkTimer = 0;
@@ -89,7 +89,7 @@ test('how far off the computer pilot may aim and still fire is a setting', () =>
       aimErrorDegrees: degrees(0),
       minimumAimToleranceDegrees: { ...still.ai.minimumAimToleranceDegrees, shot },
     };
-    const w = new World({ ...still, ai }, [byId('starwing_brawler'), byId('talon_interceptor')], { seed: 2 });
+    const w = new Fight({ ...still, ai }, [byId('starwing_brawler'), byId('talon_interceptor')], { seed: 2 });
     const [s, t] = w.ships;
     put(s, 0, 400, { angle: fromDegrees(off) });
     put(t, 400, 400);
@@ -104,7 +104,7 @@ test('how far off the computer pilot may aim and still fire is a setting', () =>
 
 test('while a beam charges, the computer pilot aims that beam and not its main gun', () => {
   const steer = (charging: boolean) => {
-    const w = new World(exact, [byId('dawnstar_battleship'), byId('iron_swarm')], { seed: 2 });
+    const w = new Fight(exact, [byId('dawnstar_battleship'), byId('iron_swarm')], { seed: 2 });
     const [s, t] = w.ships;
     s.x = 0;
     s.y = 900;

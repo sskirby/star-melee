@@ -1,5 +1,5 @@
 // A melee between two teams as players see it: the menu's two panels at one keyboard, the boxes in the fight, the result, what is
-// remembered, and the same online. The fight itself: unit/src/sim/sim.team-fight.test.ts; sides and budgets: unit/src/melee/fleets.test.ts.
+// remembered, and the same online. The fight itself: unit/src/sim/fight.teams.test.ts; sides and budgets: unit/src/melee/fleets.test.ts.
 import { seated } from '../../unit/src/sim/arena.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

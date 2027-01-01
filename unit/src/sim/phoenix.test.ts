@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { hashWorld, loadWorld, saveWorld } from '../../../src/sim/netstate.ts';
 import { shipAfter, shipsToCome } from '../../../src/sim/gates.ts';
-import { World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 import { byId, hold } from './arena.ts';
 import { battle, lose, back, untilNext } from './phoenix.set-up.ts';
 
@@ -88,7 +88,7 @@ test("the enemy's ships don't come back", () => {
 test('a saved battle goes on the same, with a ship on its way back', () => {
   const w = battle(),
     other = battle(),
-    play = (one: World) => {
+    play = (one: Fight) => {
       hold(one, 6, [{ thrust: true }, { left: true }], ...one.ships);
       return hashWorld(one);
     };

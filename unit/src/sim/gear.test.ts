@@ -24,7 +24,7 @@ import { loadConfig } from '../../../src/config/config.ts';
 import { fromDegrees, normAngle, radians, toDegrees, FULL_TURN } from '../../../src/maths/angles.ts';
 import { courseOf, speedOf } from '../../../src/sim/motion.ts';
 import { hashWorld } from '../../../src/sim/netstate.ts';
-import { World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 import { collide } from '../../../src/sim/collisions.ts';
 import { scorch } from '../../../src/sim/fields.ts';
 import { bankCourse, layMine } from '../../../src/sim/gear.ts';
@@ -49,7 +49,7 @@ const BOLT = ability(byId('talon_interceptor'), 'primary', 'projectile');
 const RAMMER = ships.find((s) => s.secondary?.type === 'buff' && s.secondary.ramDamage)!;
 
 /** A rock that hangs here and that nothing in a test can break. */
-function toughRock(w: World, x: number, y: number, r: number): Asteroid {
+function toughRock(w: Fight, x: number, y: number, r: number): Asteroid {
   const rock = stillRock(w, x, y, r);
   rock.hp = rock.maxHp = 1e6;
   return rock;
@@ -63,7 +63,7 @@ function aims(ship: ShipConfig | string, ids: string[], n: number): number[] {
 }
 
 /** Uses the main gun once more, its nose held 20 degrees round until it is out: how far off the nose it went, in degrees. */
-function nextAim(w: World, s: Ship): number {
+function nextAim(w: Fight, s: Ship): number {
   const nose = fromDegrees(20);
   s.angle = nose;
   w.projectiles = [];
@@ -376,7 +376,7 @@ test("mine layer: using any ship's special leaves a mine behind it, not more oft
 });
 
 /** Holds the special down for a while with the battery kept full: how many shots came into the world meanwhile. */
-function laidWhileHeld(w: World, s: Ship, seconds: number): number {
+function laidWhileHeld(w: Fight, s: Ship, seconds: number): number {
   const { nextId } = w;
   const seen = new Set<number>();
   for (let i = 0; i < seconds / w.dt; i++) {
@@ -523,7 +523,7 @@ test('a fight with every one of them comes out the same from a saved world', () 
   const { w } = pair('talon_interceptor', ['swing', 'bank', 'mines', 'exhaust', 'ram']);
   const keys = [{ thrust: true, primary: true, secondary: true, left: true }];
   run(w, 1.5, keys);
-  const copy = new World(
+  const copy = new Fight(
     w.game,
     w.ships.map((s) => s.cfg),
     { seed: 2 },
@@ -634,7 +634,7 @@ test('bank shot: shots and beams turn on a decoy that looks nearer than the ship
 });
 
 test('bank shot: beams bounce off the central body too, but once', () => {
-  const beams = (place: (w: World) => void) => {
+  const beams = (place: (w: Fight) => void) => {
     const { w, s, t } = pair('ragnarok_ark', ['bank']);
     atTheBody(s, t);
     place(w);
@@ -803,7 +803,7 @@ for (const [whose, side, armed] of [
   });
 
 /** Whether the rock on a mine sets it off, after `change`. */
-function setsOff(change: (w: World, mine: Projectile, rock: Asteroid) => void): boolean {
+function setsOff(change: (w: Fight, mine: Projectile, rock: Asteroid) => void): boolean {
   const { w, mine, rock } = rockOnMine();
   change(w, mine, rock);
   collide(w);

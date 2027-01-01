@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { radians, times } from '../../../src/maths/angles.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
 import { loadConfig } from '../../../src/config/config.ts';
-import { World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 import { damage } from '../../../src/sim/damage.ts';
 import type { PartName } from '../../../src/sim/flagship.ts';
 import { byId, hold, put, weightless, seated } from './arena.ts';
@@ -39,7 +39,7 @@ const shipped = bigShip(),
   fit = campaign.flagship.fit;
 
 /** Its batteries hold their fire, to see what the rest of it does. */
-export const quiet = (w: World) => {
+export const quiet = (w: Fight) => {
   for (const p of w.parts) if (p.name === 'port' || p.name === 'starboard') p.rest = 1000;
 };
 /** The flagship at the right of the planet, pointing right, with a ship that does nothing ahead of it, and an escort far away if it is to have one. It has no abilities of its own to get in the way. */
@@ -58,7 +58,7 @@ export function facing({
     secondary: null,
     flagship: { ...fit, ...change },
   } as unknown as FittedShip;
-  const w = new World(
+  const w = new Fight(
       weightless,
       seated([mine, boss, ...(escort ? [byId('chrome_raider')] : [])], { sides: [0, 1, ...(escort ? [1] : [])] }),
       { seed: 2 },
@@ -73,9 +73,9 @@ export function facing({
   return { w, s, b, e, part: (name: PartName) => w.parts.find((p) => p.name === name)! };
 }
 /** Plays on with every ship held where it is. */
-export const standStill = (w: World, seconds: number, input: Partial<Input>[] = [{}]) =>
+export const standStill = (w: Fight, seconds: number, input: Partial<Input>[] = [{}]) =>
   hold(w, seconds, input, ...w.ships);
-export const beat = (w: World, ship: World['ships'][number]) => {
+export const beat = (w: Fight, ship: Fight['ships'][number]) => {
   damage(w, ship, 1000, ship.x, ship.y);
   w.step([{}]);
 };

@@ -10,7 +10,7 @@ import { config as game, ships, byId, duel, seated } from '../src/sim/arena.ts';
 import { writeFight, type PlayedAgain } from '../../src/replay/fight-report.ts';
 import { AIPilot } from '../../src/ai/ai.ts';
 import { Recording } from '../../src/replay/replay.ts';
-import { World } from '../../src/sim/sim.ts';
+import { Fight } from '../../src/sim/fight.ts';
 import { eventOf, harmless, onRelease, playedBy, replay, wasReleased, wordsOf } from '../../tools/replay-fight.ts';
 
 const ID = 'ab3bca1d27124f1faef544e6afd7dd3a',
@@ -46,7 +46,7 @@ test('what is neither an issue nor an event is not asked for', () => {
 /** The text of a fight between two computers. */
 function fought(steps: number): string {
   const setup = { game, seats: seated([byId('bastion_carrier'), byId('talon_interceptor')]), options: {} },
-    world = new World(game, setup.seats, { seed: 5 });
+    world = new Fight(game, setup.seats, { seed: 5 });
   const recording = new Recording(setup, world),
     pilots = world.ships.map((s) => new AIPilot(world, s));
   for (let i = 0; i < steps; i++) {

@@ -12,7 +12,7 @@ import { isPowered, modeToTell } from '../sim/abilities.ts';
 import { angleOf } from '../maths/angles.ts';
 import { isLowCrew } from '../sim/fight-cues.ts';
 import { clock } from '../maths/util.ts';
-import type { World } from '../sim/sim.ts';
+import type { World } from '../sim/world.ts';
 import type { Point, Ship } from '../sim/entities.ts';
 import type { ShipConfig, Slot, StatusKind } from '../config/types.ts';
 import type { Game } from '../app/main.ts';

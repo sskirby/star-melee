@@ -1,5 +1,6 @@
 // A ship to protect from rocks, for the tests of it.
-import { World, type WorldOptions } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
+import type { WorldOptions } from '../../../src/sim/world.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
 import { rollTheme, type Theme } from '../../../src/sim/theme.ts';
 import { MOST_ASTEROIDS, withHazardLevel } from '../../../src/sim/hazard-level.ts';
@@ -40,8 +41,8 @@ export function battle({
   seed = 4,
   seconds = 60,
   ...more
-}: WorldOptions & { fleet?: typeof ships; change?: object; seconds?: number } = {}): World {
-  return new World(
+}: WorldOptions & { fleet?: typeof ships; change?: object; seconds?: number } = {}): Fight {
+  return new Fight(
     calm,
     fleet.map((s) => ({ ship: s, side: 0 })),
     {
@@ -54,7 +55,7 @@ export function battle({
   );
 }
 /** A rock that flies straight at the ship to protect from the side away from the central body. */
-export function rockAt(w: World, away = 500, speed = 200, r = 30): Asteroid {
+export function rockAt(w: Fight, away = 500, speed = 200, r = 30): Asteroid {
   const [e] = w.wards,
     out = w.arena.bearing(w.centralBody, e),
     at = w.arena.pointFrom(e, out, away);

@@ -6,11 +6,11 @@ import { degrees, radians, fromDegrees } from '../../../src/maths/angles.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { hashWorld } from '../../../src/sim/netstate.ts';
-import { World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 import { isAimedAt, placePlatforms } from '../../../src/sim/platforms.ts';
 import { trackedTarget } from '../../../src/sim/beams.ts';
 import { goOff } from '../../../src/sim/projectiles.ts';
-import { together } from '../../../src/sim/damage.ts';
+import { together } from '../../../src/sim/turns.ts';
 import {
   byId,
   crewLost,
@@ -42,7 +42,7 @@ function faceFrom(ship: Ship, p: Platform, away: number): void {
 }
 
 /** Keeps every ship where it is while one fires with a battery that never runs down. `keys`: what is held at each step. */
-function keepFiring(w: World, s: Ship, seconds: number, keys: (step: number) => Partial<Input>[], done = () => false) {
+function keepFiring(w: Fight, s: Ship, seconds: number, keys: (step: number) => Partial<Input>[], done = () => false) {
   for (let i = 0; i < seconds / w.dt && !done(); i++) {
     s.energy = s.cfg.energy.max;
     holdShips(w, w.dt, keys(i));
@@ -54,7 +54,7 @@ const clawSlot = (s: Ship): Slot =>
   (['primary', 'secondary'] as const).find((one) => (s.cfg[one] as { tether?: unknown }).tether)!;
 
 test('platforms are spread round the planet and circle it at their height', () => {
-  const w = new World(weightless, [byId('iron_swarm'), byId('chrome_raider')], {
+  const w = new Fight(weightless, [byId('iron_swarm'), byId('chrome_raider')], {
       seed: 2,
       platforms: { side: 1, count: 2, spec: { ...shipped, damage: 0 } },
     }),
@@ -69,7 +69,7 @@ test('platforms are spread round the planet and circle it at their height', () =
 
 /** So many platforms, the first drawn at the right of the planet, with rocks this big where platforms would be at these angles. */
 function amongRocks(count: number, rocks: number[], { r = 40, time = 0 } = {}) {
-  const w = new World(weightless, [byId('iron_swarm'), byId('chrome_raider')], { seed: 2 }),
+  const w = new Fight(weightless, [byId('iron_swarm'), byId('chrome_raider')], { seed: 2 }),
     out = w.centralBody.r + shipped.height;
   for (const at of rocks) stillRock(w, out * Math.cos(fromDegrees(at)), out * Math.sin(fromDegrees(at)), r);
   w.time = time;
@@ -154,7 +154,7 @@ test('a platform rests after it has fired, and then aims again', () => {
 });
 
 /** The ship flies down out of the gun's line, for this long. */
-function flyAside(w: World, s: Ship, seconds: number): void {
+function flyAside(w: Fight, s: Ship, seconds: number): void {
   for (let t = 0; t < seconds; t += w.dt) {
     s.y += 250 * w.dt;
     w.step([{}]);
@@ -364,7 +364,7 @@ test('point defense fires at a platform only when nothing else is in reach', () 
 });
 
 /** Keeps the ships still until this shot is gone: how near to the platform's middle it came, from the right of it. */
-function followShot(w: World, shot: Projectile, p: Platform): number {
+function followShot(w: Fight, shot: Projectile, p: Platform): number {
   let least = Infinity;
   for (let i = 0; i < 2 / w.dt && shot.alive; i++) {
     holdShips(w, w.dt);
@@ -383,7 +383,7 @@ test('a claw hits a platform and comes back', () => {
 });
 
 /** The ship flies on past the platform as it lays a light wall, until that has hurt it or two seconds are up. */
-function layWallPast(w: World, s: Ship, p: Platform): void {
+function layWallPast(w: Fight, s: Ship, p: Platform): void {
   Object.assign(s, { x: p.x + 20, y: p.y - 60, angle: radians(Math.PI / 2) });
   for (let i = 0; i < 2 / w.dt && p.hp === p.maxHp; i++) {
     s.energy = s.cfg.energy.max;
@@ -461,7 +461,7 @@ function bumpedHard(seat: number) {
 }
 /** A platform that does no damage, with one rock in the world. */
 function platformAndRock() {
-  const w = new World(
+  const w = new Fight(
       { ...weightless, asteroids: { ...weightless.asteroids, count: [1, 1] } },
       [byId('red_marlin'), byId('chrome_raider')],
       { seed: 2, platforms: { side: 1, count: 1, spec: { ...shipped, orbitSpeed: degrees(0), damage: 0 } } },
@@ -471,7 +471,7 @@ function platformAndRock() {
   return { w, p, rock };
 }
 /** The first drone that a ship sends out. */
-function launchDrone(w: World, s: Ship) {
+function launchDrone(w: Fight, s: Ship) {
   w.useAbility(s, (['primary', 'secondary'] as const).find((slot) => s.cfg[slot]!.type === 'summon')!);
   const [drone] = w.drones;
   assert.ok(drone);
@@ -506,7 +506,7 @@ test('a drone bounces off a platform, and does it no harm', () => {
 function copied() {
   const { w, p } = guarded({ count: 2, spec: { orbitSpeed: shipped.orbitSpeed } });
   holdShips(w, 0.5);
-  const copy = new World(weightless, [byId('iron_swarm'), byId('chrome_raider')], { seed: 2 });
+  const copy = new Fight(weightless, [byId('iron_swarm'), byId('chrome_raider')], { seed: 2 });
   sendWorld(w, copy);
   return { w, p, copy };
 }
@@ -607,7 +607,7 @@ test('its beam starts at the gun, with a flash, wherever the ships are', () => {
 /** Whether the gate that the next ship of a beaten one comes through opens on a platform, in a sky full of them. */
 function gateOnPlatform(seed: number): boolean {
   const spec = { ...shipped, orbitSpeed: degrees(0), radius: 100, height: 700 },
-    w = new World(weightless, seated([byId('iron_swarm'), byId('chrome_raider')], { sides: [0, 1] }), {
+    w = new Fight(weightless, seated([byId('iron_swarm'), byId('chrome_raider')], { sides: [0, 1] }), {
       seed,
       teamFleets: [[byId('iron_swarm'), byId('iron_swarm')], [byId('chrome_raider')]],
       platforms: { side: 1, count: 30, spec },

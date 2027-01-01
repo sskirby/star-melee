@@ -4,7 +4,7 @@ import { openGame, type BareGame } from './bare-game.ts';
 import { AIPilot } from '../../src/ai/ai.ts';
 import { rulesHash } from '../../src/gauntlet/gauntlet.ts';
 import { makeRng } from '../../src/maths/util.ts';
-import type { World } from '../../src/sim/sim.ts';
+import type { Fight } from '../../src/sim/fight.ts';
 import type { Input } from '../../src/config/types.ts';
 
 /** The release the runs are played on, unless told otherwise. */
@@ -19,14 +19,14 @@ const NO_KEYS: Input = { thrust: false, left: false, right: false, primary: fals
  * go of the keys after so many wins, which soon ends the run.
  */
 function player(p: BareGame, wins: number): void {
-  let flying: World | null = null,
+  let flying: Fight | null = null,
     pilot: AIPilot;
   p.game.humanInput = (): Input => {
     if (p.game.gauntlet.run && p.game.gauntlet.run.won >= wins) return NO_KEYS;
     const world = p.game.world!;
     if (world !== flying) {
       flying = world;
-      pilot = new AIPilot(Object.create(world, { rng: { value: makeRng(1) } }) as World, world.ships[0], 'hard');
+      pilot = new AIPilot(Object.create(world, { rng: { value: makeRng(1) } }) as Fight, world.ships[0], 'hard');
     }
     return pilot.update();
   };

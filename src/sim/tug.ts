@@ -13,7 +13,7 @@ import { kick, turnToward } from './motion.ts';
 import { bounce } from './collisions.ts';
 import { flyOff } from './hold-out.ts';
 import { tighten } from './ships.ts';
-import type { World } from './sim.ts';
+import type { World } from './world.ts';
 import type { Gate, Hulk, Ship } from './entities.ts';
 import type { TugConfig } from '../config/types.ts';
 

@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { checkCustom, counts, NORMAL_CUSTOM, type CustomHazards } from '../../../src/sim/custom-hazards.ts';
 import { MOST_ASTEROIDS, withHazardLevel } from '../../../src/sim/hazard-level.ts';
-import { World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 import { byId, config, run } from './arena.ts';
 import type { GameConfig } from '../../../src/config/types.ts';
 
@@ -13,10 +13,10 @@ const custom = (more: Partial<CustomHazards>): CustomHazards => ({ ...NORMAL_CUS
 const rules = (more: Partial<CustomHazards>, game: GameConfig = config) => withHazardLevel(game, custom(more));
 /** So many fights with these hazards. */
 const fights = (more: Partial<CustomHazards>, n = 40) =>
-  Array.from({ length: n }, (_, seed) => new World(config, pair, { seed, hazardLevel: custom(more) }));
+  Array.from({ length: n }, (_, seed) => new Fight(config, pair, { seed, hazardLevel: custom(more) }));
 
 /** What differs between these fights in what `of` looks at. */
-const distinct = <T>(all: readonly World[], of: (w: World) => T): T[] => [...new Set(all.map(of))];
+const distinct = <T>(all: readonly Fight[], of: (w: Fight) => T): T[] => [...new Set(all.map(of))];
 
 test('hazards left as they are make a normal match', () => {
   assert.deepEqual(rules({}), config);

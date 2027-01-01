@@ -1,5 +1,5 @@
 // A seat in a fight: one place in it, with the ship that starts there and all that is said of that place and of nobody else's.
-// A fight is built from a list of them (`new World`, FightSetup), and everything that goes by a ship's number, `Ship.player`, goes by the place of its seat in that list.
+// A fight is built from a list of them (`new Fight`, FightSetup), and everything that goes by a ship's number, `Ship.player`, goes by the place of its seat in that list.
 // Whoever makes a fight says who sits where here, whole, so that nothing about one ship can end up with another.
 // No DOM, so the tests and tools run it in Node.
 

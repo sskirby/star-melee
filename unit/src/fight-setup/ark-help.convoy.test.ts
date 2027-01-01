@@ -6,7 +6,7 @@ import { campaignRules } from '../../../src/config/campaign-rules.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { run, until } from '../sim/arena.ts';
 import { readJson } from '../../support/helpers.ts';
-import type { World } from '../../../src/sim/sim.ts';
+import type { Fight } from '../../../src/sim/fight.ts';
 import type { Ship, Transport } from '../../../src/sim/entities.ts';
 import { battle, beat } from '../sim/convoy.set-up.ts';
 
@@ -14,7 +14,7 @@ const loaded = loadConfig(readJson),
   campaign = campaignRules(loaded);
 
 /** Puts `me` at rest 400 short of the transport, and the enemy 900 beyond it. */
-function nearerThanTheEnemy(w: World, t: Transport, me: Ship, foe: Ship) {
+function nearerThanTheEnemy(w: Fight, t: Transport, me: Ship, foe: Ship) {
   w.arena.place(me, t.x, t.y - 400);
   w.arena.place(foe, t.x, t.y + 900);
   Object.assign(me, { vx: 0, vy: 0 });

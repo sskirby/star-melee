@@ -1,5 +1,6 @@
 // Fights with gates, for the tests of them.
-import { World, type WorldOptions } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
+import type { WorldOptions } from '../../../src/sim/world.ts';
 import type { GameConfig, ShipConfig } from '../../../src/config/types.ts';
 import { byId, destroy, weightless, seated } from './arena.ts';
 
@@ -13,7 +14,7 @@ export function four(
   rules: GameConfig = weightless,
   { sides, ...options }: WorldOptions & { sides?: number[] } = {},
 ) {
-  return new World(rules, seated([TALON, RAIDER, TALON, RAIDER], { reserves, sides }), { seed: 3, ...options });
+  return new Fight(rules, seated([TALON, RAIDER, TALON, RAIDER], { reserves, sides }), { seed: 3, ...options });
 }
 /** The ship in this seat is shot down. */
-export const lose = (w: World, seat: number) => destroy(w, w.ships[seat]);
+export const lose = (w: Fight, seat: number) => destroy(w, w.ships[seat]);

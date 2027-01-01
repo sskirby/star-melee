@@ -1,7 +1,7 @@
 // Players' cameras following a fight, for the tests of what is in sight (not a test file itself).
-import { World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 import { followWorld, outOfSight } from '../../../src/sim/framing.ts';
-import type { Asteroid, Ship } from '../../../src/sim/sim.ts';
+import type { Asteroid, Ship } from '../../../src/sim/world.ts';
 import type { Point } from '../../../src/sim/entities.ts';
 
 /** The middles of the four edges of what a view shows on a window of this shape. */
@@ -18,7 +18,7 @@ export function edgeMiddles({ x, y, h }: { x: number; y: number; h: number }, as
  * Players' cameras on windows of every shape the game is played in, following
  * the ships as the renderer does, frame by frame at 60 fps.
  */
-export function playerCameras(w: World) {
+export function playerCameras(w: Fight) {
   const aspects = [3 / 4, 4 / 3, 16 / 9, 21 / 9, 32 / 9];
   const views = aspects.map((aspect) => {
     const view = { x: 0, y: 0, h: 0 };

@@ -11,7 +11,7 @@ import { hashWorld } from '../../../src/sim/netstate.ts';
 import { NORMAL_CUSTOM } from '../../../src/sim/custom-hazards.ts';
 import { writeFight } from '../../../src/replay/fight-report.ts';
 import { Replay } from '../../../src/replay/replay.ts';
-import type { World } from '../../../src/sim/sim.ts';
+import type { Fight } from '../../../src/sim/fight.ts';
 import type { TweakFiles } from '../../../src/config/types.ts';
 import { checkStart } from '../../../src/online/received-checks.ts';
 import {
@@ -562,7 +562,7 @@ for (const [what, next] of [
 }
 
 /** The player watches their replay of the fight that is over. Returns the world the fight ended in. */
-function watchesReplay(g: FakeGame): World {
+function watchesReplay(g: FakeGame): Fight {
   const ended = g.world!,
     replay = new Replay(g.recording!);
   replay.advance();

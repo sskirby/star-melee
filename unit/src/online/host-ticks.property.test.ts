@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import * as fc from 'fast-check';
 import { check, seldom } from '../../support/property.ts';
 import { calm, ships } from '../sim/arena.ts';
-import { World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 import { HostTicks } from '../../../src/online/host-ticks.ts';
 import { unpackInput } from '../../../src/replay/packed-input.ts';
 import { hashWorld, loadWorld, saveWorld } from '../../../src/sim/netstate.ts';
@@ -86,7 +86,7 @@ function play({ players, delay, hashEvery, countdown, frames }: Match): number {
   const compared = everyone.map(() => 0);
 
   const mk = (me: number) => {
-    const world = new World(
+    const world = new Fight(
       calm,
       [2, 5, 7, 11].slice(0, players).map((i) => ships[i]),
       { seed: 7 },

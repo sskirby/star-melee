@@ -8,7 +8,7 @@ import { toRadians, times, type Radians } from '../src/maths/angles.ts';
 import { CLOAK_SPOTTING_RANGE } from '../src/ai/ai.ts';
 import { statMultiplier } from '../src/sim/ships.ts';
 import { reachIn } from '../src/sim/hazards.ts';
-import type { World } from '../src/sim/sim.ts';
+import type { World } from '../src/sim/world.ts';
 import type { Moving, Point, Ship } from '../src/sim/entities.ts';
 
 /** Places and speeds to a hundredth, angles and times to a thousandth: plenty to fly by, and far less to read. */

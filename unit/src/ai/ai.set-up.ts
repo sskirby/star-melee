@@ -2,7 +2,8 @@
 // ways to change that position, and a row of a table of decisions.
 import { byId, put, still, stillRock, withAbility } from '../sim/arena.ts';
 import { degrees, fromDegrees, radians } from '../../../src/maths/angles.ts';
-import { World, type Projectile, type Ship } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
+import { type Projectile, type Ship } from '../../../src/sim/world.ts';
 import {
   type AbilityType,
   type DroneType,
@@ -23,7 +24,7 @@ import assert from 'node:assert/strict';
 export const exact = { ...still, ai: { ...still.ai, aimErrorDegrees: degrees(0) } };
 
 export interface Scene {
-  w: World;
+  w: Fight;
   s: Ship;
   t: Ship;
 }
@@ -32,7 +33,7 @@ export type Setup = (scene: Scene) => void;
 
 /** The pilot's ship far above the central body, at rest and facing right, with an enemy at rest 500 to its right facing away. */
 export function scene(cfg: ShipConfig, foe = 'dominion_wedge'): Scene {
-  const w = new World(exact, [cfg, byId(foe)], { seed: 2 });
+  const w = new Fight(exact, [cfg, byId(foe)], { seed: 2 });
   w.time = 10; // past the start, when a pilot may hold back
   const [s, t] = w.ships;
   put(s, 0, 1100, { angle: radians(0) });
@@ -52,15 +53,15 @@ export function decide(setup: Setup, ship: string | ShipConfig = 'starwing_brawl
 const campaign = campaignRules(loadConfig(readJson));
 
 /** The kind of power-up that shields. */
-export const shieldKind = (w: World): PowerUpKind => w.game.powerUps.kinds.find((k) => k.shieldSeconds)!;
+export const shieldKind = (w: Fight): PowerUpKind => w.game.powerUps.kinds.find((k) => k.shieldSeconds)!;
 
 /** A power-up of this kind, all there, at rest at this place. */
-export function powerUpAt(w: World, what: PowerUpKind, { x, y }: Point, more: { r?: number } = {}) {
+export function powerUpAt(w: Fight, what: PowerUpKind, { x, y }: Point, more: { r?: number } = {}) {
   return put(spawnPowerUp(w, what)!, x, y, { presence: 1, ...more });
 }
 
 /** A mine of a side's field, at rest here and ready. */
-export function mineAt(w: World, side: number, { x, y }: Point, more: Partial<Mine> = {}): Mine {
+export function mineAt(w: Fight, side: number, { x, y }: Point, more: Partial<Mine> = {}): Mine {
   const mine: Mine = {
     id: w.nextId++,
     kind: 'mine',
@@ -85,7 +86,7 @@ export function mineAt(w: World, side: number, { x, y }: Point, more: Partial<Mi
 }
 
 /** A transport of a side's convoy, at rest here. */
-export function transportAt(w: World, side: number, { x, y }: Point): Transport {
+export function transportAt(w: Fight, side: number, { x, y }: Point): Transport {
   const transport = {
     id: w.nextId++,
     kind: 'transport',
@@ -107,12 +108,12 @@ export function transportAt(w: World, side: number, { x, y }: Point): Transport 
 }
 
 /** A tear of `owner`'s round this place, which slows all in it. */
-export function tearAt(w: World, owner: Ship, { x, y }: Point): void {
-  w.zones.push({ x, y, vx: 0, vy: 0, radius: 400, pace: 0.2, owner } as World['zones'][number]);
+export function tearAt(w: Fight, owner: Ship, { x, y }: Point): void {
+  w.zones.push({ x, y, vx: 0, vy: 0, radius: 400, pace: 0.2, owner } as Fight['zones'][number]);
 }
 
 /** Flies the ships for a while, each by its pilot: one without presses nothing. */
-export function fly(w: World, seconds: number, pilots: readonly (AIPilot | undefined)[]): void {
+export function fly(w: Fight, seconds: number, pilots: readonly (AIPilot | undefined)[]): void {
   for (let i = 0; i < seconds / w.dt; i++) w.step(pilots.map((p) => p?.update() ?? {}));
 }
 
@@ -120,7 +121,7 @@ export function fly(w: World, seconds: number, pilots: readonly (AIPilot | undef
 export const EIGHT_WAYS = Array.from({ length: 8 }, (_, k) => (k * Math.PI) / 4);
 
 /** Flies the first ship by its pilot until the platform has fired, or for 10 seconds. */
-export function flyUntilFired(w: World, pilot: AIPilot, platform: { rest: number }): void {
+export function flyUntilFired(w: Fight, pilot: AIPilot, platform: { rest: number }): void {
   while (platform.rest === 0 && w.time < 10) w.step([pilot.update()]);
 }
 
@@ -225,7 +226,7 @@ export const enemyArmedAs =
 export const shotAt =
   (gap: number, extra: Partial<Projectile> = {}): Setup =>
   ({ w, s, t }) => {
-    const talon = new World(exact, [byId('talon_interceptor')], { seed: 1 });
+    const talon = new Fight(exact, [byId('talon_interceptor')], { seed: 1 });
     talon.useAbility(talon.ships[0], 'primary');
     w.projectiles.push({
       ...talon.projectiles[0],

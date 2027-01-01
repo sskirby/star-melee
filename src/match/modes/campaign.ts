@@ -55,7 +55,7 @@ import { captainOf, tradeShip } from '../../campaign/rival.ts';
 import { CampaignStore } from '../../campaign/saved-campaign.ts';
 import { isGuest, type Seat } from '../../sim/seats.ts';
 import { placesInTeam } from '../../sim/sides.ts';
-import type { World } from '../../sim/sim.ts';
+import type { World } from '../../sim/world.ts';
 import { shipsToCome } from '../../sim/gates.ts';
 import { canLeave } from '../../sim/way-out.ts';
 import { countEvent } from '../../telemetry/telemetry.ts';

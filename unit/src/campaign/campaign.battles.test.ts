@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { crewLeft } from '../../../src/campaign/campaign-battle.ts';
 import { hexDistance, hexesOf, type Hex } from '../../../src/maths/hex.ts';
 import type { CampaignGuards, PlaceGuards } from '../../../src/config/types.ts';
-import { World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 import { calm, destroy, run, seated } from '../sim/arena.ts';
 import { arkAt } from './ark.set-up.ts';
 import { endBattle } from './battle-end.set-up.ts';
@@ -245,7 +245,7 @@ test('crew taken from others goes to the ark if the ship has no place for them',
 
 test('ships that come from reserve have the crew they had left too', () => {
   const fleet = [swarm, { ...raider, aboard: 3 }],
-    w = new World(calm, seated([swarm, swarm], { sides: [0, 1] }), { seed: 1, teamFleets: [fleet, [swarm]] });
+    w = new Fight(calm, seated([swarm, swarm], { sides: [0, 1] }), { seed: 1, teamFleets: [fleet, [swarm]] });
   assert.deepEqual([crewLeft(w, 0), crewLeft(w, 1)], [[8, 3], [8]], 'nobody has flown but the first');
   destroy(w, w.ships[0]);
   assert.deepEqual(crewLeft(w, 0), [0, 3], 'the next is still on its way');

@@ -451,7 +451,7 @@ const LOW_ENOUGH = {
   'a unit test of a tool, any layer of src/': ['unit/tools/lint.test.ts', '../../src/ui/ui.tsx'],
   "a unit test of a browser test's helper, that helper": ['unit/e2e/support/x.ts', '../../../e2e/support/fixtures.ts'],
   "a unit test of a tool, a helper of the services' tests": ['unit/tools/lint.test.ts', '../services/fakes/d1.ts'],
-  'a helper that any test may use, what is in src/': ['unit/support/helpers.ts', '../../src/sim/sim.ts'],
+  'a helper that any test may use, what is in src/': ['unit/support/helpers.ts', '../../src/sim/fight.ts'],
   'a helper that any test may use, another one': ['unit/support/helpers.ts', './read-json.ts'],
   "a test of the live site, a browser test's helper": ['live/site.spec.ts', '../e2e/support/fixtures.ts'],
   "an integration test, a unit test's helper": ['integration/ui/x.test.ts', '../../unit/src/sim/arena.ts'],
@@ -523,7 +523,7 @@ test('a unit test of no one file can say why at its top', () => {
 test('all the code is read, and the pages', () => {
   const files = filesToLint();
   for (const file of [
-    'src/sim/sim.ts',
+    'src/sim/fight.ts',
     'src/render/models/hulls/kit.ts',
     'src/ui/ui.tsx',
     'unit/tools/lint.test.ts',

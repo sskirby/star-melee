@@ -8,7 +8,7 @@
 
 import type { Arena } from './arena.ts';
 import type { Point } from './entities.ts';
-import type { World } from './sim.ts';
+import type { World } from './world.ts';
 import type { CameraConfig } from '../config/types.ts';
 import { shareClosed } from '../maths/curves.ts';
 import { exp, hypot } from '../maths/trig.ts';

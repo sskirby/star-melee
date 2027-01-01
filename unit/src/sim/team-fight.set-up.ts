@@ -1,6 +1,7 @@
 // Fights of two teams, for the tests of them.
 import { teamSeats } from '../../../src/sim/seats.ts';
-import { World, type WorldOptions } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
+import type { WorldOptions } from '../../../src/sim/world.ts';
 import type { GameConfig, ShipConfig } from '../../../src/config/types.ts';
 import { weightless } from './arena.ts';
 
@@ -11,7 +12,7 @@ export function teams(
   orange: ShipConfig[],
   rules: GameConfig = weightless,
   options: WorldOptions = {},
-): World {
+): Fight {
   const teamFleets = [blue, orange];
-  return new World(rules, teamSeats(teamFleets, sides), { seed: 3, teamFleets, ...options });
+  return new Fight(rules, teamSeats(teamFleets, sides), { seed: 3, teamFleets, ...options });
 }

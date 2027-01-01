@@ -13,7 +13,8 @@ import type { FromPage, SentMatch } from '../match/match-usage.ts';
 import { isCustom } from '../melee/arena-choice.ts';
 import { isAgainstComputer } from '../config/modes.ts';
 import type { ConfigEditor, ConfigEditorOptions } from '../editor/editor.ts';
-import { World } from '../sim/sim.ts';
+import { Fight } from '../sim/fight.ts';
+import type { World } from '../sim/world.ts';
 import {
   firstVisit,
   homeHintClosed,
@@ -938,7 +939,7 @@ export class Game extends MatchFlow {
   }
 
   /** Show another world of the same match. */
-  switchWorld(world: World): void {
+  switchWorld(world: Fight): void {
     this.world = world;
     this.acc = 0;
     this.renderer.reset();

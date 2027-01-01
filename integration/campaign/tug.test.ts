@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { questsOf } from '../../src/campaign/quests.ts';
-import { World } from '../../src/sim/sim.ts';
+import { Fight } from '../../src/sim/fight.ts';
 import type { Hulk } from '../../src/sim/entities.ts';
 import { setOut } from '../support/campaign-game.ts';
 import { openGame } from '../support/bare-game.ts';
@@ -21,7 +21,7 @@ test('in the game: the wreck is brought home, or it is gone from the map', async
     c.state.ark = { row: y.row, col: y.col };
     g.campaign.onMap((one) => one.act(0));
     g.startsIn = 0;
-    const w = g.world as World & { hulk: Hulk };
+    const w = g.world as Fight & { hulk: Hulk };
     w.hulk = w.hulks[0];
     atGate(w, side);
     for (let i = 0; i < 60 * 6 && g.state === 'playing'; i++) g.tick(1 / 60);

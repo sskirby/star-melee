@@ -6,7 +6,7 @@ import { hexDistance, hexesOf } from '../../../src/maths/hex.ts';
 import { there, beside, stoppedConvoy, modded } from './convoy.set-up.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
 import { loadConfig } from '../../../src/config/config.ts';
-import { World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 import { damageTransport } from '../../../src/sim/convoy.ts';
 import { readJson } from '../../support/helpers.ts';
 import { until } from '../sim/arena.ts';
@@ -19,7 +19,7 @@ const loaded = loadConfig(readJson),
   campaign = campaignRules(loaded);
 const kind = campaign.places.find((p) => p.id === 'convoy')!;
 const ship = (id: string) => ships.find((s) => s.id === id);
-const stop = (w: World) => damageTransport(w, w.transports[0], 1e6);
+const stop = (w: Fight) => damageTransport(w, w.transports[0], 1e6);
 
 test("a convoy that is headed for the hex where the ark is, or was, isn't said to look for it", () => {
   const c = there(),

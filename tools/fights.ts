@@ -4,7 +4,7 @@
 import type { ScoreLine } from '../src/pages/shared/score-line.ts';
 import { readFileSync } from 'node:fs';
 import { loadConfig } from '../src/config/config.ts';
-import { World } from '../src/sim/sim.ts';
+import { Fight } from '../src/sim/fight.ts';
 import { AIPilot } from '../src/ai/ai.ts';
 import type { CentralBodyKind, GameConfig, ShipConfig } from '../src/config/types.ts';
 
@@ -28,7 +28,7 @@ export interface Side {
   usedSpecial: boolean;
 }
 
-export interface Fight {
+export interface FightResult {
   sides: [Side, Side];
   body: CentralBodyKind;
   seconds: number;
@@ -54,16 +54,16 @@ export function flyPairing(
   seed: number,
   from: number,
   to: number,
-): Fight[] {
-  const flown: Fight[] = [];
+): FightResult[] {
+  const flown: FightResult[] = [];
   for (let k = from; k < to; k++)
     flown.push(fly(game, ...(k % 2 ? ([b, a] as const) : ([a, b] as const)), fightSeed(seed, a.id, b.id, k)));
   return flown;
 }
 
 /** Fly one fight to its end. */
-export function fly(game: GameConfig, a: ShipConfig, b: ShipConfig, seed: number): Fight {
-  const world = new World(game, [a, b], { seed });
+export function fly(game: GameConfig, a: ShipConfig, b: ShipConfig, seed: number): FightResult {
+  const world = new Fight(game, [a, b], { seed });
   const pilots = world.ships.map((s) => new AIPilot(world, s));
   const usedSpecial = [false, false];
   const steps = Math.round(MAX_SECONDS / world.dt);
@@ -109,7 +109,7 @@ export interface ShipRecord {
 }
 
 /** Add up the fights `ship` was in. */
-export function recordOf(ship: string, all: readonly Fight[]): ShipRecord {
+export function recordOf(ship: string, all: readonly FightResult[]): ShipRecord {
   const mine = all.flatMap((f) => {
     const n = f.sides.findIndex((s) => s.ship === ship);
     return n < 0 ? [] : [{ fight: f, me: f.sides[n], foe: f.sides[1 - n] }];

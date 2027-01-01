@@ -11,7 +11,7 @@ import { PlayerNameBox } from '../../ui/kit/player-name-box.tsx';
 import { SKILL_NAMES, SKILLS } from '../../config/skill.ts';
 import { Button, cx, Panel, playerColor, SwitchButton, SwitchRow } from '../../ui/kit/ui-kit.tsx';
 import { wardLost } from '../../sim/ward.ts';
-import type { World } from '../../sim/sim.ts';
+import type { World } from '../../sim/world.ts';
 import type { Game } from '../../app/main.ts';
 import { ArenaOptions, arenaWord } from './arena-panel.tsx';
 import { Shortcut, TallyLine, tallyNews } from '../../ui/kit/between-ui.tsx';

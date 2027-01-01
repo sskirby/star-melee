@@ -3,7 +3,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 import { ability, near } from '../../support/helpers.ts';
 import {
   still,
@@ -19,7 +19,7 @@ import {
   useAgain,
   withAbility,
 } from './arena.ts';
-import type { SimEvent } from '../../../src/sim/sim.ts';
+import type { SimEvent } from '../../../src/sim/world.ts';
 import type { Ship } from '../../../src/sim/entities.ts';
 import type { ShipConfig, Slot } from '../../../src/config/types.ts';
 import { degrees, normAngle, radians, toRadians, fromDegrees } from '../../../src/maths/angles.ts';
@@ -39,7 +39,7 @@ test('cloak hides the ship and attacking reveals it', () => {
 
 /** A lone ship flying at (200, 50), with its nose at this angle, just after using its special. */
 function afterFlip(cfg: ShipConfig, angle = 0): Ship {
-  const w = new World(still, [cfg], { seed: 1 });
+  const w = new Fight(still, [cfg], { seed: 1 });
   const s = put(w.ships[0], 1000, 600, { vx: 200, vy: 50, angle: radians(angle) });
   useAgain(w, s, 'secondary', 99);
   return s;
@@ -178,7 +178,7 @@ test('a shot turned by the effector goes back the way it came if its maker is cl
 });
 
 /** Flies on for a while and returns where the ship was after each step. */
-function pathOf(w: World, s: Ship, seconds: number) {
+function pathOf(w: Fight, s: Ship, seconds: number) {
   const path: { x: number; y: number }[] = [];
   for (let i = 0; i < seconds / w.dt; i++) {
     w.step([{}]);
@@ -436,7 +436,7 @@ test('being hit reveals a cloaked ship', () => {
 });
 
 /** The damage of the shots of one press of the primary, the wait since the last one over. */
-function volley(w: World, s: Ship): number[] {
+function volley(w: Fight, s: Ship): number[] {
   w.projectiles = [];
   w.step([{}]);
   s.cd.primary = 0;
@@ -555,7 +555,7 @@ test('a ship falls again once it is back in phase', () => {
 });
 
 /** Blinks from this place, with the nose this way. */
-function blinkFrom(w: World, s: Ship, x: number, y: number, angle = radians(0)) {
+function blinkFrom(w: Fight, s: Ship, x: number, y: number, angle = radians(0)) {
   put(s, x, y, { angle });
   assert.ok(useAgain(w, s, 'secondary', 99));
 }
@@ -619,7 +619,7 @@ function randomJumps() {
 }
 
 /** How far the ship's hull is from the surface of the central body. */
-const gapToCentralBody = (w: World, s: Ship) => w.arena.distance(s, w.centralBody) - w.centralBody.r - s.r;
+const gapToCentralBody = (w: Fight, s: Ship) => w.arena.distance(s, w.centralBody) - w.centralBody.r - s.r;
 
 test('a random jump lands well clear of the central body', () => {
   assert.deepEqual(
@@ -666,7 +666,7 @@ test('rewinding wipes out the stretch of history it undid', () => {
 });
 
 /** What the drive came out as in each of 400 uses. */
-function effectsOf400Uses(w: World, s: Ship): string[] {
+function effectsOf400Uses(w: Fight, s: Ship): string[] {
   return Array.from({ length: 400 }, () => {
     useAgain(w, s, 'secondary', 99);
     return w.drainEvents().flatMap((e) => (e.type === 'improbable' ? [e.kind] : []));

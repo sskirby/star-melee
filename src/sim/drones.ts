@@ -9,7 +9,7 @@ import { damageShip, isGuarded } from './damage.ts';
 import { partsOf, touchesHull } from './flagship.ts';
 import { cos, hypot, sin } from '../maths/trig.ts';
 import { clamp } from '../maths/util.ts';
-import type { World } from './sim.ts';
+import type { World } from './world.ts';
 import type { Drone, Limpet, Part, Point, Projectile, Ship, SolidBody, Target } from './entities.ts';
 
 /** How fast a fighter's bolt leaves it, on top of the fighter's own speed. */

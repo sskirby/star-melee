@@ -4,7 +4,7 @@
 
 import * as THREE from 'three';
 import { middleUnder } from '../../sim/flagship.ts';
-import type { Ship } from '../../sim/sim.ts';
+import type { Ship } from '../../sim/world.ts';
 import type { ShipModel } from '../models/models.ts';
 
 /** How near two may sit, as a share of both their sizes: those that come from one side would sit in a heap. */

@@ -6,7 +6,7 @@ import type { PlayerPick } from '../melee/player-pick.ts';
 import type { CoopRun } from '../gauntlet/coop.ts';
 import type { Input } from '../config/types.ts';
 import type { SimEvent } from '../sim/entities.ts';
-import type { World } from '../sim/sim.ts';
+import type { Fight } from '../sim/fight.ts';
 import type { RoomToReopen } from './choices.ts';
 
 /** How the host's link to the matchmaking server is doing: down ('lost'), back, or not coming back so the room code is dead ('gone'). */
@@ -56,8 +56,8 @@ export interface OnlineRoom extends SeatingRoom {
   readonly closed: boolean;
   hostTicks: FightTicks | null;
   ahead: {
-    readonly truth: World;
-    readonly world: World;
+    readonly truth: Fight;
+    readonly world: Fight;
     coast(dt: number, check: () => void): void;
     confirmed(ev: SimEvent): void;
   } | null;

@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import type { Input } from '../../../src/config/types.ts';
 import { hashWorld } from '../../../src/sim/netstate.ts';
 import type { Recording, Replay } from '../../../src/replay/replay.ts';
-import type { World } from '../../../src/sim/sim.ts';
+import type { Fight } from '../../../src/sim/fight.ts';
 import type { Ship } from '../../../src/sim/entities.ts';
 
 /** One step of a fight with these keys, which its recording takes down. */
-export function stepRecorded(recording: Recording, world: World, keys: Input[] | Partial<Input>[]): void {
+export function stepRecorded(recording: Recording, world: Fight, keys: Input[] | Partial<Input>[]): void {
   recording.addInputs(keys as Input[]);
   world.step(keys);
 }
@@ -35,7 +35,7 @@ export function assertPlaysOnAs(replay: Replay, hashes: readonly number[], from:
 }
 
 /** Down to one crew, right at the planet and flying into it at this speed. */
-export function aboutToCrash(w: World, s: Ship, speed: number): void {
+export function aboutToCrash(w: Fight, s: Ship, speed: number): void {
   const { x, y, r } = w.centralBody;
   Object.assign(s, { crew: 1, x: x - r - s.r - 2, y, vx: speed, vy: 0 });
 }

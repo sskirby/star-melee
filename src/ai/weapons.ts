@@ -1,7 +1,7 @@
 // What the computer pilot needs to know of ships' weapons and shields: what counts as one, what it costs and how far it reaches.
 
 import { fromDegrees } from '../maths/angles.ts';
-import type { Ship, Projectile } from '../sim/sim.ts';
+import type { Ship, Projectile } from '../sim/world.ts';
 import type { Ability, BeamAbility, ChannelAbility, ProjectileAbility } from '../config/types.ts';
 import type { SolidBody } from '../sim/entities.ts';
 import { SLOTS } from '../config/abilities/index.ts';

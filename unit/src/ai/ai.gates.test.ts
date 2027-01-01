@@ -1,7 +1,8 @@
 // Computer pilots whose ships come in through gates (src/ai/).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MAX_BODIES, World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
+import { MAX_BODIES } from '../../../src/sim/world.ts';
 import { AIPilot } from '../../../src/ai/ai.ts';
 import { hashWorld, loadWorld, saveWorld, type WorldState } from '../../../src/sim/netstate.ts';
 import { calm, config, run, ships, seated } from '../sim/arena.ts';
@@ -36,7 +37,7 @@ test('a gate opens clear of the central body, the rocks, the ships and other gat
 
 /** A fight of four computer pilots with three ships each. */
 function fourFleets() {
-  const w = new World(
+  const w = new Fight(
     config,
     seated([ships[0], ships[5], ships[9], ships[14]], {
       reserves: [

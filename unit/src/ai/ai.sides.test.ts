@@ -1,7 +1,7 @@
 // How computer pilots tell friend from enemy (src/ai/).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 import { AIPilot } from '../../../src/ai/ai.ts';
 import { bombsUs } from '../../../src/ai/projectile.ts';
 import { beingSought } from '../../../src/ai/threats.ts';
@@ -18,7 +18,7 @@ import { allies, launched } from '../sim/sides.set-up.ts';
  */
 function threeShipFight(i: number, { samePlayers }: { samePlayers: boolean }) {
   const cfgs = [ships[i], ships[(i + 13) % ships.length], ships[(i * 7 + 5) % ships.length]],
-    w = new World(game, seated(cfgs, { sides: [0, 0, 1] }), { seed: 100 + i });
+    w = new Fight(game, seated(cfgs, { sides: [0, 0, 1] }), { seed: 100 + i });
   w.ships.forEach((s, n) => {
     w.arena.place(s, -200 + n * 200, 700 + n * 60);
     if (samePlayers) s.player = s.side;

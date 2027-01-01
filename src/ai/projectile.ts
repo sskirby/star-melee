@@ -1,5 +1,6 @@
 // When the computer pilot fires, holds and lets go of a projectile weapon.
 
+import { lureOf } from '../sim/drones.ts';
 import { clamp } from '../maths/util.ts';
 import {
   degrees,
@@ -11,7 +12,7 @@ import {
   type Degrees,
   type Radians,
 } from '../maths/angles.ts';
-import type { Ship, Point, Projectile } from '../sim/sim.ts';
+import type { Ship, Point, Projectile } from '../sim/world.ts';
 import type { Ability, ProjectileAbility, Slot } from '../config/types.ts';
 import type { Moving } from '../sim/entities.ts';
 import { abilityOfType } from '../config/abilities/index.ts';
@@ -159,7 +160,7 @@ function wantShot(pilot: AIPilot, slot: Slot, ab: ProjectileAbility, sit: Situat
  */
 export function reached(pilot: AIPilot, shot: Projectile, ab: ProjectileAbility, enemy: Ship | null): boolean {
   const { arena } = pilot.world;
-  const lure = pilot.world.lureOf(pilot.ship, shot);
+  const lure = lureOf(pilot.world, pilot.ship, shot);
   const target = lure?.kind === 'drone' ? lure : enemy;
   if (!target) return false;
   const near = ab.zone ? ab.zone.radius * STORM_OPEN_SHARE : BURST_DISTANCE;

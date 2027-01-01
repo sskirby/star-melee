@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { hashWorld } from '../../../src/sim/netstate.ts';
-import { World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 import { starters } from '../../../src/sim/sides.ts';
 import { byId, calm, destroy, run, unhurt, weightless, seated, sendWorld } from './arena.ts';
 import { readJson } from '../../support/helpers.ts';
@@ -17,12 +17,12 @@ const A = byId('iron_swarm'),
   SIDES = [0, 0, 1, 1];
 
 /** Two ships with nobody else in sight, and three of the others in wait, for whom there are two seats. */
-function battle(seed = 1, rules = weightless): World {
+function battle(seed = 1, rules = weightless): Fight {
   const teamFleets = [
       [A, B],
       [B, A, B],
     ],
-    w = new World(
+    w = new Fight(
       rules,
       seated(starters(teamFleets, SIDES), { sides: SIDES, arrivals: SIDES.map((s) => (s ? spec.after : 0)) }),
       { seed, teamFleets, ambush: { side: 1, spec } },
@@ -32,13 +32,13 @@ function battle(seed = 1, rules = weightless): World {
 }
 
 /** A moment before the gates of the ambush are due. */
-function waiting(seed: number): World {
+function waiting(seed: number): Fight {
   const w = battle(seed);
   run(w, spec.after - spec.warning - 0.1);
   return w;
 }
 /** The two gates have just opened. */
-function gatesOpen(seed: number): World {
+function gatesOpen(seed: number): Fight {
   const w = waiting(seed);
   run(w, 0.2);
   assert.equal(w.gates.length, 2, `seed ${seed}`);

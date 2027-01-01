@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadConfig } from '../../../src/config/config.ts';
-import { MAX_BODIES, World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
+import { MAX_BODIES } from '../../../src/sim/world.ts';
 import { KeyTiming, HostTicks, inputDelayFor } from '../../../src/online/host-ticks.ts';
 import { packInput, unpackInput } from '../../../src/replay/packed-input.ts';
 import { SPECTATOR } from '../../../src/online/protocol.ts';
@@ -17,7 +18,7 @@ import type { Input } from '../../../src/config/types.ts';
 const { game, ships } = loadConfig(readJson);
 
 /** The world of the duel that these tests play. */
-const duelWorld = (seed = 77) => new World(game, [ships[2], ships[5]], { seed });
+const duelWorld = (seed = 77) => new Fight(game, [ships[2], ships[5]], { seed });
 /** One side of that duel on its own, who hears only what the test says. */
 const alone = (
   me: number,
@@ -60,7 +61,7 @@ function pair({
   const rng = makeRng(99);
   let frame = 0;
   const mk = (me: 0 | 1) => {
-    const world = new World(game, [ships[2], ships[5]], { seed: 77, maxBodies });
+    const world = new Fight(game, [ships[2], ships[5]], { seed: 77, maxBodies });
     return new HostTicks({
       world,
       me,
@@ -745,7 +746,7 @@ test('a loaded snapshot keeps -0 apart from 0, so both worlds hash the same', ()
   // Without gravity some asteroids come to rest at -0, which JSON would make 0. The guest then asked for a snapshot at every check.
   const rules = { ...game, physics: { ...game.physics, gravitationalConstant: 0 } };
   const make = () =>
-    new World(
+    new Fight(
       rules,
       ['tomb_scythe', 'hex_bloom'].map((id) => ships.find((s) => s.id === id)!),
       { seed: 27 },

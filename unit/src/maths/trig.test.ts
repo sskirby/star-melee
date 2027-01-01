@@ -167,7 +167,7 @@ test("the search below finds Math's own functions however they are written", () 
 
 test("nothing a fight is worked out with uses Math's own, which differ between computers", async () => {
   const uses: string[] = [];
-  const files = await filesBehind(['sim/sim.ts', 'ai/ai.ts', 'sim/netstate.ts']);
+  const files = await filesBehind(['sim/fight.ts', 'ai/ai.ts', 'sim/netstate.ts']);
   assert.ok(files.size > 20, 'found the simulation');
   for (const [href, code] of files) {
     const name = href.split('/src/')[1];

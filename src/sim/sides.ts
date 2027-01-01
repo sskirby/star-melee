@@ -4,7 +4,7 @@
 
 import { isGuest } from './seats.ts';
 import type { GameConfig } from '../config/types.ts';
-import type { World } from './sim.ts';
+import type { World } from './world.ts';
 
 /** The teams, by side: their names in the config (match.teamStartPositions, render.teamColors). */
 export const TEAMS = ['blue', 'orange'] as const;

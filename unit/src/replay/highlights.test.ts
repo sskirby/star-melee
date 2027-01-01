@@ -14,9 +14,10 @@ import {
   type HighlightKind,
 } from '../../../src/replay/highlights.ts';
 import { loadWorld, saveWorld } from '../../../src/sim/netstate.ts';
-import { World } from '../../../src/sim/sim.ts';
-import { damage, together } from '../../../src/sim/damage.ts';
+import { Fight } from '../../../src/sim/fight.ts';
+import { damage } from '../../../src/sim/damage.ts';
 import type { Part, Ship } from '../../../src/sim/entities.ts';
+import { together } from '../../../src/sim/turns.ts';
 import type { GameConfig, HighlightsConfig, Input, NonNegative, Slot } from '../../../src/config/types.ts';
 
 const TALON = byId('talon_interceptor').name,
@@ -91,7 +92,7 @@ const kinds = (story: FightStory, cfg = rules()) => moments(story, cfg).map((m) 
 const lines = (story: FightStory, cfg = rules()) => moments(story, cfg).map((m) => m.line);
 
 /** Player 1's side wins at 59 s of a fight of 60: what is then to be told of it. */
-function wonNow(w: World, log: FightLog): FightStory {
+function wonNow(w: Fight, log: FightLog): FightStory {
   log.look(steps(59));
   w.winner = 0;
   return { losses: log.losses, steps: steps(60), world: w };
@@ -100,7 +101,7 @@ function wonNow(w: World, log: FightLog): FightStory {
 /** Player 1's Talon has just won with this share of its crew, by shooting down player 2's Bastion Carrier at 59 seconds of 60. */
 function won(
   crewShare: number,
-  { before = [], set = () => {} }: { before?: FightLoss[]; set?: (w: World) => void } = {},
+  { before = [], set = () => {} }: { before?: FightLoss[]; set?: (w: Fight) => void } = {},
 ): FightStory {
   const { w, s, t } = duel('talon_interceptor', 'bastion_carrier'),
     log = new FightLog(w);
@@ -134,12 +135,12 @@ function quickToChange() {
     centralBody: { ...config.centralBody, change: { ...config.centralBody.change, delaySeconds: 0 as NonNegative } },
   };
   const ship = byId('talon_interceptor'),
-    w = new World(quick, seated([ship, ship], { reserves: [[ship], [ship]] }), { seed: 1, bodyChanges: true });
+    w = new Fight(quick, seated([ship, ship], { reserves: [[ship], [ship]] }), { seed: 1, bodyChanges: true });
   return { w, s: w.ships[0], log: new FightLog(w) };
 }
 
 /** Steps the fight, logging each step, until this ship is lost. */
-function watchUntilLost(w: World, s: Ship, log: FightLog) {
+function watchUntilLost(w: Fight, s: Ship, log: FightLog) {
   for (let i = 1; s.alive && i < 60; i++) {
     w.step();
     log.look(i);
@@ -248,7 +249,7 @@ test('a win with much of the crew left is no close call', () => {
 
 test('a win by the last ship of a side with next to no crew is a close call', () => {
   const partner = byId('talon_interceptor'),
-    w = new World(still, seated([partner, partner, byId('bastion_carrier')], { sides: [0, 0, 1] }), { seed: 2 }),
+    w = new Fight(still, seated([partner, partner, byId('bastion_carrier')], { sides: [0, 0, 1] }), { seed: 2 }),
     [first, last, enemy] = w.ships,
     log = new FightLog(w);
   last.crew = 1;
@@ -270,7 +271,7 @@ test('a win with more ships to come is no close call', () => {
 });
 
 /** This ship has sent its boarding pods out, each with 10 of its crew. */
-function boardersOut(w: World, s: Ship, t: Ship) {
+function boardersOut(w: Fight, s: Ship, t: Ship) {
   hold(w, 0.5, [{ secondary: true }], s, t);
   const out = w.drones.filter((d) => d.owner === s && d.ab.crewFromShip);
   assert.ok(out.length > 0);
@@ -407,7 +408,7 @@ for (const [kind, story] of Object.entries(STORIES) as [keyof typeof STORIES, ()
 
 /** Steps with both ships held where they are, until this is so or for so many steps. `keys` may depend on the step. */
 function holdUntil(
-  w: World,
+  w: Fight,
   done: () => boolean,
   most: number,
   keys: Partial<Input>[] | ((step: number) => Partial<Input>[]),
@@ -488,7 +489,7 @@ test('what ships cost each other is added up', () => {
 
 /** A Bastion Carrier has just been corroded by a Hex Bloom, whose partner, a Talon, faces it from the other side. No shot is left. */
 function corroded() {
-  const w = new World(
+  const w = new Fight(
       still,
       seated(['hex_bloom', 'bastion_carrier', 'talon_interceptor'].map(byId), { sides: [0, 1, 0] }),
       { seed: 2 },
@@ -561,7 +562,7 @@ test('of two hits on one step, the kill is that of the one that took the last cr
 });
 
 test('a hit by a partner is no kill', () => {
-  const w = new World(
+  const w = new Fight(
       still,
       seated(['talon_interceptor', 'bastion_carrier', 'talon_interceptor'].map(byId), { sides: [0, 1, 0] }),
       { seed: 2 },

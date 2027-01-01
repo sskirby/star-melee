@@ -1,5 +1,6 @@
 // When the computer pilot uses a field around its ship.
-import { World, type Ship } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
+import { type Ship } from '../../../src/sim/world.ts';
 import { checkRow, exact, rowName } from './ai.set-up.ts';
 import { byId } from '../sim/arena.ts';
 import { fromDegrees } from '../../../src/maths/angles.ts';
@@ -10,7 +11,7 @@ import assert from 'node:assert/strict';
 
 /** Whether a computer Hex Bloom uses its field with two enemies inside it, the first nearer. */
 function shutsDown(nearer: (enemy: Ship) => void, further: (enemy: Ship) => void = () => {}): boolean {
-  const w = new World(exact, [byId('hex_bloom'), byId('dominion_wedge'), byId('dominion_wedge')], { seed: 2 }),
+  const w = new Fight(exact, [byId('hex_bloom'), byId('dominion_wedge'), byId('dominion_wedge')], { seed: 2 }),
     [s, near, far] = w.ships;
   w.arena.placeFrom(near, s, fromDegrees(0), 200);
   w.arena.placeFrom(far, s, fromDegrees(90), 300);

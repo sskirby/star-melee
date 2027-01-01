@@ -3,7 +3,7 @@ import '../../support/chance.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadConfig } from '../../../src/config/config.ts';
-import { World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 import { AIPilot } from '../../../src/ai/ai.ts';
 import { makeRng } from '../../../src/maths/util.ts';
 import { tweakedReadJson } from '../../../src/config/tweaks.ts';
@@ -56,7 +56,7 @@ function checked({ id, file, changed, what }: ReturnType<typeof oneChange>): Con
 
 /** Computer pilots fight with the ship for 6 seconds, and the clock runs on and everything stays somewhere. */
 function assertCanBeFought({ game, ships: [ship] }: Config, foe: Config['ships'][number], seed: number, what: string) {
-  const world = new World(game, [ship, foe.id === ship.id ? ship : foe], { seed });
+  const world = new Fight(game, [ship, foe.id === ship.id ? ship : foe], { seed });
   const pilots = world.ships.map((s) => new AIPilot(world, s));
   for (let i = 0; i < 2000 && world.time < 6; i++) world.step(pilots.map((p) => p.update()));
   assert.ok(world.time >= 6, `${what}: the clock stands still`);
@@ -83,7 +83,7 @@ test('the biggest numbers allowed can be fought with', () => {
   for (const patch of [{ mass: 1e30 }, { thrust: 1e30 }, { radius: 1e30 }, { primary: { mass: 1e30 } }]) {
     const { game, ships } = load({ [TALON]: patch });
     const ship = ships.find((s) => s.id === 'talon_interceptor')!;
-    const world = new World(game, [ship, ship], { seed: 2 }),
+    const world = new Fight(game, [ship, ship], { seed: 2 }),
       pilots = world.ships.map((s) => new AIPilot(world, s));
     for (let i = 0; i < 2000; i++) world.step(pilots.map((p) => p.update()));
     for (const o of [...world.ships, ...world.asteroids, ...world.projectiles])

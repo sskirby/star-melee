@@ -12,7 +12,7 @@ import { playAgain, readFight, writeFight, type PlayedAgain } from '../../src/re
 import { hashWorld } from '../../src/sim/netstate.ts';
 import type { Config } from '../../src/config/types.ts';
 import type { Recording } from '../../src/replay/replay.ts';
-import { World } from '../../src/sim/sim.ts';
+import { Fight } from '../../src/sim/fight.ts';
 import { upgraded } from '../../src/fight-setup/upgrades.ts';
 
 beforeEach(clearReports);
@@ -117,8 +117,8 @@ for (const [what, fight] of Object.entries(FIGHTS)) {
 test('a step of a fight that fails, fails again in the same step', async (t) => {
   const p = await openGame();
   p.game.startMatch({ humans: [true, false], seed: 3 });
-  const { step } = World.prototype;
-  t.mock.method(World.prototype, 'step', function (this: World, inputs: never) {
+  const { step } = Fight.prototype;
+  t.mock.method(Fight.prototype, 'step', function (this: Fight, inputs: never) {
     if (this.time > 2) throw new Error('broken step');
     step.call(this, inputs);
   });

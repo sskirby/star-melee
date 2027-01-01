@@ -5,11 +5,11 @@ import assert from 'node:assert/strict';
 import { openGame, type BareGame } from '../support/bare-game.ts';
 import { browser, meet, room, type Room } from '../../unit/src/online/room.ts';
 import { packTally } from '../../src/match/tally.ts';
-import type { World } from '../../src/sim/sim.ts';
+import type { Fight } from '../../src/sim/fight.ts';
 import type { FakeGame } from '../../unit/src/online/fakes/game.ts';
 
 /** These players lose the ship they fly, which is the last of their team. */
-function loseAll(w: World, ...who: number[]): void {
+function loseAll(w: Fight, ...who: number[]): void {
   for (const s of w.ships) s.invuln = who.includes(s.player) ? 0 : 99; // (nobody else dies of anything)
   for (const i of who) {
     const s = w.ships[i];

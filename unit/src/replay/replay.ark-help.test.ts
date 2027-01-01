@@ -8,7 +8,7 @@ import { campaignRules } from '../../../src/config/campaign-rules.ts';
 import { hashWorld } from '../../../src/sim/netstate.ts';
 import { jumpTo, playToEnd, stepRecorded } from './replay.set-up.ts';
 import { Recording, Replay } from '../../../src/replay/replay.ts';
-import { World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { byId, config } from '../sim/arena.ts';
 import { readJson } from '../../support/helpers.ts';
@@ -33,7 +33,7 @@ function helped(kind: (typeof HELP_KINDS)[number]) {
       { ship: B, side: 0, empty: true, turncoat: true },
     ];
   const setup = { game: config, seats, options, help };
-  const world = new World(config, seats, { ...options, seed: 7 }),
+  const world = new Fight(config, seats, { ...options, seed: 7 }),
     recording = new Recording(setup, world);
   const pilots = world.ships.map((s, i) => (i ? new AIPilot(world, s) : null));
   const play = (steps: number) => {

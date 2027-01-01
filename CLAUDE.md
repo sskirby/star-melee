@@ -74,8 +74,9 @@ The screens of a mode (`campaign/ui/`...) come between `ui/kit/` and `ui/`.
 
 - **Simulation step:** a plain function taking the world first
   (`advanceProjectile(world, p)`), in `src/sim/<topic>.ts`. The `World` class
-  (`src/sim/sim.ts`) holds the state, the order of a step and what every body shares
-  (gravity, movement). Types of ships, shots, drones and events:
+  (`src/sim/world.ts`) holds the state and what every body shares (gravity, movement).
+  `Fight` (`src/sim/fight.ts`) extends it with how a fight starts, the order of a step and who wins:
+  create a `Fight`, and take a `World`. What hurts any kind of thing (`Target`) calls `world.damage(...)`. Types of ships, shots, drones and events:
   `src/sim/entities.ts`.
 - **Menu, matches and online play around the fights** (picks, who is ready, starting and ending matches, pausing, leaving):
   `MatchFlow` in `src/match/match-flow.ts`, which never touches the page. Who sits down for a melee, on which side and with which ships: its `seating` (`src/melee/melee-seating.ts`). What needs the page: `Game` (`src/app/main.ts`), which extends it.

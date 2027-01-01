@@ -175,6 +175,21 @@ test('code that moves to a directory is a change of the balance only if a rule i
   assert.equal(addedByMove(CODE, without), 1, 'one that is gone, though that file has the same');
 });
 
+const STARTS = "import { World } from '../sim/sim.ts';\nconst start = () => new World(1);\n",
+  RENAMED = "import {\n  Fight,\n} from '../sim/fight.ts';\nconst start = () => new Fight(1);\n";
+
+test('code that only gets other imports and the new name of a class is no change of the balance', () =>
+  assert.equal(addedByCode(STARTS, RENAMED), 0));
+
+test('another rule that is imported by the same name counts', () =>
+  assert.equal(
+    addedByCode("import { low as odds } from './odds.ts';\n", "import { high as odds } from './odds.ts';\n"),
+    1,
+  ));
+
+test('a rule that changes along with the name of a class counts', () =>
+  assert.equal(addedByCode(STARTS, RENAMED.replace('(1)', '(2)')), 1));
+
 /** The formatter's settings and version, and another library's, before the commit that is looked at. */
 const ALONG = {
   'biome.json': '{ "lineWidth": 100 }',

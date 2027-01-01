@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ability } from '../../support/helpers.ts';
 import { weightless, byId, duel, run, withAbility, eventsOf, destroy, sendWorld } from './arena.ts';
-import type { Ship } from '../../../src/sim/sim.ts';
+import type { Ship } from '../../../src/sim/world.ts';
 import type { Ability, Slot } from '../../../src/config/types.ts';
 import { damageShip } from '../../../src/sim/damage.ts';
 import { applyStatus } from '../../../src/sim/ships.ts';

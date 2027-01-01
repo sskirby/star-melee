@@ -9,8 +9,8 @@ import { FULL_TURN, degrees, radians, toRadians, turned, times } from '../maths/
 import { MOST_ASTEROIDS } from './hazard-level.ts';
 import { beltReachAt } from './theme.ts';
 import { rampUp } from '../maths/curves.ts';
-import type { World } from './sim.ts';
-import type { Asteroid, Moving, Point } from './entities.ts';
+import type { World } from './world.ts';
+import type { Asteroid, EveryField, Moving, Point } from './entities.ts';
 import type { GameConfig } from '../config/types.ts';
 import type { AsteroidField } from './theme.ts';
 import { unseen } from './framing.ts';
@@ -33,6 +33,38 @@ const START_MIN_BODY_RADII = 3;
 const PLACE_TRIES = 30;
 /** How rocks fly in a config without a shower, when there is no belt either or no room for one. */
 const PLAIN_SHOWER = { speed: [100, 150], spread: degrees(0) } as const;
+
+/**
+ * A new asteroid: at a given place and speed, or where the match's asteroid
+ * field puts one (placeAsteroid), at the start of the match or arriving later.
+ */
+export function spawnAsteroid(world: World, at?: Moving & { r: number }, when: 'start' | 'later' = 'later'): Asteroid {
+  const a = world.game.asteroids;
+  const r = at?.r ?? (when === 'later' ? boulderRadius(world) : null) ?? world.rng.range(a.minRadius, a.maxRadius);
+  const { x, y, vx, vy } = at ?? placeAsteroid(world, r, when);
+  const hp = Math.max(1, Math.ceil(r * a.hpPerRadius * a.healthMultiplier));
+  const ast: EveryField<Asteroid> = {
+    id: world.nextId++,
+    kind: 'asteroid',
+    x,
+    y,
+    vx,
+    vy,
+    r,
+    mass: a.density * r * r,
+    hp,
+    maxHp: hp,
+    alive: true,
+    held: undefined,
+    presence: 1,
+    bending: undefined,
+    sent: undefined,
+    lapped: undefined,
+    leaving: undefined,
+  };
+  world.add(world.asteroids, ast);
+  return ast;
+}
 
 /**
  * Where a new asteroid of radius `r` goes and how fast it moves, for the
@@ -227,7 +259,7 @@ const inPlay = (world: World): number => world.asteroids.filter((a) => a.alive &
 
 /** A new rock where the field puts one (a shower's at the upwind edge), growing in rather than popping up. */
 function arrive(world: World): void {
-  world.spawnAsteroid().presence = 0;
+  spawnAsteroid(world).presence = 0;
 }
 
 /**

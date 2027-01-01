@@ -1,7 +1,7 @@
 // Hurting things: crew loss, shields and evasion, asteroids breaking up (where new ones come from is in asteroids.ts).
 
+import { spawnAsteroid } from './asteroids.ts';
 import { FULL_TURN, QUARTER_TURN, normAngle, radians, times, toRadians, turned, within } from '../maths/angles.ts';
-import { spreadChains } from './projectiles.ts';
 import { decloak } from './ships.ts';
 import { killDrone } from './drones.ts';
 import { damagePlatform } from './platforms.ts';
@@ -11,8 +11,8 @@ import { damageMine } from './mines.ts';
 import { cos, sin } from '../maths/trig.ts';
 import { endBursts } from './abilities.ts';
 import { shipLost } from './new-body.ts';
-import type { World } from './sim.ts';
-import type { Asteroid, HitBy, HurtBy, Projectile, Ship, Target, Turns } from './entities.ts';
+import type { World } from './world.ts';
+import type { Asteroid, HitBy, HurtBy, Projectile, Ship, Target } from './entities.ts';
 
 /** A shot, as the sound tells hits apart. */
 export const shotBy = (p: Projectile): HitBy => ({ look: p.look, kinetic: p.mass > 0 });
@@ -119,7 +119,7 @@ function loseLastCrew(world: World, s: Ship, crash: Ship['crashedInto']): void {
     world.spared = true;
     return;
   }
-  if (world.turns) world.turns.dying.add(s);
+  if (world.turns) world.turns.dying.set(s, () => destroyShip(world, s, null));
   else destroyShip(world, s, crash);
 }
 
@@ -139,37 +139,6 @@ export function sideShieldStops(world: World, s: Ship, x: number, y: number): bo
 export function isSoaked(world: World, s: Ship, amount: number, x: number, y: number): boolean {
   const whole = Math.round(amount);
   return isGuarded(s) || (whole > 0 && whole <= (s.sideShield ?? 0) && sideShieldStops(world, s, x, y));
-}
-
-/** Every ship has done this part of its turn: do what waited for that (afterTurns), and then what waited for that in turn. */
-export function settle(world: World, turns: Turns): void {
-  do {
-    const now = turns.after;
-    turns.after = [];
-    for (const act of now) act();
-    spreadChains(world, turns); // last, so that all else in this round that breaks a rock or shoots a missile down has
-    for (const s of turns.dying) destroyShip(world, s, null);
-    turns.dying.clear();
-  } while (turns.after.length);
-}
-
-/**
- * Do this for everything of a kind (all lingering fields burn, all shots move, all drones move, all shots hit), so that nothing hangs on which comes first: a ship
- * they destroy still counts as there until all have had their go, as in the ships' own turns.
- */
-export function together(world: World, act: () => void): void {
-  const turns: Turns = {
-    after: [],
-    strikes: null,
-    dying: new Set(),
-    firstNew: world.nextId,
-    wrecks: new Set(),
-    chains: [],
-  };
-  world.turns = turns;
-  act();
-  settle(world, turns);
-  world.turns = null;
 }
 
 /** Whatever a ship is in the middle of is over, as it is lost or leaves. */
@@ -234,7 +203,7 @@ function breakUp(world: World, a: Asteroid, pieces: number[]): void {
   for (let i = 0; i < n; i++) {
     const th = radians(base + (i * FULL_TURN) / n);
     const kick = 40 + world.rng() * 40;
-    const piece = world.spawnAsteroid({
+    const piece = spawnAsteroid(world, {
       r,
       ...world.arena.pointFrom(a, th, r),
       vx: a.vx + cos(th) * kick,

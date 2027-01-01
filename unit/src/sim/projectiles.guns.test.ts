@@ -18,14 +18,14 @@ import {
   stillRock,
 } from './arena.ts';
 import { newestShot, shotsOf } from './projectiles.set-up.ts';
-import type { World } from '../../../src/sim/sim.ts';
+import type { Fight } from '../../../src/sim/fight.ts';
 import type { Projectile, Ship } from '../../../src/sim/entities.ts';
 import { courseOf } from '../../../src/sim/motion.ts';
 import { goesAllRound } from '../../../src/config/abilities/projectile.ts';
 import { radians, toDegrees, toRadians } from '../../../src/maths/angles.ts';
 
 /** Presses the primary this many times, without waiting for its cooldown. */
-const pressAgain = (w: World, s: Ship, times: number) => {
+const pressAgain = (w: Fight, s: Ship, times: number) => {
   for (let i = 0; i < times; i++) {
     s.cd.primary = 0;
     w.useAbility(s, 'primary');
@@ -164,7 +164,7 @@ test('the keel railgun reaches an enemy nearly half the arena away', () => {
 });
 
 /** Flies on for 3 s, and says whether the shot came over the ship that fired it again. */
-function comesRound(w: World, shot: Projectile, s: Ship): boolean {
+function comesRound(w: Fight, shot: Projectile, s: Ship): boolean {
   let past = false; // has it been where the ship is, from behind?
   for (let i = 0; i < 3 / w.dt; i++) {
     w.step([{}]);

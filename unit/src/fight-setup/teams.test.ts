@@ -2,7 +2,7 @@ import { seated } from '../sim/arena.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadConfig } from '../../../src/config/config.ts';
-import { World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 import {
   drawTeam,
   redrawTeam,
@@ -202,7 +202,7 @@ test('with five ships and a gap of 3, every four in a row are all different', ()
 
 /** A world whose two ships start with these. */
 const carriedOver = (with_: Parameters<typeof seated>[1]) =>
-  new World(quiet, seated([ships[0], ships[1]], with_), { seed: 1 });
+  new Fight(quiet, seated([ships[0], ships[1]], with_), { seed: 1 });
 
 test('a world can start ships with carried-over crew', () => {
   const [first] = carriedOver({ crew: [3, null] }).ships;
@@ -227,7 +227,7 @@ test("a mod's or another player's odd numbers are held to what the ship can have
 function wonWithDronesOut() {
   const carrier = ships.find((s) => [s.primary, s.secondary].some((a) => a?.type === 'summon' && a.crewFromShip));
   assert.ok(carrier, 'some ship launches crewed drones');
-  const w = new World(quiet, [carrier, ships[0]], { seed: 1 });
+  const w = new Fight(quiet, [carrier, ships[0]], { seed: 1 });
   const s = w.ships[0];
   const before = s.crew;
   const slot: Slot = carrier.primary?.type === 'summon' && carrier.primary.crewFromShip ? 'primary' : 'secondary';
@@ -340,7 +340,7 @@ test('drawing a team ends even if its ships cost nothing', () => {
 });
 
 test('online: the other player accepts the result of a ship with half a crew', () => {
-  const w = new World(quiet, [{ ...ships[0], crew: 0.5, crewMax: 0.5 }, ships[1]], { seed: 1 });
+  const w = new Fight(quiet, [{ ...ships[0], crew: 0.5, crewMax: 0.5 }, ships[1]], { seed: 1 });
   const result = resultOf(w);
   assert.equal(result.crew[0], 0.5);
   assert.ok(checkDuelResult(result, w.ships));

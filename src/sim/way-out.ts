@@ -6,7 +6,7 @@ import { FULL_TURN, radians, type Radians } from '../maths/angles.ts';
 import { cos, sin } from '../maths/trig.ts';
 import { endAll } from './damage.ts';
 import { structures } from './platforms.ts';
-import type { World } from './sim.ts';
+import type { World } from './world.ts';
 import type { Gate, Point, Ship } from './entities.ts';
 import type { WayOutConfig } from '../config/types.ts';
 

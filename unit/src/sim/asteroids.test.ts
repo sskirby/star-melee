@@ -2,7 +2,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 import { speedOf } from '../../../src/sim/motion.ts';
 import type { GameConfig } from '../../../src/config/types.ts';
 import {
@@ -28,12 +28,12 @@ import {
   stillRock,
 } from './arena.ts';
 import { near } from '../../support/helpers.ts';
-import type { Asteroid, Projectile } from '../../../src/sim/sim.ts';
+import type { Asteroid, Projectile } from '../../../src/sim/world.ts';
 import { toRadians } from '../../../src/maths/angles.ts';
 import { field, watched, stepWatched, belted, showered } from './asteroids.set-up.ts';
 
 /** Shoots every rock there is, and then what they break into, until none is left (for 20 steps at most). */
-function shootAll(w: World): void {
+function shootAll(w: Fight): void {
   for (let i = 0; i < 20 && w.asteroids.length; i++) {
     for (const a of [...w.asteroids]) w.damageAsteroid(a, 99);
     w.step([]);
@@ -41,10 +41,10 @@ function shootAll(w: World): void {
 }
 
 /** How many rocks are there to stay: all but those that are leaving. */
-const whole = (w: World) => w.asteroids.filter((a) => !a.leaving).length;
+const whole = (w: Fight) => w.asteroids.filter((a) => !a.leaving).length;
 
 test('with respawn off, asteroids can be shot to nothing and do not come back', () => {
-  const w = new World(
+  const w = new Fight(
     { ...game, asteroids: { ...game.asteroids, count: [1, 1] as [number, number], respawn: false } },
     [ships[0], ships[1]],
     { seed: 4 },
@@ -59,7 +59,7 @@ const AT = { x: 800, y: 800, vx: 200, vy: 100 },
   PIECES = 2; // two fly off in opposite directions
 /** A weightless world with no rock in it yet but those the game put there. */
 const rockWorld = () =>
-  new World({ ...weightless, asteroids: { ...weightless.asteroids, fragments: PIECES } }, [ships[0], ships[1]], {
+  new Fight({ ...weightless, asteroids: { ...weightless.asteroids, fragments: PIECES } }, [ships[0], ships[1]], {
     seed: 1,
   });
 /** A rock just big enough to split, a step after it was shot to bits. */
@@ -72,7 +72,7 @@ function shotApart() {
 }
 
 /** A shot that the first ship has just fired, moved to `AT` and flying as the rocks there do. */
-function shotAtTheRocks(w: World): Projectile {
+function shotAtTheRocks(w: Fight): Projectile {
   w.useAbility(w.ships[0], 'primary');
   const [shot] = w.projectiles;
   return Object.assign(shot, AT);
@@ -130,7 +130,7 @@ test('a rock that hits the central body just breaks', () => {
 
 test('healthMultiplier scales the hit points of every rock, the pieces of a broken one included', () => {
   const pieces = (healthMultiplier: number) => {
-    const w = new World(
+    const w = new Fight(
       { ...weightless, asteroids: { ...weightless.asteroids, hpPerRadius: 0.5, healthMultiplier, fragments: 2 } },
       [ships[0], ships[1]],
       { seed: 1 },
@@ -149,14 +149,14 @@ test('healthMultiplier scales the hit points of every rock, the pieces of a brok
 });
 
 test("a player's own hpPerRadius gives rocks just those hit points, not scaled by what the game ships", () => {
-  const w = new World({ ...game, asteroids: { ...game.asteroids, hpPerRadius: 0.3 } }, [ships[0], ships[1]], {
+  const w = new Fight({ ...game, asteroids: { ...game.asteroids, hpPerRadius: 0.3 } }, [ships[0], ships[1]], {
     seed: 1,
   });
   assert.equal(stillRock(w, 800, 800, 34).hp, 11);
 });
 
 test('rocks that bump into each other bounce, and say so for the sound', () => {
-  const w = new World(weightless, [ships[0], ships[1]], { seed: 1 });
+  const w = new Fight(weightless, [ships[0], ships[1]], { seed: 1 });
   const a = w.spawnAsteroid({ x: 800, y: 800, vx: 100, vy: 0, r: 20 });
   const b = w.spawnAsteroid({ x: 838, y: 800, vx: -100, vy: 0, r: 20 });
   w.collide();
@@ -168,7 +168,7 @@ test('rocks that bump into each other bounce, and say so for the sound', () => {
 });
 
 /** Whether a rock is out of sight of both ships on every screen shape. */
-const unseen = (w: World, a: Asteroid) => outOfSight(w.arena, w.sight, a);
+const unseen = (w: Fight, a: Asteroid) => outOfSight(w.arena, w.sight, a);
 
 test('the radius of the belt is rolled for each match', () => {
   assert.equal(new Set([1, 2, 3].map((seed) => belted(seed).f.radius)).size, 3);
@@ -254,7 +254,7 @@ test('with the belt taken out of the config, every match is a shower', () => {
   };
   for (let seed = 1; seed <= 20; seed++) {
     assert.equal(rollTheme(showersOnly, seed).asteroidField.layout, 'shower');
-    const w = new World(showersOnly, [ships[0], ships[1]], { seed });
+    const w = new Fight(showersOnly, [ships[0], ships[1]], { seed });
     w.step([]);
   }
 });
@@ -266,7 +266,7 @@ test('a layout taken out of the config is never rolled, and with neither left th
   });
   const beltOnly = only({ belt: config.asteroids.layouts.belt });
   for (let seed = 1; seed <= 20; seed++) assert.equal(rollTheme(beltOnly, seed).asteroidField.layout, 'belt');
-  const w = new World(only({}), [ships[0], ships[1]], { seed: 1 });
+  const w = new Fight(only({}), [ships[0], ships[1]], { seed: 1 });
   assert.ok(w.asteroids.length && w.asteroids.every((a) => speedOf(a) >= 100 - 1e-9 && speedOf(a) <= 150 + 1e-9));
 });
 
@@ -284,7 +284,7 @@ test('a meteor shower comes one way, each rock at a speed of its own', () => {
 });
 
 /** Counts the rocks that are destroyed from now on. */
-function countingDestroyed(w: World): () => number {
+function countingDestroyed(w: Fight): () => number {
   let destroyed = 0;
   w.onEvent = (e) => {
     if (e.type === 'explosion' && e.what === 'asteroid') destroyed++;
@@ -364,7 +364,7 @@ test('a shower rock that wraps in sight of a ship keeps flying, whole', () => {
 });
 
 /** Watches on until this rock is leaving, for 20 s at most. */
-function watchTillLeaving(w: World, a: Asteroid): void {
+function watchTillLeaving(w: Fight, a: Asteroid): void {
   for (let i = 0; i < 20 / w.dt && !a.leaving; i++) stepWatched(w);
 }
 
@@ -421,7 +421,7 @@ for (const layout of ['belt', 'shower'] as const) {
 }
 
 /** Puts a rock just short of the edge that it is heading for, flying level. */
-function toTheEdgeAhead(w: World, a: Asteroid): void {
+function toTheEdgeAhead(w: Fight, a: Asteroid): void {
   w.arena.place(a, a.vx > 0 ? w.arena.width / 2 - 0.1 : -w.arena.width / 2 + 0.1, a.y);
   a.vy = 0;
 }
@@ -437,7 +437,7 @@ test('a shower rock shot as it crosses the far edge is not counted as passing th
 
 /** A ship about to fly at `speed` into a still rock of radius `r`, whose middle is `ahead` of the front of its hull. */
 function flyingAtARock(id: string, r: number, ahead: number, speed = 300) {
-  const w = new World(calm, [byId(id), byId('talon_interceptor')], { seed: 1 });
+  const w = new Fight(calm, [byId(id), byId('talon_interceptor')], { seed: 1 });
   const s = put(w.ships[0], 600, 0, { vx: speed });
   const rock = stillRock(w, 600 + s.r + ahead, 0, r);
   return { w, s, rock };
@@ -492,7 +492,7 @@ test('a shot flies through a rock that is still growing in', () => {
 });
 
 test('a ramming ship does not hurt a rock that it does not touch, even where a knock at any speed hurts', () => {
-  const w = new World(
+  const w = new Fight(
     { ...calm, collisions: { ...calm.collisions, minDamageSpeed: 0 } },
     [byId('basilica_dreadnought'), byId('talon_interceptor')],
     { seed: 1 },
@@ -509,7 +509,7 @@ test('a ramming ship does not hurt a rock that it does not touch, even where a k
  * together far to the left, where the cameras still look as if all had just been there.
  */
 function leavesAt(n: number, x: number): boolean {
-  const w = new World(
+  const w = new Fight(
     { ...game, asteroids: { ...game.asteroids, layout: 'shower', count: [1, 1], splitMinRadius: 999 } },
     ships.slice(0, n),
     { seed: 5 },

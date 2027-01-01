@@ -4,7 +4,7 @@
 
 import type { HeldAction, MatchFlow } from '../match-flow.ts';
 import type { PlayerPick } from '../../melee/player-pick.ts';
-import type { World } from '../../sim/sim.ts';
+import type { World } from '../../sim/world.ts';
 import type { DuelResult } from '../../fight-setup/teams.ts';
 import type { Input, PlayerKeys, ShipConfig } from '../../config/types.ts';
 import type { FightRow } from '../../telemetry/usage-rows.ts';

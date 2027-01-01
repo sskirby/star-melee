@@ -5,7 +5,7 @@ import { Sound } from '../../../../src/sound/audio.ts';
 import type { PlayedSound, Synth } from '../../../../src/sound/synth.ts';
 import shipped from '../../../../config/sound.json' with { type: 'json' };
 import type { Input, SoundConfig } from '../../../../src/config/types.ts';
-import type { World } from '../../../../src/sim/sim.ts';
+import type { Fight } from '../../../../src/sim/fight.ts';
 import type { Gate } from '../../../../src/sim/entities.ts';
 
 /** The game's sound settings, with these in place of its own. */
@@ -65,7 +65,7 @@ export function fakeSound(cfg: Partial<SoundConfig>): {
 
 /** A fight heard for so many steps: each moves the audio's clock on with the world, and then the sound looks. */
 export function hearSteps(
-  w: World,
+  w: Fight,
   sound: Sound,
   clock: { currentTime: number },
   steps: number,

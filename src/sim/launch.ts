@@ -6,7 +6,7 @@ import { fromDegrees, times, toRadians, turned } from '../maths/angles.ts';
 import { clamp01, lerp } from '../maths/curves.ts';
 import { cos, sin } from '../maths/trig.ts';
 import { isWhole } from './common.ts';
-import type { World } from './sim.ts';
+import type { World } from './world.ts';
 import type { Mine, Platform } from './entities.ts';
 
 /** How far round the body one goes on its way up. */

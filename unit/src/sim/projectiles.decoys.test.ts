@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ability } from '../../support/helpers.ts';
 import { weightless, byId, duel, run, hold, seated, put, crewLost, useAgain, stillRock } from './arena.ts';
-import { World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 import { courseOf } from '../../../src/sim/motion.ts';
 import { normAngle, radians } from '../../../src/maths/angles.ts';
 
@@ -87,7 +87,7 @@ test('a seeker takes no decoy that is destroyed', () => {
 });
 
 test('a decoy far off draws seekers from its own ship only, not from another enemy', () => {
-  const w = new World(weightless, [byId('red_marlin'), byId('talon_interceptor'), byId('iron_swarm')], { seed: 2 });
+  const w = new Fight(weightless, [byId('red_marlin'), byId('talon_interceptor'), byId('iron_swarm')], { seed: 2 });
   const [s, t, other] = w.ships,
     at = { x: 0, y: 900 };
   assert.ok(w.useAbility(s, 'secondary'));
@@ -102,7 +102,7 @@ test('a decoy far off draws seekers from its own ship only, not from another ene
 
 /** A Marlin with its decoy out, a Talon, and a Raptor under a cloak. */
 function decoyAndCloaked() {
-  const w = new World(weightless, [byId('red_marlin'), byId('talon_interceptor'), byId('kharr_raptor')], { seed: 2 });
+  const w = new Fight(weightless, [byId('red_marlin'), byId('talon_interceptor'), byId('kharr_raptor')], { seed: 2 });
   const [s, t, cloaked] = w.ships;
   assert.ok(w.useAbility(s, 'secondary'));
   const [decoy] = w.drones;
@@ -123,7 +123,7 @@ test("an enemy that is cloaked beside a seeker draws it less than another's deco
 });
 
 test("between two ships with decoys on each other's side, a seeker keeps to one decoy", () => {
-  const w = new World(
+  const w = new Fight(
     weightless,
     seated([byId('bastion_carrier'), byId('red_marlin'), byId('red_marlin')], { sides: [0, 1, 1] }),
     { seed: 2 },
@@ -139,7 +139,7 @@ test("between two ships with decoys on each other's side, a seeker keeps to one 
 });
 
 test('a knife strikes an enemy in reach though a nearer one has a decoy out', () => {
-  const w = new World(
+  const w = new Fight(
     weightless,
     seated([byId('polite_disagreement'), byId('red_marlin'), byId('iron_swarm')], { sides: [0, 1, 1] }),
     { seed: 2 },

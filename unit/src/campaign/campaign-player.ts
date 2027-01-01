@@ -19,7 +19,7 @@ import {
   takeReading,
 } from '../../../src/campaign/quests.ts';
 import { pickShip, shipPick } from '../../../src/campaign/factions.ts';
-import { World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 import type { GameConfig } from '../../../src/config/types.ts';
 import { battleTheme } from '../../../src/fight-setup/battle-setting.ts';
 
@@ -43,8 +43,8 @@ export const worldOf = (
     holdOut,
     phoenix,
   }: CampaignBattle,
-): World =>
-  new World(game, seats, {
+): Fight =>
+  new Fight(game, seats, {
     teamFleets,
     seed,
     hazardLevel: hazards,

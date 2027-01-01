@@ -6,7 +6,8 @@ import { willTrip } from '../../../src/ai/projectile.ts';
 import { radians } from '../../../src/maths/angles.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
 import { loadConfig } from '../../../src/config/config.ts';
-import { World, type Ship } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
+import { type Ship } from '../../../src/sim/world.ts';
 import { damageTransport } from '../../../src/sim/convoy.ts';
 import { arcsOnTo } from '../../../src/sim/beams.ts';
 import { spawnProjectile } from '../../../src/sim/projectiles.ts';
@@ -28,7 +29,7 @@ const B = byId('chrome_raider'),
  * other far away. Side 0's is flown by a computer pilot, side 1's holds its gun. Is the transport hurt within 15 seconds?
  */
 function hurtsTransport(cfg: ShipConfig, side: 0 | 1): boolean {
-  const w = new World(weightless, seated([cfg, cfg], { sides: [0, 1] }), {
+  const w = new Fight(weightless, seated([cfg, cfg], { sides: [0, 1] }), {
     seed: 1,
     convoy: { side: 1, count: 1, spec: { ...spec, hp: 1000, first: 0, speed: 1 } },
   });
@@ -53,8 +54,8 @@ test("an escort's own weapons do nothing to its transport", () => {
 });
 
 /** A computer Basilica Dreadnought at rest here, its prow on a transport that flies to the right this fast. */
-function facingTransport(x: number, y: number, speed: number): { w: World; me: Ship; rams: () => boolean } {
-  const w = new World(still, seated([byId('basilica_dreadnought'), B], { sides: [0, 1] }), {
+function facingTransport(x: number, y: number, speed: number): { w: Fight; me: Ship; rams: () => boolean } {
+  const w = new Fight(still, seated([byId('basilica_dreadnought'), B], { sides: [0, 1] }), {
       seed: 2,
       convoy: { side: 1, count: 1, spec: { ...spec, hp: 1e6, first: 0 } },
     }),
@@ -81,7 +82,7 @@ test('the computer Basilica Dreadnought does not count on a tear to slow a trans
  * One transport has just come in, and a computer pilot of this ship is close below it, its nose upwards. An escort is close by
  * too, or far off.
  */
-function besideTransport(ship: string | ShipConfig, foeNear: boolean): { w: World; me: Ship; pilot: AIPilot } {
+function besideTransport(ship: string | ShipConfig, foeNear: boolean): { w: Fight; me: Ship; pilot: AIPilot } {
   const w = firstIn(1, {
     ours: [typeof ship === 'string' ? byId(ship) : ship, B],
     spec: { ...spec, speed: 1, hp: 1e6 },
@@ -126,7 +127,7 @@ test('a computer pilot keeps from a transport what does nothing to it', () => {
   for (const [ship, slot] of useless) assert.equal(timesUsedOnTransport(ship, slot), 0, `${ship.id} ${slot}`);
 });
 
-type Beside = (w: World, me: Ship) => void;
+type Beside = (w: Fight, me: Ship) => void;
 
 /** A shot of the escort's right beside this ship. */
 const shotBeside: Beside = (w, me) => {
@@ -202,7 +203,7 @@ test('a computer pilot foresees that its lightning arcs on to a transport', () =
 /** Where gravity is enormous, does a Nova Ascendant's bomb trip on a transport ahead, taken for one or for a ship? */
 function tripsOnTransport({ takenForAShip }: { takenForAShip: boolean }): boolean {
   const rules = { ...weightless, physics: { ...weightless.physics, gravitationalConstant: 1e9 } },
-    w = new World(rules, seated([byId('nova_ascendant'), B], { sides: [0, 1] }), {
+    w = new Fight(rules, seated([byId('nova_ascendant'), B], { sides: [0, 1] }), {
       seed: 1,
       convoy: { side: 1, count: 1, spec: { ...spec, first: 0, speed: 1 } },
     });
@@ -225,7 +226,7 @@ test("a computer pilot aims its bomb at a transport as one that doesn't fall", (
 });
 
 /** How near the pilot of `foe`, the third ship, comes to the transport in 3 seconds. */
-function nearestPass(w: World, pilot: AIPilot, foe: Ship, t: Transport): number {
+function nearestPass(w: Fight, pilot: AIPilot, foe: Ship, t: Transport): number {
   let nearest = Infinity;
   for (let k = 0; k < 120 * 3; k++) {
     w.step([{}, {}, pilot.update()]);

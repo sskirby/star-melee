@@ -9,7 +9,7 @@ import { unpackInput } from '../../../src/replay/packed-input.ts';
 import { hashWorld } from '../../../src/sim/netstate.ts';
 import { assertPlaysOnAs, jumpTo, stepRecorded } from './replay.set-up.ts';
 import { Recording, Replay } from '../../../src/replay/replay.ts';
-import { World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 import { SKILLS } from '../../../src/config/skill.ts';
 
 const ship = fc.constantFrom(...ships);
@@ -34,7 +34,7 @@ test('a replay plays every step as it was, wherever it jumps to, with people or 
         seats: seated(rest.ships, { humans: rest.humans, skills: rest.skills, crew: crew ?? undefined }),
         options: { hazardLevel: rest.hazardLevel },
       };
-      const world = new World(config, setup.seats, { ...setup.options, seed });
+      const world = new Fight(config, setup.seats, { ...setup.options, seed });
       const pilots = world.ships.map((s, i) =>
         setup.seats[i].human ? null : new AIPilot(world, s, setup.seats[i].skill),
       );

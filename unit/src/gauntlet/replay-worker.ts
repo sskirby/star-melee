@@ -11,7 +11,7 @@
 import { parentPort, workerData } from 'node:worker_threads';
 import { isDeepStrictEqual } from 'node:util';
 import { loadConfig } from '../../../src/config/config.ts';
-import { World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 import { AIPilot } from '../../../src/ai/ai.ts';
 import { saveWorld, loadWorld, hashWorld } from '../../../src/sim/netstate.ts';
 import { hashText } from '../../../src/maths/util.ts';
@@ -52,8 +52,8 @@ const { pairs, aiPairs, runs } = workerData as {
 const out: ReplayResult = { failures: [], hashes: {} };
 for (const [i, j] of pairs) {
   const hazardLevel = HAZARD_LEVELS[(i + j) % HAZARD_LEVELS.length];
-  const a = new World(game, [ships[i], ships[j]], { seed: i * 31 + j, hazardLevel });
-  const b = new World(game, [ships[i], ships[j]], { seed: 999, hazardLevel });
+  const a = new Fight(game, [ships[i], ships[j]], { seed: i * 31 + j, hazardLevel });
+  const b = new Fight(game, [ships[i], ships[j]], { seed: 999, hazardLevel });
   const p1 = randomInputs(i * 7 + j),
     p2 = randomInputs(i * 7 + j + 1000);
   const inputs: Input[][] = Array.from({ length: SAVE_AT + RUN_ON }, () => [p1(), p2()]);
@@ -74,7 +74,7 @@ for (const [i, j] of pairs) {
   else if (!isDeepStrictEqual(saveWorld(b), saveWorld(a))) out.failures.push(`${name}: saved states differ`);
 }
 for (const [i, j] of aiPairs) {
-  const world = new World(game, [ships[i], ships[j]], {
+  const world = new Fight(game, [ships[i], ships[j]], {
     seed: 5000 + i * 31 + j,
     hazardLevel: HAZARD_LEVELS[(i + j) % HAZARD_LEVELS.length],
   });

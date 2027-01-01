@@ -1,7 +1,7 @@
 // Arenas with rocks of their own (src/fight-setup/battle-setting.ts): belts, meteor showers and storms.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 import { AIPilot } from '../../../src/ai/ai.ts';
 import { speedOf, courseOf } from '../../../src/sim/motion.ts';
 import type { GameConfig, StormConfig, HazardLevel } from '../../../src/config/types.ts';
@@ -9,7 +9,7 @@ import { rollTheme } from '../../../src/sim/theme.ts';
 import { beltReach } from '../../../src/sim/asteroids.ts';
 import { newSight, outOfSight } from '../../../src/sim/framing.ts';
 import { config, ships, game, byId, hold, run } from '../sim/arena.ts';
-import type { Asteroid } from '../../../src/sim/sim.ts';
+import type { Asteroid } from '../../../src/sim/world.ts';
 import { normAngle, type Radians } from '../../../src/maths/angles.ts';
 import { playerCameras } from '../sim/cameras.ts';
 import { battleTheme } from '../../../src/fight-setup/battle-setting.ts';
@@ -17,12 +17,12 @@ import { field, watched, stepWatched, belted, showered } from '../sim/asteroids.
 import { near } from '../../support/helpers.ts';
 
 /** Whether a rock is out of sight of both ships on every screen shape. */
-const unseen = (w: World, a: Asteroid) => outOfSight(w.arena, w.sight, a);
+const unseen = (w: Fight, a: Asteroid) => outOfSight(w.arena, w.sight, a);
 
 /** How many rocks are on their way out. */
-const leaving = (w: World) => w.asteroids.filter((a) => a.leaving).length;
+const leaving = (w: Fight) => w.asteroids.filter((a) => a.leaving).length;
 /** Rocks that started to leave in sight of a player this step, with the window shape that saw each go. */
-function seenLeaving(w: World, step: () => void, cameras: ReturnType<typeof playerCameras>): string[] {
+function seenLeaving(w: Fight, step: () => void, cameras: ReturnType<typeof playerCameras>): string[] {
   const going = new Set(w.asteroids.filter((a) => a.leaving).map((a) => a.id));
   step();
   cameras.follow();
@@ -63,7 +63,7 @@ test('an asteroid belt stays a ring', () => {
 });
 
 /** Matches with belts of every radius, with big and small hulls together, on small and big planets. */
-let belts: { radius: number; w: World; reach: NonNullable<ReturnType<typeof beltReach>> }[] | undefined;
+let belts: { radius: number; w: Fight; reach: NonNullable<ReturnType<typeof beltReach>> }[] | undefined;
 function everyBelt() {
   const belt = config.asteroids.layouts.belt!;
   const radii = Array.from({ length: 13 }, (_, i) => belt.radius[0] + ((belt.radius[1] - belt.radius[0]) * i) / 12);
@@ -79,7 +79,7 @@ function everyBelt() {
     .map(([radius, pair, seed]) => {
       const theme = structuredClone(rollTheme(config, seed));
       theme.asteroidField = { layout: 'belt', turn: 1, radius };
-      const w = new World(config, [...pair, ...pair].map(byId), { seed, theme });
+      const w = new Fight(config, [...pair, ...pair].map(byId), { seed, theme });
       return { radius, w, reach: beltReach(w)! };
     }));
 }
@@ -189,7 +189,7 @@ test("in AI fights no shower rock starts to leave on any player's screen, howeve
     ['umbral_weaver', 'teardrop_probe'],
     ['polite_disagreement', 'talon_interceptor'],
   ]) {
-    const w = new World(showers, [byId(a), byId(b)], { seed: 3 });
+    const w = new Fight(showers, [byId(a), byId(b)], { seed: 3 });
     const ai = w.ships.map((s) => new AIPilot(w, s));
     const cameras = playerCameras(w);
     for (let i = 0; i < 90 / w.dt && !w.over; i++) {
@@ -271,7 +271,7 @@ function stormy(
     physics: { ...game.physics, gravitationalConstant: 0 },
     asteroids: { ...game.asteroids, count: [10, 10] as [number, number], ...asteroids },
   };
-  const w = new World(base, [ships[0], ships[1]], {
+  const w = new Fight(base, [ships[0], ships[1]], {
     seed,
     theme: battleTheme(base, 'normal', seed, storm ? { storm } : { shower: true }),
   });
@@ -398,7 +398,7 @@ test('in a storm rocks that are due never wait for others', () => {
 });
 
 /** Lines ships like the first one up all along the edge that the rocks come in at: they are seen there, and hardly fit in between. */
-function lineTheUpwindEdge(w: World) {
+function lineTheUpwindEdge(w: Fight) {
   const [s] = w.ships,
     { heading } = w.theme.asteroidField as { heading: Radians };
   const edge = [0.2, 0.4, 0.6, 0.8].map((at) => w.arena.entryPoint(Math.cos(heading), Math.sin(heading), 0.5, at));
@@ -406,7 +406,7 @@ function lineTheUpwindEdge(w: World) {
 }
 
 /** The least room that any of so many new rocks leaves a ship, for all the way it flies while it grows. */
-function leastRoom(w: World, rocks: number) {
+function leastRoom(w: Fight, rocks: number) {
   let least = Infinity;
   for (let i = 0; i < rocks; i++) {
     w.asteroids = [];

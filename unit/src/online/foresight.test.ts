@@ -9,7 +9,7 @@ import { together } from '../../../src/online/foresight.ts';
 import { radians } from '../../../src/maths/angles.ts';
 import { NOBODY } from '../../../src/sim/common.ts';
 import { placePlatforms } from '../../../src/sim/platforms.ts';
-import type { World } from '../../../src/sim/sim.ts';
+import type { Fight } from '../../../src/sim/fight.ts';
 import type { SimEvent } from '../../../src/sim/entities.ts';
 import type { FakeGame } from './fakes/game.ts';
 import { speedOf } from '../../../src/sim/motion.ts';
@@ -28,7 +28,7 @@ async function flying(seconds = 5) {
   return { r, ahead, hostTicks: online!.hostTicks!, play: (s: number, seen?: () => void) => r.play(s, 60, WAY, seen) };
 }
 /** Where ship `i` is drawn. */
-const drawn = (ahead: { world: World; drift: ReadonlyMap<number, { x: number; y: number }> }, i: number) => {
+const drawn = (ahead: { world: Fight; drift: ReadonlyMap<number, { x: number; y: number }> }, i: number) => {
   const s = ahead.world.ships[i],
     d = ahead.drift.get(s.id) ?? { x: 0, y: 0 };
   return { x: s.x + d.x, y: s.y + d.y };
@@ -64,10 +64,10 @@ function loseShip(r: Room, i: number): void {
   for (const g of [r.host, r.guest]) g.world!.damageShip(g.world!.ships[i], 1000);
 }
 /** The guest's copy counts as loaded anew, so the guess is made afresh from it when it next looks. */
-function loadAnew(world: World): void {
+function loadAnew(world: Fight): void {
   world.loads++;
 }
-const places = (w: World) => w.ships.map((s) => [s.x, s.y, s.angle, s.energy]);
+const places = (w: Fight) => w.ships.map((s) => [s.x, s.y, s.angle, s.energy]);
 /** Notes where the guess had the ships at each tick, and has `check` compare with the truth once it gets there. */
 function compare(r: Room<FakeGame, FakeGame>, check: (guess: number[][], truth: number[][], t: number) => void) {
   const { ahead, hostTicks } = r.guest.online!,
@@ -84,7 +84,7 @@ function compare(r: Room<FakeGame, FakeGame>, check: (guess: number[][], truth: 
 }
 
 /** Whether the guest's ship has turned since this was asked for. */
-function hasTurned(w: World): () => boolean {
+function hasTurned(w: Fight): () => boolean {
   const from = w.ships[1].angle;
   return () => w.ships[1].angle !== from;
 }
@@ -135,7 +135,7 @@ test('while the host holds the same keys, the guess is exactly what comes', asyn
 });
 
 /** How far off its place ship `i` is drawn, while it glides there. */
-const driftOf = (ahead: { world: World; drift: ReadonlyMap<number, { x: number; y: number }> }, i: number) =>
+const driftOf = (ahead: { world: Fight; drift: ReadonlyMap<number, { x: number; y: number }> }, i: number) =>
   ahead.drift.get(ahead.world.ships[i].id);
 const howFar = ({ x, y }: { x: number; y: number }) => Math.hypot(x, y);
 
@@ -479,7 +479,7 @@ function events(g: FakeGame, type: SimEvent['type']) {
   };
   return seen;
 }
-const stepOf = (w: World) => Math.round(w.time / w.dt);
+const stepOf = (w: Fight) => Math.round(w.time / w.dt);
 
 test("a ship that comes through its gate somewhere else than the guest foresaw is heard once, and another player's as well", async () => {
   const { r, ahead } = await flying(),
@@ -573,7 +573,7 @@ test('a shot whose key came too late, so that the host fires it later, is shown 
 });
 
 /** Something that happens in `w` by itself: a gravity well that collapses as it plays step `step`. */
-function collapseAtStep(w: World, step: number): void {
+function collapseAtStep(w: Fight, step: number): void {
   w.wells.push({
     id: 9000,
     owner: w.ships[0].id,
@@ -586,7 +586,7 @@ function collapseAtStep(w: World, step: number): void {
     damagePerSecond: 0,
     color: '#fff',
     alive: true,
-  } as unknown as World['wells'][number]);
+  } as unknown as Fight['wells'][number]);
 }
 
 test('what the guess had shown past the moment that the host paused is not shown again afterwards', async () => {

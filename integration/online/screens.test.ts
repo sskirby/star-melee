@@ -14,7 +14,7 @@ import { SPECTATOR } from '../../src/online/protocol.ts';
 import { releaseTag } from '../../src/browser/release.ts';
 import { radians, turned } from '../../src/maths/angles.ts';
 import { saveWorld } from '../../src/sim/netstate.ts';
-import { World } from '../../src/sim/sim.ts';
+import { Fight } from '../../src/sim/fight.ts';
 import type { FakeGame } from '../../unit/src/online/fakes/game.ts';
 import type { Game } from '../../src/app/main.ts';
 import type { TweakFiles, HazardLevel } from '../../src/config/types.ts';
@@ -1911,7 +1911,7 @@ test("the guest's ship is drawn where its own keys have it, not where the host l
   // But its replay is shown as it is.
   assert.equal(k.shown, ahead!.world);
   const { game, seats, options } = k.setup!,
-    another = new World(game, seats, options);
+    another = new Fight(game, seats, options);
   k.switchWorld(another);
   assert.equal(k.shown, another);
 });

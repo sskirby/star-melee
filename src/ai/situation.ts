@@ -1,7 +1,7 @@
 // What the computer pilot (src/ai/ai.ts) has worked out about this moment, which its rules for each ability read.
 
 import { angularRadius, fromDegrees, HALF_TURN, radians, within, type Radians } from '../maths/angles.ts';
-import type { Ship, Point, Target } from '../sim/sim.ts';
+import type { Ship, Point, Target } from '../sim/world.ts';
 import type { SolidBody } from '../sim/entities.ts';
 
 /** Fighting distance for a ship whose config doesn't give one. */

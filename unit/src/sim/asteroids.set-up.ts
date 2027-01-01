@@ -1,6 +1,6 @@
 // Arenas with rocks, for the tests of them.
 import assert from 'node:assert/strict';
-import { World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 import { courseOf } from '../../../src/sim/motion.ts';
 import { newSight } from '../../../src/sim/framing.ts';
 import { ships, game, put } from './arena.ts';
@@ -12,7 +12,7 @@ export function field(
   seed: number,
   { count = [20, 20] as [number, number], respawn = true } = {},
 ) {
-  const w = new World(
+  const w = new Fight(
     { ...game, asteroids: { ...game.asteroids, layout, count, respawn, splitMinRadius: 999 } },
     [ships[0], ships[1]],
     { seed },
@@ -27,14 +27,14 @@ export function field(
 /** Both ships back in the field side by side at `at`, as players watching it: the camera frames them, so some of the arena is out of sight. */
 const WATCH_SPOT = { x: -1100, y: 500 };
 
-export function watched(w: World, at = WATCH_SPOT): World {
+export function watched(w: Fight, at = WATCH_SPOT): Fight {
   w.ships.forEach((s, i) => put(s, at.x + i * 150, at.y, { alive: true }));
   w.sight = newSight(w.arena, w.ships, w.camera); // the cameras start on them, as at a match's start
   return w;
 }
 
 /** Step, keeping the watching ships where they are and unharmed. */
-export function stepWatched(w: World): void {
+export function stepWatched(w: Fight): void {
   const at = w.ships.map((s) => [s.x, s.y] as const);
   w.step([]);
   w.ships.forEach((s, i) => {

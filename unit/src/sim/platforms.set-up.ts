@@ -2,7 +2,7 @@
 import { degrees, radians } from '../../../src/maths/angles.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
 import { loadConfig } from '../../../src/config/config.ts';
-import { World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 import { byId, hold, put, weightless } from './arena.ts';
 import { readJson } from '../../support/helpers.ts';
 import type { Input, PlatformConfig, ShipConfig } from '../../../src/config/types.ts';
@@ -23,7 +23,7 @@ export function guarded({
   b?: ShipConfig;
   count?: number;
 } = {}) {
-  const w = new World(weightless, [a, b], {
+  const w = new Fight(weightless, [a, b], {
       seed: 2,
       platforms: { side: 1, count, spec: { ...shipped, orbitSpeed: degrees(0), ...spec } },
     }),
@@ -38,5 +38,5 @@ export function guarded({
 }
 
 /** Lets time pass with every ship kept where it is. */
-export const holdShips = (w: World, seconds: number, input: Partial<Input>[] = [{}]) =>
+export const holdShips = (w: Fight, seconds: number, input: Partial<Input>[] = [{}]) =>
   hold(w, seconds, input, ...w.ships);

@@ -21,7 +21,7 @@ import {
   type Setup,
 } from './ai.set-up.ts';
 import { byId, withAbility } from '../sim/arena.ts';
-import { type Projectile } from '../../../src/sim/sim.ts';
+import { type Projectile } from '../../../src/sim/world.ts';
 
 const enemyUnhurtable =
   (seconds: number): Setup =>

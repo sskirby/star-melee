@@ -1,6 +1,6 @@
 // Planets with defenses, for the tests of them.
 import { radians } from '../../../src/maths/angles.ts';
-import { World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 import { byId, config, put, weightless } from './arena.ts';
 import type { DefensePlatformConfig, GameConfig } from '../../../src/config/types.ts';
 
@@ -14,7 +14,7 @@ export const withPlatforms = (game: GameConfig, more: Partial<DefensePlatformCon
 
 /** One platform that is ready to aim, at the right of the planet, with the first ship far away behind the planet and the second at `away` from the platform. */
 export function guarded(away: number, ships = pair) {
-  const w = new World(
+  const w = new Fight(
       withPlatforms(weightless, { perPlanet: 1, orbitSpeed: 0 as DefensePlatformConfig['orbitSpeed'] }),
       ships,
       { seed: 2 },

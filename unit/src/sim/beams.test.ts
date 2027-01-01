@@ -2,7 +2,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 import { ability, near } from '../../support/helpers.ts';
 import {
   still,
@@ -23,7 +23,7 @@ import {
 } from './arena.ts';
 import { beamReach } from '../../../src/sim/beam-shape.ts';
 import { attachTether } from '../../../src/sim/ships.ts';
-import { together } from '../../../src/sim/damage.ts';
+import { together } from '../../../src/sim/turns.ts';
 import { arcsOnTo, trackedTarget } from '../../../src/sim/beams.ts';
 import type { Asteroid, Drone, Projectile, Ship, Wall } from '../../../src/sim/entities.ts';
 import type { Ability, Input } from '../../../src/config/types.ts';
@@ -32,12 +32,12 @@ import { radians, degrees, fromDegrees, toRadians } from '../../../src/maths/ang
 type Duel = ReturnType<typeof duel>;
 
 /** Steps the world this many times with the same input every step. */
-function stepTimes(w: World, times: number, input: Partial<Input>[] = [{}]) {
+function stepTimes(w: Fight, times: number, input: Partial<Input>[] = [{}]) {
   for (let i = 0; i < times; i++) w.step(input);
 }
 
 /** Fires `s`'s main weapon, a beam, the way the ship faces: how far it reached. */
-const fireMain = (w: World, s: Ship) => w.fireBeam(s, ability(s.cfg, 'primary', 'beam'), s.angle);
+const fireMain = (w: Fight, s: Ship) => w.fireBeam(s, ability(s.cfg, 'primary', 'beam'), s.angle);
 
 /** Puts `t` 120 along the line of `s`'s beam, its hull `off` to the side of it. */
 function putBeside({ s, t }: Duel, off: number) {
@@ -52,7 +52,7 @@ function putGrazing(thing: Ship | Projectile | Drone, s: Ship, ahead: number) {
 }
 
 /** The seeker torpedo that `t`, 600 ahead and facing back, has just launched. */
-function incomingTorpedo(w: World, t: Ship): Projectile {
+function incomingTorpedo(w: Fight, t: Ship): Projectile {
   t.x = 600;
   t.angle = radians(Math.PI);
   w.step([{}, { secondary: true }]);
@@ -60,13 +60,13 @@ function incomingTorpedo(w: World, t: Ship): Projectile {
 }
 
 /** `owner` launches its drones, which are its secondary. */
-function launch(w: World, owner: Ship) {
+function launch(w: Fight, owner: Ship) {
   owner.energy = 99;
   w.useAbility(owner, 'secondary');
 }
 
 /** Takes all drones but the first out of the world, and gives that one. */
-function onlyDrone(w: World): Drone {
+function onlyDrone(w: Fight): Drone {
   const [drone] = w.drones;
   w.drones = [drone];
   return drone;
@@ -78,7 +78,7 @@ function toughen(rocks: Asteroid[]) {
 }
 
 /** The arcs that lightning has leapt so far. */
-const arcsSeen = (w: World) => eventsOf(w, 'beam').filter((e) => e.arc);
+const arcsSeen = (w: Fight) => eventsOf(w, 'beam').filter((e) => e.arc);
 
 test('tractor beam pulls the enemy closer', () => {
   const { w, s, t } = duel('dominion_wedge', 'iron_swarm');
@@ -180,7 +180,7 @@ test('a beam that grazes a missile takes it down, and is stopped by it', () => {
 });
 
 test('a beam that grazes a drone takes it down', () => {
-  const w = new World(still, [byId('ragnarok_ark'), byId('bastion_carrier')], { seed: 3 });
+  const w = new Fight(still, [byId('ragnarok_ark'), byId('bastion_carrier')], { seed: 3 });
   const [s, t] = w.ships;
   put(s, -1200, 800, { angle: radians(0) });
   put(t, 1200, -800);
@@ -208,7 +208,7 @@ test('a beam that grazes a missile or a drone takes it down', () => {
   assert.equal(torp.alive, false);
   assert.equal(t.crew, t.cfg.crew, 'the torpedo stopped the beam');
 
-  const w2 = new World(still, [byId('ragnarok_ark'), byId('bastion_carrier')], { seed: 3 });
+  const w2 = new Fight(still, [byId('ragnarok_ark'), byId('bastion_carrier')], { seed: 3 });
   const [g, c] = w2.ships;
   g.x = -1200;
   g.y = 800;
@@ -261,7 +261,7 @@ test('a held energy projector burns crew over time and costs energy', () => {
 
 /** A Concord Explorer (at 0, 800, facing right) with enemies this far off, this many degrees round from its nose, after a step with its beam on. */
 function tracking(...foes: { id?: string; at: number; degreesOff: number; cloaked?: boolean }[]) {
-  const w = new World(
+  const w = new Fight(
     weightless,
     seated([byId('concord_explorer'), ...foes.map((f) => byId(f.id ?? 'dominion_wedge'))], {
       sides: [0, ...foes.map(() => 1)],
@@ -326,7 +326,7 @@ test('a held beam with no arc to track in goes for nothing', () => {
 });
 
 /** Whether `s`'s beam hurts `t`, `degreesOff` its nose, when fired as near to that as its arc goes. */
-function hitFromArc(w: World, s: Ship, t: Ship, degreesOff: number): boolean {
+function hitFromArc(w: Fight, s: Ship, t: Ship, degreesOff: number): boolean {
   const ab = ability(s.cfg, 'primary', 'channel');
   const { crew } = t;
   w.fireBeam(s, { ...ab, damage: 1 }, fromDegrees(Math.min(degreesOff, ab.trackArc / 2)));
@@ -362,7 +362,7 @@ test('a held beam that tracks swings to the limit of its range and no further', 
 
 /** A Concord Explorer, a Red Marlin's decoy and a fighter, with the Marlin itself. */
 function decoyAndFighter() {
-  const w = new World(weightless, [byId('concord_explorer'), byId('red_marlin')], { seed: 2 }),
+  const w = new Fight(weightless, [byId('concord_explorer'), byId('red_marlin')], { seed: 2 }),
     [s, t] = w.ships;
   put(s, 0, 800, { angle: radians(0) });
   w.useAbility(t, 'secondary');
@@ -602,7 +602,7 @@ test('lightning arcs on to any shot, and destroys any drone it arcs to', () => {
 });
 
 /** Puts `t` just off the central body, `x` and `y` saying which way from its middle. */
-function justOffBody(w: World, t: Ship, x: number, y: number) {
+function justOffBody(w: Fight, t: Ship, x: number, y: number) {
   const out = w.centralBody.r + t.r + 5;
   Object.assign(t, { x: x * out, y: y * out });
 }
@@ -679,7 +679,7 @@ test('lightning reaches a ship that is in front of the central body', () => {
 });
 
 /** Two rows of four small tough rocks just left of the central body, above its middle and below. */
-function rocksByBody(w: World): Asteroid[] {
+function rocksByBody(w: Fight): Asteroid[] {
   const { r } = w.centralBody;
   const rocks = Array.from({ length: 16 }, (_, i) =>
     stillRock(w, -r - 10 - 14 * (i % 4), (i < 8 ? 1 : -1) * (60 + 14 * (Math.floor(i / 4) % 2)), 6),
@@ -702,7 +702,7 @@ test('a sweeping beam arcs on from the central body once, not at every step', ()
 });
 
 /** `s` lays a light wall for a second, flying straight to the right at a height of 600. */
-function layStraightWall(w: World, s: Ship) {
+function layStraightWall(w: Fight, s: Ship) {
   s.y = 600;
   s.vx = 300;
   for (let i = 0; i < 1 / w.dt; i++) {
@@ -823,7 +823,7 @@ test('the hit that destroys a ship still steals its crew', () => {
 
 /** A Psion Arbiter at (0, 600) and a Wraithsong Corsair at (x, y) with its holo-field up. */
 function holoDuel(seed: number, x: number, y: number) {
-  const w = new World(still, [byId('psion_arbiter'), byId('wraithsong_corsair')], { seed });
+  const w = new Fight(still, [byId('psion_arbiter'), byId('wraithsong_corsair')], { seed });
   const [s, t] = w.ships;
   put(s, 0, 600, { angle: radians(0) });
   put(t, x, y);
@@ -878,7 +878,7 @@ test('a sweeping beam keeps the damage bonus it was fired with', () => {
 });
 
 /** The longest stretch of wall seen in a second of the Lightjet laying one while `input` moves it. */
-function longestWall(w: World, input: (step: number) => Partial<Input>[]): number {
+function longestWall(w: Fight, input: (step: number) => Partial<Input>[]): number {
   let most = 0;
   for (let i = 0; i < 1 / w.dt; i++) {
     w.step(input(i));
@@ -1041,7 +1041,7 @@ test('a holo-field dodges beams by its chance', () => {
 });
 
 /** `s` has laid half a second of wall, flying right at a height of 900: one stretch of it, and how many there are. */
-function wallLaid(w: World, s: Ship) {
+function wallLaid(w: Fight, s: Ship) {
   s.y = 900;
   s.vx = 300;
   run(w, 0.5, [{ secondary: true }]);
@@ -1054,7 +1054,7 @@ function onStretch(drone: Drone, wall: Wall, more: Partial<Drone> = {}) {
 }
 
 /** How many stretches of wall are left. */
-const standing = (w: World) => w.walls.filter((wall) => wall.alive).length;
+const standing = (w: Fight) => w.walls.filter((wall) => wall.alive).length;
 
 test('a light wall is not used up by a drone that has latched on to a hull', () => {
   const lightjet = byId('grid_lightjet'),

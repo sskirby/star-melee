@@ -82,6 +82,15 @@ const RENAMED = [
   ['"roasts":', '"jokes":'],
 ];
 
+/** Classes renamed with no change to any fight: [was, is]. A commit that only gives a file's code such a name, or other imports, changes no rule in it. */
+const RENAMED_CLASSES = [['World', 'Fight']];
+/** Code without its imports, by the newest names. (An import that gives a thing another name stays: that can swap one rule for another.) */
+const byNewNames = (code: string): string =>
+  RENAMED_CLASSES.reduce(
+    (text, [was, is]) => text.replace(new RegExp(`\\b${was}\\b`, 'g'), is),
+    code.replace(/^import\s(?![^;]*\sas\s)[^;]*;\n/gm, ''),
+  );
+
 /** A file's settings without the looks. Of the campaign's only those that a gauntlet has too: with `map`, also its flagship and gate. */
 const rules = (file: string, json: string, map: boolean): string => {
   const read = JSON.parse(RENAMED.reduce((text, [was, is]) => text.replace(was, is), json)) as {
@@ -158,6 +167,9 @@ export function balanceOf(repo: string, commit = 'HEAD', first = FIRST): number 
       [`-G${FORMATTER}`, '--', 'package.json'],
     ].some((what) => lines('diff', '--name-only', `${c}^1`, c, ...what).length > 0) &&
     unformatted(git('show', `${c}^1:${file}`)) === unformatted(git('show', `${c}:${file}`));
+  /** Did this commit only change what the file imports, or the name of a class? */
+  const onlyRenamed = (c: string, file: string): boolean =>
+    byNewNames(git('show', `${c}^1:${file}`)) === byNewNames(git('show', `${c}:${file}`));
   const changedBy = (c: string): boolean => {
     const changes = lines('diff', '--name-status', '--no-renames', `${c}^1`, c, '--', ...ALL).map((line) =>
       line.split('\t'),
@@ -174,7 +186,7 @@ export function balanceOf(repo: string, commit = 'HEAD', first = FIRST): number 
       )
         return false;
       if ([...SINCE_MAP, ...SINCE_MAP.map((f) => BEFORE[f])].includes(file) && !had(`${c}^1`, 'missions')) return false;
-      if (how === 'M' && file.endsWith('.ts')) return !onlyFormatted(c, file);
+      if (how === 'M' && file.endsWith('.ts')) return !onlyFormatted(c, file) && !onlyRenamed(c, file);
       if (how !== 'M' || !file.startsWith('config/')) return true;
       const map = file === CAMPAIGN && had(`${c}^1`, 'missions');
       return rules(file, git('show', `${c}^1:${file}`), map) !== rules(file, git('show', `${c}:${file}`), map);

@@ -1,7 +1,7 @@
 // The arrow out of the central body's well: src/render/way-out.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 import { rollTheme } from '../../../src/sim/theme.ts';
 import { hazardMultiplier, withHazardLevel } from '../../../src/sim/hazard-level.ts';
 import { HAZARD_LEVELS } from '../../../src/sim/hazard-level.ts';
@@ -28,7 +28,7 @@ function secondsOut(cfg: ShipConfig, gap: number, vy: number, dive = 0): number 
   const size = withHazardLevel(config, highest).variety!.centralBodyRadiusMultiplier![1];
   const theme = heavyPlanet(size);
   theme.asteroidCount = 0;
-  const w = new World(config, [cfg], { seed: 1, theme }),
+  const w = new Fight(config, [cfg], { seed: 1, theme }),
     [s] = w.ships;
   Object.assign(s, { x: w.centralBody.r + s.r + gap, y: 0, vx: -dive, vy, angle: radians(0), crew: 1e6 }); // (hitting the surface on the way doesn't count here, and would destroy a small ship at once)
   const last: LastWay = { shown: false };
@@ -73,7 +73,7 @@ const weakZone = {
 
 /** A Dominion Wedge round a plain planet, moved to `d` out with this speed. */
 function wedge(d = 250, vx = 0, vy = 0, rules: GameConfig = weakZone) {
-  const w = new World(rules, [byId('dominion_wedge')], { seed: 1 }),
+  const w = new Fight(rules, [byId('dominion_wedge')], { seed: 1 }),
     [s] = w.ships;
   Object.assign(s, { x: d, y: 0, vx, vy });
   return { w, s };
@@ -100,11 +100,11 @@ test('the arrow counts on the stronger engine a ship has in the slingshot zone',
   assert.ok(arrowAt(300, 50)); // and to only 315
 });
 
-const buffed = (patch: object) => (s: World['ships'][0]) => {
+const buffed = (patch: object) => (s: Fight['ships'][0]) => {
   s.buff = { t: 1, ab: { thrustMultiplier: 1, ignoreGravity: false, ...patch } } as unknown as typeof s.buff;
 };
 /** What is done to a ship that would have the arrow, and whether it then has one. */
-const HELD: [string, (s: World['ships'][0]) => void, boolean][] = [
+const HELD: [string, (s: Fight['ships'][0]) => void, boolean][] = [
   ['a ship that gravity holds has the arrow', () => {}, true],
   [
     'a ship that is shut down has no arrow',
@@ -133,7 +133,7 @@ for (const [name, change, arrow] of HELD) {
 }
 
 /** How far out the engine of `s` starts to beat gravity. */
-function crossover(w: World, s: World['ships'][0]): number {
+function crossover(w: Fight, s: Fight['ships'][0]): number {
   let d = w.centralBody.r + s.r;
   while (engineThrust(w, s, d) < w.GM / (d * d)) d += 0.05;
   return d;
@@ -184,7 +184,7 @@ test('an arrow that shows stays on a ship falling fast enough to come back out a
 });
 
 /** Lets the ship coast until it is hurt, well out or 5 s have passed: the least room it then had above the surface. */
-function coast(w: World, s: World['ships'][0]): number {
+function coast(w: Fight, s: Fight['ships'][0]): number {
   const crew = s.crew;
   let gap = Infinity;
   for (let t = 0; t < 5 && s.crew === crew && Math.hypot(s.x, s.y) < 400; t += w.dt) {
@@ -217,7 +217,7 @@ test('a falling ship has the arrow if it would hit the surface, counting the har
 });
 
 /** Lets the ship fall until it is hurt, for 10 s at most, and fails if the arrow is ever gone on the way. */
-function fallUnderTheArrow(w: World, s: World['ships'][0]) {
+function fallUnderTheArrow(w: Fight, s: Fight['ships'][0]) {
   const last: LastWay = { shown: false },
     crew = s.crew;
   for (let i = 0; i < 10 / w.dt && s.crew === crew; i++) {
@@ -232,7 +232,7 @@ function fallUnderTheArrow(w: World, s: World['ships'][0]) {
 
 test('round a body so heavy that a slow engine beats gravity only in the middle of the zone, the arrow stays on through a fall', () => {
   for (const id of ['bastion_carrier', 'nova_ascendant', 'basilica_dreadnought']) {
-    const w = new World(still, [byId(id)], { seed: 1, theme: heavyPlanet(1.25) }),
+    const w = new Fight(still, [byId(id)], { seed: 1, theme: heavyPlanet(1.25) }),
       [s] = w.ships,
       { r } = w.centralBody;
     const beats = (radii: number) => engineThrust(w, s, radii * r) > w.GM / (radii * r) ** 2;
@@ -244,7 +244,7 @@ test('round a body so heavy that a slow engine beats gravity only in the middle 
 });
 
 /** The furthest out, from the surface on, that a ship at rest sinks with its engine on. 0 if it never does. */
-function furthestItSinks(w: World, s: World['ships'][0]): number {
+function furthestItSinks(w: Fight, s: Fight['ships'][0]): number {
   const sinks = (d: number) => {
     const e = { x: d, y: 0, vx: 0, vy: 0 };
     w.applyGravity(e);
@@ -264,7 +264,7 @@ test('a ship at rest has an arrow only if gravity beats its engine there or furt
   ];
   for (const [body, theme] of themes.entries())
     for (const cfg of ships) {
-      const w = new World(still, [cfg], { seed: 1, theme }),
+      const w = new Fight(still, [cfg], { seed: 1, theme }),
         [s] = w.ships,
         surface = w.centralBody.r + s.r;
       w.hazards = [];
