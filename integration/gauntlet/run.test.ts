@@ -637,6 +637,14 @@ test('a paused run does not end if the highlight goes back to Resume while Enter
   assert.equal(p.game.state, 'paused');
 });
 
+test('nor if Enter goes down together with the key that moves it back', async () => {
+  const p = await aboutToEnd();
+  p.down('KeyW');
+  p.down('Enter');
+  p.tick(80);
+  assert.equal(p.game.state, 'paused');
+});
+
 test('the button ends a paused run once it has been held for a second', async () => {
   const p = await aboutToEnd();
   p.game.holdButton('leave');

@@ -927,7 +927,6 @@ export class Game extends MatchFlow {
     }
     if (choice !== this.pauseChoice) {
       this.pauseChoice = choice;
-      this.hold = null; // Enter was held for the button that had the highlight
       this.render();
     }
   }
@@ -1192,7 +1191,7 @@ export class Game extends MatchFlow {
       case 'button':
         return true;
       case 'Enter':
-        return this.keys.enterHeld;
+        return this.keys.enterHeld && (this.state !== 'paused' || this.pauseChoice === 1); // (on the pause screen it is for the highlighted button)
       case 'key':
         return this.keys.isDown(this.campaign.retreatKey);
       case 'Esc':
