@@ -11,7 +11,7 @@ import { byId, until } from '../sim/arena.ts';
 import { readJson } from '../../support/helpers.ts';
 import { fight, rockAt } from '../sim/missions/ward.set-up.ts';
 import { atIt } from './ward.set-up.ts';
-import { endFight, LOST, WON } from './fight-result.set-up.ts';
+import { endFight } from './fight-result.set-up.ts';
 import { reload } from './state.set-up.ts';
 
 const loaded = loadConfig(readJson),
@@ -71,18 +71,13 @@ test('the quest is a fight with nobody but us, round a planet', () => {
   );
 });
 
-for (const [name, result, how, paid] of [
-  ['the quest is done when the ship is saved', { ...WON, task: { kind: 'ward', safe: true } }, 'done', true],
-  [
-    'the quest has failed when the ship is destroyed',
-    { ...LOST, task: { kind: 'ward', safe: false } },
-    'failed',
-    false,
-  ],
+for (const [name, task, how, paid] of [
+  ['the quest is done when the ship is saved', { kind: 'ward', safe: true }, 'done', true],
+  ['the quest has failed when the ship is destroyed', { kind: 'ward', safe: false }, 'failed', false],
 ] as const) {
   test(name, () => {
     const { c, metal } = coldStart(),
-      came = endFight(c, { ours: [8, 8, 8], theirs: [], flew: 3, task: result.task });
+      came = endFight(c, { ours: [8, 8, 8], theirs: [], flew: 3, task });
     assert.deepEqual(
       came.quests!.map((one) => one.how),
       [how],
