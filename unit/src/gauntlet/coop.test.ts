@@ -5,7 +5,7 @@ import { CoopRun, coopRecord, parseCoopRuns, withCoopRun, type CoopRecord } from
 import { BEST_RUNS, GauntletRun } from '../../../src/gauntlet/gauntlet.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { inALine, readJson, shipById } from '../../support/helpers.ts';
-import type { GauntletConfig } from '../../../src/config/types.ts';
+import type { GauntletConfig, Skill } from '../../../src/config/types.ts';
 
 const config = inALine(loadConfig(readJson)),
   { ships, gauntlet } = config;
@@ -324,4 +324,43 @@ test('whatever makes no sense in a saved list is left out', () => {
     { ...good, upgrades: ['y'], repairs: 3, partner: { ship: 'b', upgrades: [], repairs: 0 } },
   ]);
   for (const text of [null, '', '{', '{}', '7']) assert.deepEqual(parseCoopRuns(text), []);
+});
+
+// ---------------------------------------------------------------- with a computer as wingman
+
+const withWingman = (skill: Skill = 'hard') => new CoopRun([concord, talon], config, 5, { wingman: skill });
+
+test('a wingman flies the second ship as well as was picked, whoever comes', () => {
+  const { seats } = withWingman().start;
+  assert.deepEqual(
+    seats.map((s) => [!!s.human, s.skill]),
+    [
+      [true, undefined],
+      [false, 'hard'],
+      [false, gauntlet.fights[0].skill],
+      [false, gauntlet.fights[0].skill],
+    ],
+  );
+  assert.equal(seats[1].name, 'Wingman');
+});
+
+test('a wingman changes nothing of who comes, or of what is offered', () => {
+  const [alone, together] = [withWingman(), start()];
+  assert.deepEqual(alone.fight.ships, together.fight.ships);
+  for (const run of [alone, together]) run.record([7, 5]);
+  assert.deepEqual([names(alone, 0), names(alone, 1)], [names(together, 0), names(together, 1)]);
+});
+
+test('the best runs say how well the wingman flew', () => {
+  const run = withWingman();
+  run.record([7, 5]);
+  const kept = coopRecord(run, 100);
+  assert.equal(kept.partner.computer, 'hard');
+  assert.deepEqual(parseCoopRuns(JSON.stringify([kept])), [kept]);
+});
+
+test('a level that there is none of is left out of a saved run', () => {
+  const { kept } = keptRun(),
+    saved = { ...kept, partner: { ...kept.partner, computer: 'superb' } };
+  assert.deepEqual(parseCoopRuns(JSON.stringify([saved])), [kept]);
 });

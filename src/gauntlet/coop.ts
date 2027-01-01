@@ -1,4 +1,4 @@
-// The gauntlet for two, at one keyboard or online (src/online/online-gauntlet.ts): both fly side by side against ever stronger pairs of computer ships. Each has a
+// The gauntlet for two, at one keyboard, online (src/online/online-gauntlet.ts), or one player with a computer as wingman: both fly side by side against ever stronger pairs of computer ships. Each has a
 // run of their own (src/gauntlet/gauntlet.ts) with its own crew, upgrades and offers, and the two are won and lost together:
 // a ship that is lost in a fight its partner wins is towed home, and with both gone the run is over. They fly the same way over one
 // map, on which both settle after each stop: if they can't agree, chance decides.
@@ -12,10 +12,14 @@ import { drawPairs } from './opponents.ts';
 import { AIPilot } from '../ai/ai.ts';
 import type { World } from '../sim/world/world.ts';
 import { makeRng, hashText } from '../maths/util.ts';
+import { isSkill } from '../config/skill.ts';
 import type { GauntletConfig, ShipConfig, HazardLevel, Skill } from '../config/types.ts';
 
 /** Which side each ship is on (src/sim/world/sides.ts) in a fight of two against two: the players', then the computer's. */
 export const COOP_SIDES: readonly number[] = [0, 0, 1, 1];
+
+/** What a computer that flies in a player's seat is called. */
+export const WINGMAN = 'Computer wingman';
 
 /**
  * Computers for all ships of a fight online, where one page flies them for everyone. The world's chance is the same on every screen, so they can't draw
@@ -46,12 +50,20 @@ export class CoopRun {
   readonly picked: (number | null)[] = [null, null];
   /** Whose ship was lost in the last fight, though the other's wasn't. */
   towed: readonly boolean[] = [false, false];
+  /** How well the computer flies the second ship, if it does all along. Its upgrades are the player's to pick. */
+  readonly wingman: Skill | undefined;
   private readonly config: RunConfig;
 
   /** `pairs`: who comes, two to a fight, if that is settled already (the run of a day). Otherwise they are drawn (drawPairs). */
-  constructor([a, b]: readonly ShipConfig[], config: RunConfig, seed: number, pairs?: readonly ShipConfig[]) {
+  constructor(
+    [a, b]: readonly ShipConfig[],
+    config: RunConfig,
+    seed: number,
+    { pairs, wingman }: { pairs?: readonly ShipConfig[]; wingman?: Skill } = {},
+  ) {
     const { ships, gauntlet: rules } = config;
     this.config = config;
+    this.wingman = wingman;
     pairs ??= drawPairs([a, b], ships, rules.fights, makeRng(seed >>> 0));
     const fights = rules.fights.slice(0, pairs.length / 2), // (as in a run of one: GauntletRun)
       map = drawMap({ ...rules, fights }, seed >>> 0),
@@ -135,7 +147,14 @@ export class CoopRun {
     return this.startOf(this.fight);
   }
   private startOf({ ships: foes, stop, ...fight }: CoopFight): StopFight {
-    return stopFight(this.config, stop, { ...fight, ours: this.runs, foes });
+    const start = stopFight(this.config, stop, { ...fight, ours: this.runs, foes });
+    const skill = this.wingman;
+    return skill
+      ? {
+          ...start,
+          seats: start.seats.map((seat, i) => (i === 1 ? { ...seat, human: false, skill, name: 'Wingman' } : seat)),
+        }
+      : start;
   }
 
   /** How each fight that may be next is started. */
@@ -209,17 +228,20 @@ export class CoopRun {
 
 /** A run for two as the list of best runs keeps it: player 1's ship and what they picked, with player 2's beside it. */
 export interface CoopRecord extends RunRecord {
-  partner: Pick<RunRecord, 'ship' | 'upgrades' | 'repairs'>;
+  partner: Pick<RunRecord, 'ship' | 'upgrades' | 'repairs'> & {
+    /** The computer flew it, as wingman: how well. */
+    computer?: Skill;
+  };
 }
 
 /** What the list keeps of a run that began `at`. */
-export function coopRecord({ runs, points, won, length }: CoopRun, at: number): CoopRecord {
+export function coopRecord({ runs, points, won, length, wingman }: CoopRun, at: number): CoopRecord {
   const [own, partner] = runs.map(({ base, upgrades, repairs }) => ({
     ship: base.id,
     upgrades: upgrades.map((u) => u.id),
     repairs,
   }));
-  return { at, points, won, of: length, ...own, partner };
+  return { at, points, won, of: length, ...own, partner: { ...partner, ...(wingman && { computer: wingman }) } };
 }
 
 /** The list with this run in it, as withRun has it. What it has of this run already only makes way for more of it: online the host says which run it is. */
@@ -240,7 +262,17 @@ export function parseCoopRuns(text: string | null): CoopRecord[] {
       const [own] = parseRuns(JSON.stringify([r])),
         [theirs] = parseRuns(JSON.stringify([{ at: r?.at, points: r?.points, won: r?.won, of: r?.of, ...r?.partner }]));
       return own && theirs
-        ? [{ ...own, partner: { ship: theirs.ship, upgrades: theirs.upgrades, repairs: theirs.repairs } }]
+        ? [
+            {
+              ...own,
+              partner: {
+                ship: theirs.ship,
+                upgrades: theirs.upgrades,
+                repairs: theirs.repairs,
+                ...(isSkill(r?.partner?.computer) && { computer: r.partner.computer }),
+              },
+            },
+          ]
         : [];
     })
     .reduce<CoopRecord[]>(withCoopRun, []);

@@ -1,7 +1,7 @@
 // Where a finished gauntlet run would stand on the shared leaderboard, from the list as it was when the run ended. The
 // run itself is not on it yet: it has to be checked first.
 
-import { LISTED, type ShownRun } from './sent-run.ts';
+import { besideAI, LISTED, type ShownRun } from './sent-run.ts';
 
 /** A line of the list around the place: `mine` is the run that was just finished. */
 export interface Neighbour {
@@ -50,7 +50,7 @@ export function standingOf(
 /** A run of the list as it stands in this place. */
 const neighbour = (r: ShownRun, place: number): Neighbour => ({
   place,
-  name: r.name,
+  name: r.name + besideAI(r.partner),
   ship: r.ship,
   ...(r.partner && { partner: r.partner.ship }),
   points: r.points,

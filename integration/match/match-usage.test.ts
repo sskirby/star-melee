@@ -443,6 +443,15 @@ for (const [what, change, name] of [
   });
 }
 
+test('a wingman in the gauntlet is told of, with how well it flies', async () => {
+  const o = await opened();
+  o.p.game.setMode('gauntlet');
+  o.p.game.coop.addWingman();
+  o.p.game.setSkill(1, 'hard');
+  o.p.game.startMatch();
+  assert.deepEqual(quit(o).other_changed_options_json, { wingman: 'hard' });
+});
+
 test('extra points of a team are told of', async () => {
   const m = quit(await melee('teams', (p) => p.game.seating.stepSideBudget(0, 1)));
   const { extraPoints } = m.other_changed_options_json as { extraPoints: number[] };

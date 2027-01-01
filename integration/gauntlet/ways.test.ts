@@ -376,3 +376,50 @@ test('the button names the Enter that flies there', async () => {
   const p = await withKey('primary', 'Enter');
   assert.equal(p.text('btn-fly'), 'Fly there (pad Enter)');
 });
+
+/** One player with a computer as wingman, who has picked upgrades for both ships and has two ways to go. */
+async function withWingman(kinds: Parameters<typeof menu>[0] = ['ship', 'ace']): Promise<BareGame> {
+  const p = await menu(kinds, { two: true }),
+    { game } = p;
+  game.coop.addWingman();
+  game.startMatch({ seed: 5 });
+  win(p);
+  for (const i of [0, 1]) game.coop.choose(i, 1);
+  p.tick(70); // (until the fire keys count)
+  return p;
+}
+
+for (const key of ['KeyF', 'Enter'])
+  test(`a wingman goes the way that player 1 picks with ${key}`, async () => {
+    const p = await withWingman(),
+      run = p.game.coop.run!,
+      [, second] = run.ways;
+    p.press('KeyD');
+    p.press(key);
+    assert.deepEqual([p.game.state, run.path[1]], ['playing', second]);
+  });
+
+test('with a wingman no way is marked with who picks it', async () => {
+  const p = await withWingman();
+  for (const way of ways(p)) assert.ok(!way.includes('Player 1') && !way.includes('wingman'), way);
+});
+
+test('Enter and the fire key in one go fly to one stop only', async () => {
+  const p = await withWingman(['dock', 'ship']),
+    run = p.game.coop.run!;
+  p.game.coop.lookAt(run.ways.findIndex((way) => run.map[run.won][way].kind === 'dock'));
+  p.down('KeyF');
+  p.down('Enter');
+  p.tick();
+  assert.deepEqual([p.game.state, run.path.length], ['between', 2]);
+});
+
+test('the map says that the wingman comes along', async () => {
+  const p = await withWingman();
+  p.assertSays('gauntlet-between', 'Your wingman flies with you.');
+});
+
+test('a screen reader is asked for a way, and not for one together, with a wingman', async () => {
+  const p = await withWingman();
+  p.assertSays('announcer', 'Pick a way: ');
+});

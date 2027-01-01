@@ -9,7 +9,7 @@ import type { CoopRun } from '../../src/gauntlet/coop.ts';
 import { inALine } from '../../unit/support/helpers.ts';
 import { makeRng } from '../../src/maths/util.ts';
 import type { World } from '../../src/sim/world/world.ts';
-import type { Input } from '../../src/config/types.ts';
+import type { Input, Skill } from '../../src/config/types.ts';
 import { RELEASE } from './gauntlet-player.ts';
 
 const SHIPS = ['nova_ascendant', 'concord_explorer'] as const;
@@ -45,6 +45,14 @@ export async function openForTwo(wins: number): Promise<BareGame> {
   SHIPS.forEach((ship, i) => game.choose(i, ship));
   const keys = keysOf(game, wins);
   game.humanInput = (_who: number, _both?: unknown, i = 0) => keys(i);
+  return p;
+}
+
+/** ...with one, who has a computer as wingman. */
+export async function openWithWingman(wins: number, skill: Skill): Promise<BareGame> {
+  const p = await openForTwo(wins);
+  p.game.coop.addWingman();
+  p.game.setSkill(1, skill);
   return p;
 }
 

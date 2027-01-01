@@ -504,6 +504,7 @@ export abstract class MatchFlow {
       ...this.seating.toRemember,
       ...(this.gauntlet.todayPicked && { today: true }),
       ...(this.coop.together && { together: true }),
+      ...(this.coop.withComputer && { wingman: true }),
       players: this.pair.map(({ ship, human, target, skill, sort }) => ({
         ship,
         human,
@@ -518,7 +519,7 @@ export abstract class MatchFlow {
 
   /** Put the menu back to what it was last set to for local play. What was never chosen, or isn't in this config, is as on a first visit. */
   restoreChoices(): void {
-    const { mode, melee = false, today = false, together = false, players } = this.localChoices;
+    const { mode, melee = false, today = false, together = false, wingman = false, players } = this.localChoices;
     this.mode = mode ?? 'duel';
     this.closeBoard();
     this.lastFight = melee ? 'melee' : 'duel';
@@ -526,6 +527,7 @@ export abstract class MatchFlow {
     this.seating.restore(this.localChoices);
     this.gauntlet.todayPicked = today;
     this.coop.together = together;
+    this.coop.withComputer = together && wingman;
     this.pair.forEach((pick, i) => this.restorePick(pick, this.firstChoice(i), players[i] ?? {}));
     if (this.pair[1].target) {
       this.pair[0].human = true;
@@ -547,10 +549,10 @@ export abstract class MatchFlow {
     });
   }
 
-  /** A person was remembered as player 2 where only player 1 can be one: alone they change places with the computer, of two the computer takes player 2, and the gauntlet is for one. */
+  /** A person was remembered as player 2 where only player 1 can be one: alone they change places with the computer, of two the computer takes player 2, and the gauntlet is for one, unless a computer has the other seat. */
   protected oneHumanByTouch(): void {
     if (!this.touchOnly) return;
-    this.coop.together = false;
+    this.coop.together &&= this.coop.withComputer;
     if (this.pair[1].human) {
       if (!this.pair[0].human && this.mode !== 'gauntlet' /* (which flies player 1's ship) */) this.pair.reverse();
       this.pair[0].human = true;

@@ -1,7 +1,7 @@
 // A gauntlet run of two played in the real game, at one keyboard or online, and played again from what is sent of it (src/leaderboard/coop-replay.ts).
 import { afterEach, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { flyCoopRun, flyOnlineRun, openForTwo, openOnline } from '../support/coop-player.ts';
+import { flyCoopRun, flyOnlineRun, openForTwo, openOnline, openWithWingman } from '../support/coop-player.ts';
 import type { CoopRun } from '../../src/gauntlet/coop.ts';
 import { playRun } from '../../src/leaderboard/gauntlet-replay.ts';
 import { SEASON, type SentRun } from '../../src/leaderboard/sent-run.ts';
@@ -27,7 +27,7 @@ function comesToTheSame(config: Config, run: CoopRun, sent: SentRun | null): voi
     won: run.won,
     of: run.length,
     ...picked[0],
-    partner: { ship: run.runs[1].base.id, ...picked[1] },
+    partner: { ship: run.runs[1].base.id, ...picked[1], ...(run.wingman && { computer: run.wingman }) },
   });
 }
 
@@ -35,6 +35,14 @@ test('a run of two at one keyboard comes to the same when it is played again', a
   const p = await openForTwo(2);
   flyCoopRun(p);
   const { coop, config } = p.game;
+  comesToTheSame(config, coop.run!, coop.toSend);
+});
+
+test('a run with a computer as wingman comes to the same when it is played again', async () => {
+  const p = await openWithWingman(2, 'hard');
+  flyCoopRun(p);
+  const { coop, config } = p.game;
+  assert.equal(coop.toSend!.partner!.computer, 'hard');
   comesToTheSame(config, coop.run!, coop.toSend);
 });
 

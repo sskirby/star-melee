@@ -34,6 +34,11 @@ test('the run stands between those just above and below it', () => {
   });
 });
 
+test('a neighbour with a computer as wingman has its level behind the name', () => {
+  const partner = { ship: 'talon_interceptor', upgrades: [], repairs: 0, computer: 'hard' as const };
+  assert.equal(placed([{ ...entry(700), partner }]).rows[0].name, 'P700 + Hard AI');
+});
+
 test('of two runs with the same points the one that came first stands higher', () => {
   assert.equal(placed([entry(500)]).place, 2);
 });

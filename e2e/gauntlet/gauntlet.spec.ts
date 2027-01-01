@@ -328,6 +328,39 @@ test("Enter again after player 2's seat was taken or left by key doesn't start a
   await expect(page.locator('#players .player')).toHaveCount(1);
 });
 
+test('a computer takes the open seat, and flies', async ({ page }) => {
+  await openGauntlet(page);
+  await page.locator('#btn-add-wingman').click();
+  await page.locator('.player[data-player="1"]').getByRole('button', { name: 'Hard' }).click();
+  await page.locator('#btn-fight').click();
+  await tick(page);
+  await expect(page.locator('#hud')).toContainText('Wingman (Hard)');
+  expect(await page.evaluate(() => window.starMelee.coop.run!.wingman)).toBe('hard');
+});
+
+/** The first fight with a wingman is won, and both ships are offered something. */
+async function choosingWithWingman(page: Page) {
+  await openGauntlet(page);
+  await page.evaluate(() => {
+    const g = window.starMelee;
+    g.coop.addWingman();
+    g.startMatch({ seed: 5 });
+    for (const s of g.world!.ships.slice(0, 2)) s.invuln = 99;
+    for (const s of g.world!.ships.slice(2)) g.world!.damageShip(s, 999);
+    while (g.state === 'playing') g.tick(1 / 60);
+    for (let i = 0; i < 70; i++) g.tick(1 / 60);
+  });
+  await expect(page.locator('#gauntlet-between')).toBeVisible();
+}
+
+test('with a wingman, Enter picks what the arrows went to, and not the button that Tab went to', async ({ page }) => {
+  await choosingWithWingman(page);
+  await page.locator('[data-offer="0.0"]').focus();
+  await press(page, 'ArrowRight');
+  await press(page, 'Enter');
+  expect(await page.evaluate(() => window.starMelee.coop.run!.picked)).toEqual([null, 0]);
+});
+
 test("nor while today's run for two is still on its way", async ({ page }) => {
   await answerDaily(page);
   await openGauntlet(page);

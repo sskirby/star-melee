@@ -1,7 +1,7 @@
 // What a run sent to the leaderboard has to be (src/leaderboard/sent-run.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { asSentRun, MAX_KEYS_LENGTH, type SentRun } from '../../../src/leaderboard/sent-run.ts';
+import { asSentRun, besideAI, MAX_KEYS_LENGTH, type SentRun } from '../../../src/leaderboard/sent-run.ts';
 
 const RUN: SentRun = {
   release: 'a'.repeat(40),
@@ -17,6 +17,21 @@ const PARTNER = { ship: 'concord_explorer', picks: [1, 2], keys: 'BBBB' };
 test("a run of two is taken with the partner's side of it, without anything else in it", () => {
   const sent = { ...RUN, partner: { ...PARTNER, online: true as const } };
   assert.deepEqual(asSentRun({ ...sent, partner: { ...sent.partner, extra: 1 } }), sent);
+});
+
+const WINGMAN = { ...PARTNER, keys: '', computer: 'easy' as const };
+
+test('a run with a computer as wingman says how well that flew, and has no keys of it', () => {
+  const sent = { ...RUN, partner: WINGMAN };
+  assert.deepEqual(asSentRun(sent), sent);
+});
+
+test('a level that this page does not know is not said', () => {
+  assert.equal(besideAI({ computer: 'superb' as 'hard' }), '');
+});
+
+test('a wingman was never online', () => {
+  assert.deepEqual(asSentRun({ ...RUN, partner: { ...WINGMAN, online: true } }), { ...RUN, partner: WINGMAN });
 });
 
 test('a run of a day may be for two', () => {
@@ -83,6 +98,9 @@ const NOT_RUNS: Record<keyof SentRun, [string, unknown][]> = {
     ['with a path for the ship of the partner', { ...PARTNER, ship: '../x' }],
     ['with a choice below zero of the partner', { ...PARTNER, picks: [-1] }],
     ['with no keys of the partner', { ...PARTNER, keys: '' }],
+    ['with keys of a wingman', { ...WINGMAN, keys: 'BBBB' }],
+    ['with a wingman of a level that there is not', { ...WINGMAN, computer: 'superb' }],
+    ['with a wingman of no level', { ...WINGMAN, computer: false }],
   ],
 };
 for (const [field, values] of Object.entries(NOT_RUNS))

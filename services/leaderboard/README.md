@@ -93,6 +93,7 @@ named, kept and deleted as those of one are, in the same table, where `partner` 
   run: a guest who is gone by then has none on it. A host without a name can send the run later, and the guest's still goes along.
 - Each of them renames only their own part: the other's stays as the list has it. If Claude refuses the pair, whichever of them has the rude name has to change it.
 - Online the computers draw their chance apart from the fight's, so a run says if it was played there (`online`), and the replay does the same.
+- With a computer as wingman, `partner` says how well that flew (`computer`: `easy`, `normal` or `hard`) and has no keys: the replay flies it again. There is no second name on the run, and the page lists it as "Ann + Easy AI".
 - A release from before there were runs of two can't send one (`fileOf`, `tools/release-files.ts`).
 
 ## What is kept

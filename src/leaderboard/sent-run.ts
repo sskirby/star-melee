@@ -1,6 +1,9 @@
 // A gauntlet run as a player sends it to the shared leaderboard, and what may be sent. The game, the leaderboard's
 // service (services/leaderboard/worker.ts) and the job that checks runs (tools/leaderboard.ts) share this, so it needs no DOM
-// and imports nothing.
+// and imports only the names of the computer's levels.
+
+import { isSkill, SKILL_NAMES } from '../config/skill.ts';
+import type { Skill } from '../config/types.ts';
 
 /**
  * Which list a run belongs on. Raise it when a change of the balance or of the points makes new runs unfair
@@ -32,6 +35,8 @@ export interface SentRun {
 export interface SentPartner extends Pick<SentRun, 'ship' | 'picks' | 'keys'> {
   /** They played over the network, where the computers draw their chance apart from the fight's (pilotsApart, src/gauntlet/coop.ts). */
   online?: true;
+  /** The computer flew it, as wingman, this well: `keys` is then empty. */
+  computer?: Skill;
 }
 
 /** One line of the list, as the service gives it out. */
@@ -45,7 +50,10 @@ export interface ShownRun {
   upgrades: string[];
   repairs: number;
   /** What player 2 flew and picked, in a run of two. */
-  partner?: Pick<ShownRun, 'ship' | 'upgrades' | 'repairs'>;
+  partner?: Pick<ShownRun, 'ship' | 'upgrades' | 'repairs'> & {
+    /** The computer flew it, as wingman: how well. */
+    computer?: Skill;
+  };
   at: number;
   /** The first characters (MARK_LENGTH) of the hash (hashOf) of the secret it was sent with, by which the browser that sent it knows it again. */
   mark?: string | null;
@@ -59,6 +67,10 @@ export interface ShownRun {
 
 /** What a run is called on the list: both names, if the other player of two gave one. */
 export const namesOf = (name: string, beside?: string): string => (beside ? `${name} & ${beside}` : name);
+
+/** What is said of a run with a computer as wingman, behind whose it is: a better one makes more points. */
+export const besideAI = (partner?: { computer?: Skill }): string =>
+  isSkill(partner?.computer) ? ` + ${SKILL_NAMES[partner.computer]} AI` : '';
 
 /** How many runs the list shows. */
 export const LISTED = 100;
@@ -89,11 +101,12 @@ export const MARK_LENGTH = 16;
 const whole = (n: unknown, most: number): n is number =>
   Number.isInteger(n) && (n as number) >= 0 && (n as number) <= most;
 
-/** One player's part in what somebody sent, or null if it can't be one. */
-function asPart(sent: unknown): Pick<SentRun, 'ship' | 'picks' | 'keys'> | null {
+/** One player's part in what somebody sent, or null if it can't be one. A `computer` presses no keys. */
+function asPart(sent: unknown, computer = false): Pick<SentRun, 'ship' | 'picks' | 'keys'> | null {
   const { ship, picks, keys } = (sent ?? {}) as Partial<Record<keyof SentRun, unknown>>;
   if (typeof ship !== 'string' || !/^[\w-]{1,60}$/.test(ship)) return null;
   if (!Array.isArray(picks) || picks.length > MAX_PICKS || !picks.every((p) => whole(p, 99))) return null;
+  if (computer) return keys === '' ? { ship, picks: [...picks], keys } : null;
   if (typeof keys !== 'string' || !keys || keys.length > MAX_KEYS_LENGTH || !/^[A-Za-z0-9+/]+={0,2}$/.test(keys))
     return null;
   return { ship, picks: [...picks], keys };
@@ -103,18 +116,18 @@ function asPart(sent: unknown): Pick<SentRun, 'ship' | 'picks' | 'keys'> | null 
 export function asSentRun(sent: unknown): SentRun | null {
   const { release, seed, points, day, partner } = (sent ?? {}) as Partial<Record<keyof SentRun, unknown>>,
     own = asPart(sent),
-    theirs = partner === undefined ? undefined : asPart(partner);
+    { online, computer } = (partner ?? {}) as Partial<SentPartner>,
+    theirs = partner === undefined ? undefined : asPart(partner, computer !== undefined);
   if (typeof release !== 'string' || !/^[0-9a-f]{40}$/.test(release)) return null; // (a copy not built by GitHub is 'dev')
-  if (!own || theirs === null) return null;
+  if (!own || theirs === null || (computer !== undefined && !isSkill(computer))) return null;
   if (!whole(seed, 2 ** 32 - 1) || !whole(points, 1e9)) return null;
   if (day !== undefined && !whole(day, 1e6)) return null;
-  const online = (partner as Partial<SentPartner> | undefined)?.online === true;
   return {
     release,
     ...own,
     seed,
     points,
     ...(day !== undefined && { day }),
-    ...(theirs && { partner: { ...theirs, ...(online && { online }) } }),
+    ...(theirs && { partner: { ...theirs, ...(computer ? { computer } : online === true && { online }) } }),
   };
 }

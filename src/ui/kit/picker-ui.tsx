@@ -75,6 +75,7 @@ function pilotWords(g: Game, i: number): string | false {
     skill = SKILL_NAMES[pick.skill];
   if (g.online) return !pick.human && `skill ${skill}`;
   if (g.practising && i === 1) return 'target';
+  if (i && g.coop.wingmanPicked) return `computer wingman (${skill})`;
   return pick.human || g.mode === 'gauntlet' ? 'human' : `computer (${skill})`;
 }
 
@@ -98,12 +99,13 @@ export function rowNews(g: Game, i: number): string {
   return `Player ${i + 1} is on ${row ? g.ship(g.seating.fleetOf(i).team[row - 1]).name : 'the budget'}.`;
 }
 
-/** A mode's own column: what it is called, `person`: a computer never flies here, so there is no switch for one, and what is shown in place of the list of ships, which then has no keys either. */
+/** A mode's own column: what it is called, `person`: a computer never flies here, so there is no switch for one, `computer`: only a computer does, and what is shown in place of the list of ships, which then has no keys either. */
 interface ColumnProps extends PlayerProps {
   title?: string;
   /** At the right of the name. */
   corner?: ReactNode;
   person?: boolean;
+  computer?: boolean;
   list?: ReactNode;
   /** Said in place of the keys. Null if there is nothing to say yet: its room is kept, by touch too. */
   warning?: ReactNode;
@@ -163,12 +165,12 @@ const KeyLines = ({ g, i, warning }: PlayerProps & Pick<ColumnProps, 'warning'>)
 };
 
 /** One player's column of the picker: human or computer (or for player 2 a target to practise on), then a ship. */
-export function PlayerColumn({ g, i, title, person, corner, list, warning }: ColumnProps) {
+export function PlayerColumn({ g, i, title, person, computer, corner, list, warning }: ColumnProps) {
   const pick = g.picks[i];
   const o = g.online;
   const mine = !o || i === o.me;
   const target = g.practising && i === 1,
-    human = pick.human || person;
+    human = !computer && (pick.human || person);
   return (
     <Panel
       color={g.colors[i]}
@@ -220,7 +222,7 @@ export function PlayerColumn({ g, i, title, person, corner, list, warning }: Col
           </>
         )}
         {/* (Out of sight for a person or a target, to hold the room, so that switching to the computer moves nothing.) */}
-        {!person && (
+        {(!person || computer) && (
           <div
             className={cx(
               'grid items-center phone:flex-1 phone:max-[800px]:basis-full',

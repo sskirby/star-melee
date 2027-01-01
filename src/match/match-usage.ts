@@ -258,6 +258,7 @@ function otherOptions(game: MatchFlow): { [key: string]: Json } {
   const changed: { [key: string]: Json } = {};
   if (!isAgainstComputer(game.mode) && isCustom(hazards)) changed.customHazards = unusualOf(hazards);
   if ((game.gauntlet.run && game.gauntlet.runOf) || (game.coop.run && game.coop.runOf)) changed.dailyRun = true;
+  if (game.coop.run?.wingman) changed.wingman = game.coop.run.wingman;
   if (own && !own.inTeams && own.crowd.some((p) => p.budget !== defaultBudget))
     changed.budgets = own.crowd.map((p) => p.budget);
   if (own?.inTeams && own.fleets.some((f) => f.extra)) changed.extraPoints = own.fleets.map((f) => f.extra);

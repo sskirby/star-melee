@@ -61,6 +61,8 @@ export interface LocalChoices extends MeleeChoices {
   today?: boolean;
   /** In the gauntlet, two players side by side (src/gauntlet/coop.ts). */
   together?: boolean;
+  /** ...of whom the second is a computer. */
+  wingman?: boolean;
   players: Partial<PlayerChoice>[];
 }
 
@@ -196,6 +198,7 @@ export function parseLocalChoices(text: string | null): LocalChoices {
     ...(saved?.melee === true ? { melee: true } : {}),
     ...(saved?.today === true ? { today: true } : {}),
     ...(saved?.together === true ? { together: true } : {}),
+    ...(saved?.wingman === true ? { wingman: true } : {}),
     ...(saved?.twoTeams === true ? { twoTeams: true } : {}),
     ...(saved?.pve === true ? { pve: true } : {}),
     ...(typeof saved?.mission?.id === 'string' && isSkill(saved.mission.level)

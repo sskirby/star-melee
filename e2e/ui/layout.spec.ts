@@ -435,8 +435,15 @@ for (const device of ['computer', 'touch'] as const)
           g.setMyName('');
         });
       }
+      await page.evaluate(() => window.starMelee.coop.addWingman());
+      await look(page, 'with a wingman', { sizes: MENU_SIZES[device], fits: 'everywhere' });
+      await page.evaluate(() => window.starMelee.gauntlet.setToday(true));
+      await expect(page.locator('.todays-run .skill')).toBeVisible();
+      await look(page, "today's run with a wingman", { sizes: MENU_SIZES[device], fits: 'everywhere' });
       await page.evaluate(() => {
-        const { gauntlet } = window.starMelee;
+        const { gauntlet, coop } = window.starMelee;
+        gauntlet.setToday(false);
+        coop.setTogether(false);
         gauntlet.openBoard();
         gauntlet.showBoard({ two: true });
       });
@@ -456,7 +463,7 @@ for (const device of ['computer', 'touch'] as const)
           at: 1,
           balance: 1,
           ...own,
-          partner: own,
+          partner: { ...own, ...(i % 2 && { computer: 'normal' as const }) },
         }));
         g.render();
       });
@@ -465,6 +472,7 @@ for (const device of ['computer', 'touch'] as const)
       await page.evaluate(() => {
         const g = window.starMelee;
         g.openSidePage(null);
+        g.coop.setTogether(true);
         g.coop.setToday(true);
       });
       await expect(page.locator('.todays-run li').nth(1)).toBeVisible();
@@ -902,12 +910,12 @@ for (const device of ['computer', 'touch'] as const)
         g.render();
       });
       await look(page, 'the end of a run that wants a name', { fits: 'everywhere' });
-      if (device === 'touch') return; // (there a run is for one)
       await page.evaluate(
-        (offers) => {
+        ({ offers, alone }) => {
           const g = window.starMelee;
           g.showMenu();
-          g.coop.setTogether(true);
+          if (alone) g.coop.addWingman();
+          else g.coop.setTogether(true);
           g.startMatch({ seed: 5 });
           const run = g.coop.run!;
           // Upgrades that all differ on both sides, and a ship that was lost.
@@ -925,14 +933,24 @@ for (const device of ['computer', 'touch'] as const)
           offers.forEach((own, i) => {
             run.runs[i].offers = own;
           });
+          if (alone) g.coop.choosingFor = 1; // (whose ship was lost, so there is the most to say)
           g.render();
         },
-        [longest('variable_kestrel', 'Transporter Charge'), longest('ravager_hulk', 'Boarding Harpoons')],
+        {
+          offers: [longest('variable_kestrel', 'Transporter Charge'), longest('ravager_hulk', 'Boarding Harpoons')],
+          alone: device === 'touch', // (with a wingman, as a second person would need a keyboard)
+        },
       );
       await expect(page.locator('#gauntlet-between [data-player="1"]')).toContainText('towed home');
       await look(page, 'the choice of two', { fits: 'everywhere' });
+      if (device === 'touch') {
+        await page.locator('[data-offers-of="0"]').tap();
+        await expect(page.locator('[data-offer="0.0"]')).toBeVisible();
+        await look(page, 'the other choice of two', { fits: 'everywhere' });
+      }
       await longestWays(page);
       await look(page, 'the choice of a way for two', { fits: 'everywhere' });
+      if (device === 'touch') return;
       await page.evaluate(() => {
         const g = window.starMelee;
         for (const i of [0, 1]) g.coop.choose(i, 1);
@@ -1017,12 +1035,18 @@ for (const device of ['computer', 'touch'] as const)
 
     test('the end of a run of two', async ({ page }) => {
       await open(page);
-      // On phones only online, as there is one keyboard. The host's page sends the run, so it has the most to say.
+      // On phones two people only play online, as there is one keyboard. The host's page sends the run, so it has the most to say.
       if (device === 'computer') {
         await pickRunOfTwo(page);
         await startHere(page);
         await loseRunOfTwo(page);
         await lookAtEndOfTwo(page, '');
+      } else {
+        await pickRunOfTwo(page);
+        await page.evaluate(() => window.starMelee.coop.addWingman());
+        await startHere(page);
+        await loseRunOfTwo(page);
+        await lookAtEndOfTwo(page, ', with a wingman');
       }
       await goOnline(page);
       await pickRunOfTwo(page);
