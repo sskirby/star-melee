@@ -69,7 +69,7 @@ test('a commit without its stamps shows as waiting for them, not as failed', () 
 });
 
 /**
- * Runs the check on a PR with this description, with a stand-in for `gh`, which first runs `trouble`: code that may use `args`, and `before`,
+ * Runs the check on a PR with this description, with a stand-in for `gh`, which first runs `trouble`: code that may use `args`, `url` and `before`,
  * how often the same was asked already. Returns whether it passed, what it posted and how many requests it made.
  */
 function checkPrDespite(trouble: string, body: string, ...flags: string[]) {
@@ -140,6 +140,7 @@ const WORDLESS = `{ console.error('unexpected end of JSON input'); process.exit(
 
 for (const [what, trouble] of [
   ['fails without a word', `if (!before) ${WORDLESS}`],
+  ['was asked too much at once', `if (!before) { console.error('gh: Slow down (HTTP 429)'); process.exit(1); }`],
   ['gives an empty answer', `if (!before && !args.includes('POST')) process.exit(0);`],
   ['breaks off halfway', `if (!before && !args.includes('POST')) { console.log('[{"body": "Adv'); process.exit(0); }`],
 ])

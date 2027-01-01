@@ -150,6 +150,12 @@ export async function withRetries<T>(request: () => T | Promise<T>, final: RegEx
 const json = <T>(url: string): Promise<T> =>
   withRetries(() => JSON.parse(run('gh', 'api', url)) as T, REFUSED, RETRY_MS);
 
+/** Sets the check on this commit. */
+async function postStatus(commit: string, state: string, description: string): Promise<void> {
+  const fields = [`context=${STAMPS}`, `state=${state}`, `description=${description}`].flatMap((f) => ['-f', f]);
+  await withRetries(() => run('gh', 'api', '-X', 'POST', `${REPO}/statuses/${commit}`, ...fields), REFUSED, RETRY_MS);
+}
+
 const run = (cmd: string, ...args: string[]): string =>
   execFileSync(cmd, args, { ...(cmd === 'gh' && GH_FROM), encoding: 'utf8' }).trim();
 
@@ -179,12 +185,7 @@ async function main([what, number, ...words]: string[]): Promise<void> {
     const lacks = missing(body, commit, reviews);
     if (note === '--report') {
       const { state, description } = statusFor(lacks);
-      const fields = [`context=${STAMPS}`, `state=${state}`, `description=${description}`].flatMap((f) => ['-f', f]);
-      await withRetries(
-        () => run('gh', 'api', '-X', 'POST', `${REPO}/statuses/${commit}`, ...fields),
-        REFUSED,
-        RETRY_MS,
-      );
+      await postStatus(commit, state, description);
       console.log(`${commit.slice(0, 7)}: ${state}. ${description}.`);
       return;
     }
