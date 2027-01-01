@@ -269,7 +269,9 @@ test('the dev server has every page at its address on the site, with the font, s
 test('the dev server notices a new file in any folder that the pages load from', { timeout: 5_000 }, async (t) => {
   const { watcher } = await devServer(t, {});
   const waiting = new Set(
-    ['src/ui', 'config/ships', 'pilots/arena', 'services/usage'].map((f) => path.join(path.dirname(FILE), f)),
+    ['src/ui', 'config/ships', 'schemas', 'pilots/arena', 'services/usage'].map((f) =>
+      path.join(path.dirname(FILE), f),
+    ),
   );
   while (waiting.size) {
     t.signal.throwIfAborted();

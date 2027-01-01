@@ -63,7 +63,7 @@ const wholeRepository = (): Plugin => ({
   },
   // So that a page finds a file that is made only after something imports it.
   configureServer: ({ watcher }) =>
-    void watcher.add(['src', 'config', 'pilots', 'services'].map((folder) => path.join(root, folder))),
+    void watcher.add(['src', 'config', 'schemas', 'pilots', 'services'].map((folder) => path.join(root, folder))),
 });
 
 /** On the dev server, has the pages find their font, which is outside Vite's root, where its styles do. (A build finds it by itself.) */
