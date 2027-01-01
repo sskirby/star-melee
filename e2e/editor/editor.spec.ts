@@ -702,6 +702,7 @@ test('Undo does not bring back changes that the editor was closed on', async ({ 
   await selectFile(page, TALON);
   await undoInText(page);
   expect(await editorText(page)).toBe(before);
+  await expect(close).toHaveText('Close (Esc)');
 });
 
 test('Close is as wide with unsaved changes as without', async ({ page }) => {
