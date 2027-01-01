@@ -17,6 +17,7 @@
 // It is a record kept by whoever did the work, not proof. It needs GitHub's `gh`, signed in.
 
 import { execFileSync } from 'node:child_process';
+import { setTimeout as sleep } from 'node:timers/promises';
 
 /** `gh` fills in the repository from the remote of the checkout it runs in (GH_FROM), so its name is written nowhere here. */
 export const REPO = 'repos/{owner}/{repo}';
@@ -125,6 +126,30 @@ export function isReview(r: Review): boolean {
   return byUs(r) && /^\W*adversarial review/i.test(r.body);
 }
 
+const RETRY_MS = Number(process.env.STAMP_RETRY_MS ?? 3000); // (the tests are in more of a hurry)
+
+/** What `gh` says when GitHub refused a request, rather than failed to answer it. (429: it was asked too much at once.) */
+export const REFUSED = /HTTP 4(?!29)\d\d/;
+
+/**
+ * What a request to GitHub gives, tried up to four times with ever longer pauses, as now and then GitHub gives no answer or a broken one.
+ * `request` throws if it got none that it can read. It isn't tried again if that says what is in `final`.
+ */
+export async function withRetries<T>(request: () => T | Promise<T>, final: RegExp, pauseMs: number): Promise<T> {
+  for (let tries = 1; ; tries++) {
+    try {
+      return await request();
+    } catch (e) {
+      const why = (e as { stderr?: string }).stderr?.trim() || String(e);
+      if (tries === 4 || final.test(why)) throw new Error(why, { cause: e });
+      await sleep(tries * pauseMs);
+    }
+  }
+}
+
+const json = <T>(url: string): Promise<T> =>
+  withRetries(() => JSON.parse(run('gh', 'api', url)) as T, REFUSED, RETRY_MS);
+
 const run = (cmd: string, ...args: string[]): string =>
   execFileSync(cmd, args, { ...(cmd === 'gh' && GH_FROM), encoding: 'utf8' }).trim();
 
@@ -133,21 +158,19 @@ function fail(why: string): never {
   process.exit(1);
 }
 
-function main([what, number, ...words]: string[]): void {
+async function main([what, number, ...words]: string[]): Promise<void> {
   const note = words.join(' ').trim();
   if (!/^\d+$/.test(number ?? '') || !(what === 'check' || ((what === 'review' || what === 'verify') && note))) {
     fail(
       'Usage: node tools/stamp.ts review|verify <PR number> "<what came of it, in a line>"\n       node tools/stamp.ts check <PR number> [--report]',
     );
   }
-  const pr = JSON.parse(run('gh', 'api', `${PULLS}/${number}`)) as {
-    head: { sha: string };
-    body: string | null;
-    author_association: string;
-  };
+  const pr = await json<{ head: { sha: string }; body: string | null; author_association: string }>(
+    `${PULLS}/${number}`,
+  );
   const commit = pr.head.sha,
     body = pr.body ?? '';
-  const reviews = JSON.parse(run('gh', 'api', `${PULLS}/${number}/reviews?per_page=100`)) as Review[];
+  const reviews = await json<Review[]>(`${PULLS}/${number}/reviews?per_page=100`);
 
   if (what === 'check') {
     // Whoever opened a PR can write anything in its description, stamps included.
@@ -156,18 +179,11 @@ function main([what, number, ...words]: string[]): void {
     const lacks = missing(body, commit, reviews);
     if (note === '--report') {
       const { state, description } = statusFor(lacks);
-      run(
-        'gh',
-        'api',
-        '-X',
-        'POST',
-        `${REPO}/statuses/${commit}`,
-        '-f',
-        `context=${STAMPS}`,
-        '-f',
-        `state=${state}`,
-        '-f',
-        `description=${description}`,
+      const fields = [`context=${STAMPS}`, `state=${state}`, `description=${description}`].flatMap((f) => ['-f', f]);
+      await withRetries(
+        () => run('gh', 'api', '-X', 'POST', `${REPO}/statuses/${commit}`, ...fields),
+        REFUSED,
+        RETRY_MS,
       );
       console.log(`${commit.slice(0, 7)}: ${state}. ${description}.`);
       return;
@@ -193,4 +209,4 @@ function main([what, number, ...words]: string[]): void {
   console.log(`Stamped ${commit.slice(0, 7)}: ${WORDS[stamp].toLowerCase()}.`);
 }
 
-if (import.meta.main) main(process.argv.slice(2));
+if (import.meta.main) await main(process.argv.slice(2));

@@ -69,9 +69,10 @@ test('a commit without its stamps shows as waiting for them, not as failed', () 
 });
 
 /**
- * Runs the check on a PR with this description, with a stand-in for `gh`. Returns whether it passed, and what it posted.
+ * Runs the check on a PR with this description, with a stand-in for `gh`, which first runs `trouble`: code that may use `args`, and `before`,
+ * how often the same was asked already. Returns whether it passed, what it posted and how many requests it made.
  */
-function checkPr(body: string, ...flags: string[]) {
+function checkPrDespite(trouble: string, body: string, ...flags: string[]) {
   const folder = mkdtempSync(path.join(tmpdir(), 'star-stamp-')),
     asked = path.join(folder, 'posted');
   try {
@@ -80,6 +81,10 @@ function checkPr(body: string, ...flags: string[]) {
       `#!${process.execPath}
 const args = process.argv.slice(2), url = args.find((a) => a.startsWith('repos/'));
 if (require('path').basename(process.cwd()) !== 'tools') process.exit(1); // (the real one finds the repository from there)
+const log = ${JSON.stringify(path.join(folder, 'requests'))}, { appendFileSync, readFileSync } = require('fs');
+appendFileSync(log, url + '\\n');
+const before = readFileSync(log, 'utf8').split('\\n').filter((l) => l === url).length - 1;
+${trouble}
 if (args.includes('POST')) require('fs').writeFileSync(${JSON.stringify(asked)}, args.join('\\n'));
 else console.log(JSON.stringify(url.includes('/reviews') ? ${JSON.stringify(REVIEWS)} : { head: { sha: '${A}' }, body: ${JSON.stringify(body)}, author_association: 'OWNER' }));
 `,
@@ -88,7 +93,10 @@ else console.log(JSON.stringify(url.includes('/reviews') ? ${JSON.stringify(REVI
     const { status } = spawnSync(
       process.execPath,
       [fileURLToPath(new URL('../../tools/stamp.ts', import.meta.url)), 'check', '7', ...flags],
-      { cwd: folder, env: { ...process.env, PATH: `${folder}${path.delimiter}${process.env.PATH}` } },
+      {
+        cwd: folder,
+        env: { ...process.env, PATH: `${folder}${path.delimiter}${process.env.PATH}`, STAMP_RETRY_MS: '1' },
+      },
     );
     let posted: string[] = [];
     try {
@@ -96,10 +104,16 @@ else console.log(JSON.stringify(url.includes('/reviews') ? ${JSON.stringify(REVI
     } catch {
       /* nothing was */
     }
-    return { passed: status === 0, posted };
+    const requests = readFileSync(path.join(folder, 'requests'), 'utf8').trim().split('\n').length;
+    return { passed: status === 0, posted, requests };
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }
+}
+/** The same with a GitHub that has no trouble. */
+function checkPr(body: string, ...flags: string[]) {
+  const { passed, posted } = checkPrDespite('', body, ...flags);
+  return { passed, posted };
 }
 const stamped = withStamp(withStamp('', 'review', A, '4 fixed'), 'verify', A, 'Played it');
 
@@ -120,3 +134,29 @@ test('check without --report fails on a commit that lacks its stamps, and posts 
 
 test('check without --report passes on a commit that has its stamps, and posts nothing', () =>
   assert.deepEqual(checkPr(stamped), { passed: true, posted: [] }));
+
+/** What `gh` does with an error of GitHub's that comes without a word. */
+const WORDLESS = `{ console.error('unexpected end of JSON input'); process.exit(1); }`;
+
+for (const [what, trouble] of [
+  ['fails without a word', `if (!before) ${WORDLESS}`],
+  ['gives an empty answer', `if (!before && !args.includes('POST')) process.exit(0);`],
+  ['breaks off halfway', `if (!before && !args.includes('POST')) { console.log('[{"body": "Adv'); process.exit(0); }`],
+])
+  test(`check --report asks again when GitHub ${what}`, () => {
+    const { passed, posted } = checkPrDespite(trouble, stamped, '--report');
+    assert.ok(passed);
+    assert.ok(posted.includes('state=success'), String(posted));
+  });
+
+test('check --report fails, and posts nothing, when GitHub goes on giving no answer', () =>
+  assert.deepEqual(checkPrDespite(`if (url.includes('/reviews')) ${WORDLESS}`, stamped, '--report'), {
+    passed: false,
+    posted: [],
+    requests: 1 + 4,
+  }));
+
+test('check --report does not ask again for what GitHub refused', () => {
+  const refused = `{ console.error('gh: Not Found (HTTP 404)'); process.exit(1); }`;
+  assert.deepEqual(checkPrDespite(refused, stamped, '--report'), { passed: false, posted: [], requests: 1 });
+});
