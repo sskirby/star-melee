@@ -8,9 +8,6 @@
 
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { Pass } from 'three/addons/postprocessing/Pass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { lowDetail, savingBattery, settings } from '../settings/settings.ts';
 import { prepareSurfaces, type ShipModel } from './models/models.ts';
@@ -19,6 +16,7 @@ import { jobsInFlight } from './textures/texture-jobs.ts';
 import { forgetKept, freeMaterial, freeTree, keepShadersOf, markShared } from './dispose.ts';
 import { Explosions, preparePuffs } from './explosions.ts';
 import { BetweenSteps, type Drift } from './between-steps.ts';
+import { drawTogether, FinishPass, frameBuffer, GlowPass, ScenesPass } from './passes.ts';
 import { ParticlePool, type Particle } from './particle-pool.ts';
 import { AbilityFx } from './fx/auras.ts';
 import { BendRing } from './fx/bend-ring.ts';
@@ -132,25 +130,6 @@ export interface Gpu {
   environment: THREE.Texture | null;
 }
 
-/** Composer pass that draws the background, then the world once per copy in view, for wraparound. */
-class WrapWorldPass extends Pass {
-  view: Renderer;
-  constructor(view: Renderer) {
-    super();
-    this.view = view;
-    this.needsSwap = false;
-  }
-  override render(
-    renderer: THREE.WebGLRenderer,
-    _writeBuffer: THREE.WebGLRenderTarget,
-    readBuffer: THREE.WebGLRenderTarget,
-  ): void {
-    renderer.setRenderTarget(this.renderToScreen ? null : readBuffer);
-    renderer.clear();
-    this.view.drawScenes();
-  }
-}
-
 export class Renderer {
   game: GameConfig;
   /** Arena width and height. */
@@ -205,7 +184,7 @@ export class Renderer {
   composer: EffectComposer;
   /** Builds new shaders ahead of the frame that draws them. */
   shaders: ShaderGate;
-  bloomPass: UnrealBloomPass;
+  glowPass: GlowPass;
   /** Drawing with game.json render.quality.low (a phone or tablet, or by the player's settings). */
   lowPower: boolean;
   /** What sparks and wreckage bounce off: the central body. */
@@ -303,14 +282,12 @@ export class Renderer {
 
     const { bloom } = game.render;
     this.lowPower = draw.lowPower;
-    this.composer = new EffectComposer(
-      this.gl,
-      new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: draw.multisample ? 4 : 0 }),
-    );
-    this.composer.addPass(new WrapWorldPass(this));
-    this.bloomPass = new UnrealBloomPass(new THREE.Vector2(1, 1), bloom.strength, bloom.radius, bloom.threshold);
-    if (draw.bloom && bloom.strength > 0) this.composer.addPass(this.bloomPass);
-    this.composer.addPass(new OutputPass());
+    this.composer = new EffectComposer(this.gl, frameBuffer(draw.multisample));
+    this.composer.addPass(new ScenesPass((buffer) => this.drawScenes(buffer)));
+    this.glowPass = new GlowPass(bloom.strength, bloom.radius, bloom.threshold);
+    const glows = draw.bloom && bloom.strength > 0;
+    if (glows) this.composer.addPass(this.glowPass);
+    this.composer.addPass(new FinishPass(glows ? this.glowPass.glow : undefined));
 
     // No theme yet: the first match (or the menu's demo) rolls its own, and the
     // first drawn frame builds it (buildTheme), falling back to the look seed 0
@@ -364,7 +341,7 @@ export class Renderer {
     freeTree(this.scene, { pictures: true });
     for (const shape of Object.values(this.geo)) shape.dispose();
     this.composer.dispose();
-    this.bloomPass.dispose();
+    this.glowPass.dispose();
     return { gl: this.gl, environment: this.scene.environment };
   }
 
@@ -1275,29 +1252,32 @@ export class Renderer {
   }
 
   /** The sky, then each copy of the arena (for wraparound) that reaches into view. Called by the composer's first pass. */
-  drawScenes(): void {
+  drawScenes(buffer: THREE.WebGLRenderTarget): void {
     // New materials are built before they are drawn, and wait out of sight until they are ready
     // (src/render/shader-gate.ts). Built here, with the composer's buffer bound as it will be for the
     // draw: a shader made for another target (the screen) would be another shader.
     try {
       this.shaders.hold(this.bgScene, this.bgCamera);
       this.shaders.hold(this.scene, this.camera);
-      this.gl.render(this.bgScene, this.bgCamera);
       // Work out where everything is once, not once per copy (see the constructor).
       this.scene.updateMatrixWorld();
       const at = this.cameraAt.copy(this.camera.position);
       const hh = this.view.h / 2 + Math.abs(this.shake),
         hw = hh * this.aspect;
+      const scenes = [() => this.gl.render(this.bgScene, this.bgCamera)];
       for (const ox of [-this.arena.width, 0, this.arena.width]) {
         if (Math.abs(ox - this.view.x) > this.arena.width / 2 + hw + WRAP_MARGIN) continue;
         for (const oy of [-this.arena.height, 0, this.arena.height]) {
           if (Math.abs(oy - this.view.y) > this.arena.height / 2 + hh + WRAP_MARGIN) continue;
           // Moving the camera the other way shows the same picture as moving the
           // world, and leaves everything in the world where it was.
-          this.camera.position.set(at.x - ox, at.y - oy, at.z);
-          this.gl.render(this.scene, this.camera);
+          scenes.push(() => {
+            this.camera.position.set(at.x - ox, at.y - oy, at.z);
+            this.gl.render(this.scene, this.camera);
+          });
         }
       }
+      drawTogether(buffer, scenes);
       this.camera.position.copy(at);
     } finally {
       this.shaders.release();

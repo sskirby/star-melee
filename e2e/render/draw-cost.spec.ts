@@ -839,3 +839,52 @@ test('a config that asks for the most stars and explosions it may still draws, w
   expect(made.puffs).toBeLessThan(500);
   expect(made.blasts).toBeLessThanOrEqual(50);
 });
+
+test('the smoothed picture is copied out once a frame, however many copies of the arena are drawn', async ({
+  page,
+}) => {
+  await startFight(page, { reflections: false });
+  const { resolves, scenes, samples } = await page.evaluate(() => {
+    const { renderer: r } = window.starMelee,
+      ctx = r.gl.getContext() as WebGL2RenderingContext;
+    let resolves = 0,
+      scenes = 0;
+    const blit = ctx.blitFramebuffer.bind(ctx),
+      render = r.gl.render.bind(r.gl);
+    ctx.blitFramebuffer = (...args) => {
+      resolves++;
+      blit(...args);
+    };
+    r.gl.render = (scene, camera) => {
+      if (scene === r.scene) scenes++;
+      render(scene, camera);
+    };
+    r.composer.render(0);
+    return { resolves, scenes, samples: r.composer.readBuffer.samples };
+  });
+  expect(samples, 'it is smoothed').toBe(4);
+  expect(scenes, 'copies of the arena drawn').toBeGreaterThan(1);
+  expect(resolves).toBe(1);
+});
+
+test('what is bright glows', async ({ page }) => {
+  await startFight(page, { reflections: false });
+  const [without, glowing] = await page.evaluate(() => {
+    const { renderer: r } = window.starMelee,
+      ctx = r.gl.getContext();
+    /** All the light in the picture. */
+    const light = (strength: number) => {
+      r.glowPass.strength = strength;
+      r.composer.render(0);
+      const { drawingBufferWidth: w, drawingBufferHeight: h } = ctx,
+        pixels = new Uint8Array(4 * w * h);
+      ctx.readPixels(0, 0, w, h, ctx.RGBA, ctx.UNSIGNED_BYTE, pixels);
+      return pixels.reduce((sum, v, i) => (i % 4 < 3 ? sum + v : sum), 0);
+    };
+    r.flash(r.view.x, r.view.y, 200, '#ffffff', 9);
+    r.scene.updateMatrixWorld();
+    r.composer.render(0); // (the flash's shader)
+    return [light(0), light(3)];
+  });
+  expect(glowing).toBeGreaterThan(without * 1.1);
+});
