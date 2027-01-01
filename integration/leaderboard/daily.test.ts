@@ -83,6 +83,36 @@ const loaded = async ({ game }: BareGame) => {
   await answered();
   while (game.gauntlet.daily.loading) await sleep(1);
 };
+/** Whatever is on its way to the leaderboard is there. */
+const arrived = async ({ game }: BareGame) => {
+  while (game.gauntlet.leaderboard.sending === 'sending') await sleep(1);
+};
+/** What was last sent to the service. */
+const lastSent = () => asked.findLast((a) => a.body)!.body;
+/** What the service says of a day that it has a run for, with nobody on its list. */
+const unlisted = (day: number, today: number) => ({ today, left: HOUR, run: { ...RUN, day }, runs: [] });
+/** What the service says once the next day has begun: its run, for which everyone flies the Red Marlin. */
+const tomorrow = () => ({ today: DAY + 1, left: HOUR, run: { ...RUN, day: DAY + 1, ship: 'red_marlin' }, runs: [] });
+/** This device's clock stands at this time. */
+const setClock = (t: TestContext, at: number) => t.mock.method(Date, 'now', () => at);
+/**
+ * From here the service keeps to itself what it has to say of a day. What this returns makes it say it, of the day
+ * that was asked for (`'today'`: asked for with no day).
+ */
+function holdDays(): (day: number | 'today', said: object) => void {
+  const { fetch } = globalThis,
+    waiting = new Map<number | 'today', (said: object) => void>();
+  globalThis.fetch = async (at, init) => {
+    const url = new URL(String(at)),
+      day = url.searchParams.get('day');
+    if (url.origin === location.origin) return fetch(at, init);
+    const said = await new Promise<object>((resolve) => {
+      waiting.set(day === null ? 'today' : Number(day), resolve);
+    });
+    return new Response(JSON.stringify(said));
+  };
+  return (day, said) => waiting.get(day)!(said);
+}
 /** The game with today's run picked, somebody at the keys. `wins`: how many they try for. */
 async function openToday(wins?: number): Promise<BareGame> {
   const p = await openReleased(wins);
@@ -92,9 +122,8 @@ async function openToday(wins?: number): Promise<BareGame> {
   return p;
 }
 
-test("today's run has the ship, opponents and seed that everyone has, whatever was picked", async () => {
-  const p = await openToday(),
-    { game } = p;
+test('the menu shows the ship and the map that everyone flies today', async () => {
+  const p = await openToday();
   p.assertSays(
     'players',
     'Nova Ascendant',
@@ -103,73 +132,103 @@ test("today's run has the ship, opponents and seed that everyone has, whatever w
     '4Boss: The Kraken',
     '8Boss: The flagship',
   );
-  game.choose(0, 'red_marlin');
-  game.startMatch();
-  const run = game.gauntlet.run!;
+});
+
+/** Another ship was picked while today's run was, and the fight started. */
+async function flyingToday(): Promise<BareGame> {
+  const p = await openToday();
+  p.game.choose(0, 'red_marlin');
+  p.game.startMatch();
+  return p;
+}
+
+test("today's run has the ship, opponents and seed that everyone has, whatever was picked", async () => {
+  const { game } = await flyingToday(),
+    run = game.gauntlet.run!;
   assert.deepEqual([run.base.id, run.seed, run.opponents.map((s) => s.id)], [RUN.ship, RUN.seed, RUN.opponents]);
   assert.deepEqual(
     game.world!.ships.map((s) => s.cfg.id),
     [RUN.ship, RUN.opponents[0]],
   );
+});
+
+test("a start of today's run is counted", async () => {
+  await flyingToday();
   assert.ok(counted.includes('gauntlet/daily'));
+});
+
+test("back from today's run, a run of one's own has the ship that was picked", async () => {
+  const { game } = await flyingToday();
   game.showMenu();
   game.gauntlet.setToday(false);
   game.startMatch({ seed: 5 });
   assert.deepEqual([game.gauntlet.run!.base.id, game.gauntlet.run!.seed, game.gauntlet.runOf], ['red_marlin', 5, null]);
 });
 
-test('players of the same run are offered the same upgrades, whatever they picked before and whichever are new in the game', async () => {
-  const {
-      game: { config },
-    } = await openGame(),
-    { gauntlet } = config,
-    ship = config.ships.find((s) => s.id === RUN.ship)!;
-  const after = (picks: number[], rules = gauntlet) => {
-    const run = new GauntletRun(ship, { ...config, gauntlet: rules }, 77);
-    const offered: string[][] = [];
-    for (const pick of picks) {
-      run.record(run.ship.crew);
-      offered.push(run.offers.flatMap((o) => ('upgrade' in o && !o.upgrade.graft ? [o.upgrade.id] : [])));
-      run.take(pick);
-    }
+/** The upgrades that are offered after each win, in a run of today's ship where these offers are taken. */
+function offersOf(config: BareGame['game']['config'], picks: number[]): string[][] {
+  const run = new GauntletRun(config.ships.find((s) => s.id === RUN.ship)!, config, 77);
+  return picks.map((pick) => {
+    run.record(run.ship.crew);
+    const offered = run.offers.flatMap((o) => ('upgrade' in o && !o.upgrade.graft ? [o.upgrade.id] : []));
+    run.take(pick);
     return offered;
-  };
-  const a = after([0, 0, 0, 0]),
-    b = after([2, 1, 2, 1]);
-  assert.deepEqual([a[0].length, a[0]], [gauntlet.choices, b[0]]);
-  // Only what one of them can't take any more may differ.
-  a.forEach((ids, i) => assert.ok(ids.filter((id) => !b[i].includes(id)).length <= i, `win ${i + 1}`));
-  const more = after([0], {
-    ...gauntlet,
-    upgrades: [{ ...gauntlet.upgrades[0], id: 'brand-new' }, ...gauntlet.upgrades],
-  })[0];
-  assert.ok(more.filter((id) => !a[0].includes(id) && id !== 'brand-new').length === 0);
-  assert.notDeepEqual(new GauntletRun(ship, config, 78).opponents, [], 'and another seed has others');
+  });
+}
+const notAmong = (ids: string[], others: string[]) => ids.filter((id) => !others.includes(id));
+/** Two players of one run, who take other offers. */
+async function twoPlayers() {
+  const {
+    game: { config },
+  } = await openGame();
+  return { config, a: offersOf(config, [0, 0, 0, 0]), b: offersOf(config, [2, 1, 2, 1]) };
+}
+
+test('players of the same run are first offered the same upgrades', async () => {
+  const { config, a, b } = await twoPlayers();
+  assert.deepEqual([a[0].length, a[0]], [config.gauntlet.choices, b[0]]);
+});
+
+test("later offers differ only by what one of the players can't take any more", async () => {
+  const { a, b } = await twoPlayers();
+  a.forEach((ids, i) => assert.ok(notAmong(ids, b[i]).length <= i, `win ${i + 1}`));
+});
+
+test('an upgrade that is new in the game does not change what else is offered', async () => {
+  const { config, a } = await twoPlayers(),
+    { gauntlet } = config,
+    upgrades = [{ ...gauntlet.upgrades[0], id: 'brand-new' }, ...gauntlet.upgrades];
+  const more = offersOf({ ...config, gauntlet: { ...gauntlet, upgrades } }, [0])[0];
+  assert.deepEqual(notAmong(more, [...a[0], 'brand-new']), []);
+});
+
+test('a run of another seed has opponents too', async () => {
+  const { config } = await twoPlayers();
+  const run = new GauntletRun(config.ships.find((s) => s.id === RUN.ship)!, config, 78);
+  assert.notDeepEqual(run.opponents, []);
 });
 
 test('each try is sent with its day and a number of its own, and comes to the same when it is played again', async () => {
   // (one story: the run takes seconds to fly, and again each time that it is played)
   const p = await openToday(Infinity),
-    { game } = p,
-    arrived = async () => {
-      while (game.gauntlet.leaderboard.sending === 'sending') await sleep(1);
-    };
+    { game } = p;
   game.setMyName('Sean');
   flyRun(p, 4);
   assert.ok(game.gauntlet.run!.won > 2, 'the seed of RUN brings a long run');
   const sent = game.gauntlet.toSend!;
   assert.deepEqual([sent.day, sent.seed, sent.ship], [DAY, 4, RUN.ship]);
-  assert.deepEqual(asSentRun(asked.findLast((a) => a.body)!.body), sent, 'by itself');
+  assert.deepEqual(asSentRun(lastSent()), sent, 'by itself');
   const { points, won } = playRun(game.config, { ...sent, of: RUN });
   assert.deepEqual([points, won], [sent.points, game.gauntlet.run!.won]);
   assert.throws(() => playRun(game.config, sent), /that day/);
   assert.throws(() => playRun(game.config, { ...sent, of: { ...RUN, day: DAY - 1 } }), /that day/);
-  await arrived();
+  await arrived(p);
   assert.equal(p.text('send-run'), '', 'which is nothing to tell the player of');
   game.gauntlet.leaderboard.nextRun();
   game.gauntlet.send();
-  await arrived();
-  for (const place of ['send-run', 'announcer']) p.assertSays(place, "The day's leaderboard shows your best run"); // (once they press the button)
+  await arrived(p);
+  p.assertSays('send-run', "The day's leaderboard shows your best run"); // (once they press the button)
+  p.assertSays('announcer', "The day's leaderboard shows your best run");
   p.assertSays('over', 'Your best run of the day!', 'Try again', 'To the menu');
   assert.deepEqual(
     [game.gauntlet.bestRuns.length, game.gauntlet.bestOf(DAY).length, game.gauntlet.bestOf(DAY)[0].points],
@@ -220,9 +279,13 @@ test("looking back changes nothing about today's run", async () => {
   assert.equal(game.gauntlet.todays!.ships[0].id, RUN.ship);
 });
 
+const goBack = (daily: BareGame['game']['gauntlet']['daily'], times: number) => {
+  for (let i = 0; i < times; i++) daily.go(-1);
+};
+
 test('the lists go back as many days as are kept, and no further', async () => {
   const { game } = await openToday();
-  for (let i = 0; i < 20; i++) game.gauntlet.daily.go(-1);
+  goBack(game.gauntlet.daily, 20);
   assert.equal(game.gauntlet.daily.day, DAY - DAYS_KEPT + 1);
 });
 
@@ -251,7 +314,7 @@ async function newerRelease(): Promise<BareGame> {
 test("without today's run the menu says why, and the fight button is off", async () => {
   const p = await offline();
   p.assertSays('players', "can't be reached right now. Try again");
-  assert.ok(p.html('id="btn-fight"').includes('aria-disabled="true"'), p.html('id="btn-fight"'));
+  assert.equal(p.ariaDisabled('id="btn-fight"'), 'true');
 });
 
 test("without today's run Enter starts nothing", async () => {
@@ -301,9 +364,8 @@ test('once the day is over, "Try again" leads to the new day\'s run', async (t) 
   const p = await openToday(),
     { game } = p;
   flyRun(p, 4);
-  const later = game.gauntlet.daily.ends + 1;
-  t.mock.method(Date, 'now', () => later);
-  days = () => ({ today: DAY + 1, left: HOUR, run: { ...RUN, day: DAY + 1, ship: 'red_marlin' }, runs: [] });
+  setClock(t, game.gauntlet.daily.ends + 1);
+  days = tomorrow;
   game.startMatch();
   assert.equal(game.overlay, 'menu');
   await loaded(p);
@@ -315,33 +377,58 @@ test('once the day is over, "Try again" leads to the new day\'s run', async (t) 
   );
 });
 
-for (const [shows, back] of [
-  ['today', false],
-  ['the day before', true],
-] as const) {
-  test(`a menu that stays open on ${shows} moves on when the day ends`, async (t) => {
-    days = (day = DAY) => ({ today: DAY, left: HOUR, run: { ...RUN, day }, runs: [] });
-    const p = await openToday(),
-      { game } = p,
-      { daily } = game.gauntlet;
-    if (back) {
-      daily.go(-1);
-      await loaded(p);
-    }
-    asked = [];
-    p.tick(5);
-    assert.deepEqual(asked, [], 'the day is not over');
-    const ended = daily.ends + 1;
-    t.mock.method(Date, 'now', () => ended);
-    days = () => ({ today: DAY + 1, left: HOUR, run: { ...RUN, day: DAY + 1, ship: 'red_marlin' }, runs: [] });
-    p.tick(5);
-    await loaded(p);
-    assert.equal(asked.length, 1);
-    p.assertSays('players', 'Red Marlin', 'Everyone flies this ship today');
-    p.board().assertSays('leaderboard', `Today, ${dayName(DAY + 1)}`, 'Next run in 1 h');
-    p.assertSays('announcer', "Today's run: you fly the Red Marlin. The map: Iron Swarm, then ");
-  });
+/** An open menu, and a service that has today's run for every day. */
+async function openWithTheSameRunEveryDay(): Promise<BareGame> {
+  days = (day = DAY) => unlisted(day, DAY);
+  return openToday();
 }
+/** The same, looking back at the day before. */
+async function lookingBack(): Promise<BareGame> {
+  const p = await openWithTheSameRunEveryDay();
+  p.game.gauntlet.daily.go(-1);
+  await loaded(p);
+  return p;
+}
+/** The menu stays open as the day ends. */
+async function endTheDay(t: TestContext, p: BareGame): Promise<void> {
+  setClock(t, p.game.gauntlet.daily.ends + 1);
+  days = tomorrow;
+  asked = [];
+  p.tick(5);
+  await loaded(p);
+}
+function assertShowsTheNewDay(p: BareGame): void {
+  assert.equal(asked.length, 1);
+  p.assertSays('players', 'Red Marlin', 'Everyone flies this ship today');
+  p.board().assertSays('leaderboard', `Today, ${dayName(DAY + 1)}`, 'Next run in 1 h');
+  p.assertSays('announcer', "Today's run: you fly the Red Marlin. The map: Iron Swarm, then ");
+}
+
+test('an open menu asks nothing while the day lasts', async () => {
+  const p = await openWithTheSameRunEveryDay();
+  asked = [];
+  p.tick(5);
+  assert.deepEqual(asked, []);
+});
+
+test('an open menu that looks back asks nothing while the day lasts', async () => {
+  const p = await lookingBack();
+  asked = [];
+  p.tick(5);
+  assert.deepEqual(asked, []);
+});
+
+test('a menu that stays open on today moves on when the day ends', async (t) => {
+  const p = await openWithTheSameRunEveryDay();
+  await endTheDay(t, p);
+  assertShowsTheNewDay(p);
+});
+
+test('a menu that stays open on the day before moves on when the day ends', async (t) => {
+  const p = await lookingBack();
+  await endTheDay(t, p);
+  assertShowsTheNewDay(p);
+});
 
 /** An open menu as its day ends and the service answers with nonsense, an hour later. `times`: how often it asked. */
 async function downForAnHour(t: TestContext) {
@@ -427,43 +514,68 @@ test("a menu that does not show today's run asks nothing as a day ends", async (
   assert.deepEqual(asked, []);
 });
 
-test('a day that has gone leads back to today, and trouble with one day says nothing about another', async () => {
+/** The day before turns out to be gone: the service says so, and that it is the next day. */
+async function dayGone(): Promise<BareGame> {
   const p = await openToday(),
     { daily } = p.game.gauntlet;
-  days = (day = DAY + 1) => (day === DAY - 1 ? 400 : { today: DAY + 1, left: HOUR, run: { ...RUN, day }, runs: [] });
+  days = (day = DAY + 1) => (day === DAY - 1 ? 400 : unlisted(day, DAY + 1));
   daily.go(-1);
   await loaded(p);
-  assert.deepEqual([daily.day, daily.today, daily.down], [DAY + 1, DAY + 1, false]);
+  return p;
+}
+/** After that, that day was looked at again and could not be loaded. */
+async function dayFailed(): Promise<BareGame> {
+  const p = await dayGone();
   days = () => new Error('offline');
-  daily.go(-2);
+  p.game.gauntlet.daily.go(-2);
   await loaded(p);
-  p.board().assertSays('leaderboard', "can't be reached right now. Try again");
+  return p;
+}
+/** From today the player looks back at that day once more, and the service has not answered yet. */
+async function tryingTheDayAgain() {
+  const p = await dayFailed(),
+    { daily } = p.game.gauntlet;
   days = () => ({ today: DAY + 1, left: HOUR, run: null, runs: [] });
   daily.go(2);
   await loaded(p);
-  const { fetch } = globalThis;
-  let answer = () => {};
-  globalThis.fetch = async (...asks) => {
-    await new Promise<void>((resolve) => {
-      answer = resolve;
-    });
-    return fetch(...asks);
-  };
+  const say = holdDays();
   daily.go(-2);
   await answered();
-  p.board().assertSays('leaderboard', 'Loading…'); // (another try, which may do better)
-  answer();
+  return { p, say };
+}
+
+test('a day that has gone leads back to today', async () => {
+  const { daily } = (await dayGone()).game.gauntlet;
+  assert.deepEqual([daily.day, daily.today, daily.down], [DAY + 1, DAY + 1, false]);
+});
+
+test('a day that could not be loaded says so', async () => {
+  const p = await dayFailed();
+  p.board().assertSays('leaderboard', "can't be reached right now. Try again");
+});
+
+test('another try at a day that failed says that it is loading', async () => {
+  const { p } = await tryingTheDayAgain();
+  p.board().assertSays('leaderboard', 'Loading…');
+});
+
+test('a day that failed before is shown when another try gets it', async () => {
+  const { p, say } = await tryingTheDayAgain();
+  say(DAY - 1, { today: DAY + 1, left: HOUR, run: null, runs: [] });
   await loaded(p);
   p.board().assertSays('leaderboard', 'Nobody is on the list of that day');
 });
 
+/** The next day has begun, and the service answers only when it is asked for a day by its number. */
+function onlyEarlierDaysCanBeReached(): void {
+  days = (day) => (day === undefined ? new Error('offline') : unlisted(day, DAY + 1));
+}
+
 test("while today's run can't be loaded, the player is left alone with an earlier day", async (t) => {
   const p = await openToday(),
-    { daily } = p.game.gauntlet,
-    ended = daily.ends + 1;
-  t.mock.method(Date, 'now', () => ended);
-  days = (day) =>
-    day === undefined ? new Error('offline') : { today: DAY + 1, left: HOUR, run: { ...RUN, day }, runs: [] };
+    { daily } = p.game.gauntlet;
+  setClock(t, daily.ends + 1);
+  onlyEarlierDaysCanBeReached();
   daily.go(-1);
   await loaded(p);
   p.tick();
@@ -473,100 +585,104 @@ test("while today's run can't be loaded, the player is left alone with an earlie
   p.board().assertSays('leaderboard', 'Nobody is on the list of that day');
 });
 
-test('an answer that comes late changes nothing about the day on show, or about which day it is', async () => {
+/** The player looked back two days, one after the other, and the first answer has come, which says it is today. */
+async function firstAnswerIsLate() {
   const p = await openToday(),
     { daily } = p.game.gauntlet,
-    answers: ((today: number) => void)[] = [];
-  globalThis.fetch = async (at) => {
-    const day = Number(new URL(String(at)).searchParams.get('day') ?? DAY);
-    const today = await new Promise<number>((resolve) => {
-      answers.push(resolve);
-    });
-    return new Response(JSON.stringify({ today, left: HOUR, run: { ...RUN, day }, runs: [] }));
-  };
+    say = holdDays();
   daily.go(-1);
   await answered();
   daily.go(-1);
   await answered();
-  answers[0](DAY);
+  say(DAY - 1, unlisted(DAY - 1, DAY));
   await answered();
+  return { p, daily, say };
+}
+
+test('an answer that comes late changes nothing about the day on show', async () => {
+  const { daily } = await firstAnswerIsLate();
   assert.deepEqual([daily.day, daily.loading], [DAY - 2, true], 'still on the way');
-  answers[1](DAY - 1);
+});
+
+test('an answer that says it is an earlier day than was known is not believed about that', async () => {
+  const { p, daily, say } = await firstAnswerIsLate();
+  say(DAY - 2, unlisted(DAY - 2, DAY - 1));
   await loaded(p);
   assert.equal(daily.today, DAY, 'it does not become yesterday again');
 });
 
-test('an arrow pressed while the new day loads in the background is obeyed at once', async (t) => {
+/** The day ends while the menu looks back, and an hour later it asks for the new day again, with no answer yet. */
+async function newDayOnItsWay(t: TestContext) {
   const p = await openToday(),
-    { daily } = p.game.gauntlet,
-    answers = new Map<number, () => void>();
+    { daily } = p.game.gauntlet;
   daily.go(-1);
   await loaded(p);
   const ended = daily.ends + 1;
-  t.mock.method(Date, 'now', () => ended);
+  setClock(t, ended);
   days = () => new Error('offline');
   p.tick();
   await loaded(p);
   assert.equal(daily.down, true);
-  t.mock.method(Date, 'now', () => ended + HOUR);
-  globalThis.fetch = async (at) => {
-    const day = Number(new URL(String(at)).searchParams.get('day') ?? DAY + 1);
-    await new Promise<void>((resolve) => {
-      answers.set(day, resolve);
-    });
-    return new Response(JSON.stringify({ today: DAY + 1, left: HOUR, run: { ...RUN, day }, runs: [] }));
-  };
+  setClock(t, ended + HOUR);
+  const say = holdDays();
   p.tick();
   await answered();
+  return { p, daily, say };
+}
+
+test('an arrow pressed while the new day loads in the background is obeyed at once', async (t) => {
+  const { p, daily, say } = await newDayOnItsWay(t);
   daily.go(1);
   p.board().assertSays('leaderboard', dayName(DAY)); // (to today, which is loading already)
   daily.go(-2);
   await answered();
-  answers.get(DAY + 1)!();
+  say('today', unlisted(DAY + 1, DAY + 1));
   await answered();
   assert.deepEqual([daily.day, daily.down, daily.run?.day], [DAY - 2, false, DAY + 1]);
-  answers.get(DAY - 2)!();
+  say(DAY - 2, unlisted(DAY - 2, DAY + 1));
   await loaded(p);
   p.board().assertSays('leaderboard', dayName(DAY - 2));
 });
 
 test("today's run is seen when it comes, also after the day that was asked for later", async (t) => {
   const p = await openToday(),
-    { daily } = p.game.gauntlet,
-    ended = daily.ends + 1,
-    answers = new Map<string | null, () => void>();
-  t.mock.method(Date, 'now', () => ended);
-  globalThis.fetch = async (at) => {
-    const day = new URL(String(at)).searchParams.get('day');
-    await new Promise<void>((resolve) => {
-      answers.set(day, resolve);
-    });
-    return new Response(
-      JSON.stringify({ today: DAY + 1, left: HOUR, run: { ...RUN, day: Number(day ?? DAY + 1) }, runs: [] }),
-    );
-  };
+    { daily } = p.game.gauntlet;
+  setClock(t, daily.ends + 1);
+  const say = holdDays();
   p.tick();
   await answered();
   daily.go(-1);
   await answered();
-  answers.get(`${DAY - 1}`)!();
+  say(DAY - 1, unlisted(DAY - 1, DAY + 1));
   await loaded(p);
-  answers.get(null)!();
+  say('today', unlisted(DAY + 1, DAY + 1));
   await answered();
   p.assertSays('players', 'Nova Ascendant', 'Everyone flies this ship today');
   p.board().assertSays('leaderboard', dayName(DAY - 1));
 });
 
-test("deleted runs leave the day's list at once, and it is loaded again", async () => {
-  const p = await openToday(),
-    { game } = p;
+/** The run on today's list is known to be deleted. */
+async function shownRunGone(): Promise<BareGame> {
+  const p = await openToday();
   p.board().assertSays('leaderboard', 'Ann');
-  game.gauntlet.leaderboard.gone.add(SHOWN.id);
-  game.render();
-  p.board().assertNeverSays('leaderboard', 'Ann');
-  asked = [];
-  game.gauntlet.deleteSent();
+  p.game.gauntlet.leaderboard.gone.add(SHOWN.id);
+  p.game.render();
+  return p;
+}
+const deletionDone = async ({ game }: BareGame) => {
   while (game.gauntlet.leaderboard.deleting === 'deleting') await sleep(1);
+};
+
+test("deleted runs leave the day's list at once", async () => {
+  const p = await shownRunGone();
+  p.board().assertNeverSays('leaderboard', 'Ann');
+});
+
+test("the day's list is loaded again after runs are deleted", async () => {
+  const p = await shownRunGone();
+  asked = [];
+  p.game.gauntlet.deleteSent();
+  await deletionDone(p);
   await loaded(p);
   assert.deepEqual(
     asked.map((a) => a.url),
@@ -574,36 +690,47 @@ test("deleted runs leave the day's list at once, and it is loaded again", async 
   );
 });
 
-test("a run is given up as too old only when the service says so, whatever this device's clock says", async (t) => {
+/** From here the service answers whatever is sent to it with this error. */
+function refuseSends(error: string): void {
+  const { fetch } = globalThis;
+  globalThis.fetch = async (at, init) =>
+    init?.method === 'POST' ? new Response(JSON.stringify({ error })) : fetch(at, init);
+}
+/** A run of today was sent, by a device whose clock is a month ahead, and the service said it was full. */
+async function sentOnAWrongClock(t: TestContext) {
   const p = await openToday(),
     { leaderboard } = p.game.gauntlet,
     run: SentRun = { release: 'a'.repeat(40), ship: RUN.ship, seed: 9, picks: [], keys: 'AA==', points: 5, day: DAY };
-  const answers = globalThis.fetch,
-    wrong = Date.now() + 30 * 24 * HOUR;
-  t.mock.method(Date, 'now', () => wrong); // (this device's clock)
-  let said = '{"error":"full"}';
-  globalThis.fetch = async (at, init) => (init?.method === 'POST' ? new Response(said) : answers(at, init));
+  setClock(t, Date.now() + 30 * 24 * HOUR);
+  refuseSends('full');
   await leaderboard.send(run, 'Ann');
+  t.after(() => leaderboard.stop());
+  return { leaderboard, run };
+}
+
+test("a run is not given up as too old because this device's clock says so", async (t) => {
+  const { leaderboard, run } = await sentOnAWrongClock(t);
   assert.equal(leaderboard.sent.has(run), true);
-  said = '{"error":"day-over"}';
+});
+
+test('a run is given up as too old when the service says that its day is over', async (t) => {
+  const { leaderboard, run } = await sentOnAWrongClock(t);
+  refuseSends('day-over');
   await leaderboard.resend('Ann');
   assert.deepEqual([leaderboard.unsent.find(run)?.over, leaderboard.sent.has(run)], ['old', false]);
-  leaderboard.stop();
 });
 
 test('the secrets of daily runs are forgotten with their days, and the others are kept', async () => {
   const p = await openToday(),
     { game } = p,
     run = { release: 'a'.repeat(40), ship: RUN.ship, picks: [], keys: 'AA==', points: 5 };
-  for (const [seed, day] of [
-    [1, DAY - DAYS_KEPT],
-    [2, DAY - DAYS_KEPT + 1],
-    [3, undefined],
-  ] as const)
-    game.gauntlet.leaderboard.sent.secretOf({ ...run, seed, day });
+  const { sent } = game.gauntlet.leaderboard;
+  sent.secretOf({ ...run, seed: 1, day: DAY - DAYS_KEPT });
+  sent.secretOf({ ...run, seed: 2, day: DAY - DAYS_KEPT + 1 });
+  sent.secretOf({ ...run, seed: 3, day: undefined });
   await game.gauntlet.daily.loadToday();
   assert.deepEqual(
-    game.gauntlet.leaderboard.sent.read().map((s) => s.seed),
+    sent.read().map((s) => s.seed),
     [2, 3],
   );
 });
@@ -617,53 +744,90 @@ test("with tweaks that lack one of today's ships, the menu says that it is their
   p.assertSays('players', "Your tweaks take away some of today's ships");
 });
 
-test("a player's own key switches between the two, and the choice is remembered", async () => {
+/** Today's run was picked with the first player's own key. */
+async function pickedByKey() {
   const p = await openReleased(),
-    { game } = p,
-    { secondary, down } = game.config.controls.players[0];
-  const { ship } = game.picks[0];
+    { secondary, down } = p.game.config.controls.players[0];
   p.press(secondary);
+  return { p, game: p.game, secondary, down: down! };
+}
+
+test("a player's own key picks today's run", async () => {
+  const { game } = await pickedByKey();
   assert.equal(game.gauntlet.today, true);
-  p.press(down!);
-  assert.equal(game.picks[0].ship, ship, 'the ship list is out of sight');
-  assert.deepEqual(
-    [
-      game.localChoices.today,
-      parseLocalChoices(JSON.stringify(game.localChoices)).today,
-      parseLocalChoices('{"today":1}').today,
-    ],
-    [true, true, undefined],
-  );
+});
+
+test("with today's run picked, no key picks a ship from the list that is out of sight", async () => {
+  const { p, game, down } = await pickedByKey(),
+    { ship } = game.picks[0];
+  p.press(down);
+  assert.equal(game.picks[0].ship, ship);
+});
+
+test("that today's run was picked is remembered", async () => {
+  const { game } = await pickedByKey();
+  assert.deepEqual([game.localChoices.today, parseLocalChoices(JSON.stringify(game.localChoices)).today], [true, true]);
+});
+
+test("a remembered choice of today's run that makes no sense is left out", () => {
+  assert.equal(parseLocalChoices('{"today":1}').today, undefined);
+});
+
+test("the same key again goes back to a ship of one's own", async () => {
+  const { p, game, secondary } = await pickedByKey();
   p.press(secondary);
   assert.equal(game.gauntlet.today, false);
 });
 
-test('a service that says something else is not believed', () => {
-  const good = { today: DAY, left: 5, run: RUN, runs: [SHOWN] };
-  assert.deepEqual(readDay(good).run, RUN);
-  assert.equal(readDay({ ...good, run: null }).run, null);
-  for (const bad of [
-    null,
-    { runs: [] },
-    { ...good, left: -1 },
-    { ...good, runs: null },
-    { ...good, run: { ...RUN, opponents: [] } },
-    { ...good, run: { ...RUN, ship: 5 } },
-  ])
-    assert.throws(() => readDay(bad));
+const GOOD_DAY = { today: DAY, left: 5, run: RUN, runs: [SHOWN] };
+
+test('what a service says of a day is believed', () => assert.deepEqual(readDay(GOOD_DAY).run, RUN));
+
+test('a service may have no run for a day', () => assert.equal(readDay({ ...GOOD_DAY, run: null }).run, null));
+
+for (const [what, bad] of [
+  ['nothing', null],
+  ['only a list', { runs: [] }],
+  ['a day with less than no time left', { ...GOOD_DAY, left: -1 }],
+  ['a day with no list', { ...GOOD_DAY, runs: null }],
+  ['a run with no opponents', { ...GOOD_DAY, run: { ...RUN, opponents: [] } }],
+  ['a run whose ship is a number', { ...GOOD_DAY, run: { ...RUN, ship: 5 } }],
+] as const) {
+  test(`a service that says ${what} is not believed`, () => assert.throws(() => readDay(bad)));
+}
+
+const dayRun = (at: number, points: number) => ({
+  at,
+  ship: RUN.ship,
+  points,
+  won: 1,
+  of: 8,
+  upgrades: [],
+  repairs: 0,
+});
+/** Runs of as many days as are kept: two of the first day, and one of each day after. */
+function runsOfAllKeptDays(): ReturnType<typeof saveDayRun> {
+  let all = saveDayRun(1, dayRun(1, 10), []);
+  all = saveDayRun(1, dayRun(2, 20), all);
+  for (let day = 2; day <= DAYS_KEPT; day++) all = saveDayRun(day, dayRun(day * 10, 5), all);
+  return all;
+}
+
+test('the browser keeps the runs of a day, the best first', () => {
+  const all = runsOfAllKeptDays();
+  assert.deepEqual([all.length, all.at(-1)!.runs.map((r) => r.points)], [DAYS_KEPT, [20, 10]]);
 });
 
-test('the browser keeps its runs of the last days, and what makes no sense is left out', () => {
-  const run = (at: number, points: number) => ({ at, ship: RUN.ship, points, won: 1, of: 8, upgrades: [], repairs: 0 });
-  let all = saveDayRun(1, run(1, 10), []);
-  all = saveDayRun(1, run(2, 20), all);
-  for (let day = 2; day <= DAYS_KEPT; day++) all = saveDayRun(day, run(day * 10, 5), all);
-  assert.deepEqual([all.length, all.at(-1)!.runs.map((r) => r.points)], [DAYS_KEPT, [20, 10]]);
-  all = saveDayRun(DAYS_KEPT + 1, run(99, 5), all);
+test('a run of one day more than are kept pushes out the oldest day', () => {
+  const all = saveDayRun(DAYS_KEPT + 1, dayRun(99, 5), runsOfAllKeptDays());
   assert.deepEqual([all.length, all.at(-1)!.day], [DAYS_KEPT, 2]);
-  assert.deepEqual(parseDayRuns('[{"day":"x"},null,{"day":3,"runs":5}]'), [{ day: 3, runs: [] }]);
-  assert.deepEqual(loadDayRuns().length <= DAYS_KEPT, true);
 });
+
+test('saved days that make no sense are left out', () => {
+  assert.deepEqual(parseDayRuns('[{"day":"x"},null,{"day":3,"runs":5}]'), [{ day: 3, runs: [] }]);
+});
+
+test('no more days are loaded than are kept', () => assert.deepEqual(loadDayRuns().length <= DAYS_KEPT, true));
 
 test('the result of a daily run says where it would stand today', async () => {
   const p = await openToday(1);

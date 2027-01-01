@@ -38,27 +38,31 @@ test('a run of two at one keyboard comes to the same when it is played again', a
   comesToTheSame(config, coop.run!, coop.toSend);
 });
 
+type Room = Awaited<ReturnType<typeof openOnline>>['r'];
+
+/** What the host does while an online run is flown: pauses in the first fight, and goes on a second later. */
+const pauseInTheFirstFight = (r: Room) => (fight: number, frame: number) => {
+  const { hostTicks } = r.host.online!;
+  if (fight === 1 && frame === 90) hostTicks!.request = 'pause';
+  if (fight === 1 && frame === 150) hostTicks!.request = 'resume';
+};
+
+/** The guest is lost in the middle of the first fight, and the host carries on alone. */
+const loseTheGuestInTheFirstFight = (r: Room) => (fight: number, frame: number) => {
+  if (fight !== 1 || frame !== 90) return;
+  r.hostLink.drop();
+  r.host.online!.gauntlet.carryOn();
+};
+
 test('an online run comes to the same when it is played again, pauses and all', async () => {
   const { r, game } = await openOnline(2);
-  flyOnlineRun(r, {
-    at: (fight, frame) => {
-      const { hostTicks } = r.host.online!;
-      if (fight === 1 && frame === 90) hostTicks!.request = 'pause';
-      if (fight === 1 && frame === 150) hostTicks!.request = 'resume';
-    },
-  });
+  flyOnlineRun(r, { at: pauseInTheFirstFight(r) });
   comesToTheSame(game.config, game.coop.run!, game.coop.toSend);
 });
 
 test('an online run comes to the same whose guest was lost in the middle of a fight', async () => {
   const { r, game } = await openOnline(2);
-  flyOnlineRun(r, {
-    at: (fight, frame) => {
-      if (fight !== 1 || frame !== 90) return;
-      r.hostLink.drop();
-      game.online!.gauntlet.carryOn();
-    },
-  });
+  flyOnlineRun(r, { at: loseTheGuestInTheFirstFight(r) });
   assert.equal(game.coop.run!.over, true);
   comesToTheSame(game.config, game.coop.run!, game.coop.toSend);
 });

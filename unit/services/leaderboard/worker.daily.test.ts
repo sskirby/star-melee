@@ -10,6 +10,7 @@ import { KeyLog } from '../../../src/replay/run-keys.ts';
 import { SEASON, type SentRun, type ShownRun } from '../../../src/leaderboard/sent-run.ts';
 import { leaderboardDatabase } from '../fakes/d1.ts';
 import { readJson } from '../../support/helpers.ts';
+import { addRuns } from './worker.set-up.ts';
 
 const HOUR = 60 * 60_000,
   NOON = Date.UTC(2026, 11, 24, 17),
@@ -94,17 +95,27 @@ test('the service knows every ship and fight there is', () => {
   );
 });
 
-/** Ask for the run on 20 days running, hand each to `check`, and see that it is still the same in the day's last hour. */
-async function twentyDays(t: TestContext, check: (run: DayRun) => void): Promise<void> {
-  const s = service(t);
+/** The run of each of 20 days running, as it was first asked for (`runs`) and in the day's last hour. */
+async function twentyDays(t: TestContext): Promise<{ runs: DayRun[]; inTheLastHour: DayRun[] }> {
+  const s = service(t),
+    runs: DayRun[] = [],
+    inTheLastHour: DayRun[] = [];
   for (let i = 0; i < 20; i++) {
-    const { run } = await s.day();
-    check(run!);
+    runs.push((await s.day()).run!);
     t.mock.timers.setTime(NOON + 11 * HOUR + i * 24 * HOUR);
-    assert.deepEqual((await s.day()).run, run, 'to its last hour');
+    inTheLastHour.push((await s.day()).run!);
     t.mock.timers.setTime(NOON + (i + 1) * 24 * HOUR);
   }
+  return { runs, inTheLastHour };
 }
+
+/** The ships that come in this run with a score that is not in the range of their fight. */
+const outOfRange = ({ opponents }: DayRun) =>
+  opponents.filter((id, fight) => {
+    const { score } = SHIPS.find((x) => x.id === id)!,
+      [min, max] = FIGHTS[fight].score;
+    return score < min || score > max;
+  });
 
 test('everyone who asks gets the same run, also when several ask first', async (t) => {
   const s = service(t),
@@ -118,23 +129,26 @@ test('an answer says which day it is, and how long it has left', async (t) => {
   assert.deepEqual([today, left], [TODAY, 12 * HOUR]);
 });
 
-test("every day's run has another ship against each fight, with a score in its range", async (t) => {
-  await twentyDays(t, ({ ship, opponents }) => {
-    assert.equal(new Set([ship, ...opponents]).size, 1 + FIGHTS.length);
-    opponents.forEach((id, n) => {
-      const { score } = SHIPS.find((x) => x.id === id)!,
-        [min, max] = FIGHTS[n].score;
-      assert.ok(score >= min && score <= max);
-    });
-  });
+test("a day's run is the same to its last hour", async (t) => {
+  const { runs, inTheLastHour } = await twentyDays(t);
+  assert.deepEqual(inTheLastHour, runs);
+});
+
+test("every day's run has another ship against each fight", async (t) => {
+  const { runs } = await twentyDays(t),
+    different = runs.map((r) => new Set([r.ship, ...r.opponents]).size);
+  assert.deepEqual(different, Array(20).fill(1 + FIGHTS.length));
+});
+
+test("each ship that comes in a day's run has a score in the range of its fight", async (t) => {
+  const { runs } = await twentyDays(t);
+  assert.deepEqual(runs.flatMap(outOfRange), []);
 });
 
 test('no ship is flown twice in a week', async (t) => {
-  const flown: string[] = [];
-  await twentyDays(t, ({ ship }) => {
-    assert.ok(!flown.slice(-DAYS_KEPT + 1).includes(ship), ship);
-    flown.push(ship);
-  });
+  const flown = (await twentyDays(t)).runs.map((r) => r.ship),
+    again = flown.filter((ship, day) => flown.slice(Math.max(0, day - DAYS_KEPT + 1), day).includes(ship));
+  assert.deepEqual(again, []);
 });
 
 test('an answer about today is not kept past its end', async (t) => {
@@ -230,12 +244,16 @@ test('a run sent again, as after an answer that got lost, is taken and stored on
   assert.equal(await stored(s), 1);
 });
 
-test('nobody else can send a run that was sent, with its seed or another', async (t) => {
-  const s = await annSent(t);
-  for (const seed of [1001, 1000])
-    assert.deepEqual((await s.fly('Thief', 100, s.today, { keys: s.keys, seed })).body.error, 'sent-before');
-  assert.equal(await stored(s), 1);
-});
+for (const [what, seed] of [
+  ['with its seed', 1000],
+  ['with another seed', 1001],
+] as const) {
+  test(`nobody else can send a run that was sent, ${what}`, async (t) => {
+    const s = await annSent(t);
+    assert.equal((await s.fly('Thief', 100, s.today, { keys: s.keys, seed })).body.error, 'sent-before');
+    assert.equal(await stored(s), 1);
+  });
+}
 
 test("a try with another ship than the day's is not a run", async (t) => {
   const s = await annSent(t),
@@ -243,19 +261,27 @@ test("a try with another ship than the day's is not a run", async (t) => {
   assert.equal((await s.fly('Ann', 100, s.today, { ship })).body.error, 'not-a-run');
 });
 
-test('a run sent for another day than its own is refused, as that day is over', async (t) => {
-  const s = await annSent(t);
-  for (const day of [TODAY + 1, TODAY - 1]) {
-    const { status, body } = await s.fly('Ann', 100, s.today, { day });
+for (const [what, day] of [
+  ['the day after', TODAY + 1],
+  ['the day before', TODAY - 1],
+] as const) {
+  test(`a run sent for ${what} its own is refused, as that day is over`, async (t) => {
+    const s = await annSent(t),
+      { status, body } = await s.fly('Ann', 100, s.today, { day });
     assert.deepEqual([status, body.error], [410, 'day-over']);
-  }
-});
+  });
+}
 
-test('only a day of the week that is kept can be asked for', async (t) => {
-  const s = service(t);
-  for (const day of ['x', TODAY + 1, TODAY - DAYS_KEPT, 1.5])
-    assert.equal((await s.ask(`/daily?day=${day}`)).status, 400, `${day}`);
-});
+for (const [what, day] of [
+  ['what is no day', 'x'],
+  ['tomorrow', TODAY + 1],
+  ['a day that is no longer kept', TODAY - DAYS_KEPT],
+  ['half a day', 1.5],
+] as const) {
+  test(`the list of ${what} cannot be asked for`, async (t) => {
+    assert.equal((await service(t).ask(`/daily?day=${day}`)).status, 400);
+  });
+}
 
 test('a day on which nobody came has no run', async (t) => {
   assert.deepEqual((await service(t).day(TODAY - 1)).run, null);
@@ -300,7 +326,7 @@ test('a run that an old copy of the game sent without its day is not taken for t
   assert.equal((await s.fly('Ann', 100, today, run)).body.error, 'sent-before');
 });
 
-test("each day's list is kept apart, and the list of all runs reads no daily ones", async (t) => {
+test("each day's list is kept apart from the others and from the list of all runs", async (t) => {
   const s = service(t),
     list = async (at: string) => ((await s.ask(at, undefined, s.db)).body as unknown as Day).runs.map((r) => r.name);
   await s.fly('Ann', 100, await s.day());
@@ -311,21 +337,23 @@ test("each day's list is kept apart, and the list of all runs reads no daily one
     [await list('/daily'), await list(`/daily?day=${TODAY}`), await list('/daily'), await list(`?season=${SEASON}`)],
     [['Bo'], ['Ann'], ['Bo'], []],
   );
-  const plan = async (sql: string) => (await s.query(`EXPLAIN QUERY PLAN ${sql}`)).map((r) => r.detail).join();
+});
+
+/** How the database goes about a query. */
+const plan = async (s: ReturnType<typeof service>, sql: string) =>
+  (await s.query(`EXPLAIN QUERY PLAN ${sql}`)).map((r) => r.detail).join();
+
+test('the list of all runs reads no daily ones', async (t) => {
+  const s = service(t);
   const shown = `SELECT id FROM runs WHERE status = 'shown' AND season = 1 AND day IS NULL AND partner IS NULL`;
   assert.match(
-    await plan(`${shown} ORDER BY points DESC, id`),
+    await plan(s, `${shown} ORDER BY points DESC, id`),
     /USING .*INDEX runs_shown \(status=\? AND season=\?\)$/,
   );
   assert.match(
-    await plan(`${shown} AND balance = 1 ORDER BY points DESC, id`),
+    await plan(s, `${shown} AND balance = 1 ORDER BY points DESC, id`),
     /USING .*INDEX runs_shown_by_balance \([^)]*\)$/,
   );
-  for (const status of ['unchecked', 'failed'])
-    assert.ok(
-      (await plan(`SELECT COUNT(*) FROM runs WHERE status = '${status}'`)).startsWith('SEARCH '),
-      'nor does counting the runs that wait read them all',
-    );
   assert.equal(
     (
       await s.query(
@@ -336,42 +364,62 @@ test("each day's list is kept apart, and the list of all runs reads no daily one
   );
 });
 
-test('only a week of daily runs is kept, and every other run stays', async (t) => {
+for (const status of ['unchecked', 'failed']) {
+  test(`counting the ${status} runs does not read them all`, async (t) => {
+    const detail = await plan(service(t), `SELECT COUNT(*) FROM runs WHERE status = '${status}'`);
+    assert.ok(detail.startsWith('SEARCH '), detail);
+  });
+}
+
+/** Ann has sent a try at today's run, and a run of their own, which is of no day. */
+async function annToday(t: TestContext) {
   const s = service(t),
     first = await s.day();
   await s.fly('Ann', 100, first);
-  const own = { ...first, run: { ...first.run!, day: undefined as unknown as number } };
-  await s.fly('Ann', 100, own);
-  const left = async () => [
-    (await s.query('SELECT id FROM runs')).length,
-    (await s.query('SELECT day FROM days')).length,
-  ];
-  t.mock.timers.setTime(NOON + 6 * 24 * HOUR);
-  await s.timer(NOON + 6 * 24 * HOUR);
-  assert.deepEqual(await left(), [2, 1]);
+  await s.fly('Ann', 100, first, { day: undefined });
+  return { ...s, first };
+}
+/** So many days go by. */
+const daysGoBy = (t: TestContext, days: number) => t.mock.timers.setTime(NOON + days * 24 * HOUR);
+
+test('a daily run is kept for a week, and can be seen until its last day', async (t) => {
+  const s = await annToday(t);
+  daysGoBy(t, 6);
+  await s.timer(Date.now());
+  assert.equal((await s.query('SELECT id FROM runs')).length, 2);
+  assert.equal((await s.query('SELECT day FROM days')).length, 1);
   assert.equal((await s.day(TODAY)).runs.length, 1, 'the last day it can be seen');
-  t.mock.timers.setTime(NOON + 7 * 24 * HOUR);
-  assert.equal((await s.ask(`/daily?day=${TODAY}`)).status, 400);
-  assert.equal((await s.fly('Ann', 100, first)).body.error, 'day-over');
-  await s.timer(NOON + 7 * 24 * HOUR);
-  assert.deepEqual(
-    [
-      (await s.query('SELECT day FROM runs')).map((r) => r.day),
-      (await s.query('SELECT day FROM days WHERE day = ?', TODAY)).length,
-    ],
-    [[null], 0],
-  );
 });
 
-test('once a day, runs over 30 days old go unless they are among the best 500 of their season or of its newest balance version', async (t) => {
+test('a week on, a day can be neither looked at nor sent to', async (t) => {
+  const s = await annToday(t);
+  daysGoBy(t, 7);
+  assert.equal((await s.ask(`/daily?day=${TODAY}`)).status, 400);
+  assert.equal((await s.fly('Ann', 100, s.first)).body.error, 'day-over');
+});
+
+test('a week on, the daily run and its day are deleted, and every other run stays', async (t) => {
+  const s = await annToday(t);
+  daysGoBy(t, 7);
+  await s.timer(Date.now());
+  assert.deepEqual(
+    (await s.query('SELECT day FROM runs')).map((r) => r.day),
+    [null],
+  );
+  assert.equal((await s.query('SELECT day FROM days WHERE day = ?', TODAY)).length, 0);
+});
+
+const DAY = 24 * HOUR,
+  MIDNIGHT = Date.UTC(2027, 1, 1);
+/** Runs of every kind, most of them over 30 days old. `left`: how many of each kind there are. */
+async function monthsOfRuns(t: TestContext) {
   const s = service(t),
-    DAY = 24 * HOUR,
-    MIDNIGHT = Date.UTC(2027, 1, 1),
     old = MIDNIGHT - 31 * DAY;
+  /** `points`: of the run with this seed. */
   const add = (
     what: string,
     count: number,
-    points: string,
+    points: (seed: number) => number,
     {
       balance = 1 as number | null,
       season = SEASON as number | null,
@@ -380,48 +428,62 @@ test('once a day, runs over 30 days old go unless they are among the best 500 of
       day = null as number | null,
     } = {},
   ) =>
-    s.query(
-      `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ${count})
-    INSERT INTO runs (status, name, release, ship, seed, picks, keys, points, sent_at, season, won, of, upgrades, repairs, balance, day) SELECT ?, ?, '', ?, i, '[]', 'k' || i, ${points}, ?, ?, 1, 8, '[]', 0, ?, ? FROM n`,
-      status,
-      what,
-      what,
-      sent,
-      season,
-      balance,
-      day,
-    );
+    addRuns(s.query, 1, count, (seed) => ({
+      ...{ status, name: what, ship: what, keys: `k${seed}`, season, won: 1, of: 8, upgrades: '[]', repairs: 0 },
+      ...{ balance, day },
+      points: points(seed),
+      sent_at: sent,
+    }));
   const left = async () =>
     Object.fromEntries((await s.query('SELECT name, COUNT(*) AS n FROM runs GROUP BY name')).map((r) => [r.name, r.n]));
-  await add('best', 450, '9000 + i', { balance: 1 });
-  await add('tied', 100, '8000', { balance: 2 }); // the first 50 of them are in the best 500
-  await add('newest', 600, '100 + i', { balance: 3 });
-  await add('unknown version', 5, '50', { balance: null });
-  await add('recent', 20, '1', { sent: MIDNIGHT - 29 * DAY });
-  await add('another season', 510, '1', { season: SEASON + 1, balance: 9 });
-  await add('another season, old version', 30, '0', { season: SEASON + 1, balance: 8 });
+  await add('best', 450, (i) => 9000 + i, { balance: 1 });
+  await add('tied', 100, () => 8000, { balance: 2 }); // the first 50 of them are in the best 500
+  await add('newest', 600, (i) => 100 + i, { balance: 3 });
+  await add('unknown version', 5, () => 50, { balance: null });
+  await add('recent', 20, () => 1, { sent: MIDNIGHT - 29 * DAY });
+  await add('another season', 510, () => 1, { season: SEASON + 1, balance: 9 });
+  await add('another season, old version', 30, () => 0, { season: SEASON + 1, balance: 8 });
   for (const status of ['failed', 'removed', 'deleted', 'unchecked'])
-    await add(status, 3, '0', { status, season: null, balance: null });
-  await add('daily', 3, '0', { day: dayAt(MIDNIGHT) });
-  const before = await left();
-  await s.timer(MIDNIGHT + HOUR);
-  assert.deepEqual(await left(), before, 'not every hour');
+    await add(status, 3, () => 0, { status, season: null, balance: null });
+  await add('daily', 3, () => 0, { day: dayAt(MIDNIGHT) });
+  return { ...s, left };
+}
+
+/** The timer has gone off at midnight. `before`: how many of each kind there were. */
+async function tidiedMonths(t: TestContext) {
+  const s = await monthsOfRuns(t),
+    before = await s.left();
   await s.timer(MIDNIGHT);
   const { 'unknown version': _, 'another season, old version': __, ...others } = before;
-  const after = { ...others, tied: 50, newest: 500, 'another season': 500 };
-  assert.deepEqual(await left(), after);
-  assert.deepEqual(
-    (await s.query(`SELECT MAX(seed) AS last FROM runs WHERE name = 'tied'`))[0].last,
-    50,
-    'of equals, those that came first stay',
-  );
-  assert.deepEqual(
-    (await s.query(`SELECT MIN(points) AS least FROM runs WHERE name = 'newest'`))[0].least,
-    201,
-    'the best stay',
-  );
+  return { ...s, before, after: { ...others, tied: 50, newest: 500, 'another season': 500 } };
+}
+
+test('runs that no list has are not looked for every hour, only once a day', async (t) => {
+  const s = await monthsOfRuns(t),
+    before = await s.left();
+  await s.timer(MIDNIGHT + HOUR);
+  assert.deepEqual(await s.left(), before);
+});
+
+test('once a day, runs over 30 days old go unless they are among the best 500 of their season or of its newest balance version', async (t) => {
+  const s = await tidiedMonths(t);
+  assert.deepEqual(await s.left(), s.after);
+});
+
+test('of old runs with the same points, those that came first stay', async (t) => {
+  const s = await tidiedMonths(t);
+  assert.equal((await s.query(`SELECT MAX(seed) AS last FROM runs WHERE name = 'tied'`))[0].last, 50);
+});
+
+test('of old runs of one balance version, the best stay', async (t) => {
+  const s = await tidiedMonths(t);
+  assert.equal((await s.query(`SELECT MIN(points) AS least FROM runs WHERE name = 'newest'`))[0].least, 201);
+});
+
+test('nothing more goes the next day', async (t) => {
+  const s = await tidiedMonths(t);
   await s.timer(MIDNIGHT + DAY);
-  assert.deepEqual(await left(), after, 'nothing more goes the next day');
+  assert.deepEqual(await s.left(), s.after);
 });
 
 test('a player can delete daily runs, one after another', async (t) => {

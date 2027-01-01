@@ -1,5 +1,17 @@
 // The gauntlet's screens in a browser: buttons, focus, layout and touch. (A run's flow: integration/gauntlet/run.test.ts; its rules: unit/src/gauntlet/gauntlet.test.ts.)
-import { test, expect, noPixels, openGame, waitForGame } from '../support/fixtures.ts';
+import {
+  test,
+  expect,
+  gameState,
+  middleOf,
+  noPixels,
+  openGame,
+  press,
+  spill,
+  tick,
+  waitForGame,
+} from '../support/fixtures.ts';
+import { fingersOn } from '../support/fingers.ts';
 import type { Locator, Page } from '@playwright/test';
 import { hashOf, MARK_LENGTH, SEASON } from '../../src/leaderboard/sent-run.ts';
 import { loadConfig } from '../../src/config/config.ts';
@@ -9,29 +21,21 @@ import { readJson } from '../../unit/support/read-json.ts';
 test.use({ viewport: { width: 1400, height: 900 } });
 test.beforeEach(({ page }) => noPixels(page));
 
-const tick = (page: Page, n = 1) =>
-  page.evaluate((n) => {
-    const k = window.starMelee;
-    k.setRendering(false);
-    for (let i = 0; i < n; i++) k.tick(1 / 60);
-  }, n);
-const press = async (page: Page, key: string) => {
-  await page.keyboard.press(key);
-  await tick(page);
-};
-const state = (page: Page) => page.evaluate(() => window.starMelee.state);
-/** End the fight: player i's ship is destroyed, or both, the other left with this much crew. */
-const destroy = async (page: Page, i: number, left = 5, both = false) => {
-  await page.evaluate(
-    ([i, left, both]) => {
-      const w = window.starMelee.world!;
-      w.ships[1 - i].crew = left;
-      w.ships[1 - i].invuln = both ? 0 : 99; // (from whatever is flying about)
-      for (const ship of both ? w.ships : [w.ships[i]]) w.damageShip(ship, 999);
-    },
-    [i, left, both] as const,
-  );
+/** The fight is over: the ship of `loser` is destroyed, and the other is left with 5 crew. */
+const endFight = async (page: Page, loser: 0 | 1) => {
+  await page.evaluate((loser) => {
+    const w = window.starMelee.world!,
+      winner = w.ships[1 - loser];
+    winner.crew = 5;
+    winner.invuln = 99; // (from whatever is flying about)
+    w.damageShip(w.ships[loser], 999);
+  }, loser);
   await tick(page, 230); // (a second longer than it takes the choice to come up, which clicks have to wait)
+};
+const winFight = (page: Page) => endFight(page, 1);
+const loseFight = (page: Page) => endFight(page, 0);
+const pressTimes = async (page: Page, key: string, times: number) => {
+  for (let i = 0; i < times; i++) await press(page, key);
 };
 const openGauntlet = async (page: Page) => {
   await openGame(page);
@@ -81,18 +85,29 @@ const enterTwice = async (page: Page, button: Locator) => {
   expect(await at()).toEqual(before);
 };
 const offers = (page: Page) => page.locator('#gauntlet-between .offers button');
+/** What the leaderboard's service answers has to say for a page of another address to read it. */
+const ANYONE = { 'access-control-allow-origin': '*' };
+/** A run of the gauntlet as it is sent. */
+const aRun = (seed: number) => ({
+  release: 'a'.repeat(40),
+  ship: 'talon_interceptor',
+  seed,
+  picks: [0],
+  keys: 'AAAA',
+  points: 9,
+});
 
 test('Enter on a way that has the focus flies there, and Space only highlights it', async ({ page }) => {
   await openGauntlet(page);
   await page.locator('#btn-fight').click();
   await tick(page);
-  await destroy(page, 1);
+  await winFight(page);
   await offers(page).nth(1).click();
   const way = page.locator('#gauntlet-between .ways button').nth(1);
   await way.focus();
   await page.keyboard.press('Space');
   await tick(page);
-  expect(await state(page)).toBe('between');
+  expect(await gameState(page)).toBe('between');
   await way.focus();
   await page.keyboard.press('Enter');
   await tick(page, 2);
@@ -105,72 +120,81 @@ test('Enter on a way that has the focus flies there, and Space only highlights i
 test('a run by mouse: pick a ship, win, take an upgrade and a way, lose, and see what was picked on the list, now and after a reload', async ({
   page,
 }) => {
-  await openGauntlet(page);
-  await page.locator('#btn-fight').click();
-  await tick(page);
-  await expect(page.locator('#run-line')).toHaveText('Stop 1 of 8 · 0 points');
-  await destroy(page, 1);
-  const name = await offers(page).nth(1).locator('span').first().textContent();
-  await offers(page).nth(1).click();
-  await page.locator('#gauntlet-between .ways button').nth(1).click();
-  await tick(page);
-  expect(await state(page)).toBe('between'); // (that only highlights it)
-  await expect(page.locator('#gauntlet-between .ways button').nth(1)).toHaveClass(/\bsel\b/);
-  await page.locator('#btn-fly').click();
-  expect(await state(page)).toBe('playing');
-  await destroy(page, 0);
   const runs = page.locator('.best-runs li'),
     picks = page.locator('.best-runs .picks');
-  await expect(picks).toHaveText(name!); // the run just played shows them at once
-  await page.locator('#btn-menu').click();
-  await openBoard(page);
-  await expect(runs).toHaveCount(1);
-  await expect(picks).toHaveCount(0);
-  await runs.getByRole('button', { name: 'Talon Interceptor' }).click();
-  await expect(picks).toHaveText(name!);
-  await press(page, 'Enter'); // closes the leaderboard: a click leaves no focus on the list
-  await expect(page.locator('#leaderboard')).toHaveCount(0);
-  await page.locator('#btn-fight').click();
-  await tick(page);
-  expect(await state(page)).toBe('playing');
-  await page.reload();
-  await waitForGame(page);
-  await openBoard(page);
-  await runs.getByRole('button').click();
-  await expect(picks).toHaveText(name!);
-  await runs.getByRole('button').click();
-  await expect(picks).toHaveCount(0);
+  let name = '';
+  await test.step('win a fight, take an upgrade and a way', async () => {
+    await openGauntlet(page);
+    await page.locator('#btn-fight').click();
+    await tick(page);
+    await expect(page.locator('#run-line')).toHaveText('Stop 1 of 8 · 0 points');
+    await winFight(page);
+    name = (await offers(page).nth(1).locator('span').first().textContent())!;
+    await offers(page).nth(1).click();
+    await page.locator('#gauntlet-between .ways button').nth(1).click();
+    await tick(page);
+    expect(await gameState(page)).toBe('between'); // (that only highlights it)
+    await expect(page.locator('#gauntlet-between .ways button').nth(1)).toHaveClass(/\bsel\b/);
+    await page.locator('#btn-fly').click();
+    expect(await gameState(page)).toBe('playing');
+  });
+  await test.step('lose, and see what was picked', async () => {
+    await loseFight(page);
+    await expect(picks).toHaveText(name); // the run just played shows them at once
+    await page.locator('#btn-menu').click();
+    await openBoard(page);
+    await expect(runs).toHaveCount(1);
+    await expect(picks).toHaveCount(0);
+    await runs.getByRole('button', { name: 'Talon Interceptor' }).click();
+    await expect(picks).toHaveText(name);
+    await press(page, 'Enter'); // closes the leaderboard: a click leaves no focus on the list
+    await expect(page.locator('#leaderboard')).toHaveCount(0);
+    await page.locator('#btn-fight').click();
+    await tick(page);
+    expect(await gameState(page)).toBe('playing');
+  });
+  await test.step('after a reload it is still there', async () => {
+    await page.reload();
+    await waitForGame(page);
+    await openBoard(page);
+    await runs.getByRole('button').click();
+    await expect(picks).toHaveText(name);
+    await runs.getByRole('button').click();
+    await expect(picks).toHaveCount(0);
+  });
 });
 
-for (const [where, viewport, hasTouch] of [
-  ['a full list', { width: 960, height: 640 }, false],
-  ["a small phone's panel", { width: 568, height: 320 }, true],
+/** This browser has ten runs of its own, each with more upgrades than fit on its line. */
+const saveTenBestRuns = (page: Page) =>
+  page.addInitScript(() =>
+    localStorage.setItem(
+      'starMelee.gauntlet',
+      JSON.stringify(
+        Array.from({ length: 10 }, (_, i) => ({
+          at: i,
+          ship: 'talon_interceptor',
+          points: 900 - i,
+          won: 7,
+          of: 8,
+          upgrades: ['reactor', 'gyros', 'engine', 'armor', 'stripped', 'bunks'],
+          repairs: 1,
+        })),
+      ),
+    ),
+  );
+for (const [where, viewport, hasTouch, open] of [
+  ['a full list', { width: 960, height: 640 }, false, (run: Locator) => run.click()],
+  ["a small phone's panel", { width: 568, height: 320 }, true, (run: Locator) => run.tap()],
 ] as const) {
   test.describe(where, () => {
     test.use({ viewport, hasTouch, isMobile: hasTouch });
 
     test('a run opened at the bottom scrolls into sight', async ({ page }) => {
-      await page.addInitScript(() =>
-        localStorage.setItem(
-          'starMelee.gauntlet',
-          JSON.stringify(
-            Array.from({ length: 10 }, (_, i) => ({
-              at: i,
-              ship: 'talon_interceptor',
-              points: 900 - i,
-              won: 7,
-              of: 8,
-              upgrades: ['reactor', 'gyros', 'engine', 'armor', 'stripped', 'bunks'],
-              repairs: 1,
-            })),
-          ),
-        ),
-      );
+      await saveTenBestRuns(page);
       await openGame(page);
       await page.evaluate(() => window.starMelee.setMode('gauntlet'));
       await openBoard(page);
-      const last = page.locator('.best-runs li').last().getByRole('button');
-      await (hasTouch ? last.tap() : last.click());
+      await open(page.locator('.best-runs li').last().getByRole('button'));
       await expect(page.locator('.best-runs .picks')).toBeInViewport({ ratio: 1 });
     });
   });
@@ -212,10 +236,18 @@ const answerDaily = async (page: Page, more: object = {}) => {
     };
     return route.fulfill({
       json: { today: DAY, left: 3_600_000, run: { day, seed: 3, ship, opponents, ...two }, runs: [run] },
-      headers: { 'access-control-allow-origin': '*' },
+      headers: ANYONE,
     });
   });
 };
+/** This browser sent a run of this ship with this secret, which arrived. */
+const hasSent = (page: Page, ship: string, secret: string) =>
+  page.addInitScript((sent) => localStorage.setItem('starMelee.sentRuns', JSON.stringify([sent])), {
+    ship,
+    seed: 1,
+    secret,
+    arrived: true,
+  });
 
 test('from the list of the day before to the settings for another name, and back to the same line', async ({
   page,
@@ -223,14 +255,7 @@ test('from the list of the day before to the settings for another name, and back
   const secret = '1'.repeat(32),
     mark = (await hashOf(secret)).slice(0, MARK_LENGTH);
   await answerDaily(page, { mark, standIn: true });
-  await page.addInitScript(
-    (secret) =>
-      localStorage.setItem(
-        'starMelee.sentRuns',
-        JSON.stringify([{ ship: 'iron_swarm', seed: 1, secret, arrived: true }]),
-      ),
-    secret,
-  );
+  await hasSent(page, 'iron_swarm', secret);
   await openGauntlet(page);
   await pickRun(page, "Today's run");
   await openBoard(page);
@@ -264,7 +289,7 @@ test("today's run by mouse: see who comes and the list of the day and of the day
     'chrome_raider',
     'formic_breaker',
   ]);
-  await destroy(page, 0);
+  await loseFight(page);
   await page.locator('#btn-menu').click();
   await pickRun(page, 'Custom run');
   await expect(page.locator('#players .ships [data-id="talon_interceptor"]')).toHaveClass(/sel/);
@@ -314,7 +339,7 @@ test("nor while today's run for two is still on its way", async ({ page }) => {
   await expect(page.locator('.todays-run li')).toHaveCount(2);
   await page.keyboard.press('Enter');
   await tick(page, 2);
-  expect(await state(page)).toBe('menu');
+  expect(await gameState(page)).toBe('menu');
 });
 
 test("two players by mouse: player 2 takes the open seat, and they fly today's run for two", async ({ page }) => {
@@ -400,14 +425,24 @@ for (const what of ['.todays-run .name', '#todays-map h2']) {
     await page.locator(what).click();
     await page.keyboard.press('Enter');
     await tick(page);
-    expect(await state(page)).toBe('playing');
+    expect(await gameState(page)).toBe('playing');
   });
 }
 
+/** The leaderboard has this one run, and renames it when asked. What it was asked is in what this returns. */
+const answerWithRun = async (page: Page, run: object) => {
+  const asked: unknown[] = [];
+  await page.route(/workers\.dev\/runs/, (route) => {
+    const rename = route.request().url().endsWith('/rename');
+    if (rename) asked.push(route.request().postDataJSON());
+    return route.fulfill({ json: rename ? { renamed: true } : { runs: [run] }, headers: ANYONE });
+  });
+  return asked;
+};
+
 test('a player sees a mark on a run whose name was replaced, and gives it theirs in its line', async ({ page }) => {
-  const secret = '1'.repeat(32),
-    asked: unknown[] = [];
-  const run = {
+  const secret = '1'.repeat(32);
+  const asked = await answerWithRun(page, {
     id: 1,
     name: 'Pilot 4821',
     ship: 'red_marlin',
@@ -420,23 +455,8 @@ test('a player sees a mark on a run whose name was replaced, and gives it theirs
     balance: 1,
     mark: (await hashOf(secret)).slice(0, MARK_LENGTH),
     standIn: true,
-  };
-  await page.route(/workers\.dev\/runs/, (route) => {
-    const rename = route.request().url().endsWith('/rename');
-    if (rename) asked.push(route.request().postDataJSON());
-    return route.fulfill({
-      json: rename ? { renamed: true } : { runs: [run] },
-      headers: { 'access-control-allow-origin': '*' },
-    });
   });
-  await page.addInitScript(
-    (secret) =>
-      localStorage.setItem(
-        'starMelee.sentRuns',
-        JSON.stringify([{ ship: 'red_marlin', seed: 1, secret, arrived: true }]),
-      ),
-    secret,
-  );
+  await hasSent(page, 'red_marlin', secret);
   await openGauntlet(page);
   await openBoard(page);
   await expect(page.locator('.stand-in')).toHaveAttribute('title', /looked rude/);
@@ -451,6 +471,17 @@ test('a player sees a mark on a run whose name was replaced, and gives it theirs
   await expect(page.locator('.stand-in')).toHaveCount(0);
   expect(asked).toEqual([{ secret, name: 'Juno', sameDay: [] }]);
 });
+
+/** Nobody is on the list of the season that is on, and these are on that of the one before. It can be taken down. */
+const answerBySeason = async (page: Page, before: object[]) => {
+  const service = { down: false };
+  await page.route(/workers\.dev\/runs/, (route) => {
+    if (service.down) return route.abort();
+    const now = route.request().url().endsWith(`=${SEASON}`);
+    return route.fulfill({ json: { runs: now ? [] : before }, headers: ANYONE });
+  });
+  return service;
+};
 
 test('the leaderboard: an empty new season, the season before it, and back', async ({ page }) => {
   const old = [
@@ -467,23 +498,15 @@ test('the leaderboard: an empty new season, the season before it, and back', asy
       balance: 3,
     },
   ];
-  let down = false;
-  await page.route(/workers\.dev\/runs/, (route) =>
-    down
-      ? route.abort()
-      : route.fulfill({
-          json: { runs: route.request().url().endsWith(`=${SEASON}`) ? [] : old },
-          headers: { 'access-control-allow-origin': '*' },
-        }),
-  );
+  const service = await answerBySeason(page, old);
   await openGauntlet(page);
   await openBoard(page);
   await expect(page.locator('#btn-season-before')).toBeVisible(); // or the first list is what fails
-  down = true;
+  service.down = true;
   await page.locator('#btn-season-before').click();
   const again = page.locator('#leaderboard').getByRole('button', { name: 'Try again' });
   await expect(again).toBeVisible();
-  down = false;
+  service.down = false;
   await enterTwice(page, again);
   await expect(page.locator('.shared-runs li')).toHaveCount(1);
   await page.getByRole('button', { name: 'The season after' }).click();
@@ -497,8 +520,9 @@ test('the leaderboard: an empty new season, the season before it, and back', asy
   await expect(page.locator('#btn-season-before')).toBeVisible();
 });
 
-test('the leaderboard: look at it from the menu, and send a run to it under a typed name', async ({ page }) => {
-  const shown = Array.from({ length: 30 }, (_, i) => ({
+/** Runs of the leaderboard of which every third is of version 3, and the rest of version 4. */
+const listedRuns = (count: number) =>
+  Array.from({ length: count }, (_, i) => ({
     id: i + 1,
     name: i ? `Pilot ${i}` : 'Ann',
     ship: 'red_marlin',
@@ -510,467 +534,483 @@ test('the leaderboard: look at it from the menu, and send a run to it under a ty
     at: i,
     balance: i % 3 ? 4 : 3,
   }));
-  let refused = true,
-    down = false,
-    never = false;
-  const sent: string[] = [],
-    headers = { 'access-control-allow-origin': '*' };
+/** What the service says to a run that is sent to it. */
+const SAYS = {
+  taken: { status: 202, json: { taken: true } },
+  'bad name': { status: 400, json: { error: 'name' } },
+  down: { status: 500, json: {} },
+  'not a run': { status: 400, json: { error: 'not-a-run' } },
+};
+/** A leaderboard with these runs. What it says to a run sent to it can be changed, and the names it was sent under are kept. */
+const leaderboardService = async (page: Page, runs: object[]) => {
+  const service = { says: 'taken' as keyof typeof SAYS, sentAs: [] as string[] };
   await page.route(/workers\.dev\/runs/, (route) => {
-    if (route.request().method() === 'GET') return route.fulfill({ json: { runs: shown }, headers });
-    sent.push(route.request().postDataJSON().name);
-    return route.fulfill(
-      never
-        ? { status: 400, json: { error: 'not-a-run' }, headers }
-        : down
-          ? { status: 500, json: {}, headers }
-          : refused
-            ? { status: 400, json: { error: 'name' }, headers }
-            : { status: 202, json: { taken: true }, headers },
-    );
+    if (route.request().method() === 'GET') return route.fulfill({ json: { runs }, headers: ANYONE });
+    service.sentAs.push(route.request().postDataJSON().name);
+    return route.fulfill({ ...SAYS[service.says], headers: ANYONE });
   });
-  await openGauntlet(page);
-  await inALine(page);
-  await page.evaluate(() => {
-    window.starMelee.gauntlet.leaderboard.balance = 4;
-  });
-  // A long list scrolls in its panel: switching to a shorter one moves nothing.
-  const places = () =>
-    Promise.all(
-      ['#leaderboard', '#own-runs', '#all-runs', '#btn-panel-done'].map((at) => page.locator(at).boundingBox()),
-    );
-  await openBoard(page);
-  const runs = page.locator('.shared-runs li');
-  await expect(runs).toHaveCount(30);
-  const before = await places();
-  await boardSwitch(page, "Today's run").click();
-  expect(await places()).toEqual(before);
-  await boardSwitch(page, 'Custom run').click();
-  // The player's own runs are marked there.
-  await page.evaluate(({ id, name, ...own }) => {
+  return service;
+};
+/** Where the leaderboard's panel, its two lists and its button are. */
+const placesOnBoard = (page: Page) =>
+  Promise.all(
+    ['#leaderboard', '#own-runs', '#all-runs', '#btn-panel-done'].map((at) => page.locator(at).boundingBox()),
+  );
+/** The game is of this balance version. */
+const setBalance = (page: Page, balance: number) =>
+  page.evaluate((balance) => {
     const g = window.starMelee;
-    g.setMyName(name);
-    g.gauntlet.bestRuns = [own];
+    g.gauntlet.leaderboard.balance = balance;
     g.render();
-  }, shown[0]);
-  await expect(runs.first()).toHaveAttribute('aria-current', 'true');
-  await page.evaluate(() => {
-    const g = window.starMelee;
-    g.gauntlet.bestRuns = [];
-    g.setMyName('');
-    g.render();
-  });
-  await runs.last().getByRole('button').click();
-  await expect(page.locator('.shared-runs .picks')).toBeInViewport({ ratio: 1 });
-  await expect(page.locator('.shared-runs .picks')).toHaveText('Gyros, 1 repair');
-  const only = page.getByRole('button', { name: 'Only v4 runs' });
-  await only.click();
-  await expect(runs).toHaveCount(20);
-  await expect(only).toHaveAttribute('aria-pressed', 'true');
-  await page.evaluate(() => {
-    const g = window.starMelee;
-    g.gauntlet.leaderboard.balance = 5;
-    g.render();
-  });
-  await expect(page.locator('#leaderboard')).toContainText('Nobody has a run on v5 yet');
-  await page.getByRole('button', { name: 'Only v5 runs' }).click();
-  await expect(runs).toHaveCount(30);
-  // In a narrow list, each run still has one tag, in one piece, whatever the ship is called.
-  await page.setViewportSize({ width: 960, height: 640 });
-  const tags = await page.evaluate(async () => {
-    const g = window.starMelee,
-      { leaderboard } = g.gauntlet,
-      found: number[][] = [];
-    for (const name of ['Ann', 'Pilot', 'Christopher Lee']) {
-      leaderboard.runs = g.config.ships.map((s, id) => ({
-        id,
-        name,
-        ship: s.id,
-        points: 3000,
-        won: 8,
-        of: 8,
-        upgrades: [],
-        repairs: 0,
-        at: 0,
-        balance: 5,
-      }));
+  }, balance);
+/** The player is called this, and these are their own best runs. */
+const playAs = (page: Page, name: string, best: object[]) =>
+  page.evaluate(
+    ({ name, best }) => {
+      const g = window.starMelee;
+      g.setMyName(name);
+      g.gauntlet.bestRuns = best as typeof g.gauntlet.bestRuns;
       g.render();
-      await new Promise(requestAnimationFrame);
-      for (const li of document.querySelectorAll('.shared-runs li'))
-        found.push([...li.querySelectorAll('.version')].map((tag) => tag.getClientRects().length).filter(Boolean));
-    }
-    return found;
-  });
-  expect(tags.length).toBeGreaterThan(100);
-  expect(tags.filter((lines) => lines.join() !== '1')).toEqual([]);
-  await page.setViewportSize({ width: 1400, height: 900 });
-  await expect(page.locator('#own-runs')).toContainText('None yet');
-  await closeBoard(page);
-
-  await page.locator('#btn-fight').click();
-  await tick(page);
-  await destroy(page, 1);
-  await offers(page).first().click();
-  await destroy(page, 0);
-  // (The run just flown, with no name, is held where the build counts as a release, as on CI. It would go with the next.)
-  await page.evaluate(() => window.starMelee.gauntlet.leaderboard.held.write([]));
-  await page.evaluate(() => {
+    },
+    { name, best },
+  );
+/**
+ * The list has a run of every ship, each under this name. For each run on the list, how many lines each of its tags is
+ * on.
+ */
+const tagLines = (page: Page, name: string) =>
+  page.evaluate(async (name) => {
     const g = window.starMelee;
-    g.gauntlet.toSend = {
-      release: 'a'.repeat(40),
-      ship: 'talon_interceptor',
-      seed: 1,
-      picks: [0],
-      keys: 'AAAA',
-      points: 9,
-    };
+    g.gauntlet.leaderboard.runs = g.config.ships.map((s, id) => ({
+      id,
+      name,
+      ship: s.id,
+      points: 3000,
+      won: 8,
+      of: 8,
+      upgrades: [],
+      repairs: 0,
+      at: 0,
+      balance: 5,
+    }));
     g.render();
-  });
-  await page.locator('#btn-send-run').click();
-  await expect(page.locator('#send-run')).toContainText('Type a name first');
-  await page.locator('#run-name').pressSequentially('Sam R');
-  // Enter goes on to the button, which keeps the focus: no Enter starts a new run before this one is sent.
-  await press(page, 'Enter');
-  await expect(page.locator('#btn-send-run')).toBeFocused();
-  await press(page, 'Enter');
-  await expect(page.locator('#send-run')).toContainText('Try another');
-  await expect(page.locator('#btn-send-run')).toBeFocused();
-  refused = false;
-  await press(page, 'Enter');
-  await expect(page.locator('#send-run')).toHaveText(/^Sent! /);
-  expect(await state(page)).toBe('over');
-  expect(sent).toEqual(['Sam R', 'Sam R']);
-
-  // Runs that didn't arrive have one button on the leaderboard.
-  await page.evaluate(() => {
+    await new Promise(requestAnimationFrame);
+    return [...document.querySelectorAll('.shared-runs li')].map((li) =>
+      [...li.querySelectorAll('.version')].map((tag) => tag.getClientRects().length).filter(Boolean),
+    );
+  }, name);
+/** The run that was just over is this one, and has yet to be sent. */
+const finishedRun = (page: Page, seed: number) =>
+  page.evaluate((run) => {
+    const g = window.starMelee;
+    g.gauntlet.toSend = run;
+    g.render();
+  }, aRun(seed));
+/** Back on the menu with these runs waiting to be sent, the first of which has failed for long. */
+const waitingRuns = (page: Page, ...seeds: number[]) =>
+  page.evaluate((runs) => {
     const g = window.starMelee,
       { unsent } = g.gauntlet.leaderboard;
-    for (const seed of [2, 3])
-      unsent.add(
-        { release: 'a'.repeat(40), ship: 'talon_interceptor', seed, picks: [0], keys: 'AAAA', points: 9 },
-        'Sam R',
-      );
-    unsent.change(unsent.all[0].run, { tries: 3 });
+    for (const run of runs) unsent.add(run, 'Sam R');
+    unsent.change(runs[0], { tries: 3 });
     g.showMenu();
-  });
-  await openBoard(page);
-  await page.locator('#btn-resend').focus();
-  await press(page, 'Enter');
-  await expect(page.locator('#leaderboard .unsent')).toHaveText('All your runs are sent.');
-  expect(sent).toHaveLength(4);
-  // The button is gone, and one more Enter meant for it does nothing. The next closes the leaderboard, and the one after is the menu's again.
-  await press(page, 'Enter');
-  await expect(page.locator('#leaderboard')).toBeVisible();
-  await press(page, 'Enter');
-  await expect(page.locator('#leaderboard')).toHaveCount(0);
-  expect(await state(page)).toBe('menu');
-  await page.locator('#btn-fight').focus();
-  await press(page, 'Enter');
-  expect(await state(page)).toBe('playing');
-
-  // The same where nothing is left to say: that a run was refused stays until OK is pressed, not by an Enter too many.
-  await destroy(page, 0);
-  await page.evaluate(() => {
-    const g = window.starMelee,
-      { unsent } = g.gauntlet.leaderboard,
-      run = { release: 'a'.repeat(40), ship: 'talon_interceptor', seed: 5, picks: [0], keys: 'AAAA', points: 9 };
-    unsent.add(run, 'Sam R');
-    unsent.change(run, { tries: 3 });
-    g.showMenu();
-  });
-  never = true;
-  await openBoard(page);
-  await page.locator('#btn-resend').focus();
-  await press(page, 'Enter');
-  await expect(page.locator('#btn-forget-over')).toBeVisible();
-  await press(page, 'Enter');
-  await expect(page.locator('#leaderboard .unsent')).toContainText("can't take a run");
-  never = false;
-  await page.locator('#btn-forget-over').focus();
-  await press(page, 'Enter');
-  await expect(page.locator('#btn-forget-over')).toHaveCount(0);
-  await press(page, 'Enter');
-  await expect(page.locator('#leaderboard')).toBeVisible();
-  await closeBoard(page);
-  await page.locator('#btn-fight').click();
-  await tick(page);
-
-  // The same for a run that couldn't be sent.
-  down = true;
-  await destroy(page, 0);
-  await page.evaluate(() => {
-    const g = window.starMelee;
-    g.gauntlet.toSend = {
-      release: 'a'.repeat(40),
-      ship: 'talon_interceptor',
-      seed: 4,
-      picks: [0],
-      keys: 'AAAA',
-      points: 9,
-    };
-    g.render();
-  });
-  await page.locator('#btn-send-run').focus();
-  await press(page, 'Enter');
-  await expect(page.locator('#send-run')).toContainText('sent by itself later');
-  await press(page, 'Enter');
-  expect(await state(page)).toBe('over');
-  await press(page, 'Enter');
-  expect(await state(page)).toBe('playing');
-
-  // A run that waits for a name goes once the settings are left with one.
-  down = false;
-  await destroy(page, 0);
-  await page.evaluate(() => {
+  }, seeds.map(aRun));
+/** Back on the menu, with this run held because the player has no name yet. */
+const heldRun = (page: Page, seed: number) =>
+  page.evaluate((run) => {
     const g = window.starMelee;
     g.setMyName('');
-    g.gauntlet.leaderboard.hold({
-      release: 'a'.repeat(40),
-      ship: 'talon_interceptor',
-      seed: 6,
-      picks: [0],
-      keys: 'AAAA',
-      points: 9,
-    });
+    g.gauntlet.leaderboard.hold(run);
     g.showMenu();
+  }, aRun(seed));
+
+test('the leaderboard: look at it from the menu, and send a run to it under a typed name', async ({ page }) => {
+  const shown = listedRuns(30),
+    service = await leaderboardService(page, shown),
+    runs = page.locator('.shared-runs li');
+  service.says = 'bad name';
+
+  await test.step('a long list scrolls in its panel: switching to a shorter one moves nothing', async () => {
+    await openGauntlet(page);
+    await inALine(page);
+    await setBalance(page, 4);
+    await openBoard(page);
+    await expect(runs).toHaveCount(30);
+    const before = await placesOnBoard(page);
+    await boardSwitch(page, "Today's run").click();
+    expect(await placesOnBoard(page)).toEqual(before);
+    await boardSwitch(page, 'Custom run').click();
   });
-  await page.locator('#btn-settings').click();
-  await page.locator('#settings-name').pressSequentially('Kim');
-  const sentBefore = sent.length;
-  expect(await page.evaluate(() => localStorage.getItem('starMelee.heldRuns'))).not.toBeNull(); // the name may be half typed
-  await page.locator('#btn-settings-close').click();
-  await expect.poll(() => sent.slice(sentBefore), { timeout: 15_000 }).toContain('Kim');
+
+  await test.step("the player's own runs are marked there", async () => {
+    const { id: _id, name, ...own } = shown[0];
+    await playAs(page, name, [own]);
+    await expect(runs.first()).toHaveAttribute('aria-current', 'true');
+    await playAs(page, '', []);
+  });
+
+  await test.step('a run opens at the bottom', async () => {
+    await runs.last().getByRole('button').click();
+    await expect(page.locator('.shared-runs .picks')).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('.shared-runs .picks')).toHaveText('Gyros, 1 repair');
+  });
+
+  await test.step('only the runs of the latest version can be shown', async () => {
+    const only = page.getByRole('button', { name: 'Only v4 runs' });
+    await only.click();
+    await expect(runs).toHaveCount(20);
+    await expect(only).toHaveAttribute('aria-pressed', 'true');
+    await setBalance(page, 5);
+    await expect(page.locator('#leaderboard')).toContainText('Nobody has a run on v5 yet');
+    await page.getByRole('button', { name: 'Only v5 runs' }).click();
+    await expect(runs).toHaveCount(30);
+  });
+
+  await test.step('in a narrow list, each run still has one tag, in one piece, whatever the ship is called', async () => {
+    await page.setViewportSize({ width: 960, height: 640 });
+    const tags = [
+      ...(await tagLines(page, 'Ann')),
+      ...(await tagLines(page, 'Pilot')),
+      ...(await tagLines(page, 'Christopher Lee')),
+    ];
+    expect(tags.length).toBeGreaterThan(100);
+    expect(tags.filter((lines) => lines.join() !== '1')).toEqual([]);
+    await page.setViewportSize({ width: 1400, height: 900 });
+    await expect(page.locator('#own-runs')).toContainText('None yet');
+    await closeBoard(page);
+  });
+
+  await test.step('a run is sent under a typed name', async () => {
+    await page.locator('#btn-fight').click();
+    await tick(page);
+    await winFight(page);
+    await offers(page).first().click();
+    await loseFight(page);
+    // (The run just flown, with no name, is held where the build counts as a release, as on CI. It would go with the next.)
+    await page.evaluate(() => window.starMelee.gauntlet.leaderboard.held.write([]));
+    await finishedRun(page, 1);
+    await page.locator('#btn-send-run').click();
+    await expect(page.locator('#send-run')).toContainText('Type a name first');
+    await page.locator('#run-name').pressSequentially('Sam R');
+    // Enter goes on to the button, which keeps the focus: no Enter starts a new run before this one is sent.
+    await press(page, 'Enter');
+    await expect(page.locator('#btn-send-run')).toBeFocused();
+    await press(page, 'Enter');
+    await expect(page.locator('#send-run')).toContainText('Try another');
+    await expect(page.locator('#btn-send-run')).toBeFocused();
+    service.says = 'taken';
+    await press(page, 'Enter');
+    await expect(page.locator('#send-run')).toHaveText(/^Sent! /);
+    expect(await gameState(page)).toBe('over');
+    expect(service.sentAs).toEqual(['Sam R', 'Sam R']);
+  });
+
+  await test.step("runs that didn't arrive have one button on the leaderboard", async () => {
+    await waitingRuns(page, 2, 3);
+    await openBoard(page);
+    await page.locator('#btn-resend').focus();
+    await press(page, 'Enter');
+    await expect(page.locator('#leaderboard .unsent')).toHaveText('All your runs are sent.');
+    expect(service.sentAs).toHaveLength(4);
+    // The button is gone, and one more Enter meant for it does nothing. The next closes the leaderboard, and the one after is the menu's again.
+    await press(page, 'Enter');
+    await expect(page.locator('#leaderboard')).toBeVisible();
+    await press(page, 'Enter');
+    await expect(page.locator('#leaderboard')).toHaveCount(0);
+    expect(await gameState(page)).toBe('menu');
+    await page.locator('#btn-fight').focus();
+    await press(page, 'Enter');
+    expect(await gameState(page)).toBe('playing');
+  });
+
+  await test.step('that a run was refused stays until OK is pressed, not by an Enter too many', async () => {
+    await loseFight(page);
+    await waitingRuns(page, 5);
+    service.says = 'not a run';
+    await openBoard(page);
+    await page.locator('#btn-resend').focus();
+    await press(page, 'Enter');
+    await expect(page.locator('#btn-forget-over')).toBeVisible();
+    await press(page, 'Enter');
+    await expect(page.locator('#leaderboard .unsent')).toContainText("can't take a run");
+    service.says = 'taken';
+    await page.locator('#btn-forget-over').focus();
+    await press(page, 'Enter');
+    await expect(page.locator('#btn-forget-over')).toHaveCount(0);
+    await press(page, 'Enter');
+    await expect(page.locator('#leaderboard')).toBeVisible();
+    await closeBoard(page);
+    await page.locator('#btn-fight').click();
+    await tick(page);
+  });
+
+  await test.step("the same for a run that couldn't be sent", async () => {
+    service.says = 'down';
+    await loseFight(page);
+    await finishedRun(page, 4);
+    await page.locator('#btn-send-run').focus();
+    await press(page, 'Enter');
+    await expect(page.locator('#send-run')).toContainText('sent by itself later');
+    await press(page, 'Enter');
+    expect(await gameState(page)).toBe('over');
+    await press(page, 'Enter');
+    expect(await gameState(page)).toBe('playing');
+  });
+
+  await test.step('a run that waits for a name goes once the settings are left with one', async () => {
+    service.says = 'taken';
+    await loseFight(page);
+    await heldRun(page, 6);
+    await page.locator('#btn-settings').click();
+    await page.locator('#settings-name').pressSequentially('Kim');
+    const sentBefore = service.sentAs.length;
+    expect(await page.evaluate(() => localStorage.getItem('starMelee.heldRuns'))).not.toBeNull(); // the name may be half typed
+    await page.locator('#btn-settings-close').click();
+    await expect.poll(() => service.sentAs.slice(sentBefore), { timeout: 15_000 }).toContain('Kim');
+  });
 });
 
-test('runs are deleted by holding a button', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 720 });
-  let deleted = 0,
-    reached = false;
-  await page.route(/workers\.dev\/runs/, async (route) => {
-    const headers = { 'access-control-allow-origin': '*' };
-    if (!route.request().url().endsWith('/delete'))
-      return route.fulfill({
-        json: {
-          runs: Array.from({ length: 30 }, (_, i) => ({
-            id: i + 1,
-            name: `Pilot ${i}`,
-            ship: 'red_marlin',
-            points: 3000 - i,
-            won: 8,
-            of: 8,
-            upgrades: [],
-            repairs: 1,
-            at: i,
-            balance: 1,
-          })),
-        },
-        headers,
-      });
-    deleted++;
+/** A leaderboard of thirty runs, that says it was asked too often for a deletion, until it is `reached`. */
+const leaderboardToDeleteFrom = async (page: Page) => {
+  const runs = Array.from({ length: 30 }, (_, i) => ({
+      id: i + 1,
+      name: `Pilot ${i}`,
+      ship: 'red_marlin',
+      points: 3000 - i,
+      won: 8,
+      of: 8,
+      upgrades: [],
+      repairs: 1,
+      at: i,
+      balance: 1,
+    })),
+    service = { reached: false, deletions: 0 };
+  await page.route(/workers\.dev\/runs/, (route) => {
+    if (!route.request().url().endsWith('/delete')) return route.fulfill({ json: { runs }, headers: ANYONE });
+    service.deletions++;
     return route.fulfill(
-      reached ? { json: { deleted: [1] }, headers } : { status: 429, json: { error: 'too-often' }, headers },
+      service.reached
+        ? { json: { deleted: [1] }, headers: ANYONE }
+        : { status: 429, json: { error: 'too-often' }, headers: ANYONE },
     );
   });
-  await openGauntlet(page);
-  await page.evaluate(() => {
-    const g = window.starMelee,
-      { sent, unsent } = g.gauntlet.leaderboard,
-      run = (seed: number) => ({
-        release: 'a'.repeat(40),
-        ship: 'talon_interceptor',
-        seed,
-        picks: [0],
-        keys: 'AAAA',
-        points: 9,
-      });
-    for (const seed of [1, 2, 3]) sent.secretOf(run(seed));
-    unsent.add(run(3), 'Sam R');
-    unsent.change(run(3), { badName: true }); // the most there can be above the list
-    g.render();
-  });
-  const button = page.locator('#btn-delete-runs'),
-    note = page.locator('#delete-note');
-  await openBoard(page);
-  await expect(page.locator('.shared-runs li')).toHaveCount(30);
-  const [list, panel] = [
-    (await page.locator('.shared-runs').boundingBox())!,
-    (await page.locator('#all-runs').boundingBox())!,
-  ];
-  expect(list.height).toBeGreaterThanOrEqual(60);
-  expect(
-    await page.evaluate(
-      ([x, y]) => !!document.elementFromPoint(x, y)?.closest('#all-runs'),
-      [panel.x + panel.width / 2, panel.y + panel.height + 4],
-    ),
-    'nothing lies over what is below',
-  ).toBe(false);
-  await page.evaluate(() => {
-    const { unsent } = window.starMelee.gauntlet.leaderboard;
-    unsent.write([]);
+  return service;
+};
+/** This browser has sent three runs, and the name of the third was refused: the most there can be above the list. */
+const threeSentOneRefused = (page: Page) =>
+  page.evaluate(
+    (runs) => {
+      const g = window.starMelee,
+        { sent, unsent } = g.gauntlet.leaderboard;
+      for (const run of runs) sent.secretOf(run);
+      unsent.add(runs[2], 'Sam R');
+      unsent.change(runs[2], { badName: true });
+      g.render();
+    },
+    [aRun(1), aRun(2), aRun(3)],
+  );
+/** No run waits to be sent any more. */
+const dropUnsent = (page: Page) =>
+  page.evaluate(() => {
+    window.starMelee.gauntlet.leaderboard.unsent.write([]);
     window.starMelee.render();
   });
-  await page.evaluate(() => {
-    const g = window.starMelee;
-    g.gauntlet.leaderboard.balance = 1;
-    g.render();
-  }); // (a build without git's history has none)
-  expect((await page.locator('.shared-runs').boundingBox())!.height).toBeGreaterThanOrEqual(60);
-  expect(
-    await page.locator('#all-runs').evaluate((el) => el.scrollHeight - el.clientHeight),
-    'all of it is in view',
-  ).toBeLessThanOrEqual(0);
-  await expect(note).toContainText('3 runs sent');
-  // A run whose name was refused gets another in a box above the list, and the next Enter sends it.
-  await page.evaluate((seed) => {
+/** This run waits to be sent under a name that was refused. */
+const refusedName = (page: Page, seed: number) =>
+  page.evaluate((run) => {
     const g = window.starMelee,
-      { unsent } = g.gauntlet.leaderboard,
-      run = { release: 'a'.repeat(40), ship: 'talon_interceptor', seed, picks: [0], keys: 'AAAA', points: 9 };
+      { unsent } = g.gauntlet.leaderboard;
     unsent.add(run, 'Rude');
     unsent.change(run, { badName: true });
     g.render();
-  }, 3);
-  await expect(page.locator('#own-runs .unsent')).toContainText('refuses the name');
-  await expect(page.locator('.name-box')).toHaveCount(1);
-  await page.locator('#unsent-name').fill('Bob');
-  await press(page, 'Enter');
-  await expect(page.locator('#btn-resend'), 'where the next Enter sends it').toBeFocused();
-  await page.evaluate(() => {
+  }, aRun(seed));
+/** A run that the browser has sent and can delete, though there is no such run. */
+const ANOTHER_RUN = { release: '', ship: 'x', seed: 9, picks: [], keys: '', points: 0 };
+const sentAnother = (page: Page) =>
+  page.evaluate((run) => {
     const g = window.starMelee;
-    g.gauntlet.leaderboard.unsent.write([]);
-    g.setMyName('');
+    g.gauntlet.leaderboard.sent.secretOf(run);
     g.render();
+  }, ANOTHER_RUN);
+/** Is the list of everyone's runs what is seen at this spot? */
+const allRunsAt = (page: Page, x: number, y: number) =>
+  page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('#all-runs'), [x, y]);
+
+test('runs are deleted by holding a button', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const service = await leaderboardToDeleteFrom(page),
+    button = page.locator('#btn-delete-runs'),
+    note = page.locator('#delete-note');
+
+  await test.step('the list stays in its place, whatever is above it', async () => {
+    await openGauntlet(page);
+    await threeSentOneRefused(page);
+    await openBoard(page);
+    await expect(page.locator('.shared-runs li')).toHaveCount(30);
+    const [list, panel] = [
+      (await page.locator('.shared-runs').boundingBox())!,
+      (await page.locator('#all-runs').boundingBox())!,
+    ];
+    expect(list.height).toBeGreaterThanOrEqual(60);
+    expect(
+      await allRunsAt(page, panel.x + panel.width / 2, panel.y + panel.height + 4),
+      'nothing lies over what is below',
+    ).toBe(false);
+    await dropUnsent(page);
+    await setBalance(page, 1); // (a build without git's history has none)
+    expect((await page.locator('.shared-runs').boundingBox())!.height).toBeGreaterThanOrEqual(60);
+    expect((await spill(page.locator('#all-runs'))).down, 'all of it is in view').toBeLessThanOrEqual(0);
+    await expect(note).toContainText('3 runs sent');
   });
 
-  // Let go too early, by any means, it does nothing.
-  await expect(button).toHaveText('Delete my runs (hold)');
-  await button.click();
-  await button.press('Enter');
-  await button.evaluate((b) => (b as HTMLButtonElement).click());
-  await tick(page, 70);
-  await button.hover();
-  await page.mouse.down();
-  await page.mouse.move(0, 0);
-  await tick(page, 70);
-  await page.mouse.up();
-  await button.hover();
-  await page.mouse.down({ button: 'right' });
-  await tick(page, 70);
-  await page.mouse.up({ button: 'right' });
-  await button.focus();
-  await page.keyboard.down(' ');
-  await button.blur();
-  await tick(page, 70);
-  await page.keyboard.up(' ');
-  expect(await page.evaluate(() => window.starMelee.gauntlet.leaderboard.deleting), 'nothing was asked for').toBeNull();
-  expect(deleted).toBe(0);
-
-  // Held on after that has failed, it is not a second press.
-  await button.focus();
-  await page.keyboard.down(' ');
-  await tick(page, 70);
-  await expect(note).toContainText('Try again in a minute');
-  await page.keyboard.down(' ');
-  await tick(page, 70);
-  await page.keyboard.up(' ');
-  await expect(note).toContainText('Try again in a minute');
-  expect(deleted).toBe(1);
-
-  // The focus doesn't get lost as the button goes, or Enter would start a run.
-  reached = true;
-  await button.hover();
-  await button.focus();
-  await page.keyboard.down('Enter');
-  await page.mouse.move(0, 0); // as when the button moves from under a resting mouse: it cuts no key's hold short
-  await tick(page, 70);
-  await expect(page.locator('.delete-runs')).toHaveText('Your runs are deleted.');
-  await page.keyboard.down('Enter'); // repeats, as it is still held
-  await page.keyboard.up('Enter');
-  await press(page, 'Enter');
-  expect(await state(page)).toBe('menu');
-  await expect(page.locator('.shared-runs li').first()).toContainText('Pilot 1');
-  // A player who has moved on keeps the focus.
-  await page.evaluate(() => {
-    const g = window.starMelee;
-    g.gauntlet.leaderboard.sent.secretOf({ release: '', ship: 'x', seed: 9, picks: [], keys: '', points: 0 });
-    g.render();
+  await test.step('a run whose name was refused gets another in a box above the list, and Enter sends it', async () => {
+    await refusedName(page, 3);
+    await expect(page.locator('#own-runs .unsent')).toContainText('refuses the name');
+    await expect(page.locator('.name-box')).toHaveCount(1);
+    await page.locator('#unsent-name').fill('Bob');
+    await press(page, 'Enter');
+    await expect(page.locator('#btn-resend'), 'where the next Enter sends it').toBeFocused();
+    await dropUnsent(page);
+    await page.evaluate(() => window.starMelee.setMyName(''));
   });
-  await button.focus();
-  await page.locator('#btn-panel-done').focus();
-  await page.evaluate(() => {
-    const g = window.starMelee;
-    g.gauntlet.leaderboard.sent.write([]);
-    g.render();
+
+  await test.step('let go too early, by any means, it does nothing', async () => {
+    await expect(button).toHaveText('Delete my runs (hold)');
+    await button.click();
+    await button.press('Enter');
+    await button.evaluate((b) => (b as HTMLButtonElement).click());
+    await tick(page, 70);
+    await button.hover();
+    await page.mouse.down();
+    await page.mouse.move(0, 0);
+    await tick(page, 70);
+    await page.mouse.up();
+    await button.hover();
+    await page.mouse.down({ button: 'right' });
+    await tick(page, 70);
+    await page.mouse.up({ button: 'right' });
+    await button.focus();
+    await page.keyboard.down(' ');
+    await button.blur();
+    await tick(page, 70);
+    await page.keyboard.up(' ');
+    expect(
+      await page.evaluate(() => window.starMelee.gauntlet.leaderboard.deleting),
+      'nothing was asked for',
+    ).toBeNull();
+    expect(service.deletions).toBe(0);
   });
-  await expect(page.locator('#btn-panel-done')).toBeFocused();
+
+  await test.step('held on after that has failed, it is not a second press', async () => {
+    await button.focus();
+    await page.keyboard.down(' ');
+    await tick(page, 70);
+    await expect(note).toContainText('Try again in a minute');
+    await page.keyboard.down(' ');
+    await tick(page, 70);
+    await page.keyboard.up(' ');
+    await expect(note).toContainText('Try again in a minute');
+    expect(service.deletions).toBe(1);
+  });
+
+  await test.step("the focus doesn't get lost as the button goes, or Enter would start a run", async () => {
+    service.reached = true;
+    await button.hover();
+    await button.focus();
+    await page.keyboard.down('Enter');
+    await page.mouse.move(0, 0); // as when the button moves from under a resting mouse: it cuts no key's hold short
+    await tick(page, 70);
+    await expect(page.locator('.delete-runs')).toHaveText('Your runs are deleted.');
+    await page.keyboard.down('Enter'); // repeats, as it is still held
+    await page.keyboard.up('Enter');
+    await press(page, 'Enter');
+    expect(await gameState(page)).toBe('menu');
+    await expect(page.locator('.shared-runs li').first()).toContainText('Pilot 1');
+  });
+
+  await test.step('a player who has moved on keeps the focus', async () => {
+    await sentAnother(page);
+    await button.focus();
+    await page.locator('#btn-panel-done').focus();
+    await page.evaluate(() => {
+      const g = window.starMelee;
+      g.gauntlet.leaderboard.sent.write([]);
+      g.render();
+    });
+    await expect(page.locator('#btn-panel-done')).toBeFocused();
+  });
 });
 
 test.describe('with a finger', () => {
   test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
 
+  /**
+   * The player has a run to delete, and holds the button with a finger until it is done, while some other finger lifts
+   * halfway.
+   */
+  const deleteByFinger = async (page: Page, fingers: Awaited<ReturnType<typeof fingersOn>>) => {
+    await page.evaluate(() => window.starMelee.gauntlet.leaderboard.nextRun());
+    await sentAnother(page);
+    const button = page.locator('#btn-delete-runs');
+    expect((await button.locator('small').boundingBox())!.width, 'a finger sees the bar instead').toBeLessThanOrEqual(
+      1,
+    );
+    await button.scrollIntoViewIfNeeded();
+    await fingers.down('#btn-delete-runs');
+    await tick(page, 30);
+    await expect(button).toHaveAttribute('style', /accent\) (49|50|51)(\.\d+)?%/);
+    await page.evaluate(() => dispatchEvent(new PointerEvent('pointerup', { pointerId: 999 }))); // another finger lifts
+    await tick(page, 40);
+    await expect(page.locator('.delete-runs')).toHaveText('Your runs are deleted.');
+    await fingers.liftAll();
+  };
+
   test('runs are deleted by holding the button, also beside a finger that rests elsewhere', async ({ page }) => {
     await page.route(/workers\.dev\/runs/, (route) =>
       route.fulfill({
         json: route.request().url().endsWith('/delete') ? { deleted: [] } : { runs: [] },
-        headers: { 'access-control-allow-origin': '*' },
+        headers: ANYONE,
       }),
     );
     await openGauntlet(page);
     await page.locator('#btn-board').tap();
-    const cdp = await page.context().newCDPSession(page),
-      rest = { x: 20, y: 200, id: 1 };
-    for (const resting of [[], [rest]]) {
-      await page.evaluate(() => {
-        const g = window.starMelee;
-        g.gauntlet.leaderboard.nextRun();
-        g.gauntlet.leaderboard.sent.secretOf({ release: '', ship: 'x', seed: 9, picks: [], keys: '', points: 0 });
-        g.render();
-      });
-      const button = page.locator('#btn-delete-runs');
-      expect((await button.locator('small').boundingBox())!.width, 'a finger sees the bar instead').toBeLessThanOrEqual(
-        1,
-      );
-      await button.scrollIntoViewIfNeeded();
-      const { x, y, width, height } = (await button.boundingBox())!,
-        finger = { x: x + width / 2, y: y + height / 2, id: 2 };
-      if (resting.length) await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: resting });
-      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [...resting, finger] });
-      await tick(page, 30);
-      await expect(button).toHaveAttribute('style', /accent\) (49|50|51)(\.\d+)?%/);
-      await page.evaluate(() => dispatchEvent(new PointerEvent('pointerup', { pointerId: 999 }))); // another finger lifts (CDP can't lift one of two)
-      await tick(page, 40);
-      await expect(page.locator('.delete-runs')).toHaveText('Your runs are deleted.');
-      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    }
+    const fingers = await fingersOn(page);
+    await test.step('one finger', () => deleteByFinger(page, fingers));
+    await test.step('beside a finger that rests elsewhere', async () => {
+      await fingers.down({ x: 20, y: 200 });
+      await deleteByFinger(page, fingers);
+    });
   });
 
   test('a finger that slides off "End the run" while holding it does not end the run', async ({ page }) => {
     await openGauntlet(page);
     await page.locator('#btn-fight').tap();
     await tick(page);
-    await destroy(page, 1);
-    const cdp = await page.context().newCDPSession(page),
+    await winFight(page);
+    const fingers = await fingersOn(page),
       button = page.locator('#btn-between-quit');
     // Chromium takes any slide for scrolling, which ends the touch. An iPhone does only where something can scroll.
     await button.evaluate((el) => {
       el.style.touchAction = 'none';
     });
-    const { x, y, width, height } = (await button.boundingBox())!,
-      finger = { x: x + width / 2, y: y + height / 2, id: 1 };
-    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', ...touchPoints: (typeof finger)[]) =>
-      cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
-    await touch('touchStart', finger);
+    const { x, width } = (await button.boundingBox())!,
+      on = await middleOf(button),
+      finger = await fingers.down(on);
     await tick(page, 20);
-    await touch('touchMove', { ...finger, x: finger.x + 5 }); // still on it
+    await finger.moveTo({ x: on.x + 5, y: on.y }); // still on it
     await tick(page, 20);
     await expect(button).toHaveAttribute('style', /accent\) 6\d(\.\d+)?%/);
-    for (const by of [40, 80, 120]) await touch('touchMove', { ...finger, x: x + width + by });
+    await finger.moveTo({ x: x + width + 40, y: on.y });
+    await finger.moveTo({ x: x + width + 80, y: on.y });
+    await finger.moveTo({ x: x + width + 120, y: on.y });
     await tick(page, 90);
-    expect(await state(page)).toBe('between');
+    expect(await gameState(page)).toBe('between');
     await expect(button).not.toHaveAttribute('style', /accent/);
-    await touch('touchEnd');
-    await touch('touchStart', finger); // and held to the end it still works
+    await finger.lift();
+    const again = await fingers.down(on); // and held to the end it still works
     await tick(page, 70);
-    expect(await state(page)).toBe('menu');
-    await touch('touchEnd');
+    expect(await gameState(page)).toBe('menu');
+    await again.lift();
   });
 });
 
@@ -981,7 +1021,7 @@ test.describe('by touch', () => {
     await openGauntlet(page);
     await page.locator('#btn-fight').tap();
     await tick(page);
-    await destroy(page, 1);
+    await winFight(page);
     const ring = () =>
       page.locator('#gauntlet-between .offers button.sel').evaluate((el) => getComputedStyle(el).outlineStyle);
     expect(await ring()).toBe('none');
@@ -994,179 +1034,204 @@ test('the player\'s keys take the focus back from "End the run"', async ({ page 
   await openGauntlet(page);
   await inALine(page);
   await press(page, 'Enter');
-  await destroy(page, 1);
+  await winFight(page);
   // The button comes after the choices, of which there are three or four: some ships have no special to give.
   const choices = await offers(page).count();
-  for (let i = 0; i <= choices; i++) await page.keyboard.press('Tab');
+  await pressTimes(page, 'Tab', choices + 1);
   await expect(page.locator('#btn-between-quit')).toBeFocused();
   await press(page, 'KeyA');
   await expect(offers(page).nth(choices - 2)).toHaveClass(/sel/);
   await press(page, 'Enter');
-  expect(await state(page)).toBe('playing');
+  expect(await gameState(page)).toBe('playing');
 });
 
-for (const [hasTouch, sizes] of [
-  [
-    true,
-    [
+type Box = [string, number, number, number];
+/** Where the parts of the menu are: left, top and width. */
+const menuLayout = (page: Page): Promise<Box[]> =>
+  page.evaluate(() =>
+    ['#menu h1', '#mode-tabs', '#players', '#players > :first-child', '#players > :last-child', '#menu-bar'].map(
+      (sel): Box => {
+        const { x, y, width } = document.querySelector(sel)!.getBoundingClientRect();
+        return [sel, Math.round(x), Math.round(y), Math.round(width)];
+      },
+    ),
+  );
+/** The parts that are now more than `most` pixels from where they were, or as much narrower or wider. */
+const movedSince = (was: Box[], now: Box[], most: number): Box[] =>
+  now.filter(([, ...at], i) => {
+    const [, ...before] = was[i];
+    return at.some((v, j) => Math.abs(v - before[j]) > most);
+  });
+/** How far the words over the columns reach out of their box. */
+const introSpill = async (page: Page) => (await spill(page.locator('#menu .intro'))).down;
+/**
+ * Pick every ship in turn. Which ships' cards beside the list lie over the words above the columns, and how many cards
+ * there are.
+ */
+const cardsOverWords = (page: Page) =>
+  page.evaluate(() => {
+    const k = window.starMelee,
+      range = document.createRange(),
+      hit: string[] = [];
+    let cards = 0;
+    range.selectNodeContents(document.querySelector('#menu .intro')!);
+    const text = range.getBoundingClientRect();
+    for (const { id } of k.config.ships) {
+      for (const i of k.coop.isPicked ? [0, 1] : [0]) k.choose(i, id);
+      for (const card of document.querySelectorAll('.picked-sheet')) {
+        const c = card.getBoundingClientRect();
+        if (c.width) cards++;
+        if (c.width && window.overlapping(c, text)) hit.push(id);
+      }
+    }
+    return { hit, cards: cards / k.config.ships.length };
+  });
+/** At this size, neither the gauntlet nor today's run moves anything in the menu, and all fits. */
+const checkMenuForOne = async (page: Page, width: number, height: number, cards: number) => {
+  await page.setViewportSize({ width, height });
+  await page.evaluate(() => window.starMelee.setMode('duel'));
+  const duel = await menuLayout(page);
+  await page.evaluate(() => window.starMelee.setMode('gauntlet'));
+  // (The lit tab's bolder name takes a few pixels, more in some fonts.)
+  expect(movedSince(duel, await menuLayout(page), 8), `${width}x${height}`).toEqual([]);
+  const picking = await menuLayout(page);
+  expect(await introSpill(page), `the text for one fits at ${width}x${height}`).toBeLessThanOrEqual(0);
+  await page.evaluate(() => window.starMelee.gauntlet.setToday(true));
+  await expect(page.locator('.who-comes')).toBeVisible();
+  expect(await menuLayout(page), `today's run at ${width}x${height}`).toEqual(picking);
+  expect(await introSpill(page), `the text of today's run fits at ${width}x${height}`).toBeLessThanOrEqual(0);
+  expect(
+    await page
+      .locator('#players > *')
+      .evaluateAll((panels) => panels.filter((p) => p.scrollWidth > p.clientWidth + 1).map((p) => p.id || p.className)),
+    `nothing is wider than its panel at ${width}x${height}`,
+  ).toEqual([]);
+  await page.evaluate(() => window.starMelee.gauntlet.setToday(false));
+  expect(await cardsOverWords(page), `${width}x${height}`).toEqual({ hit: [], cards });
+};
+/** At this size, player 2 taking a seat moves nothing either, and all still fits. */
+const checkMenuForTwo = async (page: Page, width: number, height: number) => {
+  const alone = await menuLayout(page);
+  await page.locator('#btn-add-player').click();
+  await expect(page.locator('#players .player')).toHaveCount(2);
+  expect(movedSince(alone, await menuLayout(page), 2), `for two at ${width}x${height}`).toEqual([]);
+  expect(await introSpill(page), `the text for two fits at ${width}x${height}`).toBeLessThanOrEqual(0);
+  expect(await cardsOverWords(page), `for two at ${width}x${height}`).toEqual({ hit: [], cards: 2 });
+  await page.locator('#btn-remove-player').click();
+};
+const openMenuWithDaily = async (page: Page) => {
+  await answerDaily(page);
+  await openGame(page);
+};
+const MENU_FITS =
+  "switching to the gauntlet and to today's run moves nothing in the menu, and its words fit, with nothing over them";
+
+test.describe('on a phone or tablet', () => {
+  test.use({ hasTouch: true, isMobile: true });
+
+  test(MENU_FITS, async ({ page }) => {
+    await openMenuWithDaily(page);
+    // (By touch there is no card beside the list to cover anything, and a gauntlet is for one.)
+    for (const [width, height] of [
       [667, 311],
       [844, 390],
       [1024, 768],
-    ],
-  ],
-  [
-    false,
-    [
+    ]) {
+      await checkMenuForOne(page, width, height, 0);
+    }
+    await page.locator('#btn-fight').tap();
+    await tick(page);
+    const line = (await page.locator('#run-line').boundingBox())!,
+      pause = (await page.locator('#touch-pause').boundingBox())!;
+    expect(line.y, 'clear of the pause button').toBeGreaterThanOrEqual(pause.y + pause.height);
+  });
+});
+
+test.describe('on a computer', () => {
+  test.use({ hasTouch: false, isMobile: false });
+
+  test(MENU_FITS, async ({ page }) => {
+    await openMenuWithDaily(page);
+    for (const [width, height] of [
       [1024, 650],
       [1280, 650],
       [1280, 720],
       [1366, 650],
       [1920, 1080],
-    ],
-  ],
-] as const) {
-  test.describe(hasTouch ? 'on a phone or tablet' : 'on a computer', () => {
-    test.use({ hasTouch, isMobile: hasTouch });
-
-    test("switching to the gauntlet and to today's run moves nothing in the menu, and its words fit, with nothing over them", async ({
-      page,
-    }) => {
-      await answerDaily(page);
-      await openGame(page);
-      const layout = () =>
-        page.evaluate(() =>
-          ['#menu h1', '#mode-tabs', '#players', '#players > :first-child', '#players > :last-child', '#menu-bar'].map(
-            (sel) => {
-              const { x, y, width } = document.querySelector(sel)!.getBoundingClientRect();
-              return [sel, Math.round(x), Math.round(y), Math.round(width)];
-            },
-          ),
-        );
-      for (const [width, height] of sizes) {
-        await page.setViewportSize({ width, height });
-        await page.evaluate(() => window.starMelee.setMode('duel'));
-        const duel = await layout();
-        await page.evaluate(() => window.starMelee.setMode('gauntlet'));
-        // (The lit tab's bolder name takes a few pixels, more in some fonts.)
-        const moved = (await layout()).filter((box, i) =>
-          box.some((v, j) => typeof v === 'number' && Math.abs(v - (duel[i][j] as number)) > 8),
-        );
-        expect(moved, `${width}x${height}`).toEqual([]);
-        const picking = await layout();
-        /** How far the words over the columns reach out of their box. */
-        const spill = () => page.locator('#menu .intro').evaluate((el) => el.scrollHeight - el.clientHeight);
-        expect(await spill(), `the text for one fits at ${width}x${height}`).toBeLessThanOrEqual(0);
-        await page.evaluate(() => window.starMelee.gauntlet.setToday(true));
-        await expect(page.locator('.who-comes')).toBeVisible();
-        expect(await layout(), `today's run at ${width}x${height}`).toEqual(picking);
-        expect(await spill(), `the text of today's run fits at ${width}x${height}`).toBeLessThanOrEqual(0);
-        expect(
-          await page
-            .locator('#players > *')
-            .evaluateAll((panels) =>
-              panels.filter((p) => p.scrollWidth > p.clientWidth + 1).map((p) => p.id || p.className),
-            ),
-          `nothing is wider than its panel at ${width}x${height}`,
-        ).toEqual([]);
-        await page.evaluate(() => window.starMelee.gauntlet.setToday(false));
-        const covering = () =>
-          page.evaluate(() => {
-            const k = window.starMelee,
-              range = document.createRange(),
-              hit: string[] = [];
-            let cards = 0;
-            range.selectNodeContents(document.querySelector('#menu .intro')!);
-            const text = range.getBoundingClientRect();
-            for (const { id } of k.config.ships) {
-              for (const i of k.coop.isPicked ? [0, 1] : [0]) k.choose(i, id);
-              for (const card of document.querySelectorAll('.picked-sheet')) {
-                const c = card.getBoundingClientRect();
-                if (c.width) cards++;
-                if (c.width && c.right > text.left && c.left < text.right && c.bottom > text.top && c.top < text.bottom)
-                  hit.push(id);
-              }
-            }
-            return { hit, cards: cards / k.config.ships.length };
-          });
-        // (By touch there is no card beside the list to cover anything.)
-        expect(await covering(), `${width}x${height}`).toEqual({ hit: [], cards: hasTouch ? 0 : 1 });
-        // For two nothing moves either. (By touch alone it is for one.)
-        if (hasTouch) continue;
-        await page.locator('#btn-add-player').click();
-        await expect(page.locator('#players .player')).toHaveCount(2);
-        const two = (await layout()).filter((box, i) =>
-          box.some((v, j) => typeof v === 'number' && Math.abs(v - (picking[i][j] as number)) > 2),
-        );
-        expect(two, `for two at ${width}x${height}`).toEqual([]);
-        expect(await spill(), `the text for two fits at ${width}x${height}`).toBeLessThanOrEqual(0);
-        expect(await covering(), `for two at ${width}x${height}`).toEqual({ hit: [], cards: 2 });
-        await page.locator('#btn-remove-player').click();
-      }
-      if (!hasTouch) return;
-      await page.locator('#btn-fight').tap();
-      await tick(page);
-      const line = (await page.locator('#run-line').boundingBox())!,
-        pause = (await page.locator('#touch-pause').boundingBox())!;
-      expect(line.y, 'clear of the pause button').toBeGreaterThanOrEqual(pause.y + pause.height);
-    });
+    ]) {
+      await checkMenuForOne(page, width, height, 1);
+      await checkMenuForTwo(page, width, height);
+    }
   });
-}
+});
 
 test.describe('on a small phone', () => {
   test.use({ viewport: { width: 568, height: 320 }, hasTouch: true, isMobile: true });
 
-  for (const [what, sel] of [
-    ['the first choice', '#gauntlet-between .offers button'],
-    ['End the run', '#btn-between-quit'],
-  ]) {
+  type Thumb = { x: number; y: number };
+  type Fingers = Awaited<ReturnType<typeof fingersOn>>;
+  /** The first fight of a run, from the menu. */
+  const beginRun = async (page: Page) => {
+    await page.evaluate(() => {
+      const k = window.starMelee;
+      k.setMode('gauntlet');
+      k.choose(0, 'talon_interceptor');
+      k.startMatch({ seed: 5 });
+    });
+    await tick(page);
+  };
+  /** Where a thumb of the stick is over this button, once the fight is won and the button is there. */
+  const thumbOver = async (page: Page, sel: string): Promise<Thumb> => {
+    await beginRun(page);
+    await winFight(page);
+    const button = (await page.locator(sel).first().boundingBox())!,
+      stick = await page.evaluate(() => innerWidth / 2);
+    return { x: Math.min(button.x + button.width / 2, stick - 10), y: button.y + button.height / 2 };
+  };
+  const tapIt = (page: Page, thumb: Thumb) => page.touchscreen.tap(thumb.x, thumb.y);
+  /** A button that has to be held: a tap does nothing. */
+  const holdIt = async (page: Page, thumb: Thumb, fingers: Fingers) => {
+    await tapIt(page, thumb);
+    await tick(page, 70);
+    expect(await gameState(page), 'tapped').toBe('between');
+    await fingers.down(thumb);
+    await tick(page, 70);
+    await fingers.liftAll();
+  };
+
+  for (const [what, sel, pressIt] of [
+    ['the first choice', '#gauntlet-between .offers button', tapIt],
+    ['End the run', '#btn-between-quit', holdIt],
+  ] as const) {
     test(`a thumb still flying, or lifting off the stick, does not press ${what}`, async ({ page }) => {
       await openGame(page);
       await inALine(page);
-      const begin = async () => {
-        await page.evaluate(() => {
-          const k = window.starMelee;
-          k.setMode('gauntlet');
-          k.choose(0, 'talon_interceptor');
-          k.startMatch({ seed: 5 });
-        });
-        await tick(page);
-      };
-      await begin();
-      await destroy(page, 1);
-      const button = (await page.locator(sel).first().boundingBox())!,
-        stick = await page.evaluate(() => innerWidth / 2);
-      const thumb = { x: Math.min(button.x + button.width / 2, stick - 10), y: button.y + button.height / 2, id: 1 }; // over the button, and the stick before it
-      await begin();
-      const cdp = await page.context().newCDPSession(page);
-      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [thumb] });
-      await destroy(page, 1);
-      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      const thumb = await thumbOver(page, sel); // over the button, and the stick before it
+      await beginRun(page);
+      const fingers = await fingersOn(page);
+      await fingers.down(thumb);
+      await winFight(page);
+      await fingers.liftAll();
       await tick(page);
-      expect(await state(page), 'lifted').toBe('between');
+      expect(await gameState(page), 'lifted').toBe('between');
       await page.evaluate(() => {
         window.starMelee.dialogGrace = 1;
       }); // as it comes up
-      await page.touchscreen.tap(thumb.x, thumb.y);
+      await tapIt(page, thumb);
       await tick(page);
-      expect(await state(page), 'tapped at once').toBe('between');
+      expect(await gameState(page), 'tapped at once').toBe('between');
       await tick(page, 70);
-      await page.touchscreen.tap(thumb.x, thumb.y);
-      if (sel === '#btn-between-quit') {
-        // which has to be held
-        await tick(page, 70);
-        expect(await state(page), 'tapped').toBe('between');
-        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [thumb] });
-        await tick(page, 70);
-        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-      }
-      expect(await state(page)).not.toBe('between');
+      await pressIt(page, thumb, fingers);
+      expect(await gameState(page)).not.toBe('between');
     });
   }
 });
 
-test('two players pick between fights with the mouse or their keys', async ({ page }) => {
-  await noPixels(page);
-  await page.setViewportSize({ width: 1280, height: 720 });
+/**
+ * Two players have won six fights, and the second ship was lost in the last. As much is on the screen as there can be:
+ * upgrades that all differ on both sides, and the longest choices.
+ */
+const fullScreenBetween = async (page: Page) => {
   await openGame(page);
   await inALine(page);
   await page.evaluate(() => {
@@ -1174,7 +1239,6 @@ test('two players pick between fights with the mouse or their keys', async ({ pa
     k.setMode('gauntlet');
     k.coop.setTogether(true);
     k.startMatch({ seed: 5 });
-    // As much on the screen as there can be: upgrades that all differ on both sides, and a ship that was lost.
     while (k.coop.run!.won < 6) {
       k.coop.run!.record([9, 0]);
       for (const i of [0, 1])
@@ -1198,6 +1262,12 @@ test('two players pick between fights with the mouse or their keys', async ({ pa
     });
     k.render();
   }, longest);
+};
+
+test('two players pick between fights with the mouse or their keys', async ({ page }) => {
+  await noPixels(page);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await fullScreenBetween(page);
   const between = page.locator('#gauntlet-between'),
     column = (i: number) => between.locator(`[data-player="${i}"]`);
   await expect(column(1)).toContainText('towed home');
@@ -1205,11 +1275,7 @@ test('two players pick between fights with the mouse or their keys', async ({ pa
   await between.evaluate((el) => {
     el.style.paddingBottom = '84px';
   });
-  const { scrollHeight, clientHeight } = await between.evaluate(({ scrollHeight, clientHeight }) => ({
-    scrollHeight,
-    clientHeight,
-  }));
-  expect(scrollHeight).toBeLessThanOrEqual(clientHeight);
+  expect((await spill(between)).down).toBeLessThanOrEqual(0);
   await column(0).locator('.offers button').nth(1).click();
   await expect(column(0).locator('.state')).toHaveText('Ready');
   // (The button that was clicked must not keep player 2's keys, or Enter.)
@@ -1227,7 +1293,7 @@ test.describe('on the map', () => {
   const atTheFork = async (page: Page) => {
     await openGauntlet(page);
     await page.evaluate(() => window.starMelee.startMatch({ seed: 5 }));
-    await destroy(page, 1);
+    await winFight(page);
     await page.evaluate(() => window.starMelee.gauntlet.choose(1));
     await expect(page.locator('.run-map')).toBeVisible();
   };
@@ -1237,13 +1303,13 @@ test.describe('on the map', () => {
     await atTheFork(page);
     await page.locator('.run-map [data-stop="1.1"]').click();
     await page.locator('#btn-fly').click();
-    expect([await state(page), await way(page)]).toEqual(['playing', 1]);
+    expect([await gameState(page), await way(page)]).toEqual(['playing', 1]);
   });
 
   test('a stop that no way leads to yet does nothing', async ({ page }) => {
     await atTheFork(page);
     await page.locator('.run-map [data-stop="3.0"]').click();
-    expect(await state(page)).toBe('between');
+    expect(await gameState(page)).toBe('between');
   });
 });
 
@@ -1259,7 +1325,7 @@ test('with more choices than a small window holds, what the keys move to is in v
     while (k.state === 'playing') k.tick(1 / 60);
   });
   const last = page.locator('#gauntlet-between [data-offer="1.5"]');
-  for (let i = 0; i < 5; i++) await press(page, 'KeyK');
+  await pressTimes(page, 'KeyK', 5);
   await expect(last).toHaveClass(/\bsel\b/);
   await expect(last).toBeInViewport({ ratio: 1 });
 });

@@ -269,7 +269,7 @@ HostStep ==
   /\ Play(node[H].req)
   /\ UNCHANGED <<specReady, joined, keyVars, theirsTo, heard, begun, presses, drifts>>
 
-(* A player presses pause (or resume): MatchFlow.togglePause. The guest's screen is ahead of what the host has told it
+(* A player presses pause (or resume): MatchFlow.askToPause. The guest's screen is ahead of what the host has told it
    (src/online/foresight.ts), so what it asks for goes by a pause it may only foresee: it can be either. *)
 Press(p) ==
   /\ presses < MaxPresses
@@ -348,7 +348,7 @@ Deliver(c, m, s2, out, sr) ==
    others have played on. (The model does not time the silence, so it tries both.) *)
 TooOld(t) == Company /\ node[H].tick - t > Alone /\ node[H].tick > t
 
-(* HostTicks.receive 'in': the guest's keys for the next tick the host has none for (takeKeys). *)
+(* HostTicks.keysCame ('in'): the guest's keys for the next tick the host has none for (takeKeys). *)
 TakeKey(k, tooOld) ==
   /\ theirsTo' = theirsTo + 1
   /\ begun' = TRUE
@@ -383,7 +383,7 @@ HearFrom ==
   /\ heard' = node[G].tick
   /\ UNCHANGED <<node, chan, specReady, joined, keyVars, theirsTo, late, asked, presses, drifts>>
 
-(* HostTicks.receive 'ticks': what the host played at the next tick the guest does not know of (takeTick). *)
+(* HostTicks.ticksCame ('ticks'): what the host played at the next tick the guest does not know of (takeTick). *)
 RecvTick ==
   LET t == node[G].fed
   IN /\ link = "up" /\ node[G].started
@@ -523,7 +523,7 @@ Receive(c) ==
          [] c \in {"HG", "HS"} /\ m.type = "snap" -> RecvSnap(c, IF c = "HG" THEN G ELSE S, m)
          [] c = "GH" /\ m.type = "resync" ->
               Deliver(c, m, node[H], << <<"HG", [type |-> "snap", n |-> node[H].tick, p |-> node[H].paused, goes |-> node[H].goes]>> >>, specReady)
-         \* OnlineSession.fromSpectator: 'resync' gets the world as it is now; 'watch' gets the running match.
+         \* OnlineSession.fromSpectator: 'resync' gets the world as it is now (sendWorld); 'watch' gets the running match (showGameTo).
          [] c = "SH" /\ m.type = "resync" ->
               Deliver(c, m, node[H], << <<"HS", [type |-> "snap", n |-> node[H].tick, p |-> node[H].paused, goes |-> node[H].goes]>> >>, specReady)
          [] c = "SH" /\ m.type = "watch" ->

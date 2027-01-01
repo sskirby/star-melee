@@ -10,10 +10,13 @@ import { remove, save, take, type Checked } from '../../../tools/leaderboard.ts'
 import type { Query } from '../../../tools/cloudflare.ts';
 import { leaderboardDatabase } from '../fakes/d1.ts';
 import { dayAt } from '../../../src/leaderboard/day.ts';
-import { SEASON, hashOf, MARK_LENGTH } from '../../../src/leaderboard/sent-run.ts';
-import { RUN, service, passes, BROKEN } from './worker.set-up.ts';
+import { SEASON, hashOf, MARK_LENGTH, type ShownRun } from '../../../src/leaderboard/sent-run.ts';
+import { RUN, service, passes, BROKEN, addRuns } from './worker.set-up.ts';
+import { sentryEvent, sentryHears } from '../fakes/sentry.ts';
 const NOW = Date.UTC(2026, 11, 23),
-  DAY = 24 * 60 * 60 * 1000;
+  MINUTE = 60_000,
+  HOUR = 60 * MINUTE,
+  DAY = 24 * HOUR;
 
 /** Two runs were sent, and wait for their check. */
 async function twoSent() {
@@ -107,61 +110,94 @@ test('a season that is yet to come is refused', async () => {
   assert.equal((await s.ask(`/runs?season=${SEASON + 1}`)).status, 400);
 });
 
-test('the list has the best runs of all, and the best on the newest balance version even if older ones fill it', async () => {
+/** Puts runs on the list, each with `points` and its seed, which counts up from `from`. */
+const listRuns = (
+  s: ReturnType<typeof service>,
+  from: number,
+  count: number,
+  points: number,
+  balance: number,
+  season = SEASON,
+) =>
+  addRuns(s.query, from, count, (seed) => ({
+    ...{ status: 'shown', season, won: 1, of: 8, upgrades: '[]', repairs: 0, balance },
+    points: points + seed,
+  }));
+/** 120 runs of the first balance version, and under all of them 110 of the second. */
+async function oldFillTheList() {
   const s = service();
-  const add = (from: number, count: number, points: number, balance: number, season = SEASON) =>
-    s.query(`WITH RECURSIVE n(i) AS (SELECT ${from} UNION ALL SELECT i + 1 FROM n WHERE i < ${from + count - 1})
-    INSERT INTO runs (status, name, release, ship, seed, picks, keys, points, sent_at, season, won, of, upgrades, repairs, balance) SELECT 'shown', 'x', '', 's', i, '[]', '', ${points} + i, 0, ${season}, 1, 8, '[]', 0, ${balance} FROM n`);
-  await add(1, 120, 1000, 1);
-  await add(201, 110, 100, 2);
-  await add(401, 1, 9000, 3, SEASON + 1); // another season's versions don't count
-  const runs = await s.list(),
-    of = (balance: number) => runs.filter((r) => r.balance === balance).map((r) => r.points);
-  assert.deepEqual(
-    [runs.length, of(1).length, of(1).at(-1), of(2).length, of(2)[0], of(2).at(-1)],
-    [200, 100, 1021, 100, 410, 311],
-  );
-  assert.deepEqual(
-    runs.map((r) => r.points),
-    runs.map((r) => r.points).sort((a, b) => b - a),
-    'best first',
-  );
-  await add(501, 5, 5000, 2);
-  assert.equal((await s.list()).length, 195, 'each run once');
+  await listRuns(s, 1, 120, 1000, 1);
+  await listRuns(s, 201, 110, 100, 2);
+  await listRuns(s, 401, 1, 9000, 3, SEASON + 1); // another season's versions don't count
+  return s;
+}
+const pointsOn = (runs: ShownRun[], balance: number) => runs.filter((r) => r.balance === balance).map((r) => r.points);
+
+test('the list has the best 100 runs of all', async () => {
+  const best = pointsOn(await (await oldFillTheList()).list(), 1);
+  assert.deepEqual([best.length, best.at(-1)], [100, 1021]);
 });
 
-test('a run whose replay comes to something else is kept off the list, and why is noted', async () => {
-  const s = service();
-  for (const seed of [1, 2]) await s.post({ ...RUN, seed, name: 'Sean' });
-  await save(s.query, [passes(1, 119), { id: 2, problem: 'a choice that was not offered' }]);
-  assert.deepEqual(await s.list(), []);
-  const failed = () => s.query('SELECT status, problem, keys FROM runs ORDER BY id');
+test('the list has the best 100 of the newest balance version too, though older ones fill it', async () => {
+  const runs = await (await oldFillTheList()).list(),
+    newest = pointsOn(runs, 2);
+  assert.deepEqual([newest.length, newest[0], newest.at(-1)], [100, 410, 311]);
+  assert.equal(runs.length, 200);
+});
+
+test('the list is best first', async () => {
+  const points = (await (await oldFillTheList()).list()).map((r) => r.points);
   assert.deepEqual(
-    (await failed()).map((r) => ({ ...r })),
+    points,
+    points.toSorted((a, b) => b - a),
+  );
+});
+
+test('a run that is among the best of all and of the newest version is on the list once', async () => {
+  const s = await oldFillTheList();
+  await listRuns(s, 501, 5, 5000, 2);
+  assert.equal((await s.list()).length, 195);
+});
+
+/** Of two runs, one came to other points than was said and one had a choice that was not offered. */
+async function twoFailed() {
+  const s = service();
+  await s.post({ ...RUN, seed: 1, name: 'Sean' });
+  await s.post({ ...RUN, seed: 2, name: 'Sean' });
+  await save(s.query, [passes(1, 119), { id: 2, problem: 'a choice that was not offered' }]);
+  return s;
+}
+const asStored = (s: ReturnType<typeof service>) => s.query('SELECT status, problem, keys FROM runs ORDER BY id');
+
+test('a run whose replay comes to something else is kept off the list, and why is noted', async () => {
+  const s = await twoFailed();
+  assert.deepEqual(await s.list(), []);
+  assert.deepEqual(
+    (await asStored(s)).map((r) => ({ ...r })),
     [
       { status: 'failed', problem: 'said 120 points', keys: RUN.keys },
       { status: 'failed', problem: 'a choice that was not offered', keys: RUN.keys },
     ],
   );
-  // A verdict that comes late changes nothing.
+});
+
+test('a verdict that comes late changes nothing of a run that failed', async () => {
+  const s = await twoFailed();
   await save(s.query, [passes(1), { id: 2, problem: 'later' }]);
   assert.deepEqual(await s.list(), []);
-  assert.equal((await failed()).filter((r) => r.status === 'failed').length, 2);
+  assert.deepEqual(
+    (await asStored(s)).map((r) => r.status),
+    ['failed', 'failed'],
+  );
 });
 
 test('only the newest failed runs are kept, so that junk never fills the database', async () => {
   const s = service();
-  const add = (n: number, status: string, seed: number) =>
-    s.query(
-      `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?) INSERT INTO runs (status, name, release, ship, seed, picks, keys, points, sent_at) SELECT ?, 'x', '', 's', i + ?, '[]', 'k', 0, 0 FROM n`,
-      n,
-      status,
-      seed,
-    );
-  await add(3, 'shown', 0);
-  await add(1002, 'failed', 10);
-  await add(2, 'removed', 2000);
-  await add(1, 'unchecked', 3000);
+  const add = (count: number, status: string, from: number) => addRuns(s.query, from, count, { status, keys: 'k' });
+  await add(3, 'shown', 1);
+  await add(1002, 'failed', 11);
+  await add(2, 'removed', 2001);
+  await add(1, 'unchecked', 3001);
   await take(s.query, NOW);
   assert.deepEqual(
     await s
@@ -178,56 +214,87 @@ test('only the newest failed runs are kept, so that junk never fills the databas
 const rows = async (query: Query, what: string) =>
   (await query(`SELECT ${what} FROM runs ORDER BY id`)).map((r) => Object.values(r));
 
-test('a run whose replay breaks down is tried again, and fails only the third time', async () => {
-  const s = service(),
-    HOUR = 60 * 60_000;
-  let now = NOW;
-  const ids = async () => (await take(s.query, now)).map((r) => r.id);
-  for (const seed of [1, 2]) await s.post({ ...RUN, seed, name: 'Sean' });
-  for (let i = 0; i < 2; i++) {
-    assert.deepEqual(await ids(), [1, 2]);
-    // (Twice: "Re-run failed jobs" saves the same verdicts again.)
-    for (let again = 0; again < 2; again++)
-      await save(
-        s.query,
-        [1, 2].map((id) => ({ id, ...BROKEN })),
-        now,
-      );
-    now += HOUR - 1;
-    assert.deepEqual(await ids(), [], 'not yet');
-    now++;
-  }
+/** The statement with which README.md has the owner give failed runs another try. */
+const RETRY = /```sql\n(UPDATE [^`]*);\n```/.exec(
+  readFileSync(new URL('../../../services/leaderboard/README.md', import.meta.url), 'utf8'),
+)![1];
+
+const BOTH_BROKE = [
+  { id: 1, ...BROKEN },
+  { id: 2, ...BROKEN },
+];
+const taken = async (query: Query, now: number) => (await take(query, now)).map((r) => r.id);
+/** Saves that both broke down, twice over, as "Re-run failed jobs" saves the same verdicts again. */
+async function saveBreakdowns(query: Query, now: number): Promise<void> {
+  await save(query, BOTH_BROKE, now);
+  await save(query, BOTH_BROKE, now);
+}
+/** A check has taken two runs, and their replays broke down. */
+async function brokeDownOnce() {
+  const s = service();
+  await s.post({ ...RUN, seed: 1, name: 'Sean' });
+  await s.post({ ...RUN, seed: 2, name: 'Sean' });
+  assert.deepEqual(await taken(s.query, NOW), [1, 2]);
+  await saveBreakdowns(s.query, NOW);
+  return s;
+}
+/** The same an hour later once more. `now`: an hour after that, when both are due for the third time. */
+async function brokeDownTwice() {
+  const s = await brokeDownOnce();
+  await take(s.query, NOW + HOUR);
+  await saveBreakdowns(s.query, NOW + HOUR);
+  return { ...s, now: NOW + 2 * HOUR };
+}
+
+test('a run whose replay breaks down is not tried again within the hour', async () => {
+  const s = await brokeDownOnce();
+  assert.deepEqual(await taken(s.query, NOW + HOUR - 1), [], 'not yet');
+});
+
+test('a run whose replay breaks down is tried again after an hour', async () => {
+  const s = await brokeDownOnce();
+  assert.deepEqual(await taken(s.query, NOW + HOUR), [1, 2]);
+});
+
+test('a run whose replay broke down twice is tried a third time, however often a verdict was saved', async () => {
+  const s = await brokeDownTwice();
   assert.deepEqual(await rows(s.query, 'status, breakdowns, problem'), [
     ['unchecked', 2, BROKEN.problem],
     ['unchecked', 2, BROKEN.problem],
   ]);
-  await ids();
-  await save(s.query, [passes(1), { id: 2, ...BROKEN }], now);
+  assert.deepEqual(await taken(s.query, s.now - 1), [], 'not yet');
+  assert.deepEqual(await taken(s.query, s.now), [1, 2]);
+});
+
+/** Of the two, the first passed the third time and the second broke down again. */
+async function thirdTime() {
+  const s = await brokeDownTwice();
+  await take(s.query, s.now);
+  await save(s.query, [passes(1), { id: 2, ...BROKEN }], s.now);
+  return s;
+}
+
+test('a run whose replay breaks down a third time fails', async () => {
+  const s = await thirdTime();
   await save(s.query, [{ id: 1, ...BROKEN }]);
   assert.deepEqual(await rows(s.query, 'status, problem, keys'), [
     ['shown', null, RUN.keys],
     ['failed', BROKEN.problem, RUN.keys],
   ]);
-  // As README.md says to. It leaves out what failed for another reason.
+});
+
+test("README.md's statement gives another try to the runs that broke down, and to no other failed ones", async () => {
+  const s = await thirdTime();
   await s.post({ ...RUN, seed: 3, name: 'Sean' });
   await save(s.query, [passes(3, 119)]);
-  await s.query(
-    /```sql\n(UPDATE [^`]*);\n```/.exec(
-      readFileSync(new URL('../../../services/leaderboard/README.md', import.meta.url), 'utf8'),
-    )![1],
-  );
-  assert.deepEqual(await ids(), [2]);
+  await s.query(RETRY);
+  assert.deepEqual(await taken(s.query, s.now), [2]);
 });
 
 /** A service with runs to add by the number. `ids`: what a check takes, with this for chance. */
 function crowded() {
   const s = service();
-  const add = (n: number, seed: number) =>
-    s.query(
-      `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?) INSERT INTO runs (name, release, ship, seed, picks, keys, points, sent_at) SELECT 'x', '', 's', i + ?, '[]', 'k', 0, 0 FROM n`,
-      n,
-      seed,
-    );
+  const add = (count: number, after: number) => addRuns(s.query, after + 1, count, { keys: 'k' });
   const ids = async (random: number) => (await take(s.query, NOW, () => random)).map((r) => r.id);
   return { ...s, add, ids };
 }
@@ -279,21 +346,27 @@ test('runs that a check had no time for are as good as new', async () => {
   assert.deepEqual(await s.ids(0.9), [201, 202]);
 });
 
-test('a run that stops every check it is in goes on waiting, and the others all come through', async () => {
-  const s = crowded();
-  await s.add(20, 0);
+/** Runs checks, a day apart, until one run is left waiting: a check that has run `bad` dies. Returns how many it took. */
+async function checkUntilOneWaits(query: Query, waiting: number, bad: number): Promise<number> {
   let x = 1,
     checks = 0;
   const random = () => (x = (x * 16807) % 2147483647) / 2147483647;
-  for (let waiting = 20; waiting > 1; checks++) {
-    const batch = (await take(s.query, NOW + checks * DAY, random)).map((r) => r.id);
-    if (!batch.includes(7))
+  for (; waiting > 1; checks++) {
+    const batch = (await take(query, NOW + checks * DAY, random)).map((r) => r.id);
+    if (!batch.includes(bad))
       await save(
-        s.query,
+        query,
         batch.map((id) => passes(id, 0)),
       );
-    waiting = (await s.query(`SELECT id FROM runs WHERE status = 'unchecked'`)).length;
+    waiting = (await query(`SELECT id FROM runs WHERE status = 'unchecked'`)).length;
   }
+  return checks;
+}
+
+test('a run that stops every check it is in goes on waiting, and the others all come through', async () => {
+  const s = crowded();
+  await s.add(20, 0);
+  const checks = await checkUntilOneWaits(s.query, 20, 7);
   assert.ok(checks < 40, `${checks} checks`);
   assert.deepEqual(await rows(s.query, `id, status`).then((r) => r.filter(([, status]) => status !== 'shown')), [
     [7, 'unchecked'],
@@ -404,19 +477,18 @@ test('of an erased run only its ship and seed are kept, and not why it failed', 
   ]);
 });
 
-test('a run sent before is refused, and only its own secret is said to delete it', async () => {
-  const s = await twoErased();
-  for (const [seed, n, deletable] of [
-    [7, 7, false],
-    [9, 5, false],
-    [9, 9, true],
-    [10, 5, false],
-  ] as const)
-    assert.deepEqual((await s.post({ ...RUN, seed, name: 'Ann', secret: secretOf(n) })).body, {
-      error: 'sent-before',
-      deletable,
-    });
-});
+for (const [what, seed, secret, deletable] of [
+  ['an erased run sent again with its secret is refused, and not said to be deletable', 7, 7, false],
+  ['a run sent again with another secret is refused, and not said to be deletable', 9, 5, false],
+  ['a run sent again with its own secret is refused, but said to be deletable', 9, 9, true],
+  ['a run without a secret sent again with one is refused, and not said to be deletable', 10, 5, false],
+] as const) {
+  test(what, async () => {
+    const s = await twoErased(),
+      { body } = await s.post({ ...RUN, seed, name: 'Ann', secret: secretOf(secret) });
+    assert.deepEqual(body, { error: 'sent-before', deletable });
+  });
+}
 
 test('after erasing, a new run is taken as ever', async () => {
   const s = await twoErased();
@@ -472,34 +544,69 @@ test('runs that the owner removed before removing erased them are erased too', a
   assert.deepEqual([shown.name, shown.points, shown.balance], ['Sean', 5, 1]);
 });
 
-test('what holds no secrets, or comes too often, deletes nothing', async () => {
+/** Is all that was sent of this run still in the database? */
+const isWhole = async (s: ReturnType<typeof service>, id: number) => (await left(s, id)).length > 2;
+/** Sean's run was sent with what can be no secret. */
+async function sentWithShortSecret() {
   const s = service();
   await s.post({ ...RUN, name: 'Sean', secret: 'short' });
+  return s;
+}
+
+test('what can be no secret is not kept with a run', async () => {
+  const s = await sentWithShortSecret();
   assert.equal((await s.query('SELECT secret_hash FROM runs'))[0].secret_hash, null);
-  for (const secrets of [undefined, 'x', [null], ['short'], Array(201).fill('a'.repeat(32))])
-    assert.deepEqual([(await s.del(secrets)).status, await left(s, 1).then((l) => l.length > 2)], [400, true]);
-  assert.equal((await s.ask('/runs/delete')).status, 405);
+});
+
+for (const [what, secrets] of [
+  ['no secrets', undefined],
+  ['a text in place of a list', 'x'],
+  ['a list with nothing in it', [null]],
+  ['a secret that is too short', ['short']],
+  ['more than 200 secrets', Array(201).fill('a'.repeat(32))],
+] as const) {
+  test(`asking to delete with ${what} is refused, and deletes nothing`, async () => {
+    const s = await sentWithShortSecret();
+    assert.equal((await s.del(secrets)).status, 400);
+    assert.ok(await isWhole(s, 1));
+  });
+}
+
+test('runs are not deleted by asking for the address', async () => {
+  assert.equal((await service().ask('/runs/delete')).status, 405);
+});
+
+test('whoever deletes too often is refused, and deletes nothing', async () => {
   const busy = service(1);
   await busy.post({ ...RUN, name: 'Sean', secret: 'a'.repeat(32) });
   assert.deepEqual((await busy.del(['a'.repeat(32)])).body, { deleted: [1] }, 'sending does not count');
   assert.deepEqual((await busy.del([])).body, { error: 'too-often' });
 });
 
-test('whoever sends a copy of a run cannot delete it, and its player still can', async () => {
-  const s = service(),
-    mine = 'a'.repeat(32),
-    other = 'b'.repeat(32),
-    sean = { ...RUN, name: 'Sean' };
-  for (const [secret, deletable] of [
-    [mine, true],
-    [other, false],
-    [undefined, false],
-    [mine, true],
-  ] as const)
-    assert.deepEqual((await s.post({ ...sean, secret })).body, { taken: true, deletable });
-  assert.deepEqual((await s.del([other])).body, { deleted: [] });
-  assert.deepEqual((await s.del([mine])).body, { deleted: [1] });
-  assert.deepEqual((await s.post({ ...sean, secret: mine })).body, { error: 'sent-before', deletable: false });
+const MINE = 'a'.repeat(32),
+  OTHERS = 'b'.repeat(32);
+/** What sending Sean's run with this secret gets. */
+const sendSeans = async (s: ReturnType<typeof service>, secret: string | undefined) =>
+  (await s.post({ ...RUN, name: 'Sean', secret })).body;
+/** Sean sent their run, then others sent a copy of it, and Sean sent it once more. */
+async function copied() {
+  const s = service();
+  assert.deepEqual(await sendSeans(s, MINE), { taken: true, deletable: true });
+  assert.deepEqual(await sendSeans(s, OTHERS), { taken: true, deletable: false });
+  assert.deepEqual(await sendSeans(s, undefined), { taken: true, deletable: false });
+  assert.deepEqual(await sendSeans(s, MINE), { taken: true, deletable: true });
+  return s;
+}
+
+test('whoever sends a copy of a run cannot delete it', async () => {
+  const s = await copied();
+  assert.deepEqual((await s.del([OTHERS])).body, { deleted: [] });
+});
+
+test("a run's player can delete it after others sent a copy, and it does not come back", async () => {
+  const s = await copied();
+  assert.deepEqual((await s.del([MINE])).body, { deleted: [1] });
+  assert.deepEqual(await sendSeans(s, MINE), { error: 'sent-before', deletable: false });
 });
 
 const SEAN = { ...RUN, name: 'Sean' };
@@ -511,10 +618,7 @@ async function sentOnce(t: TestContext) {
   return { ...s, github, first };
 }
 /** Fill the queue of runs that wait, up to its last place. */
-const fill = (s: ReturnType<typeof service>) =>
-  s.query(
-    `WITH RECURSIVE n(i) AS (SELECT 100 UNION ALL SELECT i + 1 FROM n WHERE i < 598) INSERT INTO runs (name, release, ship, seed, picks, keys, points, sent_at) SELECT 'x', '', 's', i, '[]', '', 0, 0 FROM n`,
-  );
+const fill = (s: ReturnType<typeof service>) => addRuns(s.query, 100, 499);
 
 test('a run sent again while it waits gets the same answer, even when no more runs are taken', async (t) => {
   const s = await sentOnce(t);
@@ -539,17 +643,18 @@ test('a run sent again is stored once, and has no other check started', async (t
   assert.equal((await s.list()).length, 1);
 });
 
-test('a run sent again with anything different is refused', async (t) => {
-  const s = await sentOnce(t);
-  for (const other of [
-    { name: 'Thief' },
-    { points: 121 },
-    { picks: [0] },
-    { keys: 'BBBB' },
-    { release: 'b'.repeat(40) },
-  ])
-    assert.equal((await s.post({ ...SEAN, ...other })).status, 409, JSON.stringify(other));
-});
+for (const [what, other] of [
+  ['under another name', { name: 'Thief' }],
+  ['with other points', { points: 121 }],
+  ['with other choices', { picks: [0] }],
+  ['with other keys', { keys: 'BBBB' }],
+  ['from another release', { release: 'b'.repeat(40) }],
+] as const) {
+  test(`a run sent again ${what} is refused`, async (t) => {
+    const s = await sentOnce(t);
+    assert.equal((await s.post({ ...SEAN, ...other })).status, 409);
+  });
+}
 
 test('a run that came to nothing is refused when sent again', async (t) => {
   const s = await sentOnce(t);
@@ -566,23 +671,28 @@ const refused = async (s: ReturnType<typeof service>, body: unknown) => {
   return [status, error];
 };
 
-test('what is no run is refused', async () => {
-  const s = service();
-  for (const body of [
-    '',
-    '{',
-    'null',
-    { ...RUN, name: 'Sean', seed: -1 },
-    JSON.stringify({ ...RUN, name: 'Sean' }) + ' '.repeat(210_000),
-  ])
-    assert.deepEqual(await refused(s, body), [400, 'not-a-run']);
-});
+for (const [what, body] of [
+  ['an empty request', ''],
+  ['a broken text', '{'],
+  ['nothing', 'null'],
+  ['a run with a seed below zero', { ...RUN, name: 'Sean', seed: -1 }],
+  ['a run with too much around it', JSON.stringify({ ...RUN, name: 'Sean' }) + ' '.repeat(210_000)],
+] as const) {
+  test(`${what} is refused as no run`, async () => {
+    assert.deepEqual(await refused(service(), body), [400, 'not-a-run']);
+  });
+}
 
-test('a run without a fit name is refused', async () => {
-  const s = service();
-  for (const name of [undefined, 5, '  ', 'fuck you'])
-    assert.deepEqual(await refused(s, { ...RUN, name }), [400, 'name']);
-});
+for (const [what, name] of [
+  ['without a name', undefined],
+  ['with a number for a name', 5],
+  ['with a blank name', '  '],
+  ['with a rude name', 'fuck you'],
+] as const) {
+  test(`a run ${what} is refused`, async () => {
+    assert.deepEqual(await refused(service(), { ...RUN, name }), [400, 'name']);
+  });
+}
 
 test('a run that was sent before cannot be sent under another name', async () => {
   const s = service();
@@ -591,24 +701,18 @@ test('a run that was sent before cannot be sent under another name', async () =>
 });
 
 test('an address that sends too often is refused, and another is not', async () => {
-  const busy = service(2);
-  for (const [seed, status] of [
-    [1, 202],
-    [2, 202],
-    [3, 429],
-  ])
-    assert.equal((await busy.post({ ...RUN, name: 'Sean', seed })).status, status);
-  assert.equal((await busy.post({ ...RUN, name: 'Sean', seed: 3 }, '5.6.7.8')).status, 202);
+  const busy = service(2),
+    send = async (seed: number, from?: string) => (await busy.post({ ...RUN, name: 'Sean', seed }, from)).status;
+  assert.equal(await send(1), 202);
+  assert.equal(await send(2), 202);
+  assert.equal(await send(3), 429);
+  assert.equal(await send(3, '5.6.7.8'), 202);
 });
 
 /** Sean's run waits, with as many others as may. */
 async function full(t: TestContext) {
   const s = service(),
-    reports: { message: string; environment: string; fingerprint: string[] }[] = [];
-  t.mock.method(globalThis, 'fetch', async (_: string, init: RequestInit) => {
-    reports.push(JSON.parse((init.body as string).split('\n')[2]));
-    return new Response('{}');
-  });
+    reports = sentryHears(t.mock);
   await s.post({ ...RUN, name: 'Sean' });
   await fill(s);
   return { ...s, reports };
@@ -643,6 +747,35 @@ test('only one of many that come at once gets the last place', async (t) => {
   assert.deepEqual([answers.map((r) => r.status).sort(), await waits()], [[202, 503, 503, 503], 500]);
 });
 
+const isSentry = (url: string) => new URL(url).hostname.endsWith('.sentry.io');
+
+/** No request to GitHub gets through from here on. */
+function cutOffGitHub(github: ReturnType<typeof gitHub>, why: string): void {
+  github.answers = Promise.reject(new Error(why));
+  github.answers.catch(() => {});
+}
+
+/** GitHub keeps its answers to itself, until what this returns is called. */
+function holdBack(github: ReturnType<typeof gitHub>): () => void {
+  let answer = () => {};
+  github.answers = new Promise((done) => {
+    answer = done;
+  });
+  return answer;
+}
+
+/** Sentry takes reports though GitHub can't be reached, and gives the messages as they come. */
+function sentryStillReached(t: TestContext): string[] {
+  const { fetch } = globalThis,
+    told: string[] = [];
+  t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+    if (!isSentry(url)) return fetch(url, init);
+    told.push(sentryEvent(init.body).message);
+    return new Response('{}');
+  });
+  return told;
+}
+
 /** GitHub, as the service sees it. `asked`: how often it was asked to start a check. */
 function gitHub(t: TestContext) {
   const it = {
@@ -656,8 +789,8 @@ function gitHub(t: TestContext) {
   t.mock.method(console, 'error', () => {});
   t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
     await it.answers;
-    if (new URL(url).hostname.endsWith('.sentry.io')) {
-      it.reports.push(JSON.parse((init.body as string).split('\n')[2]).message);
+    if (isSentry(url)) {
+      it.reports.push(sentryEvent(init.body).message);
       return new Response('{}');
     }
     const headers = new Headers(init.headers),
@@ -754,18 +887,22 @@ test('runs that are sent at the same moment ask GitHub for one check', async (t)
   assert.equal(github.asked, 1);
 });
 
-test('after a check that failed, the next is started on the hour, however many runs are sent', async (t) => {
-  const github = gitHub(t),
-    s = service(Infinity, 'secret'),
-    MINUTE = 60_000,
-    noon = Math.floor(NOW / (60 * MINUTE)) * 60 * MINUTE;
-  github.conclusion = 'failure';
+/** For a day from `noon` on: a run is sent every five minutes, the timer goes off, and a check takes the run and dies. */
+async function aDayOfDyingChecks(s: ReturnType<typeof service>, noon: number): Promise<void> {
   for (let i = 0; i < 24 * 12; i++) {
     await s.post({ ...RUN, seed: i, name: 'Sean' });
     await s.settled();
     await s.timer(noon + i * 5 * MINUTE + 1500); // (Cloudflare may be a little late)
-    await take(s.query, NOW, () => 0.9); // the new one, and the check dies
+    await take(s.query, NOW, () => 0.9); // the new one
   }
+}
+
+test('after a check that failed, the next is started on the hour, however many runs are sent', async (t) => {
+  const github = gitHub(t),
+    s = service(Infinity, 'secret'),
+    noon = Math.floor(NOW / HOUR) * HOUR;
+  github.conclusion = 'failure';
+  await aDayOfDyingChecks(s, noon);
   assert.equal(github.asked, 24);
   github.conclusion = 'success';
   await s.timer(noon + 5 * MINUTE);
@@ -775,58 +912,70 @@ test('after a check that failed, the next is started on the hour, however many r
   assert.equal(github.asked, 26, 'they hold up no new one');
 });
 
-test('a run is taken before GitHub answers, and whatever it answers', { timeout: 10_000 }, async (t) => {
+test('a run is taken before GitHub answers, whatever it then answers', { timeout: 10_000 }, async (t) => {
   const github = gitHub(t),
     s = service(Infinity, 'secret');
   github.status = 401; // the token has run out
-  let answer = () => {};
-  github.answers = new Promise((done) => {
-    answer = done;
-  });
+  const answer = holdBack(github);
   assert.equal((await s.post({ ...RUN, name: 'Sean' })).status, 202);
   answer();
   await s.settled();
   assert.equal(github.asked, 1);
-  await save(s.query, [passes(1)]);
-  github.answers = Promise.reject(new Error('GitHub is down'));
-  github.answers.catch(() => {});
-  assert.equal((await s.post({ ...RUN, seed: 8, name: 'Sean' })).status, 202);
+});
+
+test('a run is taken when GitHub cannot be reached', async (t) => {
+  const github = gitHub(t),
+    s = service(Infinity, 'secret');
+  cutOffGitHub(github, 'GitHub is down');
+  assert.equal((await s.post({ ...RUN, name: 'Sean' })).status, 202);
   await assert.rejects(s.settled(), /GitHub is down/);
 });
 
-test('a run whose replay broke down waits for its hour, and holds up no others', async (t) => {
+/** Sean's run waits for the hour to be over, as its replay broke down at `now`. GitHub hasn't been asked since. */
+async function waitsOutItsHour(t: TestContext) {
   const github = gitHub(t),
     s = service(Infinity, 'secret'),
-    HOUR = 60 * 60_000,
     now = Date.now();
   await s.post({ ...RUN, name: 'Sean' });
   await take(s.query, now);
   await save(s.query, [{ id: 1, ...BROKEN }], now);
   await s.settled();
   github.asked = 0;
-  await s.timer(now + HOUR - 1);
-  assert.equal(github.asked, 0);
+  return { ...s, github, now };
+}
+
+test('a run whose replay broke down has no check started before its hour is over', async (t) => {
+  const s = await waitsOutItsHour(t);
+  await s.timer(s.now + HOUR - 1);
+  assert.equal(s.github.asked, 0);
+  await s.timer(s.now + HOUR);
+  assert.equal(s.github.asked, 1);
+});
+
+test('a run whose replay broke down holds up no others', async (t) => {
+  const s = await waitsOutItsHour(t);
   await s.post({ ...RUN, seed: 8, name: 'Sean' });
   await s.settled();
-  assert.equal(github.asked, 1);
-  await save(s.query, [passes(2)]);
-  await s.timer(now + HOUR);
-  assert.equal(github.asked, 2);
+  assert.equal(s.github.asked, 1);
 });
+
+/** The timer goes off for an hour from here, every five minutes. */
+async function anHour(s: ReturnType<typeof service>, from: number) {
+  for (let at = from; at < from + HOUR; at += 5 * MINUTE) await s.timer(at);
+}
 
 test('the owner hears once an hour that GitHub does not start the check', async (t) => {
   const github = gitHub(t),
     s = service(Infinity, 'secret'),
-    HOUR = 60 * 60_000,
     noon = Math.floor(NOW / HOUR) * HOUR;
   github.status = 401;
   await s.post({ ...RUN, name: 'Sean' });
   await s.settled();
-  for (let at = noon; at < noon + 2 * HOUR; at += HOUR / 12) await s.timer(at);
+  await anHour(s, noon);
+  await anHour(s, noon + HOUR);
   assert.deepEqual(github.reports, Array(2).fill("GitHub does not start the leaderboard's check: 401"));
 });
 
-const HOUR = 60 * 60_000;
 const healthOf = async (s: ReturnType<typeof service>) => (await s.ask('/runs/health')).body as unknown as Health;
 /**
  * Nine runs, sent ten minutes before the hour `at`. 1 to 3 take 61, 121 and 361 s, 4 breaks down before it passes,
@@ -906,9 +1055,13 @@ async function tidied(t: TestContext) {
   const github = gitHub(t),
     s = service(Infinity, 'secret');
   t.mock.method(console, 'error', () => {});
+  /** Runs on the list that are over a month old, each with its seed as its points. */
   const add = (from: number, count: number, day: number | null) =>
-    s.query(`WITH RECURSIVE n(i) AS (SELECT ${from} UNION ALL SELECT i + 1 FROM n WHERE i < ${from + count - 1})
-    INSERT INTO runs (status, name, release, ship, seed, picks, keys, points, sent_at, season, balance, day) SELECT 'shown', 'x', '', 's', i, '[]', '', i, ${OLD}, ${SEASON}, 1, ${day} FROM n`);
+    addRuns(s.query, from, count, (seed) => ({
+      ...{ status: 'shown', season: SEASON, balance: 1, day },
+      points: seed,
+      sent_at: OLD,
+    }));
   const oldDay = () => s.query(`INSERT INTO days (day, seed, ship, opponents) VALUES (?, 1, 's', '[]')`, TODAY - 7);
   await add(1, 503, null);
   await add(1000, 2, TODAY - 7);
@@ -924,10 +1077,6 @@ async function lateRun(t: TestContext) {
   await s.query('UPDATE runs SET sent_at = ? WHERE seed = ? AND points = ?', MIDNIGHT + 20_000, RUN.seed, RUN.points);
   await s.timer(MIDNIGHT);
   return s;
-}
-/** The timer goes off for an hour from here, every five minutes. */
-async function anHour(s: ReturnType<typeof service>, from: number) {
-  for (let at = from; at < from + 60 * 60_000; at += 5 * 60_000) await s.timer(at);
 }
 /** A day later, nothing can be deleted any more, for an hour. A run waits. */
 async function stuck(t: TestContext) {
@@ -979,16 +1128,9 @@ test('when GitHub cannot be reached and the numbers cannot be noted, old days ar
   await s.query('DROP TRIGGER stuck');
   await s.oldDay();
   await s.query('DROP TABLE health');
-  s.github.answers = Promise.reject(new Error('no connection'));
-  s.github.answers.catch(() => {});
-  const { fetch } = globalThis,
-    told: string[] = [];
-  t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
-    if (!new URL(url).hostname.endsWith('.sentry.io')) return fetch(url, init);
-    told.push(JSON.parse((init.body as string).split('\n')[2]).message);
-    return new Response('{}');
-  });
-  await anHour(s, MIDNIGHT + DAY + 60 * 60_000);
+  cutOffGitHub(s.github, 'no connection');
+  const told = sentryStillReached(t);
+  await anHour(s, MIDNIGHT + DAY + HOUR);
   assert.deepEqual(told, [
     "The leaderboard's timer could not start the check",
     "The leaderboard's timer could not count the runs",
@@ -999,30 +1141,42 @@ test('when GitHub cannot be reached and the numbers cannot be noted, old days ar
   );
 });
 
+/** What Cloudflare is told of the service. */
+const wrangler = () =>
+  JSON.parse(readFileSync(new URL('../../../services/leaderboard/wrangler.json', import.meta.url), 'utf8')) as {
+    triggers: object;
+    version_metadata: object;
+  };
+
 test('Cloudflare has a timer that goes off as often as the service expects', () => {
-  assert.deepEqual(
-    JSON.parse(readFileSync(new URL('../../../services/leaderboard/wrangler.json', import.meta.url), 'utf8')).triggers,
-    { crons: ['*/5 * * * *'] },
-  );
+  assert.deepEqual(wrangler().triggers, { crons: ['*/5 * * * *'] });
 });
 
-test('a deploy hands the service its GitHub token and tries it, or takes it away once the secret is gone', () => {
+/**
+ * Runs the deploy workflow's step for the GitHub token, with this secret, while the service `has` these. `refused`:
+ * GitHub turns the token down. Returns whether the step passed, and what it had wrangler and gh do.
+ */
+function deploy(token: string, has = '', refused = false) {
   const step = /check, if there is one[^\n]*\n        run: \|\n((?: {10}.*\n)+)/.exec(
     readFileSync(new URL('../../../.github/workflows/leaderboard-deploy.yml', import.meta.url), 'utf8'),
   )![1];
-  const deploy = (token: string, has = '', refused = false) => {
-    // (Stand-ins that say what they were asked to do. What `wrangler secret put` reads is the token.)
-    const standIns = `npx() { if [ "$3" = list ]; then echo '${has}'; else echo "$*" >&2; [ "$3" = put ] && cat >&2; fi; true; }\ngh() { echo "gh $*" >&2; ${refused ? 'false' : 'true'}; }\n`;
-    const { status, stderr } = spawnSync('bash', ['-ec', standIns + step], {
-      encoding: 'utf8',
-      env: { ...process.env, GH_TOKEN: token, GITHUB_REPOSITORY: 'o/r' },
-    });
-    return [status === 0, stderr.trim()];
-  };
+  // (Stand-ins that say what they were asked to do. What `wrangler secret put` reads is the token.)
+  const standIns = `npx() { if [ "$3" = list ]; then echo '${has}'; else echo "$*" >&2; [ "$3" = put ] && cat >&2; fi; true; }\ngh() { echo "gh $*" >&2; ${refused ? 'false' : 'true'}; }\n`;
+  const { status, stderr } = spawnSync('bash', ['-ec', standIns + step], {
+    encoding: 'utf8',
+    env: { ...process.env, GH_TOKEN: token, GITHUB_REPOSITORY: 'o/r' },
+  });
+  return [status === 0, stderr.trim()];
+}
+
+test('a deploy hands the service its GitHub token and tries it', () => {
   const started =
     'wrangler secret put GITHUB_TOKEN --config leaderboard/wrangler.json\nt0kengh api -X POST repos/o/r/actions/workflows/leaderboard-check.yml/dispatches -f ref=main';
   assert.deepEqual(deploy('t0ken'), [true, started]);
   assert.deepEqual(deploy('t0ken', '', true), [false, started], 'red when GitHub refuses it');
+});
+
+test('a deploy takes the token away from the service once the secret is gone', () => {
   assert.deepEqual(deploy(''), [true, '']);
   assert.deepEqual(deploy('', '[{ "name": "GITHUB_TOKEN" }]'), [
     true,
@@ -1048,20 +1202,9 @@ for (const [what, at, init, status] of [
 
 /** A service whose database is down, by which Sentry has heard of it (`events`). */
 function down(t: TestContext) {
-  const events: {
-      message: string;
-      release?: string;
-      extra: object;
-      exception: {
-        values: { type: string; value: string; stacktrace: { frames: { function: string; filename: string }[] } }[];
-      };
-    }[] = [],
-    work: Promise<unknown>[] = [];
-  const said = t.mock.method(console, 'error', () => {});
-  t.mock.method(globalThis, 'fetch', async (_: string, init: RequestInit) => {
-    events.push(JSON.parse((init.body as string).split('\n')[2]));
-    return new Response('{}');
-  });
+  const work: Promise<unknown>[] = [];
+  const said = t.mock.method(console, 'error', () => {}),
+    events = sentryHears(t.mock);
   const always = { limit: async () => ({ success: true }) };
   const env: Env = {
     DB: {
@@ -1096,20 +1239,9 @@ test('a request that the service breaks down over is still answered so that the 
 test('the owner hears which request the service broke down over, and where in its code', async (t) => {
   const { ask, events } = down(t);
   await ask('/runs/daily');
-  const [
-    {
-      message,
-      exception: {
-        values: [
-          {
-            type,
-            value,
-            stacktrace: { frames },
-          },
-        ],
-      },
-    },
-  ] = events;
+  const [{ message, exception }] = events,
+    [{ type, value, stacktrace }] = exception!.values,
+    { frames } = stacktrace;
   assert.deepEqual(
     [message, type, value],
     [
@@ -1134,15 +1266,15 @@ test('every request that the service breaks down over is in its own log', async 
   assert.equal(said.mock.callCount(), 5);
 });
 
-for (const [minutes, reports] of [
-  [9.9, 1],
-  [10, 2],
-]) {
-  test(`a database that is still down after ${minutes} minutes has been reported ${reports === 1 ? 'once' : 'twice'}`, async (t) => {
+for (const [minutes, times, reports] of [
+  [9.9, 'once', 1],
+  [10, 'twice', 2],
+] as const) {
+  test(`a database that is still down after ${minutes} minutes has been reported ${times}`, async (t) => {
     t.mock.timers.enable({ apis: ['Date'], now: 1e12 });
     const { ask, events } = down(t);
     await ask('/runs?season=1');
-    t.mock.timers.tick(minutes * 60_000);
+    t.mock.timers.tick(minutes * MINUTE);
     await ask('/runs?season=1');
     assert.equal(events.length, reports);
   });
@@ -1166,27 +1298,13 @@ test('a service that was deployed without its database answers too', async (t) =
 test('what the timer fails over is reported with where in the code, and the version', async (t) => {
   const { env, events } = down(t);
   await worker.scheduled({ scheduledTime: 0 }, env);
-  const [
-    {
-      release,
-      exception: {
-        values: [
-          {
-            type,
-            stacktrace: { frames },
-          },
-        ],
-      },
-    },
-  ] = events;
+  const [{ release, exception }] = events,
+    [{ type, stacktrace }] = exception!.values,
+    { frames } = stacktrace;
   assert.deepEqual([type, release], ['TypeError', 'leaderboard@abc']);
   assert.ok(frames.some((f) => f.filename.endsWith('worker.ts')));
 });
 
 test('Cloudflare tells the service which version it is', () => {
-  assert.deepEqual(
-    JSON.parse(readFileSync(new URL('../../../services/leaderboard/wrangler.json', import.meta.url), 'utf8'))
-      .version_metadata,
-    { binding: 'VERSION' },
-  );
+  assert.deepEqual(wrangler().version_metadata, { binding: 'VERSION' });
 });

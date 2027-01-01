@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import worker from '../../../services/leaderboard/worker.ts';
 import type { Checked } from '../../../tools/leaderboard.ts';
+import type { Query } from '../../../tools/cloudflare.ts';
 import { leaderboardDatabase } from '../fakes/d1.ts';
 import { SEASON, type SentRun, type ShownRun } from '../../../src/leaderboard/sent-run.ts';
 
@@ -70,3 +71,22 @@ export const passes = (id: number, points = RUN.points, season = SEASON, balance
 });
 
 export const BROKEN = { problem: 'its replay breaks down', broken: true } as const;
+
+type Columns = Record<string, string | number | null>;
+/**
+ * Puts `count` runs straight into the database, as no player could send so many. Their seeds count up from `from`.
+ * `columns`: what they hold that is not as usual, or what the run of each seed holds.
+ */
+export async function addRuns(
+  query: Query,
+  from: number,
+  count: number,
+  columns: Columns | ((seed: number) => Columns) = {},
+): Promise<void> {
+  for (let seed = from; seed < from + count; seed++) {
+    const usual = { name: 'x', release: '', ship: 's', seed, picks: '[]', keys: '', points: 0, sent_at: 0 },
+      run: Columns = { ...usual, ...(typeof columns === 'function' ? columns(seed) : columns) };
+    const names = Object.keys(run);
+    await query(`INSERT INTO runs (${names.join()}) VALUES (${names.map(() => '?').join()})`, ...Object.values(run));
+  }
+}
