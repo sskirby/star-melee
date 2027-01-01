@@ -235,8 +235,8 @@ export class CampaignMode extends GameMode {
       this.unfit /* which the menu says */ ||
       (over && (this.game.state === 'over' || toGoOn || unlocked)) /* and hasn't picked yet */
     ) {
-      if (this.game.state !== 'menu') this.game.showMenu();
-      else this.game.render();
+      if (this.game.state === 'menu') this.game.render();
+      else this.game.showMenu();
       return;
     }
     if (over) this.startNew(seed);
@@ -330,15 +330,11 @@ export class CampaignMode extends GameMode {
     const { from, difficulty } = this;
     if (game.fightTweaked === 'no') countEvent(`campaign/from/${from.id}`);
     countEvent(`campaign/on/${difficulty}`);
-    this.kept = Campaign.start(
-      campaignRules(game.config),
-      ships,
-      seed,
-      gauntlet.upgrades,
+    this.kept = Campaign.start(campaignRules(game.config), ships, seed, gauntlet.upgrades, {
       from,
-      this.leaves,
+      last: this.leaves,
       difficulty,
-    );
+    });
     this.pickedStart = this.pickedDifficulty = null;
     this.unlockedNow = [];
     this.freshStarts = [];
@@ -588,11 +584,12 @@ export class CampaignMode extends GameMode {
       { listed } = this,
       may = !listed && actionsAt(campaign, this.cursor, this.probing).length > 0,
       ends = !listed && !this.probing && mayEndTurn(campaign);
+    const endTurn = ends ? this.endTurn : NOTHING;
     return [
       { key: 'Space', act: may ? this.doFirst : NOTHING, onItsOwn: true, noButton: !may },
       {
         key: 'Enter',
-        act: this.mayHold('endTurn') ? this.holdEndTurn : ends ? this.endTurn : NOTHING,
+        act: this.mayHold('endTurn') ? this.holdEndTurn : endTurn,
         onItsOwn: true,
         noButton: !ends,
       },
@@ -857,12 +854,8 @@ export class CampaignMode extends GameMode {
     const { game } = this;
     game.recording!.handOver(t.seat);
     game.changeHands({
-      controllers: game.controllers.map((c, i) =>
-        i === t.from ? { target: true } : i === t.seat ? { human: t.player } : c,
-      ),
-      fightNames: game.fightNames.map((name, i) =>
-        i === t.from ? `Wing ${placesInTeam(world.sides)[i] + 1}` : i === t.seat ? '' : name,
-      ),
+      controllers: game.controllers.with(t.from, { target: true }).with(t.seat, { human: t.player }),
+      fightNames: game.fightNames.with(t.from, `Wing ${placesInTeam(world.sides)[t.from] + 1}`).with(t.seat, ''),
       fightCrowd: game.fightCrowd!.map((p, i) => (i === t.from || i === t.seat ? { ...p, human: i === t.seat } : p)),
     });
     return { ...t, until: world.time + SAID_SECONDS };

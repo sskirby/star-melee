@@ -7,6 +7,7 @@ import { holdText } from '../../../src/campaign/campaign-words.ts';
 import { hasFoes, questsOf } from '../../../src/campaign/quests.ts';
 import { incoming, wardLost } from '../../../src/sim/missions/ward.ts';
 import { loadConfig } from '../../../src/config/config.ts';
+import type { CampaignStep } from '../../../src/config/types.ts';
 import { byId, until } from '../sim/arena.ts';
 import { readJson } from '../../support/helpers.ts';
 import { fight, rockAt } from '../sim/missions/ward.set-up.ts';
@@ -92,24 +93,13 @@ test('a campaign that is left in the middle of this fight is taken up again', ()
 
 /** The campaign's rules with the ship to protect at a place, in a fight that can be won before the time is up. */
 function wardAtAPlace(): CampaignRules {
+  const atPlace = (fight: NonNullable<CampaignStep['fight']>) => ({
+    ...fight,
+    ship: true,
+    guards: { ...fight.guards!, holdOut: { ...fight.guards!.holdOut!, toTheEnd: false } },
+  });
   const list = campaign.quests.list.map((q) =>
-    q.id !== 'cold-start'
-      ? q
-      : {
-          ...q,
-          steps: q.steps.map((s) =>
-            s.fight
-              ? {
-                  ...s,
-                  fight: {
-                    ...s.fight,
-                    ship: true,
-                    guards: { ...s.fight.guards!, holdOut: { ...s.fight.guards!.holdOut!, toTheEnd: false } },
-                  },
-                }
-              : s,
-          ),
-        },
+    q.id === 'cold-start' ? { ...q, steps: q.steps.map((s) => (s.fight ? { ...s, fight: atPlace(s.fight) } : s)) } : q,
   );
   return { ...campaign, quests: { ...campaign.quests, list } };
 }

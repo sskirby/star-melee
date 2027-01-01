@@ -377,6 +377,14 @@ const NORMAL: CampaignDifficulty = { enemySkill: 0, alarmMultiplier: 1 };
 export const difficultyOf = (rules: CampaignConfig, difficulty: Skill = 'normal'): CampaignDifficulty =>
   difficulty === 'normal' ? NORMAL : rules.difficulty[difficulty];
 
+/** What a player sets off with, besides the map. */
+interface Chosen {
+  from?: CampaignStart;
+  /** What is left of the last ark, for the player to find. */
+  last?: LastArk;
+  difficulty?: Skill;
+}
+
 export class Campaign {
   readonly rules: CampaignRules;
   readonly ships: readonly ShipConfig[];
@@ -418,15 +426,13 @@ export class Campaign {
     this.perks = perksOf(rules, upgrades);
   }
 
-  /** A new campaign, on the map that this seed gives, which is the same on every `difficulty`. `from`: how it sets off. `last`: what is left of the last ark, for the player to find. */
+  /** A new campaign, on the map that this seed gives, which is the same on every `difficulty`. */
   static start(
     rules: CampaignRules,
     ships: readonly ShipConfig[],
     seed: number,
     upgrades: readonly GauntletUpgrade[] = [],
-    from: CampaignStart = startOf(rules, undefined),
-    last?: LastArk,
-    difficulty: Skill = 'normal',
+    { from = startOf(rules, undefined), last, difficulty = 'normal' }: Chosen = {},
   ): Campaign {
     const rng = makeRng(seed),
       { ark, flagship } = drawEnds(rules, rng);
@@ -716,7 +722,7 @@ export class Campaign {
       const place = this.placeAt(h);
       return !!place && this.isNoticed(place);
     };
-    return way.reduce((n, h) => n + (this.isSeen(h) ? 0 : hasSignal(h) ? 1.1 : 1), 0);
+    return way.filter((h) => !this.isSeen(h)).reduce((n, h) => n + (hasSignal(h) ? 1.1 : 1), 0);
   }
   canMove(to: Hex): boolean {
     return this.reach.has(this.indexOf(to));
@@ -1630,10 +1636,8 @@ export class Campaign {
   }
   /** The room of a blueprint that is kept for what a tweak has taken away for now. */
   private keptRoom(id: string): number {
-    return (this.state.improved?.[id] ?? []).reduce(
-      (sum, has) => sum + (this.improvement(has) ? 0 : isGraft(has) ? this.rules.blueprints.grafts.room : 1),
-      0,
-    );
+    const gone = (this.state.improved?.[id] ?? []).filter((has) => !this.improvement(has));
+    return gone.reduce((sum, has) => sum + (isGraft(has) ? this.rules.blueprints.grafts.room : 1), 0);
   }
   /** How much room a blueprint has left for improvements. */
   roomLeft(id: string): number {
@@ -1874,10 +1878,11 @@ export function guardsFor(
   rng: Rng,
 ): string[][] {
   const all: string[][] = [];
-  for (const [i, { guards }] of options.entries())
-    all.push(
-      !guards ? [] : guardsOwner(options, i) < i ? [...all[i - 1]] : drawGuards(guards, near, rules, ships, rng),
-    );
+  for (const [i, { guards }] of options.entries()) {
+    const same = guardsOwner(options, i) < i; // (as the option before)
+    if (guards) all.push(same ? [...all[i - 1]] : drawGuards(guards, near, rules, ships, rng));
+    else all.push([]);
+  }
   return all;
 }
 

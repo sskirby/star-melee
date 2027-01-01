@@ -743,11 +743,11 @@ function fallBack(c: Campaign): Outcome | null {
   const { state } = c,
     { from, ark } = state;
   // (If others have come there since, to the nearest free hex, away from those it lost to.)
-  const back = !c.foesAt(from)
-    ? from
-    : c.freeHexes.sort(
+  const back = c.foesAt(from)
+    ? c.freeHexes.sort(
         (a, b) => hexDistance(a, from) - hexDistance(b, from) || hexDistance(b, ark) - hexDistance(a, ark),
-      )[0];
+      )[0]
+    : from;
   state.ark = back ?? ark;
   state.from = state.ark;
   return c.look();

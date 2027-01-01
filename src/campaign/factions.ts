@@ -18,7 +18,8 @@ export const SIZES = ['small', 'middle', 'great'] as const;
 export function sizeOf({ factions, sizes }: CampaignConfig, id: string): (typeof SIZES)[number] {
   const is = (size: 'middle' | 'great') =>
     sizes[size].dominion.includes(id) || factions.list.some((f) => f.ships[size].includes(id));
-  return is('great') ? 'great' : is('middle') ? 'middle' : 'small';
+  if (is('great')) return 'great';
+  return is('middle') ? 'middle' : 'small';
 }
 
 /** What the player reads of a ship's size, if it isn't small. */

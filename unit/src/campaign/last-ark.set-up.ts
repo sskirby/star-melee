@@ -13,7 +13,7 @@ const loaded = loadConfig(readJson),
   } = loaded,
   rules = campaignRules(loaded);
 export const begin = (last?: LastArk, changed: CampaignRules = rules) =>
-  Campaign.start(changed, ships, 7, upgrades, undefined, last);
+  Campaign.start(changed, ships, 7, upgrades, { last });
 
 /** The wreck of the last ark. */
 export const wreckOf = (c: Campaign) => placeOf(c, 'last-ark');

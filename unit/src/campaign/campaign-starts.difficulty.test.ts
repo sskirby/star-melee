@@ -30,14 +30,13 @@ const loaded = loadConfig(readJson),
   } = loaded,
   rules = campaignRules(loaded),
   RECORD = 'starMelee.campaignStarts';
-const begin = (difficulty?: Skill, seed = 7) =>
-  Campaign.start(rules, ships, seed, upgrades, undefined, undefined, difficulty);
+const begin = (difficulty?: Skill, seed = 7) => Campaign.start(rules, ships, seed, upgrades, { difficulty });
 
 // ---------------------------------------------------------------- what it changes
 
 /** Who flies in the fight for a place whose guards are normal pilots. */
 function pilots(difficulty: Skill, guards: Skill = 'normal') {
-  const c = Campaign.start(structuredClone(rules), ships, 7, upgrades, undefined, undefined, difficulty),
+  const c = Campaign.start(structuredClone(rules), ships, 7, upgrades, { difficulty }),
     place = c.state.places.find((p) => p.guards[0]?.length)!;
   c.kindOf(place).options[0].guards!.skill = guards;
   arkAt(c, place);
@@ -134,7 +133,7 @@ test('wins on easy unlock starts as any others do', () => {
   const unlock = rules.starts.find((s) => s.unlock?.by === 'starts')!,
     from = startsOf(rules).slice(0, unlock.unlock!.count);
   const record = from.reduce(
-    (r, start) => winning(r, Campaign.start(rules, ships, 7, upgrades, start, undefined, 'easy')),
+    (r, start) => winning(r, Campaign.start(rules, ships, 7, upgrades, { from: start, difficulty: 'easy' })),
     NO_RECORD,
   );
   assert.ok(isOpen(record, unlock));

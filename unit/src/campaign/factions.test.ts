@@ -584,7 +584,7 @@ test("the ships that the Dominion flies are as strong for their size as the play
 });
 
 test('a campaign that sets off with a great ship has the whole of its larger crew aboard', () => {
-  const c = Campaign.start(shipped, ships, 3, [], { ...shipped.starts[0], ships: ['dawnstar_battleship'] });
+  const c = Campaign.start(shipped, ships, 3, [], { from: { ...shipped.starts[0], ships: ['dawnstar_battleship'] } });
   assert.equal(c.state.fleet[0].crew, c.builtOf('dawnstar_battleship').crew);
 });
 

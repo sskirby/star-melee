@@ -69,7 +69,7 @@ for (const { name, id, ships: theirs, patron } of rules.starts.filter((s) => s.p
 
   test(`${name} is in every galaxy that it sends an ark to`, () => {
     for (let seed = 0; seed < 40; seed++) {
-      const { factions } = Campaign.start(rules, ships, seed, upgrades, startOf(rules, id)).state;
+      const { factions } = Campaign.start(rules, ships, seed, upgrades, { from: startOf(rules, id) }).state;
       assert.equal(factions!.filter((f) => f.id === patron).length, 1, `seed ${seed}`);
       assert.equal(new Set(factions!.map((f) => f.id)).size, 3, `seed ${seed}`);
     }
@@ -155,7 +155,7 @@ test('only the first ship of a start with an ace is one', () => {
 
 /** A campaign from a start that a tweak has, made from Wing leaders. */
 const modded = (start: Partial<CampaignStart>) =>
-  Campaign.start(rules, ships, 7, upgrades, { ...startOf(rules, 'wing-leaders'), id: 'mod', ...start });
+  Campaign.start(rules, ships, 7, upgrades, { from: { ...startOf(rules, 'wing-leaders'), id: 'mod', ...start } });
 
 test('a start with a dry dock has room for as many ships', () => {
   const fleet = Array(rules.ark.docks + 1).fill('iron_swarm');
@@ -176,10 +176,12 @@ test('a mod that a start names twice, and the rules too, makes room only once', 
   const docks = rules.arkMods.list.find((m) => m.id === 'docks')!,
     twice = { ...rules, arkMods: { ...rules.arkMods, list: [...rules.arkMods.list, docks] } };
   const { state } = Campaign.start(twice, ships, 7, upgrades, {
-    ...startOf(rules, 'wing-leaders'),
-    id: 'mod',
-    ships: Array(20).fill('iron_swarm'),
-    mods: ['docks', 'docks'],
+    from: {
+      ...startOf(rules, 'wing-leaders'),
+      id: 'mod',
+      ships: Array(20).fill('iron_swarm'),
+      mods: ['docks', 'docks'],
+    },
   });
   assert.deepEqual(state.mods, [{ id: 'docks', level: 1 }]);
   assert.equal(state.fleet.length, rules.ark.docks + docks.levels[0].adds!.docks!);

@@ -68,11 +68,11 @@ type Fly = (fight: CampaignFight) => FightResult;
 function wayFrom(c: Campaign, goal: Hex): (h: Hex) => number {
   const hexes = hexesOf(c.rules.map),
     far = new Map([[hexes.find((h) => sameHex(h, goal)), 0]]),
-    cost = (h: Hex) =>
-      Math.max(
-        1,
-        ...(c.isSeen(h) ? c.terrainAt(h) : []).map((t) => (t.blocks || t.leads ? Infinity : t.stops ? 2 : 1)),
-      );
+    cost = (h: Hex) => {
+      const known = c.isSeen(h) ? c.terrainAt(h) : [];
+      if (known.some((t) => t.blocks || t.leads)) return Infinity;
+      return known.some((t) => t.stops) ? 2 : 1;
+    };
   for (let changed = true; changed; ) {
     changed = false;
     for (const h of hexes)

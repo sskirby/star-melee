@@ -214,7 +214,7 @@ test('a map without a field of wrecks has no room for it', () => {
 
 /** Forty campaigns, each the one that follows the loss of this ark, if there is one. */
 const startsAfter = (last?: LastArk) =>
-  Array.from({ length: 40 }, (_, seed) => Campaign.start(rules, ships, seed, upgrades, undefined, last));
+  Array.from({ length: 40 }, (_, seed) => Campaign.start(rules, ships, seed, upgrades, { last }));
 
 test('a wreck far from the start has more guards than one near it', () => {
   const guards = startsAfter(RICH).map((c) => {

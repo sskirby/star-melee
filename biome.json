@@ -6,15 +6,6 @@
   "javascript": { "formatter": { "quoteStyle": "single" } },
   "overrides": [
     {
-      "includes": ["**/campaign/**", "**/campaign*.ts"],
-      "linter": {
-        "rules": {
-          "complexity": { "noExcessiveLinesPerFunction": "off", "useMaxParams": "off" },
-          "style": { "noNestedTernary": "off", "noNegationElse": "off" }
-        }
-      }
-    },
-    {
       "includes": ["src/render/models/**", "src/render/textures/**"],
       "linter": { "rules": { "complexity": { "noExcessiveLinesPerFunction": "off", "useMaxParams": "off" } } }
     },
