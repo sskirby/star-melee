@@ -54,7 +54,7 @@ const STATUS_WORDS: Readonly<Record<StatusKind, string>> = {
 /** A status effect put on enemy ships it hits (shared by projectiles, beams and pulses). */
 export const STATUS_FIELD: FieldInfo<unknown, StatusConfig | undefined> = {
   doc: 'A status effect on enemy ships it hits: { kind, duration (s) }. kind "invert" swaps their left and right, "scramble" their two abilities too, "freeze" stops them turning, "shutdown" cuts all their controls.',
-  card: (st) => [[STATUS_WORDS[st.kind] ?? st.kind, st.duration, 's']],
+  card: (st) => [[STATUS_WORDS[st.kind], st.duration, 's']],
 };
 
 /** Effects multiplied onto the ship while a buff or a transformed mode is on. */

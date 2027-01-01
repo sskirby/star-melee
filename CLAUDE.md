@@ -111,7 +111,7 @@ what makes something new, which lives with what it makes (`spawnProjectile(world
 - **What only one mode does** (how it starts, what comes after a fight, who won, its own keys): its file in `src/match/modes/`, on `GameMode` (`mode.ts` there), not `MatchFlow`.
   How it looks (its part of the menu, the screen between two fights, the result and its buttons): `ModeScreens` (`src/ui/kit/mode-ui.ts`), in the `ui/` of its mode's directory.
 - **New way to play:** those two files, a `ModeId` (`src/match/modes/mode.ts`), the object in `MatchFlow` and its line in `picked`, and its line in `src/ui/mode-screens.ts`. A tab of
-  its own on the menu also takes a `Mode`, with its place in `MODES` and `TABS` and, if it is never online, in `isOnlineMode` (`src/config/modes.ts`). Online, also a `MatchMode`
+  its own on the menu also takes a `Mode`, with its line in `ABOUT` and its place in `TABS` (`src/config/modes.ts`). Online, also a `MatchMode`
   (`src/config/modes.ts`) and what `beginMatch` (`src/online/online.ts`) does for it.
 - **Something new for players to choose or change** is one of three things. What everyone in an online match must have the same is never a setting:
   - **A setting** is one player's own preference (camera shake, volume, keys, name). It is set directly on the Settings page or its Keys page, never in the tweaks editor, and online everyone has their own.

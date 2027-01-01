@@ -749,12 +749,16 @@ export class AbilityFx {
     aura.blackout = undefined;
   }
 
+  private readonly statusLooks: Readonly<Record<StatusKind, typeof this.showStatuses>> = {
+    invert: this.showReversed,
+    scramble: this.showScrambled,
+    freeze: this.showFrozen,
+    shutdown: this.showShutDown,
+  };
+
   /** The look of each status effect, none like another. A cloaked ship that isn't revealed shows none, which would give it away. */
   private showStatuses(aura: Aura, e: Ship, showing: Showing): void {
-    this.showReversed(aura, e, showing);
-    this.showScrambled(aura, e, showing);
-    this.showFrozen(aura, e, showing);
-    this.showShutDown(aura, e, showing);
+    for (const show of Object.values(this.statusLooks)) show.call(this, aura, e, showing);
   }
 
   /** Copies of the hull on top of it, one in each colour. */

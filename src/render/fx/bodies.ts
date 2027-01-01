@@ -12,6 +12,7 @@
 
 import * as THREE from 'three';
 import { FBM_ROUND, SQ } from './glsl.ts';
+import type { CentralBodyKind } from '../../config/types.ts';
 import type { Theme } from '../../sim/world/theme.ts';
 
 export interface BodyView {
@@ -118,7 +119,7 @@ const STAR_CORONA = /* glsl */ `
   }
 `;
 
-export function starView(p: Theme['centralBody']): BodyView {
+function starView(p: Theme['centralBody']): BodyView {
   const [deep, mid, bright, spot] = p.colors.map((c) => new THREE.Color(c));
   const time = { value: 0 };
   const surface = new THREE.Mesh(
@@ -206,7 +207,7 @@ const HOLE_SHADOW = /* glsl */ `
 
 const HOLE = /* glsl */ `void main() { gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); }`;
 
-export function blackHoleView(p: Theme['centralBody']): BodyView {
+function blackHoleView(p: Theme['centralBody']): BodyView {
   const [hot, warm, cool, ring] = p.colors.map((c) => new THREE.Color(c));
   const time = { value: 0 };
   const horizon = { value: 1 / DISC };
@@ -257,3 +258,9 @@ export function blackHoleView(p: Theme['centralBody']): BodyView {
     },
   };
 }
+
+/** What makes the view of each kind of body but a planet (PlanetLook). */
+export const BODY_VIEWS: Readonly<Record<Exclude<CentralBodyKind, 'planet'>, (p: Theme['centralBody']) => BodyView>> = {
+  star: starView,
+  blackHole: blackHoleView,
+};

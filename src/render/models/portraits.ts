@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { QUARTER_TURN } from '../../maths/angles.ts';
 import { freeTree } from '../dispose.ts';
-import { blackHoleView, CORONA, DISC, starView } from '../fx/bodies.ts';
+import { BODY_VIEWS, CORONA, DISC } from '../fx/bodies.ts';
 import { PlanetLook } from '../fx/planet.ts';
 import { buildShipModel } from './models.ts';
 import { placeModel, standsOnRock } from './place-models.ts';
@@ -260,6 +260,6 @@ function bodyModel(game: GameConfig, seed: number, kind: 'star' | 'blackHole'): 
       { ...game, variety: { ...variety, centralBodyTypes: variety.centralBodyTypes.filter((t) => t.kind === kind) } },
       seed,
     );
-  const { obj } = (kind === 'star' ? starView : blackHoleView)({ ...centralBody, radius: 100 });
+  const { obj } = BODY_VIEWS[kind]({ ...centralBody, radius: 100 });
   return { obj, across: 200 * (kind === 'star' ? CORONA : DISC), free: () => freeTree(obj) };
 }
