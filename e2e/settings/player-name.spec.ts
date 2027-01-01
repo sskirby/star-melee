@@ -118,6 +118,100 @@ test('a name typed before or after joining reaches the opponent, and typing it p
   expect(await page.evaluate(() => !!window.starMelee.online)).toBe(true);
 });
 
+/** The gauntlet's menu with two players at this keyboard. */
+const menuForTwo = async (page: Page) => {
+  await noPixels(page);
+  await openGame(page);
+  await page.evaluate(() => {
+    const g = window.starMelee;
+    g.setMode('gauntlet');
+    g.coop.setTogether(true);
+  });
+};
+
+test('typing the name of player 2 presses no keys of the game', async ({ page }) => {
+  await menuForTwo(page);
+  const ships = () =>
+      page.evaluate(() => [...window.starMelee.picks.map((p) => p.ship), window.starMelee.coop.together]),
+    before = [await pickerAndGame(page), await ships()];
+  await page.getByLabel("Player 2's name").pressSequentially("Kim ;'Gimli");
+  await page.keyboard.press('Enter');
+  expect([await pickerAndGame(page), await ships()]).toEqual(before);
+});
+
+test('each of two players at one keyboard has their own name in their box once they have left it', async ({ page }) => {
+  await menuForTwo(page);
+  const [one, two] = [1, 2].map((i) => page.getByLabel(`Player ${i}'s name`));
+  await one.pressSequentially('Sean');
+  await two.pressSequentially('Ben');
+  await page.keyboard.press('Enter');
+  await expect(one).toHaveValue('Sean');
+  await expect(two).toHaveValue('Ben');
+});
+
+test('a name changed elsewhere is in the box on the menu too', async ({ page }) => {
+  await menuForTwo(page);
+  const box = page.getByLabel("Player 1's name");
+  await box.pressSequentially('Sean');
+  await page.keyboard.press('Enter');
+  await page.evaluate(() => window.starMelee.setMyName('Cleo')); // (as from the leaderboard over it)
+  await expect(box).toHaveValue('Cleo');
+});
+
+test('a refused name moves nothing on the menu, by touch either', async ({ page }) => {
+  await menuForTwo(page);
+  const tops = () =>
+    page.locator('#players .ships').evaluateAll((lists) => lists.map((l) => l.getBoundingClientRect().top));
+  for (const touch of [false, true]) {
+    await page.evaluate((touch) => {
+      const g = window.starMelee;
+      g.touchUi = touch;
+      g.coop.setPartnerName('');
+      g.render();
+    }, touch);
+    const before = await tops();
+    expect(before).toHaveLength(2);
+    await page.evaluate(() => window.starMelee.coop.setPartnerName('fuck'));
+    await expect(page.locator('.name-refused')).toBeVisible();
+    expect(await tops()).toEqual(before);
+  }
+});
+
+/** ...where a run waits for a name. Returns how many do. */
+const holdingARun = async (page: Page) => {
+  await menuForTwo(page);
+  await page.evaluate(() =>
+    window.starMelee.gauntlet.leaderboard.hold({
+      release: 'a'.repeat(40),
+      ship: 'talon_interceptor',
+      seed: 1,
+      picks: [0],
+      keys: 'AAAA',
+      points: 9,
+    }),
+  );
+  return () => page.evaluate(() => window.starMelee.gauntlet.leaderboard.held.read().length);
+};
+
+test('leaving the box on the menu sends the runs that waited for a name', async ({ page }) => {
+  const held = await holdingARun(page);
+  await page.getByLabel("Player 1's name").pressSequentially('Sean');
+  expect(await held()).toBe(1); // (it may be half typed)
+  await page.keyboard.press('Enter');
+  expect(await held()).toBe(0);
+});
+
+test('leaving the whole window while typing a name sends no run yet', async ({ page }) => {
+  const held = await holdingARun(page);
+  const box = page.getByLabel("Player 1's name");
+  await box.pressSequentially('Se');
+  await box.evaluate((el) => {
+    document.hasFocus = () => false; // (a headless browser always says that it has it)
+    el.blur();
+  });
+  expect(await held()).toBe(1);
+});
+
 test('a player still typing as the opponent joins goes on in the picker, and one still typing as the match starts is heard all the same', async ({
   page,
 }) => {

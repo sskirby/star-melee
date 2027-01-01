@@ -473,7 +473,7 @@ test('a run that went by itself counts that try, one that the player sent does n
   const p = await menu();
   for (const byItself of [true, false]) {
     p.game.gauntlet.leaderboard.nextRun();
-    await p.game.gauntlet.leaderboard.send(run(byItself ? 1 : 2), 'Ann', byItself);
+    await p.game.gauntlet.leaderboard.send(run(byItself ? 1 : 2), 'Ann', { byItself });
   }
   assert.deepEqual(
     inBrowser(p).map((u) => u.tries),

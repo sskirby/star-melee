@@ -29,6 +29,8 @@ import {
   Won,
   wonLine,
   wonTitle,
+  SeatName,
+  seatNameRefused,
 } from './gauntlet-ui.tsx';
 import { SKILL_NAMES } from '../../config/skill.ts';
 import { Button, cx, Hint, Key, Overlay, Panel, useKeysTakeFocus } from '../../ui/kit/ui-kit.tsx';
@@ -320,7 +322,9 @@ function coopResult(g: Game): Result | null {
 /** Both players' columns, or today's ships and map. Online each column says whose it is and that they are ready, so there player 2's has today's map. */
 function columns(g: Game) {
   const { coop, online } = g,
-    { today } = coop;
+    { today } = coop,
+    nameBox = (i: number) => !online && <SeatName g={g} i={i} className="-my-0.5 h-8" />,
+    warning = (i: number) => (online ? undefined : seatNameRefused(g, i));
   return [
     <PlayerColumn
       key={0}
@@ -328,6 +332,8 @@ function columns(g: Game) {
       i={0}
       title={today && !online ? 'Your ships' : undefined}
       person
+      corner={!today && nameBox(0)}
+      warning={warning(0)}
       list={today ? <TodaysShips g={g} className={LIST_HEIGHT} /> : undefined}
     />,
     today && !online ? (
@@ -338,7 +344,13 @@ function columns(g: Game) {
         g={g}
         i={1}
         person
-        corner={<RemovePlayer2 g={g} />}
+        corner={
+          <>
+            {nameBox(1)}
+            <RemovePlayer2 g={g} />
+          </>
+        }
+        warning={warning(1)}
         list={
           today ? (
             <div className={cx('overflow-y-auto', LIST_HEIGHT)}>

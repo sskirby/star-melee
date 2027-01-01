@@ -1,6 +1,7 @@
 // The gauntlet for one player: a run of ever harder computers, with a ship of the player's own or, once a day, the one that
 // everyone flies. How a run goes is in src/gauntlet/gauntlet.ts, and its screens are in src/gauntlet/ui/gauntlet-ui.tsx.
 
+import { nameToShow } from '../../leaderboard/rude-names.ts';
 import {
   loadBestRuns,
   loadDayRuns,
@@ -273,7 +274,7 @@ export class GauntletMode extends RunMode<GauntletRun> {
 
   /**
    * Runs that waited for a name go, if there is one now. Only where nobody is half way through typing it (it is saved
-   * with every key): as the settings are left, and as a run starts.
+   * with every key): as the settings or the box on the menu are left, and as a run starts.
    */
   nameGiven(): void {
     this.leaderboard.sendHeld(this.game.myName);
@@ -286,7 +287,7 @@ export class GauntletMode extends RunMode<GauntletRun> {
 
   /** Give a run that was sent from this browser the name its player has now, and look out for it on the list. */
   async rename(run: Parameters<Leaderboard['rename']>[0]): Promise<void> {
-    await this.leaderboard.rename(run, this.game.myName);
+    await this.leaderboard.rename(run, this.game.myName, nameToShow(this.game.coop.partnerName) ?? '');
     if (!this.leaderboard.renaming) this.lookForNames();
   }
 

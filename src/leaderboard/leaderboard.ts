@@ -288,9 +288,14 @@ export class Leaderboard {
     return !!mark && this.mine.has(mark);
   }
 
-  /** What a run of this player is called once it goes under `name`, with that of whoever flew beside them. */
-  calledWith({ mark, ...run }: Named, name: string): string {
-    const names = name && namesIn(this.mine.get(mark ?? ''), name, listedAs(run));
+  /** Did two fly this run at this keyboard? Then player 2's name is this browser's to change. */
+  flownHere({ mark }: Pick<ShownRun, 'mark'>): boolean {
+    return !!this.mine.get(mark ?? '')?.besideHere;
+  }
+
+  /** What a run of this player is called once it goes under `name`, with that of whoever flew beside them. `partner`: what player 2 at this keyboard is called now. */
+  calledWith({ mark, ...run }: Named, name: string, partner = ''): string {
+    const names = name && namesIn(this.mine.get(mark ?? ''), name, listedAs(run), partner);
     return names ? namesOf(...names) : ((name && run.name) ?? ''); // (or there is nothing to change)
   }
 
@@ -306,7 +311,7 @@ export class Leaderboard {
   }
 
   /** Ask for another name for a run of this player. The leaderboard looks at it before it shows it. */
-  async rename({ id, mark, ...listed }: Named & { id: number }, name: string): Promise<void> {
+  async rename({ id, mark, ...listed }: Named & { id: number }, name: string, partner = ''): Promise<void> {
     if (!name || this.renaming?.how === 'renaming') return;
     const now = (how: Renaming | null) => {
       this.renaming = how && { id, name, how };
@@ -316,7 +321,7 @@ export class Leaderboard {
     const sent = this.sent.read(),
       marks = await Promise.all(sent.map(async (s) => (await hashOf(s.secret)).slice(0, MARK_LENGTH)));
     const run = sent[marks.indexOf(mark ?? '')],
-      names = namesIn(run, name, listedAs(listed)),
+      names = namesIn(run, name, listedAs(listed), partner),
       sameDay = sent
         .filter((s) => s !== run && s.day !== undefined && s.day === run?.day)
         .slice(-MAX_DELETED)
@@ -328,6 +333,7 @@ export class Leaderboard {
             typeof said.renamed === 'boolean' ? said.renamed : null,
           )
         : false;
+    if (renamed === true && run.besideHere && names![1]) this.sent.nameBeside(run.secret, names![1]);
     if (renamed === true) this.renamed.set(id, { name: namesOf(...names!), at: Date.now() });
     now(renamed === true ? null : renamed || 'gone');
   }
@@ -383,15 +389,18 @@ export class Leaderboard {
     if (this.deleting !== 'deleting') this.deleting = null;
   }
 
-  /** Keep a run that there is no name to send under. */
-  hold(run: SentRun): void {
-    this.held.add(run);
+  /** Keep a run that there is no name to send under. `partner`: as for `send`. */
+  hold(run: SentRun, partner?: string): void {
+    this.held.add(run, partner);
   }
 
   /** What was held is now to be sent under this name, with the other unsent runs. Was there any? */
   private unhold(name: string): boolean {
     const held = this.held.take();
-    for (const { run, at } of held) this.unsent.add(run, name, at); // (at: from when it may be too old)
+    for (const { run, at, partner } of held) {
+      if (partner) this.sent.secretOf(run, partner); // (which has their name from now on)
+      this.unsent.add(run, name, at); // (at: from when it may be too old)
+    }
     return held.length > 0;
   }
 
@@ -406,13 +415,17 @@ export class Leaderboard {
     else this.retryIn(RESUME_MS);
   }
 
-  /** Send the run on screen, unless it is on its way or has been taken. Without a name, only say so. `byItself`: nobody pressed the button. `shared`: done once it is known whether it goes under the name of player 2 too. */
-  async send(run: SentRun, name: string, byItself = false, shared?: Promise<void>): Promise<void> {
+  /** Send the run on screen, unless it is on its way or has been taken. Without a name, only say so. `byItself`: nobody pressed the button. `shared`: online, done once it is known whether it goes under the name of player 2 too. `partner`: at one keyboard, what player 2 was called. */
+  async send(
+    run: SentRun,
+    name: string,
+    { byItself = false, shared, partner }: { byItself?: boolean; shared?: Promise<void>; partner?: string } = {},
+  ): Promise<void> {
     if (this.sending === 'sending' || this.sending === 'taken') return;
     this.byItself = byItself;
     this.onScreen = run;
     this.sending = name ? 'sending' : 'nameless';
-    if (name) this.sent.secretOf(run);
+    if (name) this.sent.secretOf(run, partner);
     if (name) this.unhold(name); // (those that waited for one go too)
     const unsent = name && this.unsent.add(run, name); // (first of all: the page may close at any time)
     this.changed();

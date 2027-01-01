@@ -1,7 +1,17 @@
 // The gauntlet for two, side by side against pairs of computers: at one keyboard, or online (src/online/online-gauntlet.ts, which says when a
 // fight begins there). How a run goes is in src/gauntlet/coop.ts, and its screens are in src/gauntlet/ui/coop-ui.tsx.
 
-import { loadCoopDayRuns, loadCoopRuns, saveCoopDayRun, saveCoopRun, type DayRuns } from '../choices.ts';
+import {
+  loadCoopDayRuns,
+  loadCoopRuns,
+  loadPartnerName,
+  saveCoopDayRun,
+  saveCoopRun,
+  savePartnerName,
+  type DayRuns,
+} from '../choices.ts';
+import { cleanName } from '../../settings/player-name.ts';
+import { nameToShow } from '../../leaderboard/rude-names.ts';
 import { Daily } from '../../leaderboard/daily.ts';
 import type { DayRun } from '../../leaderboard/day.ts';
 import { coopRecord, CoopRun, type CoopRecord } from '../../gauntlet/coop.ts';
@@ -22,6 +32,8 @@ export class CoopMode extends RunMode<CoopRun> {
   run: CoopRun | null = null;
   /** On the menu, the gauntlet is for two players rather than one. */
   together = false;
+  /** What player 2 at this keyboard is called on the leaderboard. (Online the guest has a name of their own.) */
+  partnerName = loadPartnerName();
   /** The highlighted choice of each player between two fights. */
   readonly choice = [0, 0];
   /** Every key that each player pressed in it, or null if this page doesn't have them all. */
@@ -85,6 +97,15 @@ export class CoopMode extends RunMode<CoopRun> {
     this.game.render();
   }
 
+  /** Player 2 at this keyboard typed a name. It is saved as it is typed. */
+  setPartnerName(text: string): void {
+    const name = cleanName(text);
+    if (name === this.partnerName) return;
+    this.partnerName = name;
+    savePartnerName(name);
+    this.game.render();
+  }
+
   /** Player 2's key sends them off again, and player 1's is for today's run, as when they are alone. */
   override columnKeys(i: number, pick: PlayerPick, k: PlayerKeys): boolean {
     const { game } = this;
@@ -112,6 +133,7 @@ export class CoopMode extends RunMode<CoopRun> {
     this.begin(this.newRun(game.resolveShips(), seed, todays), Date.now(), {
       of: todays && { day: todays.day, attempt: seed },
     });
+    this.beside = nameToShow(this.partnerName) ?? ''; // (the service leaves out one that isn't fit to show)
     this.startFight(this.run!);
   }
 
@@ -228,7 +250,7 @@ export class CoopMode extends RunMode<CoopRun> {
   }
 
   /**
-   * Online the host sends it, under the name of the guest who has flown it to its end too, as soon as their page says that it has the means to take
+   * At one keyboard player 2's name is known since the run began (`start`). Online the host sends it, under the name of the guest who has flown it to its end too, as soon as their page says that it has the means to take
    * that off again. (So it is shared now, while they are there, even if the host has no name to send it under yet.)
    */
   protected override sendEnded(run: SentRun | null): void {

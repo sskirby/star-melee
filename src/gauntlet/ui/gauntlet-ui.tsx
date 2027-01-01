@@ -54,11 +54,12 @@ import {
   type Renaming,
   type Sending,
 } from '../../leaderboard/leaderboard.ts';
-import { isRude } from '../../leaderboard/rude-names.ts';
+import { isRude, nameToShow } from '../../leaderboard/rude-names.ts';
 import { LISTED, SEASON, SEASON_NEWS, type ShownRun } from '../../leaderboard/sent-run.ts';
 import type { Over } from '../../leaderboard/unsent-runs.ts';
 import type { GauntletMission, ShipConfig, UpgradeStats } from '../../config/types.ts';
 import { missionText, RunMap, stopColor, stopText } from './gauntlet-map-ui.tsx';
+import type { OnlineSession } from '../../online/online.ts';
 import type { Game } from '../../app/main.ts';
 import type { Act } from '../../match/screen-keys.ts';
 import { LeaveRun, runNote } from '../../ui/kit/between-ui.tsx';
@@ -117,13 +118,9 @@ export const notToday = ({ tweaks }: Game, { daily }: Mode): string =>
 /** The run of each player. */
 const runsOf = (run: GauntletRun | CoopRun): readonly GauntletRun[] => ('runs' in run ? run.runs : [run]);
 
-/** Who flies the ship of player i today. */
-function pilotOf(g: Game, i: number): string {
-  const { online } = g;
-  if (!g.coop.isPicked) return 'Everyone flies this ship today';
-  if (!online) return `Player ${i + 1} flies this ship today`;
-  return i === online.me ? 'You fly this ship today' : `${online.nameOf(i)} flies this ship today`;
-}
+/** Online: who flies the ship of player i today. */
+const pilotOf = (online: OnlineSession, i: number): string =>
+  i === online.me ? 'You fly this ship today' : `${online.nameOf(i)} flies this ship today`;
 
 /** Today's run in a few words, for a screen reader. */
 export function todaysNews(g: Game): string {
@@ -154,9 +151,30 @@ const NotToday = ({ g, mode, leaving }: GameProps & { mode: Mode; leaving: Ref<H
   </NoRuns>
 );
 
+/** What player i of two at this keyboard is called on the leaderboard. */
+export const SeatName = ({ g, i, className }: GameProps & { i: number; className?: string }) => (
+  <PlayerNameBox
+    g={g}
+    id={`seat-name-${i}`}
+    second={i === 1}
+    label={`Player ${i + 1}'s name`}
+    placeholder="Name"
+    className={cx('w-0 min-w-0 flex-1 py-0', className)}
+  />
+);
+
+/** What is said if that can't be shown there. */
+export const seatNameRefused = (g: Game, i: number): ReactNode =>
+  isRude(i ? g.coop.partnerName : g.myName) ? (
+    <span role="status" className="name-refused text-gold">
+      This name can't go on the leaderboard
+    </span>
+  ) : null;
+
 /** In place of the ship list: what everyone flies today. */
 export function TodaysShips({ g, className }: GameProps & { className: string }) {
-  const { daily, todays } = g.runMode,
+  const { online } = g,
+    { daily, todays } = g.runMode,
     { ref, left } = useFocusAfter(),
     openSeat = !g.coop.isPicked && <OpenSeat g={g} className="mt-3" />;
   useEffect(() => void daily.load(undefined, null), [daily]); // (the leaderboard over the menu may have the list of another day up)
@@ -178,10 +196,21 @@ export function TodaysShips({ g, className }: GameProps & { className: string })
               </span>
               <Badge title="Balance score">{scoreText(ship.score)}</Badge>
             </div>
-            <Detail className="flex items-center">
-              {pilotOf(g, i)}
-              {i > 0 && <RemovePlayer2 g={g} />}
-            </Detail>
+            {g.coop.isPicked && !online ? (
+              <>
+                <Detail className="flex items-center gap-2">
+                  Player {i + 1}
+                  <span data-no-tip className="flex min-w-0 flex-1">
+                    <SeatName g={g} i={i} className="h-7" />
+                  </span>
+                  {i > 0 && <RemovePlayer2 g={g} />}
+                </Detail>
+                {/* (Its line is always there, so that the cards below don't move.) */}
+                <Detail>{seatNameRefused(g, i) ?? '\u00a0'}</Detail>
+              </>
+            ) : (
+              <Detail>{online ? pilotOf(online, i) : 'Everyone flies this ship today'}</Detail>
+            )}
             <RecordLine g={g} ship={ship.id} />
           </Card>
         ))}
@@ -813,7 +842,7 @@ function RenameRun({
     { renaming } = leaderboard,
     { ref, left } = useFocusAfter(),
     name = g.myName,
-    called = leaderboard.calledWith(run, name);
+    called = leaderboard.calledWith(run, name, nameToShow(g.coop.partnerName) ?? '');
   const busy = renaming?.how === 'renaming',
     how =
       renaming && renaming.id === run.id && renaming.name === name && !busy
@@ -853,6 +882,9 @@ function RenameRun({
             : refused
               ? NOT_RENAMED.name
               : 'This name is a placeholder, as the one on this run looked rude.'}
+          {leaderboard.flownHere(run) &&
+            (how ? how === 'name' : run.standIn) &&
+            " Player 2's name is changed on the menu for two."}
         </span>
       )}
       {/* (Never `disabled`: see SendRun.) */}

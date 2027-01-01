@@ -23,6 +23,8 @@ export interface SecretOfRun {
   beside?: string;
   /** Theirs comes first there: they are player 1, and sent it. */
   besideFirst?: true;
+  /** They flew at this keyboard, so that this browser can change their name too. */
+  besideHere?: true;
 }
 
 export const parseSecrets = (text: string | null): SecretOfRun[] =>
@@ -39,12 +41,13 @@ export const parseSecrets = (text: string | null): SecretOfRun[] =>
             ...(Number.isSafeInteger(s.day) && { day: s.day }),
             ...(cleanName(s.beside) && { beside: cleanName(s.beside) }),
             ...(s.besideFirst === true && { besideFirst: true as const }),
+            ...(s.besideHere === true && { besideHere: true as const }),
           },
         ]
       : [],
   );
 
-type Beside = Pick<SecretOfRun, 'beside' | 'besideFirst'>;
+type Beside = Pick<SecretOfRun, 'beside' | 'besideFirst' | 'besideHere'>;
 
 /**
  * What the other player of a run of two is called on the list, which has it as `listed`. They may have changed it since it was sent, or the service
@@ -60,9 +63,16 @@ function besideNow({ beside, besideFirst }: Beside, listed: string | undefined):
 
 /**
  * The names that this run goes under, player 1's first, with `name` for this browser's player. `listed`: both, as the list has them now.
+ * `partner`: what player 2 at this keyboard is called now, which counts for a run that two flew here.
  * Null if player 1's isn't known here: they had none as the run ended, and the list has a placeholder.
  */
-export function namesIn(run: Beside | undefined, name: string, listed?: string): [string, string?] | null {
+export function namesIn(
+  run: Beside | undefined,
+  name: string,
+  listed?: string,
+  partner = '',
+): [string, string?] | null {
+  if (run?.besideHere && partner) return [name, partner];
   const beside = run && besideNow(run, listed);
   if (!run?.besideFirst) return [name, beside];
   return beside ? [beside, name] : null;
@@ -76,11 +86,20 @@ export class SentRuns extends SavedList<SecretOfRun> {
     super('starMelee.sentRuns', parseSecrets, (a, b) => a.secret === b.secret);
   }
 
-  /** The secret to send a run with, kept from then on. The same each time: an earlier try may have arrived without our hearing of it. */
-  secretOf({ ship, seed, day }: SentRun): SecretOfRun {
+  /**
+   * The secret to send a run with, kept from then on. The same each time: an earlier try may have arrived without our hearing of it.
+   * `partner`: what player 2 was called, if two flew it at this keyboard.
+   */
+  secretOf({ ship, seed, day }: SentRun, partner = ''): SecretOfRun {
     const known = this.read().find((s) => s.ship === ship && s.seed === seed);
     if (known) return known;
-    const made = { ship, seed, secret: newId(16), ...(day !== undefined && { day }) };
+    const made: SecretOfRun = {
+      ship,
+      seed,
+      secret: newId(16),
+      ...(day !== undefined && { day }),
+      ...(partner && { beside: partner, besideHere: true }),
+    };
     this.write([...this.all, made]);
     return made;
   }
