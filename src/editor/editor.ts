@@ -265,12 +265,12 @@ export class ConfigEditor implements EditsView {
       saveAnyway: $(this.root, '.btn-anyway'),
       pickSide: $(this.root, '.sides'),
     };
-    if (Object.values(buttons).some((el) => el.contains(document.activeElement)))
-      $(this.root, '.btn-save').focus({ preventScroll: true });
-    for (const el of Object.values(buttons)) el.hidden = true;
-    if (!offer) return;
-    buttons[offer].hidden = false;
-    buttons[offer].scrollIntoView({ block: 'nearest' });
+    for (const [name, el] of Object.entries(buttons)) {
+      const goes = name !== offer;
+      if (goes && el.contains(document.activeElement)) $(this.root, '.btn-save').focus({ preventScroll: true });
+      el.hidden = goes;
+    }
+    if (offer) buttons[offer].scrollIntoView({ block: 'nearest' });
   }
 
   copyShip(): void {

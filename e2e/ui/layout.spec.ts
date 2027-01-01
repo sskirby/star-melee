@@ -20,6 +20,7 @@ import type { Page } from '@playwright/test';
 import type { OnlineSession } from '../../src/online/online.ts';
 import type { Received, StartInfo } from '../../src/online/protocol.ts';
 import { loadConfig } from '../../src/config/config.ts';
+import { exportTweaks, SHIP_LIST } from '../../src/config/tweaks.ts';
 import { upgradeById, type Offer } from '../../src/gauntlet/gauntlet.ts';
 import { readJson } from '../../unit/support/read-json.ts';
 import { layoutFaults } from '../support/layout.ts';
@@ -1867,6 +1868,19 @@ for (const device of ['computer', 'touch'] as const)
       });
     const openFile = (page: Page, file: string) => page.locator(`#tweaks .files button[title^="${file}"]`).click();
     /** Save the file that is open with every key in it misspelled. */
+    /** Import a file that describes all the ships otherwise than the player's own tweaks do. */
+    const importWithManyClashes = async (page: Page) => {
+      const described = (letter: string) =>
+        Object.fromEntries(
+          readJson(SHIP_LIST).ships.map((id: string) => [
+            `config/ships/${id}.json`,
+            { description: letter.repeat(200) },
+          ]),
+        );
+      await page.evaluate((mine) => window.starMelee.editor!.edits.store.save(mine), described('W'));
+      const buffer = Buffer.from(JSON.stringify(exportTweaks(described('M'))));
+      await page.setInputFiles('#tweaks .import-file', { name: 'theirs.json', mimeType: 'application/json', buffer });
+    };
     const saveWithEveryKeyWrong = async (page: Page) => {
       await setEditorText(page, (await editorText(page)).replace(/"(\w+)":/g, '"wrong$1":'));
       await page.locator('#tweaks .btn-save').click();
@@ -1889,6 +1903,9 @@ for (const device of ['computer', 'touch'] as const)
       await look(page, 'the config editor');
       await openFile(page, 'config/ships/golden_improbability.json');
       await look(page, 'the config editor, with a ship of the longest name and its link');
+      await importWithManyClashes(page);
+      await expect(page.getByRole('button', { name: 'Take theirs' })).toBeVisible();
+      await look(page, 'the config editor, with an import that clashes');
       await openFile(page, 'config/game.json');
       await saveWithEveryKeyWrong(page);
       await expect(page.locator('#tweaks .btn-anyway')).toBeVisible();

@@ -329,7 +329,7 @@ async function clashing() {
 
 test('an import that changes what the player changed too asks whose counts, and saves nothing yet', async () => {
   const { b, tab } = await clashing();
-  assertSaid(tab, 'Not imported yet', 'talon_interceptor, crew: yours 30, theirs 31', 'Whose should count?');
+  assertSaid(tab, 'Not imported yet', 'whose should count?', 'talon_interceptor, crew: yours 30, theirs 31');
   assert.equal(tab.edits.said.offer, 'pickSide');
   assert.deepEqual(b.tweaks(), { [TALON]: { crew: 30 } });
   assert.equal(tab.reloads, 0);
@@ -351,14 +351,114 @@ test("taking the friend's in a clash changes what both had changed", async () =>
 test('a ship of the same id as one of the player is asked about as a whole', async () => {
   const tab = new Browser(JSON.parse(ownShip('mine', 20)).files).edit(TALON);
   await tab.import(ownShip('mine', 25));
-  assertSaid(tab, 'You and this file both changed:\nmine: two different versions\nWhose');
+  assertSaid(tab, '\nmine: two different versions');
 });
 
-test('a save before the clash is settled asks again, and does not lose the import', async () => {
-  const { tab } = await clashing();
+test('a save before the clash is settled shows the question again', async () => {
+  const { tab } = await clashing(),
+    shown: string[] = [];
+  tab.edits.view.showStatus = ({ text }) => shown.push(text);
   tab.save();
-  assertSaid(tab, 'Whose should count?');
+  assert.equal(shown.length, 1);
+  assertSays(shown[0], 'whose should count?');
   assert.equal(tab.reloads, 0);
+});
+
+for (const [what, act] of [
+  ['a save', (tab: Tab) => tab.save()],
+  ['an export', (tab: Tab) => assert.ok(tab.edits.export())],
+] as const)
+  test(`${what} leaves a clash to be settled`, async () => {
+    const { b, tab } = await clashing();
+    act(tab);
+    tab.edits.settle('theirs');
+    assert.equal(b.tweaks()?.[TALON].crew, 31);
+  });
+
+test('a clash that came up since the question was asked is asked about too', async () => {
+  const { b, tab } = await clashing();
+  b.put({ [TALON]: { crew: 30 }, [TEAMS]: { budgetStep: 20 } });
+  tab.edits.settle('theirs');
+  assertSaid(tab, 'Not imported yet', 'Melee teams, budgetStep: yours 20, theirs 10');
+  assert.equal(b.tweaks()?.[TEAMS].budgetStep, 20);
+});
+
+test('a side that could not be saved says why, and the other can still be picked', async (t) => {
+  const { b, tab } = await clashing();
+  const full = () => {
+    throw new Error('The quota has been exceeded.');
+  };
+  t.mock.method(b.storage, 'setItem', full, { times: 1 });
+  tab.edits.settle('theirs');
+  assertSaid(tab, 'quota');
+  tab.edits.settle('mine');
+  assert.equal(b.tweaks()?.[TALON].crew, 30);
+});
+
+test('picking another file calls off the question about the first', async () => {
+  const { b, tab } = await clashing();
+  const { read } = importing(40, { b, tab });
+  tab.edits.settle('theirs');
+  assert.equal(tab.reloads, 0);
+  await read();
+  assertSaid(tab, 'yours 30, theirs 40');
+});
+
+test('a clash over an object only names it', async () => {
+  const tab = new Browser({ [TALON]: { primary: { type: 'beam' } } }).edit(TALON);
+  await tab.import(exported({ [TALON]: { primary: { name: 'Gun' } } }));
+  assert.ok(tab.said.endsWith('\ntalon_interceptor, primary'), tab.said);
+});
+
+test('a clash over a field that one took out says so', async () => {
+  const tab = new Browser({ [TALON]: { inspiration: null } }).edit(TALON);
+  await tab.import(exported({ [TALON]: { inspiration: 'Mine' } }));
+  assertSaid(tab, 'inspiration: yours removed, theirs "Mine"');
+});
+
+test('of many clashes only the first 8 are listed, and how many more there are', async () => {
+  const crews = (crew: number) =>
+    Object.fromEntries(
+      shipped(SHIP_LIST)
+        .ships.slice(0, 10)
+        .map((id: string) => [`config/ships/${id}.json`, { crew }]),
+    );
+  const tab = new Browser(crews(5)).edit(TALON);
+  await tab.import(exported(crews(6)));
+  assert.equal(tab.said.split('yours 5, theirs 6').length - 1, 8);
+  assert.ok(tab.said.endsWith('\n(and 2 more)'), tab.said);
+});
+
+test('an import that only fails together with the saved tweaks says so, and what to do', async () => {
+  const ships: string[] = shipped(SHIP_LIST).ships;
+  const without = (removed: string[]) => ({ [SHIP_LIST]: { ships: { removed } } });
+  const mine = without(ships.slice(0, 3)),
+    b = new Browser(mine),
+    tab = b.edit(TALON);
+  await tab.import(exported(without(ships.slice(3))));
+  assertSaid(tab, "your saved tweaks and this file don't work together. Change yours", 'at least 1 in its list');
+  assert.deepEqual(b.tweaks(), mine);
+});
+
+test('an import that makes the tweaks more than an online guest takes is refused', async () => {
+  const many = (name: string) =>
+    Object.fromEntries(Array.from({ length: 201 }, (_, i) => [`config/ships/${name}${i}.json`, { crew: 1 }]));
+  const b = new Browser(many('mine')),
+    tab = b.edit(TALON);
+  await tab.import(exported(many('theirs')));
+  assertSaid(tab, 'Not imported', 'more than 400 files');
+  assert.deepEqual(b.tweaks(), many('mine'));
+});
+
+test('an import takes the place of an edit that was undone by hand', async () => {
+  const tab = new Browser().edit(TALON),
+    before = tab.text;
+  tab.edits.live = true;
+  tab.crew(30);
+  tab.edits.edit(before);
+  await tab.import(exported({ [TALON]: { crew: 31 } }));
+  assert.ok(tab.text.includes('"crew": 31'), tab.text);
+  assert.equal(tab.edits.unsaved, false);
 });
 
 test('whatever else the player does in place of settling a clash calls the import off', async () => {

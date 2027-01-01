@@ -9,8 +9,13 @@ const GAME = 'config/game.json',
   TALON = 'config/ships/talon_interceptor.json',
   MY_SHIP = 'config/ships/my_ship.json';
 
+/** The game's files: all but the ship that a player made. */
+const SHIPPED: TweakFiles = {
+  [GAME]: { physics: { gravity: 1, drag: 0 }, list: [], seed: 1 },
+  [TALON]: { crew: 12, mass: 1, radius: 8, signature: {}, primary: { type: 'projectile' }, sounds: {} },
+};
 const add = (mine: TweakFiles, theirs: TweakFiles, winner: Side = 'mine') =>
-  addTweaks(mine, theirs, { winner, isShipped: (path) => path !== MY_SHIP });
+  addTweaks(mine, theirs, { winner, shippedFile: (path) => SHIPPED[path] ?? null });
 /** The ship list's tweak once this one is added to mine. */
 const addLists = (mine: Json, theirs: Json, winner?: Side) => {
   const { files, clashes } = add({ [SHIP_LIST]: { ships: mine } }, { [SHIP_LIST]: { ships: theirs } }, winner);
@@ -85,12 +90,18 @@ test('the ships that either added are on the list, and those that either took of
   assert.deepEqual(clashes, []);
 });
 
-test("the list keeps the order that one of them gave it, and the winner's if both did", () => {
-  const mine = { order: ['a', 'b'] },
-    theirs = { order: ['b', 'a'] };
-  assert.deepEqual(addLists({ added: ['c'] }, theirs).ships, { added: ['c'], ...theirs });
-  assert.deepEqual(addLists(mine, theirs, 'mine').ships, mine);
-  assert.deepEqual(addLists(mine, theirs, 'theirs').ships, theirs);
+const MY_ORDER = { order: ['a', 'b'] },
+  THEIR_ORDER = { order: ['b', 'a'] };
+
+test('the list keeps the order that only one of them gave it, whoever wins', () => {
+  assert.deepEqual(addLists({ added: ['c'] }, THEIR_ORDER, 'mine').ships, { added: ['c'], ...THEIR_ORDER });
+  assert.deepEqual(addLists(MY_ORDER, { added: ['c'] }, 'theirs').ships, { added: ['c'], ...MY_ORDER });
+});
+
+test('two different orders of the ship list are a clash, which the winner settles', () => {
+  const { ships, clashes } = addLists(MY_ORDER, THEIR_ORDER, 'theirs');
+  assert.deepEqual(clashes, [{ path: SHIP_LIST, field: 'order', mine: ['a', 'b'], theirs: ['b', 'a'] }]);
+  assert.deepEqual(ships, THEIR_ORDER);
 });
 
 test('a ship list written out by hand is only taken whole', () => {
@@ -104,4 +115,20 @@ test('neither of the two sets is changed', () => {
     theirs = { [GAME]: { physics: { drag: 1 } } };
   add(mine, theirs).files[GAME].physics.gravity = 9;
   assert.deepEqual([mine, theirs], [{ [GAME]: { physics: { gravity: 5 } } }, { [GAME]: { physics: { drag: 1 } } }]);
+});
+
+test('two new things of the same name, which the game does not have, are never mixed', () => {
+  const mine = { [TALON]: { sounds: { zap: { wave: 'sine' } } } },
+    theirs = { [TALON]: { sounds: { zap: { wave: 'sine', gain: 2 } } } };
+  const { files, clashes } = add(mine, theirs, 'mine');
+  assert.deepEqual(
+    clashes.map((clash) => clash.field),
+    ['sounds.zap'],
+  );
+  assert.deepEqual(files, mine);
+});
+
+test('the same ship with its fields in another order is no clash', () => {
+  const { clashes } = add({ [MY_SHIP]: { crew: 1, mass: 2 } }, { [MY_SHIP]: { mass: 2, crew: 1 } });
+  assert.deepEqual(clashes, []);
 });
