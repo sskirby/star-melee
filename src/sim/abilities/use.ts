@@ -12,7 +12,7 @@ import { hasEnergyFor, paysByCharge, refuse } from '../ship/energy.ts';
 import { runOut } from '../projectile/projectile.ts';
 import { wayBackOf } from '../field/tear.ts';
 import { autoTargets } from '../beam/targets.ts';
-import { letFly, whirledRocks } from '../claw/cargo.ts';
+import { letFly, whirledAsteroids } from '../claw/cargo.ts';
 import { pulse } from './area.ts';
 import { startBeam } from './beam.ts';
 import { blink } from './blink.ts';
@@ -21,7 +21,7 @@ import { cloak } from './cloak.ts';
 import { layMine } from './gear.ts';
 import { improbable } from './improbability.ts';
 import { maneuver } from './maneuver.ts';
-import { fireShots, flakAtHome, hasTarget } from './projectile.ts';
+import { fireGun, flakAtHome, hasTarget } from './projectile.ts';
 import { rewind } from './rewind.ts';
 import { allOut, canRecall, recall, shortOfHands, summon } from './summon.ts';
 import { spoolBack, spoolUp } from './teleport.ts';
@@ -32,7 +32,7 @@ export const isBusy = (s: Ship): boolean => !!s.spool || (!!s.charging && !s.cha
 
 /**
  * Whether an ability answers its key as far as energy goes: it is running (which may take the battery down to
- * nothing), a held shot is out there to burst or open on release, a claw has rocks to let fly, fighters can be called back, there is a way to jump back, or there is the energy to use it. One cut out for want of
+ * nothing), a held projectile is out there to burst or open on release, a claw has asteroids to let fly, fighters can be called back, there is a way to jump back, or there is the energy to use it. One cut out for want of
  * energy doesn't, for as long as its key is still held. A beam that pays as it charges answers with less, but counts only with the energy to fire.
  */
 export function isPowered(world: World, s: Ship, slot: Slot): boolean {
@@ -42,14 +42,14 @@ export function isPowered(world: World, s: Ship, slot: Slot): boolean {
   return paysByCharge(ab) ? s.energy >= ab.energyCost : hasEnergyFor(s, ab);
 }
 
-/** Is this held ability running, or a shot or beam charging under its key? */
+/** Is this held ability running, or a projectile or beam charging under its key? */
 const isUnderWay = (s: Ship, slot: Slot, ab: Ability): boolean =>
   s.channel === ab || s.holdCharge?.slot === slot || (s.charging?.slot === slot && s.charging.ab.firesOnRelease);
 
-/** Is there something out there that the key acts on without more energy: a held shot, rocks on a claw, fighters to call back or a way to jump back? */
+/** Is there something out there that the key acts on without more energy: a held projectile, asteroids on a claw, fighters to call back or a way to jump back? */
 function hasMoreToDo(world: World, s: Ship, slot: Slot, ab: Ability): boolean {
-  if (ab.type === 'projectile' && ab.burstOnRelease && s.heldShot[slot] && countActive(world, s, ab)) return true;
-  if (ab.type === 'projectile' && ab.tether && whirledRocks(world, s, ab).length) return true;
+  if (ab.type === 'projectile' && ab.burstOnRelease && s.heldProjectile[slot] && countActive(world, s, ab)) return true;
+  if (ab.type === 'projectile' && ab.tether && whirledAsteroids(world, s, ab).length) return true;
   if (ab.type === 'summon' && canRecall(world, s, ab)) return true;
   return ab.type === 'teleport' && !!wayBackOf(world, s, ab);
 }
@@ -122,7 +122,7 @@ export function useAbility(world: World, s: Ship, slot: Slot, pressed = true): b
   if (ab.type === 'summon' && shortOfHands(world, s, ab)) return false;
   // A transformation flips once per press; holding the key doesn't flicker it.
   if (ab.type === 'transform' && !pressed) return false;
-  // Shots that need a target (beamed onto the enemy, auto-aimed lasers) don't waste energy without one.
+  // Projectiles that need a target (beamed onto the enemy, auto-aimed lasers) don't waste energy without one.
   if (ab.type === 'projectile' && !hasTarget(world, s, ab)) return pressed && flakAtHome(world, s, slot, ab);
   let aims: Body[] = [];
   if (ab.type === 'beam' && ab.autoAim) {
@@ -153,7 +153,7 @@ function doAbility(world: World, s: Ship, aims: Body[], slot: Slot, ab: Ability,
   if (slot === 'secondary') layMine(world, s); // (first, as a jump leaves it where the ship was)
   switch (ab.type) {
     case 'projectile':
-      fireShots(world, s, ab, slot, mult);
+      fireGun(world, s, ab, slot, mult);
       break;
     case 'beam':
       startBeam(world, s, aims, ab, slot, mult);

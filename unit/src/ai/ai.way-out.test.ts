@@ -15,7 +15,7 @@ test('computer pilots of that side fly to it, and those of the other go on fight
   callWayOut(w, 0);
   for (const s of w.ships) s.invuln = 99;
   while (!w.over && w.time < 40) w.step(pilots.map((p) => p.update()));
-  assert.deepEqual([w.over, w.winner, w.ships.map((s) => !!s.left)], [true, 1, [true, true, false, false]]);
+  assert.deepEqual([w.over, w.winner, w.ships.map((s) => !!s.flewOff)], [true, 1, [true, true, false, false]]);
 });
 
 /**

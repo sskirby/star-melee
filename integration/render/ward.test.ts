@@ -61,7 +61,7 @@ function laneEnd(view: WardView): { width: number; fromShip: number } {
 test('the lane of a rock is as wide as the rock, and ends at the ship', async () => {
   const { e, view } = await inGame();
   assert.ok(view.rocks.length);
-  const { rock } = view.rocks[0],
+  const { asteroid: rock } = view.rocks[0],
     { width, fromShip } = laneEnd(view);
   assert.ok(Math.abs(width - 2 * rock.r) < 0.01);
   assert.ok(fromShip < e.r + 2 * rock.r + 5);

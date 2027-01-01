@@ -1,7 +1,7 @@
 // Minefields: a belt of mines that nobody owns circles the central body in some of the campaign's battles
 // (WorldOptions.mines), and some planets in other fights (game.json centralBody.minefield). One that a ship of any side
 // comes close to is set off, and blows up a moment later: it hurts every ship and drone near it, and sets off the mines
-// there. Shooting it does the same at once, and so does a rock that hits it, which the blast hurts too. Drones that touch one
+// there. Shooting it does the same at once, and so does an asteroid that hits it, which the blast hurts too. Drones that touch one
 // do nothing to it, and nothing pushes it.
 
 import type { MineConfig } from '../../config/types.ts';
@@ -82,19 +82,19 @@ export function placePlanetMines(world: World, seed = world.seed): void {
 const isSensed = (world: World, m: Mine): boolean =>
   world.ships.some((s) => s.alive && world.arena.distance(m, s) < m.spec.trigger + s.r);
 
-/** Every mine goes on round its orbit, and goes off at a rock, or a while after a ship came near. */
+/** Every mine goes on round its orbit, and goes off at an asteroid, or a while after a ship came near. */
 export function advanceMines(world: World): void {
   const { dt, arena } = world,
-    rocks = world.mines.length ? world.solidAsteroids() : [];
+    asteroids = world.mines.length ? world.solidAsteroids() : [];
   for (const m of world.mines) {
     if (!m.alive) continue;
     m.orbit = turned(m.orbit, turnIn(m.spec.orbitSpeed, dt));
     placeInOrbit(world, m);
     if (!isWhole(m)) continue;
-    const rock = world.endTimer === null && rocks.find((a) => a.alive && arena.touching(m, a));
-    if (rock) {
+    const asteroid = world.endTimer === null && asteroids.find((a) => a.alive && arena.touching(m, a));
+    if (asteroid) {
       blowUp(world, m);
-      damageAsteroid(world, rock, m.spec.damage);
+      damageAsteroid(world, asteroid, m.spec.damage);
     } else if (m.fuse > 0) {
       m.fuse = drain(m.fuse, dt);
       if (m.fuse <= 0) blowUp(world, m);
@@ -116,7 +116,7 @@ function blowUp(world: World, m: Mine): void {
   } = m;
   m.alive = false;
   world.emit({ type: 'explosion', x, y, size: blast, color, debris: true, what: 'mine' });
-  // (With the shots of the step, so that two ships in the same blast both feel it.)
+  // (With the projectiles of the step, so that two ships in the same blast both feel it.)
   afterTurns(world, () => hurtByBlast(world, m));
   if (world.endTimer !== null) return; // (nor does it set off others once the fight is decided)
   lightMinesNear(world, m);

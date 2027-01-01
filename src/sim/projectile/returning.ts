@@ -5,14 +5,14 @@ import { hypot } from '../../maths/trig.ts';
 import { courseOf, setCourse, speedOf, turnToward } from '../space/motion.ts';
 import type { Projectile } from '../world/entities.ts';
 import type { World } from '../world/world.ts';
-import { loseShot } from './projectile.ts';
+import { loseProjectile } from './projectile.ts';
 
 /** A thrown disc turns back to the hand that threw it, and is caught there. */
 export function flyBack(world: World, p: Projectile): void {
   const o = p.owner,
     back = p.returns!;
   if (!o.alive) {
-    loseShot(world, p);
+    loseProjectile(world, p);
     return;
   }
   const dx = world.arena.dx(p, o),

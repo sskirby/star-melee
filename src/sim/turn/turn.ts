@@ -15,7 +15,7 @@ import { fireBeam } from '../beam/beam.ts';
 import { chargeBeam } from '../abilities/beam.ts';
 import { channel } from '../abilities/channel.ts';
 import { advanceGear } from '../abilities/gear.ts';
-import { chargeShot, continueSalvo } from '../abilities/projectile.ts';
+import { chargeProjectile, continueSalvo } from '../abilities/projectile.ts';
 import { jump, jumpBack } from '../abilities/teleport.ts';
 import { isSwitchedOn, justPressed, release, useAbility } from '../abilities/use.ts';
 
@@ -191,11 +191,12 @@ function pressAttack(world: World, s: Ship, slot: Slot, ab: Ability, input: Keys
     const waits = slot === 'secondary' && s.cfg.primary?.type === 'channel' && !!input.primary;
     channel(world, s, ab, slot, held && !waits, pressed);
   } else if (ab.type === 'projectile' && ab.holdCharge) {
-    chargeShot(world, s, ab, slot, held);
-  } else if (held && !s.heldShot[slot]) {
-    // A shot that bursts or opens on release is one per press: holding the
+    chargeProjectile(world, s, ab, slot, held);
+  } else if (held && !s.heldProjectile[slot]) {
+    // A projectile that bursts or opens on release is one per press: holding the
     // key keeps that one flying instead of auto-repeating.
-    if (useAbility(world, s, slot, pressed) && ab.type === 'projectile' && ab.burstOnRelease) s.heldShot[slot] = true;
+    if (useAbility(world, s, slot, pressed) && ab.type === 'projectile' && ab.burstOnRelease)
+      s.heldProjectile[slot] = true;
   }
 }
 
@@ -203,9 +204,9 @@ function pressAttack(world: World, s: Ship, slot: Slot, ab: Ability, input: Keys
 function letGoOfKey(world: World, s: Ship, slot: Slot, input: Keys, pressing: Keys): void {
   const ab = s.cfg[slot]!,
     held = !!input[slot];
-  // (A shutdown lets go of the shot in flight, but a key still down after it doesn't fire another.)
+  // (A shutdown lets go of the projectile in flight, but a key still down after it doesn't fire another.)
   const down = ab.type === 'projectile' && endsOnRelease(ab) ? !!pressing[slot] : held;
-  if (!down) s.heldShot[slot] = false;
+  if (!down) s.heldProjectile[slot] = false;
   if (!held && !!s.prev[slot]) release(world, s, slot);
 }
 

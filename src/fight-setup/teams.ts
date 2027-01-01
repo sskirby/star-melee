@@ -197,7 +197,7 @@ export function resultOf(world: World): DuelResult {
 
 /** The crew that this ship keeps, its drones included: 0 if it was lost. */
 function crewLeft(world: World, s: Ship): number {
-  if (!s.alive && !s.left) return 0;
+  if (!s.alive && !s.flewOff) return 0;
   let crew = s.crew;
   for (const d of world.drones)
     if (d.alive && d.owner === s && d.ab.crewFromShip) crew += Math.max(0, Math.round(d.crew));

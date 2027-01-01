@@ -111,7 +111,7 @@ test('those that stay can win it, and then it is no retreat', async () => {
     [a] = world.ships;
   into(world, a);
   p.tick(5);
-  assert.ok(a.left);
+  assert.ok(a.flewOff);
   shootDown(world, theirSeats(p));
   p.tick(60 * 4);
   assert.match(p.text('over'), /Battle won/);

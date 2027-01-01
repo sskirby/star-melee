@@ -161,7 +161,7 @@ test('rocks that bump into each other bounce, and say so for the sound', () => {
   w.collide();
   assert.ok(a.vx < 0 && b.vx > 0);
   assert.deepEqual(
-    eventsOf(w, 'bump').map((e) => [e.speed, e.rocks]),
+    eventsOf(w, 'bump').map((e) => [e.speed, e.asteroids]),
     [[200, true]],
   );
 });

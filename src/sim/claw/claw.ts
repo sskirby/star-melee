@@ -1,4 +1,4 @@
-// The claw on a chain (a shot with `tether`): it flies out, turns back as soon as it has caught something (src/sim/claw/catching.ts), at the end of
+// The claw on a chain (a projectile with `tether`): it flies out, turns back as soon as it has caught something (src/sim/claw/catching.ts), at the end of
 // its time or against the central body. A ship it catches it holds on to: the chain reels the two together (reelTether, src/sim/ship/tether.ts)
 // until the hold ends, and then the claw goes home. Back at the ship it whirls its cargo round it (`tether.spin`).
 
@@ -9,7 +9,7 @@ import { turnToward } from '../space/motion.ts';
 import { paceOf } from '../world/bodies.ts';
 import type { Projectile } from '../world/entities.ts';
 import type { World } from '../world/world.ts';
-import { flyShot, isTimeUp } from '../projectile/projectile.ts';
+import { flyProjectile, isTimeUp } from '../projectile/projectile.ts';
 import {
   bringIn,
   cargoOf,
@@ -30,12 +30,12 @@ const SETTLE = 200;
 /** How fast the claw, with what it holds, turns into line with its chain when the ship has moved aside. */
 const SWING = degrees(720);
 
-/** One step of a claw. On its way out it flies like any other shot, but it doesn't burst or fade at the end of its time: it goes home. */
+/** One step of a claw. On its way out it flies like any other projectile, but it doesn't burst or fade at the end of its time: it goes home. */
 export function advanceClaw(world: World, p: Projectile): void {
   p.age += world.dt;
   if (!p.owner.alive || isTimeUp(p)) p.returning = true;
   if (p.returning) returnClaw(world, p);
-  else flyShot(world, p);
+  else flyProjectile(world, p);
 }
 
 /** One step of a claw that is on its way home, or holds on to a ship. */
@@ -71,7 +71,7 @@ function returnClaw(world: World, p: Projectile): void {
   reelIn(world, p, dx / d, dy / d, speed);
 }
 
-/** The claw is back for its spins: a power-up is the ship's at once, and rocks it whirls round it from `radius` away. False if it has no rocks. */
+/** The claw is back for its spins: a power-up is the ship's at once, and asteroids it whirls round it from `radius` away. False if it has no asteroids. */
 function startSpins(world: World, p: Projectile, radius: number): boolean {
   p.spun = true;
   const cargo = cargoOf(world, p);

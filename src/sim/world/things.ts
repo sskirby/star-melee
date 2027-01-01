@@ -61,9 +61,9 @@ const THINGS: { [L in ListName]: (Entity | Other) & { kind: World[L][number]['ki
   convoys: { kind: 'convoy', numbers: ({ convoys }) => convoys.flatMap((c) => [c.sent, c.caught, c.away, c.t]) },
   mines: { kind: 'mine', numbers: ({ mines }) => mines.flatMap((m) => [m.id, m.x, m.y, m.hp, m.fuse]) },
   transports: { kind: 'transport', numbers: ({ transports }) => transports.flatMap((t) => [t.id, t.x, t.y, t.hp]) },
-  hulks: {
-    kind: 'hulk',
-    numbers: (w) => [...w.hulks.flatMap((h) => [h.x, h.y, h.vx, h.vy, h.angle, h.by ?? -1, h.length]), ...w.towed],
+  wrecks: {
+    kind: 'wreck',
+    numbers: (w) => [...w.wrecks.flatMap((h) => [h.x, h.y, h.vx, h.vy, h.angle, h.by ?? -1, h.length]), ...w.towed],
   },
   wards: { kind: 'ward', numbers: ({ wards }) => wards.flatMap((w) => [w.x, w.y, w.hp, w.next]) },
   parts: { kind: 'part', numbers: ({ parts }) => parts.flatMap((p) => [p.id, p.x, p.y, p.angle, p.hp, p.aim, p.rest]) },

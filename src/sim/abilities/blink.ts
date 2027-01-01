@@ -39,7 +39,7 @@ function blinkReach(world: World, s: Ship, distance: number): number | null {
  * A dive (blink with pathDamage): everything the ship passes through on the
  * way, within its own width, takes pathDamage, from where it sets off to
  * where it lands `distance` on, including what it overlaps at either end.
- * Enemy shots in the way are destroyed. A dive that finds nowhere to land
+ * Enemy projectiles in the way are destroyed. A dive that finds nowhere to land
  * goes nowhere (`distance` 0) and hurts only what the ship is touching.
  * An enemy that jumps in the same step, without firing first, is met where it lands.
  */

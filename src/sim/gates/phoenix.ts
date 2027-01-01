@@ -10,7 +10,7 @@ import type { World } from '../world/world.ts';
 export function markReturning(world: World): void {
   if (!world.phoenix || world.risen) return;
   const lost = world.ships.find(
-    (s) => s.side === world.phoenix!.side && !isGuest(world.seats[s.player]) && !s.alive && !s.left && !s.onCall,
+    (s) => s.side === world.phoenix!.side && !isGuest(world.seats[s.player]) && !s.alive && !s.flewOff && !s.onCall,
   );
   if (lost) world.risen = lost.returns = true;
 }

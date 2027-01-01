@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { ability, near } from '../../../support/helpers.ts';
 import { byId, duel, run, put, crewLost, eventsOf, weightless, withAbility, stillRock } from '../arena.ts';
 import { radians } from '../../../../src/maths/angles.ts';
-import type { Part, Platform, Ship, ShotSpec } from '../../../../src/sim/world/entities.ts';
+import type { Part, Platform, Ship, ProjectileSpec } from '../../../../src/sim/world/entities.ts';
 import type { Fight } from '../../../../src/sim/fight.ts';
 import type { BeamAbility, ShipConfig } from '../../../../src/config/types.ts';
 import { foldSpot, jump } from '../../../../src/sim/abilities/teleport.ts';
@@ -186,8 +186,8 @@ test('a drone on its way home flies round it', () => {
 
 test('a well that opens as its charge runs out pulls every shot from the next step, whichever was fired first', () => {
   const { w, s } = duel(FRIGATE, 'dominion_wedge', { rules: weightless });
-  const rest = (x: number, ab: ShotSpec) => spawnProjectile(w, s, { x, y: 400, angle: radians(0), speed: 0, ab });
-  const slug: ShotSpec = { ...CHARGE, well: undefined, gravity: true, mass: 1, lifetime: 9 };
+  const rest = (x: number, ab: ProjectileSpec) => spawnProjectile(w, s, { x, y: 400, angle: radians(0), speed: 0, ab });
+  const slug: ProjectileSpec = { ...CHARGE, well: undefined, gravity: true, mass: 1, lifetime: 9 };
   const before = rest(400, slug);
   rest(500, { ...CHARGE, lifetime: w.dt });
   const after = rest(600, slug);

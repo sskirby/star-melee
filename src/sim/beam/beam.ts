@@ -69,11 +69,11 @@ interface Traced {
   first?: ArcSource;
 }
 
-/** What every beam destroys at a touch, whatever is left of it: enemy shots and drones. */
+/** What every beam destroys at a touch, whatever is left of it: enemy projectiles and drones. */
 const burnsUp = (t: BeamTarget): t is Projectile | Drone => t.kind === 'projectile' || t.kind === 'drone';
 
-/** The enemy shots a beam can hit. */
-export const hostileShots = (world: World, s: { side: number }): Projectile[] =>
+/** The enemy projectiles a beam can hit. */
+export const hostileProjectiles = (world: World, s: { side: number }): Projectile[] =>
   world.projectiles.filter((p) => !isNew(world, p) && isLoose(p) && p.owner.side !== s.side);
 
 /**
@@ -199,7 +199,7 @@ function traceBeam(world: World, s: Gunner, ab: BeamSpec, stretch: Stretch): Tra
     const t = h.t;
     const id = hullId(t)!;
     if (met.has(id)) {
-      if (ab.pierces || passes.has(id) || burnsUp(t)) continue; // (a shot or drone that it met is gone)
+      if (ab.pierces || passes.has(id) || burnsUp(t)) continue; // (a projectile or drone that it met is gone)
       return { end: h, first };
     }
     const { x: hx, y: hy } = ray.pointAt(h.at);
@@ -304,7 +304,7 @@ function beamHit(
   if (ab.crewStolen && s.kind === 'ship') stealCrew(world, s, ab.crewStolen, ab.color);
 }
 
-/** Crew stolen, from a ship it destroys too, comes too late to save the thief from a shot, beam or bomb in the same step. */
+/** Crew stolen, from a ship it destroys too, comes too late to save the thief from a projectile, beam or bomb in the same step. */
 function stealCrew(world: World, thief: Ship, crew: number, color: string): void {
   afterTurns(
     world,
@@ -328,7 +328,7 @@ export function beamHits(world: World, s: { side: number }, ab: BeamSpec, ray: R
     ...world.solidBodies(),
     ...world.hostileTargets(s),
     ...world.solidAsteroids().filter((a) => a.held?.side !== s.side),
-    ...hostileShots(world, s),
+    ...hostileProjectiles(world, s),
   ];
   for (const t of targets) {
     if (!isSolidBody(t) && (!t.alive || (t.kind === 'ship' && lightPasses(t)))) continue;
@@ -383,20 +383,20 @@ export const chargedShare = ({ ab, t }: NonNullable<Ship['charging']>): number =
 export const glowReach = ({ charging }: Ship): number =>
   charging ? charging.ab.glowRadius * (GLOW_START + (1 - GLOW_START) * chargedShare(charging)) : 0;
 
-/** The crew that stopping this shot or drone saves the ship: what its hit would have cost, a drone's own crew unless it is a swarmer, and at least 1. */
+/** The crew that stopping this projectile or drone saves the ship: what its hit would have cost, a drone's own crew unless it is a swarmer, and at least 1. */
 function crewSaved(e: Projectile | Drone): number {
   if (e.kind === 'drone') return Math.max(1, e.type === 'swarmer' ? e.ab.damage : e.crew);
   return Math.max(1, Math.round(e.damage) + (e.corrode ? Math.round(e.corrode.damage * e.mult) * e.corrode.ticks : 0));
 }
 
 /**
- * The energy a glow takes to stop this shot or drone (glowCost, for each crew saved). A bomb or a flak shell costs nothing, as it
- * isn't stopped: it goes off there. A shot that takes several hits (hitPoints) costs this for each.
+ * The energy a glow takes to stop this projectile or drone (glowCost, for each crew saved). A bomb or a flak shell costs nothing, as it
+ * isn't stopped: it goes off there. A projectile that takes several hits (hitPoints) costs this for each.
  */
 const priceToStop = (e: Projectile | Drone, glowCost: number): number =>
   e.kind === 'projectile' && (e.explode || e.flak) ? 0 : glowCost * crewSaved(e);
 
-/** The shots and drones that the glow of this ship's charging beam stops now, each paid for with its energy. */
+/** The projectiles and drones that the glow of this ship's charging beam stops now, each paid for with its energy. */
 function payToBurn(world: World, s: Ship): (Projectile | Drone)[] {
   const reach = glowReach(s),
     glowCost = isGuarded(s) ? 0 : s.charging!.ab.glowCost,
@@ -411,14 +411,14 @@ function payToBurn(world: World, s: Ship): (Projectile | Drone)[] {
 }
 
 /**
- * The glow of a charging beam (glowRadius) destroys the enemy shots and drones that touch it, for as long as the ship has the energy
+ * The glow of a charging beam (glowRadius) destroys the enemy projectiles and drones that touch it, for as long as the ship has the energy
  * (glowCost), which a ship behind a shield keeps. Bombs go off.
  */
 export function glowsBurn(world: World): void {
   const glowing = world.ships.filter((s) => s.alive && glowReach(s) > 0);
   if (!glowing.length) return;
   together(world, () => {
-    // (All pay before anything is gone: two whose glows touch the same shot, allies too, both pay, whichever comes first.)
+    // (All pay before anything is gone: two whose glows touch the same projectile, allies too, both pay, whichever comes first.)
     const burnt = glowing.flatMap((s) => payToBurn(world, s));
     for (const e of burnt) {
       if (e.kind === 'projectile') shootDown(world, e);
@@ -435,7 +435,7 @@ type Gunner = Ship | Platform;
 
 /**
  * Anything a beam can stop on or hurt: enemy ships and platforms (both hurt by
- * `damage`), asteroids, shots and drones, which it destroys, and the central body and singularities, which only block it.
+ * `damage`), asteroids, projectiles and drones, which it destroys, and the central body and singularities, which only block it.
  */
 export type BeamTarget = SolidBody | Ship | Drone | Asteroid | Projectile | Platform | Transport | Mine | Part;
 

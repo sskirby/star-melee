@@ -14,7 +14,7 @@ import { endAll } from '../ship/hull.ts';
 
 /** How many ways to try from the ship, all round. */
 const WAYS = 32;
-/** The room it keeps from the edge of a rock, and from a mine's trigger. */
+/** The room it keeps from the edge of an asteroid, and from a mine's trigger. */
 const FROM_THINGS = 60;
 /** The room there should be between the central body and the straight way to it. */
 const PAST_BODY = 120;
@@ -79,7 +79,7 @@ function pastTheMines(world: World, away: number, radius: number): number {
   return Math.max(body.r + away / 4, ...belt) + radius;
 }
 
-/** Is there room for a way out here: far enough from the central body, and clear of rocks, structures and the gates of a tug of war? */
+/** Is there room for a way out here: far enough from the central body, and clear of asteroids, structures and the gates of a tug of war? */
 function hasRoom(world: World, at: Point, radius: number, least: number): boolean {
   const { arena } = world;
   return (
@@ -102,7 +102,7 @@ function leave(world: World, s: Ship): void {
   takeCrewAlong(world, s);
   s.alive = false;
   endAll(s);
-  s.left = true;
+  s.flewOff = true;
   world.emit({ type: 'gate', player: s.player, x: s.x, y: s.y });
 }
 

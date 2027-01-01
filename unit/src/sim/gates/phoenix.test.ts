@@ -75,7 +75,7 @@ for (const guest of ['joins', 'turncoat'] as const) {
 
 test("a ship that got away doesn't come back", () => {
   const w = battle();
-  w.ships[0].left = true;
+  w.ships[0].flewOff = true;
   lose(w);
   assert.ok(!w.ships[0].returns && !w.risen);
 });

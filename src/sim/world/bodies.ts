@@ -22,7 +22,7 @@ import type {
 import { lastFlown } from './fleets.ts';
 import type { World } from './world.ts';
 
-/** Can an enemy's weapon touch this drone? Not once it has latched on to a hull: what is fired at it from then on hits the ship, or nothing. (Only a flare, a jet or a rock still gets it off.) */
+/** Can an enemy's weapon touch this drone? Not once it has latched on to a hull: what is fired at it from then on hits the ship, or nothing. (Only a flare, a jet or an asteroid still gets it off.) */
 export const isExposed = (d: Drone): boolean => d.alive && !d.attached;
 
 /** Is this the central body, or a singularity? */
@@ -33,13 +33,13 @@ export const clearLength = (world: World, line: Ray, range: number): number =>
   Math.min(range, ...world.solidBodies().map((b) => line.entry(b, b.r, range) ?? range));
 
 /**
- * Whether a shot or drone is one the ship launched itself with this ability. Its owner and ability
+ * Whether a projectile or drone is one the ship launched itself with this ability. Its owner and ability
  * alone don't say so: two ships of a kind share the ability, and an effector changes the owner.
  */
 export const isOwn = (e: Projectile | Drone, s: Ship, ab: Ability) =>
   e.owner === s && (e.launcher ?? s) === s && (e.kind === 'drone' ? e.ab : e.ability) === ab;
 
-/** How many of the shots and drones it launched with an ability a ship has out, for maxActive. Subverted ones don't count. */
+/** How many of the projectiles and drones it launched with an ability a ship has out, for maxActive. Subverted ones don't count. */
 export function countActive(world: World, s: Ship, ab: Ability): number {
   let n = 0;
   for (const p of world.projectiles) if (p.alive && isOwn(p, s, ab)) n++;
@@ -47,14 +47,14 @@ export function countActive(world: World, s: Ship, ab: Ability): number {
   return n;
 }
 
-/** Whether a shot flies free: nothing touches a claw that holds on to a ship. */
+/** Whether a projectile flies free: nothing touches a claw that holds on to a ship. */
 export const isLoose = (p: Projectile): boolean => p.alive && !p.grip;
 
 /** Is something all there, and not on its way in or out? Nothing touches it until then. */
 export const isWhole = ({ presence }: { presence: number }): boolean => presence >= 1;
 
-/** Can a rock be hit and bumped into: alive, and not still growing in or shrinking away (those are drawn smaller, so they can't be touched until they're whole)? */
-export const isSolidRock = (a: Asteroid): boolean => a.alive && isWhole(a);
+/** Can an asteroid be hit and bumped into: alive, and not still growing in or shrinking away (those are drawn smaller, so they can't be touched until they're whole)? */
+export const isSolidAsteroid = (a: Asteroid): boolean => a.alive && isWhole(a);
 
 /** The things of a list that are still there: the list itself while all of them are, which is so in nearly every step. */
 export const living = <T extends { alive: boolean }>(list: T[]): T[] =>
@@ -93,7 +93,7 @@ export function bounce(world: World, a: Body, b: Body | SolidBody, restitution: 
 /** The side that is after the convoy. */
 export const huntersOf = (world: World, { side }: Convoy): number | undefined => world.sides.find((s) => s !== side);
 
-/** What share of its speed a body moves at: less than 1 for a ship, shot or drone in an enemy's tear. Two tears in one place slow it no more than the slower. */
+/** What share of its speed a body moves at: less than 1 for a ship, projectile or drone in an enemy's tear. Two tears in one place slow it no more than the slower. */
 export function paceOf(world: World, e: Moving & { kind?: string }): number {
   let pace = 1;
   if (!world.zones.length) return pace;

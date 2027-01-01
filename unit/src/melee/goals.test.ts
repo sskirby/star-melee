@@ -44,7 +44,7 @@ function stopOne(w: Fight): void {
 /** ...or gets away. */
 function letThrough(w: Fight): void {
   nextComes(w);
-  w.transports[0].gone = 1e6;
+  w.transports[0].travelled = 1e6;
   run(w, 0.02);
 }
 function nextComes(w: Fight): void {
@@ -62,7 +62,7 @@ function lose(w: Fight, side: number): void {
 }
 /** The ship comes up behind the wreck, close enough to hook it. */
 function reachesWreck(w: Fight, ship: Ship): void {
-  const [wreck] = w.hulks;
+  const [wreck] = w.wrecks;
   w.arena.place(ship, wreck.x - 80, wreck.y);
   run(w, 0.02);
 }
@@ -71,10 +71,10 @@ function reachesWreck(w: Fight, ship: Ship): void {
 
 test('the first wreck that is towed in decides nothing, and the next one drifts there', () => {
   const w = fight(TUG),
-    [first] = w.hulks;
+    [first] = w.wrecks;
   towIn(w, 1);
-  assert.deepEqual([w.held, w.towed, w.hulks.length], [false, [1], 1]);
-  assert.notEqual(w.hulks[0].id, first.id);
+  assert.deepEqual([w.held, w.towed, w.wrecks.length], [false, [1], 1]);
+  assert.notEqual(w.wrecks[0].id, first.id);
 });
 
 test('a wreck for each team is no win for either', () => {
@@ -106,7 +106,7 @@ test('the ship that towed a wreck in turns as fast as ever again', () => {
 test('the ship that tows a wreck through its gate turns as fast as ever again', () => {
   const w = fight(TUG),
     [a] = w.ships,
-    [wreck] = w.hulks,
+    [wreck] = w.wrecks,
     gate = goalOf(w, 0)!;
   reachesWreck(w, a);
   assert.ok(a.towing);
@@ -219,10 +219,10 @@ for (const attackers of [0, 1]) {
 
 test('the next wreck falls once one has burned up', () => {
   const w = fight(TOW),
-    [first] = w.hulks;
+    [first] = w.wrecks;
   burn(w);
-  assert.equal(w.hulks.length, 1);
-  assert.notEqual(w.hulks[0].id, first.id);
+  assert.equal(w.wrecks.length, 1);
+  assert.notEqual(w.wrecks[0].id, first.id);
 });
 
 for (const attackers of [0, 1])
@@ -328,7 +328,7 @@ for (const towed of [undefined, [7]])
 
 /** This ship has the wreck on its hook. */
 const hasWreck = (w: Fight, ship: Ship) => {
-  w.hulks[0].by = ship.id;
+  w.wrecks[0].by = ship.id;
 };
 /** What stands over it for these players, all on this side. */
 const says = (w: Fight, own: number | null, ...here: number[]) => goalText(w, own, here).split('\n');

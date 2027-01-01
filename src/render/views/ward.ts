@@ -136,7 +136,7 @@ class Lanes {
   }
 
   /** Returns how far from the ship it goes. */
-  private addLane({ rock, seconds, path }: Incoming, e: Point, { arena }: World): number {
+  private addLane({ asteroid: rock, seconds, path }: Incoming, e: Point, { arena }: World): number {
     const at = traceBack(arena, e, path);
     const soon = nearness(seconds),
       { r } = rock;
@@ -255,7 +255,9 @@ export class WardView implements EntityView<Ward> {
 
   /** What will hit it, from where each rock is now. */
   marked(world: World): Incoming[] {
-    return this.rocks.filter(({ rock }) => rock.alive).map((one) => fromNow(world, one, world.time - this.seen));
+    return this.rocks
+      .filter(({ asteroid: rock }) => rock.alive)
+      .map((one) => fromNow(world, one, world.time - this.seen));
   }
 
   dispose(): void {

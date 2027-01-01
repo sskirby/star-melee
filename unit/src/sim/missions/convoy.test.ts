@@ -36,7 +36,7 @@ const B = byId('chrome_raider'),
   spec = campaign.convoys;
 /** The first transport is about to get away. */
 const atExit = (w: Fight) => {
-  w.transports[0].gone = w.convoys[0].length;
+  w.transports[0].travelled = w.convoys[0].length;
 };
 const summonSlot = (cfg: ShipConfig) => (cfg.primary?.type === 'summon' ? 'primary' : 'secondary');
 /** The side of each gate that has been heard since the last time. */
@@ -111,7 +111,7 @@ test('one that is stopped in the step in which it would get away is only stopped
   const w = battle(2),
     [c] = w.convoys;
   until(w, () => w.transports.length === 2, 10);
-  w.transports[0].gone = c.length;
+  w.transports[0].travelled = c.length;
   stop(w);
   run(w, w.dt);
   assert.deepEqual([c.caught, c.away, underWay(c), w.held], [1, 0, 1, false]);
@@ -285,7 +285,7 @@ for (const [stopped, caught, winner, won] of [
   test(`an escort that is left leaves with the last transport, with ${caught} stopped`, () => {
     const w = convoyGone(stopped),
       [c] = w.convoys;
-    assert.deepEqual([c.caught, c.away, w.ships[2].alive, !!w.ships[2].left], [caught, 2 - caught, false, true]);
+    assert.deepEqual([c.caught, c.away, w.ships[2].alive, !!w.ships[2].flewOff], [caught, 2 - caught, false, true]);
   });
 
   test(`a fight in which the escort has left ${won}`, () => {

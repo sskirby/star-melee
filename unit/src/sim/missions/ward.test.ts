@@ -101,7 +101,7 @@ function threeRocks() {
 test('the forecast lists the rocks that will hit, soonest first', () => {
   const { close, far, past, first, second, rest } = threeRocks();
   assert.deepEqual(
-    [first.rock.id, second.rock.id, rest.length],
+    [first.asteroid.id, second.asteroid.id, rest.length],
     [close.id, far.id, 0],
     `not ${past.id}, which goes nowhere near`,
   );
@@ -110,7 +110,7 @@ test('the forecast lists the rocks that will hit, soonest first', () => {
 test('the forecast of a rock starts where it is, and looks only so far ahead', () => {
   const { first, second } = threeRocks();
   for (const one of [first, second]) {
-    assert.deepEqual(one.path[0], { x: one.rock.x, y: one.rock.y });
+    assert.deepEqual(one.path[0], { x: one.asteroid.x, y: one.asteroid.y });
     assert.ok(one.seconds < LOOK_AHEAD);
   }
 });
@@ -232,7 +232,7 @@ test("a rock that is on its way there is not taken out of the shower as it cross
   const a = w.spawnAsteroid({ x: 200 - edge, y: 0, vx: -250, vy: 0, r: 30 }),
     b = w.spawnAsteroid({ x: 200 - edge, y: 900, vx: -250, vy: 0, r: 30 });
   assert.deepEqual(
-    incoming(w).map((one) => one.rock.id),
+    incoming(w).map((one) => one.asteroid.id),
     [a.id],
   );
   let left = false;

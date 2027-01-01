@@ -1,4 +1,4 @@
-// What a shot does to what it hits besides its damage, and what happens to the shot.
+// What a projectile does to what it hits besides its damage, and what happens to the projectile.
 
 import { kick } from '../space/motion.ts';
 import type { Body, HitBy, Projectile, Ship } from '../world/entities.ts';
@@ -6,16 +6,16 @@ import type { World } from '../world/world.ts';
 import { isGuarded } from '../ship/hull.ts';
 import { applyStatus } from '../ship/status.ts';
 import { goOff } from './bomb.ts';
-import { endShot } from './projectile.ts';
+import { endProjectile } from './projectile.ts';
 
-/** A shot, as the sound tells hits apart. */
-export const shotBy = (p: Projectile): HitBy => ({ look: p.look, kinetic: p.mass > 0 });
+/** A projectile, as the sound tells hits apart. */
+export const projectileHit = (p: Projectile): HitBy => ({ look: p.look, kinetic: p.mass > 0 });
 
-/** Another weapon hits a shot, and destroys it unless it takes more than that. Bombs go off when hit, flak shells burst. */
+/** Another weapon hits a projectile, and destroys it unless it takes more than that. Bombs go off when hit, flak shells burst. */
 export function shootDown(world: World, p: Projectile, x = p.x, y = p.y): void {
   if (!p.alive) return;
   if (--p.hitPoints > 0) {
-    world.emit({ type: 'impact', x, y, color: p.color, by: shotBy(p) });
+    world.emit({ type: 'impact', x, y, color: p.color, by: projectileHit(p) });
     return;
   }
   p.alive = false;
@@ -24,32 +24,32 @@ export function shootDown(world: World, p: Projectile, x = p.x, y = p.y): void {
     return;
   }
   world.turns?.destroyed.add(p);
-  world.emit({ type: 'impact', x, y, color: p.color, by: shotBy(p) });
+  world.emit({ type: 'impact', x, y, color: p.color, by: projectileHit(p) });
 }
 
-/** Corrosion and status effects a shot leaves on the ship it hit. */
+/** Corrosion and status effects a projectile leaves on the ship it hit. */
 export function afflict(world: World, p: Projectile, s: Ship): void {
   if (!s.alive || s.crew <= 0 || isGuarded(s)) return;
   if (p.corrode) startCorroding(world, p, s);
   applyStatus(world, s, p.status, p.color);
 }
 
-/** The shot's acid goes on eating at the ship, a tick at a time. */
+/** The projectile's acid goes on eating at the ship, a tick at a time. */
 function startCorroding(world: World, p: Projectile, s: Ship): void {
   const { damage, ticks, interval } = p.corrode!;
   world.record?.corrode(s, p.owner);
   s.dots.push({ damage: damage * p.mult, left: ticks, interval, next: interval, color: p.color });
 }
 
-/** A shot that has just shot another down is used up, as on anything else it hits, and leaves there what it carries. */
-export function spendOnShot(world: World, p: Projectile, on: Projectile): void {
-  // Piercing shots and flak fly on, and so do a mine and a fused bomb, which go off in their own time.
+/** A projectile that has just shot another down is used up, as on anything else it hits, and leaves there what it carries. */
+export function spendOnProjectile(world: World, p: Projectile, on: Projectile): void {
+  // Piercing projectiles and flak fly on, and so do a mine and a fused bomb, which go off in their own time.
   if (!p.alive || p.pierces || p.destroysProjectiles || p.triggerRadius || p.fuse) return;
   if (!on.alive && !p.explode && !p.returns && (on.explode || (on.flak && !p.flak)))
     p.alive = false; // the bomb or shell it set off takes it along
   else if (p.explode || p.flak) goOff(world, p);
   else if (p.returns) p.returning = true;
-  else endShot(world, p);
+  else endProjectile(world, p);
 }
 
 /** Momentum transfer from a kinetic projectile (mass 0 = energy weapon, no push). */

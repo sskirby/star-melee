@@ -1,6 +1,6 @@
 // Where what has latched on to a ship sits on its hull as drawn: its limpets (limpets.ts), leeches and boarders (props.ts).
 // The simulation has them a little way inside the circle it counts a ship as, or a part of a flagship: under the decks, on a hull with
-// any. A rock that hits them does so at the edge (rockHitsHull, src/sim/encounters/bumps.ts), so that is where they are drawn, on top of the hull.
+// any. A rock that hits them does so at the edge (asteroidHitsHull, src/sim/encounters/bumps.ts), so that is where they are drawn, on top of the hull.
 
 import * as THREE from 'three';
 import { middleUnder } from '../../sim/ship/flagship-hull.ts';

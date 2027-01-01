@@ -39,7 +39,7 @@ import type { PartName } from './parts.ts';
 /** A round body that collides. */
 export interface Body extends Moving {
   id: number;
-  kind: 'ship' | 'drone' | 'projectile' | 'asteroid' | 'platform' | 'transport' | 'mine' | 'part' | 'hulk' | 'ward';
+  kind: 'ship' | 'drone' | 'projectile' | 'asteroid' | 'platform' | 'transport' | 'mine' | 'part' | 'wreck' | 'ward';
   r: number;
   mass: number;
   alive: boolean;
@@ -68,18 +68,18 @@ export interface Asteroid extends Body {
   /** Hanging on to a claw (src/sim/claw/cargo.ts). */
   held?: Hold;
   /**
-   * How much of a rock is there, 0 to 1: a new rock grows
-   * in, and a shower rock shrinks away once it has wrapped and is out of sight.
-   * Nothing hits or bumps a rock until it's whole (World.solidAsteroids).
+   * How much of an asteroid is there, 0 to 1: a new asteroid grows
+   * in, and a shower asteroid shrinks away once it has wrapped and is out of sight.
+   * Nothing hits or bumps an asteroid until it's whole (World.solidAsteroids).
    */
   presence: number;
   /** On its way from a belt to a shower or back, until it moves as the new one does (src/sim/asteroid/bend.ts). */
   bending?: boolean;
   /** Sent at a ship to protect (src/sim/missions/ward.ts), so not one of the arena's own. */
   sent?: boolean;
-  /** A shower rock that has gone over an edge and wrapped round: it leaves once nobody can see it. */
+  /** A shower asteroid that has gone over an edge and wrapped round: it leaves once nobody can see it. */
   lapped?: boolean;
-  /** A shower rock on its way out: shrinking, and no longer counted as one of the fight's rocks. */
+  /** A shower asteroid on its way out: shrinking, and no longer counted as one of the fight's asteroids. */
   leaving?: boolean;
 }
 
@@ -131,7 +131,7 @@ export interface Transport extends Body {
   hp: number;
   maxHp: number;
   /** How far it has come from the first gate. */
-  gone: number;
+  travelled: number;
 }
 
 /** A convoy that crosses the arena, from one gate to another. Its place is that of the gate it is headed for. */
@@ -154,9 +154,9 @@ export interface Convoy extends Point {
   wins?: number;
 }
 
-/** A dead ship that two sides fight over, or that falls (src/sim/missions/tug.ts). Shots go past it, and ships fly over it. */
-export interface Hulk extends Body {
-  kind: 'hulk';
+/** A dead ship that two sides fight over, or that falls (src/sim/missions/tug.ts). Projectiles go past it, and ships fly over it. */
+export interface Wreck extends Body {
+  kind: 'wreck';
   spec: TugConfig;
   angle: Radians;
   /** The ship (id) that has it on its line, and how long that is. */
@@ -164,7 +164,7 @@ export interface Hulk extends Body {
   length: number;
 }
 
-/** A ship to protect from rocks until its jump drive is ready, which nobody flies (src/sim/missions/ward.ts). Its `mass` is 0: nothing moves it. */
+/** A ship to protect from asteroids until its jump drive is ready, which nobody flies (src/sim/missions/ward.ts). Its `mass` is 0: nothing moves it. */
 export interface Ward extends Body {
   kind: 'ward';
   side: number;
@@ -174,7 +174,7 @@ export interface Ward extends Body {
   angle: Radians;
   hp: number;
   maxHp: number;
-  /** Seconds until the next rock is sent at it. */
+  /** Seconds until the next asteroid is sent at it. */
   next: number;
 }
 
@@ -202,14 +202,14 @@ export interface FlagshipState {
   ram: number;
 }
 
-/** Whose doing it is that a ship loses crew: a ship's, nobody's (a rock, a mine), or that of whoever's shot had left the corrosion on it (HitRecord.corrode). */
+/** Whose doing it is that a ship loses crew: a ship's, nobody's (an asteroid, a mine), or that of whoever's projectile had left the corrosion on it (HitRecord.corrode). */
 export type HurtBy = Ship | 'corrosion' | null;
 
 /** Is told who hits whom in a fight. */
 export interface HitRecord {
   /** A ship is hit, and loses this many crew. */
   hurt(s: Ship, lost: number, from: HurtBy): void;
-  /** A shot of `from` leaves corrosion on a ship. */
+  /** A projectile of `from` leaves corrosion on a ship. */
   corrode(s: Ship, from: Ship): void;
 }
 
@@ -312,7 +312,7 @@ export interface Ship extends Body {
   sideShield?: number;
   /** Are its fighters called back to guard it? Only on a ship that has done so. */
   recalled?: boolean;
-  /** A shot being charged while its key is held. */
+  /** A projectile being charged while its key is held. */
   holdCharge: { ab: ProjectileAbility; slot: Slot; t: number } | null;
   /** Where the light wall being laid got to. */
   wallLast: [number, number] | null;
@@ -327,7 +327,7 @@ export interface Ship extends Body {
   prev: Readonly<Partial<Input>>;
   /** During a shutdown: the keys that were already down when it began and haven't been let go since. */
   heldOver?: Record<Slot, boolean> | null;
-  heldShot: Record<Slot, boolean>;
+  heldProjectile: Record<Slot, boolean>;
   centralBodyHitCooldown: number;
   /** Set when a crash finished the ship off: what it hit and how fast (see src/replay/joke.ts). */
   crashedInto: {
@@ -344,9 +344,9 @@ export interface Ship extends Body {
    */
   onCall?: 'free' | 'called';
   /** It is gone, but was not destroyed: it flew off (src/sim/missions/hold-out.ts). */
-  left?: boolean;
+  flewOff?: boolean;
   /** It is gone, but was not destroyed: it fights for the other side now, from another seat (src/sim/gates/turncoat.ts). */
-  turned?: boolean;
+  changedSides?: boolean;
   /** It was lost, but comes back (src/sim/gates/phoenix.ts), and hasn't yet. */
   returns?: boolean;
   thrusting: boolean;
@@ -386,8 +386,8 @@ export interface Drone extends Body {
   captives?: number;
 }
 
-/** The settings a shot is made from: an ability, or a few fields for a burst shard or a drone's bolt. */
-export type ShotSpec = Pick<
+/** The settings a projectile is made from: an ability, or a few fields for a burst shard or a drone's bolt. */
+export type ProjectileSpec = Pick<
   ProjectileAbility,
   'damage' | 'radius' | 'lifetime' | 'color' | 'look' | 'gravity' | 'mass'
 > &
@@ -426,7 +426,7 @@ export interface Projectile extends Body {
   piercesRocks: boolean;
   /** How many more hits it takes to shoot it down. */
   hitPoints: number;
-  /** The shots that it has met and that both lived through: they hit each other only once. */
+  /** The projectiles that it has met and that both lived through: they hit each other only once. */
   struckBy?: Set<number>;
   hits: Set<number> | null;
   orbit: ProjectileAbility['orbit'] | null;
@@ -438,7 +438,7 @@ export interface Projectile extends Body {
   /** How many times it can still bounce and turn on the enemy (a bank shot). */
   banks?: number;
   noFriendly: boolean;
-  /** Id of the ship that has already dodged this shot (holo-field). */
+  /** Id of the ship that has already dodged this projectile (holo-field). */
   missed?: number | null;
   /** Id of the ship a returning disc hit on the way out. */
   hitId?: number;
@@ -446,14 +446,14 @@ export interface Projectile extends Body {
   look: string;
   /** The ship that this claw holds on to. */
   grip?: Ship | null;
-  /** A claw whirling its rocks round its ship: how far it has gone, in radians, which way it is from the ship, and how much chain is out. */
+  /** A claw whirling its asteroids round its ship: how far it has gone, in radians, which way it is from the ship, and how much chain is out. */
   whirl?: { turned: number; at: Radians; radius: number } | null;
   /** This claw is back at its ship, and catches nothing more. */
   spun?: boolean;
 }
 
 /**
- * While the ships take their turns (takeTurns, src/sim/turn/turn.ts), or all zones burn, or all shots or drones move (together, src/sim/world/turns.ts): what keeps the order they take them in from mattering.
+ * While the ships take their turns (takeTurns, src/sim/turn/turn.ts), or all zones burn, or all projectiles or drones move (together, src/sim/world/turns.ts): what keeps the order they take them in from mattering.
  * What one does to anything the others could notice waits here until all have done the same part of their turn.
  */
 export interface Turns {
@@ -462,7 +462,7 @@ export interface Turns {
   strikes: (() => void)[] | null;
   /** The ships out of crew, and how each blows up, once every hit of this part has landed. */
   dying: Map<Ship, () => void>;
-  /** Shots and drones from this id on were launched in these turns: no beam hits them yet (isNew). */
+  /** Projectiles and drones from this id on were launched in these turns: no beam hits them yet (isNew). */
   firstNew: number;
   /** What has been shot down, broken or blown up in these turns: a chain reaction (explode.chain) sets it off too, whichever came first. */
   destroyed: Set<Asteroid | Projectile | Drone | Ship | Platform | Transport | Part>;
@@ -504,7 +504,7 @@ export interface Well extends Moving {
 /**
  * An area that lingers for a while: a psionic storm, which burns whoever stays in it,
  * a flak cloud, which hits each thing that touches it once and shreds
- * enemy shots, the fire a hot exhaust leaves, a tear in spacetime, which
+ * enemy projectiles, the fire a hot exhaust leaves, a tear in spacetime, which
  * slows what is in it, or a fold, which marks a way back (src/sim/field/tear.ts).
  */
 export interface Zone extends Moving {
@@ -514,15 +514,15 @@ export interface Zone extends Moving {
   owner: Ship;
   radius: number;
   dps: number;
-  /** Crew (or rock health) taken from each enemy ship, drone or rock the first time it touches the zone. */
+  /** Crew (or asteroid health) taken from each enemy ship, drone or asteroid the first time it touches the zone. */
   damage: number;
-  /** Destroys the enemy shots that touch it. */
-  shredsShots: boolean;
+  /** Destroys the enemy projectiles that touch it. */
+  shredsProjectiles: boolean;
   t: number;
   duration: number;
   /** Damage owed to each target, by id, paid in whole crew. */
   acc: Record<number, number>;
-  /** A tear in spacetime: enemy ships, shots and drones whose middle is in it move at this share of their speed. */
+  /** A tear in spacetime: enemy ships, projectiles and drones whose middle is in it move at this share of their speed. */
   pace?: number;
   /** Ids of the things the zone has already hit once (with `damage`). */
   hit: Record<number, boolean>;
@@ -555,7 +555,7 @@ export interface Hazard extends Point {
   alive: boolean;
 }
 
-/** A rock or power-up on a claw (src/sim/claw/cargo.ts): the claw's id and side, and how far it hangs ahead of the claw, along the chain, and aside. `firm`: the jaws shut on it, so it stays just there. */
+/** An asteroid or power-up on a claw (src/sim/claw/cargo.ts): the claw's id and side, and how far it hangs ahead of the claw, along the chain, and aside. `firm`: the jaws shut on it, so it stays just there. */
 export interface Hold {
   by: number;
   side: number;
@@ -624,9 +624,9 @@ export type Entity = Ship | Drone | Projectile | Asteroid;
 
 type At = Point & { color: Color };
 /** What blew up. */
-export type ExplosionKind = 'mine' | 'blast' | 'shot' | 'drone' | 'ship' | 'asteroid';
+export type ExplosionKind = 'mine' | 'blast' | 'projectile' | 'drone' | 'ship' | 'asteroid';
 type ShipAt = At & { id: number };
-/** What struck something, so the sound can tell weapons apart: a shot's look and whether it has mass, or a beam or a blast. `beam`: the line of the beam that did it, up to there. */
+/** What struck something, so the sound can tell weapons apart: a projectile's look and whether it has mass, or a beam or a blast. `beam`: the line of the beam that did it, up to there. */
 export type HitBy = { look: string; kinetic: boolean; beam?: BeamLine };
 /** A beam from where it left, this way and this far, and what it ended on, with where that was at the time. */
 export interface BeamLine extends Point {
@@ -663,7 +663,7 @@ export type SimEvent =
   | ({ type: 'transform'; mode: number } & ShipAt)
   | ({ type: 'spool'; time: number } & ShipAt)
   | ({ type: 'improbable'; kind: ImprobableEffect } & ShipAt)
-  /** A ship jumped from one place to another, or beamed a shot over; `by` is the ability that did it. */
+  /** A ship jumped from one place to another, or beamed a projectile over; `by` is the ability that did it. */
   | ({
       type: 'blink';
       fromX: number;
@@ -688,7 +688,7 @@ export type SimEvent =
     } & At)
   | ({
       type: 'fizzle';
-      /** A shot, or a drone that is flung at a hull like one, whose time ran out with nothing to show for it: seen, but not heard. */
+      /** A projectile, or a drone that is flung at a hull like one, whose time ran out with nothing to show for it: seen, but not heard. */
       spent?: boolean;
       size?: number;
       debris?: boolean;
@@ -708,5 +708,5 @@ export type SimEvent =
   | { type: 'decloak' | 'tether' | 'snap' | 'ram'; id: number; x: number; y: number }
   | { type: 'deflect'; id: number; x: number; y: number; by?: HitBy }
   | { type: 'hit'; id: number; x: number; y: number; amount: number; by?: HitBy }
-  | { type: 'bump'; x: number; y: number; speed: number; rocks?: boolean }
+  | { type: 'bump'; x: number; y: number; speed: number; asteroids?: boolean }
   | { type: 'over'; winner: number | null };

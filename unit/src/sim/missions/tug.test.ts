@@ -8,7 +8,7 @@ import { Fight } from '../../../../src/sim/fight.ts';
 import { countThings } from '../../../../src/sim/world/things.ts';
 import { goalOf, shareOfPush, towerOf } from '../../../../src/sim/missions/tug.ts';
 import { callWayOut, wayOutOf } from '../../../../src/sim/gates/way-out.ts';
-import type { Hulk, Ship, Well } from '../../../../src/sim/world/entities.ts';
+import type { Wreck, Ship, Well } from '../../../../src/sim/world/entities.ts';
 import type { Point } from '../../../../src/sim/space/motion.ts';
 import type { ShipConfig } from '../../../../src/config/types.ts';
 import { byId, calm, eventsOf, put, run, playOut, lose } from '../arena.ts';
@@ -35,7 +35,7 @@ const starting = (seed: number) => battle({ seed, rules: calm });
 test('the wreck starts as far from one side as from the other', () => {
   for (const w of SEEDS.map(starting)) {
     const [mine, theirs] = goals(w);
-    near(w.arena.distance(w.hulk, mine), w.arena.distance(w.hulk, theirs), 1, 'to either gate');
+    near(w.arena.distance(w.wreck, mine), w.arena.distance(w.wreck, theirs), 1, 'to either gate');
   }
 });
 
@@ -48,15 +48,15 @@ test('each side has a gate for the wreck behind it', () => {
 });
 
 test('the wreck starts above or below, and goes one way round or the other', () => {
-  const ways = new Set(SEEDS.map(starting).map(({ hulk }) => `${Math.sign(hulk.y)} ${Math.sign(hulk.vx)}`));
+  const ways = new Set(SEEDS.map(starting).map(({ wreck }) => `${Math.sign(wreck.y)} ${Math.sign(wreck.vx)}`));
   assert.equal(ways.size, 4);
 });
 
 test('the wreck starts on an orbit', () => {
   for (const w of SEEDS.map(starting)) {
-    const out = w.arena.distance(w.hulk, w.centralBody);
+    const out = w.arena.distance(w.wreck, w.centralBody);
     run(w, 10);
-    near(w.arena.distance(w.hulk, w.centralBody), out, 60, 'it stays up');
+    near(w.arena.distance(w.wreck, w.centralBody), out, 60, 'it stays up');
   }
 });
 
@@ -73,7 +73,7 @@ test('a ship that is not close enough does not hook the wreck', () => {
     [a] = w.ships;
   beside(w, a, spec.radius + a.r + spec.reach + 5);
   run(w, 0.1);
-  assert.equal(w.hulk.by, null);
+  assert.equal(w.wreck.by, null);
 });
 
 test('a ship that comes close hooks the wreck', () => {
@@ -81,7 +81,7 @@ test('a ship that comes close hooks the wreck', () => {
     [a] = w.ships;
   beside(w, a);
   run(w, 0.1);
-  assert.equal(towerOf(w, w.hulk), a);
+  assert.equal(towerOf(w, w.wreck), a);
 });
 
 /** How fast a ship of this kind goes to the left after two seconds of thrust, alone and with the wreck. */
@@ -96,9 +96,9 @@ function speeds(cfg: ShipConfig) {
       [s] = w.ships;
     beside(w, s, tows ? 80 : 1500);
     s.angle = radians(Math.PI);
-    w.hulk.length = 0;
+    w.wreck.length = 0;
     run(w, 2, [GO]);
-    assert.equal(w.hulk.by, tows ? s.id : null);
+    assert.equal(w.wreck.by, tows ? s.id : null);
     return -s.vx;
   });
 }
@@ -150,31 +150,31 @@ test('a ship with the wreck on its line turns more slowly', () => {
 
 test('the wreck follows on its line', () => {
   const { w, a } = towedAway(),
-    far = w.arena.distance(a, w.hulk);
+    far = w.arena.distance(a, w.wreck);
   assert.ok(far > spec.line * 0.9 && far < spec.line + a.r + 15, `${far} behind`);
-  assert.ok(w.hulk.vx < -20, 'it comes along');
+  assert.ok(w.wreck.vx < -20, 'it comes along');
 });
 
 test('a wreck that is towed comes bow first', () => {
   const { w } = towedAway();
-  near(Math.cos(w.hulk.angle), -1, 0.02, 'to the left');
+  near(Math.cos(w.wreck.angle), -1, 0.02, 'to the left');
 });
 
 test('a jump snaps the line', () => {
   const { w, a } = towedAway();
-  w.arena.place(a, w.hulk.x + spec.snaps + 50, w.hulk.y);
+  w.arena.place(a, w.wreck.x + spec.snaps + 50, w.wreck.y);
   w.drainEvents();
   run(w, 0.02);
-  assert.deepEqual([w.hulk.by, a.towing, eventsOf(w, 'snap').length > 0], [null, undefined, true]);
+  assert.deepEqual([w.wreck.by, a.towing, eventsOf(w, 'snap').length > 0], [null, undefined, true]);
 });
 
 test('of two that come close at once the nearer one has it', () => {
   const w = battle(),
     [a, , c] = w.ships;
   beside(w, a, 90);
-  w.arena.place(c, w.hulk.x + 80, w.hulk.y);
+  w.arena.place(c, w.wreck.x + 80, w.wreck.y);
   run(w, 0.02);
-  assert.equal(w.hulk.by, c.id);
+  assert.equal(w.wreck.by, c.id);
 });
 
 /** The wreck has just gone through the gate of this side. */
@@ -188,14 +188,14 @@ function through(side: number) {
 for (const side of [0, 1]) {
   test(`the wreck is side ${side}'s once it goes through its gate, whoever tows it`, () => {
     const w = through(side);
-    assert.deepEqual([w.towedBy, w.hulks.length, w.held], [side, 0, true]);
+    assert.deepEqual([w.towedBy, w.wrecks.length, w.held], [side, 0, true]);
     playOut(w);
     assert.deepEqual([w.over, w.winner], [true, side]);
   });
 
   test(`the others leave once side ${side} has the wreck through its gate`, () => {
     assert.deepEqual(
-      through(side).ships.map((s) => s.left ?? false),
+      through(side).ships.map((s) => s.flewOff ?? false),
       SIDES.map((s) => s !== side),
     );
   });
@@ -227,7 +227,7 @@ function aboutToComeIn() {
 test('nobody comes in for the others any more in the step in which the wreck goes through', () => {
   const w = aboutToComeIn(),
     g = goalOf(w, 0)!;
-  w.arena.place(w.hulk, g.x, g.y);
+  w.arena.place(w.wreck, g.x, g.y);
   w.step();
   assert.equal(w.towedBy, 0);
   playOut(w);
@@ -240,9 +240,9 @@ test('a wreck that burns once the fight is decided is no news', () => {
   lose(w, 0, 1);
   run(w, 0.1);
   assert.notEqual(w.endTimer, null);
-  w.arena.place(w.hulk, body.x + body.r, body.y);
+  w.arena.place(w.wreck, body.x + body.r, body.y);
   run(w, 0.1);
-  assert.deepEqual([w.hulks.length, w.towedBy], [0, null]);
+  assert.deepEqual([w.wrecks.length, w.towedBy], [0, null]);
 });
 
 /** The way out, called by a ship that is as far from our gate for the wreck as that opens, in this direction. */
@@ -262,14 +262,14 @@ test('the way out keeps away from the gates for the wreck', () => {
 });
 
 /** Sends the wreck to the left into something solid, from just to the right of it. */
-function hurlAt(w: Fight & { hulk: Hulk }, thing: Point & { r: number }) {
-  w.arena.place(w.hulk, thing.x + thing.r + w.hulk.r + 20, thing.y);
-  Object.assign(w.hulk, { vx: -200, vy: 0 });
+function hurlAt(w: Fight & { wreck: Wreck }, thing: Point & { r: number }) {
+  w.arena.place(w.wreck, thing.x + thing.r + w.wreck.r + 20, thing.y);
+  Object.assign(w.wreck, { vx: -200, vy: 0 });
 }
 
 test('the wreck bounces off the central body', () => {
   const w = battle({ rules: calm }),
-    { hulk: h, centralBody: body } = w;
+    { wreck: h, centralBody: body } = w;
   w.arena.place(h, body.r + h.r + 50, 0);
   Object.assign(h, { vx: -200, vy: 0 });
   run(w, 0.6);
@@ -303,7 +303,7 @@ test('a wreck that falls bounces off a singularity too', () => {
   const w = battle({ falls: true });
   hurlAt(w, singularityAt(w, { x: 900, y: 600 }));
   run(w, 0.5);
-  assert.ok(w.hulk.alive && w.hulk.vx > 0, `${w.hulk.vx}`);
+  assert.ok(w.wreck.alive && w.wreck.vx > 0, `${w.wreck.vx}`);
 });
 
 const SIX_SEEDS = [1, 2, 3, 4, 5, 6];
@@ -311,7 +311,7 @@ const SIX_SEEDS = [1, 2, 3, 4, 5, 6];
 function fallen(seed: number) {
   const w = battle({ falls: true, rules: calm, seed });
   for (const s of w.ships) w.arena.place(s, 2200, 1200);
-  while (w.hulks.length && w.time < 120) {
+  while (w.wrecks.length && w.time < 120) {
     for (const s of w.ships) put(s, 2200, 1200);
     w.step();
   }
@@ -352,7 +352,7 @@ test("the others can't hook a wreck that falls", () => {
     [, , c] = w.ships;
   beside(w, c);
   run(w, 0.1);
-  assert.equal(w.hulk.by, null);
+  assert.equal(w.wreck.by, null);
 });
 
 test("beating the others doesn't end a fight over a wreck that falls", () => {
@@ -364,9 +364,9 @@ test('a wreck that falls is saved by hooking it and towing it home, also with th
     [a] = w.ships;
   beside(w, a);
   run(w, 0.1);
-  assert.equal(w.hulk.by, a.id);
+  assert.equal(w.wreck.by, a.id);
   atGate(w, 0);
-  w.arena.place(a, w.hulk.x, w.hulk.y + 60);
+  w.arena.place(a, w.wreck.x, w.wreck.y + 60);
   run(w, 0.1);
   playOut(w);
   assert.deepEqual([w.towedBy, w.winner], [0, 0]);
@@ -428,7 +428,7 @@ test("the wreck's place is in the world's fingerprint", () => {
   const { w, copy } = copied();
   for (const v of [w, copy]) run(v, 2, ALL_GO);
   assert.equal(hashWorld(copy), hashWorld(w));
-  copy.hulks[0].x += 1;
+  copy.wrecks[0].x += 1;
   assert.notEqual(hashWorld(copy), hashWorld(w));
 });
 
@@ -439,7 +439,7 @@ test('a snapshot with a made-up side for the wreck is refused', () => {
 
 test('the wreck counts among the things in the world', () => {
   const { w } = copied();
-  assert.equal(countThings(w), countThings({ ...w, hulks: [] }) + 1);
+  assert.equal(countThings(w), countThings({ ...w, wrecks: [] }) + 1);
 });
 
 test('only the ship that tows is slowed down', () => {

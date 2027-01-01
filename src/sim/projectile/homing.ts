@@ -1,4 +1,4 @@
-// Shots that turn towards the enemy.
+// Projectiles that turn towards the enemy.
 
 import { turnIn } from '../../maths/angles.ts';
 import { hypot } from '../../maths/trig.ts';
@@ -7,7 +7,7 @@ import type { Projectile } from '../world/entities.ts';
 import type { World } from '../world/world.ts';
 import { visibleQuarry } from '../ship/targets.ts';
 
-/** A homing shot turns toward its target, as far as it can in a step, and speeds up. With none to see it flies straight on. */
+/** A homing projectile turns toward its target, as far as it can in a step, and speeds up. With none to see it flies straight on. */
 export function homeIn(world: World, p: Projectile): void {
   const { turnRate, maxSpeed, acceleration } = p.homing!,
     target = visibleQuarry(world, p.owner, p);
@@ -17,9 +17,9 @@ export function homeIn(world: World, p: Projectile): void {
 }
 
 /**
- * A drifting shot is pulled toward flying straight at the enemy. A launch faster than maxSpeed keeps its speed if it is
+ * A drifting projectile is pulled toward flying straight at the enemy. A launch faster than maxSpeed keeps its speed if it is
  * already heading there, and loses it in the turn if not. (A pull at the enemy itself would leave its
- * sideways speed alone, and the shot could circle it for ever.)
+ * sideways speed alone, and the projectile could circle it for ever.)
  */
 export function driftToEnemy(world: World, p: Projectile): void {
   const { maxSpeed, acceleration } = p.drift!,

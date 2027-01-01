@@ -23,9 +23,9 @@ import { flank } from './ambush.ts';
 import { markReturning, returningCrew } from './phoenix.ts';
 import { leaveByWayOut } from './way-out.ts';
 
-/** The room a gate keeps: from the surface of the central body and of singularities, from the edge of any rock, and from every ship and other gate. */
+/** The room a gate keeps: from the surface of the central body and of singularities, from the edge of any asteroid, and from every ship and other gate. */
 const FROM_SOLID_BODIES = 330,
-  FROM_ROCKS = 90,
+  FROM_ASTEROIDS = 90,
   FROM_SHIPS = 500;
 /** The gate of a ship that joins in is no further from its side's first ship than FROM_SHIPS and this. */
 const BESIDE = 250;
@@ -159,7 +159,7 @@ function clearSpot(world: World, lost: Ship, ambush?: AmbushPlan): Point {
     const at = placeToTry(world, lost, lead, rng, ambush);
     if (!world.clearOfSolidBodies(at, FROM_SOLID_BODIES)) continue;
     const alone = nearestShip(world, at);
-    if (alone > FROM_SHIPS && isClearOfRocks(world, at)) return at;
+    if (alone > FROM_SHIPS && isClearOfAsteroids(world, at)) return at;
     if (alone > room) {
       room = alone;
       best = at;
@@ -182,9 +182,9 @@ const placeToTry = (world: World, lost: Ship, lead: Ship | undefined, rng: Rng, 
   (lead && world.arena.pointFrom(lead, radians(rng() * FULL_TURN), FROM_SHIPS + rng() * BESIDE)) ??
   world.arena.pointAt(rng(), rng());
 
-/** Is there room for a gate here, clear of every rock and structure? */
-const isClearOfRocks = (world: World, at: Point): boolean =>
-  [...world.asteroids, ...structures(world)].every((a) => world.arena.distance(at, a) > a.r + FROM_ROCKS);
+/** Is there room for a gate here, clear of every asteroid and structure? */
+const isClearOfAsteroids = (world: World, at: Point): boolean =>
+  [...world.asteroids, ...structures(world)].every((a) => world.arena.distance(at, a) > a.r + FROM_ASTEROIDS);
 
 /** How far it is to the nearest ship, as they will be in a second, or gate. */
 function nearestShip(world: World, at: Point): number {

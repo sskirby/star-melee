@@ -72,16 +72,16 @@ The screens of a mode (`campaign/ui/`...) come between `ui/kit/` and `ui/`.
 
 ### The directories of `src/sim/`
 
-In layers too, lowest first. What happens to a ship is below the shots and drones that do it, and what a ship does is above them.
+In layers too, lowest first. What happens to a ship is below the projectiles and drones that do it, and what a ship does is above them.
 Above them all, in `src/sim/` itself: `Fight`, saved worlds (`netstate.ts`) and `fight-cues.ts`.
 
 | Directory | Holds |
 |---|---|
 | `space/` | Points, motion, straight paths and the arena that wraps round |
 | `world/` | `World`, what is in it (`entities.ts`), and what all need to know: what anyone may ask of a thing (`bodies.ts`), who sits where, the plan of a fight, its theme and hazards, what waits for the end of a round (`turns.ts`), the camera (`framing.ts`) |
-| `asteroid/` | Rocks: where they come from, how they break |
+| `asteroid/` | Asteroids: where they come from, how they break |
 | `ship/` | What a ship is, and what happens to it: its hull, engine, status effects, and what holds on to it |
-| `projectile/` | Shots. Each way for one to behave has its file (`homing.ts`, `returning.ts`, `bomb.ts`...), and a shot can have several |
+| `projectile/` | Projectiles. Each way for one to behave has its file (`homing.ts`, `returning.ts`, `bomb.ts`...), and a projectile can have several |
 | `drone/` | Drones: flying, fighting, boarding, docking |
 | `field/` | Storms, light walls, singularities, tears |
 | `beam/` | Beams and arcs |
@@ -91,7 +91,7 @@ Above them all, in `src/sim/` itself: `Fight`, saved worlds (`netstate.ts`) and 
 | `missions/` | What a fight is about besides the others: a convoy, a wreck, a ship to protect, holding out |
 | `abilities/` | What a ship does when its pilot presses a key: `use.ts`, and a file for each ability type that takes more than a line. What it leaves behind by itself: `gear.ts` |
 | `turn/` | The ships' turns in a step, and how the flagship fights |
-| `encounters/` | Everything that meets: bumps, shots that hit, and damage to any kind of thing |
+| `encounters/` | Everything that meets: bumps, projectiles that hit, and damage to any kind of thing |
 
 A function lives with its subject, which comes first after the world: **the world, its subject, whoever else is involved, then settings and numbers** (`afflict(world, p, s)`). Whose doing it was, if that is only for the record, comes last.
 Its subject is whoever acts, if one does something to another; the one it happens to, if anything could be the cause (`damageShip(world, s, amount, ..., from)`); and whoever makes it, for
@@ -103,7 +103,7 @@ what makes something new, which lives with what it makes (`spawnProjectile(world
   (`advanceProjectile(world, p)`), in the directory of its subject (above). The `World` class
   (`src/sim/world/world.ts`) holds the state and what every body shares (gravity, movement).
   `Fight` (`src/sim/fight.ts`) extends it with how a fight starts, the order of a step and who wins:
-  create a `Fight`, and take a `World`. What hurts any kind of thing (`Target`) calls `world.damage(...)`. Types of ships, shots, drones and events:
+  create a `Fight`, and take a `World`. What hurts any kind of thing (`Target`) calls `world.damage(...)`. Types of ships, projectiles, drones and events:
   `src/sim/world/entities.ts`.
 - **Menu, matches and online play around the fights** (picks, who is ready, starting and ending matches, pausing, leaving):
   `MatchFlow` in `src/match/match-flow.ts`, which never touches the page. Who sits down for a melee, on which side and with which ships: its `seating` (`src/melee/melee-seating.ts`). What needs the page: `Game` (`src/app/main.ts`), which extends it.

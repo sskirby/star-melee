@@ -95,7 +95,9 @@ class FightUsage {
 
   /** Not while nobody is there yet, nor what is left of a ship that changed sides, nor the target to practise on. */
   private isThere(ship: Ship): boolean {
-    return !ship.onCall && !ship.turned && !(this.world.endless && 'target' in this.game.controllers[ship.player]);
+    return (
+      !ship.onCall && !ship.changedSides && !(this.world.endless && 'target' in this.game.controllers[ship.player])
+    );
   }
 
   /** Note the ships that have come, and whom people fly. */
@@ -150,7 +152,7 @@ class FightUsage {
         due ||= this.isThere(ship);
         continue;
       }
-      if (ship.alive && !ship.left) flown.until = this.world.time + this.world.dt; // (this step's)
+      if (ship.alive && !ship.flewOff) flown.until = this.world.time + this.world.dt; // (this step's)
       const holding = channel && (channel === cfg.primary ? 'primary' : 'secondary');
       if (holding && holding !== flown.holding) flown.uses[holding]++;
       flown.holding = holding;

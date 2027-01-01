@@ -17,7 +17,7 @@ export function advanceZones(world: World): void {
       scorch(world, z);
       continue;
     }
-    if (z.damage || z.shredsShots) flakHits(world, z);
+    if (z.damage || z.shredsProjectiles) flakHits(world, z);
     if (z.dps) wearDown(world, z);
   }
   world.zones = world.zones.filter((z) => z.alive);

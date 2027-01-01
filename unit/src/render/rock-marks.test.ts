@@ -75,7 +75,15 @@ function screen() {
   const view = { x: 0, y: 0, h: 900 },
     at = (x: number, y: number) => ({ x: x - 800, y: 450 - y });
   const mark = (points: [number, number][], taken: Box[] = [], sides?: Sides) =>
-    markSpot(arena, view, { rock, seconds: 5, path: points.map(([x, y]) => at(x, y)) }, 1600, 900, taken, sides);
+    markSpot(
+      arena,
+      view,
+      { asteroid: rock, seconds: 5, path: points.map(([x, y]) => at(x, y)) },
+      1600,
+      900,
+      taken,
+      sides,
+    );
   return { mark };
 }
 const PANEL: Box = { left: 700, top: 300, width: 200, height: 130 };
@@ -172,7 +180,7 @@ test('the seconds go only so far from the rock', () => {
 function together(...paths: [number, number][][]) {
   const w = battle({ change: NO_ROCKS }),
     rocks = paths.map((path) => ({
-      rock: rockAt(w, 1000),
+      asteroid: rockAt(w, 1000),
       seconds: 5,
       path: path.map(([x, y]) => ({ x: x - 800, y: 450 - y })),
     }));

@@ -540,13 +540,13 @@ export class Renderer {
 
   /** The transport that is furthest on its way, unless any is in view. */
   private pointToTransport(pointed: Pointable[], world: World): void {
-    const [lead] = world.transports.toSorted((a, b) => b.gone - a.gone);
+    const [lead] = world.transports.toSorted((a, b) => b.travelled - a.travelled);
     if (lead && world.transports.every((t) => this.wayTo(t))) pointed.push({ transport: lead.spec.color, thing: lead });
   }
 
   /** Every wreck. Whoever tows it from this screen is shown the way to go instead, unless their side leaves without it. */
   private pointToWrecks(pointed: Pointable[], world: World): void {
-    for (const h of world.hulks) {
+    for (const h of world.wrecks) {
       const tower = towerOf(world, h);
       if (!tower || !this.ownSeats.has(tower.player)) pointed.push({ wreck: h.spec.color, thing: h });
       else if (world.leaving !== tower.side) pointToGoals(pointed, world, tower.side);
@@ -782,7 +782,7 @@ export class Renderer {
       this.explosions.small(e.x, e.y, e.size);
       this.spawnParticles(e.x, e.y, 40, '#bba98f', 90, 0.9);
       this.shakeAtLeast(4);
-    } else if (e.what === 'shot') {
+    } else if (e.what === 'projectile') {
       // A missile or mine that a solar flare or an ion jet burnt up.
       this.explosions.small(e.x, e.y, e.size);
       this.spawnParticles(e.x, e.y, 24, e.color, 110, 0.5);

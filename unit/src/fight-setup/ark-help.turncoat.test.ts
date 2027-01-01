@@ -110,7 +110,7 @@ test('a side with nobody but one that came over has lost', () => {
 test("it doesn't get out for a fleet that has to reach its gate", () => {
   const { w, turned: s } = turned();
   Object.assign(w, { holdOut: { side: 0, seconds: 10, exit: true } });
-  Object.assign(s, { alive: false, left: true });
+  Object.assign(s, { alive: false, flewOff: true });
   assert.ok(!gotOut(w));
 });
 
@@ -183,7 +183,7 @@ test('rocks on its chain are for its new side', () => {
 test('one that tows a wreck lets go of it, and turns as fast as ever', () => {
   const w = battle([B, C, B], { tug: { side: 0, spec: campaignRules(loaded).tugs } }),
     [, , near] = w.ships,
-    [wreck] = w.hulks;
+    [wreck] = w.wrecks;
   Object.assign(wreck, { x: near.x + 40, y: near.y, vx: 0, vy: 0 });
   w.step([]);
   assert.ok(near.towing);

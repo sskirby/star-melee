@@ -191,7 +191,7 @@ export const theirSeats = (p: BareGame): number[] => p.game.world!.sides.flatMap
 /** The seats of the ark's ships in the battle, and of those who are on its side. */
 export const ourSeats = (p: BareGame): number[] => p.game.world!.sides.flatMap((side, i) => (side ? [] : [i]));
 /** This ship has flown out of the battle. */
-export const gotOut = (ship: Ship): void => void Object.assign(ship, { alive: false, left: true });
+export const gotOut = (ship: Ship): void => void Object.assign(ship, { alive: false, flewOff: true });
 /** The ship in this seat is a rebel's, who joins in, and no ship of the fleet. */
 export const makeRebel = (world: Fight, seat: number): void => void Object.assign(world.seats[seat], { joins: true });
 /** The world of a replay once all of it that is left has been played. */

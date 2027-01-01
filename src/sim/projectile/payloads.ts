@@ -1,4 +1,4 @@
-// What a shot leaves where it ends: more shots, a storm, a cloud of flak (and what that does, as it does it at once), a singularity.
+// What a projectile leaves where it ends: more projectiles, a storm, a cloud of flak (and what that does, as it does it at once), a singularity.
 
 import { FULL_TURN, radians } from '../../maths/angles.ts';
 import { hullId, isLoose, oncePerHull } from '../world/bodies.ts';
@@ -6,7 +6,7 @@ import type { HitBy, Projectile, Target, Zone } from '../world/entities.ts';
 import { afterTurns } from '../world/turns.ts';
 import type { World } from '../world/world.ts';
 import { damageAsteroid } from '../asteroid/breaking.ts';
-import { shootDown, shotBy } from './hits.ts';
+import { shootDown, projectileHit } from './hits.ts';
 import { spawnProjectile } from './projectile.ts';
 
 export const FLAK: HitBy = { look: 'flak', kinetic: true };
@@ -20,8 +20,8 @@ export const targetsIn = (world: World, z: Zone): Target[] =>
   );
 
 /**
- * A flak cloud's shrapnel: each enemy ship, drone and rock touching it is hit
- * once for the cloud's damage, and every enemy shot in it is shot down.
+ * A flak cloud's shrapnel: each enemy ship, drone and asteroid touching it is hit
+ * once for the cloud's damage, and every enemy projectile in it is shot down.
  */
 export function flakHits(world: World, z: Zone): void {
   if (z.damage) {
@@ -36,7 +36,7 @@ export function flakHits(world: World, z: Zone): void {
       damageAsteroid(world, a, z.damage);
     }
   }
-  if (z.shredsShots) {
+  if (z.shredsProjectiles) {
     for (const q of world.projectiles) {
       if (isLoose(q) && q.owner.side !== z.owner.side && world.arena.distance(z, q) <= z.radius + q.r)
         shootDown(world, q);
@@ -46,7 +46,7 @@ export function flakHits(world: World, z: Zone): void {
 
 export function burst(world: World, p: Projectile): void {
   const b = p.burst!;
-  world.emit({ type: 'impact', x: p.x, y: p.y, color: p.color, by: shotBy(p) });
+  world.emit({ type: 'impact', x: p.x, y: p.y, color: p.color, by: projectileHit(p) });
   for (let i = 0; i < b.count; i++) {
     const a = radians((i * FULL_TURN) / b.count + p.angle);
     spawnProjectile(world, p.owner, {
@@ -71,7 +71,7 @@ export function burst(world: World, p: Projectile): void {
   }
 }
 
-/** A lingering zone (zone {radius, damagePerSecond, duration}) where the shot stopped. */
+/** A lingering zone (zone {radius, damagePerSecond, duration}) where the projectile stopped. */
 export function openZone(world: World, p: Projectile): void {
   p.alive = false;
   const z = p.zone!;
@@ -87,7 +87,7 @@ export function openZone(world: World, p: Projectile): void {
     radius: z.radius,
     dps: z.damagePerSecond * p.mult,
     damage: 0,
-    shredsShots: false,
+    shredsProjectiles: false,
     t: z.duration,
     duration: z.duration,
     acc: {},
@@ -101,7 +101,7 @@ export function openZone(world: World, p: Projectile): void {
 /**
  * A flak shell bursts (flak {radius, damage, duration}): a cloud of shrapnel
  * hangs where it went off, hitting each enemy thing that touches it once and
- * shredding enemy shots. It hits whatever is already inside straight away.
+ * shredding enemy projectiles. It hits whatever is already inside straight away.
  */
 export function burstFlak(world: World, p: Projectile): void {
   p.alive = false;
@@ -118,7 +118,7 @@ export function burstFlak(world: World, p: Projectile): void {
     radius: f.radius,
     dps: 0,
     damage: f.damage * p.mult,
-    shredsShots: true,
+    shredsProjectiles: true,
     t: f.duration,
     duration: f.duration,
     acc: {},
@@ -131,7 +131,7 @@ export function burstFlak(world: World, p: Projectile): void {
   flakHits(world, cloud);
 }
 
-/** A singularity: a short-lived pocket of gravity where the charge stopped, round a small black hole. (It is there once all shots have had their go, or it would pull only at those that come after.) */
+/** A singularity: a short-lived pocket of gravity where the charge stopped, round a small black hole. (It is there once all projectiles have had their go, or it would pull only at those that come after.) */
 export function openWell(world: World, p: Projectile): void {
   const w = p.well!;
   p.alive = false;

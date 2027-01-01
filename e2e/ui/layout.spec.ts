@@ -869,7 +869,7 @@ for (const device of ['computer', 'touch'] as const)
       });
     /** A convoy raid has a line more than the other missions. */
     const showConvoyRaid = async (page: Page) => {
-      await showConvoy(page, { hulks: [], tug: undefined });
+      await showConvoy(page, { wrecks: [], tug: undefined });
       await page.evaluate(() => {
         const g = window.starMelee,
           { stop } = g.gauntlet.run!;
@@ -1330,10 +1330,10 @@ for (const device of ['computer', 'touch'] as const)
           convoys: [],
           leaving: null,
           tug: { side: 0, spec },
-          hulks: [
+          wrecks: [
             {
               id: 9004,
-              kind: 'hulk',
+              kind: 'wreck',
               spec,
               x: 0,
               y: 1300,

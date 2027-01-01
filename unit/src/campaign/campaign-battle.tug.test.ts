@@ -23,13 +23,13 @@ test('losing the ship that tows it lets it go for others to grab', () => {
     [a, , c] = w.ships;
   beside(w, a);
   run(w, 0.1);
-  w.arena.place(c, w.hulk.x + 100, w.hulk.y);
+  w.arena.place(c, w.wreck.x + 100, w.wreck.y);
   run(w, 0.1);
-  assert.equal(w.hulk.by, a.id, 'nobody takes it from a line');
+  assert.equal(w.wreck.by, a.id, 'nobody takes it from a line');
   assert.equal(holdText(w), 'Tow it into your gate');
   lose(w, 0);
   run(w, 0.05);
-  assert.equal(w.hulk.by, c.id);
+  assert.equal(w.wreck.by, c.id);
   assert.equal(holdText(w), 'They have the wreck: stop them');
 });
 
@@ -163,7 +163,7 @@ for (const [saved, what] of [
 test("computers fly the campaign's own battle for it to its end", () => {
   const { c } = atWreck();
   c.act(0);
-  assert.ok(worldOf(game, c.battle!).hulks.length);
+  assert.ok(worldOf(game, c.battle!).wrecks.length);
   const [[ours, theirs]] = flyBattle(game, c.battle!);
   assert.ok(ours.length && theirs.length);
 });

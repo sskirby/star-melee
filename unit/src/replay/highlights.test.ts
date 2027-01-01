@@ -458,7 +458,7 @@ test('a ship that the host of an online match lost in another way is noted as th
 
 for (const [where, state] of [
   ['has not arrived', { onCall: 'called' }],
-  ['flew out of the fight', { left: true }],
+  ['flew out of the fight', { flewOff: true }],
 ] as const) {
   test(`a ship that ${where} is not lost`, () => {
     const { t, log } = logged();

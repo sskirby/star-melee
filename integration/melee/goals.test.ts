@@ -161,7 +161,7 @@ async function flown(goal: Partial<GoalChoice>) {
 
 test('a fight for the last team flying has neither a wreck nor a convoy', async () => {
   const { w } = await flown({ kind: 'last' });
-  assert.deepEqual([w.hulks.length, w.convoys.length], [0, 0]);
+  assert.deepEqual([w.wrecks.length, w.convoys.length], [0, 0]);
 });
 
 test('the score stands over the fight', async () => {
@@ -185,9 +185,9 @@ test('the clock takes no side with a person on each team, or nobody', async () =
 
 test('the clock tells who tows the wreck apart from their partner', async () => {
   const { game, w } = await flown({ kind: 'tug' });
-  w.hulks[0].by = w.ships[0].id;
+  w.wrecks[0].by = w.ships[0].id;
   assert.ok(game.clockText.endsWith('Tow it into your gate'));
-  w.hulks[0].by = w.ships[2].id;
+  w.wrecks[0].by = w.ships[2].id;
   assert.ok(game.clockText.endsWith('Your side tows it: cover them'));
 });
 

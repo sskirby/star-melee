@@ -337,7 +337,7 @@ test('two who are lost in a mission without enemy ships have lost, not drawn', a
 test('either of two at one keyboard is told where to tow the wreck', async () => {
   const p = await onTheWay(['mission'], { two: true, mission: 'tug' }),
     world = p.game.world!,
-    [wreck] = world.hulks;
+    [wreck] = world.wrecks;
   wreck.by = world.ships[1].id;
   assert.equal(p.game.clockText, 'Tow it into your gate');
 });

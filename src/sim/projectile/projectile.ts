@@ -1,4 +1,4 @@
-// Shots: how one is launched, its step, and how it ends. Each way for one to behave is in a file of its own here, and a shot can have several.
+// Projectiles: how one is launched, its step, and how it ends. Each way for one to behave is in a file of its own here, and a projectile can have several.
 
 import type { ProjectileAbility } from '../../config/types.ts';
 import { radians } from '../../maths/angles.ts';
@@ -6,26 +6,26 @@ import type { Radians } from '../../maths/angles.ts';
 import { cos, sin } from '../../maths/trig.ts';
 import { courseOf } from '../space/motion.ts';
 import { paceOf } from '../world/bodies.ts';
-import type { EveryField, Projectile, Ship, ShotSpec } from '../world/entities.ts';
+import type { EveryField, Projectile, Ship, ProjectileSpec } from '../world/entities.ts';
 import type { World } from '../world/world.ts';
 import { canBank } from '../ship/gear.ts';
 import { goOff, proximityTripped } from './bomb.ts';
 import { goesRound, orbitProjectile } from './circling.ts';
-import { shotBy } from './hits.ts';
+import { projectileHit } from './hits.ts';
 import { driftToEnemy, homeIn } from './homing.ts';
 import { enemyTrips, isArmedMine, setOffMine } from './laid-mine.ts';
 import { burst, openWell, openZone } from './payloads.ts';
 import { flyBack } from './returning.ts';
 
-/** One step in the life of a shot, but for a claw (advanceClaw, src/sim/claw/claw.ts). */
+/** One step in the life of a projectile, but for a claw (advanceClaw, src/sim/claw/claw.ts). */
 export function advanceProjectile(world: World, p: Projectile): void {
   p.age += world.dt;
   if (isTimeUp(p)) runOut(world, p);
-  else flyShot(world, p);
+  else flyProjectile(world, p);
 }
 
-/** A shot whose time isn't up goes on, by whatever steers it, and goes off if it meets what sets it off. */
-export function flyShot(world: World, p: Projectile): void {
+/** A projectile whose time isn't up goes on, by whatever steers it, and goes off if it meets what sets it off. */
+export function flyProjectile(world: World, p: Projectile): void {
   if (p.orbit && !p.launched) {
     orbitProjectile(world, p);
     return;
@@ -36,7 +36,7 @@ export function flyShot(world: World, p: Projectile): void {
   if (!p.alive) return;
   if (p.homing) homeIn(world, p);
   if (p.drift) driftToEnemy(world, p);
-  moveShot(world, p);
+  moveProjectile(world, p);
 
   if (isArmedMine(world, p) && enemyTrips(world, p)) setOffMine(world, p);
   if (p.alive && proximityTripped(world, p)) goOff(world, p);
@@ -45,14 +45,14 @@ export function flyShot(world: World, p: Projectile): void {
 /** Has it flown for as long as it may? A lifetime of 0 lasts until something destroys it. */
 export const isTimeUp = (p: Projectile): boolean => p.lifetime > 0 && p.age >= p.lifetime;
 
-/** The ship that a shot goes round, or back to, is gone, and so is the shot. */
-export function loseShot(world: World, p: Projectile): void {
+/** The ship that a projectile goes round, or back to, is gone, and so is the projectile. */
+export function loseProjectile(world: World, p: Projectile): void {
   p.alive = false;
   world.emit({ type: 'fizzle', x: p.x, y: p.y, color: p.color });
 }
 
-/** The shot flies on for a step, under gravity if it feels any, with its nose the way it goes. */
-function moveShot(world: World, p: Projectile): void {
+/** The projectile flies on for a step, under gravity if it feels any, with its nose the way it goes. */
+function moveProjectile(world: World, p: Projectile): void {
   if (p.tether) {
     // As fast as its chain is let out, however fast the ship flies after it: not held back by the top speed of all things, nor on its way home (returnClaw).
     const slowed = world.dt * paceOf(world, p);
@@ -62,7 +62,7 @@ function moveShot(world: World, p: Projectile): void {
   if (p.vx || p.vy) p.angle = courseOf(p);
 }
 
-/** A shot's flight ends of itself, with its time up or its key let go: it bursts, opens or sets off what it carries. */
+/** A projectile's flight ends of itself, with its time up or its key let go: it bursts, opens or sets off what it carries. */
 export function runOut(world: World, p: Projectile): void {
   p.alive = false;
   if (p.burst) burst(world, p);
@@ -72,7 +72,7 @@ export function runOut(world: World, p: Projectile): void {
   else world.emit({ type: 'fizzle', spent: true, x: p.x, y: p.y, color: p.color });
 }
 
-export function spawnProjectile(world: World, owner: Ship, o: ShotLaunch): Projectile {
+export function spawnProjectile(world: World, owner: Ship, o: ProjectileLaunch): Projectile {
   const ab = o.ab,
     lifetime = o.lifetime ?? ab.lifetime;
   const { bankShot } = owner.cfg.gear ?? {};
@@ -136,29 +136,29 @@ export function spawnProjectile(world: World, owner: Ship, o: ShotLaunch): Proje
   return p;
 }
 
-/** A shot that stops against the central body or a singularity: bombs blow, storms open, flak bursts, the rest just stop. */
-export function stopShot(world: World, p: Projectile): void {
+/** A projectile that stops against the central body or a singularity: bombs blow, storms open, flak bursts, the rest just stop. */
+export function stopProjectile(world: World, p: Projectile): void {
   if (p.explode || p.flak) {
     goOff(world, p);
     return;
   }
-  world.emit({ type: 'impact', x: p.x, y: p.y, color: p.color, by: shotBy(p) });
-  endShot(world, p);
+  world.emit({ type: 'impact', x: p.x, y: p.y, color: p.color, by: projectileHit(p) });
+  endProjectile(world, p);
 }
 
-/** A shot is spent on whatever it hit, leaving its gravity well or storm there if it carries one. */
-export function endShot(world: World, p: Projectile): void {
+/** A projectile is spent on whatever it hit, leaving its gravity well or storm there if it carries one. */
+export function endProjectile(world: World, p: Projectile): void {
   p.alive = false;
   if (p.well) openWell(world, p);
   else if (p.zone) openZone(world, p);
 }
 
-/** How a shot is launched (see spawnProjectile). */
-export interface ShotLaunch {
+/** How a projectile is launched (see spawnProjectile). */
+export interface ProjectileLaunch {
   x: number;
   y: number;
   angle: Radians;
-  ab: ShotSpec;
+  ab: ProjectileSpec;
   ability?: ProjectileAbility;
   speed?: number;
   vx?: number;

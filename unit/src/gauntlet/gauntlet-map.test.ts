@@ -358,7 +358,7 @@ test('in a convoy raid the player is the one who attacks', () => {
 
 test('a tug of war has a wreck between the two', () => {
   const world = worldAt('mission', { id: 'tug' });
-  assert.deepEqual([world.hulks.length, world.ships.length], [1, 2]);
+  assert.deepEqual([world.wrecks.length, world.ships.length], [1, 2]);
 });
 
 for (const [name, boss] of [
@@ -388,7 +388,7 @@ test("a ship that the wreck's fall has sent off keeps its crew, and the mission 
   const world = worldAt('mission', { id: 'tug' }),
     [me] = world.ships,
     { crew } = me;
-  Object.assign(me, { alive: false, left: true });
+  Object.assign(me, { alive: false, flewOff: true });
   theyWin(world);
   assert.deepEqual([resultOf(world).crew[0], resultOf(world).failed], [crew, true]);
 });

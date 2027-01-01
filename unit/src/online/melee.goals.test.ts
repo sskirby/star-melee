@@ -64,7 +64,7 @@ for (const kind of ['tug', 'convoy', 'tow'] as const)
     ready(r);
     const worlds = all(r).map((g) => g.world!);
     assert.deepEqual(
-      worlds.map((w) => [w.hulks.length, w.convoys.length]),
+      worlds.map((w) => [w.wrecks.length, w.convoys.length]),
       worlds.map(() => (kind === 'convoy' ? [0, 1] : [1, 0])),
     );
     assert.equal(new Set(worlds.map(hashWorld)).size, 1);

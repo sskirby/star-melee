@@ -17,8 +17,8 @@ type Improbability = ImprobabilityAbility['effects'][number]['kind'];
 
 /**
  * Improbability: one effect from `effects` [{kind, weight}], picked at random:
- * swap (trade places with the enemy), petunias (every enemy shot in flight
- * turns into nothing), whale (a big rock appears in the enemy's path),
+ * swap (trade places with the enemy), petunias (every enemy projectile in flight
+ * turns into nothing), whale (a big asteroid appears in the enemy's path),
  * tea (the battery refills), spin (the enemy is turned around, course and all)
  * or jump (a random jump away). With no enemy to be found (gone, or cloaked),
  * the ones that need an enemy come out as tea.
@@ -51,7 +51,7 @@ function happen(world: World, s: Ship, ab: ImprobabilityAbility, kind: Improbabi
       swapPlaces(world, s, t!, ab);
       break;
     case 'petunias':
-      turnShotsToPetunias(world, s);
+      turnProjectilesToPetunias(world, s);
       break;
     case 'whale':
       if (dropWhale(world, t!, ab)) break;
@@ -84,8 +84,8 @@ function swapPlaces(world: World, s: Ship, t: Ship, ab: ImprobabilityAbility): v
   world.emit({ type: 'blink', id: t.id, fromX: s.x, fromY: s.y, x: t.x, y: t.y, color: ab.color, by: ab });
 }
 
-/** Every enemy shot in flight turns into nothing. */
-function turnShotsToPetunias(world: World, s: Ship): void {
+/** Every enemy projectile in flight turns into nothing. */
+function turnProjectilesToPetunias(world: World, s: Ship): void {
   for (const p of world.projectiles) {
     if (isLoose(p) && p.owner.side !== s.side) {
       p.alive = false;
@@ -94,7 +94,7 @@ function turnShotsToPetunias(world: World, s: Ship): void {
   }
 }
 
-/** A big rock appears in the path of `t`, coming at it. False if there is no room for one there. */
+/** A big asteroid appears in the path of `t`, coming at it. False if there is no room for one there. */
 function dropWhale(world: World, t: Ship, ab: ImprobabilityAbility): boolean {
   const sp = speedOf(t);
   const dir = sp > 30 ? courseOf(t) : t.angle;

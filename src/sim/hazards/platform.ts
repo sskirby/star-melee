@@ -24,11 +24,11 @@ const ON_TARGET = fromDegrees(8);
 /** How fast one turns its nose on its way up to its orbit or down from it, in degrees a second. */
 const LEAN = degrees(200);
 
-/** Where a rock is in the way, they start this much further round, one way or the other: the least of so many steps that clears them all. */
+/** Where an asteroid is in the way, they start this much further round, one way or the other: the least of so many steps that clears them all. */
 const STEP_ASIDE = fromDegrees(5),
   MOST_STEPS = 36;
 
-/** Spread them round the central body, anywhere on their orbit to start with, but not inside a rock as the fight begins. */
+/** Spread them round the central body, anywhere on their orbit to start with, but not inside an asteroid as the fight begins. */
 export function placePlatforms(
   world: World,
   { side, count, spec }: PlatformGuard,
@@ -37,8 +37,8 @@ export function placePlatforms(
   const rolled = roll() * FULL_TURN,
     first =
       world.time > 0
-        ? rolled /* (they have yet to rise, and the rocks move on meanwhile) */
-        : clearOfRocks(world, rolled, count, spec);
+        ? rolled /* (they have yet to rise, and the asteroids move on meanwhile) */
+        : clearOfAsteroids(world, rolled, count, spec);
   for (let i = 0; i < count; i++) {
     const orbit = radians(first + (i * FULL_TURN) / count);
     const p: EveryField<Platform> = {
@@ -68,8 +68,8 @@ export function placePlatforms(
   }
 }
 
-/** Where the first of so many platforms can start so that none is inside a rock, as near as can be to where it was `rolled`. Right there if there is no such place. */
-function clearOfRocks(
+/** Where the first of so many platforms can start so that none is inside an asteroid, as near as can be to where it was `rolled`. Right there if there is no such place. */
+function clearOfAsteroids(
   { arena, centralBody, theme, asteroids }: World,
   rolled: number,
   count: number,

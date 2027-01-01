@@ -28,7 +28,7 @@ function leftBehind(world: World, s: Ship): Ship {
     crew: 0,
     energy: 0,
     alive: false,
-    turned: true,
+    changedSides: true,
   });
 }
 
@@ -40,7 +40,7 @@ function shedAll(s: Ship): void {
   s.status = { invert: 0, scramble: 0, freeze: 0, shutdown: 0 };
 }
 
-/** The rocks and power-ups on the ship's own chain come over to `side` with it. */
+/** The asteroids and power-ups on the ship's own chain come over to `side` with it. */
 function bringCargo(world: World, s: Ship, side: number): void {
   for (const c of everyCargo(world))
     if (c.held && world.projectiles.some((p) => p.id === c.held!.by && p.owner === s)) c.held.side = side;
@@ -53,7 +53,7 @@ function breakHolds(world: World, s: Ship): void {
     if (o.tether?.target === s) o.tether = null;
   }
   for (const p of world.projectiles) if (p.grip === s || (p.grip && p.owner === s)) p.grip = null;
-  for (const h of world.hulks) if (h.by === s.id) h.by = null;
+  for (const h of world.wrecks) if (h.by === s.id) h.by = null;
   s.towing = undefined;
 }
 
@@ -61,7 +61,7 @@ function breakHolds(world: World, s: Ship): void {
 export function turnCoat(world: World, s: Ship, seat: number): void {
   const { player: was, x, y } = s;
   const gone = leftBehind(world, s);
-  // It lets go of everything but the rocks on its own chain, and so does whoever had a hold on it. (A limpet has no side: it is a part of the hull.)
+  // It lets go of everything but the asteroids on its own chain, and so does whoever had a hold on it. (A limpet has no side: it is a part of the hull.)
   shedAll(s);
   bringCargo(world, s, world.sides[seat]);
   breakHolds(world, s);

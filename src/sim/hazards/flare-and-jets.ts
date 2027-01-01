@@ -3,7 +3,7 @@
 // thing. A star's solar flare is a wedge of fire whose front rolls outward and
 // disables every ship it catches; a black hole's ion jets shoot out both ways
 // along a slowly turning axis and push whatever falls in gravity away from it (src/sim/world/jets.ts).
-// Both burn up the drones they touch, on a hull or not, and the shots that can be shot down
+// Both burn up the drones they touch, on a hull or not, and the projectiles that can be shot down
 // (missiles, mines), whoever's they are, but never hurt a ship. A planet has none.
 
 import type { IonJetConfig, SolarFlareConfig } from '../../config/types.ts';
@@ -17,8 +17,8 @@ import { destroyLimpets } from '../ship/limpets.ts';
 import { applyStatus } from '../ship/status.ts';
 import { destroyDrone } from '../drone/drone.ts';
 
-/** How big a shot looks as it burns up, whatever its own size. */
-const BURNT_SHOT_SIZE = 22;
+/** How big a projectile looks as it burns up, whatever its own size. */
+const BURNT_PROJECTILE_SIZE = 22;
 
 /** The hazard a fight's central body has, if any (stars flare, black holes jet). */
 export function makeHazard(world: World): Hazard | null {
@@ -155,21 +155,29 @@ function inFlareFront(world: World, h: Hazard, b: Point & { r: number }): boolea
 }
 
 /**
- * Burn up every shot that can be shot down (missiles, mines, a nova bomb) and every drone in a firing hazard, latched on
+ * Burn up every projectile that can be shot down (missiles, mines, a nova bomb) and every drone in a firing hazard, latched on
  * or not, and every limpet on a hull. The bomb doesn't go off, so that a hazard hurts no ship. The crew aboard a drone is lost with it.
  */
 function burnUp(world: World, h: Hazard): void {
   const caught = (b: Point & { r: number }) =>
     h.type === 'flare' ? inFlareFront(world, h, b) : inHazardPath(world, h, b, b.r);
-  for (const p of world.projectiles) if (isLoose(p) && p.shootable && caught(p)) burnShot(world, h, p);
+  for (const p of world.projectiles) if (isLoose(p) && p.shootable && caught(p)) burnProjectile(world, h, p);
   for (const d of world.drones) if (d.alive && caught(d)) destroyDrone(world, d, true);
   for (const s of world.ships) if (s.alive) destroyLimpets(world, s, caught);
 }
 
-/** A shot bursts in the fire, without going off. */
-function burnShot(world: World, h: Hazard, p: Projectile): void {
+/** A projectile bursts in the fire, without going off. */
+function burnProjectile(world: World, h: Hazard, p: Projectile): void {
   p.alive = false;
-  world.emit({ type: 'explosion', x: p.x, y: p.y, size: BURNT_SHOT_SIZE, color: h.color, debris: true, what: 'shot' });
+  world.emit({
+    type: 'explosion',
+    x: p.x,
+    y: p.y,
+    size: BURNT_PROJECTILE_SIZE,
+    color: h.color,
+    debris: true,
+    what: 'projectile',
+  });
 }
 
 /** Whether something of `radius` at `p` is inside a flare's wedge (at any distance). */

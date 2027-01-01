@@ -18,8 +18,8 @@ export function startChain(world: World, p: Projectile, turns: Turns): void {
 
 /**
  * The chain reactions run their course, link by link: all of their new blasts, and then a new one, for each of them, for every
- * destroyed thing in its blasts that has not gone off in it yet: a rock, a solid shot, a drone or a ship, whatever destroyed it in these
- * turns. (Which came first is chance.) It is as big as the bomb's own, or for a rock its size times radiusPerSize if that is
+ * destroyed thing in its blasts that has not gone off in it yet: an asteroid, a solid projectile, a drone or a ship, whatever destroyed it in these
+ * turns. (Which came first is chance.) It is as big as the bomb's own, or for an asteroid its size times radiusPerSize if that is
  * bigger. However many of them reach a ship or drone, one bomb hurts it once.
  */
 function spreadChains(world: World, turns: Turns): void {
@@ -48,7 +48,7 @@ function nextBlasts(world: World, turns: Turns, c: ChainReaction): Blast[] {
 }
 
 /**
- * A shot with something to it, which a chain reaction can set off, not one of energy: a slug or shell (which have mass and fall), a
+ * A projectile with something to it, which a chain reaction can set off, not one of energy: a slug or shell (which have mass and fall), a
  * missile or mine (which can be shot down), a bomb, or a disc that flies back.
  */
 const isSolid = (p: Projectile): boolean =>

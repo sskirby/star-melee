@@ -1,7 +1,7 @@
 // What the camera shows: the box it frames round the ships, and how it
 // eases toward that box. The renderer's camera follows the ships this way, and
 // the simulation follows them the same way (World.sight) to tell whether a
-// shower rock is out of everyone's sight, so rocks are only ever removed where
+// shower asteroid is out of everyone's sight, so asteroids are only ever removed where
 // nobody sees them go. The simulation can't know a player's window, so it
 // follows the ships for the widest and the squarest windows the game is played
 // in, which between them see all that any other window does.
@@ -447,7 +447,7 @@ export function heldBy(world: FramedWorld, seat: number): Framed | undefined {
 export const SQUAREST = 3 / 4;
 /** The widest window the game is played in (a 32:9 monitor). */
 export const WIDEST = 32 / 9;
-/** Room for what a camera shows past these views: shake, a slow screen's longer steps, and what it zooms out over while a rock shrinks away. */
+/** Room for what a camera shows past these views: shake, a slow screen's longer steps, and what it zooms out over while an asteroid shrinks away. */
 const SLACK = 250;
 /** ...and past the room round a player's own ship in a crowd, which their view (OwnView) can take seconds to come round to. */
 const CROWD_SLACK = SLACK + 600;

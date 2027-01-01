@@ -5,7 +5,7 @@ import { AsteroidView } from './asteroid.ts';
 import { FireView, FlakView, FoldView, StormView, TearView, WallView, WellView } from './fields.ts';
 import { GateView } from './gate.ts';
 import { HazardView } from './hazard.ts';
-import { HulkView } from './hulk.ts';
+import { WreckView } from './wreck.ts';
 import { MineView } from './mine.ts';
 import { PartView } from './part.ts';
 import { PlatformView } from './platform.ts';
@@ -56,7 +56,7 @@ const VIEWS: { [K in Thing['kind']]: Drawn<Extract<Thing, { kind: K }>> } = {
   transport: { view: (host, e) => new TransportView(host, e), from: (e) => [e.r, e.spec.color] },
   mine: { view: (host, e) => new MineView(host, e), from: (e) => [e.r, e.spec.trigger, e.spec.color] },
   part: { view: (host, e) => new PartView(host, e), from: (e) => [e.name, e.r] },
-  hulk: { view: (host, e) => new HulkView(host, e), from: (e) => [e.r] },
+  wreck: { view: (host, e) => new WreckView(host, e), from: (e) => [e.r] },
   ward: { view: (host, e) => new WardView(host, e), from: (e) => [e.r, e.look.id] },
 };
 /** How this thing is drawn: undefined for a kind that only another browser's world could hold. */

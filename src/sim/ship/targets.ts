@@ -1,4 +1,4 @@
-// What a ship's drones and its homing shots go for, decoys included.
+// What a ship's drones and its homing projectiles go for, decoys included.
 
 import type { Point } from '../space/motion.ts';
 import { isCloaked } from '../world/bodies.ts';
@@ -16,7 +16,7 @@ export function enemyToSeek(world: World, s: Ship, from: Point = s): Ship | null
 const DECOY_LOUDNESS = 0.5;
 
 /**
- * The enemy that somebody who only looks would aim at, a pilot or a shot as it banks: the enemy ship, or transport of a convoy,
+ * The enemy that somebody who only looks would aim at, a pilot or a projectile as it banks: the enemy ship, or transport of a convoy,
  * nearest to `from`, unless a decoy is louder. Decoys count as half their real distance away.
  * (What steers itself is fooled more easily: see `quarryOf`.)
  */
@@ -43,7 +43,7 @@ export function lureOf(world: World, owner: Ship, from: Point = owner): Target |
 }
 
 /**
- * The enemy that something which steers itself (a homing shot, a mine that chases, a drone) goes for: as `lureOf`, but never a
+ * The enemy that something which steers itself (a homing projectile, a mine that chases, a drone) goes for: as `lureOf`, but never a
  * ship that has a decoy out, however far off that is. (The choice is among the decoys and the ships without one, so that another
  * enemy close by still counts, and nothing turns back and forth between two ships whose decoys are elsewhere.)
  * `shipsOnly` is for what does nothing to the transports of a convoy.

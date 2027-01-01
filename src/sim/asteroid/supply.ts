@@ -1,9 +1,9 @@
 // Where asteroids come from and where they go: the fight's asteroid field
 // (a belt or a shower, rolled in src/sim/world/theme.ts) decides where a new
-// rock appears and how it moves; a shower's rocks wrap round like everything
+// asteroid appears and how it moves; a shower's asteroids wrap round like everything
 // else, and once they have, leave where nobody sees them go while new ones come
-// in upwind; destroyed rocks come back after a while if the
-// config says so (in a shower too, at the upwind edge). Breaking rocks up is in src/sim/asteroid/breaking.ts.
+// in upwind; destroyed asteroids come back after a while if the
+// config says so (in a shower too, at the upwind edge). Breaking asteroids up is in src/sim/asteroid/breaking.ts.
 
 import type { GameConfig } from '../../config/types.ts';
 import { FULL_TURN, degrees, radians, times, toRadians, turned } from '../../maths/angles.ts';
@@ -20,11 +20,11 @@ import type { AsteroidField } from '../world/theme.ts';
 import type { World } from '../world/world.ts';
 import { willHit } from './forecast.ts';
 
-/** Keep a new rock at least this far from a ship's hull. */
+/** Keep a new asteroid at least this far from a ship's hull. */
 const SHIP_CLEARANCE = 160;
-/** Keep a new rock this far from the others already there. */
-const ROCK_CLEARANCE = 20;
-/** Seconds a new rock takes to grow in, or a shower rock to shrink away once it has wrapped and is out of sight. */
+/** Keep a new asteroid this far from the others already there. */
+const ASTEROID_CLEARANCE = 20;
+/** Seconds a new asteroid takes to grow in, or a shower asteroid to shrink away once it has wrapped and is out of sight. */
 const FADE = 0.4;
 /** At the start, a ship keeps at least this far from the belt's reach. */
 const START_CLEARANCE = 100;
@@ -32,7 +32,7 @@ const START_CLEARANCE = 100;
 const START_MIN_BODY_RADII = 3;
 /** Tries at finding a clear spot before taking the last one. */
 const PLACE_TRIES = 30;
-/** How rocks fly in a config without a shower, when there is no belt either or no room for one. */
+/** How asteroids fly in a config without a shower, when there is no belt either or no room for one. */
 const PLAIN_SHOWER = { speed: [100, 150], spread: degrees(0) } as const;
 
 /**
@@ -70,7 +70,7 @@ export function spawnAsteroid(world: World, at?: Moving & { r: number }, when: '
 /**
  * Where a new asteroid of radius `r` goes and how fast it moves, for the
  * fight's asteroid field: at the start of the fight, or arriving later (a
- * shower's later rocks come in at the upwind edge).
+ * shower's later asteroids come in at the upwind edge).
  */
 export function placeAsteroid(world: World, r: number, when: 'start' | 'later'): Moving {
   const field = world.theme.asteroidField;
@@ -80,7 +80,7 @@ export function placeAsteroid(world: World, r: number, when: 'start' | 'later'):
   return beltPlace(world, r, field, belt);
 }
 
-/** A spot in the belt's ring, clear of the ships and the other rocks, on a near-circular orbit: all the same way round. */
+/** A spot in the belt's ring, clear of the ships and the other asteroids, on a near-circular orbit: all the same way round. */
 function beltPlace(
   world: World,
   r: number,
@@ -139,17 +139,17 @@ export function startClearOfBelt(world: World, p: Point, r: number): Point {
   return arena.pointFrom(body, bearing, at);
 }
 
-/** Whether a new rock here would be clear of the ships, one to protect too, and of the other rocks, also once it has grown in, if it flies at this `speed`. */
-function clearSpot(world: World, rock: Point & { r: number }, speed = 0): boolean {
-  const clearance = Math.max(SHIP_CLEARANCE, rock.r + speed * FADE + ROCK_CLEARANCE);
+/** Whether a new asteroid here would be clear of the ships, one to protect too, and of the other asteroids, also once it has grown in, if it flies at this `speed`. */
+function clearSpot(world: World, asteroid: Point & { r: number }, speed = 0): boolean {
+  const clearance = Math.max(SHIP_CLEARANCE, asteroid.r + speed * FADE + ASTEROID_CLEARANCE);
   return (
-    world.ships.every((s) => !s.alive || world.arena.distance(s, rock) > clearance + s.r) &&
-    world.wards.every((w) => world.arena.distance(w, rock) > clearance + w.r) &&
-    world.asteroids.every((a) => !a.alive || !world.arena.touching(rock, a, ROCK_CLEARANCE))
+    world.ships.every((s) => !s.alive || world.arena.distance(s, asteroid) > clearance + s.r) &&
+    world.wards.every((w) => world.arena.distance(w, asteroid) > clearance + w.r) &&
+    world.asteroids.every((a) => !a.alive || !world.arena.touching(asteroid, a, ASTEROID_CLEARANCE))
   );
 }
 
-/** A shower rock's velocity: the shower's heading, strayed by up to its spread, at a speed in its range. */
+/** A shower asteroid's velocity: the shower's heading, strayed by up to its spread, at a speed in its range. */
 function showerVelocity(world: World): { vx: number; vy: number } {
   const field = world.theme.asteroidField;
   const shower = world.game.asteroids.layouts.shower ?? PLAIN_SHOWER;
@@ -161,7 +161,7 @@ function showerVelocity(world: World): { vx: number; vy: number } {
   return { vx: cos(course) * speed, vy: sin(course) * speed };
 }
 
-/** A shower at the start of a fight is already under way: rocks anywhere clear of the central body and ships. */
+/** A shower at the start of a fight is already under way: asteroids anywhere clear of the central body and ships. */
 function showerStart(world: World, r: number): Moving {
   const minDist = world.game.asteroids.spawnMinDistanceFromCentralBody + r;
   let p: Point = { x: 0, y: 0 };
@@ -173,8 +173,8 @@ function showerStart(world: World, r: number): Moving {
 }
 
 /**
- * A new shower rock coming in at the edge upwind: out of sight if any spot
- * there is, else anywhere on that edge clear of the central body, ships and rocks.
+ * A new shower asteroid coming in at the edge upwind: out of sight if any spot
+ * there is, else anywhere on that edge clear of the central body, ships and asteroids.
  */
 function showerEntry(world: World, r: number): Moving {
   const v = showerVelocity(world);
@@ -182,24 +182,24 @@ function showerEntry(world: World, r: number): Moving {
     clear: Point | null = null;
   for (let tries = 0; tries < PLACE_TRIES; tries++) {
     p = world.arena.entryPoint(v.vx, v.vy, world.rng(), world.rng());
-    const rock = { ...p, r };
-    if (world.arena.touching(rock, world.centralBody) || !clearSpot(world, rock, speedOf(v))) continue;
-    if (hidden(world, rock)) return { ...p, ...v };
+    const asteroid = { ...p, r };
+    if (world.arena.touching(asteroid, world.centralBody) || !clearSpot(world, asteroid, speedOf(v))) continue;
+    if (hidden(world, asteroid)) return { ...p, ...v };
     clear ??= p;
   }
   return { ...(clear ?? p), ...v };
 }
 
-/** Whether a rock here is out of sight on every player's screen (see unseen in src/sim/world/framing.ts). */
-function hidden(world: World, rock: Point & { r: number }): boolean {
-  return unseen(world, rock);
+/** Whether an asteroid here is out of sight on every player's screen (see unseen in src/sim/world/framing.ts). */
+function hidden(world: World, asteroid: Point & { r: number }): boolean {
+  return unseen(world, asteroid);
 }
 
 /**
- * Move every asteroid. In a shower, a rock that goes over an edge wraps round
+ * Move every asteroid. In a shower, an asteroid that goes over an edge wraps round
  * like anything else, but has passed through: once it is out of sight of every
  * player it shrinks away and is gone, and a new one grows in upwind. So the
- * shower keeps its heading, nobody sees a rock vanish, and none blinks in or
+ * shower keeps its heading, nobody sees an asteroid vanish, and none blinks in or
  * out where the seam is on screen.
  */
 export function moveAsteroids(world: World): void {
@@ -209,19 +209,19 @@ export function moveAsteroids(world: World): void {
   for (const a of world.asteroids) {
     const before = { x: a.x, y: a.y };
     world.integrate(a, true);
-    // One destroyed earlier in this step is not passing through: it respawns (or not) as any destroyed rock.
+    // One destroyed earlier in this step is not passing through: it respawns (or not) as any destroyed asteroid.
     if (!a.alive) continue;
     if (shower && world.arena.crossedEdge(before, a)) a.lapped = true;
     if (startLeaving(world, a)) arriving++;
     growOrShrink(a, fade);
   }
-  // Each rock that passed through makes way for a new one upwind, at once
+  // Each asteroid that passed through makes way for a new one upwind, at once
   // (unless fragments already make up the number).
-  for (; arriving > 0 && inPlay(world) + world.asteroidRespawnTimers.length < rocksWanted(world); arriving--)
+  for (; arriving > 0 && inPlay(world) + world.asteroidRespawnTimers.length < asteroidsWanted(world); arriving--)
     arrive(world);
 }
 
-/** A rock that has passed through leaves, once nobody can see it go. Returns whether it has just begun to. */
+/** An asteroid that has passed through leaves, once nobody can see it go. Returns whether it has just begun to. */
 function startLeaving(world: World, a: Asteroid): boolean {
   // (One that is marked as on its way to a ship to protect gets there.)
   if (!a.lapped || a.leaving || !hidden(world, a) || willHit(world, a)) return false;
@@ -242,48 +242,48 @@ function worse({ theme: { storm }, time }: World, most = 1): number {
   return storm ? 1 + (most - 1) * rampUp(time, storm.seconds) : 1;
 }
 
-/** How many rocks there should be by now. */
-function rocksWanted(world: World): number {
+/** How many asteroids there should be by now. */
+function asteroidsWanted(world: World): number {
   const { asteroidCount, storm } = world.theme;
   return storm ? Math.min(MOST_ASTEROIDS, Math.round(asteroidCount * worse(world, storm.asteroids))) : asteroidCount;
 }
 
-/** The radius of the next rock to arrive if it is one of a storm's boulders, or null. */
+/** The radius of the next asteroid to arrive if it is one of a storm's boulders, or null. */
 export function boulderRadius({ theme: { storm }, time, rng }: World): number | null {
   return storm && rng() < storm.boulders.share * rampUp(time, storm.seconds)
     ? rng.range(...storm.boulders.radius)
     : null;
 }
 
-/** Rocks that count toward the fight's number: alive, not on their way out of a shower, and not sent besides the others. */
+/** Asteroids that count toward the fight's number: alive, not on their way out of a shower, and not sent besides the others. */
 const inPlay = (world: World): number => world.asteroids.filter((a) => a.alive && !a.leaving && !a.sent).length;
 
-/** A new rock where the field puts one (a shower's at the upwind edge), growing in rather than popping up. */
+/** A new asteroid where the field puts one (a shower's at the upwind edge), growing in rather than popping up. */
 function arrive(world: World): void {
   spawnAsteroid(world).presence = 0;
 }
 
 /**
- * Destroyed rocks (shot, or into the central body) come back asteroids.respawnDelay
+ * Destroyed asteroids (shot, or into the central body) come back asteroids.respawnDelay
  * seconds later, if asteroids.respawn is on: where the field puts new ones, so
  * a shower's come in at the upwind edge. In a storm there are more to come, and they come sooner.
  */
-export function replaceLostRocks(world: World): void {
+export function replaceLostAsteroids(world: World): void {
   const cfg = world.game.asteroids;
   if (!cfg.respawn) return;
-  const wanted = rocksWanted(world),
+  const wanted = asteroidsWanted(world),
     delay = cfg.respawnDelay / worse(world, world.theme.storm?.asteroids);
   queueMissing(world, wanted, delay);
   for (let due = countDownRespawns(world); due > 0 && inPlay(world) < wanted; due--) arrive(world);
 }
 
-/** Every rock that is wanted and neither in play nor on its way is to arrive `delay` seconds from now. */
+/** Every asteroid that is wanted and neither in play nor on its way is to arrive `delay` seconds from now. */
 function queueMissing(world: World, wanted: number, delay: number): void {
   for (let i = inPlay(world) + world.asteroidRespawnTimers.length; i < wanted; i++)
     world.add(world.asteroidRespawnTimers, delay);
 }
 
-/** One step of the wait for the rocks that are on their way. Returns how many are due. */
+/** One step of the wait for the asteroids that are on their way. Returns how many are due. */
 function countDownRespawns(world: World): number {
   const timers = world.asteroidRespawnTimers.map((t) => t - world.dt),
     waiting = timers.filter((t) => t > 0);

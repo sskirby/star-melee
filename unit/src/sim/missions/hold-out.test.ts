@@ -94,7 +94,7 @@ test('until the time is up everybody is still fighting', () => {
 test('once the time is up the enemies who are left fly off', () => {
   const w = timeUp();
   assert.deepEqual(
-    [w.held, alive(w), w.ships.map((s) => !!s.left)],
+    [w.held, alive(w), w.ships.map((s) => !!s.flewOff)],
     [true, [true, true, false, false], [false, false, true, true]],
   );
 });

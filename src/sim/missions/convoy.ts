@@ -58,8 +58,8 @@ export function advanceConvoys(world: World): void {
   for (const t of world.transports) {
     if (!t.alive) continue; // (stopped in this very step)
     const c = world.convoys.find((one) => one.side === t.side)!;
-    t.gone += t.spec.speed * world.dt;
-    if (t.gone < c.length) {
+    t.travelled += t.spec.speed * world.dt;
+    if (t.travelled < c.length) {
       move(world, c, t);
       continue;
     }
@@ -86,7 +86,7 @@ function sendOne(world: World, c: Convoy): void {
     alive: true,
     hp: spec.hp,
     maxHp: spec.hp,
-    gone: 0,
+    travelled: 0,
   };
   move(world, c, t);
   world.add(world.transports, t);
@@ -97,7 +97,7 @@ function sendOne(world: World, c: Convoy): void {
 
 /** Put a transport where it has got to. (Back from the gate it is headed for, whose place is known.) */
 function move(world: World, c: Convoy, t: Transport): void {
-  const left = c.length - t.gone;
+  const left = c.length - t.travelled;
   world.arena.place(t, c.x - cos(c.angle) * left, c.y - sin(c.angle) * left);
 }
 

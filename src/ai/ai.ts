@@ -38,7 +38,7 @@ import type {
   Skill,
   TeleportAbility,
 } from '../config/types.ts';
-import type { Asteroid, FlagshipState, Gate, Hulk, Mine, SolidBody, Transport, Ward } from '../sim/world/entities.ts';
+import type { Asteroid, FlagshipState, Gate, Wreck, Mine, SolidBody, Transport, Ward } from '../sim/world/entities.ts';
 import type { Moving } from '../sim/space/motion.ts';
 import { SLOTS } from '../config/abilities/index.ts';
 import { goesAllRound } from '../config/abilities/projectile.ts';
@@ -56,7 +56,7 @@ import {
 import { EMPTY_INPUT } from '../sim/ship/new-ship.ts';
 import { isOwn } from '../sim/world/bodies.ts';
 import { lightPasses } from '../sim/beam/beam.ts';
-import { whirledRocks } from '../sim/claw/cargo.ts';
+import { whirledAsteroids } from '../sim/claw/cargo.ts';
 import { hullReach } from '../sim/ship/flagship-hull.ts';
 import { isBehindEscorts } from '../sim/world/bodies.ts';
 import { isInNoseLine } from '../sim/turn/flagship.ts';
@@ -71,7 +71,7 @@ import { wayBackOf } from '../sim/field/tear.ts';
 import { bites } from '../sim/ship/gear.ts';
 import { inHazardPath } from '../sim/hazards/flare-and-jets.ts';
 import { burnEngine, flyOn, statMultiplier } from '../sim/ship/engine.ts';
-import { shotLifetime } from '../sim/projectile/volley.ts';
+import { projectileLifetime } from '../sim/projectile/volley.ts';
 import { cos, hypot, sin } from '../maths/trig.ts';
 import type { Press, AbilityRules } from './rule.ts';
 import { type Steering, Situation, THRUST_CONE } from './situation.ts';
@@ -445,11 +445,11 @@ export class AIPilot {
     const s = this.ship,
       ab = s.cfg[slot];
     return (
-      s.heldShot[slot] ||
+      s.heldProjectile[slot] ||
       s.holdCharge?.slot === slot ||
       (s.charging?.slot === slot && s.charging.ab.firesOnRelease) ||
       (ab?.type === 'buff' && !!ab.ramDamage && s.buff?.ab === ab) ||
-      (ab?.type === 'projectile' && !!ab.tether && whirledRocks(this.world, s, ab).length > 0) ||
+      (ab?.type === 'projectile' && !!ab.tether && whirledAsteroids(this.world, s, ab).length > 0) ||
       (ab?.type === 'teleport' && !!wayBackOf(this.world, s, ab))
     );
   }
@@ -589,10 +589,10 @@ export class AIPilot {
     const w = this.world,
       s = this.ship;
     const rocks = incoming(w),
-      far = (from: Point, { rock }: Incoming) => w.arena.distance(from, rock),
+      far = (from: Point, { asteroid: rock }: Incoming) => w.arena.distance(from, rock),
       others = w.ships.filter((one) => one !== s && one.alive && one.side === s.side);
     const next = rocks.find((one) => !others.some((o) => far(o, one) < far(s, one))) ?? rocks[0];
-    return next ? standIn(s, next.rock, NOBODY, courseOf(next.rock), speedOf(next.rock)) : null;
+    return next ? standIn(s, next.asteroid, NOBODY, courseOf(next.asteroid), speedOf(next.asteroid)) : null;
   }
 
   /**
@@ -629,7 +629,7 @@ export class AIPilot {
   /** The enemy that has the wreck on its line, if we can see it: that one before any other. */
   thief(): Ship | null {
     const w = this.world,
-      [tower] = w.hulks.flatMap((h) => towerOf(w, h) ?? []);
+      [tower] = w.wrecks.flatMap((h) => towerOf(w, h) ?? []);
     return tower && tower.side !== this.ship.side && this.sees(tower) ? tower : null;
   }
 
@@ -637,7 +637,7 @@ export class AIPilot {
   wreckToFetch(): Point | null {
     const w = this.world,
       s = this.ship,
-      h = w.hulks.find((one) => one.by === null);
+      h = w.wrecks.find((one) => one.by === null);
     if (!h || w.endTimer !== null || !goalOf(w, s.side) || this.partnerFetches(h)) return null;
     const time = w.arena.distance(s, h) / fetchSpeed(s);
     return time < WRECK_LOOK_AHEAD ? this.onItsOrbit(h, time) : h;
@@ -671,7 +671,7 @@ export class AIPilot {
   /** With the wreck behind us: where to fly so that it goes through our gate, a line's length past that. */
   haulTo(): Point | null {
     const w = this.world,
-      h = w.hulks.find((one) => one.by === this.ship.id),
+      h = w.wrecks.find((one) => one.by === this.ship.id),
       gate = h && goalOf(w, this.ship.side);
     if (!gate) return null;
     const theirs = w.gates.find((g) => g.goal && g !== gate);
@@ -684,18 +684,18 @@ export class AIPilot {
   }
 
   /** How much room there is between this wreck and something, on its way straight `to` somewhere. */
-  private roomBeside(h: Hulk, something: Gate | SolidBody, to: Point): number {
+  private roomBeside(h: Wreck, something: Gate | SolidBody, to: Point): number {
     const { arena } = this.world;
     return this.roomOnCourse(h, something, arena.bearing(h, to), arena.distance(h, to));
   }
 
   /** The same for a wreck that goes this way for so far. */
-  private roomOnCourse(h: Hulk, something: Gate | SolidBody, way: Radians, far: number): number {
+  private roomOnCourse(h: Wreck, something: Gate | SolidBody, way: Radians, far: number): number {
     return this.world.arena.distanceToSegment(something, h, cos(way) * far, sin(way) * far) - something.r - h.r;
   }
 
   /** The others have the wreck if it goes through their gate. It may drift there by itself, or the short way home leads round the edge and right through: where to pull it aside, if so. */
-  private clearOfTheirGate(h: Hulk, gate: Gate, theirs: Gate): Point | undefined {
+  private clearOfTheirGate(h: Wreck, gate: Gate, theirs: Gate): Point | undefined {
     const { arena } = this.world,
       drift = courseOf(h),
       coming = speedOf(h) * GATE_LOOK_AHEAD,
@@ -711,12 +711,12 @@ export class AIPilot {
   }
 
   /** Square to the `way` that a wreck goes, on the side of it that is away from this gate. */
-  private awayFrom(h: Hulk, gate: Gate, way: Radians): Radians {
+  private awayFrom(h: Wreck, gate: Gate, way: Radians): Radians {
     return turned(way, normAngle(this.world.arena.bearing(h, gate) - way) < 0 ? QUARTER_TURN : times(QUARTER_TURN, -1));
   }
 
   /** Past our gate, against what would carry the wreck past it, as it is slow to turn from its course. */
-  private straightHome(h: Hulk, gate: Gate): Point {
+  private straightHome(h: Wreck, gate: Gate): Point {
     const { arena } = this.world,
       toGate = arena.bearing(h, gate),
       speed = speedOf(h);
@@ -728,7 +728,7 @@ export class AIPilot {
   }
 
   /** With the central body in the way: round it, on the side that the wreck is on already. */
-  private roundTheBody(h: Hulk, gate: Gate): Point {
+  private roundTheBody(h: Wreck, gate: Gate): Point {
     const { arena, centralBody: body } = this.world,
       at = arena.bearing(body, h),
       round = normAngle(arena.bearing(body, gate) - at) > 0 ? WAY_ROUND : times(WAY_ROUND, -1);
@@ -831,7 +831,7 @@ export class AIPilot {
       lookAhead = fallLookAhead(s);
     // (less, with a wreck on the line)
     const push = shareOfPush(w, s),
-      wreck = w.hulks.find((h) => h.by === s.id);
+      wreck = w.wrecks.find((h) => h.by === s.id);
     // (`at` is spread for speed: V8 makes new numbers at each step of the forecast for a ghost written out field by field.)
     const at = { x: from.x, y: from.y },
       alone = { ...at, vx: s.vx, vy: s.vy },
@@ -1125,7 +1125,7 @@ export class AIPilot {
       const pace = paceOf(this.world, target); // (it may be in a tear of ours)
       const rvx = target.vx * pace - (weapon.inheritVelocity ? s.vx : 0);
       const rvy = target.vy * pace - (weapon.inheritVelocity ? s.vy : 0);
-      const flightTime = Math.min(hypot(aimX, aimY) / weapon.speed, shotLifetime(s, weapon));
+      const flightTime = Math.min(hypot(aimX, aimY) / weapon.speed, projectileLifetime(s, weapon));
       aimX += rvx * flightTime;
       aimY += rvy * flightTime;
     }
@@ -1145,7 +1145,7 @@ export class AIPilot {
       vx = s.vx * share,
       vy = s.vy * share;
     const muzzle = weapon.muzzles?.[0]?.x ?? s.r,
-      longest = shotLifetime(s, weapon) || Infinity;
+      longest = projectileLifetime(s, weapon) || Infinity;
     let time = Math.min(timeToMeet(dx, dy, tvx - vx, tvy - vy, weapon.speed, muzzle), longest);
     const aim = angleOf(dx + (tvx - vx) * time, dy + (tvy - vy) * time);
     const top = Math.max(game.physics.absoluteMaxSpeed, weapon.speed);

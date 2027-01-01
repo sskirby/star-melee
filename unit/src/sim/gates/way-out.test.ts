@@ -212,7 +212,7 @@ function gone() {
 
 test('a ship that leaves is done with what it was doing', () => {
   const { a } = gone();
-  assert.deepEqual([a.left, a.spool, a.tractorTarget], [true, null, null]);
+  assert.deepEqual([a.flewOff, a.spool, a.tractorTarget], [true, null, null]);
 });
 
 test('a ship that leaves is heard to go through a gate, and not to blow up', () => {
@@ -249,7 +249,7 @@ test('people out in drones go home with the ship that leaves', () => {
   wayOutOf(w, 0)!.t = 0;
   into(w, a);
   run(w, 0.05);
-  assert.deepEqual([a.left, a.crew], [true, CARRIER.crew]);
+  assert.deepEqual([a.flewOff, a.crew], [true, CARRIER.crew]);
 });
 
 test('a battle that is decided can not be left any more', () => {

@@ -202,7 +202,7 @@ const drawEveryShapeAndHandOn = (page: Page) =>
           radius: 50,
           dps: 0,
           damage: 0,
-          shredsShots: false,
+          shredsProjectiles: false,
           t: 9,
           duration: 9,
           acc: {},

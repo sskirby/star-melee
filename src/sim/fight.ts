@@ -12,9 +12,9 @@ import { convoyWonBy } from './world/task.ts';
 import { together } from './world/turns.ts';
 import { World } from './world/world.ts';
 import type { WorldOptions } from './world/world.ts';
-import { bendRocks } from './asteroid/bend.ts';
+import { bendAsteroids } from './asteroid/bend.ts';
 import { damageAsteroid } from './asteroid/breaking.ts';
-import { moveAsteroids, replaceLostRocks, spawnAsteroid } from './asteroid/supply.ts';
+import { moveAsteroids, replaceLostAsteroids, spawnAsteroid } from './asteroid/supply.ts';
 import { endParts, moveParts } from './ship/flagship-hull.ts';
 import { damageShip } from './ship/hull.ts';
 import { regrip } from './ship/limpets.ts';
@@ -57,7 +57,7 @@ export class Fight extends World {
 
     this.addFirstShips();
     this.holdBackLateShips();
-    if (opts.ward) placeWard(this, opts.ward); // (before the camera and the rocks, which look where it is)
+    if (opts.ward) placeWard(this, opts.ward); // (before the camera and the asteroids, which look where it is)
     this.sight = newSight(this.arena, this.ships, this.camera);
     for (let i = 0; i < this.theme.asteroidCount; i++) spawnAsteroid(this, undefined, 'start');
     this.powerUpTimer = powerUpWait(this, true);
@@ -144,9 +144,9 @@ export class Fight extends World {
     endParts(this);
 
     this.removeDead();
-    replaceLostRocks(this);
+    replaceLostAsteroids(this);
     advanceBodyChange(this);
-    bendRocks(this);
+    bendAsteroids(this);
     advanceGates(this);
     this.checkEnd();
   }
@@ -199,7 +199,7 @@ export class Fight extends World {
       !this.convoys.length &&
       !this.holdOut?.toTheEnd &&
       !this.tug?.falls &&
-      this.ships.some((s) => s.left)
+      this.ships.some((s) => s.flewOff)
       ? this.leaving
       : -1;
   }

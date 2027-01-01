@@ -10,7 +10,7 @@ import { wardLost } from './ward.ts';
 
 /** Has the side that had to last and then reach its way out done that, with one ship of its own at least? */
 export const gotOut = ({ holdOut, ships, seats }: Pick<World, 'holdOut' | 'ships' | 'seats'>): boolean =>
-  !!holdOut?.exit && ships.some((s) => s.left && s.side === holdOut.side && !seats[s.player].turncoat);
+  !!holdOut?.exit && ships.some((s) => s.flewOff && s.side === holdOut.side && !seats[s.player].turncoat);
 
 /** Is the fight decided: only one side is left, or it has lasted, or lost what it had to protect? In a campaign job with a convoy or a wreck that falls, once nobody is left to see to that, or it is through. */
 export function isDecided(world: World): boolean {
@@ -36,7 +36,7 @@ export function flyOff(world: World, side: number): void {
   for (const s of world.ships) {
     if (!s.alive || s.side === side) continue;
     s.alive = false;
-    s.left = true;
+    s.flewOff = true;
     world.add(world.gates, { id: world.nextId++, kind: 'gate', player: s.player, x: s.x, y: s.y, r: s.r * SIZE, t: 0 });
     world.emit({ type: 'gate', player: s.player, x: s.x, y: s.y });
   }

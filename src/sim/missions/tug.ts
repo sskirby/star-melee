@@ -11,7 +11,7 @@ import { FULL_TURN, degrees, radians, turnIn, turned } from '../../maths/angles.
 import { cos, sin } from '../../maths/trig.ts';
 import { kick, turnToward } from '../space/motion.ts';
 import { bounce } from '../world/bodies.ts';
-import type { Gate, Hulk, Ship } from '../world/entities.ts';
+import type { Gate, Wreck, Ship } from '../world/entities.ts';
 import type { TugPlan } from '../world/plans.ts';
 import type { World } from '../world/world.ts';
 import { tighten } from '../ship/tether.ts';
@@ -54,9 +54,9 @@ function placeWreck(world: World, { spec, falls }: TugPlan): void {
   const way = radians((rng() < 0.5 ? 0.25 : 0.75) * FULL_TURN),
     round = rng() < 0.5 ? 1 : -1,
     speed = Math.sqrt(world.GM / out) * round;
-  world.add(world.hulks, {
+  world.add(world.wrecks, {
     id: world.nextId++,
-    kind: 'hulk',
+    kind: 'wreck',
     spec,
     ...arena.pointFrom(body, way, out),
     vx: -sin(way) * speed,
@@ -79,18 +79,18 @@ export const goalOf = (world: Pick<World, 'gates' | 'sides'>, side: number): Gat
   world.gates.find((g) => g.goal && world.sides[g.player] === side);
 
 /** The ship that has the wreck on its line. */
-export const towerOf = (world: Pick<World, 'ships'>, { by }: Hulk): Ship | undefined =>
+export const towerOf = (world: Pick<World, 'ships'>, { by }: Wreck): Ship | undefined =>
   by === null ? undefined : world.ships.find((s) => s.id === by && s.alive);
 
 /** How much of a push the ship still feels with the wreck behind it: 1 without. */
 export function shareOfPush(world: World, s: Ship): number {
-  const h = world.hulks.find((one) => one.by === s.id);
+  const h = world.wrecks.find((one) => one.by === s.id);
   return h ? s.mass / (s.mass + h.mass) : 1;
 }
 
 /** One step of the wrecks: who has each on a line, how it drifts, and whether it is through a gate or has burned up. */
 export function towWrecks(world: World): void {
-  for (const h of world.hulks) {
+  for (const h of world.wrecks) {
     snapOrHook(world, h);
     const by = towerOf(world, h);
     drift(world, h, by);
@@ -101,30 +101,30 @@ export function towWrecks(world: World): void {
     const gate = world.gates.find((g) => g.goal && world.arena.distance(g, h) < g.r);
     if (gate && h.alive && world.endTimer === null) bringIn(world, h, gate);
   }
-  world.hulks = world.hulks.filter((h) => h.alive);
+  world.wrecks = world.wrecks.filter((h) => h.alive);
 }
 
 /** The line snaps if the ship that tows is lost or too far off, and a wreck that nobody has goes to who is close. */
-function snapOrHook(world: World, h: Hulk): void {
+function snapOrHook(world: World, h: Wreck): void {
   const tower = towerOf(world, h);
   if (h.by !== null && (!tower || world.arena.distance(h, tower) > h.spec.snaps)) letGo(world, h);
   if (h.by === null) hook(world, h);
 }
 
-function drift(world: World, h: Hulk, by: Ship | undefined): void {
+function drift(world: World, h: Wreck, by: Ship | undefined): void {
   // (What is left of the air up there slows it down, and so brings it down, unless somebody pulls.)
   if (!by && world.tug!.falls) kick(h, h.vx, h.vy, -h.spec.drag * world.dt);
   world.integrate(h, true);
 }
 
 /** It stays on the line, and swings round behind the ship that has it. */
-function trailBehind(world: World, h: Hulk, by: Ship): void {
+function trailBehind(world: World, h: Wreck, by: Ship): void {
   tighten(world, by, h, h.length, 0);
   h.angle = turnToward(h.angle, world.arena.bearing(h, by), turnIn(SWING, world.dt));
 }
 
 /** The nearest ship that comes close to it has it, if its side has a gate to take it to. */
-function hook(world: World, h: Hulk): void {
+function hook(world: World, h: Wreck): void {
   let best: Ship | undefined,
     nearest = Infinity;
   for (const s of world.ships) {
@@ -141,7 +141,7 @@ function hook(world: World, h: Hulk): void {
   world.emit({ type: 'tether', id: best.id, x: h.x, y: h.y });
 }
 
-function letGo(world: World, h: Hulk): void {
+function letGo(world: World, h: Wreck): void {
   const s = world.ships.find((one) => one.id === h.by);
   if (s) s.towing = undefined;
   world.emit({ type: 'snap', id: h.by!, x: h.x, y: h.y });
@@ -149,7 +149,7 @@ function letGo(world: World, h: Hulk): void {
 }
 
 /** It is through a gate, and whose that is has it. */
-function bringIn(world: World, h: Hulk, gate: Gate): void {
+function bringIn(world: World, h: Wreck, gate: Gate): void {
   const tower = towerOf(world, h);
   if (tower) tower.towing = undefined;
   h.alive = false;
@@ -170,7 +170,7 @@ function scored(world: World, side: number, least = 1): boolean {
 }
 
 /** It has come down, and those who were to save it have nothing left to do here. */
-function burnUp(world: World, h: Hulk): void {
+function burnUp(world: World, h: Wreck): void {
   if (h.by !== null) letGo(world, h);
   h.alive = false;
   world.emit({ type: 'explosion', x: h.x, y: h.y, size: h.r * 4, color: h.spec.color, what: 'ship' });

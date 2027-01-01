@@ -94,7 +94,7 @@ const tugScore = (world: World, { side, wins, burns }: Tug): string =>
     : `First to ${wins}: blue ${towedIn(world, 0)}, orange ${towedIn(world, 1)}`;
 
 function tugToDo(world: World, tug: Tug, own: number | null, here: readonly number[]): string {
-  const [wreck] = world.hulks,
+  const [wreck] = world.wrecks,
     tower = wreck && towerOf(world, wreck);
   if (!tower) return looseWreckToDo(tug, own);
   if (own === null) return `${TEAM_NAMES[tower.side]} has the wreck`;

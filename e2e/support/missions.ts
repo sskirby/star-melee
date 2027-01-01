@@ -48,7 +48,7 @@ export const showTransport = (page: Page): Promise<void> =>
           alive: true,
           hp: 20,
           maxHp: 20,
-          gone: 1700,
+          travelled: 1700,
         },
       ],
     });
@@ -73,10 +73,10 @@ export const showWreck = (page: Page, { towedBy }: { towedBy: number }): Promise
       spec = g.config.missions.tugs;
     Object.assign(w, {
       tug: { side: 0, spec },
-      hulks: [
+      wrecks: [
         {
           id: 9004,
-          kind: 'hulk',
+          kind: 'wreck',
           spec,
           x: 0,
           y: 1300,

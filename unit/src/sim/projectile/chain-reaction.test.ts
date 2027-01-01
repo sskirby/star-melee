@@ -214,7 +214,7 @@ test('a missile that flak shoots down in the step in which a disruptor reaches i
 test('two disruptors that a flak cloud shreds both go off', () => {
   const w = twoDisruptors('bastion_carrier');
   for (const p of w.projectiles) p.age = 0; // no fuse runs out: only the cloud sets them off
-  fieldAt(w, w.ships[2], { x: 0, y: 900 }, 'flak', { damage: 1, shredsShots: true, t: 1, duration: 1 });
+  fieldAt(w, w.ships[2], { x: 0, y: 900 }, 'flak', { damage: 1, shredsProjectiles: true, t: 1, duration: 1 });
   w.step([]);
   assert.equal(blasts(w), 2);
 });

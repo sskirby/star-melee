@@ -247,7 +247,7 @@ export function fieldAt(w: Fight, owner: Ship, { x, y }: Point, look: Zone['look
     radius: 40,
     dps: 0,
     damage: 0,
-    shredsShots: false,
+    shredsProjectiles: false,
     t: 9,
     duration: 9,
     acc: {},

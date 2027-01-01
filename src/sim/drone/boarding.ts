@@ -15,7 +15,7 @@ export function latchTo(world: World, d: Drone, s: Ship): void {
   [d.offX, d.offY] = holdOn(world, s, d);
 }
 
-/** A limpet's work is done as it touches a hull: it becomes a part of that ship, whatever happens to the one that sent it, until a flare or a jet burns it off or a rock hits it. A shield, or a hull that is full of them, throws it off. */
+/** A limpet's work is done as it touches a hull: it becomes a part of that ship, whatever happens to the one that sent it, until a flare or a jet burns it off or an asteroid hits it. A shield, or a hull that is full of them, throws it off. */
 export function clampOn(world: World, d: Drone, s: Ship): void {
   const does = d.ab.limpet,
     on = s.limpets ?? [];
