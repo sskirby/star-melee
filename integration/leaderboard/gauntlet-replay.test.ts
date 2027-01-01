@@ -1,9 +1,14 @@
 // A gauntlet run played in the real game and played again from what is sent of it (src/leaderboard/gauntlet-replay.ts).
-import { afterEach, beforeEach, test, type TestContext } from 'node:test';
+import { afterEach, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { flyRun, goodRun, openReleased } from '../support/gauntlet-player.ts';
+import {
+  flyRun,
+  flyUntilAMissionFails,
+  goodRun,
+  openReleased,
+  withAMissionToFail,
+} from '../support/gauntlet-player.ts';
 import type { BareGame } from '../support/bare-game.ts';
-import { GauntletRun, rulesHash } from '../../src/gauntlet/gauntlet.ts';
 import { playRun } from '../../src/leaderboard/gauntlet-replay.ts';
 import { KeyLog, readKeys } from '../../src/replay/run-keys.ts';
 import { MAX_KEYS_LENGTH, SEASON, type SentRun } from '../../src/leaderboard/sent-run.ts';
@@ -37,39 +42,12 @@ for (const rate of [60, 7]) {
   });
 }
 
-/** Make the second fight of a run a mission that nobody at the keys loses, and the third a ship. */
-function withAMissionToFail({ game }: BareGame): void {
-  const [first, second, third] = game.config.gauntlet.fights;
-  Object.assign(game.config.gauntlet, {
-    missions: [{ id: 'jump-ship', worth: 40 }],
-    fights: [first, { ...second, stops: ['mission'] }, { ...third, stops: ['ship'] }],
-  });
-  game.release = { ...game.release, rules: rulesHash(game.config) };
-}
-
-/** Fly runs until one of them fails a mission. */
-function flyUntilAMissionFails(t: TestContext, p: BareGame): void {
-  let failed = false;
-  const { record } = GauntletRun.prototype;
-  const recorded = t.mock.method(
-    GauntletRun.prototype,
-    'record',
-    function (this: GauntletRun, crew: number, done?: boolean) {
-      record.call(this, crew, done);
-      failed ||= this.failed;
-    },
-  );
-  for (let seed = 1; !failed && seed < 12; seed++) flyRun(p, seed);
-  recorded.mock.restore();
-  assert.ok(failed, 'one of them failed');
-}
-
 test('a run with a failed mission comes to the same when it is played again', async (t) => {
   const p = await openReleased(1),
     { game } = p;
   // (Nobody at the keys after the first win: the jump ship is lost to the rocks, or the player is.)
   withAMissionToFail(p);
-  flyUntilAMissionFails(t, p);
+  flyUntilAMissionFails(t, (seed) => flyRun(p, seed));
   const sent = game.gauntlet.toSend!,
     { points, won } = playRun(game.config, sent);
   assert.deepEqual([points, won], [sent.points, game.gauntlet.run!.won]);

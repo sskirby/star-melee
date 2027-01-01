@@ -17,13 +17,14 @@ export function advanceDrone(world: World, d: Drone): void {
   const dt = world.dt;
   if (d.type !== 'leech' || !d.attached) d.life -= dt; // (a leech stays on until it has had its fill)
   if (!d.owner.alive) {
-    destroyDrone(world, d, false);
+    fizzleDrone(world, d);
     return;
   }
   if (d.life <= 0) {
     // Crewed drones fly home when their time is up; the rest just expire.
     if (!d.ab.crewFromShip) {
-      destroyDrone(world, d, false, LATCHING.has(d.type) && !d.attached && !d.returning);
+      if (LATCHING.has(d.type) && !d.attached && !d.returning) runOut(world, d);
+      else fizzleDrone(world, d);
       return;
     }
     if (d.attached) goHome(world, d, d.attached);
@@ -41,7 +42,7 @@ export function advanceDrone(world: World, d: Drone): void {
   if (d.attached && (d.type === 'boarder' || d.type === 'leech')) {
     if (d.type === 'boarder') board(world, d, d.attached);
     else if (d.attached.alive) ride(world, d, d.attached);
-    else destroyDrone(world, d, false);
+    else fizzleDrone(world, d);
     return;
   }
   fly(world, d);
@@ -54,25 +55,29 @@ export function dropFriends(world: World): void {
     if (d.ab.crewFromShip) {
       goHome(world, d, d.attached);
       d.returning = true;
-    } else destroyDrone(world, d, false);
+    } else fizzleDrone(world, d);
   }
 }
 
-/** `spent`: its time ran out before it got to do anything. */
-export function destroyDrone(world: World, d: Drone, violent: boolean, spent = false): void {
+/** It explodes, and counts as destroyed. */
+export function destroyDrone(world: World, d: Drone): void {
   d.alive = false;
-  if (violent) world.turns?.destroyed.add(d);
-  world.emit({
-    type: violent ? 'explosion' : 'fizzle',
-    id: d.id,
-    x: d.x,
-    y: d.y,
-    size: 20,
-    color: d.color,
-    debris: true,
-    what: 'drone',
-    ...(spent && { spent }),
-  });
+  world.turns?.destroyed.add(d);
+  world.emit({ type: 'explosion', ...remainsOf(d) });
 }
+
+/** It goes out without exploding: its time is up, its ship is gone, it has had its fill, or it is thrown off or let go. */
+export function fizzleDrone(world: World, d: Drone): void {
+  d.alive = false;
+  world.emit({ type: 'fizzle', ...remainsOf(d) });
+}
+
+/** Its time ran out before it got to do anything: it goes out without a sound. */
+function runOut(world: World, d: Drone): void {
+  d.alive = false;
+  world.emit({ type: 'fizzle', ...remainsOf(d), spent: true });
+}
+
+const remainsOf = ({ id, x, y, color }: Drone) => ({ id, x, y, size: 20, color, debris: true, what: 'drone' }) as const;
 
 export const LATCHING = new Set<DroneType>(['leech', 'swarmer', 'boarder', 'limpet']); // drones that go for the hull itself

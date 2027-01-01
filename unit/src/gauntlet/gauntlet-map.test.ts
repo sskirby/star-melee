@@ -266,7 +266,7 @@ function missionFailed() {
   const run = at('mission'),
     { points } = run,
     upgrades = run.upgrades.length;
-  run.record(3, false);
+  run.record(3, { failed: true });
   return { run, points, upgrades };
 }
 
@@ -287,7 +287,7 @@ test('the run goes on after a failed mission', () => {
 
 test('a mission in which the ship is lost ends the run', () => {
   const run = at('mission');
-  run.record(0, false);
+  run.record(0, { failed: true });
   assert.ok(run.lost && run.over);
 });
 
@@ -484,14 +484,14 @@ function atForTwo(...args: Parameters<typeof runTo>): CoopRun {
 test('a mission failed by two brings neither anything', () => {
   const run = atForTwo('mission'),
     { points } = run;
-  run.record([5, 0], false);
+  run.record([5, 0], { failed: true });
   assert.deepEqual([run.points, run.failed, run.towed, run.ways, run.over], [points, true, [false, true], [0], false]);
 });
 
 test('a ship that is towed home from a failed mission has as much crew as from one that was won', () => {
-  const crew = [true, false].map((done) => {
+  const crew = [false, true].map((failed) => {
     const run = new CoopRun([concord, talon], config, 5);
-    run.record([9, 0], done);
+    run.record([9, 0], { failed });
     return run.runs[1].crew;
   });
   assert.deepEqual(crew, [4, 4]);

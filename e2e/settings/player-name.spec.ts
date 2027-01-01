@@ -139,7 +139,7 @@ const menuForTwo = async (page: Page) => {
 test('typing the name of player 2 presses no keys of the game', async ({ page }) => {
   await menuForTwo(page);
   const ships = () =>
-      page.evaluate(() => [...window.starMelee.picks.map((p) => p.ship), window.starMelee.coop.together]),
+      page.evaluate(() => [...window.starMelee.picks.map((p) => p.ship), window.starMelee.coop.secondSeat]),
     before = [await pickerAndGame(page), await ships()];
   await page.getByLabel("Player 2's name").pressSequentially("Kim ;'Gimli");
   await page.keyboard.press('Enter');

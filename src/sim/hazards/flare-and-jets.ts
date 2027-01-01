@@ -162,7 +162,7 @@ function burnUp(world: World, h: Hazard): void {
   const caught = (b: Point & { r: number }) =>
     h.type === 'flare' ? inFlareFront(world, h, b) : inHazardPath(world, h, b, b.r);
   for (const p of world.projectiles) if (isLoose(p) && p.shootable && caught(p)) burnProjectile(world, h, p);
-  for (const d of world.drones) if (d.alive && caught(d)) destroyDrone(world, d, true);
+  for (const d of world.drones) if (d.alive && caught(d)) destroyDrone(world, d);
   for (const s of world.ships) if (s.alive) destroyLimpets(world, s, caught);
 }
 

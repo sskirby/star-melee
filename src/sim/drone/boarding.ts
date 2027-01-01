@@ -6,7 +6,7 @@ import type { Drone, Ship } from '../world/entities.ts';
 import type { World } from '../world/world.ts';
 import { damageShip, isGuarded } from '../ship/hull.ts';
 import { holdOn, placeOn } from '../ship/limpets.ts';
-import { destroyDrone } from './drone.ts';
+import { fizzleDrone } from './drone.ts';
 import { nearestFirst } from './fighting.ts';
 import { clearOfHull, wayOffSolidBodies } from './flying.ts';
 
@@ -20,7 +20,7 @@ export function clampOn(world: World, d: Drone, s: Ship): void {
   const does = d.ab.limpet,
     on = s.limpets ?? [];
   if (!does || isGuarded(s) || on.length >= does.most) {
-    destroyDrone(world, d, false);
+    fizzleDrone(world, d);
     return;
   }
   const [x, y] = holdOn(world, s, d);
@@ -99,7 +99,7 @@ export function leechesDrain(world: World): void {
     const share = all > t.energy ? t.energy / all : 1;
     for (const d of on) {
       d.drain -= wants(d) * share;
-      if (d.drain <= 0) destroyDrone(world, d, false);
+      if (d.drain <= 0) fizzleDrone(world, d);
     }
     t.energy = Math.max(0, t.energy - all);
   }

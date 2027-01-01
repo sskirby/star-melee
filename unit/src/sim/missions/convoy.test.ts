@@ -181,8 +181,8 @@ function swarmed(side: number) {
   return t;
 }
 
-test("a swarmer goes off on an enemy's transport", () => {
-  assert.ok(swarmed(0).hp < 100);
+test("a swarmer goes off on an enemy's transport, once", () => {
+  assert.equal(swarmed(0).hp, 100 - 3 * 2); // (three of them, of 2 damage each)
 });
 
 test("a swarmer doesn't go off on a transport of its own side", () => {

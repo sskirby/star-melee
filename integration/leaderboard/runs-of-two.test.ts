@@ -206,12 +206,40 @@ test('the leaderboard of one has no run of two', async () => {
   p.board().assertNeverSays('leaderboard', 'Ann & Ben');
 });
 
-// The four lists: who is on them, by the switches over them.
+// The four lists: who is on them, by the switches over them. `otherSeat`: the second seat of whoever has the other kind of run on the menu.
 const LISTS = [
-  { two: false, today: false, shown: ['One player', 'Custom run'], has: 'Zed', hasNot: 'Ann & Ben' },
-  { two: true, today: false, shown: ['Two players', 'Custom run'], has: 'Ann & Ben', hasNot: 'Zed' },
-  { two: false, today: true, shown: ['One player', "Today's run"], has: 'Zed', hasNot: 'Ann & Ben' },
-  { two: true, today: true, shown: ['Two players', "Today's run"], has: 'Ann & Ben', hasNot: 'Zed' },
+  {
+    two: false,
+    otherSeat: 'player',
+    today: false,
+    shown: ['One player', 'Custom run'],
+    has: 'Zed',
+    hasNot: 'Ann & Ben',
+  },
+  {
+    two: true,
+    otherSeat: 'empty',
+    today: false,
+    shown: ['Two players', 'Custom run'],
+    has: 'Ann & Ben',
+    hasNot: 'Zed',
+  },
+  {
+    two: false,
+    otherSeat: 'player',
+    today: true,
+    shown: ['One player', "Today's run"],
+    has: 'Zed',
+    hasNot: 'Ann & Ben',
+  },
+  {
+    two: true,
+    otherSeat: 'empty',
+    today: true,
+    shown: ['Two players', "Today's run"],
+    has: 'Ann & Ben',
+    hasNot: 'Zed',
+  },
 ];
 /** The list of everyone's runs has come. (As the screen's own effects would have it, which don't run here.) */
 async function listLoaded(p: BareGame): Promise<void> {
@@ -232,7 +260,7 @@ async function switchedTo(two: boolean, today: boolean): Promise<BareGame> {
   await listLoaded(p);
   return p;
 }
-for (const { two, today, shown, has, hasNot } of LISTS) {
+for (const { two, otherSeat, today, shown, has, hasNot } of LISTS) {
   const name = shown.join(', ').toLowerCase();
   test(`the leaderboard opens on the list of what is picked on the menu: ${name}`, async () => {
     const p = await menuForTwo();
@@ -253,7 +281,7 @@ for (const { two, today, shown, has, hasNot } of LISTS) {
 
   test(`its switches to ${name} change nothing on the menu`, async () => {
     const { gauntlet, coop } = (await switchedTo(two, today)).game;
-    assert.deepEqual([coop.together, gauntlet.todayPicked], [!two, !today]);
+    assert.deepEqual([coop.secondSeat, gauntlet.todayPicked], [otherSeat, !today]);
   });
 }
 

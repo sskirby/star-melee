@@ -1131,6 +1131,13 @@ test('Flak charge: a new press sets it off', () => {
   assert.equal(close.alive, false);
 });
 
+test('Flak charge: the drones of its own side stay', () => {
+  const { w, s, drone } = besieged(signed('ragnarok_ark'));
+  drone.owner = s;
+  run(w, 0.02, [{ secondary: true }]);
+  assert.ok(drone.alive);
+});
+
 test('Flak charge: boarders on the hull stay', () => {
   const { w, near: close, boarder } = boarded(signed('ragnarok_ark'));
   run(w, 0.02, [{ secondary: true }]);

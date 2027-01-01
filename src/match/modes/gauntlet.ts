@@ -59,7 +59,7 @@ export class GauntletMode extends RunMode<GauntletRun> {
 
   /** What is on the menu is today's run, which is for one. */
   get today(): boolean {
-    return this.todayPicked && !this.game.coop.together && !this.game.online;
+    return this.todayPicked && this.game.coop.secondSeat === 'empty' && !this.game.online;
   }
 
   /** Today's run, the same for everyone, or a ship of the player's own. */
@@ -156,7 +156,7 @@ export class GauntletMode extends RunMode<GauntletRun> {
   fightOver({ crew, failed }: DuelResult): void {
     const run = this.run!,
       { mission } = run.stop;
-    run.record(crew[0], !failed);
+    run.record(crew[0], { failed });
     this.countMission(mission, run);
     this.save(run); // after every win, or closing the page would lose it
     if (!run.over) {

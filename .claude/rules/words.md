@@ -37,7 +37,9 @@ events that the config is looked up by (`explosion.shot`), and what pilots writt
 | roll | To pick by chance (`rollByWeight`) | draw |
 | salvo | Several volleys by one press | burst, round |
 | burst | What a projectile does that comes apart: into shards or a flak cloud | |
-| destroy | To end a drone, a limpet or a projectile | kill, drop |
+| destroy | To end a drone, a limpet or a projectile. A drone that is destroyed explodes | kill, drop |
+| fizzle | To go out without exploding (`fizzleDrone`, the event `fizzle`) | end, for a drone |
+| run out | For its time to be up | spend, for a drone |
 | subvert | To take over an enemy's projectiles and drones | turn |
 | half width | How wide a beam is to each side | reach, which is how far it gets |
 

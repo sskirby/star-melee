@@ -282,7 +282,7 @@ function strike(
     return;
   }
   if (t.kind === 'drone') {
-    if (t.alive) destroyDrone(world, t, true);
+    if (t.alive) destroyDrone(world, t);
     return;
   }
   if (t.kind === 'asteroid') {
@@ -394,7 +394,7 @@ export function glowsBurn(world: World): void {
     const burnt = glowing.flatMap((s) => payToBurn(world, s));
     for (const e of burnt) {
       if (e.kind === 'projectile') shootDown(world, e);
-      else if (e.alive) destroyDrone(world, e, true);
+      else if (e.alive) destroyDrone(world, e);
     }
   });
 }

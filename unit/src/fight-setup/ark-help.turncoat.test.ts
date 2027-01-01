@@ -221,16 +221,22 @@ function heldByDrone(crewFromShip: boolean) {
     [ours, near] = w.ships;
   const drone = droneOn(w, ours, near, { crewFromShip });
   turned(w, near);
-  return drone;
+  return { w, drone };
 }
 
 test('boarders of its new friends let go of it, and fly home', () => {
-  const drone = heldByDrone(true);
+  const { drone } = heldByDrone(true);
   assert.deepEqual([drone.attached, drone.returning], [null, true]);
 });
 
 test('a leech of its new friends is gone', () => {
-  assert.equal(heldByDrone(false).alive, false);
+  assert.equal(heldByDrone(false).drone.alive, false);
+});
+
+test('a leech of its new friends goes out without exploding', () => {
+  const { w } = heldByDrone(false);
+  const ends = w.events.flatMap((e) => ('what' in e && e.what === 'drone' ? [e.type] : []));
+  assert.deepEqual(ends, ['fizzle']);
 });
 
 test('a leech on another ship holds on', () => {

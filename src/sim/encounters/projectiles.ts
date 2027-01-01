@@ -36,7 +36,7 @@ export function dronesLatchOn(world: World, ships: Ship[]): void {
 
 /** A swarmer blows itself up on a hull. */
 function goOffOn(world: World, d: Drone, s: Ship): void {
-  destroyDrone(world, d, true);
+  destroyDrone(world, d);
   damageShip(world, s, d.ab.damage, { at: d, from: d.owner });
 }
 

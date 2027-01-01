@@ -446,7 +446,7 @@ export class OnlineGauntlet {
     for (const d of duels) {
       const r = checkDuelResult(d, limitsOf(run));
       if (!r) return null;
-      run.record(r.crew, !r.failed);
+      run.record(r.crew, { failed: r.failed });
       if (run.over) return null;
       for (; run.choosing; at++) {
         if (!takesOffers(run, taken[at])) return null;

@@ -134,7 +134,7 @@ function shredNear(world: World, s: Ship, radius: number): void {
       world.emit({ type: 'fizzle', x: p.x, y: p.y, color: p.color });
     }
   for (const d of world.drones)
-    if (isExposed(d) && d.owner.side !== s.side && isWithin(world, s, d, radius)) destroyDrone(world, d, true);
+    if (isExposed(d) && d.owner.side !== s.side && isWithin(world, s, d, radius)) destroyDrone(world, d);
 }
 
 /** Everything that circles this ship breaks off at the enemy nearest to it, or a decoy, however far away that is. It stays if there is none to see. */
