@@ -13,6 +13,7 @@ import { KeyLog } from '../../replay/run-keys.ts';
 import type { SentRun } from '../../leaderboard/sent-run.ts';
 import { countEvent } from '../../telemetry/telemetry.ts';
 import type { Input, PlayerKeys, ShipConfig } from '../../config/types.ts';
+import { act, type KeyUse } from '../screen-keys.ts';
 import { RunMode, stopInfo } from './run.ts';
 import { newSeed } from '../../maths/chance.ts';
 
@@ -272,6 +273,18 @@ export class CoopMode extends RunMode<CoopRun> {
     return [...runs.map((r) => r.ship), ...nextStarts.flatMap(({ seats }) => seats.slice(2).map((s) => s.ship))];
   }
 
+  /** Go to the highlighted stop. */
+  readonly flyThere = act(() => this.fly());
+
+  /** (A player who fires with Enter settles their own pick with it.) */
+  override choosingUses(): KeyUse[] {
+    const { ways } = this.run!,
+      { dialogGrace, spectating } = this.game;
+    return ways.length
+      ? [{ key: this.game.unlessFlown('Enter'), act: this.flyThere, tooSoon: dialogGrace > 0, noButton: spectating }]
+      : [];
+  }
+
   /**
    * Both choose at once, each with their own keys (or on their own screen), and their fire key settles it. A fight may have ended under a finger
    * on that, so it only counts once the screen has been up for a moment, and the same key takes a pick back as long as the other hasn't made theirs.
@@ -294,7 +307,6 @@ export class CoopMode extends RunMode<CoopRun> {
       }
       if (fire) this.choose(i, choice[i]);
     });
-    if (run.ways.length && keys.consumeEnter() && game.dialogGrace <= 0) this.fly();
   }
 
   /** Player i picks one of the things a win offered, or a way, or takes that back. Once both have, on to whatever is next to pick, or the next fight. */

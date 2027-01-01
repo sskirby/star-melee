@@ -38,6 +38,7 @@ import { pickShip, shipPick } from '../../campaign/factions.ts';
 import { resultCue } from '../../sim/fight-cues.ts';
 import { sameHex, type Hex } from '../../maths/hex.ts';
 import type { HeldAction } from '../match-flow.ts';
+import { act, heldAct, NOTHING, type Act, type KeyUse } from '../screen-keys.ts';
 import { NO_NAMES } from '../../settings/player-name.ts';
 import { both, nothing } from '../../campaign/quests.ts';
 import { leftBy, type LastArk } from '../../campaign/last-ark.ts';
@@ -534,21 +535,47 @@ export class CampaignMode extends GameMode {
     this.startBattle();
   }
 
-  /** On the campaign's map: either player's keys move the cursor, Space does the first thing there is to do there, and Enter ends the turn: apart, so that nobody ends one by mistake. While the ark could still move, or do something where it is, Enter has to be held. */
+  /** Do the first thing there is to do at the cursor. */
+  readonly doFirst = act(() => {
+    const [first] = actionsAt(this.run!, this.cursor, this.probing);
+    if (first) this.doOnMap(first);
+  });
+  readonly endTurn = act(() => this.onMap(END_TURN.run));
+  private readonly holdEndTurn = heldAct('endTurn');
+  readonly toMenu = act(() => this.game.showMenu());
+  /** Close what is open on the map. */
+  readonly putAway = act(() => {
+    if (this.list) this.showList(null);
+    else if (this.probing) this.aimProbe(false);
+    else this.showImprovements(null);
+  });
+
+  /** On the campaign's map Space does the first thing there is to do at the cursor, and Enter ends the turn: apart, so that nobody ends one by mistake. While the ark could still move, or do something where it is, Enter has to be held. Esc closes what is open, or else leaves for the menu: nothing is lost, as the campaign is kept. */
+  override choosingUses(): KeyUse[] {
+    const campaign = this.run!,
+      { listed } = this,
+      may = !listed && actionsAt(campaign, this.cursor, this.probing).length > 0,
+      ends = !listed && !this.probing && mayEndTurn(campaign);
+    return [
+      { key: 'Space', act: may ? this.doFirst : NOTHING, noButton: !may },
+      {
+        key: 'Enter',
+        act: this.mayHold('endTurn') ? this.holdEndTurn : ends ? this.endTurn : NOTHING,
+        noButton: !ends,
+      },
+      { key: 'Escape', act: listed || this.probing ? this.putAway : this.toMenu },
+    ];
+  }
+
+  /** Something lies open on the map that has buttons of its own. */
+  private get listed(): boolean {
+    return !!this.list || this.improving !== null;
+  }
+
+  /** Either player's keys move the cursor over the map. */
   choosingKeys(): void {
-    const { game } = this,
-      { keys } = game,
-      campaign = this.run!;
-    const act = keys.consumeForScreen('Space'),
-      end = keys.consumeEnter(); // first, as in Game.pauseKeys
-    const listed = this.list || this.improving !== null /* which have buttons of their own */,
-      to = this.cursorByKeys(campaign.rules.map);
+    const to = this.cursorByKeys(this.run!.rules.map);
     if (!sameHex(to, this.cursor)) this.pointAt(to);
-    else if (!listed && act) {
-      const [first] = actionsAt(campaign, this.cursor, this.probing);
-      if (first) this.doOnMap(first);
-    } else if (end && this.mayHold('endTurn')) game.hold = { action: 'endTurn', by: 'Enter', seconds: 0 };
-    else if (!listed && !this.probing && end && mayEndTurn(campaign)) this.onMap(END_TURN.run);
   }
 
   /** The hex that the cursor comes to by the keys that either player has pressed. */
@@ -562,15 +589,6 @@ export class CampaignMode extends GameMode {
       if (k.down && keys.consumeRepeating(k.down)) row++;
     }
     return { row: clamp(row, 0, height - 1), col: clamp(col, 0, width - 1) };
-  }
-
-  /** Esc closes what is open on the map, or else leaves for the menu: nothing is lost, as the campaign is kept. */
-  back(): boolean {
-    if (this.list) this.showList(null);
-    else if (this.probing) this.aimProbe(false);
-    else if (this.improving !== null) this.showImprovements(null);
-    else this.game.showMenu();
-    return true;
   }
 
   mayHold(action: HeldAction): boolean {
@@ -902,15 +920,38 @@ export class CampaignMode extends GameMode {
     return [...three, ...digits.filter((key) => !three.includes(key))][i];
   }
 
-  fightKeys(): void {
-    const { game } = this;
-    if (this.help) {
-      this.redrawArkButtons();
-      this.helpKeys();
-    }
-    if (!this.mayRetreat || !game.keys.consume(this.retreatKey)) return;
-    if (this.help === 'asked') this.askArk(); // (the list goes, as it is in the place of the button that shows how far it is)
-    game.hold = { action: 'retreat', by: 'key', seconds: 0 };
+  readonly callTheArk = act(() => this.askArk());
+  /** Have the ark do each of the things that it can. */
+  readonly calls = Object.fromEntries(HELP_KINDS.map((kind) => [kind, act(() => this.callArk(kind))])) as Record<
+    HelpKind,
+    Act
+  >;
+  /** (The list goes, as it is in the place of the button that shows how far it is.) */
+  private readonly holdRetreat = heldAct('retreat', () => {
+    if (this.help === 'asked') this.askArk();
+  });
+
+  override fightUses(): KeyUse[] {
+    const { help, retreatKey } = this;
+    return [
+      ...(help ? this.helpUses : []),
+      ...(this.mayRetreat ? [{ key: retreatKey, act: this.holdRetreat, noButton: help === 'asked' }] : []),
+    ];
+  }
+
+  private get helpUses(): KeyUse[] {
+    const { help, arkKey } = this,
+      could = this.game.setup?.help;
+    return [
+      { key: arkKey, act: this.callTheArk, noButton: !this.mayAskArk },
+      ...(help === 'asked'
+        ? HELP_KINDS.flatMap((kind, i) =>
+            could && hasHelp(could, kind)
+              ? [{ key: this.helpKey(i), act: this.calls[kind], noButton: !this.mayAskArk }]
+              : [],
+          )
+        : []),
+    ];
   }
 
   /** What the ark can still do in this battle when it is called. */
@@ -919,22 +960,16 @@ export class CampaignMode extends GameMode {
   private avenged = 0;
   /** What the buttons for the ark's help showed last. */
   private arkShown = '';
-  /** Draw the ark's buttons again once they would show something else: a ship of the reserve has come in, or it is decided. */
-  private redrawArkButtons(): void {
+  override followFight(): void {
+    if (!this.help) return;
     const { world } = this.game,
       shown = [
         this.mayAskArk,
         ...HELP_KINDS.map((kind) => canHelp(world!, kind) && (kind !== 'reserve' || nextInReserve(world!)!.id)),
       ].join();
-    if (shown === this.arkShown) return;
-    this.arkShown = shown;
-    this.game.render();
-  }
-
-  private helpKeys(): void {
-    if (this.game.keys.consume(this.arkKey)) this.askArk();
-    if (this.help !== 'asked') return;
-    const kind = HELP_KINDS.find((one, i) => hasHelp(this.left!, one) && this.game.keys.consume(this.helpKey(i)));
-    if (kind) this.callArk(kind);
+    if (shown !== this.arkShown) {
+      this.arkShown = shown;
+      this.game.render();
+    } // (a ship of the reserve has come in, or it is decided)
   }
 }

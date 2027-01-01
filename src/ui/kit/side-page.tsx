@@ -3,7 +3,7 @@
 
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 import type { Game } from '../../app/main.ts';
-import { BAR_BUTTON, Button, cx, EDGE_TO_EDGE, Overlay, Title, useTooHigh } from './ui-kit.tsx';
+import { BAR_BUTTON, cx, EDGE_TO_EDGE, KeyButton, Overlay, Title, useTooHigh } from './ui-kit.tsx';
 
 /** `steady`: the page keeps the title and the way back where they are, however much is between them. `wait`: over a pause online, why the match stands still, in place of the title and always in view. `closeId`: the id of the button back. `beside`: what stands in the title's row, such as tabs. */
 export function SidePage({
@@ -69,10 +69,9 @@ export function SidePage({
           scrolls && 'bg-veil/90',
         )}
       >
-        <Button id={closeId} big ref={back} className={BAR_BUTTON} onClick={() => g.leaveSidePage()}>
-          {g.sidePage === 'keys' ? 'Back to the settings' : g.overlay === 'menu' ? 'Back to the menu' : 'Back'}{' '}
-          {!g.touchUi && <small>(Esc)</small>}
-        </Button>
+        <KeyButton id={closeId} big ref={back} className={BAR_BUTTON} g={g} act={g.acts.leaveSidePage}>
+          {g.sidePage === 'keys' ? 'Back to the settings' : g.overlay === 'menu' ? 'Back to the menu' : 'Back'}
+        </KeyButton>
       </div>
       {steady && <Room className="-mt-3.5" />}
     </Overlay>

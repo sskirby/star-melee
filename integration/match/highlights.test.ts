@@ -432,6 +432,6 @@ test('no highlights are played once the opponent has left', async () => {
   p.tick(200);
   crashIntoThePlanet(game.world!, 1);
   game.parted = { reason: 'They left.' };
-  p.tickUntil(() => game.state === 'over', 600);
+  while (game.state !== 'over') game.tick(1 / 60); // (not p.tick, which finds no button for its keys until the result is up)
   assert.ok(p.shows('over'));
 });

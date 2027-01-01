@@ -4,7 +4,7 @@
 
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ComponentProps, MouseEvent, ReactNode, RefObject } from 'react';
-import { callsOf, canHelp, hasHelp, HELP_KINDS, nextInReserve, type HelpKind } from '../../fight-setup/ark-help.ts';
+import { callsOf, canHelp, hasHelp, nextInReserve, type HelpKind } from '../../fight-setup/ark-help.ts';
 import { clickOf, isAgain, type Click } from '../../browser/double-clicks.ts';
 import { keyLabel } from '../../settings/key-letters.ts';
 import { hexAt, MapPainter, placeOf, type MapSize } from './campaign-map.ts';
@@ -88,7 +88,6 @@ import { scoreText } from '../../fight-setup/teams.ts';
 import { isGuest } from '../../sim/world/seats.ts';
 import {
   Badge,
-  Picture,
   Button,
   Card,
   CardList,
@@ -96,8 +95,11 @@ import {
   Detail,
   Hint,
   HoldButton,
+  KeyButton,
+  KeyOf,
   ListHeading,
   Panel,
+  Picture,
   playerColor,
   SwitchButton,
   SwitchRow,
@@ -626,9 +628,9 @@ function TopBar({ g, c }: MapProps) {
         </span>{' '}
         <small className="min-w-0 truncate opacity-70">{alarmText(c)}</small>
       </span>
-      <Button id="btn-map-menu" className="ml-auto flex-none phone:py-1" onClick={() => g.showMenu()}>
-        Menu {!g.touchUi && <small>(Esc)</small>}
-      </Button>
+      <KeyButton id="btn-map-menu" className="ml-auto flex-none phone:py-1" g={g} act={g.campaign.toMenu}>
+        Menu
+      </KeyButton>
     </div>
   );
 }
@@ -721,22 +723,17 @@ function GalaxyMap({ g, c }: MapProps) {
   );
 }
 
-/** `hotkey`: the key that does it too (CampaignMode.choosingKeys). */
-const ActionButton = ({
-  g,
-  a,
-  main,
-  hotkey,
-}: GameProps & { a: MapAction; main: boolean; hotkey?: 'Space' | 'Enter' }) => (
+/** `first`: the one that CampaignMode.doFirst does. */
+const ActionButton = ({ g, a, first }: GameProps & { a: MapAction; first: boolean }) => (
   <Button
     id={`map-${a.id}`}
     data-for={a.label}
-    big={main}
-    className={cx(main && 'px-4! text-md!')}
+    big={first}
+    className={cx(first && 'px-4! text-md!')}
     onClick={() => g.campaign.doOnMap(a)}
   >
     {a.label}
-    {hotkey && !g.touchUi && <small> ({hotkey})</small>}
+    {first && <KeyOf g={g} act={g.campaign.doFirst} />}
   </Button>
 );
 
@@ -752,8 +749,7 @@ function EndTurn({ g, c }: MapProps) {
       <HoldButton
         g={g}
         action="endTurn"
-        hotkey="Enter"
-        atOnce={off || work ? undefined : () => g.campaign.onMap(END_TURN.run)}
+        atOnce={off || work ? undefined : g.campaign.endTurn}
         id="map-end"
         data-for={c.state.turn}
         disabled={off}
@@ -866,7 +862,7 @@ function HexPanel({ g, c }: MapProps) {
       )}
       <div className="flex flex-wrap gap-2 phone:gap-1.5">
         {actions.map((a, i) => (
-          <ActionButton key={a.id} g={g} a={a} main={!i} hotkey={i ? undefined : 'Space'} />
+          <ActionButton key={a.id} g={g} a={a} first={!i} />
         ))}
         {c.canProbe && (
           <Button
@@ -948,12 +944,12 @@ function ProbePanel({ g, c }: MapProps) {
         </p>
       </div>
       <div className="flex flex-wrap gap-2 phone:gap-1.5">
-        {actionsAt(c, g.campaign.cursor, true).map((a) => (
-          <ActionButton key={a.id} g={g} a={a} main hotkey="Space" />
+        {actionsAt(c, g.campaign.cursor, true).map((a, i) => (
+          <ActionButton key={a.id} g={g} a={a} first={!i} />
         ))}
-        <Button id="map-aim-off" onClick={() => g.campaign.aimProbe(false)}>
+        <KeyButton id="map-aim-off" g={g} act={g.campaign.putAway}>
           Keep it
-        </Button>
+        </KeyButton>
       </div>
     </>
   );
@@ -1363,9 +1359,9 @@ function BuildList({ g, c }: MapProps) {
     <>
       <div className="flex items-center justify-between gap-2">
         <h2 className="m-0 text-xl phone:text-md">Build ships</h2>
-        <Button id="map-build-done" onClick={() => g.campaign.showList(null)}>
+        <KeyButton id="map-build-done" g={g} act={g.campaign.putAway}>
           Done
-        </Button>
+        </KeyButton>
       </div>
       {/* (Two lines high whatever it says, and the rows and buttons below as large as they get: what is under the mouse stays there as the ark runs out.) */}
       <p className="m-0 min-h-[2.8em] text-sm opacity-75 phone:text-2xs">{buildText(g, c)}</p>
@@ -1594,9 +1590,9 @@ function ArkList({ g, c }: MapProps) {
     <>
       <div className="flex items-center justify-between gap-2">
         <h2 className="m-0 text-xl phone:text-md">The ark's mods</h2>
-        <Button id="map-ark-done" onClick={() => g.campaign.showList(null)}>
+        <KeyButton id="map-ark-done" g={g} act={g.campaign.putAway}>
           {choices.length ? 'Later' : 'Done'}
-        </Button>
+        </KeyButton>
       </div>
       <p className="m-0 text-sm opacity-75 phone:text-2xs">{slotsText(c)}</p>
       {said && (
@@ -1691,9 +1687,9 @@ function MarketPanel({ g, c }: MapProps) {
     <>
       <div className="flex items-center justify-between gap-2">
         <h2 className="m-0 text-xl phone:text-md">{place.name}</h2>
-        <Button id="map-market-done" onClick={() => g.campaign.showList(null)}>
+        <KeyButton id="map-market-done" g={g} act={g.campaign.putAway}>
           Done
-        </Button>
+        </KeyButton>
       </div>
       <p className="m-0 text-sm opacity-75 phone:text-2xs">{marketText(c)}</p>
       {/* (Room for two lines whether it says something or not, for the same reason.) */}
@@ -1816,9 +1812,9 @@ function TradePanel({ g, c }: MapProps) {
     <>
       <div className="flex items-center justify-between gap-2">
         <h2 className="m-0 text-xl phone:text-md">Trade ships</h2>
-        <Button id="map-trade-off" onClick={() => g.campaign.showList(null)}>
+        <KeyButton id="map-trade-off" g={g} act={g.campaign.putAway}>
           Keep mine
-        </Button>
+        </KeyButton>
       </div>
       <p className="m-0">{tradeText(c)}</p>
       <CardList className="m-0 flex-none list-none overflow-visible p-0">
@@ -1880,9 +1876,9 @@ function AcePanel({ g, c }: MapProps) {
     <>
       <div className="flex items-center justify-between gap-2">
         <h2 className="m-0 text-xl phone:text-md">★ {ship.name}</h2>
-        <Button id="map-ace-later" onClick={() => g.campaign.showList(null)}>
+        <KeyButton id="map-ace-later" g={g} act={g.campaign.putAway}>
           Later
-        </Button>
+        </KeyButton>
       </div>
       <div className="flex items-center gap-2.5">
         <ShipPicture g={g} s={g.shipById(ship.id)!} className="size-14 flex-none phone:size-10" />
@@ -1924,9 +1920,9 @@ function PickPanel({ g, c }: MapProps) {
         <h2 className="m-0 text-xl phone:text-md" style={{ color: faction.color }}>
           {faction.name}
         </h2>
-        <Button id="map-pick-later" onClick={() => g.campaign.showList(null)}>
+        <KeyButton id="map-pick-later" g={g} act={g.campaign.putAway}>
           Later
-        </Button>
+        </KeyButton>
       </div>
       {said && <p className="m-0 text-gold">{said}</p>}
       <p className="m-0 text-sm opacity-75 phone:text-2xs">{pickText(pick)}</p>
@@ -2073,9 +2069,9 @@ function ImproveList({ g, c }: MapProps) {
     <>
       <div className="flex items-center justify-between gap-2">
         <h2 className="m-0 text-xl phone:text-md">Improve a blueprint</h2>
-        <Button id="map-improve-later" onClick={() => g.campaign.showImprovements(null)}>
+        <KeyButton id="map-improve-later" g={g} act={g.campaign.putAway}>
           Later
-        </Button>
+        </KeyButton>
       </div>
       <p className="m-0 text-sm opacity-75 phone:text-2xs">
         Pick one of these, then the blueprint that gets it. Every ship of that kind has it from then on, those in your
@@ -2286,10 +2282,7 @@ const CampaignOver = ({ g }: GameProps) => (
  * And, held for a moment, opens a gate to leave the battle through.
  */
 export function ArkBar({ g }: GameProps) {
-  const {
-      world,
-      campaign: { arkKey, retreatKey },
-    } = g,
+  const { world, campaign } = g,
     help = g.campaign.mayAskArk ? g.setup?.help : undefined,
     open = !!help && g.campaign.help === 'asked',
     look = 'pointer-events-auto bg-space/60 px-3 py-1.5 phone:px-2.5 phone:text-sm';
@@ -2301,7 +2294,6 @@ export function ArkBar({ g }: GameProps) {
     turncoat: 'Turncoat',
     reserve: next ? `Send in ${next.name}` : world.leaving !== null ? 'Reserve stays home' : 'No reserve left',
   };
-  const letter = (code: string | undefined) => !g.touchUi && code && <small> ({keyLabel(code)})</small>;
   // (By touch there is no room for the name of the ship in reserve, and on a phone for no more than two words about it.)
   const reserve = next ? (
     'Reserve'
@@ -2323,13 +2315,13 @@ export function ArkBar({ g }: GameProps) {
         className={cx(look, 'phone:flex phone:max-w-full phone:px-1.5!')}
         aria-label={g.touchUi ? names[kind] : undefined}
         disabled={!hasHelp(g.campaign.left, kind) || !canHelp(world, kind)}
-        onClick={() => g.campaign.callArk(kind)}
+        onClick={campaign.calls[kind].run}
       >
         <span className="phone:truncate">{kind === 'reserve' && g.touchUi ? reserve : names[kind]}</span>
         {callsOf(g.campaign.left, kind) > 1 && (
           <span className="whitespace-pre"> ×{callsOf(g.campaign.left, kind)}</span>
         )}
-        {letter(g.campaign.helpKey(HELP_KINDS.indexOf(kind)))}
+        <KeyOf g={g} act={campaign.calls[kind]} />
       </Button>
     );
   // On a phone they are at the top edge, on both sides of the pause button, clear of the ships' boxes (`besideArk` in hud-ui.tsx keeps those narrow enough): one under the other where there is no room for two. Elsewhere all in a row.
@@ -2377,23 +2369,16 @@ export function ArkBar({ g }: GameProps) {
                 'phone:order-first phone:min-w-23' /* (as wide open as shut, and in the same place: a double tap calls nothing) */,
             )}
             aria-expanded={open}
-            onClick={() => g.campaign.askArk()}
+            onClick={campaign.callTheArk.run}
           >
             {open ? 'Not now' : 'Call the ark'}
-            {letter(arkKey)}
+            <KeyOf g={g} act={campaign.callTheArk} />
           </Button>
         )}
       </div>
       <div className={left}>
         {!open && g.campaign.mayRetreat && (
-          <HoldButton
-            g={g}
-            action="retreat"
-            hotkey={retreatKey && keyLabel(retreatKey)}
-            data-keep-clear
-            id="btn-retreat"
-            className={look}
-          >
+          <HoldButton g={g} action="retreat" data-keep-clear id="btn-retreat" className={look}>
             Retreat
           </HoldButton>
         )}

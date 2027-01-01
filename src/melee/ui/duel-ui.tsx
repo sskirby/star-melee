@@ -1,12 +1,11 @@
 // The screens of a duel and of the practice range (src/match/modes/duel.ts).
 
 import { othersName, TallyLine, tallyNews } from '../../ui/kit/between-ui.tsx';
-import { keyLabel } from '../../settings/key-letters.ts';
 import type { Game } from '../../app/main.ts';
 import type { ModeScreens, Result } from '../../ui/kit/mode-ui.ts';
 import { pickedShips, PlayerColumn, playersNews, SHIP_TAP_HINT } from '../../ui/kit/picker-ui.tsx';
 import { MeleeOptions, pickedSides } from './melee-ui.tsx';
-import { Button, cx } from '../../ui/kit/ui-kit.tsx';
+import { Button, cx, KeyButton, KeyOf } from '../../ui/kit/ui-kit.tsx';
 
 type GameProps = { g: Game };
 
@@ -21,7 +20,7 @@ function duelResult(g: Game): Result | null {
 
 /** On the practice range: fly another ship, in the order of the menu's list. By touch it is under the pause button, away from both thumbs. */
 export const PracticeBar = ({ g }: GameProps) => {
-  const { before, next } = g.practice.stepKeys,
+  const { shipBefore, shipNext } = g.practice,
     look = 'bg-space/60 px-3 py-1.5';
   return (
     <div
@@ -38,16 +37,17 @@ export const PracticeBar = ({ g }: GameProps) => {
       // (A click leaves no focus on them, or Space and Enter would press them in the fight.)
       onMouseDown={(e) => e.preventDefault()}
     >
-      <Button id="btn-ship-before" className={look} aria-label="Previous ship" onClick={() => g.practice.stepShip(-1)}>
-        ‹{!g.touchUi && <> Previous ship {before && <small>({keyLabel(before)})</small>}</>}
-      </Button>
+      <KeyButton id="btn-ship-before" className={look} aria-label="Previous ship" g={g} act={shipBefore}>
+        ‹{!g.touchUi && ' Previous ship'}
+      </KeyButton>
       {g.touchUi && (
         <span className="text-xs opacity-80" aria-hidden="true">
           Ship
         </span>
       )}
-      <Button id="btn-ship-next" className={look} aria-label="Next ship" onClick={() => g.practice.stepShip(1)}>
-        {!g.touchUi && <>Next ship {next && <small>({keyLabel(next)})</small>} </>}›
+      <Button id="btn-ship-next" className={look} aria-label="Next ship" onClick={shipNext.run}>
+        {!g.touchUi && 'Next ship'}
+        <KeyOf g={g} act={shipNext} /> ›
       </Button>
     </div>
   );

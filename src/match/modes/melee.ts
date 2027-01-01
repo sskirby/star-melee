@@ -10,6 +10,7 @@ import { isOut } from '../../sim/gates/gates.ts';
 import type { DuelResult } from '../../fight-setup/teams.ts';
 import { countEvent } from '../../telemetry/telemetry.ts';
 import type { PlayerKeys, ShipConfig } from '../../config/types.ts';
+import { act, type KeyUse } from '../screen-keys.ts';
 import { GameMode } from './mode.ts';
 import { DIALOG_GRACE_SECONDS } from '../online-room.ts';
 import { newSeed } from '../../maths/chance.ts';
@@ -136,10 +137,10 @@ export class MeleeMode extends GameMode {
     game.render();
   }
 
-  override fightKeys(): void {
-    const { game } = this,
-      enter = game.unlessFlown('Enter');
-    if (enter && this.maySkip && game.keys.consumeEnter()) this.skip();
+  readonly seeResult = act(() => this.skip());
+
+  override fightUses(): KeyUse[] {
+    return this.maySkip ? [{ key: this.game.unlessFlown('Enter'), act: this.seeResult }] : [];
   }
 
   /** (Online only the host knows whether they are still the same: it tells the others the score.) */

@@ -469,7 +469,7 @@ test('a new ship goes to who waits for one, and the list says so as it stays ope
   p.game.campaign.showList('ships');
   p.assertSays('map-panel', 'docks are free');
   buildFirst(p, c);
-  p.assertStarts('map-panel', `Build shipsDonePlan B flies the Iron Swarm now. You have ${c.state.metal} metal`);
+  p.assertStarts('map-panel', `Build shipsDone (Esc)Plan B flies the Iron Swarm now. You have ${c.state.metal} metal`);
 });
 
 test('a screen reader hears who flies a new ship', async () => {

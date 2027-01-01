@@ -4,7 +4,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { Game } from '../app/main.ts';
 import { KEY_LAYOUTS } from '../settings/key-layouts.ts';
-import { keyLabel } from '../settings/key-letters.ts';
 import { PlayerNameBox } from './kit/player-name-box.tsx';
 import { isRude } from '../leaderboard/rude-names.ts';
 import {
@@ -95,24 +94,27 @@ const Wrench = () => (
 const gearName = (g: Game): string => (tweaksOf(g) ? 'Settings, tweaks are on' : 'Settings');
 
 /** Beside the speaker on every screen but a fight and the campaign's map. It closes the page too. With a wrench, in gold, while the game is tweaked. */
-export const SettingsGear = ({ g }: GameProps) => (
-  <Button
-    id="btn-settings"
-    aria-label={gearName(g)}
-    title={g.settingsKey && !g.touchUi ? `${gearName(g)} (${keyLabel(g.settingsKey)})` : gearName(g)}
-    aria-pressed={g.sidePage === 'settings'}
-    className={cx(
-      'flex items-center bg-space/65 px-2.5 py-[5px]',
-      g.sidePage === 'settings' && 'border-gold text-gold',
-    )}
-    onClick={() => g.toggleSettings()}
-  >
-    <span className={cx('relative', tweaksOf(g) && 'text-gold')}>
-      <GearIcon className="size-5" />
-      {tweaksOf(g) && <Wrench />}
-    </span>
-  </Button>
-);
+export const SettingsGear = ({ g }: GameProps) => {
+  const key = g.acts.nameFor(g.acts.settings);
+  return (
+    <Button
+      id="btn-settings"
+      aria-label={gearName(g)}
+      title={`${gearName(g)}${key ? ` (${key})` : ''}`}
+      aria-pressed={g.sidePage === 'settings'}
+      className={cx(
+        'flex items-center bg-space/65 px-2.5 py-[5px]',
+        g.sidePage === 'settings' && 'border-gold text-gold',
+      )}
+      onClick={g.acts.settings.run}
+    >
+      <span className={cx('relative', tweaksOf(g) && 'text-gold')}>
+        <GearIcon className="size-5" />
+        {tweaksOf(g) && <Wrench />}
+      </span>
+    </Button>
+  );
+};
 
 /** Low enough for all of it to fit in the lowest window of a computer, and all but the tweaks on a phone. */
 const LOW = 'low:py-1 low:[&>h2]:mb-0 phone:[&>h2]:text-sm';

@@ -18,10 +18,13 @@ import {
   Button,
   Card,
   CardList,
+  COLUMN_BESIDE_CARDS,
   cx,
   Detail,
   Hint,
   HoldButton,
+  KeyButton,
+  KeyOf,
   Note,
   Overlay,
   Panel,
@@ -31,7 +34,6 @@ import {
   SwitchRow,
   Title,
   useKeysTakeFocus,
-  COLUMN_BESIDE_CARDS,
 } from '../../ui/kit/ui-kit.tsx';
 import { scrollToShow } from '../../ui/kit/ui-layout.ts';
 import { dayName } from '../../leaderboard/day.ts';
@@ -58,7 +60,8 @@ import type { Over } from '../../leaderboard/unsent-runs.ts';
 import type { GauntletMission, ShipConfig, UpgradeStats } from '../../config/types.ts';
 import { missionText, RunMap, stopColor, stopText } from './gauntlet-map-ui.tsx';
 import type { Game } from '../../app/main.ts';
-import { LeaveRun, runNote, Shortcut } from '../../ui/kit/between-ui.tsx';
+import type { Act } from '../../match/screen-keys.ts';
+import { LeaveRun, runNote } from '../../ui/kit/between-ui.tsx';
 import type { ModeScreens, Result } from '../../ui/kit/mode-ui.ts';
 import { LIST_HEIGHT, OpenSeats, pickNews, PlayerColumn, SHIP_TAP_HINT } from '../../ui/kit/picker-ui.tsx';
 import { RecordLine } from '../../ui/kit/ship-record-ui.tsx';
@@ -1207,7 +1210,7 @@ export function FlyThere({
   act,
   className,
   children = 'Fly there',
-}: GameProps & { run: GauntletRun | CoopRun; act: () => void; className?: string; children?: ReactNode }) {
+}: GameProps & { run: GauntletRun | CoopRun; act: Act; className?: string; children?: ReactNode }) {
   const press = useFreshPress(g);
   return (
     <Button
@@ -1215,9 +1218,10 @@ export function FlyThere({
       id="btn-fly"
       data-for={run.won}
       className={cx('phone:px-6 phone:py-1.5 phone:text-md', className)}
-      {...press(act)}
+      {...press(act.run)}
     >
-      {children} {!g.online?.gauntlet.mayCarryOn && <Shortcut g={g}>Enter</Shortcut>}
+      {children}
+      <KeyOf g={g} act={act} />
     </Button>
   );
 }
@@ -1259,7 +1263,6 @@ function GauntletBetween({ g }: GameProps) {
       g.render();
     }
   };
-  const fly = () => g.gauntlet.choose(g.gauntlet.choice);
   const [{ left, right }] = players,
     built = builtIn(run),
     onMap = run.ways.length > 0,
@@ -1284,7 +1287,7 @@ function GauntletBetween({ g }: GameProps) {
         )}
       />
       {onMap ? (
-        <Ways g={g} run={run} choice={g.gauntlet.choice} look={choose} fly={fly} />
+        <Ways g={g} run={run} choice={g.gauntlet.choice} look={choose} fly={g.gauntlet.flyThere.run} />
       ) : (
         <>
           {which && <p className="pick-count m-0 text-md font-bold phone:text-sm phone:leading-tight">{which}</p>}
@@ -1327,7 +1330,7 @@ function GauntletBetween({ g }: GameProps) {
             : 'Tap one.'
           : `${keyLabel(left)} and ${keyLabel(right)} choose, Enter confirms.`}
       </Hint>
-      <LeaveRun g={g} first={onMap && <FlyThere g={g} run={run} act={fly} />} />
+      <LeaveRun g={g} first={onMap && <FlyThere g={g} run={run} act={g.gauntlet.flyThere} />} />
     </Overlay>
   );
 }
@@ -1756,9 +1759,9 @@ const OpenSeat = ({ g, className }: GameProps & { className?: string }) => (
         Play online
       </Button>
     ) : (
-      <Button id="btn-add-player" ref={handOn} onClick={() => g.coop.setTogether(true)}>
-        Add player 2 <Shortcut g={g}>{keyLabel(g.config.controls.players[1].secondary)}</Shortcut>
-      </Button>
+      <KeyButton id="btn-add-player" ref={handOn} g={g} act={g.gauntlet.addPlayer}>
+        Add player 2
+      </KeyButton>
     )}
   </OpenSeats>
 );

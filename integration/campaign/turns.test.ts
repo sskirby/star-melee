@@ -235,7 +235,13 @@ test("holding the numpad's Enter ends the turn too, also after one that was let 
 for (const [what, open] of [
   ['the settings are opened', ({ game }: BareGame) => game.openSidePage('settings')],
   ['a probe is aimed', ({ game }: BareGame) => game.campaign.aimProbe(true)],
-  ['the improvements are shown', ({ game }: BareGame) => game.campaign.showImprovements('')],
+  [
+    'the improvements are shown',
+    ({ game }: BareGame) => {
+      game.campaign.run!.state.offers = [['engine']];
+      game.campaign.showImprovements('');
+    },
+  ],
 ] as const) {
   test(`a hold ends no turn once ${what}`, async () => {
     const { p, hold } = await byAPlanetAndAMine();

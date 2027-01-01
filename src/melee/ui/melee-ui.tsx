@@ -9,12 +9,12 @@ import { listed } from '../../maths/util.ts';
 import { lastFlown } from '../../sim/world/fleets.ts';
 import { PlayerNameBox } from '../../ui/kit/player-name-box.tsx';
 import { SKILL_NAMES, SKILLS } from '../../config/skill.ts';
-import { Button, cx, Panel, playerColor, SwitchButton, SwitchRow } from '../../ui/kit/ui-kit.tsx';
+import { Button, cx, KeyButton, Panel, playerColor, SwitchButton, SwitchRow } from '../../ui/kit/ui-kit.tsx';
 import { wardLost } from '../../sim/missions/ward.ts';
 import type { World } from '../../sim/world/world.ts';
 import type { Game } from '../../app/main.ts';
 import { ArenaOptions, arenaWord } from './arena-panel.tsx';
-import { Shortcut, TallyLine, tallyNews } from '../../ui/kit/between-ui.tsx';
+import { TallyLine, tallyNews } from '../../ui/kit/between-ui.tsx';
 import type { ModeScreens, Result } from '../../ui/kit/mode-ui.ts';
 import {
   OpenSeats,
@@ -425,9 +425,9 @@ export function OutNote({ g }: GameProps) {
             <span key={line}>{line}</span>
           ))}
           {g.melee.maySkip && (
-            <Button id="btn-skip-fight" onClick={() => g.melee.skip()}>
-              See the result {g.unlessFlown('Enter') && <Shortcut g={g}>Enter</Shortcut>}
-            </Button>
+            <KeyButton id="btn-skip-fight" g={g} act={g.melee.seeResult}>
+              See the result
+            </KeyButton>
           )}
         </>
       )}

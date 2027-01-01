@@ -72,6 +72,7 @@ import type {
   HazardLevel,
   Skill,
 } from '../config/types.ts';
+import type { Act } from './screen-keys.ts';
 import { chance, newSeed } from '../maths/chance.ts';
 import { readShipped } from '../config/shipped-config.ts';
 import { RANDOM_SHIP, SURPRISE } from '../config/reserved-ids.ts';
@@ -233,8 +234,14 @@ export abstract class MatchFlow {
   startsIn = -GO_SECONDS;
   /** Seconds counted down so far, less those that the fight had gone on for before: with its own clock, how long it is since the countdown started. */
   waited = 0;
-  /** What Esc, Enter or a button is being held for, and for how many seconds so far. `letGo`: Enter or a button was let go too early, so many seconds ago. */
-  hold: { action: HeldAction; by: 'Esc' | 'Enter' | 'key' | 'button'; seconds: number; letGo?: number } | null = null;
+  /** What Esc, Enter or a button is being held for, and for how many seconds so far. `letGo`: Enter or a button was let go too early, so many seconds ago. `tap`: what Esc does if it is let go at once. */
+  hold: {
+    action: HeldAction;
+    by: 'Esc' | 'Enter' | 'key' | 'button';
+    seconds: number;
+    letGo?: number;
+    tap?: Act;
+  } | null = null;
   /** How smoothly the match being played draws, reported when it ends (src/telemetry/telemetry.ts). Null in the menu's demo. */
   matchStats: MatchStats | null = null;
   /** What is being pressed in this world's fight, to watch it again. */

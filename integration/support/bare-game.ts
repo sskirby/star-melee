@@ -114,6 +114,18 @@ class Screen {
   }
 }
 
+/** Every key that does what a button is for stands on that button. */
+function assertKeysShown({ acts, touchUi }: RealGame, html: string): void {
+  if (touchUi) return;
+  const shown = words(html);
+  for (const { key, act, tap, noButton } of acts.now) {
+    const name = acts.nameFor(act);
+    if (noButton || !key || !name) continue;
+    const label = act.holds ? `(hold ${name})` : `(${name})`;
+    assert.ok(shown.includes(label) || (tap && shown.includes(`(${name})`)), `no button says ${label}: ${shown}`);
+  }
+}
+
 /** The game, and the players at it. */
 export class BareGame {
   readonly game: RealGame;
@@ -131,6 +143,7 @@ export class BareGame {
   /** Play this many frames of 1/60 s. */
   tick(frames = 1): void {
     for (let i = 0; i < frames; i++) this.game.tick(1 / 60);
+    assertKeysShown(this.game, this.screen.html);
   }
 
   /** Play frames until `done`, and fail if that takes more than `most`. */

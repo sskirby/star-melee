@@ -118,6 +118,7 @@ what makes something new, which lives with what it makes (`spawnProjectile(world
   - **A match option** is what to play next (a melee's sides, its hazards and special rule), picked on the menu and shared online (`src/melee/arena-choice.ts`, `src/melee/melee-seating.ts`).
   - **A tweak** changes the game's content and rules (ships, physics, costs, sounds): a field in `config/`, changed only in the tweaks editor, never on the Settings page.
     Online the host's count for everyone, but for `sound.json` and `net.json`, of which everyone keeps their own (what both need of the host's `net.json` comes with the start of a match: `pickTuning`).
+- **A key on a screen** (not one that flies), and the button that does the same: `ScreenKeys` (`src/app/screen-keys.ts`), by `src/match/screen-keys.ts`. The button's label then shows the key by itself.
 - **Watching a fight again** (the replay and the highlights): `Rewatch` in `src/app/rewatch.ts`, which `Game` has as `rewatch`.
 - **HUD:** what it is made of in `src/ui/hud-ui.tsx`, and what changes on it every frame in `src/ui/hud.ts`, which writes to the page itself.
 - **Campaign:** `Campaign` (`src/campaign/campaign.ts`) holds the state, the map and the fleet. What is about one subject is in a file of its own, as functions that

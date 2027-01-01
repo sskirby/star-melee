@@ -162,6 +162,11 @@ export class Keyboard {
     return code !== undefined && this.down.has(code);
   }
 
+  /** Was any key pressed since the last clearPressed()? */
+  get anyPressed(): boolean {
+    return this.pressed.size > 0;
+  }
+
   /** Was this key pressed since the last clearPressed()? Takes the press, so only one caller sees it. An unbound key (undefined) never is. */
   consume(code: string | undefined): boolean {
     if (code === undefined) return false;

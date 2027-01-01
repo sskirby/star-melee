@@ -46,7 +46,7 @@ test('to send a probe, the panel says how it flies and asks which way', async ()
   const { p } = await aiming();
   p.assertStarts('map-panel', 'Send a probeIt flies straight');
   p.assertSays('map-panel', '2 of 2 left. A new one takes 4 turns.');
-  assert.deepEqual(p.buttons('map-panel'), ['Send it this way (Space)', 'Keep it']);
+  assert.deepEqual(p.buttons('map-panel'), ['Send it this way (Space)', 'Keep it (Esc)']);
 });
 
 test('a screen reader hears how a probe flies, and which way it goes', async () => {

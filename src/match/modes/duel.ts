@@ -8,6 +8,7 @@ import { shipAfter, swapShip } from '../../sim/gates/gates.ts';
 import { shipUnder } from '../../melee/arena-choice.ts';
 import { reportedShip } from '../../telemetry/telemetry.ts';
 import type { ShipConfig } from '../../config/types.ts';
+import { act, type KeyUse } from '../screen-keys.ts';
 import { GameMode, type ModeId } from './mode.ts';
 import { RANDOM_SHIP } from '../../config/reserved-ids.ts';
 
@@ -103,11 +104,15 @@ export class PracticeMode extends DuelMode {
     return { before: free('KeyB'), next: free('KeyN') };
   }
 
-  override fightKeys(): void {
-    const { before, next } = this.stepKeys,
-      { keys } = this.game;
-    if (next && keys.consume(next)) this.stepShip(1);
-    if (before && keys.consume(before)) this.stepShip(-1);
+  readonly shipBefore = act(() => this.stepShip(-1));
+  readonly shipNext = act(() => this.stepShip(1));
+
+  override fightUses(): KeyUse[] {
+    const { before, next } = this.stepKeys;
+    return [
+      { key: next, act: this.shipNext },
+      { key: before, act: this.shipBefore },
+    ];
   }
 
   override startInfo(): Record<string, string> {

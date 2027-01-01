@@ -1,5 +1,5 @@
 // Watching the fight that is over again: its end, with the controls of the replay, or its best moments (src/replay/highlights.ts) before the result.
-// What a fight is played again from: src/replay/replay.ts. The keys for it are in Game (src/app/main.ts), the buttons in src/ui/ui.tsx.
+// What a fight is played again from: src/replay/replay.ts. The keys for it are in src/app/screen-keys.ts, the buttons in src/ui/ui.tsx.
 
 import { highlightsOf, type Highlight, type Moment } from '../replay/highlights.ts';
 import { Replay } from '../replay/replay.ts';

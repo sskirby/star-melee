@@ -26,7 +26,6 @@ import {
   othersName,
   PartedButtons,
   partedNote,
-  Shortcut,
   stopWaiting,
   waitingForThem,
   waitReason,
@@ -67,6 +66,8 @@ import {
   Float,
   Hint,
   HoldButton,
+  KeyButton,
+  KeyOf,
   Logo,
   makerColor,
   Note,
@@ -704,7 +705,6 @@ const NetWait = ({ g, className, row, leave }: GameProps & { className: string; 
         <HoldButton
           g={g}
           action="stopWaiting"
-          hotkey={g.sidePage ? undefined /* there Esc goes back */ : 'Esc'}
           id="btn-stop-waiting"
           className="pointer-events-auto text-md font-normal"
         >
@@ -720,9 +720,9 @@ const NetWait = ({ g, className, row, leave }: GameProps & { className: string; 
     </div>
     {g.waitMenu && (
       <div className="pointer-events-auto flex flex-wrap justify-center gap-3 text-md font-normal">
-        <Button id="btn-keep-waiting" selected={g.pauseChoice === 0} onClick={() => g.toggleWaitMenu()}>
-          Keep waiting <Shortcut g={g}>Esc</Shortcut>
-        </Button>
+        <KeyButton id="btn-keep-waiting" selected={g.pauseChoice === 0} g={g} act={g.acts.resume}>
+          Keep waiting
+        </KeyButton>
         <Button id="btn-wait-leave" selected={g.pauseChoice === 1} onClick={() => g.quitMatch()}>
           Leave online game
         </Button>
@@ -892,7 +892,8 @@ const SteadyLabel = ({ g, widest, children }: GameProps & { widest: string; chil
     )}
   >
     <span>
-      {children} <Shortcut g={g}>Enter</Shortcut>
+      {children}
+      <KeyOf g={g} act={g.acts.start} />
     </span>
   </span>
 );
@@ -1109,17 +1110,18 @@ function PauseMenu({ g }: GameProps) {
         )}
       </div>
       {!g.spectating && (
-        <Button
+        <KeyButton
           id="btn-resume"
           big
           className="disabled:opacity-50"
           disabled={g.online?.theirAway || !!g.online?.awaited /* not until they are back */}
           selected={g.pauseChoice === 0}
           onFocus={() => choose(0)}
-          onClick={() => g.togglePause()}
+          g={g}
+          act={g.acts.resume}
         >
-          Resume <Shortcut g={g}>Esc</Shortcut>
-        </Button>
+          Resume
+        </KeyButton>
       )}
       {/* (The full-screen button goes once pressed, and must not bring Quit under the finger.) */}
       <div className={g.touchUi ? 'grid min-h-9.5 grid-cols-[1fr_auto_1fr] items-center gap-3' : 'flex gap-3'}>
@@ -1216,14 +1218,15 @@ function Over({ g }: GameProps) {
           <>
             {/* (Always in view, as on a phone big teams are taller than the screen. Smaller in a narrow window, to stop short of the sound button, which lies over this row in a small one.) */}
             {again && (
-              <Button
+              <KeyButton
                 id="btn-rematch"
                 big
                 className="sticky bottom-0 z-1 max-[640px]:px-4 max-[640px]:text-md"
-                onClick={() => g.startMatch()}
+                g={g}
+                act={g.acts.start}
               >
-                {more(g)} <Shortcut g={g}>Enter</Shortcut>
-              </Button>
+                {more(g)}
+              </KeyButton>
             )}
           </>
         )
@@ -1241,26 +1244,26 @@ function Over({ g }: GameProps) {
       >
         {/* (One button, so that it keeps the focus when the other player changes the next match.) */}
         {!g.parted && !g.spectating && (
-          <Button
+          <KeyButton
             id="btn-menu"
             big={!again}
             className={again ? undefined : 'sticky bottom-0 z-1'}
-            onClick={() => g.showMenu()}
+            g={g}
+            act={g.acts.toMenu}
           >
-            {again ? back(g) : 'To the picker'} <Shortcut g={g}>{again ? 'Esc' : 'Enter'}</Shortcut>
-          </Button>
+            {again ? back(g) : 'To the picker'}
+          </KeyButton>
         )}
         <div className="flex flex-wrap justify-center gap-3 empty:hidden phone:gap-2">
           {g.rewatch.possible && (
-            <Button id="btn-replay" onClick={() => g.rewatch.watch()}>
-              Watch replay{lastFight && ` of ${lastFight}`}{' '}
-              {g.replayKey && <Shortcut g={g}>{keyLabel(g.replayKey)}</Shortcut>}
-            </Button>
+            <KeyButton id="btn-replay" g={g} act={g.acts.watchReplay}>
+              Watch replay{lastFight && ` of ${lastFight}`}
+            </KeyButton>
           )}
           {g.rewatch.hasHighlights && (
-            <Button id="btn-highlights" onClick={() => g.rewatch.watchHighlights()}>
-              Watch highlights {g.highlightsKey && <Shortcut g={g}>{keyLabel(g.highlightsKey)}</Shortcut>}
-            </Button>
+            <KeyButton id="btn-highlights" g={g} act={g.acts.watchHighlights}>
+              Watch highlights
+            </KeyButton>
           )}
         </div>
       </div>
@@ -1294,9 +1297,9 @@ function ReplayBar({ g }: GameProps) {
       >
         <span className="mr-1 font-bold tracking-wide text-gold uppercase max-[900px]:hidden">Replay</span>
         {/* (As wide with either word, or the timeline would shift under the pointer.) */}
-        <Button id="btn-replay-pause" className={g.touchUi ? 'min-w-18' : 'min-w-31'} onClick={() => g.rewatch.pause()}>
-          {r.paused ? 'Play' : 'Pause'} <Shortcut g={g}>Space</Shortcut>
-        </Button>
+        <KeyButton id="btn-replay-pause" className={g.touchUi ? 'min-w-18' : 'min-w-31'} g={g} act={g.acts.pauseReplay}>
+          {r.paused ? 'Play' : 'Pause'}
+        </KeyButton>
         {/* The whole fight, with where the replay is in it. HudUpdates (src/ui/hud.ts) moves it along. */}
         <div className="flex min-w-64 flex-1 items-center phone:min-w-56 gap-2 text-sm tabular-nums">
           <span id="replay-time">{clock(r.position * r.length)}</span>
@@ -1316,12 +1319,12 @@ function ReplayBar({ g }: GameProps) {
           />
           <span>{clock(r.length)}</span>
         </div>
-        <Button id="btn-replay-slow" aria-pressed={r.slow} selected={r.slow} onClick={() => g.rewatch.slow()}>
-          Half speed <Shortcut g={g}>H</Shortcut>
-        </Button>
-        <Button id="btn-replay-back" onClick={() => g.rewatch.end()}>
-          Back <Shortcut g={g}>Esc</Shortcut>
-        </Button>
+        <KeyButton id="btn-replay-slow" aria-pressed={r.slow} selected={r.slow} g={g} act={g.acts.slowReplay}>
+          Half speed
+        </KeyButton>
+        <KeyButton id="btn-replay-back" g={g} act={g.acts.endReplay}>
+          Back
+        </KeyButton>
       </div>
     </div>
   );
@@ -1375,9 +1378,9 @@ function Highlights({ g }: GameProps) {
             {settings().jokes && told?.line}
           </p>
         </div>
-        <Button id="btn-skip-highlights" className="shrink-0" onClick={() => g.rewatch.skip()}>
-          Skip <Shortcut g={g}>Enter</Shortcut>
-        </Button>
+        <KeyButton id="btn-skip-highlights" className="shrink-0" g={g} act={g.acts.skipHighlights}>
+          Skip
+        </KeyButton>
       </div>
     </div>
   );
@@ -1396,9 +1399,9 @@ function LoadingEditor({ g }: GameProps) {
   return (
     <Overlay id="tweaks-loading">
       <p>{LOADING_EDITOR}</p>
-      <Button autoFocus onClick={() => g.closeEditor()}>
-        Close <Shortcut g={g}>Esc</Shortcut>
-      </Button>
+      <KeyButton autoFocus g={g} act={g.acts.closeEditor}>
+        Close
+      </KeyButton>
     </Overlay>
   );
 }
@@ -1555,9 +1558,9 @@ function Online({ g }: GameProps) {
           {watchersNote(g)}
         </p>
       )}
-      <Button id="btn-online-cancel" onClick={() => g.leaveOnline()}>
-        Cancel <Shortcut g={g}>Esc</Shortcut>
-      </Button>
+      <KeyButton id="btn-online-cancel" g={g} act={g.acts.cancelOnline}>
+        Cancel
+      </KeyButton>
       {typing && <div className="h-full shrink-0" />}
     </Overlay>
   );
@@ -1568,7 +1571,7 @@ const LeaveButton = ({ g, className }: GameProps & { className: string }) => (
   <HoldButton
     g={g}
     action="hangUp"
-    atOnce={g.state === 'playing' || g.state === 'between' ? undefined : () => g.leaveOnline()}
+    atOnce={g.state === 'playing' || g.state === 'between' ? undefined : g.acts.hangUp}
     id="btn-leave"
     className={className}
   >
@@ -1631,7 +1634,8 @@ const CLICK_WAIT = 400;
  */
 function SoundToggle({ g, short }: GameProps & { short: boolean }) {
   const st = g.sound.status;
-  const muteKey = g.config.controls.mute && !g.touchUi ? ` (${keyLabel(g.config.controls.mute)})` : '';
+  const key = g.acts.nameFor(g.acts.mute),
+    muteKey = key ? ` (${key})` : '';
   // A press can let sound start before it lifts. The label, and so the size of this button and the place of the gear beside
   // it, stays until the press is over, or a click on either lands on whatever is behind where it was.
   const [pressed, setPressed] = useState(false);

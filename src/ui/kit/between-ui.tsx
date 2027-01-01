@@ -7,14 +7,10 @@ import type { OnlineSession } from '../../online/online.ts';
 import { TEAM_NAMES, TEAMS } from '../../sim/world/sides.ts';
 import { matchesIn } from '../../match/tally.ts';
 import type { Color } from '../../config/types.ts';
-import { Button, cx, HoldButton, Note } from './ui-kit.tsx';
+import { Button, cx, HoldButton, KeyButton, Note } from './ui-kit.tsx';
 import { listed } from '../../maths/util.ts';
 
 type GameProps = { g: Game };
-
-/** A button's keyboard shortcut, "(Enter)". Not on a touch screen, where there are no keys. */
-export const Shortcut = ({ g, children }: GameProps & { children: ReactNode }) =>
-  g.touchUi ? null : <small>({children})</small>;
 
 /** Online, what the other player of this fight, or either one to a spectator, calls themselves; '' if nothing, or if it is this one. */
 export const othersName = (g: Game, i: number): string => (i === g.you ? '' : g.fightNames[i]);
@@ -55,9 +51,9 @@ export const waitReason = (g: Game, short?: boolean): string =>
 /** Gauntlets, with the other player gone: this one flies on with a computer in their place. */
 export const CarryOn = ({ g, ...props }: GameProps & { className?: string; big?: boolean }) =>
   g.online?.gauntlet.mayCarryOn ? (
-    <Button id="btn-carry-on" {...props} onClick={() => g.online?.gauntlet.carryOn()}>
-      Carry on with a computer wingman {g.enterCarriesOn && <Shortcut g={g}>Enter</Shortcut>}
-    </Button>
+    <KeyButton id="btn-carry-on" {...props} g={g} act={g.acts.carryOn}>
+      Carry on with a computer wingman
+    </KeyButton>
   ) : null;
 
 /** What giving up on the other player comes to. */
@@ -74,7 +70,7 @@ export const waitingForThem = (o: OnlineSession): string =>
 /** What to do once the other side is gone: a host's room is open for someone else. `why`: say first that they are gone, and how. */
 export function PartedButtons({ g, why }: GameProps & { why?: boolean }) {
   const open = !!g.online?.waiting,
-    run = !!g.online?.gauntlet.mayCarryOn; // (then Enter does that)
+    run = !!g.online?.gauntlet.mayCarryOn;
   return (
     // Always in view, as on a phone big teams are taller than the screen (so it can stand over their lists).
     <div
@@ -84,28 +80,28 @@ export function PartedButtons({ g, why }: GameProps & { why?: boolean }) {
       <div className="flex flex-wrap items-center justify-center gap-3">
         <CarryOn g={g} big />
         {open && (
-          <Button id="btn-wait-next" big onClick={() => g.waitForNext()}>
-            Wait for someone else <Shortcut g={g}>Enter</Shortcut>
-          </Button>
+          <KeyButton id="btn-wait-next" big g={g} act={g.acts.waitForNext}>
+            Wait for someone else
+          </KeyButton>
         )}
         {g.parted?.rejoin && (
-          <Button id="btn-parted-rejoin" big onClick={() => g.rejoinParted()}>
-            Join again {!run && <Shortcut g={g}>Enter</Shortcut>}
-          </Button>
+          <KeyButton id="btn-parted-rejoin" big g={g} act={g.acts.rejoin}>
+            Join again
+          </KeyButton>
         )}
         {g.parted?.reload && (
           <Button id="btn-parted-reload" big onClick={() => location.reload()}>
             Reload
           </Button>
         )}
-        <Button
+        <KeyButton
           id="btn-parted-menu"
           big={!open && !run && !g.parted?.reload && !g.parted?.rejoin}
-          onClick={() => g.leaveParted()}
+          g={g}
+          act={g.acts.leaveParted}
         >
-          {run ? 'End the run' : 'Back to menu'}{' '}
-          <Shortcut g={g}>{open || run || g.parted?.rejoin ? 'Esc' : 'Enter'}</Shortcut>
-        </Button>
+          {run ? 'End the run' : 'Back to menu'}
+        </KeyButton>
       </div>
     </div>
   );
@@ -124,13 +120,13 @@ export function LeaveRun({ g, first }: GameProps & { first?: ReactNode }) {
       {o && <Note>{runNote(g)}</Note>}
       <CarryOn g={g} big />
       {o?.mayStopWaiting && (
-        <HoldButton g={g} action="stopWaiting" hotkey="Esc" id="btn-stop-waiting">
+        <HoldButton g={g} action="stopWaiting" id="btn-stop-waiting">
           {stopWaiting(g)}
         </HoldButton>
       )}
       <div className="flex flex-wrap items-center justify-center gap-3">
         {first}
-        <HoldButton g={g} action="leave" hotkey={o?.mayStopWaiting ? undefined : 'Esc'} id="btn-between-quit">
+        <HoldButton g={g} action="leave" id="btn-between-quit">
           {offlineOnline(g, 'End the run', 'Leave online game')}
         </HoldButton>
       </div>
