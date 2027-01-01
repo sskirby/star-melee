@@ -1,14 +1,12 @@
 // What the player reads of a convoy (src/campaign/campaign-words.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { headingText, holdText, optionText } from '../../../src/campaign/campaign-words.ts';
+import { headingText, optionText } from '../../../src/campaign/campaign-words.ts';
 import { hexDistance, hexesOf } from '../../../src/maths/hex.ts';
 import { there, beside, stoppedConvoy, modded } from './convoy.set-up.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { readJson } from '../../support/helpers.ts';
-import { until } from '../sim/arena.ts';
-import { fight, stop } from '../sim/missions/convoy.set-up.ts';
 import { arkAt } from './ark.set-up.ts';
 import { endFight, convoyOver } from './fight-result.set-up.ts';
 import { told, infoAt } from './words.set-up.ts';
@@ -31,17 +29,6 @@ test("a convoy that is headed for the hex where the ark is, or was, isn't said t
   assert.match(headingText(c, p), /^(empty|unexplored) space, /);
 });
 
-test('the text over the fight counts them, until it is over', () => {
-  const w = fight();
-  assert.equal(holdText(w), '3 transports to stop');
-  until(w, () => w.transports.length > 0);
-  stop(w);
-  assert.equal(holdText(w), '2 to stop, 1 stopped');
-  until(w, () => w.convoys[0].away === 1, 120);
-  assert.equal(holdText(w), '1 to stop, 1 stopped, 1 got away');
-  until(w, () => w.held, 120);
-  assert.equal(holdText(w), '');
-});
 const { transports } = kind.options[0].guards!.convoy!;
 
 /** A convoy that the ark sees from 3 rows away. */

@@ -1,7 +1,7 @@
-// What the player reads of a ship to protect (src/campaign/campaign-words.ts).
+// What the player reads of a ship to protect (src/campaign/fight-words.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fightHeadline } from '../../../src/campaign/campaign-words.ts';
+import { fightHeadline } from '../../../src/campaign/fight-words.ts';
 import { atIt } from './ward.set-up.ts';
 import { LOST, WON } from './fight-result.set-up.ts';
 

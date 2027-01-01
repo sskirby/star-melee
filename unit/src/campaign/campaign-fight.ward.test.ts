@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { campaignRules, type CampaignRules } from '../../../src/config/campaign-rules.ts';
 import { fightResultOf } from '../../../src/campaign/fight-result.ts';
-import { holdText } from '../../../src/campaign/campaign-words.ts';
+import { holdText } from '../../../src/campaign/fight-words.ts';
 import { hasFoes, questsOf } from '../../../src/campaign/quests.ts';
 import { incoming, wardLost } from '../../../src/sim/missions/ward.ts';
 import { loadConfig } from '../../../src/config/config.ts';

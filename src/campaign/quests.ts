@@ -20,7 +20,7 @@ import type {
   CampaignStep,
   FittedShip,
 } from '../config/types.ts';
-import { isSolid, gifts, speaksOfShip } from '../config/campaign-rules.ts';
+import { gifts, isOneKind, isSolid, speaksOfShip } from '../config/campaign-rules.ts';
 
 /** A quest that somebody calls for. */
 export interface Call {
@@ -179,11 +179,7 @@ const makesSense = (c: Campaign, card: CampaignQuest): boolean =>
 /** Does this card make sense by itself? If it speaks of a ship it has one, each of its steps is of one kind, and only a fight that one ship flies has rounds. */
 const isWhole = (card: CampaignQuest): boolean =>
   (card.ship !== undefined || !speaksOfShip(card)) &&
-  card.steps.every(
-    (s) =>
-      [s.go, s.track, s.give, s.fight, s.lend, s.hold, s.choose].filter(Boolean).length === 1 &&
-      (!s.fight?.rounds || s.fight.fly === 'first'),
-  );
+  card.steps.every((s) => isOneKind(s) && (!s.fight?.rounds || s.fight.fly === 'first'));
 
 /** Is there terrain for each step that needs some? For the first one, the nearest has to be as far as it says: any of it ends the step. */
 const hasTerrain = (c: Campaign, { steps }: CampaignQuest): boolean =>

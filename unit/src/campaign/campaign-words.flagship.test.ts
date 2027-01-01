@@ -3,11 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Campaign } from '../../../src/campaign/campaign.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
-import { holdText } from '../../../src/campaign/campaign-words.ts';
 import { loadConfig } from '../../../src/config/config.ts';
-import { damage } from '../../../src/sim/encounters/damage.ts';
 import { readJson } from '../../support/helpers.ts';
-import { facing } from '../sim/turn/flagship.set-up.ts';
 import { inFinalFight, ofFlagship, rebelsHeld, onYourSide } from './flagship.set-up.ts';
 
 const loaded = loadConfig(readJson),
@@ -20,12 +17,6 @@ const loaded = loadConfig(readJson),
 test("the map says that the flagship's shield holds until its escorts are gone", () => {
   const { text } = ofFlagship(inFinalFight().c);
   assert.ok(text.includes('shield holds until its escorts'), text);
-});
-
-test("the words over the fight don't speak of a shield once the escort is beaten", () => {
-  const { w, e } = facing({ escort: true });
-  damage(w, e, 1000);
-  assert.equal(holdText(w), 'Shield down: shoot it apart', 'before the flagship takes notice');
 });
 
 test("the map doesn't speak of a shield once the flagship has no escorts", () => {

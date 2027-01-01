@@ -63,7 +63,6 @@ export const TOO_LONG = [
   'e2e/ui/touch.spec.ts',
   'src/app/main.ts',
   'src/campaign/campaign.ts',
-  'src/campaign/campaign-words.ts',
   'src/campaign/ui/campaign-ui.tsx',
   'src/config/types.ts',
   'src/gauntlet/ui/gauntlet-ui.tsx',

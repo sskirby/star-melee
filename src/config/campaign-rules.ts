@@ -8,6 +8,7 @@ import type {
   CampaignPlace,
   CampaignQuest,
   CampaignStart,
+  CampaignStep,
   CampaignTerrain,
   Config,
 } from './types.ts';
@@ -80,6 +81,22 @@ export const gifts = ({ steps, gives }: CampaignQuest): CampaignGift[] => [
   gives ?? {},
   ...steps.flatMap((s) => s.choose?.map((e) => e.gives) ?? []),
 ];
+
+/** What there can be to do in a step of a quest. */
+type StepKind = Exclude<keyof CampaignStep, 'text'>;
+const STEP_KINDS: Readonly<Record<StepKind, true>> = {
+  go: true,
+  track: true,
+  give: true,
+  fight: true,
+  lend: true,
+  hold: true,
+  choose: true,
+};
+export const stepKinds = Object.keys(STEP_KINDS) as StepKind[];
+
+/** Is there one thing to do in this step, and no more? Otherwise its quest never comes up. */
+export const isOneKind = (step: CampaignStep): boolean => stepKinds.filter((kind) => step[kind]).length === 1;
 
 /** Does a quest need a ship to be about? */
 export const speaksOfShip = (card: CampaignQuest): boolean =>

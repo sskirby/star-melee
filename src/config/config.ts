@@ -1,7 +1,7 @@
 // Loads and checks every JSON file under config/, with the player's tweaks if the reader puts them on top
 // (tweakedReadJson, src/config/tweaks.ts), and fills in what a ship leaves out.
 
-import { deepMerge } from '../maths/util.ts';
+import { deepMerge, listed } from '../maths/util.ts';
 import { ABILITY_DEFAULTS, BURST_DEFAULTS, SHIP_DEFAULTS } from './config-defaults.ts';
 import {
   checkFile,
@@ -35,7 +35,16 @@ import type {
   ShipSignature,
 } from './types.ts';
 import { OWN_MISSIONS, SURPRISE } from './reserved-ids.ts';
-import { isSolid, wreckOf, captainsOption, isTrial, speaksOfShip, startsOf } from './campaign-rules.ts';
+import {
+  isOneKind,
+  isSolid,
+  wreckOf,
+  captainsOption,
+  isTrial,
+  speaksOfShip,
+  startsOf,
+  stepKinds,
+} from './campaign-rules.ts';
 
 /** A ship's JSON with every missing field filled in from the defaults. */
 export function normalizeShip(raw: unknown): ShipConfig {
@@ -636,8 +645,7 @@ function checkStep({ terrain: kinds }: CampaignConfig, step: CampaignStep, say: 
     say('.go.terrain', `is "${terrain}", which is not in terrain, so the quest never comes up`);
   if (lies?.blocks) say('.go.terrain', `is "${terrain}", which the ark can't enter`);
   if (lies?.drifts) say('.go.terrain', `is "${terrain}", which drifts away from where the map marks it`);
-  if ([step.go, step.track, step.give, step.fight, step.lend, step.hold, step.choose].filter(Boolean).length !== 1)
-    say('', 'needs one of go, track, give, fight, lend, hold and choose, so the quest never comes up');
+  if (!isOneKind(step)) say('', `needs one of ${listed(stepKinds)}, so the quest never comes up`);
   if (step.fight) checkQuestFight(step.fight, say);
 }
 

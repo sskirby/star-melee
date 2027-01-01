@@ -1,7 +1,8 @@
 // How a fight of the campaign ended, read off its world in one place: what the campaign settles its losses and gains by
-// (`Campaign.settle`), and what the headline of its result says (`fightHeadline` in src/campaign/campaign-words.ts).
+// (`Campaign.settle`), and what the headline of its result says (`fightHeadline` in src/campaign/fight-words.ts).
 
 import { returningCrew } from '../sim/gates/phoenix.ts';
+import { type TaskKind, taskKindOf } from '../sim/missions/tasks.ts';
 import { wardLost } from '../sim/missions/ward.ts';
 import type { FittedShip } from '../config/types.ts';
 import type { Ship } from '../sim/world/entities.ts';
@@ -109,17 +110,17 @@ const ownShipsGotAway = (world: World): boolean =>
   !world.held && world.ships.some((s, i) => s.side === 0 && s.flewOff && !isGuest(world.seats[i]));
 
 function taskResultOf(world: World): TaskResult {
-  const {
-    held,
-    towedBy,
-    convoys: [convoy],
-  } = world;
-  if (world.ward && held) return { kind: 'ward', safe: true };
-  if (wardLost(world)) return { kind: 'ward', safe: false };
-  if (towedBy !== null) return { kind: 'wreck', to: whoGotIt(towedBy) };
-  if (convoy) return { kind: 'convoy', stopped: convoy.caught, over: held };
-  return { kind: held ? 'lasted' : 'none' };
+  const kind = taskKindOf(world);
+  return (kind && TASK_RESULTS[kind](world)) ?? { kind: 'none' };
 }
+
+/** What became of each kind of task, or null if the fight was decided without it. */
+const TASK_RESULTS: Readonly<Record<TaskKind, (world: World) => TaskResult | null>> = {
+  ward: (world) => (world.held || wardLost(world) ? { kind: 'ward', safe: world.held } : null),
+  wreck: ({ towedBy }) => (towedBy === null ? null : { kind: 'wreck', to: whoGotIt(towedBy) }),
+  convoy: ({ convoys: [{ caught }], held }) => ({ kind: 'convoy', stopped: caught, over: held }),
+  holdOut: ({ held }) => (held ? { kind: 'lasted' } : null),
+};
 
 /** Who a wreck went to, by `World.towedBy`. */
 function whoGotIt(towedBy: number): Who {
