@@ -86,8 +86,10 @@ export function chargeHeading({ arena }: World, s: Ship, target: Moving): Radian
 function chargeLands(pilot: AIPilot, charging: Ship, ab: BuffAbility, enemy: Ship): boolean {
   const w = pilot.world,
     us = { ...charging },
-    them = { ...enemy },
-    theyFall = !pilot.isTransport(enemy) && !enemy.buff?.ab.ignoreGravity; // (a rock falls too, but hardly in this time)
+    { x, y, vx, vy, r } = enemy,
+    isShip = !pilot.isTransport(enemy),
+    them = isShip ? { ...enemy } : { x, y, vx, vy, r }, // (a tear slows only ships)
+    theyFall = isShip && !enemy.buff?.ab.ignoreGravity; // (a rock falls too, but hardly in this time)
   const turn = turnIn(times(us.cfg.turnRate, statMultiplier(us, 'turnMultiplier')), RAM_FORECAST_STEP),
     solid = w.solidBodies();
   for (let t = 0; t < ab.duration; t += RAM_FORECAST_STEP) {

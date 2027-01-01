@@ -3319,15 +3319,40 @@ test("the computer Basilica Dreadnought doesn't ram an enemy when the central bo
   assert.equal(think(at).secondary, true, 'were it not so big');
 });
 
-test('the computer Basilica Dreadnought rams the enemy itself, whatever its decoy does', () => {
+/** The Dreadnought faces a Red Marlin this far off, and its guns are for the decoy to its left. */
+function besideDecoy(distance: number): Scene {
   const at = scene(byId('basilica_dreadnought'), 'red_marlin'),
     { w, s, t } = at;
-  enemyAt(400)(at);
+  enemyAt(distance)(at);
   w.useAbility(t, 'secondary');
   w.arena.placeFrom(w.drones[0], s, fromDegrees(90), 250);
-  assert.equal(w.lureOf(s), w.drones[0], 'its guns are for the decoy');
-  const { left, right, thrust, secondary } = think(at);
+  assert.equal(w.lureOf(s), w.drones[0]);
+  return at;
+}
+
+test('the computer Basilica Dreadnought starts a ram at the enemy itself, not at its decoy', () => {
+  const { left, right, thrust, secondary } = think(besideDecoy(400));
   assert.deepEqual([left, right, thrust, secondary], [false, false, true, true]);
+});
+
+test('the computer Basilica Dreadnought keeps its prow on the enemy through a ram, not on its decoy', () => {
+  const at = besideDecoy(400);
+  at.s.buff = { ab: ability(at.s.cfg, 'secondary', 'buff'), t: 2 };
+  const { left, right, thrust } = think(at);
+  assert.deepEqual([left, right, thrust], [false, false, true]);
+});
+
+test('the computer Basilica Dreadnought does not ram an enemy too far off, though its decoy is near', () => {
+  assert.equal(think(besideDecoy(530)).secondary, false);
+});
+
+test('the computer Basilica Dreadnought rams an enemy that gets away too fast but for the tear that it is in', () => {
+  const fleeing = both(enemyAt(400, 30), enemyRising(250));
+  const torn: Setup = ({ w, s, t }) => {
+    w.zones.push({ x: t.x, y: t.y, vx: 0, vy: 0, radius: 400, pace: 0.2, owner: s } as World['zones'][number]);
+  };
+  assert.equal(steering(fleeing, 'basilica_dreadnought').secondary, false);
+  assert.equal(steering(both(fleeing, torn), 'basilica_dreadnought').secondary, true);
 });
 
 test('the computer Basilica Dreadnought starts no ram while it dodges a rock', () => {
