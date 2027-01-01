@@ -106,23 +106,7 @@ function wantShot(pilot: AIPilot, slot: Slot, ab: ProjectileAbility, sit: Situat
   const w = pilot.world,
     s = pilot.ship;
   const { enemy, distance } = sit;
-  const range = abilityRange(s, ab);
-  if (ab.holdCharge) {
-    const charge = s.holdCharge;
-    if (charge?.slot === slot) {
-      // Keep charging until it's worth it, then let go once lined up.
-      if (!enemy) return false;
-      const charged = charge.t / ab.holdCharge.maxTime;
-      return !(
-        charged >= CHARGED_ENOUGH &&
-        sit.aimedWithin(sit.hitTolerance(pilot.minimumAim.chargedShot, enemy.r)) &&
-        distance < range &&
-        !stoppedByShield(pilot, ab, sit)
-      );
-    }
-    if (s.heldShot[slot]) return false;
-    return affordable && !!enemy && distance < range * CHARGE_START_RANGES && sit.aimedWithin(CHARGE_START_AIM);
-  }
+  if (ab.holdCharge) return wantChargedShot(pilot, slot, ab, sit, affordable);
   if (ab.spawnAt === 'enemy') return affordable && !!enemy && distance < (ab.range ?? 0);
   if (ab.orbit) return affordable && !!enemy && distance < ORBIT_SHOT_DISTANCE;
   if (ab.explode?.hurtsOwner && enemy && distance < ab.explode.radius + s.r + OWN_BLAST_ROOM) return false; // too close to throw a nova
@@ -138,22 +122,48 @@ function wantShot(pilot: AIPilot, slot: Slot, ab: ProjectileAbility, sit: Situat
   if (ab.well?.coreRadius && distance < SINGULARITY_ROOM) return false; // it would pull us in as well
   if (ab.tether && s.tether) return false; // already hooked: save the energy
   if (ab.triggerRadius) return distance < MINE_DISTANCE;
-  if (goesAllRound(ab)) {
-    // A wide burst: fire when anything hostile is in its range.
-    return hostileWithin(pilot, range + WIDE_SHOT_MARGIN) || distance < range + enemy.r;
-  }
-  // A storm needn't hit: it is enough that it opens over the target.
-  const size = ab.zone ? enemy.r + ab.zone.radius * STORM_OPEN_SHARE : enemy.r,
-    off = ab.zone && sit.stormOff !== undefined ? sit.stormOff : shotOff(pilot, ab, sit);
-  const tolerance = ab.homing
-    ? HOMING_AIM
-    : sit.hitTolerance(pilot.minimumAim.shot, size) + toRadians(ab.spread ?? degrees(0)) * SPREAD_TOLERANCE_SHARE;
+  const range = abilityRange(s, ab);
+  // A wide burst: fire when anything hostile is in its range.
+  if (goesAllRound(ab)) return hostileWithin(pilot, range + WIDE_SHOT_MARGIN) || distance < range + enemy.r;
   if (hitsHarderSoon(pilot, distance) && s.energy < s.cfg.energy.max) return false; // the energy is worth more there, unless the battery is full
-  return (
-    distance < range &&
-    (within(off, tolerance) || (!!ab.aimsItself && enemy.cloak <= 0) || willTrip(pilot, ab, enemy)) &&
-    !bombsUs(pilot, ab, enemy)
-  );
+  return distance < range && wouldFindEnemy(pilot, ab, enemy, sit) && !bombsUs(pilot, ab, enemy);
+}
+
+/** Start to charge a shot that is fired when its key is let go, or go on charging it? */
+function wantChargedShot(
+  pilot: AIPilot,
+  slot: Slot,
+  ab: ProjectileAbility,
+  sit: Situation,
+  affordable: boolean,
+): boolean {
+  const s = pilot.ship,
+    { enemy, distance } = sit,
+    range = abilityRange(s, ab);
+  if (s.holdCharge?.slot === slot) return !!enemy && !worthLettingGo(pilot, ab, s.holdCharge.t, enemy, sit);
+  if (s.heldShot[slot]) return false;
+  return affordable && !!enemy && distance < range * CHARGE_START_RANGES && sit.aimedWithin(CHARGE_START_AIM);
+}
+
+/** Has this shot charged for long enough (`t` seconds so far), and would it hit the enemy? */
+const worthLettingGo = (pilot: AIPilot, ab: ProjectileAbility, t: number, enemy: Ship, sit: Situation): boolean =>
+  t / ab.holdCharge!.maxTime >= CHARGED_ENOUGH &&
+  sit.aimedWithin(sit.hitTolerance(pilot.minimumAim.chargedShot, enemy.r)) &&
+  sit.distance < abilityRange(pilot.ship, ab) &&
+  !stoppedByShield(pilot, ab, sit);
+
+/** Would this shot, fired now, get to the enemy, as far as our aim goes? */
+const wouldFindEnemy = (pilot: AIPilot, ab: ProjectileAbility, enemy: Ship, sit: Situation): boolean =>
+  within(shotOff(pilot, ab, sit), shotTolerance(pilot, ab, enemy, sit)) ||
+  (!!ab.aimsItself && enemy.cloak <= 0) ||
+  willTrip(pilot, ab, enemy);
+
+/** How far off the aim of this shot can be. */
+function shotTolerance(pilot: AIPilot, ab: ProjectileAbility, enemy: Ship, sit: Situation): number {
+  if (ab.homing) return HOMING_AIM;
+  // A storm needn't hit: it is enough that it opens over the target.
+  const size = ab.zone ? enemy.r + ab.zone.radius * STORM_OPEN_SHARE : enemy.r;
+  return sit.hitTolerance(pilot.minimumAim.shot, size) + toRadians(ab.spread ?? degrees(0)) * SPREAD_TOLERANCE_SHARE;
 }
 
 /**
@@ -168,14 +178,18 @@ export function reached(pilot: AIPilot, shot: Projectile, ab: ProjectileAbility,
   const near = ab.zone ? ab.zone.radius * STORM_OPEN_SHARE : BURST_DISTANCE;
   // (One that opens a well should hit: it does its damage then, and opens there anyway.)
   if (!ab.well && arena.distance(shot, target) <= near + target.r) return true;
-  // (Past it: as near as it will come, if both keep drifting as they do now.)
-  const past =
-    timeOfClosestApproach(arena.dx(shot, target), arena.dy(shot, target), target.vx - shot.vx, target.vy - shot.vy) <=
-    0;
+  const past = isPast(pilot, shot, target);
   // (Nor is a well past an enemy that draws away ahead of it: it would open on our own nose.)
   return ab.well
     ? past && !within(normAngle(arena.bearing(shot, target) - courseOf(shot)), QUARTER_TURN)
     : !!ab.zone && past;
+}
+
+/** Is this shot as near to its target as it will come, if both keep drifting as they do now? */
+function isPast({ world: { arena } }: AIPilot, shot: Moving, target: Moving): boolean {
+  const dx = arena.dx(shot, target),
+    dy = arena.dy(shot, target);
+  return timeOfClosestApproach(dx, dy, target.vx - shot.vx, target.vy - shot.vy) <= 0;
 }
 
 /** Does this pilot lead with this gun by itself, whatever its nose is turned for? Only at a level that leads exactly, and for a gun that has to be pointed. (A storm's lead is every level's: Situation.stormOff.) */
@@ -195,8 +209,9 @@ export function hasOwnLead(pilot: AIPilot, ab: Ability | undefined): ab is Proje
   );
 }
 
-/** How far this gun is from where it should point: from its own lead, as its shots may be slower or faster than those of the weapon that the nose is turned for, or else from that one's. */
+/** How far this gun is from where it should point: from its own lead, as its shots may be slower or faster than those of the weapon that the nose is turned for (a storm's: Situation.stormOff), or else from that one's. */
 function shotOff(pilot: AIPilot, ab: ProjectileAbility, sit: Situation): Radians {
+  if (ab.zone && sit.stormOff !== undefined) return sit.stormOff;
   return sit.target && hasOwnLead(pilot, ab) ? normAngle(pilot.leadFor(ab, sit.target) - pilot.ship.angle) : sit.aimOff;
 }
 
@@ -266,28 +281,68 @@ function thrownNow(pilot: AIPilot, ab: ProjectileAbility): Moving & { speed: num
  */
 export function bombsUs(pilot: AIPilot, ab: ProjectileAbility, enemy: Ship): boolean {
   if (!ab.explode?.hurtsOwner) return false;
-  const w = pilot.world,
-    s = pilot.ship,
-    { arena } = w;
-  const theirs = (b: { owner: Ship }) => b.owner.side !== s.side;
-  const canBeShot = ab.shootable || ab.stoppedByShots;
-  const shots = w.projectiles.filter(
+  const shots = shotsThatStop(pilot, ab);
+  // A shot that steers comes for us, so it crosses the bomb's path.
+  return shots.some(steers) || enemyCanShootDown(pilot, ab, enemy) || blastCatchesUs(pilot, ab, shots);
+}
+
+/** Can shots stop this bomb? (Beams destroy any.) */
+const canBeShot = (ab: ProjectileAbility): boolean => !!(ab.shootable || ab.stoppedByShots);
+
+/** The enemy shots that would stop this bomb, or set it off, if they met. */
+const shotsThatStop = ({ world, ship }: AIPilot, ab: ProjectileAbility): Projectile[] =>
+  world.projectiles.filter(
     (p) =>
       isLoose(p) &&
-      theirs(p) &&
-      (canBeShot || p.destroysProjectiles || (!ab.fuse && (p.shootable || p.stoppedByShots))),
+      p.owner.side !== ship.side &&
+      (canBeShot(ab) || p.destroysProjectiles || (!ab.fuse && (p.shootable || p.stoppedByShots))),
   );
-  // A shot that steers comes for us, so it crosses the bomb's path.
-  if (
-    shots.some(steers) ||
-    pilot
-      .visibleEnemies()
-      .some((e) => gunsBear(pilot, e, e === enemy ? undefined : arena.distance(s, e) - ab.explode!.radius, !canBeShot))
-  )
-    return true;
 
-  const bomb = thrownNow(pilot, ab);
-  const us = { x: s.x, y: s.y, vx: s.vx, vy: s.vy };
+/** Is there an enemy, this one or another near enough to where it would go off, that can shoot this bomb down? */
+function enemyCanShootDown(pilot: AIPilot, ab: ProjectileAbility, enemy: Ship): boolean {
+  const { arena } = pilot.world;
+  return pilot
+    .visibleEnemies()
+    .some((e) =>
+      gunsBear(pilot, e, e === enemy ? undefined : arena.distance(pilot.ship, e) - ab.explode!.radius, !canBeShot(ab)),
+    );
+}
+
+/** Something in the forecast of a bomb that would set it off: how near its middle, and for how many seconds yet. */
+interface Obstacle extends Moving {
+  speed?: number;
+  reach: number;
+  left: number;
+  falls: boolean;
+  ship: boolean;
+}
+
+/** Would this bomb go off near us, on the first of all there is in its way (these `shots` too), or at the end of its time? */
+function blastCatchesUs(pilot: AIPilot, ab: ProjectileAbility, shots: readonly Projectile[]): boolean {
+  const w = pilot.world,
+    s = pilot.ship;
+  const bomb = thrownNow(pilot, ab),
+    us = { x: s.x, y: s.y, vx: s.vx, vy: s.vy },
+    inTheWay = obstacles(pilot, ab, shots),
+    walls = w.walls.filter((wall) => wall.owner.side !== s.side);
+  const step = BOMB_FORECAST_STEP,
+    lookAhead = Math.min(shotLifetime(s, ab), BOMB_LOOK_AHEAD_MAX);
+  for (let t = 0, stopped = false; t < lookAhead && !stopped; t += step) {
+    stopped =
+      inTheWay.some((b) => t <= b.left && meetsSoon(pilot, bomb, b)) ||
+      walls.some((wall) => t <= wall.t && wallDist(w, wall, bomb) < ab.radius + SHOT_TOUCH_ROOM);
+    w.integrate(bomb, ab.gravity, step);
+    flyOn(w, us, true, step);
+    for (const b of inTheWay) {
+      if (b.ship) flyOn(w, b, b.falls, step);
+      else w.integrate(b, b.falls, step);
+    }
+  }
+  return w.arena.distance(bomb, us) < ab.explode!.radius + s.r + OWN_BLAST_ROOM;
+}
+
+/** All that this bomb could go off on, as it is now: bodies, these `shots` and clouds of flak, and unless it is on a timer, and flies on through those, enemies and rocks. */
+function obstacles({ world: w, ship: s }: AIPilot, ab: ProjectileAbility, shots: readonly Projectile[]): Obstacle[] {
   const drifting = (b: Moving & { speed?: number }, r: number, falls: boolean, left = Infinity, ship = false) => ({
     speed: b.speed,
     x: b.x,
@@ -299,40 +354,25 @@ export function bombsUs(pilot: AIPilot, ab: ProjectileAbility, enemy: Ship): boo
     left,
     ship,
   });
-  const inTheWay = [
+  return [
     ...w.solidBodies().map((b) => drifting(b, b.r, false, b.kind === 'well' ? b.t : Infinity)),
     ...shots.map((p) => drifting(p, p.r + SHOT_TOUCH_ROOM, p.gravity, p.lifetime ? p.lifetime - p.age : Infinity)),
-    ...w.zones.filter((z) => z.shredsShots && theirs(z)).map((z) => drifting(z, z.radius, false, z.t)),
-    // A bomb on a timer flies on through these.
+    ...w.zones.filter((z) => z.shredsShots && z.owner.side !== s.side).map((z) => drifting(z, z.radius, false, z.t)),
     ...(ab.fuse ? [] : w.hostileTargets(s)).map((b) =>
       drifting(b, b.r, b.kind === 'ship' || (b.kind === 'drone' && b.type === 'decoy'), Infinity, b.kind === 'ship'),
     ), // other drones fly
     ...(ab.fuse ? [] : w.solidAsteroids()).map((a) => drifting(a, a.r, true)),
   ];
-  const walls = w.walls.filter(theirs);
-  const step = BOMB_FORECAST_STEP;
-  /** Do they touch within the next step? (A fast shot can be past it by the end of one.) */
-  const meets = (b: (typeof inTheWay)[number], t: number) => {
-    if (t > b.left) return false;
-    const dx = arena.dx(bomb, b),
-      dy = arena.dy(bomb, b),
-      rvx = b.vx - bomb.vx,
-      rvy = b.vy - bomb.vy;
-    return separationAfter(dx, dy, rvx, rvy, clamp(timeOfClosestApproach(dx, dy, rvx, rvy), 0, step)) < b.reach;
-  };
-  const lookAhead = Math.min(shotLifetime(s, ab), BOMB_LOOK_AHEAD_MAX);
-  for (let t = 0, stopped = false; t < lookAhead && !stopped; t += step) {
-    stopped =
-      inTheWay.some((b) => meets(b, t)) ||
-      walls.some((wall) => t <= wall.t && wallDist(w, wall, bomb) < ab.radius + SHOT_TOUCH_ROOM);
-    w.integrate(bomb, ab.gravity, step);
-    flyOn(w, us, true, step);
-    for (const b of inTheWay) {
-      if (b.ship) flyOn(w, b, b.falls, step);
-      else w.integrate(b, b.falls, step);
-    }
-  }
-  return arena.distance(bomb, us) < ab.explode.radius + s.r + OWN_BLAST_ROOM;
+}
+
+/** Do they touch within the next step of the forecast? (A fast shot can be past it by the end of one.) */
+function meetsSoon({ world: { arena } }: AIPilot, bomb: Moving, b: Obstacle): boolean {
+  const dx = arena.dx(bomb, b),
+    dy = arena.dy(bomb, b),
+    rvx = b.vx - bomb.vx,
+    rvy = b.vy - bomb.vy;
+  const nearest = clamp(timeOfClosestApproach(dx, dy, rvx, rvy), 0, BOMB_FORECAST_STEP);
+  return separationAfter(dx, dy, rvx, rvy, nearest) < b.reach;
 }
 
 /** Can the enemy hit something coming from us without turning far? It can turn its guns that far (or its nose) in the time a bomb takes to get clear of us. With `distance`, only what reaches that far counts, and with `beamsOnly`, only beams, which destroy any shot. */

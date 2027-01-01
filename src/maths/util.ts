@@ -106,6 +106,9 @@ export function hashText(text: string): string {
   return (h >>> 0).toString(16);
 }
 
+/** So many of these, in words: "1 ship", "2 ships". Give the plural of a word that takes more than an s. */
+export const counted = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
+
 /** `n` out of `max`, as a whole percentage. */
 export const percent = (n: number, max: number): number => Math.round((100 * n) / max);
 

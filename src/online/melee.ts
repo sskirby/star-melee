@@ -297,15 +297,20 @@ export class MeleeRoom {
       return;
     }
     this.unseat(i);
-    if (seat.newer)
-      session.game.toast(
+    this.sayWhoLeft(name, !!seat.newer);
+    this.tell();
+    session.maybeStart(); // (as above)
+  }
+
+  private sayWhoLeft(name: string, newer: boolean): void {
+    const { game } = this.session;
+    if (newer)
+      game.toast(
         `Your copy of the game is older than ${name}'s, who can't play on with you. Reload the page for the latest version, then host again.`,
         30000,
         true,
       );
-    else session.game.toast(`${name} left.`);
-    this.tell();
-    session.maybeStart(); // (as above)
+    else game.toast(`${name} left.`);
   }
 
   // ------------------------------------------------------------ what players say
@@ -316,24 +321,11 @@ export class MeleeRoom {
       pick = this.crowd[i],
       { session } = this;
     switch (msg.type) {
-      case 'in': {
-        const { hostTicks } = session,
-          ship = this.flyers.indexOf(ch);
-        if (ship < 0 || !hostTicks) return true;
-        if (!hostTicks.isGone(ship)) hostTicks.receive(msg, ship);
-        // Their page plays again after all, though the match has long gone on without them.
-        else if (this.playing && !pick.away && performance.now() - this.seats[i].leftAt > GIVE_BACK_MS)
-          this.giveBack(i);
+      case 'in':
+        this.keysCame(ch, i, msg);
         return true;
-      }
       case 'resync':
-        if (!this.flyers.includes(ch)) {
-          if (ch !== session.link) return false; // (a spectator's)
-          if (session.hostTicks && this.playing) session.sendWorld(ch);
-          return true;
-        }
-        session.hostTicks?.receive(msg, this.flyers.indexOf(ch));
-        return true;
+        return this.askedForWorld(ch, msg);
       case 'pick':
         if (pick) this.picked(i, msg);
         return true;
@@ -343,22 +335,10 @@ export class MeleeRoom {
         this.tell();
         return true;
       case 'away':
-        if (!pick || typeof msg.away !== 'boolean') return true;
-        pick.away = msg.away;
-        if (this.playing) {
-          if (msg.away) this.flyFor(i);
-          else this.giveBack(i);
-        } else this.tell();
+        if (pick && typeof msg.away === 'boolean') this.playerAway(i, msg.away);
         return true;
       case 'ask-mode':
-        if (pick && !this.playing && (msg.mode === 'duel' || msg.mode === 'gauntlet')) session.game.setMode(msg.mode);
-        else if (pick && !this.playing && msg.mode === 'melee') {
-          const sides = MELEE_SIDES.find((s) => s === msg.sides);
-          if (sides) session.game.seating.setSides(sides);
-          else if (checkGoal(msg.goal)) session.game.seating.setGoal(msg.goal!);
-          else if (checkMission(session.game.config.missions, msg.mission))
-            session.game.seating.setMission(msg.mission!);
-        }
+        if (pick && !this.playing) this.askedForMode(msg);
         return true;
       case 'ask-fleet':
         if (pick && !this.playing) this.askedForFleet(i, msg);
@@ -372,6 +352,46 @@ export class MeleeRoom {
       default:
         return false;
     }
+  }
+
+  /** Keys for the ship that whoever is at the other end of `ch`, in seat i, flies in this match. */
+  private keysCame(ch: Channel, i: number, msg: Extract<Received, { type: 'in' }>): void {
+    const { hostTicks } = this.session,
+      ship = this.flyers.indexOf(ch);
+    if (ship < 0 || !hostTicks) return;
+    if (!hostTicks.isGone(ship)) hostTicks.receive(msg, ship);
+    // Their page plays again after all, though the match has long gone on without them.
+    else if (this.playing && !this.crowd[i].away && performance.now() - this.seats[i].leftAt > GIVE_BACK_MS)
+      this.giveBack(i);
+  }
+
+  /** Someone needs the world as it is. Returns false if that is for the session to see to. */
+  private askedForWorld(ch: Channel, msg: Extract<Received, { type: 'resync' }>): boolean {
+    const { session } = this;
+    if (this.flyers.includes(ch)) session.hostTicks?.receive(msg, this.flyers.indexOf(ch));
+    else if (ch !== session.link)
+      return false; // (a spectator's)
+    else if (session.hostTicks && this.playing) session.sendWorld(ch);
+    return true;
+  }
+
+  /** A player looks elsewhere, or is back. */
+  private playerAway(i: number, away: boolean): void {
+    this.crowd[i].away = away;
+    if (!this.playing) this.tell();
+    else if (away) this.flyFor(i);
+    else this.giveBack(i);
+  }
+
+  /** A player wants another mode, or other sides, another goal or another mission. */
+  private askedForMode({ mode, sides: asked, goal, mission }: Extract<Received, { type: 'ask-mode' }>): void {
+    const { game } = this.session;
+    if (mode === 'duel' || mode === 'gauntlet') game.setMode(mode);
+    if (mode !== 'melee') return;
+    const sides = MELEE_SIDES.find((s) => s === asked);
+    if (sides) game.seating.setSides(sides);
+    else if (checkGoal(goal)) game.seating.setGoal(goal!);
+    else if (checkMission(game.config.missions, mission)) game.seating.setMission(mission!);
   }
 
   /** A player wants something else for their team. One that the ships have changed for since they asked didn't mean these. */
@@ -432,17 +452,17 @@ export class MeleeRoom {
 
   /** Whether everyone is ready for a match, with a team that they may have. (The computers always are.) */
   get allReady(): boolean {
-    const g = this.session.game,
-      { ships, teams } = g.config,
-      here = new Set(this.everyone());
-    const fits = (i: number) => {
-      const { team, budget } = g.seating.fleetOf(i);
-      return teamFits(team, budget, ships, teams, g.seating.inTeams ? sideSizes(this.crowd)[this.crowd[i].side!] : 1);
-    };
-    return (
-      !this.tooFew &&
-      this.crowd.every((p, i) => (!p.human || (!!p.ready && (!i || here.has(this.seats[i].ch!)))) && fits(i))
-    );
+    const here = new Set(this.everyone()),
+      isReady = ({ human, ready }: PlayerPick, i: number) => !human || (!!ready && (!i || here.has(this.seats[i].ch!)));
+    return !this.tooFew && this.crowd.every((p, i) => isReady(p, i) && this.mayBring(i));
+  }
+
+  /** Whether player i's team, or the one they share, is within what it may cost. */
+  private mayBring(i: number): boolean {
+    const { config, seating } = this.session.game,
+      { team, budget } = seating.fleetOf(i),
+      players = seating.inTeams ? sideSizes(this.crowd)[this.crowd[i].side!] : 1;
+    return teamFits(team, budget, config.ships, config.teams, players);
   }
 
   /** Who flies each ship of the next match. */
@@ -525,7 +545,12 @@ export class MeleeRoom {
     for (let i = this.crowd.length - 1; i > 0; i--) if (this.crowd[i].human && !this.seats[i].ch) this.unseat(i);
     session.game.seating.crowd = this.crowd.map((p) => ({ ...p, lost: false })); // (the result still says for whom the computer flew)
     this.tell();
-    // Whoever came back to the match with another copy of the game can't play the next with us. Our hello tells their page so, which leaves.
+    this.greetOtherCopies();
+  }
+
+  /** Whoever came back to the match with another copy of the game can't play the next with us. Our hello tells their page so, which leaves. */
+  private greetOtherCopies(): void {
+    const { session } = this;
     for (const sp of session.spectators) {
       if (sp.release === undefined || !otherRelease(session.game.release, sp.release)) continue;
       const at = (sp.release as Partial<Release> | null)?.at,

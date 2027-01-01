@@ -2,7 +2,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { rollByWeight, type Rng } from '../../../src/maths/util.ts';
+import { counted, rollByWeight, type Rng } from '../../../src/maths/util.ts';
 
 /** A generator that rolls this number every time. */
 const rolling = (n: number) => (() => n) as Rng;
@@ -40,4 +40,11 @@ test('no items give nothing', () => {
     rollByWeight(rolling(0.5), [], () => 1),
     undefined,
   );
+});
+
+test('things are counted in words, with the right plural', () => {
+  assert.equal(counted(1, 'ship'), '1 ship');
+  assert.equal(counted(2, 'ship'), '2 ships');
+  assert.equal(counted(0, 'ship'), '0 ships');
+  assert.equal(counted(3, 'hex', 'hexes'), '3 hexes');
 });

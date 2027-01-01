@@ -9,13 +9,22 @@ import { Button, cx, KeyButton, KeyOf } from '../../ui/kit/ui-kit.tsx';
 
 type GameProps = { g: Game };
 
+/** Player w won. */
+function winnersTitle(g: Game, w: number): string {
+  if (w === g.you) return 'You win!';
+  return g.you === null || othersName(g, w) ? `${g.playerName(w)} wins!` : 'You lose';
+}
+
 function duelResult(g: Game): Result | null {
   const { world } = g,
     w = world?.winners()[0];
   if (!world || world.winner === null) return null;
   if (w === undefined) return { title: 'Mutual destruction', sub: 'Nobody made it home.' };
-  const title = w === g.you ? 'You win!' : g.you === null || othersName(g, w) ? `${g.playerName(w)} wins!` : 'You lose';
-  return { title, color: g.colors[w], sub: `${world.ships[w].cfg.name} with ${g.crewLeft[w]} crew left` };
+  return {
+    title: winnersTitle(g, w),
+    color: g.colors[w],
+    sub: `${world.ships[w].cfg.name} with ${g.crewLeft[w]} crew left`,
+  };
 }
 
 /** On the practice range: fly another ship, in the order of the menu's list. By touch it is under the pause button, away from both thumbs. */

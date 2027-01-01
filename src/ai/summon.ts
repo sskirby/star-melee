@@ -35,11 +35,14 @@ export const summon: AbilityRules<SummonAbility> = {
   want: (pilot, ab, { enemy, distance }, { affordable }) => {
     if (ab.drone === 'decoy') return affordable && (beingSought(pilot) || (!!enemy && distance < DECOY_ENEMY_DISTANCE));
     if (ab.drone === 'limpet' && !!enemy && !roomForLimpet(pilot, ab, enemy)) return false;
-    if (ab.drone === 'boarder' && ab.crewFromShip && ab.droneCrew * (ab.count ?? 1) > pilot.ship.crewMax * BIG_LAUNCH)
-      return false;
+    if (ab.drone === 'boarder' && ab.crewFromShip && isBigLaunch(pilot, ab)) return false;
     return affordable && !!enemy && distance < DRONE_LAUNCH_DISTANCE;
   },
 };
+
+/** Would this launch take too many of our crew? */
+const isBigLaunch = ({ ship }: AIPilot, { droneCrew, count }: SummonAbility): boolean =>
+  droneCrew * (count ?? 1) > ship.crewMax * BIG_LAUNCH;
 
 /** Is there room on this enemy for another limpet, once those that are on their way have landed? */
 function roomForLimpet(pilot: AIPilot, { limpet }: SummonAbility, enemy: Ship): boolean {

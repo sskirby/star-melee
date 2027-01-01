@@ -1,5 +1,6 @@
 // The menu's columns, where the players pick: a ship, or a budget and a team, and how well a computer flies.
 
+import { counted } from '../../maths/util.ts';
 import { useLayoutEffect, useRef, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import type { Fleet } from '../../melee/fleets.ts';
 import { isFunctionKey } from '../../settings/input.ts';
@@ -560,7 +561,7 @@ export function TeamPick({
         )}
         <span className="h-8 min-w-0 flex-1 text-xs opacity-70 phone:[display:none]">
           <RoomLine words={`${scoreText(teamScore(fleet.team, (id) => g.shipById(id)))} pts`} />
-          <RoomLine words={`${n} ship${n === 1 ? '' : 's'}`} />
+          <RoomLine words={counted(n, 'ship')} />
         </span>
         {draws && (
           <Button

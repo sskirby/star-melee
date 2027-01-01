@@ -2,7 +2,7 @@
 
 import { autoTargets } from '../sim/beam/targets.ts';
 import { degrees, toRadians } from '../maths/angles.ts';
-import type { Ship, Target } from '../sim/world/world.ts';
+import type { Projectile, Ship, Target } from '../sim/world/world.ts';
 import type { BeamAbility } from '../config/types.ts';
 import { beamHalfWidth } from '../sim/space/beam-shape.ts';
 import { isExposed, isLoose } from '../sim/world/bodies.ts';
@@ -31,40 +31,53 @@ export const beam: AbilityRules<BeamAbility> = {
 
 /** Fire a beam? */
 function wantBeam(pilot: AIPilot, ab: BeamAbility, sit: Situation, affordable: boolean): boolean {
-  const w = pilot.world,
-    s = pilot.ship;
-  const { enemy, target } = sit;
   if (ab.firesOnRelease) return wantHeldBeam(pilot, ab, sit, affordable);
-  if (ab.autoAim) {
-    // (Asteroids alone aren't worth the energy: one that we would hit is for avoidAsteroids, which fires only at one ahead.
-    // The one to keep off a ship that we protect is: that is our `enemy` then. A mine that would catch us in its blast isn't,
-    // nor is a platform that is nobody's: it fires at the enemy too.)
-    const targets = affordable
-      ? autoTargets(w, s, ab).filter(
-          (t) =>
-            (t.kind !== 'asteroid' || t.id === enemy?.id) &&
-            !(t.kind === 'platform' && isNeutral(t)) &&
-            !(t.kind === 'mine' && w.arena.distance(s, t) <= t.spec.blast + s.r) &&
-            !stopsOnSolidBody(w, s, t, ab.range, w.arena.bearing(s, t)),
-        )
-      : [];
-    // Beams for every shot cost the same for one as for ten, so they wait until a shot is about to hit, or is nearly close enough for its blast to.
-    // Not for a mine, which may never come nearer, nor with a drone about: either way, the shots in range keep them off the enemy.
-    if (ab.everyShot && targets[0]?.kind === 'projectile') {
-      const shots = targets.filter((t) => t.kind === 'projectile');
-      return (
-        incoming(pilot, EVERY_SHOT_WARNING, shots) ||
-        shots.some((p) => p.triggerRadius > 0) ||
-        w.drones.some((d) => isExposed(d) && d.owner.side !== s.side && w.arena.distance(s, d) - d.r <= ab.range)
-      );
-    }
-    return targets.length > 0;
-  }
-  if (!enemy || !target || !affordable) return false;
-  if (!hasSuperweaponEnergy(pilot, ab)) return false;
+  if (!affordable) return false;
+  const { enemy, target } = sit;
+  if (ab.autoAim) return wantAutoBeam(pilot, ab, enemy);
+  if (!enemy || !target || !hasSuperweaponEnergy(pilot, ab)) return false;
   if (wouldHit(pilot, ab, sit, target)) return true;
   // Lightning gets to it as well from a rock, a drone, a shot or the central body, which is no use while it is shielded.
-  return guardLeft(enemy) <= 0 && arcsOnTo(w, s, enemy, ab, s.angle, ab.width);
+  return guardLeft(enemy) <= 0 && arcsOnTo(pilot.world, pilot.ship, enemy, ab, pilot.ship.angle, ab.width);
+}
+
+/** Is what a beam that aims itself would go for worth its energy? */
+function wantAutoBeam(pilot: AIPilot, ab: BeamAbility, enemy: Ship | null): boolean {
+  const targets = worthwhileTargets(pilot, ab, enemy);
+  if (!ab.everyShot || targets[0]?.kind !== 'projectile') return targets.length > 0;
+  const shots = targets.filter((t) => t.kind === 'projectile');
+  return shotsCantWait(pilot, ab, shots);
+}
+
+/**
+ * What a beam that aims itself would hit now and is worth the energy. Asteroids aren't: one that we would hit is for avoidAsteroids, which
+ * fires only at one ahead. (The one to keep off a ship that we protect is: that is our `enemy` then.) A mine that would catch us
+ * in its blast isn't, nor is a platform that is nobody's: it fires at the enemy too.
+ */
+function worthwhileTargets(pilot: AIPilot, ab: BeamAbility, enemy: Ship | null): ReturnType<typeof autoTargets> {
+  const w = pilot.world,
+    s = pilot.ship;
+  return autoTargets(w, s, ab).filter(
+    (t) =>
+      (t.kind !== 'asteroid' || t.id === enemy?.id) &&
+      !(t.kind === 'platform' && isNeutral(t)) &&
+      !(t.kind === 'mine' && w.arena.distance(s, t) <= t.spec.blast + s.r) &&
+      !stopsOnSolidBody(w, s, t, ab.range, w.arena.bearing(s, t)),
+  );
+}
+
+/**
+ * Beams for every shot cost the same for one as for ten, so they wait until a shot is about to hit, or is nearly close enough for its blast to.
+ * Not for a mine, which may never come nearer, nor with a drone about: either way, the shots in range keep them off the enemy.
+ */
+function shotsCantWait(pilot: AIPilot, ab: BeamAbility, shots: readonly Projectile[]): boolean {
+  const w = pilot.world,
+    s = pilot.ship;
+  return (
+    incoming(pilot, EVERY_SHOT_WARNING, shots) ||
+    shots.some((p) => p.triggerRadius > 0) ||
+    w.drones.some((d) => isExposed(d) && d.owner.side !== s.side && w.arena.distance(s, d) - d.r <= ab.range)
+  );
 }
 
 /** A battery-draining superweapon waits for a full-ish battery. */

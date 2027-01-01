@@ -101,15 +101,6 @@ function shipFigures(
     score = scores / fights,
     opponents = opponent_scores / fights,
     predicted = winRateAgainst(ROSTER_LINE, score, opponents);
-  const off = 100 * (share - predicted),
-    sure = fights >= ENOUGH_FIGHTS && visits >= ENOUGH_SHIP_VISITS;
-  const verdict = !sure
-    ? 'not sure yet'
-    : Math.abs(off) < FAR_OFF
-      ? 'as its score says'
-      : off > 0
-        ? 'too strong'
-        : 'too weak';
   return {
     id,
     fights,
@@ -120,8 +111,15 @@ function shipFigures(
     score,
     opponents,
     predicted: 100 * predicted,
-    verdict,
+    verdict: shipVerdict(100 * (share - predicted), fights, visits),
   };
+}
+
+/** `off`: by how many points it wins more often than predicted. */
+function shipVerdict(off: number, fights: number, visits: number): ShipFigures['verdict'] {
+  if (fights < ENOUGH_FIGHTS || visits < ENOUGH_SHIP_VISITS) return 'not sure yet';
+  if (Math.abs(off) < FAR_OFF) return 'as its score says';
+  return off > 0 ? 'too strong' : 'too weak';
 }
 
 /** What is said of an option. */
@@ -275,26 +273,72 @@ function onlineFigures(totals: Totals, picked: Picked): Figures['online'] {
 }
 
 export function figuresOf(totals: Totals, picked: Picked): Figures {
-  const every = () => '',
-    visits = addUp(
-      totals.visits,
-      picked,
-      every,
-      'visits',
-      'played',
-      'browser_matches',
-      'started',
-      'finished',
-      'again',
-    ).get('') ?? { visits: 0, played: 0, browser_matches: 0, started: 0, finished: 0, again: 0 };
-  const modes = [
-    ...addUp(totals.modes, picked, (m) => (m.mode === 'melee' ? m.melee_sides : m.mode), 'matches', 'seconds'),
-  ];
-  const ships = [
+  const visits = visitSums(totals, picked),
+    modes = modeSums(totals, picked),
+    ships = allShipFigures(totals, picked);
+  return {
+    visits: visits.visits,
+    matches: modes.reduce((sum, [, m]) => sum + m.matches, 0),
+    hours: inHours(modes.reduce((sum, [, m]) => sum + m.seconds, 0)),
+    fightsBetweenPeople: ships.reduce((sum, s) => sum + s.fights, 0) / 2, // (each fight is counted for both its ships)
+    ships: ships.sort(furthestOffFirst),
+    modes: hoursByMode(modes),
+    days: lastDays(totals, picked),
+    options: optionsToActOnFirst(totals, picked, visits),
+    steps: stepsOf(visits),
+    online: onlineFigures(totals, picked),
+    specials: unusedSpecials(totals, picked),
+  };
+}
+
+type VisitSums = Record<'visits' | 'played' | 'browser_matches' | 'started' | 'finished' | 'again', number>;
+type ModeSums = [mode: string, sums: Record<'matches' | 'seconds', number>][];
+
+const inHours = (seconds: number): number => seconds / 3600;
+
+function visitSums(totals: Totals, picked: Picked): VisitSums {
+  const every = () => '';
+  return (
+    addUp(totals.visits, picked, every, 'visits', 'played', 'browser_matches', 'started', 'finished', 'again').get(
+      '',
+    ) ?? { visits: 0, played: 0, browser_matches: 0, started: 0, finished: 0, again: 0 }
+  );
+}
+
+/** The matches and time of each mode, a melee's by how its sides are made up. */
+function modeSums(totals: Totals, picked: Picked): ModeSums {
+  return [...addUp(totals.modes, picked, (m) => (m.mode === 'melee' ? m.melee_sides : m.mode), 'matches', 'seconds')];
+}
+
+/** The modes by the time spent in them, the most first. */
+const hoursByMode = (modes: ModeSums): Figures['modes'] =>
+  modes
+    .map(([id, m]) => ({ label: MODE_LABELS[id] ?? id, hours: inHours(m.seconds) }))
+    .sort((a, b) => b.hours - a.hours);
+
+function allShipFigures(totals: Totals, picked: Picked): ShipFigures[] {
+  return [
     ...addUp(totals.ships, picked, (s) => s.ship_id, 'fights', 'won', 'drawn', 'scores', 'opponent_scores', 'visits'),
   ].map(([id, sums]) => shipFigures(id, sums));
+}
+
+/** Those that can be judged before those that can't, and among each the furthest from what their score predicts. */
+const furthestOffFirst = (a: ShipFigures, b: ShipFigures): number =>
+  Number(a.verdict === 'not sure yet') - Number(b.verdict === 'not sure yet') ||
+  Math.abs(b.won - b.predicted) - Math.abs(a.won - a.predicted);
+
+/** The visits of each of the last days, up to the day the totals were counted on. */
+function lastDays(totals: Totals, picked: Picked): Figures['days'] {
   const days = addUp(totals.days, picked, (d) => String(d.day), 'visits'),
     today = Math.floor(totals.counted_at / (24 * 60 * 60_000));
+  return Array.from({ length: DAYS }, (_, i) => today - DAYS + 1 + i).map((day) => ({
+    day,
+    visits: days.get(String(day))?.visits ?? 0,
+  }));
+}
+
+/** The verdicts of the options and settings, those to act on first. */
+function optionsToActOnFirst(totals: Totals, picked: Picked, visits: VisitSums): OptionFigures[] {
   const could = addUp(totals.options, picked, (o) => o.option, 'visits', 'changed'),
     values = addUp(totals.values, picked, (v) => `${v.option}=${v.value}`, 'matches');
   const valuesOf = (option: string) =>
@@ -323,38 +367,24 @@ export function figuresOf(totals: Totals, picked: Picked): Figures {
       valuesOf(`setting.${name}`),
     ),
   );
-  return {
-    visits: visits.visits,
-    matches: modes.reduce((sum, [, m]) => sum + m.matches, 0),
-    hours: modes.reduce((sum, [, m]) => sum + m.seconds, 0) / 3600,
-    fightsBetweenPeople: ships.reduce((sum, s) => sum + s.fights, 0) / 2,
-    ships: ships.sort(
-      (a, b) =>
-        Number(a.verdict === 'not sure yet') - Number(b.verdict === 'not sure yet') ||
-        Math.abs(b.won - b.predicted) - Math.abs(a.won - a.predicted),
-    ),
-    modes: modes
-      .map(([id, m]) => ({ label: MODE_LABELS[id] ?? id, hours: m.seconds / 3600 }))
-      .sort((a, b) => b.hours - a.hours),
-    days: Array.from({ length: DAYS }, (_, i) => today - DAYS + 1 + i).map((day) => ({
-      day,
-      visits: days.get(String(day))?.visits ?? 0,
-    })),
-    options: [...options, ...settings].sort(
-      (a, b) => FIRST.indexOf(a.verdict) - FIRST.indexOf(b.verdict) || a.changed - b.changed || b.visits - a.visits,
-    ),
-    steps: [
-      { label: 'Opened the page', visits: visits.visits },
-      { label: 'Started a match', visits: visits.started },
-      { label: 'Finished one', visits: visits.finished },
-      { label: 'Started another', visits: visits.again },
-    ],
-    online: onlineFigures(totals, picked),
-    specials: [...addUp(totals.specials, picked, (s) => s.ship_id, 'fights', 'unused')]
-      .filter(([, s]) => s.fights >= ENOUGH_SPECIAL_FIGHTS)
-      .map(([id, { fights, unused }]) => ({ id, fights, unused: (100 * unused) / fights }))
-      .sort((a, b) => b.unused - a.unused),
-  };
+  return [...options, ...settings].sort(
+    (a, b) => FIRST.indexOf(a.verdict) - FIRST.indexOf(b.verdict) || a.changed - b.changed || b.visits - a.visits,
+  );
+}
+
+/** How far the visits got. */
+const stepsOf = ({ visits, started, finished, again }: VisitSums): Figures['steps'] => [
+  { label: 'Opened the page', visits },
+  { label: 'Started a match', visits: started },
+  { label: 'Finished one', visits: finished },
+  { label: 'Started another', visits: again },
+];
+
+function unusedSpecials(totals: Totals, picked: Picked): Figures['specials'] {
+  return [...addUp(totals.specials, picked, (s) => s.ship_id, 'fights', 'unused')]
+    .filter(([, s]) => s.fights >= ENOUGH_SPECIAL_FIGHTS)
+    .map(([id, { fights, unused }]) => ({ id, fights, unused: (100 * unused) / fights }))
+    .sort((a, b) => b.unused - a.unused);
 }
 
 /** The balance versions that can be picked, the newest first. */

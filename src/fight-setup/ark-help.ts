@@ -1,7 +1,7 @@
 // The ark's help in a battle of the campaign, when it is called: a repair crate, a volley across the arena, a ship of the
 // reserve that comes in early, or codes that turn an enemy ship. A call is no key of a ship's, so a recording keeps it by itself (Recording.call, src/replay/replay.ts).
 
-import { HALF_TURN, normAngle, QUARTER_TURN, turned } from '../maths/angles.ts';
+import { HALF_TURN, normAngle, QUARTER_TURN, turned, type Radians } from '../maths/angles.ts';
 import { spawnProjectile } from '../sim/projectile/projectile.ts';
 import { orbitVelocity } from '../sim/world/bodies.ts';
 import { lastFlown, partnersOf, shipsToCome } from '../sim/world/fleets.ts';
@@ -10,7 +10,7 @@ import { turnCoat, turncoatSeat } from '../sim/gates/turncoat.ts';
 import { cos, sin } from '../maths/trig.ts';
 import type { World } from '../sim/world/world.ts';
 import type { EveryField, PowerUp, Ship, Transport } from '../sim/world/entities.ts';
-import type { Point } from '../sim/space/motion.ts';
+import { pointAheadAndLeft, type Point } from '../sim/space/motion.ts';
 import type { CampaignHelp, ShipConfig } from '../config/types.ts';
 
 /** What the ark can do, in the order of its keys. */
@@ -199,30 +199,16 @@ function crateVelocity(world: World, s: Ship, at: Point): { vx: number; vy: numb
 }
 
 /** Rows of shells from behind the ship, side by side, all headed the way of its nearest enemy. */
-function sendVolley(
-  world: World,
-  s: Ship,
-  { rows, shells, spacing, behind, damage, speed, seconds, radius, color }: CampaignHelp['volley'],
-): void {
-  const { arena, centralBody } = world,
-    way = arena.bearing(s, target(world, s)!),
-    ahead = { x: cos(way), y: sin(way) };
-  // The central body, if it is behind the ship: how far back, and how far aside.
-  const bx = arena.dx(s, centralBody),
-    by = arena.dy(s, centralBody),
-    bodyBack = -(bx * ahead.x + by * ahead.y),
-    bodyAside = by * ahead.x - bx * ahead.y;
+function sendVolley(world: World, s: Ship, volley: CampaignHelp['volley']): void {
+  const way = world.arena.bearing(s, target(world, s)!),
+    { rows, shells, spacing, behind, damage, speed, seconds, radius, color } = volley;
   for (let row = 0; row < rows; row++) {
     for (let i = 0; i < shells; i++) {
       // (Each row fills the gaps of the one before.)
       const aside = (i - (shells - 1) / 2 + (row % 2) / 2) * spacing,
-        room = centralBody.r + radius + 1,
-        off = Math.abs(aside - bodyAside);
-      // (One with the central body in its way to the ship starts on this side of that.)
-      const back = Math.min(behind + row * spacing, furthestBack(bodyBack, off, room));
+        back = Math.min(behind + row * spacing, furthestBack(world, s, way, aside, radius));
       spawnProjectile(world, s, {
-        x: s.x - ahead.x * back - ahead.y * aside,
-        y: s.y - ahead.y * back + ahead.x * aside,
+        ...pointAheadAndLeft(s, way, -back, aside),
         angle: way,
         speed,
         noFriendly: true,
@@ -234,8 +220,16 @@ function sendVolley(
 }
 
 /**
- * How far behind the ship a shell can start at most, with the central body `bodyBack` behind the ship: this side of it,
- * if the shell would pass its middle `off` to the side, nearer than the `room` it needs.
+ * How far behind the ship a shell of this radius can start at most, this far to the left of it, all headed this `way`: on this side of
+ * the central body, if that is behind the ship and in the way of the shell.
  */
-const furthestBack = (bodyBack: number, off: number, room: number): number =>
-  bodyBack > 0 && off < room ? Math.max(0, bodyBack - Math.sqrt(room * room - off * off)) : Infinity;
+function furthestBack({ arena, centralBody }: World, s: Ship, way: Radians, aside: number, radius: number): number {
+  const aheadX = cos(way),
+    aheadY = sin(way),
+    bx = arena.dx(s, centralBody),
+    by = arena.dy(s, centralBody);
+  const bodyBack = -(bx * aheadX + by * aheadY),
+    off = Math.abs(aside - (by * aheadX - bx * aheadY)),
+    room = centralBody.r + radius + 1;
+  return bodyBack > 0 && off < room ? Math.max(0, bodyBack - Math.sqrt(room * room - off * off)) : Infinity;
+}

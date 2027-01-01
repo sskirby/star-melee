@@ -1,9 +1,9 @@
 // What the computer pilot sees coming at its ship: shots, bombs, drones and beams.
 
 import { autoTargets } from '../sim/beam/targets.ts';
-import { angularRadius, degrees, fromDegrees, normAngle, toRadians, within } from '../maths/angles.ts';
+import { angularRadius, degrees, fromDegrees, normAngle, toRadians, within, type Radians } from '../maths/angles.ts';
 import type { Ship, Projectile } from '../sim/world/world.ts';
-import type { BeamAbility, ChannelAbility } from '../config/types.ts';
+import type { BeamAbility, ChannelAbility, Slot } from '../config/types.ts';
 import { beamHalfWidth } from '../sim/space/beam-shape.ts';
 import { courseOf, separationAfter, speedOf, speedToward, timeOfClosestApproach } from '../sim/space/motion.ts';
 import { isPowered } from '../sim/abilities/use.ts';
@@ -99,22 +99,39 @@ function beamOf(pilot: AIPilot, enemy: Ship): boolean {
   return (['primary', 'secondary'] as const).some((slot) => {
     const beam = enemy.cfg[slot];
     if (!isBeam(beam) && !burns(beam)) return false;
-    const held = isBeam(beam) && beam.firesOnRelease; // it waits for a clear shot
-    const hidden = (held || enemy.charging?.ab !== beam) && behindSolidBody(w, enemy, s, beam.range); // (one that is charging may come round the central body before it fires)
-    const touches =
-      !hidden &&
-      distance <= enemy.r + beam.range + s.r &&
-      beamBears(pilot, enemy, beam, distance) &&
-      ((isBeam(beam) && beam.pierces) || !behindAShip(pilot, enemy, distance)); // it starts at the enemy's nose
-    // (Lightning can also get to us from whatever it hits first.)
-    if (!touches && !(isBeam(beam) && lightningFinds(pilot, enemy, beam))) return false;
-    if (held) return enemy.charging?.ab === beam && enemy.charging.t <= HELD_BEAM_WARNING;
-    if (enemy.charging?.ab === beam) return true;
-    if (enemy.sweep?.ab === beam && !enemy.sweep.hit.has(s.id)) return true; // it hits each ship once, but the next sweep may follow at once
-    if (enemy.status.shutdown > BEAM_THREAT_TIME || (beam.type === 'beam' && (enemy.spool || enemy.charging)))
-      return false;
-    return isPowered(w, enemy, slot) && enemy.cd[slot] <= BEAM_THREAT_TIME;
+    const reachesUs =
+      touchesUs(pilot, enemy, beam, distance) ||
+      // (Lightning can also get to us from whatever it hits first.)
+      (isBeam(beam) && lightningFinds(pilot, enemy, beam));
+    return reachesUs && firesAnyMoment(pilot, enemy, slot, beam);
   });
+}
+
+/** Does this beam wait for a clear shot, once it is charged? */
+const isHeldBeam = (beam: BeamAbility | ChannelAbility): boolean => isBeam(beam) && beam.firesOnRelease;
+
+/** Would this beam of an enemy this far off, fired now, get to us by itself, with nothing in between? */
+function touchesUs(pilot: AIPilot, enemy: Ship, beam: BeamAbility | ChannelAbility, distance: number): boolean {
+  const s = pilot.ship;
+  // (One that is charging may come round the central body before it fires.)
+  const comesRound = !isHeldBeam(beam) && enemy.charging?.ab === beam;
+  return (
+    (comesRound || !behindSolidBody(pilot.world, enemy, s, beam.range)) &&
+    distance <= enemy.r + beam.range + s.r &&
+    beamBears(pilot, enemy, beam, distance) &&
+    ((isBeam(beam) && beam.pierces) || !behindAShip(pilot, enemy, distance)) // it starts at the enemy's nose
+  );
+}
+
+/** Is the enemy firing this beam already, or about to, or could it at once? */
+function firesAnyMoment(pilot: AIPilot, enemy: Ship, slot: Slot, beam: BeamAbility | ChannelAbility): boolean {
+  const charges = enemy.charging?.ab === beam;
+  if (isHeldBeam(beam)) return charges && enemy.charging!.t <= HELD_BEAM_WARNING;
+  if (charges) return true;
+  if (enemy.sweep?.ab === beam && !enemy.sweep.hit.has(pilot.ship.id)) return true; // it hits each ship once, but the next sweep may follow at once
+  if (enemy.status.shutdown > BEAM_THREAT_TIME || (beam.type === 'beam' && (enemy.spool || enemy.charging)))
+    return false;
+  return isPowered(pilot.world, enemy, slot) && enemy.cd[slot] <= BEAM_THREAT_TIME;
 }
 
 /** Does another ship, which its beams don't pass through, cover the whole of ours, as this enemy sees us? */
@@ -157,10 +174,8 @@ function lightningFinds(pilot: AIPilot, enemy: Ship, beam: BeamAbility): boolean
 function beamBears(pilot: AIPilot, enemy: Ship, beam: BeamAbility | ChannelAbility, distance: number): boolean {
   const { arena } = pilot.world,
     s = pilot.ship;
-  const toUs = arena.bearing(enemy, s);
-  const width = beam.width * Math.sqrt(enemy.charging?.ab === beam ? (enemy.charging.mult ?? 1) : 1); // the whole battery makes it wider, as in `fireChargedBeam`
-  const touch = s.r + beamHalfWidth(beam.look, width, distance - enemy.r, beam.range);
-  const hull = angularRadius(touch, Math.sqrt(Math.max(0, distance * distance - touch * touch))); // to the line that just touches us
+  const toUs = arena.bearing(enemy, s),
+    hull = hullInBeam(pilot, enemy, beam, distance);
   const instant = isBeam(beam) && beam.chargeTime <= 0 ? beam : null;
   if (instant?.autoAim && !instant.sweepArc) {
     return autoTargets(pilot.world, enemy, instant).some(
@@ -175,6 +190,13 @@ function beamBears(pilot: AIPilot, enemy: Ship, beam: BeamAbility | ChannelAbili
   return within(normAngle(toUs - enemy.angle), Math.max(BEAM_THREAT_AIM, arc + hull));
 }
 
+/** How far to each side of our middle this beam still touches our hull, as this enemy sees us. */
+function hullInBeam(pilot: AIPilot, enemy: Ship, beam: BeamAbility | ChannelAbility, distance: number): Radians {
+  const width = beam.width * Math.sqrt(enemy.charging?.ab === beam ? (enemy.charging.mult ?? 1) : 1); // the whole battery makes it wider, as in `fireChargedBeam`
+  const touch = pilot.ship.r + beamHalfWidth(beam.look, width, distance - enemy.r, beam.range);
+  return angularRadius(touch, Math.sqrt(Math.max(0, distance * distance - touch * touch))); // to the line that just touches us
+}
+
 /**
  * Is an enemy shot about to hit us within `t` seconds? A shot that is
  * closing on us but will pass wide of everything it could hurt us with
@@ -187,52 +209,61 @@ export function incoming(pilot: AIPilot, t: number, toShoot: readonly Projectile
     s = pilot.ship;
   for (const p of toShoot ?? w.projectiles) {
     if (!isLoose(p) || p.owner.side === s.side) continue;
-    const dx = w.arena.dx(s, p),
-      dy = w.arena.dy(s, p);
-    const distance = hypot(dx, dy);
     if (p.fuse && p.lifetime && !toShoot) {
       const left = untilBlast(pilot, p);
-      if (
-        left < t &&
-        !shieldStops(pilot, p) &&
-        separationAfter(dx, dy, p.vx - s.vx, p.vy - s.vy, left) < s.r + p.r + harmReach(p)
-      )
-        return true;
-      continue;
-    }
-    // Our velocity as the shot sees it: how fast the gap between us is closing.
-    const closingSpeed = speedToward(s.vx - p.vx, s.vy - p.vy, dx, dy, Math.max(distance, 1));
-    if (!(closingSpeed > 0 && (distance - s.r - (toShoot ? harmReach(p) : tripsFrom(p))) / closingSpeed < t)) continue;
-    if (shieldStops(pilot, p)) continue;
-    if (steers(p)) return true;
-    // How near will it come, if we both keep going straight?
-    const rvx = p.vx - s.vx,
-      rvy = p.vy - s.vy;
-    const when = timeOfClosestApproach(dx, dy, rvx, rvy);
-    // Hardly moving relative to us and this close: it is as near as it will get.
-    if (!Number.isFinite(when)) return true;
-    if (separationAfter(dx, dy, rvx, rvy, Math.max(0, when)) < s.r + p.r + harmReach(p)) return true;
+      if (left < t && !shieldStops(pilot, p) && harmsUsAfter(pilot, p, left)) return true;
+    } else if (
+      arrivesWithin(pilot, p, t, toShoot ? harmReach(p) : tripsFrom(p)) &&
+      !shieldStops(pilot, p) &&
+      (steers(p) || passesClose(pilot, p))
+    )
+      return true;
   }
   return false;
 }
 
-/** Is our own shield up, and will it still be when this shot has done all it can to us? (What works through a shield, a tether or a gravity well, it never stops.) */
-export function shieldStops(pilot: AIPilot, p: Projectile): boolean {
-  const { arena } = pilot.world,
-    s = pilot.ship,
-    guard = guardLeft(s);
-  if (guard <= 0 || p.tether || p.well) return false;
+/** Does this shot close in on us so fast that it is as near as `near` to our hull within `t` seconds? */
+function arrivesWithin({ world: { arena }, ship: s }: AIPilot, p: Projectile, t: number, near: number): boolean {
   const dx = arena.dx(s, p),
     dy = arena.dy(s, p),
     distance = hypot(dx, dy);
+  // Our velocity as the shot sees it: how fast the gap between us is closing.
   const closingSpeed = speedToward(s.vx - p.vx, s.vy - p.vy, dx, dy, Math.max(distance, 1));
-  const arrival = p.fuse
-    ? p.lifetime
-      ? untilBlast(pilot, p)
-      : Infinity
-    : Math.max(0, distance - s.r - (sparesOwnerYet(pilot.world, p) ? p.triggerRadius : tripsFrom(p))) /
-      Math.max(1, closingSpeed);
-  return guard > arrival + (p.zone?.duration ?? 0) + (p.flak?.duration ?? 0); // a storm goes on for a while
+  return closingSpeed > 0 && (distance - s.r - near) / closingSpeed < t;
+}
+
+/** Will this shot come near enough to hurt us, if we both keep going straight? */
+function passesClose(pilot: AIPilot, p: Projectile): boolean {
+  const { arena } = pilot.world,
+    s = pilot.ship;
+  const when = timeOfClosestApproach(arena.dx(s, p), arena.dy(s, p), p.vx - s.vx, p.vy - s.vy);
+  // Hardly moving relative to us and this close: it is as near as it will get.
+  return !Number.isFinite(when) || harmsUsAfter(pilot, p, Math.max(0, when));
+}
+
+/** Will this shot be near enough to hurt us in so many seconds, if we both keep going straight? */
+function harmsUsAfter({ world: { arena }, ship: s }: AIPilot, p: Projectile, seconds: number): boolean {
+  return separationAfter(arena.dx(s, p), arena.dy(s, p), p.vx - s.vx, p.vy - s.vy, seconds) < s.r + p.r + harmReach(p);
+}
+
+/** Is our own shield up, and will it still be when this shot has done all it can to us? (What works through a shield, a tether or a gravity well, it never stops.) */
+export function shieldStops(pilot: AIPilot, p: Projectile): boolean {
+  const guard = guardLeft(pilot.ship);
+  if (guard <= 0 || p.tether || p.well) return false;
+  return guard > timeToArrive(pilot, p) + (p.zone?.duration ?? 0) + (p.flak?.duration ?? 0); // a storm goes on for a while
+}
+
+/** In how many seconds this shot is upon us, or goes off if it is a bomb on a timer. */
+function timeToArrive(pilot: AIPilot, p: Projectile): number {
+  if (p.fuse) return p.lifetime ? untilBlast(pilot, p) : Infinity;
+  const { arena } = pilot.world,
+    s = pilot.ship,
+    dx = arena.dx(s, p),
+    dy = arena.dy(s, p),
+    distance = hypot(dx, dy);
+  const closingSpeed = speedToward(s.vx - p.vx, s.vy - p.vy, dx, dy, Math.max(distance, 1)),
+    near = sparesOwnerYet(pilot.world, p) ? p.triggerRadius : tripsFrom(p);
+  return Math.max(0, distance - s.r - near) / Math.max(1, closingSpeed);
 }
 
 /** In how many seconds this bomb on a timer goes off: when its time is up, or on the central body or a singularity if it flies into one first. */

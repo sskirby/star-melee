@@ -28,25 +28,19 @@ function keysFor(g: Game, i: number, action: keyof PlayerKeys): string[] {
 
 /** Who flies player i's ship, after its name: " (CPU)", or its skill if not normal (no longer than CPU: with a long name it must fit the panel), or online " (you)" / " (online)". */
 export function playerTag(g: Game, i: number) {
-  const c = g.controllers[i],
-    seat = g.fightCrowd?.[i];
-  if (seat)
-    return !seat.human
-      ? seat.skill === 'normal'
-        ? ''
-        : ` (${SKILL_NAMES[seat.skill]})`
-      : seat.lost
-        ? ' (CPU)'
-        : i === g.you
-          ? ' (you)'
-          : '';
-  return c && 'ai' in c
-    ? ` (${c.ai.skill === 'normal' ? 'CPU' : SKILL_NAMES[c.ai.skill]})`
-    : g.online && !g.spectating
-      ? i === g.online.me
-        ? ' (you)'
-        : ' (online)'
-      : '';
+  const seat = g.fightCrowd?.[i];
+  if (seat) return crowdTag(g, seat, i);
+  const c = g.controllers[i];
+  if (c && 'ai' in c) return ` (${c.ai.skill === 'normal' ? 'CPU' : SKILL_NAMES[c.ai.skill]})`;
+  if (!g.online || g.spectating) return '';
+  return i === g.online.me ? ' (you)' : ' (online)';
+}
+
+/** The tag of a player in a melee's crowd. */
+function crowdTag(g: Game, seat: NonNullable<Game['fightCrowd']>[number], i: number): string {
+  if (!seat.human) return seat.skill === 'normal' ? '' : ` (${SKILL_NAMES[seat.skill]})`;
+  if (seat.lost) return ' (CPU)';
+  return i === g.you ? ' (you)' : '';
 }
 
 /**

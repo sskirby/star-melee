@@ -61,6 +61,17 @@ export function flyPairing(
   return flown;
 }
 
+/** Mark the seats that used their special in this step. */
+function noteSpecials(world: Fight, used: boolean[]): void {
+  for (const e of world.events) {
+    if (e.type === 'ability' && e.slot === 'secondary') used[world.ships.findIndex((s) => s.id === e.id)] = true;
+  }
+  // Held abilities report no event: they show as the ship's channel while they run.
+  world.ships.forEach((s, n) => {
+    if (s.channel && s.channel === s.cfg.secondary) used[n] = true;
+  });
+}
+
 /** Fly one fight to its end. */
 export function fly(game: GameConfig, a: ShipConfig, b: ShipConfig, seed: number): FightResult {
   const world = new Fight(game, [a, b], { seed });
@@ -70,14 +81,7 @@ export function fly(game: GameConfig, a: ShipConfig, b: ShipConfig, seed: number
   // The world is over a moment after a ship dies, so a kill at the last moment gets to finish.
   for (let i = 0; !world.over && (i < steps || world.ships.some((s) => !s.alive)); i++) {
     world.step(pilots.map((p) => p.update()));
-    for (const e of world.events) {
-      if (e.type === 'ability' && e.slot === 'secondary')
-        usedSpecial[world.ships.findIndex((s) => s.id === e.id)] = true;
-    }
-    // Held abilities report no event: they show as the ship's channel while they run.
-    world.ships.forEach((s, n) => {
-      if (s.channel && s.channel === s.cfg.secondary) usedSpecial[n] = true;
-    });
+    noteSpecials(world, usedSpecial);
     world.events.length = 0;
   }
   const side = (n: number): Side => {

@@ -118,23 +118,11 @@ export class ArenaPlayer {
     if (replay.jumped) {
       replay.catchUp(CATCH_UP_MS);
       if (!replay.ready) return; // (the picture stays as it is until then)
-      renderer.buildTheme(); // (the rocks go by its colours)
-      renderer.cut(world, replay.rockOrigins);
-      replay.land((seconds) => renderer.runOn(world, seconds));
-      renderer.updateCamera(world, 0, true);
-      this.acc = this.since = 0;
+      this.landOnMoment(replay);
     } else if (replay.still)
       renderer.shake = 0; // (or it would shake on for as long as nothing passes)
     else {
-      this.acc += dt;
-      for (; this.acc >= world.dt && this.since < AFTERMATH; this.acc -= world.dt) {
-        if (!replay.over) replay.advance();
-        else if (this.ended) {
-          world.step(IDLE);
-          this.since += world.dt;
-        }
-      }
-      if (this.since >= AFTERMATH) this.acc = world.dt; // (nothing moves any more: drawn where its last step took it)
+      this.playOn(replay, dt);
       passed = dt; // (after the end too: the last explosion still fades)
     }
     renderer.render(world, passed, dt, rampUp(this.acc, world.dt));
@@ -143,5 +131,30 @@ export class ArenaPlayer {
       this.ended = true;
       this.onChange();
     }
+  }
+
+  /** Show the moment that the replay has got to. */
+  private landOnMoment(replay: Replay): void {
+    const { renderer } = this,
+      { world } = replay;
+    renderer.buildTheme(); // (the rocks go by its colours)
+    renderer.cut(world, replay.rockOrigins);
+    replay.land((seconds) => renderer.runOn(world, seconds));
+    renderer.updateCamera(world, 0, true);
+    this.acc = this.since = 0;
+  }
+
+  /** Take the steps that `dt` seconds more make due: of the fight, and once its end is shown, of the arena after it. */
+  private playOn(replay: Replay, dt: number): void {
+    const { world } = replay;
+    this.acc += dt;
+    for (; this.acc >= world.dt && this.since < AFTERMATH; this.acc -= world.dt) {
+      if (!replay.over) replay.advance();
+      else if (this.ended) {
+        world.step(IDLE);
+        this.since += world.dt;
+      }
+    }
+    if (this.since >= AFTERMATH) this.acc = world.dt; // (nothing moves any more: drawn where its last step took it)
   }
 }

@@ -79,7 +79,7 @@ import { SKILL_NAMES, SKILLS } from '../../config/skill.ts';
 import { buy, canBuy, canPay, isOfUse, marketOf, onTheTable, swapGoods, swapPlans, type Lot } from '../market.ts';
 import { shipTrade } from '../rival.ts';
 import { factionCard, knownFactions, shipPick, type ShipPick, SIZES } from '../factions.ts';
-import { listed } from '../../maths/util.ts';
+import { listed, counted } from '../../maths/util.ts';
 import { Icon } from '../../gauntlet/ui/gauntlet-ui.tsx';
 import { sameHex, type Hex } from '../../maths/hex.ts';
 import { cardOf, lookAt, questsOf, questText, roundsOf, stepOf } from '../quests.ts';
@@ -135,7 +135,7 @@ export function keptCampaignNews(g: Game): string {
   const { turn, places, metal, crew, alarm, difficulty } = c.state,
     ships = shipsLeft(c),
     held = places.filter((p) => p.held).length;
-  return `${difficulty ? `On ${SKILL_NAMES[difficulty]}. ` : ''}Turn ${turn}. ${ships} ship${ships === 1 ? '' : 's'}, ${Math.floor(metal)} metal, ${Math.floor(crew)} crew, ${held} place${held === 1 ? '' : 's'} held. Alarm ${Math.floor(alarm)} of ${c.rules.alarm.max}.`;
+  return `${difficulty ? `On ${SKILL_NAMES[difficulty]}. ` : ''}Turn ${turn}. ${counted(ships, 'ship')}, ${Math.floor(metal)} metal, ${Math.floor(crew)} crew, ${counted(held, 'place')} held. Alarm ${Math.floor(alarm)} of ${c.rules.alarm.max}.`;
 }
 
 const GiveUp = ({ g }: GameProps) => (

@@ -114,38 +114,42 @@ async function askClaude(
     stream.on('connect', () => {
       begun = true;
     });
-    const { content: all, stop_reason, usage } = await stream.finalMessage();
-    const cut = stop_reason === 'max_tokens' ? 'length' : stop_reason === 'refusal' ? 'refused' : null;
-    // (An empty text can't be sent back, nor may thoughts be that lead to nothing, of an answer that was cut off as it began.)
-    const content = all.filter((b) => b.type !== 'text' || b.text),
-      text = content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('\n');
-    const calls = content.flatMap((b): Call[] =>
-      b.type === 'tool_use' ? [{ id: b.id, tool: b.name, input: b.input }] : [],
-    );
-    return {
-      text,
-      cut,
-      calls: cut === 'refused' ? [] : calls,
-      message: cut === 'refused' || !(text || calls.length) ? null : { role: 'assistant', content },
-      length:
-        usage.input_tokens +
-        (usage.cache_creation_input_tokens ?? 0) +
-        (usage.cache_read_input_tokens ?? 0) +
-        usage.output_tokens,
-      dollars: costOf(c, {
-        read: usage.input_tokens,
-        stored: usage.cache_creation_input_tokens ?? 0,
-        cached: usage.cache_read_input_tokens ?? 0,
-        written: usage.output_tokens,
-      }),
-      written: usage.output_tokens,
-    };
+    return claudeAnswer(c, await stream.finalMessage());
   } catch (e) {
-    const status = e instanceof APIError && !begun ? (e.status as number | undefined) : undefined;
-    // (What fails before it is sent, such as signing in, is no APIError.)
-    const charged = begun || (e instanceof APIError && status === undefined && !neverSent(e));
-    throw new Failed((e as Error).message, { charged, busy: status !== undefined && isBusy(status) });
+    throw claudeFailure(e, begun);
   }
+}
+
+/** Claude's message as an answer. */
+function claudeAnswer(c: Contestant, { content: all, stop_reason, usage }: Anthropic.Message): Answer {
+  const cut = stop_reason === 'max_tokens' ? 'length' : stop_reason === 'refusal' ? 'refused' : null;
+  // (An empty text can't be sent back, nor may thoughts be that lead to nothing, of an answer that was cut off as it began.)
+  const content = all.filter((b) => b.type !== 'text' || b.text),
+    text = content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('\n');
+  const calls = content.flatMap((b): Call[] =>
+    b.type === 'tool_use' ? [{ id: b.id, tool: b.name, input: b.input }] : [],
+  );
+  const read = usage.input_tokens,
+    stored = usage.cache_creation_input_tokens ?? 0,
+    cached = usage.cache_read_input_tokens ?? 0,
+    written = usage.output_tokens;
+  return {
+    text,
+    cut,
+    calls: cut === 'refused' ? [] : calls,
+    message: cut === 'refused' || !(text || calls.length) ? null : { role: 'assistant', content },
+    length: read + stored + cached + written,
+    dollars: costOf(c, { read, stored, cached, written }),
+    written,
+  };
+}
+
+/** What asking Claude failed with. `begun`: the request had reached it. */
+function claudeFailure(e: unknown, begun: boolean): Failed {
+  const status = e instanceof APIError && !begun ? (e.status as number | undefined) : undefined;
+  // (What fails before it is sent, such as signing in, is no APIError.)
+  const charged = begun || (e instanceof APIError && status === undefined && !neverSent(e));
+  return new Failed((e as Error).message, { charged, busy: status !== undefined && isBusy(status) });
 }
 
 interface Piece {
@@ -219,6 +223,11 @@ async function askForPart(c: Contestant, messages: readonly unknown[]): Promise<
     provider: { max_price },
     messages,
   });
+  return readPart(c, await sendToOpenRouter(key, body));
+}
+
+/** Sends a question. Answers with the stream of its answer. */
+async function sendToOpenRouter(key: string, body: string): Promise<ReadableStream<Uint8Array>> {
   let response: Response;
   try {
     response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
@@ -240,6 +249,11 @@ async function askForPart(c: Contestant, messages: readonly unknown[]): Promise<
       busy: isBusy(response.status),
     });
   }
+  return response.body;
+}
+
+/** Puts together the part of an answer that comes in these lines. */
+async function readPart(c: Contestant, body: ReadableStream<Uint8Array>): Promise<Part> {
   let text = '',
     finish: string | null = null,
     native: string | null = null,
@@ -247,7 +261,7 @@ async function askForPart(c: Contestant, messages: readonly unknown[]): Promise<
     usage: Chunk['usage'];
   const thoughts: Piece[] = [];
   try {
-    for await (const line of linesOf(response.body)) {
+    for await (const line of linesOf(body)) {
       if (line === 'data: [DONE]') break;
       if (!line.startsWith('data: ')) continue; // (only keeps the line open)
       const chunk = JSON.parse(line.slice(6)) as Chunk,

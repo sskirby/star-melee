@@ -162,15 +162,13 @@ const endOf = (s: Ship): End => ({
   killer: s.alive ? null : (s.crashedInto?.what ?? 'combat'),
 });
 
-async function duel(
-  game: GameConfig,
-  ships: readonly ShipConfig[],
+/** Who presses the keys of each seat: its guest pilot, boarded, or the game's own computer pilot. */
+async function boardPilots(
+  world: Fight,
   seats: readonly Entrant[],
-  { seed, record }: Bout,
   most: number,
   onThinking?: (seat: number | null) => void,
-): Promise<Omit<Result, keyof Bout>> {
-  const world = new Fight(game, ships, { seed });
+) {
   const guests: (GuestPilot | null)[] = [],
     pilots: { update(): Input }[] = [];
   for (const [n, { code, skill }] of seats.entries()) {
@@ -181,6 +179,17 @@ async function duel(
     guests.push(guest);
     pilots.push(guest ?? new AIPilot(world, world.ships[n], skill));
   }
+  return { guests, pilots };
+}
+
+/** Fly the fight to its end, or to `most` seconds. Returns what each seat pressed, if that is to be kept. */
+function flyToEnd(
+  world: Fight,
+  pilots: readonly { update(): Input }[],
+  seats: readonly Entrant[],
+  most: number,
+  record: boolean | undefined,
+): [number[], number[]] {
   const steps = Math.round(most / world.dt);
   const pressed: [number[], number[]] = [[], []];
   // The world is over a moment after a ship dies, so a kill at the last moment gets to finish.
@@ -190,6 +199,20 @@ async function duel(
     world.step(inputs);
     world.events.length = 0;
   }
+  return pressed;
+}
+
+async function duel(
+  game: GameConfig,
+  ships: readonly ShipConfig[],
+  seats: readonly Entrant[],
+  { seed, record }: Bout,
+  most: number,
+  onThinking?: (seat: number | null) => void,
+): Promise<Omit<Result, keyof Bout>> {
+  const world = new Fight(game, ships, { seed });
+  const { guests, pilots } = await boardPilots(world, seats, most, onThinking);
+  const pressed = flyToEnd(world, pilots, seats, most, record);
   const won = world.winners(),
     both = <T>(of: (g: GuestPilot | null) => T): [T, T] => [of(guests[0]), of(guests[1])];
   return {

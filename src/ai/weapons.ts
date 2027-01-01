@@ -1,4 +1,5 @@
 // What the computer pilot needs to know of ships' weapons and shields: what counts as one, what it costs and how far it reaches.
+// Also how fast a ship can fly as it is now, and from how far off it likes to fight.
 
 import { fromDegrees } from '../maths/angles.ts';
 import type { Ship, Projectile } from '../sim/world/world.ts';
@@ -7,6 +8,7 @@ import type { SolidBody } from '../sim/world/entities.ts';
 import { SLOTS } from '../config/abilities/index.ts';
 import { proximityOf } from '../config/abilities/projectile.ts';
 import { shotLifetime } from '../sim/projectile/volley.ts';
+import { statMultiplier } from '../sim/ship/engine.ts';
 import { DEFAULT_PREFERRED_RANGE } from './situation.ts';
 
 /** A burn of this many seconds with a held beam counts as one shot (`shotCost`). */
@@ -81,22 +83,29 @@ export function isBeam(ab: Ability | undefined): ab is BeamAbility {
   return ab?.type === 'beam';
 }
 
+/** How fast this ship can fly under thrust, with all that makes it faster or slower now. */
+export const topSpeed = (s: Ship): number => s.cfg.maxSpeed * statMultiplier(s, 'maxSpeedMultiplier');
+
+/** The distance that this ship likes to fight at. */
+export const preferredRange = (s: Ship): number => s.cfg.ai?.preferredRange ?? DEFAULT_PREFERRED_RANGE;
+
 /** Within this, a ship that can change its mode changes to the one for dogfights. */
-export const dogfightDistance = (s: Ship): number =>
-  (s.cfg.ai?.preferredRange ?? DEFAULT_PREFERRED_RANGE) * DOGFIGHT_RANGES;
+export const dogfightDistance = (s: Ship): number => preferredRange(s) * DOGFIGHT_RANGES;
 
 /** How far this ship, in the mode it is in, reaches with an ability. */
 export function abilityRange(s: Ship, ab: Ability | undefined): number {
   if (!ab) return 0;
   if (ab.type === 'beam' || ab.type === 'channel') return ab.range;
-  if (ab.type === 'projectile') {
-    if (ab.returns) return ab.speed * ab.returns.after * LONG_SHOT_RANGES;
-    // A flak shell's cloud reaches past where the shell bursts.
-    const reach = ab.speed * shotLifetime(s, ab);
-    return (
-      (ab.homing ? reach * LONG_SHOT_RANGES : Math.min(reach * SHOT_RANGE_SHARE, PLAIN_SHOT_REACH)) +
-      (ab.flak?.radius ?? 0)
-    );
-  }
-  return 0;
+  return ab.type === 'projectile' ? shotReach(s, ab) : 0;
+}
+
+/** From how far off a shot of this ship is worth firing. */
+function shotReach(s: Ship, ab: ProjectileAbility): number {
+  if (ab.returns) return ab.speed * ab.returns.after * LONG_SHOT_RANGES;
+  const reach = ab.speed * shotLifetime(s, ab);
+  // A flak shell's cloud reaches past where the shell bursts.
+  return (
+    (ab.homing ? reach * LONG_SHOT_RANGES : Math.min(reach * SHOT_RANGE_SHARE, PLAIN_SHOT_REACH)) +
+    (ab.flak?.radius ?? 0)
+  );
 }

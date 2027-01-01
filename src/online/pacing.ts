@@ -112,6 +112,14 @@ export class Pacing {
     this.asleep = 0;
     if (asleep) this.#hiccup = !this.#slept;
     this.#slept = asleep > 0;
+    this.#noteHoldUps(dt, asleep);
+    this.#dropOwed(step, dt, me, window);
+    clock.acc += dt * this.#hurry;
+    return asleep;
+  }
+
+  /** Whether we stand still for longer than we catch up on by ourselves, or have lately: #heldUp. */
+  #noteHoldUps(dt: number, asleep: number): void {
     if (Math.max(this.stalled, asleep + dt) >= OWED_SECONDS) {
       if (this.#sinceHeldUp > CALM_SECONDS) this.#heldUp = true;
       else if (this.#sinceHeldUp > 1) this.#heldUp = false; // (sooner, it is still the same one)
@@ -120,9 +128,6 @@ export class Pacing {
       this.#sinceHeldUp += dt;
       if (this.#sinceHeldUp > SPARE_SECONDS) this.#heldUp = false;
     }
-    this.#dropOwed(step, dt, me, window);
-    clock.acc += dt * this.#hurry;
-    return asleep;
   }
 
   /** Is there time for another tick in this frame? */
@@ -188,14 +193,19 @@ export class Pacing {
     if (o.seconds < 1) return;
     this.#hurry = 0;
     if (me >= 1) this.#takeUpSlack(step, window);
-    if (o.seconds > o.frames * SLOW_FRAME) {
-      /* keep it all */
-    } else if (o.least >= step) this.#clock.acc -= o.least;
-    else {
-      const late = o.waits.sort((a, b) => b - a)[Math.floor(o.frames * LATE_SHARE)] ?? 0;
-      if (late) this.#hurry = -Math.min(late, MOST_HURRY);
+    const slowScreen = o.seconds > o.frames * SLOW_FRAME;
+    if (!slowScreen) {
+      if (o.least >= step) this.#clock.acc -= o.least;
+      else this.#slowDownIfLate();
     }
     this.#owed = nothingOwed();
+  }
+
+  /** Play a little slower if more than a few of the last second's frames waited for the host's word. */
+  #slowDownIfLate(): void {
+    const { waits, frames } = this.#owed,
+      late = waits.sort((a, b) => b - a)[Math.floor(frames * LATE_SHARE)] ?? 0;
+    if (late) this.#hurry = -Math.min(late, MOST_HURRY);
   }
 
   /**

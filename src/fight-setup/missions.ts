@@ -7,15 +7,18 @@ import { lookOf } from '../sim/missions/ward.ts';
 import { SKILLS } from '../config/skill.ts';
 import { teamSeats, type Seat } from '../sim/world/seats.ts';
 import { placesInTeam } from '../sim/world/sides.ts';
+import type { WardPlan } from '../sim/world/plans.ts';
 import type { World, WorldOptions } from '../sim/world/world.ts';
 import type {
   Config,
   FittedShip,
   MissionConfig,
+  MissionLevel,
   MissionsConfig,
   PerPlayer,
   ShipConfig,
   Skill,
+  WardConfig,
 } from '../config/types.ts';
 import { upgraded } from './upgrades.ts';
 import { makeRng, shuffled } from '../maths/util.ts';
@@ -115,64 +118,72 @@ export function missionFight(
   seed: number,
 ): MissionFight {
   const mission = missionOf(rules, choice),
-    { kind, seconds = 0, first = 0, every } = mission;
-  const level = mission.levels[SKILLS.indexOf(choice.level)],
-    { skill } = level;
+    level = mission.levels[SKILLS.indexOf(choice.level)];
   const boss = bossOf(mission, rules, ships),
     enemies: FittedShip[] = drawEnemies(ships, mission.score, count(level.ships, players), seed);
-  const theirs = boss
-    ? [
-        upgraded(boss, {
-          crew: level.crew ? forPlayers(level.crew, players) : 1,
-          ...(level.power && { energy: forPlayers(level.power, players), regen: forPlayers(level.power, players) }),
-        }),
-        ...enemies,
-      ]
-    : enemies;
-  const teamFleets = [ours.slice(), theirs],
+  const theirs = boss ? [bossFor(boss, level, players), ...enemies] : enemies,
     atOnce = Math.min(theirs.length, count(level.atOnce, players) + (boss ? 1 : 0));
-  const sides = [...Array<number>(players).fill(OURS), ...Array<number>(atOnce).fill(THEIRS)],
-    places = placesInTeam(sides);
-  const nameOf = (place: number) => (boss && !place ? boss.name : `${mission.foe} ${place + (boss ? 0 : 1)}`);
-  const seats = teamSeats(teamFleets, sides).map((seat, i): MissionFight['seats'][number] =>
-    seat.side === OURS
-      ? seat
-      : { ...seat, skill, name: nameOf(places[i]), ...(every !== undefined && { arrives: first + every * places[i] }) },
-  );
+  const teamFleets = [ours.slice(), theirs],
+    seats = missionSeats(mission, level.skill, boss, teamFleets, { players, atOnce });
   const fight: MissionFight = { seats, teamFleets },
+    holdOut = { side: OURS, seconds: mission.seconds ?? 0, toTheEnd: true },
     rocks = level.rocks ? forPlayers(level.rocks, players) : 1;
-  const holdOut = { side: OURS, seconds, toTheEnd: true };
-  switch (kind) {
+  switch (mission.kind) {
     case 'flagship':
     case 'monster':
       return fight;
     case 'holdOut':
       return { ...fight, holdOut };
     case 'storm':
-      return {
-        ...fight,
-        holdOut,
-        setting: {
-          shower: true,
-          ...(mission.storm && { storm: { ...mission.storm, asteroids: mission.storm.asteroids * rocks } }),
-        },
-      };
-    case 'protect': {
-      const { wards: spec } = rules,
-        [slow, fast] = spec.rocks.every;
+      return { ...fight, holdOut, setting: { shower: true, ...worseStorm(mission, rocks) } };
+    case 'protect':
       // (Round a planet: a star's flares would hide what is marked.)
       return {
         ...fight,
         holdOut,
         setting: { body: 'planet', shower: true },
-        ward: {
-          side: OURS,
-          spec: { ...spec, rocks: { ...spec.rocks, every: [slow / rocks, fast / rocks] } },
-          look: lookOf(ships.find((s) => s.id === spec.ship) ?? ships[0]),
-        },
+        ward: wardAmong(rules.wards, ships, rocks),
       };
-    }
   }
+}
+
+/** The huge ship of a mission, as strong as it is for so many players. */
+const bossFor = (boss: FittedShip, { crew, power }: MissionLevel, players: number): FittedShip =>
+  upgraded(boss, {
+    crew: crew ? forPlayers(crew, players) : 1,
+    ...(power && { energy: forPlayers(power, players), regen: forPlayers(power, players) }),
+  });
+
+/** Who sits where at the start, so many of each side: the players, and then the enemies by name, some of whom come later. */
+function missionSeats(
+  { foe, first = 0, every }: MissionConfig,
+  skill: Skill,
+  boss: FittedShip | null,
+  teamFleets: FittedShip[][],
+  { players, atOnce }: { players: number; atOnce: number },
+): MissionFight['seats'] {
+  const sides = [...Array<number>(players).fill(OURS), ...Array<number>(atOnce).fill(THEIRS)],
+    places = placesInTeam(sides);
+  const nameOf = (place: number) => (boss && !place ? boss.name : `${foe} ${place + (boss ? 0 : 1)}`);
+  return teamSeats(teamFleets, sides).map((seat, i) =>
+    seat.side === OURS
+      ? seat
+      : { ...seat, skill, name: nameOf(places[i]), ...(every !== undefined && { arrives: first + every * places[i] }) },
+  );
+}
+
+/** The storm of a mission, with this many times its rocks. */
+const worseStorm = ({ storm }: MissionConfig, rocks: number): Pick<BattleSetting, 'storm'> =>
+  storm ? { storm: { ...storm, asteroids: storm.asteroids * rocks } } : {};
+
+/** The ship to protect, with rocks that come this many times as often. */
+function wardAmong(spec: WardConfig, ships: readonly ShipConfig[], rocks: number): WardPlan {
+  const [slow, fast] = spec.rocks.every;
+  return {
+    side: OURS,
+    spec: { ...spec, rocks: { ...spec.rocks, every: [slow / rocks, fast / rocks] } },
+    look: lookOf(ships.find((s) => s.id === spec.ship) ?? ships[0]),
+  };
 }
 
 /** Did the players do it? (A ship lost to the rocks, or everyone at once, is no draw here.) */

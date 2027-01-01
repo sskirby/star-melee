@@ -80,6 +80,18 @@ async function save(folder: string, t: Talk): Promise<void> {
 
 const says = (...texts: string[]) => texts.map((text) => ({ type: 'text', text }));
 
+/** The most tokens that the next answer may have with this much money left, and what asking for that many can cost. */
+function nextQuestion(c: Contestant, t: Talk, tools: unknown, left: number): { most: number; mayCost: number } {
+  // It has stored what it read for its last answer, so that costs little now. That answer itself is stored only now, with what was
+  // said since, which has fewer tokens than one for every two characters.
+  const since = JSON.stringify(t.heard ? t.messages.slice(t.heard) : [t.messages, tools]).length / 2;
+  const tokens = { read: 0, stored: t.wrote + since, cached: t.length - t.wrote },
+    reading = costOf(c, { ...tokens, written: 0 }),
+    each = costOf(c, { ...tokens, written: 1000 }) - reading;
+  const most = Math.min(MOST_WRITTEN, Math.floor(((left - reading) / each) * 1000));
+  return { most, mayCost: reading + (each * most) / 1000 };
+}
+
 /** The talk with this author, from where it was to its end. It costs no more than `budget` dollars, unless the service forgets the talk and reads it all anew. */
 export async function build(
   folder: string,
@@ -136,13 +148,7 @@ export async function build(
       t.calls = [];
       await save(folder, t);
     }
-    // It has stored what it read for its last answer, so that costs little now. That answer itself is stored only now, with what was
-    // said since, which has fewer tokens than one for every two characters.
-    const since = JSON.stringify(t.heard ? t.messages.slice(t.heard) : [t.messages, tools]).length / 2;
-    const tokens = { read: 0, stored: t.wrote + since, cached: t.length - t.wrote },
-      reading = costOf(c, { ...tokens, written: 0 }),
-      each = costOf(c, { ...tokens, written: 1000 }) - reading;
-    const most = Math.min(MOST_WRITTEN, Math.floor(((left() - reading) / each) * 1000));
+    const { most, mayCost } = nextQuestion(c, t, tools, left());
     if (most < LEAST_WRITTEN) {
       t.ended = 'money';
       break;
@@ -151,7 +157,7 @@ export async function build(
       t.ended = 'long';
       break;
     }
-    t.out = reading + (each * most) / 1000;
+    t.out = mayCost;
     // (Saved before it is asked, so that it counts even if we never hear of it again.)
     await save(folder, t);
     let answer: Answer;
@@ -201,16 +207,23 @@ function hear(t: Talk, { message, calls = [], cut, dollars, written, length = 0 
       role: 'user',
       content: says(`Your answer was cut off after ${written} tokens. Go on, in smaller steps.`),
     });
-  else if (++t.stopped < INSISTS && t.sentBack < INSISTS_IN_ALL && t.fights !== 0 && left > PLENTY * t.budget) {
-    t.sentBack++;
-    t.messages.push({
-      role: 'user',
-      content: says(
-        `You have used ${Math.round((1 - left / t.budget) * 100)}% of your money, so the work isn't done: $${left.toFixed(2)} is there to make your pilot better. ` +
-          'Take what costs it the most points now, look into some of the fights it lost for that, change the program, and compare. If small changes no longer help, build something bigger that it lacks.',
-      ),
-    });
-  } else t.ended = 'done';
+  else if (++t.stopped < INSISTS && mayBeSentBack(t, left)) sendBack(t, left);
+  else t.ended = 'done';
+}
+
+/** Whether there is reason to send an author that says it is done back to work. */
+const mayBeSentBack = (t: Talk, left: number): boolean =>
+  t.sentBack < INSISTS_IN_ALL && t.fights !== 0 && left > PLENTY * t.budget;
+
+function sendBack(t: Talk, left: number): void {
+  t.sentBack++;
+  t.messages.push({
+    role: 'user',
+    content: says(
+      `You have used ${Math.round((1 - left / t.budget) * 100)}% of your money, so the work isn't done: $${left.toFixed(2)} is there to make your pilot better. ` +
+        'Take what costs it the most points now, look into some of the fights it lost for that, change the program, and compare. If small changes no longer help, build something bigger that it lacks.',
+    ),
+  });
 }
 
 /** What came of the tools, as the next thing said to the author. */

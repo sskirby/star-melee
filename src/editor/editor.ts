@@ -3,8 +3,10 @@
 // top of the game's own files. This is the page's side of it: the list of files, the buttons,
 // the keys and what is said. The text box is in config-text.ts; what is edited, checked and saved, in config-edits.ts.
 
+import { counted } from '../maths/util.ts';
 import {
   ConfigEdits,
+  isInShips,
   SHIP_LIST,
   type ConfigEditsOptions,
   type EditsView,
@@ -32,8 +34,49 @@ const ON_MAC = /Mac/.test(navigator.platform);
 
 /** The page beside the game that shows or plays what a file holds. */
 function previewOf(path: string): { label: string; href: string } | undefined {
-  if (path.startsWith('config/ships/')) return { label: 'Hull gallery ↗', href: 'tools/ship-gallery.html' };
+  if (isInShips(path)) return { label: 'Hull gallery ↗', href: 'tools/ship-gallery.html' };
   if (path === 'config/sound.json') return { label: 'Sound board ↗', href: 'tools/sound-board.html' };
+}
+
+const tweakedValues = (n: number): string => counted(n, 'tweaked value');
+
+/** The runs of neighbouring numbers among these, from the lowest. */
+function runsOf(numbers: number[]): [start: number, end: number][] {
+  const runs: [start: number, end: number][] = [];
+  for (const i of numbers.sort((a, b) => a - b)) {
+    const last = runs.at(-1);
+    if (last?.[1] === i - 1) last[1] = i;
+    else runs.push([i, i]);
+  }
+  return runs;
+}
+
+const MARK_LABELS = { tweak: 'Changed from the default', unsaved: 'Not saved yet', gone: 'Removed from the default' };
+
+/** A block of the overview ruler, over lines `start` to `end` of a file of `lines`. */
+function rulerBlock(kind: MarkKind, [start, end]: [start: number, end: number], lines: number): string {
+  return `<div class="${kind}" data-line="${start}" style="top:${(start / lines) * 100}%;height:${((end - start + 1) / lines) * 100}%" title="${MARK_LABELS[kind]}: line ${start + 1}${end > start ? `-${end + 1}` : ''}"></div>`;
+}
+
+const isSaveKey = (e: KeyboardEvent): boolean => (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's';
+const isSearchKey = (e: KeyboardEvent): boolean => (e.metaKey || (e.ctrlKey && !ON_MAC)) && e.key.toLowerCase() === 'f';
+
+/** Have the browser save this text as a file. */
+function offerAsFile(name: string, text: string): void {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+/** Put the tooltip just under `el`. It is placed within `panel`. */
+function showUnder(tip: HTMLElement, el: Element, panel: Element): void {
+  const r = el.getBoundingClientRect(),
+    box = panel.getBoundingClientRect();
+  tip.style.left = `${r.left - box.left + 4}px`;
+  tip.style.top = `${r.bottom - box.top + 2}px`;
+  tip.hidden = false;
 }
 
 export interface ConfigEditorOptions extends Omit<ConfigEditsOptions, 'view' | 'reload'> {
@@ -152,27 +195,36 @@ export class ConfigEditor implements EditsView {
 
   onKey(e: KeyboardEvent): void {
     if (e.key === 'Escape') {
-      if (e.defaultPrevented) {
-        this.tabbing = false;
-        return;
-      } // (it closed the search in the text box, which has the focus again)
-      e.preventDefault();
-      this.close();
-    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+      this.onEscape(e);
+    } else if (isSaveKey(e)) {
       e.preventDefault();
       this.edits.save();
-    } else if ((e.metaKey || (e.ctrlKey && !ON_MAC)) && e.key.toLowerCase() === 'f' && !e.defaultPrevented) {
+    } else if (isSearchKey(e) && !e.defaultPrevented) {
       e.preventDefault();
       this.text.search();
     } // (the browser's own finds only the lines on screen)
-    else if (e.key === 'Tab' && (e.shiftKey || !this.text.is(e.target)))
+    else if (e.key === 'Tab') this.onTab(e);
+    else if (!MODIFIERS.includes(e.key)) this.tabbing = false;
+  }
+
+  private onEscape(e: KeyboardEvent): void {
+    if (e.defaultPrevented) {
+      this.tabbing = false;
+      return;
+    } // (it closed the search in the text box, which has the focus again)
+    e.preventDefault();
+    this.close();
+  }
+
+  /** Tab types an indent, but not for someone on their way through with the keyboard, who has done nothing here yet. */
+  private onTab(e: KeyboardEvent): void {
+    if (e.shiftKey || !this.text.is(e.target)) {
       this.tabbing = true; // (the browser moves the focus)
-    else if (e.key === 'Tab') {
-      // Tab types an indent, but not for someone on their way through with the keyboard, who has done nothing here yet.
-      if (this.tabbing) return;
-      e.preventDefault();
-      this.text.indent();
-    } else if (!MODIFIERS.includes(e.key)) this.tabbing = false;
+      return;
+    }
+    if (this.tabbing) return;
+    e.preventDefault();
+    this.text.indent();
   }
 
   open(): void {
@@ -187,31 +239,31 @@ export class ConfigEditor implements EditsView {
   }
 
   showFiles(files: ListedFile[]): void {
-    const nav = $(this.root, '.files'),
-      { saved, current, drafts } = this.edits;
+    const nav = $(this.root, '.files');
     const focused = nav.contains(document.activeElement);
     nav.innerHTML = '';
-    files.forEach(({ path, label, ship, unlisted }, i) => {
-      if (ship && !files[i - 1].ship) nav.insertAdjacentHTML('beforeend', '<h3>Ships</h3>');
-      const b = document.createElement('button');
-      b.textContent = label;
-      const n = path in saved ? countChanges(saved[path]) : 0;
-      if (n)
-        b.insertAdjacentHTML(
-          'beforeend',
-          ` <span class="count" title="${n} tweaked value${n === 1 ? '' : 's'}">${n}</span>`,
-        );
-      b.title =
-        path + (unlisted ? ' (not in the ship list)' : '') + (n ? ` (${n} tweaked value${n === 1 ? '' : 's'})` : '');
-      b.classList.toggle('sel', path === current);
-      b.classList.toggle('tweaked', path in saved);
-      b.classList.toggle('draft', drafts.has(path));
-      b.classList.toggle('unlisted', !!unlisted);
-      b.addEventListener('click', () => this.edits.select(path));
-      nav.appendChild(b);
+    files.forEach((file, i) => {
+      if (file.ship && !files[i - 1].ship) nav.insertAdjacentHTML('beforeend', '<h3>Ships</h3>');
+      nav.appendChild(this.fileButton(file));
     });
     // The button that was clicked is gone, and with nothing in the editor focused its keys (Ctrl+S, Esc) wouldn't work.
     if (focused) nav.querySelector<HTMLElement>('.sel')?.focus({ preventScroll: true });
+  }
+
+  /** A file's button in the list, marked with how it stands. */
+  private fileButton({ path, label, unlisted }: ListedFile): HTMLButtonElement {
+    const { saved, current, drafts } = this.edits;
+    const b = document.createElement('button');
+    b.textContent = label;
+    const n = path in saved ? countChanges(saved[path]) : 0;
+    if (n) b.insertAdjacentHTML('beforeend', ` <span class="count" title="${tweakedValues(n)}">${n}</span>`);
+    b.title = path + (unlisted ? ' (not in the ship list)' : '') + (n ? ` (${tweakedValues(n)})` : '');
+    b.classList.toggle('sel', path === current);
+    b.classList.toggle('tweaked', path in saved);
+    b.classList.toggle('draft', drafts.has(path));
+    b.classList.toggle('unlisted', !!unlisted);
+    b.addEventListener('click', () => this.edits.select(path));
+    return b;
   }
 
   showFile(): void {
@@ -226,6 +278,14 @@ export class ConfigEditor implements EditsView {
     });
     if (another) $(this.root, '.file').scrollTop = 0;
     was.textContent = path;
+    this.showPreviewLink(path);
+    $(this.root, '.newship').hidden = !isInShips(path) || path === SHIP_LIST;
+    this.showHelp();
+    $(this.root, '.btn-default').textContent = edits.defaultText ? 'Restore default' : 'Delete ship';
+    this.showSavedChanges(path);
+  }
+
+  private showPreviewLink(path: string): void {
     const preview = previewOf(path),
       link = $<HTMLAnchorElement>(this.root, '.preview');
     link.hidden = !preview;
@@ -233,10 +293,10 @@ export class ConfigEditor implements EditsView {
       link.textContent = preview.label;
       link.href = preview.href;
     }
-    $(this.root, '.newship').hidden = !path.startsWith('config/ships/') || path === SHIP_LIST;
-    this.showHelp();
-    $(this.root, '.btn-default').textContent = edits.defaultText ? 'Restore default' : 'Delete ship';
-    const mine = edits.saved[path];
+  }
+
+  private showSavedChanges(path: string): void {
+    const mine = this.edits.saved[path];
     $(this.root, '.mine').hidden = mine === undefined;
     $(this.root, '.mine pre').textContent = mine === undefined ? '' : JSON.stringify(mine, null, 2);
   }
@@ -276,18 +336,9 @@ export class ConfigEditor implements EditsView {
   /** Overview ruler down the right edge: one lane each for tweaked, unsaved and removed lines. */
   renderRuler(): void {
     const { marks, lines } = this.text;
-    const label = { tweak: 'Changed from the default', unsaved: 'Not saved yet', gone: 'Removed from the default' };
-    const div = (kind: MarkKind, start: number, end: number) =>
-      `<div class="${kind}" data-line="${start}" style="top:${(start / lines) * 100}%;height:${((end - start + 1) / lines) * 100}%" title="${label[kind]}: line ${start + 1}${end > start ? `-${end + 1}` : ''}"></div>`;
     $(this.root, '.ruler .marks').innerHTML = MARK_KINDS.flatMap((kind) => {
-      // Neighbouring lines of the same kind are one block.
-      const runs: [start: number, end: number][] = [];
-      for (const i of [...marks.keys()].filter((i) => marks.get(i)!.kinds.includes(kind)).sort((a, b) => a - b)) {
-        const last = runs.at(-1);
-        if (last?.[1] === i - 1) last[1] = i;
-        else runs.push([i, i]);
-      }
-      return runs.map((run) => div(kind, ...run));
+      const marked = [...marks.keys()].filter((i) => marks.get(i)!.kinds.includes(kind));
+      return runsOf(marked).map((run) => rulerBlock(kind, run, lines));
     }).join('');
   }
 
@@ -317,22 +368,13 @@ export class ConfigEditor implements EditsView {
     if (!el || !mark?.tip) return;
     this.tipTimer = setTimeout(() => {
       tip.textContent = mark.tip;
-      const r = el.getBoundingClientRect(),
-        box = $(this.root, '.panel').getBoundingClientRect();
-      tip.style.left = `${r.left - box.left + 4}px`;
-      tip.style.top = `${r.bottom - box.top + 2}px`;
-      tip.hidden = false;
+      showUnder(tip, el, $(this.root, '.panel'));
     }, 200);
   }
 
   exportFile(): void {
     const text = this.edits.export();
-    if (text === null) return;
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-    a.download = 'star-melee-tweaks.json';
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    if (text !== null) offerAsFile('star-melee-tweaks.json', text);
   }
 
   importFile(input: HTMLInputElement): void {

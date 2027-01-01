@@ -85,8 +85,10 @@ scene.environment = new THREE.PMREMGenerator(gl).fromScene(new RoomEnvironment()
 scene.environmentIntensity = 0.25;
 
 const SIZE = 55;
-let items: Item[];
-if (params.has('props')) {
+const items: Item[] = params.has('props') ? propItems() : params.has('planets') ? planetItems() : shipItems();
+
+/** The rocks, drones and shots. */
+function propItems(): Item[] {
   const owner = (id: string) => ships.find((s) => s.id === id) ?? ships[0];
   const { playerColors } = game.render;
   const shot = (look: string, id: string, slot: 'primary' | 'secondary' = 'primary', player?: string): Item => {
@@ -99,7 +101,7 @@ if (params.has('props')) {
       update: (t: number, dt: number) => animateParts(p.anim, t, dt, 1),
     };
   };
-  items = [
+  const items: Item[] = [
     ...ROCKS.map(({ kind }, i) => {
       const root = new THREE.Group(),
         rock = buildRock(i, game.variety?.centralBodyTypes?.[0]?.asteroidColors?.[0] ?? '#888', 30);
@@ -128,9 +130,13 @@ if (params.has('props')) {
     shot('shard', 'shard_lattice'),
   ];
   for (const it of items) it.root.scale.setScalar(SIZE * 0.8);
-} else if (params.has('planets')) {
+  return items;
+}
+
+/** Every planet in every one of its palettes. */
+function planetItems(): Item[] {
   const types = game.variety!.centralBodyTypes.filter((t) => (t.kind ?? 'planet') === 'planet');
-  items = types.flatMap((type) =>
+  return types.flatMap((type) =>
     type.palettes!.map((palette, i) => {
       const only = {
         ...type,
@@ -151,9 +157,12 @@ if (params.has('props')) {
       };
     }),
   );
-} else {
+}
+
+/** Every ship, and unless some were named, the hulls that none wears. */
+function shipItems(): Item[] {
   // Each ship under the name its file gives the hull (model.type), then the hulls that no ship wears.
-  items = ships.map(shipItem);
+  const items = ships.map(shipItem);
   if (!named.length) {
     const worn = new Set(ships.map((s) => s.model.type));
     const spare = Object.keys(HULLS).filter((type) => !worn.has(type));
@@ -166,7 +175,9 @@ if (params.has('props')) {
       })),
     );
   }
+  return items;
 }
+
 function shipItem(cfg: Pick<ShipConfig, 'id' | 'name' | 'model' | 'secondary'>): Item {
   // Same size for every ship so details are comparable; true sizes are in the game.
   const model = buildShipModel({ ...cfg, radius: SIZE });
@@ -202,17 +213,8 @@ composer.addPass(new RenderPass(scene, camera));
 composer.addPass(new UnrealBloomPass(new THREE.Vector2(1, 1), 0.75, 0.5, 0.82));
 composer.addPass(new OutputPass());
 
-function resize() {
-  const w = innerWidth,
-    h = innerHeight - ($('#note').textContent ? 24 : 0);
-  gl.setSize(w, h);
-  composer.setSize(w, h);
-  camera.aspect = w / h;
-  // As many columns as suit the window's shape, so that everything is as large as it can be.
-  cols = items.length <= 4 ? items.length : Math.max(4, Math.round(Math.sqrt(items.length * camera.aspect)));
-  rows = Math.ceil(items.length / cols);
-  for (const [i, m] of models.entries())
-    m.holder.position.set(((i % cols) - (cols - 1) / 2) * CELL, ((rows - 1) / 2 - Math.floor(i / cols)) * ROW, 0);
+/** Place the camera so that the whole grid is in view. Returns the height that it takes in, where the ships are. */
+function fitCamera(): number {
   let needH = Math.max(rows * ROW, (cols * CELL) / camera.aspect);
   const place = () => {
     const dist = needH / 2 / Math.tan(fromDegrees(camera.fov) / 2);
@@ -225,21 +227,41 @@ function resize() {
   // The tilted camera draws the near rows wider than the far ones: step back until every place and its name are in view.
   for (let pass = 0; pass < 4; pass++) {
     place();
-    let reach = 0;
-    for (const { holder } of models) {
-      for (const [dx, dy] of [
-        [-CELL / 2, ROW / 2],
-        [CELL / 2, ROW / 2],
-        [-CELL / 2, -ROW * 0.64],
-        [CELL / 2, -ROW * 0.64],
-      ]) {
-        const p = new THREE.Vector3(holder.position.x + dx, holder.position.y + dy, 0).project(camera);
-        reach = Math.max(reach, Math.abs(p.x), Math.abs(p.y));
-      }
-    }
-    needH *= reach / 0.98;
+    needH *= reachOfGrid() / 0.98;
   }
   place();
+  return needH;
+}
+
+/** How far out on the screen the grid's places reach: 1 is its edge. */
+function reachOfGrid(): number {
+  let reach = 0;
+  for (const { holder } of models) {
+    for (const [dx, dy] of [
+      [-CELL / 2, ROW / 2],
+      [CELL / 2, ROW / 2],
+      [-CELL / 2, -ROW * 0.64],
+      [CELL / 2, -ROW * 0.64],
+    ]) {
+      const p = new THREE.Vector3(holder.position.x + dx, holder.position.y + dy, 0).project(camera);
+      reach = Math.max(reach, Math.abs(p.x), Math.abs(p.y));
+    }
+  }
+  return reach;
+}
+
+function resize() {
+  const w = innerWidth,
+    h = innerHeight - ($('#note').textContent ? 24 : 0);
+  gl.setSize(w, h);
+  composer.setSize(w, h);
+  camera.aspect = w / h;
+  // As many columns as suit the window's shape, so that everything is as large as it can be.
+  cols = items.length <= 4 ? items.length : Math.max(4, Math.round(Math.sqrt(items.length * camera.aspect)));
+  rows = Math.ceil(items.length / cols);
+  for (const [i, m] of models.entries())
+    m.holder.position.set(((i % cols) - (cols - 1) / 2) * CELL, ((rows - 1) / 2 - Math.floor(i / cols)) * ROW, 0);
+  const needH = fitCamera();
   // Names no wider than a ship's place, and smaller where that is narrow.
   const width = (CELL / needH) * h;
   for (const m of models) {

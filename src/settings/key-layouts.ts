@@ -47,19 +47,27 @@ export function controlsFor(
   { keyLayout, customKeys }: Pick<Settings, 'keyLayout' | 'customKeys'>,
   shipped: ControlsConfig,
 ): ControlsConfig {
-  if (keyLayout === 'custom') {
-    const { players = shipped.players } = customKeys ?? {},
-      taken = [...players.flatMap((keys) => Object.values(keys)), ...GAME_KEYS.map((use) => customKeys?.[use])];
-    // (One that is newer than the saved keys goes without if they have its key for something else.)
-    const usual = (use: GameKey) => (taken.includes(shipped[use]) ? undefined : shipped[use]);
-    const game = GAME_KEYS.map((use) => [
-      use,
-      customKeys?.[use] === undefined ? usual(use) : (customKeys[use] ?? undefined),
-    ]);
-    return { ...shipped, players, ...Object.fromEntries(game) };
-  }
+  if (keyLayout === 'custom') return customControls(customKeys, shipped);
   if (keyLayout === 'any') return shipped;
-  const { players: theirs, ...moved } = CHANGES[keyLayout],
+  return laidOut(CHANGES[keyLayout], shipped);
+}
+
+/** The shipped controls with a player's own keys in place of theirs. */
+function customControls(customKeys: Settings['customKeys'], shipped: ControlsConfig): ControlsConfig {
+  const { players = shipped.players } = customKeys ?? {},
+    taken = [...players.flatMap((keys) => Object.values(keys)), ...GAME_KEYS.map((use) => customKeys?.[use])];
+  // (One that is newer than the saved keys goes without if they have its key for something else.)
+  const usual = (use: GameKey) => (taken.includes(shipped[use]) ? undefined : shipped[use]);
+  const game = GAME_KEYS.map((use) => [
+    use,
+    customKeys?.[use] === undefined ? usual(use) : (customKeys[use] ?? undefined),
+  ]);
+  return { ...shipped, players, ...Object.fromEntries(game) };
+}
+
+/** The shipped controls changed as one of the other layouts has them. */
+function laidOut(changes: (typeof CHANGES)[keyof typeof CHANGES], shipped: ControlsConfig): ControlsConfig {
+  const { players: theirs, ...moved } = changes,
     players = shipped.players.map((keys, i) => theirs[i] ?? keys);
   const flown = players.flatMap((keys) => Object.values(keys)),
     taken = [...flown, ...GAME_KEYS.map((use) => shipped[use])];

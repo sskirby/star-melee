@@ -77,8 +77,7 @@ export class OnlineLog {
   ): void {
     const step_number_in_visit = this.count++,
       now = performance.now(); // (counted also if it is left out, so that the numbers show the gap)
-    if (now - this.hour.began >= HOUR_MS) this.hour = { began: now, told: 0 };
-    if (this.hour.told++ >= MOST_STEPS_AN_HOUR) {
+    if (!this.countInHour(now)) {
       this.tooMany(step_name);
       return;
     }
@@ -95,6 +94,12 @@ export class OnlineLog {
     this.tellJoined();
     if (!this.room && step_name === 'joined') this.joined = step;
     else this.send(step);
+  }
+
+  /** One more step in this hour. Returns whether there was still room for it. */
+  private countInHour(now: number): boolean {
+    if (now - this.hour.began >= HOUR_MS) this.hour = { began: now, told: 0 };
+    return this.hour.told++ < MOST_STEPS_AN_HOUR;
   }
 
   private tooMany(last: StepName): void {

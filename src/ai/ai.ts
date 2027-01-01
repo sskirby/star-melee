@@ -36,8 +36,9 @@ import type {
   SkillLevel,
   Slot,
   Skill,
+  TeleportAbility,
 } from '../config/types.ts';
-import type { Asteroid, FlagshipState, SolidBody, Transport, Ward } from '../sim/world/entities.ts';
+import type { Asteroid, FlagshipState, Gate, Hulk, Mine, SolidBody, Transport, Ward } from '../sim/world/entities.ts';
 import type { Moving } from '../sim/space/motion.ts';
 import { SLOTS } from '../config/abilities/index.ts';
 import { goesAllRound } from '../config/abilities/projectile.ts';
@@ -73,7 +74,7 @@ import { burnEngine, flyOn, statMultiplier } from '../sim/ship/engine.ts';
 import { shotLifetime } from '../sim/projectile/volley.ts';
 import { cos, hypot, sin } from '../maths/trig.ts';
 import type { Press, AbilityRules } from './rule.ts';
-import { DEFAULT_PREFERRED_RANGE, type Steering, Situation, THRUST_CONE } from './situation.ts';
+import { type Steering, Situation, THRUST_CONE } from './situation.ts';
 import {
   lasts,
   guardLeft,
@@ -85,6 +86,8 @@ import {
   burns,
   shotCost,
   abilityRange,
+  preferredRange,
+  topSpeed,
 } from './weapons.ts';
 import { chargeHeading } from './buff.ts';
 import { canHold } from './channel.ts';
@@ -227,6 +230,9 @@ export type PilotMemory = Pick<
 /** Does a person sit here? */
 const isPerson = ({ human, computer }: Seat): boolean => !!human && !computer;
 
+/** What can be bumped into, besides rocks and the bodies that pull. */
+type Structure = ReturnType<typeof structures>[number];
+
 /** A rock is nobody's. */
 const NOBODY = -2;
 /** Something that nobody flies, as a ship without weapons for a pilot to fight. `someone` fills in the rest. */
@@ -253,6 +259,56 @@ function standIn(
     cfg: { ...someone.cfg, primary: undefined, secondary: undefined, maxSpeed, turnRate: degrees(0), radius: r },
   };
 }
+
+/** How far the weapon of this ship that reaches furthest does, or 0 if it has none. */
+const longestReach = (s: Ship): number =>
+  Math.max(
+    0,
+    ...SLOTS.map((slot) => s.cfg[slot])
+      .filter(isWeapon)
+      .map((ab) => abilityRange(s, ab)),
+  );
+
+/** How fast a ship gets along on its way to fetch something. */
+const fetchSpeed = (s: Ship): number => Math.max(1, topSpeed(s) * FETCH_SPEED);
+
+/** How far ahead this ship looks for a fall: the slower it turns, the further. */
+const fallLookAhead = (s: Ship): number =>
+  Math.min(FALL_LOOK_AHEAD + FALL_TURN / (s.cfg.turnRate * statMultiplier(s, 'turnMultiplier')), FALL_LOOK_AHEAD_MAX);
+
+/** Does a beam of this ship charge or sweep? It goes where the nose points, which fight() keeps on the enemy. (One that is held once it is charged can wait.) */
+const beamNeedsNose = (s: Ship): boolean => (!!s.charging && !isHeldReady(s.charging)) || !!s.sweep;
+
+/** A jump to behind the enemy is no way to leave. */
+function dontFoldBackIn(s: Ship, out: Input): void {
+  for (const slot of SLOTS) {
+    const ab = s.cfg[slot];
+    if (ab?.type === 'teleport' && ab.destination === 'behindEnemy') out[slot] = false;
+  }
+}
+
+/** Of two held abilities the primary's runs, so let go of it for a secondary that burns more. */
+function letHarderBurnRun(s: Ship, out: Input): void {
+  const { primary, secondary } = s.cfg;
+  if (
+    out.secondary &&
+    primary?.type === 'channel' &&
+    secondary?.type === 'channel' &&
+    secondary.damagePerSecond > (primary.damagePerSecond || 0)
+  )
+    out.primary = false;
+}
+
+/** Which way the gun deck points, from the nose, that needs the least turning to bring it on to this aim: 0 for a weapon that fires ahead. */
+function nearestGunDeck(weapon: Ability | undefined, aim: Radians, facing: Radians): Radians {
+  if (weapon?.type !== 'projectile' || !weapon.sides?.length) return radians(0);
+  const turn = (side: Degrees) => Math.abs(normAngle(aim - toRadians(side) - facing));
+  return normAngle(toRadians(weapon.sides.reduce((a, b) => (turn(b) < turn(a) ? b : a))));
+}
+
+/** The energy to keep back for the main weapon when a special is used: for a shot and a half, unless the special is there to save us or changes how we fly and hit from then on. */
+const reserveFor = (main: Ability | undefined, special: Ability): number =>
+  isWeapon(main) && !isDefence(special) && special.type !== 'transform' ? shotCost(main) * RESERVE_SHOTS : 0;
 
 export class AIPilot {
   world: World;
@@ -330,12 +386,22 @@ export class AIPilot {
     this.countEnergy();
     this.thinkTimer -= this.world.dt;
     if (this.thinkTimer <= 0) {
-      const whirls = this.world.projectiles.some((p) => p.alive && p.whirl && p.owner === this.ship);
-      this.thinkTimer = this.cfg.reactionTime * this.level.reactionTimeMultiplier * (whirls ? WHIRL_REACTION : 1);
-      this.aimError = toRadians(times(this.cfg.aimErrorDegrees, (this.rng() * 2 - 1) * this.level.aimErrorMultiplier));
+      this.thinkTimer = this.timeToReact();
+      this.aimError = this.drawAimError();
       this.decision = this.think();
     }
     return this.decision;
+  }
+
+  /** How long until it thinks again. */
+  private timeToReact(): number {
+    const whirls = this.world.projectiles.some((p) => p.alive && p.whirl && p.owner === this.ship);
+    return this.cfg.reactionTime * this.level.reactionTimeMultiplier * (whirls ? WHIRL_REACTION : 1);
+  }
+
+  /** How far off it aims until it thinks again, either way. */
+  private drawAimError(): Radians {
+    return toRadians(times(this.cfg.aimErrorDegrees, (this.rng() * 2 - 1) * this.level.aimErrorMultiplier));
   }
 
   /** Its player's ship may be another by now, with a full battery of its own. */
@@ -369,16 +435,16 @@ export class AIPilot {
     } else if (this.spent >= max * BURST_ENERGY) this.holdingFire = true;
   }
 
-  /**
-   * May it press this button now? While it holds its fire, only to get away from something it is about to hit, or to see
-   * through what it has begun: a shot or beam it holds (letting go would fire it), a ram (wantBuff steers it) rocks on its claw or a way back (letting them fly and taking it are free).
-   */
+  /** May it press this button now? While it holds its fire, only to get away from something it is about to hit, or to see through what it has begun. */
   mayUse(slot: Slot, sit: Situation): boolean {
+    return !this.holdingFire || (sit.danger && ESCAPES.has(this.ship.cfg[slot]?.type)) || this.hasBegun(slot);
+  }
+
+  /** Is it in the middle of something with this button: a shot or beam it holds (letting go would fire it), a ram (wantBuff steers it), rocks on its claw or a way back (letting them fly and taking it are free)? */
+  private hasBegun(slot: Slot): boolean {
     const s = this.ship,
       ab = s.cfg[slot];
     return (
-      !this.holdingFire ||
-      (sit.danger && ESCAPES.has(ab?.type)) ||
       s.heldShot[slot] ||
       s.holdCharge?.slot === slot ||
       (s.charging?.slot === slot && s.charging.ab.firesOnRelease) ||
@@ -401,76 +467,91 @@ export class AIPilot {
     this.watch(sit, w.centralBody);
     const steer: Steering = { heading: null, thrust: false };
 
-    const wayOut = s.side === w.leaving ? wayOutOf(w, s.side) : undefined;
-    const wreck = wayOut ? null : this.wreckToFetch(),
-      haul = wayOut || wreck ? null : this.haulTo();
-    if (!wayOut && !haul) sit.fetch = wreck ?? this.powerUpToFetch() ?? this.rockToEat();
-    this.avoidCentralBody(sit, steer);
-    if (!sit.danger) this.avoidSingularities(sit, steer);
-    if (!sit.danger) this.avoidHazards(sit, steer);
-    if (!sit.danger) this.avoidPlatformBeams(sit, steer);
-    const atRock = !sit.danger && !s.flagship /* (too big to mind them) */ && this.avoidAsteroids(sit, steer);
+    const wayOut = s.side === w.leaving ? wayOutOf(w, s.side) : undefined,
+      goal = wayOut ?? this.errand(sit);
+    const atRock = this.keepClear(sit, steer);
     if (isBehindEscorts(s)) {
       if (!sit.danger) this.cruise(sit, steer);
     } // (it leaves the fight to them)
     else if (enemy) this.fight(sit, steer, enemy);
     else if (!sit.danger) this.cruise(sit, steer);
-    // (Not while a beam charges or sweeps: it goes where the nose points, which fight() keeps on the enemy. One that is held once it is charged can wait.)
-    const goal = wayOut ?? haul ?? sit.fetch;
-    if (goal && !sit.danger && !(s.charging && !isHeldReady(s.charging)) && !s.sweep) {
+    if (goal && !sit.danger && !beamNeedsNose(s)) {
       this.fetch(goal, steer);
       this.gunFirst = false;
     } else if (!goal && !sit.danger && ward) this.standBy(ward, rock, sit, steer);
 
-    // (A beam that fires on release is let go at a rock once it is charged.)
-    out.primary = atRock
-      ? !(s.charging?.slot === 'primary' && isHeldReady(s.charging))
-      : this.mayUse('primary', sit) && this.want('primary', sit);
-    out.secondary = this.mayUse('secondary', sit) && this.want('secondary', sit);
-    // (A jump to behind the enemy is no way to leave.)
-    if (wayOut && !sit.danger)
-      for (const slot of SLOTS) {
-        const ab = s.cfg[slot];
-        if (ab?.type === 'teleport' && ab.destination === 'behindEnemy') out[slot] = false;
-      }
-    // Of two held abilities the primary's runs, so let go of it for a secondary that burns more.
-    if (
-      out.secondary &&
-      s.cfg.primary?.type === 'channel' &&
-      s.cfg.secondary?.type === 'channel' &&
-      s.cfg.secondary.damagePerSecond > (s.cfg.primary.damagePerSecond || 0)
-    )
-      out.primary = false;
+    this.pressAbilityKeys(out, sit, atRock);
+    if (wayOut && !sit.danger) dontFoldBackIn(s, out);
+    letHarderBurnRun(s, out);
     if (s.flagship && enemy) this.flyFlagship(s.flagship, sit, steer, enemy);
     if (sit.thrustOverride) steer.thrust = true;
     if (sit.ramHeading !== null && !wayOut && !sit.fromBody()) steer.heading = sit.ramHeading; // unless we'd ram the central body or a singularity
-
-    // A fold keeps our facing and drift: from the moment we press it, turn the way the enemy will face, and catch up with them that way.
-    const goesBack =
-      !!s.spool?.back ||
-      SLOTS.some((slot) => {
-        const ab = s.cfg[slot];
-        return out[slot] && ab?.type === 'teleport' && !!wayBackOf(w, s, ab);
-      });
-    const fold = goesBack
-      ? null
-      : (s.spool?.ab ?? SLOTS.map((slot) => (out[slot] ? s.cfg[slot] : null)).find((ab) => ab?.type === 'teleport'));
-    if (fold?.destination === 'behindEnemy' && enemy && !sit.danger) {
-      const facing = (steer.heading = facingAfter(enemy, s.spool?.t ?? fold.spoolTime));
-      const speedThatWay = (e: Moving) => speedToward(e.vx, e.vy, cos(facing), sin(facing), 1);
-      steer.thrust = speedThatWay(s) < speedThatWay(enemy); // (any faster, and we'd fly into their back)
-    }
-
-    if (steer.heading !== null) {
-      const turn = normAngle(steer.heading - s.angle);
-      if (turn > STEERING_DEAD_ZONE) out.left = true;
-      else if (turn < -STEERING_DEAD_ZONE) out.right = true;
-      out.thrust = steer.thrust && within(turn, THRUST_CONE);
-      // Don't burn our own way into a fall that a slow turn or a weak engine couldn't get us out of.
-      if (out.thrust && !sit.danger && !sit.thrustOverride && this.fallsIn(PURSUIT_BURN)) out.thrust = false;
-    }
+    this.lineUpForFold(out, sit, steer);
+    this.pressSteeringKeys(out, sit, steer);
     this.inDanger = sit.danger;
     return out;
+  }
+
+  /** Where it has to go, if anywhere, while its side isn't leaving: home with the wreck it tows, or to fetch something (`sit.fetch`). */
+  private errand(sit: Situation): Point | null {
+    const wreck = this.wreckToFetch(),
+      haul = wreck ? null : this.haulTo();
+    return haul ?? (sit.fetch = wreck ?? this.powerUpToFetch() ?? this.rockToEat());
+  }
+
+  /** Steer clear of whatever we are about to hit, or that is about to hit us, the worst first. Returns whether to fire the main weapon at it. */
+  private keepClear(sit: Situation, steer: Steering): boolean {
+    this.avoidCentralBody(sit, steer);
+    if (!sit.danger) this.avoidSingularities(sit, steer);
+    if (!sit.danger) this.avoidHazards(sit, steer);
+    if (!sit.danger) this.avoidPlatformBeams(sit, steer);
+    return !sit.danger && !this.ship.flagship /* (too big to mind them) */ && this.avoidAsteroids(sit, steer);
+  }
+
+  /** Press the keys of the abilities that it wants to use, or that of its main weapon at a rock. */
+  private pressAbilityKeys(out: Input, sit: Situation, atRock: boolean): void {
+    const { charging } = this.ship;
+    // (A beam that fires on release is let go at a rock once it is charged.)
+    out.primary = atRock
+      ? !(charging?.slot === 'primary' && isHeldReady(charging))
+      : this.mayUse('primary', sit) && this.want('primary', sit);
+    out.secondary = this.mayUse('secondary', sit) && this.want('secondary', sit);
+  }
+
+  /** A fold keeps our facing and drift: from the moment we press it, turn the way the enemy will face, and catch up with them that way. */
+  private lineUpForFold(out: Input, sit: Situation, steer: Steering): void {
+    const s = this.ship,
+      { enemy } = sit,
+      fold = this.foldBegun(out);
+    if (fold?.destination !== 'behindEnemy' || !enemy || sit.danger) return;
+    const facing = (steer.heading = facingAfter(enemy, s.spool?.t ?? fold.spoolTime));
+    const speedThatWay = (e: Moving) => speedToward(e.vx, e.vy, cos(facing), sin(facing), 1);
+    steer.thrust = speedThatWay(s) < speedThatWay(enemy); // (any faster, and we'd fly into their back)
+  }
+
+  /** The jump that our drive spools up for, or that we set off now, unless that is the way back from one. */
+  private foldBegun(out: Input): TeleportAbility | undefined {
+    const s = this.ship;
+    if (s.spool?.back) return undefined;
+    let pressed: TeleportAbility | undefined;
+    for (const slot of SLOTS) {
+      const ab = s.cfg[slot];
+      if (!out[slot] || ab?.type !== 'teleport') continue;
+      if (wayBackOf(this.world, s, ab)) return undefined;
+      pressed ??= ab;
+    }
+    return s.spool?.ab ?? pressed;
+  }
+
+  /** Turn to where it wants to head, and burn that way once it points there. */
+  private pressSteeringKeys(out: Input, sit: Situation, steer: Steering): void {
+    if (steer.heading === null) return;
+    const turn = normAngle(steer.heading - this.ship.angle);
+    if (turn > STEERING_DEAD_ZONE) out.left = true;
+    else if (turn < -STEERING_DEAD_ZONE) out.right = true;
+    out.thrust = steer.thrust && within(turn, THRUST_CONE);
+    // Don't burn our own way into a fall that a slow turn or a weak engine couldn't get us out of.
+    if (out.thrust && !sit.danger && !sit.thrustOverride && this.fallsIn(PURSUIT_BURN)) out.thrust = false;
   }
 
   /** What is special about flying the flagship: once it is desperate it goes straight for the enemy, to run into them. */
@@ -519,21 +600,23 @@ export class AIPilot {
    * before we had turned round. Once it is in range, all that counts is to hit it.
    */
   standBy(ward: Ward, rock: Ship | null, sit: Situation, steer: Steering): void {
-    const s = this.ship,
-      { arena } = this.world,
-      guns = SLOTS.map((slot) => s.cfg[slot])
-        .filter(isWeapon)
-        .map((ab) => abilityRange(s, ab));
-    if (rock && sit.distance < Math.max(0, ...guns) + rock.r) {
+    if (rock && sit.distance < longestReach(this.ship) + rock.r) {
       steer.thrust &&= sit.distance > sit.preferredRange;
       return;
     }
-    const post = rock ? arena.pointFrom(ward, arena.bearing(ward, rock), ward.r + POST_ROOM) : ward,
+    const { arena } = this.world;
+    this.keepPost(rock ? arena.pointFrom(ward, arena.bearing(ward, rock), ward.r + POST_ROOM) : ward, steer);
+  }
+
+  /** Fly to this place, the slower the nearer it is, and stay there. */
+  private keepPost(post: Point, steer: Steering): void {
+    const s = this.ship,
+      { arena } = this.world,
       dx = arena.dx(s, post),
       dy = arena.dy(s, post);
     const far = hypot(dx, dy),
       pace = Math.min(1, (POST_PACE * Math.max(0, far - POST_SLACK)) / Math.max(far, 1)),
-      top = s.cfg.maxSpeed * statMultiplier(s, 'maxSpeedMultiplier') * FETCH_TOP_SPEED;
+      top = topSpeed(s) * FETCH_TOP_SPEED;
     const least = Math.min(1, top / Math.max(far * pace, 1)) * pace,
       vx = dx * least - s.vx,
       vy = dy * least - s.vy;
@@ -554,24 +637,25 @@ export class AIPilot {
   wreckToFetch(): Point | null {
     const w = this.world,
       s = this.ship,
-      far = (one: Point) => w.arena.distance(one, h),
-      h = w.hulks.find((one) => one.by === null)!;
-    if (
-      !h ||
-      w.endTimer !== null ||
-      !goalOf(w, s.side) ||
-      w.ships.some(
-        (one) =>
-          one !== s &&
-          one.alive &&
-          one.side === s.side &&
-          far(one) < far(s) &&
-          (!isPerson(w.seats[one.player]) || this.goesFor(one, h)),
-      )
-    )
-      return null;
-    const time = far(s) / Math.max(1, s.cfg.maxSpeed * statMultiplier(s, 'maxSpeedMultiplier') * FETCH_SPEED);
+      h = w.hulks.find((one) => one.by === null);
+    if (!h || w.endTimer !== null || !goalOf(w, s.side) || this.partnerFetches(h)) return null;
+    const time = w.arena.distance(s, h) / fetchSpeed(s);
     return time < WRECK_LOOK_AHEAD ? this.onItsOrbit(h, time) : h;
+  }
+
+  /** Will somebody of our side who is nearer to this wreck fetch it? */
+  private partnerFetches(wreck: Point): boolean {
+    const w = this.world,
+      s = this.ship,
+      far = (one: Point) => w.arena.distance(one, wreck);
+    return w.ships.some(
+      (one) =>
+        one !== s &&
+        one.alive &&
+        one.side === s.side &&
+        far(one) < far(s) &&
+        (!isPerson(w.seats[one.player]) || this.goesFor(one, wreck)),
+    );
   }
 
   /** Does this partner go for the wreck, as far as we can tell? */
@@ -579,7 +663,7 @@ export class AIPilot {
     const { arena } = this.world;
     return (
       arena.distance(partner, wreck) < PARTNER_AT_WRECK ||
-      (speedOf(partner) > partner.cfg.maxSpeed * statMultiplier(partner, 'maxSpeedMultiplier') * PARTNER_SPEED &&
+      (speedOf(partner) > topSpeed(partner) * PARTNER_SPEED &&
         within(normAngle(courseOf(partner) - arena.bearing(partner, wreck)), PARTNER_COURSE))
     );
   }
@@ -590,28 +674,63 @@ export class AIPilot {
       h = w.hulks.find((one) => one.by === this.ship.id),
       gate = h && goalOf(w, this.ship.side);
     if (!gate) return null;
-    const { arena, centralBody: body } = w,
-      toGate = arena.bearing(h, gate),
-      d = arena.distance(h, gate);
-    const passes = (by: Point & { r: number }, way = toGate, far = d) =>
-      arena.distanceToSegment(by, h, cos(way) * far, sin(way) * far) - by.r - h.r;
-    // (The others have it if it goes through their gate. It may drift there by itself, or the short way home leads round the edge and right through: pull it aside, on the side it is on.)
-    const theirs = w.gates.find((g) => g.goal && g !== gate),
+    const theirs = w.gates.find((g) => g.goal && g !== gate);
+    return (
+      (theirs && this.clearOfTheirGate(h, gate, theirs)) ??
+      (this.roomBeside(h, w.centralBody, gate) > WRECK_CLEARANCE
+        ? this.straightHome(h, gate)
+        : this.roundTheBody(h, gate))
+    );
+  }
+
+  /** How much room there is between this wreck and something, on its way straight `to` somewhere. */
+  private roomBeside(h: Hulk, something: Gate | SolidBody, to: Point): number {
+    const { arena } = this.world;
+    return this.roomOnCourse(h, something, arena.bearing(h, to), arena.distance(h, to));
+  }
+
+  /** The same for a wreck that goes this way for so far. */
+  private roomOnCourse(h: Hulk, something: Gate | SolidBody, way: Radians, far: number): number {
+    return this.world.arena.distanceToSegment(something, h, cos(way) * far, sin(way) * far) - something.r - h.r;
+  }
+
+  /** The others have the wreck if it goes through their gate. It may drift there by itself, or the short way home leads round the edge and right through: where to pull it aside, if so. */
+  private clearOfTheirGate(h: Hulk, gate: Gate, theirs: Gate): Point | undefined {
+    const { arena } = this.world,
       drift = courseOf(h),
       coming = speedOf(h) * GATE_LOOK_AHEAD,
-      aside = (way: Radians) =>
-        turned(way, normAngle(arena.bearing(h, theirs!) - way) < 0 ? QUARTER_TURN : times(QUARTER_TURN, -1));
-    if (theirs && passes(gate, drift, coming) > -h.r && passes(theirs, drift, coming) < GATE_CLEARANCE)
-      return arena.pointFrom(h, aside(drift), theirs.r + h.r + 2 * GATE_CLEARANCE);
-    if (theirs && passes(theirs) < GATE_CLEARANCE)
-      return arena.pointFrom(theirs, aside(toGate), theirs.r + h.r + 2 * GATE_CLEARANCE);
-    if (passes(body) > WRECK_CLEARANCE) {
-      // (Against what would carry it past, as a wreck is slow to turn from its course.)
-      const past = speedOf(h) * sin(radians(drift - toGate)) * Math.min(d / Math.max(speedOf(h), 1), HOME_LOOK_AHEAD);
-      return arena.pointFrom(arena.pointFrom(gate, toGate, h.length), turned(toGate, QUARTER_TURN), -past);
-    }
-    // (With the central body in the way: round it, on the side it is on already.)
-    const at = arena.bearing(body, h),
+      aside = theirs.r + h.r + 2 * GATE_CLEARANCE;
+    if (
+      this.roomOnCourse(h, gate, drift, coming) > -h.r &&
+      this.roomOnCourse(h, theirs, drift, coming) < GATE_CLEARANCE
+    )
+      return arena.pointFrom(h, this.awayFrom(h, theirs, drift), aside);
+    if (this.roomBeside(h, theirs, gate) < GATE_CLEARANCE)
+      return arena.pointFrom(theirs, this.awayFrom(h, theirs, arena.bearing(h, gate)), aside);
+    return undefined;
+  }
+
+  /** Square to the `way` that a wreck goes, on the side of it that is away from this gate. */
+  private awayFrom(h: Hulk, gate: Gate, way: Radians): Radians {
+    return turned(way, normAngle(this.world.arena.bearing(h, gate) - way) < 0 ? QUARTER_TURN : times(QUARTER_TURN, -1));
+  }
+
+  /** Past our gate, against what would carry the wreck past it, as it is slow to turn from its course. */
+  private straightHome(h: Hulk, gate: Gate): Point {
+    const { arena } = this.world,
+      toGate = arena.bearing(h, gate),
+      speed = speedOf(h);
+    const past =
+      speed *
+      sin(radians(courseOf(h) - toGate)) *
+      Math.min(arena.distance(h, gate) / Math.max(speed, 1), HOME_LOOK_AHEAD);
+    return arena.pointFrom(arena.pointFrom(gate, toGate, h.length), turned(toGate, QUARTER_TURN), -past);
+  }
+
+  /** With the central body in the way: round it, on the side that the wreck is on already. */
+  private roundTheBody(h: Hulk, gate: Gate): Point {
+    const { arena, centralBody: body } = this.world,
+      at = arena.bearing(body, h),
       round = normAngle(arena.bearing(body, gate) - at) > 0 ? WAY_ROUND : times(WAY_ROUND, -1);
     return arena.pointFrom(
       body,
@@ -639,20 +758,20 @@ export class AIPilot {
 
   /** Priority 1: if we are too close to the central body, or soon will be, head out sideways. */
   avoidCentralBody(sit: Situation, steer: Steering): void {
-    const s = this.ship;
-    const { bodyDx, bodyDy, bodyDistance, bodySafeDistance } = sit;
-    const approach = speedToward(s.vx, s.vy, bodyDx, bodyDy, bodyDistance);
     // (A power-up orbits close in: on the way to it, only a real fall is one too many.)
-    const timeToSurface = approach > 0 && !sit.fetch ? (bodyDistance - bodySafeDistance) / approach : Infinity;
     if (
-      !(
-        bodyDistance < bodySafeDistance ||
-        timeToSurface < this.cfg.lookAheadTime ||
-        this.fallsInto() === this.world.centralBody
-      )
+      sit.bodyDistance < sit.bodySafeDistance ||
+      (!sit.fetch && this.timeToBody(sit) < this.cfg.lookAheadTime) ||
+      this.fallsInto() === this.world.centralBody
     )
-      return;
-    this.leave(sit, steer);
+      this.leave(sit, steer);
+  }
+
+  /** In how many seconds we would be too close to it, flying on as we do now. */
+  private timeToBody({ bodyDx, bodyDy, bodyDistance, bodySafeDistance }: Situation): number {
+    const s = this.ship,
+      approach = speedToward(s.vx, s.vy, bodyDx, bodyDy, bodyDistance);
+    return approach > 0 ? (bodyDistance - bodySafeDistance) / approach : Infinity;
   }
 
   /** How far to keep from the middle of this body. */
@@ -708,22 +827,20 @@ export class AIPilot {
     const w = this.world,
       s = this.ship;
     const solid = w.solidBodies(),
-      room = hullReach(s) + FALL_CLEARANCE;
-    const lookAhead = Math.min(
-      FALL_LOOK_AHEAD + FALL_TURN / (s.cfg.turnRate * statMultiplier(s, 'turnMultiplier')),
-      FALL_LOOK_AHEAD_MAX,
-    );
+      room = hullReach(s) + FALL_CLEARANCE,
+      lookAhead = fallLookAhead(s);
     // (less, with a wreck on the line)
     const push = shareOfPush(w, s),
       wreck = w.hulks.find((h) => h.by === s.id);
+    // (`at` is spread for speed: V8 makes new numbers at each step of the forecast for a ghost written out field by field.)
+    const at = { x: from.x, y: from.y },
+      alone = { ...at, vx: s.vx, vy: s.vy },
+      hit = this.comesDown(alone, solid, room, lookAhead, burnFor, push);
+    if (hit || !wreck) return hit;
     // (Once the line pulls, both go on at the speed that they have together.)
     const share = (own: number, its: number) => own * push + its * (1 - push),
-      speeds = [{ vx: s.vx, vy: s.vy }, ...(wreck ? [{ vx: share(s.vx, wreck.vx), vy: share(s.vy, wreck.vy) }] : [])];
-    for (const v of speeds) {
-      const hit = this.comesDown({ x: from.x, y: from.y, ...v }, solid, room, lookAhead, burnFor, push);
-      if (hit) return hit;
-    }
-    return null;
+      together = { ...at, vx: share(s.vx, wreck.vx), vy: share(s.vy, wreck.vy) };
+    return this.comesDown(together, solid, room, lookAhead, burnFor, push);
   }
 
   /** `fallsInto` for one speed to start with. Moves the `ghost`. */
@@ -758,20 +875,25 @@ export class AIPilot {
       s = this.ship;
     for (const h of w.hazards) {
       if (h.phase === 'calm' || !inHazardPath(w, h, s, s.r, HAZARD_MARGIN)) continue;
-      const distance = w.arena.distance(h, s);
       if (h.type === 'flare' && h.phase === 'firing') {
+        const distance = w.arena.distance(h, s);
         if (h.front - w.game.centralBody.solarFlares!.thickness > distance + s.r) continue;
         sit.flareArriving = distance - s.r - h.front < FLARE_SHIELD_DISTANCE;
       }
       sit.danger = sit.hazard = true;
-      // Across the path, toward whichever side of its centre line we are on already.
-      const dx = w.arena.dx(h, s),
-        dy = w.arena.dy(h, s);
-      const leftOfLine = dy * cos(h.angle) - dx * sin(h.angle) > 0;
-      steer.heading = turned(h.angle, leftOfLine ? QUARTER_TURN : times(QUARTER_TURN, -1));
-      steer.thrust = true;
+      this.stepOffLine(h, steer);
       return;
     }
+  }
+
+  /** Head straight across the line that something points along, toward whichever side of it we are on already. */
+  private stepOffLine(from: Point & { angle: Radians }, steer: Steering): void {
+    const { arena } = this.world,
+      dx = arena.dx(from, this.ship),
+      dy = arena.dy(from, this.ship);
+    const leftOfLine = dy * cos(from.angle) - dx * sin(from.angle) > 0;
+    steer.heading = turned(from.angle, leftOfLine ? QUARTER_TURN : times(QUARTER_TURN, -1));
+    steer.thrust = true;
   }
 
   /** The same for the line that an enemy's platform, or the nose gun of a flagship, is about to fire along. */
@@ -783,11 +905,7 @@ export class AIPilot {
         w.parts.find((one) => one.side !== s.side && isInNoseLine(w, one, s, PLATFORM_BEAM_MARGIN));
     if (!p) return;
     sit.danger = true;
-    const dx = w.arena.dx(p, s),
-      dy = w.arena.dy(p, s),
-      leftOfLine = dy * cos(p.angle) - dx * sin(p.angle) > 0;
-    steer.heading = turned(p.angle, leftOfLine ? QUARTER_TURN : times(QUARTER_TURN, -1));
-    steer.thrust = true;
+    this.stepOffLine(p, steer);
   }
 
   /**
@@ -799,45 +917,88 @@ export class AIPilot {
       s = this.ship;
     for (const a of [...w.solidAsteroids(), ...structures(w)]) {
       if (a.kind === 'asteroid' && a.held) continue; // on a claw: it bumps into nothing
-      const dx = w.arena.dx(s, a),
-        dy = w.arena.dy(s, a);
-      const rvx = a.vx - s.vx,
-        rvy = a.vy - s.vy;
-      const t = timeOfClosestApproach(dx, dy, rvx, rvy);
-      if (t < 0 || t > (a.kind === 'mine' ? MINE_LOOK_AHEAD : ASTEROID_LOOK_AHEAD)) continue;
-      const reach = a.kind !== 'mine' ? a.r : a.fuse > 0 ? a.spec.blast : a.spec.trigger;
-      if (!(separationAfter(dx, dy, rvx, rvy, t) < reach + s.r + ASTEROID_CLEARANCE)) continue;
+      const t = this.timeToHit(a);
+      if (t === null) continue;
       if (a.kind === 'asteroid' && bites(w, s, a)) continue; // (it does us good)
       sit.danger = sit.asteroid = true;
-      const toAsteroid = angleOf(dx, dy),
-        ahead = within(normAngle(toAsteroid - s.angle), ASTEROID_SHOT_ANGLE);
-      if (a.kind === 'mine') {
-        // Shoot it from outside its blast if there is time. Otherwise go round it, on the side that we would pass it on already.
-        // (A beam that aims itself reaches it only from its range, and goes for shots, drones and ships in range first, even a shielded one, and for a nearer mine.)
-        const gun = s.cfg.primary,
-          laser = gun?.type === 'beam' && gun.autoAim ? gun : null;
-        const reaches = !laser || hypot(dx, dy) - a.r <= laser.range,
-          first = laser && autoTargets(w, s, laser).find((other) => other.kind !== 'asteroid'),
-          busy = !!first && first !== a;
-        const shoot =
-          shootsAhead(gun) &&
-          s.energy >= gun.energyCost &&
-          hypot(dx, dy) > a.spec.blast + s.r &&
-          t > MINE_SHOOT_TIME &&
-          !busy;
-        steer.heading = shoot
-          ? toAsteroid
-          : turned(toAsteroid, dx * rvy - dy * rvx > 0 ? times(QUARTER_TURN, -1) : QUARTER_TURN);
-        steer.thrust = !shoot;
-        return shoot && ahead && reaches;
-      }
-      steer.heading = turned(toAsteroid, QUARTER_TURN);
-      steer.thrust = true;
-      // (Lasers that aim themselves aren't fired for a platform that is nobody's: see wantBeam in ai/beam.ts. Those for a rock may hit one too.)
-      const spared = a.kind === 'platform' && isNeutral(a) && s.cfg.primary?.type === 'beam' && s.cfg.primary.autoAim;
-      return !(a.kind !== 'asteroid' && a.side === s.side) && !spared && ahead && shootsAhead(s.cfg.primary);
+      return a.kind === 'mine' ? this.shootOrPassMine(a, t, steer) : this.goRound(a, steer);
     }
     return false;
+  }
+
+  /** In how many seconds we hit this, or set it off if it is a mine, as both fly now. Null if we don't, or not soon. */
+  private timeToHit(a: Asteroid | Structure): number | null {
+    const { arena } = this.world,
+      s = this.ship,
+      dx = arena.dx(s, a),
+      dy = arena.dy(s, a);
+    const rvx = a.vx - s.vx,
+      rvy = a.vy - s.vy;
+    const t = timeOfClosestApproach(dx, dy, rvx, rvy);
+    if (t < 0 || t > (a.kind === 'mine' ? MINE_LOOK_AHEAD : ASTEROID_LOOK_AHEAD)) return null;
+    const reach = a.kind !== 'mine' ? a.r : a.fuse > 0 ? a.spec.blast : a.spec.trigger;
+    return separationAfter(dx, dy, rvx, rvy, t) < reach + s.r + ASTEROID_CLEARANCE ? t : null;
+  }
+
+  /** Is this thing, the way to which is `way`, as good as dead ahead? */
+  private isAhead(way: Radians): boolean {
+    return within(normAngle(way - this.ship.angle), ASTEROID_SHOT_ANGLE);
+  }
+
+  /** Turn aside from a rock, a platform or a transport that is in the way. Returns whether to fire the main weapon at it meanwhile. */
+  private goRound(a: Asteroid | Exclude<Structure, Mine>, steer: Steering): boolean {
+    const s = this.ship,
+      gun = s.cfg.primary,
+      toIt = this.world.arena.bearing(s, a);
+    steer.heading = turned(toIt, QUARTER_TURN);
+    steer.thrust = true;
+    const ours = a.kind !== 'asteroid' && a.side === s.side;
+    // (Lasers that aim themselves aren't fired for a platform that is nobody's: see worthwhileTargets in ai/beam.ts. Those for a rock may hit one too.)
+    const spared = a.kind === 'platform' && isNeutral(a) && gun?.type === 'beam' && gun.autoAim;
+    return !ours && !spared && this.isAhead(toIt) && shootsAhead(gun);
+  }
+
+  /**
+   * Shoot a mine that we would set off in `t` seconds, from outside its blast, if there is time. Otherwise go round it, on the side
+   * that we would pass it on already. Returns whether to fire now.
+   */
+  private shootOrPassMine(mine: Mine, t: number, steer: Steering): boolean {
+    const { arena } = this.world,
+      s = this.ship,
+      toMine = arena.bearing(s, mine);
+    const shoot = this.canShootMine(mine) && arena.distance(s, mine) > mine.spec.blast + s.r && t > MINE_SHOOT_TIME;
+    steer.heading = shoot ? toMine : this.pastMine(mine, toMine);
+    steer.thrust = !shoot;
+    return shoot && this.isAhead(toMine) && this.laserReaches(mine);
+  }
+
+  /** Is our main gun one for a mine, with the energy for it, and nothing that it would hit first? */
+  private canShootMine(mine: Mine): boolean {
+    const s = this.ship,
+      gun = s.cfg.primary;
+    return shootsAhead(gun) && s.energy >= gun.energyCost && !this.laserIsBusy(mine);
+  }
+
+  /** A beam that aims itself goes for shots, drones and ships in range first, even a shielded one, and for a nearer mine. */
+  private laserIsBusy(mine: Mine): boolean {
+    const gun = this.ship.cfg.primary;
+    if (gun?.type !== 'beam' || !gun.autoAim) return false;
+    const first = autoTargets(this.world, this.ship, gun).find((other) => other.kind !== 'asteroid');
+    return !!first && first !== mine;
+  }
+
+  /** A beam that aims itself reaches a mine only from its range. */
+  private laserReaches(mine: Mine): boolean {
+    const gun = this.ship.cfg.primary;
+    return !(gun?.type === 'beam' && gun.autoAim) || this.world.arena.distance(this.ship, mine) - mine.r <= gun.range;
+  }
+
+  /** Which way to go round a mine: on the side that we would pass it on already. */
+  private pastMine(mine: Mine, toMine: Radians): Radians {
+    const { arena } = this.world,
+      s = this.ship;
+    const onItsLeft = arena.dx(s, mine) * (mine.vy - s.vy) - arena.dy(s, mine) * (mine.vx - s.vx) > 0;
+    return turned(toMine, onItsLeft ? times(QUARTER_TURN, -1) : QUARTER_TURN);
   }
 
   /**
@@ -846,61 +1007,26 @@ export class AIPilot {
    */
   fight(sit: Situation, steer: Steering, enemy: Ship): void {
     const w = this.world,
-      s = this.ship,
-      c = s.cfg;
+      s = this.ship;
     // A decoy that looks closer than the real ship draws our aim.
     const lure = lureOf(w, s);
     const target = lure?.kind === 'drone' ? lure : enemy;
     const dx = w.arena.dx(s, target),
       dy = w.arena.dy(s, target);
     const distance = hypot(dx, dy);
-    // A beam that is charging goes off where the nose points when it's ready, so aim that and not the main gun.
-    // A held beam goes straight ahead (or nearly), and burns only what it touches: with the enemy in its range (and the energy for it), aim that.
-    const burn = [c.primary, c.secondary].find(burns);
-    // A main gun that goes all round needs no aim, so the nose is for the special, if that is a weapon.
-    const gun =
-      isWeapon(c.primary) && !(c.primary.type === 'projectile' && goesAllRound(c.primary) && isWeapon(c.secondary))
-        ? c.primary
-        : c.secondary;
-    const weapon = s.charging?.ab ?? (burn && canHold(this, burn) && distance < burn.range + target.r ? burn : gun);
-
-    let aim = this.leadFor(weapon, target);
-    let gunAngle = radians(0); // which way what we aim points, from the nose
-    if (weapon?.type === 'projectile' && weapon.sides?.length) {
-      // Broadsides: turn whichever gun deck needs the least turning toward the target.
-      const turn = (side: Degrees) => Math.abs(normAngle(aim - toRadians(side) - s.angle));
-      gunAngle = normAngle(toRadians(weapon.sides.reduce((a, b) => (turn(b) < turn(a) ? b : a))));
-      aim = radians(aim - gunAngle);
-    }
-    const storm = stormOf(s);
-    if (storm && storm !== weapon) {
-      const throwAt = this.leadFor(storm, target);
-      sit.stormOff = normAngle(throwAt - s.angle);
-      // Beyond the reach of its main gun, it aims the storm instead, when it can throw one.
-      if (!s.charging && distance > abilityRange(s, weapon) + target.r && this.canThrow(storm)) {
-        aim = throwAt;
-        gunAngle = radians(0);
-      }
-    }
-    // So does a level that leads exactly with any second gun that reaches further.
-    const second = c.secondary;
-    if (
-      second !== weapon &&
-      hasOwnLead(this, second) &&
-      !s.charging &&
-      s.energy >= second.energyCost &&
-      distance > abilityRange(s, weapon) + target.r &&
-      distance < abilityRange(s, second) + target.r
-    ) {
-      aim = this.leadFor(second, target);
-      gunAngle = radians(0);
-    }
+    const weapon = this.weaponToAim(target, distance),
+      storm = stormOf(s);
+    if (storm && storm !== weapon) sit.stormOff = normAngle(this.leadFor(storm, target) - s.angle);
+    const further = this.gunThatReaches(weapon, target, distance);
+    const lead = this.leadFor(further ?? weapon, target);
+    const gunAngle = further ? radians(0) : nearestGunDeck(weapon, lead, s.angle), // which way what we aim points, from the nose
+      aim = radians(lead - gunAngle);
     sit.target = target;
     sit.distance = distance;
     sit.aimOff = normAngle(aim - s.angle);
     sit.noseOff = normAngle(angleOf(dx, dy) - s.angle);
-    const preferred = (sit.preferredRange = c.ai?.preferredRange ?? DEFAULT_PREFERRED_RANGE);
-    const closingSpeed = (sit.closingSpeed = speedToward(s.vx, s.vy, dx, dy, Math.max(distance, 1)));
+    sit.preferredRange = preferredRange(s);
+    sit.closingSpeed = speedToward(s.vx, s.vy, dx, dy, Math.max(distance, 1));
     if (sit.danger) {
       this.gunFirst = false;
       return;
@@ -908,26 +1034,81 @@ export class AIPilot {
 
     steer.heading = aim;
     let linedUp = sit.aimedWithin(CLOSE_IN_AIM);
-    // Burning with a gun that points backwards aimed at them would take us away: fly there nose first, and turn round in time to arrive gun first.
     // (not a broadside, at a quarter turn)
-    if (Math.abs(gunAngle) > QUARTER_TURN) {
-      const turnRate = toRadians(times(c.turnRate, statMultiplier(s, 'turnMultiplier')));
-      const turnTime = turnRate > 0 ? Math.abs(gunAngle) / turnRate : 0; // (a modded ship may not turn at all)
-      const nearing = speedToward(s.vx - target.vx, s.vy - target.vy, dx, dy, Math.max(distance, 1));
-      // (Once begun, it turns the gun nearly to them before it thinks again: its own burn brings that moment nearer, so it would swing to and fro.)
-      this.gunFirst =
-        (this.gunFirst && turnRate > 0 && !linedUp) || distance <= preferred + (nearing > 0 ? nearing * turnTime : 0);
-      if (!this.gunFirst) steer.heading = this.leadFor(undefined, target);
-      linedUp = !this.gunFirst && within(sit.noseOff, CLOSE_IN_AIM);
-    }
-    // A broadside burns along its nose, across the line to them, which is a dodge in range but no way to get there: beyond the reach of its guns it leans in.
+    if (Math.abs(gunAngle) > QUARTER_TURN) linedUp = this.arriveGunFirst(sit, steer, target, gunAngle);
     // (Not from where it stops firing, a hull's radius nearer: it wins fewer fights that way.)
-    else if (gunAngle !== 0 && distance > abilityRange(s, weapon) + target.r) {
-      const lean = normAngle(sit.noseOff - sit.aimOff); // how much nearer the enemy than broadside-on our nose could point
-      steer.heading = turned(aim, radians(clamp(lean, -BROADSIDE_LEAN, BROADSIDE_LEAN)));
-      linedUp = within(normAngle(steer.heading - s.angle), CLOSE_IN_AIM);
-    }
-    if (distance > preferred && linedUp && closingSpeed < c.maxSpeed * CLOSE_IN_SPEED) steer.thrust = true;
+    else if (gunAngle !== 0 && distance > abilityRange(s, weapon) + target.r) linedUp = this.leanIn(sit, steer, aim);
+    if (distance > sit.preferredRange && linedUp && sit.closingSpeed < s.cfg.maxSpeed * CLOSE_IN_SPEED)
+      steer.thrust = true;
+  }
+
+  /** The weapon that the nose is for, with the target this far off. */
+  private weaponToAim(target: Target, distance: number): Ability | undefined {
+    const { charging, cfg } = this.ship,
+      { primary, secondary } = cfg;
+    // A beam that is charging goes off where the nose points when it's ready, so aim that and not the main gun.
+    if (charging) return charging.ab;
+    // A held beam goes straight ahead (or nearly), and burns only what it touches: with the enemy in its range (and the energy for it), aim that.
+    const burn = burns(primary) ? primary : burns(secondary) ? secondary : undefined;
+    if (burn && canHold(this, burn) && distance < burn.range + target.r) return burn;
+    // A main gun that goes all round needs no aim, so the nose is for the special, if that is a weapon.
+    const needsNoAim = primary?.type === 'projectile' && goesAllRound(primary) && isWeapon(secondary);
+    return isWeapon(primary) && !needsNoAim ? primary : secondary;
+  }
+
+  /** What to aim instead of this weapon while the target is beyond its reach: a storm, when we can throw one, or at a level that leads exactly any second gun that reaches further. */
+  private gunThatReaches(weapon: Ability | undefined, target: Target, distance: number): ProjectileAbility | undefined {
+    const s = this.ship,
+      second = s.cfg.secondary,
+      storm = stormOf(s);
+    if (s.charging || !(distance > abilityRange(s, weapon) + target.r)) return undefined;
+    if (
+      second !== weapon &&
+      hasOwnLead(this, second) &&
+      s.energy >= second.energyCost &&
+      distance < abilityRange(s, second) + target.r
+    )
+      return second;
+    return storm && storm !== weapon && this.canThrow(storm) ? storm : undefined;
+  }
+
+  /**
+   * Burning with a gun that points backwards (this far round from the nose) aimed at them would take us away: fly there nose
+   * first, and turn round in time to arrive gun first. Returns whether burning now takes us there.
+   */
+  private arriveGunFirst(sit: Situation, steer: Steering, target: Target, gunAngle: Radians): boolean {
+    const { arena } = this.world,
+      s = this.ship;
+    const turnRate = toRadians(times(s.cfg.turnRate, statMultiplier(s, 'turnMultiplier')));
+    const turnTime = turnRate > 0 ? Math.abs(gunAngle) / turnRate : 0; // (a modded ship may not turn at all)
+    const nearing = speedToward(
+      s.vx - target.vx,
+      s.vy - target.vy,
+      arena.dx(s, target),
+      arena.dy(s, target),
+      Math.max(sit.distance, 1),
+    );
+    // (Once begun, it turns the gun nearly to them before it thinks again: its own burn brings that moment nearer, so it would swing to and fro.)
+    this.gunFirst =
+      (this.gunFirst && turnRate > 0 && !sit.aimedWithin(CLOSE_IN_AIM)) ||
+      sit.distance <= sit.preferredRange + (nearing > 0 ? nearing * turnTime : 0);
+    if (!this.gunFirst) steer.heading = this.leadFor(undefined, target);
+    return !this.gunFirst && sit.noseWithin(CLOSE_IN_AIM);
+  }
+
+  /**
+   * A broadside burns along its nose, across the line to them, which is a dodge in range but no way to get there: beyond the
+   * reach of its guns it leans in from its `aim`. Returns whether burning now takes us there.
+   */
+  private leanIn(sit: Situation, steer: Steering, aim: Radians): boolean {
+    const lean = normAngle(sit.noseOff! - sit.aimOff); // how much nearer the enemy than broadside-on our nose could point
+    steer.heading = turned(aim, radians(clamp(lean, -BROADSIDE_LEAN, BROADSIDE_LEAN)));
+    return within(normAngle(steer.heading - this.ship.angle), CLOSE_IN_AIM);
+  }
+
+  /** Is this enemy near enough that a fight comes before all that there is to fetch? */
+  private isFighting(enemy: Ship | null): boolean {
+    return !!enemy && this.world.arena.distance(this.ship, enemy) < preferredRange(this.ship) * FETCH_ENEMY_RANGES;
   }
 
   /**
@@ -984,13 +1165,9 @@ export class AIPilot {
       s = this.ship,
       { maw } = s.cfg.gear ?? {};
     if (!maw || s.crewMax - s.crew < HUNGRY) return null;
-    const enemy = this.visibleEnemy(),
-      fighting =
-        !!enemy &&
-        w.arena.distance(s, enemy) < (s.cfg.ai?.preferredRange ?? DEFAULT_PREFERRED_RANGE) * FETCH_ENEMY_RANGES;
-    const speed = Math.max(1, s.cfg.maxSpeed * statMultiplier(s, 'maxSpeedMultiplier') * FETCH_SPEED);
+    const speed = fetchSpeed(s);
     let best: Point | null = null,
-      soonest = fighting ? FETCH_TIME_FIGHTING : ROCK_TIME;
+      soonest = this.isFighting(this.visibleEnemy()) ? FETCH_TIME_FIGHTING : ROCK_TIME;
     for (const a of w.solidAsteroids()) {
       const time = Math.max(0, w.arena.distance(s, a) - s.r - a.r) / speed;
       if (a.held || time > soonest) continue;
@@ -1022,7 +1199,7 @@ export class AIPilot {
     const w = this.world,
       s = this.ship;
     if (p.held || !this.wantsPowerUp(p.what)) return null;
-    const speed = Math.max(1, s.cfg.maxSpeed * statMultiplier(s, 'maxSpeedMultiplier') * FETCH_SPEED);
+    const speed = fetchSpeed(s);
     let meet: Point = p,
       time = 0;
     // It moves while we fly: work out where it will be when we get there, then how long that takes.
@@ -1033,18 +1210,8 @@ export class AIPilot {
     // Nobody can take it before it is all there: no use waiting beside it.
     if (time < (1 - p.presence) * w.game.powerUps.arrivalSeconds) return null;
     const enemy = this.visibleEnemy();
-    const fighting =
-      !!enemy &&
-      w.arena.distance(s, enemy) < (s.cfg.ai?.preferredRange ?? DEFAULT_PREFERRED_RANGE) * FETCH_ENEMY_RANGES;
-    if (time > Math.min(fighting ? FETCH_TIME_FIGHTING : FETCH_TIME, p.t)) return null;
-    if (
-      enemy &&
-      w.arena.distance(enemy, p) /
-        Math.max(1, enemy.cfg.maxSpeed * statMultiplier(enemy, 'maxSpeedMultiplier') * FETCH_SPEED) <
-        time * FETCH_LOST_RACE
-    )
-      return null;
-    return meet;
+    if (time > Math.min(this.isFighting(enemy) ? FETCH_TIME_FIGHTING : FETCH_TIME, p.t)) return null;
+    return enemy && w.arena.distance(enemy, p) / fetchSpeed(enemy) < time * FETCH_LOST_RACE ? null : meet;
   }
 
   wantsPowerUp(what: PowerUpKind): boolean {
@@ -1070,9 +1237,9 @@ export class AIPilot {
       s = this.ship;
     const dx = arena.dx(s, meet),
       dy = arena.dy(s, meet);
-    const topSpeed = s.cfg.maxSpeed * statMultiplier(s, 'maxSpeedMultiplier');
-    steer.heading = aimAgainstDrift(dx, dy, s.vx, s.vy, topSpeed);
-    steer.thrust = speedToward(s.vx, s.vy, dx, dy, Math.max(hypot(dx, dy), 1)) < topSpeed * FETCH_TOP_SPEED;
+    const top = topSpeed(s);
+    steer.heading = aimAgainstDrift(dx, dy, s.vx, s.vy, top);
+    steer.thrust = speedToward(s.vx, s.vy, dx, dy, Math.max(hypot(dx, dy), 1)) < top * FETCH_TOP_SPEED;
   }
 
   /** Nobody to fight (or they're cloaked): cruise in a loose orbit round the central body. */
@@ -1090,14 +1257,7 @@ export class AIPilot {
     if (!ab) return false;
     const { enemy } = sit;
     const other = s.cfg[slot === 'primary' ? 'secondary' : 'primary'];
-    // A second ability leaves enough energy for a shot and a half of the main weapon, or as much as the battery can hold, unless it is there to save us
-    // or changes how we fly and hit from then on.
-    const reserve =
-      slot === 'secondary' && isWeapon(other) && !isDefence(ab) && ab.type !== 'transform'
-        ? shotCost(other) * RESERVE_SHOTS
-        : 0;
-    const affordable =
-      s.energy >= Math.max(ab.energyCost, Math.min(ab.energyCost + reserve, s.cfg.energy.max)) && s.cd[slot] <= 0;
+    const affordable = this.canAfford(ab, slot === 'secondary' ? reserveFor(other, ab) : 0) && s.cd[slot] <= 0;
     const press: Press = { slot, other, affordable },
       rules = RULES[ab.type] as AbilityRules<Ability>;
     const first = rules.first?.(this, ab, sit, press);
@@ -1108,6 +1268,12 @@ export class AIPilot {
       (enemy && this.isTransport(enemy) ? rules.atTransport?.(this, ab, press) : undefined) ??
       rules.want(this, ab, sit, press)
     );
+  }
+
+  /** Is there the energy for this, with so much left after it, or as much as the battery can hold? */
+  private canAfford({ energyCost }: Ability, reserve: number): boolean {
+    const { energy, cfg } = this.ship;
+    return energy >= Math.max(energyCost, Math.min(energyCost + reserve, cfg.energy.max));
   }
 
   /** Would this only hit the enemy's shield? (AbilityRules.wasted) */

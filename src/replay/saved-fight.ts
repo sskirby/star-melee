@@ -64,14 +64,24 @@ export function recordingOf(
   const world = new Fight(game, seats, { seed: fight.seed }),
     recording = new Recording({ game, seats, options: {} }, world);
   const pilots = skills.map((skill, n) => (skill ? new AIPilot(world, world.ships[n], skill) : null));
-  const [one, two] = fight.keys.map(unpackKeys);
+  flyUnseen(world, recording, pilots, fight.keys);
+  return recording;
+}
+
+/** Fly the fight to its end by these keys and the computer pilots, taking down what was pressed. */
+function flyUnseen(
+  world: Fight,
+  recording: Recording,
+  pilots: readonly (AIPilot | null)[],
+  packed: SavedFight['keys'],
+): void {
+  const [one, two] = packed.map(unpackKeys);
   for (let step = 0; !world.over && (step < one.length || world.endTimer !== null); step++) {
     const keys = [one[step] ?? 0, two[step] ?? 0];
     recording.add(keys);
     world.step(pilots.map((p, n) => p?.update() ?? unpackInput(keys[n])));
     world.events.length = 0;
   }
-  return recording;
 }
 
 /** The seat that won a fight of recordingOf. Unknown: by today's rules both still fly when the keys run out. */

@@ -57,10 +57,8 @@ export class HeldSeat {
   /** Why it is no use, or not known to be any, to wait for the guest, if so. `name`: what they are called. */
   noWayBack(name: string): string {
     const { goneFor } = this;
-    return !this.shutOut
-      ? goneFor
-      : goneFor
-        ? `${goneFor} Nobody can join with your room code any more.`
-        : `${name} lost the connection, and nobody can join with your room code any more.`;
+    if (!this.shutOut) return goneFor;
+    if (goneFor) return `${goneFor} Nobody can join with your room code any more.`;
+    return `${name} lost the connection, and nobody can join with your room code any more.`;
   }
 }

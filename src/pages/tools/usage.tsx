@@ -1,6 +1,7 @@
 // The page of how the game is played (tools/usage.html), for the owner, who opens it with a key. It asks the usage service for its totals once, and what is
 // picked at the top only changes how they are added up (src/pages/shared/usage-figures.ts).
 
+import { counted } from '../../maths/util.ts';
 import { useState, type ComponentProps, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { unpacked, type PackedTotals, type Totals } from '../../../services/usage/totals.ts';
@@ -38,7 +39,6 @@ const MARKS: Record<OptionVerdict, string> = {
 const round = (n: number) => String(Math.round(n));
 /** Hours, or a tenth of one where that says more. */
 const hours = (h: number) => (h < 10 ? h.toFixed(1) : round(h));
-const counted = (n: number, thing: string) => `${n} ${thing}${n === 1 ? '' : 's'}`;
 
 const Title = ({ children }: { children: ReactNode }) => (
   <h1 className="mb-2.5 text-[clamp(28px,4vw,42px)]/[1.08] font-bold text-balance">{children}</h1>
@@ -248,10 +248,23 @@ const SHIP_ROW =
 /** Where a row has its marks: under the words on a narrow screen. */
 const PLOT = 'relative slim:col-span-full slim:row-start-2';
 
+const isFarOff = ({ verdict }: ShipFigures): boolean => verdict === 'too strong' || verdict === 'too weak';
+
+/** All that is known of how a ship does, in sentences. */
+function aboutShip(ship: ShipFigures, name: string): string {
+  const { low, high, fights, visits, score, opponents } = ship;
+  return `${name} (score ${round(score)}, against ${round(opponents)} on average): ${counted(fights, 'fight')} from ${counted(visits, 'visit')}. Chance alone could put its wins from ${round(low)}% to ${round(high)}%. ${judgementOf(ship)}`;
+}
+
+function judgementOf(ship: ShipFigures): string {
+  if (isFarOff(ship)) return `It is ${ship.verdict} for its score.`;
+  return ship.verdict === 'not sure yet' ? 'Too few to be sure.' : 'That is as its score says.';
+}
+
 function Ship({ ship, name }: { ship: ShipFigures; name: string }) {
-  const { won, low, high, predicted, fights, visits, score, opponents, verdict } = ship,
-    far = verdict === 'too strong' || verdict === 'too weak';
-  const more = `${name} (score ${round(score)}, against ${round(opponents)} on average): ${counted(fights, 'fight')} from ${counted(visits, 'visit')}. Chance alone could put its wins from ${round(low)}% to ${round(high)}%. ${far ? `It is ${verdict} for its score.` : verdict === 'not sure yet' ? 'Too few to be sure.' : 'That is as its score says.'}`;
+  const { won, low, high, predicted } = ship,
+    far = isFarOff(ship);
+  const more = aboutShip(ship, name);
   return (
     <div
       className={cx('row', SHIP_ROW)}
@@ -511,6 +524,16 @@ function SignIn({ says, onKey }: { says: string; onKey: (key: string) => void })
   );
 }
 
+/** The usage service's answer to this key, or null if there is none. */
+async function askForTotals(key: string): Promise<{ status: number; text: string } | null> {
+  try {
+    const res = await fetch(`${USAGE_SERVICE}/totals`, { headers: { authorization: `Bearer ${key}` } });
+    return { status: res.status, text: await res.text() };
+  } catch {
+    return null;
+  }
+}
+
 /** Get the totals and show them in this element, or ask for the key first. This browser remembers one that fits. */
 async function showUsage(main: HTMLElement): Promise<void> {
   const root = createRoot(main),
@@ -523,15 +546,12 @@ async function showUsage(main: HTMLElement): Promise<void> {
       ask(REFUSED.key);
       return;
     } // (fetch would throw)
-    let status: number, text: string;
-    try {
-      const res = await fetch(`${USAGE_SERVICE}/totals`, { headers: { authorization: `Bearer ${key}` } });
-      ({ status } = res);
-      text = await res.text();
-    } catch {
+    const answer = await askForTotals(key);
+    if (!answer) {
       ask('The numbers could not be loaded. Check your connection.');
       return;
     }
+    const { status, text } = answer;
     try {
       const said = JSON.parse(text) as PackedTotals & { error?: string };
       if (status === 401) forget(KEY);

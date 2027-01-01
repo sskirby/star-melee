@@ -110,29 +110,37 @@ export function sendOnlineStep(step: NotedStep): void {
 }
 
 function send(match: SentUsage['match']): void {
-  const going = unsent.slice(-MAX_ONLINE_STEPS),
-    online_steps = going.map(({ at, ...step }) => ({
-      ...step,
-      seconds_ago: Math.max(0, Math.round((performance.now() - at) / 1000)),
-    }));
+  const going = unsent.slice(-MAX_ONLINE_STEPS);
   unsent = [];
   const keepSteps = () => {
     unsent.push(...going);
   }; // (the service keeps once what it gets twice)
+  post(JSON.stringify(messageOf(match, going)), keepSteps);
+}
+
+/** What to tell the service: the visit as it is now, a match if one has ended, and these steps. */
+function messageOf(match: SentUsage['match'], going: readonly NotedStep[]): SentUsage {
+  const online_steps = going.map(({ at, ...step }) => ({
+    ...step,
+    seconds_ago: Math.max(0, Math.round((performance.now() - at) / 1000)),
+  }));
   // (performance.now() counts from when this page began to load, whatever the device's clock says.)
-  const usage: SentUsage = {
-      is_trial: whoReports() !== 'production',
-      visit: { ...row!, seconds_since_opened: Math.round(performance.now() / 1000) },
-      match,
-      ...(online_steps.length && { online_steps }),
-    },
-    body = JSON.stringify(usage);
+  return {
+    is_trial: whoReports() !== 'production',
+    visit: { ...row!, seconds_since_opened: Math.round(performance.now() / 1000) },
+    match,
+    ...(online_steps.length && { online_steps }),
+  };
+}
+
+/** Send a message. `tryLater`: it did not get through, but may the next time. */
+function post(body: string, tryLater: () => void): void {
   // (`keepalive`: also when the page is closing. A browser refuses that for more than 64 kB, with whatever else is on its way.)
   sendAnyway(fetch)(`${USAGE_SERVICE}/usage`, { method: 'POST', body, keepalive: body.length < MOST_LEFT_BEHIND }).then(
     async (res) => {
       if (res.ok) return;
       if (res.status === 429 || res.status >= 500) {
-        keepSteps();
+        tryLater();
         return;
       } // (this address sent too much, or the service has a trouble of its own, which it reports itself)
       const { wrong = [] } = (await res.json().catch(() => ({}))) as { wrong?: string[] };
@@ -142,6 +150,6 @@ function send(match: SentUsage['match']): void {
         'usage-refused',
       );
     },
-    keepSteps,
+    tryLater,
   ); // (no connection, or something in the browser that blocks it)
 }

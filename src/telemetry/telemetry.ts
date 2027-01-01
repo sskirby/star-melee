@@ -487,6 +487,9 @@ export function median(xs: number[]): number {
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 }
 
+const toTenths = (x: number): number => Math.round(x * 10) / 10;
+const toThousandths = (x: number): number => Math.round(x * 1000) / 1000;
+
 /** An online match's numbers, for Sentry (the online_* attributes of its span). */
 export function onlineNumbers(stats: MatchStats): Record<string, number> | null {
   const n = stats.net;
@@ -494,8 +497,8 @@ export function onlineNumbers(stats: MatchStats): Record<string, number> | null 
   n.endWait();
   const round = (x: number) => Math.round(x);
   return {
-    wait_share: n.playMs ? Math.round(((n.waitSeconds * 1000) / n.playMs) * 1000) / 1000 : 0,
-    wait_seconds: Math.round(n.waitSeconds * 10) / 10,
+    wait_share: n.playMs ? toThousandths((n.waitSeconds * 1000) / n.playMs) : 0,
+    wait_seconds: toTenths(n.waitSeconds),
     hitches: n.hitches,
     worst_wait_ms: round(n.worstWaitMs),
     ping_ms: round(median(n.pings)),
@@ -504,8 +507,8 @@ export function onlineNumbers(stats: MatchStats): Record<string, number> | null 
     worst_delay_ms: round(Math.max(0, ...n.delays)),
     resyncs: n.resyncs,
     aways: n.aways,
-    ...(n.lateShare === null ? {} : { late_keys_share: Math.round(n.lateShare * 1000) / 1000 }),
-    high_delay_share: n.playMs ? Math.round((n.highDelayMs / n.playMs) * 1000) / 1000 : 0,
+    ...(n.lateShare === null ? {} : { late_keys_share: toThousandths(n.lateShare) }),
+    high_delay_share: n.playMs ? toThousandths(n.highDelayMs / n.playMs) : 0,
   };
 }
 
@@ -546,8 +549,8 @@ export function reportMatch(stats: MatchStats, how: 'finished' | 'quit'): void {
     attributes: {
       ...stats.info,
       how,
-      fps: Math.round(stats.fps * 10) / 10,
-      slow_frame_share: Math.round(stats.slowShare * 1000) / 1000,
+      fps: toTenths(stats.fps),
+      slow_frame_share: toThousandths(stats.slowShare),
       worst_frame_ms: Math.round(stats.worst),
       play_seconds: Math.round(stats.seconds),
       ...Object.fromEntries(Object.entries(onlineNumbers(stats) ?? {}).map(([k, v]) => [`online_${k}`, v])),

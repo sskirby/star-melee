@@ -131,50 +131,48 @@ export class Foresight {
 
   /** The event as we have shown it already, nearest in time, if we have. */
   private find(ev: SimEvent, at: number, among: (s: Shown) => boolean): Shown | undefined {
-    const name = nameOf(ev),
-      { arena } = this.world;
+    const name = nameOf(ev);
     let best: Shown | undefined;
     for (const s of this.shown) {
-      if (
-        s.name !== name ||
-        !among(s) ||
-        Math.abs(s.at - at) > SAME_WITHIN ||
-        (best && Math.abs(best.at - at) <= Math.abs(s.at - at))
-      )
-        continue;
-      if (
-        namesNobody(ev) &&
-        'x' in ev &&
-        s.x !== undefined &&
-        s.y !== undefined &&
-        arena.distance(ev, { x: s.x, y: s.y }) > SAME_NEAR
-      )
-        continue;
+      if (s.name !== name || !among(s)) continue;
+      const apart = Math.abs(s.at - at);
+      if (apart > SAME_WITHIN || (best && Math.abs(best.at - at) <= apart)) continue;
+      if (namesNobody(ev) && this.elsewhere(ev, s)) continue;
       best = s;
     }
     return best;
   }
 
+  /** Whether the event is too far from what was shown to be the same one, if both have a place. */
+  private elsewhere(ev: SimEvent, { x, y }: Shown): boolean {
+    return 'x' in ev && x !== undefined && y !== undefined && this.world.arena.distance(ev, { x, y }) > SAME_NEAR;
+  }
+
   /** Something happened in the truth: only what the guess has not shown is news. */
   confirmed(ev: SimEvent): void {
     if (this.done) return;
-    if (!needsWord(ev)) {
-      const known = this.find(ev, this.stepOf(this.truth), () => true);
-      if (known) this.shown.splice(this.shown.indexOf(known), 1);
-      else {
-        this.world.events.push(ev);
-        this.onEvent(ev, this.world);
-      } // the truth has gone past the guess
+    if (needsWord(ev)) {
+      this.showEnd(ev);
       return;
     }
+    const known = this.find(ev, this.stepOf(this.truth), () => true);
+    if (known) this.shown.splice(this.shown.indexOf(known), 1);
+    else this.show(ev); // the truth has gone past the guess
+  }
+
+  private show(ev: SimEvent): void {
+    this.world.events.push(ev);
+    this.onEvent(ev, this.world);
+  }
+
+  /** The host has said so: a ship is lost, or the fight is over. */
+  private showEnd(ev: SimEvent): void {
     const ship = ev.type === 'explosion' && this.world.ships.find((s) => s.id === ev.id);
     if (!ship) {
       this.onEvent(ev, this.world);
       return;
     }
-    const here = { ...ev, x: ship.x, y: ship.y } as SimEvent; // where it is seen
-    this.world.events.push(here);
-    this.onEvent(here, this.world);
+    this.show({ ...ev, x: ship.x, y: ship.y } as SimEvent); // where it is seen
   }
 
   /** Every player's packed keys for each tick from the truth's next one up to `to`: what we know of them, and our guess at the rest. */
@@ -224,11 +222,15 @@ export class Foresight {
 
   /** Call before the truth goes on, and after: make the guess afresh if it was wrong. `each` is called after every tick played. */
   check(each: () => void = () => {}): void {
-    for (const t of this.guessed.keys())
-      if (t < this.hostTicks.tick) this.guessed.delete(t);
-      else break;
+    this.forgetKeysBefore(this.hostTicks.tick);
     this.forget(this.stepOf(this.truth));
     if (this.wrong()) this.revise(each);
+  }
+
+  private forgetKeysBefore(tick: number): void {
+    for (const t of this.guessed.keys())
+      if (t < tick) this.guessed.delete(t);
+      else break;
   }
 
   /** What was shown long before `step` is no longer to come. */
@@ -245,7 +247,7 @@ export class Foresight {
 
   /** From the truth, play on to where we were. */
   private revise(each: () => void): void {
-    const { world, hostTicks } = this,
+    const { world } = this,
       was = this.paused,
       now = this.stepOf(world);
     this.moved(
@@ -253,31 +255,43 @@ export class Foresight {
         this.revisions++;
         const waiting = world.events;
         world.events = [];
-        loadWorld(world, saveWorld(this.truth));
-        this.loads = this.truth.loads;
-        this.fates = this.fate();
-        world.spared = false;
-        this.guessed.clear();
-        if (this.done) {
-          this.paused = false;
-          while (this.stepOf(world) < now) {
-            this.stepOn(NO_KEYS);
-            each();
-          }
-        } else {
-          this.paused = hostTicks.paused;
-          this.pausedBy = hostTicks.pausedBy;
-          this.goesAt = hostTicks.goesAt;
-          this.tick = Math.max(this.tick, hostTicks.tick);
-          for (const [t, keys] of this.keysTo(this.tick)) {
-            this.play(t, keys);
-            each();
-          }
-        }
+        this.copyTruth();
+        if (this.done) this.driftOnTo(now, each);
+        else this.playOnFromTruth(each);
         world.events.unshift(...waiting);
       },
       () => (was && !this.paused ? GLIDE_LEAP : GLIDE_FROM),
     );
+  }
+
+  private copyTruth(): void {
+    loadWorld(this.world, saveWorld(this.truth));
+    this.loads = this.truth.loads;
+    this.fates = this.fate();
+    this.world.spared = false;
+    this.guessed.clear();
+  }
+
+  /** The fight is over: up to this step of it, nobody has keys. */
+  private driftOnTo(step: number, each: () => void): void {
+    this.paused = false;
+    while (this.stepOf(this.world) < step) {
+      this.stepOn(NO_KEYS);
+      each();
+    }
+  }
+
+  /** From the tick that the truth is at, up to ours. */
+  private playOnFromTruth(each: () => void): void {
+    const { hostTicks } = this;
+    this.paused = hostTicks.paused;
+    this.pausedBy = hostTicks.pausedBy;
+    this.goesAt = hostTicks.goesAt;
+    this.tick = Math.max(this.tick, hostTicks.tick);
+    for (const [t, keys] of this.keysTo(this.tick)) {
+      this.play(t, keys);
+      each();
+    }
   }
 
   /** `change` puts the ships somewhere else: they glide there, unless it is further than `from`. */
@@ -329,16 +343,17 @@ export class Foresight {
     const at = this.stepOf(world);
     for (const ev of world.events.splice(from)) {
       if (this.done ? ev.type === 'over' : needsWord(ev)) continue;
-      const place = 'x' in ev ? { x: ev.x, y: ev.y } : {};
-      const known = this.find(ev, at, (s) => s.guess !== this.revisions);
-      if (known) {
-        Object.assign(known, place, { at, guess: this.revisions });
-        continue;
-      }
-      this.shown.push({ name: nameOf(ev), at, ...place, guess: this.revisions });
-      world.events.push(ev);
-      this.onEvent(ev, world);
+      if (this.noteInGuess(ev, at)) this.show(ev);
     }
+  }
+
+  /** Take down that this guess has the event at this step. Returns whether it is news: no earlier guess had shown it. */
+  private noteInGuess(ev: SimEvent, at: number): boolean {
+    const place = 'x' in ev ? { x: ev.x, y: ev.y } : {},
+      known = this.find(ev, at, (s) => s.guess !== this.revisions);
+    if (known) Object.assign(known, place, { at, guess: this.revisions });
+    else this.shown.push({ name: nameOf(ev), at, ...place, guess: this.revisions });
+    return !known;
   }
 
   /** How far between the world's last two steps to draw it, 0 to 1. */
@@ -372,24 +387,48 @@ export class Foresight {
     const { world, hostTicks } = this;
     this.glide(dt);
     this.check(each);
-    const ahead = hostTicks.scheduledTo - this.tick - this.acc / world.dt;
-    this.acc += dt * (1 + (ahead - dt / world.dt > 1 ? PACE : ahead - dt / world.dt < 0 ? -PACE : 0));
-    const leap =
-      Math.max(0, hostTicks.scheduledTo - this.tick - BEHIND) > this.acc / world.dt ? hostTicks.scheduledTo : 0;
+    this.takeTime(dt);
     const from = this.tick,
-      to = Math.max(leap, Math.min(hostTicks.scheduledTo, from + Math.floor(this.acc / world.dt)));
-    const goOn = () => {
-      for (const [t, keys] of this.keysTo(to)) {
-        if (t < this.tick) continue;
-        this.play(t, keys);
-        this.tick++;
-        each();
-      }
-    };
-    if (leap) this.moved(goOn, () => GLIDE_LEAP);
-    else goOn();
-    this.played = this.paused ? 0 : Math.max(0, this.tick - Math.max(from, this.goesAt)) * world.dt;
-    this.acc = leap ? 0 : Math.min(Math.max(0, this.acc - (this.tick - from) * world.dt), world.dt);
+      fellBehind = hostTicks.scheduledTo - from - BEHIND > this.acc / world.dt;
+    if (fellBehind) {
+      this.moved(
+        () => this.playTo(hostTicks.scheduledTo, each),
+        () => GLIDE_LEAP,
+      );
+      this.acc = 0;
+    } else {
+      this.playTo(Math.min(hostTicks.scheduledTo, from + Math.floor(this.acc / world.dt)), each);
+      this.spendTime(this.tick - from);
+    }
+    this.played = this.secondsPlayedFrom(from);
+  }
+
+  /** `dt` more seconds to play: a little more or less than that, to have about as many ticks to play as we have scheduled keys for. */
+  private takeTime(dt: number): void {
+    const step = this.world.dt,
+      ahead = this.hostTicks.scheduledTo - this.tick - this.acc / step - dt / step;
+    this.acc += dt * (1 + (ahead > 1 ? PACE : ahead < 0 ? -PACE : 0));
+  }
+
+  /** These ticks were played. (What is left for want of keys is no more than one.) */
+  private spendTime(ticks: number): void {
+    const step = this.world.dt;
+    this.acc = Math.min(Math.max(0, this.acc - ticks * step), step);
+  }
+
+  /** Play our next ticks, up to and without `to`. */
+  private playTo(to: number, each: () => void): void {
+    for (const [t, keys] of this.keysTo(to)) {
+      if (t < this.tick) continue;
+      this.play(t, keys);
+      this.tick++;
+      each();
+    }
+  }
+
+  /** How long the world has moved for since this tick: not in a pause, nor while it is counted in after one. */
+  private secondsPlayedFrom(tick: number): number {
+    return this.paused ? 0 : Math.max(0, this.tick - Math.max(tick, this.goesAt)) * this.world.dt;
   }
 }
 
