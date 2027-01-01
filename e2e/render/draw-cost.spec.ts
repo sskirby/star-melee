@@ -36,21 +36,94 @@ async function startFight(
   }, seen);
 }
 
-test('copies of the arena that are out of view cost no draw calls, even with sparks flying', async ({ page }) => {
-  await noPixels(page);
-  await startFight(page);
-  const passes = await page.evaluate(() => {
+/**
+ * Give the fight light walls, a beam, a held beam and a klaw's chain, from where the ships are, and draw until
+ * their shaders are built. What each was drawn from is then told by `__drawn`, a list for each, by where the camera was.
+ */
+async function lightUp(page: Page, walls: { x: number; y: number; dx: number; dy: number }[]): Promise<void> {
+  await page.evaluate((walls) => {
     const k = window.starMelee,
       r = k.renderer,
-      gl = r.gl;
+      world = k.world!,
+      [ship, other] = world.ships;
+    walls.forEach((w, i) =>
+      world.walls.push({
+        ...w,
+        id: 9000 + i,
+        kind: 'wall',
+        owner: ship,
+        t: 9,
+        duration: 9,
+        damage: 0,
+        color: '#0ff',
+        alive: true,
+      }),
+    );
+    ship.channel = { type: 'channel', color: '#f80', damagePerSecond: 10, range: 300 } as NonNullable<
+      typeof ship.channel
+    >;
+    ship.channelLength = 80;
+    ship.tether = { target: other, t: 9, reel: 0, minLength: 0, length: 300 };
+    world.events.push({
+      type: 'beam',
+      x: other.x,
+      y: other.y,
+      angle: 0,
+      length: 150,
+      color: '#f0f',
+      width: 4,
+      duration: 9,
+      arc: true,
+    } as (typeof world.events)[number]);
+    r.render(world, 1 / 60);
+  }, walls);
+  await page.waitForFunction(() => {
+    const k = window.starMelee,
+      r = k.renderer,
+      world = k.world!;
+    type Seen = { position: { x: number; y: number } };
+    type Watched = { onBeforeRender: (gl: unknown, scene: unknown, camera: Seen) => void };
+    const view = (id: number) => r.views.get(id) as unknown as { wall: { mesh: Watched } };
+    const ship = r.views.get(world.ships[0].id) as import('../../src/render/views/ship.ts').ShipView;
+    const meshes = [
+      ...world.walls.map((w) => view(w.id).wall.mesh),
+      r.effects.at(-1)!.obj.children[0] as unknown as Watched,
+      ship.held.group.children[0] as unknown as Watched,
+      ship.chain.mesh as unknown as Watched,
+    ];
+    const drawn = meshes.map(() => [] as string[]);
+    meshes.forEach((m, i) => {
+      m.onBeforeRender = (_gl, _scene, camera) => drawn[i].push(`${camera.position.x},${camera.position.y}`);
+    });
+    r.render(world, 0);
+    (window as unknown as { __drawn: string[][] }).__drawn = drawn;
+    return drawn.every((d) => d.length > 0);
+  });
+}
+
+const drawnFrom = (page: Page) => page.evaluate(() => (window as unknown as { __drawn: string[][] }).__drawn);
+
+test('copies of the arena that are out of view cost no draw calls, even with sparks, walls and beams about', async ({
+  page,
+}) => {
+  await noPixels(page);
+  await startFight(page);
+  await page.evaluate(() => {
+    const k = window.starMelee;
+    k.setManual(true);
     // Both ships near the middle, so the camera is there and zoomed in: only the middle copy is in view.
     k.world!.ships.forEach((s, i) => {
       s.x = i ? 150 : -150;
       s.y = 200;
       s.vx = s.vy = 0;
     });
-    r.updateCamera(k.world, 0, true);
-    k.setManual(true);
+    k.renderer.updateCamera(k.world, 0, true);
+  });
+  await lightUp(page, [{ x: -40, y: 200, dx: 80, dy: 0 }]);
+  const passes = await page.evaluate(() => {
+    const k = window.starMelee,
+      r = k.renderer,
+      gl = r.gl;
     // Every kind of particle, where the ships are.
     r.spawnParticles(0, 200, 50, '#ffffff', 10, 5);
     r.explosions.sparkBurst(0, 200, 50, 10, 0, 0);
@@ -70,6 +143,7 @@ test('copies of the arena that are out of view cost no draw calls, even with spa
           calls: gl.info.render.calls,
         });
     };
+    for (const d of (window as unknown as { __drawn: string[][] }).__drawn) d.length = 0;
     r.render(k.world, 1 / 60);
     gl.render = render;
     return {
@@ -89,6 +163,10 @@ test('copies of the arena that are out of view cost no draw calls, even with spa
     'and nothing in them is sent to the GPU',
   ).toEqual(others.map(() => 0));
   expect(passes.moved, 'the world stays where it is while its copies are drawn').toEqual([0, 0, 0]);
+  expect(
+    (await drawnFrom(page)).map((d) => d.length),
+    'a wall, a beam, a held beam and a chain are each drawn once',
+  ).toEqual([1, 1, 1, 1]);
 });
 
 test('a ship wrapping across the edge still shows on both sides', async ({ page }) => {
@@ -122,6 +200,22 @@ test('a ship wrapping across the edge still shows on both sides', async ({ page 
     return out.filter((n) => n > 0);
   });
   expect(calls.length, 'two copies of the arena have something in view').toBe(2);
+
+  // A wall on each side of the edge, and beams and a chain that reach across it: none of them vanishes.
+  const w = await page.evaluate(() => {
+    window.starMelee.setManual(true);
+    return window.starMelee.renderer.arena.width / 2;
+  });
+  await lightUp(page, [
+    { x: w - 60, y: 40, dx: 20, dy: 0 },
+    { x: -w + 40, y: 40, dx: 20, dy: 0 },
+  ]);
+  const drawn = await drawnFrom(page);
+  expect(
+    drawn.map((d) => d.length),
+    'each is drawn once',
+  ).toEqual([1, 1, 1, 1, 1]);
+  expect(drawn[0][0], 'the walls by different copies').not.toBe(drawn[1][0]);
 });
 
 test('only the live particles are drawn and sent to the GPU', async ({ page }) => {
