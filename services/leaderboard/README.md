@@ -88,7 +88,7 @@ on the list of all runs. As everyone has the same seed, a daily run's `seed` is 
 Runs for two players have a list of their own (`/runs?players=2`), and a daily run of their own (`/runs/daily?players=2`, kept in the table `days_of_two`). They are sent, checked,
 named, kept and deleted as those of one are, in the same table, where `partner` has the second player's ship, choices and keys and `partner_result` what the replay made of them.
 
-- At one keyboard a run goes under one name. Online the host's browser sends it, with the guest's name as `beside`, and the run is listed as "Ann & Ben". Claude judges the two as one name.
+- At one keyboard a run goes under the names that the two typed on the menu. Online the host's browser sends it, with the guest's name as `beside`, and the run is listed as "Ann & Ben". Claude judges the two as one name.
 - The guest's browser gets the run's secret from the host as the run ends, so either player can rename or delete it. Only once it has said so does their name go on the
   run: a guest who is gone by then has none on it. A host without a name can send the run later, and the guest's still goes along.
 - Each of them renames only their own part: the other's stays as the list has it. If Claude refuses the pair, whichever of them has the rude name has to change it.

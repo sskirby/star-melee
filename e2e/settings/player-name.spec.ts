@@ -118,6 +118,30 @@ test('a name typed before or after joining reaches the opponent, and typing it p
   expect(await page.evaluate(() => !!window.starMelee.online)).toBe(true);
 });
 
+test("player 2 types their name over their ships, which presses no keys of the game and leaves player 1's alone", async ({
+  page,
+}) => {
+  await noPixels(page);
+  await openGame(page);
+  await page.evaluate(() => {
+    const g = window.starMelee;
+    g.setMode('gauntlet');
+    g.coop.setTogether(true);
+  });
+  const before = await pickerAndGame(page),
+    ship = await page.evaluate(() => window.starMelee.picks[1].ship);
+  await page.getByLabel("Player 1's name").pressSequentially('Sean');
+  await page.getByLabel("Player 2's name").pressSequentially("Kim ;'Gimli");
+  await page.keyboard.press('Enter');
+  expect(await pickerAndGame(page)).toEqual(before);
+  expect(
+    await page.evaluate(() => {
+      const g = window.starMelee;
+      return [g.picks[1].ship, g.coop.together, g.myName, g.coop.partnerName];
+    }),
+  ).toEqual([ship, true, 'Sean', "Kim ;'Gimli"]);
+});
+
 test('a player still typing as the opponent joins goes on in the picker, and one still typing as the match starts is heard all the same', async ({
   page,
 }) => {

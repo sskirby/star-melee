@@ -31,6 +31,7 @@ const HAZARD_KEY = 'starMelee.hazards';
 const LOCAL_KEY = 'starMelee.picks';
 const VISITED_KEY = 'starMelee.visited';
 const NAME_KEY = 'starMelee.name';
+const PARTNER_NAME_KEY = 'starMelee.partnerName';
 const RUNS_KEY = 'starMelee.gauntlet';
 const SHIP_RECORDS_KEY = 'starMelee.gauntletShips';
 const COOP_RUNS_KEY = 'starMelee.coopRuns';
@@ -77,6 +78,13 @@ export const loadName = (): string => cleanName(readKept(NAME_KEY));
 
 export function saveName(name: string): void {
   keep(NAME_KEY, name);
+}
+
+/** The name of whoever flies the gauntlet as player 2 at this keyboard, or '' if none. */
+export const loadPartnerName = (): string => cleanName(readKept(PARTNER_NAME_KEY));
+
+export function savePartnerName(name: string): void {
+  keep(PARTNER_NAME_KEY, name);
 }
 
 /** The best runs of the gauntlet played in this browser, best first. */

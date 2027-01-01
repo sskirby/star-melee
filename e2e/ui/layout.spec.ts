@@ -405,7 +405,23 @@ for (const device of ['computer', 'touch'] as const)
         g.gauntlet.setToday(false);
         g.coop.setTogether(true);
       });
-      if (device === 'computer') await look(page, 'for two', { sizes: MENU_SIZES[device], fits: 'everywhere' });
+      if (device === 'computer') {
+        // (A word that is refused, as that is said below the box.)
+        await page.evaluate(() => {
+          const g = window.starMelee;
+          g.setMyName('WWWWWWWWWWW fuck');
+          g.coop.setPartnerName('WWWWWWWWWWW fuck');
+        });
+        await look(page, 'for two', { sizes: MENU_SIZES[device], fits: 'everywhere' });
+        await page.evaluate(() => window.starMelee.gauntlet.setToday(true));
+        await expect(page.locator('.who-comes')).toBeVisible();
+        await look(page, "today's run for two", { sizes: MENU_SIZES[device], fits: 'everywhere' });
+        await page.evaluate(() => {
+          const g = window.starMelee;
+          g.gauntlet.setToday(false);
+          g.setMyName('');
+        });
+      }
       await page.evaluate(() => {
         const { gauntlet } = window.starMelee;
         gauntlet.openBoard();

@@ -90,10 +90,12 @@ interface ColumnProps extends PlayerProps {
   corner?: ReactNode;
   person?: boolean;
   list?: ReactNode;
+  /** Said in place of the keys. */
+  warning?: ReactNode;
 }
 
 /** One player's column of the picker: human or computer (or for player 2 a target to practise on), then a ship. */
-export function PlayerColumn({ g, i, title, person, corner, list }: ColumnProps) {
+export function PlayerColumn({ g, i, title, person, corner, list, warning }: ColumnProps) {
   const pick = g.picks[i];
   const o = g.online;
   const mine = !o || i === o.me;
@@ -177,13 +179,14 @@ export function PlayerColumn({ g, i, title, person, corner, list }: ColumnProps)
             )}
             {!list && !g.touchUi && (
               // Every line that can stand here is in this one place, so that its height never changes, however long the names of the keys.
-              <div className={cx(keys, 'grid opacity-80 phone:basis-full')}>
+              <div className={cx(keys, 'grid phone:basis-full', !warning && 'opacity-80')}>
+                {warning && <div className="col-start-1 row-start-1">{warning}</div>}
                 {g.config.controls.players.flatMap((_, p) =>
                   MODES.filter((mode) => mode !== 'melee' /* which has columns of its own */).map((at) => (
                     <p
                       key={`${p} ${at}`}
                       className="col-start-1 row-start-1 m-0"
-                      style={{ visibility: p === i && at === g.mode ? 'visible' : 'hidden' }}
+                      style={{ visibility: !warning && p === i && at === g.mode ? 'visible' : 'hidden' }}
                     >
                       <PickerKeys g={g} i={p} at={at} />
                     </p>
