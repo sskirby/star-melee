@@ -20,58 +20,50 @@ export const practiceBouts = (pilots: number, arenas: number, round: number): Bo
     ({ seats: [a, b] }) => a < pilots !== b < pilots,
   );
 
-export async function practise(
+/** Notes how the code of one that has flown did: these are its fights. */
+function noteWhetherItFlies(e: Entry, mine: readonly Result[], me: number, disqualified: readonly number[]): void {
+  const flown = countingRound(e);
+  if (flown)
+    flown.flies =
+      !disqualified.includes(me) && (!mine.length || mine.some((r) => !r.faults[r.seats.indexOf(me)].grounded));
+}
+
+/** Flies these, who are all after the same round, and writes to each how it went. */
+async function flyRound(
   folder: string,
-  { arenas = PRACTICE_ARENAS, ...limits }: { arenas?: number } & Limits = {},
-): Promise<number> {
-  const all = await loadEntries(folder),
-    due = all.filter((e) => !e.asked && !isDone(e));
-  // (Again, in case the one that asked died just before it wrote the pilots that count.)
-  for (const e of all) await saveEntry(folder, e);
-  /** Notes how the code of one that has flown did: these are its fights. */
-  const note = (e: Entry, mine: readonly Result[], me: number, disqualified: readonly number[]) => {
-    const flown = countingRound(e);
-    if (flown)
-      flown.flies =
-        !disqualified.includes(me) && (!mine.length || mine.some((r) => !r.faults[r.seats.indexOf(me)].grounded));
-  };
-  // Rounds apart, as those who missed one are behind.
-  for (const [round, entries] of Map.groupBy(due, (e) => e.rounds.length)) {
-    const flying = entries.flatMap((e) => {
-      const code = codeOf(e);
-      return code === null ? [] : [{ name: e.name, code }];
+  entries: readonly Entry[],
+  round: number,
+  arenas: number,
+  limits: Limits,
+): Promise<void> {
+  const flying = entries.flatMap((e) => {
+    const code = codeOf(e);
+    return code === null ? [] : [{ name: e.name, code }];
+  });
+  const everybody = [...flying, ...COMPUTERS];
+  const { results, disqualified } = await flyAll(everybody, practiceBouts(flying.length, arenas, round), limits);
+  for (const e of entries) {
+    const me = flying.findIndex((f) => f.name === e.name),
+      mine = results.filter((r) => r.seats.includes(me));
+    const version = e.rounds.indexOf(countingRound(e)!) + 1;
+    e.messages.push({
+      role: 'user',
+      content: report(e.rounds.at(-1)!, round, mine, me, (n) => everybody[n].name, disqualified.includes(me), version),
     });
-    const everybody = [...flying, ...COMPUTERS];
-    const { results, disqualified } = await flyAll(everybody, practiceBouts(flying.length, arenas, round), limits);
-    for (const e of entries) {
-      const me = flying.findIndex((f) => f.name === e.name),
-        mine = results.filter((r) => r.seats.includes(me));
-      const version = e.rounds.indexOf(countingRound(e)!) + 1;
-      e.messages.push({
-        role: 'user',
-        content: report(
-          e.rounds.at(-1)!,
-          round,
-          mine,
-          me,
-          (n) => everybody[n].name,
-          disqualified.includes(me),
-          version,
-        ),
-      });
-      note(e, mine, me, disqualified);
-      e.asked = true;
-      await saveEntry(folder, e);
-    }
+    noteWhetherItFlies(e, mine, me, disqualified);
+    e.asked = true;
+    await saveEntry(folder, e);
   }
-  // Nobody hears how the last version does, but one that can't fly gives way to the last one before it that can.
-  // (In a folder from before versions were tried out, there may be more to try.)
+}
+
+/** Flies the versions that count and have not flown, until each that counts has. Returns how many had not at first. */
+async function tryOut(folder: string, all: readonly Entry[], arenas: number, limits: Limits): Promise<number> {
   const untried = () =>
     all.filter((e) => {
       const counts = countingRound(e);
       return counts && counts.flies === undefined;
     });
-  const last = untried().length;
+  const first = untried().length;
   for (let trying = untried(); trying.length; trying = untried()) {
     const flying = trying.map((e) => ({ name: e.name, code: codeOf(e)! }));
     const { results, disqualified } = await flyAll(
@@ -80,7 +72,7 @@ export async function practise(
       limits,
     );
     for (const [me, e] of trying.entries()) {
-      note(
+      noteWhetherItFlies(
         e,
         results.filter((r) => r.seats.includes(me)),
         me,
@@ -89,6 +81,23 @@ export async function practise(
       await saveEntry(folder, e);
     }
   }
+  return first;
+}
+
+export async function practise(
+  folder: string,
+  { arenas = PRACTICE_ARENAS, ...limits }: { arenas?: number } & Limits = {},
+): Promise<number> {
+  const all = await loadEntries(folder),
+    due = all.filter((e) => !e.asked && !isDone(e));
+  // (Again, in case the one that asked died just before it wrote the pilots that count.)
+  for (const e of all) await saveEntry(folder, e);
+  // Rounds apart, as those who missed one are behind.
+  for (const [round, entries] of Map.groupBy(due, (e) => e.rounds.length))
+    await flyRound(folder, entries, round, arenas, limits);
+  // Nobody hears how the last version does, but one that can't fly gives way to the last one before it that can.
+  // (In a folder from before versions were tried out, there may be more to try.)
+  const last = await tryOut(folder, all, arenas, limits);
   return due.length + last;
 }
 

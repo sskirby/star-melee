@@ -200,44 +200,48 @@ export function rollTheme(game: GameConfig, seed: number): Theme {
 
   const [lo, hi] = v.centralBodyRadiusMultiplier;
   const size = lo + (hi - lo) * rng();
-  // Same density at every size: mass grows with volume, so a bigger body pulls harder.
-  // A denser kind (a star, a black hole) pulls harder again at the same size.
-  const mass = game.centralBody.mass * samePower(size, v.massExponent) * (type.densityMultiplier ?? 1);
 
   const palettes = game.render.nebulaPalettes;
   const nPal = Math.min(palettes.length, v.nebulaPalettes);
   const order = rollOrder(rng, palettes.length);
 
+  return {
+    centralBody: rollCentralBody(game, rng, type, size),
+    ...asteroids,
+    asteroidColor: type.asteroidColors?.length ? pick(rng, type.asteroidColors) : '#888888',
+    background: { seed: Math.floor(rng() * 1e6), palettes: nPal ? order.slice(0, nPal) : null },
+  };
+}
+
+/** The central body of this type and size: its colours, its name and its own seed are rolled, in that order. */
+function rollCentralBody(game: GameConfig, rng: Rng, type: CentralBodyType, size: number): Theme['centralBody'] {
   // The atmosphere goes with the palette: same position in its list, wrapping.
   const pal = type.palettes?.length ? Math.floor(rng() * type.palettes.length) : -1;
   const atmos = type.atmosphereColors ?? [];
 
   const name = type.names?.length ? pick(rng, type.names) : type.type;
-  const bodySeed = Math.floor(rng() * 1e6);
+  const seed = Math.floor(rng() * 1e6);
   return {
-    centralBody: {
-      name,
-      type: type.type,
-      kind: type.kind ?? 'planet',
-      look: type.look ?? type.type,
-      radius: game.centralBody.radius * size,
-      mass,
-      size,
-      densityMultiplier: type.densityMultiplier ?? 1,
-      colors: pal >= 0 ? type.palettes![pal] : DEFAULT_COLORS,
-      atmosphereColor: atmos.length ? atmos[Math.max(0, pal) % atmos.length] : '#ffffff',
-      cloudColor: type.cloudColor ?? '#ffffff',
-      clouds: type.clouds ?? 0.75,
-      land: type.land,
-      iceCaps: type.iceCaps,
-      glow: type.glow ?? 0,
-      // (From the body's own seed, which leaves the rest of the fight's rolls as they were.)
-      rings: makeRng(bodySeed)() < (type.rings ?? 0),
-      rotationSpeed: type.rotationSpeed ?? degrees(6),
-      seed: bodySeed,
-    },
-    ...asteroids,
-    asteroidColor: type.asteroidColors?.length ? pick(rng, type.asteroidColors) : '#888888',
-    background: { seed: Math.floor(rng() * 1e6), palettes: nPal ? order.slice(0, nPal) : null },
+    name,
+    type: type.type,
+    kind: type.kind ?? 'planet',
+    look: type.look ?? type.type,
+    radius: game.centralBody.radius * size,
+    // Same density at every size: mass grows with volume, so a bigger body pulls harder.
+    // A denser kind (a star, a black hole) pulls harder again at the same size.
+    mass: game.centralBody.mass * samePower(size, game.variety.massExponent) * (type.densityMultiplier ?? 1),
+    size,
+    densityMultiplier: type.densityMultiplier ?? 1,
+    colors: pal >= 0 ? type.palettes![pal] : DEFAULT_COLORS,
+    atmosphereColor: atmos.length ? atmos[Math.max(0, pal) % atmos.length] : '#ffffff',
+    cloudColor: type.cloudColor ?? '#ffffff',
+    clouds: type.clouds ?? 0.75,
+    land: type.land,
+    iceCaps: type.iceCaps,
+    glow: type.glow ?? 0,
+    // (From the body's own seed, which leaves the rest of the fight's rolls as they were.)
+    rings: makeRng(seed)() < (type.rings ?? 0),
+    rotationSpeed: type.rotationSpeed ?? degrees(6),
+    seed,
   };
 }

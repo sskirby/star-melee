@@ -92,22 +92,9 @@ function nextQuestion(c: Contestant, t: Talk, tools: unknown, left: number): { m
   return { most, mayCost: reading + (each * most) / 1000 };
 }
 
-/** The talk with this author, from where it was to its end. It costs no more than `budget` dollars, unless the service forgets the talk and reads it all anew. */
-export async function build(
-  folder: string,
-  name: string,
-  c: Contestant,
-  budget: number,
-  bench: Remote,
-  {
-    ask = ASK,
-    effort = EFFORT,
-    wait = WAIT,
-    onAnswer,
-  }: { ask?: Ask; effort?: Effort; wait?: number; onAnswer?: (t: Talk) => void } = {},
-): Promise<Talk> {
-  await mkdir(folder, { recursive: true });
-  const t: Talk = (await loadTalk(folder, name)) ?? {
+/** A talk that is yet to begin: the brief is all that has been said. */
+async function newTalk(name: string, c: Contestant, budget: number, effort: Effort): Promise<Talk> {
+  return {
     name,
     contestant: c.id,
     budget,
@@ -125,8 +112,12 @@ export async function build(
     sentBack: 0,
     ended: null,
   };
-  if (t.contestant !== c.id) throw new Error(`${name} is by ${t.contestant}, not ${c.id}`);
-  if (t.effort !== effort) throw new Error(`${name} was begun with ${t.effort} thinking, not ${effort}`);
+}
+
+/** Takes a talk up again, with this much money in all. Throws if it was with another author, or another effort. */
+function takeUp(t: Talk, c: Contestant, budget: number, effort: Effort): void {
+  if (t.contestant !== c.id) throw new Error(`${t.name} is by ${t.contestant}, not ${c.id}`);
+  if (t.effort !== effort) throw new Error(`${t.name} was begun with ${t.effort} thinking, not ${effort}`);
   // (It may be given more, or less, as it goes on.)
   if (t.ended === 'money' && budget > t.budget) t.ended = null;
   // (If tools are still to be used, what they say comes first, with what is left.)
@@ -139,6 +130,31 @@ export async function build(
   // (It was out when somebody died, and may have been charged for.)
   t.lost += t.out;
   t.out = 0;
+}
+
+/** The question that is out failed: counts what it may have cost. */
+function countLost(t: Talk, failure: unknown): void {
+  t.lost += failure instanceof Failed && !failure.charged ? failure.spent : t.out;
+  t.out = 0;
+}
+
+/** The talk with this author, from where it was to its end. It costs no more than `budget` dollars, unless the service forgets the talk and reads it all anew. */
+export async function build(
+  folder: string,
+  name: string,
+  c: Contestant,
+  budget: number,
+  bench: Remote,
+  {
+    ask = ASK,
+    effort = EFFORT,
+    wait = WAIT,
+    onAnswer,
+  }: { ask?: Ask; effort?: Effort; wait?: number; onAnswer?: (t: Talk) => void } = {},
+): Promise<Talk> {
+  await mkdir(folder, { recursive: true });
+  const t: Talk = (await loadTalk(folder, name)) ?? (await newTalk(name, c, budget, effort));
+  takeUp(t, c, budget, effort);
   const tools = forClaude(),
     left = () => t.budget - spentBy(t);
   let failed = false;
@@ -165,8 +181,7 @@ export async function build(
       answer = await ask(c, t.messages, { tools, effort, most });
       failed = false;
     } catch (e) {
-      t.lost += e instanceof Failed && !e.charged ? e.spent : t.out;
-      t.out = 0;
+      countLost(t, e);
       await save(folder, t);
       if (!(e instanceof Failed) || !e.charged || failed) throw e;
       failed = true;

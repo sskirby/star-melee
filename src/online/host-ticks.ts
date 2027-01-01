@@ -923,7 +923,7 @@ export class HostTicks {
    * A spectator also jumps forward this way, to a tick it hasn't reached yet.
    * Throws if that world can't be played, or takes too long (RESYNC_MS).
    */
-  applySnapshot({ n, s, p, by, goes }: Snapshot): void {
+  applySnapshot(snapshot: Snapshot): void {
     this.pendingSnapshot = null;
     this.awaitingSnapshot = false;
     this.myHashes.clear();
@@ -936,9 +936,21 @@ export class HostTicks {
     const onEvent = w.onEvent,
       events = w.events.length;
     w.onEvent = undefined;
-    loadWorld(w, s);
     const wasPaused = this.paused,
       wasBy = this.pausedBy;
+    this.takeSnapshot(snapshot);
+    this.replayTo(now, began);
+    this.resyncedAt = performance.now();
+    this.resyncLeft -= this.resyncedAt - began;
+    w.events.length = events;
+    w.onEvent = onEvent;
+    if (this.paused !== wasPaused || (this.paused && this.pausedBy !== wasBy)) this.onPause();
+  }
+
+  /** Stand where the host did at tick n: its world, whether it was paused, and that tick. */
+  private takeSnapshot({ n, s, p, by, goes }: Snapshot): void {
+    const now = this.tick;
+    loadWorld(this.world, s);
     this.paused = p === true;
     this.pausedBy = this.playerOf(by);
     this.goesAt = this.goesFrom(goes, n);
@@ -948,12 +960,6 @@ export class HostTicks {
       this.fed = Math.max(this.fed, n);
       for (const keys of this.inputs) forgetBefore(keys, n);
     }
-    this.replayTo(now, began);
-    this.resyncedAt = performance.now();
-    this.resyncLeft -= this.resyncedAt - began;
-    w.events.length = events;
-    w.onEvent = onEvent;
-    if (this.paused !== wasPaused || (this.paused && this.pausedBy !== wasBy)) this.onPause();
   }
 
   /** Play again up to this tick, which we had got to already, in a resync that `began` then. Throws if that takes too long. */

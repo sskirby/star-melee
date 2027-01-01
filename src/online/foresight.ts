@@ -70,6 +70,13 @@ const namesNobody = (ev: SimEvent) => !('id' in ev && ev.id !== undefined) && !(
 const needsWord = (ev: SimEvent) =>
   ev.type === 'over' || (ev.type === 'explosion' && ev.what === 'ship' && ev.id !== undefined);
 
+/**
+ * What we have asked for, to pause or go on, that the host has yet to do: it was too late for its tick, so the host does it
+ * with the next one. `asked` before, and then what we `sent` for a tick and what the host has `told` it took. Of two asks, the last counts.
+ */
+const stillAsked = (asked: number, sent: number | undefined, told: number): number =>
+  (requestsOf(sent ?? 0) || asked) & ~requestsOf(told);
+
 export class Foresight {
   readonly hostTicks: HostTicks;
   /** The guess, to be drawn. */
@@ -181,11 +188,11 @@ export class Foresight {
       ours = inputs[me];
     let last = inputs.map((keys) => keys.get(tick - 1) ?? 0),
       known = true;
-    let asked = 0; // to pause or go on, too late for its tick: the host does it with the next one
+    let asked = 0;
     for (let t = tick - LATE; t < to; t++) {
       const told = ours.get(t),
         sent = own.get(t);
-      if (told !== undefined) asked = (requestsOf(sent ?? 0) || asked) & ~requestsOf(told); // (of two, the last)
+      if (told !== undefined) asked = stillAsked(asked, sent, told);
       if (t < tick) continue;
       const guessing = known && told === undefined; // (the host tells us of everybody's keys at once)
       if (guessing) known = false;

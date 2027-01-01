@@ -50,9 +50,13 @@ function freeOrbitPlace(world: World, s: Ship, ab: ProjectileAbility): Radians {
     if (!circling.some((p) => within(normAngle(p.theta - place(n)), gap / 2))) return place(n);
   }
   if (circling.length >= places) return place(circling.length); // every place is taken: with no maxActive, they double up
-  // Knives thrown before the other slot's came out are between places, and can be in the way of two: into the widest gap.
+  return middleOfWidestGap(circling); // (those thrown before the other slot's came out are between places, and can be in the way of two)
+}
+
+/** The middle of the widest gap between these knives round their ship. */
+function middleOfWidestGap(circling: readonly Projectile[]): Radians {
   let widest = 0,
-    middle = turned(s.angle, HALF_TURN);
+    middle = circling[0].theta;
   for (const p of circling) {
     const toNext = Math.min(
       FULL_TURN,
@@ -126,8 +130,7 @@ function* layOutVolley(
   volleysBefore: number,
   lifetime: number,
 ): Generator<ShotLaunch> {
-  // (The guns of a salvo with `turn` swivel where they stand, a step for each volley before this one.)
-  const aside = radians(swing(s, ab) + toRadians(times(ab.salvo?.turn ?? degrees(0), volleysBefore)));
+  const swivel = swivelled(s, ab, volleysBefore);
   const ahead = ab.aimsItself ? toEnemy(world, s) : s.angle;
   const ring = isRing(ab),
     fromHull = s.r + ab.radius + 2;
@@ -138,9 +141,9 @@ function* layOutVolley(
   for (const sideDegrees of ab.sides?.length ? ab.sides : [degrees(0)]) {
     const side = toRadians(sideDegrees);
     for (const muzzle of muzzlesOn(s, ab, side)) {
-      const shots = Math.floor(count / groups) + (group++ < count % groups ? 1 : 0);
+      const shots = groupSize(count, groups, group++);
       for (let i = 0; i < shots; i++) {
-        const angle = turned(radians(ahead + side + (fannedOut(ab, i, shots) + jitter(world, ab))), aside);
+        const angle = turned(radians(ahead + side + (fannedOut(ab, i, shots) + jitter(world, ab))), swivel);
         const abreast = besideOthers(s, ab, i, shots);
         const at = pointAheadAndLeft(
           s,
@@ -148,9 +151,13 @@ function* layOutVolley(
           ring ? 0 : muzzle.x - sin(side) * abreast,
           muzzle.y + cos(side) * abreast,
         );
+        if (ring) {
+          at.x += cos(angle) * fromHull;
+          at.y += sin(angle) * fromHull;
+        }
         yield {
-          x: ring ? at.x + cos(angle) * fromHull : at.x,
-          y: ring ? at.y + sin(angle) * fromHull : at.y,
+          x: at.x,
+          y: at.y,
           angle,
           vx: ab.inheritVelocity ? s.vx * share : 0,
           vy: ab.inheritVelocity ? s.vy * share : 0,
@@ -173,6 +180,14 @@ function volleySize(world: World, s: Ship, ab: ProjectileAbility, groups: number
   const full = (ab.count ?? 1) * groups;
   return ab.maxActive ? Math.min(full, Math.max(1, ab.maxActive - countActive(world, s, ab))) : full;
 }
+
+/** How many shots of a volley the group of this number (from 0) gets: the first ones get what is left over. */
+const groupSize = (count: number, groups: number, group: number): number =>
+  Math.floor(count / groups) + (group < count % groups ? 1 : 0);
+
+/** How far the guns have swung round where they stand, those of a salvo with `turn` a step for each volley before this one. */
+const swivelled = (s: Ship, ab: ProjectileAbility, volleysBefore: number): Radians =>
+  radians(swing(s, ab) + toRadians(times(ab.salvo?.turn ?? degrees(0), volleysBefore)));
 
 /** The muzzles that fire on this side: its own ones, one after another with alternateMuzzles, or a single one on the hull. */
 function muzzlesOn(s: Ship, ab: ProjectileAbility, side: Radians): readonly Point[] {

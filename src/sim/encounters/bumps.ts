@@ -4,7 +4,7 @@ import { abilitiesOfType } from '../../config/abilities/index.ts';
 import { inverseMass, speedAlong } from '../space/motion.ts';
 import type { Moving, Point } from '../space/motion.ts';
 import { bounce, isExposed, solidStructures } from '../world/bodies.ts';
-import type { Asteroid, Body, Drone, Ship, SolidBody } from '../world/entities.ts';
+import type { Asteroid, Body, Drone, Part, Platform, Ship, SolidBody, Transport } from '../world/entities.ts';
 import type { World } from '../world/world.ts';
 import { damageAsteroid, destroyAsteroid } from '../asteroid/breaking.ts';
 import { flagshipRam, isInHull, partsOffSolidBody, pushOut, spendFlagshipRam } from '../ship/flagship-hull.ts';
@@ -82,6 +82,13 @@ function spendRam(s: Ship): void {
   spendFlagshipRam(s);
 }
 
+/** A ship's ram hits another ship, unless that has one built in there too, and is spent on it. */
+function ramShip(world: World, s: Ship, other: Ship, amount: number): void {
+  if (!builtInRam(world, other, s)) knock(world, other, amount, s);
+  spendRam(s);
+  world.emit({ type: 'ram', id: s.id, x: other.x, y: other.y });
+}
+
 /** If a ship has just died against this other one, it takes that along with what it does then (kamikaze). */
 function lastBlow(world: World, s: Ship, other: Ship): void {
   const amount = s.alive ? 0 : Math.max(0, ...abilitiesOfType(s.cfg, 'buff').map((ab) => ab.kamikaze));
@@ -112,16 +119,10 @@ export function shipsBump(world: World, ships: Ship[]): void {
       const hard = sp >= world.game.collisions.minDamageSpeed && a.side !== b.side;
       const ramA = hard && ramDamage(world, a, b),
         ramB = hard && ramDamage(world, b, a);
-      if (ramA) {
-        if (!builtInRam(world, b, a)) knock(world, b, ramA + dmg, a);
-        spendRam(a);
-        world.emit({ type: 'ram', id: a.id, x: b.x, y: b.y });
-      } else if (dmg && !ramB) knock(world, b, dmg, a);
-      if (ramB) {
-        if (!builtInRam(world, a, b)) knock(world, a, ramB + dmg, b);
-        spendRam(b);
-        world.emit({ type: 'ram', id: b.id, x: a.x, y: a.y });
-      } else if (dmg && !ramA) knock(world, a, dmg, b);
+      if (ramA) ramShip(world, a, b, ramA + dmg);
+      else if (dmg && !ramB) knock(world, b, dmg, a);
+      if (ramB) ramShip(world, b, a, ramB + dmg);
+      else if (dmg && !ramA) knock(world, a, dmg, b);
       if (a.side !== b.side && !wrecked) {
         lastBlow(world, a, b);
         lastBlow(world, b, a);
@@ -224,28 +225,36 @@ export function structuresBump(world: World, ships: Ship[], rocks: Asteroid[]): 
         pushOut(world, by, s);
         continue;
       }
-      const sp = bounce(world, s, p, world.game.collisions.restitution);
-      if (sp <= 0) continue;
-      world.emit({ type: 'bump', x: s.x, y: s.y, speed: sp });
-      const dmg = collisionDamage(world, sp),
-        ram = s.side !== p.side && dmg ? ramDamage(world, s, p) : 0;
-      if (ram) {
-        world.damage(p, ram + dmg, p.x, p.y, s);
-        spendRam(s);
-        world.emit({ type: 'ram', id: s.id, x: p.x, y: p.y });
-      } else if (dmg && by && s.side === p.side)
-        continue; // (its own escorts only bump into it)
-      else if (dmg) {
-        const rams = by ? flagshipRam(by) : 0;
-        knock(world, s, dmg + rams, by);
-        if (rams) {
-          spendFlagshipRam(by!);
-          world.emit({ type: 'ram', id: by!.id, x: s.x, y: s.y });
-        }
-        if (by) lastBlow(world, s, by);
-      }
+      shipHitsStructure(world, s, p, by);
     }
   }
+}
+
+/** A ship bounces off a platform, a transport or a part of the flagship `by`, and one of the two may be hurt. */
+function shipHitsStructure(world: World, s: Ship, p: Platform | Transport | Part, by: Ship | null): void {
+  const sp = bounce(world, s, p, world.game.collisions.restitution);
+  if (sp <= 0) return;
+  world.emit({ type: 'bump', x: s.x, y: s.y, speed: sp });
+  const dmg = collisionDamage(world, sp);
+  if (!dmg) return;
+  const ram = s.side !== p.side ? ramDamage(world, s, p) : 0;
+  if (ram) {
+    world.damage(p, ram + dmg, p.x, p.y, s);
+    spendRam(s);
+    world.emit({ type: 'ram', id: s.id, x: p.x, y: p.y });
+  } else if (!by) knock(world, s, dmg, null);
+  else if (s.side !== p.side) hitByFlagship(world, s, by, dmg); // (its own escorts only bump into it)
+}
+
+/** A ship is hurt by a knock against a flagship, all the more if that is desperate, and may take it along. */
+function hitByFlagship(world: World, s: Ship, by: Ship, dmg: number): void {
+  const rams = flagshipRam(by);
+  knock(world, s, dmg + rams, by);
+  if (rams) {
+    spendFlagshipRam(by);
+    world.emit({ type: 'ram', id: by.id, x: s.x, y: s.y });
+  }
+  lastBlow(world, s, by);
 }
 
 /** Drones bounce off asteroids, platforms, transports and an enemy flagship's parts, but for a swarmer that has found an enemy's transport, and those that latch on to a hull. */

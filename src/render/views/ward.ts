@@ -13,6 +13,7 @@ import { fromNow, type Incoming } from '../../sim/asteroid/forecast.ts';
 import { incoming } from '../../sim/missions/ward.ts';
 import { healthBar } from './health-bar.ts';
 import type { EntityView, ViewHost } from './view.ts';
+import type { Arena } from '../../sim/space/arena.ts';
 import type { Point } from '../../sim/space/motion.ts';
 import type { Ward, World } from '../../sim/world/world.ts';
 import { hot } from '../fx/shaders.ts';
@@ -64,6 +65,22 @@ void main() {
   if (alpha < 0.004) discard;
   gl_FragColor = vec4(vColor, alpha);
 }`;
+
+/** A path from where it ends back to the rock, in no more points than are drawn, as seen from `e`: each the short way from the one before. */
+function traceBack(arena: Arena, e: Point, path: readonly Point[]): Point[] {
+  const step = Math.max(1, Math.ceil(path.length / (POINTS - 1))),
+    at: Point[] = [];
+  let last = path[path.length - 1],
+    x = arena.dx(e, last),
+    y = arena.dy(e, last);
+  for (let i = path.length - 1; ; i = Math.max(0, i - step)) {
+    x += arena.dx(last, path[i]);
+    y += arena.dy(last, path[i]);
+    last = path[i];
+    at.push({ x, y });
+    if (!i) return at;
+  }
+}
 
 /** The paths of all the rocks, as one mesh. */
 class Lanes {
@@ -120,19 +137,7 @@ class Lanes {
 
   /** Returns how far from the ship it goes. */
   private addLane({ rock, seconds, path }: Incoming, e: Point, { arena }: World): number {
-    // From where it ends back to the rock, each point the short way from the one before.
-    const step = Math.max(1, Math.ceil(path.length / (POINTS - 1))),
-      at: Point[] = [];
-    let last = path[path.length - 1],
-      x = arena.dx(e, last),
-      y = arena.dy(e, last);
-    for (let i = path.length - 1; ; i = Math.max(0, i - step)) {
-      x += arena.dx(last, path[i]);
-      y += arena.dy(last, path[i]);
-      last = path[i];
-      at.push({ x, y });
-      if (!i) break;
-    }
+    const at = traceBack(arena, e, path);
     const soon = nearness(seconds),
       { r } = rock;
     this.color.setHSL(markHue(seconds) / 360, 1, 0.6);
@@ -149,7 +154,12 @@ class Lanes {
       for (const side of [-1, 1]) this.corner(p.x + nx * r * side, p.y + ny * r * side, along, side, r, soon, 0);
       if (i) this.quad(this.vertices - 4);
     });
-    const [end] = at;
+    this.addCircle(at[0], r, soon);
+    return reach;
+  }
+
+  /** Where the rock will hit. */
+  private addCircle(end: Point, r: number, soon: number): void {
     for (const [dx, dy] of [
       [-1, -1],
       [-1, 1],
@@ -158,7 +168,6 @@ class Lanes {
     ])
       this.corner(end.x + dx * r, end.y + dy * r, dx * r, dy, r, soon, 1);
     this.quad(this.vertices - 4);
-    return reach;
   }
 
   private corner(x: number, y: number, along: number, side: number, r: number, soon: number, circle: number): void {

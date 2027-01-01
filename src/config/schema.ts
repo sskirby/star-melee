@@ -309,6 +309,10 @@ function madeUpNames(s: Schema): (key: string) => Schema | false | undefined {
   return (key) => patterns.find((p) => p.matches.test(key))?.schema ?? s.additionalProperties;
 }
 
+/** What a schema says of the field `key`, if it is one of its own `properties`. */
+const propertyOf = ({ properties }: Schema, key: string): Schema | undefined =>
+  properties && Object.hasOwn(properties, key) ? properties[key] : undefined;
+
 /**
  * `value` with every setting the game needs that it leaves out taken from `shipped`, a file of the same
  * kind. One the game can do without stays out: that it isn't there means something (no solar flares, no
@@ -328,7 +332,7 @@ export function fillIn(kind: ConfigFileKind, value: unknown, shipped: unknown): 
     return Object.fromEntries(
       keysWith(missing, v, from).map((key) => {
         if (missing.includes(key)) return [key, structuredClone(from[key])];
-        const known = s.properties && Object.hasOwn(s.properties, key) ? s.properties[key] : undefined;
+        const known = propertyOf(s, key);
         return [key, known && Object.hasOwn(from, key) ? fill(v[key], from[key], known) : v[key]];
       }),
     );
@@ -353,18 +357,21 @@ export function solidColors<T>(kind: ConfigFileKind, value: T): T {
       const choice = pick(v, s.anyOf, root);
       return choice ? solid(v, choice) : v;
     }
-    if (name === 'Color' && typeof v === 'string') return v.length === 5 ? v.slice(0, 4) : v.slice(0, 7);
+    if (name === 'Color' && typeof v === 'string') return withoutAlpha(v);
     if (Array.isArray(v)) return s.items ? v.map((x) => solid(x, s.items!)) : v;
     if (!isObject(v)) return v;
     return Object.fromEntries(
       Object.entries(v).map(([key, x]) => {
-        const inside = s.properties && Object.hasOwn(s.properties, key) ? s.properties[key] : undefined;
+        const inside = propertyOf(s, key);
         return [key, inside ? solid(x, inside) : x];
       }),
     );
   };
   return solid(value, root) as T;
 }
+
+/** '#rgba' -> '#rgb', '#rrggbbaa' -> '#rrggbb' */
+const withoutAlpha = (color: string): string => color.slice(0, color.length === 5 ? 4 : 7);
 
 /** What `resolve` found, by the root and the schema: the same few are asked for again and again as the config is read. */
 const resolved = new WeakMap<Schema, WeakMap<Schema, Resolved>>();

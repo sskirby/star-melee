@@ -296,6 +296,164 @@ function Ship({ ship, name }: { ship: ShipFigures; name: string }) {
   );
 }
 
+const timeText = (at: number): string =>
+  new Date(at).toLocaleString('en', { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' });
+
+/** What the figures are of: all visits, or some. */
+const Picks = ({ totals, picked, pick }: { totals: Totals; picked: Picked; pick: (part: Partial<Picked>) => void }) => (
+  <div className="flex flex-wrap gap-2">
+    <Pick
+      label="Visits"
+      value={picked.days}
+      onPick={(days) => pick({ days })}
+      choices={[
+        [Infinity, 'from the start'],
+        [90, 'last 90 days'],
+        [30, 'last 30 days'],
+        [7, 'last 7 days'],
+      ]}
+    />
+    <Pick
+      label="Balance version"
+      value={picked.balance}
+      onPick={(balance) => pick({ balance })}
+      choices={[['all', 'all'], ...versionsIn(totals).map((v) => [v, String(v)] as const)]}
+    />
+    <Pick
+      label="Players"
+      value={picked.players}
+      onPick={(players) => pick({ players })}
+      choices={[
+        ['all', 'everyone'],
+        ['new', 'never played before'],
+        ['back', 'played before'],
+      ]}
+    />
+    <Pick
+      label="Device"
+      value={picked.device}
+      onPick={(device) => pick({ device })}
+      choices={[
+        ['all', 'all'],
+        ['touch', 'with a touch screen'],
+        ['computer', 'without a touch screen'],
+      ]}
+    />
+  </div>
+);
+
+const KeyFigures = ({ f }: { f: Figures }) => (
+  <div className="kpis mb-7.5 grid grid-cols-4 border-y border-line slim:grid-cols-2">
+    <Kpi value={String(f.visits)}>visits</Kpi>
+    <Kpi value={String(f.matches)}>matches</Kpi>
+    <Kpi value={`${hours(f.hours)} h`}>of play</Kpi>
+    <Kpi value={String(f.fightsBetweenPeople)}>one-on-one fights between people</Kpi>
+  </div>
+);
+
+/** How each ship does against what its score predicts, at first only the few that are furthest off. */
+function Ships({ ships, nameOf }: { ships: readonly ShipFigures[]; nameOf: (ship: string) => string }) {
+  const [all, setAll] = useState(false);
+  return (
+    <Section id="ships" title="Ships against their scores">
+      <Note>
+        Duels between two people, by the game's own rules. The prediction goes by the scores of both ships. Those
+        furthest off come first. {surenessNote(ships)}
+      </Note>
+      {!!ships.length && (
+        <>
+          <Key>
+            <KeyMark looks="size-3 rounded-full bg-energy">Share of fights won</KeyMark>
+            <KeyMark looks="h-0.5 w-5.5 bg-usage-range">Where chance could put it (95%)</KeyMark>
+            <KeyMark looks="h-4 w-[3px] rounded-[2px] bg-usage-gold">What the scores predict</KeyMark>
+          </Key>
+          {ships.slice(0, all ? undefined : FEW_SHIPS).map((s) => (
+            <Ship key={s.id} ship={s} name={nameOf(s.id)} />
+          ))}
+          <ShipAxis />
+        </>
+      )}
+      {ships.length > FEW_SHIPS && (
+        <Button type="button" className="mt-3.5" onClick={() => setAll(!all)}>
+          {all ? `Show the ${FEW_SHIPS} furthest off` : `Show all ${ships.length} ships`}
+        </Button>
+      )}
+    </Section>
+  );
+}
+
+/** How many of the ships had enough fights to judge them by. */
+function surenessNote(ships: readonly ShipFigures[]): string {
+  if (!ships.length) return 'There are none yet.';
+  const sure = ships.filter((s) => s.verdict !== 'not sure yet').length;
+  return sure
+    ? `${sure} of ${ships.length} have the 100 fights from 20 visits that it takes to be sure. Those in yellow are far off.`
+    : 'No ship has the 100 fights from 20 visits that it takes to be sure.';
+}
+
+/** The scale under the ships. */
+const ShipAxis = () => (
+  <div className={cx('axis', SHIP_ROW)} aria-hidden="true">
+    <span className="slim:hidden" />
+    <div className={cx(PLOT, 'h-5 text-sm text-usage-dim')}>
+      <span className="absolute left-0">0%</span>
+      <span className="absolute left-1/2 -translate-x-1/2">50%</span>
+      <span className="absolute left-full -translate-x-full">100%</span>
+    </div>
+    <span className="slim:hidden" />
+  </div>
+);
+
+/** A bar for each of the last days. */
+function Days({ days }: Pick<Figures, 'days'>) {
+  const busiest = Math.max(1, ...days.map((d) => d.visits));
+  return (
+    <Section id="days" title="Visits a day">
+      <Note>The last two weeks (days in UTC), whatever the visits picked above</Note>
+      <div className="mt-4 flex h-[170px] items-end gap-1.5 slim:gap-[3px]">
+        {days.map(({ day, visits }) => (
+          <div key={day} className="flex-1 text-center text-sm text-usage-dim">
+            <b className="font-semibold text-ink">{visits}</b>
+            <u
+              className="mx-auto mt-0.5 mb-[5px] block max-w-[34px] rounded-t-sm bg-energy"
+              style={{ height: (118 * visits) / busiest }}
+            />
+            {new Date(day * DAY_MS).getUTCDate()}
+          </div>
+        ))}
+      </div>
+    </Section>
+  );
+}
+
+const Options = ({ options }: Pick<Figures, 'options'>) => (
+  <Section id="options" title="Which options carry their weight">
+    <Note>
+      Of the visits that could use each option: how many changed it. Judged from 150 visits on, or 50 matches for
+      another default.
+    </Note>
+    <Table
+      head={
+        <>
+          <HeadCell>Option</HeadCell>
+          <HeadCell numbers>Visits</HeadCell>
+          <HeadCell numbers>Changed it</HeadCell>
+          <HeadCell>What it suggests</HeadCell>
+        </>
+      }
+    >
+      {options.map((o) => (
+        <Row key={o.id}>
+          <Cell className="slim:col-span-full">{o.label}</Cell>
+          <NumberCell unit="visits">{o.visits}</NumberCell>
+          <NumberCell unit="changed it">{o.visits ? `${round(o.changed)}%` : '-'}</NumberCell>
+          <Cell className={cx('w-[390px] slim:col-span-full slim:w-auto', MARKS[o.verdict])}>{o.says}</Cell>
+        </Row>
+      ))}
+    </Table>
+  </Section>
+);
+
 export function UsagePage({
   totals,
   nameOf,
@@ -305,162 +463,36 @@ export function UsagePage({
   nameOf: (ship: string) => string;
   onSignOut: () => void;
 }) {
-  const [picked, setPicked] = useState<Picked>(EVERYTHING),
-    [all, setAll] = useState(false);
+  const [picked, setPicked] = useState<Picked>(EVERYTHING);
   const pick = (part: Partial<Picked>) => setPicked({ ...picked, ...part });
-  const f = figuresOf(totals, picked),
-    busiest = Math.max(1, ...f.days.map((d) => d.visits)),
-    sure = f.ships.filter((s) => s.verdict !== 'not sure yet').length;
+  const f = figuresOf(totals, picked);
   return (
     <>
       <header className="mb-6.5 grid gap-3.5">
         <div>
           <Title>{headline(f)}</Title>
           <Note>
-            Counted at{' '}
-            {new Date(totals.counted_at).toLocaleString('en', {
-              day: 'numeric',
-              month: 'long',
-              hour: 'numeric',
-              minute: '2-digit',
-            })}
-            . New numbers come once an hour at most. Your own visits count like anyone's.
+            Counted at {timeText(totals.counted_at)}. New numbers come once an hour at most. Your own visits count like
+            anyone's.
           </Note>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Pick
-            label="Visits"
-            value={picked.days}
-            onPick={(days) => pick({ days })}
-            choices={[
-              [Infinity, 'from the start'],
-              [90, 'last 90 days'],
-              [30, 'last 30 days'],
-              [7, 'last 7 days'],
-            ]}
-          />
-          <Pick
-            label="Balance version"
-            value={picked.balance}
-            onPick={(balance) => pick({ balance })}
-            choices={[['all', 'all'], ...versionsIn(totals).map((v) => [v, String(v)] as const)]}
-          />
-          <Pick
-            label="Players"
-            value={picked.players}
-            onPick={(players) => pick({ players })}
-            choices={[
-              ['all', 'everyone'],
-              ['new', 'never played before'],
-              ['back', 'played before'],
-            ]}
-          />
-          <Pick
-            label="Device"
-            value={picked.device}
-            onPick={(device) => pick({ device })}
-            choices={[
-              ['all', 'all'],
-              ['touch', 'with a touch screen'],
-              ['computer', 'without a touch screen'],
-            ]}
-          />
-        </div>
+        <Picks totals={totals} picked={picked} pick={pick} />
       </header>
-      <div className="kpis mb-7.5 grid grid-cols-4 border-y border-line slim:grid-cols-2">
-        <Kpi value={String(f.visits)}>visits</Kpi>
-        <Kpi value={String(f.matches)}>matches</Kpi>
-        <Kpi value={`${hours(f.hours)} h`}>of play</Kpi>
-        <Kpi value={String(f.fightsBetweenPeople)}>one-on-one fights between people</Kpi>
-      </div>
+      <KeyFigures f={f} />
 
-      <Section id="ships" title="Ships against their scores">
-        <Note>
-          Duels between two people, by the game's own rules. The prediction goes by the scores of both ships. Those
-          furthest off come first.{' '}
-          {!f.ships.length
-            ? 'There are none yet.'
-            : !sure
-              ? 'No ship has the 100 fights from 20 visits that it takes to be sure.'
-              : `${sure} of ${f.ships.length} have the 100 fights from 20 visits that it takes to be sure. Those in yellow are far off.`}
-        </Note>
-        {!!f.ships.length && (
-          <>
-            <Key>
-              <KeyMark looks="size-3 rounded-full bg-energy">Share of fights won</KeyMark>
-              <KeyMark looks="h-0.5 w-5.5 bg-usage-range">Where chance could put it (95%)</KeyMark>
-              <KeyMark looks="h-4 w-[3px] rounded-[2px] bg-usage-gold">What the scores predict</KeyMark>
-            </Key>
-            {f.ships.slice(0, all ? undefined : FEW_SHIPS).map((s) => (
-              <Ship key={s.id} ship={s} name={nameOf(s.id)} />
-            ))}
-            <div className={cx('axis', SHIP_ROW)} aria-hidden="true">
-              <span className="slim:hidden" />
-              <div className={cx(PLOT, 'h-5 text-sm text-usage-dim')}>
-                <span className="absolute left-0">0%</span>
-                <span className="absolute left-1/2 -translate-x-1/2">50%</span>
-                <span className="absolute left-full -translate-x-full">100%</span>
-              </div>
-              <span className="slim:hidden" />
-            </div>
-          </>
-        )}
-        {f.ships.length > FEW_SHIPS && (
-          <Button type="button" className="mt-3.5" onClick={() => setAll(!all)}>
-            {all ? `Show the ${FEW_SHIPS} furthest off` : `Show all ${f.ships.length} ships`}
-          </Button>
-        )}
-      </Section>
+      <Ships ships={f.ships} nameOf={nameOf} />
 
       <Pair>
         <Section id="modes" title="Where the time goes">
           <Note>Hours played, by mode. Each player's own time counts online.</Note>
           <Bars rows={f.modes.map((m) => ({ label: m.label, value: m.hours, says: hours(m.hours) }))} unit=" h" />
         </Section>
-        <Section id="days" title="Visits a day">
-          <Note>The last two weeks (days in UTC), whatever the visits picked above</Note>
-          <div className="mt-4 flex h-[170px] items-end gap-1.5 slim:gap-[3px]">
-            {f.days.map(({ day, visits }) => (
-              <div key={day} className="flex-1 text-center text-sm text-usage-dim">
-                <b className="font-semibold text-ink">{visits}</b>
-                <u
-                  className="mx-auto mt-0.5 mb-[5px] block max-w-[34px] rounded-t-sm bg-energy"
-                  style={{ height: (118 * visits) / busiest }}
-                />
-                {new Date(day * DAY_MS).getUTCDate()}
-              </div>
-            ))}
-          </div>
-        </Section>
+        <Days days={f.days} />
       </Pair>
 
       <Online {...f.online} />
 
-      <Section id="options" title="Which options carry their weight">
-        <Note>
-          Of the visits that could use each option: how many changed it. Judged from 150 visits on, or 50 matches for
-          another default.
-        </Note>
-        <Table
-          head={
-            <>
-              <HeadCell>Option</HeadCell>
-              <HeadCell numbers>Visits</HeadCell>
-              <HeadCell numbers>Changed it</HeadCell>
-              <HeadCell>What it suggests</HeadCell>
-            </>
-          }
-        >
-          {f.options.map((o) => (
-            <Row key={o.id}>
-              <Cell className="slim:col-span-full">{o.label}</Cell>
-              <NumberCell unit="visits">{o.visits}</NumberCell>
-              <NumberCell unit="changed it">{o.visits ? `${round(o.changed)}%` : '-'}</NumberCell>
-              <Cell className={cx('w-[390px] slim:col-span-full slim:w-auto', MARKS[o.verdict])}>{o.says}</Cell>
-            </Row>
-          ))}
-        </Table>
-      </Section>
+      <Options options={f.options} />
 
       <Pair>
         <Section id="steps" title="How far visits get">

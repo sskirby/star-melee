@@ -61,6 +61,20 @@ function asked(fights: readonly SavedFight[]): Pair {
   return [best.id, opponentOf(fights, best.id)!];
 }
 
+/** ...and have it ask for these two, without loading the page again. */
+function putInAddress([a, b]: Pair): void {
+  const address = new URL(location.href);
+  address.searchParams.set('a', a);
+  address.searchParams.set('b', b);
+  history.replaceState(null, '', address);
+}
+
+/** The pair once this one is picked for a side. Who is on the other side already changes places with it. */
+function pairWith(pair: Pair, side: 0 | 1, id: string): Pair {
+  const other = pair[1 - side] === id ? pair[side] : pair[1 - side];
+  return side === 0 ? [id, other] : [other, id];
+}
+
 function Page({
   config,
   fights,
@@ -108,24 +122,17 @@ function Page({
     setPair(next);
     setTurn(0);
     countEvent('arena-fight');
-    const address = new URL(location.href);
-    address.searchParams.set('a', next[0]);
-    address.searchParams.set('b', next[1]);
-    history.replaceState(null, '', address);
+    putInAddress(next);
     if (scroll) stage.current!.scrollIntoView({ block: 'nearest' });
   };
-  /** Picked for one side. Who is on the other side already changes places with it. */
   const pick = (side: 0 | 1, id: string) => {
-    if (id === pair[side]) return;
-    const other = pair[1 - side] === id ? pair[side] : pair[1 - side];
-    watch(side === 0 ? [id, other] : [other, id]);
+    if (id !== pair[side]) watch(pairWith(pair, side, id));
   };
   const { playerColors } = config.game.render,
     seatOf = (side: number) => (fight.seats[0] === pair[0] ? side : 1 - side);
   const colors = [0, 1].map((side) => playerColors[seatOf(side)]);
   const { current: p } = player,
     ship = config.ships.find((s) => s.id === fight.ship)!;
-  const models = pair.map(pilot).filter((x) => x.maker);
   return (
     <main className="mx-auto max-w-6xl px-4 pb-16">
       <Header />
@@ -152,59 +159,14 @@ function Page({
           )}
         </div>
         {[0, 1].map((side) => (
-          <div
-            key={side}
-            className={cx(
-              `side${side}`,
-              'pointer-events-none border-line px-2 py-1.5 transition-opacity duration-500 max-sm:w-1/2 sm:absolute sm:top-2.5 sm:w-[42%] sm:max-w-64 sm:rounded-md sm:border sm:bg-space/70 [&.dead]:opacity-35',
-              side
-                ? 'right-2.5 border-r-3 border-r-(--pc) text-right sm:border-r-3'
-                : 'left-2.5 border-l-3 border-l-(--pc) sm:border-l-3',
-            )}
-            style={playerColor(colors[side])}
-          >
-            <div className="truncate font-bold text-(--pc)">
-              <MarkIcon player={seatOf(side)} severalFly={false} />
-              {pilot(pair[side]).name}
-            </div>
-            <Bar kind="crew" right={side > 0} />
-            <Bar kind="energy" right={side > 0} />
-          </div>
+          <PilotCard key={side} id={pair[side]} side={side} seat={seatOf(side)} color={colors[side]} />
         ))}
-        <div className="flex items-center gap-3 px-3 py-2.5 tabular-nums max-sm:order-2 max-sm:w-full sm:absolute sm:inset-x-0 sm:bottom-0 sm:bg-linear-to-t sm:from-black/80 sm:to-transparent sm:pt-6">
-          <Button id="play" className="min-h-10 min-w-20" onClick={() => p?.pause()}>
-            {p?.ended ? 'Again' : p?.replay?.paused ? 'Play' : 'Pause'}
-          </Button>
-          <Slider
-            id="timeline"
-            aria-label="Moment of the fight"
-            className="min-w-0 flex-1 touch-none"
-            value={p?.replay?.position ?? 0}
-            max={Math.max(1, Math.round(fight.seconds * 10))}
-            step={1}
-            onChange={(at) => p?.seek(at)}
-            onStart={(how) => {
-              if (how === 'pointer') p?.hold(true);
-            }}
-            onSettle={() => p?.hold(false)}
-          />
-          <span>
-            <span id="clock">0:00</span> / {clock(p?.replay?.length ?? fight.seconds)}
-          </span>
-        </div>
+        <Controls player={p} fight={fight} />
       </div>
       <div className="grid gap-x-10 gap-y-8 pt-7 md:grid-cols-[3fr_2fr]">
         <section>
           <h1 className="m-0 mb-2.5 text-4xl leading-tight max-sm:text-3xl">AI models wrote these pilots</h1>
-          <Text>
-            Nobody is flying.{' '}
-            {models.length > 1
-              ? 'Each ship is steered by a program that an AI model wrote,'
-              : `${models[0].name}'s ship is steered by a program that the model wrote,`}{' '}
-            and improved over five rounds after seeing how it fought.
-            {models.length < 2 && " The other has the best of the game's own computer pilots."} Both fly the same ship,
-            here {ship.name}.
-          </Text>
+          <WhoFlies pair={pair} ship={ship.name} />
           <Picker label="Watch" side={0} pair={pair} fights={fights} color={colors[0]} pick={pick} />
           <Picker label="against" side={1} pair={pair} fights={fights} color={colors[1]} pick={pick} />
           {theirs.length > 1 && (
@@ -220,19 +182,7 @@ function Page({
             </Button>
           )}
         </section>
-        <section aria-labelledby="ratings">
-          <h2 id="ratings" className="m-0 mb-2 text-xl">
-            Ratings
-          </h2>
-          <ol className="m-0 list-none p-0">
-            {ARENA_PILOTS.map((r) => (
-              <li key={r.id} className="flex justify-between border-t border-rule py-1.5 text-md">
-                <span className={cx(!r.maker && 'opacity-65')}>{r.name}</span>
-                <b className="tabular-nums">{r.rating}</b>
-              </li>
-            ))}
-          </ol>
-        </section>
+        <Ratings />
       </div>
       <Report
         can={(id) => !!opponentOf(fights, id)}
@@ -241,6 +191,84 @@ function Page({
     </main>
   );
 }
+
+/** Over the arena, the name of a pilot and how their ship does. `seat`: theirs in the fight. */
+const PilotCard = ({ id, side, seat, color }: { id: string; side: number; seat: number; color: string }) => (
+  <div
+    className={cx(
+      `side${side}`,
+      'pointer-events-none border-line px-2 py-1.5 transition-opacity duration-500 max-sm:w-1/2 sm:absolute sm:top-2.5 sm:w-[42%] sm:max-w-64 sm:rounded-md sm:border sm:bg-space/70 [&.dead]:opacity-35',
+      side
+        ? 'right-2.5 border-r-3 border-r-(--pc) text-right sm:border-r-3'
+        : 'left-2.5 border-l-3 border-l-(--pc) sm:border-l-3',
+    )}
+    style={playerColor(color)}
+  >
+    <div className="truncate font-bold text-(--pc)">
+      <MarkIcon player={seat} severalFly={false} />
+      {pilot(id).name}
+    </div>
+    <Bar kind="crew" right={side > 0} />
+    <Bar kind="energy" right={side > 0} />
+  </div>
+);
+
+/** Under the arena: pause, where the fight is, and how long it takes. */
+const Controls = ({ player, fight }: { player: ArenaPlayer | null; fight: SavedFight }) => (
+  <div className="flex items-center gap-3 px-3 py-2.5 tabular-nums max-sm:order-2 max-sm:w-full sm:absolute sm:inset-x-0 sm:bottom-0 sm:bg-linear-to-t sm:from-black/80 sm:to-transparent sm:pt-6">
+    <Button id="play" className="min-h-10 min-w-20" onClick={() => player?.pause()}>
+      {player?.ended ? 'Again' : player?.replay?.paused ? 'Play' : 'Pause'}
+    </Button>
+    <Slider
+      id="timeline"
+      aria-label="Moment of the fight"
+      className="min-w-0 flex-1 touch-none"
+      value={player?.replay?.position ?? 0}
+      max={Math.max(1, Math.round(fight.seconds * 10))}
+      step={1}
+      onChange={(at) => player?.seek(at)}
+      onStart={(how) => {
+        if (how === 'pointer') player?.hold(true);
+      }}
+      onSettle={() => player?.hold(false)}
+    />
+    <span>
+      <span id="clock">0:00</span> / {clock(player?.replay?.length ?? fight.seconds)}
+    </span>
+  </div>
+);
+
+/** What a visitor sees here: who steers these ships. */
+function WhoFlies({ pair, ship }: { pair: Pair; ship: string }) {
+  const models = pair.map(pilot).filter((p) => p.maker);
+  return (
+    <Text>
+      Nobody is flying.{' '}
+      {models.length > 1
+        ? 'Each ship is steered by a program that an AI model wrote,'
+        : `${models[0].name}'s ship is steered by a program that the model wrote,`}{' '}
+      and improved over five rounds after seeing how it fought.
+      {models.length < 2 && " The other has the best of the game's own computer pilots."} Both fly the same ship, here{' '}
+      {ship}.
+    </Text>
+  );
+}
+
+const Ratings = () => (
+  <section aria-labelledby="ratings">
+    <h2 id="ratings" className="m-0 mb-2 text-xl">
+      Ratings
+    </h2>
+    <ol className="m-0 list-none p-0">
+      {ARENA_PILOTS.map((r) => (
+        <li key={r.id} className="flex justify-between border-t border-rule py-1.5 text-md">
+          <span className={cx(!r.maker && 'opacity-65')}>{r.name}</span>
+          <b className="tabular-nums">{r.rating}</b>
+        </li>
+      ))}
+    </ol>
+  </section>
+);
 
 const Header = () => (
   <header className="flex items-center justify-between py-3">
@@ -313,13 +341,16 @@ function Picker({
 }
 
 /** The ratings with how sure they are, and how they came about. `can`: whether there is a fight of this one to watch. */
-function Report({ can = () => false, watch }: { can?: (id: string) => boolean; watch?: (id: string) => void }) {
+function Report({
+  can = () => false,
+  watch = () => undefined,
+}: {
+  can?: (id: string) => boolean;
+  watch?: (id: string) => void;
+}) {
   const hard = ARENA_PILOTS.find((p) => p.skill === 'hard')!,
     models = ARENA_PILOTS.filter((p) => p.maker),
     better = models.filter((p) => p.low > hard.high).length;
-  const from = Math.min(...ARENA_PILOTS.map((p) => p.low)) - 20,
-    wide = Math.max(...ARENA_PILOTS.map((p) => p.high)) + 20 - from,
-    at = (rating: number) => `${(100 * (rating - from)) / wide}%`;
   return (
     <section className="mt-12 border-t border-line pt-8">
       <h2 className="m-0 mb-2.5 text-3xl leading-tight">
@@ -331,46 +362,7 @@ function Report({ can = () => false, watch }: { can?: (id: string) => boolean; w
       </Text>
       <div id="chart" className="mt-5">
         {ARENA_PILOTS.map((p) => (
-          <div
-            key={p.id}
-            className="grid grid-cols-[150px_minmax(0,1fr)_48px_76px] items-center gap-3.5 border-t border-rule py-1.5 max-sm:grid-cols-[118px_minmax(0,1fr)_40px]"
-          >
-            <div className={cx(!p.maker && 'opacity-65')}>
-              <b className="font-semibold">{p.name}</b>
-              {p.maker && (
-                <span className="block text-sm opacity-70">
-                  {p.maker}
-                  {p.dollars ? `, $${p.dollars.toFixed(2)}` : ''}
-                </span>
-              )}
-            </div>
-            <div
-              className="relative h-6"
-              role="img"
-              aria-label={`Between ${p.low} and ${p.high}`}
-              title={`Between ${p.low} and ${p.high}`}
-            >
-              <i
-                className="absolute top-2.5 h-1 rounded bg-edge"
-                style={{ left: at(p.low), width: `${(100 * (p.high - p.low)) / wide}%` }}
-              />
-              <i
-                className={cx(
-                  'absolute top-1 size-4 -translate-x-1/2 rounded-full max-sm:top-2 max-sm:size-2',
-                  makerColor(p),
-                )}
-                style={{ left: at(p.rating) }}
-              />
-            </div>
-            <b className="text-right tabular-nums">{p.rating}</b>
-            {WATCHED.includes(p) && can(p.id) ? (
-              <Button className="min-h-10 px-2 max-sm:hidden" onClick={() => watch?.(p.id)}>
-                Watch
-              </Button>
-            ) : (
-              <span className="max-sm:hidden" />
-            )}
-          </div>
+          <RatingRow key={p.id} p={p} watch={WATCHED.includes(p) && can(p.id) ? watch : undefined} />
         ))}
       </div>
       <p className="mt-3 text-sm opacity-70">
@@ -401,6 +393,54 @@ function Report({ can = () => false, watch }: { can?: (id: string) => boolean; w
   );
 }
 
+/** A pilot's line of the chart, with a button to `watch` them, if there is a fight to watch. */
+const RatingRow = ({ p, watch }: { p: ArenaPilot; watch?: (id: string) => void }) => (
+  <div className="grid grid-cols-[150px_minmax(0,1fr)_48px_76px] items-center gap-3.5 border-t border-rule py-1.5 max-sm:grid-cols-[118px_minmax(0,1fr)_40px]">
+    <div className={cx(!p.maker && 'opacity-65')}>
+      <b className="font-semibold">{p.name}</b>
+      {p.maker && (
+        <span className="block text-sm opacity-70">
+          {p.maker}
+          {p.dollars ? `, $${p.dollars.toFixed(2)}` : ''}
+        </span>
+      )}
+    </div>
+    <Estimate p={p} />
+    <b className="text-right tabular-nums">{p.rating}</b>
+    {watch ? (
+      <Button className="min-h-10 px-2 max-sm:hidden" onClick={() => watch(p.id)}>
+        Watch
+      </Button>
+    ) : (
+      <span className="max-sm:hidden" />
+    )}
+  </div>
+);
+
+/** The chart goes from a little under the lowest that a rating could be to a little over the highest. */
+const FROM = Math.min(...ARENA_PILOTS.map((p) => p.low)) - 20,
+  WIDE = Math.max(...ARENA_PILOTS.map((p) => p.high)) + 20 - FROM;
+const shareOfChart = (points: number): string => `${(100 * points) / WIDE}%`;
+
+/** A rating as a dot, on a line over what it could be. */
+const Estimate = ({ p }: { p: ArenaPilot }) => (
+  <div
+    className="relative h-6"
+    role="img"
+    aria-label={`Between ${p.low} and ${p.high}`}
+    title={`Between ${p.low} and ${p.high}`}
+  >
+    <i
+      className="absolute top-2.5 h-1 rounded bg-edge"
+      style={{ left: shareOfChart(p.low - FROM), width: shareOfChart(p.high - p.low) }}
+    />
+    <i
+      className={cx('absolute top-1 size-4 -translate-x-1/2 rounded-full max-sm:top-2 max-sm:size-2', makerColor(p))}
+      style={{ left: shareOfChart(p.rating - FROM) }}
+    />
+  </div>
+);
+
 /** What changes every frame, straight into the page. */
 function showFrame({ replay }: ArenaPlayer, stage: HTMLElement, inOrder: boolean): void {
   if (!replay) return;
@@ -419,6 +459,10 @@ function showFrame({ replay }: ArenaPlayer, stage: HTMLElement, inOrder: boolean
   part('#clock').textContent = at;
 }
 
+/** Are its pilots on this page, and is its ship in the game? */
+const canPlay = ({ ships }: Config, { seats, ship }: SavedFight): boolean =>
+  seats.every((id) => WATCHED.some((p) => p.id === id)) && ships.some((s) => s.id === ship);
+
 async function boot(): Promise<void> {
   startTelemetry(sentry, PROTOCOL_VERSION);
   sendVisit('pilot-arena');
@@ -431,12 +475,7 @@ async function boot(): Promise<void> {
   try {
     const config = loadConfig(readShipped),
       saved = (await downloadJson('arena-fights.json')) as SavedFights;
-    const fights = saved.fights
-      .filter(
-        ({ seats, ship }) =>
-          seats.every((id) => WATCHED.some((p) => p.id === id)) && config.ships.some((s) => s.id === ship),
-      )
-      .sort(better);
+    const fights = saved.fights.filter((fight) => canPlay(config, fight)).sort(better);
     if (!fights.length) throw new Error('There are none.');
     root.render(<Page config={config} fights={fights} fail={fail} />);
   } catch (err) {

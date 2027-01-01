@@ -12,6 +12,7 @@ import { underWay } from '../../sim/missions/convoy.ts';
 import { SIZE } from '../../sim/gates/gates.ts';
 import { healthBar } from './health-bar.ts';
 import type { EntityView, ViewHost } from './view.ts';
+import type { Color } from '../../config/types.ts';
 import type { Convoy, Transport, World } from '../../sim/world/world.ts';
 import { hot } from '../fx/shaders.ts';
 
@@ -24,6 +25,82 @@ const ARROWS = { apart: 90, length: 20, width: 30, wave: 700, speed: 420 };
 /** How long the way takes to fade once nobody is on it, in seconds. */
 const FADE = 0.5;
 
+/** Where along it each row of containers is. */
+const ROWS = [-0.62, -0.17, 0.28];
+
+/** Its backbone, its cab and what the engines are in. */
+function addBackbone(body: THREE.Group): void {
+  addJoined(body, kit.hull('#8f8a7c'), [
+    box([1.75, 0.2, 0.22], [-0.15]),
+    box([0.42, 0.5, 0.36], [0.86, 0, 0.05]),
+    box([0.2, 0.36, 0.26], [1.13]),
+    ...bothSides((y) => [box([0.36, 0.34, 0.34], [-0.98, y * 0.3])]),
+  ]);
+}
+
+/** The containers, of two colours, as from two yards. */
+function addContainers(body: THREE.Group, color: Color): void {
+  const load = (which: number) =>
+    bothSides((y) =>
+      ROWS.flatMap((x, i) => ((i + (y > 0 ? 1 : 0)) % 2 === which ? [box([0.4, 0.42, 0.4], [x, y * 0.33])] : [])),
+    );
+  addJoined(body, kit.hull(color, { color: new THREE.Color(color).multiplyScalar(0.55) }), load(0));
+  addJoined(body, kit.hull('#6d7480'), load(1));
+}
+
+/** What holds the containers, and the engines' bells. */
+function addFrame(body: THREE.Group): void {
+  addJoined(body, kit.dark({ color: '#343b48' }), [
+    ...ROWS.map((x) => box([0.05, 1.14, 0.44], [x + 0.225])),
+    box([0.24, 0.94, 0.16], [-0.86]),
+    ...bothSides((y) => [
+      kit
+        .lathe(
+          [
+            [-1.34, 0.17],
+            [-1.14, 0.13],
+            [-1.1, 0.02],
+          ],
+          12,
+        )
+        .translate(0, y * 0.3, 0),
+    ]),
+  ]);
+}
+
+/** The cab's window, and a light on every container. */
+function addLights(body: THREE.Group, color: Color): void {
+  addJoined(body, new THREE.MeshBasicMaterial({ color: '#bfe6ff' }), [box([0.06, 0.32, 0.08], [1.02, 0, 0.21])]);
+  addJoined(
+    body,
+    new THREE.MeshBasicMaterial({ color: hot(color, 1.8) }),
+    bothSides((y) => ROWS.map((x) => box([0.12, 0.05, 0.05], [x, y * 0.33, 0.22]))),
+  );
+}
+
+/** Returns what the engines burn with. */
+function addEngines(body: THREE.Group): THREE.MeshBasicMaterial {
+  const fire = kit.glow('#ffcf8a', 2.4);
+  addJoined(
+    body,
+    fire,
+    bothSides((y) => [
+      kit
+        .lathe(
+          [
+            [-1.95, 0],
+            [-1.6, 0.07],
+            [-1.36, 0.13],
+            [-1.3, 0],
+          ],
+          12,
+        )
+        .translate(0, y * 0.3, 0),
+    ]),
+  );
+  return fire;
+}
+
 export class TransportView implements EntityView<Transport> {
   obj = new THREE.Group();
   hull = new THREE.Group();
@@ -32,58 +109,12 @@ export class TransportView implements EntityView<Transport> {
 
   constructor(host: ViewHost, e: Transport) {
     const { color } = e.spec,
-      { hull, dark, glow, lathe } = kit,
       body = this.hull;
-    const slots = [-0.62, -0.17, 0.28];
-    addJoined(body, hull('#8f8a7c'), [
-      box([1.75, 0.2, 0.22], [-0.15]),
-      box([0.42, 0.5, 0.36], [0.86, 0, 0.05]),
-      box([0.2, 0.36, 0.26], [1.13]),
-      ...bothSides((y) => [box([0.36, 0.34, 0.34], [-0.98, y * 0.3])]),
-    ]);
-    // (The containers are of two colours, as from two yards.)
-    const load = (which: number) =>
-      bothSides((y) =>
-        slots.flatMap((x, i) => ((i + (y > 0 ? 1 : 0)) % 2 === which ? [box([0.4, 0.42, 0.4], [x, y * 0.33])] : [])),
-      );
-    addJoined(body, hull(color, { color: new THREE.Color(color).multiplyScalar(0.55) }), load(0));
-    addJoined(body, hull('#6d7480'), load(1));
-    addJoined(body, dark({ color: '#343b48' }), [
-      ...slots.map((x) => box([0.05, 1.14, 0.44], [x + 0.225])),
-      box([0.24, 0.94, 0.16], [-0.86]),
-      ...bothSides((y) => [
-        lathe(
-          [
-            [-1.34, 0.17],
-            [-1.14, 0.13],
-            [-1.1, 0.02],
-          ],
-          12,
-        ).translate(0, y * 0.3, 0),
-      ]),
-    ]);
-    addJoined(body, new THREE.MeshBasicMaterial({ color: '#bfe6ff' }), [box([0.06, 0.32, 0.08], [1.02, 0, 0.21])]);
-    addJoined(
-      body,
-      new THREE.MeshBasicMaterial({ color: hot(color, 1.8) }),
-      bothSides((y) => slots.map((x) => box([0.12, 0.05, 0.05], [x, y * 0.33, 0.22]))),
-    );
-    this.engines = glow('#ffcf8a', 2.4);
-    addJoined(
-      body,
-      this.engines,
-      bothSides((y) => [
-        lathe(
-          [
-            [-1.95, 0],
-            [-1.6, 0.07],
-            [-1.36, 0.13],
-            [-1.3, 0],
-          ],
-          12,
-        ).translate(0, y * 0.3, 0),
-      ]),
-    );
+    addBackbone(body);
+    addContainers(body, color);
+    addFrame(body);
+    addLights(body, color);
+    this.engines = addEngines(body);
     body.scale.setScalar(e.r);
 
     const { back, left } = healthBar(BAR, e.r, color, IN_FRONT);

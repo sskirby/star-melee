@@ -66,34 +66,44 @@ export function cloudOver(
   inSight: readonly MapSpot[],
   seed: number,
 ): (x: number, y: number) => CloudColor {
-  const { fbm } = makeNoise(seed),
-    colors = COLORS[look];
+  const { fbm } = makeNoise(seed);
   const cover = (x: number, y: number) =>
     clamp01(inSight.reduce((sum, h) => sum + 2.2 * rampDown(Math.hypot(x - h.x, y - h.y), CLOUD_REACH) ** 2, 0));
-  const nothing: CloudColor = [0, 0, 0, 0];
-  if (look === 'cyclone') {
-    const eye = {
-      x: hexes.reduce((sum, h) => sum + h.x, 0) / hexes.length,
-      y: hexes.reduce((sum, h) => sum + h.y, 0) / hexes.length,
-    };
-    const size = Math.max(SPIRAL.least, ...hexes.map((h) => Math.hypot(h.x - eye.x, h.y - eye.y) + SPIRAL.beyond));
-    return (x, y) => {
-      const there = cover(x, y),
-        r = Math.hypot(x - eye.x, y - eye.y) / size;
-      if (!there) return nothing;
-      const turn = angleOf(x - eye.x, y - eye.y) + fbm(x * 1.2, y * 1.2, 2, 3) * 0.5 + Math.log(r + 0.09) * WINDING,
-        arm = 0.5 + 0.5 * Math.cos(turn * ARMS);
-      const body =
-        (0.32 + 0.68 * arm) * (0.75 + 0.9 * fbm(Math.cos(turn) * 1.6 + r * 1.4, Math.sin(turn) * 1.6, r * 5, 4));
-      const wall = Math.exp(-(((r - EYE.wall) / EYE.thick) ** 2)),
-        outside = smooth(EYE.from, EYE.to, r),
-        rim = 1 - smooth(0.72 + 0.2 * arm, 1.06, r);
-      return [
-        ...blend(colors, (body * 0.85 + wall * 0.55) * outside),
-        rim * smooth(0.02, 0.3, there) * clamp01(0.3 + body * 0.95 + wall) * lerp(0.75, 1, outside),
-      ];
-    };
-  }
+  return look === 'cyclone' ? cyclone(hexes, cover, fbm) : billows(look, cover, fbm);
+}
+
+/** How much of the cloud is in sight at a spot, 0 to 1. */
+type Cover = (x: number, y: number) => number;
+type Fbm = ReturnType<typeof makeNoise>['fbm'];
+const NOTHING: CloudColor = [0, 0, 0, 0];
+
+/** A storm that turns round the middle of these hexes. */
+function cyclone(hexes: readonly MapSpot[], cover: Cover, fbm: Fbm): (x: number, y: number) => CloudColor {
+  const eye = {
+    x: hexes.reduce((sum, h) => sum + h.x, 0) / hexes.length,
+    y: hexes.reduce((sum, h) => sum + h.y, 0) / hexes.length,
+  };
+  const size = Math.max(SPIRAL.least, ...hexes.map((h) => Math.hypot(h.x - eye.x, h.y - eye.y) + SPIRAL.beyond));
+  return (x, y) => {
+    const there = cover(x, y),
+      r = Math.hypot(x - eye.x, y - eye.y) / size;
+    if (!there) return NOTHING;
+    const turn = angleOf(x - eye.x, y - eye.y) + fbm(x * 1.2, y * 1.2, 2, 3) * 0.5 + Math.log(r + 0.09) * WINDING,
+      arm = 0.5 + 0.5 * Math.cos(turn * ARMS);
+    const body =
+      (0.32 + 0.68 * arm) * (0.75 + 0.9 * fbm(Math.cos(turn) * 1.6 + r * 1.4, Math.sin(turn) * 1.6, r * 5, 4));
+    const wall = Math.exp(-(((r - EYE.wall) / EYE.thick) ** 2)),
+      outside = smooth(EYE.from, EYE.to, r),
+      rim = 1 - smooth(0.72 + 0.2 * arm, 1.06, r);
+    return [
+      ...blend(COLORS.cyclone, (body * 0.85 + wall * 0.55) * outside),
+      rim * smooth(0.02, 0.3, there) * clamp01(0.3 + body * 0.95 + wall) * lerp(0.75, 1, outside),
+    ];
+  };
+}
+
+/** Cloud or dust that only hangs there. */
+function billows(look: 'nebula' | 'dust', cover: Cover, fbm: Fbm): (x: number, y: number) => CloudColor {
   const nebula = look === 'nebula',
     scale = nebula ? 0.8 : 0.95,
     curl = nebula ? 0.6 : 1.6;
@@ -109,14 +119,14 @@ export function cloudOver(
       );
   return (x, y) => {
     const there = cover(x, y);
-    if (!there) return nothing;
+    if (!there) return NOTHING;
     const thick = thickness(x, y),
       light = (thick - thickness(x - 0.07, y - 0.1)) * 2; // (from the upper left)
     const shade = nebula
       ? 0.42 + 1.3 * fbm(x * 0.8, y * 0.8, 12, 3) + light * 0.12
       : 0.32 + (thick - 0.5) * 0.4 + light;
     return [
-      ...blend(colors, shade),
+      ...blend(COLORS[look], shade),
       smooth(nebula ? 0.05 : 0.25, nebula ? 0.75 : 0.95, there * (0.5 + 0.95 * thick)) * (nebula ? 0.8 : 0.4),
     ];
   };
@@ -132,10 +142,9 @@ export interface BoltLine {
 const FORKS = [8, 15, 22],
   WEAKEST = 0.4;
 
-/** A forked bolt of lightning from one spot to another. */
-export function lightning(rng: Rng, from: MapSpot, to: MapSpot, strength = 1): BoltLine[] {
+/** A way from one spot to another with the middle of each stretch bent to one side, five times over. */
+function jaggedWay(rng: Rng, from: MapSpot, to: MapSpot): MapSpot[] {
   let points = [from, to];
-  // (Bend the middle of each stretch to one side, five times over.)
   for (let round = 0; round < 5; round++)
     points = points.flatMap((p, i) => {
       if (!i) return [p];
@@ -143,7 +152,13 @@ export function lightning(rng: Rng, from: MapSpot, to: MapSpot, strength = 1): B
         aside = rng.range(-0.25, 0.25);
       return [{ x: (p.x + q.x) / 2 - (p.y - q.y) * aside, y: (p.y + q.y) / 2 + (p.x - q.x) * aside }, p];
     });
-  const lines: BoltLine[] = [{ points, strength }];
+  return points;
+}
+
+/** A forked bolt of lightning from one spot to another. */
+export function lightning(rng: Rng, from: MapSpot, to: MapSpot, strength = 1): BoltLine[] {
+  const points = jaggedWay(rng, from, to),
+    lines: BoltLine[] = [{ points, strength }];
   if (strength < WEAKEST) return lines;
   const way = angleOf(to.x - from.x, to.y - from.y),
     length = Math.hypot(to.x - from.x, to.y - from.y);

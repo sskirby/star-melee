@@ -26,6 +26,7 @@ import { HudUpdates } from '../ui/hud.ts';
 import { mountUi, renderFatal } from '../ui/ui.tsx';
 import { Game } from '../app/main.ts';
 import { $ } from '../browser/element.ts';
+import type { Config, TweakFiles } from '../config/types.ts';
 import { PROTOCOL_VERSION } from '../online/protocol.ts';
 
 declare global {
@@ -58,15 +59,7 @@ async function boot() {
   let game: Game,
     where = 'config';
   try {
-    let problems: Problem[] = [];
-    const config = loadConfig(tweakedReadJson(readShipped, tweaks), (found) => {
-      problems = found;
-    });
-    if (problems.length) {
-      // for whoever is editing the files
-      const say = (all: Problem[]) => `The config has mistakes the game can be played with:\n${describeProblems(all)}`;
-      warnOnlyHere(say(problems), say(problems.map(withoutTyped)));
-    }
+    const { config, problems } = readConfig(tweaks);
     where = 'start';
     if (tweaked) markStarting();
     game = new Game(
@@ -74,11 +67,7 @@ async function boot() {
       { menus: (g) => mountUi($('#ui'), g), hud: (g) => new HudUpdates(g) },
       { files: tweaks, tweaked, tweaksOff, saved: Object.keys(saved).length },
     );
-    // Saved tweaks that had to be updated for a new config format, and lost something on the way.
-    const notes = [...store.warnings];
-    // The game can be played with these, but the player may be wondering why a tweak does nothing.
-    if (tweaked && problems.length) notes.push(`Something in your tweaks is not right:\n${describeProblems(problems)}`);
-    if (notes.length) game.toast(notes.join('\n'), 15000);
+    sayWhatIsWrong(game, store, tweaked ? problems : []);
     // Show the menu before building the demo battle behind it (ship models,
     // sky and central-body textures, shaders), which keeps the page busy for a while.
     clearStarting(); // (a tab in the background may wait here for long, and be closed)
@@ -105,7 +94,34 @@ async function boot() {
   }
   void document.fonts.ready.then(() => game.render()); // (what is placed by the size of its words, if the font came after them)
   window.starMelee = game; // handy for console tinkering and automated tests
-  // A shared link (?join=CODE) drops straight into that online game.
+  goOnline(game, room);
+}
+
+/** The game's config with these tweaks on top, and the mistakes in it that the game can be played with. */
+function readConfig(tweaks: TweakFiles): { config: Config; problems: Problem[] } {
+  let problems: Problem[] = [];
+  const config = loadConfig(tweakedReadJson(readShipped, tweaks), (found) => {
+    problems = found;
+  });
+  if (problems.length) {
+    // for whoever is editing the files
+    const say = (all: Problem[]) => `The config has mistakes the game can be played with:\n${describeProblems(all)}`;
+    warnOnlyHere(say(problems), say(problems.map(withoutTyped)));
+  }
+  return { config, problems };
+}
+
+/** Tell the player what is wrong with their saved tweaks. */
+function sayWhatIsWrong(game: Game, store: TweakStore, problems: Problem[]): void {
+  // Saved tweaks that had to be updated for a new config format, and lost something on the way.
+  const notes = [...store.warnings];
+  // The game can be played with these, but the player may be wondering why a tweak does nothing.
+  if (problems.length) notes.push(`Something in your tweaks is not right:\n${describeProblems(problems)}`);
+  if (notes.length) game.toast(notes.join('\n'), 15000);
+}
+
+/** Open the player's own `room` again, as it was before they reloaded the page, or drop straight into the online game of a shared link (?join=CODE). */
+function goOnline(game: Game, room: ReturnType<typeof takeRoomToReopen>): void {
   const join = invitedTo();
   if (room && (!join || normalizeCode(join) === room.code)) {
     game.lobby.open();

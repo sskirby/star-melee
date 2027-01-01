@@ -294,10 +294,18 @@ function useReturnFocus(g: Game): void {
   });
 }
 
+/** Do the ships' boxes show? (Not on a screen of its own, nor at a result without a fight.) */
+const showsHud = ({ overlay, world }: Game): boolean =>
+  overlay === 'over' ? !!world : overlay === null || !['menu', 'online', 'tweaks', 'campaign'].includes(overlay);
+
 /** Everything on the screen but the 3D view and the config editor, of which only "Reset all tweaks" is here. (Exported for the integration tests, which read its words: integration/support/bare-game.ts.) */
 export function App({ g }: GameProps) {
   const ov = g.overlay;
-  const hud = !(ov === 'over' && !g.world) && ov !== 'menu' && ov !== 'online' && ov !== 'tweaks' && ov !== 'campaign';
+  const hud = showsHud(g),
+    fight = ov === null, // nothing lies over it
+    runs = fight && !g.onlinePaused,
+    again = g.replayed && !g.sidePage,
+    menu = ov === 'menu' && (!g.sidePage || g.overMenu);
   // A button left with the focus as a fight starts (Leave, the sound button) would take Enter and Space from the players, and the volume slider their arrow keys.
   const { fighting } = g;
   useLayoutEffect(() => {
@@ -320,15 +328,15 @@ export function App({ g }: GameProps) {
       {/* (Behind the config editor, which covers it all, neither Tab nor a screen reader gets to any of it: online, Leave is still there.) */}
       <div className="contents" inert={ov === 'tweaks' && !!g.editor}>
         <Hud g={g} hidden={!hud} low={paused} />
-        {g.practice.on && ov === null && <PracticeBar g={g} />}
-        {hud && ov === null && hasClock(g.shown) && <HoldClock g={g} />}
-        {(g.campaign.mayAskArk || g.campaign.mayRetreat) && ov === null && <ArkBar g={g} />}
+        {g.practice.on && fight && <PracticeBar g={g} />}
+        {fight && hasClock(g.shown) && <HoldClock g={g} />}
+        {(g.campaign.mayAskArk || g.campaign.mayRetreat) && fight && <ArkBar g={g} />}
         {/* (They would lie over the pause menu, the result and the settings.) */}
-        {((ov === null && !g.onlinePaused && !g.skipping) || (g.replayed && !g.sidePage)) && <EdgePointers g={g} />}
-        {ov === null && g.campaign.takeOvers.length > 0 && <TakingOver g={g} />}
-        {ov === null && !g.onlinePaused && <OutNote g={g} />}
-        {ov === null && g.countdown && <StartCountdown g={g} />}
-        {ov === null && !g.onlinePaused && g.newRule && <FightRule g={g} rule={g.newRule} />}
+        {((runs && !g.skipping) || again) && <EdgePointers g={g} />}
+        {fight && g.campaign.takeOvers.length > 0 && <TakingOver g={g} />}
+        {runs && <OutNote g={g} />}
+        {fight && g.countdown && <StartCountdown g={g} />}
+        {runs && g.newRule && <FightRule g={g} rule={g.newRule} />}
         {/* (The menu stays as it is under the panels that lie over it, its lists where they were scrolled to.) */}
         {(!g.sidePage || g.overMenu) && (
           <div className="contents" inert={g.overMenu}>
@@ -339,9 +347,7 @@ export function App({ g }: GameProps) {
           <SidePages g={g} wait={paused && g.netWaiting() && <NetWait g={g} row className="bottom-0" />} />
         )}
         {/* (The menu has it beside its tabs.) */}
-        {!(ov === 'menu' && (!g.sidePage || g.overMenu)) && g.online && !g.online.closed && ov !== 'online' && (
-          <NetInfo g={g} flying={flying} />
-        )}
+        {!menu && g.online && !g.online.closed && ov !== 'online' && <NetInfo g={g} flying={flying} />}
         {/* (While paused it has its place on that screen.) */}
         {g.netWaiting() && !g.onlinePaused && (
           <NetWait g={g} leave={flying} className="pointer-events-none top-[40%] z-20 phone:top-18" />
@@ -362,7 +368,7 @@ export function App({ g }: GameProps) {
         {/* (Computers alone in a fight here: whoever watches has no other way out by touch.) */}
         {g.touchUi && g.state === 'playing' && !g.online && !flying && <PauseButton g={g} />}
         {/* (The settings have one of their own.) */}
-        {(ov ? g.replayed && !g.sidePage : !g.onlinePaused) && <FightFrameRate g={g} />}
+        {(runs || (!fight && again)) && <FightFrameRate g={g} />}
       </div>
       {g.editor?.resetPlace &&
         createPortal(
@@ -803,20 +809,11 @@ function whenToPlay(g: Game): string {
 function Menu({ g }: GameProps) {
   const room = useRef<HTMLDivElement>(null),
     tooLow = useTooHigh(() => room.current);
-  const { intro, introClass, columns, columnsClass, go, notYet, tapHint, Beside } = menuScreens(g);
+  const { intro, introClass, columns, columnsClass } = menuScreens(g);
   return (
     <Overlay id="menu" dim="dark" dense>
       <HowToPlayButton g={g} />
-      {/* On a phone the name, the tabs and the full-screen button share one row, beside the How to play button. */}
-      <div className="contents phone:flex phone:w-full phone:shrink-0 phone:items-center phone:justify-center phone:gap-3 phone:max-[850px]:gap-2 phone:px-13 phone:max-[660px]:[&_button]:text-xs">
-        <Logo />
-        {/* Any mode but the campaign can be played online, so the way there stands beside the tabs, and once you are, how the connection is. They share one place: on a phone the tabs take what that leaves. */}
-        <div className="relative flex items-center gap-3 phone:min-w-0 phone:gap-2">
-          <ModeTabs g={g} />
-          {g.online ? <MenuNetInfo g={g} /> : <PlayOnlineButton g={g} />}
-        </div>
-        <FullScreenButton g={g} className="absolute top-3 right-3 phone:top-1.5 phone:right-2 phone:h-9 phone:w-9" />
-      </div>
+      <MenuHead g={g} />
       {/* Fixed heights here and for what is under it, whatever the mode, so the menu doesn't jump when the mode or budget changes. In a window too short for it all, only what scrolls in there gives way: the ship lists, and the campaign's box. */}
       {/* (The options, which lie over a part of them, say them too.) */}
       <p
@@ -854,59 +851,87 @@ function Menu({ g }: GameProps) {
           {columns(g)}
         </div>
       </div>
-      {/* On a phone the buttons are always at the bottom, with the notes to their left and as much room for the gear and the sound button to their right. */}
-      {/* (In a narrow window there is no room beside those, so they stay above them.) */}
-      <div
-        id="menu-bar"
-        className={cx(
-          'relative flex w-full shrink-0 flex-col items-center gap-3.5 phone:grid phone:w-full phone:grid-cols-[1fr_auto_1fr] phone:gap-3 phone:px-3',
-          'max-[960px]:pb-10 phone:pb-0' /* (there the corners reach under the buttons) */,
-        )}
-      >
-        <div className="relative flex items-center gap-3 phone:col-start-2">
-          {!g.spectating && (
-            <Button
-              id="btn-fight"
-              big
-              className={cx(BAR_BUTTON, 'max-[481px]:px-4 aria-disabled:opacity-50')}
-              aria-disabled={notYet?.(g) || undefined}
-              onClick={() => g.startMatch()}
-            >
-              <SteadyLabel g={g} widest={offlineOnline(g, 'Continue', 'Not ready')}>
-                {offlineOnline(
-                  g,
-                  go?.(g) ?? 'Fight!',
-                  g.online && g.picks[g.online.me]?.ready ? 'Not ready' : 'Ready!',
-                )}
-              </SteadyLabel>
-            </Button>
-          )}
-          <TakeSeat g={g} className={BAR_BUTTON} />
-          {Beside && <Beside g={g} />}
-          {/* (A spectator has no button until a seat is free: its room is kept, so that the ships' lists stay clear of the corner and nothing moves once it comes.) */}
-          {g.spectating && !g.online?.waiting && (
-            <span aria-hidden="true" className={cx('seat-room invisible border px-8 py-2.5 text-xl', BAR_BUTTON)}>
-              &nbsp;
-            </span>
-          )}
-        </div>
-        <div className="contents phone:col-start-1 phone:row-start-1 phone:block phone:text-2xs phone:leading-tight">
-          <ArenaLink g={g} className={g.homeHint ? 'phone:[display:none]' : 'phone:block'} />
-          {g.homeHint && !g.online ? (
-            <HomeScreenHint g={g} />
-          ) : g.touchUi ? (
-            <Hint
-              className={cx(
-                'hint main phone:[display:none]' /* (the link has its place) */,
-                (!tapHint || g.online) && 'invisible' /* it holds the room */,
-              )}
-            >
-              {tapHint?.(g) ?? SHIP_TAP_HINT}
-            </Hint>
-          ) : null}
-        </div>
-      </div>
+      <MenuBar g={g} />
     </Overlay>
+  );
+}
+
+/** On a phone the name, the tabs and the full-screen button share one row, beside the How to play button. */
+const MenuHead = ({ g }: GameProps) => (
+  <div className="contents phone:flex phone:w-full phone:shrink-0 phone:items-center phone:justify-center phone:gap-3 phone:max-[850px]:gap-2 phone:px-13 phone:max-[660px]:[&_button]:text-xs">
+    <Logo />
+    {/* Any mode but the campaign can be played online, so the way there stands beside the tabs, and once you are, how the connection is. They share one place: on a phone the tabs take what that leaves. */}
+    <div className="relative flex items-center gap-3 phone:min-w-0 phone:gap-2">
+      <ModeTabs g={g} />
+      {g.online ? <MenuNetInfo g={g} /> : <PlayOnlineButton g={g} />}
+    </div>
+    <FullScreenButton g={g} className="absolute top-3 right-3 phone:top-1.5 phone:right-2 phone:h-9 phone:w-9" />
+  </div>
+);
+
+/** The big buttons and the notes. On a phone the buttons are always at the bottom, with the notes to their left and as much room for the gear and the sound button to their right. (In a narrow window there is no room beside those, so they stay above them.) */
+function MenuBar({ g }: GameProps) {
+  const { Beside } = menuScreens(g);
+  return (
+    <div
+      id="menu-bar"
+      className={cx(
+        'relative flex w-full shrink-0 flex-col items-center gap-3.5 phone:grid phone:w-full phone:grid-cols-[1fr_auto_1fr] phone:gap-3 phone:px-3',
+        'max-[960px]:pb-10 phone:pb-0' /* (there the corners reach under the buttons) */,
+      )}
+    >
+      <div className="relative flex items-center gap-3 phone:col-start-2">
+        {!g.spectating && <FightButton g={g} />}
+        <TakeSeat g={g} className={BAR_BUTTON} />
+        {Beside && <Beside g={g} />}
+        {/* (A spectator has no button until a seat is free: its room is kept, so that the ships' lists stay clear of the corner and nothing moves once it comes.) */}
+        {g.spectating && !g.online?.waiting && (
+          <span aria-hidden="true" className={cx('seat-room invisible border px-8 py-2.5 text-xl', BAR_BUTTON)}>
+            &nbsp;
+          </span>
+        )}
+      </div>
+      <div className="contents phone:col-start-1 phone:row-start-1 phone:block phone:text-2xs phone:leading-tight">
+        <ArenaLink g={g} className={g.homeHint ? 'phone:[display:none]' : 'phone:block'} />
+        <MenuHint g={g} />
+      </div>
+    </div>
+  );
+}
+
+/** To start, or to say online that you are ready, or not yet. */
+function FightButton({ g }: GameProps) {
+  const { go, notYet } = menuScreens(g),
+    ready = !!g.online && g.picks[g.online.me]?.ready;
+  return (
+    <Button
+      id="btn-fight"
+      big
+      className={cx(BAR_BUTTON, 'max-[481px]:px-4 aria-disabled:opacity-50')}
+      aria-disabled={notYet?.(g) || undefined}
+      onClick={() => g.startMatch()}
+    >
+      <SteadyLabel g={g} widest={offlineOnline(g, 'Continue', 'Not ready')}>
+        {offlineOnline(g, go?.(g) ?? 'Fight!', ready ? 'Not ready' : 'Ready!')}
+      </SteadyLabel>
+    </Button>
+  );
+}
+
+/** By touch: how to have the full screen, or what a tap on a ship does. */
+function MenuHint({ g }: GameProps) {
+  const { tapHint } = menuScreens(g);
+  if (g.homeHint && !g.online) return <HomeScreenHint g={g} />;
+  if (!g.touchUi) return null;
+  return (
+    <Hint
+      className={cx(
+        'hint main phone:[display:none]' /* (the link has its place) */,
+        (!tapHint || g.online) && 'invisible' /* it holds the room */,
+      )}
+    >
+      {tapHint?.(g) ?? SHIP_TAP_HINT}
+    </Hint>
   );
 }
 
@@ -1736,6 +1761,22 @@ function noRoomBesideGear(g: Game, shown: Game['sound']['status']): string {
   return 'max-[620px]:sr-only'; // (the smallest phones and windows)
 }
 
+/** Crossed out while muted, its waves faint until sound may play. */
+const SpeakerIcon = ({ status }: { status: Game['sound']['status'] }) => (
+  <svg
+    className="size-5 fill-none stroke-current stroke-2 [stroke-linecap:round] [stroke-linejoin:round]"
+    viewBox="0 0 24 24"
+    aria-hidden="true"
+  >
+    <path className="fill-current" d="M4 9h4l5-4v14l-5-4H4z" />
+    {status === 'muted' ? (
+      <path d="M16 9l6 6M22 9l-6 6" />
+    ) : (
+      <path className={status === 'locked' ? 'opacity-35' : ''} d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" />
+    )}
+  </svg>
+);
+
 /**
  * Corner speaker icon: shows muted / waiting-for-a-key / on, and toggles on click. Its volume slider shows above it
  * while the mouse is over it. By touch, once sound is on, the first tap opens the slider and the next one mutes, except
@@ -1785,18 +1826,7 @@ function SoundToggle({ g, short }: GameProps & { short: boolean }) {
           if (!e.repeat) unlocking.current = locked();
         }}
       >
-        <svg
-          className="size-5 fill-none stroke-current stroke-2 [stroke-linecap:round] [stroke-linejoin:round]"
-          viewBox="0 0 24 24"
-          aria-hidden="true"
-        >
-          <path className="fill-current" d="M4 9h4l5-4v14l-5-4H4z" />
-          {st === 'muted' ? (
-            <path d="M16 9l6 6M22 9l-6 6" />
-          ) : (
-            <path className={st === 'locked' ? 'opacity-35' : ''} d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" />
-          )}
-        </svg>
+        <SpeakerIcon status={st} />
         <span
           className={cx(
             g.online &&

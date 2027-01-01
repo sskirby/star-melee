@@ -2,6 +2,7 @@
 // (src/sim/world/hazard-level.ts, src/sim/world/custom-hazards.ts), and a special rule that goes for every ship (game.json `arenaRules`).
 // Online both players share one.
 
+import { sameJson } from '../config/merge-patch.ts';
 import { changedIn, checkCustom, type CustomHazards } from '../sim/world/custom-hazards.ts';
 import { isHazardLevel, type Hazards } from '../sim/world/hazard-level.ts';
 import { upgraded } from '../fight-setup/upgrades.ts';
@@ -40,8 +41,7 @@ export function checkArena(v: unknown): ArenaChoice | null {
 }
 
 /** Are these the same? `b` may be anything. */
-export const sameArena = (a: ArenaChoice, b: unknown): boolean =>
-  JSON.stringify(checkArena(a)) === JSON.stringify(checkArena(b));
+export const sameArena = (a: ArenaChoice, b: unknown): boolean => sameJson(checkArena(a), checkArena(b));
 
 export const isCustom = (hazards: Hazards): hazards is CustomHazards => typeof hazards === 'object';
 
@@ -56,8 +56,7 @@ export function ownArena(
 ): { arena: ArenaChoice; custom: CustomHazards } {
   const rule = now.rule === was.rule ? own.arena.rule : now.rule,
     changing = !!now.changing === !!was.changing ? own.arena.changing : now.changing;
-  if (JSON.stringify(now.hazards) === JSON.stringify(was.hazards))
-    return { arena: { ...own.arena, rule, changing }, custom: own.custom };
+  if (sameJson(now.hazards, was.hazards)) return { arena: { ...own.arena, rule, changing }, custom: own.custom };
   if (!isCustom(now.hazards)) return { arena: { hazards: now.hazards, rule, changing }, custom: own.custom };
   const custom = isCustom(was.hazards) ? changedIn(own.custom, was.hazards, now.hazards) : now.hazards;
   return { arena: { hazards: custom, rule, changing }, custom };

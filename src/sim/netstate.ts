@@ -49,9 +49,23 @@ function resolvePath(roots: Record<string, Json>, path: string): Json {
 /** A JSON-safe copy of everything that changes during a fight. */
 export function saveWorld(world: World): WorldState {
   const fields = world as unknown as Fields;
+  const { encode, encodeThing, orphans } = encoder(world);
+  const state: WorldState = {};
+  for (const k of SAVED) state[k] = isList(k) ? fields[k].map(encodeThing) : encode(fields[k]);
+  state.rng = world.rng.state;
+  // The fight's central body size and gravity come from its seed; carry them so a
+  // snapshot is complete on its own.
+  state.theme = JSON.parse(JSON.stringify(world.theme));
+  state.centralBody = { r: world.centralBody.r, mass: world.centralBody.mass, GM: encode(world.GM) };
+  state.orphans = [...orphans.values()];
+  return state;
+}
+
+/** What makes JSON of this world's values, and of a whole thing in it. `orphans` fills up with the things they name that are no longer in any list (e.g. a dead tractor target). */
+function encoder(world: World) {
   const cfg = configPaths(world);
   const listed = new Set<object>(ENTITY_LISTS.flatMap((k): object[] => world[k]));
-  const orphans = new Map<number, Json>(); // referenced entities no longer in any list (e.g. a dead tractor target)
+  const orphans = new Map<number, Json>();
 
   const enc = (v: Json, top = false): Json => {
     // (JSON would make -0 a plain 0, which hashWorld and atan2 tell apart.)
@@ -62,7 +76,7 @@ export function saveWorld(world: World): WorldState {
     if (!top && ENTITY_KINDS.has(v.kind) && typeof v.id === 'number') {
       if (!listed.has(v) && !orphans.has(v.id)) {
         orphans.set(v.id, null);
-        orphans.set(v.id, encEntity(v));
+        orphans.set(v.id, encodeThing(v));
       }
       return { $e: v.id };
     }
@@ -72,17 +86,8 @@ export function saveWorld(world: World): WorldState {
     for (const [k, x] of Object.entries(v)) if (x !== undefined && typeof x !== 'function') out[k] = enc(x);
     return out;
   };
-  const encEntity = (e: Json) => enc(e, true);
-
-  const state: WorldState = {};
-  for (const k of SAVED) state[k] = isList(k) ? fields[k].map(encEntity) : enc(fields[k]);
-  state.rng = world.rng.state;
-  // The fight's central body size and gravity come from its seed; carry them so a
-  // snapshot is complete on its own.
-  state.theme = JSON.parse(JSON.stringify(world.theme));
-  state.centralBody = { r: world.centralBody.r, mass: world.centralBody.mass, GM: enc(world.GM) };
-  state.orphans = [...orphans.values()];
-  return state;
+  const encodeThing = (e: Json) => enc(e, true);
+  return { encode: (v: Json) => enc(v), encodeThing, orphans };
 }
 
 /** The longest list inside anything in a saved world (how many things it has is for World.maxThings), and the longest trail of a ship that can rewind (20 places a second). */
@@ -123,11 +128,34 @@ function checkSaved(world: World, state: WorldState): void {
 export function loadWorld(world: World, state: WorldState): void {
   checkSaved(world, state);
   const fields = world as unknown as Fields;
-  const roots: Record<string, Json> = { game: world.game, fleets: world.fleets };
-  const byId = new Map<number, Fields>();
-  const shells: [Fields, Fields][] = [];
+  const things = emptiedThings(world, state);
+  const byId = new Map(things.map(([obj, raw]) => [raw.id as number, obj]));
+  const decode = decoder(world, byId);
+  for (const [obj, raw] of things)
+    for (const [k, x] of Object.entries(raw))
+      if (!UNSAFE.has(k)) obj[k] = decode(x, k === 'trail' ? MAX_TRAIL : MAX_LIST);
+  for (const k of SAVED)
+    fields[k] = isList(k)
+      ? state[k].map((raw: Fields) => byId.get(raw.id))
+      : decode(state[k], (LISTS as readonly string[]).includes(k) ? Infinity : MAX_LIST);
+  world.ships.forEach((s, i) => {
+    s.cfg = world.fleets[i][s.nth];
+  }); // the ships themselves are never the sender's to change
+  world.rng.state = state.rng;
+  world.loads++;
+  if (state.theme) world.theme = state.theme;
+  if (state.centralBody) {
+    world.centralBody.r = state.centralBody.r;
+    world.centralBody.mass = state.centralBody.mass;
+    world.GM = decode(state.centralBody.GM);
+  }
+}
+
+/** Each thing of a saved world as it was saved, with the object that it goes in, which has nothing in it yet. */
+function emptiedThings(world: World, state: WorldState): [obj: Fields, raw: Fields][] {
+  const fields = world as unknown as Fields;
   const known = new Map(ENTITY_LISTS.flatMap((k) => fields[k] as Fields[]).map((e) => [e.id, e]));
-  for (const raw of [...ENTITY_LISTS.flatMap((k) => state[k]), ...state.orphans] as Fields[]) {
+  return ([...ENTITY_LISTS.flatMap((k) => state[k]), ...state.orphans] as Fields[]).map((raw) => {
     // Reuse the existing object when there is one, so outside references (AI, renderer) stay valid.
     const obj: Fields = known.get(raw.id) ?? {};
     // Its old fields stay, with nothing in them (EveryField, src/sim/world/entities.ts says why), but not those of another kind of thing that had this id.
@@ -136,10 +164,16 @@ export function loadWorld(world: World, state: WorldState): void {
       if (same) obj[k] = undefined;
       else delete obj[k];
     }
-    byId.set(raw.id, obj);
-    shells.push([obj, raw]);
-  }
-  const UNSAFE = new Set(['__proto__', 'constructor', 'prototype']);
+    return [obj, raw];
+  });
+}
+
+/** Names that a saved world could reach into the prototypes of objects with. */
+const UNSAFE = new Set(['__proto__', 'constructor', 'prototype']);
+
+/** What makes values of this world again from their JSON (`encoder`), where `byId` has its things. Throws at a list longer than `max`. */
+function decoder(world: World, byId: ReadonlyMap<number, Fields>): (v: Json, max?: number) => Json {
+  const roots: Record<string, Json> = { game: world.game, fleets: world.fleets };
   const dec = (v: Json, max = MAX_LIST): Json => {
     if (v === null || typeof v !== 'object') return v;
     const list = '$set' in v ? v.$set : v;
@@ -154,23 +188,7 @@ export function loadWorld(world: World, state: WorldState): void {
     for (const [k, x] of Object.entries(v)) if (!UNSAFE.has(k)) out[k] = dec(x);
     return out;
   };
-  for (const [obj, raw] of shells)
-    for (const [k, x] of Object.entries(raw)) if (!UNSAFE.has(k)) obj[k] = dec(x, k === 'trail' ? MAX_TRAIL : MAX_LIST);
-  for (const k of SAVED)
-    fields[k] = isList(k)
-      ? state[k].map((raw: Fields) => byId.get(raw.id))
-      : dec(state[k], (LISTS as readonly string[]).includes(k) ? Infinity : MAX_LIST);
-  world.ships.forEach((s, i) => {
-    s.cfg = world.fleets[i][s.nth];
-  }); // the ships themselves are never the sender's to change
-  world.rng.state = state.rng;
-  world.loads++;
-  if (state.theme) world.theme = state.theme;
-  if (state.centralBody) {
-    world.centralBody.r = state.centralBody.r;
-    world.centralBody.mass = state.centralBody.mass;
-    world.GM = dec(state.centralBody.GM);
-  }
+  return dec;
 }
 
 /** A 32-bit fingerprint of the world, sensitive to the last bit of every position and speed. */

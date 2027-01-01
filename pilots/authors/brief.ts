@@ -146,8 +146,9 @@ export const deathsIn = (ends: readonly End[]): string =>
     .map(([how, some]) => `${counted(some.length, 'time')} it ${how}`)
     .join(', ') || 'never';
 
-function fights(results: readonly Result[], pilot: number, foe: (entrant: number) => string): string[] {
-  const mine = results.map((r) => {
+/** Fights as the pilot in them saw them: its points, whom it met, and how each of the two came out. */
+const asSeenBy = (results: readonly Result[], pilot: number, foe: (entrant: number) => string) =>
+  results.map((r) => {
     const seat = r.seats.indexOf(pilot),
       points = seat ? 1 - r.points : r.points;
     return {
@@ -160,11 +161,23 @@ function fights(results: readonly Result[], pilot: number, foe: (entrant: number
       log: r.logs[seat],
     };
   });
+
+const howItEnded = ({ crew, killer }: End): string =>
+  killer ? KILLERS[killer] : `lived, with ${Number(crew.toFixed(1))} crew left`;
+
+/** What is told of one fight. */
+const oneFight = (m: ReturnType<typeof asSeenBy>[number]): string =>
+  [
+    `## One fight: against ${m.foe}, in ${m.ship}`,
+    `${{ 1: 'Won', 0.5: 'Drawn', 0: 'Lost' }[m.points]} after ${m.seconds.toFixed(1)} s. Your ship ${howItEnded(m.me)}. The enemy ${howItEnded(m.enemy)}.`,
+    m.log.length ? `What your pilot logged:\n\n\`\`\`\n${m.log.join('\n')}\n\`\`\`` : 'Your pilot logged nothing.',
+  ].join('\n\n');
+
+function fights(results: readonly Result[], pilot: number, foe: (entrant: number) => string): string[] {
+  const mine = asSeenBy(results, pilot, foe);
   const faults = mine.reduce((t, m) => t + m.fault.count, 0),
     grounded = mine.filter((m) => m.fault.grounded).length,
     broke = mine.find((m) => m.fault.first);
-  const end = ({ crew, killer }: End) =>
-    killer ? KILLERS[killer] : `lived, with ${Number(crew.toFixed(1))} crew left`;
   // One fight against each of the others, one that it didn't win if there is any.
   const shown = [...Map.groupBy(mine, (m) => m.foe).values()].map((some) => some.find((m) => m.points < 1) ?? some[0]);
   return [
@@ -180,12 +193,6 @@ function fights(results: readonly Result[], pilot: number, foe: (entrant: number
     broke
       ? `Your code went wrong ${counted(faults, 'time')}. The first, ${broke.fault.first}`
       : 'Your code never went wrong.',
-    ...shown.map((m) =>
-      [
-        `## One fight: against ${m.foe}, in ${m.ship}`,
-        `${{ 1: 'Won', 0.5: 'Drawn', 0: 'Lost' }[m.points]} after ${m.seconds.toFixed(1)} s. Your ship ${end(m.me)}. The enemy ${end(m.enemy)}.`,
-        m.log.length ? `What your pilot logged:\n\n\`\`\`\n${m.log.join('\n')}\n\`\`\`` : 'Your pilot logged nothing.',
-      ].join('\n\n'),
-    ),
+    ...shown.map(oneFight),
   ];
 }

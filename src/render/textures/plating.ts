@@ -297,12 +297,33 @@ function boltedPort(t: Tile, cx: number, cy: number, r: number): void {
     t.round(cx + Math.cos((i * Math.PI) / 4) * r * 0.84, cy + Math.sin((i * Math.PI) / 4) * r * 0.84, 2.2, 0.07);
 }
 
+interface Box {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
 /** A plain plate, scored into smaller ones. */
-function scoredPlate(t: Tile, rng: Rng, { x, y, w, h }: { x: number; y: number; w: number; h: number }): void {
+function scoredPlate(t: Tile, rng: Rng, { x, y, w, h }: Box): void {
   const s = Math.round((0.3 + rng() * 0.4) * (w > h ? w : h));
   if (w > h) t.rect(x + s, y + 4, 2, h - 4, -0.1, 0.6);
   else t.rect(x + 4, y + s, w - 4, 2, -0.1, 0.6);
   if (rng() < 0.45) stencil(t, rng, x + 14, y + 14, Math.min(60, w - 28));
+}
+
+/** What is on a plate of heavy armour, by chance and if it is big enough: a hatch, a vent, machinery, a port, or only lines. */
+function fitOut(t: Tile, rng: Rng, plate: Box): void {
+  const { x, y, w, h } = plate,
+    roll = rng(),
+    small = Math.min(w, h);
+  if (roll < 0.2 && small > 70) accessHatch(t, x, y, w, h);
+  else if (roll < 0.36 && small > 44) {
+    const m = 14 + Math.floor(rng() * 6);
+    grille(t, x + m, y + m, w - 2 * m, Math.min(h - 2 * m, 60));
+  } else if (roll < 0.5 && small > 60) machinery(t, rng, x + 13, y + 13, w - 26, h - 26);
+  else if (roll < 0.58 && small > 60) boltedPort(t, x + (w >> 1), y + (h >> 1), Math.min(30, small * 0.3));
+  else if (small > 56) scoredPlate(t, rng, plate);
 }
 
 function armour(): PlatingPixels {
@@ -335,20 +356,36 @@ function armour(): PlatingPixels {
         },
         chipped,
       );
-      const roll = rng(),
-        small = Math.min(w, h);
-      if (roll < 0.2 && small > 70) accessHatch(t, x, y, w, h);
-      else if (roll < 0.36 && small > 44) {
-        const m = 14 + Math.floor(rng() * 6);
-        grille(t, x + m, y + m, w - 2 * m, Math.min(h - 2 * m, 60));
-      } else if (roll < 0.5 && small > 60) {
-        machinery(t, rng, x + 13, y + 13, w - 26, h - 26);
-      } else if (roll < 0.58 && small > 60) boltedPort(t, x + (w >> 1), y + (h >> 1), Math.min(30, small * 0.3));
-      else if (small > 56) scoredPlate(t, rng, { x, y, w, h });
-      if (rng() < 0.35 && small > 40) t.bolts(x, y, w, h, 10, 18, 2.2);
+      fitOut(t, rng, { x, y, w, h });
+      if (rng() < 0.35 && Math.min(w, h) > 40) t.bolts(x, y, w, h, 10, 18, 2.2);
     },
   );
   return t.pixels(blotches(9, 20, 4), 0.2, 7, [1, 1, 1]);
+}
+
+/** The seams along the top and left of a sleek tile, which nearly touches the next ones. */
+function softenSeams(t: Tile, { x, y, w, h }: Box): void {
+  for (let i = 0; i < w; i++) for (const j of [0, 1]) t.tone[at(x + i, y + j)] = 0.68;
+  for (let j = 0; j < h; j++) for (const i of [0, 1]) t.tone[at(x + i, y + j)] = 0.68;
+}
+
+/** An interlocking notch on one side of a tile, in the neighbour's shade. */
+function notch(t: Tile, rng: Rng, { x, y, w, h }: Box): void {
+  const nw = w >> 1,
+    nh = h >> 2,
+    right = rng() < 0.5;
+  t.rect(right ? x + w - nw : x + 2, y + (h >> 1) - (nh >> 1), nw - 2, nh, 0.008, rng() < 0.5 ? 0.92 : 1.08);
+}
+
+/** A small round stud in a hollow. */
+function sunkenStud(t: Tile, cx: number, cy: number): void {
+  t.round(cx, cy, 9, -0.05, 0.7, false);
+  t.round(cx, cy, 5, 0.04, 1.2);
+}
+
+/** Four short slots side by side. */
+function slots(t: Tile, x: number, y: number): void {
+  for (let i = 0; i < 4; i++) t.rect(x + i * 10, y, 6, 3, -0.05, 0.55);
 }
 
 function sleek(): PlatingPixels {
@@ -366,22 +403,10 @@ function sleek(): PlatingPixels {
     (x, y, w, h) => {
       const tone = 0.93 + rng() * 0.17;
       t.plate(x, y, w, h, { shade: tone, seam: 2, depth: 0.05, grime: 0.03, sheen: 0.86 + rng() * 0.14 }, none);
-      // Soften the seams: these tiles nearly touch.
-      for (let i = 0; i < w; i++) for (const j of [0, 1]) t.tone[at(x + i, y + j)] = 0.68;
-      for (let j = 0; j < h; j++) for (const i of [0, 1]) t.tone[at(x + i, y + j)] = 0.68;
-      // An interlocking notch, in the neighbour's shade.
-      if (w >= 64 && h >= 64 && rng() < 0.6) {
-        const nw = w >> 1,
-          nh = h >> 2,
-          right = rng() < 0.5;
-        t.rect(right ? x + w - nw : x + 2, y + (h >> 1) - (nh >> 1), nw - 2, nh, 0.008, rng() < 0.5 ? 0.92 : 1.08);
-      }
-      if (rng() < 0.12 && Math.min(w, h) >= 64) {
-        t.round(x + (w >> 1), y + (h >> 1), 9, -0.05, 0.7, false);
-        t.round(x + (w >> 1), y + (h >> 1), 5, 0.04, 1.2);
-      } else if (rng() < 0.14 && w >= 64) {
-        for (let i = 0; i < 4; i++) t.rect(x + 12 + i * 10, y + 10, 6, 3, -0.05, 0.55);
-      }
+      softenSeams(t, { x, y, w, h });
+      if (w >= 64 && h >= 64 && rng() < 0.6) notch(t, rng, { x, y, w, h });
+      if (rng() < 0.12 && Math.min(w, h) >= 64) sunkenStud(t, x + (w >> 1), y + (h >> 1));
+      else if (rng() < 0.14 && w >= 64) slots(t, x + 12, y + 10);
     },
   );
   return t.pixels(blotches(9, 16, 3), 0.07, 6, [1, 1, 1]);

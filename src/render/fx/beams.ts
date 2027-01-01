@@ -451,6 +451,27 @@ function shedDust(host: FxHost, e: BeamShot, style: BeamStyle, len: number): voi
   }
 }
 
+/** Show as much of a tendril `len` long as is out, `k` of the way through its life, with its `tip` there. */
+function whipOut(u: Uniforms, tip: THREE.Sprite, len: number, k: number): void {
+  const reach = tendrilReach(k);
+  u.uReach.value = len * reach;
+  u.uOpacity.value = 1;
+  tip.position.x = len * reach;
+  tip.visible = reach > 0.95;
+}
+
+/** The flare where a beam hits, `size` across at first, swells and flickers as it fades, `k` of the way through its life. */
+function fadeImpact(impact: THREE.Sprite, size: number, bright: number, k: number, flickering: number): void {
+  impact.material.opacity = (1 - k) ** 1.5 * bright;
+  impact.scale.setScalar(size * (1 + 0.6 * k) * (0.85 + 0.3 * flickering));
+}
+
+/** The flare where a beam leaves the ship shrinks as it fades. */
+function fadeMuzzle(muzzle: THREE.Sprite, size: number, bright: number, k: number): void {
+  muzzle.material.opacity = (1 - k) ** 2 * bright;
+  muzzle.scale.setScalar(size * (1 - 0.5 * k));
+}
+
 /** An instant beam (or a chain arc) from a 'beam' event, drawn in the shot's look. */
 export function instantBeam(host: FxHost, e: BeamShot): BeamEffect {
   const style = lookUp(LOOKS, e.look ?? 'laser') ?? LOOKS.laser;
@@ -477,8 +498,10 @@ export function instantBeam(host: FxHost, e: BeamShot): BeamEffect {
     layRibbon(ribbon(steps + 1), straight(len, steps), () => hw);
   }
 
-  const muzzle = e.arc && !e.flash ? null : flare(host, e.color, e.width * style.muzzle);
-  const impact = flare(host, e.color, e.width * style.impact);
+  const muzzleSize = e.width * style.muzzle,
+    impactSize = e.width * style.impact;
+  const muzzle = e.arc && !e.flash ? null : flare(host, e.color, muzzleSize);
+  const impact = flare(host, e.color, impactSize);
   impact.position.x = len;
   if (muzzle) g.add(muzzle);
   g.add(impact);
@@ -486,7 +509,8 @@ export function instantBeam(host: FxHost, e: BeamShot): BeamEffect {
 
   const duration = Math.max(style.minLife ?? 0, e.duration * style.life);
   shedDust(host, e, style, len);
-  const dim = style.dim ?? 1;
+  const dim = style.dim ?? 1,
+    bright = Math.sqrt(dim); // the flares'
   const phase = host.rng();
   return {
     obj: g,
@@ -498,19 +522,9 @@ export function instantBeam(host: FxHost, e: BeamShot): BeamEffect {
       // The core burns out fast; the glow lingers as an afterimage.
       u.uCoreK.value = (1 - k) ** (dim < 1 ? 24 : 2.5);
       u.uOpacity.value = (1 - k) * dim;
-      if (tendril) {
-        const reach = tendrilReach(k);
-        u.uReach.value = len * reach;
-        u.uOpacity.value = 1;
-        impact.position.x = len * reach;
-        impact.visible = reach > 0.95;
-      }
-      impact.material.opacity = (1 - k) ** 1.5 * Math.sqrt(dim);
-      impact.scale.setScalar(e.width * style.impact * (1 + 0.6 * k) * (0.85 + 0.3 * flicker(t, phase)));
-      if (muzzle) {
-        muzzle.material.opacity = (1 - k) ** 2 * Math.sqrt(dim);
-        muzzle.scale.setScalar(e.width * style.muzzle * (1 - 0.5 * k));
-      }
+      if (tendril) whipOut(u, impact, len, k);
+      fadeImpact(impact, impactSize, bright, k, flicker(t, phase));
+      if (muzzle) fadeMuzzle(muzzle, muzzleSize, bright, k);
     },
     dispose: () => {
       for (const geo of geos) geo.dispose();
@@ -542,6 +556,9 @@ const HELD_KNOBS: Record<
 /** How many sparks a burning beam throws off what it hits, per second. */
 const BURN_SPARK_RATE = 30;
 
+/** Half the width of a tractor beam's cone where it meets its target: wide enough to take it in. */
+const coneAt = (t: Ship['tractorTarget']): number => (t ? Math.max(24, t.r * 1.8) : 22);
+
 /** The held beam a ship draws while it channels: tractor, stasis web or a burning projector. */
 export class HeldBeam {
   host: FxHost;
@@ -557,7 +574,7 @@ export class HeldBeam {
   /** What it was last drawn onto (and whether by a bounce), and how much further than the simulation had it end. */
   private onto?: string;
   private extra = 0;
-  /** Where it goes in this frame: from (x, y) for `length`, and then, if it `bounces`, turned by `bend` for `onward`. Its half-width goes from `near` to `far`. */
+  /** Where it goes in this frame: from (x, y) for `length`, and then, if it `bounces`, turned by `bend` for `onward`. A burning one ends at (endX, endY). Its half-width goes from `near` to `far`. */
   private readonly leg = {
     x: 0,
     y: 0,
@@ -566,6 +583,8 @@ export class HeldBeam {
     bounces: false,
     bend: radians(0),
     onward: 0,
+    endX: 0,
+    endY: 0,
     near: 0,
     far: 0,
   };
@@ -642,26 +661,10 @@ export class HeldBeam {
     const { leg } = this,
       bounce = s.channelBounce,
       width = ch.width ?? 4;
-    leg.angle = turned(s.angle, s.channelAim);
-    leg.x = s.x + Math.cos(leg.angle) * s.r;
-    leg.y = s.y + Math.sin(leg.angle) * s.r;
-    leg.length = Math.max(
-      1,
-      bounce ? s.channelLength : this.follow(s.channelOn, false, leg.x, leg.y, leg.angle, s.channelLength, dt),
-    );
+    this.leaveHull(s, dt);
+    if (bounce) this.turnOff(bounce, dt);
     leg.near = leg.far = width * (lookUp(BEAM_GLOW, this.lookName) ?? BEAM_GLOW.projector);
-    leg.bounces = !!bounce;
-    leg.bend = radians(0);
-    leg.onward = 0;
-    let endX = leg.x + Math.cos(leg.angle) * leg.length,
-      endY = leg.y + Math.sin(leg.angle) * leg.length;
-    if (bounce) {
-      leg.bend = normAngle(bounce.angle - leg.angle);
-      leg.onward = this.follow(bounce.on, true, endX, endY, bounce.angle, bounce.length, dt);
-      endX += Math.cos(bounce.angle) * leg.onward;
-      endY += Math.sin(bounce.angle) * leg.onward;
-    }
-    this.host.particles(endX, endY, this.sparks.due(BURN_SPARK_RATE, dt), ch.color, 80, 0.3);
+    this.host.particles(leg.endX, leg.endY, this.sparks.due(BURN_SPARK_RATE, dt), ch.color, 80, 0.3);
 
     this.group.position.z = BEAM_HEIGHT;
     this.tip.visible = true;
@@ -670,30 +673,60 @@ export class HeldBeam {
     this.tip.scale.setScalar(width * (4 + 2 * flicker(time, s.id)));
   }
 
-  /** It pulls or holds: from the middle of the ship to that of its target, or as far as it reaches if it has none. */
-  private aimPull(s: Ship, ch: ChannelAbility, time: number): void {
-    const { leg } = this,
-      { arena } = this.host,
-      t = s.tractorTarget,
-      web = this.lookName === 'web';
-    const dx = t ? arena.dx(s, t) : 0,
-      dy = t ? arena.dy(s, t) : 0,
-      cone = t ? Math.max(24, t.r * 1.8) : 22;
-    leg.x = s.x;
-    leg.y = s.y;
-    leg.angle = t ? angleOf(dx, dy) : s.angle;
-    leg.length = t ? Math.hypot(dx, dy) : ch.range;
-    leg.bounces = false;
+  /** The way of a burning beam from the edge of its ship: to the hull it is on, or to where it bounces. */
+  private leaveHull(s: Ship, dt: number): void {
+    const { leg } = this;
+    leg.angle = turned(s.angle, s.channelAim);
+    leg.x = s.x + Math.cos(leg.angle) * s.r;
+    leg.y = s.y + Math.sin(leg.angle) * s.r;
+    leg.bounces = !!s.channelBounce;
+    leg.length = Math.max(
+      1,
+      leg.bounces ? s.channelLength : this.follow(s.channelOn, false, leg.x, leg.y, leg.angle, s.channelLength, dt),
+    );
     leg.bend = radians(0);
     leg.onward = 0;
-    leg.near = web ? 10 : 6;
-    leg.far = web ? 16 : cone;
+    leg.endX = leg.x + Math.cos(leg.angle) * leg.length;
+    leg.endY = leg.y + Math.sin(leg.angle) * leg.length;
+  }
+
+  /** And on from there, after a `bounce`. */
+  private turnOff(bounce: NonNullable<Ship['channelBounce']>, dt: number): void {
+    const { leg } = this;
+    leg.bend = normAngle(bounce.angle - leg.angle);
+    leg.onward = this.follow(bounce.on, true, leg.endX, leg.endY, bounce.angle, bounce.length, dt);
+    leg.endX += Math.cos(bounce.angle) * leg.onward;
+    leg.endY += Math.sin(bounce.angle) * leg.onward;
+  }
+
+  /** It pulls or holds: from the middle of the ship to that of its target, or as far as it reaches if it has none. */
+  private aimPull(s: Ship, ch: ChannelAbility, time: number): void {
+    const t = s.tractorTarget,
+      web = this.lookName === 'web';
+    this.reachFor(s, t, ch.range);
+    this.leg.near = web ? 10 : 6;
+    this.leg.far = web ? 16 : coneAt(t);
 
     this.group.position.z = PULL_HEIGHT;
     this.tip.visible = !!t;
     this.mat.uniforms.uOpacity.value = (t ? 0.8 + 0.15 * wave(time, 9) : 0.3) * (web ? 1 : 0.32);
     this.muzzle.scale.setScalar(s.r * (web ? 1.1 : 0.9));
     this.tip.scale.setScalar((t?.r ?? 20) * (web ? 3 : 2.6) * (1 + 0.08 * wave(time, 12)));
+  }
+
+  /** The way of a beam that pulls: to its target `t`, or with none, `range` straight ahead. */
+  private reachFor(s: Ship, t: Ship['tractorTarget'], range: number): void {
+    const { leg } = this,
+      { arena } = this.host;
+    const dx = t ? arena.dx(s, t) : 0,
+      dy = t ? arena.dy(s, t) : 0;
+    leg.x = s.x;
+    leg.y = s.y;
+    leg.angle = t ? angleOf(dx, dy) : s.angle;
+    leg.length = t ? Math.hypot(dx, dy) : range;
+    leg.bounces = false;
+    leg.bend = radians(0);
+    leg.onward = 0;
   }
 
   /** Lay the ribbon where it goes, one all the way, bent where it bounces, with its flares at its ends and its corner. */
@@ -725,6 +758,11 @@ export class HeldBeam {
 function linkColor(i: number): Color {
   if (i % 7 === 3 || i % 11 === 5) return '#a8623a';
   return i % 2 ? '#a9a294' : '#cfc7b6';
+}
+
+/** How far the middle of the chain bows out to one side: as much as its extra length allows if it is slack. A taut one thrums. */
+function bowOf(slack: number, d: number, time: number): number {
+  return slack > 1 ? Math.min(d * 0.35, Math.sqrt(slack * d) * 0.45) : wave(time, 55) * 1.2;
 }
 
 /** The Grabba Klaw's chain, from the ship's crane to its claw: heavy links that snake as it runs out, sag when slack and hum when taut. */
@@ -771,9 +809,8 @@ export class KlawChain {
     const d = Math.hypot(dx, dy) || 1;
     const ux = dx / d,
       uy = dy / d;
-    // Slack line bows out to one side (as much as its extra length allows); a taut one thrums.
     const slack = tether ? Math.max(0, tether.length - this.host.arena.distance(s, tether.target)) : 0;
-    const bow = slack > 1 ? Math.min(d * 0.35, Math.sqrt(slack * d) * 0.45) : wave(time, 55) * 1.2;
+    const bow = bowOf(slack, d, time);
     const snake = claw && !claw.returning ? Math.min(9, d * 0.04) : 0;
     const n = Math.min(KlawChain.MAX, Math.max(1, Math.round((d + slack * 0.5) / KlawChain.LINK)));
     let px = from.x,
@@ -786,16 +823,21 @@ export class KlawChain {
       const a = i === 0 ? Math.atan2(dy, dx) : Math.atan2(y - py, x - px);
       px = x;
       py = y;
-      this.dummy.position.set(x, y, lerp(KlawChain.HEIGHT, claw ? CLAW_HEIGHT : 1.5, k));
-      // Every other link turned on edge, like a real chain.
-      // ('ZYX' turns the link about its own long axis first, then points it along the chain.)
-      this.dummy.rotation.set(i % 2 ? Math.PI / 2 : 0, 0, a, 'ZYX');
-      this.dummy.updateMatrix();
-      this.mesh.setMatrixAt(i, this.dummy.matrix);
+      this.layLink(i, x, y, lerp(KlawChain.HEIGHT, claw ? CLAW_HEIGHT : 1.5, k), a);
     }
     this.mesh.count = n;
     this.mesh.instanceMatrix.needsUpdate = true;
     this.mesh.computeBoundingSphere(); // (three.js would keep the one it worked out for where the links were first)
+  }
+
+  /** Link `i`, along the chain's `angle` there. Every other one is turned on edge, like a real chain's. */
+  private layLink(i: number, x: number, y: number, height: number, angle: number): void {
+    const { dummy } = this;
+    dummy.position.set(x, y, height);
+    // ('ZYX' turns the link about its own long axis first, then points it along the chain.)
+    dummy.rotation.set(i % 2 ? Math.PI / 2 : 0, 0, angle, 'ZYX');
+    dummy.updateMatrix();
+    this.mesh.setMatrixAt(i, dummy.matrix);
   }
 
   dispose(): void {

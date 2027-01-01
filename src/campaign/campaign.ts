@@ -692,27 +692,30 @@ export class Campaign {
   /** The hexes that the ark can go to this turn, by their number on the map, each with the shortest way there around what the player knows to be in the way: of two as short, the one with less unexplored on it, and fewer signals. */
   get reach(): Map<number, Hex[]> {
     const { ark } = this.state,
-      ways = new Map<number, Hex[]>([[this.indexOf(ark), []]]),
-      signal = (h: Hex) => {
-        const place = this.placeAt(h);
-        return !!place && this.isNoticed(place);
-      };
+      ways = new Map<number, Hex[]>([[this.indexOf(ark), []]]);
     for (let n = 1, edge = [ark]; n <= this.movesLeft && edge.length; n++) {
       const from = n === 1 ? edge : edge.filter((h) => !this.knows(h) || !this.endsMove(h));
-      const next = new Map<Hex, Hex[]>(),
-        dark = (way: Hex[]) => way.reduce((n, h) => n + (this.isSeen(h) ? 0 : signal(h) ? 1.1 : 1), 0);
+      const next = new Map<Hex, Hex[]>();
       for (const h of from)
         for (const o of this.near(h)) {
+          if (ways.has(this.indexOf(o)) || (this.knows(o) && this.keepsOff(o))) continue;
           const way = [...ways.get(this.indexOf(h))!, o],
             other = next.get(o);
-          if (!ways.has(this.indexOf(o)) && !(this.knows(o) && this.keepsOff(o)) && (!other || dark(way) < dark(other)))
-            next.set(o, way);
+          if (!other || this.darknessOf(way) < this.darknessOf(other)) next.set(o, way);
         }
       for (const [h, way] of next) ways.set(this.indexOf(h), way);
       edge = [...next.keys()];
     }
     ways.delete(this.indexOf(ark));
     return ways;
+  }
+  /** How much of a way is unexplored: each such hex counts, and one with a signal a little more. */
+  private darknessOf(way: readonly Hex[]): number {
+    const hasSignal = (h: Hex) => {
+      const place = this.placeAt(h);
+      return !!place && this.isNoticed(place);
+    };
+    return way.reduce((n, h) => n + (this.isSeen(h) ? 0 : hasSignal(h) ? 1.1 : 1), 0);
   }
   canMove(to: Hex): boolean {
     return this.reach.has(this.indexOf(to));
@@ -2115,80 +2118,113 @@ function fits(
   ships: readonly ShipConfig[],
   upgrades: readonly GauntletUpgrade[],
 ): boolean {
-  const { width, height } = rules.map;
-  const count = (n: unknown) => Number.isSafeInteger(n) && (n as number) >= 0;
-  const amount = (n: unknown) => Number.isFinite(n) && (n as number) >= 0; // (a tweaked ship may take half a crew member)
-  const onMap = (h: Hex) => count(h.row) && count(h.col) && h.row < height && h.col < width;
-  const shipIds = (ids: string[]) => ids.every((id) => ships.some((ship) => ship.id === id));
-  const is = { count, amount, onMap, shipIds };
-  const offered = [
-      ...improvementsOf(rules, upgrades, ships).map((i) => i.id),
-      ...ships.map((ship) =>
-        signatureId(ship.id),
-      ) /* (a tweak may have left a ship without its own: the game does without) */,
-    ],
-    known = (ids: string[]) =>
-      ids.every(
-        (id) => offered.includes(id) || isGraft(id) /* (nor need the ship that it is from be there any more) */,
-      );
-  const perks = perksOf(rules, upgrades).map((p) => p.id),
+  const is = checksFor(rules, ships),
     { quests = [] } = s;
   return (
     s.version === 1 &&
-    s.width === width &&
-    [s.seed, s.turn, s.moved, s.battles].every(count) &&
-    [s.metal, s.crew, s.alarm].every(amount) &&
-    typeof s.acted === 'boolean' &&
-    [undefined, true].includes(s.busy) &&
-    [undefined, true].includes(s.grows) &&
-    [undefined, true].includes(s.sized) &&
-    [undefined, 2].includes(s.pilots) &&
-    ['string', 'undefined'].includes(typeof s.start) &&
-    (s.difficulty === undefined || isSkill(s.difficulty)) &&
-    count(s.shipsLost ?? 0) &&
-    (s.acesLost ?? []).every((name) => typeof name === 'string') &&
-    (s.questsDone === undefined || count(s.questsDone)) &&
-    (s.given ?? []).every((id) => typeof id === 'string') &&
-    [undefined, true].includes(s.tweaked) &&
-    (s.waiting ?? []).every((f) => !!f.name && aceFits(f, perks, is)) &&
-    [undefined, true].includes(s.odd) &&
-    [s.ark, s.from, s.flagship].every(onMap) &&
-    shipIds(s.fleet.map((f) => f.id)) &&
-    s.fleet.every((f) => Number.isFinite(f.crew) && f.crew > 0) &&
-    [...s.fleet, ...quests.flatMap((q) => q.lent ?? q.entered ?? [])].every((f) => aceFits(f, perks, is)) &&
+    s.width === rules.map.width &&
+    countsFit(s, is) &&
+    marksFit(s) &&
+    namesFit(s) &&
+    spotsFit(s, rules.map, is) &&
+    fleetFits(s, quests, perksOf(rules, upgrades), is) &&
+    shipsKnownFit(s, is) &&
+    improvementsFit(s, improvementsOf(rules, upgrades, ships), ships, is) &&
     modsFit(s) &&
     partsFit(s) &&
     partsFit(s.lastArk) &&
-    (s.probed ?? []).every(count) &&
-    fallenFits(s.fallen, is) &&
     (s.lastArk === undefined || lastArkFits(s.lastArk)) &&
-    shipIds(s.blueprints) &&
-    shipIds(s.escorts) &&
-    shipIds(s.rebels ?? []) &&
-    shipIds(Object.keys(s.scans ?? {})) &&
-    Object.values(s.scans ?? {}).every(count) &&
-    shipIds(Object.keys(s.improved ?? {})) &&
-    Object.values(s.improved ?? {}).every(known) &&
-    (s.offers ?? []).every((ids) => ids.length > 0 && known(ids)) &&
-    s.seen.every((i) => count(i) && i < width * height) &&
-    s.noticed.every((i) => count(i) && i < s.places.length) &&
     s.places.every((p) => placeFits(p, quests, rules, is)) &&
-    [s.trail, s.spotted, s.home, s.hunt?.goal].every((h) => !h || onMap(h)) &&
-    (s.hunt === undefined || !!s.hunt.goal) &&
-    [null, 'won', 'lost'].includes(s.over) &&
     questsFit(quests, rules.quests.list, is) &&
-    (s.called ?? []).every((id) => typeof id === 'string') /* (the card of one may be gone since) */ &&
-    shipIds(s.wrecked ?? []) &&
     factionsFit(s.factions ?? [], rules, is) &&
     terrainFits(s.terrain ?? [], rules.terrain) &&
-    (s.charted ?? []).every(count) &&
-    (s.swung === undefined || count(s.swung)) &&
-    (!s.slowed || (count(s.slowed.moves) && count(s.slowed.until))) &&
     probesFit(s.probes, is) &&
-    [undefined, true].includes(s.rareOffered) &&
-    (s.tookBack === undefined || count(s.tookBack)) &&
-    (s.jumped === undefined || count(s.jumped)) &&
     (s.battle === null || battleFits(s, s.battle, rules)) // (last, as it takes the places and quests to make sense)
+  );
+}
+
+/** What the parts of a state are checked by, under these rules. */
+function checksFor({ map: { width, height } }: CampaignConfig, ships: readonly ShipConfig[]): Checks {
+  const count = (n: unknown) => Number.isSafeInteger(n) && (n as number) >= 0;
+  return {
+    count,
+    amount: (n) => Number.isFinite(n) && (n as number) >= 0, // (a tweaked ship may take half a crew member)
+    onMap: (h) => count(h.row) && count(h.col) && h.row < height && h.col < width,
+    shipIds: (ids) => ids.every((id) => ships.some((ship) => ship.id === id)),
+  };
+}
+
+/** What is counted, and what the ark has so much of. */
+const countsFit = (s: CampaignState, { count, amount }: Checks): boolean =>
+  [s.seed, s.turn, s.moved, s.battles].every(count) &&
+  count(s.shipsLost ?? 0) &&
+  [s.questsDone, s.swung, s.tookBack, s.jumped].every((n) => n === undefined || count(n)) &&
+  [s.metal, s.crew, s.alarm].every(amount) &&
+  (!s.slowed || (count(s.slowed.moves) && count(s.slowed.until)));
+
+/** What is so or isn't: most of them are only there if it is. */
+const marksFit = (s: CampaignState): boolean =>
+  typeof s.acted === 'boolean' &&
+  [s.busy, s.grows, s.sized, s.tweaked, s.odd, s.rareOffered].every((is) => is === undefined || is === true) &&
+  [undefined, 2].includes(s.pilots) &&
+  [null, 'won', 'lost'].includes(s.over);
+
+/** How it set off, and what is kept by name. (Whatever has such a name may be gone since: the card of a quest that was `called`.) */
+const namesFit = (s: CampaignState): boolean =>
+  ['string', 'undefined'].includes(typeof s.start) &&
+  (s.difficulty === undefined || isSkill(s.difficulty)) &&
+  [s.acesLost, s.given, s.called].every((names) => (names ?? []).every((name) => typeof name === 'string'));
+
+/** Where things are, and what has been seen of the map. */
+const spotsFit = (s: CampaignState, { width, height }: CampaignConfig['map'], { count, onMap }: Checks): boolean =>
+  [s.ark, s.from, s.flagship].every(onMap) &&
+  [s.trail, s.spotted, s.home, s.hunt?.goal].every((h) => !h || onMap(h)) &&
+  (s.hunt === undefined || !!s.hunt.goal) &&
+  s.seen.every((i) => count(i) && i < width * height) &&
+  s.noticed.every((i) => count(i) && i < s.places.length) &&
+  [s.probed, s.charted].every((hexes) => (hexes ?? []).every(count));
+
+/** The ships of the fleet, and the aces, also those who are away for a quest, wait for a ship or are gone. */
+function fleetFits(
+  s: CampaignState,
+  quests: readonly QuestState[],
+  perks: readonly GauntletUpgrade[],
+  is: Checks,
+): boolean {
+  const ids = perks.map((p) => p.id);
+  return (
+    is.shipIds(s.fleet.map((f) => f.id)) &&
+    s.fleet.every((f) => Number.isFinite(f.crew) && f.crew > 0) &&
+    [...s.fleet, ...quests.flatMap((q) => q.lent ?? q.entered ?? [])].every((f) => aceFits(f, ids, is)) &&
+    (s.waiting ?? []).every((f) => !!f.name && aceFits(f, ids, is)) &&
+    fallenFits(s.fallen, is)
+  );
+}
+
+/** The ships that the ark can build, has scans of or has lost, and those of the flagship's side. */
+const shipsKnownFit = (s: CampaignState, { count, shipIds }: Checks): boolean =>
+  [s.blueprints, s.escorts, s.rebels ?? [], s.wrecked ?? [], Object.keys(s.scans ?? {})].every((ids) => shipIds(ids)) &&
+  Object.values(s.scans ?? {}).every(count);
+
+/** What blueprints have been improved with, and what there is to choose. `all`: the improvements of these rules. */
+function improvementsFit(
+  s: CampaignState,
+  all: readonly Improvement[],
+  ships: readonly ShipConfig[],
+  { shipIds }: Checks,
+): boolean {
+  const offered = [
+    ...all.map((i) => i.id),
+    ...ships.map((ship) =>
+      signatureId(ship.id),
+    ) /* (a tweak may have left a ship without its own: the game does without) */,
+  ];
+  const known = (ids: string[]) =>
+    ids.every((id) => offered.includes(id) || isGraft(id) /* (nor need the ship that it is from be there any more) */);
+  return (
+    shipIds(Object.keys(s.improved ?? {})) &&
+    Object.values(s.improved ?? {}).every(known) &&
+    (s.offers ?? []).every((ids) => ids.length > 0 && known(ids))
   );
 }
 

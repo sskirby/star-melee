@@ -203,6 +203,13 @@ const zoomed = (h: number, to: number, k: number, cam: CameraConfig, dt: number)
 const zoomedOut = (h: number, hold: number, cam: CameraConfig, dt: number): number =>
   Math.min(h + (hold - h) * shareClosed(cam.followSpeed * ZOOM_OUT, dt), h * exp(MAX_ZOOM_OUT * dt));
 
+/** The height of a view on its way to `to`, and to the one that it takes to `hold` the ships where it looks now. */
+function zoomedToHold(h: number, to: number, hold: number, k: number, cam: CameraConfig, dt: number): number {
+  const height = zoomed(h, Math.max(to, hold), k, cam, dt);
+  // A ship about to leave the view, or one that has jumped out of it, can't wait for that.
+  return hold > h ? Math.max(height, zoomedOut(h, hold, cam, dt)) : height;
+}
+
 /** A ship that is further than this from where it was a frame ago has jumped there... */
 const LEAP = 20;
 /** ...but for this much for each second the frame took: more than a ship flies. */
@@ -226,6 +233,12 @@ function drift(arena: Arena, places: readonly Place[], ships: readonly Framed[],
     }
   }
   return { x: x / (alive || 1), y: y / (alive || 1) };
+}
+
+/** A `step` of the camera that goes along with the ships, which have flown `along`, and past them no further than `most`. */
+function noFasterPast(along: Point, step: Point, most: number): Point {
+  const past = atMost(most, { x: step.x - along.x, y: step.y - along.y });
+  return { x: along.x + past.x, y: along.y + past.y };
 }
 
 /**
@@ -259,11 +272,7 @@ export function follow(
   };
   const k = snap ? 1 : shareClosed(cam.followSpeed, dt);
   let step = { x: arena.shortX(frame.x - middle.x) * k, y: arena.shortY(frame.y - middle.y) * k };
-  if (!snap && k) {
-    const { x, y } = drift(arena, view.places ?? [], ships, dt),
-      past = atMost(cam.swingSpeed * dt, { x: step.x - x, y: step.y - y });
-    step = { x: x + past.x, y: y + past.y };
-  }
+  if (!snap && k) step = noFasterPast(drift(arena, view.places ?? [], ships, dt), step, cam.swingSpeed * dt);
   shiftX += (frame.shiftX - shiftX) * k;
   shiftY += (frame.shiftY - shiftY) * k;
   // Keep the camera centre inside the arena so the nine copies always cover the view.
@@ -272,12 +281,11 @@ export function follow(
   // (The same rule for every window shape, or one could see past the views of Sight.)
   if (snap || !view.h) view.h = frame.height;
   else {
-    const hold = heightToHold(arena, view, ships, cam, aspect),
-      { h } = view;
-    view.h = zoomed(h, Math.max(frame.height, hold), k, cam, dt);
-    // A ship about to leave the view, or one that has jumped out of it, can't wait for that.
-    if (hold > h) view.h = Math.max(view.h, zoomedOut(h, hold, cam, dt));
-    view.h = Math.min(view.h, maxViewHeight(arena, aspect)); // (a window that was another shape)
+    const hold = heightToHold(arena, view, ships, cam, aspect);
+    view.h = Math.min(
+      zoomedToHold(view.h, frame.height, hold, k, cam, dt),
+      maxViewHeight(arena, aspect), // (a window that was another shape)
+    );
   }
   view.shiftX = shiftX;
   view.shiftY = shiftY;
@@ -300,6 +308,40 @@ export function followWorld(
 
 /** How much faster than cam.swingSpeed a player's view in a duel is shifted off the view of everyone to keep their ship in it, on a window too small for both ships. */
 const DUEL_SWING = 3;
+
+/** No way at all off the view of everyone. */
+const NOWHERE: Readonly<Point> = { x: 0, y: 0 };
+
+/** How far off the middle of a view this high something may be, to each side and up or down, and keep as much as `margin` from its edges. */
+const roomIn = (h: number, aspect: number, margin: number): Point => ({
+  x: Math.max(0, (h * aspect) / 2 - margin),
+  y: Math.max(0, h / 2 - margin),
+});
+
+/** The middle of the view of everyone (`all`), from a ship, or as near to it as leaves the ship within its `room`. */
+const middleNear = (arena: Arena, ship: Point, all: Point, room: Point): Point => ({
+  x: clamp(arena.dx(ship, all), -room.x, room.x),
+  y: clamp(arena.dy(ship, all), -room.y, room.y),
+});
+
+/** A view that is `at` this place from its ship, a share `k` of the way back to where that is within its `room`. */
+const broughtBack = (at: Point, room: Point, k: number): Point => ({
+  x: at.x + (clamp(at.x, -room.x, room.x) - at.x) * k,
+  y: at.y + (clamp(at.y, -room.y, room.y) - at.y) * k,
+});
+
+/**
+ * How far off the view of everyone (`all`) one has to be shifted to have this ship within its `room`, by the way there that
+ * is nearest from where it is `at`: that round the back of the arena, if it is.
+ */
+function shiftToShow(arena: Arena, all: Point, own: Point, room: Point, at: Point): Point {
+  const x = arena.dx(all, own),
+    y = arena.dy(all, own);
+  return {
+    x: at.x + arena.shortX(x - clamp(x, -room.x, room.x) - at.x),
+    y: at.y + arena.shortY(y - clamp(y, -room.y, room.y) - at.y),
+  };
+}
 
 /**
  * What one player sees: the view of everyone (followWorld), but in a crowd no more than `maxViewHeight` of it, where their own
@@ -348,26 +390,17 @@ export class OwnView implements View {
     // How far off the middle of its own view the ship may be. Within that, the view is the middle of `all`.
     // In a duel a ship that has jumped far out of view is brought well into it, and quickly. (After a short jump, zooming out does.)
     const jumped = !snap && !!own && !crowd && this.isCatchingUp(arena, own, cam, aspect, dt);
-    const kept = (own?.r ?? 0) + (crowd || jumped ? cam.margin : 0),
-      roomX = Math.max(0, (this.h * aspect) / 2 - kept),
-      roomY = Math.max(0, this.h / 2 - kept);
+    const room = roomIn(this.h, aspect, (own?.r ?? 0) + (crowd || jumped ? cam.margin : 0));
     const from = ship ?? all,
       along = same && (!ship || flew(arena, this.was, ship, dt)) ? this.was : from;
     let at = { x: arena.dx(along, this), y: arena.dy(along, this) },
-      to = { x: 0, y: 0 },
+      to = NOWHERE,
       fastest = cam.swingSpeed;
     if (ship) {
-      to = { x: clamp(arena.dx(from, all), -roomX, roomX), y: clamp(arena.dy(from, all), -roomY, roomY) };
-      // A ship that has jumped out of that room is soon back in it.
-      at = { x: at.x + (clamp(at.x, -roomX, roomX) - at.x) * k, y: at.y + (clamp(at.y, -roomY, roomY) - at.y) * k };
+      to = middleNear(arena, ship, all, room);
+      at = broughtBack(at, room, k); // (a ship that has jumped out of that room is soon back in it)
     } else if (own) {
-      const x = arena.dx(all, own),
-        y = arena.dy(all, own);
-      // (The way there that is nearest: that round the back of the arena, if it is.)
-      to = {
-        x: at.x + arena.shortX(x - clamp(x, -roomX, roomX) - at.x),
-        y: at.y + arena.shortY(y - clamp(y, -roomY, roomY) - at.y),
-      };
+      to = shiftToShow(arena, all, own, room, at);
       fastest *= DUEL_SWING;
       const left = hypot(to.x - at.x, to.y - at.y);
       if (jumped) fastest = Math.max(fastest, left * cam.followSpeed);

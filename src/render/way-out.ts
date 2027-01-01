@@ -62,11 +62,24 @@ export function wayOut(world: World, s: Ship, last?: LastWay): WayOut | null {
     top = whereEngineWins(world, s, surface);
   if (d >= top && gravity(world, d) * margin <= thrust) return null;
   if (coastsClear(world, s, top * margin, surface * margin)) return null;
-  const up = angleOf(dx, dy);
-  const noseSide: Side = normAngle(s.angle - up) >= 0 ? 1 : -1;
-  const side = Math.abs(spin) > CIRCLING * d ? (spin > 0 ? 1 : -1) : (last?.side ?? noseSide);
+  const up = angleOf(dx, dy),
+    side = circles(spin, d) ?? last?.side ?? noseSide(s, up);
+  return { heading: turned(up, times(slantAt(d, surface, top), side)), side };
+}
+
+/** Which way round something `d` from the centre clearly circles, if it does. */
+function circles(spin: number, d: number): Side | undefined {
+  if (Math.abs(spin) <= CIRCLING * d) return undefined;
+  return spin > 0 ? 1 : -1;
+}
+
+/** The side of straight `up` that the ship's nose points to. */
+const noseSide = (s: Ship, up: Radians): Side => (normAngle(s.angle - up) >= 0 ? 1 : -1);
+
+/** How far to the side of straight up to burn, `d` from the centre, between the surface and the `top`, where the engine wins. */
+function slantAt(d: number, surface: number, top: number): Radians {
   const height = top > surface ? clamp01((d - surface) / (top - surface)) : 1;
-  return { heading: turned(up, times(fromDegrees(lerp(SLANT_AT_SURFACE, SLANT_AT_TOP, height)), side)), side };
+  return fromDegrees(lerp(SLANT_AT_SURFACE, SLANT_AT_TOP, height));
 }
 
 /**
