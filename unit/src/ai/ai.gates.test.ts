@@ -30,7 +30,8 @@ function tooNearGates({ arena, centralBody, asteroids, ships, gates }: World): s
   ];
   return gates.flatMap((g) => {
     const others = gates.filter((other) => other !== g).map((at) => ({ what: 'another gate', at, room: 480 }));
-    return [...things, ...others].filter(({ at, room }) => arena.distance(g, at) <= room).map(({ what }) => what);
+    // (Not `<=`, by which a gate that is nowhere, at NaN, would be clear of everything.)
+    return [...things, ...others].filter(({ at, room }) => !(arena.distance(g, at) > room)).map(({ what }) => what);
   });
 }
 

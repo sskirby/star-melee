@@ -11,7 +11,7 @@ import { type Ship } from '../../../src/sim/world.ts';
 import { damageTransport } from '../../../src/sim/convoy.ts';
 import { arcsOnTo } from '../../../src/sim/beams.ts';
 import { spawnProjectile } from '../../../src/sim/projectiles.ts';
-import type { Input, ShipConfig, Slot } from '../../../src/config/types.ts';
+import type { Input, ShipConfig } from '../../../src/config/types.ts';
 import type { Point, Transport } from '../../../src/sim/entities.ts';
 import { byId, put, run, still, stillRock, unhurt, weightless, withAbility, seated } from '../sim/arena.ts';
 import { ability, readJson } from '../../support/helpers.ts';
@@ -117,35 +117,37 @@ function besideTransport(ship: string | ShipConfig): { w: Fight; me: Ship; pilot
 }
 
 /** Abilities that are for a ship, and do nothing to a transport. */
-const USELESS: [ShipConfig, Slot][] = [
-  [byId('mire_leech'), 'secondary'],
-  [byId('concord_explorer'), 'secondary'],
-  [byId('shard_lattice'), 'secondary'],
-  [byId('red_marlin'), 'secondary'],
-  [byId('ravager_hulk'), 'secondary'],
-  [byId('scrap_krusha'), 'secondary'],
-  [byId('dominion_wedge'), 'secondary'],
-  [byId('hex_bloom'), 'secondary'],
-  [byId('stasis_warden'), 'secondary'],
-  [withAbility('concord_explorer', 'secondary', { subvert: true }), 'secondary'], // (it pushes, but not a transport)
+const USELESS: [string, ShipConfig][] = [
+  ['its limpets', byId('mire_leech')],
+  ['its deflector pulse', byId('concord_explorer')],
+  ['its deflector pulse that also subverts', withAbility('concord_explorer', 'secondary', { subvert: true })],
+  ['its leech drone', byId('shard_lattice')],
+  ['its decoy', byId('red_marlin')],
+  ['its boarding harpoons', byId('ravager_hulk')],
+  ['its claw', byId('scrap_krusha')],
+  ['its tractor beam', byId('dominion_wedge')],
+  ['its shutdown field', byId('hex_bloom')],
+  ['its webifier', byId('stasis_warden')],
 ];
 
-/** How often the pilot of this ship, its battery kept full, presses the button beside a transport in 6 seconds. */
-function timesUsedOnTransport(ship: ShipConfig, slot: Slot): number {
+/** How often the pilot of this ship, its battery kept full, presses its secondary beside a transport in 6 seconds. */
+function timesUsedOnTransport(ship: ShipConfig): number {
   const { w, me, pilot } = besideTransport(ship);
   let used = 0;
   for (let k = 0; k < 120 * 6; k++) {
     const input = pilot.update();
     me.energy = me.cfg.energy.max;
-    if (input[slot]) used++;
+    if (input.secondary) used++;
     w.step([input, {}, {}]);
   }
   return used;
 }
 
-test('a computer pilot keeps from a transport what does nothing to it', () => {
-  for (const [ship, slot] of USELESS) assert.equal(timesUsedOnTransport(ship, slot), 0, `${ship.id} ${slot}`);
-});
+for (const [what, ship] of USELESS) {
+  test(`a computer pilot keeps ${what} from a transport, to which it does nothing`, () => {
+    assert.equal(timesUsedOnTransport(ship), 0);
+  });
+}
 
 type Beside = (w: Fight, me: Ship) => void;
 

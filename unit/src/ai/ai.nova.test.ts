@@ -102,17 +102,19 @@ function tripping() {
 for (const row of NOVA_ROWS) test(rowName(row), () => checkRow(row));
 
 /**
- * 300 random throws with this in the way: whether the pilot holds each as one that would catch it, and whether it then does.
+ * 300 random throws, by the seeds from this one on, with this in the way: whether the pilot holds each as one that would catch it,
+ * and whether it then does.
  * Without those that say nothing about the forecast: it doesn't bounce things off each other, and some are too near the line to call.
  */
-function forecastThrows(inTheWay: typeof aShot) {
+function forecastThrows(firstSeed: number, inTheWay: typeof aShot) {
   // (No proximity trigger: a bomb that trips waits until it can't catch us, so it is not forecast.)
   const { proximity: _, ...explode } = ability(byId('nova_ascendant'), 'secondary', 'projectile').explode!;
   const nova = withAbility('nova_ascendant', 'secondary', { inheritFraction: 0.5, explode }),
     ab = ability(nova, 'secondary', 'projectile');
   const reach = ab.explode!.radius + nova.radius + 60; // how near it may go off: OWN_BLAST_ROOM in src/ai/projectile.ts
-  const throws = Array.from({ length: 300 }, (_, seed) => {
-    const at = randomThrow(nova, seed, inTheWay),
+  const throws = Array.from({ length: 300 }, (_, i) => {
+    const seed = firstSeed + i,
+      at = randomThrow(nova, seed, inTheWay),
       holds = bombsUs(new AIPilot(at.w, at.s), ab, at.t),
       { wentOffAt, age, bumped } = watchThrow(at);
     return {
@@ -125,25 +127,26 @@ function forecastThrows(inTheWay: typeof aShot) {
   return { held: throws.filter((thrown) => thrown.holds), thrown: throws.filter((thrown) => !thrown.holds) };
 }
 
-// (A rock mostly bumps into something, so fewer of those count.)
-for (const [what, inTheWay, least] of [
-  ['nothing', () => {}, { held: 15, thrown: 100 }],
-  ['a rock', aRock, { held: 1, thrown: 20 }],
-] as const) {
-  test(`the forecast of where a nova goes off agrees with the simulation, with ${what} in the way`, () => {
-    const { held, thrown } = forecastThrows(inTheWay);
-    for (const { catchesUs, what } of held) assert.equal(catchesUs, true, what);
-    for (const { catchesUs, what } of thrown) assert.equal(catchesUs, false, what);
-    assert.ok(
-      held.length >= least.held && thrown.length >= least.thrown,
-      `${held.length} held, ${thrown.length} thrown`,
-    );
-  });
-}
+test('the forecast of where a nova goes off agrees with the simulation, with nothing in the way', () => {
+  const { held, thrown } = forecastThrows(0, () => {});
+  for (const { catchesUs, what } of held) assert.equal(catchesUs, true, what);
+  for (const { catchesUs, what } of thrown) assert.equal(catchesUs, false, what);
+  assert.ok(held.length >= 15, `${held.length} held`);
+  assert.ok(thrown.length >= 100, `${thrown.length} thrown`);
+});
+
+test('the forecast of where a nova goes off agrees with the simulation, with a rock in the way', () => {
+  const { held, thrown } = forecastThrows(300, aRock);
+  for (const { catchesUs, what } of held) assert.equal(catchesUs, true, what);
+  for (const { catchesUs, what } of thrown) assert.equal(catchesUs, false, what);
+  // (Fewer count than with nothing in the way: a rock mostly bumps into something.)
+  assert.ok(held.length >= 1, `${held.length} held`);
+  assert.ok(thrown.length >= 20, `${thrown.length} thrown`);
+});
 
 test('the pilot throws no nova that a shot in the way would set off too near', () => {
   // (It also holds for a shot that only just misses the bomb, so what it holds says nothing.)
-  const { thrown } = forecastThrows(aShot);
+  const { thrown } = forecastThrows(600, aShot);
   for (const { catchesUs, what } of thrown) assert.equal(catchesUs, false, what);
   assert.ok(thrown.length >= 100, `${thrown.length} thrown`);
 });
