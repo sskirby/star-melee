@@ -218,9 +218,9 @@ const SeatDetails = ({ g, i }: GameProps & { i: number }) => (
   </>
 );
 
-/** The ✕ in the corner of a card: no higher than the score, and on a phone over the areas of the skill's buttons, which reach up to it. */
-const OVER_SKILL =
-  '-my-0.5 phone:text-2xs phone:relative phone:z-1 phone:after:absolute phone:after:-top-2 phone:after:-right-2 phone:after:bottom-0 phone:after:-left-0.5';
+/** For a ✕ in the corner of a card: it makes the row of the name no higher, and on a phone lies over the areas of the skill's buttons, which reach up to it. */
+const IN_CARD_CORNER =
+  '-my-0.5 phone:text-2xs phone:relative phone:z-1 phone:after:absolute phone:after:-top-1 phone:after:-right-2 phone:after:bottom-0 phone:after:-left-0.5';
 
 /** In place of the ship list: what everyone flies today. */
 export function TodaysShips({ g, className }: GameProps & { className: string }) {
@@ -247,7 +247,7 @@ export function TodaysShips({ g, className }: GameProps & { className: string })
               </span>
               <span className="flex shrink-0 items-center gap-1.5">
                 <Badge title="Balance score">{scoreText(ship.score)}</Badge>
-                {i > 0 && g.coop.isPicked && <RemovePlayer2 g={g} className={OVER_SKILL} />}
+                {i > 0 && g.coop.isPicked && <RemovePlayer2 g={g} className={IN_CARD_CORNER} />}
               </span>
             </div>
             {g.coop.isPicked && !online ? (
