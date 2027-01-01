@@ -5,90 +5,104 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { resultCue, ShipWatch } from '../../../src/sim/fight-cues.ts';
 import { isPowered } from '../../../src/sim/abilities.ts';
-import { duel, run, weightless } from './arena.ts';
-import type { Input, Slot } from '../../../src/config/types.ts';
+import { duel, run, eventsOf, weightless } from './arena.ts';
+import type { Input } from '../../../src/config/types.ts';
+import type { Ship, World } from '../../../src/sim/sim.ts';
 
-/** A duel whose refused presses are noted down. */
+/** A duel with the means to hold keys of the first ship, and to tell which of its presses were refused. */
 function refusals(id: string) {
   const d = duel(id, 'iron_swarm', { rules: weightless }); // or it falls to the surface while a test waits
-  const seen: Slot[] = [];
-  d.w.onEvent = (e) => {
-    if (e.type === 'refused' && e.id === d.s.id) seen.push(e.slot);
+  return {
+    ...d,
+    refused: () =>
+      eventsOf(d.w, 'refused')
+        .filter((e) => e.id === d.s.id)
+        .map((e) => e.slot),
+    play: (seconds: number, input: Partial<Input> = {}) => run(d.w, seconds, [input]),
   };
-  return { ...d, seen, play: (seconds: number, input: Partial<Input> = {}) => run(d.w, seconds, [input]) };
 }
 
+/** This ship's battery doesn't charge from now on. */
+const stopRecharging = (ship: Ship) => {
+  ship.cfg = { ...ship.cfg, energy: { ...ship.cfg.energy, regenPerSecond: 0 } };
+};
+
 test('pressing an ability without the energy for it is refused once a press, however long it is held', () => {
-  const { s, seen, play } = refusals('bastion_carrier');
+  const { s, refused, play } = refusals('bastion_carrier');
   s.energy = 0;
-  s.cfg = { ...s.cfg, energy: { ...s.cfg.energy, regenPerSecond: 0 } };
+  stopRecharging(s);
   play(0.5, { primary: true });
-  assert.deepEqual(seen, ['primary']);
+  assert.deepEqual(refused(), ['primary']);
   play(0.1);
   play(0.5, { primary: true, secondary: true });
-  assert.deepEqual(seen, ['primary', 'primary', 'secondary']);
+  assert.deepEqual(refused(), ['primary', 'primary', 'secondary']);
 });
 
 test('a shot the ship can pay for is not refused, nor is a held key that empties the battery', () => {
-  const { s, seen, play } = refusals('bastion_carrier');
+  const { s, refused, play } = refusals('bastion_carrier');
   s.energy = s.cfg.primary!.energyCost * 1.5;
-  s.cfg = { ...s.cfg, energy: { ...s.cfg.energy, regenPerSecond: 0 } };
+  stopRecharging(s);
   play(2, { primary: true });
   assert.ok(s.energy < s.cfg.primary!.energyCost, 'ran out');
-  assert.deepEqual(seen, []);
+  assert.deepEqual(refused(), []);
 });
 
 test('a charged shot is refused too', () => {
-  const { s, seen, play } = refusals('red_marlin');
+  const { s, refused, play } = refusals('red_marlin');
   s.energy = 0;
   play(0.1, { primary: true });
-  assert.deepEqual(seen, ['primary']);
+  assert.deepEqual(refused(), ['primary']);
 });
 
-test('a held ability pressed again just after it ran the battery dry is refused, once a press', () => {
-  for (const id of ['zealot_lantern', 'stasis_warden', 'grid_lightjet', 'dominion_wedge']) {
-    const { s, seen, play } = refusals(id);
+for (const id of ['zealot_lantern', 'stasis_warden', 'grid_lightjet', 'dominion_wedge'])
+  test(`${id}: a held ability pressed again just after it ran the battery dry is refused, once a press`, () => {
+    const { s, refused, play } = refusals(id);
     s.energy = 5;
     for (let i = 0; i < 200 && !s.ranDry.secondary; i++) play(0.1, { secondary: true });
     assert.ok(s.ranDry.secondary, `${id} ran dry`);
-    assert.deepEqual(seen, [], `${id}: running dry is no refusal`);
+    assert.deepEqual(refused(), [], `${id}: running dry is no refusal`);
     for (let press = 1; press <= 3; press++) {
       play(0.1); // as long as letting go and pressing again takes: the battery charges a little
       play(0.3, { secondary: true });
-      assert.equal(seen.length, press, id);
+      assert.equal(refused().length, press, id);
     }
-  }
-});
+  });
 
 test('a held ability with half a second in the battery is not refused', () => {
-  const { s, seen, play } = refusals('zealot_lantern');
+  const { s, refused, play } = refusals('zealot_lantern');
   const ab = s.cfg.secondary!;
   assert.ok(ab.type === 'channel');
   s.energy = ab.drainPerSecond / 2;
   play(2, { secondary: true });
-  assert.deepEqual(seen, []);
+  assert.deepEqual(refused(), []);
 });
 
 test('a key held down through a shutdown is not a new press', () => {
-  const { s, seen, play } = refusals('bastion_carrier');
-  s.cfg = { ...s.cfg, energy: { ...s.cfg.energy, regenPerSecond: 0 } };
+  const { s, refused, play } = refusals('bastion_carrier');
+  stopRecharging(s);
   s.energy = 0;
   play(0.1, { primary: true });
   s.status.shutdown = 0.2;
   play(0.5, { primary: true });
-  assert.deepEqual(seen, ['primary']);
+  assert.deepEqual(refused(), ['primary']);
 });
 
-test('a shield running out is noticed once, and one renewed by a held key not at all', () => {
-  const { w, s } = duel('tomb_scythe', 'iron_swarm');
+/** A watch on a ship that notes down every cue it gives, looking after every step that is played. */
+function watched(w: World, s: Ship) {
   const watch = new ShipWatch(),
     cues: string[] = [];
   const play = (seconds: number, input: Partial<Input>) => {
     for (let i = 0; i < seconds / w.dt; i++) {
-      run(w, w.dt, [input]);
+      w.step([input]);
       cues.push(...watch.look([s]).map((c) => c.cue));
     }
   };
+  return { cues, play };
+}
+
+test('a shield running out is noticed once, and one renewed by a held key not at all', () => {
+  const { w, s } = duel('tomb_scythe', 'iron_swarm');
+  const { cues, play } = watched(w, s);
   play(0.1, { secondary: true });
   assert.ok(s.shield > 0);
   play(3, {});
@@ -215,15 +229,14 @@ for (const id of ['zealot_lantern', 'grid_lightjet']) {
   });
 }
 
-test('a charging shot or lance, and one out there to burst on release, stay powered on an empty battery', () => {
-  for (const id of ['red_marlin', 'shard_lattice', 'veiled_crescent']) {
+for (const id of ['red_marlin', 'shard_lattice', 'veiled_crescent'])
+  test(`${id}: a charging shot or lance, and one out there to burst on release, stays powered on an empty battery`, () => {
     const { w, s, play } = refusals(id);
-    s.cfg = { ...s.cfg, energy: { ...s.cfg.energy, regenPerSecond: 0 } };
+    stopRecharging(s);
     s.energy = s.cfg.primary!.energyCost;
     play(0.2, { primary: true });
     assert.ok(s.energy < s.cfg.primary!.energyCost);
     assert.equal(isPowered(w, s, 'primary'), true, `${id}: held`);
     play(0.1);
     assert.equal(isPowered(w, s, 'primary'), false, `${id}: let go`);
-  }
-});
+  });

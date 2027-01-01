@@ -1,28 +1,23 @@
 // A central body that changes into another whenever a ship is lost (src/sim/new-body.ts). How it looks: integration/render/new-body.test.ts. The switch: integration/melee/arena-panel.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { byId, config, run } from './arena.ts';
+import { byId, config, crewLost, hold, put, run, stillShot, until, sendWorld, stillRock } from './arena.ts';
 import { ability } from '../../support/helpers.ts';
 import { World } from '../../../src/sim/sim.ts';
-import { hashWorld, loadWorld, saveWorld, type WorldState } from '../../../src/sim/netstate.ts';
+import { hashWorld } from '../../../src/sim/netstate.ts';
 import { isChanging } from '../../../src/sim/new-body.ts';
 import { structures } from '../../../src/sim/platforms.ts';
 import { grown } from '../../../src/sim/launch.ts';
 import { orbitVelocity, spawnPowerUp } from '../../../src/sim/power-ups.ts';
-import { openWell, spawnProjectile } from '../../../src/sim/projectiles.ts';
+import { openWell } from '../../../src/sim/projectiles.ts';
 import { normAngle, radians } from '../../../src/maths/angles.ts';
 import { courseOf, speedOf } from '../../../src/sim/motion.ts';
-import type { Asteroid, Mine, Platform, Ship } from '../../../src/sim/entities.ts';
+import type { Asteroid, Mine, Platform, PowerUp, Ship } from '../../../src/sim/entities.ts';
 import type { CentralBodyKind, GameConfig, NonNegative } from '../../../src/config/types.ts';
-import { melee, lose, afterLoss } from './new-body.set-up.ts';
+import { melee, lose, afterLoss, quiet } from './new-body.set-up.ts';
 
 const { delaySeconds, seconds } = config.centralBody.change,
   WHOLE = delaySeconds + seconds + 0.1;
-const quiet: GameConfig = {
-  ...config,
-  asteroids: { ...config.asteroids, count: [0, 0] },
-  powerUps: { ...config.powerUps, enabled: false },
-};
 const BELT: GameConfig = { ...config, asteroids: { ...config.asteroids, layout: 'belt', count: [12, 12] } };
 
 /** These rules, with another pace of the change. */
@@ -39,13 +34,11 @@ function fromTo(from: CentralBodyKind, to: CentralBodyKind, rules = quiet): Worl
     if (w.bodyChange!.to.kind === to) return w;
   }
 }
-/** Plays until this is so, for so many seconds at most. */
-function until(w: World, so: () => boolean, most: number): void {
-  for (let t = 0; !so(); t += w.dt) {
-    assert.ok(t < most, 'it never came');
-    w.step();
-  }
-}
+/** These rules, with only these kinds of central body to pick from. */
+const withBodies = (rules: GameConfig, centralBodyTypes: GameConfig['variety']['centralBodyTypes']): GameConfig => ({
+  ...rules,
+  variety: { ...rules.variety, centralBodyTypes },
+});
 const typeOf = (w: World) => w.theme.centralBody.type;
 const pull = (w: World) => w.game.physics.gravitationalConstant * w.theme.centralBody.mass;
 
@@ -89,7 +82,7 @@ test('it stays as it is after the loss that decides the fight', () => {
     w = new World(quiet, [ship, ship], { seed: 1, bodyChanges: true }),
     before = w.theme.centralBody;
   lose(w);
-  while (!w.over) w.step();
+  until(w, () => w.over);
   assert.equal(w.theme.centralBody, before);
 });
 
@@ -101,15 +94,25 @@ test('it changes too if the rules have it start at once', () => {
   assert.ok(w.hazards.length <= 1);
 });
 
+/** Plays the change out, and after each step hands `check` what `look` saw before it. */
+function whileChanging<T>(w: World, look: () => T, check: (was: T) => void): void {
+  while (w.bodyChange) {
+    const was = look();
+    w.step();
+    check(was);
+  }
+}
+
 test('its size and its pull go smoothly to those of the new body', () => {
   const w = afterLoss(),
     from = w.centralBody.r,
     { to } = w.bodyChange!,
     most = Math.abs(to.radius - from) * 0.02 + 1e-9;
-  for (let was = from; w.bodyChange; was = w.centralBody.r) {
-    w.step();
-    assert.ok(Math.abs(w.centralBody.r - was) <= most, `from ${was} to ${w.centralBody.r} in a step`);
-  }
+  whileChanging(
+    w,
+    () => w.centralBody.r,
+    (was) => assert.ok(Math.abs(w.centralBody.r - was) <= most, `from ${was} to ${w.centralBody.r} in a step`),
+  );
   assert.deepEqual([w.centralBody.r, w.centralBody.mass, w.GM], [to.radius, to.mass, pull(w)]);
 });
 
@@ -117,23 +120,30 @@ test('no ship jumps, stops or loses energy while the body changes', () => {
   const w = afterLoss(),
     s = w.ships[1],
     { energy, crew } = s;
-  for (let was = { x: s.x, y: s.y, vx: s.vx, vy: s.vy }; w.bodyChange; was = { x: s.x, y: s.y, vx: s.vx, vy: s.vy }) {
-    w.step();
-    assert.ok(w.arena.distance(was, s) <= speedOf(s) * w.dt + 0.1);
-    assert.ok(Math.hypot(s.vx - was.vx, s.vy - was.vy) < 5, 'only the pull changes its speed');
-  }
+  whileChanging(
+    w,
+    () => ({ x: s.x, y: s.y, vx: s.vx, vy: s.vy }),
+    (was) => {
+      assert.ok(w.arena.distance(was, s) <= speedOf(s) * w.dt + 0.1);
+      assert.ok(Math.hypot(s.vx - was.vx, s.vy - was.vy) < 5, 'only the pull changes its speed');
+    },
+  );
   assert.deepEqual([s.energy, s.crew], [energy, crew]);
 });
+
+/** Puts a ship that nothing protects on the surface of the central body, flying into it. */
+function flyIntoTheBody(w: World, s: Ship): void {
+  put(s, w.centralBody.x + w.centralBody.r, w.centralBody.y, { vx: -200, invuln: 0 });
+}
 
 test('a body that grows into a ship pushes it out unharmed', () => {
   const w = afterLoss(),
     s = w.ships[1];
   run(w, delaySeconds + 0.1);
   assert.ok(isChanging(w));
-  s.invuln = 0;
-  Object.assign(s, { x: w.centralBody.x + w.centralBody.r, y: w.centralBody.y, vx: -200, vy: 0 });
+  flyIntoTheBody(w, s);
   w.step();
-  assert.equal(s.crew, s.crewMax);
+  assert.equal(crewLost(s), 0);
   assert.ok(w.arena.distance(s, w.centralBody) >= w.centralBody.r + s.r - 5);
 });
 
@@ -141,10 +151,9 @@ test('a ship that hits the new body once it is whole is hurt', () => {
   const w = afterLoss(),
     s = w.ships[1];
   run(w, WHOLE);
-  s.invuln = 0;
-  Object.assign(s, { x: w.centralBody.x + w.centralBody.r, y: w.centralBody.y, vx: -200, vy: 0 });
+  flyIntoTheBody(w, s);
   w.step();
-  assert.ok(s.crew < s.crewMax);
+  assert.ok(crewLost(s) > 0);
 });
 
 test('a star takes its flares with it, and a black hole brings its jets', () => {
@@ -244,14 +253,22 @@ test('they come into their orbits flying along them', () => {
   for (const e of things(w)) assert.ok(Math.abs(climb(w, e)) < 0.3, `${climb(w, e)}`);
 });
 
+/** Plays on for a while, checking that none of these moves 10 or more in one step. */
+function flyWithoutJumps(w: World, seconds: number, these: () => (Mine | Platform)[]): void {
+  for (let i = 0; i < seconds / w.dt; i++) {
+    const was = new Map(these().map((e) => [e.id, { x: e.x, y: e.y }]));
+    w.step();
+    for (const e of these()) {
+      const before = was.get(e.id);
+      if (before) assert.ok(w.arena.distance(before, e) < 10, `after ${i} steps`);
+    }
+  }
+}
+
 test('they come into their orbits without a jump', () => {
   const w = rising(),
     going = things(w);
-  for (let t = 0; t < 4; t += w.dt) {
-    const was = going.map(({ x, y }) => ({ x, y }));
-    w.step();
-    going.forEach((e, i) => assert.ok(w.arena.distance(was[i], e) < 10, `after ${t} s`));
-  }
+  flyWithoutJumps(w, 4, () => going);
   assert.ok(going.length > 2 && going.every((e) => structures(w).includes(e)), 'all are there');
 });
 
@@ -299,11 +316,7 @@ test('they turn back without a jump', () => {
   const w = rising();
   run(w, 1.2);
   lose(w, 1);
-  for (let steps = 0; steps < 1.8 / w.dt; steps++) {
-    const was = new Map(things(w).map((e) => [e.id, { x: e.x, y: e.y }]));
-    w.step();
-    for (const e of things(w)) if (was.has(e.id)) assert.ok(w.arena.distance(was.get(e.id)!, e) < 10);
-  }
+  flyWithoutJumps(w, 1.8, () => things(w));
 });
 
 test('no mine comes up inside a platform', () => {
@@ -320,6 +333,8 @@ function nearlyUp(kind: 'platform' | 'mine') {
   run(w, 2.9);
   return { w, thing: things(w).find((e) => e.kind === kind)! };
 }
+/** A rock of radius 30, at rest in the middle of nowhere until it is put somewhere. */
+const boulder = (w: World): Asteroid => stillRock(w, 0, 0, 30);
 /** Plays until it is up, with this right beside it all the while, overlapping it by 5. */
 function comesUpBeside({ w, thing }: ReturnType<typeof nearlyUp>, other: Ship | Asteroid): void {
   until(
@@ -346,7 +361,7 @@ test('a ship in the place of a platform that comes up bounces off it', () => {
 test('a rock in the place of a platform that comes up bounces off it', () => {
   const up = nearlyUp('platform'),
     { w, thing } = up,
-    rock = w.spawnAsteroid({ x: 0, y: 0, vx: 0, vy: 0, r: 30 });
+    rock = boulder(w);
   comesUpBeside(up, rock);
   w.step();
   assert.ok(rock.alive && !w.arena.touching(rock, thing, -0.01));
@@ -355,7 +370,7 @@ test('a rock in the place of a platform that comes up bounces off it', () => {
 
 test('a mine that comes up where a rock is goes off', () => {
   const up = nearlyUp('mine');
-  comesUpBeside(up, up.w.spawnAsteroid({ x: 0, y: 0, vx: 0, vy: 0, r: 30 }));
+  comesUpBeside(up, boulder(up.w));
   up.w.step();
   assert.equal(up.thing.alive, false);
 });
@@ -389,13 +404,19 @@ test('a blast sets off no mine that is still rising', () => {
   assert.deepEqual([m.alive, other.fuse], [false, 0]);
 });
 
+/** Puts a ship right in front of the gun of a platform that is ready to fire. */
+function offerTarget(w: World, p: Platform, s: Ship): void {
+  p.rest = 0;
+  const { x, y } = w.arena.pointFrom(p, p.angle, 200);
+  put(s, x, y);
+}
+
 test('no platform aims while it rises', () => {
   const w = rising(),
     [p] = w.platforms,
     s = w.ships[1];
   for (let t = 0; t < 2.5; t += w.dt) {
-    p.rest = 0;
-    Object.assign(s, w.arena.pointFrom(p, p.angle, 200), { vx: 0, vy: 0 }); // (right in front of its gun)
+    offerTarget(w, p, s);
     w.step();
     assert.equal(p.aim, 0);
   }
@@ -409,6 +430,12 @@ test('a platform leaves nose first, and leans over with its way', () => {
   }
 });
 
+/** Puts a power-up in orbit, just clear of a surface of this radius. */
+function orbitJustOver(w: World, p: PowerUp, radius: number): void {
+  Object.assign(p, w.arena.pointFrom(w.centralBody, radians(1), radius + p.r + 3));
+  Object.assign(p, orbitVelocity(w, p));
+}
+
 test('a power-up close to the ground is lifted clear of a body that grows', () => {
   let grew = 0;
   for (let seed = 1; seed < 80; seed++) {
@@ -417,8 +444,7 @@ test('a power-up close to the ground is lifted clear of a body that grows', () =
     if (to.radius < from.radius + 15) continue;
     grew++;
     const p = spawnPowerUp(w)!;
-    Object.assign(p, w.arena.pointFrom(w.centralBody, radians(1), from.radius + p.r + 3));
-    Object.assign(p, orbitVelocity(w, p));
+    orbitJustOver(w, p, from.radius);
     run(w, WHOLE);
     assert.ok(p.alive, `seed ${seed}`);
   }
@@ -435,22 +461,24 @@ test('a power-up circles on round a heavier body', () => {
     lose(w);
     if (w.bodyChange!.to.mass < w.theme.centralBody.mass * 1.5) continue;
     heavier++;
-    for (let t = 0; t < 9; t += w.dt) {
-      Object.assign(w.ships[1], { x: 2300, y: 1300, vx: 0, vy: 0 });
-      w.step();
-    }
+    put(w.ships[1], 2300, 1300);
+    hold(w, 9, [], w.ships[1]);
     assert.ok(p.alive, `seed ${seed}`);
   }
   assert.ok(heavier > 5);
 });
 
+/** The speed of each rock, as a share of what it takes to circle where it is. */
+const sharesOfCircleSpeed = (w: World) =>
+  w.asteroids.map((a) => speedOf(a) / Math.sqrt(w.GM / w.arena.distance(a, w.centralBody)));
+
 test('the rocks of a belt stay in their orbits, whatever the new body weighs', () => {
   for (let seed = 1; seed < 12; seed++) {
-    const w = melee({ rules: BELT, seed }),
-      v = () => w.asteroids.map((a) => speedOf(a) / Math.sqrt(w.GM / w.arena.distance(a, w.centralBody)));
+    const w = melee({ rules: BELT, seed });
     lose(w);
     run(w, WHOLE);
-    for (const share of v()) assert.ok(share > 0.6 && share < 1.4, `seed ${seed}: ${share} of the speed of a circle`);
+    for (const share of sharesOfCircleSpeed(w))
+      assert.ok(share > 0.6 && share < 1.4, `seed ${seed}: ${share} of the speed of a circle`);
   }
 });
 
@@ -474,7 +502,7 @@ test('its rocks fly on if the new body has no pull', () => {
   const types = BELT.variety.centralBodyTypes,
     star = types.find((t) => t.kind === 'star')!,
     hollow = { ...types.find((t) => t.kind === 'blackHole')!, densityMultiplier: 0 as NonNegative };
-  const w = fromTo('star', 'blackHole', { ...BELT, variety: { ...BELT.variety, centralBodyTypes: [star, hollow] } });
+  const w = fromTo('star', 'blackHole', withBodies(BELT, [star, hollow]));
   assert.equal(w.bodyChange!.to.mass, 0);
   run(w, WHOLE);
   assert.ok(
@@ -486,30 +514,17 @@ test('its rocks fly on if the new body has no pull', () => {
 test('a ship that crashes into a singularity while the body changes is hurt', () => {
   const w = afterLoss(),
     s = w.ships[1],
-    frigate = byId('singularity_frigate');
+    bomb = ability(byId('singularity_frigate'), 'secondary', 'projectile');
   run(w, delaySeconds + 0.1);
-  openWell(
-    w,
-    spawnProjectile(w, w.ships[0], {
-      x: 1500,
-      y: 900,
-      angle: radians(0),
-      speed: 0,
-      ab: ability(frigate, 'secondary', 'projectile'),
-    }),
-  );
-  s.invuln = 0;
-  Object.assign(s, { x: 1500 + w.wells[0].r + s.r, y: 900, vx: -300, vy: 0 });
+  openWell(w, stillShot(w, w.ships[0], { x: 1500, y: 900 }, bomb));
+  put(s, 1500 + w.wells[0].r + s.r, 900, { vx: -300, invuln: 0 });
   w.step();
-  assert.ok(s.crew < s.crewMax);
+  assert.ok(crewLost(s) > 0);
 });
 
 test('a melee picks bodies only among those the players allow', () => {
-  const star = {
-      ...quiet,
-      variety: { ...quiet.variety, centralBodyTypes: quiet.variety.centralBodyTypes.filter((t) => t.kind === 'star') },
-    },
-    w = afterLoss({ rules: star });
+  const stars = quiet.variety.centralBodyTypes.filter((t) => t.kind === 'star'),
+    w = afterLoss({ rules: withBodies(quiet, stars) });
   run(w, WHOLE);
   assert.equal(w.theme.centralBody.kind, 'star');
 });
@@ -518,7 +533,7 @@ test('a world saved during a change goes on as the one it was saved from', () =>
   const w = afterLoss({ rules: config }),
     copy = melee({ rules: config });
   run(w, delaySeconds + seconds / 2);
-  loadWorld(copy, JSON.parse(JSON.stringify(saveWorld(w))) as WorldState);
+  sendWorld(w, copy);
   assert.equal(hashWorld(copy), hashWorld(w));
   run(w, 3);
   run(copy, 3);

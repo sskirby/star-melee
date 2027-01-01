@@ -2,7 +2,7 @@
 import '../../support/chance.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { duel } from './arena.ts';
+import { duel, sendWorld } from './arena.ts';
 import { hashWorld, loadWorld, saveWorld } from '../../../src/sim/netstate.ts';
 import type { World } from '../../../src/sim/sim.ts';
 import { bodiesIn, LISTS } from '../../../src/sim/things.ts';
@@ -27,7 +27,7 @@ test('a saved world may have thousands of walls, as each counts for little', () 
   const w = fight(),
     other = fight();
   w.walls = Array.from({ length: 6000 }, () => ({ kind: 'wall', x: 1, y: 2, t: 3 }) as never);
-  loadWorld(other, JSON.parse(JSON.stringify(saveWorld(w))));
+  sendWorld(w, other);
   assert.equal(other.walls.length, 6000);
 });
 

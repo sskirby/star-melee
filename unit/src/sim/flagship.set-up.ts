@@ -6,9 +6,9 @@ import { loadConfig } from '../../../src/config/config.ts';
 import { World } from '../../../src/sim/sim.ts';
 import { damage } from '../../../src/sim/damage.ts';
 import type { PartName } from '../../../src/sim/flagship.ts';
-import { byId, hold, weightless, seated } from './arena.ts';
+import { byId, hold, put, weightless, seated } from './arena.ts';
 import { readJson } from '../../support/helpers.ts';
-import type { FittedShip, FlagshipFit, ShipConfig } from '../../../src/config/types.ts';
+import type { FittedShip, FlagshipFit, Input, ShipConfig } from '../../../src/config/types.ts';
 
 const loaded = loadConfig(readJson),
   campaign = campaignRules(loaded);
@@ -64,18 +64,17 @@ export function facing({
       { seed: 2 },
     ),
     [s, b, e] = w.ships;
-  for (const ship of w.ships) {
-    ship.vx = ship.vy = 0;
-    ship.invuln = 0;
-  }
-  Object.assign(b, { x: 600, y: 0, angle: radians(0) });
-  Object.assign(s, { x: 1100, y: 0 });
-  if (e) Object.assign(e, { x: -900, y: 0 });
+  for (const ship of w.ships) ship.invuln = 0;
+  put(b, 600, 0, { angle: radians(0) });
+  put(s, 1100, 0);
+  if (e) put(e, -900, 0);
   for (const p of w.parts) p.angle = b.angle;
   w.step([{}]);
   return { w, s, b, e, part: (name: PartName) => w.parts.find((p) => p.name === name)! };
 }
-const still = (w: World, seconds: number) => hold(w, seconds, [{}], ...w.ships);
+/** Plays on with every ship held where it is. */
+export const standStill = (w: World, seconds: number, input: Partial<Input>[] = [{}]) =>
+  hold(w, seconds, input, ...w.ships);
 export const beat = (w: World, ship: World['ships'][number]) => {
   damage(w, ship, 1000, ship.x, ship.y);
   w.step([{}]);
@@ -84,7 +83,7 @@ export const beat = (w: World, ship: World['ships'][number]) => {
 /** The battle has gone on for a while, with an escort left. */
 export function escorted() {
   const all = facing({ escort: true });
-  still(all.w, 8);
+  standStill(all.w, 8);
   return all;
 }
 /** Then the escort was beaten. */
@@ -98,7 +97,7 @@ export function escortBeaten() {
 export function desperate() {
   const all = facing(),
     { w, b } = all;
-  still(w, 0.2);
+  standStill(w, 0.2);
   assert.equal(b.flagship!.phase, 2);
   b.crew = Math.floor(b.cfg.crew * fit.rage.crewShare);
   w.step([{}]);

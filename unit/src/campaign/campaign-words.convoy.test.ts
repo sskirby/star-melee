@@ -10,7 +10,8 @@ import { loadConfig } from '../../../src/config/config.ts';
 import { World } from '../../../src/sim/sim.ts';
 import { damageTransport } from '../../../src/sim/convoy.ts';
 import { readJson } from '../../support/helpers.ts';
-import { battle, until } from '../sim/convoy.set-up.ts';
+import { until } from '../sim/arena.ts';
+import { battle } from '../sim/convoy.set-up.ts';
 
 const loaded = loadConfig(readJson),
   { ships } = loaded,
@@ -37,9 +38,9 @@ test('the text over the fight counts them, until it is over', () => {
   until(w, () => w.transports.length > 0);
   stop(w);
   assert.equal(holdText(w), '2 to stop, 1 stopped');
-  until(w, () => w.convoys[0].away === 1);
+  until(w, () => w.convoys[0].away === 1, 120);
   assert.equal(holdText(w), '1 to stop, 1 stopped, 1 got away');
-  until(w, () => w.held);
+  until(w, () => w.held, 120);
   assert.equal(holdText(w), '');
 });
 const full = (c: Campaign) => c.state.fleet.map((s) => s.crew),

@@ -3,21 +3,19 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { World } from '../../../src/sim/sim.ts';
+import type { Ship } from '../../../src/sim/entities.ts';
 import { shipAfter, shipsToCome } from '../../../src/sim/gates.ts';
 import { fightColors, TEAMS } from '../../../src/sim/sides.ts';
-import { byId, config, run } from './arena.ts';
+import { byId, config, destroy, run } from './arena.ts';
 import { teams } from './team-fight.set-up.ts';
 
 const { waitSeconds } = config.match.gate;
 const [A, B, C, D, E] = ['chrome_raider', 'red_marlin', 'talon_interceptor', 'kharr_raptor', 'iron_swarm'].map(byId);
-const lose = (w: World, ...players: number[]) => {
-  for (const i of players) {
-    const s = w.ships[i];
-    s.shield = s.invuln = s.arriving = 0;
-    w.damageShip(s, 1000);
-  }
-};
+/** The ships of these players are shot down. */
+const lose = (w: World, ...players: number[]) => destroy(w, ...players.map((i) => w.ships[i]));
 const flying = (w: World) => w.ships.map((s) => (s.alive ? s.cfg.id : ''));
+/** Whether a ship is out from the middle of the arena in the same direction as this place. */
+const inLineWith = (s: Ship, at: { x: number; y: number }) => Math.abs(s.x * at.y - s.y * at.x) < 1 && s.x * at.x > 0;
 
 test('partners start in the first ships of their team, on its side of the arena', () => {
   const w = teams([0, 1, 0, 1], [A, B, C], [D, E, C]);
@@ -37,7 +35,7 @@ test('partners start in the first ships of their team, on its side of the arena'
   // (Further out the same way, if a belt of rocks is there.)
   for (const s of w.ships) {
     const at = config.match.teamStartPositions[TEAMS[s.side]][s.nth];
-    assert.ok(Math.abs(s.x * at.y - s.y * at.x) < 1 && s.x * at.x > 0, `${s.player} at ${s.x}, ${s.y}`);
+    assert.ok(inLineWith(s, at), `${s.player} at ${s.x}, ${s.y}`);
   }
   assert.deepEqual(
     w.ships.map((s) => s.x < 0),
@@ -127,10 +125,13 @@ test('the whole team wins, also who lost their last ship', () => {
   lose(w, 1, 3);
   run(w, config.match.endDelay + 0.1);
   assert.deepEqual([w.winner, w.winners()], [1, [0, 2]]);
-  const draw = teams([0, 1], [A], [B]);
-  lose(draw, 0, 1);
-  run(draw, config.match.endDelay + 0.1);
-  assert.deepEqual([draw.winner, draw.winners()], [-1, []]);
+});
+
+test('a fight that both teams lose at once is a draw, which nobody wins', () => {
+  const w = teams([0, 1], [A], [B]);
+  lose(w, 0, 1);
+  run(w, config.match.endDelay + 0.1);
+  assert.deepEqual([w.winner, w.winners()], [-1, []]);
 });
 
 test("each player has a colour of their team's, as in the config", () => {

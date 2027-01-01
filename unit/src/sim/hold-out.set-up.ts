@@ -4,8 +4,7 @@ import { loadConfig } from '../../../src/config/config.ts';
 import { starters } from '../../../src/sim/sides.ts';
 import { World } from '../../../src/sim/sim.ts';
 import type { HoldOut } from '../../../src/sim/hold-out.ts';
-import { damageShip } from '../../../src/sim/damage.ts';
-import { byId, run, weightless, seated } from './arena.ts';
+import { byId, destroy, run, seated, unhurt, weightless } from './arena.ts';
 import { readJson } from '../../support/helpers.ts';
 
 const loaded = loadConfig(readJson),
@@ -28,17 +27,13 @@ export function battle({
     holdOut: { side: 0, seconds: 10, ...holdOut },
     ...(holdOut.exit && { wayOut: campaign.retreat }),
   });
-  for (const s of w.ships) s.invuln = 999;
+  unhurt(w.ships);
   return w;
 }
-export const beat = (w: World, ...which: number[]) => {
-  for (const i of which) {
-    w.ships[i].invuln = 0;
-    damageShip(w, w.ships[i], 999);
-  }
-};
-/** Ends the fight's last moments. */
-const end = (w: World) => run(w, w.game.match.endDelay + 0.1);
+/** Shoots down the ships in these seats. */
+export const beat = (w: World, ...seats: number[]) => destroy(w, ...seats.map((i) => w.ships[i]));
+/** Plays out the fight's last moments, after which it is over. */
+export const playOut = (w: World) => run(w, w.game.match.endDelay + 0.1);
 
 /** A moment before the time is up. */
 export function lastMoments(): World {
@@ -56,7 +51,7 @@ export function timeUp(): World {
 /** And the fight's last moments are over. */
 export function heldOut(): World {
   const w = timeUp();
-  end(w);
+  playOut(w);
   return w;
 }
 

@@ -11,9 +11,9 @@ import { damageTransport } from '../../../src/sim/convoy.ts';
 import { arcsOnTo } from '../../../src/sim/beams.ts';
 import { spawnProjectile } from '../../../src/sim/projectiles.ts';
 import type { ShipConfig } from '../../../src/config/types.ts';
-import { byId, run, still, weightless, withAbility, seated } from '../sim/arena.ts';
+import { byId, run, still, weightless, withAbility, seated, until } from '../sim/arena.ts';
 import { ability, readJson } from '../../support/helpers.ts';
-import { battle, until } from '../sim/convoy.set-up.ts';
+import { battle } from '../sim/convoy.set-up.ts';
 
 const loaded = loadConfig(readJson),
   { ships } = loaded,

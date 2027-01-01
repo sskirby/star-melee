@@ -1,5 +1,6 @@
 // Shared bits for all tests without a browser (not a test file itself: those end in .test.ts).
 import './chance.ts';
+import assert from 'node:assert/strict';
 export { readJson } from './read-json.ts';
 import { makeRng } from '../../src/maths/util.ts';
 import type { TweakStorage } from '../../src/config/tweaks.ts';
@@ -18,6 +19,10 @@ export function ability<T extends AbilityType>(cfg: ShipConfig, slot: Slot, type
   if (ab?.type !== type) throw new Error(`${cfg.id} ${slot} is ${ab?.type ?? 'empty'}, not ${type}`);
   return ab as Extract<Ability, { type: T }>;
 }
+
+/** Checks that a number is less than `off` away from another. */
+export const near = (actual: number, expected: number, off: number, what = 'a number') =>
+  assert.ok(Math.abs(actual - expected) < off, `${what}: ${actual}, not ${expected}`);
 
 /**
  * Milliseconds of processor time this test file has used, to check that something is quick. Time by

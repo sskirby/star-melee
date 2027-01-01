@@ -1,8 +1,9 @@
 // Fights whose central body changes, for the tests of it.
-import { byId, config, seated } from './arena.ts';
+import { byId, config, destroy, seated, unhurt } from './arena.ts';
 import { World } from '../../../src/sim/sim.ts';
 import type { GameConfig } from '../../../src/config/types.ts';
-const quiet: GameConfig = {
+/** No asteroids and no power-ups. */
+export const quiet: GameConfig = {
   ...config,
   asteroids: { ...config.asteroids, count: [0, 0] },
   powerUps: { ...config.powerUps, enabled: false },
@@ -28,13 +29,10 @@ export function melee({
       }),
       { seed, bodyChanges: changes },
     );
-  for (const s of w.ships) s.invuln = 999;
+  unhurt(w.ships);
   return w;
 }
-export const lose = (w: World, player = 0) => {
-  w.ships[player].invuln = 0;
-  w.damageShip(w.ships[player], 9999);
-};
+export const lose = (w: World, player = 0) => destroy(w, w.ships[player]);
 /** ...and the first ship is lost. */
 export function afterLoss(opts: Parameters<typeof melee>[0] = {}): World {
   const w = melee(opts);

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { checkCustom, counts, NORMAL_CUSTOM, type CustomHazards } from '../../../src/sim/custom-hazards.ts';
 import { MOST_ASTEROIDS, withHazardLevel } from '../../../src/sim/hazard-level.ts';
 import { World } from '../../../src/sim/sim.ts';
-import { byId, config } from './arena.ts';
+import { byId, config, run } from './arena.ts';
 import type { GameConfig } from '../../../src/config/types.ts';
 
 const pair = [byId('iron_swarm'), byId('chrome_raider')];
@@ -15,13 +15,19 @@ const rules = (more: Partial<CustomHazards>, game: GameConfig = config) => withH
 const fights = (more: Partial<CustomHazards>, n = 40) =>
   Array.from({ length: n }, (_, seed) => new World(config, pair, { seed, hazardLevel: custom(more) }));
 
+/** What differs between these fights in what `of` looks at. */
+const distinct = <T>(all: readonly World[], of: (w: World) => T): T[] => [...new Set(all.map(of))];
+
 test('hazards left as they are make a normal match', () => {
   assert.deepEqual(rules({}), config);
 });
 
 for (const centre of ['planet', 'star', 'blackHole'] as const)
   test(`with ${centre} picked, every fight is round one`, () => {
-    assert.deepEqual([...new Set(fights({ centre }).map((w) => w.theme.centralBody.kind))], [centre]);
+    assert.deepEqual(
+      distinct(fights({ centre }), (w) => w.theme.centralBody.kind),
+      [centre],
+    );
   });
 
 test('the three sizes share out those that a match can roll, from the smallest up', () => {
@@ -34,12 +40,15 @@ test('the three sizes share out those that a match can roll, from the smallest u
 
 for (const layout of ['belt', 'shower'] as const)
   test(`with a ${layout} picked, the asteroids always come as one`, () => {
-    assert.deepEqual([...new Set(fights({ layout }).map((w) => w.theme.asteroidField.layout))], [layout]);
+    assert.deepEqual(
+      distinct(fights({ layout }), (w) => w.theme.asteroidField.layout),
+      [layout],
+    );
   });
 
 test('with no asteroids, none are there or come later', () => {
   const [w] = fights({ asteroids: 'none' }, 1);
-  for (let i = 0; i < 600; i++) w.step([{}, {}]);
+  run(w, 5);
   assert.equal(w.asteroids.length, 0);
 });
 
@@ -67,9 +76,8 @@ test('a minefield that is on is round every planet, and one that is off round no
 });
 
 test('a planet has exactly as many platforms as were picked', () => {
-  const platforms = (n: CustomHazards['platforms']) => [
-    ...new Set(fights({ centre: 'planet', platforms: n }).map((w) => w.platforms.length)),
-  ];
+  const platforms = (n: CustomHazards['platforms']) =>
+    distinct(fights({ centre: 'planet', platforms: n }), (w) => w.platforms.length);
   assert.deepEqual([platforms('none'), platforms('one'), platforms('two')], [[0], [1], [2]]);
 });
 

@@ -1,7 +1,7 @@
 // Battles with a seat for an enemy ship that comes over, for the tests of it.
 import { teamSeats, type Seat } from '../../../src/sim/seats.ts';
 import { World } from '../../../src/sim/sim.ts';
-import { byId, weightless } from './arena.ts';
+import { byId, put, weightless } from './arena.ts';
 import type { FittedShip } from '../../../src/config/types.ts';
 
 const A = byId('iron_swarm'),
@@ -17,14 +17,12 @@ export function battle(
     seats: Seat[] = [...teamSeats(teamFleets, [0, 0, 1, 1]), { ship: theirs[0], side: 0, empty: true, turncoat: true }];
   const w = new World(weightless, seats, { seed: 2, teamFleets, ...more });
   w.asteroids.length = 0;
-  for (const [i, [x, y]] of (
-    [
-      [-1500, 900],
-      [-1500, 700],
-      [-900, 900],
-      [1500, -900],
-    ] as const
-  ).entries())
-    Object.assign(w.ships[i], { x, y, vx: 0, vy: 0, invuln: 0 });
+  const places = [
+    [-1500, 900],
+    [-1500, 700],
+    [-900, 900],
+    [1500, -900],
+  ] as const;
+  places.forEach(([x, y], i) => put(w.ships[i], x, y, { invuln: 0 }));
   return w;
 }

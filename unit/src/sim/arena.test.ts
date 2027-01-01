@@ -39,7 +39,7 @@ test("things touch across the arena's edge when within their radii, and any marg
 });
 
 /** A ray straight along +x from the middle of the arena. */
-const alongX = () => new Ray(new Arena(1600, 1000), 0, 0, radians(0));
+const alongX = () => new Ray(wrapping(), 0, 0, radians(0));
 
 test('a ray says how far along and aside things are', () => {
   const ray = alongX(),
@@ -66,11 +66,11 @@ for (const [what, centre, radius, length, entry] of ENTRIES)
 
 test("a ray measures the short way, across the arena's edge", () => {
   // 700 is only 100 away from -800 the short way.
-  assert.equal(new Ray(new Arena(1600, 1000), 700, 0, radians(0)).along({ x: -700, y: 0 }), 200);
+  assert.equal(new Ray(wrapping(), 700, 0, radians(0)).along({ x: -700, y: 0 }), 200);
 });
 
 test('distance to a line segment is to its nearest point, ends included', () => {
-  const arena = new Arena(1600, 1000);
+  const arena = wrapping();
   const start = { x: 0, y: 0 }; // a wall from (0, 0) to (100, 0)
   assert.equal(arena.distanceToSegment({ x: 50, y: 30 }, start, 100, 0), 30);
   assert.equal(arena.distanceToSegment({ x: 130, y: 40 }, start, 100, 0), 50); // past the far end

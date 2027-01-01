@@ -7,7 +7,8 @@ import { World, type WorldOptions } from '../../../src/sim/sim.ts';
 import { callWayOut, wayOutOf } from '../../../src/sim/way-out.ts';
 import type { Ship } from '../../../src/sim/entities.ts';
 import type { GameConfig } from '../../../src/config/types.ts';
-import { byId, run, weightless } from './arena.ts';
+import { byId, destroy, run, unhurt, weightless } from './arena.ts';
+import { playOut } from './hold-out.set-up.ts';
 import { readJson } from '../../support/helpers.ts';
 
 const loaded = loadConfig(readJson),
@@ -24,26 +25,31 @@ export function battle(more: WorldOptions = {}, rules: GameConfig = weightless):
       [B, B, A],
     ],
     w = new World(rules, teamSeats(teamFleets, SIDES), { seed: 2, teamFleets, wayOut: campaign.retreat, ...more });
-  for (const s of w.ships) s.invuln = 99;
+  unhurt(w.ships);
   return w;
 }
 
-/** Put a ship into the way out, as if it had flown there. */
-export function into(w: World, s: Ship): void {
-  const { x, y } = wayOutOf(w, s.side)!;
-  w.arena.place(s, x, y);
+/** Put ships into the way out, as if they had flown there. */
+export function into(w: World, ...ships: Ship[]): void {
+  for (const s of ships) {
+    const { x, y } = wayOutOf(w, s.side)!;
+    w.arena.place(s, x, y);
+  }
 }
 
-/** Until the fight is over. */
-const toTheEnd = (w: World) => run(w, w.game.match.endDelay + 0.1);
+/** Calls the way out for our side, and waits until its gate is open. */
+export function openWayOut(w: World): World {
+  callWayOut(w, 0);
+  run(w, openSeconds + 0.1);
+  return w;
+}
 
 /** The first ship, with 3 crew, has flown into the open gate. */
 export function oneAway() {
   const w = battle(),
     [a, b] = w.ships;
   a.crew = 3;
-  callWayOut(w, 0);
-  run(w, openSeconds + 0.1);
+  openWayOut(w);
   into(w, a);
   run(w, 0.05);
   return { w, a, b };
@@ -59,7 +65,7 @@ export function bothAway(): World {
 /** And the fight is over. */
 export function fightLeft(): World {
   const w = bothAway();
-  toTheEnd(w);
+  playOut(w);
   return w;
 }
 
@@ -76,10 +82,9 @@ export function nextArriving() {
       { seed: 2, teamFleets, wayOut: campaign.retreat },
     ),
     [a, b] = w.ships;
-  for (const s of w.ships) s.invuln = 99;
+  unhurt(w.ships);
   assert.equal(w.ships.filter((s) => s.onCall === 'free').length, 1);
-  b.invuln = 0;
-  w.damageShip(b, 999);
+  destroy(w, b);
   const { waitSeconds, openSeconds: opens } = w.game.match.gate;
   run(w, waitSeconds - opens / 2);
   assert.ok(

@@ -4,9 +4,9 @@ import assert from 'node:assert/strict';
 import { sendHelp } from '../../../src/fight-setup/ark-help.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
 import { loadConfig } from '../../../src/config/config.ts';
-import { run } from '../sim/arena.ts';
+import { run, until } from '../sim/arena.ts';
 import { readJson } from '../../support/helpers.ts';
-import { battle, beat, until } from '../sim/convoy.set-up.ts';
+import { battle, beat } from '../sim/convoy.set-up.ts';
 
 const loaded = loadConfig(readJson),
   campaign = campaignRules(loaded);

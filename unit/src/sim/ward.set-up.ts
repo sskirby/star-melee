@@ -1,5 +1,4 @@
 // A ship to protect from rocks, for the tests of it.
-import assert from 'node:assert/strict';
 import { World, type WorldOptions } from '../../../src/sim/sim.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
 import { rollTheme, type Theme } from '../../../src/sim/theme.ts';
@@ -61,7 +60,3 @@ export function rockAt(w: World, away = 500, speed = 200, r = 30): Asteroid {
     at = w.arena.pointFrom(e, out, away);
   return w.spawnAsteroid({ ...at, vx: -Math.cos(out) * speed, vy: -Math.sin(out) * speed, r });
 }
-export const until = (w: World, done: () => boolean, seconds = 70) => {
-  while (!done() && w.time < seconds) w.step();
-  assert.ok(done(), `not by ${w.time.toFixed(1)} s`);
-};

@@ -3,10 +3,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
 import { loadConfig } from '../../../src/config/config.ts';
-import { hashWorld, loadWorld, saveWorld } from '../../../src/sim/netstate.ts';
+import { hashWorld } from '../../../src/sim/netstate.ts';
 import { World } from '../../../src/sim/sim.ts';
 import { starters } from '../../../src/sim/sides.ts';
-import { byId, calm, run, weightless, seated } from './arena.ts';
+import { byId, calm, destroy, run, unhurt, weightless, seated, sendWorld } from './arena.ts';
 import { readJson } from '../../support/helpers.ts';
 
 const loaded = loadConfig(readJson),
@@ -27,7 +27,7 @@ function battle(seed = 1, rules = weightless): World {
       seated(starters(teamFleets, SIDES), { sides: SIDES, arrivals: SIDES.map((s) => (s ? spec.after : 0)) }),
       { seed, teamFleets, ambush: { side: 1, spec } },
     );
-  for (const s of w.ships) s.invuln = 9999;
+  unhurt(w.ships);
   return w;
 }
 
@@ -102,8 +102,7 @@ test('once the warning is over, the ships in wait come through', () => {
 test('the ship after them comes in as in any fight', () => {
   const w = battle();
   run(w, spec.after + 1);
-  w.ships[2].alive = false;
-  w.ships[2].lostFor = 0;
+  destroy(w, w.ships[2]);
   const { waitSeconds, openSeconds } = w.game.match.gate;
   run(w, waitSeconds - openSeconds - 0.1);
   assert.equal(w.gates.filter((g) => g.t > 0).length, 0);
@@ -132,7 +131,7 @@ test('it plays the same from a snapshot taken while the gates open', () => {
     other = battle(3, calm);
   run(w, spec.after - 1);
   assert.equal(w.gates.length, 2);
-  loadWorld(other, JSON.parse(JSON.stringify(saveWorld(w))));
+  sendWorld(w, other);
   run(w, 3);
   run(other, 3);
   assert.equal(hashWorld(other), hashWorld(w));

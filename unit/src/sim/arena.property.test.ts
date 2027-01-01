@@ -9,6 +9,7 @@ import { Ray } from '../../../src/sim/ray.ts';
 import { QUARTER_TURN, normAngle, radians, turned } from '../../../src/maths/angles.ts';
 import { limitSpeed, speedOf, turnToward } from '../../../src/sim/motion.ts';
 import { hypot } from '../../../src/maths/trig.ts';
+import { near } from '../../support/helpers.ts';
 
 const W = 4800,
   H = 2700; // (different, so that mixing them up shows)
@@ -19,8 +20,6 @@ const num = (lo: number, hi: number) =>
   fc.integer({ min: Math.ceil(lo * 1000), max: Math.floor(hi * 1000) }).map((n) => n / 1000);
 const inside = fc.record({ x: num(-W / 2, W / 2 - 0.001), y: num(-H / 2, H / 2 - 0.001) });
 const anywhere = fc.record({ x: num(-5 * W, 5 * W), y: num(-5 * H, 5 * H) });
-const near = (a: number, b: number, why: string, within = 1e-6) =>
-  assert.ok(Math.abs(a - b) <= within, `${why}: ${a}, not ${b}`);
 
 test('arena: a body placed anywhere lands inside, as far from everything as it was', () =>
   check(
@@ -29,7 +28,7 @@ test('arena: a body placed anywhere lands inside, as far from everything as it w
       const e = { x: 0, y: 0 };
       arena.place(e, p.x, p.y);
       assert.ok(e.x >= -W / 2 && e.x < W / 2 && e.y >= -H / 2 && e.y < H / 2, `outside at ${e.x},${e.y}`);
-      near(arena.distance(e, q), arena.distance(p, q), 'distance');
+      near(arena.distance(e, q), arena.distance(p, q), 1e-6, 'distance');
     },
     { runs: 2000 },
   ));
@@ -42,9 +41,9 @@ test('arena: the way between two points is the shortest of all the ways round, a
       for (const i of [-1, 0, 1])
         for (const j of [-1, 0, 1]) shortest = Math.min(shortest, Math.hypot(b.x + i * W - a.x, b.y + j * H - a.y));
       const d = arena.distance(a, b);
-      near(d, shortest, 'distance');
-      near(arena.distance(b, a), d, 'distance back');
-      near(arena.distance(arena.pointFrom(a, arena.bearing(a, b), d), b), 0, 'miss');
+      near(d, shortest, 1e-6, 'distance');
+      near(arena.distance(b, a), d, 1e-6, 'distance back');
+      near(arena.distance(arena.pointFrom(a, arena.bearing(a, b), d), b), 0, 1e-6, 'miss');
     },
     { runs: 2000 },
   ));
@@ -93,8 +92,8 @@ test('arena: two things touch exactly when they are nearer than their sizes, als
     pair,
     ({ a, r, s, slack, angle, off }) => {
       const b = arena.pointFrom(a, radians(angle), r + s + slack + off);
-      const near = hypot(short(b.x - a.x, W), short(b.y - a.y, H)) < r + s + slack;
-      assert.equal(arena.touching({ ...a, r }, { ...b, r: s }, slack), near);
+      const within = hypot(short(b.x - a.x, W), short(b.y - a.y, H)) < r + s + slack;
+      assert.equal(arena.touching({ ...a, r }, { ...b, r: s }, slack), within);
     },
     { runs: 5000 },
   );
@@ -131,7 +130,7 @@ test('ray: it enters a circle where walking along it first touches', () => {
       else if (entry !== null) {
         // a graze between two steps
         assert.ok(entry <= length);
-        near(arena.distance(ray.pointAt(entry), p), radius, 'distance at entry', 1e-3);
+        near(arena.distance(ray.pointAt(entry), p), radius, 1e-3, 'distance at entry');
       }
     },
     { runs: 1000 },
@@ -144,12 +143,13 @@ test('angles: normAngle keeps the direction, within half a turn; turnToward goes
     ([a, b, most]) => {
       const n = normAngle(a);
       assert.ok(Math.abs(n) <= Math.PI);
-      near(Math.cos(n), Math.cos(a), 'cos');
-      near(Math.sin(n), Math.sin(a), 'sin');
+      near(Math.cos(n), Math.cos(a), 1e-6, 'cos');
+      near(Math.sin(n), Math.sin(a), 1e-6, 'sin');
       const left = Math.abs(normAngle(b - a));
       near(
         Math.abs(normAngle(b - turnToward(radians(a), radians(b), radians(most)))),
         Math.max(0, left - most),
+        1e-6,
         `left of ${left} after ${most}`,
       );
     },
@@ -162,8 +162,8 @@ test('motion: limitSpeed caps the speed and keeps the course', () =>
     ([vx, vy, cap]) => {
       const e = { x: 0, y: 0, vx, vy };
       limitSpeed(e, cap);
-      near(speedOf(e), Math.min(cap, Math.hypot(vx, vy)), 'speed');
-      near(e.vx * vy, e.vy * vx, 'course', 1e-3);
+      near(speedOf(e), Math.min(cap, Math.hypot(vx, vy)), 1e-6, 'speed');
+      near(e.vx * vy, e.vy * vx, 1e-3, 'course');
       assert.ok(e.vx * vx >= 0 && e.vy * vy >= 0, 'turned round');
     },
     { runs: 2000 },

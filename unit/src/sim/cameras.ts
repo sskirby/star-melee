@@ -4,6 +4,16 @@ import { followWorld, outOfSight } from '../../../src/sim/framing.ts';
 import type { Asteroid, Ship } from '../../../src/sim/sim.ts';
 import type { Point } from '../../../src/sim/entities.ts';
 
+/** The middles of the four edges of what a view shows on a window of this shape. */
+export function edgeMiddles({ x, y, h }: { x: number; y: number; h: number }, aspect: number): Point[] {
+  return [
+    { x: x - (h * aspect) / 2, y },
+    { x: x + (h * aspect) / 2, y },
+    { x, y: y - h / 2 },
+    { x, y: y + h / 2 },
+  ];
+}
+
 /**
  * Players' cameras on windows of every shape the game is played in, following
  * the ships as the renderer does, frame by frame at 60 fps.
@@ -27,13 +37,8 @@ export function playerCameras(w: World) {
     /** The window shapes that show some of the arena the simulation takes to be out of sight. */
     beyondSight: () =>
       views
-        .filter(({ aspect, view: { x, y, h } }) =>
-          [
-            [x - (h * aspect) / 2, y],
-            [x + (h * aspect) / 2, y],
-            [x, y - h / 2],
-            [x, y + h / 2],
-          ].some(([ex, ey]) => outOfSight(w.arena, w.sight, { x: ex, y: ey, r: 0 })),
+        .filter(({ aspect, view }) =>
+          edgeMiddles(view, aspect).some((edge) => outOfSight(w.arena, w.sight, { ...edge, r: 0 })),
         )
         .map((v) => v.aspect),
     /** The height of arena the camera on this window shape shows. */

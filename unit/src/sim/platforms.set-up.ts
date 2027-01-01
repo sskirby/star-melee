@@ -3,9 +3,9 @@ import { degrees, radians } from '../../../src/maths/angles.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { World } from '../../../src/sim/sim.ts';
-import { byId, weightless } from './arena.ts';
+import { byId, hold, put, weightless } from './arena.ts';
 import { readJson } from '../../support/helpers.ts';
-import type { PlatformConfig, ShipConfig } from '../../../src/config/types.ts';
+import type { Input, PlatformConfig, ShipConfig } from '../../../src/config/types.ts';
 
 const loaded = loadConfig(readJson),
   campaign = campaignRules(loaded);
@@ -32,13 +32,11 @@ export function guarded({
   p.orbit = p.angle = radians(0);
   p.rest = 0;
   w.step([{}]);
-  for (const ship of w.ships) {
-    ship.vx = ship.vy = 0;
-    ship.invuln = 0;
-  }
-  s.x = p.x + 400;
-  s.y = p.y;
-  t.x = -1500;
-  t.y = 0; // (behind the planet)
+  put(s, p.x + 400, p.y, { invuln: 0 });
+  put(t, -1500, 0, { invuln: 0 }); // (behind the planet)
   return { w, s, t, p };
 }
+
+/** Lets time pass with every ship kept where it is. */
+export const holdShips = (w: World, seconds: number, input: Partial<Input>[] = [{}]) =>
+  hold(w, seconds, input, ...w.ships);

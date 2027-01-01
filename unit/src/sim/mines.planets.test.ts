@@ -14,6 +14,11 @@ const withField = (game: GameConfig, more: Partial<MinefieldConfig>): GameConfig
   ...game,
   centralBody: { ...game.centralBody, minefield: { ...shipped, ...more } },
 });
+/** These rules, with so many defense platforms round every planet. */
+const withPlatforms = (game: GameConfig, perPlanet: number): GameConfig => ({
+  ...game,
+  centralBody: { ...game.centralBody, defensePlatforms: { ...game.centralBody.defensePlatforms!, perPlanet } },
+});
 /** How many mines each of so many matches has. */
 const counts = (game: GameConfig, matches: number, opts = {}) =>
   Array.from({ length: matches }, (_, seed) => new World(game, pair, { seed, ...opts }).mines.length);
@@ -43,11 +48,7 @@ test('its mines are what the config says', () => {
 });
 
 test('no mine is laid inside a defense platform', () => {
-  const game = withField(oneBody(config), { share: 1, count: 40 }),
-    crowded = {
-      ...game,
-      centralBody: { ...game.centralBody, defensePlatforms: { ...game.centralBody.defensePlatforms!, perPlanet: 3 } },
-    };
+  const crowded = withPlatforms(withField(oneBody(config), { share: 1, count: 40 }), 3);
   for (let seed = 0; seed < 20; seed++) {
     const w = new World(crowded, pair, { seed });
     assert.ok(!w.mines.some((m) => w.platforms.some((p) => w.arena.touching(m, p))), `${seed}`);

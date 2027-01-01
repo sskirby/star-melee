@@ -4,14 +4,13 @@ import assert from 'node:assert/strict';
 import { hashWorld, loadWorld, saveWorld } from '../../../src/sim/netstate.ts';
 import { shipAfter, shipsToCome } from '../../../src/sim/gates.ts';
 import { World } from '../../../src/sim/sim.ts';
-import { byId, hold, run } from './arena.ts';
-import { battle, lose, back } from './phoenix.set-up.ts';
+import { byId, hold } from './arena.ts';
+import { battle, lose, back, untilNext } from './phoenix.set-up.ts';
 
 const A = byId('iron_swarm'),
   B = byId('chrome_raider'),
   C = byId('talon_interceptor');
 const HALF = Math.ceil(A.crew / 2);
-const untilNext = (w: World) => run(w, w.game.match.gate.waitSeconds + 0.1);
 
 test('the first ship that is lost comes back with half its crew', () => {
   const [s] = back().ships;
