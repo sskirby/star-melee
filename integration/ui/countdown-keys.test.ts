@@ -65,3 +65,17 @@ test('a ship without a second ability shows one key to fire', async () => {
   p.game.render();
   assert.equal(keysBy(p, 0), 'WADflyFfireOne of each to start now');
 });
+
+test('the page is not drawn anew for every frame of the Go!, while the ships already move', async () => {
+  const p = await countingDown();
+  p.tick(178);
+  const { game } = p,
+    render = game.render.bind(game);
+  let drawn = 0;
+  game.render = () => {
+    drawn++;
+    render();
+  };
+  p.tick(30);
+  assert.ok(game.countdown === 'Go!' && drawn < 4, `${game.countdown}, ${drawn} times`);
+});

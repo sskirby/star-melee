@@ -1467,7 +1467,8 @@ export class Game extends MatchFlow {
       this.world?.ships.map((s) => (s.returns ? 'back' : s.id)),
       this.rewatch.toldMoment?.at,
       this.campaign.mayRetreat,
-      this.countdown && this.countdownLooks(),
+      this.countdown,
+      this.countdown && this.startsIn > 0 && this.keysInCountdown(),
       this.melee.out.join(),
       this.melee.grounded,
       this.skipping,
@@ -1481,13 +1482,14 @@ export class Game extends MatchFlow {
     ].join('|');
   }
 
-  /** What it says, the keys that each player here has pressed in it, and where their ship is drawn, which the keys are by. */
-  private countdownLooks(): string {
+  /** For each player here while it counts down: where their ship is drawn, which their keys are by, which of these they have pressed, and whether they are ready. */
+  private keysInCountdown(): string {
     const players = this.playersHere().map((i) => {
-      const spot = this.launchSpot(i);
-      return [spot && [Math.round(spot.x), Math.round(spot.y)], ...Object.values(this.readyKeys.pressedFor(i))];
+      const spot = this.launchSpot(i),
+        pressed = Object.values(this.readyKeys.pressedFor(i));
+      return [spot && [Math.round(spot.x), Math.round(spot.y)], ...pressed, this.readyInCountdown(i)];
     });
-    return [this.countdown, ...players].join();
+    return players.join();
   }
 
   // ---------------------------------------------------------------- online (see online.ts)

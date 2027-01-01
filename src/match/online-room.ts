@@ -7,7 +7,6 @@ import type { CoopRun } from '../gauntlet/coop.ts';
 import type { Input } from '../config/types.ts';
 import type { SimEvent } from '../sim/world/entities.ts';
 import type { Fight } from '../sim/fight.ts';
-import type { ReadyKeys } from './ready-keys.ts';
 import type { RoomToReopen } from './choices.ts';
 
 /** How the host's link to the matchmaking server is doing: down ('lost'), back, or not coming back so the room code is dead ('gone'). */
@@ -27,7 +26,7 @@ export interface Link {
 /** The ticks of the fight, the same on every screen (HostTicks). */
 interface FightTicks {
   request: 'pause' | 'resume' | null;
-  readonly readyKeys: ReadyKeys;
+  readonly ready: ReadonlySet<number>;
   flush(): void;
 }
 

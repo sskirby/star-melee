@@ -31,6 +31,7 @@ import {
   ALL_BITS,
   GUEST_BITS,
   PAUSE_BIT,
+  READY_BIT,
   RESUME_BIT,
   START_BIT,
   endsCountdown,
@@ -299,8 +300,10 @@ export class HostTicks {
   readonly countdown: number;
   /** The first tick in which the world moves again. Until then it stands still as in a pause, on every side alike. */
   goesAt: number;
-  /** Who has pressed a key with each hand in this countdown. Once all have, the host says that it is over (START_BIT). */
-  readonly readyKeys = new ReadyKeys();
+  /** Who is ready for this countdown to end, by the host's word (READY_BIT). Once all are, it says that it is over (START_BIT). */
+  readonly ready = new Set<number>();
+  /** Host: ...by what they have pressed in it. */
+  private readonly readyKeys = new ReadyKeys();
   /** What this player asks for with their next input: pause, resume, or nothing. */
   request: keyof typeof REQUEST_BITS | null = null;
   /** The last advance found its tick already scheduled (the delay had just shrunk), so it sent no keys. */
@@ -426,6 +429,7 @@ export class HostTicks {
   /** What a player had scheduled is not played. */
   private forgetKeys(player: number): void {
     this.readyKeys.forget(player);
+    this.ready.delete(player);
     for (const t of this.inputs[player].keys()) if (t >= this.tick) this.inputs[player].delete(t);
   }
 
@@ -503,7 +507,8 @@ export class HostTicks {
       return;
     }
     // After it grows, the keys held last carry on through the gap (without asking to pause again).
-    const held = (this.own.get(next - 1) ?? 0) & CONTROL_BITS;
+    // (With none held before, those held now if nothing moves yet: for who is ready, they were held all along.)
+    const held = (this.own.get(next - 1) ?? (t < this.goesAt ? bits : 0)) & CONTROL_BITS;
     for (; next < t; next++) this.schedule(next, held, now);
     this.schedule(t, bits | this.waiting | (this.me === 0 ? 0 : this.takeRequest()), now);
     this.waiting = 0;
@@ -652,16 +657,30 @@ export class HostTicks {
     this.pausedBy = flip;
     if (!this.paused) this.goesAt = t + this.countdown;
     this.readyKeys.startAfresh();
+    this.ready.clear();
     if (!this.replaying) this.onPause();
   }
 
-  /** While the match counts down: its countdown ends with this tick if everyone is ready, by the host's word. */
+  /** While the match counts down: take down who is ready, by the host's word, and end the countdown with this tick if everyone is. */
   private endCountdownIfReady(): void {
+    if (this.me === 0) this.sayWhoIsReady();
+    const keys = this.inputs.map((keys) => keys.get(this.tick)!);
+    for (const [p, packed] of keys.entries()) if (packed & READY_BIT) this.ready.add(p);
+    if (endsCountdown(keys)) this.goesAt = this.tick;
+  }
+
+  /** Host: add to this tick's inputs who is ready of those who have a ship to fly, and whether all of them are. */
+  private sayWhoIsReady(): void {
     const t = this.tick,
       flying = this.world.ships.flatMap((s, p) => (s.alive && !this.isGone(p) ? [p] : []));
-    for (const p of flying) this.readyKeys.note(p, this.inputs[p].get(t)!);
-    if (this.me === 0 && this.readyKeys.areReady(flying)) this.inputs[0].set(t, this.inputs[0].get(t)! | START_BIT);
-    if (endsCountdown(this.inputs.map((keys) => keys.get(t)!))) this.goesAt = t;
+    for (const p of flying) {
+      const keys = this.inputs[p],
+        packed = keys.get(t)!;
+      this.readyKeys.note(p, packed);
+      if (this.readyKeys.isReady(p)) keys.set(t, packed | READY_BIT);
+    }
+    const [mine] = this.inputs;
+    if (this.readyKeys.areReady(flying)) mine.set(t, mine.get(t)! | START_BIT);
   }
 
   /** The world moves, with these inputs of the players. */

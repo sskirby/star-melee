@@ -1282,14 +1282,10 @@ export abstract class MatchFlow {
     this.goesOnIn(ready ? 0 : this.startsIn - dt);
   }
 
-  /** What the players here press while it counts down, which may make them ready. (Online the host goes by the keys it is sent: HostTicks.) */
+  /** What the players here press while it counts down, which may make them ready. (Online the host says if it did, by the keys it is sent: HostTicks.) */
   private noteReadyKeys(): void {
     if (!this.countdown || this.startsIn <= 0) return;
-    const online = this.online?.hostTicks?.readyKeys;
-    for (const ship of this.playersToCountIn()) {
-      this.readyKeys.note(ship, packInput(this.inputHere(ship)));
-      if (online) this.readyKeys.addFrom(online, ship); // (what they pressed as the last of a pause was still on this screen)
-    }
+    for (const ship of this.playersToCountIn()) this.readyKeys.note(ship, packInput(this.inputHere(ship)));
   }
 
   /** The players here who have a ship to begin with: the countdown is for them. */
@@ -1299,7 +1295,8 @@ export abstract class MatchFlow {
 
   /** Whether the player here who flies this ship is ready, while the countdown still goes on. */
   readyInCountdown(ship: number): boolean {
-    return this.startsIn > 0 && this.readyKeys.isReady(ship);
+    if (this.startsIn <= 0) return false;
+    return this.online?.hostTicks?.ready.has(ship) ?? this.readyKeys.isReady(ship);
   }
 
   /** What a player here, who flies this ship, asks of it now. */

@@ -8,7 +8,7 @@ import { Fight } from '../../../src/sim/fight.ts';
 import { calm, ships } from '../sim/arena.ts';
 import type { FakeGame } from './fakes/game.ts';
 import type { Input } from '../../../src/config/types.ts';
-import { packInput, START_BIT } from '../../../src/replay/packed-input.ts';
+import { packInput, READY_BIT, START_BIT } from '../../../src/replay/packed-input.ts';
 
 const NONE: Input = { thrust: false, left: false, right: false, primary: false, secondary: false },
   ONE_OF_EACH: Input = { ...NONE, left: true, primary: true };
@@ -77,19 +77,19 @@ test('what the guest pressed before a pause does not count after it', async () =
   assert.equal(Math.max(...times(r)), 0);
 });
 
-test('a guest cannot say that everyone is ready', async () => {
+test('a guest cannot say who is ready, or that everyone is', async () => {
   const r = await countingDown(),
     { hostTicks } = r.host.online!;
   hostTicks!.receive({
     type: 'in',
     w: hostTicks!.seed,
     t: hostTicks!.guests[0].theirsTo,
-    b: [START_BIT],
+    b: [READY_BIT | START_BIT],
     at: 0,
     ack: 0,
   });
   assert.deepEqual(
-    [...hostTicks!.inputs[1].values()].filter((keys) => keys & START_BIT),
+    [...hostTicks!.inputs[1].values()].filter((keys) => keys & (READY_BIT | START_BIT)),
     [],
   );
 });
@@ -164,7 +164,7 @@ test('a guest who pressed a key with each hand while their screen still showed t
       since = goesAt && tick - (goesAt - 360);
     r.guest.held = since > 5 && since < 16 ? ONE_OF_EACH : NONE;
   });
-  assert.ok(r.host.online!.hostTicks!.readyKeys.isReady(1));
+  assert.ok(r.host.online!.hostTicks!.ready.has(1));
   assert.ok(r.guest.readyInCountdown(1));
 });
 
@@ -178,4 +178,35 @@ test('a guest who was ready before a pause is no longer ready in the countdown a
   resume(r.host);
   r.run(20);
   assert.equal(r.guest.readyInCountdown(1), false);
+});
+
+test('keys held since before an online fight do not skip its countdown', async () => {
+  const r = await meet(await browser({ 'config/campaign.json': { countdown: 3 } }), await browser());
+  skip(r.host);
+  skip(r.guest);
+  r.ready();
+  r.run(60);
+  assert.deepEqual([Math.max(...times(r)), r.host.readyInCountdown(0), r.guest.readyInCountdown(1)], [0, false, false]);
+});
+
+test('a guest who pauses and goes on at once is shown as ready only if the host has them so', async () => {
+  const r = await countingDown();
+  skip(r.guest);
+  r.run(20);
+  r.guest.held = NONE;
+  r.play(0.15, 60, 0.1);
+  pause(r.guest);
+  r.play(0.15, 60, 0.1);
+  resume(r.guest);
+  r.play(1, 60, 0.1);
+  assert.ok(r.host.startsIn > 0);
+  assert.deepEqual([r.guest.readyInCountdown(1), r.host.online!.hostTicks!.ready.has(1)], [false, false]);
+});
+
+test('nobody is ready once the match is paused', () => {
+  const { host, hold } = hostOfThree();
+  hold(1);
+  assert.deepEqual([...host.ready], [1]);
+  host.pauseFor(0);
+  assert.deepEqual([...host.ready], []);
 });

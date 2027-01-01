@@ -174,7 +174,7 @@ import type { MatchMode } from '../config/modes.ts';
 // 152: the host gives the guest the secret of a gauntlet run that it sent to the leaderboard, and today's run can be picked for two
 // 153: a saved world has wrecks (not hulks), a ship that flewOff or changedSides (not left, turned), how far a transport has travelled (not gone), and the heldProjectile of a key (not heldShot)
 // 154: the computer pilot fires the main gun of a ship that savesLongShots from no further with a long barrel than without, and a ship has its rangeGained
-// 155: the countdown ends early once everyone has pressed a key with each hand: the host says so with its keys
+// 155: the countdown ends early once everyone has pressed a key with each hand: the host says with the keys of a tick who is ready, and when all are
 export const PROTOCOL_VERSION = 155;
 
 /** One of the two players, by number. */

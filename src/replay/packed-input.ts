@@ -8,11 +8,12 @@ const BIT_ENTRIES = Object.entries(BITS) as [keyof Input, number][];
 /** Extra input bits, outside the ship's controls: a player asks for the match to pause or resume. */
 export const PAUSE_BIT = 32,
   RESUME_BIT = 64;
-/** ...and the host's word, with its own input, that everyone is ready: the countdown ends with this tick. */
-export const START_BIT = 128;
-/** What a guest's keys may say, and what the host's may. */
+/** ...and what the host adds as it plays the tick: to a player's input, that they are ready for the countdown to end, and to its own, that everyone is, so that it ends with this tick. */
+export const READY_BIT = 128,
+  START_BIT = 256;
+/** What a guest's keys may say, and what the host's word on everybody's may. */
 export const GUEST_BITS = 127,
-  ALL_BITS = 255;
+  ALL_BITS = 511;
 /** The ship's controls alone, without what was asked or said along with them. */
 export const CONTROL_BITS = 31;
 /** The keys that use an ability: one hand's. */

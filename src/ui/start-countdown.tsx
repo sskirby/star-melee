@@ -19,22 +19,22 @@ type PlayerProps = { g: Game; p: number };
 const LAUNCHED_NUMBER =
   'absolute -translate-1/2 bg-linear-to-b from-white from-20% via-[color-mix(in_srgb,var(--pc),white_45%)] via-55% to-(--pc) to-85% bg-clip-text font-black whitespace-nowrap text-transparent phone:top-[40%]';
 
-/** Where its middle comes to rest, and its size: in the middle of the screen, or for two at one keyboard one on each side, below their cards even if both are on the left. */
+/** Where its middle comes to rest, its size, and that of the word that takes its place once the player is ready: in the middle of the screen, or for two at one keyboard one on each side, below their cards even if both are on the left. */
 interface Rest {
   place: string;
   size: string;
+  readySize: string;
 }
 const LAUNCHED_ALONE: Rest = {
   place: 'top-[max(40%,min(285px,83%))] left-1/2',
   size: 'text-[min(230px,18vw,30vh)]/none',
+  readySize: 'text-[min(92px,7vw,12vh)]/none',
 };
 const LAUNCHED_PAIR: Rest[] = ['left-[35%]', 'left-[65%]'].map((left) => ({
   place: `top-[max(40%,min(330px,83%))] ${left}`,
   size: 'text-[min(180px,13vw,30vh)]/none',
+  readySize: 'text-[min(72px,5vw,12vh)]/none',
 }));
-/** ...and the size of the word that takes its place once the player is ready. */
-const READY_SIZE = 'text-[min(72px,5vw,12vh)]/none';
-
 /** Is the one to the right of the other, and not just above or below it? */
 const isRightOf = (one: Spot, other: Spot): boolean =>
   one.x - other.x > Math.min(window.innerWidth, window.innerHeight) / 8;
@@ -131,7 +131,7 @@ function Launch({ g, p, at }: GameProps & { p: number | null; at: Rest }) {
           className={cx(
             LAUNCHED_NUMBER,
             at.place,
-            ready ? READY_SIZE : at.size,
+            ready ? at.readySize : at.size,
             'drop-shadow-[0_0_14px_var(--pc)]',
             launched && 'launched',
             launched && (go ? 'motion-safe:animate-launch-go' : 'motion-safe:animate-launch'),
@@ -200,12 +200,12 @@ function KeyCap({ g, p, action }: PlayerProps & { action: keyof PlayerKeys & key
 
 /** Put each player's keys by their ship, clear of the HUD's cards, the numbers, the other ships here and each other. */
 function placeKeys(g: Game, countdown: HTMLElement): void {
-  const arena = { width: countdown.offsetWidth, height: countdown.offsetHeight },
+  const overlay = { width: countdown.offsetWidth, height: countdown.offsetHeight },
     ships = g.playersHere().flatMap((p) => g.launchSpot(p) ?? []),
     taken: Box[] = [...keptClear(), ...numbersAtRest(countdown), ...ships.map(boxAround)];
   for (const keys of countdown.querySelectorAll<HTMLElement>('[data-ship-keys]')) {
     const size = { width: keys.offsetWidth, height: keys.offsetHeight },
-      place = placeBesideShip(size, g.launchSpot(Number(keys.dataset.shipKeys))!, arena, taken);
+      place = placeBesideShip(size, g.launchSpot(Number(keys.dataset.shipKeys))!, overlay, taken);
     keys.style.left = `${place.left}px`;
     keys.style.top = `${place.top}px`;
     taken.push(place);

@@ -1,5 +1,5 @@
 // Who is ready for the fight to begin, in its countdown: those who have pressed a key with each hand, one that flies the ship and
-// one that fires. Once all are, it begins at once. The match on screen asks this of its own players (MatchFlow), and an online one of
+// one that fires. Once all are, it begins at once. The match on screen asks this of its own players (MatchFlow), and the host of an online one of
 // everybody's (HostTicks).
 
 import type { Input } from '../config/types.ts';
@@ -29,11 +29,6 @@ export class ReadyKeys {
       before = held & (this.heldBefore.get(ship) ?? held);
     this.heldBefore.set(ship, before);
     this.pressed.set(ship, (this.pressed.get(ship) ?? 0) | (held & ~before));
-  }
-
-  /** What `other` knows that the player of this ship has pressed counts here too. */
-  addFrom(other: ReadyKeys, ship: number): void {
-    this.pressed.set(ship, (this.pressed.get(ship) ?? 0) | (other.pressed.get(ship) ?? 0));
   }
 
   pressedFor(ship: number): Input {
