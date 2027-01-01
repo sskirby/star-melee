@@ -55,7 +55,6 @@ export function atGate(w: Fight & { hulk: Hulk }, side: number): void {
   w.arena.place(w.hulk, g.x, g.y - g.r - 5);
   Object.assign(w.hulk, { vx: 0, vy: 200 });
 }
-export { beat } from './hold-out.set-up.ts';
 
 /** One of the others has the wreck on its line. `d`, the other of them, is near the first of ours. */
 export function towedByFoe() {

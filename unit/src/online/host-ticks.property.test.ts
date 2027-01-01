@@ -14,7 +14,7 @@ import { unpackInput } from '../../../src/replay/packed-input.ts';
 import { hashWorld, loadWorld, saveWorld } from '../../../src/sim/netstate.ts';
 import { isReceived, type NetMessage } from '../../../src/online/protocol.ts';
 import { clamp } from '../../../src/maths/util.ts';
-import { wire } from './host-ticks.set-up.ts';
+import { wire } from '../../support/helpers.ts';
 
 /** One frame on one side, and what the network does with the keys it sends. */
 interface Frame {

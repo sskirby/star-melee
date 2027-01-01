@@ -7,16 +7,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { balanceOf } from '../../tools/balance.ts';
+import { gitIn } from './git.ts';
 
 const root = mkdtempSync(path.join(os.tmpdir(), 'star-balance-')),
   repo = path.join(root, 'repo');
 after(() => rmSync(root, { recursive: true, force: true }));
-const git = (...args: string[]) =>
-  execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...args], {
-    cwd: repo,
-    encoding: 'utf8',
-    stdio: ['ignore', 'pipe', 'pipe'],
-  }).trim();
+const git = (...args: string[]) => gitIn(repo, ...args);
 function commit(files: Record<string, unknown>): string {
   for (const [file, holds] of Object.entries(files)) {
     mkdirSync(path.dirname(path.join(repo, file)), { recursive: true });

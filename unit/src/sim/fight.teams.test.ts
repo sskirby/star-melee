@@ -7,13 +7,11 @@ import type { Ship } from '../../../src/sim/world/entities.ts';
 import { shipAfter } from '../../../src/sim/gates/gates.ts';
 import { shipsToCome } from '../../../src/sim/world/fleets.ts';
 import { fightColors, TEAMS } from '../../../src/sim/world/sides.ts';
-import { byId, config, destroy, run } from './arena.ts';
+import { byId, config, run, lose } from './arena.ts';
 import { teams } from './team-fight.set-up.ts';
 
 const { waitSeconds } = config.match.gate;
 const [A, B, C, D, E] = ['chrome_raider', 'red_marlin', 'talon_interceptor', 'kharr_raptor', 'iron_swarm'].map(byId);
-/** The ships of these players are shot down. */
-const lose = (w: Fight, ...players: number[]) => destroy(w, ...players.map((i) => w.ships[i]));
 const flying = (w: Fight) => w.ships.map((s) => (s.alive ? s.cfg.id : ''));
 /** Whether a ship is out from the middle of the arena in the same direction as this place. */
 const inLineWith = (s: Ship, at: { x: number; y: number }) => Math.abs(s.x * at.y - s.y * at.x) < 1 && s.x * at.x > 0;

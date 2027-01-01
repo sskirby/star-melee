@@ -4,7 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { NO_GAME } from '../../../src/online/net.ts';
 import { FakePeer } from './fakes/peerjs.ts';
-import { NET, IMPATIENT, TestLink, assertSays, failure, timeout, tick, joining, newestPeer } from './net.set-up.ts';
+import { NET, IMPATIENT, TestLink, failure, timeout, tick, joining, newestPeer } from './net.set-up.ts';
+import { assertSays } from '../../support/says.ts';
 
 test('a code nobody hosts: the broker says so, and so do we', async () => {
   const { link, result, peer } = await joining();

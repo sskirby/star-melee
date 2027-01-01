@@ -17,6 +17,7 @@ import {
   useAgain,
   stillShot,
   stillRock,
+  steps,
 } from '../arena.ts';
 import { shotOf } from '../projectile/projectile.set-up.ts';
 import { Fight } from '../../../../src/sim/fight.ts';
@@ -33,11 +34,6 @@ const lance = (options: Parameters<typeof duel>[2] = {}) => {
   const ab = ability(s.cfg, 'primary', 'beam');
   const holds = (seconds: number, keys: Partial<Input> = {}) => run(w, seconds, [{ primary: true, ...keys }]);
   return { w, s, t, ab, holds, lances: () => eventsOf(w, 'beam').length };
-};
-
-/** Holds the lance's key for so many steps. */
-const holdSteps = (w: Fight, steps: number) => {
-  for (let i = 0; i < steps; i++) w.step([{ primary: true }]);
 };
 
 /** A lance that has been held well past its charge, with the energy it had as it was charged. */
@@ -86,10 +82,10 @@ test('a lance fires through everything in its way', () => {
 });
 
 test('a lance let go before it is charged comes to nothing', () => {
-  const lancesAfter = (steps: number) => {
+  const lancesAfter = (count: number) => {
     const { w, s, ab, lances } = lance();
     s.energy = ab.energyCost;
-    holdSteps(w, steps);
+    steps(w, count, [{ primary: true }]);
     assert.ok(s.charging);
     w.step([{}]);
     assert.equal(s.charging, null);
@@ -115,7 +111,7 @@ test('a lance takes its energy evenly over the charge, and none once it is charg
   holds(w.dt);
   near(used(), 0, 1e-3);
   for (const share of [0.25, 0.5, 0.75, 1]) {
-    holdSteps(w, 15);
+    steps(w, 15, [{ primary: true }]);
     near(used(), ab.energyCost * share, 1e-3);
   }
   holds(1);

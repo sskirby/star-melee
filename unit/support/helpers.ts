@@ -65,3 +65,6 @@ export function inALine<C extends Pick<Config, 'gauntlet'>>(config: C): C {
   }
   return config;
 }
+
+/** What the other side of a connection reads of this, or what is left of it once saved: only what JSON keeps. */
+export const wire = <T>(m: T): T => JSON.parse(JSON.stringify(m)) as T;

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { Campaign, redrawsOf, type CampaignState } from '../../../src/campaign/campaign.ts';
 import { hexDistance, hexesOf, type Hex } from '../../../src/maths/hex.ts';
 import type { CampaignGuards } from '../../../src/config/types.ts';
-import { guards, place, rules, shipped, ships } from './campaign.set-up.ts';
+import { guards, place, rules, shipped, ships, shippedMaps } from './campaign.set-up.ts';
 
 /** Are the two hexes neighbours as they are drawn: are their middles the nearest that there are? */
 const touching = (a: Hex, b: Hex) => {
@@ -32,16 +32,12 @@ const weakens = (id: string) => {
   const { weakens, lastBattle } = kindOf(id);
   return !!weakens || !!lastBattle;
 };
-let shippedMaps: CampaignState[] | undefined;
-/** A hundred maps of the shipped campaign. They take about a second to deal out, so the tests of them share them. */
-const maps = () =>
-  (shippedMaps ??= Array.from({ length: 100 }, (_, seed) => Campaign.start(shipped, ships, seed).state));
 /** How many different kinds of places on this map are so. */
 const kindsThatAre = (state: CampaignState, so: (id: string) => unknown) =>
   new Set(state.places.map((p) => p.kind).filter(so)).size;
 
 test('every map has so many rare places, and so many worlds that weaken the flagship', () => {
-  for (const [seed, state] of maps().entries()) {
+  for (const [seed, { state }] of shippedMaps().entries()) {
     assert.equal(
       kindsThatAre(state, (id) => kindOf(id).rare),
       shipped.map.rare,
@@ -52,7 +48,7 @@ test('every map has so many rare places, and so many worlds that weaken the flag
 });
 
 test('every map has all the places of its kinds, with names that are used once while they last', () => {
-  for (const [seed, state] of maps().entries()) {
+  for (const [seed, { state }] of shippedMaps().entries()) {
     for (const kind of shipped.places.filter(
       (k) => !(k.rare || weakens(k.id)) || state.places.some((p) => p.kind === k.id),
     )) {
@@ -74,7 +70,7 @@ const alongTheWay = (at: Hex, { ark, flagship }: CampaignState) => {
 };
 
 test('every place is on the map, as far along the way as its kind should be', () => {
-  for (const [seed, state] of maps().entries()) {
+  for (const [seed, { state }] of shippedMaps().entries()) {
     for (const p of state.places) {
       const kind = kindOf(p.kind),
         along = alongTheWay(p, state);
@@ -85,20 +81,20 @@ test('every place is on the map, as far along the way as its kind should be', ()
 });
 
 /** Every ship that guards a place on these maps, with the kind of place and the thing to do there that it guards. */
-const guardsOn = (states: CampaignState[]) =>
-  states.flatMap(({ places }) =>
-    places.flatMap((p) => p.guards.flatMap((ids, option) => ids.map((id) => ({ id, kind: p.kind, option })))),
+const guardsOn = (campaigns: Campaign[]) =>
+  campaigns.flatMap(({ state }) =>
+    state.places.flatMap((p) => p.guards.flatMap((ids, option) => ids.map((id) => ({ id, kind: p.kind, option })))),
   );
 
 test('a place is guarded only by ships that may guard it', () => {
-  const all = guardsOn(maps());
+  const all = guardsOn(shippedMaps());
   for (const { id, kind, option } of all)
     assert.ok((kindOf(kind).options[option].guards!.from ?? shipped.dominion).includes(id), id);
   assert.ok(all.length > 0, 'some places are guarded');
 });
 
 test('the places, the ark and the flagship are all apart', () => {
-  for (const [seed, state] of maps().entries()) {
+  for (const [seed, { state }] of shippedMaps().entries()) {
     const spots = [state.ark, state.flagship, ...state.places];
     spots.forEach((a, i) =>
       spots.slice(0, i).forEach((b) => assert.ok(hexDistance(a, b) >= shipped.map.spacing, `seed ${seed}`)),

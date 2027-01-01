@@ -13,17 +13,11 @@ import {
   type Row,
   type Scene,
   type Setup,
+  enemyDrifting,
 } from './ai.set-up.ts';
 import { fromDegrees } from '../../../src/maths/angles.ts';
 import { burstFlak } from '../../../src/sim/projectile/payloads.ts';
 import { byId, wallAt, withAbility } from '../sim/arena.ts';
-
-/** The enemy is heading straight at us (to our left) at this speed, whichever way its nose points. */
-function comingAtUs(speed: number): Setup {
-  return ({ t }) => {
-    t.vx = -speed;
-  };
-}
 
 /** The enemy's nose is this far round from pointing at us. */
 function turnedFromUs(degreesOff: number): Setup {
@@ -75,12 +69,6 @@ function besideBody({ w, s }: Scene): void {
   Object.assign(s, { x: w.centralBody.r + 230, y: 0, vx: 60 });
 }
 
-function movingAt(speed: number): Setup {
-  return ({ s }) => {
-    s.vx = speed;
-  };
-}
-
 export const NOVA_ROWS: Row[] = [
   {
     ship: byId('nova_ascendant'),
@@ -96,7 +84,7 @@ export const NOVA_ROWS: Row[] = [
     type: 'projectile',
     decision: 'does not throw a nova at an enemy rushing in, which it would meet close by',
     press: enemyAt(420),
-    leave: both(enemyAt(420), comingAtUs(150)),
+    leave: both(enemyAt(420), enemyDrifting(-150)), // (coming at us)
   },
   {
     ship: byId('nova_ascendant'),
@@ -241,8 +229,8 @@ export const NOVA_ROWS: Row[] = [
     slot: 'secondary',
     type: 'projectile',
     decision: 'counts how it moves itself: following its nova, it is nearer when that goes off',
-    press: both(enemyAt(420), rockAt(400), movingAt(-60)),
-    leave: both(enemyAt(420), rockAt(400), movingAt(100)),
+    press: both(enemyAt(420), rockAt(400), drifting(-60)),
+    leave: both(enemyAt(420), rockAt(400), drifting(100)),
   },
   {
     ship: withAbility('nova_ascendant', 'secondary', { fuse: true }),

@@ -8,12 +8,11 @@ import { giveFor, stepOf, walkAway, type QuestState } from '../../../src/campaig
 import { shipById } from '../../support/helpers.ts';
 import { arkAt } from './ark.set-up.ts';
 import { crews, endBattle } from './battle-end.set-up.ts';
-import { reload } from './state.set-up.ts';
+import { reload, cameOfTurn } from './state.set-up.ts';
 import {
   ALL_MODS,
   callOf,
   draw,
-  ended,
   entered,
   guards,
   on,
@@ -258,7 +257,7 @@ function lastShipEntered() {
 function timeUp(c: Campaign, q: QuestState) {
   c.state.places = c.state.places.filter((p) => !c.kindOf(p).moves);
   c.state.turn = q.until;
-  return ended(c);
+  return cameOfTurn(c);
 }
 
 test('the last ship can enter', () => {

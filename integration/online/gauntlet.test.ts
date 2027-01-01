@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { openGame, words, type BareGame } from '../support/bare-game.ts';
 import { browser, meet, Room } from '../../unit/src/online/room.ts';
 import { resume } from '../../unit/src/online/online-room.ts';
-import { replayShows } from '../support/scene-game.ts';
+import { replayShows, highlighted } from '../support/scene-game.ts';
 import { filled } from './screens.set-up.ts';
 import type { NetLink } from '../../src/online/net.ts';
 import type { FakeGame } from '../../unit/src/online/fakes/game.ts';
@@ -76,8 +76,6 @@ const columns = (p: BareGame) =>
 /** Which of player `i`'s three offers are greyed out. */
 const greyedOut = (p: BareGame, i: number) => [0, 1, 2].map((k) => p.disabled(`data-offer="${i}.${k}"`));
 
-/** Which ships a start ring is closing in on. */
-const highlighted = (game: BareGame['game']) => game.world!.ships.map((s) => !!game.renderer.shipView(s.id)!.highlight);
 /** Which ships have a start ring that shows. */
 const ringed = (game: BareGame['game']) =>
   game.world!.ships.map((s) => !!game.renderer.shipView(s.id)!.highlight?.mesh.visible);

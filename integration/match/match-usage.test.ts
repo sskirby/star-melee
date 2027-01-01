@@ -68,12 +68,6 @@ function quit({ p, sent }: { p: BareGame; sent: SentMatch[] }): SentMatch {
 }
 /** Play on until the countdown is over. */
 const pastCountdown = (p: BareGame) => p.tickUntil(() => p.game.startsIn <= 0, 200);
-/** Hold a key down for this many frames, and let it go. */
-function holdFor(p: BareGame, code: string, frames: number): void {
-  p.down(code);
-  p.tick(frames);
-  p.up(code);
-}
 /** Take the first of each choice between two fights of a gauntlet (a repair or an upgrade, and the way on), until the next one begins. */
 function onToTheNextFight({ game }: BareGame): void {
   while (game.state === 'between') game.gauntlet.choose(0);
@@ -257,8 +251,8 @@ test('the uses of both abilities are counted, by ship', async () => {
   const uses = countUses(game),
     { primary, secondary } = game.config.controls.players[0];
   pastCountdown(p);
-  holdFor(p, primary, 60);
-  holdFor(p, secondary, 60);
+  p.holdFor(primary, 60);
+  p.holdFor(secondary, 60);
   game.quitMatch();
   const [mine] = sent[0].fights[0].ships;
   assert.ok(uses.primary > 0 && uses.secondary > 0, JSON.stringify(uses));
@@ -271,7 +265,7 @@ test('an ability that is held on counts once each time', async () => {
     { primary } = game.config.controls.players[0]; // (the Explorer's Lance Beam)
   pastCountdown(p);
   for (let i = 0; i < 2; i++) {
-    holdFor(p, primary, 30);
+    p.holdFor(primary, 30);
     p.tick(5);
   }
   game.quitMatch();
@@ -285,7 +279,7 @@ test('a burst counts once, however many volleys it has', async () => {
   game.choose(0, 'torch_corvette');
   game.startMatch();
   pastCountdown(p);
-  holdFor(p, primary, 3);
+  p.holdFor(primary, 3);
   p.tick(60);
   game.quitMatch();
   assert.equal(sent[0].fights[0].ships[0].primary_ability_uses, 1);

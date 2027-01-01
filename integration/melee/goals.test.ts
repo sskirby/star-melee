@@ -6,6 +6,7 @@ import type { GoalChoice } from '../../src/melee/goals.ts';
 import type { MatchFlow } from '../../src/match/match-flow.ts';
 import { towIn, burn } from '../../unit/src/melee/goals.set-up.ts';
 import { outOfShips, unhurt } from '../../unit/src/sim/arena.ts';
+import { teams, toTheEnd } from '../support/melee-game.ts';
 
 const { MELEE_SCREENS } = await import('../../src/melee/ui/melee-ui.tsx'); // (once bare-game.ts can read it)
 
@@ -13,12 +14,9 @@ const { MELEE_SCREENS } = await import('../../src/melee/ui/melee-ui.tsx'); // (o
 
 /** Player 1 with a computer against another, in the menu for two teams, with the options open. */
 async function twoTeams(options: Parameters<typeof openGame>[0] = {}) {
-  const p = await openGame(options),
-    { game } = p;
-  game.setMode('melee');
-  game.seating.setSides('teams');
-  game.showOptions(true);
-  return { p, game };
+  const at = await teams(options);
+  at.game.showOptions(true);
+  return at;
 }
 const buttons = (p: BareGame) => p.all('data-goal="').map(words);
 const role = (p: BareGame, side: number) => words(p.all(`data-side="${side}"`)[0]).match(/Attacks|Defends/)?.[0];
@@ -159,9 +157,6 @@ async function flown(goal: Partial<GoalChoice>) {
   game.startMatch({ seed: 5 });
   unhurt(game.world!.ships);
   return { p, game, w: game.world! };
-}
-function toTheEnd({ p, game }: { p: BareGame; game: MatchFlow }) {
-  p.tickUntil(() => game.state === 'over', 600);
 }
 
 test('a fight for the last team flying has neither a wreck nor a convoy', async () => {

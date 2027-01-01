@@ -23,6 +23,7 @@ import {
   toEditor,
   waitForGame,
   WELL_EQUIPPED,
+  drawn,
 } from '../support/fixtures.ts';
 import { fingersOn, penOn } from '../support/fingers.ts';
 import type { CDPSession, Locator, Page } from '@playwright/test';
@@ -1704,7 +1705,7 @@ async function drag(
 /** How far the page is zoomed in after two fingers have spread on this element. */
 async function zoomAfterPinch(page: Page, cdp: CDPSession, sel: string) {
   await drag(cdp, await middleOf(page.locator(sel)), 2);
-  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  await drawn(page);
   return page.evaluate(() => visualViewport!.scale);
 }
 

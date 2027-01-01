@@ -15,7 +15,7 @@ import { byId, destroy, hold, run, unhurt, weightless, seated } from '../sim/are
 import { worldOf } from './campaign-player.ts';
 import { readJson } from '../../support/helpers.ts';
 import { bigShip, facing, beat, escorted, escortBeaten, desperate } from '../sim/turn/flagship.set-up.ts';
-import { lastFight, lastBattle, told, rebelsHeld } from './flagship.set-up.ts';
+import { lastFight, lastBattle, ofFlagship, rebelsHeld, onYourSide } from './flagship.set-up.ts';
 import { arkAt } from './ark.set-up.ts';
 import { endBattle } from './battle-end.set-up.ts';
 import { reload } from './state.set-up.ts';
@@ -136,7 +136,7 @@ test('while the shipyard world is held, two of the three escorts stay away', () 
   const { c, all } = shipyardHeld();
   assert.equal(all.length, 3);
   assert.deepEqual(c.escorts, all.slice(0, 1));
-  assert.equal(told(c).ships!.length, 2);
+  assert.equal(ofFlagship(c).ships!.length, 2);
 });
 
 test('only the escort that is there flies in the last battle', () => {
@@ -151,7 +151,7 @@ test('only the escort that is there flies in the last battle', () => {
 test('an escort that was beaten is gone for good, and its shield is not spoken of', () => {
   const { c, all } = escortFought();
   assert.deepEqual([c.escorts, c.state.escorts], [[], all.slice(1)]);
-  assert.doesNotMatch(told(c).text, /shield/);
+  assert.doesNotMatch(ofFlagship(c).text, /shield/);
 });
 
 test('the escorts that stayed away are back once the shipyard world is lost', () => {
@@ -224,7 +224,6 @@ function easyRebels(c: Campaign): Campaign {
 }
 /** The rebel ships of a battle: the one in its seat, and those that come after it. */
 const theirs = (b: CampaignBattle) => b.seats.slice(6).flatMap((s) => [s.ship, ...s.reserves!]);
-const onYourSide = (c: Campaign) => told(c).facts!.find(([name]) => name === 'On your side');
 
 test("the rebels fly two middling ships that are not the Dominion's", () => {
   const { rebels } = rebelsHeld();

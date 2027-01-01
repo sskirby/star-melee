@@ -3,9 +3,9 @@ import '../../support/chance.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { brief, report } from '../../../pilots/authors/brief.ts';
-import { assertInOrder } from '../authors.ts';
 import { once } from '../../support/once.ts';
 import { PRACTICE_SHIPS, RATED_SHIPS, type Result } from '../../../pilots/bouts.ts';
+import { assertSays } from '../../support/says.ts';
 
 const theBrief = once(brief);
 
@@ -76,7 +76,7 @@ function withFaults(): string {
 }
 
 test('a report says when the last answer was cut off and its round lost, and whose fights it tells of', () => {
-  assertInOrder(
+  assertSays(
     afterACutOffAnswer(),
     'cut off after 64000 tokens',
     'The round is lost.\n\nThe fights below are of your version from round 1.',
@@ -103,7 +103,7 @@ test('a report says when a version was disqualified', () =>
   assert.ok(afterACutOffAnswer().includes('Your version from round 1 was disqualified'), afterACutOffAnswer()));
 
 test("a report says what went wrong in the pilot's own code, and what it logged", () => {
-  assertInOrder(
+  assertSays(
     withFaults(),
     "In 1 fight your code couldn't be loaded, or `start` failed",
     'went wrong 1 time. The first, at 0.0 s: oh',

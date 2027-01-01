@@ -2,10 +2,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { modChoices } from '../../../src/campaign/ark-mods.ts';
-import { Campaign, type CampaignState, type Place } from '../../../src/campaign/campaign.ts';
+import { Campaign, type CampaignState } from '../../../src/campaign/campaign.ts';
 import { campaignRules, type CampaignRules } from '../../../src/config/campaign-rules.ts';
 import { foeName } from '../../../src/campaign/campaign-battle.ts';
-import { actionsAt, hexInfo, outcomeText } from '../../../src/campaign/campaign-words.ts';
+import { actionsAt, outcomeText } from '../../../src/campaign/campaign-words.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { type LastArk, leftBy } from '../../../src/campaign/last-ark.ts';
 import { hexDistance } from '../../../src/maths/hex.ts';
@@ -15,7 +15,8 @@ import { arkAt } from './ark.set-up.ts';
 import { endBattle } from './battle-end.set-up.ts';
 import { reload } from './state.set-up.ts';
 import { equip } from './equipped.ts';
-import { begin } from './last-ark.set-up.ts';
+import { begin, wreckOf } from './last-ark.set-up.ts';
+import { factsAt } from './words.set-up.ts';
 
 const loaded = loadConfig(readJson),
   {
@@ -168,7 +169,6 @@ test('an ace who comes home from a battle is not among the lost', () => {
 
 // ---------------------------------------------------------------- the wreck on the map
 
-const wreckOf = (c: Campaign): Place => c.state.places.find((p) => p.kind === 'last-ark')!;
 /** The ark is at the wreck of this one, with one ship and no guards left. */
 function atWreck(last: LastArk = RICH, { guarded = false } = {}): Campaign {
   const c = begin(last),
@@ -184,7 +184,6 @@ function atWreck(last: LastArk = RICH, { guarded = false } = {}): Campaign {
   return c;
 }
 const labels = (c: Campaign) => actionsAt(c, c.state.ark).map((a) => a.label);
-const facts = (c: Campaign) => Object.fromEntries(hexInfo(c, c.state.ark, shipById).facts);
 /** What the player reads once they have saved this. */
 function saved(c: Campaign, option: number): string {
   const came = c.act(option);
@@ -256,7 +255,7 @@ test('the same scavengers guard all that is in the wreck', () => {
 
 test('the player reads what there is to save once the ark is there', () => {
   const c = atWreck(RICH, { guarded: true });
-  assert.deepEqual(facts(c), {
+  assert.deepEqual(factsAt(c), {
     'Wake the ace': 'Lucky Penny is alive in there: energy refills 25% faster',
     'Save the plans': 'the blueprint of the Dawnstar Battleship',
     'Take out one of its mods': 'salvage yard, flight school or main guns',
@@ -267,7 +266,7 @@ test('an ark that had nothing special can be stripped for metal', () => {
   const c = atWreck({ blueprints: [] }),
     { metal } = c.state;
   assert.deepEqual(labels(c), ['Strip it for metal']);
-  assert.deepEqual(facts(c), { 'Strip it for metal': '30 metal' });
+  assert.deepEqual(factsAt(c), { 'Strip it for metal': '30 metal' });
   saved(c, METAL);
   assert.equal(c.state.metal, metal + 30);
 });
@@ -380,7 +379,7 @@ test('an ace whose perk is no more chooses another', () => {
 
 test('the best ship that is left is one that there still is', () => {
   const c = atWreck({ ...RICH, blueprints: ['gone', 'concord_explorer'] });
-  assert.equal(facts(c)['Save the plans'], 'the blueprint of the Concord Explorer');
+  assert.equal(factsAt(c)['Save the plans'], 'the blueprint of the Concord Explorer');
 });
 
 test('those who guard the wreck are scavengers, not the Dominion', () => {

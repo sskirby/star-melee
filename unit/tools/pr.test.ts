@@ -1,6 +1,6 @@
 import { describe, test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
@@ -10,6 +10,8 @@ import { cleanUp, deployFor, stampsCheck, standing, whatFailed } from '../../too
 import type { Check, Run, Status } from '../../tools/pr.ts';
 import { ticketText } from '../../tools/merge-queue.ts';
 import { runPr } from './fakes/gh.ts';
+import { assertSays } from '../support/says.ts';
+import { gitIn } from './git.ts';
 
 const check = (id: number, name: string, conclusion: string | null): Check => ({
   id,
@@ -239,15 +241,6 @@ async function pr(answers: Record<string, unknown[]>, ...args: string[]) {
   }
 }
 
-/** Checks that the command said these words, in this order. */
-function assertInOrder(said: string, ...parts: string[]): void {
-  let at = 0;
-  for (const part of parts) {
-    const found = said.indexOf(part, at);
-    assert.ok(found >= 0, `${JSON.stringify(part)} in its place in ${said}`);
-    at = found + part.length;
-  }
-}
 /** Checks how the first lines of what the command said begin. */
 function assertLinesBegin(said: string, ...beginnings: string[]): void {
   const lines = said.split('\n');
@@ -326,7 +319,7 @@ describe('merge waits', { concurrency: true }, () => {
   ] as const)
     test(`merge gives up, and says what is wrong, when ${what}`, async () => {
       const { ok, said, merged } = await pr(answers, 'merge', '7');
-      assertInOrder(said, ...words);
+      assertSays(said, ...words);
       if (words[0] === FAILED) assert.ok(said.startsWith(FAILED), said);
       assert.ok(!ok && !merged, said);
     });
@@ -395,7 +388,7 @@ describe('merge refuses', { concurrency: true }, () => {
   ] as const)
     test(`merge refuses a PR ${what}`, async () => {
       const { ok, said, merged } = await pr(answers, 'merge', '7');
-      assertInOrder(said, ...words);
+      assertSays(said, ...words);
       if (words[0] === FAILED) assert.ok(said.startsWith(FAILED), said);
       assert.ok(!ok && !merged, said);
     });
@@ -445,7 +438,7 @@ describe('ci', { concurrency: true }, () => {
       'ci',
       '7',
     );
-    assertInOrder(said, 'pausing dims the arena\n', 'unit: \n(It has no log');
+    assertSays(said, 'pausing dims the arena\n', 'unit: \n(It has no log');
     assert.equal(ok, false);
   });
 
@@ -503,17 +496,10 @@ test('live says how to repeat a deploy that failed', async () => {
     MERGED,
   );
   assert.ok(!ok);
-  assertInOrder(said, 'ended in failure', 'runs/5/rerun-failed-jobs');
+  assertSays(said, 'ended in failure', 'runs/5/rerun-failed-jobs');
 });
 
 // ---- Cleaning up ----
-
-const git = (cwd: string, ...args: string[]) =>
-  execFileSync('git', ['-c', 'user.name=a', '-c', 'user.email=a@example.com', '-c', 'commit.gpgsign=false', ...args], {
-    cwd,
-    encoding: 'utf8',
-    stdio: ['ignore', 'pipe', 'pipe'],
-  }).trim();
 
 /** A main checkout and, in a worktree beside it, the branch `flak`, whose commit `merged` has been merged. */
 function mergedBranch(t: TestContext) {
@@ -525,12 +511,12 @@ function mergedBranch(t: TestContext) {
   writeFileSync(path.join(root, 'tools/serve.ts'), 'console.log("up"); setInterval(() => {}, 1000);');
   writeFileSync(path.join(root, '.gitignore'), 'inner/\n');
   writeFileSync(path.join(root, 'tools/other.ts'), 'console.log("up"); setInterval(() => {}, 1000);');
-  git(root, 'init', '-q', '-b', 'main');
-  git(root, 'add', '.');
-  git(root, 'commit', '-q', '-m', 'one');
-  git(root, 'worktree', 'add', '-q', '-b', 'flak', tree);
-  git(tree, 'commit', '-q', '--allow-empty', '-m', 'two');
-  const merged = git(tree, 'rev-parse', 'HEAD');
+  gitIn(root, 'init', '-q', '-b', 'main');
+  gitIn(root, 'add', '.');
+  gitIn(root, 'commit', '-q', '-m', 'one');
+  gitIn(root, 'worktree', 'add', '-q', '-b', 'flak', tree);
+  gitIn(tree, 'commit', '-q', '--allow-empty', '-m', 'two');
+  const merged = gitIn(tree, 'rev-parse', 'HEAD');
   /** Cleaning up this branch, merged at `commit`, is refused, and leaves the worktree where it is. */
   const assertRefused = (why: RegExp, branch = 'flak', commit = merged) => {
     assert.throws(() => cleanUp(root, branch, commit), why);
@@ -568,19 +554,19 @@ test('cleaning up is refused where there are uncommitted changes', (t) => {
 
 test('cleaning up is refused for a branch with commits that were not merged', (t) => {
   const { root, assertRefused } = mergedBranch(t);
-  assertRefused(/has commits here/, 'flak', git(root, 'rev-parse', 'main'));
+  assertRefused(/has commits here/, 'flak', gitIn(root, 'rev-parse', 'main'));
 });
 
 // (Git takes a bare name for the tag's.)
 test('a tag named like the branch does not hide the commits that were not merged', (t) => {
   const { root, assertRefused } = mergedBranch(t);
-  git(root, 'tag', 'flak', 'main');
-  assertRefused(/has commits here/, 'flak', git(root, 'rev-parse', 'main'));
+  gitIn(root, 'tag', 'flak', 'main');
+  assertRefused(/has commits here/, 'flak', gitIn(root, 'rev-parse', 'main'));
 });
 
 test('cleaning up takes a branch that is as it was before the merge queue rebased it', (t) => {
   const { root, tree, merged } = mergedBranch(t);
-  const did = cleanUp(root, 'flak', git(root, 'rev-parse', 'main'), merged).join();
+  const did = cleanUp(root, 'flak', gitIn(root, 'rev-parse', 'main'), merged).join();
   assert.ok(did.includes('deleted the local branch flak'), did);
   assert.ok(!existsSync(tree));
 });
@@ -588,9 +574,9 @@ test('cleaning up takes a branch that is as it was before the merge queue rebase
 /** What `pr clean flak` says in a clone whose branch is still at the commit before the merge queue rebased it, if the PR's stamps moved to `stampedAt`. */
 async function cleaned(t: TestContext, stampedAt: 'merged' | 'other') {
   const { root, merged: before } = mergedBranch(t),
-    after = git(root, 'rev-parse', 'main');
-  git(root, 'update-ref', 'refs/pull/7/head', after);
-  git(root, 'remote', 'add', 'origin', root);
+    after = gitIn(root, 'rev-parse', 'main');
+  gitIn(root, 'update-ref', 'refs/pull/7/head', after);
+  gitIn(root, 'remote', 'add', 'origin', root);
   const at = stampedAt === 'merged' ? after : HEAD,
     body = `**Reviewed** at ${at}: fine (Done at ${before.slice(0, 7)}; since then the merge queue brought in main, up to 1234567.)`;
   const answer = (args: string[]) =>
@@ -616,13 +602,13 @@ test('cleaning up is refused for the main checkout', (t) => mergedBranch(t).asse
 
 test("cleaning up is refused while another worktree is inside the branch's", (t) => {
   const { tree, assertRefused } = mergedBranch(t);
-  git(tree, 'worktree', 'add', '-q', '-b', 'inner', path.join(tree, 'inner'));
+  gitIn(tree, 'worktree', 'add', '-q', '-b', 'inner', path.join(tree, 'inner'));
   assertRefused(/Another worktree is inside it/);
 });
 
 test('cleaning up a locked worktree is refused before anything is touched', async (t) => {
   const { root, tree, server, assertRefused } = await withServers(t);
-  git(root, 'worktree', 'lock', tree);
+  gitIn(root, 'worktree', 'lock', tree);
   assertRefused(/is locked \(git worktree lock\)/);
   assert.equal(server.signalCode, null, 'its server runs on');
 });
@@ -643,7 +629,7 @@ test('cleaning up removes the worktree and the local branch', (t) => {
   const { root, tree, merged } = mergedBranch(t);
   cleanUp(root, 'flak', merged);
   assert.ok(!existsSync(tree));
-  assert.equal(git(root, 'branch', '--list', 'flak'), '');
+  assert.equal(gitIn(root, 'branch', '--list', 'flak'), '');
 });
 
 test('cleaning up a second time finds nothing left to do', (t) => {
@@ -657,9 +643,9 @@ function folderGone(t: TestContext) {
   const repository = mergedBranch(t),
     { root, tree, merged } = repository;
   cleanUp(root, 'flak', merged);
-  git(root, 'worktree', 'add', '-q', '-b', 'gone', tree);
+  gitIn(root, 'worktree', 'add', '-q', '-b', 'gone', tree);
   rmSync(tree, { recursive: true });
-  git(root, 'worktree', 'add', '-q', '--detach', `${tree}2`, 'gone');
+  gitIn(root, 'worktree', 'add', '-q', '--detach', `${tree}2`, 'gone');
   return repository;
 }
 

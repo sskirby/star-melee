@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { MIGRATIONS, CONFIG_VERSION, migrateTweaks } from '../../../src/config/migrations.ts';
 import type { Json } from '../../../src/config/types.ts';
-import { assertInOrder, assertWarns, loadTweaked } from './tweaks.set-up.ts';
+import { assertWarns, loadTweaked } from './tweaks.set-up.ts';
+import { assertSays } from '../../support/says.ts';
 
 const migrateRoasts = () =>
   migrateTweaks({ 'config/game.json': { roasts: { minSpeed: 300, asteroid: ['Oops, {ship}.'] } } }, 1);
@@ -17,7 +18,7 @@ test('migration 2: an absolute roasts.minSpeed is dropped, and the rest of the j
 test('migration 2: the player is told what to set in place of roasts.minSpeed', () => {
   const { warnings } = migrateRoasts();
   assert.equal(warnings.length, 1);
-  assertInOrder(warnings[0], 'roasts.minSpeed in config/game.json: ', 'jokes.topSpeedFraction');
+  assertSays(warnings[0], 'roasts.minSpeed in config/game.json: ', 'jokes.topSpeedFraction');
 });
 
 test('migration 2: a tweak of roasts.minSpeed alone leaves nothing', () => {
@@ -50,7 +51,7 @@ test('migration 4: an exact asteroids.count becomes a range of it', () => {
 test("migration 4: the scattered layout's orbitalFraction has nowhere to go, and is dropped with a warning", () => {
   const r = fromThree({ asteroids: { orbitalFraction: [0.5, 1] } });
   assert.deepEqual(r.files, {});
-  assertInOrder(r.warnings[0], 'asteroids.orbitalFraction ', 'belt');
+  assertSays(r.warnings[0], 'asteroids.orbitalFraction ', 'belt');
 });
 
 test('migration 4: a deleted variety.asteroidCount does not delete asteroids.count', () => {

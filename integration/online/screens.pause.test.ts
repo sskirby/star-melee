@@ -13,12 +13,12 @@ import {
   type Joined,
   dueling,
   SEATS,
-  addWatcher,
   justPaused,
   hostWins,
   alone,
   byTouch,
 } from './screens.set-up.ts';
+import { addWatcher } from '../../unit/src/online/online-room.ts';
 
 /** The same with How to play opened at once, and the pause now at the host. */
 async function readingAsPauseArrives() {

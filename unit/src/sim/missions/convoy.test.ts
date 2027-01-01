@@ -9,20 +9,31 @@ import { damageTransport, underWay } from '../../../../src/sim/missions/convoy.t
 import { together } from '../../../../src/sim/world/turns.ts';
 import { structures } from '../../../../src/sim/world/bodies.ts';
 import { goOff } from '../../../../src/sim/projectile/bomb.ts';
-import { byId, crewLost, eventsOf, put, run, seated, unhurt, until, useAgain, weightless } from '../arena.ts';
+import {
+  byId,
+  crewLost,
+  eventsOf,
+  put,
+  run,
+  seated,
+  unhurt,
+  until,
+  useAgain,
+  weightless,
+  playOut,
+  lose,
+} from '../arena.ts';
 import { near, readJson } from '../../../support/helpers.ts';
 import type { Point } from '../../../../src/sim/space/motion.ts';
 import type { Ship } from '../../../../src/sim/world/entities.ts';
 import type { ShipConfig } from '../../../../src/config/types.ts';
 import { radians } from '../../../../src/maths/angles.ts';
-import { battle, beat, firstIn } from './convoy.set-up.ts';
-import { playOut } from './hold-out.set-up.ts';
+import { battle, firstIn, stop } from './convoy.set-up.ts';
 
 const loaded = loadConfig(readJson),
   campaign = campaignRules(loaded);
 const B = byId('chrome_raider'),
   spec = campaign.convoys;
-const stop = (w: Fight) => damageTransport(w, w.transports[0], 1e6);
 /** The first transport is about to get away. */
 const atExit = (w: Fight) => {
   w.transports[0].gone = w.convoys[0].length;
@@ -238,7 +249,7 @@ test("homing shots go for the nearest of the enemy's ships and transports", () =
 function unescorted(): Fight {
   const w = battle();
   run(w, 1);
-  beat(w, 2);
+  lose(w, 2);
   playOut(w);
   return w;
 }
@@ -279,7 +290,7 @@ for (const [stopped, caught, winner, won] of [
 
   test(`a fight in which the escort has left ${won}`, () => {
     const w = convoyGone(stopped);
-    beat(w, 0, 1); // (nothing is lost in the last moments)
+    lose(w, 0, 1); // (nothing is lost in the last moments)
     playOut(w);
     assert.deepEqual([w.over, w.winner, w.ships[0].alive], [true, winner, true]);
   });
@@ -288,7 +299,7 @@ for (const [stopped, caught, winner, won] of [
 test('once nobody is left to stop them the escort has won, with transports still to come', () => {
   const w = firstIn(3, { spec: { ...spec, every: 1 } });
   stop(w);
-  beat(w, 0, 1);
+  lose(w, 0, 1);
   playOut(w);
   assert.deepEqual([w.over, w.held, w.winner], [true, false, 1]);
   assert.equal(w.convoys[0].sent, 1, 'and no more come in');

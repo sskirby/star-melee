@@ -3,12 +3,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame } from '../support/bare-game.ts';
 import { browser, meet, Room } from '../../unit/src/online/room.ts';
-import { backAgain } from '../../unit/src/online/online-room.ts';
+import { backAgain, addWatcher } from '../../unit/src/online/online-room.ts';
 import { SPECTATOR } from '../../src/online/protocol.ts';
 import type { FakeGame } from '../../unit/src/online/fakes/game.ts';
 import type { Game } from '../../src/app/main.ts';
 import type { TweakFiles } from '../../src/config/types.ts';
-import { addWatcher } from './screens.set-up.ts';
 
 for (const [me, who] of [
   [0, 'the host'],

@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { gitIn, AS_NOBODY } from './git.ts';
 
 export const DAY = 24 * 60 * 60 * 1000;
 /** When the first of its commits was made. */
@@ -12,31 +13,14 @@ export const START = Date.UTC(2026, 11, 23);
 /** A repository to stand in for ours, with a commit each day from `START` on. */
 export const repo = mkdtempSync(path.join(os.tmpdir(), 'star-releases-'));
 after(() => rmSync(repo, { recursive: true, force: true }));
-export const git = (...args: string[]) =>
-  execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...args], {
-    cwd: repo,
-    encoding: 'utf8',
-    stdio: ['ignore', 'pipe', 'pipe'],
-  }).trim();
+export const git = (...args: string[]) => gitIn(repo, ...args);
 function commit(day: number, message: string): string {
   git('add', '-A');
   const date = new Date(START + day * DAY).toISOString();
-  execFileSync(
-    'git',
-    [
-      '-c',
-      'user.name=t',
-      '-c',
-      'user.email=t@example.com',
-      '-c',
-      'commit.gpgsign=false',
-      'commit',
-      '-qm',
-      message,
-      '--allow-empty',
-    ],
-    { cwd: repo, env: { ...process.env, GIT_COMMITTER_DATE: date, GIT_AUTHOR_DATE: date } },
-  );
+  execFileSync('git', [...AS_NOBODY, 'commit', '-qm', message, '--allow-empty'], {
+    cwd: repo,
+    env: { ...process.env, GIT_COMMITTER_DATE: date, GIT_AUTHOR_DATE: date },
+  });
   return git('rev-parse', 'HEAD');
 }
 git('init', '-q', '-b', 'main');

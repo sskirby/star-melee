@@ -14,6 +14,7 @@ import {
   watchedDuel,
   watchedRoom,
   withToken,
+  addWatcher,
 } from './online-room.ts';
 
 /** The wins of each player and the draws, as every screen has them. */
@@ -65,8 +66,7 @@ test('a match that the guest was lost from for a while counts once', async () =>
 
 test('whoever comes to watch on the result screen counts that match once too', async () => {
   const r = await twoMatchesOver();
-  r.watch(await browser());
-  r.settle();
+  await addWatcher(r);
   assert.deepEqual(score(r), Array(5).fill([2, 0, 0]));
 });
 
@@ -113,8 +113,7 @@ function takesName(r: Room, g: FakeGame, name: string): void {
 async function namedRoom(): Promise<Room> {
   const r = await room();
   takesName(r, r.host, 'Ann');
-  r.watch(await browser());
-  r.settle();
+  await addWatcher(r);
   takesName(r, r.guest, 'Bob');
   return r;
 }
@@ -123,8 +122,7 @@ async function namedMatch(): Promise<Room> {
   const r = await namedRoom();
   r.ready();
   r.run(30);
-  r.watch(await browser());
-  r.settle();
+  await addWatcher(r);
   return r;
 }
 
@@ -190,8 +188,7 @@ test('what is no name counts as no name', async () => {
 async function bobLeft(): Promise<Room> {
   const r = await duelUnderway();
   takesName(r, r.guest, 'Bob');
-  r.watch(await browser());
-  r.settle();
+  await addWatcher(r);
   finish(r);
   r.guest.leaveOnline();
   r.settle();
@@ -255,8 +252,7 @@ for (const [does, now, change] of [
   test(`spectators know a host who ${does} while its room waits for the next guest by the name it has now`, async () => {
     const r = await room();
     takesName(r, r.host, 'Ann');
-    r.watch(await browser());
-    r.settle();
+    await addWatcher(r);
     r.guest.leaveOnline();
     r.watch(await browser()); // it has yet to say that it watches
     r.settle();

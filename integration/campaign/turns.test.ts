@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import { openGame, type BareGame } from '../support/bare-game.ts';
 import { hexDistance, hexesOf } from '../../src/maths/hex.ts';
 import { arkAt as arkOn } from '../../unit/src/campaign/ark.set-up.ts';
-import { arkAt, assertStarts, campaign, haveMoved, holdEnter, seeAll } from '../support/campaign-game.ts';
+import { arkAt, campaign, haveMoved, holdEnter, seeAll } from '../support/campaign-game.ts';
+import { placeOf } from '../../unit/src/campaign/state.set-up.ts';
 
 test('the keys and the arrows move over the map', async () => {
   const { p, c } = await campaign(),
@@ -199,7 +200,7 @@ async function byAPlanetAndAMine() {
   const { p, c } = await campaign(),
     planet = arkAt(p, c, 'planet');
   const mine = {
-    ...c.state.places.find((x) => x.kind === 'mine')!,
+    ...placeOf(c, 'mine'),
     row: planet.row,
     col: planet.col + (planet.col ? -1 : 1),
   };
@@ -384,7 +385,7 @@ async function walledInByStars() {
 
 test('a way through a black hole is a move that is left to make', async () => {
   const p = await walledInByStars();
-  assertStarts(p, 'map-through', 'Go back through');
+  p.assertStarts('map-through', 'Go back through');
   assert.equal(p.text('map-end'), 'End turn (hold Enter)');
 });
 

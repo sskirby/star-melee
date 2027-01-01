@@ -3,13 +3,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { type QuestState } from '../../../src/campaign/quests.ts';
 import { reload } from './state.set-up.ts';
-import { guards, on, onCard, reloadWith, shipped, step, written } from './quests.set-up.ts';
-
-/** The last duel was taken on. */
-const duel = () => on('last-duel', { ship: 'kharr_raptor' });
+import { guards, onCard, shipped, step, written, lastDuel } from './quests.set-up.ts';
 
 test('a kept campaign with a quest loads as it was', () => {
-  const { c } = duel();
+  const { c } = lastDuel();
   assert.deepEqual(reload(c)!.state, c.state);
 });
 
@@ -29,8 +26,8 @@ for (const nonsense of [
   { lent: { id: 'iron_swarm', crew: 3, back: 4 } },
 ]) {
   test(`a kept quest with ${written(nonsense)} is refused`, () => {
-    const { c, q } = duel();
-    assert.equal(reloadWith(c, { quests: [{ ...q, ...nonsense }] }), null);
+    const { c, q } = lastDuel();
+    assert.equal(reload(c, { quests: [{ ...q, ...nonsense }] }), null);
   });
 }
 
@@ -43,15 +40,15 @@ for (const [what, over] of [
   ['a battle of an unknown quest', () => ({ battle: { quest: 'nothing' } })],
 ] as const) {
   test(`a kept campaign with ${what} is refused`, () => {
-    const { c, q } = duel();
-    assert.equal(reloadWith(c, over(q)), null);
+    const { c, q } = lastDuel();
+    assert.equal(reload(c, over(q)), null);
   });
 }
 
 for (const over of [{ weak: 0 }, { weak: 2 }, { quest: { id: 'lifeboat' } }]) {
   test(`a kept campaign with a place that has ${written(over)} is refused`, () => {
-    const { c } = duel();
-    assert.equal(reloadWith(c, { places: [{ ...c.state.places[0], ...over }] }), null);
+    const { c } = lastDuel();
+    assert.equal(reload(c, { places: [{ ...c.state.places[0], ...over }] }), null);
   });
 }
 

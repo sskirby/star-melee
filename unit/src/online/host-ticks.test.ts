@@ -7,12 +7,12 @@ import { KeyTiming, HostTicks, inputDelayFor } from '../../../src/online/host-ti
 import { packInput, unpackInput } from '../../../src/replay/packed-input.ts';
 import { SPECTATOR } from '../../../src/online/protocol.ts';
 import { saveWorld, loadWorld, hashWorld } from '../../../src/sim/netstate.ts';
-import { readJson, randomInputs } from '../../support/helpers.ts';
+import { readJson, randomInputs, wire } from '../../support/helpers.ts';
 import { makeRng } from '../../../src/maths/util.ts';
 import { headingOff, steerToward } from '../../../src/settings/touch.ts';
 import { normAngle, turnIn } from '../../../src/maths/angles.ts';
 import type { NetMessage } from '../../../src/online/protocol.ts';
-import { NO_KEYS, keys, THRUST, LEFT, FIRE, PAUSE, RESUME, wire, untilItWaits } from './host-ticks.set-up.ts';
+import { NO_KEYS, keys, THRUST, LEFT, FIRE, PAUSE, RESUME, untilItWaits } from './host-ticks.set-up.ts';
 import type { Input } from '../../../src/config/types.ts';
 
 const { game, ships } = loadConfig(readJson);

@@ -9,6 +9,7 @@ import {
   press,
   tick,
   waitForGame,
+  scrollTo,
 } from '../support/fixtures.ts';
 import { plainPictures } from '../support/fakes/painter.ts';
 import type { Page } from '@playwright/test';
@@ -389,11 +390,6 @@ const inStrip = (page: Page) =>
     };
   });
 
-const scrollHowToPlay = (page: Page, top: number) =>
-  screen(page).evaluate((el, top) => {
-    el.scrollTop = top;
-  }, top);
-
 /** Where the lowest of its sections ends. */
 const endOfTheText = (page: Page) =>
   screen(page)
@@ -418,7 +414,7 @@ test('where it scrolls, no text shows under or around the way back, nor does the
     ]) {
       await page.setViewportSize({ width, height });
       for (const top of [0, 9999]) {
-        await scrollHowToPlay(page, top);
+        await scrollTo(screen(page), top);
         const at = `${width}x${height}, ${online ? 'online' : 'offline'}, scrolled to ${top}`;
         await expect.poll(() => inStrip(page), at).toEqual({ reaches: true, filled: true });
         const button = (await page.locator('#btn-how-close').boundingBox())!;

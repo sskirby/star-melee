@@ -3,7 +3,7 @@
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { inALine, readJson } from '../../unit/support/helpers.ts';
-import { openGame, words, type BareGame } from '../support/bare-game.ts';
+import { openGame, words, type BareGame, paused } from '../support/bare-game.ts';
 import { campaign, inPlanetBattle } from '../support/campaign-game.ts';
 import { browser, meet } from '../../unit/src/online/room.ts';
 import { destroy } from '../../unit/src/sim/arena.ts';
@@ -508,10 +508,6 @@ async function duel(humans = [true, true]) {
   p.game.startMatch({ ships: [a, b], humans, seed: 1 });
   return p;
 }
-const pauseAndResume = (p: BareGame) => {
-  p.press('Escape');
-  p.press('Escape');
-};
 
 test('a duel counts down for both its players, and the world stands still until the Go', async () => {
   assertCountsDown(await duel());
@@ -520,7 +516,7 @@ test('a duel counts down for both its players, and the world stands still until 
 test('a fight counts down again after a pause', async () => {
   const p = await duel();
   p.tick(240); // (past the first countdown)
-  pauseAndResume(p);
+  p.pauseAndGoOn();
   assert.ok(p.game.world!.time > 0);
   assertCountsDown(p);
 });
@@ -568,7 +564,7 @@ for (const me of [0, 1]) {
   test(`player ${me + 1} against the computer is counted in alone again after a pause`, async () => {
     const p = await alone();
     p.tick(240);
-    pauseAndResume(p);
+    p.pauseAndGoOn();
     assertCountsDown(p, [me]);
   });
 }
@@ -580,7 +576,7 @@ test('a duel of two computers starts at once', async () => {
 test('a duel of two computers goes on at once after a pause', async () => {
   const p = await duel([false, false]);
   p.tick(2);
-  pauseAndResume(p);
+  p.pauseAndGoOn();
   assertFliesAtOnce(p);
 });
 
@@ -824,13 +820,6 @@ test('fire held between two fights still fires as the next one starts', async ()
   assert.ok(game.world!.projectiles.some((shot) => shot.owner === game.world!.ships[0]));
 });
 
-/** A duel, paused. */
-async function paused() {
-  const p = await openGame();
-  p.game.startMatch({ seed: 1 });
-  p.press('Escape');
-  return p;
-}
 /** The same with How to play opened from there, by somebody new to the game. */
 async function reading() {
   const p = await paused();

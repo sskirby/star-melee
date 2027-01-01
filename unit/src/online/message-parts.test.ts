@@ -9,12 +9,10 @@ import { hashWorld, saveWorld } from '../../../src/sim/netstate.ts';
 import { Fight } from '../../../src/sim/fight.ts';
 import type { Peer as PeerType } from 'peerjs';
 import type { NetMessage } from '../../../src/online/protocol.ts';
-import { readJson, randomInputs } from '../../support/helpers.ts';
+import { readJson, randomInputs, wire } from '../../support/helpers.ts';
 import { config, byId } from '../sim/arena.ts';
 import { FakeConn, FakePeer, channelOn } from './fakes/peerjs.ts';
 
-/** What the other side reads of what was sent: a copy, by way of JSON. */
-const wire = (m: unknown): unknown => JSON.parse(JSON.stringify(m));
 const bytes = (m: unknown) => new TextEncoder().encode(JSON.stringify(m)).byteLength;
 const joinAll = (parts: unknown[], joiner = new PartJoiner()) =>
   parts.map((p) => joiner.take(wire(p))).filter((m) => m !== undefined);

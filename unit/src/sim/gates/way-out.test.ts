@@ -9,10 +9,9 @@ import type { Point } from '../../../../src/sim/space/motion.ts';
 import type { Ship } from '../../../../src/sim/world/entities.ts';
 import type { ShipConfig } from '../../../../src/config/types.ts';
 import type { Fight } from '../../../../src/sim/fight.ts';
-import { byId, calm, destroy, eventsOf, run } from '../arena.ts';
+import { byId, calm, destroy, eventsOf, run, playOut } from '../arena.ts';
 import { near, readJson } from '../../../support/helpers.ts';
 import { battle, into, openWayOut, oneAway, fightLeft, nextArriving, calledOff } from './way-out.set-up.ts';
-import { playOut } from '../missions/hold-out.set-up.ts';
 
 const loaded = loadConfig(readJson),
   { ships, game } = loaded,

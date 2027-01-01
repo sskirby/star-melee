@@ -13,7 +13,7 @@ import type { Fight } from '../../../src/sim/fight.ts';
 import type { SimEvent } from '../../../src/sim/world/entities.ts';
 import type { FakeGame } from './fakes/game.ts';
 import { speedOf } from '../../../src/sim/space/motion.ts';
-import { onNextStep } from './steps.set-up.ts';
+import { onNextStep, whereShipsAre } from './steps.set-up.ts';
 import { keys } from './host-ticks.set-up.ts';
 
 const WAY = 0.075; // seconds one way
@@ -67,7 +67,6 @@ function loseShip(r: Room, i: number): void {
 function loadAnew(world: Fight): void {
   world.loads++;
 }
-const places = (w: Fight) => w.ships.map((s) => [s.x, s.y, s.angle, s.energy]);
 /** Notes where the guess had the ships at each tick, and has `check` compare with the truth once it gets there. */
 function compare(r: Room<FakeGame, FakeGame>, check: (guess: number[][], truth: number[][], t: number) => void) {
   const { ahead, hostTicks } = r.guest.online!,
@@ -76,10 +75,10 @@ function compare(r: Room<FakeGame, FakeGame>, check: (guess: number[][], truth: 
   hostTicks!.onTick = (t, a, b) => {
     was?.(t, a, b);
     const g = at.get(t);
-    if (g) check(g, places(hostTicks!.world), t);
+    if (g) check(g, whereShipsAre(hostTicks!.world), t);
   };
   return () => {
-    at.set(ahead!.tick, places(ahead!.world));
+    at.set(ahead!.tick, whereShipsAre(ahead!.world));
   };
 }
 

@@ -8,7 +8,6 @@ import { forThese, NO_TALLY, withResult } from '../../src/match/tally.ts';
 import {
   KEPT,
   arkAt,
-  assertStarts,
   campaign,
   giveUp,
   lose,
@@ -33,7 +32,7 @@ async function backOnTheMenu(): Promise<BareGame> {
 test('the menu offers a new campaign, with no players to pick anything', async () => {
   const p = await openGame();
   p.game.setMode('campaign');
-  assertStarts(p, 'campaign-panel', 'A new campaign');
+  p.assertStarts('campaign-panel', 'A new campaign');
   assert.equal(p.text('btn-fight'), 'Set off (Enter)');
   assert.equal(p.all('data-player').length, 0);
 });
@@ -70,7 +69,7 @@ test('Esc on the map goes to the menu', async () => {
 
 test('the menu tells how the campaign under way stands', async () => {
   const p = await backOnTheMenu();
-  assertStarts(p, 'campaign-panel', 'Your campaignTurn 1. 3 ships, 25 metal, 60 crew, 0 places held. Alarm 0 of 20.');
+  p.assertStarts('campaign-panel', 'Your campaignTurn 1. 3 ships, 25 metal, 60 crew, 0 places held. Alarm 0 of 20.');
   assert.equal(p.text('btn-fight'), 'Continue (Enter)');
 });
 
@@ -129,7 +128,7 @@ async function arkLost() {
 
 test('an ark with no ship left that the flagship catches is lost without a battle', async () => {
   const { p } = await arkLost();
-  assertStarts(p, 'over', 'The ark is lostThe flagship finished it.');
+  p.assertStarts('over', 'The ark is lostThe flagship finished it.');
   assert.doesNotMatch(p.text('over'), /Your fleet|Watch replay/);
   assert.equal(p.game.world, null);
   p.tick(60);
@@ -253,7 +252,7 @@ test('holding "Give it up" ends the campaign, and the menu offers the ways to se
   game.campaign.onMap((x) => x.endTurn());
   giveUp(p);
   assert.equal(game.overlay, 'menu');
-  assertStarts(p, 'campaign-panel', 'A new campaign');
+  p.assertStarts('campaign-panel', 'A new campaign');
   assert.equal((await reopened()).game.campaign.kept, null);
   pressWhenReady(p);
   assert.notEqual(p.game.campaign.run?.state.seed, c.state.seed);

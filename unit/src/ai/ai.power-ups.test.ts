@@ -9,7 +9,7 @@ import { Fight } from '../../../src/sim/fight.ts';
 import { ability } from '../../support/helpers.ts';
 import { radians } from '../../../src/maths/angles.ts';
 import type { PowerUpKind } from '../../../src/config/types.ts';
-import { withPowerUps } from '../sim/hazards/power-up.set-up.ts';
+import { withPowerUps, kindWith } from '../sim/hazards/power-up.set-up.ts';
 
 test('no pilot goes after a power-up that hangs on a claw', () => {
   const { w, s, t, claw } = thrown();
@@ -22,8 +22,6 @@ test('no pilot goes after a power-up that hangs on a claw', () => {
 });
 
 const cfg = config.powerUps;
-/** The shipped kind that has this effect. */
-const kind = (effect: keyof PowerUpKind): PowerUpKind => cfg.kinds.find((k) => k[effect])!;
 
 type Change = (w: Fight) => void;
 
@@ -38,9 +36,9 @@ function pilotBy(what: PowerUpKind, change: Change = () => {}) {
   return new AIPilot(w, s).think();
 }
 
-const damageBoost = kind('damageMultiplier'),
-  energy: PowerUpKind = { ...kind('energyShare'), seconds: undefined },
-  crew = kind('crewShare');
+const damageBoost = kindWith('damageMultiplier'),
+  energy: PowerUpKind = { ...kindWith('energyShare'), seconds: undefined },
+  crew = kindWith('crewShare');
 
 const chargingBeam: Change = (w) => {
   const ab = ability(byId('dawnstar_battleship'), 'secondary', 'beam');

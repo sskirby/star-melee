@@ -14,6 +14,9 @@ import {
   tick,
   tickUntil,
   waitForGame,
+  column,
+  drawn,
+  scrollTo,
 } from '../support/fixtures.ts';
 import { plainPictures } from '../support/fakes/painter.ts';
 import type { Locator, Page } from '@playwright/test';
@@ -30,7 +33,6 @@ const ship = (page: Page, i: number) =>
   }, i);
 const choose = (page: Page, ...ids: string[]) =>
   page.evaluate((ids) => ids.forEach((id, i) => window.starMelee.choose(i, id)), ids);
-const column = (page: Page, i: number) => page.locator('#players .player').nth(i);
 const card = (page: Page, i: number) => page.locator(`.picked-sheet.p${i}`);
 const row = (page: Page, i: number, id: string) => column(page, i).locator(`.ships li[data-id="${id}"]`);
 const listed = (page: Page, i: number) =>
@@ -536,11 +538,6 @@ const cardAndColumnTops = (page: Page) =>
     ['.picked-sheet.p0', '.player'].map((sel) => Math.round(document.querySelector(sel)!.getBoundingClientRect().top)),
   );
 
-const scrollMenu = (page: Page, top: number) =>
-  page.locator('#menu').evaluate((el, top) => {
-    el.scrollTop = top;
-  }, top);
-
 test('the cards keep to their columns as the window changes and the menu scrolls, and sorting does not scroll it', async ({
   page,
 }) => {
@@ -553,12 +550,12 @@ test('the cards keep to their columns as the window changes and the menu scrolls
   await expect.poll(gaps).toEqual([12, 12]);
   await page.setViewportSize({ width: 1500, height: 450 });
   await choose(page, 'iron_swarm', 'iron_swarm');
-  await scrollMenu(page, 0);
+  await scrollTo(page.locator('#menu'), 0);
   await page.evaluate(() => window.starMelee.setSort(0, 'name'));
   expect(await page.locator('#menu').evaluate((el) => el.scrollTop)).toBe(0);
   const before = await tops();
-  await scrollMenu(page, 1000);
-  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  await scrollTo(page.locator('#menu'), 1000);
+  await drawn(page);
   expect(await tops()).not.toEqual(before);
   const [sheet, player] = await tops();
   await page.evaluate(() => window.starMelee.render());

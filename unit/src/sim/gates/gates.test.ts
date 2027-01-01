@@ -11,13 +11,12 @@ import { normAngle, radians } from '../../../../src/maths/angles.ts';
 import { courseOf, speedOf } from '../../../../src/sim/space/motion.ts';
 import type { Point } from '../../../../src/sim/space/motion.ts';
 import type { Ship } from '../../../../src/sim/world/entities.ts';
-import { ability, near } from '../../../support/helpers.ts';
-import { byId, calm, config, eventsOf, put, run, sendWorld, ships, until, weightless, seated } from '../arena.ts';
-import { four, lose, MARLIN, RAIDER, TALON } from './gates.set-up.ts';
+import { ability, near, wire } from '../../../support/helpers.ts';
+import { byId, calm, config, eventsOf, put, run, sendWorld, ships, until, weightless, seated, lose } from '../arena.ts';
+import { four, MARLIN, RAIDER, TALON } from './gates.set-up.ts';
 import { open as openSingularity } from '../field/singularity.set-up.ts';
 
 const { waitSeconds, openSeconds, topSpeedFraction, guardSeconds } = config.match.gate;
-const copy = (state: WorldState): WorldState => JSON.parse(JSON.stringify(state));
 
 /** Plays on until the next ship in this seat has come through its gate, with no keys pressed. Returns that ship. */
 function arrival(w: Fight, seat: number): Ship {
@@ -453,7 +452,7 @@ function savedWithAGate() {
   run(w, waitSeconds - 0.5);
   const saved = saveWorld(w);
   return (change: (s: WorldState) => void) => {
-    const s = copy(saved);
+    const s = wire(saved);
     change(s);
     loadWorld(four(), s);
   };

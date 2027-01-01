@@ -2,7 +2,7 @@
 import { Fight } from '../../../../src/sim/fight.ts';
 import type { WorldOptions } from '../../../../src/sim/world/world.ts';
 import type { GameConfig, ShipConfig } from '../../../../src/config/types.ts';
-import { byId, destroy, weightless, seated } from '../arena.ts';
+import { byId, weightless, seated } from '../arena.ts';
 
 export const RAIDER = byId('chrome_raider'),
   MARLIN = byId('red_marlin'),
@@ -16,5 +16,3 @@ export function four(
 ) {
   return new Fight(rules, seated([TALON, RAIDER, TALON, RAIDER], { reserves, sides }), { seed: 3, ...options });
 }
-/** The ship in this seat is shot down. */
-export const lose = (w: Fight, seat: number) => destroy(w, w.ships[seat]);

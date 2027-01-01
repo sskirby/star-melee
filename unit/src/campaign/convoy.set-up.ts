@@ -8,6 +8,7 @@ import { readJson } from '../../support/helpers.ts';
 import { arkAt } from './ark.set-up.ts';
 import { endBattle } from './battle-end.set-up.ts';
 import { wellEquipped } from './equipped.ts';
+import { onlyPlace } from './state.set-up.ts';
 
 const loaded = loadConfig(readJson),
   { ships } = loaded,
@@ -18,11 +19,7 @@ const A = byId('iron_swarm'),
 
 /** A campaign with the ark at a convoy that these ships escort. */
 export function there(guards = [A.id, C.id], change: (rules: CampaignRules) => void = () => {}): Campaign {
-  const rules: CampaignRules = {
-    ...structuredClone(campaign),
-    terrain: [],
-    places: [{ ...structuredClone(kind), count: 1 }],
-  };
+  const rules = onlyPlace(campaign, 'convoy');
   change(rules);
   const c = wellEquipped(Campaign.start(rules, ships, 1)),
     [p] = c.state.places;

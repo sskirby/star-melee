@@ -24,11 +24,12 @@ import {
   weightless,
   sendWorld,
   stillRock,
+  standStill,
 } from '../arena.ts';
 import { ability, near, readJson } from '../../../support/helpers.ts';
 import type { Platform, Projectile, Ship } from '../../../../src/sim/world/entities.ts';
 import type { BeamAbility, ChannelAbility, Input, ShipConfig, Slot } from '../../../../src/config/types.ts';
-import { guarded, holdShips } from './platform.set-up.ts';
+import { guarded } from './platform.set-up.ts';
 
 const loaded = loadConfig(readJson),
   { ships } = loaded,
@@ -45,7 +46,7 @@ function faceFrom(ship: Ship, p: Platform, away: number): void {
 function keepFiring(w: Fight, s: Ship, seconds: number, keys: (step: number) => Partial<Input>[], done = () => false) {
   for (let i = 0; i < seconds / w.dt && !done(); i++) {
     s.energy = s.cfg.energy.max;
-    holdShips(w, w.dt, keys(i));
+    standStill(w, w.dt, keys(i));
   }
 }
 
@@ -126,30 +127,30 @@ test('a platform starts where it was drawn when there are rocks all round', () =
 /** A platform and the ship it aims at, the moment after it has fired. */
 function justFired() {
   const one = guarded();
-  holdShips(one.w, shipped.aimSeconds + 0.1);
+  standStill(one.w, shipped.aimSeconds + 0.1);
   return one;
 }
 
 test('a platform draws its line for a while before it fires', () => {
   const { w, s, p } = guarded();
-  holdShips(w, shipped.aimSeconds - 0.1);
+  standStill(w, shipped.aimSeconds - 0.1);
   assert.ok(p.aim > 0);
   assert.equal(crewLost(s), 0, 'only a warning yet');
 });
 
 test('a platform fires once it has aimed', () => {
   const { w, s, p } = guarded();
-  holdShips(w, shipped.aimSeconds - 0.1);
-  holdShips(w, 0.2);
+  standStill(w, shipped.aimSeconds - 0.1);
+  standStill(w, 0.2);
   assert.equal(crewLost(s), shipped.damage);
   assert.equal(p.aim, 0);
 });
 
 test('a platform rests after it has fired, and then aims again', () => {
   const { w, p } = justFired();
-  holdShips(w, shipped.restSeconds - 0.3);
+  standStill(w, shipped.restSeconds - 0.3);
   assert.equal(p.aim, 0, 'it rests');
-  holdShips(w, 0.5);
+  standStill(w, 0.5);
   assert.ok(p.aim > 0, 'and aims again');
 });
 
@@ -163,7 +164,7 @@ function flyAside(w: Fight, s: Ship, seconds: number): void {
 
 test('a ship that flies out of the line is missed, as the gun turns slowly while it aims', () => {
   const { w, s, p } = guarded();
-  holdShips(w, 0.1);
+  standStill(w, 0.1);
   assert.ok(p.aim > 0);
   flyAside(w, s, shipped.aimSeconds + 0.1);
   assert.equal(p.aim, 0);
@@ -189,7 +190,7 @@ const UNSEEN: Record<string, () => ReturnType<typeof guarded>> = {
 for (const [how, hidden] of Object.entries(UNSEEN))
   test(`a platform waits while its enemy is ${how}`, () => {
     const { w, s, p } = hidden();
-    holdShips(w, 2);
+    standStill(w, 2);
     assert.equal(p.aim, 0);
     assert.equal(crewLost(s), 0);
   });
@@ -198,7 +199,7 @@ test('its beam goes by the ships of its own side, and stops at the first thing i
   const { w, s, t, p } = guarded();
   t.x = p.x + 200;
   t.y = p.y;
-  holdShips(w, shipped.aimSeconds + 0.1);
+  standStill(w, shipped.aimSeconds + 0.1);
   assert.deepEqual([crewLost(s), crewLost(t)], [shipped.damage, 0]);
 });
 
@@ -294,7 +295,7 @@ for (const [what, id] of [
     faceFrom(s, p, 200);
     w.useAbility(s, 'primary');
     const shots = w.projectiles.length;
-    holdShips(w, 3);
+    standStill(w, 3);
     assert.equal(p.maxHp - p.hp, shots * (ab.explode?.damage ?? ab.damage!));
   });
 
@@ -305,7 +306,7 @@ function bombPast(platformSide: number) {
   Object.assign(s, { x: p.x - 200, y: p.y + p.r + 150, angle: radians(0) });
   w.step([{ secondary: true }]);
   const bomb = w.projectiles.find((q) => q.look === 'nova')!;
-  holdShips(w, 1.6);
+  standStill(w, 1.6);
   return { bomb, hurt: p.maxHp - p.hp };
 }
 
@@ -328,7 +329,7 @@ test('a disc that touches a ship and a platform at once hurts each of them once'
   Object.assign(s, { x: p.x + 200, y: p.y + p.r, angle: radians(Math.PI) });
   w.useAbility(s, 'primary');
   const { damage: once } = s.cfg.primary as { damage: number };
-  holdShips(w, 3);
+  standStill(w, 3);
   assert.deepEqual([crewLost(t), p.maxHp - p.hp], [once, once]);
 });
 
@@ -367,7 +368,7 @@ test('point defense fires at a platform only when nothing else is in reach', () 
 function followShot(w: Fight, shot: Projectile, p: Platform): number {
   let least = Infinity;
   for (let i = 0; i < 2 / w.dt && shot.alive; i++) {
-    holdShips(w, w.dt);
+    standStill(w, w.dt);
     least = Math.min(least, shot.x - p.x);
   }
   return least;
@@ -403,7 +404,7 @@ test('a light wall hurts a platform', () => {
 test('a fight is won while platforms are left, and they stand down', () => {
   const { w, s, t, p } = guarded();
   destroy(w, t);
-  holdShips(w, 0.1);
+  standStill(w, 0.1);
   assert.equal(p.aim, 0);
   run(w, 5);
   assert.deepEqual([w.over, w.winner, w.platforms.length], [true, 0, 1]);
@@ -505,7 +506,7 @@ test('a drone bounces off a platform, and does it no harm', () => {
 /** Two circling platforms after half a second, and a second world that has loaded what theirs saved. */
 function copied() {
   const { w, p } = guarded({ count: 2, spec: { orbitSpeed: shipped.orbitSpeed } });
-  holdShips(w, 0.5);
+  standStill(w, 0.5);
   const copy = new Fight(weightless, [byId('iron_swarm'), byId('chrome_raider')], { seed: 2 });
   sendWorld(w, copy);
   return { w, p, copy };
@@ -542,7 +543,7 @@ test('a computer pilot behind the planet flies on, whatever line is drawn at it,
 function swinging() {
   const one = guarded();
   one.p.angle = radians(Math.PI / 2);
-  holdShips(one.w, 0.5);
+  standStill(one.w, 0.5);
   return one;
 }
 
@@ -554,17 +555,17 @@ test('the gun swings round to its target at its full turn rate', () => {
 test('a platform aims only once its gun points at the target', () => {
   const { w, p } = swinging();
   assert.equal(p.aim, 0, 'not there yet');
-  holdShips(w, 0.6);
+  standStill(w, 0.6);
   assert.ok(p.aim > 0);
 });
 
 test('while it aims, the gun follows its target more slowly', () => {
   const { w, s, p } = swinging();
-  holdShips(w, 0.6);
+  standStill(w, 0.6);
   assert.ok(p.aim > 0);
   put(s, p.x, p.y + 400);
   const from = p.angle;
-  holdShips(w, 0.3);
+  standStill(w, 0.3);
   near(p.angle - from, fromDegrees(shipped.aimTurnRate * 0.3), 0.02, 'turned');
 });
 
@@ -573,7 +574,7 @@ for (const above of [5, 200])
     const { w, s, p } = guarded();
     s.x = w.centralBody.r + s.r + above;
     p.angle = radians(Math.PI);
-    holdShips(w, shipped.aimSeconds + 0.1);
+    standStill(w, shipped.aimSeconds + 0.1);
     assert.equal(crewLost(s), shipped.damage);
   });
 
@@ -595,7 +596,7 @@ test('a beam that follows a target stays on a ship, though a platform is nearer'
 
 test('its beam starts at the gun, with a flash, wherever the ships are', () => {
   const { w, p } = guarded();
-  holdShips(w, shipped.aimSeconds + 0.1);
+  standStill(w, shipped.aimSeconds + 0.1);
   const beams = eventsOf(w, 'beam');
   assert.equal(beams.length, 1);
   const [e] = beams;

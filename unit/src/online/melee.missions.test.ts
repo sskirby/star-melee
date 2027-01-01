@@ -9,12 +9,11 @@ import { SKILLS } from '../../../src/config/skill.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { readJson } from '../../support/helpers.ts';
 import { lose, online, atTheKraken } from './missions.set-up.ts';
-import { all, ready, playToTheEnd, nothingSaved } from './melee.set-up.ts';
+import { all, ready, playToTheEnd, nothingSaved, sides } from './melee.set-up.ts';
 const loaded = loadConfig(readJson),
   {
     missions: { list },
   } = loaded;
-const sides = ({ seating }: MatchFlow) => seating.crowd.map((c) => c.side);
 /** Notes what each page's world is like after every step: what it was for this one at that step. */
 function hashesOf(r: Room): (g: MatchFlow, tick: number) => string | number {
   const seen = new Map(all(r).map((g) => [g as MatchFlow, new Map<number, string | number>()]));

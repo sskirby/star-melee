@@ -5,9 +5,9 @@ import { type Outcome } from '../../../src/campaign/campaign.ts';
 import { choose, lend, nothing, questsHere } from '../../../src/campaign/quests.ts';
 import { shipById } from '../../support/helpers.ts';
 import { arkAt } from './ark.set-up.ts';
-import { crews, endBattle } from './battle-end.set-up.ts';
-import { reload } from './state.set-up.ts';
-import { answerCall, ended, foesWith, on, onCard, placeOf, ships, start, step, win } from './quests.set-up.ts';
+import { crews, endBattle, foesWith } from './battle-end.set-up.ts';
+import { reload, placeOf, cameOfTurn } from './state.set-up.ts';
+import { answerCall, on, onCard, ships, start, step, win } from './quests.set-up.ts';
 
 /** The trojan freighter was taken on, about the guards of the mine. */
 function freighter() {
@@ -91,7 +91,7 @@ test('trojan freighter: then the guards of the place have half their crew', () =
 
 test('trojan freighter: that the guards are weak is kept', () => {
   const { c } = mineAttacked();
-  assert.equal(reload(c)!.state.places.find((p) => p.kind === 'mine')!.weak, 0.5);
+  assert.equal(placeOf(reload(c)!, 'mine').weak, 0.5);
 });
 
 test('trojan freighter: a place is weak no more once it is held', () => {
@@ -170,10 +170,10 @@ test('a ship can be lent before the last step, whose time goes on once it is bac
     ],
   });
   lend(c, q, 'chrome_raider');
-  ended(c);
-  ended(c);
-  assert.deepEqual(ended(c), { ...nothing(), quests: [{ id: 'own', how: 'next', back: 'chrome_raider' }] });
-  ended(c);
+  c.endTurn();
+  c.endTurn();
+  assert.deepEqual(cameOfTurn(c), { ...nothing(), quests: [{ id: 'own', how: 'next', back: 'chrome_raider' }] });
+  c.endTurn();
   assert.equal(choose(c, q, 0)?.metal, 1);
 });
 
@@ -189,7 +189,7 @@ test('only a place that can be held is weakened, whatever is on its hex by the e
   };
   c.state.places = [barracks];
   lend(c, q, 'chrome_raider');
-  ended(c);
-  ended(c);
-  assert.equal(ended(c)!.weakened, undefined);
+  c.endTurn();
+  c.endTurn();
+  assert.equal(cameOfTurn(c)!.weakened, undefined);
 });

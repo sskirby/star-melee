@@ -2,11 +2,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Fight } from '../../src/sim/fight.ts';
-import { damageTransport } from '../../src/sim/missions/convoy.ts';
 import { battleAt, onNewMap, tickUnhurt } from '../support/campaign-game.ts';
 import { byId } from '../../unit/src/sim/arena.ts';
+import { stop } from '../../unit/src/sim/missions/convoy.set-up.ts';
 const A = byId('iron_swarm');
-const stop = (w: Fight) => damageTransport(w, w.transports[0], 1e6);
 
 // ---------------------------------------------------------------- on the screen
 

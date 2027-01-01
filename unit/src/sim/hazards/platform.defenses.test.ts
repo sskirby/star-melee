@@ -6,10 +6,9 @@ import { hashWorld } from '../../../../src/sim/netstate.ts';
 import { damage } from '../../../../src/sim/encounters/damage.ts';
 import { Fight } from '../../../../src/sim/fight.ts';
 import type { Platform, Ship } from '../../../../src/sim/world/entities.ts';
-import { byId, config, crewLost, destroy, oneBody, run, weightless, sendWorld } from '../arena.ts';
+import { byId, config, crewLost, destroy, oneBody, run, weightless, sendWorld, standStill } from '../arena.ts';
 import type { GameConfig } from '../../../../src/config/types.ts';
 import { withPlatforms, guarded } from './defenses.set-up.ts';
-import { holdShips } from './platform.set-up.ts';
 
 const shipped = config.centralBody.defensePlatforms!;
 const pair = [byId('iron_swarm'), byId('chrome_raider')];
@@ -62,7 +61,7 @@ for (const [i, player] of ['the first', 'the second'].entries()) {
       elsewhere = w.ships[1 - i];
     Object.assign(inLine, { x: p.x + 300, y: p.y });
     Object.assign(elsewhere, { x: -1500, y: 0 });
-    holdShips(w, ONE_SHOT);
+    standStill(w, ONE_SHOT);
     assert.deepEqual([crewLost(inLine), crewLost(elsewhere)], [shipped.damage, 0]);
   });
 
@@ -83,21 +82,21 @@ for (const [i, player] of ['the first', 'the second'].entries()) {
 
 test('it leaves a ship outside its ring alone', () => {
   const { w, t, p } = guarded(shipped.range + 10);
-  holdShips(w, 3);
+  standStill(w, 3);
   assert.deepEqual([p.aim, crewLost(t)], [0, 0]);
 });
 
 test('it goes for the nearer of two ships', () => {
   const { w, s, t, p } = guarded(400);
   Object.assign(s, { x: p.x, y: p.y + 200 });
-  holdShips(w, 2);
+  standStill(w, 2);
   assert.deepEqual([crewLost(s) > 0, crewLost(t)], [true, 0]);
 });
 
 test('it holds its fire once the fight is decided', () => {
   const { w, s, t, p } = guarded(300);
   destroy(w, s);
-  holdShips(w, ONE_SHOT);
+  standStill(w, ONE_SHOT);
   assert.deepEqual([p.aim, crewLost(t)], [0, 0]);
 });
 

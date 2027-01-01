@@ -1,7 +1,7 @@
 // Asteroids that go over from a belt to a shower or back when the central body changes (src/sim/asteroid/bend.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { byId, config, destroy, eventsOf, seated, sendWorld } from '../arena.ts';
+import { byId, config, destroy, eventsOf, seated, sendWorld, run } from '../arena.ts';
 import { Fight } from '../../../../src/sim/fight.ts';
 import { hypot } from '../../../../src/maths/trig.ts';
 import { courseOf, speedOf } from '../../../../src/sim/space/motion.ts';
@@ -41,9 +41,6 @@ function changing(from: AsteroidLayout, to: AsteroidLayout, nth = 0, rules = con
     if (w.theme.asteroidField.layout === to && nth-- === 0) return w;
   }
 }
-const play = (w: Fight, seconds: number) => {
-  for (let t = 0; t < seconds; t += w.dt) w.step();
-};
 /** How many rocks break up on the body in so many seconds. */
 function fallen(w: Fight, seconds: number): number {
   let count = 0;
@@ -86,14 +83,14 @@ function radiusOf(w: Fight) {
 
 test('a belt becomes a shower within half a minute', () => {
   const w = changing('belt', 'shower');
-  play(w, 30);
+  run(w, 30);
   assert.ok(share(w, (a) => within(normAngle(courseOf(a) - headingOf(w)), 1)) > 0.8);
 });
 
 test('most of a shower is a belt within half a minute', () => {
   const near = [0, 1, 2, 3].map((nth) => {
     const w = changing('shower', 'belt', nth);
-    play(w, 30);
+    run(w, 30);
     return share(w, (a) => Math.abs(fromBody(w, a) - radiusOf(w)) < config.asteroids.layouts.belt!.width);
   });
   assert.ok(near.reduce((sum, n) => sum + n) / near.length > 0.75, near.join());
@@ -113,9 +110,9 @@ test('the change spreads out from the body: a rock flies on as it was until it g
   far.y = w.centralBody.y;
   alone(w, far);
   w.GM = 0;
-  play(w, (fromBody(w, far) / bend.waveSpeed) * 0.8);
+  run(w, (fromBody(w, far) / bend.waveSpeed) * 0.8);
   assert.deepEqual(velocityOf(far), was);
-  play(w, 2);
+  run(w, 2);
   assert.notDeepEqual(velocityOf(far), was);
 });
 
@@ -158,7 +155,7 @@ test('a rock that has yet to pass the body stays in its orbit until it flies abo
   alone(w, a);
   w.bendingSince = w.time - 9;
   const v = orbitUpwind(w, a, 700);
-  play(w, 1);
+  run(w, 1);
   near(speedOf(a), v, 2, 'its speed');
   near(fromBody(w, a), 700, 10, 'how far from the body');
 });
@@ -198,10 +195,10 @@ test('a rock that comes later is placed the new way at once', () => {
 test('a world saved while its rocks go over goes on as the one it was saved from', () => {
   const w = changing('belt', 'shower'),
     copy = changing('belt', 'shower');
-  play(w, 3);
+  run(w, 3);
   sendWorld(w, copy);
-  play(w, 5);
-  play(copy, 5);
+  run(w, 5);
+  run(copy, 5);
   assert.equal(hashWorld(copy), hashWorld(w));
 });
 
@@ -236,7 +233,7 @@ test('a rock that has joined a shower flies no faster or slower than its others'
 
 test('rocks that have joined a belt all go round the same way', () => {
   const w = changing('shower', 'belt');
-  play(w, 40);
+  run(w, 40);
   assert.ok(share(w, (a) => round(w, a) * turnOf(w) > 0) > 0.95);
 });
 
@@ -251,7 +248,7 @@ test('a belt turns the way most of the rocks already go round the body', () => {
 
 test('a rock is let go once it flies the new way, and after that nothing steers it', () => {
   const w = changing('shower', 'belt');
-  play(w, 60);
+  run(w, 60);
   assert.ok(share(w, (a) => !a.bending) > 0.9);
   const a = w.asteroids.find((a) => !a.bending)!,
     was = velocityOf(a);
@@ -264,7 +261,7 @@ test('a rock is let go once it flies the new way, and after that nothing steers 
 
 test('it is over once every rock has been let go', () => {
   const w = changing('belt', 'shower');
-  play(w, 10);
+  run(w, 10);
   for (const a of w.asteroids) a.bending = undefined;
   w.step();
   assert.equal(w.bendingSince, null);
@@ -298,7 +295,7 @@ test('a rock that only passes the body is not sped up as its pull grows', () => 
   w.arena.placeFrom(a, w.centralBody, radians(0), 1200);
   a.vx = 120;
   a.vy = 0;
-  play(w, config.centralBody.change.seconds);
+  run(w, config.centralBody.change.seconds);
   assert.ok(speedOf(a) < 130, `${speedOf(a)}`);
 });
 
@@ -307,7 +304,7 @@ function keptBelts(count: number): Fight[] {
   const kept: Fight[] = [];
   for (let nth = 0; kept.length < count; nth++) {
     const w = changing('belt', 'shower', nth);
-    play(w, 4);
+    run(w, 4);
     lose(w);
     if (w.theme.asteroidField.layout === 'belt') kept.push(w);
   }

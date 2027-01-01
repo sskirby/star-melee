@@ -5,7 +5,16 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { clearReports, counted } from '../telemetry/fakes/reports.ts'; // (first: see there)
 import { browser, room, shipped, wait, Room, type RoomLink } from './room.ts';
-import { allPaused, assertSays, backAgain, goesOnAlone, pause, resume, tickUntil } from './online-room.ts';
+import {
+  allPaused,
+  backAgain,
+  goesOnAlone,
+  pause,
+  resume,
+  tickUntil,
+  addWatcher,
+  bothTakeFirst,
+} from './online-room.ts';
 import { withCoopRun, type CoopRecord } from '../../../src/gauntlet/coop.ts';
 import type { NetLink } from '../../../src/online/net.ts';
 import { packInput } from '../../../src/replay/packed-input.ts';
@@ -26,13 +35,8 @@ import {
   inStep,
   type AnyRoom,
 } from './online-gauntlet.set-up.ts';
+import { assertSays } from '../../support/says.ts';
 
-/** Both settle on their first offer. */
-function chooseBoth(r: AnyRoom): void {
-  r.host.coop.choose(0, 0);
-  r.guest.coop.choose(1, 0);
-  r.settle();
-}
 const odd = (r: AnyRoom) => r.all((g) => [...g.online!.odd]);
 const enemies = (g: OnlineGame) => g.world!.ships.slice(2).map((s) => [s.x, s.y, s.angle]);
 
@@ -41,18 +45,10 @@ const tell = (g: OnlineGame, msg: object) => g.online!.receive(msg as Received);
 /** Whether any of these keys, by the tick they were pressed on, has something held down. */
 const anyPressed = (keys: Map<number, number>) => [...keys.values()].some(Boolean);
 
-/** Someone comes to watch, and hears how things stand. */
-async function comesToWatch(r: Room): Promise<FakeGame> {
-  const watcher = await browser();
-  r.watch(watcher);
-  r.settle();
-  return watcher;
-}
-
 /** A run in its first fight, with someone watching. */
 async function watchedRun(): Promise<Room> {
   const r = await run();
-  await comesToWatch(r);
+  await addWatcher(r);
   return r;
 }
 /** ...won by the host's ship, with 9 crew left. The guest's was lost. */
@@ -246,15 +242,15 @@ test("a guest with tweaked signatures plays the run with the host's", async () =
 test('someone who comes to watch in the middle of a run has it as it stands, in a fight or between two', async () => {
   const r = await run();
   win(r, 9, 5);
-  chooseBoth(r);
+  bothTakeFirst(r);
   r.run(40);
-  await comesToWatch(r);
+  await addWatcher(r);
   r.run(20);
   inStep(r);
   win(r, 9, 5);
   r.guest.coop.choose(1, 1);
   r.settle();
-  await comesToWatch(r);
+  await addWatcher(r);
   assert.deepEqual(
     r.watchers.map((g) => [g.state, g.coop.run!.won, g.coop.run!.picked]),
     [
@@ -289,7 +285,7 @@ test('messages about a run that make no sense are ignored, and noted', async () 
   ])
     say({ type: 'choose', ...m });
   assert.deepEqual([r.guest.state, r.guest.coop.run!.picked[0]], ['between', null]);
-  chooseBoth(r);
+  bothTakeFirst(r);
   r.run(30);
   inStep(r);
 });
@@ -309,7 +305,7 @@ test("a fight's result that comes between two fights is ignored, and noted", asy
 
 test('after a stray result the next fight is fought, and its own counts', async () => {
   const r = await strayResult();
-  chooseBoth(r);
+  bothTakeFirst(r);
   r.run(30);
   inStep(r);
   win(r, 5, 5);
@@ -323,7 +319,7 @@ test('after a stray result the next fight is fought, and its own counts', async 
 test("the first fight's result, sent again during the second, changes nothing", async () => {
   const r = await run();
   win(r, 9, 9);
-  chooseBoth(r);
+  bothTakeFirst(r);
   tell(r.guest, { type: 'duel', k: 0, crew: [3, 3, 0, 0] });
   r.run(150); // over two fingerprint checks
   inStep(r);
@@ -385,7 +381,7 @@ test('the next fight of a run starts with the input delay the last one needed', 
 async function takenBack() {
   const r = await run();
   win(r, 9, 9);
-  chooseBoth(r);
+  bothTakeFirst(r);
   r.run(10);
   const s = await room();
   s.guestLink.back = true;
@@ -649,7 +645,7 @@ test('a guest back between two fights picks for themselves, whatever the compute
 
 test('a run that the computer flew twice goes on in step, with nothing out of turn', async () => {
   const { r } = await backAfterSecondLoss();
-  chooseBoth(r);
+  bothTakeFirst(r);
   r.run(30);
   inStep(r);
   assert.deepEqual(odd(r), [[], [], []]);
@@ -825,7 +821,7 @@ for (const [how, what, joining, returns] of [
     const r = await run(),
       { guest } = r;
     win(r, 9, 9);
-    chooseBoth(r);
+    bothTakeFirst(r);
     r.run(30);
     const { time } = guest.world!;
     HOST_GONE[how](r);
@@ -1153,7 +1149,7 @@ test('a run that a guest finishes alone is counted once too', async () => {
 async function pickedUnseen() {
   const r = await run(),
     { host } = r,
-    fan = await comesToWatch(r);
+    fan = await addWatcher(r);
   win(r, 9, 9);
   host.hidden = fan.hidden = true;
   r.guest.coop.choose(1, 0);
@@ -1213,7 +1209,7 @@ test('someone who comes to watch while the computer flies for the guest sees tha
   r.hostLink.drop();
   r.host.online!.gauntlet.carryOn();
   r.guest = r.host; // (nobody is there)
-  const fan = await comesToWatch(r);
+  const fan = await addWatcher(r);
   assert.deepEqual([fan.state, fan.online!.absent, fan.fightNames[1]], ['playing', false, 'Computer wingman']);
 });
 
@@ -1269,7 +1265,7 @@ test('a pick is kept with the run only once the next fight begins', async () => 
     { guest } = r;
   guest.openSidePage(null);
   assert.deepEqual(keptPicks(r), [0, 0]);
-  chooseBoth(r);
+  bothTakeFirst(r);
   assert.deepEqual([guest.state, keptPicks(r)], ['playing', [2, 2]]);
 });
 
@@ -1289,7 +1285,7 @@ async function onAMap(): Promise<Room> {
 /** ...and both have picked their upgrade, so that the ways are up. */
 async function atTheFork(): Promise<Room> {
   const r = await onAMap();
-  chooseBoth(r);
+  bothTakeFirst(r);
   return r;
 }
 /** The guest picks this way, and then the host that one. */
@@ -1363,7 +1359,7 @@ async function watcherAtFork(): Promise<Room> {
   const r = await atTheFork();
   r.guest.coop.choose(1, 1);
   r.settle();
-  await comesToWatch(r);
+  await addWatcher(r);
   return r;
 }
 
@@ -1432,12 +1428,12 @@ async function aceBeaten(): Promise<Room> {
 
 test('after an ace both pick twice, and then the next fight begins', async () => {
   const r = await aceBeaten();
-  chooseBoth(r);
+  bothTakeFirst(r);
   assert.deepEqual(
     r.all((g) => [g.state, g.coop.run!.picksLeft]),
     r.all(() => ['between', 1]),
   );
-  chooseBoth(r);
+  bothTakeFirst(r);
   same(runs(r), 'run');
   assert.deepEqual(
     r.all((g) => g.state),
@@ -1461,8 +1457,8 @@ test('the second pick after an ace starts from the first offer again', async () 
 /** The mission after it is under way. */
 async function missionFlown(): Promise<Room> {
   const r = await aceBeaten();
-  chooseBoth(r);
-  chooseBoth(r);
+  bothTakeFirst(r);
+  bothTakeFirst(r);
   r.run(30);
   return r;
 }
@@ -1501,12 +1497,12 @@ test('a guest who comes back after a failed mission has the run as it stands', a
 async function hostReloaded(r: Room): Promise<void> {
   assert.equal(r.reload(await browser()), true, 'the host has the run');
   await backAgain(r);
-  await comesToWatch(r);
+  await addWatcher(r);
 }
 
 test('a host whose page reloads between two picks still has the first, and so has everyone', async () => {
   const r = await aceBeaten();
-  chooseBoth(r);
+  bothTakeFirst(r);
   const before = runs(r)[0];
   await hostReloaded(r);
   assert.deepEqual(
@@ -1517,7 +1513,7 @@ test('a host whose page reloads between two picks still has the first, and so ha
     r.all((g) => [g.state, g.coop.run!.picksLeft]),
     r.all(() => ['between', 1]),
   );
-  chooseBoth(r);
+  bothTakeFirst(r);
   assert.deepEqual(
     r.all((g) => g.state),
     r.all(() => 'playing'),
@@ -1539,8 +1535,8 @@ test('a run whose host reloaded between two fights is counted once it is over', 
   clearReports();
   const r = await aceBeaten();
   await hostReloaded(r);
-  chooseBoth(r);
-  chooseBoth(r);
+  bothTakeFirst(r);
+  bothTakeFirst(r);
   r.run(30);
   win(r, 0, 0);
   assert.equal(r.host.state, 'over');
@@ -1564,7 +1560,7 @@ test('a host whose page reloads after a failed mission has it failed still, as h
 test('someone who comes to watch after a failed mission sees the run as it stands, also in the next fight', async () => {
   const r = await missionFailed();
   pickWays(r, 0, 0);
-  await comesToWatch(r);
+  await addWatcher(r);
   same(runs(r), 'run');
   assert.deepEqual(
     r.watchers.map((g) => g.state),
@@ -1641,7 +1637,7 @@ async function countedDown(): Promise<Room> {
 
 test('a host who carries on alone gets the countdown they had set, and so do those who watch', async () => {
   const r = await countedDown();
-  await comesToWatch(r);
+  await addWatcher(r);
   r.run(30);
   r.guestLink.drop();
   r.run(30);
@@ -1679,8 +1675,8 @@ test('a spectator tells the usage service of a run once, not of each fight', asy
 
 test('a spectator who comes between two fights tells the usage service that the run goes on, not that it began', async () => {
   const r = await firstWon(),
-    late = await comesToWatch(r);
-  chooseBoth(r);
+    late = await addWatcher(r);
+  bothTakeFirst(r);
   r.runUntil(() => late.state === 'playing', 'they see the second fight');
   assert.deepEqual(matchesTold(late), ['match-went-on']);
 });

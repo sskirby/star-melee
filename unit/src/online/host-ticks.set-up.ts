@@ -13,9 +13,6 @@ export const THRUST = 1,
   PAUSE = 32,
   RESUME = 64;
 
-/** A message as the other side reads it: only what JSON keeps. */
-export const wire = <T>(m: T): T => JSON.parse(JSON.stringify(m)) as T;
-
 /** Plays on, with no keys of its own, until it has to wait for the other side: how many ticks that was. */
 export function untilItWaits(hostTicks: HostTicks): number {
   let ticks = 0;

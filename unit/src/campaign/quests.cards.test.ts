@@ -7,7 +7,8 @@ import { giveFor, lend, nothing, oddityOf, questsHere } from '../../../src/campa
 import { shipById } from '../../support/helpers.ts';
 import { arkAt } from './ark.set-up.ts';
 import { crews, endBattle } from './battle-end.set-up.ts';
-import { ended, guards, onCard, ships, step } from './quests.set-up.ts';
+import { guards, onCard, ships, step } from './quests.set-up.ts';
+import { cameOfTurn } from './state.set-up.ts';
 
 test('a step can take crew too, and be the last', () => {
   const { c, q } = onCard({
@@ -32,7 +33,7 @@ test('the hex to go to is never the one where the ark is', () => {
     c.state.turn = turn;
     lend(c, q, 'chrome_raider');
     arkAt(c, { row: 2, col: 6 });
-    ended(c);
+    c.endTurn();
     assert.ok(!sameHex(q.at, c.state.ark));
   }
 });
@@ -120,8 +121,8 @@ function heldOn() {
   const at = holding(),
     { c } = at;
   Object.assign(c.state, { places: [], noticed: [] });
-  for (let i = 0; i < 3; i++) assert.equal(ended(c), undefined);
-  assert.deepEqual(ended(c), { ...nothing(), quests: [{ id: 'own', how: 'next' }] });
+  for (let i = 0; i < 3; i++) assert.equal(cameOfTurn(c), undefined);
+  assert.deepEqual(cameOfTurn(c), { ...nothing(), quests: [{ id: 'own', how: 'next' }] });
   return at;
 }
 
@@ -143,15 +144,15 @@ test('once a quest was held on to, the next step has nothing to hold, and can be
 
 test('the step after holding on has turns of its own', () => {
   const { c, parse } = heldOn();
-  assert.deepEqual([ended(c), ended(c)], [undefined, undefined], 'its 2 turns');
+  assert.deepEqual([cameOfTurn(c), cameOfTurn(c)], [undefined, undefined], 'its 2 turns');
   assert.ok(parse());
-  assert.equal(ended(c)!.quests![0].how, 'failed');
+  assert.equal(cameOfTurn(c)!.quests![0].how, 'failed');
 });
 
 test('a kept campaign that holds on at a step with nothing to hold is refused', () => {
   const { c, q, parse } = heldOn();
-  ended(c);
-  ended(c);
+  c.endTurn();
+  c.endTurn();
   q.held = 3;
   assert.equal(parse(), null);
 });

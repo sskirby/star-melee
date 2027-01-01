@@ -8,8 +8,20 @@ import { hashWorld, saveWorld } from '../../../src/sim/netstate.ts';
 import { PROTOCOL_VERSION, SPECTATOR } from '../../../src/online/protocol.ts';
 import { newPage } from '../../support/fakes/page.ts';
 import type { FakeGame } from './fakes/game.ts';
-import { allPaused, destroy, goesOnAlone, pause, resume, tickUntil, watchedRoom } from './online-room.ts';
+import {
+  allPaused,
+  destroy,
+  goesOnAlone,
+  pause,
+  resume,
+  tickUntil,
+  watchedRoom,
+  addWatcher,
+  playOnly,
+  bothTakeFirst,
+} from './online-room.ts';
 import type { TweakFiles } from '../../../src/config/types.ts';
+import { budgets } from './melee.set-up.ts';
 
 beforeEach(() => {
   newPage();
@@ -24,8 +36,7 @@ async function playing(mode: 'duel' | 'gauntlet' = 'duel'): Promise<Room> {
   r.guest.myName = 'Sam';
   r.guest.online!.sayName();
   r.host.setMode(mode);
-  r.watch(await browser());
-  r.settle();
+  await addWatcher(r);
   r.ready();
   r.run(90);
   assert.deepEqual(
@@ -103,8 +114,7 @@ test("whoever watches a room that is open again hears the host's name", async ()
   host.myName = 'Ann';
   r.reload(host);
   r.hostLink.seatFree = false; // (it is the guest's for a while: NetLink)
-  r.watch(await browser());
-  r.settle();
+  await addWatcher(r);
   assert.equal(r.watchers[0].online!.names[0], 'Ann');
 });
 
@@ -248,8 +258,7 @@ async function spectatorBackFirst(): Promise<Room> {
   const r = await watchedRoom();
   await reloaded(r);
   r.hostLink.seatFree = false; // (it is the guest's for a while: NetLink)
-  r.watch(await browser());
-  r.settle();
+  await addWatcher(r);
   return r;
 }
 
@@ -296,13 +305,6 @@ test("between two fights of a gauntlet, everyone has the same offers after the h
     r.all(() => before),
   );
 });
-
-/** Both players of a gauntlet take the first of what they are offered. */
-function bothTakeFirst(r: Room): void {
-  r.host.coop.choose(0, 0);
-  r.guest.coop.choose(1, 0);
-  r.settle();
-}
 
 test('a gauntlet reloaded between two fights goes on with the next, once both have picked', async () => {
   const r = await betweenFights();
@@ -403,17 +405,8 @@ async function meleeBack(r: Room): Promise<FakeGame[]> {
   r.settle();
   return here;
 }
-/** These pages play this many frames. (The room's own list still has those that have gone.) */
-function play(r: Room, pages: FakeGame[], frames: number): void {
-  for (let i = 0; i < frames; i++) {
-    for (const g of pages) g.tick(1 / 60);
-    r.settle();
-  }
-}
 /** Which seats of the melee the computer flies, as their players are lost. */
 const lost = (g: FakeGame) => g.seating.crowd.map((p) => !!p.lost);
-/** What each player's team may cost. */
-const budgets = (g: FakeGame) => g.seating.crowd.map((p) => p.budget);
 
 test('a host whose page reloads in a melee has it as it stood, paused, with the computer flying for the others', async () => {
   const { r, back, before } = await reloaded(await melee());
@@ -442,10 +435,10 @@ test("a melee goes on after the host's reload, the same on every screen", async 
     here = await meleeBack(r),
     { time } = r.host.world!;
   resume(r.host);
-  play(r, here, 120);
+  playOnly(r, here, 120);
   assert.ok(r.host.world!.time > time + 1);
   pause(r.host);
-  play(r, here, 30);
+  playOnly(r, here, 30);
   assert.equal(new Set(here.map((g) => hashWorld(g.world!))).size, 1);
 });
 

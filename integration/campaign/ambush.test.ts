@@ -15,6 +15,7 @@ import { byId, seated } from '../../unit/src/sim/arena.ts';
 import { openGame } from '../support/bare-game.ts';
 import { arkAt } from '../../unit/src/campaign/ark.set-up.ts';
 import { readJson } from '../../unit/support/helpers.ts';
+import { placeOf } from '../../unit/src/campaign/state.set-up.ts';
 
 const loaded = loadConfig(readJson),
   campaign = campaignRules(loaded),
@@ -54,7 +55,7 @@ test('its gate takes its own time to open in the picture, too', async () => {
 /** A derelict with two ships in it, near where the ark starts, has just been boarded: the battle is on. */
 async function boarded() {
   const { p, c } = await onNewMap(),
-    y = c.state.places.find((x) => x.kind === 'derelict')!,
+    y = placeOf(c, 'derelict'),
     option = c.kindOf(y).options.findIndex((o) => o.guards);
   Object.assign(y, c.freeHexes.find((h) => c.enemyLaunches(h) === 2)!); // (they come one by one near where the ark starts)
   arkAt(c, y);

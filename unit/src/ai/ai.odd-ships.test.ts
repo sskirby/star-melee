@@ -6,10 +6,8 @@ import { loadConfig } from '../../../src/config/config.ts';
 import { Fight } from '../../../src/sim/fight.ts';
 import { AIPilot } from '../../../src/ai/ai.ts';
 import { makeRng } from '../../../src/maths/util.ts';
-import { tweakedReadJson } from '../../../src/config/tweaks.ts';
-import type { Config, Json, TweakFiles } from '../../../src/config/types.ts';
-import { fsRead } from '../config/schema.set-up.ts';
-const load = (files: TweakFiles) => loadConfig(tweakedReadJson(fsRead, files));
+import type { Config, Json } from '../../../src/config/types.ts';
+import { fsRead, load } from '../config/schema.set-up.ts';
 const TALON = 'config/ships/talon_interceptor.json';
 
 const GAME = 'config/game.json';

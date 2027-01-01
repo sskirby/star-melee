@@ -10,6 +10,7 @@ import { byId, calm } from '../sim/arena.ts';
 import { readJson } from '../../support/helpers.ts';
 import { battleTheme } from '../../../src/fight-setup/battle-setting.ts';
 import { arkAt } from './ark.set-up.ts';
+import { onlyPlace } from './state.set-up.ts';
 
 const loaded = loadConfig(readJson),
   { ships } = loaded,
@@ -22,12 +23,7 @@ const A = byId('iron_swarm'),
 
 /** A campaign whose only place is one of this kind, with the ark there, and this terrain under it. */
 function there(id: string, terrain?: string, change: (rules: CampaignRules) => void = () => {}): Campaign {
-  const kind = campaign.places.find((p) => p.id === id)!,
-    rules: CampaignRules = {
-      ...structuredClone(campaign),
-      places: [{ ...structuredClone(kind), count: 1 }],
-      terrain: [],
-    };
+  const rules = onlyPlace(campaign, id);
   change(rules);
   const c = Campaign.start(rules, ships, 1),
     [p] = c.state.places;

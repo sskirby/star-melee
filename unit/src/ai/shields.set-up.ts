@@ -13,6 +13,7 @@ import {
   type Row,
   type Scene,
   type Setup,
+  enemyFacing,
 } from './ai.set-up.ts';
 import { type Projectile } from '../../../src/sim/world/world.ts';
 import { degrees, fromDegrees, radians, turned } from '../../../src/maths/angles.ts';
@@ -119,10 +120,6 @@ function enemyCharging(left: number): Setup {
   return ({ t }) => holds(t, left);
 }
 
-function facingUs({ t }: Scene): void {
-  t.angle = fromDegrees(180);
-}
-
 /** A Psion Arbiter 250 to our right, its nose 60 degrees off us, and an asteroid this far ahead of it (at 180, 223 from us), with this many more in a row beside that one, as far from us. */
 function lightningAt(distance: number, more = 0): Setup {
   return both(beamBears(180 - 60, 'psion_arbiter', 250), ({ w, s, t }) => {
@@ -198,7 +195,7 @@ function chargesFirst(degreesOff: number): Setup {
 
 /** A Ragnarok Ark there, facing us. */
 function acrossTheBody(room: number): Setup {
-  return both(pastTheBody(400, room), enemyArmedAs('ragnarok_ark'), facingUs);
+  return both(pastTheBody(400, room), enemyArmedAs('ragnarok_ark'), enemyFacing(180));
 }
 
 export const SHIELD_ROWS: Row[] = [

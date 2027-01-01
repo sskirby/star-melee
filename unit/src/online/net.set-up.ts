@@ -63,9 +63,6 @@ export class TestLink extends NetLink {
 
 export const newestPeer = (): FakePeer => FakePeer.made.at(-1)!;
 
-export const assertSays = (text: string, part: string) =>
-  assert.ok(text.includes(part), `"${part}" is not in: ${text}`);
-
 export async function failure(p: Promise<unknown>): Promise<JoinError> {
   const err = await p.then(
     () => assert.fail('should not have connected'),

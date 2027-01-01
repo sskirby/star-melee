@@ -4,7 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CONFIG_VERSION, migrateTweaks } from '../../../src/config/migrations.ts';
 import type { Json } from '../../../src/config/types.ts';
-import { assertInOrder, assertWarns } from './tweaks.set-up.ts';
+import { assertWarns } from './tweaks.set-up.ts';
+import { assertSays } from '../../support/says.ts';
 
 const fromSix = (game: Json) => migrateTweaks({ 'config/game.json': game }, 6);
 // With variety on, the look fields were ignored (or a fallback no shipped type needed).
@@ -61,7 +62,7 @@ test("migration 7: with variety switched off, the player's fixed body becomes th
 test('migration 7: a player who had switched variety off is told that it cannot be any more', () => {
   const { warnings } = varietyOff();
   assert.equal(warnings.length, 1);
-  assertInOrder(warnings[0], 'can no longer be switched off');
+  assertSays(warnings[0], 'can no longer be switched off');
 });
 
 test('migration 7: switching variety back on alone leaves nothing', () => {

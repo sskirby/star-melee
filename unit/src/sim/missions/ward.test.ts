@@ -13,7 +13,7 @@ import { loadConfig } from '../../../../src/config/config.ts';
 import type { Asteroid, Ward } from '../../../../src/sim/world/entities.ts';
 import type { Fight } from '../../../../src/sim/fight.ts';
 import { FULL_TURN, radians } from '../../../../src/maths/angles.ts';
-import { config, destroy, put, until, sendWorld, stillRock } from '../arena.ts';
+import { config, destroy, put, until, sendWorld, stillRock, steps } from '../arena.ts';
 import { near, readJson } from '../../../support/helpers.ts';
 import { shower, battle, rockAt } from './ward.set-up.ts';
 
@@ -202,9 +202,6 @@ test('with all of our ships lost it is lost too', () => {
 });
 
 const heavyShower = () => battle({ theme: shower(config, 'high', 4, 3) });
-const steps = (w: Fight, count: number) => {
-  for (let i = 0; i < count; i++) w.step();
-};
 
 test('the camera keeps the ship to protect in view', () => {
   const w = heavyShower(),

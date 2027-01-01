@@ -13,6 +13,7 @@ import {
   startMatch,
   tick,
   tickUntil,
+  column,
 } from '../support/fixtures.ts';
 import type { Page } from '@playwright/test';
 
@@ -21,7 +22,6 @@ test.use({ viewport: { width: 1400, height: 900 } });
 const humans = (page: Page) => page.evaluate(() => window.starMelee.picks.map((p) => p.human));
 const teams = (page: Page) => page.evaluate(() => window.starMelee.picks.map((p) => p.team.join()));
 const showMenu = (page: Page) => page.evaluate(() => window.starMelee.showMenu());
-const column = (page: Page, i: number) => page.locator('#players .player').nth(i);
 const clickPilot = async (page: Page, i: number, name: 'Human' | 'Computer') => {
   await column(page, i).getByRole('button', { name }).click();
   await tick(page);

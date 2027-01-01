@@ -3,25 +3,23 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Campaign } from '../../../src/campaign/campaign.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
-import { battleResult, outcomeText } from '../../../src/campaign/campaign-words.ts';
+import { battleResult } from '../../../src/campaign/campaign-words.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { byId } from '../sim/arena.ts';
 import { flyBattle } from './campaign-player.ts';
 import { readJson } from '../../support/helpers.ts';
-import { crews, endBattle } from './battle-end.set-up.ts';
+import { endBattle, noneLeft } from './battle-end.set-up.ts';
 import { reload } from './state.set-up.ts';
 import { there, beside, stoppedConvoy, modded } from './convoy.set-up.ts';
+import { told } from './words.set-up.ts';
 
 const loaded = loadConfig(readJson),
-  { ships, game } = loaded,
+  { game } = loaded,
   campaign = campaignRules(loaded);
 const A = byId('iron_swarm'),
   C = byId('talon_interceptor'),
   spec = campaign.convoys,
   kind = campaign.places.find((p) => p.id === 'convoy')!;
-const ship = (id: string) => ships.find((s) => s.id === id);
-/** Every ship of the ark's is lost. */
-const noneOfOurs = (c: Campaign) => crews(c).map(() => 0);
 const { transports, all } = kind.options[0].guards!.convoy!,
   { crew } = kind.options[0].gives as { crew: number };
 const aces = (c: Campaign) => c.state.fleet.filter((s) => s.name).length;
@@ -41,7 +39,7 @@ for (let stopped = 1; stopped <= transports; stopped++) {
   });
 
   test(`${what}, the player reads how many were stopped and the crew they brought`, () => {
-    const says = outcomeText(stoppedConvoy(stopped).came, ship, campaign.quests.list);
+    const says = told(stoppedConvoy(stopped).came);
     assert.ok(
       says.startsWith(
         every
@@ -86,7 +84,7 @@ function gotAway() {
 test('a convoy that got away is gone, with nothing won but scans', () => {
   const { c, had, ark, came } = gotAway();
   assert.deepEqual([c.state.crew, c.state.places.length, c.state.fleet.some((s) => s.wins || s.name)], [had, 0, false]);
-  assert.match(outcomeText(came, ship, campaign.quests.list), /^Every transport got away\./);
+  assert.match(told(came), /^Every transport got away\./);
   assert.deepEqual(c.state.ark, ark);
   assert.equal(battleResult(c, 'lost', true, true).title, 'The convoy got away');
 });
@@ -108,10 +106,10 @@ for (const [stopped, left] of [
       had = c.state.crew,
       from = (c.state.from = beside(c, c.state.ark));
     c.act(0);
-    const came = endBattle(c, { ours: noneOfOurs(c), theirs: [left, 0], flew: 3, stopped });
+    const came = endBattle(c, { ours: noneLeft(c), theirs: [left, 0], flew: 3, stopped });
     assert.deepEqual([c.state.crew - had, c.state.places.length, c.state.fleet.length], [stopped * crew, 0, 0]);
     assert.deepEqual([c.state.ark.row, c.state.ark.col], [from.row, from.col], 'the ark falls back');
-    assert.match(outcomeText(came, ship, campaign.quests.list), /^You stopped .* You lost the /);
+    assert.match(told(came), /^You stopped .* You lost the /);
     assert.ok(reload(c));
   });
 }
@@ -133,7 +131,7 @@ for (const [left, what] of [
   test(`a convoy of which none was stopped ${what}`, () => {
     const c = there();
     c.act(0);
-    endBattle(c, { ours: noneOfOurs(c), theirs: left, flew: 3 });
+    endBattle(c, { ours: noneLeft(c), theirs: left, flew: 3 });
     assert.deepEqual(
       c.state.places.map((p) => p.guards),
       left[0] ? [[[A.id]]] : [],

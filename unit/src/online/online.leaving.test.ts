@@ -7,8 +7,6 @@ import type { ArenaChoice } from '../../../src/melee/arena-choice.ts';
 import type { Mode } from '../../../src/config/modes.ts';
 import type { Received } from '../../../src/online/protocol.ts';
 import {
-  assertSays,
-  assertStarts,
   destroy,
   duelUnderway,
   finish,
@@ -22,7 +20,9 @@ import {
   watchedDuel,
   watchedRoom,
   width,
+  addWatcher,
 } from './online-room.ts';
+import { assertSays, assertStarts } from '../../support/says.ts';
 
 /** A duel whose connection has closed. */
 async function connectionClosed(): Promise<Room> {
@@ -88,8 +88,7 @@ test('a host that waits after its guest went silent drops a spectator who goes s
   r.pass(limit + 2);
   const waiting = r.host.online!;
   r.hostLink.seatFree = false; // someone is on their way to it, so whoever comes now watches
-  r.watch(await browser());
-  r.settle();
+  await addWatcher(r);
   const theirs = r.watch(await browser());
   r.settle();
   assert.equal(waiting.watcherCount, 2);
@@ -390,12 +389,7 @@ async function guestGone(): Promise<Room> {
   return r;
 }
 /** Someone whom the host hears of only now, though they knocked while the seat was taken (as NetLink does then). */
-async function knocksLate(r: Room): Promise<FakeGame> {
-  const late = await browser();
-  r.watch(late);
-  r.settle();
-  return late;
-}
+const knocksLate = addWatcher;
 
 test('someone who knocked before the guest left, and gets in after, is sent to the free seat', async () => {
   const late = await knocksLate(await guestGone());

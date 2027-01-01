@@ -2,7 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Json } from '../../../src/config/types.ts';
-import { assertRefused, harmless, load, assertInOrder } from './schema.set-up.ts';
+import { assertRefused, harmless, load } from './schema.set-up.ts';
+import { assertSays } from '../../support/says.ts';
 
 /** The game's config as shipped. */
 const shipped = load({});
@@ -28,7 +29,7 @@ for (const [typed, meant] of [
   ['Spcae', 'Space'],
 ]) {
   test(`a key typed as "${typed}" is said to be meant as ${meant}`, () =>
-    assertInOrder(withKeys({ thrust: typed }), `thrust is "${typed}", `, ` mean "${meant}"`));
+    assertSays(withKeys({ thrust: typed }), `thrust is "${typed}", `, ` mean "${meant}"`));
 }
 
 test('no key is suggested for a word that is like none', () => {

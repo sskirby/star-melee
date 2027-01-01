@@ -2,7 +2,6 @@
 import assert from 'node:assert/strict';
 import type { FittedMod } from '../../../src/campaign/ark-mods.ts';
 import { Campaign, type Outcome, parseCampaign } from '../../../src/campaign/campaign.ts';
-import { outcomeText } from '../../../src/campaign/campaign-words.ts';
 import { type Call, giveFor, oddityOf, type QuestState } from '../../../src/campaign/quests.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
 import { loadConfig } from '../../../src/config/config.ts';
@@ -10,7 +9,8 @@ import type { CampaignQuest } from '../../../src/config/types.ts';
 import type { Hex } from '../../../src/maths/hex.ts';
 import { readJson } from '../../support/helpers.ts';
 import { arkBeside } from './ark.set-up.ts';
-import { endBattle } from './battle-end.set-up.ts';
+import { endBattle, foesWith } from './battle-end.set-up.ts';
+import { placeOf } from './state.set-up.ts';
 
 const loaded = loadConfig(readJson);
 export const {
@@ -38,12 +38,7 @@ export const start = (list: CampaignQuest[] = shipped.quests.list, seed = 1, kin
     seed,
     upgrades,
   );
-/** The first place of this kind. */
-export const placeOf = (c: Campaign, kind: string) => c.state.places.find((p) => p.kind === kind)!;
 export const callOf = (c: Campaign) => placeOf(c, 'call');
-/** The campaign as it would load, if it had saved this instead of what it has. */
-export const reloadWith = (c: Campaign, over: object) =>
-  parseCampaign(JSON.stringify({ ...c.state, ...over }), c.rules, ships, upgrades);
 
 // ---------------------------------------------------------------- where the ark is
 
@@ -88,6 +83,8 @@ export function on(id: string, about: Omit<Call, 'id'> = {}) {
   const [q] = c.state.quests!;
   return { c, q };
 }
+/** ...on the last duel, against a captain. */
+export const lastDuel = () => on('last-duel', { ship: 'kharr_raptor' });
 /** Bring the ark to the hex of its quest. */
 export function go({ c, q }: ReturnType<typeof on>) {
   const { row, col } = q.at;
@@ -135,17 +132,8 @@ export const written = (change: object) => JSON.stringify(change, (_, value) => 
 
 // ---------------------------------------------------------------- turns, battles and news
 
-/** The turn ends: what came of it for the quests. */
-export const ended = (c: Campaign) => (c.endTurn() as { came?: Outcome }).came;
-/** The other side of the battle that is on, each ship of it with this much crew. */
-export const foesWith = (c: Campaign, crew: number) => c.battle!.teamFleets[1].map(() => crew);
 /** The battle is won, with no ship of ours the worse for it. */
 export const win = (c: Campaign): Outcome => endBattle(c, { theirs: foesWith(c, 0) });
-/** As many of the ark's ships as there are, with nobody left on any. */
-export const noneLeft = (c: Campaign) => c.state.fleet.map(() => 0);
-/** What the player reads of this. */
-export const told = (came: Outcome | null | undefined) =>
-  outcomeText(came!, (id) => ships.find((s) => s.id === id), shipped.quests.list);
 /** The next battle has the odd rule of this name. */
 export function foretell(c: Campaign, name: string): void {
   while (oddityOf(c)!.name !== name) c.state.battles++;

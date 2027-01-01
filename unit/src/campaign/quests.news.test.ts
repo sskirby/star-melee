@@ -2,8 +2,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { both, nothing } from '../../../src/campaign/quests.ts';
-import { endBattle } from './battle-end.set-up.ts';
-import { answerCall, entered, foesWith, go, round, shipped, start, told } from './quests.set-up.ts';
+import { endBattle, foesWith } from './battle-end.set-up.ts';
+import { answerCall, entered, go, round, shipped, start } from './quests.set-up.ts';
+import { told } from './words.set-up.ts';
 
 test('two things that came at once are added up', () => {
   assert.deepEqual(

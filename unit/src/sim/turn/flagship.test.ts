@@ -15,14 +15,27 @@ import { limpetPlace } from '../../../../src/sim/ship/limpets.ts';
 import { advanceDrone } from '../../../../src/sim/drone/drone.ts';
 import { cos, sin } from '../../../../src/maths/trig.ts';
 import { statMultiplier } from '../../../../src/sim/ship/engine.ts';
-import { byId, hold, run, put, crewLost, fieldAt, stillShot, wallAt, weightless, seated, sendWorld } from '../arena.ts';
+import {
+  byId,
+  hold,
+  run,
+  put,
+  crewLost,
+  fieldAt,
+  stillShot,
+  wallAt,
+  weightless,
+  seated,
+  sendWorld,
+  standStill,
+} from '../arena.ts';
 import { openWell } from '../../../../src/sim/projectile/payloads.ts';
 import { oneDrone } from '../drone/drone.set-up.ts';
 import { ability, readJson } from '../../../support/helpers.ts';
 import type { Drone, Ship } from '../../../../src/sim/world/entities.ts';
 import type { ShipConfig, Slot } from '../../../../src/config/types.ts';
 
-import { bigShip, quiet, facing, beat, escorted, escortBeaten, desperate, standStill } from './flagship.set-up.ts';
+import { bigShip, quiet, facing, beat, escorted, escortBeaten, desperate } from './flagship.set-up.ts';
 
 const loaded = loadConfig(readJson),
   { ships } = loaded,

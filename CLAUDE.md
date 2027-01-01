@@ -229,6 +229,7 @@ their failures and totals. Keep new tools that way. If you don't know how much a
 | `e2e/` | Browser tests, in the same areas |
 
 - **Helpers** (set-ups, stand-ins in a `fakes/`) are beside the tests that use them: `unit/src/sim/arena.ts`, or `<topic>.set-up.ts` for one topic, such as `unit/src/sim/missions/tug.set-up.ts` for fights over a wreck. Those that any test may use are in `unit/support/`, and those of the other two kinds in their own `support/`.
+  Look there before writing one. Two that do the same job become one in the nearest place both may import from, but two that differ stay apart, rather than share a flag.
 - **Imports go one way:** `e2e/` may use the helpers of `integration/` and `unit/`, and `integration/` those of `unit/`, never the reverse (but for the unit tests of such a helper, at its path: `unit/e2e/support/`). In `unit/src/` a test only imports what the file it is about may (the layers of `src/`, of which the simulation is one here), and helpers of its own directory or lower ones.
   A test that needs more is about a higher file, or an integration test. Areas of `integration/` and `e2e/` take nothing from each other.
 
@@ -253,7 +254,7 @@ their failures and totals. Keep new tools that way. If you don't know how much a
 - **No logic in a test, and readable before short.** A helper doesn't branch on a flag to set up another situation: that is two helpers, or a line in one of the tests.
   Repeat the calls of high-level helpers in as many tests as need them. What a row or a helper takes has one shape, never "an id or a whole config".
 - **Compare words with plain strings.** For the screens of the real game: `p.assertSays(id, ...parts)` (in that order), `p.assertNeverSays`, `p.title(id)`
-  and `p.facts()` (`integration/support/bare-game.ts`). Elsewhere `assert.equal`, `includes` or `startsWith`, with the text as the message. A regex is for a real pattern, and short.
+  and `p.facts()` (`integration/support/bare-game.ts`). Elsewhere `assertSays` and `assertStarts` (`unit/support/says.ts`), or `assert.equal`. A regex is for a real pattern, and short.
   Reading the HTML goes in a named helper (`highlighted(p)`).
 - **The same check on many inputs** is a table and a loop that makes a test of each, with its own name (`ODD` in `unit/src/campaign/rival.test.ts`).
 - When you split a test, keep every check it made. What gets lost easily: a value that was read *before* the event (points before the lost

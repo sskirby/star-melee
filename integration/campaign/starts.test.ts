@@ -13,24 +13,16 @@ import {
 import { arkAt } from '../../unit/src/campaign/ark.set-up.ts';
 import { type BareGame, openGame } from '../support/bare-game.ts';
 import { raiseMod } from '../../src/campaign/ark-mods.ts';
-import { Campaign } from '../../src/campaign/campaign.ts';
 import { NO_RECORD, parseRecord, startOf, type StartsRecord } from '../../src/campaign/campaign-starts.ts';
 import { loadConfig } from '../../src/config/config.ts';
-import type { CampaignFeat } from '../../src/config/types.ts';
 import { readJson } from '../../unit/support/helpers.ts';
 import { equip } from '../../unit/src/campaign/equipped.ts';
 import { FIRST_START, campaignRules } from '../../src/config/campaign-rules.ts';
+import { begin, startBy } from '../../unit/src/campaign/starts.set-up.ts';
 
 const loaded = loadConfig(readJson),
-  {
-    ships,
-    gauntlet: { upgrades },
-  } = loaded,
   rules = campaignRules(loaded);
 const RECORD = 'starMelee.campaignStarts';
-const begin = (id?: string) => Campaign.start(rules, ships, 7, upgrades, startOf(rules, id));
-/** The start that this kind of feat unlocks. */
-const startBy = (by: CampaignFeat) => rules.starts.find((s) => s.unlock?.by === by)!;
 
 // ---------------------------------------------------------------- in the game
 

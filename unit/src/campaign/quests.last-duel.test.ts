@@ -6,38 +6,37 @@ import { choose, stepOf } from '../../../src/campaign/quests.ts';
 import { equip } from './equipped.ts';
 import { crews, endBattle } from './battle-end.set-up.ts';
 import { reload } from './state.set-up.ts';
-import { go, on } from './quests.set-up.ts';
+import { go, lastDuel } from './quests.set-up.ts';
 
-const duel = () => on('last-duel', { ship: 'kharr_raptor' });
 /** The ark is where the last duel is, and it has begun. */
 function duelling() {
-  const at = duel();
+  const at = lastDuel();
   go(at);
   assert.ok(at.c.fightFor(at.q));
   return at;
 }
 /** The ark goes to the duel of this campaign, and wins it with 3 crew left. */
-function winDuel(at: ReturnType<typeof duel>): Outcome {
+function winDuel(at: ReturnType<typeof lastDuel>): Outcome {
   go(at);
   assert.ok(at.c.fightFor(at.q));
   return endBattle(at.c, { ours: [3], theirs: [0] });
 }
 /** The duel was won with 3 crew left. `before`: the fleet's crew until then. */
 function duelWon() {
-  const at = duel(),
+  const at = lastDuel(),
     before = crews(at.c),
     came = winDuel(at);
   return { ...at, before, came };
 }
 
 test('the best sick bay takes on crew of the ships beaten for a quest, too', () => {
-  const at = duel();
+  const at = lastDuel();
   equip(at.c, { sickbay: 3 });
   assert.ok(winDuel(at).recruits! > 0);
 });
 
 test('a captain who joins an ark with a cradle has crew for the larger bunks', () => {
-  const at = duel(),
+  const at = lastDuel(),
     { c, q } = at;
   equip(c, { cradle: 2 });
   winDuel(at);
@@ -47,12 +46,12 @@ test('a captain who joins an ark with a cradle has crew for the larger bunks', (
 });
 
 test("the last duel can't be fought from afar", () => {
-  const { c, q } = duel();
+  const { c, q } = lastDuel();
   assert.ok(!c.fightFor(q));
 });
 
 test("the last duel can't be fought after other work in the same turn", () => {
-  const at = duel(),
+  const at = lastDuel(),
     { c, q } = at;
   go(at);
   c.state.acted = true;

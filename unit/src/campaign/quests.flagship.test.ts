@@ -3,9 +3,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Campaign, type Outcome } from '../../../src/campaign/campaign.ts';
 import { lend } from '../../../src/campaign/quests.ts';
-import { crews, endBattle } from './battle-end.set-up.ts';
+import { crews, endBattle, foesWith, noneLeft } from './battle-end.set-up.ts';
 import { reload } from './state.set-up.ts';
-import { entered, foesWith, noneLeft, on, round, told } from './quests.set-up.ts';
+import { entered, on, round } from './quests.set-up.ts';
+import { told } from './words.set-up.ts';
 
 test('quests go on while the flagship hunts the ark, and new ones can be taken on', () => {
   const { c, q } = on('trojan-freighter');

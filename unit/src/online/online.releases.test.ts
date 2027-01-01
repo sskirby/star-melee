@@ -1,10 +1,11 @@
 // Players whose copies of the game differ, joining each other online. Rooms as in unit/src/online/online.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { room, browser, Room } from './room.ts';
+import { browser, room, Room } from './room.ts';
 import { PROTOCOL_VERSION, type Received } from '../../../src/online/protocol.ts';
 import type { Release } from '../../../src/browser/release.ts';
-import { TWO, assertSays, assertStarts, updatedBrowser, watchedRoom } from './online-room.ts';
+import { TWO, updatedBrowser, watchedRoom } from './online-room.ts';
+import { assertSays, assertStarts } from '../../support/says.ts';
 
 /** Host and guest meet afresh, one of them with this release. */
 async function metAgain(who: 'host' | 'guest', release: Release): Promise<Room> {

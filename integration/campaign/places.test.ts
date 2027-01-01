@@ -12,7 +12,6 @@ import { turnsOf } from '../../src/campaign/dominion.ts';
 import {
   arkAt,
   assertNoScansOfTheFlagship,
-  assertStarts,
   campaign,
   hasButton,
   lose,
@@ -22,6 +21,7 @@ import {
   timesSaid,
 } from '../support/campaign-game.ts';
 import { arkAt as arkOn } from '../../unit/src/campaign/ark.set-up.ts';
+import { placeOf } from '../../unit/src/campaign/state.set-up.ts';
 
 /** The panel asks which way the probe goes. */
 async function aiming() {
@@ -44,7 +44,7 @@ test('the map offers to send a probe', async () => {
 
 test('to send a probe, the panel says how it flies and asks which way', async () => {
   const { p } = await aiming();
-  assertStarts(p, 'map-panel', 'Send a probeIt flies straight');
+  p.assertStarts('map-panel', 'Send a probeIt flies straight');
   p.assertSays('map-panel', '2 of 2 left. A new one takes 4 turns.');
   assert.deepEqual(p.buttons('map-panel'), ['Send it this way (Space)', 'Keep it']);
 });
@@ -52,7 +52,7 @@ test('to send a probe, the panel says how it flies and asks which way', async ()
 test('a screen reader hears how a probe flies, and which way it goes', async () => {
   const { p } = await aiming(),
     heard = p.text('announcer');
-  assertStarts(p, 'announcer', 'Send a probe. It flies straight');
+  p.assertStarts('announcer', 'Send a probe. It flies straight');
   assert.ok(heard.endsWith(' It goes to the right.'), heard);
 });
 
@@ -75,7 +75,7 @@ test('Space sends the probe, and the ark stays where it is', async () => {
 
 test('the news tells what became of a probe, to a screen reader too', async () => {
   const { p } = await probeSent();
-  assertStarts(p, 'map-news', 'The probe ');
+  p.assertStarts('map-news', 'The probe ');
   p.assertSays('announcer', 'The probe ');
 });
 
@@ -107,7 +107,7 @@ async function reading() {
 test('the panel says of a signal only that something is there', async () => {
   const { p, c, read } = await reading();
   read(c.state.places.find((x) => c.isNoticed(x) && !c.isSeen(x))!);
-  assertStarts(p, 'hex-info', 'A signal');
+  p.assertStarts('hex-info', 'A signal');
 });
 
 /** A hex with nothing in it that the player knows of. */
@@ -117,13 +117,13 @@ const unseenEmptyHex = (c: Campaign) =>
 test('a hex that nobody has seen is unexplored', async () => {
   const { p, c, read } = await reading();
   read(unseenEmptyHex(c));
-  assertStarts(p, 'hex-info', 'Unexplored');
+  p.assertStarts('hex-info', 'Unexplored');
 });
 
 test("the panel tells the flagship's crew, and how much it is weakened", async () => {
   const { p, c, read } = await reading(),
     text = read(c.state.flagship);
-  assertStarts(p, 'hex-info', 'The flagship');
+  p.assertStarts('hex-info', 'The flagship');
   p.assertSays('hex-info', 'Crew', 'Weakened by0 of ');
   assert.match(text, /Crew\d+/);
   assert.match(text, /by0 of \d worlds/);
@@ -134,14 +134,14 @@ test('a place that has not been noticed is unexplored like any empty hex', async
     hidden = c.state.places.find((x) => !c.isNoticed(x));
   assert.ok(hidden, 'there is one');
   read(hidden);
-  assertStarts(p, 'hex-info', 'Unexplored');
+  p.assertStarts('hex-info', 'Unexplored');
 });
 
 test('once the ark is at a planet, the panel tells its name and who is in the way', async () => {
   const { p, c, read } = await reading();
   read(c.state.flagship);
   const planet = arkAt(p, c, 'planet');
-  assertStarts(p, 'hex-info', planet.name);
+  p.assertStarts('hex-info', planet.name);
   p.assertSays('hex-info', planet.name, 'to beat');
   assert.equal(p.all('data-tip-ship').length, planet.guards[0].length + c.state.fleet.length);
 });
@@ -179,7 +179,7 @@ test('the panel does not tell what a place gives before the ark has been there',
   const { p, c } = await allSeen();
   for (const place of c.state.places) {
     p.game.campaign.pointAt(place);
-    assertStarts(p, 'hex-info', place.name);
+    p.assertStarts('hex-info', place.name);
     assert.doesNotMatch(p.text('hex-info'), GIVES, place.kind);
   }
 });
@@ -241,7 +241,7 @@ test('the panel counts no scans for the flagship itself, which can not be scanne
 /** Every hex has been seen. `headed` puts the cursor on a place and returns what the panel says of it. */
 async function patrolsInSight() {
   const { p, c } = await campaign(),
-    mine = c.state.places.find((x) => x.kind === 'mine')!,
+    mine = placeOf(c, 'mine'),
     [patrol, other] = c.patrols;
   seeAll(c);
   const headed = (at: Place) => {
@@ -477,7 +477,7 @@ test('a duel for a place that neither ship comes home from has still won it, and
   duel(p);
   p.destroy(0, 1);
   assert.ok(post.held);
-  assertStarts(p, 'over', 'Neither came home2 ships left.');
+  p.assertStarts('over', 'Neither came home2 ships left.');
 });
 
 /** A beast's nest is in sight, and the ark is elsewhere. */
@@ -627,7 +627,7 @@ test('a place in two storms says so once', async () => {
 
 test("a held place that gives two kinds of goods has only the first over it, so that the words of two side by side don't meet", async () => {
   const { c } = await campaign(),
-    colony = c.state.places.find((p) => p.kind === 'colony')!;
+    colony = placeOf(c, 'colony');
   colony.held = true;
   assert.deepEqual(factOf(c, colony), { text: '+2 metal', tone: 'ours' });
 });

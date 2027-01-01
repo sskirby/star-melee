@@ -24,26 +24,26 @@ import {
 import { Campaign, type Outcome, parseCampaign } from '../../../src/campaign/campaign.ts';
 import { campaignRules, type CampaignRules } from '../../../src/config/campaign-rules.ts';
 import {
-  hexInfo,
   modHints,
   modsNews,
   modText,
   ONE_PLAYER,
   optionText,
-  outcomeText,
   slotsText,
   whyNot,
 } from '../../../src/campaign/campaign-words.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { worldOf } from './campaign-player.ts';
-import { readJson, shipById } from '../../support/helpers.ts';
+import { readJson } from '../../support/helpers.ts';
 import { arkAt } from './ark.set-up.ts';
 import { endBattle } from './battle-end.set-up.ts';
-import { hexIndex, reload, withRules } from './state.set-up.ts';
+import { hexIndex, reload, withRules, placeOf } from './state.set-up.ts';
 import { equip, fullCrews, peopleOf } from './equipped.ts';
 import { destroy, unhurt, until } from '../sim/arena.ts';
-import type { ArkMod, ArkModLevel, CampaignGift, CampaignPlace, FittedShip } from '../../../src/config/types.ts';
+import type { ArkModLevel, FittedShip } from '../../../src/config/types.ts';
 import { fromParts } from '../../../src/config/old-ark-parts.ts';
+import { told, infoAt } from './words.set-up.ts';
+import { quiet, quietGuarded, wellSupplied, modOf } from './campaign.set-up.ts';
 
 const loaded = loadConfig(readJson),
   {
@@ -53,37 +53,12 @@ const loaded = loadConfig(readJson),
   } = loaded,
   shipped = campaignRules(loaded),
   { arkMods } = shipped;
-const say = (came: unknown) => outcomeText(came as Outcome, (id) => shipById(ships, id), []);
-const modOf = (id: string): ArkMod => arkMods.list.find((m) => m.id === id)!;
 const FOR_BATTLES = ['bays', 'guns', 'crates', 'scramble'];
 
 const patrolling = shipped.places.find((p) => p.id === 'patrol')!;
-const spot = (gives: CampaignGift & { mods?: number } = {}, guarded = false): CampaignPlace => ({
-  id: 'spot',
-  look: 'wrecks',
-  names: ['Spot'],
-  description: '',
-  count: 1,
-  where: [0, 1],
-  alarm: 0,
-  options: [
-    {
-      name: 'Go',
-      gives,
-      ...(guarded ? { guards: { ships: [1, 1], score: [14, 14], skill: 'easy', hazards: 'low' } } : {}),
-    },
-  ],
-});
 /** A new campaign with nothing aboard and nothing to pick from, plenty of metal, and the ark at its only place. */
-function bare(places = [spot()], over: Partial<CampaignRules> = {}, seed = 1): Campaign {
-  const c = Campaign.start(
-    { ...shipped, enemyWing: { two: 0, three: 0 }, dominion: ['iron_swarm'], terrain: [], places, ...over },
-    ships,
-    seed,
-    upgrades,
-  );
-  arkAt(c, c.state.places[0]);
-  Object.assign(c.state, { metal: 500, crew: 100 });
+function bare(places = [quiet()], over: Partial<CampaignRules> = {}, seed = 1): Campaign {
+  const c = wellSupplied(places, over, seed);
   c.state.places[0].visited = true;
   delete c.state.modOffers;
   return c;
@@ -96,7 +71,7 @@ function offered(...ids: string[]): Campaign {
 }
 /** The same, with mods aboard, on a place that `guards` ships guard, and with four ships. */
 function guarded(mods: Record<string, number> = {}, guards = 3): Campaign {
-  const c = equip(bare([spot({}, true)]), mods),
+  const c = equip(bare([quietGuarded()]), mods),
     [first] = c.state.fleet;
   c.state.fleet = Array.from({ length: 4 }, () => ({ ...first }));
   Object.assign(c.state.places[0], { guards: [Array(guards).fill('iron_swarm')] });
@@ -243,14 +218,14 @@ test('nothing is picked, raised or taken out during a battle', () => {
 });
 
 test('a place that gives a mod lets the player pick', () => {
-  const c = bare([spot({ mods: 1 })]),
+  const c = bare([quiet({ mods: 1 })]),
     came = c.act(0);
-  assert.ok(say(came).includes('There is a mod to pick for the ark.'), say(came));
+  assert.ok(told(came).includes('There is a mod to pick for the ark.'), told(came));
   assert.equal(modChoices(c).length, 3);
 });
 
 test('a place gives no mod once the ark has them all at their highest level', () => {
-  const c = bare([spot({ mods: 1 })]);
+  const c = bare([quiet({ mods: 1 })]);
   equip(c, Object.fromEntries(arkMods.list.map((m) => [m.id, 3])));
   assert.equal((c.act(0) as Outcome).mods, undefined);
 });
@@ -428,7 +403,7 @@ test('a faster drive takes the ark further', () => {
 
 test('only with the best drive does the ark still move after it has done something', () => {
   const moves = (drive: number) => {
-    const c = equip(bare([spot({ metal: 1 })]), { drive });
+    const c = equip(bare([quiet({ metal: 1 })]), { drive });
     c.act(0);
     return c.movesLeft;
   };
@@ -437,8 +412,8 @@ test('only with the best drive does the ark still move after it has done somethi
 
 /** The best drive is aboard, the ark has done its work for the turn, and beside it are a patrol and the flagship. */
 function doneBesidePatrol() {
-  const c = equip(bare([spot(), { ...patrolling, count: 1 }], { terrain: shipped.terrain }), { drive: 3 }),
-    foes = c.state.places.find((p) => p.kind === 'patrol')!;
+  const c = equip(bare([quiet(), { ...patrolling, count: 1 }], { terrain: shipped.terrain }), { drive: 3 }),
+    foes = placeOf(c, 'patrol');
   Object.assign(c.state, {
     ark: { row: 4, col: 4 },
     acted: true,
@@ -799,9 +774,7 @@ test("the player reads that the guards of a place don't know about the ark", () 
   const facts = (stealth: number) => {
     const c = guarded({ stealth });
     c.look();
-    return hexInfo(c, c.state.ark, (id) => shipById(ships, id))
-      .facts!.flat()
-      .join(' ');
+    return infoAt(c).facts!.flat().join(' ');
   };
   assert.ok(!facts(2).includes("They don't know that you are here"));
   assert.ok(facts(3).includes("They don't know that you are here"), facts(3));
@@ -822,7 +795,7 @@ test('a sick bay brings back half of the crew lost in a battle', () => {
     came = fought(c, [2], [0, 0, 0]);
   const saved = Math.floor((each - 2) / 2);
   assert.deepEqual([came.saved, c.state.crew], [saved, crew + saved]);
-  assert.ok(say(came).includes(`The sick bay saved ${saved} of the crew.`), say(came));
+  assert.ok(told(came).includes(`The sick bay saved ${saved} of the crew.`), told(came));
 });
 
 test('a better sick bay brings back three quarters', () => {
@@ -845,7 +818,7 @@ test('the best sick bay also takes on a fifth of the crew of each ship that is b
   const each = Math.floor(guarded().builtOf('iron_swarm').crew * 0.2),
     came = fought(guarded({ sickbay: 3 }), [2], [0, 0, 3]);
   assert.equal(came.recruits, each * 2);
-  assert.ok(say(came).includes(`${each * 2} of the crew you beat joined you.`), say(came));
+  assert.ok(told(came).includes(`${each * 2} of the crew you beat joined you.`), told(came));
 });
 
 test('those who join from the ships that are beaten are crew of the ark', () => {
@@ -867,7 +840,7 @@ test('a better salvage yard brings back half the metal of a ship that is lost', 
     half = Math.floor(c.costOf(c.state.fleet[0].id).metal / 2),
     came = fought(c, [0], [1, 1, 1]);
   assert.deepEqual([came.scrap, c.state.metal], [half, 500 + half]);
-  assert.ok(say(came).includes(`The salvage yard got ${half} metal out of your lost ships.`), say(came));
+  assert.ok(told(came).includes(`The salvage yard got ${half} metal out of your lost ships.`), told(came));
 });
 
 /** The campaign with this seed, whose ark has the best salvage yard and these mods besides. */

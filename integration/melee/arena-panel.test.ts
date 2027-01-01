@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, words, type BareGame } from '../support/bare-game.ts';
 import { NORMAL_CUSTOM } from '../../src/sim/world/custom-hazards.ts';
+import { teams } from '../support/melee-game.ts';
 
 const ARENA_KEY = 'starMelee.arena';
 /** The game with the panel for each hazard open, by way of the mode's options. */
@@ -159,16 +160,9 @@ function centreSwitch(p: BareGame): [string, boolean] | null {
   const on = p.html('id="body-changes"').match(/<button[^>]* aria-pressed="true".*?<\/button>/)![0];
   return [words(on), !on.includes('disabled=""')];
 }
-/** The menu, on a melee of two teams. */
-async function teamMelee(): Promise<BareGame> {
-  const p = await openGame();
-  p.game.setMode('melee');
-  p.game.seating.setSides('teams');
-  return p;
-}
 
 test('in a melee the centre stays the same until somebody picks that it changes', async () => {
-  const p = await teamMelee();
+  const { p } = await teams();
   assert.deepEqual(centreSwitch(p), ['Stays', true]);
   p.game.setArena({ changing: true });
   assert.deepEqual(centreSwitch(p), ['Changes after a loss', true]);
@@ -181,7 +175,7 @@ test('a duel has no switch for a changing centre, nor a word about it', async ()
 });
 
 test("with a goal or a mission the centre can't be made to change", async () => {
-  const p = await teamMelee();
+  const { p } = await teams();
   p.game.setArena({ changing: true });
   p.game.seating.setGoal({ kind: 'tug' });
   assert.deepEqual(centreSwitch(p), ['Stays', false]);
@@ -190,7 +184,7 @@ test("with a goal or a mission the centre can't be made to change", async () => 
 });
 
 test("the panel says why the centre can't be made to change", async () => {
-  const p = await teamMelee(),
+  const { p } = await teams(),
     why = 'The centre can only change when the last one flying wins.';
   p.game.openSidePage('arena');
   p.assertNeverSays('arena', why);
@@ -199,7 +193,7 @@ test("the panel says why the centre can't be made to change", async () => {
 });
 
 test('the button among the options says that the centre changes only in a mode where it does', async () => {
-  const p = await teamMelee();
+  const { p } = await teams();
   p.game.setArena({ changing: true });
   p.game.showOptions(true);
   assert.equal(p.text('btn-arena'), 'Standard, changing centre ›');
@@ -209,21 +203,21 @@ test('the button among the options says that the centre changes only in a mode w
 });
 
 test('beside a special rule it says that the centre changes, too', async () => {
-  const p = await teamMelee();
+  const { p } = await teams();
   p.game.setArena({ changing: true, rule: 'slippery' });
   p.game.showOptions(true);
   assert.equal(p.text('btn-arena'), 'Slippery space, changing centre ›');
 });
 
 test('the browser remembers that the centre changes', async () => {
-  let p = await teamMelee();
+  let { p } = await teams();
   p.game.setArena({ changing: true });
   p = await p.nextVisit();
   assert.equal(p.game.arena.changing, true);
 });
 
 test('the browser remembers that the centre changes, also after other hazards are picked', async () => {
-  let p = await teamMelee();
+  let { p } = await teams();
   p.game.setArena({ changing: true });
   p.game.setArena({ hazards: 'high' });
   p = await p.nextVisit();
@@ -243,7 +237,7 @@ for (const sides of ['free', 'teams'] as const)
   });
 
 test('in a tug of war it never changes, whatever was picked before', async () => {
-  const p = await teamMelee(),
+  const { p } = await teams(),
     { game } = p;
   game.setArena({ changing: true });
   game.seating.setGoal({ kind: 'tug' });

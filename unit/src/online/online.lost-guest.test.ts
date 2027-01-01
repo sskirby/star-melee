@@ -11,7 +11,6 @@ import type { TweakFiles } from '../../../src/config/types.ts';
 import {
   TWO,
   allPaused,
-  assertStarts,
   backAgain,
   crews,
   duelUnderway,
@@ -29,7 +28,10 @@ import {
   waitsForGuest,
   width,
   withToken,
+  addWatcher,
 } from './online-room.ts';
+import { assertStarts } from '../../support/says.ts';
+import { whereShipsAre } from './steps.set-up.ts';
 
 /** What everyone shows of the fight. */
 const worlds = (r: Room) =>
@@ -606,7 +608,6 @@ function playedAgain(recording: Recording): Fight {
   while (!replay.over) replay.advance();
   return replay.world;
 }
-const whereShipsAre = (w: Fight) => w.ships.map((s) => [s.x, s.y, s.angle, s.energy]);
 
 test("the host's recording runs through a guest's return, so its replay shows the whole fight", async () => {
   const r = await withToken();
@@ -664,8 +665,7 @@ test('a tab that gets to look only once a minute still gives up on a lost guest'
 async function watchedWhileAway(): Promise<Room> {
   const r = await withToken();
   r.hostLink.drop();
-  r.watch(await browser());
-  r.settle();
+  await addWatcher(r);
   return r;
 }
 /** ...the guest is back, and a third spectator comes only now. */
@@ -673,8 +673,7 @@ async function watchedOnceBack(): Promise<Room> {
   const r = await watchedWhileAway();
   await backAgain(r);
   r.run(20);
-  r.watch(await browser());
-  r.settle();
+  await addWatcher(r);
   return r;
 }
 
