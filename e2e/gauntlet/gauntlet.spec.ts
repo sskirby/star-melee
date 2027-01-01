@@ -418,6 +418,14 @@ for (const [what, use] of [
       await card.getByRole('button', { name: 'Remove the wingman' }).click();
       await expect(page.locator('#btn-add-wingman')).toBeVisible();
     });
+
+    test("leaves them at a press just over it, on the card of player 1's ship", async ({ page }) => {
+      const card = await wingmansCard(page),
+        remove = (await card.getByRole('button', { name: 'Remove the wingman' }).boundingBox())!;
+      await page.mouse.click(remove.x + remove.width / 2, (await card.boundingBox())!.y - 2);
+      await tick(page);
+      await expect(card.getByRole('button', { name: 'Remove the wingman' })).toBeVisible();
+    });
   });
 }
 
