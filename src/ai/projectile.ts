@@ -1,6 +1,6 @@
 // When the computer pilot fires, holds and lets go of a projectile weapon.
 
-import { lureOf } from '../sim/ship/targets.ts';
+import { aimTargetOf } from '../sim/ship/targets.ts';
 import { clamp } from '../maths/util.ts';
 import {
   degrees,
@@ -173,7 +173,7 @@ function shotTolerance(pilot: AIPilot, ab: ProjectileAbility, enemy: Ship, sit: 
  */
 export function reached(pilot: AIPilot, shot: Projectile, ab: ProjectileAbility, enemy: Ship | null): boolean {
   const { arena } = pilot.world;
-  const lure = lureOf(pilot.world, pilot.ship, shot);
+  const lure = aimTargetOf(pilot.world, pilot.ship, shot);
   const target = lure?.kind === 'drone' ? lure : enemy;
   if (!target) return false;
   const near = ab.zone ? ab.zone.radius * STORM_OPEN_SHARE : BURST_DISTANCE;

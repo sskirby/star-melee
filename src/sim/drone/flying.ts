@@ -8,7 +8,7 @@ import { courseOf, setCourse, turnToward } from '../space/motion.ts';
 import type { Drone, Ship, SolidBody, Target } from '../world/entities.ts';
 import type { World } from '../world/world.ts';
 import { touchesHull } from '../ship/flagship-hull.ts';
-import { visibleQuarry } from '../ship/targets.ts';
+import { visibleHomingTarget } from '../ship/targets.ts';
 import { LATCHING } from './drone.ts';
 import { guard, nearestFirst, shootAt } from './fighting.ts';
 
@@ -48,7 +48,7 @@ export function fly(world: World, d: Drone): void {
     guard(world, d);
     return;
   }
-  const target = visibleQuarry(world, d.owner, d, LATCHING.has(d.type) && d.type !== 'swarmer');
+  const target = visibleHomingTarget(world, d.owner, d, LATCHING.has(d.type) && d.type !== 'swarmer');
   let heading = courseOf(d);
   if (target) {
     let tx = world.arena.dx(d, target),

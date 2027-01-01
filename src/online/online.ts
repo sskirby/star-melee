@@ -202,7 +202,16 @@ const SEAT_KEPT_MS = 5000;
 const VIEW_MS = 50;
 
 /** Messages that don't touch the picker, so a view of it still to be drawn can wait past them. */
-const BESIDE_PICKER: readonly NetMessage['type'][] = ['view', 'in', 'ticks', 'feed', 'hash', 'snap', 'ping', 'pong'];
+const KEEPS_PICKER_AS_IS: readonly NetMessage['type'][] = [
+  'view',
+  'in',
+  'ticks',
+  'feed',
+  'hash',
+  'snap',
+  'ping',
+  'pong',
+];
 
 /** The first protocol version whose host opens its room again when it reloads. */
 const REOPENS_SINCE = 44;
@@ -565,7 +574,7 @@ export class OnlineSession {
     countEvent(`online/closed/${this.role}`);
     this.note('connection-lost', { reason: this.when('closed') });
     // (A guest's host may have given up on them.)
-    this.lost(this.watching || this.me === 1 ? this.connectionLost : `${this.opponent} left the game.`);
+    this.otherSideGone(this.watching || this.me === 1 ? this.connectionLost : `${this.opponent} left the game.`);
   }
 
   /** That we have lost the other side, in words. */
@@ -579,7 +588,7 @@ export class OnlineSession {
       !this.gone &&
       !this.melee /* whose players all come back as spectators (MeleeRoom.arrived) */ &&
       performance.now() - this.heard >= SILENT_SECONDS * 1000 &&
-      this.hold()
+      this.waitForReturn()
     );
   }
 
@@ -639,7 +648,7 @@ export class OnlineSession {
     countEvent('online/stopped-waiting');
     this.note('stopped-waiting');
     this.link.send({ type: 'bye', stopped: true }); // should they still be there after all
-    this.lost(`You stopped waiting for ${this.theOpponent}.`, { stay: false });
+    this.otherSideGone(`You stopped waiting for ${this.theOpponent}.`, { stay: false });
   }
 
   /** This page went out of sight or came back: tell everyone, and pause the match. It goes on once a player says so. */
@@ -791,7 +800,7 @@ export class OnlineSession {
   private linkSilent(): void {
     countEvent(`online/dropped/${this.role}`);
     this.note('connection-lost', { reason: this.when('silent') });
-    this.lost(this.connectionLost);
+    this.otherSideGone(this.connectionLost);
   }
 
   /** Host: the guest who was lost has not come back for as long as their seat is kept. */
@@ -815,7 +824,7 @@ export class OnlineSession {
    * middle of a match the host waits for the guest to come back, and the guest tries to. A spectator always does. Else the host keeps
    * its room open, and the guest leaves (and may come back to it).
    */
-  lost(reason: string, { stay = true } = {}): void {
+  otherSideGone(reason: string, { stay = true } = {}): void {
     if (this.me !== 0) {
       if (!this.hostMovedOn()) return; // (the ending may be here already: then there is no match to go back to)
       if (this.gauntlet.inRun || this.watching || (this.inMatch && this.link.token)) this.hostGone(reason);
@@ -827,7 +836,7 @@ export class OnlineSession {
       return;
     }
     const back = this.unseenReturn;
-    if (stay && this.hold()) {
+    if (stay && this.waitForReturn()) {
       if (back) this.offerSeat(back);
       return;
     }
@@ -974,7 +983,7 @@ export class OnlineSession {
   private holdAgain(token: string, goneFor: unknown): boolean {
     const { link } = this;
     if (token) link.holdSeat?.(token);
-    if (this.hold(typeof goneFor === 'string' ? goneFor : '')) return true;
+    if (this.waitForReturn(typeof goneFor === 'string' ? goneFor : '')) return true;
     link.freeSeat?.();
     return false;
   }
@@ -1001,7 +1010,7 @@ export class OnlineSession {
    * nothing to keep it for, or they can't come back: then their game with us is over. But a gauntlet always stops here, for as
    * long as this player likes, also if they can't, or have left (`goneFor` says how).
    */
-  hold(goneFor = ''): boolean {
+  waitForReturn(goneFor = ''): boolean {
     const {
         link,
         gauntlet: { inRun },
@@ -1111,7 +1120,7 @@ export class OnlineSession {
       this.linkGone(true);
       return;
     }
-    if (stay && this.gauntlet.inRun && this.hold(reason)) return;
+    if (stay && this.gauntlet.inRun && this.waitForReturn(reason)) return;
     const broker = this.link.freeSeat?.() ?? 'gone';
     if (broker === 'gone') {
       this.endHere(`${reason} Your room code has stopped working too, so host again and send the new one.`);
@@ -1744,7 +1753,7 @@ export class OnlineSession {
 
   /** Act on a message from the other browser. */
   take(msg: Received): void {
-    if (!BESIDE_PICKER.includes(msg.type)) this.showNewestView();
+    if (!KEEPS_PICKER_AS_IS.includes(msg.type)) this.showPendingView();
     if (this.gone) return; // as in playWith
     if (this.melee?.receive(this.link, msg)) return;
     if (!this.melee && this.hostTicks?.receive(msg)) return;
@@ -1854,7 +1863,7 @@ export class OnlineSession {
     if (this.absence === 'back') this.sendGame();
   }
 
-  /** Guest or spectator: the host's tweaks, which it changes only in the picker. (A spectator behind it is there too by now: showNewestView, in `take`.) */
+  /** Guest or spectator: the host's tweaks, which it changes only in the picker. (A spectator behind it is there too by now: showPendingView, in `take`.) */
   private tweaksCame(msg: Came<'tweaks'>): void {
     if (this.me === 0 || !this.betweenMatches) this.outOfTurn(msg);
     else this.useHostTweaks(msg);
@@ -2035,7 +2044,7 @@ export class OnlineSession {
   private guestSaysBye({ closing }: Came<'bye'>): void {
     const reason = `${this.opponent} left the game.`;
     if (closing === true)
-      this.lost(reason); // perhaps a reload
+      this.otherSideGone(reason); // perhaps a reload
     else this.guestLeft(reason);
   }
 
@@ -2123,14 +2132,14 @@ export class OnlineSession {
   viewCame(msg: Came<'view'>): void {
     this.newestView = msg;
     if (this.viewTimer) return;
-    this.showNewestView();
+    this.showPendingView();
     this.viewTimer = setTimeout(() => {
       this.viewTimer = undefined;
-      this.playable(() => this.showNewestView());
+      this.playable(() => this.showPendingView());
     }, VIEW_MS);
   }
 
-  showNewestView(): void {
+  showPendingView(): void {
     const msg = this.newestView;
     this.newestView = null;
     if (msg && !this.gone) this.showView(msg);
@@ -2276,7 +2285,7 @@ export class OnlineSession {
     if (budget !== mine.budget) {
       mine.budget = budget;
       mine.ready = false;
-      g.seating.rollTeam(mine);
+      g.seating.rerollPick(mine);
       return true;
     }
     // Nothing of ours is on its way, so the host may have taken "ready" back, or drawn another team, for something that has passed again.

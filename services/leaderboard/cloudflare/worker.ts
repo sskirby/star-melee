@@ -28,7 +28,7 @@ import {
   type ShownRun,
 } from '../../../src/leaderboard/sent-run.ts';
 import { dayAt, endOf, firstKept, type DayRun } from '../../../src/leaderboard/day.ts';
-import { drawOpponents, drawPairs } from '../../../src/gauntlet/opponents.ts';
+import { rollOpponents, rollPairs } from '../../../src/gauntlet/opponents.ts';
 import { isRude, nameToShow } from '../../../src/leaderboard/rude-names.ts';
 import { isKeyLog } from '../../../src/replay/run-keys.ts';
 import { makeRng } from '../../../src/maths/util.ts';
@@ -381,7 +381,7 @@ function drawDayRun(day: number, two: boolean, flown: readonly (string | undefin
     fresh = SHIPS.filter((s) => !flown.includes(s.id));
   const [ship] = fresh.splice(Math.floor(rng() * fresh.length), 1),
     partner = two ? fresh[Math.floor(rng() * fresh.length)] : null;
-  const opponents = partner ? drawPairs([ship, partner], SHIPS, FIGHTS, rng) : drawOpponents(ship, SHIPS, FIGHTS, rng);
+  const opponents = partner ? rollPairs([ship, partner], SHIPS, FIGHTS, rng) : rollOpponents(ship, SHIPS, FIGHTS, rng);
   return { day, seed, ship: ship.id, opponents: opponents.map((s) => s.id), ...(partner && { partner: partner.id }) };
 }
 

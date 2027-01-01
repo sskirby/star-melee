@@ -76,7 +76,7 @@ export function missionFight(
   const mission = missionOf(rules, choice),
     level = mission.levels[SKILLS.indexOf(choice.level)];
   const boss = bossOf(mission, rules, ships),
-    enemies: FittedShip[] = drawEnemies(ships, mission.score, count(level.ships, players), seed);
+    enemies: FittedShip[] = rollEnemies(ships, mission.score, count(level.ships, players), seed);
   const theirs = boss ? [bossFor(boss, level, players), ...enemies] : enemies,
     atOnce = Math.min(theirs.length, count(level.atOnce, players) + (boss ? 1 : 0));
   const teamFleets = [ours.slice(), theirs],
@@ -131,7 +131,7 @@ function bossOf(
 }
 
 /** So many enemies from the ships with such a score, or else those nearest to it: as many different ones as there are. */
-function drawEnemies(
+function rollEnemies(
   ships: readonly ShipConfig[],
   [min, max]: readonly [number, number],
   n: number,

@@ -397,7 +397,7 @@ export class MeleeRoom {
       side = this.crowd[i].side!,
       team = g.seating.inTeams ? g.seating.fleets[side].team : null;
     if (!team || String(msg.team) !== String(team)) return;
-    if (msg.what === 'draw') g.seating.drawSide(side);
+    if (msg.what === 'draw') g.seating.rollSide(side);
     else if (msg.what === 'switch') g.seating.changeSide(i);
     else if (msg.what === 'keep' && isInt(msg.at) && msg.at in team)
       g.seating.keepInSide(side, msg.at, msg.on === true);

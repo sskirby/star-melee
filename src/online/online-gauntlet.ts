@@ -159,7 +159,7 @@ export class OnlineGauntlet {
       return;
     }
     const back = this.session.absence ? undefined : this.session.unseenReturn;
-    if (!this.session.absence) this.session.hold(); // (they had only gone quiet)
+    if (!this.session.absence) this.session.waitForReturn(); // (they had only gone quiet)
     this.setCovered(true);
     this.session.broadcast({ type: 'absent', absent: false, covered: true });
     this.session.pace.goOn();
@@ -446,7 +446,7 @@ export class OnlineGauntlet {
     for (const d of duels) {
       const r = checkDuelResult(d, limitsOf(run));
       if (!r) return null;
-      run.record(r.crew, { failed: r.failed });
+      run.finishFight(r.crew, { failed: r.failed });
       if (run.over) return null;
       for (; run.choosing; at++) {
         if (!takesOffers(run, taken[at])) return null;

@@ -239,10 +239,10 @@ test("homing shots go for the nearest of the enemy's ships and transports", () =
     [t] = w.transports;
   w.arena.place(me, t.x, t.y - 300);
   w.arena.place(enemy, t.x, t.y + 300);
-  assert.equal(w.lureOf(me), t);
-  assert.equal(w.lureOf(enemy)?.kind, 'ship', "but not its own side's");
+  assert.equal(w.aimTargetOf(me), t);
+  assert.equal(w.aimTargetOf(enemy)?.kind, 'ship', "but not its own side's");
   w.arena.place(enemy, t.x, t.y - 400);
-  assert.equal(w.lureOf(me), enemy);
+  assert.equal(w.aimTargetOf(me), enemy);
 });
 
 /** The escort of a convoy was beaten after a second, and there has been time for the fight to end. */
@@ -322,26 +322,26 @@ function decoyed() {
 
 test('a transport close by still counts for a seeker, though its escort has a decoy out', () => {
   const { w, s, t, at } = decoyed();
-  assert.equal(w.quarryOf(s, at), t);
+  assert.equal(w.homingTargetOf(s, at), t);
 });
 
 test('boarders and leeches go for the decoy, never for a transport close by', () => {
   const { w, s, decoy, at } = decoyed();
-  assert.equal(w.quarryOf(s, at, true), decoy);
+  assert.equal(w.homingTargetOf(s, at, true), decoy);
 });
 
 test("an escort's decoy draws a seeker from a transport that is farther off", () => {
   const { w, s, t, decoy, at } = decoyed();
   t.x = -600;
-  assert.equal(w.quarryOf(s, at), decoy);
+  assert.equal(w.homingTargetOf(s, at), decoy);
 });
 
 test('with the decoy gone, a seeker goes for the transport, and boarders for the ship', () => {
   const { w, s, marlin, decoy, t, at } = decoyed();
   decoy.alive = false;
   t.x = -20;
-  assert.equal(w.quarryOf(s, at), t);
-  assert.equal(w.quarryOf(s, at, true), marlin);
+  assert.equal(w.homingTargetOf(s, at), t);
+  assert.equal(w.homingTargetOf(s, at, true), marlin);
 });
 
 for (const [what, id] of [
@@ -359,7 +359,7 @@ for (const [what, id] of [
     w.arena.place(d, t.x + 300, t.y);
     w.arena.place(escort, t.x + 800, t.y);
     Object.assign(d, { vx: 0, vy: 100 });
-    assert.equal(w.lureOf(s, d), t, 'the transport is nearer');
+    assert.equal(w.aimTargetOf(s, d), t, 'the transport is nearer');
     run(w, 0.3);
     assert.ok(d.vx > 0);
   });

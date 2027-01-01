@@ -147,7 +147,7 @@ export function letGoShare(world: World, asteroids: Asteroid[]): number {
 }
 
 /** The pilot pressed the claw's key: it lets go of the asteroids it whirls, and they fly off along the circle. False if there are none. */
-export function letFly(world: World, s: Ship, ab: ProjectileAbility): boolean {
+export function releaseWhirled(world: World, s: Ship, ab: ProjectileAbility): boolean {
   const asteroids = whirledAsteroids(world, s, ab);
   afterTurns(world, () => {
     const share = letGoShare(world, asteroids);

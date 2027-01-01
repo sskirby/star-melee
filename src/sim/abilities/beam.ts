@@ -4,7 +4,7 @@ import type { BeamAbility, Slot } from '../../config/types.ts';
 import { turned } from '../../maths/angles.ts';
 import type { Body, Ship } from '../world/entities.ts';
 import type { World } from '../world/world.ts';
-import { paysByCharge, refuse } from '../ship/energy.ts';
+import { paysWhileCharging, refuse } from '../ship/energy.ts';
 import { statMultiplier } from '../ship/engine.ts';
 import { swing } from '../ship/gear.ts';
 import { endSalvos, endCloak } from '../ship/status.ts';
@@ -12,7 +12,7 @@ import { fireBeam } from '../beam/beam.ts';
 
 /**
  * A beam that is charging goes off when its time is up. One that fires on release (firesOnRelease) waits for its key
- * to be let go, and comes to nothing if that is too soon. It takes its energy bit by bit as it charges (paysByCharge),
+ * to be let go, and comes to nothing if that is too soon. It takes its energy bit by bit as it charges (paysWhileCharging),
  * and comes to nothing as well once the battery can't pay for the next bit.
  */
 export function chargeBeam(world: World, s: Ship, held: boolean): void {
@@ -21,7 +21,7 @@ export function chargeBeam(world: World, s: Ship, held: boolean): void {
   const { ab } = charging,
     waits = ab.firesOnRelease;
   if (!waits || held) {
-    if (paysByCharge(ab) && charging.t > 0 && !payForCharge(world, s, ab, charging)) return;
+    if (paysWhileCharging(ab) && charging.t > 0 && !payForCharge(world, s, ab, charging)) return;
     charging.t -= world.dt;
     if (charging.t > CHARGED) return;
     charging.t = 0;

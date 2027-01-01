@@ -25,7 +25,7 @@ export function damageShip(world: World, s: Ship, amount: number, hit: Hit = {})
     return;
   }
   let left = amount;
-  if (!past && sideShieldStops(world, s, x, y)) {
+  if (!past && isBehindSideShield(world, s, x, y)) {
     left -= soakOnSide(s, amount);
     world.emit({ type: 'deflect', id: s.id, x, y, by });
     if (Math.round(left) <= 0) return;
@@ -64,7 +64,7 @@ function loseLastCrew(world: World, s: Ship, crash: Ship['crashedInto']): void {
 export const isGuarded = (s: Ship): boolean => s.shield > 0 || s.invuln > 0 || s.arriving > 0;
 
 /** Is one of the shields on this ship's sides between it and what hits it at (x, y)? What has no place of its own on the hull, such as a blast or a crash, gets round it. */
-export function sideShieldStops(world: World, s: Ship, x: number, y: number): boolean {
+export function isBehindSideShield(world: World, s: Ship, x: number, y: number): boolean {
   const has = s.mode && s.sideShield ? s.modeAb?.sideShield : undefined;
   if (!has || (x === s.x && y === s.y)) return false;
   const off = normAngle(world.arena.bearing(s, { x, y }) - s.angle),
@@ -75,7 +75,7 @@ export function sideShieldStops(world: World, s: Ship, x: number, y: number): bo
 /** Does a shield, all round or on that side, soak up the whole of a hit of this much damage there? Then the hit does nothing else to the ship either. */
 export function isSoaked(world: World, s: Ship, amount: number, x: number, y: number): boolean {
   const whole = Math.round(amount);
-  return isGuarded(s) || (whole > 0 && whole <= (s.sideShield ?? 0) && sideShieldStops(world, s, x, y));
+  return isGuarded(s) || (whole > 0 && whole <= (s.sideShield ?? 0) && isBehindSideShield(world, s, x, y));
 }
 
 /** Whatever a ship is in the middle of is over, as it is lost or leaves. */

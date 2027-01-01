@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import { loadConfig } from '../../../src/config/config.ts';
 import { Fight } from '../../../src/sim/fight.ts';
 import {
-  drawTeam,
-  redrawTeam,
+  rollTeam,
+  rerollTeam,
   resultOf,
   teamScore,
   checkTeam,
@@ -34,7 +34,7 @@ test('teams.json loads with defaults', () => {
 
 test('rules that ask for endless draws still get a team soon', () => {
   const began = cpuTime();
-  assert.ok(drawTeam(ships, 100, { ...rules, drawAttempts: 1e7 }, makeRng(1)).length);
+  assert.ok(rollTeam(ships, 100, { ...rules, drawAttempts: 1e7 }, makeRng(1)).length);
   assert.ok(cpuTime() - began < 5000); // (half a minute, if it tried them all)
 });
 
@@ -43,7 +43,7 @@ test('a drawn team fits its budget and uses most of it', () => {
   const cheapest = Math.min(...ships.map((s) => s.score));
   for (const budget of [40, 75, 100, 150, 250]) {
     for (let k = 0; k < 20; k++) {
-      const team = drawTeam(ships, budget, rules, rng);
+      const team = rollTeam(ships, budget, rules, rng);
       const total = teamScore(team, byId);
       assert.ok(total <= budget, `${total} > ${budget}`);
       assert.ok(budget - total < cheapest, `left ${budget - total} unspent, a ${cheapest}-point ship would fit`);
@@ -56,7 +56,7 @@ test('a drawn team fits its budget and uses most of it', () => {
 function timesDrawn(budget: number, draws: number, rng: ReturnType<typeof makeRng>) {
   const times = new Map<string, number>();
   for (let k = 0; k < draws; k++) {
-    const team = drawTeam(ships, budget, rules, rng).sort().join();
+    const team = rollTeam(ships, budget, rules, rng).sort().join();
     times.set(team, (times.get(team) ?? 0) + 1);
   }
   return times;
@@ -77,16 +77,16 @@ test('a team just within the slack counts, with decimal scores too', () => {
     { id: 'b', score: 16.1 },
   ];
   const drawn = new Set(
-    Array.from({ length: 50 }, (_, k) => drawTeam(two, 17, { ...rules, drawSlack: 2 }, makeRng(k))[0]),
+    Array.from({ length: 50 }, (_, k) => rollTeam(two, 17, { ...rules, drawSlack: 2 }, makeRng(k))[0]),
   );
   assert.deepEqual([...drawn].sort(), ['a', 'b']);
 });
 
 test('the ships kept stay in their places while the others are drawn anew', () => {
-  const team = drawTeam(ships, 100, rules, makeRng(3)),
+  const team = rollTeam(ships, 100, rules, makeRng(3)),
     others = new Set<string>();
   for (let seed = 0; seed < 100; seed++) {
-    const next = redrawTeam(ships, 100, rules, { team, kept: [1, 3] }, makeRng(seed));
+    const next = rerollTeam(ships, 100, rules, { team, kept: [1, 3] }, makeRng(seed));
     assert.deepEqual([next.kept, next.team[1], next.team[3]], [[1, 3], team[1], team[3]]);
     assert.ok(teamFits(next.team, 100, ships, rules) && 100 - teamScore(next.team, byId) < 14, `${next.team}`);
     others.add(next.team[0]);
@@ -98,7 +98,7 @@ test('the last ship stays too if it is kept, though dearer ships drawn before it
   // A draw without those counts.
   const long = ['iron_swarm', 'veiled_crescent', 'paradox_box', 'scrap_krusha', 'tomb_scythe'];
   for (let seed = 0; seed < 300; seed++)
-    assert.deepEqual(redrawTeam(ships, 100, rules, { team: long, kept: [4] }, makeRng(seed)).kept, [4], `seed ${seed}`);
+    assert.deepEqual(rerollTeam(ships, 100, rules, { team: long, kept: [4] }, makeRng(seed)).kept, [4], `seed ${seed}`);
 });
 
 /** Three ships, which the budgets below are too small for. */
@@ -106,7 +106,7 @@ const KEPT_THREE = ['talon_interceptor', 'red_marlin', 'basilica_dreadnought'];
 /** The ships of the game once the first of those is no longer there. */
 const firstGone = ships.filter((s) => s.id !== KEPT_THREE[0]);
 const redrawn = (roster: typeof ships, budget: number, kept: number[]) =>
-  redrawTeam(roster, budget, rules, { team: KEPT_THREE, kept }, makeRng(1));
+  rerollTeam(roster, budget, rules, { team: KEPT_THREE, kept }, makeRng(1));
 
 test('a budget too small for the ships kept lets go of the last of them', () => {
   const [first, second] = KEPT_THREE.map((id) => byId(id).score);
@@ -136,7 +136,7 @@ test('decimal scores that just fit are not let go for how they add up', () => {
     team = ['a', 'b', 'c', 'a', 'b', 'c'];
   const three = { ...rules, duplicateGap: 2 };
   assert.ok(teamFits(team, 12, all, three));
-  assert.deepEqual(redrawTeam(all, 12, three, { team, kept: [0, 1, 3, 5] }, makeRng(0)), { team, kept: [0, 1, 3, 5] });
+  assert.deepEqual(rerollTeam(all, 12, three, { team, kept: [0, 1, 3, 5] }, makeRng(0)), { team, kept: [0, 1, 3, 5] });
 });
 
 test('letting go of many ships at once takes no longer than a few draws', () => {
@@ -145,20 +145,20 @@ test('letting go of many ships at once takes no longer than a few draws', () => 
   const team = many.slice(0, 64).map((s) => s.id),
     kept = team.map((_, at) => at),
     began = cpuTime();
-  assert.equal(redrawTeam(many, 20, endless, { team, kept }, makeRng(1)).kept.length, 5);
+  assert.equal(rerollTeam(many, 20, endless, { team, kept }, makeRng(1)).kept.length, 5);
   assert.ok(cpuTime() - began < 300); // (over 600 ms, a round of draws for each)
 });
 
 test('draws are random but repeatable from a seed', () => {
-  const a = drawTeam(ships, 100, rules, makeRng(1));
-  const b = drawTeam(ships, 100, rules, makeRng(1));
-  const c = drawTeam(ships, 100, rules, makeRng(2));
+  const a = rollTeam(ships, 100, rules, makeRng(1));
+  const b = rollTeam(ships, 100, rules, makeRng(1));
+  const c = rollTeam(ships, 100, rules, makeRng(2));
   assert.deepEqual(a, b);
   assert.notDeepEqual(a, c);
 });
 
 test('a budget below every ship still gets the cheapest one', () => {
-  const team = drawTeam(ships, 1, rules, makeRng(1));
+  const team = rollTeam(ships, 1, rules, makeRng(1));
   assert.equal(team.length, 1);
   assert.equal(byId(team[0]).score, Math.min(...ships.map((s) => s.score)));
 });
@@ -168,7 +168,7 @@ test('however far a budget goes, the team drawn is one the other player takes on
     { id: 'a', score: 1 },
     { id: 'b', score: 1 },
   ];
-  const team = drawTeam(cheap, 500, { ...rules, allowDuplicates: true, duplicateGap: 0 }, makeRng(1));
+  const team = rollTeam(cheap, 500, { ...rules, allowDuplicates: true, duplicateGap: 0 }, makeRng(1));
   assert.deepEqual(
     checkTeam(team, () => true),
     team,
@@ -180,21 +180,21 @@ const twoShips = [ships[0], ships[1]],
   thriceBoth = (ships[0].score + ships[1].score) * 3;
 
 test('a ship comes twice only when duplicates are allowed', () => {
-  assert.equal(drawTeam(twoShips, thriceBoth, { ...rules, allowDuplicates: false }, makeRng(1)).length, 2);
+  assert.equal(rollTeam(twoShips, thriceBoth, { ...rules, allowDuplicates: false }, makeRng(1)).length, 2);
   assert.ok(
-    drawTeam(twoShips, thriceBoth, { ...rules, allowDuplicates: true, duplicateGap: 0 }, makeRng(1)).length >= 5,
+    rollTeam(twoShips, thriceBoth, { ...rules, allowDuplicates: true, duplicateGap: 0 }, makeRng(1)).length >= 5,
   );
 });
 
 test('with only two ships to choose from and a gap of 1, they alternate', () => {
-  const alt = drawTeam(twoShips, thriceBoth, { ...rules, allowDuplicates: true, duplicateGap: 1 }, makeRng(1));
+  const alt = rollTeam(twoShips, thriceBoth, { ...rules, allowDuplicates: true, duplicateGap: 1 }, makeRng(1));
   assertSpaced(alt, 1);
 });
 
 test('with five ships and a gap of 3, every four in a row are all different', () => {
   const five = ships.slice(0, 5);
   for (let k = 0; k < 20; k++) {
-    const t = drawTeam(five, 400, { ...rules, allowDuplicates: true, duplicateGap: 3 }, makeRng(k));
+    const t = rollTeam(five, 400, { ...rules, allowDuplicates: true, duplicateGap: 3 }, makeRng(k));
     assert.ok(t.length > 5);
     for (let i = 0; i + 4 <= t.length; i++) assert.equal(new Set(t.slice(i, i + 4)).size, 4);
   }
@@ -266,16 +266,16 @@ test('online: a team from the other player must be known ship ids', () => {
   }
 });
 
-test('online: every team drawTeam draws fits its budget', () => {
+test('online: every team that is rolled fits its budget', () => {
   const rng = makeRng(11);
   for (const budget of [rules.minBudget, 1, 40, 100, 250, rules.maxBudget]) {
     for (let k = 0; k < 20; k++) {
-      const team = drawTeam(ships, budget, rules, rng);
+      const team = rollTeam(ships, budget, rules, rng);
       assert.ok(teamFits(team, budget, ships, rules), `${team} for ${budget}`);
     }
   }
   const noDupes = { ...rules, allowDuplicates: false };
-  assert.ok(teamFits(drawTeam(ships, 200, noDupes, rng), 200, ships, noDupes));
+  assert.ok(teamFits(rollTeam(ships, 200, noDupes, rng), 200, ships, noDupes));
 });
 
 const cheapestFirst = ships.slice().sort((a, b) => a.score - b.score);
@@ -324,7 +324,7 @@ test('online: a ship that the game does not have is refused', () => {
 });
 
 test('drawing a team ends even if its ships cost nothing', () => {
-  const team = drawTeam(
+  const team = rollTeam(
     [
       { id: 'a', score: 0 },
       { id: 'b', score: 1e-6 },
@@ -371,7 +371,7 @@ test('every drawn team fits its budget when scores are in tenths', () => {
   const tenths = ships.map((s, i) => ({ id: s.id, score: s.score + (i % 10) / 10 }));
   for (const budget of [60, 75, 100, 150]) {
     for (let k = 0; k < 200; k++) {
-      const team = drawTeam(tenths, budget, rules, rng);
+      const team = rollTeam(tenths, budget, rules, rng);
       assert.ok(teamFits(team, budget, tenths, rules), `${team} for ${budget}`);
     }
   }

@@ -13,7 +13,7 @@ import { isCloaked, paceOf } from '../world/bodies.ts';
 import type { Asteroid, Ship, SolidBody } from '../world/entities.ts';
 import type { World } from '../world/world.ts';
 import { destroyAsteroid } from '../asteroid/breaking.ts';
-import { lureOf } from './targets.ts';
+import { aimTargetOf } from './targets.ts';
 
 const MAW_COLOR = '#ff6bd0';
 
@@ -52,7 +52,7 @@ export function bankCourse(
   body: Asteroid | SolidBody,
   speed = Infinity,
 ): Radians | null {
-  const target = lureOf(world, owner, at);
+  const target = aimTargetOf(world, owner, at);
   if (!target || isCloaked(target)) return null;
   const { arena } = world,
     out = arena.bearing(body, at),

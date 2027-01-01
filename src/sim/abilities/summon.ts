@@ -23,7 +23,7 @@ export function canRecall(world: World, s: Ship, ab: SummonAbility): boolean {
     ab.recall &&
     ab.drone === 'fighter' &&
     fightersOut(world, s, ab) &&
-    (allOut(world, s, ab) || shortOfHands(world, s, ab))
+    (hasMaxActive(world, s, ab) || shortOfHands(world, s, ab))
   );
 }
 
@@ -34,7 +34,7 @@ export function recall(world: World, s: Ship, ab: SummonAbility): void {
 }
 
 /** Does the ship have as many of these projectiles or drones out as it may? */
-export function allOut(world: World, s: Ship, ab: ProjectileAbility | SummonAbility): boolean {
+export function hasMaxActive(world: World, s: Ship, ab: ProjectileAbility | SummonAbility): boolean {
   return !!ab.maxActive && countActive(world, s, ab) >= ab.maxActive;
 }
 

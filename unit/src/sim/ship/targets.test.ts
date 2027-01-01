@@ -65,7 +65,7 @@ function twoDecoys() {
   assert.ok(useAgain(w, s, 'secondary', 99));
   const second = w.drones[1];
   Object.assign(second, { x: -700, y: 900 });
-  return { w, s, t, first, second, quarry: () => w.quarryOf(t, { x: 0, y: 900 }) };
+  return { w, s, t, first, second, quarry: () => w.homingTargetOf(t, { x: 0, y: 900 }) };
 }
 
 test('of two decoys a seeker takes the nearer, whichever was launched first', () => {
@@ -95,9 +95,9 @@ test('a decoy far off draws seekers from its own ship only, not from another ene
   Object.assign(w.drones[0], { x: -900, y: 900 });
   put(t, 0, -900);
   put(other, 0, 800);
-  assert.equal(w.quarryOf(t, at), other, 'the nearest enemy, which has no decoy');
+  assert.equal(w.homingTargetOf(t, at), other, 'the nearest enemy, which has no decoy');
   other.y = 200; // nearer to the ship that fired than the Marlin, but not to the seeker
-  assert.equal(w.quarryOf(t, at), w.drones[0]);
+  assert.equal(w.homingTargetOf(t, at), w.drones[0]);
 });
 
 /** A Marlin with its decoy out, a Talon, and a Raptor under a cloak. */
@@ -114,12 +114,12 @@ function decoyAndCloaked() {
 
 test("a ship's own seekers ignore its decoy", () => {
   const { w, s, t, decoy } = decoyAndCloaked();
-  assert.equal(w.quarryOf(s, decoy), t);
+  assert.equal(w.homingTargetOf(s, decoy), t);
 });
 
 test("an enemy that is cloaked beside a seeker draws it less than another's decoy", () => {
   const { w, t, decoy } = decoyAndCloaked();
-  assert.equal(w.quarryOf(t, { x: 0, y: 850 }), decoy);
+  assert.equal(w.homingTargetOf(t, { x: 0, y: 850 }), decoy);
 });
 
 test("between two ships with decoys on each other's side, a seeker keeps to one decoy", () => {
@@ -135,7 +135,7 @@ test("between two ships with decoys on each other's side, a seeker keeps to one 
   Object.assign(far, { x: 700, y: 900 });
   put(b, 200, 900);
   Object.assign(farther, { x: -750, y: 900 });
-  for (const x of [-20, 20, 100, 300, 600]) assert.equal(w.quarryOf(s, { x, y: 900 }), far, `${x}`);
+  for (const x of [-20, 20, 100, 300, 600]) assert.equal(w.homingTargetOf(s, { x, y: 900 }), far, `${x}`);
 });
 
 test('a knife strikes an enemy in reach though a nearer one has a decoy out', () => {
@@ -182,8 +182,8 @@ function torpedoChases(decoyX: number, torpX: number, pilotAimsAt: 'decoy' | 'sh
     torp = w.projectiles[0];
   Object.assign(decoy, { x: t.x + decoyX, y: t.y });
   Object.assign(torp, { x: t.x + torpX, y: t.y + 50 });
-  const lure = w.quarryOf(t, torp);
-  assert.equal(w.lureOf(t), pilotAimsAt === 'decoy' ? decoy : s, 'the pilot still judges from its own ship');
+  const lure = w.homingTargetOf(t, torp);
+  assert.equal(w.aimTargetOf(t), pilotAimsAt === 'decoy' ? decoy : s, 'the pilot still judges from its own ship');
   // And the torpedo really turns that way (the planet's pull on it sideways is about a hundredth of the turn).
   torp.vx = 0;
   torp.vy = 300;

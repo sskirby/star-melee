@@ -28,7 +28,7 @@ import {
   type Call,
   callFits,
   type Checks,
-  drawQuest,
+  rollQuest,
   handsFull,
   hasFoes,
   hasOdd,
@@ -73,7 +73,7 @@ import {
   workingOf,
 } from './ark-mods.ts';
 import { placesToTell, type RivalNews } from './rival.ts';
-import { drawTerrain, drifted, terrainFits, type Terrain } from './terrain.ts';
+import { rollTerrain, drifted, terrainFits, type Terrain } from './terrain.ts';
 import type {
   ArkModLevel,
   CampaignConfig,
@@ -344,12 +344,12 @@ export interface Ace {
   wins?: number;
 }
 
-/** How often a map is drawn again if its places are too close to each other. */
-const REDRAWS = { most: 80, least: 5 };
-/** A map that has more hexes, or places, is drawn again less often than that: each time takes as long as this many of both, multiplied, do. */
-const REDRAW_WORK = 260_000;
-export const redrawsOf = (hexes: number, places: number): number =>
-  clamp(Math.floor(REDRAW_WORK / (hexes * Math.max(1, places))), REDRAWS.least, REDRAWS.most);
+/** How often a map is rolled again if its places are too close to each other. */
+const REROLLS = { most: 80, least: 5 };
+/** A map that has more hexes, or places, is rolled again less often than that: each time takes as long as this many of both, multiplied, do. */
+const REROLL_WORK = 260_000;
+export const rerollsOf = (hexes: number, places: number): number =>
+  clamp(Math.floor(REROLL_WORK / (hexes * Math.max(1, places))), REROLLS.least, REROLLS.most);
 /** How far apart the seeds of a campaign's fights are. */
 export const SEED_STEP = 7919;
 /** Sets the draws of blueprints apart from those of the map and the fights. */
@@ -435,13 +435,13 @@ export class Campaign {
     { from = startOf(rules, undefined), last, difficulty = 'normal' }: StartOptions = {},
   ): Campaign {
     const rng = makeRng(seed),
-      { ark, flagship } = drawEnds(rules, rng);
+      { ark, flagship } = rollArkAndFlagship(rules, rng);
     const mods = aboardOf(
         rules,
         [...new Set(from.mods)].map((id) => ({ id, level: 1 })),
       ),
       fleet = startingFleet(rules, ships, from, mods);
-    const places = drawMap(rules, ships, ark, flagship, rng);
+    const places = rollMap(rules, ships, ark, flagship, rng);
     const factions = settleFactions(rules, places, seed, from.patron);
     // (Whatever else the map has is as it would be without.)
     const wreck =
@@ -472,11 +472,11 @@ export class Campaign {
         noticed: [],
         places,
         flagship,
-        escorts: drawGuards(rules.flagship.escorts, rng(), rules, ships, rng),
+        escorts: rollGuards(rules.flagship.escorts, rng(), rules, ships, rng),
         fight: null,
         fights: 0,
         over: null,
-        terrain: drawTerrain(rules, places, ark, flagship, seed),
+        terrain: rollTerrain(rules, places, ark, flagship, seed),
         ...(wreck ? { lastArk: structuredClone(last) } : {}),
         ...(from.id === FIRST_START ? {} : { start: from.id }),
         ...(difficulty === 'normal' ? {} : { difficulty }),
@@ -623,7 +623,7 @@ export class Campaign {
     const here = this.placeAt(this.state.ark);
     if (!here || !this.kindOf(here).options.some((o) => o.quest)) return;
     if (here.quest && !stillCalled(this, here.quest)) delete here.quest;
-    here.quest ??= drawQuest(this);
+    here.quest ??= rollQuest(this);
   }
 
   private indexOf(at: Hex): number {
@@ -967,7 +967,7 @@ export class Campaign {
       return 'fight';
     }
     this.state.acted = true;
-    return this.gain(this.here!, option, []);
+    return this.applyOption(this.here!, option, []);
   }
 
   /** Take on the quest that somebody calls for here. That is no work for the ark: it can still go on this turn. */
@@ -1026,7 +1026,7 @@ export class Campaign {
   }
 
   /** What an option brings, once nobody is in the way. `beaten`: the ships that were. `stopped`: how many transports were, if it is a convoy, each of which brings that. */
-  gain(place: Place, option: number, beaten: string[], stopped?: number): Outcome {
+  applyOption(place: Place, option: number, beaten: string[], stopped?: number): Outcome {
     // (Scans of those who were beaten there may have made it the ark's already. The rest of the wreck is still there.)
     if (nothingLeft(this, place, option)) return nothing();
     const left = leftAt(this, place, option),
@@ -1223,10 +1223,10 @@ export class Campaign {
   /** The rebels who would join in against the flagship now, one at a time (ids): REBELS, but for those that were lost. */
   get rebels(): string[] {
     const { rebels } = this.changes.find((c) => c.rebels) ?? {};
-    return rebels ? (this.state.rebels ?? this.drawRebels(rebels.score)) : [];
+    return rebels ? (this.state.rebels ?? this.rollRebels(rebels.score)) : [];
   }
   /** Different ones, if there are as many: of those whose balance scores fit, or else the nearest to that. */
-  private drawRebels(score: readonly [number, number]): string[] {
+  private rollRebels(score: readonly [number, number]): string[] {
     const free = this.ships.filter((s) => !this.rules.dominion.includes(s.id)),
       drawn = shuffled(free.length ? free : this.ships, makeRng(this.state.seed + REBEL_SEED)).sort(
         (a, b) => offScore(a, score) - offScore(b, score),
@@ -1358,12 +1358,12 @@ export class Campaign {
   /** Make a ship an ace: it gets a name, and perks to choose one of. */
   private honour(ship: FleetShip): Ace {
     const rng = this.aceRng(ship);
-    ship.name = this.drawAceName(rng) ?? this.shipOf(ship.id)!.name;
+    ship.name = this.rollAceName(rng) ?? this.shipOf(ship.id)!.name;
     this.offerPerks(ship, rng);
     return { id: ship.id, name: ship.name };
   }
   /** A name that no other ace has, nor had, if there is one. */
-  private drawAceName(rng: Rng): string | undefined {
+  private rollAceName(rng: Rng): string | undefined {
     const { waiting, lastArk, acesLost } = this.state,
       taken = [...this.allShips, ...(waiting ?? []), ...(lastArk?.ace ? [lastArk.ace] : [])].map((s) => s.name);
     const good = this.rules.aces.names.filter(Boolean),
@@ -1586,12 +1586,12 @@ export class Campaign {
     const { state } = this,
       rng = this.rngFor(IMPROVEMENT_SEED);
     for (let i = 0; i < count; i++) {
-      const drawn = this.drawOffer(rng, rare);
+      const drawn = this.rollOffer(rng, rare);
       if (drawn.length) (state.offers ??= []).push(drawn.map((one) => one.id));
     }
   }
   /** One of those lists. */
-  private drawOffer(rng: Rng, rare: boolean): Improvement[] {
+  private rollOffer(rng: Rng, rare: boolean): Improvement[] {
     const { blueprints } = this.rules,
       all = shuffled(
         this.improvements.filter((one) => this.anyTakes(one)),
@@ -1693,9 +1693,9 @@ export class Campaign {
   shuffle<T>(list: readonly T[], draw: number): T[] {
     return shuffled(list, this.rngFor(draw));
   }
-  /** Draw ships to fight, more of them the fuller the alarm is. */
-  drawGuards(guards: CampaignGuards, draw: number): string[] {
-    return drawGuards(guards, this.state.alarm / this.rules.alarm.max, this.rules, this.ships, this.rngFor(draw));
+  /** Roll ships to fight, more of them the fuller the alarm is. */
+  rollGuards(guards: CampaignGuards, draw: number): string[] {
+    return rollGuards(guards, this.state.alarm / this.rules.alarm.max, this.rules, this.ships, this.rngFor(draw));
   }
   rngFor(draw: number): Rng {
     const { row, col } = this.state.ark;
@@ -1842,8 +1842,8 @@ const cheapest = (ships: readonly ShipConfig[]): ShipConfig => ships.reduce((a, 
 const offScore = ({ score }: ShipConfig, [min, max]: readonly [number, number]): number =>
   Math.max(0, min - score, score - max);
 
-/** Draw the ships that guard something this far (0 to 1) along the way to the flagship. */
-function drawGuards(
+/** Roll the ships that guard something this far (0 to 1) along the way to the flagship. */
+function rollGuards(
   { chance = 1, ships: [few, many], score, from }: CampaignGuards,
   near: number,
   { dominion }: CampaignConfig,
@@ -1856,7 +1856,7 @@ function drawGuards(
     pool = theirs.length ? theirs : ships;
   const least = Math.min(...pool.map((s) => offScore(s, score))),
     fit = pool.filter((s) => offScore(s, score) === least);
-  // (Drawn even if they don't come, so that a chance that is changed moves nothing else on the map.)
+  // (Rolled even if they don't come, so that a chance that is changed moves nothing else on the map.)
   const drawn = Array.from({ length: count }, () => fit[Math.floor(rng() * fit.length)].id);
   return come ? drawn : [];
 }
@@ -1870,7 +1870,7 @@ export const surelyGuarded = (options: readonly CampaignOption[], i: number): bo
   return !!guards && (guards.chance ?? 1) >= 1;
 };
 
-/** Draw the ships that guard each option of a place. `near`: how near to the flagship it is, or how full the alarm is, from 0 to 1. */
+/** Roll the ships that guard each option of a place. `near`: how near to the flagship it is, or how full the alarm is, from 0 to 1. */
 export function guardsFor(
   { options }: CampaignPlace,
   near: number,
@@ -1881,14 +1881,14 @@ export function guardsFor(
   const all: string[][] = [];
   for (const [i, { guards }] of options.entries()) {
     const sharesGuards = guardsOwner(options, i) < i;
-    if (guards) all.push(sharesGuards ? [...all[i - 1]] : drawGuards(guards, near, rules, ships, rng));
+    if (guards) all.push(sharesGuards ? [...all[i - 1]] : rollGuards(guards, near, rules, ships, rng));
     else all.push([]);
   }
   return all;
 }
 
 /** Where the ark starts, at the left in the middle rows, and where the flagship is, at the right. */
-function drawEnds({ map: { width, height } }: CampaignConfig, rng: Rng): { ark: Hex; flagship: Hex } {
+function rollArkAndFlagship({ map: { width, height } }: CampaignConfig, rng: Rng): { ark: Hex; flagship: Hex } {
   const ark = { row: Math.floor(rng.range(height * 0.3, height * 0.7)), col: 1 };
   const flagship = { row: Math.floor(rng.range(1, height - 1)), col: width - 2 };
   return { ark, flagship };
@@ -1906,23 +1906,23 @@ function startingFleet(
   return mine.length ? mine : [cheapest(ships)];
 }
 
-/** Draw the places of a map, again for as long as some are too close to each other, and after a few times packed. */
-function drawMap(rules: CampaignConfig, ships: readonly ShipConfig[], ark: Hex, flagship: Hex, rng: Rng): Place[] {
+/** Roll the places of a map, again for as long as some are too close to each other, and after a few times packed. */
+function rollMap(rules: CampaignConfig, ships: readonly ShipConfig[], ark: Hex, flagship: Hex, rng: Rng): Place[] {
   const { width, height, spacing } = rules.map,
     isCrowded = (all: Place[]) =>
       all.some((p, i) => [ark, flagship, ...all.slice(0, i)].some((o) => hexDistance(p, o) < spacing));
-  let places = drawPlaces(rules, ships, ark, flagship, rng);
-  const redraws = redrawsOf(width * height, places.length);
-  for (let again = 0; again < redraws && isCrowded(places); again++)
-    places = drawPlaces(rules, ships, ark, flagship, rng, again >= redraws / 4);
+  let places = rollPlaces(rules, ships, ark, flagship, rng);
+  const rerolls = rerollsOf(width * height, places.length);
+  for (let again = 0; again < rerolls && isCrowded(places); again++)
+    places = rollPlaces(rules, ships, ark, flagship, rng, again >= rerolls / 4);
   return places;
 }
 
-/** A hex of a map that is being drawn: how far `along` the way from the ark (0) to the flagship (1) it is, and how much `room` there is around it: how far the nearest thing on the map is. */
+/** A hex of a map that is being rolled: how far `along` the way from the ark (0) to the flagship (1) it is, and how much `room` there is around it: how far the nearest thing on the map is. */
 type Spot = Hex & { along: number; room: number };
 
 /** Put the config's places on the map. `packed`: each where it leaves the most room for those to come. */
-function drawPlaces(
+function rollPlaces(
   rules: CampaignConfig,
   ships: readonly ShipConfig[],
   ark: Hex,
@@ -1967,7 +1967,7 @@ function spotsOf({ map }: CampaignConfig, ark: Hex, flagship: Hex): Spot[] {
 
 /**
  * The kinds of places that a map has, in the order that they are put on it: homeworlds come first, as they need the most room. The rare ones,
- * of which it has a few, come last: where there is little room left, the others have found theirs. They are only drawn then, so that the draws of the others stay as they are.
+ * of which it has a few, come last: where there is little room left, the others have found theirs. They are only rolled then, so that the draws of the others stay as they are.
  */
 function* kindsToPlace(rules: CampaignConfig, rng: Rng): Generator<CampaignPlace> {
   // (Of those that weaken the flagship too, which ones there are differs. The wreck of the last ark comes later: src/campaign/last-ark.ts.)
@@ -1987,7 +1987,7 @@ function* kindsToPlace(rules: CampaignConfig, rng: Rng): Generator<CampaignPlace
 const isHomeworld = ({ factions }: Pick<CampaignConfig, 'factions'>, kind: CampaignPlace): boolean =>
   !!kind.homeworld && factions.list.length > 0;
 
-/** Where a place of this kind goes, of the hexes that are `open`, in the order they were drawn. With no room as far apart as they should be, or at the right distance, anywhere will do. Undefined if there is none. */
+/** Where a place of this kind goes, of the hexes that are `open`, in the order they were rolled. With no room as far apart as they should be, or at the right distance, anywhere will do. Undefined if there is none. */
 function spotFor(
   { map: { spacing }, factions }: CampaignConfig,
   kind: CampaignPlace,

@@ -455,7 +455,7 @@ function settleVault(c: Campaign, { place, option }: FoughtAt, passed: boolean, 
     learnt = c.scan(beaten);
   return both(
     { ...nothing(), blueprints: learnt, ...c.scanned(beaten), ...(passed ? {} : { lostFight: true }) },
-    settleTrial(c, place, passed, () => c.gain(place, option, beaten)),
+    settleTrial(c, place, passed, () => c.applyOption(place, option, beaten)),
   )!;
 }
 
@@ -557,7 +557,7 @@ function winPlace(
     gotAway = convoy?.stopped === 0; // (which is nothing won)
   // (The scans first: what the place gives may be for a ship that they make a blueprint of, or another than that.)
   const learnt = c.scan(beaten),
-    gained = c.gain(place, option, guards, convoy?.stopped),
+    gained = c.applyOption(place, option, guards, convoy?.stopped),
     retreat = convoy && !convoy.over ? withdraw(c, at) : null; // (what they stopped is won, though nobody came home)
   clearWayToQuest(c, place);
   const hasCounted = place.held && isHome(c, place),
@@ -667,7 +667,7 @@ function takeSpoils(c: Campaign, beaten: readonly string[], won: boolean): Outco
   const { state } = c,
     joining = chanceOf(c, 'recruits'),
     recruits = beaten.reduce((sum, id) => sum + Math.floor(c.builtOf(id).crew * joining), 0),
-    towed = won && beaten.length && state.fleet.length < c.ark.docks ? drawTowed(c, beaten) : undefined;
+    towed = won && beaten.length && state.fleet.length < c.ark.docks ? rollTowed(c, beaten) : undefined;
   state.crew += recruits;
   if (towed) state.fleet.push({ id: towed, crew: Math.ceil(c.bunksOf(towed) / 2) });
   return recruits || towed
@@ -676,7 +676,7 @@ function takeSpoils(c: Campaign, beaten: readonly string[], won: boolean): Outco
 }
 
 /** The ship (id) that is towed home, of those that were beaten, if one is this time. */
-function drawTowed(c: Campaign, beaten: readonly string[]): string | undefined {
+function rollTowed(c: Campaign, beaten: readonly string[]): string | undefined {
   const rng = c.rngFor(TOW_SEED + c.state.fights * 7);
   return rng() < chanceOf(c, 'tows') ? beaten[Math.floor(rng() * beaten.length)] : undefined;
 }

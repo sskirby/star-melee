@@ -24,7 +24,7 @@ function winsOf(ship: ShipConfig, config: RunConfig): { points: number; parts: s
       run.take(run.ways.length ? run.won % run.ways.length : 0);
       continue;
     }
-    run.record(Math.ceil(run.ship.crew / 2));
+    run.finishFight(Math.ceil(run.ship.crew / 2));
     if (run.gained.points && !run.ways.length && !run.over)
       wins.push({ points: run.gained.points, parts: pointsParts(run) });
   }
@@ -54,7 +54,7 @@ async function won(ship: string, stop: { stops?: StopKind[]; boss?: true; skill?
   );
   const own = config.ships.find((s) => s.id === ship)!,
     run = new GauntletRun(own, config, 5);
-  run.record(own.crew);
+  run.finishFight(own.crew);
   return run;
 }
 

@@ -1,7 +1,7 @@
 // The map of a campaign (src/campaign/campaign.ts): what is dealt out on it, and how the ark moves and sees on it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Campaign, redrawsOf, type CampaignState } from '../../../src/campaign/campaign.ts';
+import { Campaign, rerollsOf, type CampaignState } from '../../../src/campaign/campaign.ts';
 import { hexDistance, hexesOf, type Hex } from '../../../src/maths/hex.ts';
 import type { CampaignGuards } from '../../../src/config/types.ts';
 import { guards, place, rules, shipped, ships, shippedMaps } from './campaign.set-up.ts';
@@ -121,7 +121,7 @@ test('a crowded map is drawn again often, but a large one less, or it would keep
       map: { width, height },
     } = shipped,
     count = Campaign.start(shipped, ships, 1).state.places.length;
-  assert.deepEqual([redrawsOf(width * height, count), redrawsOf(31 * 21, 140), redrawsOf(35, 0)], [74, 5, 80]);
+  assert.deepEqual([rerollsOf(width * height, count), rerollsOf(31 * 21, 140), rerollsOf(35, 0)], [74, 5, 80]);
 });
 
 test('there are more guards near the flagship', () => {

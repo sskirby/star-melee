@@ -226,7 +226,7 @@ test('what is kept in a team is let go once only computers are left in it', asyn
   game.seating.toggleKeepIn(0, 0);
   assert.deepEqual(game.seating.keptOf(game.seating.fleets[0]), [], "and can't be kept from here");
   const before = shipsOf(game);
-  for (let i = 0; i < 5; i++) game.seating.redrawSide(0);
+  for (let i = 0; i < 5; i++) game.seating.rerollSide(0);
   assert.notEqual(shipsOf(game)[0], before[0], 'but it can be drawn again');
 });
 
@@ -581,7 +581,7 @@ test("a player cannot move another, nor change a budget or the other team's ship
     before = shipsOf(r.host);
   third.seating.switchSide(0);
   third.seating.stepSideBudget(0, 1);
-  third.seating.redrawSide(1);
+  third.seating.rerollSide(1);
   r.settle();
   assert.deepEqual(sides(r.host), [0, 1, 0]);
   assert.deepEqual(budgetsOf(r.host), [120, 120]);
@@ -593,7 +593,7 @@ test("any player draws their team's ships again, around those that they keep", a
     before = shipsOf(r.host);
   third.seating.toggleKeepIn(0, 0);
   r.settle();
-  third.seating.redrawSide(0);
+  third.seating.rerollSide(0);
   r.settle();
   assert.equal(shipsOf(r.host)[0].split(',')[0], before[0].split(',')[0]);
   assert.notEqual(shipsOf(r.host)[0], before[0]);
@@ -614,7 +614,7 @@ test('new ships for a team ask its players again whether they are ready', async 
     [third] = r.watchers;
   ready(r, [r.guest, third]);
   assert.deepEqual(said(r), [false, true, true, false]);
-  r.host.seating.redrawSide(0);
+  r.host.seating.rerollSide(0);
   r.settle();
   assert.deepEqual(said(r), [false, true, false, false]);
 });
@@ -631,10 +631,10 @@ test('a change of sides asks everyone again whether they are ready', async () =>
 test('a ready, or a wish for other ships, that crosses new ones for the team counts for nothing', async () => {
   const r = await online(3),
     [third] = r.watchers;
-  r.host.seating.redrawSide(0);
+  r.host.seating.rerollSide(0);
   const drawn = shipsOf(r.host)[0];
   third.online!.setReady();
-  third.seating.redrawSide(0);
+  third.seating.rerollSide(0);
   third.seating.switchSide(2);
   r.settle();
   assert.equal(shipsOf(r.host)[0], drawn);
@@ -775,7 +775,7 @@ test('back from online play the teams of this keyboard are as they were', async 
   game.setMode('melee');
   r.settle();
   game.seating.setSides('teams');
-  game.seating.redrawSide(0);
+  game.seating.rerollSide(0);
   r.settle();
   game.leaveOnline();
   game.setMode('melee');
@@ -870,7 +870,7 @@ test('a match of two teams can be had again as it was until a team is redrawn', 
   r.host.showMenu();
   r.settle();
   assert.equal(r.host.online!.sameAgain, true);
-  r.host.seating.redrawSide(0);
+  r.host.seating.rerollSide(0);
   assert.equal(r.host.online!.sameAgain, false, 'the teams have changed');
   assert.deepEqual(sides(r.host), [0, 1, 0, 1]);
 });

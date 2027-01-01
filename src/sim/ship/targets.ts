@@ -18,9 +18,9 @@ const DECOY_LOUDNESS = 0.5;
 /**
  * The enemy that somebody who only looks would aim at, a pilot or a projectile as it banks: the enemy ship, or transport of a convoy,
  * nearest to `from`, unless a decoy is louder. Decoys count as half their real distance away.
- * (What steers itself is fooled more easily: see `quarryOf`.)
+ * (What steers itself is fooled more easily: see `homingTargetOf`.)
  */
-export function lureOf(world: World, owner: Ship, from: Point = owner): Target | null {
+export function aimTargetOf(world: World, owner: Ship, from: Point = owner): Target | null {
   let best: Target | null = world.enemyOf(owner, from);
   let bestD = best && !isCloaked(best) ? world.arena.distance(from, best) : Infinity;
   for (const d of world.drones) {
@@ -43,16 +43,16 @@ export function lureOf(world: World, owner: Ship, from: Point = owner): Target |
 }
 
 /**
- * The enemy that something which steers itself (a homing projectile, a mine that chases, a drone) goes for: as `lureOf`, but never a
+ * The enemy that something which steers itself (a homing projectile, a mine that chases, a drone) goes for: as `aimTargetOf`, but never a
  * ship that has a decoy out, however far off that is. (The choice is among the decoys and the ships without one, so that another
  * enemy close by still counts, and nothing turns back and forth between two ships whose decoys are elsewhere.)
  * `shipsOnly` is for what does nothing to the transports of a convoy.
  */
-export function quarryOf(world: World, owner: Ship, from: Point, shipsOnly = false): Target | null {
+export function homingTargetOf(world: World, owner: Ship, from: Point, shipsOnly = false): Target | null {
   const decoys = world.drones.filter(
     (d) => d.alive && d.type === 'decoy' && d.owner.side !== owner.side && !isNew(world, d),
   );
-  if (!decoys.length) return shipsOnly ? world.enemyOf(owner, from) : lureOf(world, owner, from);
+  if (!decoys.length) return shipsOnly ? world.enemyOf(owner, from) : aimTargetOf(world, owner, from);
   let best: Target = decoys[0],
     bestD = Infinity;
   const consider = (t: Target, distance: number) => {
@@ -71,8 +71,8 @@ export function quarryOf(world: World, owner: Ship, from: Point, shipsOnly = fal
   return best;
 }
 
-/** What quarryOf finds, unless that is cloaked. */
-export function visibleQuarry(world: World, owner: Ship, from: Point, shipsOnly = false): Target | null {
-  const quarry = quarryOf(world, owner, from, shipsOnly);
-  return quarry && !isCloaked(quarry) ? quarry : null;
+/** What homingTargetOf finds, unless that is cloaked. */
+export function visibleHomingTarget(world: World, owner: Ship, from: Point, shipsOnly = false): Target | null {
+  const target = homingTargetOf(world, owner, from, shipsOnly);
+  return target && !isCloaked(target) ? target : null;
 }

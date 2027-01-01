@@ -1220,7 +1220,7 @@ export abstract class MatchFlow {
     const skipped = this.skipping;
     this.skipping = false;
     this.resultGrace = 0;
-    if (skipped) this.skippedTo(this.world!);
+    if (skipped) this.catchUpWith(this.world!);
     this.endTracking('finished');
     this.crewLeft = this.world ? resultOf(this.world).crew : [];
     const mode = this.current!,
@@ -1249,7 +1249,7 @@ export abstract class MatchFlow {
   /** Nothing of the last fight is watched again any more. */
   forgetReplay(): void {}
   /** The fight on screen has been worked out unseen, up to here: what is drawn of it is behind. */
-  skippedTo(_world: World): void {}
+  catchUpWith(_world: World): void {}
 
   /** Time passes in this state. */
   get running(): boolean {

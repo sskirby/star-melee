@@ -12,9 +12,9 @@ export function pointsParts(run: GauntletRun): string {
     { win, skill: worth } = run.rules.points;
   const pilot = Math.round(win * worth[skill]);
   // (The same sum as worthOf does without any crew left. What is on top of that is the crew's share.)
-  const unhurt = run.worthOf(number - 1, run.stop),
-    odds = unhurt - pilot,
-    crew = points - unhurt;
+  const withoutCrew = run.worthOf(number - 1, run.stop),
+    odds = withoutCrew - pilot,
+    crew = points - withoutCrew;
   return [
     `${SKILL_NAMES[skill]} pilot ${pilot.toLocaleString('en')}`,
     odds && `${oddsOf(run)} ${signed(odds)}`,

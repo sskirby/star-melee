@@ -982,7 +982,7 @@ export class Game extends MatchFlow {
   showHighlights(then: () => void, skipped: boolean): boolean {
     return this.rewatch.showHighlights(then, skipped);
   }
-  skippedTo(world: World): void {
+  catchUpWith(world: World): void {
     world.drainEvents();
     this.renderer.cut(world, new Map());
     this.renderer.updateCamera(world, 'at once');

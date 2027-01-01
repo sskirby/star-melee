@@ -63,7 +63,7 @@ export function leftBy(
   };
 }
 
-/** Put the wreck on a map, in the place of what the config says. `guards`: draws them, for how far along the way (0 to 1) it is. Returns whether there was a place for it. */
+/** Put the wreck on a map, in the place of what the config says. `guards`: rolls them, for how far along the way (0 to 1) it is. Returns whether there was a place for it. */
 export function putWreck(
   { ace }: LastArk,
   rules: CampaignConfig,
@@ -130,7 +130,7 @@ function saveAce(c: Campaign, ace: Pilot): void {
   const wins = c.winsForAce,
     [any] = c.perks,
     perk = c.perks.find((p) => p.id === ace.perk)?.id;
-  // (One who never got to choose a perk, or whose perk is no more, does so now: `board` draws them anew.)
+  // (One who never got to choose a perk, or whose perk is no more, does so now: `board` rolls them anew.)
   const toChoose = any ? { perks: [any.id] } : {};
   (c.state.waiting ??= []).push({ name: ace.name, wins, winsElsewhere: wins, ...(perk ? { perk } : toChoose) });
 }

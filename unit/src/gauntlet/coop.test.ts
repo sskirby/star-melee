@@ -46,7 +46,7 @@ test('a mod with a single ship has a run for two as well', () => {
 /** The second fight: 7 and 5 crew were left of the first, then player 1 took an upgrade and player 2 the repair. */
 function secondFight() {
   const run = start();
-  run.record([7, 5]);
+  run.finishFight([7, 5]);
   const repairs = run.runs.map((r) => (r.offers[0] as { repair: number }).repair);
   take(run, 1, 0);
   return { run, repairs };
@@ -93,7 +93,7 @@ test('every fight has a seed of its own', () => {
 /** A first fight that player 1 won, and in which player 2's ship was lost. */
 function oneTowed(): CoopRun {
   const run = start({ towedCrew: 0.25 });
-  run.record([9, 0]);
+  run.finishFight([9, 0]);
   return run;
 }
 
@@ -108,29 +108,29 @@ test('a ship lost in a fight that its partner wins is towed home with a little c
 test('who was towed home is only about the last fight', () => {
   const run = oneTowed();
   take(run);
-  run.record([4, 4]);
+  run.finishFight([4, 4]);
   assert.deepEqual(run.towed, [false, false]);
 });
 
 test('as shipped a towed ship has about a quarter of its crew', () => {
   const run = start();
-  run.record([0, 5]);
+  run.finishFight([0, 5]);
   assert.equal(run.runs[0].crew, 5, 'of 20');
 });
 
 test('a towed ship never comes home with nobody aboard', () => {
   const bare = start({ towedCrew: 0, crewBackPerWin: 0 });
-  bare.record([0, 5]);
+  bare.finishFight([0, 5]);
   assert.equal(bare.runs[0].crew, 1);
 });
 
 /** A run that lost both ships in its second fight. `points`: what it had before that. */
 function bothLost() {
   const run = start();
-  run.record([9, 9]);
+  run.finishFight([9, 9]);
   take(run);
   const { points } = run;
-  run.record([0, 0]);
+  run.finishFight([0, 0]);
   return { run, points };
 }
 
@@ -142,20 +142,20 @@ test('with both ships lost the run is over, whatever they took along', () => {
 
 test('nothing changes a run after it is over', () => {
   const { run } = bothLost();
-  run.record([9, 9]);
+  run.finishFight([9, 9]);
   assert.equal(run.won, 1);
 });
 
 /** The points of a run for one with this player's ship and the same opponents, for a first fight won with this crew. */
 function pointsAlone({ base, opponents }: GauntletRun, crew: number): number {
   const run = new GauntletRun(base, config, 1, opponents);
-  run.record(crew);
+  run.finishFight(crew);
   return run.points;
 }
 
 test('the score is what both would have got for beating their ship of the pair', () => {
   const run = start();
-  run.record([20, 6]);
+  run.finishFight([20, 6]);
   const [first, second] = run.runs;
   assert.equal(run.points, pointsAlone(first, 20) + pointsAlone(second, 6));
   assert.equal(run.gained, run.points);
@@ -165,7 +165,7 @@ test('the score is what both would have got for beating their ship of the pair',
 function beforeLastFight() {
   const run = start();
   while (run.won < run.length - 1) {
-    run.record([9, 9]);
+    run.finishFight([9, 9]);
     take(run);
   }
   return run;
@@ -173,14 +173,14 @@ function beforeLastFight() {
 
 test('all eight won clears it, with one ship lost in the last fight too', () => {
   const run = beforeLastFight();
-  run.record([5, 0]);
+  run.finishFight([5, 0]);
   assert.deepEqual([run.cleared, run.lost, run.won, run.towed[1]], [true, false, gauntlet.fights.length, true]);
 });
 
 /** The offers after a first fight that both came through. */
 function choosing() {
   const run = start();
-  run.record([5, 5]);
+  run.finishFight([5, 5]);
   return run;
 }
 /** Both have picked, player 2 after changing their mind, so what they took counts. `second`: player 2's last pick. */
@@ -233,7 +233,7 @@ test('should the next fight fail to start, both can only say again that they are
 test('each is offered their own signature, and the special of their ship of the beaten pair', () => {
   const run = start({ signature: 1, graft: 1, upgrades: [] }, 6),
     beaten = run.fight.ships;
-  run.record([20, 12]);
+  run.finishFight([20, 12]);
   assert.deepEqual(
     [0, 1].map((i) => names(run, i).filter((id) => id !== 'repair')),
     [
@@ -245,7 +245,7 @@ test('each is offered their own signature, and the special of their ship of the 
 
 test('the computer that flies for a player never takes a graft for them', () => {
   const run = start({ signature: 0, graft: 1, upgrades: [] }, 6);
-  run.record([20, 12]);
+  run.finishFight([20, 12]);
   assert.ok(names(run, 1)[1].startsWith('graft:'));
   assert.equal(run.computersPick(1), 0);
 });
@@ -256,7 +256,7 @@ function playedThrough(seed: number): unknown[] {
     told: unknown[] = [];
   while (!run.over) {
     const { fight } = run;
-    run.record([9, 0]);
+    run.finishFight([9, 0]);
     told.push(
       fight.ships.map((s) => s.id),
       fight.seed,
@@ -280,7 +280,7 @@ test('a run played the same way from another seed is not the same', () => {
 /** A run for two after one fight, and what is kept of it. */
 function keptRun() {
   const run = start();
-  run.record([5, 5]);
+  run.finishFight([5, 5]);
   take(run, 1, 0);
   return { run, kept: coopRecord(run, 100) };
 }
@@ -366,13 +366,13 @@ test('a wingman flies the second ship as well as was picked, whoever comes', () 
 test('a wingman changes nothing of who comes, or of what is offered', () => {
   const [alone, together] = [withWingman(), start()];
   assert.deepEqual(alone.fight.ships, together.fight.ships);
-  for (const run of [alone, together]) run.record([7, 5]);
+  for (const run of [alone, together]) run.finishFight([7, 5]);
   assert.deepEqual([names(alone, 0), names(alone, 1)], [names(together, 0), names(together, 1)]);
 });
 
 test('the best runs say how well the wingman flew', () => {
   const run = withWingman();
-  run.record([7, 5]);
+  run.finishFight([7, 5]);
   const kept = coopRecord(run, 100);
   assert.equal(kept.partner.computer, 'hard');
   assert.deepEqual(parseCoopRuns(JSON.stringify([kept])), [kept]);

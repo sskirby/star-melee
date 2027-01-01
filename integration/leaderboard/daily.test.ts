@@ -184,7 +184,7 @@ test("the usage service is told that it was today's run", async () => {
 function offersOf(config: BareGame['game']['config'], picks: number[]): string[][] {
   const run = new GauntletRun(config.ships.find((s) => s.id === RUN.ship)!, config, 77);
   return picks.map((pick) => {
-    run.record(run.ship.crew);
+    run.finishFight(run.ship.crew);
     const offered = run.offers.flatMap((o) => ('upgrade' in o && !o.upgrade.graft ? [o.upgrade.id] : []));
     run.take(pick);
     return offered;

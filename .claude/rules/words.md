@@ -19,6 +19,7 @@ events that the config is looked up by (`explosion.shot`), and what pilots writt
 | Write | For | Not |
 |---|---|---|
 | fight | From the first step to the result | battle |
+| roll | To pick by chance (`rollByWeight`, `rollTeam`) | draw, which puts something on the screen. (One use of chance is a draw, as a noun: `modDraws`, `drawAttempts`) |
 
 ## The simulation (`src/sim/`)
 
@@ -34,7 +35,6 @@ events that the config is looked up by (`explosion.shot`), and what pilots writt
 | task | What a fight is about besides beating the others (`Task`): a convoy, a wreck, a ship to protect, a time to hold out | mission, which is a fight that is picked or met, with or without a task |
 | enemy | Whoever is on another side | foe |
 | fight | From the first step to the result | match, which can be several |
-| roll | To pick by chance (`rollByWeight`) | draw |
 | salvo | Several volleys by one press | burst, round |
 | burst | What a projectile does that comes apart: into shards or a flak cloud | |
 | destroy | To end a drone, a limpet or a projectile. A drone that is destroyed explodes | kill, drop |

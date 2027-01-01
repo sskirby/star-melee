@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as fc from 'fast-check';
 import { check } from '../../support/property.ts';
-import { checkTeam, drawTeam, redrawTeam, teamFits } from '../../../src/fight-setup/teams.ts';
+import { checkTeam, rollTeam, rerollTeam, teamFits } from '../../../src/fight-setup/teams.ts';
 import { makeRng } from '../../../src/maths/util.ts';
 
 const draw = fc.record({
@@ -28,7 +28,7 @@ test("teams: whatever the ships, budget and rules, the team drawn passes the oth
     draw,
     ({ scores, budget, rules, seed }) => {
       const ships = scores.map((score, i) => ({ id: `ship${i}`, score }));
-      const team = drawTeam(ships, budget, rules, makeRng(seed));
+      const team = rollTeam(ships, budget, rules, makeRng(seed));
       assert.deepEqual(
         checkTeam(team, (id) => ships.some((s) => s.id === id)),
         team,
@@ -50,9 +50,9 @@ test('teams: so does one drawn around ships that are kept, and it has them, in t
     redraw,
     ({ from: { scores, budget: before, rules, seed }, budget, keep }) => {
       const ships = scores.map((score, i) => ({ id: `ship${i}`, score }));
-      const team = drawTeam(ships, before, rules, makeRng(seed)),
+      const team = rollTeam(ships, before, rules, makeRng(seed)),
         kept = team.flatMap((_, at) => (keep[at] ? [at] : []));
-      const next = redrawTeam(ships, budget, rules, { team, kept }, makeRng(seed + 1));
+      const next = rerollTeam(ships, budget, rules, { team, kept }, makeRng(seed + 1));
       assert.ok(teamFits(next.team, budget, ships, rules), `refused: ${next.team}`);
       assert.deepEqual(
         next.kept.map((at) => next.team[at]),

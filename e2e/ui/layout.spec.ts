@@ -848,7 +848,7 @@ for (const device of ['computer', 'touch'] as const)
           w = g.world!;
         const left = ['reactor', 'focus', 'bunks', 'engine', 'stripped', 'armor'];
         while (run.won < 6) {
-          run.record(9);
+          run.finishFight(9);
           for (; run.choosing; run.take(0))
             if (run.offers.length) {
               const id = left.shift();
@@ -941,7 +941,7 @@ for (const device of ['computer', 'touch'] as const)
         ({ won, crew }) => {
           const run = window.starMelee.coop.run!;
           while (run.won < won) {
-            run.record(crew);
+            run.finishFight(crew);
             while (run.choosing)
               for (const i of [0, 1])
                 run.pick(
@@ -1082,7 +1082,7 @@ for (const device of ['computer', 'touch'] as const)
       await page.evaluate(() => {
         const g = window.starMelee,
           run = g.coop.run!;
-        run.record([0, 0]);
+        run.finishFight([0, 0]);
         g.coop.save(run);
       });
       await showResultWithPlaceOfTwo(page);
@@ -1729,7 +1729,7 @@ for (const device of ['computer', 'touch'] as const)
           countdown: 0,
         } as StartInfo);
         const run = g.coop.run!;
-        run.record([9, 9]);
+        run.finishFight([9, 9]);
         while (run.choosing) for (const i of [0, 1]) run.pick(i, 0);
         g.coop.fightOver({ crew: [9, 0, 0, 0], failed: true });
       });

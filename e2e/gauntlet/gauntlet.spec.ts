@@ -1396,7 +1396,7 @@ const winSixFightsTogether = (page: Page) =>
         );
     };
     while (k.coop.run!.won < 6) {
-      k.coop.run!.record([9, 0]);
+      k.coop.run!.finishFight([9, 0]);
       takeTheLastUpgrades();
     }
     for (const s of k.world!.ships.slice(1)) k.world!.damageShip(s, 999);

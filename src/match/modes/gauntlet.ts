@@ -156,7 +156,7 @@ export class GauntletMode extends RunMode<GauntletRun> {
   fightOver({ crew, failed }: DuelResult): void {
     const run = this.run!,
       { mission } = run.stop;
-    run.record(crew[0], { failed });
+    run.finishFight(crew[0], { failed });
     this.countMission(mission, run);
     this.save(run); // after every win, or closing the page would lose it
     if (!run.over) {

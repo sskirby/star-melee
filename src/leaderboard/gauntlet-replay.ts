@@ -70,6 +70,6 @@ function playFight(run: GauntletRun, game: Config['game'], keys: Uint8Array, fir
     world.drainEvents();
   }
   const { crew, failed } = resultOf(world);
-  run.record(crew[0], { failed });
+  run.finishFight(crew[0], { failed });
   return step;
 }

@@ -232,7 +232,7 @@ export class CoopMode extends RunMode<CoopRun, CoopRecord> {
   fightOver({ crew, failed }: DuelResult): void {
     const run = this.run!,
       { mission } = run.stop;
-    run.record(crew, { failed });
+    run.finishFight(crew, { failed });
     this.save(run);
     if (this.countsHere) this.countFight(run, mission);
     if (run.over) this.sendEnded(this.sentRun(run));

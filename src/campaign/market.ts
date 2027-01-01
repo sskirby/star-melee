@@ -1,7 +1,7 @@
 // The smugglers' market on the campaign's map (places[].options[].market in config/campaign.json): it stays where it is,
 // and trading takes none of the ark's time. There are three ways to trade there. Swaps are always the same: metal for
 // crew, crew for metal, and a blueprint of the ark's for one on the table. The shop has a few goods, one of each, and
-// new ones every few turns. And there is one deal a turn, better or worse. What it has is drawn while the ark is there,
+// new ones every few turns. And there is one deal a turn, better or worse. What it has is rolled while the ark is there,
 // and is kept in the campaign's state (`Place.market`); the words are in src/campaign/campaign-words.ts.
 
 import { hasModsToOffer } from './ark-mods.ts';
@@ -52,7 +52,7 @@ export function openStalls(c: Campaign): void {
   if (!rules || place.market?.turn === turn) return;
   const { market } = place,
     stalls = !market || turn >= market.next ? newStalls(c, rules) : market;
-  place.market = { ...stalls, deal: drawDeal(c, rules, stalls), turn };
+  place.market = { ...stalls, deal: rollDeal(c, rules, stalls), turn };
 }
 
 /** New goods, and other blueprints on the table. There is no deal yet. */
@@ -72,7 +72,7 @@ function newStalls(c: Campaign, { shop, table }: CampaignMarket): Stalls {
 }
 
 /** The deal of this turn: something else than what the shop and the table have. */
-function drawDeal(c: Campaign, { deals }: CampaignMarket, { table, shop }: Stalls): Lot | null {
+function rollDeal(c: Campaign, { deals }: CampaignMarket, { table, shop }: Stalls): Lot | null {
   const has = [...table.map((t) => t.ship), ...shop.map(({ gives }) => gives.blueprint)],
     ships = newShips(c, SEEDS.dealShips).filter((id) => !has.includes(id));
   return c.shuffle(deals, SEEDS.deals).flatMap((lot) => lotOf(c, lot, ships) ?? [])[0] ?? null;

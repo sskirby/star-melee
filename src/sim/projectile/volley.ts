@@ -22,7 +22,7 @@ import type { Projectile, Ship } from '../world/entities.ts';
 import { afterTurns } from '../world/turns.ts';
 import type { World } from '../world/world.ts';
 import { swing } from '../ship/gear.ts';
-import { visibleQuarry } from '../ship/targets.ts';
+import { visibleHomingTarget } from '../ship/targets.ts';
 import { spawnProjectile } from './projectile.ts';
 import type { ProjectileLaunch } from './projectile.ts';
 
@@ -169,7 +169,7 @@ function* layOutVolley(
 
 /** The way to what a projectile that aims itself goes for: straight ahead, if there is nobody to see. */
 function toEnemy(world: World, s: Ship): Radians {
-  const t = visibleQuarry(world, s, s);
+  const t = visibleHomingTarget(world, s, s);
   return t ? world.arena.bearing(s, t) : s.angle;
 }
 
