@@ -116,7 +116,7 @@ for (const device of ['computer', 'touch'] as const)
     /** The first key or tap lets the sound on: its button is small from then. */
     const soundOn = (page: Page) => (device === 'touch' ? page.touchscreen.tap(5, 150) : page.keyboard.press('Shift'));
     /** Play online with someone who never says a word: enough to see this side's screens. */
-    const goOnline = (page: Page) => joinRoom(page, 0, 'ABCDE');
+    const goOnline = (page: Page) => joinRoom(page, 0, 'ABCDEF');
 
     /** The keys with the longest names, for both players. (Those with media keys take a tweak.) */
     const LONG_KEYS = {
@@ -543,7 +543,7 @@ for (const device of ['computer', 'touch'] as const)
     const showRoomCode = (page: Page) =>
       page.evaluate(() => {
         const { lobby } = window.starMelee;
-        lobby.showCode('ABCDE');
+        lobby.showCode('ABCDEF');
         lobby.setStatus('Waiting for your opponent to join...');
       });
     /** Each page beside the menu. How to play, with its tabs, is allowed more to scroll online. */
@@ -1470,7 +1470,7 @@ for (const device of ['computer', 'touch'] as const)
       page.evaluate((me) => {
         const g = window.starMelee;
         if (g.online) g.leaveOnline();
-        g.connectOnline(window.silentLink(), me, 'ABCDE');
+        g.connectOnline(window.silentLink(), me, 'ABCDEF');
         for (const who of [0, 1])
           if (who !== me) g.online!.receive({ type: 'name', who, name: 'W'.repeat(16) } as Received);
         Object.assign(g.online!, { rtt: 238, watchers: 8 }); // (the longest that the status line gets)
@@ -1757,7 +1757,7 @@ for (const device of ['computer', 'touch'] as const)
       page.evaluate(() => {
         const g = window.starMelee;
         Object.defineProperty(g.online, 'watcherCount', { value: 2 });
-        g.lobby.reopen(window.silentLink(), 'ABCDE', 'Sam lost the connection and did not come back.', 'back');
+        g.lobby.reopen(window.silentLink(), 'ABCDEF', 'Sam lost the connection and did not come back.', 'back');
         g.setOverlay('online');
       });
 

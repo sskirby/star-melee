@@ -57,7 +57,7 @@ test('the reload button, which came up unasked, takes no Enter', async () => {
 
 for (const [what, typed, says] of [
   ['no code', '', 'Type the room code'],
-  ['half a code', 'AB', 'A room code has 5'],
+  ['half a code', 'AB', 'A room code has 6'],
 ]) {
   test(`an outdated host who joins with ${what} by mistake still has the reload button`, async () => {
     const { p } = await outdatedHost();
@@ -80,7 +80,7 @@ async function reopening() {
     { game } = p;
   mock.method(FakePeer, 'server', () => {}, { times: 1 });
   game.lobby.open();
-  void game.lobby.host({ code: 'QWXYZ', token: 'secret' });
+  void game.lobby.host({ code: 'QWRXYZ', token: 'secret' });
   await settle();
   return p;
 }
@@ -119,19 +119,19 @@ test("a room that can't be opened again for want of the server can be hosted onc
 test('another reload still goes for the old code, after the server could not be reached', async () => {
   const p = await serverUnreached();
   p.leave();
-  assert.match(keptRoom(p)!, /QWXYZ/);
+  assert.match(keptRoom(p)!, /QWRXYZ/);
 });
 
 test('hosting again goes for the old code, after the server could not be reached', async () => {
   const p = await openAgain();
-  assert.equal(p.text('room-code'), 'QWXYZ');
+  assert.equal(p.text('room-code'), 'QWRXYZ');
   assert.ok(status(p).includes('Your room is open again, with the same code'), status(p));
 });
 
 test('once the old room is open again, the next reload opens it too', async () => {
   const p = await openAgain();
   p.leave();
-  assert.match(keptRoom(p)!, /QWXYZ/);
+  assert.match(keptRoom(p)!, /QWRXYZ/);
 });
 
 /** Whoever hosts with this on the menu reloads before anybody has joined, and then a friend does. */
@@ -304,7 +304,7 @@ async function notThereYet() {
 /** The same after a try that ran out of time, and as the next one begins. */
 async function afterSlowTry() {
   const p = await notThereYet();
-  await join(p, 'abcde');
+  await join(p, 'abcdef');
   await later(8000);
   assert.equal(p.game.lobby.pending, null);
   await later(2000);
@@ -323,7 +323,7 @@ test('a guest whose host is outdated is told that they will rejoin by themself, 
   const p = await outdatedRoom();
   assert.equal(status(p), OLDER_HOST);
   assert.equal(p.shows('btn-host'), false);
-  assert.equal(address(), '/?join=ABCDE');
+  assert.equal(address(), '/?join=ABCDEF');
 });
 
 test("a guest tries an outdated host's room again after a moment, and soon gives up a try that hangs", async () => {
@@ -341,13 +341,13 @@ test('a room that is not there yet leaves the wait for the host to reload as it 
 test('half a code leaves the wait for the host alone', async () => {
   const p = await notThereYet();
   await join(p, 'AB');
-  assert.equal(status(p), `A room code has 5 letters and digits. ${OLDER_HOST}`);
+  assert.equal(status(p), `A room code has 6 characters. ${OLDER_HOST}`);
 });
 
 test('Join with the code that is waited for tries at once', async () => {
   const p = await notThereYet();
   await join(p, 'AB');
-  await join(p, 'abcde');
+  await join(p, 'abcdef');
   assert.equal(status(p), OLDER_HOST);
   assert.equal(tries(), 3);
 });
@@ -387,7 +387,7 @@ async function waitRanOut() {
   await later(2000);
   game.leaveOnline();
   await later(10_000);
-  game.leaveOnline({ reason: 'Older.', rejoin: 'ABCDE' });
+  game.leaveOnline({ reason: 'Older.', rejoin: 'ABCDEF' });
   game.lobby.back!.until = 0;
   await later(2000);
   await peerError('peer-unavailable');

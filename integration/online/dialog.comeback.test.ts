@@ -98,11 +98,11 @@ test('a host can stop waiting for a guest who is lost mid-match, and keeps the r
   assert.ok(status(p).startsWith('You stopped waiting for your opponent. Your room is still open'), status(p));
 });
 
-/** A guest trying to get back into a fight in room ABCDE, for this many seconds. */
+/** A guest trying to get back into a fight in room ABCDEF, for this many seconds. */
 async function comingBack(seconds: number) {
   const p = await openGame();
   p.game.config.net.rejoinSeconds = seconds;
-  p.game.lobby.comeBack('ABCDE');
+  p.game.lobby.comeBack('ABCDEF');
   await settle();
   return p;
 }
@@ -147,7 +147,7 @@ test('the next try goes to the same room, whatever is in the box by then', async
   p.game.lobby.setJoinCode('zzzzz');
   await later(2000);
   assert.ok(status(p).includes('Connecting to the host'), status(p));
-  assert.match(peer().called[0], /ABCDE$/);
+  assert.match(peer().called[0], /ABCDEF$/);
 });
 
 test('a guest whose host is gone for good hears so in the end', async () => {
@@ -222,7 +222,7 @@ async function gotBack() {
 test("a guest's page has a token for its seat, and the code in its address, so that a reload leads back", async () => {
   const { token } = await guestFighting();
   assert.match(token, /^[0-9a-f]{32}$/);
-  assert.equal(address(), '/?join=ABCDE');
+  assert.equal(address(), '/?join=ABCDEF');
 });
 
 test("a guest who loses touch mid-match tries to get back by themself, and keys meant for the fight don't close the dialog", async () => {
@@ -263,7 +263,7 @@ async function hostClosed() {
 test("a guest whose host's page closes mid-fight is told that they may rejoin by themself", async () => {
   const { p } = await hostClosed();
   assert.equal(status(p), CLOSED);
-  assert.equal(address(), '/?join=ABCDE');
+  assert.equal(address(), '/?join=ABCDEF');
 });
 
 test("a guest whose host's page closed tries again with their token until the host is back", async () => {

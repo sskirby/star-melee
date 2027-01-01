@@ -5,9 +5,15 @@ import assert from 'node:assert/strict';
 import type { BrokerState } from '../../../src/match/online-room.ts';
 import type { NetConfig } from '../../../src/config/types.ts';
 import { FakePeer } from './fakes/peerjs.ts';
+import { readJson } from '../../support/helpers.ts';
 import { NET, TestLink, failure, sleep, tick, hosting } from './net.set-up.ts';
 
 const taken = (peer: FakePeer) => peer.emit('error', { type: 'unavailable-id', message: 'ID is taken' });
+
+test('a room code is six letters, without vowels', () => {
+  const link = new TestLink(readJson('config/net.json'));
+  for (let i = 0; i < 100; i++) assert.match(link.newCode(), /^[B-DF-HJ-NP-TV-Z]{6}$/);
+});
 
 test('a host whose room code someone else has draws another', async () => {
   let tries = 0;

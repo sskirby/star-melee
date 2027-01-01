@@ -113,7 +113,7 @@ test('a guest whose page reloaded and who has their seat again is told as back',
 /** A guest who has lost touch, and is trying to get back in. */
 async function returning(): Promise<BareGame> {
   const p = await openGame();
-  p.game.lobby.comeBack('abcde');
+  p.game.lobby.comeBack('abcdef');
   await settle();
   return p;
 }
@@ -138,7 +138,7 @@ test('a guest who hosts instead of getting back in has given that up', async () 
 test('a guest who joins another room instead of getting back in has given that up', async () => {
   const p = await returning(),
     steps = stepsOf(p);
-  await join(p, 'fghjk');
+  await join(p, 'fghjkm');
   assert.deepEqual(steps, [['not-back', 'given-up']]);
 });
 
@@ -152,7 +152,7 @@ test('a guest who types half a code instead of getting back in has given that up
 test('a guest who presses Join for the room they are getting back into has not given up', async () => {
   const p = await returning(),
     steps = stepsOf(p);
-  await join(p, 'abcde');
+  await join(p, 'abcdef');
   await letIn(p, true);
   roomIdArrives(p);
   assert.deepEqual(steps, [['joined', 'came-back']]);
@@ -163,7 +163,7 @@ test('a guest who presses Join to get back in, in vain, is told of under the id 
     room = newId();
   p.game.onlineLog.isIn(room);
   const rooms = stepsOf(p, (s) => s.shared_online_room_id);
-  await join(p, 'abcde');
+  await join(p, 'abcdef');
   await peerError('peer-unavailable');
   assert.deepEqual(rooms, [room]);
 });
@@ -196,8 +196,8 @@ for (const [who, comes, ends, role] of AS_WHOM) {
 test("a spectator who can't get back in is told as one", async () => {
   const p = await openGame(),
     roles = stepsOf(p, (s) => s.browser_role);
-  p.game.lobby.watched = 'ABCDE';
-  p.game.lobby.comeBack('abcde');
+  p.game.lobby.watched = 'ABCDEF';
+  p.game.lobby.comeBack('abcdef');
   await settle();
   p.game.leaveOnline();
   assert.deepEqual(roles, ['spectator']);
@@ -217,15 +217,15 @@ test('a guest who is back in, and leaves later, did not give up', async () => {
 test("a guest who can't get back in is told as a step", async () => {
   const p = await openGame(),
     steps = stepsOf(p);
-  p.game.lobby.comeBack('abcde', 0);
+  p.game.lobby.comeBack('abcdef', 0);
   await settle();
   await peerError('peer-unavailable');
   assert.deepEqual(steps, [['not-back', 'peer-unavailable']]);
 });
 
 const IN_VAIN: [string, (g: Game) => void, string][] = [
-  ['who has to reload', (g) => g.lobby.waitForHost('abcde', 'Older.'), 'host-not-reloaded'],
-  ['whose page closed', (g) => g.lobby.waitForReload('abcde', 'Closed.'), 'host-page-closed'],
+  ['who has to reload', (g) => g.lobby.waitForHost('abcdef', 'Older.'), 'host-not-reloaded'],
+  ['whose page closed', (g) => g.lobby.waitForReload('abcdef', 'Closed.'), 'host-page-closed'],
 ];
 for (const [whom, waits, reason] of IN_VAIN) {
   test(`waiting in vain for a host ${whom} is told as a step, with why`, async () => {
@@ -243,7 +243,7 @@ test('a guest on the way to another room does not tell of it as the last one', a
   const p = await openGame();
   p.game.onlineLog.isIn(newId());
   p.game.lobby.open();
-  await join(p, 'abcde');
+  await join(p, 'abcdef');
   assert.equal(p.game.onlineLog.room, null);
 });
 
@@ -308,14 +308,14 @@ test('a room that gets another code after a reload is another room', async (t) =
 
 test('pressing Join again while a join is still trying is not giving up', async () => {
   const p = await joining();
-  await join(p, 'abcde');
+  await join(p, 'abcdef');
   assert.equal(status(p), 'Connecting to the host...');
   assert.deepEqual(counted, []);
 });
 
 test('Cancel while a join is still trying counts as giving up, once', async () => {
   const p = await joining();
-  await join(p, 'abcde');
+  await join(p, 'abcdef');
   p.game.leaveOnline();
   await later(30_000);
   assert.deepEqual(counted, ['online/gave-up/join/connect']);
@@ -348,7 +348,7 @@ test('an error on a connection in use is reported, once for each kind, with who 
   ]);
   assert.doesNotMatch(
     JSON.stringify([logs, errors.map(({ err, tags }) => [err.message, tags])]),
-    /ABCDE/,
+    /ABCDEF/,
     'the room code stays out of reports',
   );
 });
