@@ -66,7 +66,7 @@ test('the computer Basilica Dreadnought rams a transport that gravity would pull
 });
 
 test('the computer Basilica Dreadnought does not count on a tear to slow a transport', () => {
-  const { w, me, rams } = facingTransport(-1528, 490, 250);
+  const { w, me, rams } = facingTransport(-1600, 340, 110);
   w.zones.push({ x: -1228, y: 490, vx: 0, vy: 0, radius: 400, pace: 0.2, owner: me } as World['zones'][number]);
   assert.equal(rams(), false);
 });
