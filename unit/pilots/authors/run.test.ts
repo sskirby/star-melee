@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ROUNDS } from '../../../pilots/authors/contestants.ts';
-import {} from '../authors.ts';
+import '../authors.ts';
 import { once } from '../../support/once.ts';
 import { loadEntries } from '../../../pilots/authors/entries.ts';
 

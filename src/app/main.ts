@@ -1081,7 +1081,8 @@ export class Game extends MatchFlow {
    * an online match: its step may be half done, and the two sides no longer in step. False if too many
    * have failed, so that the game has stopped.
    */
-  goesOn(err: unknown): boolean {
+  goesOn(thrown: unknown): boolean {
+    let err = thrown;
     this.failedFrames++;
     this.steady = 0;
     this.redraw = true;
@@ -1089,7 +1090,7 @@ export class Game extends MatchFlow {
     if (this.online && this.state !== 'menu') {
       try {
         this.online.playable(() => {
-          throw err;
+          throw thrown;
         }); // reports it, and leaves with a message
         return true;
       } catch (leaving) {

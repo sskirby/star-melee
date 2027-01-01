@@ -7,7 +7,17 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { colorsFor, filesToLint, fixed, LAYERS, layerOf, lint, themeColors } from '../../tools/lint.ts';
+import {
+  colorsFor,
+  filesToLint,
+  fixed,
+  LAYERS,
+  layerOf,
+  lint,
+  linesOf,
+  themeColors,
+  TOO_LONG,
+} from '../../tools/lint.ts';
 
 const COLORS = themeColors('@theme {\n  --color-white: #fff;\n  --color-gold: #ffd27a; /* notes */\n}');
 /** The rules that a file of `src/` breaks. */
@@ -562,6 +572,24 @@ test('all the code is read, and the pages', () => {
     assert.ok(files.includes(file), file);
 });
 
+// ---- Length ----
+
+test('a file may have 1,500 lines', () => assert.deepEqual(broken('f();\n'.repeat(1500)), []));
+
+test('a longer file is to be split', () => assert.deepEqual(broken('f();\n'.repeat(1501)), ['long-file']));
+
+test('lines of text and markup count too', () =>
+  assert.deepEqual(broken(`f(\`${'\n'.repeat(1501)}\`);\n`), ['long-file']));
+
+test('a long browser test is to be split too', () =>
+  assert.deepEqual(broken('f();\n'.repeat(1501), 'e2e/ui/x.spec.ts'), ['long-file']));
+
+for (const file of TOO_LONG)
+  test(`${file} is still too long, so it stays in TOO_LONG`, () =>
+    assert.ok(linesOf(readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8')) > 1500));
+
+// ---- The command ----
+
 /** What the command says and its exit code, in a folder with these files, and what they hold afterwards. */
 function run(t: { after(done: () => void): void }, files: Record<string, string>, ...args: string[]) {
   const folder = mkdtempSync(join(tmpdir(), 'lint-'));
@@ -602,4 +630,36 @@ test("a file that can't be read doesn't keep --fix from the next", (t) => {
   assert.equal(status, 1);
   assert.ok(stdout.includes("a.ts can't be read: "), stdout);
   assert.ok(now('b.ts').endsWith('f(radians(x));\n'), now('b.ts'));
+});
+
+// ---- Biome's rules ----
+
+const BY_BIOME = [
+  ['noParameterAssign', 'export function f(a: number) {\n  a = 2;\n  return a;\n}\n'],
+  ['noUnusedFunctionParameters', 'export function f(\n  a: number) {}\n'],
+  ['noUnusedImports', "f();\nimport { a } from './b.ts';\n"],
+  ['noUnusedVariables', 'export function f() {\n  const a = 1;\n}\n'],
+];
+for (const [rule, source] of BY_BIOME)
+  test(`the command reports ${rule}, with its line`, (t) => {
+    const { status, stdout } = run(t, { 'in/a.ts': source }, 'in');
+    assert.equal(status, 1);
+    assert.match(stdout, new RegExp(`^in/a\\.ts:2:\\d+ ${rule}: `));
+  });
+
+test("the command fails on a .js file that can't be read", (t) => {
+  const { status, stdout } = run(t, { 'in/a.js': 'f(;' }, 'in');
+  assert.equal(status, 1);
+  assert.ok(stdout.startsWith('in/a.js:1:3 parse: '), stdout);
+});
+
+test('biome-ignore allows what Biome finds', (t) => {
+  const source = 'export function f(a: number) {\n  // biome-ignore lint: wanted\n  a = 2;\n  return a;\n}\n';
+  assert.equal(run(t, { 'a.ts': source }, 'a.ts').status, 0);
+});
+
+test("what Biome finds doesn't keep --fix from rewriting", (t) => {
+  const { status, now } = run(t, { 'a.ts': "import { a } from './b.ts';\nf(x as Radians);\n" }, '--fix', 'a.ts');
+  assert.equal(status, 1);
+  assert.ok(now('a.ts').endsWith('f(radians(x));\n'), now('a.ts'));
 });

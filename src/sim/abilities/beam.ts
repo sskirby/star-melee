@@ -47,9 +47,12 @@ function payForCharge(world: World, s: Ship, ab: BeamAbility, charging: NonNulla
   return true;
 }
 
-/** A beam that has charged goes off, `mult` times as hard as it says. */
-function fireChargedBeam(world: World, s: Ship, ab: BeamAbility, mult: number): void {
-  if (ab.firesOnRelease) mult *= endCloak(world, s) * statMultiplier(s, 'damageMultiplier'); // (letting go is the attack, as with a charged projectile)
+/** A beam that has charged goes off, `chargeMult` times as hard as it says. */
+function fireChargedBeam(world: World, s: Ship, ab: BeamAbility, chargeMult: number): void {
+  // (Letting go is the attack, as with a charged projectile.)
+  const mult = ab.firesOnRelease
+    ? chargeMult * (endCloak(world, s) * statMultiplier(s, 'damageMultiplier'))
+    : chargeMult;
   // A beam fed by the whole battery is wider as well as harder-hitting.
   fireBeam(world, s, ab, turned(s.angle, swing(s, ab)), { mult, width: (ab.width ?? 3) * Math.sqrt(mult) });
 }

@@ -43,9 +43,9 @@ export function improbable(world: World, s: Ship, ab: ImprobabilityAbility): voi
     );
 }
 
-function happen(world: World, s: Ship, ab: ImprobabilityAbility, kind: Improbability): void {
+function happen(world: World, s: Ship, ab: ImprobabilityAbility, rolled: Improbability): void {
   const t = enemyToSeek(world, s);
-  if (!t && kind !== 'tea' && kind !== 'jump') kind = 'tea';
+  let kind = t || rolled === 'jump' ? rolled : 'tea';
   switch (kind) {
     case 'swap':
       swapPlaces(world, s, t!, ab);

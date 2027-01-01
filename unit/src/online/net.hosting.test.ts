@@ -55,8 +55,9 @@ async function waitOut(done: () => boolean): Promise<number> {
  * Returns the code it gets, and how many waits of a second that took.
  */
 async function reopening(refusals: number): Promise<[string, number]> {
+  let left = refusals;
   FakePeer.server = (peer) => {
-    if (peer.id === 'test-ABCDE' && refusals-- > 0) taken(peer);
+    if (peer.id === 'test-ABCDE' && left-- > 0) taken(peer);
     else peer.emit('open');
   };
   const link = new TestLink();

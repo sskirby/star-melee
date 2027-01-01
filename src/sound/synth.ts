@@ -76,13 +76,17 @@ export class Synth {
   }
 
   /** Play a one-shot recipe at t0. Returns its volume (1), its output node and when it ends. */
-  oneShot(r: Recipe, t0: number, panValue: number, ev: SoundContext, vary: Vary | false = {}): PlayedSound {
+  oneShot(r: Recipe, t0: number, panValue: number, context: SoundContext, vary: Vary | false = {}): PlayedSound {
     const out = this.output(r, panValue);
     const gain = this.ctx.createGain();
     gain.connect(out);
     const v = (r.vary ?? vary) || {};
     const detune = drawDetune(r, v);
-    ev = { ...ev, intensity: (ev.intensity ?? 1) * drawFactor(v.volume), filterK: drawFactor(v.filter) };
+    const ev = {
+      ...context,
+      intensity: (context.intensity ?? 1) * drawFactor(v.volume),
+      filterK: drawFactor(v.filter),
+    };
     return { gain, out, end: this.parts(r, gain, t0, detune, ev) };
   }
 

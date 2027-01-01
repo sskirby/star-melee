@@ -22,7 +22,7 @@ function tenFights() {
     hooks: number[] = [];
   for (let seed = 1; seed <= 10; seed++) {
     const w = battle({ rules: game, seed }),
-      pilots = w.ships.map((s, i) => new AIPilot(w, s, 'normal'));
+      pilots = w.ships.map((s) => new AIPilot(w, s, 'normal'));
     let first = 0;
     while (!w.over && w.time < 90) {
       w.step(pilots.map((p) => p.update()));

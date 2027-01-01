@@ -24,7 +24,7 @@ import { loadRoster } from '../../tools/fights.ts';
 import { makeRng } from '../../src/maths/util.ts';
 import { SLOTS } from '../../src/config/abilities/index.ts';
 import type { GameConfig } from '../../src/config/types.ts';
-import {} from './authors.ts';
+import './authors.ts';
 import { once } from '../support/once.ts';
 
 const at = (file: string) => new URL(`../../pilots/${file}`, import.meta.url);

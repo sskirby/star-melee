@@ -110,13 +110,15 @@ export class HullSeats {
     this.taken.delete(id);
   }
 
-  private moves(o: THREE.Object3D | null): boolean {
-    for (; o && o !== this.model.body; o = o.parent) if (o.userData.moving && !o.userData.steady) return true;
+  private moves(part: THREE.Object3D): boolean {
+    for (let o: THREE.Object3D | null = part; o && o !== this.model.body; o = o.parent)
+      if (o.userData.moving && !o.userData.steady) return true;
     return false;
   }
 
   /** Whether this part of the hull is there to be seen (whatever hides the whole ship). */
-  private shows(o: THREE.Object3D | null): boolean {
+  private shows(part: THREE.Object3D | null): boolean {
+    let o = part;
     for (; o && o !== this.model.body; o = o.parent) if (!o.visible) return false;
     return !!o;
   }

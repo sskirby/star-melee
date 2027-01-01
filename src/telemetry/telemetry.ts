@@ -238,7 +238,8 @@ export function keepPrivate(address: string): void {
 }
 
 /** Any text with the names of players' own ships taken out (also of the model gallery's address: ?only=), and invite codes: of an address, or of PeerJS's name for a room (net.json roomPrefix + CODE), which its errors quote. */
-function withoutPrivate(text: string): string {
+function withoutPrivate(written: string): string {
+  let text = written;
   for (const part of privateParts) text = text.replaceAll(part, '(private)');
   return (text.includes('join=') ? withoutInviteCode(text) : text)
     .replace(/\bstar-melee-[A-Z0-9]+\b/g, 'star-melee-(room)')

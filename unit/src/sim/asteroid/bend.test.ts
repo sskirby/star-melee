@@ -23,6 +23,7 @@ function lose(w: Fight): void {
 }
 /** A fight whose rocks have just begun to go over from this layout to the other, or stay as they are. */
 function changing(from: AsteroidLayout, to: AsteroidLayout, nth = 0, rules = config): Fight {
+  let others = nth;
   const ship = byId('talon_interceptor');
   for (let seed = 1; ; seed++) {
     const w = new Fight(
@@ -38,7 +39,7 @@ function changing(from: AsteroidLayout, to: AsteroidLayout, nth = 0, rules = con
     if (w.theme.asteroidField.layout !== from) continue;
     for (const s of w.ships) s.invuln = 999;
     lose(w);
-    if (w.theme.asteroidField.layout === to && nth-- === 0) return w;
+    if (w.theme.asteroidField.layout === to && others-- === 0) return w;
   }
 }
 /** How many rocks break up on the body in so many seconds. */

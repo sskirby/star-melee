@@ -6,10 +6,27 @@
   "javascript": { "formatter": { "quoteStyle": "single" } },
   "overrides": [
     {
+      "includes": ["src/config/migrations.ts", "pilots/examples/*.js"],
+      "linter": { "enabled": false }
+    },
+    {
       "includes": ["src/pages/shared/page-start.js"],
       "javascript": { "formatter": { "trailingCommas": "none" } }
     }
   ],
-  "linter": { "enabled": false },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "none",
+      "correctness": {
+        "noUnusedFunctionParameters": "error",
+        "noUnusedImports": "error",
+        "noUnusedVariables": "error"
+      },
+      "style": {
+        "noParameterAssign": "error"
+      }
+    }
+  },
   "assist": { "enabled": false }
 }

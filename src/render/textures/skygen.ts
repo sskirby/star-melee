@@ -100,8 +100,10 @@ function gradientNoise(seed: number): PlaneNoise {
 }
 
 /** `octaves` layers of a noise, each half as strong and twice as fine as the last. */
-function fbm(noise: PlaneNoise, x: number, y: number, octaves: number): number {
-  let sum = 0,
+function fbm(noise: PlaneNoise, x0: number, y0: number, octaves: number): number {
+  let x = x0,
+    y = y0,
+    sum = 0,
     amp = 0.5;
   for (let i = 0; i < octaves; i++) {
     sum += amp * noise(x, y);

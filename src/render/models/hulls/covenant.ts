@@ -63,7 +63,7 @@ export const covenant: HullBuilder = (m, k) => {
           0.05 * Math.exp(-((Math.sin(a) / 0.13) ** 2)) - 0.04 * Math.exp(-(((Math.sin(a) - 0.32) / 0.1) ** 2));
         return [x, Math.cos(a) * y * (1 + fold), Math.sin(a) * y * 0.5];
       },
-      (u, v) => {
+      (_, v) => {
         const s = Math.sin(round(v));
         return deep.clone().lerp(light, clamp01(0.5 + 0.5 * s - 0.8 * Math.exp(-(((s - 0.32) / 0.09) ** 2))));
       },
@@ -172,7 +172,7 @@ export const covenant: HullBuilder = (m, k) => {
     lead,
     trail,
     (u, v) => (0.03 + 0.05 * (1 - u)) * (0.75 + 0.35 * rib(v)),
-    (u, v) =>
+    (_, v) =>
       deep
         .clone()
         .lerp(light, rib(v))

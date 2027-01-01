@@ -2,7 +2,7 @@
 // Finds maths and colours written out by hand where the game has a name for them, which a type check can't see: a full turn, degrees
 // converted, a speed, a ramp, a colour in a class name. And tests that wait for time to pass, which fail or prove nothing on a busy machine,
 // files of src/ that import from a higher layer (LAYERS), tests that import what they may not ("Where tests go" in CLAUDE.md), and unit tests that
-// aren't named after a file.
+// aren't named after a file. And files that are too long, and what Biome's linter finds (tools/biome.ts).
 // CI runs it. RULES below is the list.
 //
 //   node tools/lint.ts                  # everything
@@ -27,6 +27,7 @@ import { basename, dirname, join, parse, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { parseSync } from 'vite';
+import { biomeFaults } from './biome.ts';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 
@@ -48,6 +49,26 @@ const HELPERS = [
 const IN_PAGE = ['$eval', '$$eval', 'evaluate', 'evaluateHandle', 'evaluateAll', 'waitForFunction', 'addInitScript'];
 /** A migration that has shipped is never edited. */
 const LEFT_ALONE = ['src/config/migrations.ts'];
+
+/** How many lines a file may have. */
+const MOST_LINES = 1500;
+/** Files that were longer before there was a limit. They are to be split: take one off once it is, and add none. */
+export const TOO_LONG = [
+  'e2e/campaign/campaign.spec.ts',
+  'e2e/ui/layout.spec.ts',
+  'e2e/ui/touch.spec.ts',
+  'src/app/main.ts',
+  'src/campaign/campaign.ts',
+  'src/campaign/campaign-words.ts',
+  'src/campaign/ui/campaign-ui.tsx',
+  'src/config/types.ts',
+  'src/gauntlet/ui/gauntlet-ui.tsx',
+  'src/match/match-flow.ts',
+  'src/online/online.ts',
+  'src/ui/ui.tsx',
+  'unit/src/online/online-gauntlet.test.ts',
+  'unit/src/sim/abilities/use.signatures.test.ts',
+];
 
 /** The directories of src/, from the bottom up: a file imports from its own and from those before it. CLAUDE.md says what each holds. */
 export const LAYERS = [
@@ -111,6 +132,7 @@ export const RULES = {
     'import no other test, and nothing from higher up or from another area: a unit test only what the file it is about may (LAYERS in tools/lint.ts), and no test a helper of a slower kind. More: "Where tests go" in CLAUDE.md',
   'test-name':
     'put a unit test at the path of the file it is about, with its subject after a dot if it has several: unit/src/sim/claw/claw.test.ts or claw.chain.test.ts for src/sim/claw/claw.ts',
+  'long-file': `split it by subject: a file has at most ${MOST_LINES} lines`,
   color:
     'name the colour in theme.css (or tools.css, if only the pages in src/pages/tools/ use it), and write that: text-gold, or var(--color-gold) inside brackets',
 } as const;
@@ -555,6 +577,13 @@ function checkTest(file: string, program: Node, report: Report): void {
     report('test-name', program.body[0] ?? program);
 }
 
+function checkLength(file: string, source: string, report: Report): void {
+  if ([...TOO_LONG, ...LEFT_ALONE].includes(file)) return;
+  if (linesOf(source) > MOST_LINES) report('long-file', { start: 0, end: 0 });
+}
+
+export const linesOf = (source: string) => source.split('\n').length - 1;
+
 function findings(file: string, source: string, colors: Map<string, string>, program?: Node): Finding[] {
   const found: Finding[] = [];
   const text: Text = (n) => source.slice(bare(n).start, bare(n).end);
@@ -578,6 +607,7 @@ function findings(file: string, source: string, colors: Map<string, string>, pro
       checkClasses(written, index, colors, report);
     return found;
   }
+  checkLength(file, source, report);
   if (TESTS.test(file)) checkTest(file, program, report);
   if (BROWSER_TESTS.test(file)) return found;
   const plain = [...HELPERS, ...LEFT_ALONE].includes(file);
@@ -764,7 +794,8 @@ export function lint(file: string, source: string, colors: Map<string, string>):
 }
 
 /** The file with all rewritten that can be. */
-export function fixed(file: string, source: string, colors: Map<string, string>): string {
+export function fixed(file: string, before: string, colors: Map<string, string>): string {
+  let source = before;
   for (;;) {
     // From the end, so that places further up stay where they are. Of two that overlap, the inner one waits for the next round.
     const fixes = lint(file, source, colors)
@@ -855,11 +886,15 @@ function main(): void {
       if (fix) fixable++;
     }
   }
+  for (const { file, line, column, rule, message } of biomeFaults(positionals)) {
+    console.log(`${file}:${line}:${column} ${rule}: ${message}`);
+    count++;
+  }
   if (rewritten) console.log('Now type-check, and see that the new lines read well.');
   if (!count && !process.exitCode) return console.log(`Nothing to mend in ${files.length} files.`);
   if (count)
     console.log(
-      `${count} to mend.${fixable ? ` \`mise run lint --fix\` rewrites ${fixable} of them.` : ''} Where one is right as it is: // lint-ok <rule>: <reason>`,
+      `${count} to mend.${fixable ? ` \`mise run lint --fix\` rewrites ${fixable} of them.` : ''} Where one is right as it is: // lint-ok <rule>: <reason> (for what Biome found: // biome-ignore lint: <reason>)`,
     );
   process.exitCode = 1;
 }

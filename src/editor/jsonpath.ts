@@ -20,8 +20,9 @@ function readString(text: string, from: number): [string, number] {
   } // half-typed escape: as it stands
 }
 
-/** Is the next non-space character from `j` on a colon (so the string just read was a key)? */
-function colonAfter(text: string, j: number): boolean {
+/** Is the next non-space character from `start` on a colon (so the string just read was a key)? */
+function colonAfter(text: string, start: number): boolean {
+  let j = start;
   while (/\s/.test(text[j] ?? '')) j++;
   return text[j] === ':';
 }

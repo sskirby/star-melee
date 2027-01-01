@@ -879,10 +879,10 @@ export abstract class MatchFlow {
   }
 
   /** Open How to play or the settings in place of the screen that is up, or go back (null). Online no match starts under someone reading: they are not ready until they say so again. */
-  openSidePage(page: MatchFlow['sidePage']): void {
-    if (page && !this.maySidePage) return;
-    if (this.sidePage === 'settings' && page !== 'settings') this.gauntlet.nameGiven(); // (the box for it is there)
-    page = this.pageToOpen(page);
+  openSidePage(asked: MatchFlow['sidePage']): void {
+    if (asked && !this.maySidePage) return;
+    if (this.sidePage === 'settings' && asked !== 'settings') this.gauntlet.nameGiven(); // (the box for it is there)
+    const page = this.pageToOpen(asked);
     this.sidePage = page;
     if (page && !this.pickingArena) this.optionsOpen = false; // (the arena is one of them)
     // From the menu of a way to play that has rules of its own, open on those. A pause is for looking up the flying.
@@ -969,18 +969,27 @@ export abstract class MatchFlow {
 
   /** What a fight between these seats is made from, by its special rule (`fightRule`). */
   private setUpFight(
-    seats: Seat[],
+    seated: Seat[],
     seed: number,
     { hazards, setting, practice = false, help, ...rules }: FightStart,
   ): FightSetup {
     const hazardLevel = hazardsWith(hazards ?? this.arena.hazards, setting);
-    if (this.fightRule) ({ seats, teamFleets: rules.teamFleets } = underRule(this.fightRule, seats, rules.teamFleets));
+    const { seats, teamFleets } = this.fightRule
+      ? underRule(this.fightRule, seated, rules.teamFleets)
+      : { seats: seated, teamFleets: rules.teamFleets };
     const theme = battleTheme(this.config.game, hazardLevel, seed, setting);
     return {
       game: this.config.game,
       seats,
       help,
-      options: { ...rules, endless: practice, hazardLevel, theme, maxThings: this.online ? MAX_THINGS : undefined },
+      options: {
+        ...rules,
+        teamFleets,
+        endless: practice,
+        hazardLevel,
+        theme,
+        maxThings: this.online ? MAX_THINGS : undefined,
+      },
     };
   }
 

@@ -38,15 +38,16 @@ export function damageShip(
     world.emit({ type: 'deflect', id: s.id, x, y, by });
     return;
   }
+  let left = amount;
   if (!past && sideShieldStops(world, s, x, y)) {
-    amount -= soakOnSide(s, amount);
+    left -= soakOnSide(s, amount);
     world.emit({ type: 'deflect', id: s.id, x, y, by });
-    if (Math.round(amount) <= 0) return;
+    if (Math.round(left) <= 0) return;
   }
   const before = s.crew;
-  s.crew = Math.max(0, s.crew - Math.round(amount));
+  s.crew = Math.max(0, s.crew - Math.round(left));
   world.record?.hurt(s, before - s.crew, from);
-  world.emit({ type: 'hit', id: s.id, x, y, amount, by });
+  world.emit({ type: 'hit', id: s.id, x, y, amount: left, by });
   if (s.cloak > 0) decloak(world, s);
   if (s.crew > 0) return;
   loseLastCrew(world, s, crash);

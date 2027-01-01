@@ -173,11 +173,12 @@ test.describe('a frame that fails', () => {
   /** Let the loop run, without drawing; the next `times` steps of the world fail. */
   const failSteps = (page: Page, times: number) =>
     page.evaluate((times) => {
+      let left = times;
       const k = window.starMelee,
         { step } = k.world!;
       k.setRendering(false);
       k.world!.step = function (inputs) {
-        if (times-- > 0) throw new Error('frame test error');
+        if (left-- > 0) throw new Error('frame test error');
         step.call(this, inputs);
       };
       k.setManual(false);

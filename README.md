@@ -86,8 +86,9 @@ lists what the tests about those files don't notice (`tools/untested.ts`, with [
 `mise run e2e` builds the game and runs the browser UI tests on that build with
 Playwright (run `npx playwright install chromium` once first). `mise run
 typecheck` (or `npm run typecheck`) checks the TypeScript. `mise run lint` finds
-maths and colours written out by hand that have a name in the code, and with
-`--fix` rewrites the simple ones. `mise run format` lays out the code with
+what goes against the rules of the code that a program can check, such as maths
+and colours written out by hand, files that are too long and unused code, and
+with `--fix` rewrites the simple ones. `mise run format` lays out the code with
 [Biome](https://biomejs.dev). `mise run explore`
 tries the unit tests that use random cases on many new ones. `mise run tla`
 model-checks the online protocol (see `tla/README.md`). GitHub Actions runs the

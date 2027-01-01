@@ -400,7 +400,8 @@ for (const [when, lag, quiet] of [
 const stalls = (at: number) => (at % 1.3 < 0.12 ? 0.15 - (at % 1.3) : 0.03); // nothing comes for 0.12 s, every 1.3 s
 /** Up to 10 ms more than 30, in a cycle of seven messages. `sent`: where in it the first one is. */
 function jitterFrom(sent: number): Lag {
-  return () => 0.03 + (sent++ % 7) / 700;
+  let at = sent;
+  return () => 0.03 + (at++ % 7) / 700;
 }
 
 // `slow` and `slowHost`: the guest's and the host's page draws only every so many frames of 60 a second.

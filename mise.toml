@@ -53,7 +53,7 @@ depends = ["install"]
 run = "npx tsc -p ."
 
 [tasks.lint]
-description = "Find maths and colours written out by hand that have a name in the code, tests that wait for time to pass, and files of src/ that import from a layer above theirs; --fix rewrites the simple ones (tools/lint.ts)"
+description = "Find maths and colours written out by hand that have a name in the code, tests that wait for time to pass, files of src/ that import from a layer above theirs, files that are too long, and what Biome's linter finds; --fix rewrites the simple ones (tools/lint.ts)"
 depends = ["install"]
 run = "node tools/lint.ts"
 
