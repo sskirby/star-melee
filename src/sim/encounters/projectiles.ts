@@ -9,7 +9,7 @@ import { touchesHull } from '../ship/flagship-hull.ts';
 import { damageShip, evades, isSoaked } from '../ship/hull.ts';
 import { goOff } from '../projectile/bomb.ts';
 import { banks, ricochet } from '../projectile/bouncing.ts';
-import { afflict, push, shootDown, projectileHit, spendOnProjectile } from '../projectile/hits.ts';
+import { afflict, push, shootDown, hitByProjectile, spendOnProjectile } from '../projectile/hits.ts';
 import { isArmedMine, setOffMine } from '../projectile/laid-mine.ts';
 import { endProjectile, stopProjectile } from '../projectile/projectile.ts';
 import { clampOn, latchTo } from '../drone/boarding.ts';
@@ -178,7 +178,7 @@ function hitShips(world: World, p: Projectile, ships: Ship[]): void {
 function strikeShip(world: World, p: Projectile, s: Ship): void {
   push(p, s);
   const soaked = isSoaked(world, s, p.damage, p.x, p.y);
-  damageShip(world, s, p.damage, p.x, p.y, null, projectileHit(p), false, p.owner);
+  damageShip(world, s, p.damage, p.x, p.y, null, hitByProjectile(p), false, p.owner);
   if (s !== p.owner && !soaked) afflict(world, p, s);
 }
 
@@ -190,7 +190,7 @@ function hitDrones(world: World, p: Projectile): void {
         goOff(world, p);
         break;
       }
-      world.damage(d, p.damage, p.x, p.y, p.owner, projectileHit(p));
+      world.damage(d, p.damage, p.x, p.y, p.owner, hitByProjectile(p));
       if (p.pierces) {
         p.hits!.add(d.id);
         continue;
@@ -213,7 +213,7 @@ function hitStructures(world: World, p: Projectile): void {
       goOff(world, p);
       break;
     }
-    world.damage(d, p.damage, p.x, p.y, p.owner, projectileHit(p));
+    world.damage(d, p.damage, p.x, p.y, p.owner, hitByProjectile(p));
     if (d.kind === 'part') afflict(world, p, d.owner);
     if (p.pierces) {
       p.hits!.add(hullId(d)!);
@@ -246,7 +246,7 @@ function hitAsteroids(world: World, p: Projectile): void {
         break;
       }
       push(p, a);
-      world.emit({ type: 'impact', x: p.x, y: p.y, color: p.color, by: projectileHit(p) });
+      world.emit({ type: 'impact', x: p.x, y: p.y, color: p.color, by: hitByProjectile(p) });
       damageAsteroid(world, a, p.damage);
       if (p.pierces || p.piercesRocks) {
         p.hits!.add(a.id);

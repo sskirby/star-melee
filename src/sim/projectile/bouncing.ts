@@ -5,7 +5,7 @@ import { kick, setCourse, speedAlong, speedOf } from '../space/motion.ts';
 import type { Asteroid, Body, Projectile, SolidBody } from '../world/entities.ts';
 import type { World } from '../world/world.ts';
 import { bankCourse, hardnessOf } from '../ship/gear.ts';
-import { projectileHit } from './hits.ts';
+import { hitByProjectile } from './hits.ts';
 
 /**
  * Whether a projectile banks off this body. What goes through asteroids still does, as does breaking them with a bomb made for that:
@@ -38,7 +38,7 @@ export function ricochet(world: World, p: Projectile, body: Body | SolidBody): v
     p.banks!--;
     bankOff(world, p, body);
   } else if (p.bounces > 0) p.bounces--;
-  world.emit({ type: 'impact', x: p.x, y: p.y, color: p.color, by: projectileHit(p) });
+  world.emit({ type: 'impact', x: p.x, y: p.y, color: p.color, by: hitByProjectile(p) });
 }
 
 /** Turn a projectile's way about the face of a round body that it hit, and put it just outside. */

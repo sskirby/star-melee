@@ -4,12 +4,25 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fakeSound, openingGate } from './fakes/synth.ts';
-import { near, readJson } from '../../support/helpers.ts';
-import { byId, config, duel, ships, withAbility } from '../sim/arena.ts';
+import { ability, near, readJson } from '../../support/helpers.ts';
+import {
+  byId,
+  config,
+  duel,
+  eventsOf,
+  oneBody,
+  seated,
+  ships,
+  still,
+  stillShot,
+  until,
+  withAbility,
+} from '../sim/arena.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { Synth } from '../../../src/sound/synth.ts';
 import type { Sound } from '../../../src/sound/audio.ts';
-import { degrees, toRadians } from '../../../src/maths/angles.ts';
+import { degrees, radians, toRadians } from '../../../src/maths/angles.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 import { summon } from '../../../src/sim/abilities/summon.ts';
 import { leechesDrain } from '../../../src/sim/drone/boarding.ts';
 import { advanceDrone } from '../../../src/sim/drone/drone.ts';
@@ -262,6 +275,24 @@ test('each kind of weapon and ability plays its sound', () => {
       .sort(),
     listed.sort(),
   );
+});
+
+test('a missile that burns up in a flare has a sound of its own', () => {
+  const w = new Fight(
+    oneBody({ ...still, variety: config.variety }, 'star'),
+    seated([byId('talon_interceptor'), byId('iron_swarm')]),
+    { seed: 1 },
+  );
+  const [s] = w.ships;
+  w.arena.place(s, 0, -700);
+  stillShot(w, s, { x: 450, y: 0 }, ability(s.cfg, 'secondary', 'projectile'));
+  Object.assign(w.hazards[0], { phase: 'firing', angle: radians(0), t: 1, duration: 1 });
+  until(w, () => eventsOf(w, 'explosion').length > 0);
+  const { sound } = fakeSound({ events: { explosion: 'boom', 'explosion.shot': 'fizzle' } });
+  const played: unknown[] = [];
+  sound.play = (name) => (played.push(name), null);
+  sound.onEvent(eventsOf(w, 'explosion')[0], w);
+  assert.deepEqual(played, ['fizzle']);
 });
 
 /** How long the synth makes a layer that lasts "time", for an event with this much time left. */

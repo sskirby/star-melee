@@ -122,7 +122,7 @@ export function useAbility(world: World, s: Ship, slot: Slot, pressed = true): b
   if (ab.type === 'summon' && shortOfHands(world, s, ab)) return false;
   // A transformation flips once per press; holding the key doesn't flicker it.
   if (ab.type === 'transform' && !pressed) return false;
-  // Projectiles that need a target (beamed onto the enemy, auto-aimed lasers) don't waste energy without one.
+  // What needs a target (projectiles beamed in beside the enemy, auto-aimed lasers) wastes no energy without one.
   if (ab.type === 'projectile' && !hasTarget(world, s, ab)) return pressed && flakAtHome(world, s, slot, ab);
   let aims: Body[] = [];
   if (ab.type === 'beam' && ab.autoAim) {

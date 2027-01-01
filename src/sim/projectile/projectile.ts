@@ -11,7 +11,7 @@ import type { World } from '../world/world.ts';
 import { canBank } from '../ship/gear.ts';
 import { goOff, proximityTripped } from './bomb.ts';
 import { goesRound, orbitProjectile } from './circling.ts';
-import { projectileHit } from './hits.ts';
+import { hitByProjectile } from './hits.ts';
 import { driftToEnemy, homeIn } from './homing.ts';
 import { enemyTrips, isArmedMine, setOffMine } from './laid-mine.ts';
 import { burst, openWell, openZone } from './payloads.ts';
@@ -142,7 +142,7 @@ export function stopProjectile(world: World, p: Projectile): void {
     goOff(world, p);
     return;
   }
-  world.emit({ type: 'impact', x: p.x, y: p.y, color: p.color, by: projectileHit(p) });
+  world.emit({ type: 'impact', x: p.x, y: p.y, color: p.color, by: hitByProjectile(p) });
   endProjectile(world, p);
 }
 

@@ -141,10 +141,10 @@ function* layOutVolley(
   for (const sideDegrees of ab.sides?.length ? ab.sides : [degrees(0)]) {
     const side = toRadians(sideDegrees);
     for (const muzzle of muzzlesOn(s, ab, side)) {
-      const projectiles = groupSize(count, groups, group++);
-      for (let i = 0; i < projectiles; i++) {
-        const angle = turned(radians(ahead + side + (fannedOut(ab, i, projectiles) + jitter(world, ab))), swivel);
-        const abreast = besideOthers(s, ab, i, projectiles);
+      const many = groupSize(count, groups, group++);
+      for (let i = 0; i < many; i++) {
+        const angle = turned(radians(ahead + side + (fannedOut(ab, i, many) + jitter(world, ab))), swivel);
+        const abreast = besideOthers(s, ab, i, many);
         const at = pointAheadAndLeft(
           s,
           ahead,
@@ -199,16 +199,16 @@ function muzzlesOn(s: Ship, ab: ProjectileAbility, side: Radians): readonly Poin
 const isRing = (ab: ProjectileAbility): boolean => toRadians(ab.spread ?? degrees(0)) >= FULL_TURN - 1e-6;
 
 /** How far to the side of its muzzle's aim the `i`th of so many projectiles flies: spread evenly over the ability's `spread`. */
-function fannedOut(ab: ProjectileAbility, i: number, projectiles: number): Radians {
+function fannedOut(ab: ProjectileAbility, i: number, many: number): Radians {
   const spread = toRadians(ab.spread ?? degrees(0));
-  if (projectiles === 1 || spread <= 0) return radians(0);
-  return radians(isRing(ab) ? (i * FULL_TURN) / projectiles : -spread / 2 + (spread * i) / (projectiles - 1));
+  if (many === 1 || spread <= 0) return radians(0);
+  return radians(isRing(ab) ? (i * FULL_TURN) / many : -spread / 2 + (spread * i) / (many - 1));
 }
 
 /** How far from the middle of its group the `i`th of so many projectiles starts: those that don't fan out line up across the firing direction. */
-function besideOthers(s: Ship, ab: ProjectileAbility, i: number, projectiles: number): number {
-  if (projectiles === 1 || toRadians(ab.spread ?? degrees(0)) > 0) return 0;
-  return (i - (projectiles - 1) / 2) * (ab.spacing ?? Math.min(10, s.r * 0.5));
+function besideOthers(s: Ship, ab: ProjectileAbility, i: number, many: number): number {
+  if (many === 1 || toRadians(ab.spread ?? degrees(0)) > 0) return 0;
+  return (i - (many - 1) / 2) * (ab.spacing ?? Math.min(10, s.r * 0.5));
 }
 
 /** How far off its aim a gun that isn't exact sends this projectile, by chance. */

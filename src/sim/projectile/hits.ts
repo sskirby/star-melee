@@ -9,13 +9,13 @@ import { goOff } from './bomb.ts';
 import { endProjectile } from './projectile.ts';
 
 /** A projectile, as the sound tells hits apart. */
-export const projectileHit = (p: Projectile): HitBy => ({ look: p.look, kinetic: p.mass > 0 });
+export const hitByProjectile = (p: Projectile): HitBy => ({ look: p.look, kinetic: p.mass > 0 });
 
 /** Another weapon hits a projectile, and destroys it unless it takes more than that. Bombs go off when hit, flak shells burst. */
 export function shootDown(world: World, p: Projectile, x = p.x, y = p.y): void {
   if (!p.alive) return;
   if (--p.hitPoints > 0) {
-    world.emit({ type: 'impact', x, y, color: p.color, by: projectileHit(p) });
+    world.emit({ type: 'impact', x, y, color: p.color, by: hitByProjectile(p) });
     return;
   }
   p.alive = false;
@@ -24,7 +24,7 @@ export function shootDown(world: World, p: Projectile, x = p.x, y = p.y): void {
     return;
   }
   world.turns?.destroyed.add(p);
-  world.emit({ type: 'impact', x, y, color: p.color, by: projectileHit(p) });
+  world.emit({ type: 'impact', x, y, color: p.color, by: hitByProjectile(p) });
 }
 
 /** Corrosion and status effects a projectile leaves on the ship it hit. */

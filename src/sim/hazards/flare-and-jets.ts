@@ -176,7 +176,7 @@ function burnProjectile(world: World, h: Hazard, p: Projectile): void {
     size: BURNT_PROJECTILE_SIZE,
     color: h.color,
     debris: true,
-    what: 'projectile',
+    what: 'shot',
   });
 }
 

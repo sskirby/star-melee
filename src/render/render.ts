@@ -782,7 +782,7 @@ export class Renderer {
       this.explosions.small(e.x, e.y, e.size);
       this.spawnParticles(e.x, e.y, 40, '#bba98f', 90, 0.9);
       this.shakeAtLeast(4);
-    } else if (e.what === 'projectile') {
+    } else if (e.what === 'shot') {
       // A missile or mine that a solar flare or an ion jet burnt up.
       this.explosions.small(e.x, e.y, e.size);
       this.spawnParticles(e.x, e.y, 24, e.color, 110, 0.5);

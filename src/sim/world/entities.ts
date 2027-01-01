@@ -623,8 +623,8 @@ export type Entity = Ship | Drone | Projectile | Asteroid;
 // What happened during a step, for the renderer, the sound and the HUD.
 
 type At = Point & { color: Color };
-/** What blew up. */
-export type ExplosionKind = 'mine' | 'blast' | 'projectile' | 'drone' | 'ship' | 'asteroid';
+/** What blew up, by the names of the sounds (explosion.shot: config/sound.json). */
+export type ExplosionKind = 'mine' | 'blast' | 'shot' | 'drone' | 'ship' | 'asteroid';
 type ShipAt = At & { id: number };
 /** What struck something, so the sound can tell weapons apart: a projectile's look and whether it has mass, or a beam or a blast. `beam`: the line of the beam that did it, up to there. */
 export type HitBy = { look: string; kinetic: boolean; beam?: BeamLine };
