@@ -2293,7 +2293,7 @@ export class OnlineSession {
     seating.crowd.forEach((p, i) => {
       p.side = sides?.[i];
     });
-    seating.sides = sidesOf({ hasMission: !!mission, inTeams: !!fleets });
+    seating.sides = sidesOf({ hasMission: !!mission, twoTeams: !!fleets });
     if (mission) seating.mission = mission;
     else if (fleets) seating.goal = goal;
     seating.fleets = fleets ?? [];
@@ -2721,7 +2721,7 @@ export class OnlineSession {
       sides = mission ? start.pilots!.map(() => OURS) : start.sides;
     g.mode = 'melee';
     g.enter(g.melee);
-    g.seating.sides = sidesOf({ hasMission: !!mission, inTeams: !!sides });
+    g.seating.sides = sidesOf({ hasMission: !!mission, twoTeams: !!sides });
     if (mission) g.seating.mission = mission;
     else if (sides) g.seating.goal = goal ?? LAST_TEAM;
     this.seatPilots(start, sides);

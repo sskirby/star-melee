@@ -34,9 +34,9 @@ export const MELEE_SIDES = ['free', 'teams', 'pve'] as const;
 export type MeleeSides = (typeof MELEE_SIDES)[number];
 
 /** Who fights whom in a melee that was remembered, or that a host sent. */
-export function sidesOf({ hasMission, inTeams }: { hasMission: boolean; inTeams: boolean }): MeleeSides {
+export function sidesOf({ hasMission, twoTeams }: { hasMission: boolean; twoTeams: boolean }): MeleeSides {
   if (hasMission) return 'pve';
-  return inTeams ? 'teams' : 'free';
+  return twoTeams ? 'teams' : 'free';
 }
 
 /** What is remembered of one seat of a melee. */
@@ -146,7 +146,7 @@ export class MeleeSeating {
 
   /** Put it back to what is remembered, once the menu's mode is. */
   restore({ twoTeams = false, pve = false, mission, goal = LAST_TEAM }: MeleeChoices): void {
-    this.sides = sidesOf({ hasMission: pve, inTeams: twoTeams });
+    this.sides = sidesOf({ hasMission: pve, twoTeams });
     this.pickedMission = mission ?? null;
     this.goal = goal;
     if (this.game.mode === 'melee' && !this.crowd.length) this.sitDown();
