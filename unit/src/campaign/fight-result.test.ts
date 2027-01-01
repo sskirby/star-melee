@@ -1,9 +1,10 @@
 // How a fight of the campaign ended, read off its world (src/campaign/fight-result.ts). The crew that is left: campaign.fights.test.ts and the tests of what brings ships back or takes them away.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fightResultOf, isTaskDone, type TaskResult } from '../../../src/campaign/fight-result.ts';
+import { crewLosses, fightResultOf, isTaskDone, type TaskResult } from '../../../src/campaign/fight-result.ts';
+import type { FittedShip } from '../../../src/config/types.ts';
 import type { Fight } from '../../../src/sim/fight.ts';
-import { decoyAt, duel, lose, outOfShips, playOut, unhurt, until } from '../sim/arena.ts';
+import { byId, decoyAt, duel, lose, outOfShips, playOut, unhurt, until } from '../sim/arena.ts';
 import * as convoy from '../sim/missions/convoy.set-up.ts';
 import { heldOut } from '../sim/missions/hold-out.set-up.ts';
 import * as tug from '../sim/missions/tug.set-up.ts';
@@ -135,3 +136,31 @@ for (const [what, task, isDone] of DONE) {
     assert.equal(isTaskDone(task), isDone);
   });
 }
+
+/** A duel in which our ship came with 7 of its crew. */
+function cameWithSeven(): Fight {
+  const ours: FittedShip = { ...byId('chrome_raider'), aboard: 7 };
+  return duel('chrome_raider', 'iron_swarm', { aCfg: ours }).w;
+}
+
+test('what a fight cost a ship in crew is counted from those it came with', () => {
+  const w = cameWithSeven();
+  w.ships[0].crew = 3;
+  assert.deepEqual(crewLosses(w), [{ before: 7, after: 3 }]);
+});
+
+test('a fight cost no crew on a ship that has as many as it came with', () => {
+  assert.deepEqual(crewLosses(cameWithSeven()), [null]);
+});
+
+test('a fight cost no crew on a ship that took some from others', () => {
+  const w = cameWithSeven();
+  w.ships[0].crew = 9;
+  assert.deepEqual(crewLosses(w), [null]);
+});
+
+test('a ship that was lost itself is not counted among the losses of crew', () => {
+  const w = cameWithSeven();
+  lose(w, 0);
+  assert.deepEqual(crewLosses(w), [null]);
+});

@@ -323,14 +323,22 @@ function playerWon(g: Game, world: World, w: number): Result {
   };
 }
 
+interface HomeNotes {
+  /** What to say of each ship of our team that came home, in the order of its fleet: null for one that is lost, or of which there is nothing to say. */
+  homeNotes?: readonly (string | null)[];
+}
+
 /** Everyone's ships at the end of a melee, or both teams', the lost ones struck out. */
-export function Fleets({ g }: GameProps) {
+export function Fleets({ g, homeNotes }: GameProps & HomeNotes) {
   const { world } = g;
   if (!g.fightCrowd || !world) return null;
   return (
     <div className="fleets flex flex-wrap justify-center gap-3 phone:gap-2">
       {world.fleets.map(
-        (_, p) => (!world.teamed || world.placesInTeam[p] === 0) && <FleetPanel key={p} g={g} world={world} p={p} />,
+        (_, p) =>
+          (!world.teamed || world.placesInTeam[p] === 0) && (
+            <FleetPanel key={p} g={g} world={world} p={p} homeNotes={world.sides[p] === OURS ? homeNotes : undefined} />
+          ),
       )}
     </div>
   );
@@ -340,7 +348,7 @@ export function Fleets({ g }: GameProps) {
 const fighterName = (g: Game, p: number): string => (p === g.you ? 'You' : g.fightNames[p] || `Player ${p + 1}`);
 
 /** The ships of player p, or of the team that they are the first of. */
-function FleetPanel({ g, world, p }: GameProps & { world: World; p: number }) {
+function FleetPanel({ g, world, p, homeNotes }: GameProps & HomeNotes & { world: World; p: number }) {
   const side = world.sides[p];
   return (
     <Panel color={g.colors[p]} className="side w-[220px] px-3 py-2 phone:w-[150px] phone:px-2 phone:py-1">
@@ -358,7 +366,10 @@ function FleetPanel({ g, world, p }: GameProps & { world: World; p: number }) {
       )}
       <ol className="m-0 list-none p-0 text-sm leading-[1.6] phone:text-2xs">
         {world.fleets[p].map(
-          (ship, k) => couldCome(g, world, p, k) && <FleetShip key={k} ship={ship} lost={isLost(g, p, k)} />,
+          (ship, k) =>
+            couldCome(g, world, p, k) && (
+              <FleetShip key={k} ship={ship} lost={!homeNotes?.[k] && isLost(g, p, k)} note={homeNotes?.[k]} />
+            ),
         )}
         {world.ships.flatMap((s, i) =>
           world.seats[i].joins && s.side === side
@@ -390,10 +401,26 @@ const partnersIn = (g: Game, world: World, side: number): string[] =>
   world.sides.flatMap((s, i) => (s === side && !world.ships[i].onCall ? [fighterName(g, i)] : []));
 
 /** `by`: whose it is, if they came to help a team. */
-const FleetShip = ({ ship, lost, by }: { ship: ShipConfig; lost: boolean; by?: string }) => (
+const FleetShip = ({
+  ship,
+  lost,
+  by,
+  note,
+}: {
+  ship: ShipConfig;
+  lost: boolean;
+  by?: string;
+  note?: string | null;
+}) => (
   <li data-tip-ship={ship.id} className={cx('cursor-help', lost && 'lost line-through opacity-40')}>
     {ship.name}
     {by && ` (${by})`}
+    {note && (
+      <>
+        {' '}
+        <span className="whitespace-nowrap text-crew">{note}</span>
+      </>
+    )}
   </li>
 );
 

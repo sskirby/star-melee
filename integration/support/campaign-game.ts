@@ -126,6 +126,12 @@ export async function planetWon() {
   lose(p, 1, ...planet.guards[0].map((_, i) => 3 + i));
   return s;
 }
+/** The ships that the result lists, as it shows them: the fleet, and then the enemy's. */
+export const listedShips = (p: BareGame): string[] =>
+  [...p.html('id="over"').matchAll(/<li [^>]*>(.*?)<\/li>/g)].map(([, ship]) => ship.replace(/<[^>]*>/g, ''));
+/** Those of them that it lists as lost. */
+export const struckOut = (p: BareGame): string[] =>
+  [...p.html('id="over"').matchAll(/<li [^>]*line-through[^>]*>(.*?)<\/li>/g)].map(([, ship]) => ship);
 /** Back on the map after that fight. */
 export async function mapAfterTheWin() {
   const s = await planetWon();

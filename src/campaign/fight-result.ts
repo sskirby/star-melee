@@ -67,6 +67,21 @@ export function crewLeft(world: World, side: number): number[] {
   });
 }
 
+/** The crew of a ship before a fight that cost it some, and after. */
+export interface CrewLoss {
+  before: number;
+  after: number;
+}
+
+/** What a fight cost each of our ships in crew, in the order of the fleet: null for those that lost nobody, or were lost themselves. */
+export function crewLosses(world: World): (CrewLoss | null)[] {
+  const fleet: readonly FittedShip[] = world.fleets[world.ships.indexOf(fleetOf(world, 0)[0])];
+  return crewLeft(world, 0).map((after, nth) => {
+    const before = fleet[nth].aboard ?? fleet[nth].crew;
+    return after > 0 && after < before ? { before, after } : null;
+  });
+}
+
 /** How many ships of a side came into a fight: one that is lost only brings in the next after a while. */
 export const flewIn = (world: World, side: number): number => 1 + lastFlown(fleetOf(world, side));
 

@@ -18,6 +18,7 @@ import {
   ourSeats,
   pressWhenReady,
   storeCampaign,
+  struckOut,
   theirSeats,
   tickUnhurt,
 } from '../support/campaign-game.ts';
@@ -192,10 +193,6 @@ test('a ship on its way back is among those still to come', async () => {
   assert.ok(dots.includes('data-left="2"'), dots);
   assert.equal(dotsInColour(dots), 2, dots);
 });
-
-/** The ships that the result lists as lost. */
-const struckOut = (p: BareGame) =>
-  [...p.html('id="over"').matchAll(/<li [^>]*line-through[^>]*>(.*?)<\/li>/g)].map(([, ship]) => ship);
 
 test('a ship that was on its way back when the fight was won is not struck out', async () => {
   const p = await onItsWay();

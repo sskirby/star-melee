@@ -1351,6 +1351,15 @@ for (const device of ['computer', 'touch'] as const)
         });
         g.render();
       });
+    /** A fight is over, and every ship came home with fewer people. */
+    const comeHomeShortOfCrew = (page: Page) =>
+      page.evaluate(() => {
+        const g = window.starMelee;
+        g.campaign.run!.state.fight = null;
+        g.showResult();
+        g.campaign.crewLosses = g.world!.fleets[0].map(() => ({ before: 100, after: 88 }));
+        g.render();
+      });
     /** The whole fleet is lost in a fight, and there is a fight to take back. */
     const loseFleet = (page: Page) =>
       page.evaluate(() => {
@@ -1419,6 +1428,9 @@ for (const device of ['computer', 'touch'] as const)
       await attackFlagship(page);
       await fightOn(page);
       await lookAtCampaignFight(page, 'a fight, three a side');
+      await comeHomeShortOfCrew(page);
+      await expect(page.locator('#over')).toContainText('100 to 88');
+      await look(page, 'a fight that cost crew');
       await attackFlagship(page);
       await makeItADuel(page);
       await fightOn(page);
