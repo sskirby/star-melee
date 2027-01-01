@@ -8,6 +8,7 @@ import { readShipped } from '../../config/shipped-config.ts';
 import { loadConfig } from '../../config/config.ts';
 import { sameJson } from '../../config/merge-patch.ts';
 import { PROTOCOL_VERSION } from '../../online/protocol.ts';
+import { OneAtATime, type Ready } from './one-at-a-time.ts';
 import { whenPlayed } from './when-played.ts';
 import { $ } from '../../browser/element.ts';
 import type { SoundSettings } from '../../config/sound-recipe.ts';
@@ -32,7 +33,7 @@ startErrorReporting(sentry, PROTOCOL_VERSION);
 const board = $('#board');
 const status = $('#status');
 let ctx: AudioContext | null = null;
-let current: AudioBufferSourceNode | null = null;
+const heard = new OneAtATime();
 let theirs: Sound | null = null;
 
 const { config, problem } = pageConfig(location.search);
@@ -53,33 +54,33 @@ const shipped = loadConfig(readShipped).sound;
 // (The master chain, the variation and the volume change how every sound plays.)
 const allChanged = (['master', 'vary', 'masterVolume'] as const).some((key) => !sameJson(mine.cfg[key], shipped[key]));
 
-/** Render offline with the given Sound and play it; resolves when it ends. */
-async function play(sound: Sound, name: string, card?: HTMLElement): Promise<void> {
-  ctx ??= new AudioContext();
-  await ctx.resume();
-  const r = sound.cfg.sounds[name];
-  if (!r) {
-    status.textContent = `${name} is not in that config`;
-    return;
-  }
-  const buf = await sound.render(name, { seconds: 1.5, time: 1 });
-  current?.stop();
-  const src = ctx.createBufferSource();
-  src.buffer = buf;
-  const g = ctx.createGain();
-  g.gain.value = sound.cfg.masterVolume ?? 0.5;
-  src.connect(g).connect(ctx.destination);
-  src.start();
-  current = src;
-  card?.classList.add('playing');
-  if (card) draw(card.querySelector('canvas')!, buf);
-  return new Promise<void>((done) => {
-    src.onended = () => {
-      card?.classList.remove('playing');
-      done();
+/** A sound of the given Sound, rendered offline, and how to play it with its card lit. The status then says `told`, if anything. */
+const ready =
+  (from: () => Sound | Promise<Sound>, name: string, card: HTMLElement, told?: string): Ready =>
+  async () => {
+    ctx ??= new AudioContext();
+    const { destination } = ctx;
+    await ctx.resume();
+    const sound = await from();
+    if (!sound.cfg.sounds[name]) {
+      status.textContent = `${name} is not in that config`;
+      return;
+    }
+    const buffer = await sound.render(name, { seconds: 1.5, time: 1 });
+    return () => {
+      const src = new AudioBufferSourceNode(destination.context, { buffer });
+      const gain = new GainNode(destination.context, { gain: sound.cfg.masterVolume ?? 0.5 });
+      src.connect(gain).connect(destination);
+      src.start();
+      if (told) status.textContent = told;
+      draw(card.querySelector('canvas')!, buffer);
+      return {
+        stop: () => src.stop(),
+        ended: new Promise((done) => (src.onended = () => done())),
+        highlight: (on) => card.classList.toggle('playing', on),
+      };
     };
-  });
-}
+  };
 
 function stats(buf: AudioBuffer): Level {
   let peak = 0,
@@ -164,7 +165,7 @@ function soundCard(name: string, when: string, events: readonly string[]): HTMLE
 function buttonRow(name: string, card: HTMLElement): HTMLElement {
   const row = element('div', 'mt-1.5 flex items-center gap-1.5');
   const playBtn = element('button', 'board-button', 'Play');
-  playBtn.addEventListener('click', () => play(mine, name, card));
+  playBtn.addEventListener('click', () => heard.play(ready(() => mine, name, card)));
   row.append(playBtn);
   if (canCompare(name)) row.append(compareButton(name, card));
   row.append(element('span', 'stats ml-auto text-2xs text-board-quiet'));
@@ -185,8 +186,7 @@ function compareButton(name: string, card: HTMLElement): HTMLButtonElement {
       : 'The same sound as the game ships it, without your tweaks';
   button.addEventListener('click', async () => {
     try {
-      await play(await loadOther(), name, card);
-      status.textContent = `${name}: ${other}`;
+      await heard.play(ready(loadOther, name, card, `${name}: ${other}`));
     } catch (e) {
       status.textContent = String(e);
     }
@@ -208,8 +208,9 @@ function element<K extends keyof HTMLElementTagNameMap>(
 
 // (The tweaks, and on the dev server the file, are read as the page loads.)
 $('#reload').addEventListener('click', () => location.reload());
-$('#all').addEventListener('click', async () => {
-  for (const card of board.querySelectorAll<HTMLElement>('.card')) await play(mine, card.dataset.name!, card);
+$('#all').addEventListener('click', () => {
+  const cards = [...board.querySelectorAll<HTMLElement>('.card')];
+  return heard.play(...cards.map((card) => ready(() => mine, card.dataset.name!, card)));
 });
 
 build();
