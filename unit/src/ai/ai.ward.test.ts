@@ -5,6 +5,8 @@ import { QUARTER_TURN, turned } from '../../../src/maths/angles.ts';
 import { AIPilot } from '../../../src/ai/ai.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
 import { loadConfig } from '../../../src/config/config.ts';
+import type { Input } from '../../../src/config/types.ts';
+import type { World } from '../../../src/sim/sim.ts';
 import { byId } from '../sim/arena.ts';
 import { readJson } from '../../support/helpers.ts';
 import { battle, rockAt } from '../sim/ward.set-up.ts';
@@ -15,26 +17,36 @@ const loaded = loadConfig(readJson),
   A = byId('starwing_brawler');
 const NO_ROCKS = { rocks: { ...spec.rocks, first: 999 } };
 
-/** The damage that 45 seconds of rocks do to the ship, with three computer pilots to keep them off, or with ships that sit there. */
-function damageInShower(seed: number, { flown }: { flown: boolean }): number {
-  const w = battle({
-      seed,
-      fleet: ['iron_swarm', 'chrome_raider', 'starwing_brawler'].map(byId),
-      change: { hp: 1e6 },
-    }),
-    [e] = w.wards,
-    pilots = w.ships.map((s) => new AIPilot(w, s, 'normal'));
-  if (!flown) for (const s of w.ships) Object.assign(s, { invuln: 999 });
-  while (w.time < 45) w.step(flown ? pilots.map((p) => p.update()) : []);
+/** Three ships of ours beside the one that rocks fly at. */
+const shower = (seed: number) =>
+  battle({ seed, fleet: ['iron_swarm', 'chrome_raider', 'starwing_brawler'].map(byId), change: { hp: 1e6 } });
+
+/** The damage that 45 seconds of rocks do to the ship, while the others press these keys. */
+function damageAfter(w: World, keys: () => Partial<Input>[]): number {
+  const [e] = w.wards;
+  while (w.time < 45) w.step(keys());
   return e.maxHp - e.hp;
+}
+
+function damageWithPilots(seed: number): number {
+  const w = shower(seed),
+    pilots = w.ships.map((s) => new AIPilot(w, s, 'normal'));
+  return damageAfter(w, () => pilots.map((p) => p.update()));
+}
+
+/** With ships that sit there, and that nothing hurts. */
+function damageWithNobody(seed: number): number {
+  const w = shower(seed);
+  for (const s of w.ships) s.invuln = 999;
+  return damageAfter(w, () => []);
 }
 
 test('computer pilots keep rocks off it: far fewer reach it than with nobody there', () => {
   let guarded = 0,
     alone = 0;
   for (const seed of [900, 901, 902, 903]) {
-    guarded += damageInShower(seed, { flown: true });
-    alone += damageInShower(seed, { flown: false });
+    guarded += damageWithPilots(seed);
+    alone += damageWithNobody(seed);
   }
   assert.ok(guarded < alone * 0.6, `${Math.round(guarded)} damage with them, ${Math.round(alone)} without`);
 });

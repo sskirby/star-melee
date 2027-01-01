@@ -54,19 +54,20 @@ test('a decoy does not keep the computer from its Kamikaze', () => {
   assert.deepEqual(atKamikaze(0, { decoy: true }), { right: false, thrust: true, secondary: true });
 });
 
-/**
- * Whether the computer in the Iron Swarm charges an enemy with this many of its crew left. A third ship is a friend or gone,
- * and `reserves` more of ours are to come.
- */
+/** The third ship of a fight: one that is out of it, or a friend of ours. */
+const GONE = { side: 1, alive: false },
+  FRIEND = { side: 0, alive: true };
+
+/** Whether the computer in the Iron Swarm charges an enemy with this many of its crew left, and `reserves` more of ours to come. */
 function kamikazes(
   crew: number,
   them: Partial<Ship> = {},
-  { friend = false, reserves = 0, aCfg = signed('iron_swarm') } = {},
+  { third = GONE, reserves = 0, aCfg = signed('iron_swarm') } = {},
 ) {
   const w = new Fight(
       weightless,
       seated([aCfg, byId('dominion_wedge'), byId('talon_interceptor')], {
-        sides: [0, 1, friend ? 0 : 1],
+        sides: [0, 1, third.side],
         reserves: [Array(reserves).fill(aCfg)],
       }),
       { seed: 2 },
@@ -74,8 +75,7 @@ function kamikazes(
     [s, t, o] = w.ships;
   put(s, 0, 400, { angle: radians(0), crew });
   put(t, 380, 400, them);
-  put(o, 0, 1400);
-  if (!friend) o.alive = false;
+  put(o, 0, 1400, { alive: third.alive });
   return !!new AIPilot(w, s).update().secondary;
 }
 
@@ -88,7 +88,7 @@ test('the computer saves its Kamikaze from an enemy that nothing hurts', () => {
 });
 
 test('with friends left, the computer uses its Kamikaze only if it takes the enemy along', () => {
-  assert.deepEqual([kamikazes(2, {}, { friend: true }), kamikazes(2, { crew: 8 }, { friend: true })], [false, true]);
+  assert.deepEqual([kamikazes(2, {}, { third: FRIEND }), kamikazes(2, { crew: 8 }, { third: FRIEND })], [false, true]);
 });
 
 test('with another ship of its own to come, the computer holds its Kamikaze', () => {
@@ -221,11 +221,12 @@ test('the computer changes there and back for a new side shield, if it has the e
   assert.deepEqual([flips(0, 20), flips(1, 20), flips(0, 8)], [true, false, false]);
 });
 
-/** Does the Brawler, with the enemy 380 ahead and closing on it at this speed, leave a tear? It may have just left one. */
-function leavesTear(closing: number, { justLeftOne = false } = {}) {
-  const { w, s, t } = justLeftOne
-    ? torn()
-    : duel('starwing_brawler', 'talon_interceptor', { aCfg: signed('starwing_brawler'), rules: weightless });
+/** A Brawler with its Tears that has left none yet. */
+const noTearYet = () =>
+  duel('starwing_brawler', 'talon_interceptor', { aCfg: signed('starwing_brawler'), rules: weightless });
+
+/** Does the Brawler of this fight, with the enemy 380 ahead and closing on it at this speed, leave a tear? */
+function leavesTear({ w, s, t }: ReturnType<typeof duel>, closing: number) {
   put(t, s.x + 380, s.y);
   s.vx = closing;
   s.cd.secondary = 0;
@@ -234,11 +235,11 @@ function leavesTear(closing: number, { justLeftOne = false } = {}) {
 }
 
 test('Tears: the computer leaves one only as it flies at a near enemy', () => {
-  assert.deepEqual([leavesTear(100), leavesTear(0)], [true, false]);
+  assert.deepEqual([leavesTear(noTearYet(), 100), leavesTear(noTearYet(), 0)], [true, false]);
 });
 
 test('Tears: the computer does not leave another in the same place', () => {
-  assert.equal(leavesTear(100, { justLeftOne: true }), false);
+  assert.equal(leavesTear(torn(), 100), false);
 });
 
 test('Tears: the computer aims where a slowed target will be', () => {

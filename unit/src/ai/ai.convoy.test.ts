@@ -11,7 +11,7 @@ import { type Ship } from '../../../src/sim/world.ts';
 import { damageTransport } from '../../../src/sim/convoy.ts';
 import { arcsOnTo } from '../../../src/sim/beams.ts';
 import { spawnProjectile } from '../../../src/sim/projectiles.ts';
-import type { Ability, ShipConfig } from '../../../src/config/types.ts';
+import type { Input, ShipConfig, Slot } from '../../../src/config/types.ts';
 import type { Point, Transport } from '../../../src/sim/entities.ts';
 import { byId, put, run, still, stillRock, unhurt, weightless, withAbility, seated } from '../sim/arena.ts';
 import { ability, readJson } from '../../support/helpers.ts';
@@ -26,31 +26,51 @@ const B = byId('chrome_raider'),
 
 /**
  * This ship and its like, one from each side, with a transport of side 1: the one of `side` is just below it, nose on it, the
- * other far away. Side 0's is flown by a computer pilot, side 1's holds its gun. Is the transport hurt within 15 seconds?
+ * other far away.
  */
-function hurtsTransport(cfg: ShipConfig, side: 0 | 1): boolean {
+function belowTransport(cfg: ShipConfig, side: 0 | 1): Fight {
   const w = new Fight(weightless, seated([cfg, cfg], { sides: [0, 1] }), {
     seed: 1,
     convoy: { side: 1, count: 1, spec: { ...spec, hp: 1000, first: 0, speed: 1 } },
   });
   run(w, 0.1);
   const [t] = w.transports,
-    me = w.ships[side],
-    pilot = new AIPilot(w, w.ships[0], 'hard');
+    me = w.ships[side];
   put(w.ships[1 - side], t.x + 2000, -t.y);
   w.arena.place(me, t.x, t.y - 120);
   Object.assign(me, { vx: 0, vy: 0, angle: Math.PI / 2 });
   unhurt(w.ships);
-  for (let k = 0; k < 120 * 15 && t.hp === 1000; k++) w.step(side ? [{}, { primary: true }] : [pilot.update(), {}]);
+  return w;
+}
+
+/** Is the transport hurt within 15 seconds in which the ships press these keys? */
+function isTransportHurt(w: World, keys: () => Partial<Input>[]): boolean {
+  const [t] = w.transports;
+  for (let k = 0; k < 120 * 15 && t.hp === 1000; k++) w.step(keys());
   return t.hp < 1000;
 }
 
 test('every ship can hurt a transport of the other side', () => {
-  for (const cfg of ships) assert.equal(hurtsTransport(cfg, 0), true, cfg.id);
+  for (const cfg of ships) {
+    const w = belowTransport(cfg, 0),
+      pilot = new AIPilot(w, w.ships[0], 'hard');
+    assert.equal(
+      isTransportHurt(w, () => [pilot.update(), {}]),
+      true,
+      cfg.id,
+    );
+  }
 });
 
 test("an escort's own weapons do nothing to its transport", () => {
-  for (const cfg of ships) assert.equal(hurtsTransport(cfg, 1), false, cfg.id);
+  for (const cfg of ships) {
+    const holdsItsGun = [{}, { primary: true }];
+    assert.equal(
+      isTransportHurt(belowTransport(cfg, 1), () => holdsItsGun),
+      false,
+      cfg.id,
+    );
+  }
 });
 
 /** A computer Basilica Dreadnought at rest here, its prow on a transport that flies to the right this fast. */
@@ -79,10 +99,10 @@ test('the computer Basilica Dreadnought does not count on a tear to slow a trans
 });
 
 /**
- * One transport has just come in, and a computer pilot of this ship is close below it, its nose upwards. An escort is close by
- * too, or far off.
+ * One transport has just come in, and a computer pilot of this ship is close below it, its nose upwards. The escort is far
+ * off.
  */
-function besideTransport(ship: string | ShipConfig, foeNear: boolean): { w: Fight; me: Ship; pilot: AIPilot } {
+function besideTransport(ship: string | ShipConfig): { w: Fight; me: Ship; pilot: AIPilot } {
   const w = firstIn(1, {
     ours: [typeof ship === 'string' ? byId(ship) : ship, B],
     spec: { ...spec, speed: 1, hp: 1e6 },
@@ -91,21 +111,28 @@ function besideTransport(ship: string | ShipConfig, foeNear: boolean): { w: Figh
     [me, mate, foe] = w.ships;
   w.arena.place(me, t.x, t.y - 130);
   w.arena.place(mate, t.x + 2000, -t.y);
-  w.arena.place(foe, foeNear ? t.x + 90 : t.x + 1800, foeNear ? t.y - 130 : -t.y);
+  w.arena.place(foe, t.x + 1800, -t.y);
   for (const s of w.ships) Object.assign(s, { vx: 0, vy: 0, angle: Math.PI / 2 });
   return { w, me, pilot: new AIPilot(w, me, 'hard') };
 }
 
-/** Whether such an ability is for a ship, and does nothing to a transport. */
-const needsAShip = (ab: Ability): boolean =>
-  (ab.type === 'summon' && ['boarder', 'leech', 'limpet', 'decoy'].includes(ab.drone)) ||
-  (ab.type === 'area' && !ab.subvert) ||
-  (ab.type === 'projectile' && !!ab.tether) ||
-  (ab.type === 'channel' && !(ab.damagePerSecond > 0) && !ab.trail);
+/** Abilities that are for a ship, and do nothing to a transport. */
+const USELESS: [ShipConfig, Slot][] = [
+  [byId('mire_leech'), 'secondary'],
+  [byId('concord_explorer'), 'secondary'],
+  [byId('shard_lattice'), 'secondary'],
+  [byId('red_marlin'), 'secondary'],
+  [byId('ravager_hulk'), 'secondary'],
+  [byId('scrap_krusha'), 'secondary'],
+  [byId('dominion_wedge'), 'secondary'],
+  [byId('hex_bloom'), 'secondary'],
+  [byId('stasis_warden'), 'secondary'],
+  [withAbility('concord_explorer', 'secondary', { subvert: true }), 'secondary'], // (it pushes, but not a transport)
+];
 
 /** How often the pilot of this ship, its battery kept full, presses the button beside a transport in 6 seconds. */
-function timesUsedOnTransport(ship: ShipConfig, slot: 'primary' | 'secondary'): number {
-  const { w, me, pilot } = besideTransport(ship, false);
+function timesUsedOnTransport(ship: ShipConfig, slot: Slot): number {
+  const { w, me, pilot } = besideTransport(ship);
   let used = 0;
   for (let k = 0; k < 120 * 6; k++) {
     const input = pilot.update();
@@ -117,14 +144,7 @@ function timesUsedOnTransport(ship: ShipConfig, slot: 'primary' | 'secondary'): 
 }
 
 test('a computer pilot keeps from a transport what does nothing to it', () => {
-  const useless = ships.flatMap((s) =>
-    (['primary', 'secondary'] as const)
-      .filter((slot) => !!s[slot] && needsAShip(s[slot]))
-      .map((slot) => [s, slot] as const),
-  );
-  useless.push([withAbility('concord_explorer', 'secondary', { subvert: true }), 'secondary']); // (it pushes, but not a transport)
-  assert.ok(useless.length >= 5, `${useless.map(([s]) => s.id)}`);
-  for (const [ship, slot] of useless) assert.equal(timesUsedOnTransport(ship, slot), 0, `${ship.id} ${slot}`);
+  for (const [ship, slot] of USELESS) assert.equal(timesUsedOnTransport(ship, slot), 0, `${ship.id} ${slot}`);
 });
 
 type Beside = (w: Fight, me: Ship) => void;
@@ -141,26 +161,30 @@ const twoShotsBeside: Beside = (w, me) => {
   shotBeside(w, me);
 };
 
-/**
- * Does the pilot of this ship press its secondary with the transport this far in front of it (or, if negative, behind), and
- * with a ship in the transport's place?
- */
-const usesOnTransportAndShip = (ship: string | ShipConfig, away: number, more: Beside = () => {}) =>
-  [true, false].map((transport) => {
-    const { w, me } = besideTransport(ship, false),
-      [t] = w.transports,
-      pilot = new AIPilot(w, me, 'hard');
-    if (!transport) {
-      w.transports.length = 0;
-      w.arena.place(w.ships[2], t.x, t.y);
-      Object.assign(w.ships[2], { invuln: 0, angle: 0 });
-    }
-    w.time = 9;
-    w.arena.place(me, t.x - away, t.y);
-    Object.assign(me, { angle: 0, energy: me.cfg.energy.max, invuln: 0 });
-    more(w, me);
-    return !!pilot.update().secondary;
-  });
+/** Does the pilot of this ship press its secondary with this place so far in front of it (or, if negative, behind)? */
+function usesOn({ x, y }: Point, away: number, { w, me }: { w: World; me: Ship }, more: Beside): boolean {
+  w.time = 9;
+  w.arena.place(me, x - away, y);
+  Object.assign(me, { angle: 0, energy: me.cfg.energy.max, invuln: 0 });
+  more(w, me);
+  return !!new AIPilot(w, me, 'hard').update().secondary;
+}
+
+function usesOnTransport(ship: string | ShipConfig, away: number, more: Beside = () => {}): boolean {
+  const at = besideTransport(ship);
+  return usesOn(at.w.transports[0], away, at, more);
+}
+
+/** The same with the escort in the transport's place. */
+function usesOnShip(ship: string | ShipConfig, away: number, more: Beside = () => {}): boolean {
+  const at = besideTransport(ship),
+    { w } = at,
+    [t] = w.transports,
+    foe = w.ships[2];
+  w.transports.length = 0;
+  put(foe, t.x, t.y, { invuln: 0, angle: radians(0) });
+  return usesOn(t, away, at, more);
+}
 
 const STATUS_FIELD = withAbility('concord_explorer', 'secondary', {
   status: { kind: 'shutdown', duration: 2 },
@@ -184,12 +208,12 @@ const OF_USE: [string, string | ShipConfig, number, Beside | undefined, [boolean
 
 for (const [what, ship, away, more, uses] of OF_USE) {
   test(`a computer pilot ${what}`, () => {
-    assert.deepEqual(usesOnTransportAndShip(ship, away, more), uses);
+    assert.deepEqual([usesOnTransport(ship, away, more), usesOnShip(ship, away, more)], uses);
   });
 }
 
 test('a computer pilot foresees that its lightning arcs on to a transport', () => {
-  const { w, me, pilot } = besideTransport('psion_arbiter', false),
+  const { w, me, pilot } = besideTransport('psion_arbiter'),
     beam = ability(me.cfg, 'primary', 'beam'),
     [t] = w.transports;
   w.arena.place(me, t.x - 300, t.y - 80);

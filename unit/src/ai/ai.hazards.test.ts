@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Fight } from '../../../src/sim/fight.ts';
 import { radians } from '../../../src/maths/angles.ts';
+import type { Hazard } from '../../../src/sim/entities.ts';
 import { AIPilot } from '../../../src/ai/ai.ts';
 import { byId, calm, put } from '../sim/arena.ts';
 import { weightless, around, firing } from '../sim/hazards.set-up.ts';
@@ -46,33 +47,36 @@ for (const [kind, what] of [
   });
 }
 
-/** What a ship's pilot does on the path of a star's flare, which is calm, or firing with its front this far out. */
-function onFlarePath(front: number | 'calm') {
+/** What a ship's pilot does on the path of a star's flare that is like this. */
+function onFlarePath(flare: Partial<Hazard>) {
   const {
     w,
     h,
     ships: [s],
   } = around('star', [500, 0]);
-  if (front === 'calm') h.phase = 'calm';
-  else Object.assign(h, { phase: 'firing', front });
+  Object.assign(h, flare);
   return new AIPilot(w, s).think();
 }
 
+const CALM: Partial<Hazard> = { phase: 'calm' };
+
+/** It is firing, with its front this far out. */
+const frontAt = (front: number): Partial<Hazard> => ({ phase: 'firing', front });
+
 test('the computer pilot ignores a flare whose front has passed it', () => {
-  assert.deepEqual(onFlarePath(900), onFlarePath('calm'));
+  assert.deepEqual(onFlarePath(frontAt(900)), onFlarePath(CALM));
 });
 
 test('the computer pilot dodges a flare still on its way', () => {
-  assert.notDeepEqual(onFlarePath(300), onFlarePath(900));
+  assert.notDeepEqual(onFlarePath(frontAt(300)), onFlarePath(frontAt(900)));
 });
 
 test('the computer pilot shields against a flare about to hit', () => {
   const w = new Fight(weightless('star'), [byId('tomb_scythe')], { seed: 3 });
   const ship = put(w.ships[0], 500, 0);
   Object.assign(w.hazards[0], { phase: 'firing', angle: radians(0), front: 500 - ship.r - 100 });
-  const slot = ship.cfg.primary?.type === 'shield' ? 'primary' : 'secondary';
-  assert.equal(ship.cfg[slot]?.type, 'shield');
-  assert.equal(new AIPilot(w, ship).think()[slot], true);
+  assert.equal(ship.cfg.secondary?.type, 'shield');
+  assert.equal(new AIPilot(w, ship).think().secondary, true);
 });
 
 /**

@@ -10,36 +10,51 @@ import { bigShip, beat } from '../sim/flagship.set-up.ts';
 
 const shipped = bigShip();
 
-/**
- * Our ship, the flagship and its escort, all at rest, with the flagship at the right of the planet, pointing right, in this
- * phase of its fight: 1 behind its escort, 2 open, 3 desperate.
- */
-function flagshipInPhase(phase: 1 | 2 | 3) {
+/** Our ship, the flagship and its escort, all at rest, as the fight starts. */
+function fightStarts() {
   const w = new Fight(
       weightless,
       seated([byId('concord_explorer'), shipped, byId('chrome_raider')], { sides: [0, 1, 1] }),
       { seed: 2 },
     ),
-    [s, b, escort] = w.ships,
-    pilot = new AIPilot(w, b, 'hard');
+    [s, b, escort] = w.ships;
   for (const ship of w.ships) {
     ship.vx = ship.vy = 0;
     ship.invuln = 0;
   }
   w.step([{}]);
-  if (phase > 1) beat(w, escort);
-  if (phase > 2) b.crew = 10;
-  w.step([{}]);
-  b.shield = phase === 1 ? 1 : 0;
-  put(b, 700, 0, { angle: radians(0) });
-  return { w, s, b, pilot };
+  return { w, s, b, escort, pilot: new AIPilot(w, b, 'hard') };
+}
+
+type Fight = ReturnType<typeof fightStarts>;
+
+function escortBeaten(): Fight {
+  const at = fightStarts();
+  beat(at.w, at.escort);
+  return at;
+}
+
+/** Plays a step on, and puts the flagship at the right of the planet, pointing right, with this much of its shield. */
+function inPlace(at: Fight, shield: number): Fight {
+  at.w.step([{}]);
+  put(at.b, 700, 0, { angle: radians(0), shield });
+  return at;
+}
+
+/** The three phases of the flagship's fight. */
+const behindItsEscort = () => inPlace(fightStarts(), 1);
+const open = () => inPlace(escortBeaten(), 0);
+function desperate(): Fight {
+  const at = escortBeaten();
+  at.b.crew = 10;
+  return inPlace(at, 0);
 }
 
 /**
  * The pilot flies the flagship for so many steps, its battery kept full, with our ship whole and at rest wherever `place` has
  * it at each. How often it fired and burned, how near its nose came to our ship, and how far from it the flagship ended.
  */
-function flown({ w, s, b, pilot }: ReturnType<typeof flagshipInPhase>, steps: number, place: () => Point) {
+function flown({ w, s, b, pilot }: Fight, steps: number, place: () => Point) {
   let fired = 0,
     thrust = 0,
     nearestOff = Infinity;
@@ -57,30 +72,28 @@ function flown({ w, s, b, pilot }: ReturnType<typeof flagshipInPhase>, steps: nu
 }
 
 /** Three seconds of the flagship with our ship kept right in front of its nose. */
-function withEnemyAhead(phase: 1 | 2 | 3) {
-  const at = flagshipInPhase(phase);
+function withEnemyAhead(at: Fight) {
   return flown(at, 180, () => at.w.arena.pointFrom(at.b, at.b.angle, 345));
 }
 
 test('behind its escorts, the flagship pilot holds its fire with an enemy right in front of it', () => {
-  assert.equal(withEnemyAhead(1).fired, 0);
+  assert.equal(withEnemyAhead(behindItsEscort()).fired, 0);
 });
 
 test('with its escorts beaten and its shield down, the flagship pilot fires on an enemy in front of it', () => {
-  assert.ok(withEnemyAhead(2).fired > 0);
+  assert.ok(withEnemyAhead(open()).fired > 0);
 });
 
 test('only once it is desperate does the flagship pilot go for the enemy at full thrust', () => {
-  const [behind, open, desperate] = [withEnemyAhead(1), withEnemyAhead(2), withEnemyAhead(3)];
-  assert.ok(desperate.thrust > 150, `full thrust at it: ${desperate.thrust}`);
-  assert.ok(
-    open.thrust < desperate.thrust && behind.thrust < desperate.thrust,
-    `${behind.thrust} ${open.thrust} ${desperate.thrust}`,
-  );
+  const behind = withEnemyAhead(behindItsEscort()).thrust,
+    inTheOpen = withEnemyAhead(open()).thrust,
+    atTheEnd = withEnemyAhead(desperate()).thrust;
+  assert.ok(atTheEnd > 150, `full thrust at it: ${atTheEnd}`);
+  assert.ok(inTheOpen < atTheEnd && behind < atTheEnd, `${behind} ${inTheOpen} ${atTheEnd}`);
 });
 
 test('a desperate flagship pilot turns round to an enemy behind it, and comes at it', () => {
-  const { nearestOff, distance } = flown(flagshipInPhase(3), 360, () => ({ x: 355, y: 0 }));
+  const { nearestOff, distance } = flown(desperate(), 360, () => ({ x: 355, y: 0 }));
   assert.ok(nearestOff < 0.1, `its nose came within ${nearestOff.toFixed(2)} of it`);
   assert.ok(distance < 300, `it started 345 away and ended ${distance.toFixed(0)}`);
 });

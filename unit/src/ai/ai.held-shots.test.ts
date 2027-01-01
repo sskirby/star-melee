@@ -39,20 +39,25 @@ function whirlsUntilItLetsFly(skill: Skill, distance: number, off: number): bool
 
 for (const row of HELD_SHOT_ROWS) test(rowName(row), () => checkRow(row));
 
+/** A rock on the claw this far round from our nose, with an enemy flying past at this speed. */
+function enemyFlyingPast(off: number, vy: number) {
+  const at = scene(byId('scrap_krusha'));
+  both(enemyAt(500), enemyRising(vy), whirlingRock(off))(at);
+  return { at, what: `let go at ${off}, ${vy}` };
+}
+
 test('a rock that the pilot lets fly hits an enemy that flies past, though it goes no faster than anything may once it is loose', () => {
-  let thrown = 0;
-  for (let off = 200; off < 360; off += 2)
-    for (const vy of [-350, 350]) {
-      const at = scene(byId('scrap_krusha'));
-      both(enemyAt(500), enemyRising(vy), whirlingRock(off))(at);
-      if (!think(at).secondary) continue;
-      thrown++;
-      const { held, gap } = letFly(at, 1.3);
-      assert.equal(held, undefined);
-      assert.ok(gap <= 1, `let go at ${off}, ${vy}: ${gap} wide`);
-      assert.ok(at.s.alive);
-    }
-  assert.ok(thrown > 4, `${thrown}`);
+  const everyOtherDegree = Array.from({ length: 80 }, (_, i) => 200 + 2 * i);
+  const thrown = everyOtherDegree
+    .flatMap((off) => [enemyFlyingPast(off, -350), enemyFlyingPast(off, 350)])
+    .filter(({ at }) => think(at).secondary);
+  assert.ok(thrown.length > 4, `${thrown.length}`);
+  for (const { at, what } of thrown) {
+    const { held, gap } = letFly(at, 1.3);
+    assert.equal(held, undefined);
+    assert.ok(gap <= 1, `${what}: ${gap} wide`);
+    assert.ok(at.s.alive);
+  }
 });
 
 test('a pilot of any skill thinks often enough to find the moment to let a rock fly', () => {

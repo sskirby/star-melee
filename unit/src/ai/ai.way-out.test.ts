@@ -3,7 +3,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { callWayOut, wayOutOf } from '../../../src/sim/way-out.ts';
 import { AIPilot } from '../../../src/ai/ai.ts';
-import type { Ship } from '../../../src/sim/entities.ts';
 import { normAngle, radians } from '../../../src/maths/angles.ts';
 import { byId, calm, put } from '../sim/arena.ts';
 import { battle } from '../sim/way-out.set-up.ts';
@@ -18,8 +17,6 @@ test('computer pilots of that side fly to it, and those of the other go on fight
   while (!w.over && w.time < 40) w.step(pilots.map((p) => p.update()));
   assert.deepEqual([w.over, w.winner, w.ships.map((s) => !!s.left)], [true, 1, [true, true, false, false]]);
 });
-
-const slotOf = (s: Ship, type: string) => (s.cfg.primary?.type === type ? 'primary' : 'secondary');
 
 /**
  * A Dreadnought with its charge on and a Fold Navigator fly by their pilots to the way out for 90 steps, an enemy just behind
@@ -42,13 +39,13 @@ function fleeing() {
   }
   const behind = w.arena.pointFrom(d, radians(0), 150);
   w.arena.place(foe, behind.x, behind.y);
-  w.useAbility(d, slotOf(d, 'buff'));
+  w.useAbility(d, 'secondary');
   const pilots = [d, f].map((s) => new AIPilot(w, s));
   const start = w.arena.distance(d, gate);
   let jumped = false;
   for (let i = 0; i < 90; i++) {
     const keys = pilots.map((p) => p.update());
-    jumped ||= !!keys[1][slotOf(f, 'teleport')];
+    jumped ||= !!keys[1].secondary;
     w.step(keys);
   }
   return { w, d, gate, start, jumped };
@@ -78,7 +75,7 @@ function jumps({ leaving }: { leaving: boolean }) {
   if (leaving) callWayOut(w, 0);
   put(f, -400, 1100, { angle: radians(0), energy: f.cfg.energy.max });
   put(foe, 400, 1100, { angle: radians(0), invuln: 0 });
-  return new AIPilot(w, f).think()[slotOf(f, 'teleport')];
+  return new AIPilot(w, f).think().secondary;
 }
 
 test('a pilot that is leaving does not jump to behind an enemy that looks away, as it otherwise would', () => {
