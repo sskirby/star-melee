@@ -5,7 +5,7 @@ import type { World } from '../world/world.ts';
 import { blast, inBlast } from './bomb.ts';
 
 /** A bomb with `chain` goes off, once everything else in this round has hit (settle, src/sim/world/turns.ts). */
-export function startChain(world: World, turns: Turns, p: Projectile): void {
+export function startChain(world: World, p: Projectile, turns: Turns): void {
   turns.spreadChains = () => spreadChains(world, turns);
   turns.chains.push({
     bomb: p,

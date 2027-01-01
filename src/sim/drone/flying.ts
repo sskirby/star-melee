@@ -21,7 +21,7 @@ const ROUND_BODY_ROOM = 25;
 /** How far from the ship's middle a drone is clear of the hull, this way. (A flagship's parts stick out further than its middle does.) */
 export function clearOfHull(world: World, d: Drone, t: Ship, way: Radians): number {
   let off = t.r + d.r + 6;
-  while (t.flagship && touchesHull(world, { ...world.arena.pointFrom(t, way, off), r: d.r }, t)) off += d.r;
+  while (t.flagship && touchesHull(world, t, { ...world.arena.pointFrom(t, way, off), r: d.r })) off += d.r;
   return off;
 }
 

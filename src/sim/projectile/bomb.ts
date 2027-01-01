@@ -35,8 +35,8 @@ export function goOff(world: World, p: Projectile): void {
   if (!p.explode) afterTurns(world, () => burstFlak(world, p));
   else if (!p.explode.chain)
     afterTurns(world, () => blast(world, p, { x: p.x, y: p.y, radius: p.explode!.radius }, new Set()));
-  else if (world.turns) startChain(world, world.turns, p);
-  else together(world, () => startChain(world, world.turns!, p));
+  else if (world.turns) startChain(world, p, world.turns);
+  else together(world, () => startChain(world, p, world.turns!));
 }
 
 /**

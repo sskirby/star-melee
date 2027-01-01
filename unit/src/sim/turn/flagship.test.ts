@@ -722,7 +722,7 @@ for (const name of ['nose', 'hangar', 'port', 'starboard', 'engines'] as const) 
     for (let way = 0; way < 360; way += 15) {
       w.arena.placeFrom(d, on, fromDegrees(way), on.r);
       latchAndLetGo(w, d, b);
-      assert.ok(!d.attached && !touchesHull(w, d, b), `from ${way} degrees`);
+      assert.ok(!d.attached && !touchesHull(w, b, d), `from ${way} degrees`);
     }
   });
 }
@@ -751,7 +751,7 @@ test('a boarder that lets go beside the central body comes off clear of the whol
   moveParts(w);
   w.arena.placeFrom(d, part('port'), fromDegrees(180), part('port').r);
   latchAndLetGo(w, d, b);
-  assert.ok(!d.attached && !touchesHull(w, d, b));
+  assert.ok(!d.attached && !touchesHull(w, b, d));
 });
 
 /** Those that latch on, and who launches them. */
@@ -788,7 +788,7 @@ for (const kind of ['leech', 'boarder', 'limpet'] as const) {
   test(`a ${kind} on a part that is shot off stays on what is left of the hull`, () => {
     const { w, b, holdsOn, place, lose } = latchedAt(kind, noseTip, 0);
     lose('nose');
-    assert.ok(holdsOn() && touchesHull(w, place(), b));
+    assert.ok(holdsOn() && touchesHull(w, b, place()));
   });
   test(`a rock can hit a ${kind} whose part was shot off`, () => {
     const { w, s, part, holdsOn, lose } = latchedAt(kind, noseTip, 0),
@@ -819,7 +819,7 @@ for (const name of PART_NAMES)
       const left = [b, ...w.parts],
         gap = Math.min(...left.map((p) => w.arena.distance(was, p) - p.r)),
         moved = w.arena.distance(was, place());
-      assert.ok(touchesHull(w, place(), b), `from ${way} degrees`);
+      assert.ok(touchesHull(w, b, place()), `from ${way} degrees`);
       assert.ok(moved <= Math.max(0, gap) + 0.25 * b.r, `from ${way} degrees: ${moved}, ${gap} from the edge`); // (it sits a little way in from there)
     }
   });

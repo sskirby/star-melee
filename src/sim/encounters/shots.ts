@@ -25,7 +25,7 @@ export function dronesLatchOn(world: World, ships: Ship[]): void {
     if (!isExposed(d) || !LATCHING.has(d.type) || d.returning) continue;
     for (const s of ships) {
       if (s.side === d.owner.side || !s.alive) continue;
-      if (!touchesHull(world, d, s)) continue;
+      if (!touchesHull(world, s, d)) continue;
       if (d.type === 'swarmer') goOffOn(world, d, s);
       else if (d.type === 'limpet') clampOn(world, d, s);
       else takeHold(world, d, s);
@@ -176,10 +176,10 @@ function hitShips(world: World, p: Projectile, ships: Ship[]): void {
 
 /** A shot strikes a hull: it shoves the ship and hurts it, and leaves on another's what it carries. */
 function strikeShip(world: World, p: Projectile, s: Ship): void {
-  push(s, p);
+  push(p, s);
   const soaked = isSoaked(world, s, p.damage, p.x, p.y);
   damageShip(world, s, p.damage, p.x, p.y, null, shotBy(p), false, p.owner);
-  if (s !== p.owner && !soaked) afflict(world, s, p);
+  if (s !== p.owner && !soaked) afflict(world, p, s);
 }
 
 function hitDrones(world: World, p: Projectile): void {
@@ -214,7 +214,7 @@ function hitStructures(world: World, p: Projectile): void {
       break;
     }
     world.damage(d, p.damage, p.x, p.y, p.owner, shotBy(p));
-    if (d.kind === 'part') afflict(world, d.owner, p);
+    if (d.kind === 'part') afflict(world, p, d.owner);
     if (p.pierces) {
       p.hits!.add(hullId(d)!);
       continue;
@@ -245,7 +245,7 @@ function hitRocks(world: World, p: Projectile): void {
         ricochet(world, p, a);
         break;
       }
-      push(a, p);
+      push(p, a);
       world.emit({ type: 'impact', x: p.x, y: p.y, color: p.color, by: shotBy(p) });
       damageAsteroid(world, a, p.damage);
       if (p.pierces || p.piercesRocks) {

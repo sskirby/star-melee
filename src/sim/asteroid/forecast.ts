@@ -56,7 +56,7 @@ const sameFlight = (a: Moving, b: Moving): boolean => a.x === b.x && a.y === b.y
 
 /** The forecast of each rock, for as long as nothing has changed it: every computer pilot asks for the same ones. */
 const known = new WeakMap<Asteroid, { of: Moving; w: Ward; found: Incoming | null }>();
-function foreseen(world: World, w: Ward, rock: Asteroid): Incoming | null {
+function foreseen(world: World, rock: Asteroid, w: Ward): Incoming | null {
   const { x, y, vx, vy } = rock,
     last = known.get(rock);
   if (last?.w === w && sameFlight(last.of, rock)) return last.found;
@@ -71,7 +71,7 @@ export const willHit = (world: World, rock: Asteroid): boolean => !!arrival(worl
 export function arrival(world: World, rock: Asteroid): Incoming | null {
   const [w] = world.wards;
   if (!w || world.held || world.endTimer !== null || !rock.alive || rock.leaving || rock.held) return null;
-  const found = foreseen(world, w, rock);
+  const found = foreseen(world, rock, w);
   return found && found.seconds < (secondsToHold(world) ?? Infinity) ? found : null;
 }
 

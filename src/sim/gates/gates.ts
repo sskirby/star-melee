@@ -178,7 +178,7 @@ const gateRng = (world: World, lost: Ship): Rng =>
 
 /** The next place to try: by the one that an ambush is after, else beside the `lead`, else anywhere. */
 const placeToTry = (world: World, lost: Ship, lead: Ship | undefined, rng: Rng, ambush?: AmbushPlan): Point =>
-  (ambush && flank(world, ambush, lost, rng)) ??
+  (ambush && flank(world, lost, ambush, rng)) ??
   (lead && world.arena.pointFrom(lead, radians(rng() * FULL_TURN), FROM_SHIPS + rng() * BESIDE)) ??
   world.arena.pointAt(rng(), rng());
 

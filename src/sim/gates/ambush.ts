@@ -15,7 +15,7 @@ const SLANT = toRadians(degrees(35));
 const FURTHER = 0.25;
 
 /** Somewhere for the gate of this ship: every other one of its side is on the other side of the ship that they are after. Null if they are after nobody any more. */
-export function flank(world: World, { side, spec }: AmbushPlan, s: Ship, rng: Rng): Point | null {
+export function flank(world: World, s: Ship, { side, spec }: AmbushPlan, rng: Rng): Point | null {
   const prey = world.ships.find((one) => one.alive && one.side !== side);
   if (!prey) return null;
   const slant = radians((rng() * 2 - 1) * SLANT),

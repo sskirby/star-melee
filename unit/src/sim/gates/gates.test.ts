@@ -321,11 +321,11 @@ test('holding a beam ends the moment in which a new ship cannot be hurt', () => 
 
 test("corrosion doesn't stick to a new ship until that moment is over", () => {
   const { w, s, shot } = arrivedLantern();
-  afflict(w, s, shot);
+  afflict(w, shot, s);
   assert.equal(s.dots.length, 0);
   assert.ok(s.arriving > 0);
   run(w, 0.05, [{ secondary: true }]);
-  afflict(w, s, shot);
+  afflict(w, shot, s);
   assert.equal(s.dots.length, 1);
 });
 

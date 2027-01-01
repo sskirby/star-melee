@@ -91,7 +91,7 @@ function lastBlow(world: World, s: Ship, other: Ship): void {
 }
 
 /** What a ship loses by running into another (or a platform, which is nobody's). */
-const knock = (world: World, from: Ship | null, s: Ship, amount: number): void =>
+const knock = (world: World, s: Ship, amount: number, from: Ship | null): void =>
   damageShip(world, s, amount, s.x, s.y, null, undefined, false, from);
 
 /** Ships bump each other; a ramming buff deals its damage and is spent. */
@@ -113,15 +113,15 @@ export function shipsBump(world: World, ships: Ship[]): void {
       const ramA = hard && ramDamage(world, a, b),
         ramB = hard && ramDamage(world, b, a);
       if (ramA) {
-        if (!builtInRam(world, b, a)) knock(world, a, b, ramA + dmg);
+        if (!builtInRam(world, b, a)) knock(world, b, ramA + dmg, a);
         spendRam(a);
         world.emit({ type: 'ram', id: a.id, x: b.x, y: b.y });
-      } else if (dmg && !ramB) knock(world, a, b, dmg);
+      } else if (dmg && !ramB) knock(world, b, dmg, a);
       if (ramB) {
-        if (!builtInRam(world, a, b)) knock(world, b, a, ramB + dmg);
+        if (!builtInRam(world, a, b)) knock(world, a, ramB + dmg, b);
         spendRam(b);
         world.emit({ type: 'ram', id: b.id, x: a.x, y: a.y });
-      } else if (dmg && !ramA) knock(world, b, a, dmg);
+      } else if (dmg && !ramA) knock(world, a, dmg, b);
       if (a.side !== b.side && !wrecked) {
         lastBlow(world, a, b);
         lastBlow(world, b, a);
@@ -237,7 +237,7 @@ export function platformsBump(world: World, ships: Ship[], rocks: Asteroid[]): v
         continue; // (its own escorts only bump into it)
       else if (dmg) {
         const rams = by ? flagshipRam(by) : 0;
-        knock(world, by, s, dmg + rams);
+        knock(world, s, dmg + rams, by);
         if (rams) {
           spendFlagshipRam(by!);
           world.emit({ type: 'ram', id: by!.id, x: s.x, y: s.y });

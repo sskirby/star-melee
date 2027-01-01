@@ -14,9 +14,9 @@ const LOST_LIMPET_SIZE = 20;
 /** How far in from where it touched the hull a drone latches on, as a share of the way out from the middle of what it touched. */
 const LATCHED_AT = 0.8;
 /** Where on the hull something that touches it here holds on, in the ship's own frame: a little way in towards the middle of the ship, or of the part of a flagship that it touched. */
-export function holdOn(world: World, d: Point & { r: number }, s: Ship): [number, number] {
+export function holdOn(world: World, s: Ship, d: Point & { r: number }): [number, number] {
   const { arena } = world,
-    on = touchedPart(world, d, s);
+    on = touchedPart(world, s, d);
   return rotated(
     arena.dx(s, on) + arena.dx(on, d) * LATCHED_AT,
     arena.dy(s, on) + arena.dy(on, d) * LATCHED_AT,
@@ -26,7 +26,7 @@ export function holdOn(world: World, d: Point & { r: number }, s: Ship): [number
 }
 
 /** The part of a flagship that this touches, the one whose middle it is furthest into for its size; the ship itself if it touches none. */
-function touchedPart(world: World, d: Point & { r: number }, s: Ship): Ship | Part {
+function touchedPart(world: World, s: Ship, d: Point & { r: number }): Ship | Part {
   const { arena } = world,
     touched = s.flagship ? partsOf(world, s).filter((p) => arena.touching(d, p)) : [];
   return touched.reduce<Ship | Part>(
@@ -57,9 +57,9 @@ function regripOn(world: World, s: Ship): void {
   const { arena } = world;
   const moved = (x: number, y: number, r: number): [number, number] | null => {
     const at = { ...placeOnHull(world, s, x, y), r };
-    if (touchesHull(world, at, s)) return null;
-    const near = nearestPart(world, at, s);
-    return holdOn(world, { ...arena.pointFrom(near, arena.bearing(near, at), near.r), r }, s);
+    if (touchesHull(world, s, at)) return null;
+    const near = nearestPart(world, s, at);
+    return holdOn(world, s, { ...arena.pointFrom(near, arena.bearing(near, at), near.r), r });
   };
   for (const d of world.drones)
     if (d.alive && d.attached === s) [d.offX, d.offY] = moved(d.offX!, d.offY!, d.r) ?? [d.offX, d.offY];
@@ -71,7 +71,7 @@ function regripOn(world: World, s: Ship): void {
 }
 
 /** The part of a flagship, or its middle, whose edge is nearest to here. */
-function nearestPart(world: World, at: Point, s: Ship): Ship | Part {
+function nearestPart(world: World, s: Ship, at: Point): Ship | Part {
   const { arena } = world;
   return partsOf(world, s).reduce<Ship | Part>(
     (best, p) => (arena.distance(at, p) - p.r < arena.distance(at, best) - best.r ? p : best),
@@ -115,4 +115,4 @@ const rotated = (x: number, y: number, angle: Radians, way = 1): [number, number
 };
 
 /** Where it is on the hull, from the ship's middle. It goes round with the ship as that turns. */
-export const placeOn = (d: Drone, t: Ship): [number, number] => rotated(d.offX!, d.offY!, t.angle);
+export const placeOn = (t: Ship, d: Drone): [number, number] => rotated(d.offX!, d.offY!, t.angle);

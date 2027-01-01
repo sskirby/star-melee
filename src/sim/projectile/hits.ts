@@ -28,14 +28,14 @@ export function shootDown(world: World, p: Projectile, x = p.x, y = p.y): void {
 }
 
 /** Corrosion and status effects a shot leaves on the ship it hit. */
-export function afflict(world: World, s: Ship, p: Projectile): void {
+export function afflict(world: World, p: Projectile, s: Ship): void {
   if (!s.alive || s.crew <= 0 || isGuarded(s)) return;
-  if (p.corrode) startCorroding(world, s, p);
+  if (p.corrode) startCorroding(world, p, s);
   applyStatus(world, s, p.status, p.color);
 }
 
 /** The shot's acid goes on eating at the ship, a tick at a time. */
-function startCorroding(world: World, s: Ship, p: Projectile): void {
+function startCorroding(world: World, p: Projectile, s: Ship): void {
   const { damage, ticks, interval } = p.corrode!;
   world.record?.corrode(s, p.owner);
   s.dots.push({ damage: damage * p.mult, left: ticks, interval, next: interval, color: p.color });
@@ -53,7 +53,7 @@ export function spendOnShot(world: World, p: Projectile, on: Projectile): void {
 }
 
 /** Momentum transfer from a kinetic projectile (mass 0 = energy weapon, no push). */
-export function push(target: Body, p: Projectile): void {
+export function push(p: Projectile, target: Body): void {
   if (!p.mass || !target.mass) return;
   const k = p.mass / target.mass;
   kick(target, p.vx - target.vx, p.vy - target.vy, k);

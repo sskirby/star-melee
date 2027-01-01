@@ -12,7 +12,7 @@ import { clearOfHull, wayOffBodies } from './flying.ts';
 
 /** Latch on to the hull here. */
 export function latchTo(world: World, d: Drone, s: Ship): void {
-  [d.offX, d.offY] = holdOn(world, d, s);
+  [d.offX, d.offY] = holdOn(world, s, d);
 }
 
 /** A limpet's work is done as it touches a hull: it becomes a part of that ship, whatever happens to the one that sent it, until a flare or a jet burns it off or a rock hits it. A shield, or a hull that is full of them, throws it off. */
@@ -23,7 +23,7 @@ export function clampOn(world: World, d: Drone, s: Ship): void {
     killDrone(world, d, false);
     return;
   }
-  const [x, y] = holdOn(world, d, s);
+  const [x, y] = holdOn(world, s, d);
   s.limpets = [
     ...on,
     { id: d.id, does, x, y, r: d.r, player: d.owner.player, hull: (d.launcher ?? d.owner).cfg.model.color },
@@ -34,7 +34,7 @@ export function clampOn(world: World, d: Drone, s: Ship): void {
 
 /** Stay where it latched on to the hull, nose to it, moving and turning with the ship. */
 export function ride(world: World, d: Drone, t: Ship): void {
-  const [x, y] = placeOn(d, t);
+  const [x, y] = placeOn(t, d);
   world.arena.place(d, t.x + x, t.y + y);
   d.vx = t.vx;
   d.vy = t.vy;
@@ -73,7 +73,7 @@ export function goHome(world: World, d: Drone, t: Ship): void {
 /** Come off the hull it latched on to, and push clear so it isn't still touching it. */
 function letGo(world: World, d: Drone, t: Ship): void {
   d.attached = null;
-  const [x, y] = placeOn(d, t);
+  const [x, y] = placeOn(t, d);
   let away = angleOf(x, y);
   world.arena.placeFrom(d, t, away, clearOfHull(world, d, t, away));
   // With the central body or a singularity nearer than the drone's turning circle is wide, off the side away from it instead.

@@ -184,7 +184,7 @@ export function spendFlagshipRam(s: Ship): void {
 }
 
 /** Does this touch the ship's hull: the ship itself, or any part it still has? */
-export const touchesHull = (world: World, e: Point & { r: number }, s: Ship): boolean =>
+export const touchesHull = (world: World, s: Ship, e: Point & { r: number }): boolean =>
   world.arena.touching(e, s) || (!!s.flagship && partsOf(world, s).some((p) => world.arena.touching(e, p)));
 
 /** A flagship's parts hold it off the central body or a singularity too, wherever its middle is. */
