@@ -1,4 +1,5 @@
 // What our services and jobs report to Sentry (services/shared/report.ts).
+import '../../support/no-network.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { exceptionOf, report } from '../../../services/shared/report.ts';

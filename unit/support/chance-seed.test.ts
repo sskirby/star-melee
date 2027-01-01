@@ -3,16 +3,14 @@ import './chance.ts';
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, globSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { globSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 import { makeRng } from '../../src/maths/util.ts';
 import { chance, newSeed } from '../../src/maths/chance.ts';
 import { chanceSeed } from './chance-seed.ts';
+import { filesWith, reached, ROOT } from './imports.ts';
 import { TEST_FILES } from '../../tools/unit-part.ts';
-
-const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 
 describe('each test starts from the same place, whatever ran before it', () => {
   // (two tests, so that something did)
@@ -63,29 +61,6 @@ test('a failure under a random seed names the seed, which gives the same numbers
 
 test('a test that passes says nothing of its seed', (t) =>
   assert.ok(!printed(t, 'random', true).includes('CHANCE_SEED')));
-
-/** The files that a file imports, each read only once. */
-const imports = new Map<string, string[]>();
-function importsOf(file: string): string[] {
-  const known = imports.get(file);
-  if (known) return known;
-  const found = [...readFileSync(join(ROOT, file), 'utf8').matchAll(/(?:from|import)\s*\(?["'](\.[^"']+\.tsx?)["']/g)]
-    .map((m) => join(dirname(file), m[1]))
-    .filter((f) => existsSync(join(ROOT, f)));
-  imports.set(file, found);
-  return found;
-}
-/** Those, and the ones that they import, and so on. */
-function reached(file: string, seen = new Set<string>()): Set<string> {
-  if (!seen.has(file)) {
-    seen.add(file);
-    for (const f of importsOf(file)) reached(f, seen);
-  }
-  return seen;
-}
-
-const filesWith = (files: string[], text: RegExp) =>
-  files.filter((f) => text.test(readFileSync(join(ROOT, f), 'utf8')));
 
 test("nothing in src/ draws a seed or a ship with Math.random, which the browser tests can't hold still", () => {
   const LOOKS = ['src/maths/chance.ts', 'src/sim/world/world.ts', 'src/sound/synth.ts', 'src/telemetry/telemetry.ts']; // (world.ts: one that is given no seed, as only tests make)
