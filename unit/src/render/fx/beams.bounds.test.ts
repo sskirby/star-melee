@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { HeldBeam, instantBeam, KlawChain, LOOKS, WallSegment, type FxHost } from '../../../../src/render/fx/beams.ts';
 import { loadConfig } from '../../../../src/config/config.ts';
 import { readJson } from '../../../support/helpers.ts';
+import { makeRng } from '../../../../src/maths/util.ts';
 import { World } from '../../../../src/sim/sim.ts';
 import { radians } from '../../../../src/maths/angles.ts';
 import type { ChannelAbility } from '../../../../src/config/types.ts';
@@ -18,7 +19,7 @@ function setUp() {
   const host: FxHost = {
     root: new THREE.Object3D(),
     sprite: new THREE.Texture(),
-    rng: () => 0.9,
+    rng: makeRng(1), // (a new bolt at every strike)
     particles: () => {},
     arena: world.arena,
     toHull: (_on, _x, _y, _angle, length) => length,
@@ -73,7 +74,9 @@ for (const look of Object.keys(LOOKS))
     });
     for (const k of [0, 0.3, 0.6, 0.9]) {
       fx.update(k); // (lightning is struck anew as it goes)
-      for (const m of meshes(fx.obj)) assertEnclosed(m, `${look} at ${k}`);
+      const ribbons = meshes(fx.obj);
+      assert.equal(ribbons.length, LOOKS[look].shape === 'lightning' ? 3 : 1, 'a bolt has two forks');
+      for (const m of ribbons) assertEnclosed(m, `${look} at ${k}`);
     }
   });
 

@@ -87,7 +87,7 @@ async function lightUp(page: Page, walls: { x: number; y: number; dx: number; dy
     const ship = r.views.get(world.ships[0].id) as import('../../src/render/views/ship.ts').ShipView;
     const meshes = [
       ...world.walls.map((w) => view(w.id).wall.mesh),
-      r.effects.at(-1)!.obj.children[0] as unknown as Watched,
+      r.effects.at(-1)!.obj.children.find((c) => c.type === 'Mesh') as unknown as Watched, // (its ribbon, not a flare)
       ship.held.group.children[0] as unknown as Watched,
       ship.chain.mesh as unknown as Watched,
     ];
@@ -169,7 +169,8 @@ test('copies of the arena that are out of view cost no draw calls, even with spa
   ).toEqual([1, 1, 1, 1]);
 });
 
-test('a ship wrapping across the edge still shows on both sides', async ({ page }) => {
+// (One test: they share a fight at the edge, which takes a browser a while to set up.)
+test('a ship, walls, beams and a chain at the edge of the arena still show across it', async ({ page }) => {
   await noPixels(page);
   await startFight(page);
   const calls = await page.evaluate(() => {
@@ -203,8 +204,11 @@ test('a ship wrapping across the edge still shows on both sides', async ({ page 
 
   // A wall on each side of the edge, and beams and a chain that reach across it: none of them vanishes.
   const w = await page.evaluate(() => {
-    window.starMelee.setManual(true);
-    return window.starMelee.renderer.arena.width / 2;
+    const k = window.starMelee;
+    k.setManual(true);
+    // The first ship is by the left edge: its held beam points out over it.
+    k.world!.ships[0].angle = Math.PI as (typeof k.world.ships)[number]['angle'];
+    return k.renderer.arena.width / 2;
   });
   await lightUp(page, [
     { x: w - 60, y: 40, dx: 20, dy: 0 },
