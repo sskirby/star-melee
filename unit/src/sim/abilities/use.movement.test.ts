@@ -157,7 +157,7 @@ test('folding space with a cloaked enemy does not go to the same place each time
   assert.equal(new Set(landings).size, 3);
 });
 
-/** The way a shot of the enemy's heads once the effector has turned it: it was coming up at the Agreement from below. */
+/** The way a shot of the enemy's heads once the effector has subverted it: it was coming up at the Agreement from below. */
 function headingOfTurnedShot(cloaked: boolean): number {
   const { w, s, t } = duel('polite_disagreement', 'kharr_raptor');
   t.x = 700;
@@ -169,11 +169,11 @@ function headingOfTurnedShot(cloaked: boolean): number {
   return shot.angle;
 }
 
-test('a shot turned by the effector goes at the maker that it can see', () => {
+test('a shot subverted by the effector goes at the maker that it can see', () => {
   near(headingOfTurnedShot(false), 0, 0.3, 'at the enemy, to the right');
 });
 
-test('a shot turned by the effector goes back the way it came if its maker is cloaked', () => {
+test('a shot subverted by the effector goes back the way it came if its maker is cloaked', () => {
   near(headingOfTurnedShot(true), Math.PI / 2, 0.1, 'back up');
 });
 

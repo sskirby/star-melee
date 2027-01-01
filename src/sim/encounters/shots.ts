@@ -88,13 +88,13 @@ const destroys = (a: Projectile, b: Projectile): boolean => a.destroysProjectile
 
 /** Two shots meet: each shoots the other down, if it can, and is used up by doing so. */
 function clash(world: World, a: Projectile, b: Projectile): void {
-  const killB = destroys(a, b),
-    killA = destroys(b, a);
+  const destroyB = destroys(a, b),
+    destroyA = destroys(b, a);
   world.emit({ type: 'impact', x: a.x, y: a.y, color: '#ffffff' });
-  if (killB) shootDown(world, b);
-  if (killA) shootDown(world, a);
+  if (destroyB) shootDown(world, b);
+  if (destroyA) shootDown(world, a);
   else spendOnShot(world, a, b);
-  if (!killB) spendOnShot(world, b, a);
+  if (!destroyB) spendOnShot(world, b, a);
 }
 
 /** One shot against the `solid` bodies, ships, drones, platforms and asteroids. */

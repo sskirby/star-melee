@@ -53,13 +53,13 @@ export function callWayOut(world: World, side: number): boolean {
 /** Somewhere that far from the ship: clear, with nothing big in the way there, and then as far from the enemies as can be. */
 function placeFor(world: World, from: Ship, { away, radius }: WayOutConfig): Point {
   const { arena, centralBody: body } = world,
-    foes = world.ships.filter((s) => s.alive && s.side !== from.side);
+    enemies = world.ships.filter((s) => s.alive && s.side !== from.side);
   const least = pastTheMines(world, away, radius);
   const rate = (way: Radians) => {
     const at = arena.pointFrom(from, way, away),
       passes = arena.distanceToSegment(body, from, cos(way) * away, sin(way) * away) > body.r + PAST_BODY;
     const roomy = hasRoom(world, at, radius, least);
-    const alone = Math.min(arena.width, ...foes.map((s) => arena.distance(s, at)));
+    const alone = Math.min(arena.width, ...enemies.map((s) => arena.distance(s, at)));
     // (`away` can go round the back of a small arena, and come out near the ship again.)
     return {
       at,

@@ -96,9 +96,9 @@ export const numbersOf = (w: World): number[] =>
 
 /** How many things there are in a world, or a saved one. */
 export function countThings(w: Record<ListName | 'asteroidRespawnTimers', readonly unknown[]>): number {
-  let bodies = w.asteroidRespawnTimers.length;
-  for (const l of LISTS) bodies += w[l].length * (THINGS[l].weight ?? 1);
-  return bodies;
+  let count = w.asteroidRespawnTimers.length;
+  for (const l of LISTS) count += w[l].length * (THINGS[l].weight ?? 1);
+  return count;
 }
 
 /** Everything in a world. */

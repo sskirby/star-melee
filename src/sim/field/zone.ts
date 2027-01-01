@@ -1,4 +1,4 @@
-// Zones: the lingering areas that hurt or shred what is in them, which are psionic storms, flak clouds and fire.
+// Zones: areas that linger for a while. Psionic storms, flak clouds and fire hurt or shred what is in them, a tear slows it down, and a fold marks a way back.
 
 import { hullId } from '../world/bodies.ts';
 import type { HitBy, Zone } from '../world/entities.ts';

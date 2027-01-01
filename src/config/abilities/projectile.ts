@@ -34,7 +34,7 @@ export interface SpinConfig {
   degPerSecond: Degrees;
 }
 
-/** A burst: so many volleys, this far apart (s), each turned this much further round from the nose than the one before. */
+/** A salvo: so many volleys, this far apart (s), each turned this much further round from the nose than the one before. */
 export interface SalvoConfig {
   count: Count;
   interval: Positive;
@@ -109,7 +109,7 @@ export interface ProjectileAbility extends AbilityBase {
 export const volleyGroups = (ab: ProjectileAbility): number =>
   (ab.sides?.length || 1) * (ab.alternateMuzzles ? 1 : ab.muzzles?.length || 1);
 
-/** The most shots that one use can lead to, with every round of a burst and every shard. */
+/** The most shots that one use can lead to, with every volley of a salvo and every shard. */
 export function shotsPerUse(ab: ProjectileAbility): number {
   const volley = ab.orbit || ab.spawnAt === 'enemy' ? 1 : (ab.count ?? 1) * volleyGroups(ab); // (those come one at a time)
   return (
@@ -121,7 +121,7 @@ export function shotsPerUse(ab: ProjectileAbility): number {
 
 /** A gun goes all round if there is no wider gap than this between the ways its shots go, in degrees. */
 const WIDEST_GAP = 60;
-/** Do the shots of one use go all round the ship, or half of it: a wide fan, or a burst whose guns swivel (`turn`) far enough? Then nobody needs to aim it. */
+/** Do the shots of one use go all round the ship, or half of it: a wide fan, or a salvo whose guns swivel (`turn`) far enough? Then nobody needs to aim it. */
 export function goesAllRound(ab: ProjectileAbility): boolean {
   if ((ab.spread ?? 0) >= 180) return true;
   const { count, turn = 0 } = ab.salvo ?? { count: 1 };

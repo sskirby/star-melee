@@ -99,10 +99,10 @@ function wouldHit(pilot: AIPilot, ab: BeamAbility, sit: Situation, target: Targe
   const w = pilot.world,
     s = pilot.ship,
     { distance } = sit;
-  const reach = beamHalfWidth(ab.look, ab.width ?? 3, distance - s.r, ab.range); // a tendril's writhing band is wider than its line
+  const halfWidth = beamHalfWidth(ab.look, ab.width ?? 3, distance - s.r, ab.range); // a tendril's writhing band is wider than its line
   const tolerance = ab.sweepArc
     ? toRadians(degrees(ab.sweepArc / 2))
-    : sit.hitTolerance(pilot.minimumAim.beam, sit.enemy!.r + reach);
+    : sit.hitTolerance(pilot.minimumAim.beam, sit.enemy!.r + halfWidth);
   const hidden = ab.sweepArc
     ? behindSolidBody(w, s, target, ab.range)
     : stopsOnSolidBody(w, s, target, ab.range, s.angle);

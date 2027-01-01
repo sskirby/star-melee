@@ -12,11 +12,11 @@ import { visibleQuarry } from '../ship/targets.ts';
 import { LATCHING } from './drone.ts';
 import { guard, nearestFirst, shootAt } from './fighting.ts';
 
-/** Room that a fighter on guard leaves between itself and the central body as it turns away from it. */
+/** Room that a fighter on guard leaves between itself and a solid body as it turns away from it. */
 const TURN_AWAY_ROOM = 12;
 
-/** Room a drone leaves between itself and the central body when it flies round it on its way home: little enough to touch a ship right beside the body as it passes. */
-const ROUND_BODY_ROOM = 25;
+/** Room a drone leaves between itself and a solid body when it flies round it on its way home: little enough to touch a ship right beside the body as it passes. */
+const ROUND_SOLID_BODY_ROOM = 25;
 
 /** How far from the ship's middle a drone is clear of the hull, this way. (A flagship's parts stick out further than its middle does.) */
 export function clearOfHull(world: World, d: Drone, t: Ship, way: Radians): number {
@@ -112,7 +112,7 @@ function edgesOf(world: World, d: Drone, body: SolidBody, tx: number, ty: number
   const bx = world.arena.dx(d, body),
     by = world.arena.dy(d, body);
   const along = clamp((bx * tx + by * ty) / Math.max(1e-6, tx * tx + ty * ty), 0, 1);
-  const room = body.r + d.r + ROUND_BODY_ROOM;
+  const room = body.r + d.r + ROUND_SOLID_BODY_ROOM;
   // (At along 0 it is behind us.)
   const between = along > 0 && hypot(bx - tx * along, by - ty * along) < room,
     beyond = hypot(bx, by) - room > hypot(tx, ty);

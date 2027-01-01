@@ -342,8 +342,8 @@ export function beamHits(world: World, s: { side: number }, ab: BeamSpec, ray: R
 
 /** Does this beam, `drawn` this wide, reach that? It hurts whatever the bright part of its drawn band touches; only its line stops on the central body or a singularity. */
 export function touches(ray: Ray, t: BeamTarget, ab: Pick<BeamSpec, 'look' | 'range'>, drawn: number): boolean {
-  const reach = isSolidBody(t) ? 0 : beamHalfWidth(ab.look, drawn, ray.along(t), ab.range);
-  return ray.entry(t, t.r + reach, ab.range) !== null;
+  const halfWidth = isSolidBody(t) ? 0 : beamHalfWidth(ab.look, drawn, ray.along(t), ab.range);
+  return ray.entry(t, t.r + halfWidth, ab.range) !== null;
 }
 
 /** What an arc leaves from: a thing that lightning struck, or the place where it struck the central body or a singularity. */

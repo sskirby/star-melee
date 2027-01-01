@@ -1,4 +1,4 @@
-// How far a beam reaches sideways from its line. The renderer draws a beam this
+// How wide a beam is to each side of its line. The renderer draws a beam this
 // wide and the simulation hurts what its bright part touches, so what you see is what hits.
 // No three.js here: the simulation imports it too.
 
@@ -55,7 +55,7 @@ export const BEAM_EDGE = 0.5;
 export const BOLT_TAPER = 0.4;
 
 /**
- * How far to each side of its line a beam reaches `s` units along, for a beam
+ * How wide a beam is to each side of its line `s` units along, for a beam
  * `len` long: the bright middle of its glow, and for a tendril the whole swept band.
  */
 export function beamHalfWidth(look: string | undefined, width: number, s: number, len: number): number {

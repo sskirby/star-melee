@@ -330,7 +330,7 @@ test('a pulse turns what a shot let go of bursts into in the same step, whicheve
   assert.deepEqual(
     shards('polite_disagreement', { secondary: true }).map((r) => r.b),
     [burstCount, burstCount],
-    'turned by an effector',
+    'subverted by an effector',
   );
 });
 
