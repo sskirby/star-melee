@@ -97,17 +97,17 @@ const offers = (p: BareGame) => p.all('data-offer').map(words);
 const highlighted = (p: BareGame) => p.all('data-offer').findIndex((html) => /class="[^"]*\bsel\b/.test(html));
 /** The best runs, as the menu or the result screen lists them. */
 const best = (p: BareGame) =>
-  p
+  (p.game.overlay === 'menu' ? p.board() : p)
     .all('aria-expanded')
     .filter((b) => !b.includes('data-mode'))
     .map(words);
 
 // ---------------------------------------------------------------- the menu
 
-test("the gauntlet's menu has one player, and says that there are no runs yet", async () => {
+test("the gauntlet's menu has one player, whose leaderboard says that there are no runs yet", async () => {
   const p = await menu();
   assert.equal(p.all('data-player').length, 1);
-  p.assertSays('gauntlet', 'None yet');
+  p.board().assertSays('leaderboard', 'None yet');
 });
 
 test('the gauntlet has no hazards or special rules among its options, as each fight sets its own', async () => {
@@ -463,7 +463,7 @@ test('clearing the last fight wins the gauntlet', async () => {
 
 // ---------------------------------------------------------------- the best runs
 
-test('the menu lists a run by its ship, wins and points, on the next visit too', async () => {
+test('the leaderboard lists a run by its ship, wins and points, on the next visit too', async () => {
   const p = await runOver(),
     entry = `1Talon Interceptor1 of 8${p.points}`;
   p.press('Escape');
@@ -503,9 +503,9 @@ test('a run without a win is not listed', async () => {
   assert.equal(best(p).length, 0);
 });
 
-test('runs with tweaked ships are not kept, which the menu and the result say', async () => {
+test('runs with tweaked ships are not kept, which the leaderboard and the result say', async () => {
   const p = await menu({ tweaks: { [`config/ships/${TALON}.json`]: { crew: 90 } } });
-  p.assertSays('gauntlet', 'not kept');
+  p.board().assertSays('leaderboard', 'not kept');
   p.press('Enter');
   win(p);
   p.press('Enter');

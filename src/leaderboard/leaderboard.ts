@@ -3,10 +3,20 @@
 // kept (src/leaderboard/unsent-runs.ts) and tried again, on later visits too, until it has arrived. The player can delete all
 // they sent from this browser, with the secrets it kept of them (src/leaderboard/sent-runs.ts).
 
-import { hashOf, MARK_LENGTH, MAX_DELETED, SEASON, type Refusal, type SentRun, type ShownRun } from './sent-run.ts';
+import {
+  hashOf,
+  MARK_LENGTH,
+  MAX_DELETED,
+  namesOf,
+  SEASON,
+  type Refusal,
+  type SentRun,
+  type ShownRun,
+} from './sent-run.ts';
 import { BALANCE, RELEASE } from '../browser/release.ts';
+import { firstKept } from './day.ts';
 import { HeldRuns } from './held-runs.ts';
-import { SentRuns, type SecretOfRun } from './sent-runs.ts';
+import { namesIn, SentRuns, type SecretOfRun } from './sent-runs.ts';
 import { countEvent, reportError, reportPlayerProblem } from '../telemetry/telemetry.ts';
 import { sameRun, UnsentRuns, type Over, type UnsentRun } from './unsent-runs.ts';
 
@@ -74,22 +84,51 @@ export function shownRuns(answer: unknown): ShownRun[] {
         typeof r.ship === 'string' &&
         [r.id, r.points, r.won, r.of, r.repairs].every(whole) &&
         Array.isArray(r.upgrades) &&
-        r.upgrades.every((id) => typeof id === 'string'),
+        r.upgrades.every((id) => typeof id === 'string') &&
+        (!r.partner || isPartner(r.partner)),
     )
     .map((r) => ({ ...r, balance: whole(r.balance) ? r.balance : null })) as ShownRun[];
 }
 
+const isPartner = ({ ship, upgrades, repairs }: Partial<NonNullable<ShownRun['partner']>>): boolean =>
+  typeof ship === 'string' &&
+  whole(repairs) &&
+  Array.isArray(upgrades) &&
+  upgrades.every((id) => typeof id === 'string');
+
+/** One of the lists: a season's, of runs of two players or of one. */
+interface ListOf {
+  season: number;
+  two: boolean;
+}
+const keyOf = ({ season, two }: ListOf): string => `${season}${two ? ' two' : ''}`;
+const addressOf = ({ season, two }: ListOf): string => `${LEADERBOARD_URL}?season=${season}${two ? '&players=2' : ''}`;
+/** Where the list of a day is (null: today), of runs of two or of one. */
+export function dayAddress(day: number | null, two: boolean): string {
+  const asked = [...(day === null ? [] : [`day=${day}`]), ...(two ? ['players=2'] : [])].join('&');
+  return `${LEADERBOARD_URL}/daily${asked && `?${asked}`}`;
+}
+/** The runs in the service's answer that belong on this list. (A service from before there were runs of two would give those of one.) */
+const runsOf = ({ two }: ListOf, answer: unknown): ShownRun[] => shownRuns(answer).filter((r) => !!r.partner === two);
+
+/** A run on a list, as far as its name goes. */
+type Named = Pick<ShownRun, 'mark' | 'standIn'> & { name?: string };
+/** What the list calls a run, if that is what its players are called. */
+const listedAs = ({ name, standIn }: Omit<Named, 'mark'>): string | undefined => (standIn ? undefined : name);
+
 export class Leaderboard {
   /** The season whose list is on show. */
   season = SEASON;
-  /** The lists that have been loaded, by season. */
-  private readonly lists = new Map<number, readonly ShownRun[]>();
+  /** The list on show is of runs of two. */
+  two = false;
+  /** The lists that have been loaded. */
+  private readonly lists = new Map<string, { of: ListOf; runs: readonly ShownRun[] }>();
   /** The balance version this copy of the game has: a run flown on an older one was another challenge. */
   balance = BALANCE;
   /** The list that is being loaded for the player to see. (One they went on from may still be on its way too.) */
-  private coming: { season: number } | null = null;
+  private coming: ListOf | null = null;
   /** The marks of the runs that were sent from this browser, as the list shows them. */
-  mine: ReadonlySet<string> = new Set();
+  private mine: ReadonlyMap<string, SecretOfRun> = new Map();
   /** The list on show couldn't be loaded the last time. (An older one may still be in `runs`.) */
   down = false;
   sending: Sending = null;
@@ -142,14 +181,21 @@ export class Leaderboard {
 
   /** The best runs of the season on show, best first. Null until they have been loaded once. */
   get runs(): readonly ShownRun[] | null {
-    return this.lists.get(this.season) ?? null;
+    return this.lists.get(keyOf(this))?.runs ?? null;
   }
   set runs(runs: readonly ShownRun[]) {
-    this.lists.set(this.season, runs);
+    this.show({ season: this.season, two: this.two }, runs);
   }
 
   get loading(): boolean {
-    return this.coming?.season === this.season;
+    return !!this.coming && keyOf(this.coming) === keyOf(this);
+  }
+
+  /** Look at the list of runs of `two`, or of one. */
+  async open(two: boolean): Promise<void> {
+    if (two !== this.two) this.down = false; // (that was about the other list)
+    this.two = two;
+    await this.load();
   }
 
   /** Is there a season to go to, this many on? */
@@ -176,18 +222,19 @@ export class Leaderboard {
 
   /** Runs were deleted or renamed: load every list again that was loaded before. */
   async reload(): Promise<void> {
-    await Promise.all([...this.lists.keys()].map((season) => this.load('reload', season)));
+    await Promise.all([...this.lists.values()].map(({ of }) => this.load('reload', of)));
   }
 
   /** Is a run of this player on any of the lists, not only the one on show, to get another name? */
   get awaitsName(): boolean {
-    return [...this.lists.values()].flat().some((r) => this.isMine(r) && this.isRenaming(r));
+    return [...this.lists.values()].flatMap((l) => l.runs).some((r) => this.isMine(r) && this.isRenaming(r));
   }
 
   /** Load the list on show, or this season's, again if it is there already. `cache`: whether one that the browser has kept will do. */
-  async load(cache?: RequestCache, season = this.season): Promise<void> {
-    const mine = { season };
-    if (season === this.season) {
+  async load(cache?: RequestCache, { season, two }: ListOf = this): Promise<void> {
+    const mine = { season, two },
+      onShow = () => keyOf(mine) === keyOf(this);
+    if (onShow()) {
       if (this.loading) return;
       this.coming = mine;
     }
@@ -196,23 +243,23 @@ export class Leaderboard {
     let down = false,
       answered = false;
     try {
-      const res = await fetch(`${LEADERBOARD_URL}?season=${season}`, {
+      const res = await fetch(addressOf(mine), {
         cache,
         signal: AbortSignal.timeout(GIVE_UP_MS),
       });
       const text = await res.text();
       answered = true;
-      const runs = shownRuns(saidIn(res, text));
+      const runs = runsOf(mine, saidIn(res, text));
       await this.findMine(); // (before the list is seen)
-      this.show(season, runs);
+      this.show(mine, runs);
     } catch (cause) {
       down = true;
       this.report("The leaderboard can't be loaded", 'The leaderboard could not be reached', cause, answered);
     }
     if (this.coming === mine) {
-      // (or else the player went on to another season)
+      // (or else the player went on to another list)
       this.coming = null;
-      if (this.season === season) this.down = down;
+      if (onShow()) this.down = down;
     }
     this.changed();
   }
@@ -220,17 +267,31 @@ export class Leaderboard {
   /** Work out the marks of the runs sent from here. A page that isn't served securely (a preview on another machine) has no means to. */
   async findMine(): Promise<void> {
     try {
-      this.mine = new Set(
-        await Promise.all(this.sent.read().map(async (s) => (await hashOf(s.secret)).slice(0, MARK_LENGTH))),
+      this.mine = new Map(
+        await Promise.all(
+          this.sent.read().map(async (s) => [(await hashOf(s.secret)).slice(0, MARK_LENGTH), s] as const),
+        ),
       );
     } catch {
       /* no mark, then */
     }
   }
 
+  /** Before a day's list is seen: what was sent on days that are gone by now is forgotten, and the rest found. */
+  async onDay(today: number): Promise<void> {
+    this.sent.forgetBefore(firstKept(today));
+    await this.findMine();
+  }
+
   /** Was this run sent from here, so that it can be renamed? (Whatever else tells whose it is, only its secret proves it.) */
   isMine({ mark }: Pick<ShownRun, 'mark'>): boolean {
     return !!mark && this.mine.has(mark);
+  }
+
+  /** What a run of this player is called once it goes under `name`, with that of whoever flew beside them. */
+  calledWith({ mark, ...run }: Named, name: string): string {
+    const names = name && namesIn(this.mine.get(mark ?? ''), name, listedAs(run));
+    return names ? namesOf(...names) : ((name && run.name) ?? ''); // (or there is nothing to change)
   }
 
   /** Is this run to get another name, once the leaderboard has looked at it? */
@@ -245,7 +306,7 @@ export class Leaderboard {
   }
 
   /** Ask for another name for a run of this player. The leaderboard looks at it before it shows it. */
-  async rename({ id, mark }: Pick<ShownRun, 'id' | 'mark'>, name: string): Promise<void> {
+  async rename({ id, mark, ...listed }: Named & { id: number }, name: string): Promise<void> {
     if (!name || this.renaming?.how === 'renaming') return;
     const now = (how: Renaming | null) => {
       this.renaming = how && { id, name, how };
@@ -255,17 +316,19 @@ export class Leaderboard {
     const sent = this.sent.read(),
       marks = await Promise.all(sent.map(async (s) => (await hashOf(s.secret)).slice(0, MARK_LENGTH)));
     const run = sent[marks.indexOf(mark ?? '')],
+      names = namesIn(run, name, listedAs(listed)),
       sameDay = sent
         .filter((s) => s !== run && s.day !== undefined && s.day === run?.day)
         .slice(-MAX_DELETED)
         .map((s) => s.secret);
     // (Without its secret, another tab has deleted it.)
-    const renamed = run
-      ? await change('rename', { secret: run.secret, name, sameDay }, (said) =>
-          typeof said.renamed === 'boolean' ? said.renamed : null,
-        )
-      : false;
-    if (renamed === true) this.renamed.set(id, { name, at: Date.now() });
+    const renamed =
+      run && names
+        ? await change('rename', { secret: run.secret, name: names[0], beside: names[1], sameDay }, (said) =>
+            typeof said.renamed === 'boolean' ? said.renamed : null,
+          )
+        : false;
+    if (renamed === true) this.renamed.set(id, { name: namesOf(...names!), at: Date.now() });
     now(renamed === true ? null : renamed || 'gone');
   }
 
@@ -286,17 +349,17 @@ export class Leaderboard {
     else reportPlayerProblem(new Error(message, { cause }), {});
   }
 
-  /** The list of this season (`day`: of that day) as it is now, or null if it can't be had. It is for telling a finished run's place: the lists on the menu are left alone. */
-  async listNow(day?: number): Promise<ShownRun[] | null> {
+  /** The list that this run would go on, of this season or its day, as it is now, or null if it can't be had. It is for telling a finished run's place: the lists on the menu are left alone. */
+  async listNow({ day, partner }: Pick<SentRun, 'day' | 'partner'> = {}): Promise<ShownRun[] | null> {
+    const of = { season: SEASON, two: !!partner };
     let answered = false;
     try {
-      const res = await fetch(
-        day === undefined ? `${LEADERBOARD_URL}?season=${SEASON}` : `${LEADERBOARD_URL}/daily?day=${day}`,
-        { signal: AbortSignal.timeout(GIVE_UP_MS) },
-      );
+      const res = await fetch(day === undefined ? addressOf(of) : dayAddress(day, of.two), {
+        signal: AbortSignal.timeout(GIVE_UP_MS),
+      });
       const text = await res.text();
       answered = true;
-      return shownRuns(saidIn(res, text));
+      return runsOf(of, saidIn(res, text));
     } catch (cause) {
       this.report(
         "A finished run's place can't be looked up",
@@ -308,11 +371,8 @@ export class Leaderboard {
     }
   }
 
-  private show(season: number, runs: readonly ShownRun[]): void {
-    this.lists.set(
-      season,
-      runs.filter((r) => !this.gone.has(r.id)),
-    );
+  private show(of: ListOf, runs: readonly ShownRun[]): void {
+    this.lists.set(keyOf(of), { of, runs: runs.filter((r) => !this.gone.has(r.id)) });
   }
 
   /** Another run begins, which has not been sent. */
@@ -346,17 +406,20 @@ export class Leaderboard {
     else this.retryIn(RESUME_MS);
   }
 
-  /** Send the run on screen, unless it is on its way or has been taken. Without a name, only say so. `byItself`: nobody pressed the button. */
-  async send(run: SentRun, name: string, byItself = false): Promise<void> {
+  /** Send the run on screen, unless it is on its way or has been taken. Without a name, only say so. `byItself`: nobody pressed the button. `shared`: done once it is known whether it goes under the name of player 2 too. */
+  async send(run: SentRun, name: string, byItself = false, shared?: Promise<void>): Promise<void> {
     if (this.sending === 'sending' || this.sending === 'taken') return;
     this.byItself = byItself;
     this.onScreen = run;
     this.sending = name ? 'sending' : 'nameless';
+    if (name) this.sent.secretOf(run);
     if (name) this.unhold(name); // (those that waited for one go too)
     const unsent = name && this.unsent.add(run, name); // (first of all: the page may close at any time)
     this.changed();
     if (!unsent) return;
     this.rounds = 0;
+    if (shared) await shared;
+    if (!this.unsent.find(run)) return; // (deleted meanwhile, or sent by another tab)
     const outcome = await this.deliver(unsent, byItself);
     this.retryIn(outcome === 'too-often' ? TOO_OFTEN_MS : undefined);
   }
@@ -370,6 +433,8 @@ export class Leaderboard {
   resume(): void {
     this.unsent.read(); // (another tab may have left some)
     this.soon();
+    const unwanted = this.sent.read().filter((s) => s.unwanted);
+    if (unwanted.length) void this.erase(unwanted.map((s) => s.secret));
   }
 
   /** Another tab may have sent runs, or deleted them. */
@@ -426,8 +491,11 @@ export class Leaderboard {
     const secrets = this.sent.read().map((s) => s.secret); // (not those of runs that are sent from now on)
     await Promise.all(this.underWay.values()); // (one that arrives after its deletion would stay)
     let outcome: Deleting = 'deleted';
-    for (let i = 0; i < secrets.length && outcome === 'deleted'; i += MAX_DELETED)
-      outcome = await this.erase(secrets.slice(i, i + MAX_DELETED));
+    const may = this.sent.mayYetArrive;
+    // (Those apart, as the answer only says how many the leaderboard had.)
+    for (const some of [secrets.filter((s) => !may.includes(s)), may])
+      for (let i = 0; i < some.length && outcome === 'deleted'; i += MAX_DELETED)
+        outcome = await this.erase(some.slice(i, i + MAX_DELETED));
     this.deleting = outcome;
     this.changed();
     if (outcome !== 'deleted') return;
@@ -435,13 +503,15 @@ export class Leaderboard {
     await this.reload(); // (an earlier try may have deleted some without our hearing which)
   }
 
-  /** Delete the runs with these secrets, which are then forgotten. */
+  /** Delete the runs with these secrets, which are then forgotten, unless the leaderboard may get one of them yet. */
   private async erase(secrets: string[]): Promise<Exclude<Deleting, null>> {
     const ids = await eraseRuns(secrets);
     if (typeof ids === 'string') return ids;
-    this.sent.forget(secrets);
+    const may = ids.length < secrets.length ? this.sent.mayYetArrive : [];
+    this.sent.forget(secrets.filter((s) => !may.includes(s)));
+    if (may.length) this.sent.rememberUnwanted(secrets.filter((s) => may.includes(s)));
     for (const id of ids) this.gone.add(id);
-    for (const [season, runs] of this.lists) this.show(season, runs);
+    for (const { of, runs } of this.lists.values()) this.show(of, runs);
     return 'deleted';
   }
 
@@ -565,14 +635,14 @@ export class Leaderboard {
 async function post(
   run: SentRun,
   name: string,
-  { secret }: SecretOfRun,
+  { secret, beside }: SecretOfRun,
 ): Promise<{ outcome: Outcome; deletable: boolean; status: number }> {
   let status = 0;
   try {
     // (As plain text, which a browser sends to another site without asking it first.)
     const res = await fetch(LEADERBOARD_URL, {
       method: 'POST',
-      body: JSON.stringify({ name, secret, ...run }),
+      body: JSON.stringify({ name, beside, secret, ...run }),
       signal: AbortSignal.timeout(GIVE_UP_MS),
     });
     ({ status } = res);

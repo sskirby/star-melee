@@ -7,6 +7,7 @@ import {
   clearedTitle,
   crewLine,
   FlyThere,
+  MapPanel,
   Icon,
   nameTimes,
   theirColor,
@@ -16,7 +17,11 @@ import {
   nextNews,
   Parts,
   pickText,
+  RemovePlayer2,
   RUN_SCREENS,
+  todaysNews,
+  TodaysMap,
+  TodaysShips,
   Upgrades,
   useFreshPress,
   Ways,
@@ -34,8 +39,15 @@ import { LeaveRun } from '../../ui/kit/between-ui.tsx';
 import { stopText } from './gauntlet-map-ui.tsx';
 import type { ModeScreens, Result } from '../../ui/kit/mode-ui.ts';
 import { pointsParts } from '../gauntlet-points.ts';
-import { pickedShips, PlayerColumn, playersNews, SHIP_TAP_HINT } from '../../ui/kit/picker-ui.tsx';
-import { coopHelp } from '../gauntlet-words.ts';
+import {
+  LIST_HEIGHT,
+  pickedShips,
+  pickNews,
+  PlayerColumn,
+  playersNews,
+  SHIP_TAP_HINT,
+} from '../../ui/kit/picker-ui.tsx';
+import { COOP_DAILY_HELP, coopHelp } from '../gauntlet-words.ts';
 
 type GameProps = { g: Game };
 
@@ -305,17 +317,58 @@ function coopResult(g: Game): Result | null {
   };
 }
 
+/** Both players' columns, or today's ships and map. Online each column says whose it is and that they are ready, so there player 2's has today's map. */
+function columns(g: Game) {
+  const { coop, online } = g,
+    { today } = coop;
+  return [
+    <PlayerColumn
+      key={0}
+      g={g}
+      i={0}
+      title={today && !online ? 'Your ships' : undefined}
+      person
+      list={today ? <TodaysShips g={g} className={LIST_HEIGHT} /> : undefined}
+    />,
+    today && !online ? (
+      <MapPanel key="map" g={g} />
+    ) : (
+      <PlayerColumn
+        key={1}
+        g={g}
+        i={1}
+        person
+        corner={<RemovePlayer2 g={g} />}
+        list={
+          today ? (
+            <div className={cx('overflow-y-auto', LIST_HEIGHT)}>
+              <h3 className="m-0 mb-1 text-sm font-normal opacity-75 phone:text-xs">Today's map</h3>
+              <TodaysMap g={g} />
+            </div>
+          ) : undefined
+        }
+      />
+    ),
+  ];
+}
+
 export const COOP_SCREENS: ModeScreens = {
   ...RUN_SCREENS,
-  intro: (g) => coopHelp(g.config.gauntlet.fights.length),
-  // (They have nothing to switch: their lists take the room.)
-  columns: (g) => g.picks.map((_, i) => <PlayerColumn key={i} g={g} i={i} switches={null} person />),
-  menuNews: playersNews,
-  cards: pickedShips,
-  tapHint: () => SHIP_TAP_HINT,
+  intro: (g) => (g.coop.today ? COOP_DAILY_HELP : coopHelp(g.config.gauntlet.fights.length)),
+  columns,
+  menuNews: (g) => ({
+    ...playersNews(g),
+    ...(g.coop.today && {
+      'player 0': `${todaysNews(g)} ${g.online ? pickNews(g, 0) : ''}`,
+      ...(!g.online && { 'player 1': '' }),
+    }),
+  }),
+  notYet: (g) => g.coop.today && !g.online && !g.coop.todays,
+  cards: (g) => (g.coop.today ? (g.coop.todays?.ships.map((s) => s.id) ?? ['', '']) : pickedShips(g)),
+  tapHint: (g) => (g.coop.today ? 'Tap a ship to see its stats.' : SHIP_TAP_HINT),
   Between: CoopBetween,
   betweenNews: coopNews,
   result: coopResult,
-  again: () => 'New run',
-  back: () => 'Change ships',
+  again: (g) => (g.coop.runOf ? 'Try again' : 'New run'),
+  back: (g) => (g.coop.runOf ? 'To the menu' : 'Change ships'),
 };

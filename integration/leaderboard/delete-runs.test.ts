@@ -159,7 +159,7 @@ test('while runs are being deleted the player is told so, and pressing again ask
 test('once the runs are deleted the player is told, and the browser forgets their secrets', async () => {
   const p = await deleted();
   assert.deepEqual([kept(p), shown(p)], [[], 'Your runs are deleted.']);
-  p.assertSays('announcer', 'Your runs are deleted');
+  p.board().assertSays('announcer', 'Your runs are deleted');
 });
 
 test('deleted runs leave the list, also when the service still gives the old list out', async () => {
@@ -370,7 +370,7 @@ test('runs deleted unsent are not said to be sent', async () => {
     asked.map((a) => a.url),
     ['/runs', '/runs/delete'],
   );
-  p.assertNeverSays('gauntlet', 'All your runs are sent');
+  p.board().assertNeverSays('leaderboard', 'All your runs are sent');
   p.assertNeverSays('announcer', 'All your runs are sent');
 });
 
@@ -395,7 +395,7 @@ test('nor are those that another tab deleted', async () => {
     reply({ taken: true, deletable: true });
     await settle();
     assert.ok(!p.game.gauntlet.leaderboard.resending);
-    p.assertNeverSays('gauntlet', 'All your runs are sent');
+    p.board().assertNeverSays('leaderboard', 'All your runs are sent');
   }
 });
 
@@ -416,7 +416,7 @@ test('nor when the other tab could not delete those that were sent before, whose
   reply(new Error('offline'));
   await settle();
   assert.equal(kept(p).length, 1);
-  p.assertNeverSays('gauntlet', 'All your runs are sent');
+  p.board().assertNeverSays('leaderboard', 'All your runs are sent');
 
   answer = () => new Error('offline');
   await leaderboard.send(run(2), 'Ann');
@@ -473,7 +473,7 @@ test('what became of the others is still told when this page sent one of them by
   await leaderboard.send(run(2), 'Bob');
   arrive({ taken: true, deletable: true });
   await settle();
-  p.assertSays('gauntlet', 'All your runs are sent');
+  p.board().assertSays('leaderboard', 'All your runs are sent');
 });
 
 test('after deleting, the list is asked for again, past what the browser kept of it', async () => {
@@ -616,4 +616,53 @@ test("what makes no sense in the browser's storage is no secret", () => {
     parseSecrets(JSON.stringify([good, { ...good, secret: 'a' }, { ...good, seed: 'x' }, { ...good, ship: 1 }])),
     [good],
   );
+});
+
+// ---------------------------------------------------------------- a run that the other player of two sends
+
+const SECRET = '5'.repeat(32);
+/** The host of a run of two has shared its secret with this browser, `days` ago, and the player deletes their runs. The leaderboard `has` it, or not yet. */
+async function sharedAndDeleted({ has, days = 0 }: { has: boolean; days?: number }) {
+  answer = (url, body) => (url.endsWith('/delete') && !has ? { deleted: [] } : usual(url, body));
+  const p = await openGame({
+    saved: {
+      [KEY]: JSON.stringify([
+        {
+          ship: 'red_marlin',
+          seed: 5,
+          secret: SECRET,
+          beside: 'Ann',
+          besideFirst: true,
+          sharedAt: Date.now() - days * 86_400_000,
+        },
+      ]),
+    },
+  });
+  p.game.gauntlet.deleteSent();
+  await settle();
+  return p;
+}
+
+test('a shared run that the leaderboard has is deleted and forgotten', async () => {
+  const p = await sharedAndDeleted({ has: true });
+  assert.deepEqual(asked.at(-1)?.body.secrets, [SECRET]);
+  assert.deepEqual(kept(p), []);
+});
+
+test('a shared run that the host has yet to get through is deleted again on the next visit', async () => {
+  const p = await sharedAndDeleted({ has: false });
+  [asked, answer] = [[], usual];
+  p.game.gauntlet.leaderboard.resume();
+  await settle();
+  assert.deepEqual([asked.map(({ body }) => body.secrets), kept(p)], [[[SECRET]], []]);
+});
+
+test('a shared run that was deleted before it arrived counts as deleted', async () => {
+  const p = await sharedAndDeleted({ has: false });
+  assert.equal(shown(p), 'Your runs are deleted.');
+});
+
+test('a shared run that can no longer arrive is forgotten', async () => {
+  const p = await sharedAndDeleted({ has: false, days: 9 });
+  assert.deepEqual(kept(p), []);
 });

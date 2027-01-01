@@ -8,24 +8,28 @@
 // for as long as they like, and they can have the computer fly on in the other's place (carryOn). A guest who comes back to the host gets their ship back;
 // a guest whose host is gone plays on alone, as the match lives with the host's page.
 
-import { AIPilot } from '../ai/ai.ts';
-import { CoopRun } from '../gauntlet/coop.ts';
+import type { AIPilot } from '../ai/ai.ts';
+import { pilotsApart, type CoopRun } from '../gauntlet/coop.ts';
 import type { HostTicks } from './host-ticks.ts';
 import type { OnlineGame } from './online-game.ts';
 import type { Channel } from './net.ts';
 import type { OnlineSession } from './online.ts';
 import { isPlayer, type NetMessage, type Received, type StartInfo } from './protocol.ts';
 import { limitsOf, takesOffers } from './received-checks.ts';
+import { isSecret } from '../leaderboard/sent-run.ts';
 import type { World } from '../sim/world/world.ts';
 import { countEvent } from '../telemetry/telemetry.ts';
 import { checkDuelResult, resultOf, type DuelResult } from '../fight-setup/teams.ts';
 import type { Input } from '../config/types.ts';
-import { makeRng, isInt } from '../maths/util.ts';
+import { isInt } from '../maths/util.ts';
 
 /** What the ship of a player who is gone is called while the computer flies it. */
 const WINGMAN = 'Computer wingman';
 
 /** Each session has one, though it may never play a gauntlet. */
+/** How long the host waits for the guest's page to say that it has the secret of a finished run, in ms. */
+const SHARE_MS = 3_000;
+
 export class OnlineGauntlet {
   private readonly session: OnlineSession;
   /** The other player (to a spectator, the guest) is gone, and the computer flies in their place. */
@@ -89,19 +93,18 @@ export class OnlineGauntlet {
   }
 
   /** The gauntlet that this begins, the same on every screen. */
-  private newRun({ ships, seed }: StartInfo): CoopRun {
-    const { config } = this.game;
-    return new CoopRun(
-      ships.map((id) => this.game.ship(id)),
-      config,
-      seed,
-    );
+  private newRun({ ships, seed, daily }: StartInfo): CoopRun {
+    return this.game.coop.newRun(ships, seed, daily);
   }
 
   /** Everyone starts on this run: a new one, or one that has come as far as `run`. `back`: we go on with a match we were lost from. */
   begin(start: StartInfo, run: CoopRun | undefined, back: boolean): void {
     if (!run) this.taken = [];
-    this.game.coop.begin(run ?? this.newRun(start), start.at!);
+    if (start.daily && this.session.me === 0 && !run && !back) countEvent('gauntlet/coop-daily');
+    this.game.coop.begin(run ?? this.newRun(start), start.at!, {
+      of: start.daily && { day: start.daily.day, attempt: start.seed },
+      whole: !run && !back,
+    });
     this.beginFight(back);
   }
 
@@ -116,19 +119,13 @@ export class OnlineGauntlet {
       this.session.beginHostTicks(back);
       return;
     }
-    this.pilots = this.pilotsFor(g.world!, run);
+    this.pilots = pilotsApart(g.world!, run.start);
     g.beginPlaying();
-  }
-
-  /** Computers for all ships of a fight: our page, the host's or one that plays alone, has them fly the other side's, and that of a player who is gone. */
-  private pilotsFor(world: World, { start: { seats } }: CoopRun): AIPilot[] {
-    const rng = makeRng(world.seed); // (of their own: the world's is the same on every screen, and no computer flies on the others)
-    return world.ships.map((s, i) => Object.assign(new AIPilot(world, s, seats[i].skill), { rng }));
   }
 
   /** Host: have the computers fly what no player does, when its HostTicks ask. */
   flyComputers(hostTicks: HostTicks, run: CoopRun): void {
-    this.pilots = this.pilotsFor(hostTicks.world, run);
+    this.pilots = pilotsApart(hostTicks.world, run.start);
     hostTicks.autopilot = (p) => this.pilots[p].update();
     if (this.covered) hostTicks.leave(1);
   }
@@ -184,6 +181,7 @@ export class OnlineGauntlet {
     const g = this.game;
     this.session.close();
     g.lobby.cancel();
+    g.coop.forgetKeys(); // (new pilots take over, maybe in the middle of a fight)
     this.goneFor = g.parted?.reason ?? `Lost the connection to ${this.session.theOpponent}.`;
     this.alone = true;
     this.session.ahead = this.session.seat = null;
@@ -197,7 +195,7 @@ export class OnlineGauntlet {
       g.render();
       return;
     }
-    this.pilots = this.pilotsFor(g.world!, this.run!);
+    this.pilots = pilotsApart(g.world!, this.run!.start);
     const told = !g.usage; // (as they left; not if they have only gone quiet)
     g.beginPlaying();
     if (told) g.usage!.cameLate();
@@ -319,10 +317,34 @@ export class OnlineGauntlet {
     return this.taken.slice(this.takenBefore);
   }
 
+  /** Host: the name, if they gave one, of the guest who is there and flew this run to its end, not a computer in their place. */
+  get guestName(): string {
+    const { me, gone, absence, names } = this.session;
+    return me === 0 && !this.covered && !gone && !absence ? names[1] : '';
+  }
+
+  /** Host: the finished run goes to the leaderboard with this secret, which the guest gets too. Does their page say that it has it? */
+  share(secret: string): Promise<boolean> {
+    return new Promise((done) => {
+      const answer = (theyHaveIt: boolean) => {
+        clearTimeout(timer);
+        this.sharing = null;
+        done(theyHaveIt);
+      };
+      const timer = setTimeout(() => answer(false), SHARE_MS);
+      this.sharing = { secret, answer };
+      this.session.tellOther({ type: 'sent', secret });
+    });
+  }
+  /** What the guest has yet to confirm. */
+  private sharing: { secret: string; answer: (theyHaveIt: boolean) => void } | null = null;
+  /** Guest: the run that the host has shared. */
+  private shared: CoopRun | null = null;
+
   // ------------------------------------------------------------ what the others say
 
   /** A message of a gauntlet, from the other player or the host. */
-  receive(msg: Extract<Received, { type: 'duel' | 'choose' | 'fight' }>): void {
+  receive(msg: Extract<Received, { type: 'duel' | 'choose' | 'fight' | 'sent' }>): void {
     const { session, run } = this,
       { game: g, me, watching } = session;
     switch (msg.type) {
@@ -366,6 +388,23 @@ export class OnlineGauntlet {
           break;
         }
         session.playable(() => this.nextFight(run));
+        break;
+      }
+      // The run goes to the leaderboard, with this secret...
+      case 'sent': {
+        if (me < 0 || !isSecret(msg.secret)) {
+          session.outOfTurn(msg);
+          break;
+        }
+        if (me === 0) {
+          // ...which the guest has now. (Or the host has stopped waiting for that.)
+          if (this.sharing?.secret === msg.secret) this.sharing.answer(true);
+          break;
+        }
+        if (!run?.over || this.shared === run) break; // (we have left its result by now)
+        this.shared = run;
+        g.coop.sentByHost(msg.secret, session.names[0]);
+        session.tellOther({ type: 'sent', secret: msg.secret });
         break;
       }
     }

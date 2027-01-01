@@ -155,7 +155,7 @@
  "online/join.spec.ts › on a phone › the keyboard goes as a code is sent with its return key, and what is wrong with the code shows": 2,
  "match/match-flow.spec.ts › Tab reaches the menu's buttons, and Enter and Space press the one it is on": 2,
  "settings/settings.spec.ts › on a phone › the gear by touch": 2,
- "gauntlet/gauntlet.spec.ts › a click on .todays-run h3 takes no Enter from the start of today's run": 2,
+ "gauntlet/gauntlet.spec.ts › a click on .todays-run .name takes no Enter from the start of today's run": 2,
  "ui/layout.spec.ts › on phones and tablets › when the other player is gone": 2,
  "ui/overlays.spec.ts › picking a ship with the keys keeps it in sight, in a window 500px high": 2
 }

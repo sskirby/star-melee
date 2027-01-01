@@ -131,9 +131,15 @@ test('a daily run from before the records were kept counts', async () => {
   assert.deepEqual(p.game.gauntlet.shipRecords[TALON], { points: 800, cleared: true });
 });
 
-test("the count stands beside the player's column, and on a phone with the lists", async () => {
-  const p = await menu(CLEARED);
-  assert.equal(p.all('class="cleared-count ').length, 2);
+test('the count of cleared ships stands over the best runs too', async () => {
+  const p = (await menu(CLEARED)).board();
+  p.assertSays('own-runs', 'cleared');
+});
+
+test('the best runs of two have no count of cleared ships, which only one player clears', async () => {
+  const p = (await menu(CLEARED)).board();
+  p.game.gauntlet.showBoard({ two: true });
+  p.assertNeverSays('own-runs', 'cleared');
 });
 
 test('a run from before the records were kept counts', async () => {

@@ -189,7 +189,7 @@ test('a page closed with the mouse, or opened with it, leaves no button with the
   const { open, press } = keyboard(page);
   await open(TAB);
   await open('#btn-arena');
-  await page.locator('#btn-arena-done').click();
+  await page.locator('#btn-panel-done').click();
   await expect(page.locator('#btn-arena')).not.toBeFocused();
   await open('#btn-arena');
   await press('Escape');

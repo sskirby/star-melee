@@ -5,6 +5,7 @@
 import { MAX_DELAY_TICKS } from './host-ticks.ts';
 import type { FleetView, PickView, PilotInfo, Received, StartInfo } from './protocol.ts';
 import { isSkill } from '../config/skill.ts';
+import type { DayRun } from '../leaderboard/day.ts';
 import { checkArena } from '../melee/arena-choice.ts';
 import { starters } from '../sim/world/sides.ts';
 import { checkTeam } from '../fight-setup/teams.ts';
@@ -124,12 +125,44 @@ export function checkStart(g: OnlineGame, msg: Extract<Received, { type: 'start'
     };
   }
   if (msg.mode === 'gauntlet') {
-    const { at } = msg;
-    return isInt(at) && at > 0
-      ? { seed, mode: 'gauntlet', ships, teams, arena, delayTicks, tune, hashEvery, countdown, at }
+    const { at } = msg,
+      daily = msg.daily === undefined ? undefined : checkDay(msg.daily, g);
+    return isInt(at) && at > 0 && daily !== null
+      ? {
+          seed,
+          mode: 'gauntlet',
+          ships: daily ? [daily.ship, daily.partner!] : ships,
+          teams,
+          arena,
+          delayTicks,
+          tune,
+          hashEvery,
+          countdown,
+          at,
+          ...(daily && { daily }),
+        }
       : null;
   }
   return { seed, mode: 'duel', ships, teams, arena, delayTicks, tune, hashEvery, countdown };
+}
+
+/** More than any day has. */
+const MAX_DAY_SHIPS = 100;
+
+/** What everyone flies today in twos, as the host says, or null if it makes no sense or has ships that we haven't. */
+function checkDay(sent: unknown, g: OnlineGame): DayRun | null {
+  const { day, seed, ship, partner, opponents } = (sent ?? {}) as { [K in keyof DayRun]?: unknown },
+    isShip = (id: unknown): id is string => typeof id === 'string' && !!g.shipById(id);
+  const { today } = g.coop.daily;
+  // (The day that our own page knows of, or the next: many made-up ones would push those flown out of this browser's list.)
+  if (!isInt(day) || day < 0 || (today !== null && day > today + 1) || !isInt(seed) || seed < 0 || seed > 0xffffffff)
+    return null;
+  if (!isShip(ship) || !isShip(partner)) return null;
+  // (A tweaked gauntlet may have more or fewer fights than the day: CoopRun flies as many as there are both of.)
+  if (!Array.isArray(opponents) || !opponents.length || opponents.length % 2 || opponents.length > MAX_DAY_SHIPS)
+    return null;
+  if (!opponents.every(isShip)) return null;
+  return { day, seed, ship, partner, opponents };
 }
 
 /** The most that each ship in this run's next fight can have left of its crew, whichever of its side's it is by then. */

@@ -145,6 +145,25 @@ test('in the picker a spectator can change neither the mode nor the hazards', as
   assert.deepEqual([game.mode, r.host.mode, r.guest.mode], ['duel', 'duel', 'duel']);
 });
 
+/** ...of a gauntlet. */
+async function watchingGauntletPicker() {
+  const m = await watchingPicker();
+  m.r.host.setMode('gauntlet');
+  m.r.settle();
+  return m;
+}
+
+test("in the picker a spectator can't switch the gauntlet's run", async () => {
+  const { p, game } = await watchingGauntletPicker();
+  game.showOptions(true);
+  assert.equal(p.html('id="run-switch"').match(/<button[^>]* disabled/g)?.length, 2);
+});
+
+test("a spectator's button of the leaderboard is only its cup, to leave room for the button of a free seat", async () => {
+  const { p } = await watchingGauntletPicker();
+  assert.ok(p.html('id="btn-board"').includes('<span class="sr-only">Leaderboard</span>'));
+});
+
 test('in the picker a spectator can look at each of the custom hazards that a player picked', async () => {
   const { p, game, r } = await watchingPicker();
   r.guest.setArena({ hazards: { ...NORMAL_CUSTOM } });

@@ -573,7 +573,7 @@ test('what is no run is refused', async () => {
     '{',
     'null',
     { ...RUN, name: 'Sean', seed: -1 },
-    JSON.stringify({ ...RUN, name: 'Sean' }) + ' '.repeat(110_000),
+    JSON.stringify({ ...RUN, name: 'Sean' }) + ' '.repeat(210_000),
   ])
     assert.deepEqual(await refused(s, body), [400, 'not-a-run']);
 });

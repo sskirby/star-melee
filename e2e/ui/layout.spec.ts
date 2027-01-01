@@ -15,6 +15,7 @@ import {
 } from '../support/fixtures.ts';
 import type { Page } from '@playwright/test';
 import type { NetLink } from '../../src/online/net.ts';
+import type { OnlineSession } from '../../src/online/online.ts';
 import type { Received, StartInfo } from '../../src/online/protocol.ts';
 import { loadConfig } from '../../src/config/config.ts';
 import { upgradeById, type Offer } from '../../src/gauntlet/gauntlet.ts';
@@ -286,6 +287,39 @@ for (const device of ['computer', 'touch'] as const)
         }
       });
 
+    /** The service has a run for one and one for two today, with nobody on their lists. */
+    const runsOfToday = async (page: Page) => {
+      const opponents = [
+        'formic_breaker',
+        'torch_corvette',
+        'variable_kestrel',
+        'grid_lightjet',
+        'red_marlin',
+        'teardrop_probe',
+        'golden_improbability',
+        'zealot_lantern',
+      ];
+      await page.route(/\/runs\/daily/, (route) =>
+        route.fulfill({
+          json: {
+            today: 20811,
+            left: 3_600_000,
+            run: route.request().url().includes('players=2')
+              ? {
+                  day: 20811,
+                  seed: 3,
+                  ship: 'chrome_raider',
+                  partner: 'golden_improbability',
+                  opponents: opponents.flatMap((id) => [id, id]),
+                }
+              : { day: 20811, seed: 3, ship: 'chrome_raider', opponents },
+            runs: [],
+          },
+          headers: { 'access-control-allow-origin': '*' },
+        }),
+      );
+    };
+
     test('the menu of a gauntlet: for two, of today, and with full lists of runs', async ({ page }) => {
       await page.addInitScript(() =>
         localStorage.setItem(
@@ -322,29 +356,12 @@ for (const device of ['computer', 'touch'] as const)
           headers: { 'access-control-allow-origin': '*' },
         }),
       );
-      const opponents = [
-        'formic_breaker',
-        'torch_corvette',
-        'variable_kestrel',
-        'grid_lightjet',
-        'red_marlin',
-        'teardrop_probe',
-        'golden_improbability',
-        'zealot_lantern',
-      ];
-      await page.route(/\/runs\/daily/, (route) =>
-        route.fulfill({
-          json: {
-            today: 20811,
-            left: 3_600_000,
-            run: { day: 20811, seed: 3, ship: 'chrome_raider', opponents },
-            runs: [],
-          },
-          headers: { 'access-control-allow-origin': '*' },
-        }),
-      );
+      await runsOfToday(page);
       await open(page);
       await page.evaluate(() => window.starMelee.setMode('gauntlet'));
+      await look(page, 'for one', { sizes: MENU_SIZES[device], fits: 'everywhere' });
+      await page.evaluate(() => window.starMelee.gauntlet.openBoard());
+      await expect(page.locator('.shared-runs li')).toHaveCount(30);
       await look(page, 'the best runs', { sizes: MENU_SIZES[device], fits: 'everywhere' });
       await page.locator('.best-runs li button').last().click();
       await look(page, 'the best runs with one opened', { sizes: MENU_SIZES[device], fits: 'everywhere' });
@@ -366,16 +383,21 @@ for (const device of ['computer', 'touch'] as const)
         g.gauntlet.leaderboard.balance = 1;
         g.render();
       });
-      await page.locator('#run-lists').getByRole('button', { name: 'Leaderboard' }).click();
-      await expect(page.locator('.shared-runs li')).toHaveCount(30);
-      await look(page, 'the leaderboard', { sizes: MENU_SIZES[device], fits: 'everywhere' });
+      await look(page, 'the leaderboard with most over it', { sizes: MENU_SIZES[device], fits: 'everywhere' });
       await page.evaluate(() => {
         const g = window.starMelee;
         g.gauntlet.leaderboard.runs = [];
         g.render();
       });
       await look(page, 'the leaderboard of an empty season', { sizes: MENU_SIZES[device], fits: 'everywhere' });
-      await page.evaluate(() => window.starMelee.gauntlet.setToday(true));
+      await page.evaluate(() => window.starMelee.gauntlet.showBoard({ today: true }));
+      await expect(page.locator('.day')).toBeVisible();
+      await look(page, "the leaderboard of today's run", { sizes: MENU_SIZES[device], fits: 'everywhere' });
+      await page.evaluate(() => {
+        const g = window.starMelee;
+        g.openSidePage(null);
+        g.gauntlet.setToday(true);
+      });
       await expect(page.locator('.who-comes')).toBeVisible();
       await look(page, "today's run", { sizes: MENU_SIZES[device], fits: 'everywhere' });
       await page.evaluate(() => {
@@ -383,7 +405,58 @@ for (const device of ['computer', 'touch'] as const)
         g.gauntlet.setToday(false);
         g.coop.setTogether(true);
       });
-      await look(page, 'for two', { sizes: MENU_SIZES[device], fits: 'everywhere' });
+      if (device === 'computer') await look(page, 'for two', { sizes: MENU_SIZES[device], fits: 'everywhere' });
+      await page.evaluate(() => {
+        const { gauntlet } = window.starMelee;
+        gauntlet.openBoard();
+        gauntlet.showBoard({ two: true });
+      });
+      await look(page, 'the best runs of two', { sizes: MENU_SIZES[device], fits: 'everywhere' });
+      await page.evaluate(() => {
+        const g = window.starMelee,
+          name = (id: string) => g.shipById(id)!.name.length,
+          ship = g.config.ships.map((s) => s.id).sort((a, b) => name(b) - name(a))[0];
+        const own = { ship, upgrades: [], repairs: 0 };
+        g.gauntlet.leaderboard.two = true;
+        g.gauntlet.leaderboard.runs = Array.from({ length: 30 }, (_, i) => ({
+          id: i + 1,
+          name: 'WWWWWWWWWWWWWWWWWWWW & WWWWWWWWWWWWWWWWWWWW',
+          points: 12345,
+          won: 7,
+          of: 8,
+          at: 1,
+          balance: 1,
+          ...own,
+          partner: own,
+        }));
+        g.render();
+      });
+      await look(page, 'the leaderboard of two', { sizes: MENU_SIZES[device], fits: 'everywhere' });
+      if (device === 'touch') return; // (there it is only for two online)
+      await page.evaluate(() => {
+        const g = window.starMelee;
+        g.openSidePage(null);
+        g.coop.setToday(true);
+      });
+      await expect(page.locator('.todays-run li').nth(1)).toBeVisible();
+      await look(page, "today's run for two", { sizes: MENU_SIZES[device], fits: 'everywhere' });
+    });
+
+    test('the menu of a gauntlet online', async ({ page }) => {
+      await runsOfToday(page);
+      await open(page);
+      await goOnline(page);
+      await page.evaluate(() => window.starMelee.setMode('gauntlet'));
+      await look(page, 'for two online', { sizes: MENU_SIZES[device], fits: 'everywhere' });
+      await page.evaluate(() => window.starMelee.gauntlet.openBoard());
+      await look(page, 'the leaderboard of two online', { sizes: MENU_SIZES[device], fits: 'everywhere' });
+      await page.evaluate(() => {
+        const g = window.starMelee;
+        g.openSidePage(null);
+        g.coop.setToday(true);
+      });
+      await expect(page.locator('.todays-run li').nth(1)).toBeVisible();
+      await look(page, "today's run for two online", { sizes: MENU_SIZES[device], fits: 'everywhere' });
     });
 
     test('the pages beside the menu', async ({ page }) => {
@@ -763,6 +836,76 @@ for (const device of ['computer', 'touch'] as const)
       });
       await expect(page.locator('#run-line')).toBeVisible();
       await look(page, 'a fight of two');
+    });
+
+    test('the end of a run of two', async ({ page }) => {
+      await open(page);
+      // On phones only online, as there is one keyboard. The host's page sends the run, so it has the most to say.
+      for (const online of device === 'touch' ? [true] : [false, true]) {
+        if (online) await goOnline(page);
+        await page.evaluate(() => {
+          const g = window.starMelee;
+          localStorage.removeItem('starMelee.coopRuns');
+          g.setMode('gauntlet');
+          g.coop.setTogether(true);
+          for (const [i, ship] of ['variable_kestrel', 'nova_ascendant'].entries()) g.choose(i, ship);
+          const room = g.online as OnlineSession | null;
+          if (room) {
+            Object.assign(room, { names: ['W'.repeat(16), 'W'.repeat(16)], guestConfig: room.configHash });
+            for (const p of g.picks) p.ready = true;
+            room.maybeStart();
+          } else g.startMatch({ seed: 5 });
+          const run = g.coop.run!;
+          while (run.won < 5) {
+            run.record([9, 9]);
+            while (run.choosing)
+              for (const i of [0, 1])
+                run.pick(
+                  i,
+                  run.ways.length ? 0 : run.offers(i).findLastIndex((o) => 'upgrade' in o && !o.upgrade.graft),
+                );
+          }
+          run.record([0, 0]);
+          g.coop.save(run);
+          g.coop.toSend = {
+            release: 'a'.repeat(40),
+            ship: 'variable_kestrel',
+            seed: 5,
+            picks: [],
+            keys: 'AAAA',
+            points: 9,
+            partner: { ship: 'nova_ascendant', picks: [], keys: 'AAAA' },
+          };
+          g.coop.listThen = Array.from({ length: 30 }, (_, i) => ({
+            id: i,
+            name: `${'W'.repeat(16)} & ${'W'.repeat(16)}`,
+            ship: 'variable_kestrel',
+            partner: { ship: 'variable_kestrel', upgrades: [], repairs: 0 },
+            points: 39 - i,
+            won: 8,
+            of: 8,
+            upgrades: [],
+            repairs: 0,
+            at: 0,
+            balance: null,
+          }));
+          g.showResult();
+        });
+        await expect(page.locator('#over .place')).toContainText('this season');
+        for (const [sending, what] of [
+          ['taken', 'sent'],
+          ['sending', 'on its way'],
+          ['down', 'that could not be sent'],
+          ['nameless', 'that wants a name'],
+        ] as const) {
+          await page.evaluate((sending) => {
+            const g = window.starMelee;
+            g.gauntlet.leaderboard.sending = sending;
+            g.render();
+          }, sending);
+          await look(page, `the end of a run of two ${what}${online ? ', online' : ''}`, { fits: 'everywhere' });
+        }
+      }
     });
 
     if (device === 'touch')

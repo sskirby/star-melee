@@ -228,7 +228,7 @@ test("the gauntlet's menu says how a gauntlet goes", async () => {
 });
 
 test('the best gauntlet runs stand alone, without the rules', async () => {
-  (await gauntletMenu()).assertNeverSays('gauntlet', 'crew', 'Upgrades', 'points');
+  (await gauntletMenu()).board().assertNeverSays('leaderboard', 'crew', 'Upgrades', 'points');
 });
 
 test('How to play has the keys', async () => {

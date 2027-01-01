@@ -193,8 +193,7 @@ test('the menu online has the gauntlet for two, and no run for one', async () =>
       ['gauntlet', true, false],
     ],
   );
-  p.game.showOptions(true);
-  assert.ok(!p.shows('players-switch') && !p.shows('gauntlet'));
+  assert.ok(!p.shows('open-seats') && !p.shows('btn-remove-player'));
   assert.equal(p.all('data-player').length, 2);
   p.press('Quote');
   assert.ok(p.game.coop.isPicked, "player 2's key sends nobody off");

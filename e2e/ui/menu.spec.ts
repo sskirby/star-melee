@@ -86,7 +86,7 @@ const places = (page: Page) =>
       online: document.querySelector('#btn-online') && at('#btn-online'),
       players: [players.y, players.bottom] /* (some modes have more of them, side by side) */,
       fight: at('#btn-fight'),
-      last: at('#menu-bar > div > :last-child'),
+      last: at('#menu-bar > div > :nth-last-child(1 of :not(#btn-board))'),
       scrolls: menu.scrollHeight - menu.clientHeight,
     };
   });
@@ -532,7 +532,7 @@ const meleeWithASecondPlayer = (page: Page) =>
     g.seating.addSeat('player 2');
   });
 
-test('the ship lists stay where they are between modes, side by side, however long the names of the keys', async ({
+test('the ship lists of two players are side by side in every mode, however long the names of the keys', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1400, height: 900 });
@@ -557,8 +557,13 @@ test('the ship lists stay where they are between modes, side by side, however lo
   const tops = () => topsOf(page, '#players .player > :last-child');
   const duel = await tops();
   expect(duel[0]).toBe(duel[1]);
-  await page.evaluate(() => window.starMelee.setMode('gauntlet'));
-  expect((await tops())[0]).toBe(duel[0]);
+  await page.evaluate(() => {
+    const g = window.starMelee;
+    g.setMode('gauntlet');
+    g.coop.setTogether(true);
+  });
+  const gauntlet = await tops();
+  expect(gauntlet[0]).toBe(gauntlet[1]);
   await meleeWithASecondPlayer(page);
   const melee = await tops();
   expect(new Set(melee).size, "level with the computers'").toBe(1);
@@ -590,12 +595,7 @@ test('a mode change leaves a list at its place, and somebody typing in their box
   expect(top).not.toBe('random');
   const find = page.getByLabel('Find a ship for player 1');
   await find.focus();
-  for (const press of [
-    '[data-mode="gauntlet"]',
-    '[data-mode="gauntlet"]',
-    '#players-switch button:text-is("Two")',
-    '[data-mode="melee"]',
-  ]) {
+  for (const press of ['[data-mode="gauntlet"]', '#btn-add-player', '[data-mode="melee"]']) {
     await page.locator(press).first().dispatchEvent('click'); // which leaves the focus alone, as an online host's change does
     await expect(find, press).toBeFocused();
     expect(await at(), press).toBe(top);

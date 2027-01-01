@@ -14,7 +14,7 @@ pressed, and came to the points it shows.
 | Its database, Cloudflare's D1 | `services/leaderboard/migrations/` |
 | The days of the daily run | `src/leaderboard/day.ts`, and in the game `src/leaderboard/daily.ts` |
 | The ships and fights it is drawn from | `services/leaderboard/roster.ts` |
-| Playing a run again | `src/leaderboard/gauntlet-replay.ts`, started by `tools/replay-run.ts` |
+| Playing a run again | `src/leaderboard/gauntlet-replay.ts`, and for two players `src/leaderboard/coop-replay.ts`, started by `tools/replay-run.ts` |
 | What GitHub's jobs do with the database and the replays | `tools/leaderboard.ts`, which reaches the database with `tools/cloudflare.ts` |
 | The words that no name may have | `src/leaderboard/rude-names.ts` |
 | Having Claude judge the names | `tools/leaderboard-names.ts`, with the prompt from `evals/judge.ts` |
@@ -83,10 +83,22 @@ was played on, as any other.
 A day begins at 05:00 UTC, midnight in Toronto (1 AM in summer). Daily runs are sent, checked and deleted like others, but have a `day`, and are not
 on the list of all runs. As everyone has the same seed, a daily run's `seed` is only a number that tells one try from another, and the same keys are taken once a day, also after that run was erased: their hash stays until the day goes. A release from before there were daily runs can't send one.
 
+## Runs of two
+
+Runs for two players have a list of their own (`/runs?players=2`), and a daily run of their own (`/runs/daily?players=2`, kept in the table `days_of_two`). They are sent, checked,
+named, kept and deleted as those of one are, in the same table, where `partner` has the second player's ship, choices and keys and `partner_result` what the replay made of them.
+
+- At one keyboard a run goes under one name. Online the host's browser sends it, with the guest's name as `beside`, and the run is listed as "Ann & Ben". Claude judges the two as one name.
+- The guest's browser gets the run's secret from the host as the run ends, so either player can rename or delete it. Only once it has said so does their name go on the
+  run: a guest who is gone by then has none on it. A host without a name can send the run later, and the guest's still goes along.
+- Each of them renames only their own part: the other's stays as the list has it. If Claude refuses the pair, whichever of them has the rude name has to change it.
+- Online the computers draw their chance apart from the fight's, so a run says if it was played there (`online`), and the replay does the same.
+- A release from before there were runs of two can't send one (`fileOf`, `tools/release-files.ts`).
+
 ## What is kept
 
 - **Daily runs**: today's and those of the six days before (`DAYS_KEPT`). Older ones are deleted every hour.
-- **Runs that passed their check**: the best 500 of each season, and the best 500 on its newest balance version. The others are deleted 30 days
+- **Runs that passed their check**: the best 500 of each season, and the best 500 on its newest balance version, each for one player and for two. The others are deleted 30 days
   after they were sent, once a day.
 - **Runs that failed it**: the newest 1,000.
 - **Deleted runs**: their ship and seed (below).

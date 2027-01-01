@@ -312,7 +312,7 @@ test("each day's list is kept apart, and the list of all runs reads no daily one
     [['Bo'], ['Ann'], ['Bo'], []],
   );
   const plan = async (sql: string) => (await s.query(`EXPLAIN QUERY PLAN ${sql}`)).map((r) => r.detail).join();
-  const shown = `SELECT id FROM runs WHERE status = 'shown' AND season = 1 AND day IS NULL`;
+  const shown = `SELECT id FROM runs WHERE status = 'shown' AND season = 1 AND day IS NULL AND partner IS NULL`;
   assert.match(
     await plan(`${shown} ORDER BY points DESC, id`),
     /USING .*INDEX runs_shown \(status=\? AND season=\?\)$/,
@@ -329,7 +329,7 @@ test("each day's list is kept apart, and the list of all runs reads no daily one
   assert.equal(
     (
       await s.query(
-        `SELECT COUNT(*) AS n FROM sqlite_master WHERE name LIKE 'runs_shown%' AND sql LIKE '%WHERE day IS NULL'`,
+        `SELECT COUNT(*) AS n FROM sqlite_master WHERE name LIKE 'runs_shown%' AND sql LIKE '%WHERE day IS NULL AND partner IS NULL'`,
       )
     )[0].n,
     2,

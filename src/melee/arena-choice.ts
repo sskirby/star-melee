@@ -16,6 +16,8 @@ export interface ArenaChoice {
   rule: string | null;
   /** The central body changes into another whenever a ship is lost, in a melee that the last one flying wins (src/sim/hazards/new-body.ts). Left out if it doesn't. */
   changing?: boolean;
+  /** In an online gauntlet: today's run (src/leaderboard/day.ts), rather than ships of the players' own. Left out if not, and never remembered. */
+  today?: boolean;
 }
 
 export const USUAL_ARENA: Readonly<ArenaChoice> = { hazards: 'normal', rule: null };
@@ -29,10 +31,11 @@ export function checkArena(v: unknown): ArenaChoice | null {
     hazards,
     rule = null,
     changing,
+    today,
   } = (typeof v === 'object' && v ? v : {}) as { [K in keyof ArenaChoice]?: unknown };
   const checked = isHazardLevel(hazards) ? hazards : checkCustom(hazards);
   return checked && (rule === null || (typeof rule === 'string' && rule.length <= LONGEST_ID))
-    ? { hazards: checked, rule, ...(changing === true && { changing }) }
+    ? { hazards: checked, rule, ...(changing === true && { changing }), ...(today === true && { today }) }
     : null;
 }
 

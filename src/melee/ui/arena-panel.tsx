@@ -2,7 +2,6 @@
 // over the menu from there: the special rules, and, behind Custom, each hazard on its own beside a little map of what is picked. (Online everyone sees the
 // same, and may look even if they may not change it.) What the choices do: src/melee/arena-choice.ts, src/sim/world/custom-hazards.ts.
 
-import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { FULL_TURN } from '../../maths/angles.ts';
 import { isCustom } from '../arena-choice.ts';
 import {
@@ -13,7 +12,8 @@ import {
   type CustomKey,
 } from '../../sim/world/custom-hazards.ts';
 import { HAZARD_LEVELS } from '../../sim/world/hazard-level.ts';
-import { Button, cx, Overlay, SwitchButton, SwitchRow } from '../../ui/kit/ui-kit.tsx';
+import { Button, cx, SwitchButton, SwitchRow } from '../../ui/kit/ui-kit.tsx';
+import { PanelBox } from '../../ui/kit/panel-box.tsx';
 import type { Game } from '../../app/main.ts';
 import { SURPRISE } from '../../config/reserved-ids.ts';
 
@@ -90,33 +90,6 @@ export function ArenaOptions({ g }: GameProps) {
         </Button>
       </SwitchRow>
     </>
-  );
-}
-
-/** A box over the menu with its title and Done, which has the focus. */
-function PanelBox({ g, id, title, children }: GameProps & { id: string; title: string; children: ReactNode }) {
-  const done = useRef<HTMLButtonElement>(null);
-  useLayoutEffect(() => {
-    done.current?.focus({ preventScroll: true });
-  }, []);
-  return (
-    <Overlay id={id} dim="dark" dense>
-      <section
-        role="dialog"
-        aria-label={title}
-        className="w-[900px] max-w-[calc(96*var(--vw))] shrink-0 rounded-xl border border-t-4 border-line border-t-gold bg-sheet/96 px-5.5 py-4 shadow-[0_8px_30px_rgb(0_0_0/0.6)] phone:px-3 phone:py-1.5"
-      >
-        <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 phone:mb-1.5 phone:gap-x-3">
-          <h2 className="m-0 text-2xl phone:text-lg">{title}</h2>
-          <div className="ml-auto flex items-center gap-4 phone:gap-3">
-            <Button id="btn-arena-done" ref={done} className="phone:py-1" onClick={() => g.openSidePage(null)}>
-              Done
-            </Button>
-          </div>
-        </div>
-        {children}
-      </section>
-    </Overlay>
   );
 }
 

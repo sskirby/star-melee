@@ -254,7 +254,7 @@ function otherOptions(game: MatchFlow): { [key: string]: Json } {
     changed.customHazards = Object.fromEntries(
       CUSTOM_KEYS.filter((k) => hazards[k] !== NORMAL_CUSTOM[k]).map((k) => [k, hazards[k]]),
     );
-  if (game.gauntlet.run && game.gauntlet.runOf) changed.dailyRun = true;
+  if ((game.gauntlet.run && game.gauntlet.runOf) || (game.coop.run && game.coop.runOf)) changed.dailyRun = true;
   if (own && !own.inTeams && own.crowd.some((p) => p.budget !== defaultBudget))
     changed.budgets = own.crowd.map((p) => p.budget);
   if (own?.inTeams && own.fleets.some((f) => f.extra)) changed.extraPoints = own.fleets.map((f) => f.extra);

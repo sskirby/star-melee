@@ -131,7 +131,7 @@ test('only a finished run of the game as released, with a win in it, can be sent
     { game } = p;
   assert.ok(game.gauntlet.toSend);
   const { release } = game,
-    sendable = () => game.gauntlet['sendable'](game.gauntlet.run!);
+    sendable = () => game.gauntlet['sentRun'](game.gauntlet.run!);
   game.release = { ...release, id: 'dev' };
   assert.equal(sendable(), null, 'nobody could tell what it was played on');
   game.release = { ...release, rules: 'other' };

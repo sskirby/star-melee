@@ -8,6 +8,8 @@ export interface Neighbour {
   place: number;
   name: string;
   ship: string;
+  /** Of a run of two: player 2's. */
+  partner?: string;
   points: number;
   mine: boolean;
 }
@@ -26,7 +28,7 @@ export type Standing =
  */
 export function standingOf(
   runs: readonly ShownRun[],
-  run: { ship: string; points: number },
+  run: { ship: string; partner?: string; points: number },
   daily: boolean,
   name: string,
 ): Standing {
@@ -42,10 +44,12 @@ export function standingOf(
   const above = others.filter((r) => r.points >= run.points).length,
     place = above + 1;
   if (place > LISTED) return { short: others[LISTED - 1].points + 1 - run.points };
+  const { ship, partner, points } = run;
   const row = (r: ShownRun, at: number): Neighbour => ({
     place: at,
     name: r.name,
     ship: r.ship,
+    ...(r.partner && { partner: r.partner.ship }),
     points: r.points,
     mine: false,
   });
@@ -53,7 +57,7 @@ export function standingOf(
     place,
     rows: [
       ...(above ? [row(others[above - 1], above)] : []),
-      { place, name, ship: run.ship, points: run.points, mine: true },
+      { place, name, ship, ...(partner && { partner }), points, mine: true },
       ...(others[above] && place < LISTED ? [row(others[above], place + 1)] : []),
     ],
   };

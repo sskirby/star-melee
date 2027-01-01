@@ -295,6 +295,12 @@ export class BareGame {
     return [...this.html('id="hud"').matchAll(/data-left="(\d+)"/g)].map(([, n]) => Number(n));
   }
 
+  /** This, with the gauntlet's leaderboard open over the menu. */
+  board(): this {
+    if (this.game.sidePage !== 'leaderboard') this.game.gauntlet.openBoard();
+    return this;
+  }
+
   /** Whether the element with this id is on the screen. */
   shows(id: string): boolean {
     return this.all(`id="${id}"`).length > 0;

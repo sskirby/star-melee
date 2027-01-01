@@ -80,7 +80,10 @@ async function player(sent = [1, 2], name = 'Juno', day?: number): Promise<BareG
 }
 /** The list, with this run's line open. */
 const list = ({ game: g }: BareGame, open?: number): string =>
-  htmlOf(open ? RunList<ShownRun> : SharedRuns, { g, className: '', runs, first: open, marked: () => true } as never);
+  htmlOf(
+    (open ? RunList : SharedRuns) as never,
+    { g, two: false, className: '', runs, first: open, marked: () => true } as never,
+  );
 const isMarked = (p: BareGame): boolean => list(p).includes('stand-in');
 const hasButton = (p: BareGame, id = 1): boolean => list(p, id).includes('btn-rename');
 /** They press the button of a run. */

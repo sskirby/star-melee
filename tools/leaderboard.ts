@@ -41,7 +41,7 @@ const OLD_RELEASE_DAYS = 7;
 const BREAKDOWNS = 3;
 /** How long it then waits for the next try, so that a passing trouble has passed, and the owner may have mended another. */
 const RETRY_MS = 60 * 60 * 1000;
-/** So many of the runs that failed are kept, the newest, to look at. By number, not age: at 100 KB for the largest that can be sent, junk then never fills the database (500 MB). */
+/** So many of the runs that failed are kept, the newest, to look at. By number, not age: at 200 KB for the largest that can be sent (one of two), junk then never fills the database (500 MB). */
 const KEEP_FAILED = 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -89,23 +89,26 @@ export async function take(query: Query, now: number, random = Math.random): Pro
   }
   const ids = batch.slice(0, AT_ONCE).map((r) => r.id as number);
   const rows = await query(
-    `UPDATE runs SET taken = 1 WHERE status = 'unchecked' AND id IN (SELECT value FROM json_each(?)) RETURNING id, release, ship, seed, picks, keys, points, sent_at, day`,
+    `UPDATE runs SET taken = 1 WHERE status = 'unchecked' AND id IN (SELECT value FROM json_each(?)) RETURNING id, release, ship, seed, picks, keys, points, sent_at, day, partner`,
     JSON.stringify(ids),
   );
-  const days = rows.some((r) => r.day !== null)
-    ? (await query('SELECT day, seed, ship, opponents FROM days')).map(
-        (d) => ({ ...d, opponents: JSON.parse(d.opponents as string) }) as unknown as DayRun,
-      )
-    : [];
+  const daysIn = async (table: string) =>
+    (await query(`SELECT * FROM ${table}`)).map(
+      (d) => ({ ...d, opponents: JSON.parse(d.opponents as string) }) as unknown as DayRun,
+    );
+  const daily = rows.filter((r) => r.day !== null),
+    days = daily.some((r) => r.partner === null) ? await daysIn('days') : [],
+    daysOfTwo = daily.some((r) => r.partner !== null) ? await daysIn('days_of_two') : [];
   return rows
     .sort((a, b) => (a.id as number) - (b.id as number))
     .map(
-      ({ sent_at, picks, day, ...r }) =>
+      ({ sent_at, picks, day, partner, ...r }) =>
         ({
           ...r,
           picks: JSON.parse(picks as string),
           sentAt: sent_at,
-          ...(day !== null && { day, of: days.find((d) => d.day === day) }),
+          ...(day !== null && { day, of: (partner === null ? days : daysOfTwo).find((d) => d.day === day) }),
+          ...(partner !== null && { partner: JSON.parse(partner as string) }),
         }) as unknown as Waiting,
     );
 }
@@ -138,15 +141,21 @@ export function readVerdicts(text: string): Checked[] {
     if ('late' in v) return { id: v.id, late: true };
     if ('problem' in v)
       return { id: v.id, problem: String(v.problem).slice(0, 300), ...('broken' in v ? { broken: true } : {}) };
-    const { season, points, won, of, upgrades, repairs } = v.played;
+    const { season, points, won, of, upgrades, repairs, partner } = v.played;
+    const names = (ids: unknown) => Array.isArray(ids) && ids.every((u) => typeof u === 'string');
     if (
       ![season, points, won, of, repairs].every(count) ||
-      !Array.isArray(upgrades) ||
-      !upgrades.every((u) => typeof u === 'string') ||
+      !names(upgrades) ||
+      (partner && !(typeof partner.ship === 'string' && names(partner.upgrades) && count(partner.repairs))) ||
       !(v.balance === null || count(v.balance))
     )
       throw new Error(`a verdict that makes no sense, on run ${v.id}`);
-    return { id: v.id, played: { season, points, won, of, upgrades, repairs }, balance: v.balance };
+    const theirs = partner && { ship: partner.ship, upgrades: partner.upgrades, repairs: partner.repairs };
+    return {
+      id: v.id,
+      played: { season, points, won, of, upgrades, repairs, ...(theirs && { partner: theirs }) },
+      balance: v.balance,
+    };
   });
 }
 
@@ -181,10 +190,10 @@ export async function save(query: Query, verdicts: Checked[], now = Date.now()):
       );
       continue;
     }
-    const { season, points, won, of, upgrades, repairs } = v.played;
+    const { season, points, won, of, upgrades, repairs, partner } = v.played;
     await query(
       `UPDATE runs SET status = CASE WHEN points = ? THEN 'shown' ELSE 'failed' END, problem = CASE WHEN points = ? THEN NULL ELSE 'said ' || points || ' points' END,
-        points = ?, season = ?, won = ?, of = ?, upgrades = ?, repairs = ?, balance = ?, checked_at = ? WHERE id = ? AND status = 'unchecked'`,
+        points = ?, season = ?, won = ?, of = ?, upgrades = ?, repairs = ?, partner_result = ?, balance = ?, checked_at = ? WHERE id = ? AND status = 'unchecked'`,
       points,
       points,
       points,
@@ -193,6 +202,7 @@ export async function save(query: Query, verdicts: Checked[], now = Date.now()):
       of,
       JSON.stringify(upgrades),
       repairs,
+      partner ? JSON.stringify(partner) : null,
       v.balance,
       now,
       v.id,
@@ -304,6 +314,8 @@ export function check(
     // (Such a release would take no notice of the day, and play whatever the sender chose.)
     if (run.day !== undefined && !fileOf(game, 'day'))
       return { id, problem: 'a release from before there were daily runs' };
+    // (Such a release would play only the first ship's keys, as those of a run for one.)
+    if (run.partner && !fileOf(game, 'two')) return { id, problem: 'a release from before runs of two were taken' };
     const played = spawnSync(process.execPath, [path.join(import.meta.dirname, 'replay-run.ts'), game], {
       input: JSON.stringify({ ...run, of }),
       encoding: 'utf8',

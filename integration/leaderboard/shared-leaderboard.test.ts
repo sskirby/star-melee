@@ -357,7 +357,11 @@ test("the list is loaded when it is looked at, and stays if it can't be loaded a
 async function sharedList() {
   const { game } = await openGame(),
     { SharedRuns } = await import('../../src/gauntlet/ui/gauntlet-ui.tsx');
-  return { game, board: game.gauntlet.leaderboard, html: () => htmlOf(SharedRuns, { g: game, className: '' }) };
+  return {
+    game,
+    board: game.gauntlet.leaderboard,
+    html: () => htmlOf(SharedRuns, { g: game, two: false, className: '' }),
+  };
 }
 const items = (html: string) => [...html.matchAll(/<li.*?<\/li>/gs)].map(([li]) => li);
 const own = (html: string) => items(html).map((li) => li.includes('aria-current'));
@@ -597,7 +601,7 @@ test('a page that has no means to work out marks, as one not served securely, st
   } finally {
     Object.defineProperty(crypto, 'subtle', { value: subtle, configurable: true });
   }
-  assert.deepEqual([board.runs, board.down, board.mine.size], [[RUN], false, 0]);
+  assert.deepEqual([board.runs, board.down, board.isMine({ mark: RUN.mark })], [[RUN], false, false]);
 });
 
 /** A list with runs on several balance versions, in a copy of the game on version 4. */
