@@ -112,7 +112,7 @@ function ModeOptions({ g, open }: GameProps & { open: boolean }) {
         '[&_[role=group]>span]:w-13 [&_button]:min-w-0 [&_button]:px-1 [&_button]:py-1.5 [&_button]:text-sm',
       )}
     >
-      <Options g={g} about={<p className="about m-0 text-xs text-pretty opacity-80">{intro(g)}</p>} />
+      <Options g={g} about={<p className="about m-0 text-xs text-pretty opacity-70">{intro(g)}</p>} />
     </div>
   );
 }

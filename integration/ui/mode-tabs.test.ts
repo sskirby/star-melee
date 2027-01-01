@@ -136,6 +136,18 @@ test('the options of a duel say what it is about, as another pick of sides chang
   (await open()).assertSays('mode-options', 'One ship each');
 });
 
+for (const [what, together, says] of [
+  ['one', false, 'Cross a map'],
+  ['two', true, 'Two players side by side'],
+] as const)
+  test(`the options of a gauntlet for ${what} say what it is about, under the number of players`, async () => {
+    const p = await openGame();
+    p.game.setMode('gauntlet');
+    p.game.coop.setTogether(together);
+    p.game.showOptions(true);
+    p.assertSays('mode-options', 'Players', says);
+  });
+
 /** The sides whose button is pressed, of all there are. */
 const sidesShown = (p: BareGame) =>
   p.all('data-sides').map((b) => (b.includes('aria-pressed="true"') ? `(${words(b)})` : words(b)));
