@@ -1,4 +1,4 @@
-// Arenas with rocks, for the tests of them.
+// Arenas with asteroids, for the tests of them.
 import assert from 'node:assert/strict';
 import { Fight } from '../../../../src/sim/fight.ts';
 import type { Asteroid } from '../../../../src/sim/world/entities.ts';
@@ -63,5 +63,5 @@ export function showered(seed: number, options: Parameters<typeof field>[2] = {}
   return { w, heading: f.heading, offCourse };
 }
 
-/** Whether a rock is out of sight of both ships on every screen shape. */
+/** Whether an asteroid is out of sight of both ships on every screen shape. */
 export const unseen = (w: Fight, a: Asteroid): boolean => outOfSight(w.arena, w.sight, a);

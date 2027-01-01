@@ -16,7 +16,7 @@ import {
   eventsOf,
   useAgain,
   stillShot,
-  stillRock,
+  stillAsteroid,
   steps,
 } from '../arena.ts';
 import { shotOf } from '../projectile/projectile.set-up.ts';
@@ -45,14 +45,14 @@ const chargedAndHeld = () => {
   holds(3);
   return { ...one, energy };
 };
-/** The same, then let go with a rock between it and the enemy. */
-const letGoAtRock = () => {
+/** The same, then let go with an asteroid between it and the enemy. */
+const letGoAtAsteroid = () => {
   const one = chargedAndHeld(),
     { w, s } = one;
-  const rock = stillRock(w, 125, s.y, 15),
-    { hp } = rock;
+  const asteroid = stillAsteroid(w, 125, s.y, 15),
+    { hp } = asteroid;
   w.step([{}]);
-  return { ...one, rock, hp };
+  return { ...one, rock: asteroid, hp };
 };
 
 test('a lance takes half a second to charge, and then waits for as long as its key is held', () => {
@@ -70,14 +70,14 @@ test('holding a charged lance costs nothing more', () => {
 });
 
 test('a charged lance fires once when its key is let go', () => {
-  const { w, s, lances } = letGoAtRock();
+  const { w, s, lances } = letGoAtAsteroid();
   assert.deepEqual([s.charging, lances()], [null, 1]);
   run(w, 1);
   assert.equal(lances(), 1);
 });
 
 test('a lance fires through everything in its way', () => {
-  const { t, rock, hp } = letGoAtRock();
+  const { t, rock, hp } = letGoAtAsteroid();
   assert.ok(crewLost(t) > 0 && rock.hp < hp, 'both hit');
 });
 
@@ -439,13 +439,13 @@ function twoGlows() {
       seated(['veiled_crescent', 'veiled_crescent', 'starwing_brawler'].map(byId), { sides: [0, 1, 2] }),
       { seed: 2 },
     ),
-    [a, b, foe] = w.ships;
+    [a, b, enemy] = w.ships;
   put(a, -60, 900, { angle: radians(0) });
   put(b, 60, 900, { angle: toRadians(degrees(180)) });
-  put(foe, 0, -900);
+  put(enemy, 0, -900);
   run(w, 0.6, BOTH_HELD);
   a.energy = b.energy = 20;
-  return { w, a, b, foe };
+  return { w, a, b, foe: enemy };
 }
 
 test('two glows of different sides that touch the same shot both pay for it', () => {
@@ -488,18 +488,18 @@ function lanceAtTheEdge() {
       seated(['veiled_crescent', 'nova_ascendant', 'iron_swarm'].map(byId), { sides: [0, 0, 1] }),
       { seed: 2 },
     ),
-    [s, ally, foe] = w.ships;
+    [s, ally, enemy] = w.ships;
   const edge = weightless.arena.width / 2;
   put(s, edge - 45, 900, { angle: radians(0) });
   put(ally, 0, -900);
-  put(foe, 300, -900);
+  put(enemy, 300, -900);
   run(w, 0.6, [HELD]);
   const acrossTheEdge = (owner: Ship, ab: ProjectileAbility) => {
     stillShot(w, owner, { x: -edge + 10, y: 900 }, ab);
     w.step([HELD]);
     return { left: w.projectiles.length, hurt: s.crewMax - s.crew };
   };
-  return { ally, foe, acrossTheEdge };
+  return { ally, foe: enemy, acrossTheEdge };
 }
 
 test('the glow of a lance spares what an ally launched', () => {

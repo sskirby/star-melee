@@ -1,6 +1,6 @@
 // What the tests of the computer pilot share: a position that holds still, which the pilot is asked once what it would do,
 // ways to change that position, and a row of a table of decisions.
-import { byId, put, still, stillRock, withAbility } from '../sim/arena.ts';
+import { byId, put, still, stillAsteroid, withAbility } from '../sim/arena.ts';
 import { degrees, fromDegrees, radians } from '../../../src/maths/angles.ts';
 import { Fight } from '../../../src/sim/fight.ts';
 import { type Projectile, type Ship } from '../../../src/sim/world/world.ts';
@@ -266,7 +266,7 @@ export const rockInTheWay =
   (ahead: number): Setup =>
   ({ w, s }) => {
     s.vx = 200;
-    stillRock(w, s.x + ahead, s.y, 20);
+    stillAsteroid(w, s.x + ahead, s.y, 20);
   };
 
 export interface Row {
@@ -333,7 +333,7 @@ export function crystalShortOfEnemyBy(gap: number): Setup {
 /** A rock hanging this far from us, so far round from our nose. */
 export function rockAt(distance: number, degreesOff = 0): Setup {
   return ({ w, s }) => {
-    w.arena.placeFrom(stillRock(w, 0, 0, 20), s, fromDegrees(degreesOff), distance);
+    w.arena.placeFrom(stillAsteroid(w, 0, 0, 20), s, fromDegrees(degreesOff), distance);
   };
 }
 

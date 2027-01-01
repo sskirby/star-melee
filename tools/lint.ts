@@ -2,7 +2,8 @@
 // Finds maths and colours written out by hand where the game has a name for them, which a type check can't see: a full turn, degrees
 // converted, a speed, a ramp, a colour in a class name. And tests that wait for time to pass, which fail or prove nothing on a busy machine,
 // files of src/ that import from a higher layer (LAYERS), tests that import what they may not ("Where tests go" in CLAUDE.md), and unit tests that
-// aren't named after a file. And files that are too long, and what Biome's linter finds (tools/biome.ts).
+// aren't named after a file. And files that are too long, words that have given way to another (tools/retired-words.ts),
+// and what Biome's linter finds (tools/biome.ts).
 // CI runs it. RULES below is the list.
 //
 //   node tools/lint.ts                  # everything
@@ -28,6 +29,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { parseSync } from 'vite';
 import { biomeFaults } from './biome.ts';
+import { retiredWordsIn } from './retired-words.ts';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 
@@ -133,6 +135,7 @@ export const RULES = {
   'test-name':
     'put a unit test at the path of the file it is about, with its subject after a dot if it has several: unit/src/sim/claw/claw.test.ts or claw.chain.test.ts for src/sim/claw/claw.ts',
   'long-file': `split it by subject: a file has at most ${MOST_LINES} lines`,
+  'retired-word': 'write the word that took its place (.claude/rules/words.md)',
   color:
     'name the colour in theme.css (or tools.css, if only the pages in src/pages/tools/ use it), and write that: text-gold, or var(--color-gold) inside brackets',
 } as const;
@@ -152,6 +155,8 @@ interface Finding {
   start: number;
   end: number;
   fix?: Fix;
+  /** What to do, if it isn't the same whenever this rule is broken. */
+  message?: string;
 }
 export interface Fault {
   rule: Rule | 'lint-ok';
@@ -641,6 +646,12 @@ function findings(file: string, source: string, colors: Map<string, string>, pro
   return found;
 }
 
+function retired(file: string, program: Node, comments: Comments): Finding[] {
+  const nodes: Node[] = [];
+  walk(program, (n) => nodes.push(n));
+  return retiredWordsIn(file, nodes, comments).map((use) => ({ rule: 'retired-word', ...use }));
+}
+
 // ---- A file as a whole ----
 
 /** The names that a file gives to things of its own, for which a helper of that name can't be used there. */
@@ -780,16 +791,16 @@ export function lint(file: string, source: string, colors: Map<string, string>):
   });
 
   const allowed = allowancesIn(source, comments, lines);
-  const found = findings(file, source, colors, program),
+  const found = [...findings(file, source, colors, program), ...(program ? retired(file, program, comments) : [])],
     excused = excusedBy(found, allowed, lines);
   const faults = found
     .filter((f) => !excused.has(f))
-    .map(({ rule, start, fix }) => {
+    .map(({ rule, start, fix, message }) => {
       const safe =
         fix &&
         !comments.some((c) => c.start < fix.end && c.end > fix.start) &&
         (!program || canImport(file, program, fix.imports));
-      return fault(rule, start, RULES[rule], safe ? fix : undefined);
+      return fault(rule, start, message ?? RULES[rule], safe ? fix : undefined);
     });
   for (const a of allowed) {
     const wrong = wrongWith(a);

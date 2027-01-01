@@ -6,7 +6,7 @@ import { markHue, markSpot, markSpots, type Sides } from '../../../src/render/ro
 import { incoming } from '../../../src/sim/missions/ward.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { readJson, near } from '../../support/helpers.ts';
-import { fight, rockAt } from '../sim/missions/ward.set-up.ts';
+import { fight, asteroidAt } from '../sim/missions/ward.set-up.ts';
 
 const loaded = loadConfig(readJson),
   campaign = campaignRules(loaded),
@@ -21,7 +21,7 @@ function marked() {
   const w = fight({ change: NO_ROCKS }),
     { arena } = w,
     [e] = w.wards,
-    a = rockAt(w, 1000),
+    a = asteroidAt(w, 1000),
     [one] = incoming(w),
     view = (h: number, x = e.x, y = e.y) => ({ x, y, h });
   const spot = (h: number, taken: Box[] = []) => markSpot(arena, view(h), one, { ...WINDOW, taken })!;
@@ -73,7 +73,7 @@ test('the mark of a rock turns redder as its time runs out', () => {
 function screen() {
   const w = fight({ change: NO_ROCKS }),
     { arena } = w,
-    rock = rockAt(w, 1000);
+    rock = asteroidAt(w, 1000);
   const view = { x: 0, y: 0, h: 900 },
     at = (x: number, y: number) => ({ x: x - 800, y: 450 - y });
   const mark = (points: [number, number][], taken: Box[] = [], sides?: Sides) =>
@@ -180,7 +180,7 @@ test('the seconds go only so far from the rock', () => {
 function together(...paths: [number, number][][]) {
   const w = fight({ change: NO_ROCKS }),
     rocks = paths.map((path) => ({
-      asteroid: rockAt(w, 1000),
+      asteroid: asteroidAt(w, 1000),
       seconds: 5,
       path: path.map(([x, y]) => ({ x: x - 800, y: 450 - y })),
     }));

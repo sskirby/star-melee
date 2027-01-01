@@ -1,9 +1,9 @@
-// Point-defense lasers: they aim themselves at enemy shots, rocks and ships in range, every one at once.
+// Point-defense lasers: they aim themselves at enemy shots, asteroids and ships in range, every one at once.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ability, near } from '../../../support/helpers.ts';
-import { weightless, byId, duel, run, withAbility, put, crewLost, stillShot, stillRock } from '../arena.ts';
+import { weightless, byId, duel, run, withAbility, put, crewLost, stillShot, stillAsteroid } from '../arena.ts';
 import { holoField, shotOf } from '../projectile/projectile.set-up.ts';
 import type { Fight } from '../../../../src/sim/fight.ts';
 import type { Ship } from '../../../../src/sim/world/world.ts';
@@ -113,64 +113,64 @@ test('with no shots in range, point defense fires one laser, at a ship', () => {
   assert.equal(crewLost(t), 1);
 });
 
-/** Rocks at rest at these places from the ship, each given as x, y and a radius (12 if left out). */
-const rocksAt = (w: Fight, s: Ship, places: number[][]) =>
-  places.map(([x, y, r = 12]) => stillRock(w, s.x + x, s.y + y, r));
+/** Asteroids at rest at these places from the ship, each given as x, y and a radius (12 if left out). */
+const asteroidsAt = (w: Fight, s: Ship, places: number[][]) =>
+  places.map(([x, y, r = 12]) => stillAsteroid(w, s.x + x, s.y + y, r));
 
-/** Point defense among two rocks in range and one beyond it, with a shot, a ship or nothing else there. */
-function amongRocks(foe: 'shot' | 'ship' | 'nothing') {
-  const one = underFire(foe === 'shot' ? [{ x: 0, y: -150 }] : []),
+/** Point defense among two asteroids in range and one beyond it, with a shot, a ship or nothing else there. */
+function amongAsteroids(enemy: 'shot' | 'ship' | 'nothing') {
+  const one = underFire(enemy === 'shot' ? [{ x: 0, y: -150 }] : []),
     { w, s, t, fire } = one;
-  if (foe === 'ship') put(t, s.x, s.y - 200);
-  const rocks = rocksAt(w, s, [
+  if (enemy === 'ship') put(t, s.x, s.y - 200);
+  const asteroids = asteroidsAt(w, s, [
     [150, 0],
     [0, 200],
     [600, 0],
   ]);
-  return { ...one, rocks, lasers: fire() };
+  return { ...one, rocks: asteroids, lasers: fire() };
 }
 const BESIDES = [
   ['shot', 'a shot', 3],
   ['ship', 'a ship', 3],
   ['nothing', 'nothing else', 2],
 ] as const;
-for (const [foe, what, count] of BESIDES) {
+for (const [enemy, what, count] of BESIDES) {
   test(`point-defense lasers fire at every asteroid in range, with ${what} there`, () => {
-    const { t, rocks, lasers } = amongRocks(foe);
+    const { t, rocks, lasers } = amongAsteroids(enemy);
     assert.equal(lasers, count);
     assert.deepEqual(
       rocks.map((a) => a.alive),
       [false, false, true],
     );
-    assert.equal(crewLost(t), foe === 'ship' ? 1 : 0);
+    assert.equal(crewLost(t), enemy === 'ship' ? 1 : 0);
   });
 }
 
 test('point-defense lasers that fire at asteroids still shoot down a shot', () => {
-  assert.deepEqual(standing(amongRocks('shot').bolts), [false]);
+  assert.deepEqual(standing(amongAsteroids('shot').bolts), [false]);
 });
 
 test('all the point-defense lasers of one press cost the price of one', () => {
-  for (const [foe] of BESIDES) near(amongRocks(foe).spent(), cost, 0.1, `${foe}: energy`);
+  for (const [enemy] of BESIDES) near(amongAsteroids(enemy).spent(), cost, 0.1, `${enemy}: energy`);
 });
 
 test('a big asteroid takes several presses of point defense, however many lasers it stops', () => {
   const { w, s, fire } = underFire([{ x: 250, y: 0 }]),
-    [big] = rocksAt(w, s, [[150, 0, 34]]);
+    [big] = asteroidsAt(w, s, [[150, 0, 34]]);
   assert.equal(fire(), 2);
   assert.equal(big.hp, big.maxHp - 1);
 });
 
 test('point-defense lasers without the setting for it fire at no asteroid', () => {
   const plain = underFire([], { everyAsteroid: false });
-  rocksAt(plain.w, plain.s, [[150, 0]]);
+  asteroidsAt(plain.w, plain.s, [[150, 0]]);
   assert.equal(plain.fire(), 0);
 });
 
 test("point-defense lasers don't fire at an asteroid that nothing can hit yet", () => {
   const { w, s, fire, spent } = underFire([]),
-    [rock] = rocksAt(w, s, [[150, 0]]);
-  rock.presence = 0.1;
+    [asteroid] = asteroidsAt(w, s, [[150, 0]]);
+  asteroid.presence = 0.1;
   assert.equal(fire(), 0);
   assert.ok(spent() <= 0);
 });
@@ -178,29 +178,29 @@ test("point-defense lasers don't fire at an asteroid that nothing can hit yet", 
 test("point-defense lasers don't take an asteroid whose middle the central body hides", () => {
   const { w, s } = underFire([]),
     body = w.centralBody;
-  const [rock] = rocksAt(w, s, [[150, 0]]);
-  /** The rocks that lasers of a long range would take. */
-  const rocks = () =>
+  const [asteroid] = asteroidsAt(w, s, [[150, 0]]);
+  /** The asteroids that lasers of a long range would take. */
+  const asteroids = () =>
     w.autoTargets(s, { ...ability(s.cfg, 'primary', 'beam'), range: 1000 }).filter((t) => t.kind === 'asteroid');
   w.arena.place(s, body.x - body.r - s.r - 10, body.y);
-  w.arena.place(rock, body.x + body.r + 13, body.y);
-  assert.deepEqual(rocks(), []);
+  w.arena.place(asteroid, body.x + body.r + 13, body.y);
+  assert.deepEqual(asteroids(), []);
   // One that shows past its edge, but whose middle, where the laser goes, does not.
-  w.arena.place(rock, body.x, body.y + body.r + 5);
+  w.arena.place(asteroid, body.x, body.y + body.r + 5);
   w.arena.place(s, body.x - body.r - s.r - 60, body.y);
-  assert.deepEqual(rocks(), []);
-  w.arena.place(rock, s.x - 150, s.y);
-  assert.deepEqual(rocks(), [rock]);
+  assert.deepEqual(asteroids(), []);
+  w.arena.place(asteroid, s.x - 150, s.y);
+  assert.deepEqual(asteroids(), [asteroid]);
 });
 
 for (const [what, mine] of [
-  ['leave alone a rock on a claw of their own side', true],
-  ["fire at a rock on an enemy's claw", false],
+  ['leave alone an asteroid on a claw of their own side', true],
+  ["fire at an asteroid on an enemy's claw", false],
 ] as const) {
   test(`point-defense lasers ${what}`, () => {
     const { w, s, t } = underFire([]);
-    const [rock] = rocksAt(w, s, [[150, 0]]);
-    rock.held = { side: (mine ? s : t).side } as Asteroid['held'];
-    assert.deepEqual(w.autoTargets(s, ability(s.cfg, 'primary', 'beam')), mine ? [] : [rock]);
+    const [asteroid] = asteroidsAt(w, s, [[150, 0]]);
+    asteroid.held = { side: (mine ? s : t).side } as Asteroid['held'];
+    assert.deepEqual(w.autoTargets(s, ability(s.cfg, 'primary', 'beam')), mine ? [] : [asteroid]);
   });
 }

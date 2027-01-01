@@ -10,7 +10,7 @@ import { loadConfig } from '../../../src/config/config.ts';
 import type { CampaignStep } from '../../../src/config/types.ts';
 import { byId, until } from '../sim/arena.ts';
 import { readJson } from '../../support/helpers.ts';
-import { fight, rockAt } from '../sim/missions/ward.set-up.ts';
+import { fight, asteroidAt } from '../sim/missions/ward.set-up.ts';
 import { atIt } from './ward.set-up.ts';
 import { endFight } from './fight-result.set-up.ts';
 import { reload } from './state.set-up.ts';
@@ -44,7 +44,7 @@ test('when its drive is ready it jumps away and the fight is won, also with nobo
 
 test('if it is destroyed the fight is lost, though our ships are there and the time runs out during the end', () => {
   const w = fight({ change: { ...NO_ROCKS, hp: 10 }, seconds: 2.6 });
-  rockAt(w, 500, 200);
+  asteroidAt(w, 500, 200);
   until(w, () => !w.wards.length);
   assert.ok(wardLost(w));
   assert.deepEqual(incoming(w), []);

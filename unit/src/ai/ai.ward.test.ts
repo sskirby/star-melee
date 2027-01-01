@@ -9,7 +9,7 @@ import type { Input } from '../../../src/config/types.ts';
 import type { Fight } from '../../../src/sim/fight.ts';
 import { byId } from '../sim/arena.ts';
 import { readJson } from '../../support/helpers.ts';
-import { fight, rockAt } from '../sim/missions/ward.set-up.ts';
+import { fight, asteroidAt } from '../sim/missions/ward.set-up.ts';
 
 const loaded = loadConfig(readJson),
   campaign = campaignRules(loaded),
@@ -56,7 +56,7 @@ test('a pilot whose lasers aim themselves fires them at a rock on its way to the
     [s] = w.ships,
     [e] = w.wards,
     pilot = new AIPilot(w, s);
-  const rock = rockAt(w, 500, 60),
+  const rock = asteroidAt(w, 500, 60),
     hp = rock.hp;
   // (Beside the rock's path and at rest, so that it is no danger to the pilot itself.)
   const out = w.arena.bearing(w.centralBody, e),
@@ -80,8 +80,8 @@ test('two pilots go for two rocks', () => {
   const { w, e, a, b, p, q, out } = pairOfGuards();
   Object.assign(a, w.arena.pointFrom(e, out, 300));
   Object.assign(b, w.arena.pointFrom(e, out, 1100));
-  const near = rockAt(w, 600),
-    far = rockAt(w, 1300);
+  const near = asteroidAt(w, 600),
+    far = asteroidAt(w, 1300);
   assert.deepEqual([p.rockToStop()!.id, q.rockToStop()!.id], [near.id, far.id]);
   near.alive = far.alive = false;
   assert.equal(p.rockToStop(), null);
@@ -98,7 +98,7 @@ test('a pilot with no rock to go for comes back to the ship', () => {
 test('pilots treat a rock as a thing to shoot, not as a crew to trick', () => {
   const w = fight({ change: NO_ROCKS }),
     pilot = new AIPilot(w, w.ships[0], 'normal');
-  rockAt(w, 500);
+  asteroidAt(w, 500);
   assert.ok(pilot.isTransport(pilot.rockToStop()!));
   assert.ok(!pilot.isTransport(w.ships[0]));
 });

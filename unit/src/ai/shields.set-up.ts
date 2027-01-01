@@ -18,7 +18,7 @@ import {
 import { type Projectile } from '../../../src/sim/world/world.ts';
 import { degrees, fromDegrees, radians, turned } from '../../../src/maths/angles.ts';
 import { ability } from '../../support/helpers.ts';
-import { byId, put, stillRock, withAbility } from '../sim/arena.ts';
+import { byId, put, stillAsteroid, withAbility } from '../sim/arena.ts';
 import { spawnProjectile } from '../../../src/sim/projectile/projectile.ts';
 
 const enemyEnergy =
@@ -123,7 +123,7 @@ function enemyCharging(left: number): Setup {
 /** A Psion Arbiter 250 to our right, its nose 60 degrees off us, and an asteroid this far ahead of it (at 180, 223 from us), with this many more in a row beside that one, as far from us. */
 function lightningAt(distance: number, more = 0): Setup {
   return both(beamBears(180 - 60, 'psion_arbiter', 250), ({ w, s, t }) => {
-    const rock = () => stillRock(w, 0, 0, 20),
+    const rock = () => stillAsteroid(w, 0, 0, 20),
       first = rock();
     w.arena.placeFrom(first, t, fromDegrees(180 - 60), distance);
     for (let i = 1; i <= more; i++)
@@ -150,7 +150,7 @@ function lightningForRocks(...distances: number[]): Setup {
       range: 400,
       chain: { jumps: 1, range: 140 },
     });
-    for (const d of distances) w.arena.placeFrom(stillRock(w, 0, 0, 20), t, fromDegrees(180), d);
+    for (const d of distances) w.arena.placeFrom(stillAsteroid(w, 0, 0, 20), t, fromDegrees(180), d);
   };
 }
 

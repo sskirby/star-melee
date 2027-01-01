@@ -16,7 +16,7 @@ import {
   type Scene,
   type Setup,
 } from './ai.set-up.ts';
-import { byId, stillRock, withAbility } from '../sim/arena.ts';
+import { byId, stillAsteroid, withAbility } from '../sim/arena.ts';
 import { fromDegrees } from '../../../src/maths/angles.ts';
 
 /** What makes a shot a bomb with a wide blast. */
@@ -25,7 +25,7 @@ const NOVA: Partial<Projectile> = { explode: { radius: 240, damage: 9, push: 0 }
 /** We drift at an asteroid close ahead, with the enemy far behind us. */
 function rockAhead({ w, s, t }: Scene): void {
   s.vx = 200;
-  stillRock(w, s.x + 110, s.y, 20);
+  stillAsteroid(w, s.x + 110, s.y, 20);
   t.x = s.x - 700;
 }
 

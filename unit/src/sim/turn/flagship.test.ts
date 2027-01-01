@@ -360,17 +360,17 @@ test('it keeps all of its hull off the planet', () => {
   assert.ok(b.vx > 0, 'it bounced');
 });
 
-test('it smashes rocks without a scratch', () => {
+test('it smashes asteroids without a scratch', () => {
   const w = new Fight(
       { ...weightless, asteroids: { ...weightless.asteroids, count: [1, 1] } },
       seated([byId('iron_swarm'), shipped], { sides: [0, 1] }),
       { seed: 2 },
     ),
     [, b] = w.ships,
-    [rock] = w.asteroids;
+    [asteroid] = w.asteroids;
   w.step([{}]);
   put(b, 600, 0, { invuln: 0, shield: 0 });
-  put(rock, 600, b.r + rock.r - 1, { vy: -300 });
+  put(asteroid, 600, b.r + asteroid.r - 1, { vy: -300 });
   w.step([{}]);
   assert.equal(crewLost(b), 0);
 });
@@ -740,7 +740,7 @@ for (const name of ['nose', 'hangar', 'port', 'starboard', 'engines'] as const) 
   });
 }
 
-test('a rock that hits a drone on one of its parts destroys the drone', () => {
+test('an asteroid that hits a drone on one of its parts destroys the drone', () => {
   const { w, s, b, part } = facing({ mine: byId('ravager_hulk') }),
     nose = part('nose');
   standStill(w, 0.1);
@@ -748,7 +748,7 @@ test('a rock that hits a drone on one of its parts destroys the drone', () => {
   Object.assign(d, { x: nose.x, y: nose.y + nose.r });
   w.collide();
   assert.equal(d.attached, b);
-  s.x = nose.x + 900; // (out of the rock's way)
+  s.x = nose.x + 900; // (out of the asteroid's way)
   w.step([{}]);
   w.asteroids = [];
   w.spawnAsteroid({ x: nose.x, y: nose.y + nose.r + 28, vx: 0, vy: -400, r: 30 });
@@ -803,12 +803,12 @@ for (const kind of ['leech', 'boarder', 'limpet'] as const) {
     lose('nose');
     assert.ok(holdsOn() && touchesHull(w, b, place()));
   });
-  test(`a rock can hit a ${kind} whose part was shot off`, () => {
+  test(`an asteroid can hit a ${kind} whose part was shot off`, () => {
     const { w, s, part, holdsOn, lose } = latchedAt(kind, noseTip, 0),
       hangar = part('hangar');
     lose('nose');
     standStill(w, w.dt);
-    s.x = hangar.x + 900; // (out of the rock's way)
+    s.x = hangar.x + 900; // (out of the asteroid's way)
     w.asteroids = [];
     w.spawnAsteroid({ x: hangar.x + hangar.r + 10, y: hangar.y, vx: -400, vy: 0, r: 12 });
     w.collide();

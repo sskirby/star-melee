@@ -217,15 +217,15 @@ function lostBeyond(hp: number): number {
   const w = standing([byId('formic_breaker'), byId('basilica_dreadnought')], hp);
   run(w, 2);
   const [t] = w.transports,
-    [me, foe] = w.ships,
+    [me, enemy] = w.ships,
     away = Math.sign(t.y);
   w.useAbility(me, 'secondary');
   const [bomb] = w.projectiles,
     { radius } = bomb.explode!;
   put(bomb, t.x, t.y + away * (radius + t.r - 5));
-  Object.assign(foe, { x: t.x, y: t.y - away * radius });
+  Object.assign(enemy, { x: t.x, y: t.y - away * radius });
   together(w, () => goOff(w, bomb));
-  return crewLost(foe);
+  return crewLost(enemy);
 }
 
 test('a chain reaction goes on from a transport that it stops', () => {
@@ -235,14 +235,14 @@ test('a chain reaction goes on from a transport that it stops', () => {
 
 test("homing shots go for the nearest of the enemy's ships and transports", () => {
   const w = firstIn(1),
-    [me, , foe] = w.ships,
+    [me, , enemy] = w.ships,
     [t] = w.transports;
   w.arena.place(me, t.x, t.y - 300);
-  w.arena.place(foe, t.x, t.y + 300);
+  w.arena.place(enemy, t.x, t.y + 300);
   assert.equal(w.lureOf(me), t);
-  assert.equal(w.lureOf(foe)?.kind, 'ship', "but not its own side's");
-  w.arena.place(foe, t.x, t.y - 400);
-  assert.equal(w.lureOf(me), foe);
+  assert.equal(w.lureOf(enemy)?.kind, 'ship', "but not its own side's");
+  w.arena.place(enemy, t.x, t.y - 400);
+  assert.equal(w.lureOf(me), enemy);
 });
 
 /** The escort of a convoy was beaten after a second, and there has been time for the fight to end. */

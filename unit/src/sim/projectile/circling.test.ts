@@ -290,7 +290,7 @@ test('a knife missile with no lifetime has none again once an effector turns it 
   assert.equal(knife.lifetime, 0);
 });
 
-/** Puts a rock, or a missile or a mine of the enemy's that can be shot down, where the knife is. */
+/** Puts an asteroid, or a missile or a mine of the enemy's that can be shot down, where the knife is. */
 function putInWay(w: Fight, enemy: Ship, knife: Projectile, what: 'rock' | 'missile' | 'mine'): Asteroid | Projectile {
   const at = { x: knife.x, y: knife.y, vx: 0, vy: 0 };
   if (what === 'rock') return w.spawnAsteroid({ ...at, r: 34 });

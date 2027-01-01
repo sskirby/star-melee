@@ -2048,7 +2048,8 @@ function readState(
   } // (it is no JSON, or something is missing in it)
 }
 
-/** A campaign as releases kept it that called its fights battles. */
+/** A campaign as older releases kept it, with other names for its fight and its count of them. */
+// lint-ok retired-word: as it was saved
 type WithBattles = Omit<CampaignState, 'fight' | 'fights'> & { battle: CampaignState['fight']; battles: number };
 
 /** A campaign kept by any release, with its fight and its count of them under the names of now. */

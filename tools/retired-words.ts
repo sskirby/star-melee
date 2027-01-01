@@ -1,0 +1,115 @@
+// Words that have given way to another for the same thing (.claude/rules/words.md), where tools/lint.ts finds them again:
+// in the names that a file declares, in its comments, and in its texts of more than one word.
+//
+// To retire a word: rename what has it, and add a line to RETIRED and its case to unit/tools/retired-words.test.ts. Only one that hardly ever
+// means something else there: "turn" has too many uses.
+
+interface Retired {
+  word: string;
+  /** What to write instead. */
+  now: string;
+  where: RegExp;
+  /** Files about the time when the word was still used: saves, tweaks and messages of older releases. */
+  but?: string[];
+}
+const RETIRED: Retired[] = [
+  {
+    word: 'battle',
+    now: 'fight',
+    where: /^(src|unit\/src|integration|e2e)\//,
+    but: [
+      'src/config/migrations.ts',
+      'src/online/protocol.ts',
+      'unit/src/campaign/saved-campaign.test.ts',
+      'unit/src/config/tweaks.fights.test.ts',
+      'unit/src/config/tweaks.missions.test.ts',
+    ],
+  },
+  { word: 'rock', now: 'asteroid', where: /^(unit\/)?src\/sim\// },
+  { word: 'foe', now: 'enemy', where: /^(unit\/)?src\/sim\// },
+  { word: 'hulk', now: 'wreck', where: /^(unit\/)?src\/sim\// },
+];
+
+/** Of ships and upgrades. */
+const NAMES = /Ravager Hulk|Rock (drill|eater)/g;
+
+export interface RetiredUse {
+  start: number;
+  end: number;
+  message: string;
+}
+
+/** A node of the syntax tree, or a comment beside it. */
+type Node = any;
+interface Comment {
+  value: string;
+  start: number;
+  end: number;
+}
+
+/** Where a file uses a retired word. `nodes`: all of its syntax tree. */
+export function retiredWordsIn(file: string, nodes: Node[], comments: Comment[]): RetiredUse[] {
+  const retired = RETIRED.filter(({ where, but }) => where.test(file) && !but?.includes(file));
+  if (!retired.length) return [];
+  const names = nodes.flatMap(declaredBy),
+    prose = [...comments.map(asProse), ...nodes.flatMap(textIn)];
+  return retired.flatMap(({ word, now }) => {
+    const message = `write ${now}, not ${word} (.claude/rules/words.md)`;
+    return [
+      ...names.filter(({ text }) => isPartOf(word, text)),
+      ...prose.filter(({ text }) => isSaidIn(word, text)),
+    ].map(({ start, end }) => ({ start, end, message }));
+  });
+}
+
+interface Written {
+  text: string;
+  start: number;
+  end: number;
+}
+
+/** The names that a node gives to something. Not those of fields, which may be the config's, nor what is taken out of one by its own name. */
+function declaredBy(n: Node): Written[] {
+  if (n.type === 'VariableDeclarator') return namesIn(n.id);
+  const named = /^(Function|Class|TSInterface|TSTypeAlias)/.test(n.type) ? namesIn(n.id) : [];
+  const method = n.type === 'MethodDefinition' && !n.computed ? namesIn(n.key) : [];
+  const params = Array.isArray(n.params) ? n.params.flatMap(namesIn) : [];
+  return [...named, ...method, ...params];
+}
+
+function namesIn(n: Node): Written[] {
+  switch (n?.type) {
+    case 'Identifier':
+      return [{ text: n.name, start: n.start, end: n.start + n.name.length }]; // (without its type)
+    case 'AssignmentPattern':
+      return namesIn(n.left);
+    case 'RestElement':
+      return namesIn(n.argument);
+    case 'ArrayPattern':
+      return n.elements.flatMap(namesIn);
+    case 'ObjectPattern':
+      return n.properties.flatMap((p: Node) => (p.shorthand ? [] : namesIn(p.value ?? p)));
+    default:
+      return [];
+  }
+}
+
+const asProse = ({ value, start, end }: Comment): Written => ({ text: value, start, end });
+
+/** A text that somebody reads: of more than one word, or the id of a ship would count. */
+function textIn(n: Node): Written[] {
+  const text = n.type === 'TemplateElement' ? n.value.cooked : n.value;
+  const isText = ['Literal', 'JSXText', 'TemplateElement'].includes(n.type) && typeof text === 'string';
+  return isText && /\w \w/.test(text) ? [{ text, start: n.start, end: n.end }] : [];
+}
+
+/** Is the word one of those that a name is made of? (`battle` is in `lastBattle`, not in `battleship`.) */
+const isPartOf = (word: string, name: string): boolean =>
+  name
+    .split(/(?<=[a-z])(?=[A-Z])|[_$\d]+/)
+    .map((part) => part.toLowerCase())
+    .some((part) => part === word || part === `${word}s`);
+
+/** Is the word said there, and not as part of such a name, or of code that a comment quotes? */
+const isSaidIn = (word: string, text: string): boolean =>
+  new RegExp(`(?<![\\w.-])${word}s?(?![\\w-])`, 'i').test(text.replace(/`[^`]*`/g, '').replace(NAMES, ''));

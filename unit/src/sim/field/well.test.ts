@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ability, near } from '../../../support/helpers.ts';
-import { byId, duel, run, put, crewLost, eventsOf, weightless, withAbility, stillRock } from '../arena.ts';
+import { byId, duel, run, put, crewLost, eventsOf, weightless, withAbility, stillAsteroid } from '../arena.ts';
 import { radians } from '../../../../src/maths/angles.ts';
 import type { Part, Platform, Ship, ProjectileSpec } from '../../../../src/sim/world/entities.ts';
 import type { Fight } from '../../../../src/sim/fight.ts';
@@ -84,7 +84,7 @@ test('a well without a coreRadius lets everything through', () => {
   assert.equal(s.vx, 250);
 });
 
-test('rocks, drones and power-ups that touch it are destroyed, and a rock leaves no pieces', () => {
+test('asteroids, drones and power-ups that touch it are destroyed, and an asteroid leaves no pieces', () => {
   const { w, t, well } = scene('iron_swarm', { b: 'red_marlin' });
   w.spawnAsteroid({ x: well.x + CORE + 50, y: well.y, vx: -100, vy: 0, r: 40 });
   w.useAbility(t, 'secondary');
@@ -258,12 +258,12 @@ test('no mine is laid on it', () => {
   assert.equal(w.projectiles.length, 1);
 });
 
-test('a shot that goes through rocks banks off it', () => {
+test('a shot that goes through asteroids banks off it', () => {
   const { w, s, well } = mineLayerByIt();
   w.wells.length = 0;
   layMine(w, s);
   const shot = { ...w.projectiles[0], banks: 1, pierces: true };
-  assert.deepEqual([banks(shot, well), banks(shot, stillRock(w, 0, 0, 20))], [true, false]);
+  assert.deepEqual([banks(shot, well), banks(shot, stillAsteroid(w, 0, 0, 20))], [true, false]);
 });
 
 test('no jump lands on it behind an enemy', () => {

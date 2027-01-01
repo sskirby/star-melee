@@ -21,7 +21,7 @@ function lose(w: Fight): void {
   while (!w.bodyChange!.started) w.step();
   for (const s of w.ships) s.invuln = 999;
 }
-/** A fight whose rocks have just begun to go over from this layout to the other, or stay as they are. */
+/** A fight whose asteroids have just begun to go over from this layout to the other, or stay as they are. */
 function changing(from: AsteroidLayout, to: AsteroidLayout, nth = 0, rules = config): Fight {
   let others = nth;
   const ship = byId('talon_interceptor');
@@ -42,7 +42,7 @@ function changing(from: AsteroidLayout, to: AsteroidLayout, nth = 0, rules = con
     if (w.theme.asteroidField.layout === to && others-- === 0) return w;
   }
 }
-/** How many rocks break up on the body in so many seconds. */
+/** How many asteroids break up on the body in so many seconds. */
 function fallen(w: Fight, seconds: number): number {
   let count = 0;
   for (let t = 0; t < seconds; t += w.dt) {
@@ -56,11 +56,11 @@ function fallen(w: Fight, seconds: number): number {
 }
 const fromBody = (w: Fight, a: Asteroid) => w.arena.distance(w.centralBody, a);
 const velocityOf = ({ vx, vy }: Asteroid) => ({ vx, vy });
-/** The share of the rocks for which this is so. */
+/** The share of the asteroids for which this is so. */
 const share = (w: Fight, so: (a: Asteroid) => boolean) => w.asteroids.filter(so).length / w.asteroids.length;
-/** Leaves only this rock, and the body changes no further. */
-function alone(w: Fight, rock: Asteroid) {
-  w.asteroids = [rock];
+/** Leaves only this asteroid, and the body changes no further. */
+function alone(w: Fight, asteroid: Asteroid) {
+  w.asteroids = [asteroid];
   w.bodyChange = null;
 }
 function headingOf(w: Fight) {
@@ -68,10 +68,10 @@ function headingOf(w: Fight) {
   assert.equal(f.layout, 'shower');
   return f.layout === 'shower' ? f.heading : assert.fail();
 }
-/** How fast a rock goes round the body: above 0 counter-clockwise. */
+/** How fast an asteroid goes round the body: above 0 counter-clockwise. */
 const round = (w: Fight, a: Asteroid) =>
   (w.arena.dx(w.centralBody, a) * a.vy - w.arena.dy(w.centralBody, a) * a.vx) / fromBody(w, a);
-/** How many more rocks go round the body counter-clockwise than the other way. */
+/** How many more asteroids go round the body counter-clockwise than the other way. */
 const netTurn = (w: Fight) => w.asteroids.reduce((sum, a) => sum + Math.sign(round(w, a)), 0);
 const turnOf = (w: Fight) => {
   const f = w.theme.asteroidField;
@@ -98,12 +98,12 @@ test('most of a shower is a belt within half a minute', () => {
 });
 
 for (const layout of ['belt', 'shower'] as const)
-  test(`the rocks of a ${layout} are left alone if the next body has one too`, () => {
+  test(`the asteroids of a ${layout} are left alone if the next body has one too`, () => {
     const w = changing(layout, layout);
     assert.ok(w.bendingSince === null && w.asteroids.every((a) => !a.bending));
   });
 
-test('the change spreads out from the body: a rock flies on as it was until it gets there', () => {
+test('the change spreads out from the body: an asteroid flies on as it was until it gets there', () => {
   const w = changing('shower', 'belt'),
     far = w.asteroids.reduce((a, b) => (fromBody(w, a) > fromBody(w, b) ? a : b)),
     was = velocityOf(far);
@@ -117,7 +117,7 @@ test('the change spreads out from the body: a rock flies on as it was until it g
   assert.notDeepEqual(velocityOf(far), was);
 });
 
-/** The most that the rock was accelerated in any of this many steps, over what the body's pull did. */
+/** The most that the asteroid was accelerated in any of this many steps, over what the body's pull did. */
 function hardestSteer(w: Fight, a: Asteroid, steps: number): number {
   let most = 0;
   for (let i = 0; i < steps; i++) {
@@ -130,7 +130,7 @@ function hardestSteer(w: Fight, a: Asteroid, steps: number): number {
   return most;
 }
 
-test('no rock is steered harder than the rules say', () => {
+test('no asteroid is steered harder than the rules say', () => {
   const w = changing('shower', 'belt'),
     [a] = w.asteroids;
   alone(w, a); // (nothing that it bumps into)
@@ -139,7 +139,7 @@ test('no rock is steered harder than the rules say', () => {
   assert.ok(most > bend.acceleration * 0.5 && most < bend.acceleration * 1.1, `${most}`);
 });
 
-/** Puts the rock `d` upwind of the body, in orbit across the wind of the coming shower: how fast it flies. */
+/** Puts the asteroid `d` upwind of the body, in orbit across the wind of the coming shower: how fast it flies. */
 function orbitUpwind(w: Fight, a: Asteroid, d: number): number {
   const heading = headingOf(w),
     v = Math.sqrt(w.GM / d);
@@ -150,7 +150,7 @@ function orbitUpwind(w: Fight, a: Asteroid, d: number): number {
   return v;
 }
 
-test('a rock that has yet to pass the body stays in its orbit until it flies about the new way', () => {
+test('an asteroid that has yet to pass the body stays in its orbit until it flies about the new way', () => {
   const w = changing('belt', 'shower'),
     [a] = w.asteroids;
   alone(w, a);
@@ -161,23 +161,23 @@ test('a rock that has yet to pass the body stays in its orbit until it flies abo
   near(fromBody(w, a), 700, 10, 'how far from the body');
 });
 
-test('few rocks of a belt fall onto the body as they leave it', () => {
-  let rocks = 0,
+test('few asteroids of a belt fall onto the body as they leave it', () => {
+  let asteroids = 0,
     lost = 0;
   for (let n = 0; n < 8; n++) {
     const w = changing('belt', 'shower', n);
-    rocks += w.asteroids.length;
+    asteroids += w.asteroids.length;
     lost += fallen(w, 10);
   }
-  assert.ok(lost < rocks / 3, `${lost} of ${rocks}`);
+  assert.ok(lost < asteroids / 3, `${lost} of ${asteroids}`);
 });
 
-test('a rock that has crossed the edge of a shower stays when it becomes a belt', () => {
+test('an asteroid that has crossed the edge of a shower stays when it becomes a belt', () => {
   const w = changing('shower', 'belt');
   assert.ok(w.asteroids.every((a) => !a.lapped));
 });
 
-test('the pieces of a rock on its way go the same way', () => {
+test('the pieces of an asteroid on its way go the same way', () => {
   const w = changing('belt', 'shower'),
     a = w.asteroids[0],
     before = w.asteroids.length;
@@ -187,13 +187,13 @@ test('the pieces of a rock on its way go the same way', () => {
   assert.ok(pieces.length > 0 && pieces.every((p) => p.bending));
 });
 
-test('a rock that comes later is placed the new way at once', () => {
+test('an asteroid that comes later is placed the new way at once', () => {
   const w = changing('belt', 'shower'),
     a = w.spawnAsteroid();
   assert.ok(!a.bending && within(normAngle(courseOf(a) - headingOf(w)), 0.35));
 });
 
-test('a world saved while its rocks go over goes on as the one it was saved from', () => {
+test('a world saved while its asteroids go over goes on as the one it was saved from', () => {
   const w = changing('belt', 'shower'),
     copy = changing('belt', 'shower');
   run(w, 3);
@@ -203,7 +203,7 @@ test('a world saved while its rocks go over goes on as the one it was saved from
   assert.equal(hashWorld(copy), hashWorld(w));
 });
 
-/** Puts the rock past the body already, flying the shower's way at this speed, with nothing that pulls at it. */
+/** Puts the asteroid past the body already, flying the shower's way at this speed, with nothing that pulls at it. */
 function flyingTheNewWay(w: Fight, a: Asteroid, speed: number) {
   const heading = headingOf(w);
   alone(w, a);
@@ -212,7 +212,7 @@ function flyingTheNewWay(w: Fight, a: Asteroid, speed: number) {
   a.vx = Math.cos(heading) * speed;
   a.vy = Math.sin(heading) * speed;
 }
-/** Only steers the rock, until that lets it go. */
+/** Only steers the asteroid, until that lets it go. */
 function steerUntilLetGo(w: Fight, a: Asteroid) {
   for (let t = 0; a.bending; t += w.dt) {
     assert.ok(t < 20, 'it is never let go');
@@ -221,7 +221,7 @@ function steerUntilLetGo(w: Fight, a: Asteroid) {
   }
 }
 
-test('a rock that has joined a shower flies no faster or slower than its others', () => {
+test('an asteroid that has joined a shower flies no faster or slower than its others', () => {
   const [least, most] = config.asteroids.layouts.shower!.speed;
   for (const speed of [20, 400]) {
     const w = changing('belt', 'shower'),
@@ -232,13 +232,13 @@ test('a rock that has joined a shower flies no faster or slower than its others'
   }
 });
 
-test('rocks that have joined a belt all go round the same way', () => {
+test('asteroids that have joined a belt all go round the same way', () => {
   const w = changing('shower', 'belt');
   run(w, 40);
   assert.ok(share(w, (a) => round(w, a) * turnOf(w) > 0) > 0.95);
 });
 
-test('a belt turns the way most of the rocks already go round the body', () => {
+test('a belt turns the way most of the asteroids already go round the body', () => {
   for (let nth = 0; nth < 6; nth++) {
     const w = changing('belt', 'shower', nth),
       before = netTurn(w);
@@ -247,7 +247,7 @@ test('a belt turns the way most of the rocks already go round the body', () => {
   }
 });
 
-test('a rock is let go once it flies the new way, and after that nothing steers it', () => {
+test('an asteroid is let go once it flies the new way, and after that nothing steers it', () => {
   const w = changing('shower', 'belt');
   run(w, 60);
   assert.ok(share(w, (a) => !a.bending) > 0.9);
@@ -260,7 +260,7 @@ test('a rock is let go once it flies the new way, and after that nothing steers 
   assert.deepEqual(velocityOf(a), was);
 });
 
-test('it is over once every rock has been let go', () => {
+test('it is over once every asteroid has been let go', () => {
   const w = changing('belt', 'shower');
   run(w, 10);
   for (const a of w.asteroids) a.bending = undefined;
@@ -273,7 +273,7 @@ test('there is nothing to bend without asteroids', () => {
   assert.equal(w.bendingSince, null);
 });
 
-test('a rock that a claw has caught is steered no more, so that it flies where it is thrown', () => {
+test('an asteroid that a claw has caught is steered no more, so that it flies where it is thrown', () => {
   const w = changing('belt', 'shower'),
     [a] = w.asteroids;
   a.held = { by: -1, side: 0, x: 0, y: 0 };
@@ -288,7 +288,7 @@ function changingToMuchHeavier(nth = 0): Fight {
   return to.mass > from.mass * 1.5 ? w : changingToMuchHeavier(nth + 1);
 }
 
-test('a rock that only passes the body is not sped up as its pull grows', () => {
+test('an asteroid that only passes the body is not sped up as its pull grows', () => {
   const w = changingToMuchHeavier(),
     [a] = w.asteroids;
   // Far out, and flying away.
@@ -312,12 +312,12 @@ function keptBelts(count: number): Fight[] {
   return kept;
 }
 
-test('hardly a rock of a belt falls in if the ships are lost so fast that it never becomes a shower', () => {
-  let rocks = 0,
+test('hardly an asteroid of a belt falls in if the ships are lost so fast that it never becomes a shower', () => {
+  let asteroids = 0,
     lost = 0;
   for (const w of keptBelts(5)) {
-    rocks += w.asteroids.length;
+    asteroids += w.asteroids.length;
     lost += fallen(w, 15);
   }
-  assert.ok(lost < rocks / 5, `${lost} of ${rocks}`);
+  assert.ok(lost < asteroids / 5, `${lost} of ${asteroids}`);
 });

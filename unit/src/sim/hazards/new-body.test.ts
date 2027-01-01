@@ -1,7 +1,7 @@
 // A central body that changes into another whenever a ship is lost (src/sim/hazards/new-body.ts). How it looks: integration/render/new-body.test.ts. The switch: integration/melee/arena-panel.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { byId, config, crewLost, hold, put, run, stillShot, until, sendWorld, stillRock, lose } from '../arena.ts';
+import { byId, config, crewLost, hold, put, run, stillShot, until, sendWorld, stillAsteroid, lose } from '../arena.ts';
 import { ability } from '../../../support/helpers.ts';
 import { Fight } from '../../../../src/sim/fight.ts';
 import { hashWorld } from '../../../../src/sim/netstate.ts';
@@ -334,8 +334,8 @@ function nearlyUp(kind: 'platform' | 'mine') {
   run(w, 2.9);
   return { w, thing: things(w).find((e) => e.kind === kind)! };
 }
-/** A rock of radius 30, at rest in the middle of nowhere until it is put somewhere. */
-const boulder = (w: Fight): Asteroid => stillRock(w, 0, 0, 30);
+/** An asteroid of radius 30, at rest in the middle of nowhere until it is put somewhere. */
+const boulder = (w: Fight): Asteroid => stillAsteroid(w, 0, 0, 30);
 /** Plays until it is up, with this right beside it all the while, overlapping it by 5. */
 function comesUpBeside({ w, thing }: ReturnType<typeof nearlyUp>, other: Ship | Asteroid): void {
   until(
@@ -359,17 +359,17 @@ test('a ship in the place of a platform that comes up bounces off it', () => {
   assert.ok(s.vx > 0, `${s.vx}`);
 });
 
-test('a rock in the place of a platform that comes up bounces off it', () => {
+test('an asteroid in the place of a platform that comes up bounces off it', () => {
   const up = nearlyUp('platform'),
     { w, thing } = up,
-    rock = boulder(w);
-  comesUpBeside(up, rock);
+    asteroid = boulder(w);
+  comesUpBeside(up, asteroid);
   w.step();
-  assert.ok(rock.alive && !w.arena.touching(rock, thing, -0.01));
-  assert.ok(rock.vx > 0, `${rock.vx}`);
+  assert.ok(asteroid.alive && !w.arena.touching(asteroid, thing, -0.01));
+  assert.ok(asteroid.vx > 0, `${asteroid.vx}`);
 });
 
-test('a mine that comes up where a rock is goes off', () => {
+test('a mine that comes up where an asteroid is goes off', () => {
   const up = nearlyUp('mine');
   comesUpBeside(up, boulder(up.w));
   up.w.step();
@@ -469,11 +469,11 @@ test('a power-up circles on round a heavier body', () => {
   assert.ok(heavier > 5);
 });
 
-/** The speed of each rock, as a share of what it takes to circle where it is. */
+/** The speed of each asteroid, as a share of what it takes to circle where it is. */
 const sharesOfCircleSpeed = (w: Fight) =>
   w.asteroids.map((a) => speedOf(a) / Math.sqrt(w.GM / w.arena.distance(a, w.centralBody)));
 
-test('the rocks of a belt stay in their orbits, whatever the new body weighs', () => {
+test('the asteroids of a belt stay in their orbits, whatever the new body weighs', () => {
   for (let seed = 1; seed < 12; seed++) {
     const w = melee({ rules: BELT, seed });
     lose(w, 0);
@@ -483,23 +483,23 @@ test('the rocks of a belt stay in their orbits, whatever the new body weighs', (
   }
 });
 
-test('the rocks of a shower gain no speed as the pull grows', () => {
+test('the asteroids of a shower gain no speed as the pull grows', () => {
   const rules: GameConfig = { ...BELT, asteroids: { ...BELT.asteroids, layout: 'shower' } };
   let heavier = 0;
   for (let seed = 1; seed < 80; seed++) {
     const w = afterLoss({ rules, seed }),
       { from, to } = w.bodyChange!,
-      [rock] = w.asteroids;
+      [asteroid] = w.asteroids;
     if (to.mass < from.mass * 2) continue;
     heavier++;
-    w.asteroids = [Object.assign(rock, w.arena.pointFrom(w.centralBody, radians(0), 1100), { vx: 0, vy: 60 })];
+    w.asteroids = [Object.assign(asteroid, w.arena.pointFrom(w.centralBody, radians(0), 1100), { vx: 0, vy: 60 })];
     run(w, WHOLE);
-    assert.ok(speedOf(rock) < 80, `seed ${seed}: 60 became ${speedOf(rock)}`);
+    assert.ok(speedOf(asteroid) < 80, `seed ${seed}: 60 became ${speedOf(asteroid)}`);
   }
   assert.ok(heavier > 5);
 });
 
-test('its rocks fly on if the new body has no pull', () => {
+test('its asteroids fly on if the new body has no pull', () => {
   const types = BELT.variety.centralBodyTypes,
     star = types.find((t) => t.kind === 'star')!,
     hollow = { ...types.find((t) => t.kind === 'blackHole')!, densityMultiplier: 0 as NonNegative };

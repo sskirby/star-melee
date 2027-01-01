@@ -19,7 +19,7 @@ import {
   stillShot,
   withAbility,
   seated,
-  stillRock,
+  stillAsteroid,
   steps,
 } from '../arena.ts';
 import { beamHalfWidth } from '../../../../src/sim/space/beam-shape.ts';
@@ -68,9 +68,9 @@ function onlyDrone(w: Fight): Drone {
   return drone;
 }
 
-/** These rocks can take many hits, and show each by the health they have lost. */
-function toughen(rocks: Asteroid[]) {
-  for (const a of rocks) a.hp = a.maxHp = 99;
+/** These asteroids can take many hits, and show each by the health they have lost. */
+function toughen(asteroids: Asteroid[]) {
+  for (const a of asteroids) a.hp = a.maxHp = 99;
 }
 
 /** The arcs that lightning has leapt so far. */
@@ -256,20 +256,20 @@ test('a held energy projector burns crew over time and costs energy', () => {
 });
 
 /** A Concord Explorer (at 0, 800, facing right) with enemies this far off, this many degrees round from its nose, after a step with its beam on. */
-function tracking(...foes: { id?: string; at: number; degreesOff: number; cloaked?: boolean }[]) {
+function tracking(...enemies: { id?: string; at: number; degreesOff: number; cloaked?: boolean }[]) {
   const w = new Fight(
     weightless,
-    seated([byId('concord_explorer'), ...foes.map((f) => byId(f.id ?? 'dominion_wedge'))], {
-      sides: [0, ...foes.map(() => 1)],
+    seated([byId('concord_explorer'), ...enemies.map((f) => byId(f.id ?? 'dominion_wedge'))], {
+      sides: [0, ...enemies.map(() => 1)],
     }),
     { seed: 2 },
   );
   const [s, ...ts] = w.ships;
   put(s, 0, 800, { angle: radians(0) });
   ts.forEach((t, i) => {
-    w.arena.placeFrom(t, s, fromDegrees(foes[i].degreesOff), foes[i].at);
+    w.arena.placeFrom(t, s, fromDegrees(enemies[i].degreesOff), enemies[i].at);
     t.vx = t.vy = 0;
-    if (foes[i].cloaked) t.cloak = 9;
+    if (enemies[i].cloaked) t.cloak = 9;
   });
   w.step([{ primary: true }]);
   return { w, s, ts, aim: s.channelAim / fromDegrees(1) };
@@ -391,10 +391,10 @@ function burnAcrossArc({ w, s, t }: Duel) {
   }
 }
 
-test('a held beam that tracks burns an enemy flying across its arc all the while, and a rock in between stops it', () => {
-  const burnt = (rock: boolean) => {
+test('a held beam that tracks burns an enemy flying across its arc all the while, and an asteroid in between stops it', () => {
+  const burnt = (asteroid: boolean) => {
     const d = duel('concord_explorer', 'dominion_wedge', { rules: weightless });
-    if (rock) stillRock(d.w, 90, 400, 30).hp = 1e6;
+    if (asteroid) stillAsteroid(d.w, 90, 400, 30).hp = 1e6;
     burnAcrossArc(d);
     return { lost: crewLost(d.t), ab: ability(d.s.cfg, 'primary', 'channel') };
   };
@@ -495,24 +495,24 @@ test('a bomb that a beam destroys goes off', () => {
 
 test('a psionic arc leaps from the enemy to nearby targets', () => {
   const { w, s, t } = duel('psion_arbiter', 'dominion_wedge');
-  const rocks = [stillRock(w, 250, 520, 15), stillRock(w, 320, 600, 15)];
-  const hp = rocks.map((a) => a.hp);
+  const asteroids = [stillAsteroid(w, 250, 520, 15), stillAsteroid(w, 320, 600, 15)];
+  const hp = asteroids.map((a) => a.hp);
   w.step([{ primary: true }]);
   assert.equal(crewLost(t), ability(s.cfg, 'primary', 'beam').damage);
   assert.equal(arcsSeen(w).length, 2);
-  rocks.forEach((a, i) => assert.ok(!a.alive || a.hp < hp[i]));
+  asteroids.forEach((a, i) => assert.ok(!a.alive || a.hp < hp[i]));
 });
 
-/** A Psion Arbiter's beam fired at a line-up: `gaps` apart from hull to hull, going up from a rock that it hits first, 200 ahead. Says which rocks were hit. */
+/** A Psion Arbiter's beam fired at a line-up: `gaps` apart from hull to hull, going up from an asteroid that it hits first, 200 ahead. Says which asteroids were hit. */
 function lightningUp(gaps: number[], patch: object = {}): boolean[] {
   const { w, s, t } = duel('psion_arbiter', 'dominion_wedge', { aCfg: withAbility('psion_arbiter', 'primary', patch) });
   t.x = -900;
   const r = 15;
   let y = 400;
-  const rocks = [0, ...gaps.map((gap) => gap + 2 * r)].map((up) => stillRock(w, 200, (y += up), r));
-  toughen(rocks);
+  const asteroids = [0, ...gaps.map((gap) => gap + 2 * r)].map((up) => stillAsteroid(w, 200, (y += up), r));
+  toughen(asteroids);
   fireMain(w, s);
-  return rocks.map((a) => a.hp < 99);
+  return asteroids.map((a) => a.hp < 99);
 }
 
 test("each arc of the Psion Arbiter's lightning leaps half as far as the one before, from hull to hull, and the first half as far as the beam", () => {
@@ -575,7 +575,7 @@ for (const [beams, arc] of [
     const drone = onlyDrone(w);
     Object.assign(t, { x: 900, y: 900 });
     Object.assign(drone, { x: 200, y: arc ? 460 : 400 });
-    if (arc) stillRock(w, 200, 400, 20).hp = 99;
+    if (arc) stillAsteroid(w, 200, 400, 20).hp = 99;
     w.drainEvents();
     together(w, () => {
       for (let i = 0; i < 2; i++) fireMain(w, s);
@@ -619,13 +619,13 @@ test('lightning arcs on from where it strikes the central body, but not through 
   assert.equal(struck(0, 1), false, 'round the side');
 });
 
-test('lightning does not go through the central body from a rock either', () => {
+test('lightning does not go through the central body from an asteroid either', () => {
   const hit = (degreesRound: number) => {
     const { w, s, t } = duel('psion_arbiter', 'talon_interceptor');
     const { r } = w.centralBody,
-      rock = 10;
+      asteroid = 10;
     Object.assign(s, { x: -r - 300, y: 0 });
-    stillRock(w, -r - rock - 20, 0, rock).hp = 99;
+    stillAsteroid(w, -r - asteroid - 20, 0, asteroid).hp = 99;
     const way = toRadians(degrees(degreesRound));
     justOffBody(w, t, Math.cos(way), Math.sin(way));
     // Far enough for any place round the body.
@@ -640,7 +640,7 @@ test('a piercing beam does not hit a ship again with the arc from what it went t
   const { w, s, t } = duel('psion_arbiter', 'talon_interceptor', {
     aCfg: withAbility('psion_arbiter', 'primary', { pierces: true }),
   });
-  stillRock(w, 130, 400, 15);
+  stillAsteroid(w, 130, 400, 15);
   fireMain(w, s);
   assert.equal(crewLost(t), beam.damage);
 });
@@ -649,14 +649,14 @@ for (const [where, x, y, arcs] of [
   ["on the beam's line", 210, 400, false],
   ['40 above it', 160, 440, true],
 ] as const)
-  test(`arcsOnTo foresees that a piercing beam does not arc to what it goes through: a second rock ${where}`, () => {
+  test(`arcsOnTo foresees that a piercing beam does not arc to what it goes through: a second asteroid ${where}`, () => {
     const { w, s, t } = duel('psion_arbiter', 'talon_interceptor', {
       aCfg: withAbility('psion_arbiter', 'primary', { pierces: true, chain: { jumps: 5, range: 110 } }),
       rules: weightless,
     });
     Object.assign(t, { x: 270, y: 470 });
-    stillRock(w, 90, 400, 10).hp = 99;
-    stillRock(w, x, y, 10).hp = 99;
+    stillAsteroid(w, 90, 400, 10).hp = 99;
+    stillAsteroid(w, x, y, 10).hp = 99;
     const beam = ability(s.cfg, 'primary', 'beam'),
       foreseen = arcsOnTo(w, s, t, beam, s.angle);
     fireMain(w, s);
@@ -668,20 +668,20 @@ test('lightning reaches a ship that is in front of the central body', () => {
   const { w, s, t } = duel('psion_arbiter', 'talon_interceptor');
   const { r } = w.centralBody;
   Object.assign(s, { x: -r - 400, y: 0 });
-  stillRock(w, -r - 200, 0, 10).hp = 99;
+  stillAsteroid(w, -r - 200, 0, 10).hp = 99;
   Object.assign(t, { x: -r - 60, y: 20 });
   fireMain(w, s);
   assert.ok(crewLost(t) > 0);
 });
 
-/** Two rows of four small tough rocks just left of the central body, above its middle and below. */
-function rocksByBody(w: Fight): Asteroid[] {
+/** Two rows of four small tough asteroids just left of the central body, above its middle and below. */
+function asteroidsByBody(w: Fight): Asteroid[] {
   const { r } = w.centralBody;
-  const rocks = Array.from({ length: 16 }, (_, i) =>
-    stillRock(w, -r - 10 - 14 * (i % 4), (i < 8 ? 1 : -1) * (60 + 14 * (Math.floor(i / 4) % 2)), 6),
+  const asteroids = Array.from({ length: 16 }, (_, i) =>
+    stillAsteroid(w, -r - 10 - 14 * (i % 4), (i < 8 ? 1 : -1) * (60 + 14 * (Math.floor(i / 4) % 2)), 6),
   );
-  toughen(rocks);
-  return rocks;
+  toughen(asteroids);
+  return asteroids;
 }
 
 test('a sweeping beam arcs on from the central body once, not at every step', () => {
@@ -691,9 +691,9 @@ test('a sweeping beam arcs on from the central body once, not at every step', ()
   });
   Object.assign(s, { x: -w.centralBody.r - s.r - 150, y: 0 });
   t.x = 1500;
-  const rocks = rocksByBody(w);
+  const asteroids = asteroidsByBody(w);
   w.step([{ primary: true }]);
-  hold(w, 0.6, [{}], s, t, ...rocks);
+  hold(w, 0.6, [{}], s, t, ...asteroids);
   assert.equal(arcsSeen(w).length, 5);
 });
 
@@ -759,10 +759,10 @@ test('a beam says what it ended on, for drawing it up to that', () => {
   };
   assert.deepEqual(on(), [t.id]);
   assert.deepEqual(on({ ...beam, pierces: true }), [undefined], 'it goes on through');
-  const rock = stillRock(w, (s.x + t.x) / 2, s.y, 20);
-  rock.hp = 1e6;
-  assert.deepEqual(on(), [rock.id]);
-  rock.alive = false;
+  const asteroid = stillAsteroid(w, (s.x + t.x) / 2, s.y, 20);
+  asteroid.hp = 1e6;
+  assert.deepEqual(on(), [asteroid.id]);
+  asteroid.alive = false;
   t.y += 500;
   assert.deepEqual(on(), [undefined], 'nothing there');
 });
@@ -829,27 +829,27 @@ function holoDuel(seed: number, x: number, y: number) {
 
 test('a holo-field lets psionic arcs pass too, and they leap on from there', () => {
   let hits = 0,
-    rockHits = 0;
+    asteroidHits = 0;
   const tries = 200;
   for (let seed = 0; seed < tries; seed++) {
     const { w, s, t } = holoDuel(seed, 200, 720); // off the beam's line
-    stillRock(w, 200, 600, 15); // what the beam hits
-    const beyond = stillRock(w, 200, 830, 15); // nearer to the ship than to the first rock
+    stillAsteroid(w, 200, 600, 15); // what the beam hits
+    const beyond = stillAsteroid(w, 200, 830, 15); // nearer to the ship than to the first asteroid
     const hp = beyond.hp;
     fireMain(w, s);
     if (crewLost(t) > 0) hits++;
-    if (!beyond.alive || beyond.hp < hp) rockHits++;
+    if (!beyond.alive || beyond.hp < hp) asteroidHits++;
   }
   // evadeChance is 0.6, so about 80 of 200 get through.
   assert.ok(hits > 50 && hits < 110, `${hits} of ${tries} hit`);
-  assert.equal(rockHits, tries);
+  assert.equal(asteroidHits, tries);
 });
 
 test('a ship that dodges a psionic beam is not hit by the arc of the same beam', () => {
   let dodged = 0;
   for (let seed = 0; seed < 50; seed++) {
     const { w, s, t } = holoDuel(seed, 200, 600);
-    stillRock(w, 280, 600, 15); // right behind it, for the arc to leap back from
+    stillAsteroid(w, 280, 600, 15); // right behind it, for the arc to leap back from
     fireMain(w, s);
     if (!eventsOf(w, 'phase').length) continue;
     dodged++;

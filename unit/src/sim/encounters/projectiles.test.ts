@@ -22,14 +22,14 @@ test('two shots that can be shot down take each other out', () => {
 const unstopped = withAbility('teardrop_probe', 'primary', { stoppedByShots: false });
 
 /** Puts player 1's shot in the middle of two of player 2's, and says what is left. `first`: which of them fired first. */
-function meetsTwo(id: string, slot: Slot, foe: string, foeSlot: Slot, { first = true, aCfg = byId(id) } = {}) {
-  const { w, s, t } = duel(id, foe, { aCfg, rules: weightless });
+function meetsTwo(id: string, slot: Slot, enemy: string, enemySlot: Slot, { first = true, aCfg = byId(id) } = {}) {
+  const { w, s, t } = duel(id, enemy, { aCfg, rules: weightless });
   const fire = [
     () => w.useAbility(s, slot),
     () => {
-      w.useAbility(t, foeSlot);
-      t.cd[foeSlot] = 0;
-      w.useAbility(t, foeSlot);
+      w.useAbility(t, enemySlot);
+      t.cd[enemySlot] = 0;
+      w.useAbility(t, enemySlot);
     },
   ];
   for (const f of first ? fire : fire.reverse()) f();
@@ -125,8 +125,8 @@ test('a beam destroys the first needle in its way, and stops there', () => {
 });
 
 /** A shot that meets an enemy missile, and what is left of the two. */
-function meetsMissile(id: string, slot: Slot, aCfg = byId(id), foe = 'talon_interceptor') {
-  const { w, s, t } = duel(id, foe, { aCfg, rules: weightless });
+function meetsMissile(id: string, slot: Slot, aCfg = byId(id), enemy = 'talon_interceptor') {
+  const { w, s, t } = duel(id, enemy, { aCfg, rules: weightless });
   w.useAbility(s, slot);
   const [shot] = w.projectiles;
   w.useAbility(t, 'secondary');

@@ -32,7 +32,7 @@ export function playerCameras(w: Fight) {
     follow: () => {
       for (const { aspect, view } of views) followWorld(view, w, w.camera, aspect, w.dt);
     },
-    /** The window shape that shows any of this rock, if one does. */
+    /** The window shape that shows any of this asteroid, if one does. */
     seeing: (a: Asteroid) => views.find((v) => shows(v, a))?.aspect,
     /** The window shapes that show some of the arena the simulation takes to be out of sight. */
     beyondSight: () =>

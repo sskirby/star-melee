@@ -23,7 +23,7 @@ import {
   wallAt,
   weightless,
   sendWorld,
-  stillRock,
+  stillAsteroid,
   standStill,
 } from '../arena.ts';
 import { ability, near, readJson } from '../../../support/helpers.ts';
@@ -68,11 +68,11 @@ test('platforms are spread round the planet and circle it at their height', () =
   near(w.arena.distance(p, w.centralBody), out, 1e-6, 'its height');
 });
 
-/** So many platforms, the first drawn at the right of the planet, with rocks this big where platforms would be at these angles. */
-function amongRocks(count: number, rocks: number[], { r = 40, time = 0 } = {}) {
+/** So many platforms, the first drawn at the right of the planet, with asteroids this big where platforms would be at these angles. */
+function amongAsteroids(count: number, asteroids: number[], { r = 40, time = 0 } = {}) {
   const w = new Fight(weightless, [byId('iron_swarm'), byId('chrome_raider')], { seed: 2 }),
     out = w.centralBody.r + shipped.height;
-  for (const at of rocks) stillRock(w, out * Math.cos(fromDegrees(at)), out * Math.sin(fromDegrees(at)), r);
+  for (const at of asteroids) stillAsteroid(w, out * Math.cos(fromDegrees(at)), out * Math.sin(fromDegrees(at)), r);
   w.time = time;
   placePlatforms(w, { side: 1, count, spec: shipped }, () => 0);
   return {
@@ -82,20 +82,20 @@ function amongRocks(count: number, rocks: number[], { r = 40, time = 0 } = {}) {
   };
 }
 
-test('a platform does not start inside a rock, but a little beside it', () => {
-  const { touching, first } = amongRocks(1, [0]);
+test('a platform does not start inside an asteroid, but a little beside it', () => {
+  const { touching, first } = amongAsteroids(1, [0]);
   assert.equal(touching, 0);
   assert.ok(first !== 0 && Math.abs(first) <= fromDegrees(15), `${first}`);
 });
 
 test('a platform turns the other way round where that is nearer', () => {
-  const { touching, first } = amongRocks(1, [0, 8, 16]);
+  const { touching, first } = amongAsteroids(1, [0, 8, 16]);
   assert.equal(touching, 0);
   assert.ok(first < 0, `${first}`);
 });
 
-test('a platform starts across the planet if rocks fill the half where it was drawn', () => {
-  const { touching, first } = amongRocks(
+test('a platform starts across the planet if asteroids fill the half where it was drawn', () => {
+  const { touching, first } = amongAsteroids(
     1,
     Array.from({ length: 27 }, (_, i) => (i - 13) * 8),
   );
@@ -104,20 +104,21 @@ test('a platform starts across the planet if rocks fill the half where it was dr
 });
 
 test('a platform that has yet to rise, in the middle of a fight, comes up where it was drawn', () =>
-  assert.equal(amongRocks(1, [0], { time: 20 }).first, 0));
+  assert.equal(amongAsteroids(1, [0], { time: 20 }).first, 0));
 
-test('platforms stay evenly spread when one of them makes way for a rock', () => {
-  const { w, touching } = amongRocks(2, [180]),
+test('platforms stay evenly spread when one of them makes way for an asteroid', () => {
+  const { w, touching } = amongAsteroids(2, [180]),
     [p, q] = w.platforms;
   assert.equal(touching, 0);
   near(w.arena.distance(p, q), 2 * p.out, 1e-6, 'across from each other');
 });
 
-test('a platform starts where it was drawn when no rock is there', () => assert.equal(amongRocks(1, [90]).first, 0));
+test('a platform starts where it was drawn when no asteroid is there', () =>
+  assert.equal(amongAsteroids(1, [90]).first, 0));
 
-test('a platform starts where it was drawn when there are rocks all round', () =>
+test('a platform starts where it was drawn when there are asteroids all round', () =>
   assert.equal(
-    amongRocks(
+    amongAsteroids(
       1,
       Array.from({ length: 36 }, (_, i) => i * 10),
     ).first,
@@ -460,16 +461,16 @@ function bumpedHard(seat: number) {
   run(w, 0.3);
   return { s, p };
 }
-/** A platform that does no damage, with one rock in the world. */
-function platformAndRock() {
+/** A platform that does no damage, with one asteroid in the world. */
+function platformAndAsteroid() {
   const w = new Fight(
       { ...weightless, asteroids: { ...weightless.asteroids, count: [1, 1] } },
       [byId('red_marlin'), byId('chrome_raider')],
       { seed: 2, platforms: { side: 1, count: 1, spec: { ...shipped, orbitSpeed: degrees(0), damage: 0 } } },
     ),
     [p] = w.platforms,
-    [rock] = w.asteroids;
-  return { w, p, rock };
+    [asteroid] = w.asteroids;
+  return { w, p, rock: asteroid };
 }
 /** The first drone that a ship sends out. */
 function launchDrone(w: Fight, s: Ship) {
@@ -486,15 +487,15 @@ for (const seat of [0, 1])
     assert.equal(p.hp, p.maxHp);
   });
 
-test('a rock bounces off a platform', () => {
-  const { w, p, rock } = platformAndRock();
+test('an asteroid bounces off a platform', () => {
+  const { w, p, rock } = platformAndAsteroid();
   put(rock, p.x + 150, p.y, { vx: -200 });
   run(w, 1);
   assert.ok(rock.vx > 0);
 });
 
 test('a drone bounces off a platform, and does it no harm', () => {
-  const { w, p, rock } = platformAndRock(),
+  const { w, p, rock } = platformAndAsteroid(),
     drone = launchDrone(w, w.ships[0]);
   rock.x = -2000;
   put(drone, p.x + 60, p.y, { vx: -200 });

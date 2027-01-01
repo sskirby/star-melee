@@ -286,9 +286,9 @@ for (const [from, to, mode, rounds] of [
 type Effect = 'swap' | 'petunias' | 'whale' | 'tea' | 'spin' | 'jump';
 
 /** An Improbability whose drive can only come out as `kind`, and its enemy 500 off, drifting to the right. */
-function improbably(kind: Effect, foe: string) {
+function improbably(kind: Effect, enemy: string) {
   const cfg = withAbility('golden_improbability', 'secondary', { effects: [{ kind, weight: 1 }] });
-  const { w, s, t } = duel('golden_improbability', foe, { aCfg: cfg });
+  const { w, s, t } = duel('golden_improbability', enemy, { aCfg: cfg });
   t.x = 500;
   t.vx = 80;
   return { w, s, t, cfg };

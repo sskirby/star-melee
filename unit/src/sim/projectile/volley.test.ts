@@ -15,7 +15,7 @@ import {
   crewLost,
   eventsOf,
   useAgain,
-  stillRock,
+  stillAsteroid,
 } from '../arena.ts';
 import { newestShot, shotsOf } from './projectile.set-up.ts';
 import type { Fight } from '../../../../src/sim/fight.ts';
@@ -418,10 +418,10 @@ for (const [what, id, kinetic] of [
 ] as const) {
   test(what, () => {
     const { w, s, t } = duel(id, 'dominion_wedge', { rules: weightless });
-    const rock = stillRock(w, 0, 800, 30);
+    const asteroid = stillAsteroid(w, 0, 800, 30);
     const { speed, mass = 0 } = ability(s.cfg, 'primary', 'projectile');
     assert.equal(mass > 0, kinetic);
-    for (const target of [t, rock]) {
+    for (const target of [t, asteroid]) {
       w.useAbility(s, 'primary');
       const shot = newestShot(w);
       Object.assign(shot, { x: target.x - target.r, y: target.y });

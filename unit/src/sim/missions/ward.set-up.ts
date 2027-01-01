@@ -1,4 +1,4 @@
-// A ship to protect from rocks, for the tests of it.
+// A ship to protect from asteroids, for the tests of it.
 import { Fight } from '../../../../src/sim/fight.ts';
 import type { WorldOptions } from '../../../../src/sim/world/world.ts';
 import { campaignRules } from '../../../../src/config/campaign-rules.ts';
@@ -17,7 +17,7 @@ const loaded = loadConfig(readJson),
   spec = campaign.wards,
   A = byId('starwing_brawler');
 
-/** An arena round a planet whose rocks all fly in from outside, `times` as many as usual. */
+/** An arena round a planet whose asteroids all fly in from outside, `times` as many as usual. */
 export function shower(rules: GameConfig, hazards: 'low' | 'high', seed: number, times = 1): Theme {
   const { variety, asteroids, ...rest } = withHazardLevel(rules, hazards),
     planets = variety.centralBodyTypes.filter((t) => (t.kind ?? 'planet') === 'planet');
@@ -34,7 +34,7 @@ export function shower(rules: GameConfig, hazards: 'low' | 'high', seed: number,
     seed,
   );
 }
-/** Ships of one side with a ship to protect, and no other rocks than those sent at it. */
+/** Ships of one side with a ship to protect, and no other asteroids than those sent at it. */
 export function fight({
   fleet = [A],
   change = {},
@@ -54,8 +54,8 @@ export function fight({
     },
   );
 }
-/** A rock that flies straight at the ship to protect from the side away from the central body. */
-export function rockAt(w: Fight, away = 500, speed = 200, r = 30): Asteroid {
+/** An asteroid that flies straight at the ship to protect from the side away from the central body. */
+export function asteroidAt(w: Fight, away = 500, speed = 200, r = 30): Asteroid {
   const [e] = w.wards,
     out = w.arena.bearing(w.centralBody, e),
     at = w.arena.pointFrom(e, out, away);
