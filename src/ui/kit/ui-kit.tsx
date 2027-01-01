@@ -16,7 +16,7 @@ import type {
 } from 'react';
 import { keyLabel } from '../../settings/key-letters.ts';
 import type { Color } from '../../config/types.ts';
-import type { Spot } from '../../sim/framing.ts';
+import type { Spot } from '../../sim/world/framing.ts';
 import type { Game } from '../../app/main.ts';
 import type { HeldAction } from '../../match/match-flow.ts';
 

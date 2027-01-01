@@ -6,7 +6,7 @@ import * as fc from 'fast-check';
 import { check } from '../../support/property.ts';
 import { byId, calm, config, put, ships } from './arena.ts';
 import { Fight } from '../../../src/sim/fight.ts';
-import type { Ship } from '../../../src/sim/entities.ts';
+import type { Ship } from '../../../src/sim/world/entities.ts';
 import { radians } from '../../../src/maths/angles.ts';
 import type { Ability, Slot } from '../../../src/config/types.ts';
 
@@ -43,7 +43,7 @@ test('jumps: none lands in the central body, outside the arena, or near an enemy
     });
   // Often near the central body, where a landing can go wrong.
   const spot = fc.oneof(place(config.arena.width / 2 - 1, config.arena.height / 2 - 1), place(600, 600));
-  // (A random jump seldom lands near the body, so this can miss one that goes wrong there: unit/src/sim/abilities.movement.test.ts tests that.)
+  // (A random jump seldom lands near the body, so this can miss one that goes wrong there: unit/src/sim/abilities/use.movement.test.ts tests that.)
   return check(
     fc.record({ jumper: fc.constantFrom(...jumpers), seed: fc.nat(1e6), from: spot, enemy: spot }),
     ({ jumper, seed, from, enemy }) => {

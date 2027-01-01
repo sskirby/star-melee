@@ -8,8 +8,8 @@ import { BetweenSteps } from '../../../src/render/between-steps.ts';
 import { hashWorld, loadWorld, saveWorld } from '../../../src/sim/netstate.ts';
 import { radians } from '../../../src/maths/angles.ts';
 import { Fight } from '../../../src/sim/fight.ts';
-import type { Hazard } from '../../../src/sim/entities.ts';
-import { speedOf } from '../../../src/sim/motion.ts';
+import type { Hazard } from '../../../src/sim/world/entities.ts';
+import { speedOf } from '../../../src/sim/space/motion.ts';
 
 const {
   campaign: { platforms },

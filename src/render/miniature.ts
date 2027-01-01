@@ -11,7 +11,7 @@ import { radians, times, turnIn } from '../maths/angles.ts';
 import { EARLY } from './draw-pace.ts';
 import { Renderer } from './render.ts';
 import { Fight } from '../sim/fight.ts';
-import type { World } from '../sim/world.ts';
+import type { World } from '../sim/world/world.ts';
 import type { Config, FittedShip, GameConfig } from '../config/types.ts';
 
 export type MiniatureHazard = 'flare' | 'jets';

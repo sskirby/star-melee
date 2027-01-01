@@ -8,7 +8,7 @@ import { openGame } from '../support/bare-game.ts';
 import { radians } from '../../src/maths/angles.ts';
 import type { Prop } from '../../src/render/models/props.ts';
 import type { AsteroidView } from '../../src/render/views/asteroid.ts';
-import type { Projectile, Ship, Zone } from '../../src/sim/entities.ts';
+import type { Projectile, Ship, Zone } from '../../src/sim/world/entities.ts';
 import type { Game } from '../../src/app/main.ts';
 import {
   fight,

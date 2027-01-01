@@ -8,8 +8,8 @@ import { openGame } from '../support/bare-game.ts';
 import { seated } from '../../unit/src/sim/arena.ts';
 import { radians } from '../../src/maths/angles.ts';
 import { BEAM_HEIGHT } from '../../src/render/fx/beams.ts';
-import { NOBODY } from '../../src/sim/common.ts';
-import type { Mine, Platform } from '../../src/sim/entities.ts';
+import { NOBODY } from '../../src/sim/hazards/mine.ts';
+import type { Mine, Platform } from '../../src/sim/world/entities.ts';
 import type { PlatformConfig } from '../../src/config/types.ts';
 import { drawnMatch, near, play, fighting, layMines, use } from '../support/scene-game.ts';
 

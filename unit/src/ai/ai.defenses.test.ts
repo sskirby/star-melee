@@ -6,7 +6,7 @@ import { AIPilot } from '../../../src/ai/ai.ts';
 import { byId } from '../sim/arena.ts';
 import { ability } from '../../support/helpers.ts';
 import type { Skill } from '../../../src/config/types.ts';
-import { guarded } from '../sim/defenses.set-up.ts';
+import { guarded } from '../sim/hazards/defenses.set-up.ts';
 import { EIGHT_WAYS, flyUntilFired } from './ai.set-up.ts';
 
 /** The computer's ship, a Nova Ascendant unless told otherwise, close to a platform, with the enemy far away. */

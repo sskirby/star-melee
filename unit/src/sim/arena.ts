@@ -4,20 +4,20 @@ import { loadConfig } from '../../../src/config/config.ts';
 import { Fight } from '../../../src/sim/fight.ts';
 import { readJson, shipById } from '../../support/helpers.ts';
 import { loadWorld, saveWorld } from '../../../src/sim/netstate.ts';
-import { spawnProjectile } from '../../../src/sim/projectiles.ts';
+import { spawnProjectile } from '../../../src/sim/projectile/projectile.ts';
 import type {
   Asteroid,
   Drone,
   Entity,
-  Point,
   Projectile,
   Ship,
   SimEvent,
   Wall,
   Zone,
-} from '../../../src/sim/entities.ts';
+} from '../../../src/sim/world/entities.ts';
+import type { Point } from '../../../src/sim/space/motion.ts';
 
-import type { Seat } from '../../../src/sim/seats.ts';
+import type { Seat } from '../../../src/sim/world/seats.ts';
 import type {
   Ability,
   FittedShip,

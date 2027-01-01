@@ -6,7 +6,7 @@ import type { PlayedSound, Synth } from '../../../../src/sound/synth.ts';
 import shipped from '../../../../config/sound.json' with { type: 'json' };
 import type { Input, SoundConfig } from '../../../../src/config/types.ts';
 import type { Fight } from '../../../../src/sim/fight.ts';
-import type { Gate } from '../../../../src/sim/entities.ts';
+import type { Gate } from '../../../../src/sim/world/entities.ts';
 
 /** The game's sound settings, with these in place of its own. */
 export const soundConfig = (cfg: Partial<SoundConfig>): SoundConfig => ({

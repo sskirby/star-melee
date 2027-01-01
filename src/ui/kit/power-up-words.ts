@@ -18,7 +18,7 @@ const MULTIPLIED = [
   ['damageMultiplier', 'damage from shots and beams (not drones)'],
 ] as const satisfies [keyof PowerUpKind, string][];
 
-/** What a power-up does for the ship that takes it, in a sentence or two (`take`, src/sim/power-ups.ts). */
+/** What a power-up does for the ship that takes it, in a sentence or two (`take`, src/sim/hazards/power-up.ts). */
 export function powerUpEffect(what: PowerUpKind): string {
   const { crewShare, energyShare, shieldSeconds } = what,
     lasts = what.seconds || shieldSeconds;

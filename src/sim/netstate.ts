@@ -10,11 +10,12 @@
 // (ship stats, ability settings) become { $cfg: path } so both sides keep
 // sharing their own copies, and Sets become { $set: [...] }. New fields of the
 // things in it are picked up by themselves, and what there is in a World is in
-// things.ts, so neither touches this file. That is also why the encoder works on loosely typed JSON rather than the entity types.
+// src/sim/world/things.ts, so neither touches this file. That is also why the encoder works on loosely typed JSON rather than the entity types.
 
-import { WorldFullError, type World } from './world.ts';
-import { bodiesIn, ENTITY_KINDS, ENTITY_LISTS, LISTS, numbersOf, SAVED } from './things.ts';
 import type { Json } from '../config/types.ts';
+import { ENTITY_KINDS, ENTITY_LISTS, LISTS, SAVED, bodiesIn, numbersOf } from './world/things.ts';
+import { WorldFullError } from './world/world.ts';
+import type { World } from './world/world.ts';
 
 /** A saved world: JSON-safe, sent over the network as is. */
 export type WorldState = Record<string, Json>;
@@ -129,7 +130,7 @@ export function loadWorld(world: World, state: WorldState): void {
   for (const raw of [...ENTITY_LISTS.flatMap((k) => state[k]), ...state.orphans] as Fields[]) {
     // Reuse the existing object when there is one, so outside references (AI, renderer) stay valid.
     const obj: Fields = known.get(raw.id) ?? {};
-    // Its old fields stay, with nothing in them (EveryField, src/sim/entities.ts says why), but not those of another kind of thing that had this id.
+    // Its old fields stay, with nothing in them (EveryField, src/sim/world/entities.ts says why), but not those of another kind of thing that had this id.
     const same = obj.kind === raw.kind;
     for (const k of Object.keys(obj)) {
       if (same) obj[k] = undefined;

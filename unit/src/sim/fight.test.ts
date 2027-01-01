@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Fight } from '../../../src/sim/fight.ts';
 
-import { damage } from '../../../src/sim/damage.ts';
+import { damage } from '../../../src/sim/encounters/damage.ts';
 
 import { normalizeShip } from '../../../src/config/config.ts';
 import { ability, near } from '../../support/helpers.ts';
@@ -27,10 +27,10 @@ import {
   decoyAt,
   stillRock,
 } from './arena.ts';
-import type { Drone, Projectile, Ship } from '../../../src/sim/world.ts';
+import type { Drone, Projectile, Ship } from '../../../src/sim/world/world.ts';
 import type { Input, ShipConfig } from '../../../src/config/types.ts';
 import { radians } from '../../../src/maths/angles.ts';
-import { speedOf } from '../../../src/sim/motion.ts';
+import { speedOf } from '../../../src/sim/space/motion.ts';
 import { loadWorld, saveWorld } from '../../../src/sim/netstate.ts';
 
 test('every ship config loads with both abilities', () => {

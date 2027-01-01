@@ -29,7 +29,7 @@ import { hullAlong } from './fx/hull-line.ts';
 import { ShipYard } from './models/ship-yard.ts';
 import type { HullSeats } from './views/hull-seats.ts';
 import type { RockLook } from './views/view.ts';
-import { thingsIn, type Thing } from '../sim/things.ts';
+import { thingsIn, type Thing } from '../sim/world/things.ts';
 import {
   builtFrom,
   makeView,
@@ -44,9 +44,9 @@ import { CentralBodyView } from './views/central-body.ts';
 import { EMPTY_SPACE } from './textures/skygen.ts';
 import { skyDrift, SkyView } from './views/sky.ts';
 import { glowSprite } from './textures/textures.ts';
-import { rollTheme, type Theme } from '../sim/theme.ts';
+import { rollTheme, type Theme } from '../sim/world/theme.ts';
 import { makeRng, type Rng } from '../maths/util.ts';
-import { Arena } from '../sim/arena.ts';
+import { Arena } from '../sim/space/arena.ts';
 import { abilityOfType } from '../config/abilities/index.ts';
 import { markSpots, type MarkSpot, type Sides } from './rock-marks.ts';
 import { WardView } from './views/ward.ts';
@@ -62,12 +62,13 @@ import {
   wayOut,
   type Spot,
   type View,
-} from '../sim/framing.ts';
+} from '../sim/world/framing.ts';
 import { FULL_TURN, fromDegrees } from '../maths/angles.ts';
-import { fightColors } from '../sim/sides.ts';
-import { towerOf } from '../sim/tug.ts';
-import type { Ship, SimEvent, World } from '../sim/world.ts';
-import type { BeamLine, HitBy, Point } from '../sim/entities.ts';
+import { fightColors } from '../sim/world/sides.ts';
+import { towerOf } from '../sim/missions/tug.ts';
+import type { Ship, SimEvent, World } from '../sim/world/world.ts';
+import type { BeamLine, HitBy } from '../sim/world/entities.ts';
+import type { Point } from '../sim/space/motion.ts';
 import type { CameraConfig, Color, GameConfig, PowerUpKind, QualityConfig } from '../config/types.ts';
 import { clamp01, rampUp } from '../maths/curves.ts';
 import { GpuWatch, openGpu } from '../telemetry/gpu-reports.ts';
@@ -535,7 +536,7 @@ export class Renderer {
 
   /**
    * Dress the arena for a match: sky, central body and asteroid color come from the
-   * match's theme (src/sim/theme.ts), rolled from its seed. The sky and central body are
+   * match's theme (src/sim/world/theme.ts), rolled from its seed. The sky and central body are
    * built at the next drawn frame (buildTheme), and only when the look changes,
    * since the textures take a moment to make: a world that is never drawn (a
    * demo replaced at once, online play with drawing off) costs nothing.

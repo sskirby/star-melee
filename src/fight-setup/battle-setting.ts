@@ -1,7 +1,7 @@
 // What the surroundings of a battle make of its arena: the terrain it is fought in (src/campaign/terrain.ts), or a mission.
 
-import { hazardMultiplier, MOST_ASTEROIDS, withHazardLevel, type Hazards } from '../sim/hazard-level.ts';
-import { rollTheme, type Theme } from '../sim/theme.ts';
+import { hazardMultiplier, MOST_ASTEROIDS, withHazardLevel, type Hazards } from '../sim/world/hazard-level.ts';
+import { rollTheme, type Theme } from '../sim/world/theme.ts';
 import type { CampaignTerrain, GameConfig, StormConfig } from '../config/types.ts';
 
 /** What the terrain around a battle makes of its arena. */

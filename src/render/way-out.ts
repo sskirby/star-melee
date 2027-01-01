@@ -4,10 +4,10 @@
 
 import { angleOf, fromDegrees, times, turned, within, normAngle, type Radians } from '../maths/angles.ts';
 import { clamp01, lerp } from '../maths/curves.ts';
-import { pullPerDistance, speedOf } from '../sim/motion.ts';
-import { engineThrust, flyOn } from '../sim/ships.ts';
+import { pullPerDistance, speedOf } from '../sim/space/motion.ts';
+import { engineThrust, flyOn } from '../sim/ship/engine.ts';
 import { hypot } from '../maths/trig.ts';
-import type { Ship, World } from '../sim/world.ts';
+import type { Ship, World } from '../sim/world/world.ts';
 
 /**
  * How far to the side of straight up to burn: nearly sideways at the surface, more and more upward toward where the engine

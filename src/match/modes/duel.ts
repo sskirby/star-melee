@@ -2,9 +2,9 @@
 
 import { boundKeys } from '../../config/key-names.ts';
 import { stepPick } from '../picks.ts';
-import { playerIds } from '../../sim/seats.ts';
-import type { World } from '../../sim/world.ts';
-import { shipAfter, swapShip } from '../../sim/gates.ts';
+import { playerIds } from '../../sim/world/seats.ts';
+import type { World } from '../../sim/world/world.ts';
+import { shipAfter, swapShip } from '../../sim/gates/gates.ts';
 import { shipUnder } from '../../melee/arena-choice.ts';
 import { reportedShip } from '../../telemetry/telemetry.ts';
 import type { ShipConfig } from '../../config/types.ts';

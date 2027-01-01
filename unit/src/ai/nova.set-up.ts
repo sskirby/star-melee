@@ -15,7 +15,7 @@ import {
   type Setup,
 } from './ai.set-up.ts';
 import { fromDegrees } from '../../../src/maths/angles.ts';
-import { burstFlak } from '../../../src/sim/projectiles.ts';
+import { burstFlak } from '../../../src/sim/projectile/payloads.ts';
 import { byId, wallAt, withAbility } from '../sim/arena.ts';
 
 /** The enemy is heading straight at us (to our left) at this speed, whichever way its nose points. */

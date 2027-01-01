@@ -14,7 +14,7 @@ import { addLights, type Renderer } from '../render.ts';
 import { ROCKS } from '../textures/rockgen.ts';
 import { buildRock } from './rocks.ts';
 import { jobsInFlight } from '../textures/texture-jobs.ts';
-import { rollTheme } from '../../sim/theme.ts';
+import { rollTheme } from '../../sim/world/theme.ts';
 import type { GameConfig, PlaceLook, ShipConfig } from '../../config/types.ts';
 
 /** How many pixels a picture is across. */

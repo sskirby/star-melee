@@ -23,13 +23,13 @@ import {
   type HullLook,
 } from './shaders.ts';
 import type { ShipModel } from '../models/models.ts';
-import type { World, SimEvent, Ship } from '../../sim/world.ts';
+import type { World, SimEvent, Ship } from '../../sim/world/world.ts';
 import type { BuffAbility, Color, StatusKind, TeleportAbility } from '../../config/types.ts';
-import type { Arena } from '../../sim/arena.ts';
+import type { Arena } from '../../sim/space/arena.ts';
 import { abilityOfType } from '../../config/abilities/index.ts';
 import { angleOf, degrees, FULL_TURN, toRadians } from '../../maths/angles.ts';
 import { clamp01, rampUp, wave, approach, drain } from '../../maths/curves.ts';
-import { speedOf } from '../../sim/motion.ts';
+import { speedOf } from '../../sim/space/motion.ts';
 import { Emission } from '../emission.ts';
 import { STATUS_COLORS } from '../views/view.ts';
 

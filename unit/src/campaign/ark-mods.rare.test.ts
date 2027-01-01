@@ -1,5 +1,5 @@
 // The ark's rare mods (arkMods in config/campaign.json): when they turn up, and what those do that are used on the map.
-// In a battle: unit/src/sim/phoenix.test.ts and unit/src/fight-setup/ark-help.turncoat.test.ts.
+// In a battle: unit/src/sim/gates/phoenix.test.ts and unit/src/fight-setup/ark-help.turncoat.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { levelOf, modChoices, offerMods, raisingCost, takeOutMod } from '../../../src/campaign/ark-mods.ts';

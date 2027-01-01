@@ -5,11 +5,11 @@ import { campaignRules, type CampaignRules } from '../../../src/config/campaign-
 import { howItWent } from '../../../src/campaign/campaign-battle.ts';
 import { battleResult, holdText } from '../../../src/campaign/campaign-words.ts';
 import { hasFoes, questsOf } from '../../../src/campaign/quests.ts';
-import { incoming, wardLost } from '../../../src/sim/ward.ts';
+import { incoming, wardLost } from '../../../src/sim/missions/ward.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { byId, until } from '../sim/arena.ts';
 import { readJson } from '../../support/helpers.ts';
-import { battle, rockAt } from '../sim/ward.set-up.ts';
+import { battle, rockAt } from '../sim/missions/ward.set-up.ts';
 import { atIt } from './ward.set-up.ts';
 import { endBattle } from './battle-end.set-up.ts';
 import { reload } from './state.set-up.ts';

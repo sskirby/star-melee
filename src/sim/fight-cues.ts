@@ -2,7 +2,7 @@
 // no event for: a shield running out, crew getting low, and what the end of a
 // duel means to whoever sits at this screen. Pure TypeScript, so the tests run it in Node.
 
-import type { Ship } from './entities.ts';
+import type { Ship } from './world/entities.ts';
 
 /** The alarm sounds when a ship's crew falls below this share of its full crew... */
 const LOW_CREW = 0.25;

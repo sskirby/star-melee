@@ -7,7 +7,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { colorsFor, filesToLint, fixed, LAYERS, lint, themeColors } from '../../tools/lint.ts';
+import { colorsFor, filesToLint, fixed, LAYERS, layerOf, lint, themeColors } from '../../tools/lint.ts';
 
 const COLORS = themeColors('@theme {\n  --color-white: #fff;\n  --color-gold: #ffd27a; /* notes */\n}');
 /** The rules that a file of `src/` breaks. */
@@ -401,15 +401,15 @@ test('tests and tools may import from every directory', () =>
 
 test('every file of src/ is in a directory that is on the list', () => {
   assert.deepEqual(
-    filesToLint().filter((f) => f.startsWith('src/') && !LAYERS.some((layer) => f.startsWith(`src/${layer}/`))),
+    filesToLint().filter((f) => f.startsWith('src/') && layerOf(f) < 0),
     [],
   );
 });
 
-/** The directories in CLAUDE.md's table of them, from the top. */
-function listedInClaudeMd(): string[] {
+/** The directories that CLAUDE.md lists in the part with this heading. */
+function listedUnder(heading: string): string[] {
   const table = readFileSync(new URL('../../CLAUDE.md', import.meta.url), 'utf8')
-    .split('### The directories of `src/`')[1]
+    .split(heading)[1]
     .split('###')[0];
   return table
     .split('\n')
@@ -417,21 +417,34 @@ function listedInClaudeMd(): string[] {
     .flatMap((l) => [...l.split('|')[1].matchAll(/`([\w-]+)\/`/g)].map(([, name]) => name));
 }
 
-test('CLAUDE.md lists the directories in the same order', () => {
+test('CLAUDE.md lists the directories in the same order', () =>
   assert.deepEqual(
-    listedInClaudeMd(),
+    listedUnder('### The directories of `src/`'),
     LAYERS.filter((layer) => !layer.includes('/')),
-  );
+  ));
+
+test('CLAUDE.md lists the directories of the simulation in the same order', () =>
+  assert.deepEqual(
+    listedUnder('### The directories of `src/sim/`').map((name) => `sim/${name}`),
+    LAYERS.filter((layer) => layer.startsWith('sim/')),
+  ));
+
+test('a new directory of the simulation has to be put on the list', () =>
+  assert.deepEqual(broken("import { f } from '../space/a.ts';", 'src/sim/brand-new/x.ts'), ['layers']));
+
+test('a shot knows nothing of collisions, which know of shots', () => {
+  assert.deepEqual(broken("import { f } from '../encounters/a.ts';", 'src/sim/projectile/x.ts'), ['layers']);
+  assert.deepEqual(broken("import { f } from '../projectile/a.ts';", 'src/sim/encounters/x.ts'), []);
 });
 
 // ---- What the tests import, and their names ----
 
 /** Which file may not import which. */
 const TOO_HIGH = {
-  'a unit test, a layer above the file it is about': ['unit/src/sim/claw.test.ts', '../../../src/ai/ai.ts'],
-  'a unit test, a helper of such a layer': ['unit/src/sim/claw.test.ts', '../campaign/equipped.ts'],
+  'a unit test, a layer above the file it is about': ['unit/src/sim/claw/claw.test.ts', '../../../../src/ai/ai.ts'],
+  'a unit test, a helper of such a layer': ['unit/src/sim/claw/claw.test.ts', '../../campaign/equipped.ts'],
   'a unit test, a helper of a layer above in a directory of its own': ['unit/src/campaign/market.test.ts', './ui/a.ts'],
-  'a unit test, a helper of the tests of the tools': ['unit/src/sim/claw.test.ts', '../../tools/fakes/a.ts'],
+  'a unit test, a helper of the tests of the tools': ['unit/src/sim/claw/claw.test.ts', '../../../tools/fakes/a.ts'],
   'a helper of the unit tests, a layer above': ['unit/src/sim/arena.ts', '../../../src/ai/ai.ts'],
   'a helper that any test may use, one of a layer': ['unit/support/helpers.ts', '../src/sim/arena.ts'],
   "a unit test, an integration test's helper": ['unit/tools/lint.test.ts', '../../integration/support/bare-game.ts'],
@@ -439,7 +452,7 @@ const TOO_HIGH = {
   "an integration test, a browser test's helper": ['integration/ui/x.test.ts', '../../e2e/support/fixtures.ts'],
   'an integration test, what is in another area': ['integration/ui/x.test.ts', '../campaign/a.ts'],
   'a browser test, what is in another area': ['e2e/ui/x.spec.ts', '../campaign/a.ts'],
-  'a unit test, another test': ['unit/src/sim/claw.test.ts', './mines.test.ts'],
+  'a unit test, another test': ['unit/src/sim/claw/claw.test.ts', './mines.test.ts'],
   'a browser test, another one': ['e2e/ui/x.spec.ts', './a.spec.ts'],
   "a unit test of a browser test's helper, an integration test's helper": [
     'unit/e2e/support/x.ts',
@@ -453,11 +466,15 @@ for (const [what, [file, from]] of Object.entries(TOO_HIGH))
 
 /** Which may. */
 const LOW_ENOUGH = {
-  'a unit test, the file it is about': ['unit/src/sim/claw.test.ts', '../../../src/sim/claw.ts'],
-  'a unit test, a layer below that file': ['unit/src/sim/claw.test.ts', '../../../src/maths/angles.ts'],
-  'a unit test, a helper of its own layer': ['unit/src/sim/claw.test.ts', './arena.ts'],
+  'a unit test, the file it is about': ['unit/src/sim/claw/claw.test.ts', '../../../../src/sim/claw/claw.ts'],
+  'a unit test of a part of the simulation, a higher part': [
+    'unit/src/sim/claw/claw.test.ts',
+    '../../../../src/sim/fight.ts',
+  ],
+  'a unit test, a layer below that file': ['unit/src/sim/claw/claw.test.ts', '../../../../src/maths/angles.ts'],
+  'a unit test, a helper of its own layer': ['unit/src/sim/claw/claw.test.ts', '../arena.ts'],
   'a unit test, a helper of a layer below': ['unit/src/ai/ai.test.ts', '../sim/arena.ts'],
-  'a unit test, a helper that any test may use': ['unit/src/sim/claw.test.ts', '../../support/helpers.ts'],
+  'a unit test, a helper that any test may use': ['unit/src/sim/claw/claw.test.ts', '../../../support/helpers.ts'],
   'a unit test of a tool, any layer of src/': ['unit/tools/lint.test.ts', '../../src/ui/ui.tsx'],
   "a unit test of a browser test's helper, that helper": ['unit/e2e/support/x.ts', '../../../e2e/support/fixtures.ts'],
   "a unit test of a tool, a helper of the services' tests": ['unit/tools/lint.test.ts', '../services/fakes/d1.ts'],
@@ -473,14 +490,14 @@ for (const [what, [file, from]] of Object.entries(LOW_ENOUGH))
   test(`allowed: ${what}`, () => assert.deepEqual(broken(`import { f } from '${from}';`, file), []));
 
 test('only a type from a higher layer is still too high for a unit test', () => {
-  assert.deepEqual(broken("import type { F } from '../../../src/ai/ai.ts';", 'unit/src/sim/claw.test.ts'), [
+  assert.deepEqual(broken("import type { F } from '../../../../src/ai/ai.ts';", 'unit/src/sim/claw/claw.test.ts'), [
     'test-layers',
   ]);
 });
 
 test('what a test imports while it runs is looked at too', () => {
   assert.deepEqual(
-    broken("test('it', async () => { await import('../../../src/ai/ai.ts'); });", 'unit/src/sim/claw.test.ts'),
+    broken("test('it', async () => { await import('../../../../src/ai/ai.ts'); });", 'unit/src/sim/claw/claw.test.ts'),
     ['test-layers'],
   );
 });
@@ -493,14 +510,14 @@ test("a unit test in a layer below a helper's may write its maths out, and --fix
 
 test('a unit test may read a file of a higher layer', () => {
   assert.deepEqual(
-    broken("readFileSync(new URL('../../../src/ai/ai.ts', import.meta.url));", 'unit/src/sim/claw.test.ts'),
+    broken("readFileSync(new URL('../../../../src/ai/ai.ts', import.meta.url));", 'unit/src/sim/claw/claw.test.ts'),
     [],
   );
 });
 
 const NAMED = {
-  'the file it is about': 'unit/src/sim/claw.test.ts',
-  'that file and a subject': 'unit/src/sim/claw.chain.test.ts',
+  'the file it is about': 'unit/src/sim/claw/claw.test.ts',
+  'that file and a subject': 'unit/src/sim/claw/claw.chain.test.ts',
   'a file with a dot in its name': 'unit/vite.config.test.ts',
   'a helper of the unit tests': 'unit/support/helpers.test.ts',
   'a screen': 'unit/src/ui/ui.test.ts',

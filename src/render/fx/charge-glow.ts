@@ -1,5 +1,5 @@
 // The glow round the nose of a ship charging a beam that destroys the shots and drones it touches (glowRadius,
-// src/sim/beams.ts): a crackling bubble whose edge is where they die, round the small hot ball every charge has.
+// src/sim/beam/beam.ts): a crackling bubble whose edge is where they die, round the small hot ball every charge has.
 
 import type { Color } from '../../config/types.ts';
 import { plane, type FxMesh } from './shaders.ts';

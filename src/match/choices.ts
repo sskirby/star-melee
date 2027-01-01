@@ -9,7 +9,7 @@
 // everything read is checked, and whatever doesn't fit is left out.
 
 import { checkArena, USUAL_ARENA, type ArenaChoice } from '../melee/arena-choice.ts';
-import { checkCustom, NORMAL_CUSTOM, type CustomHazards } from '../sim/custom-hazards.ts';
+import { checkCustom, NORMAL_CUSTOM, type CustomHazards } from '../sim/world/custom-hazards.ts';
 import { isSkill } from '../config/skill.ts';
 import { isShipSort } from '../melee/ship-sort.ts';
 import { DAYS_KEPT } from '../leaderboard/day.ts';

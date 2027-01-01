@@ -2,7 +2,7 @@
 // Runs the unit and integration tests (`npm test`, `mise run test`), printing only what went wrong and a line of totals:
 //
 //   node tools/test.ts                                     # all of them
-//   node tools/test.ts unit/src/sim/beams.test.ts          # only these files
+//   node tools/test.ts unit/src/sim/beam/beam.test.ts     # only these files
 //   node tools/test.ts unit/src/sim integration            # all in these folders
 //   node tools/test.ts --test-name-pattern="tractor beam"  # only these tests (an option needs its `=`)
 //

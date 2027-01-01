@@ -7,12 +7,12 @@ import { readJson } from '../../support/helpers.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { goalFight, goalIntro, goalText, type GoalChoice } from '../../../src/melee/goals.ts';
 import { hashWorld, loadWorld, saveWorld } from '../../../src/sim/netstate.ts';
-import { teamSeats } from '../../../src/sim/seats.ts';
-import { damageTransport } from '../../../src/sim/convoy.ts';
-import { damageShip } from '../../../src/sim/damage.ts';
-import { goalOf } from '../../../src/sim/tug.ts';
+import { teamSeats } from '../../../src/sim/world/seats.ts';
+import { damageTransport } from '../../../src/sim/missions/convoy.ts';
+import { damageShip } from '../../../src/sim/ship/hull.ts';
+import { goalOf } from '../../../src/sim/missions/tug.ts';
 import { Fight } from '../../../src/sim/fight.ts';
-import type { Ship } from '../../../src/sim/entities.ts';
+import type { Ship } from '../../../src/sim/world/entities.ts';
 import { towIn, burn } from './goals.set-up.ts';
 const { missions } = loadConfig(readJson),
   A = byId('iron_swarm'),

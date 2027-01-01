@@ -4,14 +4,14 @@
 import * as THREE from 'three';
 import type { ShipModel } from '../models/models.ts';
 import { HeldBeam, KlawChain } from '../fx/beams.ts';
-import { chargedShare, GLOW_AT, glowReach } from '../../sim/beams.ts';
+import { chargedShare, GLOW_AT, glowReach } from '../../sim/beam/beam.ts';
 import { StartHighlight } from '../fx/start-highlight.ts';
 import { BOOST_GLOW, BoostRing } from '../fx/power-up.ts';
 import { OWN_RING_WIDTH, OwnRing } from '../fx/own-ring.ts';
 import { RING_INSET, ringShape, shapedRing, type RingShape } from '../fx/ring-shape.ts';
 import { RamWave } from '../fx/ram.ts';
 import { ChargeGlow } from '../fx/charge-glow.ts';
-import { STERN } from '../../sim/flagship.ts';
+import { STERN } from '../../sim/turn/flagship.ts';
 import { SLOTS } from '../../config/abilities/index.ts';
 import { WayOutArrow } from '../fx/way-out.ts';
 import { ShipMarkMesh } from '../fx/ship-mark.ts';
@@ -21,12 +21,12 @@ import { HitFlash, HitGlow } from '../fx/hit-flash.ts';
 import { clamp } from '../../maths/util.ts';
 import { normAngle, toRadians } from '../../maths/angles.ts';
 import { approach, clamp01, drain, flicker, wave } from '../../maths/curves.ts';
-import { speedOf } from '../../sim/motion.ts';
+import { speedOf } from '../../sim/space/motion.ts';
 import { Emission } from '../emission.ts';
 import { freeTree } from '../dispose.ts';
-import { DIAMONDS } from '../../sim/sides.ts';
+import { DIAMONDS } from '../../sim/world/sides.ts';
 import { marksShown, settings } from '../../settings/settings.ts';
-import type { Ship, World } from '../../sim/world.ts';
+import type { Ship, World } from '../../sim/world/world.ts';
 import { HullLimpets } from './limpets.ts';
 import { HullSeats } from './hull-seats.ts';
 import { hot, STATUS_COLORS, type EntityView, type GlowMesh, type ViewHost } from './view.ts';
@@ -166,7 +166,7 @@ export class ShipView implements EntityView<Ship> {
   limpets: HullLimpets;
   /** Where what has latched on to the ship sits: its limpets, and the leeches and boarders that `PropView` draws. */
   readonly seats: HullSeats;
-  /** A built-in ram (src/sim/gear.ts), and what it covers. */
+  /** A built-in ram (src/sim/ship/gear.ts), and what it covers. */
   ram?: RamWave;
   /** The glow of a charging beam that destroys what touches it, for a ship with one. */
   bubble?: ChargeGlow;

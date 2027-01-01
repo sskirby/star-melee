@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadConfig } from '../../../src/config/config.ts';
 import { Fight } from '../../../src/sim/fight.ts';
-import { MAX_BODIES } from '../../../src/sim/world.ts';
+import { MAX_BODIES } from '../../../src/sim/world/world.ts';
 import { KeyTiming, HostTicks, inputDelayFor } from '../../../src/online/host-ticks.ts';
 import { packInput, unpackInput } from '../../../src/replay/packed-input.ts';
 import { SPECTATOR } from '../../../src/online/protocol.ts';

@@ -1,12 +1,12 @@
 // What the players pick among the options of a mode for their next fights: how many hazards there are, or exactly which
-// (src/sim/hazard-level.ts, src/sim/custom-hazards.ts), and a special rule that goes for every ship (game.json `arenaRules`).
+// (src/sim/world/hazard-level.ts, src/sim/world/custom-hazards.ts), and a special rule that goes for every ship (game.json `arenaRules`).
 // Online both players share one.
 
-import { changedIn, checkCustom, type CustomHazards } from '../sim/custom-hazards.ts';
-import { isHazardLevel, type Hazards } from '../sim/hazard-level.ts';
+import { changedIn, checkCustom, type CustomHazards } from '../sim/world/custom-hazards.ts';
+import { isHazardLevel, type Hazards } from '../sim/world/hazard-level.ts';
 import { upgraded } from '../fight-setup/upgrades.ts';
 import { makeRng } from '../maths/util.ts';
-import type { Seat } from '../sim/seats.ts';
+import type { Seat } from '../sim/world/seats.ts';
 import type { ArenaRule, FittedShip, ShipConfig } from '../config/types.ts';
 import { SURPRISE } from '../config/reserved-ids.ts';
 
@@ -14,7 +14,7 @@ export interface ArenaChoice {
   hazards: Hazards;
   /** The id of a rule, SURPRISE for another one in every fight, or null for the usual rules. */
   rule: string | null;
-  /** The central body changes into another whenever a ship is lost, in a melee that the last one flying wins (src/sim/new-body.ts). Left out if it doesn't. */
+  /** The central body changes into another whenever a ship is lost, in a melee that the last one flying wins (src/sim/hazards/new-body.ts). Left out if it doesn't. */
   changing?: boolean;
 }
 

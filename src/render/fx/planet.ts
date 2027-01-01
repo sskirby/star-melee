@@ -18,7 +18,7 @@ import { times, type Radians } from '../../maths/angles.ts';
 import { freeTree } from '../dispose.ts';
 import { planetTextures, type PlanetTextures } from '../textures/textures.ts';
 import { workersRun } from '../textures/texture-jobs.ts';
-import type { Theme } from '../../sim/theme.ts';
+import type { Theme } from '../../sim/world/theme.ts';
 import { makeRng } from '../../maths/util.ts';
 import { reportSurvived } from '../../telemetry/telemetry.ts';
 

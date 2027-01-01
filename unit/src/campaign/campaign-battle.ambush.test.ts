@@ -5,7 +5,7 @@ import { Campaign } from '../../../src/campaign/campaign.ts';
 import { campaignRules, type CampaignRules } from '../../../src/config/campaign-rules.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { Fight } from '../../../src/sim/fight.ts';
-import { powerUpWait } from '../../../src/sim/power-ups.ts';
+import { powerUpWait } from '../../../src/sim/hazards/power-up.ts';
 import { byId, calm } from '../sim/arena.ts';
 import { readJson } from '../../support/helpers.ts';
 import { battleTheme } from '../../../src/fight-setup/battle-setting.ts';

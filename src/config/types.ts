@@ -224,7 +224,7 @@ export interface ShipConfig {
 /** What sits in the middle of the arena. */
 export type CentralBodyKind = 'planet' | 'star' | 'blackHole';
 
-/** game.json centralBody.solarFlares: what a star throws at ships (src/sim/hazards.ts). */
+/** game.json centralBody.solarFlares: what a star throws at ships (src/sim/hazards/flare-and-jets.ts). */
 export interface SolarFlareConfig {
   /** Seconds of calm between one flare and the next warning: [min, max]. */
   interval: NonNegativeRange;
@@ -243,7 +243,7 @@ export interface SolarFlareConfig {
   color: Color;
 }
 
-/** game.json centralBody.ionJets: what a black hole throws at ships (src/sim/hazards.ts). */
+/** game.json centralBody.ionJets: what a black hole throws at ships (src/sim/hazards/flare-and-jets.ts). */
 export interface IonJetConfig {
   /** Seconds of calm between one burst and the next warning: [min, max]. */
   interval: NonNegativeRange;
@@ -262,7 +262,7 @@ export interface IonJetConfig {
   color: Color;
 }
 
-/** game.json centralBody.defensePlatforms: the platforms round some planets, which are nobody's and fire at every ship that comes near (src/sim/platforms.ts). */
+/** game.json centralBody.defensePlatforms: the platforms round some planets, which are nobody's and fire at every ship that comes near (src/sim/hazards/platform.ts). */
 export interface DefensePlatformConfig extends PlatformConfig {
   /**
    * How many a planet has on average: a match rolls the whole number below or above it.
@@ -272,7 +272,7 @@ export interface DefensePlatformConfig extends PlatformConfig {
   perPlanet: number;
 }
 
-/** game.json centralBody.minefield: the belt of mines round some planets (src/sim/mines.ts). */
+/** game.json centralBody.minefield: the belt of mines round some planets (src/sim/hazards/mine.ts). */
 export interface MinefieldConfig extends MineConfig {
   /**
    * Which part of the planets have one.
@@ -422,7 +422,7 @@ export interface GameConfig {
     /** A shower's rocks start the match at least this far from the central body. */
     spawnMinDistanceFromCentralBody: NonNegative;
     respawn: boolean;
-    /** How they go over from one layout to another when the central body changes (src/sim/bend.ts). */
+    /** How they go over from one layout to another when the central body changes (src/sim/asteroid/bend.ts). */
     bend: { acceleration: Positive; waveSpeed: Positive };
     /** How the asteroids are laid out: one of `layouts`, or "random" to roll one per match by weight. */
     layout: AsteroidLayout | 'random';
@@ -438,7 +438,7 @@ export interface GameConfig {
     nebulaPalettes: Count;
     centralBodyTypes: CentralBodyType[];
   };
-  /** Things that drift in near the central body for the ships to fight over (src/sim/power-ups.ts). */
+  /** Things that drift in near the central body for the ships to fight over (src/sim/hazards/power-up.ts). */
   powerUps: {
     enabled: boolean;
     firstInterval: NonNegativeRange;
@@ -457,9 +457,9 @@ export interface GameConfig {
     pullSpeed: NonNegative;
     kinds: PowerUpKind[];
   };
-  /** The hazard levels picked on the menu (low, normal, high): each one's multiplier on the arena's hazards (see src/sim/hazard-level.ts). */
+  /** The hazard levels picked on the menu (low, normal, high): each one's multiplier on the arena's hazards (see src/sim/world/hazard-level.ts). */
   hazardMultipliers: Record<'low' | 'normal' | 'high', NonNegative>;
-  /** What the words for each hazard picked on its own come to (src/sim/custom-hazards.ts). */
+  /** What the words for each hazard picked on its own come to (src/sim/world/custom-hazards.ts). */
   customHazards: {
     asteroidMultipliers: Record<'few' | 'many' | 'packed', Positive>;
     flareMultipliers: Record<'rare' | 'often', Positive>;
@@ -698,7 +698,7 @@ export interface ArenaRule {
   multiply: Omit<UpgradeStats, 'crew' | 'energy'>;
 }
 
-/** What an upgrade of the gauntlet builds into a ship that changes how it plays (src/sim/gear.ts). */
+/** What an upgrade of the gauntlet builds into a ship that changes how it plays (src/sim/ship/gear.ts). */
 export interface Gear {
   swing?: {
     angle: Degrees;
@@ -727,7 +727,7 @@ export interface Gear {
   };
 }
 
-/** What a ship's signature builds into it (src/sim/gear.ts). */
+/** What a ship's signature builds into it (src/sim/ship/gear.ts). */
 export interface SignatureGear {
   maw?: {
     crew: Positive;
@@ -966,7 +966,7 @@ export interface CampaignOption {
   market?: CampaignMarket;
 }
 
-/** An orbital defense platform (src/sim/platforms.ts). */
+/** An orbital defense platform (src/sim/hazards/platform.ts). */
 export interface PlatformConfig {
   radius: Positive;
   hp: Positive;
@@ -984,7 +984,7 @@ export interface PlatformConfig {
   color: Color;
 }
 
-/** The transports of a convoy, and the way they go (src/sim/convoy.ts). */
+/** The transports of a convoy, and the way they go (src/sim/missions/convoy.ts). */
 export interface ConvoyConfig {
   radius: Positive;
   hp: Positive;
@@ -995,7 +995,7 @@ export interface ConvoyConfig {
   color: Color;
 }
 
-/** A wreck to tow away, the line and the gates (src/sim/tug.ts). */
+/** A wreck to tow away, the line and the gates (src/sim/missions/tug.ts). */
 export interface TugConfig {
   radius: Positive;
   mass: Positive;
@@ -1019,7 +1019,7 @@ export interface TugConfig {
   color: Color;
 }
 
-/** A ship to protect until its jump drive is ready, and the rocks that are on their way to it (src/sim/ward.ts). */
+/** A ship to protect until its jump drive is ready, and the rocks that are on their way to it (src/sim/missions/ward.ts). */
 export interface WardConfig {
   ship: ShipId;
   radius: Positive;
@@ -1041,7 +1041,7 @@ export interface WardConfig {
   color: Color;
 }
 
-/** What makes a ship the Dominion's flagship: a hull several times as big, in parts, and a fight in three phases (src/sim/flagship.ts). */
+/** What makes a ship the Dominion's flagship: a hull several times as big, in parts, and a fight in three phases (src/sim/turn/flagship.ts). */
 export interface FlagshipFit {
   size: Positive;
   radius: Positive;
@@ -1101,7 +1101,7 @@ export interface FlagshipFit {
   };
 }
 
-/** The mines of a minefield (src/sim/mines.ts). */
+/** The mines of a minefield (src/sim/hazards/mine.ts). */
 export interface MineConfig {
   radius: Positive;
   hp: Positive;
@@ -1115,14 +1115,14 @@ export interface MineConfig {
   color: Color;
 }
 
-/** How ships that lie in wait come in (src/sim/ambush.ts). */
+/** How ships that lie in wait come in (src/sim/gates/ambush.ts). */
 export interface AmbushConfig {
   after: Positive;
   warning: Positive;
   away: Positive;
 }
 
-/** The gate that a side leaves a fight through (src/sim/way-out.ts). */
+/** The gate that a side leaves a fight through (src/sim/gates/way-out.ts). */
 export interface WayOutConfig {
   away: Positive;
   openSeconds: Positive;

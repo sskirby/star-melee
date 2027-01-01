@@ -1,6 +1,6 @@
 // Battles in which the ark can help, for the tests of it.
 import assert from 'node:assert/strict';
-import { teamSeats, type Seat } from '../../../src/sim/seats.ts';
+import { teamSeats, type Seat } from '../../../src/sim/world/seats.ts';
 import { sendHelp } from '../../../src/fight-setup/ark-help.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
 import { Fight } from '../../../src/sim/fight.ts';

@@ -1,11 +1,12 @@
 // A melee between two teams, each with one fleet that its players take turns to fly: where they start, who flies the next ship,
-// and who has won (src/sim/sides.ts, src/sim/gates.ts). Who is a friend: unit/src/sim/sides.test.ts. The menu around it: integration/melee/teams.test.ts.
+// and who has won (src/sim/world/sides.ts, src/sim/gates/gates.ts). Who is a friend: unit/src/sim/world/sides.test.ts. The menu around it: integration/melee/teams.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Fight } from '../../../src/sim/fight.ts';
-import type { Ship } from '../../../src/sim/entities.ts';
-import { shipAfter, shipsToCome } from '../../../src/sim/gates.ts';
-import { fightColors, TEAMS } from '../../../src/sim/sides.ts';
+import type { Ship } from '../../../src/sim/world/entities.ts';
+import { shipAfter } from '../../../src/sim/gates/gates.ts';
+import { shipsToCome } from '../../../src/sim/world/fleets.ts';
+import { fightColors, TEAMS } from '../../../src/sim/world/sides.ts';
 import { byId, config, destroy, run } from './arena.ts';
 import { teams } from './team-fight.set-up.ts';
 

@@ -8,7 +8,7 @@ import type { FakeGame } from './fakes/game.ts';
 import type { NetMessage, Received } from '../../../src/online/protocol.ts';
 import type { Channel } from '../../../src/online/net.ts';
 import { hashWorld } from '../../../src/sim/netstate.ts';
-import { NORMAL_CUSTOM } from '../../../src/sim/custom-hazards.ts';
+import { NORMAL_CUSTOM } from '../../../src/sim/world/custom-hazards.ts';
 import { writeFight } from '../../../src/replay/fight-report.ts';
 import { Replay } from '../../../src/replay/replay.ts';
 import type { Fight } from '../../../src/sim/fight.ts';

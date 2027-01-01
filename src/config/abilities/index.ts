@@ -1,7 +1,7 @@
 // Every ability type, by name. Each lives in its own file here (see kind.ts for
 // what one provides). To add an ability type: write src/config/abilities/<type>.ts, add
 // its interface to the Ability union in src/config/types.ts and its kind to ABILITIES
-// below, then make the simulation carry it out (useAbility in src/sim/abilities.ts) and
+// below, then make the simulation carry it out (useAbility in src/sim/abilities/use.ts) and
 // the computer pilot use it (a file in src/ai/, listed in src/ai/rules.ts). Both fail to type-check until they do.
 
 import { projectile } from './projectile.ts';

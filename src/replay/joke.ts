@@ -1,8 +1,8 @@
 // A light-hearted line for a highlight of the fight (src/replay/highlights.ts) in which a ship's own piloting killed it: the fatal blow was flying into the central body, a singularity or an asteroid, fast.
 // The lines live in config/game.json under "jokes", so mods can add their own.
 
-import type { Ship } from '../sim/entities.ts';
-import type { World } from '../sim/world.ts';
+import type { Ship } from '../sim/world/entities.ts';
+import type { World } from '../sim/world/world.ts';
 import type { JokesConfig } from '../config/types.ts';
 import { makeRng, shuffled } from '../maths/util.ts';
 

@@ -8,7 +8,7 @@ import { crewLeft, flewIn } from '../../../src/campaign/campaign-battle.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { byId, outOfShips } from '../sim/arena.ts';
 import { readJson } from '../../support/helpers.ts';
-import { battle } from '../sim/turncoat.set-up.ts';
+import { battle } from '../sim/gates/turncoat.set-up.ts';
 import { turned } from '../fight-setup/turncoat.set-up.ts';
 
 const loaded = loadConfig(readJson);

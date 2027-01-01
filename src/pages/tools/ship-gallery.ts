@@ -13,7 +13,7 @@ import { ROCKS } from '../../render/textures/rockgen.ts';
 import { buildRock } from '../../render/models/rocks.ts';
 import { buildDrone, buildProjectile, animateParts, DRONE_TYPES } from '../../render/models/props.ts';
 import { PlanetLook } from '../../render/fx/planet.ts';
-import { rollTheme } from '../../sim/theme.ts';
+import { rollTheme } from '../../sim/world/theme.ts';
 import { fromDegrees, times, toRadians } from '../../maths/angles.ts';
 import { clamp } from '../../maths/util.ts';
 import { $ } from '../../browser/element.ts';

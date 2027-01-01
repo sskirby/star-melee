@@ -1,13 +1,13 @@
 // When the computer pilot starts a buff: a ram, an evasive field, a dead stop or a boost.
 
 import { fromDegrees, normAngle, times, turnIn, within, type Radians } from '../maths/angles.ts';
-import type { Ship, World } from '../sim/world.ts';
+import type { Ship, World } from '../sim/world/world.ts';
 import type { BuffAbility } from '../config/types.ts';
-import type { Moving } from '../sim/entities.ts';
-import { shipsToCome } from '../sim/gates.ts';
-import { isGuarded } from '../sim/damage.ts';
-import { aimAgainstDrift, speedAlong, turnToward } from '../sim/motion.ts';
-import { burnEngine, flyOn, statMultiplier } from '../sim/ships.ts';
+import type { Moving } from '../sim/space/motion.ts';
+import { shipsToCome } from '../sim/world/fleets.ts';
+import { isGuarded } from '../sim/ship/hull.ts';
+import { aimAgainstDrift, speedAlong, turnToward } from '../sim/space/motion.ts';
+import { burnEngine, flyOn, statMultiplier } from '../sim/ship/engine.ts';
 import type { AbilityRules } from './rule.ts';
 import { THRUST_CONE, type Situation } from './situation.ts';
 import { guardLeft } from './weapons.ts';

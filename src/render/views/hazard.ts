@@ -1,4 +1,4 @@
-// A star's solar flares and a black hole's ion jets (src/sim/hazards.ts),
+// A star's solar flares and a black hole's ion jets (src/sim/hazards/flare-and-jets.ts),
 // drawn so players can see them coming:
 //
 //  - Flare. While it builds, a glow swells on the star's limb where it will
@@ -20,8 +20,8 @@ import { SQ } from '../fx/glsl.ts';
 import { freeTree } from '../dispose.ts';
 import { toRadians } from '../../maths/angles.ts';
 import { clamp01, quickening } from '../../maths/curves.ts';
-import { reachIn } from '../../sim/hazards.ts';
-import type { Hazard, World } from '../../sim/world.ts';
+import { reachIn } from '../../sim/world/jets.ts';
+import type { Hazard, World } from '../../sim/world/world.ts';
 import type { EntityView, ViewHost } from './view.ts';
 
 const NOISE = /* glsl */ `

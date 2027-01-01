@@ -4,7 +4,7 @@
 import { Fragment, type ReactNode } from 'react';
 import type { Game } from '../../app/main.ts';
 import type { OnlineSession } from '../../online/online.ts';
-import { TEAM_NAMES, TEAMS } from '../../sim/sides.ts';
+import { TEAM_NAMES, TEAMS } from '../../sim/world/sides.ts';
 import { matchesIn } from '../../match/tally.ts';
 import type { Color } from '../../config/types.ts';
 import { Button, cx, HoldButton, Note } from './ui-kit.tsx';

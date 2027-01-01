@@ -3,10 +3,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Fight } from '../../../src/sim/fight.ts';
 import { radians } from '../../../src/maths/angles.ts';
-import type { Hazard } from '../../../src/sim/entities.ts';
+import type { Hazard } from '../../../src/sim/world/entities.ts';
 import { AIPilot } from '../../../src/ai/ai.ts';
 import { byId, calm, put } from '../sim/arena.ts';
-import { weightless, around, firing } from '../sim/hazards.set-up.ts';
+import { weightless, around, firing } from '../sim/hazards/flare-and-jets.set-up.ts';
 
 const jets = calm.centralBody.ionJets!;
 

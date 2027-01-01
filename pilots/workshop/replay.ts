@@ -2,10 +2,10 @@
 // table, or all that its pilot saw at one moment. No pilot's code runs here.
 
 import { AIPilot } from '../../src/ai/ai.ts';
-import type { Ship, SimEvent } from '../../src/sim/entities.ts';
+import type { Ship, SimEvent } from '../../src/sim/world/entities.ts';
 import { STEPS_PER_DECISION } from '../guest-pilot.ts';
 import { unpackInput } from '../../src/replay/packed-input.ts';
-import { speedOf } from '../../src/sim/motion.ts';
+import { speedOf } from '../../src/sim/space/motion.ts';
 import { pilotView } from '../pilot-view.ts';
 import { unpackKeys } from '../../src/replay/saved-fight.ts';
 import { Fight } from '../../src/sim/fight.ts';

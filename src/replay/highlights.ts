@@ -3,9 +3,9 @@
 // that notes who hit whom and each lost ship as the fight goes, and `highlightsOf` picks from that once it is over.
 // Rewatch (src/app/rewatch.ts) plays them before the result. The numbers and lines: "highlights" in config/game.json. No DOM in here.
 
-import type { HitRecord, HurtBy, Ship } from '../sim/entities.ts';
-import type { World } from '../sim/world.ts';
-import { shipsToCome } from '../sim/gates.ts';
+import type { HitRecord, HurtBy, Ship } from '../sim/world/entities.ts';
+import type { World } from '../sim/world/world.ts';
+import { shipsToCome } from '../sim/world/fleets.ts';
 import { bareName, earnsJoke, filled, joke, lossOf, pickLine, type Loss } from './joke.ts';
 import { resultOf } from '../fight-setup/teams.ts';
 import type { GameConfig, HighlightsConfig, JokesConfig } from '../config/types.ts';

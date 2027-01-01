@@ -1,8 +1,8 @@
 // When the computer pilot sets off a field around its ship.
 
-import type { Projectile, Ship } from '../sim/world.ts';
+import type { Projectile, Ship } from '../sim/world/world.ts';
 import type { AreaAbility } from '../config/types.ts';
-import { isGuarded } from '../sim/damage.ts';
+import { isGuarded } from '../sim/ship/hull.ts';
 import type { AbilityRules } from './rule.ts';
 import type { Situation } from './situation.ts';
 import { threatsWithin } from './threats.ts';

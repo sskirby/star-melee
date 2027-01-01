@@ -7,15 +7,16 @@ import { radians } from '../../../src/maths/angles.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { Fight } from '../../../src/sim/fight.ts';
-import { type Ship } from '../../../src/sim/world.ts';
-import { damageTransport } from '../../../src/sim/convoy.ts';
-import { arcsOnTo } from '../../../src/sim/beams.ts';
-import { spawnProjectile } from '../../../src/sim/projectiles.ts';
+import { type Ship } from '../../../src/sim/world/world.ts';
+import { damageTransport } from '../../../src/sim/missions/convoy.ts';
+import { arcsOnTo } from '../../../src/sim/beam/targets.ts';
+import { spawnProjectile } from '../../../src/sim/projectile/projectile.ts';
 import type { Input, ShipConfig } from '../../../src/config/types.ts';
-import type { Point, Transport } from '../../../src/sim/entities.ts';
+import type { Point } from '../../../src/sim/space/motion.ts';
+import type { Transport } from '../../../src/sim/world/entities.ts';
 import { byId, put, run, still, stillRock, unhurt, weightless, withAbility, seated } from '../sim/arena.ts';
 import { ability, readJson } from '../../support/helpers.ts';
-import { firstIn } from '../sim/convoy.set-up.ts';
+import { firstIn } from '../sim/missions/convoy.set-up.ts';
 import { tearAt } from './ai.set-up.ts';
 
 const loaded = loadConfig(readJson),
@@ -215,7 +216,7 @@ test('a computer pilot foresees that its lightning arcs on to a transport', () =
   w.arena.place(me, t.x - 300, t.y - 80);
   me.angle = radians(0);
   stillRock(w, me.x + 270, me.y, 15).hp = 99;
-  assert.equal(arcsOnTo(w, me, beam, me.angle, beam.width, pilot.transportToStop()!), true);
+  assert.equal(arcsOnTo(w, me, pilot.transportToStop()!, beam, me.angle, beam.width), true);
   w.fireBeam(me, beam, me.angle);
   assert.ok(t.hp < t.maxHp);
 });

@@ -7,17 +7,18 @@ import type { BufferAttribute, Object3D, ShaderMaterial } from 'three';
 import { openGame } from '../support/bare-game.ts';
 import { byId, put } from '../../unit/src/sim/arena.ts';
 import { ability } from '../../unit/support/helpers.ts';
-import { PARTS, PART_NAMES } from '../../src/sim/flagship.ts';
-import { summon } from '../../src/sim/abilities.ts';
-import { dropLimpets, killDrone } from '../../src/sim/drones.ts';
-import { spawnPowerUp } from '../../src/sim/power-ups.ts';
+import { PARTS, PART_NAMES } from '../../src/sim/world/parts.ts';
+import { summon } from '../../src/sim/abilities/summon.ts';
+import { dropLimpets } from '../../src/sim/ship/limpets.ts';
+import { killDrone } from '../../src/sim/drone/drone.ts';
+import { spawnPowerUp } from '../../src/sim/hazards/power-up.ts';
 import { radians } from '../../src/maths/angles.ts';
 import type { Game } from '../../src/app/main.ts';
 import type { AsteroidView } from '../../src/render/views/asteroid.ts';
 import type { PowerUpView } from '../../src/render/views/power-up.ts';
 import type { SolidMesh } from '../../src/render/views/view.ts';
 import type { ShipModel } from '../../src/render/models/models.ts';
-import type { Limpet, Ship } from '../../src/sim/entities.ts';
+import type { Limpet, Ship } from '../../src/sim/world/entities.ts';
 import type { SummonAbility } from '../../src/config/types.ts';
 import {
   NO_KEYS,

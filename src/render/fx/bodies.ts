@@ -12,7 +12,7 @@
 
 import * as THREE from 'three';
 import { FBM_ROUND, SQ } from './glsl.ts';
-import type { Theme } from '../../sim/theme.ts';
+import type { Theme } from '../../sim/world/theme.ts';
 
 export interface BodyView {
   obj: THREE.Group;

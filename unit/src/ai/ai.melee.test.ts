@@ -1,6 +1,6 @@
 // What the computer pilot does with more than one enemy about.
 import { Fight } from '../../../src/sim/fight.ts';
-import { type Ship } from '../../../src/sim/world.ts';
+import { type Ship } from '../../../src/sim/world/world.ts';
 import { type Input } from '../../../src/config/types.ts';
 import { exact } from './ai.set-up.ts';
 import { byId, put, seated, withAbility } from '../sim/arena.ts';

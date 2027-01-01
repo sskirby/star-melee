@@ -1,4 +1,4 @@
-// A wreck to tow away (src/sim/tug.ts): a big dead ship, torn open amidships so that its ribs show, with a few lights
+// A wreck to tow away (src/sim/missions/tug.ts): a big dead ship, torn open amidships so that its ribs show, with a few lights
 // that still flicker, and bits of it drifting along. Whoever has it on a line is tied to it by a cable, with lights in
 // the colour of that player running along it.
 
@@ -8,10 +8,10 @@ import { FULL_TURN } from '../../maths/angles.ts';
 import { lerp, wave } from '../../maths/curves.ts';
 import { freeTree } from '../dispose.ts';
 import { kit } from '../models/models.ts';
-import { towerOf } from '../../sim/tug.ts';
+import { towerOf } from '../../sim/missions/tug.ts';
 import { makeRng } from '../../maths/util.ts';
 import { hot, type EntityView, type ViewHost } from './view.ts';
-import type { Hulk, World } from '../../sim/world.ts';
+import type { Hulk, World } from '../../sim/world/world.ts';
 
 /** The cable: how many pieces it is drawn in, how thick, how high it lies, and every how many of them has a light. */
 const CABLE = { pieces: 36, width: 3.2, height: 8, lit: 6 };

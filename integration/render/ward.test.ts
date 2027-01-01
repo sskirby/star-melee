@@ -5,7 +5,7 @@ import { Mesh, RingGeometry } from 'three';
 import { campaignRules } from '../../src/config/campaign-rules.ts';
 import { crewLeft } from '../../src/campaign/campaign-battle.ts';
 import { questsOf } from '../../src/campaign/quests.ts';
-import { LOOK_AHEAD } from '../../src/sim/ward.ts';
+import { LOOK_AHEAD } from '../../src/sim/asteroid/forecast.ts';
 import type { WardView } from '../../src/render/views/ward.ts';
 import { setOut, tickUnhurt } from '../support/campaign-game.ts';
 import { openGame } from '../support/bare-game.ts';

@@ -1,17 +1,17 @@
 // Leaving a battle, in a replay (src/replay/replay.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { teamSeats } from '../../../src/sim/seats.ts';
+import { teamSeats } from '../../../src/sim/world/seats.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { hashWorld, loadWorld, saveWorld } from '../../../src/sim/netstate.ts';
 import { stepRecorded } from './replay.set-up.ts';
 import { Recording, Replay } from '../../../src/replay/replay.ts';
 import { Fight } from '../../../src/sim/fight.ts';
-import { wayOutOf } from '../../../src/sim/way-out.ts';
+import { wayOutOf } from '../../../src/sim/gates/way-out.ts';
 import { byId, calm, sendWorld } from '../sim/arena.ts';
 import { readJson } from '../../support/helpers.ts';
-import { battle } from '../sim/way-out.set-up.ts';
+import { battle } from '../sim/gates/way-out.set-up.ts';
 
 const loaded = loadConfig(readJson),
   campaign = campaignRules(loaded);

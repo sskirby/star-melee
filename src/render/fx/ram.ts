@@ -1,4 +1,4 @@
-// The bow wave that shows a built-in ram (src/sim/gear.ts): a thin glowing edge round the front of the ship, as far as the
+// The bow wave that shows a built-in ram (src/sim/ship/gear.ts): a thin glowing edge round the front of the ship, as far as the
 // ram covers it, with flames streaming back from it that grow with speed. Not plates or a wall, which would seem to stop shots.
 
 import { times, type Radians } from '../../maths/angles.ts';

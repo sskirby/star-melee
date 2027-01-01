@@ -39,7 +39,7 @@ const BROWSER_TESTS = /^(e2e|live)\//;
 /** Where the helpers are, which have to write the maths out. */
 const HELPERS = [
   'src/maths/angles.ts',
-  'src/sim/motion.ts',
+  'src/sim/space/motion.ts',
   'src/maths/curves.ts',
   'src/maths/trig.ts',
   'src/maths/util.ts',
@@ -56,6 +56,21 @@ export const LAYERS = [
   'config',
   'settings',
   'telemetry',
+  'sim/space',
+  'sim/world',
+  'sim/asteroid',
+  'sim/ship',
+  'sim/projectile',
+  'sim/drone',
+  'sim/field',
+  'sim/beam',
+  'sim/hazards',
+  'sim/claw',
+  'sim/gates',
+  'sim/missions',
+  'sim/abilities',
+  'sim/turn',
+  'sim/encounters',
   'sim',
   'ai',
   'fight-setup',
@@ -83,7 +98,7 @@ export const RULES = {
   'full-turn': 'write FULL_TURN (src/maths/angles.ts)',
   degrees: 'convert with fromDegrees, toRadians or toDegrees (src/maths/angles.ts)',
   'as-angle': 'label it with radians() or degrees() (src/maths/angles.ts)',
-  speed: 'write speedOf or courseOf (src/sim/motion.ts)',
+  speed: 'write speedOf or courseOf (src/sim/space/motion.ts)',
   ramp: 'write rampUp or rampDown (src/maths/curves.ts)',
   clamp: 'write clamp01 (src/maths/curves.ts) or clamp (src/maths/util.ts)',
   wave: 'write wave (src/maths/curves.ts), a cosine with QUARTER_TURN as its phase',
@@ -95,7 +110,7 @@ export const RULES = {
   'test-layers':
     'import no other test, and nothing from higher up or from another area: a unit test only what the file it is about may (LAYERS in tools/lint.ts), and no test a helper of a slower kind. More: "Where tests go" in CLAUDE.md',
   'test-name':
-    'put a unit test at the path of the file it is about, with its subject after a dot if it has several: unit/src/sim/claw.test.ts or claw.chain.test.ts for src/sim/claw.ts',
+    'put a unit test at the path of the file it is about, with its subject after a dot if it has several: unit/src/sim/claw/claw.test.ts or claw.chain.test.ts for src/sim/claw/claw.ts',
   color:
     'name the colour in theme.css (or tools.css, if only the pages in src/pages/tools/ use it), and write that: text-gold, or var(--color-gold) inside brackets',
 } as const;
@@ -271,7 +286,7 @@ function isPlace(n: Node): boolean {
 /** The length or the direction of one body's velocity. */
 function checkSpeed(n: Node, text: Text, report: Report): void {
   const write = (helper: string, body: Node) =>
-    report('speed', n, isPlace(body) ? `${helper}(${text(body)})` : undefined, [helper, 'src/sim/motion.ts']);
+    report('speed', n, isPlace(body) ? `${helper}(${text(body)})` : undefined, [helper, 'src/sim/space/motion.ts']);
   /** The body, `s` for `s.vx` and `s.vy`. */
   const mover = (x: Node, y: Node): Node | undefined =>
     x.type === 'MemberExpression' &&
@@ -442,8 +457,12 @@ function checkClasses(written: string, start: number, colors: Map<string, string
   }
 }
 
-/** The place in LAYERS of a file's directory, the innermost that is there: -1 if none is. */
-const layerOf = (file: string): number => {
+/** The directories of the simulation are one layer for its tests, which set up a whole Fight, whatever part of it they are about. */
+const asTested = (file: string): string => file.replace(/^src\/sim\/.*\//, 'src/sim/');
+
+/** The place in LAYERS of a file's directory, the innermost that is there: -1 if none is. (Each directory of the simulation has to be there itself, or it would count as the top of it.) */
+export const layerOf = (file: string): number => {
+  if (/^src\/sim\/.+\//.test(file)) return LAYERS.indexOf(dirname(file).slice('src/'.length));
   const inside = LAYERS.filter((layer) => file.startsWith(`src/${layer}/`)).sort((a, b) => b.length - a.length);
   return inside.length ? LAYERS.indexOf(inside[0]) : -1;
 };
@@ -476,7 +495,8 @@ function testMayImport(file: string, other: string): boolean {
   // A helper of the unit tests is in the layer of the directory that it is at the path of.
   if (area !== 'src' || (otherKind === 'unit' && otherArea === 'support')) return true;
   return (
-    (otherKind !== 'unit' || otherArea === 'src') && mayImport(file.slice('unit/'.length), other.replace(/^unit\//, ''))
+    (otherKind !== 'unit' || otherArea === 'src') &&
+    mayImport(asTested(file.slice('unit/'.length)), asTested(other.replace(/^unit\//, '')))
   );
 }
 

@@ -5,10 +5,10 @@ import type { Object3D } from 'three';
 import { setOut } from './campaign-game.ts';
 import { openGame } from './bare-game.ts';
 import { byId } from '../../unit/src/sim/arena.ts';
-import type { Seat } from '../../src/sim/seats.ts';
+import type { Seat } from '../../src/sim/world/seats.ts';
 import { wellEquipped } from '../../unit/src/campaign/equipped.ts';
 import type { Game } from '../../src/app/main.ts';
-import type { Ship } from '../../src/sim/entities.ts';
+import type { Ship } from '../../src/sim/world/entities.ts';
 
 const { MINIATURE } = await import('../../src/render/miniature.ts'); // (once bare-game.ts has made a page: some of what it needs looks for one as it loads)
 

@@ -1,5 +1,5 @@
 // The backdrop, far behind the arena: a painting of nebulas, with galaxies and stars both behind
-// it, where its dust and thick gas hide them, and stars in front. Each match rolls its own (src/sim/theme.ts), and
+// it, where its dust and thick gas hide them, and stars in front. Each match rolls its own (src/sim/world/theme.ts), and
 // the renderer makes a new view when it changes. The nebulas are one still picture (src/render/textures/skygen.ts),
 // so they cost one sheet to draw however rich they are; the rest is drawn live, at its own depth,
 // so it slides against the nebulas as the camera drifts.
@@ -10,7 +10,7 @@ import { rampUp, wave } from '../../maths/curves.ts';
 import { freeTree } from '../dispose.ts';
 import { GALAXY_TYPES, NEBULA_KINDS, SKY_H, SKY_W, skyLight, type SkySpec } from '../textures/skygen.ts';
 import { galaxyTexture, skyTexture } from '../textures/textures.ts';
-import type { Theme } from '../../sim/theme.ts';
+import type { Theme } from '../../sim/world/theme.ts';
 import type { GameConfig } from '../../config/types.ts';
 import { makeRng, type Rng } from '../../maths/util.ts';
 import { reportSurvived } from '../../telemetry/telemetry.ts';

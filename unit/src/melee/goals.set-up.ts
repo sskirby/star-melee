@@ -1,6 +1,6 @@
 // What the tests of the goals share.
 import { run } from '../sim/arena.ts';
-import { goalOf } from '../../../src/sim/tug.ts';
+import { goalOf } from '../../../src/sim/missions/tug.ts';
 import { Fight } from '../../../src/sim/fight.ts';
 /** The wreck goes through the gate of this side. */
 export function towIn(w: Fight, side: number): void {

@@ -1,14 +1,14 @@
 // How the computer pilot keeps out of the central body.
 import { AIPilot } from '../../../src/ai/ai.ts';
 import { SLOW_NOVA, asGuardian, exact, fly, scene, think, type Scene, type Setup } from './ai.set-up.ts';
-import { type Point } from '../../../src/sim/entities.ts';
+import { type Point } from '../../../src/sim/space/motion.ts';
 import { byId, crewLost, put, ships, still } from '../sim/arena.ts';
 import { degrees, fromDegrees, radians } from '../../../src/maths/angles.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ability } from '../../support/helpers.ts';
 import { Fight } from '../../../src/sim/fight.ts';
-import { type Ship } from '../../../src/sim/world.ts';
+import { type Ship } from '../../../src/sim/world/world.ts';
 import { type ProjectileAbility } from '../../../src/config/types.ts';
 import { bombsUs, willTrip } from '../../../src/ai/projectile.ts';
 

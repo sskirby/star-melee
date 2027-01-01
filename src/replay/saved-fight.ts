@@ -5,7 +5,7 @@
 import { AIPilot } from '../ai/ai.ts';
 import { unpackInput } from './packed-input.ts';
 import { Recording } from './replay.ts';
-import type { Seat } from '../sim/seats.ts';
+import type { Seat } from '../sim/world/seats.ts';
 import { Fight } from '../sim/fight.ts';
 import type { GameConfig, ShipConfig, Skill } from '../config/types.ts';
 

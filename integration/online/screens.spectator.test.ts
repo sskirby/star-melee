@@ -6,7 +6,7 @@ import { pressBack } from '../../unit/support/fakes/page.ts';
 import { browser, meet } from '../../unit/src/online/room.ts';
 import type { FakeGame } from '../../unit/src/online/fakes/game.ts';
 import type { Game } from '../../src/app/main.ts';
-import { NORMAL_CUSTOM } from '../../src/sim/custom-hazards.ts';
+import { NORMAL_CUSTOM } from '../../src/sim/world/custom-hazards.ts';
 import { byTouch } from './screens.set-up.ts';
 
 /** This browser has come to watch a match that is under way and paused, on a host with a wider arena. */

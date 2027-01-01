@@ -8,7 +8,7 @@ import { assertPlaysOnAs, jumpTo, playToEnd, stepRecorded } from './replay.set-u
 import { near } from '../../support/helpers.ts';
 import { Recording, Replay } from '../../../src/replay/replay.ts';
 import { Fight } from '../../../src/sim/fight.ts';
-import type { Seat } from '../../../src/sim/seats.ts';
+import type { Seat } from '../../../src/sim/world/seats.ts';
 
 /** A fight in which player 1 thrusts for `seconds` and then player 2's ship is lost. */
 function fight(seconds: number) {

@@ -1,4 +1,4 @@
-// The Dominion's flagship (src/sim/flagship.ts): a wedge like its line ships, but several times as big and put together
+// The Dominion's flagship (src/sim/turn/flagship.ts): a wedge like its line ships, but several times as big and put together
 // from parts that can be shot off: the nose with its gun, the hangar behind that, a gun battery on each stern corner and
 // the engines. Each is a group of its own, hidden once it is lost, and under it is what is left: torn decks that still
 // burn. The guns that turn are drawn by the parts' own view (src/render/views/part.ts).
@@ -8,7 +8,9 @@ import { NAV, PI } from './kit.ts';
 import type { HullBuilder } from './kit.ts';
 import { blocks, dish, hatch, mast, pipe, plate, row, steel, vent } from '../parts.ts';
 import { wave } from '../../../maths/curves.ts';
-import { HULL_REACH, PART_NAMES, STERN as HULL_STERN, type PartName } from '../../../sim/flagship.ts';
+import { HULL_REACH } from '../../../sim/ship/flagship-hull.ts';
+import { PART_NAMES, type PartName } from '../../../sim/world/parts.ts';
+import { STERN as HULL_STERN } from '../../../sim/turn/flagship.ts';
 
 type Line = [number, number][];
 

@@ -13,10 +13,10 @@ import { fromDegrees, radians, toRadians } from '../../src/maths/angles.ts';
 import type { Game } from '../../src/app/main.ts';
 import { withUpgrade } from '../../src/fight-setup/upgrades.ts';
 import type { PropView } from '../../src/render/views/props.ts';
-import { TEAR_CLOSES } from '../../src/sim/fields.ts';
+import { TEAR_CLOSES } from '../../src/sim/field/tear.ts';
 import { FireView, FoldView, TearView } from '../../src/render/views/fields.ts';
 import { STATUS_COLORS } from '../../src/render/views/view.ts';
-import type { PowerUp } from '../../src/sim/entities.ts';
+import type { PowerUp } from '../../src/sim/world/entities.ts';
 import type { PowerUpKind, TweakFiles } from '../../src/config/types.ts';
 import {
   drawnWorld,
@@ -30,7 +30,7 @@ import {
   shared,
   use,
 } from '../support/scene-game.ts';
-import type { Ship } from '../../src/sim/entities.ts';
+import type { Ship } from '../../src/sim/world/entities.ts';
 import { withChange } from '../../src/config/config.ts';
 
 /** Ability name -> what should show on or around the ship shortly after it fires (a layer of its aura, or a passing effect). */

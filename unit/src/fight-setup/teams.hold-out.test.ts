@@ -7,7 +7,7 @@ import { resultOf } from '../../../src/fight-setup/teams.ts';
 import { put, run } from '../sim/arena.ts';
 import { readJson } from '../../support/helpers.ts';
 import { battleTheme } from '../../../src/fight-setup/battle-setting.ts';
-import { beat, wayOutOpen } from '../sim/hold-out.set-up.ts';
+import { beat, wayOutOpen } from '../sim/missions/hold-out.set-up.ts';
 
 const loaded = loadConfig(readJson),
   { game } = loaded;

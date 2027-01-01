@@ -1,7 +1,7 @@
 // A battle that is won by lasting, in a replay (src/replay/replay.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { teamSeats } from '../../../src/sim/seats.ts';
+import { teamSeats } from '../../../src/sim/world/seats.ts';
 import { hashWorld } from '../../../src/sim/netstate.ts';
 import { jumpTo, playToEnd, stepRecorded } from './replay.set-up.ts';
 import { Recording, Replay } from '../../../src/replay/replay.ts';

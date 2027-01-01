@@ -88,7 +88,7 @@ const filesWith = (files: string[], text: RegExp) =>
   files.filter((f) => text.test(readFileSync(join(ROOT, f), 'utf8')));
 
 test("nothing in src/ draws a seed or a ship with Math.random, which the browser tests can't hold still", () => {
-  const LOOKS = ['src/maths/chance.ts', 'src/sim/world.ts', 'src/sound/synth.ts', 'src/telemetry/telemetry.ts']; // (world.ts: one that is given no seed, as only tests make)
+  const LOOKS = ['src/maths/chance.ts', 'src/sim/world/world.ts', 'src/sound/synth.ts', 'src/telemetry/telemetry.ts']; // (world.ts: one that is given no seed, as only tests make)
   const IN_CODE = /^(?!\s*(\/\/|\*)).*\bMath\.random\b/m; // (not in a comment)
   const files = globSync('src/**/*.{ts,tsx}', { cwd: ROOT }).filter((f) => !f.startsWith('src/render/fx/')),
     users = filesWith(files, IN_CODE);

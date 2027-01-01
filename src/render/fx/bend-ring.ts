@@ -1,9 +1,9 @@
-// The faint ring that spreads from a new central body: where it has been, the asteroids start to bend their way (src/sim/bend.ts).
+// The faint ring that spreads from a new central body: where it has been, the asteroids start to bend their way (src/sim/asteroid/bend.ts).
 
 import * as THREE from 'three';
 import { clamp01 } from '../../maths/curves.ts';
-import { waveReach } from '../../sim/bend.ts';
-import type { World } from '../../sim/world.ts';
+import { waveReach } from '../../sim/asteroid/bend.ts';
+import type { World } from '../../sim/world/world.ts';
 
 const COLOR = '#ffd9a0',
   OPACITY = 0.18;

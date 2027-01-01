@@ -9,7 +9,7 @@ import { othersName } from './kit/between-ui.tsx';
 import { RunLine } from '../gauntlet/ui/gauntlet-ui.tsx';
 import { energyPrice, SLOTS } from '../config/abilities/index.ts';
 import { ShipsLeft, sidesOfHud } from '../melee/ui/melee-ui.tsx';
-import { isGuest } from '../sim/seats.ts';
+import { isGuest } from '../sim/world/seats.ts';
 import { SKILL_NAMES } from '../config/skill.ts';
 import { abilityName, practiceName } from './hud.ts';
 import { cx, playerColor } from './kit/ui-kit.tsx';

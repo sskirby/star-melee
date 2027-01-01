@@ -3,10 +3,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { questsOf } from '../../src/campaign/quests.ts';
 import { Fight } from '../../src/sim/fight.ts';
-import type { Hulk } from '../../src/sim/entities.ts';
+import type { Hulk } from '../../src/sim/world/entities.ts';
 import { battleAt, onNewMap } from '../support/campaign-game.ts';
 import type { BareGame } from '../support/bare-game.ts';
-import { atGate } from '../../unit/src/sim/tug.set-up.ts';
+import { atGate } from '../../unit/src/sim/missions/tug.set-up.ts';
 import { TOW_JOB } from '../../unit/src/campaign/tug.set-up.ts';
 
 /** The real game on the map of a campaign that has a tow job. */

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { config, run } from '../sim/arena.ts';
 import { AIPilot } from '../../../src/ai/ai.ts';
-import { afterLoss } from '../sim/new-body.set-up.ts';
+import { afterLoss } from '../sim/hazards/new-body.set-up.ts';
 
 const { delaySeconds } = config.centralBody.change;
 

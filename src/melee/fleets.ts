@@ -2,7 +2,7 @@
 // take turns to fly. MeleeSeating holds them (`crowd`, `fleets`), and says who may change what.
 
 import { redrawTeam, teamFits, type KeptTeam } from '../fight-setup/teams.ts';
-import { TEAMS } from '../sim/sides.ts';
+import { TEAMS } from '../sim/world/sides.ts';
 import type { ShipConfig, TeamsConfig } from '../config/types.ts';
 import { isInt, isNum } from '../maths/util.ts';
 

@@ -4,11 +4,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { resultCue, ShipWatch } from '../../../src/sim/fight-cues.ts';
-import { isPowered } from '../../../src/sim/abilities.ts';
+import { isPowered } from '../../../src/sim/abilities/use.ts';
 import { duel, run, eventsOf, weightless } from './arena.ts';
 import type { Input } from '../../../src/config/types.ts';
 import type { Fight } from '../../../src/sim/fight.ts';
-import type { Ship } from '../../../src/sim/world.ts';
+import type { Ship } from '../../../src/sim/world/world.ts';
 
 /** A duel with the means to hold keys of the first ship, and to tell which of its presses were refused. */
 function refusals(id: string) {

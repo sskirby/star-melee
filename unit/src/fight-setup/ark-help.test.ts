@@ -8,11 +8,12 @@ import { canHelp, crewCallsFor, nextInReserve, sendHelp, type HelpKind } from '.
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
 import { Fight } from '../../../src/sim/fight.ts';
 import { loadConfig } from '../../../src/config/config.ts';
-import { framed } from '../../../src/sim/framing.ts';
+import { framed } from '../../../src/sim/world/framing.ts';
 import { controlsFor } from '../../../src/settings/key-layouts.ts';
 import { byId, calm, hold, put, run, unhurt, weightless } from '../sim/arena.ts';
-import type { Ship } from '../../../src/sim/entities.ts';
-import { openWell, spawnProjectile } from '../../../src/sim/projectiles.ts';
+import type { Ship } from '../../../src/sim/world/entities.ts';
+import { openWell } from '../../../src/sim/projectile/payloads.ts';
+import { spawnProjectile } from '../../../src/sim/projectile/projectile.ts';
 import { ability, readJson, near } from '../../support/helpers.ts';
 import { battle, reserveWaiting, reserveIn } from './ark-help.set-up.ts';
 

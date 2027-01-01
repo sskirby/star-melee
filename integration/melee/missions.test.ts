@@ -5,7 +5,7 @@ import { openGame, words, type BareGame } from '../support/bare-game.ts';
 import { OURS, THEIRS, type MissionChoice } from '../../src/fight-setup/missions.ts';
 import type { MatchFlow } from '../../src/match/match-flow.ts';
 import type { Fight } from '../../src/sim/fight.ts';
-import { NORMAL_CUSTOM, type CustomHazards } from '../../src/sim/custom-hazards.ts';
+import { NORMAL_CUSTOM, type CustomHazards } from '../../src/sim/world/custom-hazards.ts';
 import { lose, atTheKraken } from '../../unit/src/online/missions.set-up.ts';
 
 const { rematchCrowdNote } = await import('../../src/melee/ui/melee-ui.tsx'); // (once bare-game.ts can read it)

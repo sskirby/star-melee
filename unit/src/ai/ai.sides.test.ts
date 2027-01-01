@@ -6,11 +6,11 @@ import { AIPilot } from '../../../src/ai/ai.ts';
 import { bombsUs } from '../../../src/ai/projectile.ts';
 import { beingSought } from '../../../src/ai/threats.ts';
 import { hashWorld } from '../../../src/sim/netstate.ts';
-import { spawnProjectile } from '../../../src/sim/projectiles.ts';
+import { spawnProjectile } from '../../../src/sim/projectile/projectile.ts';
 import { radians } from '../../../src/maths/angles.ts';
 import { ability } from '../../support/helpers.ts';
 import { byId, game, ships, seated } from '../sim/arena.ts';
-import { allies, launched } from '../sim/sides.set-up.ts';
+import { allies, launched } from '../sim/world/sides.set-up.ts';
 
 /** A fight between this ship and two others, the first two on one side. */
 function threeShips(i: number): Fight {

@@ -7,10 +7,10 @@ import { there, beside, stoppedConvoy, modded } from './convoy.set-up.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { Fight } from '../../../src/sim/fight.ts';
-import { damageTransport } from '../../../src/sim/convoy.ts';
+import { damageTransport } from '../../../src/sim/missions/convoy.ts';
 import { readJson } from '../../support/helpers.ts';
 import { until } from '../sim/arena.ts';
-import { battle } from '../sim/convoy.set-up.ts';
+import { battle } from '../sim/missions/convoy.set-up.ts';
 import { arkAt } from './ark.set-up.ts';
 import { endBattle } from './battle-end.set-up.ts';
 

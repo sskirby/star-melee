@@ -6,14 +6,14 @@ import { campaignRules } from '../../../src/config/campaign-rules.ts';
 import { crewLeft, flewIn } from '../../../src/campaign/campaign-battle.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { Fight } from '../../../src/sim/fight.ts';
-import { callWayOut, stillHere, wayOutOf } from '../../../src/sim/way-out.ts';
+import { callWayOut, stillHere, wayOutOf } from '../../../src/sim/gates/way-out.ts';
 import { holdText } from '../../../src/campaign/campaign-words.ts';
 import { byId, destroy, run } from '../sim/arena.ts';
-import { playOut } from '../sim/hold-out.set-up.ts';
+import { playOut } from '../sim/missions/hold-out.set-up.ts';
 import { arkAt } from './ark.set-up.ts';
 import { crews, endBattle } from './battle-end.set-up.ts';
 import { readJson } from '../../support/helpers.ts';
-import { battle, into, openWayOut, oneAway, bothAway, fightLeft, calledOff } from '../sim/way-out.set-up.ts';
+import { battle, into, openWayOut, oneAway, bothAway, fightLeft, calledOff } from '../sim/gates/way-out.set-up.ts';
 
 const loaded = loadConfig(readJson),
   { ships } = loaded,

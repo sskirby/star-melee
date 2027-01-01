@@ -85,7 +85,7 @@ import { sameHex } from '../../maths/hex.ts';
 import { cardOf, lookAt, questsOf, questText, roundsOf, stepOf } from '../quests.ts';
 import { canGraft, type Improvement } from '../../fight-setup/improvements.ts';
 import { scoreText } from '../../fight-setup/teams.ts';
-import { isGuest } from '../../sim/seats.ts';
+import { isGuest } from '../../sim/world/seats.ts';
 import {
   Badge,
   Picture,
@@ -107,7 +107,7 @@ import type { Campaign, FleetShip } from '../campaign.ts';
 import type { Game } from '../../app/main.ts';
 import type { ArkMod, CampaignStart, GauntletUpgrade, KeyCode, ShipConfig } from '../../config/types.ts';
 import { Fleets } from '../../melee/ui/melee-ui.tsx';
-import { wardLost } from '../../sim/ward.ts';
+import { wardLost } from '../../sim/missions/ward.ts';
 import type { ModeScreens, Result } from '../../ui/kit/mode-ui.ts';
 import { startsOf } from '../../config/campaign-rules.ts';
 

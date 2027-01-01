@@ -1,7 +1,7 @@
 // Fights of two teams, for the tests of them.
-import { teamSeats } from '../../../src/sim/seats.ts';
+import { teamSeats } from '../../../src/sim/world/seats.ts';
 import { Fight } from '../../../src/sim/fight.ts';
-import type { WorldOptions } from '../../../src/sim/world.ts';
+import type { WorldOptions } from '../../../src/sim/world/world.ts';
 import type { GameConfig, ShipConfig } from '../../../src/config/types.ts';
 import { weightless } from './arena.ts';
 

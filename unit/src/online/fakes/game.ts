@@ -9,7 +9,7 @@ import { MatchFlow, type Leaving, type TweakInfo } from '../../../../src/match/m
 import type { PlayerPick } from '../../../../src/melee/player-pick.ts';
 import type { Channel, NetLink } from '../../../../src/online/net.ts';
 import type { BrokerState } from '../../../../src/match/online-room.ts';
-import type { SimEvent } from '../../../../src/sim/entities.ts';
+import type { SimEvent } from '../../../../src/sim/world/entities.ts';
 import type { Fight } from '../../../../src/sim/fight.ts';
 import type { Release } from '../../../../src/browser/release.ts';
 import type { Config, Input } from '../../../../src/config/types.ts';

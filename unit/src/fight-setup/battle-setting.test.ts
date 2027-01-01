@@ -3,17 +3,17 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Fight } from '../../../src/sim/fight.ts';
 import { AIPilot } from '../../../src/ai/ai.ts';
-import { speedOf, courseOf } from '../../../src/sim/motion.ts';
+import { speedOf, courseOf } from '../../../src/sim/space/motion.ts';
 import type { GameConfig, StormConfig, HazardLevel } from '../../../src/config/types.ts';
-import { rollTheme } from '../../../src/sim/theme.ts';
-import { beltReach } from '../../../src/sim/asteroids.ts';
-import { newSight, outOfSight } from '../../../src/sim/framing.ts';
+import { rollTheme } from '../../../src/sim/world/theme.ts';
+import { beltReach } from '../../../src/sim/asteroid/supply.ts';
+import { newSight, outOfSight } from '../../../src/sim/world/framing.ts';
 import { config, ships, game, byId, hold, run } from '../sim/arena.ts';
-import type { Asteroid } from '../../../src/sim/world.ts';
+import type { Asteroid } from '../../../src/sim/world/world.ts';
 import { normAngle, type Radians } from '../../../src/maths/angles.ts';
-import { playerCameras } from '../sim/cameras.ts';
+import { playerCameras } from '../sim/world/cameras.ts';
 import { battleTheme } from '../../../src/fight-setup/battle-setting.ts';
-import { field, watched, stepWatched, belted, showered } from '../sim/asteroids.set-up.ts';
+import { field, watched, stepWatched, belted, showered } from '../sim/asteroid/supply.set-up.ts';
 import { near } from '../../support/helpers.ts';
 
 /** Whether a rock is out of sight of both ships on every screen shape. */

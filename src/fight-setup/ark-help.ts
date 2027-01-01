@@ -2,13 +2,15 @@
 // reserve that comes in early, or codes that turn an enemy ship. A call is no key of a ship's, so a recording keeps it by itself (Recording.call, src/replay/replay.ts).
 
 import { HALF_TURN, normAngle, QUARTER_TURN, turned } from '../maths/angles.ts';
-import { spawnProjectile } from '../sim/projectiles.ts';
-import { orbitVelocity } from '../sim/power-ups.ts';
-import { lastFlown, partnersOf, shipAfter, shipsToCome, waitOf } from '../sim/gates.ts';
-import { turnCoat, turncoatSeat } from '../sim/turncoat.ts';
+import { spawnProjectile } from '../sim/projectile/projectile.ts';
+import { orbitVelocity } from '../sim/world/bodies.ts';
+import { lastFlown, partnersOf, shipsToCome } from '../sim/world/fleets.ts';
+import { shipAfter, waitOf } from '../sim/gates/gates.ts';
+import { turnCoat, turncoatSeat } from '../sim/gates/turncoat.ts';
 import { cos, sin } from '../maths/trig.ts';
-import type { World } from '../sim/world.ts';
-import type { EveryField, PowerUp, Point, Ship, Transport } from '../sim/entities.ts';
+import type { World } from '../sim/world/world.ts';
+import type { EveryField, PowerUp, Ship, Transport } from '../sim/world/entities.ts';
+import type { Point } from '../sim/space/motion.ts';
 import type { CampaignHelp, ShipConfig } from '../config/types.ts';
 
 /** What the ark can do, in the order of its keys. */

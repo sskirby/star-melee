@@ -9,10 +9,10 @@ import { markLive, markMoving, mergeHull, partsOf } from '../../../../src/render
 import { buildHull, buildShipModel, copyShipModel, layPlating } from '../../../../src/render/models/models.ts';
 import { Explosions } from '../../../../src/render/explosions.ts';
 import { Ground } from '../../../../src/render/fx/ground.ts';
-import { Arena } from '../../../../src/sim/arena.ts';
+import { Arena } from '../../../../src/sim/space/arena.ts';
 import { ShipYard } from '../../../../src/render/models/ship-yard.ts';
 import type { ShipConfig } from '../../../../src/config/types.ts';
-import type { Ship } from '../../../../src/sim/world.ts';
+import type { Ship } from '../../../../src/sim/world/world.ts';
 import { game } from '../../sim/arena.ts';
 
 fakeCanvas();

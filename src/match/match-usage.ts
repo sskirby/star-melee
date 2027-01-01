@@ -3,14 +3,14 @@
 // service that keeps it (services/usage/README.md). What the columns mean: services/usage/migrations. It changes nothing about a fight, and never touches the page.
 
 import { isCustom } from '../melee/arena-choice.ts';
-import { CUSTOM_KEYS, NORMAL_CUSTOM } from '../sim/custom-hazards.ts';
-import type { Ship, SimEvent } from '../sim/entities.ts';
+import { CUSTOM_KEYS, NORMAL_CUSTOM } from '../sim/world/custom-hazards.ts';
+import type { Ship, SimEvent } from '../sim/world/entities.ts';
 import type { Slot } from '../config/types.ts';
 import { keptOf } from '../melee/fleets.ts';
 import { FightLog } from '../replay/highlights.ts';
 import type { MatchFlow } from './match-flow.ts';
 import { isAgainstComputer } from '../config/modes.ts';
-import type { World } from '../sim/world.ts';
+import type { World } from '../sim/world/world.ts';
 import { reportedShip } from '../telemetry/telemetry.ts';
 import { resultOf } from '../fight-setup/teams.ts';
 import {
@@ -24,7 +24,7 @@ import {
   type SentUsage,
 } from '../telemetry/usage-rows.ts';
 import { percent } from '../maths/util.ts';
-import { wardLost } from '../sim/ward.ts';
+import { wardLost } from '../sim/missions/ward.ts';
 
 export type SentMatch = NonNullable<SentUsage['match']>;
 /** What the page knows of a match: this browser's settings, and the names of the fields that its player has tweaked. */

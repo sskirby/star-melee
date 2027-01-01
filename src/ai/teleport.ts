@@ -2,12 +2,12 @@
 
 import { clamp } from '../maths/util.ts';
 import { fromDegrees, normAngle, turned, times, toRadians, within, type Radians } from '../maths/angles.ts';
-import type { Ship } from '../sim/world.ts';
+import type { Ship } from '../sim/world/world.ts';
 import type { Ability, TeleportAbility } from '../config/types.ts';
-import { separationAfter, timeOfClosestApproach } from '../sim/motion.ts';
-import { foldSpot } from '../sim/abilities.ts';
-import { wayBackOf } from '../sim/fields.ts';
-import { statMultiplier } from '../sim/ships.ts';
+import { separationAfter, timeOfClosestApproach } from '../sim/space/motion.ts';
+import { foldSpot } from '../sim/abilities/teleport.ts';
+import { wayBackOf } from '../sim/field/tear.ts';
+import { statMultiplier } from '../sim/ship/engine.ts';
 import type { AbilityRules } from './rule.ts';
 import type { Situation } from './situation.ts';
 import { isWeapon, shotCost } from './weapons.ts';

@@ -1,9 +1,9 @@
-// A power-up on its orbit, and arriving there (src/sim/power-ups.ts). What it looks like: src/render/fx/power-up.ts.
+// A power-up on its orbit, and arriving there (src/sim/hazards/power-up.ts). What it looks like: src/render/fx/power-up.ts.
 
 import type * as THREE from 'three';
 import { freeTree } from '../dispose.ts';
 import { PowerUpMedallion } from '../fx/power-up.ts';
-import type { PowerUp } from '../../sim/world.ts';
+import type { PowerUp } from '../../sim/world/world.ts';
 import type { EntityView, ViewHost } from './view.ts';
 
 export class PowerUpView implements EntityView<PowerUp> {

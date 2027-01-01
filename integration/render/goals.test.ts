@@ -9,13 +9,13 @@ import { openGame } from '../support/bare-game.ts';
 import { destroy, put, seated, unhurt } from '../../unit/src/sim/arena.ts';
 import { radians } from '../../src/maths/angles.ts';
 import type { Game } from '../../src/app/main.ts';
-import type { Ship } from '../../src/sim/entities.ts';
-import { damage } from '../../src/sim/damage.ts';
-import { callWayOut, wayOutOf } from '../../src/sim/way-out.ts';
-import { framed } from '../../src/sim/framing.ts';
+import type { Ship } from '../../src/sim/world/entities.ts';
+import { damage } from '../../src/sim/encounters/damage.ts';
+import { callWayOut, wayOutOf } from '../../src/sim/gates/way-out.ts';
+import { framed } from '../../src/sim/world/framing.ts';
 import type { GateView } from '../../src/render/views/gate.ts';
 import type { HulkView } from '../../src/render/views/hulk.ts';
-import { damageTransport } from '../../src/sim/convoy.ts';
+import { damageTransport } from '../../src/sim/missions/convoy.ts';
 import { attackFlagship, drawnMatch, near, play, shared } from '../support/scene-game.ts';
 
 type World = NonNullable<Game['world']>;

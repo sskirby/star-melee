@@ -11,7 +11,7 @@ import { makeRng } from '../../../../src/maths/util.ts';
 import { Fight } from '../../../../src/sim/fight.ts';
 import { radians } from '../../../../src/maths/angles.ts';
 import type { ChannelAbility } from '../../../../src/config/types.ts';
-import type { Projectile, Wall } from '../../../../src/sim/entities.ts';
+import type { Projectile, Wall } from '../../../../src/sim/world/entities.ts';
 
 const { game, ships } = loadConfig(readJson);
 

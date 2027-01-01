@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { shipsDown } from '../../../src/fight-setup/ark-help.ts';
 import { Fight } from '../../../src/sim/fight.ts';
 import { byId, run } from '../sim/arena.ts';
-import { battle, lose } from '../sim/phoenix.set-up.ts';
+import { battle, lose } from '../sim/gates/phoenix.set-up.ts';
 
 const A = byId('iron_swarm'),
   B = byId('chrome_raider'),

@@ -8,9 +8,9 @@ import { CONTROL_BITS, packInput, unpackInput } from './packed-input.ts';
 import { loadWorld, saveWorld, type WorldState } from '../sim/netstate.ts';
 import { FightLog } from './highlights.ts';
 import { Fight } from '../sim/fight.ts';
-import { type WorldOptions } from '../sim/world.ts';
-import { callWayOut } from '../sim/way-out.ts';
-import type { Seat } from '../sim/seats.ts';
+import { type WorldOptions } from '../sim/world/world.ts';
+import { callWayOut } from '../sim/gates/way-out.ts';
+import type { Seat } from '../sim/world/seats.ts';
 import type { GameConfig, Input } from '../config/types.ts';
 import { clamp01 } from '../maths/curves.ts';
 

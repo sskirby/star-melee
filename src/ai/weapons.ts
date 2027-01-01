@@ -1,12 +1,12 @@
 // What the computer pilot needs to know of ships' weapons and shields: what counts as one, what it costs and how far it reaches.
 
 import { fromDegrees } from '../maths/angles.ts';
-import type { Ship, Projectile } from '../sim/world.ts';
+import type { Ship, Projectile } from '../sim/world/world.ts';
 import type { Ability, BeamAbility, ChannelAbility, ProjectileAbility } from '../config/types.ts';
-import type { SolidBody } from '../sim/entities.ts';
+import type { SolidBody } from '../sim/world/entities.ts';
 import { SLOTS } from '../config/abilities/index.ts';
 import { proximityOf } from '../config/abilities/projectile.ts';
-import { shotLifetime } from '../sim/ships.ts';
+import { shotLifetime } from '../sim/projectile/volley.ts';
 import { DEFAULT_PREFERRED_RANGE } from './situation.ts';
 
 /** A burn of this many seconds with a held beam counts as one shot (`shotCost`). */

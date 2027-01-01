@@ -1,4 +1,4 @@
-// The ark's turncoat codes (src/fight-setup/ark-help.ts, src/sim/turncoat.ts): an enemy ship that fights for the ark's side from the middle of a battle on.
+// The ark's turncoat codes (src/fight-setup/ark-help.ts, src/sim/gates/turncoat.ts): an enemy ship that fights for the ark's side from the middle of a battle on.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { AIPilot } from '../../../src/ai/ai.ts';
@@ -6,14 +6,14 @@ import { canHelp, crewCallsFor, nextInReserve, sendHelp, type ArkHelp } from '..
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { hashWorld, loadWorld, saveWorld } from '../../../src/sim/netstate.ts';
-import { teamSeats } from '../../../src/sim/seats.ts';
-import { gotOut } from '../../../src/sim/hold-out.ts';
+import { teamSeats } from '../../../src/sim/world/seats.ts';
+import { gotOut } from '../../../src/sim/missions/hold-out.ts';
 import { Fight } from '../../../src/sim/fight.ts';
 import { byId, hold, run, weightless } from '../sim/arena.ts';
 import { readJson } from '../../support/helpers.ts';
-import type { Ship } from '../../../src/sim/entities.ts';
-import { speedOf } from '../../../src/sim/motion.ts';
-import { battle } from '../sim/turncoat.set-up.ts';
+import type { Ship } from '../../../src/sim/world/entities.ts';
+import { speedOf } from '../../../src/sim/space/motion.ts';
+import { battle } from '../sim/gates/turncoat.set-up.ts';
 import { turned } from './turncoat.set-up.ts';
 
 const loaded = loadConfig(readJson),

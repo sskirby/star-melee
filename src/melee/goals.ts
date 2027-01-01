@@ -1,12 +1,12 @@
-// What a melee between two teams can be about besides the last team flying: a tug of war for a wreck (src/sim/tug.ts), a
-// convoy that one team brings through and the other attacks (src/sim/convoy.ts), or wrecks that fall, which one team tows out and the other lets burn up. Which goal is picked is MeleeSeating's to hold, and MeleeMode flies
+// What a melee between two teams can be about besides the last team flying: a tug of war for a wreck (src/sim/missions/tug.ts), a
+// convoy that one team brings through and the other attacks (src/sim/missions/convoy.ts), or wrecks that fall, which one team tows out and the other lets burn up. Which goal is picked is MeleeSeating's to hold, and MeleeMode flies
 // it. The numbers are in config/missions.json (`goals`, `tugs`, `convoys`). No DOM, so the tests and tools run it in Node.
 
 import { forPlayers } from '../fight-setup/missions.ts';
-import { TEAM_NAMES } from '../sim/sides.ts';
-import { toGetAway } from '../sim/convoy.ts';
-import { towedIn, towerOf } from '../sim/tug.ts';
-import type { World, WorldOptions } from '../sim/world.ts';
+import { TEAM_NAMES } from '../sim/world/sides.ts';
+import { toGetAway } from '../sim/world/task.ts';
+import { towedIn, towerOf } from '../sim/missions/tug.ts';
+import type { World, WorldOptions } from '../sim/world/world.ts';
 import type { MissionsConfig } from '../config/types.ts';
 
 export const GOAL_KINDS = ['last', 'tug', 'convoy', 'tow'] as const;

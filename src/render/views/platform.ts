@@ -1,4 +1,4 @@
-// An orbital defense platform (src/sim/platforms.ts): its model (src/render/models/platform-model.ts), which turns
+// An orbital defense platform (src/sim/hazards/platform.ts): its model (src/render/models/platform-model.ts), which turns
 // to aim. While it aims, a dashed line shows where its beam will go, and fills up from the muzzle until it fires. A
 // small bar under it says how much it can still take. One that is nobody's has a ring as far out as it shoots.
 
@@ -9,10 +9,10 @@ import { AimingLine } from '../fx/aiming-line.ts';
 import { BEAM_HEIGHT } from '../fx/beams.ts';
 import { LaunchFlame, ringShows } from '../fx/launch-flame.ts';
 import { chargePlatform, platformModel, type PlatformModel } from '../models/platform-model.ts';
-import { grown } from '../../sim/launch.ts';
-import { isNeutral, reachOf } from '../../sim/platforms.ts';
+import { grown } from '../../sim/hazards/launch.ts';
+import { isNeutral, reachOf } from '../../sim/hazards/platform.ts';
 import { hot, type EntityView, type ViewHost } from './view.ts';
-import type { Platform, World } from '../../sim/world.ts';
+import type { Platform, World } from '../../sim/world/world.ts';
 
 /** The bar, in radii of the platform: how wide and high it is, and how far below the middle. */
 const BAR = { width: 1.7, height: 0.16, below: 1.75 };

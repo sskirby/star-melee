@@ -4,7 +4,7 @@ import type * as THREE from 'three';
 import { wellView } from '../../../../src/render/fx/fields.ts';
 import { WellView } from '../../../../src/render/views/fields.ts';
 import type { ViewHost } from '../../../../src/render/views/view.ts';
-import { open, scene } from '../../sim/singularity.set-up.ts';
+import { open, scene } from '../../sim/field/singularity.set-up.ts';
 import { near } from '../../../support/helpers.ts';
 
 /** How far out the black of the hole is drawn. */

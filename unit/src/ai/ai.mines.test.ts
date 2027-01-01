@@ -8,7 +8,7 @@ import { loadConfig } from '../../../src/config/config.ts';
 import type { Ability, MineConfig } from '../../../src/config/types.ts';
 import { byId } from '../sim/arena.ts';
 import { ability, readJson } from '../../support/helpers.ts';
-import { field } from '../sim/mines.set-up.ts';
+import { field } from '../sim/hazards/mine.set-up.ts';
 
 const loaded = loadConfig(readJson),
   campaign = campaignRules(loaded),

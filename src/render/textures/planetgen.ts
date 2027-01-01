@@ -13,7 +13,7 @@ import { FULL_TURN } from '../../maths/angles.ts';
 import { clamp01, lerp, rampDown } from '../../maths/curves.ts';
 import { from, strew, type Mark } from './rockgen.ts';
 import { smooth } from './texgen.ts';
-import type { Theme } from '../../sim/theme.ts';
+import type { Theme } from '../../sim/world/theme.ts';
 import { lookUp, makeRng, type Rng } from '../../maths/util.ts';
 
 /** What to make: see `variety.centralBodyTypes` (src/config/config-fields/game.ts) for what each field does. */

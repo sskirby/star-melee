@@ -1,5 +1,5 @@
 // When the computer pilot uses a field around its ship, and what it does about a drone on its hull, one row per decision.
-import { type Projectile } from '../../../src/sim/world.ts';
+import { type Projectile } from '../../../src/sim/world/world.ts';
 import { ability } from '../../support/helpers.ts';
 import { byId, withAbility } from '../sim/arena.ts';
 import {

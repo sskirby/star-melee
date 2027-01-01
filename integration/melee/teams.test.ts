@@ -12,7 +12,7 @@ import { hashWorld } from '../../src/sim/netstate.ts';
 import type { Mesh, MeshBasicMaterial, Object3D, ShaderMaterial } from 'three';
 import { Color } from 'three';
 import type { Fight } from '../../src/sim/fight.ts';
-import type { Ship } from '../../src/sim/entities.ts';
+import type { Ship } from '../../src/sim/world/entities.ts';
 import type { ShipConfig } from '../../src/config/types.ts';
 import type { FakeGame } from '../../unit/src/online/fakes/game.ts';
 import type { NetMessage, Received } from '../../src/online/protocol.ts';

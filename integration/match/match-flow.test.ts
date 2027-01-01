@@ -7,7 +7,7 @@ import { openGame, words, type BareGame } from '../support/bare-game.ts';
 import { campaign, inPlanetBattle } from '../support/campaign-game.ts';
 import { browser, meet } from '../../unit/src/online/room.ts';
 import { destroy } from '../../unit/src/sim/arena.ts';
-import type { Point } from '../../src/sim/entities.ts';
+import type { Point } from '../../src/sim/space/motion.ts';
 
 const humans = (p: BareGame) => p.game.picks.map((pick) => pick.human);
 const clickPilot = (p: BareGame, i: number, name: 'Human' | 'Computer') => {

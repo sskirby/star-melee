@@ -1,9 +1,9 @@
-// How a gate looks (src/sim/gates.ts): a spinning whirl in its player's colour behind a bright rim. It opens out while
+// How a gate looks (src/sim/gates/gates.ts): a spinning whirl in its player's colour behind a bright rim. It opens out while
 // a wide ring closes in on it, so that everyone looks there; flares up as the ship shoots out; and falls shut.
 
 import { plane, type FxMesh } from './shaders.ts';
 import { clamp01, rampUp } from '../../maths/curves.ts';
-import { CLOSING_SECONDS } from '../../sim/gates.ts';
+import { CLOSING_SECONDS } from '../../sim/gates/gates.ts';
 import type { Color } from '../../config/types.ts';
 
 /** How far the picture reaches, in gate radii: the ring that closes in starts out here. */

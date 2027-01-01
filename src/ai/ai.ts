@@ -7,8 +7,8 @@
 //
 // When it uses each type of ability: src/ai/<type>.ts. What it sees coming: src/ai/threats.ts.
 
-import { autoTargets } from '../sim/beams.ts';
-import { lureOf } from '../sim/drones.ts';
+import { autoTargets } from '../sim/beam/targets.ts';
+import { lureOf } from '../sim/ship/targets.ts';
 import { clamp, type Rng } from '../maths/util.ts';
 import {
   angleOf,
@@ -24,7 +24,8 @@ import {
   type Degrees,
   type Radians,
 } from '../maths/angles.ts';
-import type { World, Ship, Point, PowerUp, Target } from '../sim/world.ts';
+import type { World, Ship, PowerUp, Target } from '../sim/world/world.ts';
+import type { Point } from '../sim/space/motion.ts';
 import type {
   Ability,
   AbilityType,
@@ -36,10 +37,11 @@ import type {
   Slot,
   Skill,
 } from '../config/types.ts';
-import type { Asteroid, FlagshipState, Moving, SolidBody, Transport, Ward } from '../sim/entities.ts';
+import type { Asteroid, FlagshipState, SolidBody, Transport, Ward } from '../sim/world/entities.ts';
+import type { Moving } from '../sim/space/motion.ts';
 import { SLOTS } from '../config/abilities/index.ts';
 import { goesAllRound } from '../config/abilities/projectile.ts';
-import type { Seat } from '../sim/seats.ts';
+import type { Seat } from '../sim/world/seats.ts';
 import { skillLevel } from '../config/skill.ts';
 import {
   aimAgainstDrift,
@@ -49,19 +51,26 @@ import {
   speedToward,
   timeOfClosestApproach,
   timeToMeet,
-} from '../sim/motion.ts';
-import { EMPTY_INPUT, isOwn } from '../sim/common.ts';
-import { lightPasses } from '../sim/beams.ts';
-import { whirledRocks } from '../sim/claw.ts';
-import { hullReach, isBehindEscorts, isInNoseLine } from '../sim/flagship.ts';
-import { isAimedAt, isNeutral, structures } from '../sim/platforms.ts';
-import { wayOutOf } from '../sim/way-out.ts';
-import { goalOf, shareOfPush, towerOf } from '../sim/tug.ts';
-import { incoming, type Incoming } from '../sim/ward.ts';
-import { paceOf, wayBackOf } from '../sim/fields.ts';
-import { bites } from '../sim/gear.ts';
-import { inHazardPath } from '../sim/hazards.ts';
-import { burnEngine, flyOn, shotLifetime, statMultiplier } from '../sim/ships.ts';
+} from '../sim/space/motion.ts';
+import { EMPTY_INPUT } from '../sim/ship/new-ship.ts';
+import { isOwn } from '../sim/world/bodies.ts';
+import { lightPasses } from '../sim/beam/beam.ts';
+import { whirledRocks } from '../sim/claw/cargo.ts';
+import { hullReach } from '../sim/ship/flagship-hull.ts';
+import { isBehindEscorts } from '../sim/world/bodies.ts';
+import { isInNoseLine } from '../sim/turn/flagship.ts';
+import { isAimedAt, isNeutral } from '../sim/hazards/platform.ts';
+import { structures } from '../sim/world/bodies.ts';
+import { wayOutOf } from '../sim/gates/way-out.ts';
+import { goalOf, shareOfPush, towerOf } from '../sim/missions/tug.ts';
+import { incoming } from '../sim/missions/ward.ts';
+import { type Incoming } from '../sim/asteroid/forecast.ts';
+import { paceOf } from '../sim/world/bodies.ts';
+import { wayBackOf } from '../sim/field/tear.ts';
+import { bites } from '../sim/ship/gear.ts';
+import { inHazardPath } from '../sim/hazards/flare-and-jets.ts';
+import { burnEngine, flyOn, statMultiplier } from '../sim/ship/engine.ts';
+import { shotLifetime } from '../sim/projectile/volley.ts';
 import { cos, hypot, sin } from '../maths/trig.ts';
 import type { Press, AbilityRules } from './rule.ts';
 import { DEFAULT_PREFERRED_RANGE, type Steering, Situation, THRUST_CONE } from './situation.ts';

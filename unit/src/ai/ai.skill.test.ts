@@ -3,14 +3,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { AIPilot } from '../../../src/ai/ai.ts';
 import { Fight } from '../../../src/sim/fight.ts';
-import { type Projectile, type Ship } from '../../../src/sim/world.ts';
-import type { Asteroid } from '../../../src/sim/entities.ts';
-import { separationAfter, timeOfClosestApproach, timeToMeet } from '../../../src/sim/motion.ts';
+import { type Projectile, type Ship } from '../../../src/sim/world/world.ts';
+import type { Asteroid } from '../../../src/sim/world/entities.ts';
+import { separationAfter, timeOfClosestApproach, timeToMeet } from '../../../src/sim/space/motion.ts';
 import { hashWorld } from '../../../src/sim/netstate.ts';
 import { byId, config, put, still, stillRock, weightless, withAbility, seated } from '../sim/arena.ts';
 import { ability } from '../../support/helpers.ts';
 import { radians } from '../../../src/maths/angles.ts';
-import { fireProjectiles } from '../../../src/sim/projectiles.ts';
+import { fireProjectiles } from '../../../src/sim/projectile/volley.ts';
 import type { GameConfig, ShipConfig, SkillLevel, Slot, Skill } from '../../../src/config/types.ts';
 
 /** `still` with one level changed. */

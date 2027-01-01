@@ -4,9 +4,9 @@
 import type { PlayerPick } from '../../melee/player-pick.ts';
 import { goalFight, type GoalChoice } from '../../melee/goals.ts';
 import { isDone, missionFight, missionOf, missionRules, OURS, type MissionChoice } from '../../fight-setup/missions.ts';
-import { playerIds, seatNames, teamSeats, type Seat } from '../../sim/seats.ts';
-import { starters, TEAMS } from '../../sim/sides.ts';
-import { isOut } from '../../sim/gates.ts';
+import { playerIds, seatNames, teamSeats, type Seat } from '../../sim/world/seats.ts';
+import { starters, TEAMS } from '../../sim/world/sides.ts';
+import { isOut } from '../../sim/gates/gates.ts';
 import type { DuelResult } from '../../fight-setup/teams.ts';
 import { countEvent } from '../../telemetry/telemetry.ts';
 import type { PlayerKeys, ShipConfig } from '../../config/types.ts';

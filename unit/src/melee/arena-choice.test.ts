@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { checkArena, ruleOf, sameArena, underRule } from '../../../src/melee/arena-choice.ts';
-import { checkCustom, NORMAL_CUSTOM } from '../../../src/sim/custom-hazards.ts';
+import { checkCustom, NORMAL_CUSTOM } from '../../../src/sim/world/custom-hazards.ts';
 import { byId, config, seated } from '../sim/arena.ts';
 import { SURPRISE } from '../../../src/config/reserved-ids.ts';
 

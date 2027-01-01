@@ -1,7 +1,7 @@
 // The ark's help in a replay (src/replay/replay.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { teamSeats, type Seat } from '../../../src/sim/seats.ts';
+import { teamSeats, type Seat } from '../../../src/sim/world/seats.ts';
 import { AIPilot } from '../../../src/ai/ai.ts';
 import { HELP_KINDS } from '../../../src/fight-setup/ark-help.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
