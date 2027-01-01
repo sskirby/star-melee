@@ -1,12 +1,13 @@
 // The recording of a fight that goes along with an error (src/replay/fight-report.ts): written, read and played again, it goes as it
 // did, up to the step that failed. The command that does so with one from Sentry: unit/tools/replay-fight.test.ts.
 import { clearReports, errors, options } from '../../unit/src/telemetry/fakes/reports.ts'; // (first: see there)
-import { beforeEach, test } from 'node:test';
+import { beforeEach, test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, type BareGame } from '../support/bare-game.ts';
 import { inPlanetBattle } from '../support/campaign-game.ts';
 import { duelUnderway } from '../../unit/src/online/online-room.ts';
 import { room } from '../../unit/src/online/room.ts';
+import type { FakeGame } from '../../unit/src/online/fakes/game.ts';
 import { AIPilot } from '../../src/ai/ai.ts';
 import { playAgain, readFight, writeFight, type PlayedAgain } from '../../src/replay/fight-report.ts';
 import { hashWorld } from '../../src/sim/netstate.ts';
@@ -128,34 +129,41 @@ test('a step of a fight that fails, fails again in the same step', async (t) => 
   assert.deepEqual([steps, world.time], [p.game.recording!.steps - 1, p.game.world!.time]);
 });
 
+/** A computer pilot fails instead of thinking, whenever `due` says so. */
+function pilotsFailWhen(t: TestContext, due: () => boolean): void {
+  const { update } = AIPilot.prototype;
+  t.mock.method(AIPilot.prototype, 'update', function (this: AIPilot) {
+    if (due()) throw new Error('broken pilot');
+    return update.call(this);
+  });
+}
+
 test('a computer pilot that fails, which is before any keys of that step are taken down, fails again', async (t) => {
   const p = await openGame();
   p.game.startMatch({ humans: [true, false], seed: 3 });
-  const { update } = AIPilot.prototype;
-  t.mock.method(AIPilot.prototype, 'update', function (this: AIPilot) {
-    if (p.game.recording!.steps >= 100) throw new Error('broken pilot');
-    return update.call(this);
-  });
+  pilotsFailWhen(t, () => p.game.recording!.steps >= 100);
   assert.throws(() => p.tick(200), /broken pilot/);
   const text = sent().fight!;
   t.mock.restoreAll();
   let thought = 0;
-  t.mock.method(AIPilot.prototype, 'update', function (this: AIPilot) {
-    if (thought++ >= 100) throw new Error('broken pilot');
-    return update.call(this);
-  });
+  pilotsFailWhen(t, () => thought++ >= 100); // (playing it again records nothing to count the steps by)
   assert.equal((playedAgain(p, text).failed as Error).message, 'broken pilot');
 });
 
-test('a computer pilot that now flies otherwise is told of, with the step', async (t) => {
-  const p = await FIGHTS['a duel with a person against the computer'](),
-    text = sent().fight!;
+/** A computer pilot presses thrust the other way than it would the `nth` time that one thinks, counted from here and from 0. */
+function flipThrustAt(t: TestContext, nth: number): void {
   let thought = 0;
   const { update } = AIPilot.prototype;
   t.mock.method(AIPilot.prototype, 'update', function (this: AIPilot) {
     const keys = update.call(this);
-    return thought++ === 50 ? { ...keys, thrust: !keys.thrust } : keys;
+    return thought++ === nth ? { ...keys, thrust: !keys.thrust } : keys;
   });
+}
+
+test('a computer pilot that now flies otherwise is told of, with the step', async (t) => {
+  const p = await FIGHTS['a duel with a person against the computer'](),
+    text = sent().fight!;
+  flipThrustAt(t, 50);
   assert.equal(playedAgain(p, text).strayed, 50);
 });
 
@@ -273,12 +281,16 @@ test("a recording that can't be written leaves the rest of the report as it is",
   assert.deepEqual([tags.mode, contexts.game.recording], ['duel', 'none: Error: no keys']);
 });
 
+/** A ship of the guest's is a hair off where the host has it. */
+function nudge(guest: FakeGame): void {
+  guest.world!.ships[0].x += 1e-6;
+}
 /** A match in which the guest's world drifts from the host's after a while, and both notice. */
 async function drifted() {
   const r = await room();
   r.ready();
   r.run(90);
-  r.guest.world!.ships[0].x += 1e-6;
+  nudge(r.guest);
   r.runUntil(() => r.guest.online!.hostTicks!.resyncs > 0, "the guest has the host's world");
   return r;
 }
@@ -293,7 +305,7 @@ test("worlds of an online match that differ are an error of the guest's", async 
 
 test('worlds that differ time and again are reported once a match', async () => {
   const r = await drifted();
-  r.guest.world!.ships[0].x += 1e-6;
+  nudge(r.guest);
   r.runUntil(() => r.guest.online!.hostTicks!.resyncs > 1, "the guest has the host's world again");
   assert.equal(errors.length, 1);
 });
@@ -320,33 +332,37 @@ test('worlds that stay the same are not reported', async () => {
   assert.equal(errors.length, 0);
 });
 
-test('a guest knows after how many steps the worlds differed, and what the host had then', async () => {
-  const r = await duelUnderway(),
-    { host, guest } = r;
-  r.all((g) => {
-    g.online!.hostTicks!.hashEvery = 60;
-  });
-  let at = 0;
+/**
+ * As the guest notices that the worlds differ, the fight of its report is played again. Filled in then: after how many steps
+ * that was (`at`), and how it went (`again`).
+ */
+function replayOnDiffer(guest: FakeGame): { at: number; again?: PlayedAgain } {
+  const seen: { at: number; again?: PlayedAgain } = { at: 0 };
   const { hostTicks } = guest.online!,
     told = hostTicks!.onDiffer!;
   hostTicks!.onDiffer = (d) => {
-    at = d.step;
+    seen.at = d.step;
     const fight = writeFight(guest.recording!, guest.config.ships, d);
     assert.ok('text' in fight);
-    again = playedAgain({ game: guest } as never, fight.text);
+    seen.again = playedAgain({ game: guest } as never, fight.text);
     told(d);
   };
-  let again: PlayedAgain | undefined;
-  guest.world!.ships[0].x += 1e-6;
-  r.runUntil(() => !!again, 'they differ');
-  assert.ok(at > 0);
-  assert.equal(
-    again!.hash,
-    guest.online!.differsIn(guest.recording)!.hosts,
-    'played again, the fight goes as it did for the host',
-  );
-  assert.notEqual(again!.hash, guest.online!.differsIn(guest.recording)!.ours);
-  assert.ok(host.world);
+  return seen;
+}
+
+test('a guest knows after how many steps the worlds differed, and what the host had then', async () => {
+  const r = await duelUnderway();
+  const { guest } = r;
+  r.all((g) => {
+    g.online!.hostTicks!.hashEvery = 60;
+  });
+  const seen = replayOnDiffer(guest);
+  nudge(guest);
+  r.runUntil(() => !!seen.again, 'they differ');
+  assert.ok(seen.at > 0);
+  const { ours, hosts } = guest.online!.differsIn(guest.recording)!;
+  assert.equal(seen.again!.hash, hosts, 'played again, the fight goes as it did for the host');
+  assert.notEqual(seen.again!.hash, ours);
 });
 
 for (const [what, text] of [

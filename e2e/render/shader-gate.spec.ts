@@ -5,7 +5,7 @@
 // background (e2e/support/fakes/slow-shaders.ts).
 import { test, expect, openGame, noPixels } from '../support/fixtures.ts';
 import type { Page } from '@playwright/test';
-import { slowShaders } from '../support/fakes/slow-shaders.ts';
+import { finishShaders, shaderWaits, shadersBuilding, slowShaders } from '../support/fakes/slow-shaders.ts';
 
 test.use({ viewport: { width: 320, height: 200 } });
 test.beforeEach(({ page }) => noPixels(page));
@@ -33,12 +33,10 @@ async function drawFrame(page: Page): Promise<number> {
   });
 }
 
-test('a frame never waits for a shader still being built: what is new shows once it is ready', async ({ page }) => {
-  await slowShaders(page);
-  await openGame(page);
-  // The menu's first frame builds what every frame draws with (the environment map, bloom, the
-  // final pass): those are built once a page, before any match.
-  await page.evaluate(() => {
+/** Draw the menu's first frame, which builds what every frame draws with (the environment map, bloom, the final pass), once a
+ * page, before any match. Then start a match, with no waits counted yet. */
+const startAMatchAfterTheMenu = (page: Page) =>
+  page.evaluate(() => {
     const k = window.starMelee;
     k.setRendering(true);
     k.tick(1 / 60);
@@ -48,27 +46,33 @@ test('a frame never waits for a shader still being built: what is new shows once
     k.startMatch({ ships: ['red_marlin', 'bastion_carrier'], humans: [false, false], seed: 5 });
   });
 
-  // The first frame of a match: these ships and this sky may bring shaders the menu's didn't.
-  await drawFrame(page);
-  expect(await page.evaluate(() => window.__shaders.waits), 'nothing is drawn with a shader still building').toBe(0);
-  await page.evaluate(() => window.__shaders.finish());
-  await drawFrame(page);
-
-  // Mid-fight: something with materials never drawn before shows up (a ship blowing up).
-  await page.evaluate(() => {
+/** The first ship explodes: something with materials never drawn before shows up. */
+const blowUpTheFirstShip = (page: Page) =>
+  page.evaluate(() => {
     const k = window.starMelee,
       s = k.world!.ships[0];
     k.world!.emit({ type: 'explosion', x: s.x, y: s.y, size: s.r * 4, color: '#ffaa55', id: s.id, what: 'ship' });
   });
+
+test('a frame never waits for a shader still being built: what is new shows once it is ready', async ({ page }) => {
+  await slowShaders(page);
+  await openGame(page);
+  await startAMatchAfterTheMenu(page);
+
+  // The first frame of a match: these ships and this sky may bring shaders the menu's didn't.
+  await drawFrame(page);
+  expect(await shaderWaits(page), 'nothing is drawn with a shader still building').toBe(0);
+  await finishShaders(page);
+  await drawFrame(page);
+
+  // Mid-fight: a ship blowing up.
+  await blowUpTheFirstShip(page);
   const building = await drawFrame(page);
-  expect(
-    await page.evaluate(() => window.__shaders.building.size),
-    'the explosion brought new shaders',
-  ).toBeGreaterThan(0);
-  expect(await page.evaluate(() => window.__shaders.waits), 'and the frame did not wait for them').toBe(0);
-  await page.evaluate(() => window.__shaders.finish());
+  expect(await shadersBuilding(page), 'the explosion brought new shaders').toBeGreaterThan(0);
+  expect(await shaderWaits(page), 'and the frame did not wait for them').toBe(0);
+  await finishShaders(page);
   const built = await drawFrame(page);
-  expect(await page.evaluate(() => window.__shaders.waits)).toBe(0);
+  expect(await shaderWaits(page)).toBe(0);
   expect(built, 'once built, the explosion is drawn').toBeGreaterThan(building);
 });
 
@@ -118,12 +122,10 @@ async function addThing(page: Page, settings: Record<string, unknown>, singlePas
   );
 }
 
-test('a see-through two-sided thing waits for both of its shaders, not just the first to finish', async ({ page }) => {
-  await matchDrawn(page);
-  // Drawn in two passes (back faces, then front), each with a program of its own.
-  await addThing(page, { transparent: true, side: 2, vertexColors: true, color: 0xff00ff }, false);
-  await drawFrame(page);
-  const programs = await page.evaluate(() => {
+/** Let the front-face program of the thing's material finish, while the back-face one is still building: how many programs it
+ * has, and how many of them are `stillBuilding`. */
+const finishOnlyTheFrontFaces = (page: Page) =>
+  page.evaluate(() => {
     const r = window.starMelee.renderer,
       thing = r.root.getObjectByName('thing')! as unknown as { material: unknown };
     const props = r.gl.properties.get(thing.material) as {
@@ -135,37 +137,47 @@ test('a see-through two-sided thing waits for both of its shaders, not just the 
     const all = [...props.programs.values()];
     return { count: all.length, stillBuilding: all.filter((x) => window.__shaders.building.has(x.program)).length };
   });
+
+test('a see-through two-sided thing waits for both of its shaders, not just the first to finish', async ({ page }) => {
+  await matchDrawn(page);
+  // Drawn in two passes (back faces, then front), each with a program of its own.
+  await addThing(page, { transparent: true, side: 2, vertexColors: true, color: 0xff00ff }, false);
+  await drawFrame(page);
+  const programs = await finishOnlyTheFrontFaces(page);
   expect(programs).toEqual({ count: 2, stillBuilding: 1 });
   await drawFrame(page);
-  expect(await page.evaluate(() => window.__shaders.waits), 'not drawn while its back-face shader builds').toBe(0);
+  expect(await shaderWaits(page), 'not drawn while its back-face shader builds').toBe(0);
 });
 
-test('a material freed and drawn again is built again ahead of the frame', async ({ page }) => {
-  await matchDrawn(page);
-  await addThing(page, { vertexColors: true, color: 0x00ffff });
-  await drawFrame(page);
-  await page.evaluate(() => window.__shaders.finish());
-  await drawFrame(page);
-  // Freeing it lets go of its shaders (nothing else uses them), as losing the GPU context loses every one.
-  await page.evaluate(() => {
+const freeTheThingsMaterial = (page: Page) =>
+  page.evaluate(() => {
     const thing = window.starMelee.renderer.root.getObjectByName('thing')! as unknown as {
       material: { dispose(): void };
     };
     thing.material.dispose();
   });
+
+test('a material freed and drawn again is built again ahead of the frame', async ({ page }) => {
+  await matchDrawn(page);
+  await addThing(page, { vertexColors: true, color: 0x00ffff });
   await drawFrame(page);
-  expect(await page.evaluate(() => window.__shaders.building.size), 'its shaders are built again').toBeGreaterThan(0);
-  expect(await page.evaluate(() => window.__shaders.waits), 'and the frame did not wait for them').toBe(0);
+  await finishShaders(page);
+  await drawFrame(page);
+  // Freeing it lets go of its shaders (nothing else uses them), as losing the GPU context loses every one.
+  await freeTheThingsMaterial(page);
+  await drawFrame(page);
+  expect(await shadersBuilding(page), 'its shaders are built again').toBeGreaterThan(0);
+  expect(await shaderWaits(page), 'and the frame did not wait for them').toBe(0);
 });
 
-test('an error while building leaves nothing hidden', async ({ page }) => {
-  await matchDrawn(page);
-  const left = await page.evaluate(() => {
+/** The first ship explodes, which brings several new things: the first is hidden while it builds, and building the next fails.
+ * How many builds were asked for (`compiles`), and how many things are still `hidden`. */
+const blowUpWithTheSecondBuildFailing = (page: Page) =>
+  page.evaluate(() => {
     const k = window.starMelee,
       r = k.renderer,
       gl = r.gl,
       s = k.world!.ships[0];
-    // A ship blowing up brings several new things: the first is hidden while it builds, building the next fails.
     k.world!.emit({ type: 'explosion', x: s.x, y: s.y, size: s.r * 4, color: '#ffaa55', id: s.id, what: 'ship' });
     const compile = gl.compile.bind(gl);
     let n = 0;
@@ -182,6 +194,10 @@ test('an error while building leaves nothing hidden', async ({ page }) => {
     }
     return { compiles: n, hidden: (r.shaders as unknown as { hidden: unknown[] }).hidden.length };
   });
+
+test('an error while building leaves nothing hidden', async ({ page }) => {
+  await matchDrawn(page);
+  const left = await blowUpWithTheSecondBuildFailing(page);
   expect(left.compiles).toBeGreaterThanOrEqual(2);
   expect(left.hidden, 'what was hidden is shown again').toBe(0);
 });

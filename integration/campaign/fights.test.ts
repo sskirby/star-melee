@@ -2,26 +2,40 @@
 // In the real game (integration/support/campaign-game.ts). Its rules: unit/src/campaign/. Drawing, layout and clicks: e2e/campaign/campaign.spec.ts.
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
-import { openGame, type BareGame } from '../support/bare-game.ts';
+import type { BareGame } from '../support/bare-game.ts';
 import { NOBODY } from '../../src/sim/common.ts';
+import type { Hex } from '../../src/maths/hex.ts';
 import {
   arkAt,
+  assertNoScansOfTheFlagship,
   assertStarts,
   campaign,
   fightTheFlagship,
+  hasButton,
   holdEnter,
   inPlanetBattle,
   lose,
   mapAfterTheWin,
+  onNewMap,
   planetWon,
-  setOut,
+  pressWhenReady,
+  theirSeats,
 } from '../support/campaign-game.ts';
+import type { Campaign } from '../../src/campaign/campaign.ts';
+import type { Fight } from '../../src/sim/fight.ts';
+import { unhurt } from '../../unit/src/sim/arena.ts';
+import { arkAt as arkOn, arkBeside } from '../../unit/src/campaign/ark.set-up.ts';
+
+/** As a tweak may have it, every planet has defense platforms and a minefield of its own. */
+function defendEveryPlanet(p: BareGame): void {
+  const { defensePlatforms, minefield } = p.game.config.game.centralBody;
+  defensePlatforms!.perPlanet = minefield!.share = 1;
+}
 
 for (const what of ['platforms', 'mines'] as const) {
   test(`a battle round a planet has no ${what} but the campaign's own`, async () => {
-    const { p, c } = await campaign(),
-      { defensePlatforms, minefield } = p.game.config.game.centralBody;
-    defensePlatforms!.perPlanet = minefield!.share = 1;
+    const { p, c } = await campaign();
+    defendEveryPlanet(p);
     const w = fightTheFlagship(p, c);
     assert.equal(w.theme.centralBody.kind, 'planet');
     assert.deepEqual(
@@ -61,16 +75,22 @@ async function quitInTheCountdown() {
 /** What the countdown says, or '' when there is none. */
 const counted = (p: BareGame) => (p.shows('countdown') ? p.text('countdown') : '');
 
+/** Plays this many frames, and notes for each what the countdown said, and whether the battle's time had begun. */
+function watched(p: BareGame, world: Fight, frames: number) {
+  return Array.from({ length: frames }, () => {
+    const seen = { says: counted(p), going: world.time > 0 };
+    p.tick();
+    return seen;
+  });
+}
+/** What the countdown said, each time that it said something else. */
+const inTurn = (frames: { says: string }[]) => frames.map((f) => f.says).filter((says, i, all) => says !== all[i - 1]);
+
 test('a battle that the player flies counts down from 3, with everything standing still until it says Go!', async () => {
   const { p, world } = await countingDown(),
-    seen: string[] = [];
-  for (let i = 0; i < 4 * 60; i++) {
-    const text = counted(p);
-    if (text !== seen.at(-1)) seen.push(text);
-    assert.equal(world.time > 0, !['3', '2', '1'].includes(text), `at "${text}"`);
-    p.tick();
-  }
-  assert.deepEqual(seen, ['3', '2', '1', 'Go!', '']);
+    frames = watched(p, world, 4 * 60);
+  for (const { says, going } of frames) assert.equal(going, !['3', '2', '1'].includes(says), `at "${says}"`);
+  assert.deepEqual(inTurn(frames), ['3', '2', '1', 'Go!', '']);
   assert.ok(Math.abs(world.time - 1) < 0.05, 'three seconds of the four went by first');
 });
 
@@ -114,31 +134,34 @@ test('a battle that the crew flies has no countdown', async () => {
   assert.ok(p.game.world!.time > 0);
 });
 
-/** The first moment of a battle with the flagship, whose countdown the config gives this many seconds. It can be run frame by frame as a browser does. */
-async function countdownOf(t: TestContext, countdown: number): Promise<BareGame> {
+/** For the rest of the test, frames can be asked for as in a browser. */
+function asInABrowser(t: TestContext): void {
   Object.assign(globalThis, { requestAnimationFrame: () => 0 });
   t.after(() => {
     Reflect.deleteProperty(globalThis, 'requestAnimationFrame');
   });
-  const p = await openGame({ tweaks: { 'config/campaign.json': { countdown } }, countdown: true });
-  p.game.setMode('campaign');
-  setOut(p.game);
-  fightTheFlagship(p, p.game.campaign.run!);
+}
+/** Play this many frames as a browser does, which also counts them for the report. */
+function browserFrames(p: BareGame, n: number): void {
+  for (let i = 0; i < n; i++) {
+    p.game.frame(p.game.last + 1000 / 60);
+    p.tick();
+  }
+}
+/** The first moment of a battle with the flagship, whose countdown the config gives this many seconds. It can be run frame by frame as a browser does. */
+async function countdownOf(t: TestContext, countdown: number): Promise<BareGame> {
+  asInABrowser(t);
+  const { p, c } = await onNewMap(7, { tweaks: { 'config/campaign.json': { countdown } }, countdown: true });
+  fightTheFlagship(p, c);
   return p;
 }
 
 test('the countdown lasts as long as the config says, and is no part of the play that is reported', async (t) => {
   const p = await countdownOf(t, 2);
   assert.equal(p.text('countdown'), '2');
-  const frames = (n: number) => {
-    for (let i = 0; i < n; i++) {
-      p.game.frame(p.game.last + 1000 / 60);
-      p.tick();
-    }
-  };
-  frames(60);
+  browserFrames(p, 60);
   assert.equal(p.game.matchStats!.frames, 0);
-  frames(90);
+  browserFrames(p, 90);
   assert.ok(p.game.matchStats!.frames >= 29 && p.game.matchStats!.frames <= 31);
 });
 
@@ -149,10 +172,15 @@ test('with a countdown of 0 seconds the battle begins at once', async (t) => {
   assert.ok(p.game.world!.time > 0);
 });
 
+/** There is no terrain but a star, in the hex to the left of this one. */
+function starBeside(c: Campaign, { row, col }: Hex): void {
+  c.state.terrain = [{ kind: 'star', hexes: [{ row, col: col - 1 }] }];
+}
+
 test('a battle beside a star is flown around one, and so is its replay', async () => {
   const { p, c } = await campaign(),
     planet = arkAt(p, c, 'planet');
-  c.state.terrain = [{ kind: 'star', hexes: [{ row: planet.row, col: planet.col - 1 }] }];
+  starBeside(c, planet);
   p.press('Space');
   assert.equal(p.game.world!.theme.centralBody.kind, 'star');
   assert.equal(p.game.setup!.options.theme, p.game.world!.theme);
@@ -257,7 +285,7 @@ test('a battle that is left half way waits on the map', async () => {
 /** The ark is where the flagship is, with its escorts all in the fight. */
 async function atTheFlagship() {
   const { p, c } = await campaign();
-  c.state.ark = { ...c.state.flagship };
+  arkOn(c, c.state.flagship);
   c.state.escorts.length = 2; // (all in the fight from the start)
   p.game.render();
   return { p };
@@ -266,8 +294,7 @@ async function atTheFlagship() {
 async function flagshipBeaten() {
   const s = await atTheFlagship();
   s.p.press('Space');
-  const { ships, sides } = s.p.game.world!;
-  lose(s.p, ...ships.flatMap((_, i) => (sides[i] ? [i] : [])));
+  lose(s.p, ...theirSeats(s.p));
   return s;
 }
 
@@ -292,8 +319,7 @@ test('after a campaign that is won, the menu offers a new one', async () => {
   const { p } = await flagshipBeaten();
   p.game.showMenu();
   assertStarts(p, 'campaign-panel', 'A new campaign');
-  p.tick(60);
-  p.press('Enter');
+  pressWhenReady(p);
   assert.equal(p.game.campaign.run!.state.turn, 1);
 });
 
@@ -358,10 +384,7 @@ test('the news and the panel tell that the flagship has caught the ark', async (
 
 test('a flagship that has caught the ark still has no scans counted', async () => {
   const { p, c } = await caughtByTheFlagship();
-  assert.equal(
-    [...p.html('id="hex-info"').matchAll(/Scans: \d of 2/g)].length,
-    c.state.escorts.filter((id) => c.scansOf(id)).length,
-  );
+  assertNoScansOfTheFlagship(p, c);
 });
 
 test('Space flies the battle with a flagship that has caught the ark', async () => {
@@ -389,10 +412,7 @@ for (const [what, ambush] of [
   test(`without a ship, what may be guarded is not offered, also where ${what}`, async () => {
     const { p, c } = await derelictWithoutShips([...ambush]);
     p.assertSays('map-panel', NO_SHIPS);
-    assert.equal(
-      p.buttons('map-panel').some((b) => b.startsWith('Board it')),
-      false,
-    );
+    assert.equal(hasButton(p, 'Board it'), false);
     assert.equal(c.act(1), null);
   });
 }
@@ -404,13 +424,13 @@ test('without a ship, what nobody guards is still offered', async () => {
 
 test("without a ship, the panel of the flagship says why it can't be attacked", async () => {
   const { p, c } = await derelictWithoutShips(['iron_swarm']);
-  c.state.ark = { ...c.state.flagship };
+  arkOn(c, c.state.flagship);
   p.game.campaign.pointAt(c.state.ark);
   p.assertSays('map-panel', NO_SHIPS);
 });
 
 /** A patrol beside the ark is all there is on the map, and the cursor is on it. */
-async function patrolBeside({ ships = true } = {}) {
+async function patrolBeside({ ships = true, unseen = false } = {}) {
   const { p, c } = await campaign(),
     [patrol] = c.patrols,
     { row, col } = c.state.ark;
@@ -418,6 +438,7 @@ async function patrolBeside({ ships = true } = {}) {
   Object.assign(c.state, { places: [patrol], terrain: [] });
   const { fleet } = c.state;
   if (!ships) c.state.fleet = [];
+  if (unseen) c.state.seen = [];
   p.game.campaign.pointAt(patrol);
   return { p, c, fleet };
 }
@@ -425,10 +446,7 @@ async function patrolBeside({ ships = true } = {}) {
 test("without a ship, the panel says why ships of the Dominion can't be attacked or passed", async () => {
   const { p } = await patrolBeside({ ships: false });
   p.assertSays('map-panel', "You have no ships to fight them with, and the ark can't get past them.");
-  assert.equal(
-    p.buttons('map-panel').some((b) => /^(Move|Attack)/.test(b)),
-    false,
-  );
+  assert.equal(hasButton(p, 'Move') || hasButton(p, 'Attack'), false);
 });
 
 test('the button on ships of the Dominion attacks them from beside them', async () => {
@@ -472,12 +490,7 @@ test('the flagship can be attacked from beside it, once the ark has ships again'
 });
 
 test('ships that the ark runs into are shown on the map first, and fought from there', async () => {
-  const { p, c } = await campaign(),
-    [patrol] = c.patrols,
-    { row, col } = c.state.ark;
-  Object.assign(patrol, { row, col: col + 1 });
-  Object.assign(c.state, { places: [patrol], terrain: [], seen: [] });
-  p.game.campaign.pointAt(patrol);
+  const { p } = await patrolBeside({ unseen: true });
   assert.ok(p.buttons('map-panel')[0].startsWith('Move here'));
   p.press('Space');
   assert.deepEqual([p.game.overlay, p.game.state], ['campaign', 'between']);
@@ -494,7 +507,7 @@ async function atGarrison(): Promise<BareGame> {
   Object.assign(planet, { col: 6, guards: planet.guards.map(() => ['iron_swarm', 'chrome_raider', 'mire_leech']) });
   Object.assign(c.rules, { enemyWing: { two: 0.5, three: 0.85 } });
   c.state.places = [planet];
-  c.state.ark = { row: planet.row, col: 5 };
+  arkBeside(c, planet);
   p.game.campaign.pointAt(planet);
   return p;
 }
@@ -524,12 +537,21 @@ test('a screen reader hears how many fight at a time', async () => {
   p.assertSays('announcer', 'Mire Leech. Two of three fight at a time, against three of yours.');
 });
 
+/** How many ships the panel lists as there, and how many of them have a stat card. */
+function shipsThere(p: BareGame) {
+  const [, ships] = p.html('id="hex-info"').split('Ships there');
+  return {
+    listed: [...ships.matchAll(/<li[^>]* title=/g)].length,
+    withCards: [...ships.matchAll(/data-tip-ship/g)].length,
+  };
+}
+
 test('the flagship has no stat card, which would be of an ordinary ship of its kind', async () => {
   const { p, c } = await campaign();
   p.game.campaign.pointAt(c.state.flagship);
-  const [, ships] = p.html('id="hex-info"').split('Ships there');
-  assert.equal([...ships.matchAll(/<li[^>]* title=/g)].length, 1 + c.state.escorts.length);
-  assert.equal([...ships.matchAll(/data-tip-ship/g)].length, c.state.escorts.length);
+  const ships = shipsThere(p);
+  assert.equal(ships.listed, 1 + c.state.escorts.length);
+  assert.equal(ships.withCards, c.state.escorts.length);
 });
 
 /** A patrol has just caught the ark, as its turn ended. */
@@ -558,34 +580,36 @@ test('the panel shows who has caught the ark', async () => {
 });
 
 test('ships that have caught the ark are fought from the map', async () => {
-  const { p, patrol } = await caughtByAPatrol();
+  const { p } = await caughtByAPatrol();
   p.press('Space');
   assert.equal(p.game.state, 'playing');
-  lose(p, ...patrol.guards[0].map((_, i) => 3 + i));
+  lose(p, ...theirSeats(p));
   assertStarts(p, 'over', 'Battle won');
 });
 
+/** The ark holds a world whose rebels join in against the flagship. */
+function holdARebelWorld(c: Campaign): void {
+  const kind = c.rules.places.find((k) => k.lastBattle?.rebels)!;
+  c.state.places.push({ row: 0, col: 0, kind: kind.id, name: 'Ember', held: true, visited: true, guards: [[]] });
+}
 /** The last battle, flown by the player, with rebels to come. `seat` is the first one's, `first` their name and `others` the ships of the rest. */
 async function lastBattle() {
   const { p, c } = await campaign(),
     { game } = p;
-  const kind = c.rules.places.find((k) => k.lastBattle?.rebels)!;
-  c.state.places.push({ row: 0, col: 0, kind: kind.id, name: 'Ember', held: true, visited: true, guards: [[]] });
-  c.state.ark = { ...c.state.flagship };
+  holdARebelWorld(c);
   c.state.escorts.length = 2; // (all in the fight from the start)
   const [ship, ...others] = c.rebels,
     first = game.shipById(ship)!.name;
-  game.campaign.onMap((x) => x.attackFlagship(), false);
+  const world = fightTheFlagship(p, c);
   game.startsIn = 0;
-  const world = game.world!,
-    seat = world.seats.findIndex((s) => s.joins);
+  const seat = world.seats.findIndex((s) => s.joins);
   return { p, c, game, world, seat, first, others };
 }
 /** The first rebel has joined. */
 async function rebelJoined() {
   const s = await lastBattle(),
     { p, world, seat } = s;
-  for (const x of world.ships) x.invuln = 99;
+  unhurt(world.ships);
   p.tickUntil(() => world.ships[seat].alive, 300);
   p.tick(2);
   return s;
@@ -600,9 +624,8 @@ function foughtWith({ p, c }: Awaited<ReturnType<typeof lastBattle>>): string {
 async function rebelLost() {
   const s = await rebelJoined(),
     { p, world, seat } = s;
-  Object.assign(world.ships[seat], { shield: 0, invuln: 0, arriving: 0 });
-  world.damageShip(world.ships[seat], 999);
-  for (const s of world.ships) s.invuln = 99;
+  p.strike(seat);
+  unhurt(world.ships);
   p.tickUntil(() => world.ships[seat].alive, 600);
   lose(p, 3, 4, 5);
   const rebelSide = foughtWith(s);
@@ -621,21 +644,23 @@ test('a rebel who joins the last battle has a name of their own', async () => {
 
 test('rebels have a colour of their own', async () => {
   const { game, world } = await rebelJoined();
-  assert.deepEqual(
-    world.seats.flatMap(({ joins }, i) => (joins ? [game.colors[i]] : [])),
-    [game.world!.game.render.rebelColor],
-  );
+  const ofRebels = world.seats.flatMap(({ joins }, i) => (joins ? [game.colors[i]] : []));
+  assert.deepEqual(ofRebels, [game.world!.game.render.rebelColor]);
 });
+
+/** Matches a rebel of this name in a fleet of the result, who is listed with classes like these. */
+const rebelListed = (classes: string, name: string) =>
+  new RegExp(`class="${classes}"[^>]*>${name} \\((<!-- -->)?Rebel`);
 
 test('a rebel who is lost is struck out on the result, and gone for good', async () => {
   const { c, rebelSide, first, others } = await rebelLost();
-  assert.match(rebelSide, new RegExp(`class="[^"]*lost[^"]*"[^>]*>${first} \\((<!-- -->)?Rebel`));
+  assert.match(rebelSide, rebelListed('[^"]*lost[^"]*', first));
   assert.deepEqual(c.state.rebels, others);
 });
 
 test('a rebel who lives is not struck out', async () => {
   const { game, rebelSide, others } = await rebelLost();
-  assert.match(rebelSide, new RegExp(`class="cursor-help"[^>]*>${game.shipById(others[0])!.name} \\((<!-- -->)?Rebel`));
+  assert.match(rebelSide, rebelListed('cursor-help', game.shipById(others[0])!.name));
 });
 
 test('a rebel who never came is not in the result of the last battle', async () => {

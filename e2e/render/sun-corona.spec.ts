@@ -2,13 +2,19 @@
 // a negative number undefined: software GL gives a harmless number, but a card may give none at all (NaN), and the bloom
 // spreads one such pixel over the whole picture, which goes black for that frame. Software GL doesn't go black for a NaN, so
 // here such a power comes out glaring instead.
+import type { Page } from '@playwright/test';
 import { test, expect, openGame, noReflections } from '../support/fixtures.ts';
+import { startMatchAround } from './render.set-up.ts';
 import type { Camera, Mesh, ShaderMaterial } from 'three';
 
 test.use({ viewport: { width: 320, height: 200 } });
 
-test("a sun's glow cannot black out the screen where it fades to nothing", async ({ page }) => {
-  await page.addInitScript(() => {
+/**
+ * From the next load: the corona's shader gives a glaring number where it raises a negative one to a power, and the page's
+ * `data-strict-corona` says that it was drawn like that.
+ */
+const glareAtAPowerOfANegative = (page: Page) =>
+  page.addInitScript(() => {
     const send = WebGL2RenderingContext.prototype.shaderSource;
     WebGL2RenderingContext.prototype.shaderSource = function (shader, source) {
       const own = 'void shaded()',
@@ -28,16 +34,14 @@ test("a sun's glow cannot black out the screen where it fades to nothing", async
       );
     };
   });
-  await noReflections(page);
-  await openGame(page);
-  const brightness = await page.evaluate(async () => {
+
+/** How bright the picture of a sun with a ship on each side is: as it is (`before`), `without` its corona, and `after` the
+ * corona's whole rim is put a hair past where it fades to nothing. `strict`: whether it was drawn with the strict power. */
+const brightnessOfASun = (page: Page) =>
+  page.evaluate(async () => {
     const k = window.starMelee,
       r = k.renderer,
       gl = r.gl.getContext();
-    for (let seed = 1; seed < 500; seed++) {
-      k.startMatch({ ships: ['red_marlin', 'tomb_scythe'], humans: [true, true], seed });
-      if (k.world!.theme.centralBody.kind === 'star') break;
-    }
     k.world!.ships.forEach((s, i) => {
       s.x = i ? 330 : -330;
       s.y = 60;
@@ -69,17 +73,22 @@ test("a sun's glow cannot black out the screen where it fades to nothing", async
     corona.material.uniforms.inner.value = 1.01;
     return { before, without, after: mean(), strict: document.documentElement.dataset.strictCorona };
   });
+
+test("a sun's glow cannot black out the screen where it fades to nothing", async ({ page }) => {
+  await glareAtAPowerOfANegative(page);
+  await noReflections(page);
+  await openGame(page);
+  await startMatchAround(page, 'star');
+  const brightness = await brightnessOfASun(page);
   expect(brightness.strict, 'the corona was drawn with the strict power').toBe('yes');
   expect(brightness.before, 'and it shows').toBeGreaterThan(brightness.without + 0.5);
   expect(brightness.after, 'no power of a negative number').toBeLessThan(brightness.without + 1);
 });
 
-test("no sun's glow, black hole's disc or gravity well has a seam to its left, where the angle round it starts again", async ({
-  page,
-}) => {
-  await noReflections(page);
-  await openGame(page);
-  const seams = await page.evaluate(async () => {
+/** For a sun's glow, a black hole's disc and a gravity well, each alone over the whole screen: how much the rows either side of
+ * the `middle` differ on the left, and how much the ones just `above` them do. */
+const stepsAtTheMiddle = (page: Page) =>
+  page.evaluate(async () => {
     const k = window.starMelee,
       r = k.renderer,
       gl = r.gl.getContext();
@@ -160,6 +169,13 @@ test("no sun's glow, black hole's disc or gravity well has a seam to its left, w
     });
     return { sun, hole, well: await seam(well as never) };
   });
+
+test("no sun's glow, black hole's disc or gravity well has a seam to its left, where the angle round it starts again", async ({
+  page,
+}) => {
+  await noReflections(page);
+  await openGame(page);
+  const seams = await stepsAtTheMiddle(page);
   for (const [what, { middle, above }] of Object.entries(seams)) {
     expect(above, `${what} is drawn`).toBeGreaterThan(0);
     expect(middle, what).toBeLessThan(above * 1.5);

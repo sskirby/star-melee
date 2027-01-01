@@ -4,7 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, type BareGame } from '../support/bare-game.ts';
 import { hexDistance, hexesOf } from '../../src/maths/hex.ts';
-import { arkAt, assertStarts, campaign, haveMoved, holdEnter } from '../support/campaign-game.ts';
+import { arkAt as arkOn } from '../../unit/src/campaign/ark.set-up.ts';
+import { arkAt, assertStarts, campaign, haveMoved, holdEnter, seeAll } from '../support/campaign-game.ts';
 
 test('the keys and the arrows move over the map', async () => {
   const { p, c } = await campaign(),
@@ -101,6 +102,8 @@ async function atAPlanet() {
   haveMoved(p, c); // (so that only its work is left)
   return { p, c };
 }
+/** Does "End turn" show a hold filling up? */
+const isFilling = (p: BareGame) => p.html('id="map-end"').includes('linear-gradient');
 /** Hold Enter for half a second, and look at another window. */
 function holdAndLookAway(p: BareGame): void {
   p.down('Enter');
@@ -126,7 +129,7 @@ test('where the ark could still do something, the turn asks for Enter to be held
 test('a tap on Enter shows the start of the bar, and ends no turn', async () => {
   const { p, c } = await atAPlanet();
   p.press('Enter');
-  assert.ok(p.html('id="map-end"').includes('linear-gradient'), 'the bar has started');
+  assert.ok(isFilling(p), 'the bar has started');
   p.tick(90);
   assert.deepEqual([c.state.turn, p.game.hold], [1, null]);
 });
@@ -296,7 +299,7 @@ test('End turn can be held soon after coming to the map', async () => {
 /** "End turn" is in its place, and greyed out. */
 function assertNoTurnToEnd(p: BareGame): void {
   assert.equal(p.text('map-end'), 'End turn');
-  assert.ok(p.html('id="map-end"').includes('disabled=""'));
+  assert.ok(p.disabled('id="map-end"'));
 }
 
 test('while a battle waits there is no turn to end, held or not', async () => {
@@ -323,7 +326,9 @@ for (const [what, open] of [
 
 /** Is "End turn" lit up as the thing to do? */
 const isLit = (p: BareGame) => p.html('id="map-end"').includes('bg-accent');
-const WORK_LEFT = 'title="The ark can still move or do something here this turn"';
+/** Does its tip say that the ark has something left to do? */
+const saysWorkIsLeft = (p: BareGame) =>
+  p.html('id="map-end"').includes('title="The ark can still move or do something here this turn"');
 
 test('"End turn" is lit up once there is nothing left to do', async () => {
   const { p, c } = await campaign();
@@ -334,14 +339,14 @@ test('"End turn" is lit up once there is nothing left to do', async () => {
 
 test('"End turn" is not lit up while the ark can still move, and says that it can', async () => {
   const { p } = await campaign();
-  assert.deepEqual([isLit(p), p.html('id="map-end"').includes(WORK_LEFT)], [false, true]);
+  assert.deepEqual([isLit(p), saysWorkIsLeft(p)], [false, true]);
 });
 
 test('"End turn" can be pressed again once a list is closed', async () => {
   const { p } = await campaign();
   p.game.campaign.showList('ships');
   p.game.campaign.showList(null);
-  assert.ok(!p.html('id="map-end"').includes('disabled=""'));
+  assert.ok(!p.disabled('id="map-end"'));
 });
 
 test('the map has neither the gear nor the sound button', async () => {
@@ -363,18 +368,22 @@ test('F10 opens and closes the settings over the map all the same', async () => 
   assert.ok(p.shows('map-end'));
 });
 
-test('a way through a black hole is a move that is left to make', async () => {
+/** The ark is at a way through a black hole, with stars all round it, so that it can go nowhere else. */
+async function walledInByStars() {
   const { p, c } = await campaign(),
-    hole = c.terrain.find((t) => c.terrainOf(t).leads)!;
-  c.state.ark = { ...hole.hexes[0] };
+    hole = c.terrain.find((t) => c.terrainOf(t).leads)!,
+    [here] = hole.hexes;
+  arkOn(c, here);
   c.state.places = [];
-  c.state.terrain!.push({
-    kind: 'star',
-    hexes: hexesOf(c.rules.map).filter((h) => hexDistance(h, hole.hexes[0]) === 1),
-  }); // (it can go nowhere else)
-  c.state.seen = [...hexesOf(c.rules.map).keys()];
+  c.state.terrain!.push({ kind: 'star', hexes: hexesOf(c.rules.map).filter((h) => hexDistance(h, here) === 1) });
+  seeAll(c);
   p.game.campaign.mapCursor = null;
   p.game.render();
+  return p;
+}
+
+test('a way through a black hole is a move that is left to make', async () => {
+  const p = await walledInByStars();
   assertStarts(p, 'map-through', 'Go back through');
   assert.equal(p.text('map-end'), 'End turn (hold Enter)');
 });

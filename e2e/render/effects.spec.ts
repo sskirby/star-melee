@@ -1,21 +1,17 @@
 // Everything a fight can put on the screen goes through the real three.js on a real GL, so that its shaders compile,
 // and flak clouds share their shapes (of the rest: gpu-memory.spec.ts). What is in the scene, and how it moves, is in integration/render/.
+import type { Page } from '@playwright/test';
 import { test, expect, openGame, noPixels } from '../support/fixtures.ts';
 import { plainPictures } from '../support/fakes/painter.ts';
+import { consoleErrors } from './render.set-up.ts';
 
 // Tiny: nothing is looked at, and software GL pays per pixel. (The shaders are still compiled.)
 test.use({ viewport: { width: 320, height: 200 } });
 
-test('every ability, status, hazard, power-up and gate is drawn without an error', async ({ page }) => {
-  // A shader that fails to compile is only a console error in three.js.
-  const errors: string[] = [];
-  page.on('console', (m) => {
-    if (m.type() === 'error') errors.push(m.text());
-  });
-  await noPixels(page);
-  await plainPictures(page);
-  await openGame(page);
-  const seen = await page.evaluate(() => {
+/** Fly every ship with each ability, and bring on every hazard, status, power-up and gate, drawing each as it turns up.
+ * Returns what there was to see, and what of it was never drawn. */
+const playEverything = (page: Page) =>
+  page.evaluate(() => {
     const k = window.starMelee,
       { gl } = k.renderer,
       ids = k.config.ships.map((s) => s.id);
@@ -138,6 +134,13 @@ test('every ability, status, hazard, power-up and gate is drawn without an error
       programs: gl.info.programs!.length,
     };
   });
+
+test('every ability, status, hazard, power-up and gate is drawn without an error', async ({ page }) => {
+  const errors = consoleErrors(page);
+  await noPixels(page);
+  await plainPictures(page);
+  await openGame(page);
+  const seen = await playEverything(page);
   expect(seen.bodies).toEqual(['blackHole', 'planet', 'star']);
   expect(seen.gate).toBe(true);
   expect(seen.unused).toBe(0);
@@ -147,10 +150,9 @@ test('every ability, status, hazard, power-up and gate is drawn without an error
   expect(errors).toEqual([]);
 });
 
-test('another volley of flak needs no shape of its own', async ({ page }) => {
-  await noPixels(page);
-  await openGame(page);
-  const [during, after] = await page.evaluate(() => {
+/** How many more shapes there are on the GPU while a third volley of flak hangs, and after it, than after the second. */
+const geometriesOfAnotherVolley = (page: Page) =>
+  page.evaluate(() => {
     const k = window.starMelee;
     k.startMatch({ ships: ['bastion_carrier', 'red_marlin'], humans: [true, true], seed: 2 });
     const w = k.world!,
@@ -177,51 +179,57 @@ test('another volley of flak needs no shape of its own', async ({ page }) => {
     const [, before] = volley(); // (whatever is built once is there by now)
     return volley().map((n) => n - before);
   });
+
+test('another volley of flak needs no shape of its own', async ({ page }) => {
+  await noPixels(page);
+  await openGame(page);
+  const [during, after] = await geometriesOfAnotherVolley(page);
   expect(during).toBe(0);
   expect(after).toBe(0);
 });
+
+/**
+ * A match with a ship to protect and a rock that is coming at it from 600 away, drawn with the camera on the ship.
+ * `height`: how many units of the arena the window is high.
+ */
+const drawARockComing = (page: Page, height: number) =>
+  page.evaluate((h) => {
+    const k = window.starMelee,
+      { game, missions, ships } = k.config,
+      spec = missions.wards,
+      look = ships.find((s) => s.id === spec.ship)!;
+    k.config.game = { ...game, asteroids: { ...game.asteroids, count: [0, 0] } };
+    k.startMatch({ ships: [ships[0].id, ships[1].id], humans: [true, true], seed: 4 });
+    k.newWorld([{ ship: ships[0], side: 0 }], 4, {
+      holdOut: { side: 0, seconds: 60, toTheEnd: true },
+      ward: { side: 0, spec: { ...spec, rocks: { ...spec.rocks, first: 99 } }, look },
+    });
+    const w = k.world!,
+      [e] = w.wards,
+      out = w.arena.bearing(w.centralBody, e),
+      at = w.arena.pointFrom(e, out, 600);
+    w.spawnAsteroid({ ...at, vx: -Math.cos(out) * 200, vy: -Math.sin(out) * 200, r: 30 });
+    k.render();
+    k.setRendering(true);
+    k.tick(1 / 60);
+    Object.assign(k.renderer.view, { x: e.x, y: e.y, h });
+    k.hud.updateRocks();
+    k.setRendering(false);
+  }, height);
 
 test('a ship to protect is drawn with the paths of the rocks that will hit it, and the seconds stand on the page', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 960, height: 540 });
-  const errors: string[] = [];
-  page.on('console', (m) => {
-    if (m.type() === 'error') errors.push(m.text());
-  });
+  const errors = consoleErrors(page);
   await noPixels(page);
   await plainPictures(page);
   await openGame(page);
   const mark = page.locator('#rock-marks > :not([hidden])');
-  /** How many units of the arena the window is high, with the rock 600 from the ship. */
-  const draw = (height: number) =>
-    page.evaluate((h) => {
-      const k = window.starMelee,
-        { game, missions, ships } = k.config,
-        spec = missions.wards,
-        look = ships.find((s) => s.id === spec.ship)!;
-      k.config.game = { ...game, asteroids: { ...game.asteroids, count: [0, 0] } };
-      k.startMatch({ ships: [ships[0].id, ships[1].id], humans: [true, true], seed: 4 });
-      k.newWorld([{ ship: ships[0], side: 0 }], 4, {
-        holdOut: { side: 0, seconds: 60, toTheEnd: true },
-        ward: { side: 0, spec: { ...spec, rocks: { ...spec.rocks, first: 99 } }, look },
-      });
-      const w = k.world!,
-        [e] = w.wards,
-        out = w.arena.bearing(w.centralBody, e),
-        at = w.arena.pointFrom(e, out, 600);
-      w.spawnAsteroid({ ...at, vx: -Math.cos(out) * 200, vy: -Math.sin(out) * 200, r: 30 });
-      k.render();
-      k.setRendering(true);
-      k.tick(1 / 60);
-      Object.assign(k.renderer.view, { x: e.x, y: e.y, h });
-      k.hud.updateRocks();
-      k.setRendering(false);
-    }, height);
-  await draw(2600);
+  await drawARockComing(page, 2600);
   await expect(mark).toHaveText('➤3');
   await expect(mark.getByText('➤')).toBeHidden();
-  await draw(400);
+  await drawARockComing(page, 400);
   await expect(mark.getByText('➤')).toBeVisible();
   const [arrow, seconds] = await Promise.all(['➤', '3'].map((text) => mark.getByText(text).boundingBox()));
   for (const box of [arrow!, seconds!])

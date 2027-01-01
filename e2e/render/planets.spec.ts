@@ -1,18 +1,16 @@
 // Planets in the real renderer: their pictures arrive from the workers, their shaders
 // compile, and rings go round the planet but never over a ship.
+import type { Page } from '@playwright/test';
 import { test, expect, openGame, noReflections } from '../support/fixtures.ts';
+import { consoleErrors, picturesArrive } from './render.set-up.ts';
 
 // (Small: software GL pays per pixel.)
 test.use({ viewport: { width: 320, height: 200 } });
 
-test('a ringed planet is sketched, then painted in full, and its rings pass under the ships', async ({ page }) => {
-  const errors: string[] = [];
-  page.on('console', (m) => {
-    if (m.type() === 'error') errors.push(m.text());
-  });
-  await noReflections(page);
-  await openGame(page, { query: '?quality=low' });
-  const before = await page.evaluate(() => {
+/** Begin a match by a gas planet with rings, and note in `window.sizes` the size of every picture that the planet is given.
+ * Returns whether the planet is shown yet. */
+const beginByARingedPlanet = (page: Page) =>
+  page.evaluate(() => {
     const k = window.starMelee,
       variety = k.config.game.variety!;
     variety.centralBodyTypes = variety
@@ -37,17 +35,18 @@ test('a ringed planet is sketched, then painted in full, and its rings pass unde
     });
     return planet.obj.visible;
   });
-  expect(before, 'nothing to show yet').toBe(false);
-  await page.waitForFunction(() => window.starMelee.renderer.texturesPending === 0, null, { timeout: 40_000 });
-  expect(
-    await page.evaluate(() => ({
-      sizes: (window as Window & { sizes?: number[] }).sizes,
-      shown: window.starMelee.renderer.centralBody!.planet!.obj.visible,
-    })),
-  ).toEqual({ sizes: [64, 256], shown: true });
 
-  // How much taking the rings away changes the middle of the screen: where they cross the planet, beside it, and there with a ship on the spot.
-  const changed = await page.evaluate(() => {
+/** The sizes of the pictures that the planet has been given, and whether it is shown. */
+const planetPictures = (page: Page) =>
+  page.evaluate(() => ({
+    sizes: (window as Window & { sizes?: number[] }).sizes,
+    shown: window.starMelee.renderer.centralBody!.planet!.obj.visible,
+  }));
+
+/** How much taking the rings away changes the middle of the screen: where they cross the planet (`across`), `beside` it, and
+ * there with a `ship` on the spot. And the `order` in which rings and sparks are drawn. */
+const whatTheRingsChange = (page: Page) =>
+  page.evaluate(() => {
     const k = window.starMelee,
       r = k.renderer,
       { x, y, r: radius } = k.world!.centralBody,
@@ -100,6 +99,17 @@ test('a ringed planet is sketched, then painted in full, and its rings pass unde
     middle(beside, true);
     return { ...seen, order: order.slice(0, 2) };
   });
+
+test('a ringed planet is sketched, then painted in full, and its rings pass under the ships', async ({ page }) => {
+  const errors = consoleErrors(page);
+  await noReflections(page);
+  await openGame(page, { query: '?quality=low' });
+  const before = await beginByARingedPlanet(page);
+  expect(before, 'nothing to show yet').toBe(false);
+  await picturesArrive(page);
+  expect(await planetPictures(page)).toEqual({ sizes: [64, 256], shown: true });
+
+  const changed = await whatTheRingsChange(page);
   expect(changed.across, 'the rings cross in front of the planet').toBeGreaterThan(20);
   expect(changed.beside, 'and go on beside it').toBeGreaterThan(20);
   expect(changed.ship, 'a ship there covers them').toBeLessThanOrEqual(3);

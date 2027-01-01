@@ -45,9 +45,10 @@ const sent = Object.fromEntries(
   ]),
 ) as PackedTotals;
 
+const TOTALS_URL = 'https://star-melee-usage.sskirby-melee.workers.dev/totals';
 /** The page, where the service gives its totals to whoever has the key. */
 async function openPage(page: Page): Promise<void> {
-  await page.route('https://star-melee-usage.sskirby-melee.workers.dev/totals', (route) => {
+  await page.route(TOTALS_URL, (route) => {
     const fits = route.request().headers().authorization === 'Bearer open-sesame',
       headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization' };
     return route.fulfill(
@@ -112,6 +113,16 @@ test('the usage page asks again after a wrong key', async ({ page }) => {
   await expect(page.getByLabel('Key')).toBeVisible();
 });
 
+/** From now on the service answers a request for its totals with this, or, with `null`, can't be reached. */
+const answerInsteadOfTheTotals = (page: Page, answer: { status: number; json?: object; body?: string } | null) =>
+  page.route(TOTALS_URL, (route) =>
+    !answer
+      ? route.abort()
+      : route.request().method() === 'OPTIONS'
+        ? route.fallback()
+        : route.fulfill({ ...answer, headers: { 'access-control-allow-origin': '*' } }),
+  );
+
 for (const [what, answer, says] of [
   ['of too many tries', { status: 429, json: { error: 'too-often' } }, 'Too many tries. Wait a minute.'],
   ['that the service has no key', { status: 503, json: { error: 'no-key-set' } }, 'The service has no key yet'],
@@ -125,13 +136,7 @@ for (const [what, answer, says] of [
 ] as const)
   test(`the usage page tells ${what}`, async ({ page }) => {
     await openPage(page);
-    await page.route('https://star-melee-usage.sskirby-melee.workers.dev/totals', (route) =>
-      !answer
-        ? route.abort()
-        : route.request().method() === 'OPTIONS'
-          ? route.fallback()
-          : route.fulfill({ ...answer, headers: { 'access-control-allow-origin': '*' } }),
-    );
+    await answerInsteadOfTheTotals(page, answer);
     await signIn(page);
     await expect(page.getByRole('alert')).toContainText(says);
   });

@@ -3,12 +3,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { campaign, play } from '../support/campaign-game.ts';
 
-test('other ships get other pictures', async () => {
+test('other ships get other pictures', async (t) => {
   const { p } = await campaign();
-  let cleared = 0;
-  p.game.portraits.clear = () => {
-    cleared++;
-  };
+  const { mock } = t.mock.method(p.game.portraits, 'clear', () => {});
   play(p, { ...p.game.config, ships: [...p.game.config.ships] });
-  assert.equal(cleared, 1);
+  assert.equal(mock.callCount(), 1);
 });

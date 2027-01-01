@@ -36,11 +36,12 @@ test('every report says the balance version, the protocol version and the visit'
 });
 
 test('an error in a fight says what was played, by whom, and how far in', async () => {
-  const { game } = await openGame(),
+  const p = await openGame(),
+    { game } = p,
     [a, b] = game.config.ships.map((s) => s.id);
   setOwnShips([a, b]);
   game.startMatch({ ships: [a, b], humans: [true, false], seed: 1 });
-  while (game.world!.time < 2) game.tick(1 / 60);
+  p.tickUntil(() => game.world!.time >= 2, 200);
   const {
     tags,
     contexts: { game: now },
@@ -298,18 +299,18 @@ async function jobsWith(
 }
 const JOB: TextureJob = { kind: 'planet', spec: { look: 'gas', clouds: 0 }, seed: 1, face: 0, size: 4 } as never;
 
+/** A worker that fails with this as soon as it is given a job. */
+const failingWorker = (failure: object) =>
+  class {
+    onerror?: (e: object) => void;
+    terminate(): void {}
+    postMessage(): void {
+      this.onerror!({ ...failure, preventDefault() {} });
+    }
+  };
+
 test('workers that do not start are logged once, and the page makes the pictures itself', async (t) => {
-  const { runJob } = await jobsWith(
-    t,
-    'no-start',
-    class {
-      onerror?: (e: object) => void;
-      terminate(): void {}
-      postMessage(): void {
-        this.onerror!({ preventDefault() {} });
-      }
-    },
-  );
+  const { runJob } = await jobsWith(t, 'no-start', failingWorker({}));
   await runJob(JOB);
   await runJob(JOB);
   assert.deepEqual(
@@ -319,23 +320,8 @@ test('workers that do not start are logged once, and the page makes the pictures
 });
 
 test('workers whose code fails are an error that says where', async (t) => {
-  const { runJob } = await jobsWith(
-    t,
-    'code-fails',
-    class {
-      onerror?: (e: object) => void;
-      terminate(): void {}
-      postMessage(): void {
-        this.onerror!({
-          message: 'Uncaught TypeError: no',
-          filename: 'https://live.example/worker.js',
-          lineno: 3,
-          colno: 7,
-          preventDefault() {},
-        });
-      }
-    },
-  );
+  const thrown = { message: 'Uncaught TypeError: no', filename: 'https://live.example/worker.js', lineno: 3, colno: 7 },
+    { runJob } = await jobsWith(t, 'code-fails', failingWorker(thrown));
   await runJob(JOB);
   assert.deepEqual([errors[0].err.message, logs], ['Uncaught TypeError: no', []]);
   assert.ok(errors[0].err.stack!.includes('worker.js:3:7'));
@@ -355,27 +341,28 @@ test('a browser that allows no workers is logged too', async (t) => {
   assert.equal(logs[0]?.attributes.cause, 'Error: not allowed');
 });
 
-test("a picture that fails in a worker says of what kind it is, and where in the worker's code", async (t) => {
-  const worker = {
+/** A worker that runs the game's own worker code, in this thread. */
+async function workerRunHere(t: TestContext) {
+  let answer: object = {};
+  const inside = {
     postMessage: (m: object) => {
       answer = m;
     },
   } as { onmessage?(e: object): void; postMessage(m: object): void };
-  let answer: object = {};
-  Object.assign(globalThis, { self: worker });
+  Object.assign(globalThis, { self: inside });
   t.after(() => Reflect.deleteProperty(globalThis, 'self'));
   await import('../../src/render/textures/texture-worker.ts');
-  const { runJob } = await jobsWith(
-    t,
-    'job-fails',
-    class {
-      onmessage?: (e: object) => void;
-      postMessage(data: object): void {
-        worker.onmessage!({ data });
-        this.onmessage!({ data: answer });
-      }
-    },
-  );
+  return class {
+    onmessage?: (e: object) => void;
+    postMessage(data: object): void {
+      inside.onmessage!({ data });
+      this.onmessage!({ data: answer });
+    }
+  };
+}
+
+test("a picture that fails in a worker says of what kind it is, and where in the worker's code", async (t) => {
+  const { runJob } = await jobsWith(t, 'job-fails', await workerRunHere(t));
   await assert.rejects(
     runJob({ kind: 'no such kind' } as never),
     (err: Error) => err.name === 'TypeError' && err.stack!.includes('texgen.ts'),

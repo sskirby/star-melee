@@ -5,6 +5,7 @@ import type { RingGeometry } from 'three';
 import { MARK_SIZE } from '../../src/render/fx/ship-mark.ts';
 import { openGame, words, type BareGame } from '../support/bare-game.ts';
 import { fighting, near, play } from '../support/scene-game.ts';
+import { put } from '../../unit/src/sim/arena.ts';
 import { markPath, SHIP_MARKS, shipMark } from '../../src/render/ship-marks.ts';
 import { radians } from '../../src/maths/angles.ts';
 import { duelUnderway } from '../../unit/src/online/online-room.ts';
@@ -109,8 +110,7 @@ test('a mark is small, and just below its ship', async () => {
 test('a mark is as big on the screen however far the camera is', async () => {
   const fight = await duelling(),
     { k, w, r } = fight;
-  const apart = (dx: number) =>
-    w.ships.forEach((ship, i) => Object.assign(ship, { x: 500 + i * dx, y: 600, vx: 0, vy: 0 }));
+  const apart = (dx: number) => w.ships.forEach((ship, i) => put(ship, 500 + i * dx, 600));
   apart(200);
   play(k, 240);
   const near0 = onScreen(fight),

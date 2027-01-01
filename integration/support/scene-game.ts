@@ -5,9 +5,12 @@ import type { Object3D } from 'three';
 import { setOut } from './campaign-game.ts';
 import { openGame } from './bare-game.ts';
 import { byId } from '../../unit/src/sim/arena.ts';
+import type { Seat } from '../../src/sim/seats.ts';
 import { wellEquipped } from '../../unit/src/campaign/equipped.ts';
 import type { Game } from '../../src/app/main.ts';
 import type { Ship } from '../../src/sim/entities.ts';
+
+const { MINIATURE } = await import('../../src/render/miniature.ts'); // (once bare-game.ts has made a page: some of what it needs looks for one as it loads)
 
 export const NO_KEYS = { thrust: false, left: false, right: false, primary: false, secondary: false };
 
@@ -18,6 +21,42 @@ export function fight(k: Game, ships: [string, string], seed = 2): NonNullable<G
   k.setRendering(true);
   return k.world!;
 }
+/** A new world of these seats with its scene kept, but no match under way. `more`: what the fight has besides, such as platforms. */
+export function drawnWorld(k: Game, seats: Seat[], more?: Parameters<Game['newWorld']>[2]): NonNullable<Game['world']> {
+  k.newWorld(seats, 2, more);
+  k.setRendering(true);
+  return k.world!;
+}
+/** The same as a match that is under way. */
+export function drawnMatch(k: Game, seats: Seat[], more?: Parameters<Game['newWorld']>[2]): NonNullable<Game['world']> {
+  k.newWorld(seats, 2, more);
+  k.state = 'playing';
+  k.setRendering(true);
+  return k.world!;
+}
+/** From now on player 1 holds these keys down, and player 2 none. */
+export function player1Holds(k: Game, keys: Partial<typeof NO_KEYS>): void {
+  k.keys.player = (h) => (h === 0 ? { ...NO_KEYS, ...keys } : NO_KEYS);
+}
+/**
+ * One of How to play's little fights on the page, as large as it is there. `seen`: how often it has been drawn, and `top`,
+ * where on the page it is, which a test may change. `end` takes it off the page.
+ */
+export function addLittleFight(k: Game, what: Parameters<Game['addMiniature']>[1]) {
+  const seen = { drawn: 0, top: 10 };
+  const picture = {
+    width: 0,
+    height: 0,
+    getContext: () => ({
+      drawImage() {
+        seen.drawn++;
+      },
+    }),
+    getBoundingClientRect: () => ({ top: seen.top, bottom: seen.top + MINIATURE.height }),
+  };
+  const end = k.addMiniature(picture as unknown as HTMLCanvasElement, what);
+  return { picture, seen, end };
+}
 export async function fighting(ships?: [string, string], seed?: number) {
   const { game: k } = await openGame();
   const w = fight(k, ships ?? [k.config.ships[0].id, k.config.ships[1].id], seed);
@@ -25,6 +64,21 @@ export async function fighting(ships?: [string, string], seed?: number) {
 }
 export function play(k: Game, frames: number, fps = 60): void {
   for (let i = 0; i < frames; i++) k.tick(1 / fps);
+}
+/** Play on until `done`, for `most` frames at the most. */
+export function playUntil(k: Game, done: () => boolean, what: string, most = 1200): void {
+  for (let i = 0; !done(); i++) {
+    assert.ok(i < most, `still waiting until ${what}`);
+    k.tick(1 / 60);
+  }
+}
+/** Wait until the replay that was asked for is on the screen: it is got ready bit by bit. */
+export async function replayShows(k: Game): Promise<void> {
+  for (let i = 0; k.overlay !== 'replay'; i++) {
+    assert.ok(i < 2000, 'the replay gets ready');
+    k.tick(1 / 60);
+    await new Promise(setImmediate);
+  }
 }
 /** Have a ship lay mines, as none of the game's does. */
 export function layMines(s: Ship): void {
@@ -62,8 +116,8 @@ export function attackFlagship(k: Game, crewFlies = false, escorts?: number): vo
 }
 
 /** Everything a view is made of. */
-export function parts<T>(o: Object3D, of: (m: Mesh) => T): T[] {
-  const found: T[] = [];
+export function parts<T>(o: Object3D, of: (m: Mesh) => T): NonNullable<T>[] {
+  const found: NonNullable<T>[] = [];
   o.traverse((x) => {
     const part = of(x as Mesh);
     if (part) found.push(part);

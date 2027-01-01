@@ -2,15 +2,15 @@
 // integration/melee/score.test.ts. How they look, and the replay's timeline: e2e/ui/overlays.spec.ts and e2e/match/replay.spec.ts.)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { openGame, words, type BareGame } from '../support/bare-game.ts';
+import { openGame, type BareGame } from '../support/bare-game.ts';
+import { useAgain } from '../../unit/src/sim/arena.ts';
+import type { Drone, Ship } from '../../src/sim/entities.ts';
 
-/** The title of a screen. */
-const heading = (p: BareGame, id: string) => words(p.html(`id="${id}"`).match(/<h1.*?<\/h1>/)![0]);
 /** Start a duel between the first two ships. */
 const duel = ({ game }: BareGame, humans: boolean[]) =>
   game.startMatch({ ships: game.config.ships.slice(0, 2).map((s) => s.id), humans, seed: 1 });
 /** The title of the result screen and the score on it. */
-const result = (p: BareGame) => [heading(p, 'over'), p.text('tally')];
+const result = (p: BareGame) => [p.title('over'), p.text('tally')];
 
 /** A duel against the computer that player 1 has lost. */
 async function lostOne() {
@@ -89,16 +89,19 @@ test("a friend in the computer's seat is someone else to play, with a score of t
   assert.deepEqual(result(p), ['Player 2 wins!', 'Player 1 0 – 1 Player 2']);
 });
 
+/** These drones are on their way home to this ship, from too far away to be back before the result. */
+function sendTooFarToBeBack(drones: readonly Drone[], s: Ship): void {
+  for (const d of drones) Object.assign(d, { x: s.x, y: s.y + 1300, returning: true });
+}
+
 test('the result screen counts boarders still on their way home', async () => {
   const p = await openGame(),
     { game } = p;
   game.startMatch({ ships: ['ravager_hulk', 'dominion_wedge'], humans: [true, true], seed: 1 });
   const world = game.world!,
     [s] = world.ships;
-  s.energy = s.cfg.energy.max;
-  world.useAbility(s, 'secondary');
-  // Too far away to be back before the result.
-  for (const d of world.drones) Object.assign(d, { x: s.x, y: s.y + 1300, returning: true });
+  useAgain(world, s, 'secondary');
+  sendTooFarToBeBack(world.drones, s);
   p.destroy(1);
   const all = new RegExp(`with ${s.cfg.crew} crew left`);
   assert.match(p.text('over'), all);
@@ -115,7 +118,7 @@ test('ships that destroy each other end a duel in a draw', async () => {
   const p = await openGame();
   duel(p, [false, false]);
   p.destroy(0, 1);
-  assert.equal(heading(p, 'over'), 'Mutual destruction');
+  assert.equal(p.title('over'), 'Mutual destruction');
   p.assertSays('over', 'Nobody made it home.');
 });
 
@@ -304,23 +307,21 @@ for (const [what, end] of [
   });
 }
 
-test("a replay's sounds are told when it goes into slow motion and back", async () => {
+test("a replay's sounds are told when it goes into slow motion and back", async (t) => {
   const p = await openGame(),
-    { game } = p,
-    paces = new Set<number | undefined>();
+    { game } = p;
   fight(p);
   watch(p);
-  game.sound.update = (_world, _view, _told, pace) => {
-    paces.add(pace);
-  };
+  const { mock } = t.mock.method(game.sound, 'update', () => {});
+  /** The paces that the sound has been told of since `mock` was last reset. */
+  const paces = () => [...new Set(mock.calls.map((call) => call.arguments[3]))];
   for (const pace of [1, 0.5, 1]) {
     const { time } = game.world!;
+    mock.resetCalls(); // (H plays a frame at the pace before)
     p.tick(5);
-    assert.deepEqual([...paces], [pace]);
+    assert.deepEqual(paces(), [pace]);
     assert.ok(Math.abs(game.world!.time - time - (5 / 60) * pace) < 0.02, 'as fast as it is shown');
-    paces.clear();
     p.press('KeyH');
-    paces.clear();
   }
 });
 

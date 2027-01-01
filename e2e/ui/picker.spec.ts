@@ -1,22 +1,27 @@
 // The duel picker: the picked ships' stat cards, and sorting and filtering the lists.
-import { test, expect, middle, mouseNoticed, noPixels, openGame, tickUntil, waitForGame } from '../support/fixtures.ts';
+import {
+  test,
+  expect,
+  frames,
+  middle,
+  mouseNoticed,
+  noPixels,
+  openGame,
+  press,
+  setTouchUi,
+  spill,
+  startMatch,
+  tick,
+  tickUntil,
+  waitForGame,
+} from '../support/fixtures.ts';
 import { plainPictures } from '../support/fakes/painter.ts';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import type { NetLink } from '../../src/online/net.ts';
 
 const WIDE = { width: 1366, height: 650 },
   NARROW = { width: 940, height: 720 };
 
-const tick = (page: Page) =>
-  page.evaluate(() => {
-    const k = window.starMelee;
-    k.setRendering(false);
-    k.tick(1 / 60);
-  });
-const press = async (page: Page, key: string) => {
-  await page.keyboard.press(key);
-  await tick(page);
-};
 const ship = (page: Page, i: number) =>
   page.evaluate((i) => {
     const k = window.starMelee,
@@ -74,13 +79,67 @@ test("each picked ship's card stands beside its own column, follows the keys, an
   await expect(card(page, 1)).toBeVisible();
   await page.evaluate(() => window.starMelee.setMode('melee'));
   await expect(page.locator('.picked-sheet')).toHaveCount(0);
-  await page.evaluate(() => {
-    const k = window.starMelee;
-    k.setMode('duel');
-    k.startMatch();
-  });
+  await page.evaluate(() => window.starMelee.setMode('duel'));
+  await startMatch(page);
   await expect(page.locator('.picked-sheet')).toHaveCount(0);
 });
+
+/**
+ * Pick every ship for both players in turn, and say what is wrong with the cards: how narrow, what they go without, what
+ * they lie over, how their stats are broken up, and whether their tops move.
+ */
+const faultsOfEveryCard = (page: Page) =>
+  page.evaluate(() => {
+    const k = window.starMelee,
+      wrong: string[] = [],
+      tops = new Set<number>();
+    const box = (sel: string) => document.querySelector(sel)!.getBoundingClientRect();
+    for (const s of k.config.ships) {
+      for (const i of [0, 1]) k.choose(i, s.id);
+      for (const i of [0, 1]) {
+        const el = document.querySelector<HTMLElement>(`.picked-sheet.p${i}`)!,
+          c = el.getBoundingClientRect();
+        if (c.width < (innerWidth < 1280 ? 150 : 260)) wrong.push(`${s.id} ${i}: ${c.width} px wide`);
+        tops.add(c.top);
+        if (innerWidth >= 1280 && ('brief' in el.dataset || 'bare' in el.dataset))
+          wrong.push(`${s.id} ${i}: without its picture or its words`);
+        if (
+          c.left < 0 ||
+          c.top < 0 ||
+          c.right > innerWidth ||
+          c.bottom > innerHeight ||
+          el.scrollHeight > el.clientHeight ||
+          el.scrollWidth > el.clientWidth
+        )
+          wrong.push(`${s.id} ${i}: cut short`);
+        for (const sel of [
+          '[data-player="0"]',
+          '[data-player="1"]',
+          '#mode-tabs',
+          '#btn-online',
+          '#btn-fight',
+          '#btn-how',
+          '#arena-link',
+          '#btn-settings',
+          '#sound-toggle',
+        ]) {
+          if (window.overlapping(c, box(sel))) wrong.push(`${s.id} ${i}: over ${sel}`);
+        }
+        for (const r of el.querySelectorAll('.stat')) {
+          const [label, value] = [...r.children].map((x) => x.getBoundingClientRect());
+          const lines = document.createRange();
+          lines.selectNodeContents(r.children[1]);
+          if (value.width < 30 && lines.getClientRects().length > 1)
+            wrong.push(`${s.id} ${i}: broken up: ${r.textContent}`);
+          if (r.textContent!.startsWith('Crew cost') && r.getBoundingClientRect().height > 25)
+            wrong.push(`${s.id} ${i}: on two lines: ${r.textContent}`);
+          if (value.top < label.bottom && value.left - label.right < 7) wrong.push(`${s.id} ${i}: ${r.textContent}`);
+        }
+      }
+    }
+    if (tops.size > 1) wrong.push(`their tops move: ${[...tops]}`);
+    return wrong;
+  });
 
 // (One test for all the ships at all the sizes, as opening the game and trying every ship takes seconds.)
 test("every ship's card fits beside the columns, over nothing else, and all start at the same height", async ({
@@ -96,60 +155,7 @@ test("every ship's card fits beside the columns, over nothing else, and all star
     [1920, 1080],
   ]) {
     await page.setViewportSize({ width, height });
-    const wrong = await page.evaluate(() => {
-      const k = window.starMelee,
-        wrong: string[] = [],
-        tops = new Set<number>();
-      const box = (sel: string) => document.querySelector(sel)!.getBoundingClientRect();
-      for (const s of k.config.ships) {
-        for (const i of [0, 1]) k.choose(i, s.id);
-        for (const i of [0, 1]) {
-          const el = document.querySelector<HTMLElement>(`.picked-sheet.p${i}`)!,
-            c = el.getBoundingClientRect();
-          if (c.width < (innerWidth < 1280 ? 150 : 260)) wrong.push(`${s.id} ${i}: ${c.width} px wide`);
-          tops.add(c.top);
-          if (innerWidth >= 1280 && ('brief' in el.dataset || 'bare' in el.dataset))
-            wrong.push(`${s.id} ${i}: without its picture or its words`);
-          if (
-            c.left < 0 ||
-            c.top < 0 ||
-            c.right > innerWidth ||
-            c.bottom > innerHeight ||
-            el.scrollHeight > el.clientHeight ||
-            el.scrollWidth > el.clientWidth
-          )
-            wrong.push(`${s.id} ${i}: cut short`);
-          for (const sel of [
-            '[data-player="0"]',
-            '[data-player="1"]',
-            '#mode-tabs',
-            '#btn-online',
-            '#btn-fight',
-            '#btn-how',
-            '#arena-link',
-            '#btn-settings',
-            '#sound-toggle',
-          ]) {
-            const b = box(sel);
-            if (c.left < b.right && c.right > b.left && c.top < b.bottom && c.bottom > b.top)
-              wrong.push(`${s.id} ${i}: over ${sel}`);
-          }
-          for (const r of el.querySelectorAll('.stat')) {
-            const [label, value] = [...r.children].map((x) => x.getBoundingClientRect());
-            const lines = document.createRange();
-            lines.selectNodeContents(r.children[1]);
-            if (value.width < 30 && lines.getClientRects().length > 1)
-              wrong.push(`${s.id} ${i}: broken up: ${r.textContent}`);
-            if (r.textContent!.startsWith('Crew cost') && r.getBoundingClientRect().height > 25)
-              wrong.push(`${s.id} ${i}: on two lines: ${r.textContent}`);
-            if (value.top < label.bottom && value.left - label.right < 7) wrong.push(`${s.id} ${i}: ${r.textContent}`);
-          }
-        }
-      }
-      if (tops.size > 1) wrong.push(`their tops move: ${[...tops]}`);
-      return wrong;
-    });
-    expect(wrong, `${width}x${height}`).toEqual([]);
+    expect(await faultsOfEveryCard(page), `${width}x${height}`).toEqual([]);
   }
 });
 
@@ -256,11 +262,11 @@ test('a narrow card has its stats in one column, and leaves out the words in a w
   await expect(page.locator('#ship-tip')).toContainText('Bastion Carrier');
 });
 
-test("a ship's card shows a picture of it, unless the card is already too tall without one", async ({ page }) => {
-  await plainPictures(page);
-  await noPixels(page);
-  await page.setViewportSize(WIDE);
-  await openGame(page);
+/**
+ * Player 1's list passes over two ships to a third, which player 2 picks too, and drawing starts. What it returns says
+ * which ships a picture was asked for since. (In one go: the cards of the first picks may be about to ask for theirs.)
+ */
+async function passOverShips(page: Page) {
   await page.evaluate(() => {
     const k = window.starMelee,
       ship = k.portraits.ship.bind(k.portraits);
@@ -269,29 +275,41 @@ test("a ship's card shows a picture of it, unless the card is already too tall w
       (window as unknown as { asked: Set<string> }).asked.add(cfg.id);
       return ship(cfg);
     };
-    // A list that passes over ships on its way asks for no picture of them.
     for (const id of ['talon_interceptor', 'iron_swarm', 'singularity_frigate']) k.choose(0, id);
     k.choose(1, 'singularity_frigate');
     k.setRendering(true);
   });
+  return () => page.evaluate(() => [...(window as unknown as { asked: Set<string> }).asked]);
+}
+
+test("a ship's card shows a picture of it, unless the card is already too tall without one", async ({ page }) => {
+  await plainPictures(page);
+  await noPixels(page);
+  await page.setViewportSize(WIDE);
+  await openGame(page);
+  // A list that passes over ships on its way asks for no picture of them.
+  const asked = await passOverShips(page);
   const drawn = card(page, 0).locator('img.portrait');
   await tickUntil(page, () => drawn.isVisible());
-  expect(await page.evaluate(() => [...(window as unknown as { asked: Set<string> }).asked])).toEqual([
-    'singularity_frigate',
-  ]);
+  expect(await asked()).toEqual(['singularity_frigate']);
   // A pause sheet has it too, and at the narrowest, where it would make the screen scroll, does without it.
-  await page.evaluate(() => {
-    const k = window.starMelee;
-    k.startMatch({ seed: 1 });
-    k.tick(1 / 60);
-  });
+  await startMatch(page, { seed: 1 });
+  await frames(page, 1);
   await page.keyboard.press('Escape');
   const sheet = page.locator('.pause-ship.p0 img.portrait');
   await tickUntil(page, () => sheet.isVisible());
   await page.setViewportSize({ width: 1024, height: 650 });
   await expect(sheet).toBeHidden();
-  expect(await page.locator('#pause').evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
+  expect((await spill(page.locator('#pause'))).down).toBe(0);
 });
+
+const idsByName = (page: Page) =>
+  page.evaluate(() =>
+    window.starMelee.config.ships
+      .slice()
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .map((s) => s.id),
+  );
 
 test('each list has its own order, which the keys follow and the browser remembers', async ({ page }) => {
   await page.setViewportSize(WIDE);
@@ -300,12 +318,7 @@ test('each list has its own order, which the keys follow and the browser remembe
   const before = await config();
   await choose(page, 'red_marlin');
   await column(page, 0).getByRole('button', { name: 'Name' }).click();
-  const names = await page.evaluate(() =>
-    window.starMelee.config.ships
-      .slice()
-      .sort((a, b) => a.name.localeCompare(b.name))
-      .map((s) => s.id),
-  );
+  const names = await idsByName(page);
   expect(await listed(page, 0)).toEqual(['random', ...names]);
   expect(await listed(page, 1)).not.toEqual(['random', ...names]);
   expect(await config()).toEqual(before);
@@ -317,6 +330,44 @@ test('each list has its own order, which the keys follow and the browser remembe
   expect(await listed(page, 0)).toEqual(['random', ...names]);
 });
 
+/** All that a key might change by mistake. */
+const pickerState = (page: Page) =>
+  page.evaluate(() => {
+    const k = window.starMelee;
+    return {
+      ships: k.picks.map((p) => p.ship),
+      human: k.picks[0].human,
+      mode: k.mode,
+      muted: k.sound.muted,
+      state: k.state,
+      overlay: k.overlay,
+    };
+  });
+
+/** An Enter that ends a composition, as browsers tell of it. */
+const endCompositionWithEnter = async (box: Locator) => {
+  for (const how of [{ isComposing: true }, { keyCode: 229 }])
+    await box.evaluate(
+      (el, how) =>
+        el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, ...how })),
+      how,
+    );
+};
+
+const fightAndComeBack = (page: Page) =>
+  page.evaluate(() => {
+    const k = window.starMelee;
+    k.startMatch();
+    k.showMenu();
+  });
+
+const toTheMeleeAndBack = (page: Page) =>
+  page.evaluate(() => {
+    const k = window.starMelee;
+    k.setMode('melee');
+    k.setMode('duel');
+  });
+
 test('typing in a filter box picks nothing by itself; Enter picks the first ship found, and Esc lists them all', async ({
   page,
 }) => {
@@ -324,18 +375,7 @@ test('typing in a filter box picks nothing by itself; Enter picks the first ship
   await openGame(page);
   await choose(page, 'talon_interceptor', 'talon_interceptor');
   const box = column(page, 0).getByPlaceholder('Find a ship');
-  const state = () =>
-    page.evaluate(() => {
-      const k = window.starMelee;
-      return {
-        ships: k.picks.map((p) => p.ship),
-        human: k.picks[0].human,
-        mode: k.mode,
-        muted: k.sound.muted,
-        state: k.state,
-        overlay: k.overlay,
-      };
-    });
+  const state = () => pickerState(page);
   const before = await state();
   await box.click();
   await page.keyboard.type('swadfgtm/.'); // every player's keys, the mode key and mute
@@ -348,8 +388,7 @@ test('typing in a filter box picks nothing by itself; Enter picks the first ship
   await box.fill('marlin');
   expect(await listed(page, 0)).toEqual(['red_marlin']);
   expect((await listed(page, 1)).length).toBeGreaterThan(30);
-  await page.keyboard.press('Enter');
-  await tick(page);
+  await press(page, 'Enter');
   expect(await state(), 'it starts no fight').toEqual({ ...before, ships: ['red_marlin', 'talon_interceptor'] });
   await expect(box).toHaveValue('');
   await expect(box).not.toBeFocused();
@@ -370,11 +409,7 @@ test('typing in a filter box picks nothing by itself; Enter picks the first ship
   await box.fill('b');
   const first = row(page, 0, (await listed(page, 0))[0]!);
   const top = () => expect(first).toBeInViewport({ ratio: 0.95 });
-  await page.evaluate(() => {
-    const k = window.starMelee;
-    k.setMode('melee');
-    k.setMode('duel');
-  });
+  await toTheMeleeAndBack(page);
   await top();
   await page.setViewportSize(NARROW);
   await expect(page.locator('.picked-sheet')).toHaveCount(0);
@@ -396,12 +431,7 @@ test('typing in a filter box picks nothing by itself; Enter picks the first ship
   expect((await ship(page, 0)).id).not.toBe('random');
   // Nor does the Enter that ends a composition pick anything (in Safari it says so only by its keyCode).
   await box.fill('marlin');
-  for (const how of [{ isComposing: true }, { keyCode: 229 }])
-    await box.evaluate(
-      (el, how) =>
-        el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, ...how })),
-      how,
-    );
+  await endCompositionWithEnter(box);
   await expect(box).toHaveValue('marlin');
 
   // The keys go through what is listed.
@@ -416,17 +446,12 @@ test('typing in a filter box picks nothing by itself; Enter picks the first ship
   await expect(box).toHaveValue('');
   // After a fight every ship is listed again.
   await box.fill('carrier');
-  await page.evaluate(() => {
-    const k = window.starMelee;
-    k.startMatch();
-    k.showMenu();
-  });
+  await fightAndComeBack(page);
   await expect(box).toHaveValue('');
 });
 
-test("online, sorting and filtering are this browser's own, and leave the opponent's pick alone", async ({ page }) => {
-  await page.setViewportSize(WIDE);
-  await openGame(page);
+/** Online as the host, noting what is sent. Gives the number of picks sent, once asked. */
+async function goOnlineAndCountPicks(page: Page) {
   await page.evaluate(() => {
     const sent: { type: string }[] = [];
     Object.assign(window, { sent });
@@ -442,15 +467,25 @@ test("online, sorting and filtering are this browser's own, and leave the oppone
     );
     window.starMelee.setRendering(false);
   });
-  const theirs = await ship(page, 1);
-  const sent = () =>
+  return () =>
     page.evaluate(
       () => (window as unknown as { sent: { type: string }[] }).sent.filter((m) => m.type === 'pick').length,
     );
-  const before = await sent();
-  await page.evaluate(() => {
+}
+
+/** This player has pressed Ready. */
+const beReady = (page: Page) =>
+  page.evaluate(() => {
     window.starMelee.picks[0].ready = true;
   });
+
+test("online, sorting and filtering are this browser's own, and leave the opponent's pick alone", async ({ page }) => {
+  await page.setViewportSize(WIDE);
+  await openGame(page);
+  const sent = await goOnlineAndCountPicks(page);
+  const theirs = await ship(page, 1);
+  const before = await sent();
+  await beReady(page);
   for (const i of [0, 1]) {
     await column(page, i).getByRole('button', { name: 'Name' }).click();
     await column(page, i).getByPlaceholder('Find a ship').fill('marlin');
@@ -485,39 +520,44 @@ test('the card shows the ship picked by typing, with the mouse still over the li
   await expect(card(page, 0).locator('h3')).toContainText('Red Marlin');
 });
 
+/** How far each player's card is from their column. */
+const gapsBesideColumns = (page: Page) =>
+  page.evaluate(() =>
+    [0, 1].map((i) => {
+      const c = document.querySelector(`.picked-sheet.p${i}`)!.getBoundingClientRect(),
+        p = document.querySelector(`.player[data-player="${i}"]`)!.getBoundingClientRect();
+      return Math.round(i ? c.left - p.right : p.left - c.right);
+    }),
+  );
+
+/** Where player 1's card and the column beside it start. */
+const cardAndColumnTops = (page: Page) =>
+  page.evaluate(() =>
+    ['.picked-sheet.p0', '.player'].map((sel) => Math.round(document.querySelector(sel)!.getBoundingClientRect().top)),
+  );
+
+const scrollMenu = (page: Page, top: number) =>
+  page.locator('#menu').evaluate((el, top) => {
+    el.scrollTop = top;
+  }, top);
+
 test('the cards keep to their columns as the window changes and the menu scrolls, and sorting does not scroll it', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1600, height: 900 });
   await openGame(page);
-  const gaps = () =>
-    page.evaluate(() =>
-      [0, 1].map((i) => {
-        const c = document.querySelector(`.picked-sheet.p${i}`)!.getBoundingClientRect(),
-          p = document.querySelector(`.player[data-player="${i}"]`)!.getBoundingClientRect();
-        return Math.round(i ? c.left - p.right : p.left - c.right);
-      }),
-    );
+  const gaps = () => gapsBesideColumns(page),
+    tops = () => cardAndColumnTops(page);
   expect(await gaps()).toEqual([12, 12]);
   await page.setViewportSize({ width: 1500, height: 900 });
   await expect.poll(gaps).toEqual([12, 12]);
   await page.setViewportSize({ width: 1500, height: 450 });
   await choose(page, 'iron_swarm', 'iron_swarm');
-  const tops = () =>
-    page.evaluate(() =>
-      ['.picked-sheet.p0', '.player'].map((sel) =>
-        Math.round(document.querySelector(sel)!.getBoundingClientRect().top),
-      ),
-    );
-  await page.locator('#menu').evaluate((el) => {
-    el.scrollTop = 0;
-  });
+  await scrollMenu(page, 0);
   await page.evaluate(() => window.starMelee.setSort(0, 'name'));
   expect(await page.locator('#menu').evaluate((el) => el.scrollTop)).toBe(0);
   const before = await tops();
-  await page.locator('#menu').evaluate((el) => {
-    el.scrollTop = 1000;
-  });
+  await scrollMenu(page, 1000);
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
   expect(await tops()).not.toEqual(before);
   const [sheet, player] = await tops();
@@ -527,11 +567,7 @@ test('the cards keep to their columns as the window changes and the menu scrolls
 
 test("by touch, no picked ship's card shows", async ({ page }) => {
   await openGame(page);
-  await page.evaluate(() => {
-    const k = window.starMelee;
-    k.touchUi = true;
-    k.render();
-  });
+  await setTouchUi(page, true);
   await page.setViewportSize({ width: 1024, height: 768 });
   expect(
     await column(page, 0).evaluate((el) => (el as HTMLElement).offsetWidth),
@@ -548,5 +584,5 @@ test("a mod's very long ship name wraps in its row and its card", async ({ page 
   await openGame(page, { tweaks: { 'config/ships/red_marlin.json': { name: 'W'.repeat(60) } } });
   await choose(page, 'red_marlin');
   for (const el of [card(page, 0), row(page, 0, 'red_marlin'), column(page, 0).locator('.ships')])
-    expect(await el.evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
+    expect((await spill(el)).across).toBe(0);
 });

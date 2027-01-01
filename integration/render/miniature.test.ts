@@ -1,33 +1,22 @@
 // The little fights of How to play, drawn by the real game.
-import { test } from 'node:test';
+import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame } from '../support/bare-game.ts';
+import { addLittleFight, play } from '../support/scene-game.ts';
 import type { ShipView } from '../../src/render/views/ship.ts';
 
 const { MINIATURE } = await import('../../src/render/miniature.ts'); // (once bare-game.ts has made a page: some of what it needs looks for one as it loads)
-const DT = 1 / 60;
 
 /** A game with a little fight of a flare added to a page. `second` plays for a second and returns how often it was drawn. */
 async function withPicture() {
-  const { game: k } = await openGame();
-  const seen = { drawn: 0, top: 10 };
-  const picture = {
-    width: 0,
-    height: 0,
-    getContext: () => ({
-      drawImage() {
-        seen.drawn++;
-      },
-    }),
-    getBoundingClientRect: () => ({ top: seen.top, bottom: seen.top + MINIATURE.height }),
-  };
-  const end = k.addMiniature(picture as unknown as HTMLCanvasElement, 'flare');
+  const { game: k } = await openGame(),
+    fight = addLittleFight(k, 'flare');
   const second = () => {
-    seen.drawn = 0;
-    for (let i = 0; i < 60; i++) k.tick(DT);
-    return seen.drawn;
+    fight.seen.drawn = 0;
+    play(k, 60);
+    return fight.seen.drawn;
   };
-  return { k, picture, seen, end, second };
+  return { k, ...fight, second };
 }
 /** The same, with the game drawing. */
 async function drawing() {
@@ -88,29 +77,43 @@ test('a little fight that is gone from the page is not drawn, and is let go', as
   assert.equal(k.miniatures.size, 0);
 });
 
-test('one that fails is reported once, and the game goes on without it', async () => {
-  const { game: k } = await openGame(),
-    reported: unknown[] = [],
+/** What is reported to the browser as an uncaught error, until the test is over. */
+function reportedErrors(t: TestContext): unknown[] {
+  const reported: unknown[] = [],
     real = globalThis.reportError;
   globalThis.reportError = (err) => {
     reported.push(err);
   };
-  try {
-    const picture = {
-      getBoundingClientRect() {
-        throw new Error('no box');
-      },
-    } as unknown as HTMLCanvasElement;
-    const end = k.addMiniature(picture, 'jets');
-    k.setRendering(true);
-    k.tick(DT);
-    k.tick(DT);
-    assert.deepEqual([k.miniatures.size, reported.length], [0, 1]);
-    end();
-    delete k.config.game.centralBody.ionJets; // so that it can't be made
-    k.addMiniature(picture, 'jets')();
-    assert.equal(reported.length, 2);
-  } finally {
+  t.after(() => {
     globalThis.reportError = real;
-  }
+  });
+  return reported;
+}
+
+/** A game in which a little fight has been added that fails as it is drawn. `frame` plays one. */
+async function oneThatFailedToDraw(t: TestContext) {
+  const { game: k } = await openGame(),
+    reported = reportedErrors(t);
+  const picture = {
+    getBoundingClientRect() {
+      throw new Error('no box');
+    },
+  } as unknown as HTMLCanvasElement;
+  const end = k.addMiniature(picture, 'jets');
+  k.setRendering(true);
+  play(k, 2);
+  return { k, reported, picture, end };
+}
+
+test('one that fails is reported once, and the game goes on without it', async (t) => {
+  const { k, reported } = await oneThatFailedToDraw(t);
+  assert.deepEqual([k.miniatures.size, reported.length], [0, 1]);
+});
+
+test("one that can't be made is reported too, after another has failed", async (t) => {
+  const { k, reported, picture, end } = await oneThatFailedToDraw(t);
+  end();
+  delete k.config.game.centralBody.ionJets; // so that it can't be made
+  k.addMiniature(picture, 'jets')();
+  assert.equal(reported.length, 2);
 });

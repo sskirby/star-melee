@@ -1,9 +1,11 @@
 // The ark's list in the real game (integration/support/campaign-game.ts): picking a mod, raising one and taking one out. The rules: unit/src/campaign/ark-mods.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import type { BareGame } from '../support/bare-game.ts';
+import type { Campaign } from '../../src/campaign/campaign.ts';
 import { levelOf, modsAboard, raisingCost, refundOf } from '../../src/campaign/ark-mods.ts';
 import { equip } from '../../unit/src/campaign/equipped.ts';
-import { KEPT, arkAt, assertStarts, campaign } from '../support/campaign-game.ts';
+import { arkAt, assertStarts, campaign, storeCampaign } from '../support/campaign-game.ts';
 
 /** The ark's list is open, with these mods aboard, 100 metal, and these mods to pick from. */
 async function arkList(mods: Record<string, number>, offer?: string[]) {
@@ -34,12 +36,12 @@ test('a new campaign begins with a mod to pick', async () => {
   p.assertSays('mod-choices', 'Pick one, for nothing', 'None of these, for 10 metal');
 });
 
+/** The ids of the mods in the ark's slots. */
+const aboard = (c: Campaign) => modsAboard(c).map((m) => m.mod.id);
+
 test('the mod that is picked is aboard, and a screen reader hears it', async () => {
   const { p, c } = await gunsPicked();
-  assert.deepEqual(
-    modsAboard(c).map((m) => m.mod.id),
-    ['docks', 'guns'],
-  );
+  assert.deepEqual(aboard(c), ['docks', 'guns']);
   p.assertSays('announcer', 'The ark has this now: ');
 });
 
@@ -60,11 +62,14 @@ test('with all slots full, the list says to take a mod out for a new one', async
   p.assertSays('mod-choices', 'No slot is free. Take a mod out first, if you want a new one.');
 });
 
+/** Whether the map's panel has the button to pick a mod. */
+const offersPick = (p: BareGame) => p.html('id="map-panel"').includes('id="map-mod"');
+
 test('a pick that is put off has its button on the map', async () => {
   const { p } = await arkList({ docks: 1 }, ['guns', 'crates', 'drive']);
-  assert.ok(!p.html('id="map-panel"').includes('id="map-mod"'));
+  assert.ok(!offersPick(p));
   p.press('Escape');
-  assert.ok(p.html('id="map-panel"').includes('id="map-mod"'));
+  assert.ok(offersPick(p));
 });
 
 /** Can the button that raises the dry dock be pressed, with this much metal aboard? */
@@ -72,7 +77,7 @@ async function canPressRaise(metal: number): Promise<boolean> {
   const { p, c } = await arkList({ docks: 1 });
   c.state.metal = metal;
   p.game.render();
-  return p.html('id="mod-raise-docks"').includes('aria-disabled="false"');
+  return p.ariaDisabled('id="mod-raise-docks"') === 'false';
 }
 
 test('the button that raises a mod is on with the metal for it, and off without', async () => {
@@ -134,10 +139,7 @@ test('a mod is taken out by holding its button, and the list says so', async () 
   const { p, c } = await arkList({ docks: 1, guns: 1 });
   assert.ok(p.game.holdButton('take out guns'));
   p.tick(90);
-  assert.deepEqual(
-    modsAboard(c).map((m) => m.mod.id),
-    ['docks'],
-  );
+  assert.deepEqual(aboard(c), ['docks']);
   p.assertSays('mods-said', 'The ark has this no more: ');
 });
 
@@ -175,18 +177,20 @@ test('a pick that is put off stays put off while the player sees to the fleet', 
 test("a campaign that goes on in a battle doesn't open the ark's list, though there is a mod to pick", async () => {
   const { p, c } = await arkList({ docks: 1 }, ['guns', 'crates', 'drive']);
   c.state.battle = 'flagship';
-  localStorage.setItem(KEPT, JSON.stringify(c.state)); // (as a page that was closed in it left it)
+  storeCampaign(c.state); // (as a page that was closed in it left it)
   p.game.showMenu();
   p.game.campaign.start();
   assert.equal(p.game.campaign.list, null);
 });
 
+/** What the button that leaves the mods says it is for. */
+const skipsOffer = (p: BareGame) => p.html('id="map-panel"').match(/id="mod-skip" data-for="([^"]*)"/)![1];
+
 test('the button that leaves the mods is another one for each offer, so a double click leaves one', async () => {
   const { p, c } = await arkList({ docks: 1 }, ['guns', 'crates', 'drive']);
   c.state.modOffers!.push(['bays', 'scramble', 'sickbay']);
-  const button = () => p.html('id="map-panel"').match(/id="mod-skip" data-for="([^"]*)"/)![1];
   p.game.render();
-  const first = button();
+  const first = skipsOffer(p);
   p.game.campaign.skipMods();
-  assert.notEqual(button(), first);
+  assert.notEqual(skipsOffer(p), first);
 });

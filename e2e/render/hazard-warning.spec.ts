@@ -3,6 +3,7 @@
 // area that fills outward until the hazard lets go. And the jets touch the hole.
 import { test, expect, openGame, noReflections } from '../support/fixtures.ts';
 import type { Page } from '@playwright/test';
+import { startMatchAround } from './render.set-up.ts';
 import type { CentralBodyKind } from '../../src/config/types.ts';
 
 // Tiny: software GL pays per pixel, and a slow spec slows the ones beside it on CI.
@@ -27,62 +28,56 @@ interface Shoot {
  * it), from the body's centre (the start of the list) to its full reach, or as much as is `seen` (the end).
  */
 async function drawHazard(page: Page, kind: CentralBodyKind, shoots: Shoot[]) {
-  return page.evaluate(
-    ({ kind, shoots }) => {
-      const k = window.starMelee;
-      for (let seed = 1; seed < 500; seed++) {
-        k.startMatch({ ships: ['red_marlin', 'tomb_scythe'], humans: [true, true], seed });
-        if (k.world!.theme.centralBody.kind === kind) break;
-      }
-      const w = k.world!;
-      k.setRendering(true);
-      k.renderer.composer.render = () => {}; // (only the hazard is looked at, drawn on its own below)
-      k.tick(1 / 60);
-      const h = w.hazards[0],
-        view = k.renderer.views.get(h.id)!,
-        gl = k.renderer.gl;
-      const mesh = view.obj!;
-      mesh.removeFromParent();
-      mesh.visible = true; // the shader gate may still be holding it back
-      const reach = mesh.scale.x,
-        { width, height } = gl.domElement;
-      const camera = k.renderer.bgCamera.clone();
-      camera.aspect = width / height;
-      camera.fov = (Math.atan(height / width / 2) * 2 * 180) / Math.PI;
-      camera.near = 1;
-      camera.far = reach * 2;
-      camera.rotation.set(0, 0, 0);
-      camera.updateProjectionMatrix();
-      const copy = document.createElement('canvas');
-      copy.width = width;
-      copy.height = 3;
-      const ctx = copy.getContext('2d', { willReadFrequently: true })!;
-      h.duration = 3;
-      h.angle = 0 as typeof h.angle;
-      gl.setRenderTarget(null);
-      gl.setClearColor('#000000');
-      return shoots.map(({ matchTime, moments, aside, phase = 'warning', seen = 1 }) =>
-        moments.map((t) => {
-          // Straight above, seeing from the body's centre (left) to the hazard's full reach, or `seen` of it (right).
-          camera.position.set((reach * seen) / 2, 0, reach * seen);
-          camera.updateMatrixWorld();
-          h.phase = phase;
-          w.time = matchTime + t;
-          h.t = h.duration - t;
-          view.update(h, w, 1 / 60);
-          gl.clear();
-          gl.render(mesh, camera);
-          // Three pixels deep: the jets' line is thin.
-          ctx.drawImage(gl.domElement, 0, height / 2 - 1 - aside, width, 3, 0, 0, width, 3);
-          const { data } = ctx.getImageData(0, 0, width, 3);
-          const line = new Array<number>(width).fill(0);
-          for (let i = 0; i < data.length; i += 4) line[(i / 4) % line.length] += data[i] + data[i + 1] + data[i + 2];
-          return line;
-        }),
-      );
-    },
-    { kind, shoots },
-  );
+  await startMatchAround(page, kind);
+  return page.evaluate((shoots) => {
+    const k = window.starMelee,
+      w = k.world!;
+    k.setRendering(true);
+    k.renderer.composer.render = () => {}; // (only the hazard is looked at, drawn on its own below)
+    k.tick(1 / 60);
+    const h = w.hazards[0],
+      view = k.renderer.views.get(h.id)!,
+      gl = k.renderer.gl;
+    const mesh = view.obj!;
+    mesh.removeFromParent();
+    mesh.visible = true; // the shader gate may still be holding it back
+    const reach = mesh.scale.x,
+      { width, height } = gl.domElement;
+    const camera = k.renderer.bgCamera.clone();
+    camera.aspect = width / height;
+    camera.fov = (Math.atan(height / width / 2) * 2 * 180) / Math.PI;
+    camera.near = 1;
+    camera.far = reach * 2;
+    camera.rotation.set(0, 0, 0);
+    camera.updateProjectionMatrix();
+    const copy = document.createElement('canvas');
+    copy.width = width;
+    copy.height = 3;
+    const ctx = copy.getContext('2d', { willReadFrequently: true })!;
+    h.duration = 3;
+    h.angle = 0 as typeof h.angle;
+    gl.setRenderTarget(null);
+    gl.setClearColor('#000000');
+    return shoots.map(({ matchTime, moments, aside, phase = 'warning', seen = 1 }) =>
+      moments.map((t) => {
+        // Straight above, seeing from the body's centre (left) to the hazard's full reach, or `seen` of it (right).
+        camera.position.set((reach * seen) / 2, 0, reach * seen);
+        camera.updateMatrixWorld();
+        h.phase = phase;
+        w.time = matchTime + t;
+        h.t = h.duration - t;
+        view.update(h, w, 1 / 60);
+        gl.clear();
+        gl.render(mesh, camera);
+        // Three pixels deep: the jets' line is thin.
+        ctx.drawImage(gl.domElement, 0, height / 2 - 1 - aside, width, 3, 0, 0, width, 3);
+        const { data } = ctx.getImageData(0, 0, width, 3);
+        const line = new Array<number>(width).fill(0);
+        for (let i = 0; i < data.length; i += 4) line[(i / 4) % line.length] += data[i] + data[i + 1] + data[i + 2];
+        return line;
+      }),
+    );
+  }, shoots);
 }
 
 /** Pictures a second of a warning. */
@@ -109,6 +104,19 @@ function flashes(values: number[]): number[] {
   return peaks;
 }
 
+/** How bright one patch of a line is, a quarter of the way out. */
+const quarterOut = (line: number[]) => line.slice(line.length * 0.2, line.length * 0.3).reduce((a, b) => a + b);
+/**
+ * How far out (a share of the line) the fill has got. Beside the middle line (where the jets have a bright axis), and clear of
+ * the glow on the star, its leading edge is the brightest thing.
+ */
+function leadingEdge(line: number[]): number {
+  const from = Math.round(line.length * 0.3);
+  let best = from;
+  for (let i = from; i < line.length; i++) if (line[i] > line[best]) best = i;
+  return best / line.length;
+}
+
 for (const kind of ['star', 'blackHole'] as const) {
   test(`a ${kind}'s warning pulses slowly, quickening, however long the match has run, and fills outward`, async ({
     page,
@@ -124,8 +132,7 @@ for (const kind of ['star', 'blackHole'] as const) {
       [5, early],
       [300, late],
     ] as const) {
-      // One patch of it, a quarter of the way out.
-      const seen = lines.map((line) => line.slice(line.length * 0.2, line.length * 0.3).reduce((a, b) => a + b));
+      const seen = lines.map(quarterOut);
       expect(Math.min(...seen), 'something is drawn').toBeGreaterThan(0);
       const peaks = flashes(seen),
         count = peaks.length;
@@ -139,14 +146,7 @@ for (const kind of ['star', 'blackHole'] as const) {
     }
 
     // And it fills outward, reaching the far edge as it lets go.
-    // Beside the middle line (where the jets have a bright axis), and clear of the glow on the star,
-    // the fill's leading edge is the brightest thing.
-    const edges = pictures.map((line) => {
-      const from = Math.round(line.length * 0.3);
-      let best = from;
-      for (let i = from; i < line.length; i++) if (line[i] > line[best]) best = i;
-      return best / line.length;
-    });
+    const edges = pictures.map(leadingEdge);
     for (let i = 1; i < edges.length; i++) expect(edges[i], `${edges}`).toBeGreaterThan(edges[i - 1] + 0.1);
     expect(edges[3], `${edges}`).toBeGreaterThan(0.9);
     // Inside the edge it is brighter than beyond it.

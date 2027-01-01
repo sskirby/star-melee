@@ -138,9 +138,8 @@ test('the modes tab does not call an ordinary melee another goal', async () => {
 });
 
 test('How to play marks the tab that is up', async () => {
-  const p = await modes(),
-    marked = (tab: string) => p.html(`data-tab="${tab}"`).includes('aria-pressed="true"');
-  assert.deepEqual([marked('basics'), marked('modes')], [false, true]);
+  const p = await modes();
+  assert.deepEqual([p.pressed('data-tab="basics"'), p.pressed('data-tab="modes"')], [false, true]);
 });
 
 test('the modes tab explains the balance score, the budget and keeping ships', async () => {

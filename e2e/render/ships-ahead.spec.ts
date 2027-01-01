@@ -19,10 +19,9 @@ async function openMenu(page: Page): Promise<void> {
 const waitForShips = (page: Page, n: number) =>
   page.waitForFunction((want) => window.starMelee.renderer.shipYard.ready.length === want, n);
 
-test('the picked ships are built while the menu is up, and the match draws those', async ({ page }) => {
-  await openMenu(page);
-  await waitForShips(page, 2);
-  const same = await page.evaluate(() => {
+/** Start the match: whether each ship is drawn with the model built ahead for it (`same`), and how many built ones are `left`. */
+const startAndCompare = (page: Page) =>
+  page.evaluate(() => {
     const k = window.starMelee,
       { shipYard } = k.renderer,
       ready = shipYard.ready.map((r) => r.model);
@@ -30,21 +29,24 @@ test('the picked ships are built while the menu is up, and the match draws those
     k.startMatch();
     return { same: k.world!.ships.map((s, i) => k.renderer.modelOf(s) === ready[i]), left: shipYard.ready.length };
   });
+
+test('the picked ships are built while the menu is up, and the match draws those', async ({ page }) => {
+  await openMenu(page);
+  await waitForShips(page, 2);
+  const same = await startAndCompare(page);
   expect(same).toEqual({ same: [true, true], left: 0 });
 });
 
-test('Random is drawn ahead, so its ship is ready too, and drawn anew for the next match', async ({ page }) => {
-  await openMenu(page);
-  await page.evaluate(() => {
+const chooseRandomForBoth = (page: Page) =>
+  page.evaluate(() => {
     window.starMelee.choose(0, 'random');
     window.starMelee.choose(1, 'random');
   });
-  await page.waitForFunction(() => {
-    const k = window.starMelee,
-      { ready, waiting } = k.renderer.shipYard;
-    return ready.length === 2 && !waiting.length;
-  });
-  const seen = await page.evaluate(() => {
+
+/** Start the match, with the first two ships there are to be drawn for the one after. Returns what had been `drawn` for this one,
+ * what is `flown`, whether each is the `same` model as was built ahead, what is drawn for the `next`, and the `first` two. */
+const startWithTheNextDrawKnown = (page: Page) =>
+  page.evaluate(() => {
     const k = window.starMelee,
       ready = k.renderer.shipYard.ready.map((r) => r.model),
       drawn = k.drawn.slice();
@@ -60,14 +62,24 @@ test('Random is drawn ahead, so its ship is ready too, and drawn anew for the ne
       first: k.config.ships.slice(0, 2).map((s) => s.id),
     };
   });
+
+test('Random is drawn ahead, so its ship is ready too, and drawn anew for the next match', async ({ page }) => {
+  await openMenu(page);
+  await chooseRandomForBoth(page);
+  await page.waitForFunction(() => {
+    const k = window.starMelee,
+      { ready, waiting } = k.renderer.shipYard;
+    return ready.length === 2 && !waiting.length;
+  });
+  const seen = await startWithTheNextDrawKnown(page);
   expect(seen.flown).toEqual(seen.drawn);
   expect(seen.same).toEqual([true, true]);
   expect(seen.next).toEqual(seen.first);
 });
 
-test("the ships of a gauntlet's next fight are built while its player chooses", async ({ page }) => {
-  await openMenu(page);
-  await page.evaluate(() => {
+/** A gauntlet's first fight is won and the ships of the menu are forgotten, with the loop running again. */
+const winTheFirstFightOfAGauntlet = (page: Page) =>
+  page.evaluate(() => {
     const k = window.starMelee;
     k.setManual(true);
     for (const fight of k.config.gauntlet.fights) {
@@ -83,14 +95,22 @@ test("the ships of a gauntlet's next fight are built while its player chooses", 
     k.setManual(false);
     k.render();
   });
-  await waitForShips(page, 2);
-  const same = await page.evaluate(() => {
+
+/** Choose an upgrade and fly on: the game's `state`, and whether the `foe` is drawn with the model built ahead. */
+const flyOnAndCompare = (page: Page) =>
+  page.evaluate(() => {
     const k = window.starMelee,
       foe = k.renderer.shipYard.ready[1].model; // (the player's own may be built again, for the upgrade they take)
     k.setManual(true);
     k.gauntlet.choose(0);
     return { state: k.state, foe: k.renderer.modelOf(k.world!.ships[1]) === foe };
   });
+
+test("the ships of a gauntlet's next fight are built while its player chooses", async ({ page }) => {
+  await openMenu(page);
+  await winTheFirstFightOfAGauntlet(page);
+  await waitForShips(page, 2);
+  const same = await flyOnAndCompare(page);
   expect(same).toEqual({ state: 'playing', foe: true });
 });
 

@@ -4,7 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { alarmNews, alarmSteps, alarmText, END_TURN, hexInfo } from '../../src/campaign/campaign-words.ts';
 import type { Campaign } from '../../src/campaign/campaign.ts';
-import { arkAt, campaign, KEPT, lose, setOut } from '../support/campaign-game.ts';
+import type { BareGame } from '../support/bare-game.ts';
+import { arkAt, campaign, lose, pressWhenReady, setOut, storeCampaign, theirSeats } from '../support/campaign-game.ts';
 
 /** The alarm's line in the panel of the first place of a kind. Undefined if there is none. */
 function alarmAt(c: Campaign, kind: string, visited: boolean): string | undefined {
@@ -58,8 +59,7 @@ test('the result of a battle says by how much the alarm rose', async () => {
   arkAt(p, c, 'mine');
   state.alarm = 2;
   p.press('Space');
-  lose(p, ...p.game.world!.ships.flatMap((s, i) => (s.side ? [i] : [])));
-  while (p.game.state === 'playing') p.tick(60);
+  lose(p, ...theirSeats(p));
   assert.equal(state.alarm, 3);
   p.assertSays('battle-news', 'The alarm rises by 1.');
 });
@@ -107,32 +107,32 @@ test('the news says how much the alarm rose to a tenth', async () => {
   p.assertSays('map-news', 'The alarm rises by 1.');
 });
 
+/** What the news says of the alarm, which was this high earlier in the turn. */
+const newsSince = (c: Campaign, alarm: number) => alarmNews(c, { alarm, turn: c.state.turn });
+
 test('an alarm that falls is no rise', async () => {
   const { c } = await campaign();
   c.state.alarm = 6;
-  assert.equal(alarmNews(c, { alarm: 9, turn: c.state.turn }), '');
+  assert.equal(newsSince(c, 9), '');
 });
 
 test('a rise too small to show is no news', async () => {
   const { c } = await campaign();
   c.state.alarm = 1.02;
-  assert.equal(alarmNews(c, { alarm: 1, turn: c.state.turn }), '');
+  assert.equal(newsSince(c, 1), '');
 });
 
 test('a step that is reached by a rise too small to show is still news', async () => {
   const { c } = await campaign();
   c.state.alarm = 6;
-  assert.equal(
-    alarmNews(c, { alarm: 5.98, turn: c.state.turn }),
-    'From now on the Dominion sends raiders to take back places you hold.',
-  );
+  assert.equal(newsSince(c, 5.98), 'From now on the Dominion sends raiders to take back places you hold.');
 });
 
 /** What the news says as the alarm passes a step from just under it, with the flagship away from home. */
 async function newsWhileHunted(at: number): Promise<string> {
   const { c } = await campaign();
   Object.assign(c.state, { alarm: at, hunt: { goal: c.state.ark } });
-  return alarmNews(c, { alarm: at - 1, turn: c.state.turn });
+  return newsSince(c, at - 1);
 }
 
 test('patrols that hunt the ark with the flagship are not announced again', async () => {
@@ -155,9 +155,8 @@ test("a new campaign doesn't begin with the news of the alarm in the one before"
 test('what another tab did to the alarm is not said to come from what was done here', async () => {
   const { p, c } = await wrecksSearched(2);
   p.game.showMenu();
-  localStorage.setItem(KEPT, JSON.stringify({ ...c.state, alarm: 13 }));
-  p.tick(60);
-  p.press('Enter');
+  storeCampaign({ ...c.state, alarm: 13 });
+  pressWhenReady(p);
   assert.equal(p.game.campaign.run!.state.alarm, 13);
   p.assertSays('map-news', 'The alarm rises by 1.');
   p.assertNeverSays('map-news', 'From now on');
@@ -166,7 +165,7 @@ test('what another tab did to the alarm is not said to come from what was done h
 test('nothing is said of the alarm once a campaign is over', async () => {
   const { c } = await campaign();
   Object.assign(c.state, { alarm: 9, over: 'won' });
-  assert.equal(alarmNews(c, { alarm: 7, turn: c.state.turn }), '');
+  assert.equal(newsSince(c, 7), '');
 });
 
 // ---------------------------------------------------------------- the bar
@@ -191,13 +190,17 @@ test('a flagship that has left home still hunts the ark after the alarm has fall
   assert.equal(alarmText(c), 'flagship hunts you');
 });
 
+/** How far along the bar of the alarm each of its marks is, in percent. */
+const marksOnBar = (p: BareGame) =>
+  p
+    .html('id="map-alarm"')
+    .split('alarm-step')
+    .slice(1)
+    .map((mark) => mark.match(/left:(\d+)%/)![1]);
+
 test('the bar has a mark for when raiders and patrols come', async () => {
-  const { p } = await campaign(),
-    marks = p.html('id="map-alarm"').split('alarm-step').slice(1);
-  assert.deepEqual(
-    marks.map((m) => m.match(/left:(\d+)%/)![1]),
-    ['30', '60'],
-  );
+  const { p } = await campaign();
+  assert.deepEqual(marksOnBar(p), ['30', '60']);
 });
 
 /** The rules with raiders and patrols from these alarms on, as a tweak may have them. */

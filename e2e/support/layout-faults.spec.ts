@@ -1,6 +1,7 @@
 // What the check of the layouts (e2e/support/layout.ts) calls a fault, each on a small page made for it. The screens of the game: e2e/ui/layout.spec.ts.
 import { expect, test } from './fixtures.ts';
 import { layoutFaults } from './layout.ts';
+import type { Page } from '@playwright/test';
 
 test.use({ viewport: { width: 400, height: 300 } });
 
@@ -99,17 +100,22 @@ for (const [what, [html, fault]] of Object.entries(PAGES)) {
   });
 }
 
-test('what has to be scrolled is a fault where all of it should fit', async ({ page }) => {
-  await page.setContent(
-    '<!doctype html><div class="veil"></div><div id="menu" style="position:absolute;inset:0;overflow:auto"><p style="height:340px;margin:0"></p></div>',
+/** A page with the menu's screen alone, which holds this and scrolls. */
+const setMenuHolding = (page: Page, html: string) =>
+  page.setContent(
+    `<!doctype html><div class="veil"></div><div id="menu" style="position:absolute;inset:0;overflow:auto">${html}</div>`,
   );
+
+test('what has to be scrolled is a fault where all of it should fit', async ({ page }) => {
+  await setMenuHolding(page, '<p style="height:340px;margin:0"></p>');
   expect(await layoutFaults(page)).toEqual([]);
   expect(await layoutFaults(page, { fits: true })).toEqual(['#menu has to be scrolled, by 40']);
 });
 
 test("so are the menu's columns where they have to be scrolled in their room", async ({ page }) => {
-  await page.setContent(
-    '<!doctype html><div class="veil"></div><div id="menu" style="position:absolute;inset:0;overflow:auto"><div id="players-room" style="height:200px;overflow:auto"><p style="height:240px;margin:0"></p></div></div>',
+  await setMenuHolding(
+    page,
+    '<div id="players-room" style="height:200px;overflow:auto"><p style="height:240px;margin:0"></p></div>',
   );
   expect(await layoutFaults(page, { fits: true })).toEqual(['#players-room has to be scrolled, by 40']);
 });

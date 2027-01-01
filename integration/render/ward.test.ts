@@ -7,8 +7,9 @@ import { crewLeft } from '../../src/campaign/campaign-battle.ts';
 import { questsOf } from '../../src/campaign/quests.ts';
 import { LOOK_AHEAD } from '../../src/sim/ward.ts';
 import type { WardView } from '../../src/render/views/ward.ts';
-import { setOut } from '../support/campaign-game.ts';
+import { setOut, tickUnhurt } from '../support/campaign-game.ts';
 import { openGame } from '../support/bare-game.ts';
+import { destroy } from '../../unit/src/sim/arena.ts';
 import { wellEquipped } from '../../unit/src/campaign/equipped.ts';
 import { rampUp } from '../../src/maths/curves.ts';
 import { atIt } from '../../unit/src/campaign/ward.set-up.ts';
@@ -27,7 +28,7 @@ async function inGame() {
   g.setRendering(true);
   const w = g.world!,
     [e] = w.wards;
-  for (let i = 0; i < 60 * 4; i++) g.tick(1 / 60);
+  p.tick(60 * 4);
   const view = g.renderer.views.get(e.id) as WardView;
   return { p, g, w, e, view };
 }
@@ -48,13 +49,22 @@ test('in the game, a rock on its way is marked, and has a lane', async () => {
   assert.ok(marks.every((m) => m.seconds > 0 && m.seconds < LOOK_AHEAD));
 });
 
+/** The first lane: how wide it is where it ends, and how far from the middle of the ship that is. */
+function laneEnd(view: WardView): { width: number; fromShip: number } {
+  const at = view.lanes.mesh.geometry.getAttribute('position');
+  return {
+    width: Math.hypot(at.getX(0) - at.getX(1), at.getY(0) - at.getY(1)),
+    fromShip: Math.hypot(at.getX(0), at.getY(0)),
+  };
+}
+
 test('the lane of a rock is as wide as the rock, and ends at the ship', async () => {
   const { e, view } = await inGame();
   assert.ok(view.rocks.length);
   const { rock } = view.rocks[0],
-    at = view.lanes.mesh.geometry.getAttribute('position');
-  assert.ok(Math.abs(Math.hypot(at.getX(0) - at.getX(1), at.getY(0) - at.getY(1)) - 2 * rock.r) < 0.01);
-  assert.ok(Math.hypot(at.getX(0), at.getY(0)) < e.r + 2 * rock.r + 5);
+    { width, fromShip } = laneEnd(view);
+  assert.ok(Math.abs(width - 2 * rock.r) < 0.01);
+  assert.ok(fromShip < e.r + 2 * rock.r + 5);
 });
 
 test('a ring about the ship is as far round as the time that has passed', async () => {
@@ -103,12 +113,11 @@ for (const [how, ending, says] of [
       freed = true;
     });
     if (how === 'destroyed') e.hp = 0.01;
-    if (how === 'alone') for (const s of w.ships) w.damageShip(s, 9999);
+    if (how === 'alone') destroy(w, ...w.ships);
     if (saved) w.time = 59.9;
-    for (let i = 0; i < 60 * 40 && g.state !== 'over'; i++) {
-      for (const s of w.ships) s.invuln = how === 'alone' ? 0 : 9;
-      g.tick(1 / 60);
-    }
+    const over = () => g.state === 'over';
+    if (how === 'alone') p.tickUntil(over, 60 * 40);
+    else tickUnhurt(p, over, 60 * 40);
     assert.equal(g.state, 'over');
     assert.equal(!!g.campaign.news && 'won' in g.campaign.news, saved);
     assert.deepEqual(g.campaign.winners(), saved ? [0, 1, 2] : [-1]);

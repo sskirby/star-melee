@@ -9,8 +9,8 @@ import { TWEAKS_KEY, exportTweaks } from '../../src/config/tweaks.ts';
 import type { FakeGame } from '../../unit/src/online/fakes/game.ts';
 import type { Game } from '../../src/app/main.ts';
 import type { TweakFiles } from '../../src/config/types.ts';
+import { TALON, pickOf } from '../../unit/src/online/online-room.ts';
 
-const TALON = 'config/ships/talon_interceptor.json';
 type Hosted = Room<Game, FakeGame>;
 type Talon = Record<string, unknown> & { crew: number; model: object };
 
@@ -38,7 +38,8 @@ function write(p: BareGame, change: (talon: Talon) => object): void {
   const { edits } = p.game.editor!;
   edits.edit(JSON.stringify(change(JSON.parse(edits.text)), null, 2));
 }
-const playing = (r: Hosted) => {
+/** A few frames on, the match is under way on both screens. */
+const assertPlays = (r: Hosted) => {
   r.run(3);
   assert.deepEqual([r.host.state, r.guest.state], ['playing', 'playing']);
 };
@@ -122,22 +123,17 @@ test('a save takes back the guest\'s "ready", which was for the old rules', asyn
   assert.equal(game.state, 'menu');
 });
 
+/** The guest's "ready", for the pick that the host has of them, arrives. */
+function guestReadyArrives(game: Game): void {
+  const { ship, budget, team } = game.picks[1];
+  game.online!.receive(pickOf(game as unknown as FakeGame, { ship, ready: true, budget, team }));
+}
 /** The same once the host has saved again, and a "ready" that the guest sent before it had that has arrived. */
 async function lateReady() {
   const m = await sent(),
     { game } = m;
   game.applyTweaks({ ...game.tweaks.files, 'config/game.json': { arena: { width: 3200 } } });
-  const { ship, budget, team } = game.picks[1];
-  game.online!.receive({
-    type: 'pick',
-    ship,
-    ready: true,
-    budget,
-    team,
-    round: game.online!.matches,
-    mode: game.mode,
-    arena: game.arena,
-  });
+  guestReadyArrives(game);
   return m;
 }
 
@@ -218,23 +214,37 @@ test('closing the config editor lets everything be reached again', async () => {
   assert.ok(reachable(p) > 0);
 });
 
-test('only the host can change the config online', async () => {
+test("a guest has no way to change the config of the host's game", async () => {
   const p = await openGame(),
     { game } = p;
-  const r = await meet(await browser(), game);
+  await meet(await browser(), game);
   game.openSidePage('settings');
   assert.equal(p.shows('btn-tweaks'), false);
   game.openEditor();
   assert.notEqual(game.overlay, 'tweaks');
-  game.leaveOnline();
-  r.host.leaveOnline();
-  const both = await meet<FakeGame, FakeGame, Game>(await browser(), await browser());
-  both.watch(game);
-  both.settle();
+});
+
+test('a spectator has no button to change the config', async () => {
+  const p = await openGame(),
+    { game } = p,
+    r = await meet<FakeGame, FakeGame, Game>(await browser(), await browser());
+  r.watch(game);
+  r.settle();
   assert.equal(game.spectating, true);
   game.openSidePage('settings');
   assert.equal(p.shows('btn-tweaks'), false);
 });
+
+/** Tweaks that make each of these ships cost more than a whole budget. */
+const pricedOut = (game: Game, ids: string[]): TweakFiles => {
+  const score = game.config.teams.maxBudget + 1;
+  return Object.fromEntries(ids.map((id) => [`config/ships/${id}.json`, { score }]));
+};
+/** The guest has the tweaks that the host has just applied. */
+function guestGetsTweaks(r: Hosted): void {
+  r.settleTo(() => r.guest.online!.configHash === r.host.online!.configHash, 'the guest has them');
+  r.settle();
+}
 
 test("teams that no longer fit the budget after the host's tweaks are drawn again, on both screens, and the melee starts", async () => {
   const { p, r } = await hosting(),
@@ -243,12 +253,9 @@ test("teams that no longer fit the budget after the host's tweaks are drawn agai
   r.settle();
   const teams = (g: Game | FakeGame) => g.picks.map((pick) => pick.team);
   assert.deepEqual(teams(r.guest), teams(game));
-  // Every ship in both teams costs more than a whole budget.
-  const before = teams(game).flat(),
-    score = game.config.teams.maxBudget + 1;
-  game.applyTweaks(Object.fromEntries(before.map((id) => [`config/ships/${id}.json`, { score }])));
-  r.settleTo(() => r.guest.online!.configHash === game.online!.configHash, 'the guest has them');
-  r.settle();
+  const before = teams(game).flat();
+  game.applyTweaks(pricedOut(game, before));
+  guestGetsTweaks(r);
   for (const team of teams(game))
     assert.deepEqual(
       team.filter((id) => before.includes(id)),
@@ -257,7 +264,7 @@ test("teams that no longer fit the budget after the host's tweaks are drawn agai
     );
   assert.deepEqual(teams(r.guest), teams(game));
   r.ready();
-  playing(r);
+  assertPlays(r);
 });
 
 for (const [most, budget, below] of [
@@ -276,38 +283,39 @@ for (const [most, budget, below] of [
       [budget, budget],
     );
     r.ready();
-    playing(r);
+    assertPlays(r);
   });
 }
 
 test('a host that is ready for a duel stays ready when its tweaks change the teams', async () => {
   const { p, r } = await hosting(),
-    { game } = p,
-    score = game.config.teams.maxBudget + 1;
+    { game } = p;
   game.setMode('melee');
   const teams = game.picks.flatMap((x) => x.team);
   game.setMode('duel');
   r.settle();
-  game.applyTweaks(Object.fromEntries(teams.map((id) => [`config/ships/${id}.json`, { score }])));
+  game.applyTweaks(pricedOut(game, teams));
   game.online!.setReady();
-  r.settleTo(() => r.guest.online!.configHash === game.online!.configHash, 'the guest has them');
-  r.settle();
+  guestGetsTweaks(r);
   r.guest.online!.setReady();
-  playing(r);
+  assertPlays(r);
 });
+
+/** The file that a player gets by exporting these tweaks. */
+const tweaksFile = (files: TweakFiles) => new Blob([JSON.stringify(exportTweaks(files))]);
 
 test('an import whose file has been read only after the host closed the editor changes nothing, as a match may be on', async () => {
   const { p, r } = await hosting(),
     { game } = p,
     before = crew(game);
   openTalon(p);
-  const imported = game.editor!.edits.import(new Blob([JSON.stringify(exportTweaks({ [TALON]: { crew: 31 } }))]));
+  const imported = game.editor!.edits.import(tweaksFile({ [TALON]: { crew: 31 } }));
   game.editor!.close();
   r.settle();
   r.ready();
-  playing(r);
+  assertPlays(r);
   await imported;
-  playing(r);
+  assertPlays(r);
   assert.equal(crew(game), before);
   assert.deepEqual(saved(p), {});
 });
@@ -315,7 +323,7 @@ test('an import whose file has been read only after the host closed the editor c
 test('what the host imports reaches the guest, without a reload', async () => {
   const { p, r } = await hosting();
   openTalon(p);
-  await p.game.editor!.edits.import(new Blob([JSON.stringify(exportTweaks({ [TALON]: { crew: 31 } }))]));
+  await p.game.editor!.edits.import(tweaksFile({ [TALON]: { crew: 31 } }));
   onBoth(r, 31);
   assert.equal(reloads(p), 0);
 });
@@ -355,7 +363,7 @@ test('a save that changes nothing for the game leaves the guest ready', async ()
   assert.equal(game.picks[1].ready, true);
   game.editor!.close();
   game.online!.setReady();
-  playing(r);
+  assertPlays(r);
 });
 
 /** How often the editor has had the page loaded afresh, which would take its player out of the game. */

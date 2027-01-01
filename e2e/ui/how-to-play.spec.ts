@@ -1,18 +1,43 @@
 // The How to play screen, and the button on the menu that opens it.
-import { test, expect, noReflections, openGame, waitForGame } from '../support/fixtures.ts';
+import {
+  test,
+  expect,
+  goOnline,
+  isMuted,
+  noReflections,
+  openGame,
+  press,
+  tick,
+  waitForGame,
+} from '../support/fixtures.ts';
 import { plainPictures } from '../support/fakes/painter.ts';
 import type { Page } from '@playwright/test';
-import type { NetLink } from '../../src/online/net.ts';
 
-const tick = (page: Page) =>
-  page.evaluate(() => {
-    const k = window.starMelee;
-    k.setRendering(false);
-    k.tick(1 / 60);
-  });
 const screen = (page: Page) => page.locator('#how-to-play');
+const scrolledTo = (page: Page) => screen(page).evaluate((el) => el.scrollTop);
+const openHowToPlay = (page: Page) => page.evaluate(() => window.starMelee.openSidePage('howToPlay'));
 
 test.use({ viewport: { width: 1366, height: 650 } });
+
+/** As someone whose browser has saved nothing but this, and who comes by again. */
+async function comeBackWithOnly(page: Page, key: string) {
+  await page.evaluate((key) => {
+    localStorage.clear();
+    localStorage.setItem(key, '1');
+  }, key);
+  await page.reload();
+  await waitForGame(page);
+}
+
+/** From the next load of the page on, the browser refuses to save anything. */
+const blockStorage = (page: Page) =>
+  page.addInitScript(() =>
+    Object.defineProperty(window, 'localStorage', {
+      get() {
+        throw new Error('blocked');
+      },
+    }),
+  );
 
 test('the button is pointed out on the first visit only, until it is pressed', async ({ page }) => {
   await openGame(page);
@@ -35,26 +60,22 @@ test('the button is pointed out on the first visit only, until it is pressed', a
     ['kirbyMelee.muted', false],
     ['another-game', true],
   ] as const) {
-    await page.evaluate((key) => {
-      localStorage.clear();
-      localStorage.setItem(key, '1');
-    }, key);
-    await page.reload();
-    await waitForGame(page);
+    await comeBackWithOnly(page, key);
     expect((await button.textContent())!.includes('New here?'), key).toBe(isNew);
   }
   // Where nothing can be saved, every visit would be the first.
-  await page.addInitScript(() =>
-    Object.defineProperty(window, 'localStorage', {
-      get() {
-        throw new Error('blocked');
-      },
-    }),
-  );
+  await blockStorage(page);
   await page.reload();
   await waitForGame(page);
   await expect(button).not.toContainText('New here?');
 });
+
+/** What is picked on the menu, and whether a match is on. */
+const menuState = (page: Page) =>
+  page.evaluate(() => {
+    const { state, mode, picks } = window.starMelee;
+    return { state, mode, picks: picks.map(({ ship, human }) => ({ ship, human })) };
+  });
 
 test('it says which keys fly, and no key reaches the menu behind it', async ({ page }) => {
   await openGame(page, {
@@ -75,11 +96,7 @@ test('it says which keys fly, and no key reaches the menu behind it', async ({ p
       },
     },
   });
-  const menu = () =>
-    page.evaluate(() => {
-      const { state, mode, picks } = window.starMelee;
-      return { state, mode, picks: picks.map(({ ship, human }) => ({ ship, human })) };
-    });
+  const menu = () => menuState(page);
   const before = await menu();
   await page.locator('#btn-how').click();
   await expect(page.locator('#menu')).toHaveCount(0);
@@ -92,22 +109,18 @@ test('it says which keys fly, and no key reaches the menu behind it', async ({ p
   await tick(page);
   expect(await menu()).toEqual(before);
   await expect(screen(page)).toBeVisible();
-  const muted = () => page.evaluate(() => window.starMelee.sound.muted);
-  expect(await muted()).toBe(false);
-  await page.keyboard.press('KeyM');
-  await tick(page);
-  expect(await muted(), 'but the mute key works').toBe(true);
+  expect(await isMuted(page)).toBe(false);
+  await press(page, 'KeyM');
+  expect(await isMuted(page), 'but the mute key works').toBe(true);
 
   // Esc and Enter go back, and Enter starts no fight, wherever the focus is.
-  await page.keyboard.press('Escape');
-  await tick(page);
+  await press(page, 'Escape');
   await expect(page.locator('#menu')).toBeVisible();
   for (const focused of [true, false]) {
     await page.locator('#btn-how').click();
     await expect(page.locator('#btn-how-close')).toBeFocused();
     if (!focused) await page.evaluate(() => (document.activeElement as HTMLElement).blur());
-    await page.keyboard.press('Enter');
-    await tick(page);
+    await press(page, 'Enter');
     await expect(page.locator('#menu')).toBeVisible();
     expect(await menu()).toEqual(before);
   }
@@ -124,6 +137,40 @@ const fights = (page: Page, seconds: number) =>
     });
   }, seconds);
 
+/** Open How to play, and wait until both little fights show something. */
+async function openToTheLittleFights(page: Page) {
+  await page.locator('#btn-how').click();
+  await screen(page).locator('[data-hazard=flare]').scrollIntoViewIfNeeded();
+  let shown = 0;
+  for (let tries = 0; tries < 100 && shown < 2; tries++) shown = (await fights(page, 0.1)).filter(Boolean).length; // (their shaders may be building)
+  expect(shown, 'both show something').toBe(2);
+}
+
+/** Close How to play, and say how many little fights still run, and what the GPU holds. */
+async function closeHowToPlay(page: Page) {
+  await page.locator('#btn-how-close').click();
+  return page.evaluate(() => {
+    const k = window.starMelee;
+    k.tick(0);
+    return { running: k.miniatures.size, ...k.renderer.gl.info.memory };
+  });
+}
+
+/**
+ * The game's config is replaced, as for an online guest who gets the host's while reading: how many little fights run
+ * then, and whether any of them is still an old one.
+ */
+const replaceGameConfig = (page: Page) =>
+  page.evaluate(async () => {
+    const k = window.starMelee,
+      old = [...k.miniatures];
+    k.useGameConfig({ ...k.config, game: structuredClone(k.config.game) });
+    k.render();
+    for (let tries = 0; tries < 100 && old.some((m) => k.miniatures.has(m)); tries++)
+      await new Promise((r) => setTimeout(r, 10));
+    return [k.miniatures.size, old.some((m) => k.miniatures.has(m))];
+  });
+
 test.describe('the little fights with a flare and with jets', () => {
   test.use({ viewport: { width: 1000, height: 300 } }); // (small: software GL draws the whole window too)
   test.beforeEach(async ({ page }) => {
@@ -137,37 +184,14 @@ test.describe('the little fights with a flare and with jets', () => {
     await page.evaluate(() => {
       window.starMelee.advance = () => {};
     }); // (the menu's own fight has the GPU hold more at one time than another)
-    const open = async () => {
-      await page.locator('#btn-how').click();
-      await screen(page).locator('[data-hazard=flare]').scrollIntoViewIfNeeded();
-      let shown = 0;
-      for (let tries = 0; tries < 100 && shown < 2; tries++) shown = (await fights(page, 0.1)).filter(Boolean).length; // (their shaders may be building)
-      expect(shown, 'both show something').toBe(2);
-    };
-    const close = async () => {
-      await page.locator('#btn-how-close').click();
-      return page.evaluate(() => {
-        const k = window.starMelee;
-        k.tick(0);
-        return { running: k.miniatures.size, ...k.renderer.gl.info.memory };
-      });
-    };
+    const open = () => openToTheLittleFights(page),
+      close = () => closeHowToPlay(page);
     await open();
     const [flare, jets] = await fights(page, 0.1),
       [flareLater, jetsLater] = await fights(page, 0.5);
     expect(flareLater !== flare && jetsLater !== jets, 'they move').toBe(true);
-    // An online guest gets the host's config while reading: the little fights go by that one from then on.
-    expect(
-      await page.evaluate(async () => {
-        const k = window.starMelee,
-          old = [...k.miniatures];
-        k.useGameConfig({ ...k.config, game: structuredClone(k.config.game) });
-        k.render();
-        for (let tries = 0; tries < 100 && old.some((m) => k.miniatures.has(m)); tries++)
-          await new Promise((r) => setTimeout(r, 10));
-        return [k.miniatures.size, old.some((m) => k.miniatures.has(m))];
-      }),
-    ).toEqual([2, false]);
+    // The little fights go by the new config from then on.
+    expect(await replaceGameConfig(page)).toEqual([2, false]);
     await close();
     await open();
     const before = await close();
@@ -191,19 +215,12 @@ test.describe('the little fights with a flare and with jets', () => {
   });
 });
 
-test('the icons of the power-ups are those they have in a fight', async ({ page }) => {
-  await plainPictures(page);
-  await noReflections(page);
-  await page.setViewportSize({ width: 400, height: 300 });
-  await openGame(page, { query: '?quality=low' });
-  await page.evaluate(() => window.starMelee.openSidePage('howToPlay'));
-  const icons = await screen(page)
-    .locator('svg[data-emblem]')
-    .evaluateAll((all) =>
-      all.map((svg) => [svg.getAttribute('data-emblem')!, svg.querySelector('path')!.getAttribute('d')!] as const),
-    );
-  expect(new Set(icons.map(([name]) => name)).size).toBe(5);
-  const wrong = await page.evaluate(async (icons) => {
+/**
+ * Draw each power-up in a fight, and compare it with its icon (the path of it), place by place away from the edges.
+ * Gives the places where the two differ.
+ */
+const placesUnlikeInAFight = (page: Page, icons: (readonly [name: string, path: string])[]) =>
+  page.evaluate(async (icons) => {
     const k = window.starMelee,
       { powerUps } = k.config.game;
     k.openSidePage(null);
@@ -270,7 +287,24 @@ test('the icons of the power-ups are those they have in a fight', async ({ page 
     }
     return out;
   }, icons);
-  expect(wrong).toEqual([]);
+
+/** Each power-up's icon on the How to play screen: its name and the path it is drawn with. */
+const emblemsOnThePage = (page: Page) =>
+  screen(page)
+    .locator('svg[data-emblem]')
+    .evaluateAll((all) =>
+      all.map((svg) => [svg.getAttribute('data-emblem')!, svg.querySelector('path')!.getAttribute('d')!] as const),
+    );
+
+test('the icons of the power-ups are those they have in a fight', async ({ page }) => {
+  await plainPictures(page);
+  await noReflections(page);
+  await page.setViewportSize({ width: 400, height: 300 });
+  await openGame(page, { query: '?quality=low' });
+  await openHowToPlay(page);
+  const icons = await emblemsOnThePage(page);
+  expect(new Set(icons.map(([name]) => name)).size).toBe(5);
+  expect(await placesUnlikeInAFight(page, icons)).toEqual([]);
 });
 
 test('its tabs switch between the basics and the modes, and stay where they are', async ({ page }) => {
@@ -294,6 +328,26 @@ test('its tabs switch between the basics and the modes, and stay where they are'
   }
 });
 
+/** How much of the area of the first grid on the screen no box of it fills, in pixels. */
+const emptyInGrid = (page: Page) =>
+  screen(page)
+    .locator('.grid')
+    .first()
+    .evaluate((grid) => {
+      const { left, right, top, bottom } = grid.getBoundingClientRect(),
+        gap = parseFloat(getComputedStyle(grid).columnGap);
+      const boxes = [...grid.children].map((el) => el.getBoundingClientRect()).filter((b) => b.width);
+      return (
+        (right - left + gap) * (bottom - top + gap) -
+        boxes.reduce((sum, b) => sum + (b.width + gap) * (b.height + gap), 0)
+      );
+    });
+
+const scrollTheMenuToItsEnd = (page: Page) =>
+  page.locator('#menu').evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+
 // (One walk, as opening the page is what takes the time.)
 test('how its page is filled and scrolled', async ({ page }) => {
   await openGame(page);
@@ -301,29 +355,15 @@ test('how its page is filled and scrolled', async ({ page }) => {
   // The boxes fill the grid, whatever its number of columns: none leaves an empty cell.
   for (const width of [600, 899, 900, 999, 1366]) {
     await page.setViewportSize({ width, height: 700 });
-    const empty = await screen(page)
-      .locator('.grid')
-      .first()
-      .evaluate((grid) => {
-        const { left, right, top, bottom } = grid.getBoundingClientRect(),
-          gap = parseFloat(getComputedStyle(grid).columnGap);
-        const boxes = [...grid.children].map((el) => el.getBoundingClientRect()).filter((b) => b.width);
-        return (
-          (right - left + gap) * (bottom - top + gap) -
-          boxes.reduce((sum, b) => sum + (b.width + gap) * (b.height + gap), 0)
-        );
-      });
-    expect(Math.abs(empty), `${width} px wide: empty space`).toBeLessThan(1500);
+    expect(Math.abs(await emptyInGrid(page)), `${width} px wide: empty space`).toBeLessThan(1500);
   }
   await page.setViewportSize({ width: 640, height: 400 });
   await page.keyboard.press('ArrowDown');
-  await expect.poll(() => screen(page).evaluate((el) => el.scrollTop), 'the arrow keys scroll').toBeGreaterThan(0);
+  await expect.poll(() => scrolledTo(page), 'the arrow keys scroll').toBeGreaterThan(0);
   await page.locator('#btn-how-close').click();
-  await page.locator('#menu').evaluate((el) => {
-    el.scrollTop = el.scrollHeight;
-  });
+  await scrollTheMenuToItsEnd(page);
   await page.locator('#btn-how').click();
-  expect(await screen(page).evaluate((el) => el.scrollTop)).toBe(0);
+  expect(await scrolledTo(page)).toBe(0);
 });
 
 test.describe('on a phone', () => {
@@ -349,19 +389,28 @@ const inStrip = (page: Page) =>
     };
   });
 
+const scrollHowToPlay = (page: Page, top: number) =>
+  screen(page).evaluate((el, top) => {
+    el.scrollTop = top;
+  }, top);
+
+/** Where the lowest of its sections ends. */
+const endOfTheText = (page: Page) =>
+  screen(page)
+    .locator('section')
+    .evaluateAll((all) => Math.max(...all.map((el) => el.getBoundingClientRect().bottom)));
+
 test('where it scrolls, no text shows under or around the way back, nor does the online status bar cover it', async ({
   page,
 }) => {
   await openGame(page);
-  await page.evaluate(() => window.starMelee.openSidePage('howToPlay'));
+  await openHowToPlay(page);
   expect((await inStrip(page)).filled, 'nothing to hide').toBe(false);
   for (const online of [false, true]) {
-    if (online)
-      await page.evaluate(() => {
-        const k = window.starMelee;
-        k.connectOnline({ send() {}, close() {} } as unknown as NetLink, 0, 'TEST');
-        k.openSidePage('howToPlay');
-      });
+    if (online) {
+      await goOnline(page);
+      await openHowToPlay(page);
+    }
     for (const [width, height] of [
       [1000, 500],
       [800, 600],
@@ -369,17 +418,13 @@ test('where it scrolls, no text shows under or around the way back, nor does the
     ]) {
       await page.setViewportSize({ width, height });
       for (const top of [0, 9999]) {
-        await screen(page).evaluate((el, top) => {
-          el.scrollTop = top;
-        }, top);
+        await scrollHowToPlay(page, top);
         const at = `${width}x${height}, ${online ? 'online' : 'offline'}, scrolled to ${top}`;
         await expect.poll(() => inStrip(page), at).toEqual({ reaches: true, filled: true });
         const button = (await page.locator('#btn-how-close').boundingBox())!;
         if (online)
           expect(button.y + button.height, at).toBeLessThanOrEqual((await page.locator('#net-info').boundingBox())!.y);
-        const bottom = await screen(page)
-          .locator('section')
-          .evaluateAll((all) => Math.max(...all.map((el) => el.getBoundingClientRect().bottom)));
+        const bottom = await endOfTheText(page);
         if (top) expect(bottom, `${at}: all of the text can be read`).toBeLessThanOrEqual(button.y);
       }
     }
@@ -393,7 +438,7 @@ test.describe('on a phone', () => {
     await openGame(page);
     await page.locator('#btn-how').tap();
     await expect(screen(page)).toContainText('Touch the lower left');
-    expect(await screen(page).evaluate((el) => el.scrollTop), 'opens at its top').toBe(0);
+    expect(await scrolledTo(page), 'opens at its top').toBe(0);
     await expect(screen(page).locator('table')).toHaveCount(0);
     await expect(page.locator('#btn-how-close')).toBeInViewport({ ratio: 1 });
     await page.locator('#btn-how-close').tap();

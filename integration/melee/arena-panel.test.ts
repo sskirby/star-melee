@@ -7,8 +7,8 @@ import { NORMAL_CUSTOM } from '../../src/sim/custom-hazards.ts';
 
 const ARENA_KEY = 'starMelee.arena';
 /** The game with the panel for each hazard open, by way of the mode's options. */
-async function custom(saved?: Record<string, string>): Promise<BareGame> {
-  const p = await openGame(saved ? { saved } : {});
+async function custom(visitor?: BareGame): Promise<BareGame> {
+  const p = await (visitor ? visitor.nextVisit() : openGame());
   p.game.showOptions(true);
   p.game.setArena({ hazards: p.game.customHazards });
   p.game.openSidePage('customHazards');
@@ -27,6 +27,11 @@ const rulesPicked = (p: BareGame) =>
     .split('<button')
     .filter((b) => b.includes('aria-pressed="true"'))
     .map((b) => b.split('data-rule="')[1].split('"')[0]);
+/** Of each row, whether something in it is greyed out. */
+const rowsOff = (p: BareGame, ...rows: string[]) =>
+  rows.map((row) => p.html(`data-hazard="${row}"`).includes('disabled=""'));
+/** How many of each the map shows. */
+const onTheMap = (p: BareGame, ...things: string[]) => things.map((thing) => p.all(`class="${thing} `).length);
 /** A duel, begun. */
 const fight = (p: BareGame, seed = 1) => {
   p.game.startMatch({ ships: ['iron_swarm', 'chrome_raider'], seed });
@@ -76,23 +81,21 @@ test('keys reach nothing on the menu under the panel', async () => {
 });
 
 test('with a planet picked, the row for flares is off and those for mines and platforms are on', async () => {
-  const p = await custom(),
-    off = (row: string) => p.html(`data-hazard="${row}"`).includes('disabled=""');
+  const p = await custom();
   p.game.setArena({ hazards: { ...NORMAL_CUSTOM, centre: 'planet' } });
-  assert.deepEqual(['flares', 'minefield', 'platforms'].map(off), [true, false, false]);
+  assert.deepEqual(rowsOff(p, 'flares', 'minefield', 'platforms'), [true, false, false]);
   p.game.setArena({ hazards: { ...NORMAL_CUSTOM, centre: 'star' } });
-  assert.deepEqual(['flares', 'minefield', 'platforms'].map(off), [false, true, true]);
+  assert.deepEqual(rowsOff(p, 'flares', 'minefield', 'platforms'), [false, true, true]);
 });
 
 test('the map shows what is picked', async () => {
-  const p = await custom(),
-    on = (part: string) => p.all(`class="${part} `).length;
+  const p = await custom();
   p.game.setArena({
     hazards: { ...NORMAL_CUSTOM, centre: 'planet', minefield: 'on', platforms: 'two', powerUps: 'many' },
   });
-  assert.deepEqual(['mines', 'platform', 'drop', 'flare', 'jets'].map(on), [1, 2, 3, 0, 0]);
+  assert.deepEqual(onTheMap(p, 'mines', 'platform', 'drop', 'flare', 'jets'), [1, 2, 3, 0, 0]);
   p.game.setArena({ hazards: { ...NORMAL_CUSTOM, centre: 'star', platforms: 'two', powerUps: 'off' } });
-  assert.deepEqual(['mines', 'platform', 'drop', 'flare', 'jets'].map(on), [0, 0, 0, 2, 0]);
+  assert.deepEqual(onTheMap(p, 'mines', 'platform', 'drop', 'flare', 'jets'), [0, 0, 0, 2, 0]);
 });
 
 test('a fight has the hazards that were picked', async () => {
@@ -106,14 +109,14 @@ test('custom hazards are there again after a level was picked, and on the next v
   let p = await custom();
   p.game.setArena({ hazards: { ...NORMAL_CUSTOM, centre: 'star', size: 'large' } });
   p.game.setArena({ hazards: 'low' });
-  p = await custom(p.page.localStorage.all());
+  p = await custom(p);
   assert.deepEqual([picked(p, 'centre'), picked(p, 'size'), picked(p, 'layout')], [['Star'], ['Large'], ['Any']]);
 });
 
 test('the browser remembers the rule and the hazards', async () => {
   let p = await openGame();
   p.game.setArena({ rule: 'samples', hazards: 'high' });
-  p = await openGame({ saved: p.page.localStorage.all() });
+  p = await p.nextVisit();
   assert.deepEqual(p.game.arena, { hazards: 'high', rule: 'samples' });
 });
 
@@ -215,7 +218,7 @@ test('beside a special rule it says that the centre changes, too', async () => {
 test('the browser remembers that the centre changes', async () => {
   let p = await teamMelee();
   p.game.setArena({ changing: true });
-  p = await openGame({ saved: p.page.localStorage.all() });
+  p = await p.nextVisit();
   assert.equal(p.game.arena.changing, true);
 });
 
@@ -223,7 +226,7 @@ test('the browser remembers that the centre changes, also after other hazards ar
   let p = await teamMelee();
   p.game.setArena({ changing: true });
   p.game.setArena({ hazards: 'high' });
-  p = await openGame({ saved: p.page.localStorage.all() });
+  p = await p.nextVisit();
   assert.deepEqual(p.game.arena, { hazards: 'high', rule: null, changing: true });
 });
 
@@ -235,7 +238,7 @@ for (const sides of ['free', 'teams'] as const)
     game.seating.setSides(sides);
     game.setArena({ changing: true });
     game.startMatch({ seed: 1 });
-    game.world!.damageShip(game.world!.ships[0], 9999);
+    p.strike(0);
     assert.ok(game.world!.bodyChange);
   });
 

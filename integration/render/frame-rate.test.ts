@@ -2,64 +2,71 @@
 // drawn, so the game looks the same on a 60 Hz and a 120 Hz display.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import type { Object3D } from 'three';
 import { openGame } from '../support/bare-game.ts';
+import { fight, near, NO_KEYS, play, player1Holds, playUntil } from '../support/scene-game.ts';
+import { fieldAt, put } from '../../unit/src/sim/arena.ts';
 import type { Game } from '../../src/app/main.ts';
+import type { Ability } from '../../src/config/types.ts';
 
-const NO_KEYS = { thrust: false, left: false, right: false, primary: false, secondary: false };
-const near = (a: number, b: number, off: number, what: string) =>
-  assert.ok(Math.abs(a - b) <= off, `${what}: ${a}, not ${b}`);
-function play(k: Game, frames: number, fps: number): void {
-  for (let i = 0; i < frames; i++) k.tick(1 / fps);
+/** How far round each part of a hull is turned. */
+function turnsOf(hull: Object3D): number[] {
+  const out: number[] = [];
+  hull.traverse((o) => out.push(o.rotation.y));
+  return out;
 }
 
-test('a ship rolls into a turn, and a transforming hull changes shape, as far in the same time at 60 or 120 frames a second', async () => {
-  const { game: k } = await openGame();
+/**
+ * Half a second of a transforming ship turning left as it changes shape, at this many frames a second: how far it has rolled
+ * into the turn by the end (`bank`), and how far any part of its hull had turned after the first tenth (`swing`).
+ */
+function turningAndTransforming(k: Game, fps: number) {
   const transformer = k.config.ships.find((s) => s.model.type === 'valkyrie')!;
-  const run = (fps: number) => {
-    k.startMatch({
-      ships: [transformer.id, k.config.ships.find((s) => s.id !== transformer.id)!.id],
-      humans: [true, true],
-      seed: 3,
-    });
-    k.startsIn = 0; // (past the countdown)
-    const [s] = k.world!.ships;
-    k.keys.player = (h: number) => (h === 0 ? { ...NO_KEYS, left: true } : NO_KEYS);
-    k.setRendering(true);
-    k.tick(1 / fps);
-    s.mode = 1; // guardian shape, so the hull starts changing
-    const view = k.renderer.shipView(s.id)!;
-    const turns = () => {
-      const out: number[] = [];
-      view.model.body.traverse((o) => out.push(o.rotation.y));
-      return out;
-    };
-    // A tenth of a second in, the hull is part-way through changing shape, which is where
-    // a difference in speed shows. Its legs fold out: find how far any part has turned since.
-    const before = turns();
-    play(k, fps / 10, fps);
-    const swing = Math.max(...turns().map((y, i) => Math.abs(y - before[i])));
-    // After half a second of steady turning the roll has settled.
-    play(k, (fps * 4) / 10 - 1, fps);
-    return { bank: view.bank, swing };
-  };
-  const at60 = run(60),
-    at120 = run(120);
+  const w = fight(k, [transformer.id, k.config.ships.find((s) => s.id !== transformer.id)!.id], 3),
+    [s] = w.ships;
+  player1Holds(k, { left: true });
+  k.tick(1 / fps);
+  s.mode = 1; // guardian shape, so the hull starts changing
+  const view = k.renderer.shipView(s.id)!;
+  // A tenth of a second in, the hull is part-way through changing shape, which is where
+  // a difference in speed shows. Its legs fold out: find how far any part has turned since.
+  const before = turnsOf(view.model.body);
+  play(k, fps / 10, fps);
+  const swing = Math.max(...turnsOf(view.model.body).map((y, i) => Math.abs(y - before[i])));
+  // After half a second of steady turning the roll has settled.
+  play(k, (fps * 4) / 10 - 1, fps);
+  return { bank: view.bank, swing };
+}
+
+test('a ship rolls into a turn as far in the same time at 60 or 120 frames a second', async () => {
+  const { game: k } = await openGame();
+  const at60 = turningAndTransforming(k, 60),
+    at120 = turningAndTransforming(k, 120);
   assert.ok(Math.abs(at60.bank) > 0.05, 'the ship rolls at all');
   near(at120.bank / at60.bank, 1, 0.05, 'roll');
+});
+
+test('a transforming hull changes shape as far in the same time at 60 or 120 frames a second', async () => {
+  const { game: k } = await openGame();
+  const at60 = turningAndTransforming(k, 60),
+    at120 = turningAndTransforming(k, 120);
   assert.ok(at60.swing > 0.3, 'the hull has started changing shape');
   assert.ok(at60.swing < 1, 'and has not finished');
   near(at120.swing / at60.swing, 1, 0.05, 'shape change');
 });
 
-test('ships move evenly on a 90 Hz screen, and hold still while the game is paused', async () => {
+/** A ship flies level, high above the planet, drawn on a 90 Hz screen. `at`: where across it is drawn. */
+async function flyingAt90Hz() {
   const { game: k } = await openGame();
-  k.startMatch({ ships: ['talon_interceptor', 'bastion_carrier'], humans: [true, true], seed: 3 });
-  k.startsIn = 0; // (past the countdown)
-  k.setRendering(true);
-  const [s] = k.world!.ships;
-  Object.assign(s, { x: -1500, y: 1200, vx: 400, vy: 0 });
+  const [s] = fight(k, ['talon_interceptor', 'bastion_carrier'], 3).ships;
+  put(s, -1500, 1200, { vx: 400 });
   play(k, 2, 90); // (the first drawn frame has no step before it to go by)
   const at = () => k.renderer.shipView(s.id)!.obj.position.x;
+  return { k, s, at };
+}
+
+test('ships move evenly on a 90 Hz screen', async () => {
+  const { k, at } = await flyingAt90Hz();
   const moves = Array.from({ length: 30 }, () => {
     const was = at();
     k.tick(1 / 90);
@@ -68,15 +75,70 @@ test('ships move evenly on a 90 Hz screen, and hold still while the game is paus
   assert.ok(Math.min(...moves) > 3, 'it moves at all');
   // (One step more or less a frame would be 3.3 of these 4.4 units; the planet's pull changes the speed only a little.)
   assert.ok(Math.max(...moves) - Math.min(...moves) < 0.5, moves.join());
+});
+
+/** The same, paused after a third of a second. */
+async function pausedAt90Hz() {
+  const flight = await flyingAt90Hz();
+  play(flight.k, 30, 90);
+  flight.k.togglePause();
+  return flight;
+}
+
+test('ships hold still while the game is paused', async () => {
+  const { k, at } = await flyingAt90Hz();
+  play(k, 30, 90);
   const was = at();
   k.togglePause();
   play(k, 5, 90);
   assert.equal(at(), was);
+});
+
+test('the pause screen leaves clear where a ship is drawn, not where it is', async () => {
+  const { k, s } = await pausedAt90Hz();
+  play(k, 5, 90);
   const spot = () => k.renderer.shipSpots(k.world!)[0].x,
     clear = spot();
   s.x += 200; // (not drawn there)
   assert.equal(spot(), clear, 'the pause screen leaves clear where the ship is drawn');
 });
+
+/** The abilities of all the game's ships. */
+const abilitiesOf = (k: Game) => k.config.ships.flatMap((s) => [s.primary, s.secondary]);
+/** The first of them of this type that will do. */
+const anAbility = <T extends Ability['type']>(
+  k: Game,
+  type: T,
+  does: (a: Extract<Ability, { type: T }>) => unknown = () => true,
+) =>
+  abilitiesOf(k).find((a) => a?.type === type && does(a as Extract<Ability, { type: T }>)) as Extract<
+    Ability,
+    { type: T }
+  >;
+/** The first ship holds a beam that burns what it hits. */
+function burnABeam(k: Game): void {
+  k.world!.ships[0].channel = anAbility(k, 'channel', (a) => a.damagePerSecond > 0);
+}
+/** A gravity well of the first ship's that stays. */
+function openAWell(k: Game): void {
+  k.world!.wells.push({
+    id: 9999,
+    kind: 'well',
+    r: 0,
+    owner: k.world!.ships[0],
+    GM: 0,
+    x: 900,
+    y: 900,
+    vx: 0,
+    vy: 0,
+    radius: 300,
+    softening: 50,
+    t: 0,
+    duration: 99,
+    color: '#ffffff',
+    alive: true,
+  });
+}
 
 /** Everything that gives off sparks, smoke or arcs steadily: what keeps it going, called before every frame. */
 const STREAMS: Record<string, (k: Game, first: boolean) => void> = {
@@ -90,39 +152,14 @@ const STREAMS: Record<string, (k: Game, first: boolean) => void> = {
     k.world!.ships[0].status.freeze = 1;
   },
   'matter falling into a gravity well': (k, first) => {
-    if (first)
-      k.world!.wells.push({
-        id: 9999,
-        kind: 'well',
-        r: 0,
-        owner: k.world!.ships[0],
-        GM: 0,
-        x: 900,
-        y: 900,
-        vx: 0,
-        vy: 0,
-        radius: 300,
-        softening: 50,
-        t: 0,
-        duration: 99,
-        color: '#ffffff',
-        alive: true,
-      });
+    if (first) openAWell(k);
   },
-  'a burning beam': (k) => {
-    const burner = k.config.ships
-      .flatMap((s) => [s.primary, s.secondary])
-      .find((a) => a?.type === 'channel' && a.damagePerSecond > 0);
-    k.world!.ships[0].channel = burner as NonNullable<typeof k.world>['ships'][0]['channel'];
-  },
+  'a burning beam': burnABeam,
   'a ramming prow': (k) => {
-    const ram = k.config.ships.flatMap((s) => [s.primary, s.secondary]).find((a) => a?.type === 'buff' && a.ramDamage)!;
-    k.world!.ships[0].buff = { ab: ram as never, t: 9 };
+    k.world!.ships[0].buff = { ab: anAbility(k, 'buff', (a) => a.ramDamage) as never, t: 9 };
   },
   'a jump spooling up': (k) => {
-    const jump = k.config.ships.flatMap((s) => [s.primary, s.secondary]).find((a) => a?.type === 'teleport')! as {
-      spoolTime: number;
-    };
+    const jump = anAbility(k, 'teleport') as { spoolTime: number };
     k.world!.ships[0].spool = { ab: jump as never, t: jump.spoolTime / 2 };
   },
   'wreckage trailing fire and smoke': (k, first) => {
@@ -187,12 +224,7 @@ const FLICKERING: Record<string, (k: Game) => void> = {
   "a decoy's engine flames": (k) => {
     k.world!.useAbility(k.world!.ships[0], 'secondary');
   },
-  'the tip of a burning beam': (k) => {
-    const burner = k.config.ships
-      .flatMap((s) => [s.primary, s.secondary])
-      .find((a) => a?.type === 'channel' && a.damagePerSecond > 0);
-    k.world!.ships[0].channel = burner as NonNullable<typeof k.world>['ships'][0]['channel'];
-  },
+  'the tip of a burning beam': burnABeam,
   'the glow where a beam hits': (k) => {
     k.world!.emit({
       type: 'beam',
@@ -207,29 +239,28 @@ const FLICKERING: Record<string, (k: Game) => void> = {
     });
   },
   'lightning in a psionic storm': (k) => {
-    if (!k.world!.zones.length)
-      k.world!.zones.push({
-        id: 9998,
-        kind: 'zone',
-        look: 'storm',
-        owner: k.world!.ships[1],
-        x: 900,
-        y: 900,
-        vx: 0,
-        vy: 0,
-        radius: 200,
-        dps: 0,
-        damage: 0,
-        shredsShots: false,
-        t: 9,
-        duration: 9,
-        acc: {},
-        hit: {},
-        color: '#ffffff',
-        alive: true,
-      });
+    const w = k.world!;
+    if (!w.zones.length) fieldAt(w, w.ships[1], { x: 900, y: 900 }, 'storm', { radius: 200, color: '#ffffff' });
   },
 };
+
+/** Every size, place, turn and opacity in the arena. */
+function everyPoseIn(arena: Object3D): number[] {
+  const out: number[] = [];
+  arena.traverse((o) => {
+    const m = (o as unknown as { material?: { opacity?: number } }).material;
+    out.push(
+      ...o.scale.toArray(),
+      ...o.position.toArray(),
+      o.rotation.x,
+      o.rotation.y,
+      o.rotation.z,
+      Number(o.visible),
+      m?.opacity ?? 1,
+    );
+  });
+  return out;
+}
 
 for (const [name, start] of Object.entries(FLICKERING))
   test(`${name}: still in a paused picture`, async () => {
@@ -239,37 +270,19 @@ for (const [name, start] of Object.entries(FLICKERING))
     k.setRendering(true);
     k.startMatch({ ships: ['red_marlin', 'bastion_carrier'], humans: [true, true], seed: 3 });
     k.tick(1 / 60);
-    /** Every size, place, turn and opacity in the arena. */
-    const look = () => {
-      const out: number[] = [];
-      r.root.traverse((o) => {
-        const m = (o as unknown as { material?: { opacity?: number } }).material;
-        out.push(
-          ...o.scale.toArray(),
-          ...o.position.toArray(),
-          o.rotation.x,
-          o.rotation.y,
-          o.rotation.z,
-          Number(o.visible),
-          m?.opacity ?? 1,
-        );
-      });
-      return out;
-    };
     start(k);
-    play(k, 6, 60);
+    play(k, 6);
     start(k);
     // (Lightning strikes many times a second, but not every frame.)
     const storm = k.world!.zones.map((z) => r.views.get(z.id)!.obj),
       struck = () => storm.every((s) => s.children.length > 1);
-    for (let i = 0; i < 300 && !struck(); i++) k.tick(1 / 60);
-    assert.ok(struck(), 'no lightning struck');
+    playUntil(k, struck, 'lightning strikes', 300);
     k.togglePause();
     k.tick(1 / 60);
-    const first = look();
+    const first = everyPoseIn(r.root);
     for (let i = 0; i < 5; i++) {
       k.tick(1 / 60);
-      assert.deepEqual(look(), first);
+      assert.deepEqual(everyPoseIn(r.root), first);
     }
     assert.equal(k.state, 'paused');
   });
@@ -286,9 +299,9 @@ test('a sky whose picture arrives while the game is paused still fades in', asyn
   // What it hides, how bright it is, and how bright the stars that light it are.
   const look = () => [material.opacity, material.color.r, sky.clusterMaterial.uniforms.light.value as number];
   assert.equal(look()[2], 0, 'its stars are not there before it');
-  play(k, 18, 60);
+  play(k, 18);
   const half = look();
-  play(k, 42, 60);
+  play(k, 42);
   const whole = look();
   for (const [i, full] of [0.8, 1, 1].entries()) {
     near(half[i], full / 2, 0.05, 'half way through');

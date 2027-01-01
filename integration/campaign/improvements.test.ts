@@ -2,8 +2,8 @@
 // In the real game (integration/support/campaign-game.ts). Its rules: unit/src/campaign/. Drawing, layout and clicks: e2e/campaign/campaign.spec.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { openGame } from '../support/bare-game.ts';
-import { arkAt, campaign, leechBeaten, onScreen, setOut } from '../support/campaign-game.ts';
+import type { BareGame } from '../support/bare-game.ts';
+import { arkAt, campaign, leechBeaten, onNewMap, onScreen } from '../support/campaign-game.ts';
 
 test('an improvement to choose opens with the map', async () => {
   const { p } = await leechBeaten();
@@ -194,10 +194,13 @@ test('a signature says whose it is, to a screen reader too', async () => {
   p.assertSays('announcer', 'Proximity fuses, only for the Chrome Raider: Blast Shells');
 });
 
+/** Whether the button of this improvement has a drawing for its icon. */
+const hasDrawing = (p: BareGame, improvement: string) => p.html(`id="improve-${improvement}"`).includes('<svg');
+
 test('a signature has the picture of its ship for an icon, not a drawing as other improvements have', async () => {
   const { p } = await signatureOffered();
-  assert.ok(!p.html('id="improve-signature:chrome_raider"').includes('<svg'));
-  assert.ok(p.html('id="improve-engine"').includes('<svg'));
+  assert.ok(!hasDrawing(p, 'signature:chrome_raider'));
+  assert.ok(hasDrawing(p, 'engine'));
 });
 
 test('a signature is offered to no blueprint but its own', async () => {
@@ -215,10 +218,8 @@ test('the card of a ship shows its signature', async () => {
 });
 
 test("why a great ship can't have a graft is told by the battery that it has in the campaign", async () => {
-  const p = await openGame({ tweaks: { 'config/ships/nova_ascendant.json': { secondary: { energyCost: 46 } } } }); // (a Dawnstar's holds 40, and 52 in the campaign)
-  p.game.setMode('campaign');
-  setOut(p.game, 3);
-  const c = p.game.campaign.run!;
+  const tweaks = { 'config/ships/nova_ascendant.json': { secondary: { energyCost: 46 } } }; // (a Dawnstar's holds 40, and 52 in the campaign)
+  const { p, c } = await onNewMap(3, { tweaks });
   c.state.blueprints.push('dawnstar_battleship');
   c.state.improved = { dawnstar_battleship: ['signature:dawnstar_battleship'] };
   c.state.offers = [['graft:nova_ascendant', 'engine']];
@@ -259,9 +260,13 @@ test('a graft says whose special it is, what that does and the room that it take
   );
 });
 
+/** Whether the element with this id has the stats of a ship to show. */
+const showsStatsOf = (p: BareGame, id: string, ship: string) =>
+  p.html(`id="${id}"`).includes(`data-tip-ship="${ship}"`);
+
 test('the card of a graft shows what the ship that it comes from does', async () => {
   const { p } = await graftOffered();
-  assert.ok(p.html('id="improve-graft:nova_ascendant"').includes('data-tip-ship="nova_ascendant"'));
+  assert.ok(showsStatsOf(p, 'improve-graft:nova_ascendant', 'nova_ascendant'));
 });
 
 test('a screen reader hears whose special a graft is', async () => {
@@ -309,12 +314,13 @@ test('a graft still counts while the ship that it came from is not there', async
   p.assertSays('improve-ships', 'Starwing Brawler', 'Has a graft already');
 });
 
+/** Whether something in the element with this id has this tip. */
+const hasTip = (p: BareGame, id: string, tip: string) => p.html(`id="${id}"`).includes(`title="${tip}"`);
+
 test('the card of a ship shows its graft, and where that is from', async () => {
   const { p } = await raiderGraftGiven();
   p.assertSays('fleet', 'Jump Drive');
-  assert.ok(
-    p.html('id="fleet"').includes('title="Jump Drive, a graft from the Chrome Raider: In place of its own special"'),
-  );
+  assert.ok(hasTip(p, 'fleet', 'Jump Drive, a graft from the Chrome Raider: In place of its own special'));
 });
 
 test("a ship with a graft is described as flying with the other's special", async () => {

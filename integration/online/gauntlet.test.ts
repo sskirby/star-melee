@@ -3,6 +3,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, words, type BareGame } from '../support/bare-game.ts';
 import { browser, meet, Room } from '../../unit/src/online/room.ts';
+import { resume } from '../../unit/src/online/online-room.ts';
+import { replayShows } from '../support/scene-game.ts';
+import { filled } from './screens.set-up.ts';
 import type { NetLink } from '../../src/online/net.ts';
 import type { FakeGame } from '../../unit/src/online/fakes/game.ts';
 import type { OnlineGame } from '../../src/online/online-game.ts';
@@ -48,15 +51,12 @@ test('there are still no markers on the result of a run that was ended with a co
   const p = await drawnWithWingman(),
     { game } = p;
   finish(game, 0, 0, 9, 9);
-  for (let i = 0; game.state === 'playing' && i < 60; i++) game.tick(1 / 60);
+  p.tickUntil(() => game.state !== 'playing', 60);
   assert.equal(game.state, 'over');
   assert.deepEqual(markers(p), [0, 0]);
 });
 
 // ---------------------------------------------------------------- what each of them sees and presses
-
-/** Whether this button shows the bar that fills as it is held. */
-const filled = (p: BareGame, id: string): boolean => p.html(`id="${id}"`).includes('linear-gradient');
 
 /** The real game hosts, or has joined. */
 async function seated(seat: 'host' | 'guest') {
@@ -73,26 +73,26 @@ const columns = (p: BareGame) =>
     .all('data-player')
     .filter((html) => html.includes('data-offer'))
     .map(words);
-const offers = (p: BareGame, i: number) => [0, 1, 2].flatMap((k) => p.all(`data-offer="${i}.${k}"`));
+/** Which of player `i`'s three offers are greyed out. */
+const greyedOut = (p: BareGame, i: number) => [0, 1, 2].map((k) => p.disabled(`data-offer="${i}.${k}"`));
 
-test("the start rings close in on the two players' ships, not on the computers'", async () => {
-  for (const seat of ['host', 'guest'] as const) {
+/** Which ships a start ring is closing in on. */
+const highlighted = (game: BareGame['game']) => game.world!.ships.map((s) => !!game.renderer.shipView(s.id)!.highlight);
+/** Which ships have a start ring that shows. */
+const ringed = (game: BareGame['game']) =>
+  game.world!.ships.map((s) => !!game.renderer.shipView(s.id)!.highlight?.mesh.visible);
+
+for (const seat of ['host', 'guest'] as const)
+  test(`the start rings close in on the two players' ships, not on the computers', as the ${seat} sees them`, async () => {
     const {
       p: { game },
       r,
     } = await seated(seat);
     game.setRendering(true);
     fighting(r);
-    assert.deepEqual(
-      game.world!.ships.map((s) => !!game.renderer.shipView(s.id)!.highlight),
-      [true, true, false, false],
-      seat,
-    );
-  }
-});
+    assert.deepEqual(highlighted(game), [true, true, false, false]);
+  });
 
-const ringed = (game: BareGame['game']) =>
-  game.world!.ships.map((s) => !!game.renderer.shipView(s.id)!.highlight?.mesh.visible);
 /** Win this fight and begin the next. */
 function nextFight(host: OnlineGame, play: (frames: number) => void, pick: () => void) {
   const until = (state: string) => {
@@ -105,38 +105,49 @@ function nextFight(host: OnlineGame, play: (frames: number) => void, pick: () =>
   until('playing');
   play(12);
 }
+/**
+ * The real game in the `seat` has lost the other player in the first fight of a run, drawn, and is 12 frames into
+ * the second, where the computer flies their ship.
+ */
+async function secondFightWithWingman(seat: 'host' | 'guest') {
+  const { p, r } = await seated(seat),
+    { game } = p;
+  game.setRendering(true);
+  fighting(r);
+  (seat === 'host' ? r.hostLink : r.guestLink).drop();
+  game.online!.gauntlet.carryOn();
+  nextFight(
+    game,
+    (n) => p.tick(n),
+    () => game.coop.choose(game.online!.me, 0),
+  );
+  return { p, game };
+}
+/** The fight ends, and its replay plays from the start. */
+async function watchReplay(p: BareGame) {
+  const { game } = p;
+  finish(game);
+  p.tickUntil(() => game.state === 'over', 400);
+  assert.equal(game.online!.gauntlet.wingman, null);
+  game.rewatch.watch();
+  await replayShows(game);
+  p.tick(2);
+  assert.ok(game.overlay === 'replay' && game.world!.time < 1);
+}
 
 // (Grouped: drawing the fights takes over a second, and the replay needs the run that was flown.)
-for (const seat of ['host', 'guest'] as const)
-  test(`no start ring closes in on the ship that the computer flies for the gone ${seat === 'host' ? 'guest' : 'host'}`, async () => {
-    const { p, r } = await seated(seat),
-      { game } = p;
-    game.setRendering(true);
-    fighting(r);
-    (seat === 'host' ? r.hostLink : r.guestLink).drop();
-    game.online!.gauntlet.carryOn();
-    nextFight(
-      game,
-      (n) => p.tick(n),
-      () => game.coop.choose(game.online!.me, 0),
-    );
-    assert.deepEqual(ringed(game), seat === 'host' ? [true, false, false, false] : [false, true, false, false]);
-    if (seat === 'guest') return;
-    // Nor in the replay, with the room open for someone else by then.
-    finish(game);
-    p.tickUntil(() => game.state === 'over', 400);
-    assert.equal(game.online!.gauntlet.wingman, null);
-    game.rewatch.watch();
-    for (let i = 0; i < 400 && game.overlay !== 'replay'; i++) {
-      p.tick(1);
-      await new Promise((done) => {
-        setImmediate(done);
-      });
-    }
-    p.tick(2);
-    assert.ok(game.overlay === 'replay' && game.world!.time < 1);
-    assert.deepEqual(ringed(game), [true, false, false, false]);
-  });
+test('no start ring closes in on the ship that the computer flies for the gone guest', async () => {
+  const { p, game } = await secondFightWithWingman('host');
+  assert.deepEqual(ringed(game), [true, false, false, false]);
+  // Nor in the replay, with the room open for someone else by then.
+  await watchReplay(p);
+  assert.deepEqual(ringed(game), [true, false, false, false]);
+});
+
+test('no start ring closes in on the ship that the computer flies for the gone host', async () => {
+  const { game } = await secondFightWithWingman('guest');
+  assert.deepEqual(ringed(game), [false, true, false, false]);
+});
 
 // (Someone who watches hears that the computer flies only after the fight has come. Grouped, as drawing is slow.)
 test('a spectator sees no start ring on the computer wingman, and sees it again once the guest is back', async () => {
@@ -158,7 +169,7 @@ test('a spectator sees no start ring on the computer wingman, and sees it again 
     [game.state, game.fightNames[1], ringed(game)],
     ['playing', 'Computer wingman', [true, false, false, false]],
   );
-  (await backAgain(r)).online!.hostTicks!.request = 'resume';
+  resume(await backAgain(r));
   r.settle();
   nextFight(
     host,
@@ -212,9 +223,8 @@ for (const [me, seat] of (['host', 'guest'] as const).entries()) {
     const { p } = await choosing();
     assert.match(columns(p)[me], /\(you\)/);
     assert.match(columns(p)[them], /^Ann ?Choosing/);
-    assert.ok(
-      offers(p, them).every((o) => o.includes('disabled=""')) && offers(p, me).every((o) => !o.includes('disabled=""')),
-    );
+    assert.deepEqual(greyedOut(p, them), [true, true, true]);
+    assert.deepEqual(greyedOut(p, me), [false, false, false]);
     assert.equal(p.text('btn-between-quit'), 'Leave online game (hold Esc)');
   });
 
@@ -252,7 +262,7 @@ for (const [me, seat] of (['host', 'guest'] as const).entries()) {
       [1, 1],
     );
     assert.ok(columns(p)[me].includes('Ready'), columns(p)[me]);
-    assert.ok(p.text('announcer').includes('picked'), p.text('announcer'));
+    p.assertSays('announcer', 'picked');
   });
 
   test(`the ${seat} sees that the other has picked`, async () => {
@@ -306,7 +316,7 @@ test('the host of a run whose guest is lost in a fight is offered to carry on or
     p.text('net-wait'),
     'Ann lost connection. Waiting for them to come back...Carry on with a computer wingman (Enter)End the run (hold Esc)',
   );
-  assert.ok(p.text('announcer').includes('Ann lost connection'), p.text('announcer'));
+  p.assertSays('announcer', 'Ann lost connection');
 });
 
 test('Enter has the computer fly on for a lost guest', async () => {
@@ -357,12 +367,7 @@ async function leftBetween() {
 
 test('a host whose guest left between two fights is offered to carry on or to end the run', async () => {
   const { p } = await leftBetween();
-  assert.ok(
-    p
-      .text('gauntlet-between')
-      .includes('Ann left the game.Carry on with a computer wingman (Enter)End the run (hold Esc)'),
-    p.text('gauntlet-between'),
-  );
+  p.assertSays('gauntlet-between', 'Ann left the game.Carry on with a computer wingman (Enter)End the run (hold Esc)');
 });
 
 /** The guest is lost between two fights, and may still come back. */
@@ -415,11 +420,14 @@ test('a tap of Esc does nothing to the wait between two fights', async () => {
   assert.deepEqual(where(p), ['between', 'gauntlet']);
 });
 
+/** Fail unless the bar of this held button is about half way across it. */
+const assertHalfFilled = (p: BareGame, id: string) => assert.match(p.html(`id="${id}"`), / (49|50|51)[.\d]*%/);
+
 test('Esc held fills the button that stops the wait', async () => {
   const { p } = await lostWhileChoosing();
   p.down('Escape');
   p.tick(30);
-  assert.match(p.html('id="btn-stop-waiting"'), / (49|50|51)[.\d]*%/);
+  assertHalfFilled(p, 'btn-stop-waiting');
 });
 
 for (const [how, hold] of [
@@ -540,23 +548,44 @@ test('Esc resumes a run played alone', async () => {
   assert.equal(game.state, 'playing');
 });
 
-test('a run played alone to its end says whose connection was lost, offers no rematch, and is left with Esc', async () => {
-  const { p, game } = await playsAlone();
+/** A run that a guest played alone, both ships now destroyed. */
+async function playedAloneToTheEnd() {
+  const lost = await playsAlone(),
+    { p, game } = lost;
   p.strike(0, 1);
   p.tickUntil(() => game.state === 'over', 400);
-  assert.ok(p.text('over').includes('Lost the connection to Ann.'), p.text('over'));
+  return lost;
+}
+
+test('the result of a run played alone says whose connection was lost', async () => {
+  const { p } = await playedAloneToTheEnd();
+  p.assertSays('over', 'Lost the connection to Ann.');
+});
+
+test('the result of a run played alone offers no rematch', async () => {
+  const { p } = await playedAloneToTheEnd();
   assert.ok(!p.shows('btn-carry-on') && !p.shows('btn-rematch'));
+});
+
+test('the result of a run played alone is left with Esc', async () => {
+  const { p, game } = await playedAloneToTheEnd();
   p.tick(70);
   p.press('Escape');
   assert.deepEqual([game.state, game.online], ['menu', null]);
 });
 
-test('in an online pause, Enter is for the button it highlights: it never leaves a host who only looks elsewhere', async () => {
+/** A guest's fight in which the host, who switched away, has been gone for a while: the game is paused. */
+async function hostLooksElsewhere() {
   const { p, r, other } = await seated('guest');
   fighting(r);
-  (other as FakeGame).hide();
+  other.hide();
   r.settle();
   p.tick(200);
+  return p;
+}
+
+test('in an online pause, Enter is for the button it highlights: it never leaves a host who only looks elsewhere', async () => {
+  const p = await hostLooksElsewhere();
   assert.equal(p.text('btn-carry-on'), 'Carry on with a computer wingman', 'the button is there, without the key');
   p.press('Enter');
   p.press('KeyS');
@@ -564,44 +593,61 @@ test('in an online pause, Enter is for the button it highlights: it never leaves
   assert.deepEqual([p.game.online!.gauntlet.alone, p.game.onlinePaused], [false, true]);
   p.press('Enter');
   assert.deepEqual([p.game.state, p.game.online], ['menu', null], 'that was "Leave online game"');
-
-  const q = await seated('host');
-  fighting(q.r);
-  q.p.press('Escape');
-  q.r.run(20);
-  q.r.hostLink.drop();
-  q.p.tick(80);
-  q.p.press('KeyS');
-  q.p.press('Enter');
-  assert.deepEqual([q.p.game.state, q.p.game.online], ['menu', null]);
 });
 
-test('an Enter pressed just as carrying on is offered does nothing', async () => {
-  for (const how of ['quiet', 'lost'] as const) {
-    const { p, r } = await seated(how === 'quiet' ? 'guest' : 'host');
-    fighting(r);
-    if (how === 'quiet') {
-      r.hostLink.loses = () => true;
-      p.tickUntil(() => p.game.online!.gauntlet.mayCarryOn, 400);
-    } else r.hostLink.drop();
+test('in the pause of a host whose guest is lost, the keys can go to "Leave online game"', async () => {
+  const { p } = await pausedThenLost();
+  p.press('KeyS');
+  p.press('Enter');
+  assert.deepEqual([p.game.state, p.game.online], ['menu', null]);
+});
+
+/** The real game has just been offered to carry on with a computer: its host has gone quiet, or its guest is lost. */
+async function justOfferedToCarryOn(how: 'quiet' | 'lost') {
+  const { p, r } = await seated(how === 'quiet' ? 'guest' : 'host');
+  fighting(r);
+  if (how === 'quiet') {
+    r.hostLink.silence();
+    p.tickUntil(() => p.game.online!.gauntlet.mayCarryOn, 400);
+  } else r.hostLink.drop();
+  return p;
+}
+
+for (const [how, what] of [
+  ['quiet', 'to a guest whose host has gone quiet'],
+  ['lost', 'to a host whose guest is lost'],
+] as const) {
+  test(`an Enter pressed just as carrying on is offered ${what} does nothing`, async () => {
+    const p = await justOfferedToCarryOn(how);
     p.press('Enter');
     p.tick(2);
-    assert.equal(p.game.online!.gauntlet.covered, false, how);
+    assert.equal(p.game.online!.gauntlet.covered, false);
     p.tick(70);
     p.press('Enter');
     p.tick(2);
-    assert.equal(p.game.online!.gauntlet.covered, true, how);
-  }
-});
+    assert.equal(p.game.online!.gauntlet.covered, true);
+  });
+}
 
-test('a guest who flies on alone sees no cloaked computers in a pause, and keeps the run when the browser keeps the page', async () => {
+/** A guest who flies on alone, having lost their host, in a pause. */
+async function pausedFlyingOnAlone() {
   const { p, r } = await seated('guest'),
     { game } = p;
   fighting(r);
   r.guestLink.drop();
   game.online!.gauntlet.carryOn();
   game.togglePause();
-  assert.deepEqual([game.state, [...game.playersShips()]], ['paused', game.world!.ships.slice(0, 2).map((s) => s.id)]);
+  return game;
+}
+
+test('a guest who flies on alone sees no cloaked computers in a pause', async () => {
+  const game = await pausedFlyingOnAlone(),
+    players = game.world!.ships.slice(0, 2).map((s) => s.id);
+  assert.deepEqual([game.state, [...game.playersShips()]], ['paused', players]);
+});
+
+test('a guest who flies on alone keeps the run when the browser keeps the page', async () => {
+  const game = await pausedFlyingOnAlone();
   game.pageClosing(true);
   assert.deepEqual([game.state, !!game.coop.run, game.online!.gauntlet.alone], ['paused', true, true]);
 });

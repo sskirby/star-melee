@@ -2,8 +2,21 @@
 // none in reserve: one that the crew flies (src/match/modes/campaign.ts), in the real game (integration/support/bare-game.ts).
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
-import { setOut } from '../support/campaign-game.ts';
-import { openGame, type BareGame } from '../support/bare-game.ts';
+import {
+  dealtGame,
+  fightTheFlagship,
+  gotOut,
+  holdFor,
+  KEPT,
+  makeRebel,
+  reopened,
+  theirSeats,
+  toTheEnd,
+} from '../support/campaign-game.ts';
+import type { BareGame } from '../support/bare-game.ts';
+import { destroy, unhurt } from '../../unit/src/sim/arena.ts';
+import { atStep } from '../../unit/src/online/steps.set-up.ts';
+import { arkAt } from '../../unit/src/campaign/ark.set-up.ts';
 import { AIPilot } from '../../src/ai/ai.ts';
 import { Replay } from '../../src/replay/replay.ts';
 import { saveWorld } from '../../src/sim/netstate.ts';
@@ -15,20 +28,13 @@ import { equip, wellEquipped } from '../../unit/src/campaign/equipped.ts';
 
 const SHIPS = ['starwing_brawler', 'chrome_raider', 'iron_swarm', 'kharr_raptor'];
 
-/** A new campaign as it is kept, once it has been dealt out: each test that follows goes on with it, which is quicker. */
-let dealt: string | undefined;
-
 /** On the map, with this many ships. */
 async function onMap({
   fleet = 3,
   who = 'two' as 'one' | 'two' | 'crew',
   countdown = false,
 } = {}): Promise<{ p: BareGame; c: Campaign }> {
-  const p = await openGame({ countdown, saved: dealt ? { 'starMelee.campaign': dealt } : {} });
-  p.game.setMode('campaign');
-  if (dealt) p.game.startMatch();
-  else setOut(p.game);
-  dealt ??= localStorage.getItem('starMelee.campaign')!;
+  const p = await dealtGame({ countdown });
   const c = wellEquipped(p.game.campaign.run!);
   c.state.fleet = SHIPS.slice(0, fleet).map((id) => ({ id, crew: c.builtOf(id).crew }));
   p.game.campaign.setWhoFlies(who);
@@ -38,12 +44,10 @@ async function onMap({
 /** In the battle with the flagship, in which nobody is hurt but by the test. */
 async function battle(options?: Parameters<typeof onMap>[0]) {
   const { p, c } = await onMap(options);
-  c.state.ark = { ...c.state.flagship };
   c.state.escorts.length = 2;
-  p.game.campaign.onMap((x) => x.attackFlagship());
+  const world = fightTheFlagship(p, c, options?.who === 'crew');
   p.game.startsIn = 0;
-  const world = p.game.world!;
-  for (const s of world.ships) s.invuln = 999;
+  unhurt(world.ships);
   p.tick();
   return {
     p,
@@ -53,22 +57,30 @@ async function battle(options?: Parameters<typeof onMap>[0]) {
       p.game.controllers.map((x) => ('human' in x ? `P${x.human + 1}` : 'ai' in x ? 'crew' : '-')).slice(0, 3),
   };
 }
-const lose = (world: Fight, seat: number) => {
-  Object.assign(world.ships[seat], { invuln: 0, shield: 0 });
-  world.damageShip(world.ships[seat], 9999);
-};
-/** All computer pilots are in danger, or none is. Returns what undoes it. */
-const danger = (on: () => boolean) => {
-  const update = AIPilot.prototype.update;
-  AIPilot.prototype.update = function (this: AIPilot) {
+/** Player 1, flying alone, loses their ship, and is to get the third: the second has less crew. */
+function loseShipForTheThird(world: Fight): void {
+  world.ships[1].crew = 1;
+  destroy(world, world.ships[0]);
+}
+/** For the rest of the test, every computer pilot is in danger, or none is, whatever it sees. */
+function decreeDanger(t: TestContext, decree: { inDanger: boolean }): void {
+  const { update } = AIPilot.prototype;
+  t.mock.method(AIPilot.prototype, 'update', function (this: AIPilot) {
     const keys = update.call(this);
-    this.inDanger = on();
+    this.inDanger = decree.inDanger;
     return keys;
-  };
+  });
+}
+/** Every computer pilot is in danger, until the returned `safe` is called. */
+function allInDanger(t: TestContext): () => void {
+  const decree = { inDanger: true };
+  decreeDanger(t, decree);
   return () => {
-    AIPilot.prototype.update = update;
+    decree.inDanger = false;
   };
-};
+}
+/** No computer pilot is in danger. */
+const noneInDanger = (t: TestContext) => decreeDanger(t, { inDanger: false });
 
 /** On the map with four ships, one player flying. `ships` are the four as the fleet has them. */
 async function oneFlies() {
@@ -194,9 +206,7 @@ test('each of two players has keys of their own', async () => {
   const [one, two] = world.ships,
     before = [one.angle, two.angle],
     [, keys] = p.game.config.controls.players;
-  p.down(keys.left);
-  p.tick(10);
-  p.up(keys.left);
+  holdFor(p, keys.left, 10);
   assert.equal(one.angle, before[0]);
   assert.notEqual(two.angle, before[1]);
 });
@@ -228,8 +238,7 @@ for (const [who, ours, what] of [
     equip(c, {});
     p.game.render();
     assert.equal((p.text('fleet').match(/Reserve/g) ?? []).length, 3 - ours);
-    c.state.ark = { ...c.state.flagship };
-    p.game.campaign.onMap((x) => x.attackFlagship());
+    fightTheFlagship(p, c, who === 'crew');
     assert.equal(ourShips(p), ours);
   });
 }
@@ -238,10 +247,9 @@ for (const [who, ours, what] of [
 async function loadedAgain() {
   const { p, c } = await onMap({ who: 'two' });
   equip(c, {});
-  c.state.ark = { ...c.state.flagship };
-  p.game.campaign.onMap((x) => x.attackFlagship());
+  fightTheFlagship(p, c);
   assert.equal(ourShips(p), 2);
-  const again = await openGame({ saved: { ['starMelee.campaign']: localStorage.getItem('starMelee.campaign')! } });
+  const again = await reopened();
   again.game.setMode('campaign');
   again.game.startMatch();
   return again;
@@ -269,7 +277,7 @@ test('a battle that two are in is the same after the page is loaded again', asyn
 test('a change to one flying is kept at once', async () => {
   const p = await backOnMap();
   p.game.campaign.setWhoFlies('one');
-  assert.ok(!localStorage.getItem('starMelee.campaign')!.includes('"pilots"'));
+  assert.ok(!localStorage.getItem(KEPT)!.includes('"pilots"'));
   assert.equal(p.game.campaign.run!.launches, 1);
 });
 
@@ -283,7 +291,7 @@ test('a battle that the crew flies for two has only the launch bays of the ark',
 
 test('who loses a ship gets the next of the reserve, as ever', async () => {
   const { p, world, flown } = await battle({ fleet: 4 });
-  lose(world, 1);
+  p.strike(1);
   p.tickUntil(() => world.ships[1].alive, 60 * 20);
   assert.equal(world.ships[1].cfg.id, 'kharr_raptor');
   assert.deepEqual([flown(), p.game.campaign.takeOvers], [['P1', 'P2', 'crew'], []]);
@@ -296,17 +304,11 @@ for (const who of ['one', 'two'] as const) {
 
   /** The player's ship has just been lost, with none in reserve. The crew's ships are in danger until `safe` is called. */
   const shipLost = async (t: TestContext) => {
-    let inDanger = true;
-    t.after(danger(() => inDanger));
-    const s = await battle({ who, countdown: true });
-    if (who === 'one') s.world.ships[1].crew = 1; // (the other of the crew's has more)
-    lose(s.world, lost);
-    return {
-      ...s,
-      safe: () => {
-        inDanger = false;
-      },
-    };
+    const safe = allInDanger(t),
+      s = await battle({ who, countdown: true });
+    if (who === 'one') loseShipForTheThird(s.world);
+    else s.p.strike(lost);
+    return { ...s, safe };
   };
   /** The player has seen it blow up, and been told which ship they get. */
   const waiting = async (t: TestContext) => {
@@ -370,9 +372,7 @@ for (const who of ['one', 'two'] as const) {
       ship = world.ships[2],
       { left, primary } = p.game.config.controls.players[lost],
       { angle } = ship;
-    p.down(left);
-    p.tick(10);
-    p.up(left);
+    holdFor(p, left, 10);
     assert.notEqual(ship.angle, angle);
     assert.match(p.text('hud'), new RegExp(`P${lost + 1} ?Iron Swarm`));
     const label = p.text('hud').split('Iron Swarm')[1];
@@ -387,9 +387,9 @@ for (const who of ['one', 'two'] as const) {
 }
 
 test('a ship that never gets out of danger is handed over all the same', async (t) => {
-  t.after(danger(() => true));
-  const { p, world, flown } = await battle();
-  lose(world, 1);
+  allInDanger(t);
+  const { p, flown } = await battle();
+  p.strike(1);
   p.tick(60 * 7);
   assert.equal(flown()[2], 'crew');
   p.tick(60);
@@ -398,29 +398,22 @@ test('a ship that never gets out of danger is handed over all the same', async (
 
 /** A lone player waits for a ship of the crew's, which is then lost too. The crew's are in danger until `safe` is called. */
 async function nextShipLost(t: TestContext) {
-  let inDanger = true;
-  t.after(danger(() => inDanger));
-  const s = await battle({ who: 'one' });
-  s.world.ships[1].crew = 1;
-  lose(s.world, 0);
+  const safe = allInDanger(t),
+    s = await battle({ who: 'one' });
+  loseShipForTheThird(s.world);
   s.p.tick(120);
   s.p.assertSays('taking-over', 'Iron Swarm');
-  lose(s.world, 2);
+  s.p.strike(2);
   s.p.tick(2);
-  return {
-    ...s,
-    safe: () => {
-      inDanger = false;
-    },
-  };
+  return { ...s, safe };
 }
 /** Player 2 has lost their ship, and half a second later player 1, with one of the crew's left. */
 async function bothLost(t: TestContext) {
-  t.after(danger(() => false));
+  noneInDanger(t);
   const s = await battle();
-  lose(s.world, 1);
+  s.p.strike(1);
   s.p.tick(30);
-  lose(s.world, 0);
+  s.p.strike(0);
   s.p.tick(150);
   return s;
 }
@@ -444,26 +437,25 @@ test('of two players who wait for a ship, the one who lost theirs first comes fi
 });
 
 test('nobody takes over anything if the crew flies', async (t) => {
-  t.after(danger(() => false));
-  const { p, world, flown } = await battle({ who: 'crew' });
-  lose(world, 0);
+  noneInDanger(t);
+  const { p, flown } = await battle({ who: 'crew' });
+  p.strike(0);
   p.tick(300);
   assert.deepEqual(flown(), ['crew', 'crew', 'crew']);
 });
 
 test('a player whose ship got away takes over nothing', async (t) => {
-  t.after(danger(() => false));
+  noneInDanger(t);
   const { p, world, flown } = await battle();
-  Object.assign(world.ships[1], { alive: false, left: true });
+  gotOut(world.ships[1]);
   p.tick(300);
   assert.deepEqual(flown(), ['P1', 'P2', 'crew']);
 });
 
 test("of two players who lose their ships at once, only one takes over the last of the crew's", async (t) => {
-  t.after(danger(() => true));
-  const { p, world } = await battle();
-  lose(world, 0);
-  lose(world, 1);
+  allInDanger(t);
+  const { p } = await battle();
+  p.strike(0, 1);
   p.tick(300);
   assert.deepEqual(
     p.game.campaign.takeOvers.map((o) => o.seat),
@@ -472,85 +464,76 @@ test("of two players who lose their ships at once, only one takes over the last 
 });
 
 test("nobody takes over a rebel's ship", async (t) => {
-  t.after(danger(() => false));
+  noneInDanger(t);
   const { p, world, flown } = await battle();
-  Object.assign(world.seats[2], { joins: true });
-  lose(world, 1);
+  makeRebel(world, 2);
+  p.strike(1);
   p.tick(300);
   assert.deepEqual(flown(), ['P1', 'P2', 'crew']);
 });
 
-test('the ark helps the ship that the player is about to get, before anybody says so', async () => {
-  const { p, world } = await battle({ who: 'one' });
-  world.ships[1].crew = 1;
-  lose(world, 0);
-  p.tick(5);
+/** The player calls the ark, and asks for a repair crate. */
+function sendForCrate(p: BareGame): void {
   p.game.campaign.askArk();
   p.game.campaign.callArk('crate');
+}
+/** Fail unless the crate that the ark sent came down by the third ship, not the second. */
+function assertCrateByTheThird(world: Fight): void {
+  const [crate] = world.powerUps.filter((u) => u.sent),
+    away = (i: number) => world.arena.distance(world.ships[i], crate);
+  assert.ok(away(2) < away(1) && away(2) < 300);
+}
+
+test('the ark helps the ship that the player is about to get, before anybody says so', async () => {
+  const { p, world } = await battle({ who: 'one' });
+  loseShipForTheThird(world);
+  p.tick(5);
+  sendForCrate(p);
   assert.equal(p.game.recording!.calls[0].seat, 2);
 });
 
 test('the ark helps the ship that the player flies now', async (t) => {
-  t.after(danger(() => false));
+  noneInDanger(t);
   const { p, world } = await battle({ who: 'one' });
-  world.ships[1].crew = 1;
-  lose(world, 0);
+  loseShipForTheThird(world);
   p.tickUntil(() => p.game.playersHere()[0] === 2, 300);
   p.tick(5);
-  p.game.campaign.askArk();
-  p.game.campaign.callArk('crate');
-  const [crate] = world.powerUps.filter((u) => u.sent),
-    away = (i: number) => world.arena.distance(world.ships[i], crate);
-  assert.ok(away(2) < away(1) && away(2) < 300);
+  sendForCrate(p);
+  assertCrateByTheThird(world);
 });
+
+/** The recording of a battle in which the test itself shot player 1 down after the first frame: the replay is given the same blow, there. */
+function replayWithTheBlow(recording: ConstructorParameters<typeof Replay>[0]): Replay {
+  const replay = new Replay(recording);
+  atStep(replay.world, Math.round(1 / 60 / replay.world.dt), loseShipForTheThird);
+  unhurt(replay.world.ships);
+  return replay;
+}
+const asSaved = (world: Fight) => JSON.stringify(saveWorld(world));
 
 test('a replay of a battle with a take-over goes as the battle did, also after a jump back', async () => {
   const { p, world } = await battle({ who: 'one' }),
     { left, thrust, primary } = p.game.config.controls.players[0];
-  const blow = (w: Fight) => {
-    w.ships[1].crew = 1;
-    lose(w, 0);
-  };
-  blow(world);
-  // (The blow is the test's own: the same one, before the same step.)
-  const blows = (r: Replay) => {
-    const step = r.world.step.bind(r.world);
-    r.world.step = (keys) => {
-      if (Math.round(r.world.time * 60) === 1) blow(r.world);
-      step(keys);
-    };
-    for (const s of r.world.ships) s.invuln = 999;
-  };
+  loseShipForTheThird(world);
   p.tickUntil(() => p.game.playersHere()[0] === 2, 600);
-  p.game.campaign.askArk();
-  p.game.campaign.callArk('crate'); // (for the ship that they fly now)
-  for (const key of [left, thrust, primary]) {
-    p.down(key);
-    p.tick(40);
-    p.up(key);
-  }
+  sendForCrate(p); // (for the ship that they fly now)
+  for (const key of [left, thrust, primary]) holdFor(p, key, 40);
   p.tick(120);
-  const recording = p.game.recording!,
-    ended = JSON.stringify(saveWorld(world)),
-    replay = new Replay(recording);
-  blows(replay);
-  while (!replay.over) replay.advance();
-  assert.equal(JSON.stringify(saveWorld(replay.world)), ended);
+  const ended = asSaved(world),
+    replay = replayWithTheBlow(p.game.recording!);
+  assert.equal(asSaved(toTheEnd(replay)), ended);
   replay.seek(0.5);
-  while (!replay.over) replay.advance();
-  assert.equal(JSON.stringify(saveWorld(replay.world)), ended);
+  assert.equal(asSaved(toTheEnd(replay)), ended);
 });
 
 /** The start of the replay of a battle in which player 1 lost their ship, took over the third, and later won. `names`: what each ship's player is called now. */
 async function replayOfTakeOver() {
   const { p, world } = await battle({ who: 'one' }),
     names = () => [0, 1, 2].map((i) => p.game.playerName(i));
-  world.ships[1].crew = 1;
-  lose(world, 0);
+  loseShipForTheThird(world);
   p.tickUntil(() => p.game.playersHere()[0] === 2, 600);
   p.tick(300);
-  const { length } = p.game.controllers;
-  p.strike(...Array.from({ length }, (_, i) => i).slice(3));
+  p.strike(...theirSeats(p));
   p.tickUntil(() => p.game.state === 'over', 600);
   assert.deepEqual(names(), AFTER);
   p.game.rewatch.watch();
@@ -590,9 +573,9 @@ test('after a replay left before a take-over, the result is as it was', async ()
 
 /** Player 1 has lost their ship, and has taken over the third. */
 async function otherSeats(t: TestContext) {
-  t.after(danger(() => false));
+  noneInDanger(t);
   const s = await battle();
-  lose(s.world, 0);
+  s.p.strike(0);
   s.p.tickUntil(() => s.flown()[2] === 'P1', 600);
   return { ...s, game: s.p.game };
 }
@@ -647,21 +630,13 @@ test('the pause screen names no third player after a take-over', async (t) => {
 
 /** A lone player has lost their ship, and the camera has gone on to the one that they will get, which is still in danger. */
 async function watchingNext(t: TestContext) {
-  let inDanger = true;
-  t.after(danger(() => inDanger));
-  const s = await battle({ who: 'one' }),
+  const safe = allInDanger(t),
+    s = await battle({ who: 'one' }),
     { renderer } = s.p.game;
-  s.world.ships[1].crew = 1;
   assert.equal(renderer.followed, 0);
-  lose(s.world, 0);
+  loseShipForTheThird(s.world);
   s.p.tick(120);
-  return {
-    ...s,
-    renderer,
-    safe: () => {
-      inDanger = false;
-    },
-  };
+  return { ...s, renderer, safe };
 }
 
 test("a lone player's camera goes on to the new ship", async (t) => {
@@ -690,16 +665,13 @@ test('the camera stays with the new ship if the drawing detail changes while the
 test('the ark helps the ship that a player is waiting for, also after the drawing detail changes', async (t) => {
   const { p, world } = await watchingNext(t);
   p.game.changeSetting('detail', 'low');
-  p.game.campaign.askArk();
-  p.game.campaign.callArk('crate');
-  const [crate] = world.powerUps.filter((u) => u.sent),
-    away = (i: number) => world.arena.distance(world.ships[i], crate);
-  assert.ok(away(2) < away(1) && away(2) < 300);
+  sendForCrate(p);
+  assertCrateByTheThird(world);
 });
 
 test('nobody takes over anything once the battle is decided', async (t) => {
   const { p, world, safe } = await watchingNext(t);
-  p.strike(...world.sides.flatMap((side, i) => (side ? [i] : [])));
+  p.strike(...theirSeats(p));
   p.tick(2);
   assert.ok(world.endTimer !== null);
   safe();
@@ -709,25 +681,13 @@ test('nobody takes over anything once the battle is decided', async (t) => {
 
 /** Player 2 has lost their ship and waits for one of the crew's. `holds` is what the sound is told to hold from here on. */
 async function aboutToTakeOver(t: TestContext) {
-  let inDanger = true;
-  t.after(danger(() => inDanger));
-  const s = await battle({ countdown: true }),
-    holds: boolean[] = [],
-    { sound } = s.p.game,
-    hold = sound.hold.bind(sound);
-  sound.hold = (on) => {
-    holds.push(on);
-    hold(on);
-  };
-  lose(s.world, 1);
+  const safe = allInDanger(t),
+    s = await battle({ countdown: true }),
+    { mock } = t.mock.method(s.p.game.sound, 'hold'),
+    holds = () => mock.calls.map((call) => call.arguments[0]);
+  s.p.strike(1);
   s.p.tick(120);
-  return {
-    ...s,
-    holds,
-    safe: () => {
-      inDanger = false;
-    },
-  };
+  return { ...s, holds, safe };
 }
 /** The ship got out of danger during a slow frame. */
 async function slowFrame(t: TestContext) {
@@ -747,7 +707,7 @@ test('a screen reader hears which ship a player takes over', async (t) => {
 test('a slow frame ends where the countdown of a take-over begins, with the sound held', async (t) => {
   const { world, flown, holds, time } = await slowFrame(t);
   assert.ok(flown()[2] === 'P2' && world.time - time < 0.05);
-  assert.equal(holds.at(-1), true);
+  assert.equal(holds().at(-1), true);
 });
 
 test('a new fight knows nothing of the take-over in the last', async (t) => {
@@ -756,11 +716,9 @@ test('a new fight knows nothing of the take-over in the last', async (t) => {
   assert.deepEqual(p.game.campaign.takeOvers, []);
 });
 
-test('between two rounds of a quest nobody has lost a ship, and player 2 keeps theirs', async () => {
-  const { p, c } = await onMap(),
-    { fleet } = c.state,
-    all = [...fleet],
-    at = { ...c.state.ark };
+/** The second round of a tournament is up where the ark is, with nothing else there. */
+function secondRoundHere(c: Campaign) {
+  const at = { ...c.state.ark };
   Object.assign(c.state, {
     terrain: [],
     places: c.state.places.filter((x) => x.row !== at.row || x.col !== at.col),
@@ -768,9 +726,16 @@ test('between two rounds of a quest nobody has lost a ship, and player 2 keeps t
   });
   const [q] = c.state.quests!;
   q.guards = c.drawGuards(guardsNow(c, q), 5);
+  return q;
+}
+
+test('between two rounds of a quest nobody has lost a ship, and player 2 keeps theirs', async () => {
+  const { p, c } = await onMap(),
+    all = [...c.state.fleet],
+    q = secondRoundHere(c);
   p.game.campaign.onMap((x) => x.fightFor(q));
   assert.deepEqual([p.game.state, p.game.playersHere()], ['playing', [0]], "one ship, which is player 1's");
-  p.destroy(...p.game.world!.sides.flatMap((side, i) => (side ? [i] : [])));
+  p.destroy(...theirSeats(p));
   assert.equal(q.won, 1);
   assert.ok(walkAway(c, q));
   assert.deepEqual(
@@ -782,10 +747,9 @@ test('between two rounds of a quest nobody has lost a ship, and player 2 keeps t
 test('player 2 keeps their ship when player 1 loses theirs', async () => {
   const { p, c } = await onMap(),
     [, raider, swarm] = c.state.fleet;
-  const planet = c.state.places.find((x) => c.kindOf(x).look === 'planet')!;
-  Object.assign(c.state, { ark: { row: planet.row, col: planet.col }, terrain: [] });
+  arkAt(c, c.state.places.find((x) => c.kindOf(x).look === 'planet')!).state.terrain = [];
   p.game.campaign.onMap((x) => x.act(0));
   assert.equal(p.game.state, 'playing');
-  p.destroy(0, ...p.game.world!.sides.flatMap((side, i) => (side ? [i] : [])));
+  p.destroy(0, ...theirSeats(p));
   assert.deepEqual(c.state.fleet, [swarm, raider]);
 });

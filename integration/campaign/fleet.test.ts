@@ -1,6 +1,6 @@
 // The fleet of a campaign on its map: building ships, their crews, their aces and what makes the ark better.
 // In the real game (integration/support/campaign-game.ts). Its rules: unit/src/campaign/. Drawing, layout and clicks: e2e/campaign/campaign.spec.ts.
-import { test } from 'node:test';
+import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { BareGame } from '../support/bare-game.ts';
 import type { Campaign } from '../../src/campaign/campaign.ts';
@@ -8,16 +8,21 @@ import { factionsOf, shipPick } from '../../src/campaign/factions.ts';
 import { picksText } from '../../src/campaign/campaign-words.ts';
 import { equip } from '../../unit/src/campaign/equipped.ts';
 import {
-  KEPT,
   arkAt,
   assertStarts,
   atTheLeech,
   campaign,
+  keptState,
   leechBeaten,
   lose,
   mapAfterTheWin,
+  theirSeats,
 } from '../support/campaign-game.ts';
+import { unhurt } from '../../unit/src/sim/arena.ts';
 
+/** Whether a button of the fleet, or of what has the id `within`, is called this, for a screen reader. */
+const isCalled = (p: BareGame, name: string, within = 'fleet'): boolean =>
+  p.html(`id="${within}"`).includes(`aria-label="${name}"`);
 /** The ships to build are listed. */
 async function buildList() {
   const { p, c } = await campaign();
@@ -48,11 +53,14 @@ test('a ship that is built joins the fleet', async () => {
   assert.equal(c.state.fleet.length, 4);
 });
 
+/** How many buttons of the map's panel do nothing just now. */
+const buttonsOff = (p: BareGame) => [...p.html('id="map-panel"').matchAll(/aria-disabled="true"/g)].length;
+
 test('without metal no ship on the list can be built', async () => {
   const { p, c } = await buildList();
   c.state.metal = 0;
   p.game.render();
-  assert.equal([...p.html('id="map-panel"').matchAll(/aria-disabled="true"/g)].length, c.state.blueprints.length);
+  assert.equal(buttonsOff(p), c.state.blueprints.length);
 });
 
 test('where the ark is short of crew, the list tells how many there are', async () => {
@@ -65,7 +73,7 @@ test('with no crew at all, the list tells what each ship takes in full, and it c
   const { p, c } = await buildList();
   holding(p, c, 500, 0);
   p.assertSays('map-panel', 'Iron Swarm 14 14 metal, 8 crew');
-  assert.ok(p.html('id="map-panel"').includes('aria-label="Build the Iron Swarm (hold)"'), 'a button for it');
+  assert.ok(isCalled(p, 'Build the Iron Swarm (hold)', 'map-panel'), 'a button for it');
 });
 
 test('once the docks are full, the list of ships to build says so', async () => {
@@ -79,26 +87,24 @@ test('the fleet shows all its docks taken', async () => {
   p.assertSays('fleet', '6 of 6 docks', 'Iron Swarm8 / 8 You', 'Reserve');
 });
 
-/** The ships to build are listed, with metal and crew for many. `press` holds a ship's button for some frames, `built` counts the new ships and `heard` the sounds of them. */
+/** The ships to build are listed, with metal and crew for many. `press` holds a ship's button for some frames, `built` counts the new ships and `sounds` the sounds of them. */
 async function readyToBuild() {
   const { p, c } = await campaign(),
     { game } = p,
-    built = () => c.state.fleet.length - 3,
-    heard = { sounds: 0 };
+    built = () => c.state.fleet.length - 3;
   Object.assign(c.state, { metal: 500, crew: 500 });
   game.dialogGrace = 0.2; // (left over from another screen)
   p.tick(20);
   game.campaign.showList('ships');
-  game.sound.built = () => {
-    heard.sounds++;
-  };
+  const sound = mock.method(game.sound, 'built', () => {}).mock,
+    sounds = () => sound.callCount();
   const press = (ship: string, frames: number) => {
     assert.ok(game.holdButton(`build ${ship}`));
     p.tick(frames);
     game.releaseButton(`build ${ship}`);
     p.tick(30);
   };
-  return { p, c, game, built, heard, press };
+  return { p, c, game, built, sounds, press };
 }
 /** Clicked, and held too briefly, so that nothing is built yet. */
 async function afterClicks() {
@@ -125,11 +131,14 @@ test('clicks and holds that are let go early build nothing', async () => {
   assert.equal(built(), 0);
 });
 
+/** How many buttons of the map's panel show a hold filling up. */
+const filling = (p: BareGame) => [...p.html('id="map-panel"').matchAll(/linear-gradient/g)].length;
+
 test('only the button that is held fills up', async () => {
   const { p, game } = await readyToBuild();
   game.holdButton('build iron_swarm');
   p.tick(30);
-  assert.equal([...p.html('id="map-panel"').matchAll(/linear-gradient/g)].length, 1);
+  assert.equal(filling(p), 1);
 });
 
 test('each new hold builds one ship, however long it is held', async () => {
@@ -143,12 +152,12 @@ test('each new hold builds one ship, however long it is held', async () => {
 test('a second finger takes the hold over to its own button, and what it builds is kept', async () => {
   const { built } = await threeBuilt();
   assert.equal(built(), 3);
-  assert.equal(JSON.parse(localStorage.getItem(KEPT)!).fleet.at(-1).id, 'iron_swarm');
+  assert.equal(keptState().fleet.at(-1)!.id, 'iron_swarm');
 });
 
 test('each ship that is built by a hold is heard once', async () => {
-  const { heard } = await threeBuilt();
-  assert.equal(heard.sounds, 3);
+  const { sounds } = await threeBuilt();
+  assert.equal(sounds(), 3);
 });
 
 test('closing the list stops a hold', async () => {
@@ -160,17 +169,15 @@ test('closing the list stops a hold', async () => {
   assert.deepEqual([game.campaign.list, built()], [null, 0]);
 });
 
+/** The names of the ships in the docks, as their tips give them. */
+const namesInDocks = (p: BareGame) => [...p.html('id="docks"').matchAll(/title="([^"]*)"/g)].map(([, name]) => name);
+
 test('the ships that are built are seen in the docks', async () => {
   const { p, game } = await readyToBuild();
   for (let i = 0; i < 3; i++) game.campaign.onMap((x) => x.build('iron_swarm'));
   game.campaign.showList(null);
   game.campaign.showList('ships');
-  const docks = p.html('id="docks"');
-  assert.deepEqual([...docks.matchAll(/title="([^"]*)"/g)].map(([, name]) => name).slice(3), [
-    'Iron Swarm',
-    'Iron Swarm',
-    'Iron Swarm',
-  ]);
+  assert.deepEqual(namesInDocks(p).slice(3), ['Iron Swarm', 'Iron Swarm', 'Iron Swarm']);
 });
 
 test("without the metal for a ship its button can't be held", async () => {
@@ -245,7 +252,7 @@ test('with nobody aboard the ark, the button that crews the fleet is off', async
   const { p, c } = await fleetShort();
   c.state.crew = 0;
   p.game.render();
-  assert.ok(p.html('id="map-crew-all"').includes('disabled=""'));
+  assert.ok(p.disabled('id="map-crew-all"'));
 });
 
 test('while a battle waits, there is no button to crew the fleet', async () => {
@@ -292,8 +299,7 @@ async function acesMade() {
   for (const s of c.state.fleet) s.wins = 2;
   arkAt(p, c, 'planet');
   p.game.campaign.onMap((x) => x.act(0));
-  const { sides } = p.game.world!;
-  lose(p, ...sides.flatMap((side, i) => (side ? [i] : [])));
+  lose(p, ...theirSeats(p));
   p.tick(300);
   return { p };
 }
@@ -348,11 +354,14 @@ test('a perk that is put off is still on offer on the map', async () => {
   assert.ok(p.buttons('map-panel').includes(`Choose a perk for ${ship.name}`));
 });
 
+/** Whom each button of the map's panel says that it is for. */
+const saidToBeFor = (p: BareGame) =>
+  [...p.html('id="map-panel"').matchAll(/data-for="([^"]*)"/g)].map(([, name]) => name);
+
 test('the perks are said to be for the next ace once one is picked, so a double click picks none for that one', async () => {
-  const { p, c } = await perkPicked(),
-    whose = [...p.html('id="map-panel"').matchAll(/data-for="([^"]*)"/g)].map(([, name]) => name);
+  const { p, c } = await perkPicked();
   assert.deepEqual(
-    whose,
+    saidToBeFor(p),
     c.newAce!.perks.map(() => c.newAce!.ship.name),
   );
 });
@@ -382,20 +391,25 @@ test('a screen reader hears the list of ships to build', async () => {
   assertStarts(p, 'announcer', `Build ships. 3 of 6 docks are free. You have ${c.state.metal} metal`);
 });
 
-test('a ship that comes in for one that is lost has won the battle too', async () => {
+/** A battle in which one of our ships was lost, and which was won once the ship that took its place was there. */
+async function wonWithAShipThatCameIn() {
   const { p, c } = await campaign();
   c.state.fleet.push({ id: 'iron_swarm', crew: 8 }, { id: 'iron_swarm', crew: 8 });
   arkAt(p, c, 'planet');
   p.game.campaign.onMap((x) => x.act(0));
   p.strike(1);
   const w = p.game.world!,
-    { sides } = w,
     ours = () => w.ships.filter((s) => s.side === 0);
-  for (const s of w.ships) s.invuln = 99;
+  unhurt(w.ships);
   p.tickUntil(() => ours().some((s) => s.nth === 3), 1200);
-  for (const s of ours()) s.invuln = 99;
-  p.destroy(...sides.flatMap((side, i) => (side ? [i] : [])));
+  unhurt(ours());
+  p.destroy(...theirSeats(p));
   p.tick(300);
+  return p;
+}
+
+test('a ship that comes in for one that is lost has won the battle too', async () => {
+  const p = await wonWithAShipThatCameIn();
   assert.deepEqual(
     p.game.campaign.run!.state.fleet.map((s) => s.wins),
     [1, 1, 1, undefined],
@@ -416,11 +430,13 @@ async function planBWaiting() {
   p.game.render();
   return { p, c };
 }
+/** The first ship on the list is built: its button has been held for long enough. */
+const buildFirst = (p: BareGame, c: Campaign) => p.game.campaign.held(`build ${c.state.blueprints[0]}`);
 /** A ship has been built from the list, and Plan B flies it. */
 async function planBFlies() {
   const s = await planBWaiting();
   s.p.game.campaign.showList('ships');
-  s.p.game.campaign.held(`build ${s.c.state.blueprints[0]}`);
+  buildFirst(s.p, s.c);
   return s;
 }
 /** The list is closed again. */
@@ -453,7 +469,7 @@ test('a new ship goes to who waits for one, and the list says so as it stays ope
   const { p, c } = await planBWaiting();
   p.game.campaign.showList('ships');
   p.assertSays('map-panel', 'docks are free');
-  p.game.campaign.held(`build ${c.state.blueprints[0]}`);
+  buildFirst(p, c);
   assertStarts(p, 'map-panel', `Build shipsDonePlan B flies the Iron Swarm now. You have ${c.state.metal} metal`);
 });
 
@@ -501,9 +517,6 @@ for (const [school, says] of [
     p.assertSays('map-panel', says);
   });
 }
-
-/** Whether a button of the fleet is called this, for a screen reader. */
-const isCalled = (p: BareGame, name: string): boolean => p.html('id="fleet"').includes(`aria-label="${name}"`);
 
 test('the crew button of a ship says which ship, for a screen reader', async () => {
   const { p, c, lost } = await crewing();

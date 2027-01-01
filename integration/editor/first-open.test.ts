@@ -16,13 +16,15 @@ const OFFLINE = new TypeError('Failed to fetch dynamically imported module: http
 
 const TWEAKED = { 'config/ships/talon_interceptor.json': { crew: 7 } };
 
+/** A moment in which what has come, or failed to, is acted on. */
+const answered = () => new Promise<void>((r) => setImmediate(r));
+
 /** A game that has not opened the editor yet. Each time it asks for the code, `come` or `fail` answers the last time. */
 async function unopened() {
   const p = await openGame(),
     { game } = p,
     asked: { come(): Promise<void>; fail(err: Error): Promise<void> }[] = [],
     made: ConfigEditorOptions[] = [];
-  const answered = () => new Promise<void>((r) => setImmediate(r));
   game.editor = undefined;
   const code = {
     ConfigEditor: function (options: ConfigEditorOptions) {
@@ -79,25 +81,28 @@ test("the editor's code is fetched once", async () => {
 for (const leave of ['Esc', 'Close']) {
   test(`the player need not wait for the editor: ${leave} goes back, and it does not open once it has come`, async () => {
     const { p, game, asked, made } = await unopened();
+    const goBack = () => (leave === 'Esc' ? p.press('Escape') : game.closeEditor());
     game.openEditor();
-    if (leave === 'Esc') p.press('Escape');
-    else game.closeEditor();
+    goBack();
     assert.equal(game.overlay, 'menu');
     game.openEditor();
-    if (leave === 'Esc') p.press('Escape');
-    else game.closeEditor();
+    goBack();
     for (const a of asked) await a.come();
     assert.deepEqual([game.overlay, game.editor!.edits.current], ['menu', null]);
     assert.equal(made.length, 1, 'one editor, however often it was asked for');
   });
 }
 
-test('an editor that never comes is told on the menu, with a Reload button, and is not an error of ours', async () => {
-  const { p, game, asked } = await unopened();
-  game.openEditor();
+test('an editor that never comes is told on the menu, with a Reload button', async () => {
+  const { p, game, asked } = await opening();
   await asked[0].fail(OFFLINE);
   assert.equal(game.overlay, 'menu');
   p.assertSays('toast', 'Could not load the tweaks editor. ', 'Reload');
+});
+
+test('an editor that never comes is not an error of ours', async () => {
+  const { asked } = await opening();
+  await asked[0].fail(OFFLINE);
   assert.deepEqual([errors.length, logs.map((l) => l.line)], [0, ['The config editor did not load']]);
 });
 
@@ -121,7 +126,7 @@ test('an editor that fails as it is built is reported as an error', async () => 
       },
     }) as never;
   game.openEditor();
-  await new Promise((r) => setImmediate(r));
+  await answered();
   assert.deepEqual([game.overlay, errors.map((e) => e.err)], ['menu', [BUG]]);
 });
 

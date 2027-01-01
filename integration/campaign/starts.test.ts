@@ -1,7 +1,16 @@
 // The ways to set off on a campaign, on the menu: what is locked, what unlocks it, and picking one.
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
-import { setOut } from '../support/campaign-game.ts';
+import {
+  giveUp,
+  KEPT,
+  pressWhenReady,
+  setOut,
+  storageFull,
+  storeCampaign,
+  theirSeats,
+} from '../support/campaign-game.ts';
+import { arkAt } from '../../unit/src/campaign/ark.set-up.ts';
 import { type BareGame, openGame } from '../support/bare-game.ts';
 import { raiseMod } from '../../src/campaign/ark-mods.ts';
 import { Campaign } from '../../src/campaign/campaign.ts';
@@ -25,11 +34,10 @@ const startBy = (by: CampaignFeat) => rules.starts.find((s) => s.unlock?.by === 
 
 // ---------------------------------------------------------------- in the game
 
-const CAMPAIGN = 'starMelee.campaign';
 /** The menu of the campaign, for a player with this record and this campaign under way. */
 async function menu(record: Partial<StartsRecord> = {}, campaign?: string): Promise<BareGame> {
   const p = await openGame({
-    saved: { [RECORD]: JSON.stringify({ ...NO_RECORD, ...record }), ...(campaign && { [CAMPAIGN]: campaign }) },
+    saved: { [RECORD]: JSON.stringify({ ...NO_RECORD, ...record }), ...(campaign && { [KEPT]: campaign }) },
   });
   p.game.setMode('campaign');
   return p;
@@ -48,27 +56,18 @@ function raiseBays({ game: { campaign } }: BareGame): void {
 }
 const BAYS = startBy('bays'),
   TOLD = `You unlocked a new start for your next campaigns: ${BAYS.name}.`;
-/** Back to the menu, to hold "Give it up" there. */
-function giveUp(p: BareGame): void {
-  p.game.showMenu();
-  assert.ok(p.game.holdButton('newCampaign'));
-  p.tick(120);
-}
 /** The player presses the big button of the menu. */
-function setOff(p: BareGame): void {
-  p.tick(60);
-  p.press('Enter');
-}
+const setOff = (p: BareGame) => pressWhenReady(p);
 /** The campaign's last battle is won, and its result is on the screen. */
 async function won(record?: Partial<StartsRecord>): Promise<BareGame> {
   const p = await onMap(record),
     { game } = p,
     { state } = game.campaign.run!;
-  state.ark = { ...state.flagship };
+  arkAt(game.campaign.run!, state.flagship);
   state.escorts.length = 0;
   game.render();
   p.press('Space');
-  p.destroy(...game.world!.ships.flatMap((_, i) => (game.world!.sides[i] ? [i] : [])));
+  p.destroy(...theirSeats(p));
   assert.equal(state.over, 'won');
   return p;
 }
@@ -77,7 +76,7 @@ for (const s of rules.starts) {
   test(`the menu shows ${s.name} as locked, with what to do for it`, async () => {
     const p = await menu();
     p.assertSays(`start-${s.id}`, s.name, 'Locked.', s.unlock!.text);
-    assert.ok(p.html(`id="start-${s.id}"`).includes('disabled=""'));
+    assert.ok(p.disabled(`id="start-${s.id}"`));
   });
 
   test(`${s.name} still says what unlocked it once the player has it`, async () => {
@@ -132,7 +131,7 @@ test('a pick is for one campaign: the next offer is the start of the last', asyn
   campaign.pickStart('deserters');
   setOff(p);
   p.game.showMenu();
-  localStorage.setItem(CAMPAIGN, JSON.stringify(begin().state)); // (another tab began this one)
+  storeCampaign(begin().state); // (another tab began this one)
   campaign.read();
   giveUp(p);
   p.assertSays('campaign-start', 'Refugees');
@@ -174,8 +173,8 @@ for (const how of ['finished', 'gave up'] as const) {
   test(`Continue shows the ways to set off if another tab ${how} the campaign`, async () => {
     const p = await onMap();
     p.game.showMenu();
-    if (how === 'gave up') localStorage.removeItem(CAMPAIGN);
-    else localStorage.setItem(CAMPAIGN, JSON.stringify({ ...p.game.campaign.kept!.state, over: 'lost' }));
+    if (how === 'gave up') localStorage.removeItem(KEPT);
+    else storeCampaign({ ...p.game.campaign.kept!.state, over: 'lost' });
     setOff(p);
     assert.equal(p.game.overlay, 'menu');
     assert.equal(p.title('campaign-panel'), 'A new campaign');
@@ -234,7 +233,7 @@ test('it is no longer new once the player has set off again', async () => {
 async function tweakedMenu(rules: object, campaign?: string): Promise<BareGame> {
   const p = await openGame({
     tweaks: { 'config/campaign.json': rules },
-    saved: campaign ? { [CAMPAIGN]: campaign } : {},
+    saved: campaign ? { [KEPT]: campaign } : {},
   });
   p.game.setMode('campaign');
   return p;
@@ -255,7 +254,7 @@ test('tweaked rules unlock nothing', async () => {
 
 test('what was done with tweaked rules still unlocks nothing once the tweak is gone', async () => {
   raiseBays(await tweaked());
-  const p = await menu({}, localStorage.getItem(CAMPAIGN)!);
+  const p = await menu({}, localStorage.getItem(KEPT)!);
   setOff(p);
   p.game.campaign.onMap((c) => c.endTurn());
   assert.equal(p.game.campaign.run!.launches, 3);
@@ -282,9 +281,7 @@ test('what another tab has unlocked meanwhile is not lost', async () => {
 
 test('with a storage that takes nothing, a start stays unlocked until the page closes', async (t: TestContext) => {
   const p = await onMap();
-  t.mock.method(localStorage, 'setItem', () => {
-    throw new Error('full');
-  });
+  storageFull(t);
   raiseBays(p);
   p.game.campaign.read();
   assert.deepEqual(p.game.campaign.record.unlocked, [BAYS.id]);

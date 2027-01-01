@@ -1,19 +1,18 @@
 // The wreck of the last ark, as the player meets it: which campaigns leave one, and what the screens say.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { setOut } from '../support/campaign-game.ts';
+import { giveUp, KEPT, setOut } from '../support/campaign-game.ts';
 import { type BareGame, openGame } from '../support/bare-game.ts';
 import { Campaign, type CampaignState, type Place } from '../../src/campaign/campaign.ts';
 import { begin } from '../../unit/src/campaign/last-ark.set-up.ts';
 
 const wreckOf = (c: Campaign): Place => c.state.places.find((p) => p.kind === 'last-ark')!;
 
-const CAMPAIGN = 'starMelee.campaign',
-  AHEAD = 'Your last ark is out there somewhere, broken.';
+const AHEAD = 'Your last ark is out there somewhere, broken.';
 /** A new campaign, after one that is kept like this. */
 async function after(state: Partial<CampaignState>, tweaks?: object): Promise<BareGame> {
   const p = await openGame({
-    saved: { [CAMPAIGN]: JSON.stringify({ ...begin().state, ...state }) },
+    saved: { [KEPT]: JSON.stringify({ ...begin().state, ...state }) },
     ...(tweaks && { tweaks: { 'config/campaign.json': tweaks } }),
   });
   p.game.setMode('campaign');
@@ -41,9 +40,7 @@ test("a lost campaign that doesn't fit the rules any more still leaves a wreck",
 
 test('a campaign that was given up leaves no wreck', async () => {
   const p = await after({});
-  p.game.showMenu();
-  assert.ok(p.game.holdButton('newCampaign'));
-  p.tick(120);
+  giveUp(p);
   setOut(p.game);
   assert.ok(!hasWreck(p));
 });
@@ -63,13 +60,18 @@ test('a campaign with tweaked rules leaves a wreck for the next one with them', 
   assert.ok(hasWreck(await after({ over: 'lost', tweaked: true }, { start: { metal: 200 } })));
 });
 
-test('the result of a lost campaign says that its ark can be found on the next map', async () => {
-  const p = await after({}),
-    { game } = p,
-    { state } = game.campaign.run!;
+/** The ark is down to one ship, where the flagship that hunts it is. */
+function cornered(p: BareGame): CampaignState {
+  const { state } = p.game.campaign.run!;
   state.fleet.length = 1;
   Object.assign(state, { ark: { ...state.flagship }, hunt: { goal: { ...state.flagship } } });
-  game.render();
+  p.game.render();
+  return state;
+}
+
+test('the result of a lost campaign says that its ark can be found on the next map', async () => {
+  const p = await after({}),
+    state = cornered(p);
   p.press('Space');
   p.destroy(0);
   assert.equal(state.over, 'lost');

@@ -3,6 +3,7 @@
 import {
   test,
   expect,
+  frames,
   hold,
   noPixels,
   openGame,
@@ -13,6 +14,8 @@ import {
   TWEAKS_KEY,
   toEditor,
 } from '../support/fixtures.ts';
+import { holdBack } from '../support/fakes/held-download.ts';
+import { noWebGl } from '../support/fakes/no-webgl.ts';
 import { readFile } from 'node:fs/promises';
 import { loadConfig } from '../../src/config/config.ts';
 import { CONFIG_VERSION } from '../../src/config/migrations.ts';
@@ -40,20 +43,38 @@ async function selectFile(page: Page, path: string) {
 
 const shipCfg = (page: Page, id: string) => page.evaluate((i) => window.starMelee.shipById(i), id);
 
+/** Change the text in the editor, as if pasted over all there is. */
+const editText = async (page: Page, edit: (text: string) => string) =>
+  setEditorText(page, edit(await editorText(page)));
+const withCrew = (text: string, crew: number) => text.replace(/"crew": \d+/, `"crew": ${crew}`);
+const scrolled = (page: Page, selector: string) => page.locator(selector).evaluate((el) => el.scrollTop);
+
+/** From every page load: these tweaks are saved in the browser. */
+const savedBeforeLoad = (page: Page, files: object) =>
+  page.addInitScript(([key, value]) => localStorage.setItem(key, value), [
+    TWEAKS_KEY,
+    JSON.stringify(exportTweaks(files as Parameters<typeof exportTweaks>[0])),
+  ] as const);
+
+/** This text as a file of JSON, as a file input takes it. */
+const jsonFile = (text: string, name = 'tweaks.json') => ({
+  name,
+  mimeType: 'application/json',
+  buffer: Buffer.from(text),
+});
+/** A file of tweaks. */
+const tweaksFile = (files: object, { name = 'tweaks.json', configVersion = CONFIG_VERSION } = {}) =>
+  jsonFile(JSON.stringify({ format: 'star-melee-tweaks', version: 1, configVersion, files }), name);
+/** Choose this file in the editor's Import. */
+const importFile = (page: Page, file: ReturnType<typeof jsonFile>) => page.setInputFiles('#tweaks .import-file', file);
+
 async function saveAndReload(page: Page) {
   await Promise.all([page.waitForEvent('load'), page.click('#tweaks .btn-save')]);
   await waitForGame(page);
 }
 
 test('the first time, the editor is fetched: Close goes back to the settings meanwhile', async ({ page }) => {
-  let come = () => {};
-  const held = new Promise<void>((resolve) => {
-    come = resolve;
-  });
-  await page.route('**/assets/editor-*.js', async (route) => {
-    await held;
-    await route.continue();
-  });
+  const come = await holdBack(page, '**/assets/editor-*.js');
   await openGame(page);
   await toEditor(page);
   await expect(page.locator('#tweaks-loading')).toContainText('Loading the tweaks editor');
@@ -67,7 +88,7 @@ test('the first time, the editor is fetched: Close goes back to the settings mea
 test('a saved edit changes the game, survives a reload and is highlighted', async ({ page }) => {
   await openGame(page);
   await openEditor(page, TALON);
-  await setEditorText(page, (await editorText(page)).replace(/"crew": \d+/, '"crew": 77'));
+  await editText(page, (text) => withCrew(text, 77));
   // Unsaved: blue in the gutter and on the ruler, pencil on the file.
   await expect(page.locator('#tweaks .numbers .unsaved')).toHaveCount(1);
   await expect(page.locator('#tweaks .ruler .marks .unsaved')).toHaveCount(1);
@@ -99,6 +120,15 @@ test('a saved edit changes the game, survives a reload and is highlighted', asyn
   await expect(tip).toBeHidden();
 });
 
+/** Put the change of the crew back, and type a space right after, in the same go. */
+const putTheCrewBackAndType = (page: Page) =>
+  page.evaluate(() => {
+    const { text } = window.starMelee.editor!,
+      { view } = text;
+    text.restore([...text.marks.values()].find((m) => m.hunk?.old[0].includes('crew'))!.hunk!);
+    view.dispatch({ ...view.state.replaceSelection(' '), userEvent: 'input.type' });
+  });
+
 test('one change can be put back without touching the others', async ({ page }) => {
   await openGame(page, { tweaks: { [TALON]: { crew: 30, thrust: 999 } } });
   await openEditor(page, TALON);
@@ -113,12 +143,7 @@ test('one change can be put back without touching the others', async ({ page }) 
   await page.keyboard.press('ControlOrMeta+z');
   expect(await editorText(page)).toMatch(/"crew": 30,/);
   // It is an edit of its own: what is typed right after it is undone without it.
-  await page.evaluate(() => {
-    const { text } = window.starMelee.editor!,
-      { view } = text;
-    text.restore([...text.marks.values()].find((m) => m.hunk?.old[0].includes('crew'))!.hunk!);
-    view.dispatch({ ...view.state.replaceSelection(' '), userEvent: 'input.type' });
-  });
+  await putTheCrewBackAndType(page);
   await page.keyboard.press('ControlOrMeta+z');
   expect(await editorText(page)).toMatch(/"crew": 12,/);
   await page.keyboard.press('ControlOrMeta+z');
@@ -146,9 +171,7 @@ test('restore default and reset all', async ({ page }) => {
   await reset.focus();
   await page.keyboard.down('Enter');
   await page.keyboard.up('Enter');
-  await page.evaluate(() => {
-    for (let i = 0; i < 90; i++) window.starMelee.tick(1 / 60);
-  });
+  await frames(page, 90);
   expect(await savedTweaks(page)).not.toBeNull();
   await Promise.all([page.waitForEvent('load'), hold(page, reset)]);
   await waitForGame(page);
@@ -185,10 +208,10 @@ test('the ruler jumps to a change far down the file', async ({ page }) => {
   const far = lines.length - 20;
   lines[far] += ' ';
   await setEditorText(page, lines.join('\n'));
-  const scrolled = () => page.locator('#tweaks .cm-scroller').evaluate((t) => t.scrollTop);
-  expect(await scrolled()).toBe(0);
+  const textScrolled = () => scrolled(page, '#tweaks .cm-scroller');
+  expect(await textScrolled()).toBe(0);
   await page.locator('#tweaks .ruler .marks .unsaved').last().click({ force: true });
-  await expect.poll(scrolled).toBeGreaterThan(1000);
+  await expect.poll(textScrolled).toBeGreaterThan(1000);
   // Its number is next to it.
   await expect(page.locator('#tweaks .numbers .unsaved')).toHaveText(`↺${far + 1}`);
   await expect(page.locator('#tweaks .numbers .unsaved')).toBeInViewport();
@@ -209,24 +232,10 @@ test('export, then import into a fresh browser', async ({ page, browser }) => {
   const other = await ctx.newPage();
   await openGame(other);
   await toEditor(other);
-  await Promise.all([
-    other.waitForEvent('load'),
-    other.setInputFiles('#tweaks .import-file', {
-      name: 'tweaks.json',
-      mimeType: 'application/json',
-      buffer: Buffer.from(exported),
-    }),
-  ]);
+  await Promise.all([other.waitForEvent('load'), importFile(other, jsonFile(exported))]);
   await waitForGame(other);
   expect((await shipCfg(other, 'talon_interceptor'))?.crew).toBe(55);
   await ctx.close();
-});
-
-const withCrew = (text: string, crew: number) => text.replace(/"crew": \d+/, `"crew": ${crew}`);
-const tweaksFile = (files: object, configVersion = CONFIG_VERSION) => ({
-  name: 'tweaks.json',
-  mimeType: 'application/json',
-  buffer: Buffer.from(JSON.stringify({ format: 'star-melee-tweaks', version: 1, configVersion, files })),
 });
 
 test('a tweak that breaks startup offers a way out', async ({ page }) => {
@@ -245,6 +254,12 @@ test('a tweak that breaks startup offers a way out', async ({ page }) => {
   expect(await savedTweaks(page)).toBeNull();
 });
 
+/** As for an online host, whose page doesn't reload as it saves. */
+const saveWithoutAReload = (page: Page) =>
+  page.evaluate(() => {
+    Object.assign(window.starMelee.editor!.edits, { live: true, apply: () => '' });
+  });
+
 test('Save anyway is there while it is offered, and pressing it leaves the keyboard in the editor', async ({
   page,
 }) => {
@@ -262,10 +277,7 @@ test('Save anyway is there while it is offered, and pressing it leaves the keybo
   await expect(anyway).toBeHidden();
   await page.click('#tweaks .btn-save');
   await expect(anyway).toBeVisible();
-  // As for an online host, whose page doesn't reload.
-  await page.evaluate(() => {
-    Object.assign(window.starMelee.editor!.edits, { live: true, apply: () => '' });
-  });
+  await saveWithoutAReload(page);
   await anyway.focus();
   await page.keyboard.press('Enter');
   await expect(status).toHaveText(/^Saved\./);
@@ -306,10 +318,7 @@ test.describe('an error in a frame', () => {
 
   test('says the game stopped and offers a way out', async ({ page }) => {
     // Not with openGame, which stops the loop before its first frame.
-    await page.addInitScript(([key, tweaks]) => localStorage.setItem(key, tweaks), [
-      TWEAKS_KEY,
-      tweaksFile({ 'config/game.json': { render: { starCount: 100 } } }).buffer.toString(),
-    ] as const);
+    await savedBeforeLoad(page, { 'config/game.json': { render: { starCount: 100 } } });
     await page.addInitScript(() => {
       WebGL2RenderingContext.prototype.clear = () => {
         throw new Error('first frame test error');
@@ -385,16 +394,7 @@ test('a message says what an update of old saved tweaks had to drop', async ({ p
 });
 
 test('a browser without WebGL is told so, and its tweaks are not blamed', async ({ page }) => {
-  await page.addInitScript(() => {
-    const getContext = HTMLCanvasElement.prototype.getContext as (
-      this: HTMLCanvasElement,
-      type: string,
-      ...rest: unknown[]
-    ) => unknown;
-    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...rest: unknown[]) {
-      return type.startsWith('webgl') ? null : getContext.call(this, type, ...rest);
-    } as typeof HTMLCanvasElement.prototype.getContext;
-  });
+  await noWebGl(page);
   await openGame(page, { tweaks: { [TALON]: { crew: 30 } }, wait: false });
   await expect(page.locator('#fatal pre')).toHaveText(/can't show 3D graphics.*hardware acceleration.*another browser/);
   await expect(page.locator('#fatal button')).toHaveText(['Reload']);
@@ -421,6 +421,14 @@ test('a browser that blocks saved data still starts the game, and saving tweaks 
   await expect(page.locator(`#tweaks .files button.draft[title^="${TALON}"]`)).toBeVisible(); // still there to save
 });
 
+/** Press Ctrl+S on what has the focus, and keep the page as it is. Returns whether the browser would go on to save the page. */
+const pressCtrlSWithoutAReload = (page: Page) =>
+  page.evaluate(() => {
+    window.starMelee.editor!.edits.reload = () => {};
+    const e = new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true, cancelable: true });
+    return document.activeElement!.dispatchEvent(e);
+  });
+
 test('Ctrl+S saves, also after picking another file', async ({ page }) => {
   await openGame(page);
   await openEditor(page, TALON);
@@ -428,11 +436,7 @@ test('Ctrl+S saves, also after picking another file', async ({ page }) => {
   // Picking a file draws the list again, with the button that was clicked.
   await selectFile(page, 'config/teams.json');
   await expect(page.locator('#tweaks .files button.sel')).toBeFocused();
-  const browserSaves = await page.evaluate(() => {
-    window.starMelee.editor!.edits.reload = () => {};
-    const e = new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true, cancelable: true });
-    return document.activeElement!.dispatchEvent(e);
-  });
+  const browserSaves = await pressCtrlSWithoutAReload(page);
   expect(browserSaves, "the browser's own Save dialog").toBe(false);
   await expect.poll(() => savedTweaks(page)).toEqual({ [TALON]: { crew: 30 } });
 });
@@ -474,7 +478,7 @@ test('a long list of mistakes fits a short window, and leaves the text and the b
   await page.setViewportSize({ width: 844, height: 390 });
   await openGame(page);
   await openEditor(page, 'config/teams.json');
-  await setEditorText(page, (await editorText(page)).replace(/"(\w+)":/g, '"wrong$1":'));
+  await editText(page, (text) => text.replace(/"(\w+)":/g, '"wrong$1":')); // (every setting misnamed)
   await page.click('#tweaks .btn-save');
   await expect(page.locator('#tweaks .btn-anyway')).toBeInViewport({ ratio: 0.95 });
   const box = async (sel: string) => (await page.locator(`#tweaks ${sel}`).boundingBox())!;
@@ -496,7 +500,7 @@ test('a long list of mistakes fits a short window, and leaves the text and the b
   await selectFile(page, TALON);
   await page.click('#tweaks .btn-default');
   await expect(page.locator('#tweaks .status')).toHaveText(/Back to the default/);
-  expect(await page.locator('#tweaks .file').evaluate((e) => e.scrollTop)).toBe(0);
+  expect(await scrolled(page, '#tweaks .file')).toBe(0);
 });
 
 test('Ctrl+F searches the text, and Esc closes the search before the editor', async ({ page }) => {
@@ -555,13 +559,23 @@ test('the search opens from anywhere in the editor, fits a short window, and lea
   });
   await page.locator('#tweaks .path').click();
   await page.keyboard.press('PageDown');
-  await expect.poll(() => column.evaluate((e) => e.scrollTop)).toBeGreaterThan(0);
+  await expect.poll(() => scrolled(page, '#tweaks .file')).toBeGreaterThan(0);
   await page.keyboard.press('ControlOrMeta+f');
   // Saving goes to the file that is broken, without the search.
   await page.keyboard.press('ControlOrMeta+s');
   await expect(page.locator('#tweaks .path')).toHaveText(TALON);
   await expect(page.locator('#tweaks .cm-content')).toBeFocused();
 });
+
+/** Go to the fifth line, and show the file's text again: where the cursor was before, and is after. */
+const showTheFileAgain = (page: Page) =>
+  page.evaluate(() => {
+    const e = window.starMelee.editor!;
+    e.text.goToLine(5);
+    const at = e.text.cursor;
+    e.showFile();
+    return [at, e.text.cursor];
+  });
 
 test('Undo takes back Restore default, but not the opening of a file', async ({ page }) => {
   await openGame(page, { tweaks: { [TALON]: { crew: 30 } } });
@@ -581,13 +595,7 @@ test('Undo takes back Restore default, but not the opening of a file', async ({ 
   expect(await editorText(page)).toBe(` ${tweaked}`);
   await expect(page.locator('#tweaks .numbers .tweak')).toHaveCount(2);
   // The same text shown again (it was saved, say) keeps the cursor, and what can be undone.
-  const cursor = await page.evaluate(() => {
-    const e = window.starMelee.editor!;
-    e.text.goToLine(5);
-    const at = e.text.cursor;
-    e.showFile();
-    return [at, e.text.cursor];
-  });
+  const cursor = await showTheFileAgain(page);
   expect(cursor[1]).toBe(cursor[0]);
   await page.keyboard.press('ControlOrMeta+z');
   expect(await editorText(page)).toBe(tweaked);
@@ -610,42 +618,30 @@ test('typing in the editor does not drive the menu, and Esc closes it', async ({
 
 const XSS = '<img src=x onerror="window.__pwned=1">';
 
+/** The picker names a ship with these words, and has made nothing else of them. */
+async function expectShownAsText(page: Page, words: string) {
+  await expect(page.locator('#players .ship-card img')).toHaveCount(0);
+  await expect(page.locator('#players .ship-card .name').filter({ hasText: words }).first()).toBeAttached();
+  expect(await page.evaluate(() => window.__pwned)).toBeUndefined();
+}
+
 test('an imported file with script in it is refused, and text is shown as text', async ({ page }) => {
   await openGame(page);
   await toEditor(page);
-  const bad = { format: 'star-melee-tweaks', version: 1, configVersion: 1, files: { [TALON]: { score: XSS } } };
-  await page.setInputFiles('#tweaks .import-file', {
-    name: 'evil.json',
-    mimeType: 'application/json',
-    buffer: Buffer.from(JSON.stringify(bad)),
-  });
+  const importEvil = (files: object) => importFile(page, tweaksFile(files, { name: 'evil.json', configVersion: 1 }));
+  await importEvil({ [TALON]: { score: XSS } });
   await expect(page.locator('#tweaks .status')).toHaveText(/score must be a number/);
-  const badColor = {
-    ...bad,
-    files: { 'config/game.json': { render: { playerColors: ['red;}</style><script>', '#fff'] } } },
-  };
-  await page.setInputFiles('#tweaks .import-file', {
-    name: 'evil.json',
-    mimeType: 'application/json',
-    buffer: Buffer.from(JSON.stringify(badColor)),
-  });
+  await importEvil({ 'config/game.json': { render: { playerColors: ['red;}</style><script>', '#fff'] } } });
   await expect(page.locator('#tweaks .status')).toHaveText(/playerColors\[0\] must be a color/);
   expect(await savedTweaks(page)).toBeNull();
 
   // A name with HTML in it is fine, and shows up literally.
-  const named = { ...bad, files: { [TALON]: { name: XSS } } };
   await Promise.all([
     page.waitForEvent('load'),
-    page.setInputFiles('#tweaks .import-file', {
-      name: 'named.json',
-      mimeType: 'application/json',
-      buffer: Buffer.from(JSON.stringify(named)),
-    }),
+    importFile(page, tweaksFile({ [TALON]: { name: XSS } }, { name: 'named.json', configVersion: 1 })),
   ]);
   await waitForGame(page);
-  await expect(page.locator('#players .ship-card img')).toHaveCount(0);
-  await expect(page.locator('#players .ship-card .name').filter({ hasText: XSS }).first()).toBeAttached();
-  expect(await page.evaluate(() => window.__pwned)).toBeUndefined();
+  await expectShownAsText(page, XSS);
 });
 
 test('a saved tweak with script in a number field does not start the game', async ({ page }) => {
@@ -696,6 +692,12 @@ async function showsHull(page: Page, id: string) {
 
 const shipAfter = (id: string) => SHIPS[(SHIPS.findIndex((s) => s.id === id) + 1) % SHIPS.length].id;
 
+/** Every ship's name in the hull gallery, with where it stands. */
+const hullLabels = (page: Page) =>
+  page
+    .locator('#labels div')
+    .evaluateAll((all) => all.map((l) => ({ name: l.textContent, ...l.getBoundingClientRect().toJSON() })));
+
 // (With saved tweaks, so that the note has a line under the ships; and an address that names a ship that is gone, which shows them all.)
 for (const [width, height] of [
   [1024, 650],
@@ -703,17 +705,12 @@ for (const [width, height] of [
 ]) {
   test(`every name in the hull gallery is on screen, above the note, at ${width}x${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
-    await page.addInitScript(
-      ([key, value]) => localStorage.setItem(key, value),
-      [TWEAKS_KEY, JSON.stringify(exportTweaks({ [TALON]: { crew: 31 } }))],
-    );
+    await savedBeforeLoad(page, { [TALON]: { crew: 31 } });
     await noPixels(page);
     await page.goto('tools/ship-gallery.html?spin=0&only=gone');
     await expect(page.locator('#labels div').last()).toHaveAttribute('style', /left/, { timeout: 60_000 });
     const floor = (await page.locator('#note').boundingBox())!.y;
-    const labels = await page
-      .locator('#labels div')
-      .evaluateAll((all) => all.map((l) => ({ name: l.textContent, ...l.getBoundingClientRect().toJSON() })));
+    const labels = await hullLabels(page);
     expect(labels.length).toBeGreaterThan(30);
     expect(
       labels.filter((r) => r.left < 0 || r.right > width || r.top < 0 || r.bottom > floor).map((r) => r.name),
@@ -742,12 +739,11 @@ test('the right and left keys show the next ship and the previous one in the hul
 });
 
 test('the sound board compares with the default only a sound of the game that a tweak changes', async ({ page }) => {
-  const tweaks = exportTweaks({
+  await savedBeforeLoad(page, {
     'config/sound.json': {
       sounds: { blaster: { volume: 0.2 }, mine_own: { layers: [{ wave: 'sine', freq: 440, duration: 0.1 }] } },
     },
   });
-  await page.addInitScript(([key, value]) => localStorage.setItem(key, value), [TWEAKS_KEY, JSON.stringify(tweaks)]);
   await page.goto('tools/sound-board.html');
   const compare = (name: string) =>
     page.locator(`.card[data-name="${name}"] button`, { hasText: 'Compare with default' });

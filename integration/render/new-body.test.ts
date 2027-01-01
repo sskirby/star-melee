@@ -5,6 +5,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Mesh, RingGeometry, ShaderMaterial, type MeshBasicMaterial } from 'three';
 import { openGame } from '../support/bare-game.ts';
+import { parts } from '../support/scene-game.ts';
+import { unhurt } from '../../unit/src/sim/arena.ts';
 import { BetweenSteps } from '../../src/render/between-steps.ts';
 import { waveReach } from '../../src/sim/bend.ts';
 import { speedOf } from '../../src/sim/motion.ts';
@@ -49,23 +51,16 @@ async function afterLoss({
   /** (Nobody else is lost meanwhile: made safe on every tick, as an ability that does so for a moment ends it.) */
   const play = (seconds: number) => {
     for (let i = 0; i < Math.round(seconds * 60); i++) {
-      for (const s of k.world!.ships) {
-        s.invuln = 99;
-        s.crew = Math.max(s.crew, 1);
-      }
+      unhurt(k.world!.ships);
+      for (const s of k.world!.ships) s.crew = Math.max(s.crew, 1);
       k.tick(1 / 60);
     }
   };
   return { k, w: k.world!, r: k.renderer, play };
 }
 const linesOf = (v: CentralBodyView) => v.reveal.line.value / v.obj.scale.x / v.body.radius;
-const shadersOf = (v: CentralBodyView) => {
-  const all: ShaderMaterial[] = [];
-  v.obj.traverse((o) => {
-    if (o instanceof Mesh && o.material instanceof ShaderMaterial) all.push(o.material);
-  });
-  return all;
-};
+const shadersOf = (v: CentralBodyView) =>
+  parts(v.obj, (m) => (m instanceof Mesh && m.material instanceof ShaderMaterial ? m.material : undefined));
 
 test('halfway both bodies are there, on two sides of the same line', async () => {
   const { r, play } = await afterLoss();
@@ -130,15 +125,14 @@ test('it grows and its line moves between two steps too', async () => {
   const { w, play } = await afterLoss();
   play(1);
   const between = new BetweenSteps(w),
-    before = [w.centralBody.r, w.bodyChange!.since];
+    sizeAndAge = () => [w.centralBody.r, w.bodyChange!.since],
+    before = sizeAndAge();
   w.step();
-  const after = [w.centralBody.r, w.bodyChange!.since];
+  const after = sizeAndAge();
   between.withWorldAt(0.5, () =>
-    [w.centralBody.r, w.bodyChange!.since].forEach((x, i) =>
-      assert.ok(Math.abs(x - (before[i] + after[i]) / 2) < 1e-9),
-    ),
+    sizeAndAge().forEach((x, i) => assert.ok(Math.abs(x - (before[i] + after[i]) / 2) < 1e-9)),
   );
-  assert.deepEqual([w.centralBody.r, w.bodyChange!.since], after);
+  assert.deepEqual(sizeAndAge(), after);
 });
 
 /** How squarely a place beside the middle of `e` is behind it, as it flies: 1 right behind, -1 in front. */
@@ -151,10 +145,11 @@ for (const what of ['mines', 'platforms'] as const) {
     play(seconds);
     const [e] = w[what],
       { obj } = r.views.get(e.id)!,
-      rings: Mesh<RingGeometry, MeshBasicMaterial>[] = [];
-    obj.traverse((o) => {
-      if (o instanceof Mesh && o.geometry instanceof RingGeometry) rings.push(o);
-    });
+      rings = parts(obj, (m) =>
+        m instanceof Mesh && m.geometry instanceof RingGeometry
+          ? (m as Mesh<RingGeometry, MeshBasicMaterial>)
+          : undefined,
+      );
     return { e, r, obj, flame: obj.children.at(-1)!, ring: rings[0].material.opacity, play };
   };
 

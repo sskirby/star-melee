@@ -121,7 +121,7 @@ export const checksOff = (r: Room) => {
 };
 
 /** Destroy ship `i` in this browser's copy of the match, which then ends after `ticks` more, not the usual wait. */
-export function destroy(g: FakeGame, i: number, ticks = 1) {
+export function destroy(g: Pick<FakeGame, 'world'>, i: number, ticks = 1) {
   g.world!.ships[i].alive = false;
   g.world!.endTimer = (ticks - 0.5) * g.world!.dt; // half a tick short, so rounding can't add one
 }

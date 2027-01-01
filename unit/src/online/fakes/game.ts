@@ -1,7 +1,7 @@
 // A browser in an online game, for the unit tests: the real rules of the menu, matches and online play
 // (MatchFlow, src/match/match-flow.ts) without a page. Nothing is drawn or heard, nobody types, and what a player would
 // be told is kept for the test to look at. The real Game's own side of online play (its keys, screens and config
-// editor) is tested in integration/online/screens.test.ts and integration/online/tweaks.test.ts, against one of these.
+// editor) is tested in integration/online/screens.*.test.ts and integration/online/tweaks.test.ts, against one of these.
 import type { FromPage, SentMatch } from '../../../../src/match/match-usage.ts';
 import { OnlineLog, type NotedStep } from '../../../../src/online/online-log.ts';
 import { OnlineSession } from '../../../../src/online/online.ts';

@@ -3,12 +3,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
-import { openGame, words, type BareGame } from '../support/bare-game.ts';
+import { openGame, teamTweaker, words, type BareGame } from '../support/bare-game.ts';
 import { ARENA_PILOTS } from '../../src/ai/arena-results.ts';
-import type { NetLink } from '../../src/online/net.ts';
 
-/** Play online with someone who never says a word: enough to see this side's screens. */
-const goOnline = (p: BareGame) => p.game.connectOnline({ send() {}, close() {} } as unknown as NetLink, 0, 'TEST');
 /** What the menu is set to. */
 const shown = ({ game }: BareGame) => ({
   mode: game.mode,
@@ -18,8 +15,10 @@ const shown = ({ game }: BareGame) => ({
 const worth = ({ game }: BareGame) => game.picks.map((pick) => pick.team.reduce((n, id) => n + game.ship(id).score, 0));
 const PICKS = 'starMelee.picks';
 
-test('the game has the same name everywhere, and nowhere its old one', async () => {
-  const read = (file: string) => readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8');
+/** A file of the repository. */
+const read = (file: string) => readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8');
+
+test('the page, the installed app and the menu all call the game Star Melee', async () => {
   const page = read('src/pages/index.html'),
     app = JSON.parse(read('public/manifest.webmanifest')) as Record<string, string>;
   const p = await openGame();
@@ -30,6 +29,9 @@ test('the game has the same name everywhere, and nowhere its old one', async () 
     ['Star Melee', 'Star Melee', 'Star Melee', 'STAR MELEE'],
   );
   assert.ok(p.text('menu').includes('STAR MELEE'), p.text('menu').slice(0, 100));
+});
+
+test("no source file has the game's old name", () => {
   const files = readdirSync(new URL('../../src/', import.meta.url), { recursive: true, encoding: 'utf8' }).filter((f) =>
     /\.tsx?$/.test(f),
   );
@@ -71,6 +73,18 @@ async function onBudget(i: number, up: string, down: string) {
   return m;
 }
 const isOn = (p: BareGame, i: number, what: string) => p.assertSays('announcer', `Player ${i + 1} is on ${what}.`);
+/** Press down far more often than there are rows. */
+function goToTheBottom(p: BareGame, down: string): void {
+  for (let n = 0; n < 20; n++) p.press(down);
+}
+function shrinkToTheSmallestBudget({ game }: BareGame, i: number): void {
+  while (game.picks[i].budget > game.config.teams.minBudget) game.seating.stepBudget(i, -1);
+}
+/** All that player i has set of their team. */
+const teamState = ({ game }: BareGame, i: number) => {
+  const pick = game.picks[i];
+  return [pick.team, pick.budget, game.seating.teamRow(pick), game.seating.keptOf(pick)];
+};
 
 for (const [i, [up, down, left, right, fire]] of [
   ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'KeyF'],
@@ -143,30 +157,28 @@ for (const [i, [up, down, left, right, fire]] of [
 
   test(`${who}'s down key goes no further than the last ship`, async () => {
     const { p, game, pick } = await onBudget(i, up, down);
-    for (let n = 0; n < 20; n++) p.press(down);
+    goToTheBottom(p, down);
     assert.equal(game.seating.teamRow(pick), pick.team.length);
   });
 
   test(`${who} is left on the last ship when a smaller budget buys fewer`, async () => {
     const { p, game, pick } = await onBudget(i, up, down);
-    for (let n = 0; n < 20; n++) p.press(down);
-    while (pick.budget > game.config.teams.minBudget) game.seating.stepBudget(i, -1);
+    goToTheBottom(p, down);
+    shrinkToTheSmallestBudget(p, i);
     isOn(p, i, game.ship(pick.team.at(-1)!).name);
   });
 
   test(`none of ${who}'s keys touch the other player's team`, async () => {
-    const { p, game, pick } = await teamMenu(i);
-    const other = game.picks[1 - i],
-      others = () => [other.team, other.budget, game.seating.teamRow(other), game.seating.keptOf(other)],
-      before = others(),
-      theirs = other.team;
+    const { p, game } = await teamMenu(i),
+      before = teamState(p, 1 - i),
+      theirs = game.picks[1 - i].team;
     for (const key of [down, fire, right, left, right, left, right, fire, up, up, up, fire, right, left, left])
       p.press(key);
-    for (let n = 0; n < 20; n++) p.press(down);
-    while (pick.budget > game.config.teams.minBudget) game.seating.stepBudget(i, -1);
+    goToTheBottom(p, down);
+    shrinkToTheSmallestBudget(p, i);
     // (Not that the two teams differ: at the smallest budget both can draw the same one ship.)
-    assert.deepEqual(others(), before);
-    assert.equal(other.team, theirs, 'and not drawn again, even to the same ships');
+    assert.deepEqual(teamState(p, 1 - i), before);
+    assert.equal(game.picks[1 - i].team, theirs, 'and not drawn again, even to the same ships');
   });
 }
 
@@ -267,25 +279,35 @@ test("How to play doesn't tell a gauntlet of a single fight as several", async (
 const pressedIn = (p: BareGame, id: string) =>
   words(p.html(`id="${id}"`).match(/<button[^>]* aria-pressed="true".*?<\/button>/)![0]);
 
-test("the hazards switch sets the arena's hazards for the next match, and the browser remembers it", async () => {
-  let p = await openGame();
+const hazardSwitch = (p: BareGame) => pressedIn(p, 'hazard-level');
+/** Rocks' time to come back, in a duel started now. */
+function rockRespawnInAFight({ game }: BareGame): number {
+  game.startMatch({ ships: game.config.ships.slice(0, 2).map((s) => s.id), seed: 1 });
+  return game.world!.game.asteroids.respawnDelay;
+}
+/** The options are open, and high hazards were picked there after a duel with the usual ones. `normal`: how long rocks took in that. */
+async function highHazardsPicked() {
+  const p = await openGame();
   p.game.showOptions(true);
-  const pressed = () => pressedIn(p, 'hazard-level');
-  const respawnDelay = () => {
-    p.game.startMatch({ ships: p.game.config.ships.slice(0, 2).map((s) => s.id), seed: 1 });
-    return p.game.world!.game.asteroids.respawnDelay;
-  };
-  assert.equal(pressed(), 'Normal');
-  const normal = respawnDelay();
+  assert.equal(hazardSwitch(p), 'Normal');
+  const normal = rockRespawnInAFight(p);
   assert.equal(normal, p.game.config.game.asteroids.respawnDelay);
   p.game.showMenu();
   p.game.showOptions(true);
   p.game.setArena({ hazards: 'high' });
-  assert.equal(pressed(), 'High');
-  assert.equal(respawnDelay(), normal / 2);
-  p = await openGame({ saved: p.page.localStorage.all() });
+  return { p, normal };
+}
+
+test("the hazards switch sets the arena's hazards for the next match", async () => {
+  const { p, normal } = await highHazardsPicked();
+  assert.equal(hazardSwitch(p), 'High');
+  assert.equal(rockRespawnInAFight(p), normal / 2);
+});
+
+test('the browser remembers what the hazards switch is set to', async () => {
+  const p = await (await highHazardsPicked()).p.nextVisit();
   p.game.showOptions(true);
-  assert.equal(pressed(), 'High');
+  assert.equal(hazardSwitch(p), 'High');
 });
 
 /** A menu where ships, opponents, the mode and a budget have been changed, by mouse and by key. `start`: what it was set to before. */
@@ -365,17 +387,30 @@ test("a memory of the menu that can't be read counts as none", async () => {
   assert.deepEqual(shown(await nextVisit(p, '[broken')), start);
 });
 
-test('a bigger budget comes back with a team worth it, and one left alone follows the default', async () => {
-  let p = await openGame();
+/** The next visit after player 1 of a melee took a far bigger budget, with the usual one tweaked down since. */
+async function biggerBudgetNextVisit(): Promise<BareGame> {
+  const p = await openGame();
   p.game.setMode('melee');
   for (let i = 0; i < 60; i++) p.game.seating.stepBudget(0, 1);
-  p = await openGame({ saved: p.page.localStorage.all(), tweaks: { 'config/teams.json': { defaultBudget: 50 } } });
-  assert.deepEqual(
-    shown(p).picks.map((c) => c.budget),
-    [300, 50, 50],
-  );
-  const [big, small] = worth(p);
+  return p.nextVisit({ tweaks: { 'config/teams.json': { defaultBudget: 50 } } });
+}
+
+test('a bigger budget comes back with a team worth it', async () => {
+  const p = await biggerBudgetNextVisit();
+  assert.equal(shown(p).picks[0].budget, 300);
+  const [big] = worth(p);
   assert.ok(big > 200, `${big}`);
+});
+
+test('a budget left alone follows the default', async () => {
+  const p = await biggerBudgetNextVisit();
+  assert.deepEqual(
+    shown(p)
+      .picks.slice(1)
+      .map((c) => c.budget),
+    [50, 50],
+  );
+  const [, small] = worth(p);
   assert.ok(small <= 50, `${small}`);
 });
 
@@ -383,15 +418,15 @@ test('a budget chosen for a melee outlives a tweak that makes it the usual one, 
   const p = await openGame(),
     { game } = p;
   game.setMode('melee');
-  const { game: rules, ships, teams } = game.config,
+  const retune = teamTweaker(game),
     before = game.picks[0].budget;
   game.seating.stepBudget(0, 1);
   const chosen = game.picks[0].budget,
     others = game.picks.slice(1).map(() => before);
   for (const tweak of [{ defaultBudget: chosen }, { maxBudget: before - 10 }, { minBudget: chosen + 50 }]) {
-    game.useGameConfig({ game: rules, ships, teams: { ...teams, ...tweak } });
+    retune(tweak);
     game.setSkill(1, game.picks[1].skill === 'hard' ? 'easy' : 'hard'); // any change saves the menu
-    game.useGameConfig({ game: rules, ships, teams });
+    retune();
     assert.deepEqual(
       game.picks.map((c) => c.budget),
       [chosen, ...others],
@@ -399,16 +434,16 @@ test('a budget chosen for a melee outlives a tweak that makes it the usual one, 
     );
   }
   game.seating.stepBudget(0, -1); // back at the usual one: no choice any more
-  game.useGameConfig({ game: rules, ships, teams: { ...teams, defaultBudget: chosen } });
+  retune({ defaultBudget: chosen });
   assert.equal(game.picks[0].budget, chosen);
-  game.useGameConfig({ game: rules, ships, teams });
+  retune();
   assert.equal(game.picks[0].budget, before);
 });
 
 test('online there is no computer player, so no skill to choose', async () => {
   const p = await openGame();
   assert.match(p.text('players'), /Easy ?Normal ?Hard/);
-  goOnline(p);
+  p.goOnline();
   assert.ok(p.shows('players'));
   assert.doesNotMatch(p.text('players'), /Easy ?Normal ?Hard/);
   p.game.setSkill(1, 'hard');
@@ -474,7 +509,7 @@ test('the menu says which AI model leads the pilot arena, with a link there, but
   const best = Math.max(...ARENA_PILOTS.filter((x) => x.maker).map((x) => x.rating)),
     { name } = ARENA_PILOTS.find((x) => x.maker && x.rating === best)!;
   assert.equal(words(link()[0]), `AI pilot arena ${name} leads`);
-  goOnline(p);
+  p.goOnline();
   assert.deepEqual(link(), [], 'it would leave the game');
 });
 
@@ -541,7 +576,7 @@ const touchVisit = () =>
 /** The same after playing online and leaving. */
 async function backFromOnline() {
   const p = await touchVisit();
-  goOnline(p);
+  p.goOnline();
   p.game.leaveOnline();
   return p;
 }
@@ -612,27 +647,30 @@ test('a first press of Enter starts the match as the menu shows it, with one hum
   );
 });
 
+/** Go online, pick all sorts of things there, and leave. */
+function pickOnlineAndLeave(p: BareGame): void {
+  const { game } = p;
+  p.goOnline();
+  game.choose(0, 'red_marlin');
+  Object.assign(game.picks[1], { ship: 'hex_bloom' });
+  game.setMode('melee');
+  game.seating.stepBudget(0, -1);
+  p.press('KeyS');
+  game.leaveOnline();
+}
+
 test('what is picked online is neither kept nor remembered', async () => {
   const p = await openGame(),
     { game } = p;
-  const playOnline = () => {
-    goOnline(p);
-    game.choose(0, 'red_marlin');
-    Object.assign(game.picks[1], { ship: 'hex_bloom' });
-    game.setMode('melee');
-    game.seating.stepBudget(0, -1);
-    p.press('KeyS');
-    game.leaveOnline();
-  };
   const first = shown(p);
-  playOnline();
+  pickOnlineAndLeave(p);
   assert.deepEqual(shown(p), first, 'with nothing chosen before');
   assert.equal(localStorage.getItem(PICKS), null);
   game.choose(1, 'talon_interceptor');
   game.setHuman(1, true);
   const mine = shown(p),
     before = localStorage.getItem(PICKS);
-  playOnline();
+  pickOnlineAndLeave(p);
   assert.deepEqual(shown(p), mine);
   assert.equal(localStorage.getItem(PICKS), before);
 });
@@ -652,23 +690,26 @@ test("on the menu a screen reader is told each player's ship and who flies it", 
   const p = await openGame(),
     { game } = p,
     { id, name } = game.config.ships[3];
-  const hears = (words: string, why?: string) =>
-    assert.ok(p.text('announcer').includes(words), `${why ?? 'heard'}: ${words}\nin: ${p.text('announcer')}`);
   game.choose(1, id);
   assert.ok(p.all('aria-current="true"')[1].includes(`data-id="${id}"`));
-  hears(`Player 2: ${name}, computer (Normal).`);
+  p.assertSays('announcer', `Player 2: ${name}, computer (Normal).`);
   p.press('Quote');
-  hears(`Player 2: ${name}, human.`, 'who flies it, too');
+  p.assertSays('announcer', `Player 2: ${name}, human.`); // who flies it, too
+});
 
-  // A melee: the budget and the team.
-  const team = () =>
-    `Player 1: ${game.picks[0].budget} points, ${game.picks[0].team.map((id) => game.ship(id).name).join(', ')}, human`;
+/** What a screen reader is to hear of player 1 in a melee: the budget and the team. */
+const player1InAMelee = ({ game }: BareGame) =>
+  `Player 1: ${game.picks[0].budget} points, ${game.picks[0].team.map((id) => game.ship(id).name).join(', ')}, human.`;
+
+test("in a melee a screen reader is told each player's budget and team", async () => {
+  const p = await openGame(),
+    { game } = p;
   game.setMode('melee');
   const { budget } = game.picks[0];
-  hears(`${team()}.`);
+  p.assertSays('announcer', player1InAMelee(p));
   game.seating.stepBudget(0, 1);
   assert.ok(game.picks[0].budget > budget);
-  hears(`${team()}.`);
+  p.assertSays('announcer', player1InAMelee(p));
 });
 
 test("a note among a player's keys does not take the mode key", async () => {
@@ -692,6 +733,9 @@ test("a note among a player's keys does not take the mode key", async () => {
   });
   assert.equal(game.modeKey, 'KeyT');
 });
+
+/** What is said of adding the game to the home screen, without the button that closes it. */
+const homeHints = (p: BareGame) => p.all('class="home-hint').map((html) => words(html).replace(/ ?✕$/, ''));
 
 const iPhone = (browser: string) =>
   `Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) ${browser}`;
@@ -719,12 +763,11 @@ for (const [browser, userAgent, tip] of [
 ] as const) {
   test(`${browser} ${tip ? `says to add the game to the home screen with "${tip.slice('For full screen: '.length)}"` : 'says nothing of the home screen'}, on the menu and in a pause`, async () => {
     const p = await openGame({ userAgent });
-    const shown = () => p.all('class="home-hint').map((html) => words(html).replace(/ ?✕$/, ''));
-    assert.deepEqual(shown(), tip ? [tip] : [], 'menu');
+    assert.deepEqual(homeHints(p), tip ? [tip] : [], 'menu');
     p.game.startMatch({ seed: 1 });
     p.tick();
     p.game.togglePause();
-    assert.deepEqual(shown(), tip ? [tip] : [], 'paused');
+    assert.deepEqual(homeHints(p), tip ? [tip] : [], 'paused');
   });
 }
 

@@ -87,13 +87,18 @@ test('the screen between two fights shows them under the points', async () => {
   p.assertSays('gauntlet-between', `+${game.gauntlet.run!.gained.points} points`, pointsParts(game.gauntlet.run!));
 });
 
+/** Pick until nothing more is offered, which leaves the choice of a way. */
+function takeAllOffers({ gauntlet }: Awaited<ReturnType<typeof openGame>>['game']): void {
+  while (gauntlet.run!.offers.length) gauntlet.choose(0);
+}
+
 test('nothing is made of the points over the choice of a way', async () => {
   const p = await openGame(),
     { game } = p;
   game.setMode('gauntlet');
   game.startMatch({ seed: 5 });
   p.destroy(1);
-  while (game.gauntlet.run!.offers.length) game.gauntlet.choose(0);
+  takeAllOffers(game);
   assert.ok(game.gauntlet.run!.ways.length, 'this seed has a choice of way');
   assert.ok(!p.html('id="gauntlet-between"').includes('points-parts'));
 });
@@ -111,16 +116,16 @@ test("in a gauntlet for two each player's card shows their own", async () => {
   p.assertSays('announcer', pointsParts(one), pointsParts(two));
 });
 
-test('a next fight that fails to start leaves no parts, which would be about that one', async () => {
+test('a next fight that fails to start leaves no parts, which would be about that one', async (t) => {
   const p = await openGame(),
     { game } = p;
   inALine(game.config);
   game.setMode('gauntlet');
   game.startMatch({ seed: 5 });
   p.destroy(1);
-  game.newWorld = () => {
+  t.mock.method(game, 'newWorld', () => {
     throw new Error('no fight');
-  };
+  });
   assert.throws(() => {
     while (game.state === 'between') game.gauntlet.choose(0);
   });

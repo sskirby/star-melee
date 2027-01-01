@@ -2,6 +2,14 @@
 // What they do and say is in integration/melee/arena-panel.test.ts.
 import { devices } from '@playwright/test';
 import { expect, noPixels, openGame, test } from '../support/fixtures.ts';
+import type { Page } from '@playwright/test';
+
+/** How many platforms are in the fight, and does its central body change? */
+const platformsAndChangingCentre = (page: Page) =>
+  page.evaluate(() => {
+    const w = window.starMelee.world!;
+    return [w.platforms.length, w.bodyChanges];
+  });
 
 test.describe('on a phone', () => {
   const { defaultBrowserType: _, ...phone } = devices['iPhone 15 landscape'];
@@ -27,12 +35,7 @@ test.describe('on a phone', () => {
     await expect(page.locator('#arena')).toHaveCount(0);
     await page.locator('#btn-fight').tap();
     await expect(page.locator('#fight-rule')).toContainText('Slippery space');
-    expect(
-      await page.evaluate(() => {
-        const w = window.starMelee.world!;
-        return [w.platforms.length, w.bodyChanges];
-      }),
-    ).toEqual([2, true]);
+    expect(await platformsAndChangingCentre(page)).toEqual([2, true]);
   });
 });
 

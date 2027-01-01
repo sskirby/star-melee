@@ -6,8 +6,7 @@ import * as THREE from 'three';
 import { openGame, type BareGame } from '../support/bare-game.ts';
 import { browser, meet } from '../../unit/src/online/room.ts';
 import { ShaderGate } from '../../src/render/shader-gate.ts';
-
-const NO_KEYS = { thrust: false, left: false, right: false, primary: false, secondary: false };
+import { addLittleFight, NO_KEYS, play } from '../support/scene-game.ts';
 
 /** For a test that calls `game.frame` itself: the browser has none to give. */
 function framesByHand(t: TestContext): void {
@@ -132,30 +131,29 @@ test('a picture is not finished while a shader for it is still being built', () 
 
 // ---------------------------------------------------------------- the real game
 
-/** A fight that has gone on for a moment, all of whose pictures have been made. `drawn()`: how many frames were drawn since the last time it was asked. `moved()`: the seconds that they moved on by in all. */
-async function fighting(p?: BareGame) {
-  p ??= await openGame();
-  const { game } = p;
-  game.startMatch({ ships: ['talon_interceptor', 'bastion_carrier'], humans: [true, true], seed: 3 });
-  game.setRendering(true);
+/** The renderer takes the ships for ones that are all there. (They never arrive here.) */
+function neverArriving(r: BareGame['game']['renderer']): void {
+  Object.defineProperty(r, 'arriving', { value: false });
+}
+/**
+ * Keeps count of what the game's renderer draws. `drawn()`: how many frames since the last time it was asked. `moved()`: the
+ * seconds that they moved on by in all. `watch` takes up a new renderer's.
+ */
+function countPictures(game: BareGame['game']) {
+  let frames = 0,
+    moved = 0;
   const watch = () => {
     const r = game.renderer,
       render = r.render.bind(r);
-    Object.defineProperty(r, 'arriving', { value: false }); // (they never arrive here)
+    neverArriving(r);
     r.render = (world, passed, ...rest) => {
       frames++;
       moved += passed;
       render(world, passed, ...rest);
     };
   };
-  let frames = 0,
-    moved = 0;
   watch();
-  p.tick(10);
-  frames = moved = 0;
   return {
-    p,
-    game,
     watch,
     drawn: () => {
       const n = frames;
@@ -163,7 +161,33 @@ async function fighting(p?: BareGame) {
       return n;
     },
     moved: () => moved,
+    /** Count from here. */
+    reset: () => {
+      frames = moved = 0;
+    },
   };
+}
+
+/** A fight that has gone on for a moment, all of whose pictures have been made, and the count of them from there on. */
+async function fighting(p?: BareGame) {
+  p ??= await openGame();
+  const { game } = p;
+  game.startMatch({ ships: ['talon_interceptor', 'bastion_carrier'], humans: [true, true], seed: 3 });
+  game.setRendering(true);
+  const pictures = countPictures(game);
+  p.tick(10);
+  pictures.reset();
+  return { p, game, ...pictures };
+}
+
+/** The pause screen's veil has a hole where the first ship is drawn. */
+function assertShipLeftClear(p: BareGame): void {
+  const [spot] = p.game.renderer.shipSpots(p.game.world!),
+    dimming = p.html('class="veil');
+  assert.ok(
+    dimming.includes(`circle at ${Math.round(spot.x)}px ${Math.round(spot.y)}px`),
+    `${spot.x}, ${spot.y} in ${dimming}`,
+  );
 }
 
 test('a fight is drawn at every frame', async () => {
@@ -171,23 +195,6 @@ test('a fight is drawn at every frame', async () => {
   p.tick(30);
   assert.equal(drawn(), 30);
 });
-
-/** One of How to play's little fights is on the page. How many pictures it has had. */
-function littleFight(game: BareGame['game']): () => number {
-  let pictures = 0;
-  const canvas = {
-    width: 0,
-    height: 0,
-    getContext: () => ({
-      drawImage() {
-        pictures++;
-      },
-    }),
-    getBoundingClientRect: () => ({ top: 10, bottom: 82 }),
-  };
-  game.addMiniature(canvas as unknown as HTMLCanvasElement, 'flare');
-  return () => pictures;
-}
 
 /** That fight, paused, with the still picture drawn. */
 async function paused(p?: BareGame) {
@@ -232,13 +239,8 @@ test('the picture is made to fit a window that changed size without saying so', 
 });
 
 test('in a window that changed size without saying so, a pause leaves clear where the ships are now', async (t) => {
-  const { p, game } = await silentlyWider(t),
-    [spot] = game.renderer.shipSpots(game.world!),
-    dimming = p.html('class="veil');
-  assert.ok(
-    dimming.includes(`circle at ${Math.round(spot.x)}px ${Math.round(spot.y)}px`),
-    `${spot.x}, ${spot.y} in ${dimming}`,
-  );
+  const { p } = await silentlyWider(t);
+  assertShipLeftClear(p);
 });
 
 test('the picture keeps its size on a page that is zoomed in, of which Safari counts only what is in view', async (t) => {
@@ -275,12 +277,17 @@ test('a blast in the last moment before a pause does not leave the paused pictur
   assert.ok(shaken.length > 1, 'drawn again without the shake');
 });
 
-test('a paused fight is drawn again as the countdown after it moves on', async () => {
-  const { p, game, drawn } = await paused();
-  for (let i = 1; i <= 5; i++) {
-    game.waited -= 1 / 60;
+/** The countdown after a pause is this many frames further on, with a frame played for each. */
+function countdownMovesOn(p: BareGame, frames: number): void {
+  for (let i = 0; i < frames; i++) {
+    p.game.waited -= 1 / 60;
     p.tick();
   }
+}
+
+test('a paused fight is drawn again as the countdown after it moves on', async () => {
+  const { p, drawn } = await paused();
+  countdownMovesOn(p, 5);
   assert.equal(drawn(), 5);
 });
 
@@ -308,7 +315,7 @@ test('ships that a guest saw in the wrong place glide all the way to the right o
   r.ready();
   r.run(20);
   game.setRendering(true);
-  Object.defineProperty(game.renderer, 'arriving', { value: false });
+  neverArriving(game.renderer);
   r.host.keys.player = () => ({ ...NO_KEYS, thrust: true });
   r.play(3, 60, 0.05);
   r.host.togglePause();
@@ -324,9 +331,9 @@ test('ships that a guest saw in the wrong place glide all the way to the right o
 
 test('the little fights of How to play go on when it is opened from a pause', async () => {
   const { p, game } = await paused();
-  const pictures = littleFight(game);
+  const { seen } = addLittleFight(game, 'flare');
   p.tick(60);
-  assert.ok(Math.abs(pictures() - 30) <= 1, `${pictures()}`);
+  assert.ok(Math.abs(seen.drawn - 30) <= 1, `${seen.drawn}`);
 });
 
 test('a fight goes on being drawn after a pause', async () => {
@@ -358,12 +365,12 @@ test('saving battery, what is drawn moves on by all the time that goes by', asyn
 for (const hz of [60, 65, 165])
   test(`saving battery, the little fights of How to play keep their pace on a ${hz} Hz screen`, async () => {
     const { game } = await fighting(await savingBattery());
-    const pictures = littleFight(game);
-    for (let i = 0; i < hz; i++) game.tick(1 / hz);
-    assert.ok(pictures() >= 28 && pictures() <= 34, `${pictures()}`);
+    const { seen } = addLittleFight(game, 'flare');
+    play(game, hz, hz);
+    assert.ok(seen.drawn >= 28 && seen.drawn <= 34, `${seen.drawn}`);
   });
 
-/** The replay of a fight that ended after some 3 seconds. `drawn()`: as in `fighting`. */
+/** The replay of a fight that ended after some 3 seconds, and the count of its pictures. */
 async function replaying(p: BareGame) {
   const { game } = p;
   game.startMatch({ ships: ['tomb_scythe', 'bastion_carrier'], humans: [false, false], seed: 5 });
@@ -373,23 +380,7 @@ async function replaying(p: BareGame) {
   game.rewatch.watch();
   p.tickUntil(() => !!game.rewatch.replay && game.world === game.rewatch.replay.world, 200);
   game.setRendering(true);
-  const r = game.renderer,
-    render = r.render.bind(r);
-  Object.defineProperty(r, 'arriving', { value: false });
-  let frames = 0;
-  r.render = (...args) => {
-    frames++;
-    render(...args);
-  };
-  return {
-    p,
-    game,
-    drawn: () => {
-      const n = frames;
-      frames = 0;
-      return n;
-    },
-  };
+  return { p, game, ...countPictures(game) };
 }
 
 for (const slow of [false, true])
@@ -452,12 +443,7 @@ test('saving battery, the pause screen leaves clear where the ships are drawn, t
   p.tickUntil(() => drawn() === 0, 5);
   game.togglePause();
   p.tick(10);
-  const [spot] = game.renderer.shipSpots(game.world!),
-    dimming = p.html('class="veil');
-  assert.ok(
-    dimming.includes(`circle at ${Math.round(spot.x)}px ${Math.round(spot.y)}px`),
-    `${spot.x}, ${spot.y} in ${dimming}`,
-  );
+  assertShipLeftClear(p);
 });
 
 for (const frames of [30, 31])
@@ -468,18 +454,13 @@ for (const frames of [30, 31])
     r.ready();
     r.run(20);
     game.setRendering(true);
-    Object.defineProperty(game.renderer, 'arriving', { value: false });
+    neverArriving(game.renderer);
     for (const g of [game, r.guest]) Object.assign(g.world!.ships[0], { vx: 400, vy: 0 });
     r.run(frames - 20);
     r.guest.togglePause();
     r.run(20);
     assert.ok(game.onlinePaused);
-    const [spot] = game.renderer.shipSpots(game.world!),
-      dimming = p.html('class="veil');
-    assert.ok(
-      dimming.includes(`circle at ${Math.round(spot.x)}px ${Math.round(spot.y)}px`),
-      `${spot.x}, ${spot.y} in ${dimming}`,
-    );
+    assertShipLeftClear(p);
   });
 
 test('saving battery, fewer pixels are drawn on a dense screen, at once and until another detail is picked', async () => {

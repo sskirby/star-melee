@@ -1,67 +1,81 @@
 // Watching the last fight again from the result screen (src/replay/replay.ts).
-import { test, expect, openGame } from '../support/fixtures.ts';
+import { test, expect, openGame, press, startMatch, tick } from '../support/fixtures.ts';
 import type { Page } from '@playwright/test';
 
 test.use({ viewport: { width: 1400, height: 900 } });
 
-/** Plays frames of 1/60 s, undrawn, until `done` (a function of the game, in the page) or as many as `most`. Returns how many. */
-const play = (page: Page, most: number, done = 'false') =>
+/** Plays frames of 1/60 s, undrawn, until `done` (a function of the game, in the page) or as many as `most`. */
+const playUntil = (page: Page, done: string, most: number) =>
   page.evaluate(
-    ([most, done]) => {
+    ([done, most]) => {
       const k = window.starMelee;
       k.setRendering(false);
       const stop = new Function('k', `return ${done}`) as (g: typeof k) => boolean;
-      let n = 0;
-      while (n < most && !stop(k)) {
-        k.tick(1 / 60);
-        n++;
-      }
-      return n;
+      for (let n = 0; n < most && !stop(k); n++) k.tick(1 / 60);
     },
-    [most, done] as const,
+    [done, most] as const,
   );
-const press = async (page: Page, key: string) => {
-  await page.keyboard.press(key);
-  await play(page, 1);
+/** The replay that was asked for is what shows. */
+const untilTheReplayShows = (page: Page) => playUntil(page, 'k.world === k.rewatch.replay?.world', 200);
+/** From the result screen to the replay. */
+const watchReplay = async (page: Page) => {
+  await page.locator('#btn-replay').click();
+  await untilTheReplayShows(page);
 };
 const time = (page: Page) => page.evaluate(() => window.starMelee.world!.time);
+const winner = (page: Page) => page.evaluate(() => window.starMelee.world!.winner);
 const crews = (page: Page) => page.evaluate(() => window.starMelee.world!.ships.map((s) => s.crew));
 const result = (page: Page) => page.locator('#over');
 const bar = (page: Page) => page.locator('#replay');
+const pauseButton = (page: Page) => page.locator('#btn-replay-pause');
 
 /** Two people fight, player 1 with keys held, until the result shows. Returns how long it took. */
 async function fight(page: Page): Promise<number> {
-  await page.evaluate(() =>
-    window.starMelee.startMatch({
-      ships: ['talon_interceptor', 'bastion_carrier'],
-      humans: [true, false],
-      skills: ['normal', 'hard'],
-      seed: 5,
-    }),
-  );
+  await startMatch(page, {
+    ships: ['talon_interceptor', 'bastion_carrier'],
+    humans: [true, false],
+    skills: ['normal', 'hard'],
+    seed: 5,
+  });
   await page.keyboard.down('KeyF');
   await page.keyboard.down('KeyA');
-  await play(page, 40);
+  await tick(page, 40);
   await page.keyboard.up('KeyA');
-  await play(page, 60 * 300, "k.state === 'over'");
+  await playUntil(page, "k.state === 'over'", 60 * 300);
   await page.keyboard.up('KeyF');
   await expect(result(page)).toBeVisible();
   return time(page);
 }
+
+/** How long a replay shows of the fight before it was decided, and how long the fight then went on. */
+const replayTiming = (page: Page) =>
+  page.evaluate(() => {
+    const { replaySeconds, endDelay } = window.starMelee.config.game.match as {
+      replaySeconds: number;
+      endDelay: number;
+    };
+    return { replaySeconds, endDelay };
+  });
+
+/** As the replay's fight ends, its winner and the crews its ships have left become the page's title. */
+const titleTheReplaysEnding = (page: Page) =>
+  page.evaluate(() => {
+    const { world } = window.starMelee.rewatch.replay!;
+    world.onEvent = (ev, w) => {
+      if (ev.type === 'over') document.title = JSON.stringify([w.winner, w.ships.map((s) => s.crew)]);
+    };
+  });
 
 test('the result screen plays the last seconds again, and comes back as it was', async ({ page }) => {
   await openGame(page);
   const length = await fight(page);
   const shown = await result(page).innerText(),
     before = await crews(page);
-  const { replaySeconds, endDelay } = (await page.evaluate(() => window.starMelee.config.game.match)) as {
-    replaySeconds: number;
-    endDelay: number;
-  };
+  const { replaySeconds, endDelay } = await replayTiming(page);
   expect(length).toBeGreaterThan(replaySeconds + endDelay + 1);
 
   await page.getByRole('button', { name: 'Watch replay' }).click();
-  await play(page, 200, 'k.world === k.rewatch.replay?.world');
+  await untilTheReplayShows(page);
   await expect(bar(page)).toBeVisible();
   await expect(result(page)).toBeHidden();
   expect(Math.abs(length - (await time(page)) - replaySeconds - endDelay)).toBeLessThan(0.05);
@@ -70,30 +84,24 @@ test('the result screen plays the last seconds again, and comes back as it was',
   await press(page, 'Enter');
   await press(page, 'Space');
   const at = await time(page);
-  await play(page, 30);
+  await tick(page, 30);
   expect(await time(page)).toBe(at);
   await press(page, 'KeyH');
   await expect(page.locator('#btn-replay-slow')).toHaveAttribute('aria-pressed', 'true');
   await press(page, 'Space');
-  await play(page, 60);
+  await tick(page, 60);
   expect((await time(page)) - at).toBeCloseTo(0.5, 1);
 
   // A clicked button leaves Space to pause.
   await page.locator('#btn-replay-slow').click();
   await press(page, 'Space');
-  await expect(page.locator('#btn-replay-pause')).toHaveText(/Play/);
+  await expect(pauseButton(page)).toHaveText(/Play/);
   await press(page, 'Space');
 
   // The replay's own ending has the crew of the real one. Then the result screen is back.
-  await page.evaluate(() => {
-    const k = window.starMelee,
-      { world } = k.rewatch.replay!;
-    world.onEvent = (ev, w) => {
-      if (ev.type === 'over') document.title = JSON.stringify([w.winner, w.ships.map((s) => s.crew)]);
-    };
-  });
-  await play(page, 60 * 20, '!k.rewatch.replay');
-  expect(JSON.parse(await page.title())).toEqual([await page.evaluate(() => window.starMelee.world!.winner), before]);
+  await titleTheReplaysEnding(page);
+  await playUntil(page, '!k.rewatch.replay', 60 * 20);
+  expect(JSON.parse(await page.title())).toEqual([await winner(page), before]);
   await expect(bar(page)).toBeHidden();
   expect(await result(page).innerText()).toBe(shown);
   expect(await crews(page)).toEqual(before);
@@ -104,34 +112,29 @@ async function onTimeline(page: Page, share: number) {
   const box = (await page.locator('#replay-timeline').boundingBox())!;
   return [box.x + 8 + share * (box.width - 16), box.y + box.height / 2] as const;
 }
+/** The share of the way along the timeline at which its thumb is. */
 const position = (page: Page) =>
   page.evaluate(() => {
     const t = document.querySelector<HTMLInputElement>('#replay-timeline')!;
     return Number(t.value) / Number(t.max);
   });
-
-test('the timeline shows the moment, and dragging it goes there, back or on, as in a video', async ({ page }) => {
-  await openGame(page);
-  const length = await fight(page);
-  await page.locator('#btn-replay').click();
-  await play(page, 200, 'k.world === k.rewatch.replay?.world');
-  await play(page, 60);
-  expect(await position(page)).toBeCloseTo((await time(page)) / length, 2);
-  const shown = await page.locator('#replay-time').innerText();
-  const [min, sec] = shown.split(':').map(Number);
-  expect(min * 60 + sec).toBe(Math.floor(await time(page)));
-
-  // Held, it stands still where it is dragged to; let go, anywhere, it plays on from there.
+/** Take hold of the timeline's thumb with the mouse, wherever it is. */
+const grabThumb = async (page: Page) => {
   await page.mouse.move(...(await onTimeline(page, await position(page))));
   await page.mouse.down();
-  for (const share of [0.5, 0.2]) {
-    await page.mouse.move(...(await onTimeline(page, share)), { steps: 5 });
-    await play(page, 30);
-    expect((await time(page)) / length).toBeCloseTo(share, 1);
-    expect(await position(page)).toBeCloseTo((await time(page)) / length, 2);
-  }
-  // The sounds from before were thrown away once, not on every move: that takes too long.
-  const made = await page.evaluate(() => {
+};
+/** The seconds that the clock beside the timeline says. */
+const secondsOnTheClock = async (page: Page) => {
+  const [min, sec] = (await page.locator('#replay-time').innerText()).split(':').map(Number);
+  return min * 60 + sec;
+};
+
+/**
+ * Seek the replay to three places in turn: is there sound, is it paused, and how often was all that was playing thrown
+ * away (the sound's outputs connected anew)?
+ */
+const soundsThrownAwayBySeeking = (page: Page) =>
+  page.evaluate(() => {
     const { sound } = window.starMelee;
     let n = 0;
     const connect = sound['connect'];
@@ -147,116 +150,138 @@ test('the timeline shows the moment, and dragging it goes there, back or on, as 
     sound['connect'] = connect;
     return [!!sound.ctx, sound['paused'], n];
   });
-  expect(made).toEqual([true, true, 0]);
+
+test('the timeline shows the moment, and dragging it goes there, back or on, as in a video', async ({ page }) => {
+  await openGame(page);
+  const length = await fight(page);
+  await watchReplay(page);
+  await tick(page, 60);
+  expect(await position(page)).toBeCloseTo((await time(page)) / length, 2);
+  expect(await secondsOnTheClock(page)).toBe(Math.floor(await time(page)));
+
+  // Held, it stands still where it is dragged to; let go, anywhere, it plays on from there.
+  await grabThumb(page);
+  for (const share of [0.5, 0.2]) {
+    await page.mouse.move(...(await onTimeline(page, share)), { steps: 5 });
+    await tick(page, 30);
+    expect((await time(page)) / length).toBeCloseTo(share, 1);
+    expect(await position(page)).toBeCloseTo((await time(page)) / length, 2);
+  }
+  // The sounds from before were thrown away once, not on every move: that takes too long.
+  expect(await soundsThrownAwayBySeeking(page)).toEqual([true, true, 0]);
   const at = await time(page);
-  await play(page, 30);
+  await tick(page, 30);
   expect(await time(page)).toBe(at);
   await page.mouse.move(700, 300);
   await page.mouse.up();
   const from = await time(page);
-  await play(page, 60);
+  await tick(page, 60);
   expect((await time(page)) - from).toBeGreaterThan(0.9);
   // The keys are the replay's again.
   await press(page, 'Space');
-  await expect(page.locator('#btn-replay-pause')).toHaveText(/Play/);
+  await expect(pauseButton(page)).toHaveText(/Play/);
 
   // Paused, it stays paused through a click elsewhere on it.
   await page.mouse.click(...(await onTimeline(page, 0.7)));
-  await play(page, 30);
+  await tick(page, 30);
   expect((await time(page)) / length).toBeCloseTo(0.7, 1);
-  await expect(page.locator('#btn-replay-pause')).toHaveText(/Play/);
+  await expect(pauseButton(page)).toHaveText(/Play/);
 
   // At the very end it waits, and can be taken back. Playing on from there leads to the result.
   await press(page, 'Space');
   await page.mouse.move(...(await onTimeline(page, 0.7)));
   await page.mouse.down();
   await page.mouse.move(...(await onTimeline(page, 1.2)));
-  await play(page, 5);
+  await tick(page, 5);
   await page.mouse.up();
-  await play(page, 30);
+  await tick(page, 30);
   expect(await position(page)).toBe(1);
-  await expect(page.locator('#btn-replay-pause')).toHaveText(/Play/);
+  await expect(pauseButton(page)).toHaveText(/Play/);
   await press(page, 'Space');
-  await play(page, 2);
+  await tick(page, 2);
   await expect(result(page)).toBeVisible();
 });
+
+/** Does the replay go on by itself? */
+const moves = async (page: Page) => {
+  const from = await time(page);
+  await tick(page, 30);
+  return (await time(page)) !== from;
+};
+/** Is the replay's timeline held, and is the replay paused? */
+const heldAndPaused = (page: Page) =>
+  page.evaluate(() => [window.starMelee.rewatch.replay!.held, window.starMelee.rewatch.replay!.paused]);
 
 test('Space in the middle of a drag, or the other mouse button, leaves the hold as it is', async ({ page }) => {
   await openGame(page);
   await fight(page);
-  await page.locator('#btn-replay').click();
-  await play(page, 200, 'k.world === k.rewatch.replay?.world');
-  const moves = async () => {
-    const from = await time(page);
-    await play(page, 30);
-    return (await time(page)) !== from;
-  };
+  await watchReplay(page);
   const here = await onTimeline(page, 0.4);
   await page.mouse.move(...here);
   await page.mouse.down({ button: 'right' });
-  expect(await moves(), 'the right button holds nothing').toBe(true);
+  expect(await moves(page), 'the right button holds nothing').toBe(true);
   await page.mouse.up({ button: 'right' });
   await page.mouse.down();
-  await play(page, 2);
+  await tick(page, 2);
   await press(page, 'Space');
   await press(page, 'Space');
-  expect(await moves(), 'still held').toBe(false);
+  expect(await moves(page), 'still held').toBe(false);
   // Its spoken value keeps up, held or not.
   await page.mouse.up();
-  await play(page, 150);
+  await tick(page, 150);
   const spoken = await page.locator('#replay-timeline').getAttribute('aria-valuetext');
   expect(spoken?.split(' of ')[0]).toBe(await page.locator('#replay-time').innerText());
   // Another window taking over mid-drag lets go of it, and pauses.
   await page.mouse.down();
   await page.evaluate(() => window.dispatchEvent(new Event('blur')));
-  expect(
-    await page.evaluate(() => [window.starMelee.rewatch.replay!.held, window.starMelee.rewatch.replay!.paused]),
-  ).toEqual([false, true]);
+  expect(await heldAndPaused(page)).toEqual([false, true]);
   await page.mouse.up();
 });
 
-test('a second finger on the timeline does not let go of it for the first', async ({ page }) => {
-  await openGame(page);
-  await fight(page);
-  await page.locator('#btn-replay').click();
-  await play(page, 200, 'k.world === k.rewatch.replay?.world');
-  const held = await page.locator('#replay-timeline').evaluate((el) => {
+/** Two fingers touch the timeline, and lift again, the second first: is it held, after each of the four? */
+const heldByTwoFingers = (page: Page) =>
+  page.locator('#replay-timeline').evaluate((el) => {
     const send = (type: string, pointerId: number) => {
       el.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId, pointerType: 'touch' }));
       return window.starMelee.rewatch.replay!.held;
     };
     return [send('pointerdown', 1), send('pointerdown', 2), send('pointerup', 2), send('pointerup', 1)];
   });
-  expect(held).toEqual([true, true, true, false]);
+
+test('a second finger on the timeline does not let go of it for the first', async ({ page }) => {
+  await openGame(page);
+  await fight(page);
+  await watchReplay(page);
+  expect(await heldByTwoFingers(page)).toEqual([true, true, true, false]);
 });
 
 test('the timeline moves by keys, and focusing it does not stop the replay', async ({ page }) => {
   await openGame(page);
   await fight(page);
-  await page.locator('#btn-replay').click();
-  await play(page, 200, 'k.world === k.rewatch.replay?.world');
+  await watchReplay(page);
   await page.locator('#replay-timeline').focus();
   const before = await time(page);
-  await play(page, 30);
+  await tick(page, 30);
   expect((await time(page)) - before, 'the focus alone does not hold it').toBeGreaterThan(0.4);
-  await page.keyboard.press('Home');
-  await play(page, 1);
+  await press(page, 'Home');
   expect(await time(page)).toBeLessThan(0.1);
   await page.keyboard.press('End');
-  await play(page, 200, 'k.rewatch.replay?.ready');
-  await play(page, 5);
-  await expect(page.locator('#btn-replay-pause')).toHaveText(/Play/);
+  await playUntil(page, 'k.rewatch.replay?.ready', 200);
+  await tick(page, 5);
+  await expect(pauseButton(page)).toHaveText(/Play/);
   expect(await position(page)).toBe(1);
 });
 
-test("a paused replay holds the picture still, its sounds are the fight's without the end of the match, and no shake is carried over", async ({
-  page,
-}) => {
-  await openGame(page);
-  await fight(page);
-  await page.evaluate(() => {
+type Listening = Window & { heard: string[]; moved: number[]; fresh: number };
+
+/**
+ * From here on, note each event that is given to the sound, each time it is told of a new fight, and how much time each
+ * drawn frame moves the picture on (nothing is drawn for real). The camera shakes hard.
+ */
+const listenAndWatch = (page: Page) =>
+  page.evaluate(() => {
     const k = window.starMelee,
-      w = window as unknown as { heard: string[]; moved: number[]; fresh: number };
+      w = window as unknown as Listening;
     w.heard = [];
     w.moved = [];
     w.fresh = 0;
@@ -276,32 +301,40 @@ test("a paused replay holds the picture still, its sounds are the fight's withou
     };
     renderer.shake = 14;
   });
-  await page.locator('#btn-replay').click();
-  await play(page, 200, 'k.world === k.rewatch.replay?.world');
+
+/** How many frames' worth of time one drawn frame moves the picture on. (After `listenAndWatch`.) */
+const framesMovedByOne = (page: Page) =>
+  page.evaluate(() => {
+    const k = window.starMelee,
+      w = window as unknown as Listening;
+    w.moved = [];
+    k.setRendering(true);
+    k.tick(1 / 60);
+    k.setRendering(false);
+    return w.moved[0] * 60;
+  });
+
+test("a paused replay holds the picture still, its sounds are the fight's without the end of the match, and no shake is carried over", async ({
+  page,
+}) => {
+  await openGame(page);
+  await fight(page);
+  await listenAndWatch(page);
+  await watchReplay(page);
   expect(await page.evaluate(() => window.starMelee.renderer.shake)).toBe(0);
-  const moved = () =>
-    page.evaluate(() => {
-      const k = window.starMelee,
-        w = window as unknown as { moved: number[] };
-      w.moved = [];
-      k.setRendering(true);
-      k.tick(1 / 60);
-      k.setRendering(false);
-      return w.moved[0] * 60;
-    });
-  expect(await moved()).toBeCloseTo(1);
+  expect(await framesMovedByOne(page)).toBeCloseTo(1);
   await press(page, 'KeyH');
-  expect(await moved()).toBeCloseTo(0.5);
+  expect(await framesMovedByOne(page)).toBeCloseTo(0.5);
   await press(page, 'Space');
-  expect(await moved()).toBe(0);
+  expect(await framesMovedByOne(page)).toBe(0);
   await press(page, 'Space');
-  await play(page, 60 * 40, '!k.rewatch.replay');
-  const heard = await page.evaluate(() => (window as unknown as { heard: string[] }).heard);
+  await playUntil(page, '!k.rewatch.replay', 60 * 40);
+  const heard = await page.evaluate(() => (window as unknown as Listening).heard);
   expect(heard).toContain('explosion');
   expect(heard).not.toContain('over');
   // The low-crew alarm compares with the last frame, which was another world's.
   expect(
-    await page.evaluate(() => (window as unknown as { fresh: number }).fresh),
+    await page.evaluate(() => (window as unknown as Listening).fresh),
     "the replay's world, then the result's",
   ).toBe(2);
 });

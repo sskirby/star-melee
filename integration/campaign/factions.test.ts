@@ -5,8 +5,8 @@ import { campaignRules } from '../../src/config/campaign-rules.ts';
 import { shipCard } from '../../src/campaign/campaign-words.ts';
 import { loadConfig } from '../../src/config/config.ts';
 import { factionCard, factionsOf, shipPick, sized } from '../../src/campaign/factions.ts';
-import { setOut } from '../support/campaign-game.ts';
-import { openGame } from '../support/bare-game.ts';
+import { keptState, onNewMap } from '../support/campaign-game.ts';
+import type { BareGame } from '../support/bare-game.ts';
 import { readJson } from '../../unit/support/helpers.ts';
 
 const loaded = loadConfig(readJson),
@@ -19,11 +19,8 @@ const ship = (id: string) => ships.find((s) => s.id === id);
 
 /** The map of a campaign, where the first faction shares a small ship and then a middle one, but has no free homeworld. */
 async function trusted() {
-  const p = await openGame(),
-    { game } = p;
-  game.setMode('campaign');
-  setOut(game);
-  const c = game.campaign.run!,
+  const { p, c } = await onNewMap(),
+    { game } = p,
     [f] = factionsOf(c);
   c.uncover(f.home);
   f.trust = steps.great;
@@ -78,17 +75,18 @@ test('with one ship chosen, the list goes on to the next, and closes after the l
 test('a choice that is made is saved at once', async () => {
   const { c, mode } = await trusted();
   mode.pickShip(shipPick(c)!.ships[0].id);
-  assert.equal(JSON.parse(localStorage.getItem('starMelee.campaign')!).factions[0].step, 1);
+  assert.equal(keptState().factions![0].step, 1);
 });
+
+/** The ids of the ships that the list offers to build, from the top. */
+const listedToBuild = (p: BareGame) =>
+  [...p.html('id="map-panel"').matchAll(/data-builds="(\w+)"/g)].map(([, id]) => id);
 
 test('ships to build are listed from the cheapest to the dearest', async () => {
   const { p, c, mode } = await trusted();
   c.state.blueprints = ['hex_bloom', 'wraithsong_corsair', 'iron_swarm']; // (the corsair has the lower score of the first two)
   mode.showList('ships');
-  assert.deepEqual(
-    [...p.html('id="map-panel"').matchAll(/data-builds="(\w+)"/g)].map(([, id]) => id),
-    ['iron_swarm', 'hex_bloom', 'wraithsong_corsair'],
-  );
+  assert.deepEqual(listedToBuild(p), ['iron_swarm', 'hex_bloom', 'wraithsong_corsair']);
 });
 
 for (const [id, size] of [

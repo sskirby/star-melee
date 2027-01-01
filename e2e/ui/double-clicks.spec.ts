@@ -26,6 +26,24 @@ const map = async (page: Page) => ({
   rules: await page.evaluate(() => window.starMelee.campaign.run!.rules.map),
 });
 
+/** Stars all around the ark, which is at row 4, column 7: it has nowhere to go, so that one click ends a turn, and in the next turn too. */
+const wallInTheArk = (page: Page) =>
+  page.evaluate(() => {
+    const near = [
+      [3, 6],
+      [3, 7],
+      [3, 8],
+      [4, 6],
+      [4, 8],
+      [5, 6],
+      [5, 7],
+      [5, 8],
+    ];
+    window.starMelee.campaign.onMap(({ state }) => {
+      state.terrain = [{ kind: 'star', hexes: near.map(([row, col]) => ({ row, col })) }];
+    });
+  });
+
 // (Steps of one test, as opening the page takes about a second.)
 test('the second click of a double one is only for what was there at the first', async ({ page }) => {
   await noPixels(page);
@@ -42,23 +60,7 @@ test('the second click of a double one is only for what was there at the first',
   });
 
   await test.step('"End turn", which is then for the next turn: one turn ends', async () => {
-    await page.evaluate(() => {
-      // (Stars all around, so that a click is enough in the next turn too.)
-      const g = window.starMelee,
-        near = [
-          [3, 6],
-          [3, 7],
-          [3, 8],
-          [4, 6],
-          [4, 8],
-          [5, 6],
-          [5, 7],
-          [5, 8],
-        ];
-      g.campaign.onMap(({ state }) => {
-        state.terrain = [{ kind: 'star', hexes: near.map(([row, col]) => ({ row, col })) }];
-      });
-    });
+    await wallInTheArk(page);
     const turn = () => page.evaluate(() => window.starMelee.campaign.run!.state.turn),
       now = await turn(),
       end = page.locator('#map-end');
