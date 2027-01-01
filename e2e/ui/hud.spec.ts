@@ -327,6 +327,20 @@ test('the status a ship is under is said by its box, which keeps its size: under
         expect(label.y, 'under the box').toBeGreaterThanOrEqual(before.y + before.height);
         const edge = player ? before.x + before.width - label.x - label.width : label.x - before.x;
         expect(Math.abs(edge), 'at the side the box is on').toBeLessThan(4);
+        // A ship behind the words alone fades the box, and they with it.
+        await page.evaluate(
+          ({ x, y }) => {
+            const k = window.starMelee;
+            k.renderer.shipSpots = () => [{ x, y, r: 1 }];
+            k.tick(1 / 60);
+          },
+          { x: label.x + label.width / 2, y: label.y + label.height - 2 },
+        );
+        await expect(box).toHaveAttribute('data-behind');
+        await page.evaluate(() => {
+          window.starMelee.renderer.shipSpots = () => [];
+          window.starMelee.tick(1 / 60);
+        });
       }
     }
   }
