@@ -502,7 +502,7 @@ function ripeMine(w: Fight, owner: Ship, at: Point, damage: number) {
 
 test('Guardian shield: a mine gets past it', () => {
   const { w, s, t } = guardian('mine_layer', byId('mine_layer'));
-  ripeMine(w, t, { x: s.x + 40, y: s.y + 5 }, 3);
+  ripeMine(w, t, { x: s.x + 5, y: s.y + 40 }, 3); // (at its side, where the shield is)
   run(w, 0.1);
   assert.deepEqual([crewLost(s), s.sideShield], [3, 3]);
 });

@@ -36,7 +36,7 @@ const PLAIN_SHOWER = { speed: [100, 150], spread: degrees(0) } as const;
 
 /**
  * A new asteroid: at a given place and speed, or where the match's asteroid
- * field puts one (src/sim/asteroids.ts), at the start of the match or arriving later.
+ * field puts one (placeAsteroid), at the start of the match or arriving later.
  */
 export function spawnAsteroid(world: World, at?: Moving & { r: number }, when: 'start' | 'later' = 'later'): Asteroid {
   const a = world.game.asteroids;

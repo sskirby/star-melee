@@ -8,7 +8,7 @@ import { toRadians, times, type Radians } from '../src/maths/angles.ts';
 import { CLOAK_SPOTTING_RANGE } from '../src/ai/ai.ts';
 import { statMultiplier } from '../src/sim/ships.ts';
 import { reachIn } from '../src/sim/hazards.ts';
-import type { Fight } from '../src/sim/fight.ts';
+import type { World } from '../src/sim/world.ts';
 import type { Moving, Point, Ship } from '../src/sim/entities.ts';
 
 /** Places and speeds to a hundredth, angles and times to a thousandth: plenty to fly by, and far less to read. */
@@ -16,7 +16,7 @@ const hundredth = (n: number) => Math.round(n * 100) / 100;
 const thousandth = (n: number) => Math.round(n * 1000) / 1000;
 
 /** What a pilot is told before the match starts. */
-export function matchInfo(world: Fight, seat: number, rules: { stepsPerDecision: number; seconds: number }) {
+export function matchInfo(world: World, seat: number, rules: { stepsPerDecision: number; seconds: number }) {
   const { game } = world,
     about = ({ cfg: { model: _model, ai: _ai, signature: _signature, ...ship } }: Ship) => ship;
   const { slingshot, solarFlares, ionJets, defensePlatforms: guns, minefield: field } = game.centralBody;
@@ -55,7 +55,7 @@ export function matchInfo(world: Fight, seat: number, rules: { stepsPerDecision:
 }
 
 /** What a pilot sees now, from its seat (its place in World.ships). */
-export function pilotView(world: Fight, seat: number) {
+export function pilotView(world: World, seat: number) {
   const me = world.ships[seat],
     enemy = world.ships[1 - seat];
   const { arena } = world;

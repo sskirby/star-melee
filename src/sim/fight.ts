@@ -36,7 +36,7 @@ import { World } from './world.ts';
 import type { WorldOptions } from './world.ts';
 import { makeShip } from './new-ship.ts';
 
-/** A World that somebody fights in. */
+/** A World that somebody fights in. It has no state of its own: a field goes in World, where online play and saved worlds know of it (src/sim/things.ts). */
 export class Fight extends World {
   /** `game` is config/game.json (with defaults applied); `seated` is each player's seat, or only the ship in it. */
   constructor(game: GameConfig, seated: readonly Seated[], opts: WorldOptions = {}) {
@@ -220,3 +220,10 @@ export class Fight extends World {
     collide(this);
   }
 }
+
+/** The fields that a Fight has and a World hasn't: none, or this fails the type check. */
+type StateOfItsOwn = {
+  [K in Exclude<keyof Fight, keyof World>]: Fight[K] extends (...args: never[]) => unknown ? never : K;
+}[Exclude<keyof Fight, keyof World>];
+type None<T extends never> = T;
+export type NoStateOfItsOwn = None<StateOfItsOwn>;
