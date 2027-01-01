@@ -23,6 +23,12 @@ function* pathsIn(v: Json, path: (string | number)[] = []): Generator<(string | 
 
 const INDEX = 'config/ships/index.json';
 
+/** Takes this out of a list or an object. */
+function leaveOut(parent: Json, key: string | number): void {
+  if (Array.isArray(parent)) parent.splice(Number(key), 1);
+  else delete parent[key];
+}
+
 /**
  * One thing of the game, or of one of its ships, changed and picked at random: left out, or a number at an extreme. The
  * ship it was picked for, the file, that file as changed, and what was done.
@@ -36,9 +42,8 @@ function oneChange(any: <T>(list: readonly T[]) => T, i: number) {
   const parent = path.slice(0, -1).reduce((v, k) => v[k], changed),
     key = path.at(-1)!;
   const value = typeof parent[key] === 'number' ? any([undefined, 0, 1e-6, 5, -parent[key], 500, 1e6]) : undefined;
-  if (value !== undefined) parent[key] = value;
-  else if (Array.isArray(parent)) parent.splice(Number(key), 1);
-  else delete parent[key];
+  if (value === undefined) leaveOut(parent, key);
+  else parent[key] = value;
   return { id, file, changed, what: `${file} ${path.join('.')} = ${value}` };
 }
 
@@ -64,19 +69,24 @@ function assertCanBeFought({ game, ships: [ship] }: Config, foe: Config['ships']
     assert.ok([o.x, o.y, o.vx, o.vy].every(Number.isFinite), `${what}: a ${o.kind} is nowhere`);
 }
 
+/** So many such changes that the checks let through, one after the other, with the config that each leaves. */
+function* allowedChanges(count: number, any: Parameters<typeof oneChange>[0]) {
+  let found = 0;
+  for (let i = 0; found < count; i++) {
+    const change = oneChange(any, i),
+      config = checked(change);
+    if (!config) continue;
+    found++;
+    yield { config, seed: i, what: change.what };
+  }
+}
+
 test('whatever the checks let through can be fought with', () => {
   // One thing changed at a time, picked at random (from a fixed seed).
   const { ships } = load({});
   const rng = makeRng(129),
     any = <T>(list: readonly T[]) => list[Math.floor(rng() * list.length)];
-  let fights = 0;
-  for (let i = 0; fights < 150; i++) {
-    const change = oneChange(any, i),
-      config = checked(change);
-    if (!config) continue;
-    fights++;
-    assertCanBeFought(config, any(ships), i, change.what);
-  }
+  for (const { config, seed, what } of allowedChanges(150, any)) assertCanBeFought(config, any(ships), seed, what);
 });
 
 test('the biggest numbers allowed can be fought with', () => {

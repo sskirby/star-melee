@@ -60,16 +60,16 @@ test('the computer pilot sees gravity bending its path into the central body', (
 
 test('the computer pilot does not burn its own way into the central body', () => {
   // Coasting is safe; burning at the enemy on the far side is not.
-  const pursue = (enemyBeyond: boolean) => {
+  const burnsAt = ({ nose, enemyY }: { nose: number; enemyY: number }) => {
     const { w, s, t } = scene(byId('dominion_wedge'));
-    Object.assign(s, { x: 0, y: 540, vx: 60, angle: fromDegrees(enemyBeyond ? -90 : 90) });
-    Object.assign(t, { x: 0, y: enemyBeyond ? -600 : 1300 });
+    Object.assign(s, { x: 0, y: 540, vx: 60, angle: fromDegrees(nose) });
+    Object.assign(t, { x: 0, y: enemyY });
     const pilot = new AIPilot(w, s);
     assert.equal(pilot.fallsIn(), false, 'not falling yet');
     return pilot.think().thrust;
   };
-  assert.equal(pursue(true), false);
-  assert.equal(pursue(false), true);
+  assert.equal(burnsAt({ nose: -90, enemyY: -600 }), false, 'an enemy beyond it');
+  assert.equal(burnsAt({ nose: 90, enemyY: 1300 }), true, 'an enemy on our side of it');
 });
 
 test('the computer pilot lets go of a tractor that would drag it into the central body', () => {

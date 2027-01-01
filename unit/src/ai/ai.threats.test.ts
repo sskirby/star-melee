@@ -1,20 +1,21 @@
 // What the computer pilot takes for a shot that is coming.
-import { duel, put, useAgain } from '../sim/arena.ts';
+import { byId, duel, put, useAgain } from '../sim/arena.ts';
 import assert from 'node:assert/strict';
 import { incoming } from '../../../src/ai/threats.ts';
 import { AIPilot } from '../../../src/ai/ai.ts';
 import { test } from 'node:test';
 
+const OURS = 'formic_breaker';
+
 /**
  * One enemy shot `ahead` to our right, flying left at 400 a second (from 200, half a second away), passing `clear` beyond our hull:
  * does the pilot take it for one that is coming?
  */
-function threatens(clear: number | 'dead on', extra: Record<string, unknown> = {}, ahead = 200): boolean {
-  const { w, s, t } = duel('formic_breaker', 'starwing_brawler'); // Starwing Brawler's gun fires one plain shot
+function threatens(clear: number, extra: Record<string, unknown> = {}, ahead = 200): boolean {
+  const { w, s, t } = duel(OURS, 'starwing_brawler'); // Starwing Brawler's gun fires one plain shot
   useAgain(w, t, 'primary');
   assert.equal(w.projectiles.length, 1);
-  const beyond = clear === 'dead on' ? 0 : s.r + clear;
-  put(w.projectiles[0], s.x + ahead, s.y + beyond, { ...PLAIN, vx: -400, ...extra });
+  put(w.projectiles[0], s.x + ahead, s.y + s.r + clear, { ...PLAIN, vx: -400, ...extra });
   return incoming(new AIPilot(w, s), 1);
 }
 
@@ -33,7 +34,7 @@ const PLAIN = {
 const bomb = (radius: number, proximity?: number) => ({ explode: { radius, damage: 5, proximity } });
 /** Things that can hurt from further off, or can still turn in, count although they would pass 100 clear. */
 const SHOTS: [string, boolean, Parameters<typeof threatens>][] = [
-  ['a shot dead on', true, ['dead on']],
+  ['a shot dead on', true, [-byId(OURS).radius]],
   ['a shot that clips its hull', true, [0]],
   ['a plain shot passing 100 clear', false, [100]],
   ['a shot flying away', false, [100, { vx: 400 }]],

@@ -102,29 +102,29 @@ const stillArriving: Change = (w) => {
   w.powerUps[0].presence = 0;
 };
 
-/** What the pilot does, and whether it then turns right, to the power-up (or else left, to the enemy). */
-const FETCHES: [string, PowerUpKind, Change | undefined, boolean][] = [
-  ['turns to a power-up it can use, not to the enemy', damageBoost, undefined, true],
-  ['does not leave a fight at close range for a power-up', damageBoost, atCloseRange(500), false],
-  ['takes a power-up at hand even in a fight at close range', damageBoost, atCloseRange(80), true],
+/** What the pilot does, and the way it then turns: right is to the power-up, left to the enemy. */
+const FETCHES: [string, PowerUpKind, Change | undefined, 'left' | 'right'][] = [
+  ['turns to a power-up it can use, not to the enemy', damageBoost, undefined, 'right'],
+  ['does not leave a fight at close range for a power-up', damageBoost, atCloseRange(500), 'left'],
+  ['takes a power-up at hand even in a fight at close range', damageBoost, atCloseRange(80), 'right'],
   // A beam goes where the nose points.
-  ['does not turn to a power-up while it charges a beam', damageBoost, chargingBeam, false],
-  ['does not turn to a power-up while it charges a lance', damageBoost, lanceLeft(0.2), false],
-  ['turns to a power-up while it holds a charged lance, which can wait', damageBoost, lanceLeft(0), true],
-  ['does not turn to a power-up while it sweeps a beam', damageBoost, sweepingBeam, false],
-  ['leaves energy alone with a full battery', energy, undefined, false],
-  ['fetches energy with an empty battery', energy, emptyBattery, true],
-  ['leaves crew alone with a full ship', crew, undefined, false],
-  ['fetches crew for a ship short of them', crew, shortOfCrew, true],
-  ['leaves a power-up that will be gone', damageBoost, soonGone, false],
-  ['fetches a power-up low over the central body', damageBoost, low(0), true],
-  ['races the enemy for a power-up that the enemy is far from', damageBoost, racingEnemyAt(1400, 1120), true],
-  ['leaves a power-up that the enemy is beside, and sure to have first', damageBoost, racingEnemyAt(650, 900), false],
-  ['does not wait beside a power-up that is still arriving', damageBoost, stillArriving, false],
+  ['does not turn to a power-up while it charges a beam', damageBoost, chargingBeam, 'left'],
+  ['does not turn to a power-up while it charges a lance', damageBoost, lanceLeft(0.2), 'left'],
+  ['turns to a power-up while it holds a charged lance, which can wait', damageBoost, lanceLeft(0), 'right'],
+  ['does not turn to a power-up while it sweeps a beam', damageBoost, sweepingBeam, 'left'],
+  ['leaves energy alone with a full battery', energy, undefined, 'left'],
+  ['fetches energy with an empty battery', energy, emptyBattery, 'right'],
+  ['leaves crew alone with a full ship', crew, undefined, 'left'],
+  ['fetches crew for a ship short of them', crew, shortOfCrew, 'right'],
+  ['leaves a power-up that will be gone', damageBoost, soonGone, 'left'],
+  ['fetches a power-up low over the central body', damageBoost, low(0), 'right'],
+  ['races the enemy for a power-up that the enemy is far from', damageBoost, racingEnemyAt(1400, 1120), 'right'],
+  ['leaves a power-up that the enemy is beside, and sure to have first', damageBoost, racingEnemyAt(650, 900), 'left'],
+  ['does not wait beside a power-up that is still arriving', damageBoost, stillArriving, 'left'],
 ];
 
-for (const [what, gift, change, fetches] of FETCHES) {
-  test(`the computer pilot ${what}`, () => assert.equal(pilotBy(gift, change)[fetches ? 'right' : 'left'], true));
+for (const [what, gift, change, turns] of FETCHES) {
+  test(`the computer pilot ${what}`, () => assert.equal(pilotBy(gift, change)[turns], true));
 }
 
 test('the computer pilot leaves a power-up when it is about to fall into the central body', () => {
