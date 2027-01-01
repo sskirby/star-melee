@@ -302,6 +302,11 @@ test('from the settings there is no way back to the leaderboard in another mode'
   assert.ok(!p.shows('settings') && !p.shows('leaderboard'));
 });
 
+test('the button that closes the leaderboard names its key', async () => {
+  const p = await sharedList();
+  assert.equal(p.text('btn-panel-done'), 'Done (Esc)');
+});
+
 test('Escape closes the leaderboard', async () => {
   const p = await sharedList();
   p.press('Escape');

@@ -2,6 +2,7 @@
 
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import type { Game } from '../../app/main.ts';
+import { Shortcut } from './between-ui.tsx';
 import { Button, Overlay } from './ui-kit.tsx';
 
 /** A box over the menu with its title and Done, which has the focus. `beside`: what stands in the title's row, such as switches. */
@@ -34,7 +35,7 @@ export function PanelBox({
           {beside}
           <div className="ml-auto flex items-center gap-4 phone:gap-3">
             <Button id="btn-panel-done" ref={done} className="phone:py-1" onClick={() => g.openSidePage(null)}>
-              Done
+              Done <Shortcut g={g}>Esc</Shortcut>
             </Button>
           </div>
         </div>
