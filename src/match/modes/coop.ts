@@ -442,6 +442,7 @@ export class CoopMode extends RunMode<CoopRun, CoopRecord> {
       online.gauntlet.choose(index);
       return;
     }
+    if (!run.ways.length && run.picked[i] !== index) game.acted('upgraded'); // (not for taking it back)
     if (run.wingman) this.seeToOther(run, i, index);
     if (!run.pick(i, index)) {
       game.render();

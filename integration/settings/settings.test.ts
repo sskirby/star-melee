@@ -278,6 +278,7 @@ test('the gear names no key on a touch screen', async () => {
 });
 
 const SWITCHES = [
+  'Music',
   'Camera shake',
   'Detail',
   'Show frame rate',
@@ -289,12 +290,12 @@ const SWITCHES = [
   'Highlights afterwards',
 ];
 const switches = (p: BareGame) => SWITCHES.map((label) => pressed(p, label));
-const CHANGED = [['Off'], ['High'], ['On'], ['Off'], ['Off'], ['Off'], ['Off'], ['Off'], ['Off']];
+const CHANGED = [['Off'], ['Off'], ['High'], ['On'], ['Off'], ['Off'], ['Off'], ['Off'], ['Off'], ['Off']];
 /** The settings, after every one of them was changed. */
 async function allChanged() {
   const p = await settingsOverMenu(),
     { game } = p;
-  for (const key of ['cameraShake', 'shipGauges', 'gravityRings', 'wayOut', 'jokes', 'highlights'] as const)
+  for (const key of ['music', 'cameraShake', 'shipGauges', 'gravityRings', 'wayOut', 'jokes', 'highlights'] as const)
     game.changeSetting(key, false);
   game.changeSetting('frameRate', true);
   game.changeSetting('detail', 'high');
@@ -311,7 +312,7 @@ async function nextVisit() {
 
 test('the switches start out as the defaults are', async () => {
   const p = await settingsOverMenu();
-  assert.deepEqual(switches(p), [['On'], ['Auto'], ['Off'], ['On'], ['Auto'], ['On'], ['On'], ['On'], ['On']]);
+  assert.deepEqual(switches(p), [['On'], ['On'], ['Auto'], ['Off'], ['On'], ['Auto'], ['On'], ['On'], ['On'], ['On']]);
   assert.equal(p.shows('fps'), false);
 });
 

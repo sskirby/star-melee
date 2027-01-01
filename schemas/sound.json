@@ -69,6 +69,9 @@
     },
     "master": {
      "$ref": "#/definitions/MasterSettings"
+    },
+    "music": {
+     "$ref": "#/definitions/MusicSettings"
     }
    },
    "required": [
@@ -82,7 +85,8 @@
     "vary",
     "hitMaxVolumeDamage",
     "hitMinVolume",
-    "master"
+    "master",
+    "music"
    ],
    "additionalProperties": false,
    "description": "config/sound.json.",
@@ -810,6 +814,45 @@
    "patternProperties": {
     "^_": {}
    }
+  },
+  "MusicSettings": {
+   "type": "object",
+   "properties": {
+    "volume": {
+     "$ref": "#/definitions/Share"
+    },
+    "menu": {
+     "$ref": "#/definitions/MusicPiece"
+    },
+    "map": {
+     "$ref": "#/definitions/MusicPiece"
+    },
+    "fight": {
+     "$ref": "#/definitions/MusicPiece"
+    }
+   },
+   "required": [
+    "volume",
+    "menu",
+    "map",
+    "fight"
+   ],
+   "additionalProperties": false,
+   "patternProperties": {
+    "^_": {}
+   }
+  },
+  "MusicPiece": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "boolean",
+     "const": false
+    }
+   ],
+   "description": "The music of a place: one of the game's own pieces (anthem, voyage, stations), or the address of a sound file of your own. false for none."
   }
  }
 }

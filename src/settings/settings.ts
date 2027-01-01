@@ -17,6 +17,8 @@ export const SHIP_MARKS_SHOWN: readonly ShipMarks[] = ['auto', 'on', 'off'];
 export interface Settings {
   /** Explosions shake the camera. */
   cameraShake: boolean;
+  /** Music on the menu, the map and in fights. */
+  music: boolean;
   /** How finely to draw: game.json render.quality.high or .low, or whichever suits the device. 'battery': low, with fewer frames a second and fewer pixels (render.batterySaver). */
   detail: Detail;
   /** Show the frames drawn a second. */
@@ -66,6 +68,7 @@ let address = asked();
 
 /** What is set for whoever sets nothing. */
 const USUAL: Omit<Settings, 'cameraShake'> = {
+  music: true,
   detail: 'auto',
   frameRate: false,
   shipGauges: true,
@@ -156,6 +159,7 @@ function loadSettings(): Partial<Settings> {
   saved = { jokes: saved?.roasts, ...saved }; // (they were called roasts until December 2026)
   for (const key of [
     'cameraShake',
+    'music',
     'frameRate',
     'shipGauges',
     'gravityRings',

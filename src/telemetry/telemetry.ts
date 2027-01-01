@@ -225,8 +225,21 @@ export function withoutInviteCode(url: string): string {
   return url.replace(/([?&])(?:join=[^&#\s]*&?)+/g, '$1').replace(/[?&](#|$)/, '$1');
 }
 
+/** The parts of addresses that players typed: see `keepPrivate`. */
+const privateParts = new Set<string>();
+/** The player has typed this address (of music of their own): no report says it from now on, nor those that Sentry makes of the requests to it. */
+export function keepPrivate(address: string): void {
+  if (!URL.canParse(address, location.href)) return;
+  const { host, pathname, search } = new URL(address, location.href);
+  if (host === location.host) return; // (what is on our own site is no secret)
+  // A short one says little, and would be taken out of the middle of our own addresses.
+  for (const part of [address, host + pathname, pathname, search]) if (part.length > 8) privateParts.add(part);
+  if (/[.:]/.test(host)) privateParts.add(host);
+}
+
 /** Any text with the names of players' own ships taken out (also of the hull gallery's address: ?only=), and invite codes: of an address, or of PeerJS's name for a room (net.json roomPrefix + CODE), which its errors quote. */
 function withoutPrivate(text: string): string {
+  for (const part of privateParts) text = text.replaceAll(part, '(private)');
   return (text.includes('join=') ? withoutInviteCode(text) : text)
     .replace(/\bstar-melee-[A-Z0-9]+\b/g, 'star-melee-(room)')
     .replace(/\bconfig\/ships\/([\w-]+)\.json/g, (path, id: string) =>
@@ -235,7 +248,7 @@ function withoutPrivate(text: string): string {
     .replace(/([?&]only=)[^&#\s]*/g, '$1');
 }
 
-/** A Sentry event, span or breadcrumb with invite codes and the names of players' own ships taken out of all the text in it (page address, navigation, requests, console messages). */
+/** A Sentry event, span or breadcrumb with invite codes, addresses that players typed and the names of players' own ships taken out of all the text in it (page address, navigation, requests, console messages). */
 export function withoutPrivateNames<T>(value: T): T {
   try {
     return JSON.parse(JSON.stringify(value), (_k, v: unknown) => (typeof v === 'string' ? withoutPrivate(v) : v)) as T;

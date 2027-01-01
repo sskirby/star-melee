@@ -1,7 +1,7 @@
 // The gauntlet for two played together online (src/online/online-gauntlet.ts): whole runs on every side at once, and what becomes of one when either
 // player is lost or leaves. (Its rules: unit/src/gauntlet/coop.test.ts. On the screens: integration/online/gauntlet.test.ts. At one keyboard:
 // integration/gauntlet/coop.test.ts.)
-import { test } from 'node:test';
+import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { clearReports, counted } from '../telemetry/fakes/reports.ts'; // (first: see there)
 import { browser, room, shipped, wait, Room, type RoomLink } from './room.ts';
@@ -1295,6 +1295,26 @@ function pickWays(r: AnyRoom, guest: number, host: number): void {
   r.settle();
 }
 const progress = (r: AnyRoom) => r.all((g) => [g.state, g.coop.run!.ways, g.coop.run!.path]);
+
+/** How often the host's own game sounds what its player does, from now on. */
+const soundsOf = ({ host }: AnyRoom) => mock.method(host, 'acted', () => {}).mock;
+
+test('an upgrade that is taken back makes no sound of one', async () => {
+  const r = await onAMap();
+  r.host.coop.choose(0, 0);
+  const acted = soundsOf(r);
+  r.host.coop.choose(0, 0);
+  assert.equal(r.host.coop.run!.picked[0], null);
+  assert.equal(acted.callCount(), 0);
+});
+
+test('picking a way is not heard as an upgrade', async () => {
+  const r = await atTheFork(),
+    acted = soundsOf(r);
+  pickWays(r, 0, 0);
+  assert.equal(r.host.coop.run!.ways.length, 0);
+  assert.equal(acted.callCount(), 0);
+});
 
 test('once both have their upgrade, every screen has the choice of a way', async () => {
   const r = await atTheFork();

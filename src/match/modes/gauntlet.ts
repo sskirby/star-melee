@@ -199,8 +199,10 @@ export class GauntletMode extends RunMode<GauntletRun> {
 
   /** Take what a win offered, or a way, and on to whatever is next to pick, or the next fight. (With nothing left to take, that fight failed to start: try again.) */
   choose(index: number): void {
-    const { run } = this;
+    const { run } = this,
+      offered = !!run?.offers.length;
     if (this.game.state !== 'between' || !run || (run.choosing && !run.take(index))) return;
+    if (offered) this.game.acted('upgraded');
     this.choice = 0;
     this.save(run); // with what was picked, in case the run is left before the next win
     if (run.choosing) this.game.render();

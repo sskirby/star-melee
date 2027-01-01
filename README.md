@@ -279,11 +279,17 @@ file, name the file and its `id` the same, and add the id to
 
 ### Sound
 
-Sounds are synthesized live with the Web Audio API, so there are no audio files:
+Sounds are synthesized live with the Web Audio API, without audio files:
 each sound in `config/sound.json` is a small recipe, and `events` says which one plays
 when something happens. Browsers only allow audio after a key press or click, so the
 game is silent until then. The speaker button in the bottom-right corner shows whether
 sound is on, muted, or waiting for a key press, and toggles mute when clicked.
+
+The music is recorded: a piece each for the menu, the map (and between the fights of a gauntlet) and the fights, in
+`src/sound/music/`. None is downloaded before it is first heard, so the game starts as fast without it, and players can turn it
+off in Settings. `music` in `config/sound.json` says which piece plays where and how loud: `anthem`, `voyage` or `stations`,
+the address of a sound file of your own, or `false`. The instruments are those of the
+[FluidR3 soundfont](public/fluidr3-license.txt).
 
 Preview every recipe on the [sound board](https://sskirby.github.io/star-melee/tools/sound-board.html), which the
 tweaks editor links to (locally `/tools/sound-board.html`): it says when each sound plays,

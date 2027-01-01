@@ -1,6 +1,6 @@
 // A gauntlet for two in the real game (integration/support/bare-game.ts): the menu, the keys of both, the choices between fights, the result
 // and the best runs. (Its rules: unit/src/gauntlet/coop.test.ts. Layout: e2e/gauntlet/gauntlet.spec.ts.)
-import { test } from 'node:test';
+import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { clearReports, counted } from '../../unit/src/telemetry/fakes/reports.ts'; // (first: see there)
 import { openGame, words, type BareGame } from '../support/bare-game.ts';
@@ -733,4 +733,18 @@ test('a gauntlet for one does not go on into an online room, and is back on leav
   game.leaveOnline();
   assert.equal(game.mode, 'gauntlet');
   assert.ok(!game.coop.isPicked);
+});
+
+// ---------------------------------------------------------------- what is heard
+
+test('what a win offers is heard as each of the two settles on it, and not as they take that back', async () => {
+  const p = await choosing(),
+    acted = mock.method(p.game.sound, 'acted', () => {}).mock;
+  p.game.coop.choose(0, 1);
+  assert.equal(acted.callCount(), 1);
+  p.game.coop.choose(0, 1);
+  assert.equal(acted.callCount(), 1, 'taken back');
+  p.game.coop.choose(0, 1);
+  p.game.coop.choose(1, 0);
+  assert.equal(acted.callCount(), 3);
 });

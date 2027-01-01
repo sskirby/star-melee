@@ -1,5 +1,5 @@
 // A gauntlet for two online, as both players see it: marks, offers, the result, and leaving.
-import { test } from 'node:test';
+import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, words, type BareGame } from '../support/bare-game.ts';
 import { browser, meet, Room } from '../../unit/src/online/room.ts';
@@ -386,6 +386,18 @@ test('a host who chooses while its guest is lost sees that nobody can join any m
 });
 
 const where = ({ game }: BareGame) => [game.state, game.overlay];
+
+test('what a win offers is heard as the player settles on it, and not as the other does', async () => {
+  const { p, r } = await hosting(),
+    acted = mock.method(p.game.sound, 'acted', () => {}).mock;
+  win(r, 9, 9);
+  p.tick(70);
+  r.guest.online!.gauntlet.choose(0);
+  r.settle();
+  assert.equal(acted.callCount(), 0);
+  p.game.coop.choose(0, 0);
+  assert.deepEqual(acted.calls[0].arguments, ['upgraded']);
+});
 
 test('between two fights with the guest there, nothing offers to stop waiting', async () => {
   const { p, r } = await hosting();

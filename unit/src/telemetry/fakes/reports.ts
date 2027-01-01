@@ -20,6 +20,7 @@ export const trail: string[] = [];
 export let options: {
   transport(options: object): typeof fetch;
   beforeBreadcrumb(crumb: object): object | null;
+  beforeSendSpan(span: object): object;
   beforeSend(event: object): {
     tags: Record<string, string>;
     contexts: Record<string, Record<string, string | number>>;

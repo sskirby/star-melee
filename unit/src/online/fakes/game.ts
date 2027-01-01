@@ -103,7 +103,7 @@ export class FakeGame extends MatchFlow {
     return new OnlineSession(this, link, me, code);
   }
   playResult(): void {}
-  shipBuilt(): void {}
+  acted(): void {}
   holdSound(): void {}
   silence(): void {}
   dropInvite(): void {}

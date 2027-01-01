@@ -1,5 +1,5 @@
 // Which sound plays when, how loud and from which side: the events of a fight, sounds that last or loop, the volume, muting and
-// pausing. The sounds are recipes in config/sound.json, which the synthesizer plays (src/sound/synth.ts).
+// pausing. The sounds are recipes in config/sound.json, which the synthesizer plays (src/sound/synth.ts). The music: src/sound/music.ts.
 
 import type { World, Ship, SimEvent } from '../sim/world/world.ts';
 import type { Hazard, HitBy } from '../sim/world/entities.ts';
@@ -8,9 +8,14 @@ import type { Arena } from '../sim/space/arena.ts';
 import { clamp01, rampUp } from '../maths/curves.ts';
 import { keep, readKept } from '../browser/storage.ts';
 import { ShipWatch, type ResultCue } from '../sim/fight-cues.ts';
+import { settings } from '../settings/settings.ts';
+import { Music, type MusicPlace } from './music.ts';
 import { recipeLength, Synth, type PlayedSound, type SoundContext } from './synth.ts';
 import { clamp } from '../maths/util.ts';
 import type { Recipe, SoundSettings } from '../config/sound-recipe.ts';
+
+/** What a player does outside a fight that has a sound of its own: the names of the events in config/sound.json. */
+export type ActionCue = 'built' | 'moved' | 'turnEnded' | 'bought' | 'questDone' | 'upgraded';
 
 /** Something that is heard until it is over: what builds up to something, or jets that fire. Its event's name, where it is, and the seconds left. */
 interface Lasting {
@@ -121,6 +126,7 @@ export class Sound {
   /** The players flying from this screen: only they hear that their ship is low on crew or energy. */
   ownSeats: ReadonlySet<number> = new Set();
   watch = new ShipWatch();
+  private readonly music: Music;
   /** True while the demo plays behind the menu. */
   ambient = false;
   /** Called when muted/ready changes, for the on-screen indicator. */
@@ -128,6 +134,7 @@ export class Sound {
 
   constructor(cfg: SoundConfig) {
     this.cfg = cfg;
+    this.music = new Music(cfg.music);
     if (!this.cfg.enabled || typeof window === 'undefined') return;
     // Browsers only allow audio after a user gesture, so create/resume lazily.
     const unlock = () => this.unlock();
@@ -230,10 +237,21 @@ export class Sound {
     if (this.paused && this.asleep) this.ctx?.suspend().catch(() => {});
   }
 
-  /** Nothing is drawn while the page is hidden, so nothing else would stop an engine or a beam sounding. */
+  /** The music of where the player is, or none. Called on every frame. (Until sound can play there is nothing to fetch it for.) */
+  setMusic(place: MusicPlace | null): void {
+    if (!this.ctx || !this.ready) return;
+    this.music.play(
+      this.ctx,
+      place,
+      !this.muted && settings().music && this.cfg.music.volume > 0 && document.visibilityState !== 'hidden',
+    );
+  }
+
+  /** Nothing is drawn while the page is hidden, so nothing else would stop an engine, a beam or the music sounding. */
   pageHidden(): void {
     if (!this.paused) {
       this.reset();
+      if (this.ctx) this.music.stop(this.ctx);
       return;
     }
     this.sleep(); // at once: timers run late on a hidden page
@@ -315,18 +333,24 @@ export class Sound {
   }
 
   /** How loud everything is to be, from the config, the player's volume and the mute. */
+  private loudest(): number {
+    return this.muted ? 0 : this.cfg.masterVolume * loudness(this.volume);
+  }
+  /** The same for all but the music, which the demo behind the menu doesn't make any quieter. */
   private level(): number {
-    return this.muted ? 0 : this.cfg.masterVolume * loudness(this.volume) * (this.ambient ? this.cfg.menuVolume : 1);
+    return this.loudest() * (this.ambient ? this.cfg.menuVolume : 1);
   }
 
   applyVolume(instant = false): void {
     if (this.aside) this.aside.master.gain.value = this.level();
     if (!this.master || !this.ctx) return;
     const v = this.paused ? 0 : this.level();
-    const g = this.master.gain;
+    const g = this.master.gain,
+      fade = this.paused ? PAUSE_FADE / 4 : 0.05;
+    this.music.setLevel(this.ctx, this.paused ? 0 : this.loudest() * this.cfg.music.volume, fade);
     g.cancelScheduledValues(this.ctx.currentTime);
     if (instant) g.value = v;
-    else g.setTargetAtTime(v, this.ctx.currentTime, this.paused ? PAUSE_FADE / 4 : 0.05);
+    else g.setTargetAtTime(v, this.ctx.currentTime, fade);
   }
 
   /** Another fight starts, with these players flying from this screen. */
@@ -492,9 +516,9 @@ export class Sound {
     this.play(this.cfg.events.joined);
   }
 
-  /** A campaign's ark has built a ship, which flies into its dock meanwhile (`Docks` in campaign-ui.tsx). */
-  built(): void {
-    this.play(this.cfg.events.built);
+  /** The player has done this on a campaign's map, or between two fights. (A ship that is built flies into its dock meanwhile: `Docks` in campaign-ui.tsx.) */
+  acted(cue: ActionCue): void {
+    this.play(this.cfg.events[cue]);
   }
 
   /** The sound for being struck by a weapon: the most specific of "<type>.<look>", "<type>.kinetic|energy", "<type>" in events. */

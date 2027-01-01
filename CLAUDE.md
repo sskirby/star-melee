@@ -59,7 +59,7 @@ Where two directories need the same thing, it goes in one lower than both.
 | `fight-setup/` | What a fight of any mode is set up from: missions, teams, upgrades, where it is fought |
 | `replay/` | Recording a fight, and playing it again |
 | `render/` | Drawing with three.js: `views/` of what is in the world, `fx/`, `models/` with the `hulls/`, `textures/` |
-| `sound/` | The synthesizer, and which sound is played when |
+| `sound/` | The synthesizer, which sound is played when, and the music |
 | `campaign/`, `gauntlet/`, `leaderboard/`, `melee/` | The rules of these ways to play, with their screens in `ui/` |
 | `match/` | From the menu to the result, whatever is played, and each mode's part of it (`modes/`) |
 | `online/` | Playing over the network |

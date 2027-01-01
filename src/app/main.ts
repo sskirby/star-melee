@@ -46,7 +46,8 @@ import { shipAfter } from '../sim/gates/gates.ts';
 import { shipsToCome } from '../sim/world/fleets.ts';
 import { statMultiplier } from '../sim/ship/engine.ts';
 import { times, turnIn } from '../maths/angles.ts';
-import { Sound } from '../sound/audio.ts';
+import { type ActionCue, Sound } from '../sound/audio.ts';
+import type { MusicPlace } from '../sound/music.ts';
 import { forgetInvite, OnlineLobby } from '../online/online-lobby.ts';
 import type { Release } from '../browser/release.ts';
 import {
@@ -632,8 +633,8 @@ export class Game extends MatchFlow {
   happened(ev: SimEvent, world: World): void {
     this.sound.onEvent(ev, world);
   }
-  shipBuilt(): void {
-    this.sound.built();
+  acted(cue: ActionCue): void {
+    this.sound.acted(cue);
   }
   playResult(cue: ResultCue): void {
     this.sound.result(cue);
@@ -838,6 +839,13 @@ export class Game extends MatchFlow {
     if (!paused) return;
     this.last = performance.now(); // none of the pause counts as time gone by
     this.hold = null; // or the run would still end, in the middle of the fight
+  }
+
+  /** Whose music plays. Not once a fight is decided, so that its result is heard, nor over a result or a replay. */
+  private get musicPlace(): MusicPlace | null {
+    if (this.state === 'menu') return 'menu';
+    if (this.choosing) return 'map';
+    return (this.state === 'playing' || this.state === 'paused') && this.world?.endTimer === null ? 'fight' : null;
   }
 
   /** Sounds stop where they are while the fight, or its replay, stands still, and go on with it. */
@@ -1080,6 +1088,7 @@ export class Game extends MatchFlow {
   /** The game stops for good with this error, or as soon as the player has finished in the config editor. */
   private stopWith(err: unknown): void {
     this.sound.reset();
+    this.sound.setMusic(null);
     const stop = () => {
       this.online?.close();
       this.onStopped?.(err);
@@ -1378,6 +1387,7 @@ export class Game extends MatchFlow {
 
   private playSounds(running: boolean, standstill: boolean): void {
     this.sound.setAmbient(this.state === 'menu');
+    this.sound.setMusic(this.musicPlace);
     this.holdSound();
     if (this.onlinePaused || this.resuming) return; // the sound is held
     if (standstill || this.choosing || this.skipping) this.sound.reset();

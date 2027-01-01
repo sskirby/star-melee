@@ -141,6 +141,16 @@ export interface MasterSettings {
   reverb: ReverbSettings | false;
 }
 
+/** The music of a place: one of the game's own pieces (anthem, voyage, stations), or the address of a sound file of your own. false for none. */
+export type MusicPiece = string | false;
+
+export interface MusicSettings {
+  volume: Share;
+  menu: MusicPiece;
+  map: MusicPiece;
+  fight: MusicPiece;
+}
+
 /** config/sound.json. */
 export interface SoundSettings {
   enabled: boolean;
@@ -157,4 +167,5 @@ export interface SoundSettings {
   hitMaxVolumeDamage: Amount;
   hitMinVolume: Amount;
   master: MasterSettings;
+  music: MusicSettings;
 }

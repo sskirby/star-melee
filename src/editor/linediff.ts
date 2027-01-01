@@ -16,7 +16,7 @@ export interface Hunk {
  * About how many lines can differ, those gone and those new, before CodeMirror stops looking for the few that are the same between them, and says
  * that all of it changed: every line of a long file indented another way, say. Finding them would hold up each key typed.
  */
-const MOST_CHANGED = 3500;
+const MOST_CHANGED = 4200;
 
 /** The changes that made `after` out of `before`, in order. */
 export function diffHunks(before: string, after: string): Hunk[] {

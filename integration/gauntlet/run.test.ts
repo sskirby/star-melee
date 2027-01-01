@@ -1,6 +1,6 @@
 // A gauntlet run in the real game (integration/support/bare-game.ts): what each fight is started with, the choices between them,
 // the result and the best runs. (Its rules: unit/src/gauntlet/gauntlet.test.ts. Layout, focus and touch: e2e/gauntlet/gauntlet.spec.ts.)
-import { test, type TestContext } from 'node:test';
+import { mock, test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, words, type BareGame } from '../support/bare-game.ts';
 import { inALine, readJson } from '../../unit/support/helpers.ts';
@@ -732,4 +732,16 @@ test('tweaks to the gauntlet count in a run', async () => {
   p.press('Enter');
   win(p);
   assert.equal(offers(p).length, 2);
+});
+
+// ---------------------------------------------------------------- what is heard
+
+test('what a win offers is heard as it is taken', async () => {
+  const p = await choosing(),
+    acted = mock.method(p.game.sound, 'acted', () => {}).mock;
+  p.game.gauntlet.choose(0);
+  assert.deepEqual(
+    acted.calls.map((call) => call.arguments),
+    [['upgraded']],
+  );
 });

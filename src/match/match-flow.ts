@@ -57,6 +57,7 @@ import { newId } from '../maths/util.ts';
 import { MatchUsage, type FromPage, type SentMatch } from './match-usage.ts';
 import { countFightFiles, tweaksCampaign, tweaksMissions } from '../config/tweaks.ts';
 import type { Ship, SimEvent } from '../sim/world/entities.ts';
+import type { ActionCue } from '../sound/audio.ts';
 import type { Keyboard } from '../settings/input.ts';
 import { boundKeys } from '../config/key-names.ts';
 import { cleanName, NO_NAMES } from '../settings/player-name.ts';
@@ -334,8 +335,8 @@ export abstract class MatchFlow {
   get matchId(): string | null {
     return this.usage?.id ?? (this.begun?.world === (this.resultWorld ?? this.world) ? this.begun!.id : null);
   }
-  /** Sound that a ship of a campaign is built. */
-  abstract shipBuilt(): void;
+  /** Sound what the player has done between two fights. */
+  abstract acted(cue: ActionCue): void;
   /** Sound how a fight or match ended. */
   abstract playResult(cue: ResultCue): void;
   /** Sounds stop where they are while the fight stands still, and go on with it. */

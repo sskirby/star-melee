@@ -4,8 +4,8 @@
 import { Synth, type SoundContext } from '../../../../src/sound/synth.ts';
 import type { MasterSettings, Recipe, Vary } from '../../../../src/config/sound-recipe.ts';
 
-/** What a setting is told: to be a value at once, or to get there in a straight line or a curve by a time. */
-type Told = [how: 'at' | 'line' | 'curve', value: number, time: number];
+/** What a setting is told: to be a value at once, to get there in a straight line or a curve by a time, or to draw near it from a time on. */
+type Told = [how: 'at' | 'line' | 'curve' | 'toward', value: number, time: number];
 
 /** A browser throws at a number that is none, and at a curve to 0. */
 function check(...numbers: number[]): void {
@@ -40,6 +40,14 @@ export class FakeParam {
     if (value === 0) throw new RangeError("a curve can't get to 0");
     return this.tell('curve', value, time);
   }
+  setTargetAtTime(value: number, time: number, constant: number): this {
+    check(constant);
+    return this.tell('toward', value, time);
+  }
+  cancelScheduledValues(time: number): this {
+    check(time);
+    return this;
+  }
   private tell(...told: Told): this {
     check(told[1], told[2]);
     this.told.push(told);
@@ -68,6 +76,9 @@ export class FakeNode {
   curve: Float32Array | null = null;
   buffer: FakeBuffer | null = null;
   loop = false;
+  loopStart = 0;
+  loopEnd = 0;
+  onended: (() => void) | null = null;
   started: number | null = null;
   /** Where in its buffer it starts, in seconds. */
   offset: number | undefined;
@@ -82,12 +93,16 @@ export class FakeNode {
     to.from.push(this);
     return to;
   }
+  disconnect(): void {
+    for (const to of this.to) to.from = to.from.filter((node) => node !== this);
+    this.to = [];
+  }
   start(at: number, offset?: number): void {
     check(at, offset ?? 0);
     this.started = at;
     this.offset = offset;
   }
-  stop(at: number): void {
+  stop(at = 0): void {
     check(at);
     this.stopped = at;
   }
@@ -114,6 +129,9 @@ export class FakeAudio {
   sampleRate: number;
   nodes: FakeNode[] = [];
   destination = new FakeNode('speakers');
+  /** Move it by hand to let time pass. */
+  currentTime = 0;
+  state: AudioContextState = 'running';
 
   constructor(sampleRate: number) {
     this.sampleRate = sampleRate;
@@ -151,11 +169,20 @@ export class FakeAudio {
     return new FakeBuffer(channels, length, rate);
   }
 
+  /** A file is as long as it says: see `musicFile`. As in a browser, whoever gave it has it no more. */
+  decodeAudioData(file: ArrayBuffer): Promise<FakeBuffer> {
+    const [seconds] = new Float64Array(structuredClone(file, { transfer: [file] }));
+    return seconds ? Promise.resolve(new FakeBuffer(1, seconds, 1)) : Promise.reject(new Error('no sound file'));
+  }
+
   /** The nodes of this kind, in the order they were made. */
   all(kind: string): FakeNode[] {
     return this.nodes.filter((node) => node.kind === kind);
   }
 }
+
+/** What a server sends for a recording of so many seconds (0: a file with something else in it). */
+export const musicFile = (seconds: number): Response => new Response(new Float64Array([seconds]));
 
 /** No echo, and nothing done to the whole. */
 const PLAIN: MasterSettings = { lowpass: 0, bassBoost: 0, compressor: false, reverb: false };
