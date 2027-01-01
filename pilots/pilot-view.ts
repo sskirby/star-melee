@@ -1,15 +1,15 @@
-// What a guest pilot (src/ai/guest-pilot.ts) is told: about the match before it starts, and about the fight each time it
+// What a guest pilot (pilots/guest-pilot.ts) is told: about the match before it starts, and about the fight each time it
 // decides. pilots/PILOTS.md explains every field to whoever writes one, so change the two together.
 //
 // Everything is a plain copy, as it goes into the pilot's sandbox as JSON. A pilot is told what a player can see and
 // nothing else: no seeds, and no cloaked enemy, unless it is as near as the computer pilot needs to notice one.
 
-import { toRadians, times, type Radians } from '../maths/angles.ts';
-import { CLOAK_SPOTTING_RANGE } from './ai.ts';
-import { statMultiplier } from '../sim/ships.ts';
-import { reachIn } from '../sim/hazards.ts';
-import type { World } from '../sim/sim.ts';
-import type { Moving, Point, Ship } from '../sim/entities.ts';
+import { toRadians, times, type Radians } from '../src/maths/angles.ts';
+import { CLOAK_SPOTTING_RANGE } from '../src/ai/ai.ts';
+import { statMultiplier } from '../src/sim/ships.ts';
+import { reachIn } from '../src/sim/hazards.ts';
+import type { World } from '../src/sim/sim.ts';
+import type { Moving, Point, Ship } from '../src/sim/entities.ts';
 
 /** Places and speeds to a hundredth, angles and times to a thousandth: plenty to fly by, and far less to read. */
 const hundredth = (n: number) => Math.round(n * 100) / 100;

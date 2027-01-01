@@ -4,7 +4,7 @@
 
 import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { MAX_CODE } from '../../src/ai/guest-pilot.ts';
+import { MAX_CODE } from '../guest-pilot.ts';
 import { CONTESTANTS, ROUNDS, type Contestant } from './contestants.ts';
 import type { Answer } from './models.ts';
 

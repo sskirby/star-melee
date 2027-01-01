@@ -744,7 +744,7 @@ type Order = { calls: Parameters<Workbench['answer']>[0] } | { choose: true };
 
 /**
  * How a bench is started: with none of our keys. Node lets it start no programs and see no files but the game's and those of the run.
- * That is a second wall behind the pilots' sandbox (src/ai/guest-pilot.ts), and not a tight one: who breaks out of that can start a thread without it.
+ * That is a second wall behind the pilots' sandbox (pilots/guest-pilot.ts), and not a tight one: who breaks out of that can start a thread without it.
  */
 export function apart(folder: string): { env: NodeJS.ProcessEnv; execArgv: string[] } {
   const own = realpathSync(folder),

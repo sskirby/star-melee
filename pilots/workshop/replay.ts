@@ -3,10 +3,10 @@
 
 import { AIPilot } from '../../src/ai/ai.ts';
 import type { Ship, SimEvent } from '../../src/sim/entities.ts';
-import { STEPS_PER_DECISION } from '../../src/ai/guest-pilot.ts';
+import { STEPS_PER_DECISION } from '../guest-pilot.ts';
 import { unpackInput } from '../../src/replay/packed-input.ts';
 import { speedOf } from '../../src/sim/motion.ts';
-import { pilotView } from '../../src/ai/pilot-view.ts';
+import { pilotView } from '../pilot-view.ts';
 import { unpackKeys } from '../../src/replay/saved-fight.ts';
 import { World } from '../../src/sim/sim.ts';
 import type { Input } from '../../src/config/types.ts';

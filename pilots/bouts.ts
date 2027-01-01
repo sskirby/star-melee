@@ -8,7 +8,7 @@ import { AIPilot } from '../src/ai/ai.ts';
 import { World } from '../src/sim/sim.ts';
 import { packInput } from '../src/replay/packed-input.ts';
 import { LONGEST_FIGHT, packKeys } from '../src/replay/saved-fight.ts';
-import { GuestPilot, type Faults } from '../src/ai/guest-pilot.ts';
+import { GuestPilot, type Faults } from './guest-pilot.ts';
 import type { Ship } from '../src/sim/entities.ts';
 import type { CentralBodyKind, GameConfig, Input, ShipConfig, Slot, Skill } from '../src/config/types.ts';
 

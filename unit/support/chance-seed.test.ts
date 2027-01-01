@@ -85,13 +85,7 @@ function reached(file: string, seen = new Set<string>()): Set<string> {
 }
 
 test("nothing in src/ draws a seed or a ship with Math.random, which the browser tests can't hold still", () => {
-  const LOOKS = [
-    'src/ai/guest-pilot.ts',
-    'src/maths/chance.ts',
-    'src/sim/sim.ts',
-    'src/sound/synth.ts',
-    'src/telemetry/telemetry.ts',
-  ]; // (guest-pilot.ts gives the pilots one of their own; sim.ts: a world that is given no seed, as only tests make)
+  const LOOKS = ['src/maths/chance.ts', 'src/sim/sim.ts', 'src/sound/synth.ts', 'src/telemetry/telemetry.ts']; // (sim.ts: a world that is given no seed, as only tests make)
   const users = globSync('src/**/*.{ts,tsx}', { cwd: ROOT }).filter(
     (f) =>
       !f.startsWith('src/render/fx/') &&

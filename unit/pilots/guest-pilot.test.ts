@@ -1,12 +1,12 @@
-// Pilots that others wrote (src/ai/guest-pilot.ts): what they see, what they can do to their ship, and what they can't do to us.
+// Pilots that others wrote (pilots/guest-pilot.ts): what they see, what they can do to their ship, and what they can't do to us.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { byId, config, oneBody, still } from '../sim/arena.ts';
-import { GuestPilot, STEPS_PER_DECISION } from '../../../src/ai/guest-pilot.ts';
-import { matchInfo, pilotView } from '../../../src/ai/pilot-view.ts';
-import { World } from '../../../src/sim/sim.ts';
-import { normAngle, radians, turnIn } from '../../../src/maths/angles.ts';
+import { byId, config, oneBody, still } from '../src/sim/arena.ts';
+import { GuestPilot, STEPS_PER_DECISION } from '../../pilots/guest-pilot.ts';
+import { matchInfo, pilotView } from '../../pilots/pilot-view.ts';
+import { World } from '../../src/sim/sim.ts';
+import { normAngle, radians, turnIn } from '../../src/maths/angles.ts';
 
 const duelOf = (ship = 'talon_interceptor') => new World(still, [byId(ship), byId(ship)], { seed: 7 });
 const board = (code: string, world = duelOf()) => GuestPilot.board(world, 0, code, { seconds: 180 });
@@ -339,7 +339,7 @@ for (const what of ['platforms', 'mines'] as const) {
 }
 
 test('the guide for pilots names every field they are given', async () => {
-  const guide = await readFile(new URL('../../../pilots/PILOTS.md', import.meta.url), 'utf8');
+  const guide = await readFile(new URL('../../pilots/PILOTS.md', import.meta.url), 'utf8');
   const world = duelOf(),
     [me] = world.ships;
   // One of everything, so that every list has something in it.

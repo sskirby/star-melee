@@ -55,7 +55,7 @@ Where two directories need the same thing, it goes in one lower than both.
 | `settings/` | A player's own preferences, keys and touch |
 | `telemetry/` | Reports to GoatCounter and Sentry |
 | `sim/` | The simulation of a fight |
-| `ai/` | The computer pilot, and pilots written by others |
+| `ai/` | The computer pilot, and how the pilots written by others did |
 | `fight-setup/` | What a fight of any mode is set up from: missions, teams, upgrades, where it is fought |
 | `replay/` | Recording a fight, and playing it again |
 | `render/` | Drawing with three.js: `views/` of what is in the world, `fx/`, `models/` with the `hulls/`, `textures/` |
@@ -97,8 +97,8 @@ The screens of a mode (`campaign/ui/`...) come between `ui/kit/` and `ui/`.
 - **Computer pilot:** `src/ai/ai.ts` for how it flies, `src/ai/<ability type>.ts` for when it uses each ability, and
   `src/ai/threats.ts` for what it sees coming. Give a new threshold a named constant at the top of the file.
 - **Our services on Cloudflare** (the leaderboard, the usage database): each in its own folder in `services/`, which takes nothing from another's. What any of them may need goes in `services/shared/`: `services/README.md`.
-- **Pilots written by others** (AI models): `pilots/README.md`. Their code only ever runs in the sandbox of `src/ai/guest-pilot.ts`. A new kind of
-  thing that they should know of goes in `src/ai/pilot-view.ts` and `pilots/PILOTS.md`. The page where they fight: `src/pages/arena.tsx`.
+- **Pilots written by others** (AI models): `pilots/README.md`. Their code only ever runs in the sandbox of `pilots/guest-pilot.ts`. A new kind of
+  thing that they should know of goes in `pilots/pilot-view.ts` and `pilots/PILOTS.md`. The page where they fight: `src/pages/arena.tsx`.
 - **New kind of thing in the world:** its type in `src/sim/entities.ts`, its list on `World`, its line in `THINGS` (`src/sim/things.ts`: what online play
   has to know of it), a view class in `src/render/views/` and its line in `VIEWS` (`src/render/views/index.ts`). Any other new field of `World` has a place in `FIELDS`
   (`src/sim/things.ts`), which says if a saved world has it: it must, if the fight goes on differently without it. The type check fails until all are there (but it can't see a private field).
