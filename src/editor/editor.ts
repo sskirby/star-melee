@@ -78,6 +78,8 @@ export class ConfigEditor implements EditsView {
             <div class="newship">
               <label>Copy this ship as a new one, id <input class="new-id" placeholder="my_ship" spellcheck="false" autocomplete="off"></label>
               <button class="btn-copy">Copy ship</button>
+              <span class="grow"></span>
+              <button class="btn-export-ship" title="Download this ship alone, to share">Export this ship</button>
             </div>
             <details class="mine"><summary>Your saved changes to this file</summary><pre></pre></details>
             <p class="status" role="status"></p>
@@ -133,6 +135,7 @@ export class ConfigEditor implements EditsView {
     $(r, '.btn-default').addEventListener('click', () => this.edits.restoreDefault());
     $(r, '.btn-copy').addEventListener('click', () => this.copyShip());
     $(r, '.btn-export').addEventListener('click', () => this.exportFile());
+    $(r, '.btn-export-ship').addEventListener('click', () => this.exportShip());
     $(r, '.btn-import').addEventListener('click', () => $(r, '.import-file').click());
     $(r, '.import-file').addEventListener('change', (e) => this.importFile(e.target as HTMLInputElement));
     this.resetPlace = $(r, '.reset');
@@ -327,6 +330,11 @@ export class ConfigEditor implements EditsView {
   exportFile(): void {
     const text = this.edits.export();
     if (text !== null) offerAsFile('star-melee-tweaks.json', text);
+  }
+
+  private exportShip(): void {
+    const text = this.edits.exportShip();
+    if (text !== null) offerAsFile(`star-melee-${this.edits.current!.split('/').at(-1)}`, text);
   }
 
   importFile(input: HTMLInputElement): void {

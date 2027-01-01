@@ -19,6 +19,7 @@ import {
   parseTweaks,
   checkTweakFiles,
 } from '../config/tweaks.ts';
+import { shipTweaks, SOUNDS } from '../config/ship-tweaks.ts';
 import { jsonPathAt } from './jsonpath.ts';
 import { fieldHelp } from '../config/config-docs.ts';
 import type { Json, ReadJson, ShipConfig, TweakFiles } from '../config/types.ts';
@@ -27,7 +28,7 @@ import { isObject } from '../maths/util.ts';
 
 const FIXED_FILES: [path: string, label: string][] = [
   ['config/game.json', 'Game rules'],
-  ['config/sound.json', 'Sound'],
+  [SOUNDS, 'Sound'],
   ['config/net.json', 'Online play'],
   ['config/teams.json', 'Melee teams'],
   ['config/gauntlet.json', 'Gauntlet'],
@@ -125,7 +126,7 @@ export class ConfigEdits {
   /** The mistakes that Save anyway accepts (problemText): those it was offered for, and those it accepted before. */
   doubts: string[] = [];
   /** The import that waits for the player to pick a side, for as long as the message that asks is there. */
-  private clashing: { imported: Imported; clashes: Clash[] } | null = null;
+  private clashing: { imported: Imported; clashes: Clash[]; question: string } | null = null;
 
   constructor({ view, readJson, ships, apply, reload, store = new TweakStore() }: ConfigEditsOptions) {
     this.view = view;
@@ -581,11 +582,9 @@ export class ConfigEdits {
     const more = clashes.length - MOST_PROBLEMS_LISTED,
       listed = clashes.slice(0, MOST_PROBLEMS_LISTED).map((clash) => this.clashText(clash));
     if (more > 0) listed.push(`(and ${more} more)`);
-    this.clashing = { imported, clashes };
-    this.status(
-      `Not imported yet. You and this file both changed what is listed here: whose should count? The rest is added either way.\n${listed.join('\n')}`,
-      { isError: true, offer: 'pickSide' },
-    );
+    const question = `Not imported yet. You and this file both changed what is listed here: whose should count? The rest is added either way.\n${listed.join('\n')}`;
+    this.clashing = { imported, clashes, question };
+    this.status(question, { isError: true, offer: 'pickSide' });
   }
 
   /** What both changed, such as "Game rules, physics.gravity: yours 5, theirs 8". */
@@ -636,22 +635,91 @@ export class ConfigEdits {
 
   /** The saved tweaks as a file's text, to share or keep. Null if there are none it can give, which the status then says. */
   export(): string | null {
-    const files = this.store.load();
-    if (this.store.newer) {
-      this.status('Your saved tweaks come from a newer version of the game, so only that version can export them.', {
-        isError: true,
-      });
-      return null;
-    }
-    if (!Object.keys(files).length) {
-      this.status('You have no saved tweaks to export yet.', { isError: true });
-      return null;
-    }
-    if (this.clashing) return exportText(files); // (the question stays)
-    this.status(
-      this.drafts.size ? 'Exported your saved tweaks (unsaved edits are not included).' : 'Exported your saved tweaks.',
+    const saved = this.savedToExport();
+    if (!saved) return null;
+    if (!Object.keys(saved).length) return this.refuseExport('You have no saved tweaks to export yet.');
+    this.sayExported(
+      this.unsaved ? 'Exported your saved tweaks (unsaved edits are not included).' : 'Exported your saved tweaks.',
     );
-    return exportText(files);
+    return exportText(saved);
+  }
+
+  /** The ship on show as a file's text, to share: as saved, with what it takes to play with it. Null if a friend could do nothing with that, which the status then says. */
+  exportShip(): string | null {
+    const path = this.current!,
+      name = this.nameOf(path),
+      saved = this.savedToExport();
+    if (!saved) return null;
+    const part = this.shipPart(saved, path),
+      wouldChange = this.wouldSavingChange(part, saved, path);
+    if (!Object.keys(part).length)
+      return this.refuseExport(
+        wouldChange && this.drafts.has(path) ? `Save ${name} first, then export it.` : this.whyNoShip(path),
+      );
+    const wrong = this.whyUnplayable(part);
+    if (wrong) return this.refuseExport(`Not exported: nobody could import ${name} as it is saved. ${wrong}`);
+    this.sayExported(
+      wouldChange
+        ? `Exported ${name} as it is saved (unsaved edits are not included).`
+        : `Exported ${name}. A friend can add it with Import tweaks.`,
+    );
+    return exportText(part);
+  }
+
+  /** The tweaks saved at this moment. Null if only a newer game can export them, which the status then says. */
+  private savedToExport(): TweakFiles | null {
+    const saved = this.store.load();
+    return this.store.newer
+      ? this.refuseExport(
+          'Your saved tweaks come from a newer version of the game, so only that version can export them.',
+        )
+      : saved;
+  }
+
+  /** Say why there is no file, over the question about an import if there is one: that stays. */
+  private refuseExport(why: string): null {
+    if (this.clashing) this.status(`${why}\n\n${this.clashing.question}`, { isError: true, offer: 'pickSide' });
+    else this.status(why, { isError: true });
+    return null;
+  }
+
+  private shipPart(files: TweakFiles, path: string): TweakFiles {
+    return shipTweaks(files, path, idInShipPath(path), this.readJson);
+  }
+
+  /** Would this part of the saved tweaks, a ship's, be another if the player saved first? */
+  private wouldSavingChange(part: TweakFiles, saved: TweakFiles, path: string): boolean {
+    const files = { ...saved };
+    try {
+      for (const edited of [path, SOUNDS].filter((file) => this.drafts.has(file)))
+        files[edited] = tweakOf(edited, this.shippedFile(edited), this.draftValue(edited));
+      return !sameJson(this.shipPart(files, path), part);
+    } catch {
+      return true; // (half-typed)
+    }
+  }
+
+  /** Why there is nothing of this ship to export, nor would be if the player saved first. */
+  private whyNoShip(path: string): string {
+    const name = this.nameOf(path);
+    return this.shippedFile(path) === null
+      ? `${name} is not saved, so there is nothing to export.`
+      : `${name} is as the game ships it, so there is nothing to export. Change it or copy it first.`;
+  }
+
+  /** What keeps the game from being played with these tweaks alone. Null if nothing does. */
+  private whyUnplayable(files: TweakFiles): string | null {
+    try {
+      this.check(files);
+      return null;
+    } catch (e) {
+      return (e as Error).message;
+    }
+  }
+
+  /** Say this, unless the player is being asked about an import: that question stays. */
+  private sayExported(text: string): void {
+    if (!this.clashing) this.status(text);
   }
 
   /** Drop the drafts and every saved tweak. */

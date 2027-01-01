@@ -23,6 +23,7 @@ import { noWebGl } from '../support/fakes/no-webgl.ts';
 import { readFile } from 'node:fs/promises';
 import { CONFIG_VERSION } from '../../src/config/migrations.ts';
 import type { Browser, Locator, Page } from '@playwright/test';
+import { readJson } from '../../unit/support/read-json.ts';
 
 const TALON = 'config/ships/talon_interceptor.json';
 
@@ -230,10 +231,13 @@ test('the ruler jumps to a change far down the file', async ({ page }) => {
   await expect(page.locator('#tweaks .numbers .unsaved')).toBeInViewport();
 });
 
-/** What the editor's Export downloads. */
-async function exportedText(page: Page) {
-  const [download] = await Promise.all([page.waitForEvent('download'), page.click('#tweaks .btn-export')]);
-  return readFile(await download.path(), 'utf8');
+/** What this button downloads. */
+async function downloaded(page: Page, button: string) {
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: button }).click(),
+  ]);
+  return { name: download.suggestedFilename(), text: await readFile(await download.path(), 'utf8') };
 }
 /** The game in a browser that has nothing saved, with the editor open. */
 async function freshEditor(browser: Browser) {
@@ -247,7 +251,7 @@ async function freshEditor(browser: Browser) {
 test('export, then import into a fresh browser', async ({ page, browser }) => {
   await openGame(page, { tweaks: { [TALON]: { crew: 55 } } });
   await openEditor(page);
-  const exported = await exportedText(page);
+  const { text: exported } = await downloaded(page, 'Export tweaks');
   expect(JSON.parse(exported)).toMatchObject({
     format: 'star-melee-tweaks',
     configVersion: CONFIG_VERSION,
@@ -257,6 +261,23 @@ test('export, then import into a fresh browser', async ({ page, browser }) => {
   const other = await freshEditor(browser);
   await reloadBy(other, () => importFile(other, jsonFile(exported)));
   expect((await shipCfg(other, 'talon_interceptor'))?.crew).toBe(55);
+  await other.context().close();
+});
+
+test('a ship exported alone joins the ships of whoever imports it', async ({ page, browser }) => {
+  const mine = { ...readJson(TALON), id: 'mine', name: 'Mine' };
+  await openGame(page, {
+    tweaks: { 'config/ships/mine.json': mine, 'config/ships/index.json': { ships: { added: ['mine'] } } },
+  });
+  await openEditor(page);
+  await expect(page.getByRole('button', { name: 'Export this ship' }), 'not beside the rules').toBeHidden();
+  await selectFile(page, 'config/ships/mine.json');
+  const { name, text: exported } = await downloaded(page, 'Export this ship');
+  expect(name).toBe('star-melee-mine.json');
+
+  const other = await freshEditor(browser);
+  await reloadBy(other, () => importFile(other, jsonFile(exported)));
+  expect((await shipCfg(other, 'mine'))?.name).toBe('Mine');
   await other.context().close();
 });
 
