@@ -9,7 +9,7 @@ import type { Slot } from '../config/types.ts';
 import { keptOf } from '../melee/fleets.ts';
 import { FightLog } from '../replay/highlights.ts';
 import type { MatchFlow } from './match-flow.ts';
-import { isAgainstComputer } from '../config/modes.ts';
+import { isAgainstComputer, type Mode } from '../config/modes.ts';
 import type { World } from '../sim/world/world.ts';
 import { reportedShip } from '../telemetry/telemetry.ts';
 import { resultOf } from '../fight-setup/teams.ts';
@@ -283,12 +283,16 @@ function roleOf({ online }: MatchFlow): MatchRow['browser_role'] {
   return online.me === 0 ? 'host' : 'guest';
 }
 
-/** What the reports call the way to play. */
-function reportedMode({ mode, practice }: MatchFlow): MatchRow['mode'] {
-  if (practice.on) return 'practice';
-  if (!isAgainstComputer(mode)) return 'melee';
-  return mode === 'campaign' ? 'campaign' : 'gauntlet';
-}
+/** What the reports call each way to play on the menu. (A duel is a melee of two sides there: meleeSidesOf.) */
+const REPORTED_MODES: Readonly<Record<Mode, MatchRow['mode']>> = {
+  duel: 'melee',
+  melee: 'melee',
+  gauntlet: 'gauntlet',
+  campaign: 'campaign',
+};
+
+const reportedMode = ({ mode, practice }: MatchFlow): MatchRow['mode'] =>
+  practice.on ? 'practice' : REPORTED_MODES[mode];
 
 /** How hard the computer's side is, where that is picked for a whole mission or campaign. */
 function difficultyOf({ seating, campaign }: MatchFlow): MatchRow['difficulty'] {

@@ -12,8 +12,14 @@ import { blackHoleView, starView, type BodyView } from '../fx/bodies.ts';
 import { PlanetLook } from '../fx/planet.ts';
 import { settings } from '../../settings/settings.ts';
 import type { Theme } from '../../sim/world/theme.ts';
-import type { Color, GameConfig } from '../../config/types.ts';
+import type { CentralBodyKind, Color, GameConfig } from '../../config/types.ts';
 import { clamp } from '../../maths/util.ts';
+
+/** The animated look of each kind of body but a planet, which has one of its own (PlanetLook). */
+const ANIMATED: Readonly<Record<Exclude<CentralBodyKind, 'planet'>, (p: Theme['centralBody']) => BodyView>> = {
+  star: starView,
+  blackHole: blackHoleView,
+};
 
 /** How far out from the middle the line starts and ends, in radii of the body. */
 const REACH = 2.2;
@@ -71,10 +77,7 @@ export class CentralBodyView {
 
   /** Returns what turns of it. */
   private addBody(p: Theme['centralBody'], lowPower: boolean): THREE.Object3D {
-    const shown =
-      p.kind === 'planet'
-        ? (this.planet = new PlanetLook(p, lowPower))
-        : (this.look = p.kind === 'star' ? starView(p) : blackHoleView(p));
+    const shown = p.kind === 'planet' ? (this.planet = new PlanetLook(p, lowPower)) : (this.look = ANIMATED[p.kind](p));
     this.obj.add(shown.obj);
     return shown.spin;
   }
