@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { askAll } from '../../../../../services/leaderboard/github-actions/rude-names/ask.ts';
-import { client } from './evals/names.set-up.ts';
+import { client } from './claude.set-up.ts';
 
 const MANY = Array.from({ length: 100 }, (_, i) => `n${i}`);
 

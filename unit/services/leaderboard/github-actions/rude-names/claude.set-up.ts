@@ -1,6 +1,6 @@
-// What the tests of the evals share.
+// A made-up Claude, for the tests of asking it about names.
 import type Anthropic from '@anthropic-ai/sdk';
-import type { Client } from '../../../../../../services/leaderboard/github-actions/rude-names/judge.ts';
+import type { Client } from '../../../../../services/leaderboard/github-actions/rude-names/judge.ts';
 
 type Answer = { text?: string; stop?: string };
 /** A client that answers with what `answer` makes of the name, or fails if that throws. */

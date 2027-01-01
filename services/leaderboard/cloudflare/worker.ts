@@ -1,4 +1,4 @@
-// The shared gauntlet leaderboard's service, a Cloudflare Worker with a D1 database (README.md says how it all fits together).
+// The shared gauntlet leaderboard's service, a Cloudflare Worker with a D1 database (services/leaderboard/README.md says how it all fits together).
 //
 //   GET  /runs?season=1   the best runs of a season that have been checked, and the best on its newest balance version
 //   GET  /runs/daily      what everyone flies today, and the best run of each player who has. ?day=20811 for one of the days before

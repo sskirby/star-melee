@@ -1,4 +1,4 @@
-// The service that keeps how the game is played, a Cloudflare Worker with a D1 database (README.md says how it all fits together).
+// The service that keeps how the game is played, a Cloudflare Worker with a D1 database (services/usage/README.md says how it all fits together).
 //
 //   POST /usage   a visit, with the match that has just ended if there is one, and what happened in online games (SentUsage, src/telemetry/usage-rows.ts)
 //   GET  /totals  what it all comes to (PackedTotals, services/usage/cloudflare/totals.ts), for whoever has the page's key (authorization: Bearer <key>)

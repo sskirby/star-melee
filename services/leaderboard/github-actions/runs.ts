@@ -184,7 +184,7 @@ export function readVerdicts(text: string): Checked[] {
 
 /**
  * Show or fail each run. Only those still unchecked: a job that is run again brings its old verdicts. One whose replay broke
- * down waits an hour for another check, and fails after a few. The owner can still have it checked again (README.md).
+ * down waits an hour for another check, and fails after a few. The owner can still have it checked again (services/leaderboard/README.md).
  * Returns the runs whose replay came to other points.
  */
 export async function save(query: Query, verdicts: Checked[], now = Date.now()): Promise<number[]> {

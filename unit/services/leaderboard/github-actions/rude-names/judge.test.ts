@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { askAll } from '../../../../../services/leaderboard/github-actions/rude-names/ask.ts';
 import { judge, NoVerdict, PROMPT } from '../../../../../services/leaderboard/github-actions/rude-names/judge.ts';
-import { client } from './evals/names.set-up.ts';
+import { client } from './claude.set-up.ts';
 
 test('a judge sends the prompt and the name as data, and takes the verdict from a finished answer of the right shape only', async () => {
   const good = client(() => ({}));

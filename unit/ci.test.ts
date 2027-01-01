@@ -410,12 +410,19 @@ test("a deploy that is run again finds the site it uploaded, not the first try's
   assert.deepEqual(names, Array(3).fill('github-pages-${{ github.run_attempt }}')); // the upload, and both tries at deploying it
 });
 
-/** A file of ours that a workflow starts. */
-const STARTED = /\bnode ([\w./-]+\.ts)\b/g;
+/** A file of ours that a workflow or a mise task starts. */
+const STARTED = /\bnode (?:--\S+ )*([\w./-]+\.ts)\b/g;
 
-for (const f of readdirSync(new URL('.github/workflows/', root)))
-  test(`${f} starts only files that are there`, () => {
-    const started = [...code(f).matchAll(STARTED)].map((m) => m[1]);
+/** The files that start others of ours. */
+const STARTERS = [
+  'mise.toml',
+  ...globSync('.github/workflows/*.yml', { cwd: root }).filter((f) => read(f).search(STARTED) >= 0),
+];
+
+for (const starter of STARTERS)
+  test(`${starter} starts only files that are there`, () => {
+    const started = [...read(starter).matchAll(STARTED)].map((m) => m[1]);
+    assert.ok(started.length > 0);
     assert.deepEqual(
       started.filter((file) => !existsSync(new URL(file, root))),
       [],
@@ -448,6 +455,7 @@ function notListed(workflow: string, files: Iterable<string>): string[] {
 for (const [service, files] of Object.entries(SERVICES))
   test(`the ${service} service is deployed again when any file of it changes`, () => {
     const seen = reachedFrom(`services/${service}/cloudflare/worker.ts`);
+    reachedFrom('services/deploy.ts', seen); // what the deploy does first
     seen.add('services/package-lock.json'); // the wrangler that deploys it
     assert.ok(seen.size > files);
     assert.deepEqual(notListed(`${service}-deploy.yml`, seen), []);

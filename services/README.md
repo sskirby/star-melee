@@ -7,7 +7,7 @@ Two small services on Cloudflare: Workers, each with a D1 database of its own. T
 | `services/leaderboard/` | The shared gauntlet leaderboard ([how it works](leaderboard/README.md)) |
 | `services/usage/` | How the game is played ([how it works](usage/README.md)) |
 | `services/<service>/cloudflare/` | What runs on Cloudflare: the Worker, its database's migrations, and `wrangler.json`. `.github/workflows/<service>-deploy.yml` puts it there |
-| `services/<service>/github-actions/` | What runs on GitHub, for the service's other workflows, `.github/workflows/<service>-*.yml`. Each says at its top which of these files it runs |
+| `services/<service>/github-actions/` | What runs on GitHub, for the service's other workflows, `.github/workflows/<service>-*.yml`. Each says at its top where its code is. Only the leaderboard has any |
 | `services/shared/` | What any service may use: reading what was sent, asking Cloudflare about our databases from GitHub's jobs, telling the owner of trouble through Sentry, and telling senders apart for the limit on how much each may send |
 | `services/deploy.ts` | What a deploy does before wrangler: make the database and the web address, if there are none |
 | `services/package.json` | wrangler, which deploys them all. Apart from the game's packages, which every CI job installs |

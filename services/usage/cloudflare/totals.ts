@@ -117,7 +117,7 @@ const VISITS = `v AS (SELECT visit_id, opened_at, CASE ${AGES.slice(0, -1)
   FROM visits WHERE ${COUNTING})`;
 /** Everyone's matches but those of whoever only watched. An online one is here for each player's browser: `game` is the same for all of them. */
 const PLAYED =
-  "m AS (SELECT *, COALESCE(shared_online_match_id, match_id) AS game FROM matches WHERE browser_role NOT IN ('spectator', 'watching'))"; // ('watching': the oldest rows, README.md)
+  "m AS (SELECT *, COALESCE(shared_online_match_id, match_id) AS game FROM matches WHERE browser_role NOT IN ('spectator', 'watching'))"; // ('watching': the oldest rows, services/usage/README.md)
 const USUAL = `json('${JSON.stringify(Object.fromEntries(Object.entries(OPTIONS).map(([name, { usual }]) => [name, usual])))}')`;
 /** The options of each match, as whoever set them up had them, and everyone's settings. */
 const PICKS = `picks AS (
