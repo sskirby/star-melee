@@ -674,7 +674,7 @@ test('Escape pauses a run, with a button that ends it', async () => {
   const p = await firstFight();
   p.press('Escape');
   assert.equal(p.game.state, 'paused');
-  assert.equal(p.text('btn-quit'), 'End the run');
+  assert.equal(p.text('btn-quit'), 'End the run (hold)');
 });
 
 test('Escape again goes on with the fight', async () => {

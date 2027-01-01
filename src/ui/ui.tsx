@@ -1156,6 +1156,13 @@ function highlight(g: Game, choice: Game['pauseChoice']): void {
 function PauseMenu({ g }: GameProps) {
   const { players } = g.config.controls;
   useKeysTakeFocus(g.steering.flatMap((k) => [k.thrust, k.down]));
+  const quit = {
+    id: 'btn-quit',
+    className: 'col-start-2',
+    selected: g.pauseChoice === 1,
+    onFocus: () => highlight(g, 1),
+    children: offlineOnline(g, matchScreens(g).quit ?? 'Quit to menu', 'Leave online game'),
+  };
   return (
     <>
       {/* A stalled match says so in place of these: it comes and goes, and must not move the buttons under anyone's finger. */}
@@ -1198,15 +1205,11 @@ function PauseMenu({ g }: GameProps) {
       )}
       {/* (The full-screen button goes once pressed, and must not bring Quit under the finger.) */}
       <div className={g.touchUi ? 'grid min-h-9.5 grid-cols-[1fr_auto_1fr] items-center gap-3' : 'flex gap-3'}>
-        <Button
-          id="btn-quit"
-          className="col-start-2"
-          selected={g.pauseChoice === 1}
-          onFocus={() => highlight(g, 1)}
-          onClick={() => g.quitMatch()}
-        >
-          {offlineOnline(g, matchScreens(g).quit ?? 'Quit to menu', 'Leave online game')}
-        </Button>
+        {g.current?.holdsToQuit() ? (
+          <HoldButton g={g} action="leave" {...quit} />
+        ) : (
+          <Button {...quit} onClick={() => g.quitMatch()} />
+        )}
         <FullScreenButton g={g} className="whitespace-nowrap">
           Full screen
         </FullScreenButton>

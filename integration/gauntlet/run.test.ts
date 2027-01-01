@@ -581,6 +581,79 @@ test('an online room has the gauntlet for two', async () => {
   assert.ok(game.coop.isPicked); // (integration/online/gauntlet.test.ts)
 });
 
+/** A run is paused in its second fight, and the highlight is on "End the run". */
+async function aboutToEnd(): Promise<BareGame> {
+  const p = await choosing();
+  take(p, 'Repair');
+  p.press('Escape');
+  p.press('KeyS');
+  assert.equal(p.game.pauseChoice, 1);
+  return p;
+}
+
+test('the button on the pause screen that ends a run says that it has to be held', async () => {
+  const p = await aboutToEnd();
+  assert.equal(p.text('btn-quit'), 'End the run (hold)');
+});
+
+test('a tap on Enter does not end a paused run', async () => {
+  const p = await aboutToEnd();
+  p.press('Enter');
+  p.tick(80);
+  assert.equal(p.game.state, 'paused');
+});
+
+test('holding Enter ends a paused run, and what was won is kept', async () => {
+  const p = await aboutToEnd();
+  p.down('Enter');
+  p.tick(65);
+  assert.equal(p.game.state, 'menu');
+  assert.equal(p.game.gauntlet.bestRuns.length, 1);
+});
+
+test('a paused run does not end as Enter is pressed together with the key that moves the highlight there', async () => {
+  const p = await firstFight();
+  p.press('Escape');
+  p.down('KeyS');
+  p.press('Enter');
+  assert.equal(p.game.state, 'paused');
+});
+
+test('a player who resumes while still holding Enter flies on', async () => {
+  const p = await aboutToEnd();
+  p.down('Enter');
+  p.tick(20);
+  p.press('Escape');
+  p.tick(80);
+  assert.equal(p.game.state, 'playing');
+});
+
+test('a paused run does not end if the highlight goes back to Resume while Enter is held', async () => {
+  const p = await aboutToEnd();
+  p.down('Enter');
+  p.tick(20);
+  p.press('KeyW');
+  p.tick(80);
+  assert.equal(p.game.state, 'paused');
+});
+
+test('nor if Enter goes down together with the key that moves it back', async () => {
+  const p = await aboutToEnd();
+  p.down('KeyW');
+  p.down('Enter');
+  p.tick(80);
+  assert.equal(p.game.state, 'paused');
+});
+
+test('the button ends a paused run once it has been held for a second', async () => {
+  const p = await aboutToEnd();
+  p.game.holdButton('leave');
+  p.tick(50);
+  assert.equal(p.game.state, 'paused');
+  p.tick(15);
+  assert.equal(p.game.state, 'menu');
+});
+
 // ---------------------------------------------------------------- how a fight is started
 
 /** What a fight was started with: who has each seat, with which ship, and then the seed and the rest. */

@@ -46,8 +46,9 @@ export class ScreenKeys {
   private readonly nextMode = act(() => this.g.setMode(this.g.nextMode));
   private readonly pressHighlighted = act(() => {
     if (this.g.pauseChoice === 0) this.g.resume();
-    else this.g.quitMatch();
+    else if (!this.mustHoldToQuit) this.g.quitMatch(); // (or the highlight has only now come there)
   });
+  private readonly holdHighlighted = heldAct('leave');
 
   // ---------------------------------------------------------------- pressing them
 
@@ -105,7 +106,8 @@ export class ScreenKeys {
 
   /** The same for what has to be held. */
   nameToHold(action: HeldAction): string | undefined {
-    return this.named(({ holds }) => holds === action);
+    // (On the pause screen the hint says what Enter does. Its name on the button would come and go with the highlight.)
+    return this.named((one) => one.holds === action && one !== this.holdHighlighted);
   }
 
   private named(is: (act: Act) => boolean): string | undefined {
@@ -157,7 +159,7 @@ export class ScreenKeys {
         ? [{ key: 'Enter', act: this.carryOn, tooSoon: g.dialogGrace > 0 }]
         : []),
       ...this.escape,
-      ...(this.paused || g.waitMenu ? [{ key: 'Enter', act: this.pressHighlighted, noButton: true }] : []),
+      ...(this.paused || g.waitMenu ? [{ key: 'Enter', act: this.forHighlighted, noButton: true }] : []),
       ...(choosing && !choosing.keysFirst ? choosing.choosingUses() : []),
       ...(g.state === 'menu' ? this.onMenu : []),
       ...(g.state === 'over' ? this.onResult : []),
@@ -170,6 +172,15 @@ export class ScreenKeys {
 
   private get paused(): boolean {
     return this.g.state === 'paused' || this.g.onlinePaused;
+  }
+
+  /** What Enter does with the highlighted button of the pause screen, or of the box to leave from. */
+  private get forHighlighted(): Act {
+    return this.g.pauseChoice === 1 && this.mustHoldToQuit ? this.holdHighlighted : this.pressHighlighted;
+  }
+
+  private get mustHoldToQuit(): boolean {
+    return this.paused && !!this.g.current?.holdsToQuit();
   }
 
   private get everywhere(): KeyUse[] {

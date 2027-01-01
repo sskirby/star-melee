@@ -835,7 +835,9 @@ export class Game extends MatchFlow {
   togglePause(): void {
     const paused = this.state === 'paused';
     super.togglePause();
-    if (paused) this.last = performance.now(); // none of the pause counts as time gone by
+    if (!paused) return;
+    this.last = performance.now(); // none of the pause counts as time gone by
+    this.hold = null; // or the run would still end, in the middle of the fight
   }
 
   /** Sounds stop where they are while the fight, or its replay, stands still, and go on with it. */
@@ -1134,7 +1136,11 @@ export class Game extends MatchFlow {
       // Also if the next fight started meanwhile (online the other player may start it).
       case 'leave':
       case 'hangUp':
-        return this.state === 'between' || this.state === 'playing';
+        return (
+          this.state === 'between' ||
+          this.state === 'playing' ||
+          (this.state === 'paused' && !!this.current?.holdsToQuit())
+        );
       case 'resetTweaks':
         return this.overlay === 'tweaks';
       default:
@@ -1185,7 +1191,7 @@ export class Game extends MatchFlow {
       case 'button':
         return true;
       case 'Enter':
-        return this.keys.enterHeld;
+        return this.keys.enterHeld && (this.state !== 'paused' || this.pauseChoice === 1); // (on the pause screen it is for the highlighted button)
       case 'key':
         return this.keys.isDown(this.campaign.retreatKey);
       case 'Esc':

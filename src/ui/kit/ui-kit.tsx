@@ -15,6 +15,7 @@ import type {
   Ref,
   TouchEvent as ReactTouchEvent,
 } from 'react';
+import { keepClickOn } from '../../browser/stray-clicks.ts';
 import { isComposed } from '../../settings/input.ts';
 import { keyLabel } from '../../settings/key-letters.ts';
 import type { Color } from '../../config/types.ts';
@@ -375,6 +376,7 @@ export function HoldButton({
       onPointerDown={(e) => {
         if (!e.button) {
           letSlide(e);
+          if (!atOnce) keepClickOn(e.currentTarget, e.pointerId);
           start(e.pointerId);
         }
       }}

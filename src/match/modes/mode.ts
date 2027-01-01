@@ -75,6 +75,11 @@ export abstract class GameMode {
     return false;
   }
 
+  /** Does leaving from the pause screen throw away so much that it takes holding the button (`HeldAction` 'leave')? */
+  holdsToQuit(): boolean {
+    return false;
+  }
+
   /** Can this be done now, that takes holding a button or its key? (Of what is this mode's own.) */
   mayHold(_action: HeldAction): boolean {
     return false;

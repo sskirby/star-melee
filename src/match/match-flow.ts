@@ -79,7 +79,7 @@ import { RANDOM_SHIP, SURPRISE } from '../config/reserved-ids.ts';
 import { battleTheme, hazardsWith, type BattleSetting } from '../fight-setup/battle-setting.ts';
 
 /**
- * What takes holding a button (HoldButton) or its key, as it can't be undone: build a ship (its id) in a campaign, leave a gauntlet run or a campaign's map, leave an online fight by the status line (`hangUp`, apart from 'leave' as both buttons may be on a screen), give up on a silent opponent, as the host of a match that stands still, delete this browser's runs from the leaderboard, give up a campaign for a new one, end a
+ * What takes holding a button (HoldButton) or its key, as it can't be undone: build a ship (its id) in a campaign, leave a gauntlet run (also from the pause screen) or a campaign's map, leave an online fight by the status line (`hangUp`, apart from 'leave' as both buttons may be on a screen), give up on a silent opponent, as the host of a match that stands still, delete this browser's runs from the leaderboard, give up a campaign for a new one, end a
  * campaign's turn while the ark could still do something, or drop all config tweaks.
  */
 export type HeldAction =
