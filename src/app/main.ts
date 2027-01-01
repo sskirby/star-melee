@@ -835,7 +835,9 @@ export class Game extends MatchFlow {
   togglePause(): void {
     const paused = this.state === 'paused';
     super.togglePause();
-    if (paused) this.last = performance.now(); // none of the pause counts as time gone by
+    if (!paused) return;
+    this.last = performance.now(); // none of the pause counts as time gone by
+    this.hold = null; // or the run would still end, in the middle of the fight
   }
 
   /** Sounds stop where they are while the fight, or its replay, stands still, and go on with it. */
@@ -925,6 +927,7 @@ export class Game extends MatchFlow {
     }
     if (choice !== this.pauseChoice) {
       this.pauseChoice = choice;
+      this.hold = null; // Enter was held for the button that had the highlight
       this.render();
     }
   }

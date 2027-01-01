@@ -619,6 +619,24 @@ test('a paused run does not end as Enter is pressed together with the key that m
   assert.equal(p.game.state, 'paused');
 });
 
+test('a player who resumes while still holding Enter flies on', async () => {
+  const p = await aboutToEnd();
+  p.down('Enter');
+  p.tick(20);
+  p.press('Escape');
+  p.tick(80);
+  assert.equal(p.game.state, 'playing');
+});
+
+test('a paused run does not end if the highlight goes back to Resume while Enter is held', async () => {
+  const p = await aboutToEnd();
+  p.down('Enter');
+  p.tick(20);
+  p.press('KeyW');
+  p.tick(80);
+  assert.equal(p.game.state, 'paused');
+});
+
 test('the button ends a paused run once it has been held for a second', async () => {
   const p = await aboutToEnd();
   p.game.holdButton('leave');
