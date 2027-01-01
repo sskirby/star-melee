@@ -66,6 +66,23 @@ const wholeRepository = (): Plugin => ({
     void watcher.add(['src', 'config', 'schemas', 'pilots', 'services'].map((folder) => path.join(root, folder))),
 });
 
+/**
+ * On the dev server, has Tailwind write the style sheets again when there is a new file, whose classes may not be in them yet. By itself it reads a new file only
+ * when one that it knew of changes.
+ */
+const classesOfNewFiles = (): Plugin => ({
+  name: 'classes-of-new-files',
+  apply: 'serve',
+  hotUpdate({ type, modules }) {
+    if (type !== 'create') return;
+    // (Not one that failed to load: nothing on a page takes that, so Vite would load every page again.)
+    const sheets = [...this.environment.moduleGraph.idToModuleMap.values()].filter(
+      (m) => m.file?.endsWith('.css') && m.isSelfAccepting,
+    );
+    return [...modules, ...sheets];
+  },
+});
+
 /** On the dev server, has the pages find their font, which is outside Vite's root, where its styles do. (A build finds it by itself.) */
 const fontInDev = (): Plugin => ({
   name: 'font-in-dev',
@@ -164,5 +181,13 @@ export default defineConfig({
     __BALANCE__: JSON.stringify(process.env.GITHUB_SHA ? balanceOf(root) : null),
   },
   // Tailwind writes the CSS for the utility classes the UI uses (styles.css and tools.css import it).
-  plugins: [wholeRepository(), tailwindcss(), pageStart(), releaseName(), fontInDev(), sidePages()],
+  plugins: [
+    wholeRepository(),
+    tailwindcss(),
+    classesOfNewFiles(),
+    pageStart(),
+    releaseName(),
+    fontInDev(),
+    sidePages(),
+  ],
 });
