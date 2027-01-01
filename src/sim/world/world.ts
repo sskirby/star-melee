@@ -239,31 +239,30 @@ export abstract class World {
   /** Called as each step begins (the renderer remembers where everything was: src/render/between-steps.ts). */
   beforeStep?: () => void;
 
-  /** `rules` is config/game.json (with defaults applied); `seated` is each player's seat, or only the ship in it. */
-  constructor(rules: GameConfig, seated: readonly Seated[], opts: WorldOptions = {}) {
+  /** `game` is config/game.json (with defaults applied); `seated` is each player's seat, or only the ship in it. */
+  constructor(game: GameConfig, seated: readonly Seated[], opts: WorldOptions = {}) {
     this.maxThings = opts.maxThings ?? Infinity;
-    const game = withHazardLevel(rules, opts.hazardLevel ?? 'normal');
-    this.game = game;
-    this.arena = new Arena(game.arena.width, game.arena.height);
-    this.dt = game.physics.timestep;
-    this.camera = game.render.camera;
+    this.game = withHazardLevel(game, opts.hazardLevel ?? 'normal');
+    this.arena = new Arena(this.game.arena.width, this.game.arena.height);
+    this.dt = this.game.physics.timestep;
+    this.camera = this.game.render.camera;
     // Holding a key repeats an ability at a rate every ship shares; energy is
     // the only other limit (there are no per-ability cooldowns). Secondaries
     // repeat slower, so a press that lasts a moment too long uses one only once.
     this.repeatInterval = {
-      primary: 1 / game.combat.repeatsPerSecond,
-      secondary: 1 / game.combat.secondaryRepeatsPerSecond,
+      primary: 1 / this.game.combat.repeatsPerSecond,
+      secondary: 1 / this.game.combat.secondaryRepeatsPerSecond,
     };
-    this.heldRestartSeconds = game.combat.heldRestartSeconds;
+    this.heldRestartSeconds = this.game.combat.heldRestartSeconds;
     this.seed = (opts.seed ?? Math.random() * 2 ** 32) >>> 0;
     this.rng = makeRng(this.seed);
     // This fight's central body, asteroids and sky (see src/sim/world/theme.ts).
-    this.theme = opts.theme ?? rollTheme(game, this.seed);
+    this.theme = opts.theme ?? rollTheme(this.game, this.seed);
 
-    const p = game.centralBody,
+    const p = this.game.centralBody,
       tp = this.theme.centralBody;
     this.centralBody = { kind: 'centralBody', x: p.x, y: p.y, vx: 0, vy: 0, r: tp.radius, mass: tp.mass };
-    this.GM = game.physics.gravitationalConstant * tp.mass;
+    this.GM = this.game.physics.gravitationalConstant * tp.mass;
     this.endless = opts.endless ?? false;
     this.bodyChanges = opts.bodyChanges ?? false;
     const { teamFleets } = opts,

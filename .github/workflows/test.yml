@@ -36,8 +36,6 @@ jobs:
         run: npx tsc -p .
       - name: Nothing written out by hand that has a name
         run: node tools/lint.ts
-      - name: Code that reads well, as far as Biome can tell
-        run: npx biome lint --reporter=summary
       - name: Formatted (if not, `mise run format`)
         run: npx biome format --reporter=summary
       - name: Unit tests

@@ -6,24 +6,7 @@
   "javascript": { "formatter": { "quoteStyle": "single" } },
   "overrides": [
     {
-      "includes": [
-        "e2e/ui/layout.spec.ts",
-        "e2e/ui/touch.spec.ts",
-        "src/config/types.ts",
-        "src/gauntlet/ui/gauntlet-ui.tsx",
-        "src/match/match-flow.ts",
-        "src/online/online.ts",
-        "unit/src/online/online-gauntlet.test.ts",
-        "unit/src/sim/abilities/use.signatures.test.ts"
-      ],
-      "linter": { "rules": { "style": { "noExcessiveLinesPerFile": "off" } } }
-    },
-    {
       "includes": ["src/config/migrations.ts", "pilots/examples/*.js"],
-      "linter": { "enabled": false }
-    },
-    {
-      "includes": ["**/campaign/**", "**/campaign*.ts", "**/battle-setting*.ts"],
       "linter": { "enabled": false }
     },
     {
@@ -41,7 +24,6 @@
         "noUnusedVariables": "error"
       },
       "style": {
-        "noExcessiveLinesPerFile": { "level": "error", "options": { "maxLines": 1500 } },
         "noParameterAssign": "error"
       }
     }

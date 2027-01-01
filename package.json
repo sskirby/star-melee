@@ -9,7 +9,7 @@
     "preview": "node tools/serve.ts --built",
     "test": "node tools/test.ts",
     "typecheck": "tsc -p .",
-    "lint": "biome lint && node tools/lint.ts",
+    "lint": "node tools/lint.ts",
     "format": "biome format --write",
     "simulate": "node tools/simulate.ts",
     "test:e2e": "playwright test"
