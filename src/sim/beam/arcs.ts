@@ -28,24 +28,24 @@ export const arcGap = (world: World, from: Point & { r: number }, to: Point & { 
 export function chainArc(
   world: World,
   s: Ship,
-  ab: BeamSpec,
   from: ArcSource,
+  ab: BeamSpec,
   dmg: number,
   met: Set<number>,
   dodged: ReadonlySet<number>,
 ): void {
   let last: Point = from;
-  for (const next of arcs(world, s, ab.chain!, from, [...dodged, ...met])) {
+  for (const next of arcs(world, s, from, ab.chain!, [...dodged, ...met])) {
     met.add(hullId(next)!);
-    showArc(world, s, ab, last, next);
+    showArc(world, s, last, next, ab);
     // An arc can miss a ship behind a holo-field too, and leaps on from there all the same.
-    if (next.kind !== 'ship' || !evades(world, next, next.x, next.y)) strikeByArc(world, s, ab, next, dmg);
+    if (next.kind !== 'ship' || !evades(world, next, next.x, next.y)) strikeByArc(world, s, next, ab, dmg);
     last = next;
   }
 }
 
 /** The lightning of an arc, drawn from one thing to the next. */
-function showArc(world: World, s: Ship, ab: BeamSpec, from: Point, to: Point): void {
+function showArc(world: World, s: Ship, from: Point, to: Point, ab: BeamSpec): void {
   const dx = world.arena.dx(from, to),
     dy = world.arena.dy(from, to);
   world.emit({
@@ -64,7 +64,7 @@ function showArc(world: World, s: Ship, ab: BeamSpec, from: Point, to: Point): v
 }
 
 /** What an arc does to what it leapt to. */
-function strikeByArc(world: World, s: Ship, ab: BeamSpec, hit: Target | Asteroid | Projectile, dmg: number): void {
+function strikeByArc(world: World, s: Ship, hit: Target | Asteroid | Projectile, ab: BeamSpec, dmg: number): void {
   const { x, y } = hit;
   afterTurns(world, () => {
     if (hit.kind === 'projectile') shootDown(world, hit, x, y);
@@ -82,8 +82,8 @@ function strikeByArc(world: World, s: Ship, ab: BeamSpec, hit: Target | Asteroid
 export function* arcs(
   world: World,
   s: Ship,
-  chain: NonNullable<BeamAbility['chain']>,
   from: ArcSource,
+  chain: NonNullable<BeamAbility['chain']>,
   passOver: Iterable<number>,
 ): Generator<Target | Asteroid | Projectile> {
   const done = new Set<number | undefined>([hullId(from), ...passOver]);

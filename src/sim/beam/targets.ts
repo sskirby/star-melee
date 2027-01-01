@@ -18,10 +18,10 @@ import type { BeamHit, BeamTarget } from './beam.ts';
 export function arcsOnTo(
   world: World,
   s: Ship,
+  target: Point & { id: number },
   ab: BeamAbility,
   angle: Radians,
   width: number,
-  target: Point & { id: number },
   hit: ReadonlySet<number> = new Set(),
 ): boolean {
   if (!ab.chain) return false;
@@ -32,7 +32,7 @@ export function arcsOnTo(
   if (!first || isTarget(first.t) || (!isSolidBody(first.t) && hit.has(hullId(first.t)!))) return false;
   const from = isSolidBody(first.t) ? { ...ray.pointAt(first.at), r: 0 } : first.t;
   const passed = passedOver(hits, hit, ab);
-  for (const next of arcs(world, s, ab.chain, from, passed)) if (isTarget(next)) return true;
+  for (const next of arcs(world, s, from, ab.chain, passed)) if (isTarget(next)) return true;
   return false;
 }
 
@@ -58,9 +58,9 @@ function passedOver(hits: BeamHit[], hit: ReadonlySet<number>, ab: BeamAbility):
 export function stopsOnBody(
   world: World,
   s: Ship,
+  target: Point & { r: number },
   range: number,
   angle: Radians,
-  target: Point & { r: number },
 ): boolean {
   const ray = fromNose(world, s, angle),
     at = clearLength(world, ray, range);
@@ -68,12 +68,12 @@ export function stopsOnBody(
 }
 
 /** Do the central body and singularities cover the whole of this target from the ship's beams, both edges of its hull as well as its middle? */
-export function behindBody(world: World, s: Ship, range: number, target: Point & { r: number }): boolean {
+export function behindBody(world: World, s: Ship, target: Point & { r: number }, range: number): boolean {
   const { arena } = world,
     distance = arena.distance(s, target),
     toMiddle = arena.bearing(s, target);
   const toEdge = angularRadius(target.r, Math.sqrt(Math.max(0, distance * distance - target.r * target.r)));
-  return [-1, 0, 1].every((side) => stopsOnBody(world, s, range, turned(toMiddle, times(toEdge, side)), target));
+  return [-1, 0, 1].every((side) => stopsOnBody(world, s, target, range, turned(toMiddle, times(toEdge, side))));
 }
 
 export function inRange(world: World, s: Ship, t: Target | null, range: number): boolean {
@@ -97,7 +97,7 @@ export function autoTargets(world: World, s: Ship, ab: BeamAbility): (Projectile
   };
   const shots = inReach(world.projectiles.filter(isLoose));
   const rocks = ab.everyAsteroid
-    ? inReach(world.solidAsteroids()).filter((a) => !stopsOnBody(world, s, ab.range, world.arena.bearing(s, a), a))
+    ? inReach(world.solidAsteroids()).filter((a) => !stopsOnBody(world, s, a, ab.range, world.arena.bearing(s, a)))
     : [];
   if (ab.everyShot && shots.length) return [...shots, ...rocks];
   for (const list of [shots, inReach(world.drones.filter(isExposed)), inReach(world.ships), inReach(structures(world))])
@@ -113,7 +113,7 @@ const aimWithin = (world: World, s: Ship, t: Point, half: Radians): Radians =>
   radians(clamp(normAngle(world.arena.bearing(s, t) - s.angle), -half, half));
 
 /** Would the ship's held beam, pointed this far off its nose, touch that? */
-const heldBeamTouches = (world: World, s: Ship, ab: ChannelAbility, t: Target, aim: Radians): boolean =>
+const heldBeamTouches = (world: World, s: Ship, t: Target, ab: ChannelAbility, aim: Radians): boolean =>
   touches(fromNose(world, s, turned(s.angle, aim)), t, { look: ab.look ?? HELD_LOOK, range: ab.range }, ab.width);
 
 /** A ship, or a decoy, which is taken for one. */
@@ -134,7 +134,7 @@ export function trackedTarget(world: World, s: Ship, ab: ChannelAbility): { targ
     if (isCloaked(t) || isShieldedHull(t)) continue;
     const d = world.arena.distance(s, t),
       aim = aimWithin(world, s, t, half);
-    if (!heldBeamTouches(world, s, ab, t, aim)) continue;
+    if (!heldBeamTouches(world, s, t, ab, aim)) continue;
     const ship = passesForShip(t);
     if (bestShip && !ship) continue;
     if (ship === bestShip && d >= bestD) continue;

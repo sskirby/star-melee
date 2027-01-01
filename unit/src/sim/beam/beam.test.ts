@@ -563,8 +563,8 @@ test('arcsOnTo passes over what the beams before it hit', () => {
   const [nearer] = [240, 300].map((x) => stillShot(w, t, { x, y: 400 }, ability(t.cfg, 'primary', 'projectile')));
   Object.assign(t, { x: 300, y: 480 });
   const gone = () => new Set([nearer.id]);
-  assert.equal(arcsOnTo(w, s, ab, s.angle, ab.width, t), false, 'it arcs from the nearer bolt to the further one');
-  assert.equal(arcsOnTo(w, s, ab, s.angle, ab.width, t, gone()), true, 'gone by then, so from the further one');
+  assert.equal(arcsOnTo(w, s, t, ab, s.angle, ab.width), false, 'it arcs from the nearer bolt to the further one');
+  assert.equal(arcsOnTo(w, s, t, ab, s.angle, ab.width, gone()), true, 'gone by then, so from the further one');
   w.fireBeam(s, ab, s.angle, { hitSet: gone() });
   assert.ok(crewLost(t) > 0);
 });
@@ -662,7 +662,7 @@ for (const [where, x, y, arcs] of [
     stillRock(w, 90, 400, 10).hp = 99;
     stillRock(w, x, y, 10).hp = 99;
     const beam = ability(s.cfg, 'primary', 'beam'),
-      foreseen = arcsOnTo(w, s, beam, s.angle, beam.width, t);
+      foreseen = arcsOnTo(w, s, t, beam, s.angle, beam.width);
     fireMain(w, s);
     assert.equal(crewLost(t) > 0, foreseen);
     assert.equal(foreseen, arcs);

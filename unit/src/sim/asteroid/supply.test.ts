@@ -1,4 +1,4 @@
-// Asteroids: breaking, bumping and hurting, the belt, meteor showers and respawning (src/sim/asteroid/supply.ts).
+// Asteroids: breaking, bumping and hurting, the belt, meteor showers and respawning (src/sim/asteroid/ and src/sim/encounters/bumps.ts).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

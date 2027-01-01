@@ -1,7 +1,7 @@
 // The parts of the Dominion's flagship, and where they are on its hull. What they do: src/sim/ship/flagship-hull.ts and src/sim/turn/flagship.ts.
 
 /** What a part of the flagship does. */
-export type PartKind = 'nose' | 'battery' | 'hangar' | 'engines';
+type PartKind = 'nose' | 'battery' | 'hangar' | 'engines';
 
 /** Where a part is on the hull: ahead of the flagship's middle and to its left, and how big, as shares of the hull's `size` (src/render/models/hulls/flagship.ts draws them there). `faces`: the middle of what a battery can fire at, in degrees from the nose. */
 interface Spot {

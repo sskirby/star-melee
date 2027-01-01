@@ -126,7 +126,7 @@ function aimed(world: World, w: Ward, from: Point, r: number, pace: number): Mov
   let way = arena.bearing(from, w);
   for (let i = 0; i < AIMS; i++) {
     const at: Moving = { ...from, vx: cos(way) * pace, vy: sin(way) * pace },
-      { hits, miss } = forecast(world, w, { ...at, r });
+      { hits, miss } = forecast(world, { ...at, r }, w);
     if (hits) return at;
     if (!miss) return null; // (something is in the way)
     // By as much as it went past, seen from where it starts.

@@ -7,7 +7,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { colorsFor, filesToLint, fixed, LAYERS, lint, themeColors } from '../../tools/lint.ts';
+import { colorsFor, filesToLint, fixed, LAYERS, layerOf, lint, themeColors } from '../../tools/lint.ts';
 
 const COLORS = themeColors('@theme {\n  --color-white: #fff;\n  --color-gold: #ffd27a; /* notes */\n}');
 /** The rules that a file of `src/` breaks. */
@@ -401,7 +401,7 @@ test('tests and tools may import from every directory', () =>
 
 test('every file of src/ is in a directory that is on the list', () => {
   assert.deepEqual(
-    filesToLint().filter((f) => f.startsWith('src/') && !LAYERS.some((layer) => f.startsWith(`src/${layer}/`))),
+    filesToLint().filter((f) => f.startsWith('src/') && layerOf(f) < 0),
     [],
   );
 });
@@ -428,6 +428,9 @@ test('CLAUDE.md lists the directories of the simulation in the same order', () =
     listedUnder('### The directories of `src/sim/`').map((name) => `sim/${name}`),
     LAYERS.filter((layer) => layer.startsWith('sim/')),
   ));
+
+test('a new directory of the simulation has to be put on the list', () =>
+  assert.deepEqual(broken("import { f } from '../space/a.ts';", 'src/sim/brand-new/x.ts'), ['layers']));
 
 test('a shot knows nothing of collisions, which know of shots', () => {
   assert.deepEqual(broken("import { f } from '../encounters/a.ts';", 'src/sim/projectile/x.ts'), ['layers']);

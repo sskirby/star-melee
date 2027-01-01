@@ -55,19 +55,19 @@ function fireChargedBeam(world: World, s: Ship, ab: BeamAbility, mult: number): 
 }
 
 /** A beam's key went down: it starts to charge, to sweep, or goes off at once. */
-export function startBeam(world: World, s: Ship, ab: BeamAbility, slot: Slot, mult: number, aims: Body[]): void {
+export function startBeam(world: World, s: Ship, aims: Body[], ab: BeamAbility, slot: Slot, mult: number): void {
   if (ab.chargeTime > 0 || ab.firesOnRelease) {
     endBursts(s);
     s.charging = { ab, slot, t: ab.chargeTime, mult };
     world.emit({ type: 'charge', id: s.id, slot, time: ab.chargeTime, color: ab.color });
   } else if (ab.sweepArc > 0)
     s.sweep = { ab, t: 0, hit: new Set(), mult, ...(s.cfg.gear?.swing ? { off: swing(s, ab) } : {}) };
-  else if (ab.autoAim) fireAtEach(world, s, ab, mult, aims);
+  else if (ab.autoAim) fireAtEach(world, s, aims, ab, mult);
   else fireBeam(world, s, ab, turned(s.angle, swing(s, ab)), { mult });
 }
 
 /** A beam for each of these. They leave alone what one before them has hit: they pass a ship that dodged, and one in the way is hurt only once. */
-function fireAtEach(world: World, s: Ship, ab: BeamAbility, mult: number, aims: Body[]): void {
+function fireAtEach(world: World, s: Ship, aims: Body[], ab: BeamAbility, mult: number): void {
   const off = swing(s, ab),
     hitSet = new Set<number>(),
     dodged = new Set<number>();

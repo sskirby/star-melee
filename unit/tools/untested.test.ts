@@ -164,6 +164,15 @@ test('a changed file that no test is about is named', () => {
   assert.deepEqual(plan(['src/sim/fight.ts', 'src/ai/ai.ts']).alone, ['src/ai/ai.ts']);
 });
 
+test('a file that no test is about is tried by the tests of its directory', () => {
+  assert.deepEqual(plan(['src/sim/claw/cargo.ts']).about, ['unit/src/sim/claw/claw.test.ts']);
+});
+
+test('a file with a test of its own is tried by no others of its directory', () => {
+  const both = new Map([...TESTS, ['unit/src/sim/claw/cargo.test.ts', '']]);
+  assert.deepEqual(planned(line1Of('src/sim/claw/cargo.ts'), both).about, ['unit/src/sim/claw/cargo.test.ts']);
+});
+
 test('tests are named with commas between them, and spaces if you like', () => {
   assert.deepEqual(testsNamed('unit/src/sim/claw/claw.test.ts, unit/src/sim/hazards/mine.test.ts', TESTS), [
     'unit/src/sim/claw/claw.test.ts',

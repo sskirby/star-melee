@@ -1,11 +1,11 @@
 // Shots: how one is launched, its step, and how it ends. Each way for one to behave is in a file of its own here, and a shot can have several.
 
-import type { Ability, ProjectileAbility } from '../../config/types.ts';
+import type { ProjectileAbility } from '../../config/types.ts';
 import { radians } from '../../maths/angles.ts';
 import type { Radians } from '../../maths/angles.ts';
 import { cos, sin } from '../../maths/trig.ts';
 import { courseOf } from '../space/motion.ts';
-import { isOwn, paceOf } from '../world/bodies.ts';
+import { paceOf } from '../world/bodies.ts';
 import type { EveryField, Projectile, Ship, ShotSpec } from '../world/entities.ts';
 import type { World } from '../world/world.ts';
 import { canBank } from '../ship/gear.ts';
@@ -151,14 +151,6 @@ export function endShot(world: World, p: Projectile): void {
   p.alive = false;
   if (p.well) openWell(world, p);
   else if (p.zone) openZone(world, p);
-}
-
-/** How many of the shots and drones it launched with an ability a ship has out, for maxActive. Stolen ones don't count. */
-export function countActive(world: World, s: Ship, ab: Ability): number {
-  let n = 0;
-  for (const p of world.projectiles) if (p.alive && isOwn(p, s, ab)) n++;
-  for (const d of world.drones) if (d.alive && isOwn(d, s, ab)) n++;
-  return n;
 }
 
 /** How a shot is launched (see spawnProjectile). */

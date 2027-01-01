@@ -65,7 +65,7 @@ export interface Asteroid extends Body {
   kind: 'asteroid';
   hp: number;
   maxHp: number;
-  /** Hanging on to a claw (src/sim/claw/claw.ts). */
+  /** Hanging on to a claw (src/sim/claw/cargo.ts). */
   held?: Hold;
   /**
    * How much of a rock is there, 0 to 1: a new rock grows
@@ -247,7 +247,7 @@ export interface Ship extends Body {
   /** Which side it fights for. Ships on one side are allies: their weapons, drones and computer pilots leave each other alone. */
   side: number;
   cfg: FittedShip;
-  /** For a ship with gear (src/sim/ship/gear.ts): seconds until it can lay its next mine and its next bit of fire, and how many volleys its swinging gun has fired. */
+  /** For a ship with gear: seconds until it can lay its next mine and its next bit of fire (src/sim/abilities/gear.ts), and how many volleys its swinging gun has fired (src/sim/ship/gear.ts). */
   gear?: { mine: number; fire: number; shots: number };
   /** For the Dominion's flagship. */
   flagship?: FlagshipState;
@@ -554,7 +554,7 @@ export interface Hazard extends Point {
   alive: boolean;
 }
 
-/** A rock or power-up on a claw (src/sim/claw/claw.ts): the claw's id and side, and how far it hangs ahead of the claw, along the chain, and aside. `firm`: the jaws shut on it, so it stays just there. */
+/** A rock or power-up on a claw (src/sim/claw/cargo.ts): the claw's id and side, and how far it hangs ahead of the claw, along the chain, and aside. `firm`: the jaws shut on it, so it stays just there. */
 export interface Hold {
   by: number;
   side: number;
@@ -576,7 +576,7 @@ export interface PowerUp extends Moving {
   t: number;
   duration: number;
   alive: boolean;
-  /** Hanging on to a claw (src/sim/claw/claw.ts). */
+  /** Hanging on to a claw (src/sim/claw/cargo.ts). */
   held?: Hold;
   /** Somebody sent it (src/fight-setup/ark-help.ts): it is none of those that come by themselves, and doesn't keep them away. */
   sent?: boolean;

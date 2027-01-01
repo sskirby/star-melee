@@ -45,7 +45,7 @@ function wantBeam(pilot: AIPilot, ab: BeamAbility, sit: Situation, affordable: b
             (t.kind !== 'asteroid' || t.id === enemy?.id) &&
             !(t.kind === 'platform' && isNeutral(t)) &&
             !(t.kind === 'mine' && w.arena.distance(s, t) <= t.spec.blast + s.r) &&
-            !stopsOnBody(w, s, ab.range, w.arena.bearing(s, t), t),
+            !stopsOnBody(w, s, t, ab.range, w.arena.bearing(s, t)),
         )
       : [];
     // Beams for every shot cost the same for one as for ten, so they wait until a shot is about to hit, or is nearly close enough for its blast to.
@@ -64,7 +64,7 @@ function wantBeam(pilot: AIPilot, ab: BeamAbility, sit: Situation, affordable: b
   if (!hasSuperweaponEnergy(pilot, ab)) return false;
   if (wouldHit(pilot, ab, sit, target)) return true;
   // Lightning gets to it as well from a rock, a drone, a shot or the central body, which is no use while it is shielded.
-  return guardLeft(enemy) <= 0 && arcsOnTo(w, s, ab, s.angle, ab.width, enemy);
+  return guardLeft(enemy) <= 0 && arcsOnTo(w, s, enemy, ab, s.angle, ab.width);
 }
 
 /** A battery-draining superweapon waits for a full-ish battery. */
@@ -103,7 +103,7 @@ function wouldHit(pilot: AIPilot, ab: BeamAbility, sit: Situation, target: Targe
   const tolerance = ab.sweepArc
     ? toRadians(degrees(ab.sweepArc / 2))
     : sit.hitTolerance(pilot.minimumAim.beam, sit.enemy!.r + reach);
-  const hidden = ab.sweepArc ? behindBody(w, s, ab.range, target) : stopsOnBody(w, s, ab.range, s.angle, target);
+  const hidden = ab.sweepArc ? behindBody(w, s, target, ab.range) : stopsOnBody(w, s, target, ab.range, s.angle);
   return distance < abilityRange(pilot.ship, ab) + sit.enemy!.r && sit.aimedWithin(tolerance) && !hidden;
 }
 

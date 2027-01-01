@@ -33,7 +33,7 @@ export function advancePowerUps(world: World): void {
   const cfg = world.game.powerUps,
     { dt } = world;
   for (const p of world.powerUps) {
-    if (!p.alive || p.held) continue; // a claw has brought it home, or is about to (src/sim/claw/claw.ts)
+    if (!p.alive || p.held) continue; // a claw has brought it home, or is about to (src/sim/claw/cargo.ts)
     driftPowerUp(world, p);
   }
   if (clearGone(world)) world.powerUpTimer = powerUpWait(world);

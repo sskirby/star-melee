@@ -4,10 +4,9 @@ import type { ProjectileAbility, SummonAbility } from '../../config/types.ts';
 import { radians, toRadians, turned } from '../../maths/angles.ts';
 import { cos, sin } from '../../maths/trig.ts';
 import { setCourse } from '../space/motion.ts';
-import { isOwn } from '../world/bodies.ts';
+import { countActive, isOwn } from '../world/bodies.ts';
 import type { Drone, EveryField, Ship } from '../world/entities.ts';
 import type { World } from '../world/world.ts';
-import { countActive } from '../projectile/projectile.ts';
 
 /** Would launching these take the ship's last hands? */
 export const shortOfHands = (world: World, s: Ship, ab: SummonAbility): boolean =>

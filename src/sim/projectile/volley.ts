@@ -17,12 +17,13 @@ import type { Radians } from '../../maths/angles.ts';
 import { cos, sin } from '../../maths/trig.ts';
 import { kick, pointAheadAndLeft } from '../space/motion.ts';
 import type { Point } from '../space/motion.ts';
+import { countActive } from '../world/bodies.ts';
 import type { Projectile, Ship } from '../world/entities.ts';
 import { afterTurns } from '../world/turns.ts';
 import type { World } from '../world/world.ts';
 import { swing } from '../ship/gear.ts';
 import { visibleQuarry } from '../ship/targets.ts';
-import { countActive, spawnProjectile } from './projectile.ts';
+import { spawnProjectile } from './projectile.ts';
 import type { ShotLaunch } from './projectile.ts';
 
 /**
@@ -92,7 +93,7 @@ export function fireProjectiles(
   const shots: Projectile[] = [];
   for (const launch of layOutVolley(world, s, ab, mult, size, round, lifetime))
     shots.push(spawnProjectile(world, s, launch));
-  if (ab.recoil && ab.mass) recoil(world, s, ab, shots);
+  if (ab.recoil && ab.mass) recoil(world, s, shots, ab);
 }
 
 /** A new knife missile starts to circle its ship. */
@@ -200,7 +201,7 @@ const jitter = (world: World, ab: ProjectileAbility): Radians =>
   ab.jitter ? toRadians(times(ab.jitter, world.rng() * 2 - 1)) : radians(0);
 
 /** Momentum goes both ways: the push that a volley of heavy shots gets shoves the ship backwards. */
-function recoil(world: World, s: Ship, ab: ProjectileAbility, shots: readonly Projectile[]): void {
+function recoil(world: World, s: Ship, shots: readonly Projectile[], ab: ProjectileAbility): void {
   let x = 0,
     y = 0;
   for (const { angle } of shots) {

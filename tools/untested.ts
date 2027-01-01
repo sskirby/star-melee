@@ -3,7 +3,7 @@
 // always true, a block left out), one at a time, and runs the tests that are about them on each. Whatever still passes is listed.
 //
 //   node tools/untested.ts                                       # all that differs from main
-//   node tools/untested.ts src/sim/claw/claw.ts                       # only this file, or those in a folder
+//   node tools/untested.ts src/sim/claw/claw.ts                  # only this file, or those in a folder
 //   node tools/untested.ts --tests unit/src/sim/claw/claw.test.ts,unit/src/ai/ai.guns.test.ts   # by these tests instead
 //   node tools/untested.ts --base 09bbffe~1                      # what differs from another commit
 //   node tools/untested.ts --minutes 120                         # with more time than the usual 20 minutes
@@ -80,10 +80,16 @@ export function testsAbout(file: string, tests: ReadonlyMap<string, string>): st
   return [...new Set([...named, ...(importing.length <= MANY ? importing : [])])];
 }
 
+/** The tests beside where those of this file would be: a directory's files are often tested together. None if they are too many. */
+function testsBeside(file: string, tests: ReadonlyMap<string, string>): string[] {
+  const beside = [...tests.keys()].filter((path) => posix.dirname(path) === `unit/${posix.dirname(file)}`);
+  return beside.length <= MANY ? beside : [];
+}
+
 const wasTried = (m: Mutant) => m.status !== 'Ignored' && m.status !== 'CompileError' && m.status !== 'RuntimeError';
 
 /** What to break and by which tests: the changed files of src/ (or those of them that are asked for, and how many are then `leftAlone`), the tests that the branch changed (`own`), the
- *  others that are about these files (`about`), and the files that no test is about (`alone`). `filesOf`: which files a test is about. `all` has the text of each test file. */
+ *  others that are about these files (`about`), and the files that no test is about (`alone`: those are tried by the tests of their directory, unless these are too many). `filesOf`: which files a test is about. `all` has the text of each test file. */
 export function planned(changed: ReadonlyMap<string, Ranges>, all: ReadonlyMap<string, string>, asked: string[] = []) {
   const can = [...changed].filter(
     ([file, ranges]) => /^src\/(?!config\/config-fields\/).*\.tsx?$/.test(file) && ranges.length,
@@ -94,7 +100,10 @@ export function planned(changed: ReadonlyMap<string, Ranges>, all: ReadonlyMap<s
   if (none.length) throw new Unable(`Nothing in src/ that can be broken has changed in ${none.join(', ')}`);
   const broken = can.filter(([file]) => !asked.length || wanted.some((path) => isIn(file, path)));
   const own = [...changed.keys()].filter((file) => all.has(file)),
-    testsOf = broken.map(([file]) => ({ file, tests: testsAbout(file, all) }));
+    testsOf = broken.map(([file]) => {
+      const tests = testsAbout(file, all);
+      return { file, alone: !tests.length, tests: tests.length ? tests : testsBeside(file, all) };
+    });
   const filesOf = (test: string) => testsOf.filter(({ tests }) => tests.includes(test)).map(({ file }) => file);
   return {
     broken,
@@ -102,7 +111,7 @@ export function planned(changed: ReadonlyMap<string, Ranges>, all: ReadonlyMap<s
     own,
     filesOf,
     about: [...new Set(testsOf.flatMap(({ tests }) => tests))].filter((t) => !own.includes(t)),
-    alone: testsOf.filter(({ tests }) => !tests.length).map(({ file }) => file),
+    alone: testsOf.filter(({ alone }) => alone).map(({ file }) => file),
   };
 }
 

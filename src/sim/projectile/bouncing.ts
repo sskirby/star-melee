@@ -17,7 +17,7 @@ export const banks = (p: Projectile, body: Body | SolidBody): boolean =>
   (body.kind === 'centralBody' || body.kind === 'well' || !(p.pierces || p.piercesRocks || p.explode?.chain));
 
 /** A shot has bounced off a body: it turns on the enemy, if that is on this side of it, hits harder from its first bounce on, and has all its time again (but a knife only what is left of its strike). It can't hurt its own ship any more. */
-export function bankOff(world: World, p: Projectile, body: Body | SolidBody): void {
+function bankOff(world: World, p: Projectile, body: Body | SolidBody): void {
   const way = bankCourse(world, p.owner, p, body as Asteroid | SolidBody, speedOf(p)),
     bank = p.owner.cfg.gear?.bankShot;
   if (way !== null) setCourse(p, way, speedOf(p));

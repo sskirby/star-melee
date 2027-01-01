@@ -216,7 +216,7 @@ test('a computer pilot foresees that its lightning arcs on to a transport', () =
   w.arena.place(me, t.x - 300, t.y - 80);
   me.angle = radians(0);
   stillRock(w, me.x + 270, me.y, 15).hp = 99;
-  assert.equal(arcsOnTo(w, me, beam, me.angle, beam.width, pilot.transportToStop()!), true);
+  assert.equal(arcsOnTo(w, me, pilot.transportToStop()!, beam, me.angle, beam.width), true);
   w.fireBeam(me, beam, me.angle);
   assert.ok(t.hp < t.maxHp);
 });

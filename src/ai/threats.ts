@@ -100,7 +100,7 @@ function beamOf(pilot: AIPilot, enemy: Ship): boolean {
     const beam = enemy.cfg[slot];
     if (!isBeam(beam) && !burns(beam)) return false;
     const held = isBeam(beam) && beam.firesOnRelease; // it waits for a clear shot
-    const hidden = (held || enemy.charging?.ab !== beam) && behindBody(w, enemy, beam.range, s); // (one that is charging may come round the central body before it fires)
+    const hidden = (held || enemy.charging?.ab !== beam) && behindBody(w, enemy, s, beam.range); // (one that is charging may come round the central body before it fires)
     const touches =
       !hidden &&
       distance <= enemy.r + beam.range + s.r &&
@@ -138,15 +138,15 @@ function lightningFinds(pilot: AIPilot, enemy: Ship, beam: BeamAbility): boolean
       arcsOnTo(
         w,
         enemy,
+        pilot.ship,
         beam,
         w.arena.bearing(enemy, target),
         beam.width,
-        pilot.ship,
         new Set(targets.slice(0, i).map((t) => t.id)),
       ),
     ); // (it passes the shots that those before it hit)
   }
-  return arcsOnTo(w, enemy, beam, enemy.angle, beam.width, pilot.ship);
+  return arcsOnTo(w, enemy, pilot.ship, beam, enemy.angle, beam.width);
 }
 
 /**

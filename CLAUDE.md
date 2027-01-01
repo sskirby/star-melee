@@ -78,7 +78,7 @@ Above them all, in `src/sim/` itself: `Fight`, saved worlds (`netstate.ts`) and 
 | Directory | Holds |
 |---|---|
 | `space/` | Points, motion, straight paths and the arena that wraps round |
-| `world/` | `World`, what is in it (`entities.ts`), who sits where, and what anyone may ask of a thing (`bodies.ts`) |
+| `world/` | `World`, what is in it (`entities.ts`), and what all need to know: what anyone may ask of a thing (`bodies.ts`), who sits where, the plan of a fight, its theme and hazards, what waits for the end of a round (`turns.ts`), the camera (`framing.ts`) |
 | `asteroid/` | Rocks: where they come from, how they break |
 | `ship/` | What a ship is, and what happens to it: its hull, engine, status effects, and what holds on to it |
 | `projectile/` | Shots. Each way for one to behave has its file (`homing.ts`, `returning.ts`, `bomb.ts`...), and a shot can have several |
@@ -89,13 +89,13 @@ Above them all, in `src/sim/` itself: `Fight`, saved worlds (`netstate.ts`) and 
 | `claw/` | The claw on a chain, and what it carries |
 | `gates/` | How ships come into a fight and leave it |
 | `missions/` | What a fight is about besides the others: a convoy, a wreck, a ship to protect, holding out |
-| `abilities/` | What a ship does when its pilot presses a key: `use.ts`, and a file for each ability type |
+| `abilities/` | What a ship does when its pilot presses a key: `use.ts`, and a file for each ability type that takes more than a line. What it leaves behind by itself: `gear.ts` |
 | `turn/` | The ships' turns in a step, and how the flagship fights |
 | `encounters/` | Everything that meets: bumps, shots that hit, and damage to any kind of thing |
 
-A function lives with its subject, which comes first after the world: **the world, its subject, whoever else is involved, then settings and numbers** (`afflict(world, p, s)`).
+A function lives with its subject, which comes first after the world: **the world, its subject, whoever else is involved, then settings and numbers** (`afflict(world, p, s)`). Whose doing it was, if that is only for the record, comes last.
 Its subject is whoever acts, if one does something to another; the one it happens to, if anything could be the cause (`damageShip(world, s, amount, ..., from)`); and whoever makes it, for
-what makes something new, which lives with what it makes (`spawnProjectile(world, owner, ...)`, in `projectile/`).
+what makes something new, which lives with what it makes (`spawnProjectile(world, owner, ...)`, in `projectile/`), or with what leaves it behind (`projectile/payloads.ts`, `abilities/gear.ts`).
 
 ### Where new code goes
 

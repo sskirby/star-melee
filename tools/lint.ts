@@ -460,8 +460,9 @@ function checkClasses(written: string, start: number, colors: Map<string, string
 /** The directories of the simulation are one layer for its tests, which set up a whole Fight, whatever part of it they are about. */
 const asTested = (file: string): string => file.replace(/^src\/sim\/.*\//, 'src/sim/');
 
-/** The place in LAYERS of a file's directory, the innermost that is there: -1 if none is. */
-const layerOf = (file: string): number => {
+/** The place in LAYERS of a file's directory, the innermost that is there: -1 if none is. (Each directory of the simulation has to be there itself, or it would count as the top of it.) */
+export const layerOf = (file: string): number => {
+  if (/^src\/sim\/.+\//.test(file)) return LAYERS.indexOf(dirname(file).slice('src/'.length));
   const inside = LAYERS.filter((layer) => file.startsWith(`src/${layer}/`)).sort((a, b) => b.length - a.length);
   return inside.length ? LAYERS.indexOf(inside[0]) : -1;
 };

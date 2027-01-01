@@ -92,7 +92,7 @@ export function clearOfBody(world: World, d: Drone, speed: number): Radians | nu
 /** Which way to fly to something (tx, ty) away: straight there, or past the edge of the central body or a singularity if that is in between. */
 export function roundBodies(world: World, d: Drone, tx: number, ty: number): Radians {
   const straight = angleOf(tx, ty),
-    bodies = nearestFirst(world, d).map((body) => edgesOf(world, d, tx, ty, body));
+    bodies = nearestFirst(world, d).map((body) => edgesOf(world, d, body, tx, ty));
   const first = bodies.find((b) => b.between);
   if (!first) return straight;
   // Past the side of the first in the way that the way there passes, unless another is there: then past the edge nearest to it that is clear of them all.
@@ -108,7 +108,7 @@ export function roundBodies(world: World, d: Drone, tx: number, ty: number): Rad
 }
 
 /** How this body lies to a drone on its way to something (tx, ty) away: whether it is in between or beyond that, which way its middle is, how far aside of that its edge, and the way past the nearer edge. */
-function edgesOf(world: World, d: Drone, tx: number, ty: number, body: SolidBody) {
+function edgesOf(world: World, d: Drone, body: SolidBody, tx: number, ty: number) {
   const bx = world.arena.dx(d, body),
     by = world.arena.dy(d, body);
   const along = clamp((bx * tx + by * ty) / Math.max(1e-6, tx * tx + ty * ty), 0, 1);

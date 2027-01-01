@@ -126,13 +126,13 @@ export const isShieldedHull = (t: { kind: string }): boolean =>
 const PUSHED_OUT = 260;
 /** That is, this deep in one of them, in its own radii. */
 const DEEP = 0.4;
-/** Is this ship inside the flagship's hull, as after a blink? Its middle and its parts would push it to and fro for ever. */
-export const isInHull = (world: World, o: Ship, s: Ship): boolean =>
+/** Is another ship (`o`) inside this flagship's hull, as after a blink? Its middle and its parts would push it to and fro for ever. */
+export const isInHull = (world: World, s: Ship, o: Ship): boolean =>
   !!s.flagship &&
   o !== s &&
   world.parts.some((p) => p.alive && p.owner === s && world.arena.distance(o, p) < p.r + o.r * DEEP);
-/** Send it out of there, straight away from the middle. */
-export function pushOut(world: World, o: Ship, s: Ship): void {
+/** Send that other ship out of there, straight away from the middle. */
+export function pushOut(world: World, s: Ship, o: Ship): void {
   const out = world.arena.bearing(s, o);
   o.vx = s.vx + cos(out) * PUSHED_OUT;
   o.vy = s.vy + sin(out) * PUSHED_OUT;

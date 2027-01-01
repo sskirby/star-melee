@@ -100,7 +100,7 @@ export function shipsBump(world: World, ships: Ship[]): void {
     for (let j = i + 1; j < ships.length; j++) {
       const a = ships[i],
         b = ships[j];
-      if (isInHull(world, a, b) || isInHull(world, b, a)) continue; // (platformsBump sends it out)
+      if (isInHull(world, b, a) || isInHull(world, a, b)) continue; // (platformsBump sends it out)
       const sp = bounce(world, a, b, world.game.collisions.restitution);
       if (sp <= 0) continue;
       world.emit({ type: 'bump', x: a.x, y: a.y, speed: sp });
@@ -220,8 +220,8 @@ export function platformsBump(world: World, ships: Ship[], rocks: Asteroid[]): v
     }
     for (const s of ships) {
       if (!s.alive || !p.alive || s === by) continue;
-      if (by && isInHull(world, s, by)) {
-        pushOut(world, s, by);
+      if (by && isInHull(world, by, s)) {
+        pushOut(world, by, s);
         continue;
       }
       const sp = bounce(world, s, p, world.game.collisions.restitution);

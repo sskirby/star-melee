@@ -1,4 +1,4 @@
-// What a thing in the world is right now, asked by everything that flies, shoots or hits: whole, solid, loose, in the open, cloaked.
+// What anyone may ask of a thing in the world: is it whole, solid, loose, in the open, cloaked, whose is it? And how two bodies bounce off each other.
 
 import type { Ability } from '../../config/types.ts';
 import { hypot } from '../../maths/trig.ts';
@@ -38,6 +38,14 @@ export const clearLength = (world: World, line: Ray, range: number): number =>
  */
 export const isOwn = (e: Projectile | Drone, s: Ship, ab: Ability) =>
   e.owner === s && (e.launcher ?? s) === s && (e.kind === 'drone' ? e.ab : e.ability) === ab;
+
+/** How many of the shots and drones it launched with an ability a ship has out, for maxActive. Stolen ones don't count. */
+export function countActive(world: World, s: Ship, ab: Ability): number {
+  let n = 0;
+  for (const p of world.projectiles) if (p.alive && isOwn(p, s, ab)) n++;
+  for (const d of world.drones) if (d.alive && isOwn(d, s, ab)) n++;
+  return n;
+}
 
 /** Whether a shot flies free: nothing touches a claw that holds on to a ship. */
 export const isLoose = (p: Projectile): boolean => p.alive && !p.grip;

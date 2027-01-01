@@ -135,12 +135,12 @@ function shine(world: World, s: Gunner, ab: BeamSpec, stretch: Stretch): number 
   const on = end && !isSolidBody(end.t) ? end.t : null;
   const bank = bounceOf(world, s, stretch, end);
   // (One that bounces turns at the edge of what it hit, so it isn't drawn any further.)
-  if (stretch.emit) showBeam(world, s, ab, stretch, length, bank ? null : on);
+  if (stretch.emit) showBeam(world, s, bank ? null : on, ab, stretch, length);
   stretch.onStop?.(on?.id ?? null);
   if (stretch.off) return length;
   const dmg = ab.damage * stretch.mult * (bank?.harder ?? 1); // (the arcs hit harder too: whom they hit, the bounce passes over)
   if (ab.chain && first && dmg > 0 && s.kind === 'ship')
-    chainArc(world, s, ab, first, dmg, stretch.met, stretch.dodged);
+    chainArc(world, s, first, ab, dmg, stretch.met, stretch.dodged);
   if (bank) bounceOn(world, s, ab, stretch, bank);
   return length;
 }
@@ -212,7 +212,7 @@ function traceBeam(world: World, s: Gunner, ab: BeamSpec, stretch: Stretch): Tra
     met.add(id);
     // (A held beam does no damage between its ticks, but still destroys what it burns up.)
     const line = { x: ray.x, y: ray.y, angle, length: h.at, on: placeOf(t) };
-    if (burnsUp(t) || dmg > 0) afterTurns(world, () => beamHit(world, s, ab, t, dmg, mult, hx, hy, line));
+    if (burnsUp(t) || dmg > 0) afterTurns(world, () => beamHit(world, s, t, ab, dmg, mult, hx, hy, line));
     first ??= t;
     if (!ab.pierces) return { end: h, first };
   }
@@ -223,10 +223,10 @@ function traceBeam(world: World, s: Gunner, ab: BeamSpec, stretch: Stretch): Tra
 function showBeam(
   world: World,
   s: Gunner,
+  on: Exclude<BeamTarget, SolidBody> | null,
   ab: BeamSpec,
   { ray, angle, off, width, visualDuration }: Stretch,
   length: number,
-  on: Exclude<BeamTarget, SolidBody> | null,
 ): void {
   world.emit({
     type: 'beam',
@@ -272,8 +272,8 @@ export const fromNose = (world: World, s: Ship, angle: Radians): Ray =>
 function beamHit(
   world: World,
   s: Gunner,
-  ab: BeamSpec,
   t: Exclude<BeamTarget, SolidBody>,
+  ab: BeamSpec,
   dmg: number,
   mult: number,
   x: number,
@@ -431,7 +431,7 @@ export function glowsBurn(world: World): void {
 export type BeamSpec = Pick<BeamAbility, 'range' | 'damage' | 'color'> & Partial<Omit<BeamAbility, 'type'>>;
 
 /** Who fires a beam: a ship, or a platform, which has none of a ship's gear or crew. */
-export type Gunner = Ship | Platform;
+type Gunner = Ship | Platform;
 
 /**
  * Anything a beam can stop on or hurt: enemy ships and platforms (both hurt by

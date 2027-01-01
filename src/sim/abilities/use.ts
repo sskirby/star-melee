@@ -1,15 +1,15 @@
 // Using an ability: whether a ship can, what it pays, and what pressing, holding and releasing the key does. Each ability type does its work in a
-// file of its own here, or in beam/. What the abilities are and their settings: src/config/abilities/.
+// file of its own here, but for a shield, which is only a time. What the abilities are and their settings: src/config/abilities/.
 
 import { endsOnRelease } from '../../config/abilities/projectile.ts';
 import { TRANSFORMING_HULL } from '../../config/hull-names.ts';
 import type { Ability, Slot } from '../../config/types.ts';
-import { isLoose, isOwn } from '../world/bodies.ts';
+import { countActive, isLoose, isOwn } from '../world/bodies.ts';
 import type { Body, Ship } from '../world/entities.ts';
 import { afterTurns } from '../world/turns.ts';
 import type { World } from '../world/world.ts';
 import { hasEnergyFor, paysByCharge, refuse } from '../ship/energy.ts';
-import { countActive, runOut } from '../projectile/projectile.ts';
+import { runOut } from '../projectile/projectile.ts';
 import { wayBackOf } from '../field/tear.ts';
 import { autoTargets } from '../beam/targets.ts';
 import { letFly, whirledRocks } from '../claw/cargo.ts';
@@ -107,7 +107,7 @@ export function useAbility(world: World, s: Ship, slot: Slot, pressed = true): b
   if (ab.type === 'teleport') {
     const back = wayBackOf(world, s, ab);
     if (back) {
-      if (pressed && s.cd[slot] <= 0) spoolBack(world, s, slot, ab, back);
+      if (pressed && s.cd[slot] <= 0) spoolBack(world, s, back, slot, ab);
       return pressed;
     }
     // One that can go back takes a new press each time: a key still down as it lands neither folds on nor undoes the way back.
@@ -135,7 +135,7 @@ export function useAbility(world: World, s: Ship, slot: Slot, pressed = true): b
 
   // What changes the ship waits for the others to switch theirs on. (An improbability sees to that itself.)
   const use = () => {
-    doAbility(world, s, slot, ab, mult, aims);
+    doAbility(world, s, aims, slot, ab, mult);
   };
   if (isSwitchedOn(ab) && ab.type !== 'improbability') afterTurns(world, use);
   else use();
@@ -149,14 +149,14 @@ export const isSwitchedOn = (ab: Ability): boolean =>
   );
 
 /** What an ability does, once it is paid for. `aims`: what an auto-aimed beam locked on to. */
-function doAbility(world: World, s: Ship, slot: Slot, ab: Ability, mult: number, aims: Body[]): void {
+function doAbility(world: World, s: Ship, aims: Body[], slot: Slot, ab: Ability, mult: number): void {
   if (slot === 'secondary') layMine(world, s); // (first, as a jump leaves it where the ship was)
   switch (ab.type) {
     case 'projectile':
       fireShots(world, s, ab, slot, mult);
       break;
     case 'beam':
-      startBeam(world, s, ab, slot, mult, aims);
+      startBeam(world, s, aims, ab, slot, mult);
       break;
     case 'shield':
       s.shield = ab.duration;

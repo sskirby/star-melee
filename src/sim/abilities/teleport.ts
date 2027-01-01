@@ -85,7 +85,7 @@ function spotAwayFrom(world: World, s: Ship, enemy: Ship | null, apart: number):
 }
 
 /** Spool the drive up to jump back to where the last jump set off from. The way stays open until then. */
-export function spoolBack(world: World, s: Ship, slot: Slot, ab: TeleportAbility, way: Zone): void {
+export function spoolBack(world: World, s: Ship, way: Zone, slot: Slot, ab: TeleportAbility): void {
   endBursts(s);
   if (slot === 'secondary') layMine(world, s);
   s.cd[slot] = world.repeatInterval[slot];
@@ -108,4 +108,4 @@ function outOfBodies(world: World, s: Ship, spot: Point): Point {
 }
 
 /** Where a jump goes (a jump drive, or an improbable jump). */
-export type JumpSpec = Pick<TeleportAbility, 'destination' | 'color'> & Partial<Omit<TeleportAbility, 'type'>>;
+type JumpSpec = Pick<TeleportAbility, 'destination' | 'color'> & Partial<Omit<TeleportAbility, 'type'>>;

@@ -1,4 +1,4 @@
-// What a shot leaves where it ends: more shots, a storm, a cloud of flak, a singularity.
+// What a shot leaves where it ends: more shots, a storm, a cloud of flak (and what that does, as it does it at once), a singularity.
 
 import { FULL_TURN, radians } from '../../maths/angles.ts';
 import { hullId, isLoose, oncePerHull } from '../world/bodies.ts';

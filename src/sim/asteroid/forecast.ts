@@ -23,8 +23,8 @@ export interface Incoming {
  */
 export function forecast(
   world: World,
-  w: Ward,
   rock: Moving & { r: number },
+  w: Ward,
 ): { hits: boolean; path: Point[]; seconds: number; miss: number | null } {
   const { arena } = world,
     dt = world.dt * STRIDE,
@@ -60,7 +60,7 @@ function foreseen(world: World, rock: Asteroid, w: Ward): Incoming | null {
   const { x, y, vx, vy } = rock,
     last = known.get(rock);
   if (last?.w === w && sameFlight(last.of, rock)) return last.found;
-  const { hits, seconds, path } = forecast(world, w, rock),
+  const { hits, seconds, path } = forecast(world, rock, w),
     found = hits ? { rock, seconds, path } : null;
   if (!world.wells.length) known.set(rock, { of: { x, y, vx, vy }, w, found }); // (singularities move, and so what they do to it changes)
   return found;

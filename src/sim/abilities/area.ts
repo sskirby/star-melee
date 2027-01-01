@@ -40,7 +40,7 @@ function sweepAway(world: World, s: Ship, ab: AreaAbility): void {
   const drones = world.drones.filter((d) => isExposed(d) && d.owner.side !== s.side),
     shots = world.projectiles.filter((p) => isLoose(p) && p.owner.side !== s.side);
   if (ab.subvert) {
-    subvertCaught(world, s, ab, drones, shots);
+    subvertCaught(world, s, drones, shots, ab);
     return;
   }
   for (const d of drones) shove(world, s, d, ab);
@@ -64,7 +64,7 @@ function shove(world: World, s: Ship, e: Body, ab: AreaAbility, k = 1): boolean 
 }
 
 /** An effector turns the drones and shots it reaches on a ship as it flies on from this step, pushed and all. (Two effectors turn each other's.) */
-function subvertCaught(world: World, s: Ship, ab: AreaAbility, drones: Drone[], shots: Projectile[]): void {
+function subvertCaught(world: World, s: Ship, drones: Drone[], shots: Projectile[], ab: AreaAbility): void {
   const reaches = (e: Body) => isWithin(world, s, e, ab.radius);
   const caught = { drones: drones.filter(reaches), shots: shots.filter(reaches) };
   afterTurns(world, () => {
