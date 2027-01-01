@@ -1,4 +1,4 @@
-// Rocks that are hit, and break up into smaller ones.
+// Asteroids that are hit, and break up into smaller ones.
 
 import { FULL_TURN, radians } from '../../maths/angles.ts';
 import { cos, sin } from '../../maths/trig.ts';
@@ -33,7 +33,7 @@ export function destroyAsteroid(world: World, a: Asteroid, canSplit: boolean): v
   if (canSplit && a.r >= cfg.splitMinRadius && cfg.fragments > 0) breakUp(world, a, pieces);
 }
 
-/** A rock flies apart into smaller ones, all round, and their ids go into `pieces`. */
+/** An asteroid flies apart into smaller ones, all round, and their ids go into `pieces`. */
 function breakUp(world: World, a: Asteroid, pieces: number[]): void {
   const n = world.game.asteroids.fragments;
   const r = a.r * Math.sqrt(1 / n) * 0.9;

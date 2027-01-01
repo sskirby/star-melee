@@ -14,7 +14,7 @@ import { damage } from '../../src/sim/encounters/damage.ts';
 import { callWayOut, wayOutOf } from '../../src/sim/gates/way-out.ts';
 import { framed } from '../../src/sim/world/framing.ts';
 import type { GateView } from '../../src/render/views/gate.ts';
-import type { HulkView } from '../../src/render/views/hulk.ts';
+import type { WreckView } from '../../src/render/views/wreck.ts';
 import { damageTransport } from '../../src/sim/missions/convoy.ts';
 import { attackFlagship, drawnMatch, near, play, shared } from '../support/scene-game.ts';
 
@@ -76,13 +76,13 @@ async function wreck() {
   const w = drawnMatch(k, seated(ships.slice(0, 2), { humans: [true, false], sides: [0, 1] }), {
       tug: { side: 0, spec: missions.tugs },
     }),
-    [h] = w.hulks,
+    [h] = w.wrecks,
     [me, other] = w.ships,
     pointed = () =>
       k.renderer.outOfView(w).flatMap((p) => (p.wreck ? ['wreck'] : p.goal !== undefined ? [`gate ${p.goal}`] : []));
   unhurt(w.ships);
   play(k, 1);
-  const view = k.renderer.views.get(h.id) as HulkView,
+  const view = k.renderer.views.get(h.id) as WreckView,
     look = () => k.renderer.updateCamera(w, 1, true),
     gates = w.gates.map((g) => (k.renderer.views.get(g.id) as GateView).portal.mesh);
   return { k, w, h, me, other, pointed, view, look, gates };

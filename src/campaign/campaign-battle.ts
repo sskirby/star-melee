@@ -400,7 +400,7 @@ export const rebelsLeft = (world: World): string[] =>
   world.ships
     .flatMap((s, i) =>
       world.seats[i].joins
-        ? world.fleets[i].filter((_, k) => k > s.nth || (k === s.nth && (s.alive || s.left || s.onCall)))
+        ? world.fleets[i].filter((_, k) => k > s.nth || (k === s.nth && (s.alive || s.flewOff || s.onCall)))
         : [],
     )
     .map((s) => s.id);
@@ -427,7 +427,7 @@ export function crewLeft(world: World, side: number): number[] {
   return fleet.map((cfg, nth) => {
     if (nth >= flew) return cfg.aboard ?? cfg.crew;
     if (world.phoenix && flown.some((s) => s.nth === nth && s.returns)) return returningCrew(cfg, world.phoenix); // (it was still on its way back)
-    const ship = flown.find((s) => s.nth === nth && (s.alive || s.left));
+    const ship = flown.find((s) => s.nth === nth && (s.alive || s.flewOff));
     if (!ship) return 0;
     const out = world.drones
       .filter((d) => d.alive && d.owner === ship && d.ab.crewFromShip)

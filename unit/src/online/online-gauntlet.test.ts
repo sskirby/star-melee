@@ -1466,7 +1466,7 @@ async function missionFlown(): Promise<Room> {
 async function missionFailed(): Promise<Room> {
   const r = await missionFlown(),
     { world } = r.host;
-  for (const [i, s] of world!.ships.entries()) if (i < 2) Object.assign(s, { alive: false, left: true }); // (as when the others have towed the wreck away)
+  for (const [i, s] of world!.ships.entries()) if (i < 2) Object.assign(s, { alive: false, flewOff: true }); // (as when the others have towed the wreck away)
   world!.endTimer = 0.5 * world!.dt;
   r.runUntil(() => r.all((g) => g.state).every((s) => s !== 'playing'), 'the mission is over everywhere');
   return r;

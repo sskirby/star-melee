@@ -13,7 +13,7 @@ import { evades } from '../ship/hull.ts';
 import { applyStatus } from '../ship/status.ts';
 import { shootDown } from '../projectile/hits.ts';
 import { destroyDrone } from '../drone/drone.ts';
-import { BEAM, solidBodyBetween, hostileShots } from './beam.ts';
+import { BEAM, solidBodyBetween, hostileProjectiles } from './beam.ts';
 import type { ArcSource, BeamSpec } from './beam.ts';
 
 /** How far lightning leaps from one thing to another: from hull to hull. */
@@ -22,7 +22,7 @@ export const arcGap = (world: World, from: Point & { r: number }, to: Point & { 
 
 /**
  * A chain beam (chain {jumps, range, rangeFactor}) arcs on from the first thing it hit to the
- * nearest other enemy ship, drone, shot or asteroid, `jumps` times,
+ * nearest other enemy ship, drone, projectile or asteroid, `jumps` times,
  * passing over what the beam itself `met` and the ships that `dodged` it.
  */
 export function chainArc(
@@ -95,7 +95,7 @@ export function* arcs(
     const pool: (Target | Asteroid | Projectile)[] = [
       ...world.hostileTargets(s),
       ...world.solidAsteroids().filter((a) => a.held?.side !== s.side),
-      ...hostileShots(world, s),
+      ...hostileProjectiles(world, s),
     ];
     for (const t of pool) {
       if (!t.alive || done.has(hullId(t)) || isCloaked(t)) continue;

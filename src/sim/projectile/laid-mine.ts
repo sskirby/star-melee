@@ -8,7 +8,7 @@ import type { World } from '../world/world.ts';
 export const enemyTrips = (world: World, p: Projectile): boolean =>
   world.hostileTargets(p.owner).some((t) => t.kind !== 'mine' && world.arena.distance(p, t) < p.triggerRadius + t.r);
 
-/** Whether this shot is a mine that something can set off by now. */
+/** Whether this projectile is a mine that something can set off by now. */
 export const isArmedMine = (world: World, p: Projectile): boolean =>
   p.triggerRadius > 0 && p.age > world.game.combat.projectileArmTime * 2;
 

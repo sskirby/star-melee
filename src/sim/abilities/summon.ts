@@ -33,7 +33,7 @@ export function recall(world: World, s: Ship, ab: SummonAbility): void {
   world.emit({ type: 'impact', x: s.x, y: s.y, color: ab.color });
 }
 
-/** Does the ship have as many of these shots or drones out as it may? */
+/** Does the ship have as many of these projectiles or drones out as it may? */
 export function allOut(world: World, s: Ship, ab: ProjectileAbility | SummonAbility): boolean {
   return !!ab.maxActive && countActive(world, s, ab) >= ab.maxActive;
 }

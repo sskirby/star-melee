@@ -1,7 +1,7 @@
-// A ship to protect (WorldOptions.ward): it stays where it is while its jump drive powers up, and rocks are sent at it from
+// A ship to protect (WorldOptions.ward): it stays where it is while its jump drive powers up, and asteroids are sent at it from
 // far off, one after another and faster and faster. Whoever is on its side shoots them, or knocks them off their course.
-// Shots go past it and ships fly over it: only rocks hurt it. It jumps away once its side has lasted (src/sim/missions/hold-out.ts),
-// and if it is destroyed before that the fight is lost. `incoming` forecasts which rocks will hit it, and along which path:
+// Projectiles go past it and ships fly over it: only asteroids hurt it. It jumps away once its side has lasted (src/sim/missions/hold-out.ts),
+// and if it is destroyed before that the fight is lost. `incoming` forecasts which asteroids will hit it, and along which path:
 // what the screen marks, and what the computer pilots go for.
 
 import type { ShipConfig } from '../../config/types.ts';
@@ -23,7 +23,7 @@ import { SIZE } from '../gates/gates.ts';
 /** How far round the central body it is from where its side starts. */
 const ASIDE = 0.35;
 
-/** Places looked at for a rock to come from, how many of them it is aimed from at most, and how often its aim is put right by how far it would miss. */
+/** Places looked at for an asteroid to come from, how many of them it is aimed from at most, and how often its aim is put right by how far it would miss. */
 const PLACES = 40,
   TRIES = 8,
   AIMS = 6;
@@ -58,7 +58,7 @@ export function placeWard(world: World, { side, spec, look }: WardPlan): void {
 /** It was there to be protected, and it is gone, not by its own jump. */
 export const wardLost = (world: World): boolean => !!world.ward && !world.wards.length && !world.held;
 
-/** One step of what there is to protect: rocks strike it, more are sent at it, and it jumps away once it has been protected. */
+/** One step of what there is to protect: asteroids strike it, more are sent at it, and it jumps away once it has been protected. */
 export function advanceWards(world: World): void {
   for (const w of world.wards) {
     if (world.held) {
@@ -68,16 +68,16 @@ export function advanceWards(world: World): void {
     for (const a of world.solidAsteroids()) if (w.alive && !a.held && world.arena.touching(a, w)) strike(world, w, a);
     if (!w.alive || world.endTimer !== null) continue;
     w.next -= world.dt;
-    if (w.next <= 0) w.next += sendRock(world, w) ? lerp(...w.spec.rocks.every, share(world)) : TRY_AGAIN;
+    if (w.next <= 0) w.next += sendAsteroid(world, w) ? lerp(...w.spec.rocks.every, share(world)) : TRY_AGAIN;
   }
   for (const { id, x, y, r, alive } of world.wards) if (!alive) world.wardGone = { id, x, y, r };
   world.wards = world.wards.filter((w) => w.alive);
 }
 
-/** How far along it is, from 0 to 1. The rocks come at their fastest from there on. */
+/** How far along it is, from 0 to 1. The asteroids come at their fastest from there on. */
 const share = (world: World): number => rampUp(world.time, (world.holdOut?.seconds ?? 0) * WORST_AT);
 
-/** The rock breaks up on it. */
+/** The asteroid breaks up on it. */
 function strike(world: World, w: Ward, a: Asteroid): void {
   destroyAsteroid(world, a, false);
   world.emit({ type: 'impact', x: a.x, y: a.y, color: '#ffffff' });
@@ -95,8 +95,8 @@ function jump(world: World, w: Ward): void {
   world.emit({ type: 'gate', player, x: w.x, y: w.y });
 }
 
-/** One more rock on its way, from out of sight if there is such a way, aimed so that gravity brings it there. */
-function sendRock(world: World, w: Ward): boolean {
+/** One more asteroid on its way, from out of sight if there is such a way, aimed so that gravity brings it there. */
+function sendAsteroid(world: World, w: Ward): boolean {
   if (world.asteroids.length >= MOST_ASTEROIDS) return false;
   const { rng } = world,
     { speed, radius, boulders } = w.spec.rocks;
@@ -111,7 +111,7 @@ function sendRock(world: World, w: Ward): boolean {
   return false;
 }
 
-/** Places, as far from the ward as rocks come from, to try a rock of radius `r` from: those out of sight first. */
+/** Places, as far from the ward as asteroids come from, to try an asteroid of radius `r` from: those out of sight first. */
 function placesToTry(world: World, w: Ward, r: number): Point[] {
   const { arena, rng } = world,
     { away } = w.spec.rocks;
@@ -120,7 +120,7 @@ function placesToTry(world: World, w: Ward, r: number): Point[] {
   return [...hidden, ...from.filter((one) => !hidden.includes(one))].slice(0, TRIES);
 }
 
-/** How a rock has to fly from here to hit the ward, or null if none of the ways tried does. */
+/** How an asteroid has to fly from here to hit the ward, or null if none of the ways tried does. */
 function aimed(world: World, w: Ward, from: Point, r: number, pace: number): Moving | null {
   const { arena } = world;
   let way = arena.bearing(from, w);
@@ -135,9 +135,9 @@ function aimed(world: World, w: Ward, from: Point, r: number, pace: number): Mov
   return null;
 }
 
-/** Every rock that will hit the ward as things are, soonest first. */
+/** Every asteroid that will hit the ward as things are, soonest first. */
 export function incoming(world: World): Incoming[] {
-  return world.asteroids.flatMap((rock) => arrival(world, rock) ?? []).sort((a, b) => a.seconds - b.seconds);
+  return world.asteroids.flatMap((asteroid) => arrival(world, asteroid) ?? []).sort((a, b) => a.seconds - b.seconds);
 }
 
 /** What the ward's look needs of a ship. */

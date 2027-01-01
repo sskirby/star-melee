@@ -7,7 +7,7 @@ import type { Point } from '../space/motion.ts';
 import type { Ship } from '../world/entities.ts';
 import type { World } from '../world/world.ts';
 import { spawnProjectile } from '../projectile/projectile.ts';
-import type { ShotLaunch } from '../projectile/projectile.ts';
+import type { ProjectileLaunch } from '../projectile/projectile.ts';
 
 const MINE_COLOR = '#ffb347';
 const MINE_RADIUS = 9;
@@ -41,7 +41,7 @@ function leaveFire(world: World, s: Ship, fire: NonNullable<Gear['hotExhaust']>)
     radius: fire.radius,
     dps: 0,
     damage: fire.damage,
-    shredsShots: false,
+    shredsProjectiles: false,
     t: fire.lifetime,
     duration: fire.lifetime,
     acc: {},
@@ -62,7 +62,7 @@ export function layMine(world: World, s: Ship): void {
   const at = behind(world, s, MINE_RADIUS);
   if (!world.clearOfSolidBodies(at, MINE_RADIUS)) return; // (no room between the two)
   s.gear!.mine = mine.every;
-  const ab: ShotLaunch['ab'] = {
+  const ab: ProjectileLaunch['ab'] = {
     damage: mine.damage,
     radius: MINE_RADIUS,
     lifetime: mine.lifetime,

@@ -300,7 +300,7 @@ export function charging(share: number): Setup {
 export function stormAt(place: (t: Ship) => { x: number; y: number }): Setup {
   return ({ w, s, t }) => {
     w.useAbility(s, 'secondary');
-    s.heldShot.secondary = true;
+    s.heldProjectile.secondary = true;
     s.cd.secondary = 0;
     assert.equal(w.projectiles.length, 1);
     Object.assign(w.projectiles[0], place(t));
@@ -316,7 +316,7 @@ export function stormShortOfEnemyBy(gap: number): Setup {
 export function crystalShortOfEnemyBy(gap: number): Setup {
   return ({ w, s, t }) => {
     w.useAbility(s, 'primary');
-    s.heldShot.primary = true;
+    s.heldProjectile.primary = true;
     s.cd.primary = 0;
     assert.equal(w.projectiles.length, 1);
     w.projectiles[0].x = t.x - t.r - gap;

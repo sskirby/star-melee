@@ -298,7 +298,7 @@ test('a hit that uncloaks a ship leaves it its turn in that step, whichever play
 function holdingShot(w: Fight, s: Ship) {
   w.useAbility(s, 'primary');
   s.prev = FIRE;
-  s.heldShot.primary = true;
+  s.heldProjectile.primary = true;
 }
 /**
  * A Shard Lattice holding its shot, halfway to a foe that presses `key` in the step in which the Lattice lets go: how many shards

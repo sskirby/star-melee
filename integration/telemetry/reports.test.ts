@@ -177,14 +177,14 @@ const stopTheConvoy = (w: Fight): void => {
 /** This side has brought the wreck that is its to bring home all the way there. */
 function towedHome(w: Fight, side: number): void {
   w.towed = [side];
-  const [hulk] = w.hulks,
+  const [wreck] = w.wrecks,
     goal = goalOf(w, side)!;
-  w.arena.place(hulk, goal.x, goal.y);
+  w.arena.place(wreck, goal.x, goal.y);
 }
 /** A wreck is towed into the central body. */
 function towedIntoTheBody(w: Fight): void {
   w.towed = [0];
-  w.arena.place(w.hulks[0], w.centralBody.x, w.centralBody.y);
+  w.arena.place(w.wrecks[0], w.centralBody.x, w.centralBody.y);
 }
 const ENDS: [GoalKind, string, (w: Fight) => void][] = [
   ['convoy', 'stopped', stopTheConvoy],
@@ -404,7 +404,7 @@ function sentAWorldWithNoTimeLeft(game: Game): void {
     mines: [],
     convoys: [],
     transports: [],
-    hulks: [],
+    wrecks: [],
     wards: [],
     parts: [],
     asteroidRespawnTimers: [],

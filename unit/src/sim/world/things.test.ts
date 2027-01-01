@@ -53,7 +53,7 @@ function oneOfEverything(): Partial<Record<keyof Fight, unknown>> {
     convoys: [{ sent: 36, caught: 37, away: 38, t: 39 }],
     mines: [{ id: 40, x: 41, y: 42, hp: 43, fuse: 44, presence: 0.45 }],
     transports: [{ id: 46, x: 47, y: 48, hp: 49 }],
-    hulks: [{ x: 50, y: 51, vx: 52, vy: 53, angle: 54, by: 55, length: 56 }],
+    wrecks: [{ x: 50, y: 51, vx: 52, vy: 53, angle: 54, by: 55, length: 56 }],
     towed: [57],
     wards: [{ x: 58, y: 59, hp: 60, next: 61 }],
     parts: [{ id: 62, x: 63, y: 64, angle: 65, hp: 66, aim: 67, rest: 68 }],
@@ -89,6 +89,6 @@ test('the fingerprint of a world is the same as in the releases with this PROTOC
 test('so is that of a world with nothing on its way in or out', () => {
   const w = oneOfEverything() as Fight;
   for (const thing of [...w.powerUps, ...w.platforms, ...w.mines]) thing.presence = 1;
-  Object.assign(w, { bendingSince: null, bodyChange: null, hulks: [{ ...w.hulks[0], by: null }] });
+  Object.assign(w, { bendingSince: null, bodyChange: null, wrecks: [{ ...w.wrecks[0], by: null }] });
   assert.equal(hashWorld(w), 1469354645);
 });

@@ -21,10 +21,10 @@ import { goesAllRound, proximityOf } from '../config/abilities/projectile.ts';
 import { courseOf, separationAfter, speedToward, timeOfClosestApproach } from '../sim/space/motion.ts';
 import { isExposed, isLoose, isOwn } from '../sim/world/bodies.ts';
 import { inRange } from '../sim/beam/targets.ts';
-import { letGoShare, whirledRocks } from '../sim/claw/cargo.ts';
+import { letGoShare, whirledAsteroids } from '../sim/claw/cargo.ts';
 import { wallDist } from '../sim/field/wall.ts';
 import { flyOn } from '../sim/ship/engine.ts';
-import { shotLifetime } from '../sim/projectile/volley.ts';
+import { projectileLifetime } from '../sim/projectile/volley.ts';
 import { cos, hypot, sin } from '../maths/trig.ts';
 import type { AbilityRules } from './rule.ts';
 import type { Situation } from './situation.ts';
@@ -90,11 +90,11 @@ export const projectile: AbilityRules<ProjectileAbility> = {
   atTransport: (_, ab) => (ab.tether || ab.spawnAt === 'enemy' ? false : undefined),
   wasted: (pilot, ab, sit, { slot, guard, gap }) => {
     const s = pilot.ship;
-    if (s.heldShot[slot] || s.holdCharge?.slot === slot) return false; // it is in flight, or charging: see wantShot
+    if (s.heldProjectile[slot] || s.holdCharge?.slot === slot) return false; // it is in flight, or charging: see wantShot
     // A burst all round is also for shots and drones.
     if (goesAllRound(ab) && hostileWithin(pilot, abilityRange(s, ab) + WIDE_SHOT_MARGIN)) return false;
     // Knives circle us until an enemy is near.
-    if (ab.orbit && gap >= ab.orbit.strikeRange && guard <= (shotLifetime(s, ab) || Infinity)) return false;
+    if (ab.orbit && gap >= ab.orbit.strikeRange && guard <= (projectileLifetime(s, ab) || Infinity)) return false;
     // One that we charge is worth letting go of a while after we start.
     return stoppedByShield(pilot, ab, sit, ab.holdCharge ? ab.holdCharge.maxTime * CHARGED_ENOUGH : 0);
   },
@@ -115,7 +115,7 @@ function wantShot(pilot: AIPilot, slot: Slot, ab: ProjectileAbility, sit: Situat
     const mine = w.projectiles.find((p) => isOwn(p, s, ab));
     if (mine) return mine.age < mine.lifetime - BURST_BEFORE_END && !reached(pilot, mine, ab, enemy);
     // Our shot is gone but the key is still down: let go so the next press fires.
-    if (s.heldShot[slot]) return false;
+    if (s.heldProjectile[slot]) return false;
   }
   if (ab.tether && w.projectiles.some((p) => isOwn(p, s, ab))) return !s.prev[slot] && rockWouldHit(pilot, ab, enemy); // (a fresh press lets it fly)
   if (!enemy || !affordable) return false;
@@ -141,7 +141,7 @@ function wantChargedShot(
     { enemy, distance } = sit,
     range = abilityRange(s, ab);
   if (s.holdCharge?.slot === slot) return !!enemy && !worthLettingGo(pilot, ab, s.holdCharge.t, enemy, sit);
-  if (s.heldShot[slot]) return false;
+  if (s.heldProjectile[slot]) return false;
   return affordable && !!enemy && distance < range * CHARGE_START_RANGES && sit.aimedWithin(CHARGE_START_AIM);
 }
 
@@ -226,7 +226,7 @@ function hitsHarderSoon(pilot: AIPilot, distance: number): boolean {
 function rockWouldHit(pilot: AIPilot, ab: ProjectileAbility, enemy: Ship | null): boolean {
   if (!enemy || enemy.cloak > 0) return false;
   const w = pilot.world;
-  const rocks = whirledRocks(w, pilot.ship, ab),
+  const rocks = whirledAsteroids(w, pilot.ship, ab),
     slowed = letGoShare(w, rocks);
   return rocks.some((a) => {
     const dx = w.arena.dx(a, enemy),
@@ -250,7 +250,7 @@ export function willTrip(pilot: AIPilot, ab: ProjectileAbility, enemy: Ship): bo
     us = { x: s.x, y: s.y, vx: s.vx, vy: s.vy },
     them = { x: enemy.x, y: enemy.y, vx: enemy.vx, vy: enemy.vy },
     falls = !pilot.isTransport(enemy);
-  for (let t = step; t < Math.min(shotLifetime(s, ab) || Infinity, BOMB_LOOK_AHEAD_MAX); t += step) {
+  for (let t = step; t < Math.min(projectileLifetime(s, ab) || Infinity, BOMB_LOOK_AHEAD_MAX); t += step) {
     w.integrate(bomb, ab.gravity, step);
     flyOn(w, us, true, step);
     flyOn(w, them, falls, step);
@@ -326,7 +326,7 @@ function blastCatchesUs(pilot: AIPilot, ab: ProjectileAbility, shots: readonly P
     inTheWay = obstacles(pilot, ab, shots),
     walls = w.walls.filter((wall) => wall.owner.side !== s.side);
   const step = BOMB_FORECAST_STEP,
-    lookAhead = Math.min(shotLifetime(s, ab), BOMB_LOOK_AHEAD_MAX);
+    lookAhead = Math.min(projectileLifetime(s, ab), BOMB_LOOK_AHEAD_MAX);
   for (let t = 0, stopped = false; t < lookAhead && !stopped; t += step) {
     stopped =
       inTheWay.some((b) => t <= b.left && meetsSoon(pilot, bomb, b)) ||
@@ -357,7 +357,9 @@ function obstacles({ world: w, ship: s }: AIPilot, ab: ProjectileAbility, shots:
   return [
     ...w.solidBodies().map((b) => drifting(b, b.r, false, b.kind === 'well' ? b.t : Infinity)),
     ...shots.map((p) => drifting(p, p.r + SHOT_TOUCH_ROOM, p.gravity, p.lifetime ? p.lifetime - p.age : Infinity)),
-    ...w.zones.filter((z) => z.shredsShots && z.owner.side !== s.side).map((z) => drifting(z, z.radius, false, z.t)),
+    ...w.zones
+      .filter((z) => z.shredsProjectiles && z.owner.side !== s.side)
+      .map((z) => drifting(z, z.radius, false, z.t)),
     ...(ab.fuse ? [] : w.hostileTargets(s)).map((b) =>
       drifting(b, b.r, b.kind === 'ship' || (b.kind === 'drone' && b.type === 'decoy'), Infinity, b.kind === 'ship'),
     ), // other drones fly
@@ -409,7 +411,7 @@ function stoppedByShield(pilot: AIPilot, ab: ProjectileAbility, sit: Situation, 
   if (ab.fuse || ab.spawnAt === 'enemy')
     return (
       (target === enemy || ab.spawnAt === 'enemy') &&
-      guardLeft(enemy) > wait + (shotLifetime(pilot.ship, ab) || Infinity)
+      guardLeft(enemy) > wait + (projectileLifetime(pilot.ship, ab) || Infinity)
     );
   return target === enemy && guardLeft(enemy) > wait + flightTime(pilot, ab, enemy);
 }

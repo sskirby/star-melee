@@ -1,4 +1,4 @@
-// Shots that go off in a blast (`explode`), or near an enemy.
+// Projectiles that go off in a blast (`explode`), or near an enemy.
 
 import { proximityOf } from '../../config/abilities/projectile.ts';
 import { rampDown } from '../../maths/curves.ts';
@@ -41,8 +41,8 @@ export function goOff(world: World, p: Projectile): void {
 
 /**
  * One blast of a bomb's explosion (explode {radius, damage, push, hurtsOwner, chain}): the bomb's own, or one that its chain reaction set off.
- * Hurts enemy ships, drones and platforms in it, except those in `hurt`, which another blast of the same bomb has reached; cracks rocks, or
- * with chain destroys them; and wipes out enemy shots.
+ * Hurts enemy ships, drones and platforms in it, except those in `hurt`, which another blast of the same bomb has reached; cracks asteroids, or
+ * with chain destroys them; and wipes out enemy projectiles.
  */
 export function blast(world: World, p: Projectile, at: Blast, hurt: Set<number>): void {
   world.emit({ type: 'explosion', x: at.x, y: at.y, size: at.radius, color: p.color, debris: true, what: 'blast' });
@@ -57,8 +57,8 @@ export function blast(world: World, p: Projectile, at: Blast, hurt: Set<number>)
   blastShips(world, p, at, hurt, caught);
   blastDrones(world, p, at, hurt);
   blastStructures(world, p, at, hurt, caught);
-  wipeOutShots(world, p, at);
-  blastRocks(world, p, at);
+  wipeOutProjectiles(world, p, at);
+  blastAsteroids(world, p, at);
 }
 
 /** What a blast of this bomb does to whatever it hurts. */
@@ -117,7 +117,7 @@ function blastStructures(
   }
 }
 
-function wipeOutShots(world: World, p: Projectile, at: Blast): void {
+function wipeOutProjectiles(world: World, p: Projectile, at: Blast): void {
   for (const q of world.projectiles) {
     if (!isLoose(q) || q === p || q.owner.side === p.owner.side || !inBlast(world, at, q)) continue;
     q.alive = false;
@@ -126,7 +126,7 @@ function wipeOutShots(world: World, p: Projectile, at: Blast): void {
   }
 }
 
-function blastRocks(world: World, p: Projectile, at: Blast): void {
+function blastAsteroids(world: World, p: Projectile, at: Blast): void {
   for (const a of world.solidAsteroids()) {
     if (!inBlast(world, at, a)) continue;
     if (p.explode!.chain) {

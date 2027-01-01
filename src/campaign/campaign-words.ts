@@ -6,7 +6,7 @@ import { escortsLeft } from '../sim/world/bodies.ts';
 import { secondsToHold } from '../sim/world/task.ts';
 import { towerOf } from '../sim/missions/tug.ts';
 import { stillHere, wayOutOf } from '../sim/gates/way-out.ts';
-import type { Hulk, World } from '../sim/world/world.ts';
+import type { Wreck, World } from '../sim/world/world.ts';
 import { hexDistance, sameHex, type Hex } from '../maths/hex.ts';
 import {
   canHear,
@@ -1508,7 +1508,7 @@ const convoyText = (convoy: World['convoys'][number]): string =>
 function goalText(world: World | null | undefined, here: readonly number[]): string {
   const left = world ? secondsToHold(world) : null,
     convoy = world?.convoys[0];
-  if (world?.hulks.length) return world.endTimer !== null ? '' : tugText(world, world.hulks[0], here);
+  if (world?.wrecks.length) return world.endTimer !== null ? '' : tugText(world, world.wrecks[0], here);
   if (world?.ward) return left === null ? '' : `Jump drive ready in ${Math.ceil(left)} s`;
   if (convoy) return world.held || world.endTimer !== null ? '' : convoyText(convoy);
   if (left === null) return flagshipText(world);
@@ -1516,7 +1516,7 @@ function goalText(world: World | null | undefined, here: readonly number[]): str
 }
 
 /** Who has the wreck, and what to do about it. (Short, as above.) */
-function tugText(world: World, h: Hulk, here: readonly number[]): string {
+function tugText(world: World, h: Wreck, here: readonly number[]): string {
   const tower = towerOf(world, h);
   if (!tower) return world.tug!.falls ? 'Hook the ship before it falls' : 'Fly to the wreck to hook it';
   if (tower.side !== 0) return 'They have the wreck: stop them';

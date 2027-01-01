@@ -1,4 +1,4 @@
-// Bodies that bump into each other: ships, rocks, platforms, drones and the central body.
+// Bodies that bump into each other: ships, asteroids, platforms, drones and the central body.
 
 import { abilitiesOfType } from '../../config/abilities/index.ts';
 import { inverseMass, speedAlong } from '../space/motion.ts';
@@ -8,13 +8,13 @@ import type { Asteroid, Body, Drone, Part, Platform, Ship, SolidBody, Transport 
 import type { World } from '../world/world.ts';
 import { damageAsteroid, destroyAsteroid } from '../asteroid/breaking.ts';
 import { flagshipRam, isInHull, partsOffSolidBody, pushOut, spendFlagshipRam } from '../ship/flagship-hull.ts';
-import { builtInRam, eatRocks } from '../ship/gear.ts';
+import { builtInRam, eatAsteroids } from '../ship/gear.ts';
 import { damageShip } from '../ship/hull.ts';
 import { destroyLimpets } from '../ship/limpets.ts';
 import { BLAST } from '../projectile/bomb.ts';
 import { destroyDrone } from '../drone/drone.ts';
 import { isChanging } from '../hazards/new-body.ts';
-import { fliesThrough } from './shots.ts';
+import { fliesThrough } from './projectiles.ts';
 
 export function collisionDamage(world: World, speed: number): number {
   const c = world.game.collisions;
@@ -22,13 +22,13 @@ export function collisionDamage(world: World, speed: number): number {
 }
 
 /**
- * A ship hitting a rock: the harder the knock (closing speed times the pair's
+ * A ship hitting an asteroid: the harder the knock (closing speed times the pair's
  * reduced mass), the more it hurts, so a light ship glancing off a pebble is
  * barely scratched while a dreadnought ploughing into a boulder feels it.
  * Unlike other bumps there is no 1-crew minimum: a knock worth under half a
  * crew does nothing.
  */
-export function rockDamage(world: World, s: Ship, a: Asteroid, speed: number): number {
+export function asteroidDamage(world: World, s: Ship, a: Asteroid, speed: number): number {
   const c = world.game.collisions;
   if (speed < c.minDamageSpeed) return 0;
   const ims = inverseMass(s),
@@ -132,11 +132,11 @@ export function shipsBump(world: World, ships: Ship[]): void {
 }
 
 /**
- * A rock touches a hull: `body` is the ship `s` itself, or a part of that flagship. A knock at `minDamageSpeed` or more
- * (however light the rock) destroys the drones on the hull that it touches, limpets too, but none elsewhere on it. Says how fast they closed, as
+ * An asteroid touches a hull: `body` is the ship `s` itself, or a part of that flagship. A knock at `minDamageSpeed` or more
+ * (however light the asteroid) destroys the drones on the hull that it touches, limpets too, but none elsewhere on it. Says how fast they closed, as
  * `bounce` does, and whether a drone took the blow, which the ship then doesn't feel.
  */
-function rockHitsHull(world: World, s: Ship, body: Body, a: Asteroid): { speed: number; taken: boolean } {
+function asteroidHitsHull(world: World, s: Ship, body: Body, a: Asteroid): { speed: number; taken: boolean } {
   const { minDamageSpeed, restitution } = world.game.collisions;
   // (before the bounce moves them apart)
   const taken = closingSpeed(world, body, a) >= minDamageSpeed && crushDrones(world, s, body, a);
@@ -149,10 +149,10 @@ export function closingSpeed({ arena }: World, a: Moving, b: Moving): number {
   return speedAlong(a, b, arena.dx(a, b) / apart, arena.dy(a, b) / apart);
 }
 
-/** A hard knock destroys the drones on a hull where the rock touches it, limpets too. Says if one was there to take the blow. */
+/** A hard knock destroys the drones on a hull where the asteroid touches it, limpets too. Says if one was there to take the blow. */
 function crushDrones(world: World, s: Ship, body: Body, a: Asteroid): boolean {
   const { arena } = world;
-  // What is on a hull sits a little way in, deeper on a big one: the rock meets it at the edge.
+  // What is on a hull sits a little way in, deeper on a big one: the asteroid meets it at the edge.
   const caught = (b: Point & { r: number }) => {
     const edge = arena.distance(body, b) < body.r ? arena.pointFrom(body, arena.bearing(body, b), body.r) : b;
     return arena.touching({ x: edge.x, y: edge.y, r: b.r }, a);
@@ -162,39 +162,39 @@ function crushDrones(world: World, s: Ship, body: Body, a: Asteroid): boolean {
   return destroyLimpets(world, s, caught) || hit.length > 0;
 }
 
-/** Ships against asteroids (a ramming prow smashes rocks unharmed), and asteroids against each other. */
-export function rocksBump(world: World, ships: Ship[], rocks: Asteroid[]): void {
-  eatRocks(world, ships, rocks);
+/** Ships against asteroids (a ramming prow smashes asteroids unharmed), and asteroids against each other. */
+export function asteroidsBump(world: World, ships: Ship[], asteroids: Asteroid[]): void {
+  eatAsteroids(world, ships, asteroids);
   for (const s of ships) {
     if (!s.alive) continue;
-    for (const a of rocks) {
+    for (const a of asteroids) {
       if (!a.alive || !world.arena.touching(s, a)) continue;
-      const { speed: sp, taken } = rockHitsHull(world, s, s, a);
+      const { speed: sp, taken } = asteroidHitsHull(world, s, s, a);
       if (sp > 0) world.emit({ type: 'bump', x: s.x, y: s.y, speed: sp });
       if (s.flagship) {
         damageAsteroid(world, a, collisionDamage(world, sp));
         continue;
       } // (too big to feel it)
-      const dmg = rockDamage(world, s, a, sp);
+      const dmg = asteroidDamage(world, s, a, sp);
       const ram = ramDamage(world, s, a);
       if (ram && sp >= world.game.collisions.minDamageSpeed)
-        damageAsteroid(world, a, ram + dmg); // a ramming prow smashes rocks unharmed
+        damageAsteroid(world, a, ram + dmg); // a ramming prow smashes asteroids unharmed
       else if (dmg) {
         if (!taken) damageShip(world, s, dmg, s.x, s.y, { what: 'asteroid', speed: sp });
         damageAsteroid(world, a, dmg);
       }
     }
   }
-  rocksBumpRocks(world, rocks);
+  asteroidsBumpAsteroids(world, asteroids);
 }
 
-/** Every rock against every other: over a hundred pairs a step, of which hardly any touch. (A small function of its own, which the JavaScript engine makes far faster than a part of a large one.) */
-function rocksBumpRocks(world: World, rocks: Asteroid[]): void {
+/** Every asteroid against every other: over a hundred pairs a step, of which hardly any touch. (A small function of its own, which the JavaScript engine makes far faster than a part of a large one.) */
+function asteroidsBumpAsteroids(world: World, asteroids: Asteroid[]): void {
   const { arena } = world;
-  for (let i = 0; i < rocks.length; i++) {
-    const a = rocks[i];
-    for (let j = i + 1; j < rocks.length; j++) {
-      const b = rocks[j];
+  for (let i = 0; i < asteroids.length; i++) {
+    const a = asteroids[i];
+    for (let j = i + 1; j < asteroids.length; j++) {
+      const b = asteroids[j];
       const reach = a.r + b.r;
       if (
         Math.abs(arena.shortX(b.x - a.x)) >= reach ||
@@ -204,19 +204,19 @@ function rocksBumpRocks(world: World, rocks: Asteroid[]): void {
       )
         continue;
       const sp = bounce(world, a, b, world.game.collisions.restitution);
-      if (sp > 0) world.emit({ type: 'bump', x: a.x, y: a.y, speed: sp, rocks: true });
+      if (sp > 0) world.emit({ type: 'bump', x: a.x, y: a.y, speed: sp, asteroids: true });
     }
   }
 }
 
-/** Ships and rocks bounce off a platform, a transport or a part of a flagship, which they don't move. Only an enemy's ram hurts it. A desperate flagship rams with every part it has. */
-export function structuresBump(world: World, ships: Ship[], rocks: Asteroid[]): void {
+/** Ships and asteroids bounce off a platform, a transport or a part of a flagship, which they don't move. Only an enemy's ram hurts it. A desperate flagship rams with every part it has. */
+export function structuresBump(world: World, ships: Ship[], asteroids: Asteroid[]): void {
   for (const p of solidStructures(world)) {
     const by = p.kind === 'part' ? p.owner : null;
-    for (const a of rocks) {
+    for (const a of asteroids) {
       if (!a.alive) continue;
       if (by) {
-        if (world.arena.touching(p, a)) rockHitsHull(world, by, p, a);
+        if (world.arena.touching(p, a)) asteroidHitsHull(world, by, p, a);
       } else bounce(world, a, p, world.game.collisions.restitution);
     }
     for (const s of ships) {
@@ -258,9 +258,9 @@ function hitByFlagship(world: World, s: Ship, by: Ship, dmg: number): void {
 }
 
 /** Drones bounce off asteroids, platforms, transports and an enemy flagship's parts, but for a swarmer that has found an enemy's transport, and those that latch on to a hull. */
-export function dronesBump(world: World, rocks: Asteroid[]): void {
+export function dronesBump(world: World, asteroids: Asteroid[]): void {
   if (!world.drones.length) return;
-  const inTheWay = [...rocks, ...solidStructures(world)];
+  const inTheWay = [...asteroids, ...solidStructures(world)];
   for (const d of world.drones) {
     if (!isExposed(d)) continue;
     const at = rammedTransport(world, d);

@@ -19,7 +19,7 @@ const MAW_COLOR = '#ff6bd0';
 
 // ---------------------------------------------------------------- swinging gun
 
-/** Whether a gun has an aim to swing: not knives that circle the ship, shots that appear at the enemy, or a beam held on. */
+/** Whether a gun has an aim to swing: not knives that circle the ship, projectiles that appear at the enemy, or a beam held on. */
 export const canSwing = (ab: Ability): boolean =>
   ab.type === 'beam' || (ab.type === 'projectile' && !ab.orbit && ab.spawnAt !== 'enemy');
 
@@ -35,7 +35,7 @@ export function swing(s: Ship, ab: Ability): Radians {
 
 // ---------------------------------------------------------------- bank shots
 
-/** Whether an ability's shots can bank: beams, held ones too, and shots that don't lie in wait, come back on a chain or open something where they stop. */
+/** Whether an ability's projectiles can bank: beams, held ones too, and projectiles that don't lie in wait, come back on a chain or open something where they stop. */
 export const canBank = (ab: Ability): boolean =>
   ab.type === 'beam' ||
   (ab.type === 'channel' && ab.damagePerSecond > 0 && !ab.trail) ||
@@ -43,7 +43,7 @@ export const canBank = (ab: Ability): boolean =>
 
 /**
  * The way from `at`, on the surface of `body`, to the enemy (or a decoy). Null if that is cloaked or behind the body.
- * A shot, which has a `speed`, is led: to where the enemy will be as it gets there, unless the body is in between.
+ * A projectile, which has a `speed`, is led: to where the enemy will be as it gets there, unless the body is in between.
  */
 export function bankCourse(
   world: World,
@@ -70,7 +70,7 @@ export function bankCourse(
   return isClear(led) ? led : way;
 }
 
-/** How much harder a shot or beam hits once it has bounced. */
+/** How much harder a projectile or beam hits once it has bounced. */
 export const hardnessOf = (bank: NonNullable<Gear['bankShot']>): number => bank.damageMultiplier ?? 1;
 
 // ---------------------------------------------------------------- ram
@@ -87,24 +87,26 @@ const isAhead = (world: World, s: Ship, other: Point, arc: Degrees): boolean =>
 
 // ---------------------------------------------------------------- maw
 
-/** Would the ship eat this rock if it touched it now? */
-export const bites = (world: World, s: Ship, rock: Point): boolean =>
-  !!s.cfg.gear?.maw && isAhead(world, s, rock, s.cfg.gear.maw.arc);
+/** Would the ship eat this asteroid if it touched it now? */
+export const bites = (world: World, s: Ship, asteroid: Point): boolean =>
+  !!s.cfg.gear?.maw && isAhead(world, s, asteroid, s.cfg.gear.maw.arc);
 
-/** Ships with a maw eat the rocks that touch them in front, whole, and get some of their crew back: the more, the harder the rock is to break. Two that bite one rock at once both do. */
-export function eatRocks(world: World, ships: readonly Ship[], rocks: readonly Asteroid[]): void {
+/** Ships with a maw eat the asteroids that touch them in front, whole, and get some of their crew back: the more, the harder the asteroid is to break. Two that bite one asteroid at once both do. */
+export function eatAsteroids(world: World, ships: readonly Ship[], asteroids: readonly Asteroid[]): void {
   const hungry = ships.filter((s) => s.alive && s.cfg.gear?.maw);
   if (!hungry.length) return;
-  for (const rock of rocks) {
-    const eaters = hungry.filter((s) => rock.alive && world.arena.touching(s, rock) && bites(world, s, rock));
-    for (const s of eaters) swallow(world, s, rock);
-    if (eaters.length) destroyAsteroid(world, rock, false);
+  for (const asteroid of asteroids) {
+    const eaters = hungry.filter(
+      (s) => asteroid.alive && world.arena.touching(s, asteroid) && bites(world, s, asteroid),
+    );
+    for (const s of eaters) swallow(world, s, asteroid);
+    if (eaters.length) destroyAsteroid(world, asteroid, false);
   }
 }
 
-/** The ship gets crew back for a rock that it eats, as many as it has lost at most. */
-function swallow(world: World, s: Ship, rock: Asteroid): void {
-  const crew = Math.round(clamp(Math.ceil(rock.hp) * s.cfg.gear!.maw!.crew, 0, s.crewMax - s.crew));
+/** The ship gets crew back for an asteroid that it eats, as many as it has lost at most. */
+function swallow(world: World, s: Ship, asteroid: Asteroid): void {
+  const crew = Math.round(clamp(Math.ceil(asteroid.hp) * s.cfg.gear!.maw!.crew, 0, s.crewMax - s.crew));
   s.crew += crew;
-  world.emit({ type: 'dock', id: s.id, x: rock.x, y: rock.y, crew, color: MAW_COLOR });
+  world.emit({ type: 'dock', id: s.id, x: asteroid.x, y: asteroid.y, crew, color: MAW_COLOR });
 }

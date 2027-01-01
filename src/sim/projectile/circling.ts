@@ -1,11 +1,11 @@
-// Shots that circle their ship until it lets them go (`orbit`).
+// Projectiles that circle their ship until it lets them go (`orbit`).
 
 import { angleOf, normAngle, toRadians, turnIn } from '../../maths/angles.ts';
 import { cos, sin } from '../../maths/trig.ts';
 import type { Projectile, Target } from '../world/entities.ts';
 import type { World } from '../world/world.ts';
 import { visibleQuarry } from '../ship/targets.ts';
-import { loseShot } from './projectile.ts';
+import { loseProjectile } from './projectile.ts';
 
 /**
  * A knife missile circling its ship (orbit {radius, degPerSecond, strikeRange, strikeTime}).
@@ -15,7 +15,7 @@ import { loseShot } from './projectile.ts';
 export function orbitProjectile(world: World, p: Projectile): void {
   const o = p.owner;
   if (!o.alive) {
-    loseShot(world, p);
+    loseProjectile(world, p);
     return;
   }
   goRoundShip(world, p);
@@ -52,6 +52,6 @@ export function strikeAt(world: World, p: Projectile, t: Target): void {
   world.emit({ type: 'launch', id: o.id, x: p.x, y: p.y, color: p.color });
 }
 
-/** Can this shot fly all the way round the arena? Then it would come back at the ship that fired it, from behind. (One with a lifetime of 0 flies on for ever.) */
+/** Can this projectile fly all the way round the arena? Then it would come back at the ship that fired it, from behind. (One with a lifetime of 0 flies on for ever.) */
 export const goesRound = ({ arena }: World, speed = 0, lifetime = 0): boolean =>
   speed > 0 && (!lifetime || speed * lifetime >= Math.min(arena.width, arena.height));

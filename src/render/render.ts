@@ -540,13 +540,13 @@ export class Renderer {
 
   /** The transport that is furthest on its way, unless any is in view. */
   private pointToTransport(pointed: Pointable[], world: World): void {
-    const [lead] = world.transports.toSorted((a, b) => b.gone - a.gone);
+    const [lead] = world.transports.toSorted((a, b) => b.travelled - a.travelled);
     if (lead && world.transports.every((t) => this.wayTo(t))) pointed.push({ transport: lead.spec.color, thing: lead });
   }
 
   /** Every wreck. Whoever tows it from this screen is shown the way to go instead, unless their side leaves without it. */
   private pointToWrecks(pointed: Pointable[], world: World): void {
-    for (const h of world.hulks) {
+    for (const h of world.wrecks) {
       const tower = towerOf(world, h);
       if (!tower || !this.ownSeats.has(tower.player)) pointed.push({ wreck: h.spec.color, thing: h });
       else if (world.leaving !== tower.side) pointToGoals(pointed, world, tower.side);

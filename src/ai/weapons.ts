@@ -7,7 +7,7 @@ import type { Ability, BeamAbility, ChannelAbility, ProjectileAbility } from '..
 import type { SolidBody } from '../sim/world/entities.ts';
 import { SLOTS } from '../config/abilities/index.ts';
 import { proximityOf } from '../config/abilities/projectile.ts';
-import { shotLifetime } from '../sim/projectile/volley.ts';
+import { projectileLifetime } from '../sim/projectile/volley.ts';
 import { statMultiplier } from '../sim/ship/engine.ts';
 import { DEFAULT_PREFERRED_RANGE } from './situation.ts';
 
@@ -102,7 +102,7 @@ export function abilityRange(s: Ship, ab: Ability | undefined): number {
 /** From how far off a shot of this ship is worth firing. */
 function shotReach(s: Ship, ab: ProjectileAbility): number {
   if (ab.returns) return ab.speed * ab.returns.after * LONG_SHOT_RANGES;
-  const reach = ab.speed * shotLifetime(s, ab);
+  const reach = ab.speed * projectileLifetime(s, ab);
   // A flak shell's cloud reaches past where the shell bursts.
   return (
     (ab.homing ? reach * LONG_SHOT_RANGES : Math.min(reach * SHOT_RANGE_SHARE, PLAIN_SHOT_REACH)) +

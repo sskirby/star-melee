@@ -66,7 +66,7 @@ export function makeShip(world: World, cfg: FittedShip, player: number, biggestH
     trailTimer: 0,
     trailMax: 0,
     prev: EMPTY_INPUT,
-    heldShot: { primary: false, secondary: false },
+    heldProjectile: { primary: false, secondary: false },
     centralBodyHitCooldown: 0,
     crashedInto: null,
     lostFor: 0,
@@ -83,8 +83,8 @@ export function makeShip(world: World, cfg: FittedShip, player: number, biggestH
     burnCooldown: undefined,
     heldOver: undefined,
     onCall: undefined,
-    left: undefined,
-    turned: undefined,
+    flewOff: undefined,
+    changedSides: undefined,
     returns: undefined,
   };
   const rewind = abilityOfType(cfg, 'rewind');

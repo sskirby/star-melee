@@ -46,7 +46,7 @@ test('an open gate stands open until the ships fly into it', () => {
 
 test('a ship that reaches the gate has got away, and the fight goes on for the other', () => {
   const { w, a } = oneAway();
-  assert.deepEqual([a.alive, a.left, w.endTimer, holdText(w)], [false, true, null, 'Into the gate: 1 to go']);
+  assert.deepEqual([a.alive, a.flewOff, w.endTimer, holdText(w)], [false, true, null, 'Into the gate: 1 to go']);
 });
 
 test('once all ships are away, the fight is ending', () => {

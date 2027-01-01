@@ -926,7 +926,7 @@ const BUILT_FROM: Record<string, object> = {
   convoy: { x: 1, y: 1, angle: 1, length: 1 },
   transport: { r: 1, spec: { color: '#111111' } },
   part: { name: 'one', r: 1 },
-  hulk: { r: 1 },
+  wreck: { r: 1 },
   ward: { r: 1, look: { id: 'one' } },
 };
 const OTHER: Record<string, unknown> = {

@@ -12,7 +12,7 @@ import { towerOf } from '../../sim/missions/tug.ts';
 import { makeRng, type Rng } from '../../maths/util.ts';
 import type { EntityView, ViewHost } from './view.ts';
 import type { Color } from '../../config/types.ts';
-import type { Hulk, World } from '../../sim/world/world.ts';
+import type { Wreck, World } from '../../sim/world/world.ts';
 import { hot } from '../fx/shaders.ts';
 
 /** The cable: how many pieces it is drawn in, how thick, how high it lies, and every how many of them has a light. */
@@ -126,7 +126,7 @@ function addBits(bits: THREE.Group, rng: Rng): void {
 }
 
 /** The ring that says how close to come to hook it. */
-function reachRing(e: Hulk): ReachRing {
+function reachRing(e: Wreck): ReachRing {
   const out = e.r + e.spec.reach;
   return new THREE.Mesh(
     new THREE.RingGeometry(out - 2.5, out, 64),
@@ -135,7 +135,7 @@ function reachRing(e: Hulk): ReachRing {
 }
 
 /** The pieces of a cable, each to be laid where it goes (showCable). */
-function cableFor(e: Hulk): THREE.InstancedMesh {
+function cableFor(e: Wreck): THREE.InstancedMesh {
   const cable = new THREE.InstancedMesh(
     new THREE.BoxGeometry(1, 1, 1),
     new THREE.MeshBasicMaterial({ color: '#ffffff' }),
@@ -147,7 +147,7 @@ function cableFor(e: Hulk): THREE.InstancedMesh {
   return cable;
 }
 
-export class HulkView implements EntityView<Hulk> {
+export class WreckView implements EntityView<Wreck> {
   obj = new THREE.Group();
   hull = new THREE.Group();
   /** The cable, drawn where it is and not where the wreck is. */
@@ -161,7 +161,7 @@ export class HulkView implements EntityView<Hulk> {
   private readonly grey = new THREE.Color('#8d95a3');
   private readonly light = new THREE.Color();
 
-  constructor(host: ViewHost, e: Hulk) {
+  constructor(host: ViewHost, e: Wreck) {
     this.host = host;
     const body = this.hull;
     addWreck(body);
@@ -174,7 +174,7 @@ export class HulkView implements EntityView<Hulk> {
     host.root.add(this.obj);
   }
 
-  update(e: Hulk, world: World): void {
+  update(e: Wreck, world: World): void {
     this.hull.rotation.set(0.12 * wave(world.time, 0.7), 0, e.angle);
     this.bits.rotation.z = e.angle * 0.6 + world.time * 0.05;
     this.lamps.forEach((m, k) => {
@@ -186,7 +186,7 @@ export class HulkView implements EntityView<Hulk> {
   }
 
   /** From the eye at its bow to the stern of the ship that tows it: straight while it pulls, and hanging in a bow when it is slack. */
-  private showCable(e: Hulk, world: World): void {
+  private showCable(e: Wreck, world: World): void {
     const tower = towerOf(world, e);
     // (One to a cloaked ship would show where that is.)
     this.cable.visible = !!tower && (tower.cloak <= 0 || this.host.revealCloaked.has(tower.id));

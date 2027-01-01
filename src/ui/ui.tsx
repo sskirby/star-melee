@@ -388,7 +388,7 @@ const hasClock = (world: Game['shown']): boolean =>
   !!world &&
   (!!world.holdOut ||
     !!world.convoys.length ||
-    !!world.hulks.length ||
+    !!world.wrecks.length ||
     world.ships.some((s) => s.cfg.flagship) ||
     typeof world.leaving === 'number');
 

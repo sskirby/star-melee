@@ -504,7 +504,7 @@ export function ShipsLeft({ g, i }: PlayerProps) {
 const isLost = (g: Game, p: number, k: number): boolean =>
   k <= flown(g, p) &&
   !g.world!.ships.some(
-    (s) => (s.alive || s.left || s.returns) && s.nth === k && g.world!.fleets[s.player] === g.world!.fleets[p],
+    (s) => (s.alive || s.flewOff || s.returns) && s.nth === k && g.world!.fleets[s.player] === g.world!.fleets[p],
   );
 
 /** How a mission ended, and why. */

@@ -130,7 +130,7 @@ function battleNames(
 /** Has a player nothing to fly in this seat: their ship is lost, and none is to come in its place? */
 const hasNoShip = (world: World, seat: number): boolean => {
   const s = world.ships[seat];
-  return !s.alive && !s.left && !shipsToCome(world, s);
+  return !s.alive && !s.flewOff && !shipsToCome(world, s);
 };
 
 /** Player 1 lost theirs, `first`: player 2 keeps their own all the same. (One that waits for the next round of a quest isn't lost.) */

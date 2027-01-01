@@ -8,7 +8,7 @@ import { newestShot } from './projectile.set-up.ts';
 import type { Fight } from '../../../../src/sim/fight.ts';
 import type { Asteroid, Projectile, Ship } from '../../../../src/sim/world/entities.ts';
 import type { ProjectileAbility, Slot } from '../../../../src/config/types.ts';
-import { subvertShot } from '../../../../src/sim/abilities/area.ts';
+import { subvertProjectile } from '../../../../src/sim/abilities/area.ts';
 import { spawnProjectile } from '../../../../src/sim/projectile/projectile.ts';
 import { degrees, normAngle, radians, toDegrees } from '../../../../src/maths/angles.ts';
 
@@ -285,7 +285,7 @@ test('a knife missile with no lifetime has none again once an effector turns it 
   const knife = w.projectiles[0];
   w.step([{}]);
   assert.ok(knife.launched && knife.lifetime);
-  subvertShot(w, t, knife, ability(t.cfg, 'secondary', 'area'));
+  subvertProjectile(w, t, knife, ability(t.cfg, 'secondary', 'area'));
   assert.equal(knife.owner, t);
   assert.equal(knife.lifetime, 0);
 });

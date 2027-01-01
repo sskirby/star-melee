@@ -77,7 +77,7 @@ export class FightLog implements HitRecord {
         if (known >= 0) losses.splice(known, 1);
         return;
       }
-      if (s.onCall || s.left || s.turned) return;
+      if (s.onCall || s.flewOff || s.changedSides) return;
       const how = { crash: s.crashedInto, killer: s.crashedInto ? null : (this.last.get(s.id) ?? null) }; // (the host may have it lost in another way than we did)
       if (known >= 0) Object.assign(losses[known], how);
       else

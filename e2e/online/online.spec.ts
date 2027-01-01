@@ -952,7 +952,7 @@ const drawAnEndingWithEmptyShips = (p: Player) =>
       mines: [],
       convoys: [],
       transports: [],
-      hulks: [],
+      wrecks: [],
       wards: [],
       parts: [],
       asteroidRespawnTimers: [],

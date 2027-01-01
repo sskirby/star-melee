@@ -13,12 +13,12 @@ const loaded = loadConfig(readJson),
   { game } = loaded;
 /** Holds this ship at the gate of the way out until it has left through it. */
 function flyOut(w: Fight, i: number): void {
-  for (let n = 0; n < 600 && !w.ships[i].left; n++) {
+  for (let n = 0; n < 600 && !w.ships[i].flewOff; n++) {
     const [gate] = w.gates.filter((g) => g.exit);
     put(w.ships[i], gate.x, gate.y);
     w.step([]);
   }
-  assert.ok(w.ships[i].left);
+  assert.ok(w.ships[i].flewOff);
 }
 
 test('whoever reaches the way out has won, with the crew it has', () => {

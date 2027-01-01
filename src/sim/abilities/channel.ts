@@ -114,7 +114,7 @@ function tractor(world: World, s: Ship, ab: ChannelAbility): void {
 /**
  * A light wall (channel with trail {duration, damage}): while held, the ship
  * lays a glowing wall behind it. Enemy ships that fly through take `damage`,
- * enemy shots and drones that hit it are destroyed, and that stretch of wall
+ * enemy projectiles and drones that hit it are destroyed, and that stretch of wall
  * goes with them.
  */
 export function layWall(world: World, s: Ship, ab: ChannelAbility): void {

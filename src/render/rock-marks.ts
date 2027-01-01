@@ -142,12 +142,12 @@ export function markSpot(
 ): MarkSpot | null {
   const spots = onScreen(arena, view, one, width, height),
     [rock] = spots,
-    r = (one.rock.r * height) / view.h;
+    r = (one.asteroid.r * height) / view.h;
   if (!inWindow(rock, width, height, -r))
     return whereItComesIn(spots, (spot) => inWindow(spot, width, height, EDGE) && !inTheWay(spot, taken));
   const found = SIDES.map((to) => besideRock(rock, r + ABOVE, to, width, height, [...taken, ...others])),
-    side = nearestSide(found, sides.get(one.rock)),
+    side = nearestSide(found, sides.get(one.asteroid)),
     { x, y } = found[side] ?? { x: rock.x, y: rock.y - r - ABOVE };
-  sides.set(one.rock, side);
+  sides.set(one.asteroid, side);
   return { x: clamp(x, EDGE, width - EDGE), y: clamp(y, EDGE, height - EDGE), way: null };
 }

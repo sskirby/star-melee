@@ -446,7 +446,7 @@ export class Sound {
 
   /** Louder the harder things hit; rock-on-rock clacks are quieter still. */
   private hearBump(ev: EventOf<'bump'>): void {
-    const k = rampUp(ev.speed ?? 0, this.cfg.bumpMaxVolumeSpeed) * (ev.rocks ? 0.4 : 1);
+    const k = rampUp(ev.speed ?? 0, this.cfg.bumpMaxVolumeSpeed) * (ev.asteroids ? 0.4 : 1);
     if (k > 0.05) this.play(this.cfg.events.bump, ev.x, { intensity: k });
   }
 

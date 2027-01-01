@@ -26,7 +26,7 @@ const WALL_HIT_EVERY = 0.4;
 export function collideWalls(world: World): void {
   for (const w of world.walls) {
     if (w.alive) breakOnShip(world, w);
-    if (w.alive) breakOnShot(world, w);
+    if (w.alive) breakOnProjectile(world, w);
     if (w.alive) breakOnDrone(world, w);
     if (w.alive) breakOnStructure(world, w);
   }
@@ -46,7 +46,7 @@ function breakOnShip(world: World, w: Wall): void {
   }
 }
 
-function breakOnShot(world: World, w: Wall): void {
+function breakOnProjectile(world: World, w: Wall): void {
   for (const p of world.projectiles) {
     if (!isLoose(p) || p.owner.side === w.owner.side || wallDist(world, w, p) > p.r + 2) continue;
     w.alive = false;

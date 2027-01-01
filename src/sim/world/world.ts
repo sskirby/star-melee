@@ -11,7 +11,7 @@ import type { Rng } from '../../maths/util.ts';
 import { Arena } from '../space/arena.ts';
 import { kick, limitSpeed, pullPerDistance } from '../space/motion.ts';
 import type { Moving, Point } from '../space/motion.ts';
-import { huntersOf, isBehindEscorts, isExposed, isSolidRock, paceOf, structures } from './bodies.ts';
+import { huntersOf, isBehindEscorts, isExposed, isSolidAsteroid, paceOf, structures } from './bodies.ts';
 import type {
   Asteroid,
   CentralBody,
@@ -21,7 +21,7 @@ import type {
   Hazard,
   HitBy,
   HitRecord,
-  Hulk,
+  Wreck,
   Mine,
   Part,
   Platform,
@@ -90,7 +90,7 @@ export interface WorldOptions {
   ambush?: AmbushPlan;
   /** A wreck to tow through a gate of one's own, or that only one side is after, before it falls (default: none). */
   tug?: TugPlan;
-  /** A ship to protect from rocks for as long as its side has to last (`holdOut`, to the end). If it is lost, so is the fight (default: none). */
+  /** A ship to protect from asteroids for as long as its side has to last (`holdOut`, to the end). If it is lost, so is the fight (default: none). */
   ward?: WardPlan;
   /** A side may leave the fight, through a gate like this (default: nobody can). */
   wayOut?: WayOutConfig;
@@ -197,7 +197,7 @@ export abstract class World {
   convoys: Convoy[] = [];
   transports: Transport[] = [];
   /** The wreck to tow away, and the side that has: -1 if it fell. */
-  hulks: Hulk[] = [];
+  wrecks: Wreck[] = [];
   wards: Ward[] = [];
   /** Where that ship was, once it is destroyed or has jumped away. */
   wardGone: (Point & { id: number; r: number }) | null = null;
@@ -207,7 +207,7 @@ export abstract class World {
   /** The parts of the Dominion's flagship that haven't been shot off. */
   parts: Part[] = [];
   asteroidRespawnTimers: number[] = [];
-  /** Where the players' cameras are looking, followed here so shower rocks leave only out of sight (src/sim/world/framing.ts). */
+  /** Where the players' cameras are looking, followed here so shower asteroids leave only out of sight (src/sim/world/framing.ts). */
   sight!: Sight;
   over = false;
   /** The side that won (its player's index, when everyone fights for themselves), or -1 for a draw. Whoever wants players asks `winners`. */
@@ -226,7 +226,7 @@ export abstract class World {
   energyUsed: number[] = [];
   /** How many saved worlds have replaced this one (loadWorld): after each, an id may belong to something else. */
   loads = 0;
-  /** What waits until every ship has done the same part of its turn, while they take them (takeTurns), and then until every zone has burnt, every shot has moved, every drone has, and every shot has hit (together). Null at any other time, when it happens at once. */
+  /** What waits until every ship has done the same part of its turn, while they take them (takeTurns), and then until every zone has burnt, every projectile has moved, every drone has, and every projectile has hit (together). Null at any other time, when it happens at once. */
   turns: Turns | null = null;
   /** This world is only a guess at what comes next (src/online/foresight.ts): a ship without crew left flies on, until the host says it is lost. */
   spares = false;
@@ -309,7 +309,7 @@ export abstract class World {
 
   /** The asteroids that can be hit and bumped into. */
   solidAsteroids(): Asteroid[] {
-    return this.asteroids.filter(isSolidRock);
+    return this.asteroids.filter(isSolidAsteroid);
   }
 
   /** What everything crashes into and nothing goes through: the central body, and the black holes that singularity charges open. */
@@ -391,7 +391,7 @@ export abstract class World {
     dt *= paceOf(this, e);
     if (gravity) this.applyGravity(e, dt);
     const top = this.game.physics.absoluteMaxSpeed;
-    limitSpeed(e, 'speed' in e && typeof e.speed === 'number' ? Math.max(top, e.speed) : top); // (a shot made to fly faster than that does)
+    limitSpeed(e, 'speed' in e && typeof e.speed === 'number' ? Math.max(top, e.speed) : top); // (a projectile made to fly faster than that does)
     this.arena.shift(e, e.vx * dt, e.vy * dt);
   }
 

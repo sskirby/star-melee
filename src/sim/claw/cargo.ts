@@ -1,4 +1,4 @@
-// What a claw carries home. Rocks hang on to it, and those that last all the turns of its whirl are crushed at the hull for energy, unless
+// What a claw carries home. Asteroids hang on to it, and those that last all the turns of its whirl are crushed at the hull for energy, unless
 // the pilot presses the key again first: then they fly off the way they were going. A power-up is the ship's as soon as the claw is back.
 
 import type { ProjectileAbility } from '../../config/types.ts';
@@ -12,7 +12,7 @@ import type { Asteroid, PowerUp, Projectile, Ship } from '../world/entities.ts';
 import { afterTurns } from '../world/turns.ts';
 import type { World } from '../world/world.ts';
 import { destroyAsteroid } from '../asteroid/breaking.ts';
-import { shotBy } from '../projectile/hits.ts';
+import { hitByProjectile } from '../projectile/hits.ts';
 import { destroyDrone } from '../drone/drone.ts';
 import { take } from '../hazards/power-up.ts';
 
@@ -64,7 +64,7 @@ export function carry(world: World, p: Projectile, c: Cargo): void {
 export const isHome = (world: World, p: Projectile, c: Cargo): boolean =>
   !!p.returning && !p.grip && !p.whirl && (p.spun || !p.tether!.spin) && world.arena.touching(c, p.owner);
 
-/** Its claw is gone: a rock flies on as it was going, and a power-up circles again. */
+/** Its claw is gone: an asteroid flies on as it was going, and a power-up circles again. */
 export function dropCargo(world: World, c: Cargo): void {
   c.held = undefined;
   if (c.kind === 'powerUp') Object.assign(c, orbitVelocity(world, c));
@@ -78,7 +78,7 @@ export function whirling(world: World, p: Projectile, at: Point): { vx: number; 
 }
 
 /**
- * A claw destroys the enemy shots (but another claw) and drones that it touches, all the time it is out but for when it holds a ship, and flies on.
+ * A claw destroys the enemy projectiles (but another claw) and drones that it touches, all the time it is out but for when it holds a ship, and flies on.
  * A bomb doesn't go off, or it would take the claw with it. A drone that is latched on to a ship it leaves alone.
  */
 export function smash(world: World, p: Projectile): void {
@@ -88,14 +88,14 @@ export function smash(world: World, p: Projectile): void {
     if (!isLoose(q) || q.tether || q.owner.side === side || !arena.touching(p, q)) continue;
     q.alive = false;
     world.turns?.destroyed.add(q);
-    world.emit({ type: 'impact', x: q.x, y: q.y, color: q.color, by: shotBy(p) });
+    world.emit({ type: 'impact', x: q.x, y: q.y, color: q.color, by: hitByProjectile(p) });
   }
   for (const d of world.drones)
     if (isExposed(d) && d.owner.side !== side && arena.touching(p, d)) destroyDrone(world, d, true);
 }
 
 export function hangOn(world: World, p: Projectile, c: Cargo): void {
-  if (c.kind === 'asteroid') world.emit({ type: 'impact', x: p.x, y: p.y, color: p.color, by: shotBy(p) });
+  if (c.kind === 'asteroid') world.emit({ type: 'impact', x: p.x, y: p.y, color: p.color, by: hitByProjectile(p) });
   const dx = world.arena.dx(p, c),
     dy = world.arena.dy(p, c),
     ahead = cos(p.angle),
@@ -111,7 +111,7 @@ export function hangOn(world: World, p: Projectile, c: Cargo): void {
   c.vy = p.vy;
 }
 
-/** Its cargo is at the ship: that crushes a rock for energy, and a power-up is the ship's. */
+/** Its cargo is at the ship: that crushes an asteroid for energy, and a power-up is the ship's. */
 export function bringIn(world: World, p: Projectile, c: Cargo): void {
   const s = p.owner;
   if (c.kind === 'powerUp') {
@@ -135,27 +135,27 @@ export function bringIn(world: World, p: Projectile, c: Cargo): void {
   destroyAsteroid(world, c, false);
 }
 
-/** The rocks that a ship's claw whirls round it, which it can let fly. */
-export function whirledRocks(world: World, s: Ship, ab: ProjectileAbility): Asteroid[] {
+/** The asteroids that a ship's claw whirls round it, which it can let fly. */
+export function whirledAsteroids(world: World, s: Ship, ab: ProjectileAbility): Asteroid[] {
   const claws = world.projectiles.filter((p) => p.alive && p.whirl && isOwn(p, s, ab)).map((p) => p.id);
   return claws.length ? world.asteroids.filter((a) => a.alive && a.held && claws.includes(a.held.by)) : [];
 }
 
-/** The share of their speed that rocks keep when they are let go: no loose thing passes the top speed, and all slow down alike, so that none runs into the next. */
-export function letGoShare(world: World, rocks: Asteroid[]): number {
-  return Math.min(1, world.game.physics.absoluteMaxSpeed / Math.max(...rocks.map(speedOf), 1));
+/** The share of their speed that asteroids keep when they are let go: no loose thing passes the top speed, and all slow down alike, so that none runs into the next. */
+export function letGoShare(world: World, asteroids: Asteroid[]): number {
+  return Math.min(1, world.game.physics.absoluteMaxSpeed / Math.max(...asteroids.map(speedOf), 1));
 }
 
-/** The pilot pressed the claw's key: it lets go of the rocks it whirls, and they fly off along the circle. False if there are none. */
+/** The pilot pressed the claw's key: it lets go of the asteroids it whirls, and they fly off along the circle. False if there are none. */
 export function letFly(world: World, s: Ship, ab: ProjectileAbility): boolean {
-  const rocks = whirledRocks(world, s, ab);
+  const asteroids = whirledAsteroids(world, s, ab);
   afterTurns(world, () => {
-    const share = letGoShare(world, rocks);
-    for (const a of rocks) {
+    const share = letGoShare(world, asteroids);
+    for (const a of asteroids) {
       a.held = undefined;
       a.vx *= share;
       a.vy *= share;
     }
   });
-  return rocks.length > 0;
+  return asteroids.length > 0;
 }

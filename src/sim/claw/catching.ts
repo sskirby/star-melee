@@ -1,14 +1,14 @@
-// What a claw catches: the ships, rocks and power-ups it touches on either way. Enemy shots and drones in its way it destroys, and flies on.
+// What a claw catches: the ships, asteroids and power-ups it touches on either way. Enemy projectiles and drones in its way it destroys, and flies on.
 
 import { isLoose, isWhole, structures } from '../world/bodies.ts';
 import type { Projectile, Ship } from '../world/entities.ts';
 import type { World } from '../world/world.ts';
 import { damageShip, evades } from '../ship/hull.ts';
 import { attachTether } from '../ship/tether.ts';
-import { afflict, push, shotBy } from '../projectile/hits.ts';
+import { afflict, push, hitByProjectile } from '../projectile/hits.ts';
 import { cargoOf, everyCargo, hangOn, smash } from './cargo.ts';
 
-/** Everything the claws touch, before any shot hits anything: shots and drones they destroy, ships they hold, and all the rocks and power-ups in their way (the nearest claw's, if two touch it). */
+/** Everything the claws touch, before any projectile hits anything: projectiles and drones they destroy, ships they hold, and all the asteroids and power-ups in their way (the nearest claw's, if two touch it). */
 export function clawsCatch(world: World, ships: Ship[]): void {
   if (!world.projectiles.some((p) => p.tether)) return;
   for (const p of world.projectiles) if (p.tether && isLoose(p)) smash(world, p);
@@ -26,7 +26,7 @@ function turnBackAtSolidBodies(world: World, claws: Projectile[]): void {
   for (const p of claws) {
     if (p.returning || world.clearOfSolidBodies(p, p.r)) continue;
     p.returning = true;
-    world.emit({ type: 'impact', x: p.x, y: p.y, color: p.color, by: shotBy(p) });
+    world.emit({ type: 'impact', x: p.x, y: p.y, color: p.color, by: hitByProjectile(p) });
   }
 }
 
@@ -38,11 +38,11 @@ function turnBackAtStructures(world: World, claws: Projectile[]): void {
       : structures(world).find((d) => d.alive && d.side !== p.owner.side && world.arena.touching(p, d));
     if (!at) continue;
     p.returning = true;
-    world.damage(at, p.damage, p.x, p.y, p.owner, shotBy(p));
+    world.damage(at, p.damage, p.x, p.y, p.owner, hitByProjectile(p));
   }
 }
 
-/** Each rock and power-up that claws touch hangs on to the nearest of them. */
+/** Each asteroid and power-up that claws touch hangs on to the nearest of them. */
 function grabCargo(world: World, claws: Projectile[]): void {
   const { arena } = world;
   for (const c of everyCargo(world)) {
@@ -62,7 +62,7 @@ function catchShip(world: World, p: Projectile, ships: Ship[]): void {
     p.hits!.add(s.id); // once it has let go of a ship (or missed it), it doesn't catch that one again
     if (evades(world, s, p.x, p.y)) continue;
     push(p, s);
-    damageShip(world, s, p.damage, p.x, p.y, null, shotBy(p), false, p.owner);
+    damageShip(world, s, p.damage, p.x, p.y, null, hitByProjectile(p), false, p.owner);
     afflict(world, p, s);
     p.returning = true;
     if (s.crew > 0 && p.owner.alive && !p.owner.tether) {

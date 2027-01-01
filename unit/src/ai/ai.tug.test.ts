@@ -26,7 +26,7 @@ function tenFights() {
     let first = 0;
     while (!w.over && w.time < 90) {
       w.step(pilots.map((p) => p.update()));
-      if (w.hulks[0]?.by && !first) first = w.time;
+      if (w.wrecks[0]?.by && !first) first = w.time;
     }
     hooks.push(first);
     if (w.towedBy !== null) by[w.towedBy]++;
@@ -91,8 +91,8 @@ function towsHomeRound(cfg: ShipConfig, up: number): number | null {
     pilot = new AIPilot(w, s, 'normal'),
     body = w.centralBody;
   const side = Math.sign(w.arena.dx(goalOf(w, 0)!, body));
-  put(w.hulk, side * (body.r + 500), up);
-  put(s, w.hulk.x + side * 100, w.hulk.y);
+  put(w.wreck, side * (body.r + 500), up);
+  put(s, w.wreck.x + side * 100, w.wreck.y);
   for (let i = 0; !w.over && i < 90 / w.dt; i++) w.step([pilot.update()]);
   return w.towedBy;
 }
@@ -121,9 +121,9 @@ function towedPastTheirGate(side: number, y: number, [vx, vy]: [number, number])
     bad = goalOf(w, 1 - side)!,
     out = Math.sign(w.arena.dx(w.centralBody, bad));
   for (const one of w.ships) w.arena.place(one, 0, 1200);
-  w.arena.place(w.hulk, bad.x - out * 700, y);
-  w.arena.place(s, w.hulk.x - out * 90, y);
-  for (const one of [w.hulk, s]) Object.assign(one, { vx: out * vx, vy });
+  w.arena.place(w.wreck, bad.x - out * 700, y);
+  w.arena.place(s, w.wreck.x - out * 90, y);
+  for (const one of [w.wreck, s]) Object.assign(one, { vx: out * vx, vy });
   towAlone(w, pilot, () => w.over || w.time >= 90);
   return w.towedBy;
 }
@@ -150,9 +150,9 @@ function secondsHome(side: number, [out, y]: [number, number], speed = 0): numbe
     g = goalOf(w, side)!,
     way = Math.sign(w.arena.dx(w.centralBody, g));
   for (const one of w.ships) w.arena.place(one, 0, 1250);
-  w.arena.place(w.hulk, g.x + way * out, y);
-  w.arena.place(s, w.hulk.x + way * 90, y);
-  for (const one of [w.hulk, s]) Object.assign(one, { vx: way * speed, vy: 0 });
+  w.arena.place(w.wreck, g.x + way * out, y);
+  w.arena.place(s, w.wreck.x + way * 90, y);
+  for (const one of [w.wreck, s]) Object.assign(one, { vx: way * speed, vy: 0 });
   towAlone(w, pilot, () => w.towedBy !== null || w.time >= 60);
   assert.equal(w.towedBy, 0);
   return w.time;
@@ -190,7 +190,7 @@ test('a computer brings the wreck straight home from close to the gate of the ot
 /** A computer of ours on an orbit round the central body, with the wreck on its line on a like one, further out. */
 function towingOnAnOrbit() {
   const w = battle({ falls: true, rules: calm }),
-    { hulk: h, centralBody: body, arena } = w,
+    { wreck: h, centralBody: body, arena } = w,
     [s] = w.ships,
     pilot = new AIPilot(w, s, 'normal');
   arena.place(s, body.r + 300, 0);
@@ -230,7 +230,7 @@ test('a computer foresees that it has less of a push with the wreck behind it', 
 /** The wreck is free, with one of ours 500 behind it on its orbit and the other 900 behind. */
 function nearAndFar() {
   const w = battle({ rules: calm }),
-    { hulk: h } = w,
+    { wreck: h } = w,
     [near, far] = w.ships;
   w.arena.place(near, h.x - Math.sign(h.vx) * 500, h.y);
   w.arena.place(far, h.x - Math.sign(h.vx) * 900, h.y);
@@ -252,7 +252,7 @@ test('a computer meets the wreck further on along its orbit', () => {
 /** The wreck is free. A person on our side is this far from it, at rest, and the computer is twice as far. */
 function partnerNearer(gap: number) {
   const w = battle({ rules: calm, people: [0] }),
-    { hulk: h } = w,
+    { wreck: h } = w,
     [partner, s] = w.ships,
     side = -Math.sign(h.vx);
   w.arena.placeFrom(partner, h, fromDegrees(90 + side * 30), gap);

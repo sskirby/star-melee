@@ -14,7 +14,7 @@ import { arcs } from './arcs.ts';
 import { beamHits, fromNose, sideOf, touches } from './beam.ts';
 import type { BeamHit, BeamTarget } from './beam.ts';
 
-/** Would a chain beam, fired now this way and `width` wide, arc on to `target` from whatever it hits first? It passes the shots that the beams it goes with have `hit`, and ends on an asteroid that they have. */
+/** Would a chain beam, fired now this way and `width` wide, arc on to `target` from whatever it hits first? It passes the projectiles that the beams it goes with have `hit`, and ends on an asteroid that they have. */
 export function arcsOnTo(
   world: World,
   s: Ship,
@@ -81,8 +81,8 @@ export function inRange(world: World, s: Ship, t: Target | null, range: number):
 }
 
 /**
- * What an auto-aimed laser fires at: the nearest enemy shot, else the nearest drone, else the nearest ship, else the nearest platform.
- * One with a beam for every shot (everyShot) fires at all the shots in range, nearest first. One with a beam for every asteroid
+ * What an auto-aimed laser fires at: the nearest enemy projectile, else the nearest drone, else the nearest ship, else the nearest platform.
+ * One with a beam for every projectile (everyShot) fires at all the projectiles in range, nearest first. One with a beam for every asteroid
  * (everyAsteroid) fires at those as well, last (the computer pilot counts on that), but not at what a claw of its own side holds or one that a solid body would stop its beam short of.
  */
 export function autoTargets(world: World, s: Ship, ab: BeamAbility): (Projectile | Target | Asteroid)[] {
@@ -95,14 +95,19 @@ export function autoTargets(world: World, s: Ship, ab: BeamAbility): (Projectile
     }
     return found.sort((a, b) => a.d - b.d).map(({ t }) => t);
   };
-  const shots = inReach(world.projectiles.filter(isLoose));
-  const rocks = ab.everyAsteroid
+  const projectiles = inReach(world.projectiles.filter(isLoose));
+  const asteroids = ab.everyAsteroid
     ? inReach(world.solidAsteroids()).filter((a) => !stopsOnSolidBody(world, s, a, ab.range, world.arena.bearing(s, a)))
     : [];
-  if (ab.everyShot && shots.length) return [...shots, ...rocks];
-  for (const list of [shots, inReach(world.drones.filter(isExposed)), inReach(world.ships), inReach(structures(world))])
-    if (list.length) return [list[0], ...rocks];
-  return rocks;
+  if (ab.everyShot && projectiles.length) return [...projectiles, ...asteroids];
+  for (const list of [
+    projectiles,
+    inReach(world.drones.filter(isExposed)),
+    inReach(world.ships),
+    inReach(structures(world)),
+  ])
+    if (list.length) return [list[0], ...asteroids];
+  return asteroids;
 }
 
 /** A held beam that burns is drawn as this unless its `look` says otherwise, so it hits as wide as one. */

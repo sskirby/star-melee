@@ -129,16 +129,16 @@ export function speedToward(vx: number, vy: number, dx: number, dy: number, dist
 }
 
 /**
- * Which way to shoot from something moving at (vx, vy), whose shots leave at `speed` on top of that, so that
- * the shot flies along (dx, dy): into the drift, by just enough to cancel it. Moving sideways faster than
- * the shot leaves, it can't be cancelled, and this is square on against it.
+ * Which way to shoot from something moving at (vx, vy), whose projectiles leave at `speed` on top of that, so that
+ * the projectile flies along (dx, dy): into the drift, by just enough to cancel it. Moving sideways faster than
+ * the projectile leaves, it can't be cancelled, and this is square on against it.
  */
 export function aimAgainstDrift(dx: number, dy: number, vx: number, vy: number, speed: number): Radians {
   const distance = hypot(dx, dy);
   if (distance === 0) return angleOf(dx, dy);
   const nx = dx / distance,
     ny = dy / distance;
-  const across = clamp((vx * ny - vy * nx) / speed, -1, 1); // the part of the shot's own speed spent on it, to the left
+  const across = clamp((vx * ny - vy * nx) / speed, -1, 1); // the part of the projectile's own speed spent on it, to the left
   const along = Math.sqrt(1 - across * across);
   return angleOf(nx * along - ny * across, ny * along + nx * across);
 }
@@ -158,7 +158,7 @@ export function timeOfClosestApproach(dx: number, dy: number, rvx: number, rvy: 
 /**
  * Seconds until something that leaves now, straight and at `speed`, can meet a target that keeps going straight:
  * (dx, dy) is the arrow to it now and (rvx, rvy) its velocity, less what the thing that leaves already has of its own.
- * It starts `ahead` of us on its way, as a shot does from a muzzle. For a target that is never caught, the time to where it is now.
+ * It starts `ahead` of us on its way, as a projectile does from a muzzle. For a target that is never caught, the time to where it is now.
  */
 export function timeToMeet(dx: number, dy: number, rvx: number, rvy: number, speed: number, ahead = 0): number {
   const c = dx * dx + dy * dy - ahead * ahead;

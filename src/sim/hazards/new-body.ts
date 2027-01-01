@@ -2,7 +2,7 @@
 // A moment after the loss the old one starts to turn into the new: its size and its pull go from the one's to the other's little by
 // little, so that orbits bend and nothing jumps. The old one's flares or jets stop as it starts, and its mines and platforms dive into it.
 // Halfway, those of the new one are launched from its surface (src/sim/hazards/launch.ts), and its flares or jets come once it is whole. The asteroids
-// bend from a belt into a shower, or back, if that is what the new one has (src/sim/asteroid/bend.ts). Everything else stays: ships, shots and the sky.
+// bend from a belt into a shower, or back, if that is what the new one has (src/sim/asteroid/bend.ts). Everything else stays: ships, projectiles and the sky.
 // Which body comes next hangs only on the fight's seed and how many have come before, so everyone who plays or replays it sees the same.
 // How long it takes is in game.json (centralBody.change). How it looks: src/render/views/central-body.ts.
 
@@ -53,7 +53,7 @@ function changeBody(world: World): void {
   if (c.since >= seconds) finishChange(world);
 }
 
-/** The old body begins to go: its hazards stop, its mines and platforms dive into it, and the rocks bend to the new one's ways. */
+/** The old body begins to go: its hazards stop, its mines and platforms dive into it, and the asteroids bend to the new one's ways. */
 function startChange(world: World, c: BodyChange): void {
   c.started = true;
   world.theme = { ...world.theme, centralBody: c.to };
@@ -82,7 +82,7 @@ function finishChange(world: World): void {
   if (hazard) world.add(world.hazards, hazard);
 }
 
-/** Power-ups and the rocks of a belt go round as fast as the pull of the moment asks for, or they would fall onto a heavier body and fly away from a lighter one. */
+/** Power-ups and the asteroids of a belt go round as fast as the pull of the moment asks for, or they would fall onto a heavier body and fly away from a lighter one. */
 function keepOrbits(world: World, was: number): void {
   const { arena, centralBody: body } = world,
     faster = Math.sqrt(world.GM / was);

@@ -1,4 +1,4 @@
-// Pulses round the ship: they push, hurt, sweep away shots and drones, or subvert them.
+// Pulses round the ship: they push, hurt, sweep away projectiles and drones, or subvert them.
 
 import type { AreaAbility } from '../../config/types.ts';
 import { HALF_TURN, turned } from '../../maths/angles.ts';
@@ -15,7 +15,7 @@ import { throwKnives } from './projectile.ts';
 /** A pulse all round the ship. It catches what was launched or burst as it went off too, and does what it does once every ship has attacked. */
 export function pulse(world: World, s: Ship, ab: AreaAbility): void {
   world.emit({ type: 'pulse', x: s.x, y: s.y, radius: ab.radius, color: ab.color, look: pulseLook(ab) });
-  // (By the second round, shots let go to burst have burst.)
+  // (By the second round, projectiles let go to burst have burst.)
   afterTurns(world, () => sweepAway(world, s, ab), 2);
   if (ab.throwsKnives) throwKnives(world, s);
 }
@@ -38,13 +38,13 @@ function sweepAway(world: World, s: Ship, ab: AreaAbility): void {
     if (t.alive && t.side !== s.side && shove(world, s, t, ab)) applyStatus(world, t, ab.status, ab.color);
   for (const a of world.solidAsteroids()) shove(world, s, a, ab, 0.5);
   const drones = world.drones.filter((d) => isExposed(d) && d.owner.side !== s.side),
-    shots = world.projectiles.filter((p) => isLoose(p) && p.owner.side !== s.side);
+    projectiles = world.projectiles.filter((p) => isLoose(p) && p.owner.side !== s.side);
   if (ab.subvert) {
-    subvertCaught(world, s, drones, shots, ab);
+    subvertCaught(world, s, drones, projectiles, ab);
     return;
   }
   for (const d of drones) shove(world, s, d, ab);
-  for (const p of shots) {
+  for (const p of projectiles) {
     if (!isWithin(world, s, p, ab.radius)) continue;
     if (ab.destroysEnergyProjectiles && !p.gravity) {
       p.alive = false;
@@ -63,18 +63,18 @@ function shove(world: World, s: Ship, e: Body, ab: AreaAbility, k = 1): boolean 
   return true;
 }
 
-/** An effector subverts the drones and shots it reaches, which go for a ship as it flies on from this step, pushed and all. (Two effectors subvert each other's.) */
-function subvertCaught(world: World, s: Ship, drones: Drone[], shots: Projectile[], ab: AreaAbility): void {
+/** An effector subverts the drones and projectiles it reaches, which go for a ship as it flies on from this step, pushed and all. (Two effectors subvert each other's.) */
+function subvertCaught(world: World, s: Ship, drones: Drone[], projectiles: Projectile[], ab: AreaAbility): void {
   const reaches = (e: Body) => isWithin(world, s, e, ab.radius);
-  const caught = { drones: drones.filter(reaches), shots: shots.filter(reaches) };
+  const caught = { drones: drones.filter(reaches), projectiles: projectiles.filter(reaches) };
   afterTurns(world, () => {
     for (const d of caught.drones) if (d.alive) subvertDrone(world, s, d, ab);
-    for (const p of caught.shots) if (isLoose(p) && !p.tether) subvertShot(world, s, p, ab);
+    for (const p of caught.projectiles) if (isLoose(p) && !p.tether) subvertProjectile(world, s, p, ab);
   });
 }
 
-/** Effector: an enemy shot (but a claw, which is on its ship's chain) changes sides and turns on its maker, or just turns back if its maker is cloaked. */
-export function subvertShot(world: World, s: Ship, p: Projectile, ab: AreaAbility): void {
+/** Effector: an enemy projectile (but a claw, which is on its ship's chain) changes sides and turns on its maker, or just turns back if its maker is cloaked. */
+export function subvertProjectile(world: World, s: Ship, p: Projectile, ab: AreaAbility): void {
   p.launcher ??= p.owner;
   p.owner = s;
   p.noFriendly = true;
@@ -89,7 +89,7 @@ export function subvertShot(world: World, s: Ship, p: Projectile, ab: AreaAbilit
   world.emit({ type: 'subvert', x: p.x, y: p.y, color: ab.color });
 }
 
-/** A shot that `s` has subverted flies off from it at the enemy, or back the way it came if there is none to see. */
+/** A projectile that `s` has subverted flies off from it at the enemy, or back the way it came if there is none to see. */
 function sendBack(world: World, s: Ship, p: Projectile): void {
   const t = enemyToSeek(world, s, p);
   const sp = Math.max(hypot(p.vx - s.vx, p.vy - s.vy), p.speed || 0, 200);

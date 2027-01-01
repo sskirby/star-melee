@@ -2267,7 +2267,7 @@ function ShipToImprove({ g, c, s, one }: MapProps & { s: ShipConfig; one: Improv
 
 /** Did ships of our own, not of those who joined in, fly into the way out? (Not if it was `held`: then it is the ships of the others that were sent off.) */
 const ownShipsGotAway = (world: World | null | undefined): boolean =>
-  !world?.held && !!world?.ships.some((s, i) => s.side === 0 && s.left && !isGuest(world.seats[i]));
+  !world?.held && !!world?.ships.some((s, i) => s.side === 0 && s.flewOff && !isGuest(world.seats[i]));
 
 /** Whether the ship to protect is safe. Null if there was none, or it is still there but ours aren't. */
 function wardSaved(world: World | null | undefined, won: boolean): boolean | null {

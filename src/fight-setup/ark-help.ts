@@ -125,7 +125,7 @@ function callReserve(world: World): void {
 /** How many of the ark's own ships have been lost in this battle so far. */
 export function shipsDown(world: World): number {
   const own = partnersOf(world, world.ships.find((s) => s.side === ARKS)!);
-  const notLost = own.filter((s) => !s.onCall && (s.alive || s.left)).length,
+  const notLost = own.filter((s) => !s.onCall && (s.alive || s.flewOff)).length,
     // (One that has come back was lost all the same.)
     cameBack = world.risen && !own.some((s) => s.returns) ? 1 : 0;
   return 1 + lastFlown(own) - notLost + cameBack;

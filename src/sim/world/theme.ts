@@ -92,7 +92,7 @@ export function samePower(base: number, exponent: number): number {
   return Math.fround(Math.pow(base, exponent));
 }
 
-/** A belt's farthest reach keeps at least this far from the arena's nearest edges, so a bump doesn't send a rock over the seam. */
+/** A belt's farthest reach keeps at least this far from the arena's nearest edges, so a bump doesn't send an asteroid over the seam. */
 export const BELT_EDGE_MARGIN = 100;
 
 /**
@@ -104,7 +104,7 @@ const swing = (f: number): number => (f * f >= 2 ? Infinity : (f * f) / (2 - f *
 
 /**
  * How near and how far from the central body's centre a belt whose middle is
- * `radius` out can reach: its edges and biggest rocks, swung in or out by its
+ * `radius` out can reach: its edges and biggest asteroids, swung in or out by its
  * slowest and fastest orbits.
  */
 export function beltReachAt(game: GameConfig, radius: number): { inner: number; outer: number } {

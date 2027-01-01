@@ -555,7 +555,7 @@ async function aWreckIsClear(page: Page): Promise<void> {
     [667, 375, true],
   ]);
   await page.evaluate(() => {
-    Object.assign(window.starMelee.world!, { tug: undefined, hulks: [] });
+    Object.assign(window.starMelee.world!, { tug: undefined, wrecks: [] });
   });
 }
 

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { questsOf } from '../../src/campaign/quests.ts';
 import { Fight } from '../../src/sim/fight.ts';
-import type { Hulk } from '../../src/sim/world/entities.ts';
+import type { Wreck } from '../../src/sim/world/entities.ts';
 import { battleAt, onNewMap } from '../support/campaign-game.ts';
 import type { BareGame } from '../support/bare-game.ts';
 import { atGate } from '../../unit/src/sim/missions/tug.set-up.ts';
@@ -17,14 +17,14 @@ async function withATowJob() {
 }
 /** Put the wreck that is fought over just outside the gate of a side, on its way in. */
 function wreckAtGate(world: Fight, side: number): void {
-  const w = world as Fight & { hulk: Hulk };
-  w.hulk = w.hulks[0];
+  const w = world as Fight & { wreck: Wreck };
+  w.wreck = w.wrecks[0];
   atGate(w, side);
 }
 /** Put the wreck against the planet, where it burns up. */
 function wreckIntoThePlanet(w: Fight): void {
   const body = w.centralBody;
-  w.arena.place(w.hulks[0], body.x + body.r, body.y);
+  w.arena.place(w.wrecks[0], body.x + body.r, body.y);
 }
 /** Play on until the battle is decided, for six seconds at the most. */
 function playToTheResult(p: BareGame): void {
