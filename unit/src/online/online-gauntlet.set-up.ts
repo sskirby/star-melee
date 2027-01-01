@@ -1,9 +1,8 @@
 // Two players on a gauntlet run online, for the tests of it.
 import { afterEach, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { browser, room, shipped, Room } from './room.ts';
+import { room, shipped, Room } from './room.ts';
 import { newPage } from '../../support/fakes/page.ts';
-import type { FakeGame } from './fakes/game.ts';
 import type { OnlineGame } from '../../../src/online/online-game.ts';
 import { inALine } from '../../support/helpers.ts';
 import type { TweakFiles } from '../../../src/config/types.ts';
@@ -13,7 +12,7 @@ const CONCORD = 'concord_explorer',
 beforeEach(() => {
   newPage();
 }); // or the best runs of the test before would be there
-type AnyRoom = Room<OnlineGame & { tick(dt: number): void }, OnlineGame & { tick(dt: number): void }>;
+export type AnyRoom = Room<OnlineGame & { tick(dt: number): void }, OnlineGame & { tick(dt: number): void }>;
 
 // Runs here are a plain line of fights, unless it is tried what comes of a choice of ways: in the config of every browser ("shipped" is theirs), and in tweaks.
 inALine(shipped);
@@ -72,8 +71,7 @@ export const same = (all: unknown[], what: string) => {
 };
 /** Everyone has the same run, and the same fight: a pause stops it on the same tick for all. */
 export function inStep(r: AnyRoom): void {
-  const { hostTicks } = r.host.online!;
-  hostTicks!.request = 'pause';
+  pause(r.host);
   r.runUntil(() => r.all((g) => g.online!.hostTicks!.paused).every(Boolean), 'all are paused');
   same(runs(r), 'run');
   same(
@@ -84,17 +82,11 @@ export function inStep(r: AnyRoom): void {
     r.all((g) => g.online!.hostTicks!.resyncs),
     r.all(() => 0),
   );
-  hostTicks!.request = 'resume';
+  resume(r.host);
   r.runUntil(() => !r.all((g) => g.online!.hostTicks!.paused).some(Boolean), 'all go on');
 }
-/** The guest is back, from a page of its own, and has what the host sent it. */
-export async function backAgain(r: Room): Promise<FakeGame> {
-  const guest = await browser();
-  r.rejoin(guest);
-  r.settleTo(() => r.host.online!.absence === null, 'the guest has the match');
-  r.settle();
-  return guest;
-}
+import { pause, resume } from './online-room.ts';
+export { backAgain } from './online-room.ts';
 
 // A test may choose which missions there are.
 const { missions } = shipped.gauntlet;

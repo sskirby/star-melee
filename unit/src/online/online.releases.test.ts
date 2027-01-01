@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { room, browser, Room } from './room.ts';
 import { PROTOCOL_VERSION, type Received } from '../../../src/online/protocol.ts';
 import type { Release } from '../../../src/browser/release.ts';
-import { TWO, assertSays, assertStarts } from './online-room.ts';
+import { TWO, assertSays, assertStarts, updatedBrowser, watchedRoom } from './online-room.ts';
 
 /** Host and guest meet afresh, one of them with this release. */
 async function metAgain(who: 'host' | 'guest', release: Release): Promise<Room> {
@@ -16,11 +16,10 @@ async function metAgain(who: 'host' | 'guest', release: Release): Promise<Room> 
   r.settle();
   return r;
 }
-/** A room that someone with this release came to watch. */
-async function watchedWith(release: Release) {
+/** A room that someone with a newer release came to watch. */
+async function watchedWithNewer() {
   const r = await room();
-  const page = await browser();
-  page.release = release;
+  const page = await updatedBrowser();
   r.watch(page);
   r.settle();
   return { r, page };
@@ -64,10 +63,8 @@ test('a host with the older copy keeps the seat for its guest through the reload
 });
 
 test('those who watched a host with the older copy are told that it has to reload, and wait for it', async () => {
-  const r = await room();
-  const watcher = await browser();
-  r.watch(watcher);
-  r.settle();
+  const r = await watchedRoom(),
+    [watcher] = r.watchers;
   hearsOfTwo(r);
   r.settle();
   assert.equal(watcher.left!.reason, 'The host has to reload the page for the latest version of the game.');
@@ -100,7 +97,7 @@ test('talk of releases from a copy like ours is only a goodbye', async () => {
 
 // (A spectator doesn't wait: nobody tells the host to reload for them, so they would join again and again.)
 test('a spectator with a newer release than the host leaves, and is told to join again once the host has reloaded', async () => {
-  const { page } = await watchedWith(TWO);
+  const { page } = await watchedWithNewer();
   assert.equal(
     page.left!.reason,
     "The host's copy of the game is older than yours. Ask them to reload the page, then join again.",
@@ -109,7 +106,7 @@ test('a spectator with a newer release than the host leaves, and is told to join
 });
 
 test('a spectator with another release than the host leaves the players as they were', async () => {
-  const { r } = await watchedWith(TWO);
+  const { r } = await watchedWithNewer();
   assert.deepEqual([r.host.online!.watcherCount, r.host.left, r.guest.left], [0, null, null]);
 });
 

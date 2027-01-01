@@ -12,6 +12,7 @@ import { damageTransport } from '../../../src/sim/convoy.ts';
 import { damageShip } from '../../../src/sim/damage.ts';
 import { goalOf } from '../../../src/sim/tug.ts';
 import { World } from '../../../src/sim/sim.ts';
+import type { Ship } from '../../../src/sim/entities.ts';
 import { towIn, burn } from './goals.set-up.ts';
 const { missions } = loadConfig(readJson),
   A = byId('iron_swarm'),
@@ -60,6 +61,12 @@ function lose(w: World, side: number): void {
     }
 }
 const end = (w: World) => run(w, w.game.match.endDelay + 0.1);
+/** The ship comes up behind the wreck, close enough to hook it. */
+function reachesWreck(w: World, ship: Ship): void {
+  const [wreck] = w.hulks;
+  w.arena.place(ship, wreck.x - 80, wreck.y);
+  run(w, 0.02);
+}
 
 // ---------------------------------------------------------------- a tug of war for several wrecks
 
@@ -91,8 +98,7 @@ for (const side of [0, 1])
 test('the ship that towed a wreck in turns as fast as ever again', () => {
   const w = fight(TUG),
     [a] = w.ships;
-  w.arena.place(a, w.hulks[0].x - 80, w.hulks[0].y);
-  run(w, 0.02);
+  reachesWreck(w, a);
   assert.ok(a.towing);
   towIn(w, 0);
   assert.equal(a.towing, undefined);
@@ -103,8 +109,7 @@ test('the ship that tows a wreck through its gate turns as fast as ever again', 
     [a] = w.ships,
     [wreck] = w.hulks,
     gate = goalOf(w, 0)!;
-  w.arena.place(a, wreck.x - 80, wreck.y);
-  run(w, 0.02);
+  reachesWreck(w, a);
   assert.ok(a.towing);
   w.arena.place(wreck, gate.x, gate.y);
   w.arena.place(a, gate.x - 80, gate.y);
@@ -254,8 +259,7 @@ test('only the defenders have a gate to tow a wreck to', () => {
 test('an attacker does not hook the wreck', () => {
   const w = fight(TOW),
     [a] = w.ships;
-  w.arena.place(a, w.hulks[0].x - 80, w.hulks[0].y);
-  run(w, 0.02);
+  reachesWreck(w, a);
   assert.equal(a.towing, undefined);
 });
 
@@ -323,6 +327,10 @@ for (const towed of [undefined, [7]])
 
 // ---------------------------------------------------------------- what stands over the fight
 
+/** This ship has the wreck on its hook. */
+const hasWreck = (w: World, ship: Ship) => {
+  w.hulks[0].by = ship.id;
+};
 /** What stands over it for these players, all on this side. */
 const says = (w: World, own: number | null, ...here: number[]) => goalText(w, own, here).split('\n');
 
@@ -334,7 +342,7 @@ test('the score of the tug of war stands over it', () => {
 
 test('who has the wreck is said from where each player is', () => {
   const w = fight(TUG);
-  w.hulks[0].by = w.ships[2].id;
+  hasWreck(w, w.ships[2]);
   const doing = (own: number | null, ...here: number[]) => says(w, own, ...here)[1];
   assert.equal(doing(1, 2), 'Tow it into your gate');
   assert.equal(doing(1, 3), 'Your side tows it: cover them');
@@ -367,7 +375,7 @@ for (const [who, own, free, towed] of [
   test(`${who} is told what to do about a wreck that falls`, () => {
     const w = fight(TOW),
       before = says(w, own)[1];
-    w.hulks[0].by = w.ships[2].id;
+    hasWreck(w, w.ships[2]);
     assert.deepEqual([before, says(w, own)[1]], [free, towed]);
   });
 

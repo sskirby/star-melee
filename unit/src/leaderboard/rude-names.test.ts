@@ -10,7 +10,7 @@ test('the word list has no lookbehind, which the game could not even start with 
   );
 });
 
-test('names are made fit to show, and rude ones are refused', () => {
+test('a name with nothing rude in it is shown as it is', () => {
   for (const name of [
     'Dickens',
     'Essex',
@@ -46,6 +46,9 @@ test('names are made fit to show, and rude ones are refused', () => {
     'Snigger!',
   ])
     assert.equal(nameToShow(name), name);
+});
+
+test('a rude name is refused, however it is spelled', () => {
   for (const name of [
     'FUCK',
     'fuuuck',
@@ -69,6 +72,12 @@ test('names are made fit to show, and rude ones are refused', () => {
     'sniggerfuck',
   ])
     assert.equal(nameToShow(name), null, name);
+});
+
+test('a name is shown without what is out of sight in it or breaks its line', () => {
   assert.equal(nameToShow('  a\u202eb\u200b\n c '), 'ab c');
+});
+
+test('a name with nothing to see, or that is no text, is no name', () => {
   for (const nothing of ['', ' ', '\u200b', '\u3164', undefined, 5]) assert.equal(nameToShow(nothing), null);
 });

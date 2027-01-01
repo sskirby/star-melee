@@ -9,16 +9,12 @@ import { SKILLS } from '../../../src/config/skill.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { readJson } from '../../support/helpers.ts';
 import { lose, online, atTheKraken } from './missions.set-up.ts';
+import { all, ready, playToTheEnd, nothingSaved } from './melee.set-up.ts';
 const loaded = loadConfig(readJson),
   {
     missions: { list },
   } = loaded;
 const sides = ({ seating }: MatchFlow) => seating.crowd.map((c) => c.side);
-const all = (r: Room) => r.all((g) => g);
-const ready = (r: Room) => {
-  for (const g of all(r)) g.online!.setReady();
-  r.settle();
-};
 /** Notes what each page's world is like after every step: what it was for this one at that step. */
 function hashesOf(r: Room): (g: MatchFlow, tick: number) => string | number {
   const seen = new Map(all(r).map((g) => [g as MatchFlow, new Map<number, string | number>()]));
@@ -43,10 +39,21 @@ const alike = (r: Room) => {
       [r.host.seating.sides, r.host.seating.mission, sides(r.host), r.host.seating.fleets.map((f) => f.team)],
     );
 };
-
-/** These browsers were never here before. */
-function nothingSaved(): void {
-  globalThis.localStorage = { getItem: () => null, setItem() {} } as unknown as Storage;
+/** The first two seats end up on one side, whatever sides they were put on. */
+function teamUpTheFirstTwo(r: Room): void {
+  const together = () => r.host.seating.crowd[1].side === r.host.seating.crowd[0].side;
+  if (!together()) r.host.seating.switchSide(2);
+  if (!together()) r.guest.seating.switchSide(1);
+  r.settle();
+}
+/** The keys that the guest hears for seat `seat` over this many frames. */
+function keysHeard(r: Room, seat: number, frames: number): Set<number> {
+  const heard = new Set<number>();
+  for (let i = 0; i < frames; i++) {
+    r.run(1);
+    for (const bits of r.guest.online!.hostTicks!.inputs[seat].values()) heard.add(bits);
+  }
+  return heard;
 }
 
 test('online everyone follows a host who never picked a mission', async () => {
@@ -94,16 +101,14 @@ test('online two teams are as they were, also after a mission', async () => {
   for (const _ of [1, 2]) r.host.online!.melee!.addComputer();
   r.settle();
   r.host.seating.setSides('teams');
-  if (r.host.seating.crowd[1].side !== r.host.seating.crowd[0].side) r.host.seating.switchSide(2);
-  if (r.host.seating.crowd[1].side !== r.host.seating.crowd[0].side) r.guest.seating.switchSide(1);
-  r.settle();
+  teamUpTheFirstTwo(r);
   const before = sides(r.host);
   r.host.seating.setSides('pve');
   r.host.seating.setMission({ id: 'kraken' });
   r.settle();
   ready(r);
   lose(r.host.world!, THEIRS);
-  for (let i = 0; i < 1000 && r.host.state !== 'over'; i++) r.run(1);
+  r.runUntil(() => r.host.state === 'over', "the host's match is over");
   r.host.showMenu();
   r.host.seating.setSides('teams');
   assert.deepEqual(sides(r.host), before);
@@ -163,11 +168,7 @@ for (const { id } of shipped.missions.list) {
 
 test("online the host's computer flies the enemies", async () => {
   const r = await atTheKraken(),
-    pressed = new Set<number>();
-  for (let i = 0; i < 120; i++) {
-    r.run(1);
-    for (const keys of r.guest.online!.hostTicks!.inputs[2].values()) pressed.add(keys);
-  }
+    pressed = keysHeard(r, 2, 120);
   assert.ok(pressed.size > 1, `keys ${[...pressed]}`);
 });
 
@@ -187,7 +188,7 @@ test('online another mission is no rematch', async () => {
   const r = await atTheKraken();
   lose(r.host.world!, THEIRS);
   lose(r.guest.world!, THEIRS);
-  for (let i = 0; i < 1000 && all(r).some((g) => g.state !== 'over'); i++) r.run(1);
+  playToTheEnd(r);
   assert.equal(r.host.online!.sameAgain, true);
   r.host.seating.mission = { id: 'storm', level: 'normal' };
   assert.equal(r.host.online!.sameAgain, false);
@@ -248,40 +249,19 @@ test('online a mission that was won is so for everyone, and they can go again', 
   ready(r);
   r.run(20);
   lose(r.host.world!, THEIRS);
-  for (let i = 0; i < 1000 && all(r).some((g) => g.state !== 'over'); i++) r.run(1);
+  playToTheEnd(r);
   for (const g of all(r)) assert.equal(isDone(g.world!), true);
   ready(r);
   r.run(10);
   for (const g of all(r)) assert.deepEqual([g.state, g.melee.mission?.id], ['playing', 'kraken']);
 });
 
-for (const [name, id, state] of [
-  ['a guest flies the mission that the host starts', 'kraken', 'playing'],
-  ["a guest stays out of a mission that there isn't", 'x', 'menu'],
-]) {
-  test(`online ${name}`, async () => {
-    const r = await online(2);
-    r.guest.online!.receive({
-      type: 'match',
-      start: { ...startOf(r), mission: { id, level: 'easy' } },
-      duels: [],
-      n: 0,
-      p: false,
-      by: -1,
-      goes: 0,
-      ended: false,
-      round: 1,
-      tally: [0],
-      you: 1,
-    } as never);
-    assert.equal(r.guest.state, state);
-  });
-}
-function startOf(r: Room) {
+/** The guest hears the host say that a melee with this mission has begun. */
+function guestHearsOfMatch(r: Room, mission: string): void {
   const { pilotInfo } = r.host.online!.melee!,
     [{ team }] = r.host.seating.fleets,
     { net } = r.host.config;
-  return {
+  const start = {
     seed: 1,
     mode: 'melee',
     ships: team.slice(0, 2),
@@ -292,5 +272,30 @@ function startOf(r: Room) {
     hashEvery: 60,
     countdown: 0,
     pilots: pilotInfo,
+    mission: { id: mission, level: 'easy' },
   };
+  r.guest.online!.receive({
+    type: 'match',
+    start,
+    duels: [],
+    n: 0,
+    p: false,
+    by: -1,
+    goes: 0,
+    ended: false,
+    round: 1,
+    tally: [0],
+    you: 1,
+  } as never);
+}
+
+for (const [name, id, state] of [
+  ['a guest flies the mission that the host starts', 'kraken', 'playing'],
+  ["a guest stays out of a mission that there isn't", 'x', 'menu'],
+]) {
+  test(`online ${name}`, async () => {
+    const r = await online(2);
+    guestHearsOfMatch(r, id);
+    assert.equal(r.guest.state, state);
+  });
 }

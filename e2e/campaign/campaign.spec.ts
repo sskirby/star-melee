@@ -1,5 +1,5 @@
 // The campaign's screens in a browser: the map that is drawn, its buttons, clicks and layout. (The flow and the words:
-// integration/campaign/; its rules: unit/src/campaign/campaign.test.ts.)
+// integration/campaign/; its rules: unit/src/campaign/.)
 import {
   test,
   expect,

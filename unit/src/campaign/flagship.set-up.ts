@@ -8,6 +8,7 @@ import { byId } from '../sim/arena.ts';
 import { worldOf } from './campaign-player.ts';
 import { readJson } from '../../support/helpers.ts';
 import { wellEquipped } from './equipped.ts';
+import { arkAt } from './ark.set-up.ts';
 
 const loaded = loadConfig(readJson),
   {
@@ -20,7 +21,7 @@ const loaded = loadConfig(readJson),
 /** The campaign's last battle, one step in. */
 export function lastFight() {
   const c = wellEquipped(Campaign.start(campaign, ships, 3, upgrades));
-  c.state.ark = { ...c.state.flagship };
+  arkAt(c, c.state.flagship);
   assert.ok(c.attackFlagship());
   const w = worldOf(game, c.battle!);
   w.step([{}]);
@@ -36,7 +37,7 @@ export function lastBattle(held: string[], fleet = 3) {
     id: 'concord_explorer',
     crew: byId('concord_explorer').crew,
   }));
-  c.state.ark = { ...c.state.flagship };
+  arkAt(c, c.state.flagship);
   return c;
 }
 export const told = (c: Campaign) => hexInfo(c, c.state.flagship, (id) => ships.find((s) => s.id === id));

@@ -5,6 +5,8 @@ import { loadConfig } from '../../../src/config/config.ts';
 import type { CampaignGuards } from '../../../src/config/types.ts';
 import { byId } from '../sim/arena.ts';
 import { readJson } from '../../support/helpers.ts';
+import { arkAt } from './ark.set-up.ts';
+import { endBattle } from './battle-end.set-up.ts';
 import { wellEquipped } from './equipped.ts';
 
 const loaded = loadConfig(readJson),
@@ -25,7 +27,7 @@ export function there(guards: string[], over: Partial<CampaignGuards> = {}): Cam
   Object.assign(rules.places[0].options[0].guards!, over);
   const c = wellEquipped(Campaign.start(rules, ships, 1)),
     [p] = c.state.places;
-  c.state.ark = { row: p.row, col: p.col };
+  arkAt(c, p);
   p.visited = true;
   p.guards = [guards];
   return c;
@@ -34,5 +36,5 @@ export function there(guards: string[], over: Partial<CampaignGuards> = {}): Cam
 export function heldStation() {
   const c = there([C.id, B.id]);
   c.act(0);
-  return { c, came: c.settle([c.state.fleet.map((s) => s.crew), [0, B.crew]], 2, true) };
+  return { c, came: endBattle(c, { theirs: [0, B.crew], flew: 2, held: true }) };
 }

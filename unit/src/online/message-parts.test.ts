@@ -3,15 +3,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { MAX_JOINED_CHARS, PART_CHARS, PartJoiner, inParts } from '../../../src/online/message-parts.ts';
-import { NetLink, PeerChannel } from '../../../src/online/net.ts';
+import { NetLink } from '../../../src/online/net.ts';
 import { HostTicks } from '../../../src/online/host-ticks.ts';
 import { hashWorld, saveWorld } from '../../../src/sim/netstate.ts';
 import { World } from '../../../src/sim/sim.ts';
-import type { DataConnection, Peer as PeerType } from 'peerjs';
+import type { Peer as PeerType } from 'peerjs';
 import type { NetMessage } from '../../../src/online/protocol.ts';
 import { readJson, randomInputs } from '../../support/helpers.ts';
 import { config, byId } from '../sim/arena.ts';
-import { FakeConn, FakePeer } from './fakes/peerjs.ts';
+import { FakeConn, FakePeer, channelOn } from './fakes/peerjs.ts';
 
 /** What the other side reads of what was sent: a copy, by way of JSON. */
 const wire = (m: unknown): unknown => JSON.parse(JSON.stringify(m));
@@ -41,20 +41,24 @@ for (const text of ['"', '\\', '\n', '\u0001', 'é', '船', '🚀', 'x🚀']) {
   });
 }
 
-test('a message just as long as a part, and one just longer, both arrive', () => {
+/** A message whose JSON is `n` characters long. */
+function sized(n: number): NetMessage {
   const empty = { type: 'hello' as const, v: 1, release: { id: 'one', at: 1 }, n: 0, config: '' };
-  const sized = (n: number): NetMessage => ({ ...empty, config: 'x'.repeat(n - JSON.stringify(empty).length) });
-  for (const [n, count] of [
-    [PART_CHARS, 1],
-    [PART_CHARS + 1, 2],
-    [2 * PART_CHARS, 2],
-    [2 * PART_CHARS + 1, 3],
-  ]) {
+  return { ...empty, config: 'x'.repeat(n - JSON.stringify(empty).length) };
+}
+
+for (const [what, n, count] of [
+  ['just as long as a part', PART_CHARS, 1],
+  ['one character longer than a part', PART_CHARS + 1, 2],
+  ['just as long as two parts', 2 * PART_CHARS, 2],
+  ['one character longer than two parts', 2 * PART_CHARS + 1, 3],
+] as const) {
+  test(`a message ${what} arrives, with as few parts as hold it`, () => {
     const parts = inParts(sized(n));
     assert.equal(parts.length, count);
     assert.deepEqual(joinAll(parts), [sized(n)]);
-  }
-});
+  });
+}
 
 test("the most tweaks a browser can store still arrive, so a guest that can't use them is told, not left waiting", () => {
   const STORAGE_CHARS = 5 * 1024 * 1024; // localStorage in Chrome, Firefox and Safari
@@ -122,7 +126,7 @@ async function links() {
       [toHost, toGuest],
     ]) {
       for (const m of from.sent.splice(0)) to.emit('data', wire(m));
-      for (const data of from.keys!.sent.splice(0)) to.keys!.dispatchEvent(new MessageEvent('message', { data }));
+      for (const data of from.keys!.sent.splice(0)) to.keys!.hears(data);
     }
   };
   toHost.opens();
@@ -133,35 +137,51 @@ async function links() {
   return { host, guest, deliver };
 }
 
-test('an error PeerJS reports once connected is passed on by its type alone: its words can hold the room code', async () => {
+const big = 'x'.repeat(20_000);
+/** PeerJS's error on a connection that could not get through: its words name the room code. */
+const NAMING_THE_ROOM = Object.assign(new Error('Negotiation of connection to test-ABCDE failed.'), {
+  type: 'negotiation-failed',
+});
+
+/** A host, its guest and a spectator's channel, and what they are told of errors. `there`: the connection of that channel. */
+async function toldOfErrors() {
   const { host, guest } = await links();
-  const told: string[] = [];
-  for (const link of [host, guest]) link.onError = (kind) => told.push(kind);
-  const big = 'x'.repeat(20_000);
-  host.conn!.send(big); // (past inParts, as a message was before there were parts)
-  guest.conn!.emit(
-    'error',
-    Object.assign(new Error('Negotiation of connection to test-ABCDE failed.'), {
-      type: 'negotiation-failed',
-    }) as never,
-  );
   const there = new FakeConn();
-  const spectator = new PeerChannel(there as unknown as DataConnection);
-  spectator.onError = (kind) => told.push(kind);
+  const spectator = channelOn(there);
+  const told: string[] = [];
+  for (const link of [host, guest, spectator]) link.onError = (kind) => told.push(kind);
+  return { host, guest, spectator, there, told };
+}
+
+test('an error PeerJS reports once connected is passed on by its type alone: its words can hold the room code', async () => {
+  const { host, guest, there, told } = await toldOfErrors();
+  host.conn!.send(big); // (past inParts, as a message was before there were parts)
+  guest.conn!.emit('error', NAMING_THE_ROOM as never);
   there.send(big);
   assert.deepEqual(told, ['message-too-big', 'negotiation-failed', 'message-too-big']);
-  // Nothing once we have hung up.
+});
+
+test('no error is passed on once we have hung up', async () => {
+  const { host, guest, spectator, there, told } = await toldOfErrors();
   const conn = host.conn!;
   host.close();
   guest.close();
   spectator.close();
   conn.send(big);
   there.send(big);
-  assert.equal(told.length, 3);
+  assert.deepEqual(told, []);
 });
 
 /** A Paradox Box mirror match: each carries a trail of where it has been, so its saved world is over PeerJS's limit. */
 const paradoxMirror = () => new World(config, [byId('paradox_box'), byId('paradox_box')], { seed: 3 });
+
+/** ...after this many steps of both players pressing keys at random. */
+function mirrorAfter(steps: number): World {
+  const w = paradoxMirror();
+  const inputs = [randomInputs(1), randomInputs(2)];
+  for (let i = 0; i < steps; i++) w.step(inputs.map((next) => next()));
+  return w;
+}
 
 /** A match between `links`, whose guest's world has drifted after 400 frames and been played on for 100. `parts`: how often the guest heard more was coming. */
 async function drifted() {
@@ -221,16 +241,13 @@ test("a spectator's connection carries a big world too", () => {
   const here = new FakeConn(),
     there = new FakeConn();
   here.open = there.open = true;
-  const sender = new PeerChannel(here as unknown as DataConnection),
-    receiver = new PeerChannel(there as unknown as DataConnection);
+  const sender = channelOn(here),
+    receiver = channelOn(there);
   const got: unknown[] = [];
   receiver.onMessage = (m) => got.push(m);
   let parts = 0;
   receiver.onPart = () => parts++;
-  const w = paradoxMirror();
-  const inputs = [randomInputs(1), randomInputs(2)];
-  for (let i = 0; i < 800; i++) w.step(inputs.map((next) => next()));
-  const over: NetMessage = { type: 'over', n: 800, s: saveWorld(w) };
+  const over: NetMessage = { type: 'over', n: 800, s: saveWorld(mirrorAfter(800)) };
   assert.ok(bytes(over) >= 16300);
   sender.send(over);
   sender.send({ type: 'ping', ts: 1 });

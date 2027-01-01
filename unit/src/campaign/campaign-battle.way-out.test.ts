@@ -8,9 +8,12 @@ import { loadConfig } from '../../../src/config/config.ts';
 import { World } from '../../../src/sim/sim.ts';
 import { callWayOut, stillHere, wayOutOf } from '../../../src/sim/way-out.ts';
 import { holdText } from '../../../src/campaign/campaign-words.ts';
-import { byId, run } from '../sim/arena.ts';
+import { byId, destroy, run } from '../sim/arena.ts';
+import { playOut } from '../sim/hold-out.set-up.ts';
+import { arkAt } from './ark.set-up.ts';
+import { crews, endBattle } from './battle-end.set-up.ts';
 import { readJson } from '../../support/helpers.ts';
-import { battle, into, oneAway, bothAway, fightLeft, calledOff } from '../sim/way-out.set-up.ts';
+import { battle, into, openWayOut, oneAway, bothAway, fightLeft, calledOff } from '../sim/way-out.set-up.ts';
 
 const loaded = loadConfig(readJson),
   { ships } = loaded,
@@ -18,9 +21,6 @@ const loaded = loadConfig(readJson),
   { openSeconds } = campaign.retreat;
 const A = byId('iron_swarm'),
   B = byId('chrome_raider');
-
-/** Until the fight is over. */
-const toTheEnd = (w: World) => run(w, w.game.match.endDelay + 0.1);
 
 /** The first ship waits at the gate, a moment before it opens. */
 function atClosedGate(): World {
@@ -61,19 +61,20 @@ test('ships that get away keep the crew they had, and those in reserve stay at h
   assert.equal(flewIn(w, 0), 2);
 });
 
-test('who is shot down on the way is lost, and no enemy gets through it', () => {
-  const w = battle(),
-    [a, b, c] = w.ships;
-  callWayOut(w, 0);
-  run(w, openSeconds + 0.1);
+test('no enemy gets through the way out', () => {
+  const w = openWayOut(battle()),
+    c = w.ships[2];
   w.arena.place(c, wayOutOf(w, 0)!.x, wayOutOf(w, 0)!.y);
   run(w, 0.05);
   assert.ok(c.alive);
-  w.arena.place(c, 0, -1000);
+});
+
+test('who is shot down on the way out is lost', () => {
+  const w = openWayOut(battle()),
+    [a, b] = w.ships;
   into(w, a);
-  b.invuln = 0;
-  w.damageShip(b, 999);
-  toTheEnd(w);
+  destroy(w, b);
+  playOut(w);
   assert.deepEqual([w.over, w.winner, crewLeft(w, 0).slice(0, 2)], [true, 1, [a.crew, 0]]);
 });
 
@@ -81,20 +82,34 @@ test('the ships that never came in stay with the fleet', () => {
   assert.deepEqual(crewLeft(calledOff().w, 0), [A.crew, 0, B.crew, A.crew]);
 });
 
-test('the ark falls back, the ships keep their crew, and who guards the place stays, but for those that were beaten', () => {
+/**
+ * The ark's ships have left the battle at a mine: one had lost 2 crew, and they had beaten one of the three who guard it.
+ * `from`: where the ark came from. `left`: the crew that each of its ships had then.
+ */
+function leftMine() {
   const mine = campaign.places.find((p) => p.id === 'mine')!,
     c = Campaign.start({ ...structuredClone(campaign), terrain: [], places: [{ ...mine, count: 1 }] }, ships, 1),
     [p] = c.state.places,
     { from } = c.state;
-  c.state.ark = { row: p.row, col: p.col };
+  arkAt(c, p);
   p.guards = [[A.id, B.id, B.id]];
   c.act(0);
-  const crew = c.state.fleet.map((f) => f.crew),
-    [first] = crew;
-  const came = c.settle([
-    [first - 2, ...crew.slice(1)],
-    [0, 5, B.crew],
-  ]);
-  assert.deepEqual([came.lost, c.state.fleet.map((f) => f.crew)], [[], [first - 2, ...crew.slice(1)]]);
-  assert.deepEqual([p.guards, c.state.ark, p.held], [[[B.id, B.id]], from, false]);
+  const [first, ...others] = crews(c),
+    left = [first - 2, ...others];
+  const came = endBattle(c, { ours: left, theirs: [0, 5, B.crew] });
+  return { c, p, from, came, left };
+}
+
+test('the ark falls back from a battle that was left', () => {
+  const { c, p, from } = leftMine();
+  assert.deepEqual([c.state.ark, p.held], [from, false]);
+});
+
+test('ships that left a battle keep the crew they had', () => {
+  const { c, came, left } = leftMine();
+  assert.deepEqual([came.lost, crews(c)], [[], left]);
+});
+
+test('those who guard a place that was left stay, but for the ones that were beaten', () => {
+  assert.deepEqual(leftMine().p.guards, [[B.id, B.id]]);
 });

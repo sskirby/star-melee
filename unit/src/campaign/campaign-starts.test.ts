@@ -1,7 +1,7 @@
 // The ways to set off on a campaign and how they are unlocked (src/campaign/campaign-starts.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Campaign, parseCampaign } from '../../../src/campaign/campaign.ts';
+import { Campaign } from '../../../src/campaign/campaign.ts';
 import {
   isOpen,
   NO_RECORD,
@@ -17,6 +17,7 @@ import { advance } from '../../../src/campaign/quests.ts';
 import { captainOf } from '../../../src/campaign/rival.ts';
 import type { CampaignFeat, CampaignStart } from '../../../src/config/types.ts';
 import { readJson } from '../../support/helpers.ts';
+import { reload } from './state.set-up.ts';
 import { equip } from './equipped.ts';
 import { FIRST_START, startsOf, campaignRules } from '../../../src/config/campaign-rules.ts';
 
@@ -49,8 +50,8 @@ for (const s of startsOf(rules)) {
   });
 
   test(`${s.name} is the same campaign after it was kept`, () => {
-    const { state } = begin(s.id);
-    assert.deepEqual(parseCampaign(JSON.stringify(state), rules, ships, upgrades)?.state, state);
+    const c = begin(s.id);
+    assert.deepEqual(reload(c)?.state, c.state);
   });
 }
 
@@ -128,11 +129,9 @@ for (const [what, factions] of Object.entries({
   'two patrons': (all: object[]) => all.map((f) => ({ ...f, patron: true })),
 })) {
   test(`a save with ${what} is no campaign`, () => {
-    const { state } = begin();
-    assert.equal(
-      parseCampaign(JSON.stringify({ ...state, factions: factions(state.factions!) }), rules, ships, upgrades),
-      null,
-    );
+    const c = begin();
+    Object.assign(c.state, { factions: factions(c.state.factions!) });
+    assert.equal(reload(c), null);
   });
 }
 
@@ -207,7 +206,9 @@ for (const [what, junk] of Object.entries({
   acesLost: [7],
 })) {
   test(`a save whose ${what} is junk is no campaign`, () => {
-    assert.equal(parseCampaign(JSON.stringify({ ...begin().state, [what]: junk }), rules, ships, upgrades), null);
+    const c = begin();
+    Object.assign(c.state, { [what]: junk });
+    assert.equal(reload(c), null);
   });
 }
 
@@ -224,6 +225,10 @@ test('nothing but the first start is open at first', () => {
 
 for (const s of startsOf(rules))
   test(`setting off as ${s.name} unlocks nothing by itself`, () => assert.deepEqual(opened(begin(s.id)), []));
+
+/** Is this place one of the Dominion's worlds, that weaken the flagship? */
+const isWorld = (c: Campaign, p: Campaign['state']['places'][number]) =>
+  !!(c.kindOf(p).weakens || c.kindOf(p).lastBattle);
 
 /** Does each kind of thing so many times in a campaign. */
 const DO: Record<Exclude<CampaignFeat, 'starts' | 'trust'>, (c: Campaign, n: number) => void> = {
@@ -249,7 +254,7 @@ const DO: Record<Exclude<CampaignFeat, 'starts' | 'trust'>, (c: Campaign, n: num
   },
   worlds: (c, n) => {
     c.state.places
-      .filter((p) => c.kindOf(p).weakens || c.kindOf(p).lastBattle)
+      .filter((p) => isWorld(c, p))
       .slice(0, n)
       .forEach((p) => {
         p.held = true;
@@ -315,8 +320,9 @@ test('the third step takes the homeworld, too, however much they trust the ark',
 test("a step that isn't reached holds up those after it, even if a mod has made them take less trust", () => {
   const { steps } = rules.factions,
     odd = { ...rules, factions: { ...rules.factions, steps: { ...steps, middle: 99 } } };
-  const { state } = greatShipWaits('alliance'),
-    c = new Campaign(odd, ships, { ...state, factions: [{ ...state.factions![0], step: 1 }] }, upgrades);
+  const waiting = greatShipWaits('alliance');
+  waiting.state.factions![0].step = 1;
+  const c = new Campaign(odd, ships, waiting.state, upgrades);
   assert.equal(withCampaign(NO_RECORD, c).best['trust:alliance'], 1);
 });
 
@@ -339,7 +345,7 @@ test('an ace who waits for a ship counts as one', () => {
 
 test("places that are no Dominion worlds don't count as freed", () => {
   const c = begin();
-  for (const p of c.state.places) p.held = !(c.kindOf(p).weakens || c.kindOf(p).lastBattle);
+  for (const p of c.state.places) p.held = !isWorld(c, p);
   assert.equal(withCampaign(NO_RECORD, c).best.worlds, 0);
 });
 
@@ -359,52 +365,67 @@ test("the wins that an ace of the start comes with don't count", () => {
   assert.equal(withCampaign(NO_RECORD, c).best.wins, 1);
 });
 
-test("the wins of a captain who joins don't count", () => {
-  const c = Campaign.start(
+/** A campaign whose galaxy has a rival captain in it. */
+const withRival = () =>
+  Campaign.start(
     { ...rules, places: rules.places.map((p) => (p.id === 'rival' ? { ...p, rare: false } : p)) },
     ships,
     7,
     upgrades,
   );
+
+test("the wins of a captain who joins don't count", () => {
+  const c = withRival();
   const captain = captainOf(c, c.state.places.find((p) => p.kind === 'rival')!)!;
   assert.ok(captain.wins);
   c.state.fleet.push(captain);
   assert.equal(withCampaign(NO_RECORD, c).best.wins, 0);
 });
 
+/** A campaign kept by a release from before the ark's parts were bought, read by this one. */
+function fromBeforeParts(): Campaign {
+  const c = begin();
+  delete c.state.grows;
+  delete c.state.mods;
+  return reload(c)!;
+}
+
 test("the parts that a campaign from before they were bought is given don't count", () => {
-  const { grows: _, mods: __, ...old } = begin().state,
-    c = parseCampaign(JSON.stringify(old), rules, ships, upgrades)!;
+  const c = fromBeforeParts();
   assert.equal(c.ark.wing, 3);
   const { best } = withCampaign(NO_RECORD, c);
   assert.equal(best.bays, 1);
   assert.equal(best.mods, 0);
 });
 
+/** A campaign with a quest at this step of it, and the quest. */
+function onQuest({ id }: { id: string }, step: number) {
+  const c = begin();
+  c.state.quests = [{ id, step, until: 9, at: c.state.ark }];
+  return { c, quest: c.state.quests[0] };
+}
+
 test('the last step of a quest counts it as done', () => {
-  const c = begin(),
-    card = rules.quests.list[0];
-  c.state.quests = [{ id: card.id, step: card.steps.length - 1, until: 9, at: c.state.ark }];
-  advance(c, c.state.quests[0], {});
+  const card = rules.quests.list[0],
+    { c, quest } = onQuest(card, card.steps.length - 1);
+  advance(c, quest, {});
   assert.deepEqual(c.state.quests, []);
   assert.equal(c.state.questsDone, 1);
 });
 
 test('a step before the last does not', () => {
-  const c = begin(),
-    card = rules.quests.list.find((q) => q.steps.length > 1)!;
-  c.state.quests = [{ id: card.id, step: 0, until: 9, at: c.state.ark }];
-  advance(c, c.state.quests[0]);
+  const { c, quest } = onQuest(rules.quests.list.find((q) => q.steps.length > 1)!, 0);
+  advance(c, quest);
   assert.equal(c.state.questsDone, undefined);
 });
 
+/** The record after this campaign was won, too. */
+const winning = (record: StartsRecord, c: Campaign) => {
+  c.state.over = 'won';
+  return withCampaign(record, c);
+};
 /** The record after winning a campaign from each of these starts. */
-const afterWins = (...from: string[]) =>
-  from.reduce((record, id) => {
-    const c = begin(id);
-    c.state.over = 'won';
-    return withCampaign(record, c);
-  }, NO_RECORD);
+const afterWins = (...from: string[]) => from.reduce((record, id) => winning(record, begin(id)), NO_RECORD);
 
 test('winning from three different starts unlocks the last one', () => {
   assert.deepEqual(afterWins(FIRST_START, 'wing-leaders', 'deserters').unlocked, [startBy('starts').id]);

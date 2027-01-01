@@ -1,7 +1,7 @@
 // The precursor vault on the campaign's map (src/campaign/vault.ts), on a small map.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Campaign, type Outcome, parseCampaign } from '../../../src/campaign/campaign.ts';
+import { Campaign, type Outcome } from '../../../src/campaign/campaign.ts';
 import { campaignRules, type CampaignRules } from '../../../src/config/campaign-rules.ts';
 import { foeName } from '../../../src/campaign/campaign-battle.ts';
 import { actionsAt, factOf, goodsText, hexInfo, outcomeText } from '../../../src/campaign/campaign-words.ts';
@@ -9,6 +9,8 @@ import { loadConfig } from '../../../src/config/config.ts';
 import { tweakedReadJson } from '../../../src/config/tweaks.ts';
 import { sized } from '../../../src/campaign/factions.ts';
 import { readJson, unsigned } from '../../support/helpers.ts';
+import { endBattle } from './battle-end.set-up.ts';
+import { reload } from './state.set-up.ts';
 import { equip } from './equipped.ts';
 import type { CampaignPlace } from '../../../src/config/types.ts';
 
@@ -21,12 +23,10 @@ const loaded = loadConfig(readJson),
 const shipById = (id: string) => ships.find((s) => s.id === id);
 const { rare } = shipped.blueprints;
 
-/** The ark beside a vault, or there. */
-function campaign(
-  there: boolean,
-  change: (rules: CampaignRules, kind: CampaignPlace) => void = () => {},
-  from = ships,
-): Campaign {
+type Change = (rules: CampaignRules, kind: CampaignPlace) => void;
+
+/** The ark beside a vault, on a map with nothing else. `change` has its way with the rules first, `from` are the game's ships. */
+function besideVault(change: Change = () => {}, from = ships): Campaign {
   const rules = { ...structuredClone(shipped), terrain: [] },
     kind = rules.places.find((p) => p.id === 'vault')!;
   rules.places = [{ ...kind, rare: false }];
@@ -35,23 +35,33 @@ function campaign(
     { row, col } = vault(c);
   c.state.ark = c.state.from = c.freeHexes.find((h) => h.row === row && Math.abs(h.col - col) === 1)!;
   c.uncover(vault(c));
-  if (there) assert.ok(c.move({ row, col }));
+  return c;
+}
+/** The ark has moved to the vault. */
+function atVault(change?: Change, from = ships): Campaign {
+  const c = besideVault(change, from),
+    { row, col } = vault(c);
+  assert.ok(c.move({ row, col }));
   return c;
 }
 const vault = (c: Campaign) => c.state.places.find((p) => p.kind === 'vault')!;
 const text = (c: Campaign, came: Outcome) => outcomeText(came, shipById, c.rules.quests.list);
+/** The trial that is on ends with this much crew left in the ship of each side. */
+const endTrial = (c: Campaign, ours: number, theirs: number) =>
+  endBattle(c, { ours: [ours], theirs: [theirs], flew: 1 });
+
 /** The trial, ended with this much crew left on each side. */
-function tried(ours: number, theirs: number, change?: Parameters<typeof campaign>[1], from = ships) {
-  const c = campaign(true, change, from),
+function tried(ours: number, theirs: number, change?: Change, from = ships) {
+  const c = atVault(change, from),
     before = structuredClone(c.state),
     [id] = vault(c).guards[0];
   assert.equal(c.act(0), 'battle');
-  return { c, before, id, came: c.settle([[ours], [theirs]], 1) };
+  return { c, before, id, came: endTrial(c, ours, theirs) };
 }
 
 /** The trial has begun, for an ark whose first ship is of the kind that is flown there, improved and with 1 crew. */
 function onTrial() {
-  const c = campaign(true),
+  const c = atVault(),
     [id] = vault(c).guards[0];
   (c.state.improved ??= {})[id] = ['reactor'];
   c.state.fleet[0].id = id;
@@ -86,13 +96,13 @@ test("the other side of a trial is not the Dominion's", () => {
 
 test('a trial is still on after a reload', () => {
   const { c } = onTrial();
-  assert.deepEqual(parseCampaign(JSON.stringify(c.state), c.rules, ships, upgrades)!.battle, c.battle);
+  assert.deepEqual(reload(c)!.battle, c.battle);
 });
 
 test('with a time core a trial that was failed can be taken back', () => {
-  const c = equip(campaign(true), { time: 1 });
+  const c = equip(atVault(), { time: 1 });
   c.act(0);
-  c.settle([[0], [9]], 1);
+  endTrial(c, 0, 9);
   assert.ok(c.canTakeBack);
 });
 
@@ -100,9 +110,9 @@ test('with a time core a trial that was failed can be taken back', () => {
 const passed = () => tried(3, 0);
 
 test("a trial that was passed can't be taken back", () => {
-  const c = equip(campaign(true), { time: 1 });
+  const c = equip(atVault(), { time: 1 });
   c.act(0);
-  c.settle([[3], [0]], 1);
+  endTrial(c, 3, 0);
   assert.ok(!c.canTakeBack);
 });
 
@@ -136,15 +146,15 @@ test('an improvement that was won at a vault can be taken, and is kept', () => {
     [one] = c.choices,
     ship = c.state.blueprints.find((s) => c.canImprove(s, one.id))!;
   assert.ok(c.improve(ship, one.id));
-  assert.ok(parseCampaign(JSON.stringify(c.state), c.rules, ships, upgrades));
+  assert.ok(reload(c));
 });
 
 /** What is on offer to an ark with these blueprints that wins a rare improvement: the ship of each signature, or `rare`. */
 function offeredFor(blueprints: string[]) {
-  const c = campaign(true);
+  const c = atVault();
   c.state.blueprints = blueprints;
   c.act(0);
-  c.settle([[1], [1]], 1);
+  endTrial(c, 1, 1);
   c.give({ rareImprovements: 1 }, []);
   return c.choices.map((one) => one.signature?.ship ?? (rare.includes(one.id) ? 'rare' : one.id)).sort();
 }
@@ -187,7 +197,7 @@ for (const [who, ours, theirs] of [
 
 /** At the vault, without a ship. */
 function shipless() {
-  const c = campaign(true);
+  const c = atVault();
   c.state.fleet = [];
   return c;
 }
@@ -210,26 +220,22 @@ test('without a ship of its own the ark can take the trial', () => {
 
 test('an ark without ships can go on with its trial later', () => {
   const c = shiplessOnTrial();
-  assert.deepEqual(parseCampaign(JSON.stringify(c.state), c.rules, ships, upgrades)?.battle, c.battle);
+  assert.deepEqual(reload(c)?.battle, c.battle);
 });
 
 test("a kept trial can't have anybody else in it", () => {
   const c = shiplessOnTrial();
   vault(c).guards[0].push('iron_swarm');
-  assert.equal(parseCampaign(JSON.stringify(c.state), c.rules, ships, upgrades), null);
+  assert.equal(reload(c), null);
 });
 
 test('once no blueprint can take a rare one, another improvement is offered', () => {
-  const c = campaign(
-    true,
-    (r) => {
-      r.blueprints.rare = ['ram'];
-    },
-    unsigned(ships),
-  );
+  const c = atVault((r) => {
+    r.blueprints.rare = ['ram'];
+  }, unsigned(ships));
   for (const id of c.state.blueprints) (c.state.improved ??= {})[id] = ['ram'];
   c.act(0);
-  c.settle([[3], [0]], 1);
+  endTrial(c, 3, 0);
   assert.ok(c.choices.length && c.choices.every((one) => one.id !== 'ram'));
 });
 
@@ -249,7 +255,7 @@ test('an upgrade that somebody took out of the campaign does not come back at a 
 });
 
 test('more than one ship there is a battle for the fleet', () => {
-  const c = campaign(true);
+  const c = atVault();
   vault(c).guards[0].push('iron_swarm');
   c.act(0);
   assert.deepEqual([c.battle!.teamFleets[0].length, foeName(c)], [3, true]);
@@ -262,16 +268,16 @@ test('the scan of the ship that was beaten is in the news', () => {
 });
 
 test('the news of the last scan of a ship says that it can be built now', () => {
-  const c = campaign(true),
+  const c = atVault(),
     [[id]] = vault(c).guards;
   c.state.scans = { [id]: 1 };
   c.act(0);
-  const said = text(c, c.settle([[3], [0]], 1));
+  const said = text(c, endTrial(c, 3, 0));
   assert.ok(said.includes(`You can now build the ${shipById(id)!.name}`), said);
 });
 
 test('a fight that a vault offers besides its trial is as dangerous as ever', () => {
-  const c = campaign(false, (_, k) => {
+  const c = besideVault((_, k) => {
     k.options.push({
       name: 'Rob it',
       guards: { ships: [2, 2], score: [10, 20], skill: 'normal', hazards: 'low' },
@@ -282,14 +288,14 @@ test('a fight that a vault offers besides its trial is as dangerous as ever', ()
 });
 
 test('two trials at one place have no danger written over them', () => {
-  const c = campaign(false, (_, k) => {
+  const c = besideVault((_, k) => {
     k.options.push({ ...structuredClone(k.options[0]), name: 'Another' });
   });
   assert.equal(factOf(c, vault(c)), null);
 });
 
 test('whoever weakens the guards of the place leaves the trial as it was', () => {
-  const c = campaign(true);
+  const c = atVault();
   vault(c).weak = 0.5;
   c.act(0);
   const {
@@ -302,7 +308,7 @@ test('several rare improvements are counted', () =>
   assert.equal(goodsText({ rareImprovements: 2 }), '2 rare improvements of a blueprint'));
 
 test('from afar one sees which ship it is and that nothing is at stake, but not what there is to win', () => {
-  const c = campaign(false),
+  const c = besideVault(),
     at = vault(c),
     [id] = at.guards[0],
     { ships: there, facts } = hexInfo(c, at, shipById);
@@ -313,12 +319,12 @@ test('from afar one sees which ship it is and that nothing is at stake, but not 
 });
 
 test('no danger is written over a trial', () => {
-  const c = campaign(false);
+  const c = besideVault();
   assert.equal(factOf(c, vault(c)), null);
 });
 
 test('at the vault one sees what there is to win', () => {
-  const c = campaign(true);
+  const c = atVault();
   assert.deepEqual(hexInfo(c, c.state.ark, shipById).facts[0], [
     'Take the trial',
     'a rare improvement of a blueprint, if you win',
@@ -366,7 +372,7 @@ for (const [what, guards, place = {}, does = {}] of [
 }
 
 test('a trial that makes no sense is a battle like any other', () => {
-  const c = campaign(true, (_, k) => {
+  const c = atVault((_, k) => {
     k.options[0].guards!.holdOut = { seconds: 30, first: 5, every: 5 };
   });
   c.act(0);

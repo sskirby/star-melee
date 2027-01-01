@@ -1,6 +1,6 @@
 // How many messages the other browser may send (src/online/flood.ts).
 import '../../support/chance.ts';
-import { test } from 'node:test';
+import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { FloodGuard, WorkBudget } from '../../../src/online/flood.ts';
 import type { NetMessage } from '../../../src/online/protocol.ts';
@@ -27,19 +27,35 @@ test('a flood is refused, and sooner the more work each message is', () => {
   assert.equal(firstRefused('resync', 0), 100);
 });
 
-test('work the other browser makes for this one may take three seconds at once, and three quarters of the time', (t) => {
-  let clock = 0;
-  t.mock.method(performance, 'now', () => clock);
+/** A clock that only moves by the work done. `takes`: a piece of work that long, on this budget. */
+function workClock(t: TestContext) {
+  const clock = { now: 0 };
+  t.mock.method(performance, 'now', () => clock.now);
   const takes = (work: WorkBudget, ms: number) =>
     work.run(() => {
-      clock += ms;
+      clock.now += ms;
     });
+  return { clock, takes };
+}
+
+test('work that takes three quarters of the time or less is never refused', (t) => {
+  const { clock, takes } = workClock(t);
   const slow = new WorkBudget();
-  for (let i = 0; i < 10_000; i++) {
-    takes(slow, 11);
-    clock += 5;
-  } // a slow computer, busy for 11 of every 16 ms
+  assert.doesNotThrow(() => {
+    for (let i = 0; i < 10_000; i++) {
+      takes(slow, 11);
+      clock.now += 5;
+    }
+  }, 'a slow computer, busy for 11 of every 16 ms');
+});
+
+test('work the other browser makes for this one may not take more than three seconds at once', (t) => {
+  const { takes } = workClock(t);
   assert.throws(() => takes(new WorkBudget(), 3100), /too much time/);
+});
+
+test('short parts of work, one after another, add up', (t) => {
+  const { takes } = workClock(t);
   const flooded = new WorkBudget();
   assert.throws(
     () => {
@@ -48,13 +64,17 @@ test('work the other browser makes for this one may take three seconds at once, 
     /too much time/,
     'short parts, one after another',
   );
+});
+
+test('a long part of work that takes too long is noticed in its middle', (t) => {
+  const { clock } = workClock(t);
   const long = new WorkBudget();
   let steps = 0;
   assert.throws(
     () =>
       long.run(() => {
         for (; steps < 30; steps++) {
-          clock += 900;
+          clock.now += 900;
           long.check();
         }
       }),

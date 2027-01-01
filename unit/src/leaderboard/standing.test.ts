@@ -18,6 +18,8 @@ const entry = (points: number, name = `P${points}`, ship = 'talon_interceptor'):
 });
 const run = { ship: 'red_marlin', points: 500, won: 4 };
 const stands = (runs: ShownRun[], daily = false, name = ''): Standing => standingOf(runs, run, daily, name);
+/** ...of a run that does get a place. */
+const placed = (...args: Parameters<typeof stands>) => stands(...args) as Extract<Standing, { place: number }>;
 /** So many runs of 1,000 points and up. */
 const above = (n: number) => Array.from({ length: n }, (_, i) => entry(1000 + n - i));
 
@@ -33,15 +35,15 @@ test('the run stands between those just above and below it', () => {
 });
 
 test('of two runs with the same points the one that came first stands higher', () => {
-  assert.equal((stands([entry(500)]) as { place: number }).place, 2);
+  assert.equal(placed([entry(500)]).place, 2);
 });
 
 test('on an empty list it is first', () => {
-  assert.equal((stands([]) as { place: number }).place, 1);
+  assert.equal(placed([]).place, 1);
 });
 
 test('the last place on the list is the hundredth, with nothing shown below it', () => {
-  const at = stands([...above(99), entry(100)]) as Extract<Standing, { place: number }>;
+  const at = placed([...above(99), entry(100)]);
   assert.deepEqual([at.place, at.rows.length], [100, 2]);
 });
 
@@ -50,7 +52,7 @@ test('a run that would not get on the list is told how many points more it takes
 });
 
 test('an earlier run with the same points and ship still stands above this one', () => {
-  assert.equal((stands([entry(500, 'Sean', 'red_marlin')], false, 'Sean') as { place: number }).place, 2);
+  assert.equal(placed([entry(500, 'Sean', 'red_marlin')], false, 'Sean').place, 2);
 });
 
 test("on a day's list, a better run of the same name stays where it is", () => {
@@ -62,28 +64,26 @@ test("on a day's list, an earlier run of the same name with as many points stays
 });
 
 test("on a day's list, a run under another name is another player's", () => {
-  assert.equal((stands([entry(900, 'Kid')], true, 'Sean') as { place: number }).place, 2);
+  assert.equal(placed([entry(900, 'Kid')], true, 'Sean').place, 2);
 });
 
 test("on a day's list, a player with no name yet has no earlier runs", () => {
-  assert.equal((stands([entry(900, '')], true) as { place: number }).place, 2);
+  assert.equal(placed([entry(900, '')], true).place, 2);
 });
 
 test("on a day's list, names differ by the case of letters outside ASCII, as the service has it", () => {
-  assert.equal((stands([entry(900, 'Émile')], true, 'émile') as { place: number }).place, 2);
+  assert.equal(placed([entry(900, 'Émile')], true, 'émile').place, 2);
 });
 
 test("on a day's list, a worse run of the same name makes way", () => {
   assert.deepEqual(
-    (stands([entry(900), entry(400, 'Sean')], true, 'Sean') as Extract<Standing, { place: number }>).rows.map(
-      (r) => r.points,
-    ),
+    placed([entry(900), entry(400, 'Sean')], true, 'Sean').rows.map((r) => r.points),
     [900, 500],
   );
 });
 
 test("on the list of a season, a player's earlier runs count like any other", () => {
-  assert.equal((stands([entry(900, 'Sean')], false, 'Sean') as { place: number }).place, 2);
+  assert.equal(placed([entry(900, 'Sean')], false, 'Sean').place, 2);
 });
 
 for (const [n, said] of [

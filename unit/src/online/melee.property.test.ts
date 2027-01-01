@@ -7,6 +7,7 @@ import * as fc from 'fast-check';
 import { check } from '../../support/property.ts';
 import { Room, shipped, wait, type RoomLink } from './room.ts';
 import { FakeGame } from './fakes/game.ts';
+import { outOfShips } from '../sim/arena.ts';
 import { SPECTATOR } from '../../../src/online/protocol.ts';
 import { hashWorld } from '../../../src/sim/netstate.ts';
 import { teamFits } from '../../../src/fight-setup/teams.ts';
@@ -267,13 +268,92 @@ class Party {
 }
 
 /** Everyone but one player loses all their ships. */
-function endMatch(host: FakeGame): void {
-  const w = host.world!;
-  for (const s of w.ships.slice(1)) {
-    (w.fleets as unknown as unknown[][])[s.player].length = s.nth + 1;
-    s.crew = 0;
-    s.alive = false;
+const endMatch = (host: FakeGame) => outOfShips(host.world!, ...host.world!.ships.slice(1));
+
+// ---------------------------------------------------------------- what must hold once all is quiet
+
+/** Everyone looks, those who are gone are missed, and all that is on its way arrives. */
+function allLook(p: Party): void {
+  for (const g of [...p.unnoticed]) p.notice(g);
+  for (const g of p.here) g.hide(false);
+  p.room.settle();
+}
+
+/** From another mode, the host takes the room back to the picker of a melee. */
+function backToMelee(p: Party): void {
+  p.room.host.showMenu();
+  p.room.settle();
+  p.room.host.setMode('melee');
+  p.room.settle();
+}
+
+/** Nobody does anything for a while: nothing is paused, and the pages play on. */
+function idle(p: Party): void {
+  const { host } = p.room;
+  p.room.pass(3); // (nobody lost is brought back more often: GIVE_BACK_MS)
+  if (host.onlinePaused) host.togglePause();
+  for (let i = 0; i < 240; i++) {
+    for (const g of p.here) g.tick(1 / 60);
+    p.room.settle();
   }
+}
+
+/** Everyone who is here is in the fight, which is one and the same, and none is far behind the host. */
+function assertOneFight({ here, room: { host } }: Party): void {
+  for (const g of here) assert.equal(g.state, 'playing', `${g.myName}`);
+  const at = Math.min(...here.map((g) => g.online!.hostTicks!.tick)),
+    alike = here.filter((g) => g.online!.hostTicks!.tick === at);
+  assert.equal(new Set(alike.map((g) => hashWorld(g.world!))).size, 1, 'one fight');
+  for (const g of here.slice(1))
+    assert.ok(
+      g.online!.hostTicks!.tick > host.online!.hostTicks!.tick - 60,
+      `${g.myName} at ${g.online!.hostTicks!.tick} of ${host.online!.hostTicks!.tick}`,
+    );
+}
+
+/** No seat is had twice, and everyone with one is here, as is anyone without one if all four are taken. */
+function assertSeatsFilled({ here, room: { host } }: Party): void {
+  const seen = here.map((g) => g.online!.me).filter((i) => i !== SPECTATOR);
+  const people = host.seating.crowd.filter((c) => c.human);
+  assert.equal(seen.length, people.length, 'everyone with a seat is here');
+  assert.ok(people.length === 4 || people.length === here.length, 'nobody is left without a seat while there are any');
+}
+
+/** Everyone sees the picker as the host does. */
+function assertSamePicker({ here, room: { host } }: Party): void {
+  for (const g of here) {
+    const what = (x: FakeGame) =>
+      x.seating.crowd.map((c) => [c.team.join(), c.budget, c.name ?? '', c.human, c.skill, !!c.ready, !!c.away]);
+    assert.deepEqual(what(g), what(host), `${g.myName} sees`);
+    assert.equal(g.arena.hazards, host.arena.hazards);
+    assert.deepEqual(
+      [g.seating.sides, g.seating.inMission && g.seating.mission, g.seating.hasGoal && g.seating.goal],
+      [host.seating.sides, host.seating.inMission && host.seating.mission, host.seating.hasGoal && host.seating.goal],
+      `whom ${g.myName} is to fight`,
+    );
+    const teams = (x: FakeGame) =>
+      x.seating.inTeams && [
+        x.seating.crowd.map((c) => c.side),
+        x.seating.fleets.map((f) => [f.team.join(), f.budget, x.seating.keptOf(f).join()]),
+      ];
+    assert.deepEqual(teams(g), teams(host), `the teams ${g.myName} sees`);
+    if (g.online!.me >= 0) assert.equal(g.seating.crowd[g.online!.me].name, g.myName);
+  }
+}
+
+/** No side is empty, and every team fits its budget. */
+function assertTeamsFit({ room: { host } }: Party): void {
+  if (host.seating.inTeams) {
+    const sizes = sideSizes(host.seating.crowd);
+    assert.ok(
+      host.seating.crowd.length < 2 || (host.seating.inMission ? sizes[1] === 0 : sizes.every((n) => n > 0)),
+      `sides ${sizes}`,
+    );
+    host.seating.fleets.forEach((f, side) =>
+      assert.ok(teamFits(f.team, f.budget, config.ships, config.teams, sizes[side])),
+    );
+  }
+  for (const c of host.seating.crowd) assert.ok(teamFits(c.team, c.budget, config.ships, config.teams));
 }
 
 test('whatever they do in a room, in any order, all see the same seats, teams and match, which starts when all are ready', () =>
@@ -284,84 +364,25 @@ test('whatever they do in a room, in any order, all see the same seats, teams an
         { host } = p.room;
       try {
         for (const s of all) p.do(s);
-        // Then everyone looks, those who are gone are missed, and nobody does anything for a while.
-        for (const g of [...p.unnoticed]) p.notice(g);
-        for (const g of p.here) g.hide(false);
-        p.room.settle();
+        allLook(p);
         if (host.online!.waiting) return; // the guest of a duel has left: unit/src/online/received-checks.property.test.ts
         if (host.mode !== 'melee') {
           if (host.state === 'playing') return;
-          host.showMenu();
-          p.room.settle();
-          host.setMode('melee');
-          p.room.settle();
+          backToMelee(p);
         }
-        p.room.pass(3); // (nobody lost is brought back more often: GIVE_BACK_MS)
-        if (host.onlinePaused) host.togglePause();
-        for (let i = 0; i < 240; i++) {
-          for (const g of p.here) g.tick(1 / 60);
-          p.room.settle();
-        }
+        idle(p);
 
-        const { here } = p,
-          { melee } = host.online!;
+        const { melee } = host.online!;
         assert.equal(host.seating.crowd.length, melee!.seats.length);
-        const seen = here.map((g) => g.online!.me).filter((i) => i !== SPECTATOR);
+        const seen = p.here.map((g) => g.online!.me).filter((i) => i !== SPECTATOR);
         assert.equal(new Set(seen).size, seen.length, `seats ${seen}`);
         assert.ok(host.seating.crowd.length <= 4);
-        if (host.state === 'playing') {
-          for (const g of here) assert.equal(g.state, 'playing', `${g.myName}`);
-          const at = Math.min(...here.map((g) => g.online!.hostTicks!.tick)),
-            alike = here.filter((g) => g.online!.hostTicks!.tick === at);
-          assert.equal(new Set(alike.map((g) => hashWorld(g.world!))).size, 1, 'one fight');
-          for (const g of here.slice(1))
-            assert.ok(
-              g.online!.hostTicks!.tick > host.online!.hostTicks!.tick - 60,
-              `${g.myName} at ${g.online!.hostTicks!.tick} of ${host.online!.hostTicks!.tick}`,
-            );
-          return;
-        }
-        const people = host.seating.crowd.filter((c) => c.human);
-        assert.equal(seen.length, people.length, 'everyone with a seat is here');
+        if (host.state === 'playing') return assertOneFight(p);
+        assertSeatsFilled(p);
+        assertSamePicker(p);
+        assertTeamsFit(p);
         assert.ok(
-          people.length === 4 || people.length === here.length,
-          'nobody is left without a seat while there are any',
-        );
-        for (const g of here) {
-          const what = (x: FakeGame) =>
-            x.seating.crowd.map((c) => [c.team.join(), c.budget, c.name ?? '', c.human, c.skill, !!c.ready, !!c.away]);
-          assert.deepEqual(what(g), what(host), `${g.myName} sees`);
-          assert.equal(g.arena.hazards, host.arena.hazards);
-          assert.deepEqual(
-            [g.seating.sides, g.seating.inMission && g.seating.mission, g.seating.hasGoal && g.seating.goal],
-            [
-              host.seating.sides,
-              host.seating.inMission && host.seating.mission,
-              host.seating.hasGoal && host.seating.goal,
-            ],
-            `whom ${g.myName} is to fight`,
-          );
-          const teams = (x: FakeGame) =>
-            x.seating.inTeams && [
-              x.seating.crowd.map((c) => c.side),
-              x.seating.fleets.map((f) => [f.team.join(), f.budget, x.seating.keptOf(f).join()]),
-            ];
-          assert.deepEqual(teams(g), teams(host), `the teams ${g.myName} sees`);
-          if (g.online!.me >= 0) assert.equal(g.seating.crowd[g.online!.me].name, g.myName);
-        }
-        if (host.seating.inTeams) {
-          const sizes = sideSizes(host.seating.crowd);
-          assert.ok(
-            host.seating.crowd.length < 2 || (host.seating.inMission ? sizes[1] === 0 : sizes.every((n) => n > 0)),
-            `sides ${sizes}`,
-          );
-          host.seating.fleets.forEach((f, side) =>
-            assert.ok(teamFits(f.team, f.budget, config.ships, config.teams, sizes[side])),
-          );
-        }
-        for (const c of host.seating.crowd) assert.ok(teamFits(c.team, c.budget, config.ships, config.teams));
-        assert.ok(
-          !(host.seating.crowd.length > 1 && people.every((c) => c.ready)),
+          !(host.seating.crowd.length > 1 && host.seating.crowd.every((c) => !c.human || c.ready)),
           'all are ready, and nothing starts',
         );
       } finally {
@@ -401,51 +422,63 @@ const spoiled: fc.Arbitrary<Spoiled[]> = fc.array(
   { minLength: 1, maxLength: 20 },
 );
 
+/** Notes in `said` what is sent on every connection there is by now. */
+function overhear(room: Room, said: Map<RoomLink, NetMessage[]>): void {
+  for (const l of room.links)
+    if (!said.has(l)) {
+      const kept: NetMessage[] = [];
+      said.set(l, kept);
+      l.loses = (m) => {
+        kept.push(JSON.parse(JSON.stringify(m)) as NetMessage);
+        return false;
+      };
+    }
+}
+
+/**
+ * One of the melee's messages that a connection has sent, with one of its fields (or something inside that) made `v`, and
+ * that connection. Null if there is none to spoil.
+ */
+function wrongMessage(said: Map<RoomLink, NetMessage[]>, { from, nth, at, deeper, v }: Omit<Spoiled, 'then'>) {
+  const links = [...said.keys()].filter((l) => !l.closed && said.get(l)!.length);
+  if (!links.length) return null;
+  const link = links[from % links.length],
+    kept = said
+      .get(link)!
+      .filter((m) => m.type !== 'bye' && m.type !== 'hello' && m.type !== 'tweaks' && m.type !== 'snap');
+  if (!kept.length) return null;
+  const m = structuredClone(kept[nth % kept.length]) as unknown as Record<string, unknown>;
+  const fields = Object.keys(m).filter((k) => k !== 'type' && k !== 's');
+  if (!fields.length) return null;
+  const field = fields[at % fields.length],
+    inner = m[field];
+  if (deeper % 2 && typeof inner === 'object' && inner) {
+    const keys = Object.keys(inner),
+      key = keys[deeper % Math.max(1, keys.length)],
+      leaf = (inner as Record<string, unknown>)[key];
+    if (typeof leaf === 'object' && leaf && deeper > 3)
+      (leaf as Record<string, unknown>)[Object.keys(leaf)[at % Math.max(1, Object.keys(leaf).length)]] = v;
+    else (inner as Record<string, unknown>)[key] = v;
+  } else m[field] = v;
+  return { link, message: m as unknown as NetMessage };
+}
+
 test("a page that sends messages of a melee with something wrong in them breaks nobody else's", () =>
   check(
     spoiled,
     (all) => {
       const p = new Party(),
         said = new Map<RoomLink, NetMessage[]>();
-      const listen = () => {
-        for (const l of p.room.links)
-          if (!said.has(l)) {
-            const kept: NetMessage[] = [];
-            said.set(l, kept);
-            l.loses = (m) => {
-              kept.push(JSON.parse(JSON.stringify(m)) as NetMessage);
-              return false;
-            };
-          }
-      };
       try {
         p.come();
-        listen();
+        overhear(p.room, said);
         p.room.settle();
-        for (const { from, nth, at, deeper, v, then } of all) {
-          listen();
+        for (const { then, ...spoil } of all) {
+          overhear(p.room, said);
           p.do(then);
-          const links = [...said.keys()].filter((l) => !l.closed && said.get(l)!.length);
-          if (!links.length) continue;
-          const link = links[from % links.length],
-            kept = said
-              .get(link)!
-              .filter((m) => m.type !== 'bye' && m.type !== 'hello' && m.type !== 'tweaks' && m.type !== 'snap');
-          if (!kept.length) continue;
-          const m = structuredClone(kept[nth % kept.length]) as unknown as Record<string, unknown>;
-          const fields = Object.keys(m).filter((k) => k !== 'type' && k !== 's');
-          if (!fields.length) continue;
-          const field = fields[at % fields.length],
-            inner = m[field];
-          if (deeper % 2 && typeof inner === 'object' && inner) {
-            const keys = Object.keys(inner),
-              key = keys[deeper % Math.max(1, keys.length)],
-              leaf = (inner as Record<string, unknown>)[key];
-            if (typeof leaf === 'object' && leaf && deeper > 3)
-              (leaf as Record<string, unknown>)[Object.keys(leaf)[at % Math.max(1, Object.keys(leaf).length)]] = v;
-            else (inner as Record<string, unknown>)[key] = v;
-          } else m[field] = v;
-          link.send(m as unknown as NetMessage);
+          const wrong = wrongMessage(said, spoil);
+          if (!wrong) continue;
+          wrong.link.send(wrong.message);
           p.arrive(1000);
           for (const g of p.here) g.tick(1 / 60);
           assert.ok(p.room.host.online, 'the host still has its room');

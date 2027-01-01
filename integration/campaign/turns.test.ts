@@ -1,5 +1,5 @@
 // The turns of a campaign on its map: the keys that move the ark and end a turn.
-// In the real game (integration/support/campaign-game.ts). Its rules: unit/src/campaign/campaign.test.ts. Drawing, layout and clicks: e2e/campaign/campaign.spec.ts.
+// In the real game (integration/support/campaign-game.ts). Its rules: unit/src/campaign/. Drawing, layout and clicks: e2e/campaign/campaign.spec.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, type BareGame } from '../support/bare-game.ts';

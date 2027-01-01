@@ -1,5 +1,5 @@
 // The battles of a campaign, from the map to their results: the countdown, the Dominion's ships, the flagship and the last battle.
-// In the real game (integration/support/campaign-game.ts). Its rules: unit/src/campaign/campaign.test.ts. Drawing, layout and clicks: e2e/campaign/campaign.spec.ts.
+// In the real game (integration/support/campaign-game.ts). Its rules: unit/src/campaign/. Drawing, layout and clicks: e2e/campaign/campaign.spec.ts.
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, type BareGame } from '../support/bare-game.ts';

@@ -11,7 +11,8 @@ import { World } from '../../../src/sim/sim.ts';
 import { byId, calm, run } from '../sim/arena.ts';
 import { worldOf } from './campaign-player.ts';
 import { readJson } from '../../support/helpers.ts';
-import { battle, beat, heldOut } from '../sim/hold-out.set-up.ts';
+import { battle, beat, heldOut, playOut } from '../sim/hold-out.set-up.ts';
+import { crews, endBattle } from './battle-end.set-up.ts';
 import { there, heldStation } from './hold-out.set-up.ts';
 
 const loaded = loadConfig(readJson),
@@ -22,8 +23,6 @@ const A = byId('iron_swarm'),
   C = byId('talon_interceptor');
 
 const SIDES = [0, 0, 1, 1];
-/** Ends the fight's last moments. */
-const end = (w: World) => run(w, w.game.match.endDelay + 0.1);
 
 test("enemies who flew off don't come back, and don't count as beaten", () => {
   const w = heldOut();
@@ -40,7 +39,7 @@ test('a battle that is decided just before the time is up is not one that was he
   beat(w, 2, 3);
   run(w, 0.1);
   assert.equal(holdText(w), '', 'and the clock is gone');
-  end(w);
+  playOut(w);
   assert.deepEqual([w.over, w.held, w.winner], [true, false, 0]);
 });
 
@@ -58,18 +57,26 @@ test('a battle that nobody has to last ends as ever, whoever comes in late', () 
 const station = campaign.places.find((p) => p.id === 'station')!,
   { holdOut } = station.options[0].guards!;
 
-test("at a station the ships come one after the other, and the clock is for the ark's side", () => {
+/** The battle at a station that three ships are after has begun. */
+function stationAttacked() {
   const c = there([A.id, B.id, C.id]);
   c.act(0);
-  const { seats, holdOut: rule } = c.battle!;
-  assert.deepEqual(rule, { side: 0, seconds: holdOut!.seconds });
+  return c.battle!;
+}
+
+test('at a station the ships come one after the other', () => {
+  const { seats } = stationAttacked();
   assert.deepEqual(
     seats.filter((s) => s.side).map((s) => s.arrives),
     [0, 1, 2].map((k) => holdOut!.first + k * holdOut!.every),
   );
   assert.ok(seats.every((s) => s.side || !s.arrives));
-  const w = worldOf(game, c.battle!);
-  assert.equal(holdText(w), `Hold out: ${holdOut!.seconds} s`);
+});
+
+test("at a station the clock is for the ark's side", () => {
+  const b = stationAttacked();
+  assert.deepEqual(b.holdOut, { side: 0, seconds: holdOut!.seconds });
+  assert.equal(holdText(worldOf(game, b)), `Hold out: ${holdOut!.seconds} s`);
 });
 
 test('after holding out, only the enemy ships that were beaten give a scan', () => {
@@ -98,23 +105,33 @@ test("the ship of the ark's that flew keeps the crew it has at the end", () => {
   assert.deepEqual([crewLeft(w, 0), flewIn(w, 0)], [[3, B.crew], 2]);
 });
 
-test('Shower season is won by a ship that is still there when the time is up, and by nothing else', () => {
-  const card = campaign.quests.list.find((q) => q.id === 'shower-season')!,
-    step = card.steps.findIndex((s) => s.fight);
-  for (const [held, left] of [
-    [true, A.crew],
-    [false, A.crew],
-    [false, 0],
-  ] as const) {
-    const c = Campaign.start({ ...structuredClone(campaign), terrain: [] }, ships, 3);
-    c.state.quests = [{ id: card.id, step, at: { ...c.state.ark }, until: 99, guards: [A.id] }];
-    c.fightFor(c.state.quests[0]);
-    const { setting, holdOut: rule } = c.battle!;
-    assert.deepEqual([setting?.shower, rule?.toTheEnd, !!setting?.storm], [true, true, true]);
-    assert.ok(setting!.storm!.seconds < rule!.seconds, 'at its worst before the time is up');
-    const { crew } = c.state,
-      came = c.settle([held ? c.state.fleet.map((s) => s.crew) : c.state.fleet.map(() => 0), [left]], undefined, held);
-    assert.deepEqual([came.won ?? false, c.state.crew - crew >= card.gives!.crew!], [held, held]);
-    assert.equal(c.state.quests.length, 0);
-  }
+const shower = campaign.quests.list.find((q) => q.id === 'shower-season')!;
+
+/** The fight of the quest Shower season has begun. */
+function showerSeason() {
+  const c = Campaign.start({ ...structuredClone(campaign), terrain: [] }, ships, 3),
+    step = shower.steps.findIndex((s) => s.fight);
+  c.state.quests = [{ id: shower.id, step, at: { ...c.state.ark }, until: 99, guards: [A.id] }];
+  c.fightFor(c.state.quests[0]);
+  return c;
+}
+
+test('Shower season is held to the end, in a storm that is at its worst before the time is up', () => {
+  const { setting, holdOut: rule } = showerSeason().battle!;
+  assert.deepEqual([setting?.shower, rule?.toTheEnd, !!setting?.storm], [true, true, true]);
+  assert.ok(setting!.storm!.seconds < rule!.seconds, 'at its worst before the time is up');
 });
+
+for (const [held, left, what] of [
+  [true, A.crew, 'is won by a ship that is still there when the time is up'],
+  [false, A.crew, 'is lost with our ships, while the other side is still there'],
+  [false, 0, 'is lost with our ships, even if the other side is beaten'],
+] as const) {
+  test(`Shower season ${what}`, () => {
+    const c = showerSeason(),
+      { crew } = c.state,
+      came = endBattle(c, { ours: held ? crews(c) : crews(c).map(() => 0), theirs: [left], held });
+    assert.deepEqual([came.won ?? false, c.state.crew - crew >= shower.gives!.crew!], [held, held]);
+    assert.equal(c.state.quests!.length, 0);
+  });
+}

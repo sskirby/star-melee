@@ -14,6 +14,7 @@ import { unpackInput } from '../../../src/replay/packed-input.ts';
 import { hashWorld, loadWorld, saveWorld } from '../../../src/sim/netstate.ts';
 import { isReceived, type NetMessage } from '../../../src/online/protocol.ts';
 import { clamp } from '../../../src/maths/util.ts';
+import { wire } from './host-ticks.set-up.ts';
 
 /** One frame on one side, and what the network does with the keys it sends. */
 interface Frame {
@@ -66,8 +67,6 @@ const match: fc.Arbitrary<Match> = fc.record({
 
 /** Frames a keys message takes at best. */
 const LATENCY = 2;
-/** A message as the other side reads it: only what JSON keeps. */
-const wire = <T>(m: T): T => JSON.parse(JSON.stringify(m)) as T;
 
 /** Plays it all, and returns how often a guest was left behind and came back. */
 function play({ players, delay, hashEvery, countdown, frames }: Match): number {

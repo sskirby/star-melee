@@ -54,6 +54,8 @@ export class RoomLink implements Channel {
   onClose: () => void = () => {};
   onPart?: () => void;
   onSpectator: ((ch: Channel) => boolean) | null = null;
+  /** Nothing this end has sent arrives for now: it stays on its way. */
+  stuck = false;
 
   get onMessage(): (m: Received) => void {
     return this.#listener ?? (() => {});
@@ -69,6 +71,7 @@ export class RoomLink implements Channel {
 
   /** The next message this end sent arrives at the other. False if there is none. */
   deliver(): boolean {
+    if (this.stuck) return false;
     const json = this.sending.shift();
     if (json === undefined) return false;
     const m = JSON.parse(json) as Received,
@@ -77,6 +80,16 @@ export class RoomLink implements Channel {
     if (to.#listener) to.#listener(m);
     else to.#waiting.push(m);
     return true;
+  }
+
+  /** From now on all that this end sends is lost, and nothing says it has gone: a browser that has stopped. */
+  silence(): void {
+    this.loses = () => true;
+  }
+
+  /** Everything this end has sent arrives at the other. The answers are still on their way. */
+  deliverAll(): void {
+    while (this.deliver());
   }
 
   /** The host's link to the matchmaking server, which its room code lives on. */
@@ -133,6 +146,9 @@ export class RoomLink implements Channel {
     this.onClose();
   }
 }
+
+/** One end of a connection that nothing comes out of, and that hears nothing. */
+export const muteChannel = (): Channel => ({ send() {}, close() {}, onMessage() {}, onClose() {} });
 
 /** Both ends of a new connection. */
 export function connection(): [RoomLink, RoomLink] {

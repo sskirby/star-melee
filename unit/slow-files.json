@@ -33,7 +33,6 @@
  "integration/render/ward.test.ts": 9,
  "unit/pilots/authors/run.test.ts": 9,
  "unit/src/ai/ai.odd-ships.test.ts": 9,
- "unit/src/campaign/campaign.test.ts": 9,
  "unit/src/online/online-gauntlet.test.ts": 9,
  "integration/render/draw-pace.test.ts": 8,
  "integration/melee/score.test.ts": 8,

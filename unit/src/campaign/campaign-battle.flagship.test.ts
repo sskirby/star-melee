@@ -5,17 +5,20 @@ import assert from 'node:assert/strict';
 import { Campaign, parseCampaign } from '../../../src/campaign/campaign.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
 import { type CampaignBattle, crewLeft, flewIn, rebelsLeft } from '../../../src/campaign/campaign-battle.ts';
-import { oddityOf } from '../../../src/campaign/quests.ts';
 import { nextInReserve, sendHelp } from '../../../src/fight-setup/ark-help.ts';
 import { holdText } from '../../../src/campaign/campaign-words.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { World } from '../../../src/sim/sim.ts';
 import { isPartGuarded, PART_NAMES } from '../../../src/sim/flagship.ts';
-import { byId, hold, run, weightless, seated } from '../sim/arena.ts';
+import { byId, destroy, hold, run, unhurt, weightless, seated } from '../sim/arena.ts';
 import { worldOf } from './campaign-player.ts';
 import { readJson } from '../../support/helpers.ts';
 import { bigShip, facing, beat, escorted, escortBeaten, desperate } from '../sim/flagship.set-up.ts';
 import { lastFight, lastBattle, told, rebelsHeld } from './flagship.set-up.ts';
+import { arkAt } from './ark.set-up.ts';
+import { endBattle } from './battle-end.set-up.ts';
+import { reload } from './state.set-up.ts';
+import { foretell } from './quests.set-up.ts';
 
 const loaded = loadConfig(readJson),
   {
@@ -45,7 +48,8 @@ test("once the last escort is beaten, the flagship's shield is down", () => {
   assert.equal(holdText(w), 'Shield down: shoot it apart');
 });
 
-test('the shield waits for escorts in reserve too', () => {
+/** A flagship with two escorts, one of which is in reserve while the other flies, one step in. */
+function escortsInReserve() {
   const escorts = [byId('chrome_raider'), byId('iron_swarm')],
     teamFleets = [[byId('concord_explorer')], [shipped, ...escorts]];
   const w = new World(weightless, seated([byId('concord_explorer'), shipped, escorts[0]], { sides: [0, 1, 1] }), {
@@ -54,13 +58,22 @@ test('the shield waits for escorts in reserve too', () => {
     }),
     [, b, e] = w.ships;
   w.step([{}]);
+  return { w, b, e };
+}
+/** Once an escort is beaten: waits until the next one is in and can be hurt. */
+function nextEscort(w: World) {
+  for (let i = 0; i < 30 / w.dt && !w.ships[2].alive; i++) still(w, w.dt);
+  assert.ok(w.ships[2].alive);
+  still(w, 4); // (it can't be hurt as it comes in)
+}
+
+test('the shield waits for escorts in reserve too', () => {
+  const { w, b, e } = escortsInReserve();
   assert.equal(holdText(w), 'Shielded: beat its 2 escorts');
   e.invuln = 0;
   beat(w, e);
   assert.deepEqual([b.flagship!.phase, holdText(w)], [1, 'Shielded: beat its last escort']);
-  for (let i = 0; i < 30 / w.dt && !w.ships[2].alive; i++) still(w, w.dt);
-  assert.ok(w.ships[2].alive);
-  still(w, 4); // (it can't be hurt as it comes in)
+  nextEscort(w);
   assert.equal(b.flagship!.phase, 1);
   beat(w, w.ships[2]);
   assert.equal(b.flagship!.phase, 2);
@@ -81,18 +94,24 @@ test('in the last battle of a campaign the flagship comes first, then its escort
 
 test('a campaign is won once the flagship is gone', () => {
   const { c } = lastFight();
-  c.settle([[1], [0, 0, 0]], 1);
+  endBattle(c, { ours: [1], theirs: [0, 0, 0], flew: 1 });
   assert.equal(c.state.over, 'won');
 });
 
-test('a battle with one ship of each side at a time can be won: there is no seat for its escorts while it flies', () => {
+/** The last battle with one seat for each side: none for the flagship's escorts. */
+function oneShipASide() {
   const c = Campaign.start(campaign, ships, 3, upgrades);
-  c.state.ark = { ...c.state.flagship };
+  arkAt(c, c.state.flagship);
   c.attackFlagship();
   const { seats, ...battle } = c.battle!,
     theirs = seats.findIndex((s) => s.side);
   const w = worldOf(game, { ...battle, seats: seats.slice(0, theirs + 1) }),
     b = w.ships.find((s) => s.flagship)!;
+  return { w, b };
+}
+
+test('a battle with one ship of each side at a time can be won: there is no seat for its escorts while it flies', () => {
+  const { w, b } = oneShipASide();
   run(w, 5);
   assert.equal(b.flagship!.phase, 2);
   assert.equal(b.shield, 0);
@@ -108,10 +127,7 @@ function escortFought() {
   const all = shipyardHeld(),
     { c } = all;
   c.attackFlagship();
-  c.settle([
-    [1, 1, 1],
-    [50, 0],
-  ]);
+  endBattle(c, { ours: [1, 1, 1], theirs: [50, 0] });
   return all;
 }
 
@@ -146,29 +162,27 @@ test('the escorts that stayed away are back once the shipyard world is lost', ()
 test('nobody learns anything from escorts that stayed away', () => {
   const c = lastBattle(['shipyard-world']);
   c.state.alarm = 0;
-  c.state.ark = { ...c.state.flagship };
+  arkAt(c, c.state.flagship);
   c.state.escorts = ['tomb_scythe', 'zealot_lantern', 'zealot_lantern'];
   assert.ok(c.attackFlagship());
-  const { blueprints, scanned } = c.settle(
-    [
-      [0, 0, 5],
-      [50, 3],
-    ],
-    3,
-  );
+  const { blueprints, scanned } = endBattle(c, { ours: [0, 0, 5], theirs: [50, 3], flew: 3 });
   assert.deepEqual([blueprints, scanned, c.state.scans ?? {}], [[], undefined, {}]);
 });
 
-test("while the shield world is held its shield doesn't come back in the last phase", () => {
-  for (const held of [true, false]) {
-    const { w, b } = facing({ change: lastBattle(held ? ['shield-world'] : []).flagship.flagship });
+for (const [what, held] of [
+  ["is held its shield doesn't come back", ['shield-world']],
+  ["isn't held its shield comes back", []],
+] as const) {
+  test(`while the shield world ${what} in the last phase`, () => {
+    const { w, b } = facing({ change: lastBattle([...held]).flagship.flagship });
     still(w, 0.1);
     assert.equal(b.flagship!.phase, 2);
     b.crew = 1;
     still(w, 0.1);
-    assert.deepEqual([b.flagship!.phase, b.shield > 0], [3, !held]);
-  }
-});
+    assert.deepEqual([b.flagship!.phase, b.shield > 0], [3, !held.length]);
+  });
+}
+
 /** That battle has begun. */
 function rebelsAttack() {
   const all = rebelsHeld();
@@ -179,24 +193,16 @@ function rebelsAttack() {
 function oneRebelLost() {
   const all = rebelsAttack(),
     { c, rebels } = all;
-  c.settle(
-    [
-      [1, 1, 1],
-      [50, 0, 0, 5],
-    ],
-    3,
-    false,
-    0,
-    rebels.slice(1),
-  );
-  return { ...all, again: parseCampaign(JSON.stringify(c.state), c.rules, ships, upgrades)! };
+  endBattle(c, { ours: [1, 1, 1], theirs: [50, 0, 0, 5], flew: 3, rebels: rebels.slice(1) });
+  return { ...all, again: reload(c)! };
 }
 /** The next attack on the flagship, with a single ship. */
 function attackedAgain() {
   const all = oneRebelLost(),
     { again } = all;
   again.state.fleet = [{ id: 'concord_explorer', crew: 5 }];
-  Object.assign(again.state, { ark: { ...again.state.flagship }, acted: false });
+  arkAt(again, again.state.flagship);
+  again.state.acted = false;
   again.attackFlagship();
   return all;
 }
@@ -268,12 +274,17 @@ test('a mod sets how well the rebels fly', () => {
   );
 });
 
+/** The campaign's battles are now in an ion storm, which halves how fast batteries fill. */
+function inIonStorm(c: Campaign): Campaign {
+  return Object.defineProperty(c, 'setting', { value: { regen: 0.5 } });
+}
+
 test('an ion storm drains the rebels too', () => {
   const stormy = easyRebels(rebelsAttack().c),
     regens = () =>
       [...stormy.battle!.seats.map((s) => s.ship), ...theirs(stormy.battle!)].map((s) => s.energy.regenPerSecond),
     calmly = regens();
-  Object.defineProperty(stormy, 'setting', { value: { regen: 0.5 } });
+  inIonStorm(stormy);
   assert.deepEqual(
     regens(),
     calmly.map((n) => n / 2),
@@ -285,7 +296,7 @@ test('an odd rule is one for the rebels too', () => {
     thrusts = () => c.battle!.seats.map((s) => s.ship.thrust),
     plain = thrusts();
   c.state.odd = true;
-  while (oddityOf(c)!.name !== 'Slippery space') c.state.battles++;
+  foretell(c, 'Slippery space');
   assert.deepEqual(
     thrusts(),
     plain.map((n) => n * 2),
@@ -346,21 +357,15 @@ function rebelFight() {
     w = worldOf(game, battle),
     b = w.ships.find((s) => s.flagship)!;
   const here = () => (w.ships[REBEL].alive ? w.ships[REBEL].cfg.id : null),
+    /** Plays on with nothing hurting anyone. */
     wait = (seconds: number) => {
-      for (const s of w.ships) s.invuln = 99;
+      unhurt(w.ships);
       run(w, seconds);
     };
-  const beatAll = () => {
-    for (const s of w.ships)
-      if (s.side === 1 && s !== b && s.alive) {
-        s.shield = s.invuln = s.arriving = 0;
-        w.damageShip(s, 999);
-      }
-  };
-  const lose = (i: number) => {
-    Object.assign(w.ships[i], { shield: 0, invuln: 0, arriving: 0 });
-    w.damageShip(w.ships[i], 999);
-  };
+  /** Shoots down every ship of the other side's that is there, but for the flagship. */
+  const beatAll = () => destroy(w, ...w.ships.filter((s) => s.side === 1 && s !== b && s.alive));
+  /** Shoots down the ship in this seat. */
+  const lose = (i: number) => destroy(w, w.ships[i]);
   return { c, battle, w, b, here, wait, beatAll, lose };
 }
 const { waitSeconds, openSeconds } = game.match.gate;
@@ -475,23 +480,24 @@ test('after the second rebel ship no other comes', () => {
   assert.deepEqual(rebelsLeft(w), []);
 });
 
-test('the battle is lost with the last ship of the fleet and of the rebels', () => {
+/** The last battle of an ark with one ship, which is lost once the rebels have come. `rebel`: their seat. */
+function lastShipLost() {
   const c = lastBattle(['rebel-world'], 1);
   c.attackFlagship();
   const w = worldOf(game, c.battle!),
-    { openSeconds, waitSeconds } = game.match.gate,
-    rebel = w.sides.length - 1,
-    lose = (seat: number) => {
-      Object.assign(w.ships[seat], { shield: 0, invuln: 0, arriving: 0 });
-      w.damageShip(w.ships[seat], 999);
-    };
+    rebel = w.sides.length - 1;
   run(w, openSeconds + 0.5);
-  lose(0);
+  destroy(w, w.ships[0]);
+  return { c, w, rebel };
+}
+
+test('the battle is lost with the last ship of the fleet and of the rebels', () => {
+  const { c, w, rebel } = lastShipLost();
   for (let left = c.rebels.length; left > 0; left--) {
     w.step([{}]);
     assert.equal(w.endTimer, null, 'the rebels fight on');
     if (!w.ships[rebel].alive) run(w, waitSeconds + 0.1);
-    lose(rebel);
+    destroy(w, w.ships[rebel]);
   }
   run(w, game.match.endDelay + 0.5);
   assert.deepEqual([w.over, w.winner], [true, 1]);

@@ -31,7 +31,8 @@ test('match stats count drawn frames and stutter, not hidden-tab gaps', () => {
   assert.ok(Math.abs(s.fps - 61 / 1.05) < 1e-9);
 });
 
-test('online match stats: play lost waiting on the other player, hitches, ping, delay and resyncs over every duel', () => {
+/** An online gauntlet of two duels as the host has it: a few waits, a while away, and changes of delay. */
+function twoOnlineDuels(): MatchStats {
   const net = new NetStats();
   const s = new MatchStats({ mode: 'gauntlet', players: 'online' }, net);
   const duel1 = { me: 0, flownTicks: 1000, resyncs: 0, lateTicks: 10 },
@@ -62,7 +63,11 @@ test('online match stats: play lost waiting on the other player, hitches, ping, 
     [60, 50],
   ])
     net.measured(ping, delay);
-  assert.deepEqual(onlineNumbers(s), {
+  return s;
+}
+
+test('online match stats: play lost waiting on the other player, hitches, ping, delay and resyncs over every duel', () => {
+  assert.deepEqual(onlineNumbers(twoOnlineDuels()), {
     wait_share: Math.round((260 / (92 * 20)) * 1000) / 1000, // of the 92 frames the other player was there for
     wait_seconds: 0.3,
     hitches: 2,
@@ -76,10 +81,16 @@ test('online match stats: play lost waiting on the other player, hitches, ping, 
     late_keys_share: 0.015, // 60 of 4000 ticks
     high_delay_share: Math.round((11 / 92) * 1000) / 1000, // 11 of them with a delay of 117 ms
   });
+});
+
+test('only the host knows what share of the keys came late', () => {
   const guest = new NetStats();
   guest.frame(20, 20, false, 50, { me: 1, flownTicks: 100, resyncs: 0, lateTicks: 0 });
-  assert.ok(!('late_keys_share' in onlineNumbers(new MatchStats({ mode: 'duel' }, guest))!), 'only the host knows');
-  assert.equal(onlineNumbers(new MatchStats({ mode: 'duel' })), null, 'only online matches have them');
+  assert.ok(!('late_keys_share' in onlineNumbers(new MatchStats({ mode: 'duel' }, guest))!));
+});
+
+test('only online matches have online numbers', () => {
+  assert.equal(onlineNumbers(new MatchStats({ mode: 'duel' })), null);
 });
 
 // (Read as text: these start as they load.)

@@ -11,9 +11,27 @@ import { makeRng } from '../../../src/maths/util.ts';
 import { headingOff, steerToward } from '../../../src/settings/touch.ts';
 import { normAngle, turnIn } from '../../../src/maths/angles.ts';
 import type { NetMessage } from '../../../src/online/protocol.ts';
+import { NO_KEYS, keys, THRUST, LEFT, FIRE, PAUSE, RESUME, wire, untilItWaits } from './host-ticks.set-up.ts';
 import type { Input } from '../../../src/config/types.ts';
 
 const { game, ships } = loadConfig(readJson);
+
+/** The world of the duel that these tests play. */
+const duelWorld = (seed = 77) => new World(game, [ships[2], ships[5]], { seed });
+/** One side of that duel on its own, who hears only what the test says. */
+const alone = (
+  me: number,
+  { delayTicks = 4, send = (_m: NetMessage): void => {}, world = duelWorld() } = {},
+): HostTicks => new HostTicks({ world, me, delayTicks, hashEvery: 60, send });
+/** A guest plays its next tick, as if the host had just said that it played one with nothing pressed. */
+function playTick(guest: HostTicks, held: Partial<Input> = {}): void {
+  guest.takeTick(0, 0);
+  assert.ok(guest.advance(keys(held)));
+}
+/** A floating-point difference on this browser: its fight goes another way from here. */
+const drift = (hostTicks: HostTicks, ship: number, axis: 'x' | 'y' = 'x') => {
+  hostTicks.world.ships[ship][axis] += 0.001;
+};
 
 test('input packing round-trips', () => {
   const next = randomInputs(1);
@@ -58,7 +76,7 @@ function pair({
         // In order of arrival (a message that left later but travels faster goes first).
         let i = q.length;
         while (i > 0 && q[i - 1].at > at) i--;
-        q.splice(i, 0, { at, m: JSON.parse(JSON.stringify(m)) });
+        q.splice(i, 0, { at, m: wire(m) });
       },
     });
   };
@@ -98,7 +116,7 @@ function pair({
 function catchUp(h: HostTicks, g: HostTicks) {
   const { send } = h;
   h.send = (m) => {
-    if (m.type === 'ticks') g.receive(JSON.parse(JSON.stringify(m)));
+    if (m.type === 'ticks') g.receive(wire(m));
   };
   h.guests[0].owesAck = true;
   h.flush();
@@ -177,12 +195,17 @@ test('the guest retuning its input delay mid-match keeps both worlds identical, 
   assert.equal(g.resyncs, 0);
 });
 
+/** Forgets the waits, and the ticks played without the guest's keys, that have been counted so far. */
+function countAfresh(host: HostTicks, stalls: number[]): void {
+  stalls.fill(0);
+  host.guests[0].lateTicks = 0;
+}
+
 // 12 frames each way at 2 ticks a frame: a 400 ms round trip at 60 frames a second, 48 ticks and a frame.
 test("the host never waits for the guest's keys, however late", () => {
   const { sides, run, stalls } = pair({ latency: 12, delayTicks: 12 });
   run(40);
-  stalls.fill(0);
-  sides[0].guests[0].lateTicks = 0;
+  countAfresh(sides[0], stalls);
   run(600);
   assert.deepEqual(stalls, [0, 0]);
   assert.equal(sides[0].lateTicks, 1200, 'every key came too late for its tick');
@@ -192,29 +215,15 @@ test("with a long enough delay the guest's keys are all in time", () => {
   const { sides, run, stalls, targets } = pair({ latency: 12 });
   targets[1] = 50;
   run(100); // the first inputs were sent at the starting delay
-  stalls.fill(0);
-  sides[0].guests[0].lateTicks = 0;
+  countAfresh(sides[0], stalls);
   run(500);
   assert.deepEqual(stalls, [0, 0]);
   assert.equal(sides[0].lateTicks, 0);
 });
 
-const NO_KEYS: Input = { thrust: false, left: false, right: false, primary: false, secondary: false };
-const THRUST = 1,
-  LEFT = 2,
-  FIRE = 8,
-  PAUSE = 32,
-  RESUME = 64;
-
 /** A host in a duel, `late` ticks past the guest's keys, and what it played as the guest's from then on. */
 function hosting() {
-  const h = new HostTicks({
-    world: new World(game, [ships[2], ships[5]], { seed: 77 }),
-    me: 0,
-    delayTicks: 4,
-    hashEvery: 60,
-    send: () => {},
-  });
+  const h = alone(0);
   const hear = (...b: number[]) =>
     h.receive({ type: 'in', w: h.seed, t: h.guests[0].theirsTo, b, at: h.tick, ack: h.tick });
   const played: number[] = [];
@@ -348,23 +357,33 @@ test("ticks played while the match is paused do not count as flown, nor as playe
   assert.deepEqual([h.flownTicks, h.lateTicks], [5, 3]);
 });
 
-test('a guest that never says it has our ticks, however many keys it sends, stops the host before it lacks them itself', () => {
-  const { h } = hosting();
+/** Watches what the host sends from now on: how many ticks the longest message of them had. */
+function longestTicksSent(host: HostTicks): () => number {
   let longest = 0;
-  h.send = (m) => {
+  host.send = (m) => {
     if (m.type === 'ticks') {
       longest = Math.max(longest, m.b.length / 2);
       assert.ok(m.b.every(Number.isInteger));
     }
   };
-  for (let i = 0; i < 4000; i++) {
-    h.receive({ type: 'in', w: h.seed, t: h.guests[0].theirsTo, b: [0, 0, 0, 0], at: 0, ack: 0 });
-    h.advance(NO_KEYS);
-    h.advance(NO_KEYS);
-    h.flush();
+  return () => longest;
+}
+/** Plays these many frames, in each of which the guest sends four ticks of idle keys, and says that it has none of ours. */
+function playUnacknowledged(host: HostTicks, frames: number): void {
+  for (let i = 0; i < frames; i++) {
+    host.receive({ type: 'in', w: host.seed, t: host.guests[0].theirsTo, b: [0, 0, 0, 0], at: 0, ack: 0 });
+    host.advance(NO_KEYS);
+    host.advance(NO_KEYS);
+    host.flush();
   }
+}
+
+test('a guest that never says it has our ticks, however many keys it sends, stops the host before it lacks them itself', () => {
+  const { h } = hosting();
+  const longest = longestTicksSent(h);
+  playUnacknowledged(h, 4000);
   assert.equal(h.tick, 1199);
-  assert.equal(longest, 1199);
+  assert.equal(longest(), 1199);
 });
 
 test('starting again from a tick, a host knows nothing of what the guest held or asked for, and waits until it begins', () => {
@@ -386,13 +405,7 @@ test('nonsense about how far the other side is counts for nothing', () => {
   play(3);
   h.receive({ type: 'in', w: h.seed, t: 1, b: [0], at: 1e6, ack: 2 });
   assert.deepEqual([h.guests[0].lastRemoteTick, h.guests[0].theirsTo], [0, 1]);
-  const g = new HostTicks({
-    world: new World(game, [ships[2], ships[5]], { seed: 77 }),
-    me: 1,
-    delayTicks: 4,
-    hashEvery: 60,
-    send: () => {},
-  });
+  const g = alone(1);
   g.receive({ type: 'ticks', w: g.seed, t: 0, b: Array(2 * 1201).fill(0), ack: 0, came: 0 });
   assert.equal(g.backlog, 0, 'more than we keep');
   g.receive({ type: 'ticks', w: g.seed, t: 0, b: [0, 0], ack: 0, came: 0 });
@@ -420,41 +433,25 @@ test('neither side keeps more of its own keys than it may still need', () => {
 
 test('the host begins once the guest has, and waits for one who says nothing for a second', () => {
   const sent: NetMessage[] = [];
-  const h = new HostTicks({
-    world: new World(game, [ships[2], ships[5]], { seed: 77 }),
-    me: 0,
-    delayTicks: 4,
-    hashEvery: 60,
-    send: (m) => sent.push(m),
-  });
+  const h = alone(0, { send: (m) => sent.push(m) });
   assert.equal(h.advance(NO_KEYS), false, 'nobody there yet');
   h.flush();
   assert.deepEqual(sent, [{ type: 'ticks', w: h.seed, t: 0, b: [], ack: 0, came: 0 }], 'asks for a word');
   h.receive({ type: 'in', w: h.seed, t: 0, b: [0], at: 0, ack: 0 });
-  let n = 0;
-  while (h.advance(NO_KEYS)) n++;
-  assert.equal(n, 120);
+  assert.equal(untilItWaits(h), 120);
   h.receive({ type: 'in', w: h.seed, t: 1, b: [], at: 5, ack: 100 });
-  n = 0;
-  while (h.advance(NO_KEYS)) n++;
-  assert.equal(n, 5, 'as far ahead as before of the tick it says it is at');
+  assert.equal(untilItWaits(h), 5, 'as far ahead as before of the tick it says it is at');
 });
 
 test('what the host says was played is what the guest plays, whatever it asked for', () => {
-  const g = new HostTicks({
-    world: new World(game, [ships[2], ships[5]], { seed: 77 }),
-    me: 1,
-    delayTicks: 2,
-    hashEvery: 60,
-    send: () => {},
-  });
+  const g = alone(1, { delayTicks: 2 });
   const played: number[][] = [];
   g.onTick = (...a) => played.push(a);
-  const keys = { ...NO_KEYS, thrust: true };
-  assert.equal(g.advance(keys), false, 'nothing without the host');
+  const thrusting = keys({ thrust: true });
+  assert.equal(g.advance(thrusting), false, 'nothing without the host');
   g.receive({ type: 'ticks', w: g.seed, t: 0, b: [LEFT, 0, LEFT, FIRE], ack: 0, came: 0 });
   g.receive({ type: 'ticks', w: g.seed, t: 1, b: [0, 0, THRUST, 0], ack: 0, came: 0 }); // tick 1 again: we have it
-  while (g.advance(keys));
+  while (g.advance(thrusting));
   assert.deepEqual(played, [
     [0, LEFT, 0],
     [1, LEFT, FIRE],
@@ -540,16 +537,16 @@ test("the host says how the guest's keys fare, and with the delay that calls for
     run(200);
     g.timing.secondOver(1);
     const { needed } = g.timing;
-    targets[1] = needed;
-    run(100);
-    h.guests[0].lateTicks = 0;
-    run(200);
-    assert.equal(h.lateTicks, 0, `${latency}: ${needed} ticks are enough`);
-    targets[1] = needed! - 1;
-    run(100);
-    h.guests[0].lateTicks = 0;
-    run(200);
-    assert.ok(h.lateTicks > 0, `${latency}: one less is not`);
+    /** The ticks played without the guest's keys in a while of play, once its delay is this. */
+    const lateWith = (delay: number | null) => {
+      targets[1] = delay;
+      run(100);
+      h.guests[0].lateTicks = 0;
+      run(200);
+      return h.lateTicks;
+    };
+    assert.equal(lateWith(needed), 0, `${latency}: ${needed} ticks are enough`);
+    assert.ok(lateWith(needed! - 1) > 0, `${latency}: one less is not`);
   }
 });
 
@@ -618,7 +615,8 @@ test('keys from another duel, or acknowledging keys never sent, are ignored', ()
   const { sides, run } = pair();
   run(50);
   const [h] = sides;
-  const before = { acked: h.guests[0].acked, theirsTo: h.guests[0].theirsTo, inputs: [...h.inputs[1]] };
+  const heardOfGuest = () => ({ acked: h.guests[0].acked, theirsTo: h.guests[0].theirsTo, inputs: [...h.inputs[1]] });
+  const before = heardOfGuest();
   // The last duel started at tick 0 too, so its late keys look near enough to this one's.
   h.receive({
     type: 'in',
@@ -629,28 +627,18 @@ test('keys from another duel, or acknowledging keys never sent, are ignored', ()
     ack: h.scheduledTo,
   });
   h.receive({ type: 'in', w: h.seed, t: h.guests[0].theirsTo, b: [31, 31, 31], at: h.tick, ack: h.scheduledTo + 5 });
-  assert.deepEqual({ acked: h.guests[0].acked, theirsTo: h.guests[0].theirsTo, inputs: [...h.inputs[1]] }, before);
+  assert.deepEqual(heardOfGuest(), before);
 });
-
-const held = (k: Partial<Input> = {}): Input => ({ ...NO_KEYS, ...k });
 
 /** A guest that asked to pause while thrusting, then lengthened its delay from 4 ticks to 7 and turned left. `sent`: its key messages. */
 function delayLengthened() {
-  const world = new World(game, [ships[2], ships[5]], { seed: 77 });
   const sent: number[][] = [];
-  const hostTicks = new HostTicks({
-    world,
-    me: 1,
-    delayTicks: 4,
-    hashEvery: 60,
+  const hostTicks = alone(1, {
     send: (m) => {
       if (m.type === 'in') sent.push(m.b);
     },
   });
-  const play = (k: Partial<Input>) => {
-    hostTicks.takeTick(0, 0);
-    assert.ok(hostTicks.advance(held(k)));
-  };
+  const play = (held: Partial<Input>) => playTick(hostTicks, held);
   hostTicks.request = 'pause';
   play({ thrust: true }); // tick 0 + 4: thrust, asking to pause; nothing before it
   hostTicks.retune(7);
@@ -700,7 +688,7 @@ test('the frame that a shorter delay skips schedules no new tick', () => {
 
 test('a shorter delay still sends the keys of the frames after the skipped one', () => {
   const { sent } = tickSkipped();
-  assert.deepEqual(sent[1], [packInput(held({ right: true }))]);
+  assert.deepEqual(sent[1], [packInput(keys({ right: true }))]);
 });
 
 test('once a tick has been skipped, the delay can shrink again', () => {
@@ -715,20 +703,27 @@ test('a delay is never longer than the most', () => {
   assert.ok(hostTicks.delayTicks <= 600, `${hostTicks.delayTicks}`); // (MAX_DELAY_TICKS)
 });
 
-test('on a screen that plays one tick a frame, a shrinking delay still sends keys at least every other frame', () => {
-  const world = new World(game, [ships[2], ships[5]], { seed: 77 });
-  const hostTicks = new HostTicks({ world, me: 1, delayTicks: 30, hashEvery: 60, send: () => {} });
+/**
+ * A guest that plays one tick a frame, thrusting on every other one, and aims for this delay: the most frames in a row,
+ * of these many, in which it had no new keys to send.
+ */
+function longestWithoutNewKeys(guest: HostTicks, delay: number, frames: number): number {
   let run = 0,
     longest = 0;
-  for (let f = 0; f < 200; f++) {
-    hostTicks.retune(6);
-    hostTicks.takeTick(0, 0);
-    const before = hostTicks.scheduledTo;
-    assert.ok(hostTicks.advance({ thrust: f % 2 === 0, left: false, right: false, primary: false, secondary: false }));
-    hostTicks.flush();
-    run = hostTicks.scheduledTo === before ? run + 1 : 0;
+  for (let f = 0; f < frames; f++) {
+    guest.retune(delay);
+    const before = guest.scheduledTo;
+    playTick(guest, { thrust: f % 2 === 0 });
+    guest.flush();
+    run = guest.scheduledTo === before ? run + 1 : 0;
     longest = Math.max(longest, run);
   }
+  return longest;
+}
+
+test('on a screen that plays one tick a frame, a shrinking delay still sends keys at least every other frame', () => {
+  const hostTicks = alone(1, { delayTicks: 30 });
+  const longest = longestWithoutNewKeys(hostTicks, 6, 200);
   assert.equal(hostTicks.delayTicks, 6);
   assert.equal(longest, 1, 'never two frames in a row without sending keys');
 });
@@ -762,24 +757,29 @@ test('a loaded snapshot keeps -0 apart from 0, so both worlds hash the same', ()
     [...a.ships, ...a.asteroids].some((e) => Object.is(e.vx, -0) || Object.is(e.vy, -0)),
     'there is a -0 to keep',
   );
-  loadWorld(b, JSON.parse(JSON.stringify(saveWorld(a))));
+  loadWorld(b, wire(saveWorld(a)));
   assert.equal(hashWorld(b), hashWorld(a));
   // A config may say -0 for no gravity, and the pull of the central body is then -0 too.
   a.GM = -0;
-  loadWorld(b, JSON.parse(JSON.stringify(saveWorld(a))));
+  loadWorld(b, wire(saveWorld(a)));
   assert.ok(Object.is(b.GM, -0));
 });
 
 test('a guest that drifts is corrected from the host', () => {
   const { sides, run } = pair({ latency: 4 });
   run(200);
-  sides[1].world.ships[0].x += 0.001; // simulate a floating-point difference on the guest
+  drift(sides[1], 0);
   run(400);
   assert.equal(sides[1].resyncs, 1);
   const [h, g] = sides;
   catchUp(h, g);
   assert.equal(hashWorld(g.world), hashWorld(h.world));
 });
+
+/** The host's world as it is now, as it arrives when sent. */
+const snapOf = (host: HostTicks) => ({ type: 'snap' as const, n: host.tick, s: wire(saveWorld(host.world)) });
+/** This saved world as of tick `n`, of a match that is not paused. */
+const snapAt = (n: number, s: object) => ({ type: 'snap' as const, n, s: s as ReturnType<typeof saveWorld>, p: false });
 
 type Drive = (sides: HostTicks[], run: (frames: number) => void) => void;
 
@@ -789,13 +789,7 @@ function awaitingSnapshot({ before = () => {}, after = () => {} }: { before?: Dr
   run(200);
   before(sides, run);
   const [host, guest] = sides;
-  const snap = {
-    type: 'snap' as const,
-    n: host.tick,
-    s: JSON.parse(JSON.stringify(saveWorld(host.world))),
-    p: host.paused,
-    by: host.pausedBy,
-  };
+  const snap = { ...snapOf(host), p: host.paused, by: host.pausedBy };
   guest.awaitingSnapshot = true;
   after(sides, run);
   run(100);
@@ -872,7 +866,7 @@ test('a guest put right while the match is paused stays paused, and the world st
   guest.receive(snap);
   assert.deepEqual([guest.resyncs, guest.paused, guest.pausedBy, told], [1, true, 0, 0]);
   assert.equal(hashWorld(guest.world), hashWorld(host.world));
-  assert.deepEqual(JSON.parse(JSON.stringify(saveWorld(guest.world))), snap.s, 'nothing has moved since');
+  assert.deepEqual(wire(saveWorld(guest.world)), snap.s, 'nothing has moved since');
 });
 
 test('a snapshot is only taken by a guest that asked for one', () => {
@@ -880,10 +874,11 @@ test('a snapshot is only taken by a guest that asked for one', () => {
   run(100);
   const [h, g] = sides;
   const crews = (s: HostTicks) => s.world.ships.map((ship) => ship.crew);
+  /** A snapshot of this side's world, but for a ship that has lost nearly all its crew. */
   const tampered = (from: HostTicks) => {
-    const s = saveWorld(from.world);
-    s.ships[0].crew = 1;
-    return { type: 'snap' as const, n: from.tick, s: JSON.parse(JSON.stringify(s)) };
+    const snap = snapOf(from);
+    snap.s.ships[0].crew = 1;
+    return snap;
   };
   const hostCrews = crews(h);
   h.receive(tampered(h));
@@ -900,17 +895,12 @@ test('a snapshot is only taken by a guest that asked for one', () => {
 });
 
 test('a guest who has played on past the snapshot it asked for asks again, and takes the next', () => {
-  const world = new World(game, [ships[2], ships[5]], { seed: 77 });
   const sent: string[] = [];
-  const g = new HostTicks({ world, me: 1, delayTicks: 4, hashEvery: 60, send: (m) => sent.push(m.type) });
-  const host = new World(game, [ships[2], ships[5]], { seed: 77 });
-  const snap = (n: number) => ({ type: 'snap' as const, n, s: JSON.parse(JSON.stringify(saveWorld(host))), p: false });
-  const idle: Input = { thrust: false, left: false, right: false, primary: false, secondary: false };
+  const g = alone(1, { send: (m) => sent.push(m.type) });
+  const host = duelWorld();
+  const snap = (n: number) => snapAt(n, wire(saveWorld(host)));
   const play = (ticks: number) => {
-    for (let i = 0; i < ticks; i++) {
-      g.takeTick(0, 0);
-      assert.ok(g.advance(idle));
-    }
+    for (let i = 0; i < ticks; i++) playTick(g);
   };
   g.askForSnapshot();
   const asked = g.tick;
@@ -926,9 +916,9 @@ test('a guest who has played on past the snapshot it asked for asks again, and t
 });
 
 test('a snapshot cannot reach object prototypes', () => {
-  const a = new World(game, [ships[2], ships[5]], { seed: 3 });
+  const a = duelWorld(3);
   for (let t = 0; t < 30; t++) a.step([{}, {}]);
-  const s = JSON.parse(JSON.stringify(saveWorld(a)));
+  const s = wire(saveWorld(a));
   s.ships[0].cd = { $cfg: '__proto__' };
   s.ships[1].cd = JSON.parse('{"__proto__": {"polluted": 1}, "primary": 0, "secondary": 0}');
   loadWorld(a, s);
@@ -1027,7 +1017,7 @@ function awaiting() {
   const [host, guest] = sides;
   catchUp(host, guest);
   guest.askForSnapshot();
-  return { host, guest, saved: JSON.parse(JSON.stringify(saveWorld(host.world))) as ReturnType<typeof saveWorld> };
+  return { host, guest, saved: wire(saveWorld(host.world)) };
 }
 
 test('a saved world that is broken, or has far too much in it, is refused as it arrives', () => {
@@ -1049,23 +1039,16 @@ test('a saved world that is broken, or has far too much in it, is refused as it 
   };
   for (const [what, change] of Object.entries(bad)) {
     const { host, guest, saved } = awaiting();
-    assert.throws(
-      () => guest.receive({ type: 'snap', n: host.tick, s: change(saved), p: false }),
-      /saved world|null/,
-      what,
-    );
+    assert.throws(() => guest.receive(snapAt(host.tick, change(saved))), /saved world|null/, what);
   }
 });
 
 test('a saved world cannot change what a ship is', () => {
   const { host, guest, saved } = awaiting();
   const cfg = guest.world.ships[1].cfg;
-  guest.receive({
-    type: 'snap',
-    n: host.tick,
-    s: { ...saved, ships: [saved.ships[0], { ...saved.ships[1], cfg: { ...cfg, crew: 1e9 } }] },
-    p: false,
-  });
+  guest.receive(
+    snapAt(host.tick, { ...saved, ships: [saved.ships[0], { ...saved.ships[1], cfg: { ...cfg, crew: 1e9 } }] }),
+  );
   assert.equal(guest.world.ships[1].cfg, cfg);
 });
 
@@ -1075,7 +1058,7 @@ test('a ship that can rewind five minutes still has its world saved and loaded',
     { length: 6000 },
     () => ({ x: 0, y: 0, vx: 0, vy: 0, angle: host.world.ships[0].angle, crew: 1 }) as never,
   );
-  guest.receive({ type: 'snap', n: host.tick, s: JSON.parse(JSON.stringify(saveWorld(host.world))), p: false });
+  guest.receive(snapAt(host.tick, wire(saveWorld(host.world))));
   assert.equal(guest.world.ships[0].trail!.length, 6000);
 });
 
@@ -1086,7 +1069,7 @@ test('worlds that take too long to catch up from are given up on, together as we
   t.mock.method(performance, 'now', () => (clock += perTick));
   const take = () => {
     guest.awaitingSnapshot = true;
-    guest.receive({ type: 'snap', n: host.tick - 5, s: saved, p: false });
+    guest.receive(snapAt(host.tick - 5, saved));
   };
   assert.doesNotThrow(take, 'under a second');
   assert.throws(() => {
@@ -1107,9 +1090,9 @@ test('worlds that take too long to catch up from are given up on, together as we
  */
 function watch(host: HostTicks, at: () => number, latency: number) {
   const inbox: { at: number; m: NetMessage }[] = [];
-  const deliver = (m: NetMessage) => inbox.push({ at: at() + latency, m: JSON.parse(JSON.stringify(m)) });
-  const world = new World(game, [ships[2], ships[5]], { seed: 77 });
-  loadWorld(world, JSON.parse(JSON.stringify(saveWorld(host.world))));
+  const deliver = (m: NetMessage) => inbox.push({ at: at() + latency, m: wire(m) });
+  const world = duelWorld();
+  loadWorld(world, wire(saveWorld(host.world)));
   const spectator = new HostTicks({
     world,
     me: SPECTATOR,
@@ -1143,21 +1126,21 @@ function watch(host: HostTicks, at: () => number, latency: number) {
   return { spectator, step };
 }
 
-/** A spectator who joined a match under way, and has watched it for a while. `go`: play on. */
-function watching() {
+/** A spectator joining a match that the players are `before` frames into. `go`: play on. */
+function spectated(before: number) {
   let frame = 0;
   const { sides, run } = pair({ latency: 3 });
-  run(150);
-  frame = 150;
+  run(before);
+  frame = before;
   const [h, g] = sides;
   const { spectator, step } = watch(h, () => frame, 4);
-  const go = (frames: number) => {
+  /** `ticks`: the most that the spectator plays in a frame. */
+  const go = (frames: number, ticks?: number) => {
     for (let f = 0; f < frames; f++, frame++) {
       run(1);
-      step();
+      step(ticks);
     }
   };
-  go(300);
   /** Let everything sent arrive, and be played. */
   const land = () => {
     catchUp(h, g);
@@ -1165,6 +1148,13 @@ function watching() {
     step();
   };
   return { h, spectator, go, land };
+}
+
+/** A spectator who joined a match under way, and has watched it for a while. */
+function watching() {
+  const joined = spectated(150);
+  joined.go(300);
+  return joined;
 }
 
 test('a spectator who joins mid-match keeps up with the host', () => {
@@ -1175,7 +1165,7 @@ test('a spectator who joins mid-match keeps up with the host', () => {
 
 test('a spectator whose world drifts is corrected, and sees the same fight as the host', () => {
   const { h, spectator, go, land } = watching();
-  spectator.world.ships[1].y += 0.001; // a floating-point difference on the spectator's browser
+  drift(spectator, 1, 'y');
   go(300);
   assert.equal(spectator.resyncs, 1);
   land();
@@ -1209,13 +1199,7 @@ test('a snapshot tells a spectator who missed the pause who paused', () => {
 
 // Found by the TLA+ model (tla/HostTicks.tla): what a spectator is fed while it is too far behind is dropped, and what comes later is not.
 test('a spectator does not play past ticks it was not told of', () => {
-  const s = new HostTicks({
-    world: new World(game, [ships[2], ships[5]], { seed: 77 }),
-    me: SPECTATOR,
-    delayTicks: 12,
-    hashEvery: 60,
-    send: () => {},
-  });
+  const s = alone(SPECTATOR, { delayTicks: 12 });
   s.receive({ type: 'feed', t: 0, b: [0, 0] });
   s.receive({ type: 'feed', t: 3, b: [0, 0] });
   assert.equal(s.advance(NO_KEYS), true);
@@ -1225,52 +1209,26 @@ test('a spectator does not play past ticks it was not told of', () => {
 
 // Found by the TLA+ model (tla/HostTicks.tla): a hidden tab stops playing but keeps receiving.
 test('a spectator whose tab was hidden for a long time jumps back to the match', () => {
-  let frame = 0;
-  const { sides, run } = pair({ latency: 3 });
-  run(50);
-  frame = 50;
-  const [h, g] = sides;
-  const { spectator, step } = watch(h, () => frame, 4);
-  const go = (frames: number, ticks: number) => {
-    for (let f = 0; f < frames; f++, frame++) {
-      run(1);
-      step(ticks);
-    }
-  };
+  const { h, spectator, go, land } = spectated(50);
   go(50, 30);
   go(2600, 0); // hidden for 5,200 ticks: more than the feed it keeps ahead (4 x 1,200)
   go(200, 30); // back, playing up to 30 ticks a frame like OnlineSession.step
   assert.equal(spectator.resyncs, 1, "took the host's world instead of waiting forever for dropped inputs");
   assert.ok(spectator.tick > h.tick - 30, 'keeps up with the host again');
-  catchUp(h, g);
-  frame += 100;
-  step();
+  land();
   assert.equal(spectator.tick, h.tick);
   assert.deepEqual(saveWorld(spectator.world), saveWorld(h.world));
 });
 
 test('a spectator far behind still takes the snapshot it asked for', () => {
-  let frame = 0;
-  const { sides, run } = pair({ latency: 3 });
-  run(50);
-  frame = 50;
-  const [h, g] = sides;
-  const { spectator, step } = watch(h, () => frame, 4);
-  const go = (frames: number, ticks: number) => {
-    for (let f = 0; f < frames; f++, frame++) {
-      run(1);
-      step(ticks);
-    }
-  };
+  const { h, spectator, go, land } = spectated(50);
   go(50, 30);
-  spectator.world.ships[1].y += 0.001; // drifts...
+  drift(spectator, 1, 'y'); // drifts...
   go(900, 0); // ...while hidden for 1,800 ticks: more than its input history (1,200)
   go(300, 30); // back: the first fingerprint it checks asks for a snapshot from far ahead
   assert.equal(spectator.resyncs, 1);
   assert.equal(spectator.awaitingSnapshot, false);
-  catchUp(h, g);
-  frame += 100;
-  step();
+  land();
   assert.equal(spectator.tick, h.tick);
   assert.deepEqual(saveWorld(spectator.world), saveWorld(h.world));
 });
@@ -1283,8 +1241,7 @@ test('a spectator ignores player inputs, and takes no feed when it is a player',
   const before = h.inputs[1].size;
   h.receive({ type: 'feed', t: h.tick, b: [31, 31] });
   assert.equal(h.inputs[1].size, before, 'a player ignores a feed');
-  const world = new World(game, [ships[2], ships[5]], { seed: 77 });
-  const s = new HostTicks({ world, me: SPECTATOR, delayTicks: 12, hashEvery: 60, send: () => {} });
+  const s = alone(SPECTATOR, { delayTicks: 12 });
   s.receive({ type: 'in', w: s.seed, t: 0, b: [31, 31, 31], at: 3, ack: 0 });
   assert.equal(
     s.advance({ thrust: true, left: false, right: false, primary: true, secondary: false }),
@@ -1302,13 +1259,12 @@ test('a spectator ignores player inputs, and takes no feed when it is a player',
 
 for (const me of [0, 1])
   test(`HostTicks.queuedTurns counts the turns that player ${me + 1} has asked for and not had played here yet`, () => {
-    const world = new World(game, [ships[2], ships[5]], { seed: 77 });
-    const hostTicks = new HostTicks({ world, me, delayTicks: 4, hashEvery: 60, send: () => {} });
+    const hostTicks = alone(me);
     if (me === 0) hostTicks.receive({ type: 'in', w: hostTicks.seed, t: 0, b: [], at: 0, ack: 0 });
     // Each advance schedules our input for 4 ticks ahead, then plays the current tick.
     const queued = (k: Partial<Input>) => {
-      if (me === 1) hostTicks.takeTick(0, 0);
-      assert.ok(hostTicks.advance({ ...NO_KEYS, ...k }));
+      if (me === 1) playTick(hostTicks, k);
+      else assert.ok(hostTicks.advance(keys(k)));
       return hostTicks.queuedTurns();
     };
     assert.equal(hostTicks.queuedTurns(), 0);
@@ -1329,8 +1285,8 @@ for (const me of [0, 1])
  * the heading it is at worst over the last 100. `countQueued`: steer from where the turns still queued will leave it.
  */
 function fly(countQueued: boolean) {
-  const world = new World(game, [ships[2], ships[5]], { seed: 77 });
-  const hostTicks = new HostTicks({ world, me: 0, delayTicks: 12, hashEvery: 60, send: () => {} });
+  const world = duelWorld();
+  const hostTicks = alone(0, { delayTicks: 12, world });
   hostTicks.receive({ type: 'in', w: hostTicks.seed, t: 0, b: Array(400).fill(0), at: 0, ack: 0 }); // the other player does nothing
   const ship = world.ships[0],
     step = turnIn(ship.cfg.turnRate, world.dt);

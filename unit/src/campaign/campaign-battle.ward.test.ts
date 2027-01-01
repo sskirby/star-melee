@@ -1,8 +1,7 @@
 // What the campaign makes of a ship to protect (src/campaign/campaign-battle.ts): how the battle ends, its quest, and what the player reads.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseCampaign } from '../../../src/campaign/campaign.ts';
-import { campaignRules } from '../../../src/config/campaign-rules.ts';
+import { campaignRules, type CampaignRules } from '../../../src/config/campaign-rules.ts';
 import { howItWent } from '../../../src/campaign/campaign-battle.ts';
 import { battleResult, holdText } from '../../../src/campaign/campaign-words.ts';
 import { hasFoes, questsOf } from '../../../src/campaign/quests.ts';
@@ -12,6 +11,8 @@ import { byId, until } from '../sim/arena.ts';
 import { readJson } from '../../support/helpers.ts';
 import { battle, rockAt } from '../sim/ward.set-up.ts';
 import { atIt } from './ward.set-up.ts';
+import { endBattle } from './battle-end.set-up.ts';
+import { reload } from './state.set-up.ts';
 
 const loaded = loadConfig(readJson),
   { ships } = loaded,
@@ -67,7 +68,7 @@ for (const [saved, how, title] of [
 ] as const) {
   test(`the quest is ${how} when the ship is ${saved ? 'saved' : 'destroyed'}`, () => {
     const { c, metal } = coldStart(),
-      came = c.settle([[8, 8, 8], []], 3, saved);
+      came = endBattle(c, { ours: [8, 8, 8], theirs: [], flew: 3, held: saved });
     assert.deepEqual(
       came.quests!.map((one) => one.how),
       [how],
@@ -78,13 +79,11 @@ for (const [saved, how, title] of [
 }
 
 test('a campaign that is left in the middle of this battle is taken up again', () => {
-  const c = atIt();
-  c.fightFor(questsOf(c)[0]);
-  const again = parseCampaign(JSON.stringify(c.state), campaign, ships);
-  assert.ok(again?.battle?.ward);
+  assert.ok(reload(coldStart().c)?.battle?.ward);
 });
 
-test('at a place, or if it can be won before the time is up, `ward` does nothing at all', () => {
+/** The campaign's rules with the ship to protect at a place, in a fight that can be won before the time is up. */
+function wardAtAPlace(): CampaignRules {
   const list = campaign.quests.list.map((q) =>
     q.id !== 'cold-start'
       ? q
@@ -104,7 +103,11 @@ test('at a place, or if it can be won before the time is up, `ward` does nothing
           ),
         },
   );
-  const c = atIt({ ...campaign, quests: { ...campaign.quests, list } });
+  return { ...campaign, quests: { ...campaign.quests, list } };
+}
+
+test('at a place, or if it can be won before the time is up, `ward` does nothing at all', () => {
+  const c = atIt(wardAtAPlace());
   c.state.quests![0].ship = ships[0].id;
   c.fightFor(questsOf(c)[0]);
   assert.deepEqual([c.battle!.ward, c.battle!.setting?.body], [undefined, undefined]);
