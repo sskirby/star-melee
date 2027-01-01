@@ -16,6 +16,7 @@ import type { DayRun } from '../leaderboard/day.ts';
 import type { ArenaChoice } from '../melee/arena-choice.ts';
 import type { Release } from '../browser/release.ts';
 import type { MatchMode } from '../config/modes.ts';
+import type { TakeoverNews } from './takeover-news.ts';
 
 /**
  * Bumped whenever the messages below or the rules of a fight change, so old and new builds refuse to play each other.
@@ -176,7 +177,8 @@ import type { MatchMode } from '../config/modes.ts';
 // 154: the computer pilot fires the main gun of a ship that savesLongShots from no further with a long barrel than without, and a ship has its rangeGained
 // 155: the countdown ends early once everyone has pressed a key with each hand: the host says with the keys of a tick who is ready, and when all are
 // 156: a saved world says which side nothing can hurt any more once its task is over with (World.safeSide)
-export const PROTOCOL_VERSION = 156;
+// 157: the host of a melee says what everyone is to read when the computer takes over a ship, or its player is back ('away')
+export const PROTOCOL_VERSION = 157;
 
 /** One of the two players, by number. */
 export const isPlayer = (v: unknown): v is 0 | 1 => v === 0 || v === 1;
@@ -279,8 +281,8 @@ export type SessionMessage =
   | { type: 'fight'; k: number; picks: [number, number] }
   /** Host, gauntlets: it has sent the finished run to the shared leaderboard, under both names. With the run's secret the guest can rename or delete it there too. */
   | { type: 'sent'; secret: string }
-  /** Player `who`'s page went out of sight (another tab or app, a sleeping phone), or is back. Each player says so of themselves; the host tells the spectators of both. */
-  | { type: 'away'; who: number; away: boolean }
+  /** Player `who`'s page went out of sight (another tab or app, a sleeping phone), or is back. Each player says so of themselves; the host tells the spectators of both. In the middle of a melee the host tells everyone for whom the computer flies, with the `news` that there is of it, if any. */
+  | { type: 'away'; who: number; away: boolean; news?: TakeoverNews }
   /** Player `who`'s name ('' if none), on connecting and when it changes. Each player says so of themselves; the host tells the spectators both. */
   | { type: 'name'; who: number; name: string }
   /**

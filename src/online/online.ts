@@ -114,6 +114,7 @@ import {
 } from './received-checks.ts';
 import { roleOf, type StepName } from './online-log.ts';
 import { HeldSeat } from './held-seat.ts';
+import { isTakeoverNews, newsLine, type TakeoverNews } from './takeover-news.ts';
 import { OnlineGauntlet } from './online-gauntlet.ts';
 import { MeleeRoom, START_PATIENCE, checkSeats, type SavedSeat } from './melee.ts';
 import { checkFleets, type SideFleet } from '../melee/fleets.ts';
@@ -692,16 +693,25 @@ export class OnlineSession {
     if (this.samePlayers) this.game.fightNames = [...this.gauntlet.flyers, ...this.game.fightNames.slice(2)]; // (a gauntlet's computers keep theirs)
   }
 
-  /** Guest or spectator of a melee: the computer flies for this player from now on, or no longer. Or the host looks elsewhere, for whom nobody flies. */
-  flownFor(who: number, lost: unknown): void {
+  /** In a melee: the computer flies for this player from now on, or no longer, with what there is to read of it, if anything. Or the host looks elsewhere, for whom nobody flies. */
+  flownFor(who: number, lost: unknown, news?: unknown): void {
     const pick = this.game.seating.crowd[who];
     if (!pick || typeof lost !== 'boolean') return;
-    if (who) pick.lost = lost;
-    else {
+    if (who) {
+      pick.lost = lost;
+      if (who !== this.me && isTakeoverNews(news)) this.showTakeover(who, news);
+    } else {
       this.away[0] = pick.away = lost;
       if (lost) this.wentAway[0] = true;
     }
     this.game.render();
+  }
+
+  private showTakeover(who: number, news: TakeoverNews): void {
+    const { world } = this.game;
+    if (!world?.ships[who]) return; // (we have yet to begin this match)
+    const line = newsLine(world, who, this.nameOf(who), news);
+    if (line) this.game.toast(line);
   }
 
   setAway(who: number, away: boolean): void {
@@ -1992,9 +2002,9 @@ export class OnlineSession {
 
   /** A player's page is out of sight, or back. Each speaks for themselves, and the host tells spectators of both. */
   private awayCame(msg: Came<'away'>, them: number): void {
-    const { who, away } = msg;
+    const { who, away, news } = msg;
     if (this.inMelee && this.me) {
-      this.flownFor(Number(who), away);
+      this.flownFor(Number(who), away, news);
       return;
     }
     if (!isPlayer(who) || typeof away !== 'boolean' || (!this.watching && who !== them)) {
