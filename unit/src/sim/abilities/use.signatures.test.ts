@@ -35,6 +35,7 @@ import { afterTurns } from '../../../../src/sim/world/turns.ts';
 import { flyOn } from '../../../../src/sim/ship/engine.ts';
 import { hashWorld } from '../../../../src/sim/netstate.ts';
 import type { Point } from '../../../../src/sim/space/motion.ts';
+import type { Input } from '../../../../src/config/types.ts';
 import type { Projectile, Ship } from '../../../../src/sim/world/entities.ts';
 import { fromDegrees, radians, toDegrees } from '../../../../src/maths/angles.ts';
 import { courseOf } from '../../../../src/sim/space/motion.ts';
@@ -1542,7 +1543,11 @@ function shotsAsADecoyLaunches(id: string, slot: 'primary' | 'secondary', seat: 
     useAbility(w, s, 'primary');
     s.energy = 32;
   }
-  w.step(w.ships.map((x) => (x === s ? { [slot]: true } : x === marlin ? { secondary: true } : {})));
+  const keys = new Map<Ship, Partial<Input>>([
+    [marlin, { secondary: true }],
+    [s, { [slot]: true }],
+  ]);
+  w.step(w.ships.map((x) => keys.get(x) ?? {}));
   assert.ok(w.drones.length, 'there is a decoy');
   return w.projectiles.filter((p) => p.owner === s).map((p) => p.vx < -100);
 }

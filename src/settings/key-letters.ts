@@ -95,10 +95,8 @@ export function findLetters(onFound: () => void): void {
 
 /** The letter or sign printed on a key, if that is what it has. (A digit's key is known by its digit, whatever comes first on it.) */
 function printed(code: KeyCode): string | undefined {
-  const { letters } = settings();
   if (!/^Key[A-Z]$/.test(code) && !Object.hasOwn(SIGNS, code)) return undefined;
-  const there =
-    letters === 'auto' ? found?.get(code)?.trim() : letters === 'qwerty' ? undefined : ELSEWHERE[letters][code];
+  const there = printedElsewhere(code);
   if (!there) return SIGNS[code] ?? code.slice(3);
   const capital = there.toUpperCase();
   return capital.length === there.length ? capital : there; // (ß has none)
@@ -112,3 +110,10 @@ export const keyLabel = (code: KeyCode): string =>
     .replace(/^Digit/, '')
     .replace(/^Numpad/, 'pad ')
     .replace(/([a-z])([A-Z])/g, '$1 $2');
+
+/** What this key has printed on it on a keyboard laid out as the settings say, if that isn't QWERTY. */
+function printedElsewhere(code: KeyCode): string | undefined {
+  const { letters } = settings();
+  if (letters === 'auto') return found?.get(code)?.trim();
+  return letters === 'qwerty' ? undefined : ELSEWHERE[letters][code];
+}

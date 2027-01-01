@@ -29,10 +29,11 @@ function account(t: TestContext, service: string) {
       return Response.json({ success: false, errors: [it.refusal] }, { status: 500 });
     if (at === '/workers/subdomain' && method === 'PUT') subdomain = sent.subdomain;
     if (at === '/d1/database') databases = [...databases, { uuid: 'ours', name: sent.name }];
+    const ofDatabases = method === 'POST' ? databases.at(-1) : databases;
     return Response.json({
       success: true,
       errors: [],
-      result: at === '/workers/subdomain' ? { subdomain } : method === 'POST' ? databases.at(-1) : databases,
+      result: at === '/workers/subdomain' ? { subdomain } : ofDatabases,
     });
   });
   Object.assign(process.env, { CLOUDFLARE_API_TOKEN: 'token', CLOUDFLARE_ACCOUNT_ID: 'acc' });

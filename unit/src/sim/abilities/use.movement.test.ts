@@ -391,7 +391,11 @@ function blinks(id: string, slot: Slot, patch: object = {}, input: object = {}):
   run(w, 1); // (somewhere to rewind to)
   useAgain(w, s, slot);
   run(w, 1, [input]);
-  return eventsOf(w, 'blink').map((e) => `${e.id === s.id ? 'self' : e.id === t.id ? 'enemy' : '?'}: ${e.by.type}`);
+  const names = new Map([
+    [s.id, 'self'],
+    [t.id, 'enemy'],
+  ]);
+  return eventsOf(w, 'blink').map((e) => `${names.get(e.id) ?? '?'}: ${e.by.type}`);
 }
 
 /** An Improbability whose drive can only come out as this. */

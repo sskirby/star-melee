@@ -1,17 +1,48 @@
 {
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
-  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
-  "files": { "includes": ["**/*.ts", "**/*.tsx", "**/*.js", "!pilots/arena", "!pilots/workshop/rivals"] },
-  "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 120 },
-  "javascript": { "formatter": { "quoteStyle": "single" } },
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true
+  },
+  "files": {
+    "includes": ["**/*.ts", "**/*.tsx", "**/*.js", "!pilots/arena", "!pilots/workshop/rivals"]
+  },
+  "formatter": {
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 120
+  },
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "single"
+    }
+  },
   "overrides": [
     {
+      "includes": ["**/campaign/**", "**/campaign*.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noNestedTernary": "off",
+            "noNegationElse": "off"
+          }
+        }
+      }
+    },
+    {
       "includes": ["src/config/migrations.ts", "pilots/examples/*.js"],
-      "linter": { "enabled": false }
+      "linter": {
+        "enabled": false
+      }
     },
     {
       "includes": ["src/pages/shared/page-start.js"],
-      "javascript": { "formatter": { "trailingCommas": "none" } }
+      "javascript": {
+        "formatter": {
+          "trailingCommas": "none"
+        }
+      }
     }
   ],
   "linter": {
@@ -24,9 +55,13 @@
         "noUnusedVariables": "error"
       },
       "style": {
-        "noParameterAssign": "error"
+        "noParameterAssign": "error",
+        "noNestedTernary": "error",
+        "noNegationElse": "error"
       }
     }
   },
-  "assist": { "enabled": false }
+  "assist": {
+    "enabled": false
+  }
 }

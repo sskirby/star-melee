@@ -52,7 +52,8 @@ export const scythe: HullBuilder = (m, k) => {
     (u, v) => {
       const { tile, edge, channel, step } = layer(u, v),
         thick = 0.03 + 0.045 * (1 - u);
-      return edge ? thick * 0.8 : channel ? thick * 0.7 : thick * (1.02 + 0.3 * tile + (step ? 0 : 0.22));
+      if (edge) return thick * 0.8;
+      return channel ? thick * 0.7 : thick * (1.02 + 0.3 * tile + (step ? 0 : 0.22));
     },
     (u, v) => {
       const { n, edge, channel, seam, lip, step } = layer(u, v);

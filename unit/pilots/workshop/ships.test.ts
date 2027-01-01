@@ -22,7 +22,7 @@ test('every kind of ability of the ships held back and those for checks can be p
         ids.flatMap((id) => {
           const { primary, secondary } = ships.find((s) => s.id === id)!;
           return [primary, secondary].flatMap((a) =>
-            !a ? [] : [a.type, ...('burstOnRelease' in a && a.burstOnRelease ? ['let go'] : [])],
+            a ? [a.type, ...('burstOnRelease' in a && a.burstOnRelease ? ['let go'] : [])] : [],
           );
         }),
       );

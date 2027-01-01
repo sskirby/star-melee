@@ -20,7 +20,8 @@ export class ClawView extends PropView {
     super.update(e, world, frameDt);
     if (e.kind !== 'projectile') return;
     this.obj.position.z = CLAW_HEIGHT;
-    const want = e.grip || holdsCargo(world, e) ? GRIP : e.returning ? SHUT : GAPE;
+    const empty = e.returning ? SHUT : GAPE,
+      want = e.grip || holdsCargo(world, e) ? GRIP : empty;
     this.open = approach(this.open, want, SNAP, frameDt);
     for (const part of this.moving ?? []) if (part.userData.anim.type === 'jaw') part.rotation.z = this.open;
   }

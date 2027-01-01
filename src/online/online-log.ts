@@ -22,7 +22,10 @@ export const MOST_STEPS_AN_HOUR = 300;
 const HOUR_MS = 3_600_000;
 const NONE = 'not-applicable';
 /** What the steps call the browser of player `me`. */
-export const roleOf = (me: number): Role => (me === 0 ? 'host' : me === SPECTATOR ? 'spectator' : 'guest');
+export function roleOf(me: number): Role {
+  if (me === 0) return 'host';
+  return me === SPECTATOR ? 'spectator' : 'guest';
+}
 
 /** The id of another browser's release, as it says: the commit it was built from. Whatever else it sends is not kept. */
 const releaseId = (theirs: unknown): string => {

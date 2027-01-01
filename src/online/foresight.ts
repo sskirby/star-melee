@@ -414,7 +414,8 @@ export class Foresight {
   private takeTime(dt: number): void {
     const step = this.world.dt,
       ahead = this.hostTicks.scheduledTo - this.tick - this.acc / step - dt / step;
-    this.acc += dt * (1 + (ahead > 1 ? PACE : ahead < 0 ? -PACE : 0));
+    const behind = ahead < 0 ? -PACE : 0;
+    this.acc += dt * (1 + (ahead > 1 ? PACE : behind));
   }
 
   /** These ticks were played. (What is left for want of keys is no more than one.) */

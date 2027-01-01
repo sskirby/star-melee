@@ -46,12 +46,10 @@ let cache: RequestCache | undefined;
 let answer: (url: string, body: any) => object | string | Error | Promise<object>;
 const TAKEN = { taken: true, deletable: true };
 const offline = () => new Error('offline');
-const usual = (url: string, body: any) =>
-  url.endsWith('/delete')
-    ? { deleted: body.secrets.map((_: string, i: number) => i + 1) }
-    : body
-      ? TAKEN
-      : { runs: [entry(1), entry(500)] };
+function usual(url: string, body: any) {
+  if (url.endsWith('/delete')) return { deleted: body.secrets.map((_: string, i: number) => i + 1) };
+  return body ? TAKEN : { runs: [entry(1), entry(500)] };
+}
 const { fetch } = globalThis;
 beforeEach(() => {
   asked = [];
@@ -489,8 +487,10 @@ test('what became of the others is still told when this page sent one of them by
  * A service that says it deleted these (none: an earlier try did it, whose answer got lost), and that has these on its
  * lists.
  */
-const service = (deleted: number[], runs: object[]) => (url: string, body: any) =>
-  isDeletion(url) ? { deleted } : body ? usual(url, body) : { runs };
+const service = (deleted: number[], runs: object[]) => (url: string, body: any) => {
+  if (isDeletion(url)) return { deleted };
+  return body ? usual(url, body) : { runs };
+};
 
 test('after deleting, the list is asked for again, past what the browser kept of it', async () => {
   const p = await menu();

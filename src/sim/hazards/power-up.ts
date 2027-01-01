@@ -47,17 +47,16 @@ export function advancePowerUps(world: World): void {
 function driftPowerUp(world: World, p: PowerUp): void {
   easePull(world, p);
   world.integrate(p, true);
-  const whole = isWhole(p);
-  if (whole) drawIn(world, p);
-  if (!whole) {
-    arrive(world, p);
-  } else {
+  if (isWhole(p)) {
+    drawIn(world, p);
     const taker = whoTakes(world, p);
     if (taker) {
       take(world, p, taker);
       return;
     }
     p.t -= world.dt;
+  } else {
+    arrive(world, p);
   }
   if (p.t <= 0 || !world.clearOfSolidBodies(p, p.r)) {
     p.alive = false;

@@ -568,7 +568,8 @@ export class Leaderboard {
     if (name !== undefined) this.resending = false;
     this.changed();
     this.rounds++;
-    this.retryIn(this.hurry ? RESUME_MS : tooOften ? TOO_OFTEN_MS : undefined);
+    const wait = tooOften ? TOO_OFTEN_MS : undefined;
+    this.retryIn(this.hurry ? RESUME_MS : wait);
     this.hurry = false;
   }
 

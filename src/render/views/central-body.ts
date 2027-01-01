@@ -20,6 +20,8 @@ const REACH = 2.2;
 /** How much further out it starts for a body that is coming, whose glow would show already, and the share of the change in which it catches up. */
 const HIDDEN = 1.6,
   FIRST = 0.15;
+/** Which side of the line is drawn: 1 where it has still to come, -1 where it has been, 0 both. */
+const SIDE_SHOWN = { from: 1, to: -1, only: 0 };
 
 /**
  * A dashed circle this far out, as one shape: one draw, and it reaches the GPU whole
@@ -119,7 +121,7 @@ export class CentralBodyView {
       there = as === 'from' ? 1 - k : k;
     obj.scale.setScalar(scale);
     reveal.ragged.value = r * 0.45;
-    reveal.side.value = as === 'from' ? 1 : as === 'to' ? -1 : 0;
+    reveal.side.value = SIDE_SHOWN[as];
     // (Far enough to begin and end off the glow of the biggest star.)
     reveal.line.value = ((k * 2 - 1) * REACH - (as === 'to' ? HIDDEN * (1 - rampUp(k, FIRST)) : 0)) * r;
     for (const { material, opacity } of rings) material.opacity = opacity * there;

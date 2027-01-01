@@ -582,7 +582,7 @@ export class Renderer {
     this.own.update(
       this.everyone,
       this.arena,
-      this.followed !== null ? heldBy(world, this.followed) : undefined,
+      this.followed === null ? undefined : heldBy(world, this.followed),
       this.camCfg,
       this.aspect,
       dt,

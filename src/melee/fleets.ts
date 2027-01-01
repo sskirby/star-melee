@@ -61,8 +61,9 @@ function seatLatecomers(crowd: Seated[], together: boolean): boolean {
   let joined = false;
   for (const p of crowd) {
     if (p.side !== undefined) continue;
-    const [blue, orange] = sideSizes(crowd);
-    p.side = together && p.human ? partners : orange < blue ? 1 : 0;
+    const [blue, orange] = sideSizes(crowd),
+      smaller = orange < blue ? 1 : 0;
+    p.side = together && p.human ? partners : smaller;
     joined = true;
   }
   return joined;

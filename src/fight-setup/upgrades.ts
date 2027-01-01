@@ -45,7 +45,7 @@ export function upgraded(ship: FittedShip, m: UpgradeStats): FittedShip {
   const copy: FittedShip = {
     ...ship,
     crew: crewed(ship.crew),
-    ...(ship.crewMax !== undefined ? { crewMax: crewed(ship.crewMax) } : {}),
+    ...(ship.crewMax === undefined ? {} : { crewMax: crewed(ship.crewMax) }),
     energy: {
       max: Math.round(ship.energy.max * (m.energy ?? 1)),
       regenPerSecond: ship.energy.regenPerSecond * (m.regen ?? 1),

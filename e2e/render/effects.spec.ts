@@ -20,7 +20,8 @@ const playEverything = (page: Page) =>
     const there = () => {
       const w = k.world!;
       return [...w.projectiles, ...w.drones, ...w.zones, ...w.wells, ...w.walls].map((e) => {
-        const look = 'look' in e ? e.look : 'type' in e ? `${e.type} of ${e.owner.cfg.id}` : '';
+        const type = 'type' in e ? `${e.type} of ${e.owner.cfg.id}` : '',
+          look = 'look' in e ? e.look : type;
         return { id: e.id, name: `${e.kind} ${look}` };
       });
     };

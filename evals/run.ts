@@ -26,7 +26,8 @@ if (wordsOnly ? draft : args.some((arg) => arg.startsWith('-'))) {
   console.error('Usage: node evals/run.ts [--words | [--prompt <file>] <model>...]');
   process.exit(2);
 }
-const models = wordsOnly ? [] : args.length ? args : MODELS;
+const chosen = args.length ? args : MODELS,
+  models = wordsOnly ? [] : chosen;
 
 const names = allNames();
 const words: Verdicts = new Map(names.map((name) => [name, { rude: nameToShow(name) === null }]));

@@ -32,6 +32,11 @@ const LEAST_SEATS = 2;
 /** Who fights whom in a melee: everyone for themselves, two teams, or one team with a mission (src/fight-setup/missions.ts). */
 export const MELEE_SIDES = ['free', 'teams', 'pve'] as const;
 export type MeleeSides = (typeof MELEE_SIDES)[number];
+/** The sides of a melee that has a mission or teams, as it was remembered or as a host sent it. */
+export function sidesOf({ mission, teams }: { mission?: unknown; teams?: unknown }): MeleeSides {
+  if (mission) return 'pve';
+  return teams ? 'teams' : 'free';
+}
 
 /** What is remembered of one seat of a melee. */
 export type SeatChoice = Pick<PlayerPick, 'human' | 'skill' | 'budget' | 'side'>;
@@ -140,7 +145,7 @@ export class MeleeSeating {
 
   /** Put it back to what is remembered, once the menu's mode is. */
   restore({ twoTeams = false, pve = false, mission, goal = LAST_TEAM }: MeleeChoices): void {
-    this.sides = pve ? 'pve' : twoTeams ? 'teams' : 'free';
+    this.sides = sidesOf({ mission: pve, teams: twoTeams });
     this.pickedMission = mission ?? null;
     this.goal = goal;
     if (this.game.mode === 'melee' && !this.crowd.length) this.sitDown();

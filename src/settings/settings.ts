@@ -103,7 +103,7 @@ export function changedSettings(): { [key: string]: string | boolean } {
   const changed = Object.entries(others).filter(([key, value]) => value !== usual[key]);
   return Object.fromEntries([
     ...changed,
-    ...(cameraShake !== !lessMotion?.matches ? [['cameraShake', cameraShake] as const] : []),
+    ...(cameraShake === !lessMotion?.matches ? [] : [['cameraShake', cameraShake] as const]),
   ]);
 }
 

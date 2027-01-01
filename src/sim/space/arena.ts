@@ -158,11 +158,7 @@ export class Arena {
 
   /** How far it is from `from` (inside the arena) to the arena's edge in the direction `angle`. */
   toEdge(from: Point, angle: Radians): number {
-    const c = cos(angle),
-      s = sin(angle);
-    const toX = c > 0 ? (this.width / 2 - from.x) / c : c < 0 ? (-this.width / 2 - from.x) / c : Infinity;
-    const toY = s > 0 ? (this.height / 2 - from.y) / s : s < 0 ? (-this.height / 2 - from.y) / s : Infinity;
-    return Math.min(toX, toY);
+    return Math.min(toWall(from.x, this.width / 2, cos(angle)), toWall(from.y, this.height / 2, sin(angle)));
   }
 
   /** The point `distance` away from `from` in the direction `angle` (behind it when negative). */
@@ -205,4 +201,10 @@ function wrap(c: number, size: number): number {
   // Nearly always it is inside already. (There and back by the size, as the full sum goes too, so that both round alike.)
   if (from >= 0 && on < size + size) return on - size - half;
   return (((from % size) + size) % size) - half;
+}
+
+/** How far something at `at` goes, along one axis, to the wall on that side, `half` from the middle. `share`: how much of its way is along that axis, -1 to 1. */
+function toWall(at: number, half: number, share: number): number {
+  if (share === 0) return Infinity;
+  return ((share > 0 ? half : -half) - at) / share;
 }

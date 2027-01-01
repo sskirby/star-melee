@@ -18,6 +18,8 @@ const STAGE_TEXT: Partial<Record<JoinStage, string>> = {
   connect: 'Connecting to the host...',
   answer: 'Connected. Waiting for the host to answer...',
 };
+/** What GoatCounter knows each of them by. */
+const ROLES_COUNTED = { host: 'host', guest: 'join', spectator: 'watch' };
 /** In a gauntlet they fly on the same side. */
 export const otherIs = ({ mode }: OnlineGame): 'partner' | 'opponent' => (mode === 'gauntlet' ? 'partner' : 'opponent');
 const waiting = (game: OnlineGame): string => `Waiting for your ${otherIs(game)} to join...`;
@@ -493,7 +495,7 @@ export class OnlineLobby {
     clearTimeout(this.slowTimer);
     const back = !!this.back || link.back; // (the page before this one may have had the seat)
     Object.assign(this, { pending: null, stage: null, back: null });
-    countEvent(`online/connected/${me === 0 ? 'host' : me === SPECTATOR ? 'watch' : 'join'}`);
+    countEvent(`online/connected/${ROLES_COUNTED[roleOf(me)]}`);
     this.game.onlineLog.note(roleOf(me), 'joined', { reason: back ? 'came-back' : 'new' });
     this.game.connectOnline(link, me, code);
   }

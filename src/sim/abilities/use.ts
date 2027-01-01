@@ -57,7 +57,8 @@ function hasMoreToDo(world: World, s: Ship, slot: Slot, ab: Ability): boolean {
 /** The mode that this ability has the ship in, to be told in words: '' if the hull shows it by its shape, and undefined for other abilities. */
 export function modeToTell(s: Ship, slot: Slot): string | undefined {
   const ab = s.cfg[slot];
-  return ab?.type !== 'transform' ? undefined : s.cfg.model.type === TRANSFORMING_HULL ? '' : ab.modes[s.mode];
+  if (ab?.type !== 'transform') return undefined;
+  return s.cfg.model.type === TRANSFORMING_HULL ? '' : ab.modes[s.mode];
 }
 
 /** Pay for an ability. False if it can't be used yet, or there isn't the energy. */

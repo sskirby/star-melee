@@ -336,13 +336,14 @@ function Centre({ hazards: { centre, size } }: PartProps) {
         <circle cx="100" cy="100" r={r} className="fill-black" />
       </g>
     );
+  const look = centre === 'star' ? 'url(#map-star)' : 'url(#map-planet)';
   return (
     <>
       <circle
         cx="100"
         cy="100"
         r={r}
-        fill={any ? 'none' : centre === 'star' ? 'url(#map-star)' : 'url(#map-planet)'}
+        fill={any ? 'none' : look}
         className={any || size === 'any' ? 'stroke-ink' : undefined}
         strokeDasharray="3 4"
         opacity={any ? 0.7 : 1}

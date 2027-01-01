@@ -222,14 +222,13 @@ test('migration 29: tweaked places of the campaign get the vault', () => {
 
 const WORLDS = ['barracks', 'reactor', 'shipyard-world', 'shield-world', 'rebel-world'];
 /** A place as it paid before migration 37. */
-const paidBefore37 = (p: CampaignPlace) =>
-  WORLDS.includes(p.id)
-    ? { ...p, eachTurn: { crew: 8 } }
-    : p.id === 'colony'
-      ? { ...p, eachTurn: { crew: 10 } }
-      : ['patrol', 'raiders'].includes(p.id)
-        ? { ...p, options: p.options.map((o) => ({ ...o, gives: { metal: 20 } })) }
-        : p;
+function paidBefore37(p: CampaignPlace) {
+  if (WORLDS.includes(p.id)) return { ...p, eachTurn: { crew: 8 } };
+  if (p.id === 'colony') return { ...p, eachTurn: { crew: 10 } };
+  if (['patrol', 'raiders'].includes(p.id))
+    return { ...p, options: p.options.map((o) => ({ ...o, gives: { metal: 20 } })) };
+  return p;
+}
 
 test('migration 37: tweaked places of the campaign pay what they do now', () => {
   const { places } = shippedCampaign();
@@ -246,15 +245,12 @@ test('migration 37: places of the first campaign, with half as many people, pay 
 });
 
 test('migration 37: what a player had changed of the pay of a place stays', () => {
-  const own = shippedCampaign().places.map((p) =>
-    p.id === 'colony'
-      ? { ...p, eachTurn: { crew: 12 } }
-      : p.id === 'reactor'
-        ? { ...p, eachTurn: { crew: 8, metal: 1 } }
-        : p.id === 'patrol'
-          ? { ...p, options: p.options.map((o) => ({ ...o, gives: { metal: 25 } })) }
-          : p,
-  );
+  const own = shippedCampaign().places.map((p) => {
+    if (p.id === 'colony') return { ...p, eachTurn: { crew: 12 } };
+    if (p.id === 'reactor') return { ...p, eachTurn: { crew: 8, metal: 1 } };
+    if (p.id === 'patrol') return { ...p, options: p.options.map((o) => ({ ...o, gives: { metal: 25 } })) };
+    return p;
+  });
   assert.deepEqual(migrateCampaign({ places: own }, 36).files, { [CAMPAIGN]: { places: own } });
 });
 

@@ -34,7 +34,8 @@ for (const [name, { ours, theirs, sizes }] of Object.entries(FUNCTIONS)) {
       for (const [value, a, b] of sampled(ours, size)) {
         const expected = theirs(a, b);
         // Exponentials and lengths get large and small, so theirs is a share of the value. Past its limit, a huge angle is folded less exactly.
-        const slack = name === 'exp' || name === 'hypot' ? expected * 1e-15 : size > 1e6 ? 1e-9 : 1e-15;
+        const ofAngle = size > 1e6 ? 1e-9 : 1e-15,
+          slack = name === 'exp' || name === 'hypot' ? expected * 1e-15 : ofAngle;
         if (!(Math.abs(value - expected) <= slack)) assert.fail(`${name}(${a}, ${b}) is ${value}, not ${expected}`);
       }
   });

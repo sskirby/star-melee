@@ -193,14 +193,11 @@ const isPi = (n: Node): boolean => {
 const isBinary = (n: Node, ...operators: string[]): boolean =>
   n.type === 'BinaryExpression' && operators.includes(n.operator);
 /** The function that is called, `Math.` left out: `hypot` for both `hypot(x, y)` and `Math.hypot(x, y)`. */
-const called = (n: Node): string | undefined =>
-  n.type !== 'CallExpression'
-    ? undefined
-    : n.callee.type === 'Identifier'
-      ? n.callee.name
-      : n.callee.object?.name === 'Math'
-        ? n.callee.property.name
-        : undefined;
+function called(n: Node): string | undefined {
+  if (n.type !== 'CallExpression') return undefined;
+  if (n.callee.type === 'Identifier') return n.callee.name;
+  return n.callee.object?.name === 'Math' ? n.callee.property.name : undefined;
+}
 /** The number that is written there, with its sign. */
 function literal(n: Node): number | undefined {
   const x = bare(n);
@@ -249,8 +246,10 @@ function turnIn(n: Node): { start: number; end: number } | undefined {
 /** What `x * over / under` or `x / under * over` converts, if that is what this is. */
 function converted(n: Node, over: (n: Node) => boolean, under: (n: Node) => boolean): Node | undefined {
   const left = bare(n.left);
-  if (n.operator === '/' && under(n.right) && isBinary(left, '*'))
-    return over(left.right) ? left.left : over(left.left) ? left.right : undefined;
+  if (n.operator === '/' && under(n.right) && isBinary(left, '*')) {
+    if (over(left.right)) return left.left;
+    return over(left.left) ? left.right : undefined;
+  }
   return n.operator === '*' && over(n.right) && isBinary(left, '/') && under(left.right) ? left.left : undefined;
 }
 
@@ -283,10 +282,16 @@ function checkProduct(n: Node, text: Text, report: Report): void {
   }
 }
 
+/** The function that labels an angle with each of its units. */
+const LABELS = new Map([
+  ['Radians', 'radians'],
+  ['Degrees', 'degrees'],
+]);
+
 /** `x as Radians`. */
 function checkLabel(n: Node, text: Text, report: Report): void {
   const type = n.typeAnnotation.typeName?.name,
-    label = type === 'Radians' ? 'radians' : type === 'Degrees' ? 'degrees' : undefined;
+    label = LABELS.get(type);
   // (After `x as unknown` the helper wouldn't take it.)
   if (label)
     report(
@@ -324,7 +329,7 @@ function checkSpeed(n: Node, text: Text, report: Report): void {
     [a, b] = n.arguments;
   if (n.arguments.length !== 2) return;
   const fast = name === 'hypot' ? (mover(a, b) ?? mover(b, a)) : undefined,
-    course = name === 'atan2' ? mover(b, a) : name === 'angleOf' ? mover(a, b) : undefined;
+    course = (name === 'atan2' && mover(b, a)) || (name === 'angleOf' && mover(a, b));
   if (fast) write('speedOf', fast);
   if (course) write('courseOf', course);
 }

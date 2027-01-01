@@ -99,7 +99,7 @@ import type { Leaving } from '../match/match-flow.ts';
 import type { OnlineGame } from './online-game.ts';
 import type { PlayerPick } from '../melee/player-pick.ts';
 import type { DayRun } from '../leaderboard/day.ts';
-import { MELEE_SEATS, MELEE_SIDES, type MeleeSides } from '../melee/melee-seating.ts';
+import { MELEE_SEATS, MELEE_SIDES, sidesOf, type MeleeSides } from '../melee/melee-seating.ts';
 import { otherIs, reportJoinFailure, reportOnline } from './online-lobby.ts';
 import { DIALOG_GRACE_SECONDS } from '../match/online-room.ts';
 import {
@@ -372,7 +372,8 @@ export class OnlineSession {
 
   /** The player at the other end of our connection: in a melee the host, or, to the host, whoever joined first. */
   get across(): number {
-    return !this.inMelee ? 1 - this.me : this.me === 0 ? (this.melee?.seatOf(this.link) ?? -1) : 0;
+    if (!this.inMelee) return 1 - this.me;
+    return this.me === 0 ? (this.melee?.seatOf(this.link) ?? -1) : 0;
   }
 
   /** Who a player plays against, at the start of a sentence... */
@@ -431,7 +432,7 @@ export class OnlineSession {
 
   /** The other side of a spectator's or a guest's connection is the host, the host's is the guest. */
   get theirAway(): boolean {
-    return this.me !== 0 ? !!this.away[0] : !this.inMelee && this.away[1];
+    return this.me === 0 ? !this.inMelee && this.away[1] : !!this.away[0];
   } // (a melee's host has the computer fly for whoever is away)
 
   /** The match on screen goes on over several fights: a gauntlet. The host's word ends each of them. */
@@ -1198,13 +1199,8 @@ export class OnlineSession {
   /** Host: whoever joined first has gone. Those left came to watch, as far as their connections go: the first of them, called `who`, joins again to play. */
   private nextToPlay(first: Spectator | undefined, who: string): void {
     this.linkLost = false;
-    this.guestLeft(
-      !first
-        ? 'Everyone else has left.'
-        : this.codeGone
-          ? 'Whoever joined first has left.'
-          : `${who} joins again to play against you.`,
-    );
+    const next = this.codeGone ? 'Whoever joined first has left.' : `${who} joins again to play against you.`;
+    this.guestLeft(first ? next : 'Everyone else has left.');
     const room = this.game.online;
     if (first && room?.maySit) room.offerSeat(first);
   }
@@ -1253,7 +1249,7 @@ export class OnlineSession {
 
   /** If this error is a limit the game went over, count it: too many would mean that honest matches meet it. */
   countOverLimit(err: unknown, kind: string): void {
-    const limit = err instanceof WorldFullError ? 'things' : err instanceof TooSlowError ? 'time' : null;
+    const limit = limitOver(err);
     if (limit)
       reportOverLimit(limit, this.game.matchStats?.info ?? { mode: this.game.mode }, {
         role: this.role,
@@ -1282,7 +1278,8 @@ export class OnlineSession {
 
   /** Who we are, as the reports name it. */
   get role(): 'host' | 'join' | 'watch' {
-    return this.me === 0 ? 'host' : this.watching ? 'watch' : 'join';
+    if (this.me === 0) return 'host';
+    return this.watching ? 'watch' : 'join';
   }
 
   /**
@@ -1292,7 +1289,7 @@ export class OnlineSession {
    * A reload leads an older guest back into the room; an older host's opens it again (unless it can't yet: `reopens`), and the others wait for that.
    */
   versionsDiffer(ours: number, theirs: unknown, release: unknown, reopens = true): void {
-    const ourCopy: OurCopy = !isNum(theirs) || theirs === ours ? 'version' : theirs > ours ? 'older' : 'newer',
+    const ourCopy = compareCopies(ours, theirs),
       reason = this.versionAdvice(ourCopy, reopens);
     this.note('versions-differ', { reason: COPY_NOTED[ourCopy], release });
     if (this.mixed)
@@ -1311,7 +1308,8 @@ export class OnlineSession {
       return `Your copy of the game is older than ${them}'s. Reload the page for the latest version, ${host ? 'which opens your room again with the same code.' : 'then join again.'}`;
     if (host)
       return `Your ${this.otherIs}'s copy of the game is older than yours. Ask them to reload the page and join again.`;
-    const then = !reopens ? ' and host again' : this.watching ? ', then join again' : '';
+    const rejoin = this.watching ? ', then join again' : '',
+      then = reopens ? rejoin : ' and host again';
     return `The host's copy of the game is older than yours. Ask them to reload the page${then}.`;
   }
 
@@ -1352,11 +1350,8 @@ export class OnlineSession {
 
   /** How many people are watching the match. */
   get watcherCount(): number {
-    return this.melee
-      ? this.melee.watcherCount
-      : this.me === 0
-        ? this.spectators.filter((sp) => sp.ready).length
-        : this.watchers;
+    if (this.melee) return this.melee.watcherCount;
+    return this.me === 0 ? this.spectators.filter((sp) => sp.ready).length : this.watchers;
   }
 
   /** Say goodbye and hang up (on the spectators too). `closing`: we may be back in a moment: a guest or spectator, or a host with the room. */
@@ -2070,8 +2065,8 @@ export class OnlineSession {
     if (this.mixed && hash !== config)
       this.endMixed(); // that is why
     else if (!loaded) this.leaveOverTweaks('tweaks');
-    else if (hash !== config) this.leaveOverTweaks('config');
-    else this.playWith(loaded.config, hash, loaded.files, changed);
+    else if (hash === config) this.playWith(loaded.config, hash, loaded.files, changed);
+    else this.leaveOverTweaks('config');
   }
 
   /** Guest or spectator: the game's own files with these tweaks of the host's on top, or null if they can't be used. */
@@ -2298,7 +2293,7 @@ export class OnlineSession {
     seating.crowd.forEach((p, i) => {
       p.side = sides?.[i];
     });
-    seating.sides = mission ? 'pve' : fleets ? 'teams' : 'free';
+    seating.sides = sidesOf({ mission, teams: fleets });
     if (mission) seating.mission = mission;
     else if (fleets) seating.goal = goal;
     seating.fleets = fleets ?? [];
@@ -2726,7 +2721,7 @@ export class OnlineSession {
       sides = mission ? start.pilots!.map(() => OURS) : start.sides;
     g.mode = 'melee';
     g.enter(g.melee);
-    g.seating.sides = mission ? 'pve' : sides ? 'teams' : 'free';
+    g.seating.sides = sidesOf({ mission, teams: sides });
     if (mission) g.seating.mission = mission;
     else if (sides) g.seating.goal = goal ?? LAST_TEAM;
     this.seatPilots(start, sides);
@@ -3085,7 +3080,8 @@ export class OnlineSession {
 /** Whom a match is between, for its running score (GameMode.contenders), as far as every screen knows: in a melee the host tells them more surely apart. A mission has none. */
 function contendersOf({ mode, ships, sides, mission }: StartInfo): string[] {
   if (mode !== 'melee') return playerIds(ships.map(() => ({ human: true })));
-  return mission ? [] : sides ? [...TEAMS] : ships.map((_, i) => `seat ${i}`);
+  if (mission) return [];
+  return sides ? [...TEAMS] : ships.map((_, i) => `seat ${i}`);
 }
 
 /**
@@ -3123,8 +3119,10 @@ const shownPick = (
 });
 
 /** How a player who says goodbye leaves, for the log of an online game. */
-const howLeft = ({ closing, stopped }: Came<'bye'>): string =>
-  closing === true ? 'page-closed' : stopped === true ? 'stopped-waiting' : 'left';
+function howLeft({ closing, stopped }: Came<'bye'>): string {
+  if (closing === true) return 'page-closed';
+  return stopped === true ? 'stopped-waiting' : 'left';
+}
 
 /** The mode to tell the other side. (connectOnline sees to it that it is one to play online.) */
 const matchMode = ({ mode }: Pick<OnlineGame, 'mode'>): MatchMode => (isOnlineMode(mode) ? mode : 'duel');
@@ -3132,4 +3130,16 @@ const matchMode = ({ mode }: Pick<OnlineGame, 'mode'>): MatchMode => (isOnlineMo
 /** Fingerprint of the config both sides must share. */
 function configHash(config: Pick<Config, 'teams' | 'campaign' | 'missions'> & Parameters<typeof rulesHash>[0]): string {
   return hashText(JSON.stringify([rulesHash(config), config.teams, missionRules(config), goalRules(config.missions)]));
+}
+
+/** The limit that the game went over, if that is what this error is about. */
+function limitOver(err: unknown): 'things' | 'time' | null {
+  if (err instanceof WorldFullError) return 'things';
+  return err instanceof TooSlowError ? 'time' : null;
+}
+
+/** How our copy of the game is to theirs, by when they were released, or by version if that can't tell. */
+function compareCopies(ours: number, theirs: unknown): OurCopy {
+  if (!isNum(theirs) || theirs === ours) return 'version';
+  return theirs > ours ? 'older' : 'newer';
 }

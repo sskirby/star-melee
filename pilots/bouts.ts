@@ -121,7 +121,7 @@ export function schedule(
           bouts.push({
             seats: [...seats],
             ship,
-            ...(otherShip !== undefined ? { otherShip } : {}),
+            ...(otherShip === undefined ? {} : { otherShip }),
             seed: (seed + n) >>> 0,
             arena: n,
           });
@@ -216,7 +216,7 @@ async function duel(
   const won = world.winners(),
     both = <T>(of: (g: GuestPilot | null) => T): [T, T] => [of(guests[0]), of(guests[1])];
   return {
-    points: won.length ? (won.includes(0) ? 1 : 0) : 0.5,
+    points: pointsOf(won),
     seconds: world.time,
     body: world.theme.centralBody.kind,
     ends: [endOf(world.ships[0]), endOf(world.ships[1])],
@@ -224,4 +224,10 @@ async function duel(
     logs: both((g) => g?.log() ?? []),
     ...(record ? { keys: [packKeys(pressed[0]), packKeys(pressed[1])] } : {}),
   };
+}
+
+/** What the pilot in the first seat gets for a fight that these seats won: half for a draw. */
+function pointsOf(won: readonly number[]): number {
+  if (!won.length) return 0.5;
+  return won.includes(0) ? 1 : 0;
 }

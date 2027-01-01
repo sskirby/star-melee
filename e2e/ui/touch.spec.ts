@@ -706,7 +706,7 @@ const startWithADrainingSecondary = (page: Page) =>
 async function setEnergy(page: Page, pick: 'none' | 'primary' | 'full'): Promise<void> {
   await page.evaluate((pick) => {
     const s = window.starMelee.world!.ships[0];
-    s.energy = pick === 'none' ? 0 : pick === 'full' ? s.cfg.energy.max : s.cfg.primary!.energyCost;
+    s.energy = { none: 0, primary: s.cfg.primary!.energyCost, full: s.cfg.energy.max }[pick];
   }, pick);
   await tick(page);
 }

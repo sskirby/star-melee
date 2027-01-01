@@ -155,7 +155,8 @@ function checkMeleeStart(g: OnlineGame, msg: SentStart, seed: number, rules: Sta
   const ships = checkTeam(msg.ships, isShip, MELEE_SEATS);
   if (!ships || ships.length < (mission ? 1 : 2)) return null;
   const sentSides = mission ? ships.map(() => OURS) : msg.sides,
-    teams = checkTeams(msg.teams, isShip, mission ? 1 : sentSides === undefined ? ships.length : 2),
+    rivals = sentSides === undefined ? ships.length : 2,
+    teams = checkTeams(msg.teams, isShip, mission ? 1 : rivals),
     pilots = checkPilots(msg.pilots, ships.length);
   if (!teams || !pilots) return null;
   const sides = sentSides === undefined ? undefined : checkSides(sentSides, teams);

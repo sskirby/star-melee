@@ -120,9 +120,15 @@ async function askClaude(
   }
 }
 
+/** Why Claude's answer isn't whole. */
+const CLAUDE_CUT: Record<string, Answer['cut']> = { max_tokens: 'length', refusal: 'refused' };
+
+/** ...and that of the others. */
+const OTHERS_CUT: Record<string, Answer['cut']> = { length: 'length', content_filter: 'refused' };
+
 /** Claude's message as an answer. */
 function claudeAnswer(c: Contestant, { content: all, stop_reason, usage }: Anthropic.Message): Answer {
-  const cut = stop_reason === 'max_tokens' ? 'length' : stop_reason === 'refusal' ? 'refused' : null;
+  const cut = CLAUDE_CUT[stop_reason ?? ''] ?? null;
   // (An empty text can't be sent back, nor may thoughts be that lead to nothing, of an answer that was cut off as it began.)
   const content = all.filter((b) => b.type !== 'text' || b.text),
     text = content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('\n');
@@ -288,7 +294,7 @@ async function readPart(c: Contestant, body: ReadableStream<Uint8Array>): Promis
     throw new Failed((e as Error).message, { charged: true });
   }
   if (!usage || !finish || finish === 'error') throw new Failed('the answer broke off', { charged: true });
-  const cut = finish === 'length' ? 'length' : finish === 'content_filter' ? 'refused' : null;
+  const cut = OTHERS_CUT[finish] ?? null;
   return {
     text,
     cut,

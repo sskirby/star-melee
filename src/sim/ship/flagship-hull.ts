@@ -166,9 +166,11 @@ export function endParts(world: World): void {
 /** What losing its engines, and being desperate, does to how a flagship flies. */
 export function flagshipMultiplier(s: Ship, key: keyof StatMultipliers): number {
   const { crippled, rage } = s.cfg.flagship!,
-    engines = has(s, 'engines');
-  if (key === 'thrustMultiplier') return engines ? (s.flagship!.phase === 3 ? rage.thrust : 1) : crippled.thrust;
-  if (key === 'maxSpeedMultiplier') return engines && s.flagship!.phase === 3 ? rage.maxSpeed : 1;
+    engines = has(s, 'engines'),
+    desperate = s.flagship!.phase === 3;
+  if (key === 'thrustMultiplier' && !engines) return crippled.thrust;
+  if (key === 'thrustMultiplier') return desperate ? rage.thrust : 1;
+  if (key === 'maxSpeedMultiplier') return engines && desperate ? rage.maxSpeed : 1;
   if (key === 'turnMultiplier') return engines ? 1 : crippled.turnRate;
   return 1;
 }

@@ -201,18 +201,14 @@ function places(v: unknown, at: string[] = []): string[][] {
     .flatMap((k) => [[...at, k], ...places((v as Record<string, unknown>)[k], [...at, k])]);
 }
 /** Something else of the same kind, or anything. */
-function insteadOf(v: unknown): fc.Arbitrary<unknown> {
-  const alike =
-    typeof v === 'number'
-      ? fc.oneof(fc.constantFrom(0, v - 1, v + 1, -v, v + 0.5), number)
-      : typeof v === 'string'
-        ? word
-        : typeof v === 'boolean'
-          ? fc.constant(!v)
-          : Array.isArray(v)
-            ? fc.constantFrom([], v.slice(1), [...v, ...v])
-            : junk;
-  return fc.oneof(alike, junk);
+const insteadOf = (v: unknown): fc.Arbitrary<unknown> => fc.oneof(alike(v), junk);
+
+/** Something of the same kind, but another. */
+function alike(v: unknown): fc.Arbitrary<unknown> {
+  if (typeof v === 'number') return fc.oneof(fc.constantFrom(0, v - 1, v + 1, -v, v + 0.5), number);
+  if (typeof v === 'string') return word;
+  if (typeof v === 'boolean') return fc.constant(!v);
+  return Array.isArray(v) ? fc.constantFrom([], v.slice(1), [...v, ...v]) : junk;
 }
 /** A copy of `m` with this in this place. */
 function spoil(m: Msg, at: string[], v: unknown): Msg {
@@ -318,7 +314,7 @@ function online(way: Way, place: Place): { g: FakeGame; sent: NetMessage[]; tell
     onSpectator: null as ((ch: Channel) => boolean) | null,
     back: way === 'host to guest',
   });
-  const me = way === 'host to guest' ? 1 : way === 'host to spectator' ? SPECTATOR : 0;
+  const me = { 'host to guest': 1, 'host to spectator': SPECTATOR, 'guest to host': 0, 'spectator to host': 0 }[way];
   g.connectOnline(link, me, 'TEST');
   const hear = (m: Msg) => link.onMessage(m as Received);
   let tell = hear;

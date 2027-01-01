@@ -638,13 +638,15 @@ const worlds: Record<string, (p: Palette, seed: number, spec: PlanetSpec) => Wor
 
 // ---------------------------------------------------------------- clouds
 
+/** How many storms each look has. The others have none. */
+const STORMS: Record<string, number> = { water: 7, terran: 4 };
+
 /** Weather: fronts and streaks drawn out by the winds, fair-weather puffs, and a few great spiral storms. Gives how thick the cloud is, 0 to 1. */
 function weather(seed: number, amount: number, look: string): (x: number, y: number, z: number) => number {
   const n1 = gradientNoise(seed + 71),
     n2 = gradientNoise(seed + 72),
     rng: Rng = makeRng(seed + 73);
-  const count = look === 'water' ? 7 : look === 'terran' ? 4 : 0;
-  const storms = Array.from({ length: count }, (_, i) => {
+  const storms = Array.from({ length: STORMS[look] ?? 0 }, (_, i) => {
     const lat = (i % 2 ? 1 : -1) * (0.22 + rng() * 0.38),
       a = rng() * FULL_TURN,
       flat = Math.sqrt(1 - lat * lat),

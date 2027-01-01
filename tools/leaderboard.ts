@@ -169,6 +169,12 @@ const onlyKnown = ({ season, points, won, of, upgrades, repairs, partner }: Play
   }),
 });
 
+/** How the check of a run came out, for the log. */
+function inWords(v: Checked): string {
+  if ('late' in v) return 'left for the next check';
+  return 'problem' in v ? v.problem : `${v.played.points} points`;
+}
+
 /** What `replay` left in its file, checked: the job that wrote it worked on what strangers sent. */
 export function readVerdicts(text: string): Checked[] {
   return (JSON.parse(text) as Checked[]).map((v) => {
@@ -425,11 +431,7 @@ async function fetchRuns(file: string): Promise<void> {
 function replayRuns(from: string, to: string): void {
   if (process.env.CLOUDFLARE_API_TOKEN) throw new Error('not with the token about');
   const verdicts = check(path.join(import.meta.dirname, '..'), JSON.parse(readFileSync(from, 'utf8')) as Waiting[]);
-  for (const v of verdicts)
-    console.log(
-      v.id,
-      'late' in v ? 'left for the next check' : 'problem' in v ? v.problem : `${v.played.points} points`,
-    );
+  for (const v of verdicts) console.log(v.id, inWords(v));
   writeFileSync(to, JSON.stringify(verdicts));
 }
 

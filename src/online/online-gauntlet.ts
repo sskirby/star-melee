@@ -86,7 +86,8 @@ export class OnlineGauntlet {
 
   /** The player who is gone, for whom the computer flies on. */
   get wingman(): number | null {
-    return this.covered && this.run ? (this.session.me === 1 ? 0 : 1) : null;
+    if (!this.covered || !this.run) return null;
+    return this.session.me === 1 ? 0 : 1;
   }
 
   /** The gauntlet that this begins, the same on every screen. */
@@ -401,7 +402,7 @@ export class OnlineGauntlet {
       session.outOfTurn(msg);
       return;
     }
-    if (!watching) g.notify(pick !== null ? 'Your partner is ready' : null);
+    if (!watching) g.notify(pick === null ? null : 'Your partner is ready');
     if (me === 0) this.sayChoice(who);
     g.render();
     this.maybeNextFight();

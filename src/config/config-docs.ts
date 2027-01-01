@@ -24,10 +24,9 @@ const own = (obj: Json, k: string | number): Json =>
  */
 export function fieldHelp(file: string, path: (string | number)[], value: Json): FieldHelp | null {
   const docs = Object.hasOwn(FILE_DOCS, file) ? FILE_DOCS[file] : null;
-  if (!path.length)
-    return isShipFile(file) ? { field: file, doc: SHIP_ABOUT } : docs ? { field: file, doc: docs.about } : null;
-  if (isShipFile(file)) return shipHelp(path, value);
-  return docs && describeField(docs, path);
+  if (isShipFile(file)) return path.length ? shipHelp(path, value) : { field: file, doc: SHIP_ABOUT };
+  if (!docs) return null;
+  return path.length ? describeField(docs, path) : { field: file, doc: docs.about };
 }
 
 function shipHelp(path: (string | number)[], ship: Json): FieldHelp | null {

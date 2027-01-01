@@ -49,7 +49,8 @@ function oneChange(any: <T>(list: readonly T[]) => T, i: number) {
 function checked({ id, file, changed, what }: ReturnType<typeof oneChange>): Config | null {
   // (With the one ship on the list, as reading and checking all of them every time takes longer than the fight.)
   try {
-    return loadConfig((p) => (p === file ? changed : p === INDEX ? { ...fsRead(INDEX), ships: [id] } : fsRead(p)));
+    const given: Record<string, unknown> = { [INDEX]: { ...fsRead(INDEX), ships: [id] }, [file]: changed };
+    return loadConfig((p) => given[p] ?? fsRead(p));
   } catch (e) {
     const { name, message, stack } = e as Error;
     assert.equal(name === 'Error' && /^config\//.test(message), true, `${what}: ${stack}`);

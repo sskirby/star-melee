@@ -249,7 +249,8 @@ const TROUBLE_LABELS: Record<OnlineTrouble, string> = {
 /** `n` of `all`, in words that never call a few none, or nearly all of them all. */
 export function percent(n: number, all: number): string {
   const p = (100 * n) / all;
-  return n && p < 1 ? 'under 1%' : n < all && p > 99 ? 'over 99%' : `${Math.round(p)}%`;
+  if (n && p < 1) return 'under 1%';
+  return n < all && p > 99 ? 'over 99%' : `${Math.round(p)}%`;
 }
 
 function onlineFigures(totals: Totals, picked: Picked): Figures['online'] {

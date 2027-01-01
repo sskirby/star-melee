@@ -260,7 +260,7 @@ function useReturnFocus(g: Game): void {
     openers = useRef(new Map<SidePageName, { id: string; over: Game['overlay'] }>());
   /** The page that went for the config editor, which goes back to it: whoever closes it then gets the focus back where they had it before. */
   const forEditor = useRef<SidePageName | null>(null);
-  const on = page !== was.current ? document.activeElement : null; // (before this is drawn)
+  const on = page === was.current ? null : document.activeElement; // (before this is drawn)
   const had = on?.id || on?.closest('#mode-options')?.id; // (few of a mode's options have one of their own)
   useLayoutEffect(() => {
     const before = was.current;
@@ -282,11 +282,8 @@ function useReturnFocus(g: Game): void {
     } else if (page) {
       // From one page straight to another, by a key: its button is gone with the page, so the first one's is still the way back.
       const switched = !!before && OVER[page] !== before && !(had && document.getElementById(had));
-      const from = switched
-        ? openers.current.get(OVER[before] ?? before)
-        : had
-          ? { id: had, over: g.overlay }
-          : undefined;
+      const opener = had ? { id: had, over: g.overlay } : undefined,
+        from = switched ? openers.current.get(OVER[before] ?? before) : opener;
       if (from) openers.current.set(page, from);
       else if (forEditor.current !== page) openers.current.delete(page);
       forEditor.current = null;
@@ -731,64 +728,74 @@ function noteNews(g: Game): string {
   if (g.overlay === 'menu') return g.spectating ? watchingNote(g) : '';
   if (g.overlay === 'over' || g.replayed) return g.parted ? partedNote(g) : rematchNote(g);
   const { betweenNote } = matchScreens(g);
-  return !isBetween(g) || !betweenNote ? '' : g.parted ? partedNote(g) : betweenNote(g);
+  if (!isBetween(g) || !betweenNote) return '';
+  return g.parted ? partedNote(g) : betweenNote(g);
 }
 
 /**
  * The match stands still for want of the other side's keys: why, how long until we give up on them, and the host's
  * way to do so now. `row`: the last two side by side, in fewer words. `leave`: with a button to leave. Esc makes it a box with a way to leave (Game.waitMenu).
  */
-const NetWait = ({ g, className, row, leave }: GameProps & { className: string; row?: boolean; leave?: boolean }) => (
-  <div
-    id="net-wait"
-    data-keep-clear
-    className={cx(
-      'absolute left-1/2 flex w-max max-w-[calc(96*var(--vw))] -translate-x-1/2 flex-col items-center gap-2 text-center text-2xl font-bold text-gold [text-shadow:0_0_10px_var(--color-black)]',
-      g.waitMenu && 'rounded-md border border-edge bg-space/90 px-6 py-4',
-      className,
-    )}
-  >
-    {/* (Paused, this stands where the pause's own note was, so it also says why Resume is off.) */}
-    {waitReason(g, row)}
-    {row && g.online?.theirAway && !g.spectating && (
-      <div className="text-md font-normal">You can go on once they are back.</div>
-    )}
-    <div className={cx('flex items-center gap-x-3 gap-y-2', !row && (leave ? 'flex-wrap justify-center' : 'flex-col'))}>
-      {g.online?.givesUpIn != null && (
-        <div id="net-wait-left" className={cx('text-lg', leave && 'basis-full')}>
-          {g.spectating ? 'Leaving' : row ? 'Ending' : 'Ending the match'} in {g.online.givesUpIn}
+function NetWait({ g, className, row, leave }: GameProps & { className: string; row?: boolean; leave?: boolean }) {
+  const ending = row ? 'Ending' : 'Ending the match';
+  return (
+    <div
+      id="net-wait"
+      data-keep-clear
+      className={cx(
+        'absolute left-1/2 flex w-max max-w-[calc(96*var(--vw))] -translate-x-1/2 flex-col items-center gap-2 text-center text-2xl font-bold text-gold [text-shadow:0_0_10px_var(--color-black)]',
+        g.waitMenu && 'rounded-md border border-edge bg-space/90 px-6 py-4',
+        className,
+      )}
+    >
+      {/* (Paused, this stands where the pause's own note was, so it also says why Resume is off.) */}
+      {waitReason(g, row)}
+      {row && g.online?.theirAway && !g.spectating && (
+        <div className="text-md font-normal">You can go on once they are back.</div>
+      )}
+      <div
+        className={cx('flex items-center gap-x-3 gap-y-2', !row && (leave ? 'flex-wrap justify-center' : 'flex-col'))}
+      >
+        {g.online?.givesUpIn != null && (
+          <div id="net-wait-left" className={cx('text-lg', leave && 'basis-full')}>
+            {g.spectating ? 'Leaving' : ending} in {g.online.givesUpIn}
+          </div>
+        )}
+        {!g.waitMenu && !g.sidePage && <CarryOn g={g} className="pointer-events-auto text-md font-normal" />}
+        {g.online?.mayStopWaiting && (
+          <HoldButton
+            g={g}
+            action="stopWaiting"
+            id="btn-stop-waiting"
+            className="pointer-events-auto text-md font-normal"
+          >
+            {stopWaiting(g)}
+          </HoldButton>
+        )}
+        {/* No pause gets through to an opponent gone quiet, so by touch this is the way out. Not at a mere hiccup: a thumb may be coming down there. */}
+        {leave && !g.waitMenu /* which has its own */ && g.online?.longStalled && (
+          <Button
+            id="btn-wait-leave"
+            className="pointer-events-auto text-md font-normal"
+            onClick={() => g.leaveOnline()}
+          >
+            Leave
+          </Button>
+        )}
+      </div>
+      {g.waitMenu && (
+        <div className="pointer-events-auto flex flex-wrap justify-center gap-3 text-md font-normal">
+          <KeyButton id="btn-keep-waiting" selected={g.pauseChoice === 0} g={g} act={g.acts.resume}>
+            Keep waiting
+          </KeyButton>
+          <Button id="btn-wait-leave" selected={g.pauseChoice === 1} onClick={() => g.quitMatch()}>
+            Leave online game
+          </Button>
         </div>
       )}
-      {!g.waitMenu && !g.sidePage && <CarryOn g={g} className="pointer-events-auto text-md font-normal" />}
-      {g.online?.mayStopWaiting && (
-        <HoldButton
-          g={g}
-          action="stopWaiting"
-          id="btn-stop-waiting"
-          className="pointer-events-auto text-md font-normal"
-        >
-          {stopWaiting(g)}
-        </HoldButton>
-      )}
-      {/* No pause gets through to an opponent gone quiet, so by touch this is the way out. Not at a mere hiccup: a thumb may be coming down there. */}
-      {leave && !g.waitMenu /* which has its own */ && g.online?.longStalled && (
-        <Button id="btn-wait-leave" className="pointer-events-auto text-md font-normal" onClick={() => g.leaveOnline()}>
-          Leave
-        </Button>
-      )}
     </div>
-    {g.waitMenu && (
-      <div className="pointer-events-auto flex flex-wrap justify-center gap-3 text-md font-normal">
-        <KeyButton id="btn-keep-waiting" selected={g.pauseChoice === 0} g={g} act={g.acts.resume}>
-          Keep waiting
-        </KeyButton>
-        <Button id="btn-wait-leave" selected={g.pauseChoice === 1} onClick={() => g.quitMatch()}>
-          Leave online game
-        </Button>
-      </div>
-    )}
-  </div>
-);
+  );
+}
 
 /** What Game.sidePage says. `wait`: as SidePage takes it. */
 function SidePages({ g, wait }: GameProps & { wait?: ReactNode }) {
@@ -1474,7 +1481,8 @@ function Highlights({ g }: GameProps) {
 /** A room whose last guest left keeps its spectators. */
 function watchersNote(g: Game): string {
   const n = g.online?.watcherCount;
-  return !n ? '' : n === 1 ? '1 person is still watching.' : `${n} people are still watching.`;
+  if (!n) return '';
+  return n === 1 ? '1 person is still watching.' : `${n} people are still watching.`;
 }
 
 const LOADING_EDITOR = 'Loading the tweaks editor...';
@@ -1562,6 +1570,7 @@ function Online({ g }: GameProps) {
   }, [typing]);
   // A box that goes (hosting went through while it had the focus) says no blur.
   if (typing && u.code) setTyping(false);
+  const reopening = u.again && u.pending; // (our room from before a reload)
   return (
     <Overlay id="online" dense>
       <Title small>Play online</Title>
@@ -1570,70 +1579,72 @@ function Online({ g }: GameProps) {
       </label>
       {u.code ? (
         <RoomCode g={g} />
-      ) : u.again && u.pending ? null /* our room from before a reload is being opened again */ : (
-        <div className="flex flex-col items-center gap-2.5">
-          {u.roomToReopen ? (
-            <Button
-              key="reload"
-              id="btn-lobby-reload"
-              big
-              autoFocus={g.dialogGrace <= 0}
-              onClick={() => location.reload()}
-            >
-              Reload
-            </Button>
-          ) : (
-            !u.back?.reload && (
-              <Button key="host" id="btn-host" big autoFocus={!u.joinCode} onClick={() => u.host()}>
-                Host a game
+      ) : (
+        !reopening && (
+          <div className="flex flex-col items-center gap-2.5">
+            {u.roomToReopen ? (
+              <Button
+                key="reload"
+                id="btn-lobby-reload"
+                big
+                autoFocus={g.dialogGrace <= 0}
+                onClick={() => location.reload()}
+              >
+                Reload
               </Button>
-            )
-          )}
-          <p className="m-0 mt-1.5 opacity-70">
-            {u.back?.reload ? 'Or join with another code' : "or join a friend's game"}
-          </p>
-          <form
-            id="online-join"
-            tabIndex={-1}
-            className="flex gap-2 outline-none"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (typing) e.currentTarget.focus(); /* a phone's keyboard goes, which would cover what comes of it */
-              u.submit();
-            }}
-            // Whoever types on after that has a keyboard of their own: it goes in the box, and presses none of the game's keys.
-            onKeyDown={(e) => {
-              if (e.target !== e.currentTarget || !types(e)) return;
-              e.stopPropagation();
-              if (!e.repeat) box.current?.focus(); // (a return key still held would send the code over and over)
-            }}
-          >
-            <TextInput
-              id="join-code"
-              ref={box}
-              data-typing={typing || undefined}
-              className="w-[150px] scroll-mt-2 text-center tracking-[3px] uppercase"
-              placeholder="Room code"
-              autoComplete="off"
-              spellCheck="false"
-              value={u.joinCode}
-              onChange={(e) => u.setJoinCode(e.target.value)}
-              onFocus={() => {
-                clearTimeout(down.current);
-                setTyping(window.matchMedia('(pointer: coarse)').matches);
+            ) : (
+              !u.back?.reload && (
+                <Button key="host" id="btn-host" big autoFocus={!u.joinCode} onClick={() => u.host()}>
+                  Host a game
+                </Button>
+              )
+            )}
+            <p className="m-0 mt-1.5 opacity-70">
+              {u.back?.reload ? 'Or join with another code' : "or join a friend's game"}
+            </p>
+            <form
+              id="online-join"
+              tabIndex={-1}
+              className="flex gap-2 outline-none"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (typing) e.currentTarget.focus(); /* a phone's keyboard goes, which would cover what comes of it */
+                u.submit();
               }}
-              // Not at once: a tap on Join or Cancel takes the focus first, and its button must not move from under the finger.
-              onBlur={() => {
-                down.current = setTimeout(() => setTyping(false), 300);
-              }}
+              // Whoever types on after that has a keyboard of their own: it goes in the box, and presses none of the game's keys.
               onKeyDown={(e) => {
-                if (e.code !== 'Escape' && !isFunctionKey(e.code))
-                  e.stopPropagation(); /* typing a code must not press the game's keys; Esc still cancels */
+                if (e.target !== e.currentTarget || !types(e)) return;
+                e.stopPropagation();
+                if (!e.repeat) box.current?.focus(); // (a return key still held would send the code over and over)
               }}
-            />
-            <Button type="submit">Join</Button>
-          </form>
-        </div>
+            >
+              <TextInput
+                id="join-code"
+                ref={box}
+                data-typing={typing || undefined}
+                className="w-[150px] scroll-mt-2 text-center tracking-[3px] uppercase"
+                placeholder="Room code"
+                autoComplete="off"
+                spellCheck="false"
+                value={u.joinCode}
+                onChange={(e) => u.setJoinCode(e.target.value)}
+                onFocus={() => {
+                  clearTimeout(down.current);
+                  setTyping(window.matchMedia('(pointer: coarse)').matches);
+                }}
+                // Not at once: a tap on Join or Cancel takes the focus first, and its button must not move from under the finger.
+                onBlur={() => {
+                  down.current = setTimeout(() => setTyping(false), 300);
+                }}
+                onKeyDown={(e) => {
+                  if (e.code !== 'Escape' && !isFunctionKey(e.code))
+                    e.stopPropagation(); /* typing a code must not press the game's keys; Esc still cancels */
+                }}
+              />
+              <Button type="submit">Join</Button>
+            </form>
+          </div>
+        )
       )}
       <p
         id="online-status"

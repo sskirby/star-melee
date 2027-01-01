@@ -56,7 +56,8 @@ const wholeNumber = (name: 'arenas' | 'seed' | 'threads', least: number): number
     : fail(`--${name} must be a whole number, ${least} or more, not "${text}"`);
 };
 const arenas = wholeNumber('arenas', 1),
-  seed = values.seed !== undefined ? wholeNumber('seed', 0) : values.rated ? randomInt(2 ** 32) : 1000,
+  usualSeed = values.rated ? randomInt(2 ** 32) : 1000,
+  seed = values.seed === undefined ? usualSeed : wholeNumber('seed', 0),
   threads = wholeNumber('threads', 1);
 if (!positionals.length) fail('Which pilots? Give the files with their code, such as pilots/examples/hunter.js');
 

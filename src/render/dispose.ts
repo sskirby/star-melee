@@ -73,7 +73,7 @@ export function freeTree(obj: THREE.Object3D, { pictures = false } = {}): void {
   obj.traverse((node) => {
     const o = node as Partial<THREE.Mesh>;
     if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose();
-    const mats = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
+    const mats = [o.material ?? []].flat();
     for (const m of mats) {
       if (m.userData.shared) continue;
       if (pictures) freePictures(m);

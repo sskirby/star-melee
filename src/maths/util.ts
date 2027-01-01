@@ -2,7 +2,8 @@
 // Nothing in here touches the DOM or three.js, so it also runs under Node.
 
 export function clamp(v: number, lo: number, hi: number): number {
-  return v < lo ? lo : v > hi ? hi : v;
+  if (v < lo) return lo;
+  return v > hi ? hi : v;
 }
 
 /** "A", "A and B", "A, B and C". */

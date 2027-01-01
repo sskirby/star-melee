@@ -79,8 +79,8 @@ const levelsOfEverySound = (page: Page) =>
           finite = true;
         for (let ch = 0; ch < buf.numberOfChannels; ch++) {
           for (const v of buf.getChannelData(ch)) {
-            if (!Number.isFinite(v)) finite = false;
-            else peak = Math.max(peak, Math.abs(v));
+            if (Number.isFinite(v)) peak = Math.max(peak, Math.abs(v));
+            else finite = false;
           }
         }
         out[name] = { peak, finite };
@@ -171,8 +171,8 @@ const renderTwice = (page: Page, recipe: object) =>
     const da = a.getChannelData(0),
       db = b.getChannelData(0);
     for (let i = 0; i < da.length; i++) {
-      if (!Number.isFinite(da[i])) finite = false;
-      else peak = Math.max(peak, Math.abs(da[i]));
+      if (Number.isFinite(da[i])) peak = Math.max(peak, Math.abs(da[i]));
+      else finite = false;
       diff = Math.max(diff, Math.abs(da[i] - db[i]));
     }
     return { peak, finite, diff };

@@ -370,8 +370,8 @@ async function timesOf(tests: string[], most: number) {
         const start = performance.now(),
           code = await node(['--test', file], 'ignore', most * 1000);
         if (code === 'late') tooSlow.push(file);
-        else if (code !== 0) failing.push(file);
-        else times.set(file, (performance.now() - start) / 1000);
+        else if (code === 0) times.set(file, (performance.now() - start) / 1000);
+        else failing.push(file);
       }
     }),
   );

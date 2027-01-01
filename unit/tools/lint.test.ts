@@ -635,6 +635,8 @@ test("a file that can't be read doesn't keep --fix from the next", (t) => {
 // ---- Biome's rules ----
 
 const BY_BIOME = [
+  ['noNestedTernary', 'export const f = (a: number) =>\n  a < 0 ? -1 : a > 0 ? 1 : 0;\n'],
+  ['noNegationElse', 'export const f = (a: number) =>\n  a !== 0 ? 1 : 2;\n'],
   ['noParameterAssign', 'export function f(a: number) {\n  a = 2;\n  return a;\n}\n'],
   ['noUnusedFunctionParameters', 'export function f(\n  a: number) {}\n'],
   ['noUnusedImports', "f();\nimport { a } from './b.ts';\n"],

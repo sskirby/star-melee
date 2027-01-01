@@ -178,7 +178,8 @@ export class GauntletRun {
 
   /** The stops that may be next: those to choose from, or the only one there is a way to. */
   get nextStops(): Stop[] {
-    return this.ways.length ? this.ways.map((k) => this.map[this.won][k]) : this.next ? [this.next] : [];
+    if (this.ways.length) return this.ways.map((k) => this.map[this.won][k]);
+    return this.next ? [this.next] : [];
   }
   /** How each fight that may be next is started. */
   get nextStarts(): StopFight[] {

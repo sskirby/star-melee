@@ -9,7 +9,8 @@
   var asked = new URLSearchParams(location.search),
     live = location.hostname === to.liveHost;
   if (asked.has('notelemetry') || !(asked.has('telemetry') || (live && !navigator.webdriver))) return;
-  var environment = !live ? 'dev' : navigator.webdriver ? 'live-check' : 'production';
+  var online = navigator.webdriver ? 'live-check' : 'production',
+    environment = live ? online : 'dev';
   var folder = new URL(location.pathname.indexOf('/tools/') < 0 ? '.' : '..', location.href).href,
     page = location.origin + location.pathname; // (without the invite code)
   var missing = [],

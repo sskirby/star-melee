@@ -936,8 +936,7 @@ export class AIPilot {
       rvy = a.vy - s.vy;
     const t = timeOfClosestApproach(dx, dy, rvx, rvy);
     if (t < 0 || t > (a.kind === 'mine' ? MINE_LOOK_AHEAD : ASTEROID_LOOK_AHEAD)) return null;
-    const reach = a.kind !== 'mine' ? a.r : a.fuse > 0 ? a.spec.blast : a.spec.trigger;
-    return separationAfter(dx, dy, rvx, rvy, t) < reach + s.r + ASTEROID_CLEARANCE ? t : null;
+    return separationAfter(dx, dy, rvx, rvy, t) < dangerRadius(a) + s.r + ASTEROID_CLEARANCE ? t : null;
   }
 
   /** Is this thing, the way to which is `way`, as good as dead ahead? */
@@ -1049,7 +1048,7 @@ export class AIPilot {
     // A beam that is charging goes off where the nose points when it's ready, so aim that and not the main gun.
     if (charging) return charging.ab;
     // A held beam goes straight ahead (or nearly), and burns only what it touches: with the enemy in its range (and the energy for it), aim that.
-    const burn = burns(primary) ? primary : burns(secondary) ? secondary : undefined;
+    const burn = [primary, secondary].find(burns);
     if (burn && canHold(this, burn) && distance < burn.range + target.r) return burn;
     // A main gun that goes all round needs no aim, so the nose is for the special, if that is a weapon.
     const needsNoAim = primary?.type === 'projectile' && goesAllRound(primary) && isWeapon(secondary);
@@ -1308,4 +1307,10 @@ export class AIPilot {
       (h) => h.type === 'jets' && h.phase === 'firing' && inHazardPath(w, h, s, reach, LAUNCH_ROOM),
     );
   }
+}
+
+/** How near the middle of it a ship comes to harm: by touching it, or a mine by setting it off, or by the blast once it is about to go off. */
+function dangerRadius(a: Asteroid | Structure): number {
+  if (a.kind !== 'mine') return a.r;
+  return a.fuse > 0 ? a.spec.blast : a.spec.trigger;
 }

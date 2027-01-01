@@ -98,9 +98,8 @@ export function wordsOf(
 ): string {
   const at = (step: number) => `step ${step} (${(step * world.dt).toFixed(2)} s)`,
     lines: string[] = [];
-  if (failed !== undefined)
-    lines.push(`It fails after ${at(steps)}, of ${of} that were recorded:`, wordsOfError(failed));
-  else lines.push(`All ${of} steps play without an error.`);
+  if (failed === undefined) lines.push(`All ${of} steps play without an error.`);
+  else lines.push(`It fails after ${at(steps)}, of ${of} that were recorded:`, wordsOfError(failed));
   if (strayed !== null)
     lines.push(`From ${at(strayed)} on it is another fight: a computer pilot flies otherwise than it did there.`);
   if (differs)
