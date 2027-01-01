@@ -469,7 +469,8 @@ export class Game extends MatchFlow {
   }
 
   setOverlay(name: Overlay): void {
-    $('#tweaks').hidden = name !== 'tweaks' || !this.editor; // the config editor is drawn by editor.ts, not ui.tsx (but for LoadingEditor and "Reset all tweaks")
+    if (name !== 'tweaks') this.editor?.edits.discard();
+    $('#tweaks').hidden = name !== 'tweaks' || !this.editor; // the config editor is drawn by editor.ts, not ui.tsx (but for LoadingEditor and the buttons to hold)
     if (name === 'pause') this.renderer.revealCloaked = this.playersShips(); // for the pause screen's first look, before the next frame
     super.setOverlay(name);
   }
@@ -483,8 +484,9 @@ export class Game extends MatchFlow {
       readJson: (path) => this.readJson(path),
       ships: this.ownConfig.ships,
       apply: (files) => this.applyTweaks(files),
-      isOpen: () => this.overlay === 'tweaks',
-      onClose: () => this.editorClosed(),
+      onChange: () => {
+        this.redraw = true; // (whether Close has to be held)
+      },
     };
   }
 
@@ -539,14 +541,16 @@ export class Game extends MatchFlow {
     );
   }
 
-  /** Close the editor, or stop waiting for it. */
+  /** Close the editor, without what isn't saved, or stop waiting for it. */
   closeEditor(): void {
-    if (this.editor) this.editor.close();
-    else this.editorClosed();
-  }
-
-  private editorClosed(): void {
-    if (this.stoppedBehindEditor) this.stoppedBehindEditor();
+    const stop = this.stoppedBehindEditor;
+    if (stop) {
+      this.stoppedBehindEditor = undefined;
+      this.editor!.edits.discard();
+      $('#tweaks').hidden = true;
+      stop();
+    } else if (this.online?.waiting)
+      this.waitForNext(); // (the guest left meanwhile)
     else {
       const { leaderboard } = this.gauntlet,
         { leftAt } = leaderboard;
@@ -554,6 +558,11 @@ export class Game extends MatchFlow {
       this.openSidePage(this.editorFrom); // (null: it was opened from the menu itself)
       if (this.editorFrom) leaderboard.leftAt = leftAt; // (the way back from there is still to that run)
     }
+  }
+
+  /** Is the config editor open, with changes that closing it would lose? */
+  get editsUnsaved(): boolean {
+    return this.overlay === 'tweaks' && !!this.editor?.edits.unsaved;
   }
 
   /**
@@ -1093,12 +1102,29 @@ export class Game extends MatchFlow {
       this.online?.close();
       this.onStopped?.(err);
     };
-    if (this.overlay === 'tweaks' && this.editor)
+    if (this.overlay === 'tweaks' && this.editor) {
       this.stoppedBehindEditor = stop; // there may be unsaved edits in it
-    else {
+      this.answerEditor();
+    } else {
       if (this.overlay === 'tweaks') this.overlay = 'menu'; // or it would still open once it has come (not drawn: that may be what fails)
       stop();
     }
+  }
+
+  /** The game has stopped behind the config editor: only Esc there and its buttons to hold are still seen to, until it closes. */
+  private answerEditor(last = performance.now()): void {
+    requestAnimationFrame((now) => {
+      if (!this.stoppedBehindEditor) return;
+      this.answerEditor(now);
+      try {
+        this.acts.press();
+        this.holdOn(Math.max(0, now - last) / 1000);
+        this.keys.clearPressed();
+        this.render();
+      } catch (err) {
+        this.reportOnce(err, false); // (drawing the UI may be what fails: Esc works all the same)
+      }
+    });
   }
 
   /** The game can be used now. */
@@ -1151,6 +1177,7 @@ export class Game extends MatchFlow {
           (this.state === 'paused' && !!this.current?.holdsToQuit())
         );
       case 'resetTweaks':
+      case 'closeEditor':
         return this.overlay === 'tweaks';
       default:
         return (this.current ?? this.picked).mayHold(action);
@@ -1228,6 +1255,9 @@ export class Game extends MatchFlow {
         break;
       case 'resetTweaks':
         this.editor!.edits.reset();
+        break;
+      case 'closeEditor':
+        this.closeEditor();
         break;
       default:
         (this.current ?? this.picked).held(action);

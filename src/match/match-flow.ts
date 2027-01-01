@@ -81,7 +81,7 @@ import { battleTheme, hazardsWith, type BattleSetting } from '../fight-setup/bat
 
 /**
  * What takes holding a button (HoldButton) or its key, as it can't be undone: build a ship (its id) in a campaign, leave a gauntlet run (also from the pause screen) or a campaign's map, leave an online fight by the status line (`hangUp`, apart from 'leave' as both buttons may be on a screen), give up on a silent opponent, as the host of a match that stands still, delete this browser's runs from the leaderboard, give up a campaign for a new one, end a
- * campaign's turn while the ark could still do something, or drop all config tweaks.
+ * campaign's turn while the ark could still do something, drop all config tweaks, or close their editor with unsaved changes.
  */
 export type HeldAction =
   | 'leave'
@@ -92,6 +92,7 @@ export type HeldAction =
   | 'endTurn'
   | 'retreat'
   | 'resetTweaks'
+  | 'closeEditor'
   | `build ${string}`
   | `take out ${string}`;
 
@@ -1393,8 +1394,8 @@ export abstract class MatchFlow {
     if (reading) this.parted = null;
     session.begin();
     if (session.gone) return; // they have left already
-    // A host still reading the last result goes on with that: it says that someone is in the picker.
-    if (reading) {
+    // A host still reading the last result goes on with that: it says that someone is in the picker. So does one in the config editor.
+    if (reading || this.overlay === 'tweaks') {
       session.sendPick();
       this.render();
     } else this.showMenu();
@@ -1456,7 +1457,7 @@ export abstract class MatchFlow {
     }
     // The dialog comes up unasked: a key meant for the match or the result screen must not press Cancel.
     this.dialogGrace = DIALOG_GRACE_SECONDS;
-    this.waitForNext();
+    if (this.overlay !== 'tweaks') this.waitForNext(); // (the config editor may hold unsaved changes: once that closes)
   }
 
   /** Host: to the online dialog, to wait for another player. */

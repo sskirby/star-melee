@@ -107,8 +107,6 @@ export interface ConfigEditsOptions {
   ships: Pick<ShipConfig, 'id' | 'name'>[];
   /** Play with these tweaks without reloading the page. Returns what happened, for the editor to say. */
   apply: (files: TweakFiles) => string;
-  /** Whether the editor is still open: a file to import takes a moment to read. */
-  isOpen: () => boolean;
   reload: () => void;
   store?: TweakStore;
 }
@@ -118,7 +116,6 @@ export class ConfigEdits {
   readJson: ReadJson;
   ships: Pick<ShipConfig, 'id' | 'name'>[];
   apply: (files: TweakFiles) => string;
-  isOpen: () => boolean;
   reload: () => void;
   store: TweakStore;
   /** Opened while hosting online: saved tweaks are applied without reloading, which would drop the connection. */
@@ -145,12 +142,11 @@ export class ConfigEdits {
   /** The mistakes that Save anyway accepts (problemText): those it was offered for, and those it accepted before. */
   doubts: string[] = [];
 
-  constructor({ view, readJson, ships, apply, isOpen, reload, store = new TweakStore() }: ConfigEditsOptions) {
+  constructor({ view, readJson, ships, apply, reload, store = new TweakStore() }: ConfigEditsOptions) {
     this.view = view;
     this.readJson = readJson;
     this.ships = ships;
     this.apply = apply;
-    this.isOpen = isOpen;
     this.reload = reload;
     this.store = store;
   }
@@ -158,6 +154,17 @@ export class ConfigEdits {
   open(path: string = this.current ?? FIXED_FILES[0][0]): void {
     this.saved = this.store.load();
     this.select(path);
+  }
+
+  /** The editor closes: whatever isn't saved goes, and so does a file still being read for an import, as a match may be on by then. */
+  discard(): void {
+    this.reading = null;
+    this.drafts.clear();
+  }
+
+  /** Would closing the editor lose anything? (Not a change that was undone by hand.) */
+  get unsaved(): boolean {
+    return [...this.drafts].some(([path, text]) => text !== pretty(this.effective(path)));
   }
 
   select(path: string): void {
@@ -515,7 +522,7 @@ export class ConfigEdits {
     }
   }
 
-  /** Play with the tweaks in this file, in place of the saved ones and the drafts. Not if the editor has closed by the time it is read: a match may be on. */
+  /** Play with the tweaks in this file, in place of the saved ones and the drafts. */
   async import(file: Blob): Promise<void> {
     let files: TweakFiles;
     const notes: string[] = [],
@@ -524,7 +531,7 @@ export class ConfigEdits {
     try {
       this.reading = file;
       const text = await file.text();
-      if (this.reading !== file || !this.isOpen()) return; // (another was picked since, or all tweaks reset)
+      if (this.reading !== file) return; // (another was picked since, all tweaks reset, or the editor closed)
       if (drafts() !== before)
         throw new Error(
           'Not imported, as you changed something while the file was being read. Import it again to replace that too.',
@@ -576,8 +583,7 @@ export class ConfigEdits {
 
   /** Drop the drafts and every saved tweak. */
   reset(): void {
-    this.reading = null;
-    this.drafts.clear();
+    this.discard();
     this.store.clear();
     this.use({}, 'All tweaks removed');
   }

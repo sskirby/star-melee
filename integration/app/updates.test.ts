@@ -140,12 +140,6 @@ const BUSY: Record<string, (p: BareGame) => void> = {
   'with the tweaks editor open': (p) => p.game.openEditor(),
   'with the Play online dialog open': (p) => p.game.lobby.open(),
   'with a notice up that nobody may have read': (p) => p.game.toast('Your opponent left the game.'),
-  'with unsaved edits in the closed tweaks editor': (p) => {
-    p.game.openEditor();
-    p.game.editor!.edits.edit('{}');
-    p.game.closeEditor();
-    p.game.openSidePage(null);
-  },
   'with a start picked for the next campaign': (p) => p.game.campaign.pickStart('any'),
   'with a difficulty picked for the next campaign': (p) => p.game.campaign.pickDifficulty('hard'),
   "while the ark's crew is to fly the battles": (p) => {

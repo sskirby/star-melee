@@ -82,7 +82,8 @@ function showUnder(tip: HTMLElement, el: Element, panel: Element): void {
 export interface ConfigEditorOptions extends Omit<ConfigEditsOptions, 'view' | 'reload'> {
   /** The #tweaks overlay. */
   root: HTMLElement;
-  onClose?: () => void;
+  /** What is in the editor has changed, or how it stands. */
+  onChange?: () => void;
 }
 
 /** Load the page afresh, with the saved tweaks on and no invite to join. */
@@ -96,9 +97,10 @@ function reload(): void {
 export class ConfigEditor implements EditsView {
   root: HTMLElement;
   edits: ConfigEdits;
-  onClose?: () => void;
-  /** Where the game puts "Reset all tweaks", one of its buttons to hold (App in ui.tsx). */
+  private readonly onChange?: () => void;
+  /** Where the game puts "Reset all tweaks" and Close, its buttons as they may have to be held (App in ui.tsx). */
   resetPlace!: HTMLElement;
+  closePlace!: HTMLElement;
   text!: ConfigText;
   /** Tab was pressed outside the text box last, so if the box has the focus, it came by Tab: another Tab moves on. */
   tabbing = false;
@@ -106,9 +108,9 @@ export class ConfigEditor implements EditsView {
   private tipFor: Element | undefined;
   private tipTimer: ReturnType<typeof setTimeout> | undefined;
 
-  constructor({ root, onClose, ...options }: ConfigEditorOptions) {
+  constructor({ root, onChange, ...options }: ConfigEditorOptions) {
     this.root = root;
-    this.onClose = onClose;
+    this.onChange = onChange;
     this.edits = new ConfigEdits({ ...options, view: this, reload });
     this.build();
   }
@@ -148,7 +150,7 @@ export class ConfigEditor implements EditsView {
         <div class="tip" hidden></div>
         <footer>
           <button class="btn-save big"><span class="save-name">Save &amp; reload</span> <small>(Ctrl+S)</small></button>
-          <button class="btn-close">Close <small>(Esc)</small></button>
+          <span class="close"></span>
           <span class="grow"></span>
           <button class="btn-export" title="Download your saved tweaks to share or keep">Export tweaks</button>
           <button class="btn-import" title="Replace your tweaks with an exported file">Import tweaks</button>
@@ -169,14 +171,18 @@ export class ConfigEditor implements EditsView {
       onHover: (el, mark) => this.showTip(el, mark),
       onRestore: (hunk) => this.restoreHunk(hunk),
     });
-    // The game listens for keys on window: typing here must not fly ships or drive the picker.
-    for (const type of ['keydown', 'keyup']) r.addEventListener(type, (e) => e.stopPropagation());
+    // The game listens for keys on window: typing here must not fly ships or drive the picker. Esc is for the game, which closes the editor.
+    r.addEventListener('keyup', (e) => {
+      if (e.key !== 'Escape') e.stopPropagation();
+    });
     r.addEventListener('keydown', (e) => this.onKey(e));
     // Nothing has the focus as the editor opens, nor after a click beside its buttons and boxes: the keys are for it all the same.
     document.addEventListener('keydown', (e) => {
-      if (r.hidden || e.target !== document.body) return;
-      e.stopPropagation();
-      this.onKey(e);
+      if (!r.hidden && e.target === document.body) this.onKey(e);
+    });
+    // The browser asks whoever closes or reloads the page then ("Leave site?").
+    window.addEventListener('beforeunload', (e) => {
+      if (this.edits.unsaved) e.preventDefault();
     });
     r.addEventListener('pointerdown', () => {
       this.tabbing = false;
@@ -184,19 +190,21 @@ export class ConfigEditor implements EditsView {
     $(r, '.ruler').addEventListener('click', (e) => this.rulerClick(e));
     $(r, '.btn-save').addEventListener('click', () => this.edits.save());
     $(r, '.btn-anyway').addEventListener('click', () => this.edits.save(this.edits.doubts));
-    $(r, '.btn-close').addEventListener('click', () => this.close());
     $(r, '.btn-default').addEventListener('click', () => this.edits.restoreDefault());
     $(r, '.btn-copy').addEventListener('click', () => this.copyShip());
     $(r, '.btn-export').addEventListener('click', () => this.exportFile());
     $(r, '.btn-import').addEventListener('click', () => $(r, '.import-file').click());
     $(r, '.import-file').addEventListener('change', (e) => this.importFile(e.target as HTMLInputElement));
     this.resetPlace = $(r, '.reset');
+    this.closePlace = $(r, '.close');
   }
 
   onKey(e: KeyboardEvent): void {
-    if (e.key === 'Escape') {
-      this.onEscape(e);
-    } else if (isSaveKey(e)) {
+    if (e.key === 'Escape' && !e.defaultPrevented) return;
+    e.stopPropagation();
+    if (e.key === 'Escape')
+      this.tabbing = false; // (it closed the search in the text box, which has the focus again)
+    else if (isSaveKey(e)) {
       e.preventDefault();
       this.edits.save();
     } else if (isSearchKey(e) && !e.defaultPrevented) {
@@ -205,15 +213,6 @@ export class ConfigEditor implements EditsView {
     } // (the browser's own finds only the lines on screen)
     else if (e.key === 'Tab') this.onTab(e);
     else if (!MODIFIERS.includes(e.key)) this.tabbing = false;
-  }
-
-  private onEscape(e: KeyboardEvent): void {
-    if (e.defaultPrevented) {
-      this.tabbing = false;
-      return;
-    } // (it closed the search in the text box, which has the focus again)
-    e.preventDefault();
-    this.close();
   }
 
   /** Tab types an indent, but not for someone on their way through with the keyboard, who has done nothing here yet. */
@@ -230,15 +229,12 @@ export class ConfigEditor implements EditsView {
   open(): void {
     this.root.hidden = false;
     for (const el of this.root.querySelectorAll('.save-name')) el.textContent = this.edits.saveName;
+    $(this.root, '.path').textContent = ''; // (the text comes afresh: undo doesn't bring back what was discarded)
     this.edits.open();
   }
 
-  close(): void {
-    this.root.hidden = true;
-    this.onClose?.();
-  }
-
   showFiles(files: ListedFile[]): void {
+    this.onChange?.();
     const nav = $(this.root, '.files');
     const focused = nav.contains(document.activeElement);
     nav.innerHTML = '';

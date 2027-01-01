@@ -7,13 +7,11 @@ class FakeEditor {
   /** How often it has loaded the page afresh. */
   reloads = 0;
   edits: ConfigEdits;
-  private readonly onClose?: () => void;
 
-  constructor({ onClose, ...options }: ConfigEditorOptions) {
-    this.onClose = onClose;
+  constructor({ onChange, ...options }: ConfigEditorOptions) {
     this.edits = new ConfigEdits({
       ...options,
-      view: { showFile() {}, showFiles() {}, showStatus() {} },
+      view: { showFile() {}, showFiles: () => onChange?.(), showStatus() {} },
       reload: () => {
         this.reloads++;
       },
@@ -22,10 +20,6 @@ class FakeEditor {
 
   open(): void {
     this.edits.open();
-  }
-
-  close(): void {
-    this.onClose?.();
   }
 }
 

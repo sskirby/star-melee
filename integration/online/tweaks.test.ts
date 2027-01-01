@@ -74,7 +74,7 @@ async function savedShip() {
 /** The same with the editor closed, and the new tweaks with everyone. */
 async function sent() {
   const m = await savedShip();
-  m.game.editor!.close();
+  m.game.closeEditor();
   m.r.settleTo(() => crew(m.r.guest) === 30 && crew(m.watcher) === 30, 'both have the new ones');
   return m;
 }
@@ -104,7 +104,7 @@ test("a save in an online game applies without a reload, which would drop it, on
   edits.save();
   assert.ok(edits.said.text.startsWith('Saved. Sent to your opponent'), edits.said.text);
   assert.deepEqual([crew(game), width(game)], [30, 3000]);
-  game.editor!.close();
+  game.closeEditor();
   game.openSidePage('settings');
   p.assertSays('tweaks-note', '2 files changed.');
 });
@@ -214,6 +214,36 @@ test('closing the config editor lets everything be reached again', async () => {
   assert.ok(reachable(p) > 0);
 });
 
+/** The host is changing a ship, not saved yet, as the guest leaves. */
+async function guestLeavesWhileHostEdits() {
+  const { p, r } = await hosting();
+  openTalon(p);
+  write(p, (talon) => ({ ...talon, crew: 30 }));
+  r.guest.leaveOnline();
+  r.settle();
+  return { p, r, game: p.game };
+}
+
+test('a guest who leaves does not close the editor under a host with unsaved changes', async () => {
+  const { game } = await guestLeavesWhileHostEdits();
+  assert.equal(game.online!.waiting, true);
+  assert.deepEqual([game.overlay, game.editsUnsaved], ['tweaks', true]);
+});
+
+test('a host whose guest left meanwhile waits for the next one once the editor closes', async () => {
+  const { game } = await guestLeavesWhileHostEdits();
+  game.closeEditor();
+  assert.equal(game.overlay, 'online');
+});
+
+test('a guest who joins does not close the editor under a host with unsaved changes', async () => {
+  const { r, game } = await guestLeavesWhileHostEdits();
+  r.join(await browser());
+  r.settle();
+  assert.equal(game.online!.waiting, false);
+  assert.deepEqual([game.overlay, game.editsUnsaved], ['tweaks', true]);
+});
+
 test("a guest has no way to change the config of the host's game", async () => {
   const p = await openGame(),
     { game } = p;
@@ -310,7 +340,7 @@ test('an import whose file has been read only after the host closed the editor c
     before = crew(game);
   openTalon(p);
   const imported = game.editor!.edits.import(tweaksFile({ [TALON]: { crew: 31 } }));
-  game.editor!.close();
+  game.closeEditor();
   r.settle();
   r.ready();
   assertPlays(r);
@@ -361,7 +391,7 @@ test('a save that changes nothing for the game leaves the guest ready', async ()
   write(p, (talon) => talon);
   game.editor!.edits.save();
   assert.equal(game.picks[1].ready, true);
-  game.editor!.close();
+  game.closeEditor();
   game.online!.setReady();
   assertPlays(r);
 });
@@ -432,7 +462,7 @@ test('a host who has left the room saves with a reload, as anyone on their own',
   const { p } = await hosting(),
     { game } = p;
   openTalon(p);
-  game.editor!.close();
+  game.closeEditor();
   game.leaveOnline();
   openTalon(p);
   write(p, (talon) => ({ ...talon, crew: 30 }));

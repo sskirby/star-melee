@@ -1,6 +1,6 @@
 // A frame of the game that throws (Game.frame and goesOn in src/app/main.ts): one does no harm, too many stop the game.
 // What the page shows when the game has stopped is in e2e/pages/startup.spec.ts.
-import { test, beforeEach } from 'node:test';
+import { test, beforeEach, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, type BareGame } from '../support/bare-game.ts';
 import type { Channel } from '../../src/online/net.ts';
@@ -182,6 +182,56 @@ test('one failed frame ends an online match, with a message', async (t) => {
   assert.equal(p.text('toast'), 'Something went wrong in the online game, so it ended.');
   assert.ok(p.shows('menu'));
   assert.deepEqual([k.online, stopped], [null, []]);
+});
+
+/** The game has stopped for good while the config editor was open. `answer` plays a frame of what still goes on, `ms` after the last. */
+async function stoppedBehindEditor() {
+  const { p, k, stopped } = await running(),
+    frames = globalThis.requestAnimationFrame;
+  let next: FrameRequestCallback = () => {},
+    now = performance.now();
+  k.openEditor();
+  k.editor!.edits.edit('{}');
+  k.manual = false;
+  k.tick = fails();
+  globalThis.requestAnimationFrame = (f) => {
+    next = f;
+    return 0;
+  };
+  after(() => {
+    globalThis.requestAnimationFrame = frames;
+  });
+  for (let i = 0; i < 100 && !k.stoppedBehindEditor; i++) k.frame(k.last + 16);
+  const answer = (times = 1, ms = 100) => {
+    for (let i = 0; i < times; i++) next((now += ms));
+  };
+  return { p, k, stopped, answer };
+}
+
+test('a game that stops behind the config editor says so only once that closes', async () => {
+  const { k, stopped, answer } = await stoppedBehindEditor();
+  answer(20);
+  assert.deepEqual(stopped, []);
+  k.closeEditor();
+  assert.deepEqual(stopped, ['frame test error']);
+});
+
+test('the editor of a stopped game still closes by holding Close', async () => {
+  const { k, stopped, answer } = await stoppedBehindEditor();
+  k.holdButton('closeEditor');
+  answer(5);
+  assert.deepEqual(stopped, []);
+  answer(10);
+  assert.deepEqual(stopped, ['frame test error']);
+});
+
+test('the editor of a stopped game closes even if the UI can no longer be drawn', async () => {
+  const { k, stopped, answer } = await stoppedBehindEditor();
+  k.ui.render = fails('drawing test error');
+  k.holdButton('closeEditor');
+  answer(15);
+  assert.deepEqual(stopped, ['frame test error']);
+  assert.deepEqual(reports, ['frame test error', 'drawing test error']);
 });
 
 /** The config editor is not loaded yet, as on a first visit to it. Returns what has it arrive. */

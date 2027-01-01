@@ -66,13 +66,7 @@ export class Updates {
   private get losesNothing(): boolean {
     const { game } = this,
       { tweaksOff, saved } = game.tweaks;
-    return (
-      allKept() &&
-      !game.leavingLoses &&
-      !game.editor?.edits.drafts.size &&
-      !game.campaign.holdsUnsaved &&
-      !(tweaksOff && saved)
-    ); // (what is picked then isn't saved: MatchFlow.rememberChoices)
+    return allKept() && !game.leavingLoses && !game.campaign.holdsUnsaved && !(tweaksOff && saved); // (what is picked then isn't saved: MatchFlow.rememberChoices)
   }
 
   /** Only on the main menu with nothing open, and nobody there. (A reload would leave full screen, and follow an invite that is still in the address.) */
