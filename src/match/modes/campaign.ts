@@ -557,11 +557,11 @@ export class CampaignMode extends GameMode {
       may = !listed && actionsAt(campaign, this.cursor, this.probing).length > 0,
       ends = !listed && !this.probing && mayEndTurn(campaign);
     return [
-      { key: 'Space', act: may ? this.doFirst : NOTHING, unlessMoved: true, noButton: !may },
+      { key: 'Space', act: may ? this.doFirst : NOTHING, onItsOwn: true, noButton: !may },
       {
         key: 'Enter',
         act: this.mayHold('endTurn') ? this.holdEndTurn : ends ? this.endTurn : NOTHING,
-        unlessMoved: true,
+        onItsOwn: true,
         noButton: !ends,
       },
       { key: 'Escape', act: listed || this.probing ? this.putAway : this.toMenu },

@@ -25,8 +25,8 @@ export interface KeyUse {
   readonly tap?: Act;
   /** The screen has only just come up, so nobody can mean it yet: the key does nothing. */
   readonly tooSoon?: boolean;
-  /** It is for what is highlighted, so it does nothing if that moved in the same frame. */
-  readonly unlessMoved?: boolean;
+  /** It can't be undone, so it does nothing in a frame that also moved the highlight, or did another such thing. */
+  readonly onItsOwn?: boolean;
   /** No button does this (or none that has room for words), so no label says it. The integration tests fail if a button is missing and this doesn't say so. */
   readonly noButton?: boolean;
 }

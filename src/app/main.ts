@@ -893,7 +893,7 @@ export class Game extends MatchFlow {
     }
   }
 
-  /** The keys that move what is highlighted on the screen that is up, or picked on the menu. Returns whether that moved, where it matters (KeyUse.unlessMoved). */
+  /** The keys that move what is highlighted on the screen that is up, or picked on the menu. Returns whether that moved, where it matters (KeyUse.onItsOwn). */
   steerHighlight(): boolean {
     if (this.state === 'paused' || this.onlinePaused || this.waitMenu) this.pauseKeys();
     if (this.state === 'menu') this.menuKeys();

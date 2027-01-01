@@ -276,11 +276,12 @@ export class CoopMode extends RunMode<CoopRun> {
   /** Go to the highlighted stop. */
   readonly flyThere = act(() => this.fly());
 
-  /** (A player who flies with Enter settles their own pick with it, or moves the highlight. The one of the number pad may be free even so.) */
+  /** (A player who fires with Enter settles their own pick with it, and one who steers with it moves the highlight. The one of the number pad may be free even so.) */
   override choosingUses(): KeyUse[] {
     const { ways } = this.run!,
       { game } = this,
-      key = game.unlessFlown('Enter') ?? game.unlessFlown('NumpadEnter');
+      free = (key: string) => game.unlessFlown(key, ['secondary']), // (which does nothing here)
+      key = free('Enter') ?? free('NumpadEnter');
     return ways.length ? [{ key, act: this.flyThere, tooSoon: game.dialogGrace > 0, noButton: game.spectating }] : [];
   }
 

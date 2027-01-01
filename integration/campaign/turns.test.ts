@@ -40,6 +40,15 @@ test('Space does nothing to a hex that the cursor leaves in the same frame', asy
   assert.deepEqual(p.game.campaign.cursor, { row, col: col + 2 });
 });
 
+test('Enter pressed in the same frame as Space does not end the turn too', async () => {
+  const { p } = await campaign();
+  p.press('KeyD');
+  p.down('Space');
+  p.down('Enter');
+  p.tick();
+  assert.equal(p.game.hold, null);
+});
+
 test('the cursor stops at the edge of the map', async () => {
   const { p } = await campaign();
   for (let i = 0; i < 30; i++) p.press('KeyA');

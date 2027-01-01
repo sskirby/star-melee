@@ -70,7 +70,7 @@ export abstract class GameMode {
   /** ...before the key that pauses a fight, which may be one of them. */
   readonly keysFirst: boolean = false;
 
-  /** The keys that move the highlight there, or that only one player has. Returns whether it moved, if that matters to a `KeyUse` there (`unlessMoved`). */
+  /** The keys that move the highlight there, or that only one player has. Returns whether it moved, if that matters to a `KeyUse` there (`onItsOwn`). */
   choosingKeys(): boolean {
     return false;
   }

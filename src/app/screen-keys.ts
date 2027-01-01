@@ -59,10 +59,14 @@ export class ScreenKeys {
       this.g.keys.clearPressed();
       return;
     }
-    let use = this.take(this.screen); // before the highlight moves, or a player who steers with this key would only move it
-    const moved = this.g.steerHighlight();
-    if (!(moved && use?.unlessMoved)) this.do(use);
-    while (use && !this.dialog) this.do((use = this.take(this.screen))); // (each may bring another screen)
+    // Taken before the highlight moves, or a player who steers with this key would only move it. (Not so for the key that mutes: that steers.)
+    let use = this.take(this.screen.filter((one) => one.act !== this.mute)),
+      settled = this.g.steerHighlight();
+    do {
+      if (!(settled && use?.onItsOwn)) this.do(use);
+      settled ||= !!use?.onItsOwn;
+      use = this.dialog ? undefined : this.take(this.screen); // (each may bring another screen)
+    } while (use);
   }
 
   /** The first of these whose key was pressed, and takes the press. */

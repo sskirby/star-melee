@@ -451,6 +451,14 @@ test('Esc and the key that pauses, pressed in one frame, pause once', async () =
   assert.equal(p.game.state, 'paused');
 });
 
+test('a player who steers with the key that also mutes moves the highlight with it', async () => {
+  const p = await openGame({ tweaks: { 'config/controls.json': { mute: 'KeyS' } } });
+  p.startDuelOfTwo();
+  p.press('Escape');
+  p.press('KeyS');
+  assert.equal(p.game.pauseChoice, 1);
+});
+
 test('a player can fly with the key that also mutes', async () => {
   const p = await openGame({ tweaks: { 'config/controls.json': { mute: 'KeyW' } } });
   p.startDuelOfTwo();
