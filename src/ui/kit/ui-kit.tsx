@@ -357,12 +357,15 @@ export function HoldButton({
     key = g.acts.nameToHold(action);
   const pressedBy = useRef<number>(undefined); // the pointer that holds it; none when a key does
   const wasHeld = useRef(false); // the press that is on, or was last, began as a hold: letting go of it is no click
-  const start = (finger?: number) => {
+  const start = (finger?: number, button?: Element) => {
     wasHeld.current = !atOnce;
     if (off || atOnce || !g.holdButton(action)) return;
     pressedBy.current = finger;
     // Let go anywhere: the button may be gone by then, when the next duel starts under it.
-    onceLetGo(finger, () => g.releaseButton(action));
+    onceLetGo(finger, () => {
+      g.releaseButton(action);
+      if (button) keepClickOn(button);
+    });
   };
   return (
     <Button
@@ -376,8 +379,7 @@ export function HoldButton({
       onPointerDown={(e) => {
         if (!e.button) {
           letSlide(e);
-          if (!atOnce) keepClickOn(e.currentTarget);
-          start(e.pointerId);
+          start(e.pointerId, e.currentTarget);
         }
       }}
       onPointerLeave={(e) => {

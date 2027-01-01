@@ -42,6 +42,16 @@ const openGauntlet = async (page: Page) => {
   await page.getByRole('button', { name: 'Gauntlet' }).click();
   await page.locator('#players .ships [data-id="talon_interceptor"]').click();
 };
+/** The first fight of a run, from the menu. */
+const beginRun = async (page: Page) => {
+  await page.evaluate(() => {
+    const k = window.starMelee;
+    k.setMode('gauntlet');
+    k.choose(0, 'talon_interceptor');
+    k.startMatch({ seed: 5 });
+  });
+  await tick(page);
+};
 /** They pick one of the runs under the Gauntlet tab, and close that box again. */
 const pickRun = async (page: Page, name: "Today's run" | 'Custom run') => {
   const tab = page.locator('[data-mode="gauntlet"]');
@@ -1072,24 +1082,39 @@ test.describe('with a finger', () => {
     expect(await gameState(page)).toBe('menu');
     await again.lift();
   });
+});
 
-  test('the click that Safari makes of holding "End the run" does not press "Fight!" behind it', async ({ page }) => {
-    await openGauntlet(page);
-    await page.locator('#btn-fight').tap();
-    await tick(page);
+test.describe('on an iPhone SE', () => {
+  test.use({ viewport: { width: 667, height: 311 }, hasTouch: true, isMobile: true });
+
+  /** A fight of the gauntlet is won, and the upgrades are up. */
+  const choosing = async (page: Page) => {
+    await openGame(page);
+    await beginRun(page);
     await winFight(page);
-    const fingers = await fingersOn(page);
-    await fingers.down('#btn-between-quit');
+    return fingersOn(page);
+  };
+
+  test('letting go of "End the run" does not press "Fight!", which comes up under the finger', async ({ page }) => {
+    const fingers = await choosing(page),
+      { x, y, height } = (await page.locator('#btn-between-quit').boundingBox())!,
+      spot = { x: x + 10, y: y + height - 8 };
+    await fingers.down(spot);
     await tick(page, 70);
-    const clickFight = () =>
-      page.locator('#btn-fight').evaluate((el) => {
-        el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
-      });
-    await clickFight();
-    expect(await gameState(page), 'of the press that ended the run').toBe('menu');
+    const under = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('button')?.id, spot);
+    expect(under).toBe('btn-fight');
     await fingers.liftAll();
-    await clickFight();
-    expect(await gameState(page), 'of a press of its own').toBe('playing');
+    expect(await gameState(page), 'let go').toBe('menu');
+    await fingers.tap(spot);
+    expect(await gameState(page), 'tapped').toBe('playing');
+  });
+
+  test('a thumb picks an upgrade while another finger rests on "End the run"', async ({ page }) => {
+    const fingers = await choosing(page),
+      thumb = await fingers.down(await middleOf(page.locator('#gauntlet-between .offers button').first()));
+    await fingers.down('#btn-between-quit');
+    await thumb.lift();
+    await expect(page.locator('#gauntlet-between')).toContainText('Choose your way');
   });
 });
 
@@ -1249,16 +1274,6 @@ test.describe('on a small phone', () => {
 
   type Thumb = { x: number; y: number };
   type Fingers = Awaited<ReturnType<typeof fingersOn>>;
-  /** The first fight of a run, from the menu. */
-  const beginRun = async (page: Page) => {
-    await page.evaluate(() => {
-      const k = window.starMelee;
-      k.setMode('gauntlet');
-      k.choose(0, 'talon_interceptor');
-      k.startMatch({ seed: 5 });
-    });
-    await tick(page);
-  };
   /** Where a thumb of the stick is over this button, once the fight is won and the button is there. */
   const thumbOver = async (page: Page, sel: string): Promise<Thumb> => {
     await beginRun(page);
