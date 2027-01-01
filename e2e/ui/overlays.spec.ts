@@ -1,5 +1,5 @@
 // The menu and the overlays (drawn by src/ui/ui.tsx) follow the game's state and drive it with clicks.
-import { test, expect, noPixels, openGame, resize } from '../support/fixtures.ts';
+import { test, expect, noPixels, openGame, resize, tickUntil } from '../support/fixtures.ts';
 import type { Locator, Page } from '@playwright/test';
 import type { NetLink } from '../../src/online/net.ts';
 
@@ -285,6 +285,25 @@ test('the ship that the keys are on in a melee stays in sight, in a low window a
     k.showMenu();
   });
   await inSight('li.on', 720);
+});
+
+test('a player who is out of a melee can press a button to get to the result', async ({ page }) => {
+  await openGame(page);
+  await page.evaluate(() => {
+    const k = window.starMelee;
+    k.setMode('melee');
+    while (k.seating.crowd.length < 3) k.seating.addSeat('computer');
+    k.startMatch({ seed: 3 });
+    const w = k.world!,
+      own = w.ships[0];
+    (w.fleets as unknown as unknown[][])[0].length = 1;
+    own.arriving = own.shield = own.invuln = 0;
+    w.damageShip(own, 999);
+  });
+  await tick(page);
+  await expect(page.locator('#out-note')).toContainText("You're out");
+  await page.getByRole('button', { name: 'See the result' }).click();
+  await tickUntil(page, () => page.locator('#over').isVisible());
 });
 
 for (const height of [720, 500])

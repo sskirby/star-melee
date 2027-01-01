@@ -14,7 +14,7 @@ import { wardLost } from '../../sim/ward.ts';
 import type { World } from '../../sim/sim.ts';
 import type { Game } from '../../app/main.ts';
 import { ArenaOptions, arenaWord } from './arena-panel.tsx';
-import { TallyLine, tallyNews } from '../../ui/kit/between-ui.tsx';
+import { Shortcut, TallyLine, tallyNews } from '../../ui/kit/between-ui.tsx';
 import type { ModeScreens, Result } from '../../ui/kit/mode-ui.ts';
 import {
   OwnTeam,
@@ -389,6 +389,41 @@ const DOTS = 4;
 /** The place in its player's fleet of the last ship that has flown. */
 const flown = (g: Game, i: number): number =>
   lastFlown((g.world?.ships ?? []).filter((s) => g.world!.fleets[s.player] === g.world!.fleets[i]));
+
+/** What is said of the players here who have no ship left. */
+export const outText = (g: Game): string[] =>
+  g.melee.out.map((i) => (i === g.you ? "You're out" : `${g.playerName(i)} is out`));
+
+/** Says who is out of the melee, and offers the result to whoever has nothing left to wait for. (Clear of the thumbs, and of the ships' boxes.) */
+export function OutNote({ g }: GameProps) {
+  const lines = outText(g);
+  if (!lines.length && !g.skipping) return null;
+  return (
+    <div
+      id="out-note"
+      data-keep-clear
+      className={cx(
+        'absolute left-1/2 z-10 flex w-max -translate-x-1/2 flex-col items-center gap-1.5 rounded-md border border-line bg-space/80 px-3.5 py-2 text-center font-semibold phone:text-sm',
+        g.touchUi ? 'bottom-34 phone:bottom-auto phone:top-14' : 'bottom-14',
+      )}
+    >
+      {g.skipping ? (
+        <span>Working out the rest of the fight…</span>
+      ) : (
+        <>
+          {lines.map((line) => (
+            <span key={line}>{line}</span>
+          ))}
+          {g.melee.maySkip && (
+            <Button id="btn-skip-fight" onClick={() => g.melee.skip()}>
+              See the result {g.unlessFlown('Enter') && <Shortcut g={g}>Enter</Shortcut>}
+            </Button>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
 
 /** A dot for each ship that player i has besides the one in the fight, or their team besides those: full while it is still to come. More than there is room for are a number. */
 export function ShipsLeft({ g, i }: PlayerProps) {

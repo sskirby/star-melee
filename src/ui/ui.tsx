@@ -47,7 +47,7 @@ import { pickedNews } from '../gauntlet/ui/coop-ui.tsx';
 import { deletingNews, sendingNews, unsentNews } from '../gauntlet/ui/gauntlet-ui.tsx';
 import { ArkBar, HoldClock } from '../campaign/ui/campaign-ui.tsx';
 import { guardClicks } from '../browser/double-clicks.ts';
-import { rematchCrowdNote } from '../melee/ui/melee-ui.tsx';
+import { outText, OutNote, rematchCrowdNote } from '../melee/ui/melee-ui.tsx';
 import { HowToPlay } from './how-to-play.tsx';
 import { nameBoxInUse, PlayerNameBox } from './kit/player-name-box.tsx';
 import { PauseButton, RotateNote, TouchControls } from './touch-ui.tsx';
@@ -296,8 +296,9 @@ export function App({ g }: GameProps) {
             typeof g.shown?.leaving === 'number') && <HoldClock g={g} />}
         {(g.campaign.mayAskArk || g.campaign.mayRetreat) && ov === null && <ArkBar g={g} />}
         {/* (They would lie over the pause menu, the result and the settings.) */}
-        {((ov === null && !g.onlinePaused) || (g.replayed && !g.sidePage)) && <EdgePointers g={g} />}
+        {((ov === null && !g.onlinePaused && !g.skipping) || (g.replayed && !g.sidePage)) && <EdgePointers g={g} />}
         {ov === null && g.campaign.takeOvers.length > 0 && <TakingOver g={g} />}
+        {ov === null && <OutNote g={g} />}
         {ov === null && g.countdown && <StartCountdown g={g} />}
         {ov === null && !g.onlinePaused && g.newRule && (
           <Float
@@ -595,6 +596,7 @@ function Announcer({ g }: GameProps) {
   const onResult = g.overlay === 'over' || g.overlay === 'replay' || !!g.rewatch.reel?.again; // (or it is read again after them)
   const lines: Record<string, string | null | undefined> = {
     toast: g.toastText,
+    out: g.overlay === null ? outText(g).join('. ') : '',
     'taking over': g.overlay === null ? g.campaign.takeOvers.map((t) => `${takeOverText(g, t)}.`).join(' ') : '',
     ...waitNews(g),
     screen: screenNews(g),

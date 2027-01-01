@@ -467,3 +467,23 @@ test('a screen reader hears who a player against a mission is, and not an empty 
   p.assertSays('announcer', 'Player 1: human.');
   p.assertNeverSays('announcer', 'Player 1: .');
 });
+
+/** A guest's screen in a melee of three, once they have lost their last ship and the others play on. */
+async function guestOut() {
+  const m = await melee(3, 1);
+  ready(m.r, m.everyone);
+  const { game } = m.p,
+    w = game.world!,
+    s = w.ships[1];
+  (w.fleets as unknown as unknown[][])[1].length = s.nth + 1;
+  Object.assign(s, { arriving: 0, shield: 0, invuln: 0 });
+  w.damageShip(s, 1000);
+  m.p.tick();
+  return m;
+}
+
+test('a player who is out of an online melee is told so, and no more', async () => {
+  const { p } = await guestOut();
+  p.assertSays('out-note', "You're out");
+  assert.deepEqual(p.buttons('out-note'), []);
+});
