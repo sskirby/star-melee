@@ -11,16 +11,22 @@ const file = (name: string, code: string) => {
   writeFileSync(path.join(folder, name), `import { test } from 'node:test';\n${code}`);
   return path.join(folder, name);
 };
+/** Where and in what environment somebody runs tools/test.ts by hand, or CI does. */
+function asRunBy(ci: string) {
+  const { NODE_TEST_CONTEXT: _, ...env } = process.env; // (or node thinks that it is one of our own test files)
+  return { cwd: new URL('../../', import.meta.url), env: { ...env, CI: ci }, encoding: 'utf8' as const };
+}
 /** Runs tools/test.ts as somebody would by hand, or on CI. */
 function run(args: string[], ci = '') {
-  const { NODE_TEST_CONTEXT: _, ...env } = process.env; // (or node thinks that it is one of our own test files)
-  const { status, stdout, stderr } = spawnSync(process.execPath, ['tools/test.ts', ...args], {
-    cwd: new URL('../../', import.meta.url),
-    env: { ...env, CI: ci },
-    encoding: 'utf8',
-  });
+  const { status, stdout, stderr } = spawnSync(process.execPath, ['tools/test.ts', ...args], asRunBy(ci));
   return { status, said: stdout + stderr };
 }
+/** What reaches a reader who only starts to read after 2 seconds. */
+const readLate = (file: string) =>
+  spawnSync('sh', ['-c', '"$0" tools/test.ts "$1" | (sleep 2; cat)', process.execPath, file], {
+    ...asRunBy(''),
+    maxBuffer: 16 << 20,
+  }).stdout;
 const good = file('good.test.ts', "test('flies', () => {}); test('lands', () => {});");
 
 test('tests that pass are only counted, but on CI each is listed', () => {
@@ -81,13 +87,7 @@ test('an error is shown whole, whatever it says and however slowly it is read', 
     'many.test.ts',
     `console.log('ℹ pass 7'); for (let i = 0; i < 300; i++) test('rule ' + i, () => { throw new Error(${said}); });`,
   );
-  const { NODE_TEST_CONTEXT: _, ...env } = process.env;
-  const read = spawnSync('sh', ['-c', '"$0" tools/test.ts "$1" | (sleep 2; cat)', process.execPath, many], {
-    cwd: new URL('../../', import.meta.url),
-    env: { ...env, CI: '' },
-    encoding: 'utf8',
-    maxBuffer: 16 << 20,
-  }).stdout;
+  const read = readLate(many);
   assert.equal(read.match(/✔ built \(3ms\)/g)?.length, 300);
   assert.match(read, /\ntests 300, fail 300, \d+s\n$/);
 });

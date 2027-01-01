@@ -38,6 +38,10 @@ test('an ability without modes is left as it was drawn', () => {
   assert.equal(modeNames(duel('talon_interceptor', 'variable_kestrel').s, 'secondary'), undefined);
 });
 
+/** A drone with 2 of its owner's crew aboard. */
+const crewedDrone = (id: number, owner: Ship, more: Partial<Drone> = {}) =>
+  ({ id, owner, ab: { crewFromShip: true, droneCrew: 2 }, ...more }) as unknown as Drone;
+
 /**
  * A crew bar followed through a fight: `at` a time, with this many crew aboard and these drones of the ship's out (by id,
  * each with 2 of its crew), says how many crew the pale part reaches.
@@ -47,7 +51,7 @@ function crewBar() {
   let trail: CrewTrail | undefined;
   const at = (time: number, crew: number, drones: number[] = [], ship: Ship = s) => {
     ship.crew = crew;
-    const out = drones.map((id) => ({ id, owner: ship, ab: { crewFromShip: true, droneCrew: 2 } }) as unknown as Drone);
+    const out = drones.map((id) => crewedDrone(id, ship));
     return (trail = followCrew(trail, ship, { time, drones: out })).pale;
   };
   at(0, 30);
@@ -96,7 +100,7 @@ test('a drone of another ship that is turned to this one leaves the pale part', 
     other = { ...s },
     was = followCrew(undefined, Object.assign(s, { crew: 30 }), { time: 0, drones: [] });
   const hit = followCrew(was, Object.assign(s, { crew: 20 }), { time: 0.1, drones: [] });
-  const turned = { id: 5, owner: s, launcher: other, ab: { crewFromShip: true, droneCrew: 2 } } as unknown as Drone;
+  const turned = crewedDrone(5, s, { launcher: other });
   assert.equal(followCrew(hit, s, { time: 0.2, drones: [turned] }).pale, 30);
 });
 

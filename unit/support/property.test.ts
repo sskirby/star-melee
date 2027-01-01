@@ -1,5 +1,5 @@
 // The helpers property tests run on (unit/support/property.ts).
-import { test } from 'node:test';
+import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import * as fc from 'fast-check';
@@ -13,47 +13,62 @@ test('a property that breaks fails', async () => {
   );
 });
 
-test('a busy machine fails no rule that holds: only cutting a failing case down has a time limit', async (t) => {
-  let now = 0; // (in seconds: every case takes one)
+/** Takes the machine's clocks over for the rest of the test. Each call of what this returns is a second on them. */
+function ownClock(t: TestContext): () => void {
+  let now = 0; // (in seconds)
   t.mock.method(process.hrtime, 'bigint', () => BigInt(now * 1e9));
   t.mock.method(performance, 'now', () => now * 1e6); // a test's own clock, as in unit/src/online/room.ts, has no say
+  return () => {
+    now++;
+  };
+}
+
+test('a busy machine, on which every case takes a second, fails no rule that holds', async (t) => {
+  const aSecond = ownClock(t);
   let tried = 0;
   const rest = () => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1); // (a real millisecond, for fast-check's own clock)
   await check(
     fc.nat(9),
     () => {
-      now++;
+      aSecond();
       tried++;
       rest();
     },
     { runs: 50, seconds: 0.01 },
   );
   assert.equal(tried, 50);
+});
 
-  // The 20th case is skipped and one after the 30th fails. Cutting that down takes some 20 more.
-  const cutDown = async (seconds: number) => {
-    let cases = 0,
-      more = -1;
-    await assert.rejects(
-      check(
-        fc.nat(1e6),
-        (n) => {
-          now++;
-          if (more >= 0) more++;
-          if (++cases === 20) fc.pre(false);
-          if (cases < 30 || n <= 500) return;
-          more = Math.max(more, 0);
-          throw new Error('over 500');
-        },
-        { seconds },
-      ),
-      /Property failed/,
-    );
-    return more;
-  };
-  assert.equal(await cutDown(0.5), 1); // (begun within half a second of the failure)
-  assert.equal(await cutDown(4.5), 5);
-  assert.ok((await cutDown(1000)) > 10);
+/**
+ * How many more cases are tried to cut a failing one down, with this time limit, if each takes a second. The 20th case
+ * is skipped and one after the 30th fails. Cutting that down takes some 20.
+ */
+async function triedToCutDown(aSecond: () => void, seconds: number): Promise<number> {
+  let cases = 0,
+    more = -1;
+  await assert.rejects(
+    check(
+      fc.nat(1e6),
+      (n) => {
+        aSecond();
+        if (more >= 0) more++;
+        if (++cases === 20) fc.pre(false);
+        if (cases < 30 || n <= 500) return;
+        more = Math.max(more, 0);
+        throw new Error('over 500');
+      },
+      { seconds },
+    ),
+    /Property failed/,
+  );
+  return more;
+}
+
+test('only cutting a failing case down has a time limit', async (t) => {
+  const aSecond = ownClock(t);
+  assert.equal(await triedToCutDown(aSecond, 0.5), 1); // (begun within half a second of the failure)
+  assert.equal(await triedToCutDown(aSecond, 4.5), 5);
+  assert.ok((await triedToCutDown(aSecond, 1000)) > 10);
 });
 
 test('seldom gives a value one time in n', async () => {

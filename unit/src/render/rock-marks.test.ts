@@ -5,7 +5,7 @@ import { campaignRules } from '../../../src/config/campaign-rules.ts';
 import { markHue, markSpot, markSpots, type Sides } from '../../../src/render/rock-marks.ts';
 import { incoming } from '../../../src/sim/ward.ts';
 import { loadConfig } from '../../../src/config/config.ts';
-import { readJson } from '../../support/helpers.ts';
+import { readJson, near } from '../../support/helpers.ts';
 import { battle, rockAt } from '../sim/ward.set-up.ts';
 
 const loaded = loadConfig(readJson),
@@ -26,6 +26,10 @@ function marked() {
   return { arena, e, a, one, view, spot };
 }
 
+/** Whether this is inside the window of 1600 x 900, less than 60 from one of its sides. */
+const atTheEdge = ({ x, y }: { x: number; y: number }) =>
+  x > 0 && x < 1600 && y > 0 && y < 900 && Math.min(x, 1600 - x, y, 900 - y) < 60;
+
 test('the seconds stand over a rock in view', () => {
   const { arena, e, a, spot } = marked(),
     wide = spot(2700),
@@ -39,15 +43,8 @@ test('the seconds stand over a rock in view', () => {
 test("out of view, the seconds stand at the edge where the rock's path comes in, with an arrow along it", () => {
   const close = marked().spot(500),
     toEnd = Math.atan2(450 - close.y, 800 - close.x);
-  assert.ok(
-    close.x > 0 &&
-      close.x < 1600 &&
-      close.y > 0 &&
-      close.y < 900 &&
-      Math.min(close.x, 1600 - close.x, close.y, 900 - close.y) < 60,
-    'at the edge',
-  );
-  assert.ok(Math.abs(close.way! - toEnd) < 0.35, 'it points at the ship');
+  assert.ok(atTheEdge(close), 'at the edge');
+  near(close.way!, toEnd, 0.35, 'it points at the ship');
 });
 
 test('the seconds move further in if something is there on the page', () => {
@@ -82,15 +79,14 @@ function screen() {
   return { mark };
 }
 const PANEL: Box = { left: 700, top: 300, width: 200, height: 130 };
+/** The path of a rock in the middle of the window, flying right. */
+const MIDDLE: [number, number][] = [
+  [800, 450],
+  [900, 450],
+];
 
 test('the seconds stand just over the rock', () => {
-  assert.deepEqual(
-    screen().mark([
-      [800, 450],
-      [900, 450],
-    ]),
-    { x: 800, y: 450 - 30 - 14, way: null },
-  );
+  assert.deepEqual(screen().mark(MIDDLE), { x: 800, y: 450 - 30 - 14, way: null });
 });
 
 test('at the top of the window the seconds stand below the rock', () => {
@@ -104,30 +100,13 @@ test('at the top of the window the seconds stand below the rock', () => {
 });
 
 test('the seconds stand under a panel rather than on it', () => {
-  assert.deepEqual(
-    screen().mark(
-      [
-        [800, 450],
-        [900, 450],
-      ],
-      [PANEL],
-    ),
-    { x: 800, y: 494, way: null },
-  );
+  assert.deepEqual(screen().mark(MIDDLE, [PANEL]), { x: 800, y: 494, way: null });
 });
 
 test("the seconds don't hop back at once when a panel goes", () => {
   const { mark } = screen(),
     sides: Sides = new WeakMap(),
-    kept = (taken: Box[]) =>
-      mark(
-        [
-          [800, 450],
-          [900, 450],
-        ],
-        taken,
-        sides,
-      )!.y;
+    kept = (taken: Box[]) => mark(MIDDLE, taken, sides)!.y;
   assert.deepEqual([kept([]), kept([PANEL]), kept([])], [406, 494, 494]);
 });
 
@@ -227,16 +206,8 @@ test('two rocks under the clock have their seconds clear of each other', () => {
 });
 
 test('the seconds stand on what fills the window rather than nowhere', () => {
-  assert.deepEqual(
-    screen().mark(
-      [
-        [800, 450],
-        [900, 450],
-      ],
-      [{ left: 0, top: 0, width: 1600, height: 900 }],
-    ),
-    { x: 800, y: 406, way: null },
-  );
+  const window: Box = { left: 0, top: 0, width: 1600, height: 900 };
+  assert.deepEqual(screen().mark(MIDDLE, [window]), { x: 800, y: 406, way: null });
 });
 
 test('the seconds stay inside the window at its corner', () => {
@@ -257,6 +228,6 @@ for (const [where, to, taken] of [
   test(`when only the middle of a path is in view and it ends ${where}, the seconds stand on it with an arrow`, () => {
     const spot = screen().mark(line(to), [...taken]);
     assert.ok(spot && spot.y > 26 && spot.y < 70, `${spot?.y}`);
-    assert.ok(Math.abs(spot.way! - Math.PI / 2) < 0.01);
+    near(spot.way!, Math.PI / 2, 0.01);
   });
 }

@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { EDGE_GAP, placePointers, type Pointer } from '../../../../src/ui/kit/edge-pointers.ts';
 import { fromDegrees } from '../../../../src/maths/angles.ts';
 import type { Box } from '../../../../src/browser/element.ts';
+import { near } from '../../../support/helpers.ts';
 
 const box = (left: number, top: number, width: number, height: number): Box => ({ left, top, width, height });
 const label = (x: number, y: number, width = 100, height = 20): Pointer => ({ way: { x, y }, width, height });
@@ -45,6 +46,35 @@ for (const [where, bars, y] of [
 ] as const)
   test(`a pointer goes ${where}`, () => assert.deepEqual(place([label(0, 5)], [...bars]), [[800, y]]));
 
+/** How far apart a pointer of this size at (x, y) is from a box: below 0 if they overlap. */
+const gapTo = (x: number, y: number, { width, height }: { width: number; height: number }, b: Box) =>
+  Math.max(
+    Math.abs(x - b.left - b.width / 2) - (width + b.width) / 2,
+    Math.abs(y - b.top - b.height / 2) - (height + b.height) / 2,
+  );
+/** How far a pointer of this size at (x, y) is from the nearest edge of the window. */
+const gapToEdge = (x: number, y: number, size: { width: number; height: number }, window: typeof WINDOW) =>
+  Math.min(
+    x - size.width / 2,
+    window.width - x - size.width / 2,
+    y - size.height / 2,
+    window.height - y - size.height / 2,
+  );
+
+/** A pointer to far off this way (degrees), placed in a window with these things on it. */
+function assertWellPlaced(turn: number, size: { width: number; height: number }, window: typeof WINDOW, taken: Box[]) {
+  const a = fromDegrees(turn),
+    way = { x: 2000 * Math.cos(a), y: 2000 * Math.sin(a) };
+  const [{ x, y }] = placePointers([{ way, ...size }], window, taken),
+    when = `${turn} degrees, ${size.width} wide, at ${window.width} x ${window.height}: ${x}, ${y}`;
+  const edge = gapToEdge(x, y, size, window),
+    nearest = Math.min(...taken.map((b) => gapTo(x, y, size, b)));
+  assert.ok(edge > EDGE_GAP - 0.01, when);
+  assert.ok(nearest > 3.99, when);
+  assert.ok(edge < EDGE_GAP + 0.01 || nearest < 4.01, when);
+  near((x - window.width / 2) * way.y, (y - window.height / 2) * way.x, 1, when);
+}
+
 test('all the way round, on big and small windows, a pointer lies over nothing, is all on the screen, and is at the edge or up against something', () => {
   for (const [window, taken] of [
     [{ width: 1400, height: 900 }, [box(10, 10, 260, 150), box(1130, 10, 260, 150), box(1290, 856, 98, 32)]],
@@ -66,28 +96,7 @@ test('all the way round, on big and small windows, a pointer lies over nothing, 
       [36, 22],
       [200, 22],
     ])
-      for (let turn = 0; turn < 360; turn += 0.5) {
-        const a = fromDegrees(turn),
-          way = { x: 2000 * Math.cos(a), y: 2000 * Math.sin(a) };
-        const [{ x, y }] = placePointers([{ way, width, height }], window, [...taken]),
-          when = `${turn} degrees, ${width} wide, at ${window.width} x ${window.height}: ${x}, ${y}`;
-        const gapTo = (b: Box) =>
-          Math.max(
-            Math.abs(x - b.left - b.width / 2) - (width + b.width) / 2,
-            Math.abs(y - b.top - b.height / 2) - (height + b.height) / 2,
-          );
-        const gapToEdge = Math.min(
-          x - width / 2,
-          window.width - x - width / 2,
-          y - height / 2,
-          window.height - y - height / 2,
-        );
-        assert.ok(gapToEdge > EDGE_GAP - 0.01, when);
-        const nearest = Math.min(...taken.map(gapTo));
-        assert.ok(nearest > 3.99, when);
-        assert.ok(gapToEdge < EDGE_GAP + 0.01 || nearest < 4.01, when);
-        assert.ok(Math.abs((x - window.width / 2) * way.y - (y - window.height / 2) * way.x) < 1, when);
-      }
+      for (let turn = 0; turn < 360; turn += 0.5) assertWellPlaced(turn, { width, height }, window, [...taken]);
 });
 
 const ys = (pointers: Pointer[], taken: Box[] = []) => place(pointers, taken).map(([, y]) => y);

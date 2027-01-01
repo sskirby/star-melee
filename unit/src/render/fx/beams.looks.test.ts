@@ -3,28 +3,19 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { buildProjectile } from '../../../../src/render/models/props.ts';
-import { HeldBeam, instantBeam, type FxHost } from '../../../../src/render/fx/beams.ts';
+import { HeldBeam, instantBeam } from '../../../../src/render/fx/beams.ts';
+import { standInHost } from './fakes/host.ts';
 import { loadConfig } from '../../../../src/config/config.ts';
-import { readJson } from '../../../support/helpers.ts';
+import { near, readJson } from '../../../support/helpers.ts';
 import { World } from '../../../../src/sim/sim.ts';
 import { BEAM_GLOW } from '../../../../src/sim/beam-shape.ts';
 import { radians } from '../../../../src/maths/angles.ts';
 import type { ChannelAbility } from '../../../../src/config/types.ts';
 
-/** Nothing has a hull here. */
-const toHull: FxHost['toHull'] = (_on, _x, _y, _angle, length) => length;
-
 test('a look named like something every object has is drawn as any other unknown one', () => {
   const { game, ships } = loadConfig(readJson);
   const { arena } = new World(game, [ships[0], ships[1]], { seed: 1 });
-  const host: FxHost = {
-    root: new THREE.Object3D(),
-    sprite: new THREE.Texture(),
-    rng: () => 0.5,
-    particles: () => {},
-    arena,
-    toHull,
-  };
+  const host = standInHost({ arena });
   const color = '#ff0000';
   const held = (look: string) => {
     const b = new HeldBeam(host);
@@ -41,14 +32,7 @@ test('a look named like something every object has is drawn as any other unknown
 });
 
 test("a beam flashes where a gun fires it, a ship's or not, but not where it only arcs on", () => {
-  const host: FxHost = {
-    root: new THREE.Object3D(),
-    sprite: new THREE.Texture(),
-    rng: () => 0.5,
-    particles: () => {},
-    arena: null as never,
-    toHull,
-  };
+  const host = standInHost();
   const flares = (more: object) => {
     host.root.clear();
     instantBeam(host, {
@@ -79,16 +63,15 @@ function heldPhaser() {
   const w = new World(game, [ships.find((s) => s.id === 'concord_explorer')!, ships[0]], { seed: 1 }),
     [s] = w.ships;
   const at = { sparks: { x: 0, y: 0 }, further: 0 };
-  const beam = new HeldBeam({
-    root: new THREE.Object3D(),
-    sprite: new THREE.Texture(),
-    rng: () => 0.5,
-    particles: (x, y) => {
-      at.sparks = { x, y };
-    },
-    arena: w.arena,
-    toHull: (on, _x, _y, _angle, length) => length + (on === 5 ? 30 : on === 6 ? at.further : 0),
-  });
+  const beam = new HeldBeam(
+    standInHost({
+      particles: (x, y) => {
+        at.sparks = { x, y };
+      },
+      arena: w.arena,
+      toHull: (on, _x, _y, _angle, length) => length + (on === 5 ? 30 : on === 6 ? at.further : 0),
+    }),
+  );
   const ab = s.cfg.primary as ChannelAbility;
   Object.assign(s, { x: 100, y: 50, angle: radians(1), channel: ab, channelAim: radians(0.15), channelLength: 200 });
   const draw = (seconds = 1 / 60) => beam.update(s, 1, seconds);
@@ -106,14 +89,14 @@ function bouncedPhaser() {
 
 test('a held beam is drawn out of the hull along its aim', () => {
   const { s, beam } = heldPhaser();
-  assert.ok(Math.abs(beam.group.rotation.z - 1.15) < 1e-9);
-  assert.ok(Math.abs(beam.group.position.x - (100 + Math.cos(1.15) * s.r)) < 1e-9);
+  near(beam.group.rotation.z, 1.15, 1e-9);
+  near(beam.group.position.x, 100 + Math.cos(1.15) * s.r, 1e-9);
 });
 
 test('a held beam is drawn as wide as its look', () => {
   const { ab, beam } = heldPhaser();
   beam.geo.computeBoundingBox();
-  assert.ok(Math.abs(beam.geo.boundingBox!.max.y - ab.width * BEAM_GLOW.phaser) < 1e-3);
+  near(beam.geo.boundingBox!.max.y, ab.width * BEAM_GLOW.phaser, 1e-3);
 });
 
 test('a bounced beam goes on from its corner', () => {
@@ -133,16 +116,23 @@ test('a bounced beam sparks where it ends', () => {
   assert.ok(Math.hypot(at.sparks.x - tip.x, at.sparks.y - tip.y) < 1e-6);
 });
 
-test('a bounced beam turns sharply at its corner, and is as wide after it', () => {
-  const { ab, beam } = bouncedPhaser(),
-    at = beam.geo.attributes.position;
-  const middle = (i: number) => [(at.getX(2 * i) + at.getX(2 * i + 1)) / 2, (at.getY(2 * i) + at.getY(2 * i + 1)) / 2];
-  assert.ok(
-    Math.hypot(middle(15)[0] - 200, middle(15)[1]) < 1e-3 && Math.hypot(middle(16)[0] - 200, middle(16)[1]) < 1e-3,
-  );
-  assert.ok(
-    Math.abs(Math.hypot(at.getX(33) - at.getX(32), at.getY(33) - at.getY(32)) - 2 * ab.width * BEAM_GLOW.phaser) < 1e-3,
-  );
+/** The drawn beam is a strip of pairs of corners. This is how far the middle of pair `i` is from its corner, 200 along. */
+function fromTheCorner(at: Corners, i: number) {
+  return Math.hypot((at.getX(2 * i) + at.getX(2 * i + 1)) / 2 - 200, (at.getY(2 * i) + at.getY(2 * i + 1)) / 2);
+}
+/** How wide the strip is at pair `i`. */
+const widthAt = (at: Corners, i: number) =>
+  Math.hypot(at.getX(2 * i + 1) - at.getX(2 * i), at.getY(2 * i + 1) - at.getY(2 * i));
+type Corners = THREE.BufferGeometry['attributes'][string];
+
+test('a bounced beam turns sharply at its corner', () => {
+  const at = bouncedPhaser().beam.geo.attributes.position;
+  assert.ok(fromTheCorner(at, 15) < 1e-3 && fromTheCorner(at, 16) < 1e-3);
+});
+
+test('a bounced beam is as wide after its corner', () => {
+  const { ab, beam } = bouncedPhaser();
+  near(widthAt(beam.geo.attributes.position, 16), 2 * ab.width * BEAM_GLOW.phaser, 1e-3, 'wide');
 });
 
 test('a beam that does no damage has no corner, whatever the last beam left', () => {
@@ -194,7 +184,7 @@ test("a beam's end glides after a hull that changes shape", () => {
   draw();
   assert.ok(beam.tip.position.x > 200 && beam.tip.position.x < 205, `${beam.tip.position.x}`);
   draw(1);
-  assert.ok(Math.abs(beam.tip.position.x - 210) < 0.01);
+  near(beam.tip.position.x, 210, 0.01);
 });
 
 test('a beam that no longer bounces has no corner', () => {

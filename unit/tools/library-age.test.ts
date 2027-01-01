@@ -59,41 +59,45 @@ test('an exemption only counts in the pull request that adds it', () => {
   assert.deepEqual(rulesFor(undefined, one), { days: 7, exempt: ['vite'] });
 });
 
+/** A lockfile's entry for vite, with this changed. */
+const vite = (changed: object = {}) => ({ version: '1.0.0', resolved: lib('vite', '1.0.0').resolved, ...changed });
+
 test('a changed lockfile is checked for what is new in it, the libraries of libraries too', () => {
-  const { resolved } = lib('vite', '1.0.0');
-  const before = lock({ 'node_modules/vite': { version: '1.0.0', resolved } });
+  const before = lock({ 'node_modules/vite': vite() });
   const after = lock({
-    'node_modules/vite': { version: '1.0.0', resolved },
+    'node_modules/vite': vite(),
     'node_modules/vite/node_modules/@a/deep': lib('@a/deep', '2.0.0'),
     'node_modules/other/node_modules/@a/deep': lib('@a/deep', '2.0.0'), // (the same one twice)
     'node_modules/alias': { ...lib('real', '3.0.0') },
   });
   assert.deepEqual(added(before, after), [lib('@a/deep', '2.0.0'), lib('real', '3.0.0')]);
   assert.equal(added(undefined, after).length, 3, 'a new lockfile');
-  assert.equal(
-    added(before, lock({ 'node_modules/vite': { version: '1.0.0', resolved: 'https://example.com/vite.tgz' } })).length,
-    1,
-    'the same version from elsewhere',
-  );
-  assert.equal(
-    added(before, lock({ 'node_modules/vite': { version: '1.0.0', resolved, integrity: 'sha512-other' } })).length,
-    1,
-    'other contents',
-  );
 });
 
+test('a version that now comes from elsewhere, or with other contents, is new', () => {
+  const before = lock({ 'node_modules/vite': vite() }),
+    now = (changed: object) => added(before, lock({ 'node_modules/vite': vite(changed) }));
+  assert.equal(now({ resolved: 'https://example.com/vite.tgz' }).length, 1, 'the same version from elsewhere');
+  assert.equal(now({ integrity: 'sha512-other' }).length, 1, 'other contents');
+});
+
+/** A library that comes inside another package's file. */
+const inside = () =>
+  added(undefined, lock({ 'node_modules/a/node_modules/@b/b': { version: '1.0.0', inBundle: true } }))[0];
+const LONG_AGO = '2020-01-01T00:00:00Z';
+
 test("what comes inside another package's file has no address, and is as old as npm says, as npm may download it after all", () => {
-  const [inside] = added(undefined, lock({ 'node_modules/a/node_modules/@b/b': { version: '1.0.0', inBundle: true } }));
-  assert.equal(problem(inside, { '1.0.0': '2020-01-01T00:00:00Z' }, week, NOW), undefined);
-  const tooNew = problem(inside, { '1.0.0': '2026-12-24T00:00:00Z' }, week, NOW)!;
+  const bundled = inside();
+  assert.equal(problem(bundled, { '1.0.0': LONG_AGO }, week, NOW), undefined);
+  const tooNew = problem(bundled, { '1.0.0': '2026-12-24T00:00:00Z' }, week, NOW)!;
   assert.ok(tooNew.includes('@b/b 1.0.0 is less than 7 days old'), tooNew);
-  assert.ok(
-    problem({ ...inside, resolved: 'https://example.com/b.tgz' }, { '1.0.0': '2020-01-01T00:00:00Z' }, week, NOW),
-  );
-  // npm would go to these addresses.
+  assert.ok(problem({ ...bundled, resolved: 'https://example.com/b.tgz' }, { '1.0.0': LONG_AGO }, week, NOW));
+});
+
+test('a name or a version that npm would take for an address is refused', () => {
   for (const odd of [{ name: 'b@https://example.com/b.tgz?' }, { version: 'https://example.com/b.tgz' }]) {
-    const sent = { ...inside, ...odd };
-    assert.match(problem(sent, { [sent.version]: '2020-01-01T00:00:00Z' }, week, NOW)!, /isn't a name and a version/);
+    const sent = { ...inside(), ...odd };
+    assert.match(problem(sent, { [sent.version]: LONG_AGO }, week, NOW)!, /isn't a name and a version/);
   }
 });
 
@@ -107,44 +111,37 @@ test('a version waits until it is a week old, unless its package is exempt', () 
 });
 
 test('a library from anywhere but its own place on npm, or gone from it, is refused, exempt or not', () => {
-  const published = { '1.0.0': '2020-01-01T00:00:00Z' },
+  const published = { '1.0.0': LONG_AGO },
     exempt = { days: 7, exempt: ['vite'] };
-  assert.match(
-    problem({ ...lib('vite', '1.0.0'), resolved: 'https://example.com/vite-1.0.0.tgz' }, published, exempt, NOW)!,
-    /example\.com/,
-  );
-  assert.match(
-    problem({ ...lib('vite', '1.0.0'), resolved: lib('vite', '1.0.1').resolved }, published, exempt, NOW)!,
-    /vite-1\.0\.1/,
-    "another version's file",
-  );
-  assert.match(
-    problem({ ...lib('vite', '1.0.0'), resolved: lib('evil', '1.0.0').resolved }, published, exempt, NOW)!,
-    /evil/,
-  );
-  assert.ok(problem({ ...lib('vite', '1.0.0'), resolved: '' }, published, exempt, NOW));
+  /** What is wrong with an exempt vite that is said to come from there. */
+  const from = (resolved: string) => problem({ ...lib('vite', '1.0.0'), resolved }, published, exempt, NOW);
+  assert.match(from('https://example.com/vite-1.0.0.tgz')!, /example\.com/);
+  assert.match(from(lib('vite', '1.0.1').resolved)!, /vite-1\.0\.1/, "another version's file");
+  assert.match(from(lib('evil', '1.0.0').resolved)!, /evil/);
+  assert.ok(from(''));
   assert.match(problem(lib('vite', '9.9.9'), published, exempt, NOW)!, /isn't on npm/);
 });
 
-test("a folder is checked with the exemptions of this pull request alone, and an npm that doesn't answer fails it", async () => {
-  const young = async () => ({ '1.0.0': '2026-12-25T00:00:00Z' }),
-    plain = 'min-release-age=7\n',
+/** An npm where every package was published today. */
+const young = async () => ({ '1.0.0': '2026-12-25T00:00:00Z' });
+
+test('a folder is checked with the exemptions of this pull request alone', async () => {
+  const plain = 'min-release-age=7\n',
     exempt = `${plain}min-release-age-exclude[]=vite\n`;
   const lockfile = lock({ 'node_modules/vite': lib('vite', '1.0.0') }),
     after = { lockfile, npmrc: exempt };
   assert.deepEqual((await check({ npmrc: plain }, after, young, NOW)).problems, []);
   assert.equal((await check({ npmrc: exempt }, after, young, NOW)).problems.length, 1);
   assert.deepEqual((await check({ lockfile, npmrc: exempt }, after, young, NOW)).problems, [], 'nothing new');
+});
+
+test("an npm that doesn't answer about a package fails the check, which goes on with the others", async () => {
   const two = {
     lockfile: lock({ 'node_modules/vite': lib('vite', '1.0.0'), 'node_modules/three': lib('three', '1.0.0') }),
-    npmrc: plain,
+    npmrc: 'min-release-age=7\n',
   };
-  const { problems } = await check(
-    {},
-    two,
-    async (name) => (name === 'vite' ? Promise.reject(new Error('HTTP 503')) : young()),
-    NOW,
-  );
+  const npm = async (name: string) => (name === 'vite' ? Promise.reject(new Error('HTTP 503')) : young());
+  const { problems } = await check({}, two, npm, NOW);
   assert.match(problems[0], /vite 1\.0\.0 .*HTTP 503/);
   assert.match(problems[1], /three 1\.0\.0 is less than/);
 });

@@ -3,7 +3,8 @@ import '../../support/chance.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { brief, report } from '../../../pilots/authors/brief.ts';
-import { once, assertInOrder } from '../authors.ts';
+import { assertInOrder } from '../authors.ts';
+import { once } from '../../support/once.ts';
 import { PRACTICE_SHIPS, RATED_SHIPS, type Result } from '../../../pilots/bouts.ts';
 
 const theBrief = once(brief);

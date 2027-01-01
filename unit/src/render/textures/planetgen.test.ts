@@ -50,17 +50,47 @@ test("each pixel of a planet's pictures is made for the direction the GPU looks 
     }
 });
 
+/**
+ * How much each picture of a planet changes from one pixel to the next, added up: within a face and over its right and
+ * bottom edges (the two numbers of each), and how many pixels were compared of each kind.
+ */
+function stepsOver(faces: PlanetPixels[]) {
+  const steps = { surface: [0, 0], relief: [0, 0], clouds: [0, 0] },
+    counts = [0, 0];
+  for (let f = 0; f < faces.length; f++)
+    for (let j = 0; j < SIZE; j++)
+      for (let i = 0; i < SIZE; i++)
+        for (const [ni, nj] of [
+          [i + 1, j],
+          [i, j + 1],
+        ]) {
+          const n = lookedUp(faceDirection(f, SIZE, ni, nj, [0, 0, 0]), SIZE),
+            over = n.face === f ? 0 : 1;
+          counts[over]++;
+          for (const layer of ['surface', 'relief', 'clouds'] as const) {
+            const wide = layer === 'clouds' ? 1 : 4,
+              a = faces[f][layer]!,
+              b = faces[n.face][layer]!;
+            for (let k = 0; k < Math.min(wide, 3); k++)
+              steps[layer][over] += Math.abs(a[(j * SIZE + i) * wide + k] - b[(n.j * SIZE + n.i) * wide + k]);
+          }
+        }
+  return { steps, counts };
+}
+
 for (const look of LOOKS) {
-  test(`a ${look} planet is the same every time, faces outwards, and has no seams`, () => {
-    const spec = { look, colors: COLORS, clouds: 0.6 },
-      faces = whole(spec);
-    assert.deepEqual(planetPixels(spec, 7, 3, SIZE), faces[3]);
-    assert.notDeepEqual(planetPixels(spec, 8, 3, SIZE).surface, faces[3].surface, 'another seed is another world');
-    // How much each picture changes from one pixel to the next: within a face, and over its right and bottom edges.
-    const steps = { surface: [0, 0], relief: [0, 0], clouds: [0, 0] },
-      counts = [0, 0];
+  const spec = { look, colors: COLORS, clouds: 0.6 };
+  let painted: PlanetPixels[] | undefined;
+  const made = () => (painted ??= whole(spec));
+
+  test(`a ${look} planet is the same every time, and another seed is another world`, () => {
+    assert.deepEqual(planetPixels(spec, 7, 3, SIZE), made()[3]);
+    assert.notDeepEqual(planetPixels(spec, 8, 3, SIZE).surface, made()[3].surface);
+  });
+
+  test(`the ground of a ${look} planet faces outwards, with slopes on it`, () => {
     let hilly = 0;
-    faces.forEach(({ relief }, f) => {
+    made().forEach(({ relief }, f) => {
       for (let j = 0; j < SIZE; j++)
         for (let i = 0; i < SIZE; i++) {
           const px = (j * SIZE + i) * 4,
@@ -68,24 +98,13 @@ for (const look of LOOKS) {
           const out = d.reduce((sum, x, k) => sum + x * (relief[px + k] / 127.5 - 1), 0);
           assert.ok(out > 0.2, `the ground at face ${f} (${i}, ${j}) faces ${out} outwards`);
           if (out < 0.995) hilly++;
-          for (const [ni, nj] of [
-            [i + 1, j],
-            [i, j + 1],
-          ]) {
-            const n = lookedUp(faceDirection(f, SIZE, ni, nj, [0, 0, 0]), SIZE),
-              over = n.face === f ? 0 : 1;
-            counts[over]++;
-            for (const layer of ['surface', 'relief', 'clouds'] as const) {
-              const wide = layer === 'clouds' ? 1 : 4,
-                a = faces[f][layer]!,
-                b = faces[n.face][layer]!;
-              for (let k = 0; k < Math.min(wide, 3); k++)
-                steps[layer][over] += Math.abs(a[(j * SIZE + i) * wide + k] - b[(n.j * SIZE + n.i) * wide + k]);
-            }
-          }
         }
     });
     assert.ok(hilly > (look === 'gas' ? 0.005 : 0.03) * 6 * SIZE * SIZE, `slopes on ${hilly} pixels`);
+  });
+
+  test(`a ${look} planet has no seams`, () => {
+    const { steps, counts } = stepsOver(made());
     for (const [layer, [inside, across]] of Object.entries(steps)) {
       assert.ok(
         across / counts[1] < (inside / counts[0]) * 1.5,
@@ -126,18 +145,33 @@ test('no city stands in the sea', () => {
     for (let i = 3; i < f.surface.length; i += 4) assert.ok(f.surface[i] < 128 || f.relief[i] === 0);
 });
 
-test('a gas giant has a great spot, in the north and turned to the eye at the start, and belts of its odd colours', () => {
-  const plain = ['#808080', '#a0a0a0', '#606060', '#c0c0c0'],
-    EYE = 4; // (the face towards the eye)
-  // How many pixels are clearly more of one channel than of another.
-  const tinted = ({ surface }: PlanetPixels, more: number, less: number) => {
-    let n = 0;
-    for (let i = 0; i < surface.length; i += 4) if (surface[i + more] > surface[i + less] + 60) n++;
-    return n / (SIZE * SIZE);
-  };
-  for (const seed of [1, 7, 20, 31, 44]) {
-    const red = whole({ look: 'gas', colors: [...plain, '#ff0000', '#909090', '#707070'] }, seed),
-      spotted = red.map((f) => tinted(f, 0, 2));
+const PLAIN = ['#808080', '#a0a0a0', '#606060', '#c0c0c0'],
+  EYE = 4; // (the face towards the eye)
+const SEEDS = [1, 7, 20, 31, 44];
+/** A gas giant whose spot is red. */
+const redSpotted = (seed: number) => whole({ look: 'gas', colors: [...PLAIN, '#ff0000', '#909090', '#707070'] }, seed);
+/** How much of a face is clearly more of one channel than of another. */
+function tinted({ surface }: PlanetPixels, more: number, less: number): number {
+  let n = 0;
+  for (let i = 0; i < surface.length; i += 4) if (surface[i + more] > surface[i + less] + 60) n++;
+  return n / (SIZE * SIZE);
+}
+/** How many red pixels a face has north and south of its middle. */
+function redNorthAndSouth({ surface }: PlanetPixels) {
+  let north = 0,
+    south = 0;
+  surface.forEach((r, i, px) => {
+    if (i % 4 === 0 && r > px[i + 2] + 60) {
+      if (i < px.length / 2) north++;
+      else south++;
+    }
+  });
+  return { north, south };
+}
+
+test('a gas giant has a great spot, turned to the eye at the start', () => {
+  for (const seed of SEEDS) {
+    const spotted = redSpotted(seed).map((f) => tinted(f, 0, 2));
     assert.ok(
       spotted[EYE] > 0.03 && spotted[EYE] < 0.25,
       `seed ${seed}: a red spot on ${spotted[EYE]} of the near side`,
@@ -146,17 +180,20 @@ test('a gas giant has a great spot, in the north and turned to the eye at the st
       Math.max(spotted[1], spotted[2], spotted[3], spotted[5]) < 0.01,
       `seed ${seed}: and nowhere else, ${spotted}`,
     );
-    // North is up: the spot stays clear of the rings, which cross the south.
-    let north = 0,
-      south = 0;
-    red[EYE].surface.forEach((r, i, px) => {
-      if (i % 4 === 0 && r > px[i + 2] + 60) {
-        if (i < px.length / 2) north++;
-        else south++;
-      }
-    });
+  }
+});
+
+// North is up: the spot stays clear of the rings, which cross the south.
+test("a gas giant's great spot is in the north", () => {
+  for (const seed of SEEDS) {
+    const { north, south } = redNorthAndSouth(redSpotted(seed)[EYE]);
     assert.ok(north > south * 4, `seed ${seed}: ${north} pixels of the spot north of the equator, ${south} south`);
-    const belts = whole({ look: 'gas', colors: [...plain, '#808080', '#ffff00', '#0000ff'] }, seed);
+  }
+});
+
+test('a gas giant has belts of its odd colours', () => {
+  for (const seed of SEEDS) {
+    const belts = whole({ look: 'gas', colors: [...PLAIN, '#808080', '#ffff00', '#0000ff'] }, seed);
     const share = (more: number, less: number) =>
       belts.reduce((sum, f) => sum + tinted(f, more, less), 0) / PLANET_FACES;
     assert.ok(
@@ -166,18 +203,26 @@ test('a gas giant has a great spot, in the north and turned to the eye at the st
   }
 });
 
-test('clouds come with the setting: none at 0, more the higher it is', () => {
-  const cover = (clouds: number) =>
-    whole({ look: 'terran', colors: COLORS, clouds })
-      .map((f) => f.clouds!.reduce((a, b) => a + b, 0))
-      .reduce((a, b) => a + b, 0);
+/** How much cloud there is on a whole planet with this setting. */
+const cover = (clouds: number) =>
+  whole({ look: 'terran', colors: COLORS, clouds })
+    .map((f) => f.clouds!.reduce((a, b) => a + b, 0))
+    .reduce((a, b) => a + b, 0);
+
+test('there are no clouds at a setting of 0', () => {
   assert.equal(planetPixels({ look: 'terran', clouds: 0 }, 7, 0, 8).clouds, null);
+});
+
+test('there are more clouds the higher the setting', () => {
   const [few, some, many] = [0.2, 0.5, 0.9].map(cover);
   assert.ok(few * 1.5 < some && some * 1.3 < many, `${few}, ${some}, ${many}`);
 });
 
-test('a mod can leave everything out or name a look that does not exist', () => {
+test('a mod can name a look that does not exist', () => {
   assert.deepEqual(whole({ look: 'constructor' }), whole({}));
+});
+
+test('a mod can leave out all but one colour', () => {
   assert.equal(planetPixels({ look: 'ice', colors: ['#334455'] }, 7, 0, 8).surface.length, 8 * 8 * 4);
 });
 
@@ -199,23 +244,26 @@ test('no planet shader squares with pow, which is undefined below 0 and black on
   assert.doesNotMatch(source, /pow\([^;]*, 2\.0\)/);
 });
 
-test('rings come as often as the type says, and change nothing else about a match', () => {
-  const { game } = loadConfig(readJson),
-    types = game.variety!.centralBodyTypes!;
-  const rolled = (rings: number | undefined) => {
-    game.variety!.centralBodyTypes = types.map((t) => ({ ...t, rings }));
-    return Array.from({ length: 200 }, (_, seed) => rollTheme(game, seed));
-  };
-  const count = (themes: ReturnType<typeof rolled>) => themes.filter((t) => t.centralBody.rings).length;
-  const never = rolled(undefined),
-    half = rolled(0.5),
-    always = rolled(1);
-  assert.equal(count(never), 0);
-  assert.equal(count(always), 200);
-  assert.ok(count(half) > 70 && count(half) < 130, `${count(half)} of 200`);
-  const plain = (themes: ReturnType<typeof rolled>) =>
-    themes.map((t) => ({ ...t, centralBody: { ...t.centralBody, rings: false } }));
-  assert.deepEqual(plain(always), plain(never));
+/** The matches of 200 seeds where every type of central body has rings this often. */
+function rolled(rings: number | undefined) {
+  const { game } = loadConfig(readJson);
+  game.variety!.centralBodyTypes = game.variety!.centralBodyTypes!.map((t) => ({ ...t, rings }));
+  return Array.from({ length: 200 }, (_, seed) => rollTheme(game, seed));
+}
+const ringed = (themes: ReturnType<typeof rolled>) => themes.filter((t) => t.centralBody.rings).length;
+const withoutRings = (themes: ReturnType<typeof rolled>) =>
+  themes.map((t) => ({ ...t, centralBody: { ...t.centralBody, rings: false } }));
+
+test('rings come as often as the type says', () => {
+  assert.equal(ringed(rolled(undefined)), 0);
+  assert.equal(ringed(rolled(1)), 200);
+  const half = ringed(rolled(0.5));
+  assert.ok(half > 70 && half < 130, `${half} of 200`);
+});
+
+test('rings change nothing else about a match', () => {
+  const never = rolled(undefined);
+  assert.deepEqual(withoutRings(rolled(1)), withoutRings(never));
   // What is rolled after the rings is what it was before there were any.
   assert.deepEqual(
     never.slice(0, 4).map((t) => t.background.seed),

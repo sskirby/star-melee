@@ -8,12 +8,6 @@ import { CONTESTANTS } from '../../pilots/authors/contestants.ts';
 import type { Answer } from '../../pilots/authors/models.ts';
 import type { Limits } from '../../pilots/pool.ts';
 
-/** Makes a thing when it is first asked for, and then gives the same one: for tests that look at one slow run. */
-export function once<T>(make: () => Promise<T>): () => Promise<T> {
-  let made: Promise<T> | undefined;
-  return () => (made ??= make());
-}
-
 /** Checks that `text` has these words, in this order. */
 export function assertInOrder(text: string, ...parts: string[]): void {
   let at = 0;

@@ -4,9 +4,11 @@ import assert from 'node:assert/strict';
 import { AIPilot } from '../../../src/ai/ai.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { goalOf } from '../../../src/sim/tug.ts';
-import { byId, calm } from '../sim/arena.ts';
+import { byId, calm, put } from '../sim/arena.ts';
+import type { Ship } from '../../../src/sim/entities.ts';
+import type { ShipConfig } from '../../../src/config/types.ts';
 import { ability, readJson } from '../../support/helpers.ts';
-import { fromDegrees, turned } from '../../../src/maths/angles.ts';
+import { fromDegrees, radians, turned } from '../../../src/maths/angles.ts';
 import { battle, towedByFoe } from '../sim/tug.set-up.ts';
 
 const loaded = loadConfig(readJson),
@@ -14,8 +16,8 @@ const loaded = loadConfig(readJson),
 const A = byId('iron_swarm'),
   B = byId('chrome_raider');
 
-// (One test for what ten whole fights show, as flying them takes seconds.)
-test('computers fetch the wreck and tow it home', () => {
+/** Ten fights of computers, each for up to 90 seconds: when the wreck was first hooked in each, and how often each side towed it home. */
+function tenFights() {
   const by = [0, 0],
     hooks: number[] = [];
   for (let seed = 1; seed <= 10; seed++) {
@@ -29,6 +31,12 @@ test('computers fetch the wreck and tow it home', () => {
     hooks.push(first);
     if (w.towedBy !== null) by[w.towedBy]++;
   }
+  return { hooks, by };
+}
+
+// (One test for what ten whole fights show, as flying them takes seconds.)
+test('computers fetch the wreck and tow it home', () => {
+  const { hooks, by } = tenFights();
   assert.ok(
     hooks.every((t) => t > 0 && t < 15),
     `${hooks}`,
@@ -50,10 +58,9 @@ for (const [ship, what, reach] of [
       holds = () => new AIPilot(w, a, 'normal').think().secondary;
     a.cfg = byId(ship);
     a.energy = a.cfg.energy.max;
-    for (const one of [a, c, d]) Object.assign(one, { vx: 0, vy: 0, angle: 0 });
-    w.arena.place(a, 0, 1100);
-    w.arena.place(c, reach, 1100);
-    w.arena.place(d, -reach - 50, 1100);
+    put(a, 0, 1100, { angle: radians(0) });
+    put(c, reach, 1100, { angle: radians(0) });
+    put(d, -reach - 50, 1100, { angle: radians(0) });
     assert.equal(holds(), true);
     w.arena.place(d, -reach + 50, 1100);
     assert.equal(holds(), false);
@@ -70,80 +77,99 @@ test("a computer doesn't fetch a wreck that an enemy tows", () => {
   assert.equal(new AIPilot(w, a, 'normal').wreckToFetch(), null);
 });
 
-test('a computer with the central body in the way tows the wreck round it, and not into it', () => {
-  for (const [cfg, up] of [
-    [A, 40],
-    [A, -40],
-    [B, 40],
-    [byId('starwing_brawler'), -40],
-  ] as const) {
-    const w = battle({
-        falls: true,
-        rules: calm,
-        teamFleets: [
-          [cfg, B],
-          [B, A],
-        ],
-      }),
-      [s] = w.ships,
-      pilot = new AIPilot(w, s, 'normal'),
-      body = w.centralBody;
-    const side = Math.sign(w.arena.dx(goalOf(w, 0)!, body));
-    w.arena.place(w.hulk, side * (body.r + 500), up);
-    Object.assign(w.hulk, { vx: 0, vy: 0 });
-    w.arena.place(s, w.hulk.x + side * 100, w.hulk.y);
-    Object.assign(s, { vx: 0, vy: 0 });
-    for (let i = 0; !w.over && i < 90 / w.dt; i++) w.step([pilot.update()]);
-    assert.equal(w.towedBy, 0, `${cfg.id}, ${up}`);
+/** Whether the wreck, which starts beyond the central body this far above its middle, is towed home by this ship's computer. */
+function towsHomeRound(cfg: ShipConfig, up: number): number | null {
+  const w = battle({
+      falls: true,
+      rules: calm,
+      teamFleets: [
+        [cfg, B],
+        [B, A],
+      ],
+    }),
+    [s] = w.ships,
+    pilot = new AIPilot(w, s, 'normal'),
+    body = w.centralBody;
+  const side = Math.sign(w.arena.dx(goalOf(w, 0)!, body));
+  put(w.hulk, side * (body.r + 500), up);
+  put(s, w.hulk.x + side * 100, w.hulk.y);
+  for (let i = 0; !w.over && i < 90 / w.dt; i++) w.step([pilot.update()]);
+  return w.towedBy;
+}
+
+for (const [cfg, up] of [
+  [A, 40],
+  [A, -40],
+  [B, 40],
+  [byId('starwing_brawler'), -40],
+] as const) {
+  const where = up > 0 ? 'above' : 'below';
+  test(`a computer ${cfg.name} tows the wreck round the central body from ${where} its middle, and not into it`, () => {
+    assert.equal(towsHomeRound(cfg, up), 0);
+  });
+}
+
+/** Flies the ships until somebody has the wreck home, or for so long: only `pilot`'s ship is flown. */
+function towAlone(w: ReturnType<typeof battle>, pilot: AIPilot, done: () => boolean) {
+  while (!done()) w.step(w.ships.map((one) => (one === pilot.ship ? pilot.update() : {})));
+}
+
+/** Which side the wreck counts for when a computer of `side` tows it from this far short of the others' gate, drifting so. */
+function towedPastTheirGate(side: number, y: number, [vx, vy]: [number, number]): number | null {
+  const w = battle({ rules: calm }),
+    s = w.ships[side * 2],
+    pilot = new AIPilot(w, s, 'normal'),
+    bad = goalOf(w, 1 - side)!,
+    out = Math.sign(w.arena.dx(w.centralBody, bad));
+  for (const one of w.ships) w.arena.place(one, 0, 1200);
+  w.arena.place(w.hulk, bad.x - out * 700, y);
+  w.arena.place(s, w.hulk.x - out * 90, y);
+  for (const one of [w.hulk, s]) Object.assign(one, { vx: out * vx, vy });
+  towAlone(w, pilot, () => w.over || w.time >= 90);
+  return w.towedBy;
+}
+
+const PAST_THEIR_GATE: [string, number, [number, number]][] = [
+  ['that is below the short way home', 150, [0, 0]],
+  ['that is above the short way home', -150, [0, 0]],
+  ['which the wreck drifts to from below', 650, [160, -190]],
+  ['which the wreck drifts to from above', -450, [130, 130]],
+];
+
+for (const side of [0, 1])
+  for (const [what, y, drift] of PAST_THEIR_GATE) {
+    test(`a computer of side ${side} doesn't tow the wreck through the gate of the others, ${what}`, () => {
+      assert.equal(towedPastTheirGate(side, y, drift), side);
+    });
   }
-});
 
-test("a computer doesn't tow the wreck through the gate of the others, also if that is on the short way home or the wreck drifts there", () => {
-  for (const side of [0, 1])
-    for (const [y, vx, vy] of [
-      [150, 0, 0],
-      [-150, 0, 0],
-      [650, 160, -190],
-      [-450, 130, 130],
-    ]) {
-      const w = battle({ rules: calm }),
-        i = side * 2,
-        s = w.ships[i],
-        pilot = new AIPilot(w, s, 'normal'),
-        bad = goalOf(w, 1 - side)!,
-        out = Math.sign(w.arena.dx(w.centralBody, bad));
-      for (const one of w.ships) w.arena.place(one, 0, 1200);
-      w.arena.place(w.hulk, bad.x - out * 700, y);
-      w.arena.place(s, w.hulk.x - out * 90, y);
-      for (const one of [w.hulk, s]) Object.assign(one, { vx: out * vx, vy });
-      while (!w.over && w.time < 90) w.step(w.ships.map((one) => (one === s ? pilot.update() : {})));
-      assert.equal(w.towedBy, side, `side ${side}, from ${y}`);
-    }
-});
+/** How long it takes a computer to tow the wreck home, from so far beside the gate of `side`, and at what speed away from the middle. */
+function secondsHome(side: number, [out, y]: [number, number], speed = 0): number {
+  const w = battle({ rules: calm }),
+    [s] = w.ships,
+    pilot = new AIPilot(w, s, 'normal'),
+    g = goalOf(w, side)!,
+    way = Math.sign(w.arena.dx(w.centralBody, g));
+  for (const one of w.ships) w.arena.place(one, 0, 1250);
+  w.arena.place(w.hulk, g.x + way * out, y);
+  w.arena.place(s, w.hulk.x + way * 90, y);
+  for (const one of [w.hulk, s]) Object.assign(one, { vx: way * speed, vy: 0 });
+  towAlone(w, pilot, () => w.towedBy !== null || w.time >= 60);
+  assert.equal(w.towedBy, 0);
+  return w.time;
+}
 
-test('a computer brings the wreck straight home: when it is nearly there at speed, and from close to the gate of the others', () => {
-  /** How long it takes, from so far beside one of the gates, and at what speed away from the middle. */
-  const time = (side: number, out: number, y: number, speed: number) => {
-    const w = battle({ rules: calm }),
-      [s] = w.ships,
-      pilot = new AIPilot(w, s, 'normal'),
-      g = goalOf(w, side)!,
-      way = Math.sign(w.arena.dx(w.centralBody, g));
-    for (const one of w.ships) w.arena.place(one, 0, 1250);
-    w.arena.place(w.hulk, g.x + way * out, y);
-    w.arena.place(s, w.hulk.x + way * 90, y);
-    for (const one of [w.hulk, s]) Object.assign(one, { vx: way * speed, vy: 0 });
-    while (w.towedBy === null && w.time < 60) w.step(w.ships.map((one) => (one === s ? pilot.update() : {})));
-    assert.equal(w.towedBy, 0);
-    return w.time;
-  };
+test('a computer brings the wreck straight home when it is nearly there at speed', () => {
   for (const [out, y, speed] of [
     [-700, 0, 300],
     [-900, 0, 200],
     [-600, 40, 250],
   ])
-    assert.ok(time(0, out, y, speed) < 6, `${out} at ${speed}`);
-  const times = [
+    assert.ok(secondsHome(0, [out, y], speed) < 6, `${out} at ${speed}`);
+});
+
+test('a computer brings the wreck straight home from close to the gate of the others', () => {
+  const beside: [number, number][] = [
     [-250, 0],
     [250, 0],
     [0, 250],
@@ -152,14 +178,16 @@ test('a computer brings the wreck straight home: when it is nearly there at spee
     [180, -180],
     [-180, 180],
     [-180, -180],
-  ].map(([out, y]) => time(1, out, y, 0));
+  ];
+  const times = beside.map((from) => secondsHome(1, from));
   assert.ok(
     times.every((t) => t < 25) && times.reduce((a, b) => a + b) / times.length < 12,
     times.map((t) => t.toFixed(1)).join(' '),
   );
 });
 
-test('a computer foresees that the wreck behind it pulls it down, and that it has less of a push', () => {
+/** A computer of ours on an orbit round the central body, with the wreck on its line on a like one, further out. */
+function towingOnAnOrbit() {
   const w = battle({ falls: true, rules: calm }),
     { hulk: h, centralBody: body, arena } = w,
     [s] = w.ships,
@@ -170,9 +198,18 @@ test('a computer foresees that the wreck behind it pulls it down, and that it ha
   Object.assign(s, { vx: 0, vy: circle, angle: 0 });
   h.by = s.id;
   Object.assign(h, { vx: 0, vy: circle });
+  return { s, h, pilot };
+}
+
+test('a computer foresees that the wreck behind it, on its way down, pulls it down', () => {
+  const { h, pilot } = towingOnAnOrbit();
   assert.ok(!pilot.fallsIn(), 'both on an orbit');
   h.vx = -500;
   assert.ok(pilot.fallsIn(), 'the wreck on its way down');
+});
+
+test('a computer foresees that it has less of a push with the wreck behind it', () => {
+  const { s, h, pilot } = towingOnAnOrbit();
   /** How fast it can come down and still get away with its engine, nose out. */
   const most = (tows: boolean) => {
     h.by = tows ? s.id : null;
@@ -185,15 +222,26 @@ test('a computer foresees that the wreck behind it pulls it down, and that it ha
   assert.ok(most(true) < most(false) - 10, `${most(true)} and ${most(false)}`);
 });
 
-test('the nearest computer of a side fetches the wreck, and meets it further on along its orbit', () => {
+/** The wreck is free, with one of ours 500 behind it on its orbit and the other 900 behind. */
+function nearAndFar() {
   const w = battle({ rules: calm }),
     { hulk: h } = w,
     [near, far] = w.ships;
   w.arena.place(near, h.x - Math.sign(h.vx) * 500, h.y);
   w.arena.place(far, h.x - Math.sign(h.vx) * 900, h.y);
-  const at = new AIPilot(w, near, 'normal').wreckToFetch()!;
-  assert.ok(w.arena.dx(h, at) * Math.sign(h.vx) > 50, 'where it will be');
-  assert.equal(new AIPilot(w, far, 'normal').wreckToFetch(), null);
+  const fetched = (s: Ship) => new AIPilot(w, s, 'normal').wreckToFetch();
+  return { w, h, near, far, fetched };
+}
+
+test('only the computer of a side that is nearest fetches the wreck', () => {
+  const { near, far, fetched } = nearAndFar();
+  assert.ok(fetched(near));
+  assert.equal(fetched(far), null);
+});
+
+test('a computer meets the wreck further on along its orbit', () => {
+  const { w, h, near, fetched } = nearAndFar();
+  assert.ok(w.arena.dx(h, fetched(near)!) * Math.sign(h.vx) > 50, 'where it will be');
 });
 
 /** The wreck is free. A person on our side is this far from it, at rest, and the computer is twice as far. */

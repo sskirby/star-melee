@@ -4,8 +4,9 @@ import { loadConfig } from '../../../src/config/config.ts';
 import { World } from '../../../src/sim/sim.ts';
 import { readJson } from '../../support/helpers.ts';
 import { earnsJoke } from '../../../src/replay/joke.ts';
-import { oneBody } from '../sim/arena.ts';
+import { oneBody, put } from '../sim/arena.ts';
 import { jokes } from './jokes.ts';
+import { aboutToCrash } from './replay.set-up.ts';
 
 const { game: config, ships } = loadConfig(readJson);
 const game = oneBody({ ...config, asteroids: { ...config.asteroids, count: [0, 0] as [number, number] } });
@@ -14,11 +15,7 @@ const game = oneBody({ ...config, asteroids: { ...config.asteroids, count: [0, 0
 function crash(share: number, cfg = game, seed = 1, ship = ships[0], speed = share * ship.maxSpeed) {
   const w = new World(cfg, [ship, ships[1]], { seed });
   const s = w.ships[0];
-  s.crew = 1;
-  s.x = w.centralBody.x - w.centralBody.r - s.r - 2;
-  s.y = w.centralBody.y;
-  s.vx = speed;
-  s.vy = 0;
+  aboutToCrash(w, s, speed);
   for (let i = 0; i < 30 && s.alive; i++) w.step([]);
   return w;
 }
@@ -37,12 +34,19 @@ test('the same world always gets the same line, so both online players read it',
   assert.deepEqual(jokes(crash(0.9, game, 7), game.jokes), jokes(crash(0.9, game, 7), game.jokes));
 });
 
-test('a slow crash, a survivor or a ship shot down gets no joke', () => {
+test('a slow crash gets no joke', () => {
   const slow = crash(0.3);
   assert.equal(slow.ships[0].alive, false);
   assert.deepEqual(jokes(slow, game.jokes), []);
+});
+
+test('a ship that is still flying gets no joke', () => {
   const w = new World(game, [ships[0], ships[1]], { seed: 1 });
   assert.deepEqual(jokes(w, game.jokes), []);
+});
+
+test('a ship shot down gets no joke', () => {
+  const w = new World(game, [ships[0], ships[1]], { seed: 1 });
   w.damageShip(w.ships[0], 999);
   assert.equal(w.ships[0].alive, false);
   assert.deepEqual(jokes(w, game.jokes), []);
@@ -62,10 +66,11 @@ test('jokes can be rewritten in config', () => {
   assert.deepEqual(jokes(w, { ...game.jokes, centralBody: ['{ship} hit {body} at {speed}'], topSpeedFraction: 0.1 }), [
     `${w.ships[0].cfg.name} hit ${w.theme.centralBody.name} at ${Math.round(w.ships[0].crashedInto!.speed)}`,
   ]);
-  assert.ok(
-    game.variety!.centralBodyTypes![0].names!.includes(w.theme.centralBody.name),
-    'the name comes from the rolled type',
-  );
+});
+
+test('the body that a joke names has a name of the type that was rolled', () => {
+  const w = crash(0.9);
+  assert.ok(game.variety!.centralBodyTypes![0].names!.includes(w.theme.centralBody.name), w.theme.centralBody.name);
 });
 
 test('a joke calls a ship named "The ..." so once', () => {
@@ -73,17 +78,19 @@ test('a joke calls a ship named "The ..." so once', () => {
   assert.deepEqual(jokes(w, { ...game.jokes, centralBody: ['The {ship} is flat'] }), ['The Kraken is flat']);
 });
 
-test('a fatal asteroid crash gets a joke too', () => {
+/** A ship down to one crew flies into a rock, far from the planet. */
+function crashIntoARock() {
   const w = new World(game, [ships[0], ships[1]], { seed: 1 });
   const s = w.ships[0];
-  s.crew = 1;
-  s.x = 600;
-  s.y = 0;
-  s.vx = 0.9 * s.cfg.maxSpeed;
-  s.vy = 0;
+  put(s, 600, 0, { crew: 1, vx: 0.9 * s.cfg.maxSpeed });
   w.spawnAsteroid({ x: 600 + s.r + 20, y: 0, vx: 0, vy: 0, r: 25 });
   w.step([]);
-  assert.equal(s.crashedInto?.what, 'asteroid');
+  return w;
+}
+
+test('a fatal asteroid crash gets a joke too', () => {
+  const w = crashIntoARock();
+  assert.equal(w.ships[0].crashedInto?.what, 'asteroid');
   assert.deepEqual(jokes(w, { ...game.jokes, asteroid: ['a rock'], centralBody: ['the planet'] }), ['a rock']);
 });
 

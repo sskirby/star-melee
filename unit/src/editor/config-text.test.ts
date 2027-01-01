@@ -22,14 +22,23 @@ test('a line can differ from the default, from what is saved, or both', () => {
   assert.deepEqual(kinds(marksOf(SHIP, { shipped: SHIP, saved: SHIP })), {});
 });
 
-test('lines that are gone are marked where they were, at the end too, and lines added say so', () => {
-  const marks = marksOf(SHIP.replace('  "mass": 6,\n', ''), { shipped: SHIP, saved: SHIP });
+/** The marks beside this text, where the default and what is saved are `SHIP`. */
+const against = (text: string) => marksOf(text, { shipped: SHIP, saved: SHIP });
+
+test('lines that are gone are marked where they were', () => {
+  const marks = against(SHIP.replace('  "mass": 6,\n', ''));
   assert.deepEqual(kinds(marks), { 2: 'gone unsaved' });
   assert.match(marks.get(2)!.tip, /^Removed from the default above this line:\n {2}"mass": 6,\n/);
-  const cut = marksOf('{\n  "crew": 12,', { shipped: SHIP, saved: SHIP });
+});
+
+test('lines that are gone from the end are marked after the last line', () => {
+  const cut = against('{\n  "crew": 12,');
   assert.deepEqual(kinds(cut), { 1: 'gone unsaved' });
   assert.match(cut.get(1)!.tip, /after this line/);
-  assert.match(marksOf(SHIP.replace('{', '{\n  "score": 1,'), { shipped: SHIP, saved: SHIP }).get(1)!.tip, /^Added/);
+});
+
+test('a line that was added says so', () => {
+  assert.match(against(SHIP.replace('{', '{\n  "score": 1,')).get(1)!.tip, /^Added/);
 });
 
 test("a ship of the player's own is new all through, with nothing to put back", () => {

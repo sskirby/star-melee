@@ -7,6 +7,7 @@ import { byId } from '../sim/arena.ts';
 import { ability } from '../../support/helpers.ts';
 import type { Skill } from '../../../src/config/types.ts';
 import { guarded } from '../sim/defenses.set-up.ts';
+import { EIGHT_WAYS, flyUntilFired } from './ai.set-up.ts';
 
 /** The computer's ship, a Nova Ascendant unless told otherwise, close to a platform, with the enemy far away. */
 function besideOne(skill: Skill = 'hard', ship = 'nova_ascendant') {
@@ -49,16 +50,18 @@ test("an Easy pilot that holds its fire still fires those lasers at an enemy's p
   assert.equal(pilot.update().primary, true);
 });
 
+/** Whether its shot hits a nimble ship whose pilot starts well out from the platform, its nose turned this way. */
+function hitStartingAt(angle: number): boolean {
+  const { w, s, t, p } = guarded(1500),
+    pilot = new AIPilot(w, s, 'hard');
+  Object.assign(t, { x: -1500 });
+  Object.assign(s, { x: p.x + 400, angle: radians(angle) });
+  flyUntilFired(w, pilot, p);
+  assert.ok(p.rest > 0, 'it fired');
+  return s.crew < s.cfg.crew;
+}
+
 test('a computer pilot in a nimble ship mostly gets out of its line', () => {
-  let hits = 0;
-  for (let k = 0; k < 8; k++) {
-    const { w, s, t, p } = guarded(1500),
-      pilot = new AIPilot(w, s, 'hard');
-    Object.assign(t, { x: -1500 });
-    Object.assign(s, { x: p.x + 400, angle: radians((k * Math.PI) / 4) });
-    while (p.rest === 0 && w.time < 10) w.step([pilot.update()]);
-    assert.ok(p.rest > 0, 'it fired');
-    if (s.crew < s.cfg.crew) hits++;
-  }
+  const hits = EIGHT_WAYS.filter(hitStartingAt).length;
   assert.ok(hits <= 3, `hit ${hits} times of 8`);
 });

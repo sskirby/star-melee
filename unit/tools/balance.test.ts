@@ -1,5 +1,5 @@
 // The balance version that the leaderboard shows (tools/balance.ts), counted in a repository made for it.
-import { after, test } from 'node:test';
+import { after, test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -233,29 +233,38 @@ test('without the whole history there is no version, rather than a wrong one', (
   assert.equal(balanceOf(root, 'HEAD', first), null, 'no repository');
 });
 
-test("a git that doesn't get to answer gives no verdict, rather than no version", () => {
+/** For the rest of the test, the only `git` there is runs this script. Returns its file. */
+function onlyGit(t: TestContext, script: string): string {
   const bin = path.join(root, 'bin'),
     fake = path.join(bin, 'git'),
     { PATH } = process.env;
   mkdirSync(bin);
-  try {
-    writeFileSync(fake, '#!/bin/sh\nkill -9 $$\n', { mode: 0o755 });
-    process.env.PATH = bin;
-    assert.throws(() => version(), { signal: 'SIGKILL' }, 'stopped');
-    chmodSync(fake, 0o644);
-    assert.throws(() => version(), /EACCES/, "it couldn't start");
-    rmSync(fake);
-    assert.equal(version(), null, 'without git there is nothing to ask again');
-  } finally {
+  writeFileSync(fake, `#!/bin/sh\n${script}\n`, { mode: 0o755 });
+  process.env.PATH = bin;
+  t.after(() => {
     process.env.PATH = PATH;
-  }
+  });
+  return fake;
+}
+
+test("a git that doesn't get to answer gives no verdict, rather than no version", (t) => {
+  const git = onlyGit(t, 'kill -9 $$');
+  assert.throws(() => version(), { signal: 'SIGKILL' }, 'stopped');
+  chmodSync(git, 0o644);
+  assert.throws(() => version(), /EACCES/, "it couldn't start");
+  rmSync(git);
+  assert.equal(version(), null, 'without git there is nothing to ask again');
 });
 
-test('a copy of the game knows the version it was built with', async () => {
-  Object.assign(globalThis, { __BALANCE__: 7 });
+/** src/browser/release.ts as a build with this balance version has it. */
+async function builtWith(balance: number): Promise<typeof import('../../src/browser/release.ts')> {
+  Object.assign(globalThis, { __BALANCE__: balance });
   const built = (await import(
     `../../src/browser/release.ts?${'built'}`
   )) as typeof import('../../src/browser/release.ts');
   delete (globalThis as { __BALANCE__?: number }).__BALANCE__;
-  assert.equal(built.BALANCE, 7);
-});
+  return built;
+}
+
+test('a copy of the game knows the version it was built with', async () =>
+  assert.equal((await builtWith(7)).BALANCE, 7));

@@ -12,26 +12,20 @@ import { ROUNDS } from '../../../pilots/authors/contestants.ts';
 import { loadEntries, saveEntry } from '../../../pilots/authors/entries.ts';
 import { PRACTICE_SHIPS } from '../../../pilots/bouts.ts';
 
+const good = (n: number) => `function think() { return { thrust: true }; } // ${n}`;
+/** Programs that load, but for one that fails in round 4 and one too long in the last. */
+function goodAtFirst(round: number): string {
+  if (round === ROUNDS) return `${good(5)}${'x'.repeat(1_000_000)}`;
+  if (round === 4) return 'function start() { oh.no(); } function think() {}';
+  return good(round);
+}
+const neverLoads = (round: number) => `broken(${round}); function think() {}`;
+
 test("a program that can't be loaded gives way to the last one that could", () =>
   withFolder(async (folder) => {
     await enter(folder, [opus.id, astra.id], 1);
-    // One is too long at the end, and the other never has one that loads.
-    const good = (n: number) => `function think() { return { thrust: true }; } // ${n}`,
-      long = `${good(5)}${'x'.repeat(1_000_000)}`;
     for (let round = 1; round <= ROUNDS; round++) {
-      await askAll(folder, 100, async (c) =>
-        says(
-          program(
-            c === astra
-              ? `broken(${round}); function think() {}`
-              : round === ROUNDS
-                ? long
-                : round === 4
-                  ? 'function start() { oh.no(); } function think() {}'
-                  : good(round),
-          ),
-        ),
-      );
+      await askAll(folder, 100, async (c) => says(program((c === astra ? neverLoads : goodAtFirst)(round))));
       await practise(folder, BRIEFLY);
     }
     const final = (id: string) => readFile(path.join(folder, 'final', `${id}-1.js`), 'utf8');
@@ -40,11 +34,14 @@ test("a program that can't be loaded gives way to the last one that could", () =
     assert.equal(await practise(folder), 0);
   }));
 
+/** Asks for the next round, and the answer is this program. (Null: an answer without one.) */
+const sends = (folder: string, code: string | null) =>
+  askAll(folder, 100, async () => says(code === null ? 'No.' : program(code)));
 /** One pilot, of an author who sends these programs, round after round. (Null: an answer without one.) Gives what it was told after each. */
 async function career(folder: string, programs: (string | null)[], limits = {}): Promise<string[]> {
   await enter(folder, [opus.id], 1);
   for (const code of programs) {
-    await askAll(folder, 100, async () => says(code === null ? 'No.' : program(code)));
+    await sends(folder, code);
     await practise(folder, { ...BRIEFLY, ...limits });
   }
   return (await loadEntries(folder))[0].messages
@@ -89,14 +86,14 @@ test("a disqualified version doesn't count, and one that is too long never does,
   withFolder(async (folder) => {
     await career(folder, [flies(1), flies(2), flies(3), hangs], { patience: 2000 });
     assert.equal(await finalOf(folder), flies(3));
-    await askAll(folder, 100, async () => says(program(tooLong(5))));
+    await sends(folder, tooLong(5));
     assert.equal(await finalOf(folder), flies(3));
   }));
 
 test('a version that loses all its fights still counts', () =>
   withFolder(async (folder) => {
     await career(folder, [flies(1)]);
-    await askAll(folder, 100, async () => says(program(flies(2))));
+    await sends(folder, flies(2));
     await practise(folder, { arenas: 1, threads: 1 }); // (to the end, as nobody has lost after a moment)
     const told = (await loadEntries(folder))[0].messages.at(-1) as { content: string };
     assert.ok(told.content.includes('| talon_interceptor | 0 | 0 | 6 |'), told.content);
@@ -130,7 +127,7 @@ test('a run from before programs were tried out is put right, however many of th
 test('the last version may fail in one ship', () =>
   withFolder(async (folder) => {
     await career(folder, [null, null, null, flies(4)]);
-    await askAll(folder, 100, async () => says(program(throwsIn(PRACTICE_SHIPS[0]))));
+    await sends(folder, throwsIn(PRACTICE_SHIPS[0]));
     await practise(folder, { seconds: 1, threads: 1 }); // (in all its ships)
     assert.equal(await finalOf(folder), throwsIn(PRACTICE_SHIPS[0]));
   }));

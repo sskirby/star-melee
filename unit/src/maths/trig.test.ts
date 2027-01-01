@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { atan2, cos, exp, hypot, sin } from '../../../src/maths/trig.ts';
 import { makeRng } from '../../../src/maths/util.ts';
+import { near } from '../../support/helpers.ts';
 
 const SAMPLES = 100_000;
 
@@ -41,12 +42,12 @@ for (const [name, { ours, theirs, sizes }] of Object.entries(FUNCTIONS)) {
 
 test('sin and cos agree with Math at the quarter turns', () => {
   for (const x of [0, Math.PI / 4, Math.PI / 2, Math.PI, -Math.PI]) {
-    assert.ok(Math.abs(sin(x) - Math.sin(x)) < 2e-16);
-    assert.ok(Math.abs(cos(x) - Math.cos(x)) < 2e-16);
+    near(sin(x), Math.sin(x), 2e-16, `sin ${x}`);
+    near(cos(x), Math.cos(x), 2e-16, `cos ${x}`);
   }
 });
 
-test('atan2 agrees with Math on the axes and diagonals, and at its limits', () => {
+test('atan2 agrees with Math on the axes and diagonals', () => {
   for (const [y, x] of [
     [0, 0],
     [0, -1],
@@ -58,6 +59,9 @@ test('atan2 agrees with Math on the axes and diagonals, and at its limits', () =
     [-1, -1],
   ])
     assert.equal(atan2(y, x), Math.atan2(y, x));
+});
+
+test('atan2 agrees with Math at its limits', () => {
   for (const [y, x] of [
     [Infinity, Infinity],
     [Infinity, -Infinity],
@@ -82,24 +86,27 @@ test('what is no number gives no number', () => {
 test('large exponentials are worked out here too, not by the machine', (t) => {
   const expected = Math.exp(709.5);
   t.mock.method(Math, 'exp', () => assert.fail('used Math.exp'));
-  assert.ok(Math.abs(exp(709.5) / expected - 1) < 1e-15);
+  near(exp(709.5) / expected, 1, 1e-15, 'of it');
   assert.equal(exp(709.79), Infinity);
 });
 
-test('they come out the same to the last bit on every computer', () => {
+/** A hash of every bit of what `f` gives for the sampled arguments. */
+function printOf(f: (a: number, b: number) => number, sizes: number[]): number {
   const f64 = new Float64Array(1),
     u32 = new Uint32Array(f64.buffer);
+  let h = 0x811c9dc5;
+  for (const size of sizes)
+    for (const [value] of sampled(f, size)) {
+      f64[0] = value;
+      h = Math.imul(h ^ u32[0], 0x01000193);
+      h = Math.imul(h ^ u32[1], 0x01000193);
+    }
+  return h >>> 0;
+}
+
+test('they come out the same to the last bit on every computer', () => {
   const prints = Object.fromEntries(
-    Object.entries(FUNCTIONS).map(([name, { ours, sizes }]) => {
-      let h = 0x811c9dc5;
-      for (const size of sizes)
-        for (const [value] of sampled(ours, size)) {
-          f64[0] = value;
-          h = Math.imul(h ^ u32[0], 0x01000193);
-          h = Math.imul(h ^ u32[1], 0x01000193);
-        }
-      return [name, h >>> 0];
-    }),
+    Object.entries(FUNCTIONS).map(([name, { ours, sizes }]) => [name, printOf(ours, sizes)]),
   );
   // Recorded on Linux x64; checked on Linux arm64, where Math's own give different ones (but for Math.hypot, which differs between browsers).
   assert.deepEqual(prints, { sin: 24441376, cos: 4053801233, atan2: 2869849905, exp: 2159741159, hypot: 4101283193 });

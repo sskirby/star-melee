@@ -1,6 +1,7 @@
 // What a page sends to the usage service, and when (src/app/usage-sender.ts). What it tells of a match: integration/match/match-usage.test.ts.
 import '../../support/chance.ts';
 import { clearReports, device, errors } from '../telemetry/fakes/reports.ts'; // (first: see there)
+import { memoryStorage } from '../../support/helpers.ts';
 import { afterEach, beforeEach, mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { MAX_ONLINE_STEPS, wrongInUsage, type SentUsage } from '../../../src/telemetry/usage-rows.ts';
@@ -10,26 +11,23 @@ import type { SentMatch } from '../../../src/match/match-usage.ts';
 
 const kept = new Map<string, string>();
 Object.assign(globalThis, {
-  localStorage: {
-    getItem: (k: string) => kept.get(k) ?? null,
-    setItem: (k: string, v: string) => {
-      kept.set(k, v);
-    },
-    removeItem: (k: string) => {
-      kept.delete(k);
-    },
-  },
+  localStorage: memoryStorage(kept),
   document: {},
   innerWidth: 1280,
   innerHeight: 720.5,
 });
 const { deviceOf, sendOnlineStep, sendUsage, sendVisit } = await import('../../../src/app/usage-sender.ts');
 
+/** How the service answers when all is well, when it answers with this status, and when it can't be reached. */
+const works = async () => Response.json({ kept: true }, { status: 202 }),
+  answersWith = (status: number) => async () => Response.json({}, { status }),
+  noConnection = () => Promise.reject(new TypeError('Failed to fetch'));
+
 /** What the service was sent, and what it answers. */
 let sent: { url: string; usage: SentUsage; keepalive: boolean }[], answer: () => Promise<Response>;
 beforeEach(() => {
   sent = [];
-  answer = async () => Response.json({ kept: true }, { status: 202 });
+  answer = works;
   kept.clear();
   Object.assign(document, { referrer: 'https://news.example.com/item?id=secret' });
   clearReports();
@@ -91,7 +89,7 @@ test('a visit goes by the number that is on its errors', () => {
 test('what the browser does not send along with a closing page, as too much is on its way, is sent without that', async () => {
   answer = async () => {
     if (sent.at(-1)!.keepalive) throw new TypeError('Failed to fetch');
-    return Response.json({ kept: true }, { status: 202 });
+    return works();
   };
   sendVisit('game');
   await answered();
@@ -221,7 +219,6 @@ test('a step on its way is not sent again meanwhile', () => {
   assert.deepEqual(sent.map(stepsIn), [undefined, [0], [1]]);
 });
 
-const works = async () => Response.json({ kept: true }, { status: 202 });
 /** This many steps have not got through, as the service answered so. */
 async function unsent(many: number, badly: () => Promise<Response>): Promise<void> {
   sendVisit('game');
@@ -232,13 +229,11 @@ async function unsent(many: number, badly: () => Promise<Response>): Promise<voi
   answer = works;
   sent = [];
 }
-const noConnection = () => Promise.reject(new TypeError('Failed to fetch'));
-
 const OUT_OF_REACH: [string, () => Promise<Response>][] = [
   ['there is no connection', noConnection],
-  ['the service has had enough of this address', async () => Response.json({}, { status: 429 })],
-  ['the service has had enough for today', async () => Response.json({}, { status: 503 })],
-  ['the service has a trouble of its own', async () => Response.json({}, { status: 500 })],
+  ['the service has had enough of this address', answersWith(429)],
+  ['the service has had enough for today', answersWith(503)],
+  ['the service has a trouble of its own', answersWith(500)],
 ];
 for (const [why, badly] of OUT_OF_REACH)
   test(`a step that doesn't get through because ${why} goes along with the next`, async () => {
@@ -271,20 +266,23 @@ test('of too many steps for one message the newest are sent', async () => {
   assert.deepEqual([stepsIn(sent[0])!.length, stepsIn(sent[0])!.at(-1)], [MAX_ONLINE_STEPS, MAX_ONLINE_STEPS + 4]);
 });
 
-test('a service that takes what we sent is no error', async () => {
+/** What is reported as an error once the service has answered a visit like this. */
+async function errorsOnceAnswered(answering: () => Promise<Response>): Promise<string[]> {
+  answer = answering;
   sendVisit('game');
   await answered();
-  assert.deepEqual(errors, []);
+  return errors.map((e) => e.err.message);
+}
+
+test('a service that takes what we sent is no error', async () => {
+  assert.deepEqual(await errorsOnceAnswered(works), []);
 });
 
 test('a service that refuses what we sent is an error of ours, with what was wrong', async () => {
-  answer = async () => Response.json({ error: 'wrong', wrong: ['visit.browser'] }, { status: 400 });
-  sendVisit('game');
-  await answered();
-  assert.deepEqual(
-    errors.map((e) => e.err.message),
-    ['The usage service did not take what we sent: 400 visit.browser'],
-  );
+  const refuses = async () => Response.json({ error: 'wrong', wrong: ['visit.browser'] }, { status: 400 });
+  assert.deepEqual(await errorsOnceAnswered(refuses), [
+    'The usage service did not take what we sent: 400 visit.browser',
+  ]);
 });
 
 for (const [status, what] of [
@@ -293,18 +291,12 @@ for (const [status, what] of [
   [503, 'that is full for today'],
 ] as const) {
   test(`a service ${what} (${status}) is no error of the page's`, async () => {
-    answer = async () => Response.json({}, { status });
-    sendVisit('game');
-    await answered();
-    assert.deepEqual(errors, []);
+    assert.deepEqual(await errorsOnceAnswered(answersWith(status)), []);
   });
 }
 
 test('a service that cannot be reached is no error', async () => {
-  answer = () => Promise.reject(new TypeError('Failed to fetch'));
-  sendVisit('game');
-  await answered();
-  assert.deepEqual(errors, []);
+  assert.deepEqual(await errorsOnceAnswered(noConnection), []);
 });
 
 const DEVICES: [string, string, boolean, string, string][] = [

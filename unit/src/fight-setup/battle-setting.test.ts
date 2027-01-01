@@ -8,16 +8,19 @@ import type { GameConfig, StormConfig, HazardLevel } from '../../../src/config/t
 import { rollTheme } from '../../../src/sim/theme.ts';
 import { beltReach } from '../../../src/sim/asteroids.ts';
 import { newSight, outOfSight } from '../../../src/sim/framing.ts';
-import { config, ships, game, byId, run } from '../sim/arena.ts';
+import { config, ships, game, byId, hold, run } from '../sim/arena.ts';
 import type { Asteroid } from '../../../src/sim/sim.ts';
 import { normAngle, type Radians } from '../../../src/maths/angles.ts';
 import { playerCameras } from '../sim/cameras.ts';
 import { battleTheme } from '../../../src/fight-setup/battle-setting.ts';
 import { field, watched, stepWatched, belted, showered } from '../sim/asteroids.set-up.ts';
+import { near } from '../../support/helpers.ts';
 
 /** Whether a rock is out of sight of both ships on every screen shape. */
 const unseen = (w: World, a: Asteroid) => outOfSight(w.arena, w.sight, a);
 
+/** How many rocks are on their way out. */
+const leaving = (w: World) => w.asteroids.filter((a) => a.leaving).length;
 /** Rocks that started to leave in sight of a player this step, with the window shape that saw each go. */
 function seenLeaving(w: World, step: () => void, cameras: ReturnType<typeof playerCameras>): string[] {
   const going = new Set(w.asteroids.filter((a) => a.leaving).map((a) => a.id));
@@ -30,7 +33,7 @@ function seenLeaving(w: World, step: () => void, cameras: ReturnType<typeof play
     );
 }
 /** Every rock is in the ring, give or take `slack`, and going its way round. */
-function ringed({ w, f }: ReturnType<typeof belted>, slack: number, seed: number) {
+function assertRinged({ w, f }: ReturnType<typeof belted>, slack: number, seed: number) {
   const { width } = game.asteroids.layouts.belt!;
   assert.ok(w.asteroids.length >= 15, `seed ${seed}: only ${w.asteroids.length} rocks`);
   for (const a of w.asteroids) {
@@ -47,7 +50,7 @@ test('an asteroid belt is a ring round the planet, its rocks all orbiting the sa
   for (const seed of [1, 2, 3]) {
     const belt = belted(seed);
     assert.ok(belt.f.radius >= radius[0] && belt.f.radius <= radius[1], `seed ${seed}: belt radius ${belt.f.radius}`);
-    ringed(belt, 0, seed);
+    assertRinged(belt, 0, seed);
   }
 });
 
@@ -55,7 +58,7 @@ test('an asteroid belt stays a ring', () => {
   for (const seed of [1, 2, 3]) {
     const belt = belted(seed);
     run(belt.w, 20);
-    ringed(belt, 120, seed); // collisions nudge a few, but the ring holds
+    assertRinged(belt, 120, seed); // collisions nudge a few, but the ring holds
   }
 });
 
@@ -109,9 +112,8 @@ test('ships start clear of the belt, and not too close to the planet', () => {
 test('ships start on the line from the planet to their configured spots', () => {
   for (const { w } of everyBelt()) {
     config.match.startPositions.forEach((p, i) => {
-      assert.ok(
-        Math.abs(normAngle(w.arena.bearing(w.centralBody, w.ships[i]) - w.arena.bearing(w.centralBody, p))) < 1e-9,
-      );
+      const off = normAngle(w.arena.bearing(w.centralBody, w.ships[i]) - w.arena.bearing(w.centralBody, p));
+      near(off, 0, 1e-9, `ship ${i} off the line`);
     });
   }
 });
@@ -122,8 +124,10 @@ test('a ship starts on its configured spot when the belt leaves that clear', () 
     config.match.startPositions.forEach((p, i) => {
       const s = w.ships[i],
         pd = Math.hypot(p.x, p.y);
-      if (pd - big >= reach.outer + 100 || pd + big <= reach.inner - 100)
-        assert.ok(Math.abs(s.x - p.x) < 1e-9 && Math.abs(s.y - p.y) < 1e-9);
+      if (pd - big >= reach.outer + 100 || pd + big <= reach.inner - 100) {
+        near(s.x, p.x, 1e-9, `ship ${i}`);
+        near(s.y, p.y, 1e-9, `ship ${i}`);
+      }
     });
   }
 });
@@ -143,29 +147,33 @@ test("ships start on the same side of the belt, nearer each other through the mi
   }
 });
 
-test("no shower rock starts to leave on a player's screen when a ship dies and the camera swings to the other", () => {
+/** A watched shower with its ships far apart, so that the cameras are zoomed out over both. */
+function zoomedOut() {
   const w = watched(field('shower', 9, { count: [30, 30], respawn: false }));
-  // Far apart, so the cameras are zoomed out over both; then one dies and they close in on the other.
   w.ships[0].x = -1500;
   w.ships[1].x = 300;
   w.ships[1].y = -400;
   w.sight = newSight(w.arena, w.ships, w.camera);
-  const cameras = playerCameras(w);
-  const step = () => stepWatched(w);
-  for (let i = 0; i < 20 / w.dt; i++) assert.deepEqual(seenLeaving(w, step, cameras), [], 'before');
+  return { w, cameras: playerCameras(w) };
+}
+
+test("no shower rock starts to leave on a player's screen when a ship dies and the camera swings to the other", () => {
+  const { w, cameras } = zoomedOut();
+  for (let i = 0; i < 20 / w.dt; i++)
+    assert.deepEqual(
+      seenLeaving(w, () => stepWatched(w), cameras),
+      [],
+      'before',
+    );
   w.ships[1].alive = false;
-  const step1 = () => {
-    const at = [w.ships[0].x, w.ships[0].y];
-    w.step([]);
-    [w.ships[0].x, w.ships[0].y] = at;
-    w.ships[0].vx = w.ships[0].vy = 0;
-  };
   let left = 0;
   w.onEvent = () => {};
   for (let i = 0; i < 20 / w.dt; i++) {
-    const before = w.asteroids.filter((a) => a.leaving).length;
-    assert.deepEqual(seenLeaving(w, step1, cameras), [], `${(i * w.dt).toFixed(2)} s after the death`);
-    if (w.asteroids.filter((a) => a.leaving).length > before) left++;
+    const before = leaving(w);
+    // The survivor stays where it is.
+    const seen = seenLeaving(w, () => hold(w, w.dt, [], w.ships[0]), cameras);
+    assert.deepEqual(seen, [], `${(i * w.dt).toFixed(2)} s after the death`);
+    if (leaving(w) > before) left++;
   }
   assert.ok(left > 5, `only ${left} steps had rocks leave once the camera settled on the survivor`);
 });
@@ -185,13 +193,13 @@ test("in AI fights no shower rock starts to leave on any player's screen, howeve
     const ai = w.ships.map((s) => new AIPilot(w, s));
     const cameras = playerCameras(w);
     for (let i = 0; i < 90 / w.dt && !w.over; i++) {
-      const going = w.asteroids.filter((r) => r.leaving).length;
+      const going = leaving(w);
       assert.deepEqual(
         seenLeaving(w, () => w.step(ai.map((p) => p.update())), cameras),
         [],
         `${a} vs ${b} at ${w.time.toFixed(2)} s`,
       );
-      left += Math.max(0, w.asteroids.filter((r) => r.leaving).length - going);
+      left += Math.max(0, leaving(w) - going);
     }
   }
   assert.ok(left > 20, `only ${left} rocks left`);
@@ -346,59 +354,73 @@ test('without a storm a shower gets no faster and has no boulders', () => {
   assert.ok(plain.came(12).every((a) => a.r <= game.asteroids.maxRadius && speedOf(a) <= fastest + 0.01));
 });
 
-test('a storm has as many rocks at its worst whatever else brings more of them, and never more than the game takes', () => {
-  const worst = (hazards: HazardLevel, asteroids: number, storm = STORM) => {
-    const t = battleTheme(game, hazards, 3, { asteroids, storm })!;
-    return t.asteroidCount * t.storm!.asteroids;
-  };
-  const usual = worst('normal', 1);
+/** The rocks of a storm at its worst, in times the usual ones, with so much else that brings more of them. */
+function rocksAtWorst(hazards: HazardLevel, asteroids: number) {
+  const t = battleTheme(game, hazards, 3, { asteroids, storm: STORM })!;
+  return t.asteroidCount * t.storm!.asteroids;
+}
+
+test('a storm has as many rocks at its worst whatever else brings more of them', () => {
+  const usual = rocksAtWorst('normal', 1);
   for (const [hazards, times] of [
     ['normal', 2],
     ['high', 1],
     ['high', 2],
   ] as const)
-    assert.ok(
-      Math.abs(worst(hazards, times) / usual - 1) < 0.1,
-      `${hazards}, ${times} times: ${worst(hazards, times)} against ${usual}`,
-    );
-  assert.equal(
-    battleTheme(game, 'high', 3, { asteroids: 5, storm: STORM })!.storm!.asteroids,
-    1,
-    'and never fewer than it began with',
-  );
+    near(rocksAtWorst(hazards, times) / usual, 1, 0.1, `${hazards}, ${times} times: the rocks, as a share`);
+});
+
+test('a storm never has fewer rocks at its worst than it began with', () => {
+  assert.equal(battleTheme(game, 'high', 3, { asteroids: 5, storm: STORM })!.storm!.asteroids, 1);
+});
+
+test('a storm never has more rocks than the game takes', () => {
   const { w } = stormy({ ...STORM, asteroids: 100, seconds: 0.001 });
   run(w, 0.05);
   assert.ok(w.asteroids.length + w.asteroidRespawnTimers.length <= 500);
 });
 
-test('in a storm rocks that flew through are replaced at once, and those that are due never wait for others', () => {
+test('in a storm rocks that flew through are replaced at once', () => {
   const { w, came } = stormy(STORM, { asteroids: { respawnDelay: 1e6 } }),
     [s, t] = w.ships;
   Object.assign(t, { x: s.x + 200, y: s.y, vx: s.vx, vy: s.vy }); // (side by side, they see only part of the arena)
   assert.ok(came(60).length > 3, 'though those that the storm adds are not due yet');
-  const quick = stormy({ ...STORM, seconds: 1 });
+});
+
+test('in a storm rocks that are due never wait for others', () => {
+  const { w } = stormy({ ...STORM, seconds: 1 });
   let late = 0;
-  for (let i = 0; i < 6 / quick.w.dt; i++) {
-    quick.w.step([]);
-    late = Math.min(late, ...quick.w.asteroidRespawnTimers);
+  for (let i = 0; i < 6 / w.dt; i++) {
+    w.step([]);
+    late = Math.min(late, ...w.asteroidRespawnTimers);
   }
   assert.equal(late, 0);
 });
 
-test('a fast boulder that comes in where a player sees it keeps clear of their ship until it is whole', () => {
-  const { w } = stormy({ seconds: 0.001, asteroids: 1, speed: 2.2, boulders: { share: 1, radius: [75, 75] } }),
-    [s] = w.ships,
+/** Lines ships like the first one up all along the edge that the rocks come in at: they are seen there, and hardly fit in between. */
+function lineTheUpwindEdge(w: World) {
+  const [s] = w.ships,
     { heading } = w.theme.asteroidField as { heading: Radians };
-  w.time = 1;
-  // (Ships all along the edge that the rocks come in at, so that they are seen there and hardly fit in between.)
   const edge = [0.2, 0.4, 0.6, 0.8].map((at) => w.arena.entryPoint(Math.cos(heading), Math.sin(heading), 0.5, at));
   w.ships = edge.map((p, i) => ({ ...s, id: 1000 + i, ...p }));
-  let near = Infinity;
-  for (let i = 0; i < 300; i++) {
+}
+
+/** The least room that any of so many new rocks leaves a ship, for all the way it flies while it grows. */
+function leastRoom(w: World, rocks: number) {
+  let least = Infinity;
+  for (let i = 0; i < rocks; i++) {
     w.asteroids = [];
     const a = w.spawnAsteroid(),
       room = Math.min(...w.ships.map((o) => w.arena.distance(o, a) - o.r - a.r - speedOf(a) * 0.4));
-    near = Math.min(near, room);
+    least = Math.min(least, room);
   }
-  assert.ok(near > 0, `${near} to spare`);
+  return least;
+}
+
+test('a fast boulder that comes in where a player sees it keeps clear of their ship until it is whole', () => {
+  const { w } = stormy({ seconds: 0.001, asteroids: 1, speed: 2.2, boulders: { share: 1, radius: [75, 75] } });
+  w.time = 1;
+  lineTheUpwindEdge(w);
+  const room = leastRoom(w, 300);
+  assert.ok(room > 0, `${room} to spare`);
 });

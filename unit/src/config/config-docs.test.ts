@@ -6,11 +6,12 @@ import { abilityField, cardRows, energyPrice, ABILITY_TYPES } from '../../../src
 import { SHIP_FIELDS, SHIP_SUBFIELDS } from '../../../src/config/ship-fields.ts';
 import { FILE_DOCS, patternSegments, type JsonPath } from '../../../src/config/config-fields/index.ts';
 import { loadConfig } from '../../../src/config/config.ts';
-import { ability, readJson } from '../../support/helpers.ts';
+import { ability, readJson, shipById } from '../../support/helpers.ts';
+import { assertInOrder } from './schema.set-up.ts';
 import type { Ability, Json } from '../../../src/config/types.ts';
 
 const { ships } = loadConfig(readJson),
-  byId = (id: string) => ships.find((s) => s.id === id)!;
+  byId = (id: string) => shipById(ships, id);
 const index = readJson('config/ships/index.json');
 const raw: Record<string, Json> = Object.fromEntries(
   index.ships.map((id: string) => [id, readJson(`config/ships/${id}.json`)]),
@@ -149,13 +150,7 @@ for (const [file, field, ...words] of [
   ['config/controls.json', 'pause', 'Between two fights'],
 ] as const) {
   test(`the description of ${field} in ${file} says "${words.join('", then "')}"`, () => {
-    const doc = FILE_DOCS[file].fields[field];
-    let from = 0;
-    for (const word of words) {
-      const found = doc.indexOf(word, from);
-      assert.ok(found >= 0, doc);
-      from = found + word.length;
-    }
+    assertInOrder(FILE_DOCS[file].fields[field], ...words);
   });
 }
 
@@ -172,6 +167,13 @@ function fieldPaths(value: Json, stop: (path: string) => boolean, prefix = ''): 
   return [...new Set(out)];
 }
 
+/** Does description `d` cover field `p`? ('render.quality.*.bloom' covers 'render.quality.low.bloom'.) */
+function covers(d: string, p: string): boolean {
+  const a = patternSegments(d),
+    b = patternSegments(p);
+  return a.length === b.length && a.every((seg, i) => seg === b[i] || seg === '*');
+}
+
 test('every field of every config file is described, and every description names a real field', () => {
   for (const [file, docs] of Object.entries(FILE_DOCS)) {
     const value = readJson(file);
@@ -180,12 +182,6 @@ test('every field of every config file is described, and every description names
     const free = described.filter((p) => p.endsWith('.*')).map((p) => p.slice(0, -2));
     const stop = (p: string) => free.includes(p) || (file === 'config/sound.json' && p === 'sounds');
     const fields = fieldPaths(value, stop).filter((p) => !p.endsWith('[]'));
-    /** Does description `d` cover field `p`? ('render.quality.*.bloom' covers 'render.quality.low.bloom'.) */
-    const covers = (d: string, p: string) => {
-      const a = patternSegments(d),
-        b = patternSegments(p);
-      return a.length === b.length && a.every((seg, i) => seg === b[i] || seg === '*');
-    };
     assert.deepEqual(
       fields.filter((p) => !described.some((d) => covers(d, p))),
       [],
@@ -216,7 +212,7 @@ test("every ship's stat card has words for every setting (no [object Object])", 
 test('no card claims a glow that does nothing', () => {
   const glows = ships.filter((s) => [s.primary, s.secondary].some((one) => one && glowRows(one))).map((s) => s.id);
   assert.deepEqual(glows, ['veiled_crescent']);
-  const lance = ships.find((s) => s.id === 'veiled_crescent')!.primary;
+  const lance = byId('veiled_crescent').primary;
   assert.deepEqual(
     [26, 0].map((glowRadius) => glowRows({ ...lance, glowRadius } as Ability)),
     [2, 0],
@@ -252,14 +248,16 @@ test('a card says that a disc without a refund refunds 0', () => {
   assert.ok(cardRows({ ...disc, returns: { after: 1 } }).some(([, v]) => v === 'refunds 0'));
 });
 
+/** The width that the stat card of a ship gives for this part of a shot, and twice its radius. */
+function widths(id: string, slot: 'primary' | 'secondary', field: 'flak' | 'explode' | 'zone' | 'well') {
+  const ab = ability(byId(id), slot, 'projectile');
+  const said = cardRows(ab)
+    .map(([, v]) => /(\d+) wide/.exec(String(v))?.[1])
+    .find(Boolean);
+  return [Number(said), 2 * ab[field]!.radius];
+}
+
 test('the stat card says how wide a cloud, a blast, a storm and a gravity well are from side to side, not from the middle', () => {
-  const widths = (id: string, slot: 'primary' | 'secondary', field: 'flak' | 'explode' | 'zone' | 'well') => {
-    const ab = ability(byId(id), slot, 'projectile');
-    const said = cardRows(ab)
-      .map(([, v]) => /(\d+) wide/.exec(String(v))?.[1])
-      .find(Boolean);
-    return [Number(said), 2 * ab[field]!.radius];
-  };
   for (const [said, across] of [
     widths('bastion_carrier', 'primary', 'flak'),
     widths('nova_ascendant', 'secondary', 'explode'),
@@ -360,8 +358,8 @@ test("a tweaked ship's card writes corrosion without a tail of decimals, and one
 });
 
 test('a card shows the damage of a shot that explodes as its blast, not the damage it never does', () => {
-  const shell = ships.find((s) => s.id === 'chrome_raider')!.primary!,
-    bolt = ships.find((s) => s.id === 'talon_interceptor')!.primary!;
+  const shell = byId('chrome_raider').primary!,
+    bolt = byId('talon_interceptor').primary!;
   const labels = (ab: Ability) => cardRows(ab).map(([label]) => label);
   assert.ok(!labels({ ...shell, damage: 10 } as Ability).includes('Damage'));
   assert.ok(labels({ ...shell, damage: 10, triggerRadius: 40 } as Ability).includes('Damage'), 'a mine does it');
@@ -370,7 +368,7 @@ test('a card shows the damage of a shot that explodes as its blast, not the dama
 });
 
 test('a card says how near an enemy sets off a bomb, as it does in a fight', () => {
-  const nova = ability(ships.find((s) => s.id === 'nova_ascendant')!, 'secondary', 'projectile'),
+  const nova = ability(byId('nova_ascendant'), 'secondary', 'projectile'),
     explode = nova.explode!;
   const trigger = (patch: object) =>
     cardRows({ ...nova, ...patch }).find(([label]) => label === 'Goes off within')?.[1];
@@ -380,7 +378,7 @@ test('a card says how near an enemy sets off a bomb, as it does in a fight', () 
 });
 
 test('the stat card says which way guns at both ends fire, and that they swivel', () => {
-  const rows = (id: string) => cardRows(ships.find((s) => s.id === id)!.primary!);
+  const rows = (id: string) => cardRows(byId(id).primary!);
   const said = (id: string, label: string) => rows(id).find(([l]) => l === label)?.[1];
   assert.equal(said('torch_corvette', 'Fires'), 'ahead, backwards');
   assert.equal(said('torch_corvette', 'Swivels'), '20° a round');

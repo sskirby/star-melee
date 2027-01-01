@@ -1,76 +1,93 @@
 // What is drawn between two steps of the simulation (src/render/between-steps.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { byId, duel, run, weightless } from '../sim/arena.ts';
-import { ability, readJson } from '../../support/helpers.ts';
+import { byId, duel, run, until, weightless } from '../sim/arena.ts';
+import { ability, readJson, near } from '../../support/helpers.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { BetweenSteps } from '../../../src/render/between-steps.ts';
 import { hashWorld, loadWorld, saveWorld } from '../../../src/sim/netstate.ts';
 import { radians } from '../../../src/maths/angles.ts';
 import { World } from '../../../src/sim/sim.ts';
+import type { Hazard } from '../../../src/sim/entities.ts';
 import { speedOf } from '../../../src/sim/motion.ts';
 
 const {
   campaign: { platforms },
 } = loadConfig(readJson);
 
-/** What `read` says of the world as it is drawn a `share` of the way through its last step. */
-function drawn<T>(between: BetweenSteps, share: number, read: () => T): T {
+/** What `read` says of the world as it is drawn a `share` of the way through its last step, with ships `aside` of their places. */
+function drawn<T>(
+  between: BetweenSteps,
+  share: number,
+  read: () => T,
+  aside?: Parameters<BetweenSteps['withWorldAt']>[2],
+): T {
   let seen: T | undefined;
-  between.withWorldAt(share, () => {
-    seen = read();
-  });
+  between.withWorldAt(
+    share,
+    () => {
+      seen = read();
+    },
+    aside,
+  );
   return seen!;
 }
 
-const setup = () => {
+/** Two ships with no gravity to pull them, and what draws them between steps. */
+function drawnDuel() {
   const d = duel('talon_interceptor', 'bastion_carrier', { rules: weightless });
   return { ...d, between: new BetweenSteps(d.w) };
-};
+}
+
+/** A second of frames on a screen of this many a second, with the ship flying right: where it and the clock are drawn. */
+function framesOn(hz: number) {
+  const { w, s, between } = drawnDuel();
+  // (clear of the other ship)
+  s.y = 900;
+  s.vx = 500;
+  w.step();
+  const places: number[] = [],
+    times: number[] = [];
+  let left = 0;
+  for (let frame = 0; frame < 60; frame++) {
+    for (left += 1 / hz; left >= w.dt; left -= w.dt) w.step();
+    places.push(drawn(between, left / w.dt, () => s.x));
+    times.push(drawn(between, left / w.dt, () => w.time));
+  }
+  return { places, times };
+}
 
 test('a fast ship moves as far in every frame on screens of any speed', () => {
   for (const hz of [60, 75, 90, 144, 165]) {
-    const { w, s, between } = setup();
-    // (clear of the other ship)
-    s.y = 900;
-    s.vx = 500;
-    w.step();
-    const places: number[] = [],
-      times: number[] = [];
-    let left = 0;
-    for (let frame = 0; frame < 60; frame++) {
-      for (left += 1 / hz; left >= w.dt; left -= w.dt) w.step();
-      places.push(drawn(between, left / w.dt, () => s.x));
-      times.push(drawn(between, left / w.dt, () => w.time));
-    }
+    const { places, times } = framesOn(hz);
     for (let i = 1; i < places.length; i++) {
-      assert.ok(
-        Math.abs(places[i] - places[i - 1] - 500 / hz) < 1e-6,
-        `${hz} Hz, frame ${i}: ${places[i] - places[i - 1]}`,
-      );
-      assert.ok(Math.abs(times[i] - times[i - 1] - 1 / hz) < 1e-9, `${hz} Hz, frame ${i}: the clock`);
+      near(places[i] - places[i - 1], 500 / hz, 1e-6, `${hz} Hz, frame ${i}: the ship`);
+      near(times[i] - times[i - 1], 1 / hz, 1e-9, `${hz} Hz, frame ${i}: the clock`);
     }
   }
 });
 
+/** A flare that fires, with its front this far out. */
+const flareAt = (front: number): Hazard => ({
+  id: 900,
+  kind: 'hazard',
+  type: 'flare',
+  phase: 'firing',
+  x: 0,
+  y: 0,
+  t: 1,
+  duration: 1,
+  angle: radians(0),
+  front,
+  caught: [],
+  color: '#ffffff',
+  alive: true,
+});
+
 /** A flare, a turning ship, a held beam that bounces, a chain and a charge, as they were and then one step on. */
 function stepOn() {
-  const { w, s, t, between } = setup();
-  w.hazards.push({
-    id: 900,
-    kind: 'hazard',
-    type: 'flare',
-    phase: 'firing',
-    x: 0,
-    y: 0,
-    t: 1,
-    duration: 1,
-    angle: radians(0),
-    front: 100,
-    caught: [],
-    color: '#ffffff',
-    alive: true,
-  });
+  const { w, s, t, between } = drawnDuel();
+  w.hazards.push(flareAt(100));
   s.angle = radians(Math.PI - 0.01);
   s.channelLength = 200;
   s.channelAim = radians(0.1);
@@ -92,12 +109,16 @@ function stepOn() {
 
 test('a charge is drawn part-way', () => {
   const { s, half } = stepOn();
-  assert.ok(Math.abs(half(() => s.charging!.t) - 0.35) < 1e-9);
+  near(
+    half(() => s.charging!.t),
+    0.35,
+    1e-9,
+  );
 });
 
 test('a turn is drawn part-way, the short way round', () => {
   const { s, half } = stepOn();
-  assert.ok(Math.abs(Math.cos(half(() => s.angle)) + 1) < 1e-9);
+  near(Math.cos(half(() => s.angle)), -1, 1e-9);
 });
 
 test('a held beam and its bounce are drawn part-way', () => {
@@ -106,7 +127,11 @@ test('a held beam and its bounce are drawn part-way', () => {
     half(() => s.channelLength),
     202,
   );
-  assert.ok(Math.abs(half(() => s.channelAim) - 0.15) < 1e-9);
+  near(
+    half(() => s.channelAim),
+    0.15,
+    1e-9,
+  );
   assert.deepEqual(
     half(() => [Math.round(s.channelBounce!.angle * 1000), s.channelBounce!.length]),
     [2050, 62],
@@ -148,16 +173,16 @@ test('the next flare is drawn afresh, not on from the last', () => {
 });
 
 test('a ship crossing the edge is drawn at the edge, not half the arena away', () => {
-  const { w, s, between } = setup();
+  const { w, s, between } = drawnDuel();
   s.x = w.arena.width / 2 - 1;
   s.vx = 480;
   w.step();
   assert.ok(s.x < 0, 'it came in at the other side');
-  assert.ok(Math.abs(Math.abs(drawn(between, 0.5, () => s.x)) - w.arena.width / 2) < 2);
+  near(Math.abs(drawn(between, 0.5, () => s.x)), w.arena.width / 2, 2, 'it is drawn at a side');
 });
 
 test('what jumps is drawn where it went, never in between', () => {
-  const { w, s, between } = setup();
+  const { w, s, between } = drawnDuel();
   w.game = { ...w.game, physics: { ...w.game.physics, absoluteMaxSpeed: 20_000 } }; // (whatever the config's top speed)
   between.remember();
   const from = s.x;
@@ -182,13 +207,25 @@ test('what jumps is drawn where it went, never in between', () => {
   );
 });
 
-test('drawing between steps leaves the world exactly as it was, even when it fails', () => {
-  const { w, between } = setup();
-  const state = (w: World) => JSON.stringify(saveWorld(w));
-  run(w, 0.5, [{ thrust: true, left: true, primary: true }, { right: true }]);
-  const before = state(w),
-    hash = hashWorld(w);
+/** All of the world, as text to compare. */
+const state = (w: World) => JSON.stringify(saveWorld(w));
+
+/** Both ships have been flying and shooting for a while. */
+function inFull() {
+  const one = drawnDuel();
+  run(one.w, 0.5, [{ thrust: true, left: true, primary: true }, { right: true }]);
+  return { ...one, before: state(one.w), hash: hashWorld(one.w) };
+}
+
+test('drawing between steps leaves the world exactly as it was', () => {
+  const { w, between, before, hash } = inFull();
   between.withWorldAt(0.3, () => assert.notEqual(state(w), before));
+  assert.equal(state(w), before);
+  assert.equal(hashWorld(w), hash);
+});
+
+test('a drawing that fails leaves the world as it was too', () => {
+  const { w, between, before, hash } = inFull();
   assert.throws(
     () =>
       between.withWorldAt(0.3, () => {
@@ -201,7 +238,7 @@ test('drawing between steps leaves the world exactly as it was, even when it fai
 });
 
 test('a world replaced by a saved one is drawn as it is, until its next step', () => {
-  const { w, s, between } = setup();
+  const { w, s, between } = drawnDuel();
   s.vx = 500;
   w.step();
   const saved = saveWorld(w);
@@ -221,39 +258,32 @@ test('a world replaced by a saved one is drawn as it is, until its next step', (
 });
 
 test('a new shot is drawn as far behind as the ship that fired it, and flies on from there', () => {
-  const { w, s, between } = setup();
+  const { w, s, between } = drawnDuel();
   w.step();
-  while (!w.projectiles.length) w.step([{ primary: true }]);
+  until(w, () => w.projectiles.length > 0, 8, [{ primary: true }]);
   const [shot] = w.projectiles,
     step = speedOf(shot) * w.dt,
     live = shot.x;
   const at = (share: number) => drawn(between, share, () => shot.x);
-  assert.ok(Math.abs(live - at(0.25) - 0.75 * step) < 1e-9, `${live - at(0.25)} of ${step}`);
+  near(live - at(0.25), 0.75 * step, 1e-9, `of a step of ${step}`);
   assert.equal(shot.x, live);
   const last = at(0.9);
   w.step();
-  assert.ok(Math.abs(at(0.1) - last - 0.2 * step) < 0.01, `${at(0.1) - last}`);
+  near(at(0.1) - last, 0.2 * step, 0.01);
   assert.ok(s.alive);
 });
 
 test('a ship that is to be drawn aside from its place is, and nothing of that stays', () => {
-  const { w, s, t, between } = setup();
+  const { w, s, t, between } = drawnDuel();
   s.vx = 240;
   w.step();
-  const before = JSON.stringify(saveWorld(w)),
+  const before = state(w),
     drift = new Map([[s.id, { x: 30, y: -20, angle: radians(0.5) }]]);
   for (const share of [0, 0.5, 1]) {
     const plain = drawn(between, share, () => [s.x, s.y, s.angle, t.x]);
-    let seen: number[] = [];
-    between.withWorldAt(
-      share,
-      () => {
-        seen = [s.x, s.y, s.angle, t.x];
-      },
-      drift,
-    );
-    assert.deepEqual(seen, [plain[0] + 30, plain[1] - 20, plain[2] + 0.5, plain[3]]);
-    assert.equal(JSON.stringify(saveWorld(w)), before);
+    const aside = drawn(between, share, () => [s.x, s.y, s.angle, t.x], drift);
+    assert.deepEqual(aside, [plain[0] + 30, plain[1] - 20, plain[2] + 0.5, plain[3]]);
+    assert.equal(state(w), before);
   }
 });
 

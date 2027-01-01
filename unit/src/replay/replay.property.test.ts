@@ -7,6 +7,7 @@ import { config, seated, ships } from '../sim/arena.ts';
 import { AIPilot } from '../../../src/ai/ai.ts';
 import { unpackInput } from '../../../src/replay/packed-input.ts';
 import { hashWorld } from '../../../src/sim/netstate.ts';
+import { assertPlaysOnAs, jumpTo, stepRecorded } from './replay.set-up.ts';
 import { Recording, Replay } from '../../../src/replay/replay.ts';
 import { World } from '../../../src/sim/sim.ts';
 import { SKILLS } from '../../../src/config/skill.ts';
@@ -41,29 +42,22 @@ test('a replay plays every step as it was, wherever it jumps to, with people or 
       const hashes: number[] = [];
       for (const held of keys)
         for (let i = 0; i < 30 && !world.over; i++) {
-          const inputs = pilots.map((p, k) => p?.update() ?? unpackInput(held[k]));
-          recording.addInputs(inputs);
-          world.step(inputs);
+          stepRecorded(
+            recording,
+            world,
+            pilots.map((p, k) => p?.update() ?? unpackInput(held[k])),
+          );
           hashes.push(hashWorld(world));
         }
       const replay = new Replay(recording);
       replay.land();
-      hashes.forEach((h, i) => {
-        replay.advance();
-        if (hashWorld(replay.world) !== h) assert.fail(`differs from step ${i + 1} of ${hashes.length}`);
-      });
+      assertPlaysOnAs(replay, hashes, 0, hashes.length);
       assert.ok(replay.over);
       // Going back and forth in it, before and after it was played that far, leads to the same fight.
       for (const r of [replay, new Replay(recording)])
         for (const to of jumps) {
-          r.seek(to);
-          while (!r.ready) r.catchUp(1000);
-          r.land();
-          for (let i = Math.round(to * hashes.length); i < hashes.length && i < to * hashes.length + 90; i++) {
-            r.advance();
-            if (hashWorld(r.world) !== hashes[i])
-              assert.fail(`differs from step ${i + 1} of ${hashes.length} after going to ${to}`);
-          }
+          jumpTo(r, to);
+          assertPlaysOnAs(r, hashes, to, 90);
         }
     },
     { runs: 40 },

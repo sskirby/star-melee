@@ -1,23 +1,22 @@
 // Config files with faults and odd numbers, for the tests of what checks them.
-import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import '../../support/chance.ts';
+import { loadConfig } from '../../../src/config/config.ts';
+import { describeProblems } from '../../../src/config/schema.ts';
+import { tweakedReadJson } from '../../../src/config/tweaks.ts';
+import type { TweakFiles } from '../../../src/config/types.ts';
+import { assertFails, assertInOrder, fsRead, loadTweaked } from './tweaks.set-up.ts';
 
-export const fsRead = (path: string) => {
-  let text: string;
-  try {
-    text = readFileSync(new URL(`../../../${path}`, import.meta.url), 'utf8');
-  } catch {
-    throw new Error(`Could not load ${path} (404)`);
-  }
-  return JSON.parse(text);
-};
+export { assertFails, assertInOrder, fsRead };
 
-/** `text` says each of these parts, in this order. */
-export function assertInOrder(text: string, ...parts: string[]): void {
-  let from = 0;
-  for (const part of parts) {
-    const at = text.indexOf(part, from);
-    assert.ok(at >= 0, `"${part}" is not${text.includes(part) ? ' at that point' : ''} in: ${text}`);
-    from = at + part.length;
-  }
-}
+export const TALON = 'config/ships/talon_interceptor.json',
+  SINGULARITY = 'config/ships/singularity_frigate.json',
+  GAME = 'config/game.json';
+export const XSS = '<img src=x onerror=alert(1)>';
+
+export const load = (files: TweakFiles) => loadConfig(tweakedReadJson(fsRead, files));
+/** What loadConfig() says about tweaks that don't stop it. */
+export const harmless = (files: TweakFiles) => describeProblems(loadTweaked(files).problems);
+/** The tweaks can be played with, and what is pointed out says each of these, in this order. */
+export const assertPointsOut = (files: TweakFiles, ...parts: string[]) => assertInOrder(harmless(files), ...parts);
+/** The config is not loaded with these tweaks, and why says each of these, in this order. */
+export const assertRefused = (files: TweakFiles, ...parts: string[]) => assertFails(() => load(files), ...parts);

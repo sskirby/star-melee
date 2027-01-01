@@ -8,28 +8,31 @@ import { byId, config } from '../sim/arena.ts';
 import { teams } from '../sim/team-fight.set-up.ts';
 const [A, B, C, D, E] = ['chrome_raider', 'red_marlin', 'talon_interceptor', 'kharr_raptor', 'iron_swarm'].map(byId);
 
+const teamFight = () => teams([0, 1, 0, 1], [A, B, C, D], [E, D, C, B], config);
+
+/** A copy of the fight as it is, sent over, goes on as another copy does, and is the same once it is loaded over again. */
+function assertCopiesAlike(w: World, i: number): void {
+  const state = JSON.parse(JSON.stringify(saveWorld(w))) as WorldState,
+    copy = teamFight(),
+    keys = w.ships.map(() => ({ thrust: true, left: i % 180 === 0, primary: true }));
+  loadWorld(copy, state);
+  const there = teamFight();
+  loadWorld(there, state);
+  for (let k = 0; k < 30; k++) {
+    copy.step(keys);
+    there.step(keys);
+  }
+  assert.equal(hashWorld(copy), hashWorld(there));
+  loadWorld(copy, state);
+  assert.equal(hashWorld(copy), hashWorld(w));
+}
+
 test('a fight of two teams goes the same way from a copy of it, at any moment', () => {
-  const world = () => teams([0, 1, 0, 1], [A, B, C, D], [E, D, C, B], config);
-  const pilots = (w: World) => w.ships.map((s) => new AIPilot(w, s));
-  const w = world(),
-    ai = pilots(w);
+  const w = teamFight(),
+    pilots = w.ships.map((s) => new AIPilot(w, s));
   for (let i = 0; i < 60 * 45; i++) {
-    if (i % 90 === 0) {
-      const state = JSON.parse(JSON.stringify(saveWorld(w))) as WorldState,
-        copy = world(),
-        keys = w.ships.map(() => ({ thrust: true, left: i % 180 === 0, primary: true }));
-      loadWorld(copy, state);
-      const there = world();
-      loadWorld(there, state);
-      for (let k = 0; k < 30; k++) {
-        copy.step(keys);
-        there.step(keys);
-      }
-      assert.equal(hashWorld(copy), hashWorld(there));
-      loadWorld(copy, state);
-      assert.equal(hashWorld(copy), hashWorld(w));
-    }
-    w.step(ai.map((p) => p.update()));
+    if (i % 90 === 0) assertCopiesAlike(w, i);
+    w.step(pilots.map((p) => p.update()));
   }
   assert.ok(
     w.ships.some((s) => s.nth > 1),

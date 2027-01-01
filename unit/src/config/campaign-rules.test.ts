@@ -46,27 +46,24 @@ test('the wreck comes in the place of one that every map has', () => {
   assert.ok(rules.places.find((p) => p.id === wreck.insteadOf)!.count > 0);
 });
 const INSTEAD = rules.places.find((p) => p.id === wreckOf(rules)!.insteadOf)!;
+/** The rules with this change to the place that the wreck comes in the place of. */
+const withInstead = (change: Partial<CampaignPlace>) => ({
+  ...rules,
+  places: rules.places.map((p) => (p === INSTEAD ? { ...p, ...change } : p)),
+});
 for (const [what, change] of Object.entries({
   "some maps don't have": { rare: true },
   'no map has': { count: 0 },
   'a faction calls home': { homeworld: true },
 })) {
   test(`no wreck comes in the place of one that ${what}`, () => {
-    assert.equal(
-      wreckOf({
-        ...rules,
-        places: rules.places.map((p) => (p === INSTEAD ? ({ ...p, ...change } as CampaignPlace) : p)),
-      }),
-      undefined,
-    );
+    assert.equal(wreckOf(withInstead(change as Partial<CampaignPlace>)), undefined);
   });
 }
 
 test('no wreck comes in the place of one that itself comes in the place of another', () => {
-  assert.equal(
-    wreckOf({ ...rules, places: rules.places.map((p) => (p === INSTEAD ? { ...p, insteadOf: 'x' } : p)).reverse() }),
-    undefined,
-  );
+  const standIn = withInstead({ insteadOf: 'x' });
+  assert.equal(wreckOf({ ...standIn, places: standIn.places.reverse() }), undefined);
 });
 test('a galaxy may have no wreck', () =>
   assert.equal(wreckOf({ ...rules, places: rules.places.filter((p) => p.insteadOf === undefined) }), undefined));

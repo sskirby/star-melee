@@ -9,6 +9,7 @@ import { CONFIG_VERSION } from '../../../src/config/migrations.ts';
 import { TWEAKS_KEY, TweakStore, exportTweaks, tweakedReadJson } from '../../../src/config/tweaks.ts';
 import type { Config, Json, TweakFiles } from '../../../src/config/types.ts';
 import { readJson, memoryStorage } from '../../support/helpers.ts';
+import { assertInOrder } from '../config/schema.set-up.ts';
 
 const TALON = 'config/ships/talon_interceptor.json',
   TEAMS = 'config/teams.json';
@@ -95,6 +96,11 @@ class Tab {
     return this.edits.said.text;
   }
 
+  /** Write the file on show anew, with these settings in place of its own. */
+  set(settings: object): void {
+    this.edits.edit(JSON.stringify({ ...JSON.parse(this.text), ...settings }));
+  }
+
   change(from: string | RegExp, to: string): void {
     const text = this.text.replace(from, to);
     assert.notEqual(text, this.text, `no ${from}`);
@@ -128,14 +134,13 @@ const exported = (files: TweakFiles, configVersion = CONFIG_VERSION): string =>
   JSON.stringify(exportTweaks(files, configVersion));
 const ship = (config: Config, id: string) => config.ships.find((s) => s.id === id);
 /** The editor's line of news says each of these, in this order. */
-function assertSaid(tab: { said: string }, ...parts: string[]): void {
-  let from = 0;
-  for (const part of parts) {
-    const at = tab.said.indexOf(part, from);
-    assert.ok(at >= 0, `"${part}" is not in: ${tab.said}`);
-    from = at + part.length;
-  }
-}
+const assertSaid = (tab: { said: string }, ...parts: string[]) => assertInOrder(tab.said, ...parts);
+/** Whatever the tab now saves can't be applied, as when an opponent is gone. */
+const failToApply = (tab: Tab, why: string) => {
+  tab.edits.apply = () => {
+    throw new Error(why);
+  };
+};
 
 test('the editor lists every config file but the keys, which are on the Settings page', () => {
   const tab = new Browser().edit(TALON),
@@ -149,15 +154,20 @@ test('the editor lists every config file but the keys, which are on the Settings
   );
 });
 
-test('invalid JSON and configs the game cannot load are refused', () => {
+test('a file that is not valid JSON is not saved', () => {
   const b = new Browser(),
-    tab = b.edit('config/game.json'),
-    { text } = tab;
+    tab = b.edit('config/game.json');
   tab.change('"width": 4800', '"width": 4800,,');
   tab.save();
   assert.ok(tab.said.includes('not valid JSON'), tab.said);
   assert.ok(tab.edits.said.isError);
+  assert.equal(b.tweaks(), null);
+});
 
+test('a config the game cannot load is not saved, though the file on show is fine', () => {
+  const b = new Browser(),
+    tab = b.edit('config/game.json'),
+    { text } = tab;
   tab.edits.select(TALON);
   tab.change('"type": "projectile"', '"type": "bogus"');
   tab.edits.select('config/game.json');
@@ -181,7 +191,7 @@ test('saving or importing a config with a section that is none is refused', asyn
     tab = b.edit('config/game.json');
   await tab.import(exported({ 'config/game.json': { render: 5 } }));
   assert.ok(tab.said.includes('render must be an object, not 5'), tab.said);
-  tab.edits.edit(JSON.stringify({ ...JSON.parse(tab.text), match: [] }));
+  tab.set({ match: [] });
   tab.save();
   assert.ok(tab.said.includes('match must be an object, not a list of 0'), tab.said);
   assert.equal(b.tweaks(), null);
@@ -190,25 +200,25 @@ test('saving or importing a config with a section that is none is refused', asyn
 test('saving numbers too big to fight with is refused', () => {
   const b = new Browser(),
     tab = b.edit(TALON);
-  tab.edits.edit(JSON.stringify({ ...JSON.parse(tab.text), radius: 1e308 }));
+  tab.set({ radius: 1e308 });
   tab.save();
   assert.ok(tab.said.includes('radius is too big a number for the game'), tab.said);
   assert.equal(b.tweaks(), null);
 });
 
-/** The Talon has a cloak for a special, for which its signature is not made. */
-const cloaked = (text: string): string =>
-  JSON.stringify({ ...JSON.parse(text), secondary: { type: 'cloak', name: 'Cloak', energyCost: 6, color: '#88ffcc' } });
+/** A cloak for a special, for which the Talon's signature is not made. */
+const CLOAK = { secondary: { type: 'cloak', name: 'Cloak', energyCost: 6, color: '#88ffcc' } };
 
 test("a ship's special can be changed to another type without a question about its signature", () => {
   const tab = new Browser().edit(TALON);
-  tab.edits.edit(cloaked(tab.text));
+  tab.set(CLOAK);
   tab.saveAndReload();
 });
 
 test("a signature of the player's own that doesn't go with the ship is asked about", () => {
   const tab = new Browser().edit(TALON);
-  tab.edits.edit(cloaked(tab.text.replace('Rock drill', 'Mine')));
+  tab.change('Rock drill', 'Mine');
+  tab.set(CLOAK);
   tab.save();
   assert.ok(
     tab.said.startsWith('Not saved yet.') && tab.said.includes('signature is for an ability of the type "projectile"'),
@@ -285,7 +295,7 @@ async function misspeltImported() {
 test('a misspelt setting is asked about before it is saved', () => {
   const b = new Browser(),
     tab = b.edit(TALON);
-  tab.edits.edit(JSON.stringify({ ...JSON.parse(tab.text), ...MISSPELT[TALON] }));
+  tab.set(MISSPELT[TALON]);
   tab.save();
   assert.ok(tab.said.includes(SAYS_MISSPELT), tab.said);
   assert.ok(tab.edits.said.offer);
@@ -573,9 +583,7 @@ test('a ship taken off the list by hand stays off after a save that could not be
   tab.edits.live = true;
   tab.edits.copyShip('mine');
   tab.edits.select(SHIP_LIST);
-  tab.edits.apply = () => {
-    throw new Error('It could not be sent.');
-  };
+  failToApply(tab, 'It could not be sent.');
   tab.save();
   assert.equal(tab.said, 'It could not be sent.');
   assert.deepEqual(b.tweaks()?.[SHIP_LIST], { ships: { added: ['mine'] } });
@@ -751,9 +759,7 @@ test('Copy ship and the field help go by the text that is shown, also when what 
   const b = new Browser(),
     tab = b.edit(TALON);
   tab.edits.live = true;
-  tab.edits.apply = () => {
-    throw new Error('No answer.');
-  };
+  failToApply(tab, 'No answer.');
   tab.change('{', '{\n  "note": "a line more, so that every field moves down",');
   tab.crew(30);
   tab.save(); // (which asks about the note)

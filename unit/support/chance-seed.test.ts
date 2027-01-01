@@ -84,22 +84,19 @@ function reached(file: string, seen = new Set<string>()): Set<string> {
   return seen;
 }
 
+const filesWith = (files: string[], text: RegExp) =>
+  files.filter((f) => text.test(readFileSync(join(ROOT, f), 'utf8')));
+
 test("nothing in src/ draws a seed or a ship with Math.random, which the browser tests can't hold still", () => {
   const LOOKS = ['src/maths/chance.ts', 'src/sim/sim.ts', 'src/sound/synth.ts', 'src/telemetry/telemetry.ts']; // (sim.ts: a world that is given no seed, as only tests make)
-  const users = globSync('src/**/*.{ts,tsx}', { cwd: ROOT }).filter(
-    (f) =>
-      !f.startsWith('src/render/fx/') &&
-      /^(?!\s*(\/\/|\*)).*\bMath\.random\b/m.test(readFileSync(join(ROOT, f), 'utf8')),
-  );
+  const IN_CODE = /^(?!\s*(\/\/|\*)).*\bMath\.random\b/m; // (not in a comment)
+  const files = globSync('src/**/*.{ts,tsx}', { cwd: ROOT }).filter((f) => !f.startsWith('src/render/fx/')),
+    users = filesWith(files, IN_CODE);
   assert.deepEqual(users.sort(), LOOKS);
 });
 
 test('every test file with code that draws by chance has unit/support/chance.ts', () => {
-  const draws = new Set(
-    globSync(['src/**/*.{ts,tsx}', 'tools/*.ts'], { cwd: ROOT }).filter((f) =>
-      /\bMath\.random\b/.test(readFileSync(join(ROOT, f), 'utf8')),
-    ),
-  );
+  const draws = new Set(filesWith(globSync(['src/**/*.{ts,tsx}', 'tools/*.ts'], { cwd: ROOT }), /\bMath\.random\b/));
   const without = globSync(TEST_FILES, { cwd: ROOT }).filter((f) => {
     const all = reached(f);
     return !all.has('unit/support/chance.ts') && [...all].some((x) => draws.has(x));

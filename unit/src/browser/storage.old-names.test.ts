@@ -27,6 +27,9 @@ function storage(holds: Record<string, string>, room = Infinity): Storage {
 const OLD = { 'kirbyMelee.campaign': '{"day":3}', 'kirby-melee.tweaks': '{"files":{}}' };
 const NEW = { 'starMelee.campaign': '{"day":3}', 'starMelee.tweaks': '{"files":{}}' };
 
+/** How many characters of a storage's room this takes. */
+const sizeOf = (holds: object) => Object.entries(holds).flat().join('').length;
+
 /** What is in it, but for the note of what was taken over. */
 const held = (s: Storage): Record<string, string> => {
   const { 'starMelee.takenOver': _, ...rest } = s;
@@ -45,6 +48,21 @@ function inBrowser(t: TestContext, kept: Storage): Storage {
   const before = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')!;
   Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: kept });
   t.after(() => Object.defineProperty(globalThis, 'localStorage', before));
+  return kept;
+}
+
+/** The browser's own storage is one that holds what `kept` does, with no room for more. */
+const fullBrowser = (t: TestContext, kept: Storage) => inBrowser(t, storage({ ...kept }, sizeOf(kept)));
+
+/** A storage that has the old copies and takes nothing but what is written under their names. */
+function refusing(holds: Record<string, string>): Storage {
+  const kept = storage(holds, 0);
+  kept.setItem = function (this: Record<string, string>, key: string, value: string) {
+    // (it takes back what it had)
+    if (!key.startsWith('kirby')) throw new DOMException('Over the quota.', 'QuotaExceededError');
+    this[key] = value;
+  };
+  Object.defineProperty(kept, 'setItem', { enumerable: false });
   return kept;
 }
 
@@ -81,9 +99,7 @@ test('a list that is emptied is gone under the old name too', (t) => {
 });
 
 test('the old copies make room for a save that needs it', (t) => {
-  const kept = visited(),
-    full = Object.entries(kept).flat().join('').length;
-  const tight = inBrowser(t, storage({ ...kept }, full));
+  const tight = fullBrowser(t, visited());
   assert.equal(keep('starMelee.name', 'Ann'), true);
   assert.deepEqual(held(tight), { ...NEW, 'starMelee.name': 'Ann' });
 });
@@ -91,18 +107,13 @@ test('the old copies make room for a save that needs it', (t) => {
 test('an old copy that has not been taken over is never given up for room', (t) => {
   const kept = visited();
   kept.setItem('kirbyMelee.campaign', '{"day":4}');
-  const tight = inBrowser(t, storage({ ...kept }, Object.entries(kept).flat().join('').length));
+  const tight = fullBrowser(t, kept);
   keep('starMelee.name', 'Ann');
   assert.equal(tight.getItem('kirbyMelee.campaign'), '{"day":4}');
 });
 
 test('without room for the note of what was taken over, the old copies go', () => {
-  const kept = storage(
-    OLD,
-    Object.entries({ ...OLD, ...NEW })
-      .flat()
-      .join('').length,
-  );
+  const kept = storage(OLD, sizeOf({ ...OLD, ...NEW }));
   takeOldNames(kept, 'localStorage');
   assert.deepEqual(held(kept), NEW);
   kept.removeItem('starMelee.tweaks');
@@ -111,8 +122,7 @@ test('without room for the note of what was taken over, the old copies go', () =
 });
 
 test('a list that a tab on the release before began afresh, as its copy was given up, does not replace the whole one', (t) => {
-  const kept = visited();
-  const tight = inBrowser(t, storage({ ...kept }, Object.entries(kept).flat().join('').length));
+  const tight = fullBrowser(t, visited());
   keep('starMelee.name', 'Ann');
   const after = storage({ ...Object.fromEntries(Object.entries(tight)), 'kirbyMelee.campaign': '{"day":1}' });
   takeOldNames(after, 'localStorage');
@@ -120,14 +130,8 @@ test('a list that a tab on the release before began afresh, as its copy was give
 });
 
 test('a storage that refuses everything keeps what it has, and that is reported', (t) => {
-  const kept = storage(OLD, 0),
+  const kept = refusing(OLD),
     reported: string[] = [];
-  kept.setItem = function (this: Record<string, string>, key: string, value: string) {
-    // (it takes back what it had)
-    if (!key.startsWith('kirby')) throw new DOMException('Over the quota.', 'QuotaExceededError');
-    this[key] = value;
-  };
-  Object.defineProperty(kept, 'setItem', { enumerable: false });
   whenNotKept(({ key }) => reported.push(key));
   t.after(() => whenNotKept(() => {}));
   takeOldNames(kept, 'localStorage');
@@ -142,7 +146,7 @@ test('what other games at the same address saved is left alone', () => {
 });
 
 test('a storage without room for both has it all under the new name', () => {
-  const kept = storage(OLD, Object.entries(OLD).flat().join('').length);
+  const kept = storage(OLD, sizeOf(OLD));
   takeOldNames(kept, 'localStorage');
   assert.deepEqual(held(kept), NEW);
 });

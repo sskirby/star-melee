@@ -5,10 +5,11 @@ import { teamSeats } from '../../../src/sim/seats.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { hashWorld, loadWorld, saveWorld } from '../../../src/sim/netstate.ts';
+import { stepRecorded } from './replay.set-up.ts';
 import { Recording, Replay } from '../../../src/replay/replay.ts';
 import { World } from '../../../src/sim/sim.ts';
 import { wayOutOf } from '../../../src/sim/way-out.ts';
-import { byId, calm } from '../sim/arena.ts';
+import { byId, calm, sendWorld } from '../sim/arena.ts';
 import { readJson } from '../../support/helpers.ts';
 import { battle } from '../sim/way-out.set-up.ts';
 
@@ -33,14 +34,14 @@ function recorded() {
     recording = new Recording({ game: calm, seats, options }, world);
   for (let i = 0; i < 600; i++) {
     if (i === 90) assert.ok(recording.callWayOut());
-    const inputs = world.ships.map(() => ({ thrust: i % 3 === 0 }));
-    recording.addInputs(inputs);
-    world.step(inputs);
+    stepRecorded(
+      recording,
+      world,
+      world.ships.map(() => ({ thrust: i % 3 === 0 })),
+    );
   }
   return { world, recording };
 }
-const snapshot = (w: World) => JSON.parse(JSON.stringify(saveWorld(w)));
-
 test('a recording calls the way out only once', () => {
   assert.ok(!recorded().recording.callWayOut());
 });
@@ -56,11 +57,11 @@ test('a replay calls the way out at the same moment', () => {
 test('a snapshot has the way out', () => {
   const { world } = recorded(),
     other = battle();
-  loadWorld(other, snapshot(world));
+  sendWorld(world, other);
   assert.deepEqual([other.leaving, wayOutOf(other, 0)], [0, wayOutOf(world, 0)]);
 });
 
 test('a snapshot with a side that cannot be leaving is refused', () => {
-  const saved = snapshot(recorded().world);
+  const saved = saveWorld(recorded().world);
   assert.throws(() => loadWorld(battle(), { ...saved, leaving: 7 }), /leaves/);
 });

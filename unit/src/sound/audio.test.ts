@@ -4,7 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Sound } from '../../../src/sound/audio.ts';
 import { recipeLength } from '../../../src/sound/synth.ts';
-import { fakeSound, soundConfig } from './fakes/synth.ts';
+import { fakeSound, hearSteps, openingGate, soundConfig } from './fakes/synth.ts';
+import { near } from '../../support/helpers.ts';
 import { byId, calm, config, duel, oneBody, run, weightless, withAbility, seated } from '../sim/arena.ts';
 import { World } from '../../../src/sim/sim.ts';
 import { callWayOut } from '../../../src/sim/way-out.ts';
@@ -33,13 +34,8 @@ function heard(a: string, b: string, aCfg = byId(a)) {
   const { w, s, t } = duel(a, b, { aCfg });
   const { sound, synth, clock } = fakeSound({ events: { charge: 'whine', spool: 'whine' }, sounds: { whine: {} } });
   w.onEvent = (ev, world: World) => sound.onEvent(ev, world);
-  const play = (seconds: number, input: Partial<Input> = {}) => {
-    for (let i = 0; i < seconds / w.dt; i++) {
-      run(w, w.dt, [input]);
-      clock.currentTime += w.dt;
-      sound.update(w);
-    }
-  };
+  const play = (seconds: number, input: Partial<Input> = {}) =>
+    hearSteps(w, sound, clock, Math.ceil(seconds / w.dt), [input]);
   return { w, s, t, sound, synth, clock, play };
 }
 
@@ -95,6 +91,13 @@ for (const [what, lose] of [
     assert.equal(h.synth.sounding().length, 0);
   });
 
+/** This fight, heard only as its gates open. */
+function hearingGates(w: World) {
+  const { sound, synth, clock } = fakeSound({ events: { 'gate.opening': 'whirl' }, sounds: { whirl: {} } });
+  const play = (seconds: number) => hearSteps(w, sound, clock, Math.round(seconds / w.dt));
+  return { sound, synth, play };
+}
+
 /** A fight of four, each with a ship to come, in which only gates are heard opening. `lose` has a player lose their ship. */
 function gates(openSeconds = config.match.gate.openSeconds) {
   const { waitSeconds } = config.match.gate,
@@ -106,19 +109,13 @@ function gates(openSeconds = config.match.gate.openSeconds) {
     }),
     { seed: 3 },
   );
-  const { sound, synth, clock } = fakeSound({ events: { 'gate.opening': 'whirl' }, sounds: { whirl: {} } });
-  const play = (seconds: number) => {
-    for (let i = 0; i < Math.round(seconds / w.dt); i++) {
-      w.step([]);
-      clock.currentTime += w.dt;
-      sound.update(w);
-    }
-  };
+  const { sound, synth, play } = hearingGates(w);
   const lose = (seat: number) => w.damageShip(w.ships[seat], 1000);
   return { w, sound, synth, play, lose, untilOpen: waitSeconds - openSeconds };
 }
 
-test('a gate that goes back to closed as its side is leaving falls silent, while the way out is heard opening', () => {
+/** Two sides of two, with more ships to come and a way out that either may call. */
+function fleetsWithAWayOut() {
   const sides = [0, 0, 1, 1],
     [A, B] = [byId('talon_interceptor'), byId('chrome_raider')],
     teamFleets = [
@@ -126,19 +123,16 @@ test('a gate that goes back to closed as its side is leaving falls silent, while
       [B, A],
     ];
   const w = new World(weightless, seated([A, B, B, A], { sides }), {
-      seed: 3,
-      teamFleets,
-      wayOut: { away: 900, openSeconds: 1.5, radius: 60 },
-    }),
+    seed: 3,
+    teamFleets,
+    wayOut: { away: 900, openSeconds: 1.5, radius: 60 },
+  });
+  return { w, ...hearingGates(w) };
+}
+
+test('a gate that goes back to closed as its side is leaving falls silent, while the way out is heard opening', () => {
+  const { w, synth, play } = fleetsWithAWayOut(),
     { waitSeconds, openSeconds } = config.match.gate;
-  const { sound, synth, clock } = fakeSound({ events: { 'gate.opening': 'whirl' }, sounds: { whirl: {} } });
-  const play = (seconds: number) => {
-    for (let i = 0; i < Math.round(seconds / w.dt); i++) {
-      w.step([]);
-      clock.currentTime += w.dt;
-      sound.update(w);
-    }
-  };
   for (const s of w.ships) s.invuln = s === w.ships[1] ? 0 : 99;
   w.damageShip(w.ships[1], 1000);
   play(waitSeconds - openSeconds / 2);
@@ -167,20 +161,38 @@ test('each gate is heard opening for as long as it takes, whatever other gates d
     synth.played.map((p) => p.fadedAt),
     [null, null],
   );
-  for (const p of synth.played) assert.ok(Math.abs(p.end - p.start - config.match.gate.openSeconds) < 0.03);
+  for (const p of synth.played) near(p.end - p.start, config.match.gate.openSeconds, 0.03, 'how long it is heard');
 });
 
-test('a gate falls silent once the fight is decided, or if its ship comes early', () => {
-  const { w, synth, play, lose, untilOpen } = gates();
-  lose(0);
-  play(0.3);
-  lose(1);
-  play(untilOpen + 0.2);
-  assert.equal(synth.sounding().length, 2);
+/** Two gates are heard opening: player 0's, and player 1's that began after it. */
+function twoGates() {
+  const h = gates();
+  h.lose(0);
+  h.play(0.3);
+  h.lose(1);
+  h.play(h.untilOpen + 0.2);
+  assert.equal(h.synth.sounding().length, 2);
+  return h;
+}
+
+/** The ship of the first gate comes at once. */
+function firstShipComes({ w, play }: ReturnType<typeof gates>) {
   w.gates[0].t = w.dt / 2;
   play(0.05);
-  assert.deepEqual(synth.sounding(), [synth.played[1]]);
+}
+
+test('a gate falls silent if its ship comes early', () => {
+  const h = twoGates();
+  firstShipComes(h);
+  assert.deepEqual(h.synth.sounding(), [h.synth.played[1]]);
+});
+
+test('a gate that goes back to closed once the fight is decided falls silent', () => {
+  const h = twoGates(),
+    { w, synth, play, lose } = h;
+  firstShipComes(h);
   for (const seat of [0, 2, 3]) {
+    // Lost for good, with no ship to follow.
     w.fleets[seat] = [w.ships[seat].cfg];
     w.ships[seat].arriving = 0;
     lose(seat);
@@ -190,16 +202,19 @@ test('a gate falls silent once the fight is decided, or if its ship comes early'
   assert.equal(synth.sounding().length, 0);
 });
 
-test('a gate whose sound was cut short, by a stall or a guess made afresh, is heard again for the time it has left', () => {
-  for (const cut of [
-    ({ sound }: ReturnType<typeof gates>) => sound.reset(),
+for (const [what, cut] of [
+  ['a stall online', ({ sound }: ReturnType<typeof gates>) => sound.reset()],
+  [
+    'a guess made afresh',
     ({ w, sound }: ReturnType<typeof gates>) => {
       const was = w.gates;
       w.gates = [];
       sound.update(w);
       w.gates = was;
     },
-  ]) {
+  ],
+] as const)
+  test(`a gate whose sound was cut short by ${what} is heard again for the time it has left`, () => {
     const h = gates();
     h.lose(0);
     h.play(h.untilOpen + 0.5);
@@ -207,9 +222,9 @@ test('a gate whose sound was cut short, by a stall or a guess made afresh, is he
     assert.equal(h.synth.sounding().length, 0);
     h.play(0.05);
     const [again] = h.synth.sounding();
-    assert.ok(again && Math.abs(again.end - again.start - (config.match.gate.openSeconds - 0.5)) < 0.03);
-  }
-});
+    assert.ok(again, 'heard again');
+    near(again.end - again.start, config.match.gate.openSeconds - 0.5, 0.03, 'for');
+  });
 
 /** What is heard until it is over (what builds up to something, and jets that fire), each heard for a moment already, and the seconds left. `play` shows the fight at `pace`. */
 const buildUps = (['charge', 'held charge', 'spool', 'flare', 'jets', 'firing jets', 'gate'] as const).map((what) => ({
@@ -237,7 +252,7 @@ const buildUps = (['charge', 'held charge', 'spool', 'flare', 'jets', 'firing je
       { secondary: what === 'spool' },
     ];
     if (hazard) Object.assign(w.hazards[0], { t: w.dt / 2, phase: what === 'firing jets' ? 'warning' : 'calm' });
-    if (what === 'gate') w.gates = [{ id: 99, kind: 'gate', player: 0, x: 0, y: 0, r: 50, t: 1 }];
+    if (what === 'gate') w.gates = [openingGate()];
     const left = () =>
       ({
         charge: beam.charging?.t,
@@ -260,14 +275,12 @@ const buildUps = (['charge', 'held charge', 'spool', 'flare', 'jets', 'firing je
     return { sound, synth, clock, play, left };
   },
 }));
-const near = (a: number, b: number, what: string) => assert.ok(Math.abs(a - b) < 0.05, `${what}: ${a}, not ${b}`);
-
 test('in slow motion a build-up is heard for as long as it is seen', () => {
   for (const { what, start } of buildUps) {
     const h = start();
     h.play(3, 0.5);
     assert.equal(h.synth.played.length, 1, what);
-    near(h.synth.played[0].end - h.clock.currentTime, h.left() / 0.5, what);
+    near(h.synth.played[0].end - h.clock.currentTime, h.left() / 0.5, 0.05, what);
   }
 });
 
@@ -278,7 +291,7 @@ test('slow motion that goes on or off in the middle of a build-up leaves its sou
       h.play(4, pace);
       const now = h.synth.sounding();
       assert.equal(now.length, 1, what);
-      near(now[0].end - h.clock.currentTime, h.left() / pace, what);
+      near(now[0].end - h.clock.currentTime, h.left() / pace, 0.05, what);
     }
     assert.equal(h.synth.played.length, 3, what);
   }
@@ -294,7 +307,7 @@ test('a build-up that a stall online has silenced is heard again for the time it
     h.play(1);
     const now = h.synth.sounding();
     assert.equal(now.length, 1, what);
-    near(now[0].end - h.clock.currentTime, h.left(), what);
+    near(now[0].end - h.clock.currentTime, h.left(), 0.05, what);
   }
 });
 
@@ -313,22 +326,26 @@ test('a jump key held through one jump after another has each heard spooling up'
   );
 });
 
+/** Where each sound that is played from now on comes from. */
+function placesPlayedFrom(sound: Sound) {
+  const from: (number | undefined)[] = [],
+    play = sound.play.bind(sound);
+  sound.play = (name, x, ev) => {
+    if (name) from.push(x);
+    return play(name, x, ev);
+  };
+  return from;
+}
+
 test('ships that charge or spool up at once are each heard, from where they are', () => {
   for (const [id, keys] of [
     ['red_marlin', { primary: true }],
     ['chrome_raider', { secondary: true }],
   ] as const) {
     const { w, s, t, sound, synth, clock } = heard(id, id);
-    const from: (number | undefined)[] = [],
-      play = sound.play.bind(sound);
-    sound.play = (name, x, ev) => {
-      if (name) from.push(x);
-      return play(name, x, ev);
-    };
+    const from = placesPlayedFrom(sound);
     for (const ship of [s, t]) ship.energy = ship.cfg.energy.max;
-    run(w, w.dt, [keys, keys]);
-    clock.currentTime += w.dt;
-    sound.update(w);
+    hearSteps(w, sound, clock, 1, [keys, keys]);
     assert.equal(synth.sounding().length, 2, id);
     assert.deepEqual(from, [s.x, t.x], id);
   }
@@ -372,7 +389,7 @@ test('unmuted in the middle of the second of two charges in a row, a player hear
   sound.muted = false;
   hold(0.02);
   assert.equal(synth.played.length, 2);
-  near(synth.played[1].end - clock.currentTime, s.charging!.t, 'what is left');
+  near(synth.played[1].end - clock.currentTime, s.charging!.t, 0.05, 'what is left');
 });
 
 test('a build-up that has run its course is not heard again, in slow motion or not, while its charge is held', () => {
@@ -593,10 +610,8 @@ test('a sound comes from the side its ship is on, in a window of no size too', (
 test('the sound of a flare going off can last as long as the flare', () => {
   const { w } = duel('red_marlin', 'iron_swarm'),
     { sound, synth } = fakeSound({ events: { 'hazard.flare.firing': 'bang' }, sounds: { bang: {} } });
-  sound.onEvent(
-    { type: 'hazard', hazard: 'flare', phase: 'firing', angle: w.ships[0].angle, time: 3, x: 0, y: 0, color: '#fff' },
-    w,
-  );
+  const angle = w.ships[0].angle;
+  sound.onEvent({ type: 'hazard', hazard: 'flare', phase: 'firing', angle, time: 3, x: 0, y: 0, color: '#fff' }, w);
   assert.equal(synth.played[0].end, 3);
 });
 
@@ -612,11 +627,7 @@ function lastJets(phase: 'warning' | 'firing') {
   w.onEvent = (ev, world: World) => sound.onEvent(ev, world);
   Object.assign(w.hazards[0], { phase, t: 9, duration: 9 });
   w.damageShip(w.ships[0], 9999);
-  const step = () => {
-    w.step();
-    clock.currentTime += w.dt;
-    sound.update(w);
-  };
+  const step = () => hearSteps(w, sound, clock, 1);
   step();
   return { w, synth, step };
 }

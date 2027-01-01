@@ -5,9 +5,12 @@ import '../../support/chance.ts';
 import { DownloadError, downloadJson } from '../../../src/browser/download.ts';
 
 /** Stands in for the network: answers each request with the next of `answers` (then the last again). */
-function network(t: TestContext, answers: (() => Response)[]): { asked: number } {
-  const seen = { asked: 0 };
-  t.mock.method(globalThis, 'fetch', async () => answers[Math.min(seen.asked++, answers.length - 1)]());
+function network(t: TestContext, answers: (() => Response)[]): { asked: number; requests: unknown[][] } {
+  const seen = { asked: 0, requests: [] as unknown[][] };
+  t.mock.method(globalThis, 'fetch', async (...request: unknown[]) => {
+    seen.requests.push(request);
+    return answers[Math.min(seen.asked++, answers.length - 1)]();
+  });
   // The waits between tries take no time.
   t.mock.method(globalThis, 'setTimeout', (run: () => void) => {
     queueMicrotask(run);
@@ -73,8 +76,7 @@ for (const [what, answer, says] of [
 }
 
 test("a file is never taken from the browser's cache without asking whether it is still right", async (t) => {
-  network(t, [whole]);
+  const seen = network(t, [whole]);
   await downloadJson('x.json');
-  const { mock } = globalThis.fetch as unknown as { mock: { calls: { arguments: unknown[] }[] } };
-  assert.deepEqual(mock.calls[0].arguments, ['x.json', { cache: 'no-cache' }]);
+  assert.deepEqual(seen.requests[0], ['x.json', { cache: 'no-cache' }]);
 });

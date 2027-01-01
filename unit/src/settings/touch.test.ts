@@ -50,6 +50,10 @@ test("a thumb back at the ring's new centre coasts", () => {
   assert.deepEqual(readStick(back, size), { aim: null, thrust: false });
 });
 
+/** Where a ship at `angle` heads after holding these keys for a frame, turning `step` in that time. */
+const turned = (angle: number, keys: { left: boolean; right: boolean }, step: number) =>
+  normAngle(angle + ((keys.left ? 1 : 0) - (keys.right ? 1 : 0)) * step);
+
 test('steering takes the short way round', () => {
   assert.deepEqual(steer(0, 1, 0.05), { left: true, right: false });
   assert.deepEqual(steer(0, -1, 0.05), { left: false, right: true });
@@ -60,33 +64,45 @@ test('steering turns neither way within half a step of the heading', () => {
   assert.deepEqual(steer(1, 1.02, 0.05), { left: false, right: false });
 });
 
-test('steering settles on the heading without rocking', () => {
-  for (const [from, to, rate] of [
-    [0, 2, 240],
-    [1, -2.5, 55],
-    [-3, 3, 120],
-  ]) {
-    const step = fromDegrees(rate) / 60;
-    let a = from,
-      turns = 0;
-    for (let t = 0; t < 600; t++) {
-      const k = steer(a, to, step);
-      a = normAngle(a + ((k.left ? 1 : 0) - (k.right ? 1 : 0)) * step);
-      if (t > 300) turns += +(k.left || k.right);
-    }
-    assert.ok(Math.abs(normAngle(to - a)) <= step / 2 + 1e-9, 'ends facing the heading');
-    assert.equal(turns, 0, 'and stays there');
+/**
+ * Where ten seconds of steering from `from` to `to` leave a ship that turns `step` a frame, and in how many frames of
+ * the last five it still turned.
+ */
+function steered(from: number, to: number, step: number) {
+  let angle = from,
+    turns = 0;
+  for (let t = 0; t < 600; t++) {
+    const keys = steer(angle, to, step);
+    angle = turned(angle, keys, step);
+    if (t > 300) turns += +(keys.left || keys.right);
   }
-});
+  return { angle, turns };
+}
+
+for (const [from, to, rate] of [
+  [0, 2, 240],
+  [1, -2.5, 55],
+  [-3, 3, 120],
+]) {
+  test(`steering from ${from} to ${to} at ${rate}° a second settles on the heading without rocking`, () => {
+    const step = fromDegrees(rate) / 60;
+    const { angle, turns } = steered(from, to, step);
+    assert.ok(Math.abs(normAngle(to - angle)) <= step / 2 + 1e-9, 'ends facing the heading');
+    assert.equal(turns, 0, 'and stays there');
+  });
+}
+
+/** How many frames steering takes from 0 to within half a step of `to`. */
+function framesToReach(to: number, step: number): number {
+  let angle = 0,
+    frames = 0;
+  while (Math.abs(normAngle(to - angle)) > step / 2) {
+    angle = turned(angle, steer(angle, to, step), step);
+    frames++;
+  }
+  return frames;
+}
 
 test('it turns no faster than holding the key would', () => {
-  const step = fromDegrees(90) / 60;
-  let a = 0,
-    ticks = 0;
-  while (Math.abs(normAngle(Math.PI / 2 - a)) > step / 2) {
-    const k = steer(a, Math.PI / 2, step);
-    a += ((k.left ? 1 : 0) - (k.right ? 1 : 0)) * step;
-    ticks++;
-  }
-  assert.equal(ticks, 60); // 90° at 90°/s: one second
+  assert.equal(framesToReach(Math.PI / 2, fromDegrees(90) / 60), 60); // 90° at 90°/s: one second
 });

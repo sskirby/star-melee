@@ -5,6 +5,7 @@ import { mock } from 'node:test';
 import worker from '../../../services/usage/worker.ts';
 import type { FightShipRow, MatchRow, SentUsage, VisitRow } from '../../../src/telemetry/usage-rows.ts';
 import { usageDatabase } from './d1.ts';
+import { sentryHears } from './sentry.ts';
 
 export const VISIT: VisitRow = {
   visit_id: newId(),
@@ -104,18 +105,8 @@ export function service({ limit = Infinity, rowsRead = 0, key = KEY as string | 
   const { db, query } = usageDatabase({ rowsRead }),
     asked = new Map<string, number>(),
     work: Promise<unknown>[] = [];
-  const reports: {
-    message: string;
-    environment: string;
-    release: string;
-    fingerprint: string[];
-    exception?: { values: { value: string }[] };
-  }[] = [];
   mock.method(console, 'error', () => {}); // (it logs there, too)
-  mock.method(globalThis, 'fetch', async (_: string, { body }: RequestInit) => {
-    reports.push(JSON.parse((body as string).split('\n')[2]));
-    return new Response('{}');
-  });
+  const reports = sentryHears();
   const SENDING = {
     limit: async ({ key }: { key: string }) => {
       asked.set(key, (asked.get(key) ?? 0) + 1);
@@ -156,6 +147,12 @@ export function service({ limit = Infinity, rowsRead = 0, key = KEY as string | 
     );
   return { db, query, ask, send, rows, reports };
 }
+
+/** What the same visit sends of its next match. */
+export const anotherMatch = (sent: SentUsage, match: object = {}): SentUsage => ({
+  ...sent,
+  match: { ...sent.match!, match_id: newId(), ...match },
+});
 
 /** A match of a gauntlet: this many fights of a few ships. */
 export const gauntlet = (fights: number, ships = 2): SentUsage => ({

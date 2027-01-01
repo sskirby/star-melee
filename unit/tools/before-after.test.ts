@@ -53,6 +53,16 @@ test('a file that is no .ts script is refused, not overwritten', () => {
   assert.ok(existsSync(file));
 });
 
+const ffmpeg = (...args: string[]) => execFileSync('ffmpeg', ['-loglevel', 'error', ...args]);
+const picture = (file: string, size: string) =>
+  ffmpeg('-f', 'lavfi', '-i', `color=red:s=${size}`, '-frames:v', '1', file);
+const film = (file: string, size: string) => ffmpeg('-f', 'lavfi', '-i', `testsrc=s=${size}:d=1.5:r=30`, file);
+/** Width and height of a picture or film, as "width,height". */
+const sizeOf = (file: string) =>
+  execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', file], {
+    encoding: 'utf8',
+  }).trim();
+
 test('pictures of any shape are joined at one size', {
   skip: !!spawnSync('ffmpeg', ['-version']).error && 'needs ffmpeg',
 }, (t) => {
@@ -60,38 +70,12 @@ test('pictures of any shape are joined at one size', {
   const out = path.join(folder, 'shapes');
   for (const side of ['before', 'after']) {
     mkdirSync(path.join(out, side), { recursive: true });
-    for (const [name, size] of [
-      ['wide.jpg', '2560x40'],
-      ['tall.jpg', '60x900'],
-    ])
-      execFileSync('ffmpeg', [
-        '-loglevel',
-        'error',
-        '-f',
-        'lavfi',
-        '-i',
-        `color=red:s=${size}`,
-        '-frames:v',
-        '1',
-        path.join(out, side, name),
-      ]);
-    execFileSync('ffmpeg', [
-      '-loglevel',
-      'error',
-      '-f',
-      'lavfi',
-      '-i',
-      'testsrc=s=641x361:d=1.5:r=30',
-      path.join(out, side, 'film.mp4'),
-    ]);
+    picture(path.join(out, side, 'wide.jpg'), '2560x40');
+    picture(path.join(out, side, 'tall.jpg'), '60x900');
+    film(path.join(out, side, 'film.mp4'), '641x361');
   }
   join(out);
-  const size = (file: string) =>
-    execFileSync(
-      'ffprobe',
-      ['-v', 'error', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', path.join(out, file)],
-      { encoding: 'utf8' },
-    ).trim();
+  const size = (file: string) => sizeOf(path.join(out, file));
   assert.deepEqual(['wide.jpg', 'tall.jpg', 'film.mp4'].map(size), Array(3).fill('2568,720'));
   assert.equal(size('film-frames.jpg').split(',')[0], '1600');
 });
