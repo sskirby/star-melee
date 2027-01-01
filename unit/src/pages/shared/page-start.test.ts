@@ -1,5 +1,6 @@
 // What the page reports by itself while none of the game's code runs (src/pages/shared/page-start.js), in an imitation of a page.
 // That it is in the built pages: unit/vite.config.test.ts. In a browser: e2e/telemetry/telemetry.spec.ts.
+import '../../../support/no-network.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

@@ -5,6 +5,7 @@
 // A test whose rule holds only for some draws passes or fails always, which hides that it assumes something. To look for those:
 //   CHANCE_SEED=random mise run test
 // It names the seed of a file with a failure, which CHANCE_SEED=<seed> then tries again. (e2e too: it prints the seed as it starts.)
+import './no-network.ts'; // (as nearly every test has this file)
 import { afterEach, beforeEach } from 'node:test';
 import { chanceSeed } from './chance-seed.ts';
 import { chance } from '../../src/maths/chance.ts';

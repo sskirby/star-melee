@@ -1,4 +1,5 @@
 // Where a finished gauntlet run would stand on the shared list (src/leaderboard/standing.ts).
+import '../../support/no-network.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ordinal, standingOf, type Standing } from '../../../src/leaderboard/standing.ts';

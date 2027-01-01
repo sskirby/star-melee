@@ -1,4 +1,5 @@
 // What the deploys of our services do on Cloudflare first (tools/cloudflare.ts).
+import '../support/no-network.ts';
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { copyFileSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';

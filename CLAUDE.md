@@ -263,6 +263,7 @@ their failures and totals. Keep new tools that way. If you don't know how much a
 - Wait for the state you need, never for time to pass: `mise run lint` finds the usual ways to write such a wait. The one good reason is to see that something does *not* happen
   (`// lint-ok sleep: <what should not come>`). In a browser test that has to play on meanwhile: `tickUntil` (`e2e/support/fixtures.ts`). To measure that something is quick, use `cpuTime` (`unit/support/helpers.ts`), not the clock.
 - A stand-in answers by who asks and for what, not by the order of the calls.
+- `fetch` reaches nothing but this computer in the unit and integration tests (`unit/support/no-network.ts`), or a test of broken code would report to the real Sentry. What needs an answer gets a stand-in. A program that a test starts isn't held back: see that it has nothing to send.
 - Tell the owner (in a project, the coordinator) of any test that fails and then passes with no change, with a link to the run.
 
 ### Tests that are easy to read

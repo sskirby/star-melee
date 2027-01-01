@@ -1,5 +1,6 @@
 // The tool that finds changes no test would notice (tools/untested.ts): what it breaks, by which tests, and what it says.
 // The breaking itself is StrykerJS's, which CI doesn't install.
+import '../support/no-network.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
