@@ -123,7 +123,7 @@ export const SettingsGear = ({ g }: GameProps) => {
   );
 };
 
-/** Low enough for all of it to fit in the lowest window of a computer, and all but the tweaks on a phone. */
+/** Low enough for all of it to fit in the lowest window of a computer, and all but the tweaks and the model gallery on a phone. */
 const LOW = 'low:py-1 low:[&>h2]:mb-0 phone:[&>h2]:text-sm';
 
 interface RowProps {

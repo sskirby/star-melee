@@ -169,6 +169,7 @@ test.describe('on a phone', () => {
     await expect(page.locator('#sound-toggle')).not.toContainText('Tap for sound');
     expect((await spill(screen(page))).across).toBe(0);
     // All settings are in view without scrolling, down to the line below them. (Only the way to the model gallery is further down.)
+    expect(await screen(page).evaluate((el) => el.scrollTop)).toBe(0);
     const below = (await page.getByText('Saved in this browser.').boundingBox())!;
     expect(below.y + below.height).toBeLessThanOrEqual((await box(page, '#btn-settings-close'))!.y);
     expect(apart((await gear.boundingBox())!, (await box(page, '#btn-settings-close'))!)).toBe(true);
