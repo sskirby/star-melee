@@ -262,6 +262,20 @@ export function recordIn(output: string): Totals | undefined {
   return line.startsWith(RECORD) ? (JSON.parse(line.slice(RECORD.length)) as Totals) : undefined;
 }
 
+const byStart = (a: Mutant, b: Mutant): number =>
+  Number(isBefore(b.location.start, a.location.start)) - Number(isBefore(a.location.start, b.location.start));
+
+/** One place that no test noticed: what stands there, what it was broken to, and how many more breaks lie inside. */
+function lineOfPlace(file: string, source: string, here: Mutant[], within: number): string {
+  const [{ location }] = here,
+    broken = here.map((o) => short(o.replacement ?? o.mutatorName, 60)).join('  or  ');
+  return (
+    `${file}:${location.start.line}  ${short(between(source, location))}  ->  ${broken}` +
+    (within ? `  (and ${within} more inside)` : '') +
+    (here.every((o) => o.status === 'NoCoverage') ? `  (${NEVER_RUN})` : '')
+  );
+}
+
 /** What the person who ran this reads: the places whose breaks no test noticed, and the totals. What lies inside of such a place is only counted. */
 export function summary(report: Report): string {
   const lines: string[] = [];
@@ -271,18 +285,11 @@ export function summary(report: Report): string {
     const { missed, outer } = missedIn(mutants);
     tried += mutants.filter(wasTried).length;
     unnoticed += missed.length;
-    for (const m of outer.toSorted(
-      (a, b) =>
-        Number(isBefore(b.location.start, a.location.start)) - Number(isBefore(a.location.start, b.location.start)),
-    )) {
+    for (const m of outer.toSorted(byStart)) {
       const here = outer.filter((o) => isSame(o, m));
       if (here[0] !== m) continue;
       const within = missed.filter((o) => isInside(o, m)).length;
-      lines.push(
-        `${file}:${m.location.start.line}  ${short(between(source, m.location))}  ->  ${here.map((o) => short(o.replacement ?? o.mutatorName, 60)).join('  or  ')}` +
-          (within ? `  (and ${within} more inside)` : '') +
-          (here.every((o) => o.status === 'NoCoverage') ? `  (${NEVER_RUN})` : ''),
-      );
+      lines.push(lineOfPlace(file, source, here, within));
     }
   }
   return [...lines, `${tried} breaks tried, ${unnoticed} that these tests did not notice`].join('\n');
@@ -440,6 +447,20 @@ export function failingIn(log: string, tests: string[]): string[] {
     : tests.filter((test) => log.includes(`\n\t${test}\n`) || log.includes(`Error running file "${test}"`));
 }
 
+/** The places that `report` has as unnoticed, in the files that these tests are about, that not all of them have tried. */
+function leftToTry(
+  report: Report,
+  tests: readonly string[],
+  files: readonly string[] | undefined,
+  tried: ReadonlyMap<string, ReadonlySet<string>>,
+): string[] {
+  // (The first to finish tries everything, as a break that isn't in its report would be forgotten.)
+  return unnoticedPlaces(report).filter(
+    (place) =>
+      (!files || files.some((file) => place.startsWith(`${file}:`))) && !tests.every((t) => tried.get(t)?.has(place)),
+  );
+}
+
 /** Let one round of tests after another try what is still unnoticed, and what they haven't tried yet. `breakThem` is `breakAll`, for these places and tests,
  *  in all the time that is left, or `half` of it: the first tests and the last get all, and the others half, so that none takes it all from the rest. */
 export async function inTurn(
@@ -455,14 +476,7 @@ export async function inTurn(
   for (const [i, { tests: all, files }] of rounds.entries()) {
     for (;;) {
       const tests = all.filter((t) => !failing.has(t));
-      // (The first to finish tries everything, as a break that isn't in its report would be forgotten.)
-      const left = report
-        ? unnoticedPlaces(report).filter(
-            (place) =>
-              (!files || files.some((file) => place.startsWith(`${file}:`))) &&
-              !tests.every((t) => tried.get(t)?.has(place)),
-          )
-        : places;
+      const left = report ? leftToTry(report, tests, files, tried) : places;
       if (!left.length || !tests.length) break;
       const othersWait = rounds.slice(i + 1).some((other) => other.tests.some((t) => !tests.includes(t)));
       const result = await breakThem(left, tests, i > 0 && othersWait);
@@ -494,6 +508,17 @@ export function testsNamed(list: string, all: ReadonlyMap<string, string>): stri
   if (unknown.length)
     throw new Unable(`No such test: ${unknown.join(', ')} (name them like unit/src/sim/claw/claw.test.ts)`);
   return tests;
+}
+
+/** Says which tests were left out, and why, and what there was no time to try. */
+function sayLeftOut({ failing, failingThere, tooSlow, late }: Record<string, string[]>): void {
+  if (failing.length) console.log(`Left out, as they fail with nothing broken: ${failing.join(', ')}`);
+  if (failingThere.length)
+    console.log(
+      `Left out, as they fail in the copy that the breaking is done in, which has no git: ${failingThere.join(', ')}`,
+    );
+  if (tooSlow.length) console.log(`Left out, as they take over ${TOO_SLOW} seconds: ${tooSlow.join(', ')}`);
+  if (late.length) console.log(`No time to try these on everything: ${late.join(', ')}`);
 }
 
 async function main(): Promise<void> {
@@ -552,13 +577,7 @@ async function main(): Promise<void> {
   } = await inTurn(places, rounds, (left, round, half) =>
     breakAll(left, round, half ? (Date.now() + deadline) / 2 : deadline, !!asked),
   );
-  if (failing.length) console.log(`Left out, as they fail with nothing broken: ${failing.join(', ')}`);
-  if (failingThere.length)
-    console.log(
-      `Left out, as they fail in the copy that the breaking is done in, which has no git: ${failingThere.join(', ')}`,
-    );
-  if (tooSlow.length) console.log(`Left out, as they take over ${TOO_SLOW} seconds: ${tooSlow.join(', ')}`);
-  if (late.length) console.log(`No time to try these on everything: ${late.join(', ')}`);
+  sayLeftOut({ failing, failingThere, tooSlow, late });
   if (!report)
     throw new Unable(
       late.length

@@ -44,6 +44,117 @@ export interface Brought {
   settled: string[];
 }
 
+/** Runs git in one folder, and answers what it printed. */
+type Git = (...args: string[]) => string;
+const gitIn =
+  (folder: string): Git =>
+  (...args) =>
+    execFileSync('git', args, {
+      cwd: folder,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+      maxBuffer: 64 * 1024 * 1024,
+    });
+
+/** The clone that a PR is brought up to date in, and the environment that its commits are made in there. */
+interface Clone {
+  folder: string;
+  git: Git;
+  who: NodeJS.ProcessEnv;
+}
+
+/** The environment in which commits are committed by whoever would commit them at `root`. */
+function committerOf(root: string): NodeJS.ProcessEnv {
+  const [, name, email] = /^(.*) <(.*)> \d+ [+-]\d+$/.exec(
+    execFileSync('git', ['var', 'GIT_COMMITTER_IDENT'], { cwd: root, encoding: 'utf8' }).trim(),
+  )!;
+  return { ...process.env, GIT_COMMITTER_NAME: name, GIT_COMMITTER_EMAIL: email };
+}
+
+/** Merges `main` in as far as git can, and returns the files in conflict. Nothing is committed: it only finds what the files should be. */
+function tryMerge({ folder, git, who }: Clone, main: string): Set<string> {
+  // It fails at a conflict, and those are listed next. If it failed at anything else, there is no merge to finish.
+  const merge = spawnSync('git', ['merge', '--no-commit', '--no-ff', main], {
+    cwd: folder,
+    encoding: 'utf8',
+    env: who,
+  });
+  if (spawnSync('git', ['rev-parse', '--verify', '--quiet', 'MERGE_HEAD'], { cwd: folder }).status !== 0)
+    throw new Error(`git merge failed: ${merge.stderr || merge.stdout}`);
+  return new Set(git('diff', '--name-only', '--diff-filter=U').split('\n').filter(Boolean));
+}
+
+/** Gives the PR the versions after main's, if both raised PROTOCOL_VERSION. `scratch`: a folder for files to merge. Returns what was settled. */
+function settleProtocol(
+  { folder, git }: Clone,
+  scratch: string,
+  [base, head, main]: readonly string[],
+  conflicts: Set<string>,
+): string | undefined {
+  const [was, mine, theirs] = [base, head, main].map((c) => git('show', `${c}:${PROTOCOL}`));
+  const versions = nextVersion(was, mine, theirs);
+  if (versions === undefined) conflicts.add(PROTOCOL);
+  if (!versions) return;
+  // With the same lines in all three, git merges the rest of the file.
+  const files = [mine, was, theirs].map((text, i) => {
+    const file = path.join(scratch, `${i}.ts`);
+    writeFileSync(
+      file,
+      text.replace(VERSIONS, () => versions),
+    );
+    return file;
+  });
+  const merged = spawnSync('git', ['merge-file', '-p', '--quiet', ...files], { encoding: 'utf8' });
+  if (merged.status !== 0) return;
+  writeFileSync(path.join(folder, PROTOCOL), merged.stdout);
+  git('add', PROTOCOL);
+  conflicts.delete(PROTOCOL);
+  return `PROTOCOL_VERSION is ${VERSIONS.exec(versions)![2]}`;
+}
+
+/** Replays the PR's commits onto `main`. Whether that worked. */
+const replayOnto = ({ folder, who }: Clone, main: string): boolean =>
+  // (Whatever the settings of whoever runs this say.)
+  spawnSync(
+    'git',
+    ['-c', 'core.hooksPath=/dev/null', 'rebase', '--quiet', '--no-rebase-merges', '--no-autosquash', main],
+    { cwd: folder, env: who },
+  ).status === 0;
+
+/** Makes the PR's commits one on top of `main`, with these files, by the first of its authors and with the others named. */
+function squashOnto({ folder, git, who }: Clone, main: string, head: string, files: string): void {
+  const messages = git('log', '--reverse', '--no-merges', '--format=%B', `${main}..${head}`);
+  const authors = git('log', '--no-merges', '--format=%an <%ae>', `${main}..${head}`).split('\n').filter(Boolean);
+  const author = authors[0] ?? git('log', '-1', '--format=%an <%ae>', head).trim();
+  // (Of the messages' own trailers, only the last one's would still count as such.)
+  const helped = git('log', '--no-merges', '--format=%(trailers:key=Co-authored-by,valueonly)', `${main}..${head}`)
+    .split('\n')
+    .filter(Boolean);
+  const others = [...new Set([...authors, ...helped])]
+    .filter((a) => a !== author)
+    .map((a) => `--trailer=Co-authored-by: ${a}`);
+  git('reset', '--quiet', '--hard', main);
+  git('read-tree', '--reset', '-u', files);
+  execFileSync(
+    'git',
+    [
+      '-c',
+      'trailer.ifexists=addIfDifferent',
+      'commit',
+      '--quiet',
+      '--no-verify',
+      '--allow-empty',
+      '--allow-empty-message',
+      '--author',
+      author,
+      ...others,
+      '-F',
+      '-',
+    ],
+    { cwd: folder, env: who, input: messages, stdio: ['pipe', 'ignore', 'pipe'] },
+  );
+}
+
 /**
  * Rebases `head` onto `main` (both commits that the clone at `root` has) and returns the new last commit, which no branch points at yet;
  * or `head`, if it has all of main. The files are what a merge of the two would give. The commits stay as they are if replaying them
@@ -59,13 +170,7 @@ export async function bringIn(
     return { commit: head, settled: [] };
   const parent = mkdtempSync(path.join(tmpdir(), 'star-merge-')),
     folder = path.join(parent, 'pr');
-  const git = (...args: string[]) =>
-    execFileSync('git', args, {
-      cwd: folder,
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'pipe'],
-      maxBuffer: 64 * 1024 * 1024,
-    });
+  const git = gitIn(folder);
   try {
     // It shares the objects of the clone at `root`, so it takes no time.
     execFileSync('git', ['clone', '--quiet', '--shared', '--no-checkout', root, folder], {
@@ -73,19 +178,8 @@ export async function bringIn(
     });
     git('checkout', '--quiet', '--detach', head);
     const base = git('merge-base', head, main).trim();
-    const [, name, email] = /^(.*) <(.*)> \d+ [+-]\d+$/.exec(
-      execFileSync('git', ['var', 'GIT_COMMITTER_IDENT'], { cwd: root, encoding: 'utf8' }).trim(),
-    )!;
-    const who = { ...process.env, GIT_COMMITTER_NAME: name, GIT_COMMITTER_EMAIL: email };
-    // A merge finds what the files should be, and is never committed. It fails at a conflict, and those are listed next. If it failed at anything else, there is no merge to finish.
-    const merge = spawnSync('git', ['merge', '--no-commit', '--no-ff', main], {
-      cwd: folder,
-      encoding: 'utf8',
-      env: who,
-    });
-    if (spawnSync('git', ['rev-parse', '--verify', '--quiet', 'MERGE_HEAD'], { cwd: folder }).status !== 0)
-      throw new Error(`git merge failed: ${merge.stderr || merge.stdout}`);
-    const conflicts = new Set(git('diff', '--name-only', '--diff-filter=U').split('\n').filter(Boolean));
+    const clone = { folder, git, who: committerOf(root) };
+    const conflicts = tryMerge(clone, main);
     const bothChanged = (file: string) =>
       [head, main].every(
         (c) => spawnSync('git', ['diff', '--quiet', base, c, '--', file], { cwd: folder }).status === 1,
@@ -93,27 +187,8 @@ export async function bringIn(
     const settled: string[] = [];
 
     if (bothChanged(PROTOCOL)) {
-      const [was, mine, theirs] = [base, head, main].map((c) => git('show', `${c}:${PROTOCOL}`));
-      const versions = nextVersion(was, mine, theirs);
-      if (versions === undefined) conflicts.add(PROTOCOL);
-      else if (versions !== null) {
-        // With the same lines in all three, git merges the rest of the file.
-        const files = [mine, was, theirs].map((text, i) => {
-          const file = path.join(parent, `${i}.ts`);
-          writeFileSync(
-            file,
-            text.replace(VERSIONS, () => versions),
-          );
-          return file;
-        });
-        const merged = spawnSync('git', ['merge-file', '-p', '--quiet', ...files], { encoding: 'utf8' });
-        if (merged.status === 0) {
-          writeFileSync(path.join(folder, PROTOCOL), merged.stdout);
-          git('add', PROTOCOL);
-          conflicts.delete(PROTOCOL);
-          settled.push(`PROTOCOL_VERSION is ${VERSIONS.exec(versions)![2]}`);
-        }
-      }
+      const protocol = settleProtocol(clone, parent, [base, head, main], conflicts);
+      if (protocol) settled.push(protocol);
     }
     const again = bothChanged(REPLAYS);
     if (again) conflicts.delete(REPLAYS);
@@ -128,46 +203,11 @@ export async function bringIn(
     const files = git('write-tree').trim();
     git('reset', '--quiet', '--hard', head);
     git('clean', '--quiet', '-ffdx'); // what recording the fights left
-    // (Whatever the settings of whoever runs this say.)
-    const replayed =
-      spawnSync(
-        'git',
-        ['-c', 'core.hooksPath=/dev/null', 'rebase', '--quiet', '--no-rebase-merges', '--no-autosquash', main],
-        { cwd: folder, env: who },
-      ).status === 0;
+    const replayed = replayOnto(clone, main);
     // (With no commit of its own left, GitHub would close the PR.)
     if (!replayed || git('rev-parse', 'HEAD^{tree}').trim() !== files || git('rev-parse', 'HEAD').trim() === main) {
       if (!replayed) spawnSync('git', ['rebase', '--abort'], { cwd: folder }); // (there is nothing to abort if it couldn't start)
-      const messages = git('log', '--reverse', '--no-merges', '--format=%B', `${main}..${head}`);
-      const authors = git('log', '--no-merges', '--format=%an <%ae>', `${main}..${head}`).split('\n').filter(Boolean);
-      const author = authors[0] ?? git('log', '-1', '--format=%an <%ae>', head).trim();
-      // (Of the messages' own trailers, only the last one's would still count as such.)
-      const helped = git('log', '--no-merges', '--format=%(trailers:key=Co-authored-by,valueonly)', `${main}..${head}`)
-        .split('\n')
-        .filter(Boolean);
-      const others = [...new Set([...authors, ...helped])]
-        .filter((a) => a !== author)
-        .map((a) => `--trailer=Co-authored-by: ${a}`);
-      git('reset', '--quiet', '--hard', main);
-      git('read-tree', '--reset', '-u', files);
-      execFileSync(
-        'git',
-        [
-          '-c',
-          'trailer.ifexists=addIfDifferent',
-          'commit',
-          '--quiet',
-          '--no-verify',
-          '--allow-empty',
-          '--allow-empty-message',
-          '--author',
-          author,
-          ...others,
-          '-F',
-          '-',
-        ],
-        { cwd: folder, env: who, input: messages, stdio: ['pipe', 'ignore', 'pipe'] },
-      );
+      squashOnto(clone, main, head, files);
     }
     const commit = git('rev-parse', 'HEAD').trim();
     execFileSync('git', ['fetch', '--quiet', '--no-write-fetch-head', folder, 'HEAD'], {

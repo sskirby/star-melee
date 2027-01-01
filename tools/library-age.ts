@@ -89,6 +89,13 @@ export function added(before: string | undefined, after: string): Library[] {
   ];
 }
 
+/** (npm would take an address in either of them.) */
+const isNameAndVersion = (name: string, version: string): boolean =>
+  /^(@[\w.-]+\/)?[\w.-]+$/.test(name) && /^\d+\.\d+\.\d+(-[\w.-]+)?(\+[\w.-]+)?$/.test(version);
+
+const addressOnNpm = (name: string, version: string): string =>
+  `${REGISTRY}${name}/-/${name.slice(name.indexOf('/') + 1)}-${version}.tgz`;
+
 /** Why a library can't be used yet, or undefined if it can. `published` is when npm says each of its versions came out. */
 export function problem(
   { name, version, resolved, bundled }: Library,
@@ -97,15 +104,10 @@ export function problem(
   now: number,
 ): string | undefined {
   const what = `${name} ${version}`;
-  // (npm would take an address in either of them.)
-  if (!/^(@[\w.-]+\/)?[\w.-]+$/.test(name) || !/^\d+\.\d+\.\d+(-[\w.-]+)?(\+[\w.-]+)?$/.test(version))
-    return `${what} isn't a name and a version`;
+  if (!isNameAndVersion(name, version)) return `${what} isn't a name and a version`;
   // From anywhere else, npm's date would be about another file. What comes inside another package's file has no address. If it
   // only claims to, npm downloads this version of it, so either way the date is the right one.
-  if (
-    !(bundled && !resolved) &&
-    resolved !== `${REGISTRY}${name}/-/${name.slice(name.indexOf('/') + 1)}-${version}.tgz`
-  )
+  if (!(bundled && !resolved) && resolved !== addressOnNpm(name, version))
     return `${what} doesn't come from its place on npm, but from ${resolved || 'nowhere'}`;
   if (!published[version]) return `${what} isn't on npm (any more)`;
   const ready = Date.parse(published[version]) + days * DAY;

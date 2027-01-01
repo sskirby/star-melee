@@ -369,62 +369,69 @@ function calls(n: Node, name: string): boolean {
   return found;
 }
 
+/** The names that Node's own setTimeout that gives a promise goes by in a file. */
+const sleepsOf = (program: Node): string[] =>
+  importsOf(program)
+    .filter((n) => n.source.value === 'node:timers/promises')
+    .flatMap((n) => n.specifiers.filter((s: Node) => s.imported?.name === 'setTimeout').map((s: Node) => s.local.name));
+/** Whether it is some time, and not only the next turn of the event loop. */
+const isWait = (ms?: Node): boolean => !!ms && !isNumber(ms, 0);
+
+const isPlaywrightsWait = (n: Node): boolean =>
+  n.type === 'CallExpression' && n.callee.property?.name === 'waitForTimeout';
+const isSleep = (n: Node, sleeps: string[]): boolean =>
+  n.type === 'CallExpression' && sleeps.includes(n.callee.name) && isWait(n.arguments[0]);
+const stepsInPoll = (n: Node): boolean =>
+  n.type === 'CallExpression' &&
+  n.callee.property?.name === 'poll' &&
+  n.callee.object.name === 'expect' &&
+  n.arguments[0] &&
+  calls(n.arguments[0], 'tick');
+const isNewPromise = (n: Node): boolean =>
+  n.type === 'NewExpression' && n.callee.name === 'Promise' && n.arguments[0] && isFunction(n.arguments[0]);
+
+/** The one thing that a function does, if it does only one. */
+function onlyStep(f: Node): Node | undefined {
+  if (!isFunction(f)) return undefined;
+  if (f.body.type !== 'BlockStatement') return f.body;
+  return f.body.body.length === 1 ? f.body.body[0].expression : undefined;
+}
+
+/** Whether `f` is `done`, or a function that does nothing but call it. */
+function ends(f: Node, done: Node | undefined): boolean {
+  if (!done || !f) return false;
+  if (f.type === 'Identifier') return f.name === done.name;
+  const does = onlyStep(f);
+  return does?.type === 'CallExpression' && does.callee.name === done.name;
+}
+
+/** A promise that a setTimeout keeps once its time has passed. */
+function checkTimedPromise(promise: Node, report: Report): void {
+  const [done] = bare(promise.arguments[0]).params;
+  walk(promise.arguments[0], (x) => {
+    if (
+      x.type === 'CallExpression' &&
+      (x.callee.name ?? x.callee.property?.name) === 'setTimeout' &&
+      ends(x.arguments[0], done) &&
+      isWait(x.arguments[1])
+    )
+      report('sleep', promise);
+  });
+}
+
 /** A wait for time to pass, or a game played on inside expect.poll. A promise in a loop that looks at something waits between two looks, which is fine. */
 function checkWaits(program: Node, report: Report): void {
   const inLoops = new Set<Node>();
-  // Node's own setTimeout that gives a promise, by whatever name.
-  const sleeps = importsOf(program)
-    .filter((n) => n.source.value === 'node:timers/promises')
-    .flatMap((n) => n.specifiers.filter((s: Node) => s.imported?.name === 'setTimeout').map((s: Node) => s.local.name));
-  /** Whether it is some time, and not only the next turn of the event loop. */
-  const isWait = (ms?: Node): boolean => !!ms && !isNumber(ms, 0);
+  const sleeps = sleepsOf(program);
   walk(program, (n) => {
     if (isLooking(n))
       walk(n.body, (x) => {
         if (['NewExpression', 'CallExpression'].includes(x.type)) inLoops.add(x);
       });
-    if (n.type === 'CallExpression' && n.callee.property?.name === 'waitForTimeout') report('sleep', n);
-    if (n.type === 'CallExpression' && sleeps.includes(n.callee.name) && isWait(n.arguments[0]) && !inLoops.has(n))
-      report('sleep', n);
-    if (
-      n.type === 'CallExpression' &&
-      n.callee.property?.name === 'poll' &&
-      n.callee.object.name === 'expect' &&
-      n.arguments[0] &&
-      calls(n.arguments[0], 'tick')
-    )
-      report('step-in-poll', n);
-    if (
-      n.type !== 'NewExpression' ||
-      n.callee.name !== 'Promise' ||
-      inLoops.has(n) ||
-      !n.arguments[0] ||
-      !isFunction(n.arguments[0])
-    )
-      return;
-    const [done] = bare(n.arguments[0]).params;
-    /** `done`, or a function that does nothing but call it. */
-    const ends = (f: Node): boolean => {
-      if (!done || !f) return false;
-      if (f.type === 'Identifier') return f.name === done.name;
-      const does = !isFunction(f)
-        ? undefined
-        : f.body.type !== 'BlockStatement'
-          ? f.body
-          : f.body.body.length === 1
-            ? f.body.body[0].expression
-            : undefined;
-      return does?.type === 'CallExpression' && does.callee.name === done.name;
-    };
-    walk(n.arguments[0], (x) => {
-      if (
-        x.type === 'CallExpression' &&
-        (x.callee.name ?? x.callee.property?.name) === 'setTimeout' &&
-        ends(x.arguments[0]) &&
-        isWait(x.arguments[1])
-      )
-        report('sleep', n);
-    });
+    if (isPlaywrightsWait(n)) report('sleep', n);
+    if (isSleep(n, sleeps) && !inLoops.has(n)) report('sleep', n);
+    if (stepsInPoll(n)) report('step-in-poll', n);
+    if (isNewPromise(n) && !inLoops.has(n)) checkTimedPromise(n, report);
   });
 }
 
@@ -540,6 +547,14 @@ function checkLayers(file: string, n: Node, report: Report): void {
     report('layers', n);
 }
 
+/** The rules that only tests and their helpers have. */
+function checkTest(file: string, program: Node, report: Report): void {
+  checkWaits(program, report);
+  walk(program, (n) => checkTestLayers(file, n, report));
+  if (/^unit\/.*\.test\.ts$/.test(file) && !ABOUT_MORE.includes(file) && !isNamedAfterAFile(file))
+    report('test-name', program.body[0] ?? program);
+}
+
 function findings(file: string, source: string, colors: Map<string, string>, program?: Node): Finding[] {
   const found: Finding[] = [];
   const text: Text = (n) => source.slice(bare(n).start, bare(n).end);
@@ -563,12 +578,7 @@ function findings(file: string, source: string, colors: Map<string, string>, pro
       checkClasses(written, index, colors, report);
     return found;
   }
-  if (TESTS.test(file)) {
-    checkWaits(program, report);
-    walk(program, (n) => checkTestLayers(file, n, report));
-    if (/^unit\/.*\.test\.ts$/.test(file) && !ABOUT_MORE.includes(file) && !isNamedAfterAFile(file))
-      report('test-name', program.body[0] ?? program);
-  }
+  if (TESTS.test(file)) checkTest(file, program, report);
   if (BROWSER_TESTS.test(file)) return found;
   const plain = [...HELPERS, ...LEFT_ALONE].includes(file);
   const done = new Set<Node>(); // the inner parts of what has been looked at as a whole
@@ -654,23 +664,18 @@ class Unreadable extends Error {}
 const pageComments = (source: string) =>
   [...source.matchAll(/<!--([^]*?)-->/g)].map((m) => ({ value: m[1], start: m.index, end: m.index + m[0].length }));
 
-/** What is written out by hand in a file, given its path from the repository's root, and the colours that have a name. */
-export function lint(file: string, source: string, colors: Map<string, string>): Fault[] {
-  const page = file.endsWith('.html'),
-    { program, comments, errors } = page ? { comments: pageComments(source), errors: [] } : parseSync(file, source);
-  if (errors.length) throw new Unreadable(errors[0].message);
+/** Where each line of a text starts, and the number of the line that a place in it is on. */
+function linesIn(source: string) {
   const starts = [0, ...[...source.matchAll(/\n/g)].map((m) => m.index + 1)];
   const lineOf = (at: number): number => starts.findLastIndex((start) => start <= at) + 1;
-  const fault = (rule: Fault['rule'], at: number, message: string, fix?: Fix): Fault => ({
-    rule,
-    line: lineOf(at),
-    column: at - starts[lineOf(at) - 1] + 1,
-    message,
-    fix,
-  });
+  return { starts, lineOf };
+}
+type Lines = ReturnType<typeof linesIn>;
+type Comments = { value: string; start: number; end: number }[];
 
-  // The last line of each comment that has its lines to itself, by its first. (In JSX it stands in braces.)
-  const alone = new Map(
+/** The last line of each comment that has its lines to itself, by its first. (In JSX it stands in braces.) */
+const commentsAlone = (source: string, comments: Comments, { starts, lineOf }: Lines): Map<number, number> =>
+  new Map(
     comments.flatMap(({ start, end }): [number, number][] => {
       const before = source.slice(starts[lineOf(start) - 1], start),
         after = source.slice(end, starts[lineOf(end - 1)] ?? source.length);
@@ -679,15 +684,30 @@ export function lint(file: string, source: string, colors: Map<string, string>):
         : [];
     }),
   );
-  const allowed = comments.flatMap(({ value, start }) => {
+
+/** A comment that lets a rule be broken on `line`. `used`: whether something there does. */
+interface Allowance {
+  rule: string;
+  reason: string | undefined;
+  line: number;
+  start: number;
+  used: boolean;
+}
+
+function allowancesIn(source: string, comments: Comments, lines: Lines): Allowance[] {
+  const alone = commentsAlone(source, comments, lines);
+  return comments.flatMap(({ value, start }) => {
     const m = ALLOWED.exec(value);
     if (!m) return [];
-    let line = lineOf(start);
+    let line = lines.lineOf(start);
     while (alone.has(line)) line = alone.get(line)! + 1; // on to the code below
     return [{ rule: m[1], reason: m[2]?.trim(), line, start, used: false }];
   });
-  const found = findings(file, source, colors, program),
-    excused = new Set<Finding>();
+}
+
+/** What these comments let be, each marked as used if it was needed. */
+function excusedBy(found: Finding[], allowed: Allowance[], { lineOf }: Lines): Set<Finding> {
+  const excused = new Set<Finding>();
   for (const a of allowed) {
     // What starts on the line, or else the innermost that goes on over it.
     const same = found.filter((f) => f.rule === a.rule),
@@ -700,6 +720,33 @@ export function lint(file: string, source: string, colors: Map<string, string>):
       excused.add(f);
     }
   }
+  return excused;
+}
+
+/** What is wrong with such a comment, if anything. */
+function wrongWith({ rule, reason, used }: Allowance): string | undefined {
+  if (!Object.hasOwn(RULES, rule)) return `there is no rule "${rule}", only ${Object.keys(RULES).join(', ')}`;
+  if (!used) return `nothing here breaks the rule "${rule}": take the comment out`;
+  if (!reason) return `say why: // lint-ok ${rule}: <reason>`;
+}
+
+/** What is written out by hand in a file, given its path from the repository's root, and the colours that have a name. */
+export function lint(file: string, source: string, colors: Map<string, string>): Fault[] {
+  const page = file.endsWith('.html'),
+    { program, comments, errors } = page ? { comments: pageComments(source), errors: [] } : parseSync(file, source);
+  if (errors.length) throw new Unreadable(errors[0].message);
+  const lines = linesIn(source);
+  const fault = (rule: Fault['rule'], at: number, message: string, fix?: Fix): Fault => ({
+    rule,
+    line: lines.lineOf(at),
+    column: at - lines.starts[lines.lineOf(at) - 1] + 1,
+    message,
+    fix,
+  });
+
+  const allowed = allowancesIn(source, comments, lines);
+  const found = findings(file, source, colors, program),
+    excused = excusedBy(found, allowed, lines);
   const faults = found
     .filter((f) => !excused.has(f))
     .map(({ rule, start, fix }) => {
@@ -709,12 +756,9 @@ export function lint(file: string, source: string, colors: Map<string, string>):
         (!program || canImport(file, program, fix.imports));
       return fault(rule, start, RULES[rule], safe ? fix : undefined);
     });
-  for (const { rule, reason, start, used } of allowed) {
-    if (!Object.hasOwn(RULES, rule))
-      faults.push(fault('lint-ok', start, `there is no rule "${rule}", only ${Object.keys(RULES).join(', ')}`));
-    else if (!used)
-      faults.push(fault('lint-ok', start, `nothing here breaks the rule "${rule}": take the comment out`));
-    else if (!reason) faults.push(fault('lint-ok', start, `say why: // lint-ok ${rule}: <reason>`));
+  for (const a of allowed) {
+    const wrong = wrongWith(a);
+    if (wrong) faults.push(fault('lint-ok', a.start, wrong));
   }
   return faults.sort((a, b) => a.line - b.line || a.column - b.column);
 }
