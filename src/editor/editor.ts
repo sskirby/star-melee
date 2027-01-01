@@ -7,14 +7,15 @@ import { counted, isObject } from '../maths/util.ts';
 import {
   ConfigEdits,
   isInShips,
-  SHIP_LIST,
   type ConfigEditsOptions,
   type EditsView,
   type ListedFile,
+  type Offer,
   type Said,
 } from './config-edits.ts';
 import { ConfigText, MARK_KINDS, type Mark, type MarkKind } from './config-text.ts';
 import type { Hunk } from './linediff.ts';
+import { SHIP_LIST } from '../config/tweaks.ts';
 import type { Json } from '../config/types.ts';
 
 /** Keys that do nothing on their own, such as those a screen reader's shortcuts start with. */
@@ -81,6 +82,7 @@ export class ConfigEditor implements EditsView {
             <details class="mine"><summary>Your saved changes to this file</summary><pre></pre></details>
             <p class="status" role="status"></p>
             <button class="btn-anyway" hidden>Save anyway</button>
+            <div class="sides" hidden><button class="btn-mine">Keep mine</button> <button class="btn-theirs">Take theirs</button></div>
           </section>
         </div>
         <div class="tip" hidden></div>
@@ -89,7 +91,7 @@ export class ConfigEditor implements EditsView {
           <span class="close"></span>
           <span class="grow"></span>
           <button class="btn-export" title="Download your saved tweaks to share or keep">Export tweaks</button>
-          <button class="btn-import" title="Replace your tweaks with an exported file">Import tweaks</button>
+          <button class="btn-import" title="Add the tweaks of an exported file to yours">Import tweaks</button>
           <input class="import-file" type="file" accept=".json,application/json" hidden>
           <span class="reset"></span>
         </footer>
@@ -126,6 +128,8 @@ export class ConfigEditor implements EditsView {
     $(r, '.ruler').addEventListener('click', (e) => this.rulerClick(e));
     $(r, '.btn-save').addEventListener('click', () => this.edits.save());
     $(r, '.btn-anyway').addEventListener('click', () => this.edits.save(this.edits.doubts));
+    $(r, '.btn-mine').addEventListener('click', () => this.edits.settle('mine'));
+    $(r, '.btn-theirs').addEventListener('click', () => this.edits.settle('theirs'));
     $(r, '.btn-default').addEventListener('click', () => this.edits.restoreDefault());
     $(r, '.btn-copy').addEventListener('click', () => this.copyShip());
     $(r, '.btn-export').addEventListener('click', () => this.exportFile());
@@ -252,11 +256,21 @@ export class ConfigEditor implements EditsView {
     el.textContent = text;
     el.classList.toggle('error', isError);
     if (isError) el.scrollIntoView({ block: 'nearest' }); // (In a short window the column scrolls: styles.css. Good news is no reason to move the text away.)
-    // Save anyway goes with the message that offers it. If it has the focus, that must stay in the editor, or its keys (Ctrl+S) wouldn't work.
-    const anyway = $(this.root, '.btn-anyway');
-    if (document.activeElement === anyway) $(this.root, '.btn-save').focus({ preventScroll: true });
-    anyway.hidden = !offer;
-    if (offer) anyway.scrollIntoView({ block: 'nearest' });
+    this.showOffer(offer);
+  }
+
+  /** The buttons that go with a message. If one that goes has the focus, that must stay in the editor, or its keys (Ctrl+S) wouldn't work. */
+  private showOffer(offer: Offer | undefined): void {
+    const buttons: Record<Offer, HTMLElement> = {
+      saveAnyway: $(this.root, '.btn-anyway'),
+      pickSide: $(this.root, '.sides'),
+    };
+    for (const [name, el] of Object.entries(buttons)) {
+      const goes = name !== offer;
+      if (goes && el.contains(document.activeElement)) $(this.root, '.btn-save').focus({ preventScroll: true });
+      el.hidden = goes;
+    }
+    if (offer) buttons[offer].scrollIntoView({ block: 'nearest' });
   }
 
   copyShip(): void {

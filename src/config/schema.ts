@@ -140,7 +140,7 @@ export function describeProblems(problems: Problem[], most = MOST_LISTED): strin
 type Obj = Record<string, unknown>;
 
 /** A value, as short as an error message needs it. */
-function show(v: unknown): string {
+export function show(v: unknown): string {
   if (Array.isArray(v)) return `a list of ${v.length}`;
   if (isObject(v)) return 'an object';
   const text = JSON.stringify(v) ?? String(v);

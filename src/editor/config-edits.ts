@@ -6,8 +6,10 @@
 // connection that would drop: then the game applies the tweaks in place, and sends them on (see `use`).
 
 import { loadConfig } from '../config/config.ts';
-import { describeProblems, problemText, type Problem } from '../config/schema.ts';
+import { addTweaks, type Clash, type Side } from '../config/add-tweaks.ts';
+import { describeProblems, problemText, show, type Problem } from '../config/schema.ts';
 import {
+  SHIP_LIST,
   TweakStore,
   applyTweak,
   tweakedReadJson,
@@ -15,10 +17,12 @@ import {
   findNull,
   exportTweaks,
   parseTweaks,
+  checkTweakFiles,
 } from '../config/tweaks.ts';
 import { jsonPathAt } from './jsonpath.ts';
 import { fieldHelp } from '../config/config-docs.ts';
 import type { Json, ReadJson, ShipConfig, TweakFiles } from '../config/types.ts';
+import { sameJson } from '../config/merge-patch.ts';
 import { isObject } from '../maths/util.ts';
 
 const FIXED_FILES: [path: string, label: string][] = [
@@ -29,14 +33,13 @@ const FIXED_FILES: [path: string, label: string][] = [
   ['config/gauntlet.json', 'Gauntlet'],
   ['config/campaign.json', 'Campaign'],
   ['config/missions.json', 'Missions and goals'],
-  ['config/ships/index.json', 'Ship list'],
+  [SHIP_LIST, 'Ship list'],
 ];
-export const SHIP_LIST = 'config/ships/index.json';
 const SHIPS_FOLDER = 'config/ships/';
 /** Is it in the ships' folder, as every ship's file is, and the ship list? */
 export const isInShips = (path: string): boolean => path.startsWith(SHIPS_FOLDER);
 
-/** The most mistakes to list under the text box. */
+/** The most mistakes, or clashes of an import, to list under the text box. */
 const MOST_PROBLEMS_LISTED = 8;
 
 /** The game can be played with these drafts, but something in them is not right: the player decides. */
@@ -51,6 +54,9 @@ class Doubts extends Error {
   }
 }
 
+/** A file of tweaks that was read. */
+type Imported = ReturnType<typeof parseTweaks>;
+
 /** A file the player can pick. `unlisted`: a ship that is not in the ship list. */
 export interface ListedFile {
   path: string;
@@ -59,10 +65,13 @@ export interface ListedFile {
   unlisted?: boolean;
 }
 
+/** What a message has buttons for: saving despite mistakes, or whose tweaks count where an import clashes. */
+export type Offer = 'saveAnyway' | 'pickSide';
+
 export interface Said {
   text: string;
   isError: boolean;
-  offer: boolean;
+  offer?: Offer;
 }
 
 /** What draws the edits. */
@@ -112,9 +121,11 @@ export class ConfigEdits {
   defaultText = '';
   savedText = '';
   /** What the status line says. */
-  said: Said = { text: '', isError: false, offer: false };
+  said: Said = { text: '', isError: false };
   /** The mistakes that Save anyway accepts (problemText): those it was offered for, and those it accepted before. */
   doubts: string[] = [];
+  /** The import that waits for the player to pick a side, for as long as the message that asks is there. */
+  private clashing: { imported: Imported; clashes: Clash[] } | null = null;
 
   constructor({ view, readJson, ships, apply, reload, store = new TweakStore() }: ConfigEditsOptions) {
     this.view = view;
@@ -133,6 +144,7 @@ export class ConfigEdits {
   /** The editor closes: whatever isn't saved goes, and so does a file still being read for an import, as a match may be on by then. */
   discard(): void {
     this.reading = null;
+    this.clashing = null;
     this.drafts.clear();
   }
 
@@ -244,8 +256,9 @@ export class ConfigEdits {
     return this.live ? 'Save & apply' : 'Save & reload';
   }
 
-  /** Say this. `offer`: it is about mistakes that Save anyway would accept (`doubts`). */
-  status(text: string, isError = false, offer = false): void {
+  /** Say this, and offer this with it. What the last message offered is off. */
+  status(text: string, isError = false, offer?: Offer): void {
+    if (offer !== 'pickSide') this.clashing = null;
     this.said = { text, isError, offer };
     this.view.showStatus(this.said);
   }
@@ -445,7 +458,7 @@ export class ConfigEdits {
       this.status(
         `Not saved yet. This would have no effect, or not the one you want:\n${describeProblems(e.problems, MOST_PROBLEMS_LISTED)}`,
         true,
-        true,
+        'saveAnyway',
       );
     } else this.status(e.message, true);
   }
@@ -466,6 +479,10 @@ export class ConfigEdits {
       this.status('Still reading the file to import. Save once it is in.', true);
       return;
     } // (the reload would lose it)
+    if (this.clashing) {
+      this.view.showStatus(this.said); // (it would lose that too: the question comes into view again)
+      return;
+    }
     let files: TweakFiles;
     try {
       const saved = this.stored(); // (another tab may have saved some since the editor opened)
@@ -496,43 +513,122 @@ export class ConfigEdits {
     }
   }
 
-  /** Play with the tweaks in this file, in place of the saved ones and the drafts. */
+  /** Add the tweaks in this file to the saved ones, and play with them. */
   async import(file: Blob): Promise<void> {
-    let files: TweakFiles;
-    const notes: string[] = [],
-      drafts = () => JSON.stringify([...this.drafts]),
-      before = drafts();
+    this.status(''); // (a question about another import is off)
+    this.reading = file;
     try {
-      this.reading = file;
       const text = await file.text();
       if (this.reading !== file) return; // (another was picked since, all tweaks reset, or the editor closed)
-      if (drafts() !== before)
+      if (this.unsaved)
         throw new Error(
-          'Not imported, as you changed something while the file was being read. Import it again to replace that too.',
+          `Not imported, as you have changes that are not saved yet. ${this.saveName}, then import it again.`,
         );
-      const parsed = parseTweaks(text);
-      files = parsed.files;
-      if (parsed.warnings.length)
-        notes.push(`These were made for an older config format: ${parsed.warnings.join(' ')}`);
-      const harmless = this.check(files);
-      if (harmless.length) notes.push(`Something in them is not right: ${describeProblems(harmless)}`);
-      this.stored(); // the saved ones are replaced, but not if they come from a newer version
-      this.store.save(files);
+      this.addOrAsk(parseTweaks(text));
     } catch (e) {
-      this.failed(e as Error);
-      return;
+      if (this.reading === file) this.failed(e as Error);
     } finally {
       if (this.reading === file) this.reading = null;
     }
-    this.drafts.clear();
-    if (notes.length) {
-      // Show what an older export lost, or what has no effect, before reloading away from it.
-      this.saved = files;
-      this.select(this.current!);
-      this.status(`Imported. ${notes.join('\n')}\nPress ${this.saveName} to play with them.`, true);
+  }
+
+  /** Add imported tweaks to the saved ones and play with them, or ask whose count where both changed the same. Throws a readable error if they can't be added. */
+  private addOrAsk(imported: Imported): void {
+    this.check(imported.files);
+    const { files, clashes } = this.withSaved(imported, 'mine');
+    if (clashes.length) this.askForSide(imported, clashes);
+    else this.playWithImport(imported, files);
+  }
+
+  /** The player has picked whose tweaks count where the import clashes with the saved ones. */
+  settle(side: Side): void {
+    if (!this.clashing) return;
+    const { imported, clashes: asked } = this.clashing;
+    try {
+      const { files, clashes } = this.withSaved(imported, side);
+      if (!clashes.length || sameJson(clashes, asked)) this.playWithImport(imported, files);
+      else this.askForSide(imported, clashes); // (another tab has saved something meanwhile)
+    } catch (e) {
+      this.status(`${(e as Error).message}\nYou can still pick the other one.`, true, 'pickSide');
+    }
+  }
+
+  /** The saved tweaks with the imported ones added. */
+  private withSaved({ files }: Imported, winner: Side): ReturnType<typeof addTweaks> {
+    return addTweaks(this.stored(), files, { winner, shippedFile: (path) => this.shippedFile(path) });
+  }
+
+  /** Save `files`, the saved tweaks with the imported ones added, and play with them. Throws a readable error if that can't be. */
+  private playWithImport(imported: Imported, files: TweakFiles): void {
+    const notes = this.importNotes(imported, files);
+    this.store.save(files);
+    this.drafts.clear(); // (they change nothing, or the import would have been refused)
+    if (!notes.length) {
+      this.use(files, 'Imported');
       return;
     }
-    this.use(files, 'Imported');
+    // Show what an older export lost, or what has no effect, before reloading away from it.
+    this.saved = files;
+    this.select(this.current!);
+    this.status(`Imported. ${notes.join('\n')}\nPress ${this.saveName} to play with them.`, true);
+  }
+
+  private askForSide(imported: Imported, clashes: Clash[]): void {
+    const more = clashes.length - MOST_PROBLEMS_LISTED,
+      listed = clashes.slice(0, MOST_PROBLEMS_LISTED).map((clash) => this.clashText(clash));
+    if (more > 0) listed.push(`(and ${more} more)`);
+    this.clashing = { imported, clashes };
+    this.status(
+      `Not imported yet. You and this file both changed what is listed here: whose should count? The rest is added either way.\n${listed.join('\n')}`,
+      true,
+      'pickSide',
+    );
+  }
+
+  /** What both changed, such as "Game rules, physics.gravity: yours 5, theirs 8". */
+  private clashText({ path, field, mine, theirs }: Clash): string {
+    const file = this.nameOf(path);
+    if (!field) return `${file}: two different versions`;
+    const isPlain = (value: Json) => value === null || typeof value !== 'object',
+      say = (value: Json) => (value === null ? 'removed' : show(value));
+    return `${file}, ${field}${isPlain(mine) && isPlain(theirs) ? `: yours ${say(mine)}, theirs ${say(theirs)}` : ''}`;
+  }
+
+  /** What the list calls this file. */
+  private nameOf(path: string): string {
+    const fixed = FIXED_FILES.find(([fixedPath]) => fixedPath === path);
+    return fixed?.[1] ?? this.ships.find(({ id }) => shipPath(id) === path)?.name ?? idInShipPath(path);
+  }
+
+  /** What the player should know of an import before playing with it, `files` being the saved tweaks with it added. */
+  private importNotes({ warnings }: Imported, files: TweakFiles): string[] {
+    const notes: string[] = [];
+    if (warnings.length) notes.push(`These were made for an older config format: ${warnings.join(' ')}`);
+    const before = this.problemsKnown(this.stored()),
+      harmless = this.checkTogether(files).filter((problem) => !before.includes(problemText(problem)));
+    if (harmless.length) notes.push(`Something in them is not right: ${describeProblems(harmless)}`);
+    return notes;
+  }
+
+  /** As `check`, for an import that is fine by itself, with the saved tweaks. */
+  private checkTogether(files: TweakFiles): Problem[] {
+    try {
+      checkTweakFiles(files);
+      return this.check(files);
+    } catch (e) {
+      throw new Error(
+        `Not imported: your saved tweaks and this file don't work together. Change yours, or export and then reset them, and import it again.\n${(e as Error).message}`,
+      );
+    }
+  }
+
+  /** What is wrong with these saved tweaks. Nothing that is known, if the game can't be played with them at all. */
+  private problemsKnown(files: TweakFiles): string[] {
+    try {
+      return this.check(files).map(problemText);
+    } catch {
+      return [];
+    }
   }
 
   /** The saved tweaks as a file's text, to share or keep. Null if there are none it can give, which the status then says. */
@@ -549,10 +645,11 @@ export class ConfigEdits {
       this.status('You have no saved tweaks to export yet.', true);
       return null;
     }
+    if (this.clashing) return exportText(files); // (the question stays)
     this.status(
       this.drafts.size ? 'Exported your saved tweaks (unsaved edits are not included).' : 'Exported your saved tweaks.',
     );
-    return `${JSON.stringify(exportTweaks(files), null, 2)}\n`;
+    return exportText(files);
   }
 
   /** Drop the drafts and every saved tweak. */
@@ -562,6 +659,8 @@ export class ConfigEdits {
     this.use({}, 'All tweaks removed');
   }
 }
+
+const exportText = (files: TweakFiles): string => pretty(exportTweaks(files));
 
 const pretty = (value: Json) => (value === null || value === undefined ? '' : `${JSON.stringify(value, null, 2)}\n`);
 

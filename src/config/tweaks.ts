@@ -25,11 +25,13 @@ export const TWEAKS_FORMAT = 'star-melee-tweaks';
 const OLD_TWEAKS_FORMAT = 'kirby-melee-tweaks';
 export const TWEAKS_VERSION = 1;
 
+export const SHIP_LIST = 'config/ships/index.json';
+
 /**
  * What a tweak to the ship list keeps in place of the list, so that ships the game gets later still show up.
  * `order`: every ship of the list as it was saved, if they were moved about. A ship that isn't in it comes last.
  */
-interface ShipListChange {
+export interface ShipListChange {
   added?: string[];
   removed?: string[];
   order?: string[];
@@ -59,7 +61,7 @@ function patchShipList(base: Json, patch: Json): Json {
 }
 
 /** Whether it says what to do to the ship list, and nothing else: a slip in one written by hand must not go unnoticed. */
-const isShipListChange = (v: Json): v is ShipListChange =>
+export const isShipListChange = (v: Json): v is ShipListChange =>
   isObject(v) &&
   Object.entries(v).every(([key, ids]) => ['added', 'removed', 'order'].includes(key) && Array.isArray(ids));
 

@@ -260,6 +260,22 @@ test('export, then import into a fresh browser', async ({ page, browser }) => {
   await other.context().close();
 });
 
+for (const [button, crew] of [
+  ['Keep mine', 30],
+  ['Take theirs', 31],
+] as const)
+  test(`an import that clashes asks whose tweaks count: ${button}`, async ({ page }) => {
+    await openGame(page, { tweaks: { [TALON]: { crew: 30 } } });
+    await openEditor(page);
+    await importFile(page, tweaksFile({ [TALON]: { crew: 31, mass: 9 } }));
+    await expect(page.locator('#tweaks .status')).toHaveText(/Talon Interceptor, crew: yours 30, theirs 31/);
+    await page.getByRole('button', { name: button }).focus();
+    await page.keyboard.press('ControlOrMeta+s');
+    await expect(page.getByRole('button', { name: button }), 'the question is still there').toBeFocused();
+    await reloadBy(page, () => page.keyboard.press('Enter'));
+    expect(await savedTweaks(page)).toEqual({ [TALON]: { crew, mass: 9 } });
+  });
+
 test('a tweak that breaks startup offers a way out', async ({ page }) => {
   await openGame(page, { tweaks: { [TALON]: { primary: { type: 'bogus' } } }, wait: false });
   await expect(page.locator('#fatal')).toBeVisible();

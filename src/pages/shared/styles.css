@@ -140,7 +140,7 @@ html:is([data-pointer='touch'], [data-pointer='pen']) button.sel:not([aria-press
 #tweaks .mine { font-size: 12px; }
 #tweaks .mine summary { cursor: pointer; color: #ffd27a; }
 #tweaks .mine pre { max-height: 140px; overflow: auto; margin: 6px 0 0; background: #050912; border: 1px solid #263050; border-radius: 6px; padding: 8px; }
-#tweaks .status { max-height: max(80px, 30vh); overflow-y: auto; margin: 0; white-space: pre-line; min-height: 20px; font-size: 13px; color: #9fe0a0; }
+#tweaks .status { overflow-wrap: anywhere; max-height: max(80px, 30vh); overflow-y: auto; margin: 0; white-space: pre-line; min-height: 20px; font-size: 13px; color: #9fe0a0; }
 #tweaks .status.error { color: #ff8a8a; }
 #tweaks .btn-anyway { align-self: flex-start; }
 #tweaks footer button.big { font-size: 16px; padding: 8px 22px; }
