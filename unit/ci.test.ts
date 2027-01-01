@@ -433,7 +433,7 @@ for (const starter of STARTERS)
 const OWN_IMPORT = /^import (?!type )[^;]*?from '(\.[^']+)'/gm;
 
 /** Our services on Cloudflare, with how many files each is made of at least. */
-const SERVICES = { leaderboard: 40, usage: 3 };
+const SERVICES = { leaderboard: 40, usage: 6 };
 
 /** A file of the repository, and every file of ours that it imports, and that one imports, and so on. */
 function reachedFrom(file: string, seen = new Set<string>()): Set<string> {
