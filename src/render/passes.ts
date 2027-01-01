@@ -85,6 +85,7 @@ const FRAME = 'gl_FragColor = texture2D( tDiffuse, vUv );';
 export class FinishPass extends OutputPass {
   constructor(glow?: THREE.Texture) {
     super();
+    this.needsSwap = false; // (or the composer would draw every second frame into another buffer, as large as the first)
     if (!glow) return;
     const { material } = this;
     material.uniforms.glow = { value: glow };

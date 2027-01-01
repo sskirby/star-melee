@@ -31,3 +31,4 @@ anything longer looks like a lasting effect (only a held beam keeps it lit); the
   the menu's first frames: add a new pass there, not mid-match.
 - On a computer the frame is drawn into a smoothed buffer, which three.js copies out after every `gl.render` into it. On a large screen each copy costs more
   than the scene. Draw anything more that goes into it together with the rest (`drawTogether`, `src/render/passes.ts`).
+  No material may have `transmission`, and nothing shadow maps: three.js binds the buffer again for those, and the arena vanishes on computers.
