@@ -11,7 +11,7 @@ import type { ShipModel } from '../models/models.ts';
 import type { HullSeats } from './hull-seats.ts';
 import type { RockKind } from '../textures/rockgen.ts';
 import type { ShipYard } from '../models/ship-yard.ts';
-import type { Drone, Projectile, Ship, World } from '../../sim/sim.ts';
+import type { Drone, Projectile, Ship, World } from '../../sim/world.ts';
 import type { Theme } from '../../sim/theme.ts';
 import type { Color, GameConfig, StatusKind } from '../../config/types.ts';
 

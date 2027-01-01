@@ -4,7 +4,7 @@
 import { approach } from '../../maths/curves.ts';
 import { CLAW_HEIGHT } from '../models/claw-shape.ts';
 import { PropView } from './props.ts';
-import type { Drone, Projectile, World } from '../../sim/sim.ts';
+import type { Drone, Projectile, World } from '../../sim/world.ts';
 
 /** How far each jaw swings out from its place when it gapes, when it holds something, and when it comes home empty, in radians. */
 const GAPE = 0.55,

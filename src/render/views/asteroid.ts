@@ -8,7 +8,7 @@ import { FULL_TURN, normAngle, type Radians } from '../../maths/angles.ts';
 import { makeRng } from '../../maths/util.ts';
 import { drain, lerp } from '../../maths/curves.ts';
 import { freeTree } from '../dispose.ts';
-import type { Asteroid, World } from '../../sim/sim.ts';
+import type { Asteroid, World } from '../../sim/world.ts';
 import type { Theme } from '../../sim/theme.ts';
 import type { EntityView, RockLook, SolidMesh, ViewHost } from './view.ts';
 

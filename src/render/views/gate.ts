@@ -3,7 +3,7 @@
 import type * as THREE from 'three';
 import { freeTree } from '../dispose.ts';
 import { GatePortal } from '../fx/gate.ts';
-import type { Gate, World } from '../../sim/sim.ts';
+import type { Gate, World } from '../../sim/world.ts';
 import { stands } from '../../sim/gates.ts';
 import type { EntityView, ViewHost } from './view.ts';
 

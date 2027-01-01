@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadConfig } from '../../../src/config/config.ts';
-import { World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 import { readJson } from '../../support/helpers.ts';
 import { earnsJoke } from '../../../src/replay/joke.ts';
 import { oneBody, put } from '../sim/arena.ts';
@@ -13,7 +13,7 @@ const game = oneBody({ ...config, asteroids: { ...config.asteroids, count: [0, 0
 
 /** A ship (ship 0 by default), down to one crew, flies at the planet at `share` of its top speed; returns the world after the crash. */
 function crash(share: number, cfg = game, seed = 1, ship = ships[0], speed = share * ship.maxSpeed) {
-  const w = new World(cfg, [ship, ships[1]], { seed });
+  const w = new Fight(cfg, [ship, ships[1]], { seed });
   const s = w.ships[0];
   aboutToCrash(w, s, speed);
   for (let i = 0; i < 30 && s.alive; i++) w.step([]);
@@ -41,12 +41,12 @@ test('a slow crash gets no joke', () => {
 });
 
 test('a ship that is still flying gets no joke', () => {
-  const w = new World(game, [ships[0], ships[1]], { seed: 1 });
+  const w = new Fight(game, [ships[0], ships[1]], { seed: 1 });
   assert.deepEqual(jokes(w, game.jokes), []);
 });
 
 test('a ship shot down gets no joke', () => {
-  const w = new World(game, [ships[0], ships[1]], { seed: 1 });
+  const w = new Fight(game, [ships[0], ships[1]], { seed: 1 });
   w.damageShip(w.ships[0], 999);
   assert.equal(w.ships[0].alive, false);
   assert.deepEqual(jokes(w, game.jokes), []);
@@ -80,7 +80,7 @@ test('a joke calls a ship named "The ..." so once', () => {
 
 /** A ship down to one crew flies into a rock, far from the planet. */
 function crashIntoARock() {
-  const w = new World(game, [ships[0], ships[1]], { seed: 1 });
+  const w = new Fight(game, [ships[0], ships[1]], { seed: 1 });
   const s = w.ships[0];
   put(s, 600, 0, { crew: 1, vx: 0.9 * s.cfg.maxSpeed });
   w.spawnAsteroid({ x: 600 + s.r + 20, y: 0, vx: 0, vy: 0, r: 25 });

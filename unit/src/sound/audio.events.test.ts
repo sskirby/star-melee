@@ -13,7 +13,7 @@ import { degrees, toRadians } from '../../../src/maths/angles.ts';
 import { summon } from '../../../src/sim/abilities.ts';
 import { leechesDrain, advanceDrone } from '../../../src/sim/drones.ts';
 import { spawnProjectile, advanceProjectile } from '../../../src/sim/projectiles.ts';
-import type { SimEvent } from '../../../src/sim/sim.ts';
+import type { SimEvent } from '../../../src/sim/world.ts';
 import type { Drone, Hazard } from '../../../src/sim/entities.ts';
 import type { BeamAbility, ProjectileAbility, SummonAbility, TeleportAbility } from '../../../src/config/types.ts';
 import type { Voice } from '../../../src/config/sound-recipe.ts';

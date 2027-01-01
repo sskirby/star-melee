@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { hashWorld } from '../../../src/sim/netstate.ts';
 import { damage } from '../../../src/sim/damage.ts';
-import { World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 import type { Platform, Ship } from '../../../src/sim/entities.ts';
 import { byId, config, crewLost, destroy, oneBody, run, weightless, sendWorld } from './arena.ts';
 import type { GameConfig } from '../../../src/config/types.ts';
@@ -15,11 +15,11 @@ const shipped = config.centralBody.defensePlatforms!;
 const pair = [byId('iron_swarm'), byId('chrome_raider')];
 /** How many platforms each of these many matches has. */
 const counts = (game: GameConfig, matches: number, opts = {}) =>
-  Array.from({ length: matches }, (_, seed) => new World(game, pair, { seed, ...opts }).platforms.length);
+  Array.from({ length: matches }, (_, seed) => new Fight(game, pair, { seed, ...opts }).platforms.length);
 /** Long enough to aim once and fire. */
 const ONE_SHOT = shipped.aimSeconds + 0.2;
 /** Does a platform the damage that destroys it, which is `by`'s doing, and lets it go. */
-function shootDown(w: World, p: Platform, by: Ship): void {
+function shootDown(w: Fight, p: Platform, by: Ship): void {
   damage(w, p, shipped.hp, p.x, p.y, by);
   run(w, 0.1);
 }
@@ -51,7 +51,7 @@ test('there are none in an endless fight, such as practice', () => {
 
 test("whether there is one doesn't change the match's other draws", () => {
   const drawn = (perPlanet: number) =>
-    new World(withPlatforms(oneBody(config), { perPlanet }), pair, { seed: 4 }).rng();
+    new Fight(withPlatforms(oneBody(config), { perPlanet }), pair, { seed: 4 }).rng();
   assert.equal(drawn(1), drawn(0));
 });
 
@@ -103,7 +103,7 @@ test('it holds its fire once the fight is decided', () => {
 
 test('it goes along in a snapshot', () => {
   const { w } = guarded(300),
-    copy = new World(weightless, pair, { seed: 2 });
+    copy = new Fight(weightless, pair, { seed: 2 });
   run(w, 0.5);
   sendWorld(w, copy);
   for (const world of [w, copy]) run(world, 3);

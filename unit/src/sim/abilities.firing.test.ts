@@ -3,23 +3,23 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 import { ability, near } from '../../support/helpers.ts';
 import { ships, calm, weightless, duel, hold, run, until, eventsOf, crewLost, byId, withAbility } from './arena.ts';
-import type { Ship } from '../../../src/sim/sim.ts';
+import type { Ship } from '../../../src/sim/world.ts';
 import type { Wall } from '../../../src/sim/entities.ts';
 import type { Input, ShipConfig, Slot } from '../../../src/config/types.ts';
 import { radians } from '../../../src/maths/angles.ts';
 
 /** Calls `step`, which steps the world once, for as long as this, and returns what each call said. */
-function perStep<T>(w: World, seconds: number, step: (i: number) => T): T[] {
+function perStep<T>(w: Fight, seconds: number, step: (i: number) => T): T[] {
   const said: T[] = [];
   for (let i = 0; i < seconds / w.dt; i++) said.push(step(i));
   return said;
 }
 
 /** How often the ship used an ability (or the one in `slot`) since the events were last taken. */
-const uses = (w: World, s: Ship, slot?: Slot) =>
+const uses = (w: Fight, s: Ship, slot?: Slot) =>
   eventsOf(w, 'ability').filter((e) => e.id === s.id && (!slot || e.slot === slot)).length;
 
 /** Gives the ship a battery that a test can't empty. */
@@ -29,7 +29,7 @@ function hugeBattery(s: Ship) {
 }
 
 test('energy is spent by abilities and regenerates', () => {
-  const w = new World(calm, [ships[0], ships[1]], { seed: 1 });
+  const w = new Fight(calm, [ships[0], ships[1]], { seed: 1 });
   const s = w.ships[0];
   const full = s.energy;
   w.step([{ primary: true }]);
@@ -81,7 +81,7 @@ for (const id of [
 /** How often a Brawler's held secondary is used in a second, when the config repeats it `rate` times a second. */
 function usesInASecond(rate: number): number {
   const rules = { ...calm, combat: { ...calm.combat, secondaryRepeatsPerSecond: rate } };
-  const w = new World(rules, [byId('starwing_brawler'), byId('iron_swarm')], { seed: 1 });
+  const w = new Fight(rules, [byId('starwing_brawler'), byId('iron_swarm')], { seed: 1 });
   const s = w.ships[0];
   perStep(w, 0.95, () => {
     s.energy = s.cfg.energy.max;
@@ -105,11 +105,11 @@ function aSecondCloaked() {
 }
 
 /** Each time the ship cloaked or came out of its cloak since the events were last taken, in order. */
-const cloakings = (w: World, s: Ship) =>
+const cloakings = (w: Fight, s: Ship) =>
   w.events.flatMap((e) => ((e.type === 'cloak' || e.type === 'decloak') && e.id === s.id ? [e.type] : []));
 
 /** The cloak key is pressed on a full battery and held for half a second. */
-function holdCloakKey(w: World, s: Ship) {
+function holdCloakKey(w: Fight, s: Ship) {
   s.energy = s.cfg.energy.max;
   run(w, 0.5, [{ secondary: true }]);
 }
@@ -411,7 +411,7 @@ test('a battery never holds more than its maximum', () => {
 });
 
 /** Steps with these keys until the ship is no longer `busy`, and says whether it had anything of its other ability before one of them. */
-function usedWhileBusy(w: World, busy: () => boolean, used: () => boolean, keys: Partial<Input>): boolean {
+function usedWhileBusy(w: Fight, busy: () => boolean, used: () => boolean, keys: Partial<Input>): boolean {
   return perStep(w, 3, () => {
     if (!busy()) return false;
     const already = used();
@@ -724,7 +724,7 @@ test('a cut-out light wall lays nothing', () => {
 });
 
 /** Holds the key until the held ability runs, and returns the energy then: null if it does not in this long. */
-function energyWhenBack(w: World, s: Ship, step: (down: boolean) => boolean, seconds: number): number | null {
+function energyWhenBack(w: Fight, s: Ship, step: (down: boolean) => boolean, seconds: number): number | null {
   for (let i = 0; i < seconds / w.dt; i++) if (step(true)) return s.energy;
   return null;
 }
@@ -762,7 +762,7 @@ test('a light wall that cut out starts afresh, with no wall across the gap', () 
 });
 
 /** How many times the next stretch of wall starts further than `apart` from where the one before it ends. */
-function gapsIn(w: World, apart: number): number {
+function gapsIn(w: Fight, apart: number): number {
   const gapAfter = (p: Wall, i: number) => {
     const next = w.walls[i + 1];
     return !!next && w.arena.distance({ x: p.x + p.dx, y: p.y + p.dy }, next) > apart;

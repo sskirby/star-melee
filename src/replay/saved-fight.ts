@@ -6,7 +6,7 @@ import { AIPilot } from '../ai/ai.ts';
 import { unpackInput } from './packed-input.ts';
 import { Recording } from './replay.ts';
 import type { Seat } from '../sim/seats.ts';
-import { World } from '../sim/sim.ts';
+import { Fight } from '../sim/fight.ts';
 import type { GameConfig, ShipConfig, Skill } from '../config/types.ts';
 
 /** After this many seconds a fight that nobody has won is a draw. */
@@ -61,7 +61,7 @@ export function recordingOf(
   if (!ship) throw new Error(`No such ship: ${fight.ship}`);
   // (A computer pilot flies again: it draws from the world's random numbers.)
   const seats = skills.map((skill): Seat => (skill ? { ship, skill } : { ship, human: true }));
-  const world = new World(game, seats, { seed: fight.seed }),
+  const world = new Fight(game, seats, { seed: fight.seed }),
     recording = new Recording({ game, seats, options: {} }, world);
   const pilots = skills.map((skill, n) => (skill ? new AIPilot(world, world.ships[n], skill) : null));
   const [one, two] = fight.keys.map(unpackKeys);

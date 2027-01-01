@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { starters } from '../../../src/sim/sides.ts';
-import { World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 import { byId, eventsOf, run, seated, unhurt, weightless } from './arena.ts';
 import { near } from '../../support/helpers.ts';
 import { battle, beat, playOut, lastMoments, timeUp, heldOut, wayOutOpen } from './hold-out.set-up.ts';
@@ -10,7 +10,7 @@ const A = byId('iron_swarm'),
   B = byId('chrome_raider'),
   C = byId('talon_interceptor');
 
-const alive = (w: World) => w.ships.map((s) => s.alive);
+const alive = (w: Fight) => w.ships.map((s) => s.alive);
 const STILL_TO_COME = [0, 0, 3, 6];
 
 test('a ship that is to arrive later is not there at the start', () => {
@@ -22,7 +22,7 @@ test('a side whose ships are all still to come is still in the fight', () => {
 });
 
 /** Runs the battle up to `until` seconds, and says when each of these seats' ships was first there (to a tenth of a second). */
-function arrivalTimes(w: World, seats: number[], until: number): number[] {
+function arrivalTimes(w: Fight, seats: number[], until: number): number[] {
   const came = seats.map(() => 0);
   while (w.time < until) {
     run(w, 0.1);
@@ -54,7 +54,7 @@ function reinforcements(extra: number): [number, number][] {
     arrivals = [0, 0, 0, 0, 6, 12],
     teamFleets = [[A, A, A], [A, B, C, A].slice(0, 3 + extra)],
     came: [number, number][] = [];
-  const w = new World(weightless, seated(starters(teamFleets, SIX), { sides: SIX, arrivals }), {
+  const w = new Fight(weightless, seated(starters(teamFleets, SIX), { sides: SIX, arrivals }), {
     seed: 2,
     teamFleets,
     holdOut: { side: 0, seconds: 30 },
@@ -114,7 +114,7 @@ test('a battle that lasted until the time was up is won', () => {
 });
 
 test("either side can be the one that has to last, with more ships of the other's still to come", () => {
-  const w = new World(weightless, seated([A, A], { reserves: [[A], []] }), {
+  const w = new Fight(weightless, seated([A, A], { reserves: [[A], []] }), {
     seed: 2,
     holdOut: { side: 1, seconds: 2 },
   });

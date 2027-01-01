@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { byId, config, crewLost, hold, put, run, stillShot, until, sendWorld, stillRock } from './arena.ts';
 import { ability } from '../../support/helpers.ts';
-import { World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 import { hashWorld } from '../../../src/sim/netstate.ts';
 import { isChanging } from '../../../src/sim/new-body.ts';
 import { structures } from '../../../src/sim/platforms.ts';
@@ -26,7 +26,7 @@ const withChange = (pace: Partial<GameConfig['centralBody']['change']>): GameCon
   centralBody: { ...quiet.centralBody, change: { ...quiet.centralBody.change, ...pace } },
 });
 /** A fight that starts round a body of one kind and goes on to one of another. */
-function fromTo(from: CentralBodyKind, to: CentralBodyKind, rules = quiet): World {
+function fromTo(from: CentralBodyKind, to: CentralBodyKind, rules = quiet): Fight {
   for (let seed = 1; ; seed++) {
     const w = melee({ rules, seed });
     if (w.theme.centralBody.kind !== from) continue;
@@ -39,8 +39,8 @@ const withBodies = (rules: GameConfig, centralBodyTypes: GameConfig['variety']['
   ...rules,
   variety: { ...rules.variety, centralBodyTypes },
 });
-const typeOf = (w: World) => w.theme.centralBody.type;
-const pull = (w: World) => w.game.physics.gravitationalConstant * w.theme.centralBody.mass;
+const typeOf = (w: Fight) => w.theme.centralBody.type;
+const pull = (w: Fight) => w.game.physics.gravitationalConstant * w.theme.centralBody.mass;
 
 test('the central body is one of another type after a ship is lost', () => {
   for (let seed = 1; seed < 30; seed++) {
@@ -79,7 +79,7 @@ test('a second loss during a change starts no other', () => {
 
 test('it stays as it is after the loss that decides the fight', () => {
   const ship = byId('talon_interceptor'),
-    w = new World(quiet, [ship, ship], { seed: 1, bodyChanges: true }),
+    w = new Fight(quiet, [ship, ship], { seed: 1, bodyChanges: true }),
     before = w.theme.centralBody;
   lose(w);
   until(w, () => w.over);
@@ -95,7 +95,7 @@ test('it changes too if the rules have it start at once', () => {
 });
 
 /** Plays the change out, and after each step hands `check` what `look` saw before it. */
-function whileChanging<T>(w: World, look: () => T, check: (was: T) => void): void {
+function whileChanging<T>(w: Fight, look: () => T, check: (was: T) => void): void {
   while (w.bodyChange) {
     const was = look();
     w.step();
@@ -132,7 +132,7 @@ test('no ship jumps, stops or loses energy while the body changes', () => {
 });
 
 /** Puts a ship that nothing protects on the surface of the central body, flying into it. */
-function flyIntoTheBody(w: World, s: Ship): void {
+function flyIntoTheBody(w: Fight, s: Ship): void {
   put(s, w.centralBody.x + w.centralBody.r, w.centralBody.y, { vx: -200, invuln: 0 });
 }
 
@@ -176,31 +176,31 @@ const armed: GameConfig = {
   },
 };
 
-const things = (w: World) => [...w.mines, ...w.platforms];
+const things = (w: Fight) => [...w.mines, ...w.platforms];
 /** How far everything that circles the body is from its surface. */
-const heights = (w: World) => things(w).map((m) => w.arena.distance(m, w.centralBody) - w.centralBody.r);
+const heights = (w: Fight) => things(w).map((m) => w.arena.distance(m, w.centralBody) - w.centralBody.r);
 /** How squarely it flies away from the body: 1 straight up, 0 along its orbit, -1 straight down. */
-const climb = (w: World, e: Mine | Platform) =>
+const climb = (w: Fight, e: Mine | Platform) =>
   (w.arena.dx(w.centralBody, e) * e.vx + w.arena.dy(w.centralBody, e) * e.vy) /
   (w.arena.distance(w.centralBody, e) * speedOf(e));
 /** How squarely it flies along its orbit: 1 the way it circles, -1 against it. */
-const along = (w: World, e: Mine | Platform) =>
+const along = (w: Fight, e: Mine | Platform) =>
   (w.arena.dx(w.centralBody, e) * e.vy - w.arena.dy(w.centralBody, e) * e.vx) /
   (w.arena.distance(w.centralBody, e) * speedOf(e));
 /** A planet with mines and platforms has begun to turn into a star. */
-function diving(): World {
+function diving(): Fight {
   const w = fromTo('planet', 'star', armed);
   run(w, delaySeconds + 0.1);
   return w;
 }
 /** Halfway through a change to a planet with mines and platforms, which have just been launched. */
-function rising(): World {
+function rising(): Fight {
   const w = fromTo('star', 'planet', armed);
   run(w, delaySeconds + seconds / 2 + 0.05);
   return w;
 }
 /** ...and are in their orbits now. */
-function arrived(): World {
+function arrived(): Fight {
   const w = rising();
   until(w, () => structures(w).length === things(w).length, 5);
   return w;
@@ -254,7 +254,7 @@ test('they come into their orbits flying along them', () => {
 });
 
 /** Plays on for a while, checking that none of these moves 10 or more in one step. */
-function flyWithoutJumps(w: World, seconds: number, these: () => (Mine | Platform)[]): void {
+function flyWithoutJumps(w: Fight, seconds: number, these: () => (Mine | Platform)[]): void {
   for (let i = 0; i < seconds / w.dt; i++) {
     const was = new Map(these().map((e) => [e.id, { x: e.x, y: e.y }]));
     w.step();
@@ -294,7 +294,7 @@ test('they are drawn full grown only once they are in their orbits', () => {
 });
 
 /** Mines and platforms are halfway up when another ship is lost, and that change begins. */
-function turnedBack(): World {
+function turnedBack(): Fight {
   const w = rising();
   run(w, 1.2);
   lose(w, 1);
@@ -334,7 +334,7 @@ function nearlyUp(kind: 'platform' | 'mine') {
   return { w, thing: things(w).find((e) => e.kind === kind)! };
 }
 /** A rock of radius 30, at rest in the middle of nowhere until it is put somewhere. */
-const boulder = (w: World): Asteroid => stillRock(w, 0, 0, 30);
+const boulder = (w: Fight): Asteroid => stillRock(w, 0, 0, 30);
 /** Plays until it is up, with this right beside it all the while, overlapping it by 5. */
 function comesUpBeside({ w, thing }: ReturnType<typeof nearlyUp>, other: Ship | Asteroid): void {
   until(
@@ -405,7 +405,7 @@ test('a blast sets off no mine that is still rising', () => {
 });
 
 /** Puts a ship right in front of the gun of a platform that is ready to fire. */
-function offerTarget(w: World, p: Platform, s: Ship): void {
+function offerTarget(w: Fight, p: Platform, s: Ship): void {
   p.rest = 0;
   const { x, y } = w.arena.pointFrom(p, p.angle, 200);
   put(s, x, y);
@@ -431,7 +431,7 @@ test('a platform leaves nose first, and leans over with its way', () => {
 });
 
 /** Puts a power-up in orbit, just clear of a surface of this radius. */
-function orbitJustOver(w: World, p: PowerUp, radius: number): void {
+function orbitJustOver(w: Fight, p: PowerUp, radius: number): void {
   Object.assign(p, w.arena.pointFrom(w.centralBody, radians(1), radius + p.r + 3));
   Object.assign(p, orbitVelocity(w, p));
 }
@@ -469,7 +469,7 @@ test('a power-up circles on round a heavier body', () => {
 });
 
 /** The speed of each rock, as a share of what it takes to circle where it is. */
-const sharesOfCircleSpeed = (w: World) =>
+const sharesOfCircleSpeed = (w: Fight) =>
   w.asteroids.map((a) => speedOf(a) / Math.sqrt(w.GM / w.arena.distance(a, w.centralBody)));
 
 test('the rocks of a belt stay in their orbits, whatever the new body weighs', () => {

@@ -8,7 +8,7 @@ import { loadConfig } from '../../../src/config/config.ts';
 import { hashWorld } from '../../../src/sim/netstate.ts';
 import { jumpTo, playToEnd, stepRecorded } from './replay.set-up.ts';
 import { Recording, Replay } from '../../../src/replay/replay.ts';
-import { World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 import { byId, calm, sendWorld } from '../sim/arena.ts';
 import { readJson } from '../../support/helpers.ts';
 
@@ -27,13 +27,13 @@ test('it plays the same from a snapshot, and in a replay after going back in it'
     seats: teamSeats(options.teamFleets, SIDES).map((s) => ({ ...s, human: true })),
     options,
   };
-  const w = new World(calm, setup.seats, { ...options, seed: 4 }),
+  const w = new Fight(calm, setup.seats, { ...options, seed: 4 }),
     recording = new Recording(setup, w),
     hashes: number[] = [];
   // (What pilots did in the same fight. They draw from its random numbers, which a snapshot would not know of.)
-  const flown = new World(calm, setup.seats, { ...options, seed: 4 }),
+  const flown = new Fight(calm, setup.seats, { ...options, seed: 4 }),
     pilots = flown.ships.map((s) => new AIPilot(flown, s, 'hard'));
-  let other: World | null = null;
+  let other: Fight | null = null;
   while (!w.over && w.time < 90) {
     const inputs = pilots.map((p) => p.update());
     flown.step(inputs);
@@ -41,7 +41,7 @@ test('it plays the same from a snapshot, and in a replay after going back in it'
     other?.step(inputs);
     hashes.push(hashWorld(w));
     if (!other && w.transports.length === 2)
-      sendWorld(w, (other = new World(calm, setup.seats, { ...options, seed: 4 })));
+      sendWorld(w, (other = new Fight(calm, setup.seats, { ...options, seed: 4 })));
     if (other) assert.equal(hashWorld(other), hashes.at(-1), `snapshot at ${w.time}`);
   }
   assert.ok(w.over && other && w.convoys[0].caught);

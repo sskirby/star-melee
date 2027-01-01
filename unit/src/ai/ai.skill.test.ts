@@ -2,7 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { AIPilot } from '../../../src/ai/ai.ts';
-import { World, type Projectile, type Ship } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
+import { type Projectile, type Ship } from '../../../src/sim/world.ts';
 import type { Asteroid } from '../../../src/sim/entities.ts';
 import { separationAfter, timeOfClosestApproach, timeToMeet } from '../../../src/sim/motion.ts';
 import { hashWorld } from '../../../src/sim/netstate.ts';
@@ -19,8 +20,8 @@ const rules = (easy: Partial<SkillLevel>): GameConfig => {
 };
 
 /** A fight to the end (or `seconds`) between two computer players. */
-function fight(game: GameConfig, ids: [string, string], skills: [Skill?, Skill?], seed: number, seconds = 120): World {
-  const w = new World(game, ids.map(byId), { seed });
+function fight(game: GameConfig, ids: [string, string], skills: [Skill?, Skill?], seed: number, seconds = 120): Fight {
+  const w = new Fight(game, ids.map(byId), { seed });
   const pilots = w.ships.map((s, i) => new AIPilot(w, s, skills[i]));
   for (let i = 0; i < seconds / w.dt && !w.over; i++) w.step(pilots.map((p) => p.update()));
   return w;
@@ -46,7 +47,7 @@ test('easy is not the config as written', () => {
 
 /** A pilot of this skill that has had its first thought. */
 function afterOneThought(skill: Skill): AIPilot {
-  const w = new World(still, [byId('red_marlin'), byId('red_marlin')], { seed: 1 });
+  const w = new Fight(still, [byId('red_marlin'), byId('red_marlin')], { seed: 1 });
   const p = new AIPilot(w, w.ships[0], skill);
   p.update();
   return p;
@@ -95,7 +96,7 @@ test('a hard pilot beats a normal one more often', () => {
  * be hurt, so it always wants to fire. The share of what came back to it that it used, and in how many bursts.
  */
 function spending(energyShare: number) {
-  const w = new World(
+  const w = new Fight(
     rules({ reactionTimeMultiplier: 1, aimErrorMultiplier: 0, energyShare }),
     [byId('iron_swarm'), byId('dominion_wedge')],
     { seed: 2 },
@@ -132,7 +133,7 @@ test('a pilot that spares its energy attacks in bursts', () => {
 
 /** An easy pilot that has had its first look at a battery that is nearly empty. */
 function withLowBattery() {
-  const w = new World(still, seated([byId('talon_interceptor'), byId('dominion_wedge')]), { seed: 2 });
+  const w = new Fight(still, seated([byId('talon_interceptor'), byId('dominion_wedge')]), { seed: 2 });
   const [s, t] = w.ships,
     pilot = new AIPilot(w, s, 'easy');
   s.energy = 2;
@@ -158,7 +159,7 @@ test('energy the enemy drains does not count as spent', () => {
 
 /** What a ship uses with these buttons down for this long, and what came back to it meanwhile. */
 function used(id: string, input: object, seconds = 1) {
-  const w = new World(still, [byId(id), byId('dominion_wedge')], { seed: 2 });
+  const w = new Fight(still, [byId(id), byId('dominion_wedge')], { seed: 2 });
   put(w.ships[0], 0, 1100, { angle: radians(0) });
   const full = w.ships[0].energy;
   let regen = 0;
@@ -187,7 +188,7 @@ for (const [what, id, input, more, seconds] of USES) {
 }
 
 test('an easy pilot never owes more than half a battery', () => {
-  const w = new World(still, [byId('iron_swarm'), byId('dominion_wedge')], { seed: 2 }),
+  const w = new Fight(still, [byId('iron_swarm'), byId('dominion_wedge')], { seed: 2 }),
     pilot = new AIPilot(w, w.ships[0], 'easy');
   w.energyUsed[0] = 1000;
   pilot.update();
@@ -196,7 +197,7 @@ test('an easy pilot never owes more than half a battery', () => {
 
 test('an easy ship with no regen uses up its battery, as nothing would ever pay for a burst', () => {
   const cfg = byId('iron_swarm');
-  const w = new World(still, [{ ...cfg, energy: { ...cfg.energy, regenPerSecond: 0 } }, byId('dominion_wedge')], {
+  const w = new Fight(still, [{ ...cfg, energy: { ...cfg.energy, regenPerSecond: 0 } }, byId('dominion_wedge')], {
     seed: 2,
   });
   const pilot = new AIPilot(w, w.ships[0], 'easy');
@@ -206,8 +207,8 @@ test('an easy ship with no regen uses up its battery, as nothing would ever pay 
 });
 
 /** What an easy pilot presses in a situation, when free to fire and then while it holds its fire. */
-function holding(id: string, place: (w: World) => void) {
-  const w = new World(still, [byId(id), byId('dominion_wedge')], { seed: 2 });
+function holding(id: string, place: (w: Fight) => void) {
+  const w = new Fight(still, [byId(id), byId('dominion_wedge')], { seed: 2 });
   put(w.ships[0], 0, 1100, { angle: radians(0) });
   put(w.ships[1], 250, 1100);
   place(w);
@@ -306,13 +307,13 @@ test('a pilot that holds its fire waits with any other special too', () => {
 });
 
 /** The claw is out, and has come round with a rock to whirl. */
-function whirlARock(w: World, s: Ship, claw: Projectile, rock: Asteroid): void {
+function whirlARock(w: Fight, s: Ship, claw: Projectile, rock: Asteroid): void {
   Object.assign(claw, { whirl: { turned: 0, at: radians(0), radius: 90 }, returning: true, spun: true });
   rock.held = { by: claw.id, side: s.side, x: 14, y: 0 };
 }
 
 test('a pilot that spares its energy still lets the rocks on its claw fly, as that is free', () => {
-  const w = new World(still, [byId('scrap_krusha'), byId('dominion_wedge')], { seed: 2 }),
+  const w = new Fight(still, [byId('scrap_krusha'), byId('dominion_wedge')], { seed: 2 }),
     [s, t] = w.ships;
   put(s, 0, 1100);
   Object.assign(t, { x: 400, y: 1100 });
@@ -329,7 +330,7 @@ test('a pilot that spares its energy still lets the rocks on its claw fly, as th
 
 /** Two ships in open space, the first about to be flown by a pilot of this level, the other `distance` to its right and flying at (vx, vy). */
 function chase(ship: ShipConfig, distance: number, [vx, vy]: [number, number], skill: Skill) {
-  const w = new World(weightless, [ship, byId('ravager_hulk')], { seed: 1 }),
+  const w = new Fight(weightless, [ship, byId('ravager_hulk')], { seed: 1 }),
     [s, t] = w.ships;
   put(s, 300, 300, { angle: radians(0) });
   w.arena.placeFrom(t, s, radians(0), distance);

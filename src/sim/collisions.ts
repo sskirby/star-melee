@@ -18,24 +18,15 @@ import {
 import { clampOn, dropLimpets, killDrone, latchTo } from './drones.ts';
 import { glowsBurn } from './beams.ts';
 import { collideWalls, paceOf } from './fields.ts';
-import {
-  evades,
-  damage,
-  isSoaked,
-  damageShip,
-  damageAsteroid,
-  destroyAsteroid,
-  shotBy,
-  together,
-  BLAST,
-} from './damage.ts';
+import { evades, isSoaked, damageShip, damageAsteroid, destroyAsteroid, shotBy, BLAST } from './damage.ts';
+import { together } from './turns.ts';
 import { banks, builtInRam, eatRocks } from './gear.ts';
 import { flagshipRam, hullId, isInHull, partsOffBody, pushOut, spendFlagshipRam, touchesHull } from './flagship.ts';
 import { solidStructures, structures } from './platforms.ts';
 import { abilitiesOfType } from '../config/abilities/index.ts';
 import { hypot } from '../maths/trig.ts';
 import { isChanging } from './new-body.ts';
-import type { World } from './sim.ts';
+import type { World } from './world.ts';
 import type { Asteroid, Body, Drone, Point, Projectile, Ship, SolidBody } from './entities.ts';
 
 /** Bounce two bodies apart; returns the closing speed along the normal (0 if not touching). */
@@ -300,7 +291,7 @@ function platformsBump(world: World, ships: Ship[], rocks: Asteroid[]): void {
       const dmg = collisionDamage(world, sp),
         ram = s.side !== p.side && dmg ? ramDamage(world, s, p) : 0;
       if (ram) {
-        damage(world, p, ram + dmg, p.x, p.y, s);
+        world.damage(p, ram + dmg, p.x, p.y, s);
         spendRam(s);
         world.emit({ type: 'ram', id: s.id, x: p.x, y: p.y });
       } else if (dmg && by && s.side === p.side)
@@ -327,7 +318,7 @@ function dronesBump(world: World, rocks: Asteroid[]): void {
     const at = rammedTransport(world, d);
     if (at) {
       killDrone(world, d, true);
-      damage(world, at, d.ab.damage, d.x, d.y, d.owner);
+      world.damage(at, d.ab.damage, d.x, d.y, d.owner);
       continue;
     }
     for (const a of inTheWay)
@@ -516,7 +507,7 @@ function hitDrones(world: World, p: Projectile): void {
         goOff(world, p);
         break;
       }
-      damage(world, d, p.damage, p.x, p.y, p.owner, shotBy(p));
+      world.damage(d, p.damage, p.x, p.y, p.owner, shotBy(p));
       if (p.pierces) {
         p.hits!.add(d.id);
         continue;
@@ -539,7 +530,7 @@ function hitStructures(world: World, p: Projectile): void {
       goOff(world, p);
       break;
     }
-    damage(world, d, p.damage, p.x, p.y, p.owner, shotBy(p));
+    world.damage(d, p.damage, p.x, p.y, p.owner, shotBy(p));
     if (d.kind === 'part') afflict(world, d.owner, p);
     if (p.pierces) {
       p.hits!.add(hullId(d)!);

@@ -12,7 +12,7 @@
 // things in it are picked up by themselves, and what there is in a World is in
 // things.ts, so neither touches this file. That is also why the encoder works on loosely typed JSON rather than the entity types.
 
-import { WorldFullError, type World } from './sim.ts';
+import { WorldFullError, type World } from './world.ts';
 import { bodiesIn, ENTITY_KINDS, ENTITY_LISTS, LISTS, numbersOf, SAVED } from './things.ts';
 import type { Json } from '../config/types.ts';
 

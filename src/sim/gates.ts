@@ -5,12 +5,13 @@
 // Also swapping a ship for another in flight, on the practice range.
 // The wait and the rest are in game.json (match.gate).
 
+import { makeShip, setOff } from './new-ship.ts';
 import { FULL_TURN, normAngle, QUARTER_TURN, radians, turned, type Radians } from '../maths/angles.ts';
 import { flank, type AmbushPlan } from './ambush.ts';
 import { markReturning, returningCrew } from './phoenix.ts';
 import { structures } from './platforms.ts';
 import { leaveByWayOut } from './way-out.ts';
-import type { World } from './sim.ts';
+import type { World } from './world.ts';
 import type { Gate, Point, Ship } from './entities.ts';
 import type { ShipConfig } from '../config/types.ts';
 import { setCourse } from './motion.ts';
@@ -249,7 +250,7 @@ function nextShip(world: World, lost: Ship, gate: Gate): Ship {
 
 /** A new ship for the player of `was`. */
 function another(world: World, was: Ship, cfg: ShipConfig): Ship {
-  const s = world.makeShip(cfg, was.player, undefined, was.side);
+  const s = makeShip(world, cfg, was.player, undefined, was.side);
   s.nth = placeAfter(world, was);
   if (was.returns) s.crew = returningCrew(cfg, world.phoenix!);
   // Mines wait for ever, and would pile up where ships never run out.
@@ -265,7 +266,7 @@ function another(world: World, was: Ship, cfg: ShipConfig): Ship {
 function shootOut(world: World, s: Ship): void {
   if (world.endless) {
     s.angle = roundTheBody(world, s);
-    world.setOff(s);
+    setOff(world, s);
     return;
   }
   const speed = s.cfg.maxSpeed * world.game.match.gate.topSpeedFraction,

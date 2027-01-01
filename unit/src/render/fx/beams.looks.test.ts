@@ -7,14 +7,14 @@ import { HeldBeam, instantBeam } from '../../../../src/render/fx/beams.ts';
 import { standInHost } from './fakes/host.ts';
 import { loadConfig } from '../../../../src/config/config.ts';
 import { near, readJson } from '../../../support/helpers.ts';
-import { World } from '../../../../src/sim/sim.ts';
+import { Fight } from '../../../../src/sim/fight.ts';
 import { BEAM_GLOW } from '../../../../src/sim/beam-shape.ts';
 import { radians } from '../../../../src/maths/angles.ts';
 import type { ChannelAbility } from '../../../../src/config/types.ts';
 
 test('a look named like something every object has is drawn as any other unknown one', () => {
   const { game, ships } = loadConfig(readJson);
-  const { arena } = new World(game, [ships[0], ships[1]], { seed: 1 });
+  const { arena } = new Fight(game, [ships[0], ships[1]], { seed: 1 });
   const host = standInHost({ arena });
   const color = '#ff0000';
   const held = (look: string) => {
@@ -60,7 +60,7 @@ const loaded = loadConfig(readJson);
 /** A phaser held 200 long, just drawn: its ship, its parts, where it last sparked, and a hull that can grow under its end. */
 function heldPhaser() {
   const { game, ships } = loaded;
-  const w = new World(game, [ships.find((s) => s.id === 'concord_explorer')!, ships[0]], { seed: 1 }),
+  const w = new Fight(game, [ships.find((s) => s.id === 'concord_explorer')!, ships[0]], { seed: 1 }),
     [s] = w.ships;
   const at = { sparks: { x: 0, y: 0 }, further: 0 };
   const beam = new HeldBeam(

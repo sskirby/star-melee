@@ -28,17 +28,18 @@ import { hashWorld } from '../../../src/sim/netstate.ts';
 import { clawsCatch } from '../../../src/sim/claw.ts';
 import { orbitVelocity, spawnPowerUp } from '../../../src/sim/power-ups.ts';
 import { isPowered } from '../../../src/sim/abilities.ts';
-import { World, type Ship } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
+import type { Ship } from '../../../src/sim/world.ts';
 import type { Point, Projectile } from '../../../src/sim/entities.ts';
 import { thrown } from './claw.set-up.ts';
 
-const rockAhead = (w: World, s: Ship, x: number, y = 0, r = 14) => stillRock(w, s.x + x, s.y + y, r);
+const rockAhead = (w: Fight, s: Ship, x: number, y = 0, r = 14) => stillRock(w, s.x + x, s.y + y, r);
 
 /** What a kind of power-up gives, named by the field of its config. */
 type Gift = 'crewShare' | 'shieldSeconds';
 const kindGiving = (gift: Gift) => weightless.powerUps.kinds.find((k) => k[gift])!;
 /** A power-up that gives crew, or a shield, somewhere in the arena. */
-const powerUp = (w: World, gift: Gift = 'crewShare') => spawnPowerUp(w, kindGiving(gift))!;
+const powerUp = (w: Fight, gift: Gift = 'crewShare') => spawnPowerUp(w, kindGiving(gift))!;
 
 /** Puts a ship in the way of the claw as soon as that has caught something, until it has hold of the ship too. */
 function hook({ w, s, t, claw }: ReturnType<typeof thrown>): void {
@@ -48,7 +49,7 @@ function hook({ w, s, t, claw }: ReturnType<typeof thrown>): void {
 }
 
 /** A seeker torpedo of `owner`'s, hanging still. */
-function missileAt(w: World, owner: Ship, x: number, y: number) {
+function missileAt(w: Fight, owner: Ship, x: number, y: number) {
   const ab = ability(byId('talon_interceptor'), 'secondary', 'projectile');
   return spawnProjectile(w, owner, {
     x,
@@ -60,7 +61,7 @@ function missileAt(w: World, owner: Ship, x: number, y: number) {
   });
 }
 /** The drones that a ship lets go when it has, for the moment, another's secondary. */
-function launched(w: World, t: Ship, id: string) {
+function launched(w: Fight, t: Ship, id: string) {
   const { cfg } = t;
   t.cfg = { ...cfg, secondary: byId(id).secondary };
   t.crew = 30;
@@ -319,7 +320,7 @@ for (const leg of legs) {
 
 /** A Krusha that has just thrown its claw, beside a Bastion Carrier of the enemy's and a Talon of its own side. */
 function claimedSides() {
-  const w = new World(
+  const w = new Fight(
       weightless,
       seated(['scrap_krusha', 'bastion_carrier', 'talon_interceptor'].map(byId), { sides: [0, 1, 0] }),
       { seed: 2 },
@@ -333,7 +334,7 @@ function claimedSides() {
   return { w, s, t, partner, claw };
 }
 /** A drone and a missile of this ship's, both where the claw is. */
-function droneAndMissileOn(w: World, owner: Ship, claw: Point) {
+function droneAndMissileOn(w: Fight, owner: Ship, claw: Point) {
   const from = w.drones.length,
     drone = launched(w, owner, 'bastion_carrier')[from];
   return [Object.assign(drone, { x: claw.x, y: claw.y }), missileAt(w, owner, claw.x, claw.y)];
@@ -406,7 +407,7 @@ test("a power-up on the chain is nobody else's, does not run out, and is given o
 });
 
 /** Shoots the ship down, and steps until its claw has noticed. */
-function lose(w: World, s: Ship) {
+function lose(w: Fight, s: Ship) {
   destroy(w, s);
   w.step([{}]);
   w.step([{}]);
@@ -423,7 +424,7 @@ test('a power-up on a claw that is lost circles on, and does not fly off as fast
 });
 
 /** An armed mine of `owner`'s, hanging just below `s`. */
-function mineBeside(w: World, owner: Ship, s: Ship): Projectile {
+function mineBeside(w: Fight, owner: Ship, s: Ship): Projectile {
   const ab = ability(byId('mine_layer'), 'secondary', 'projectile');
   const mine = spawnProjectile(w, owner, {
     x: s.x,
@@ -553,7 +554,7 @@ test("an effector cannot turn a claw round: it is on its ship's chain", () => {
 });
 
 /** Flak bursts all over the claw, from a shell of `owner`'s like this shot. */
-function flakOver(w: World, claw: Point, shot: Projectile, owner: Ship) {
+function flakOver(w: Fight, claw: Point, shot: Projectile, owner: Ship) {
   burstFlak(w, {
     ...shot,
     id: 0,
@@ -675,7 +676,7 @@ test('a claw with nothing left to whirl goes home', () => {
 });
 
 /** Steps for a while: the furthest the thing moved in any one step. */
-function furthestStep(w: World, thing: Point, seconds: number): number {
+function furthestStep(w: Fight, thing: Point, seconds: number): number {
   let last = { x: thing.x, y: thing.y },
     most = 0;
   for (let i = 0; i < seconds / w.dt; i++) {
@@ -832,7 +833,7 @@ test("rocks of different sizes on one claw don't bump into each other when let g
 });
 
 /** Steps with the ship held hard by the arena's edge, doing `check` after every step. */
-function byTheEdge(w: World, s: Ship, seconds: number, check: () => void) {
+function byTheEdge(w: Fight, s: Ship, seconds: number, check: () => void) {
   for (let i = 0; i < seconds / w.dt; i++) {
     s.x = w.arena.wrapX(w.game.arena.width / 2 - 1);
     w.step([{}]);
@@ -855,7 +856,7 @@ test("a rock let go across the arena's edge from the ship flies as fast as any o
 
 test('a claw that touches two ships at once takes the nearer', () => {
   for (const nearer of [1, 2]) {
-    const w = new World(weightless, ['scrap_krusha', 'red_marlin', 'red_marlin'].map(byId), { seed: 2 }),
+    const w = new Fight(weightless, ['scrap_krusha', 'red_marlin', 'red_marlin'].map(byId), { seed: 2 }),
       [s] = w.ships;
     put(s, 0, 900);
     assert.ok(w.useAbility(s, 'secondary'));

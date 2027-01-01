@@ -5,7 +5,7 @@ import { teamSeats } from '../../../src/sim/seats.ts';
 import { hashWorld } from '../../../src/sim/netstate.ts';
 import { jumpTo, playToEnd, stepRecorded } from './replay.set-up.ts';
 import { Recording, Replay } from '../../../src/replay/replay.ts';
-import { World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 import { byId, calm } from '../sim/arena.ts';
 const A = byId('iron_swarm'),
   B = byId('chrome_raider'),
@@ -26,7 +26,7 @@ test('it plays the same in a replay, also after going back in it', () => {
     seats: teamSeats(options.teamFleets, SIDES).map((s, i) => ({ ...s, human: true, arrives: [0, 0, 2, 5][i] })),
     options,
   };
-  const w = new World(calm, setup.seats, { ...options, seed: 4 }),
+  const w = new Fight(calm, setup.seats, { ...options, seed: 4 }),
     recording = new Recording(setup, w),
     hashes: number[] = [];
   while (!w.over && w.time < 20) {

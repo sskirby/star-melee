@@ -7,7 +7,7 @@ import { clamp01, lerp } from '../maths/curves.ts';
 import { pullPerDistance, speedOf } from '../sim/motion.ts';
 import { engineThrust, flyOn } from '../sim/ships.ts';
 import { hypot } from '../maths/trig.ts';
-import type { Ship, World } from '../sim/sim.ts';
+import type { Ship, World } from '../sim/world.ts';
 
 /**
  * How far to the side of straight up to burn: nearly sideways at the surface, more and more upward toward where the engine

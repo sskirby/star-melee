@@ -5,14 +5,14 @@ import assert from 'node:assert/strict';
 import { ability, near } from '../../support/helpers.ts';
 import { weightless, byId, duel, run, withAbility, put, crewLost, stillShot, stillRock } from './arena.ts';
 import { holoField, shotOf } from './projectiles.set-up.ts';
-import type { World } from '../../../src/sim/sim.ts';
-import type { Ship } from '../../../src/sim/sim.ts';
+import type { Fight } from '../../../src/sim/fight.ts';
+import type { Ship } from '../../../src/sim/world.ts';
 import type { Asteroid, Point, Projectile } from '../../../src/sim/entities.ts';
 import type { Ability } from '../../../src/config/types.ts';
 import { radians } from '../../../src/maths/angles.ts';
 
 /** Steps, holding the lasers' key whenever the shot is in their range, until it is gone or the time is up. */
-function fireOnceInRange(w: World, s: Ship, shot: Projectile, seconds: number) {
+function fireOnceInRange(w: Fight, s: Ship, shot: Projectile, seconds: number) {
   const { range } = ability(s.cfg, 'primary', 'beam');
   for (let i = 0; i < seconds / w.dt && shot.alive; i++) w.step([{ primary: w.arena.distance(s, shot) < range }]);
 }
@@ -113,7 +113,7 @@ test('with no shots in range, point defense fires one laser, at a ship', () => {
 });
 
 /** Rocks at rest at these places from the ship, each given as x, y and a radius (12 if left out). */
-const rocksAt = (w: World, s: Ship, places: number[][]) =>
+const rocksAt = (w: Fight, s: Ship, places: number[][]) =>
   places.map(([x, y, r = 12]) => stillRock(w, s.x + x, s.y + y, r));
 
 /** Point defense among two rocks in range and one beyond it, with a shot, a ship or nothing else there. */

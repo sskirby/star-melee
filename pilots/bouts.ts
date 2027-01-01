@@ -5,7 +5,7 @@
 
 import { loadRoster, type Killer } from '../tools/fights.ts';
 import { AIPilot } from '../src/ai/ai.ts';
-import { World } from '../src/sim/sim.ts';
+import { Fight } from '../src/sim/fight.ts';
 import { packInput } from '../src/replay/packed-input.ts';
 import { LONGEST_FIGHT, packKeys } from '../src/replay/saved-fight.ts';
 import { GuestPilot, type Faults } from './guest-pilot.ts';
@@ -170,7 +170,7 @@ async function duel(
   most: number,
   onThinking?: (seat: number | null) => void,
 ): Promise<Omit<Result, keyof Bout>> {
-  const world = new World(game, ships, { seed });
+  const world = new Fight(game, ships, { seed });
   const guests: (GuestPilot | null)[] = [],
     pilots: { update(): Input }[] = [];
   for (const [n, { code, skill }] of seats.entries()) {

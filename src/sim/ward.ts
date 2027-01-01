@@ -4,6 +4,7 @@
 // and if it is destroyed before that the battle is lost. `incoming` forecasts which rocks will hit it, and along which path:
 // what the screen marks, and what the computer pilots go for.
 
+import { spawnAsteroid } from './asteroids.ts';
 import { FULL_TURN, radians, turned } from '../maths/angles.ts';
 import { lerp, rampUp } from '../maths/curves.ts';
 import { speedOf } from './motion.ts';
@@ -13,7 +14,7 @@ import { cos, sin } from '../maths/trig.ts';
 import { destroyAsteroid } from './damage.ts';
 import { SIZE } from './gates.ts';
 import { secondsToHold } from './hold-out.ts';
-import type { World } from './sim.ts';
+import type { World } from './world.ts';
 import type { Asteroid, Moving, Point, Ward } from './entities.ts';
 import type { ShipConfig, WardConfig } from '../config/types.ts';
 
@@ -118,7 +119,7 @@ function sendRock(world: World, w: Ward): boolean {
   for (const p of placesToTry(world, w, r)) {
     const at = aimed(world, w, p, r, pace);
     if (!at) continue;
-    Object.assign(world.spawnAsteroid({ ...at, r }), { presence: 0, sent: true });
+    Object.assign(spawnAsteroid(world, { ...at, r }), { presence: 0, sent: true });
     return true;
   }
   return false;

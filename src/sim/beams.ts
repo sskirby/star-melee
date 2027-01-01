@@ -18,14 +18,15 @@ import { applyStatus } from './ships.ts';
 import { shootDown } from './projectiles.ts';
 import { hullId, isShieldedHull } from './flagship.ts';
 import { killDrone } from './drones.ts';
-import { evades, damage, damageAsteroid, isGuarded, isSoaked, together, BEAM } from './damage.ts';
+import { evades, damageAsteroid, isGuarded, isSoaked, BEAM } from './damage.ts';
+import { together } from './turns.ts';
 import { bankCourse, hardnessOf } from './gear.ts';
 import { structures } from './platforms.ts';
 import { angleOf, angularRadius, normAngle, radians, times, toRadians, turned, type Radians } from '../maths/angles.ts';
 import { clamp } from '../maths/util.ts';
 import { Ray } from './ray.ts';
 import { cos, hypot, sin } from '../maths/trig.ts';
-import type { World } from './sim.ts';
+import type { World } from './world.ts';
 import type { BeamAbility, ChannelAbility } from '../config/types.ts';
 import type { Asteroid, BeamLine, Drone, Point, Projectile, Ship, SolidBody, Target } from './entities.ts';
 
@@ -291,7 +292,7 @@ function beamHit(
   }
   const of = t.kind === 'part' ? t.owner : t; // (its parts are the flagship's too)
   const stopped = of.kind === 'ship' && isSoaked(world, of, dmg, x, y);
-  damage(world, t, dmg, x, y, s.kind === 'ship' ? s : undefined, { ...BEAM, beam: line });
+  world.damage(t, dmg, x, y, s.kind === 'ship' ? s : undefined, { ...BEAM, beam: line });
   if (!stopped) applyStatus(world, t, ab.status, ab.color);
   if (of.kind !== 'ship' || stopped || isGuarded(of)) return;
   if (ab.energyDrain) {
@@ -419,7 +420,7 @@ function strikeByArc(world: World, s: Ship, ab: BeamSpec, hit: Target | Asteroid
       if (hit.alive) killDrone(world, hit, true);
     } else if (hit.kind === 'asteroid') damageAsteroid(world, hit, dmg);
     else {
-      damage(world, hit, dmg, x, y, s, BEAM);
+      world.damage(hit, dmg, x, y, s, BEAM);
       applyStatus(world, hit, ab.status, ab.color);
     }
   });

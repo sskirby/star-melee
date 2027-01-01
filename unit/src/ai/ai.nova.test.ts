@@ -4,7 +4,7 @@ import { SLOW_NOVA, both, checkRow, droneAt, enemyAt, rowName, scene, shotAhead,
 import { makeRng } from '../../../src/maths/util.ts';
 import { fromDegrees, radians } from '../../../src/maths/angles.ts';
 import assert from 'node:assert/strict';
-import { World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 import { byId, duel, hold, put, weightless, withAbility } from '../sim/arena.ts';
 import { bombsUs, flightTime, willTrip } from '../../../src/ai/projectile.ts';
 import { AIPilot } from '../../../src/ai/ai.ts';
@@ -50,7 +50,7 @@ function watchThrow({ w, s, t }: Scene): { wentOffAt: number; age: number; bumpe
 }
 
 /** From now on, counts the bodies that this world moves. */
-function countMoves(w: World): () => number {
+function countMoves(w: Fight): () => number {
   let moves = 0;
   const integrate = w.integrate.bind(w);
   w.integrate = (...args) => {

@@ -5,7 +5,7 @@ import { Campaign } from '../../../src/campaign/campaign.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
 import { crewLeft, flewIn } from '../../../src/campaign/campaign-battle.ts';
 import { loadConfig } from '../../../src/config/config.ts';
-import { World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 import { callWayOut, stillHere, wayOutOf } from '../../../src/sim/way-out.ts';
 import { holdText } from '../../../src/campaign/campaign-words.ts';
 import { byId, destroy, run } from '../sim/arena.ts';
@@ -23,7 +23,7 @@ const A = byId('iron_swarm'),
   B = byId('chrome_raider');
 
 /** The first ship waits at the gate, a moment before it opens. */
-function atClosedGate(): World {
+function atClosedGate(): Fight {
   const w = battle();
   callWayOut(w, 0);
   into(w, w.ships[0]);

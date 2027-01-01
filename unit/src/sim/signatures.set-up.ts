@@ -4,7 +4,7 @@ import { loadConfig, withChange } from '../../../src/config/config.ts';
 import { spawnProjectile } from '../../../src/sim/projectiles.ts';
 import { ability, readJson, shipById } from '../../support/helpers.ts';
 import { byId, duel, run, useAgain, weightless } from './arena.ts';
-import { World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 import { useAbility } from '../../../src/sim/abilities.ts';
 import type { Projectile, Ship } from '../../../src/sim/entities.ts';
 
@@ -19,7 +19,7 @@ export const both = <T>(id: string, played: (cfg: ReturnType<typeof signed>) => 
 ];
 
 /** A shot of the ship's, from here with this speed, that nothing steers. */
-export const shot = (w: World, s: Ship, slot: 'primary' | 'secondary', at: Partial<Projectile>): Projectile =>
+export const shot = (w: Fight, s: Ship, slot: 'primary' | 'secondary', at: Partial<Projectile>): Projectile =>
   Object.assign(spawnProjectile(w, s, { x: 0, y: 0, angle: s.angle, ab: ability(s.cfg, slot, 'projectile') }), {
     homing: null,
     ...at,

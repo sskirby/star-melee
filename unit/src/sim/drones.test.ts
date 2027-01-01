@@ -2,7 +2,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 import { ability, near } from '../../support/helpers.ts';
 import {
   config,
@@ -24,7 +24,7 @@ import {
   sendWorld,
   stillRock,
 } from './arena.ts';
-import type { Drone, Ship } from '../../../src/sim/sim.ts';
+import type { Drone, Ship } from '../../../src/sim/world.ts';
 import { goOff } from '../../../src/sim/projectiles.ts';
 import { statMultiplier } from '../../../src/sim/ships.ts';
 import { hashWorld } from '../../../src/sim/netstate.ts';
@@ -51,24 +51,24 @@ const rechargeAt = (ship: Ship, regenPerSecond: number, max = ship.cfg.energy.ma
 /** Puts a drone against the left of this ship's hull. */
 const againstHull = (d: Drone, t: Ship) => Object.assign(d, { x: t.x - t.r, y: t.y });
 /** A drone runs into the left of this ship's hull, where it latches on if it is one that does. */
-function flyIntoHull(w: World, d: Drone, t: Ship) {
+function flyIntoHull(w: Fight, d: Drone, t: Ship) {
   againstHull(d, t);
   w.collide();
 }
 
 /** Puts a drone at the edge of the planet, or `inside` it by so much. */
-const atThePlanet = (w: World, d: Drone, inside = 0) =>
+const atThePlanet = (w: Fight, d: Drone, inside = 0) =>
   Object.assign(d, { x: w.centralBody.x + w.centralBody.r - inside, y: w.centralBody.y });
 
 /** Another drone like this one, in the same place. */
-function twin(w: World, d: Drone): Drone {
+function twin(w: Fight, d: Drone): Drone {
   const other = { ...d, id: w.nextId++ };
   w.drones.push(other);
   return other;
 }
 
 /** This drone is here, flying home to the left. */
-function headingHome(w: World, d: Drone, x: number, y: number, speed = d.ab.speed) {
+function headingHome(w: Fight, d: Drone, x: number, y: number, speed = d.ab.speed) {
   w.arena.place(d, x, y);
   Object.assign(d, { returning: true, vx: -speed, vy: 0 });
 }
@@ -78,7 +78,7 @@ const boardedWithTimeUp = (d: Drone, t: Ship, offX: number, offY: number) =>
   Object.assign(d, { attached: t, offX, offY, life: 0 });
 
 /** Holds these ships where they are for a while, and has a look after every step. */
-function holdAndWatch(w: World, seconds: number, pinned: Ship[], look: () => void) {
+function holdAndWatch(w: Fight, seconds: number, pinned: Ship[], look: () => void) {
   for (let i = 0; i < seconds / w.dt; i++) {
     hold(w, w.dt, [{}], ...pinned);
     look();
@@ -157,7 +157,7 @@ test('spore swarmers fly into the enemy and burst', () => {
 function carrierAlone() {
   const carrier = byId('bastion_carrier');
   const other = ships.find((s) => s.id !== 'bastion_carrier')!;
-  const w = new World(still, [carrier, other], { seed: 3 });
+  const w = new Fight(still, [carrier, other], { seed: 3 });
   const [c, o] = w.ships;
   put(c, -1200, 800, { angle: radians(0), energy: 99 });
   put(o, 1200, -800);
@@ -165,7 +165,7 @@ function carrierAlone() {
 }
 
 /** The drones' time is up: plays until they are gone (10 s at most), with their carrier kept from drifting. */
-function flyHome(w: World, carrier: Ship) {
+function flyHome(w: Fight, carrier: Ship) {
   for (const d of w.drones) d.life = 0;
   for (let i = 0; i < 10 / w.dt && w.drones.some((d) => d.alive); i++) {
     carrier.vx = carrier.vy = 0;
@@ -432,7 +432,7 @@ test('a boarder still goes home when its lifetime ends', () => {
 });
 
 /** What an enemy can do to a drone right where it is. */
-const WEAPONS: Record<string, (w: World, t: Ship, d: Drone) => void> = {
+const WEAPONS: Record<string, (w: Fight, t: Ship, d: Drone) => void> = {
   'a shot': (w, t, d) => {
     const gun = ability(byId('starwing_brawler'), 'primary', 'projectile');
     stillShot(w, t, d, { ...gun, damage: 9 });
@@ -738,7 +738,7 @@ test('more drones launched together than there are sides leave next to each othe
 });
 
 /** Plays until this boarder heads home, 20 s at most, with the ship it is on kept at rest. */
-function untilItLetsGo(w: World, d: Drone, t: Ship) {
+function untilItLetsGo(w: Fight, d: Drone, t: Ship) {
   for (let i = 0; i < 20 / w.dt && !d.returning; i++) {
     t.vx = t.vy = 0;
     w.step([{}, {}]);
@@ -779,7 +779,7 @@ test('a limpet flies to the enemy and clamps on, harming no crew', () => {
 });
 
 /** What one step of this key does for the enemy, from rest: the angle it turned to for `left`, its speed for `thrust`. */
-function flownAStep({ w, t }: { w: World; t: Ship }, key: 'left' | 'thrust') {
+function flownAStep({ w, t }: { w: Fight; t: Ship }, key: 'left' | 'thrust') {
   t.angle = radians(0);
   t.vx = t.vy = 0;
   w.step([{}, { [key]: true }]);
@@ -828,7 +828,7 @@ const limpeted = () =>
 function savedAndLoaded() {
   const one = limpeted(),
     { w } = one;
-  const copy = new World(
+  const copy = new Fight(
     weightless,
     w.ships.map((s) => s.cfg),
     { seed: 2 },
@@ -844,7 +844,7 @@ const ON_HULL = {
   limpet: () => limpetsOn(1),
 };
 /** A big rock that runs into this ship at `speed`, from the left (-1) or the right (1). */
-const rockAt = (w: World, t: Ship, side: number, speed = 400, r = 30) =>
+const rockAt = (w: Fight, t: Ship, side: number, speed = 400, r = 30) =>
   w.spawnAsteroid({ x: t.x + side * (t.r + r - 2), y: t.y, vx: -side * speed, vy: 0, r });
 /** What a big rock does that runs into that ship at `speed` from the left (-1) or the right (1): whether the drone is still on it, and the crew it costs. */
 function rockHits(kind: keyof typeof ON_HULL, side: number, speed: number, turnedBy = 0) {
@@ -887,7 +887,7 @@ for (const kind of ['leech', 'boarder', 'limpet'] as const) {
 }
 
 /** How far a latched drone's nose is from pointing at the middle of the ship it is on. */
-const noseOff = (w: World, d: Drone, t: Ship) => normAngle(turned(d.angle, times(w.arena.bearing(d, t), -1)));
+const noseOff = (w: Fight, d: Drone, t: Ship) => normAngle(turned(d.angle, times(w.arena.bearing(d, t), -1)));
 
 test('a leech keeps its nose to the hull as the ship turns round', () => {
   const { w, t, d } = latched();

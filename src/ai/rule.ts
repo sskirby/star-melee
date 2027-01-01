@@ -1,7 +1,7 @@
 // What the computer pilot (src/ai/ai.ts) asks about an ability: whether to press its key, and when not to. Each type of ability
 // has its answers in a file here, src/ai/<type>.ts, and src/ai/rules.ts lists them.
 
-import type { Ship } from '../sim/sim.ts';
+import type { Ship } from '../sim/world.ts';
 import type { Ability, Slot } from '../config/types.ts';
 import type { Situation } from './situation.ts';
 import type { AIPilot } from './ai.ts';

@@ -1,7 +1,7 @@
 // What the authors are told: the brief, the same for them all, and after each round how their pilot fought.
 
 import { readFile } from 'node:fs/promises';
-import { World } from '../../src/sim/sim.ts';
+import { Fight } from '../../src/sim/fight.ts';
 import { matchInfo, pilotView } from '../pilot-view.ts';
 import { MAX_CODE, STEPS_PER_DECISION } from '../guest-pilot.ts';
 import { loadRoster } from '../../tools/fights.ts';
@@ -17,7 +17,7 @@ const HOW_TO_ANSWER = 'Answer with the whole program in one ```js block, every t
 export async function documents(shipIds: readonly string[]): Promise<string> {
   const { game, ships } = loadRoster(),
     config = (id: string) => ships.find((s) => s.id === id)!;
-  const world = new World(game, [config(shipIds[0]), config(shipIds[0])], { seed: 1 });
+  const world = new Fight(game, [config(shipIds[0]), config(shipIds[0])], { seed: 1 });
   const {
     ship,
     enemyShip: _same,
@@ -33,7 +33,7 @@ export async function documents(shipIds: readonly string[]): Promise<string> {
   const others = shipIds.slice(1).map((id) => {
     const s = config(id);
     return JSON.stringify(
-      matchInfo(new World(game, [s, s], { seed: 1 }), 0, { stepsPerDecision: STEPS_PER_DECISION, seconds: MAX_SECONDS })
+      matchInfo(new Fight(game, [s, s], { seed: 1 }), 0, { stepsPerDecision: STEPS_PER_DECISION, seconds: MAX_SECONDS })
         .ship,
     );
   });

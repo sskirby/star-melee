@@ -6,7 +6,7 @@ import { hashWorld } from '../sim/netstate.ts';
 import { CONTROL_BITS } from './packed-input.ts';
 import { KeyLog, readKeys } from './run-keys.ts';
 import { Recording, Replay, type FightSetup, type Taken } from './replay.ts';
-import { World } from '../sim/sim.ts';
+import { Fight } from '../sim/fight.ts';
 import type { GameConfig, ShipConfig } from '../config/types.ts';
 
 /** The rules that a fight is played by: they aren't in the report. */
@@ -203,14 +203,14 @@ export function readFight(text: string, { game, ships }: Rules): { recording: Re
     (differs && ![differs.step, differs.ours, differs.hosts].every(Number.isInteger))
   )
     throw new Error('no fight');
-  const recording = new Recording(whole, new World(game, whole.seats, { ...whole.options, seed }));
+  const recording = new Recording(whole, new Fight(game, whole.seats, { ...whole.options, seed }));
   recording.take({ keys: keys.map((k) => readKeys(k, MOST_STEPS)), calls, handed });
   return { recording, differs };
 }
 
 /** How a fight went when it was played again. */
 export interface PlayedAgain {
-  world: World;
+  world: Fight;
   /** The steps that it played, of so many. */
   steps: number;
   of: number;

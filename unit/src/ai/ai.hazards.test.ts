@@ -1,7 +1,7 @@
 // How computer pilots deal with the central body and its flares (src/ai/).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 import { radians } from '../../../src/maths/angles.ts';
 import { AIPilot } from '../../../src/ai/ai.ts';
 import { byId, calm, put } from '../sim/arena.ts';
@@ -67,7 +67,7 @@ test('the computer pilot dodges a flare still on its way', () => {
 });
 
 test('the computer pilot shields against a flare about to hit', () => {
-  const w = new World(weightless('star'), [byId('tomb_scythe')], { seed: 3 });
+  const w = new Fight(weightless('star'), [byId('tomb_scythe')], { seed: 3 });
   const ship = put(w.ships[0], 500, 0);
   Object.assign(w.hazards[0], { phase: 'firing', angle: radians(0), front: 500 - ship.r - 100 });
   const slot = ship.cfg.primary?.type === 'shield' ? 'primary' : 'secondary';
@@ -80,7 +80,7 @@ test('the computer pilot shields against a flare about to hit', () => {
  * its nose pointing up, by a central body this dense.
  */
 function byBody(density: number) {
-  const w = new World(weightless('planet'), [byId('red_marlin')], { seed: 3 });
+  const w = new Fight(weightless('planet'), [byId('red_marlin')], { seed: 3 });
   w.theme.centralBody.densityMultiplier = density;
   const s = w.ships[0];
   put(s, w.centralBody.x + w.centralBody.r + s.r + calm.ai.centralBodySafetyMargin * 1.3, w.centralBody.y, {

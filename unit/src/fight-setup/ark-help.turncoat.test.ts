@@ -8,7 +8,7 @@ import { loadConfig } from '../../../src/config/config.ts';
 import { hashWorld, loadWorld, saveWorld } from '../../../src/sim/netstate.ts';
 import { teamSeats } from '../../../src/sim/seats.ts';
 import { gotOut } from '../../../src/sim/hold-out.ts';
-import { World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 import { byId, hold, run, weightless } from '../sim/arena.ts';
 import { readJson } from '../../support/helpers.ts';
 import type { Ship } from '../../../src/sim/entities.ts';
@@ -28,15 +28,15 @@ function lost(...ships: Ship[]) {
   for (const s of ships) Object.assign(s, { alive: false, crew: 0 });
 }
 /** A claw of `owner`'s that has `grip` in it. It has only what the turning of a ship reads of a shot. */
-function clawOf(w: World, owner: Ship, grip: Ship | null = null) {
+function clawOf(w: Fight, owner: Ship, grip: Ship | null = null) {
   const claw = { alive: true, id: w.nextId++, owner, grip };
-  w.projectiles.push(claw as unknown as World['projectiles'][number]);
+  w.projectiles.push(claw as unknown as Fight['projectiles'][number]);
   return claw;
 }
 /** A drone of `owner`'s that holds on to `attached`. One with `crewFromShip` is a boarder, one without a leech. */
-function droneOn(w: World, owner: Ship, attached: Ship, { crewFromShip }: { crewFromShip: boolean }) {
+function droneOn(w: Fight, owner: Ship, attached: Ship, { crewFromShip }: { crewFromShip: boolean }) {
   const drone = { alive: true, attached, owner, ab: { crewFromShip }, returning: false };
-  w.drones.push(drone as unknown as World['drones'][number]);
+  w.drones.push(drone as unknown as Fight['drones'][number]);
   return drone;
 }
 /** A tow line to this ship. */
@@ -175,7 +175,7 @@ test('rocks on its chain are for its new side', () => {
   const w = battle(),
     claw = clawOf(w, w.ships[2]),
     rock = { alive: true, held: { by: claw.id, side: 1, x: 0, y: 0 } };
-  w.asteroids.push(rock as unknown as World['asteroids'][number]);
+  w.asteroids.push(rock as unknown as Fight['asteroids'][number]);
   turned(w);
   assert.equal(rock.held.side, 0);
 });
@@ -213,7 +213,7 @@ test('a line and a tractor beam between two others hold on', () => {
 function heldByDrone(crewFromShip: boolean) {
   const raider = byId('mire_leech'),
     teamFleets = [[raider], [B]];
-  const w = new World(
+  const w = new Fight(
       weightless,
       [...teamSeats(teamFleets, [0, 1]), { ship: B, side: 0, empty: true, turncoat: true }],
       { seed: 2, teamFleets },
@@ -266,7 +266,7 @@ test("the pilot of its old seat flies the enemy's next ship", () => {
 test('a saved battle goes on the same, after a ship came over', () => {
   const { w } = turned(),
     other = battle(),
-    play = (one: World) => {
+    play = (one: Fight) => {
       hold(one, 6, [{ thrust: true }, {}, { thrust: true }, {}, { left: true }], ...one.ships);
       return hashWorld(one);
     };

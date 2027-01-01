@@ -5,7 +5,7 @@ import { weightless, byId, config, game, put } from '../sim/arena.ts';
 import { enemyAt, limpetsOn, powerUpAt, scene, shieldKind, type Setup } from './ai.set-up.ts';
 import { AIPilot } from '../../../src/ai/ai.ts';
 import { thrown } from '../sim/claw.set-up.ts';
-import { World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 import { ability } from '../../support/helpers.ts';
 import { radians } from '../../../src/maths/angles.ts';
 import type { PowerUpKind } from '../../../src/config/types.ts';
@@ -25,11 +25,11 @@ const cfg = config.powerUps;
 /** The shipped kind that has this effect. */
 const kind = (effect: keyof PowerUpKind): PowerUpKind => cfg.kinds.find((k) => k[effect])!;
 
-type Change = (w: World) => void;
+type Change = (w: Fight) => void;
 
 /** The pilot at rest beside the central body, facing up, with the enemy far off to its left and a power-up 250 to its right: what it presses. */
 function pilotBy(what: PowerUpKind, change: Change = () => {}) {
-  const w = new World(withPowerUps(weightless), [byId('red_marlin'), byId('bastion_carrier')], { seed: 2 }),
+  const w = new Fight(withPowerUps(weightless), [byId('red_marlin'), byId('bastion_carrier')], { seed: 2 }),
     [s, t] = w.ships;
   put(s, 0, 700, { angle: radians(Math.PI / 2) });
   put(t, -1200, 700);
@@ -137,7 +137,7 @@ function fightsWithPowerUps() {
     fell = 0;
   const rules = withPowerUps(game, { interval: cfg.firstInterval });
   for (let seed = 1; seed <= 24; seed++) {
-    const w = new World(rules, [byId('red_marlin'), byId('tomb_scythe')], { seed });
+    const w = new Fight(rules, [byId('red_marlin'), byId('tomb_scythe')], { seed });
     const pilots = w.ships.map((s) => new AIPilot(w, s));
     while (!w.over && w.time < 60) {
       w.step(pilots.map((p) => p.update()));

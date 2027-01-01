@@ -7,7 +7,8 @@ import { degrees, fromDegrees, radians } from '../../../src/maths/angles.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ability } from '../../support/helpers.ts';
-import { World, type Ship } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
+import { type Ship } from '../../../src/sim/world.ts';
 import { type ProjectileAbility } from '../../../src/config/types.ts';
 import { bombsUs, willTrip } from '../../../src/ai/projectile.ts';
 
@@ -148,7 +149,7 @@ test('every forecast of where a ship falls counts the harder pull on a fall in t
         ...still,
         centralBody: { ...still.centralBody, slingshot: { ...still.centralBody.slingshot!, fallMultiplier } },
       };
-      const w = new World(rules, [SLOW_NOVA, byId('dominion_wedge')], { seed: 2 }),
+      const w = new Fight(rules, [SLOW_NOVA, byId('dominion_wedge')], { seed: 2 }),
         [me, enemy] = w.ships;
       Object.assign(me, s);
       Object.assign(enemy, t);
@@ -194,7 +195,7 @@ test('a ship that cannot turn at all does not hang the computer pilot', () => {
 test('no computer pilot falls into the central body from a slow start above it', () => {
   const fell: string[] = [];
   for (const cfg of ships) {
-    const w = new World(exact, [cfg], { seed: 2 });
+    const w = new Fight(exact, [cfg], { seed: 2 });
     const s = w.ships[0];
     Object.assign(s, { x: 0, y: 600, vx: Math.sqrt(w.GM / 600) * 0.4, vy: 0, angle: radians(0) });
     fly(w, 10, [new AIPilot(w, s)]);

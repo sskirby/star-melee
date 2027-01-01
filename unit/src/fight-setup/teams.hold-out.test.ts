@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadConfig } from '../../../src/config/config.ts';
-import { World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 import { resultOf } from '../../../src/fight-setup/teams.ts';
 import { put, run } from '../sim/arena.ts';
 import { readJson } from '../../support/helpers.ts';
@@ -12,9 +12,9 @@ import { beat, wayOutOpen } from '../sim/hold-out.set-up.ts';
 const loaded = loadConfig(readJson),
   { game } = loaded;
 /** Ends the fight's last moments. */
-const end = (w: World) => run(w, w.game.match.endDelay + 0.1);
+const end = (w: Fight) => run(w, w.game.match.endDelay + 0.1);
 /** Holds this ship at the gate of the way out until it has left through it. */
-function flyOut(w: World, i: number): void {
+function flyOut(w: Fight, i: number): void {
   for (let n = 0; n < 600 && !w.ships[i].left; n++) {
     const [gate] = w.gates.filter((g) => g.exit);
     put(w.ships[i], gate.x, gate.y);

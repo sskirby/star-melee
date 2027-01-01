@@ -23,7 +23,7 @@
 // they check fingerprints and take snapshots just as the guest does.
 
 import { saveWorld, loadWorld, hashWorld, type WorldState } from '../sim/netstate.ts';
-import type { World } from '../sim/sim.ts';
+import type { Fight } from '../sim/fight.ts';
 import { TooSlowError } from './flood.ts';
 import {
   CONTROL_BITS,
@@ -215,7 +215,7 @@ class Guest {
  */
 export class HostTicks {
   /** The match, freshly built from the shared seed. */
-  world: World;
+  world: Fight;
   /** 0 = host (player 1), 1 and up = a guest (player 2 and up), SPECTATOR = watching only. */
   me: number;
   /** How many play. */
@@ -312,7 +312,7 @@ export class HostTicks {
     computers = [],
     countdown = 0,
   }: {
-    world: World;
+    world: Fight;
     me: number;
     delayTicks: number;
     hashEvery: number;

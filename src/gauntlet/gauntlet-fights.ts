@@ -6,7 +6,8 @@
 import type { Stop } from './gauntlet-map.ts';
 import { forPlayers, missionFight, missionRules, OURS, THEIRS } from '../fight-setup/missions.ts';
 import { teamSeats, type Seat } from '../sim/seats.ts';
-import { World, type WorldOptions } from '../sim/sim.ts';
+import { Fight } from '../sim/fight.ts';
+import { type WorldOptions } from '../sim/world.ts';
 import { SKILLS } from '../config/skill.ts';
 import type {
   Config,
@@ -107,8 +108,8 @@ export function stopFight(
 export const aceSkill = (skill: Skill): Skill => SKILLS[Math.min(SKILLS.length - 1, SKILLS.indexOf(skill) + 1)];
 
 /** This fight, ready to be flown: the same as MatchFlow.newWorld makes of it. */
-export function stopWorld(game: Config['game'], { seats, seed, hazards, setting, ...rules }: StopFight): World {
-  return new World(game, seats, {
+export function stopWorld(game: Config['game'], { seats, seed, hazards, setting, ...rules }: StopFight): Fight {
+  return new Fight(game, seats, {
     ...rules,
     seed,
     hazardLevel: hazardsWith(hazards, setting),

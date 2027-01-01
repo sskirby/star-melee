@@ -7,7 +7,7 @@ import { campaignRules } from '../../../src/config/campaign-rules.ts';
 import { crewLeft, flewIn } from '../../../src/campaign/campaign-battle.ts';
 import { holdText } from '../../../src/campaign/campaign-words.ts';
 import { loadConfig } from '../../../src/config/config.ts';
-import { World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 import { byId, calm, run } from '../sim/arena.ts';
 import { worldOf } from './campaign-player.ts';
 import { readJson } from '../../support/helpers.ts';
@@ -48,7 +48,7 @@ test('a battle that nobody has to last ends as ever, whoever comes in late', () 
       [A, B],
       [B, C],
     ],
-    w = new World(calm, teamSeats(teamFleets, SIDES), { seed: 2, teamFleets });
+    w = new Fight(calm, teamSeats(teamFleets, SIDES), { seed: 2, teamFleets });
   assert.deepEqual([w.held, w.late, holdText(w)], [false, [false, false, false, false], '']);
 });
 

@@ -1,7 +1,8 @@
 // When the computer pilot fires a beam, or charges and holds one.
 
+import { autoTargets } from '../sim/beams.ts';
 import { degrees, toRadians } from '../maths/angles.ts';
-import type { Ship, Target } from '../sim/sim.ts';
+import type { Ship, Target } from '../sim/world.ts';
 import type { BeamAbility } from '../config/types.ts';
 import { beamReach } from '../sim/beam-shape.ts';
 import { isExposed, isLoose } from '../sim/common.ts';
@@ -21,7 +22,7 @@ export const beam: AbilityRules<BeamAbility> = {
     const s = pilot.ship;
     if (ab.firesOnRelease && s.charging?.ab === ab) return false; // see wantHeldBeam
     if (!passes && ab.chain && arcsOnFrom(pilot, enemy, ab.chain.range)) return false;
-    return (passes || guard > ab.chargeTime) && (ab.autoAim ? pilot.world.autoTargets(s, ab)[0] === enemy : aimed);
+    return (passes || guard > ab.chargeTime) && (ab.autoAim ? autoTargets(pilot.world, s, ab)[0] === enemy : aimed);
   },
   want: (pilot, ab, sit, { affordable }) => wantBeam(pilot, ab, sit, affordable),
 };
@@ -37,15 +38,13 @@ function wantBeam(pilot: AIPilot, ab: BeamAbility, sit: Situation, affordable: b
     // The one to keep off a ship that we protect is: that is our `enemy` then. A mine that would catch us in its blast isn't,
     // nor is a platform that is nobody's: it fires at the enemy too.)
     const targets = affordable
-      ? w
-          .autoTargets(s, ab)
-          .filter(
-            (t) =>
-              (t.kind !== 'asteroid' || t.id === enemy?.id) &&
-              !(t.kind === 'platform' && isNeutral(t)) &&
-              !(t.kind === 'mine' && w.arena.distance(s, t) <= t.spec.blast + s.r) &&
-              !stopsOnBody(w, s, ab.range, w.arena.bearing(s, t), t),
-          )
+      ? autoTargets(w, s, ab).filter(
+          (t) =>
+            (t.kind !== 'asteroid' || t.id === enemy?.id) &&
+            !(t.kind === 'platform' && isNeutral(t)) &&
+            !(t.kind === 'mine' && w.arena.distance(s, t) <= t.spec.blast + s.r) &&
+            !stopsOnBody(w, s, ab.range, w.arena.bearing(s, t), t),
+        )
       : [];
     // Beams for every shot cost the same for one as for ten, so they wait until a shot is about to hit, or is nearly close enough for its blast to.
     // Not for a mine, which may never come nearer, nor with a drone about: either way, the shots in range keep them off the enemy.

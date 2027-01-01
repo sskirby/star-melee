@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { duel, sendWorld } from './arena.ts';
 import { hashWorld, loadWorld, saveWorld } from '../../../src/sim/netstate.ts';
-import type { World } from '../../../src/sim/sim.ts';
+import type { Fight } from '../../../src/sim/fight.ts';
 import { bodiesIn, LISTS } from '../../../src/sim/things.ts';
 
 const fight = () => duel('talon_interceptor', 'hive_kraken').w;
@@ -32,7 +32,7 @@ test('a saved world may have thousands of walls, as each counts for little', () 
 });
 
 /** One of everything that is in the fingerprint of a world, no two numbers the same. */
-function oneOfEverything(): Partial<Record<keyof World, unknown>> {
+function oneOfEverything(): Partial<Record<keyof Fight, unknown>> {
   return {
     nextId: 901,
     rng: { state: 902 },
@@ -83,11 +83,11 @@ function oneOfEverything(): Partial<Record<keyof World, unknown>> {
 
 // Players on two releases with the same PROTOCOL_VERSION compare these, so any change of it needs a new version (src/online/protocol.ts).
 test('the fingerprint of a world is the same as in the releases with this PROTOCOL_VERSION', () => {
-  assert.equal(hashWorld(oneOfEverything() as World), 2301509202);
+  assert.equal(hashWorld(oneOfEverything() as Fight), 2301509202);
 });
 
 test('so is that of a world with nothing on its way in or out', () => {
-  const w = oneOfEverything() as World;
+  const w = oneOfEverything() as Fight;
   for (const thing of [...w.powerUps, ...w.platforms, ...w.mines]) thing.presence = 1;
   Object.assign(w, { bendingSince: null, bodyChange: null, hulks: [{ ...w.hulks[0], by: null }] });
   assert.equal(hashWorld(w), 1469354645);

@@ -1,4 +1,4 @@
-// The things a World (src/sim/sim.ts) simulates, and the events it reports.
+// The things a World (src/sim/world.ts) simulates, and the events it reports.
 // They are plain objects, not classes: online play copies them field by field
 // (src/sim/netstate.ts), and the renderer keeps its meshes keyed by `id`.
 
@@ -465,21 +465,23 @@ export interface Projectile extends Body {
 }
 
 /**
- * While the ships take their turns (takeTurns, src/sim/ships.ts), or all fields burn, or all shots or drones move (together, src/sim/damage.ts): what keeps the order they take them in from mattering.
+ * While the ships take their turns (takeTurns, src/sim/ships.ts), or all fields burn, or all shots or drones move (together, src/sim/turns.ts): what keeps the order they take them in from mattering.
  * What one does to anything the others could notice waits here until all have done the same part of their turn.
  */
 export interface Turns {
   after: (() => void)[];
   /** What was switched on that hits others, to do with the attacks: a dive's damage, an improbable swap. Null once they attack. */
   strikes: (() => void)[] | null;
-  /** The ships out of crew: they blow up once every hit of this part has landed. */
-  dying: Set<Ship>;
+  /** The ships out of crew, and how each blows up, once every hit of this part has landed. */
+  dying: Map<Ship, () => void>;
   /** Shots and drones from this id on were launched in these turns: no beam hits them yet (isNew). */
   firstNew: number;
   /** What has been shot down, broken or blown up in these turns: a chain reaction (explode.chain) sets it off too, whichever came first. */
   wrecks: Set<Asteroid | Projectile | Drone | Ship | Platform | Transport | Part>;
   /** The bombs with `chain` that have gone off in these turns. */
   chains: ChainReaction[];
+  /** Has those run their course, after everything else in a round. Null while there are none. */
+  spreadChains: (() => void) | null;
 }
 
 /** Where an explosion is, and how far it reaches. */

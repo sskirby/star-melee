@@ -46,7 +46,8 @@ import { isFilter, listShips, stepPick } from './picks.ts';
 import { isShipSort } from '../melee/ship-sort.ts';
 import { RELEASE, type Release } from '../browser/release.ts';
 import { Recording, type FightSetup } from '../replay/replay.ts';
-import { MAX_BODIES, World, type WorldOptions } from '../sim/sim.ts';
+import { Fight } from '../sim/fight.ts';
+import { MAX_BODIES, type World, type WorldOptions } from '../sim/world.ts';
 import { isSkill } from '../config/skill.ts';
 import { forThese, NO_TALLY, withResult, type Tally } from './tally.ts';
 import type { Seat } from '../sim/seats.ts';
@@ -164,7 +165,7 @@ export abstract class MatchFlow {
   /** How many tweaked files the rules, ships and teams in use come from (online, the host's). */
   tweaksInUse: number;
   state: GameState = 'menu';
-  world: World | null = null;
+  world: Fight | null = null;
   controllers: Controller[] = [];
   /** Whether two or more people fly in this fight, here or online. It is kept for the result and the replay, when the online session may be over. */
   severalFly = false;
@@ -239,11 +240,11 @@ export abstract class MatchFlow {
   /** What is being pressed in this world's fight, to watch it again. */
   recording: Recording | null = null;
   /** The battle between computers behind the menu: the last one there was. */
-  demo: World | null = null;
+  demo: Fight | null = null;
   /** What made this world, to make another like it. */
   setup: FightSetup | null = null;
   /** The world the result screen is about, while a replay's is shown. */
-  resultWorld: World | null = null;
+  resultWorld: Fight | null = null;
   /** The rest of the fight on screen is being worked out unseen, to get to its result (MeleeMode.skip). */
   skipping = false;
   /** Seconds for which Enter still starts no rematch, on a result that it could have skipped to (MeleeMode.fightOver). */
@@ -319,7 +320,7 @@ export abstract class MatchFlow {
   /** How the match that is on is being played, from its first fight on. */
   usage: MatchUsage | null = null;
   /** The last fight that was begun in this mode (`enter`), and the id of its match. */
-  private begun: { world: World; id: string } | null = null;
+  private begun: { world: Fight; id: string } | null = null;
   /** The id of the match that is on, or whose last fight is still on screen. */
   get matchId(): string | null {
     return this.usage?.id ?? (this.begun?.world === (this.resultWorld ?? this.world) ? this.begun!.id : null);
@@ -905,7 +906,7 @@ export abstract class MatchFlow {
       help,
       options: { ...rules, endless: practice, hazardLevel, theme, maxBodies: this.online ? MAX_BODIES : undefined },
     };
-    const world = new World(setup.game, setup.seats, { ...setup.options, seed });
+    const world = new Fight(setup.game, setup.seats, { ...setup.options, seed });
     this.world = world;
     this.setup = setup;
     this.recording = practice ? null : new Recording(setup, world); // (it has no result screen to be shown on, and could go on for hours)
@@ -1193,7 +1194,7 @@ export abstract class MatchFlow {
   }
 
   /** Play one step of the fight on screen. False if the fight waits for a countdown instead. */
-  private playStep(world: World): boolean {
+  private playStep(world: Fight): boolean {
     // (Before the pilots look, as in a replay.)
     if (this.current && this.state === 'playing') {
       this.current.beforeStep(world);

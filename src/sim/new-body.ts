@@ -15,7 +15,7 @@ import { launch } from './launch.ts';
 import { placePlanetMines } from './mines.ts';
 import { placeDefenses } from './platforms.ts';
 import { orbitVelocity } from './power-ups.ts';
-import type { World } from './sim.ts';
+import type { World } from './world.ts';
 import type { Mine, Platform } from './entities.ts';
 
 /** One body on its way to becoming another. */

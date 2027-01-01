@@ -21,7 +21,7 @@ import { MatchStats, NetStats, sendAnyway, setOwnShips, warnOnlyHere } from '../
 import { goalOf } from '../../src/sim/tug.ts';
 import type { GoalKind } from '../../src/melee/goals.ts';
 import type { MatchFlow } from '../../src/match/match-flow.ts';
-import type { World } from '../../src/sim/sim.ts';
+import type { Fight } from '../../src/sim/fight.ts';
 import type { Channel } from '../../src/online/net.ts';
 import type { NetMessage, StartInfo } from '../../src/online/protocol.ts';
 
@@ -154,7 +154,7 @@ test('a mission is not reported as tweaked when only the rest of the campaign is
 });
 
 /** A melee between two teams about this, which ends as `how` has it. */
-async function flownGoal(kind: GoalKind, how: (w: World) => void) {
+async function flownGoal(kind: GoalKind, how: (w: Fight) => void) {
   const p = await openGame(),
     { game } = p;
   game.setMode('melee');
@@ -164,7 +164,7 @@ async function flownGoal(kind: GoalKind, how: (w: World) => void) {
   how(game.world!);
   p.tickUntil(() => game.state === 'over', 600);
 }
-const ENDS: [GoalKind, string, (w: World) => void][] = [
+const ENDS: [GoalKind, string, (w: Fight) => void][] = [
   [
     'convoy',
     'stopped',
@@ -231,7 +231,7 @@ for (const [kind, how, ends] of ENDS)
   });
 
 /** Two people online have fought a melee, set up by the host, to its end. */
-async function flownOnline(setUp: (host: MatchFlow) => void, ends: (w: World) => void) {
+async function flownOnline(setUp: (host: MatchFlow) => void, ends: (w: Fight) => void) {
   const r = await room(),
     both = [r.host, r.guest];
   r.host.setMode('melee');

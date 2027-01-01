@@ -7,7 +7,8 @@ import { sendHelp, type ArkHelp, type HelpKind } from '../fight-setup/ark-help.t
 import { CONTROL_BITS, packInput, unpackInput } from './packed-input.ts';
 import { loadWorld, saveWorld, type WorldState } from '../sim/netstate.ts';
 import { FightLog } from './highlights.ts';
-import { World, type WorldOptions } from '../sim/sim.ts';
+import { Fight } from '../sim/fight.ts';
+import { type WorldOptions } from '../sim/world.ts';
 import { callWayOut } from '../sim/way-out.ts';
 import type { Seat } from '../sim/seats.ts';
 import type { GameConfig, Input } from '../config/types.ts';
@@ -36,7 +37,7 @@ export interface Taken {
 export class Recording {
   readonly setup: FightSetup;
   /** The world the fight is played in. */
-  readonly world: World;
+  readonly world: Fight;
   /** Every ship's packed keys, step after step. */
   private readonly keys: number[] = [];
   /** What the ark was called for and for which ship, or that a way out was, and before which step. */
@@ -52,7 +53,7 @@ export class Recording {
   /** Who hit whom and which ships were lost, for the highlights. */
   readonly log: FightLog;
 
-  constructor(setup: FightSetup, world: World) {
+  constructor(setup: FightSetup, world: Fight) {
     this.setup = setup;
     this.world = world;
     this.log = new FightLog(world);
@@ -168,7 +169,7 @@ interface Checkpoint {
 /** A recorded fight, played again in a world of its own. */
 export class Replay {
   readonly recording: Recording;
-  readonly world: World;
+  readonly world: Fight;
   paused = false;
   slow = false;
   /** Its place on the timeline is being dragged: it stands still, whether paused or not. */
@@ -194,7 +195,7 @@ export class Replay {
   constructor(recording: Recording, seconds = Infinity) {
     this.recording = recording;
     const { game, seats, options } = recording.setup;
-    this.world = new World(game, seats, { ...options, seed: recording.world.seed });
+    this.world = new Fight(game, seats, { ...options, seed: recording.world.seed });
     this.pilots = this.world.ships.map((s, i) => (seats[i].human ? null : new AIPilot(this.world, s, seats[i].skill)));
     this.target = Math.max(0, recording.steps - Math.round(seconds / this.world.dt));
   }

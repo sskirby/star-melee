@@ -2,7 +2,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 import { Arena } from '../../../src/sim/arena.ts';
 import {
   follow,
@@ -29,15 +29,15 @@ const gameArena = () => new Arena(config.arena.width, config.arena.height);
 const shipAt = (id: number, x: number, y: number, r = 30) => ({ id, x, y, r, alive: true });
 
 /** A fight of as many ships as there are places, each at its own (at rest unless that says how it flies), with the sight that the simulation has of them. */
-function fight(places: readonly (Point & { vx?: number; vy?: number })[]): World {
-  const w = new World(weightless, ships.slice(0, places.length), { seed: 1 });
+function fight(places: readonly (Point & { vx?: number; vy?: number })[]): Fight {
+  const w = new Fight(weightless, ships.slice(0, places.length), { seed: 1 });
   w.ships.forEach((s, i) => Object.assign(s, { vx: 0, vy: 0 }, places[i]));
   w.sight = newSight(w.arena, w.ships, w.camera);
   return w;
 }
 
 /** Plays on, `follow` after every step as the screen does, and then `check` with how long it has been. */
-function playOn(w: World, seconds: number, follow: () => void, check: (gone: number) => void = () => {}) {
+function playOn(w: Fight, seconds: number, follow: () => void, check: (gone: number) => void = () => {}) {
   for (let i = 0; i < seconds / w.dt; i++) {
     w.step([]);
     follow();
@@ -652,7 +652,7 @@ test('in a crowd what a view can still pass on its way round to a ship is in sig
 });
 
 /** How far the first ship slides over a 16:9 screen in any one second of this, as a share of its height, and how far the view zooms. */
-function calmness(places: Point[], move: (ships: World['ships'], w: World) => void, seconds = 6) {
+function calmness(places: Point[], move: (ships: Fight['ships'], w: Fight) => void, seconds = 6) {
   const { w, all, own, look } = crowd(places),
     view = places.length > 2 ? own : all,
     [me] = w.ships,
@@ -676,7 +676,7 @@ function calmness(places: Point[], move: (ships: World['ships'], w: World) => vo
 }
 
 /** Sets the ship flying to the right this fast, for one step. */
-function flyOn(w: World, s: World['ships'][number], vx: number) {
+function flyOn(w: Fight, s: Fight['ships'][number], vx: number) {
   s.vx = vx;
   s.x = w.arena.shortX(s.x + vx * w.dt);
 }
@@ -734,7 +734,7 @@ test('the camera keeps up with ships that fly along together, however fast', () 
 });
 
 test('the camera holds still on ships that stand still, whatever speed they had, as behind the choice of an upgrade', () => {
-  const w = new World(weightless, [ships[0], ships[1]], { seed: 1 }),
+  const w = new Fight(weightless, [ships[0], ships[1]], { seed: 1 }),
     view: View = { x: 0, y: 0, h: 0 };
   for (const s of w.ships) Object.assign(s, { vx: 900, vy: 0 });
   followWorld(view, w, w.camera, 16 / 9, 0, true);

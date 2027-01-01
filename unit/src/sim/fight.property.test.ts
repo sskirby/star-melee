@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import * as fc from 'fast-check';
 import { check } from '../../support/property.ts';
 import { byId, calm, config, put, ships } from './arena.ts';
-import { World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 import type { Ship } from '../../../src/sim/entities.ts';
 import { radians } from '../../../src/maths/angles.ts';
 import type { Ability, Slot } from '../../../src/config/types.ts';
@@ -13,7 +13,7 @@ import type { Ability, Slot } from '../../../src/config/types.ts';
 const SLOTS: Slot[] = ['primary', 'secondary'];
 
 /** Checks where a ship is that has just jumped with this ability: in the arena, clear of the central body and of the enemy. */
-function assertLanding(w: World, s: Ship, enemy: Ship, ab: Ability) {
+function assertLanding(w: Fight, s: Ship, enemy: Ship, ab: Ability) {
   const body = w.centralBody;
   assert.ok(
     Math.abs(s.x) <= w.arena.width / 2 && Math.abs(s.y) <= w.arena.height / 2,
@@ -47,7 +47,7 @@ test('jumps: none lands in the central body, outside the arena, or near an enemy
   return check(
     fc.record({ jumper: fc.constantFrom(...jumpers), seed: fc.nat(1e6), from: spot, enemy: spot }),
     ({ jumper, seed, from, enemy }) => {
-      const w = new World({ ...calm, variety: config.variety }, [byId(jumper.id), ships[0]], { seed });
+      const w = new Fight({ ...calm, variety: config.variety }, [byId(jumper.id), ships[0]], { seed });
       const [s, t] = w.ships,
         body = w.centralBody;
       put(s, from.x, from.y, { angle: from.angle });

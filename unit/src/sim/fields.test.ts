@@ -5,7 +5,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ability, near } from '../../support/helpers.ts';
 import { byId, duel, run, hold, until, put, crewLost, eventsOf, useAgain, weightless, stillRock } from './arena.ts';
-import type { Ship, World } from '../../../src/sim/sim.ts';
+import type { Fight } from '../../../src/sim/fight.ts';
+import type { Ship } from '../../../src/sim/world.ts';
 import type { Point } from '../../../src/sim/entities.ts';
 import type { Ability, Input, ShipConfig } from '../../../src/config/types.ts';
 import { ABILITIES } from '../../../src/config/abilities/index.ts';
@@ -13,7 +14,7 @@ import { radians } from '../../../src/maths/angles.ts';
 import { fireProjectiles, shootDown } from '../../../src/sim/projectiles.ts';
 
 /** The first ship fires its singularity charge, and waits for the well, `seconds` at most. */
-function fireSingularity(w: World, seconds: number) {
+function fireSingularity(w: Fight, seconds: number) {
   w.step([{ secondary: true }]);
   until(w, () => w.wells.length > 0, seconds);
   return w.wells[0];
@@ -34,7 +35,7 @@ test('a singularity opens a gravity well that pulls ships in', () => {
 });
 
 /** Plays on with this ship kept in its place but not at rest, so that what becomes of its speed shows. */
-function keepInPlace(w: World, seconds: number, input: Partial<Input>[], ship: Ship) {
+function keepInPlace(w: Fight, seconds: number, input: Partial<Input>[], ship: Ship) {
   const { x, y } = ship;
   for (let i = 0; i < seconds / w.dt; i++) {
     Object.assign(ship, { x, y });
@@ -129,7 +130,7 @@ test('a turned shot or drone takes the colour of the effector, in whichever slot
 });
 
 /** Player `i` holds the primary for two seconds, with a full battery all the while. */
-function keepFiring(w: World, i: number) {
+function keepFiring(w: Fight, i: number) {
   const input: Partial<Input>[] = [{}, {}];
   input[i] = { primary: true };
   for (let k = 0; k < 2 / w.dt; k++) {
@@ -139,7 +140,7 @@ function keepFiring(w: World, i: number) {
 }
 
 /** The thief's effector turns these shots or drones, all of them. */
-function turnTo(w: World, thief: Ship, things: (Point & { vx: number; vy: number; owner: Ship })[]) {
+function turnTo(w: Fight, thief: Ship, things: (Point & { vx: number; vy: number; owner: Ship })[]) {
   beside(things, thief, 50);
   useAgain(w, thief, 'secondary');
   assert.ok(
@@ -149,7 +150,7 @@ function turnTo(w: World, thief: Ship, things: (Point & { vx: number; vy: number
 }
 
 /** How often a ship gets to use its primary in a row. Gives up after `most` + 1. */
-function launchesLeft(w: World, ship: Ship, most: number) {
+function launchesLeft(w: Fight, ship: Ship, most: number) {
   let launched = 0;
   while (launched <= most && useAgain(w, ship, 'primary')) launched++;
   return launched;

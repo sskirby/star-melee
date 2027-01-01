@@ -17,7 +17,7 @@ import { hexDistance, hexesOf, hexToward, sameHex, WAY_COUNT, wayTo, type Hex } 
 import { drifted, type Terrain } from '../../../src/campaign/terrain.ts';
 import { makeRng } from '../../../src/maths/util.ts';
 import { lend, questsOf } from '../../../src/campaign/quests.ts';
-import { World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 import { endBattle } from './battle-end.set-up.ts';
 import { coverUp, reload } from './state.set-up.ts';
 import { worldOf } from './campaign-player.ts';
@@ -435,7 +435,7 @@ test('a battle on open ground is of no special kind', () => {
   assert.equal(plain.setting, undefined);
   assert.equal(battleTheme(game, 'normal', 1), undefined);
   assert.deepEqual(
-    new World(game, plain.seats, { seed: plain.seed, hazardLevel: plain.hazards }).theme,
+    new Fight(game, plain.seats, { seed: plain.seed, hazardLevel: plain.hazards }).theme,
     worldOf(game, plain).theme,
     'anywhere else as ever',
   );

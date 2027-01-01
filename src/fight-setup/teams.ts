@@ -3,7 +3,7 @@
 //
 // Pure TypeScript with no DOM, so the tests and tools run it in Node.
 
-import type { World } from '../sim/sim.ts';
+import type { World } from '../sim/world.ts';
 import type { TeamsConfig } from '../config/types.ts';
 import { chance } from '../maths/chance.ts';
 

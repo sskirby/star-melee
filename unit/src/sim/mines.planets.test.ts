@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { withHazardLevel } from '../../../src/sim/hazard-level.ts';
-import { World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 import { byId, calm, config, oneBody } from './arena.ts';
 import type { GameConfig, MinefieldConfig, Positive } from '../../../src/config/types.ts';
 
@@ -21,7 +21,7 @@ const withPlatforms = (game: GameConfig, perPlanet: number): GameConfig => ({
 });
 /** How many mines each of so many matches has. */
 const counts = (game: GameConfig, matches: number, opts = {}) =>
-  Array.from({ length: matches }, (_, seed) => new World(game, pair, { seed, ...opts }).mines.length);
+  Array.from({ length: matches }, (_, seed) => new Fight(game, pair, { seed, ...opts }).mines.length);
 
 test('three planets in ten have a minefield', () => {
   const all = counts(oneBody(config), 400),
@@ -42,7 +42,7 @@ test('few mines are missing where ships start and rocks are, and there are never
 });
 
 test('its mines are what the config says', () => {
-  const [m] = new World(withField(oneBody(config), { share: 1, damage: 7, trigger: 50 as Positive }), pair, { seed: 1 })
+  const [m] = new Fight(withField(oneBody(config), { share: 1, damage: 7, trigger: 50 as Positive }), pair, { seed: 1 })
     .mines;
   assert.deepEqual([m.spec.damage, m.spec.trigger], [7, 50]);
 });
@@ -50,7 +50,7 @@ test('its mines are what the config says', () => {
 test('no mine is laid inside a defense platform', () => {
   const crowded = withPlatforms(withField(oneBody(config), { share: 1, count: 40 }), 3);
   for (let seed = 0; seed < 20; seed++) {
-    const w = new World(crowded, pair, { seed });
+    const w = new Fight(crowded, pair, { seed });
     assert.ok(!w.mines.some((m) => w.platforms.some((p) => w.arena.touching(m, p))), `${seed}`);
   }
 });
@@ -66,12 +66,12 @@ test('there are no mines in an endless fight, such as practice', () => {
 });
 
 test("whether a planet has mines doesn't change the match's other draws", () => {
-  const drawn = (share: number) => new World(withField(oneBody(config), { share }), pair, { seed: 4 }).rng();
+  const drawn = (share: number) => new Fight(withField(oneBody(config), { share }), pair, { seed: 4 }).rng();
   assert.equal(drawn(1), drawn(0));
 });
 
 test('having a platform makes a planet no likelier to have mines', () => {
-  const worlds = Array.from({ length: 600 }, (_, seed) => new World(oneBody(config), pair, { seed })),
+  const worlds = Array.from({ length: 600 }, (_, seed) => new Fight(oneBody(config), pair, { seed })),
     guarded = worlds.filter((w) => w.platforms.length);
   const share = guarded.filter((w) => w.mines.length).length / guarded.length;
   assert.ok(share > 0.22 && share < 0.38, `${share}`);

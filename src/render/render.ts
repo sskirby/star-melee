@@ -66,7 +66,7 @@ import {
 import { FULL_TURN, fromDegrees } from '../maths/angles.ts';
 import { fightColors } from '../sim/sides.ts';
 import { towerOf } from '../sim/tug.ts';
-import type { Ship, SimEvent, World } from '../sim/sim.ts';
+import type { Ship, SimEvent, World } from '../sim/world.ts';
 import type { BeamLine, HitBy, Point } from '../sim/entities.ts';
 import type { CameraConfig, Color, GameConfig, PowerUpKind, QualityConfig } from '../config/types.ts';
 import { clamp01, rampUp } from '../maths/curves.ts';

@@ -3,7 +3,8 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MAX_BODIES, World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
+import { MAX_BODIES } from '../../../src/sim/world.ts';
 import { rollTheme } from '../../../src/sim/theme.ts';
 import { damage, destroyAsteroid } from '../../../src/sim/damage.ts';
 import { HAZARD_LEVELS, hazardMultiplier, withHazardLevel } from '../../../src/sim/hazard-level.ts';
@@ -29,7 +30,7 @@ import {
   decoyAt,
   stillRock,
 } from './arena.ts';
-import type { Drone, Projectile, Ship } from '../../../src/sim/sim.ts';
+import type { Drone, Projectile, Ship } from '../../../src/sim/world.ts';
 import type { GameConfig, Input, ShipConfig } from '../../../src/config/types.ts';
 import { normAngle, radians } from '../../../src/maths/angles.ts';
 import { speedOf, courseOf } from '../../../src/sim/motion.ts';
@@ -45,7 +46,7 @@ test('every ship config loads with both abilities', () => {
 });
 
 test('ships that start orbiting stay in orbit for 10 seconds when idle', () => {
-  const w = new World(calm, [ships[0], ships[1]], { seed: 1 });
+  const w = new Fight(calm, [ships[0], ships[1]], { seed: 1 });
   const r0 = w.arena.distance(w.ships[0], w.centralBody);
   run(w, 10, []);
   assert.ok(w.ships.every((s) => s.alive));
@@ -72,7 +73,7 @@ test('a shot flies at the speed it is made for, and what its ship adds to that t
 
 test('a ship by itself is a seat, whatever a mod has put in it', () => {
   const s = { ...ships[0], ship: 'a note' },
-    w = new World(calm, [s, { ship: s, side: 7 }], { seed: 1 });
+    w = new Fight(calm, [s, { ship: s, side: 7 }], { seed: 1 });
   assert.deepEqual(
     w.ships.map(({ cfg, side }) => [cfg, side]),
     [
@@ -83,7 +84,7 @@ test('a ship by itself is a seat, whatever a mod has put in it', () => {
 });
 
 test('ships wrap across the arena edge', () => {
-  const w = new World(still, [ships[0]], { seed: 1 });
+  const w = new Fight(still, [ships[0]], { seed: 1 });
   const s = w.ships[0];
   put(s, w.arena.width / 2 - 1, w.arena.height / 2 - 50, { vx: 300 });
   w.step([]);
@@ -91,7 +92,7 @@ test('ships wrap across the arena edge', () => {
 });
 
 test('crew reaching zero destroys the ship and ends the match', () => {
-  const w = new World(calm, [ships[0], ships[1]], { seed: 1 });
+  const w = new Fight(calm, [ships[0], ships[1]], { seed: 1 });
   w.damageShip(w.ships[1], 999);
   assert.equal(w.ships[1].alive, false);
   run(w, game.match.endDelay + 0.5, []);
@@ -101,7 +102,7 @@ test('crew reaching zero destroys the ship and ends the match', () => {
 
 /** Destroys player 1's ship at once and player 2's `later` seconds after (null = never), and steps until the match ends. */
 function endOfMatch(later: number | null) {
-  const w = new World(calm, [ships[0], ships[1]], { seed: 1 });
+  const w = new Fight(calm, [ships[0], ships[1]], { seed: 1 });
   const early: (number | null)[] = [];
   destroy(w, w.ships[0]);
   let took = 0;
@@ -142,8 +143,8 @@ function bothWays<T>(
   a: ShipConfig,
   b: ShipConfig,
   keys: [Partial<Input>, Partial<Input>],
-  read: (s: Ship, w: World) => T,
-  ready?: (a: Ship, b: Ship, w: World) => void,
+  read: (s: Ship, w: Fight) => T,
+  ready?: (a: Ship, b: Ship, w: Fight) => void,
 ): { a: T; b: T }[] {
   return [false, true].map((swapped) => {
     const { w } = duel(a.id, b.id, swapped ? { aCfg: b, bCfg: a } : { aCfg: a, bCfg: b });
@@ -166,11 +167,11 @@ const setApart = (a: Ship, b: Ship, distance: number) => {
 /** The x halfway between two ships. */
 const halfway = (a: Ship, b: Ship) => (a.x + b.x) / 2;
 /** The explosions of one kind so far. */
-const explosions = (w: World, what: 'ship' | 'blast') => eventsOf(w, 'explosion').filter((e) => e.what === what);
+const explosions = (w: Fight, what: 'ship' | 'blast') => eventsOf(w, 'explosion').filter((e) => e.what === what);
 /** The age at which a shot's time is up in the next step. */
-const lastMoment = (w: World, p: Projectile) => p.lifetime - w.dt / 2;
+const lastMoment = (w: Fight, p: Projectile) => p.lifetime - w.dt / 2;
 /** Leaves only the first shot of each of these ships in the world, in that order or `swapped`. Returns them in the order of the ships. */
-function oneShotEach(w: World, ships: Ship[], swapped = false): Projectile[] {
+function oneShotEach(w: Fight, ships: Ship[], swapped = false): Projectile[] {
   const shots = ships.map((ship) => w.projectiles.find((p) => p.owner === ship)!);
   w.projectiles = swapped ? shots.toReversed() : [...shots];
   return shots;
@@ -187,7 +188,7 @@ test('ships that destroy each other with beams in the same step both blow up, on
     ['mire_leech', 'mire_leech'],
     ['tomb_scythe', 'mire_leech'],
   ]) {
-    const worlds: World[] = [];
+    const worlds: Fight[] = [];
     const seen = bothWays(
       byId(a),
       byId(b),
@@ -226,7 +227,7 @@ test('a shield counts from the step it is raised in, whichever player is first',
     'raised by both as they fire',
   );
   assert.deepEqual(bothWays(scythe, leech, [BOTH, FIRE], crewOf, oneCrewEach), same({ a: 1, b: 0 }), 'raised by one');
-  const ending = (s: Ship, t: Ship, w: World) => {
+  const ending = (s: Ship, t: Ship, w: Fight) => {
     oneCrewEach(s, t);
     s.shield = t.shield = w.dt / 2;
   };
@@ -305,7 +306,7 @@ test('a hit that uncloaks a ship leaves it its turn in that step, whichever play
 });
 
 /** Has this ship let off its main gun, with the key still down. */
-function holdingShot(w: World, s: Ship) {
+function holdingShot(w: Fight, s: Ship) {
   w.useAbility(s, 'primary');
   s.prev = FIRE;
   s.heldShot.primary = true;
@@ -345,7 +346,7 @@ test('a pulse turns what a shot let go of bursts into in the same step, whicheve
 });
 
 /** A ship of this kind pressing fire and its other ability in one step, in both orders: what it and its shot are like after. */
-const fireAndUse = (id: string, ready?: (a: Ship, b: Ship, w: World) => void) =>
+const fireAndUse = (id: string, ready?: (a: Ship, b: Ship, w: Fight) => void) =>
   bothWays(
     byId(id),
     byId('dominion_wedge'),
@@ -454,7 +455,7 @@ test("of two abilities that don't rule each other out, a ship that uses both at 
 });
 
 /** Each ship has a bomb out that has flown past halfway and is armed. */
-function crossedBombs(a: Ship, b: Ship, w: World) {
+function crossedBombs(a: Ship, b: Ship, w: Fight) {
   const mid = halfway(a, b),
     out = Math.sign(b.x - a.x);
   a.x = mid - 250 * out;
@@ -490,7 +491,7 @@ test("bombs and flak whose time is up in the same step all go off, each in the o
  * One step of two ships of a kind with five crew each, each with its special's bomb out, at rest and where `place` puts it. The
  * second was launched first if `swapped`. How many blasts there were, and which ships lived.
  */
-function bombStep(id: string, swapped: boolean, place: (w: World, shots: Projectile[], s: Ship, t: Ship) => void) {
+function bombStep(id: string, swapped: boolean, place: (w: Fight, shots: Projectile[], s: Ship, t: Ship) => void) {
   const { w, s, t } = duel(id, id, { rules: weightless });
   for (const ship of [s, t]) {
     w.useAbility(ship, 'secondary');
@@ -762,7 +763,7 @@ test('a drone is destroyed once, however much hits it at the same time', () => {
 });
 
 /** Whether each of these keeps a Kharr Raptor, which puts its cloak on in that step, hidden from its foe. */
-const cloaks = (foe: string, ready?: (a: Ship, b: Ship, w: World) => void) =>
+const cloaks = (foe: string, ready?: (a: Ship, b: Ship, w: Fight) => void) =>
   bothWays(
     byId('kharr_raptor'),
     byId(foe),
@@ -771,7 +772,7 @@ const cloaks = (foe: string, ready?: (a: Ship, b: Ship, w: World) => void) =>
     ready,
   ).map((r) => r.a);
 /** The first ship has corrosion on it that bites in this step. */
-const corrosionDue = (s: Ship, _: Ship, w: World) => {
+const corrosionDue = (s: Ship, _: Ship, w: Fight) => {
   s.dots.push({ damage: 1, left: 1, interval: 1, next: w.dt / 2, color: '#fff' });
 };
 
@@ -792,7 +793,7 @@ test('a ship that a storm destroys at the start of a step does not get a turn in
 });
 
 test('a ship that dies after the match is over does not change who won', () => {
-  const w = new World(calm, [ships[0], ships[1]], { seed: 1 });
+  const w = new Fight(calm, [ships[0], ships[1]], { seed: 1 });
   destroy(w, w.ships[0]);
   run(w, game.match.endDelay + 0.1);
   destroy(w, w.ships[1]);
@@ -801,7 +802,7 @@ test('a ship that dies after the match is over does not change who won', () => {
 });
 
 /** A shot flying right above the planet, with only what the physics step reads. */
-const driftingShot = (w: World, gravity: boolean) =>
+const driftingShot = (w: Fight, gravity: boolean) =>
   ({
     id: 0,
     kind: 'projectile',
@@ -818,7 +819,7 @@ const driftingShot = (w: World, gravity: boolean) =>
   }) as unknown as Projectile;
 
 test('kinetic shots fall toward the planet, energy shots fly straight', () => {
-  const w = new World(calm, [ships[0]], { seed: 1 });
+  const w = new Fight(calm, [ships[0]], { seed: 1 });
   const kin = driftingShot(w, true),
     en = driftingShot(w, false);
   w.projectiles.push(kin, en);
@@ -921,7 +922,7 @@ test('game.json turns the slingshot on', () => assert.ok(zone.radiusMultiplier >
 
 /** The fastest a Zealot Lantern goes in three seconds of burning, far from the central body. */
 function topSpeedFarOut() {
-  const w = new World(weightless, [byId('zealot_lantern')], { seed: 1 }),
+  const w = new Fight(weightless, [byId('zealot_lantern')], { seed: 1 }),
     [s] = w.ships;
   put(s, w.centralBody.x + 1000, w.centralBody.y, { angle: radians(Math.PI / 2) });
   let top = 0;
@@ -934,7 +935,7 @@ function topSpeedFarOut() {
 
 /** A Zealot Lantern in the slingshot zone, about to burn straight across it past the planet. */
 function aboutToCross() {
-  const w = new World(weightless, [byId('zealot_lantern')], { seed: 1 }),
+  const w = new Fight(weightless, [byId('zealot_lantern')], { seed: 1 }),
     [s] = w.ships;
   const x = w.centralBody.r + s.r + 10,
     edge = w.centralBody.r * zone.radiusMultiplier;
@@ -943,7 +944,7 @@ function aboutToCross() {
 }
 
 /** Burns until the ship is past the planet and out of the zone again: the fastest it went inside. */
-function burnAcross(w: World, s: Ship) {
+function burnAcross(w: Fight, s: Ship) {
   let top = 0;
   while (w.inSlingshotZone(s) || s.y < w.centralBody.y) {
     w.step([{ thrust: true }]);
@@ -966,7 +967,7 @@ test("inside the slingshot zone, thrust passes top speed, up to the zone's cap",
 });
 
 test("the slingshot's cap on speed rises in a straight line from the zone's edge to the surface", () => {
-  const w = new World(weightless, [byId('zealot_lantern')], { seed: 1 });
+  const w = new Fight(weightless, [byId('zealot_lantern')], { seed: 1 });
   const at = (radii: number) => w.slingshotMultiplier('maxSpeedMultiplier', w.centralBody.r * radii);
   assert.deepEqual([at(zone.radiusMultiplier), at(zone.radiusMultiplier + 1)], [1, 1], 'none from the edge out');
   near(at(1), zone.maxSpeedMultiplier, 1e-9, 'at the surface');
@@ -974,7 +975,7 @@ test("the slingshot's cap on speed rises in a straight line from the zone's edge
 });
 
 test('thrust never takes away speed a ship has from a dive', () => {
-  const w = new World(weightless, [byId('zealot_lantern')], { seed: 1 }),
+  const w = new Fight(weightless, [byId('zealot_lantern')], { seed: 1 }),
     [s] = w.ships;
   for (const radii of [3, 8]) {
     put(s, w.centralBody.r * radii, 0, { vx: s.cfg.maxSpeed * 3.5, angle: radians(0) });
@@ -990,7 +991,7 @@ test('the engine is stronger the deeper a ship is in the slingshot zone', () => 
   assert.ok(zone.thrustMultiplier > 1, 'game.json turns it on');
   /** Speed gained in one step of thrust, next to what the ship's own engine gives. */
   const push = (radii: number) => {
-    const w = new World(weightless, [byId('zealot_lantern')], { seed: 1 }),
+    const w = new Fight(weightless, [byId('zealot_lantern')], { seed: 1 }),
       [s] = w.ships;
     put(s, w.centralBody.r * radii, 0, { angle: radians(0) });
     w.step([{ thrust: true }]);
@@ -1011,7 +1012,7 @@ const fallingAt = (fall: number): GameConfig => ({
 });
 /** Speed gained toward the central body in one step, at this velocity this many radii out. */
 function gained(rules: GameConfig, radii: number, vx: number, vy: number) {
-  const w = new World(rules, [byId('zealot_lantern')], { seed: 1 }),
+  const w = new Fight(rules, [byId('zealot_lantern')], { seed: 1 }),
     [s] = w.ships;
   put(s, w.centralBody.r * radii, 0, { vx, vy });
   w.step([{}]);
@@ -1049,7 +1050,7 @@ test('a fallMultiplier below 1 slows a dive', () => near(pull(2, -100, 0, 0.5), 
  * zone's edge or the time is up: its speed then, and how near and far it was, in radii.
  */
 function coast([x, y]: [number, number], [vx, vy]: [number, number], seconds = 20) {
-  const w = new World(still, [byId('talon_interceptor')], { seed: 1 }),
+  const w = new Fight(still, [byId('talon_interceptor')], { seed: 1 }),
     [s] = w.ships,
     { r } = w.centralBody;
   put(s, x * r, y * r, { vx, vy });
@@ -1098,7 +1099,7 @@ for (const [radii, share] of [
  * the slingshot zone: how fast it leaves, as a share of its top speed, or 0 if it was hurt on the way or never got out.
  */
 function thrownOut(cfg: ShipConfig, height: number): number {
-  const w = new World(still, [cfg], { seed: 1 }),
+  const w = new Fight(still, [cfg], { seed: 1 }),
     [s] = w.ships,
     crew = s.crew;
   put(s, -600, height, { vx: cfg.maxSpeed * 0.6, angle: radians(0) });
@@ -1140,7 +1141,7 @@ function heaviestBody() {
 
 /** Whether a ship that starts at rest on the surface gets well away within 30 seconds, burning 60 degrees off straight out. */
 function burnsClear(cfg: ShipConfig, theme: ReturnType<typeof rollTheme>): boolean {
-  const w = new World(config, [cfg], { seed: 1, theme });
+  const w = new Fight(config, [cfg], { seed: 1, theme });
   const s = w.ships[0];
   put(s, w.centralBody.x + w.centralBody.r + s.r + 1, w.centralBody.y, { angle: radians(0) });
   let escaped = false;
@@ -1167,13 +1168,13 @@ test('every ship can climb out of the heaviest central body from a standstill', 
 
 /** Two Bastion Carriers, the first with its flak guns changed. */
 const crowded = (patch: object, maxBodies?: number) =>
-  new World(still, [withAbility('bastion_carrier', 'primary', { energyCost: 0, ...patch }), byId('bastion_carrier')], {
+  new Fight(still, [withAbility('bastion_carrier', 'primary', { energyCost: 0, ...patch }), byId('bastion_carrier')], {
     seed: 2,
     maxBodies,
   });
 
 test('a world with a limit stops as soon as there are too many things in it, even within one step', () => {
-  const huge: Record<string, () => World> = {
+  const huge: Record<string, () => Fight> = {
     'one volley': () => crowded({ count: 1e9 }, MAX_BODIES),
     'a volley from many muzzles in many directions': () =>
       crowded({ count: 100, sides: Array(100).fill(0), muzzles: Array(100).fill({ x: 0, y: 0 }) }, MAX_BODIES),
@@ -1185,7 +1186,7 @@ test('a world with a limit stops as soon as there are too many things in it, eve
   }
   assert.throws(
     () =>
-      new World(
+      new Fight(
         { ...game, asteroids: { ...game.asteroids, count: [1e9, 1e9] } },
         [byId('bastion_carrier'), byId('bastion_carrier')],
         { seed: 2, maxBodies: MAX_BODIES },
@@ -1195,7 +1196,7 @@ test('a world with a limit stops as soon as there are too many things in it, eve
 });
 
 test('a rock that breaks into endless pieces stays within the limit', () => {
-  const w = new World(
+  const w = new Fight(
     { ...still, asteroids: { ...still.asteroids, fragments: 1e9 } },
     [byId('bastion_carrier'), byId('bastion_carrier')],
     { seed: 2, maxBodies: MAX_BODIES },
@@ -1206,7 +1207,7 @@ test('a rock that breaks into endless pieces stays within the limit', () => {
 });
 
 /** Adds this many pieces of light wall, of which only their number matters. */
-const addWalls = (w: World, count: number) => {
+const addWalls = (w: Fight, count: number) => {
   for (let i = 0; i < count; i++) w.add(w.walls, {} as never);
 };
 

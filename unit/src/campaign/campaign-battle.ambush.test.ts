@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { Campaign } from '../../../src/campaign/campaign.ts';
 import { campaignRules, type CampaignRules } from '../../../src/config/campaign-rules.ts';
 import { loadConfig } from '../../../src/config/config.ts';
-import { World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 import { powerUpWait } from '../../../src/sim/power-ups.ts';
 import { byId, calm } from '../sim/arena.ts';
 import { readJson } from '../../support/helpers.ts';
@@ -90,7 +90,7 @@ test('the last battle has no ambush, also in a nebula', () => {
 
 /** How long it takes for a power-up to come, in a battle whose setting asks for this many times as many. */
 const powerUpWaitWith = (powerUps?: number) =>
-  powerUpWait(new World(calm, [A, B], { seed: 5, theme: battleTheme(calm, 'normal', 5, { powerUps, asteroids: 2 }) }));
+  powerUpWait(new Fight(calm, [A, B], { seed: 5, theme: battleTheme(calm, 'normal', 5, { powerUps, asteroids: 2 }) }));
 
 test('a battle at a shipyard is set to have twice the power-ups, and one elsewhere is not', () => {
   const yard = fight(there('shipyard')),

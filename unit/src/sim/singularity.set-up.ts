@@ -1,7 +1,8 @@
 // Fights with a singularity, for the tests of it.
 import { ability } from '../../support/helpers.ts';
 import { byId, duel, stillShot, weightless } from './arena.ts';
-import type { World, Ship, Well } from '../../../src/sim/sim.ts';
+import type { Fight } from '../../../src/sim/fight.ts';
+import type { Ship, Well } from '../../../src/sim/world.ts';
 import type { ShipConfig } from '../../../src/config/types.ts';
 import { openWell } from '../../../src/sim/projectiles.ts';
 
@@ -9,7 +10,7 @@ const FRIGATE = 'singularity_frigate';
 const CHARGE = ability(byId(FRIGATE), 'secondary', 'projectile');
 
 /** Opens a singularity of `s`'s here, which pulls at nothing unless told to. */
-export function open(w: World, s: Ship, x: number, y: number, pulls = false): Well {
+export function open(w: Fight, s: Ship, x: number, y: number, pulls = false): Well {
   openWell(w, stillShot(w, s, { x, y }, CHARGE));
   w.projectiles.length = 0;
   const well = w.wells.at(-1)!;

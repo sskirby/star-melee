@@ -8,7 +8,7 @@ import { type CampaignBattle, crewLeft, flewIn, rebelsLeft } from '../../../src/
 import { nextInReserve, sendHelp } from '../../../src/fight-setup/ark-help.ts';
 import { holdText } from '../../../src/campaign/campaign-words.ts';
 import { loadConfig } from '../../../src/config/config.ts';
-import { World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 import { isPartGuarded, PART_NAMES } from '../../../src/sim/flagship.ts';
 import { byId, destroy, hold, run, unhurt, weightless, seated } from '../sim/arena.ts';
 import { worldOf } from './campaign-player.ts';
@@ -28,7 +28,7 @@ const loaded = loadConfig(readJson),
   } = loaded,
   campaign = campaignRules(loaded);
 const shipped = bigShip();
-const still = (w: World, seconds: number) => hold(w, seconds, [{}], ...w.ships);
+const still = (w: Fight, seconds: number) => hold(w, seconds, [{}], ...w.ships);
 
 test('the flagship that its tests fly is the one of a new campaign', () => {
   assert.deepEqual(bigShip(), Campaign.start(campaign, ships, 1, upgrades).flagship);
@@ -52,7 +52,7 @@ test("once the last escort is beaten, the flagship's shield is down", () => {
 function escortsInReserve() {
   const escorts = [byId('chrome_raider'), byId('iron_swarm')],
     teamFleets = [[byId('concord_explorer')], [shipped, ...escorts]];
-  const w = new World(weightless, seated([byId('concord_explorer'), shipped, escorts[0]], { sides: [0, 1, 1] }), {
+  const w = new Fight(weightless, seated([byId('concord_explorer'), shipped, escorts[0]], { sides: [0, 1, 1] }), {
       seed: 2,
       teamFleets,
     }),
@@ -61,7 +61,7 @@ function escortsInReserve() {
   return { w, b, e };
 }
 /** Once an escort is beaten: waits until the next one is in and can be hurt. */
-function nextEscort(w: World) {
+function nextEscort(w: Fight) {
   for (let i = 0; i < 30 / w.dt && !w.ships[2].alive; i++) still(w, w.dt);
   assert.ok(w.ships[2].alive);
   still(w, 4); // (it can't be hurt as it comes in)

@@ -18,7 +18,7 @@ import { damageShip, isGuarded } from './damage.ts';
 import { lastFlown } from './gates.ts';
 import { spawnProjectile } from './projectiles.ts';
 import { summon } from './abilities.ts';
-import type { World } from './sim.ts';
+import type { World } from './world.ts';
 import type { Part, PartKind, Point, Ship, SolidBody, Target } from './entities.ts';
 import type { FlagshipFit, StatMultipliers, SummonAbility } from '../config/types.ts';
 

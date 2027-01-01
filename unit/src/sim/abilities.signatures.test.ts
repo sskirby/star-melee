@@ -22,10 +22,11 @@ import {
   sendWorld,
   stillRock,
 } from './arena.ts';
-import { World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 import { isPowered, useAbility } from '../../../src/sim/abilities.ts';
 import { fireBeam } from '../../../src/sim/beams.ts';
-import { damageShip, settle } from '../../../src/sim/damage.ts';
+import { damageShip } from '../../../src/sim/damage.ts';
+import { newTurns, settle } from '../../../src/sim/turns.ts';
 import { advanceDrone } from '../../../src/sim/drones.ts';
 import { collideWalls, openWayBack, paceOf, TEAR_CLOSES } from '../../../src/sim/fields.ts';
 import { afterTurns } from '../../../src/sim/common.ts';
@@ -51,7 +52,7 @@ const shipped = loadConfig(readJson),
   { ships } = shipped;
 
 /** A still rock of radius 40 with 50 health. */
-function rockAt(w: World, x: number, y = 400) {
+function rockAt(w: Fight, x: number, y = 400) {
   const rock = stillRock(w, x, y, 40);
   rock.hp = 50;
   return rock;
@@ -116,7 +117,7 @@ for (const [what, patch] of [
   });
 
 /** What hits a torpedo that hangs in the way, and the ship it comes from. */
-type Hit = (w: World, t: Ship, p: Projectile) => unknown;
+type Hit = (w: Fight, t: Ship, p: Projectile) => unknown;
 const bolt: Hit = (w, t, p) => shot(w, t, 'primary', { x: p.x + 60, y: 400, vx: -400, vy: 0 });
 const beam: Hit = (w, t, p) => {
   t.x = p.x + 100;
@@ -167,7 +168,7 @@ test('Thick plasma: a blast still takes a torpedo at once', () => {
 });
 
 /** A shot of the enemy's, not used up by what it meets, flies past the torpedo. */
-function flyPast(w: World, t: Ship) {
+function flyPast(w: Fight, t: Ship) {
   shot(w, t, 'primary', { x: 530, y: 400, vx: -300, vy: 0, lifetime: 0.4 });
   run(w, 0.3);
 }
@@ -334,7 +335,7 @@ test('Kamikaze: it works whoever is player 1', () => {
 });
 
 test('Kamikaze: only one of two ships that ram it takes it', () => {
-  const w = new World(
+  const w = new Fight(
       weightless,
       seated([signed('iron_swarm'), byId('dominion_wedge'), byId('dominion_wedge')], { sides: [0, 1, 1] }),
       { seed: 2 },
@@ -494,7 +495,7 @@ for (const [degreesOff, way, lost] of [
 }
 
 /** A mine of `owner`'s here that is ready to go off. */
-function ripeMine(w: World, owner: Ship, at: Point, damage: number) {
+function ripeMine(w: Fight, owner: Ship, at: Point, damage: number) {
   const ab = ability(owner.cfg, 'secondary', 'projectile');
   put(spawnProjectile(w, owner, { ...at, angle: owner.angle, ab }), at.x, at.y, { age: 9, damage });
 }
@@ -553,7 +554,7 @@ test('Guardian shield: a hit that breaks through it does what else it does', () 
 });
 
 /** A tear of the ship's, here. */
-const tornAt = (w: World, s: Ship, at: { x: number; y: number }) => {
+const tornAt = (w: Fight, s: Ship, at: { x: number; y: number }) => {
   const { x, y } = s;
   Object.assign(s, { x: at.x, y: at.y });
   useAbility(w, s, 'secondary');
@@ -634,7 +635,7 @@ test('Tears: each closes after 8 seconds', () => {
 });
 
 /** A tear of the ship's, torn here, that reaches over the whole arena. */
-const tearEverywhere = (w: World, s: Ship, at: Point) => w.zones.push({ ...tornAt(w, s, at), radius: 5000 });
+const tearEverywhere = (w: Fight, s: Ship, at: Point) => w.zones.push({ ...tornAt(w, s, at), radius: 5000 });
 
 /** How far an enemy's claw gets in a moment on its way out, and on its way home. */
 function clawMoves(tear: boolean): number[] {
@@ -764,7 +765,7 @@ function screened(recalled: boolean) {
 }
 
 /** How far the fighter that is furthest from the ship is. */
-const furthestFighter = (w: World, s: Ship) => Math.max(...w.drones.map((d) => w.arena.distance(s, d)));
+const furthestFighter = (w: Fight, s: Ship) => Math.max(...w.drones.map((d) => w.arena.distance(s, d)));
 
 /** How many of six missiles, fired at the ship one after the other, take crew. */
 function missileHits({ w, s, t }: ReturnType<typeof launched>): number {
@@ -939,7 +940,7 @@ test('Fighter screen: guards keep up with a carrier that is faster than they are
 });
 
 /** Flies on with the ship kept at this speed along x. */
-function cruise(w: World, s: Ship, speed: number, seconds: number) {
+function cruise(w: Fight, s: Ship, speed: number, seconds: number) {
   for (let i = 0; i < seconds / w.dt; i++) {
     s.vx = speed;
     s.vy = 0;
@@ -1095,7 +1096,7 @@ test('Flak charge: with an enemy in range it is beamed over as ever', () => {
 });
 
 /** The secondary key is let go and pressed. */
-function pressAgain(w: World) {
+function pressAgain(w: Fight) {
   run(w, 0.02);
   run(w, 0.02, [{ secondary: true }]);
 }
@@ -1213,7 +1214,7 @@ test('Round trip: there is no way back from the way back', () => {
 });
 
 /** From now on there is a singularity of radius 40 beside this place, to whatever asks the world for its solid bodies. */
-function singularityBeside(w: World, { x, y }: Point) {
+function singularityBeside(w: Fight, { x, y }: Point) {
   const well = { kind: 'well', x: x + 5, y, r: 40 } as unknown as ReturnType<typeof w.solidBodies>[number];
   w.solidBodies = () => [w.centralBody, { ...well }];
   return well;
@@ -1487,10 +1488,10 @@ function chargeInACrowdedStep() {
     lifetime: 99,
     burst: { count: 4, speed: 1, damage: 1, radius: 3, lifetime: 5 },
   });
-  w.turns = { after: [], strikes: null, dying: new Set(), firstNew: w.nextId, wrecks: new Set(), chains: [] };
+  w.turns = newTurns(w);
   useAbility(w, s, 'secondary');
   afterTurns(w, () => runOut(w, crystal)); // (its key is let go in the same step)
-  settle(w, w.turns);
+  settle(w.turns);
   w.turns = null;
   return { w, s, t, claw };
 }
@@ -1527,7 +1528,7 @@ test("Last word: only the ship's own knives go", () => {
 function shotsAsADecoyLaunches(id: string, slot: 'primary' | 'secondary', seat: 0 | 2): boolean[] {
   const others = [byId('red_marlin'), byId('dominion_wedge')],
     cfgs = seat ? [...others, signed(id)] : [signed(id), ...others],
-    w = new World(weightless, seated(cfgs, { sides: [0, 1, 2] }), { seed: 2 });
+    w = new Fight(weightless, seated(cfgs, { sides: [0, 1, 2] }), { seed: 2 });
   const s = w.ships[seat],
     marlin = w.ships.find((x) => x.cfg.id === 'red_marlin')!,
     wedge = w.ships.find((x) => x.cfg.id === 'dominion_wedge')!;
@@ -1552,7 +1553,7 @@ for (const [what, id, slot] of [
   });
 
 test('Rock eater: two that bite one rock in the same step both do', () => {
-  const w = new World(weightless, [signed('hive_kraken'), signed('hive_kraken')], { seed: 2 }),
+  const w = new Fight(weightless, [signed('hive_kraken'), signed('hive_kraken')], { seed: 2 }),
     [a, b] = w.ships,
     rock = stillRock(w, 0, 400, 34);
   put(a, -80, 400, { vx: 100, angle: radians(0), crew: 10 });

@@ -3,7 +3,8 @@ import '../../support/chance.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Renderer } from '../../../src/render/render.ts';
-import type { SimEvent, World } from '../../../src/sim/sim.ts';
+import type { Fight } from '../../../src/sim/fight.ts';
+import type { SimEvent } from '../../../src/sim/world.ts';
 
 /** The colours of the sparks as a shot is turned aside from a ship like this. */
 function sparkColors(ship: { cfg: object; shield?: number }): unknown[] {
@@ -12,7 +13,7 @@ function sparkColors(ship: { cfg: object; shield?: number }): unknown[] {
     abilityFx: { handleEvents: () => {} },
     spawnParticles: (_x: number, _y: number, _n: number, color: unknown) => colors.push(color),
   });
-  const world = { ships: [{ id: 1, ...ship }] } as unknown as World;
+  const world = { ships: [{ id: 1, ...ship }] } as unknown as Fight;
   renderer.handleEvents([{ type: 'deflect', id: 1, x: 0, y: 0 } as SimEvent], world);
   return colors;
 }

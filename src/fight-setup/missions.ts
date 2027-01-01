@@ -7,7 +7,7 @@ import { lookOf } from '../sim/ward.ts';
 import { SKILLS } from '../config/skill.ts';
 import { teamSeats, type Seat } from '../sim/seats.ts';
 import { placesInTeam } from '../sim/sides.ts';
-import type { World, WorldOptions } from '../sim/sim.ts';
+import type { World, WorldOptions } from '../sim/world.ts';
 import type {
   Config,
   FittedShip,

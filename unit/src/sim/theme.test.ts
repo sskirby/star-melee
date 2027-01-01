@@ -2,7 +2,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 import { rollTheme, samePower } from '../../../src/sim/theme.ts';
 import { config, ships, game } from './arena.ts';
 import { near } from '../../support/helpers.ts';
@@ -101,7 +101,7 @@ test('no types of central body at all gives a plain grey planet', () => {
 });
 
 /** A world from seed 12345. */
-const world = (rules = config) => new World(rules, [ships[0], ships[1]], { seed: 12345 });
+const world = (rules = config) => new Fight(rules, [ships[0], ships[1]], { seed: 12345 });
 
 test("the world uses the rolled planet's size and gravity, and the rolled asteroid count", () => {
   const w = world(),

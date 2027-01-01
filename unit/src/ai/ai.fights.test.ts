@@ -1,14 +1,14 @@
 // Whole fights between computer pilots: they end, and go the same way from a copy (src/ai/).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 import { AIPilot } from '../../../src/ai/ai.ts';
 import { ships, game } from '../sim/arena.ts';
 import { loadWorld, saveWorld } from '../../../src/sim/netstate.ts';
 
 /** Whether a fight between computer pilots of these two of the ships is over within 3 minutes. */
 function finishes(a: number, b: number): boolean {
-  const w = new World(game, [ships[a], ships[b]], { seed: 3 });
+  const w = new Fight(game, [ships[a], ships[b]], { seed: 3 });
   const ai = w.ships.map((s) => new AIPilot(w, s));
   for (let i = 0; i < 180 / w.dt && !w.over; i++) w.step(ai.map((p) => p.update()));
   return w.over;
@@ -29,7 +29,7 @@ test('AI vs AI matches finish', () => {
 });
 
 /** Every order of fields that the ships, rocks, shots and so on of these worlds have, by kind of thing. */
-function fieldOrders(all: Iterable<World>): Record<string, string[]> {
+function fieldOrders(all: Iterable<Fight>): Record<string, string[]> {
   const orders: Record<string, Set<string>> = {};
   for (const w of all)
     for (const e of [
@@ -46,7 +46,7 @@ function fieldOrders(all: Iterable<World>): Record<string, string[]> {
 }
 /** A fight between computer pilots, after each of its steps. */
 function* fought(i: number, seconds: number) {
-  const w = new World(game, [ships[i], ships[(i + 1) % ships.length]], { seed: i + 1 });
+  const w = new Fight(game, [ships[i], ships[(i + 1) % ships.length]], { seed: i + 1 });
   const pilots = w.ships.map((s) => new AIPilot(w, s));
   for (let n = 0; n < seconds / w.dt; n++) {
     w.step(pilots.map((p) => p.update()));
@@ -66,7 +66,7 @@ test('all things of a kind have the same fields in the same order, whatever happ
 });
 
 test('ships, rocks and shots keep all their fields when a saved world is loaded over their own', () => {
-  let w!: World;
+  let w!: Fight;
   for (w of fought(0, 5));
   const { ship, asteroid, projectile } = fieldOrders([w]);
   assert.ok(ship && asteroid && projectile);

@@ -21,7 +21,7 @@ import { freeTree } from '../dispose.ts';
 import { toRadians } from '../../maths/angles.ts';
 import { clamp01, quickening } from '../../maths/curves.ts';
 import { reachIn } from '../../sim/hazards.ts';
-import type { Hazard, World } from '../../sim/sim.ts';
+import type { Hazard, World } from '../../sim/world.ts';
 import type { EntityView, ViewHost } from './view.ts';
 
 const NOISE = /* glsl */ `

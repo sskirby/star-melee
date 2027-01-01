@@ -22,7 +22,7 @@ import { cos, sin } from '../maths/trig.ts';
 import { shootAlong } from './beams.ts';
 import { placeInOrbit } from './launch.ts';
 import { clearLength, isCloaked, isWhole, NOBODY } from './common.ts';
-import type { World } from './sim.ts';
+import type { World } from './world.ts';
 import type { EveryField, Mine, Part, Platform, Ship, Transport } from './entities.ts';
 import type { PlatformConfig } from '../config/types.ts';
 

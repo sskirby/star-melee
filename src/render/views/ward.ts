@@ -11,7 +11,7 @@ import { buildShipModel, type ShipModel } from '../models/models.ts';
 import { markHue, nearness } from '../rock-marks.ts';
 import { fromNow, incoming, type Incoming } from '../../sim/ward.ts';
 import { hot, type EntityView, type ViewHost } from './view.ts';
-import type { Point, Ward, World } from '../../sim/sim.ts';
+import type { Point, Ward, World } from '../../sim/world.ts';
 
 /** The bar, in radii of the ship: how wide and high it is, and how far below the middle. */
 const BAR = { width: 1.9, height: 0.13, below: 1.75 };

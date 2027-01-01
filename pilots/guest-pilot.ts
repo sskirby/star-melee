@@ -22,7 +22,7 @@ import { radians, times, toRadians } from '../src/maths/angles.ts';
 import { clamp } from '../src/maths/util.ts';
 import { statMultiplier } from '../src/sim/ships.ts';
 import { matchInfo, pilotView, type PilotOrders } from './pilot-view.ts';
-import type { World } from '../src/sim/sim.ts';
+import type { Fight } from '../src/sim/fight.ts';
 import type { Input } from '../src/config/types.ts';
 
 /** A pilot decides every so many steps of the world: ten times a second, about as often as the computer pilot. */
@@ -213,7 +213,7 @@ export class GuestPilot {
   readonly faults: Faults = { count: 0, first: null, grounded: false };
   /** Called as its code starts (true) and stops (false) running. */
   onThinking?: (at: boolean) => void;
-  private readonly world: World;
+  private readonly world: Fight;
   private readonly seat: number;
   private readonly sandbox: Sandbox;
   private ready = false;
@@ -221,7 +221,7 @@ export class GuestPilot {
   private stepsLeft = 0;
   private turnLeft = 0;
 
-  private constructor(world: World, seat: number, sandbox: Sandbox) {
+  private constructor(world: Fight, seat: number, sandbox: Sandbox) {
     this.world = world;
     this.seat = seat;
     this.sandbox = sandbox;
@@ -232,7 +232,7 @@ export class GuestPilot {
    * no keys: `faults` says why.
    */
   static async board(
-    world: World,
+    world: Fight,
     seat: number,
     code: string,
     opts: { seconds: number; onThinking?: (at: boolean) => void },

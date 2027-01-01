@@ -1,10 +1,11 @@
 // A ship that changes sides in the middle of a fight, for the ark's turncoat codes in the campaign (src/fight-setup/ark-help.ts). It goes on where it is, in
 // a seat that was kept for it (Seat.turncoat), under the pilot of that one. For those it leaves it is as good as lost: its old seat gets the next of their ships.
 
+import { makeShip } from './new-ship.ts';
 import { everyCargo } from './claw.ts';
 import { endAll } from './damage.ts';
 import { dropFriends } from './drones.ts';
-import type { World } from './sim.ts';
+import type { World } from './world.ts';
 import type { Ship } from './entities.ts';
 
 /** The colour of the flash. */
@@ -17,7 +18,7 @@ export const turncoatSeat = (world: World, side: number): number =>
 /** What the others see of it: a ship of theirs that is gone. */
 function leftBehind(world: World, s: Ship): Ship {
   const { player, side, x, y, vx, vy, angle } = s;
-  return Object.assign(world.makeShip(s.cfg, player, undefined, side), {
+  return Object.assign(makeShip(world, s.cfg, player, undefined, side), {
     nth: s.nth,
     x,
     y,

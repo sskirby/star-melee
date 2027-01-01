@@ -1,7 +1,7 @@
 // Whole fights between teams of computer pilots (src/ai/).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 import { AIPilot } from '../../../src/ai/ai.ts';
 import { hashWorld, loadWorld, saveWorld, type WorldState } from '../../../src/sim/netstate.ts';
 import { byId, config } from '../sim/arena.ts';
@@ -11,7 +11,7 @@ const [A, B, C, D, E] = ['chrome_raider', 'red_marlin', 'talon_interceptor', 'kh
 const teamFight = () => teams([0, 1, 0, 1], [A, B, C, D], [E, D, C, B], config);
 
 /** A copy of the fight as it is, sent over, goes on as another copy does, and is the same once it is loaded over again. */
-function assertCopiesAlike(w: World, i: number): void {
+function assertCopiesAlike(w: Fight, i: number): void {
   const state = JSON.parse(JSON.stringify(saveWorld(w))) as WorldState,
     copy = teamFight(),
     keys = w.ships.map(() => ({ thrust: true, left: i % 180 === 0, primary: true }));

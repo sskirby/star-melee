@@ -10,7 +10,7 @@ import { fromNow, incoming, LOOK_AHEAD, wardLost } from '../../../src/sim/ward.t
 import { destroyAsteroid } from '../../../src/sim/damage.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import type { Asteroid, Ward } from '../../../src/sim/entities.ts';
-import type { World } from '../../../src/sim/sim.ts';
+import type { Fight } from '../../../src/sim/fight.ts';
 import { FULL_TURN, radians } from '../../../src/maths/angles.ts';
 import { config, destroy, put, until, sendWorld, stillRock } from './arena.ts';
 import { near, readJson } from '../../support/helpers.ts';
@@ -21,7 +21,7 @@ const loaded = loadConfig(readJson),
   spec = campaign.wards;
 const NO_ROCKS = { rocks: { ...spec.rocks, first: 999 } };
 /** Keeps our ship over the one to protect, so that all look there. */
-const hoverOver = (w: World, e: Ward) => put(w.ships[0], e.x, e.y, { invuln: 9 });
+const hoverOver = (w: Fight, e: Ward) => put(w.ships[0], e.x, e.y, { invuln: 9 });
 
 type Came = { t: number; away: number; hidden: boolean };
 /** 59 seconds of rocks at a ship that can't be destroyed, with nobody stopping them. */
@@ -201,7 +201,7 @@ test('with all of our ships lost it is lost too', () => {
 });
 
 const heavyShower = () => battle({ theme: shower(config, 'high', 4, 3) });
-const steps = (w: World, count: number) => {
+const steps = (w: Fight, count: number) => {
   for (let i = 0; i < count; i++) w.step();
 };
 
@@ -287,7 +287,7 @@ function sending() {
   return w;
 }
 /** Takes three of the arena's own rocks out of the world, and lets a step pass. */
-function loseThreeRocks(w: World): void {
+function loseThreeRocks(w: Fight): void {
   for (const a of w.asteroids.filter((one) => !one.sent).slice(0, 3)) a.alive = false;
   w.step();
 }

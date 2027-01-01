@@ -16,7 +16,7 @@
 import { availableParallelism } from 'node:os';
 import { parseArgs } from 'node:util';
 import { Worker } from 'node:worker_threads';
-import { fitScores, loadRoster, recordOf, type Fight, type ShipRecord } from './fights.ts';
+import { fitScores, loadRoster, recordOf, type FightResult, type ShipRecord } from './fights.ts';
 import { ROSTER_LINE, scoreAt } from '../src/pages/shared/score-line.ts';
 import type { Batch, Orders } from './fight-worker.ts';
 
@@ -76,7 +76,7 @@ for (let i = 0; i < ships.length; i++) {
 }
 
 /** Fly every pairing, spread over the threads; returns each pairing's fights. */
-async function flyAll(): Promise<Fight[][]> {
+async function flyAll(): Promise<FightResult[][]> {
   const batches: Batch[] = pairings.flatMap((pairing) =>
     Array.from({ length: Math.ceil(fights / BATCH) }, (_, n) => ({
       pairing,
@@ -84,7 +84,7 @@ async function flyAll(): Promise<Fight[][]> {
       to: Math.min(fights, (n + 1) * BATCH),
     })),
   );
-  const flown: Fight[][] = [];
+  const flown: FightResult[][] = [];
   let next = 0;
   await Promise.all(
     Array.from(
@@ -103,7 +103,7 @@ async function flyAll(): Promise<Fight[][]> {
               void worker.terminate();
             }
           };
-          worker.on('message', (done: Fight[]) => {
+          worker.on('message', (done: FightResult[]) => {
             flown[at] = done;
             more();
           });

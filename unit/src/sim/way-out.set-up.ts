@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { teamSeats } from '../../../src/sim/seats.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
 import { loadConfig } from '../../../src/config/config.ts';
-import { World, type WorldOptions } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
+import type { WorldOptions } from '../../../src/sim/world.ts';
 import { callWayOut, wayOutOf } from '../../../src/sim/way-out.ts';
 import type { Ship } from '../../../src/sim/entities.ts';
 import type { GameConfig } from '../../../src/config/types.ts';
@@ -19,18 +20,18 @@ const A = byId('iron_swarm'),
   SIDES = [0, 0, 1, 1];
 
 /** Two ships and two more to come against two. */
-export function battle(more: WorldOptions = {}, rules: GameConfig = weightless): World {
+export function battle(more: WorldOptions = {}, rules: GameConfig = weightless): Fight {
   const teamFleets = more.teamFleets ?? [
       [A, B, B, A],
       [B, B, A],
     ],
-    w = new World(rules, teamSeats(teamFleets, SIDES), { seed: 2, teamFleets, wayOut: campaign.retreat, ...more });
+    w = new Fight(rules, teamSeats(teamFleets, SIDES), { seed: 2, teamFleets, wayOut: campaign.retreat, ...more });
   unhurt(w.ships);
   return w;
 }
 
 /** Put ships into the way out, as if they had flown there. */
-export function into(w: World, ...ships: Ship[]): void {
+export function into(w: Fight, ...ships: Ship[]): void {
   for (const s of ships) {
     const { x, y } = wayOutOf(w, s.side)!;
     w.arena.place(s, x, y);
@@ -38,7 +39,7 @@ export function into(w: World, ...ships: Ship[]): void {
 }
 
 /** Calls the way out for our side, and waits until its gate is open. */
-export function openWayOut(w: World): World {
+export function openWayOut(w: Fight): Fight {
   callWayOut(w, 0);
   run(w, openSeconds + 0.1);
   return w;
@@ -55,7 +56,7 @@ export function oneAway() {
   return { w, a, b };
 }
 /** Some time later the second one has too. */
-export function bothAway(): World {
+export function bothAway(): Fight {
   const { w, b } = oneAway();
   run(w, w.game.match.gate.waitSeconds + 1);
   into(w, b);
@@ -63,7 +64,7 @@ export function bothAway(): World {
   return w;
 }
 /** And the fight is over. */
-export function fightLeft(): World {
+export function fightLeft(): Fight {
   const w = bothAway();
   playOut(w);
   return w;
@@ -76,7 +77,7 @@ export function nextArriving() {
       [A, B, B, A],
       [B, B, A],
     ];
-  const w = new World(
+  const w = new Fight(
       weightless,
       teamSeats(teamFleets, sides).map((s, i) => ({ ...s, empty: i === sides.length - 1 })),
       { seed: 2, teamFleets, wayOut: campaign.retreat },

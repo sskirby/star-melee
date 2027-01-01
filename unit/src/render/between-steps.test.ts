@@ -7,7 +7,7 @@ import { loadConfig } from '../../../src/config/config.ts';
 import { BetweenSteps } from '../../../src/render/between-steps.ts';
 import { hashWorld, loadWorld, saveWorld } from '../../../src/sim/netstate.ts';
 import { radians } from '../../../src/maths/angles.ts';
-import { World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 import type { Hazard } from '../../../src/sim/entities.ts';
 import { speedOf } from '../../../src/sim/motion.ts';
 
@@ -208,7 +208,7 @@ test('what jumps is drawn where it went, never in between', () => {
 });
 
 /** All of the world, as text to compare. */
-const state = (w: World) => JSON.stringify(saveWorld(w));
+const state = (w: Fight) => JSON.stringify(saveWorld(w));
 
 /** Both ships have been flying and shooting for a while. */
 function inFull() {
@@ -288,7 +288,7 @@ test('a ship that is to be drawn aside from its place is, and nothing of that st
 });
 
 test('the time that a platform still aims for runs down smoothly, but starts and ends at once', () => {
-  const w = new World(weightless, [byId('iron_swarm'), byId('chrome_raider')], {
+  const w = new Fight(weightless, [byId('iron_swarm'), byId('chrome_raider')], {
       seed: 2,
       platforms: { side: 1, count: 1, spec: platforms },
     }),

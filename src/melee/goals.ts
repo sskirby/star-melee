@@ -6,7 +6,7 @@ import { forPlayers } from '../fight-setup/missions.ts';
 import { TEAM_NAMES } from '../sim/sides.ts';
 import { toGetAway } from '../sim/convoy.ts';
 import { towedIn, towerOf } from '../sim/tug.ts';
-import type { World, WorldOptions } from '../sim/sim.ts';
+import type { World, WorldOptions } from '../sim/world.ts';
 import type { MissionsConfig } from '../config/types.ts';
 
 export const GOAL_KINDS = ['last', 'tug', 'convoy', 'tow'] as const;

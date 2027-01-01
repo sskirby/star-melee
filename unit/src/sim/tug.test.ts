@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { hashWorld, loadWorld, saveWorld } from '../../../src/sim/netstate.ts';
-import { World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 import { bodiesIn } from '../../../src/sim/things.ts';
 import { goalOf, shareOfPush, towerOf } from '../../../src/sim/tug.ts';
 import { callWayOut, wayOutOf } from '../../../src/sim/way-out.ts';
@@ -27,7 +27,7 @@ const A = byId('iron_swarm'),
   GO = { thrust: true },
   ALL_GO = [GO, GO, GO, GO];
 /** The gates that the two sides tow to. */
-const goals = (w: World) => [0, 1].map((side) => goalOf(w, side)!);
+const goals = (w: Fight) => [0, 1].map((side) => goalOf(w, side)!);
 
 const SEEDS = Array.from({ length: 12 }, (_, i) => i + 1);
 const starting = (seed: number) => battle({ seed, rules: calm });
@@ -116,7 +116,7 @@ test('a heavy ship is slowed down far less than a light one', () => {
 });
 
 /** How far a ship turns in a tenth of a second of steering. */
-function turned(w: World, s: Ship): number {
+function turned(w: Fight, s: Ship): number {
   const was = s.angle;
   run(w, 0.1, [{ left: true }]);
   return Math.abs(s.angle - was);
@@ -246,7 +246,7 @@ test('a wreck that burns once the fight is decided is no news', () => {
 });
 
 /** The way out, called by a ship that is as far from our gate for the wreck as that opens, in this direction. */
-function wayOutFrom(w: World, { x, y }: Point, angle: number) {
+function wayOutFrom(w: Fight, { x, y }: Point, angle: number) {
   const { away } = campaign.retreat;
   w.arena.place(w.ships[0], x + Math.cos(angle) * away, y + Math.sin(angle) * away);
   callWayOut(w, 0);
@@ -262,7 +262,7 @@ test('the way out keeps away from the gates for the wreck', () => {
 });
 
 /** Sends the wreck to the left into something solid, from just to the right of it. */
-function hurlAt(w: World & { hulk: Hulk }, thing: Point & { r: number }) {
+function hurlAt(w: Fight & { hulk: Hulk }, thing: Point & { r: number }) {
   w.arena.place(w.hulk, thing.x + thing.r + w.hulk.r + 20, thing.y);
   Object.assign(w.hulk, { vx: -200, vy: 0 });
 }
@@ -277,7 +277,7 @@ test('the wreck bounces off the central body', () => {
 });
 
 /** A singularity here that pulls at nothing. */
-function singularityAt(w: World, { x, y }: Point): Well {
+function singularityAt(w: Fight, { x, y }: Point): Well {
   const well: Well = {
     id: 9999,
     kind: 'well',

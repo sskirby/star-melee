@@ -6,7 +6,7 @@ import { wellView, stormView, tearView, foldView, type FieldView } from '../fx/f
 import { WallSegment } from '../fx/beams.ts';
 import { FULL_TURN } from '../../maths/angles.ts';
 import { Emission } from '../emission.ts';
-import type { Wall, Well, World, Zone } from '../../sim/sim.ts';
+import type { Wall, Well, World, Zone } from '../../sim/world.ts';
 import type { EntityView, ViewHost } from './view.ts';
 
 /** How many specks of matter fall into a gravity well per second. */

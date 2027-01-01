@@ -1,5 +1,6 @@
 // What the computer pilot does with more than one enemy about.
-import { World, type Ship } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
+import { type Ship } from '../../../src/sim/world.ts';
 import { type Input } from '../../../src/config/types.ts';
 import { exact } from './ai.set-up.ts';
 import { byId, put, seated, withAbility } from '../sim/arena.ts';
@@ -14,9 +15,9 @@ function withASecondEnemy(
   near: string,
   distance: number,
   second: string,
-  setup: (other: Ship, near: Ship, s: Ship, w: World) => void = () => {},
+  setup: (other: Ship, near: Ship, s: Ship, w: Fight) => void = () => {},
 ): Input {
-  const w = new World(exact, [byId(id), byId(near), byId(second)], { seed: 2 }),
+  const w = new Fight(exact, [byId(id), byId(near), byId(second)], { seed: 2 }),
     [s, t, other] = w.ships;
   w.time = 10;
   put(s, 0, 1100, { angle: radians(0) });
@@ -99,7 +100,7 @@ const NOVAS: [string, string, number, string, SecondEnemy | undefined, boolean][
 
 /** A ship `id` at (0, 1100) facing right, and the others: which ship, on which side, how far off and how many degrees round from its nose. */
 function crowd(id: string, ...others: { id: string; side: number; at: number; degreesOff: number }[]) {
-  const w = new World(
+  const w = new Fight(
     exact,
     seated([byId(id), ...others.map((o) => byId(o.id))], { sides: [0, ...others.map((o) => o.side)] }),
     { seed: 2 },

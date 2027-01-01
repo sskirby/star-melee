@@ -26,7 +26,7 @@ import { Emission } from '../emission.ts';
 import { freeTree } from '../dispose.ts';
 import { DIAMONDS } from '../../sim/sides.ts';
 import { marksShown, settings } from '../../settings/settings.ts';
-import type { Ship, World } from '../../sim/sim.ts';
+import type { Ship, World } from '../../sim/world.ts';
 import { HullLimpets } from './limpets.ts';
 import { HullSeats } from './hull-seats.ts';
 import { hot, STATUS_COLORS, type EntityView, type GlowMesh, type ViewHost } from './view.ts';

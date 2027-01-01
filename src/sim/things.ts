@@ -2,7 +2,7 @@
 // player and to see that both have the same one (netstate.ts), and how many there are. How each kind is drawn: VIEWS
 // (views/index.ts). A public list or field that is added to World and isn't described here fails the type check.
 
-import type { World } from './sim.ts';
+import type { World } from './world.ts';
 import type { Json } from '../config/types.ts';
 
 type NamesOf<T, Wanted> = { [K in keyof T]-?: NonNullable<T[K]> extends Wanted ? K : never }[keyof T];

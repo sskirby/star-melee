@@ -11,14 +11,14 @@ import { pointAheadAndLeft, speedOf, turnToward } from './motion.ts';
 import { clamp } from '../maths/util.ts';
 import { cos, hypot, sin } from '../maths/trig.ts';
 import { attachTether } from './ships.ts';
-import { afflict, push } from './projectiles.ts';
+import { afflict, flyShot, isTimeUp, push } from './projectiles.ts';
 import { killDrone } from './drones.ts';
-import { damage, damageShip, destroyAsteroid, evades, shotBy } from './damage.ts';
+import { damageShip, destroyAsteroid, evades, shotBy } from './damage.ts';
 import { orbitVelocity, take } from './power-ups.ts';
 import { afterTurns, isExposed, isLoose, isOwn, isWhole } from './common.ts';
 import { structures } from './platforms.ts';
 import { paceOf } from './fields.ts';
-import type { World } from './sim.ts';
+import type { World } from './world.ts';
 import type { ProjectileAbility } from '../config/types.ts';
 import type { Asteroid, Point, PowerUp, Projectile, Ship } from './entities.ts';
 
@@ -36,8 +36,16 @@ export const everyCargo = (world: World): Cargo[] => [...world.asteroids, ...wor
 const cargoOf = (world: World, p: Projectile): Cargo[] =>
   everyCargo(world).filter((c) => c.alive && c.held?.by === p.id);
 
-/** One step of a claw that is on its way home, or holds on to a ship. (On its way out it flies like any other shot.) */
-export function returnClaw(world: World, p: Projectile): void {
+/** One step of a claw. On its way out it flies like any other shot, but it doesn't burst or fade at the end of its time: it goes home. */
+export function advanceClaw(world: World, p: Projectile): void {
+  p.age += world.dt;
+  if (!p.owner.alive || isTimeUp(p)) p.returning = true;
+  if (p.returning) returnClaw(world, p);
+  else flyShot(world, p);
+}
+
+/** One step of a claw that is on its way home, or holds on to a ship. */
+function returnClaw(world: World, p: Projectile): void {
   const o = p.owner,
     { arena } = world,
     tether = p.tether!;
@@ -239,7 +247,7 @@ function turnBackAtStructures(world: World, claws: Projectile[]): void {
       : structures(world).find((d) => d.alive && d.side !== p.owner.side && world.arena.touching(p, d));
     if (!at) continue;
     p.returning = true;
-    damage(world, at, p.damage, p.x, p.y, p.owner, shotBy(p));
+    world.damage(at, p.damage, p.x, p.y, p.owner, shotBy(p));
   }
 }
 

@@ -5,7 +5,7 @@ import { degrees, normAngle, radians, fromDegrees } from '../../../src/maths/ang
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { hashWorld } from '../../../src/sim/netstate.ts';
-import { World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 import { trackedTarget } from '../../../src/sim/beams.ts';
 import { damage } from '../../../src/sim/damage.ts';
 import {
@@ -45,7 +45,7 @@ const TOUGH = { hp: { nose: 1000, battery: 1000, hangar: 1000, engines: 1000 } }
 const hurt = ({ w, b }: Pick<Facing, 'w' | 'b'>) => crewLost(b) + w.parts.reduce((sum, p) => sum + p.maxHp - p.hp, 0);
 
 /** No part of the flagship fires. */
-const holdFire = (w: World) => {
+const holdFire = (w: Fight) => {
   for (const p of w.parts) p.rest = 1000;
 };
 
@@ -155,7 +155,7 @@ test('without its hangar the flagship launches no fighters, even desperate', () 
 });
 
 /** The most shots there were at once, in so long. */
-function mostShots(w: World, seconds: number) {
+function mostShots(w: Fight, seconds: number) {
   let most = 0;
   for (let i = 0; i < seconds / w.dt; i++) {
     standStill(w, w.dt);
@@ -353,7 +353,7 @@ test('it keeps all of its hull off the planet', () => {
 });
 
 test('it smashes rocks without a scratch', () => {
-  const w = new World(
+  const w = new Fight(
       { ...weightless, asteroids: { ...weightless.asteroids, count: [1, 1] } },
       seated([byId('iron_swarm'), shipped], { sides: [0, 1] }),
       { seed: 2 },
@@ -713,7 +713,7 @@ test('a drone that latched on to its nose lets go at the hull', () => {
 });
 
 /** A drone latches on to the flagship where it is, with nothing to drain, so that its next move lets it go. */
-function latchAndLetGo(w: World, d: Drone, b: Ship) {
+function latchAndLetGo(w: Fight, d: Drone, b: Ship) {
   latchTo(w, d, b);
   Object.assign(d, { attached: b, returning: false, drain: 0, life: 9 });
   advanceDrone(w, d);

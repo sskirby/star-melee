@@ -1,7 +1,7 @@
 // A loaded config and small worlds to test the simulation in (not a test file itself).
 import assert from 'node:assert/strict';
 import { loadConfig } from '../../../src/config/config.ts';
-import { World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 import { readJson, shipById } from '../../support/helpers.ts';
 import { loadWorld, saveWorld } from '../../../src/sim/netstate.ts';
 import { spawnProjectile } from '../../../src/sim/projectiles.ts';
@@ -115,7 +115,7 @@ export function duel(
   b: string,
   { aCfg = byId(a), bCfg = byId(b), rules = still }: { aCfg?: ShipConfig; bCfg?: ShipConfig; rules?: GameConfig } = {},
 ) {
-  const w = new World(rules, [aCfg, bCfg], { seed: 2 });
+  const w = new Fight(rules, [aCfg, bCfg], { seed: 2 });
   const [s, t] = w.ships;
   s.x = 0;
   s.y = 400;
@@ -129,12 +129,12 @@ export function duel(
 }
 
 /** Steps the world for a while with the same input every step. */
-export const run = (w: World, seconds: number, input: Partial<Input>[] = [{}]) => {
+export const run = (w: Fight, seconds: number, input: Partial<Input>[] = [{}]) => {
   for (let i = 0; i < seconds / w.dt; i++) w.step(input);
 };
 
 /** Steps the world while pinning entities in place (no gravity drift). */
-export const hold = (w: World, seconds: number, input: Partial<Input>[], ...pinned: Entity[]) => {
+export const hold = (w: Fight, seconds: number, input: Partial<Input>[], ...pinned: Entity[]) => {
   for (let i = 0; i < seconds / w.dt; i++) {
     const at = pinned.map((e) => [e.x, e.y] as const);
     w.step(input);
@@ -152,7 +152,7 @@ export const withAbility = (id: string, slot: Slot, patch: object): ShipConfig =
 });
 
 /** Steps the world until this is so, and fails if it never comes within `seconds`. */
-export function until(w: World, done: () => boolean, seconds = 8, input: Partial<Input>[] = [{}]): void {
+export function until(w: Fight, done: () => boolean, seconds = 8, input: Partial<Input>[] = [{}]): void {
   for (let i = 0; i < seconds / w.dt && !done(); i++) w.step(input);
   assert.ok(done(), `it never came in ${seconds} s`);
 }
@@ -169,19 +169,19 @@ export const put = <T extends Point & { vx: number; vy: number }>(
 export const crewLost = (ship: Ship): number => ship.cfg.crew - ship.crew;
 
 /** What of this kind has happened since the events were last taken (`drainEvents`). */
-export const eventsOf = <T extends SimEvent['type']>(w: World, type: T) =>
+export const eventsOf = <T extends SimEvent['type']>(w: Fight, type: T) =>
   w.events.filter((e): e is EventOf<T> => e.type === type);
 type EventOf<T, E = SimEvent> = E extends { type: infer K } ? (T extends K ? E : never) : never;
 
 /** Uses an ability with a full battery and no wait, whenever it was last used. Returns if the ship did. */
-export function useAgain(w: World, s: Ship, slot: Slot, energy = s.cfg.energy.max): boolean {
+export function useAgain(w: Fight, s: Ship, slot: Slot, energy = s.cfg.energy.max): boolean {
   s.energy = energy;
   s.cd[slot] = 0;
   return w.useAbility(s, slot);
 }
 
 /** Shoots these ships down at once, whatever protects them. */
-export function destroy(w: World, ...ships: Ship[]): void {
+export function destroy(w: Fight, ...ships: Ship[]): void {
   for (const s of ships) {
     s.shield = s.invuln = s.arriving = 0;
     w.damageShip(s, 9999);
@@ -194,11 +194,11 @@ export function unhurt(ships: readonly Ship[]): void {
 }
 
 /** A shot of `owner`'s that hangs here, at rest, turned to the right. */
-export const stillShot = (w: World, owner: Ship, { x, y }: Point, ab: ProjectileAbility): Projectile =>
+export const stillShot = (w: Fight, owner: Ship, { x, y }: Point, ab: ProjectileAbility): Projectile =>
   spawnProjectile(w, owner, { x, y, angle: radians(0), speed: 0, vx: 0, vy: 0, ab, ability: ab });
 
 /** A piece of `owner`'s light wall here, lying along x. */
-export function wallAt(w: World, owner: Ship, { x, y }: Point, more: Partial<Wall> = {}): Wall {
+export function wallAt(w: Fight, owner: Ship, { x, y }: Point, more: Partial<Wall> = {}): Wall {
   const wall: Wall = {
     id: w.nextId++,
     kind: 'wall',
@@ -219,7 +219,7 @@ export function wallAt(w: World, owner: Ship, { x, y }: Point, more: Partial<Wal
 }
 
 /** A field of `owner`'s round this place, which does nothing unless `more` says so. */
-export function fieldAt(w: World, owner: Ship, { x, y }: Point, look: Zone['look'], more: Partial<Zone> = {}): Zone {
+export function fieldAt(w: Fight, owner: Ship, { x, y }: Point, look: Zone['look'], more: Partial<Zone> = {}): Zone {
   const field: Zone = {
     id: w.nextId++,
     kind: 'zone',
@@ -246,7 +246,7 @@ export function fieldAt(w: World, owner: Ship, { x, y }: Point, look: Zone['look
 }
 
 /** A decoy of `owner`'s that hangs here. It has only what weapons read of a drone. */
-export function decoyAt(w: World, owner: Ship, { x, y }: Point, crew = 1): Drone {
+export function decoyAt(w: Fight, owner: Ship, { x, y }: Point, crew = 1): Drone {
   const drone = {
     kind: 'drone',
     type: 'decoy',
@@ -267,14 +267,14 @@ export function decoyAt(w: World, owner: Ship, { x, y }: Point, crew = 1): Drone
 }
 
 /** A rock of this size that hangs here. */
-export const stillRock = (w: World, x: number, y: number, r: number): Asteroid =>
+export const stillRock = (w: Fight, x: number, y: number, r: number): Asteroid =>
   w.spawnAsteroid({ x, y, r, vx: 0, vy: 0 });
 
 /** Makes `other` the same as this world, sent to it over the network. */
-export const sendWorld = (w: World, other: World): void => loadWorld(other, JSON.parse(JSON.stringify(saveWorld(w))));
+export const sendWorld = (w: Fight, other: Fight): void => loadWorld(other, JSON.parse(JSON.stringify(saveWorld(w))));
 
 /** These ships are gone without a blow, and nobody else of their fleets is to come. */
-export function outOfShips(w: World, ...ships: Ship[]): void {
+export function outOfShips(w: Fight, ...ships: Ship[]): void {
   for (const s of ships) {
     (w.fleets as unknown as unknown[][])[s.player].length = s.nth + 1;
     s.arriving = 0;

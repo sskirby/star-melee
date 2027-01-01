@@ -15,7 +15,8 @@ import { rampUp, shareClosed } from '../maths/curves.ts';
 import { loadWorld, saveWorld } from '../sim/netstate.ts';
 import type { HostTicks } from './host-ticks.ts';
 import { controlsOf, FIRE_BITS, pauseFlip, requestsOf, unpackInput } from '../replay/packed-input.ts';
-import type { World } from '../sim/sim.ts';
+import type { Fight } from '../sim/fight.ts';
+import type { World } from '../sim/world.ts';
 import type { SimEvent } from '../sim/entities.ts';
 import type { Input } from '../config/types.ts';
 import type { Drift } from '../render/between-steps.ts';
@@ -72,7 +73,7 @@ const needsWord = (ev: SimEvent) =>
 export class Foresight {
   readonly hostTicks: HostTicks;
   /** The guess, to be drawn. */
-  readonly world: World;
+  readonly world: Fight;
   /** The tick it plays next. */
   tick: number;
   /** How far each ship is drawn from its place, by its id. */
@@ -100,7 +101,7 @@ export class Foresight {
   private readonly onEvent: (ev: SimEvent, world: World) => void;
 
   /** `world` is another world of the same match, in any state. */
-  constructor(hostTicks: HostTicks, world: World, onEvent: (ev: SimEvent, world: World) => void) {
+  constructor(hostTicks: HostTicks, world: Fight, onEvent: (ev: SimEvent, world: World) => void) {
     this.hostTicks = hostTicks;
     this.world = world;
     this.onEvent = onEvent;
@@ -114,7 +115,7 @@ export class Foresight {
     world.spares = true;
   }
 
-  get truth(): World {
+  get truth(): Fight {
     return this.hostTicks.world;
   }
 

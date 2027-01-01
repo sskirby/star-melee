@@ -6,7 +6,7 @@ import type { FakeGame } from './fakes/game.ts';
 import { PROTOCOL_VERSION, type Received } from '../../../src/online/protocol.ts';
 import type { Release } from '../../../src/browser/release.ts';
 import { Replay, type Recording } from '../../../src/replay/replay.ts';
-import type { World } from '../../../src/sim/sim.ts';
+import type { Fight } from '../../../src/sim/fight.ts';
 import type { TweakFiles } from '../../../src/config/types.ts';
 import {
   TWO,
@@ -601,12 +601,12 @@ test('the seat of a guest who is given up on is offered to nobody who came to wa
 });
 
 /** The world that a replay of this recording ends in. */
-function playedAgain(recording: Recording): World {
+function playedAgain(recording: Recording): Fight {
   const replay = new Replay(recording);
   while (!replay.over) replay.advance();
   return replay.world;
 }
-const whereShipsAre = (w: World) => w.ships.map((s) => [s.x, s.y, s.angle, s.energy]);
+const whereShipsAre = (w: Fight) => w.ships.map((s) => [s.x, s.y, s.angle, s.energy]);
 
 test("the host's recording runs through a guest's return, so its replay shows the whole fight", async () => {
   const r = await withToken();

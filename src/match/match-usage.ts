@@ -10,7 +10,7 @@ import { keptOf } from '../melee/fleets.ts';
 import { FightLog } from '../replay/highlights.ts';
 import type { MatchFlow } from './match-flow.ts';
 import { isAgainstComputer } from '../config/modes.ts';
-import type { World } from '../sim/sim.ts';
+import type { World } from '../sim/world.ts';
 import { reportedShip } from '../telemetry/telemetry.ts';
 import { resultOf } from '../fight-setup/teams.ts';
 import {

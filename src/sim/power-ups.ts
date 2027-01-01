@@ -10,7 +10,7 @@
 // Shots and rocks pass through it, but for a claw on a chain, which brings it to its ship (claw.ts).
 
 import { FULL_TURN, radians } from '../maths/angles.ts';
-import type { World } from './sim.ts';
+import type { World } from './world.ts';
 import type { PowerUpKind } from '../config/types.ts';
 import type { EveryField, PowerUp, Point, Ship } from './entities.ts';
 import { pullPerDistance } from './motion.ts';

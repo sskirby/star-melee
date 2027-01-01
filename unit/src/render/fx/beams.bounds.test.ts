@@ -8,7 +8,7 @@ import { standInHost } from './fakes/host.ts';
 import { loadConfig } from '../../../../src/config/config.ts';
 import { readJson } from '../../../support/helpers.ts';
 import { makeRng } from '../../../../src/maths/util.ts';
-import { World } from '../../../../src/sim/sim.ts';
+import { Fight } from '../../../../src/sim/fight.ts';
 import { radians } from '../../../../src/maths/angles.ts';
 import type { ChannelAbility } from '../../../../src/config/types.ts';
 import type { Projectile, Wall } from '../../../../src/sim/entities.ts';
@@ -16,7 +16,7 @@ import type { Projectile, Wall } from '../../../../src/sim/entities.ts';
 const { game, ships } = loadConfig(readJson);
 
 function setUp() {
-  const world = new World(game, [ships[0], ships[1]], { seed: 1 });
+  const world = new Fight(game, [ships[0], ships[1]], { seed: 1 });
   const host = standInHost({ rng: makeRng(1), arena: world.arena }); // (a new bolt at every strike)
   const [ship, other] = world.ships;
   ship.x = ship.y = 0;

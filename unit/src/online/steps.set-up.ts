@@ -1,8 +1,8 @@
 // What happens on a certain step of a world, in the tests of online play.
-import type { World } from '../../../src/sim/sim.ts';
+import type { Fight } from '../../../src/sim/fight.ts';
 
 /** `then` happens once, right after the world's next step. */
-export function onNextStep(world: World, then: (w: World) => void): void {
+export function onNextStep(world: Fight, then: (w: Fight) => void): void {
   const { step } = world;
   world.step = (inputs) => {
     world.step = step;
@@ -12,7 +12,7 @@ export function onNextStep(world: World, then: (w: World) => void): void {
 }
 
 /** `then` happens each time the world has just played its step number `n` (again too, after it was put right). */
-export function atStep(world: World, n: number, then: (w: World) => void): void {
+export function atStep(world: Fight, n: number, then: (w: Fight) => void): void {
   const step = world.step.bind(world);
   world.step = (inputs) => {
     step(inputs);

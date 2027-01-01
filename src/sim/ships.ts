@@ -30,8 +30,9 @@ import { advanceGear } from './gear.ts';
 import { fireBeam } from './beams.ts';
 import { flagshipMultiplier } from './flagship.ts';
 import { paceOf } from './fields.ts';
-import { damageShip, endAll, isGuarded, settle } from './damage.ts';
-import type { World } from './sim.ts';
+import { damageShip, endAll, isGuarded } from './damage.ts';
+import { newTurns, settle } from './turns.ts';
+import type { World } from './world.ts';
 import type {
   Ability,
   Color,
@@ -42,7 +43,7 @@ import type {
   StatusConfig,
   TetherConfig,
 } from '../config/types.ts';
-import type { Body, Moving, Ship, Target, Turns } from './entities.ts';
+import type { Body, Moving, Ship, Target } from './entities.ts';
 import { drain, rampUp } from '../maths/curves.ts';
 import { cos, hypot, sin } from '../maths/trig.ts';
 
@@ -55,20 +56,13 @@ type Keys = Readonly<Partial<Input>>;
  * What would spoil the ship's own shot (a jump, a cloak...) comes after it, if both keys are down.
  */
 export function takeTurns(world: World, inputs: readonly (Keys | undefined)[]): void {
-  const turns: Turns = {
-    after: [],
-    strikes: [],
-    dying: new Set(),
-    firstNew: world.nextId,
-    wrecks: new Set(),
-    chains: [],
-  };
+  const turns = newTurns(world, []);
   world.turns = turns;
   const all = (part: (world: World, s: Ship, keys: Keys) => void) => {
     world.ships.forEach((s, i) => {
       if (s.alive) part(world, s, inputs[i] ?? EMPTY_INPUT);
     });
-    settle(world, turns);
+    settle(turns);
   };
   all(moveShip);
   all(switchOn);

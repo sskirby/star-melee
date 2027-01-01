@@ -7,6 +7,8 @@
 //
 // When it uses each type of ability: src/ai/<type>.ts. What it sees coming: src/ai/threats.ts.
 
+import { autoTargets } from '../sim/beams.ts';
+import { lureOf } from '../sim/drones.ts';
 import { clamp, type Rng } from '../maths/util.ts';
 import {
   angleOf,
@@ -22,7 +24,7 @@ import {
   type Degrees,
   type Radians,
 } from '../maths/angles.ts';
-import type { World, Ship, Point, PowerUp, Target } from '../sim/sim.ts';
+import type { World, Ship, Point, PowerUp, Target } from '../sim/world.ts';
 import type {
   Ability,
   AbilityType,
@@ -806,7 +808,7 @@ export class AIPilot {
         const gun = s.cfg.primary,
           laser = gun?.type === 'beam' && gun.autoAim ? gun : null;
         const reaches = !laser || hypot(dx, dy) - a.r <= laser.range,
-          first = laser && w.autoTargets(s, laser).find((other) => other.kind !== 'asteroid'),
+          first = laser && autoTargets(w, s, laser).find((other) => other.kind !== 'asteroid'),
           busy = !!first && first !== a;
         const shoot =
           shootsAhead(gun) &&
@@ -838,7 +840,7 @@ export class AIPilot {
       s = this.ship,
       c = s.cfg;
     // A decoy that looks closer than the real ship draws our aim.
-    const lure = w.lureOf(s);
+    const lure = lureOf(w, s);
     const target = lure?.kind === 'drone' ? lure : enemy;
     const dx = w.arena.dx(s, target),
       dy = w.arena.dy(s, target);

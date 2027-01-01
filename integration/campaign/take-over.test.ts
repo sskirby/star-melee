@@ -10,7 +10,7 @@ import { saveWorld } from '../../src/sim/netstate.ts';
 import { guardsNow, walkAway } from '../../src/campaign/quests.ts';
 import { normAngle, radians, turned } from '../../src/maths/angles.ts';
 import type { Campaign } from '../../src/campaign/campaign.ts';
-import type { World } from '../../src/sim/sim.ts';
+import type { Fight } from '../../src/sim/fight.ts';
 import { equip, wellEquipped } from '../../unit/src/campaign/equipped.ts';
 
 const SHIPS = ['starwing_brawler', 'chrome_raider', 'iron_swarm', 'kharr_raptor'];
@@ -53,7 +53,7 @@ async function battle(options?: Parameters<typeof onMap>[0]) {
       p.game.controllers.map((x) => ('human' in x ? `P${x.human + 1}` : 'ai' in x ? 'crew' : '-')).slice(0, 3),
   };
 }
-const lose = (world: World, seat: number) => {
+const lose = (world: Fight, seat: number) => {
   Object.assign(world.ships[seat], { invuln: 0, shield: 0 });
   world.damageShip(world.ships[seat], 9999);
 };
@@ -507,7 +507,7 @@ test('the ark helps the ship that the player flies now', async (t) => {
 test('a replay of a battle with a take-over goes as the battle did, also after a jump back', async () => {
   const { p, world } = await battle({ who: 'one' }),
     { left, thrust, primary } = p.game.config.controls.players[0];
-  const blow = (w: World) => {
+  const blow = (w: Fight) => {
     w.ships[1].crew = 1;
     lose(w, 0);
   };

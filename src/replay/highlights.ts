@@ -4,7 +4,7 @@
 // Rewatch (src/app/rewatch.ts) plays them before the result. The numbers and lines: "highlights" in config/game.json. No DOM in here.
 
 import type { HitRecord, HurtBy, Ship } from '../sim/entities.ts';
-import type { World } from '../sim/sim.ts';
+import type { World } from '../sim/world.ts';
 import { shipsToCome } from '../sim/gates.ts';
 import { bareName, earnsJoke, filled, joke, lossOf, pickLine, type Loss } from './joke.ts';
 import { resultOf } from '../fight-setup/teams.ts';

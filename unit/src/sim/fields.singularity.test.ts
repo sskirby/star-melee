@@ -6,7 +6,7 @@ import { ability, near } from '../../support/helpers.ts';
 import { byId, duel, run, put, crewLost, eventsOf, weightless, withAbility, stillRock } from './arena.ts';
 import { radians } from '../../../src/maths/angles.ts';
 import type { Part, Platform, Ship, ShotSpec } from '../../../src/sim/entities.ts';
-import type { World } from '../../../src/sim/sim.ts';
+import type { Fight } from '../../../src/sim/fight.ts';
 import type { BeamAbility, ShipConfig } from '../../../src/config/types.ts';
 import { foldSpot, jump } from '../../../src/sim/abilities.ts';
 import { latchTo } from '../../../src/sim/drones.ts';
@@ -23,7 +23,7 @@ const CHARGE = ability(byId(FRIGATE), 'secondary', 'projectile');
 const CORE = CHARGE.well!.coreRadius!;
 
 /** Whether this ship has had a drone of its own dock. */
-const docked = (w: World, ship: Ship) => eventsOf(w, 'dock').some((e) => e.id === ship.id);
+const docked = (w: Fight, ship: Ship) => eventsOf(w, 'dock').some((e) => e.id === ship.id);
 
 test('a ship that flies into a singularity bounces off, as hurt as by the central body at that speed', () => {
   const hit = (into: 'well' | 'centralBody') => {
@@ -269,7 +269,7 @@ test('no jump lands on it behind an enemy', () => {
 });
 
 /** Where the ship's jump to somewhere at random takes it from (0, 400), with the same random numbers each time. */
-function randomJump(w: World, s: Ship) {
+function randomJump(w: Fight, s: Ship) {
   w.rng.state = 7;
   Object.assign(s, { x: 0, y: 400 });
   jump(w, s, { destination: 'random', color: '#ffffff' }, ability(byId('fold_navigator'), 'secondary', 'teleport'));
@@ -286,7 +286,7 @@ test('a jump to somewhere at random does not land on it', () => {
 });
 
 /** Where the next power-up arrives, with the same random numbers each time. */
-function powerUpArrival(w: World) {
+function powerUpArrival(w: Fight) {
   w.rng.state = 7;
   w.powerUps.length = 0;
   const { x, y } = spawnPowerUp(w)!;

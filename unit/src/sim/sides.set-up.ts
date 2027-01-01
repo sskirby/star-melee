@@ -1,5 +1,5 @@
 // Fights of several sides, for the tests of them.
-import { World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 import { radians } from '../../../src/maths/angles.ts';
 import { byId, put, weightless, seated } from './arena.ts';
 
@@ -8,7 +8,7 @@ const rules = { ...weightless, collisions: { ...weightless.collisions, minDamage
 
 /** Ship 0 points at its ally 250 to its right. Their enemy is far off, straight behind ship 0. */
 export function allies(id: string, sides = [0, 0, 1]) {
-  const w = new World(rules, seated([byId(id), byId('bastion_carrier'), byId('bastion_carrier')], { sides }), {
+  const w = new Fight(rules, seated([byId(id), byId('bastion_carrier'), byId('bastion_carrier')], { sides }), {
     seed: 2,
   });
   const [s, ally, enemy] = w.ships;
@@ -20,7 +20,7 @@ export function allies(id: string, sides = [0, 0, 1]) {
 
 /** A world where ship 1, an ally of ship 0 or an enemy, has just launched fighters and fired. Neither ship is near the planet, nor the other. */
 export function launched(id: string, allied: boolean) {
-  const w = new World(
+  const w = new Fight(
     weightless,
     seated([id, 'bastion_carrier', 'talon_interceptor'].map(byId), { sides: [0, allied ? 0 : 1, 1] }),
     { seed: 2 },

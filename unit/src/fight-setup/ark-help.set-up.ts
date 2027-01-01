@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { teamSeats, type Seat } from '../../../src/sim/seats.ts';
 import { sendHelp } from '../../../src/fight-setup/ark-help.ts';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
-import { World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { byId, run, weightless } from '../sim/arena.ts';
 import { readJson } from '../../support/helpers.ts';
@@ -20,7 +20,7 @@ export function battle(ours = [A, B, C, A], rules = weightless) {
   const teamFleets = [ours, [B, B]],
     seats: Seat[] = teamSeats(teamFleets, [...ours.slice(0, 3).map(() => 0), 1, 1]);
   if (ours.length > 3) seats.push({ ship: ours[3], side: 0, empty: true });
-  const w = new World(rules, seats, { seed: 2, teamFleets });
+  const w = new Fight(rules, seats, { seed: 2, teamFleets });
   for (const s of w.ships) s.invuln = 0;
   return w;
 }
@@ -33,7 +33,7 @@ export function reserveWaiting() {
   return { w, spare };
 }
 /** The ship in reserve has been called, and has come through its gate. */
-export function reserveIn(): World {
+export function reserveIn(): Fight {
   const { w } = reserveWaiting();
   assert.ok(sendHelp(w, 'reserve', help));
   run(w, w.game.match.gate.openSeconds + 1);

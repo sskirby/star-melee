@@ -9,7 +9,8 @@ import { spawnProjectile } from '../../../src/sim/projectiles.ts';
 import { ability, readJson } from '../../support/helpers.ts';
 import { byId, duel, put, run, stillRock, weightless, withAbility, seated } from '../sim/arena.ts';
 import { mineAt, transportAt } from './ai.set-up.ts';
-import { World, type WorldOptions } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
+import { type WorldOptions } from '../../../src/sim/world.ts';
 import { radians } from '../../../src/maths/angles.ts';
 import { useAbility } from '../../../src/sim/abilities.ts';
 import type { Point, Ship } from '../../../src/sim/entities.ts';
@@ -30,7 +31,7 @@ const shipped = loadConfig(readJson);
 
 /** What the Iron Swarm, its nose at `angle` and its last two of a crew aboard, presses with an enemy to its right, who may have a decoy out. */
 function atKamikaze(angle: number, { decoy = false } = {}) {
-  const w = new World(weightless, [signed('iron_swarm'), byId('red_marlin')], { seed: 2 }),
+  const w = new Fight(weightless, [signed('iron_swarm'), byId('red_marlin')], { seed: 2 }),
     [s, t] = w.ships;
   w.time = 10;
   put(s, 0, 400, { angle: radians(angle), crew: 2 });
@@ -62,7 +63,7 @@ function kamikazes(
   them: Partial<Ship> = {},
   { friend = false, reserves = 0, aCfg = signed('iron_swarm') } = {},
 ) {
-  const w = new World(
+  const w = new Fight(
       weightless,
       seated([aCfg, byId('dominion_wedge'), byId('talon_interceptor')], {
         sides: [0, 1, friend ? 0 : 1],
@@ -172,7 +173,7 @@ test('the computer still lays a light wall beside a ship in Deep cloak', () => {
 
 test('the computer does not count on a friend in Deep cloak to stop a beam', () => {
   const covered = both('kharr_raptor', (cover) => {
-    const w = new World(
+    const w = new Fight(
       weightless,
       seated([byId('golden_improbability'), byId('iron_swarm'), cover], { sides: [0, 1, 1] }),
       { seed: 2 },
@@ -186,7 +187,7 @@ test('the computer does not count on a friend in Deep cloak to stop a beam', () 
 });
 
 /** Flies the Kestrel for a second with some energy at each step: is it ever back in Guardian mode with a side shield? */
-function comesBackToGuardian(w: World, s: Ship, pilot: AIPilot) {
+function comesBackToGuardian(w: Fight, s: Ship, pilot: AIPilot) {
   for (let i = 0; i < 1 / w.dt; i++) {
     s.energy = 20;
     w.step([{ secondary: pilot.update().secondary }]);
@@ -252,7 +253,7 @@ test('Tears: the computer aims where a slowed target will be', () => {
 });
 
 /** Does the Brawler, coming at this from this far to its left, leave a tear? */
-function tearsComingAt(w: World, s: Ship, target: Point, distance: number) {
+function tearsComingAt(w: Fight, s: Ship, target: Point, distance: number) {
   Object.assign(target, { x: 0, y: 900 });
   put(s, -distance, 900, { angle: radians(0) }).vx = 100;
   return new AIPilot(w, s).update().secondary;
@@ -260,7 +261,7 @@ function tearsComingAt(w: World, s: Ship, target: Point, distance: number) {
 
 /** A Brawler with its Tears and a Talon of the other side, with the world's other options. */
 function brawlerAndTalon(options: Partial<WorldOptions> = {}) {
-  const w = new World(weightless, seated([signed('starwing_brawler'), byId('talon_interceptor')], { sides: [0, 1] }), {
+  const w = new Fight(weightless, seated([signed('starwing_brawler'), byId('talon_interceptor')], { sides: [0, 1] }), {
     seed: 1,
     ...options,
   });

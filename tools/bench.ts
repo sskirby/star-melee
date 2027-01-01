@@ -12,7 +12,7 @@
 
 import { performance, PerformanceObserver } from 'node:perf_hooks';
 import v8 from 'node:v8';
-import { World } from '../src/sim/sim.ts';
+import { Fight } from '../src/sim/fight.ts';
 import { AIPilot } from '../src/ai/ai.ts';
 import { hashWorld } from '../src/sim/netstate.ts';
 import { loadRoster } from './fights.ts';
@@ -39,7 +39,7 @@ interface Pass {
 function flyAll(keepEach: boolean): Pass {
   const out: Pass = { stepMs: 0, aiMs: 0, steps: 0, hash: 0, each: [], things: 0, mostThings: 0 };
   for (const [i, j] of fights) {
-    const world = new World(game, [ships[i], ships[j]], { seed: 5000 + i * 31 + j });
+    const world = new Fight(game, [ships[i], ships[j]], { seed: 5000 + i * 31 + j });
     const pilots = world.ships.map((s) => new AIPilot(world, s));
     for (let t = 0; t < STEPS; t++) {
       const t0 = performance.now();

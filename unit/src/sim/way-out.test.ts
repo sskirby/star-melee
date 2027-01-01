@@ -7,7 +7,7 @@ import { callWayOut, wayOutOf } from '../../../src/sim/way-out.ts';
 import { FULL_TURN, radians } from '../../../src/maths/angles.ts';
 import type { Point, Ship } from '../../../src/sim/entities.ts';
 import type { ShipConfig } from '../../../src/config/types.ts';
-import type { World } from '../../../src/sim/sim.ts';
+import type { Fight } from '../../../src/sim/fight.ts';
 import { byId, calm, destroy, eventsOf, run } from './arena.ts';
 import { near, readJson } from '../../support/helpers.ts';
 import { battle, into, openWayOut, oneAway, fightLeft, nextArriving, calledOff } from './way-out.set-up.ts';
@@ -84,7 +84,7 @@ test('a ship that was on its way in does not come once the way out is called', (
 });
 
 /** Two against two, the way out open, and our first ship gone through it. */
-function firstGone(): World {
+function firstGone(): Fight {
   const w = openWayOut(
     battle({
       teamFleets: [
@@ -181,7 +181,7 @@ test('the gate keeps clear of the ship in a small arena', () => {
 });
 
 /** A point this far from the central body, in the `i`th of 24 directions. */
-const round = (w: World, i: number, far: number): Point =>
+const round = (w: Fight, i: number, far: number): Point =>
   w.arena.pointFrom(w.centralBody, radians((i / 24) * FULL_TURN), far);
 
 // (A ship by the belt of mines, with an enemy behind it, would have it come out in there.)
@@ -229,7 +229,7 @@ const CARRIER = ships.find((s) =>
 )!;
 
 /** Presses the first ship's drones out, three times in half a second. */
-function sendOutCrew(w: World): void {
+function sendOutCrew(w: Fight): void {
   const slot = w.ships[0].cfg.primary?.type === 'summon' ? 'primary' : 'secondary';
   for (let i = 0; i < 60; i++) w.step([{ [slot]: i % 20 > 3 }]);
 }

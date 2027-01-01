@@ -2,7 +2,7 @@
 // Everywhere else in the tests each player is a side of their own.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 import type { Ship } from '../../../src/sim/entities.ts';
 import { loadWorld, saveWorld } from '../../../src/sim/netstate.ts';
 import { collideWalls } from '../../../src/sim/fields.ts';
@@ -17,10 +17,10 @@ const FIRE: Partial<Input> = { primary: true, secondary: true };
 
 /** This ship and two Bastion Carriers without gravity, on these sides and not yet placed. */
 const threeShips = (id: string, sides: readonly number[]) =>
-  new World(weightless, seated([id, 'bastion_carrier', 'bastion_carrier'].map(byId), { sides }), { seed: 2 });
+  new Fight(weightless, seated([id, 'bastion_carrier', 'bastion_carrier'].map(byId), { sides }), { seed: 2 });
 /** A fight of one Talon Interceptor for each of these sides. */
 const talons = (sides: number[]) =>
-  new World(
+  new Fight(
     calm,
     seated(
       sides.map(() => byId('talon_interceptor')),
@@ -32,7 +32,7 @@ const talons = (sides: number[]) =>
  * Fires all that ship 0 has at its ally for four seconds, letting go now and then, with the two of them held where they are, in
  * each other's reach.
  */
-function fireAtAlly(w: World, s: Ship, ally: Ship) {
+function fireAtAlly(w: Fight, s: Ship, ally: Ship) {
   for (let i = 0; i < 4 / w.dt; i++) {
     s.energy = s.cfg.energy.max;
     // Held for a second, then let go for a moment, so that what fires on release does.
@@ -44,7 +44,7 @@ function fireAtAlly(w: World, s: Ship, ally: Ship) {
 }
 
 test('without sides, every player is a side of their own', () => {
-  const w = new World(calm, [byId('talon_interceptor'), byId('talon_interceptor'), byId('talon_interceptor')], {
+  const w = new Fight(calm, [byId('talon_interceptor'), byId('talon_interceptor'), byId('talon_interceptor')], {
     seed: 1,
   });
   assert.deepEqual(

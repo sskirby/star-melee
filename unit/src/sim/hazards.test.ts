@@ -2,15 +2,8 @@
 // them and the other hazards (src/sim/hazard-level.ts).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  World,
-  type Drone,
-  type Hazard,
-  type Limpet,
-  type Projectile,
-  type Ship,
-  type SimEvent,
-} from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
+import type { Drone, Hazard, Limpet, Projectile, Ship, SimEvent } from '../../../src/sim/world.ts';
 import { radians, fromDegrees } from '../../../src/maths/angles.ts';
 import { hashWorld } from '../../../src/sim/netstate.ts';
 import { inHazardPath } from '../../../src/sim/hazards.ts';
@@ -37,7 +30,7 @@ const flares = calm.centralBody.solarFlares!;
 const jets = calm.centralBody.ionJets!;
 
 /** Steps for `seconds`, collecting the hazard events. */
-function steps(w: World, seconds: number): SimEvent[] {
+function steps(w: Fight, seconds: number): SimEvent[] {
   const seen: SimEvent[] = [];
   for (let i = 0; i < Math.round(seconds / w.dt); i++) {
     w.step([]);
@@ -47,12 +40,12 @@ function steps(w: World, seconds: number): SimEvent[] {
 }
 
 test('a star flares, a black hole fires jets, a planet does neither', () => {
-  assert.equal(new World(weightless('planet'), [byId('red_marlin')], { seed: 1 }).hazards.length, 0);
-  assert.equal(new World(weightless('star'), [byId('red_marlin')], { seed: 1 }).hazards[0].type, 'flare');
-  assert.equal(new World(weightless('blackHole'), [byId('red_marlin')], { seed: 1 }).hazards[0].type, 'jets');
+  assert.equal(new Fight(weightless('planet'), [byId('red_marlin')], { seed: 1 }).hazards.length, 0);
+  assert.equal(new Fight(weightless('star'), [byId('red_marlin')], { seed: 1 }).hazards[0].type, 'flare');
+  assert.equal(new Fight(weightless('blackHole'), [byId('red_marlin')], { seed: 1 }).hazards[0].type, 'jets');
   // The calm spell before the first one comes from the configured interval.
   for (let seed = 1; seed < 20; seed++) {
-    const h = new World(weightless('star'), [byId('red_marlin')], { seed }).hazards[0];
+    const h = new Fight(weightless('star'), [byId('red_marlin')], { seed }).hazards[0];
     assert.equal(h.phase, 'calm');
     assert.ok(h.t >= flares.interval[0] && h.t <= flares.interval[1], `${h.t}`);
   }
@@ -242,7 +235,7 @@ function deepInAJet() {
     mass: game.centralBody.mass * size ** game.variety!.massExponent! * density,
   });
   theme.asteroidCount = 0;
-  const w = new World(rules, [byId('red_marlin')], { seed: 3, theme });
+  const w = new Fight(rules, [byId('red_marlin')], { seed: 3, theme });
   const s = w.ships[0],
     start = w.centralBody.r * 2;
   put(s, w.centralBody.x + start, w.centralBody.y);
@@ -288,8 +281,8 @@ test('inHazardPath: the path of ion jets is inside either of the two', () => {
 });
 
 /** A second world round a star, with one ship, that has loaded what this one saved. */
-function loadedFrom(a: World): World {
-  const b = new World(weightless('star'), [byId('red_marlin')], { seed: 99 });
+function loadedFrom(a: Fight): Fight {
+  const b = new Fight(weightless('star'), [byId('red_marlin')], { seed: 99 });
   sendWorld(a, b);
   return b;
 }
@@ -310,7 +303,7 @@ test('a saved world carries its hazard: both sides flare at the same moment', ()
 const TO_THE_EDGE = Math.min(calm.arena.width, calm.arena.height) / 2;
 
 /** Plays the jets out, and says how fast this ship ever flew down: its lowest `vy`, or 0. */
-function lowestVyWhileFiring(w: World, s: Ship): number {
+function lowestVyWhileFiring(w: Fight, s: Ship): number {
   let lowest = 0;
   for (let i = 0; i < jets.duration / w.dt; i++) {
     w.step([]);
@@ -320,7 +313,7 @@ function lowestVyWhileFiring(w: World, s: Ship): number {
 }
 
 /** Plays until the flare is over, and says how far out its front went. */
-function furthestFront(w: World, h: Hazard): number {
+function furthestFront(w: Fight, h: Hazard): number {
   let furthest = 0;
   while (h.phase !== 'calm') {
     w.step([]);
@@ -478,7 +471,7 @@ function tally(level: 'low' | 'normal' | 'high') {
   let hazardous = 0,
     rocks = 0;
   for (let seed = 1; seed <= 300; seed++) {
-    const w = new World(config, [ships[0], ships[1]], { seed, hazardLevel: level });
+    const w = new Fight(config, [ships[0], ships[1]], { seed, hazardLevel: level });
     if (w.theme.centralBody.kind !== 'planet') hazardous++;
     rocks += w.theme.asteroidCount;
     assert.equal(w.asteroids.length, w.theme.asteroidCount);
@@ -504,7 +497,7 @@ function warningsPerMinute(kind: 'star' | 'blackHole', level: 'low' | 'normal' |
     const theme = structuredClone(rollTheme(config, seed));
     theme.centralBody.kind = kind;
     theme.asteroidCount = 0;
-    const w = new World(config, [], { seed, theme, hazardLevel: level });
+    const w = new Fight(config, [], { seed, theme, hazardLevel: level });
     for (let t = 0; t < 240 / w.dt; t++) {
       w.step([]);
       warnings += w.drainEvents().filter((e) => e.type === 'hazard' && e.phase === 'warning').length;
@@ -528,11 +521,11 @@ test('stars flare and black holes jet m times as often a minute at a level of m'
 });
 
 /** One of a ship's own shots, left at rest at (x, y). */
-function leave(w: World, owner: Ship, slot: Slot, x: number, y: number): Projectile {
+function leave(w: Fight, owner: Ship, slot: Slot, x: number, y: number): Projectile {
   return stillShot(w, owner, { x, y }, ability(owner.cfg, slot, 'projectile'));
 }
 /** One of a ship's own drones, let go at (x, y). */
-function release(w: World, owner: Ship, x: number, y: number): Drone {
+function release(w: Fight, owner: Ship, x: number, y: number): Drone {
   const before = w.drones.length;
   const slot = owner.cfg.primary?.type === 'summon' ? 'primary' : 'secondary';
   assert.ok(useAgain(w, owner, slot));

@@ -1,5 +1,5 @@
 // What the computer pilot decides about its beams, one row per decision.
-import { type Projectile } from '../../../src/sim/sim.ts';
+import { type Projectile } from '../../../src/sim/world.ts';
 import {
   both,
   cloaked,

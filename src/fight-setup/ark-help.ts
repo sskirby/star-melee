@@ -7,7 +7,7 @@ import { orbitVelocity } from '../sim/power-ups.ts';
 import { lastFlown, partnersOf, shipAfter, shipsToCome, waitOf } from '../sim/gates.ts';
 import { turnCoat, turncoatSeat } from '../sim/turncoat.ts';
 import { cos, sin } from '../maths/trig.ts';
-import type { World } from '../sim/sim.ts';
+import type { World } from '../sim/world.ts';
 import type { EveryField, PowerUp, Point, Ship, Transport } from '../sim/entities.ts';
 import type { CampaignHelp, ShipConfig } from '../config/types.ts';
 

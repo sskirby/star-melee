@@ -1,6 +1,6 @@
 // When the computer pilot launches drones, and calls them back.
 
-import type { Ship } from '../sim/sim.ts';
+import type { Ship } from '../sim/world.ts';
 import type { SummonAbility } from '../config/types.ts';
 import { canRecall } from '../sim/abilities.ts';
 import { isExposed, isLoose } from '../sim/common.ts';

@@ -1,7 +1,8 @@
 // Power-ups (src/sim/power-ups.ts): when and where they come, who gets them, and what they do.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { World, type Ship } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
+import type { Ship } from '../../../src/sim/world.ts';
 import { ability, near } from '../../support/helpers.ts';
 import { normAngle, radians, FULL_TURN } from '../../../src/maths/angles.ts';
 import { hashWorld, loadWorld, saveWorld } from '../../../src/sim/netstate.ts';
@@ -34,10 +35,10 @@ const kind = (effect: keyof PowerUpKind): PowerUpKind => cfg.kinds.find((k) => k
 
 /** A fight of the two ships that most tests here have. */
 const match = (rules: GameConfig, seed = 1) =>
-  new World(rules, [byId('red_marlin'), byId('bastion_carrier')], { seed });
+  new Fight(rules, [byId('red_marlin'), byId('bastion_carrier')], { seed });
 
 /** Puts the two ships at rest far from the middle, one on each side. */
-function park(w: World): void {
+function park(w: Fight): void {
   w.ships.forEach((s, i) => put(s, i ? 1500 : -1500, 1000));
 }
 
@@ -47,7 +48,7 @@ function beside(ship: Ship, p: Point & { r: number }, gap: number, side: 1 | -1)
 }
 
 /** Which ships have what a power-up does for one. */
-const boosted = (w: World) => w.ships.map((s) => !!s.boost);
+const boosted = (w: Fight) => w.ships.map((s) => !!s.boost);
 
 /** Has a ship at work with what a power-up of this kind does, `t` seconds of `duration` to go. */
 function boost(s: Ship, what: PowerUpKind, t = 9, duration = t): void {
@@ -296,7 +297,7 @@ test('a ship near it takes away nothing of what a jet or a singularity gave it',
 });
 
 /** Gives a power-up that is `up` from the middle, straight above it, the speed at which it circles there. */
-function intoOrbit(w: World, p: PowerUp, up: number): void {
+function intoOrbit(w: Fight, p: PowerUp, up: number): void {
   p.vx = -Math.sqrt(w.GM / up) * cfg.orbitSpeedMultiplier;
 }
 
@@ -348,7 +349,7 @@ test('crew never passes what the ship can hold', () => {
 });
 
 /** What the battery of a ship that has none left has filled up to a second later. */
-function refilledInASecond(w: World, s: Ship): number {
+function refilledInASecond(w: Fight, s: Ship): number {
   s.energy = 0;
   run(w, 1);
   return s.energy;
@@ -585,7 +586,7 @@ test('power-ups count towards the most a world may hold', () => {
 });
 
 /** What this world saves, but for its list of power-ups. */
-function savedWithoutPowerUps(w: World) {
+function savedWithoutPowerUps(w: Fight) {
   const { powerUps: _, ...rest } = saveWorld(w) as unknown as Record<string, unknown>;
   return rest;
 }

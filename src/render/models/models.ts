@@ -19,7 +19,7 @@ import { runJob } from '../textures/texture-jobs.ts';
 import { HULLS } from './hulls/index.ts';
 import { FALLBACK_HULL, isHullType } from '../../config/hull-names.ts';
 import type { Color, ModelConfig, ShipConfig } from '../../config/types.ts';
-import type { Ship } from '../../sim/sim.ts';
+import type { Ship } from '../../sim/world.ts';
 import { lerp } from '../../maths/curves.ts';
 import { FULL_TURN } from '../../maths/angles.ts';
 import { reportSurvived } from '../../telemetry/telemetry.ts';

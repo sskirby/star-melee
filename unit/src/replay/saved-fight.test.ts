@@ -20,7 +20,7 @@ import {
   type SavedFight,
   type SavedFights,
 } from '../../../src/replay/saved-fight.ts';
-import { World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 import { arenaBouts, flyArenaFights, goesAsItDid } from '../../../tools/arena-fights.ts';
 import { loadRoster } from '../../../tools/fights.ts';
 import { playToEnd } from './replay.set-up.ts';
@@ -230,7 +230,7 @@ for (const id of pilotFiles)
   test(`the arena's pilot ${id} can fly`, async () => {
     const ship = shipped.ships.find((s) => s.id === 'torch_corvette')!;
     const pilot = await GuestPilot.board(
-      new World(still, [ship, ship], { seed: 7 }),
+      new Fight(still, [ship, ship], { seed: 7 }),
       0,
       await readFile(new URL(`${id}.js`, arena), 'utf8'),
       { seconds: 180 },

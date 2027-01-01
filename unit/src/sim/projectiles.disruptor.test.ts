@@ -17,8 +17,8 @@ import {
   stillRock,
 } from './arena.ts';
 import { shotOf } from './projectiles.set-up.ts';
-import { World } from '../../../src/sim/sim.ts';
-import type { Ship } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
+import type { Ship } from '../../../src/sim/world.ts';
 import type { Point, Projectile } from '../../../src/sim/entities.ts';
 import type { Slot } from '../../../src/config/types.ts';
 import { radians } from '../../../src/maths/angles.ts';
@@ -39,15 +39,15 @@ test('a molecular disruptor sets off a chain reaction through the rocks', () => 
 });
 
 const disrupting = shotOf('formic_breaker', 'secondary').explode!;
-const blasts = (w: World) => eventsOf(w, 'explosion').filter((e) => e.what === 'blast').length;
+const blasts = (w: Fight) => eventsOf(w, 'explosion').filter((e) => e.what === 'blast').length;
 
 /** Makes the shot's time run out in the next step. */
-const fuseRunningOut = (w: World, p: Projectile) => {
+const fuseRunningOut = (w: Fight, p: Projectile) => {
   p.age = p.lifetime - w.dt / 2;
 };
 
 /** Puts something of the enemy's, `t`, at a place. */
-type Put = (w: World, t: Ship) => (at: Point) => void;
+type Put = (w: Fight, t: Ship) => (at: Point) => void;
 const shotAt =
   (id: string, slot: Slot): Put =>
   (w, t) =>
@@ -116,18 +116,18 @@ for (const [name, thing] of Object.entries(STAYS)) {
 
 /** Three ships, each on its own side, the first two of them Formic Breakers whose disruptors are about to go off at (0, 900). */
 function twoDisruptors(third: string) {
-  const w = new World(weightless, ['formic_breaker', 'formic_breaker', third].map(byId), { seed: 2 });
+  const w = new Fight(weightless, ['formic_breaker', 'formic_breaker', third].map(byId), { seed: 2 });
   w.ships.forEach((s, i) => put(s, -900 + 300 * i, -900));
   for (const s of w.ships.slice(0, 2)) w.useAbility(s, 'secondary');
   for (const p of w.projectiles) fuseRunningOut(w, put(p, 0, 900));
   return w;
 }
 /** Puts both Formic Breakers out of reach of each other's shot, but not of what that sets off. */
-const formicsBeside = (w: World) => {
+const formicsBeside = (w: Fight) => {
   for (const s of w.ships.slice(0, 2)) put(s, 100 + w.ships[0].r, 900);
 };
 /** The crew each of the two Formic Breakers has lost. */
-const formicsLost = (w: World) => w.ships.slice(0, 2).map(crewLost);
+const formicsLost = (w: Fight) => w.ships.slice(0, 2).map(crewLost);
 
 for (const [what, crew, lost] of [
   ["a ship that lives through a molecular disruptor's blast does not go off", 11, 0],
@@ -189,7 +189,7 @@ test('a ship that takes two molecular disruptors to destroy goes off in the chai
 
 /** A disruptor and a flak shell about to go off, and a missile where they meet, from three ships far off. */
 function flakMeetsDisruptor(flakFirst: boolean) {
-  const w = new World(weightless, ['formic_breaker', 'bastion_carrier', 'talon_interceptor'].map(byId), { seed: 2 });
+  const w = new Fight(weightless, ['formic_breaker', 'bastion_carrier', 'talon_interceptor'].map(byId), { seed: 2 });
   w.ships.forEach((s, i) => put(s, -900 + 300 * i, -900));
   const [formic, bastion, talon] = w.ships;
   const about = (owner: Ship, slot: Slot, at: Point) =>
@@ -219,7 +219,7 @@ test('two disruptors that a flak cloud shreds both go off', () => {
 });
 
 test('a molecular disruptor shot down beside a ship destroys it before the jump it makes after its own shot', () => {
-  const w = new World(weightless, ['formic_breaker', 'nova_ascendant', 'umbral_weaver'].map(byId), { seed: 2 });
+  const w = new Fight(weightless, ['formic_breaker', 'nova_ascendant', 'umbral_weaver'].map(byId), { seed: 2 });
   const [formic, nova, weaver] = w.ships;
   put(formic, 150, 900);
   put(nova, -20, 1130);
@@ -230,7 +230,7 @@ test('a molecular disruptor shot down beside a ship destroys it before the jump 
 });
 
 test('a ship at the end of a long chain reaction is gone before the dive it makes after its own shot', () => {
-  const w = new World(
+  const w = new Fight(
     weightless,
     ['formic_breaker', 'nova_ascendant', 'teardrop_probe', 'talon_interceptor'].map(byId),
     { seed: 2 },

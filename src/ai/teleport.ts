@@ -2,7 +2,7 @@
 
 import { clamp } from '../maths/util.ts';
 import { fromDegrees, normAngle, turned, times, toRadians, within, type Radians } from '../maths/angles.ts';
-import type { Ship } from '../sim/sim.ts';
+import type { Ship } from '../sim/world.ts';
 import type { Ability, TeleportAbility } from '../config/types.ts';
 import { separationAfter, timeOfClosestApproach } from '../sim/motion.ts';
 import { foldSpot } from '../sim/abilities.ts';

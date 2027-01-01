@@ -5,13 +5,13 @@ import { readFile } from 'node:fs/promises';
 import { byId, config, oneBody, still } from '../src/sim/arena.ts';
 import { GuestPilot, STEPS_PER_DECISION } from '../../pilots/guest-pilot.ts';
 import { matchInfo, pilotView } from '../../pilots/pilot-view.ts';
-import { World } from '../../src/sim/sim.ts';
+import { Fight } from '../../src/sim/fight.ts';
 import { normAngle, radians, turnIn } from '../../src/maths/angles.ts';
 
-const duelOf = (ship = 'talon_interceptor') => new World(still, [byId(ship), byId(ship)], { seed: 7 });
+const duelOf = (ship = 'talon_interceptor') => new Fight(still, [byId(ship), byId(ship)], { seed: 7 });
 const board = (code: string, world = duelOf()) => GuestPilot.board(world, 0, code, { seconds: 180 });
 /** Fly a pilot against nobody for so many decisions. */
-function fly(pilot: GuestPilot, world: World, decisions = 1) {
+function fly(pilot: GuestPilot, world: Fight, decisions = 1) {
   for (let i = 0; i < decisions * STEPS_PER_DECISION; i++) world.step([pilot.update()]);
 }
 /** What the code logs at its first decision. */
@@ -224,7 +224,7 @@ test('Math.random gives a pilot the same numbers in every match, so that they te
       [2, 0],
     ].map(async ([seed, seat]) => {
       const pilot = await GuestPilot.board(
-        new World(still, [byId('iron_swarm'), byId('iron_swarm')], { seed }),
+        new Fight(still, [byId('iron_swarm'), byId('iron_swarm')], { seed }),
         seat,
         'function think() { log(Math.random(), Math.random()); }',
         { seconds: 180 },
@@ -259,7 +259,7 @@ test('a pilot sees a cloaked enemy only from close by, and a dead one not at all
 });
 
 /** What the pilot of the first ship is told of a flare while it is in this phase. */
-function seenOfFlare(world: World, phase: 'calm' | 'warning' | 'firing') {
+function seenOfFlare(world: Fight, phase: 'calm' | 'warning' | 'firing') {
   const flare = {
     id: 9,
     kind: 'hazard' as const,
@@ -289,7 +289,7 @@ test('a pilot hears of a flare or a jet when it can be seen, and for how long it
 });
 
 /** When the pilot is told that a power-up can be taken, and until when, as it is this far in arriving. */
-function timesOfPowerUp(world: World, presence: number) {
+function timesOfPowerUp(world: Fight, presence: number) {
   world.powerUps = [
     {
       id: 9,
@@ -324,10 +324,10 @@ test('a pilot sees a power-up arrive, and when it can be taken', () => {
 });
 
 /** A world whose planet has a defense platform and mines. */
-function defendedWorld(): World {
+function defendedWorld(): Fight {
   const rules = oneBody(config),
     { centralBody: body } = rules;
-  return new World(
+  return new Fight(
     {
       ...rules,
       centralBody: {
@@ -354,7 +354,7 @@ for (const what of ['platforms', 'mines'] as const) {
 }
 
 /** Puts one of everything into the world, so that every list that a pilot is given has something in it. */
-function fillWithOneOfEverything(world: World): void {
+function fillWithOneOfEverything(world: Fight): void {
   const [me] = world.ships;
   world.spawnAsteroid({ x: 500, y: 500, vx: 0, vy: 0, r: 20 });
   Object.assign(world, {
@@ -373,7 +373,7 @@ function fillWithOneOfEverything(world: World): void {
 }
 
 /** The name of every field that the pilot of the first ship is given, of the match and of what it sees. */
-function fieldsGiven(world: World): string[] {
+function fieldsGiven(world: Fight): string[] {
   const names = new Set<string>();
   const collect = (v: unknown, empty: string): void => {
     if (Array.isArray(v)) {

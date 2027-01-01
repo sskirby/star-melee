@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import * as fc from 'fast-check';
 import { check } from '../../support/property.ts';
 import { byId, calm, config, ships } from '../sim/arena.ts';
-import { World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 import { HAZARD_LEVELS } from '../../../src/sim/hazard-level.ts';
 import { countActive } from '../../../src/sim/abilities.ts';
 import { isOwn } from '../../../src/sim/common.ts';
@@ -43,7 +43,7 @@ const fight = fc.record({
 });
 
 /** What must hold after every step. `was` is each ship just before it. */
-function rules(w: World, was: { crew: number; alive: boolean; safe: boolean }[], wasOver: boolean): void {
+function rules(w: Fight, was: { crew: number; alive: boolean; safe: boolean }[], wasOver: boolean): void {
   for (const list of [w.ships, w.projectiles, w.drones, w.asteroids]) {
     for (const e of list) {
       assert.ok([e.x, e.y, e.vx, e.vy].every(Number.isFinite), `${e.kind} at ${e.x},${e.y} going ${e.vx},${e.vy}`);
@@ -79,11 +79,11 @@ function rules(w: World, was: { crew: number; alive: boolean; safe: boolean }[],
   }
 }
 
-type Fight = typeof fight extends fc.Arbitrary<infer T> ? T : never;
+type DrawnFight = typeof fight extends fc.Arbitrary<infer T> ? T : never;
 
 /** The world in which `f` begins: its two ships at rest, side by side. */
-function worldOf(f: Fight) {
-  const w = new World(config, [byId(f.a), byId(f.b)], { seed: f.seed, hazardLevel: f.level });
+function worldOf(f: DrawnFight) {
+  const w = new Fight(config, [byId(f.a), byId(f.b)], { seed: f.seed, hazardLevel: f.level });
   w.ships.forEach((s, i) => {
     w.arena.place(s, f.x + i * f.gap, 500);
     s.vx = s.vy = 0;
@@ -94,7 +94,7 @@ function worldOf(f: Fight) {
 }
 
 /** What of each ship `rules` compares a step with. */
-const shipsNow = (w: World) =>
+const shipsNow = (w: Fight) =>
   w.ships.map((s) => ({ crew: s.crew, alive: s.alive, safe: s.shield > 2 * w.dt || s.invuln > 2 * w.dt }));
 
 test('fights: whatever the ships and keys, the rules hold on every step', () =>
@@ -155,7 +155,7 @@ function withItsLuck({ ship, effect }: Start): ShipConfig {
 }
 
 /** Every number drawn from now on is the same: the two would draw theirs in another order. */
-function sameLuckForBoth(w: World, roll: number) {
+function sameLuckForBoth(w: Fight, roll: number) {
   w.rng = Object.assign(() => roll / 100, {
     range: (lo: number, hi: number) => lo + ((hi - lo) * roll) / 100,
     state: 0,
@@ -190,7 +190,7 @@ const facts = (e: object) =>
 function endOfTurns({ a, b, gap, roll, rock, keys }: Turns, swapped: boolean) {
   const order = swapped ? [1, 0] : [0, 1],
     starts = [a, b];
-  const w = new World(
+  const w = new Fight(
     calm,
     order.map((i) => withItsLuck(starts[i])),
     { seed: 1 },

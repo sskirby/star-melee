@@ -19,8 +19,8 @@ import {
   stillRock,
 } from './arena.ts';
 import { shotOf } from './projectiles.set-up.ts';
-import { World } from '../../../src/sim/sim.ts';
-import type { Ship } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
+import type { Ship } from '../../../src/sim/world.ts';
 import type { Drone, Point } from '../../../src/sim/entities.ts';
 import type { Input, ProjectileAbility } from '../../../src/config/types.ts';
 import { spawnProjectile } from '../../../src/sim/projectiles.ts';
@@ -35,7 +35,7 @@ const lance = (options: Parameters<typeof duel>[2] = {}) => {
 };
 
 /** Holds the lance's key for so many steps. */
-const holdSteps = (w: World, steps: number) => {
+const holdSteps = (w: Fight, steps: number) => {
   for (let i = 0; i < steps; i++) w.step([{ primary: true }]);
 };
 
@@ -252,7 +252,7 @@ const DECOY = {
 };
 
 /** Has the ship launch a decoy, whatever its own second ability is. */
-function launchDecoy(w: World, owner: Ship): Drone {
+function launchDecoy(w: Fight, owner: Ship): Drone {
   const { cfg } = owner;
   Object.assign(owner, { cfg: { ...cfg, secondary: DECOY }, energy: 99, cd: { primary: 0, secondary: 0 } });
   assert.ok(w.useAbility(owner, 'secondary'));
@@ -437,7 +437,7 @@ const BOTH_HELD = [HELD, HELD];
 
 /** Two lances of different sides, charged, nose to nose with 20 energy each, and a ship of a third side far off. */
 function twoGlows() {
-  const w = new World(
+  const w = new Fight(
       weightless,
       seated(['veiled_crescent', 'veiled_crescent', 'starwing_brawler'].map(byId), { sides: [0, 1, 2] }),
       { seed: 2 },
@@ -486,7 +486,7 @@ test('a shot stopped in the middle of the charge can use up what the rest of it 
  * one of theirs just past that edge, and says what a step leaves of it and how much crew the lance's ship loses.
  */
 function lanceAtTheEdge() {
-  const w = new World(
+  const w = new Fight(
       weightless,
       seated(['veiled_crescent', 'nova_ascendant', 'iron_swarm'].map(byId), { sides: [0, 0, 1] }),
       { seed: 2 },
@@ -559,7 +559,7 @@ test('a lance does the damage of the moment it is let go: a boost that has run o
 });
 
 /** Fires an enemy bolt at the ship from 150 away, this many degrees round from its nose. */
-function fireAt(w: World, enemy: Ship, s: Ship, from: number) {
+function fireAt(w: Fight, enemy: Ship, s: Ship, from: number) {
   const ab = shotOf('starwing_brawler');
   spawnProjectile(w, enemy, {
     ...w.arena.pointFrom(s, toRadians(degrees(from)), 150),

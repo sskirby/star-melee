@@ -19,8 +19,8 @@ import {
   stillRock,
 } from './arena.ts';
 import { gather, holoField } from './projectiles.set-up.ts';
-import type { World } from '../../../src/sim/sim.ts';
-import type { Ship } from '../../../src/sim/sim.ts';
+import type { Fight } from '../../../src/sim/fight.ts';
+import type { Ship } from '../../../src/sim/world.ts';
 import type { Projectile } from '../../../src/sim/entities.ts';
 import type { ShipConfig } from '../../../src/config/types.ts';
 import { speedOf } from '../../../src/sim/motion.ts';
@@ -128,7 +128,7 @@ test("a spore mine drops out the back with 80% of the ship's speed, and lasts", 
 });
 
 /** Flies on until the mine hits (8 s at most), the Leech taken out of the way after half a second so the ships don't meet. */
-function untilTheMineHits(w: World, leech: Ship, enemy: Ship) {
+function untilTheMineHits(w: Fight, leech: Ship, enemy: Ship) {
   const { crew } = enemy;
   for (let i = 0; i < 8 / w.dt && enemy.crew === crew; i++) {
     w.step([{}]);
@@ -154,7 +154,7 @@ for (const [what, x, leechSpeed, vx, vy] of [
 }
 
 /** Flies on, the ship kept where it is, until it is hurt or the time is up. */
-function heldUntilHit(w: World, ship: Ship, seconds: number) {
+function heldUntilHit(w: Fight, ship: Ship, seconds: number) {
   const { crew } = ship;
   for (let i = 0; i < seconds / w.dt && ship.crew === crew; i++) hold(w, w.dt, [{}], ship);
 }
@@ -173,7 +173,7 @@ test('a spore mine never circles a ship that sits still, whichever way it was th
 });
 
 /** Holds the ships where they are for a while, and says how fast the shot got. */
-function fastestOver(w: World, seconds: number, shot: Projectile, ...ships: Ship[]) {
+function fastestOver(w: Fight, seconds: number, shot: Projectile, ...ships: Ship[]) {
   let fastest = 0;
   for (let i = 0; i < seconds / w.dt; i++) {
     hold(w, w.dt, [{}], ...ships);

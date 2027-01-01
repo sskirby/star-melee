@@ -3,7 +3,7 @@
 // in anywhere, as in other fights (src/sim/gates.ts, which opens the gates).
 
 import { degrees, HALF_TURN, radians, toRadians, turned } from '../maths/angles.ts';
-import type { World } from './sim.ts';
+import type { World } from './world.ts';
 import type { Point, Ship } from './entities.ts';
 import type { AmbushConfig } from '../config/types.ts';
 import type { Rng } from '../maths/util.ts';

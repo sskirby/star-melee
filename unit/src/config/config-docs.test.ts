@@ -140,7 +140,7 @@ test('a key in a fixed section that has no such setting is flagged', () => {
 
 // What the code does at the edges, and the descriptions have to say.
 for (const [file, field, ...words] of [
-  ['config/game.json', 'centralBody.slingshot.radiusMultiplier', '1 or less = off'], // sim.ts slingshotMultiplier
+  ['config/game.json', 'centralBody.slingshot.radiusMultiplier', '1 or less = off'], // world.ts slingshotMultiplier
   ['config/game.json', 'physics.gravitySoftening', '√'],
   ['config/game.json', 'ai.lookAheadTime', 'central body'], // asteroids use ASTEROID_LOOK_AHEAD
   ['config/game.json', 'variety.nebulaPalettes', 'up to 3', '0 = 3 neighbours'], // theme.ts: nPal 0 -> null, and SkyView then starts anywhere in the list

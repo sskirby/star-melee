@@ -23,7 +23,7 @@ import { destroyAsteroid } from './damage.ts';
 import { lureOf } from './drones.ts';
 import { paceOf } from './fields.ts';
 import { spawnProjectile } from './projectiles.ts';
-import type { World } from './sim.ts';
+import type { World } from './world.ts';
 import type { Ability, Gear } from '../config/types.ts';
 import type { Asteroid, Body, Point, Projectile, Ship, SolidBody } from './entities.ts';
 

@@ -1,16 +1,16 @@
 // What the tests of the goals share.
 import { run } from '../sim/arena.ts';
 import { goalOf } from '../../../src/sim/tug.ts';
-import { World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 /** The wreck goes through the gate of this side. */
-export function towIn(w: World, side: number): void {
+export function towIn(w: Fight, side: number): void {
   const [h] = w.hulks,
     g = goalOf(w, side)!;
   w.arena.place(h, g.x, g.y);
   run(w, 0.02);
 }
 /** The wreck comes down on the central body. */
-export function burn(w: World): void {
+export function burn(w: Fight): void {
   const [h] = w.hulks;
   w.arena.place(h, w.centralBody.x, w.centralBody.y);
   run(w, 0.02);

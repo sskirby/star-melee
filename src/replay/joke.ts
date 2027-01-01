@@ -2,7 +2,7 @@
 // The lines live in config/game.json under "jokes", so mods can add their own.
 
 import type { Ship } from '../sim/entities.ts';
-import type { World } from '../sim/sim.ts';
+import type { World } from '../sim/world.ts';
 import type { JokesConfig } from '../config/types.ts';
 import { makeRng, shuffled } from '../maths/util.ts';
 

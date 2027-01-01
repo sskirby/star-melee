@@ -7,7 +7,7 @@ import { loadConfig } from '../../../src/config/config.ts';
 import { hashWorld, loadWorld, saveWorld } from '../../../src/sim/netstate.ts';
 import { stepRecorded } from './replay.set-up.ts';
 import { Recording, Replay } from '../../../src/replay/replay.ts';
-import { World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 import { wayOutOf } from '../../../src/sim/way-out.ts';
 import { byId, calm, sendWorld } from '../sim/arena.ts';
 import { readJson } from '../../support/helpers.ts';
@@ -30,7 +30,7 @@ function recorded() {
       wayOut: campaign.retreat,
     },
     seats = teamSeats(options.teamFleets, SIDES).map((s) => ({ ...s, human: true }));
-  const world = new World(calm, seats, options),
+  const world = new Fight(calm, seats, options),
     recording = new Recording({ game: calm, seats, options }, world);
   for (let i = 0; i < 600; i++) {
     if (i === 90) assert.ok(recording.callWayOut());

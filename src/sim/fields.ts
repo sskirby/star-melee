@@ -1,10 +1,10 @@
 // Lingering areas: psionic storms, flak clouds and light walls. Also when a singularity ends.
 
 import { shootDown } from './projectiles.ts';
-import { damage, damageShip, damageAsteroid, FIRE, FLAK } from './damage.ts';
+import { damageShip, damageAsteroid, FIRE, FLAK } from './damage.ts';
 import { isExposed, isLoose, living } from './common.ts';
 import { structures } from './platforms.ts';
-import type { World } from './sim.ts';
+import type { World } from './world.ts';
 import { hullId, oncePerHull } from './flagship.ts';
 import type { TearConfig } from '../config/abilities/maneuver.ts';
 import type { TeleportAbility } from '../config/abilities/teleport.ts';
@@ -55,7 +55,7 @@ function wearDown(world: World, z: Zone): void {
       acc = (z.acc[id] ?? 0) + z.dps * world.dt;
     const whole = Math.floor(acc);
     z.acc[id] = acc - whole;
-    if (whole > 0) damage(world, t, whole, t.x, t.y, z.owner);
+    if (whole > 0) world.damage(t, whole, t.x, t.y, z.owner);
   }
 }
 
@@ -76,7 +76,7 @@ export function flakHits(world: World, z: Zone): void {
     for (const t of within(world, z)) {
       if (z.hit[hullId(t)!]) continue;
       z.hit[hullId(t)!] = true;
-      damage(world, t, z.damage, t.x, t.y, z.owner, FLAK);
+      world.damage(t, z.damage, t.x, t.y, z.owner, FLAK);
     }
     for (const a of world.solidAsteroids()) {
       if (!a.alive || z.hit[a.id] || world.arena.distance(z, a) > z.radius + a.r) continue;
@@ -104,7 +104,7 @@ export function scorch(world: World, z: Zone): void {
       s.burnCooldown = BURN_EVERY;
     } else if (z.hit[t.id]) continue;
     z.hit[t.id] = true;
-    damage(world, t, z.damage, t.x, t.y, z.owner, FIRE);
+    world.damage(t, z.damage, t.x, t.y, z.owner, FIRE);
   }
 }
 
@@ -227,7 +227,7 @@ function breakOnDrone(world: World, w: Wall): void {
   for (const d of world.drones) {
     if (!isExposed(d) || d.owner.side === w.owner.side || wallDist(world, w, d) > d.r) continue;
     w.alive = false;
-    damage(world, d, w.damage, d.x, d.y, w.owner);
+    world.damage(d, w.damage, d.x, d.y, w.owner);
     return;
   }
 }
@@ -242,7 +242,7 @@ function breakOnStructure(world: World, w: Wall): void {
       if (d.owner.wallHitCooldown > 0) return;
       d.owner.wallHitCooldown = WALL_HIT_EVERY;
     }
-    damage(world, d, w.damage, d.x, d.y, w.owner);
+    world.damage(d, w.damage, d.x, d.y, w.owner);
     return;
   }
 }

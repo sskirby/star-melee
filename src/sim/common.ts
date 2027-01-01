@@ -2,7 +2,7 @@
 
 import type { Radians } from '../maths/angles.ts';
 import type { Ability, BeamAbility, DroneType, Input, ProjectileAbility, TeleportAbility } from '../config/types.ts';
-import type { World } from './sim.ts';
+import type { World } from './world.ts';
 import type { Ray } from './ray.ts';
 import type {
   Asteroid,

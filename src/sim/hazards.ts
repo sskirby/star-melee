@@ -11,7 +11,7 @@ import { Ray } from './ray.ts';
 import { applyStatus } from './ships.ts';
 import { dropLimpets, killDrone } from './drones.ts';
 import { isLoose } from './common.ts';
-import type { World } from './sim.ts';
+import type { World } from './world.ts';
 import type { IonJetConfig, SolarFlareConfig } from '../config/types.ts';
 import type { Hazard, Point, Projectile } from './entities.ts';
 

@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { byId, config, destroy, eventsOf, seated, sendWorld } from './arena.ts';
-import { World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 import { hypot } from '../../../src/maths/trig.ts';
 import { courseOf, speedOf } from '../../../src/sim/motion.ts';
 import { normAngle, radians, within } from '../../../src/maths/angles.ts';
@@ -16,16 +16,16 @@ import { near } from '../../support/helpers.ts';
 const { bend } = config.asteroids;
 
 /** A ship is lost, and the body has just begun to change. The others can't be hurt. */
-function lose(w: World): void {
+function lose(w: Fight): void {
   destroy(w, w.ships.find((s) => s.alive)!);
   while (!w.bodyChange!.started) w.step();
   for (const s of w.ships) s.invuln = 999;
 }
 /** A fight whose rocks have just begun to go over from this layout to the other, or stay as they are. */
-function changing(from: AsteroidLayout, to: AsteroidLayout, nth = 0, rules = config): World {
+function changing(from: AsteroidLayout, to: AsteroidLayout, nth = 0, rules = config): Fight {
   const ship = byId('talon_interceptor');
   for (let seed = 1; ; seed++) {
-    const w = new World(
+    const w = new Fight(
       rules,
       seated([ship, ship], {
         reserves: [
@@ -41,11 +41,11 @@ function changing(from: AsteroidLayout, to: AsteroidLayout, nth = 0, rules = con
     if (w.theme.asteroidField.layout === to && nth-- === 0) return w;
   }
 }
-const play = (w: World, seconds: number) => {
+const play = (w: Fight, seconds: number) => {
   for (let t = 0; t < seconds; t += w.dt) w.step();
 };
 /** How many rocks break up on the body in so many seconds. */
-function fallen(w: World, seconds: number): number {
+function fallen(w: Fight, seconds: number): number {
   let count = 0;
   for (let t = 0; t < seconds; t += w.dt) {
     w.drainEvents();
@@ -56,30 +56,30 @@ function fallen(w: World, seconds: number): number {
   }
   return count;
 }
-const fromBody = (w: World, a: Asteroid) => w.arena.distance(w.centralBody, a);
+const fromBody = (w: Fight, a: Asteroid) => w.arena.distance(w.centralBody, a);
 const velocityOf = ({ vx, vy }: Asteroid) => ({ vx, vy });
 /** The share of the rocks for which this is so. */
-const share = (w: World, so: (a: Asteroid) => boolean) => w.asteroids.filter(so).length / w.asteroids.length;
+const share = (w: Fight, so: (a: Asteroid) => boolean) => w.asteroids.filter(so).length / w.asteroids.length;
 /** Leaves only this rock, and the body changes no further. */
-function alone(w: World, rock: Asteroid) {
+function alone(w: Fight, rock: Asteroid) {
   w.asteroids = [rock];
   w.bodyChange = null;
 }
-function headingOf(w: World) {
+function headingOf(w: Fight) {
   const f = w.theme.asteroidField;
   assert.equal(f.layout, 'shower');
   return f.layout === 'shower' ? f.heading : assert.fail();
 }
 /** How fast a rock goes round the body: above 0 counter-clockwise. */
-const round = (w: World, a: Asteroid) =>
+const round = (w: Fight, a: Asteroid) =>
   (w.arena.dx(w.centralBody, a) * a.vy - w.arena.dy(w.centralBody, a) * a.vx) / fromBody(w, a);
 /** How many more rocks go round the body counter-clockwise than the other way. */
-const netTurn = (w: World) => w.asteroids.reduce((sum, a) => sum + Math.sign(round(w, a)), 0);
-const turnOf = (w: World) => {
+const netTurn = (w: Fight) => w.asteroids.reduce((sum, a) => sum + Math.sign(round(w, a)), 0);
+const turnOf = (w: Fight) => {
   const f = w.theme.asteroidField;
   return f.layout === 'belt' ? f.turn : assert.fail();
 };
-function radiusOf(w: World) {
+function radiusOf(w: Fight) {
   const f = w.theme.asteroidField;
   return f.layout === 'belt' ? f.radius : assert.fail();
 }
@@ -120,7 +120,7 @@ test('the change spreads out from the body: a rock flies on as it was until it g
 });
 
 /** The most that the rock was accelerated in any of this many steps, over what the body's pull did. */
-function hardestSteer(w: World, a: Asteroid, steps: number): number {
+function hardestSteer(w: Fight, a: Asteroid, steps: number): number {
   let most = 0;
   for (let i = 0; i < steps; i++) {
     const { vx, vy } = a,
@@ -142,7 +142,7 @@ test('no rock is steered harder than the rules say', () => {
 });
 
 /** Puts the rock `d` upwind of the body, in orbit across the wind of the coming shower: how fast it flies. */
-function orbitUpwind(w: World, a: Asteroid, d: number): number {
+function orbitUpwind(w: Fight, a: Asteroid, d: number): number {
   const heading = headingOf(w),
     v = Math.sqrt(w.GM / d);
   const upwind = w.arena.bearing({ x: 0, y: 0 }, { x: -Math.cos(heading), y: -Math.sin(heading) });
@@ -206,7 +206,7 @@ test('a world saved while its rocks go over goes on as the one it was saved from
 });
 
 /** Puts the rock past the body already, flying the shower's way at this speed, with nothing that pulls at it. */
-function flyingTheNewWay(w: World, a: Asteroid, speed: number) {
+function flyingTheNewWay(w: Fight, a: Asteroid, speed: number) {
   const heading = headingOf(w);
   alone(w, a);
   w.GM = 0;
@@ -215,7 +215,7 @@ function flyingTheNewWay(w: World, a: Asteroid, speed: number) {
   a.vy = Math.sin(heading) * speed;
 }
 /** Only steers the rock, until that lets it go. */
-function steerUntilLetGo(w: World, a: Asteroid) {
+function steerUntilLetGo(w: Fight, a: Asteroid) {
   for (let t = 0; a.bending; t += w.dt) {
     assert.ok(t < 20, 'it is never let go');
     bendRocks(w);
@@ -284,7 +284,7 @@ test('a rock that a claw has caught is steered no more, so that it flies where i
 });
 
 /** A belt going over to a shower while the body gets more than half as heavy again. */
-function changingToMuchHeavier(nth = 0): World {
+function changingToMuchHeavier(nth = 0): Fight {
   const w = changing('belt', 'shower', nth),
     { from, to } = w.bodyChange!;
   return to.mass > from.mass * 1.5 ? w : changingToMuchHeavier(nth + 1);
@@ -303,8 +303,8 @@ test('a rock that only passes the body is not sped up as its pull grows', () => 
 });
 
 /** This many fights whose belt was about to become a shower when another ship was lost, and so stays a belt. */
-function keptBelts(count: number): World[] {
-  const kept: World[] = [];
+function keptBelts(count: number): Fight[] {
+  const kept: Fight[] = [];
   for (let nth = 0; kept.length < count; nth++) {
     const w = changing('belt', 'shower', nth);
     play(w, 4);

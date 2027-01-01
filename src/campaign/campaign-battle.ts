@@ -47,7 +47,7 @@ import {
 } from './campaign.ts';
 import type { Minefield } from '../sim/mines.ts';
 import type { PlatformGuard } from '../sim/platforms.ts';
-import type { Ship, World } from '../sim/sim.ts';
+import type { Ship, World } from '../sim/world.ts';
 import { skillAbove } from '../config/skill.ts';
 import type { ArkHelp } from '../fight-setup/ark-help.ts';
 import { workingOf } from './ark-mods.ts';

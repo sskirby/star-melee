@@ -4,9 +4,9 @@ import assert from 'node:assert/strict';
 import { campaignRules } from '../../../src/config/campaign-rules.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { hashWorld } from '../../../src/sim/netstate.ts';
-import { World } from '../../../src/sim/sim.ts';
+import { Fight } from '../../../src/sim/fight.ts';
 import { damageTransport, underWay } from '../../../src/sim/convoy.ts';
-import { together } from '../../../src/sim/damage.ts';
+import { together } from '../../../src/sim/turns.ts';
 import { structures } from '../../../src/sim/platforms.ts';
 import { goOff } from '../../../src/sim/projectiles.ts';
 import { byId, crewLost, eventsOf, put, run, seated, unhurt, until, useAgain, weightless } from './arena.ts';
@@ -21,15 +21,15 @@ const loaded = loadConfig(readJson),
   campaign = campaignRules(loaded);
 const B = byId('chrome_raider'),
   spec = campaign.convoys;
-const stop = (w: World) => damageTransport(w, w.transports[0], 1e6);
+const stop = (w: Fight) => damageTransport(w, w.transports[0], 1e6);
 /** The first transport is about to get away. */
-const atExit = (w: World) => {
+const atExit = (w: Fight) => {
   w.transports[0].gone = w.convoys[0].length;
 };
 const summonSlot = (cfg: ShipConfig) => (cfg.primary?.type === 'summon' ? 'primary' : 'secondary');
 /** The side of each gate that has been heard since the last time. */
-const gatesHeard = (w: World) => w.drainEvents().flatMap((e) => (e.type === 'gate' ? [w.sides[e.player]] : []));
-const transportsFor = (w: World, s: Ship) => w.hostileTargets(s).filter((t) => t.kind === 'transport').length;
+const gatesHeard = (w: Fight) => w.drainEvents().flatMap((e) => (e.type === 'gate' ? [w.sides[e.player]] : []));
+const transportsFor = (w: Fight, s: Ship) => w.hostileTargets(s).filter((t) => t.kind === 'transport').length;
 
 /** A convoy of three that nobody stops, flown until the first one is away: when each came in, and where the first one was. */
 function crossing(seed: number) {
@@ -116,7 +116,7 @@ test('the last one stopped with nobody left to have it ends nothing by itself', 
 });
 
 /** A transport has just come in, and what was heard as it did has been heard. */
-function justIn(): World {
+function justIn(): Fight {
   const w = battle(2, { spec: { ...spec, first: 0 } });
   w.drainEvents();
   run(w, w.dt);
@@ -143,8 +143,8 @@ test('claws, light walls, drones and gates know a transport as they do a platfor
 });
 
 /** A transport of side 1 that has come in and all but stands still, and a ship of each side. */
-function standing(fleet: ShipConfig[], hp: number): World {
-  return new World(weightless, seated(fleet, { sides: [0, 1] }), {
+function standing(fleet: ShipConfig[], hp: number): Fight {
+  return new Fight(weightless, seated(fleet, { sides: [0, 1] }), {
     seed: 1,
     convoy: { side: 1, count: 1, spec: { ...spec, first: 0, speed: 1, hp } },
   });
@@ -178,7 +178,7 @@ test("a swarmer doesn't go off on a transport of its own side", () => {
 });
 
 /** The world's fingerprint with this number of a thing one higher. */
-function hashWith(w: World, thing: object, field: string): number | string {
+function hashWith(w: Fight, thing: object, field: string): number | string {
   const o = thing as Record<string, number>,
     was = o[field];
   o[field] = was + 1;
@@ -234,7 +234,7 @@ test("homing shots go for the nearest of the enemy's ships and transports", () =
 });
 
 /** The escort of a convoy was beaten after a second, and there has been time for the fight to end. */
-function unescorted(): World {
+function unescorted(): Fight {
   const w = battle();
   run(w, 1);
   beat(w, 2);
@@ -259,7 +259,7 @@ test('without an escort it is over once no transport is under way', () => {
 });
 
 /** Both transports of a convoy have come and gone, the first of them stopped or not. */
-function convoyGone(stopped: boolean): World {
+function convoyGone(stopped: boolean): Fight {
   const w = firstIn(2);
   if (stopped) stop(w);
   until(w, () => w.held, 120);

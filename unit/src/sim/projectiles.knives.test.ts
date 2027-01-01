@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { ability, near } from '../../support/helpers.ts';
 import { weightless, byId, duel, run, withAbility, crewLost, useAgain } from './arena.ts';
 import { newestShot } from './projectiles.set-up.ts';
-import type { World } from '../../../src/sim/sim.ts';
+import type { Fight } from '../../../src/sim/fight.ts';
 import type { Asteroid, Projectile, Ship } from '../../../src/sim/entities.ts';
 import type { ProjectileAbility, Slot } from '../../../src/config/types.ts';
 import { subvertShot } from '../../../src/sim/abilities.ts';
@@ -47,7 +47,7 @@ test('knife missiles strike when an enemy comes close', () => {
 });
 
 /** The gaps between neighbouring knives round the ship, in degrees. */
-const knifeGaps = (w: World) => {
+const knifeGaps = (w: Fight) => {
   const at = w.projectiles
     .filter((p) => p.alive && !p.launched)
     .map((p) => (toDegrees(p.theta) + 360) % 360)
@@ -60,7 +60,7 @@ const evenlySpaced = (gaps: number[], places: number) => {
 };
 
 /** Holds the key down long enough to fill every place round the ship, with energy to spare. */
-const keepThrowing = (w: World, s: Ship) => {
+const keepThrowing = (w: Fight, s: Ship) => {
   for (let i = 0; i < 1.5 / w.dt; i++) {
     s.energy = s.cfg.energy.max;
     w.step([{ primary: true }]);
@@ -173,7 +173,7 @@ for (const [what, orbit] of Object.entries(OWN_CIRCLES)) {
 }
 
 /** The place round the ship that a knife takes, thrown after `setUp`. */
-const nextPlace = (setUp: (w: World) => void = () => {}) => {
+const nextPlace = (setUp: (w: Fight) => void = () => {}) => {
   const { w, s, t } = duel('polite_disagreement', 'polite_disagreement', { rules: weightless });
   t.x = 2000;
   setUp(w);
@@ -219,7 +219,7 @@ test('with no maxActive there are six places for knife missiles', () => {
 });
 
 /** Checks that the knife is still there with this long left of its time, and gone just after it. */
-const lastsFor = (w: World, knife: Projectile, seconds: number) => {
+const lastsFor = (w: Fight, knife: Projectile, seconds: number) => {
   run(w, seconds - 0.1);
   assert.ok(knife.alive);
   run(w, 0.2);
@@ -291,7 +291,7 @@ test('a knife missile with no lifetime has none again once an effector turns it 
 });
 
 /** Puts a rock, or a missile or a mine of the enemy's that can be shot down, where the knife is. */
-function putInWay(w: World, enemy: Ship, knife: Projectile, what: 'rock' | 'missile' | 'mine'): Asteroid | Projectile {
+function putInWay(w: Fight, enemy: Ship, knife: Projectile, what: 'rock' | 'missile' | 'mine'): Asteroid | Projectile {
   const at = { x: knife.x, y: knife.y, vx: 0, vy: 0 };
   if (what === 'rock') return w.spawnAsteroid({ ...at, r: 34 });
   const ab = {
