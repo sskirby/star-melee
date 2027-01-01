@@ -2,7 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fightHeadline, holdText } from '../../../src/campaign/fight-words.ts';
-import { fight } from '../sim/missions/tug.set-up.ts';
+import { run } from '../sim/arena.ts';
+import { beside, fight } from '../sim/missions/tug.set-up.ts';
 import { atWreck, theyTowed } from './tug.set-up.ts';
 import { LOST, WON } from './fight-result.set-up.ts';
 
@@ -27,4 +28,11 @@ test('over a wreck that nobody has, the player reads to fly there', () => {
 
 test('over a wreck that is falling, the player reads to hook it in time', () => {
   assert.equal(holdText(fight({ falls: true })), 'Hook the ship before it falls');
+});
+
+test('while a friend tows the wreck, the player reads to cover them', () => {
+  const w = fight();
+  beside(w, w.ships[1]);
+  run(w, 0.1);
+  assert.equal(holdText(w, [0]), 'Your side tows it: cover them');
 });

@@ -996,19 +996,22 @@ const shipName = (c: Campaign, id: string): string => c.ships.find((s) => s.id =
 /** A ship within a sentence, with its ace's name if it has one. */
 const theShip = (ace: string | undefined, kind: string): string => `${ace ? `${ace}, the ` : 'the '}${kind}`;
 
-/** What can be done for a quest where the ark is. */
-const questActions = (c: Campaign, q: QuestState): MapAction[] =>
-  kindsOf(stepOf(c, q)).flatMap((kind) => STEP_ACTIONS[kind](c, q));
+/** What can be done for a quest where the ark is. (A tweak may have given its step a second kind since it was taken on: only the first of STEP_ACTIONS counts then.) */
+function questActions(c: Campaign, q: QuestState): MapAction[] {
+  const kinds = kindsOf(stepOf(c, q)),
+    kind = (Object.keys(STEP_ACTIONS) as StepKind[]).find((one) => kinds.includes(one));
+  return kind ? STEP_ACTIONS[kind](c, q) : [];
+}
 
 /** ...in each kind of step. None in those that are done by going somewhere, or by waiting. */
 const STEP_ACTIONS: Readonly<Record<StepKind, (c: Campaign, q: QuestState) => MapAction[]>> = {
-  go: () => [],
-  track: () => [],
-  hold: () => [],
   fight: fightActions,
   give: giveActions,
   lend: lendActions,
   choose: endingActions,
+  go: () => [],
+  track: () => [],
+  hold: () => [],
 };
 
 /** To fight for a quest, and to walk away from its rounds. */
