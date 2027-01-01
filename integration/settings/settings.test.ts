@@ -665,6 +665,10 @@ test('the settings over the menu lead to the model gallery', async () => {
   assert.ok(galleryLink(await settingsOverMenu()));
 });
 
+test('the way to the model gallery has a section of its own, apart from what is said of the settings', async () => {
+  (await settingsOverMenu()).assertSays('settings', 'every player has their own.', 'Model gallery', 'Open the gallery');
+});
+
 test('the settings over a paused fight do not lead to the model gallery, which would end it', async () => {
   const p = await paused();
   p.game.openSidePage('settings');
