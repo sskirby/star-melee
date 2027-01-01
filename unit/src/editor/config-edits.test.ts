@@ -3,10 +3,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
-import { ConfigEdits, SHIP_LIST, type ListedFile } from '../../../src/editor/config-edits.ts';
+import { ConfigEdits, type ListedFile } from '../../../src/editor/config-edits.ts';
 import { loadConfig } from '../../../src/config/config.ts';
 import { CONFIG_VERSION } from '../../../src/config/migrations.ts';
-import { TWEAKS_KEY, TweakStore, exportTweaks, tweakedReadJson } from '../../../src/config/tweaks.ts';
+import { SHIP_LIST, TWEAKS_KEY, TweakStore, exportTweaks, tweakedReadJson } from '../../../src/config/tweaks.ts';
 import type { Config, Json, TweakFiles } from '../../../src/config/types.ts';
 import { readJson, memoryStorage } from '../../support/helpers.ts';
 import { assertSays } from '../../support/says.ts';
@@ -272,19 +272,114 @@ test('an editor that opens again has the file as it is saved, not the edits it c
   assert.equal(tab.text, before);
 });
 
-test('an import and a reset both drop the edits made before them', async () => {
-  const b = new Browser(),
-    tab = b.edit(TALON);
+test('a reset drops the edits made before it', () => {
+  const tab = new Browser({ [TALON]: { crew: 31 } }).edit(TALON);
   tab.edits.live = true;
-  tab.crew(30);
-  await tab.import(exported({ [TALON]: { crew: 31 } }));
-  assert.ok(tab.said.startsWith('Imported'), tab.said);
-  assert.ok(tab.text.includes('"crew": 31'), tab.text);
   tab.crew(32);
   tab.edits.reset();
   assert.ok(tab.said.startsWith('All tweaks removed'), tab.said);
   assert.ok(tab.text.includes('"crew": 12'), tab.text);
   assert.equal(tab.edits.drafts.size, 0);
+});
+
+test("an import adds a friend's ship to the player's own", async () => {
+  const b = new Browser(),
+    tab = b.edit(TALON);
+  tab.edits.copyShip('mine');
+  tab.save();
+  await tab.import(ownShip('theirs', 20));
+  assert.equal(tab.said, 'Imported. Reloading...');
+  assert.equal(ship(b.config(), 'mine')?.crew, 12);
+  assert.equal(ship(b.config(), 'theirs')?.crew, 20);
+});
+
+test('an import is refused while there are edits that are not saved, which stay', async () => {
+  const b = new Browser(),
+    tab = b.edit(TALON);
+  tab.crew(30);
+  await tab.import(exported({ [TEAMS]: { budgetStep: 10 } }));
+  assertSaid(tab, 'Not imported', 'not saved yet. Save & reload, then import it again');
+  assert.ok(tab.text.includes('"crew": 30'), tab.text);
+  assert.equal(b.tweaks(), null);
+});
+
+test('what is saved in another tab meanwhile is still there after an import', async () => {
+  const b = new Browser(),
+    tab = b.edit(TALON);
+  b.put({ [TALON]: { crew: 30 } });
+  await tab.import(exported({ [TEAMS]: { budgetStep: 10 } }));
+  assert.deepEqual(b.tweaks(), { [TALON]: { crew: 30 }, [TEAMS]: { budgetStep: 10 } });
+});
+
+/** The export of a friend who made this ship, a Talon with this crew, and nothing else. */
+function ownShip(id: string, crew: number): string {
+  return exported({
+    [`config/ships/${id}.json`]: { ...shipped(TALON), id, crew },
+    [SHIP_LIST]: { ships: { added: [id] } },
+  });
+}
+
+/** The player has a Talon with a crew of 30, and picked a friend's file with one of 31 and another budget step. */
+async function clashing() {
+  const b = new Browser({ [TALON]: { crew: 30 } }),
+    tab = b.edit(TALON);
+  await tab.import(exported({ [TALON]: { crew: 31 }, [TEAMS]: { budgetStep: 10 } }));
+  return { b, tab };
+}
+
+test('an import that changes what the player changed too asks whose counts, and saves nothing yet', async () => {
+  const { b, tab } = await clashing();
+  assertSaid(tab, 'Not imported yet', 'talon_interceptor, crew: yours 30, theirs 31', 'Whose should count?');
+  assert.equal(tab.edits.said.offer, 'pickSide');
+  assert.deepEqual(b.tweaks(), { [TALON]: { crew: 30 } });
+  assert.equal(tab.reloads, 0);
+});
+
+test("keeping one's own in a clash still adds the rest of the file", async () => {
+  const { b, tab } = await clashing();
+  tab.edits.settle('mine');
+  assert.equal(tab.said, 'Imported. Reloading...');
+  assert.deepEqual(b.tweaks(), { [TALON]: { crew: 30 }, [TEAMS]: { budgetStep: 10 } });
+});
+
+test("taking the friend's in a clash changes what both had changed", async () => {
+  const { b, tab } = await clashing();
+  tab.edits.settle('theirs');
+  assert.deepEqual(b.tweaks(), { [TALON]: { crew: 31 }, [TEAMS]: { budgetStep: 10 } });
+});
+
+test('a ship of the same id as one of the player is asked about as a whole', async () => {
+  const tab = new Browser(JSON.parse(ownShip('mine', 20)).files).edit(TALON);
+  await tab.import(ownShip('mine', 25));
+  assertSaid(tab, 'You and this file both changed:\nmine: two different versions\nWhose');
+});
+
+test('a save before the clash is settled asks again, and does not lose the import', async () => {
+  const { tab } = await clashing();
+  tab.save();
+  assertSaid(tab, 'Whose should count?');
+  assert.equal(tab.reloads, 0);
+});
+
+test('whatever else the player does in place of settling a clash calls the import off', async () => {
+  const { b, tab } = await clashing();
+  tab.edits.select(TEAMS);
+  tab.edits.settle('theirs');
+  assert.deepEqual(b.tweaks(), { [TALON]: { crew: 30 } });
+});
+
+test('an editor that closes calls off an import that waits for an answer', async () => {
+  const { b, tab } = await clashing();
+  tab.edits.discard();
+  tab.edits.settle('theirs');
+  assert.deepEqual(b.tweaks(), { [TALON]: { crew: 30 } });
+});
+
+test("an import doesn't bring up what was wrong with the player's own tweaks before", async () => {
+  const b = new Browser(MISSPELT),
+    tab = b.edit(TEAMS);
+  await tab.import(exported({ [TEAMS]: { budgetStep: 10 } }));
+  assert.equal(tab.said, 'Imported. Reloading...');
 });
 
 test('saving again before the page has reloaded adds to what was just saved', () => {
@@ -334,7 +429,7 @@ test('a misspelt setting is asked about before it is saved', () => {
   tab.set(MISSPELT[TALON]);
   tab.save();
   assert.ok(tab.said.includes(SAYS_MISSPELT), tab.said);
-  assert.ok(tab.edits.said.offer);
+  assert.equal(tab.edits.said.offer, 'saveAnyway');
   assert.equal(b.tweaks(), null);
 });
 
@@ -380,7 +475,7 @@ function threeMistakes() {
 test('a mistake that the game can live with is asked about before it is saved', () => {
   const { b, tab } = oneMistake();
   assert.ok(tab.said.includes('pause is "Esc", which is not the name of a key (did you mean "Escape"?)'), tab.said);
-  assert.ok(tab.edits.said.offer);
+  assert.equal(tab.edits.said.offer, 'saveAnyway');
   assert.equal(b.tweaks(), null);
 });
 
@@ -462,7 +557,6 @@ test("tweaks that a newer version of the game saved can't be exported here", () 
 test('importing tweaks from an older version says what they lost, before playing with the rest', async () => {
   const b = new Browser(),
     tab = b.edit(TALON);
-  tab.crew(99); // the import takes the place of this too
   // (Version 2 dropped roasts.minSpeed.)
   await tab.import(exported({ 'config/game.json': { roasts: { minSpeed: 5 } }, [TALON]: { crew: 30 } }, 1));
   assert.ok(tab.said.startsWith('Imported. These were made for an older config format: '), tab.said);
@@ -502,7 +596,7 @@ test('what is typed while an import is being read is kept, and the import is not
   const { b, tab, read } = importing();
   tab.mass(9.5);
   await read();
-  assertSaid(tab, 'Not imported', 'Import it again');
+  assertSaid(tab, 'Not imported', 'import it again');
   assert.ok(tab.text.includes('"mass": 9.5'), tab.text);
   assert.deepEqual([b.tweaks(), tab.reloads], [null, 0]);
 });

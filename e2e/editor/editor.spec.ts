@@ -260,6 +260,15 @@ test('export, then import into a fresh browser', async ({ page, browser }) => {
   await other.context().close();
 });
 
+test('an import that clashes asks whose tweaks count, and the button plays with both', async ({ page }) => {
+  await openGame(page, { tweaks: { [TALON]: { crew: 30 } } });
+  await openEditor(page);
+  await importFile(page, tweaksFile({ [TALON]: { crew: 31, mass: 9 } }));
+  await expect(page.locator('#tweaks .status')).toHaveText(/Talon Interceptor, crew: yours 30, theirs 31/);
+  await reloadBy(page, () => page.getByRole('button', { name: 'Take theirs' }).click());
+  expect(await savedTweaks(page)).toEqual({ [TALON]: { crew: 31, mass: 9 } });
+});
+
 test('a tweak that breaks startup offers a way out', async ({ page }) => {
   await openGame(page, { tweaks: { [TALON]: { primary: { type: 'bogus' } } }, wait: false });
   await expect(page.locator('#fatal')).toBeVisible();
