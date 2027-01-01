@@ -27,12 +27,6 @@ export function roleOf(me: number): Role {
   return me === SPECTATOR ? 'spectator' : 'guest';
 }
 
-/** The id of another browser's release, as it says: the commit it was built from. Whatever else it sends is not kept. */
-const releaseId = (theirs: unknown): string => {
-  const id = (theirs as Partial<Release> | null | undefined)?.id;
-  return typeof id === 'string' && /^([0-9a-f]{40}|dev)$/.test(id) ? id : 'unknown';
-};
-
 export class OnlineLog {
   /** The room we are in, if we know its id. */
   room: string | null = null;
@@ -115,3 +109,9 @@ export class OnlineLog {
     );
   }
 }
+
+/** The id of another browser's release, as it says: the commit it was built from. Whatever else it sends is not kept. */
+const releaseId = (theirs: unknown): string => {
+  const id = (theirs as Partial<Release> | null | undefined)?.id;
+  return typeof id === 'string' && /^([0-9a-f]{40}|dev)$/.test(id) ? id : 'unknown';
+};

@@ -117,10 +117,6 @@ function questOf(c: Campaign, cause: Cause): QuestState | null {
   return typeof cause === 'object' && 'quest' in cause ? questsOf(c).find((q) => q.id === cause.quest)! : null;
 }
 
-/** What the config says of those who guard this option. */
-const guardsAt = (c: Campaign, { place, option }: Pick<FoughtAt, 'place' | 'option'>): PlaceGuards =>
-  c.kindOf(place).options[option].guards!;
-
 /** Whoever guards an option of a place now guards those with the same guards too. */
 export function shareGuards(c: Campaign, place: Place, option: number): void {
   const { options } = c.kindOf(place),
@@ -149,27 +145,6 @@ export function foeName(c: Campaign): string | true {
   if (!at) return true;
   if (at.place.after || captainFought(c, at) || c.isTrial(at.place, at.option)) return at.place.name;
   return c.kindOf(at.place).insteadOf === undefined ? true : SCAVENGERS;
-}
-
-/** What the ark can do in a fight, if it has the mods for anything. */
-function helpOf(c: Campaign, theirs: readonly FittedShip[]): ArkHelp | undefined {
-  // (Codes are for nobody where there is no enemy but the flagship.)
-  const all = workingOf(c)
-      .flatMap((m) => m.help ?? [])
-      .filter((h) => h.kind !== 'turncoat' || theirs.some((s) => !s.flagship)),
-    { volley } = c.rules.help,
-    calls: ArkHelp['calls'] = {};
-  for (const { kind, calls: n } of all) calls[kind] = (calls[kind] ?? 0) + n;
-  const damage = all.reduce((n, h) => n * (h.kind === 'volley' ? (h.damage ?? 1) : 1), volley.damage);
-  return all.length
-    ? {
-        ...c.rules.help,
-        volley: { ...volley, damage },
-        calls,
-        ...(all.some((h) => h.forLosses) ? { avenges: true } : {}),
-        ...(all.some((h) => h.energy) ? { energy: true } : {}),
-      }
-    : undefined;
 }
 
 /** The part of their crew that the first ships of a place start with, as the ark comes upon them. Undefined if they know that it is about, or it has nothing for that. */
@@ -208,23 +183,6 @@ interface Subject {
   protects: boolean;
 }
 
-function subjectOf(c: Campaign, cause: Cause): Subject {
-  const at = foughtAt(c, cause),
-    quest = questOf(c, cause),
-    guards: Subject['guards'] = at
-      ? guardsAt(c, at)
-      : { ...(quest ? guardsNow(c, quest) : c.rules.flagship.escorts), convoy: undefined, multiply: undefined };
-  const lasts = guards.holdOut && !guards.convoy ? guards.holdOut : null;
-  return {
-    at,
-    quest,
-    guards,
-    alone: quest ? !!stepOf(c, quest).fight!.fly : !!at && c.isDuel(at.place, at.option),
-    lasts,
-    protects: !!guards.ward && !!lasts?.toTheEnd && !!quest,
-  };
-}
-
 /** The fight that is on, as it starts: the same however often it is asked for, so a page that is loaded again can't change it. */
 export function planFight(c: Campaign): CampaignFight | null {
   const { fight, seed, fights } = c.state;
@@ -249,6 +207,48 @@ export function planFight(c: Campaign): CampaignFight | null {
     ...specialRules(c, subject, ambushed),
     ...(help ? { help } : {}),
   };
+}
+
+function subjectOf(c: Campaign, cause: Cause): Subject {
+  const at = foughtAt(c, cause),
+    quest = questOf(c, cause),
+    guards: Subject['guards'] = at
+      ? guardsAt(c, at)
+      : { ...(quest ? guardsNow(c, quest) : c.rules.flagship.escorts), convoy: undefined, multiply: undefined };
+  const lasts = guards.holdOut && !guards.convoy ? guards.holdOut : null;
+  return {
+    at,
+    quest,
+    guards,
+    alone: quest ? !!stepOf(c, quest).fight!.fly : !!at && c.isDuel(at.place, at.option),
+    lasts,
+    protects: !!guards.ward && !!lasts?.toTheEnd && !!quest,
+  };
+}
+
+/** What the config says of those who guard this option. */
+const guardsAt = (c: Campaign, { place, option }: Pick<FoughtAt, 'place' | 'option'>): PlaceGuards =>
+  c.kindOf(place).options[option].guards!;
+
+/** What the ark can do in a fight, if it has the mods for anything. */
+function helpOf(c: Campaign, theirs: readonly FittedShip[]): ArkHelp | undefined {
+  // (Codes are for nobody where there is no enemy but the flagship.)
+  const all = workingOf(c)
+      .flatMap((m) => m.help ?? [])
+      .filter((h) => h.kind !== 'turncoat' || theirs.some((s) => !s.flagship)),
+    { volley } = c.rules.help,
+    calls: ArkHelp['calls'] = {};
+  for (const { kind, calls: n } of all) calls[kind] = (calls[kind] ?? 0) + n;
+  const damage = all.reduce((n, h) => n * (h.kind === 'volley' ? (h.damage ?? 1) : 1), volley.damage);
+  return all.length
+    ? {
+        ...c.rules.help,
+        volley: { ...volley, damage },
+        calls,
+        ...(all.some((h) => h.forLosses) ? { avenges: true } : {}),
+        ...(all.some((h) => h.energy) ? { energy: true } : {}),
+      }
+    : undefined;
 }
 
 /** What the terrain and an odd rule make of the arena, on top of what the fight itself asks for. */

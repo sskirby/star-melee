@@ -23,15 +23,6 @@ export interface DayList {
 /** How long to wait before asking for today's run again, by how often it failed: a menu may stay open for days. */
 const RETRY_MS = [10_000, 60_000, 300_000, 600_000];
 
-/** Has it all that a day's run is made of? */
-const isDayRun = (run: Partial<DayRun>): boolean =>
-  whole(run.day) &&
-  whole(run.seed) &&
-  typeof run.ship === 'string' &&
-  areIds(run.opponents) &&
-  run.opponents.length > 0 &&
-  (run.partner === undefined || typeof run.partner === 'string');
-
 /** The service's answer, checked. Throws if it makes no sense. */
 export function readDay(answer: unknown, two = false): DayList & { today: number; left: number } {
   const { today, left, run } = (answer ?? {}) as { today?: unknown; left?: unknown; run?: Partial<DayRun> | null };
@@ -41,6 +32,15 @@ export function readDay(answer: unknown, two = false): DayList & { today: number
   if (two && run && !run.partner) throw new ServiceTrouble('No run for two');
   return { today, left, run: run as DayRun | null, runs: shownRuns(answer) };
 }
+
+/** Has it all that a day's run is made of? */
+const isDayRun = (run: Partial<DayRun>): boolean =>
+  whole(run.day) &&
+  whole(run.seed) &&
+  typeof run.ship === 'string' &&
+  areIds(run.opponents) &&
+  run.opponents.length > 0 &&
+  (run.partner === undefined || typeof run.partner === 'string');
 
 export class Daily {
   /** The day it is, as far as the service has said. */

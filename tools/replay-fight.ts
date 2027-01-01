@@ -64,6 +64,26 @@ function ask(url: string): unknown {
 /** Text of a report's as it may be printed: with nothing in it that a terminal obeys. */
 export const harmless = (words: string): string => words.replace(/[^\P{C}\n]|[\p{Zl}\p{Zp}]/gu, ' ');
 
+/** What to print of a fight that was played again: ids of `ships`, the game's own, as they are, and any other in quotes. */
+export function wordsOf(
+  { world, steps, of, failed, strayed, hash }: PlayedAgain,
+  differs?: Difference,
+  ships: Rules['ships'] = [],
+): string {
+  const at = (step: number) => `step ${step} (${(step * world.dt).toFixed(2)} s)`,
+    lines: string[] = [];
+  if (failed === undefined) lines.push(`All ${of} steps play without an error.`);
+  else lines.push(`It fails after ${at(steps)}, of ${of} that were recorded:`, wordsOfError(failed));
+  if (strayed !== null)
+    lines.push(`From ${at(strayed)} on it is another fight: a computer pilot flies otherwise than it did there.`);
+  if (differs)
+    lines.push(
+      `The worlds were found to differ after ${at(differs.step)}. Here it is then ${whoWentWrong(hash, differs)}.`,
+    );
+  lines.push('The ships at the end:', ...world.ships.map((s, i) => `  ${i + 1}. ${shipLine(s, ships)}`));
+  return lines.join('\n');
+}
+
 /** An error's message, which can quote the report, and where in our code it was thrown. */
 function wordsOfError(err: unknown): string {
   if (!(err instanceof Error)) return quoted(err);
@@ -88,26 +108,6 @@ function shipLine(s: PlayedAgain['world']['ships'][number], ships: Rules['ships'
     ? `crew ${Number(s.crew)}, energy ${Number(s.energy).toFixed(1)}, at ${Math.round(s.x)}, ${Math.round(s.y)}`
     : 'destroyed';
   return `${name}, side ${Number(s.side)}: ${state}`;
-}
-
-/** What to print of a fight that was played again: ids of `ships`, the game's own, as they are, and any other in quotes. */
-export function wordsOf(
-  { world, steps, of, failed, strayed, hash }: PlayedAgain,
-  differs?: Difference,
-  ships: Rules['ships'] = [],
-): string {
-  const at = (step: number) => `step ${step} (${(step * world.dt).toFixed(2)} s)`,
-    lines: string[] = [];
-  if (failed === undefined) lines.push(`All ${of} steps play without an error.`);
-  else lines.push(`It fails after ${at(steps)}, of ${of} that were recorded:`, wordsOfError(failed));
-  if (strayed !== null)
-    lines.push(`From ${at(strayed)} on it is another fight: a computer pilot flies otherwise than it did there.`);
-  if (differs)
-    lines.push(
-      `The worlds were found to differ after ${at(differs.step)}. Here it is then ${whoWentWrong(hash, differs)}.`,
-    );
-  lines.push('The ships at the end:', ...world.ships.map((s, i) => `  ${i + 1}. ${shipLine(s, ships)}`));
-  return lines.join('\n');
 }
 
 /** Play it by the rules in this folder, and say how it went. */

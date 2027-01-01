@@ -16,9 +16,6 @@ export interface Rows {
   height: number;
 }
 
-/** The size of names' letters in places this wide. */
-const fontFor = (width: number): number => clamp(width / 11, 7, 15);
-
 /** Room for `count` models, as large as they can be in this many pixels. `named`: with names under them. What is left over in the last row is at both its ends. */
 export function rowsFor(count: number, width: number, height: number, named: boolean): Rows {
   const into = (cols: number): Omit<Rows, 'spots'> => {
@@ -40,3 +37,6 @@ export function rowsFor(count: number, width: number, height: number, named: boo
     });
   return { ...best, spots };
 }
+
+/** The size of names' letters in places this wide. */
+const fontFor = (width: number): number => clamp(width / 11, 7, 15);

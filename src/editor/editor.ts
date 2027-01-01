@@ -17,81 +17,17 @@ import { ConfigText, MARK_KINDS, type Mark, type MarkKind } from './config-text.
 import type { Hunk } from './linediff.ts';
 import type { Json } from '../config/types.ts';
 
-/** An element the editor built itself, so it is always there. */
-const $ = <T extends HTMLElement = HTMLElement>(root: ParentNode, sel: string): T => root.querySelector(sel) as T;
-
-/** How many values a merge patch changes (each leaf counts once). */
-function countChanges(patch: Json): number {
-  if (!isObject(patch)) return 1;
-  return Object.values(patch).reduce((n: number, v) => n + countChanges(v), 0);
-}
-
 /** Keys that do nothing on their own, such as those a screen reader's shortcuts start with. */
 const MODIFIERS = ['Shift', 'Control', 'Alt', 'AltGraph', 'Meta', 'CapsLock'];
 
 /** There Ctrl+F moves the cursor, and Cmd+F searches. */
 const ON_MAC = /Mac/.test(navigator.platform);
 
-/** The page beside the game that shows or plays what a file holds. */
-function previewOf(path: string): { label: string; href: string } | undefined {
-  if (isInShips(path)) return { label: 'Model gallery ↗', href: 'tools/model-gallery.html' };
-  if (path === 'config/sound.json') return { label: 'Sound board ↗', href: 'tools/sound-board.html' };
-}
-
-const tweakedValues = (n: number): string => counted(n, 'tweaked value');
-
-/** The runs of neighbouring numbers among these, from the lowest. */
-function runsOf(numbers: number[]): [start: number, end: number][] {
-  const runs: [start: number, end: number][] = [];
-  for (const i of numbers.sort((a, b) => a - b)) {
-    const last = runs.at(-1);
-    if (last?.[1] === i - 1) last[1] = i;
-    else runs.push([i, i]);
-  }
-  return runs;
-}
-
-const MARK_LABELS = { tweak: 'Changed from the default', unsaved: 'Not saved yet', gone: 'Removed from the default' };
-
-/** A block of the overview ruler, over lines `start` to `end` of a file of `lines`. */
-function rulerBlock(kind: MarkKind, [start, end]: [start: number, end: number], lines: number): string {
-  return `<div class="${kind}" data-line="${start}" style="top:${(start / lines) * 100}%;height:${((end - start + 1) / lines) * 100}%" title="${MARK_LABELS[kind]}: line ${start + 1}${end > start ? `-${end + 1}` : ''}"></div>`;
-}
-
-const isSaveKey = (e: KeyboardEvent): boolean => (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's';
-const isSearchKey = (e: KeyboardEvent): boolean => (e.metaKey || (e.ctrlKey && !ON_MAC)) && e.key.toLowerCase() === 'f';
-
-/** Have the browser save this text as a file. */
-function offerAsFile(name: string, text: string): void {
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-}
-
-/** Put the tooltip just under `el`. It is placed within `panel`. */
-function showUnder(tip: HTMLElement, el: Element, panel: Element): void {
-  const r = el.getBoundingClientRect(),
-    box = panel.getBoundingClientRect();
-  tip.style.left = `${r.left - box.left + 4}px`;
-  tip.style.top = `${r.bottom - box.top + 2}px`;
-  tip.hidden = false;
-}
-
 export interface ConfigEditorOptions extends Omit<ConfigEditsOptions, 'view' | 'reload'> {
   /** The #tweaks overlay. */
   root: HTMLElement;
   /** What is in the editor has changed, or how it stands. */
   onChange?: () => void;
-}
-
-/** Load the page afresh, with the saved tweaks on and no invite to join. */
-function reload(): void {
-  const url = new URL(location.href);
-  url.searchParams.delete('notweaks');
-  url.searchParams.delete('join');
-  location.assign(url.href);
 }
 
 export class ConfigEditor implements EditsView {
@@ -384,4 +320,69 @@ export class ConfigEditor implements EditsView {
     input.value = '';
     if (file) this.edits.import(file);
   }
+}
+
+/** Load the page afresh, with the saved tweaks on and no invite to join. */
+function reload(): void {
+  const url = new URL(location.href);
+  url.searchParams.delete('notweaks');
+  url.searchParams.delete('join');
+  location.assign(url.href);
+}
+
+/** An element the editor built itself, so it is always there. */
+const $ = <T extends HTMLElement = HTMLElement>(root: ParentNode, sel: string): T => root.querySelector(sel) as T;
+
+const isSaveKey = (e: KeyboardEvent): boolean => (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's';
+
+const isSearchKey = (e: KeyboardEvent): boolean => (e.metaKey || (e.ctrlKey && !ON_MAC)) && e.key.toLowerCase() === 'f';
+
+/** How many values a merge patch changes (each leaf counts once). */
+function countChanges(patch: Json): number {
+  if (!isObject(patch)) return 1;
+  return Object.values(patch).reduce((n: number, v) => n + countChanges(v), 0);
+}
+
+const tweakedValues = (n: number): string => counted(n, 'tweaked value');
+
+/** The page beside the game that shows or plays what a file holds. */
+function previewOf(path: string): { label: string; href: string } | undefined {
+  if (isInShips(path)) return { label: 'Model gallery ↗', href: 'tools/model-gallery.html' };
+  if (path === 'config/sound.json') return { label: 'Sound board ↗', href: 'tools/sound-board.html' };
+}
+
+/** The runs of neighbouring numbers among these, from the lowest. */
+function runsOf(numbers: number[]): [start: number, end: number][] {
+  const runs: [start: number, end: number][] = [];
+  for (const i of numbers.sort((a, b) => a - b)) {
+    const last = runs.at(-1);
+    if (last?.[1] === i - 1) last[1] = i;
+    else runs.push([i, i]);
+  }
+  return runs;
+}
+
+const MARK_LABELS = { tweak: 'Changed from the default', unsaved: 'Not saved yet', gone: 'Removed from the default' };
+
+/** A block of the overview ruler, over lines `start` to `end` of a file of `lines`. */
+function rulerBlock(kind: MarkKind, [start, end]: [start: number, end: number], lines: number): string {
+  return `<div class="${kind}" data-line="${start}" style="top:${(start / lines) * 100}%;height:${((end - start + 1) / lines) * 100}%" title="${MARK_LABELS[kind]}: line ${start + 1}${end > start ? `-${end + 1}` : ''}"></div>`;
+}
+
+/** Put the tooltip just under `el`. It is placed within `panel`. */
+function showUnder(tip: HTMLElement, el: Element, panel: Element): void {
+  const r = el.getBoundingClientRect(),
+    box = panel.getBoundingClientRect();
+  tip.style.left = `${r.left - box.left + 4}px`;
+  tip.style.top = `${r.bottom - box.top + 2}px`;
+  tip.hidden = false;
+}
+
+/** Have the browser save this text as a file. */
+function offerAsFile(name: string, text: string): void {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }

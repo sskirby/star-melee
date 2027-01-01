@@ -135,15 +135,6 @@ const hexesWith = (c: Campaign, terrain: string): Hex[] =>
     .flatMap((t) => t.hexes)
     .sort((a, b) => hexDistance(a, c.state.ark) - hexDistance(b, c.state.ark));
 
-/** Is there terrain for each step that needs some? For the first one, the nearest has to be as far as it says: any of it ends the step. */
-const hasTerrain = (c: Campaign, { steps }: CampaignQuest): boolean =>
-  steps.every(({ go }, i) => {
-    if (!go?.terrain) return true;
-    const [nearest] = hexesWith(c, go.terrain),
-      n = nearest && hexDistance(nearest, c.state.ark);
-    return !!nearest && (i > 0 || (n >= go.distance[0] && n <= go.distance[1]));
-  });
-
 /** Is there still a mod to win, a ship to learn, or a blueprint with room for a rare improvement, if that is what a quest gives? */
 const hasPrize = (c: Campaign, card: CampaignQuest): boolean => {
   const given = gifts(card);
@@ -154,37 +145,8 @@ const hasPrize = (c: Campaign, card: CampaignQuest): boolean => {
   );
 };
 
-/** Does this card make sense by itself? If it speaks of a ship it has one, each of its steps is of one kind, and only a fight that one ship flies has rounds. */
-const isWhole = (card: CampaignQuest): boolean =>
-  (card.ship !== undefined || !speaksOfShip(card)) &&
-  card.steps.every(
-    (s) =>
-      [s.go, s.track, s.give, s.fight, s.lend, s.hold, s.choose].filter(Boolean).length === 1 &&
-      (!s.fight?.rounds || s.fight.fly === 'first'),
-  );
-
-/** Is there a ship of the kind that this quest is about, if it is about one: lost by the ark, or new to it? */
-function hasShip(c: Campaign, { ship, score }: CampaignQuest): boolean {
-  if (ship === undefined) return true;
-  if (ship === 'lost') return !!c.state.wrecked?.length;
-  return ship === 'new' ? c.newShips(score).length > 0 : c.newShips().some((s) => s.id === ship);
-}
-/** That ship (id). */
-function drawShip(c: Campaign, { ship, score }: CampaignQuest): string | undefined {
-  if (ship === 'lost') return c.state.wrecked!.at(-1);
-  return ship === 'new' ? c.shuffle(c.newShips(score), QUEST_SEED)[0].id : ship;
-}
-
 /** Does this quest weaken a place? */
 const needsTarget = (card: CampaignQuest): boolean => gifts(card).some((g) => g.weakens);
-
-/** Could this quest be taken on now, as far as what it is about goes? */
-const makesSense = (c: Campaign, card: CampaignQuest): boolean =>
-  isWhole(card) &&
-  hasTerrain(c, card) &&
-  hasShip(c, card) &&
-  (!needsTarget(card) || !!targetOf(c)) &&
-  hasPrize(c, card);
 
 /** The quest that a call the ark has just come to is about: one that nobody has called for yet. Undefined if there is none left. */
 export function drawQuest(c: Campaign): Call | undefined {
@@ -204,6 +166,45 @@ export function drawQuest(c: Campaign): Call | undefined {
     ...(ship ? { ship } : {}),
     ...(target ? { target: { row: target.row, col: target.col } } : {}),
   };
+}
+
+/** Could this quest be taken on now, as far as what it is about goes? */
+const makesSense = (c: Campaign, card: CampaignQuest): boolean =>
+  isWhole(card) &&
+  hasTerrain(c, card) &&
+  hasShip(c, card) &&
+  (!needsTarget(card) || !!targetOf(c)) &&
+  hasPrize(c, card);
+
+/** Does this card make sense by itself? If it speaks of a ship it has one, each of its steps is of one kind, and only a fight that one ship flies has rounds. */
+const isWhole = (card: CampaignQuest): boolean =>
+  (card.ship !== undefined || !speaksOfShip(card)) &&
+  card.steps.every(
+    (s) =>
+      [s.go, s.track, s.give, s.fight, s.lend, s.hold, s.choose].filter(Boolean).length === 1 &&
+      (!s.fight?.rounds || s.fight.fly === 'first'),
+  );
+
+/** Is there terrain for each step that needs some? For the first one, the nearest has to be as far as it says: any of it ends the step. */
+const hasTerrain = (c: Campaign, { steps }: CampaignQuest): boolean =>
+  steps.every(({ go }, i) => {
+    if (!go?.terrain) return true;
+    const [nearest] = hexesWith(c, go.terrain),
+      n = nearest && hexDistance(nearest, c.state.ark);
+    return !!nearest && (i > 0 || (n >= go.distance[0] && n <= go.distance[1]));
+  });
+
+/** Is there a ship of the kind that this quest is about, if it is about one: lost by the ark, or new to it? */
+function hasShip(c: Campaign, { ship, score }: CampaignQuest): boolean {
+  if (ship === undefined) return true;
+  if (ship === 'lost') return !!c.state.wrecked?.length;
+  return ship === 'new' ? c.newShips(score).length > 0 : c.newShips().some((s) => s.id === ship);
+}
+
+/** That ship (id). */
+function drawShip(c: Campaign, { ship, score }: CampaignQuest): string | undefined {
+  if (ship === 'lost') return c.state.wrecked!.at(-1);
+  return ship === 'new' ? c.shuffle(c.newShips(score), QUEST_SEED)[0].id : ship;
 }
 
 /** Is what somebody calls for still to be had, or has the player done without it meanwhile? */
@@ -314,6 +315,10 @@ export function guardsNow(c: Campaign, q: QuestState): CampaignGuards {
 /** How many rounds its fight has. */
 export const roundsOf = (c: Campaign, q: QuestState): number => 1 + (stepOf(c, q).fight?.rounds?.length ?? 0);
 
+/** A round of a quest's fight is won: on to its next round, or that step is done. */
+export const winQuest = (c: Campaign, q: QuestState): Outcome | null =>
+  (q.won ?? 0) + 1 < roundsOf(c, q) ? nextRound(c, q) : advance(c, q);
+
 /** A round of its fight is won, and there are more: the ship, the first of the fleet, stays for them as it is. */
 function nextRound(c: Campaign, q: QuestState): Outcome {
   q.won = (q.won ?? 0) + 1;
@@ -321,10 +326,6 @@ function nextRound(c: Campaign, q: QuestState): Outcome {
   q.guards = c.drawGuards(guardsNow(c, q), QUEST_SEED + q.won); // (not the same ship again)
   return { ...nothing(), quests: [{ id: q.id, how: 'next', rounds: { won: q.won, of: roundsOf(c, q) } }] };
 }
-
-/** A round of a quest's fight is won: on to its next round, or that step is done. */
-export const winQuest = (c: Campaign, q: QuestState): Outcome | null =>
-  (q.won ?? 0) + 1 < roundsOf(c, q) ? nextRound(c, q) : advance(c, q);
 
 /** Leave a fight between two rounds, with the ship. That is the end of the quest. */
 export function walkAway(c: Campaign, q: QuestState): Outcome | null {
@@ -418,14 +419,6 @@ function comeBack(c: Campaign, q: QuestState, first = false): { back?: string } 
   return { back: ship.id };
 }
 
-/** Is the ark where this step ends? Terrain of the right kind will do wherever it is, such as the other of two black holes, where the ark comes out. */
-function isThere(c: Campaign, q: QuestState): boolean {
-  const { go } = stepOf(c, q),
-    { ark } = c.state;
-  if (q.signal) return sameHex(q.signal, ark);
-  return !!go && (go.terrain ? c.terrainAt(ark).some((t) => t.id === go.terrain) : sameHex(q.at, ark));
-}
-
 /** The ark has come to a hex: that is the end of a quest's step to go there. Returns what came of it, if a quest ended with that. */
 export function arrive(c: Campaign): Outcome | null {
   const { row, col } = c.state.ark;
@@ -437,6 +430,14 @@ export function arrive(c: Campaign): Outcome | null {
     .map((q) => ({ q, step: q.step }))
     .map(({ q, step }) => (questsOf(c).includes(q) && q.step === step ? advance(c, q) : null))
     .reduce(both, null);
+}
+
+/** Is the ark where this step ends? Terrain of the right kind will do wherever it is, such as the other of two black holes, where the ark comes out. */
+function isThere(c: Campaign, q: QuestState): boolean {
+  const { go } = stepOf(c, q),
+    { ark } = c.state;
+  if (q.signal) return sameHex(q.signal, ark);
+  return !!go && (go.terrain ? c.terrainAt(ark).some((t) => t.id === go.terrain) : sameHex(q.at, ark));
 }
 
 /** A turn has begun: ships that were lent come back, and quests whose time is up are over. */

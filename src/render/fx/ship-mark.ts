@@ -13,26 +13,6 @@ const GAP = 3;
 /** How far round its middle the mark reaches on screen, edge and all, in CSS pixels. */
 export const MARK_REACH = MARK_SIZE * 1.1 + EDGE;
 
-/** One shape for the mark: its edge, which is the mark in black drawn a little to every side, and the mark itself over that. */
-function shapeOf({ parts }: ShipMark): THREE.BufferGeometry {
-  const shapes = parts.map(
-    (part) => new THREE.Shape(part.map(([x, y]) => new THREE.Vector2(x * MARK_SIZE, y * MARK_SIZE))),
-  );
-  const copy = (x: number, y: number, light: number) => {
-    const g = new THREE.ShapeGeometry(shapes).translate(x, y, 0);
-    g.setAttribute(
-      'color',
-      new THREE.Float32BufferAttribute(new Float32Array(g.getAttribute('position').count * 3).fill(light), 3),
-    );
-    return g;
-  };
-  const edges = Array.from({ length: 8 }, (_, i) => {
-    const a = (i / 8) * FULL_TURN;
-    return copy(EDGE * Math.cos(a), EDGE * Math.sin(a), 0);
-  });
-  return joined([...edges, copy(0, 0, 1)]);
-}
-
 export class ShipMarkMesh {
   readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   readonly mark: ShipMark;
@@ -66,4 +46,24 @@ export class ShipMarkMesh {
     this.mesh.rotation.z = -angle;
     this.mesh.scale.setScalar(pixel / size);
   }
+}
+
+/** One shape for the mark: its edge, which is the mark in black drawn a little to every side, and the mark itself over that. */
+function shapeOf({ parts }: ShipMark): THREE.BufferGeometry {
+  const shapes = parts.map(
+    (part) => new THREE.Shape(part.map(([x, y]) => new THREE.Vector2(x * MARK_SIZE, y * MARK_SIZE))),
+  );
+  const copy = (x: number, y: number, light: number) => {
+    const g = new THREE.ShapeGeometry(shapes).translate(x, y, 0);
+    g.setAttribute(
+      'color',
+      new THREE.Float32BufferAttribute(new Float32Array(g.getAttribute('position').count * 3).fill(light), 3),
+    );
+    return g;
+  };
+  const edges = Array.from({ length: 8 }, (_, i) => {
+    const a = (i / 8) * FULL_TURN;
+    return copy(EDGE * Math.cos(a), EDGE * Math.sin(a), 0);
+  });
+  return joined([...edges, copy(0, 0, 1)]);
 }

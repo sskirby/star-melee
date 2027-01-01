@@ -10,8 +10,6 @@ import { MAX_SECONDS, PRACTICE_SHIPS, type End, type Result } from '../bouts.ts'
 import { MOST_WRITTEN, PRACTICE_ARENAS, ROUNDS } from './contestants.ts';
 import { isTooLong, type Round } from './entries.ts';
 
-const read = (file: string) => readFile(new URL(`../../${file}`, import.meta.url), 'utf8');
-
 const HOW_TO_ANSWER = 'Answer with the whole program in one ```js block, every time: it replaces the one before.';
 
 /** The guide for pilots and all that it refers to: what the fields mean, these ships, and examples of what a pilot is told. */
@@ -65,6 +63,8 @@ ${JSON.stringify(pilotView(world, 0))}
 \`\`\``;
 }
 
+const read = (file: string) => readFile(new URL(`../../${file}`, import.meta.url), 'utf8');
+
 export async function brief(): Promise<string> {
   return `You are taking part in a contest between AI models. Each writes a pilot, a JavaScript program that flies a spaceship in the game Star Melee, and the pilots fight each other for a rating.
 
@@ -83,17 +83,6 @@ export const KILLERS = {
   asteroid: 'flew into an asteroid',
   combat: 'was shot down or rammed',
 };
-
-/** Why a round's answer left its author without a program that can be loaded, or null if it didn't. */
-function whyNoProgram({ code, cut, written }: Round): string | null {
-  if (code !== null)
-    return isTooLong(code)
-      ? `Your program has ${code.length} characters. One with more than ${MAX_CODE} can't be loaded.`
-      : null;
-  if (cut === 'length')
-    return `Your last answer was cut off after ${written} tokens, so there was no whole program in it.`;
-  return cut === 'refused' ? 'Your last answer was refused.' : 'Your last answer had no program in a ```js block.';
-}
 
 /** How a pilot did in the fights of a round. */
 interface Flown {
@@ -133,6 +122,17 @@ export function report(
   return [`# After round ${version} of ${ROUNDS}`, ...parts, `${next} ${HOW_TO_ANSWER}`].join('\n\n');
 }
 
+/** Why a round's answer left its author without a program that can be loaded, or null if it didn't. */
+function whyNoProgram({ code, cut, written }: Round): string | null {
+  if (code !== null)
+    return isTooLong(code)
+      ? `Your program has ${code.length} characters. One with more than ${MAX_CODE} can't be loaded.`
+      : null;
+  if (cut === 'length')
+    return `Your last answer was cut off after ${written} tokens, so there was no whole program in it.`;
+  return cut === 'refused' ? 'Your last answer was refused.' : 'Your last answer had no program in a ```js block.';
+}
+
 /** How many of some fights were won, drawn and lost, by something about them. */
 export function table<T extends { points: number }>(fought: readonly T[], what: string, by: (m: T) => string): string {
   const score = (some: T[]) => [1, 0.5, 0].map((p) => some.filter((m) => m.points === p).length).join(' | ');
@@ -153,33 +153,6 @@ export const deathsIn = (ends: readonly End[]): string =>
   ]
     .map(([how, some]) => `${counted(some.length, 'time')} it ${how}`)
     .join(', ') || 'never';
-
-/** Fights as the pilot in them saw them: its points, whom it met, and how each of the two came out. */
-const asSeenBy = (results: readonly Result[], pilot: number, foe: (entrant: number) => string) =>
-  results.map((r) => {
-    const seat = r.seats.indexOf(pilot),
-      points = seat ? 1 - r.points : r.points;
-    return {
-      ...r,
-      points,
-      foe: foe(r.seats[1 - seat]),
-      me: r.ends[seat],
-      enemy: r.ends[1 - seat],
-      fault: r.faults[seat],
-      log: r.logs[seat],
-    };
-  });
-
-const howItEnded = ({ crew, killer }: End): string =>
-  killer ? KILLERS[killer] : `lived, with ${Number(crew.toFixed(1))} crew left`;
-
-/** What is told of one fight. */
-const oneFight = (m: ReturnType<typeof asSeenBy>[number]): string =>
-  [
-    `## One fight: against ${m.foe}, in ${m.ship}`,
-    `${{ 1: 'Won', 0.5: 'Drawn', 0: 'Lost' }[m.points]} after ${m.seconds.toFixed(1)} s. Your ship ${howItEnded(m.me)}. The enemy ${howItEnded(m.enemy)}.`,
-    m.log.length ? `What your pilot logged:\n\n\`\`\`\n${m.log.join('\n')}\n\`\`\`` : 'Your pilot logged nothing.',
-  ].join('\n\n');
 
 function fights(results: readonly Result[], pilot: number, foe: (entrant: number) => string): string[] {
   const mine = asSeenBy(results, pilot, foe);
@@ -204,3 +177,30 @@ function fights(results: readonly Result[], pilot: number, foe: (entrant: number
     ...shown.map(oneFight),
   ];
 }
+
+/** Fights as the pilot in them saw them: its points, whom it met, and how each of the two came out. */
+const asSeenBy = (results: readonly Result[], pilot: number, foe: (entrant: number) => string) =>
+  results.map((r) => {
+    const seat = r.seats.indexOf(pilot),
+      points = seat ? 1 - r.points : r.points;
+    return {
+      ...r,
+      points,
+      foe: foe(r.seats[1 - seat]),
+      me: r.ends[seat],
+      enemy: r.ends[1 - seat],
+      fault: r.faults[seat],
+      log: r.logs[seat],
+    };
+  });
+
+/** What is told of one fight. */
+const oneFight = (m: ReturnType<typeof asSeenBy>[number]): string =>
+  [
+    `## One fight: against ${m.foe}, in ${m.ship}`,
+    `${{ 1: 'Won', 0.5: 'Drawn', 0: 'Lost' }[m.points]} after ${m.seconds.toFixed(1)} s. Your ship ${howItEnded(m.me)}. The enemy ${howItEnded(m.enemy)}.`,
+    m.log.length ? `What your pilot logged:\n\n\`\`\`\n${m.log.join('\n')}\n\`\`\`` : 'Your pilot logged nothing.',
+  ].join('\n\n');
+
+const howItEnded = ({ crew, killer }: End): string =>
+  killer ? KILLERS[killer] : `lived, with ${Number(crew.toFixed(1))} crew left`;

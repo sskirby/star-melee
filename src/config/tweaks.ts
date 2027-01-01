@@ -42,21 +42,6 @@ function changeShips(shipped: string[], { added = [], removed = [], order = [] }
   return [...new Set([...shipped, ...added])].filter((id) => !gone.has(id)).sort((a, b) => at(a) - at(b));
 }
 
-/** Whether it says what to do to the ship list, and nothing else: a slip in one written by hand must not go unnoticed. */
-const isShipListChange = (v: Json): v is ShipListChange =>
-  isObject(v) &&
-  Object.entries(v).every(([key, ids]) => ['added', 'removed', 'order'].includes(key) && Array.isArray(ids));
-
-/** What was done to the ship list `shipped` to make it `ships`. */
-function shipChange(shipped: string[], ships: string[]): ShipListChange {
-  const was = new Set(shipped),
-    is = new Set(ships);
-  const added = ships.filter((id) => !was.has(id)),
-    removed = shipped.filter((id) => !is.has(id));
-  const change = { ...(added.length && { added }), ...(removed.length && { removed }) };
-  return sameJson(changeShips(shipped, change), ships) ? change : { ...change, order: [...ships] };
-}
-
 /** The config file at `path`, `base` as the game ships it, with this tweak. A setting the game needs that the tweak removes is put back. */
 export function applyTweak(path: string, base: Json, patch: Json): Json {
   const kind = kindOf(path),
@@ -73,6 +58,11 @@ function patchShipList(base: Json, patch: Json): Json {
   };
 }
 
+/** Whether it says what to do to the ship list, and nothing else: a slip in one written by hand must not go unnoticed. */
+const isShipListChange = (v: Json): v is ShipListChange =>
+  isObject(v) &&
+  Object.entries(v).every(([key, ids]) => ['added', 'removed', 'order'].includes(key) && Array.isArray(ids));
+
 /** The tweak that turns the config file at `path`, `base` as the game ships it, into `edited` (undefined if it needs none). */
 export function tweakFor(path: string, base: Json, edited: Json): Json {
   const kind = kindOf(path);
@@ -84,6 +74,16 @@ export function tweakFor(path: string, base: Json, edited: Json): Json {
     Array.isArray(patch?.ships) &&
     new Set(patch.ships).size === patch.ships.length;
   return ships ? { ...patch, ships: shipChange(base.ships, patch.ships) } : patch;
+}
+
+/** What was done to the ship list `shipped` to make it `ships`. */
+function shipChange(shipped: string[], ships: string[]): ShipListChange {
+  const was = new Set(shipped),
+    is = new Set(ships);
+  const added = ships.filter((id) => !was.has(id)),
+    removed = shipped.filter((id) => !is.has(id));
+  const change = { ...(added.length && { added }), ...(removed.length && { removed }) };
+  return sameJson(changeShips(shipped, change), ships) ? change : { ...change, order: [...ships] };
 }
 
 /** A null inside a value can't be told apart from "delete" in a merge patch, so the editor refuses them. */

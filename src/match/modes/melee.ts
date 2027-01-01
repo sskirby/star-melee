@@ -27,15 +27,6 @@ interface MeleeFight {
 /** Who flies in a seat. */
 type Pilot = Pick<Seat, 'human' | 'computer' | 'skill' | 'name'>;
 
-/** How the two teams' goal went, for the reports. */
-function goalEnding({ held, winner }: World, { kind, attackers }: GoalChoice): string {
-  if (!held) return 'fleet-lost';
-  if (kind === 'tug') return 'towed';
-  const attackersWon = winner === attackers;
-  if (kind === 'tow') return attackersWon ? 'burned' : 'saved';
-  return attackersWon ? 'stopped' : 'got-away';
-}
-
 export class MeleeMode extends GameMode {
   readonly id = 'melee';
   /** What the team in this fight has to do, if it is up against no players. */
@@ -231,4 +222,13 @@ export class MeleeMode extends GameMode {
     if (game.seating.inTeams && !game.seating.inMission && game.keys.consume(k.secondary)) game.seating.switchSide(i);
     return changed;
   }
+}
+
+/** How the two teams' goal went, for the reports. */
+function goalEnding({ held, winner }: World, { kind, attackers }: GoalChoice): string {
+  if (!held) return 'fleet-lost';
+  if (kind === 'tug') return 'towed';
+  const attackersWon = winner === attackers;
+  if (kind === 'tow') return attackersWon ? 'burned' : 'saved';
+  return attackersWon ? 'stopped' : 'got-away';
 }

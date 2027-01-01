@@ -27,6 +27,14 @@ const LINES = new THREE.CatmullRomCurve3(
   'catmullrom',
   0.35,
 );
+/** The body's skin at x, `a` round from the top (0) through port (a quarter turn) to the keel, `lift` above it. */
+function skin(x: number, a: number, lift = 0): XYZ {
+  const p = LINES.getPoint(placeOf(x)),
+    s = Math.sin(a),
+    c = Math.cos(a);
+  return [x, Math.sign(s) * (p.y + lift) * Math.abs(s) ** 0.85, Math.sign(c) * (p.z + lift) * Math.abs(c) ** 0.85];
+}
+
 /** Where on LINES the body reaches x (a place from 0 to 1). */
 function placeOf(x: number): number {
   let lo = 0,
@@ -37,41 +45,6 @@ function placeOf(x: number): number {
     else hi = mid;
   }
   return lo;
-}
-/** The body's skin at x, `a` round from the top (0) through port (a quarter turn) to the keel, `lift` above it. */
-function skin(x: number, a: number, lift = 0): XYZ {
-  const p = LINES.getPoint(placeOf(x)),
-    s = Math.sin(a),
-    c = Math.cos(a);
-  return [x, Math.sign(s) * (p.y + lift) * Math.abs(s) ** 0.85, Math.sign(c) * (p.z + lift) * Math.abs(c) ** 0.85];
-}
-/** A curved panel lying on the skin from x0 to x1 and from angle a0 to a1; at the nose end the angles shrink by `taper`. */
-function panel(x0: number, x1: number, a0: number, a1: number, lift: number, taper = 1): THREE.BufferGeometry {
-  const nx = 12,
-    na = 8,
-    points: number[] = [],
-    index: number[] = [];
-  // Rows run past both edges and sink back into the skin there, which gives the panel its sides.
-  for (let i = -1; i <= nx + 1; i++) {
-    for (let j = -1; j <= na + 1; j++) {
-      const t = Math.min(nx, Math.max(0, i)) / nx,
-        u = Math.min(na, Math.max(0, j)) / na,
-        edge = i < 0 || j < 0 || i > nx || j > na;
-      points.push(...skin(lerp(x0, x1, t), lerp(a0, a1, u) * lerp(1, taper, t), edge ? -0.004 : lift));
-    }
-  }
-  const n = na + 3;
-  for (let i = 0; i < nx + 2; i++)
-    for (let j = 0; j < na + 2; j++) {
-      const a = i * n + j;
-      index.push(a, a + n, a + 1, a + 1, a + n, a + n + 1);
-    }
-  let geo: THREE.BufferGeometry = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
-  geo.setIndex(index);
-  geo = geo.toNonIndexed();
-  geo.computeVertexNormals();
-  return geo;
 }
 
 export const frigate: HullBuilder = (m, k) => {
@@ -371,3 +344,32 @@ export const frigate: HullBuilder = (m, k) => {
     },
   };
 };
+
+/** A curved panel lying on the skin from x0 to x1 and from angle a0 to a1; at the nose end the angles shrink by `taper`. */
+function panel(x0: number, x1: number, a0: number, a1: number, lift: number, taper = 1): THREE.BufferGeometry {
+  const nx = 12,
+    na = 8,
+    points: number[] = [],
+    index: number[] = [];
+  // Rows run past both edges and sink back into the skin there, which gives the panel its sides.
+  for (let i = -1; i <= nx + 1; i++) {
+    for (let j = -1; j <= na + 1; j++) {
+      const t = Math.min(nx, Math.max(0, i)) / nx,
+        u = Math.min(na, Math.max(0, j)) / na,
+        edge = i < 0 || j < 0 || i > nx || j > na;
+      points.push(...skin(lerp(x0, x1, t), lerp(a0, a1, u) * lerp(1, taper, t), edge ? -0.004 : lift));
+    }
+  }
+  const n = na + 3;
+  for (let i = 0; i < nx + 2; i++)
+    for (let j = 0; j < na + 2; j++) {
+      const a = i * n + j;
+      index.push(a, a + n, a + 1, a + 1, a + n, a + n + 1);
+    }
+  let geo: THREE.BufferGeometry = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
+  geo.setIndex(index);
+  geo = geo.toNonIndexed();
+  geo.computeVertexNormals();
+  return geo;
+}

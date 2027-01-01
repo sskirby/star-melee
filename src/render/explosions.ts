@@ -155,85 +155,6 @@ function ringTexture(N = 256) {
   return new THREE.CanvasTexture(c);
 }
 
-// Flame color over a puff's life: white-hot, yellow, orange, deep red, ember.
-const FLAME = [
-  [0, 3.0, 2.7, 2.2],
-  [0.12, 2.6, 1.6, 0.6],
-  [0.35, 1.6, 0.6, 0.15],
-  [0.65, 0.7, 0.18, 0.05],
-  [1, 0.12, 0.04, 0.02],
-];
-function flameColor(k: number, out: THREE.Color): THREE.Color {
-  for (let i = 1; i < FLAME.length; i++) {
-    if (k <= FLAME[i][0]) {
-      const [t0, r0, g0, b0] = FLAME[i - 1],
-        [t1, r1, g1, b1] = FLAME[i];
-      const f = (k - t0) / (t1 - t0);
-      return out.setRGB(lerp(r0, r1, f), lerp(g0, g1, f), lerp(b0, b1, f));
-    }
-  }
-  const [, r, g, b] = FLAME[FLAME.length - 1];
-  return out.setRGB(r, g, b);
-}
-
-const range = (rng: Rng, [a, b]: Range) => a + rng() * (b - a);
-const easeOut = (k: number) => 1 - (1 - k) ** 3;
-
-/** A material of its own for a piece of wreckage. A shape without corner colours would be drawn black by a material that asks for them. */
-function wreckOf(material: THREE.MeshStandardMaterial, geometry: THREE.BufferGeometry): THREE.MeshStandardMaterial {
-  const wreck = material.clone();
-  wreck.vertexColors &&= !!geometry.attributes.color;
-  return wreck;
-}
-
-/** How a puff of smoke looks `k` of the way through its life. */
-function colorSmoke({ obj: { material }, t, tint }: Puff, k: number): void {
-  if (tint) material.color.set(tint);
-  else material.color.setRGB(0.09, 0.08, 0.08);
-  material.opacity = 0.55 * rampUp(t, 0.3) * (1 - k);
-}
-
-/** A piece of debris `k` of the way through its life: white-hot for a moment, then a flickering ember that darkens, and shrinks to nothing at the end. */
-function coolDown(d: Debris, k: number): void {
-  const mat = d.obj.material,
-    flicker = 0.75 + 0.25 * wave(d.t, 23, d.spin * 7) * wave(d.t, 11),
-    heat = rampDown(d.t, 0.6),
-    shrink = k > 0.8 ? 1 - (k - 0.8) / 0.2 : 1;
-  mat.emissiveIntensity = (heat * 0.9 + d.burn * 0.22 * (1 - k)) * flicker;
-  mat.color.copy(mat.userData.baseColor).multiplyScalar(lerp(0.75, 0.25, k));
-  d.obj.scale.copy(d.scale).multiplyScalar(shrink);
-}
-
-/** A piece of a hull: its shape and where that is in the world, how big it is there, and whether the shape is this piece's own (see Debris.ownShape). */
-interface HullPiece {
-  geometry: THREE.BufferGeometry;
-  material: THREE.MeshStandardMaterial;
-  matrix: THREE.Matrix4;
-  r: number;
-  own: boolean;
-}
-
-/** What a hull comes apart into, the biggest first. Solid parts only: lights, flames and the shield just vanish in the blast. */
-function solidParts(body: THREE.Object3D): HullPiece[] {
-  const parts: HullPiece[] = [],
-    sphere = new THREE.Sphere();
-  body.traverse((obj) => {
-    if (!(obj instanceof THREE.Mesh) || !obj.visible || !obj.material?.isMeshStandardMaterial) return;
-    const material = obj.material as THREE.MeshStandardMaterial;
-    const add = (geometry: THREE.BufferGeometry, matrix: THREE.Matrix4, own: boolean) => {
-      if (!geometry.boundingSphere) geometry.computeBoundingSphere();
-      const r = sphere.copy(geometry.boundingSphere!).applyMatrix4(matrix).radius;
-      parts.push({ geometry, material, matrix, r, own });
-    };
-    // A merged hull comes apart into what it was built from.
-    const pieces = partsOf(obj);
-    if (pieces)
-      for (const p of pieces) add(p.geometry, new THREE.Matrix4().multiplyMatrices(obj.matrixWorld, p.matrix), true);
-    else add(obj.geometry, obj.matrixWorld, false);
-  });
-  return parts.sort((a, b) => b.r - a.r);
-}
-
 export class Explosions {
   root: THREE.Object3D;
   cfg: ExplosionConfig;
@@ -541,17 +462,6 @@ export class Explosions {
     if (d.ownShape) d.obj.geometry.dispose();
   }
 
-  /** Keep a piece of wreckage out of the central body, by the middle of its shape, which can be far from where the piece is placed. */
-  private bounce(d: Debris): void {
-    const { position, quaternion, scale, geometry } = d.obj;
-    if (!geometry.boundingSphere) geometry.computeBoundingSphere();
-    const { center, radius } = geometry.boundingSphere!;
-    const arm = this.arm.copy(center).multiply(scale).applyQuaternion(quaternion);
-    position.add(arm);
-    this.ground.keepOut(position, d, radius * Math.max(...scale.toArray().map(Math.abs)) * PIECE_REACH);
-    position.sub(arm);
-  }
-
   update(dt: number): void {
     this.setOffBlasts(dt);
     this.swellPuffs(dt);
@@ -627,6 +537,17 @@ export class Explosions {
       this.trailFire(d, k, dt);
       return true;
     });
+  }
+
+  /** Keep a piece of wreckage out of the central body, by the middle of its shape, which can be far from where the piece is placed. */
+  private bounce(d: Debris): void {
+    const { position, quaternion, scale, geometry } = d.obj;
+    if (!geometry.boundingSphere) geometry.computeBoundingSphere();
+    const { center, radius } = geometry.boundingSphere!;
+    const arm = this.arm.copy(center).multiply(scale).applyQuaternion(quaternion);
+    position.add(arm);
+    this.ground.keepOut(position, d, radius * Math.max(...scale.toArray().map(Math.abs)) * PIECE_REACH);
+    position.sub(arm);
   }
 
   /** Fire and smoke behind a piece of debris, less as it cools. */
@@ -741,4 +662,84 @@ export class Explosions {
       freeTree(batch);
     }
   }
+}
+
+/** A piece of a hull: its shape and where that is in the world, how big it is there, and whether the shape is this piece's own (see Debris.ownShape). */
+interface HullPiece {
+  geometry: THREE.BufferGeometry;
+  material: THREE.MeshStandardMaterial;
+  matrix: THREE.Matrix4;
+  r: number;
+  own: boolean;
+}
+
+/** What a hull comes apart into, the biggest first. Solid parts only: lights, flames and the shield just vanish in the blast. */
+function solidParts(body: THREE.Object3D): HullPiece[] {
+  const parts: HullPiece[] = [],
+    sphere = new THREE.Sphere();
+  body.traverse((obj) => {
+    if (!(obj instanceof THREE.Mesh) || !obj.visible || !obj.material?.isMeshStandardMaterial) return;
+    const material = obj.material as THREE.MeshStandardMaterial;
+    const add = (geometry: THREE.BufferGeometry, matrix: THREE.Matrix4, own: boolean) => {
+      if (!geometry.boundingSphere) geometry.computeBoundingSphere();
+      const r = sphere.copy(geometry.boundingSphere!).applyMatrix4(matrix).radius;
+      parts.push({ geometry, material, matrix, r, own });
+    };
+    // A merged hull comes apart into what it was built from.
+    const pieces = partsOf(obj);
+    if (pieces)
+      for (const p of pieces) add(p.geometry, new THREE.Matrix4().multiplyMatrices(obj.matrixWorld, p.matrix), true);
+    else add(obj.geometry, obj.matrixWorld, false);
+  });
+  return parts.sort((a, b) => b.r - a.r);
+}
+
+/** A material of its own for a piece of wreckage. A shape without corner colours would be drawn black by a material that asks for them. */
+function wreckOf(material: THREE.MeshStandardMaterial, geometry: THREE.BufferGeometry): THREE.MeshStandardMaterial {
+  const wreck = material.clone();
+  wreck.vertexColors &&= !!geometry.attributes.color;
+  return wreck;
+}
+
+const range = (rng: Rng, [a, b]: Range) => a + rng() * (b - a);
+
+const easeOut = (k: number) => 1 - (1 - k) ** 3;
+
+/** How a puff of smoke looks `k` of the way through its life. */
+function colorSmoke({ obj: { material }, t, tint }: Puff, k: number): void {
+  if (tint) material.color.set(tint);
+  else material.color.setRGB(0.09, 0.08, 0.08);
+  material.opacity = 0.55 * rampUp(t, 0.3) * (1 - k);
+}
+
+// Flame color over a puff's life: white-hot, yellow, orange, deep red, ember.
+const FLAME = [
+  [0, 3.0, 2.7, 2.2],
+  [0.12, 2.6, 1.6, 0.6],
+  [0.35, 1.6, 0.6, 0.15],
+  [0.65, 0.7, 0.18, 0.05],
+  [1, 0.12, 0.04, 0.02],
+];
+function flameColor(k: number, out: THREE.Color): THREE.Color {
+  for (let i = 1; i < FLAME.length; i++) {
+    if (k <= FLAME[i][0]) {
+      const [t0, r0, g0, b0] = FLAME[i - 1],
+        [t1, r1, g1, b1] = FLAME[i];
+      const f = (k - t0) / (t1 - t0);
+      return out.setRGB(lerp(r0, r1, f), lerp(g0, g1, f), lerp(b0, b1, f));
+    }
+  }
+  const [, r, g, b] = FLAME[FLAME.length - 1];
+  return out.setRGB(r, g, b);
+}
+
+/** A piece of debris `k` of the way through its life: white-hot for a moment, then a flickering ember that darkens, and shrinks to nothing at the end. */
+function coolDown(d: Debris, k: number): void {
+  const mat = d.obj.material,
+    flicker = 0.75 + 0.25 * wave(d.t, 23, d.spin * 7) * wave(d.t, 11),
+    heat = rampDown(d.t, 0.6),
+    shrink = k > 0.8 ? 1 - (k - 0.8) / 0.2 : 1;
+  mat.emissiveIntensity = (heat * 0.9 + d.burn * 0.22 * (1 - k)) * flicker;
+  mat.color.copy(mat.userData.baseColor).multiplyScalar(lerp(0.75, 0.25, k));
+  d.obj.scale.copy(d.scale).multiplyScalar(shrink);
 }

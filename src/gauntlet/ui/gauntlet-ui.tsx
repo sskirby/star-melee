@@ -115,16 +115,6 @@ export function notToday({ tweaks }: Game, { daily }: Mode): string {
 /** The run of each player. */
 const runsOf = (run: GauntletRun | CoopRun): readonly GauntletRun[] => ('runs' in run ? run.runs : [run]);
 
-/** Online: who flies the ship of player i today. */
-const pilotOf = (online: OnlineSession, i: number): string =>
-  i === online.me ? 'You fly this ship today' : `${online.nameOf(i)} flies this ship today`;
-
-/** The same of ship i of two, here or online, in a line for a screen reader: "Ann flies". */
-function flyerNews({ online, coop: { wingmanPicked: wingman } }: Game, i: number): string {
-  if (online) return i === online.me ? 'you fly' : `${online.nameOf(i)} flies`;
-  return i && wingman ? `a computer wingman (${SKILL_NAMES[wingman]}) flies` : `player ${i + 1} flies`;
-}
-
 /** Today's run in a few words, for a screen reader. */
 export function todaysNews(g: Game): string {
   const { todays } = g.runMode;
@@ -137,6 +127,12 @@ export function todaysNews(g: Game): string {
         : `you fly the ${ships[0].name}`,
     stops = ahead.map.map((column, i) => column.map((stop) => stopText(g.config, runs, i, stop).title).join(' or '));
   return `Today's run: ${who}. The map: ${stops.join(', then ')}.`;
+}
+
+/** The same of ship i of two, here or online, in a line for a screen reader: "Ann flies". */
+function flyerNews({ online, coop: { wingmanPicked: wingman } }: Game, i: number): string {
+  if (online) return i === online.me ? 'you fly' : `${online.nameOf(i)} flies`;
+  return i && wingman ? `a computer wingman (${SKILL_NAMES[wingman]}) flies` : `player ${i + 1} flies`;
 }
 
 /** After a list or today's run couldn't be loaded. `leaving`: its ref, as it goes when it has done its job. `busy`: it is trying. */
@@ -195,29 +191,6 @@ function nameTyped(g: Game, i: number): string {
   return g.coop.wingmanPicked ? '' : g.coop.partnerName;
 }
 
-/** On the card of a ship that two at this keyboard fly today: whose it is, with their name, or how well the wingman flies. */
-const SeatDetails = ({ g, i }: GameProps & { i: number }) => (
-  <>
-    <Detail className="flex items-center gap-2">
-      {i && g.coop.wingmanPicked ? (
-        <>
-          {WINGMAN}
-          <SkillPicker g={g} i={i} hidden={false} bare />
-        </>
-      ) : (
-        <>
-          Player {i + 1}
-          <span data-no-tip className="flex min-w-0 flex-1">
-            <SeatName g={g} i={i} className="h-7" />
-          </span>
-        </>
-      )}
-    </Detail>
-    {/* (Its line is always there, so that the cards below don't move.) */}
-    <Detail>{seatNameRefused(g, i) ?? '\u00a0'}</Detail>
-  </>
-);
-
 /** For a ✕ in the corner of a card: it makes the row of the name no higher, and on a phone lies over the areas of the skill's buttons, which reach up to it. */
 const IN_CARD_CORNER =
   '-my-0.5 phone:text-2xs phone:relative phone:z-1 phone:after:absolute phone:after:-top-1 phone:after:-right-2 phone:after:bottom-0 phone:after:-left-0.5';
@@ -263,6 +236,33 @@ export function TodaysShips({ g, className }: GameProps & { className: string })
     </div>
   );
 }
+
+/** On the card of a ship that two at this keyboard fly today: whose it is, with their name, or how well the wingman flies. */
+const SeatDetails = ({ g, i }: GameProps & { i: number }) => (
+  <>
+    <Detail className="flex items-center gap-2">
+      {i && g.coop.wingmanPicked ? (
+        <>
+          {WINGMAN}
+          <SkillPicker g={g} i={i} hidden={false} bare />
+        </>
+      ) : (
+        <>
+          Player {i + 1}
+          <span data-no-tip className="flex min-w-0 flex-1">
+            <SeatName g={g} i={i} className="h-7" />
+          </span>
+        </>
+      )}
+    </Detail>
+    {/* (Its line is always there, so that the cards below don't move.) */}
+    <Detail>{seatNameRefused(g, i) ?? '\u00a0'}</Detail>
+  </>
+);
+
+/** Online: who flies the ship of player i today. */
+const pilotOf = (online: OnlineSession, i: number): string =>
+  i === online.me ? 'You fly this ship today' : `${online.nameOf(i)} flies this ship today`;
 
 /** Beside that: its map, and who comes. */
 export function TodaysMap({ g }: GameProps) {
@@ -478,38 +478,6 @@ function counted<T>(things: readonly T[]): [thing: T, times: number][] {
 /** "Tuned reactor ×2", or "Gyros" for one. */
 export const nameTimes = (name: string, times: number): string => (times > 1 ? `${name} ×${times}` : name);
 
-/** What was picked in a run: "Tuned reactor ×2, Gyros, 1 repair", with their icons. */
-function Picks({
-  g,
-  run: { upgrades, repairs },
-  unknown,
-  who,
-}: GameProps & { unknown: string; who?: string; run: Pick<RunRecord, 'upgrades' | 'repairs'> }) {
-  const known = new Map(upgrades.map((id) => [id, upgradeById(g.config, id)]));
-  const picks = counted(upgrades.map((id) => known.get(id))).map(([u, times]) => ({
-    text: nameTimes(u?.name ?? unknown, u?.graft ? 1 : times),
-    icon: u?.icon,
-  }));
-  if (repairs) picks.push({ text: `${repairs} repair${repairs === 1 ? '' : 's'}`, icon: REPAIR_ICON });
-  return (
-    <span className="picks mt-0.5 block pl-7 text-xs opacity-80 phone:pl-5.5">
-      {who && `${who}: `}
-      {picks.length
-        ? picks.map(({ text, icon }, i) => (
-            <Fragment key={text}>
-              {i > 0 && ' '}
-              <span className="inline-flex items-center gap-1">
-                {icon && <Icon d={icon} />}
-                {text}
-                {i < picks.length - 1 && ','}
-              </span>
-            </Fragment>
-          ))
-        : 'No upgrades or repairs'}
-    </span>
-  );
-}
-
 /** This browser's best runs, of a day or of its own ships. The one just played stands out, and shows what was picked in it. */
 export function BestRuns({ g, mode, day, className }: GameProps & { mode: Mode; day?: number; className: string }) {
   const bestRuns: readonly (RunRecord | CoopRecord)[] = day === undefined ? mode.bestRuns : mode.bestOf(day),
@@ -528,14 +496,6 @@ export function BestRuns({ g, mode, day, className }: GameProps & { mode: Mode; 
     />
   );
 }
-
-/** Said while a name is typed that the leaderboard would refuse at once. `unless`: something nearby says so already. */
-const NameRefused = ({ name, unless }: { name: string; unless: boolean }) =>
-  isRude(name) && !unless ? (
-    <p role="status" className="name-refused m-0 mb-1.5 flex-none text-sm text-gold phone:text-xs">
-      {SENT.name}
-    </p>
-  ) : null;
 
 /** Every player's best runs of a season: the newest, until the player goes back to one before. */
 export function SharedRuns({ g, two, className }: GameProps & { two: boolean; className: string }) {
@@ -559,14 +519,6 @@ export function SharedRuns({ g, two, className }: GameProps & { two: boolean; cl
     </>
   );
 }
-
-/** Did these two fly the same ship with the same picks, and do as well? */
-const cameToTheSame = (a: RunRecord, b: ShownRun): boolean =>
-  a.ship === b.ship &&
-  a.points === b.points &&
-  a.won === b.won &&
-  a.repairs === b.repairs &&
-  a.upgrades.join() === b.upgrades.join();
 
 /** The runs of the season on show, those from this browser marked, each with the balance version it was flown on. `leaving`: the ref of a button that goes when it has done its job. */
 function SeasonRuns({ g, className, leaving }: GameProps & { className: string; leaving: Ref<HTMLButtonElement> }) {
@@ -641,6 +593,14 @@ function SeasonRuns({ g, className, leaving }: GameProps & { className: string; 
     </>
   );
 }
+
+/** Did these two fly the same ship with the same picks, and do as well? */
+const cameToTheSame = (a: RunRecord, b: ShownRun): boolean =>
+  a.ship === b.ship &&
+  a.points === b.points &&
+  a.won === b.won &&
+  a.repairs === b.repairs &&
+  a.upgrades.join() === b.upgrades.join();
 
 /** How deleting the player's runs went, or goes. */
 const DELETING: Record<NonNullable<Deleting>, string> = {
@@ -865,6 +825,38 @@ function RunRow({
   );
 }
 
+/** What was picked in a run: "Tuned reactor ×2, Gyros, 1 repair", with their icons. */
+function Picks({
+  g,
+  run: { upgrades, repairs },
+  unknown,
+  who,
+}: GameProps & { unknown: string; who?: string; run: Pick<RunRecord, 'upgrades' | 'repairs'> }) {
+  const known = new Map(upgrades.map((id) => [id, upgradeById(g.config, id)]));
+  const picks = counted(upgrades.map((id) => known.get(id))).map(([u, times]) => ({
+    text: nameTimes(u?.name ?? unknown, u?.graft ? 1 : times),
+    icon: u?.icon,
+  }));
+  if (repairs) picks.push({ text: `${repairs} repair${repairs === 1 ? '' : 's'}`, icon: REPAIR_ICON });
+  return (
+    <span className="picks mt-0.5 block pl-7 text-xs opacity-80 phone:pl-5.5">
+      {who && `${who}: `}
+      {picks.length
+        ? picks.map(({ text, icon }, i) => (
+            <Fragment key={text}>
+              {i > 0 && ' '}
+              <span className="inline-flex items-center gap-1">
+                {icon && <Icon d={icon} />}
+                {text}
+                {i < picks.length - 1 && ','}
+              </span>
+            </Fragment>
+          ))
+        : 'No upgrades or repairs'}
+    </span>
+  );
+}
+
 /** What a ship of a run is called. `by`: the name on the run, if it isn't one of this browser's own list. */
 const shipIn = (g: Game, ship: string, by?: string): string =>
   g.shipById(ship)?.name ?? (by ? "A ship you don't have" : 'A ship you no longer have');
@@ -907,42 +899,6 @@ const StandInMark = () => (
 
 /** A run on a list, as far as its name goes. */
 type NamedRun = { id: number; name?: string; mark?: string | null; standIn?: true; renaming?: true };
-
-/** How things stand with the name of a run of this player. */
-function namingOf({ gauntlet: { leaderboard }, myName: name, coop }: Game, run: NamedRun) {
-  const { renaming } = leaderboard,
-    called = leaderboard.calledWith(run, name, nameToShow(coop.partnerName) ?? ''),
-    busy = renaming?.how === 'renaming',
-    isAbout = renaming?.id === run.id;
-  /** Why it wasn't given the name that the player has now. */
-  const failed = isAbout && renaming.name === name && !busy ? (renaming.how as Exclude<Renaming, 'renaming'>) : null,
-    refused = isRude(name) || failed === 'name',
-    waits = leaderboard.isRenaming(run),
-    isOther = called !== run.name;
-  return {
-    /** What it would be called, and whether the player may have that done. */
-    called,
-    may: !waits && !!name && !refused && isOther,
-    failed,
-    refused,
-    /** It is to get another name already: which, if that is known. */
-    waits,
-    coming: leaderboard.comingName(run),
-    /** There is something to say of the name that it has, or can't have. */
-    says: !waits && (run.standIn || (isOther && (refused || failed))),
-    /** Some run is being renamed: this one? */
-    busy,
-    busyHere: busy && isAbout,
-  };
-}
-
-/** What is wrong with a run's name, or with the one that it was to get, and what else there is to do about it. */
-function namingNews(g: Game, run: NamedRun, { failed, refused }: ReturnType<typeof namingOf>): string {
-  const byOther = g.gauntlet.leaderboard.flownHere(run) && (failed ? failed === 'name' : run.standIn),
-    problem = failed || (refused && 'name'),
-    why = problem ? NOT_RENAMED[problem] : REPLACED;
-  return `${why}${byOther ? " Player 2's name is changed on the menu for two." : ''}`;
-}
 
 /** In the open line of a run of this player, if it has another name than they have now: a button that gives it theirs. */
 function RenameRun({ g, run }: GameProps & { run: NamedRun }) {
@@ -1010,16 +966,45 @@ function RenameRun({ g, run }: GameProps & { run: NamedRun }) {
   );
 }
 
+/** How things stand with the name of a run of this player. */
+function namingOf({ gauntlet: { leaderboard }, myName: name, coop }: Game, run: NamedRun) {
+  const { renaming } = leaderboard,
+    called = leaderboard.calledWith(run, name, nameToShow(coop.partnerName) ?? ''),
+    busy = renaming?.how === 'renaming',
+    isAbout = renaming?.id === run.id;
+  /** Why it wasn't given the name that the player has now. */
+  const failed = isAbout && renaming.name === name && !busy ? (renaming.how as Exclude<Renaming, 'renaming'>) : null,
+    refused = isRude(name) || failed === 'name',
+    waits = leaderboard.isRenaming(run),
+    isOther = called !== run.name;
+  return {
+    /** What it would be called, and whether the player may have that done. */
+    called,
+    may: !waits && !!name && !refused && isOther,
+    failed,
+    refused,
+    /** It is to get another name already: which, if that is known. */
+    waits,
+    coming: leaderboard.comingName(run),
+    /** There is something to say of the name that it has, or can't have. */
+    says: !waits && (run.standIn || (isOther && (refused || failed))),
+    /** Some run is being renamed: this one? */
+    busy,
+    busyHere: busy && isAbout,
+  };
+}
+
+/** What is wrong with a run's name, or with the one that it was to get, and what else there is to do about it. */
+function namingNews(g: Game, run: NamedRun, { failed, refused }: ReturnType<typeof namingOf>): string {
+  const byOther = g.gauntlet.leaderboard.flownHere(run) && (failed ? failed === 'name' : run.standIn),
+    problem = failed || (refused && 'name'),
+    why = problem ? NOT_RENAMED[problem] : REPLACED;
+  return `${why}${byOther ? " Player 2's name is changed on the menu for two." : ''}`;
+}
+
 const NOT_KEPT = 'Runs with tweaked ships or rules are not kept.';
 
 // ---------------------------------------------------------------- in a fight
-
-/** How far down the line over a fight is: below the pause button, or what a mission is about (HoldClock), which is two lines in a raid. */
-function belowOthers({ touchUi }: Game, { mission }: Stop): string | undefined {
-  if (touchUi) return 'top-15';
-  if (!mission) return undefined;
-  return mission.id === RAID ? 'min-[900px]:top-19' : 'min-[900px]:top-10';
-}
 
 /** Between the two HUD panels: which fight this is, and the points so far. */
 export function RunLine({ g }: GameProps) {
@@ -1036,6 +1021,13 @@ export function RunLine({ g }: GameProps) {
       {fightName(run)} · {pointsText(run.points)}
     </div>
   ) : null;
+}
+
+/** How far down the line over a fight is: below the pause button, or what a mission is about (HoldClock), which is two lines in a raid. */
+function belowOthers({ touchUi }: Game, { mission }: Stop): string | undefined {
+  if (touchUi) return 'top-15';
+  if (!mission) return undefined;
+  return mission.id === RAID ? 'min-[900px]:top-19' : 'min-[900px]:top-10';
 }
 
 /** The colour of whoever stands against the players, also in a mission without any ships. */
@@ -1138,12 +1130,6 @@ const STAT_NAMES: Record<keyof UpgradeStats, string> = {
   turnRate: 'turning',
 };
 
-/** "turning +6%", for what has become this many `times` as much, or null if that is no change. */
-function changeText(what: string, times = 1): string | null {
-  const percent = Math.round((times - 1) * 100);
-  return percent ? `${what} ${percent > 0 ? '+' : '−'}${Math.abs(percent)}%` : null;
-}
-
 /** The upgrades the ship has, each with how often it was picked, and what they come to: "energy refill +56%, turning +6%". Null without any. */
 export function builtIn({
   fitted: upgrades,
@@ -1157,6 +1143,12 @@ export function builtIn({
   );
   effects.push(...counted(upgrades.filter((u) => u.fit || u.signature || u.graft)).map(([u]) => u.name.toLowerCase()));
   return { picked: counted(upgrades), effects: effects.join(', ') || 'no change' };
+}
+
+/** "turning +6%", for what has become this many `times` as much, or null if that is no change. */
+function changeText(what: string, times = 1): string | null {
+  const percent = Math.round((times - 1) * 100);
+  return percent ? `${what} ${percent > 0 ? '+' : '−'}${Math.abs(percent)}%` : null;
 }
 
 /** What is built into the ship, for a screen reader, after a space: " Your upgrades: Gyros. In all: turning +6%." Nothing without any. */
@@ -1392,13 +1384,6 @@ export function NextStop({ g, run }: GameProps & { run: GauntletRun | CoopRun })
   );
 }
 
-/** How one player picks. */
-function choosingHint({ touchUi, config }: Game, onMap: boolean): string {
-  if (touchUi) return onMap ? 'Tap a stop to see more of it.' : 'Tap one.';
-  const [{ left, right }] = config.controls.players;
-  return `${keyLabel(left)} and ${keyLabel(right)} choose, Enter confirms.`;
-}
-
 /** A stop is behind the ship: pick what it gets, and then the way on. */
 function GauntletBetween({ g }: GameProps) {
   const run = g.gauntlet.run;
@@ -1476,6 +1461,13 @@ function GauntletBetween({ g }: GameProps) {
   );
 }
 
+/** How one player picks. */
+function choosingHint({ touchUi, config }: Game, onMap: boolean): string {
+  if (touchUi) return onMap ? 'Tap a stop to see more of it.' : 'Tap one.';
+  const [{ left, right }] = config.controls.players;
+  return `${keyLabel(left)} and ${keyLabel(right)} choose, Enter confirms.`;
+}
+
 // ---------------------------------------------------------------- result
 
 /** How a run ended. */
@@ -1545,11 +1537,14 @@ function standing(g: Game): Standing | null {
   );
 }
 
-/** Of which list that is. */
-function whenListed({ toSend, daily }: Mode): string {
-  const day = toSend?.day;
-  if (day === undefined) return 'this season';
-  return day === daily.today && Date.now() < daily.ends ? 'today' : 'that day'; // (the day may have ended since the service last said which it is)
+/** Said of the run's place while it is looked up, and after. */
+function placeText(g: Game): string {
+  const { listThen, toSend } = g.runMode,
+    s = standing(g);
+  if (!toSend) return '';
+  if (s) return standingText(g, s);
+  if (listThen === 'loading') return 'Looking up your place…';
+  return listThen === 'down' ? "Your place can't be looked up right now." : '';
 }
 
 /** "That would be 12th this season." */
@@ -1561,50 +1556,11 @@ function standingText(g: Game, s: Standing): string {
   return `Your run of ${pointsText(s.points)} stays ${ordinal(s.earlier)} ${when}.`;
 }
 
-/** Said of the run's place while it is looked up, and after. */
-function placeText(g: Game): string {
-  const { listThen, toSend } = g.runMode,
-    s = standing(g);
-  if (!toSend) return '';
-  if (s) return standingText(g, s);
-  if (listThen === 'loading') return 'Looking up your place…';
-  return listThen === 'down' ? "Your place can't be looked up right now." : '';
-}
-
-/** One of those on the list around the run's place, or the run itself. */
-const PlaceRow = ({ g, row: r }: GameProps & { row: Neighbour }) => (
-  <li
-    aria-current={r.mine || undefined}
-    className={cx(
-      'flex items-baseline gap-2 px-2 leading-[1.2rem]',
-      r.mine ? 'rounded bg-white/6 font-bold text-gold' : 'opacity-75',
-    )}
-  >
-    <span className="w-6 flex-none text-right">{r.place}</span>
-    <span className="min-w-0 flex-1 truncate">
-      <bdi>{r.mine ? 'This run' : r.name}</bdi> ·{' '}
-      {[r.ship, r.partner].flatMap((id) => (id ? [g.shipById(id)?.name ?? "A ship you don't have"] : [])).join(' & ')}
-    </span>
-    <span className="flex-none">{r.points.toLocaleString('en')}</span>
-  </li>
-);
-
-/** The run's place on the shared list, with those just above and below. It is as tall before the list has come as after, or the buttons below would move under a press. */
-function Place({ g }: GameProps) {
-  const s = standing(g),
-    { sending, byItself } = g.gauntlet.leaderboard;
-  // (What is said beside the button to send takes its line, or the screen would have to scroll on a low one.)
-  const buttonSays = sending === 'nameless' || sending === 'name' || (sending === 'sending' && !byItself);
-  if (!g.runMode.toSend) return null;
-  return (
-    <div className="place flex w-[380px] max-w-[calc(92*var(--vw))] flex-none flex-col items-center gap-0.5 text-sm phone:text-xs">
-      {!buttonSays && <p className="m-0 min-h-5 text-center phone:min-h-4">{placeText(g)}</p>}
-      {/* (A phone has no room for the lines around it.) */}
-      <ol className="m-0 h-[3.6rem] w-full list-none p-0 text-xs tabular-nums phone:[display:none]">
-        {s && 'place' in s && s.rows.map((r) => <PlaceRow key={r.place} g={g} row={r} />)}
-      </ol>
-    </div>
-  );
+/** Of which list that is. */
+function whenListed({ toSend, daily }: Mode): string {
+  const day = toSend?.day;
+  if (day === undefined) return 'this season';
+  return day === daily.today && Date.now() < daily.ends ? 'today' : 'that day'; // (the day may have ended since the service last said which it is)
 }
 
 /** What the run was worth, for a screen reader. */
@@ -1835,6 +1791,34 @@ export function UnsentNote({ g, className }: GameProps & { className?: string })
   );
 }
 
+/** What the run was worth, and the list it may have got into. */
+function RunScore({ g }: GameProps) {
+  const run = g.runMode.run;
+  if (!run) return null;
+  return (
+    <>
+      <p id="run-points" className="m-0 text-2xl font-bold text-gold tabular-nums">
+        {pointsText(run.points)}
+      </p>
+      <Note>{rankText(g)}</Note>
+      <SendRun g={g} />
+      {/* (Under the form: what becomes of this line moves nothing that is about to be pressed there.) */}
+      <Place g={g} />
+      {/* (A phone has no room for it here: the menu shows it.) */}
+      {g.runMode.itsBestRuns.length > 0 && (
+        <div className="w-[380px] max-w-[calc(92*var(--vw))] phone:[display:none]">
+          <BestRuns
+            g={g}
+            mode={g.runMode}
+            day={g.runMode.runOf?.day}
+            className={cx('max-h-[26vh]', g.runMode.toSend && 'short:max-h-[11vh]')}
+          />
+        </div>
+      )}
+    </>
+  );
+}
+
 /** Send the run to the shared leaderboard, under the player's name. With one, it went by itself, and there is only what goes wrong. */
 function SendRun({ g }: GameProps) {
   const { sending, byItself } = g.gauntlet.leaderboard,
@@ -1872,33 +1856,49 @@ function SendRun({ g }: GameProps) {
   );
 }
 
-/** What the run was worth, and the list it may have got into. */
-function RunScore({ g }: GameProps) {
-  const run = g.runMode.run;
-  if (!run) return null;
+/** Said while a name is typed that the leaderboard would refuse at once. `unless`: something nearby says so already. */
+const NameRefused = ({ name, unless }: { name: string; unless: boolean }) =>
+  isRude(name) && !unless ? (
+    <p role="status" className="name-refused m-0 mb-1.5 flex-none text-sm text-gold phone:text-xs">
+      {SENT.name}
+    </p>
+  ) : null;
+
+/** The run's place on the shared list, with those just above and below. It is as tall before the list has come as after, or the buttons below would move under a press. */
+function Place({ g }: GameProps) {
+  const s = standing(g),
+    { sending, byItself } = g.gauntlet.leaderboard;
+  // (What is said beside the button to send takes its line, or the screen would have to scroll on a low one.)
+  const buttonSays = sending === 'nameless' || sending === 'name' || (sending === 'sending' && !byItself);
+  if (!g.runMode.toSend) return null;
   return (
-    <>
-      <p id="run-points" className="m-0 text-2xl font-bold text-gold tabular-nums">
-        {pointsText(run.points)}
-      </p>
-      <Note>{rankText(g)}</Note>
-      <SendRun g={g} />
-      {/* (Under the form: what becomes of this line moves nothing that is about to be pressed there.) */}
-      <Place g={g} />
-      {/* (A phone has no room for it here: the menu shows it.) */}
-      {g.runMode.itsBestRuns.length > 0 && (
-        <div className="w-[380px] max-w-[calc(92*var(--vw))] phone:[display:none]">
-          <BestRuns
-            g={g}
-            mode={g.runMode}
-            day={g.runMode.runOf?.day}
-            className={cx('max-h-[26vh]', g.runMode.toSend && 'short:max-h-[11vh]')}
-          />
-        </div>
-      )}
-    </>
+    <div className="place flex w-[380px] max-w-[calc(92*var(--vw))] flex-none flex-col items-center gap-0.5 text-sm phone:text-xs">
+      {!buttonSays && <p className="m-0 min-h-5 text-center phone:min-h-4">{placeText(g)}</p>}
+      {/* (A phone has no room for the lines around it.) */}
+      <ol className="m-0 h-[3.6rem] w-full list-none p-0 text-xs tabular-nums phone:[display:none]">
+        {s && 'place' in s && s.rows.map((r) => <PlaceRow key={r.place} g={g} row={r} />)}
+      </ol>
+    </div>
   );
 }
+
+/** One of those on the list around the run's place, or the run itself. */
+const PlaceRow = ({ g, row: r }: GameProps & { row: Neighbour }) => (
+  <li
+    aria-current={r.mine || undefined}
+    className={cx(
+      'flex items-baseline gap-2 px-2 leading-[1.2rem]',
+      r.mine ? 'rounded bg-white/6 font-bold text-gold' : 'opacity-75',
+    )}
+  >
+    <span className="w-6 flex-none text-right">{r.place}</span>
+    <span className="min-w-0 flex-1 truncate">
+      <bdi>{r.mine ? 'This run' : r.name}</bdi> ·{' '}
+      {[r.ship, r.partner].flatMap((id) => (id ? [g.shipById(id)?.name ?? "A ship you don't have"] : [])).join(' & ')}
+    </span>
+    <span className="flex-none">{r.points.toLocaleString('en')}</span>
+  </li>
+);
 
 /** Player 2's seat, which nobody has yet. By touch alone two need a device each, so there it leads online. */
 const OpenSeat = ({ g, className }: GameProps & { className?: string }) => (
@@ -1956,6 +1956,13 @@ const columns = (g: Game) => [
   g.gauntlet.today ? <MapPanel key="map" g={g} /> : <OpenSeat key="open" g={g} />,
 ];
 
+const RunOptions = ({ g, about }: GameProps & { about: ReactNode }) => (
+  <>
+    <RunSwitch g={g} />
+    {about}
+  </>
+);
+
 /** Today's run, the same for everyone, or one with ships of the players' own. */
 function RunSwitch({ g }: GameProps) {
   const mode = g.runMode;
@@ -1979,13 +1986,6 @@ function RunSwitch({ g }: GameProps) {
     </SwitchRow>
   );
 }
-
-const RunOptions = ({ g, about }: GameProps & { about: ReactNode }) => (
-  <>
-    <RunSwitch g={g} />
-    {about}
-  </>
-);
 
 /** What a run for one and one for two have in common. */
 export const RUN_SCREENS = {

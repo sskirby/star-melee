@@ -296,16 +296,6 @@ export function canopy(
   return c;
 }
 
-/** Is [x, y] inside the outline? */
-function inside([x, y]: [number, number], points: [number, number][]): boolean {
-  let odd = false;
-  points.forEach(([x1, y1], i) => {
-    const [x0, y0] = points[(i || points.length) - 1];
-    if (y1 > y !== y0 > y && x < x1 + ((y - y1) / (y0 - y1)) * (x0 - x1)) odd = !odd;
-  });
-  return odd;
-}
-
 /**
  * A quarter of superstructure: blocks of many heights packed over an outline
  * at height z, the way big warships carry their machinery and decks, with a
@@ -353,6 +343,16 @@ export function blocks(
       if (k.rng() < lit) put(new THREE.BoxGeometry(l * 0.3, w * 0.12, cell * 0.08), light, x, y + w * 0.3, z + h);
     }
   }
+}
+
+/** Is [x, y] inside the outline? */
+function inside([x, y]: [number, number], points: [number, number][]): boolean {
+  let odd = false;
+  points.forEach(([x1, y1], i) => {
+    const [x0, y0] = points[(i || points.length) - 1];
+    if (y1 > y !== y0 > y && x < x1 + ((y - y1) / (y0 - y1)) * (x0 - x1)) odd = !odd;
+  });
+  return odd;
 }
 
 /** A cluster of four little steering jets on a block. `side` is 1 to port, -1 to starboard. */

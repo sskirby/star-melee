@@ -59,22 +59,6 @@ export interface Limits {
   worker?: URL;
 }
 
-/** Looks at a thread every `every` milliseconds, one look at a time. One that has just been stopped can't say, which is no failure. */
-function keepLooking(look: () => Promise<void>, every: number, failed: (e: unknown) => void): NodeJS.Timeout {
-  let looking = false;
-  return setInterval(() => {
-    if (looking) return;
-    looking = true;
-    look()
-      .catch((e) => {
-        if ((e as NodeJS.ErrnoException).code !== 'ERR_WORKER_NOT_RUNNING') failed(e);
-      })
-      .finally(() => {
-        looking = false;
-      });
-  }, every);
-}
-
 export async function flyAll(
   entrants: Entrant[],
   bouts: readonly Bout[],
@@ -139,4 +123,20 @@ export async function flyAll(
     results: bouts.flatMap((b, n) => (flown[n] && counts(b) ? [flown[n]] : [])),
     disqualified: [...out].sort((a, b) => a - b),
   };
+}
+
+/** Looks at a thread every `every` milliseconds, one look at a time. One that has just been stopped can't say, which is no failure. */
+function keepLooking(look: () => Promise<void>, every: number, failed: (e: unknown) => void): NodeJS.Timeout {
+  let looking = false;
+  return setInterval(() => {
+    if (looking) return;
+    looking = true;
+    look()
+      .catch((e) => {
+        if ((e as NodeJS.ErrnoException).code !== 'ERR_WORKER_NOT_RUNNING') failed(e);
+      })
+      .finally(() => {
+        looking = false;
+      });
+  }, every);
 }

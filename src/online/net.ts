@@ -407,23 +407,6 @@ export class NetLink implements Channel {
     return code;
   }
 
-  /**
-   * Host: somebody connects. The first whose connection gets through, and who asks, has the seat; the others watch. Not
-   * the first to knock: a joiner who gave up and tried again sends no word that the first try
-   * is over, and it must not keep the second one out.
-   */
-  #knocked(conn: DataConnection, onConnected: () => void): void {
-    // (With the seat taken, this is a spectator, or the guest coming back: what they ask with tells.)
-    if (!this.joined) this.knocks.add(conn);
-    this.attach(conn, false).then(
-      (role) => {
-        if (role === 'watch') this.knocks.delete(conn);
-        else this.#seatTaken(onConnected);
-      },
-      (err) => this.#knockCameToNothing(conn, err),
-    );
-  }
-
   /** Register a room code with the broker: the one of the room `again`, if we can have it back. Resolves with the code; `onConnected` fires when the other player joins, and again for the next one after freeSeat. */
   async host(onConnected: () => void, again?: RoomToReopen): Promise<string> {
     const Peer = await this.load();
@@ -445,6 +428,23 @@ export class NetLink implements Channel {
       return code;
     }
     throw new JoinError('server', 'codes-taken', 'Could not get a free room code. Try again.');
+  }
+
+  /**
+   * Host: somebody connects. The first whose connection gets through, and who asks, has the seat; the others watch. Not
+   * the first to knock: a joiner who gave up and tried again sends no word that the first try
+   * is over, and it must not keep the second one out.
+   */
+  #knocked(conn: DataConnection, onConnected: () => void): void {
+    // (With the seat taken, this is a spectator, or the guest coming back: what they ask with tells.)
+    if (!this.joined) this.knocks.add(conn);
+    this.attach(conn, false).then(
+      (role) => {
+        if (role === 'watch') this.knocks.delete(conn);
+        else this.#seatTaken(onConnected);
+      },
+      (err) => this.#knockCameToNothing(conn, err),
+    );
   }
 
   /** Host: whoever it was offered to has the seat now. */

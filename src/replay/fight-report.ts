@@ -41,21 +41,6 @@ interface Patch {
   within: Record<string, Patch>;
   gone: string[];
 }
-function patchOf(base: Fields, value: Fields): Patch {
-  const patch: Patch = { set: {}, within: {}, gone: Object.keys(base).filter((k) => value[k] === undefined) };
-  for (const [k, v] of Object.entries(value)) {
-    if (v === undefined || v === base[k] || sameJson(v, base[k])) continue;
-    if (isObject(v) && isObject(base[k])) patch.within[k] = patchOf(base[k], v);
-    else patch.set[k] = v;
-  }
-  return patch;
-}
-function patched(base: Fields, { set, within, gone }: Patch): Fields {
-  const value = { ...base, ...set };
-  for (const k of gone) delete value[k];
-  for (const [k, p] of Object.entries(within)) value[k] = patched(base[k] as Fields, p);
-  return value;
-}
 
 /** Writes values down as JSON can hold them. Each ship is written once, as what differs from the game's own, so that
  * whoever was the same ship still is. Its name is left out: an ace's can be a player's words. */
@@ -103,6 +88,16 @@ class Writer {
   }
 }
 
+function patchOf(base: Fields, value: Fields): Patch {
+  const patch: Patch = { set: {}, within: {}, gone: Object.keys(base).filter((k) => value[k] === undefined) };
+  for (const [k, v] of Object.entries(value)) {
+    if (v === undefined || v === base[k] || sameJson(v, base[k])) continue;
+    if (isObject(v) && isObject(base[k])) patch.within[k] = patchOf(base[k], v);
+    else patch.set[k] = v;
+  }
+  return patch;
+}
+
 /** The other way round. */
 class Reader {
   private readonly made = new Map<number, Fields>();
@@ -133,22 +128,15 @@ class Reader {
   }
 }
 
+function patched(base: Fields, { set, within, gone }: Patch): Fields {
+  const value = { ...base, ...set };
+  for (const k of gone) delete value[k];
+  for (const [k, p] of Object.entries(within)) value[k] = patched(base[k] as Fields, p);
+  return value;
+}
+
 /** Two letters from a to p for every byte: Sentry takes out whatever looks like a card's number or a password, which no such text does. */
 const A = 97;
-function toLetters(text: string): string {
-  let letters = '';
-  for (const byte of new TextEncoder().encode(text)) letters += String.fromCharCode(A + (byte >> 4), A + (byte & 15));
-  return letters;
-}
-function fromLetters(letters: string): string {
-  if (letters.length % 2 || /[^a-p]/.test(letters)) throw new Error('no fight');
-  return new TextDecoder().decode(
-    Uint8Array.from(
-      { length: letters.length / 2 },
-      (_, i) => ((letters.charCodeAt(2 * i) - A) << 4) + letters.charCodeAt(2 * i + 1) - A,
-    ),
-  );
-}
 
 /** As it is written: `keys` are a KeyLog's texts, one for each ship. */
 interface Written {
@@ -159,13 +147,6 @@ interface Written {
   calls: Taken['calls'];
   handed: Taken['handed'];
   differs?: Difference;
-}
-
-/** A ship's packed keys as a KeyLog's text, without what it asked of the match. */
-function controlsText(steps: Iterable<number>): string {
-  const log = new KeyLog();
-  for (const k of steps) log.add(k & CONTROL_BITS);
-  return log.text();
 }
 
 /** The fight as a text, or why there is none. */
@@ -193,6 +174,19 @@ export function writeFight(
   return text.length > MOST_LETTERS ? { without: 'it was too long' } : { text };
 }
 
+/** A ship's packed keys as a KeyLog's text, without what it asked of the match. */
+function controlsText(steps: Iterable<number>): string {
+  const log = new KeyLog();
+  for (const k of steps) log.add(k & CONTROL_BITS);
+  return log.text();
+}
+
+function toLetters(text: string): string {
+  let letters = '';
+  for (const byte of new TextEncoder().encode(text)) letters += String.fromCharCode(A + (byte >> 4), A + (byte & 15));
+  return letters;
+}
+
 /** The recording from its text. Throws if it is none. */
 export function readFight(text: string, { game, ships }: Rules): { recording: Recording; differs?: Difference } {
   const { seed, setup, ships: flown, keys, calls, handed, differs } = JSON.parse(fromLetters(text)) as Written;
@@ -206,6 +200,16 @@ export function readFight(text: string, { game, ships }: Rules): { recording: Re
   const recording = new Recording(whole, new Fight(game, whole.seats, { ...whole.options, seed }));
   recording.take({ keys: keys.map((k) => readKeys(k, MOST_STEPS)), calls, handed });
   return { recording, differs };
+}
+
+function fromLetters(letters: string): string {
+  if (letters.length % 2 || /[^a-p]/.test(letters)) throw new Error('no fight');
+  return new TextDecoder().decode(
+    Uint8Array.from(
+      { length: letters.length / 2 },
+      (_, i) => ((letters.charCodeAt(2 * i) - A) << 4) + letters.charCodeAt(2 * i + 1) - A,
+    ),
+  );
 }
 
 /** How a fight went when it was played again. */

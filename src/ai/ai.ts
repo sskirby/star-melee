@@ -227,88 +227,11 @@ export type PilotMemory = Pick<
   'decision' | 'thinkTimer' | 'aimError' | 'holdingFire' | 'spent' | 'lastUsed' | 'flying' | 'gunFirst' | 'inDanger'
 >;
 
-/** Does a person sit here? */
-const isPerson = ({ human, computer }: Seat): boolean => !!human && !computer;
-
 /** What can be bumped into, besides rocks and the bodies that pull. */
 type Structure = ReturnType<typeof structures>[number];
 
 /** A rock is nobody's. */
 const NOBODY = -2;
-/** Something that nobody flies, as a ship without weapons for a pilot to fight. `someone` fills in the rest. */
-function standIn(
-  someone: Ship,
-  { id, x, y, vx, vy, r, hp, maxHp }: Transport | Asteroid,
-  side: number,
-  angle: Radians,
-  maxSpeed: number,
-): Ship {
-  return {
-    ...someone,
-    ...AT_REST,
-    id,
-    x,
-    y,
-    vx,
-    vy,
-    r,
-    angle,
-    side,
-    crew: hp,
-    crewMax: maxHp,
-    cfg: { ...someone.cfg, primary: undefined, secondary: undefined, maxSpeed, turnRate: degrees(0), radius: r },
-  };
-}
-
-/** How far the weapon of this ship that reaches furthest does, or 0 if it has none. */
-const longestReach = (s: Ship): number =>
-  Math.max(
-    0,
-    ...SLOTS.map((slot) => s.cfg[slot])
-      .filter(isWeapon)
-      .map((ab) => abilityRange(s, ab)),
-  );
-
-/** How fast a ship gets along on its way to fetch something. */
-const fetchSpeed = (s: Ship): number => Math.max(1, topSpeed(s) * FETCH_SPEED);
-
-/** How far ahead this ship looks for a fall: the slower it turns, the further. */
-const fallLookAhead = (s: Ship): number =>
-  Math.min(FALL_LOOK_AHEAD + FALL_TURN / (s.cfg.turnRate * statMultiplier(s, 'turnMultiplier')), FALL_LOOK_AHEAD_MAX);
-
-/** Does a beam of this ship charge or sweep? It goes where the nose points, which fight() keeps on the enemy. (One that is held once it is charged can wait.) */
-const beamNeedsNose = (s: Ship): boolean => (!!s.charging && !isHeldReady(s.charging)) || !!s.sweep;
-
-/** A jump to behind the enemy is no way to leave. */
-function dontFoldBackIn(s: Ship, out: Input): void {
-  for (const slot of SLOTS) {
-    const ab = s.cfg[slot];
-    if (ab?.type === 'teleport' && ab.destination === 'behindEnemy') out[slot] = false;
-  }
-}
-
-/** Of two held abilities the primary's runs, so let go of it for a secondary that burns more. */
-function letHarderBurnRun(s: Ship, out: Input): void {
-  const { primary, secondary } = s.cfg;
-  if (
-    out.secondary &&
-    primary?.type === 'channel' &&
-    secondary?.type === 'channel' &&
-    secondary.damagePerSecond > (primary.damagePerSecond || 0)
-  )
-    out.primary = false;
-}
-
-/** Which way the gun deck points, from the nose, that needs the least turning to bring it on to this aim: 0 for a weapon that fires ahead. */
-function nearestGunDeck(weapon: Ability | undefined, aim: Radians, facing: Radians): Radians {
-  if (weapon?.type !== 'projectile' || !weapon.sides?.length) return radians(0);
-  const turn = (side: Degrees) => Math.abs(normAngle(aim - toRadians(side) - facing));
-  return normAngle(toRadians(weapon.sides.reduce((a, b) => (turn(b) < turn(a) ? b : a))));
-}
-
-/** The energy to keep back for the main weapon when a special is used: for a shot and a half, unless the special is there to save us or changes how we fly and hit from then on. */
-const reserveFor = (main: Ability | undefined, special: Ability): number =>
-  isWeapon(main) && !isDefence(special) && special.type !== 'transform' ? shotCost(main) * RESERVE_SHOTS : 0;
 
 export class AIPilot {
   world: World;
@@ -1308,6 +1231,84 @@ export class AIPilot {
     );
   }
 }
+
+/** Does a beam of this ship charge or sweep? It goes where the nose points, which fight() keeps on the enemy. (One that is held once it is charged can wait.) */
+const beamNeedsNose = (s: Ship): boolean => (!!s.charging && !isHeldReady(s.charging)) || !!s.sweep;
+
+/** A jump to behind the enemy is no way to leave. */
+function dontFoldBackIn(s: Ship, out: Input): void {
+  for (const slot of SLOTS) {
+    const ab = s.cfg[slot];
+    if (ab?.type === 'teleport' && ab.destination === 'behindEnemy') out[slot] = false;
+  }
+}
+
+/** Of two held abilities the primary's runs, so let go of it for a secondary that burns more. */
+function letHarderBurnRun(s: Ship, out: Input): void {
+  const { primary, secondary } = s.cfg;
+  if (
+    out.secondary &&
+    primary?.type === 'channel' &&
+    secondary?.type === 'channel' &&
+    secondary.damagePerSecond > (primary.damagePerSecond || 0)
+  )
+    out.primary = false;
+}
+
+/** Something that nobody flies, as a ship without weapons for a pilot to fight. `someone` fills in the rest. */
+function standIn(
+  someone: Ship,
+  { id, x, y, vx, vy, r, hp, maxHp }: Transport | Asteroid,
+  side: number,
+  angle: Radians,
+  maxSpeed: number,
+): Ship {
+  return {
+    ...someone,
+    ...AT_REST,
+    id,
+    x,
+    y,
+    vx,
+    vy,
+    r,
+    angle,
+    side,
+    crew: hp,
+    crewMax: maxHp,
+    cfg: { ...someone.cfg, primary: undefined, secondary: undefined, maxSpeed, turnRate: degrees(0), radius: r },
+  };
+}
+
+/** How far the weapon of this ship that reaches furthest does, or 0 if it has none. */
+const longestReach = (s: Ship): number =>
+  Math.max(
+    0,
+    ...SLOTS.map((slot) => s.cfg[slot])
+      .filter(isWeapon)
+      .map((ab) => abilityRange(s, ab)),
+  );
+
+/** How fast a ship gets along on its way to fetch something. */
+const fetchSpeed = (s: Ship): number => Math.max(1, topSpeed(s) * FETCH_SPEED);
+
+/** Does a person sit here? */
+const isPerson = ({ human, computer }: Seat): boolean => !!human && !computer;
+
+/** How far ahead this ship looks for a fall: the slower it turns, the further. */
+const fallLookAhead = (s: Ship): number =>
+  Math.min(FALL_LOOK_AHEAD + FALL_TURN / (s.cfg.turnRate * statMultiplier(s, 'turnMultiplier')), FALL_LOOK_AHEAD_MAX);
+
+/** Which way the gun deck points, from the nose, that needs the least turning to bring it on to this aim: 0 for a weapon that fires ahead. */
+function nearestGunDeck(weapon: Ability | undefined, aim: Radians, facing: Radians): Radians {
+  if (weapon?.type !== 'projectile' || !weapon.sides?.length) return radians(0);
+  const turn = (side: Degrees) => Math.abs(normAngle(aim - toRadians(side) - facing));
+  return normAngle(toRadians(weapon.sides.reduce((a, b) => (turn(b) < turn(a) ? b : a))));
+}
+
+/** The energy to keep back for the main weapon when a special is used: for a shot and a half, unless the special is there to save us or changes how we fly and hit from then on. */
+const reserveFor = (main: Ability | undefined, special: Ability): number =>
+  isWeapon(main) && !isDefence(special) && special.type !== 'transform' ? shotCost(main) * RESERVE_SHOTS : 0;
 
 /** How near the middle of it a ship comes to harm: by touching it, or a mine by setting it off, or by the blast once it is about to go off. */
 function dangerRadius(a: Asteroid | Structure): number {

@@ -112,17 +112,6 @@ export function autoTargets(world: World, s: Ship, ab: BeamAbility): (Projectile
 /** A held beam that burns is drawn as this unless its `look` says otherwise, so it hits as wide as one. */
 export const HELD_LOOK = 'projector';
 
-/** How far off the nose to point to be nearest to straight at this, going no more than `half` to either side. */
-const aimWithin = (world: World, s: Ship, t: Point, half: Radians): Radians =>
-  radians(clamp(normAngle(world.arena.bearing(s, t) - s.angle), -half, half));
-
-/** Would the ship's held beam, pointed this far off its nose, touch that? */
-const heldBeamTouches = (world: World, s: Ship, t: Target, ab: ChannelAbility, aim: Radians): boolean =>
-  touches(fromNose(world, s, turned(s.angle, aim)), t, { look: ab.look ?? HELD_LOOK, range: ab.range }, ab.width);
-
-/** A ship, or a decoy, which is taken for one. */
-const passesForShip = (t: Target): boolean => t.kind === 'ship' || (t.kind === 'drone' && t.type === 'decoy');
-
 /**
  * What a held beam that tracks (trackArc) stays on, and how far off the nose that has it point (`aim`): the nearest
  * enemy ship or decoy that it can touch without leaving the arc, else the nearest other drone. Null if there is none.
@@ -148,3 +137,14 @@ export function trackedTarget(world: World, s: Ship, ab: ChannelAbility): { targ
   }
   return best;
 }
+
+/** How far off the nose to point to be nearest to straight at this, going no more than `half` to either side. */
+const aimWithin = (world: World, s: Ship, t: Point, half: Radians): Radians =>
+  radians(clamp(normAngle(world.arena.bearing(s, t) - s.angle), -half, half));
+
+/** Would the ship's held beam, pointed this far off its nose, touch that? */
+const heldBeamTouches = (world: World, s: Ship, t: Target, ab: ChannelAbility, aim: Radians): boolean =>
+  touches(fromNose(world, s, turned(s.angle, aim)), t, { look: ab.look ?? HELD_LOOK, range: ab.range }, ab.width);
+
+/** A ship, or a decoy, which is taken for one. */
+const passesForShip = (t: Target): boolean => t.kind === 'ship' || (t.kind === 'drone' && t.type === 'decoy');

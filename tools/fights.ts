@@ -61,17 +61,6 @@ export function flyPairing(
   return flown;
 }
 
-/** Mark the seats that used their special in this step. */
-function noteSpecials(world: Fight, used: boolean[]): void {
-  for (const e of world.events) {
-    if (e.type === 'ability' && e.slot === 'secondary') used[world.ships.findIndex((s) => s.id === e.id)] = true;
-  }
-  // Held abilities report no event: they show as the ship's channel while they run.
-  world.ships.forEach((s, n) => {
-    if (s.channel && s.channel === s.cfg.secondary) used[n] = true;
-  });
-}
-
 /** Fly one fight to its end. */
 export function fly(game: GameConfig, a: ShipConfig, b: ShipConfig, seed: number): FightResult {
   const world = new Fight(game, [a, b], { seed });
@@ -94,6 +83,17 @@ export function fly(game: GameConfig, a: ShipConfig, b: ShipConfig, seed: number
     };
   };
   return { sides: [side(0), side(1)], body: world.theme.centralBody.kind, seconds: world.time };
+}
+
+/** Mark the seats that used their special in this step. */
+function noteSpecials(world: Fight, used: boolean[]): void {
+  for (const e of world.events) {
+    if (e.type === 'ability' && e.slot === 'secondary') used[world.ships.findIndex((s) => s.id === e.id)] = true;
+  }
+  // Held abilities report no event: they show as the ship's channel while they run.
+  world.ships.forEach((s, n) => {
+    if (s.channel && s.channel === s.cfg.secondary) used[n] = true;
+  });
 }
 
 /** What one ship's fights add up to. Every share is of the fights it played, from 0 to 1. */

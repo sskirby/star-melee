@@ -46,30 +46,6 @@ export interface Mark {
 /** What one change adds to the marks of its lines. */
 type Change = { kind: MarkKind; tip: string; hunk?: Hunk };
 
-/** What the default was where a change is made, in words. `last`: the last line of the text. */
-function defaultWords({ start, end, old }: Hunk, last: number): string {
-  const lines = old.filter((l) => l.trim()).join('\n');
-  if (start === end) return `Removed from the default ${start > last ? 'after' : 'above'} this line:\n${lines}`;
-  return lines ? `Default:\n${lines}` : 'Added (not in the default)';
-}
-
-/** The mark of a change from the game's default, which can be put back. */
-const fromDefault = (hunk: Hunk, last: number): Change => ({
-  kind: hunk.start === hunk.end ? 'gone' : 'tweak',
-  tip: `${defaultWords(hunk, last)}\n\nClick ↺ to restore the default.`,
-  hunk,
-});
-
-/** Mark the lines from `start` to `end` with a change, on top of the marks they have. */
-function markLines(marks: Map<number, Mark>, { start, end }: Hunk, { kind, tip, hunk }: Change, last: number): void {
-  // (Lines removed at the very end have none after them to mark.)
-  const from = Math.min(start, last);
-  for (let i = from; i < Math.max(end, from + 1); i++) {
-    const m = marks.get(i) ?? { kinds: [], tip: '' };
-    marks.set(i, { kinds: [...m.kinds, kind], tip: [m.tip, tip].filter(Boolean).join('\n\n'), hunk: hunk ?? m.hunk });
-  }
-}
-
 /** The marks of a text, by line (the first is 0). */
 export function marksOf(text: string, { shipped, saved }: Originals): Map<number, Mark> {
   const marks = new Map<number, Mark>(),
@@ -82,13 +58,28 @@ export function marksOf(text: string, { shipped, saved }: Originals): Map<number
   return marks;
 }
 
-/** How many characters two texts share at their start and, in what is left, at their end. */
-function sharedEnds(a: string, b: string): { start: number; end: number } {
-  let start = 0,
-    end = 0;
-  while (start < a.length && a[start] === b[start]) start++;
-  while (end < Math.min(a.length, b.length) - start && a.at(-1 - end) === b.at(-1 - end)) end++;
-  return { start, end };
+/** The mark of a change from the game's default, which can be put back. */
+const fromDefault = (hunk: Hunk, last: number): Change => ({
+  kind: hunk.start === hunk.end ? 'gone' : 'tweak',
+  tip: `${defaultWords(hunk, last)}\n\nClick ↺ to restore the default.`,
+  hunk,
+});
+
+/** What the default was where a change is made, in words. `last`: the last line of the text. */
+function defaultWords({ start, end, old }: Hunk, last: number): string {
+  const lines = old.filter((l) => l.trim()).join('\n');
+  if (start === end) return `Removed from the default ${start > last ? 'after' : 'above'} this line:\n${lines}`;
+  return lines ? `Default:\n${lines}` : 'Added (not in the default)';
+}
+
+/** Mark the lines from `start` to `end` with a change, on top of the marks they have. */
+function markLines(marks: Map<number, Mark>, { start, end }: Hunk, { kind, tip, hunk }: Change, last: number): void {
+  // (Lines removed at the very end have none after them to mark.)
+  const from = Math.min(start, last);
+  for (let i = from; i < Math.max(end, from + 1); i++) {
+    const m = marks.get(i) ?? { kinds: [], tip: '' };
+    marks.set(i, { kinds: [...m.kinds, kind], tip: [m.tip, tip].filter(Boolean).join('\n\n'), hunk: hunk ?? m.hunk });
+  }
 }
 
 /** From here on the text is compared with these. */
@@ -164,8 +155,6 @@ export interface ConfigTextOptions {
   /** The arrow at this change was pressed. */
   onRestore: (hunk: Hunk) => void;
 }
-
-const marksChanged = (u: ViewUpdate): boolean => u.startState.field(markedField) !== u.state.field(markedField);
 
 export class ConfigText {
   readonly view: EditorView;
@@ -311,4 +300,15 @@ export class ConfigText {
     view.dispatch({ selection: { anchor: at }, effects: EditorView.scrollIntoView(at, { y: 'center' }) });
     view.focus();
   }
+}
+
+const marksChanged = (u: ViewUpdate): boolean => u.startState.field(markedField) !== u.state.field(markedField);
+
+/** How many characters two texts share at their start and, in what is left, at their end. */
+function sharedEnds(a: string, b: string): { start: number; end: number } {
+  let start = 0,
+    end = 0;
+  while (start < a.length && a[start] === b[start]) start++;
+  while (end < Math.min(a.length, b.length) - start && a.at(-1 - end) === b.at(-1 - end)) end++;
+  return { start, end };
 }

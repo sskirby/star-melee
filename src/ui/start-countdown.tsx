@@ -35,9 +35,6 @@ const LAUNCHED_PAIR: Rest[] = ['left-[35%]', 'left-[65%]'].map((left) => ({
   size: 'text-[min(180px,13vw,30vh)]/none',
   readySize: 'text-[min(72px,5vw,12vh)]/none',
 }));
-/** Is the one to the right of the other, and not just above or below it? */
-const isRightOf = (one: Spot, other: Spot): boolean =>
-  one.x - other.x > Math.min(window.innerWidth, window.innerHeight) / 8;
 
 /**
  * 3, 2, 1, Go! over the arena as a fight begins or goes on after a pause, for each player here, in their colour, or once for whoever only watches. (Out of the way of fingers, and not
@@ -64,19 +61,9 @@ export function StartCountdown({ g }: GameProps) {
   );
 }
 
-/** For the styles of a number that shoots out of a ship: where that is, and how far off and which way it is from where the number comes to rest. */
-function wayOfLaunch(ship: Point, rest: Point): Record<`--${string}`, string> {
-  const dx = ship.x - rest.x,
-    dy = ship.y - rest.y;
-  return {
-    '--x': `${ship.x}px`,
-    '--y': `${ship.y}px`,
-    '--dx': `${dx}px`,
-    '--dy': `${dy}px`,
-    '--far': `${Math.hypot(dx, dy)}px`,
-    '--turn': `${Math.atan2(-dy, -dx)}rad`,
-  };
-}
+/** Is the one to the right of the other, and not just above or below it? */
+const isRightOf = (one: Spot, other: Spot): boolean =>
+  one.x - other.x > Math.min(window.innerWidth, window.innerHeight) / 8;
 
 /**
  * One player's numbers: each shoots out of their ship, along a beam and with a trail, and fades out where it stops (`at`). With Go! a wave
@@ -142,6 +129,20 @@ function Launch({ g, p, at }: GameProps & { p: number | null; at: Rest }) {
       </div>
     </div>
   );
+}
+
+/** For the styles of a number that shoots out of a ship: where that is, and how far off and which way it is from where the number comes to rest. */
+function wayOfLaunch(ship: Point, rest: Point): Record<`--${string}`, string> {
+  const dx = ship.x - rest.x,
+    dy = ship.y - rest.y;
+  return {
+    '--x': `${ship.x}px`,
+    '--y': `${ship.y}px`,
+    '--dx': `${dx}px`,
+    '--dy': `${dy}px`,
+    '--far': `${Math.hypot(dx, dy)}px`,
+    '--turn': `${Math.atan2(-dy, -dx)}rad`,
+  };
 }
 
 /** Whether the player of ship p still has their keys by it: until they are ready. (By touch there are none.) */

@@ -25,22 +25,6 @@ export interface PlayedRun {
   partner?: { ship: string; upgrades: string[]; repairs: number; computer?: Skill };
 }
 
-/** Fly the fight that the run has come to, by the keys from step `first` on. Returns where those of the next one begin. */
-function playFight(run: GauntletRun, game: Config['game'], keys: Uint8Array, first: number): number {
-  const { start } = run,
-    world = stopWorld(game, start),
-    pilots = world.ships.slice(1).map((s) => new AIPilot(world, s, start.seats[s.player].skill));
-  let step = first;
-  while (!world.over) {
-    if (step >= keys.length) throw new Error('the keys end before the run does');
-    world.step([unpackInput(keys[step++]), ...pilots.map((p) => p.update())]);
-    world.drainEvents();
-  }
-  const { crew, failed } = resultOf(world);
-  run.record(crew[0], !failed);
-  return step;
-}
-
 /** Play it again. Throws if it can't have been played like this to its end. `of`: what everyone flew on its day, for a daily run. */
 export function playRun(config: RunConfig & Pick<Config, 'game'>, sent: SentRun & { of?: DayRun }): PlayedRun {
   const { ship: id, seed, picks, keys: text, day, of, partner } = sent;
@@ -72,4 +56,20 @@ export function playRun(config: RunConfig & Pick<Config, 'game'>, sent: SentRun 
     upgrades: run.upgrades.map((u) => u.id),
     repairs: run.repairs,
   };
+}
+
+/** Fly the fight that the run has come to, by the keys from step `first` on. Returns where those of the next one begin. */
+function playFight(run: GauntletRun, game: Config['game'], keys: Uint8Array, first: number): number {
+  const { start } = run,
+    world = stopWorld(game, start),
+    pilots = world.ships.slice(1).map((s) => new AIPilot(world, s, start.seats[s.player].skill));
+  let step = first;
+  while (!world.over) {
+    if (step >= keys.length) throw new Error('the keys end before the run does');
+    world.step([unpackInput(keys[step++]), ...pilots.map((p) => p.update())]);
+    world.drainEvents();
+  }
+  const { crew, failed } = resultOf(world);
+  run.record(crew[0], !failed);
+  return step;
 }

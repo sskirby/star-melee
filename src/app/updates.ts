@@ -58,17 +58,6 @@ export class Updates {
     return browserStorage('sessionStorage')?.getItem(TRIED_KEY) ?? null;
   }
 
-  private get leftAlone(): boolean {
-    return Date.now() - this.touchedAt >= LEFT_ALONE_MS;
-  }
-
-  /** Is all that the player has here saved, but for what is named at the top? */
-  private get losesNothing(): boolean {
-    const { game } = this,
-      { tweaksOff, saved } = game.tweaks;
-    return allKept() && !game.leavingLoses && !game.campaign.holdsUnsaved && !(tweaksOff && saved); // (what is picked then isn't saved: MatchFlow.rememberChoices)
-  }
-
   /** Only on the main menu with nothing open, and nobody there. (A reload would leave full screen, and follow an invite that is still in the address.) */
   private get mayReload(): boolean {
     const { game } = this;
@@ -84,6 +73,17 @@ export class Updates {
       invitedTo() === null &&
       this.losesNothing
     );
+  }
+
+  private get leftAlone(): boolean {
+    return Date.now() - this.touchedAt >= LEFT_ALONE_MS;
+  }
+
+  /** Is all that the player has here saved, but for what is named at the top? */
+  private get losesNothing(): boolean {
+    const { game } = this,
+      { tweaksOff, saved } = game.tweaks;
+    return allKept() && !game.leavingLoses && !game.campaign.holdsUnsaved && !(tweaksOff && saved); // (what is picked then isn't saved: MatchFlow.rememberChoices)
   }
 
   /** Every frame: ask for a newer release if it is time to. */

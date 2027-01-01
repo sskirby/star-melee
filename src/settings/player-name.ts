@@ -62,6 +62,15 @@ function start(text: string, most: number): string {
   return fits;
 }
 
+/** `value` as a name that is safe to show: at most MAX_NAME characters on one line. Empty if there is none in it. */
+export function cleanName(value: unknown): string {
+  if (typeof value !== 'string') return '';
+  let name = tidy(value.slice(0, MOST_READ));
+  // (What was between two characters is gone now, so a joiner may no longer belong there.)
+  for (let again = tidy(name); again !== name; again = tidy(name)) name = again;
+  return SEEN.test(name) && !TAKEN.test(name) ? name : '';
+}
+
 function tidy(text: string): string {
   const seen = text
     .normalize('NFC')
@@ -70,15 +79,6 @@ function tidy(text: string): string {
     .normalize('NFC')
     .replace(PILED, '$1');
   return start(seen.replace(SPACES, ' ').trim(), MAX_NAME).replace(/[\s\u200C\u200D]+$/u, '');
-}
-
-/** `value` as a name that is safe to show: at most MAX_NAME characters on one line. Empty if there is none in it. */
-export function cleanName(value: unknown): string {
-  if (typeof value !== 'string') return '';
-  let name = tidy(value.slice(0, MOST_READ));
-  // (What was between two characters is gone now, so a joiner may no longer belong there.)
-  for (let again = tidy(name); again !== name; again = tidy(name)) name = again;
-  return SEEN.test(name) && !TAKEN.test(name) ? name : '';
 }
 
 /**

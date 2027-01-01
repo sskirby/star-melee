@@ -51,32 +51,6 @@ interface Shown {
   guess: number;
 }
 
-/** What makes an event the same as one in another guess. (Not its place: that is what changes.) */
-const nameOf = (ev: SimEvent) =>
-  [
-    ev.type,
-    'id' in ev ? ev.id : '',
-    'owner' in ev ? ev.owner : '',
-    'slot' in ev ? ev.slot : '',
-    'player' in ev ? ev.player : '',
-    'phase' in ev ? ev.phase : '',
-    'what' in ev ? ev.what : '',
-    'spent' in ev ? ev.spent : '',
-  ].join();
-
-const namesNobody = (ev: SimEvent) => !('id' in ev && ev.id !== undefined) && !('owner' in ev) && !('player' in ev);
-
-/** What is shown only once the host has said so: a ship's end, and the fight's. (A platform goes off like a ship, but names none.) */
-const needsWord = (ev: SimEvent) =>
-  ev.type === 'over' || (ev.type === 'explosion' && ev.what === 'ship' && ev.id !== undefined);
-
-/**
- * What we have asked for, to pause or go on, that the host has yet to do: it was too late for its tick, so the host does it
- * with the next one. `asked` before, and then what we `sent` for a tick and what the host has `told` it took. Of two asks, the last counts.
- */
-const stillAsked = (asked: number, sent: number | undefined, told: number): number =>
-  (requestsOf(sent ?? 0) || asked) & ~requestsOf(told);
-
 export class Foresight {
   readonly hostTicks: HostTicks;
   /** The guess, to be drawn. */
@@ -213,6 +187,13 @@ export class Foresight {
     return held;
   }
 
+  /** Call before the truth goes on, and after: make the guess afresh if it was wrong. `each` is called after every tick played. */
+  check(each: () => void = () => {}): void {
+    this.forgetKeysBefore(this.hostTicks.tick);
+    this.forget(this.stepOf(this.truth));
+    if (this.wrong()) this.revise(each);
+  }
+
   /** Whether the host's word is no longer what the guess was made from. */
   private wrong(): boolean {
     // (While a ship lives on by our leave only, every tick may bring word of its end.)
@@ -225,13 +206,6 @@ export class Foresight {
       return true;
     for (const [t, keys] of this.keysTo(this.tick)) if (this.guessed.get(t) !== together(keys)) return true;
     return false;
-  }
-
-  /** Call before the truth goes on, and after: make the guess afresh if it was wrong. `each` is called after every tick played. */
-  check(each: () => void = () => {}): void {
-    this.forgetKeysBefore(this.hostTicks.tick);
-    this.forget(this.stepOf(this.truth));
-    if (this.wrong()) this.revise(each);
   }
 
   private forgetKeysBefore(tick: number): void {
@@ -439,6 +413,32 @@ export class Foresight {
     return this.paused ? 0 : Math.max(0, this.tick - Math.max(tick, this.goesAt)) * this.world.dt;
   }
 }
+
+/** What makes an event the same as one in another guess. (Not its place: that is what changes.) */
+const nameOf = (ev: SimEvent) =>
+  [
+    ev.type,
+    'id' in ev ? ev.id : '',
+    'owner' in ev ? ev.owner : '',
+    'slot' in ev ? ev.slot : '',
+    'player' in ev ? ev.player : '',
+    'phase' in ev ? ev.phase : '',
+    'what' in ev ? ev.what : '',
+    'spent' in ev ? ev.spent : '',
+  ].join();
+
+const namesNobody = (ev: SimEvent) => !('id' in ev && ev.id !== undefined) && !('owner' in ev) && !('player' in ev);
+
+/** What is shown only once the host has said so: a ship's end, and the fight's. (A platform goes off like a ship, but names none.) */
+const needsWord = (ev: SimEvent) =>
+  ev.type === 'over' || (ev.type === 'explosion' && ev.what === 'ship' && ev.id !== undefined);
+
+/**
+ * What we have asked for, to pause or go on, that the host has yet to do: it was too late for its tick, so the host does it
+ * with the next one. `asked` before, and then what we `sent` for a tick and what the host has `told` it took. Of two asks, the last counts.
+ */
+const stillAsked = (asked: number, sent: number | undefined, told: number): number =>
+  (requestsOf(sent ?? 0) || asked) & ~requestsOf(told);
 
 const NO_KEYS: Input[] = [];
 /** As one text, with a letter for each player: a number has no room for more than seven. */

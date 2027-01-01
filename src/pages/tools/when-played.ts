@@ -155,8 +155,6 @@ export const EVENT_WORDS: Record<string, Words> = {
 /** Events with a plainer one that is heard in their place if they aren't listed. */
 const FALLS_BACK = ['hit', 'impact', 'explosion', 'over'];
 
-const nameOf = ({ ab }: Use): string => ab.name || ab.type;
-
 /** These abilities by name. `signed`: those that only a signature makes do it. */
 function listed(uses: readonly Use[], signed: readonly Use[] = []): string {
   const withShips = uses.length + signed.length <= MOST_WITH_SHIPS;
@@ -164,34 +162,7 @@ function listed(uses: readonly Use[], signed: readonly Use[] = []): string {
   return [...uses.map(named), ...signed.map((use) => `${named(use)} with ${use.ship.signature!.name}`)].join(', ');
 }
 
-/** What an event is that the game comes with, or '' if no ship can cause it. */
-function eventWords(words: Words, uses: readonly Use[]): string {
-  if (typeof words === 'string') return words;
-  const by = uses.filter(({ ab }) => words.of(ab));
-  const signed = uses.filter(({ ab, changed }) => !words.of(ab) && words.of(changed));
-  return [by.length || signed.length ? `${words.say}: ${listed(by, signed)}.` : '', words.also ?? '']
-    .filter(Boolean)
-    .join(' ');
-}
-
-/** Every ability of these ships, in every slot. */
-function usesOf(ships: readonly ShipConfig[]): Use[] {
-  return ships.flatMap((ship): Use[] => {
-    const signature = signatureOf(ship);
-    const signed = signature ? improved(ship, [signature]) : ship;
-    return SLOTS.flatMap((slot) => {
-      const ab = ship[slot];
-      return ab ? { ship, ab, changed: signed[slot] ?? ab } : [];
-    });
-  });
-}
-
-/** The event that is heard when this one happens, with these events given a sound. (A beam is an energy weapon too.) */
-function heardAs(event: string, events: Sound['cfg']['events']): string {
-  const plain = event.split('.')[0];
-  if (event in events || !FALLS_BACK.includes(plain)) return event;
-  return event === 'hit.beam' && 'hit.energy' in events ? 'hit.energy' : plain;
-}
+const nameOf = ({ ab }: Use): string => ab.name || ab.type;
 
 /** When each sound of these settings plays. One that nothing plays says so. */
 export function whenPlayed(
@@ -232,4 +203,33 @@ export function whenPlayed(
       return [name, [...lines(name), ...starts].join(' ') || 'Nothing plays it at the moment.'];
     }),
   );
+}
+
+/** Every ability of these ships, in every slot. */
+function usesOf(ships: readonly ShipConfig[]): Use[] {
+  return ships.flatMap((ship): Use[] => {
+    const signature = signatureOf(ship);
+    const signed = signature ? improved(ship, [signature]) : ship;
+    return SLOTS.flatMap((slot) => {
+      const ab = ship[slot];
+      return ab ? { ship, ab, changed: signed[slot] ?? ab } : [];
+    });
+  });
+}
+
+/** The event that is heard when this one happens, with these events given a sound. (A beam is an energy weapon too.) */
+function heardAs(event: string, events: Sound['cfg']['events']): string {
+  const plain = event.split('.')[0];
+  if (event in events || !FALLS_BACK.includes(plain)) return event;
+  return event === 'hit.beam' && 'hit.energy' in events ? 'hit.energy' : plain;
+}
+
+/** What an event is that the game comes with, or '' if no ship can cause it. */
+function eventWords(words: Words, uses: readonly Use[]): string {
+  if (typeof words === 'string') return words;
+  const by = uses.filter(({ ab }) => words.of(ab));
+  const signed = uses.filter(({ ab, changed }) => !words.of(ab) && words.of(changed));
+  return [by.length || signed.length ? `${words.say}: ${listed(by, signed)}.` : '', words.also ?? '']
+    .filter(Boolean)
+    .join(' ');
 }

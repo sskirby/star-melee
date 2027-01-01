@@ -153,6 +153,20 @@ export const forClaude = (): Anthropic.Tool[] =>
 
 export type Input = Record<string, string | number | boolean | string[] | undefined>;
 
+/** What is wrong with what a model asks of a tool, or null. */
+export function wrongWith(tool: string, input: unknown): string | null {
+  if (!Object.hasOwn(TOOLS, tool)) return `There is no tool called ${tool}`;
+  if (!isObject(input)) return 'The input has to be an object';
+  const { fields, required = [] }: Tool = TOOLS[tool as ToolName];
+  for (const name of required) if (!Object.hasOwn(input, name)) return `\`${name}\` is missing`;
+  for (const [name, value] of Object.entries(input)) {
+    if (!Object.hasOwn(fields, name)) return `There is no \`${name}\` here, only ${Object.keys(fields).join(', ')}`;
+    const wrong = wrongWithField(name, fields[name], value);
+    if (wrong) return wrong;
+  }
+  return null;
+}
+
 /** What is wrong with what was given for a field, or null. */
 function wrongWithField(name: string, kind: Kind, value: unknown): string | null {
   const isA = (type: string, v: unknown) =>
@@ -167,19 +181,5 @@ function wrongWithField(name: string, kind: Kind, value: unknown): string | null
     return `\`${name}\` has to be a ${kind.type}${kind.type === 'number' ? ', 0 or more' : ''}`;
   if (kind.type === 'string' && kind.enum && !kind.enum.includes(value as string))
     return `\`${name}\` has to be one of ${kind.enum.join(', ')}`;
-  return null;
-}
-
-/** What is wrong with what a model asks of a tool, or null. */
-export function wrongWith(tool: string, input: unknown): string | null {
-  if (!Object.hasOwn(TOOLS, tool)) return `There is no tool called ${tool}`;
-  if (!isObject(input)) return 'The input has to be an object';
-  const { fields, required = [] }: Tool = TOOLS[tool as ToolName];
-  for (const name of required) if (!Object.hasOwn(input, name)) return `\`${name}\` is missing`;
-  for (const [name, value] of Object.entries(input)) {
-    if (!Object.hasOwn(fields, name)) return `There is no \`${name}\` here, only ${Object.keys(fields).join(', ')}`;
-    const wrong = wrongWithField(name, fields[name], value);
-    if (wrong) return wrong;
-  }
   return null;
 }

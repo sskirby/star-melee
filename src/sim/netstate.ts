@@ -25,27 +25,6 @@ type Fields = Record<string, Json>;
 
 const isList = (k: string) => (ENTITY_LISTS as readonly string[]).includes(k);
 
-/** Map every object inside the configs the world was built from to a path, so they can be sent by name. */
-function configPaths(world: World): Map<object, string> {
-  const paths = new Map<object, string>();
-  const walk = (obj: Json, path: string) => {
-    if (!obj || typeof obj !== 'object' || paths.has(obj)) return;
-    paths.set(obj, path);
-    for (const [k, v] of Object.entries(obj)) walk(v, `${path}.${k}`);
-  };
-  walk(world.game, 'game');
-  walk(world.fleets, 'fleets');
-  return paths;
-}
-
-function resolvePath(roots: Record<string, Json>, path: string): Json {
-  const [root, ...rest] = path.split('.');
-  // Own properties only: a snapshot can name config values, never prototypes.
-  let obj = Object.hasOwn(roots, root) ? roots[root] : undefined;
-  for (const k of rest) obj = obj !== null && typeof obj === 'object' && Object.hasOwn(obj, k) ? obj[k] : undefined;
-  return obj;
-}
-
 /** A JSON-safe copy of everything that changes during a fight. */
 export function saveWorld(world: World): WorldState {
   const fields = world as unknown as Fields;
@@ -91,35 +70,22 @@ function encoder(world: World) {
   return { encode: (v: Json) => enc(v), encodeThing, orphans };
 }
 
+/** Map every object inside the configs the world was built from to a path, so they can be sent by name. */
+function configPaths(world: World): Map<object, string> {
+  const paths = new Map<object, string>();
+  const walk = (obj: Json, path: string) => {
+    if (!obj || typeof obj !== 'object' || paths.has(obj)) return;
+    paths.set(obj, path);
+    for (const [k, v] of Object.entries(obj)) walk(v, `${path}.${k}`);
+  };
+  walk(world.game, 'game');
+  walk(world.fleets, 'fleets');
+  return paths;
+}
+
 /** The longest list inside anything in a saved world (how many things it has is for World.maxThings), and the longest trail of a ship that can rewind (20 places a second). */
 const MAX_LIST = 5000,
   MAX_TRAIL = 50_000;
-
-/** Whether a number from a saved world is a place in this list. */
-const isIndex = (list: readonly unknown[], n: Json) => Number.isInteger(n) && n >= 0 && n < list.length;
-
-/** Throws unless a saved world has the ships of this fight and no more in it than this world may hold (World.maxThings). */
-function checkSaved(world: World, state: WorldState): void {
-  const lists = [...LISTS, 'asteroidRespawnTimers', 'orphans'].map((k) => state[k]);
-  if (!lists.every(Array.isArray)) throw new Error('a saved world without its lists');
-  const things = countThings(state as Parameters<typeof countThings>[0]) + state.orphans.length;
-  if (things > world.maxThings) throw new WorldFullError(`a saved world with ${things} things in it`);
-  const seats = (ships: Fields[]) => ships.map((s) => `${s.player}/${s.side}`).join();
-  if (seats(state.ships) !== seats(world.ships as unknown as Fields[]))
-    throw new Error('a saved world with other ships in it');
-  if (!(state.ships as Fields[]).every((s, i) => isIndex(world.fleets[i], s.nth)))
-    throw new Error('a saved world with a ship nobody brought');
-  if (!(state.gates as Fields[]).every((g) => isIndex(world.fleets, g.player)))
-    throw new Error('a saved world with a gate for nobody');
-  if (!Array.isArray(state.towed) || !state.towed.every((side) => world.sides.includes(side)))
-    throw new Error('a saved world with a wreck brought in by nobody in it');
-  if (![null, ...world.sides].includes(state.leaving))
-    throw new Error('a saved world that a side leaves which is not in it');
-  if (![null, -1, ...world.sides].includes(state.towedBy))
-    throw new Error('a saved world with a wreck towed by nobody in it');
-  if (![null, -1, ...world.ships.map((s) => s.side)].includes(state.winner))
-    throw new Error('a saved world with a winner who was not in it');
-}
 
 /**
  * Replace the world's state with a saved one, in place. The renderer sees `loads` go up, and
@@ -151,6 +117,32 @@ export function loadWorld(world: World, state: WorldState): void {
     world.GM = decode(state.centralBody.GM);
   }
 }
+
+/** Throws unless a saved world has the ships of this fight and no more in it than this world may hold (World.maxThings). */
+function checkSaved(world: World, state: WorldState): void {
+  const lists = [...LISTS, 'asteroidRespawnTimers', 'orphans'].map((k) => state[k]);
+  if (!lists.every(Array.isArray)) throw new Error('a saved world without its lists');
+  const things = countThings(state as Parameters<typeof countThings>[0]) + state.orphans.length;
+  if (things > world.maxThings) throw new WorldFullError(`a saved world with ${things} things in it`);
+  const seats = (ships: Fields[]) => ships.map((s) => `${s.player}/${s.side}`).join();
+  if (seats(state.ships) !== seats(world.ships as unknown as Fields[]))
+    throw new Error('a saved world with other ships in it');
+  if (!(state.ships as Fields[]).every((s, i) => isIndex(world.fleets[i], s.nth)))
+    throw new Error('a saved world with a ship nobody brought');
+  if (!(state.gates as Fields[]).every((g) => isIndex(world.fleets, g.player)))
+    throw new Error('a saved world with a gate for nobody');
+  if (!Array.isArray(state.towed) || !state.towed.every((side) => world.sides.includes(side)))
+    throw new Error('a saved world with a wreck brought in by nobody in it');
+  if (![null, ...world.sides].includes(state.leaving))
+    throw new Error('a saved world that a side leaves which is not in it');
+  if (![null, -1, ...world.sides].includes(state.towedBy))
+    throw new Error('a saved world with a wreck towed by nobody in it');
+  if (![null, -1, ...world.ships.map((s) => s.side)].includes(state.winner))
+    throw new Error('a saved world with a winner who was not in it');
+}
+
+/** Whether a number from a saved world is a place in this list. */
+const isIndex = (list: readonly unknown[], n: Json) => Number.isInteger(n) && n >= 0 && n < list.length;
 
 /** Each thing of a saved world as it was saved, with the object that it goes in, which has nothing in it yet. */
 function emptiedThings(world: World, state: WorldState): [obj: Fields, raw: Fields][] {
@@ -190,6 +182,14 @@ function decoder(world: World, byId: ReadonlyMap<number, Fields>): (v: Json, max
     return out;
   };
   return dec;
+}
+
+function resolvePath(roots: Record<string, Json>, path: string): Json {
+  const [root, ...rest] = path.split('.');
+  // Own properties only: a snapshot can name config values, never prototypes.
+  let obj = Object.hasOwn(roots, root) ? roots[root] : undefined;
+  for (const k of rest) obj = obj !== null && typeof obj === 'object' && Object.hasOwn(obj, k) ? obj[k] : undefined;
+  return obj;
 }
 
 /** A 32-bit fingerprint of the world, sensitive to the last bit of every position and speed. */

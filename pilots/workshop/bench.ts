@@ -92,14 +92,6 @@ export interface Bench {
 /** Something the author did wrong, which it is told. */
 class Wrong extends Error {}
 
-const hashOf = (code: string) => createHash('sha256').update(code).digest('hex').slice(0, 16);
-const isSkill = (name: string): name is (typeof SKILLS)[number] => (SKILLS as readonly string[]).includes(name);
-/** What two fights have in common that must go the same way. */
-const sameness = ({ ship, otherShip, seed }: Bout, seats: readonly Seat[], mine: number) =>
-  JSON.stringify([ship, otherShip ?? ship, seed, mine, ...seats.map((s) => [s.skill ?? s.hash, s.without])]);
-const isRival = (name: string): name is (typeof RIVALS)[number] => (RIVALS as readonly string[]).includes(name);
-const codeOf = (rival: string) => readFile(new URL(`./rivals/${rival}.js`, import.meta.url), 'utf8');
-
 /** Which versions are compared in the end: the last few, each program once, by its latest name. */
 export const contenders = (versions: Bench['versions']): Bench['versions'] =>
   versions.filter((v, n) => !versions.slice(n + 1).some((later) => later.hash === v.hash)).slice(-KEPT);
@@ -637,6 +629,18 @@ export class Workbench {
   }
 }
 
+const codeOf = (rival: string) => readFile(new URL(`./rivals/${rival}.js`, import.meta.url), 'utf8');
+
+const hashOf = (code: string) => createHash('sha256').update(code).digest('hex').slice(0, 16);
+
+const isRival = (name: string): name is (typeof RIVALS)[number] => (RIVALS as readonly string[]).includes(name);
+
+const isSkill = (name: string): name is (typeof SKILLS)[number] => (SKILLS as readonly string[]).includes(name);
+
+/** What two fights have in common that must go the same way. */
+const sameness = ({ ship, otherShip, seed }: Bout, seats: readonly Seat[], mine: number) =>
+  JSON.stringify([ship, otherShip ?? ship, seed, mine, ...seats.map((s) => [s.skill ?? s.hash, s.without])]);
+
 /** Whether the gap between two programs, seen in so many arenas, means anything. */
 function verdictOn(gap: ReturnType<typeof scoreOf>, arenas: number): string {
   if (arenas < ENOUGH_ARENAS) return 'These are too few arenas to tell.';
@@ -678,13 +682,6 @@ const gains = (differ: readonly { gain: number; r: Result }[], by: (r: Result) =
     .map(({ name, sum }) => `${name} ${sum > 0 ? '+' : ''}${sum}`)
     .join(', ');
 
-/** Each of these ships against each of those, so that few fights already have many of both. */
-function crossed(own: readonly string[], theirs: readonly string[]): [string, string][] {
-  return Array.from({ length: theirs.length }, (_, shift) =>
-    own.map((s, n): [string, string] => [s, theirs[(n + shift) % theirs.length]]),
-  ).flat();
-}
-
 /** The ships of the fights that are asked for, the author's first: in turn, in arena after arena. */
 function shipPairs(
   own: readonly string[] | undefined,
@@ -694,6 +691,13 @@ function shipPairs(
   if (same && theirs) throw new Wrong('Give `enemy_ships` or `same_ship`, not both');
   if (same) return (own ?? PRACTICE_SHIPS).map((s): [string, string] => [s, s]);
   return own || theirs ? crossed(own ?? PRACTICE_SHIPS, theirs ?? PRACTICE_SHIPS) : PRACTICE_PAIRS;
+}
+
+/** Each of these ships against each of those, so that few fights already have many of both. */
+function crossed(own: readonly string[], theirs: readonly string[]): [string, string][] {
+  return Array.from({ length: theirs.length }, (_, shift) =>
+    own.map((s, n): [string, string] => [s, theirs[(n + shift) % theirs.length]]),
+  ).flat();
 }
 
 /** The two fights in one arena against a foe, one from each place. With ships of its choice the author's pilot keeps its ship, and only the places are swapped. */

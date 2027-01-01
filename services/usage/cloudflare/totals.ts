@@ -186,15 +186,12 @@ const MOST_READ_A_DAY = 2_000_000;
 const HOUR_MS = 60 * 60_000;
 /** With more rows than this in the database they are not counted any more: one count reads each some 20 times, so it could come to the leaderboard's share. */
 export const MOST_TO_COUNT = 125_000;
-/** How long totals are kept: an hour, or longer once counting them again every hour would read too much. */
-const keptFor = (rowsRead: number): number => Math.max(HOUR_MS, (rowsRead / MOST_READ_A_DAY) * DAY_MS);
 
 /** The totals as they are kept and sent: each part's columns are named once, as there may be thousands of rows. */
 export type PackedTotals = { counted_at: number } & Record<
   keyof typeof COUNTS,
   { columns: string[]; rows: unknown[][] }
 >;
-const packed = (rows: object[]) => ({ columns: Object.keys(rows[0] ?? {}), rows: rows.map((r) => Object.values(r)) });
 export function unpacked({ counted_at, ...parts }: PackedTotals): Totals {
   const rowsOf = ({ columns, rows }: PackedTotals['visits']) =>
     rows.map((values) => Object.fromEntries(columns.map((c, i) => [c, values[i]])));
@@ -204,33 +201,6 @@ export function unpacked({ counted_at, ...parts }: PackedTotals): Totals {
     ...none,
     ...Object.fromEntries(Object.entries(parts).map(([name, part]) => [name, rowsOf(part)])),
   } as unknown as Totals;
-}
-
-/** Take it on to count anew what was last counted then. False if somebody else just has. */
-async function claimCount(db: Database, countedAt: number, now: number): Promise<boolean> {
-  const [
-    {
-      results: [mine],
-    },
-  ] = await db.batch([
-    db
-      .prepare('UPDATE kept_totals SET counted_at = ? WHERE totals_shape = ? AND counted_at = ? RETURNING 1')
-      .bind(now, SHAPE, countedAt),
-  ]);
-  return !!mine;
-}
-
-/** Count everything as of now. Returns it as it is given out, and how many rows that took to read. */
-async function countTotals(db: Database, now: number): Promise<{ json: string; rowsRead: number }> {
-  const names = Object.keys(COUNTS) as (keyof typeof COUNTS)[];
-  const counted = await db.batch<object>(
-    names.map((name) => db.prepare(`${COUNTS[name]} LIMIT ${MOST_ROWS}`).bind(now)),
-  );
-  const json = JSON.stringify({
-    counted_at: now,
-    ...Object.fromEntries(names.map((name, i) => [name, packed(counted[i].results)])),
-  });
-  return { json, rowsRead: counted.reduce((sum, { meta }) => sum + meta.rows_read, 0) };
 }
 
 /**
@@ -273,3 +243,35 @@ export async function totalsJson(
   }
   return json;
 }
+
+/** How long totals are kept: an hour, or longer once counting them again every hour would read too much. */
+const keptFor = (rowsRead: number): number => Math.max(HOUR_MS, (rowsRead / MOST_READ_A_DAY) * DAY_MS);
+
+/** Take it on to count anew what was last counted then. False if somebody else just has. */
+async function claimCount(db: Database, countedAt: number, now: number): Promise<boolean> {
+  const [
+    {
+      results: [mine],
+    },
+  ] = await db.batch([
+    db
+      .prepare('UPDATE kept_totals SET counted_at = ? WHERE totals_shape = ? AND counted_at = ? RETURNING 1')
+      .bind(now, SHAPE, countedAt),
+  ]);
+  return !!mine;
+}
+
+/** Count everything as of now. Returns it as it is given out, and how many rows that took to read. */
+async function countTotals(db: Database, now: number): Promise<{ json: string; rowsRead: number }> {
+  const names = Object.keys(COUNTS) as (keyof typeof COUNTS)[];
+  const counted = await db.batch<object>(
+    names.map((name) => db.prepare(`${COUNTS[name]} LIMIT ${MOST_ROWS}`).bind(now)),
+  );
+  const json = JSON.stringify({
+    counted_at: now,
+    ...Object.fromEntries(names.map((name, i) => [name, packed(counted[i].results)])),
+  });
+  return { json, rowsRead: counted.reduce((sum, { meta }) => sum + meta.rows_read, 0) };
+}
+
+const packed = (rows: object[]) => ({ columns: Object.keys(rows[0] ?? {}), rows: rows.map((r) => Object.values(r)) });

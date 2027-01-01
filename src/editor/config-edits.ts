@@ -33,37 +33,11 @@ const FIXED_FILES: [path: string, label: string][] = [
 ];
 export const SHIP_LIST = 'config/ships/index.json';
 const SHIPS_FOLDER = 'config/ships/';
-const shipPath = (id: string) => `${SHIPS_FOLDER}${id}.json`;
-const idInShipPath = (path: string) => path.slice(SHIPS_FOLDER.length, -'.json'.length);
 /** Is it in the ships' folder, as every ship's file is, and the ship list? */
 export const isInShips = (path: string): boolean => path.startsWith(SHIPS_FOLDER);
-const pretty = (value: Json) => (value === null || value === undefined ? '' : `${JSON.stringify(value, null, 2)}\n`);
-
-/** The ships of a ship list's text. None if it is broken. */
-function shipsIn(text: string | undefined): string[] {
-  try {
-    const ships = JSON.parse(text || 'null')?.ships;
-    return Array.isArray(ships) ? ships : [];
-  } catch {
-    return [];
-  }
-}
 
 /** The most mistakes to list under the text box. */
 const MOST_PROBLEMS_LISTED = 8;
-
-/** The tweak that makes `value` of the game's own file: all of it if the game has none. None for an empty file. */
-function tweakOf(path: string, base: Json, value: Json): Json | undefined {
-  if (value === null) return undefined;
-  return base === null ? value : tweakFor(path, base, value);
-}
-
-/** Is this problem one of this draft's doing? Not the game's own signature of a ship, which no longer fits once the player has changed the ability it is for. */
-function isOfDraft(problem: Problem, path: string, patch: Json): boolean {
-  return (
-    problem.where.startsWith(`${path}:`) && (problem.where !== `${path}: signature` || patch?.signature !== undefined)
-  );
-}
 
 /** The game can be played with these drafts, but something in them is not right: the player decides. */
 class Doubts extends Error {
@@ -587,4 +561,33 @@ export class ConfigEdits {
     this.store.clear();
     this.use({}, 'All tweaks removed');
   }
+}
+
+const pretty = (value: Json) => (value === null || value === undefined ? '' : `${JSON.stringify(value, null, 2)}\n`);
+
+const shipPath = (id: string) => `${SHIPS_FOLDER}${id}.json`;
+
+const idInShipPath = (path: string) => path.slice(SHIPS_FOLDER.length, -'.json'.length);
+
+/** The ships of a ship list's text. None if it is broken. */
+function shipsIn(text: string | undefined): string[] {
+  try {
+    const ships = JSON.parse(text || 'null')?.ships;
+    return Array.isArray(ships) ? ships : [];
+  } catch {
+    return [];
+  }
+}
+
+/** The tweak that makes `value` of the game's own file: all of it if the game has none. None for an empty file. */
+function tweakOf(path: string, base: Json, value: Json): Json | undefined {
+  if (value === null) return undefined;
+  return base === null ? value : tweakFor(path, base, value);
+}
+
+/** Is this problem one of this draft's doing? Not the game's own signature of a ship, which no longer fits once the player has changed the ability it is for. */
+function isOfDraft(problem: Problem, path: string, patch: Json): boolean {
+  return (
+    problem.where.startsWith(`${path}:`) && (problem.where !== `${path}: signature` || patch?.signature !== undefined)
+  );
 }

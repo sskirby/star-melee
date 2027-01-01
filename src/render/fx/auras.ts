@@ -284,96 +284,6 @@ const SPOOLS = [
 /** A status flickers for its last seconds, so that the pilot sees it ending. */
 const ENDING = 0.5;
 
-const shipOf = (world: World, id: number | undefined): Ship | undefined => world.ships.find((s) => s.id === id);
-
-/** Its buff's colour; white once that is over, as its look fades. */
-const buffColor = (e: Ship): Color => e.buff?.ab.color ?? '#ffffff';
-
-/** Hide every look of a ship at once. */
-function endFades({ layers, shell, blackout }: Aura): void {
-  for (const l of layers.values()) {
-    l.level = 0;
-    l.obj.visible = false;
-  }
-  if (shell) {
-    shell.t = shell.dur;
-    for (const m of shell.meshes) m.visible = false;
-  }
-  for (const m of blackout ?? []) m.visible = false;
-}
-
-/** Show a one-off effect `k` of the way through (0 to 1). */
-function playOn(mat: FxMaterial, k: number, dt: number): void {
-  mat.uniforms.uK.value = k;
-  mat.uniforms.uTime.value += dt;
-}
-
-/** Forget where the ship has been in the last `seconds`, and return that. */
-function takeBack(aura: Aura, seconds: number): Been[] {
-  const now = aura.lastTime,
-    path = aura.history.filter((h) => h.t >= now - seconds - 0.05);
-  aura.history = aura.history.filter((h) => h.t < now - seconds - 0.05);
-  return path;
-}
-
-/** Note where the ship is, 30 times a second, and forget where it was over six seconds ago. */
-function recordPath({ history: h }: Aura, e: Ship, t: number): void {
-  if (!h.length || t - h[h.length - 1].t >= 1 / 30) h.push({ t, x: e.x, y: e.y, a: e.angle });
-  while (h.length && h[0].t < t - 6) h.shift();
-}
-
-/** A flat look that lies on the ship, `size` of its radii across its own and this high above it. */
-function layOver(model: AuraModel, body: string, color: Color, height: number, size: number): Omit<Layer, 'level'> {
-  const m = plane(body, color);
-  m.position.z = height;
-  m.scale.setScalar(size);
-  model.root.add(m);
-  return { obj: m, mats: [m.material] };
-}
-
-/** Shock diamonds in each of the hull's flames. */
-function addDiamonds(model: AuraModel, color: Color): Omit<Layer, 'level'> {
-  const g = new THREE.Group();
-  const mats: FxMaterial[] = [];
-  for (const f of model.flames) {
-    const m = plane(DIAMONDS, color);
-    const r = (f.geometry as THREE.ConeGeometry).parameters?.radius ?? 0.1;
-    m.position.set(f.position.x - 1.3, f.position.y, f.position.z + 0.05);
-    m.scale.set(1.3, Math.max(0.16, r * 3.6), 1);
-    m.userData.fxSkip = true; // a flame, not hull: copies of the hull leave it out
-    mats.push(m.material);
-    g.add(m);
-  }
-  model.body.add(g);
-  return { obj: g, mats };
-}
-
-/** Make the flames that the renderer has just set longer and a little wider, `level` (0 to 1) of the way to an afterburner's. */
-function stretchFlames({ flames }: AuraModel, level: number): void {
-  for (const f of flames) {
-    f.scale.y *= 1 + 1.6 * level;
-    f.scale.x *= 1 + 0.4 * level;
-    f.scale.z *= 1 + 0.4 * level;
-  }
-}
-
-/** The parts of a shield's bubble that cover `arc` on each side of a ship. */
-function addSideShields(model: AuraModel, color: Color, arc: Radians): Omit<Layer, 'level'> {
-  const mat = shieldMaterial(color),
-    shape = new THREE.SphereGeometry(SIDE_SHIELD_OUT, 40, 24, 0, arc),
-    g = new THREE.Group();
-  for (const way of [1, -1]) {
-    const m = new THREE.Mesh(shape, mat),
-      turn = new THREE.Group();
-    m.rotation.x = Math.PI / 2; // (its poles up and down, so that the part cut out goes round the ship)
-    turn.add(m);
-    turn.rotation.z = (way * Math.PI) / 2 + Math.PI - arc / 2;
-    g.add(turn);
-  }
-  model.root.add(g);
-  return { obj: g, mats: [mat] };
-}
-
 export class AbilityFx {
   root: THREE.Object3D;
   spawn: SpawnParticles;
@@ -756,11 +666,6 @@ export class AbilityFx {
     shutdown: this.showShutDown,
   };
 
-  /** The look of each status effect, none like another. A cloaked ship that isn't revealed shows none, which would give it away. */
-  private showStatuses(aura: Aura, e: Ship, showing: Showing): void {
-    for (const show of Object.values(this.statusLooks)) show.call(this, aura, e, showing);
-  }
-
   /** Copies of the hull on top of it, one in each colour. */
   private layCopies(model: AuraModel, look: HullLook, colors: Color[]): Omit<Layer, 'level'> {
     const g = new THREE.Group();
@@ -874,6 +779,11 @@ export class AbilityFx {
     this.showCloakHaze(aura, e, t, dt, revealed);
     this.fadeHullFlash(aura, t, dt);
     return look !== null;
+  }
+
+  /** The look of each status effect, none like another. A cloaked ship that isn't revealed shows none, which would give it away. */
+  private showStatuses(aura: Aura, e: Ship, showing: Showing): void {
+    for (const show of Object.values(this.statusLooks)) show.call(this, aura, e, showing);
   }
 
   /** What is kept for this ship, started afresh if its model is another than before. */
@@ -1122,4 +1032,94 @@ export class AbilityFx {
     for (const tr of this.transients) this.endTransient(tr);
     this.transients = [];
   }
+}
+
+/** Show a one-off effect `k` of the way through (0 to 1). */
+function playOn(mat: FxMaterial, k: number, dt: number): void {
+  mat.uniforms.uK.value = k;
+  mat.uniforms.uTime.value += dt;
+}
+
+const shipOf = (world: World, id: number | undefined): Ship | undefined => world.ships.find((s) => s.id === id);
+
+/** Forget where the ship has been in the last `seconds`, and return that. */
+function takeBack(aura: Aura, seconds: number): Been[] {
+  const now = aura.lastTime,
+    path = aura.history.filter((h) => h.t >= now - seconds - 0.05);
+  aura.history = aura.history.filter((h) => h.t < now - seconds - 0.05);
+  return path;
+}
+
+/** Note where the ship is, 30 times a second, and forget where it was over six seconds ago. */
+function recordPath({ history: h }: Aura, e: Ship, t: number): void {
+  if (!h.length || t - h[h.length - 1].t >= 1 / 30) h.push({ t, x: e.x, y: e.y, a: e.angle });
+  while (h.length && h[0].t < t - 6) h.shift();
+}
+
+/** Its buff's colour; white once that is over, as its look fades. */
+const buffColor = (e: Ship): Color => e.buff?.ab.color ?? '#ffffff';
+
+/** Shock diamonds in each of the hull's flames. */
+function addDiamonds(model: AuraModel, color: Color): Omit<Layer, 'level'> {
+  const g = new THREE.Group();
+  const mats: FxMaterial[] = [];
+  for (const f of model.flames) {
+    const m = plane(DIAMONDS, color);
+    const r = (f.geometry as THREE.ConeGeometry).parameters?.radius ?? 0.1;
+    m.position.set(f.position.x - 1.3, f.position.y, f.position.z + 0.05);
+    m.scale.set(1.3, Math.max(0.16, r * 3.6), 1);
+    m.userData.fxSkip = true; // a flame, not hull: copies of the hull leave it out
+    mats.push(m.material);
+    g.add(m);
+  }
+  model.body.add(g);
+  return { obj: g, mats };
+}
+
+/** Make the flames that the renderer has just set longer and a little wider, `level` (0 to 1) of the way to an afterburner's. */
+function stretchFlames({ flames }: AuraModel, level: number): void {
+  for (const f of flames) {
+    f.scale.y *= 1 + 1.6 * level;
+    f.scale.x *= 1 + 0.4 * level;
+    f.scale.z *= 1 + 0.4 * level;
+  }
+}
+
+/** A flat look that lies on the ship, `size` of its radii across its own and this high above it. */
+function layOver(model: AuraModel, body: string, color: Color, height: number, size: number): Omit<Layer, 'level'> {
+  const m = plane(body, color);
+  m.position.z = height;
+  m.scale.setScalar(size);
+  model.root.add(m);
+  return { obj: m, mats: [m.material] };
+}
+
+/** The parts of a shield's bubble that cover `arc` on each side of a ship. */
+function addSideShields(model: AuraModel, color: Color, arc: Radians): Omit<Layer, 'level'> {
+  const mat = shieldMaterial(color),
+    shape = new THREE.SphereGeometry(SIDE_SHIELD_OUT, 40, 24, 0, arc),
+    g = new THREE.Group();
+  for (const way of [1, -1]) {
+    const m = new THREE.Mesh(shape, mat),
+      turn = new THREE.Group();
+    m.rotation.x = Math.PI / 2; // (its poles up and down, so that the part cut out goes round the ship)
+    turn.add(m);
+    turn.rotation.z = (way * Math.PI) / 2 + Math.PI - arc / 2;
+    g.add(turn);
+  }
+  model.root.add(g);
+  return { obj: g, mats: [mat] };
+}
+
+/** Hide every look of a ship at once. */
+function endFades({ layers, shell, blackout }: Aura): void {
+  for (const l of layers.values()) {
+    l.level = 0;
+    l.obj.visible = false;
+  }
+  if (shell) {
+    shell.t = shell.dur;
+    for (const m of shell.meshes) m.visible = false;
+  }
+  for (const m of blackout ?? []) m.visible = false;
 }

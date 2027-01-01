@@ -101,22 +101,6 @@ export const MARK_LENGTH = 16;
 const whole = (n: unknown, most: number): n is number =>
   Number.isInteger(n) && (n as number) >= 0 && (n as number) <= most;
 
-/** A release, by its commit. (A copy not built by GitHub is 'dev', which is none.) */
-const isCommit = (s: unknown): s is string => typeof s === 'string' && /^[0-9a-f]{40}$/.test(s);
-const isShipId = (s: unknown): s is string => typeof s === 'string' && /^[\w-]{1,60}$/.test(s);
-const arePicks = (list: unknown): list is number[] =>
-  Array.isArray(list) && list.length <= MAX_PICKS && list.every((p) => whole(p, 99));
-/** Could this be what KeyLog makes of the keys of a run? */
-const areKeys = (s: unknown): s is string =>
-  typeof s === 'string' && s !== '' && s.length <= MAX_KEYS_LENGTH && /^[A-Za-z0-9+/]+={0,2}$/.test(s);
-
-/** One player's part in what somebody sent, or null if it can't be one. A `computer` presses no keys. */
-function asPart(sent: unknown, computer = false): Pick<SentRun, 'ship' | 'picks' | 'keys'> | null {
-  const { ship, picks, keys } = (sent ?? {}) as Partial<Record<keyof SentRun, unknown>>;
-  if (!isShipId(ship) || !arePicks(picks)) return null;
-  return (computer && keys === '') || (!computer && areKeys(keys)) ? { ship, picks: [...picks], keys } : null;
-}
-
 /** The run in what somebody sent, without anything else that was in it, or null if it can't be one. */
 export function asSentRun(sent: unknown): SentRun | null {
   const { release, seed, points, day, partner } = (sent ?? {}) as Partial<Record<keyof SentRun, unknown>>,
@@ -136,3 +120,22 @@ export function asSentRun(sent: unknown): SentRun | null {
     ...(theirs && { partner: { ...theirs, ...(computer ? { computer } : online === true && { online }) } }),
   };
 }
+
+/** One player's part in what somebody sent, or null if it can't be one. A `computer` presses no keys. */
+function asPart(sent: unknown, computer = false): Pick<SentRun, 'ship' | 'picks' | 'keys'> | null {
+  const { ship, picks, keys } = (sent ?? {}) as Partial<Record<keyof SentRun, unknown>>;
+  if (!isShipId(ship) || !arePicks(picks)) return null;
+  return (computer && keys === '') || (!computer && areKeys(keys)) ? { ship, picks: [...picks], keys } : null;
+}
+
+const isShipId = (s: unknown): s is string => typeof s === 'string' && /^[\w-]{1,60}$/.test(s);
+
+const arePicks = (list: unknown): list is number[] =>
+  Array.isArray(list) && list.length <= MAX_PICKS && list.every((p) => whole(p, 99));
+
+/** Could this be what KeyLog makes of the keys of a run? */
+const areKeys = (s: unknown): s is string =>
+  typeof s === 'string' && s !== '' && s.length <= MAX_KEYS_LENGTH && /^[A-Za-z0-9+/]+={0,2}$/.test(s);
+
+/** A release, by its commit. (A copy not built by GitHub is 'dev', which is none.) */
+const isCommit = (s: unknown): s is string => typeof s === 'string' && /^[0-9a-f]{40}$/.test(s);

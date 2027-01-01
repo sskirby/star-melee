@@ -283,8 +283,6 @@ export function saveRoomToReopen({ code, token, id, game }: RoomToReopen): boole
   return (game !== undefined && save({ game })) || save({}); // (a fight may be too big for the browser: then the room comes back without it)
 }
 
-const justNow = (at: unknown): boolean => typeof at === 'number' && Math.abs(Date.now() - at) <= REOPEN_WITHIN_MS;
-
 /** The room this page should open again, if any. Asked once: the next reload opens the menu. */
 export function takeRoomToReopen(): RoomToReopen | null {
   try {
@@ -307,3 +305,5 @@ export function takeRoomToReopen(): RoomToReopen | null {
     return null;
   }
 }
+
+const justNow = (at: unknown): boolean => typeof at === 'number' && Math.abs(Date.now() - at) <= REOPEN_WITHIN_MS;

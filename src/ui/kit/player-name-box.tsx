@@ -10,33 +10,9 @@ import { leavesTextBox, TextInput } from './ui-kit.tsx';
 
 /** The box with the focus: what is in it, and when that last changed. Still so as its screen makes way for another. */
 let inUse: { text: string; typedAt: number; second: boolean } | null = null;
-/** Milliseconds after a key in which more are likely to come. */
-const STILL_TYPING_MS = 1500;
-/** The player is in the middle of typing: a box for the same name that comes up now takes over. (One who only left the focus here means the next keys for the game.) */
-const stillTyping = (second: boolean) =>
-  inUse?.second === second && performance.now() - inUse.typedAt < STILL_TYPING_MS ? inUse : null;
 
 /** A box has the focus, which nothing that comes up may take from it. */
 export const nameBoxInUse = (): boolean => inUse !== null;
-
-/** Cut what is typed to what a name may hold, with the cursor staying where it was. */
-function cutToName(el: HTMLInputElement): void {
-  const cursor = el.selectionStart ?? el.value.length;
-  const { before, after } = typedName(el.value.slice(0, cursor), el.value.slice(cursor));
-  if (before + after === el.value) return;
-  el.value = before + after;
-  el.setSelectionRange(before.length, before.length);
-}
-
-/** Typing a name presses none of the game's keys. Enter and Esc leave the box, and Enter goes on to `next`. */
-function nameKey(e: KeyboardEvent<HTMLInputElement>, next?: () => HTMLElement | null): void {
-  if (isFunctionKey(e.code)) return;
-  e.stopPropagation();
-  if (!leavesTextBox(e)) return;
-  e.preventDefault();
-  e.currentTarget.blur();
-  if (e.key === 'Enter') next?.()?.focus();
-}
 
 /** `next`: what gets the focus after Enter. `label`: what a screen reader calls the box. `second`: it is for player 2 at this keyboard. */
 export function PlayerNameBox({
@@ -110,4 +86,29 @@ export function PlayerNameBox({
       }}
     />
   );
+}
+
+/** Milliseconds after a key in which more are likely to come. */
+const STILL_TYPING_MS = 1500;
+/** The player is in the middle of typing: a box for the same name that comes up now takes over. (One who only left the focus here means the next keys for the game.) */
+const stillTyping = (second: boolean) =>
+  inUse?.second === second && performance.now() - inUse.typedAt < STILL_TYPING_MS ? inUse : null;
+
+/** Cut what is typed to what a name may hold, with the cursor staying where it was. */
+function cutToName(el: HTMLInputElement): void {
+  const cursor = el.selectionStart ?? el.value.length;
+  const { before, after } = typedName(el.value.slice(0, cursor), el.value.slice(cursor));
+  if (before + after === el.value) return;
+  el.value = before + after;
+  el.setSelectionRange(before.length, before.length);
+}
+
+/** Typing a name presses none of the game's keys. Enter and Esc leave the box, and Enter goes on to `next`. */
+function nameKey(e: KeyboardEvent<HTMLInputElement>, next?: () => HTMLElement | null): void {
+  if (isFunctionKey(e.code)) return;
+  e.stopPropagation();
+  if (!leavesTextBox(e)) return;
+  e.preventDefault();
+  e.currentTarget.blur();
+  if (e.key === 'Enter') next?.()?.focus();
 }

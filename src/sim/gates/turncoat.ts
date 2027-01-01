@@ -15,6 +15,22 @@ const COLOR = '#ffd27a';
 export const turncoatSeat = (world: World, side: number): number =>
   world.ships.findIndex((s) => s.side === side && s.onCall === 'free' && !!world.seats[s.player].turncoat);
 
+/** This ship fights for the other side from now on, whose `seat` it takes. */
+export function turnCoat(world: World, s: Ship, seat: number): void {
+  const { player: was, x, y } = s;
+  const gone = leftBehind(world, s);
+  // It lets go of everything but the asteroids on its own chain, and so does whoever had a hold on it. (A limpet has no side: it is a part of the hull.)
+  shedAll(s);
+  bringCargo(world, s, world.sides[seat]);
+  breakHolds(world, s);
+  // (With another id it is drawn afresh, in its new colours, and its new pilot knows it for another ship.)
+  Object.assign(s, { player: seat, side: world.sides[seat], id: world.nextId++ });
+  world.ships[was] = gone;
+  world.ships[seat] = s;
+  dropFriends(world);
+  world.emit({ type: 'subvert', x, y, color: COLOR });
+}
+
 /** What the others see of it: a ship of theirs that is gone. */
 function leftBehind(world: World, s: Ship): Ship {
   const { player, side, x, y, vx, vy, angle } = s;
@@ -55,20 +71,4 @@ function breakHolds(world: World, s: Ship): void {
   for (const p of world.projectiles) if (p.grip === s || (p.grip && p.owner === s)) p.grip = null;
   for (const h of world.wrecks) if (h.by === s.id) h.by = null;
   s.towing = undefined;
-}
-
-/** This ship fights for the other side from now on, whose `seat` it takes. */
-export function turnCoat(world: World, s: Ship, seat: number): void {
-  const { player: was, x, y } = s;
-  const gone = leftBehind(world, s);
-  // It lets go of everything but the asteroids on its own chain, and so does whoever had a hold on it. (A limpet has no side: it is a part of the hull.)
-  shedAll(s);
-  bringCargo(world, s, world.sides[seat]);
-  breakHolds(world, s);
-  // (With another id it is drawn afresh, in its new colours, and its new pilot knows it for another ship.)
-  Object.assign(s, { player: seat, side: world.sides[seat], id: world.nextId++ });
-  world.ships[was] = gone;
-  world.ships[seat] = s;
-  dropFriends(world);
-  world.emit({ type: 'subvert', x, y, color: COLOR });
 }

@@ -80,10 +80,6 @@ export function energyPrice(ab: Ability): string {
   return ab.energyCost || more ? `${short(ab.energyCost)}${more ? '+' : ''}` : '';
 }
 
-/** A setting that is switched off, so the stat card leaves it out. */
-const isOff = (field: string, v: unknown) =>
-  v === undefined || v === false || v === 0 || (field.endsWith('Multiplier') && v === 1);
-
 /** The ability's lines on a ship's stat card (after its energy cost), in the order its file lists the fields. */
 export function cardRows(ab: Ability): CardRow[] {
   const rows: CardRow[] = [];
@@ -96,3 +92,7 @@ export function cardRows(ab: Ability): CardRow[] {
   }
   return rows;
 }
+
+/** A setting that is switched off, so the stat card leaves it out. */
+const isOff = (field: string, v: unknown) =>
+  v === undefined || v === false || v === 0 || (field.endsWith('Multiplier') && v === 1);

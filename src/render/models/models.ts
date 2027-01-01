@@ -59,14 +59,6 @@ type MaterialOptions = THREE.MeshStandardMaterialParameters;
 // for plating, a matching color map. The pixels come from src/render/textures/surfacegen.ts,
 // made in the texture workers; prepareSurfaces() starts them early.
 
-function texture(canvas: HTMLCanvasElement, colorSpace: THREE.ColorSpace): THREE.CanvasTexture {
-  const t = new THREE.CanvasTexture(canvas);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.colorSpace = colorSpace;
-  t.anisotropy = 8;
-  return t;
-}
-
 /** A texture of size x size pixels that shows one flat color until fill() gives it its real pixels. */
 function placeholder(size: number, rgb: [number, number, number], colorSpace: THREE.ColorSpace): THREE.CanvasTexture {
   const c = document.createElement('canvas');
@@ -75,6 +67,14 @@ function placeholder(size: number, rgb: [number, number, number], colorSpace: TH
   g.fillStyle = `rgb(${rgb.join(',')})`;
   g.fillRect(0, 0, size, size);
   return texture(c, colorSpace);
+}
+
+function texture(canvas: HTMLCanvasElement, colorSpace: THREE.ColorSpace): THREE.CanvasTexture {
+  const t = new THREE.CanvasTexture(canvas);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = colorSpace;
+  t.anisotropy = 8;
+  return t;
 }
 
 /** Draw pixels made by a texture worker into a placeholder() texture (same size). */
@@ -363,15 +363,6 @@ function lathe(profile: [number, number][], segments = 24): THREE.LatheGeometry 
   g.rotateZ(-PI / 2); // lathe axis +Y -> +X
   return g;
 }
-/** Solid of revolution around Z (a disc lying in the play plane). `profile` is [[radius, z], ...] bottom to top. */
-function disc(profile: [number, number][], segments = 48): THREE.LatheGeometry {
-  const g = new THREE.LatheGeometry(
-    profile.map(([r, z]) => V2(Math.max(r, 1e-4), z)),
-    segments,
-  );
-  g.rotateX(PI / 2); // lathe axis +Y -> +Z
-  return g;
-}
 /** Outline in the XY plane from [[x, y], ...]. */
 function outline(points: [number, number][]): THREE.Shape {
   const s = new THREE.Shape();
@@ -624,6 +615,16 @@ export function toolkit(m: ModelConfig, seed: number) {
   return k;
 }
 
+/** Solid of revolution around Z (a disc lying in the play plane). `profile` is [[radius, z], ...] bottom to top. */
+function disc(profile: [number, number][], segments = 48): THREE.LatheGeometry {
+  const g = new THREE.LatheGeometry(
+    profile.map(([r, z]) => V2(Math.max(r, 1e-4), z)),
+    segments,
+  );
+  g.rotateX(PI / 2); // lathe axis +Y -> +Z
+  return g;
+}
+
 /** Shared building blocks for other procedural meshes (drones, projectiles: see props.ts). */
 export const kit = { hull, organic, plain, dark, glass, glow, lathe, slab, outline, mirrored, taperTube, lumpy, mesh };
 
@@ -631,14 +632,14 @@ export const kit = { hull, organic, plain, dark, glass, glow, lathe, slab, outli
 const PLATING_TILE = 70;
 const PLATING_DENSITY = { min: 0.45, max: 0.95 };
 
-const seedOf = (s: string) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
-
 /** A ship's hull just as its builder makes it, every part still separate: buildShipModel goes on from here. */
 export function buildHull(cfg: Pick<ShipConfig, 'model' | 'id'>): Hull & { blinkers: THREE.Mesh[] } {
   const type = isHullType(cfg.model.type) ? cfg.model.type : FALLBACK_HULL;
   const k = toolkit(cfg.model, seedOf(cfg.id ?? type));
   return { ...HULLS[type](cfg.model, k), blinkers: k.blinkers };
 }
+
+const seedOf = (s: string) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
 
 /** What buildShipModel put in its models, as opposed to what has been hung on them since. */
 const ownParts = new WeakSet<THREE.Object3D>();
@@ -684,39 +685,6 @@ export function copyShipModel(model: ShipModel, look: (material: THREE.Material)
   };
 }
 
-/** An engine's flame: a cone that stretches while it thrusts. */
-function engineFlame([x, y, z, r = 0.12]: Engine, color: string): THREE.Mesh {
-  const f = new THREE.Mesh(new THREE.ConeGeometry(r * 0.9, 1, 8), glow(color));
-  f.geometry.translate(0, 0.5, 0); // base at the engine, tip along +Y
-  f.rotation.z = PI / 2; // ...which now points backwards (-X)
-  f.position.set(x, y, z);
-  return f;
-}
-
-/** The bubble round a ship, not seen until it is shielded. */
-function shieldBubble(color: string): ShipModel['shield'] {
-  const material = new THREE.MeshBasicMaterial({
-    color,
-    transparent: true,
-    opacity: 0.35,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-  });
-  const shield = new THREE.Mesh(new THREE.SphereGeometry(1.35, 32, 16), material);
-  shield.visible = false;
-  return shield;
-}
-
-/** Marks all under `group` as the model's own (effects add things of theirs later, which copies leave out), and gives what of it moves. */
-function claimParts(group: THREE.Object3D): THREE.Object3D[] {
-  const moving: THREE.Object3D[] = [];
-  group.traverse((o) => {
-    ownParts.add(o);
-    if (o.userData.moving) moving.push(o);
-  });
-  return moving;
-}
-
 /** What a ship's model depends on. */
 export type ModelledShip = Pick<ShipConfig, 'model' | 'radius' | 'id' | 'secondary'>;
 
@@ -751,4 +719,37 @@ export function buildShipModel(cfg: ModelledShip): ShipModel {
       update?.(time, ship, clawOut);
     },
   };
+}
+
+/** An engine's flame: a cone that stretches while it thrusts. */
+function engineFlame([x, y, z, r = 0.12]: Engine, color: string): THREE.Mesh {
+  const f = new THREE.Mesh(new THREE.ConeGeometry(r * 0.9, 1, 8), glow(color));
+  f.geometry.translate(0, 0.5, 0); // base at the engine, tip along +Y
+  f.rotation.z = PI / 2; // ...which now points backwards (-X)
+  f.position.set(x, y, z);
+  return f;
+}
+
+/** The bubble round a ship, not seen until it is shielded. */
+function shieldBubble(color: string): ShipModel['shield'] {
+  const material = new THREE.MeshBasicMaterial({
+    color,
+    transparent: true,
+    opacity: 0.35,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const shield = new THREE.Mesh(new THREE.SphereGeometry(1.35, 32, 16), material);
+  shield.visible = false;
+  return shield;
+}
+
+/** Marks all under `group` as the model's own (effects add things of theirs later, which copies leave out), and gives what of it moves. */
+function claimParts(group: THREE.Object3D): THREE.Object3D[] {
+  const moving: THREE.Object3D[] = [];
+  group.traverse((o) => {
+    ownParts.add(o);
+    if (o.userData.moving) moving.push(o);
+  });
+  return moving;
 }

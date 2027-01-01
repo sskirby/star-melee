@@ -155,70 +155,6 @@ void main() {
   if (!left) gl_FragColor = mix(gl_FragColor, vec4(refusedColor, fillOpacity * opacity), refused);
 }`;
 
-/** A faint ring in the player's colour, so mirror matches stay readable. */
-function playerRing(shape: RingShape, color: Color): GlowMesh {
-  const ring = new THREE.Mesh(
-    shapedRing(shape, RING_INSET, RING_WIDTH),
-    new THREE.MeshBasicMaterial({ color, transparent: true, opacity: RING_OPACITY, depthWrite: false }),
-  );
-  ring.position.z = -0.5;
-  return ring;
-}
-
-/** The ball of light at the nose that grows as a beam or a held shot charges (showCharge). */
-function chargeBall(shape: THREE.BufferGeometry): GlowMesh {
-  const ball = new THREE.Mesh(
-    shape,
-    new THREE.MeshBasicMaterial({
-      color: '#ffffff',
-      transparent: true,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-    }),
-  );
-  ball.position.set(GLOW_AT, 0, 0.3);
-  ball.visible = false;
-  return ball;
-}
-
-/** The ring round a ship under a buff that has no look of its own (showHalo). */
-function buffHalo(): GlowMesh {
-  const halo = new THREE.Mesh(
-    new THREE.RingGeometry(1.7, 1.95, 40),
-    new THREE.MeshBasicMaterial({
-      color: '#ffffff',
-      transparent: true,
-      opacity: 0.6,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-    }),
-  );
-  halo.visible = false;
-  return halo;
-}
-
-/** How bright the player ring is. `dimmed`: while another ship is pointed out. */
-function ringBrightness(time: number, cloaked: boolean, dimmed: boolean): number {
-  const full = cloaked ? CLOAKED_RING_OPACITY + CLOAKED_RING_FLICKER * wave(time, 12) : RING_OPACITY;
-  return dimmed ? Math.min(full, OTHERS_RING_OPACITY) : full;
-}
-
-/** How strong a line round the ship is, next to its usual `brightness`. A cloaked ship's fades to no brighter than its player ring (`ring`). */
-function lineStrength(brightness: number, ring: number, cloaked: boolean, dimmed: boolean): number {
-  if (cloaked) return ring / brightness;
-  return dimmed ? OTHERS_DIMMED : 1;
-}
-
-/** Whether its engines are still there: a flagship's can be shot off. */
-const hasEngines = (e: Ship): boolean => !e.flagship?.lost.includes('engines');
-
-/** The most crew a second that the held beam of any other ship burns. */
-function strongestBeamOfOthers(world: World, e: Ship): number {
-  let most = 0;
-  for (const s of world.ships) if (s !== e) most = Math.max(most, s.channel?.damagePerSecond ?? 0);
-  return most;
-}
-
 export class ShipView implements EntityView<Ship> {
   host: ViewHost;
   obj: THREE.Object3D;
@@ -565,3 +501,67 @@ export class ShipView implements EntityView<Ship> {
     this.chain.dispose();
   }
 }
+
+/** A faint ring in the player's colour, so mirror matches stay readable. */
+function playerRing(shape: RingShape, color: Color): GlowMesh {
+  const ring = new THREE.Mesh(
+    shapedRing(shape, RING_INSET, RING_WIDTH),
+    new THREE.MeshBasicMaterial({ color, transparent: true, opacity: RING_OPACITY, depthWrite: false }),
+  );
+  ring.position.z = -0.5;
+  return ring;
+}
+
+/** The ball of light at the nose that grows as a beam or a held shot charges (showCharge). */
+function chargeBall(shape: THREE.BufferGeometry): GlowMesh {
+  const ball = new THREE.Mesh(
+    shape,
+    new THREE.MeshBasicMaterial({
+      color: '#ffffff',
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    }),
+  );
+  ball.position.set(GLOW_AT, 0, 0.3);
+  ball.visible = false;
+  return ball;
+}
+
+/** The ring round a ship under a buff that has no look of its own (showHalo). */
+function buffHalo(): GlowMesh {
+  const halo = new THREE.Mesh(
+    new THREE.RingGeometry(1.7, 1.95, 40),
+    new THREE.MeshBasicMaterial({
+      color: '#ffffff',
+      transparent: true,
+      opacity: 0.6,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    }),
+  );
+  halo.visible = false;
+  return halo;
+}
+
+/** How bright the player ring is. `dimmed`: while another ship is pointed out. */
+function ringBrightness(time: number, cloaked: boolean, dimmed: boolean): number {
+  const full = cloaked ? CLOAKED_RING_OPACITY + CLOAKED_RING_FLICKER * wave(time, 12) : RING_OPACITY;
+  return dimmed ? Math.min(full, OTHERS_RING_OPACITY) : full;
+}
+
+/** How strong a line round the ship is, next to its usual `brightness`. A cloaked ship's fades to no brighter than its player ring (`ring`). */
+function lineStrength(brightness: number, ring: number, cloaked: boolean, dimmed: boolean): number {
+  if (cloaked) return ring / brightness;
+  return dimmed ? OTHERS_DIMMED : 1;
+}
+
+/** The most crew a second that the held beam of any other ship burns. */
+function strongestBeamOfOthers(world: World, e: Ship): number {
+  let most = 0;
+  for (const s of world.ships) if (s !== e) most = Math.max(most, s.channel?.damagePerSecond ?? 0);
+  return most;
+}
+
+/** Whether its engines are still there: a flagship's can be shot off. */
+const hasEngines = (e: Ship): boolean => !e.flagship?.lost.includes('engines');

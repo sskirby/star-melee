@@ -51,76 +51,8 @@ export function replay(
 /** Rows in a table, at most: a longer stretch gets longer rows. */
 const MOST_ROWS = 60;
 
-/** What happened to or was done by a ship, in a few words, or null if that is of no interest. */
-function inWords(e: SimEvent, name: (id: number) => string | null): string | null {
-  const who = 'id' in e && e.id !== undefined ? name(e.id) : null;
-  if (!who) return null;
-  switch (e.type) {
-    case 'ability':
-      return `${who} used ${e.slot} (${e.ability})`;
-    case 'refused':
-      return `${who} pressed ${e.slot} without the energy`;
-    case 'hit':
-      return `${who} ${e.by ? `hit by ${e.by.look}` : 'hurt by no weapon'} for ${Number(e.amount.toFixed(1))}`;
-    case 'status':
-      return `${who}: ${e.kind}`;
-    case 'powerUp':
-      return `${who} took a power-up`;
-    case 'explosion':
-      return e.what === 'ship' ? `${who} blew up` : null;
-    case 'charge':
-    case 'spool':
-      return `${who} charges`;
-    case 'blink':
-      return `${who} jumped`;
-    case 'transform':
-      return `${who} changed to mode ${e.mode}`;
-    case 'cloak':
-    case 'decloak':
-    case 'deflect':
-    case 'ram':
-    case 'board':
-    case 'drain':
-    case 'heal':
-    case 'phase':
-    case 'tether':
-    case 'snap':
-      return `${who}: ${e.type}`;
-    default:
-      return null;
-  }
-}
-
 const whole = (n: number) => String(Math.round(n)),
   tenth = (n: number) => String(Number(n.toFixed(1)));
-
-/** The start of a row of the table: the time, how both ships stand and how far apart. */
-function standing(world: Fight, seat: number): string {
-  const me = world.ships[seat],
-    enemy = world.ships[1 - seat],
-    { arena } = world;
-  const ship = (s: Ship) =>
-    s.alive
-      ? `${tenth(s.crew)} | ${whole(s.energy)} | ${whole(speedOf(s))} | ${whole(arena.distance(s, world.centralBody) - world.centralBody.r - s.r)}`
-      : 'gone | | |';
-  return `| ${tenth(world.time)} | ${ship(me)} | ${ship(enemy)} | ${me.alive && enemy.alive ? whole(arena.distance(me, enemy)) : ''} |`;
-}
-
-/** Add what happened in a step to what is said of its row, with how often. */
-function noteStep(
-  said: Map<string, number>,
-  world: Fight,
-  happened: readonly SimEvent[],
-  name: (id: number) => string | null,
-): void {
-  // (A held ability is no event.)
-  for (const s of world.ships.slice(0, 2))
-    if (s.channel) said.set(`${name(s.id)} held ${s.channel === s.cfg.primary ? 'primary' : 'secondary'} (channel)`, 1);
-  for (const e of happened) {
-    const words = inWords(e, name);
-    if (words) said.set(words, (said.get(words) ?? 0) + 1);
-  }
-}
 
 /** The fight from `from` to `to` as a table, seen from this seat. */
 export function timeline(roster: Roster, flight: Flight, seat: number, from = 0, to = MAX_SECONDS): string {
@@ -163,8 +95,73 @@ export function timeline(roster: Roster, flight: Flight, seat: number, from = 0,
   ].join('\n');
 }
 
-const keysOf = (i: Input) =>
-  (['left', 'right', 'thrust', 'primary', 'secondary'] as const).filter((k) => i[k]).join(' + ') || 'nothing';
+/** The start of a row of the table: the time, how both ships stand and how far apart. */
+function standing(world: Fight, seat: number): string {
+  const me = world.ships[seat],
+    enemy = world.ships[1 - seat],
+    { arena } = world;
+  const ship = (s: Ship) =>
+    s.alive
+      ? `${tenth(s.crew)} | ${whole(s.energy)} | ${whole(speedOf(s))} | ${whole(arena.distance(s, world.centralBody) - world.centralBody.r - s.r)}`
+      : 'gone | | |';
+  return `| ${tenth(world.time)} | ${ship(me)} | ${ship(enemy)} | ${me.alive && enemy.alive ? whole(arena.distance(me, enemy)) : ''} |`;
+}
+
+/** Add what happened in a step to what is said of its row, with how often. */
+function noteStep(
+  said: Map<string, number>,
+  world: Fight,
+  happened: readonly SimEvent[],
+  name: (id: number) => string | null,
+): void {
+  // (A held ability is no event.)
+  for (const s of world.ships.slice(0, 2))
+    if (s.channel) said.set(`${name(s.id)} held ${s.channel === s.cfg.primary ? 'primary' : 'secondary'} (channel)`, 1);
+  for (const e of happened) {
+    const words = inWords(e, name);
+    if (words) said.set(words, (said.get(words) ?? 0) + 1);
+  }
+}
+
+/** What happened to or was done by a ship, in a few words, or null if that is of no interest. */
+function inWords(e: SimEvent, name: (id: number) => string | null): string | null {
+  const who = 'id' in e && e.id !== undefined ? name(e.id) : null;
+  if (!who) return null;
+  switch (e.type) {
+    case 'ability':
+      return `${who} used ${e.slot} (${e.ability})`;
+    case 'refused':
+      return `${who} pressed ${e.slot} without the energy`;
+    case 'hit':
+      return `${who} ${e.by ? `hit by ${e.by.look}` : 'hurt by no weapon'} for ${Number(e.amount.toFixed(1))}`;
+    case 'status':
+      return `${who}: ${e.kind}`;
+    case 'powerUp':
+      return `${who} took a power-up`;
+    case 'explosion':
+      return e.what === 'ship' ? `${who} blew up` : null;
+    case 'charge':
+    case 'spool':
+      return `${who} charges`;
+    case 'blink':
+      return `${who} jumped`;
+    case 'transform':
+      return `${who} changed to mode ${e.mode}`;
+    case 'cloak':
+    case 'decloak':
+    case 'deflect':
+    case 'ram':
+    case 'board':
+    case 'drain':
+    case 'heal':
+    case 'phase':
+    case 'tether':
+    case 'snap':
+      return `${who}: ${e.type}`;
+    default:
+      return null;
+  }
+}
 
 /** All that the pilot in this seat was told at its last decision up to `time`, and what both ships then pressed. */
 export function moment(roster: Roster, flight: Flight, seat: number, time: number): string {
@@ -183,3 +180,6 @@ export function moment(roster: Roster, flight: Flight, seat: number, time: numbe
   });
   return `At ${at.toFixed(2)} s you pressed ${pressed[0]}, and the enemy ${pressed[1]}. (Left turns counter-clockwise.) Your pilot's \`view\` just then:\n\n${JSON.stringify(view)}`;
 }
+
+const keysOf = (i: Input) =>
+  (['left', 'right', 'thrust', 'primary', 'secondary'] as const).filter((k) => i[k]).join(' + ') || 'nothing';

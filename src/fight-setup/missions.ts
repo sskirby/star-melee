@@ -63,50 +63,6 @@ export function checkMission({ list }: Pick<MissionsConfig, 'list'>, sent: unkno
 
 /** How many there are for a team of this size. */
 export const forPlayers = ({ one, more }: PerPlayer, players: number): number => one + more * (players - 1);
-const count = (n: PerPlayer | undefined, players: number): number => (n ? Math.round(forPlayers(n, players)) : 0);
-
-/** So many enemies from the ships with such a score, or else those nearest to it: as many different ones as there are. */
-function drawEnemies(
-  ships: readonly ShipConfig[],
-  [min, max]: readonly [number, number],
-  n: number,
-  seed: number,
-): ShipConfig[] {
-  const off = (s: ShipConfig) => Math.max(0, min - s.score, s.score - max),
-    nearest = Math.min(...ships.map(off));
-  const drawn = shuffled(
-    ships.filter((s) => off(s) <= nearest),
-    makeRng(seed),
-  );
-  return Array.from({ length: n }, (_, i) => drawn[i % drawn.length]);
-}
-
-/** The one huge ship of a mission, if it has one. */
-function bossOf(
-  { kind, monster, name }: MissionConfig,
-  { flagship }: MissionRules,
-  ships: readonly ShipConfig[],
-): FittedShip | null {
-  const byId = (id: string) => ships.find((s) => s.id === id) ?? ships[0];
-  if (kind === 'flagship') {
-    const { fit } = flagship,
-      of = byId(flagship.ship);
-    return upgraded(
-      {
-        ...of,
-        name: flagship.name,
-        radius: fit.radius,
-        mass: fit.mass,
-        model: { ...of.model, type: 'flagship', scale: fit.size / fit.radius },
-        flagship: fit,
-      },
-      flagship.multiply,
-    );
-  }
-  if (kind !== 'monster' || !monster) return null;
-  const of = byId(monster.ship);
-  return { ...of, name, radius: of.radius * monster.size, mass: of.mass * monster.size };
-}
 
 /** The fight of this mission for so many players, who fly these `ours` in turns. */
 export function missionFight(
@@ -146,6 +102,51 @@ export function missionFight(
       };
   }
 }
+
+/** The one huge ship of a mission, if it has one. */
+function bossOf(
+  { kind, monster, name }: MissionConfig,
+  { flagship }: MissionRules,
+  ships: readonly ShipConfig[],
+): FittedShip | null {
+  const byId = (id: string) => ships.find((s) => s.id === id) ?? ships[0];
+  if (kind === 'flagship') {
+    const { fit } = flagship,
+      of = byId(flagship.ship);
+    return upgraded(
+      {
+        ...of,
+        name: flagship.name,
+        radius: fit.radius,
+        mass: fit.mass,
+        model: { ...of.model, type: 'flagship', scale: fit.size / fit.radius },
+        flagship: fit,
+      },
+      flagship.multiply,
+    );
+  }
+  if (kind !== 'monster' || !monster) return null;
+  const of = byId(monster.ship);
+  return { ...of, name, radius: of.radius * monster.size, mass: of.mass * monster.size };
+}
+
+/** So many enemies from the ships with such a score, or else those nearest to it: as many different ones as there are. */
+function drawEnemies(
+  ships: readonly ShipConfig[],
+  [min, max]: readonly [number, number],
+  n: number,
+  seed: number,
+): ShipConfig[] {
+  const off = (s: ShipConfig) => Math.max(0, min - s.score, s.score - max),
+    nearest = Math.min(...ships.map(off));
+  const drawn = shuffled(
+    ships.filter((s) => off(s) <= nearest),
+    makeRng(seed),
+  );
+  return Array.from({ length: n }, (_, i) => drawn[i % drawn.length]);
+}
+
+const count = (n: PerPlayer | undefined, players: number): number => (n ? Math.round(forPlayers(n, players)) : 0);
 
 /** The huge ship of a mission, as strong as it is for so many players. */
 const bossFor = (boss: FittedShip, { crew, power }: MissionLevel, players: number): FittedShip =>

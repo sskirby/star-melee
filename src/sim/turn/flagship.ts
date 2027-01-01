@@ -159,6 +159,16 @@ function fireFan(world: World, s: Ship, p: Part): void {
   world.emit({ type: 'ability', id: s.id, slot: 'primary', ability: 'projectile', look: 'bolt' });
 }
 
+function launchFighters(world: World, s: Ship): void {
+  const f = s.flagship!,
+    { hangar } = s.cfg.flagship!;
+  f.launch = drain(f.launch, world.dt);
+  if (f.launch > 0) return;
+  f.launch = hangar.every;
+  const count = Math.min(hangar.count, hangar.maxActive - countFighters(world, s));
+  if (count > 0) summon(world, s, fighters(s.cfg.flagship!, count));
+}
+
 /** What the hangar launches, as an ability: this many fighters at once. */
 function fighters(
   { hangar: { crew, seconds, speed, turnRate, damage, fireCooldown, color } }: FlagshipFit,
@@ -186,16 +196,6 @@ function fighters(
     recall: false,
     color,
   };
-}
-
-function launchFighters(world: World, s: Ship): void {
-  const f = s.flagship!,
-    { hangar } = s.cfg.flagship!;
-  f.launch = drain(f.launch, world.dt);
-  if (f.launch > 0) return;
-  f.launch = hangar.every;
-  const count = Math.min(hangar.count, hangar.maxActive - countFighters(world, s));
-  if (count > 0) summon(world, s, fighters(s.cfg.flagship!, count));
 }
 
 /** How many fighters it has out. (Those that were subverted are the enemy's.) */

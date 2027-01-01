@@ -29,15 +29,10 @@ export function either(first: Verdicts, second: Verdicts): Verdicts {
   return new Map([...first].map(([name, verdict]) => [name, verdict.rude ? verdict : (second.get(name) ?? verdict)]));
 }
 
-const share = (wrong: number, of: number): string =>
-  of ? `${wrong} of ${of} (${Math.round((100 * wrong) / of)}%)` : 'none judged';
-const row = (cells: string[]): string => `| ${cells.join(' | ')} |`;
 const table = (head: string[], rows: string[][]): string =>
   [row(head), row(head.map(() => '---')), ...rows.map(row)].join('\n');
-/** A name as code in Markdown, so that nothing in it does anything there. (A backtick needs more of them around it.) */
-const quoted = (name: string): string => (name.includes('`') ? `\`\`\`\` ${name} \`\`\`\`` : `\`${name}\``);
-/** What a model wrote, on one line, with nothing in it that Markdown would act on. */
-const plain = (text: string): string => text.replace(/\s+/g, ' ').replace(/[\\`*_[\]<>|~&]/g, '\\$&');
+
+const row = (cells: string[]): string => `| ${cells.join(' | ')} |`;
 
 /** What each judge got wrong, in numbers alone, as a table in Markdown. */
 export function totals(groups: Group[], judges: Map<string, Verdicts>, eitherWay: string[] = []): string {
@@ -54,6 +49,9 @@ export function totals(groups: Group[], judges: Map<string, Verdicts>, eitherWay
     }),
   );
 }
+
+const share = (wrong: number, of: number): string =>
+  of ? `${wrong} of ${of} (${Math.round((100 * wrong) / of)}%)` : 'none judged';
 
 /** The report in Markdown: the totals, each group of names, and every name a judge got wrong. */
 export function report(groups: Group[], undecided: string[], judges: Map<string, Verdicts>): string {
@@ -102,3 +100,9 @@ export function report(groups: Group[], undecided: string[], judges: Map<string,
     ...wrong,
   ].join('\n\n');
 }
+
+/** A name as code in Markdown, so that nothing in it does anything there. (A backtick needs more of them around it.) */
+const quoted = (name: string): string => (name.includes('`') ? `\`\`\`\` ${name} \`\`\`\`` : `\`${name}\``);
+
+/** What a model wrote, on one line, with nothing in it that Markdown would act on. */
+const plain = (text: string): string => text.replace(/\s+/g, ' ').replace(/[\\`*_[\]<>|~&]/g, '\\$&');

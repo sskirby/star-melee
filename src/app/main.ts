@@ -119,15 +119,6 @@ const CARD_SCREENS: readonly Overlay[] = ['menu', 'pause', 'gauntlet', 'campaign
 
 type Hold = NonNullable<Game['hold']>;
 
-/** Where each ship of the world is drawn, to a tenth of its units. Ships can move though no time passes: in an online pause a guest's glide to where they really were. */
-const placesIn = (world: World | null, drift?: ReadonlyMap<number, Drift>): string | undefined =>
-  world?.ships
-    .map((s) => {
-      const d = drift?.get(s.id);
-      return [s.x + (d?.x ?? 0), s.y + (d?.y ?? 0), 100 * (s.angle + (d?.angle ?? 0))].map((n) => n.toFixed(1));
-    })
-    .join();
-
 /** The match flow (match-flow.ts) with a page: what draws and sounds it, the keys, and the loop that plays it. */
 export class Game extends MatchFlow {
   /** Each player's colour: of the fight on screen or its result if it is a melee, else of the menu. */
@@ -866,13 +857,6 @@ export class Game extends MatchFlow {
     this.hold = null; // or the run would still end, in the middle of the fight
   }
 
-  /** Whose music plays. Not once a fight is decided, so that its result is heard, nor over a result or a replay. */
-  private get musicPlace(): MusicPlace | null {
-    if (this.state === 'menu') return 'menu';
-    if (this.choosing) return 'map';
-    return (this.state === 'playing' || this.state === 'paused') && this.world?.endTimer === null ? 'fight' : null;
-  }
-
   /** Sounds stop where they are while the fight, or its replay, stands still, and go on with it. */
   holdSound(): void {
     this.sound.hold(this.state === 'paused' || this.onlinePaused || this.resuming || this.replayStands);
@@ -951,6 +935,13 @@ export class Game extends MatchFlow {
     return this.state === 'playing' && !this.onlinePaused;
   }
 
+  /** The keys that move what is highlighted on the screen that is up, or picked on the menu. Returns whether that moved, where it matters (KeyUse.onItsOwn). */
+  steerHighlight(): boolean {
+    if (this.state === 'paused' || this.onlinePaused || this.waitMenu) this.pauseKeys();
+    if (this.state === 'menu') this.menuKeys();
+    return this.choosing && !this.parted && !!this.current?.choosingKeys();
+  }
+
   /** Either player moves the pause menu's highlight (or that of the box while waiting) with their up / down keys. */
   private pauseKeys() {
     let choice = this.pauseChoice;
@@ -962,13 +953,6 @@ export class Game extends MatchFlow {
       this.pauseChoice = choice;
       this.render();
     }
-  }
-
-  /** The keys that move what is highlighted on the screen that is up, or picked on the menu. Returns whether that moved, where it matters (KeyUse.onItsOwn). */
-  steerHighlight(): boolean {
-    if (this.state === 'paused' || this.onlinePaused || this.waitMenu) this.pauseKeys();
-    if (this.state === 'menu') this.menuKeys();
-    return this.choosing && !this.parted && !!this.current?.choosingKeys();
   }
 
   /**
@@ -1331,31 +1315,6 @@ export class Game extends MatchFlow {
     if (!rewatch.replay || (!this.sidePage && rewatch.play(dt))) super.playWorld(dt);
   }
 
-  /**
-   * How much time the arena's next picture has to move on by, or null if this frame needs none (src/render/draw-pace.ts).
-   * `real`: seconds since the last frame. `passed`: those that the arena moved on. `settling`: the last picture was not yet of a pause at rest. `drift`: how far from its place each ship is drawn.
-   */
-  private pictureDue(
-    real: number,
-    passed: number,
-    settling: boolean,
-    drift?: ReadonlyMap<number, Drift>,
-  ): { real: number; passed: number } | null {
-    const r = this.renderer,
-      world = this.shown;
-    const places = passed ? '' : placesIn(world, drift);
-    const due = this.pace.due({
-      real,
-      passed,
-      most: this.mostPictures,
-      arriving: settling || r.arriving || this.miniatures.size > 0, // (they draw on the arena's canvas)
-      on: [r, r.sized, world],
-      looks: [world?.time, places, r.waited, [...r.revealCloaked].join(), settings()],
-    });
-    if (due || this.pace.still) this.fps.frames++; // (a picture that stands still is as good as drawn)
-    return due;
-  }
-
   /** The most pictures of the arena drawn a second. */
   private get mostPictures(): number {
     return savingBattery() ? this.config.game.render.batterySaver.maxFramesPerSecond : Infinity;
@@ -1399,6 +1358,31 @@ export class Game extends MatchFlow {
     if (!due) return;
     this.drawMiniatures(due.real); // (first: they draw where the frame then goes)
     this.renderer.render(world, due.passed, due.real, this.stepShare, ahead?.drift);
+  }
+
+  /**
+   * How much time the arena's next picture has to move on by, or null if this frame needs none (src/render/draw-pace.ts).
+   * `real`: seconds since the last frame. `passed`: those that the arena moved on. `settling`: the last picture was not yet of a pause at rest. `drift`: how far from its place each ship is drawn.
+   */
+  private pictureDue(
+    real: number,
+    passed: number,
+    settling: boolean,
+    drift?: ReadonlyMap<number, Drift>,
+  ): { real: number; passed: number } | null {
+    const r = this.renderer,
+      world = this.shown;
+    const places = passed ? '' : placesIn(world, drift);
+    const due = this.pace.due({
+      real,
+      passed,
+      most: this.mostPictures,
+      arriving: settling || r.arriving || this.miniatures.size > 0, // (they draw on the arena's canvas)
+      on: [r, r.sized, world],
+      looks: [world?.time, places, r.waited, [...r.revealCloaked].join(), settings()],
+    });
+    if (due || this.pace.still) this.fps.frames++; // (a picture that stands still is as good as drawn)
+    return due;
   }
 
   /** Tell the renderer whose ships to mark, which to show though cloaked, and how far the countdown is. */
@@ -1447,6 +1431,13 @@ export class Game extends MatchFlow {
         this.rewatch.replay?.slow ? SLOW_MOTION : 1,
       );
     }
+  }
+
+  /** Whose music plays. Not once a fight is decided, so that its result is heard, nor over a result or a replay. */
+  private get musicPlace(): MusicPlace | null {
+    if (this.state === 'menu') return 'menu';
+    if (this.choosing) return 'map';
+    return (this.state === 'playing' || this.state === 'paused') && this.world?.endTimer === null ? 'fight' : null;
   }
 
   /** Redraw the UI when something on it that changes on its own did. */
@@ -1545,3 +1536,12 @@ export class Game extends MatchFlow {
     this.render();
   }
 }
+
+/** Where each ship of the world is drawn, to a tenth of its units. Ships can move though no time passes: in an online pause a guest's glide to where they really were. */
+const placesIn = (world: World | null, drift?: ReadonlyMap<number, Drift>): string | undefined =>
+  world?.ships
+    .map((s) => {
+      const d = drift?.get(s.id);
+      return [s.x + (d?.x ?? 0), s.y + (d?.y ?? 0), 100 * (s.angle + (d?.angle ?? 0))].map((n) => n.toFixed(1));
+    })
+    .join();

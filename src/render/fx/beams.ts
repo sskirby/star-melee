@@ -292,15 +292,6 @@ function straight(len: number, segs: number): number[] {
   return p;
 }
 
-/** A straight ribbon of `len`, then another of `len2` that turns off by `turn`, each in `segs` steps. The corner is there twice, so that both keep their width up to it. */
-function bent(len: number, turn: Radians, len2: number, segs: number): number[] {
-  const p = straight(len, segs),
-    dx = Math.cos(turn),
-    dy = Math.sin(turn);
-  for (let i = 0; i <= segs; i++) p.push(len + (dx * len2 * i) / segs, (dy * len2 * i) / segs);
-  return p;
-}
-
 /** A jagged bolt from one point to another by midpoint displacement: x and y of each corner in turn. */
 export function boltPath(
   ends: readonly [x0: number, y0: number, x1: number, y1: number],
@@ -382,86 +373,6 @@ function flare(host: FxHost, color: Color, size: number): THREE.Sprite {
   return s;
 }
 
-/**
- * Makes the ribbons of a forking bolt `len` long, a main one and two forks, and returns what strikes it. They are empty
- * until that is first called with the time, and from then on it gives them a new shape every few hundredths of a second.
- */
-function boltStriker(
-  ribbon: (points: number) => THREE.BufferGeometry,
-  len: number,
-  hw: number,
-  rng: () => number,
-): (time: number) => void {
-  const main = ribbon(33),
-    forks = [ribbon(17), ribbon(17)];
-  let next = 0;
-  return (t) => {
-    if (t < next) return;
-    next = t + 0.045;
-    const p = boltPath([0, 0, len, 0], rng);
-    layRibbon(main, p, (s, total) => hw * (1 - (BOLT_TAPER * s) / total));
-    forks.forEach((f, i) => {
-      const at = Math.floor((0.25 + 0.45 * rng()) * 32) * 2;
-      const fx = p[at],
-        fy = p[at + 1];
-      const fl = (len - fx) * (0.3 + 0.3 * rng()) + 20;
-      const fa = (i ? 1 : -1) * (0.35 + 0.45 * rng());
-      layRibbon(
-        f,
-        boltPath([fx, fy, fx + Math.cos(fa) * fl, fy + Math.sin(fa) * fl], rng, 0.4, 4),
-        (s, total) => hw * 0.6 * (1 - s / total),
-      );
-    });
-  };
-}
-
-/** Lay a tendril `len` long, of a beam `width` wide, and have the shader whip it about. Its shape comes from beam-shape.ts, which also sets what the tendril hits. */
-function layTendril(geo: THREE.BufferGeometry, u: Uniforms, len: number, width: number): void {
-  layRibbon(geo, straight(len, 47), (s, total) => tendrilRibbon(width, s, total) * (0.85 + 0.15 * Math.sin(s * 0.45)));
-  u.uWave.value = tendrilWave(len);
-  // The shader swings it that far to either side of where it was laid.
-  geo.boundingSphere!.radius += u.uWave.value;
-  u.uWaveLen.value = Math.max(50, len * 0.55);
-  u.uWaveSpeed.value = 22;
-}
-
-/** How much of a tendril is out, `k` of the way through its life: it whips out in the first fifth, writhes and drinks, and snaps back to the ship in the last third. */
-function tendrilReach(k: number): number {
-  if (k < 0.2) return k / 0.2;
-  return k > 0.66 ? 1 - (k - 0.66) / 0.34 : 1;
-}
-
-/** Specks of light come off a beam, all along its `len`. */
-function shedDust(host: FxHost, e: BeamShot, style: BeamStyle, len: number): void {
-  const c = Math.cos(e.angle),
-    sn = Math.sin(e.angle);
-  for (let i = 0; i < (style.dust ?? 0); i++) {
-    const d = len * host.rng();
-    host.particles({ x: e.x + c * d, y: e.y + sn * d }, 1, style.dustColor ?? e.color, 40, 0.45);
-  }
-}
-
-/** Show as much of a tendril `len` long as is out, `k` of the way through its life, with its `tip` there. */
-function whipOut(u: Uniforms, tip: THREE.Sprite, len: number, k: number): void {
-  const reach = tendrilReach(k);
-  u.uReach.value = len * reach;
-  u.uOpacity.value = 1;
-  tip.position.x = len * reach;
-  tip.visible = reach > 0.95;
-}
-
-/** The flare where a beam hits, `size` across at first, swells and flickers as it fades, `k` of the way through its life. */
-function fadeImpact(impact: THREE.Sprite, size: number, bright: number, k: number, flickering: number): void {
-  impact.material.opacity = (1 - k) ** 1.5 * bright;
-  impact.scale.setScalar(size * (1 + 0.6 * k) * (0.85 + 0.3 * flickering));
-}
-
-/** The flare where a beam leaves the ship shrinks as it fades. */
-function fadeMuzzle(muzzle: THREE.Sprite, size: number, bright: number, k: number): void {
-  muzzle.material.opacity = (1 - k) ** 2 * bright;
-  muzzle.scale.setScalar(size * (1 - 0.5 * k));
-}
-
 /** An instant beam (or a chain arc) from a 'beam' event, drawn in the shot's look. */
 export function instantBeam(host: FxHost, e: BeamShot): BeamEffect {
   const style = lookUp(LOOKS, e.look ?? 'laser') ?? LOOKS.laser;
@@ -525,6 +436,86 @@ export function instantBeam(host: FxHost, e: BeamShot): BeamEffect {
   };
 }
 
+/**
+ * Makes the ribbons of a forking bolt `len` long, a main one and two forks, and returns what strikes it. They are empty
+ * until that is first called with the time, and from then on it gives them a new shape every few hundredths of a second.
+ */
+function boltStriker(
+  ribbon: (points: number) => THREE.BufferGeometry,
+  len: number,
+  hw: number,
+  rng: () => number,
+): (time: number) => void {
+  const main = ribbon(33),
+    forks = [ribbon(17), ribbon(17)];
+  let next = 0;
+  return (t) => {
+    if (t < next) return;
+    next = t + 0.045;
+    const p = boltPath([0, 0, len, 0], rng);
+    layRibbon(main, p, (s, total) => hw * (1 - (BOLT_TAPER * s) / total));
+    forks.forEach((f, i) => {
+      const at = Math.floor((0.25 + 0.45 * rng()) * 32) * 2;
+      const fx = p[at],
+        fy = p[at + 1];
+      const fl = (len - fx) * (0.3 + 0.3 * rng()) + 20;
+      const fa = (i ? 1 : -1) * (0.35 + 0.45 * rng());
+      layRibbon(
+        f,
+        boltPath([fx, fy, fx + Math.cos(fa) * fl, fy + Math.sin(fa) * fl], rng, 0.4, 4),
+        (s, total) => hw * 0.6 * (1 - s / total),
+      );
+    });
+  };
+}
+
+/** Lay a tendril `len` long, of a beam `width` wide, and have the shader whip it about. Its shape comes from beam-shape.ts, which also sets what the tendril hits. */
+function layTendril(geo: THREE.BufferGeometry, u: Uniforms, len: number, width: number): void {
+  layRibbon(geo, straight(len, 47), (s, total) => tendrilRibbon(width, s, total) * (0.85 + 0.15 * Math.sin(s * 0.45)));
+  u.uWave.value = tendrilWave(len);
+  // The shader swings it that far to either side of where it was laid.
+  geo.boundingSphere!.radius += u.uWave.value;
+  u.uWaveLen.value = Math.max(50, len * 0.55);
+  u.uWaveSpeed.value = 22;
+}
+
+/** Specks of light come off a beam, all along its `len`. */
+function shedDust(host: FxHost, e: BeamShot, style: BeamStyle, len: number): void {
+  const c = Math.cos(e.angle),
+    sn = Math.sin(e.angle);
+  for (let i = 0; i < (style.dust ?? 0); i++) {
+    const d = len * host.rng();
+    host.particles({ x: e.x + c * d, y: e.y + sn * d }, 1, style.dustColor ?? e.color, 40, 0.45);
+  }
+}
+
+/** Show as much of a tendril `len` long as is out, `k` of the way through its life, with its `tip` there. */
+function whipOut(u: Uniforms, tip: THREE.Sprite, len: number, k: number): void {
+  const reach = tendrilReach(k);
+  u.uReach.value = len * reach;
+  u.uOpacity.value = 1;
+  tip.position.x = len * reach;
+  tip.visible = reach > 0.95;
+}
+
+/** How much of a tendril is out, `k` of the way through its life: it whips out in the first fifth, writhes and drinks, and snaps back to the ship in the last third. */
+function tendrilReach(k: number): number {
+  if (k < 0.2) return k / 0.2;
+  return k > 0.66 ? 1 - (k - 0.66) / 0.34 : 1;
+}
+
+/** The flare where a beam hits, `size` across at first, swells and flickers as it fades, `k` of the way through its life. */
+function fadeImpact(impact: THREE.Sprite, size: number, bright: number, k: number, flickering: number): void {
+  impact.material.opacity = (1 - k) ** 1.5 * bright;
+  impact.scale.setScalar(size * (1 + 0.6 * k) * (0.85 + 0.3 * flickering));
+}
+
+/** The flare where a beam leaves the ship shrinks as it fades. */
+function fadeMuzzle(muzzle: THREE.Sprite, size: number, bright: number, k: number): void {
+  muzzle.material.opacity = (1 - k) ** 2 * bright;
+  muzzle.scale.setScalar(size * (1 - 0.5 * k));
+}
+
 /** How quickly the end of a held beam follows the hull it is on, so that a tentacle that crosses it doesn't make it jump. */
 const FOLLOW_RATE = 15;
 
@@ -545,9 +536,6 @@ const HELD_KNOBS: Record<
 
 /** How many sparks a burning beam throws off what it hits, per second. */
 const BURN_SPARK_RATE = 30;
-
-/** Half the width of a tractor beam's cone where it meets its target: wide enough to take it in. */
-const coneAt = (t: Ship['tractorTarget']): number => (t ? Math.max(24, t.r * 1.8) : 22);
 
 /** The held beam a ship draws while it channels: tractor, stasis web or a burning projector. */
 export class HeldBeam {
@@ -738,15 +726,16 @@ export class HeldBeam {
   }
 }
 
-/** The colour of the chain's link `i`: every other one is darker, and rust has got into some. */
-function linkColor(i: number): Color {
-  if (i % 7 === 3 || i % 11 === 5) return '#a8623a';
-  return i % 2 ? '#a9a294' : '#cfc7b6';
-}
+/** Half the width of a tractor beam's cone where it meets its target: wide enough to take it in. */
+const coneAt = (t: Ship['tractorTarget']): number => (t ? Math.max(24, t.r * 1.8) : 22);
 
-/** How far the middle of the chain bows out to one side: as much as its extra length allows if it is slack. A taut one thrums. */
-function bowOf(slack: number, d: number, time: number): number {
-  return slack > 1 ? Math.min(d * 0.35, Math.sqrt(slack * d) * 0.45) : wave(time, 55) * 1.2;
+/** A straight ribbon of `len`, then another of `len2` that turns off by `turn`, each in `segs` steps. The corner is there twice, so that both keep their width up to it. */
+function bent(len: number, turn: Radians, len2: number, segs: number): number[] {
+  const p = straight(len, segs),
+    dx = Math.cos(turn),
+    dy = Math.sin(turn);
+  for (let i = 0; i <= segs; i++) p.push(len + (dx * len2 * i) / segs, (dy * len2 * i) / segs);
+  return p;
 }
 
 /** The Grabba Klaw's chain, from the ship's crane to its claw: heavy links that snake as it runs out, sag when slack and hum when taut. */
@@ -829,6 +818,17 @@ export class KlawChain {
     this.mesh.geometry.dispose();
     freeMaterial(this.mesh.material as THREE.Material);
   }
+}
+
+/** The colour of the chain's link `i`: every other one is darker, and rust has got into some. */
+function linkColor(i: number): Color {
+  if (i % 7 === 3 || i % 11 === 5) return '#a8623a';
+  return i % 2 ? '#a9a294' : '#cfc7b6';
+}
+
+/** How far the middle of the chain bows out to one side: as much as its extra length allows if it is slack. A taut one thrums. */
+function bowOf(slack: number, d: number, time: number): number {
+  return slack > 1 ? Math.min(d * 0.35, Math.sqrt(slack * d) * 0.45) : wave(time, 55) * 1.2;
 }
 
 /** One stretch of a light wall: a white-hot line in a sheet of glow that gutters out. */

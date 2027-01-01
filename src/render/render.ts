@@ -114,18 +114,6 @@ const MAX_PARTICLES = 4000;
 /** How far from its position a particle's glow can reach (its sprite is 9 across). */
 const PARTICLE_REACH = 9;
 
-/**
- * How to draw on this device: game.json render.quality.low on phones and
- * tablets, whose GPUs can't fill a high-density screen through bloom and
- * multisampling at a steady frame rate, and .high elsewhere (or whichever one there is), unless the player's
- * settings say which (src/settings/settings.ts).
- */
-function deviceQuality(game: GameConfig): QualityConfig & { lowPower: boolean } {
-  const lowPower = lowDetail();
-  const { low, high } = game.render.quality;
-  return { lowPower, ...(lowPower ? (low ?? high) : (high ?? low))! };
-}
-
 /** The longest thing drawn out from a ship (a beam), so a copy of the arena just out of view still shows it. */
 const WRAP_MARGIN = 1300;
 
@@ -143,13 +131,6 @@ interface Pointed {
 }
 /** Something that there is an arrow to while it is out of view. */
 type Pointable = Pointed & { thing: Point & { r: number } };
-
-/** The colour of the sparks of a shot that ship `id` turned aside: its shield's while that is up. */
-function deflectColor(world: World, id: number): Color {
-  const s = world.ships.find((sh) => sh.id === id),
-    by = s && ((s.shield > 0 && abilityOfType(s.cfg, 'shield')) || s.cfg.secondary);
-  return by?.color ?? '#88bbff';
-}
 
 interface SparksLook {
   count: number;
@@ -173,42 +154,6 @@ const ONLY_SPARKS = {
   decloak: { count: 30, color: '#88ffcc', speed: 90, life: 0.5 },
 } satisfies Partial<Record<SimEvent['type'], SparksLook> & Record<Colorless, SparksLook & { color: Color }>>;
 type OnlySparks = EventOf<keyof typeof ONLY_SPARKS>;
-const isOnlySparks = (e: SimEvent): e is OnlySparks => e.type in ONLY_SPARKS;
-
-/** The colour of the sparks as something deeply unlikely happens. */
-function improbableColor({ kind, color }: EventOf<'improbable'>): Color {
-  if (kind === 'petunias') return '#ff7ad8';
-  return kind === 'tea' ? '#c89060' : color;
-}
-
-/** The shapes that whatever is too simple to need its own is drawn with. */
-const simpleShapes = () => ({
-  bolt: markShared(new THREE.SphereGeometry(1, 8, 6)),
-  beam: markShared(new THREE.BoxGeometry(1, 1, 1).translate(0.5, 0, 0)),
-  flash: markShared(new THREE.SphereGeometry(1, 16, 10)),
-  ring: markShared(new THREE.RingGeometry(0.92, 1, 64)),
-});
-
-/** The gates to which this side is to tow a wreck. */
-function pointToGoals(pointed: Pointable[], world: World, side: number): void {
-  for (const g of world.gates) if (g.goal && world.sides[g.player] === side) pointed.push({ goal: g.player, thing: g });
-}
-
-/** Every power-up, those sent before others first. */
-function pointToPowerUps(pointed: Pointable[], world: World): void {
-  for (const thing of world.powerUps.toSorted((a, b) => Number(!!b.sent) - Number(!!a.sent)))
-    pointed.push({ what: thing.what, thing });
-}
-
-function pointToExits(pointed: Pointable[], world: World): void {
-  for (const g of world.gates) if (g.exit) pointed.push({ wayOut: g.player, thing: g });
-}
-
-/** How far the central body is on its way to being another, from 0 to 1. */
-function howFarChanged({ since, started }: BodyChange, seconds: number): number {
-  if (seconds > 0) return clamp01(since / seconds);
-  return started ? 1 : 0;
-}
 
 /** What one renderer hands the next: see Renderer.handOver. */
 export interface Gpu {
@@ -665,31 +610,6 @@ export class Renderer {
     return made;
   }
 
-  /** Show the central body as it is right now, also halfway to another one. That one is made as soon as it is known, so that its pictures and shaders are there in time. */
-  private showBody(world: World | null): void {
-    const c = world?.bodyChange,
-      at = this.theme.centralBody,
-      r = world?.centralBody.r ?? at.radius;
-    const old = c && this.bodyView(c.from),
-      next = this.bodyView(c ? c.to : at),
-      k = c ? howFarChanged(c, this.game.centralBody.change.seconds) : 1;
-    this.centralBody = old && !c.started ? old : next;
-    this.keepBodies(old, next);
-    old?.show(r, 'from', k);
-    next.show(r, c ? 'to' : 'only', k);
-    this.ground.r = r;
-    this.bendRing.update(world);
-  }
-
-  /** Free all the central bodies but these two. */
-  private keepBodies(old: CentralBodyView | null | undefined, next: CentralBodyView): void {
-    for (const v of this.bodies.filter((v) => v !== old && v !== next)) {
-      this.root.remove(v.obj);
-      v.dispose();
-    }
-    this.bodies = this.bodies.filter((v) => v === old || v === next);
-  }
-
   buildParticles(): void {
     const g = new THREE.BufferGeometry();
     this.pPos = new Float32Array(MAX_PARTICLES * 3);
@@ -843,15 +763,6 @@ export class Renderer {
     return this.views.get(id) as ShipView | undefined;
   }
 
-  /** Where to show the end of a drone or limpet: where it was last drawn on a ship's hull, if it was on one. */
-  private seatedAt({ id, x, y }: { id?: number; x: number; y: number }, world: World): Point {
-    for (const s of world.ships) {
-      const at = id === undefined ? undefined : this.shipView(s.id)?.seats.placeOf(id);
-      if (at) return this.root.worldToLocal(at);
-    }
-    return { x, y };
-  }
-
   /** Turn what happened in the simulation this frame into sparks, flashes, shockwaves and camera shake. */
   handleEvents(events: SimEvent[], world: World): void {
     this.abilityFx.handleEvents(events, world);
@@ -906,6 +817,15 @@ export class Renderer {
       default:
         this.showInSpace(e, world);
     }
+  }
+
+  /** Where to show the end of a drone or limpet: where it was last drawn on a ship's hull, if it was on one. */
+  private seatedAt({ id, x, y }: { id?: number; x: number; y: number }, world: World): Point {
+    for (const s of world.ships) {
+      const at = id === undefined ? undefined : this.shipView(s.id)?.seats.placeOf(id);
+      if (at) return this.root.worldToLocal(at);
+    }
+    return { x, y };
   }
 
   /** What is seen of an event at the place where it happened. */
@@ -1340,6 +1260,31 @@ export class Renderer {
     this.updateCamera(world, frameDt);
   }
 
+  /** Show the central body as it is right now, also halfway to another one. That one is made as soon as it is known, so that its pictures and shaders are there in time. */
+  private showBody(world: World | null): void {
+    const c = world?.bodyChange,
+      at = this.theme.centralBody,
+      r = world?.centralBody.r ?? at.radius;
+    const old = c && this.bodyView(c.from),
+      next = this.bodyView(c ? c.to : at),
+      k = c ? howFarChanged(c, this.game.centralBody.change.seconds) : 1;
+    this.centralBody = old && !c.started ? old : next;
+    this.keepBodies(old, next);
+    old?.show(r, 'from', k);
+    next.show(r, c ? 'to' : 'only', k);
+    this.ground.r = r;
+    this.bendRing.update(world);
+  }
+
+  /** Free all the central bodies but these two. */
+  private keepBodies(old: CentralBodyView | null | undefined, next: CentralBodyView): void {
+    for (const v of this.bodies.filter((v) => v !== old && v !== next)) {
+      this.root.remove(v.obj);
+      v.dispose();
+    }
+    this.bodies = this.bodies.filter((v) => v === old || v === next);
+  }
+
   /** The sky, then each copy of the arena (for wraparound) that reaches into view. Called by the composer's first pass. */
   drawScenes(buffer: THREE.WebGLRenderTarget): void {
     // New materials are built before they are drawn, and wait out of sight until they are ready
@@ -1378,4 +1323,60 @@ export class Renderer {
       }
     }
   }
+}
+
+/**
+ * How to draw on this device: game.json render.quality.low on phones and
+ * tablets, whose GPUs can't fill a high-density screen through bloom and
+ * multisampling at a steady frame rate, and .high elsewhere (or whichever one there is), unless the player's
+ * settings say which (src/settings/settings.ts).
+ */
+function deviceQuality(game: GameConfig): QualityConfig & { lowPower: boolean } {
+  const lowPower = lowDetail();
+  const { low, high } = game.render.quality;
+  return { lowPower, ...(lowPower ? (low ?? high) : (high ?? low))! };
+}
+
+/** The shapes that whatever is too simple to need its own is drawn with. */
+const simpleShapes = () => ({
+  bolt: markShared(new THREE.SphereGeometry(1, 8, 6)),
+  beam: markShared(new THREE.BoxGeometry(1, 1, 1).translate(0.5, 0, 0)),
+  flash: markShared(new THREE.SphereGeometry(1, 16, 10)),
+  ring: markShared(new THREE.RingGeometry(0.92, 1, 64)),
+});
+
+/** Every power-up, those sent before others first. */
+function pointToPowerUps(pointed: Pointable[], world: World): void {
+  for (const thing of world.powerUps.toSorted((a, b) => Number(!!b.sent) - Number(!!a.sent)))
+    pointed.push({ what: thing.what, thing });
+}
+
+function pointToExits(pointed: Pointable[], world: World): void {
+  for (const g of world.gates) if (g.exit) pointed.push({ wayOut: g.player, thing: g });
+}
+
+/** The gates to which this side is to tow a wreck. */
+function pointToGoals(pointed: Pointable[], world: World, side: number): void {
+  for (const g of world.gates) if (g.goal && world.sides[g.player] === side) pointed.push({ goal: g.player, thing: g });
+}
+
+/** How far the central body is on its way to being another, from 0 to 1. */
+function howFarChanged({ since, started }: BodyChange, seconds: number): number {
+  if (seconds > 0) return clamp01(since / seconds);
+  return started ? 1 : 0;
+}
+
+const isOnlySparks = (e: SimEvent): e is OnlySparks => e.type in ONLY_SPARKS;
+
+/** The colour of the sparks of a shot that ship `id` turned aside: its shield's while that is up. */
+function deflectColor(world: World, id: number): Color {
+  const s = world.ships.find((sh) => sh.id === id),
+    by = s && ((s.shield > 0 && abilityOfType(s.cfg, 'shield')) || s.cfg.secondary);
+  return by?.color ?? '#88bbff';
+}
+
+/** The colour of the sparks as something deeply unlikely happens. */
+function improbableColor({ kind, color }: EventOf<'improbable'>): Color {
+  if (kind === 'petunias') return '#ff7ad8';
+  return kind === 'tea' ? '#c89060' : color;
 }

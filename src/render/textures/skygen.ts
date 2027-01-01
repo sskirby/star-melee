@@ -151,14 +151,6 @@ interface Broad {
 /** How deep inside the dust a place is (negative outside), in the nebula's own frame: `u` across, `v` up from its foot. */
 type Shape = (u: number, v: number, wobble: number) => number;
 
-/** A rounded limb from one point to another, its half-width running from `r0` to `r1`. */
-function limb(u: number, v: number, u0: number, v0: number, u1: number, v1: number, r0: number, r1: number): number {
-  const du = u1 - u0,
-    dv = v1 - v0;
-  const t = clamp01(((u - u0) * du + (v - v0) * dv) / (du * du + dv * dv));
-  return lerp(r0, r1, t) - Math.hypot(u - u0 - du * t, v - v0 - dv * t);
-}
-
 function pillars(rng: Rng): Shape {
   const count = 3 + Math.floor(rng() * 2),
     side = rng() < 0.5 ? 1 : -1;
@@ -200,6 +192,14 @@ function horsehead(rng: Rng): Shape {
   };
 }
 
+/** A rounded limb from one point to another, its half-width running from `r0` to `r1`. */
+function limb(u: number, v: number, u0: number, v0: number, u1: number, v1: number, r0: number, r1: number): number {
+  const du = u1 - u0,
+    dv = v1 - v0;
+  const t = clamp01(((u - u0) * du + (v - v0) * dv) / (du * du + dv * dv));
+  return lerp(r0, r1, t) - Math.hypot(u - u0 - du * t, v - v0 - dv * t);
+}
+
 /** The texture of a painting's dust and gas: lumps like a cauliflower's, with round tops and creases between them, and a fine grain. */
 export function texture(seed: number) {
   const f1 = gradientNoise(seed + 5),
@@ -217,12 +217,6 @@ export function texture(seed: number) {
 }
 /** How far the texture is dragged along by the broad swirls (see Broad's warp). */
 export const TEXTURE_WARP = 0.1;
-
-/** Where the stars that light a painting stand, in the nebula's own frame. */
-function lightAbove(rng: Rng, kind: NebulaKind): { u: number; v: number } {
-  if (kind === 'bubble') return { u: 0, v: 0.42 };
-  return kind === 'horsehead' ? { u: rng.range(-0.3, 0.3), v: 0.72 } : { u: rng.range(-0.35, 0.35), v: 0.7 };
-}
 
 /** What the light falls on, in the kinds of painting that have such a thing. */
 const SHAPES: Partial<Record<NebulaKind, (rng: Rng) => Shape>> = { pillars, horsehead };
@@ -294,6 +288,12 @@ export function plan({ kind, seed }: SkySpec) {
   return { broad, light, up: { x: -sin, y: cos }, aspect, seed, kind };
 }
 
+/** Where the stars that light a painting stand, in the nebula's own frame. */
+function lightAbove(rng: Rng, kind: NebulaKind): { u: number; v: number } {
+  if (kind === 'bubble') return { u: 0, v: 0.42 };
+  return kind === 'horsehead' ? { u: rng.range(-0.3, 0.3), v: 0.72 } : { u: rng.range(-0.35, 0.35), v: 0.7 };
+}
+
 /** Where the stars that light a painting are: right and up from its middle, in picture heights. */
 export const skyLight = (spec: SkySpec): { x: number; y: number } => plan(spec).light;
 
@@ -324,6 +324,138 @@ interface BroadField {
   W: number;
   H: number;
   aspect: number;
+}
+
+/** The broad strokes at a pixel, blended from the four places of the grid around it, into `into`. */
+function sampleField({ cols, values }: BroadField, px: number, py: number, into: Float32Array): void {
+  const gx = px / GRID,
+    gy = py / GRID,
+    i = Math.floor(gx),
+    j = Math.floor(gy),
+    u = gx - i,
+    v = gy - j;
+  const a = (j * cols + i) * FIELDS,
+    b = a + cols * FIELDS;
+  for (let k = 0; k < FIELDS; k++) {
+    const lo = values[a + k] + (values[a + FIELDS + k] - values[a + k]) * u,
+      hi = values[b + k] + (values[b + FIELDS + k] - values[b + k]) * u;
+    into[k] = lo + (hi - lo) * v;
+  }
+}
+
+/** One row of the texture of dust and gas, with one pixel to spare at its end. */
+interface TextureRow {
+  lumps: Float32Array;
+  fine: Float32Array;
+  /** 1 where nothing is painted, which saves most of the work. */
+  empty: Uint8Array;
+}
+
+/** The colours that a sky is painted with. */
+interface Tints {
+  main: RGB[];
+  near: RGB[];
+  farOff: RGB[];
+  space: RGB;
+}
+
+/** What the streaks of a painting's gas are made with. */
+interface Curtain {
+  /** The way up the nebula. */
+  up: Place;
+  streaky: number;
+  f1: PlaneNoise;
+  f2: PlaneNoise;
+}
+
+/** The fine detail at a pixel: where it is, its texture, and how steeply that falls away towards the stars. */
+interface Detail {
+  x: number;
+  y: number;
+  lumps: number;
+  fine: number;
+  lumpFall: number;
+  fineFall: number;
+}
+
+/** What the light of a pixel is made of. */
+interface Light {
+  gas: number;
+  bright: number;
+  mixNear: number;
+  farBody: number;
+  cover: number;
+  rim: number;
+  haze: number;
+  skin: number;
+  /** A trace of noise, so that faint gradients don't show as steps. */
+  dither: number;
+  /** Red, green and blue, as they are put together. */
+  painted: number[];
+}
+
+/**
+ * Rows y0..y1 (from the bottom) of the sky: how much light it adds, as sRGB, and in alpha how much
+ * of what is behind it the dust and the glowing gas hide. So blend it as `picture + behind * (1 - alpha)`.
+ * The gas hides empty space too, which would change the gas's colours, so that much of EMPTY_SPACE is in its light.
+ */
+export function skyPixels(spec: SkySpec, y0 = 0, y1 = SKY_H, H = SKY_H): Uint8ClampedArray {
+  const W = Math.round((H * SKY_W) / SKY_H);
+  const painting = plan(spec),
+    { aspect, seed } = painting;
+  const field = broadField(painting, W, H);
+  castShadows(field, painting.light);
+
+  const brush = texture(seed),
+    tints = tintsOf(spec);
+  const curtain: Curtain = {
+    up: painting.up,
+    streaky: painting.kind === 'horsehead' ? 0.5 : 0.14,
+    f1: brush.f1,
+    f2: brush.f2,
+  };
+  const out = new Uint8ClampedArray(W * (y1 - y0) * 4);
+  // All three are written over for every pixel.
+  const f = new Float32Array(FIELDS),
+    detail: Detail = { x: 0, y: 0, lumps: 0, fine: 0, lumpFall: 0, fineFall: 0 },
+    light: Light = {
+      gas: 0,
+      bright: 0,
+      mixNear: 0,
+      farBody: 0,
+      cover: 0,
+      rim: 0,
+      haze: 0,
+      skin: 0,
+      dither: 0,
+      painted: [0, 0, 0],
+    };
+  // The texture of the row being painted and of the one above, so that its slope can be read off its neighbours.
+  let below = textureRow(W),
+    here = textureRow(W);
+  fillTextureRow(field, brush, y0, below);
+  for (let py = y0; py < y1; py++) {
+    fillTextureRow(field, brush, py + 1, here);
+    const grain = makeRng(seed + 7 + py);
+    for (let px = 0; px < W; px++) {
+      if (below.empty[px]) continue;
+      sampleField(field, px, py, f);
+      detail.x = (px / W - 0.5) * aspect;
+      detail.y = py / H - 0.5;
+      detail.lumps = below.lumps[px];
+      detail.fine = below.fine[px];
+      const to = towards(painting.light, detail.x, detail.y);
+      detail.lumpFall = fallTowards(to, below.lumps, here.lumps, px) * H;
+      detail.fineFall = fallTowards(to, below.fine, here.fine, px) * H;
+
+      lightGas(light, curtain, f, detail);
+      lightDust(light, f, detail);
+      light.dither = grain() - 0.5;
+      paintPixel(out, ((py - y0) * W + px) * 4, tints, light);
+    }
+    [below, here] = [here, below];
+  }
+  return out;
 }
 
 /** A painting's broad strokes on the grid, before any shadows. */
@@ -395,30 +527,11 @@ function lightSlopes(
   values[at + GAS_FALL] = fall(GAS);
 }
 
-/** The broad strokes at a pixel, blended from the four places of the grid around it, into `into`. */
-function sampleField({ cols, values }: BroadField, px: number, py: number, into: Float32Array): void {
-  const gx = px / GRID,
-    gy = py / GRID,
-    i = Math.floor(gx),
-    j = Math.floor(gy),
-    u = gx - i,
-    v = gy - j;
-  const a = (j * cols + i) * FIELDS,
-    b = a + cols * FIELDS;
-  for (let k = 0; k < FIELDS; k++) {
-    const lo = values[a + k] + (values[a + FIELDS + k] - values[a + k]) * u,
-      hi = values[b + k] + (values[b + FIELDS + k] - values[b + k]) * u;
-    into[k] = lo + (hi - lo) * v;
-  }
+function tintsOf({ palettes }: SkySpec): Tints {
+  const all = palettes.map((p) => p.map(rgb));
+  return { main: all[0], near: all[1 % all.length], farOff: all[2 % all.length], space: rgb(EMPTY_SPACE) };
 }
 
-/** One row of the texture of dust and gas, with one pixel to spare at its end. */
-interface TextureRow {
-  lumps: Float32Array;
-  fine: Float32Array;
-  /** 1 where nothing is painted, which saves most of the work. */
-  empty: Uint8Array;
-}
 const textureRow = (W: number): TextureRow => ({
   lumps: new Float32Array(W + 1),
   fine: new Float32Array(W + 1),
@@ -441,61 +554,6 @@ function fillTextureRow(field: BroadField, brush: ReturnType<typeof texture>, py
     into.lumps[px] = brush.lumps(x, y);
     into.fine[px] = brush.fine(x, y);
   }
-}
-
-/** The colours that a sky is painted with. */
-interface Tints {
-  main: RGB[];
-  near: RGB[];
-  farOff: RGB[];
-  space: RGB;
-}
-
-function tintsOf({ palettes }: SkySpec): Tints {
-  const all = palettes.map((p) => p.map(rgb));
-  return { main: all[0], near: all[1 % all.length], farOff: all[2 % all.length], space: rgb(EMPTY_SPACE) };
-}
-
-/** One channel of the colour `t` of the way along a palette. */
-function ramp(p: RGB[], t: number, k: 0 | 1 | 2): number {
-  const at = clamp01(t) * (p.length - 1),
-    i = Math.floor(at);
-  return lerp(p[i][k], p[Math.min(p.length - 1, i + 1)][k], at - i);
-}
-
-/** What the streaks of a painting's gas are made with. */
-interface Curtain {
-  /** The way up the nebula. */
-  up: Place;
-  streaky: number;
-  f1: PlaneNoise;
-  f2: PlaneNoise;
-}
-
-/** The fine detail at a pixel: where it is, its texture, and how steeply that falls away towards the stars. */
-interface Detail {
-  x: number;
-  y: number;
-  lumps: number;
-  fine: number;
-  lumpFall: number;
-  fineFall: number;
-}
-
-/** What the light of a pixel is made of. */
-interface Light {
-  gas: number;
-  bright: number;
-  mixNear: number;
-  farBody: number;
-  cover: number;
-  rim: number;
-  haze: number;
-  skin: number;
-  /** A trace of noise, so that faint gradients don't show as steps. */
-  dither: number;
-  /** Red, green and blue, as they are put together. */
-  painted: number[];
 }
 
 /** How much a row of the texture faces the light at a pixel, by how it rises to the next pixel and to the row above. */
@@ -564,68 +622,11 @@ function paintPixel(
   out[o + 3] = (1 - pastDust * pastGas) * 255;
 }
 
-/**
- * Rows y0..y1 (from the bottom) of the sky: how much light it adds, as sRGB, and in alpha how much
- * of what is behind it the dust and the glowing gas hide. So blend it as `picture + behind * (1 - alpha)`.
- * The gas hides empty space too, which would change the gas's colours, so that much of EMPTY_SPACE is in its light.
- */
-export function skyPixels(spec: SkySpec, y0 = 0, y1 = SKY_H, H = SKY_H): Uint8ClampedArray {
-  const W = Math.round((H * SKY_W) / SKY_H);
-  const painting = plan(spec),
-    { aspect, seed } = painting;
-  const field = broadField(painting, W, H);
-  castShadows(field, painting.light);
-
-  const brush = texture(seed),
-    tints = tintsOf(spec);
-  const curtain: Curtain = {
-    up: painting.up,
-    streaky: painting.kind === 'horsehead' ? 0.5 : 0.14,
-    f1: brush.f1,
-    f2: brush.f2,
-  };
-  const out = new Uint8ClampedArray(W * (y1 - y0) * 4);
-  // All three are written over for every pixel.
-  const f = new Float32Array(FIELDS),
-    detail: Detail = { x: 0, y: 0, lumps: 0, fine: 0, lumpFall: 0, fineFall: 0 },
-    light: Light = {
-      gas: 0,
-      bright: 0,
-      mixNear: 0,
-      farBody: 0,
-      cover: 0,
-      rim: 0,
-      haze: 0,
-      skin: 0,
-      dither: 0,
-      painted: [0, 0, 0],
-    };
-  // The texture of the row being painted and of the one above, so that its slope can be read off its neighbours.
-  let below = textureRow(W),
-    here = textureRow(W);
-  fillTextureRow(field, brush, y0, below);
-  for (let py = y0; py < y1; py++) {
-    fillTextureRow(field, brush, py + 1, here);
-    const grain = makeRng(seed + 7 + py);
-    for (let px = 0; px < W; px++) {
-      if (below.empty[px]) continue;
-      sampleField(field, px, py, f);
-      detail.x = (px / W - 0.5) * aspect;
-      detail.y = py / H - 0.5;
-      detail.lumps = below.lumps[px];
-      detail.fine = below.fine[px];
-      const to = towards(painting.light, detail.x, detail.y);
-      detail.lumpFall = fallTowards(to, below.lumps, here.lumps, px) * H;
-      detail.fineFall = fallTowards(to, below.fine, here.fine, px) * H;
-
-      lightGas(light, curtain, f, detail);
-      lightDust(light, f, detail);
-      light.dither = grain() - 0.5;
-      paintPixel(out, ((py - y0) * W + px) * 4, tints, light);
-    }
-    [below, here] = [here, below];
-  }
-  return out;
+/** One channel of the colour `t` of the way along a palette. */
+function ramp(p: RGB[], t: number, k: 0 | 1 | 2): number {
+  const at = clamp01(t) * (p.length - 1),
+    i = Math.floor(at);
+  return lerp(p[i][k], p[Math.min(p.length - 1, i + 1)][k], at - i);
 }
 
 // ---------------------------------------------------------------- galaxies
@@ -680,20 +681,6 @@ interface Starlight {
   young: number;
   pink: number;
   dust: number;
-}
-
-function placeInDisc({ n1, squash, hand }: Galaxy, x: number, y: number, into: DiscPlace): void {
-  const dx = x,
-    dy = y / squash;
-  into.x = x;
-  into.y = y;
-  into.dx = dx;
-  into.dy = dy;
-  into.r = Math.hypot(dx, dy);
-  into.turn = Math.atan2(dy, dx) * hand;
-  into.mottle = fbm(n1, dx * 7 + 20, dy * 7, 4);
-  // The bulge is a ball, so it is not squashed as flat as the disc.
-  into.ball = Math.hypot(x, y / (0.5 + squash / 2));
 }
 
 function ellipticalGalaxy(_: Galaxy, { r }: DiscPlace, light: Starlight): void {
@@ -779,20 +766,6 @@ const GALAXY_SHAPES: Record<GalaxyType, (galaxy: Galaxy, at: DiscPlace, light: S
   lenticular: lenticularGalaxy,
 };
 
-/** The colour of a pixel of a galaxy, `away` from its middle, fading out towards the picture's edge. */
-function paintStarlight(out: Uint8ClampedArray, o: number, light: Starlight, tinted: RGB, away: number): void {
-  const { old, young, pink, dust } = light;
-  const fade = 1 - smooth(0.72, 1, away),
-    clear = 1 - 0.85 * clamp01(dust);
-  for (let k = 0 as 0 | 1 | 2; k < 3; k++) {
-    const blue = YOUNG[k] * 0.55 + tinted[k] * 0.45,
-      red = 1 - (1 - clear) * (0.75 + k * 0.125); // dust lets red through best
-    out[o + k] = srgb(
-      Math.max(0, (OLD[k] * old + blue * Math.max(0, young)) * red + PINK[k] * pink * clear) * fade * 0.55,
-    );
-  }
-}
-
 /** A distant galaxy, already tilted, on black (it is added to what is behind it): size x size RGBA pixels. */
 export function galaxyPixels({ type, tint, seed, size }: GalaxySpec): Uint8ClampedArray {
   const rng = makeRng(seed),
@@ -826,4 +799,32 @@ export function galaxyPixels({ type, tint, seed, size }: GalaxySpec): Uint8Clamp
       paintStarlight(out, o, light, tinted, away);
     }
   return out;
+}
+
+function placeInDisc({ n1, squash, hand }: Galaxy, x: number, y: number, into: DiscPlace): void {
+  const dx = x,
+    dy = y / squash;
+  into.x = x;
+  into.y = y;
+  into.dx = dx;
+  into.dy = dy;
+  into.r = Math.hypot(dx, dy);
+  into.turn = Math.atan2(dy, dx) * hand;
+  into.mottle = fbm(n1, dx * 7 + 20, dy * 7, 4);
+  // The bulge is a ball, so it is not squashed as flat as the disc.
+  into.ball = Math.hypot(x, y / (0.5 + squash / 2));
+}
+
+/** The colour of a pixel of a galaxy, `away` from its middle, fading out towards the picture's edge. */
+function paintStarlight(out: Uint8ClampedArray, o: number, light: Starlight, tinted: RGB, away: number): void {
+  const { old, young, pink, dust } = light;
+  const fade = 1 - smooth(0.72, 1, away),
+    clear = 1 - 0.85 * clamp01(dust);
+  for (let k = 0 as 0 | 1 | 2; k < 3; k++) {
+    const blue = YOUNG[k] * 0.55 + tinted[k] * 0.45,
+      red = 1 - (1 - clear) * (0.75 + k * 0.125); // dust lets red through best
+    out[o + k] = srgb(
+      Math.max(0, (OLD[k] * old + blue * Math.max(0, young)) * red + PINK[k] * pink * clear) * fade * 0.55,
+    );
+  }
 }

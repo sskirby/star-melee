@@ -411,40 +411,6 @@ function ice(p: Palette, seed: number): World {
   };
 }
 
-/** The nearest and second nearest of points strewn one to a unit cube of space: their gap is 0 on the border between two cells. */
-function cells(
-  seed: number,
-): (x: number, y: number, z: number, out: { near: number; next: number; id: number }) => void {
-  const rng = makeRng(seed),
-    perm = shuffled(rng),
-    at = Float32Array.from({ length: 256 * 3 }, () => rng());
-  return (x, y, z, out) => {
-    const xi = Math.floor(x),
-      yi = Math.floor(y),
-      zi = Math.floor(z);
-    let near = 9,
-      next = 9,
-      id = 0;
-    for (let a = -1; a <= 1; a++)
-      for (let b = -1; b <= 1; b++)
-        for (let c = -1; c <= 1; c++) {
-          const h = perm[perm[perm[(xi + a) & 255] + ((yi + b) & 255)] + ((zi + c) & 255)];
-          const dx = xi + a + at[h * 3] - x,
-            dy = yi + b + at[h * 3 + 1] - y,
-            dz = zi + c + at[h * 3 + 2] - z,
-            d = dx * dx + dy * dy + dz * dz;
-          if (d < near) {
-            next = near;
-            near = d;
-            id = h;
-          } else if (d < next) next = d;
-        }
-    out.near = Math.sqrt(near);
-    out.next = Math.sqrt(next);
-    out.id = id / 255;
-  };
-}
-
 /** A world of fire: plates of black crust adrift on lava that glows in the gaps, seas of it with rafts of slag, and volcanoes streaked with their own rivers. */
 function magma(p: Palette, seed: number): World {
   const n1 = gradientNoise(seed + 1),
@@ -513,20 +479,38 @@ function magma(p: Palette, seed: number): World {
   };
 }
 
-/** Turns a place on the ball about an axis through its middle, by `angle` (Rodrigues' formula). */
-function turnAbout(place: Vec, axis: { x: number; y: number; z: number }, angle: number): void {
-  const px = place[0],
-    py = place[1],
-    pz = place[2],
-    cs = Math.cos(angle),
-    sn = Math.sin(angle);
-  const dot = (px * axis.x + py * axis.y + pz * axis.z) * (1 - cs),
-    cx = axis.y * pz - axis.z * py,
-    cy = axis.z * px - axis.x * pz,
-    cz = axis.x * py - axis.y * px;
-  place[0] = px * cs + cx * sn + axis.x * dot;
-  place[1] = py * cs + cy * sn + axis.y * dot;
-  place[2] = pz * cs + cz * sn + axis.z * dot;
+/** The nearest and second nearest of points strewn one to a unit cube of space: their gap is 0 on the border between two cells. */
+function cells(
+  seed: number,
+): (x: number, y: number, z: number, out: { near: number; next: number; id: number }) => void {
+  const rng = makeRng(seed),
+    perm = shuffled(rng),
+    at = Float32Array.from({ length: 256 * 3 }, () => rng());
+  return (x, y, z, out) => {
+    const xi = Math.floor(x),
+      yi = Math.floor(y),
+      zi = Math.floor(z);
+    let near = 9,
+      next = 9,
+      id = 0;
+    for (let a = -1; a <= 1; a++)
+      for (let b = -1; b <= 1; b++)
+        for (let c = -1; c <= 1; c++) {
+          const h = perm[perm[perm[(xi + a) & 255] + ((yi + b) & 255)] + ((zi + c) & 255)];
+          const dx = xi + a + at[h * 3] - x,
+            dy = yi + b + at[h * 3 + 1] - y,
+            dz = zi + c + at[h * 3 + 2] - z,
+            d = dx * dx + dy * dy + dz * dz;
+          if (d < near) {
+            next = near;
+            near = d;
+            id = h;
+          } else if (d < next) next = d;
+        }
+    out.near = Math.sqrt(near);
+    out.next = Math.sqrt(next);
+    out.id = id / 255;
+  };
 }
 
 /** A gas giant: belts and zones sheared into streamers where they slide past each other, stirred by storms of every size and one great one. */
@@ -628,6 +612,22 @@ function gas(p: Palette, seed: number): World {
   };
 }
 
+/** Turns a place on the ball about an axis through its middle, by `angle` (Rodrigues' formula). */
+function turnAbout(place: Vec, axis: { x: number; y: number; z: number }, angle: number): void {
+  const px = place[0],
+    py = place[1],
+    pz = place[2],
+    cs = Math.cos(angle),
+    sn = Math.sin(angle);
+  const dot = (px * axis.x + py * axis.y + pz * axis.z) * (1 - cs),
+    cx = axis.y * pz - axis.z * py,
+    cy = axis.z * px - axis.x * pz,
+    cz = axis.x * py - axis.y * px;
+  place[0] = px * cs + cx * sn + axis.x * dot;
+  place[1] = py * cs + cy * sn + axis.y * dot;
+  place[2] = pz * cs + cz * sn + axis.z * dot;
+}
+
 const worlds: Record<string, (p: Palette, seed: number, spec: PlanetSpec) => World> = {
   terran,
   water: terran,
@@ -636,7 +636,63 @@ const worlds: Record<string, (p: Palette, seed: number, spec: PlanetSpec) => Wor
   gas,
 };
 
-// ---------------------------------------------------------------- clouds
+// ---------------------------------------------------------------- baking, with the clouds
+
+/** Make one cube face (0 to 5) of a planet's pictures, `size` pixels square. An unknown look is drawn as terran. */
+export function planetPixels(spec: PlanetSpec, seed: number, face: number, size: number): PlanetPixels {
+  const look = spec.look && lookUp(worlds, spec.look) ? spec.look : 'terran';
+  const world = worlds[look](paletteOf(spec.colors), seed, spec);
+  const amount = spec.clouds ?? 0.75,
+    cloud = amount > 0 ? weather(seed, Math.min(1, amount), look) : null;
+  const surface = new Uint8ClampedArray(size * size * 4),
+    relief = new Uint8ClampedArray(size * size * 4),
+    clouds = cloud && new Uint8ClampedArray(size * size);
+  const spot: Spot = { height: 0, r: 0, g: 0, b: 0, gloss: 0, glow: 0 },
+    d: Vec = [0, 0, 0];
+  // Measured one pixel past each edge, to know the lie of the land there.
+  const N = size + 2,
+    place = new Float32Array(N * N * 3);
+  for (let j = -1; j <= size; j++)
+    for (let i = -1; i <= size; i++) {
+      const [x, y, z] = faceDirection(face, size, i, j, d);
+      world(x, y, z, spot);
+      const r = 1 + spot.height,
+        at = ((j + 1) * N + i + 1) * 3;
+      place[at] = x * r;
+      place[at + 1] = y * r;
+      place[at + 2] = z * r;
+      if (i < 0 || j < 0 || i === size || j === size) continue;
+      const px = (j * size + i) * 4;
+      surface[px] = toByte(spot.r);
+      surface[px + 1] = toByte(spot.g);
+      surface[px + 2] = toByte(spot.b);
+      surface[px + 3] = clamp01(spot.gloss) * 255;
+      relief[px + 3] = clamp01(spot.glow) * 255;
+      if (clouds) clouds[px / 4] = cloud!(x, y, z) * 255;
+    }
+  writeNormals(relief, place, size);
+  return { surface, relief, clouds };
+}
+
+/** A planet's colours, from its spec's: those that it leaves out are as the others. */
+function paletteOf(colors: PlanetSpec['colors']): Palette {
+  const [low, mid = low, high = mid, accent = '#ffffff', storm = '#c23a1c', warm = high, cool = low] = colors ?? [
+    '#3366aa',
+    '#448855',
+    '#ccbb88',
+    '#ffffff',
+  ];
+  const color = (c: string) => new Color(c);
+  return {
+    low: color(low),
+    mid: color(mid),
+    high: color(high),
+    accent: color(accent),
+    storm: color(storm),
+    warm: color(warm),
+    cool: color(cool),
+  };
+}
 
 /** How many storms each look has. The others have none. */
 const STORMS: Record<string, number> = { water: 7, terran: 4 };
@@ -699,34 +755,12 @@ function weather(seed: number, amount: number, look: string): (x: number, y: num
   };
 }
 
-// ---------------------------------------------------------------- baking
-
 /** Linear light as the byte a picture stores (sRGB), looked up by its square root, which spreads the darks out. */
 const BYTES = Uint8Array.from({ length: 2048 }, (_, i) => {
   const v = (i / 2047) ** 2;
   return Math.round(255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055));
 });
 const toByte = (linear: number): number => BYTES[Math.round(Math.sqrt(clamp01(linear)) * 2047)];
-
-/** A planet's colours, from its spec's: those that it leaves out are as the others. */
-function paletteOf(colors: PlanetSpec['colors']): Palette {
-  const [low, mid = low, high = mid, accent = '#ffffff', storm = '#c23a1c', warm = high, cool = low] = colors ?? [
-    '#3366aa',
-    '#448855',
-    '#ccbb88',
-    '#ffffff',
-  ];
-  const color = (c: string) => new Color(c);
-  return {
-    low: color(low),
-    mid: color(mid),
-    high: color(high),
-    accent: color(accent),
-    storm: color(storm),
-    warm: color(warm),
-    cool: color(cool),
-  };
-}
 
 /**
  * Writes which way the ground faces at each pixel of a face `size` pixels square, from where it and its neighbours
@@ -749,40 +783,4 @@ function writeNormals(relief: Uint8ClampedArray, place: Float32Array, size: numb
       relief[px + 1] = ny * l + 127.5;
       relief[px + 2] = nz * l + 127.5;
     }
-}
-
-/** Make one cube face (0 to 5) of a planet's pictures, `size` pixels square. An unknown look is drawn as terran. */
-export function planetPixels(spec: PlanetSpec, seed: number, face: number, size: number): PlanetPixels {
-  const look = spec.look && lookUp(worlds, spec.look) ? spec.look : 'terran';
-  const world = worlds[look](paletteOf(spec.colors), seed, spec);
-  const amount = spec.clouds ?? 0.75,
-    cloud = amount > 0 ? weather(seed, Math.min(1, amount), look) : null;
-  const surface = new Uint8ClampedArray(size * size * 4),
-    relief = new Uint8ClampedArray(size * size * 4),
-    clouds = cloud && new Uint8ClampedArray(size * size);
-  const spot: Spot = { height: 0, r: 0, g: 0, b: 0, gloss: 0, glow: 0 },
-    d: Vec = [0, 0, 0];
-  // Measured one pixel past each edge, to know the lie of the land there.
-  const N = size + 2,
-    place = new Float32Array(N * N * 3);
-  for (let j = -1; j <= size; j++)
-    for (let i = -1; i <= size; i++) {
-      const [x, y, z] = faceDirection(face, size, i, j, d);
-      world(x, y, z, spot);
-      const r = 1 + spot.height,
-        at = ((j + 1) * N + i + 1) * 3;
-      place[at] = x * r;
-      place[at + 1] = y * r;
-      place[at + 2] = z * r;
-      if (i < 0 || j < 0 || i === size || j === size) continue;
-      const px = (j * size + i) * 4;
-      surface[px] = toByte(spot.r);
-      surface[px + 1] = toByte(spot.g);
-      surface[px + 2] = toByte(spot.b);
-      surface[px + 3] = clamp01(spot.gloss) * 255;
-      relief[px + 3] = clamp01(spot.glow) * 255;
-      if (clouds) clouds[px / 4] = cloud!(x, y, z) * 255;
-    }
-  writeNormals(relief, place, size);
-  return { surface, relief, clouds };
 }

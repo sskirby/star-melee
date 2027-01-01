@@ -6,8 +6,6 @@ import type { PowerUpKind } from '../../config/types.ts';
 
 /** "1.5", with no more decimals than it needs. */
 const short = (n: number): string => String(Math.round(n * 100) / 100);
-const seconds = (n: number): string => `${short(n)}\u00a0second${short(n) === '1' ? '' : 's'}`;
-const percent = (share: number): string => `${short(share * 100)}%`;
 
 /** What each multiplier multiplies. */
 const MULTIPLIED = [
@@ -36,3 +34,7 @@ export function powerUpEffect(what: PowerUpKind): string {
       .join(' ') || 'Does nothing.'
   );
 }
+
+const percent = (share: number): string => `${short(share * 100)}%`;
+
+const seconds = (n: number): string => `${short(n)}\u00a0second${short(n) === '1' ? '' : 's'}`;

@@ -44,9 +44,6 @@ interface CoopFight {
   number: number;
 }
 
-/** The crew with which a ship that was lost comes home behind its partner. */
-const crewOnceTowed = ({ ship, rules }: GauntletRun): number => Math.max(1, Math.ceil(ship.crew * rules.towedCrew));
-
 export class CoopRun {
   /** Each player's own part of it. */
   readonly runs: readonly [GauntletRun, GauntletRun];
@@ -233,6 +230,9 @@ export class CoopRun {
   }
 }
 
+/** The crew with which a ship that was lost comes home behind its partner. */
+const crewOnceTowed = ({ ship, rules }: GauntletRun): number => Math.max(1, Math.ceil(ship.crew * rules.towedCrew));
+
 // ---------------------------------------------------------------- best runs
 
 /** A run for two as the list of best runs keeps it: player 1's ship and what they picked, with player 2's beside it. */
@@ -257,6 +257,12 @@ export function coopRecord({ runs, points, won, length, wingman }: CoopRun, at: 
 export const withCoopRun = (runs: readonly CoopRecord[], run: CoopRecord): CoopRecord[] =>
   runs.some((r) => r.at === run.at && r.won > run.won) ? [...runs] : (withRun(runs, run) as CoopRecord[]); // (it only sorts what it is given)
 
+/** The runs in a saved list, without whatever makes no sense in it. */
+export const parseCoopRuns = (text: string | null): CoopRecord[] =>
+  (parseList(text) as (Partial<CoopRecord> | null)[])
+    .flatMap((r) => asCoopRecord(r) ?? [])
+    .reduce<CoopRecord[]>(withCoopRun, []);
+
 /** One run of a saved list, or null if it makes no sense. */
 function asCoopRecord(r: Partial<CoopRecord> | null): CoopRecord | null {
   // (Each player's side is checked as a run of one.)
@@ -268,9 +274,3 @@ function asCoopRecord(r: Partial<CoopRecord> | null): CoopRecord | null {
     computer = partner?.computer;
   return { ...own, partner: { ship, upgrades, repairs, ...(isSkill(computer) && { computer }) } };
 }
-
-/** The runs in a saved list, without whatever makes no sense in it. */
-export const parseCoopRuns = (text: string | null): CoopRecord[] =>
-  (parseList(text) as (Partial<CoopRecord> | null)[])
-    .flatMap((r) => asCoopRecord(r) ?? [])
-    .reduce<CoopRecord[]>(withCoopRun, []);

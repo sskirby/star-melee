@@ -142,16 +142,6 @@ const JETS = /* glsl */ `
   }
 `;
 
-/** How far through its phase it is, from 0 to 1. A flare that erupts: how far its front has got from the body, `r` big, to its `reach`. */
-const howFar = (e: Hazard, r: number, reach: number): number =>
-  e.phase === 'firing' && e.type === 'flare'
-    ? clamp01((e.front - r) / (reach - r))
-    : clamp01(1 - e.t / Math.max(e.duration, 1e-6));
-
-/** Where a warning's pulse is, as an angle. */
-const beat = ({ t, duration }: Hazard): number =>
-  quickening(duration - t, Math.max(duration, 1e-6), WARNING_BEATS.start, WARNING_BEATS.end);
-
 export class HazardView implements EntityView<Hazard> {
   obj: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
   u: Record<string, THREE.IUniform>;
@@ -209,3 +199,13 @@ export class HazardView implements EntityView<Hazard> {
     freeTree(this.obj);
   }
 }
+
+/** How far through its phase it is, from 0 to 1. A flare that erupts: how far its front has got from the body, `r` big, to its `reach`. */
+const howFar = (e: Hazard, r: number, reach: number): number =>
+  e.phase === 'firing' && e.type === 'flare'
+    ? clamp01((e.front - r) / (reach - r))
+    : clamp01(1 - e.t / Math.max(e.duration, 1e-6));
+
+/** Where a warning's pulse is, as an angle. */
+const beat = ({ t, duration }: Hazard): number =>
+  quickening(duration - t, Math.max(duration, 1e-6), WARNING_BEATS.start, WARNING_BEATS.end);

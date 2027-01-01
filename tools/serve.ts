@@ -36,6 +36,25 @@ function branchName() {
   }
 }
 
+async function pickPort(): Promise<number> {
+  if (pinned) {
+    if (await isTaken(Number(pinned))) {
+      console.error(`Can't use port ${pinned}: it's taken. Leave the port out to take the first free one.`);
+      process.exit(1);
+    }
+    return Number(pinned);
+  }
+  for (let port = FIRST_PORT; port < FIRST_PORT + PORTS_TO_TRY; port++) {
+    if (!(await isTaken(port))) return port;
+  }
+  console.error(`No free port between ${FIRST_PORT} and ${FIRST_PORT + PORTS_TO_TRY - 1}`);
+  process.exit(1);
+}
+
+async function isTaken(port: number): Promise<boolean> {
+  return (await answers(port, '127.0.0.1')) || (await answers(port, '::1'));
+}
+
 // Node binds with SO_REUSEADDR, so on macOS a listen() on 127.0.0.1 can
 // succeed even when another server holds the port on all interfaces. Ask
 // first: if anything answers on the port, it's taken.
@@ -53,25 +72,6 @@ function answers(port: number, host: string): Promise<boolean> {
     });
     socket.once('error', () => resolve(false));
   });
-}
-
-async function isTaken(port: number): Promise<boolean> {
-  return (await answers(port, '127.0.0.1')) || (await answers(port, '::1'));
-}
-
-async function pickPort(): Promise<number> {
-  if (pinned) {
-    if (await isTaken(Number(pinned))) {
-      console.error(`Can't use port ${pinned}: it's taken. Leave the port out to take the first free one.`);
-      process.exit(1);
-    }
-    return Number(pinned);
-  }
-  for (let port = FIRST_PORT; port < FIRST_PORT + PORTS_TO_TRY; port++) {
-    if (!(await isTaken(port))) return port;
-  }
-  console.error(`No free port between ${FIRST_PORT} and ${FIRST_PORT + PORTS_TO_TRY - 1}`);
-  process.exit(1);
 }
 
 const port = await pickPort();

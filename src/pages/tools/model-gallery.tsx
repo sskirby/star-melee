@@ -22,17 +22,6 @@ const SPIN = Number(new URLSearchParams(location.search).get('spin') ?? 0.4);
 
 const BUTTON =
   'cursor-pointer rounded-md border px-2.5 py-1.5 whitespace-nowrap no-underline outline-offset-2 outline-focus focus-visible:outline-2 low:px-2 low:py-1 low:text-xs';
-const Chip = ({ on, className, ...props }: ComponentProps<'button'> & { on: boolean }) => (
-  <button
-    aria-pressed={on}
-    className={cx(
-      BUTTON,
-      on ? 'border-accent-edge bg-accent text-white' : 'border-edge bg-btn text-ink hover:border-edge-hover',
-      className,
-    )}
-    {...props}
-  />
-);
 
 /** A link within the gallery: it goes there without loading the page again, but can be opened in a tab of its own. */
 type GoLinkProps = ComponentProps<'a'> & { to: Place; go: (to: Place) => void };
@@ -59,166 +48,11 @@ function useInView(picked: string) {
   return row;
 }
 
-/** What the page is, the kinds of models, and the way back. */
-function Head({ at, go }: { at: Place; go: (to: Place) => void }) {
-  const tabs = useInView(at.kind.id);
-  return (
-    <header className="flex flex-wrap items-center gap-x-4 gap-y-2.5 border-b border-rule px-3.5 py-2.5 low:flex-nowrap low:gap-x-2 low:px-2 low:py-1.5">
-      <h1 className="mr-auto text-xl font-bold low:[display:none] broad:mr-0">
-        Star <span className="text-logo">Melee</span> <span className="font-normal">model gallery</span>
-      </h1>
-      <nav
-        ref={tabs}
-        id="kinds"
-        aria-label="Kinds of models"
-        className="relative order-last flex w-full gap-1.5 overflow-x-auto p-0.5 [scrollbar-width:none] low:order-none low:w-auto low:min-w-0 low:flex-1 broad:order-none broad:w-auto broad:flex-1"
-      >
-        {KINDS.map((kind) => (
-          <GoLink
-            key={kind.id}
-            to={{ ...at, kind, model: undefined }}
-            go={go}
-            aria-current={kind === at.kind || undefined}
-            className={cx(
-              BUTTON,
-              kind === at.kind
-                ? 'border-accent-edge bg-accent text-white'
-                : 'border-edge bg-btn text-ink hover:border-edge-hover',
-            )}
-          >
-            {kind.name}
-            <span className="ml-1.5 text-gallery-dim max-[1150px]:[display:none]">{kind.models.length}</span>
-          </GoLink>
-        ))}
-      </nav>
-      <a href="../" className={cx(BUTTON, 'border-edge bg-btn text-ink hover:border-edge-hover')}>
-        ←<span className="low:[display:none]"> Back to the game</span>
-        <span className="[display:none] low:inline"> Game</span>
-      </a>
-    </header>
-  );
-}
-
-/** What a model is, and the models that it has to do with. */
-function About({ at, model, go }: { at: Place; model: Model; go: (to: Place) => void }) {
-  return (
-    <>
-      <div className="pointer-events-none absolute top-3 left-4 low:top-1.5 low:left-2.5">
-        <h2 id="model-name" aria-live="polite" className="text-3xl font-semibold low:text-lg">
-          {model.name}
-        </h2>
-        {model.sub && <p className="text-gallery-dim low:text-xs">{model.sub}</p>}
-      </div>
-      <dl id="ties" className="absolute top-3.5 right-4 max-w-[46%] low:top-1.5 low:right-2.5 low:text-xs">
-        {model.ties.map(({ label, text, to }) => (
-          <div key={label} className="flex justify-end gap-3 border-b border-rule py-1.5 low:py-0.5">
-            <dt className="mr-auto text-gallery-dim">{label}</dt>
-            <dd className="flex flex-col items-end">
-              {text}
-              {to.map((id) => {
-                const found = findModel(KINDS, id);
-                return (
-                  found && (
-                    <GoLink
-                      key={id}
-                      to={{ ...at, ...found }}
-                      go={go}
-                      className="text-gold underline-offset-3 outline-focus hover:underline focus-visible:outline-2"
-                    >
-                      {found.model.name} →
-                    </GoLink>
-                  )
-                );
-              })}
-            </dd>
-          </div>
-        ))}
-      </dl>
-    </>
-  );
-}
-
-/** The other models of the kind, along the bottom. */
-function Strip({ at, model, go, stage }: { at: Place; model: Model; go: (to: Place) => void; stage?: ModelStage }) {
-  const row = useInView(model.id);
-  useEffect(() => {
-    const strip = row.current!;
-    const sideways = (e: WheelEvent) => {
-      if (Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
-      e.preventDefault();
-      strip.scrollLeft += e.deltaY;
-    };
-    strip.addEventListener('wheel', sideways, { passive: false }); // (React's own listener may not stop the page)
-    return () => strip.removeEventListener('wheel', sideways);
-  }, [row]);
-  return (
-    <nav
-      ref={row}
-      id="strip"
-      aria-label={`All ${at.kind.name.toLowerCase()}`}
-      className="relative flex gap-2 overflow-x-auto border-t border-rule px-3.5 py-2.5 low:gap-1 low:px-2 low:py-1"
-    >
-      {at.kind.models.map((m) => {
-        const picture = stage?.picture(m);
-        return (
-          <GoLink
-            key={m.id}
-            to={{ ...at, model: m }}
-            go={go}
-            aria-current={m === model || undefined}
-            className={cx(
-              'flex w-26 shrink-0 flex-col items-center rounded-lg border px-1 pb-1.5 text-center text-xs/tight text-ink no-underline -outline-offset-2 outline-focus first:ml-auto last:mr-auto focus-visible:outline-2 low:w-14 low:p-0.5',
-              m === model ? 'border-gold' : 'border-rule hover:border-edge-hover',
-            )}
-          >
-            <span className="flex size-22 items-center justify-center low:size-12">
-              {picture && <img src={picture} alt="" className="size-full" />}
-            </span>
-            {/* (Its name isn't in an aria-label: Sentry takes those down, and a player may have given it.) */}
-            <span className="low:sr-only">
-              {m.name} {m.sub?.startsWith('variation') && <span className="block text-gallery-dim">{m.sub}</span>}
-            </span>
-          </GoLink>
-        );
-      })}
-    </nav>
-  );
-}
-
 /** What can be chosen of how these models are seen. */
 const waysOf = ({ kind, model }: Place) => ({
   above: (model ? [model] : kind.models).some((m) => m.stands === 'lying'),
   wear: kind.id === 'asteroids',
 });
-
-/** How the models are seen. */
-function Ways({ at, go }: { at: Place; go: (to: Place) => void }) {
-  const { above, wear } = waysOf(at);
-  return (
-    <div className="absolute bottom-2.5 left-3.5 flex gap-1.5 low:bottom-1 low:left-2">
-      {above && (
-        <Chip on={at.fromAbove} onClick={() => go({ ...at, fromAbove: !at.fromAbove })}>
-          From above
-        </Chip>
-      )}
-      {wear && (
-        <Chip on={at.worn} onClick={() => go({ ...at, worn: !at.worn })}>
-          Shot to pieces
-        </Chip>
-      )}
-    </div>
-  );
-}
-
-/** What draws, or why nothing can. */
-function gpuOrWhyNot(): ReturnType<typeof openGpu> | string {
-  try {
-    return openGpu({ antialias: true });
-  } catch (err) {
-    reportPlayerProblem(err as Error, { where: 'webgl' });
-    return (err as Error).message;
-  }
-}
 
 function Gallery() {
   const [at, setAt] = useState(() => placeAt(KINDS, location.search));
@@ -302,6 +136,173 @@ function Gallery() {
         </p>
       )}
     </div>
+  );
+}
+
+/** What draws, or why nothing can. */
+function gpuOrWhyNot(): ReturnType<typeof openGpu> | string {
+  try {
+    return openGpu({ antialias: true });
+  } catch (err) {
+    reportPlayerProblem(err as Error, { where: 'webgl' });
+    return (err as Error).message;
+  }
+}
+
+/** What the page is, the kinds of models, and the way back. */
+function Head({ at, go }: { at: Place; go: (to: Place) => void }) {
+  const tabs = useInView(at.kind.id);
+  return (
+    <header className="flex flex-wrap items-center gap-x-4 gap-y-2.5 border-b border-rule px-3.5 py-2.5 low:flex-nowrap low:gap-x-2 low:px-2 low:py-1.5">
+      <h1 className="mr-auto text-xl font-bold low:[display:none] broad:mr-0">
+        Star <span className="text-logo">Melee</span> <span className="font-normal">model gallery</span>
+      </h1>
+      <nav
+        ref={tabs}
+        id="kinds"
+        aria-label="Kinds of models"
+        className="relative order-last flex w-full gap-1.5 overflow-x-auto p-0.5 [scrollbar-width:none] low:order-none low:w-auto low:min-w-0 low:flex-1 broad:order-none broad:w-auto broad:flex-1"
+      >
+        {KINDS.map((kind) => (
+          <GoLink
+            key={kind.id}
+            to={{ ...at, kind, model: undefined }}
+            go={go}
+            aria-current={kind === at.kind || undefined}
+            className={cx(
+              BUTTON,
+              kind === at.kind
+                ? 'border-accent-edge bg-accent text-white'
+                : 'border-edge bg-btn text-ink hover:border-edge-hover',
+            )}
+          >
+            {kind.name}
+            <span className="ml-1.5 text-gallery-dim max-[1150px]:[display:none]">{kind.models.length}</span>
+          </GoLink>
+        ))}
+      </nav>
+      <a href="../" className={cx(BUTTON, 'border-edge bg-btn text-ink hover:border-edge-hover')}>
+        ←<span className="low:[display:none]"> Back to the game</span>
+        <span className="[display:none] low:inline"> Game</span>
+      </a>
+    </header>
+  );
+}
+
+/** What a model is, and the models that it has to do with. */
+function About({ at, model, go }: { at: Place; model: Model; go: (to: Place) => void }) {
+  return (
+    <>
+      <div className="pointer-events-none absolute top-3 left-4 low:top-1.5 low:left-2.5">
+        <h2 id="model-name" aria-live="polite" className="text-3xl font-semibold low:text-lg">
+          {model.name}
+        </h2>
+        {model.sub && <p className="text-gallery-dim low:text-xs">{model.sub}</p>}
+      </div>
+      <dl id="ties" className="absolute top-3.5 right-4 max-w-[46%] low:top-1.5 low:right-2.5 low:text-xs">
+        {model.ties.map(({ label, text, to }) => (
+          <div key={label} className="flex justify-end gap-3 border-b border-rule py-1.5 low:py-0.5">
+            <dt className="mr-auto text-gallery-dim">{label}</dt>
+            <dd className="flex flex-col items-end">
+              {text}
+              {to.map((id) => {
+                const found = findModel(KINDS, id);
+                return (
+                  found && (
+                    <GoLink
+                      key={id}
+                      to={{ ...at, ...found }}
+                      go={go}
+                      className="text-gold underline-offset-3 outline-focus hover:underline focus-visible:outline-2"
+                    >
+                      {found.model.name} →
+                    </GoLink>
+                  )
+                );
+              })}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </>
+  );
+}
+
+/** How the models are seen. */
+function Ways({ at, go }: { at: Place; go: (to: Place) => void }) {
+  const { above, wear } = waysOf(at);
+  return (
+    <div className="absolute bottom-2.5 left-3.5 flex gap-1.5 low:bottom-1 low:left-2">
+      {above && (
+        <Chip on={at.fromAbove} onClick={() => go({ ...at, fromAbove: !at.fromAbove })}>
+          From above
+        </Chip>
+      )}
+      {wear && (
+        <Chip on={at.worn} onClick={() => go({ ...at, worn: !at.worn })}>
+          Shot to pieces
+        </Chip>
+      )}
+    </div>
+  );
+}
+
+const Chip = ({ on, className, ...props }: ComponentProps<'button'> & { on: boolean }) => (
+  <button
+    aria-pressed={on}
+    className={cx(
+      BUTTON,
+      on ? 'border-accent-edge bg-accent text-white' : 'border-edge bg-btn text-ink hover:border-edge-hover',
+      className,
+    )}
+    {...props}
+  />
+);
+
+/** The other models of the kind, along the bottom. */
+function Strip({ at, model, go, stage }: { at: Place; model: Model; go: (to: Place) => void; stage?: ModelStage }) {
+  const row = useInView(model.id);
+  useEffect(() => {
+    const strip = row.current!;
+    const sideways = (e: WheelEvent) => {
+      if (Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
+      e.preventDefault();
+      strip.scrollLeft += e.deltaY;
+    };
+    strip.addEventListener('wheel', sideways, { passive: false }); // (React's own listener may not stop the page)
+    return () => strip.removeEventListener('wheel', sideways);
+  }, [row]);
+  return (
+    <nav
+      ref={row}
+      id="strip"
+      aria-label={`All ${at.kind.name.toLowerCase()}`}
+      className="relative flex gap-2 overflow-x-auto border-t border-rule px-3.5 py-2.5 low:gap-1 low:px-2 low:py-1"
+    >
+      {at.kind.models.map((m) => {
+        const picture = stage?.picture(m);
+        return (
+          <GoLink
+            key={m.id}
+            to={{ ...at, model: m }}
+            go={go}
+            aria-current={m === model || undefined}
+            className={cx(
+              'flex w-26 shrink-0 flex-col items-center rounded-lg border px-1 pb-1.5 text-center text-xs/tight text-ink no-underline -outline-offset-2 outline-focus first:ml-auto last:mr-auto focus-visible:outline-2 low:w-14 low:p-0.5',
+              m === model ? 'border-gold' : 'border-rule hover:border-edge-hover',
+            )}
+          >
+            <span className="flex size-22 items-center justify-center low:size-12">
+              {picture && <img src={picture} alt="" className="size-full" />}
+            </span>
+            {/* (Its name isn't in an aria-label: Sentry takes those down, and a player may have given it.) */}
+            <span className="low:sr-only">
+              {m.name} {m.sub?.startsWith('variation') && <span className="block text-gallery-dim">{m.sub}</span>}
+            </span>
+          </GoLink>
+        );
+      })}
+    </nav>
   );
 }
 

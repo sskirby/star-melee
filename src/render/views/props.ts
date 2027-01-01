@@ -55,12 +55,6 @@ const CAPTIVE_COLOR = '#7dff8a';
 export const shotSize = (p: Projectile): number => p.r * (p.flak?.shellScale ?? 1);
 
 /**
- * Whether a drone's or shot's exhaust is in its player's colour: those that fly or lie about long enough to be mistaken
- * for one's own. Quick shots keep their weapon's colour.
- */
-const showsOwner = (e: Drone | Projectile): boolean => e.kind === 'drone' || !!e.homing || e.look === 'mine';
-
-/**
  * Any other drone, or a shot: it points the way it is heading, and its moving parts move. One subverted by an
  * effector takes its new owner's colour if it shows one, and a shot its new weapon's, on the hull of the ship that launched it.
  */
@@ -171,3 +165,9 @@ export class PropView implements EntityView<Drone | Projectile> {
     freeTree(this.obj);
   }
 }
+
+/**
+ * Whether a drone's or shot's exhaust is in its player's colour: those that fly or lie about long enough to be mistaken
+ * for one's own. Quick shots keep their weapon's colour.
+ */
+const showsOwner = (e: Drone | Projectile): boolean => e.kind === 'drone' || !!e.homing || e.look === 'mine';

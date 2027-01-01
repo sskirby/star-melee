@@ -11,31 +11,6 @@ import { clamp01, lerp, wave } from '../../../maths/curves.ts';
 import { FULL_TURN } from '../../../maths/angles.ts';
 import type { Noise } from '../../textures/texgen.ts';
 
-/**
- * The `i`th carapace plate, from the front: a half shell of `l` along, `w` to each side and `h` high, ridged from its
- * spine down to a scalloped rim, darker at the root and paler at the lip.
- */
-function carapace(noise: Noise, i: number, l: number, w: number, h: number): THREE.BufferGeometry {
-  const shell = new THREE.SphereGeometry(1, 72, 28, 0, FULL_TURN, 0, PI / 2).rotateX(PI / 2);
-  const p = shell.attributes.position,
-    col = new Float32Array(p.count * 3);
-  for (let j = 0; j < p.count; j++) {
-    const px = p.getX(j),
-      py = p.getY(j),
-      pz = p.getZ(j),
-      out = Math.abs(py);
-    const ridge = 0.03 * Math.cos(out * 22) * (1 - pz) + 0.05 * noise.fbm(px * 3 + i * 5, py * 3, pz * 3, 3);
-    const lip = clamp01((-px - 0.35) / 0.5) * pz; // the trailing edge flares up over the next plate
-    const scale = 1 + ridge;
-    p.setXYZ(j, px * scale * l - 0.02 * out, py * scale * w, pz * h * (1 + ridge) + lip * 0.035);
-    const tone = lerp(0.62, 1.25, clamp01(0.45 - px * 0.6 + noise.fbm(px * 5, py * 5 + i, pz * 5, 2)));
-    col.set([tone, tone * 0.92, tone], j * 3);
-  }
-  shell.computeVertexNormals();
-  shell.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  return shell;
-}
-
 export const kraken: HullBuilder = (m, k) => {
   const g = new THREE.Group();
   const purple = new THREE.Color(m.color),
@@ -237,3 +212,28 @@ export const kraken: HullBuilder = (m, k) => {
     },
   };
 };
+
+/**
+ * The `i`th carapace plate, from the front: a half shell of `l` along, `w` to each side and `h` high, ridged from its
+ * spine down to a scalloped rim, darker at the root and paler at the lip.
+ */
+function carapace(noise: Noise, i: number, l: number, w: number, h: number): THREE.BufferGeometry {
+  const shell = new THREE.SphereGeometry(1, 72, 28, 0, FULL_TURN, 0, PI / 2).rotateX(PI / 2);
+  const p = shell.attributes.position,
+    col = new Float32Array(p.count * 3);
+  for (let j = 0; j < p.count; j++) {
+    const px = p.getX(j),
+      py = p.getY(j),
+      pz = p.getZ(j),
+      out = Math.abs(py);
+    const ridge = 0.03 * Math.cos(out * 22) * (1 - pz) + 0.05 * noise.fbm(px * 3 + i * 5, py * 3, pz * 3, 3);
+    const lip = clamp01((-px - 0.35) / 0.5) * pz; // the trailing edge flares up over the next plate
+    const scale = 1 + ridge;
+    p.setXYZ(j, px * scale * l - 0.02 * out, py * scale * w, pz * h * (1 + ridge) + lip * 0.035);
+    const tone = lerp(0.62, 1.25, clamp01(0.45 - px * 0.6 + noise.fbm(px * 5, py * 5 + i, pz * 5, 2)));
+    col.set([tone, tone * 0.92, tone], j * 3);
+  }
+  shell.computeVertexNormals();
+  shell.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  return shell;
+}

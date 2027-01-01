@@ -145,6 +145,19 @@ export const passing = (verdicts: Checked[]): string =>
 const count = (n: unknown): n is number => Number.isSafeInteger(n) && (n as number) >= 0;
 const names = (ids: unknown): boolean => Array.isArray(ids) && ids.every((u) => typeof u === 'string');
 
+/** What `replay` left in its file, checked: the job that wrote it worked on what strangers sent. */
+export function readVerdicts(text: string): Checked[] {
+  return (JSON.parse(text) as Checked[]).map((v) => {
+    if (!count(v.id)) throw new Error('a verdict on no run');
+    if ('late' in v) return { id: v.id, late: true };
+    if ('problem' in v)
+      return { id: v.id, problem: String(v.problem).slice(0, 300), ...('broken' in v ? { broken: true } : {}) };
+    if (!makesSense(v.played) || !(v.balance === null || count(v.balance)))
+      throw new Error(`a verdict that makes no sense, on run ${v.id}`);
+    return { id: v.id, played: onlyKnown(v.played), balance: v.balance };
+  });
+}
+
 /** Could a replay have come to this? */
 const makesSense = ({ season, points, won, of, upgrades, repairs, partner }: PlayedRun): boolean =>
   [season, points, won, of, repairs].every(count) &&
@@ -168,19 +181,6 @@ const onlyKnown = ({ season, points, won, of, upgrades, repairs, partner }: Play
     },
   }),
 });
-
-/** What `replay` left in its file, checked: the job that wrote it worked on what strangers sent. */
-export function readVerdicts(text: string): Checked[] {
-  return (JSON.parse(text) as Checked[]).map((v) => {
-    if (!count(v.id)) throw new Error('a verdict on no run');
-    if ('late' in v) return { id: v.id, late: true };
-    if ('problem' in v)
-      return { id: v.id, problem: String(v.problem).slice(0, 300), ...('broken' in v ? { broken: true } : {}) };
-    if (!makesSense(v.played) || !(v.balance === null || count(v.balance)))
-      throw new Error(`a verdict that makes no sense, on run ${v.id}`);
-    return { id: v.id, played: onlyKnown(v.played), balance: v.balance };
-  });
-}
 
 /**
  * Show or fail each run. Only those still unchecked: a job that is run again brings its old verdicts. One whose replay broke
@@ -277,11 +277,6 @@ export async function remove(query: Query, name: string, points: number): Promis
 
 const git = (cwd: string, ...args: string[]): string =>
   execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
-function succeeds(cwd: string, ...args: string[]): boolean {
-  const { status, signal, error } = spawnSync('git', args, { cwd, stdio: 'ignore' });
-  if (status === null) throw error ?? new Error(`git was stopped: ${signal}`); // (which is no answer)
-  return status === 0;
-}
 
 /** Why a run on this release doesn't count, or null if it does: it has to be a commit of `main` itself, as players get those, and not one replaced long before the run was sent. */
 export function releaseProblem(repo: string, release: string, sentAt: number, main = 'origin/main'): string | null {
@@ -303,56 +298,14 @@ export function releaseProblem(repo: string, release: string, sentAt: number, ma
     : null;
 }
 
+function succeeds(cwd: string, ...args: string[]): boolean {
+  const { status, signal, error } = spawnSync('git', args, { cwd, stdio: 'ignore' });
+  if (status === null) throw error ?? new Error(`git was stopped: ${signal}`); // (which is no answer)
+  return status === 0;
+}
+
 /** A run that is known to be good, on a release that loads. If even its replay goes wrong, that is not the runs' doing. (`replay-run.ts` has to go on understanding that release.) */
 const GOOD_RUN = new URL('./good-run.json', import.meta.url);
-
-/** Put this release in `game`, unless it is there already. */
-function checkOut(repo: string, release: string, game: string): void {
-  if (existsSync(game)) return;
-  // (Forced, or a stopped one before it would be in the way.)
-  try {
-    git(repo, 'worktree', 'add', '-f', '-f', '--detach', game, release);
-  } catch (e) {
-    rmSync(game, { recursive: true, force: true }); // half a release, which the next run would take for all of it
-    throw e;
-  }
-}
-
-/** Why the release in `game` can't play this run, or null if it can. */
-function tooOldFor(run: SentRun, game: string): string | null {
-  if (!fileOf(game, 'replay')) return 'a release from before there was a leaderboard';
-  // (Such a release would take no notice of the day, and play whatever the sender chose.)
-  if (run.day !== undefined && !fileOf(game, 'day')) return 'a release from before there were daily runs';
-  // (Such a release would play only the first ship's keys, as those of a run for one.)
-  if (run.partner && !fileOf(game, 'two')) return 'a release from before runs of two were taken';
-  return null;
-}
-
-/** Play this run by the release in `game`, in a process of its own. */
-function playAgain(
-  id: number,
-  run: SentRun & Pick<Waiting, 'of'>,
-  game: string,
-  seconds: number,
-): Verdict | { problem: string; broken: true } {
-  const played = spawnSync(process.execPath, [path.join(import.meta.dirname, 'replay-run.ts'), game], {
-    input: JSON.stringify(run),
-    encoding: 'utf8',
-    timeout: seconds * 1000,
-    killSignal: 'SIGKILL',
-  });
-  if ((played.error as NodeJS.ErrnoException | undefined)?.code === 'ETIMEDOUT')
-    return { problem: 'its replay takes too long', broken: true };
-  // The run's doing, the machine's (out of memory, say) or ours: that release doesn't load. Either way the others still have to be checked.
-  if (played.status !== 0) {
-    console.error(`run ${id} on ${run.release}:\n${played.stderr || played.error}`);
-    return { problem: 'its replay breaks down', broken: true };
-  }
-  return JSON.parse(played.stdout) as Verdict;
-}
-
-/** Did this run come to the points that it was sent with? */
-const isRight = (v: Checked, run: SentRun): boolean => 'played' in v && v.played.points === run.points;
 
 /** Play each run again, each release in a checkout of its own. Throws if it is the check itself that goes wrong. */
 export function check(
@@ -406,21 +359,55 @@ export function check(
   }
 }
 
-// ---------------------------------------------------------------- the commands
-
-async function fetchRuns(file: string): Promise<void> {
-  const query = await connect(),
-    runs = await take(query, Date.now());
-  // (The runs are taken now, so they are handed on whatever goes wrong here. The service's timer comes back for the names.)
-  const names = await unjudged(query, Date.now()).catch((e) => {
-    console.error("the names can't be counted:", e);
-    return [];
-  });
-  writeFileSync(file, JSON.stringify(runs));
-  console.log(`${runs.length} to check, ${names.length} names to judge`);
-  if (process.env.GITHUB_OUTPUT)
-    appendFileSync(process.env.GITHUB_OUTPUT, `runs=${runs.length}\nnames=${names.length}\n`);
+/** Put this release in `game`, unless it is there already. */
+function checkOut(repo: string, release: string, game: string): void {
+  if (existsSync(game)) return;
+  // (Forced, or a stopped one before it would be in the way.)
+  try {
+    git(repo, 'worktree', 'add', '-f', '-f', '--detach', game, release);
+  } catch (e) {
+    rmSync(game, { recursive: true, force: true }); // half a release, which the next run would take for all of it
+    throw e;
+  }
 }
+
+/** Why the release in `game` can't play this run, or null if it can. */
+function tooOldFor(run: SentRun, game: string): string | null {
+  if (!fileOf(game, 'replay')) return 'a release from before there was a leaderboard';
+  // (Such a release would take no notice of the day, and play whatever the sender chose.)
+  if (run.day !== undefined && !fileOf(game, 'day')) return 'a release from before there were daily runs';
+  // (Such a release would play only the first ship's keys, as those of a run for one.)
+  if (run.partner && !fileOf(game, 'two')) return 'a release from before runs of two were taken';
+  return null;
+}
+
+/** Play this run by the release in `game`, in a process of its own. */
+function playAgain(
+  id: number,
+  run: SentRun & Pick<Waiting, 'of'>,
+  game: string,
+  seconds: number,
+): Verdict | { problem: string; broken: true } {
+  const played = spawnSync(process.execPath, [path.join(import.meta.dirname, 'replay-run.ts'), game], {
+    input: JSON.stringify(run),
+    encoding: 'utf8',
+    timeout: seconds * 1000,
+    killSignal: 'SIGKILL',
+  });
+  if ((played.error as NodeJS.ErrnoException | undefined)?.code === 'ETIMEDOUT')
+    return { problem: 'its replay takes too long', broken: true };
+  // The run's doing, the machine's (out of memory, say) or ours: that release doesn't load. Either way the others still have to be checked.
+  if (played.status !== 0) {
+    console.error(`run ${id} on ${run.release}:\n${played.stderr || played.error}`);
+    return { problem: 'its replay breaks down', broken: true };
+  }
+  return JSON.parse(played.stdout) as Verdict;
+}
+
+/** Did this run come to the points that it was sent with? */
+const isRight = (v: Checked, run: SentRun): boolean => 'played' in v && v.played.points === run.points;
+
+// ---------------------------------------------------------------- the commands
 
 function replayRuns(from: string, to: string): void {
   if (process.env.CLOUDFLARE_API_TOKEN) throw new Error('not with the token about');
@@ -436,6 +423,29 @@ function replayRuns(from: string, to: string): void {
 function inWords(v: Checked): string {
   if ('late' in v) return 'left for the next check';
   return 'problem' in v ? v.problem : `${v.played.points} points`;
+}
+
+async function main([command, ...files]: string[]): Promise<void> {
+  if (command === 'fetch') await fetchRuns(files[0]);
+  else if (command === 'replay') replayRuns(files[0], files[1]);
+  else if (command === 'save') await saveVerdicts(files[0]);
+  else if (command === 'failed') await reportFailure();
+  else if (command === 'remove') await removeAsked();
+  else throw new Error('fetch, replay, save, failed or remove? (see the top of this file)');
+}
+
+async function fetchRuns(file: string): Promise<void> {
+  const query = await connect(),
+    runs = await take(query, Date.now());
+  // (The runs are taken now, so they are handed on whatever goes wrong here. The service's timer comes back for the names.)
+  const names = await unjudged(query, Date.now()).catch((e) => {
+    console.error("the names can't be counted:", e);
+    return [];
+  });
+  writeFileSync(file, JSON.stringify(runs));
+  console.log(`${runs.length} to check, ${names.length} names to judge`);
+  if (process.env.GITHUB_OUTPUT)
+    appendFileSync(process.env.GITHUB_OUTPUT, `runs=${runs.length}\nnames=${names.length}\n`);
 }
 
 async function saveVerdicts(file: string): Promise<void> {
@@ -458,15 +468,6 @@ async function removeAsked(): Promise<void> {
   const removed = await remove(await connect(), inputs.name.trim(), points);
   if (!removed) throw new Error('nobody on the list has that name and those points');
   console.log(`${removed} removed`);
-}
-
-async function main([command, ...files]: string[]): Promise<void> {
-  if (command === 'fetch') await fetchRuns(files[0]);
-  else if (command === 'replay') replayRuns(files[0], files[1]);
-  else if (command === 'save') await saveVerdicts(files[0]);
-  else if (command === 'failed') await reportFailure();
-  else if (command === 'remove') await removeAsked();
-  else throw new Error('fetch, replay, save, failed or remove? (see the top of this file)');
 }
 
 if (import.meta.main) await main(process.argv.slice(2));

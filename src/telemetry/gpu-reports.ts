@@ -28,25 +28,6 @@ export function openGpu(options: THREE.WebGLRendererParameters): THREE.WebGLRend
 
 type Gl = WebGLRenderingContext | WebGL2RenderingContext;
 
-/** The graphics card's name. (Without the extension, most browsers only say "WebKit WebGL".) */
-function nameOf(gl: Gl): string {
-  const more = gl.getExtension('WEBGL_debug_renderer_info');
-  return String(gl.getParameter(more?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER)).slice(0, 200);
-}
-
-/** What the driver says of this shader if it doesn't compile: which it is, its words and the first line of code that they are about. */
-function faultOf(gl: Gl, shader: WebGLShader): string | null {
-  if (gl.getShaderParameter(shader, gl.COMPILE_STATUS)) return null;
-  const code = gl.getShaderSource(shader) ?? '',
-    says = gl.getShaderInfoLog(shader)?.trim() || 'The driver does not say why.';
-  const name = ['SHADER_TYPE', 'SHADER_NAME']
-    .map((what) => new RegExp(`#define ${what} (.*)`).exec(code)?.[1])
-    .filter(Boolean)
-    .join(' '); // (three.js writes them there)
-  const line = Number(/ERROR: \d+:(\d+)/.exec(says)?.[1]);
-  return `${name}: ${says.slice(0, MOST_WORDS)}${line ? `\nLine ${line}: ${code.split('\n')[line - 1]?.trim()}` : ''}`;
-}
-
 const reported = new Set<string>();
 /** Have this renderer report the shaders that don't compile: what they are for is missing in the picture. */
 export function reportShaders(renderer: THREE.WebGLRenderer): THREE.WebGLRenderer {
@@ -64,6 +45,25 @@ export function reportShaders(renderer: THREE.WebGLRenderer): THREE.WebGLRendere
     reportError(new Error(what), { gpu: nameOf(gl) }, 'shader-failed');
   };
   return renderer;
+}
+
+/** What the driver says of this shader if it doesn't compile: which it is, its words and the first line of code that they are about. */
+function faultOf(gl: Gl, shader: WebGLShader): string | null {
+  if (gl.getShaderParameter(shader, gl.COMPILE_STATUS)) return null;
+  const code = gl.getShaderSource(shader) ?? '',
+    says = gl.getShaderInfoLog(shader)?.trim() || 'The driver does not say why.';
+  const name = ['SHADER_TYPE', 'SHADER_NAME']
+    .map((what) => new RegExp(`#define ${what} (.*)`).exec(code)?.[1])
+    .filter(Boolean)
+    .join(' '); // (three.js writes them there)
+  const line = Number(/ERROR: \d+:(\d+)/.exec(says)?.[1]);
+  return `${name}: ${says.slice(0, MOST_WORDS)}${line ? `\nLine ${line}: ${code.split('\n')[line - 1]?.trim()}` : ''}`;
+}
+
+/** The graphics card's name. (Without the extension, most browsers only say "WebKit WebGL".) */
+function nameOf(gl: Gl): string {
+  const more = gl.getExtension('WEBGL_debug_renderer_info');
+  return String(gl.getParameter(more?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER)).slice(0, 200);
 }
 
 /** Watches whether the graphics card drops the picture on `canvas`, and whether it comes back. */

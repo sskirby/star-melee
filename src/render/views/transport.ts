@@ -28,6 +28,16 @@ const FADE = 0.5;
 /** Where along it each row of containers is. */
 const ROWS = [-0.62, -0.17, 0.28];
 
+/** The transport itself, a unit in size, and what its engines burn with. */
+export function transportModel(color: Color): { body: THREE.Group; engines: THREE.MeshBasicMaterial } {
+  const body = new THREE.Group();
+  addBackbone(body);
+  addContainers(body, color);
+  addFrame(body);
+  addLights(body, color);
+  return { body, engines: addEngines(body) };
+}
+
 /** Its backbone, its cab and what the engines are in. */
 function addBackbone(body: THREE.Group): void {
   addJoined(body, kit.hull('#8f8a7c'), [
@@ -101,16 +111,6 @@ function addEngines(body: THREE.Group): THREE.MeshBasicMaterial {
   return fire;
 }
 
-/** The transport itself, a unit in size, and what its engines burn with. */
-export function transportModel(color: Color): { body: THREE.Group; engines: THREE.MeshBasicMaterial } {
-  const body = new THREE.Group();
-  addBackbone(body);
-  addContainers(body, color);
-  addFrame(body);
-  addLights(body, color);
-  return { body, engines: addEngines(body) };
-}
-
 export class TransportView implements EntityView<Transport> {
   obj = new THREE.Group();
   hull: THREE.Group;
@@ -138,41 +138,6 @@ export class TransportView implements EntityView<Transport> {
     freeTree(this.obj);
   }
 }
-
-/** One arrow along the way, with its point at `x`. */
-function arrowAt(x: number): THREE.BufferGeometry {
-  const { length, width } = ARROWS,
-    thick = length * 0.45;
-  return new THREE.ShapeGeometry(
-    new THREE.Shape(
-      [
-        [-length, width / 2],
-        [0, 0],
-        [-length, -width / 2],
-        [-length - thick, -width / 2],
-        [-thick, 0],
-        [-length - thick, width / 2],
-      ].map(([px, py]) => new THREE.Vector2(px, py)),
-    ),
-  ).translate(x, 0, 0);
-}
-
-/** What the arrows are drawn with: a light that runs along them. */
-const runningLight = (color: string) =>
-  new THREE.ShaderMaterial({
-    uniforms: { uTime: { value: 0 }, uAlpha: { value: 0 }, uColor: { value: new THREE.Color(color) } },
-    vertexShader:
-      'varying float vX; void main() { vX = position.x; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: /* glsl */ `
-        uniform float uTime, uAlpha; uniform vec3 uColor; varying float vX;
-        void main() {
-          float light = pow(0.5 + 0.5 * cos(6.2831853 * (vX - uTime * ${ARROWS.speed.toFixed(1)}) / ${ARROWS.wave.toFixed(1)}), 4.0);
-          gl_FragColor = vec4(uColor * (0.22 + 0.5 * light) * uAlpha, 1.0);
-        }`,
-    transparent: true,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-  });
 
 export class ConvoyView implements EntityView<Convoy> {
   obj = new THREE.Group();
@@ -217,4 +182,39 @@ export class ConvoyView implements EntityView<Convoy> {
   dispose(): void {
     freeTree(this.obj);
   }
+}
+
+/** What the arrows are drawn with: a light that runs along them. */
+const runningLight = (color: string) =>
+  new THREE.ShaderMaterial({
+    uniforms: { uTime: { value: 0 }, uAlpha: { value: 0 }, uColor: { value: new THREE.Color(color) } },
+    vertexShader:
+      'varying float vX; void main() { vX = position.x; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: /* glsl */ `
+        uniform float uTime, uAlpha; uniform vec3 uColor; varying float vX;
+        void main() {
+          float light = pow(0.5 + 0.5 * cos(6.2831853 * (vX - uTime * ${ARROWS.speed.toFixed(1)}) / ${ARROWS.wave.toFixed(1)}), 4.0);
+          gl_FragColor = vec4(uColor * (0.22 + 0.5 * light) * uAlpha, 1.0);
+        }`,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+
+/** One arrow along the way, with its point at `x`. */
+function arrowAt(x: number): THREE.BufferGeometry {
+  const { length, width } = ARROWS,
+    thick = length * 0.45;
+  return new THREE.ShapeGeometry(
+    new THREE.Shape(
+      [
+        [-length, width / 2],
+        [0, 0],
+        [-length, -width / 2],
+        [-length - thick, -width / 2],
+        [-thick, 0],
+        [-length - thick, width / 2],
+      ].map(([px, py]) => new THREE.Vector2(px, py)),
+    ),
+  ).translate(x, 0, 0);
 }

@@ -142,19 +142,6 @@ export interface BoltLine {
 const FORKS = [8, 15, 22],
   WEAKEST = 0.4;
 
-/** A way from one spot to another with the middle of each stretch bent to one side, five times over. */
-function jaggedWay(rng: Rng, from: MapSpot, to: MapSpot): MapSpot[] {
-  let points = [from, to];
-  for (let round = 0; round < 5; round++)
-    points = points.flatMap((p, i) => {
-      if (!i) return [p];
-      const q = points[i - 1],
-        aside = rng.range(-0.25, 0.25);
-      return [{ x: (p.x + q.x) / 2 - (p.y - q.y) * aside, y: (p.y + q.y) / 2 + (p.x - q.x) * aside }, p];
-    });
-  return points;
-}
-
 /** A forked bolt of lightning from one spot to another. */
 export function lightning(rng: Rng, from: MapSpot, to: MapSpot, strength = 1): BoltLine[] {
   const points = jaggedWay(rng, from, to),
@@ -170,4 +157,17 @@ export function lightning(rng: Rng, from: MapSpot, to: MapSpot, strength = 1): B
     lines.push(...lightning(rng, at, { x: at.x + Math.cos(a) * l, y: at.y + Math.sin(a) * l }, strength * 0.38));
   }
   return lines;
+}
+
+/** A way from one spot to another with the middle of each stretch bent to one side, five times over. */
+function jaggedWay(rng: Rng, from: MapSpot, to: MapSpot): MapSpot[] {
+  let points = [from, to];
+  for (let round = 0; round < 5; round++)
+    points = points.flatMap((p, i) => {
+      if (!i) return [p];
+      const q = points[i - 1],
+        aside = rng.range(-0.25, 0.25);
+      return [{ x: (p.x + q.x) / 2 - (p.y - q.y) * aside, y: (p.y + q.y) / 2 + (p.x - q.x) * aside }, p];
+    });
+  return points;
 }

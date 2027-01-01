@@ -19,10 +19,6 @@ interface Program {
 
 type Drawn = THREE.Mesh | THREE.Points | THREE.Line | THREE.Sprite;
 
-function isDrawn(o: THREE.Object3D): o is Drawn {
-  return o instanceof THREE.Mesh || o instanceof THREE.Points || o instanceof THREE.Line || o instanceof THREE.Sprite;
-}
-
 export class ShaderGate {
   private gl: THREE.WebGLRenderer;
   /** Materials whose shaders are built: never looked at again. */
@@ -84,6 +80,10 @@ export class ShaderGate {
   private programs(m: THREE.Material): Map<string, Program> | undefined {
     return (this.gl.properties.get(m) as { programs?: Map<string, Program> }).programs;
   }
+}
+
+function isDrawn(o: THREE.Object3D): o is Drawn {
+  return o instanceof THREE.Mesh || o instanceof THREE.Points || o instanceof THREE.Line || o instanceof THREE.Sprite;
 }
 
 function allReady(programs: Map<string, Program>): boolean {

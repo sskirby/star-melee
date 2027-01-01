@@ -26,56 +26,6 @@ import { visibleQuarry } from '../ship/targets.ts';
 import { spawnProjectile } from './projectile.ts';
 import type { ProjectileLaunch } from './projectile.ts';
 
-/**
- * Where round the ship a new knife missile goes: the first empty one of maxActive evenly
- * spaced places, counted from the oldest knife still circling, or behind the ship if none is.
- * Knives from both slots that keep to the same circle share its places, once both have some out.
- */
-function freeOrbitPlace(world: World, s: Ship, ab: ProjectileAbility): Radians {
-  const circling = world.projectiles.filter(
-    (p) =>
-      p.alive &&
-      p.owner === s &&
-      !p.launched &&
-      p.orbit?.radius === ab.orbit!.radius &&
-      p.orbit.degPerSecond === ab.orbit!.degPerSecond,
-  );
-  if (!circling.length) return turned(s.angle, HALF_TURN);
-  const sharing = new Set([ab, ...circling.map((p) => p.ability)]);
-  let places = 0;
-  for (const from of sharing) places += from?.maxActive || 6;
-  const gap = times(FULL_TURN, 1 / places);
-  const place = (n: number) => turned(circling[0].theta, times(gap, n));
-  for (let n = 1; n < places; n++) {
-    if (!circling.some((p) => within(normAngle(p.theta - place(n)), gap / 2))) return place(n);
-  }
-  if (circling.length >= places) return place(circling.length); // every place is taken: with no maxActive, they double up
-  return middleOfWidestGap(circling); // (those thrown before the other slot's came out are between places, and can be in the way of two)
-}
-
-/** The middle of the widest gap between these knives round their ship. */
-function middleOfWidestGap(circling: readonly Projectile[]): Radians {
-  let widest = 0,
-    middle = circling[0].theta;
-  for (const p of circling) {
-    const toNext = Math.min(
-      FULL_TURN,
-      ...circling.map((q) => normAngle(q.theta - p.theta - HALF_TURN) + HALF_TURN).filter((by) => by > 1e-9),
-    );
-    if (toNext > widest) {
-      widest = toNext;
-      middle = turned(p.theta, radians(toNext / 2));
-    }
-  }
-  return middle;
-}
-
-/** The way to what a projectile that aims itself goes for: straight ahead, if there is nobody to see. */
-function toEnemy(world: World, s: Ship): Radians {
-  const t = visibleQuarry(world, s, s);
-  return t ? world.arena.bearing(s, t) : s.angle;
-}
-
 /** How the projectiles of a volley differ from what the ability says. */
 interface Volley {
   /** Damage multiplier. */
@@ -118,6 +68,50 @@ function sendCircling(world: World, s: Ship, ab: ProjectileAbility, mult: number
     lifetime,
     theta: freeOrbitPlace(world, s, ab),
   });
+}
+
+/**
+ * Where round the ship a new knife missile goes: the first empty one of maxActive evenly
+ * spaced places, counted from the oldest knife still circling, or behind the ship if none is.
+ * Knives from both slots that keep to the same circle share its places, once both have some out.
+ */
+function freeOrbitPlace(world: World, s: Ship, ab: ProjectileAbility): Radians {
+  const circling = world.projectiles.filter(
+    (p) =>
+      p.alive &&
+      p.owner === s &&
+      !p.launched &&
+      p.orbit?.radius === ab.orbit!.radius &&
+      p.orbit.degPerSecond === ab.orbit!.degPerSecond,
+  );
+  if (!circling.length) return turned(s.angle, HALF_TURN);
+  const sharing = new Set([ab, ...circling.map((p) => p.ability)]);
+  let places = 0;
+  for (const from of sharing) places += from?.maxActive || 6;
+  const gap = times(FULL_TURN, 1 / places);
+  const place = (n: number) => turned(circling[0].theta, times(gap, n));
+  for (let n = 1; n < places; n++) {
+    if (!circling.some((p) => within(normAngle(p.theta - place(n)), gap / 2))) return place(n);
+  }
+  if (circling.length >= places) return place(circling.length); // every place is taken: with no maxActive, they double up
+  return middleOfWidestGap(circling); // (those thrown before the other slot's came out are between places, and can be in the way of two)
+}
+
+/** The middle of the widest gap between these knives round their ship. */
+function middleOfWidestGap(circling: readonly Projectile[]): Radians {
+  let widest = 0,
+    middle = circling[0].theta;
+  for (const p of circling) {
+    const toNext = Math.min(
+      FULL_TURN,
+      ...circling.map((q) => normAngle(q.theta - p.theta - HALF_TURN) + HALF_TURN).filter((by) => by > 1e-9),
+    );
+    if (toNext > widest) {
+      widest = toNext;
+      middle = turned(p.theta, radians(toNext / 2));
+    }
+  }
+  return middle;
 }
 
 /**
@@ -171,6 +165,12 @@ function* layOutVolley(
       }
     }
   }
+}
+
+/** The way to what a projectile that aims itself goes for: straight ahead, if there is nobody to see. */
+function toEnemy(world: World, s: Ship): Radians {
+  const t = visibleQuarry(world, s, s);
+  return t ? world.arena.bearing(s, t) : s.angle;
 }
 
 /**

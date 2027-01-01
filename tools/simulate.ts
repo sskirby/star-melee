@@ -75,6 +75,17 @@ for (let i = 0; i < ships.length; i++) {
   }
 }
 
+/** Fly every pairing, spread over the threads; returns each pairing's fights. */
+async function flyAll(): Promise<FightResult[][]> {
+  const batches = batchesOf();
+  const flown: FightResult[][] = [];
+  let next = 0;
+  await Promise.all(
+    Array.from({ length: Math.min(threads, batches.length) }, () => flyOnThread(batches, () => next++, flown)),
+  );
+  return pairings.map((pairing) => flown.filter((_, n) => batches[n].pairing === pairing).flat());
+}
+
 /** Each pairing's fights, cut into pieces that a thread flies in one go. */
 const batchesOf = (): Batch[] =>
   pairings.flatMap((pairing) =>
@@ -107,19 +118,6 @@ const flyOnThread = (batches: readonly Batch[], take: () => number, flown: Fight
     worker.on('error', reject);
     more();
   });
-
-/** Fly every pairing, spread over the threads; returns each pairing's fights. */
-async function flyAll(): Promise<FightResult[][]> {
-  const batches = batchesOf();
-  const flown: FightResult[][] = [];
-  let next = 0;
-  await Promise.all(
-    Array.from({ length: Math.min(threads, batches.length) }, () => flyOnThread(batches, () => next++, flown)),
-  );
-  return pairings.map((pairing) => flown.filter((_, n) => batches[n].pairing === pairing).flat());
-}
-
-const percent = (share: number | null) => (share === null ? '-' : (share * 100).toFixed(1));
 
 /** Lay out rows under their headings: the first column to the left, numbers to the right. */
 function table(rows: string[][]): string {
@@ -183,6 +181,9 @@ const row = (r: ShipRecord & { score: number }) => [
   percent(r.specialUnused),
   r.seconds.toFixed(0),
 ];
+
+const percent = (share: number | null) => (share === null ? '-' : (share * 100).toFixed(1));
+
 console.log(
   table([
     [

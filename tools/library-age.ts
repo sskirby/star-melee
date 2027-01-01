@@ -89,13 +89,6 @@ export function added(before: string | undefined, after: string): Library[] {
   ];
 }
 
-/** (npm would take an address in either of them.) */
-const isNameAndVersion = (name: string, version: string): boolean =>
-  /^(@[\w.-]+\/)?[\w.-]+$/.test(name) && /^\d+\.\d+\.\d+(-[\w.-]+)?(\+[\w.-]+)?$/.test(version);
-
-const addressOnNpm = (name: string, version: string): string =>
-  `${REGISTRY}${name}/-/${name.slice(name.indexOf('/') + 1)}-${version}.tgz`;
-
 /** Why a library can't be used yet, or undefined if it can. `published` is when npm says each of its versions came out. */
 export function problem(
   { name, version, resolved, bundled }: Library,
@@ -114,6 +107,13 @@ export function problem(
   if (!(now >= ready) && !exempt.includes(name))
     return `${what} is less than ${days} days old: it can be used from ${new Date(ready).toISOString()}`;
 }
+
+/** (npm would take an address in either of them.) */
+const isNameAndVersion = (name: string, version: string): boolean =>
+  /^(@[\w.-]+\/)?[\w.-]+$/.test(name) && /^\d+\.\d+\.\d+(-[\w.-]+)?(\+[\w.-]+)?$/.test(version);
+
+const addressOnNpm = (name: string, version: string): string =>
+  `${REGISTRY}${name}/-/${name.slice(name.indexOf('/') + 1)}-${version}.tgz`;
 
 async function publishedVersions(name: string): Promise<Record<string, string>> {
   for (let tries = 1; ; tries++) {

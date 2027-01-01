@@ -67,13 +67,6 @@ export function checkSeats(saved: unknown): SavedSeat[] | null {
 /** The players who gave no token (Seat.token), by their connection. */
 const strangers = new WeakMap<Channel, string>();
 let met = 0;
-function idOf(ch: Channel): string {
-  if (ch.token) return `player ${ch.token}`;
-  if (!strangers.has(ch)) strangers.set(ch, `stranger ${++met}`);
-  return strangers.get(ch)!;
-}
-const seatOfOurs = (id: 'host' | 'computer'): Seat => ({ id, ch: null, token: '', leftAt: 0, heard: 0 });
-const seatFor = (ch: Channel): Seat => ({ id: idOf(ch), ch, token: ch.token ?? '', leftAt: 0, heard: 0 });
 
 export class MeleeRoom {
   private readonly session: OnlineSession;
@@ -575,4 +568,14 @@ export class MeleeRoom {
   get watcherCount(): number {
     return [...this.everyone()].filter((ch) => this.seatOf(ch) < 0).length;
   }
+}
+
+const seatOfOurs = (id: 'host' | 'computer'): Seat => ({ id, ch: null, token: '', leftAt: 0, heard: 0 });
+
+const seatFor = (ch: Channel): Seat => ({ id: idOf(ch), ch, token: ch.token ?? '', leftAt: 0, heard: 0 });
+
+function idOf(ch: Channel): string {
+  if (ch.token) return `player ${ch.token}`;
+  if (!strangers.has(ch)) strangers.set(ch, `stranger ${++met}`);
+  return strangers.get(ch)!;
 }

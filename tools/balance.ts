@@ -82,43 +82,9 @@ const RENAMED = [
   ['"roasts":', '"jokes":'],
 ];
 
-/** Classes renamed with no change to any fight: [was, is]. A commit that only gives a file's code such a name, or other imports, changes no rule in it. */
-const RENAMED_CLASSES = [['World', 'Fight']];
-/** Code without its imports, by the newest names. (An import that gives a thing another name stays: that can swap one rule for another.) */
-const byNewNames = (code: string): string =>
-  RENAMED_CLASSES.reduce(
-    (text, [was, is]) => text.replace(new RegExp(`\\b${was}\\b`, 'g'), is),
-    code.replace(/^import\s(?![^;]*\sas\s)[^;]*;\n/gm, ''),
-  );
-
-/** A file's settings without the looks. Of the campaign's only those that a gauntlet has too: with `map`, also its flagship and gate. */
-const rules = (file: string, json: string, map: boolean): string => {
-  const read = JSON.parse(RENAMED.reduce((text, [was, is]) => text.replace(was, is), json)) as {
-    signatures?: unknown;
-    flagship?: unknown;
-    retreat?: unknown;
-  };
-  const ofCampaign = map ? [read.signatures, read.flagship, read.retreat] : read.signatures;
-  return JSON.stringify(file === CAMPAIGN ? ofCampaign : read, (key, value: unknown) =>
-    LOOKS.has(key) || (file === MISSIONS && MISSION_LOOKS.has(key)) ? undefined : value,
-  );
-};
-
 /** The formatter's settings, and its name on the line of package.json with its version: a commit that changes either may format all the code anew. */
 const FORMAT = 'biome.json',
   FORMATTER = '@biomejs/biome';
-/** Code without what a formatter adds or takes away: spaces, semicolons, brackets, and a comma or bar at the end or start of a list. */
-const unformatted = (code: string): string =>
-  code
-    .replace(/,(?=\s*[)\]}>])/g, '')
-    .replace(/([=:<(])\s*\|/g, '$1')
-    .replace(/[\s;()]+/g, '');
-
-/** Did git not get to answer: it was stopped, or couldn't start? (Without git at all there is no history to count in, which is an answer.) */
-const noAnswer = (e: unknown): boolean => {
-  const { signal, syscall, code } = e as NodeJS.ErrnoException & { signal?: string | null };
-  return !!signal || (!!syscall?.startsWith('spawnSync') && code !== 'ENOENT');
-};
 
 /** The balance version of a commit in the repository at `repo`. Null if its history isn't all there to count in, as in a shallow clone. Throws if git didn't get to answer, so that it is asked again. */
 export function balanceOf(repo: string, commit = 'HEAD', first = FIRST): number | null {
@@ -132,6 +98,12 @@ export function balanceOf(repo: string, commit = 'HEAD', first = FIRST): number 
     return null; // (no git, or a copy with another history)
   }
 }
+
+/** Did git not get to answer: it was stopped, or couldn't start? (Without git at all there is no history to count in, which is an answer.) */
+const noAnswer = (e: unknown): boolean => {
+  const { signal, syscall, code } = e as NodeJS.ErrnoException & { signal?: string | null };
+  return !!signal || (!!syscall?.startsWith('spawnSync') && code !== 'ENOENT');
+};
 
 /** What the commits of a repository did to the gauntlet's balance, as git tells it. */
 class GameHistory {
@@ -198,15 +170,6 @@ class GameHistory {
     );
   }
 
-  /** The lines that this commit brought to files of the game's code, but for those that only came along with a file that moved. */
-  private broughtBy(c: string): Set<string> {
-    return new Set(
-      this.lines('diff', '--no-color', '--no-ext-diff', '-M', '-l10000', '-U0', `${c}^1`, c, '--', 'src')
-        .filter((line) => line.startsWith('+'))
-        .map((line) => line.slice(1)),
-    );
-  }
-
   /**
    * Did this commit only move the file: is its code as it was, and did the commit bring each line that it lost to another file?
    * (Imports and comments don't count, as moving a file always changes the paths in them.)
@@ -219,6 +182,15 @@ class GameHistory {
     const lost = was.filter((line) => !kept.has(line)),
       brought = lost.length ? this.broughtBy(c) : new Set();
     return was.filter((line) => kept.has(line)).join('\n') === is.join('\n') && lost.every((line) => brought.has(line));
+  }
+
+  /** The lines that this commit brought to files of the game's code, but for those that only came along with a file that moved. */
+  private broughtBy(c: string): Set<string> {
+    return new Set(
+      this.lines('diff', '--no-color', '--no-ext-diff', '-M', '-l10000', '-U0', `${c}^1`, c, '--', 'src')
+        .filter((line) => line.startsWith('+'))
+        .map((line) => line.slice(1)),
+    );
   }
 
   /**
@@ -240,6 +212,35 @@ class GameHistory {
     return byNewNames(this.git('show', `${c}^1:${file}`)) === byNewNames(this.git('show', `${c}:${file}`));
   }
 }
+
+/** A file's settings without the looks. Of the campaign's only those that a gauntlet has too: with `map`, also its flagship and gate. */
+const rules = (file: string, json: string, map: boolean): string => {
+  const read = JSON.parse(RENAMED.reduce((text, [was, is]) => text.replace(was, is), json)) as {
+    signatures?: unknown;
+    flagship?: unknown;
+    retreat?: unknown;
+  };
+  const ofCampaign = map ? [read.signatures, read.flagship, read.retreat] : read.signatures;
+  return JSON.stringify(file === CAMPAIGN ? ofCampaign : read, (key, value: unknown) =>
+    LOOKS.has(key) || (file === MISSIONS && MISSION_LOOKS.has(key)) ? undefined : value,
+  );
+};
+
+/** Code without what a formatter adds or takes away: spaces, semicolons, brackets, and a comma or bar at the end or start of a list. */
+const unformatted = (code: string): string =>
+  code
+    .replace(/,(?=\s*[)\]}>])/g, '')
+    .replace(/([=:<(])\s*\|/g, '$1')
+    .replace(/[\s;()]+/g, '');
+
+/** Classes renamed with no change to any fight: [was, is]. A commit that only gives a file's code such a name, or other imports, changes no rule in it. */
+const RENAMED_CLASSES = [['World', 'Fight']];
+/** Code without its imports, by the newest names. (An import that gives a thing another name stays: that can swap one rule for another.) */
+const byNewNames = (code: string): string =>
+  RENAMED_CLASSES.reduce(
+    (text, [was, is]) => text.replace(new RegExp(`\\b${was}\\b`, 'g'), is),
+    code.replace(/^import\s(?![^;]*\sas\s)[^;]*;\n/gm, ''),
+  );
 
 /** Is it one of these files, or where one of them was before? */
 const isOneOf = (files: readonly string[], file: string): boolean =>

@@ -33,46 +33,6 @@ export function markLive<T extends THREE.Material>(m: T): T {
   return m;
 }
 
-const looks = new WeakMap<THREE.Material, string>();
-/** The same for two materials that draw alike, so their meshes can be one. */
-function lookOf(m: THREE.Material): string {
-  if (m.userData.live || Object.hasOwn(m, 'onBeforeCompile')) return m.uuid; // (a shader of its own can't be compared)
-  const known = looks.get(m);
-  if (known) return known;
-  const out: string[] = [m.type];
-  for (const [key, v] of Object.entries(m)) {
-    if (key === 'uuid' || key === 'name' || key === 'version' || key === 'userData') continue;
-    if (v instanceof THREE.Texture) out.push(`${key}:${v.uuid}`);
-    else if (v instanceof THREE.Color) out.push(`${key}:${v.r},${v.g},${v.b}`);
-    else if (v instanceof THREE.Vector2) out.push(`${key}:${v.x},${v.y}`);
-    else if (typeof v === 'number' || typeof v === 'string' || typeof v === 'boolean') out.push(`${key}:${v}`);
-  }
-  const look = out.join(';');
-  looks.set(m, look);
-  return look;
-}
-
-/** A copy of `geometry` placed by `matrix`, with just the attributes `names` and always an index, ready to be joined to others. */
-function placed(geometry: THREE.BufferGeometry, matrix: THREE.Matrix4, names: string[]): THREE.BufferGeometry {
-  const count = geometry.attributes.position.count;
-  const out = new THREE.BufferGeometry();
-  for (const name of names) {
-    const from = geometry.attributes[name] as THREE.BufferAttribute | undefined;
-    const size = from?.itemSize ?? (name === 'uv' ? 2 : 3);
-    // (A part without colours of its own among parts that have them is white, which leaves the material's colour as it is.)
-    const array = from ? new Float32Array(from.array) : new Float32Array(count * size).fill(name === 'color' ? 1 : 0);
-    out.setAttribute(name, new THREE.BufferAttribute(array, size));
-  }
-  const index = geometry.index
-    ? Uint32Array.from(geometry.index.array)
-    : Uint32Array.from({ length: count }, (_, i) => i);
-  // A mirrored shape is inside out until its faces are turned round.
-  if (matrix.determinant() < 0)
-    for (let i = 0; i < index.length; i += 3) [index[i + 1], index[i + 2]] = [index[i + 2], index[i + 1]];
-  out.setIndex(new THREE.BufferAttribute(index, 1));
-  return out.applyMatrix4(matrix);
-}
-
 interface Batch {
   material: THREE.Material;
   meshes: { mesh: THREE.Mesh; matrix: THREE.Matrix4 }[];
@@ -127,4 +87,44 @@ export function mergeHull(root: THREE.Object3D): void {
     root.add(merged);
   }
   for (const mover of movers) mergeHull(mover);
+}
+
+const looks = new WeakMap<THREE.Material, string>();
+/** The same for two materials that draw alike, so their meshes can be one. */
+function lookOf(m: THREE.Material): string {
+  if (m.userData.live || Object.hasOwn(m, 'onBeforeCompile')) return m.uuid; // (a shader of its own can't be compared)
+  const known = looks.get(m);
+  if (known) return known;
+  const out: string[] = [m.type];
+  for (const [key, v] of Object.entries(m)) {
+    if (key === 'uuid' || key === 'name' || key === 'version' || key === 'userData') continue;
+    if (v instanceof THREE.Texture) out.push(`${key}:${v.uuid}`);
+    else if (v instanceof THREE.Color) out.push(`${key}:${v.r},${v.g},${v.b}`);
+    else if (v instanceof THREE.Vector2) out.push(`${key}:${v.x},${v.y}`);
+    else if (typeof v === 'number' || typeof v === 'string' || typeof v === 'boolean') out.push(`${key}:${v}`);
+  }
+  const look = out.join(';');
+  looks.set(m, look);
+  return look;
+}
+
+/** A copy of `geometry` placed by `matrix`, with just the attributes `names` and always an index, ready to be joined to others. */
+function placed(geometry: THREE.BufferGeometry, matrix: THREE.Matrix4, names: string[]): THREE.BufferGeometry {
+  const count = geometry.attributes.position.count;
+  const out = new THREE.BufferGeometry();
+  for (const name of names) {
+    const from = geometry.attributes[name] as THREE.BufferAttribute | undefined;
+    const size = from?.itemSize ?? (name === 'uv' ? 2 : 3);
+    // (A part without colours of its own among parts that have them is white, which leaves the material's colour as it is.)
+    const array = from ? new Float32Array(from.array) : new Float32Array(count * size).fill(name === 'color' ? 1 : 0);
+    out.setAttribute(name, new THREE.BufferAttribute(array, size));
+  }
+  const index = geometry.index
+    ? Uint32Array.from(geometry.index.array)
+    : Uint32Array.from({ length: count }, (_, i) => i);
+  // A mirrored shape is inside out until its faces are turned round.
+  if (matrix.determinant() < 0)
+    for (let i = 0; i < index.length; i += 3) [index[i + 1], index[i + 2]] = [index[i + 2], index[i + 1]];
+  out.setIndex(new THREE.BufferAttribute(index, 1));
+  return out.applyMatrix4(matrix);
 }

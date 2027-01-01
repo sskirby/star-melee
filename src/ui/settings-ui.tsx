@@ -39,18 +39,6 @@ export function VolumeSlider({ g }: GameProps) {
   );
 }
 
-const GearIcon = ({ className }: { className: string }) => (
-  <svg
-    className={`fill-none stroke-current stroke-2 [stroke-linecap:round] ${className}`}
-    viewBox="0 0 24 24"
-    aria-hidden="true"
-  >
-    <circle cx="12" cy="12" r="3" />
-    <circle cx="12" cy="12" r="6.6" />
-    <path d="M12 2.6v2.8M12 18.6v2.8M2.6 12h2.8M18.6 12h2.8M5.4 5.4l1.9 1.9M16.7 16.7l1.9 1.9M18.6 5.4l-1.9 1.9M7.3 16.7l-1.9 1.9" />
-  </svg>
-);
-
 /** A guest plays with these files of their own, whatever the host has (OnlineSession.playWith). */
 const KEPT_BY_GUESTS = ['config/sound.json', 'config/net.json'];
 
@@ -70,35 +58,6 @@ const tweaksOf = (g: Game): 'host' | 'own' | null => {
 /** A guest whose ships and rules differ from the host's plays with the host's. */
 const playsAsHost = ({ online, config, ownConfig }: Game): boolean =>
   !!online && online.me !== 0 && config.game !== ownConfig.game;
-
-/** What the Settings say of the tweaks there are, '' if there are none. */
-function tweaksNote(g: Game): string {
-  const { tweaked = 0, tweaksOff, saved } = g.tweaks;
-  if (g.online?.hostTweaks) return "You are playing with the host's tweaks.";
-  if (!saved && !tweaked) return '';
-  if (playsAsHost(g)) return "The ships and rules are the host's, not your own.";
-  return tweaksOff ? 'Yours are off for this visit.' : `${counted(tweaked, 'file')} changed.`;
-}
-
-/** That tweaks are on, and where to change them, for who can't do that here. */
-function tweaksOnNote(g: Game): string {
-  if (tweaksOf(g) === 'host') return "The host's tweaks are on.";
-  return mayEdit(g) ? 'Your tweaks are on: change them from the main menu.' : 'Your tweaks are on.';
-}
-
-/** Over the gear's lower right, while tweaks are played with. */
-const Wrench = () => (
-  <svg
-    className="wrench absolute -right-1.5 -bottom-1.5 size-4 fill-gold stroke-space stroke-[2.5] [paint-order:stroke]"
-    viewBox="0 0 24 24"
-    aria-hidden="true"
-  >
-    <path d="M22 6.5a6 6 0 0 1-8 5.6L6 20.2a2.6 2.6 0 0 1-3.7-3.7l8.1-8A6 6 0 0 1 18 1l-3.5 3.5 1 3.5 3.5 1L22 5.5z" />
-  </svg>
-);
-
-/** What the gear is called: it says, too, that tweaks are played with. */
-const gearName = (g: Game): string => (tweaksOf(g) ? 'Settings, tweaks are on' : 'Settings');
 
 /** Beside the speaker on every screen but a fight and the campaign's map. It closes the page too. With a wrench, in gold, while the game is tweaked. */
 export const SettingsGear = ({ g }: GameProps) => {
@@ -122,6 +81,32 @@ export const SettingsGear = ({ g }: GameProps) => {
     </Button>
   );
 };
+
+/** What the gear is called: it says, too, that tweaks are played with. */
+const gearName = (g: Game): string => (tweaksOf(g) ? 'Settings, tweaks are on' : 'Settings');
+
+const GearIcon = ({ className }: { className: string }) => (
+  <svg
+    className={`fill-none stroke-current stroke-2 [stroke-linecap:round] ${className}`}
+    viewBox="0 0 24 24"
+    aria-hidden="true"
+  >
+    <circle cx="12" cy="12" r="3" />
+    <circle cx="12" cy="12" r="6.6" />
+    <path d="M12 2.6v2.8M12 18.6v2.8M2.6 12h2.8M18.6 12h2.8M5.4 5.4l1.9 1.9M16.7 16.7l1.9 1.9M18.6 5.4l-1.9 1.9M7.3 16.7l-1.9 1.9" />
+  </svg>
+);
+
+/** Over the gear's lower right, while tweaks are played with. */
+const Wrench = () => (
+  <svg
+    className="wrench absolute -right-1.5 -bottom-1.5 size-4 fill-gold stroke-space stroke-[2.5] [paint-order:stroke]"
+    viewBox="0 0 24 24"
+    aria-hidden="true"
+  >
+    <path d="M22 6.5a6 6 0 0 1-8 5.6L6 20.2a2.6 2.6 0 0 1-3.7-3.7l8.1-8A6 6 0 0 1 18 1l-3.5 3.5 1 3.5 3.5 1L22 5.5z" />
+  </svg>
+);
 
 /** Low enough for all of it to fit in the lowest window of a computer, and all but the tweaks and the model gallery on a phone. */
 const LOW = 'low:py-1 low:[&>h2]:mb-0 phone:[&>h2]:text-sm';
@@ -152,19 +137,6 @@ const Row = ({ label, hint, shares, children }: RowProps & { children: ReactNode
   </div>
 );
 
-/** The settings that are on or off. */
-type Switch = { [K in keyof Settings]: Settings[K] extends boolean ? K : never }[keyof Settings];
-
-const OnOff = ({ g, of, ...row }: GameProps & RowProps & { of: Switch }) => (
-  <Row {...row}>
-    {[true, false].map((on) => (
-      <SwitchButton key={String(on)} pressed={settings()[of] === on} onClick={() => g.changeSetting(of, on)}>
-        {on ? 'On' : 'Off'}
-      </SwitchButton>
-    ))}
-  </Row>
-);
-
 /** The frames drawn a second, if the player wants to see them: over a fight, and beside the switch for it. HudUpdates (src/ui/hud.ts) writes it. */
 export const FrameRate = ({ className }: { className: string }) =>
   settings().frameRate && (
@@ -186,66 +158,6 @@ const DETAIL_NAMES: Readonly<Record<Detail, string>> = {
 };
 
 const MARKS_NAMES: Readonly<Record<ShipMarks, string>> = { auto: 'Auto', on: 'On', off: 'Off' };
-
-/**
- * The way to the tweaks editor, which alone changes them: they are no settings (CLAUDE.md, "Where new code goes"). Only over the menu, as the editor would end a fight.
- * A phone has no room for the editor: it is only there for who has tweaks already, as their way back out.
- */
-function Tweaks({ g }: GameProps) {
-  const note = tweaksNote(g),
-    may = mayEdit(g);
-  if (g.overlay !== 'menu' || (!note && !may)) return null;
-  return (
-    <Section title="Tweaks" className={cx(LOW, 'flex-1', !note && 'phone:[display:none]')}>
-      <Row
-        label={may ? 'Change the ships and the rules' : 'Ships and rules'}
-        hint={
-          <>
-            {note && (
-              <span id="tweaks-note" className="text-gold">
-                {note}
-              </span>
-            )}
-            {may && " Online, everyone plays with the host's."}
-          </>
-        }
-      >
-        {may && (
-          <Button id="btn-tweaks" onClick={() => g.openEditor()}>
-            Open the tweaks editor
-          </Button>
-        )}
-      </Row>
-    </Section>
-  );
-}
-
-/** The way to the page with every model in the game. Only over the menu and not online, as it leaves the game. */
-const ModelGallery = ({ g }: GameProps) =>
-  g.overlay === 'menu' && !g.online ? (
-    <Section title="Model gallery" className={cx(LOW, 'flex-1')}>
-      <Row label="See every model in the game" hint="Ships, drones, planets and more">
-        <a
-          id="gallery-link"
-          href="tools/model-gallery.html"
-          className="rounded-md border border-edge bg-btn px-3 py-1 text-xs whitespace-nowrap text-ink no-underline hover:border-edge-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-        >
-          Open the gallery
-        </a>
-      </Row>
-    </Section>
-  ) : null;
-
-/** Draw this again as the system begins or ends to ask for less motion. */
-function useRedrawWithMotion(): void {
-  const [, redraw] = useState(0);
-  useEffect(() => {
-    const lessMotion = window.matchMedia('(prefers-reduced-motion: reduce)'),
-      changed = () => redraw((n) => n + 1);
-    lessMotion.addEventListener('change', changed);
-    return () => lessMotion.removeEventListener('change', changed);
-  }, []);
-}
 
 export function SettingsPage({ g, wait }: GameProps & { wait?: ReactNode }) {
   useRedrawWithMotion(); // (whether the camera shakes follows the system's own setting until the player says otherwise)
@@ -345,3 +257,91 @@ export function SettingsPage({ g, wait }: GameProps & { wait?: ReactNode }) {
     </SidePage>
   );
 }
+
+/** Draw this again as the system begins or ends to ask for less motion. */
+function useRedrawWithMotion(): void {
+  const [, redraw] = useState(0);
+  useEffect(() => {
+    const lessMotion = window.matchMedia('(prefers-reduced-motion: reduce)'),
+      changed = () => redraw((n) => n + 1);
+    lessMotion.addEventListener('change', changed);
+    return () => lessMotion.removeEventListener('change', changed);
+  }, []);
+}
+
+/** The settings that are on or off. */
+type Switch = { [K in keyof Settings]: Settings[K] extends boolean ? K : never }[keyof Settings];
+
+const OnOff = ({ g, of, ...row }: GameProps & RowProps & { of: Switch }) => (
+  <Row {...row}>
+    {[true, false].map((on) => (
+      <SwitchButton key={String(on)} pressed={settings()[of] === on} onClick={() => g.changeSetting(of, on)}>
+        {on ? 'On' : 'Off'}
+      </SwitchButton>
+    ))}
+  </Row>
+);
+
+/** That tweaks are on, and where to change them, for who can't do that here. */
+function tweaksOnNote(g: Game): string {
+  if (tweaksOf(g) === 'host') return "The host's tweaks are on.";
+  return mayEdit(g) ? 'Your tweaks are on: change them from the main menu.' : 'Your tweaks are on.';
+}
+
+/**
+ * The way to the tweaks editor, which alone changes them: they are no settings (CLAUDE.md, "Where new code goes"). Only over the menu, as the editor would end a fight.
+ * A phone has no room for the editor: it is only there for who has tweaks already, as their way back out.
+ */
+function Tweaks({ g }: GameProps) {
+  const note = tweaksNote(g),
+    may = mayEdit(g);
+  if (g.overlay !== 'menu' || (!note && !may)) return null;
+  return (
+    <Section title="Tweaks" className={cx(LOW, 'flex-1', !note && 'phone:[display:none]')}>
+      <Row
+        label={may ? 'Change the ships and the rules' : 'Ships and rules'}
+        hint={
+          <>
+            {note && (
+              <span id="tweaks-note" className="text-gold">
+                {note}
+              </span>
+            )}
+            {may && " Online, everyone plays with the host's."}
+          </>
+        }
+      >
+        {may && (
+          <Button id="btn-tweaks" onClick={() => g.openEditor()}>
+            Open the tweaks editor
+          </Button>
+        )}
+      </Row>
+    </Section>
+  );
+}
+
+/** What the Settings say of the tweaks there are, '' if there are none. */
+function tweaksNote(g: Game): string {
+  const { tweaked = 0, tweaksOff, saved } = g.tweaks;
+  if (g.online?.hostTweaks) return "You are playing with the host's tweaks.";
+  if (!saved && !tweaked) return '';
+  if (playsAsHost(g)) return "The ships and rules are the host's, not your own.";
+  return tweaksOff ? 'Yours are off for this visit.' : `${counted(tweaked, 'file')} changed.`;
+}
+
+/** The way to the page with every model in the game. Only over the menu and not online, as it leaves the game. */
+const ModelGallery = ({ g }: GameProps) =>
+  g.overlay === 'menu' && !g.online ? (
+    <Section title="Model gallery" className={cx(LOW, 'flex-1')}>
+      <Row label="See every model in the game" hint="Ships, drones, planets and more">
+        <a
+          id="gallery-link"
+          href="tools/model-gallery.html"
+          className="rounded-md border border-edge bg-btn px-3 py-1 text-xs whitespace-nowrap text-ink no-underline hover:border-edge-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+        >
+          Open the gallery
+        </a>
+      </Row>
+    </Section>
+  ) : null;

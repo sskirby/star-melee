@@ -52,16 +52,6 @@ function takeHold(world: World, d: Drone, s: Ship): void {
 /** How near two projectiles have to pass to hit each other, on top of their sizes. */
 const PROJECTILE_ROOM = 2;
 
-/** Whether two projectiles touched, or came within `slack` of it, at any time in this step: fast ones fly past each other within one. */
-function metInStep(world: World, a: Projectile, b: Projectile, slack: number): boolean {
-  const t = Math.min(world.dt, a.age, b.age); // (no further back than when the newer was fired)
-  const pa = paceOf(world, a),
-    pb = paceOf(world, b);
-  return (
-    world.arena.distanceToSegment(b, a, (b.vx * pb - a.vx * pa) * t, (b.vy * pb - a.vy * pa) * t) < a.r + b.r + slack
-  );
-}
-
 /** Projectiles against projectiles: flak, and those that can be shot down (missiles, mines, the Teardrop's needles), which uses up the projectile that did it. */
 export function projectilesHitProjectiles(world: World): void {
   const projectiles = world.projectiles;
@@ -81,6 +71,16 @@ export function projectilesHitProjectiles(world: World): void {
       }
     }
   }
+}
+
+/** Whether two projectiles touched, or came within `slack` of it, at any time in this step: fast ones fly past each other within one. */
+function metInStep(world: World, a: Projectile, b: Projectile, slack: number): boolean {
+  const t = Math.min(world.dt, a.age, b.age); // (no further back than when the newer was fired)
+  const pa = paceOf(world, a),
+    pb = paceOf(world, b);
+  return (
+    world.arena.distanceToSegment(b, a, (b.vx * pb - a.vx * pa) * t, (b.vy * pb - a.vy * pa) * t) < a.r + b.r + slack
+  );
 }
 
 /** Does one projectile, meeting another, destroy it (or take one of the hits it can take)? */
@@ -131,23 +131,6 @@ function goOffAtAsteroid(world: World, p: Projectile): boolean {
   return true;
 }
 
-/** Whether a projectile leaves this ship be: its own side's, but for the ship that fired it, once the projectile is armed, where own projectiles hurt. */
-function sparesShip(world: World, p: Projectile, s: Ship): boolean {
-  const combat = world.game.combat;
-  return (
-    s.side === p.owner.side &&
-    (p.noFriendly || !combat.ownShotsHurt || s !== p.owner || p.age < combat.projectileArmTime)
-  );
-}
-
-/** A holo-field can let a projectile pass straight through. It is rolled for once per projectile, and `p` remembers whom it missed. */
-function rollToEvade(world: World, p: Projectile, s: Ship): boolean {
-  if (p.missed === s.id) return true;
-  if (s.side === p.owner.side || !evades(world, s, p.x, p.y)) return false;
-  p.missed = s.id;
-  return true;
-}
-
 function hitShips(world: World, p: Projectile, ships: Ship[]): void {
   for (const s of ships) {
     if (!s.alive || !p.alive || sparesShip(world, p, s)) continue;
@@ -172,6 +155,23 @@ function hitShips(world: World, p: Projectile, ships: Ship[]): void {
     endProjectile(world, p);
     break;
   }
+}
+
+/** Whether a projectile leaves this ship be: its own side's, but for the ship that fired it, once the projectile is armed, where own projectiles hurt. */
+function sparesShip(world: World, p: Projectile, s: Ship): boolean {
+  const combat = world.game.combat;
+  return (
+    s.side === p.owner.side &&
+    (p.noFriendly || !combat.ownShotsHurt || s !== p.owner || p.age < combat.projectileArmTime)
+  );
+}
+
+/** A holo-field can let a projectile pass straight through. It is rolled for once per projectile, and `p` remembers whom it missed. */
+function rollToEvade(world: World, p: Projectile, s: Ship): boolean {
+  if (p.missed === s.id) return true;
+  if (s.side === p.owner.side || !evades(world, s, p.x, p.y)) return false;
+  p.missed = s.id;
+  return true;
 }
 
 /** A projectile strikes a hull: it shoves the ship and hurts it, and leaves on another's what it carries. */

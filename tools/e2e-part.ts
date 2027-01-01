@@ -49,13 +49,6 @@ export function deal(
   return tests.filter((test) => mine.has(test));
 }
 
-/** Each test that passed in the log of a run of the browser tests, and the seconds it took. */
-function timesIn(log: string): [string, number][] {
-  const found = [...stripVTControlCharacters(log).matchAll(/ ✓ +\d+ (\[\w+\] › .*) \(([\d.]+)(ms|s|m)\)\r?$/gm)];
-  if (!found.length) throw new Error("No tests in these logs: has the format of playwright's list reporter changed?");
-  return found.map(([, test, time, unit]) => [named(test), Number(time) * { ms: 0.001, s: 1, m: 60 }[unit]!]);
-}
-
 /** The slow tests in the logs of CI's browser tests, one text for each run, slowest first: the middle of the seconds each took. */
 export function slowIn(logs: string[]): Record<string, number> {
   const times = new Map<string, number[]>();
@@ -70,6 +63,13 @@ export function slowIn(logs: string[]): Record<string, number> {
       .sort(([, a], [, b]) => b - a)
       .map(([test, s]) => [test, Math.round(s)]),
   );
+}
+
+/** Each test that passed in the log of a run of the browser tests, and the seconds it took. */
+function timesIn(log: string): [string, number][] {
+  const found = [...stripVTControlCharacters(log).matchAll(/ ✓ +\d+ (\[\w+\] › .*) \(([\d.]+)(ms|s|m)\)\r?$/gm)];
+  if (!found.length) throw new Error("No tests in these logs: has the format of playwright's list reporter changed?");
+  return found.map(([, test, time, unit]) => [named(test), Number(time) * { ms: 0.001, s: 1, m: 60 }[unit]!]);
 }
 
 /** Fail if playwright found another number of tests than the ones it was told to run. */

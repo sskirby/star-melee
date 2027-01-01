@@ -28,6 +28,23 @@ function noteWhetherItFlies(e: Entry, mine: readonly Result[], me: number, disqu
       !disqualified.includes(me) && (!mine.length || mine.some((r) => !r.faults[r.seats.indexOf(me)].grounded));
 }
 
+export async function practise(
+  folder: string,
+  { arenas = PRACTICE_ARENAS, ...limits }: { arenas?: number } & Limits = {},
+): Promise<number> {
+  const all = await loadEntries(folder),
+    due = all.filter((e) => !e.asked && !isDone(e));
+  // (Again, in case the one that asked died just before it wrote the pilots that count.)
+  for (const e of all) await saveEntry(folder, e);
+  // Rounds apart, as those who missed one are behind.
+  for (const [round, entries] of Map.groupBy(due, (e) => e.rounds.length))
+    await flyRound(folder, entries, round, arenas, limits);
+  // Nobody hears how the last version does, but one that can't fly gives way to the last one before it that can.
+  // (In a folder from before versions were tried out, there may be more to try.)
+  const last = await tryOut(folder, all, arenas, limits);
+  return due.length + last;
+}
+
 /** Flies these, who are all after the same round, and writes to each how it went. */
 async function flyRound(
   folder: string,
@@ -88,23 +105,6 @@ async function tryOut(folder: string, all: readonly Entry[], arenas: number, lim
     }
   }
   return first;
-}
-
-export async function practise(
-  folder: string,
-  { arenas = PRACTICE_ARENAS, ...limits }: { arenas?: number } & Limits = {},
-): Promise<number> {
-  const all = await loadEntries(folder),
-    due = all.filter((e) => !e.asked && !isDone(e));
-  // (Again, in case the one that asked died just before it wrote the pilots that count.)
-  for (const e of all) await saveEntry(folder, e);
-  // Rounds apart, as those who missed one are behind.
-  for (const [round, entries] of Map.groupBy(due, (e) => e.rounds.length))
-    await flyRound(folder, entries, round, arenas, limits);
-  // Nobody hears how the last version does, but one that can't fly gives way to the last one before it that can.
-  // (In a folder from before versions were tried out, there may be more to try.)
-  const last = await tryOut(folder, all, arenas, limits);
-  return due.length + last;
 }
 
 if (import.meta.main) {

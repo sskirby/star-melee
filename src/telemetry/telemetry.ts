@@ -130,9 +130,6 @@ export function startErrorReporting(library: SentryLibrary, protocol: number): v
   whenNotKept(reportNotKept); // (with what was refused while the page loaded)
 }
 
-/** The draw quality this device gets. */
-const deviceQuality = (): string => (lowDetail() ? 'low' : 'high');
-
 /** Have every report say what it is played on, and by which version of the game. Again whenever that changes: the player can set how finely to draw. */
 export function describeDevice(): void {
   if (!sentry) return;
@@ -148,6 +145,9 @@ export function describeDevice(): void {
   sentry.getGlobalScope().setAttributes({ ...all, user_agent: navigator.userAgent });
 }
 
+/** The draw quality this device gets. */
+const deviceQuality = (): string => (lowDetail() ? 'low' : 'high');
+
 /** What the game is doing: `tags` to look errors up by, and `details` to read. Never what a player typed. */
 export interface GameNow {
   tags: Record<string, string>;
@@ -159,14 +159,6 @@ let gameNow: (() => GameNow) | null = null;
 /** Have every error say what the game was doing as it was thrown. */
 export function tellOfGame(now: () => GameNow): void {
   gameNow = now;
-}
-
-function recordingOf(fight: NonNullable<GameNow['fight']>): ReturnType<typeof fight> {
-  try {
-    return fight();
-  } catch (err) {
-    return { without: String(err) };
-  } // (the rest is still worth having)
 }
 
 interface TaggedEvent {
@@ -203,6 +195,14 @@ function withGame<T extends TaggedEvent>(event: T): T {
   }
 }
 
+function recordingOf(fight: NonNullable<GameNow['fight']>): ReturnType<typeof fight> {
+  try {
+    return fight();
+  } catch (err) {
+    return { without: String(err) };
+  } // (the rest is still worth having)
+}
+
 /** Something happened that may explain an error after it: the errors of this visit come with the last of these, among the clicks and requests. */
 export function leaveTrail(what: string, about: Record<string, string | number> = {}): void {
   sentry?.addBreadcrumb({ category: 'game', message: what, data: about });
@@ -237,6 +237,15 @@ export function keepPrivate(address: string): void {
   if (/[.:]/.test(host)) privateParts.add(host);
 }
 
+/** A Sentry event, span or breadcrumb with invite codes, addresses that players typed and the names of players' own ships taken out of all the text in it (page address, navigation, requests, console messages). */
+export function withoutPrivateNames<T>(value: T): T {
+  try {
+    return JSON.parse(JSON.stringify(value), (_k, v: unknown) => (typeof v === 'string' ? withoutPrivate(v) : v)) as T;
+  } catch {
+    return value; // not plain data (nothing Sentry builds itself): leave it
+  }
+}
+
 /** Any text with the names of players' own ships taken out (also of the model gallery's address: ?only=), and invite codes: of an address, or of PeerJS's name for a room (net.json roomPrefix + CODE), which its errors quote. */
 function withoutPrivate(written: string): string {
   let text = written;
@@ -247,15 +256,6 @@ function withoutPrivate(written: string): string {
       id === 'index' ? path : `config/ships/${reportedShip(id)}.json`,
     )
     .replace(/([?&]only=)[^&#\s]*/g, '$1');
-}
-
-/** A Sentry event, span or breadcrumb with invite codes, addresses that players typed and the names of players' own ships taken out of all the text in it (page address, navigation, requests, console messages). */
-export function withoutPrivateNames<T>(value: T): T {
-  try {
-    return JSON.parse(JSON.stringify(value), (_k, v: unknown) => (typeof v === 'string' ? withoutPrivate(v) : v)) as T;
-  } catch {
-    return value; // not plain data (nothing Sentry builds itself): leave it
-  }
 }
 
 /** An error as it is reported: a config error without the text that was typed into the config. */

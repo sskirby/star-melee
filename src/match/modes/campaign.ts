@@ -74,15 +74,6 @@ const MOST_DANGER_SECONDS = 6;
 /** How long into the fight the screen still says that the player flies it. */
 const SAID_SECONDS = 1;
 
-const alarmOf = ({ state: { alarm, turn } }: Campaign) => ({ alarm, turn });
-const isBuild = (action: HeldAction): action is `build ${string}` => action.startsWith('build ');
-const modToTakeOut = (action: HeldAction): string | null =>
-  action.startsWith('take out ') ? action.slice('take out '.length) : null;
-/** What the map says of a mod that has come up to this level. */
-const upTo = (name: string, level: number): string =>
-  level > 1 ? `${name}: level ${level} now.` : `The ark has this now: ${name}.`;
-const shipToBuild = (action: `build ${string}`): string => action.slice('build '.length);
-
 /** A player who lost their ship, `from`, gets one that the crew flies, `seat`: from when in the fight, and once they fly it, until when the screen says so. */
 export interface TakeOver {
   player: number;
@@ -91,61 +82,6 @@ export interface TakeOver {
   since: number;
   until: number | null;
 }
-
-/** Who a campaign's fight is with, as the screen says it: "The Dominion", or a captain's own name. */
-function foesTitle(campaign: Campaign): string {
-  const name = foeName(campaign),
-    { here } = campaign;
-  if (name === true) return 'The Dominion';
-  return here && captainOf(campaign, here)?.name === name ? name : `The ${name}`;
-}
-
-/** The list that the map comes up with: of a new ace's perks, or of the ark's mods if there are some to pick. */
-function listToOpen(campaign: Campaign): CampaignMode['list'] {
-  if (campaign.newAce) return 'ace';
-  return modChoices(campaign).length && !campaign.state.fight ? 'ark' : null;
-}
-
-/** What something that was done on the map has brought, if it says. */
-const newsIn = (came: unknown): Outcome | DominionNews | null =>
-  came && typeof came === 'object' ? (came as Outcome | DominionNews) : null;
-
-/** What each seat of a fight is called on screen: '' for a player's own. */
-function namesOnScreen(
-  campaign: Campaign,
-  seats: CampaignFight['seats'],
-  isHuman: (side: number, i: number) => boolean,
-): string[] {
-  const name = foeName(campaign),
-    foe = name === true ? 'Dominion' : name,
-    alone = name !== true && seats.filter((s) => s.side).length === 1,
-    places = placesInTeam(seats.map((s) => s.side));
-  return seats.map(({ side, joins, turncoat }, i) => {
-    if (side) return alone ? foe : `${foe} ${places[i] + 1}`;
-    if (joins) return 'Rebel';
-    if (turncoat) return 'Turncoat';
-    return isHuman(0, i) ? '' : `Wing ${places[i] + 1}`;
-  });
-}
-
-/** Has a player nothing to fly in this seat: their ship is lost, and none is to come in its place? */
-const hasNoShip = (world: World, seat: number): boolean => {
-  const s = world.ships[seat];
-  return !s.alive && !s.flewOff && !shipsToCome(world, s);
-};
-
-/** Player 1 lost theirs, `first`: player 2 keeps their own all the same. (One that waits for the next round of a quest isn't lost.) */
-function keepSecondPlayersShip(campaign: Campaign, first: FleetShip, second: FleetShip | undefined): void {
-  if (second && campaign.state.fleet[0] === second && !campaign.allShips.includes(first)) campaign.assign(second, 1);
-}
-
-/** Is there a ship for this help of the ark's: one in reserve to send in, or an enemy to come over? */
-const hasShipFor = (world: World, kind: HelpKind): boolean =>
-  kind === 'reserve' ? !!nextInReserve(world) : kind !== 'turncoat' || hasTurnable(world);
-
-/** Do both lists hold the same things, in the same order? */
-const sameItems = <T>(a: readonly T[], b: readonly T[]): boolean =>
-  a.length === b.length && a.every((item, i) => item === b[i]);
 
 /** The keys that may pick what the ark does (CampaignMode.helpKey). */
 const THREES = [
@@ -282,13 +218,6 @@ export class CampaignMode extends GameMode {
     return !state.tweaked && this.game.fightTweaked !== 'yes';
   }
 
-  /** In how few turns the player has won from the start and on the difficulty of this campaign: see `fewestBefore`. */
-  private fewestWonBefore(campaign: Campaign): number | undefined {
-    if (!this.counts(campaign)) return undefined;
-    const { start, difficulty = 'normal' } = campaign.state;
-    return this.startsStore.load().wins[startOf(campaign.rules, start).id]?.[difficulty];
-  }
-
   /** Count it, if it does. Returns whether it unlocks any. */
   private count(campaign: Campaign): boolean {
     if (!this.counts(campaign)) return false;
@@ -301,17 +230,6 @@ export class CampaignMode extends GameMode {
     this.freshStarts = [...this.freshStarts, ...fresh.map((s) => s.id)];
     for (const { id } of fresh) countEvent(`campaign/unlocked/${id}`);
     return fresh.length > 0;
-  }
-
-  /** The player gives up the campaign that is kept, to pick how to set off on another. */
-  private giveUp(): void {
-    this.pickedStart ??= this.kept?.state.start ?? null;
-    this.pickedDifficulty ??= this.difficulty;
-    if (this.kept) this.count(this.kept); // (one from an earlier release may not have been)
-    this.kept = null;
-    this.unfit = false;
-    this.store.clear();
-    this.game.render();
   }
 
   /** What the campaign that is kept leaves for the next one to find, if it was lost. Nothing from tweaked rules or ships, which could make that anything, unless they are still in use. */
@@ -597,11 +515,6 @@ export class CampaignMode extends GameMode {
     ];
   }
 
-  /** Something lies open on the map that has buttons of its own. */
-  private get listed(): boolean {
-    return !!this.list || this.improving !== null;
-  }
-
   /** Either player's keys move the cursor over the map. */
   override choosingKeys(): boolean {
     const to = this.cursorByKeys(this.run!.rules.map);
@@ -640,6 +553,11 @@ export class CampaignMode extends GameMode {
     }
   }
 
+  /** Something lies open on the map that has buttons of its own. */
+  private get listed(): boolean {
+    return !!this.list || this.improving !== null;
+  }
+
   held(action: HeldAction): void {
     const mod = modToTakeOut(action);
     if (mod !== null)
@@ -655,6 +573,17 @@ export class CampaignMode extends GameMode {
     else if (action === 'newCampaign') this.giveUp();
     else if (action === 'retreat') this.retreat();
     else if (action === 'endTurn') this.onMap(END_TURN.run);
+  }
+
+  /** The player gives up the campaign that is kept, to pick how to set off on another. */
+  private giveUp(): void {
+    this.pickedStart ??= this.kept?.state.start ?? null;
+    this.pickedDifficulty ??= this.difficulty;
+    if (this.kept) this.count(this.kept); // (one from an earlier release may not have been)
+    this.kept = null;
+    this.unfit = false;
+    this.store.clear();
+    this.game.render();
   }
 
   // ---------------------------------------------------------------- a fight
@@ -780,6 +709,31 @@ export class CampaignMode extends GameMode {
     this.game.render();
   }
 
+  /** The ship that a player of this side would take over now: the one of the crew's with the most people. */
+  private nextShip({ ships, seats }: World, side: number): number | undefined {
+    const crews = ships.flatMap((s, i) =>
+      s.alive &&
+      s.side === side &&
+      'ai' in this.game.controllers[i] &&
+      !isGuest(seats[i]) &&
+      !this.takeOvers.some((t) => t.seat === i)
+        ? [i]
+        : [],
+    );
+    return crews.sort((a, b) => ships[b].crew - ships[a].crew)[0];
+  }
+
+  beforeStep(world: World): void {
+    if (this.left && avengesNow(world, this.game.setup!.help!, this.avenged) && this.game.recording?.call('volley'))
+      this.avenged++;
+    if (!this.crewFlies) {
+      this.seeToTakeOvers(world);
+      return;
+    }
+    const kind = this.help === 'ready' && crewCallsFor(world, this.left!); // (before the pilots look, as in a replay)
+    if (kind) this.callArk(kind);
+  }
+
   /**
    * In a fight of the campaign that people fly: a player who lost their ship, with none in reserve for them, takes over one that the crew flies, the
    * one with the most people left. The screen says so at once, but the crew flies on until the ship is out of danger. Then the fight
@@ -830,20 +784,6 @@ export class CampaignMode extends GameMode {
     this.game.holdSound();
   }
 
-  /** The ship that a player of this side would take over now: the one of the crew's with the most people. */
-  private nextShip({ ships, seats }: World, side: number): number | undefined {
-    const crews = ships.flatMap((s, i) =>
-      s.alive &&
-      s.side === side &&
-      'ai' in this.game.controllers[i] &&
-      !isGuest(seats[i]) &&
-      !this.takeOvers.some((t) => t.seat === i)
-        ? [i]
-        : [],
-    );
-    return crews.sort((a, b) => ships[b].crew - ships[a].crew)[0];
-  }
-
   private mayHandOver({ seat, since }: TakeOver, time: number): boolean {
     const c = this.game.controllers[seat];
     return time - since >= MOST_DANGER_SECONDS || !('ai' in c && c.ai.inDanger);
@@ -859,17 +799,6 @@ export class CampaignMode extends GameMode {
       fightCrowd: game.fightCrowd!.map((p, i) => (i === t.from || i === t.seat ? { ...p, human: i === t.seat } : p)),
     });
     return { ...t, until: world.time + SAID_SECONDS };
-  }
-
-  beforeStep(world: World): void {
-    if (this.left && avengesNow(world, this.game.setup!.help!, this.avenged) && this.game.recording?.call('volley'))
-      this.avenged++;
-    if (!this.crewFlies) {
-      this.seeToTakeOvers(world);
-      return;
-    }
-    const kind = this.help === 'ready' && crewCallsFor(world, this.left!); // (before the pilots look, as in a replay)
-    if (kind) this.callArk(kind);
   }
 
   people(): number {
@@ -893,6 +822,13 @@ export class CampaignMode extends GameMode {
     this.keep(campaign);
     if (campaign.state.over) countEvent(`campaign/${campaign.state.over}`);
     this.game.showResult();
+  }
+
+  /** In how few turns the player has won from the start and on the difficulty of this campaign: see `fewestBefore`. */
+  private fewestWonBefore(campaign: Campaign): number | undefined {
+    if (!this.counts(campaign)) return undefined;
+    const { start, difficulty = 'normal' } = campaign.state;
+    return this.startsStore.load().wins[startOf(campaign.rules, start).id]?.[difficulty];
   }
 
   /** It ended without a fight: the flagship caught the ark, and there was no ship left to meet it. */
@@ -996,4 +932,72 @@ export class CampaignMode extends GameMode {
       this.game.render();
     } // (a ship of the reserve has come in, or it is decided)
   }
+}
+
+/** The list that the map comes up with: of a new ace's perks, or of the ark's mods if there are some to pick. */
+function listToOpen(campaign: Campaign): CampaignMode['list'] {
+  if (campaign.newAce) return 'ace';
+  return modChoices(campaign).length && !campaign.state.fight ? 'ark' : null;
+}
+
+const alarmOf = ({ state: { alarm, turn } }: Campaign) => ({ alarm, turn });
+
+/** What something that was done on the map has brought, if it says. */
+const newsIn = (came: unknown): Outcome | DominionNews | null =>
+  came && typeof came === 'object' ? (came as Outcome | DominionNews) : null;
+
+/** What the map says of a mod that has come up to this level. */
+const upTo = (name: string, level: number): string =>
+  level > 1 ? `${name}: level ${level} now.` : `The ark has this now: ${name}.`;
+
+const modToTakeOut = (action: HeldAction): string | null =>
+  action.startsWith('take out ') ? action.slice('take out '.length) : null;
+
+const isBuild = (action: HeldAction): action is `build ${string}` => action.startsWith('build ');
+
+const shipToBuild = (action: `build ${string}`): string => action.slice('build '.length);
+
+/** Who a campaign's fight is with, as the screen says it: "The Dominion", or a captain's own name. */
+function foesTitle(campaign: Campaign): string {
+  const name = foeName(campaign),
+    { here } = campaign;
+  if (name === true) return 'The Dominion';
+  return here && captainOf(campaign, here)?.name === name ? name : `The ${name}`;
+}
+
+/** What each seat of a fight is called on screen: '' for a player's own. */
+function namesOnScreen(
+  campaign: Campaign,
+  seats: CampaignFight['seats'],
+  isHuman: (side: number, i: number) => boolean,
+): string[] {
+  const name = foeName(campaign),
+    foe = name === true ? 'Dominion' : name,
+    alone = name !== true && seats.filter((s) => s.side).length === 1,
+    places = placesInTeam(seats.map((s) => s.side));
+  return seats.map(({ side, joins, turncoat }, i) => {
+    if (side) return alone ? foe : `${foe} ${places[i] + 1}`;
+    if (joins) return 'Rebel';
+    if (turncoat) return 'Turncoat';
+    return isHuman(0, i) ? '' : `Wing ${places[i] + 1}`;
+  });
+}
+
+/** Is there a ship for this help of the ark's: one in reserve to send in, or an enemy to come over? */
+const hasShipFor = (world: World, kind: HelpKind): boolean =>
+  kind === 'reserve' ? !!nextInReserve(world) : kind !== 'turncoat' || hasTurnable(world);
+
+/** Do both lists hold the same things, in the same order? */
+const sameItems = <T>(a: readonly T[], b: readonly T[]): boolean =>
+  a.length === b.length && a.every((item, i) => item === b[i]);
+
+/** Has a player nothing to fly in this seat: their ship is lost, and none is to come in its place? */
+const hasNoShip = (world: World, seat: number): boolean => {
+  const s = world.ships[seat];
+  return !s.alive && !s.flewOff && !shipsToCome(world, s);
+};
+
+/** Player 1 lost theirs, `first`: player 2 keeps their own all the same. (One that waits for the next round of a quest isn't lost.) */
+function keepSecondPlayersShip(campaign: Campaign, first: FleetShip, second: FleetShip | undefined): void {
+  if (second && campaign.state.fleet[0] === second && !campaign.allShips.includes(first)) campaign.assign(second, 1);
 }
