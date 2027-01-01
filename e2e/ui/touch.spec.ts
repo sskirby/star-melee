@@ -374,6 +374,17 @@ test('a finger near the left edge of the menu may swipe back', async ({ page }) 
   expect(await refusedAt(page, '#menu')).toBe(false);
 });
 
+test('a finger near the left edge of the tweaks editor may not swipe back while it has unsaved changes', async ({
+  page,
+}) => {
+  await openGame(page);
+  await page.evaluate(() => window.starMelee.openEditor());
+  await expect(page.locator('#tweaks .cm-content')).toBeVisible();
+  expect(await refusedAt(page, '#tweaks')).toBe(false);
+  await page.evaluate(() => window.starMelee.editor!.edits.edit('{}'));
+  expect(await refusedAt(page, '#tweaks')).toBe(true);
+});
+
 /** Move a button to the left edge of the screen, 150 px down. */
 const moveToLeftEdge = (button: Locator) =>
   button.evaluate((b) => {

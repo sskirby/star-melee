@@ -581,7 +581,9 @@ test('Ctrl+F searches the text, and Esc closes the search before the editor', as
   await page.keyboard.press('Tab');
   await expect(page.locator('#tweaks .cm-content')).toBeFocused();
   expect(await editorText(page)).toContain('\n    "masterVolume": ');
+  await undoKey(page); // (or Esc would have to be held)
   await page.keyboard.press('Escape');
+  await tick(page);
   await expect(page.locator('#tweaks')).toBeHidden();
 });
 
@@ -605,7 +607,6 @@ test('the search opens from anywhere in the editor, fits a short window, and lea
   await page.setViewportSize({ width: 844, height: 390 });
   await openGame(page);
   await openEditor(page, TALON);
-  await setEditorText(page, '{ broken');
   await selectFile(page, 'config/teams.json');
   await expect(page.locator('#tweaks .cm-content')).toHaveCSS('tab-size', '2');
   await expectSearchOpens(page, 'the list of files');
@@ -615,6 +616,11 @@ test('the search opens from anywhere in the editor, fits a short window, and lea
   await closeSearch(page);
   await reopenEditor(page);
   await expectSearchOpens(page, 'the editor as it opens');
+  await closeSearch(page);
+  await selectFile(page, TALON);
+  await setEditorText(page, '{ broken');
+  await selectFile(page, 'config/teams.json');
+  await page.keyboard.press('ControlOrMeta+f');
   await page.keyboard.type('budget');
   await page.keyboard.press('Enter');
   await expect(page.locator('#tweaks .cm-searchMatch-selected')).toBeInViewport();
@@ -667,6 +673,67 @@ test('Undo takes back Restore default, but not the opening of a file', async ({ 
   expect(await editorText(page)).toBe(tweaked);
 });
 
+/** The editor is open on a file with a space typed into it. Returns its text before that, and the Close button. */
+async function unsavedSpace(page: Page) {
+  await openGame(page);
+  await openEditor(page, TALON);
+  const close = page.locator('#tweaks .btn-close'),
+    before = await editorText(page);
+  await expect(close).toHaveText('Close (Esc)');
+  await page.locator('#tweaks .cm-content').click();
+  await page.keyboard.type(' ');
+  await expect(close).toHaveText('Close (hold Esc)');
+  return { close, before };
+}
+
+test('a tap on Esc or Close keeps the editor open while it has unsaved changes', async ({ page }) => {
+  const { close } = await unsavedSpace(page);
+  await close.click();
+  await page.keyboard.press('Escape');
+  await tick(page, 70); // (longer than a hold takes)
+  await expect(page.locator('#tweaks')).toBeVisible();
+});
+
+test('Undo does not bring back changes that the editor was closed on', async ({ page }) => {
+  const { close, before } = await unsavedSpace(page);
+  await hold(page, close);
+  await expect(page.locator('#tweaks')).toBeHidden();
+  await page.click('#btn-tweaks');
+  await selectFile(page, TALON);
+  await undoInText(page);
+  expect(await editorText(page)).toBe(before);
+  await expect(close).toHaveText('Close (Esc)');
+});
+
+test('Close is as wide with unsaved changes as without', async ({ page }) => {
+  await openGame(page);
+  await openEditor(page, TALON);
+  const close = page.locator('#tweaks .btn-close'),
+    width = async () => (await close.boundingBox())!.width,
+    before = await width();
+  await page.locator('#tweaks .cm-content').click();
+  await page.keyboard.type(' ');
+  await expect(close).toHaveText('Close (hold Esc)');
+  expect(await width()).toBe(before);
+});
+
+test('the browser asks before it leaves the page only with unsaved changes', async ({ page }) => {
+  await openGame(page);
+  await openEditor(page, TALON);
+  const asked: string[] = [];
+  page.on('dialog', (d) => {
+    asked.push(d.type());
+    void d.accept();
+  });
+  await page.reload();
+  expect(asked).toEqual([]);
+  await openEditor(page, TALON);
+  await page.locator('#tweaks .cm-content').click();
+  await page.keyboard.type(' ');
+  await page.reload();
+  expect(asked).toEqual(['beforeunload']);
+});
+
 test('typing in the editor does not drive the menu, and Esc closes it', async ({ page }) => {
   await openGame(page);
   await stopDrawing(page);
@@ -675,7 +742,9 @@ test('typing in the editor does not drive the menu, and Esc closes it', async ({
   await page.locator('#tweaks .cm-content').press('KeyS');
   await tick(page);
   expect(await pickedShip(page)).toBe(before);
+  await undoKey(page); // (or Esc would have to be held)
   await page.locator('#tweaks .cm-content').press('Escape');
+  await tick(page);
   await expect(page.locator('#tweaks')).toBeHidden();
   await expect(page.locator('#settings')).toBeVisible();
 });

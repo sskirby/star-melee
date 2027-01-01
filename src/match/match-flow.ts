@@ -81,7 +81,7 @@ import { battleTheme, hazardsWith, type BattleSetting } from '../fight-setup/bat
 
 /**
  * What takes holding a button (HoldButton) or its key, as it can't be undone: build a ship (its id) in a campaign, leave a gauntlet run (also from the pause screen) or a campaign's map, leave an online fight by the status line (`hangUp`, apart from 'leave' as both buttons may be on a screen), give up on a silent opponent, as the host of a match that stands still, delete this browser's runs from the leaderboard, give up a campaign for a new one, end a
- * campaign's turn while the ark could still do something, or drop all config tweaks.
+ * campaign's turn while the ark could still do something, drop all config tweaks, or close their editor with unsaved changes.
  */
 export type HeldAction =
   | 'leave'
@@ -92,6 +92,7 @@ export type HeldAction =
   | 'endTurn'
   | 'retreat'
   | 'resetTweaks'
+  | 'closeEditor'
   | `build ${string}`
   | `take out ${string}`;
 

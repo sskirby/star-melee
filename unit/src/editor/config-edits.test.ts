@@ -61,8 +61,6 @@ class Browser {
 class Tab {
   edits: ConfigEdits;
   reloads = 0;
-  /** Whether the editor is still open. */
-  isOpen = true;
   files: ListedFile[] = [];
   /** What the text box was last given. */
   shown = '';
@@ -81,7 +79,6 @@ class Tab {
       readJson: (path) => browser.read(path),
       ships: [],
       apply: () => 'Sent to your opponent and anyone watching.',
-      isOpen: () => this.isOpen,
       reload: () => {
         this.reloads++;
       },
@@ -230,10 +227,49 @@ test('an import whose file has been read only after the editor closed changes no
   const b = new Browser(),
     tab = b.edit(TALON),
     imported = tab.import(exported({ [TALON]: { crew: 31 } }));
-  tab.isOpen = false;
+  tab.edits.discard();
   await imported;
   assert.equal(b.tweaks(), null);
   assert.equal(tab.reloads, 0);
+});
+
+test('an edit is unsaved until it is saved', () => {
+  const tab = new Browser().edit(TALON);
+  assert.equal(tab.edits.unsaved, false);
+  tab.crew(30);
+  assert.equal(tab.edits.unsaved, true);
+  tab.save();
+  assert.equal(tab.edits.unsaved, false);
+});
+
+test('an edit undone by hand leaves nothing unsaved', () => {
+  const tab = new Browser().edit(TALON),
+    before = tab.text;
+  tab.crew(30);
+  tab.edits.edit(before);
+  assert.equal(tab.edits.unsaved, false);
+});
+
+test('an edit to a file that is no longer shown is still unsaved', () => {
+  const tab = new Browser().edit(TALON);
+  tab.crew(30);
+  tab.edits.select('config/game.json');
+  assert.equal(tab.edits.unsaved, true);
+});
+
+test('a copied ship is unsaved', () => {
+  const tab = new Browser().edit(TALON);
+  tab.edits.copyShip('mine');
+  assert.equal(tab.edits.unsaved, true);
+});
+
+test('an editor that opens again has the file as it is saved, not the edits it closed on', () => {
+  const tab = new Browser().edit(TALON),
+    before = tab.text;
+  tab.crew(30);
+  tab.edits.discard();
+  tab.edits.open();
+  assert.equal(tab.text, before);
 });
 
 test('an import and a reset both drop the edits made before them', async () => {

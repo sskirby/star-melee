@@ -10,7 +10,7 @@
 //
 // Two things stay outside React on purpose: what changes every frame, which
 // HudUpdates (hud.ts) writes directly (the HUD bars, and what dims the HUD's
-// ability labels and dims or hides the touch controls), and the config editor (editor.ts), all but its "Reset all tweaks".
+// ability labels and dims or hides the touch controls), and the config editor (editor.ts), all but its buttons to hold.
 
 import { useLayoutEffect, useRef, useState, useEffect } from 'react';
 import type { CSSProperties, MouseEvent as ReactMouseEvent, ReactNode, RefObject } from 'react';
@@ -298,7 +298,7 @@ function useReturnFocus(g: Game): void {
 const showsHud = ({ overlay, world }: Game): boolean =>
   overlay === 'over' ? !!world : overlay === null || !['menu', 'online', 'tweaks', 'campaign'].includes(overlay);
 
-/** Everything on the screen but the 3D view and the config editor, of which only "Reset all tweaks" is here. (Exported for the integration tests, which read its words: integration/support/bare-game.ts.) */
+/** Everything on the screen but the 3D view and the config editor, of which only the buttons to hold are here. (Exported for the integration tests, which read its words: integration/support/bare-game.ts.) */
 export function App({ g }: GameProps) {
   const ov = g.overlay;
   const hud = showsHud(g),
@@ -376,6 +376,18 @@ export function App({ g }: GameProps) {
             Reset all tweaks
           </HoldButton>,
           g.editor.resetPlace,
+        )}
+      {g.editor?.closePlace &&
+        createPortal(
+          <HoldButton
+            g={g}
+            action="closeEditor"
+            atOnce={g.editsUnsaved ? undefined : g.acts.closeEditor}
+            className="btn-close min-w-32 phone:min-w-0"
+          >
+            Close
+          </HoldButton>,
+          g.editor.closePlace,
         )}
       {/* (It lies over the editor too, and has to stop a finger there.) */}
       <RotateNote />

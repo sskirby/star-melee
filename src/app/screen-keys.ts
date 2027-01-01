@@ -21,6 +21,7 @@ export class ScreenKeys {
   readonly toMenu = act(() => this.g.showMenu());
   readonly leaveSidePage = act(() => this.g.leaveSidePage());
   readonly closeEditor = act(() => this.g.closeEditor());
+  readonly discardEdits = heldAct('closeEditor');
   readonly cancelOnline = act(() => this.g.leaveOnline());
   /** Leave by the status line, outside a match (in one it has to be held). */
   readonly hangUp = act(() => this.g.leaveOnline());
@@ -133,7 +134,8 @@ export class ScreenKeys {
   /** A dialog or a page has the keyboard to itself. */
   private get dialog(): KeyUse[] | null {
     const { g } = this;
-    if (g.overlay === 'tweaks') return [{ key: 'Escape', act: this.closeEditor, noButton: !!g.editor }]; // (the editor itself is no part of the UI)
+    if (g.overlay === 'tweaks')
+      return [{ key: 'Escape', act: g.editsUnsaved ? this.discardEdits : this.closeEditor, noButton: !!g.editor }]; // (the button is in the editor)
     if (g.sidePage)
       return [
         { key: 'Escape', act: this.leaveSidePage },
