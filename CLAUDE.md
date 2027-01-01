@@ -31,6 +31,7 @@ the one you need before you change such files, or review a change to them:
 | `drawing.md` | Anything with three.js: `src/render/fx/`, `src/render/views/`, `src/render/models/hulls/`, `src/render/render.ts` |
 | `libraries.md` | `package.json`, lockfiles, `.npmrc`, workflows |
 | `ui.md` | Menus, overlays, the HUD, `src/pages/` with its style sheets |
+| `words.md` | `src/`, `unit/src/`: which word means what in each area, and words not to use for it |
 
 ## TypeScript
 
@@ -150,6 +151,24 @@ what makes something new, which lives with what it makes (`spawnProjectile(world
   the shaders compile: `e2e/render/effects.spec.ts`. In a browser: its pixels, and what only a real GL knows (draw calls, GPU memory, shaders).
 - **Test of a menu, a result screen, the keys or the flow of a match:** the real `Game` runs in Node with
   `openGame` from `integration/support/bare-game.ts`, without a page or an imitation of one, in `integration/ui/menu.test.ts`, `integration/match/match-flow.test.ts`, `integration/match/results.test.ts`...
+
+### Code that reads well
+
+Somebody should follow a function without opening what it calls. The review holds new and changed code outside the tests to this (tests have rules of their own, below):
+
+- **One level of abstraction:** a function either lists named steps or does the work of one step. What decides which effect an event gets doesn't also work out a spark's speed.
+- **A name says what happens, and all of it:** `replaceLostAsteroids`, not `updateAsteroids`. If a function does something its name doesn't say (`spend`, which also refuses), rename or split it.
+  A comment that has to explain a name asks for a better one.
+- **A step gets a function of its own when its name says more than its code.** If readers have to open it to know what it does, mend the name or put the code back.
+- **Don't bury the lede:** the caller comes first and its steps below it, in the order it calls them, so that a file reads from the top down. What a file is for comes before its helpers.
+- **No bare `true`, `false` or `null` among other arguments** (`destroyDrone(world, d, true)`): write two functions, or a named option.
+  This is about functions of our own: give none a new parameter that is passed so. One more call of an older one is no fault.
+- **At most six parameters.** Values that always travel together are a concept: name it.
+- **One word, one meaning** within an area, and one word for one thing: `.claude/rules/words.md`.
+- **Split a file before you add a new subject to it.**
+- **Export only what another file uses.**
+
+Older code breaks some of these. Keep to them in what you write or change, and leave the rest of the file for a change of its own.
 
 ### Habits
 
