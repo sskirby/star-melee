@@ -502,9 +502,10 @@ export interface Well extends Moving {
 }
 
 /**
- * A lingering area that hurts: a psionic storm, which burns whoever stays in it,
+ * An area that lingers for a while: a psionic storm, which burns whoever stays in it,
  * a flak cloud, which hits each thing that touches it once and shreds
- * enemy shots, or the fire a hot exhaust leaves.
+ * enemy shots, the fire a hot exhaust leaves, a tear in spacetime, which
+ * slows what is in it, or a fold, which marks a way back (src/sim/field/tear.ts).
  */
 export interface Zone extends Moving {
   id: number;

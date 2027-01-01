@@ -110,11 +110,11 @@ test('siphon beam steals crew', () => {
 
 test('a siphon tendril hits what its writhing band touches, not just its centre line', () => {
   const beam = ability(byId('mire_leech'), 'primary', 'beam');
-  const reach = beamHalfWidth(beam.look, beam.width, 120, beam.range);
-  assert.ok(reach > 20, `reach ${reach}`);
+  const halfWidth = beamHalfWidth(beam.look, beam.width, 120, beam.range);
+  assert.ok(halfWidth > 20, `halfWidth ${halfWidth}`);
   for (const [off, hit] of [
-    [reach - 4, true],
-    [reach + 8, false],
+    [halfWidth - 4, true],
+    [halfWidth + 8, false],
   ] as const) {
     const d = duel('mire_leech', 'dominion_wedge');
     putBeside(d, off);
@@ -134,11 +134,11 @@ test('a plain beam of the width of a siphon tendril reaches only as far as its b
 
 test('a beam hurts what its glow touches, as wide as it is drawn', () => {
   const beam = ability(byId('ragnarok_ark'), 'primary', 'beam');
-  const reach = beamHalfWidth(beam.look, beam.width!, 120, beam.range);
-  assert.ok(reach > 4, `reach ${reach}`);
+  const halfWidth = beamHalfWidth(beam.look, beam.width!, 120, beam.range);
+  assert.ok(halfWidth > 4, `halfWidth ${halfWidth}`);
   for (const [off, hit] of [
-    [reach - 1, true],
-    [reach + 1, false],
+    [halfWidth - 1, true],
+    [halfWidth + 1, false],
   ] as const) {
     const d = duel('ragnarok_ark', 'dominion_wedge');
     putBeside(d, off);

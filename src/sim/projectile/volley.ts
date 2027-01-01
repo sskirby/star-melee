@@ -167,7 +167,7 @@ function* layOutVolley(
 
 /**
  * How many shots a volley has: no more than the ship may have out, shared among the sides and muzzles. (One is always let go:
- * a charged shot is paid for before one of its own that was subverted, and subverted back, may take the last place.)
+ * a charged shot is paid for before one that an enemy subverted, and the ship subverted back, may take the last place.)
  */
 function volleySize(world: World, s: Ship, ab: ProjectileAbility, groups: number): number {
   const full = (ab.count ?? 1) * groups;

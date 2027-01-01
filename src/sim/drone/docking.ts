@@ -28,7 +28,7 @@ export function flyHome(world: World, d: Drone): void {
   }
   // Fast enough to catch a mothership that is running away.
   const speed = Math.max(d.ab.speed, speedOf(home) * HOME_SPEED);
-  // (One that was on guard may have been circling close by the central body.)
+  // (One that was on guard may have been circling close by a solid body.)
   const heading =
     (home.recalled ? clearOfSolidBody(world, d, speed) : null) ??
     turnToward(courseOf(d), roundSolidBodies(world, d, tx, ty), turnIn(d.ab.turnRate, dt));

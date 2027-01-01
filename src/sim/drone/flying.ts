@@ -1,4 +1,4 @@
-// How drones fly: after something, round something, and clear of the central body and hulls.
+// How drones fly: after something, round something, and clear of solid bodies and hulls.
 
 import { QUARTER_TURN, angleOf, normAngle, times, toRadians, turnIn, turned } from '../../maths/angles.ts';
 import type { Radians } from '../../maths/angles.ts';
