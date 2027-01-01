@@ -7,7 +7,7 @@
 // Enemy shots and drones in its way it destroys, and flies on.
 
 import { FULL_TURN, degrees, toRadians, turnIn, turned } from '../maths/angles.ts';
-import { pointOnBody, speedOf, turnToward } from './motion.ts';
+import { pointAheadAndLeft, speedOf, turnToward } from './motion.ts';
 import { clamp } from '../maths/util.ts';
 import { cos, hypot, sin } from '../maths/trig.ts';
 import { attachTether } from './ships.ts';
@@ -115,7 +115,7 @@ export function moveClaws(world: World): void {
       c.held!.x += clamp(c.r - c.held!.x, 0, step);
       c.held!.y += clamp(y - c.held!.y, -step, step);
     }
-    const at = pointOnBody(p, p.angle, c.held!.x, c.held!.y);
+    const at = pointAheadAndLeft(p, p.angle, c.held!.x, c.held!.y);
     arena.place(c, at.x, at.y);
     Object.assign(c, p.whirl ? whirling(world, p, c) : { vx: p.vx, vy: p.vy });
     if (p.returning && !p.grip && !p.whirl && (p.spun || !p.tether!.spin) && arena.touching(c, p.owner)) bringIn(world, p, c);

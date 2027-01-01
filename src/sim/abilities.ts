@@ -13,7 +13,7 @@ import { fireProjectiles, runOut, shootDown, strikeAt } from './projectiles.ts';
 import { layMine, swing } from './gear.ts';
 import { fireBeam, inRange, autoTargets, trackedTarget, HELD_LOOK } from './beams.ts';
 import { damage, damageAsteroid } from './damage.ts';
-import { killDrone, quarryOf } from './drones.ts';
+import { killDrone, visibleQuarry } from './drones.ts';
 import { openWayBack, tearOpen, wayBackOf } from './fields.ts';
 import { hullId } from './flagship.ts';
 import { TRANSFORMING_HULL } from '../config/hull-names.ts';
@@ -715,8 +715,8 @@ function flakAtHome(world: World, s: Ship, slot: Slot, ab: ProjectileAbility): b
 function throwKnives(world: World, s: Ship): void {
   for (const p of world.projectiles) {
     if (!p.alive || p.owner !== s || !p.orbit || p.launched) continue;
-    const t = quarryOf(world, s, p);
-    if (t && !isCloaked(t)) strikeAt(world, p, t);
+    const t = visibleQuarry(world, s, p);
+    if (t) strikeAt(world, p, t);
   }
 }
 

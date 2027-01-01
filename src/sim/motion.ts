@@ -1,6 +1,6 @@
 // How things move: speed, heading, steering and gravity's falloff, as named
 // pieces the simulation's steps are written with. Pure numbers in, numbers out
-// (or one body changed in place); only `pointOnBody` allocates.
+// (or one body changed in place); only `pointAheadAndLeft` allocates.
 
 //
 // The short names used here and through the simulation come in pairs, the x
@@ -40,10 +40,10 @@ export function turnCourse(e: Moving, angle: Radians): void {
   e.vy = vx * s + vy * c;
 }
 
-/** A place on a body that faces `heading`: so far ahead of its middle, and so far to its left. (Not wrapped round the arena.) */
-export function pointOnBody(e: Point, heading: Radians, ahead: number, left: number): Point {
+/** Where you get from a point, facing `heading`, by going so far ahead and then so far to the left: a muzzle on a ship, say. (Not wrapped round the arena.) */
+export function pointAheadAndLeft(from: Point, heading: Radians, ahead: number, left: number): Point {
   const c = cos(heading), s = sin(heading);
-  return { x: e.x + ahead * c - left * s, y: e.y + ahead * s + left * c };
+  return { x: from.x + ahead * c - left * s, y: from.y + ahead * s + left * c };
 }
 
 /** Slow a body down to `cap` if it is going faster, keeping its direction. */

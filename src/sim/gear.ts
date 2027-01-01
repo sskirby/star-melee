@@ -4,7 +4,8 @@
 import { angleOf, FULL_TURN, HALF_TURN, normAngle, radians, times, toRadians, turned, within, type Degrees, type Radians } from '../maths/angles.ts';
 import { setCourse, speedOf, timeToMeet } from './motion.ts';
 import { cos, sin } from '../maths/trig.ts';
-import { clamp, countDown } from '../maths/util.ts';
+import { drain } from '../maths/curves.ts';
+import { clamp } from '../maths/util.ts';
 import { isCloaked, type ShotLaunch } from './common.ts';
 import { destroyAsteroid } from './damage.ts';
 import { lureOf } from './drones.ts';
@@ -24,8 +25,8 @@ const BEHIND = 10;
 /** Each step of a ship with gear, once it has moved: its timers, and the fire behind its engine. */
 export function updateGear(world: World, s: Ship): void {
   const g = s.gear!, { hotExhaust: fire } = s.cfg.gear!;
-  g.mine = countDown(g.mine, world.dt);
-  g.fire = countDown(g.fire, world.dt);
+  g.mine = drain(g.mine, world.dt);
+  g.fire = drain(g.fire, world.dt);
   if (!fire || !s.thrusting || g.fire > 0) return;
   g.fire = fire.every;
   const at = behind(world, s, fire.radius);

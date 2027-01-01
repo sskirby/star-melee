@@ -1,4 +1,4 @@
-// Lingering areas: psionic storms, flak clouds, light walls and the time singularities last.
+// Lingering areas: psionic storms, flak clouds and light walls. Also when a singularity ends.
 
 import { shootDown } from './projectiles.ts';
 import { damage, damageShip, damageAsteroid, FIRE, FLAK } from './damage.ts';

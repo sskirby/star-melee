@@ -15,8 +15,7 @@ import { damageShip, isGuarded, settle } from './damage.ts';
 import type { World } from './sim.ts';
 import type { Ability, Color, Input, ProjectileAbility, Slot, StatMultipliers, StatusConfig, TetherConfig } from '../config/types.ts';
 import type { Body, Moving, Ship, Target, Turns } from './entities.ts';
-import { rampUp } from '../maths/curves.ts';
-import { countDown } from '../maths/util.ts';
+import { drain, rampUp } from '../maths/curves.ts';
 import { cos, hypot, sin } from '../maths/trig.ts';
 
 type Keys = Readonly<Partial<Input>>;
@@ -69,18 +68,18 @@ function moveShip(world: World, s: Ship, keys: Keys): void {
   if (s.trail) recordTrail(world, s, s.trail);
 }
 
-/** Everything on a ship that lasts a while has a step less to go, and what is over ends. */
+/** What only has to run out on a ship has a step less to go, and ends if its time is up. (What does something as it goes on, such as a burst or a jump's spool, keeps its own time.) */
 function runDownTimers(world: World, s: Ship): void {
   const { dt } = world;
-  s.cd.primary = countDown(s.cd.primary, dt);
-  s.cd.secondary = countDown(s.cd.secondary, dt);
-  s.shield = countDown(s.shield, dt);
-  s.invuln = countDown(s.invuln, dt);
-  s.arriving = countDown(s.arriving, dt);
-  s.centralBodyHitCooldown = countDown(s.centralBodyHitCooldown, dt);
-  s.wallHitCooldown = countDown(s.wallHitCooldown, dt);
-  if (s.burnCooldown) s.burnCooldown = countDown(s.burnCooldown, dt);
-  for (const k of STATUSES) s.status[k] = countDown(s.status[k], dt);
+  s.cd.primary = drain(s.cd.primary, dt);
+  s.cd.secondary = drain(s.cd.secondary, dt);
+  s.shield = drain(s.shield, dt);
+  s.invuln = drain(s.invuln, dt);
+  s.arriving = drain(s.arriving, dt);
+  s.centralBodyHitCooldown = drain(s.centralBodyHitCooldown, dt);
+  s.wallHitCooldown = drain(s.wallHitCooldown, dt);
+  if (s.burnCooldown) s.burnCooldown = drain(s.burnCooldown, dt);
+  for (const k of STATUSES) s.status[k] = drain(s.status[k], dt);
   if (s.boost && (s.boost.t -= dt) <= 0) s.boost = null;
   if (s.buff && (s.buff.t -= dt) <= 0) s.buff = null;
   if (s.cloak > 0 && (s.cloak -= dt) <= 0) {

@@ -2,11 +2,11 @@
 // they do when they burst, explode, stop or hit.
 
 import { FULL_TURN, HALF_TURN, angleOf, degrees, normAngle, radians, times, toRadians, turned, turnIn, within, type Radians } from '../maths/angles.ts';
-import { courseOf, kick, limitSpeed, pointOnBody, setCourse, speedAlong, speedOf, turnToward } from './motion.ts';
-import { afterTurns, isCloaked, isExposed, isLoose, type ShotLaunch } from './common.ts';
+import { courseOf, kick, limitSpeed, pointAheadAndLeft, setCourse, speedAlong, speedOf, turnToward } from './motion.ts';
+import { afterTurns, isExposed, isLoose, type ShotLaunch } from './common.ts';
 import { applyStatus, shotLifetime } from './ships.ts';
 import { hullId, oncePerHull } from './flagship.ts';
-import { quarryOf } from './drones.ts';
+import { visibleQuarry } from './drones.ts';
 import { bankOff, banks, canBank, swing } from './gear.ts';
 import { countActive } from './abilities.ts';
 import { updateClaw } from './claw.ts';
@@ -100,12 +100,6 @@ function moveShot(world: World, p: Projectile): void {
 const enemyTrips = (world: World, p: Projectile): boolean =>
   world.hostileTargets(p.owner).some((t) => t.kind !== 'mine' && world.arena.distance(p, t) < p.triggerRadius + t.r);
 
-/** What a shot from here goes for (quarryOf), unless that is cloaked. */
-function visibleQuarry(world: World, owner: Ship, from: Point): Target | null {
-  const target = quarryOf(world, owner, from);
-  return target && !isCloaked(target) ? target : null;
-}
-
 /** Whether this shot is a mine that something can set off by now. */
 export const isArmedMine = (world: World, p: Projectile): boolean => p.triggerRadius > 0 && p.age > world.game.combat.projectileArmTime * 2;
 
@@ -153,8 +147,8 @@ export function orbitProjectile(world: World, p: Projectile): void {
   p.vx = o.vx - sin(p.theta) * ob.radius * w;
   p.vy = o.vy + cos(p.theta) * ob.radius * w;
   p.angle = angleOf(p.vx - o.vx, p.vy - o.vy);
-  const t = quarryOf(world, o, p);
-  if (t && !isCloaked(t) && world.arena.distance(p, t) <= ob.strikeRange) strikeAt(world, p, t);
+  const t = visibleQuarry(world, o, p);
+  if (t && world.arena.distance(p, t) <= ob.strikeRange) strikeAt(world, p, t);
 }
 
 /** A knife that circles its ship breaks off, straight at this target. */
@@ -260,7 +254,7 @@ function* layOutVolley(world: World, s: Ship, ab: ProjectileAbility, mult: numbe
   const aside = radians(swing(s, ab) + toRadians(times(ab.salvo?.turn ?? degrees(0), round)));
   const ahead = ab.aimsItself ? toEnemy(world, s) : s.angle;
   const ring = isRing(ab), fromHull = s.r + ab.radius + 2;
-  const inherits = ab.inheritVelocity ? ab.inheritFraction ?? 1 : 0;
+  const share = ab.inheritFraction ?? 1; // (of the ship's velocity)
   const groups = volleyGroups(ab), count = volleySize(world, s, ab, groups);
   let group = 0;
   for (const sideDegrees of ab.sides?.length ? ab.sides : [degrees(0)]) {
@@ -270,10 +264,10 @@ function* layOutVolley(world: World, s: Ship, ab: ProjectileAbility, mult: numbe
       for (let i = 0; i < shots; i++) {
         const angle = turned(radians(ahead + side + (fannedOut(ab, i, shots) + jitter(world, ab))), aside);
         const abreast = besideOthers(s, ab, i, shots);
-        const at = pointOnBody(s, ahead, ring ? 0 : muzzle.x - sin(side) * abreast, muzzle.y + cos(side) * abreast);
+        const at = pointAheadAndLeft(s, ahead, ring ? 0 : muzzle.x - sin(side) * abreast, muzzle.y + cos(side) * abreast);
         yield {
           x: ring ? at.x + cos(angle) * fromHull : at.x, y: ring ? at.y + sin(angle) * fromHull : at.y, angle,
-          vx: inherits ? s.vx * inherits : 0, vy: inherits ? s.vy * inherits : 0,
+          vx: ab.inheritVelocity ? s.vx * share : 0, vy: ab.inheritVelocity ? s.vy * share : 0,
           ab, ability: ab, mult, size, lifetime,
         };
       }
@@ -308,7 +302,7 @@ function fannedOut(ab: ProjectileAbility, i: number, shots: number): Radians {
 
 /** How far from the middle of its group the `i`th of so many shots starts: those that don't fan out line up across the firing direction. */
 function besideOthers(s: Ship, ab: ProjectileAbility, i: number, shots: number): number {
-  if (shots === 1 || (ab.spread ?? 0) > 0) return 0;
+  if (shots === 1 || toRadians(ab.spread ?? degrees(0)) > 0) return 0;
   return (i - (shots - 1) / 2) * (ab.spacing ?? Math.min(10, s.r * 0.5));
 }
 

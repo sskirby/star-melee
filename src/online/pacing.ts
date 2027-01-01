@@ -5,7 +5,8 @@
 // The host's clock sets the time (`me` 0). A guest (1 and up) or spectator (below 0) plays what the host has told it of.
 
 import { KeyTiming } from './host-ticks.ts';
-import { clamp, countDown } from '../maths/util.ts';
+import { drain } from '../maths/curves.ts';
+import { clamp } from '../maths/util.ts';
 
 /** With no tick to play for this long, a match is stalled, rather than playing each only just in time (dropOwed). */
 const STALL_SECONDS = 0.1;
@@ -134,7 +135,7 @@ export class Pacing {
     this.timing.behind += (dt + asleep + owed - acc - this.#missed) / step - ticks;
     this.timing.owing = acc / step;
     this.timing.catchingUp = false;
-    if (waiting) this.#missed = countDown(this.#missed, dt); // the host stood still too, or it would have been told by now
+    if (waiting) this.#missed = drain(this.#missed, dt); // the host stood still too, or it would have been told by now
     o.spare = Math.min(o.spare, backlog);
     o.least = Math.min(o.least, acc);
     o.frames++;
@@ -147,7 +148,7 @@ export class Pacing {
   /** Show that we wait once we have for `notice` seconds, and for a while after. */
   showWait(dt: number, notice: number): void {
     if (this.stalled > notice) this.waitShown = Math.max(notice, dt);
-    else if (!this.stalled) this.waitShown = countDown(this.waitShown, dt);
+    else if (!this.stalled) this.waitShown = drain(this.waitShown, dt);
   }
 
   /**
