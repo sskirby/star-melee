@@ -496,7 +496,7 @@ test('a light wall burns a ship that flies through it and stops shots', () => {
   assert.equal(t.crew, crew - ability(s.cfg, 'secondary', 'channel').trail!.damage);
 });
 
-test('a light wall burns a ship again that flies through it again', () => {
+test('a ship that one light wall burnt can be burnt by the next a moment later', () => {
   const { w, s, t } = duel('grid_lightjet', 'dominion_wedge', { rules: weightless }), { damage } = ability(s.cfg, 'secondary', 'channel').trail!;
   const through = () => {
     w.walls = [];
