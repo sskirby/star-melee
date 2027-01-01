@@ -1,9 +1,10 @@
 // When the computer pilot boosts, changes shape, cloaks or tries its luck, one row per decision.
+import { byId } from '../sim/arena.ts';
 import { asGuardian, both, enemyAt, enemyRising, energy, falling, shotAt, type Row } from './ai.set-up.ts';
 
 export const BOOST_ROWS: Row[] = [
   {
-    ship: 'iron_swarm',
+    ship: byId('iron_swarm'),
     slot: 'secondary',
     type: 'buff',
     decision: 'boosts toward a distant enemy ahead',
@@ -11,7 +12,7 @@ export const BOOST_ROWS: Row[] = [
     leave: enemyAt(500),
   },
   {
-    ship: 'iron_swarm',
+    ship: byId('iron_swarm'),
     slot: 'secondary',
     type: 'buff',
     decision: 'boosts out of a fall',
@@ -19,7 +20,7 @@ export const BOOST_ROWS: Row[] = [
     leave: enemyAt(500),
   },
   {
-    ship: 'basilica_dreadnought',
+    ship: byId('basilica_dreadnought'),
     slot: 'secondary',
     type: 'buff',
     decision: 'rams an enemy that its charge gets to',
@@ -27,7 +28,7 @@ export const BOOST_ROWS: Row[] = [
     leave: both(enemyAt(400, 30), enemyRising(250)),
   },
   {
-    ship: 'veiled_crescent',
+    ship: byId('veiled_crescent'),
     slot: 'secondary',
     type: 'buff',
     decision: 'stops dead before it hits the central body',
@@ -35,7 +36,7 @@ export const BOOST_ROWS: Row[] = [
     leave: enemyAt(400),
   },
   {
-    ship: 'variable_kestrel',
+    ship: byId('variable_kestrel'),
     slot: 'secondary',
     type: 'transform',
     decision: 'changes to Guardian up close',
@@ -43,7 +44,7 @@ export const BOOST_ROWS: Row[] = [
     leave: enemyAt(900),
   },
   {
-    ship: 'variable_kestrel',
+    ship: byId('variable_kestrel'),
     slot: 'secondary',
     type: 'transform',
     decision: 'changes shape on just enough energy for it',
@@ -51,7 +52,7 @@ export const BOOST_ROWS: Row[] = [
     leave: both(enemyAt(300), energy(2)),
   },
   {
-    ship: 'variable_kestrel',
+    ship: byId('variable_kestrel'),
     slot: 'secondary',
     type: 'transform',
     decision: 'changes back to Fighter to cover distance',
@@ -59,7 +60,7 @@ export const BOOST_ROWS: Row[] = [
     leave: both(enemyAt(300), asGuardian),
   },
   {
-    ship: 'kharr_raptor',
+    ship: byId('kharr_raptor'),
     slot: 'secondary',
     type: 'cloak',
     decision: 'cloaks while the enemy is still far off',
@@ -67,7 +68,7 @@ export const BOOST_ROWS: Row[] = [
     leave: enemyAt(300),
   },
   {
-    ship: 'golden_improbability',
+    ship: byId('golden_improbability'),
     slot: 'secondary',
     type: 'improbability',
     decision: 'tries its luck with energy to spare',
@@ -75,7 +76,7 @@ export const BOOST_ROWS: Row[] = [
     leave: both(enemyAt(500), energy(20)),
   },
   {
-    ship: 'golden_improbability',
+    ship: byId('golden_improbability'),
     slot: 'secondary',
     type: 'improbability',
     decision: 'tries its luck against a shot about to hit',

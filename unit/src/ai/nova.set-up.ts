@@ -16,7 +16,7 @@ import {
 } from './ai.set-up.ts';
 import { fromDegrees } from '../../../src/maths/angles.ts';
 import { burstFlak } from '../../../src/sim/projectiles.ts';
-import { wallAt, withAbility } from '../sim/arena.ts';
+import { byId, wallAt, withAbility } from '../sim/arena.ts';
 
 /** The enemy is heading straight at us (to our left) at this speed, whichever way its nose points. */
 function comingAtUs(speed: number): Setup {
@@ -83,7 +83,7 @@ function movingAt(speed: number): Setup {
 
 export const NOVA_ROWS: Row[] = [
   {
-    ship: 'nova_ascendant',
+    ship: byId('nova_ascendant'),
     slot: 'secondary',
     type: 'projectile',
     decision: 'does not throw a nova that would catch itself',
@@ -91,7 +91,7 @@ export const NOVA_ROWS: Row[] = [
     leave: enemyAt(300),
   },
   {
-    ship: 'nova_ascendant',
+    ship: byId('nova_ascendant'),
     slot: 'secondary',
     type: 'projectile',
     decision: 'does not throw a nova at an enemy rushing in, which it would meet close by',
@@ -99,7 +99,7 @@ export const NOVA_ROWS: Row[] = [
     leave: both(enemyAt(420), comingAtUs(150)),
   },
   {
-    ship: 'nova_ascendant',
+    ship: byId('nova_ascendant'),
     slot: 'secondary',
     type: 'projectile',
     decision: 'throws a nova that will pass near enough to trip on the enemy, not one that will pass wide',
@@ -125,7 +125,7 @@ export const NOVA_ROWS: Row[] = [
     leave: enemyAt(420, 18),
   },
   {
-    ship: 'nova_ascendant',
+    ship: byId('nova_ascendant'),
     slot: 'secondary',
     type: 'projectile',
     decision: 'does not throw a nova with a rock in the way close by',
@@ -133,7 +133,7 @@ export const NOVA_ROWS: Row[] = [
     leave: both(enemyAt(420), rockAt(200)),
   },
   {
-    ship: 'nova_ascendant',
+    ship: byId('nova_ascendant'),
     slot: 'secondary',
     type: 'projectile',
     decision: 'does not throw a nova into an enemy shot',
@@ -141,7 +141,7 @@ export const NOVA_ROWS: Row[] = [
     leave: both(enemyAt(420), shotAhead(300)),
   },
   {
-    ship: 'nova_ascendant',
+    ship: byId('nova_ascendant'),
     slot: 'secondary',
     type: 'projectile',
     decision: 'does not throw a nova at an enemy that faces it and would shoot it down',
@@ -149,7 +149,7 @@ export const NOVA_ROWS: Row[] = [
     leave: both(enemyAt(420), turnedFromUs(30)),
   },
   {
-    ship: 'nova_ascendant',
+    ship: byId('nova_ascendant'),
     slot: 'secondary',
     type: 'projectile',
     decision: 'does not throw a nova at an enemy whose broadside, not its nose, points at it',
@@ -157,7 +157,7 @@ export const NOVA_ROWS: Row[] = [
     leave: both(enemyAt(420), enemyArmedAs('basilica_dreadnought'), turnedFromUs(90)),
   },
   {
-    ship: 'nova_ascendant',
+    ship: byId('nova_ascendant'),
     slot: 'secondary',
     type: 'projectile',
     decision: 'does not throw a nova at an enemy whose guns fire every way',
@@ -165,7 +165,7 @@ export const NOVA_ROWS: Row[] = [
     leave: both(enemyAt(420), enemyArmedAs('bastion_carrier')),
   },
   {
-    ship: 'nova_ascendant',
+    ship: byId('nova_ascendant'),
     slot: 'secondary',
     type: 'projectile',
     decision: 'does not throw a nova at an enemy with a beam that aims itself',
@@ -173,7 +173,7 @@ export const NOVA_ROWS: Row[] = [
     leave: both(enemyAt(420), enemyArmedAs('nova_ascendant')),
   },
   {
-    ship: 'nova_ascendant',
+    ship: byId('nova_ascendant'),
     slot: 'secondary',
     type: 'projectile',
     decision: 'does not throw a nova at an enemy that could turn it round',
@@ -181,7 +181,7 @@ export const NOVA_ROWS: Row[] = [
     leave: both(enemyAt(420), enemyArmedAs('polite_disagreement')),
   },
   {
-    ship: 'nova_ascendant',
+    ship: byId('nova_ascendant'),
     slot: 'secondary',
     type: 'projectile',
     decision: 'does not throw a nova with a missile on its way to it',
@@ -189,7 +189,7 @@ export const NOVA_ROWS: Row[] = [
     leave: both(enemyAt(420), shotAt(300, HOMING)),
   },
   {
-    ship: 'nova_ascendant',
+    ship: byId('nova_ascendant'),
     slot: 'secondary',
     type: 'projectile',
     decision: 'does not throw a nova into a shot so fast that it is past it between two steps',
@@ -197,7 +197,7 @@ export const NOVA_ROWS: Row[] = [
     leave: both(enemyAt(420), shotAhead(265, 900)),
   },
   {
-    ship: 'nova_ascendant',
+    ship: byId('nova_ascendant'),
     slot: 'secondary',
     type: 'projectile',
     decision: 'throws a nova at a shot that will be gone before they meet',
@@ -205,7 +205,7 @@ export const NOVA_ROWS: Row[] = [
     leave: both(enemyAt(420), shotAhead(150, 0)),
   },
   {
-    ship: 'nova_ascendant',
+    ship: byId('nova_ascendant'),
     slot: 'secondary',
     type: 'projectile',
     decision: 'does not throw a nova into a flak cloud',
@@ -213,7 +213,7 @@ export const NOVA_ROWS: Row[] = [
     leave: both(enemyAt(420), flakAt(200, 2)),
   },
   {
-    ship: 'nova_ascendant',
+    ship: byId('nova_ascendant'),
     slot: 'secondary',
     type: 'projectile',
     decision: 'does not throw a nova into a light wall',
@@ -221,7 +221,7 @@ export const NOVA_ROWS: Row[] = [
     leave: both(enemyAt(420), enemyWallAt(150, 2)),
   },
   {
-    ship: 'nova_ascendant',
+    ship: byId('nova_ascendant'),
     slot: 'secondary',
     type: 'projectile',
     decision: 'does not throw a nova into a drone, but may throw one past its own shot',
@@ -229,7 +229,7 @@ export const NOVA_ROWS: Row[] = [
     leave: both(enemyAt(420), droneAt(150, 'fighter')),
   },
   {
-    ship: 'nova_ascendant',
+    ship: byId('nova_ascendant'),
     slot: 'secondary',
     type: 'projectile',
     decision: 'does not throw a nova with the central body in the way',

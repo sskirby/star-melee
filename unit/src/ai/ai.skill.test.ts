@@ -159,22 +159,13 @@ test('energy the enemy drains does not count as spent', () => {
 
 /** What a ship uses with these buttons down for this long, and what came back to it meanwhile. */
 function used(id: string, input: object, seconds = 1) {
-  const w = new Fight(still, [byId(id), byId('dominion_wedge')], { seed: 2 });
-  put(w.ships[0], 0, 1100, { angle: radians(0) });
-  const full = w.ships[0].energy;
-  let regen = 0;
-  for (let i = 0; i < seconds / w.dt; i++) {
-    const before = w.ships[0].energy,
-      u = w.energyUsed[0] ?? 0;
-    w.step([input]);
-    regen += w.ships[0].energy - before + (w.energyUsed[0] ?? 0) - u;
-  }
-  assert.ok(Math.abs(full + regen - w.energyUsed[0] - w.ships[0].energy) < 1e-6);
-  assert.ok(
-    regen > -1e-9 && regen <= w.ships[0].cfg.energy.regenPerSecond * seconds + 1e-6,
-    `${id}: ${regen} came back`,
-  );
-  return w.energyUsed[0];
+  const w = new Fight(still, [byId(id), byId('dominion_wedge')], { seed: 2 }),
+    [s] = w.ships;
+  put(s, 0, 1100, { angle: radians(0) });
+  const full = s.energy;
+  for (let i = 0; i < seconds / w.dt; i++) w.step([input]);
+  const [energyUsed] = w.energyUsed;
+  return { energyUsed, cameBack: s.energy - (full - energyUsed), mayComeBack: s.cfg.energy.regenPerSecond * seconds };
 }
 /** Each way of using energy, and more than how much it then counts. */
 const USES: [string, string, object, number, number][] = [
@@ -184,7 +175,14 @@ const USES: [string, string, object, number, number][] = [
   ['a beam that takes the whole battery', 'dawnstar_battleship', { primary: true, secondary: true }, 20, 4],
 ];
 for (const [what, id, input, more, seconds] of USES) {
-  test(`the energy of ${what} is counted as used`, () => assert.ok(used(id, input, seconds) > more));
+  test(`the energy of ${what} is counted as used`, () => {
+    assert.ok(used(id, input, seconds).energyUsed > more);
+  });
+
+  test(`the energy of ${what} is counted in full, but for what comes back`, () => {
+    const { cameBack, mayComeBack } = used(id, input, seconds);
+    assert.ok(cameBack > -1e-6 && cameBack <= mayComeBack + 1e-6, `${cameBack} came back`);
+  });
 }
 
 test('an easy pilot never owes more than half a battery', () => {

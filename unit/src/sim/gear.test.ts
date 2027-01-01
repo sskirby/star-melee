@@ -34,13 +34,13 @@ import type { Ability, FittedShip, Gear, ShipConfig } from '../../../src/config/
 
 const { gauntlet } = loadConfig(readJson);
 /** The ship with what these of the shipped upgrades build into it. */
-const fitted = (ship: ShipConfig | string, ...ids: string[]): FittedShip => ({
-  ...(typeof ship === 'string' ? byId(ship) : ship),
+const fitted = (ship: ShipConfig, ...ids: string[]): FittedShip => ({
+  ...ship,
   gear: Object.assign({}, ...ids.map(gearOf)) as Gear,
 });
 const gearOf = (id: string): Gear => gauntlet.upgrades.find((u) => u.id === id)!.fit!;
 /** A ship with these upgrades and an enemy 250 to its right, without gravity. */
-const pair = (ship: ShipConfig | string, ids: string[], foe = 'bastion_carrier') =>
+const pair = (ship: ShipConfig, ids: string[], foe = 'bastion_carrier') =>
   duel('talon_interceptor', foe, { aCfg: fitted(ship, ...ids), rules: weightless });
 const FIRE = [{ primary: true }],
   SPECIAL = [{ secondary: true }],
@@ -56,7 +56,7 @@ function toughRock(w: Fight, x: number, y: number, r: number): Asteroid {
 }
 
 /** How far off the nose each of the next volleys or beams of a ship's main gun goes, in degrees, whatever the ship turns to in between. */
-function aims(ship: ShipConfig | string, ids: string[], n: number): number[] {
+function aims(ship: ShipConfig, ids: string[], n: number): number[] {
   const { w, s, t } = pair(ship, ids);
   put(t, -900, -900);
   return Array.from({ length: n }, () => nextAim(w, s));
@@ -90,8 +90,8 @@ test('swinging gun: shots and beams swing to both sides and back in a sine wave,
     'one that charges up too',
   );
   for (const id of ['starwing_brawler', ...beams])
-    aims(id, ['swing'], wave.length).forEach((off, i) => near(off, wave[i], 1e-6, `${id}, shot ${i}`));
-  assert.ok(aims('starwing_brawler', [], 5).every((at) => Math.abs(at) < 1e-9));
+    aims(byId(id), ['swing'], wave.length).forEach((off, i) => near(off, wave[i], 1e-6, `${id}, shot ${i}`));
+  assert.ok(aims(byId('starwing_brawler'), [], 5).every((at) => Math.abs(at) < 1e-9));
 });
 
 /** How far round each step of a swing of three steps is from the one before. */
@@ -109,8 +109,8 @@ test('swinging gun: each volley of a burst is a step of its own', () => {
 });
 
 test('swinging gun: a volley swings as one', () => {
-  const { w, s } = pair('dominion_wedge', ['swing']),
-    plain = pair('dominion_wedge', []);
+  const { w, s } = pair(byId('dominion_wedge'), ['swing']),
+    plain = pair(byId('dominion_wedge'), []);
   s.gear!.shots = 1;
   w.useAbility(s, 'primary');
   plain.w.useAbility(plain.s, 'primary');
@@ -122,7 +122,7 @@ test('swinging gun: a volley swings as one', () => {
 
 /** The way the first beam of a ship with a swinging gun goes, after this many shots. */
 function firstBeamAngle(id: string, shots: number) {
-  const { w, s } = pair(id, ['swing']);
+  const { w, s } = pair(byId(id), ['swing']);
   s.gear!.shots = shots;
   w.step(FIRE);
   w.step([]);
@@ -137,7 +137,7 @@ test('swinging gun: a sweeping beam sweeps a little to one side, and one that ai
 });
 
 test('swinging gun: a laser for one shot that is off its aim still hits another in its way', () => {
-  const { w, s, t } = pair('nova_ascendant', ['swing']),
+  const { w, s, t } = pair(byId('nova_ascendant'), ['swing']),
     { angle, shots } = gearOf('swing').swing!;
   put(t, s.x - 900, s.y);
   const [, beside] = [0, angle].map((off) =>
@@ -199,7 +199,7 @@ test('bank shot: lightning that aims itself and bounces goes on through a shot t
 });
 
 test('swinging gun: the special does not swing', () => {
-  const { w, s } = pair('talon_interceptor', ['swing']);
+  const { w, s } = pair(byId('talon_interceptor'), ['swing']);
   s.gear!.shots = 2;
   w.useAbility(s, 'secondary');
   near(courseOf(w.projectiles[0]), 0, 1e-9);
@@ -207,7 +207,7 @@ test('swinging gun: the special does not swing', () => {
 });
 
 /** The ship shoots at a rock to its right, with the enemy out of its line, up and to the left of the rock. Returns the crew it lost. */
-function offTheRock(ship: ShipConfig | string, ids: string[], { cloak = false, behind = false } = {}): number {
+function offTheRock(ship: ShipConfig, ids: string[], { cloak = false, behind = false } = {}): number {
   const { w, s, t } = pair(ship, ids, 'kharr_raptor');
   const rock = toughRock(w, 300, 400, 40);
   put(t, behind ? 420 : 160, behind ? 400 : 600, { cloak: cloak ? 99 : 0 });
@@ -218,14 +218,14 @@ function offTheRock(ship: ShipConfig | string, ids: string[], { cloak = false, b
 test('bank shot: shots and beams bounce off a rock and turn on the enemy', () => {
   for (const ship of ['talon_interceptor', 'ragnarok_ark', 'concord_explorer', 'chrome_raider']) {
     // a bolt, a beam, a held one and a shell that blows up
-    assert.equal(offTheRock(ship, []), 0, ship);
-    assert.ok(offTheRock(ship, ['bank']) > 0, ship);
+    assert.equal(offTheRock(byId(ship), []), 0, ship);
+    assert.ok(offTheRock(byId(ship), ['bank']) > 0, ship);
   }
 });
 
 /** A shot has just bounced off a rock 300 to the right of its ship, with the enemy further down, at this x and velocity. */
 function bouncedAt(ship: string, { x = -100, vx = 0, vy = 0 }: { x?: number; vx?: number; vy?: number } = {}) {
-  const { w, s, t, rock } = atRock(ship, ['bank'], x, 700, { x: 300, y: 400, r: 30 });
+  const { w, s, t, rock } = atRock(byId(ship), ['bank'], x, 700, { x: 300, y: 400, r: 30 });
   Object.assign(t, { vx, vy });
   w.useAbility(s, 'primary');
   const [shot] = w.projectiles,
@@ -282,7 +282,7 @@ for (const [what, ship] of [
 }
 
 test('bank shot: without a damageMultiplier, as in tweaks from before it, a shot that has bounced hits as hard as before', () => {
-  const { w, s, rock } = atRock('talon_interceptor', ['bank'], 100, 700);
+  const { w, s, rock } = atRock(byId('talon_interceptor'), ['bank'], 100, 700);
   s.cfg = { ...s.cfg, gear: { bankShot: { bounces: 2 } } };
   w.useAbility(s, 'primary');
   const [shot] = w.projectiles,
@@ -293,7 +293,7 @@ test('bank shot: without a damageMultiplier, as in tweaks from before it, a shot
 
 test('bank shot: lightning hurts an enemy that it arcs to from the rock as much as one that it bounces to', () => {
   const lost = (y: number) => {
-    const { w, s, t, rock } = atRock('psion_arbiter', ['bank'], 150, y);
+    const { w, s, t, rock } = atRock(byId('psion_arbiter'), ['bank'], 150, y);
     put(s, -200, 600);
     put(rock, 200, 600);
     w.step(FIRE);
@@ -305,7 +305,7 @@ test('bank shot: lightning hurts an enemy that it arcs to from the rock as much 
 
 test('bank shot: a beam that drains energy drains more once it has bounced', () => {
   const drained = (...ids: string[]) => {
-    const { w, s, t } = pair('tomb_scythe', ids),
+    const { w, s, t } = pair(byId('tomb_scythe'), ids),
       ab = ability(s.cfg, 'primary', 'beam');
     if (ids.length) {
       put(s, -300, 0);
@@ -325,7 +325,7 @@ function atTheBody(s: Ship, t: Ship) {
 }
 
 test('bank shot: a beam hits harder once it has bounced', () => {
-  const { w, s, t } = pair('ragnarok_ark', ['bank']);
+  const { w, s, t } = pair(byId('ragnarok_ark'), ['bank']);
   atTheBody(s, t);
   w.step(FIRE);
   assert.equal(crewLost(t), ability(s.cfg, 'primary', 'beam').damage * gearOf('bank').bankShot!.damageMultiplier!);
@@ -333,13 +333,13 @@ test('bank shot: a beam hits harder once it has bounced', () => {
 
 test('bank shot: nothing turns on an enemy that is cloaked, or behind the rock', () => {
   for (const ship of ['talon_interceptor', 'ragnarok_ark', 'concord_explorer']) {
-    assert.equal(offTheRock(ship, ['bank'], { cloak: true }), 0);
-    assert.equal(offTheRock(ship, ['bank'], { behind: true }), 0);
+    assert.equal(offTheRock(byId(ship), ['bank'], { cloak: true }), 0);
+    assert.equal(offTheRock(byId(ship), ['bank'], { behind: true }), 0);
   }
 });
 
 test('bank shot: a shot bounces twice, off the central body too, and then no more', () => {
-  const { w, s, t } = pair('talon_interceptor', ['bank']);
+  const { w, s, t } = pair(byId('talon_interceptor'), ['bank']);
   put(t, -2000, -900);
   put(s, -400, 0);
   w.useAbility(s, 'primary');
@@ -355,7 +355,7 @@ test('bank shot: a shot bounces twice, off the central body too, and then no mor
 
 test('bank shot: mines, storms, gravity wells and bombs that appear at the enemy do not bank', () => {
   for (const id of ['mine_layer', 'psion_arbiter', 'singularity_frigate', 'ragnarok_ark']) {
-    const { w, s } = pair(id, ['bank']);
+    const { w, s } = pair(byId(id), ['bank']);
     w.useAbility(s, 'secondary');
     assert.equal(w.projectiles[0].banks, undefined, id);
   }
@@ -363,7 +363,7 @@ test('bank shot: mines, storms, gravity wells and bombs that appear at the enemy
 
 test("mine layer: using any ship's special leaves a mine behind it, not more often than it may", () => {
   for (const { id } of ships) {
-    const { w, s } = pair(id, ['mines']);
+    const { w, s } = pair(byId(id), ['mines']);
     const mines = () => w.projectiles.filter((p) => p.look === 'mine' && !p.ability);
     const { x } = s;
     w.step(SPECIAL);
@@ -388,14 +388,14 @@ function laidWhileHeld(w: Fight, s: Ship, seconds: number): number {
 }
 
 test('mine layer: a special that is held lays one every so often', () => {
-  const { w, s, t } = pair('grid_lightjet', ['mines']);
+  const { w, s, t } = pair(byId('grid_lightjet'), ['mines']);
   t.y = -900;
   const laid = laidWhileHeld(w, s, 4.5);
   assert.equal(laid, 1 + Math.floor(4.5 / gearOf('mines').mineLayer!.every));
 });
 
 test('mine layer: the mine hangs there and goes off under an enemy, but not under its own ship', () => {
-  const { w, s, t } = pair('tomb_scythe', ['mines'], 'kharr_raptor');
+  const { w, s, t } = pair(byId('tomb_scythe'), ['mines'], 'kharr_raptor');
   put(t, 2000, -900);
   w.step(SPECIAL);
   const [mine] = w.projectiles,
@@ -411,7 +411,7 @@ test('mine layer: the mine hangs there and goes off under an enemy, but not unde
 });
 
 test('hot exhaust: the engine leaves fire, but only while it thrusts', () => {
-  const { w, t } = pair('talon_interceptor', ['exhaust']);
+  const { w, t } = pair(byId('talon_interceptor'), ['exhaust']);
   t.y = -900;
   run(w, 0.5);
   assert.equal(w.zones.length, 0, 'not without thrust');
@@ -421,7 +421,7 @@ test('hot exhaust: the engine leaves fire, but only while it thrusts', () => {
 
 /** A ship has just burnt its engine for a second, with the enemy far off. */
 function exhaustTrail() {
-  const fight = pair('talon_interceptor', ['exhaust']);
+  const fight = pair(byId('talon_interceptor'), ['exhaust']);
   fight.t.y = -900;
   run(fight.w, 0.5);
   run(fight.w, 1, THRUST);
@@ -445,7 +445,7 @@ test('hot exhaust: the fire goes out', () => {
 });
 
 test('hot exhaust: a shield keeps the fire out', () => {
-  const { w, t } = pair('talon_interceptor', ['exhaust']);
+  const { w, t } = pair(byId('talon_interceptor'), ['exhaust']);
   run(w, 0.3, THRUST);
   const [z] = w.zones;
   put(t, z.x, z.y, { shield: 9 });
@@ -454,7 +454,7 @@ test('hot exhaust: a shield keeps the fire out', () => {
 });
 
 /** The first ship flies into the second at 300, its nose `off` degrees from the way it goes. Returns the crew each lost. */
-function crash(off: number, ids: string[], cfg: ShipConfig | string = 'scrap_krusha'): [number, number] {
+function crash(off: number, ids: string[], cfg = byId('scrap_krusha')): [number, number] {
   const { w, s, t } = pair(cfg, ids);
   s.vx = 300;
   s.angle = fromDegrees(off);
@@ -475,7 +475,7 @@ test('battering ram: a side or the tail is hurt as ever', () => {
 
 test('battering ram: rocks do no harm to the nose, and as much as ever to the rest', () => {
   const lost = (off: number, ...ids: string[]) => {
-    const { w, s, t } = pair('scrap_krusha', ids);
+    const { w, s, t } = pair(byId('scrap_krusha'), ids);
     t.y = -900;
     const rock = stillRock(w, 200, 400, 40);
     s.vx = 400;
@@ -492,7 +492,7 @@ test('battering ram: rocks do no harm to the nose, and as much as ever to the re
 });
 
 test('battering ram: the central body hurts a nose all the same', () => {
-  const { w, s, t } = pair('scrap_krusha', ['ram']);
+  const { w, s, t } = pair(byId('scrap_krusha'), ['ram']);
   t.x = 2000;
   put(s, -600, 0, { vx: 400 });
   run(w, 1.5);
@@ -520,7 +520,7 @@ test('battering ram: it leaves other buffs on', () => {
 });
 
 test('a fight with every one of them comes out the same from a saved world', () => {
-  const { w } = pair('talon_interceptor', ['swing', 'bank', 'mines', 'exhaust', 'ram']);
+  const { w } = pair(byId('talon_interceptor'), ['swing', 'bank', 'mines', 'exhaust', 'ram']);
   const keys = [{ thrust: true, primary: true, secondary: true, left: true }];
   run(w, 1.5, keys);
   const copy = new Fight(
@@ -535,7 +535,7 @@ test('a fight with every one of them comes out the same from a saved world', () 
 });
 
 /** The ship flies nowhere, with a rock 200 ahead of it and the enemy at (x, y). */
-function atRock(ship: ShipConfig | string, ids: string[], x: number, y: number, where = { x: 200, y: 400, r: 30 }) {
+function atRock(ship: ShipConfig, ids: string[], x: number, y: number, where = { x: 200, y: 400, r: 30 }) {
   const { w, s, t } = pair(ship, ids);
   const rock = toughRock(w, where.x, where.y, where.r);
   put(t, x, y);
@@ -549,7 +549,7 @@ test("bank shot: a shot that has bounced doesn't hurt the ship that fired it", (
     ['torch_corvette', -500],
   ] as const) {
     // hidden behind the rock, or behind the ship
-    const { w, s, t, rock } = atRock(ship, ['bank'], x, 400);
+    const { w, s, t, rock } = atRock(byId(ship), ['bank'], x, 400);
     hold(w, 2, ship === 'torch_corvette' ? SPECIAL : FIRE, s, t, rock);
     assert.equal(crewLost(s), 0, `${ship}, the enemy at ${x}`);
   }
@@ -557,7 +557,7 @@ test("bank shot: a shot that has bounced doesn't hurt the ship that fired it", (
 
 test('bank shot: what goes through rocks still does, and a bomb made to break them does that', () => {
   const lost = (ship: string, slot: 'primary' | 'secondary', ...ids: string[]) => {
-    const { w, s, t, rock } = atRock(ship, ids, 350, 400);
+    const { w, s, t, rock } = atRock(byId(ship), ids, 350, 400);
     w.useAbility(s, slot);
     hold(w, 1, [], s, t);
     return [crewLost(t), rock.alive] as const;
@@ -573,7 +573,7 @@ test('bank shot: what goes through rocks still does, and a bomb made to break th
 });
 
 test('bank shot: a needle that goes through rocks does bounce off the central body', () => {
-  const { w, s, t } = pair('teardrop_probe', ['bank']);
+  const { w, s, t } = pair(byId('teardrop_probe'), ['bank']);
   atTheBody(s, t);
   w.useAbility(s, 'primary');
   hold(w, 1.5, [], s, t);
@@ -582,7 +582,7 @@ test('bank shot: a needle that goes through rocks does bounce off the central bo
 
 /** A ship's circling knife has just run into a rock, on its way round the ship. */
 function knifeAtRock() {
-  const { w, s, t } = pair('polite_disagreement', ['bank']);
+  const { w, s, t } = pair(byId('polite_disagreement'), ['bank']);
   put(t, 2000, -900);
   w.useAbility(s, 'primary');
   w.step([]);
@@ -610,7 +610,7 @@ test('bank shot: a thrown knife bounces off a rock, and strikes for no longer th
 });
 
 test('bank shot: any other shot has all its time again', () => {
-  const { w, s, rock } = atRock('talon_interceptor', ['bank'], 100, 700);
+  const { w, s, rock } = atRock(byId('talon_interceptor'), ['bank'], 100, 700);
   w.useAbility(s, 'primary');
   const [p] = w.projectiles;
   p.age = p.lifetime * 0.9;
@@ -620,7 +620,7 @@ test('bank shot: any other shot has all its time again', () => {
 
 test('bank shot: shots and beams turn on a decoy that looks nearer than the ship', () => {
   for (const ship of ['talon_interceptor', 'ragnarok_ark']) {
-    const { w, s, t } = pair(ship, ['bank'], 'red_marlin'),
+    const { w, s, t } = pair(byId(ship), ['bank'], 'red_marlin'),
       beam = s.cfg.primary!.type === 'beam';
     const rock = toughRock(w, 200, 400, 30);
     put(t, 100, 800);
@@ -635,7 +635,7 @@ test('bank shot: shots and beams turn on a decoy that looks nearer than the ship
 
 test('bank shot: beams bounce off the central body too, but once', () => {
   const beams = (place: (w: Fight) => void) => {
-    const { w, s, t } = pair('ragnarok_ark', ['bank']);
+    const { w, s, t } = pair(byId('ragnarok_ark'), ['bank']);
     atTheBody(s, t);
     place(w);
     w.step(FIRE);
@@ -650,7 +650,7 @@ test('bank shot: beams bounce off the central body too, but once', () => {
 });
 
 test('bank shot: an instant beam says it ended on a rock unless it bounces off there', () => {
-  const { w, s, t } = pair('ragnarok_ark', ['bank']);
+  const { w, s, t } = pair(byId('ragnarok_ark'), ['bank']);
   put(s, 500, 800);
   const first = toughRock(w, 750, 800, 40),
     second = toughRock(w, 660, 990, 40);
@@ -667,7 +667,7 @@ test('bank shot: an instant beam says it ended on a rock unless it bounces off t
 
 /** A held beam that has burned for a second off the central body, at an enemy it can only reach that way, with the crew the enemy had. */
 function banked(gear: Parameters<typeof pair>[1] = ['bank']) {
-  const { w, s, t } = pair('zealot_lantern', gear, 'dominion_wedge');
+  const { w, s, t } = pair(byId('zealot_lantern'), gear, 'dominion_wedge');
   put(s, -300, 0);
   put(t, -300, 300);
   hold(w, 1, SPECIAL, s, t);
@@ -731,7 +731,7 @@ test('a held beam does not bounce without bank shot', () => {
 
 test('bank shot: a beam that goes through the enemy and bounces hits it once', () => {
   const lost = (...ids: string[]) => {
-    const { w, s, t } = pair('fold_navigator', ids);
+    const { w, s, t } = pair(byId('fold_navigator'), ids);
     put(s, -500, 0);
     put(t, -300, 0);
     w.step(FIRE);
@@ -742,7 +742,7 @@ test('bank shot: a beam that goes through the enemy and bounces hits it once', (
 });
 
 test('bank shot: a sweeping beam goes on bouncing off a rock for as long as it is on it', () => {
-  const { w, s, t, rock } = atRock('umbral_weaver', ['bank'], 150, 750, { x: 200, y: 400, r: 60 });
+  const { w, s, t, rock } = atRock(byId('umbral_weaver'), ['bank'], 150, 750, { x: 200, y: 400, r: 60 });
   hold(w, w.dt, FIRE, s, t, rock);
   hold(w, 2 - w.dt, [], s, t, rock);
   const bounced = eventsOf(w, 'beam').filter((e) => e.arc).length;
@@ -750,7 +750,7 @@ test('bank shot: a sweeping beam goes on bouncing off a rock for as long as it i
 });
 
 test('mine layer: with no room for a mine at the central body, none is laid, and none is lost', () => {
-  const { w, s, t } = pair('tomb_scythe', ['mines']);
+  const { w, s, t } = pair(byId('tomb_scythe'), ['mines']);
   put(t, 2000, -900);
   put(s, w.centralBody.r + s.r + 5, 0, { angle: fromDegrees(0) });
   layMine(w, s);
@@ -761,7 +761,7 @@ test('mine layer: with no room for a mine at the central body, none is laid, and
 });
 
 test('mine layer: a rock that hits a mine sets it off, which hurts the rock but not the ship that laid it', () => {
-  const { w, s, t } = pair('tomb_scythe', ['mines'], 'kharr_raptor'),
+  const { w, s, t } = pair(byId('tomb_scythe'), ['mines'], 'kharr_raptor'),
     { damage } = gearOf('mines').mineLayer!;
   w.step([{ secondary: true }]);
   const [mine] = w.projectiles,
@@ -782,7 +782,7 @@ test('mine layer: a rock that hits a mine sets it off, which hurts the rock but 
 
 /** A ship's armed mine with a rock right on it, and both ships far off. Nothing has collided yet. */
 function rockOnMine() {
-  const { w, s, t } = pair('tomb_scythe', ['mines'], 'kharr_raptor');
+  const { w, s, t } = pair(byId('tomb_scythe'), ['mines'], 'kharr_raptor');
   w.step([{ secondary: true }]);
   const [mine] = w.projectiles,
     rock = stillRock(w, mine.x, mine.y, 20);
@@ -846,7 +846,7 @@ const DUDS: [string, Parameters<typeof setsOff>[0]][] = [
 for (const [what, change] of DUDS) test(`mines: ${what}`, () => assert.equal(setsOff(change), false));
 
 test('mine layer: a mine can be shot down', () => {
-  const { w, s, t } = pair('tomb_scythe', ['mines'], 'ragnarok_ark');
+  const { w, s, t } = pair(byId('tomb_scythe'), ['mines'], 'ragnarok_ark');
   layMine(w, s);
   const [mine] = w.projectiles;
   s.y = -900;
@@ -857,7 +857,7 @@ test('mine layer: a mine can be shot down', () => {
 });
 
 test('hot exhaust: bits of fire come so far apart, and each burns a drone once', () => {
-  const { w, s, t } = pair('talon_interceptor', ['exhaust']);
+  const { w, s, t } = pair(byId('talon_interceptor'), ['exhaust']);
   put(t, 2000, -900);
   run(w, 1, THRUST);
   const { every, damage } = gearOf('exhaust').hotExhaust!;
@@ -872,7 +872,7 @@ test('hot exhaust: bits of fire come so far apart, and each burns a drone once',
 
 test('hot exhaust: a light wall laid with the fire hurts as much as without it', () => {
   const lost = (...ids: string[]) => {
-    const { w, t } = pair('grid_lightjet', ids, 'kharr_raptor');
+    const { w, t } = pair(byId('grid_lightjet'), ids, 'kharr_raptor');
     put(t, 0, -900);
     run(w, 1.5, [{ thrust: true, secondary: true }]);
     const wall = w.walls.at(-4)!;
@@ -886,7 +886,7 @@ test('hot exhaust: a light wall laid with the fire hurts as much as without it',
 
 test("battering ram: the other player's keeps their nose from harm as well", () => {
   const { w, s, t } = duel(RAMMER.id, 'talon_interceptor', {
-    bCfg: fitted('talon_interceptor', 'ram'),
+    bCfg: fitted(byId('talon_interceptor'), 'ram'),
     rules: weightless,
   });
   w.useAbility(s, 'secondary');
@@ -899,7 +899,7 @@ test("battering ram: the other player's keeps their nose from harm as well", () 
 
 test("battering ram: not even another ship's ramming hurts the nose, but it does the side", () => {
   const lost = (off: number) => {
-    const { w, s, t } = pair('talon_interceptor', ['ram'], RAMMER.id);
+    const { w, s, t } = pair(byId('talon_interceptor'), ['ram'], RAMMER.id);
     w.useAbility(t, 'secondary');
     s.vx = 250;
     s.angle = fromDegrees(off);
@@ -913,7 +913,7 @@ test("battering ram: not even another ship's ramming hurts the nose, but it does
 
 test('bank shot: a bomb that has bounced spares its own ship in the blast too', () => {
   const lost = (rockX: number) => {
-    const { w, s, t, rock } = atRock('nova_ascendant', ['bank'], -500, 400, { x: rockX, y: 400, r: 30 });
+    const { w, s, t, rock } = atRock(byId('nova_ascendant'), ['bank'], -500, 400, { x: rockX, y: 400, r: 30 });
     w.useAbility(s, 'secondary');
     hold(w, 5, [], s, t, rock);
     assert.ok(eventsOf(w, 'explosion').length, 'it went off');
@@ -924,7 +924,7 @@ test('bank shot: a bomb that has bounced spares its own ship in the blast too', 
 
 test('bank shot: a chain beam hits a ship with its arc or its bounce, not both', () => {
   const lost = (...ids: string[]) => {
-    const { w, t } = atRock('psion_arbiter', ids, 120, 530);
+    const { w, t } = atRock(byId('psion_arbiter'), ids, 120, 530);
     w.step(FIRE);
     return crewLost(t);
   };

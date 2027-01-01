@@ -20,7 +20,7 @@ function burning({ s }: Scene): void {
 
 export const CHANNEL_ROWS: Row[] = [
   {
-    ship: 'grid_lightjet',
+    ship: byId('grid_lightjet'),
     slot: 'secondary',
     type: 'channel',
     decision: 'lays a light wall in front of a pursuer',
@@ -28,7 +28,7 @@ export const CHANNEL_ROWS: Row[] = [
     leave: enemyAt(400),
   },
   {
-    ship: 'zealot_lantern',
+    ship: byId('zealot_lantern'),
     slot: 'secondary',
     type: 'channel',
     decision: 'burns an enemy in its sights',
@@ -44,7 +44,7 @@ export const CHANNEL_ROWS: Row[] = [
     leave: enemyAt(300),
   },
   {
-    ship: 'stasis_warden',
+    ship: byId('stasis_warden'),
     slot: 'secondary',
     type: 'channel',
     decision: 'webs an enemy in range',
@@ -60,7 +60,7 @@ export const CHANNEL_ROWS: Row[] = [
     leave: enemyAt(220),
   },
   {
-    ship: 'stasis_warden',
+    ship: byId('stasis_warden'),
     slot: 'secondary',
     type: 'channel',
     decision: 'webs only an enemy that faces away, whose aim the web would not steady',
@@ -68,7 +68,7 @@ export const CHANNEL_ROWS: Row[] = [
     leave: both(enemyAt(400), enemyFacing(145)),
   },
   {
-    ship: 'zealot_lantern',
+    ship: byId('zealot_lantern'),
     slot: 'secondary',
     type: 'channel',
     decision: 'does not start its beam on the last of its battery',
@@ -76,7 +76,7 @@ export const CHANNEL_ROWS: Row[] = [
     leave: both(enemyAt(300), energy(4)),
   },
   {
-    ship: 'zealot_lantern',
+    ship: byId('zealot_lantern'),
     slot: 'secondary',
     type: 'channel',
     decision: 'holds its beam until the battery is dry',
@@ -92,7 +92,7 @@ export const CHANNEL_ROWS: Row[] = [
     leave: both(enemyAt(200), cloaked),
   },
   {
-    ship: 'dominion_wedge',
+    ship: byId('dominion_wedge'),
     slot: 'secondary',
     type: 'channel',
     decision: 'reels in only an enemy that it does not get nearer to anyway',
@@ -100,7 +100,7 @@ export const CHANNEL_ROWS: Row[] = [
     leave: both(enemyAt(600, 90), enemyRising(-50)),
   },
   {
-    ship: 'dominion_wedge',
+    ship: byId('dominion_wedge'),
     slot: 'secondary',
     type: 'channel',
     decision: 'counts its own speed too when it judges whether it gets nearer',
@@ -108,7 +108,7 @@ export const CHANNEL_ROWS: Row[] = [
     leave: both(enemyAt(600), enemyDrifting(50), drifting(60)),
   },
   {
-    ship: 'dominion_wedge',
+    ship: byId('dominion_wedge'),
     slot: 'secondary',
     type: 'channel',
     decision: 'goes on reeling in an enemy once the pull brings it nearer',
@@ -116,7 +116,7 @@ export const CHANNEL_ROWS: Row[] = [
     leave: both(enemyAt(600), enemyDrifting(-50)),
   },
   {
-    ship: 'dominion_wedge',
+    ship: byId('dominion_wedge'),
     slot: 'secondary',
     type: 'channel',
     decision: 'starts to reel in only with energy that its guns can spare',
@@ -124,7 +124,7 @@ export const CHANNEL_ROWS: Row[] = [
     leave: both(enemyAt(600), energy(29)),
   },
   {
-    ship: 'dominion_wedge',
+    ship: byId('dominion_wedge'),
     slot: 'secondary',
     type: 'channel',
     decision: 'lets go while its guns still have energy',
@@ -164,7 +164,7 @@ export const CHANNEL_ROWS: Row[] = [
     leave: both(enemyAt(700), energy(15)),
   },
   {
-    ship: 'dominion_wedge',
+    ship: byId('dominion_wedge'),
     slot: 'secondary',
     type: 'channel',
     decision: 'reels in an enemy only from beyond the range it likes',

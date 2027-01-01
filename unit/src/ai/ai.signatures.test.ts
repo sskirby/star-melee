@@ -29,29 +29,35 @@ import {
 
 const shipped = loadConfig(readJson);
 
-/** What the Iron Swarm, its nose at `angle` and its last two of a crew aboard, presses with an enemy to its right, who may have a decoy out. */
-function atKamikaze(angle: number, { decoy = false } = {}) {
+/** An Iron Swarm, its nose at `angle` and the last two of its crew aboard, with an enemy to its right. */
+function beforeKamikaze(angle: number) {
   const w = new Fight(weightless, [signed('iron_swarm'), byId('red_marlin')], { seed: 2 }),
     [s, t] = w.ships;
   w.time = 10;
   put(s, 0, 400, { angle: radians(angle), crew: 2 });
   put(t, 200, 400);
-  if (decoy) {
-    w.useAbility(t, 'secondary');
-    w.arena.place(w.drones[0], 0, 550);
-    assert.equal(w.lureOf(s), w.drones[0], 'its guns are for the decoy');
-  }
-  const { right, thrust, secondary } = new AIPilot(w, s).update();
-  return { right, thrust, secondary };
+  return { w, s, t };
 }
 
 test('the computer turns to the enemy for a Kamikaze before it starts its boost', () => {
-  assert.deepEqual(atKamikaze(0.5), { right: true, thrust: true, secondary: false });
-  assert.deepEqual(atKamikaze(0), { right: false, thrust: true, secondary: true });
+  const { w, s } = beforeKamikaze(0.5);
+  const { right, thrust, secondary } = new AIPilot(w, s).update();
+  assert.deepEqual({ right, thrust, secondary }, { right: true, thrust: true, secondary: false });
+});
+
+test('the computer starts the boost of a Kamikaze with its nose on the enemy', () => {
+  const { w, s } = beforeKamikaze(0);
+  const { right, thrust, secondary } = new AIPilot(w, s).update();
+  assert.deepEqual({ right, thrust, secondary }, { right: false, thrust: true, secondary: true });
 });
 
 test('a decoy does not keep the computer from its Kamikaze', () => {
-  assert.deepEqual(atKamikaze(0, { decoy: true }), { right: false, thrust: true, secondary: true });
+  const { w, s, t } = beforeKamikaze(0);
+  w.useAbility(t, 'secondary');
+  w.arena.place(w.drones[0], 0, 550);
+  assert.equal(w.lureOf(s), w.drones[0], 'its guns are for the decoy');
+  const { right, thrust, secondary } = new AIPilot(w, s).update();
+  assert.deepEqual({ right, thrust, secondary }, { right: false, thrust: true, secondary: true });
 });
 
 /** The third ship of a fight: one that is out of it, or a friend of ours. */
@@ -143,9 +149,14 @@ const charged =
     t.y = 400;
   };
 
+test('the computer keeps a beam that it has begun to charge for when Deep cloak is over', () => {
+  const [, pressed] = atCloaked('veiled_crescent', 'primary', charged(0.3));
+  assert.equal(pressed, true);
+});
+
 test('the computer keeps its charged beam for when Deep cloak is over', () => {
-  for (const seconds of [0.3, 3])
-    assert.equal(atCloaked('veiled_crescent', 'primary', charged(seconds))[1], true, `${seconds} s of charge`);
+  const [, pressed] = atCloaked('veiled_crescent', 'primary', charged(3));
+  assert.equal(pressed, true);
 });
 
 test('the computer keeps its lightning for when Deep cloak is over', () => {
@@ -288,21 +299,23 @@ test('Tears: the computer leaves none for the transports of a convoy', () => {
   assert.equal(tearsComingAt(w, s, w.transports[0], 380), false);
 });
 
-test('Fighter screen: the computer calls them back for a boarder on its way, not for one on its hull', () => {
-  const wanted = (on: boolean) => {
-    const { w, s, t } = launched();
-    w.drones.push({
-      ...w.drones[0],
-      id: w.nextId++,
-      type: 'boarder',
-      owner: t,
-      x: s.x + 60,
-      y: s.y,
-      attached: on ? s : null,
-    });
-    return wantGuard(new AIPilot(w, s));
-  };
-  assert.deepEqual([wanted(false), wanted(true)], [true, false]);
+/** A Bastion with all its fighters out, and a boarder of the enemy's close to it. */
+function boarderNear() {
+  const { w, s, t } = launched();
+  const boarder = { ...w.drones[0], id: w.nextId++, type: 'boarder' as const, owner: t, x: s.x + 60, y: s.y };
+  w.drones.push(boarder);
+  return { w, s, boarder };
+}
+
+test('Fighter screen: the computer calls them back for a boarder on its way', () => {
+  const { w, s } = boarderNear();
+  assert.equal(wantGuard(new AIPilot(w, s)), true);
+});
+
+test('Fighter screen: the computer does not call them back for a boarder on its hull', () => {
+  const { w, s, boarder } = boarderNear();
+  boarder.attached = s;
+  assert.equal(wantGuard(new AIPilot(w, s)), false);
 });
 
 /** A Bastion with all its fighters out, and whether its computer presses the button that calls them back or sends them out. */

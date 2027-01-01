@@ -18,7 +18,7 @@ import {
 import { degrees, fromDegrees, toRadians } from '../../../src/maths/angles.ts';
 import { ability } from '../../support/helpers.ts';
 import { cos, sin } from '../../../src/maths/trig.ts';
-import { withAbility } from '../sim/arena.ts';
+import { byId, withAbility } from '../sim/arena.ts';
 
 /** The enemy's decoy is this far ahead of us, and our storm this far short of it. */
 function stormBefore(decoyAt: number, gap: number): Setup {
@@ -57,7 +57,7 @@ function hooked({ s, t }: Scene): void {
 
 export const HELD_SHOT_ROWS: Row[] = [
   {
-    ship: 'shard_lattice',
+    ship: byId('shard_lattice'),
     slot: 'primary',
     type: 'projectile',
     decision: 'holds its crystal in flight, and bursts it beside the enemy',
@@ -65,7 +65,7 @@ export const HELD_SHOT_ROWS: Row[] = [
     leave: both(enemyAt(600), crystalShortOfEnemyBy(80)),
   },
   {
-    ship: 'psion_arbiter',
+    ship: byId('psion_arbiter'),
     slot: 'secondary',
     type: 'projectile',
     decision: 'holds its storm in flight, and opens it over the enemy',
@@ -73,7 +73,7 @@ export const HELD_SHOT_ROWS: Row[] = [
     leave: both(enemyAt(600), stormShortOfEnemyBy(110)),
   },
   {
-    ship: 'psion_arbiter',
+    ship: byId('psion_arbiter'),
     slot: 'secondary',
     type: 'projectile',
     decision: 'flies its storm at the decoy it fired at, though the enemy is behind it',
@@ -81,7 +81,7 @@ export const HELD_SHOT_ROWS: Row[] = [
     leave: both(enemyAt(-500), stormBefore(400, 60)),
   },
   {
-    ship: 'psion_arbiter',
+    ship: byId('psion_arbiter'),
     slot: 'secondary',
     type: 'projectile',
     decision: 'lets its storm fly on when the enemy cloaks',
@@ -89,7 +89,7 @@ export const HELD_SHOT_ROWS: Row[] = [
     leave: both(enemyAt(600), stormShortOfEnemyBy(110)),
   },
   {
-    ship: 'psion_arbiter',
+    ship: byId('psion_arbiter'),
     slot: 'secondary',
     type: 'projectile',
     decision: 'opens a storm that has missed once it is past the enemy',
@@ -97,7 +97,7 @@ export const HELD_SHOT_ROWS: Row[] = [
     leave: both(enemyAt(400), stormBeside(50)),
   },
   {
-    ship: 'psion_arbiter',
+    ship: byId('psion_arbiter'),
     slot: 'secondary',
     type: 'projectile',
     decision: 'throws its storm ahead of an enemy flying across',
@@ -105,7 +105,7 @@ export const HELD_SHOT_ROWS: Row[] = [
     leave: both(enemyAt(500), enemyRising(200), facing(-5)),
   },
   {
-    ship: 'psion_arbiter',
+    ship: byId('psion_arbiter'),
     slot: 'secondary',
     type: 'projectile',
     decision: 'judges its storm by its own aim while its nose is on the enemy for its beam',
@@ -121,7 +121,7 @@ export const HELD_SHOT_ROWS: Row[] = [
     leave: enemyAt(500, 60),
   },
   {
-    ship: 'psion_arbiter',
+    ship: byId('psion_arbiter'),
     slot: 'secondary',
     type: 'projectile',
     decision: 'counts how far its storm reaches when it judges its aim',
@@ -129,7 +129,7 @@ export const HELD_SHOT_ROWS: Row[] = [
     leave: enemyAt(500, 25),
   },
   {
-    ship: 'scrap_krusha',
+    ship: byId('scrap_krusha'),
     slot: 'secondary',
     type: 'projectile',
     decision: 'throws its claw, but not while it has the enemy hooked',
@@ -137,7 +137,7 @@ export const HELD_SHOT_ROWS: Row[] = [
     leave: both(enemyAt(300), hooked),
   },
   {
-    ship: 'scrap_krusha',
+    ship: byId('scrap_krusha'),
     slot: 'secondary',
     type: 'projectile',
     decision: 'lets a rock on its claw fly when it would hit the enemy',
@@ -145,7 +145,7 @@ export const HELD_SHOT_ROWS: Row[] = [
     leave: both(enemyAt(400), whirlingRock(90)),
   },
   {
-    ship: 'scrap_krusha',
+    ship: byId('scrap_krusha'),
     slot: 'secondary',
     type: 'projectile',
     decision: 'does not let a rock fly at a cloaked enemy',

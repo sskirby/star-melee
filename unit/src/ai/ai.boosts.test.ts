@@ -4,6 +4,7 @@ import { BOOST_ROWS } from './boosts.set-up.ts';
 import { asGuardian, both, checkRow, enemyAt, enemyRising, rowName, scene, think, type Setup } from './ai.set-up.ts';
 import { byId, withAbility } from '../sim/arena.ts';
 import assert from 'node:assert/strict';
+import { radians, toDegrees } from '../../../src/maths/angles.ts';
 import { AIPilot } from '../../../src/ai/ai.ts';
 
 for (const row of BOOST_ROWS) test(rowName(row), () => checkRow(row));
@@ -42,6 +43,7 @@ test('a Guardian leads an enemy only as far as its shots fly, a Fighter further'
     both(enemyAt(800), enemyRising(200), ...setups)(at);
     return new AIPilot(at.w, at.s).leadFor(at.s.cfg.primary, at.t);
   };
-  const ahead = (seconds: number) => Math.atan2(200 * seconds, 800);
-  assert.ok(Math.abs(lead() - lead(asGuardian) - (ahead(1) - ahead(0.55))) < 1e-6);
+  // (800 away and rising at 200, the enemy is 14.036 degrees up after the Fighter's 1 s, and 7.829 after the Guardian's 0.55 s.)
+  const further = toDegrees(radians(lead() - lead(asGuardian)));
+  assert.ok(Math.abs(further - 6.207) < 0.001, `${further}`);
 });

@@ -89,14 +89,19 @@ test('whatever the checks let through can be fought with', () => {
   for (const { config, seed, what } of allowedChanges(150, any)) assertCanBeFought(config, any(ships), seed, what);
 });
 
-test('the biggest numbers allowed can be fought with', () => {
-  for (const patch of [{ mass: 1e30 }, { thrust: 1e30 }, { radius: 1e30 }, { primary: { mass: 1e30 } }]) {
+for (const [what, patch] of [
+  ['mass', { mass: 1e30 }],
+  ['thrust', { thrust: 1e30 }],
+  ['radius', { radius: 1e30 }],
+  ['mass of a shot', { primary: { mass: 1e30 } }],
+] as const) {
+  test(`a ship with the biggest ${what} allowed can be fought with`, () => {
     const { game, ships } = load({ [TALON]: patch });
     const ship = ships.find((s) => s.id === 'talon_interceptor')!;
     const world = new Fight(game, [ship, ship], { seed: 2 }),
       pilots = world.ships.map((s) => new AIPilot(world, s));
     for (let i = 0; i < 2000; i++) world.step(pilots.map((p) => p.update()));
     for (const o of [...world.ships, ...world.asteroids, ...world.projectiles])
-      assert.ok([o.x, o.y].every(Number.isFinite), `${JSON.stringify(patch)}: a ${o.kind} is nowhere`);
-  }
-});
+      assert.ok([o.x, o.y].every(Number.isFinite), `a ${o.kind} is nowhere`);
+  });
+}

@@ -16,7 +16,7 @@ import {
   type Scene,
   type Setup,
 } from './ai.set-up.ts';
-import { stillRock, withAbility } from '../sim/arena.ts';
+import { byId, stillRock, withAbility } from '../sim/arena.ts';
 import { fromDegrees } from '../../../src/maths/angles.ts';
 
 /** What makes a shot a bomb with a wide blast. */
@@ -46,7 +46,7 @@ function mineAcrossTheBody(room: number): Setup {
 
 export const BEAM_ROWS: Row[] = [
   {
-    ship: 'ragnarok_ark',
+    ship: byId('ragnarok_ark'),
     slot: 'primary',
     type: 'beam',
     decision: 'fires a beam at an enemy in its sights',
@@ -54,7 +54,7 @@ export const BEAM_ROWS: Row[] = [
     leave: enemyAt(300, 30),
   },
   {
-    ship: 'ragnarok_ark',
+    ship: byId('ragnarok_ark'),
     slot: 'primary',
     type: 'beam',
     decision: 'fires a beam within its range',
@@ -62,7 +62,7 @@ export const BEAM_ROWS: Row[] = [
     leave: enemyAt(600),
   },
   {
-    ship: 'concord_explorer',
+    ship: byId('concord_explorer'),
     slot: 'primary',
     type: 'channel',
     decision: 'holds a beam that tracks on an enemy anywhere in its arc',
@@ -70,7 +70,7 @@ export const BEAM_ROWS: Row[] = [
     leave: enemyAt(400, 25),
   },
   {
-    ship: 'concord_explorer',
+    ship: byId('concord_explorer'),
     slot: 'primary',
     type: 'channel',
     decision: 'holds a beam that tracks only within its range',
@@ -78,7 +78,7 @@ export const BEAM_ROWS: Row[] = [
     leave: enemyAt(600),
   },
   {
-    ship: 'concord_explorer',
+    ship: byId('concord_explorer'),
     slot: 'primary',
     type: 'channel',
     decision: 'burns no shield with a beam that tracks',
@@ -86,7 +86,7 @@ export const BEAM_ROWS: Row[] = [
     leave: both(enemyAt(300), enemyShield(1)),
   },
   {
-    ship: 'concord_explorer',
+    ship: byId('concord_explorer'),
     slot: 'primary',
     type: 'channel',
     decision: 'burns a cloaked enemy that it can see close by, straight ahead',
@@ -94,7 +94,7 @@ export const BEAM_ROWS: Row[] = [
     leave: both(enemyAt(150, 60), cloaked),
   },
   {
-    ship: 'concord_explorer',
+    ship: byId('concord_explorer'),
     slot: 'primary',
     type: 'channel',
     decision: 'spends no energy on a fighter that its beam would track',
@@ -102,7 +102,7 @@ export const BEAM_ROWS: Row[] = [
     leave: both(enemyAt(600), droneAt(250, 'fighter')),
   },
   {
-    ship: 'umbral_weaver',
+    ship: byId('umbral_weaver'),
     slot: 'primary',
     type: 'beam',
     decision: 'sweeps a beam across an enemy inside its arc',
@@ -110,7 +110,7 @@ export const BEAM_ROWS: Row[] = [
     leave: enemyAt(250, 40),
   },
   {
-    ship: 'nova_ascendant',
+    ship: byId('nova_ascendant'),
     slot: 'primary',
     type: 'beam',
     decision: 'fires a beam that aims itself when anything is in range',
@@ -118,7 +118,7 @@ export const BEAM_ROWS: Row[] = [
     leave: enemyAt(500),
   },
   {
-    ship: 'nova_ascendant',
+    ship: byId('nova_ascendant'),
     slot: 'primary',
     type: 'beam',
     decision: 'does not spend its lasers on asteroids alone',
@@ -126,7 +126,7 @@ export const BEAM_ROWS: Row[] = [
     leave: both(enemyAt(500), rockAt(200, 90)),
   },
   {
-    ship: 'nova_ascendant',
+    ship: byId('nova_ascendant'),
     slot: 'primary',
     type: 'beam',
     decision: 'does not fire at a shielded enemy for the sake of an asteroid',
@@ -134,7 +134,7 @@ export const BEAM_ROWS: Row[] = [
     leave: both(enemyAt(250), rockAt(200, 90), enemyShield(5)),
   },
   {
-    ship: 'nova_ascendant',
+    ship: byId('nova_ascendant'),
     slot: 'primary',
     type: 'beam',
     decision: 'keeps its lasers for every shot until one is about to hit',
@@ -142,7 +142,7 @@ export const BEAM_ROWS: Row[] = [
     leave: shotAt(200),
   },
   {
-    ship: 'nova_ascendant',
+    ship: byId('nova_ascendant'),
     slot: 'primary',
     type: 'beam',
     decision: 'does not wait for a mine, which may never come nearer',
@@ -150,7 +150,7 @@ export const BEAM_ROWS: Row[] = [
     leave: shotAt(200, { vy: 0 }),
   },
   {
-    ship: 'nova_ascendant',
+    ship: byId('nova_ascendant'),
     slot: 'primary',
     type: 'beam',
     decision: 'shoots a bomb down before its blast would reach',
@@ -158,7 +158,7 @@ export const BEAM_ROWS: Row[] = [
     leave: shotAt(250),
   },
   {
-    ship: 'nova_ascendant',
+    ship: byId('nova_ascendant'),
     slot: 'primary',
     type: 'beam',
     decision: 'clears harmless shots away to get at a drone',
@@ -166,7 +166,7 @@ export const BEAM_ROWS: Row[] = [
     leave: both(shotAt(200), droneAt(500, 'fighter')),
   },
   {
-    ship: 'nova_ascendant',
+    ship: byId('nova_ascendant'),
     slot: 'primary',
     type: 'beam',
     decision: 'does not fire at harmless shots for a bomb that its lasers do not reach yet',
@@ -182,7 +182,7 @@ export const BEAM_ROWS: Row[] = [
     leave: shotAt(400),
   },
   {
-    ship: 'dawnstar_battleship',
+    ship: byId('dawnstar_battleship'),
     slot: 'secondary',
     type: 'beam',
     decision: 'saves its superweapon for a nearly full battery',
@@ -199,7 +199,7 @@ export const BEAM_ROWS: Row[] = [
     ] as const
   ).map(
     ([ship, slot, type, distance]): Row => ({
-      ship,
+      ship: byId(ship),
       slot,
       type,
       decision: 'does not fire its beam into the central body at an enemy behind it',
@@ -217,7 +217,7 @@ export const BEAM_ROWS: Row[] = [
     ] as const
   ).map(
     ([ship, slot, type]): Row => ({
-      ship,
+      ship: byId(ship),
       slot,
       type,
       decision: 'fires its beam at an asteroid in the way, which clears it',
@@ -226,7 +226,7 @@ export const BEAM_ROWS: Row[] = [
     }),
   ),
   {
-    ship: 'umbral_weaver',
+    ship: byId('umbral_weaver'),
     slot: 'primary',
     type: 'beam',
     decision: 'sweeps at an enemy whose hull sticks out past the central body, though its middle does not',
@@ -234,7 +234,7 @@ export const BEAM_ROWS: Row[] = [
     leave: pastTheBody(350, -40),
   },
   {
-    ship: 'umbral_weaver',
+    ship: byId('umbral_weaver'),
     slot: 'primary',
     type: 'beam',
     decision: 'sweeps past the central body, though its nose points at that',
@@ -242,7 +242,7 @@ export const BEAM_ROWS: Row[] = [
     leave: both(pastTheBody(350, -40), facing(20)),
   },
   {
-    ship: 'ragnarok_ark',
+    ship: byId('ragnarok_ark'),
     slot: 'primary',
     type: 'beam',
     decision: 'judges by where its nose points whether the central body stops its beam',
@@ -250,7 +250,7 @@ export const BEAM_ROWS: Row[] = [
     leave: both(pastTheBody(400, 5), facing(-5)),
   },
   {
-    ship: 'ragnarok_ark',
+    ship: byId('ragnarok_ark'),
     slot: 'primary',
     type: 'beam',
     decision: 'fires a beam that only just grazes an enemy in front of the central body',
@@ -258,7 +258,7 @@ export const BEAM_ROWS: Row[] = [
     leave: atTheBody,
   },
   {
-    ship: 'concord_explorer',
+    ship: byId('concord_explorer'),
     slot: 'primary',
     type: 'channel',
     decision: 'judges by where its tracking beam goes, not its nose, whether the central body stops it',
@@ -266,7 +266,7 @@ export const BEAM_ROWS: Row[] = [
     leave: both(pastTheBody(400, -5), facing(10)),
   },
   {
-    ship: 'nova_ascendant',
+    ship: byId('nova_ascendant'),
     slot: 'primary',
     type: 'beam',
     decision: 'does not fire at a mine behind the central body',
@@ -274,7 +274,7 @@ export const BEAM_ROWS: Row[] = [
     leave: mineAcrossTheBody(-20),
   },
   {
-    ship: 'veiled_crescent',
+    ship: byId('veiled_crescent'),
     slot: 'primary',
     type: 'beam',
     decision: 'starts charging a beam it holds before it is lined up',
@@ -282,7 +282,7 @@ export const BEAM_ROWS: Row[] = [
     leave: enemyAt(500, 80),
   },
   {
-    ship: 'veiled_crescent',
+    ship: byId('veiled_crescent'),
     slot: 'primary',
     type: 'beam',
     decision: 'keeps charging a beam until it is ready, and lets go once lined up',
@@ -290,7 +290,7 @@ export const BEAM_ROWS: Row[] = [
     leave: both(enemyAt(400), holdingBeam(0)),
   },
   {
-    ship: 'veiled_crescent',
+    ship: byId('veiled_crescent'),
     slot: 'primary',
     type: 'beam',
     decision: 'holds a charged beam until the enemy is in its sights',
@@ -298,7 +298,7 @@ export const BEAM_ROWS: Row[] = [
     leave: both(enemyAt(400), holdingBeam(0)),
   },
   {
-    ship: 'veiled_crescent',
+    ship: byId('veiled_crescent'),
     slot: 'primary',
     type: 'beam',
     decision: 'holds a charged beam until the enemy is in range',
@@ -306,7 +306,7 @@ export const BEAM_ROWS: Row[] = [
     leave: both(enemyAt(600), holdingBeam(0)),
   },
   {
-    ship: 'veiled_crescent',
+    ship: byId('veiled_crescent'),
     slot: 'primary',
     type: 'beam',
     decision: 'holds on to a charged beam while the enemy hides',
@@ -314,7 +314,7 @@ export const BEAM_ROWS: Row[] = [
     leave: both(enemyAt(400), holdingBeam(0)),
   },
   {
-    ship: 'veiled_crescent',
+    ship: byId('veiled_crescent'),
     slot: 'primary',
     type: 'beam',
     decision: 'charges its beam for a rock in its way, and lets go at it',

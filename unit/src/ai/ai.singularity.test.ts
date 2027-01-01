@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ability } from '../../support/helpers.ts';
-import { byId, duel, weightless, withAbility } from '../sim/arena.ts';
+import { byId, duel, run, weightless, withAbility } from '../sim/arena.ts';
 import { AIPilot } from '../../../src/ai/ai.ts';
 import { bombsUs, willTrip } from '../../../src/ai/projectile.ts';
 import { untilBlast } from '../../../src/ai/threats.ts';
@@ -49,28 +49,37 @@ test('the computer pilot opens no singularity on an enemy so near that it would 
   assert.deepEqual([throws(200), throws(300)], [false, true]);
 });
 
-test('the computer pilot holds a beam that one would stop', () => {
-  const fires = (hole: boolean) => {
-    const { w, s, t } = duel('concord_explorer', 'dominion_wedge', { rules: weightless });
-    if (hole) open(w, t, 125, 400);
-    return new AIPilot(w, s).think().primary;
-  };
-  assert.deepEqual([fires(false), fires(true)], [true, false]);
+test('the computer pilot fires its beam at an enemy in reach', () => {
+  const { w, s } = duel('concord_explorer', 'dominion_wedge', { rules: weightless });
+  assert.equal(new AIPilot(w, s).think().primary, true);
 });
 
-/** Does a ship that drifts in the pull of a singularity lose crew to it, flown by its pilot or left to coast? */
-function crashesInThePull({ flown }: { flown: boolean }) {
+test('the computer pilot holds a beam that a singularity would stop', () => {
+  const { w, s, t } = duel('concord_explorer', 'dominion_wedge', { rules: weightless });
+  open(w, t, 125, 400);
+  assert.equal(new AIPilot(w, s).think().primary, false);
+});
+
+/** An agile ship drifts in the pull of a singularity, with its enemy out of sight. */
+function inThePull() {
   const { w, s, t } = duel('talon_interceptor', 'dominion_wedge', { rules: weightless });
   Object.assign(t, { x: 2300, y: -1300, cloak: 99 });
-  const well = open(w, t, 0, 400, true),
-    pilot = new AIPilot(w, s);
+  const well = open(w, t, 0, 400, true);
   Object.assign(s, { x: 300, y: 400, angle: radians(Math.PI), vx: -60 });
-  for (let i = 0; i < well.duration / w.dt; i++) w.step([flown ? pilot.update() : {}]);
-  return s.crew < s.cfg.crew;
+  return { w, s, well };
 }
 
-test('the computer pilot flies an agile ship out of the pull, which would have it crash if it coasted', () => {
-  assert.deepEqual([crashesInThePull({ flown: false }), crashesInThePull({ flown: true })], [true, false]);
+test('a ship that coasts in the pull of a singularity crashes into it', () => {
+  const { w, s, well } = inThePull();
+  run(w, well.duration);
+  assert.ok(s.crew < s.cfg.crew);
+});
+
+test('the computer pilot flies an agile ship out of the pull of a singularity', () => {
+  const { w, s, well } = inThePull(),
+    pilot = new AIPilot(w, s);
+  for (let i = 0; i < well.duration / w.dt; i++) w.step([pilot.update()]);
+  assert.equal(s.crew, s.cfg.crew);
 });
 
 /** A computer pilot whose ship falls toward a singularity at 150, 60 off its surface, its nose this many degrees off the way in. */
@@ -123,16 +132,27 @@ test('a computer pilot that rams breaks off for a singularity in between', () =>
   assert.equal(ramsIntoSingularity(), false);
 });
 
+/** A Nova Ascendant with an enemy in front of it. */
+function enemyInFront() {
+  const at = duel('nova_ascendant', 'dominion_wedge', { rules: weightless });
+  at.t.x = 600;
+  return at;
+}
+
+/** The same, with a singularity in between that lasts this long. */
+function singularityInBetween(seconds: number) {
+  const at = enemyInFront();
+  open(at.w, at.t, 200, 400).t = seconds;
+  return at;
+}
+
 /**
- * The pilot's forecasts of a bomb flying at an enemy, with a singularity in the way that lasts this long (0: none): does a
- * nova trip on it, how long until a timed bomb goes off, and would a nova with no trigger catch its owner?
+ * The pilot's forecasts of a bomb that flies at the enemy: does a nova trip on it, how long until a timed bomb goes off, and
+ * would a nova with no trigger catch its owner?
  */
-function forecasts(wellLasts: number) {
-  const { w, s, t } = duel('nova_ascendant', 'dominion_wedge', { rules: weightless });
+function forecasts({ w, s, t }: ReturnType<typeof duel>) {
   const pilot = new AIPilot(w, s),
     nova = ability(s.cfg, 'secondary', 'projectile');
-  t.x = 600;
-  if (wellLasts) open(w, t, 200, 400).t = wellLasts;
   const timed = spawnProjectile(w, t, {
     x: 0,
     y: 400,
@@ -149,15 +169,18 @@ function forecasts(wellLasts: number) {
   };
 }
 
+test("the pilot's forecasts of a bomb have it fly on to the enemy with nothing in between", () => {
+  assert.deepEqual(forecasts(enemyInFront()), { trips: true, until: 4, bombsUs: false });
+});
+
 test("the pilot's forecasts of a bomb stop at a singularity", () => {
-  const free = forecasts(0),
-    stopped = forecasts(99);
-  assert.deepEqual([free.trips, free.until, free.bombsUs], [true, 4, false]);
-  assert.deepEqual([stopped.trips, stopped.until < 2, stopped.bombsUs], [false, true, true]);
+  const { trips, until, bombsUs } = forecasts(singularityInBetween(99));
+  assert.deepEqual({ trips, bombsUs }, { trips: false, bombsUs: true });
+  assert.ok(until < 2, `${until}`);
 });
 
 test("the pilot's forecasts of a bomb do not stop at a singularity that has collapsed by then", () => {
-  assert.deepEqual(forecasts(0.05), forecasts(0));
+  assert.deepEqual(forecasts(singularityInBetween(0.05)), forecasts(enemyInFront()));
 });
 
 test('the pilot holds on to a charge that opens on release when an enemy comes near', () => {
@@ -171,16 +194,24 @@ test('the pilot holds on to a charge that opens on release when an enemy comes n
   assert.equal(new AIPilot(w, s).think().secondary, true);
 });
 
-test('the pilot blinks after an enemy far ahead, but not to right beside a singularity', () => {
-  const blinks = (hole: boolean) => {
-    const { w, s, t } = duel('umbral_weaver', 'dominion_wedge', { rules: weightless });
-    const { distance } = ability(s.cfg, 'secondary', 'blink');
-    Object.assign(s, { y: 900, energy: s.cfg.energy.max });
-    Object.assign(t, { x: distance + 700, y: 900 });
-    if (hole) open(w, t, distance, 900 + CORE + s.r + 60);
-    return new AIPilot(w, s).think().secondary;
-  };
-  assert.deepEqual([blinks(false), blinks(true)], [true, false]);
+/** An Umbral Weaver with an enemy far ahead, and how far it blinks. */
+function weaverBehindEnemy() {
+  const { w, s, t } = duel('umbral_weaver', 'dominion_wedge', { rules: weightless });
+  const { distance } = ability(s.cfg, 'secondary', 'blink');
+  Object.assign(s, { y: 900, energy: s.cfg.energy.max });
+  Object.assign(t, { x: distance + 700, y: 900 });
+  return { w, s, t, distance };
+}
+
+test('the pilot blinks after an enemy far ahead', () => {
+  const { w, s } = weaverBehindEnemy();
+  assert.equal(new AIPilot(w, s).think().secondary, true);
+});
+
+test('the pilot does not blink to right beside a singularity', () => {
+  const { w, s, t, distance } = weaverBehindEnemy();
+  open(w, t, distance, 900 + CORE + s.r + 60);
+  assert.equal(new AIPilot(w, s).think().secondary, false);
 });
 
 test('the pilot keeps as far from a singularity whatever the central body is', () => {

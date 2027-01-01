@@ -19,7 +19,7 @@ const CLAW: Partial<Projectile> = { tether: ability(byId('scrap_krusha'), 'secon
 
 export const AREA_ROWS: Row[] = [
   {
-    ship: 'concord_explorer',
+    ship: byId('concord_explorer'),
     slot: 'secondary',
     type: 'area',
     decision: 'keeps enough energy for a burn with its beam when it pushes',
@@ -27,7 +27,7 @@ export const AREA_ROWS: Row[] = [
     leave: both(enemyAt(120), energy(16)),
   },
   {
-    ship: 'hex_bloom',
+    ship: byId('hex_bloom'),
     slot: 'secondary',
     type: 'area',
     decision: 'shuts down an enemy inside the field',
@@ -35,7 +35,7 @@ export const AREA_ROWS: Row[] = [
     leave: enemyAt(500),
   },
   {
-    ship: 'hex_bloom',
+    ship: byId('hex_bloom'),
     slot: 'secondary',
     type: 'area',
     decision: 'shuts an enemy down without keeping energy for a missile',
@@ -43,7 +43,7 @@ export const AREA_ROWS: Row[] = [
     leave: both(enemyAt(250), energy(4)),
   },
   {
-    ship: 'hex_bloom',
+    ship: byId('hex_bloom'),
     slot: 'secondary',
     type: 'area',
     decision: 'shuts an enemy down again only once the last time has ended',
@@ -51,7 +51,7 @@ export const AREA_ROWS: Row[] = [
     leave: both(enemyAt(250), enemyShutDown(0.1)),
   },
   {
-    ship: 'hex_bloom',
+    ship: byId('hex_bloom'),
     slot: 'secondary',
     type: 'area',
     decision: 'shuts down the enemy itself, not its decoy',
@@ -59,7 +59,7 @@ export const AREA_ROWS: Row[] = [
     leave: both(enemyAt(600), droneAt(200, 'decoy')),
   },
   {
-    ship: 'polite_disagreement',
+    ship: byId('polite_disagreement'),
     slot: 'secondary',
     type: 'area',
     decision: 'turns a single shot around as soon as it has the energy',
@@ -67,7 +67,7 @@ export const AREA_ROWS: Row[] = [
     leave: both(energy(5), shotAt(80)),
   },
   {
-    ship: 'polite_disagreement',
+    ship: byId('polite_disagreement'),
     slot: 'secondary',
     type: 'area',
     decision: 'does not try to turn a claw on a chain',
@@ -75,7 +75,7 @@ export const AREA_ROWS: Row[] = [
     leave: shotAt(80, CLAW),
   },
   {
-    ship: 'concord_explorer',
+    ship: byId('concord_explorer'),
     slot: 'secondary',
     type: 'area',
     decision: 'pushes away a close enemy',
@@ -91,7 +91,7 @@ export const AREA_ROWS: Row[] = [
     leave: enemyAt(300),
   },
   {
-    ship: 'polite_disagreement',
+    ship: byId('polite_disagreement'),
     slot: 'secondary',
     type: 'area',
     decision: 'does not try to push with one that only turns shots',
@@ -99,7 +99,7 @@ export const AREA_ROWS: Row[] = [
     leave: enemyAt(120),
   },
   {
-    ship: 'concord_explorer',
+    ship: byId('concord_explorer'),
     slot: 'secondary',
     type: 'area',
     decision: 'pushes away two shots',
@@ -108,7 +108,7 @@ export const AREA_ROWS: Row[] = [
   },
   // A drone on our hull, which nothing we fire can touch
   {
-    ship: 'polite_disagreement',
+    ship: byId('polite_disagreement'),
     slot: 'secondary',
     type: 'area',
     decision: 'turns a leech on its way, not one on its hull',
@@ -116,7 +116,7 @@ export const AREA_ROWS: Row[] = [
     leave: leechOnUs,
   },
   {
-    ship: 'bastion_carrier',
+    ship: byId('bastion_carrier'),
     slot: 'primary',
     type: 'projectile',
     decision: 'bursts its flak for a leech on its way, not for one on its hull',
@@ -124,7 +124,7 @@ export const AREA_ROWS: Row[] = [
     leave: both(enemyAt(200), enemyShield(5), leechOnUs),
   },
   {
-    ship: 'nova_ascendant',
+    ship: byId('nova_ascendant'),
     slot: 'primary',
     type: 'beam',
     decision: 'does not clear harmless shots away for a leech on its hull',

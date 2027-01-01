@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import { ESCAPE_ROWS } from './escapes.set-up.ts';
 import { checkRow, rowName } from './ai.set-up.ts';
-import { byId, duel, withAbility } from '../sim/arena.ts';
+import { duel, withAbility } from '../sim/arena.ts';
 import { AIPilot } from '../../../src/ai/ai.ts';
 import assert from 'node:assert/strict';
 import { ability } from '../../support/helpers.ts';
@@ -20,25 +20,35 @@ test('the computer brawler reverses course when rushing into a close enemy, not 
   assert.equal(pilot.think().secondary, false);
 });
 
-test('the computer pilot does not dive or blink to somewhere close to the central body', () => {
-  const dives = (bodyAhead: number, id = 'teardrop_probe') => {
-    const { w, s, t } = duel(id, 'dominion_wedge');
-    s.y = t.y = 0;
-    s.x = -bodyAhead;
-    t.x = s.x + 200;
-    // The Weaver blinks to dodge: give it something to dodge.
-    w.useAbility(t, 'primary');
-    const shot = w.projectiles[0];
-    Object.assign(shot, { x: s.x + s.r + 40, y: 0, vx: -400, vy: 0 });
-    return new AIPilot(w, s).think().secondary;
-  };
-  for (const id of ['teardrop_probe', 'umbral_weaver']) {
-    const jump = ability(byId(id), 'secondary', 'blink').distance;
-    assert.equal(dives(jump + 40, id), false, `${id} would land inside it, and so come out beside it`);
-    assert.equal(dives(jump + 180, id), false, `${id} would land in front of it`);
-    assert.equal(dives(jump + 800, id), true, `${id} has room to land`);
-  }
-});
+/** Does the pilot of this ship dive or blink with the middle of the central body this much further ahead than it jumps? */
+function jumpsWithBodyBeyond(id: string, room: number) {
+  const { w, s, t } = duel(id, 'dominion_wedge'),
+    jump = ability(s.cfg, 'secondary', 'blink').distance;
+  s.y = t.y = 0;
+  s.x = -(jump + room);
+  t.x = s.x + 200;
+  // The Weaver blinks to dodge: give it something to dodge.
+  w.useAbility(t, 'primary');
+  Object.assign(w.projectiles[0], { x: s.x + s.r + 40, y: 0, vx: -400, vy: 0 });
+  return new AIPilot(w, s).think().secondary;
+}
+
+for (const [id, what] of [
+  ['teardrop_probe', 'dive'],
+  ['umbral_weaver', 'blink'],
+]) {
+  test(`the computer pilot does not ${what} to inside the central body, to come out beside it`, () => {
+    assert.equal(jumpsWithBodyBeyond(id, 40), false);
+  });
+
+  test(`the computer pilot does not ${what} to close in front of the central body`, () => {
+    assert.equal(jumpsWithBodyBeyond(id, 180), false);
+  });
+
+  test(`the computer pilot does ${what} towards the central body with room to land`, () => {
+    assert.equal(jumpsWithBodyBeyond(id, 800), true);
+  });
+}
 
 test('the computer pilot still blinks out of a fall when the landing is close to the central body, but further out', () => {
   const { w, s, t } = duel('umbral_weaver', 'dominion_wedge', {
