@@ -44,6 +44,43 @@ const near = (at: Point, size: Size, box: Box, gap: number): boolean =>
   Math.abs(at.x - box.left - box.width / 2) < (size.width + box.width) / 2 + gap &&
   Math.abs(at.y - box.top - box.height / 2) < (size.height + box.height) / 2 + gap;
 
+/** How far from the middle of the window the middle of something this big may be, sideways and up or down. */
+const roomSideways = (size: Size, window: Size): number => Math.max(0, (window.width - size.width) / 2 - EDGE_GAP);
+const roomUpright = (size: Size, window: Size): number => Math.max(0, (window.height - size.height) / 2 - EDGE_GAP);
+
+/** How far out something this big goes from the middle of the window, as a share of `way`: to the edge, or in from there past one thing after another. */
+function farthestClear(way: Point, size: Size, window: Size, taken: readonly Box[]): number {
+  let share = Math.min(roomSideways(size, window) / Math.abs(way.x), roomUpright(size, window) / Math.abs(way.y));
+  const stretches = taken
+    .flatMap((box) => {
+      const s = stretchOver(way, size, window, box);
+      return s ? [s] : [];
+    })
+    .sort((a, b) => b[1] - a[1]);
+  for (const [from, to] of stretches) if (share > from && share < to) share = from;
+  return share;
+}
+
+/** Whether a pointer there would lie over an earlier one. (A pixel is kept between two.) */
+const liesOver = (spot: Point, size: Size, earlier: readonly Box[]): boolean =>
+  earlier.some((box) => near(spot, size, box, 1));
+
+/** Move the spot of a pointer down or up, whichever is nearer, until it is clear of everything. It stays where it is if there is no such place. */
+function slideClear(spot: Point, size: Size, window: Size, earlier: readonly Box[], taken: readonly Box[]): void {
+  const room = roomUpright(size, window),
+    low = window.height / 2 + room,
+    high = window.height / 2 - room;
+  // (A hair less than the full gap to what is taken, as the place found before is exactly that far.)
+  const clear = (y: number) =>
+    !liesOver({ x: spot.x, y }, size, earlier) && !taken.some((box) => near({ x: spot.x, y }, size, box, CLEAR - 0.01));
+  for (let by = 1; spot.y + by <= low || spot.y - by >= high; by++) {
+    const y = [spot.y + by, spot.y - by].find((y) => y <= low && y >= high && clear(y));
+    if (y === undefined) continue;
+    spot.y = y;
+    return;
+  }
+}
+
 /**
  * Where the middle of each pointer goes: on the straight line from the middle of the window the way it points, as far out as there is room.
  * One that would lie over an earlier one goes down or up, whichever is nearer, until it is clear of everything.
@@ -52,33 +89,9 @@ export function placePointers(pointers: readonly Pointer[], window: Size, taken:
   const earlier: Box[] = [];
   return pointers.map((p) => {
     const { way } = p,
-      roomX = Math.max(0, (window.width - p.width) / 2 - EDGE_GAP),
-      roomY = Math.max(0, (window.height - p.height) / 2 - EDGE_GAP);
-    let share = Math.min(roomX / Math.abs(way.x), roomY / Math.abs(way.y));
-    // In from the edge, past one thing after another.
-    const stretches = taken
-      .flatMap((box) => {
-        const s = stretchOver(way, p, window, box);
-        return s ? [s] : [];
-      })
-      .sort((a, b) => b[1] - a[1]);
-    for (const [from, to] of stretches) if (share > from && share < to) share = from;
-    const spot = { x: window.width / 2 + way.x * share, y: window.height / 2 + way.y * share };
-    // (A pixel between two pointers; and a hair less than the full gap to the rest, as the place just found is exactly that far.)
-    const clear = (y: number) =>
-      !earlier.some((box) => near({ x: spot.x, y }, p, box, 1)) &&
-      !taken.some((box) => near({ x: spot.x, y }, p, box, CLEAR - 0.01));
-    if (earlier.some((box) => near(spot, p, box, 1))) {
-      const low = window.height / 2 + roomY,
-        high = window.height / 2 - roomY;
-      for (let by = 1; spot.y + by <= low || spot.y - by >= high; by++) {
-        const y = [spot.y + by, spot.y - by].find((y) => y <= low && y >= high && clear(y));
-        if (y !== undefined) {
-          spot.y = y;
-          break;
-        }
-      }
-    }
+      share = farthestClear(way, p, window, taken),
+      spot = { x: window.width / 2 + way.x * share, y: window.height / 2 + way.y * share };
+    if (liesOver(spot, p, earlier)) slideClear(spot, p, window, earlier, taken);
     earlier.push({ left: spot.x - p.width / 2, top: spot.y - p.height / 2, width: p.width, height: p.height });
     return spot;
   });

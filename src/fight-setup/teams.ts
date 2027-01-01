@@ -59,25 +59,14 @@ export function redrawTeam(
   const scoreOf = new Map(ships.map((s) => [s.id, s.score])),
     keep = affordable(from, budget, scoreOf);
   const draw: Draw = { ships, budget, rules, least, keep, scoreOf, cheapest: Math.min(...ships.map((s) => s.score)) };
-  const attempts = Math.min(MAX_DRAW_ATTEMPTS, Math.max(1, rules.drawAttempts ?? 1)),
-    tried: DrawnTeam[] = [];
-  for (let a = 0; a < attempts; a++) {
-    const drawn = drawOnce(draw, rng);
-    // (Kept ships can end up nearer to each other than two of a kind may be.)
-    if (
-      least > 1
-        ? teamFits(drawn.team, budget, ships, rules, least)
-        : !keep.length || teamFits(drawn.team, budget, ships, rules)
-    )
-      tried.push(drawn);
-  }
+  const tried = drawSome(draw, rng);
   if (!tried.length && !keep.length) return { team: leastTeam(ships, rules, least), kept: [] };
   if (!tried.length)
     return redrawTeam(ships, budget, rules, { team: from.team, kept: keep.slice(0, -1).map((k) => k.at) }, rng, least);
   const inPlace = tried.filter((t) => t.kept.every((at, i) => at === keep[i].at)),
     { team, kept } = firstFullEnough(inPlace.length ? inPlace : tried, rules.drawSlack ?? 0);
   // A budget below the cheapest ship still gets one ship: a team can't be empty.
-  if (!team.length && ships.length) return { team: [ships.reduce((a, b) => (b.score < a.score ? b : a)).id], kept: [] };
+  if (!team.length && ships.length) return { team: [cheapestOf(ships).id], kept: [] };
   return { team, kept };
 }
 
@@ -108,6 +97,25 @@ function affordable({ team, kept }: KeptTeam, budget: number, scoreOf: ReadonlyM
   const keep = kept.map((at) => ({ at, id: team[at] })).filter((k) => scoreOf.has(k.id));
   while (keep.reduce((sum, k) => sum + scoreOf.get(k.id)!, 0) > budget + 1e-9) keep.pop(); // (a hair over may only be how decimal scores add up: teamFits says)
   return keep;
+}
+
+const cheapestOf = (ships: readonly Scored[]): Scored => ships.reduce((a, b) => (b.score < a.score ? b : a));
+
+/** The teams that came out of as many tries as the rules ask for, without those that they don't allow. */
+function drawSome(draw: Draw, rng: () => number): DrawnTeam[] {
+  const attempts = Math.min(MAX_DRAW_ATTEMPTS, Math.max(1, draw.rules.drawAttempts ?? 1)),
+    tried: DrawnTeam[] = [];
+  for (let a = 0; a < attempts; a++) {
+    const drawn = drawOnce(draw, rng);
+    if (isAllowed(draw, drawn)) tried.push(drawn);
+  }
+  return tried;
+}
+
+/** Do the rules allow this team? (Kept ships can end up nearer to each other than two of a kind may be, and one that several fly for can be too small.) */
+function isAllowed({ ships, budget, rules, least, keep }: Draw, { team }: DrawnTeam): boolean {
+  if (least > 1) return teamFits(team, budget, ships, rules, least);
+  return !keep.length || teamFits(team, budget, ships, rules);
 }
 
 /** One try at a team: ships at random round those that are kept, until no other fits. */
@@ -156,7 +164,7 @@ function firstFullEnough(teams: readonly DrawnTeam[], slack: number): DrawnTeam 
 }
 
 /** The cheapest team of this many ships that the rules allow, for a budget that no other fits. (Where they leave too few kinds of ships, they repeat.) */
-function leastTeam(ships: Scored[], rules: Partial<TeamsConfig>, least: number): string[] {
+function leastTeam(ships: readonly Scored[], rules: Partial<TeamsConfig>, least: number): string[] {
   const cheap = ships.slice().sort((a, b) => a.score - b.score),
     kinds = Math.min(cheap.length, rules.allowDuplicates ? (rules.duplicateGap ?? 0) + 1 : least);
   return Array.from({ length: least }, (_, i) => cheap[i % kinds].id);
@@ -217,7 +225,7 @@ export function checkTeam(team: unknown, isShip: (id: string) => boolean, maxShi
 export function teamFits(
   team: string[],
   budget: number,
-  ships: Scored[],
+  ships: readonly Scored[],
   rules: Partial<TeamsConfig>,
   least = 1,
 ): boolean {

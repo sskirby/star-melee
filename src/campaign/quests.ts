@@ -620,31 +620,33 @@ export interface Checks {
 
 /** Are these quests that a campaign with these rules could have? May throw if they are nothing like quests. */
 export function questsFit(quests: readonly QuestState[], list: readonly CampaignQuest[], is: Checks): boolean {
-  const { count, amount, onMap, shipIds } = is;
+  return new Set(quests.map((q) => q.id)).size === quests.length && quests.every((q) => questFits(q, list, is));
+}
+/** Is this one of them, with what the step it is at asks for, and nothing else? */
+function questFits(q: QuestState, list: readonly CampaignQuest[], is: Checks): boolean {
+  const { count, amount, onMap, shipIds } = is,
+    step = list.find((one) => one.id === q.id)?.steps[q.step];
   return (
-    new Set(quests.map((q) => q.id)).size === quests.length &&
-    quests.every((q) => {
-      const step = list.find((one) => one.id === q.id)?.steps[q.step];
-      return (
-        !!step &&
-        callFits(q, list, is) &&
-        count(q.step) &&
-        onMap(q.at) &&
-        count(q.until) &&
-        (q.taken === undefined || count(q.taken)) &&
-        shipIds(q.guards ?? []) &&
-        (q.crew === undefined || (amount(q.crew) && q.crew > 0)) &&
-        !!step.fight === !!q.guards &&
-        !!step.hold === (q.held !== undefined) &&
-        (q.held === undefined || count(q.held)) &&
-        (step.track ? signalFits(q, is) : !q.signal && !q.readings && !q.tried) &&
-        (q.won === undefined ? !q.entered : count(q.won) && q.won > 0 && q.won <= (step.fight?.rounds?.length ?? 0)) &&
-        (!q.entered || shipFits(q.entered, is)) &&
-        (!q.lent || (!!step.lend && shipFits(q.lent, is) && count(q.lent.back)))
-      );
-    })
+    !!step &&
+    callFits(q, list, is) &&
+    count(q.step) &&
+    onMap(q.at) &&
+    count(q.until) &&
+    (q.taken === undefined || count(q.taken)) &&
+    shipIds(q.guards ?? []) &&
+    (q.crew === undefined || (amount(q.crew) && q.crew > 0)) &&
+    !!step.fight === !!q.guards &&
+    !!step.hold === (q.held !== undefined) &&
+    (q.held === undefined || count(q.held)) &&
+    (step.track ? signalFits(q, is) : !q.signal && !q.readings && !q.tried) &&
+    roundsFit(q, step, is) &&
+    (!q.lent || (!!step.lend && shipFits(q.lent, is) && count(q.lent.back)))
   );
 }
+/** The rounds of its fight that are won, and the ship that waits for the next. */
+const roundsFit = ({ won, entered }: QuestState, { fight }: CampaignStep, is: Checks): boolean =>
+  (won === undefined ? !entered : is.count(won) && won > 0 && won <= (fight?.rounds?.length ?? 0)) &&
+  (!entered || shipFits(entered, is));
 const signalFits = ({ signal, tried, readings }: QuestState, { onMap }: Checks): boolean =>
   onMap(signal!) &&
   tried!.every(onMap) &&

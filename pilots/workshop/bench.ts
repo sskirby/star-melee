@@ -47,6 +47,12 @@ const RIVALS_COUNT = 0.75;
 /** In fewer arenas than this two programs that do the same by luck can't be told from two that really do. */
 const ENOUGH_ARENAS = 6;
 
+/** What a pilot fought, and the number that each fight is kept under. */
+interface Fought {
+  results: Result[];
+  numbers: Map<Result, number>;
+}
+
 /** Somebody in a fight, as it is kept: a computer pilot, or a program by its hash. */
 interface Seat {
   name: string;
@@ -318,8 +324,7 @@ export class Workbench {
       arenas = Math.max(1, Math.round(wanted / foes / 2)),
       all = arenas * foes * 2 * pilots;
     if (all > MOST_AT_ONCE) throw new Wrong(`That would be ${all} fights, and ${MOST_AT_ONCE} are the most at once`);
-    const first = Math.floor((input.first_arena as number | undefined) ?? this.state.nextArena),
-      bouts: Bout[] = [];
+    const first = Math.floor((input.first_arena as number | undefined) ?? this.state.nextArena);
     if (first > this.state.nextArena)
       throw new Wrong(
         `\`first_arena\` is for arenas that were flown before, or the next new one, ${this.state.nextArena}`,
@@ -328,20 +333,10 @@ export class Workbench {
       theirs = input.enemy_ships as string[] | undefined,
       same = input.same_ship as boolean | undefined;
     const pairs = shipPairs(own, theirs, same);
+    const bouts: Bout[] = [];
     for (let foe = 1; foe <= foes; foe++)
-      for (let arena = first; arena < first + arenas; arena++) {
-        const [mine, other] = pairs[arena % pairs.length],
-          seed = FIRST_SEED + arena;
-        bouts.push({ seats: [0, foe], ship: mine, otherShip: other, seed, arena });
-        // (With ships of its choice the author's pilot keeps its ship, and only the places are swapped.)
-        bouts.push({
-          seats: [foe, 0],
-          ship: own || theirs ? other : mine,
-          otherShip: own || theirs ? mine : other,
-          seed,
-          arena,
-        });
-      }
+      for (let arena = first; arena < first + arenas; arena++)
+        bouts.push(...bothPlaces(foe, arena, pairs[arena % pairs.length], !!(own || theirs)));
     return { bouts, first };
   }
 
@@ -349,11 +344,7 @@ export class Workbench {
    * Flies the same fights with each of these pilots against the foes, and notes them down. `numbers` has the number of each.
    * One that was flown before would go the same way, so it isn't flown or counted again.
    */
-  private async flights(
-    pilots: readonly Seat[],
-    foes: readonly Seat[],
-    bouts: readonly Bout[],
-  ): Promise<{ results: Result[]; numbers: Map<Result, number> }[]> {
+  private async flights(pilots: readonly Seat[], foes: readonly Seat[], bouts: readonly Bout[]): Promise<Fought[]> {
     const { state } = this,
       before = new Map(state.fights.map((f, n) => [sameness(f.bout, f.seats, f.mine), n + 1]));
     const planned = pilots.map((pilot) => {
@@ -383,20 +374,26 @@ export class Workbench {
         );
       flown.push({ ...plan, results });
     }
-    return flown.map(({ seats, olds, results }) => {
-      const numbers = this.note(seats, results),
-        fresh = results.values();
-      return {
-        numbers,
-        results: bouts.map((bout, n) => {
-          const old = olds[n];
-          if (!old) return fresh.next().value!;
-          const again: Result = { ...bout, ...state.fights[old - 1].came, logs: [[], []] };
-          numbers.set(again, old);
-          return again;
-        }),
-      };
+    return flown.map(({ seats, olds, results }) => this.withEarlier(bouts, olds, seats, results));
+  }
+
+  /** Keeps what was flown, and puts it in its place among what had been flown before: `olds` has the number of that. */
+  private withEarlier(
+    bouts: readonly Bout[],
+    olds: readonly (number | undefined)[],
+    seats: readonly Seat[],
+    flown: Result[],
+  ): Fought {
+    const numbers = this.note(seats, flown),
+      fresh = flown.values();
+    const results = bouts.map((bout, n) => {
+      const old = olds[n];
+      if (!old) return fresh.next().value!;
+      const again: Result = { ...bout, ...this.state.fights[old - 1].came, logs: [[], []] };
+      numbers.set(again, old);
+      return again;
     });
+    return { numbers, results };
   }
 
   private note(seats: readonly Seat[], results: readonly Result[]): Map<Result, number> {
@@ -469,24 +466,12 @@ export class Workbench {
     const flown = await this.flights([a, b], foes, bouts);
     const [one, other] = flown.map((f) => byArena(f.results, 0)),
       names = [a.name, without ? `${b.name} without its ${without}` : b.name];
-    const gap = scoreOf([...one].map(([arena, share]) => other.get(arena)! - share)),
-      better = one.size >= ENOUGH_ARENAS && beyondLuck(gap);
-    const differ = flown[0].results.flatMap((r, n) => {
-      const s = flown[1].results[n],
-        [p, q] = [pointsOf(r, 0), pointsOf(s, 0)];
-      return p === q ? [] : [{ gain: q - p, r, text: `#${flown[0].numbers.get(r)!} and #${flown[1].numbers.get(s)!}` }];
-    });
-    const some = (list: typeof differ) =>
-      list.length
-        ? `${counted(list.length, 'fight')} (${list
-            .slice(0, 8)
-            .map((d) => d.text)
-            .join(', ')}${list.length > 8 ? '...' : ''})`
-        : 'no fight';
+    const gap = scoreOf([...one].map(([arena, share]) => other.get(arena)! - share));
+    const differ = differing(flown[0], flown[1]);
     return [
       `In arenas ${first} to ${bouts.at(-1)!.arena}, ${bouts.length} fights each: ${names[0]} got ${inWords(scoreOf([...one.values()]))} of the points, and ${names[1]} ${inWords(scoreOf([...other.values()]))}.`,
-      `The difference is ${gapInWords(gap)} points in a hundred for ${names[1]}. ${better ? 'That is more than luck explains.' : one.size < ENOUGH_ARENAS ? 'These are too few arenas to tell.' : 'That can be luck.'}`,
-      `${names[1]} did better in ${some(differ.filter((d) => d.gain > 0))} and worse in ${some(differ.filter((d) => d.gain < 0))}.`,
+      `The difference is ${gapInWords(gap)} points in a hundred for ${names[1]}. ${verdictOn(gap, one.size)}`,
+      `${names[1]} did better in ${countedWithNumbers(differ.filter((d) => d.gain > 0))} and worse in ${countedWithNumbers(differ.filter((d) => d.gain < 0))}.`,
       ...(differ.length
         ? [
             `Points that ${names[1]} gained or lost by your ship: ${gains(differ, (r) => shipOf(r, seatOf(r, 0)))}.`,
@@ -543,10 +528,13 @@ export class Workbench {
   private checkReport(now: Bench['checks'][number]): string {
     const { checks } = this.state,
       nameOf = (c: typeof now) => this.nameOf({ name: 'current', hash: c.hash });
-    const lines = checks.map(
-      (c, n) =>
-        `| ${n + 1} | ${nameOf(c)}${c === now ? ' (this one)' : ''} | ${c.got ? `${inWords(scoreOf(c.got.aside))} | ${inWords(scoreOf(c.got.practised))}` : 'ran for far too long |'} | ${!c.got ? '?' : c.wrong ? 'yes' : 'no'} |`,
-    );
+    const lines = checks.map((c, n) => {
+      const scores = c.got
+        ? `${inWords(scoreOf(c.got.aside))} | ${inWords(scoreOf(c.got.practised))}`
+        : 'ran for far too long |';
+      const wentWrong = !c.got ? '?' : c.wrong ? 'yes' : 'no';
+      return `| ${n + 1} | ${nameOf(c)}${c === now ? ' (this one)' : ''} | ${scores} | ${wentWrong} |`;
+    });
     const change = (from: number[], to: number[]) => {
       const gap = scoreOf(to.map((share, n) => share - from[n]));
       return `${gapInWords(gap)}${beyondLuck(gap) ? '' : ', which can be luck'}`;
@@ -654,6 +642,31 @@ export class Workbench {
   }
 }
 
+/** Whether the gap between two programs, seen in so many arenas, means anything. */
+function verdictOn(gap: ReturnType<typeof scoreOf>, arenas: number): string {
+  if (arenas < ENOUGH_ARENAS) return 'These are too few arenas to tell.';
+  return beyondLuck(gap) ? 'That is more than luck explains.' : 'That can be luck.';
+}
+
+/** The fights of two programs, in the same places, that came out otherwise: what the second gained, and their numbers. */
+function differing(one: Fought, other: Fought): { gain: number; r: Result; text: string }[] {
+  return one.results.flatMap((r, n) => {
+    const s = other.results[n],
+      [p, q] = [pointsOf(r, 0), pointsOf(s, 0)];
+    return p === q ? [] : [{ gain: q - p, r, text: `#${one.numbers.get(r)!} and #${other.numbers.get(s)!}` }];
+  });
+}
+
+/** How many these are, and the numbers of the first few. */
+function countedWithNumbers(fights: readonly { text: string }[]): string {
+  if (!fights.length) return 'no fight';
+  const first = fights
+    .slice(0, 8)
+    .map((d) => d.text)
+    .join(', ');
+  return `${counted(fights.length, 'fight')} (${first}${fights.length > 8 ? '...' : ''})`;
+}
+
 /** How fights went by something about them, in one line. */
 const tally = <T extends { points: number }>(fought: readonly T[], by: (m: T) => string): string =>
   [...Map.groupBy(fought, by)]
@@ -686,6 +699,21 @@ function shipPairs(
   if (same && theirs) throw new Wrong('Give `enemy_ships` or `same_ship`, not both');
   if (same) return (own ?? PRACTICE_SHIPS).map((s): [string, string] => [s, s]);
   return own || theirs ? crossed(own ?? PRACTICE_SHIPS, theirs ?? PRACTICE_SHIPS) : PRACTICE_PAIRS;
+}
+
+/** The two fights in one arena against a foe, one from each place. With ships of its choice the author's pilot keeps its ship, and only the places are swapped. */
+function bothPlaces(foe: number, arena: number, [mine, other]: readonly [string, string], keepsShip: boolean): Bout[] {
+  const seed = FIRST_SEED + arena;
+  return [
+    { seats: [0, foe], ship: mine, otherShip: other, seed, arena },
+    {
+      seats: [foe, 0],
+      ship: keepsShip ? other : mine,
+      otherShip: keepsShip ? mine : other,
+      seed,
+      arena,
+    },
+  ];
 }
 
 /** A check's fights against so many foes, who come after the pilot in the list: these pairs of ships in arenas from `first` on, each flown from both places. */

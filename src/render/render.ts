@@ -168,6 +168,16 @@ function pointToGoals(pointed: Pointable[], world: World, side: number): void {
   for (const g of world.gates) if (g.goal && world.sides[g.player] === side) pointed.push({ goal: g.player, thing: g });
 }
 
+/** Every power-up, those sent before others first. */
+function pointToPowerUps(pointed: Pointable[], world: World): void {
+  for (const thing of world.powerUps.toSorted((a, b) => Number(!!b.sent) - Number(!!a.sent)))
+    pointed.push({ what: thing.what, thing });
+}
+
+function pointToExits(pointed: Pointable[], world: World): void {
+  for (const g of world.gates) if (g.exit) pointed.push({ wayOut: g.player, thing: g });
+}
+
 /** How far the central body is on its way to being another, from 0 to 1. */
 function howFarChanged({ since, started }: BodyChange, seconds: number): number {
   if (seconds > 0) return clamp01(since / seconds);
@@ -503,14 +513,13 @@ export class Renderer {
 
   /** What is out of view and pointed to from the edge of the screen, and which way it is: a power-up, one that was sent before others, the transport that is furthest on its way (unless another is in view), and each ship (`player`), unless it is cloaked, or lost. */
   outOfView(world: World): (Pointed & { way: Point })[] {
-    const pointed: Pointable[] = world.powerUps
-      .toSorted((a, b) => Number(!!b.sent) - Number(!!a.sent))
-      .map((thing) => ({ what: thing.what, thing }));
+    const pointed: Pointable[] = [];
+    pointToPowerUps(pointed, world);
     this.pointToShips(pointed, world);
     this.pointToTransport(pointed, world);
     if (world.endTimer === null) this.pointToWrecks(pointed, world);
     for (const w of world.wards) pointed.push({ ward: w.spec.color, thing: w });
-    if (world.endTimer === null) for (const g of world.gates) if (g.exit) pointed.push({ wayOut: g.player, thing: g });
+    if (world.endTimer === null) pointToExits(pointed, world);
     return pointed
       .flatMap(({ thing, ...of }) => {
         const way = this.wayTo(thing);
@@ -602,14 +611,19 @@ export class Renderer {
     // The central body first: its picture is the one that matters, and a machine with few cores makes them in turn.
     this.centralBody = this.bodyView(theme.centralBody);
     this.ground.r = theme.centralBody.radius;
-    const key = JSON.stringify(theme.background);
+    this.hangSky(theme.background);
+  }
+
+  /** Show this sky in place of the one there was, unless it is the same. */
+  private hangSky(background: Theme['background']): void {
+    const key = JSON.stringify(background);
     if (key === this.themeKey) return;
     this.themeKey = key;
     if (this.sky) {
       this.bgScene.remove(this.sky.obj);
       this.sky.dispose();
     }
-    this.sky = new SkyView(this.game, theme.background, this.gl.getPixelRatio(), this.windowHeight);
+    this.sky = new SkyView(this.game, background, this.gl.getPixelRatio(), this.windowHeight);
     this.bgScene.add(this.sky.obj);
   }
 
@@ -1125,21 +1139,26 @@ export class Renderer {
   }
 
   updateParticles(dt: number): void {
-    const pos = this.pPos,
-      col = this.pCol;
     this.pool.step(dt, (d, i) => {
-      const k = d.life / d.max;
       d.x += d.vx * dt;
       d.y += d.vy * dt;
       this.ground.keepOut(d, d);
-      pos[i * 3] = d.x;
-      pos[i * 3 + 1] = d.y;
-      pos[i * 3 + 2] = 5;
-      col[i * 3] = d.r * k;
-      col[i * 3 + 1] = d.g * k;
-      col[i * 3 + 2] = d.b * k;
+      this.drawParticle(i, d);
     });
     this.pool.show(this.particles, 1, PARTICLE_REACH);
+  }
+
+  /** Particle `i` of the batch, which dims as its life runs out. */
+  private drawParticle(i: number, d: Spark): void {
+    const { pPos: pos, pCol: col } = this,
+      k = d.life / d.max,
+      o = i * 3;
+    pos[o] = d.x;
+    pos[o + 1] = d.y;
+    pos[o + 2] = 5;
+    col[o] = d.r * k;
+    col[o + 1] = d.g * k;
+    col[o + 2] = d.b * k;
   }
 
   dropEffect(fx: Effect): void {

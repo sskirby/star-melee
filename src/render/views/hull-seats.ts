@@ -37,6 +37,19 @@ interface Taken {
   r: number;
 }
 
+/** A part of the hull that one can sit on: its corners, and the matrix that puts them where they are on the body. */
+interface Part {
+  mesh: THREE.Mesh;
+  at: THREE.BufferAttribute | THREE.InterleavedBufferAttribute;
+  m: number[];
+}
+
+/** The part that is on top somewhere, and how high it is there. */
+interface Top {
+  on: THREE.Object3D;
+  z: number;
+}
+
 export class HullSeats {
   /** By the id of who sits there. */
   private readonly taken = new Map<number, Taken>();
@@ -114,22 +127,38 @@ export class HullSeats {
    */
   private seatFor(x: number, y: number, r: number): { on: THREE.Object3D; seat: THREE.Vector3 } {
     const { body } = this.model,
-      others = [...this.taken.values()];
+      parts = this.partsToSitOn();
+    const seat = this.nearestFree(parts, x, y, r),
+      under = highestRound(parts, seat, r * FEET);
+    if (!under) return { on: body, seat };
+    const deck = this.deckAt(parts, seat);
+    return deck && deck.z > under.z
+      ? { on: deck.on, seat: seat.setZ(deck.z) }
+      : { on: under.on, seat: seat.setZ(under.z) };
+  }
+
+  /** The parts that are there to be seen, as they are now. One on a spinning ring would circle the ship: parts that move are only for a hull with no others. */
+  private partsToSitOn(): Part[] {
+    const { body } = this.model;
     body.updateWorldMatrix(true, true);
     const toBody = body.matrixWorld.clone().invert();
     const shown = this.hull.filter(({ mesh }) => this.shows(mesh)),
       still = shown.filter((p) => !p.moves);
-    const seat = new THREE.Vector3(x, y, 0);
-    let on: THREE.Object3D = body,
-      top = -Infinity,
-      nearest = Infinity;
-    // (On a spinning ring it would circle the ship: it takes a part that moves only on a hull with no other.)
-    const parts = (still.length ? still : shown).map(({ mesh }) => ({
+    return (still.length ? still : shown).map(({ mesh }) => ({
       mesh,
       at: mesh.geometry.attributes.position,
       m: new THREE.Matrix4().multiplyMatrices(toBody, mesh.matrixWorld).elements,
     }));
+  }
+
+  /** The corner nearest to (x, y) where something of size `r` has room, or the nearest at all if nowhere has. Its height is left at 0. */
+  private nearestFree(parts: readonly Part[], x: number, y: number, r: number): THREE.Vector3 {
+    const others = [...this.taken.values()],
+      seat = new THREE.Vector3(x, y, 0);
+    const isTaken = (vx: number, vy: number) =>
+      others.some((o) => (o.seat.x - vx) ** 2 + (o.seat.y - vy) ** 2 < ((r + o.r) * ELBOW_ROOM) ** 2);
     const skip = Math.ceil(parts.reduce((n, { at }) => n + at.count, 0) / CORNERS);
+    let nearest = Infinity;
     for (const { at, m } of parts) {
       for (let i = 0; i < at.count; i += skip) {
         const px = at.getX(i),
@@ -139,37 +168,47 @@ export class HullSeats {
           vy = m[1] * px + m[5] * py + m[9] * pz + m[13];
         let d = (vx - x) ** 2 + (vy - y) ** 2;
         if (d >= nearest) continue;
-        if (others.some((o) => (o.seat.x - vx) ** 2 + (o.seat.y - vy) ** 2 < ((r + o.r) * ELBOW_ROOM) ** 2)) d += TAKEN; // any free place comes before these
+        if (isTaken(vx, vy)) d += TAKEN; // any free place comes before these
         if (d < nearest) {
           nearest = d;
           seat.set(vx, vy, 0);
         }
       }
     }
-    for (const { mesh, at, m } of parts) {
-      for (let i = 0; i < at.count; i++) {
-        const px = at.getX(i),
-          py = at.getY(i),
-          pz = at.getZ(i),
-          z = m[2] * px + m[6] * py + m[10] * pz + m[14];
-        if (z <= top) continue;
-        const vx = m[0] * px + m[4] * py + m[8] * pz + m[12],
-          vy = m[1] * px + m[5] * py + m[9] * pz + m[13];
-        if ((vx - seat.x) ** 2 + (vy - seat.y) ** 2 <= (r * FEET) ** 2) {
-          top = z;
-          on = mesh;
-        }
-      }
-    }
-    if (on === body) return { on, seat };
-    // The middle of a wide flat deck has no corners near it: one ray from above finds that.
+    return seat;
+  }
+
+  /** The hull straight under a seat, seen from above. The middle of a wide flat deck has no corners near it: one ray finds that. */
+  private deckAt(parts: readonly Part[], seat: THREE.Vector3): Top | null {
+    const { body } = this.model;
     const from = body.localToWorld(seat.clone().setZ(ABOVE)),
       down = new THREE.Vector3(0, 0, -1).transformDirection(body.matrixWorld);
     const [hit] = new THREE.Raycaster(from, down).intersectObjects(
-        parts.map((p) => p.mesh),
-        false,
-      ),
-      z = hit ? body.worldToLocal(hit.point.clone()).z : -Infinity;
-    return { on: z > top ? hit.object : on, seat: seat.setZ(Math.max(top, z)) };
+      parts.map((p) => p.mesh),
+      false,
+    );
+    return hit ? { on: hit.object, z: body.worldToLocal(hit.point.clone()).z } : null;
   }
+}
+
+/** The highest corner of the hull within `reach` of a seat, if there is any. */
+function highestRound(parts: readonly Part[], seat: THREE.Vector3, reach: number): Top | null {
+  let on: THREE.Object3D | null = null,
+    top = -Infinity;
+  for (const { mesh, at, m } of parts) {
+    for (let i = 0; i < at.count; i++) {
+      const px = at.getX(i),
+        py = at.getY(i),
+        pz = at.getZ(i),
+        z = m[2] * px + m[6] * py + m[10] * pz + m[14];
+      if (z <= top) continue;
+      const vx = m[0] * px + m[4] * py + m[8] * pz + m[12],
+        vy = m[1] * px + m[5] * py + m[9] * pz + m[13];
+      if ((vx - seat.x) ** 2 + (vy - seat.y) ** 2 <= reach ** 2) {
+        top = z;
+        on = mesh;
+      }
+    }
+  }
+  return on && { on, z: top };
 }

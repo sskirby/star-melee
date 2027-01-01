@@ -12,8 +12,16 @@ import {
 import { json } from '@codemirror/lang-json';
 import { bracketMatching, syntaxHighlighting } from '@codemirror/language';
 import { openSearchPanel, search, searchKeymap } from '@codemirror/search';
-import { Annotation, EditorState, StateEffect, StateField } from '@codemirror/state';
-import { Decoration, EditorView, gutter, GutterMarker, keymap, type DecorationSet } from '@codemirror/view';
+import { Annotation, EditorState, StateEffect, StateField, type Extension } from '@codemirror/state';
+import {
+  Decoration,
+  EditorView,
+  gutter,
+  GutterMarker,
+  keymap,
+  type DecorationSet,
+  type ViewUpdate,
+} from '@codemirror/view';
 import { classHighlighter } from '@lezer/highlight';
 import { diffHunks, revertHunk, type Hunk } from './linediff.ts';
 
@@ -157,6 +165,8 @@ export interface ConfigTextOptions {
   onRestore: (hunk: Hunk) => void;
 }
 
+const marksChanged = (u: ViewUpdate): boolean => u.startState.field(markedField) !== u.state.field(markedField);
+
 export class ConfigText {
   readonly view: EditorView;
   /** What the box is called for a screen reader. */
@@ -171,9 +181,6 @@ export class ConfigText {
 
   /** A text just opened: nothing to undo yet. */
   private stateOf(doc: string): EditorState {
-    const { on } = this;
-    const markAt = (view: EditorView, at: number) =>
-      view.state.field(markedField).marks.get(view.state.doc.lineAt(at).number - 1);
     return EditorState.create({
       doc,
       extensions: [
@@ -186,36 +193,47 @@ export class ConfigText {
         // (Esc closes the editor, whatever is selected, but the search first.)
         keymap.of([...searchKeymap, ...HISTORY_KEYS, ...defaultKeymap.filter((k) => k.key !== 'Escape')]),
         markedField,
-        gutter({
-          class: 'numbers',
-          lineMarker: (view, line) => new LineNumber(view.state.doc.lineAt(line.from).number, markAt(view, line.from)),
-          lineMarkerChange: (u) => u.startState.field(markedField) !== u.state.field(markedField),
-          domEventHandlers: {
-            mouseover: (view, line, e) => {
-              on.onHover((e.target as Element).closest('.cm-gutterElement') ?? undefined, markAt(view, line.from));
-              return false;
-            },
-            mouseleave: () => {
-              on.onHover(undefined);
-              return false;
-            },
-            click: (view, line, e) => {
-              const hunk = (e.target as Element).closest('.undo') && markAt(view, line.from)?.hunk;
-              if (hunk) on.onRestore(hunk);
-              return !!hunk;
-            },
-          },
-        }),
+        this.lineNumbers(),
         EditorView.darkTheme.of(true),
         EditorView.contentAttributes.of(() => ({ 'aria-label': this.label })),
-        EditorView.updateListener.of((u) => {
-          if (u.docChanged && !u.transactions.some((tr) => tr.annotation(shown))) on.onEdit(this.text);
-          if (u.startState.field(markedField) !== u.state.field(markedField)) on.onMarks();
-          if (u.docChanged || u.selectionSet || (u.focusChanged && u.view.hasFocus)) on.onCursor();
-          if (u.geometryChanged) on.onScroll();
-        }),
+        EditorView.updateListener.of((u) => this.tellWhatChanged(u)),
       ],
     });
+  }
+
+  /** The numbers of the lines, with their marks. */
+  private lineNumbers(): Extension {
+    const { on } = this;
+    const markAt = (view: EditorView, at: number) =>
+      view.state.field(markedField).marks.get(view.state.doc.lineAt(at).number - 1);
+    return gutter({
+      class: 'numbers',
+      lineMarker: (view, line) => new LineNumber(view.state.doc.lineAt(line.from).number, markAt(view, line.from)),
+      lineMarkerChange: marksChanged,
+      domEventHandlers: {
+        mouseover: (view, line, e) => {
+          on.onHover((e.target as Element).closest('.cm-gutterElement') ?? undefined, markAt(view, line.from));
+          return false;
+        },
+        mouseleave: () => {
+          on.onHover(undefined);
+          return false;
+        },
+        click: (view, line, e) => {
+          const hunk = (e.target as Element).closest('.undo') && markAt(view, line.from)?.hunk;
+          if (hunk) on.onRestore(hunk);
+          return !!hunk;
+        },
+      },
+    });
+  }
+
+  private tellWhatChanged(u: ViewUpdate): void {
+    const { on } = this;
+    if (u.docChanged && !u.transactions.some((tr) => tr.annotation(shown))) on.onEdit(this.text);
+    if (marksChanged(u)) on.onMarks();
+    if (u.docChanged || u.selectionSet || (u.focusChanged && u.view.hasFocus)) on.onCursor();
+    if (u.geometryChanged) on.onScroll();
   }
 
   get text(): string {

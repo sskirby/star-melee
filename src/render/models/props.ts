@@ -554,16 +554,7 @@ const projectiles: Record<string, ProjectileBuilder> = {
     const skin = organic('flesh', 1.2, { color: hullColor, roughness: 0.4 });
     mesh(kit.lumpy(0.75, 0.25, 77, 3), skin, [0, 0, 0], g);
     const spine = plain(new THREE.Color(hullColor).multiplyScalar(0.7), { roughness: 0.6, metalness: 0 });
-    const dirs = new THREE.IcosahedronGeometry(1, 0).attributes.position;
-    const seen = new Set();
-    for (let i = 0; i < dirs.count; i++) {
-      const d = V3(dirs.getX(i), dirs.getY(i), dirs.getZ(i)).normalize();
-      const key = d
-        .toArray()
-        .map((v) => v.toFixed(2))
-        .join();
-      if (seen.has(key)) continue;
-      seen.add(key);
+    for (const d of waysAllRound()) {
       const s = mesh(new THREE.ConeGeometry(0.1, 0.55, 6), spine, d.clone().multiplyScalar(0.85).toArray(), g);
       s.quaternion.setFromUnitVectors(V3(0, 1, 0), d);
       mesh(new THREE.SphereGeometry(0.07, 8, 6), glow(color, 1.4), d.clone().multiplyScalar(1.12).toArray(), g);
@@ -939,6 +930,21 @@ const wave3Projectiles: Record<string, ProjectileBuilder> = {
   },
 };
 Object.assign(projectiles, wave3Projectiles);
+
+/** Twelve ways out from the middle, evenly all round: to the corners of an icosahedron, each of which its shape has five times. */
+function waysAllRound(): THREE.Vector3[] {
+  const corners = new THREE.IcosahedronGeometry(1, 0).attributes.position,
+    ways = new Map<string, THREE.Vector3>();
+  for (let i = 0; i < corners.count; i++) {
+    const way = V3(corners.getX(i), corners.getY(i), corners.getZ(i)).normalize(),
+      key = way
+        .toArray()
+        .map((v) => v.toFixed(2))
+        .join();
+    if (!ways.has(key)) ways.set(key, way);
+  }
+  return [...ways.values()];
+}
 
 function finShape() {
   const s = new THREE.Shape();

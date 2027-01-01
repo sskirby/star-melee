@@ -214,6 +214,46 @@ const freeAll = (t: PlanetTextures): void => {
   t.clouds?.dispose();
 };
 
+function ringPicture({ colors, seed }: Theme['centralBody']): THREE.DataTexture {
+  const map = new THREE.DataTexture(ringPixels(colors, seed), RING_PIXELS, 1);
+  map.magFilter = map.minFilter = THREE.LinearFilter;
+  map.needsUpdate = true;
+  return map;
+}
+
+/** The rings of a planet this big. */
+function ringsRound(radius: number, uniforms: Record<string, THREE.IUniform>): THREE.Mesh {
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(radius * RING_INNER, radius * RING_OUTER, 128).rotateX(-Math.PI / 2),
+    new THREE.ShaderMaterial({
+      uniforms,
+      vertexShader: RING_VERTEX,
+      fragmentShader: RING_SURFACE,
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    }),
+  );
+  ring.renderOrder = -10; // before anything else see-through: smoke, sparks and glows keep no depth to hide the rings with
+  return ring;
+}
+
+/** The glow of the air round a planet this big. */
+function halo(radius: number, uniforms: Record<string, THREE.IUniform>): THREE.Mesh {
+  return new THREE.Mesh(
+    new THREE.SphereGeometry(radius * AIR, 64, 48),
+    new THREE.ShaderMaterial({
+      uniforms,
+      vertexShader: VERTEX,
+      fragmentShader: HALO,
+      side: THREE.BackSide,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    }),
+  );
+}
+
 export class PlanetLook {
   /** Everything there is to see. Out of sight until the first pictures arrive from the workers (a moment at most). */
   obj = new THREE.Group();
@@ -260,38 +300,10 @@ export class PlanetLook {
     this.obj.add(tilt);
 
     if (p.rings) {
-      const map = (rings.value = new THREE.DataTexture(ringPixels(p.colors, p.seed), RING_PIXELS, 1));
-      map.magFilter = map.minFilter = THREE.LinearFilter;
-      map.needsUpdate = true;
-      this.rings = map;
-      const ring = new THREE.Mesh(
-        new THREE.RingGeometry(p.radius * RING_INNER, p.radius * RING_OUTER, 128).rotateX(-Math.PI / 2),
-        new THREE.ShaderMaterial({
-          uniforms: { ...shared, rings },
-          vertexShader: RING_VERTEX,
-          fragmentShader: RING_SURFACE,
-          transparent: true,
-          depthWrite: false,
-          side: THREE.DoubleSide,
-        }),
-      );
-      ring.renderOrder = -10; // before anything else see-through: smoke, sparks and glows keep no depth to hide the rings with
-      tilt.add(ring);
+      this.rings = rings.value = ringPicture(p);
+      tilt.add(ringsRound(p.radius, { ...shared, rings }));
     }
-    this.obj.add(
-      new THREE.Mesh(
-        new THREE.SphereGeometry(p.radius * AIR, 64, 48),
-        new THREE.ShaderMaterial({
-          uniforms: { ...shared, air },
-          vertexShader: VERTEX,
-          fragmentShader: HALO,
-          side: THREE.BackSide,
-          transparent: true,
-          depthWrite: false,
-          blending: THREE.AdditiveBlending,
-        }),
-      ),
-    );
+    this.obj.add(halo(p.radius, { ...shared, air }));
 
     this.paint(p, lowPower ? FACE_SIZE.low : FACE_SIZE.high).catch((err) =>
       reportSurvived('Could not make the planet textures', err, 'picture-failed'),

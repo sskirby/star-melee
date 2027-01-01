@@ -59,6 +59,22 @@ export interface Limits {
   worker?: URL;
 }
 
+/** Looks at a thread every `every` milliseconds, one look at a time. One that has just been stopped can't say, which is no failure. */
+function keepLooking(look: () => Promise<void>, every: number, failed: (e: unknown) => void): NodeJS.Timeout {
+  let looking = false;
+  return setInterval(() => {
+    if (looking) return;
+    looking = true;
+    look()
+      .catch((e) => {
+        if ((e as NodeJS.ErrnoException).code !== 'ERR_WORKER_NOT_RUNNING') failed(e);
+      })
+      .finally(() => {
+        looking = false;
+      });
+  }, every);
+}
+
 export async function flyAll(
   entrants: Entrant[],
   bouts: readonly Bout[],
@@ -83,11 +99,10 @@ export async function flyAll(
         let at = -1,
           time = new ThinkingTime(patience, 0),
           cpu = 0,
-          looking = false,
           over = false;
         const done = (error?: unknown) => {
           over = true;
-          clearInterval(watch);
+          clearInterval(watching);
           void worker.terminate();
           if (error) reject(error as Error);
           else resolve();
@@ -108,18 +123,9 @@ export async function flyAll(
             done();
           }
         };
-        const watch = setInterval(() => {
-          if (looking) return;
-          looking = true;
-          // (A thread that has just been stopped can't say.)
-          look()
-            .catch((e) => {
-              if (!over && (e as NodeJS.ErrnoException).code !== 'ERR_WORKER_NOT_RUNNING') done(e);
-            })
-            .finally(() => {
-              looking = false;
-            });
-        }, patience / LOOKS);
+        const watching = keepLooking(look, patience / LOOKS, (e) => {
+          if (!over) done(e);
+        });
         worker.on('message', (result: Result) => {
           flown[at] = result;
           more();

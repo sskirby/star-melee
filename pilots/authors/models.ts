@@ -173,10 +173,11 @@ interface Chunk {
 /** With this among its thoughts, a Google model that has written all it can for one request says how to go on. The last one counts, and it goes back as it came. */
 const TO_GO_ON = 'gemini-continuation';
 
-/** One answer, which takes a few requests if it is longer than the model writes for one. */
-async function askOpenRouter(c: Contestant, messages: readonly unknown[], waits: readonly number[]): Promise<Answer> {
+const totalOf = (parts: readonly Part[], of: (p: Part) => number): number => parts.reduce((t, p) => t + of(p), 0);
+
+/** Asks for an answer, and for the rest of it as long as there is more to come. */
+async function askInParts(c: Contestant, messages: readonly unknown[], waits: readonly number[]): Promise<Part[]> {
   const parts = [await patiently(() => askForPart(c, messages), waits)];
-  const sum = (of: (p: Part) => number) => parts.reduce((t, p) => t + of(p), 0);
   for (let last = parts[0]; last.goOn && parts.length < mostParts(c); last = parts.at(-1)!) {
     const begun = { role: 'assistant', content: last.text, reasoning_details: [last.goOn] };
     try {
@@ -184,10 +185,17 @@ async function askOpenRouter(c: Contestant, messages: readonly unknown[], waits:
     } catch (e) {
       throw new Failed((e as Error).message, {
         charged: !(e instanceof Failed) || e.charged,
-        spent: sum((p) => p.dollars),
+        spent: totalOf(parts, (p) => p.dollars),
       });
     }
   }
+  return parts;
+}
+
+/** One answer, which takes a few requests if it is longer than the model writes for one. */
+async function askOpenRouter(c: Contestant, messages: readonly unknown[], waits: readonly number[]): Promise<Answer> {
+  const parts = await askInParts(c, messages, waits);
+  const sum = (of: (p: Part) => number) => totalOf(parts, of);
   const text = parts.map((p) => p.text).join(''),
     { cut } = parts.at(-1)!;
   // (Each part numbers its thoughts from the start.)

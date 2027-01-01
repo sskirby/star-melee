@@ -526,14 +526,9 @@ export class MapPainter {
 
   private cloudPicture(look: CloudLook, hexes: readonly Hex[], seen: readonly Hex[], seed: number): CloudPicture {
     const map: MapSize = { ...this.size, hex: 1, width: 0, top: 0 },
-      spots = seen.map((h) => placeOf(h, map)),
-      pad = CLOUD_REACH,
+      { x, y, width, height } = cloudRoom(seen.map((h) => placeOf(h, map))),
       canvas = document.createElement('canvas'),
       g = canvas.getContext('2d');
-    const x = Math.min(...spots.map((s) => s.x)) - pad,
-      y = Math.min(...spots.map((s) => s.y)) - pad;
-    const width = Math.max(...spots.map((s) => s.x)) + pad - x,
-      height = Math.max(...spots.map((s) => s.y)) + pad - y;
     canvas.width = Math.ceil(width * DOTS_IN_HEX);
     canvas.height = Math.ceil(height * DOTS_IN_HEX);
     const picture = { canvas, x, y, width: canvas.width / DOTS_IN_HEX, height: canvas.height / DOTS_IN_HEX };
@@ -843,6 +838,20 @@ export class MapPainter {
 
 /** The ship (id) of the Dominion that a number picks. */
 const dominionShip = (c: Campaign, n: number): string => c.rules.dominion[n % Math.max(1, c.rules.dominion.length)];
+
+/** The room that a cloud over these spots takes, in hexes. */
+function cloudRoom(spots: readonly { x: number; y: number }[]): {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+} {
+  const x = Math.min(...spots.map((s) => s.x)) - CLOUD_REACH,
+    y = Math.min(...spots.map((s) => s.y)) - CLOUD_REACH;
+  const width = Math.max(...spots.map((s) => s.x)) + CLOUD_REACH - x,
+    height = Math.max(...spots.map((s) => s.y)) + CLOUD_REACH - y;
+  return { x, y, width, height };
+}
 
 /** Seconds from `last` to a frame. (A frame's own time is that of its start, which can be before `last`: time never runs back.) */
 export const frameTime = (last: number, now: number): number => clamp((now - last) / 1000, 0, 0.1);

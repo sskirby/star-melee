@@ -2237,16 +2237,21 @@ export class OnlineSession {
     g.setMode('melee', { fromNet: true });
     g.setArena(msg.arena, { fromNet: true });
     this.matches = round;
-    const away = mine ? !!this.away[this.me] : g.hidden; // (what we last said of ourselves: just seated, we say it below)
-    this.me = you;
-    this.away = [view.picks[0].away === true];
-    if (you >= 0) this.away[you] = away;
+    this.moveToSeat(view, mine);
     const changed = this.takePicks(view, mine);
     this.takeTeams(view);
     this.names = seatNames(g.seating.crowd);
     if (you >= 0 && !mine) this.justSeated();
     if (changed) this.sendPick();
     g.render();
+  }
+
+  /** Sit where the host's picker puts us. `mine`: the pick of the seat we had, if we had one. */
+  private moveToSeat({ you, picks }: MeleeView, mine: PlayerPick | undefined): void {
+    const away = mine ? !!this.away[this.me] : this.game.hidden; // (what we last said of ourselves: just seated, we say it below)
+    this.me = you;
+    this.away = [picks[0].away === true];
+    if (you >= 0) this.away[you] = away;
   }
 
   /** Everyone's picks in a melee, as the host has them. `mine`: our own, if we had a seat already. Returns whether that is another now. */

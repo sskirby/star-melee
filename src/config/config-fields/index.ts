@@ -75,13 +75,8 @@ function patterns(docs: FileDocs): [string[], string][] {
 const extends_ = (segs: string[], prefix: JsonPath) =>
   segs.length > prefix.length && prefix.every((k, i) => matchesSegment(segs[i], k));
 
-/**
- * What the field at `path` is for: its own description, or the nearest one
- * above it (an item of a list, a colour in a palette). A key the descriptions
- * don't know, where its neighbours are described, is one the game ignores.
- */
-export function describeField(docs: FileDocs, path: JsonPath): { field: string; doc: string } | null {
-  const list = patterns(docs);
+/** The way to the first key along `path` that the descriptions don't know, though they know its neighbours. */
+function firstUnknown(list: [string[], string][], path: JsonPath): JsonPath | undefined {
   for (let k = 0; k < path.length; k++) {
     if (typeof path[k] !== 'string') continue;
     const parent = path.slice(0, k),
@@ -89,10 +84,21 @@ export function describeField(docs: FileDocs, path: JsonPath): { field: string; 
     if (
       list.some(([segs]) => extends_(segs, parent)) &&
       !list.some(([segs]) => matches(segs.slice(0, k + 1), here) && segs.length > k)
-    ) {
-      return { field: pathLabel(here), doc: 'Not a setting the game knows: it ignores it.' };
-    }
+    )
+      return here;
   }
+  return undefined;
+}
+
+/**
+ * What the field at `path` is for: its own description, or the nearest one
+ * above it (an item of a list, a colour in a palette). A key the descriptions
+ * don't know, where its neighbours are described, is one the game ignores.
+ */
+export function describeField(docs: FileDocs, path: JsonPath): { field: string; doc: string } | null {
+  const list = patterns(docs);
+  const unknown = firstUnknown(list, path);
+  if (unknown) return { field: pathLabel(unknown), doc: 'Not a setting the game knows: it ignores it.' };
   for (let n = path.length; n > 0; n--) {
     const at = path.slice(0, n);
     const hit = list.find(([segs]) => matches(segs, at));

@@ -4,7 +4,7 @@
 
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ComponentProps, MouseEvent, ReactNode, RefObject } from 'react';
-import { callsOf, canHelp, hasHelp, nextInReserve, type HelpKind } from '../../fight-setup/ark-help.ts';
+import { type ArkHelp, callsOf, canHelp, hasHelp, nextInReserve, type HelpKind } from '../../fight-setup/ark-help.ts';
 import { clickOf, isAgain, type Click } from '../../browser/double-clicks.ts';
 import { keyLabel } from '../../settings/key-letters.ts';
 import { hexAt, MapPainter, placeOf, type MapSize } from './campaign-map.ts';
@@ -82,7 +82,7 @@ import { factionCard, knownFactions, shipPick, type ShipPick, SIZES } from '../f
 import { listed, counted } from '../../maths/util.ts';
 import { Icon } from '../../gauntlet/ui/gauntlet-ui.tsx';
 import { sameHex, type Hex } from '../../maths/hex.ts';
-import { cardOf, lookAt, questsOf, questText, roundsOf, stepOf } from '../quests.ts';
+import { cardOf, lookAt, type QuestState, questsOf, questText, roundsOf, stepOf } from '../quests.ts';
 import { canGraft, type Improvement } from '../../fight-setup/improvements.ts';
 import { scoreText } from '../../fight-setup/teams.ts';
 import { isGuest } from '../../sim/world/seats.ts';
@@ -107,7 +107,14 @@ import {
 } from '../../ui/kit/ui-kit.tsx';
 import type { Campaign, FleetShip } from '../campaign.ts';
 import type { Game } from '../../app/main.ts';
-import type { ArkMod, CampaignStart, GauntletUpgrade, KeyCode, ShipConfig } from '../../config/types.ts';
+import type {
+  ArkMod,
+  CampaignMarket,
+  CampaignStart,
+  GauntletUpgrade,
+  KeyCode,
+  ShipConfig,
+} from '../../config/types.ts';
 import { Fleets } from '../../melee/ui/melee-ui.tsx';
 import { wardLost } from '../../sim/missions/ward.ts';
 import type { World } from '../../sim/world/world.ts';
@@ -149,23 +156,12 @@ const GiveUp = ({ g }: GameProps) => (
 /** The ways to set off, to pick one of. Those that are locked show only the outlines of their ships, and what to do to unlock them. */
 function Starts({ g }: GameProps) {
   const {
-      campaign: { from, record, difficulty },
-      config: { campaign: rules, ships },
+      campaign: { from, record },
+      config: { campaign: rules },
     } = g,
     all = startsOf(rules),
     backed = all.filter((s) => s.patron),
     shown = useRef(from.id);
-  const pictures = (className: string, size: string) =>
-    from.ships.slice(0, 4).map((id, i) => {
-      const ship = g.shipById(id);
-      return (
-        ship && (
-          <span key={i} data-tip-ship={id} className={cx('flex-none cursor-help', className)}>
-            <ShipPicture g={g} s={ship} className={size} />
-          </span>
-        )
-      );
-    });
   // What is said about the one just picked may be longer, and would then cover the bottom of its card.
   useLayoutEffect(() => {
     if (shown.current !== from.id) document.getElementById(`start-${from.id}`)?.scrollIntoView({ block: 'nearest' });
@@ -203,45 +199,74 @@ function Starts({ g }: GameProps) {
           </ul>
         </>
       )}
-      {/* In view all the time, also while the list above it scrolls under it. */}
-      <div
-        id="campaign-start"
-        className="sticky -bottom-3.5 flex items-center gap-4 rounded-md border border-line bg-panel px-3 py-2.5 phone:-bottom-2 phone:gap-2.5 phone:py-1.5"
-      >
-        {pictures('phone:[display:none] max-[900px]:[display:none]', 'block size-16')}
-        <div className="flex min-w-0 flex-1 flex-col gap-1 phone:gap-0 phone:text-xs">
-          <span className="flex items-center gap-2">
-            <b className="text-gold">{from.name}</b>
-            {/* (A phone or a small window has no room for them on the left.) */}
-            {pictures('-my-1 [display:none] phone:block max-[900px]:block', 'block size-6')}
-          </span>
-          <span>{from.description}</span>
-          <span className="opacity-75">{startText(rules, ships, from)}</span>
-        </div>
-        <div
-          id="campaign-difficulty"
-          className="flex w-50 flex-none flex-col gap-1 self-start text-center phone:w-auto phone:gap-0.5"
-        >
-          <SwitchRow label="Difficulty" className="flex-col gap-1! phone:[&>span]:[display:none]">
-            {SKILLS.map((skill) => (
-              <SwitchButton
-                key={skill}
-                className="px-2.5 phone:px-1.5"
-                pressed={skill === difficulty}
-                onClick={() => g.campaign.pickDifficulty(skill)}
-              >
-                {SKILL_NAMES[skill]}
-              </SwitchButton>
-            ))}
-          </SwitchRow>
-          {/* (Always as high, so that the buttons stay where they are.) */}
-          <span className="min-h-[2lh] text-xs opacity-75 phone:min-h-[1lh] phone:text-2xs">
-            <span className="phone:[display:none]">{difficultyText(rules, difficulty)} </span>
-            {fewestTurnsText(record, from.id, difficulty)}
-          </span>
-        </div>
-      </div>
+      <PickedStart g={g} />
     </>
+  );
+}
+
+/** The first ships of the start that is picked. */
+const StartShips = ({ g, className, size }: GameProps & { className: string; size: string }) =>
+  g.campaign.from.ships.slice(0, 4).map((id, i) => {
+    const ship = g.shipById(id);
+    return (
+      ship && (
+        <span key={i} data-tip-ship={id} className={cx('flex-none cursor-help', className)}>
+          <ShipPicture g={g} s={ship} className={size} />
+        </span>
+      )
+    );
+  });
+
+/** What is picked, and how hard it is to be. In view all the time, also while the list above it scrolls under it. */
+function PickedStart({ g }: GameProps) {
+  const { from } = g.campaign,
+    { campaign: rules, ships } = g.config;
+  return (
+    <div
+      id="campaign-start"
+      className="sticky -bottom-3.5 flex items-center gap-4 rounded-md border border-line bg-panel px-3 py-2.5 phone:-bottom-2 phone:gap-2.5 phone:py-1.5"
+    >
+      <StartShips g={g} className="phone:[display:none] max-[900px]:[display:none]" size="block size-16" />
+      <div className="flex min-w-0 flex-1 flex-col gap-1 phone:gap-0 phone:text-xs">
+        <span className="flex items-center gap-2">
+          <b className="text-gold">{from.name}</b>
+          {/* (A phone or a small window has no room for them on the left.) */}
+          <StartShips g={g} className="-my-1 [display:none] phone:block max-[900px]:block" size="block size-6" />
+        </span>
+        <span>{from.description}</span>
+        <span className="opacity-75">{startText(rules, ships, from)}</span>
+      </div>
+      <DifficultySwitch g={g} />
+    </div>
+  );
+}
+
+function DifficultySwitch({ g }: GameProps) {
+  const { from, record, difficulty } = g.campaign,
+    { campaign: rules } = g.config;
+  return (
+    <div
+      id="campaign-difficulty"
+      className="flex w-50 flex-none flex-col gap-1 self-start text-center phone:w-auto phone:gap-0.5"
+    >
+      <SwitchRow label="Difficulty" className="flex-col gap-1! phone:[&>span]:[display:none]">
+        {SKILLS.map((skill) => (
+          <SwitchButton
+            key={skill}
+            className="px-2.5 phone:px-1.5"
+            pressed={skill === difficulty}
+            onClick={() => g.campaign.pickDifficulty(skill)}
+          >
+            {SKILL_NAMES[skill]}
+          </SwitchButton>
+        ))}
+      </SwitchRow>
+      {/* (Always as high, so that the buttons stay where they are.) */}
+      <span className="min-h-[2lh] text-xs opacity-75 phone:min-h-[1lh] phone:text-2xs">
+        <span className="phone:[display:none]">{difficultyText(rules, difficulty)} </span>
+        {fewestTurnsText(record, from.id, difficulty)}
+      </span>
+    </div>
   );
 }
 
@@ -466,6 +491,12 @@ const news = (g: Game): string =>
     .join(' ');
 
 type List = NonNullable<Game['campaign']['list']> | 'improvements' | 'probe';
+/** What is open in the map's panel. Null if it shows a hex. */
+function openList({ campaign: { list, improving, probing } }: Game): List | null {
+  if (list) return list;
+  if (improving !== null) return 'improvements';
+  return probing ? 'probe' : null;
+}
 /** The buttons of the map's panel that open its lists. */
 const OPENERS: Record<List, string> = {
   ships: 'map-build',
@@ -489,8 +520,7 @@ const OPENERS: Record<List, string> = {
  */
 function usePanel(g: Game) {
   const panel = useRef<HTMLDivElement>(null),
-    list: List | null =
-      g.campaign.list ?? (g.campaign.improving !== null ? 'improvements' : g.campaign.probing ? 'probe' : null),
+    list = openList(g),
     was = useRef(list),
     forProbe = useRef<number>(null);
   const had = panel.current?.contains(document.activeElement) ? document.activeElement : null; // (before this is drawn)
@@ -548,31 +578,26 @@ function CampaignScreen({ g }: GameProps) {
             id="map-panel"
             className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-3 phone:gap-2 phone:px-3 phone:py-2"
           >
-            {g.campaign.list === 'ships' ? (
-              <BuildList g={g} c={c} />
-            ) : g.campaign.list === 'ark' ? (
-              <ArkList g={g} c={c} />
-            ) : g.campaign.list === 'ace' && c.newAce ? (
-              <AcePanel g={g} c={c} />
-            ) : g.campaign.list === 'pick' && shipPick(c) ? (
-              <PickPanel g={g} c={c} />
-            ) : g.campaign.list === 'market' && marketOf(c) ? (
-              <MarketPanel g={g} c={c} />
-            ) : g.campaign.list === 'rival' && shipTrade(c) ? (
-              <TradePanel g={g} c={c} />
-            ) : g.campaign.improving !== null && c.choices.length > 0 ? (
-              <ImproveList g={g} c={c} />
-            ) : g.campaign.probing ? (
-              <ProbePanel g={g} c={c} />
-            ) : (
-              <HexPanel g={g} c={c} />
-            )}
+            <PanelContent g={g} c={c} />
           </div>
           <EndTurn g={g} c={c} />
         </aside>
       </div>
     </div>
   );
+}
+
+/** The list that is open in the map's panel, as long as there is something in it, or else the hex under the cursor. */
+function PanelContent({ g, c }: MapProps) {
+  const { list, improving, probing } = g.campaign;
+  if (list === 'ships') return <BuildList g={g} c={c} />;
+  if (list === 'ark') return <ArkList g={g} c={c} />;
+  if (list === 'ace' && c.newAce) return <AcePanel g={g} c={c} />;
+  if (list === 'pick' && shipPick(c)) return <PickPanel g={g} c={c} />;
+  if (list === 'market' && marketOf(c)) return <MarketPanel g={g} c={c} />;
+  if (list === 'rival' && shipTrade(c)) return <TradePanel g={g} c={c} />;
+  if (improving !== null && c.choices.length > 0) return <ImproveList g={g} c={c} />;
+  return probing ? <ProbePanel g={g} c={c} /> : <HexPanel g={g} c={c} />;
 }
 
 const Amount = ({
@@ -814,28 +839,50 @@ function ShipsThere({ g, c, ships, atOnce }: MapProps & Pick<HexInfo, 'ships' | 
 /** What is known of the hex under the cursor, what can be done, and the fleet. */
 function HexPanel({ g, c }: MapProps) {
   const { title, text, facts, ships, atOnce } = hexInfo(c, g.campaign.cursor, (id) => g.shipById(id)),
-    actions = actionsAt(c, g.campaign.cursor),
     why = whyNot(c, g.campaign.cursor),
-    said = news(g),
-    pick = shipPick(c);
+    said = news(g);
   return (
     <>
       <div id="hex-info">
         <h2 className="m-0 text-xl phone:text-md">{title}</h2>
         <p className="m-0 mt-0.5">{text}</p>
-        {facts.length > 0 && (
-          <dl className="m-0 mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm phone:mt-1 phone:text-2xs">
-            {facts.map(([what, is], i) => (
-              <div key={i} className="contents">
-                <dt className="opacity-70">{what}</dt>
-                <dd className="m-0">{is}</dd>
-              </div>
-            ))}
-          </dl>
-        )}
+        {facts.length > 0 && <HexFacts facts={facts} />}
         {ships.length > 0 && <ShipsThere g={g} c={c} ships={ships} atOnce={atOnce} />}
       </div>
       {why && <Hint className="text-sm phone:text-2xs">{why}</Hint>}
+      <PendingChoices g={g} c={c} />
+      <MapActions g={g} c={c} />
+      {said && (
+        <p id="map-news" className="m-0 text-gold">
+          {said}
+        </p>
+      )}
+      <QuestList g={g} c={c} />
+      <TrustList c={c} />
+      <FleetList g={g} c={c} />
+      <WhoFlies g={g} />
+      {!g.touchUi && <Hint className="text-xs">{mapKeys(g).map(keyLabel).join(' ')} move over the map.</Hint>}
+    </>
+  );
+}
+
+const HexFacts = ({ facts }: Pick<HexInfo, 'facts'>) => (
+  <dl className="m-0 mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm phone:mt-1 phone:text-2xs">
+    {facts.map(([what, is], i) => (
+      <div key={i} className="contents">
+        <dt className="opacity-70">{what}</dt>
+        <dd className="m-0">{is}</dd>
+      </div>
+    ))}
+  </dl>
+);
+
+/** What waits for the player to choose something, each behind a golden button. */
+function PendingChoices({ g, c }: MapProps) {
+  const pick = shipPick(c),
+    { battle } = c.state;
+  return (
+    <>
       {c.newAce && (
         <Button id="map-ace" className="self-start border-gold! text-gold" onClick={() => g.campaign.showList('ace')}>
           Choose a perk for {c.newAce.ship.name}
@@ -846,12 +893,12 @@ function HexPanel({ g, c }: MapProps) {
           Choose a ship from {inSentence(pick.faction.name)}
         </Button>
       )}
-      {modChoices(c).length > 0 && !c.state.battle && (
+      {modChoices(c).length > 0 && !battle && (
         <Button id="map-mod" className="self-start border-gold! text-gold" onClick={() => g.campaign.showList('ark')}>
           Pick a mod for the ark
         </Button>
       )}
-      {c.choices.length > 0 && !c.state.battle && (
+      {c.choices.length > 0 && !battle && (
         <Button
           id="map-improve"
           className="self-start border-gold! text-gold"
@@ -860,69 +907,71 @@ function HexPanel({ g, c }: MapProps) {
           Choose an improvement
         </Button>
       )}
-      <div className="flex flex-wrap gap-2 phone:gap-1.5">
-        {actions.map((a, i) => (
-          <ActionButton key={a.id} g={g} a={a} first={!i} />
-        ))}
-        {c.canProbe && (
-          <Button
-            id="map-aim"
-            title="A probe flies straight and uncovers every hex it crosses"
-            onClick={() => g.campaign.aimProbe(true)}
-          >
-            Send a probe <small>({c.probes.left} left)</small>
-          </Button>
-        )}
-        {!c.state.battle && (
-          <Button id="map-build" onClick={() => g.campaign.showList('ships')}>
-            Build ships
-          </Button>
-        )}
-        {!c.state.battle && c.rules.arkMods.list.length > 0 && (
-          <Button id="map-ark" onClick={() => g.campaign.showList('ark')}>
-            Improve the ark
-          </Button>
-        )}
-      </div>
-      {said && (
-        <p id="map-news" className="m-0 text-gold">
-          {said}
-        </p>
-      )}
-      <QuestList g={g} c={c} />
-      <TrustList c={c} />
-      <FleetList g={g} c={c} />
-      <SwitchRow id="who-flies" label="Battles">
-        {/* (Two need a keyboard.) */}
-        <SwitchButton
-          className="px-2 phone:px-1"
-          pressed={!g.campaign.crewFlies && !g.campaign.twoFly}
-          onClick={() => g.campaign.setWhoFlies('one')}
-        >
-          {g.touchOnly ? 'You fly' : 'One flies'}
-        </SwitchButton>
-        {!g.touchOnly && (
-          <SwitchButton
-            className="px-2 phone:px-1"
-            pressed={g.campaign.twoFly}
-            title="A second player at this keyboard flies along"
-            onClick={() => g.campaign.setWhoFlies('two')}
-          >
-            Two fly
-          </SwitchButton>
-        )}
-        <SwitchButton
-          className="px-2 phone:px-1"
-          pressed={g.campaign.crewFlies}
-          onClick={() => g.campaign.setWhoFlies('crew')}
-        >
-          {g.touchOnly ? 'Your crew flies' : 'Crew flies'}
-        </SwitchButton>
-      </SwitchRow>
-      {!g.touchUi && <Hint className="text-xs">{mapKeys(g).map(keyLabel).join(' ')} move over the map.</Hint>}
     </>
   );
 }
+
+/** What can be done at the hex, and what the ark can do anywhere. */
+function MapActions({ g, c }: MapProps) {
+  const { battle } = c.state;
+  return (
+    <div className="flex flex-wrap gap-2 phone:gap-1.5">
+      {actionsAt(c, g.campaign.cursor).map((a, i) => (
+        <ActionButton key={a.id} g={g} a={a} first={!i} />
+      ))}
+      {c.canProbe && (
+        <Button
+          id="map-aim"
+          title="A probe flies straight and uncovers every hex it crosses"
+          onClick={() => g.campaign.aimProbe(true)}
+        >
+          Send a probe <small>({c.probes.left} left)</small>
+        </Button>
+      )}
+      {!battle && (
+        <Button id="map-build" onClick={() => g.campaign.showList('ships')}>
+          Build ships
+        </Button>
+      )}
+      {!battle && c.rules.arkMods.list.length > 0 && (
+        <Button id="map-ark" onClick={() => g.campaign.showList('ark')}>
+          Improve the ark
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/** Who flies the battles to come: one player, two at this keyboard, or the ark's crew. */
+const WhoFlies = ({ g }: GameProps) => (
+  <SwitchRow id="who-flies" label="Battles">
+    {/* (Two need a keyboard.) */}
+    <SwitchButton
+      className="px-2 phone:px-1"
+      pressed={!g.campaign.crewFlies && !g.campaign.twoFly}
+      onClick={() => g.campaign.setWhoFlies('one')}
+    >
+      {g.touchOnly ? 'You fly' : 'One flies'}
+    </SwitchButton>
+    {!g.touchOnly && (
+      <SwitchButton
+        className="px-2 phone:px-1"
+        pressed={g.campaign.twoFly}
+        title="A second player at this keyboard flies along"
+        onClick={() => g.campaign.setWhoFlies('two')}
+      >
+        Two fly
+      </SwitchButton>
+    )}
+    <SwitchButton
+      className="px-2 phone:px-1"
+      pressed={g.campaign.crewFlies}
+      onClick={() => g.campaign.setWhoFlies('crew')}
+    >
+      {g.touchOnly ? 'Your crew flies' : 'Crew flies'}
+    </SwitchButton>
+  </SwitchRow>
+);
 
 /** The player picks a way for a probe on the map. */
 function ProbePanel({ g, c }: MapProps) {
@@ -957,49 +1006,55 @@ function ProbePanel({ g, c }: MapProps) {
 
 /** The quests that the player has taken on: what is next, and how long there is for it. Pressing one shows where on the map. */
 function QuestList({ g, c }: MapProps) {
-  const quests = questsOf(c),
-    { turn } = c.state;
+  const quests = questsOf(c);
   if (!quests.length) return null;
   return (
     <section id="quests" className="flex flex-col gap-1.5">
       <ListHeading>
         Your quests, {quests.length} of {c.rules.quests.carried}
       </ListHeading>
-      {quests.map((q) => {
-        const left = (q.lent?.back ?? q.held ?? q.until) - turn,
-          lent = q.lent && g.shipById(q.lent.id)!.name,
-          rounds = roundsOf(c, q);
-        return (
-          <Button
-            key={q.id}
-            type="button"
-            title="Show it on the map"
-            onClick={() => g.campaign.pointAt(lookAt(c, q))}
-            className="rounded-md border border-line bg-field px-2.5 py-1.5 text-left hover:border-card-hover phone:py-1"
-          >
-            <span className="flex items-baseline justify-between gap-2">
-              <b>{cardOf(c, q.id).name}</b>
-              <span
-                className={cx(
-                  'text-xs whitespace-nowrap phone:text-2xs',
-                  !lent && q.held === undefined && left < 2 ? 'text-error' : 'text-gold',
-                )}
-              >
-                {lent ? `Back in ${turnsText(left)}` : left > 0 ? `${turnsText(left)} left` : 'Last turn'}
-              </span>
-            </span>
-            <Detail>{lent ? `The ${lent} is away.` : questText(c, q, stepOf(c, q).text)}</Detail>
-            {q.signal && <Detail>{signalText(c, q)}</Detail>}
-            {!!q.won && (
-              <Detail>{`Round ${q.won + 1} of ${rounds} is next${q.entered ? `, for ${enteredText(c, q.entered)}` : ''}.`}</Detail>
-            )}
-            {cardOf(c, q.id).odd && <Detail>{oddText(c)}</Detail>}
-          </Button>
-        );
-      })}
+      {quests.map((q) => (
+        <QuestCard key={q.id} g={g} c={c} q={q} />
+      ))}
     </section>
   );
 }
+
+function QuestCard({ g, c, q }: MapProps & { q: QuestState }) {
+  const left = (q.lent?.back ?? q.held ?? q.until) - c.state.turn,
+    lent = q.lent && g.shipById(q.lent.id)!.name,
+    isUrgent = !lent && q.held === undefined && left < 2,
+    { name, odd } = cardOf(c, q.id);
+  return (
+    <Button
+      type="button"
+      title="Show it on the map"
+      onClick={() => g.campaign.pointAt(lookAt(c, q))}
+      className="rounded-md border border-line bg-field px-2.5 py-1.5 text-left hover:border-card-hover phone:py-1"
+    >
+      <span className="flex items-baseline justify-between gap-2">
+        <b>{name}</b>
+        <span className={cx('text-xs whitespace-nowrap phone:text-2xs', isUrgent ? 'text-error' : 'text-gold')}>
+          {questTime(left, !!lent)}
+        </span>
+      </span>
+      <Detail>{lent ? `The ${lent} is away.` : questText(c, q, stepOf(c, q).text)}</Detail>
+      {q.signal && <Detail>{signalText(c, q)}</Detail>}
+      {!!q.won && <Detail>{roundText(c, q, q.won)}</Detail>}
+      {odd && <Detail>{oddText(c)}</Detail>}
+    </Button>
+  );
+}
+
+/** How many turns are left for a quest, or until the ship that it has comes back. */
+function questTime(left: number, isLent: boolean): string {
+  if (isLent) return `Back in ${turnsText(left)}`;
+  return left > 0 ? `${turnsText(left)} left` : 'Last turn';
+}
+
+/** Which round of a quest's fight is next, once so many are `won`. */
+const roundText = (c: Campaign, q: QuestState, won: number): string =>
+  `Round ${won + 1} of ${roundsOf(c, q)} is next${q.entered ? `, for ${enteredText(c, q.entered)}` : ''}.`;
 
 /** The small buttons of the fleet. */
 const SMALL = 'px-1.5 py-0.5 text-xs whitespace-nowrap phone:text-2xs';
@@ -1122,51 +1177,15 @@ function FleetCard({
   /** Its place in the fleet. */
   at: number;
 }) {
-  const { blue: colors } = g.config.game.render.teamColors; // (as in the battle)
   const s = c.builtAs(f),
-    short = c.shortOf(f),
     perks = c.perksOf(f),
-    wins = c.winsForAce,
-    rank = f.name ? c.nextRank(f) : undefined,
-    kind = g.shipById(f.id)!.name;
-  const called = dockName(c, f);
+    kind = g.shipById(f.id)!.name,
+    pilotColor = g.campaign.twoFly && at < 2 ? pilotColors(g)[at] : undefined;
   return (
     <Card data-tip-ship={s.id} data-tip-own={c.state.fleet.indexOf(f)} className="flex items-center gap-2 px-2! py-1!">
       <span className="relative flex-none">
         <ShipPicture g={g} s={g.shipById(f.id)!} className="block size-9 phone:size-7" />
-        {!f.name && !!f.wins && (
-          <span
-            className="absolute inset-x-0 -bottom-0.5 text-center text-2xs leading-none tracking-tighter whitespace-nowrap text-gold"
-            title={`${f.wins} of ${wins} wins: then it is an ace`}
-          >
-            <span className="sr-only">
-              {f.wins} of {wins} wins{' '}
-            </span>
-            <span aria-hidden="true">
-              {wins > MOST_STARS ? (
-                `${f.wins}/${wins}`
-              ) : (
-                <>
-                  {'★'.repeat(f.wins)}
-                  <span className="opacity-35">{'★'.repeat(Math.max(0, wins - f.wins))}</span>
-                </>
-              )}
-            </span>
-          </span>
-        )}
-        {rank && (
-          <span
-            className="absolute inset-x-0 -bottom-0.5 text-center text-2xs leading-none tracking-tighter whitespace-nowrap text-gold"
-            title={`${f.wins ?? 0} of ${rank} wins: then it gets another perk`}
-          >
-            <span className="sr-only">
-              {f.wins ?? 0} of {rank} wins{' '}
-            </span>
-            <span aria-hidden="true">
-              {f.wins ?? 0}/{rank}
-            </span>
-          </span>
-        )}
+        <WinMark c={c} f={f} />
       </span>
       <div className="min-w-0 flex-1">
         <div className="truncate font-semibold">
@@ -1185,8 +1204,8 @@ function FleetCard({
           </span>
           {f.crew} / {s.crew}{' '}
           <span
-            className={g.campaign.twoFly && at < 2 ? 'font-semibold' : 'opacity-60'}
-            style={g.campaign.twoFly && at < 2 ? { color: colors[at] } : undefined}
+            className={pilotColor ? 'font-semibold' : 'opacity-60'}
+            style={pilotColor ? { color: pilotColor } : undefined}
           >
             {role}
           </span>
@@ -1198,48 +1217,90 @@ function FleetCard({
         )}
       </div>
       <span data-no-tip className="flex flex-none gap-1">
-        {!c.state.battle && (
-          <CrewButton
-            need={short}
-            has={c.state.crew}
-            title={`Send up to ${short} people from the ark`}
-            aria-label={short ? `Crew +${Math.min(short, c.state.crew)}, ${called}` : `Full, ${called}`}
-            onClick={() => g.campaign.onFleet((x) => x.fill(f))}
-          />
-        )}
-        {g.campaign.twoFly &&
-          !c.state.battle &&
-          c.state.fleet.length > 1 &&
-          ([0, 1] as const).map((p) => (
-            <Button
-              key={p}
-              className={cx(
-                SMALL,
-                'font-bold text-(--pc) aria-pressed:border-(--pc) aria-pressed:bg-(--pc) aria-pressed:text-black',
-              )}
-              style={playerColor(colors[p])}
-              aria-pressed={at === p}
-              aria-label={`Player ${p + 1} flies the ${called}`}
-              title={`Player ${p + 1} flies this one`}
-              onClick={() => g.campaign.onFleet((x) => x.assign(f, p))}
-            >
-              P{p + 1}
-            </Button>
-          ))}
-        {!g.campaign.twoFly && at > 0 && !c.state.battle && (
-          <Button
-            className={SMALL}
-            title="Put this ship first: the one you fly"
-            aria-label={`Lead with the ${called}`}
-            onClick={() => g.campaign.onFleet((x) => x.lead(f))}
-          >
-            Lead
-          </Button>
-        )}
+        {!c.state.battle && <FleetButtons g={g} c={c} f={f} at={at} />}
       </span>
     </Card>
   );
 }
+
+/** The colours of two players who fly along, as in the battle. */
+const pilotColors = (g: Game) => g.config.game.render.teamColors.blue;
+
+/** Over the picture of a ship of the fleet: how many wins it has of those it takes to be an ace, or an ace to get another perk. */
+function WinMark({ c, f }: { c: Campaign; f: FleetShip }) {
+  const { wins = 0, name } = f,
+    needed = name ? c.nextRank(f) : c.winsForAce;
+  if (!needed || !(name || wins)) return null;
+  return (
+    <span
+      className="absolute inset-x-0 -bottom-0.5 text-center text-2xs leading-none tracking-tighter whitespace-nowrap text-gold"
+      title={`${wins} of ${needed} wins: then it ${name ? 'gets another perk' : 'is an ace'}`}
+    >
+      <span className="sr-only">
+        {wins} of {needed} wins{' '}
+      </span>
+      <span aria-hidden="true">
+        {name || needed > MOST_STARS ? `${wins}/${needed}` : <WinStars wins={wins} of={needed} />}
+      </span>
+    </span>
+  );
+}
+
+const WinStars = ({ wins, of }: { wins: number; of: number }) => (
+  <>
+    {'★'.repeat(wins)}
+    <span className="opacity-35">{'★'.repeat(Math.max(0, of - wins))}</span>
+  </>
+);
+
+/** What can be done with a ship of the fleet between battles: fill it up, and say who flies it. */
+function FleetButtons({ g, c, f, at }: MapProps & { f: FleetShip; at: number }) {
+  const { twoFly } = g.campaign,
+    { crew, fleet } = c.state,
+    short = c.shortOf(f),
+    called = dockName(c, f);
+  return (
+    <>
+      <CrewButton
+        need={short}
+        has={crew}
+        title={`Send up to ${short} people from the ark`}
+        aria-label={short ? `Crew +${Math.min(short, crew)}, ${called}` : `Full, ${called}`}
+        onClick={() => g.campaign.onFleet((x) => x.fill(f))}
+      />
+      {twoFly &&
+        fleet.length > 1 &&
+        ([0, 1] as const).map((p) => <PilotButton key={p} g={g} c={c} f={f} at={at} p={p} />)}
+      {!twoFly && at > 0 && (
+        <Button
+          className={SMALL}
+          title="Put this ship first: the one you fly"
+          aria-label={`Lead with the ${called}`}
+          onClick={() => g.campaign.onFleet((x) => x.lead(f))}
+        >
+          Lead
+        </Button>
+      )}
+    </>
+  );
+}
+
+/** Player p, of two, flies this ship. */
+const PilotButton = ({ g, c, f, at, p }: MapProps & { f: FleetShip; at: number; p: 0 | 1 }) => (
+  <Button
+    className={cx(
+      SMALL,
+      'font-bold text-(--pc) aria-pressed:border-(--pc) aria-pressed:bg-(--pc) aria-pressed:text-black',
+    )}
+    style={playerColor(pilotColors(g)[p])}
+    aria-pressed={at === p}
+    aria-label={`Player ${p + 1} flies the ${dockName(c, f)}`}
+    title={`Player ${p + 1} flies this one`}
+    onClick={() => g.campaign.onFleet((x) => x.assign(f, p))}
+  >
+    P{p + 1}
+  </Button>
+);
 
 /** How many docks are free (which the row of docks shows too), or that an ace who waited has the ship just built, in no more lines than that. */
 const buildText = (g: Game, { ark: { docks }, state: { fleet, metal, crew } }: Campaign) => {
@@ -1280,16 +1341,9 @@ function flashDock(dock: Element, delay: number): void {
   );
 }
 
-/** The ark's docks with the ships in them, over the list of ships to build. One just built flies there from its row of the list. */
-function Docks({ g, c }: MapProps) {
-  const { fleet } = c.state,
-    list = useRef<HTMLUListElement>(null),
-    had = useRef(fleet.length),
-    last = fleet.at(-1),
-    slots = Math.max(c.ark.docks, fleet.length),
-    sticky = slots <= MOST_IN_SIGHT;
+/** While the docks are `sticky`, a button under them that Tab goes back to comes out from there. */
+function useRoomUnderDocks(list: RefObject<HTMLUListElement | null>, sticky: boolean): void {
   useLayoutEffect(() => {
-    // A button that Tab goes back to comes out from under them.
     if (!sticky) return;
     const docks = list.current!,
       panel = docks.closest<HTMLElement>('#map-panel')!;
@@ -1302,6 +1356,11 @@ function Docks({ g, c }: MapProps) {
       panel.style.scrollPaddingTop = '';
     };
   }, [sticky]);
+}
+
+/** A ship that has just been built flies to its dock. */
+function useArrivals(list: RefObject<HTMLUListElement | null>, fleet: readonly FleetShip[]): void {
+  const had = useRef(fleet.length);
   useLayoutEffect(() => {
     const built = fleet.length > had.current;
     had.current = fleet.length;
@@ -1310,11 +1369,21 @@ function Docks({ g, c }: MapProps) {
     if (!built || !dock || !ship) return;
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const from = document
-      .querySelector(`[data-builds="${CSS.escape(last!.id)}"]`)
+      .querySelector(`[data-builds="${CSS.escape(fleet.at(-1)!.id)}"]`)
       ?.firstElementChild?.getBoundingClientRect();
     if (from && !still && ship.tagName === 'IMG' /* drawn by now */) flyIn(ship, from);
     flashDock(dock, still ? 0 : DOCKING_MS);
   }, [fleet.length]);
+}
+
+/** The ark's docks with the ships in them, over the list of ships to build. One just built flies there from its row of the list. */
+function Docks({ g, c }: MapProps) {
+  const { fleet } = c.state,
+    list = useRef<HTMLUListElement>(null),
+    slots = Math.max(c.ark.docks, fleet.length),
+    sticky = slots <= MOST_IN_SIGHT;
+  useRoomUnderDocks(list, sticky);
+  useArrivals(list, fleet);
   return (
     <ul
       ref={list}
@@ -1345,16 +1414,10 @@ function Docks({ g, c }: MapProps) {
 
 /** The ships the ark has blueprints of, and what each takes. */
 function BuildList({ g, c }: MapProps) {
-  const { blueprints, metal, crew } = c.state;
-  const ships = blueprints
+  const ships = c.state.blueprints
     .flatMap((id) => g.shipById(id) ?? [])
     .sort((a, b) => c.costOf(a.id).metal - c.costOf(b.id).metal || a.score - b.score);
   const scans = Object.keys(c.state.scans ?? {}).flatMap((id) => g.shipById(id) ?? []);
-  const cost = (n: number, have: number, what: string): ReactNode => (
-    <span className={cx(n > have && 'text-error')}>
-      {n} {what}
-    </span>
-  );
   return (
     <>
       <div className="flex items-center justify-between gap-2">
@@ -1367,81 +1430,91 @@ function BuildList({ g, c }: MapProps) {
       <p className="m-0 min-h-[2.8em] text-sm opacity-75 phone:text-2xs">{buildText(g, c)}</p>
       <Docks g={g} c={c} />
       <CardList className="m-0 flex-none list-none overflow-visible p-0">
-        {ships.map((s) => {
-          const need = c.costOf(s.id),
-            { aboard } = c.crewFor(s.id),
-            all = c.builtOf(s.id).crew;
-          return (
-            <Card
-              key={s.id}
-              data-builds={s.id}
-              data-tip-ship={s.id}
-              data-tip-own=""
-              className="flex items-center gap-2 px-2! py-1!"
-            >
-              <ShipPicture g={g} s={s} className="size-11 phone:size-8" />
-              <div className="min-w-0 flex-1">
-                <div className="font-semibold">
-                  {s.name} <Badge title="Balance score">{scoreText(s.score)}</Badge> <Improvements c={c} id={s.id} />
-                </div>
-                <Detail>
-                  <span
-                    data-longest={`${need.metal} metal, ${all} of ${all} crew`}
-                    className="grid *:[grid-area:1/1] before:invisible before:[grid-area:1/1] before:content-[attr(data-longest)]"
-                  >
-                    <span>
-                      {cost(need.metal, metal, 'metal')},{' '}
-                      {aboard > 0 && aboard < all ? (
-                        <span
-                          className="text-gold"
-                          title="It takes everyone the ark has left, and flies without a full crew until you send more"
-                        >
-                          {aboard} of {all} crew
-                        </span>
-                      ) : (
-                        cost(need.crew, crew, 'crew')
-                      )}
-                    </span>
-                  </span>
-                </Detail>
-              </div>
-              <span data-no-tip>
-                <HoldButton
-                  g={g}
-                  action={`build ${s.id}`}
-                  aria-disabled={!c.canBuild(s.id)}
-                  steady
-                  className="px-2.5 py-1 whitespace-nowrap aria-disabled:opacity-45"
-                  aria-label={`Build the ${s.name} (hold)`}
-                >
-                  Build
-                </HoldButton>
-              </span>
-            </Card>
-          );
-        })}
+        {ships.map((s) => (
+          <ShipToBuild key={s.id} g={g} c={c} s={s} />
+        ))}
       </CardList>
-      {scans.length > 0 && (
-        <section id="scans">
-          <ListHeading className="mb-1.5">Scans: beat {c.rules.blueprints.scans} of a kind to build it</ListHeading>
-          <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
-            {scans.map((s) => (
-              <li
-                key={s.id}
-                data-tip-ship={s.id}
-                title={s.name}
-                className="relative cursor-help rounded-md border border-line bg-field p-0.5"
-              >
-                <ShipPicture g={g} s={s} className="block size-11 phone:size-8" />
-                <ScanMark c={c} s={s} />
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      {scans.length > 0 && <Scans g={g} c={c} scans={scans} />}
     </>
   );
 }
+
+/** One of them, with what it takes of what the ark has. */
+function ShipToBuild({ g, c, s }: MapProps & { s: ShipConfig }) {
+  const { metal, crew } = c.state,
+    need = c.costOf(s.id),
+    { aboard } = c.crewFor(s.id),
+    all = c.builtOf(s.id).crew,
+    isShort = aboard > 0 && aboard < all;
+  return (
+    <Card data-builds={s.id} data-tip-ship={s.id} data-tip-own="" className="flex items-center gap-2 px-2! py-1!">
+      <ShipPicture g={g} s={s} className="size-11 phone:size-8" />
+      <div className="min-w-0 flex-1">
+        <div className="font-semibold">
+          {s.name} <Badge title="Balance score">{scoreText(s.score)}</Badge> <Improvements c={c} id={s.id} />
+        </div>
+        <Detail>
+          <span
+            data-longest={`${need.metal} metal, ${all} of ${all} crew`}
+            className="grid *:[grid-area:1/1] before:invisible before:[grid-area:1/1] before:content-[attr(data-longest)]"
+          >
+            <span>
+              <Cost n={need.metal} have={metal} what="metal" />,{' '}
+              {isShort ? (
+                <span
+                  className="text-gold"
+                  title="It takes everyone the ark has left, and flies without a full crew until you send more"
+                >
+                  {aboard} of {all} crew
+                </span>
+              ) : (
+                <Cost n={need.crew} have={crew} what="crew" />
+              )}
+            </span>
+          </span>
+        </Detail>
+      </div>
+      <span data-no-tip>
+        <HoldButton
+          g={g}
+          action={`build ${s.id}`}
+          aria-disabled={!c.canBuild(s.id)}
+          steady
+          className="px-2.5 py-1 whitespace-nowrap aria-disabled:opacity-45"
+          aria-label={`Build the ${s.name} (hold)`}
+        >
+          Build
+        </HoldButton>
+      </span>
+    </Card>
+  );
+}
+
+const Cost = ({ n, have, what }: { n: number; have: number; what: string }) => (
+  <span className={cx(n > have && 'text-error')}>
+    {n} {what}
+  </span>
+);
+
+/** The ships that the ark has scans of, but not enough to build them. */
+const Scans = ({ g, c, scans }: MapProps & { scans: readonly ShipConfig[] }) => (
+  <section id="scans">
+    <ListHeading className="mb-1.5">Scans: beat {c.rules.blueprints.scans} of a kind to build it</ListHeading>
+    <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
+      {scans.map((s) => (
+        <li
+          key={s.id}
+          data-tip-ship={s.id}
+          title={s.name}
+          className="relative cursor-help rounded-md border border-line bg-field p-0.5"
+        >
+          <ShipPicture g={g} s={s} className="block size-11 phone:size-8" />
+          <ScanMark c={c} s={s} />
+        </li>
+      ))}
+    </ul>
+  </section>
+);
 
 const Pips = ({ level, of }: { level: number; of: number }) => (
   <span title={`Level ${level} of ${of}`} className="text-xs tracking-widest text-gold">
@@ -1459,48 +1532,9 @@ function ModChoices({ g, c, choices }: MapProps & { choices: ArkMod[] }) {
     <section id="mod-choices" className="flex flex-col gap-1.5">
       <ListHeading>Pick one, for nothing</ListHeading>
       <CardList className="m-0 flex-none list-none overflow-visible p-0">
-        {choices.map((mod) => {
-          const level = levelOf(c, mod.id),
-            { good, bad } = modHints(c, mod),
-            may = canPickMod(c, mod.id);
-          return (
-            <li key={mod.id}>
-              <Button
-                type="button"
-                id={`mod-pick-${mod.id}`}
-                data-for={`${mod.id} ${c.state.modOffers?.length}`}
-                aria-disabled={!may}
-                onClick={() => g.campaign.pickMod(mod.id)}
-                className="flex w-full items-start gap-2.5 rounded-md border border-line bg-field px-2.5 py-2 text-left hover:border-card-hover aria-disabled:border-dashed phone:py-1"
-              >
-                <Icon d={mod.icon} className="size-6 flex-none text-gold phone:size-5" />
-                <span className="min-w-0">
-                  <b className="block">
-                    {mod.name}
-                    {mod.rare && (
-                      <>
-                        {' '}
-                        <Badge>Rare</Badge>
-                      </>
-                    )}
-                    {level > 0 && <span className="font-normal text-gold"> up to level {level + 1}</span>}
-                  </b>
-                  <Detail>{modText(c, mod, level + 1)}</Detail>
-                  {good.map((text) => (
-                    <Detail key={text} className="text-crew opacity-100!">
-                      {text}
-                    </Detail>
-                  ))}
-                  {bad.map((text) => (
-                    <Detail key={text} className="text-error opacity-100!">
-                      {text}
-                    </Detail>
-                  ))}
-                </span>
-              </Button>
-            </li>
-          );
-        })}
+        {choices.map((mod) => (
+          <ModChoice key={mod.id} g={g} c={c} mod={mod} />
+        ))}
       </CardList>
       {full && choices.some((m) => !levelOf(c, m.id)) && (
         <Hint className="text-sm phone:text-2xs">No slot is free. Take a mod out first, if you want a new one.</Hint>
@@ -1514,6 +1548,49 @@ function ModChoices({ g, c, choices }: MapProps & { choices: ArkMod[] }) {
         None of these, for {c.rules.arkMods.instead} metal
       </Button>
     </section>
+  );
+}
+
+function ModChoice({ g, c, mod }: MapProps & { mod: ArkMod }) {
+  const level = levelOf(c, mod.id),
+    { good, bad } = modHints(c, mod),
+    may = canPickMod(c, mod.id);
+  return (
+    <li>
+      <Button
+        type="button"
+        id={`mod-pick-${mod.id}`}
+        data-for={`${mod.id} ${c.state.modOffers?.length}`}
+        aria-disabled={!may}
+        onClick={() => g.campaign.pickMod(mod.id)}
+        className="flex w-full items-start gap-2.5 rounded-md border border-line bg-field px-2.5 py-2 text-left hover:border-card-hover aria-disabled:border-dashed phone:py-1"
+      >
+        <Icon d={mod.icon} className="size-6 flex-none text-gold phone:size-5" />
+        <span className="min-w-0">
+          <b className="block">
+            {mod.name}
+            {mod.rare && (
+              <>
+                {' '}
+                <Badge>Rare</Badge>
+              </>
+            )}
+            {level > 0 && <span className="font-normal text-gold"> up to level {level + 1}</span>}
+          </b>
+          <Detail>{modText(c, mod, level + 1)}</Detail>
+          {good.map((text) => (
+            <Detail key={text} className="text-crew opacity-100!">
+              {text}
+            </Detail>
+          ))}
+          {bad.map((text) => (
+            <Detail key={text} className="text-error opacity-100!">
+              {text}
+            </Detail>
+          ))}
+        </span>
+      </Button>
+    </li>
   );
 }
 
@@ -1646,43 +1723,7 @@ function MarketPanel({ g, c }: MapProps) {
       stalls: { deal, shop, next, table },
     } = marketOf(c)!,
     open = onTheTable(c),
-    said = news(g),
-    mine = c.state.blueprints.flatMap((id) => g.shipById(id) ?? []).sort((a, b) => a.score - b.score);
-  const trade = (can: boolean, what: (x: Campaign) => unknown) => {
-    if (can) g.campaign.onMap(what);
-  };
-  const row = (lot: Lot, id: string) => {
-    const { name, detail } = lotText(c, lot),
-      { blueprint } = lot.gives,
-      ship = blueprint && g.shipById(blueprint),
-      deals = id === 'deal',
-      price = goodsText(lot.takes) || 'Free',
-      gone = lot.sold ? 'Sold' : isOfUse(c, lot) ? '' : HAVE_IT;
-    return (
-      <Card
-        key={id}
-        data-tip-ship={blueprint}
-        className={cx('flex items-center gap-2 px-2! py-1!', deals && 'border-gold!')}
-      >
-        {ship && <ShipPicture g={g} s={ship} className="size-11 flex-none phone:size-8" />}
-        <div className="min-w-0 flex-1">
-          <div className="font-semibold">{name}</div>
-          {(detail || deals) && <Detail>{deals ? `${detail && `${detail}, `}for ${price}` : detail}</Detail>}
-        </div>
-        <span data-no-tip>
-          <Button
-            id={`market-${id}`}
-            aria-disabled={!canBuy(c, lot)}
-            className="px-2.5 py-1 aria-disabled:opacity-45"
-            aria-label={gone ? `${name}: ${gone}` : `${name}, for ${price}`}
-            onClick={() => trade(canBuy(c, lot), (x) => buy(x, lot))}
-          >
-            {gone || (deals ? 'Take it' : price)}
-          </Button>
-        </span>
-      </Card>
-    );
-  };
+    said = news(g);
   return (
     <>
       <div className="flex items-center justify-between gap-2">
@@ -1699,29 +1740,17 @@ function MarketPanel({ g, c }: MapProps) {
       {deal && (
         <>
           <ListHeading>Today's deal</ListHeading>
-          <Wares>{row(deal, 'deal')}</Wares>
+          <Wares>
+            <LotCard g={g} c={c} lot={deal} id="deal" />
+          </Wares>
         </>
       )}
       {swaps.length > 0 && (
         <>
           <ListHeading>Swap</ListHeading>
           <Wares>
-            {swaps.map(({ takes, gives }, i) => (
-              <Card key={i} className="flex items-center gap-2 px-2! py-1!">
-                <div className="min-w-0 flex-1">
-                  <span className="font-semibold">{goodsText(gives)}</span>{' '}
-                  <span className="text-sm opacity-75 phone:text-2xs">for {goodsText(takes)}</span>
-                </div>
-                <Button
-                  id={`market-swap-${i}`}
-                  aria-disabled={!canPay(c, takes)}
-                  className="px-2.5 py-1 aria-disabled:opacity-45"
-                  aria-label={`Swap ${goodsText(takes)} for ${goodsText(gives)}`}
-                  onClick={() => trade(canPay(c, takes), (x) => swapGoods(x, i))}
-                >
-                  Swap
-                </Button>
-              </Card>
+            {swaps.map((swap, i) => (
+              <SwapCard key={i} g={g} c={c} swap={swap} i={i} />
             ))}
           </Wares>
         </>
@@ -1730,74 +1759,146 @@ function MarketPanel({ g, c }: MapProps) {
         <>
           <ListHeading>Blueprints for one of yours, {newGoodsText(c, next)}</ListHeading>
           <Wares>
-            {table.map(({ ship: id, swapped: gave }) => {
-              const s = g.shipById(id)!,
-                picked = id === g.campaign.wanted,
-                gone = gave ? 'Swapped' : open.includes(id) ? '' : HAVE_IT;
-              return (
-                <Card key={id} data-tip-ship={id} className={cx('px-2! py-1!', picked && 'border-gold!')}>
-                  <div className="flex items-center gap-2">
-                    <ShipPicture g={g} s={s} className="size-11 flex-none phone:size-8" />
-                    <div className="min-w-0 flex-1">
-                      <div className="font-semibold">{s.name}</div>
-                      <Detail>for a blueprint you can spare</Detail>
-                    </div>
-                    <span data-no-tip>
-                      <Button
-                        id={`market-plans-${id}`}
-                        aria-expanded={gone ? undefined : picked}
-                        aria-disabled={!!gone}
-                        className="px-2.5 py-1 aria-disabled:opacity-45"
-                        aria-label={
-                          gone
-                            ? `${s.name}: ${gone}`
-                            : picked
-                              ? `Keep mine, and not the ${s.name}`
-                              : `Swap a blueprint for the ${s.name}`
-                        }
-                        onClick={() => {
-                          if (!gone) g.campaign.wantPlans(picked ? null : id);
-                        }}
-                      >
-                        {gone || (picked ? 'Keep mine' : 'Swap')}
-                      </Button>
-                    </span>
-                  </div>
-                  {picked && (
-                    <div data-no-tip className="mt-1.5 flex flex-col gap-1.5">
-                      <Detail>Which one do you give? You can't build it any more, but the ships you have stay.</Detail>
-                      <div className="flex flex-wrap gap-1.5">
-                        {mine.map((m) => (
-                          <Button
-                            key={m.id}
-                            id={`market-give-${m.id}`}
-                            className={SMALL}
-                            onClick={() => {
-                              trade(true, (x) => {
-                                document.getElementById(`market-plans-${id}`)?.focus(); /* (its own button goes) */
-                                return swapPlans(x, id, m.id);
-                              });
-                            }}
-                          >
-                            {m.name} <Improvements c={c} id={m.id} />
-                          </Button>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </Card>
-              );
-            })}
+            {table.map(({ ship: id, swapped }) => (
+              <PlansCard key={id} g={g} c={c} id={id} gone={goneWord(swapped && 'Swapped', open.includes(id))} />
+            ))}
           </Wares>
         </>
       )}
       {shop.length > 0 && (
         <>
           <ListHeading>For sale, {newGoodsText(c, next)}</ListHeading>
-          <Wares>{shop.map((lot, i) => row(lot, `buy-${i}`))}</Wares>
+          <Wares>
+            {shop.map((lot, i) => (
+              <LotCard key={i} g={g} c={c} lot={lot} id={`buy-${i}`} />
+            ))}
+          </Wares>
         </>
       )}
     </>
+  );
+}
+
+/** What the button of a thing says once it is not to be had any more: that it was `taken`, in a word, or is of no use to the ark now. '' if it is to be had. */
+const goneWord = (taken: string | false | undefined, isOpen: boolean): string => taken || (isOpen ? '' : HAVE_IT);
+
+/** Today's deal, or something for sale. */
+function LotCard({ g, c, lot, id }: MapProps & { lot: Lot; id: string }) {
+  const { name, detail } = lotText(c, lot),
+    { blueprint } = lot.gives,
+    ship = blueprint && g.shipById(blueprint),
+    deals = id === 'deal',
+    price = goodsText(lot.takes) || 'Free',
+    about = deals ? [detail, `for ${price}`].filter(Boolean).join(', ') : detail,
+    gone = goneWord(lot.sold && 'Sold', isOfUse(c, lot));
+  return (
+    <Card data-tip-ship={blueprint} className={cx('flex items-center gap-2 px-2! py-1!', deals && 'border-gold!')}>
+      {ship && <ShipPicture g={g} s={ship} className="size-11 flex-none phone:size-8" />}
+      <div className="min-w-0 flex-1">
+        <div className="font-semibold">{name}</div>
+        {about && <Detail>{about}</Detail>}
+      </div>
+      <span data-no-tip>
+        <Button
+          id={`market-${id}`}
+          aria-disabled={!canBuy(c, lot)}
+          className="px-2.5 py-1 aria-disabled:opacity-45"
+          aria-label={gone ? `${name}: ${gone}` : `${name}, for ${price}`}
+          onClick={() => {
+            if (canBuy(c, lot)) g.campaign.onMap((x) => buy(x, lot));
+          }}
+        >
+          {gone || (deals ? 'Take it' : price)}
+        </Button>
+      </span>
+    </Card>
+  );
+}
+
+/** Goods for other goods: the swap with this number. */
+const SwapCard = ({
+  g,
+  c,
+  swap: { takes, gives },
+  i,
+}: MapProps & { swap: CampaignMarket['swaps'][number]; i: number }) => (
+  <Card className="flex items-center gap-2 px-2! py-1!">
+    <div className="min-w-0 flex-1">
+      <span className="font-semibold">{goodsText(gives)}</span>{' '}
+      <span className="text-sm opacity-75 phone:text-2xs">for {goodsText(takes)}</span>
+    </div>
+    <Button
+      id={`market-swap-${i}`}
+      aria-disabled={!canPay(c, takes)}
+      className="px-2.5 py-1 aria-disabled:opacity-45"
+      aria-label={`Swap ${goodsText(takes)} for ${goodsText(gives)}`}
+      onClick={() => {
+        if (canPay(c, takes)) g.campaign.onMap((x) => swapGoods(x, i));
+      }}
+    >
+      Swap
+    </Button>
+  </Card>
+);
+
+/** A blueprint to be had for one of the player's, and once it is picked, those to give. */
+function PlansCard({ g, c, id, gone }: MapProps & { id: string; gone: string }) {
+  const s = g.shipById(id)!,
+    picked = id === g.campaign.wanted,
+    offer = picked ? `Keep mine, and not the ${s.name}` : `Swap a blueprint for the ${s.name}`,
+    label = gone ? `${s.name}: ${gone}` : offer;
+  return (
+    <Card data-tip-ship={id} className={cx('px-2! py-1!', picked && 'border-gold!')}>
+      <div className="flex items-center gap-2">
+        <ShipPicture g={g} s={s} className="size-11 flex-none phone:size-8" />
+        <div className="min-w-0 flex-1">
+          <div className="font-semibold">{s.name}</div>
+          <Detail>for a blueprint you can spare</Detail>
+        </div>
+        <span data-no-tip>
+          <Button
+            id={`market-plans-${id}`}
+            aria-expanded={gone ? undefined : picked}
+            aria-disabled={!!gone}
+            className="px-2.5 py-1 aria-disabled:opacity-45"
+            aria-label={label}
+            onClick={() => {
+              if (!gone) g.campaign.wantPlans(picked ? null : id);
+            }}
+          >
+            {gone || (picked ? 'Keep mine' : 'Swap')}
+          </Button>
+        </span>
+      </div>
+      {picked && <PlansToGive g={g} c={c} wanted={id} />}
+    </Card>
+  );
+}
+
+/** The player's own blueprints, to give one of for the one they want. */
+function PlansToGive({ g, c, wanted }: MapProps & { wanted: string }) {
+  const mine = c.state.blueprints.flatMap((id) => g.shipById(id) ?? []).sort((a, b) => a.score - b.score);
+  return (
+    <div data-no-tip className="mt-1.5 flex flex-col gap-1.5">
+      <Detail>Which one do you give? You can't build it any more, but the ships you have stay.</Detail>
+      <div className="flex flex-wrap gap-1.5">
+        {mine.map((m) => (
+          <Button
+            key={m.id}
+            id={`market-give-${m.id}`}
+            className={SMALL}
+            onClick={() => {
+              g.campaign.onMap((x) => {
+                document.getElementById(`market-plans-${wanted}`)?.focus(); /* (its own button goes) */
+                return swapPlans(x, wanted, m.id);
+              });
+            }}
+          >
+            {m.name} <Improvements c={c} id={m.id} />
+          </Button>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -2035,27 +2136,23 @@ const Improvements = ({
   </span>
 );
 
-/** Why a blueprint can't take an improvement. */
-const whyNotImproved = (
+/** Why a blueprint can't take an improvement. `grafted`: it has a graft, perhaps one that a tweak hides. */
+function whyNotImproved(
   ship: ShipConfig,
   one: Improvement,
   has: readonly Improvement[],
   room: number,
-  /** Perhaps one that a tweak hides. */ grafted: boolean,
-): string =>
-  room <= 0
-    ? 'No room left'
-    : one.graft && grafted
-      ? 'Has a graft already'
-      : has.filter((i) => i.id === one.id).length >= one.limit
-        ? 'Has it already'
-        : one.room > room
-          ? `Room for ${room}, and it takes ${one.room}`
-          : one.graft && ship.secondary && !canGraft(ship, has, one)
-            ? 'Its battery is too small for that'
-            : one.graft && ship.secondary
-              ? `Its ${has.find((i) => i.signature)?.name} needs its own special`
-              : "Can't use it";
+  grafted: boolean,
+): string {
+  if (room <= 0) return 'No room left';
+  if (one.graft && grafted) return 'Has a graft already';
+  if (has.filter((i) => i.id === one.id).length >= one.limit) return 'Has it already';
+  if (one.room > room) return `Room for ${room}, and it takes ${one.room}`;
+  if (!one.graft || !ship.secondary) return "Can't use it";
+  return canGraft(ship, has, one)
+    ? `Its ${has.find((i) => i.signature)?.name} needs its own special`
+    : 'Its battery is too small for that';
+}
 
 /** The improvements there are to choose from, and the blueprints that can get the one that is picked. */
 function ImproveList({ g, c }: MapProps) {
@@ -2078,88 +2175,91 @@ function ImproveList({ g, c }: MapProps) {
         fleet too.
       </p>
       <CardList className="m-0 flex-none list-none overflow-visible p-0">
-        {choices.map((one) => {
-          const own = one.graft?.from ?? (one.signature && g.shipById(one.signature.ship)!);
-          return (
-            <li key={one.id}>
-              <Button
-                type="button"
-                id={`improve-${one.id}`}
-                data-tip-ship={one.graft?.from.id}
-                aria-pressed={one === picked}
-                onClick={() => g.campaign.showImprovements(one.id)}
-                className={cx(
-                  'flex w-full items-center gap-2.5 rounded-md border bg-field px-2.5 py-2 text-left phone:py-1',
-                  one === picked ? 'border-gold' : 'border-line hover:border-card-hover',
-                )}
-              >
-                {own ? (
-                  <ShipPicture g={g} s={own} className="-mx-1 size-8 phone:size-7" />
-                ) : (
-                  <Icon d={one.icon} className="size-6 text-gold phone:size-5" />
-                )}
-                <span className="min-w-0">
-                  <b className="block">
-                    {one.graft && 'Graft: '}
-                    {one.name}
-                    {own && (
-                      <span className="font-normal text-gold">
-                        {' '}
-                        {one.graft ? 'from' : 'for'} the {own.name}
-                      </span>
-                    )}
-                  </b>
-                  <Detail>{one.description}</Detail>
-                </span>
-              </Button>
-            </li>
-          );
-        })}
+        {choices.map((one) => (
+          <ImprovementChoice key={one.id} g={g} one={one} picked={one === picked} />
+        ))}
       </CardList>
       {picked && (
         <div id="improve-ships">
           <CardList className="m-0 flex-none list-none overflow-visible p-0">
-            {ships.map((s) => {
-              const may = c.canImprove(s.id, picked.id),
-                left = c.roomLeft(s.id);
-              return (
-                <Card key={s.id} data-tip-ship={s.id} data-tip-own="" className="flex items-center gap-2 px-2! py-1!">
-                  <ShipPicture g={g} s={s} className="size-9 phone:size-7" />
-                  <div className="min-w-0 flex-1">
-                    <div className="font-semibold">
-                      {s.name} <Improvements c={c} id={s.id} />
-                    </div>
-                    <Detail>
-                      {may
-                        ? picked.graft
-                          ? `In place of ${s.secondary?.name || 'its own special'}`
-                          : `Room for ${left} more`
-                        : whyNotImproved(
-                            c.ships.find((one) => one.id === s.id)!,
-                            picked,
-                            c.improvementsOf(s.id),
-                            left,
-                            c.isGrafted(s.id),
-                          )}
-                    </Detail>
-                  </div>
-                  <span data-no-tip>
-                    <Button
-                      disabled={!may}
-                      className="px-2.5 py-1 disabled:opacity-45"
-                      aria-label={`Give the ${s.name} ${picked.name}`}
-                      onClick={() => g.campaign.improve(s.id)}
-                    >
-                      Give
-                    </Button>
-                  </span>
-                </Card>
-              );
-            })}
+            {ships.map((s) => (
+              <ShipToImprove key={s.id} g={g} c={c} s={s} one={picked} />
+            ))}
           </CardList>
         </div>
       )}
     </>
+  );
+}
+
+/** One of them. What is from a ship, a graft or its own, shows that ship. */
+function ImprovementChoice({ g, one, picked }: GameProps & { one: Improvement; picked: boolean }) {
+  const own = one.graft?.from ?? (one.signature && g.shipById(one.signature.ship)!);
+  return (
+    <li>
+      <Button
+        type="button"
+        id={`improve-${one.id}`}
+        data-tip-ship={one.graft?.from.id}
+        aria-pressed={picked}
+        onClick={() => g.campaign.showImprovements(one.id)}
+        className={cx(
+          'flex w-full items-center gap-2.5 rounded-md border bg-field px-2.5 py-2 text-left phone:py-1',
+          picked ? 'border-gold' : 'border-line hover:border-card-hover',
+        )}
+      >
+        {own ? (
+          <ShipPicture g={g} s={own} className="-mx-1 size-8 phone:size-7" />
+        ) : (
+          <Icon d={one.icon} className="size-6 text-gold phone:size-5" />
+        )}
+        <span className="min-w-0">
+          <b className="block">
+            {one.graft && 'Graft: '}
+            {one.name}
+            {own && (
+              <span className="font-normal text-gold">
+                {' '}
+                {one.graft ? 'from' : 'for'} the {own.name}
+              </span>
+            )}
+          </b>
+          <Detail>{one.description}</Detail>
+        </span>
+      </Button>
+    </li>
+  );
+}
+
+/** A blueprint that may get the improvement that is picked. */
+function ShipToImprove({ g, c, s, one }: MapProps & { s: ShipConfig; one: Improvement }) {
+  const may = c.canImprove(s.id, one.id),
+    left = c.roomLeft(s.id);
+  const placeForIt = () =>
+    one.graft ? `In place of ${s.secondary?.name || 'its own special'}` : `Room for ${left} more`;
+  const note = may
+    ? placeForIt()
+    : whyNotImproved(c.ships.find((own) => own.id === s.id)!, one, c.improvementsOf(s.id), left, c.isGrafted(s.id));
+  return (
+    <Card data-tip-ship={s.id} data-tip-own="" className="flex items-center gap-2 px-2! py-1!">
+      <ShipPicture g={g} s={s} className="size-9 phone:size-7" />
+      <div className="min-w-0 flex-1">
+        <div className="font-semibold">
+          {s.name} <Improvements c={c} id={s.id} />
+        </div>
+        <Detail>{note}</Detail>
+      </div>
+      <span data-no-tip>
+        <Button
+          disabled={!may}
+          className="px-2.5 py-1 disabled:opacity-45"
+          aria-label={`Give the ${s.name} ${one.name}`}
+          onClick={() => g.campaign.improve(s.id)}
+        >
+          Give
+        </Button>
+      </span>
+    </Card>
   );
 }
 
@@ -2283,56 +2383,10 @@ const CampaignOver = ({ g }: GameProps) => (
  */
 export function ArkBar({ g }: GameProps) {
   const { world, campaign } = g,
-    help = g.campaign.mayAskArk ? g.setup?.help : undefined,
-    open = !!help && g.campaign.help === 'asked',
-    look = 'pointer-events-auto bg-space/60 px-3 py-1.5 phone:px-2.5 phone:text-sm';
+    help = campaign.mayAskArk ? g.setup?.help : undefined,
+    open = !!help && campaign.help === 'asked';
   if (!world) return null;
-  const next = nextInReserve(world);
-  const names: Record<HelpKind, string> | undefined = help && {
-    crate: help.crate.name,
-    volley: 'Volley',
-    turncoat: 'Turncoat',
-    reserve: next ? `Send in ${next.name}` : world.leaving !== null ? 'Reserve stays home' : 'No reserve left',
-  };
-  // (By touch there is no room for the name of the ship in reserve, and on a phone for no more than two words about it.)
-  const reserve = next ? (
-    'Reserve'
-  ) : (
-    <>
-      {world.leaving !== null ? 'Reserve stays' : 'No reserve'}
-      <span className="phone:[display:none]">{world.leaving !== null ? ' home' : ' left'}</span>
-    </>
-  );
-  const helpButton = (kind: HelpKind) =>
-    names &&
-    help &&
-    g.campaign.left &&
-    hasHelp(help, kind) && (
-      <Button
-        key={kind}
-        data-keep-clear
-        id={`btn-help-${kind}`}
-        className={cx(look, 'phone:flex phone:max-w-full phone:px-1.5!')}
-        aria-label={g.touchUi ? names[kind] : undefined}
-        disabled={!hasHelp(g.campaign.left, kind) || !canHelp(world, kind)}
-        onClick={campaign.calls[kind].run}
-      >
-        <span className="phone:truncate">{kind === 'reserve' && g.touchUi ? reserve : names[kind]}</span>
-        {callsOf(g.campaign.left, kind) > 1 && (
-          <span className="whitespace-pre"> ×{callsOf(g.campaign.left, kind)}</span>
-        )}
-        <KeyOf g={g} act={campaign.calls[kind]} />
-      </Button>
-    );
-  // On a phone they are at the top edge, on both sides of the pause button, clear of the ships' boxes (`besideArk` in hud-ui.tsx keeps those narrow enough): one under the other where there is no room for two. Elsewhere all in a row.
-  const beside = (column: string) =>
-    g.touchUi
-      ? cx(
-          'contents phone:row-start-1 phone:flex phone:max-w-[max(116px,calc(50*var(--vw))-220px)] phone:flex-wrap phone:gap-1.5',
-          column,
-        )
-      : 'contents';
-  const left = beside('phone:col-start-1 phone:justify-end');
+  const left = besidePause(g, 'phone:col-start-1 phone:justify-end');
   return (
     <div
       id="ark-bar"
@@ -2351,20 +2405,20 @@ export function ArkBar({ g }: GameProps) {
       <div className={left}>
         {open && (
           <>
-            {helpButton('crate')}
-            {helpButton('volley')}
+            <HelpButton g={g} world={world} help={help} kind="crate" />
+            <HelpButton g={g} world={world} help={help} kind="volley" />
           </>
         )}
       </div>
-      <div className={beside('phone:col-start-3')}>
-        {open && helpButton('reserve')}
-        {open && helpButton('turncoat')}
-        {names && (
+      <div className={besidePause(g, 'phone:col-start-3')}>
+        {open && <HelpButton g={g} world={world} help={help} kind="reserve" />}
+        {open && <HelpButton g={g} world={world} help={help} kind="turncoat" />}
+        {help && (
           <Button
             id="btn-ark"
             data-keep-clear
             className={cx(
-              look,
+              ON_ARK_BAR,
               g.touchUi &&
                 'phone:order-first phone:min-w-23' /* (as wide open as shut, and in the same place: a double tap calls nothing) */,
             )}
@@ -2378,12 +2432,68 @@ export function ArkBar({ g }: GameProps) {
       </div>
       <div className={left}>
         {!open && g.campaign.mayRetreat && (
-          <HoldButton g={g} action="retreat" data-keep-clear id="btn-retreat" className={look}>
+          <HoldButton g={g} action="retreat" data-keep-clear id="btn-retreat" className={ON_ARK_BAR}>
             Retreat
           </HoldButton>
         )}
       </div>
     </div>
+  );
+}
+
+/** How a button of it looks. */
+const ON_ARK_BAR = 'pointer-events-auto bg-space/60 px-3 py-1.5 phone:px-2.5 phone:text-sm';
+
+/** The buttons on one side of the pause button. On a phone they are at the top edge there, clear of the ships' boxes (`besideArk` in hud-ui.tsx keeps those narrow enough): one under the other where there is no room for two. Elsewhere all in a row. */
+const besidePause = (g: Game, column: string): string =>
+  g.touchUi
+    ? cx(
+        'contents phone:row-start-1 phone:flex phone:max-w-[max(116px,calc(50*var(--vw))-220px)] phone:flex-wrap phone:gap-1.5',
+        column,
+      )
+    : 'contents';
+
+/** One thing that the ark can do, if it has the parts for it, and how often it still can. */
+function HelpButton({ g, world, help, kind }: GameProps & { world: World; help: ArkHelp; kind: HelpKind }) {
+  const { left, calls } = g.campaign;
+  if (!left || !hasHelp(help, kind)) return null;
+  const name = helpName(world, help, kind),
+    times = callsOf(left, kind);
+  return (
+    <Button
+      data-keep-clear
+      id={`btn-help-${kind}`}
+      className={cx(ON_ARK_BAR, 'phone:flex phone:max-w-full phone:px-1.5!')}
+      aria-label={g.touchUi ? name : undefined}
+      disabled={!hasHelp(left, kind) || !canHelp(world, kind)}
+      onClick={calls[kind].run}
+    >
+      <span className="phone:truncate">
+        {kind === 'reserve' && g.touchUi ? <ReserveInShort world={world} /> : name}
+      </span>
+      {times > 1 && <span className="whitespace-pre"> ×{times}</span>}
+      <KeyOf g={g} act={calls[kind]} />
+    </Button>
+  );
+}
+
+function helpName(world: World, help: ArkHelp, kind: HelpKind): string {
+  if (kind === 'crate') return help.crate.name;
+  if (kind !== 'reserve') return kind === 'volley' ? 'Volley' : 'Turncoat';
+  const next = nextInReserve(world);
+  if (next) return `Send in ${next.name}`;
+  return world.leaving !== null ? 'Reserve stays home' : 'No reserve left';
+}
+
+/** The same of the reserve by touch, where there is no room for the name of the ship, and on a phone for no more than two words. */
+function ReserveInShort({ world }: { world: World }) {
+  if (nextInReserve(world)) return 'Reserve';
+  const stays = world.leaving !== null;
+  return (
+    <>
+      {stays ? 'Reserve stays' : 'No reserve'}
+      <span className="phone:[display:none]">{stays ? ' home' : ' left'}</span>
+    </>
   );
 }
 
@@ -2398,18 +2508,18 @@ export function HoldClock({ g }: GameProps) {
       hidden={!text}
       className={cx(
         'pointer-events-none absolute left-1/2 z-5 -translate-x-1/2 rounded-md border border-line bg-space/60 px-3 py-1 text-lg font-bold text-center whitespace-pre text-gold tabular-nums phone:text-sm', // (Between the ships' boxes where there is room, or else at the bottom: between the thumbs, or over the ark's buttons.)
-        g.touchUi
-          ? g.online?.watching
-            ? 'bottom-12 phone:bottom-15' /* over the bar of whoever watches, two lines on the narrowest */
-            : g.online
-              ? 'bottom-11' /* over the ping */
-              : 'bottom-3'
-          : 'top-2.5 max-[899px]:top-auto max-[899px]:bottom-28',
+        clockPlace(g),
       )}
     >
       {text}
     </div>
   );
+}
+
+function clockPlace(g: Game): string {
+  if (!g.touchUi) return 'top-2.5 max-[899px]:top-auto max-[899px]:bottom-28';
+  if (g.online?.watching) return 'bottom-12 phone:bottom-15'; // over the bar of whoever watches, two lines on the narrowest
+  return g.online ? 'bottom-11' /* over the ping */ : 'bottom-3';
 }
 
 /** There is one to go on with (even if not for now). */

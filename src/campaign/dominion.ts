@@ -56,17 +56,9 @@ export function wayOf(c: Campaign, patrol: Mover): Hex[] {
   const { goal } = patrol,
     bold = !isPatrol(patrol) || patrol.raid;
   if (!goal || sameHex(goal, patrol)) return [];
-  // How far each hex is from the goal, from there outwards. (Raiders and the flagship let no storm stop them. Others go up to one that is over their goal.)
+  // (Raiders and the flagship let no storm stop them. Others go up to one that is over their goal.)
   const near = c.keepsOut(goal),
-    open = (h: Hex) => bold || near || !c.keepsOut(h),
-    steps = new Map<Hex, number>(),
-    start = c.hexes.find((h) => sameHex(h, goal));
-  let edge = start ? [start] : [];
-  for (let n = 0; edge.length; n++) {
-    for (const h of edge) steps.set(h, n);
-    if (edge.some((h) => stepsFrom(c, h).some((o) => sameHex(o, patrol)))) break;
-    edge = [...new Set(edge.flatMap((h) => stepsFrom(c, h)))].filter((h) => !steps.has(h) && !c.isTaken(h) && open(h));
-  }
+    steps = stepsToGoal(c, goal, patrol, (h) => bold || near || !c.keepsOut(h));
   const way: Hex[] = [];
   for (let at: Hex = patrol; ; ) {
     const next = stepsFrom(c, at)
@@ -76,6 +68,19 @@ export function wayOf(c: Campaign, patrol: Mover): Hex[] {
       return way;
     way.push((at = next));
   }
+}
+
+/** How many steps each hex is from the goal, from there outwards until the patrol is beside one. `open`: the hexes that it may go to. */
+function stepsToGoal(c: Campaign, goal: Hex, patrol: Hex, open: (h: Hex) => boolean): ReadonlyMap<Hex, number> {
+  const steps = new Map<Hex, number>(),
+    start = c.hexes.find((h) => sameHex(h, goal));
+  let edge = start ? [start] : [];
+  for (let n = 0; edge.length; n++) {
+    for (const h of edge) steps.set(h, n);
+    if (edge.some((h) => stepsFrom(c, h).some((o) => sameHex(o, patrol)))) break;
+    edge = [...new Set(edge.flatMap((h) => stepsFrom(c, h)))].filter((h) => !steps.has(h) && !c.isTaken(h) && open(h));
+  }
+  return steps;
 }
 
 /** As much of that way as the map may show: not where it goes through a gate, if one of the two ends is still to be found. */

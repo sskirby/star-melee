@@ -55,27 +55,8 @@ export class Fight extends World {
     const hazard = makeHazard(this);
     if (hazard) this.add(this.hazards, hazard);
 
-    // Every ship clears the belt by the biggest hull's size, so all start on the same side of it.
-    const biggestHull = Math.max(0, ...this.seats.map(({ ship }) => ship.radius));
-    this.seats.forEach(({ ship: cfg, crew }, i) => {
-      const s = makeShip(this, cfg, i, biggestHull, this.sides[i]);
-      if (this.teamed) s.nth = this.placesInTeam[i];
-      if (crew != null) s.crew = Math.max(1, Math.min(s.crewMax, crew));
-      this.add(this.ships, s);
-    });
-    // (An empty seat has had none of the fleet's ships yet, whatever `nth` says: see `lastFlown`.)
-    const { waitSeconds, openSeconds } = this.game.match.gate;
-    this.ships.forEach((s, i) => {
-      if (!this.late[i]) return;
-      const { arrives: at = 0, joins } = this.seats[i];
-      Object.assign(s, {
-        alive: false,
-        nth: 0,
-        ...(joins || at > 0
-          ? { onCall: 'called', lostFor: waitSeconds - (joins ? openSeconds : at) }
-          : { onCall: 'free' }),
-      });
-    });
+    this.addFirstShips();
+    this.holdBackLateShips();
     if (opts.ward) placeWard(this, opts.ward); // (before the camera and the rocks, which look where it is)
     this.sight = newSight(this.arena, this.ships, this.camera);
     for (let i = 0; i < this.theme.asteroidCount; i++) spawnAsteroid(this, undefined, 'start');
@@ -89,6 +70,33 @@ export class Fight extends World {
     if (opts.convoy) placeConvoy(this, opts.convoy);
     if (opts.tug) placeTug(this, opts.tug);
     advanceFlagships(this);
+  }
+
+  private addFirstShips(): void {
+    // Every ship clears the belt by the biggest hull's size, so all start on the same side of it.
+    const biggestHull = Math.max(0, ...this.seats.map(({ ship }) => ship.radius));
+    this.seats.forEach(({ ship: cfg, crew }, i) => {
+      const s = makeShip(this, cfg, i, biggestHull, this.sides[i]);
+      if (this.teamed) s.nth = this.placesInTeam[i];
+      if (crew != null) s.crew = Math.max(1, Math.min(s.crewMax, crew));
+      this.add(this.ships, s);
+    });
+  }
+
+  /** Ships that come later aren't there yet. (An empty seat has had none of the fleet's ships yet, whatever `nth` says: see `lastFlown`.) */
+  private holdBackLateShips(): void {
+    const { waitSeconds, openSeconds } = this.game.match.gate;
+    this.ships.forEach((s, i) => {
+      if (!this.late[i]) return;
+      const { arrives: at = 0, joins } = this.seats[i];
+      Object.assign(s, {
+        alive: false,
+        nth: 0,
+        ...(joins || at > 0
+          ? { onCall: 'called', lostFor: waitSeconds - (joins ? openSeconds : at) }
+          : { onCall: 'free' }),
+      });
+    });
   }
 
   // ---------------------------------------------------------------- main step
@@ -161,20 +169,20 @@ export class Fight extends World {
     endHoldOut(this);
     convoyThrough(this);
     if (isDecided(this) && this.endTimer === null) this.endTimer = this.game.match.endDelay;
-    if (this.endTimer !== null) {
-      this.endTimer -= this.dt;
-      if (this.endTimer <= 0) {
-        this.over = true;
-        this.winner = this.held
-          ? this.doneBy()
-          : wardLost(this)
-            ? -1
-            : gotOut(this)
-              ? this.holdOut!.side
-              : (this.sidesLeft()[0] ?? this.gotAway());
-        this.emit({ type: 'over', winner: this.winner });
-      }
-    }
+    if (this.endTimer === null) return;
+    this.endTimer -= this.dt;
+    if (this.endTimer > 0) return;
+    this.over = true;
+    this.winner = this.wonBy();
+    this.emit({ type: 'over', winner: this.winner });
+  }
+
+  /** The side that has won the fight, now that it is over, or -1 if none has. */
+  private wonBy(): number {
+    if (this.held) return this.doneBy();
+    if (wardLost(this)) return -1;
+    if (gotOut(this)) return this.holdOut!.side;
+    return this.sidesLeft()[0] ?? this.gotAway();
   }
 
   /** The side that has won by what it had to do. A convoy that has got away whole has won, and so have the others if the wreck fell. */

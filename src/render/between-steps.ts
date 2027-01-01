@@ -176,26 +176,30 @@ export class BetweenSteps {
     }
   }
 
-  pose({ thing, before, now }: Move, share: number): void {
-    if (now.x !== undefined) {
-      const { arena, dt } = this.world,
-        from = before as { x: number; y: number },
-        to = now as { x: number; y: number };
-      const dx = arena.dx(from, to),
-        dy = arena.dy(from, to);
-      // (Something that has jumped is not where it was in any other way either.)
-      if (Math.hypot(dx, dy) > PUSH + Math.hypot(thing.vx ?? 0, thing.vy ?? 0) * dt) return;
-      if (dx || dy) arena.place(thing as typeof to, from.x + dx * share, from.y + dy * share);
-    }
-    if (now.angle !== undefined && before.angle !== undefined) {
-      const turn = normAngle(now.angle - before.angle);
-      if (turn && Math.abs(turn) <= FLIP) thing.angle = turned(before.angle, times(turn, share));
-    }
-    for (const k of AMOUNTS) {
-      const was = before[k],
-        is = now[k];
-      if (was !== undefined && is !== undefined && was !== is && !JUMPED[k](was, is)) thing[k] = lerp(was, is, share);
-    }
+  pose(move: Move, share: number): void {
+    if (this.hasJumped(move)) return;
+    this.placeBetween(move, share);
+    turnBetween(move, share);
+    blendAmounts(move, share);
+  }
+
+  /** Whether it is further from where it was than it can have flown. (Then it is not where it was in any other way either.) */
+  private hasJumped({ thing, before, now }: Move): boolean {
+    if (now.x === undefined) return false;
+    const { arena, dt } = this.world,
+      from = before as { x: number; y: number },
+      to = now as { x: number; y: number };
+    return Math.hypot(arena.dx(from, to), arena.dy(from, to)) > PUSH + Math.hypot(thing.vx ?? 0, thing.vy ?? 0) * dt;
+  }
+
+  private placeBetween({ thing, before, now }: Move, share: number): void {
+    if (now.x === undefined) return;
+    const { arena } = this.world,
+      from = before as { x: number; y: number },
+      to = now as { x: number; y: number };
+    const dx = arena.dx(from, to),
+      dy = arena.dy(from, to);
+    if (dx || dy) arena.place(thing as typeof to, from.x + dx * share, from.y + dy * share);
   }
 }
 
@@ -204,4 +208,20 @@ export interface Drift {
   x: number;
   y: number;
   angle: Radians;
+}
+
+/** Turn it the short way from how it pointed, unless it has flipped round. */
+function turnBetween({ thing, before, now }: Move, share: number): void {
+  if (now.angle === undefined || before.angle === undefined) return;
+  const turn = normAngle(now.angle - before.angle);
+  if (turn && Math.abs(turn) <= FLIP) thing.angle = turned(before.angle, times(turn, share));
+}
+
+/** All else that changes little by little, but for what has jumped. */
+function blendAmounts({ thing, before, now }: Move, share: number): void {
+  for (const k of AMOUNTS) {
+    const was = before[k],
+      is = now[k];
+    if (was !== undefined && is !== undefined && was !== is && !JUMPED[k](was, is)) thing[k] = lerp(was, is, share);
+  }
 }

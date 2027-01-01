@@ -46,60 +46,75 @@ export class Keyboard {
   constructor(controls: ControlsConfig, fighting: () => boolean = () => false) {
     this.controls = controls;
     this.use(controls);
-    window.addEventListener('keydown', (e) => {
-      const { gameKeys, ctrlIsShortcut, metaIsShortcut } = this;
-      if (this.captures(e)) {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        return;
-      }
-      if (e.code.startsWith('Meta')) this.heldEnter = null; // (a Mac doesn't say when it comes up with Cmd down)
-      // Ctrl+F or Cmd+D is for the browser, not a press of F or D (unless a player flies with Ctrl or Cmd itself).
-      if (e.code === 'AltRight') this.altGr = true;
-      if ((e.ctrlKey && ctrlIsShortcut && !(this.altGr && gameKeys.has('AltRight'))) || (e.metaKey && metaIsShortcut)) {
-        if (!e.metaKey) this.shortcutKeys.add(e.code);
-        return;
-      }
-      // So does Shift+F10, which opens a menu, and an F10 that an input method turns what is being typed into other letters with.
-      if (isFunctionKey(e.code) && (isComposed(e) || ((e.shiftKey || e.altKey) && e.code === this.settingsKey))) return;
-      if (!e.repeat) this.spent.delete(e.code);
-      if (pressesButton(e)) {
-        this.spent.add(e.code);
-        return;
-      }
-      if (e.code === 'Tab' && fighting()) e.preventDefault();
-      if (gameKeys.has(e.code) && !(e.target instanceof HTMLSelectElement)) e.preventDefault();
-      if (this.spent.has(e.code)) return;
-      if (!e.repeat) this.pressed.add(e.code);
-      this.typed.add(e.code);
-      this.down.add(e.code);
-    });
-    window.addEventListener('keyup', (e) => {
-      if (this.captured.delete(e.code)) e.preventDefault(); // or Space presses the button that has the focus
-      if (this.modifier === e.code) {
-        this.modifier = null;
-        if (this.capture?.wants()) this.capture.take(e.code);
-      }
-      this.released.add(e.code);
-      if (e.code === this.heldEnter) this.heldEnter = null;
-      if (e.code === 'AltRight') this.altGr = false;
-      for (const keys of [this.down, this.shortcutKeys, this.spent]) keys.delete(e.code);
-      // Ctrl comes up with a flight key still down: from now on it flies.
-      if (e.code.startsWith('Control') && !e.ctrlKey) {
-        for (const code of this.shortcutKeys) this.down.add(code);
-        this.shortcutKeys.clear();
-      }
-      // Browsers on a Mac never say that a key came up while Cmd was down: take it that all did.
-      if (e.code.startsWith('Meta') && this.metaIsShortcut) this.down.clear();
-    });
-    window.addEventListener('blur', () => {
-      this.modifier = this.heldEnter = null;
-      this.altGr = false;
-      this.captured.clear();
-      this.down.clear();
+    window.addEventListener('keydown', (e) => this.keyDown(e, fighting));
+    window.addEventListener('keyup', (e) => this.keyUp(e));
+    window.addEventListener('blur', () => this.letGoOfAll());
+  }
+
+  private keyDown(e: KeyboardEvent, fighting: () => boolean): void {
+    if (this.captures(e)) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      return;
+    }
+    if (e.code.startsWith('Meta')) this.heldEnter = null; // (a Mac doesn't say when it comes up with Cmd down)
+    if (e.code === 'AltRight') this.altGr = true;
+    if (this.isShortcut(e)) {
+      if (!e.metaKey) this.shortcutKeys.add(e.code);
+      return;
+    }
+    if (this.isOthersFunctionKey(e)) return;
+    if (!e.repeat) this.spent.delete(e.code);
+    if (pressesButton(e)) {
+      this.spent.add(e.code);
+      return;
+    }
+    if (e.code === 'Tab' && fighting()) e.preventDefault();
+    if (this.gameKeys.has(e.code) && !(e.target instanceof HTMLSelectElement)) e.preventDefault();
+    if (this.spent.has(e.code)) return;
+    if (!e.repeat) this.pressed.add(e.code);
+    this.typed.add(e.code);
+    this.down.add(e.code);
+  }
+
+  private keyUp(e: KeyboardEvent): void {
+    if (this.captured.delete(e.code)) e.preventDefault(); // or Space presses the button that has the focus
+    if (this.modifier === e.code) {
+      this.modifier = null;
+      if (this.capture?.wants()) this.capture.take(e.code);
+    }
+    this.released.add(e.code);
+    if (e.code === this.heldEnter) this.heldEnter = null;
+    if (e.code === 'AltRight') this.altGr = false;
+    for (const keys of [this.down, this.shortcutKeys, this.spent]) keys.delete(e.code);
+    // Ctrl comes up with a flight key still down: from now on it flies.
+    if (e.code.startsWith('Control') && !e.ctrlKey) {
+      for (const code of this.shortcutKeys) this.down.add(code);
       this.shortcutKeys.clear();
-      this.touch = [];
-    });
+    }
+    // Browsers on a Mac never say that a key came up while Cmd was down: take it that all did.
+    if (e.code.startsWith('Meta') && this.metaIsShortcut) this.down.clear();
+  }
+
+  /** The page has lost the focus, and no longer hears which keys come up. */
+  private letGoOfAll(): void {
+    this.modifier = this.heldEnter = null;
+    this.altGr = false;
+    this.captured.clear();
+    this.down.clear();
+    this.shortcutKeys.clear();
+    this.touch = [];
+  }
+
+  /** Is this press for the browser, as Ctrl+F or Cmd+D is, and not one of F or D? (Not if a player flies with Ctrl or Cmd itself.) */
+  private isShortcut({ ctrlKey, metaKey }: KeyboardEvent): boolean {
+    const byAltGr = this.altGr && this.gameKeys.has('AltRight');
+    return (ctrlKey && this.ctrlIsShortcut && !byAltGr) || (metaKey && this.metaIsShortcut);
+  }
+
+  /** Is this Shift+F10, which opens a menu of the browser's, or an F10 that an input method turns what is being typed into other letters with? */
+  private isOthersFunctionKey(e: KeyboardEvent): boolean {
+    return isFunctionKey(e.code) && (isComposed(e) || ((e.shiftKey || e.altKey) && e.code === this.settingsKey));
   }
 
   /** Does this press go to `capture`? */

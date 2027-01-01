@@ -10,7 +10,7 @@ import { statMultiplier } from '../src/sim/ship/engine.ts';
 import { reachIn } from '../src/sim/world/jets.ts';
 import type { World } from '../src/sim/world/world.ts';
 import type { Moving, Point } from '../src/sim/space/motion.ts';
-import type { Ship } from '../src/sim/world/entities.ts';
+import type { Hazard, PowerUp, Ship } from '../src/sim/world/entities.ts';
 
 /** Places and speeds to a hundredth, angles and times to a thousandth: plenty to fly by, and far less to read. */
 const hundredth = (n: number) => Math.round(n * 100) / 100;
@@ -55,6 +55,24 @@ export function matchInfo(world: World, seat: number, rules: { stepsPerDecision:
   };
 }
 
+/** Whether the enemy can be seen: it is alive, and shows or is near enough to be spotted cloaked. */
+const seesEnemy = (world: World, me: Ship, enemy: Ship): boolean =>
+  enemy.alive && (enemy.cloak <= 0 || world.arena.distance(me, enemy) <= CLOAK_SPOTTING_RANGE + enemy.r);
+
+/** How far a hazard's front has gone, if it is a flare that fires, and how long it has left. */
+function frontAndLeft(world: World, h: Hazard): { front: number; left: number } {
+  const flare = h.type === 'flare' && h.phase === 'firing' ? world.game.centralBody.solarFlares : undefined;
+  if (!flare) return { front: 0, left: thousandth(h.t) };
+  const toGo = Math.max(0, reachIn(world.arena, flare.reach) - h.front);
+  return { front: hundredth(h.front), left: thousandth(toGo / flare.speed) };
+}
+
+/** How long a power-up has left, and how long until it has arrived. (Its own clock starts then.) */
+function powerUpClock(world: World, p: PowerUp): { left: number; arriving: number } {
+  const arriving = (1 - p.presence) * world.game.powerUps.arrivalSeconds;
+  return { left: thousandth(arriving + p.t), arriving: thousandth(arriving) };
+}
+
 /** What a pilot sees now, from its seat (its place in World.ships). */
 export function pilotView(world: World, seat: number) {
   const me = world.ships[seat],
@@ -88,12 +106,11 @@ export function pilotView(world: World, seat: number) {
     frozen: thousandth(s.status.freeze),
     shutdown: thousandth(s.status.shutdown),
   });
-  const seen = enemy.alive && (enemy.cloak <= 0 || arena.distance(me, enemy) <= CLOAK_SPOTTING_RANGE + enemy.r);
   const body = world.centralBody;
   return {
     time: thousandth(world.time),
     me: ship(me),
-    enemy: seen ? ship(enemy) : null,
+    enemy: seesEnemy(world, me, enemy) ? ship(enemy) : null,
     body: { kind: world.theme.centralBody.kind, ...place(body), r: hundredth(body.r), gm: hundredth(world.GM) },
     wells: world.wells
       .filter((w) => w.alive)
@@ -140,16 +157,7 @@ export function pilotView(world: World, seat: number) {
     // (Nobody can see a calm one coming. A flare that fires is over when its front has gone its full reach, whatever its clock says.)
     hazards: world.hazards
       .filter((h) => h.alive && h.phase !== 'calm')
-      .map((h) => {
-        const flare = h.type === 'flare' && h.phase === 'firing' ? world.game.centralBody.solarFlares : undefined;
-        return {
-          type: h.type,
-          phase: h.phase,
-          angle: thousandth(h.angle),
-          front: flare ? hundredth(h.front) : 0,
-          left: thousandth(flare ? Math.max(0, reachIn(arena, flare.reach) - h.front) / flare.speed : h.t),
-        };
-      }),
+      .map((h) => ({ type: h.type, phase: h.phase, angle: thousandth(h.angle), ...frontAndLeft(world, h) })),
     platforms: world.platforms
       .filter((p) => p.alive)
       .map((p) => ({ ...moving(p), r: p.r, hp: p.hp, angle: thousandth(p.angle), aim: thousandth(p.aim) })),
@@ -158,17 +166,7 @@ export function pilotView(world: World, seat: number) {
       .map((m) => ({ ...moving(m), r: m.r, hp: m.hp, fuse: thousandth(m.fuse) })),
     powerUps: world.powerUps
       .filter((p) => p.alive)
-      .map((p) => {
-        // (Its own clock starts once it has arrived.)
-        const arriving = (1 - p.presence) * world.game.powerUps.arrivalSeconds;
-        return {
-          name: p.what.name,
-          ...moving(p),
-          r: p.r,
-          left: thousandth(arriving + p.t),
-          arriving: thousandth(arriving),
-        };
-      }),
+      .map((p) => ({ name: p.what.name, ...moving(p), r: p.r, ...powerUpClock(world, p) })),
   };
 }
 

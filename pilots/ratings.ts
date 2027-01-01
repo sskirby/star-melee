@@ -91,6 +91,31 @@ function fit(points: Points, anchor: number): { strength: number[]; variance: nu
   return { strength, variance };
 }
 
+/** The strengths that fit, each time the arenas are drawn again: as many as there were, some left out and some twice. */
+function redraws(results: readonly Result[], strengthsIn: (some: readonly Result[]) => number[]): number[][] {
+  // An arena is drawn again for everybody at once: all flew in the same ones, and an odd one is odd for them all.
+  const arenas = [...Map.groupBy(results, (r) => r.arena).values()],
+    rng = makeRng(1);
+  return Array.from({ length: REDRAWS }, () =>
+    strengthsIn(arenas.flatMap(() => arenas[Math.floor(rng() * arenas.length)])),
+  );
+}
+
+/** The wider of the two ranges of a strength: by how much the fights can tell, and by what the redraws gave. */
+function rangeOf(strength: number, variance: number, redrawn: readonly number[]): [number, number] {
+  const sorted = redrawn.toSorted((a, b) => a - b),
+    at = (share: number) => sorted[Math.round(share * (REDRAWS - 1))];
+  const off = SURE * Math.sqrt(variance);
+  return [Math.min(strength - off, at(0.025)), Math.max(strength + off, at(0.975))];
+}
+
+/** An entrant's share of the points in its fights, and how many those are. */
+function recordOf(results: readonly Result[], entrant: number): { share: number; fights: number } {
+  const mine = results.filter((r) => r.seats.includes(entrant)),
+    got = mine.reduce((t, r) => t + (r.seats[0] === entrant ? r.points : 1 - r.points), 0);
+  return { share: got / mine.length, fights: mine.length };
+}
+
 /** Rate those who are in these fights, the best first. `anchor`, who must be one of them, gets 1000. */
 export function rate(results: readonly Result[], anchor: number): Rating[] {
   const entrants = [...new Set(results.flatMap((r) => r.seats))].sort((a, b) => a - b),
@@ -108,28 +133,21 @@ export function rate(results: readonly Result[], anchor: number): Rating[] {
   };
   const { strength, variance } = fitted(results);
 
-  // An arena is drawn again for everybody at once: all flew in the same ones, and an odd one is odd for them all.
-  const arenas = [...Map.groupBy(results, (r) => r.arena).values()],
-    rng = makeRng(1);
-  const redrawn = Array.from(
-    { length: REDRAWS },
-    () => fitted(arenas.flatMap(() => arenas[Math.floor(rng() * arenas.length)])).strength,
-  );
+  const redrawn = redraws(results, (some) => fitted(some).strength);
+  const points = (s: number) => 1000 + POINTS * s;
   return entrants
     .map((entrant, n): Rating => {
-      const sorted = redrawn.map((s) => s[n]).sort((a, b) => a - b),
-        at = (share: number) => sorted[Math.round(share * (REDRAWS - 1))];
-      const off = SURE * Math.sqrt(variance[n]),
-        points = (s: number) => 1000 + POINTS * s;
-      const mine = results.filter((r) => r.seats.includes(entrant)),
-        got = mine.reduce((t, r) => t + (r.seats[0] === entrant ? r.points : 1 - r.points), 0);
+      const [low, high] = rangeOf(
+        strength[n],
+        variance[n],
+        redrawn.map((s) => s[n]),
+      );
       return {
         entrant,
         rating: points(strength[n]),
-        low: points(Math.min(strength[n] - off, at(0.025))),
-        high: points(Math.max(strength[n] + off, at(0.975))),
-        share: got / mine.length,
-        fights: mine.length,
+        low: points(low),
+        high: points(high),
+        ...recordOf(results, entrant),
       };
     })
     .sort((a, b) => b.rating - a.rating);

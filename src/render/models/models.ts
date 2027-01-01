@@ -246,16 +246,7 @@ function cutAlongMiddle(geo: THREE.BufferGeometry): THREE.BufferGeometry {
       continue;
     }
     for (const side of [1, -1]) {
-      // The part of the triangle on this side: three or four corners.
-      const kept: [number, number, number][] = [];
-      for (let j = 0; j < 3; j++) {
-        const a = i + j,
-          b = i + ((j + 1) % 3),
-          ya = position.getY(a) * side,
-          yb = position.getY(b) * side;
-        if (ya >= 0) kept.push([a, a, 0]);
-        if (ya * yb < 0) kept.push([a, b, ya / (ya - yb)]);
-      }
+      const kept = cornersOnSide(position, i, side);
       for (let j = 2; j < kept.length; j++)
         for (const [a, b, along] of [kept[0], kept[j - 1], kept[j]]) {
           from.push(a);
@@ -264,7 +255,29 @@ function cutAlongMiddle(geo: THREE.BufferGeometry): THREE.BufferGeometry {
         }
     }
   }
-  if (from.length === position.count) return geo;
+  return from.length === position.count ? geo : blendCorners(geo, from, to, t);
+}
+
+/** The part on one side of y = 0 of the triangle that starts at corner `i`. It has three or four corners: each is some way from one old one to another. */
+function cornersOnSide(
+  position: THREE.BufferAttribute | THREE.InterleavedBufferAttribute,
+  i: number,
+  side: number,
+): [from: number, to: number, t: number][] {
+  const kept: [number, number, number][] = [];
+  for (let j = 0; j < 3; j++) {
+    const a = i + j,
+      b = i + ((j + 1) % 3),
+      ya = position.getY(a) * side,
+      yb = position.getY(b) * side;
+    if (ya >= 0) kept.push([a, a, 0]);
+    if (ya * yb < 0) kept.push([a, b, ya / (ya - yb)]);
+  }
+  return kept;
+}
+
+/** A shape with a corner for each of these: `t` of the way from corner `from` to corner `to` of `geo`, in all that a corner has. */
+function blendCorners(geo: THREE.BufferGeometry, from: number[], to: number[], t: number[]): THREE.BufferGeometry {
   const cut = new THREE.BufferGeometry();
   for (const [name, { array, itemSize: n }] of Object.entries(geo.attributes)) {
     const out = new Float32Array(from.length * n);

@@ -5,7 +5,7 @@ import { rampDown } from '../../maths/curves.ts';
 import { hypot } from '../../maths/trig.ts';
 import { kick } from '../space/motion.ts';
 import { hullId, isExposed, isLoose, oncePerHull, structures } from '../world/bodies.ts';
-import type { Blast, Body, HitBy, Projectile } from '../world/entities.ts';
+import type { Blast, Body, HitBy, Part, Projectile, Ship } from '../world/entities.ts';
 import { afterTurns, together } from '../world/turns.ts';
 import type { World } from '../world/world.ts';
 import { damageAsteroid, destroyAsteroid } from '../asteroid/breaking.ts';
@@ -45,18 +45,7 @@ export function goOff(world: World, p: Projectile): void {
  * with chain destroys them; and wipes out enemy shots.
  */
 export function blast(world: World, p: Projectile, at: Blast, hurt: Set<number>): void {
-  const ex = p.explode!,
-    owner = p.owner;
-  const dmg = ex.damage * p.mult;
   world.emit({ type: 'explosion', x: at.x, y: at.y, size: at.radius, color: p.color, debris: true, what: 'blast' });
-  const shove = (e: Body, k = 1) => {
-    if (!ex.push) return;
-    const dx = world.arena.dx(at, e),
-      dy = world.arena.dy(at, e),
-      d = hypot(dx, dy) || 1;
-    const f = ex.push * k * rampDown(d, at.radius + e.r);
-    kick(e, dx / d, dy / d, f);
-  };
   // Of a flagship, only what is nearest is hit.
   const caught = new Set(
     oncePerHull(
@@ -65,46 +54,87 @@ export function blast(world: World, p: Projectile, at: Blast, hurt: Set<number>)
       [...world.ships, ...world.parts].filter((t) => t.alive && inBlast(world, at, t)),
     ),
   );
+  blastShips(world, p, at, hurt, caught);
+  blastDrones(world, p, at, hurt);
+  blastStructures(world, p, at, hurt, caught);
+  wipeOutShots(world, p, at);
+  blastRocks(world, p, at);
+}
+
+/** What a blast of this bomb does to whatever it hurts. */
+const blastDamage = (p: Projectile): number => p.explode!.damage * p.mult;
+
+/** A blast pushes something away from its middle, the harder the nearer it is: `share` of what it does to a ship. */
+function shove(world: World, p: Projectile, at: Blast, e: Body, share = 1): void {
+  const { push } = p.explode!;
+  if (!push) return;
+  const dx = world.arena.dx(at, e),
+    dy = world.arena.dy(at, e),
+    d = hypot(dx, dy) || 1;
+  const f = push * share * rampDown(d, at.radius + e.r);
+  kick(e, dx / d, dy / d, f);
+}
+
+function blastShips(world: World, p: Projectile, at: Blast, hurt: Set<number>, caught: ReadonlySet<Ship | Part>): void {
+  const { owner } = p;
   for (const t of world.ships) {
     if (!t.alive || hurt.has(t.id) || !caught.has(t)) continue;
-    if (t.side === owner.side && !(ex.hurtsOwner && t === owner)) continue;
+    if (t.side === owner.side && !(p.explode!.hurtsOwner && t === owner)) continue;
     hurt.add(t.id);
-    shove(t);
-    damageShip(world, t, dmg, t.x, t.y, null, BLAST, false, owner);
+    shove(world, p, at, t);
+    damageShip(world, t, blastDamage(p), t.x, t.y, null, BLAST, false, owner);
   }
+}
+
+function blastDrones(world: World, p: Projectile, at: Blast, hurt: Set<number>): void {
   for (const d of world.drones) {
-    if (isExposed(d) && !hurt.has(d.id) && d.owner.side !== owner.side && inBlast(world, at, d)) {
+    if (isExposed(d) && !hurt.has(d.id) && d.owner.side !== p.owner.side && inBlast(world, at, d)) {
       hurt.add(d.id);
-      world.damage(d, dmg, d.x, d.y, owner, BLAST);
+      world.damage(d, blastDamage(p), d.x, d.y, p.owner, BLAST);
     }
   }
+}
+
+function blastStructures(
+  world: World,
+  p: Projectile,
+  at: Blast,
+  hurt: Set<number>,
+  caught: ReadonlySet<Ship | Part>,
+): void {
   for (const d of structures(world)) {
     if (
       !d.alive ||
       hurt.has(hullId(d)!) ||
-      d.side === owner.side ||
+      d.side === p.owner.side ||
       !inBlast(world, at, d) ||
       (d.kind === 'part' && !caught.has(d))
     )
       continue;
     hurt.add(hullId(d)!);
-    if (d.kind === 'part') shove(d.owner);
-    world.damage(d, dmg, d.x, d.y, owner, BLAST);
+    if (d.kind === 'part') shove(world, p, at, d.owner);
+    world.damage(d, blastDamage(p), d.x, d.y, p.owner, BLAST);
   }
+}
+
+function wipeOutShots(world: World, p: Projectile, at: Blast): void {
   for (const q of world.projectiles) {
-    if (!isLoose(q) || q === p || q.owner.side === owner.side || !inBlast(world, at, q)) continue;
+    if (!isLoose(q) || q === p || q.owner.side === p.owner.side || !inBlast(world, at, q)) continue;
     q.alive = false;
     world.turns?.destroyed.add(q);
     world.emit({ type: 'fizzle', x: q.x, y: q.y, color: q.color });
   }
+}
+
+function blastRocks(world: World, p: Projectile, at: Blast): void {
   for (const a of world.solidAsteroids()) {
     if (!inBlast(world, at, a)) continue;
-    if (ex.chain) {
+    if (p.explode!.chain) {
       destroyAsteroid(world, a, false);
       continue;
     }
-    shove(a, 0.5);
-    damageAsteroid(world, a, dmg);
+    shove(world, p, at, a, 0.5);
+    damageAsteroid(world, a, blastDamage(p));
   }
 }
 

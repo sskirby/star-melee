@@ -516,17 +516,7 @@ export class Explosions {
   addDebris(piece: Debris['obj'], x: number, y: number, size: number, vx: number, vy: number, ownShape = false): void {
     const c = this.cfg,
       rng = this.rng;
-    let dx = piece.position.x - x,
-      dy = piece.position.y - y;
-    const len = Math.hypot(dx, dy);
-    if (len < 1e-3) {
-      const a = rng() * FULL_TURN;
-      dx = Math.cos(a);
-      dy = Math.sin(a);
-    } else {
-      dx /= len;
-      dy /= len;
-    }
+    const [dx, dy] = this.outward(piece.position.x - x, piece.position.y - y);
     // Smaller parts fly faster.
     const speed = range(rng, c.debrisSpeed) * (0.6 + rng() * 0.8);
     const mat = piece.material;
@@ -549,6 +539,14 @@ export class Explosions {
       size,
       ownShape,
     });
+  }
+
+  /** Which way a piece flies that is this far from the middle of the blast: straight out, or any way from the middle itself. */
+  private outward(dx: number, dy: number): [x: number, y: number] {
+    const len = Math.hypot(dx, dy);
+    if (len >= 1e-3) return [dx / len, dy / len];
+    const a = this.rng() * FULL_TURN;
+    return [Math.cos(a), Math.sin(a)];
   }
 
   /** (Not its shape: that is three.js's own, which all sprites share.) */
@@ -689,12 +687,9 @@ export class Explosions {
   }
 
   private flySparks(dt: number): void {
-    const pos = this.sPos,
-      col = this.sCol;
     const slow = Math.pow(0.5, dt);
     let longest = 0;
     this.sparks.step(dt, (d, i) => {
-      const k = d.life / d.max;
       d.vx *= slow;
       d.vy *= slow;
       d.x += d.vx * dt;
@@ -703,42 +698,52 @@ export class Explosions {
       const tailX = d.vx * SPARK_TAIL,
         tailY = d.vy * SPARK_TAIL;
       longest = Math.max(longest, Math.abs(tailX), Math.abs(tailY));
-      const o = i * 6;
-      pos[o] = d.x;
-      pos[o + 1] = d.y;
-      pos[o + 2] = 9;
-      pos[o + 3] = d.x - tailX;
-      pos[o + 4] = d.y - tailY;
-      pos[o + 5] = 9;
-      // Head white-yellow, tail orange, both fading.
-      col[o] = 2.2 * k;
-      col[o + 1] = 1.8 * k;
-      col[o + 2] = 1.0 * k;
-      col[o + 3] = 1.2 * k;
-      col[o + 4] = 0.4 * k;
-      col[o + 5] = 0.1 * k;
+      this.drawSpark(i, d, tailX, tailY);
     });
     this.sparks.show(this.sparkLines, 2, longest * Math.SQRT2);
   }
 
+  /** Spark `i` of the batch: a line from its head, white-yellow, to its tail, orange, both fading. */
+  private drawSpark(i: number, d: Mote, tailX: number, tailY: number): void {
+    const { sPos: pos, sCol: col } = this,
+      k = d.life / d.max,
+      o = i * 6;
+    pos[o] = d.x;
+    pos[o + 1] = d.y;
+    pos[o + 2] = 9;
+    pos[o + 3] = d.x - tailX;
+    pos[o + 4] = d.y - tailY;
+    pos[o + 5] = 9;
+    col[o] = 2.2 * k;
+    col[o + 1] = 1.8 * k;
+    col[o + 2] = 1.0 * k;
+    col[o + 3] = 1.2 * k;
+    col[o + 4] = 0.4 * k;
+    col[o + 5] = 0.1 * k;
+  }
+
   private driftSmoke(dt: number): void {
-    const pos = this.mPos,
-      col = this.mCol;
     this.smoke.step(dt, (d, i) => {
-      const k = d.life / d.max;
       d.x += d.vx * dt;
       d.y += d.vy * dt;
       this.ground.keepOut(d, d);
-      pos[i * 3] = d.x;
-      pos[i * 3 + 1] = d.y;
-      pos[i * 3 + 2] = 4;
-      const o = i * 4;
-      col[o] = 0.12;
-      col[o + 1] = 0.11;
-      col[o + 2] = 0.1;
-      col[o + 3] = 0.5 * k;
+      this.drawSmoke(i, d);
     });
     this.smoke.show(this.smokePoints, 1, SMOKE_REACH);
+  }
+
+  /** Puff `i` of the trails' smoke, which thins out. */
+  private drawSmoke(i: number, d: Mote): void {
+    const { mPos: pos, mCol: col } = this,
+      at = i * 3,
+      o = i * 4;
+    pos[at] = d.x;
+    pos[at + 1] = d.y;
+    pos[at + 2] = 4;
+    col[o] = 0.12;
+    col[o + 1] = 0.11;
+    col[o + 2] = 0.1;
+    col[o + 3] = 0.5 * (d.life / d.max);
   }
 
   clear(): void {

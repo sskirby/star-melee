@@ -11,6 +11,7 @@ import {
   type CustomHazards,
   type CustomKey,
 } from '../../sim/world/custom-hazards.ts';
+import type { Point } from '../../sim/space/motion.ts';
 import { HAZARD_LEVELS } from '../../sim/world/hazard-level.ts';
 import { Button, cx, SwitchButton, SwitchRow } from '../../ui/kit/ui-kit.tsx';
 import { PanelBox } from '../../ui/kit/panel-box.tsx';
@@ -218,141 +219,173 @@ const uneven = (n: number, of: number): number => (n * 0.618034 * of) % of;
 const SIZES = { any: 22, small: 16, medium: 22, large: 29 } as const;
 const ROCKS = { none: 0, few: 8, normal: 16, many: 32, packed: 48 } as const;
 const WEDGES = { off: 0, rare: 1, normal: 2, often: 3 } as const;
+const PLATFORMS = { none: 0, maybe: 2, one: 1, two: 2 } as const;
 const DROPS = { off: 0, normal: 1, many: 3 } as const;
 /** What is left to chance is drawn this faint. */
 const MAYBE = 0.35;
 
+type PartProps = { hazards: CustomHazards };
+
 /** A sketch of the arena, not to scale: what is picked, and faintly what may be there. */
-function ArenaMap({ hazards: h }: { hazards: CustomHazards }) {
-  const r = SIZES[h.size],
-    anyBody = h.centre === 'any',
-    planet = counts('minefield', h),
-    rocks = Array.from({ length: ROCKS[h.asteroids] }, (_, i) => i);
-  const flares = h.centre === 'star' ? WEDGES[h.flares] : 0,
-    jets = h.centre === 'blackHole' && h.flares !== 'off';
-  const platforms = planet && h.platforms !== 'none' ? (h.platforms === 'one' ? 1 : 2) : 0;
-  return (
-    <div className="flex min-h-40 flex-col rounded-lg border border-line bg-space phone:min-h-0 max-[599px]:[display:none]">
-      {/* (Placed so that the rows beside it say how high it is.) */}
-      <div className="relative flex-1">
-        <svg
-          viewBox="0 0 200 200"
-          className="absolute inset-0 size-full"
-          role="img"
-          aria-label="A sketch of this arena"
-        >
-          <defs>
-            <radialGradient id="map-planet" cx=".35" cy=".3">
-              <stop offset="0" className="[stop-color:var(--color-energy)]" />
-              <stop offset="1" className="[stop-color:var(--color-accent)]" />
-            </radialGradient>
-            <radialGradient id="map-star">
-              <stop offset="0" className="[stop-color:var(--color-white)]" />
-              <stop offset=".6" className="[stop-color:var(--color-gold)]" />
-              <stop offset="1" className="[stop-color:var(--color-ember)]" />
-            </radialGradient>
-          </defs>
-          <g className="rocks fill-rock stroke-rock" strokeWidth="0" opacity={h.layout === 'any' ? MAYBE : 1}>
-            {rocks.map((i) => {
-              if (h.layout !== 'shower') {
-                const { x, y } = spot(i / rocks.length, 72 + uneven(i, 14));
-                return <circle key={i} cx={x} cy={y} r={2 + (i % 3)} />;
-              }
-              const x = 12 + uneven(i, 176),
-                y = 10 + uneven(i * 7 + 3, 180);
-              return (
-                <g key={i}>
-                  <path d={`M${x} ${y}l-9 -5`} strokeWidth="1" opacity=".6" />
-                  <circle cx={x} cy={y} r={2 + (i % 3)} />
-                </g>
-              );
-            })}
-          </g>
-          {Array.from({ length: flares }, (_, i) => {
-            const a = spot(i / 3 + 0.05, 62),
-              b = spot(i / 3 + 0.17, 62);
-            return (
-              <path
-                key={i}
-                className="flare fill-ember"
-                d={`M${MID.x} ${MID.y}L${a.x} ${a.y}A62 62 0 0 1 ${b.x} ${b.y}Z`}
-                opacity=".5"
-              />
-            );
-          })}
-          {jets && (
-            <path
-              className="jets fill-jet"
-              d="M96 100L88 20h24L104 100L112 180h-24z"
-              opacity={{ off: 0, rare: 0.3, normal: 0.5, often: 0.85 }[h.flares]}
-              transform="rotate(25 100 100)"
-            />
-          )}
-          {planet && h.minefield !== 'off' && (
-            <g className="mines fill-ember" opacity={h.minefield === 'on' && !anyBody ? 1 : MAYBE}>
-              {Array.from({ length: 10 }, (_, i) => {
-                const { x, y } = spot(i / 10, r + 15);
-                return <circle key={i} cx={x} cy={y} r="2.2" />;
-              })}
-            </g>
-          )}
-          {h.centre === 'blackHole' ? (
-            <g>
-              <circle cx="100" cy="100" r={r + 5} className="fill-none stroke-jet" strokeWidth="3" opacity=".7" />
-              <circle cx="100" cy="100" r={r} className="fill-black" />
-            </g>
-          ) : (
-            <circle
-              cx="100"
-              cy="100"
-              r={r}
-              fill={anyBody ? 'none' : h.centre === 'star' ? 'url(#map-star)' : 'url(#map-planet)'}
-              className={anyBody || h.size === 'any' ? 'stroke-ink' : undefined}
-              strokeDasharray="3 4"
-              opacity={anyBody ? 0.7 : 1}
-            />
-          )}
-          {anyBody && (
-            <text x="100" y="107" textAnchor="middle" fontSize="20" className="fill-ink" opacity=".7">
-              ?
-            </text>
-          )}
-          {Array.from({ length: platforms }, (_, i) => {
-            const { x, y } = spot(i / 2 + 0.64, r + 26);
-            return (
-              <rect
-                key={i}
-                className="platform fill-gold"
-                x={x - 6}
-                y={y - 3}
-                width="12"
-                height="6"
-                transform={`rotate(${40 + i * 180} ${x} ${y})`}
-                opacity={h.platforms === 'maybe' || anyBody ? MAYBE : 1}
-              />
-            );
-          })}
-          {Array.from({ length: DROPS[h.powerUps] }, (_, i) => {
-            const { x, y } = spot(i / 3 + 0.3, r + 34);
-            return (
-              <rect
-                key={i}
-                className="drop fill-crew"
-                x={x - 3.5}
-                y={y - 3.5}
-                width="7"
-                height="7"
-                transform={`rotate(45 ${x} ${y})`}
-              />
-            );
-          })}
-          <path d="M12 60l14 6-14 6 4-6z" className="fill-energy" />
-          <path d="M188 128l-14 6 14 6-4-6z" className="fill-muted" />
-        </svg>
-      </div>
-      <p className="m-0 px-2 pb-1.5 text-center text-xs opacity-60 phone:pb-0.5 phone:text-2xs">
-        Faint: only in some fights
-      </p>
+const ArenaMap = ({ hazards: h }: PartProps) => (
+  <div className="flex min-h-40 flex-col rounded-lg border border-line bg-space phone:min-h-0 max-[599px]:[display:none]">
+    {/* (Placed so that the rows beside it say how high it is.) */}
+    <div className="relative flex-1">
+      <svg viewBox="0 0 200 200" className="absolute inset-0 size-full" role="img" aria-label="A sketch of this arena">
+        <defs>
+          <radialGradient id="map-planet" cx=".35" cy=".3">
+            <stop offset="0" className="[stop-color:var(--color-energy)]" />
+            <stop offset="1" className="[stop-color:var(--color-accent)]" />
+          </radialGradient>
+          <radialGradient id="map-star">
+            <stop offset="0" className="[stop-color:var(--color-white)]" />
+            <stop offset=".6" className="[stop-color:var(--color-gold)]" />
+            <stop offset="1" className="[stop-color:var(--color-ember)]" />
+          </radialGradient>
+        </defs>
+        <Rocks hazards={h} />
+        <Flares hazards={h} />
+        <Jets hazards={h} />
+        <Mines hazards={h} />
+        <Centre hazards={h} />
+        <Platforms hazards={h} />
+        <PowerUps hazards={h} />
+        <path d="M12 60l14 6-14 6 4-6z" className="fill-energy" />
+        <path d="M188 128l-14 6 14 6-4-6z" className="fill-muted" />
+      </svg>
     </div>
+    <p className="m-0 px-2 pb-1.5 text-center text-xs opacity-60 phone:pb-0.5 phone:text-2xs">
+      Faint: only in some fights
+    </p>
+  </div>
+);
+
+/** 0, 1, 2... for so many of a thing. */
+const indexes = (n: number): number[] => Array.from({ length: n }, (_, i) => i);
+
+/** In a ring, or anywhere, each with a tail, for a shower. */
+const Rocks = ({ hazards: { layout, asteroids } }: PartProps) => (
+  <g className="rocks fill-rock stroke-rock" strokeWidth="0" opacity={layout === 'any' ? MAYBE : 1}>
+    {indexes(ROCKS[asteroids]).map((i) =>
+      layout === 'shower' ? (
+        <FallingRock key={i} i={i} />
+      ) : (
+        <Rock key={i} i={i} at={spot(i / ROCKS[asteroids], 72 + uneven(i, 14))} />
+      ),
+    )}
+  </g>
+);
+const Rock = ({ i, at }: { i: number; at: Point }) => <circle cx={at.x} cy={at.y} r={2 + (i % 3)} />;
+function FallingRock({ i }: { i: number }) {
+  const at = { x: 12 + uneven(i, 176), y: 10 + uneven(i * 7 + 3, 180) };
+  return (
+    <g>
+      <path d={`M${at.x} ${at.y}l-9 -5`} strokeWidth="1" opacity=".6" />
+      <Rock i={i} at={at} />
+    </g>
   );
 }
+
+/** Wedges out of a star. */
+const Flares = ({ hazards: { centre, flares } }: PartProps) =>
+  centre === 'star' &&
+  indexes(WEDGES[flares]).map((i) => {
+    const a = spot(i / 3 + 0.05, 62),
+      b = spot(i / 3 + 0.17, 62);
+    return (
+      <path
+        key={i}
+        className="flare fill-ember"
+        d={`M${MID.x} ${MID.y}L${a.x} ${a.y}A62 62 0 0 1 ${b.x} ${b.y}Z`}
+        opacity=".5"
+      />
+    );
+  });
+
+/** Both ways out of a black hole, fainter the rarer they are. */
+const Jets = ({ hazards: { centre, flares } }: PartProps) =>
+  centre === 'blackHole' &&
+  flares !== 'off' && (
+    <path
+      className="jets fill-jet"
+      d="M96 100L88 20h24L104 100L112 180h-24z"
+      opacity={{ rare: 0.3, normal: 0.5, often: 0.85 }[flares]}
+      transform="rotate(25 100 100)"
+    />
+  );
+
+const Mines = ({ hazards: h }: PartProps) =>
+  counts('minefield', h) &&
+  h.minefield !== 'off' && (
+    <g className="mines fill-ember" opacity={h.minefield === 'on' && h.centre !== 'any' ? 1 : MAYBE}>
+      {indexes(10).map((i) => {
+        const { x, y } = spot(i / 10, SIZES[h.size] + 15);
+        return <circle key={i} cx={x} cy={y} r="2.2" />;
+      })}
+    </g>
+  );
+
+/** A black hole with its ring, a star, a planet, or a question mark where it may be any of them. */
+function Centre({ hazards: { centre, size } }: PartProps) {
+  const r = SIZES[size],
+    any = centre === 'any';
+  if (centre === 'blackHole')
+    return (
+      <g>
+        <circle cx="100" cy="100" r={r + 5} className="fill-none stroke-jet" strokeWidth="3" opacity=".7" />
+        <circle cx="100" cy="100" r={r} className="fill-black" />
+      </g>
+    );
+  return (
+    <>
+      <circle
+        cx="100"
+        cy="100"
+        r={r}
+        fill={any ? 'none' : centre === 'star' ? 'url(#map-star)' : 'url(#map-planet)'}
+        className={any || size === 'any' ? 'stroke-ink' : undefined}
+        strokeDasharray="3 4"
+        opacity={any ? 0.7 : 1}
+      />
+      {any && (
+        <text x="100" y="107" textAnchor="middle" fontSize="20" className="fill-ink" opacity=".7">
+          ?
+        </text>
+      )}
+    </>
+  );
+}
+
+const Platforms = ({ hazards: h }: PartProps) =>
+  counts('platforms', h) &&
+  indexes(PLATFORMS[h.platforms]).map((i) => {
+    const { x, y } = spot(i / 2 + 0.64, SIZES[h.size] + 26);
+    return (
+      <rect
+        key={i}
+        className="platform fill-gold"
+        x={x - 6}
+        y={y - 3}
+        width="12"
+        height="6"
+        transform={`rotate(${40 + i * 180} ${x} ${y})`}
+        opacity={h.platforms === 'maybe' || h.centre === 'any' ? MAYBE : 1}
+      />
+    );
+  });
+
+const PowerUps = ({ hazards: { powerUps, size } }: PartProps) =>
+  indexes(DROPS[powerUps]).map((i) => {
+    const { x, y } = spot(i / 3 + 0.3, SIZES[size] + 34);
+    return (
+      <rect
+        key={i}
+        className="drop fill-crew"
+        x={x - 3.5}
+        y={y - 3.5}
+        width="7"
+        height="7"
+        transform={`rotate(45 ${x} ${y})`}
+      />
+    );
+  });

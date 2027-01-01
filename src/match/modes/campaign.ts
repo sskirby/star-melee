@@ -99,6 +99,16 @@ function foesTitle(campaign: Campaign): string {
   return here && captainOf(campaign, here)?.name === name ? name : `The ${name}`;
 }
 
+/** The list that the map comes up with: of a new ace's perks, or of the ark's mods if there are some to pick. */
+function listToOpen(campaign: Campaign): CampaignMode['list'] {
+  if (campaign.newAce) return 'ace';
+  return modChoices(campaign).length && !campaign.state.battle ? 'ark' : null;
+}
+
+/** What something that was done on the map has brought, if it says. */
+const newsIn = (came: unknown): Outcome | DominionNews | null =>
+  came && typeof came === 'object' ? (came as Outcome | DominionNews) : null;
+
 /** What each seat of a battle is called on screen: '' for a player's own. */
 function battleNames(
   campaign: Campaign,
@@ -350,7 +360,7 @@ export class CampaignMode extends GameMode {
     this.mapCursor = null;
     this.probing = false;
     this.improvedNow = '';
-    this.list = campaign.newAce ? 'ace' : modChoices(campaign).length && !campaign.state.battle ? 'ark' : null;
+    this.list = listToOpen(campaign);
     this.improving = campaign.choices.length && !campaign.battle ? '' : null;
     game.setOverlay('campaign');
   }
@@ -378,7 +388,7 @@ export class CampaignMode extends GameMode {
       came = what(campaign);
     this.alarmedNow ||= alarmNews(campaign, before);
     if (campaign.state.ark !== at || campaign.state.battle) this.mapCursor = null; // on to where the ark is now, or who caught it
-    const news = came && typeof came === 'object' ? (came as Outcome | DominionNews) : null;
+    const news = newsIn(came);
     this.boardedNow = campaign.battle ? null : campaign.board(); // (the ends of a battle and a turn do that themselves)
     this.news = this.boardedNow ? both(news && 'caught' in news ? null : news, this.boardedNow) : news;
     if (news && news !== said && 'mods' in news && news.mods && !campaign.battle) {
@@ -605,15 +615,7 @@ export class CampaignMode extends GameMode {
       case 'retreat':
         return this.mayRetreat;
       case 'endTurn':
-        return (
-          game.choosing &&
-          !game.sidePage &&
-          !list &&
-          this.improving === null &&
-          !this.probing &&
-          !!run &&
-          hasWorkLeft(run)
-        );
+        return game.choosing && !game.sidePage && !this.listed && !this.probing && !!run && hasWorkLeft(run);
       default:
         return false;
     }

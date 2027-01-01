@@ -239,50 +239,64 @@ export class Synth {
 
   /** One oscillator (with its vibrato and FM) or noise source; adds what must be started to `sources`. */
   source(v: Voice, t0: number, t1: number | undefined, detune: number, pitch: number, sources: Started[]): AudioNode {
-    const ctx = this.ctx;
-    if (v.wave === 'noise' || v.wave === 'pink' || v.wave === 'brown') {
-      const src = ctx.createBufferSource();
-      const buf = this.noise[v.wave];
-      src.buffer = buf;
-      src.loop = true;
-      src.playbackRate.value = pitch;
-      src.detune.value = detune;
-      // Each copy reads from its own random place, so unison noise is wide, not louder.
-      sources.push({ node: src, offset: Math.random() * buf.duration * 0.9 });
-      return src;
-    }
-    const osc = ctx.createOscillator();
+    if (v.wave === 'noise' || v.wave === 'pink' || v.wave === 'brown')
+      return this.noiseSource(v.wave, detune, pitch, sources);
+    const osc = this.ctx.createOscillator();
     osc.type = v.wave ?? 'sine';
     const [f0, f1] = pair(v.freq ?? 440);
-    const te = sweepEnd(t0, t1, v.sweep);
-    ramp(osc.frequency, f0 * pitch, f1 * pitch, t0, te);
+    ramp(osc.frequency, f0 * pitch, f1 * pitch, t0, sweepEnd(t0, t1, v.sweep));
     osc.detune.value = detune;
     sources.push({ node: osc });
-    const vib = v.vibrato;
-    if (vib) {
-      const lfo = ctx.createOscillator();
-      const depth = ctx.createGain();
-      lfo.frequency.value = vib.rate ?? 8;
-      depth.gain.value = (vib.depth ?? 20) * pitch;
-      lfo.connect(depth).connect(osc.frequency);
-      sources.push({ node: lfo });
-    }
-    const fm = v.fm;
-    if (fm) {
-      const mod = ctx.createOscillator();
-      mod.type = fm.wave ?? 'sine';
-      const ratio = fm.ratio ?? 1;
-      const [m0, m1] = fm.freq !== undefined ? pair(fm.freq) : [f0 * ratio, f1 * ratio];
-      ramp(mod.frequency, m0 * pitch, m1 * pitch, t0, te);
-      mod.detune.value = detune;
-      const [d0, d1] = pair(fm.depth ?? f0);
-      const depth = ctx.createGain();
-      depth.gain.setValueAtTime(d0 * pitch, t0);
-      if (d1 !== d0 && t1 !== undefined) depth.gain.linearRampToValueAtTime(d1 * pitch, t1);
-      mod.connect(depth).connect(osc.frequency);
-      sources.push({ node: mod });
-    }
+    if (v.vibrato) this.vibrate(osc, v.vibrato, pitch, sources);
+    if (v.fm) this.modulate(osc, v, v.fm, [t0, t1], detune, pitch, sources);
     return osc;
+  }
+
+  private noiseSource(color: NoiseColor, detune: number, pitch: number, sources: Started[]): AudioNode {
+    const src = this.ctx.createBufferSource();
+    const buf = this.noise[color];
+    src.buffer = buf;
+    src.loop = true;
+    src.playbackRate.value = pitch;
+    src.detune.value = detune;
+    // Each copy reads from its own random place, so unison noise is wide, not louder.
+    sources.push({ node: src, offset: Math.random() * buf.duration * 0.9 });
+    return src;
+  }
+
+  /** A wobble of an oscillator's pitch. */
+  private vibrate(osc: OscillatorNode, wobble: NonNullable<Voice['vibrato']>, pitch: number, sources: Started[]): void {
+    const lfo = this.ctx.createOscillator();
+    const depth = this.ctx.createGain();
+    lfo.frequency.value = wobble.rate ?? 8;
+    depth.gain.value = (wobble.depth ?? 20) * pitch;
+    lfo.connect(depth).connect(osc.frequency);
+    sources.push({ node: lfo });
+  }
+
+  /** FM: a second oscillator drives the pitch of the one that layer `v` is played with. */
+  private modulate(
+    osc: OscillatorNode,
+    v: Voice,
+    fm: NonNullable<Voice['fm']>,
+    [t0, t1]: readonly [start: number, end: number | undefined],
+    detune: number,
+    pitch: number,
+    sources: Started[],
+  ): void {
+    const mod = this.ctx.createOscillator();
+    mod.type = fm.wave ?? 'sine';
+    const [f0, f1] = pair(v.freq ?? 440);
+    const ratio = fm.ratio ?? 1;
+    const [m0, m1] = fm.freq !== undefined ? pair(fm.freq) : [f0 * ratio, f1 * ratio];
+    ramp(mod.frequency, m0 * pitch, m1 * pitch, t0, sweepEnd(t0, t1, v.sweep));
+    mod.detune.value = detune;
+    const [d0, d1] = pair(fm.depth ?? f0);
+    const depth = this.ctx.createGain();
+    depth.gain.setValueAtTime(d0 * pitch, t0);
+    if (d1 !== d0 && t1 !== undefined) depth.gain.linearRampToValueAtTime(d1 * pitch, t1);
+    mod.connect(depth).connect(osc.frequency);
+    sources.push({ node: mod });
   }
 
   filter(
@@ -523,13 +537,16 @@ function makeNoise(ctx: BaseAudioContext): Record<NoiseColor, AudioBuffer> {
     br[i] = last;
   }
   // Pink and brown come out much quieter than white; bring them to a comparable loudness.
-  for (const d of [p, br]) {
-    let sum = 0;
-    for (let i = 0; i < len; i++) sum += d[i] * d[i];
-    const k = 0.4 / Math.sqrt(sum / len || 1);
-    for (let i = 0; i < len; i++) d[i] *= k;
-  }
+  for (const samples of [p, br]) levelOut(samples, 0.4);
   return { noise: white, pink, brown };
+}
+
+/** Scale samples to this loudness (their root mean square). */
+function levelOut(samples: Float32Array, loudness: number): void {
+  let sum = 0;
+  for (const x of samples) sum += x * x;
+  const k = loudness / Math.sqrt(sum / samples.length || 1);
+  for (let i = 0; i < samples.length; i++) samples[i] *= k;
 }
 
 /** A stereo impulse response for a big, dark space: decaying noise that loses its highs as it fades. */

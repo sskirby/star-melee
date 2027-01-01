@@ -181,6 +181,11 @@ function Board({ g }: GameProps) {
   );
 }
 
+/** The outline of a key, with a gap to the next. */
+const KeyShape = ({ drawn: [, x, y, w = 1, h = 1], className }: { drawn: DrawnKey; className: string }) => (
+  <rect x={px(x) + 2} y={px(y) + 2} width={px(w) - 4} height={px(h) - 4} rx="6" className={className} />
+);
+
 /** One key of the drawing, with what is printed on it, and what it does if a player flies with it. */
 function Keycap({ g, drawn, held }: GameProps & { drawn: DrawnKey; held: boolean }) {
   const [code, x, y, w = 1, h = 1] = drawn;
@@ -200,24 +205,8 @@ function Keycap({ g, drawn, held }: GameProps & { drawn: DrawnKey; held: boolean
       style={flown ? playerColor(game.render.playerColors[slot.player!]) : undefined}
       onClick={flown ? () => g.askForKey(slot) : undefined}
     >
-      <rect
-        x={px(x) + 2}
-        y={px(y) + 2}
-        width={px(w) - 4}
-        height={px(h) - 4}
-        rx="6"
-        className={lit ? 'fill-gold stroke-gold' : 'fill-btn stroke-line'}
-      />
-      {flown && !lit && (
-        <rect
-          x={px(x) + 2}
-          y={px(y) + 2}
-          width={px(w) - 4}
-          height={px(h) - 4}
-          rx="6"
-          className="fill-(--pc)/25 stroke-(--pc)"
-        />
-      )}
+      <KeyShape drawn={drawn} className={lit ? 'fill-gold stroke-gold' : 'fill-btn stroke-line'} />
+      {flown && !lit && <KeyShape drawn={drawn} className="fill-(--pc)/25 stroke-(--pc)" />}
       <text
         x={middle}
         y={px(y + h / 2) + (room ? 0 : 4)}

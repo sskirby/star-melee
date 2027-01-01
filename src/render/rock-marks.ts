@@ -60,6 +60,10 @@ const SIDES: readonly (readonly [x: number, y: number])[] = [
 /** On which side of each rock its seconds were last, of SIDES. They stay there while there is room, rather than hop about. */
 export type Sides = WeakMap<Asteroid, number>;
 
+/** Whether it is in the window, at least `margin` from its edges (or, below 0, no further out than that). */
+const inWindow = ({ x, y }: Point, width: number, height: number, margin: number): boolean =>
+  x > margin && x < width - margin && y > margin && y < height - margin;
+
 /** What this spot is too near to, if anything. */
 const inTheWay = ({ x, y }: Point, taken: readonly Box[]): Box | undefined =>
   taken.find(
@@ -82,9 +86,26 @@ function besideRock(
     else at.y = dy > 0 ? box.top + box.height + CLEAR : box.top - CLEAR;
   }
   const more = Math.abs(at.x - rock.x) + Math.abs(at.y - rock.y) - by;
-  return more <= FARTHEST && at.x > EDGE && at.x < width - EDGE && at.y > EDGE && at.y < height - EDGE
-    ? { ...at, more }
-    : null;
+  return more <= FARTHEST && inWindow(at, width, height, EDGE) ? { ...at, more } : null;
+}
+
+/** Which of these spots, one for each of SIDES, is nearest to the rock, with a head start for the side they were on `last`. */
+function nearestSide(found: readonly ({ more: number } | null)[], last: number | undefined): number {
+  const cost = found.map((spot, side) => (!spot ? Infinity : Math.max(0, spot.more - (side === last ? STAY : 0))));
+  const least = Math.min(...cost);
+  return last !== undefined && cost[last] === least ? last : cost.indexOf(least);
+}
+
+/** Where a path comes into the window, and the way it goes there. `spots`: its points, from the rock on. Null if its end is not `clear`, nor any of the rest. */
+function whereItComesIn(spots: readonly Point[], clear: (spot: Point) => boolean): MarkSpot | null {
+  // Back from its end, or the last of it that is in view, as far as it is in view all the way.
+  let at = spots.findLastIndex(clear);
+  if (at < 0) return null;
+  while (at > 0 && clear(spots[at - 1])) at--;
+  let ahead = at;
+  while (ahead < spots.length - 1 && Math.hypot(spots[ahead].x - spots[at].x, spots[ahead].y - spots[at].y) < AHEAD)
+    ahead++;
+  return { ...spots[at], way: angleOf(spots[ahead].x - spots[at].x, spots[ahead].y - spots[at].y) };
 }
 
 /** Where to write the seconds for each of these rocks (see markSpot). Those by a rock in view keep clear of each other; an arrow stays where its path comes in. */
@@ -122,24 +143,11 @@ export function markSpot(
   const spots = onScreen(arena, view, one, width, height),
     [rock] = spots,
     r = (one.rock.r * height) / view.h;
-  const clear = (spot: Point) =>
-    spot.x > EDGE && spot.x < width - EDGE && spot.y > EDGE && spot.y < height - EDGE && !inTheWay(spot, taken);
-  if (rock.x > -r && rock.x < width + r && rock.y > -r && rock.y < height + r) {
-    const last = sides.get(one.rock),
-      found = SIDES.map((to) => besideRock(rock, r + ABOVE, to, width, height, [...taken, ...others]));
-    const cost = found.map((spot, side) => (!spot ? Infinity : Math.max(0, spot.more - (side === last ? STAY : 0))));
-    const least = Math.min(...cost),
-      side = last !== undefined && cost[last] === least ? last : cost.indexOf(least),
-      { x, y } = found[side] ?? { x: rock.x, y: rock.y - r - ABOVE };
-    sides.set(one.rock, side);
-    return { x: clamp(x, EDGE, width - EDGE), y: clamp(y, EDGE, height - EDGE), way: null };
-  }
-  // Back from its end, or the last of it that is in view, as far as it is in view all the way.
-  let at = spots.findLastIndex(clear);
-  if (at < 0) return null;
-  while (at > 0 && clear(spots[at - 1])) at--;
-  let ahead = at;
-  while (ahead < spots.length - 1 && Math.hypot(spots[ahead].x - spots[at].x, spots[ahead].y - spots[at].y) < AHEAD)
-    ahead++;
-  return { ...spots[at], way: angleOf(spots[ahead].x - spots[at].x, spots[ahead].y - spots[at].y) };
+  if (!inWindow(rock, width, height, -r))
+    return whereItComesIn(spots, (spot) => inWindow(spot, width, height, EDGE) && !inTheWay(spot, taken));
+  const found = SIDES.map((to) => besideRock(rock, r + ABOVE, to, width, height, [...taken, ...others])),
+    side = nearestSide(found, sides.get(one.rock)),
+    { x, y } = found[side] ?? { x: rock.x, y: rock.y - r - ABOVE };
+  sides.set(one.rock, side);
+  return { x: clamp(x, EDGE, width - EDGE), y: clamp(y, EDGE, height - EDGE), way: null };
 }

@@ -1216,89 +1216,87 @@ export function outcomeText(
   shipById: (id: string) => ShipConfig | undefined,
   questsAll: readonly CampaignQuest[],
 ): string {
-  if ('taken' in came) {
-    return [
-      came.hunt && 'The alarm is full: the flagship has left home to hunt you down!',
-      came.taken.length > 0 && `The Dominion took ${listed(came.taken)} back.`,
-      ...came.raids.map(({ place, turns }) => `Raiders are headed for ${place}: ${turnsText(turns)} away.`),
-      ...afterArk(came.chasers ?? []),
-      came.caught &&
-        (came.caught === true
-          ? 'Ships of the Dominion have caught the ark!'
-          : `The ${came.caught} has caught the ark!`),
-      came.came && outcomeText(came.came, shipById, questsAll),
-    ]
-      .filter(Boolean)
-      .join(' ');
-  }
-  const {
-    metal,
-    crew,
-    blueprints,
-    lost,
-    scanned = [],
-    offer,
-    joined = [],
-    weakened,
-    quests = [],
-    swung,
-    blocked,
-    through,
-    probe,
-    met,
-    chasers = [],
-    trust = [],
-    toPick = [],
-    saved,
-    aces = [],
-    gone = [],
-    gotOut = [],
-    boarded = [],
-    mods,
-    recruits,
-    scrap,
-    convoy,
-    noShipFor,
-    calmed,
-    uncovered,
-    slowed,
-    probes,
-    swapped,
-    rival,
-    told,
-    trial,
-    towedOff,
-    found,
-    wreckAhead,
-  } = came;
-  const names = (ids: string[]) => shipNames(ids, shipById),
+  const names = (ids: string[]) => shipNames(ids, shipById);
+  const said =
+    'taken' in came
+      ? [...dominionNews(came), came.came && outcomeText(came.came, shipById, questsAll)]
+      : [
+          ...moveNews(came),
+          ...(came.quests ?? []).flatMap((q) => questNews(q, questsAll, shipById)),
+          ...afterArk(came.chasers ?? []),
+          ...placeNews(came, names),
+          ...goodsNews(came, names, shipById),
+          ...(came.trust ?? []).map(({ name, by, now }) => `${name}: ${signed(by)} trust, ${now} now.`),
+          ...[...new Set(came.toPick)].map((name) => `${name} will share a ship with you: choose which.`),
+          ...lossNews(came, names),
+          ...aceNews(came, names),
+        ];
+  return said.filter(Boolean).join(' ');
+}
+
+/** Some of them are only said if there is something to say. */
+type Said = string | false | 0 | null | undefined;
+
+/** What the Dominion did in its part of a turn. */
+const dominionNews = ({ hunt, taken, raids, chasers = [], caught }: DominionNews): Said[] => [
+  hunt && 'The alarm is full: the flagship has left home to hunt you down!',
+  taken.length > 0 && `The Dominion took ${listed(taken)} back.`,
+  ...raids.map(({ place, turns }) => `Raiders are headed for ${place}: ${turnsText(turns)} away.`),
+  ...afterArk(chasers),
+  caught && (caught === true ? 'Ships of the Dominion have caught the ark!' : `The ${caught} has caught the ark!`),
+];
+
+/** What a way takes the ark through. */
+const THROUGH: Record<NonNullable<Outcome['through']>, string> = {
+  gate: 'The ark came out of the other gate.',
+  hole: 'The ark came out of another black hole.',
+  jump: 'The ark has jumped.',
+};
+
+/** What the ark, or a probe, met with on its way. */
+const moveNews = ({ wreckAhead, through, blocked, met, swung, probe }: Outcome): Said[] => [
+  wreckAhead && 'Your last ark is out there somewhere, broken. There may be something left in it to save.',
+  through && THROUGH[through],
+  blocked && `Something was in the ark's way: ${blocked}.`,
+  met && (met === true ? "Ships of the Dominion are in the ark's way!" : `The ${met} is in the ark's way!`),
+  swung && `The ark swings round the star: ${counted(swung, 'more hex', 'more hexes')} this turn.`,
+  probe && `The probe hit something: ${probe}.`,
+  probe === null && 'The probe flew off the map, with nothing in its way.',
+];
+
+/** What became of those who were at a place. */
+const placeNews = (
+  { towedOff, rival, trial, told, joined = [], weakened, convoy }: Outcome,
+  names: (ids: string[]) => string,
+): Said[] => [
+  towedOff && `The Dominion has towed ${towedOff} away.`,
+  rival && rivalText(rival, names),
+  trial && (trial === 'passed' ? 'You passed the trial.' : 'The vault has seen enough, and shuts for good.'),
+  told && toldText(told),
+  joined.length > 0 && `The ${names(joined)} ${joined.length > 1 ? 'are' : 'is'} yours.`,
+  weakened && `Those who guard ${weakened} are short of crew now.`,
+  convoy && stoppedText(convoy),
+];
+
+/** Somebody has marked places on the player's map. */
+const toldText = ({ name, marked, gone }: NonNullable<Outcome['told']>): string =>
+  `${name} marked ${marked === 1 ? 'a place' : `${marked} places`} on your map${gone ? ', and flew on' : ''}.`;
+
+/** How many transports of a convoy were stopped. */
+function stoppedText({ stopped, of }: NonNullable<Outcome['convoy']>): string {
+  if (!stopped) return 'Every transport got away.';
+  return `You stopped ${stopped >= of ? 'every transport' : `${stopped} of ${of} transports`}.`;
+}
+
+/** What the ark got or gave, and what it has learnt. */
+function goodsNews(
+  came: Outcome,
+  names: (ids: string[]) => string,
+  shipById: (id: string) => ShipConfig | undefined,
+): Said[] {
+  const { metal, crew, probes, swapped, calmed, uncovered, slowed, blueprints, scanned = [], mods, offer } = came,
     goods = goodsText({ metal, crew });
   return [
-    wreckAhead && 'Your last ark is out there somewhere, broken. There may be something left in it to save.',
-    through &&
-      {
-        gate: 'The ark came out of the other gate.',
-        hole: 'The ark came out of another black hole.',
-        jump: 'The ark has jumped.',
-      }[through],
-    blocked && `Something was in the ark\'s way: ${blocked}.`,
-    met && (met === true ? "Ships of the Dominion are in the ark's way!" : `The ${met} is in the ark\'s way!`),
-    swung && `The ark swings round the star: ${counted(swung, 'more hex', 'more hexes')} this turn.`,
-    probe && `The probe hit something: ${probe}.`,
-    probe === null && 'The probe flew off the map, with nothing in its way.',
-    ...quests.flatMap((q) => questNews(q, questsAll, shipById)),
-    ...afterArk(chasers),
-    towedOff && `The Dominion has towed ${towedOff} away.`,
-    rival && rivalText(rival, names),
-    trial && (trial === 'passed' ? 'You passed the trial.' : 'The vault has seen enough, and shuts for good.'),
-    told &&
-      `${told.name} marked ${told.marked === 1 ? 'a place' : `${told.marked} places`} on your map${told.gone ? ', and flew on' : ''}.`,
-    joined.length > 0 && `The ${names(joined)} ${joined.length > 1 ? 'are' : 'is'} yours.`,
-    weakened && `Those who guard ${weakened} are short of crew now.`,
-    convoy &&
-      (convoy.stopped
-        ? `You stopped ${convoy.stopped >= convoy.of ? 'every transport' : `${convoy.stopped} of ${convoy.of} transports`}.`
-        : 'Every transport got away.'),
     goods && `You got ${goods}.`,
     probes && `You got ${probesText(probes)}.`,
     swapped && `The blueprint of the ${names([swapped])} is theirs now.`,
@@ -1309,28 +1307,39 @@ export function outcomeText(
     scanned.length > 0 && `Scans: ${listed(scanned.map((s) => `${shipById(s.id)?.name ?? s.id} ${scansText(s)}`))}.`,
     mods && 'There is a mod to pick for the ark.',
     offer && 'There is an improvement to choose for one of your blueprints.',
-    ...trust.map(({ name, by, now }) => `${name}: ${by > 0 ? '+' : '−'}${Math.abs(by)} trust, ${now} now.`),
-    ...[...new Set(toPick)].map((name) => `${name} will share a ship with you: choose which.`),
-    lost.length > 0 && `You lost the ${names(lost)}.`,
-    gone.length > 0 && `${listed(gone)} won\'t come home.`,
-    saved && `The sick bay saved ${saved} of the crew.`,
-    recruits && `${recruits} of the crew you beat joined you.`,
-    scrap && `The salvage yard got ${scrap} metal out of your lost ships.`,
+  ];
+}
+
+const signed = (n: number): string => `${n > 0 ? '+' : '−'}${Math.abs(n)}`;
+
+/** Who was lost in a battle, and what the ark's mods made of that. */
+const lossNews = ({ lost, gone = [], saved, recruits, scrap }: Outcome, names: (ids: string[]) => string): Said[] => [
+  lost.length > 0 && `You lost the ${names(lost)}.`,
+  gone.length > 0 && `${listed(gone)} won't come home.`,
+  saved && `The sick bay saved ${saved} of the crew.`,
+  recruits && `${recruits} of the crew you beat joined you.`,
+  scrap && `The salvage yard got ${scrap} metal out of your lost ships.`,
+];
+
+/** New aces, and those who were found, got home without their ship or have another now. */
+function aceNews(
+  { aces = [], found, gotOut = [], boarded = [], noShipFor }: Outcome,
+  names: (ids: string[]) => string,
+): Said[] {
+  const hasShip = (name: string) => boarded.some((b) => b.name === name);
+  return [
     ...aces.map(({ id, name, wins }) =>
       wins ? `${name} has won ${wins} battles, and gets another perk.` : `The ${names([id])} is an ace now: ${name}.`,
     ),
-    found &&
-      `${found} was in the wreck, alive.${boarded.some((b) => b.name === found) ? '' : ' They wait for a ship without an ace.'}`,
-    ...gotOut.filter((name) => !boarded.some((b) => b.name === name)).map((name) => `${name} got home in a pod.`),
+    found && `${found} was in the wreck, alive.${hasShip(found) ? '' : ' They wait for a ship without an ace.'}`,
+    ...gotOut.filter((name) => !hasShip(name)).map((name) => `${name} got home in a pod.`),
     ...boarded.map(
       ({ id, name }) =>
         `${name} ${gotOut.includes(name) ? 'got home in a pod, and ' : ''}flies the ${names([id])} now.`,
     ),
     noShipFor &&
       `${noShipFor === 1 ? 'An ace pilot was' : `${noShipFor} ace pilots were`} aboard, but you have no ship without one.`,
-  ]
-    .filter(Boolean)
-    .join(' ');
+  ];
 }
 
 /** The names of these ships (ids), listed. */
@@ -1407,14 +1416,7 @@ export function battleResult(
     };
   if (towed !== null)
     return {
-      title:
-        towed === 0
-          ? went === 'won'
-            ? 'Towed away'
-            : 'Battle lost'
-          : towed < 0
-            ? 'It burned up'
-            : 'They got the wreck',
+      title: wreckTitle(towed, went === 'won'),
       sub: `${shipsText(left)} left.${towed < 0 ? ' The ark falls back.' : ''}`,
     };
   if (held && convoy)
@@ -1426,6 +1428,13 @@ export function battleResult(
     title: saved === false ? 'The ship was destroyed' : went === 'drawn' ? 'Nobody is left' : 'Battle lost',
     sub: left ? 'The ark falls back.' : 'The ark falls back, without a ship left. Build more.',
   };
+}
+
+/** What became of a wreck that both sides were after. `towed`: the side that got it, or less than 0 for neither. */
+function wreckTitle(towed: number, won: boolean): string {
+  if (towed < 0) return 'It burned up';
+  if (towed > 0) return 'They got the wreck';
+  return won ? 'Towed away' : 'Battle lost';
 }
 
 /** The most names that a line of the recap has room for. */

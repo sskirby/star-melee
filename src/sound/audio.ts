@@ -143,24 +143,30 @@ export class Sound {
     if (!this.cfg.enabled || (this.paused && this.asleep)) return;
     const AC = audioContextClass();
     if (!AC) return;
-    if (!this.ctx) {
-      const ctx = new AC();
-      this.ctx = ctx;
-      this.connect(ctx);
-      ctx.addEventListener('statechange', () => {
-        if (this.paused && ctx.state === 'running') {
-          this.asleep = true;
-          this.sleep();
-        } // unlocked on the pause screen
-        if (this.ready && !this.chimed) {
-          this.chimed = true;
-          this.sample();
-        }
-        this.onChange?.();
-      });
-    }
+    const ctx = this.ctx ?? this.open(AC);
     // Safari can also report "interrupted" (e.g. after another tab took the audio).
-    if (this.ctx.state !== 'running' && this.ctx.state !== 'closed') this.ctx.resume().catch(() => {});
+    if (ctx.state !== 'running' && ctx.state !== 'closed') ctx.resume().catch(() => {});
+  }
+
+  private open(AC: typeof AudioContext): AudioContext {
+    const ctx = new AC();
+    this.ctx = ctx;
+    this.connect(ctx);
+    ctx.addEventListener('statechange', () => this.noticeState(ctx));
+    return ctx;
+  }
+
+  /** The browser let sound start, or stopped it. */
+  private noticeState(ctx: AudioContext): void {
+    if (this.paused && ctx.state === 'running') {
+      this.asleep = true;
+      this.sleep();
+    } // unlocked on the pause screen
+    if (this.ready && !this.chimed) {
+      this.chimed = true;
+      this.sample();
+    }
+    this.onChange?.();
   }
 
   /** Make what every sound plays into, in place of what was there: the sounds, and the echo, under way in that are gone. */
@@ -186,30 +192,38 @@ export class Sound {
     this.paused = on;
     this.dropped = false;
     clearTimeout(this.pauseTimer);
-    if (on) {
-      this.asleep = this.ready;
-      this.applyVolume();
-      this.pauseTimer = setTimeout(() => this.sleep(), PAUSE_FADE * 1000);
-      return;
-    }
+    if (on) this.fallAsleep();
+    else this.wakeUp();
+  }
+
+  private fallAsleep(): void {
+    this.asleep = this.ready;
+    this.applyVolume();
+    this.pauseTimer = setTimeout(() => this.sleep(), PAUSE_FADE * 1000);
+  }
+
+  private wakeUp(): void {
     this.aside?.ctx.close().catch(() => {});
     this.aside = null;
     this.applyVolume();
     // A spectator's hidden page can catch up with a fight that has gone on, but draws nothing that would stop its engines.
     if (document.visibilityState === 'hidden') this.reset();
     if (!this.asleep || !this.ctx) return;
-    const ctx = this.ctx;
-    const awake = () => {
-      if (this.paused || !this.asleep) return;
-      this.asleep = false;
-      if (this.ready) return;
-      // It didn't start again: ask for a key or a tap. The fight goes on meanwhile, so what was held is out of date.
-      this.reset();
-      this.connect(ctx);
-      this.onChange?.();
-    };
+    const ctx = this.ctx,
+      awake = () => this.awake(ctx);
     ctx.resume().then(awake, awake);
     this.pauseTimer = setTimeout(awake, 1000); // (a browser may leave the promise waiting)
+  }
+
+  /** The browser has had its time to go on with the sound of a fight that was paused. */
+  private awake(ctx: AudioContext): void {
+    if (this.paused || !this.asleep) return;
+    this.asleep = false;
+    if (this.ready) return;
+    // It didn't start again: ask for a key or a tap. The fight goes on meanwhile, so what was held is out of date.
+    this.reset();
+    this.connect(ctx);
+    this.onChange?.();
   }
 
   private sleep(): void {

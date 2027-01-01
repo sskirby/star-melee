@@ -51,6 +51,12 @@ export const sideSizes = (crowd: readonly Seated[]): number[] =>
  * smaller team. A computer makes way if that left one team two players short, and no team is left empty.
  */
 export function takeSides(crowd: Seated[], together: boolean): void {
+  const joined = seatLatecomers(crowd, together);
+  evenOut(crowd, joined);
+}
+
+/** A side for everyone who has none. Returns whether there was anyone. */
+function seatLatecomers(crowd: Seated[], together: boolean): boolean {
   const partners = crowd.find((p) => p.human && p.side !== undefined)?.side ?? 0;
   let joined = false;
   for (const p of crowd) {
@@ -59,6 +65,11 @@ export function takeSides(crowd: Seated[], together: boolean): void {
     p.side = together && p.human ? partners : orange < blue ? 1 : 0;
     joined = true;
   }
+  return joined;
+}
+
+/** Somebody changes sides if a team is empty, or two players short because someone has just `joined`: a computer if there is one. */
+function evenOut(crowd: Seated[], joined: boolean): void {
   const [blue, orange] = sideSizes(crowd),
     larger = orange > blue ? 1 : 0,
     more = Math.abs(blue - orange);
