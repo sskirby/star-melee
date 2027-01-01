@@ -84,6 +84,7 @@ import {
   whenLifted,
 } from './kit/ui-kit.tsx';
 import type { Ui } from '../app/screens.ts';
+import { taskKindOf } from '../sim/missions/tasks.ts';
 import { connectionText, netInfoText, pingText, roomText } from '../online/net-info.ts';
 
 type GameProps = { g: Game };
@@ -393,12 +394,7 @@ const focusAgain = (id: string): void =>
 
 /** Is the fight one with a clock, or something else that HoldClock tells? */
 const hasClock = (world: Game['shown']): boolean =>
-  !!world &&
-  (!!world.holdOut ||
-    !!world.convoys.length ||
-    !!world.wrecks.length ||
-    world.ships.some((s) => s.cfg.flagship) ||
-    typeof world.leaving === 'number');
+  !!world && (!!taskKindOf(world) || world.ships.some((s) => s.cfg.flagship) || typeof world.leaving === 'number');
 
 /** The special rule that a fight begins with. */
 const FightRule = ({ g, rule }: GameProps & { rule: NonNullable<Game['newRule']> }) => (

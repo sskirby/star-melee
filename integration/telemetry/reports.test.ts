@@ -210,6 +210,14 @@ for (const [kind, how, ends] of ENDS)
     );
   });
 
+test('a tug of war that the second team wins is counted like one that the first wins', async () => {
+  await flownGoal('tug', (w) => towedHome(w, 1));
+  assert.deepEqual(
+    counted.filter((x) => x.startsWith('goal/')),
+    ['goal/tug/towed'],
+  );
+});
+
 /** Two people online have fought a melee, set up by the host, to its end. */
 async function flownOnline(setUp: (host: MatchFlow) => void, ends: (w: Fight) => void) {
   const r = await room(),
@@ -410,6 +418,7 @@ function sentAWorldWithNoTimeLeft(game: Game): void {
     asteroidRespawnTimers: [],
     orphans: [],
     leaving: null,
+    safeSide: null,
     towedBy: null,
     towed: [],
     winner: null,

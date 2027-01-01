@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { openGame, words, type BareGame } from '../support/bare-game.ts';
 import type { StopKind } from '../../src/config/types.ts';
 import type { CoopRun } from '../../src/gauntlet/coop.ts';
+import { assertStarts } from '../../unit/support/says.ts';
 import { clearReports, counted } from '../../unit/src/telemetry/fakes/reports.ts';
 
 const TALON = 'talon_interceptor',
@@ -90,6 +91,20 @@ test('a card says who waits at each stop, and what it brings', async () => {
   const run = p.game.gauntlet.run!;
   assert.ok(ace.startsWith(`Ace: ${run.aces[1].name}Normal pilot`) && ace.includes('2 upgrades or repairs'), ace);
   assert.ok(ship.startsWith(`${run.opponents[1].name}Easy pilot`) && ship.includes('Upgrade or repair'), ship);
+});
+
+/** The card of the mission with this id, beside that of a ship. */
+async function missionCard(mission: string): Promise<string> {
+  const p = await onTheWay(['ship', 'mission'], { mission });
+  return ways(p).find((w) => !w.startsWith(p.game.gauntlet.run!.opponents[1].name))!;
+}
+
+test('the card of a convoy raid says how many transports to stop', async () => {
+  assertStarts(await missionCard('convoy'), 'Convoy raidStop 2 of 3 transports');
+});
+
+test('the card of a tug of war says where to tow the wreck', async () => {
+  assertStarts(await missionCard('tug'), 'Tug of warTow the wreck into your gate, before they tow it into theirs');
 });
 
 test('picking a way is not heard as an upgrade', async () => {

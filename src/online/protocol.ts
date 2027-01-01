@@ -175,7 +175,8 @@ import type { MatchMode } from '../config/modes.ts';
 // 153: a saved world has wrecks (not hulks), a ship that flewOff or changedSides (not left, turned), how far a transport has travelled (not gone), and the heldProjectile of a key (not heldShot)
 // 154: the computer pilot fires the main gun of a ship that savesLongShots from no further with a long barrel than without, and a ship has its rangeGained
 // 155: the countdown ends early once everyone has pressed a key with each hand: the host says with the keys of a tick who is ready, and when all are
-export const PROTOCOL_VERSION = 155;
+// 156: a saved world says which side nothing can hurt any more once its task is over with (World.safeSide)
+export const PROTOCOL_VERSION = 156;
 
 /** One of the two players, by number. */
 export const isPlayer = (v: unknown): v is 0 | 1 => v === 0 || v === 1;

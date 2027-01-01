@@ -19,6 +19,8 @@ import { arrival, forecast } from '../asteroid/forecast.ts';
 import type { Incoming } from '../asteroid/forecast.ts';
 import { spawnAsteroid } from '../asteroid/supply.ts';
 import { SIZE } from '../gates/gates.ts';
+import { endHoldOut, holdOutTask } from './hold-out.ts';
+import type { Task } from './task.ts';
 
 /** How far round the central body it is from where its side starts. */
 const ASIDE = 0.35;
@@ -31,6 +33,17 @@ const PLACES = 40,
 const WORST_AT = 0.75;
 /** With no way found, seconds until the next try. */
 const TRY_AGAIN = 0.5;
+
+/** To hold out, with a ship to protect meanwhile. */
+export const wardTask: Task = {
+  ...holdOutTask,
+  isIn: ({ ward }) => !!ward,
+  wonBy: (world) => (wardLost(world) ? -1 : holdOutTask.wonBy(world)),
+  hasFailed: wardLost,
+  advance: (world) => {
+    if (!wardLost(world)) endHoldOut(world);
+  },
+};
 
 export function placeWard(world: World, { side, spec, look }: WardPlan): void {
   const { arena, centralBody: body, rng } = world,
@@ -56,7 +69,9 @@ export function placeWard(world: World, { side, spec, look }: WardPlan): void {
 }
 
 /** It was there to be protected, and it is gone, not by its own jump. */
-export const wardLost = (world: World): boolean => !!world.ward && !world.wards.length && !world.held;
+export function wardLost(world: World): boolean {
+  return !!world.ward && !world.wards.length && !world.held;
+}
 
 /** One step of what there is to protect: asteroids strike it, more are sent at it, and it jumps away once it has been protected. */
 export function advanceWards(world: World): void {

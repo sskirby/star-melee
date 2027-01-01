@@ -102,6 +102,23 @@ test('with another ship of its own to come, the computer holds its Kamikaze', ()
   assert.equal(kamikazes(2, {}, { reserves: 1 }), false);
 });
 
+/** Whether the computer in the Iron Swarm, with little crew left, charges an enemy in a fight about this. */
+function kamikazesIn(task: WorldOptions): boolean {
+  const w = new Fight(weightless, seated([signed('iron_swarm'), byId('dominion_wedge')]), { seed: 2, ...task }),
+    [s, t] = w.ships;
+  put(s, 0, 400, { angle: radians(0), crew: 2 });
+  put(t, 380, 400);
+  return !!new AIPilot(w, s).update().secondary;
+}
+
+test('the last ship of a side with a task to do is not thrown away in a Kamikaze', () => {
+  assert.equal(kamikazesIn({ holdOut: { side: 0, seconds: 30, toTheEnd: true } }), false);
+});
+
+test('the computer uses its Kamikaze where the task is that of the enemy', () => {
+  assert.equal(kamikazesIn({ holdOut: { side: 1, seconds: 30, toTheEnd: true } }), true);
+});
+
 /** The beam of a Golden Improbability faces a Kharr Raptor of this kind. */
 const beamAtRaptor = (bCfg: ReturnType<typeof signed>) =>
   duel('golden_improbability', 'kharr_raptor', { bCfg, rules: weightless });

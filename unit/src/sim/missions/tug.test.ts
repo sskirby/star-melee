@@ -339,6 +339,12 @@ test('once a wreck has burned up, the others have won', () => {
   }
 });
 
+test('once a wreck has burned up, the ships of the others can still be lost', () => {
+  const w = fallen(1);
+  lose(w, 2);
+  assert.equal(w.ships[2].crew, 0);
+});
+
 /** A wreck that falls, with both of the others beaten. */
 function othersBeaten() {
   const w = fight({ falls: true });
@@ -435,6 +441,11 @@ test("the wreck's place is in the world's fingerprint", () => {
 test('a snapshot with a made-up side for the wreck is refused', () => {
   const { copy, saved } = copied();
   assert.throws(() => loadWorld(copy, { ...saved, towedBy: 7 }), /towed/);
+});
+
+test('a snapshot of a fight held for a made-up side is refused', () => {
+  const { copy, saved } = copied();
+  assert.throws(() => loadWorld(copy, { ...saved, safeSide: 7 }), /held for nobody/);
 });
 
 test('the wreck counts among the things in the world', () => {

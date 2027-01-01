@@ -3,7 +3,6 @@
 import { QUARTER_TURN, normAngle, times, toRadians, turned, within } from '../../maths/angles.ts';
 import { shipLost } from '../world/central-body.ts';
 import type { Hit, Ship } from '../world/entities.ts';
-import { convoyWonBy } from '../world/task.ts';
 import type { World } from '../world/world.ts';
 import { decloak, endSalvos } from './status.ts';
 
@@ -20,7 +19,7 @@ export function damageShip(world: World, s: Ship, amount: number, hit: Hit = {})
   const { x, y } = hit.at ?? s,
     { by, from = null, past = false, crash = null } = hit;
   if (!s.alive || amount <= 0) return;
-  if (hasWon(world, s)) return; // (it has done what it came for: nothing takes that away in the fight's last moments)
+  if (isSafe(world, s)) return; // (nothing is taken from it in the fight's last moments)
   if (isGuarded(s)) {
     world.emit({ type: 'deflect', id: s.id, x, y, by });
     return;
@@ -40,9 +39,8 @@ export function damageShip(world: World, s: Ship, amount: number, hit: Hit = {})
   loseLastCrew(world, s, crash);
 }
 
-/** Is the fight held open with this ship's side as the one that has done its task? */
-const hasWon = (world: World, s: Ship): boolean =>
-  world.held && s.side === (world.towedBy ?? convoyWonBy(world) ?? world.tasked);
+/** Is the fight held for this ship's side (World.safeSide)? */
+const isSafe = (world: World, s: Ship): boolean => world.held && s.side === world.safeSide;
 
 /** The shield on a side takes as much of a hit as it has left. Says how much that was. */
 function soakOnSide(s: Ship, amount: number): number {

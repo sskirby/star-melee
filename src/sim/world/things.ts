@@ -128,6 +128,7 @@ const FIELDS: Record<FieldName, boolean> = {
   winner: true,
   endTimer: true,
   held: true,
+  safeSide: true,
   leaving: true,
   towedBy: true,
   towed: true,
@@ -159,7 +160,6 @@ const FIELDS: Record<FieldName, boolean> = {
   placesInTeam: false,
   endless: false,
   bodyChanges: false,
-  tasked: false,
   // Changes only in the endless fights of the practice range, which are never saved (swapShip).
   fleets: false,
   // Only this browser's, or only within a step.

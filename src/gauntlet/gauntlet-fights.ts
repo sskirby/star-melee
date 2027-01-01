@@ -19,7 +19,7 @@ import type {
   Skill,
 } from '../config/types.ts';
 import { fightTheme, hazardsWith, type FightSetting } from '../fight-setup/fight-setting.ts';
-import { RAID, TUG } from '../config/reserved-ids.ts';
+import { RAID, TUG, type OwnMission } from '../config/reserved-ids.ts';
 
 export type StopRules = Pick<Config, 'ships' | 'gauntlet' | 'campaign' | 'missions'>;
 
@@ -59,8 +59,8 @@ export function missionAt(
 export function stopFight(config: StopRules, { mission }: Stop, fighters: Fighters): StopFight {
   const listed = mission && missionAt(config, mission);
   if (listed) return listedMission(config, listed, fighters);
-  if (mission?.id === RAID) return { ...sideAgainstSide(fighters), convoy: convoyToRaid(config, fighters.ours.length) };
-  if (mission?.id === TUG) return { ...sideAgainstSide(fighters), tug: { side: OURS, spec: config.missions.tugs } };
+  const own = mission && ownRulesOf(mission);
+  if (own) return { ...sideAgainstSide(fighters), ...own.task(config, fighters.ours.length) };
   return fighters.ours.length === 1 ? oneAgainstOne(fighters) : sideAgainstSide(fighters);
 }
 
@@ -120,6 +120,31 @@ function sideAgainstSide({ ours, foes, skill, seed, hazards }: Fighters): StopFi
     teamFleets,
   };
 }
+
+/** What a mission of the gauntlet's own is called, what to do in it, and what its fight is about. */
+interface OwnRules {
+  name: string;
+  what(config: Pick<StopRules, 'gauntlet'>): string;
+  task(config: StopRules, players: number): Pick<StopFight, 'convoy' | 'tug'>;
+}
+
+const OWN_RULES: Readonly<Record<OwnMission, OwnRules>> = {
+  [RAID]: {
+    name: 'Convoy raid',
+    what: ({ gauntlet: { convoy } }) =>
+      `Stop ${Math.min(convoy.stop, convoy.transports)} of ${convoy.transports} transports`,
+    task: (config, players) => ({ convoy: convoyToRaid(config, players) }),
+  },
+  [TUG]: {
+    name: 'Tug of war',
+    what: () => 'Tow the wreck into your gate, before they tow it into theirs',
+    task: ({ missions }) => ({ tug: { side: OURS, spec: missions.tugs } }),
+  },
+};
+
+/** The rules of this mission if it is one of the gauntlet's own, or undefined if it is in config/missions.json. */
+export const ownRulesOf = ({ id }: GauntletMission): OwnRules | undefined =>
+  Object.hasOwn(OWN_RULES, id) ? OWN_RULES[id as OwnMission] : undefined;
 
 /** The convoy that so many players are to stop. */
 const convoyToRaid = ({ gauntlet: { convoy }, missions }: StopRules, players: number): StopFight['convoy'] => ({
