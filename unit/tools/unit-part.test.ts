@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { coreSeconds, dealFiles, emptyIfFull, testFiles } from '../../tools/unit-part.ts';
+import { coreSeconds, dealFiles, testEnv, testFiles } from '../../tools/unit-part.ts';
 
 const root = new URL('../../', import.meta.url);
 const files = ['a', 'b', 'c', 'd'].map((f) => `unit/${f}.test.ts`);
@@ -109,18 +109,18 @@ function twoFiles(t: TestContext) {
 
 test('a folder of compiled code with too many files is emptied', (t) => {
   const { folder, full } = twoFiles(t);
-  emptyIfFull(folder, 1);
+  testEnv(folder, 1);
   assert.ok(!full());
 });
 
 test('a folder of compiled code with few enough files is kept', (t) => {
   const { folder, full } = twoFiles(t);
-  emptyIfFull(folder, 2);
+  testEnv(folder, 2);
   assert.ok(full());
 });
 
 test('a folder of compiled code that is not there yet is no problem', () =>
-  assert.doesNotThrow(() => emptyIfFull(join(tmpdir(), 'no-such-folder'), 0)));
+  assert.doesNotThrow(() => testEnv(join(tmpdir(), 'no-such-folder'), 0)));
 
 test('the slowest file starts first, whatever its name', (t) => {
   const { stdout } = runPart(t, { a: "test('quick', () => {});", z: "test('slow', () => {});" }, '1', '1', {
